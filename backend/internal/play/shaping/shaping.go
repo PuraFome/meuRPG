@@ -16,6 +16,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/tablerules"
+	"github.com/PuraFome/meuRPG/backend/internal/play/enchant"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
@@ -122,14 +123,13 @@ func DefAtSlot(def *rules.EffectDef, levelsAbove int) *rules.EffectDef {
 	return &cast
 }
 
-// weaponAtSlot is a weapon bonus at the slot: +1, one more for each two levels above the spell's own, up to +3
-// (Magic Weapon: +2 from a 4th level slot, +3 from a 6th).
+// weaponAtSlot is a weapon bonus at the slot.
 func weaponAtSlot(def *rules.EffectDef, levelsAbove int) *rules.EffectDef {
 	cast := *def
 	cast.Modifiers = slices.Clone(def.Modifiers)
 	for i, m := range cast.Modifiers {
 		if m.Kind == rules.ModifierWeaponBonus {
-			cast.Modifiers[i].Value = min(3, 1+max(levelsAbove, 0)/2)
+			cast.Modifiers[i].Value = enchant.BonusAt(levelsAbove)
 		}
 	}
 	return &cast

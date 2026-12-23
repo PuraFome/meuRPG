@@ -551,7 +551,11 @@ type CastingSpell struct {
 	// Whether the spell is a spell attack: set when the spell has an attack type (melee or ranged
 	// spell attack). The cast sheet outside a fight reads it to hide the reach mark
 	// (CastSpellOutsideCombatRequest.beyond_reach_ids) for a spell attack, whose range is #1165's.
-	AttackRoll    bool `protobuf:"varint,24,opt,name=attack_roll,json=attackRoll,proto3" json:"attack_roll,omitempty"`
+	AttackRoll bool `protobuf:"varint,24,opt,name=attack_roll,json=attackRoll,proto3" json:"attack_roll,omitempty"`
+	// A spell that is cast on a weapon (Arma Mágica): the bonus it gives at each slot level it can be
+	// cast at. Not empty means that the cast needs a `weapon_key`; a target with no weapon it may take,
+	// and for a player an NPC, is out in `reach` with its reason. Empty for any other spell.
+	WeaponBonuses []*WeaponBonusAtSlot `protobuf:"bytes,25,rep,name=weapon_bonuses,json=weaponBonuses,proto3" json:"weapon_bonuses,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -752,6 +756,13 @@ func (x *CastingSpell) GetAttackRoll() bool {
 		return x.AttackRoll
 	}
 	return false
+}
+
+func (x *CastingSpell) GetWeaponBonuses() []*WeaponBonusAtSlot {
+	if x != nil {
+		return x.WeaponBonuses
+	}
+	return nil
 }
 
 // CastingDice is the dice a cast rolls at one level, "3d8".
@@ -2528,7 +2539,7 @@ const file_meurpg_play_v1_casting_proto_rawDesc = "" +
 	"\x06reason\x18\x01 \x01(\x0e2$.meurpg.play.v1.CastingBlockedReasonR\x06reason\x12\x1b\n" +
 	"\tmin_level\x18\x02 \x01(\x05R\bminLevel\x12\x1d\n" +
 	"\n" +
-	"missing_ft\x18\x03 \x01(\x05R\tmissingFt\"\xe3\a\n" +
+	"missing_ft\x18\x03 \x01(\x05R\tmissingFt\"\xad\b\n" +
 	"\fCastingSpell\x12,\n" +
 	"\x05spell\x18\x01 \x01(\v2\x16.meurpg.rules.v1.SpellR\x05spell\x12\x19\n" +
 	"\bcan_cast\x18\x02 \x01(\bR\acanCast\x12%\n" +
@@ -2559,7 +2570,8 @@ const file_meurpg_play_v1_casting_proto_rawDesc = "" +
 	"\x06grants\x18\x16 \x03(\v2\x1c.meurpg.play.v1.CastingGrantR\x06grants\x12?\n" +
 	"\rdice_by_level\x18\x17 \x03(\v2\x1b.meurpg.play.v1.CastingDiceR\vdiceByLevel\x12\x1f\n" +
 	"\vattack_roll\x18\x18 \x01(\bR\n" +
-	"attackRoll\"7\n" +
+	"attackRoll\x12H\n" +
+	"\x0eweapon_bonuses\x18\x19 \x03(\v2!.meurpg.play.v1.WeaponBonusAtSlotR\rweaponBonuses\"7\n" +
 	"\vCastingDice\x12\x14\n" +
 	"\x05level\x18\x01 \x01(\x05R\x05level\x12\x12\n" +
 	"\x04dice\x18\x02 \x01(\tR\x04dice\"\xca\x03\n" +
@@ -2823,11 +2835,12 @@ var file_meurpg_play_v1_casting_proto_goTypes = []any{
 	(*v1.Spell)(nil),                       // 26: meurpg.rules.v1.Spell
 	(*v1.SlotChoice)(nil),                  // 27: meurpg.rules.v1.SlotChoice
 	(*v1.DisabledReason)(nil),              // 28: meurpg.rules.v1.DisabledReason
-	(*WeaponChoice)(nil),                   // 29: meurpg.play.v1.WeaponChoice
-	(*SpellSlot)(nil),                      // 30: meurpg.play.v1.SpellSlot
-	(*SummonChoice)(nil),                   // 31: meurpg.play.v1.SummonChoice
-	(*CharacterVitals)(nil),                // 32: meurpg.play.v1.CharacterVitals
-	(*timestamppb.Timestamp)(nil),          // 33: google.protobuf.Timestamp
+	(*WeaponBonusAtSlot)(nil),              // 29: meurpg.play.v1.WeaponBonusAtSlot
+	(*WeaponChoice)(nil),                   // 30: meurpg.play.v1.WeaponChoice
+	(*SpellSlot)(nil),                      // 31: meurpg.play.v1.SpellSlot
+	(*SummonChoice)(nil),                   // 32: meurpg.play.v1.SummonChoice
+	(*CharacterVitals)(nil),                // 33: meurpg.play.v1.CharacterVitals
+	(*timestamppb.Timestamp)(nil),          // 34: google.protobuf.Timestamp
 }
 var file_meurpg_play_v1_casting_proto_depIdxs = []int32{
 	4,  // 0: meurpg.play.v1.CastingBlocked.reason:type_name -> meurpg.play.v1.CastingBlockedReason
@@ -2839,48 +2852,49 @@ var file_meurpg_play_v1_casting_proto_depIdxs = []int32{
 	10, // 6: meurpg.play.v1.CastingSpell.reach:type_name -> meurpg.play.v1.CastingReach
 	9,  // 7: meurpg.play.v1.CastingSpell.grants:type_name -> meurpg.play.v1.CastingGrant
 	8,  // 8: meurpg.play.v1.CastingSpell.dice_by_level:type_name -> meurpg.play.v1.CastingDice
-	29, // 9: meurpg.play.v1.CastingTarget.weapon_choices:type_name -> meurpg.play.v1.WeaponChoice
-	7,  // 10: meurpg.play.v1.GetCastOptionsResponse.spells:type_name -> meurpg.play.v1.CastingSpell
-	11, // 11: meurpg.play.v1.GetCastOptionsResponse.targets:type_name -> meurpg.play.v1.CastingTarget
-	24, // 12: meurpg.play.v1.GetCastOptionsResponse.casting:type_name -> meurpg.play.v1.OutsideCast
-	24, // 13: meurpg.play.v1.GetCastOptionsResponse.concentrating:type_name -> meurpg.play.v1.OutsideCast
-	30, // 14: meurpg.play.v1.CastSpellOutsideCombatRequest.slot:type_name -> meurpg.play.v1.SpellSlot
-	31, // 15: meurpg.play.v1.CastSpellOutsideCombatRequest.summon:type_name -> meurpg.play.v1.SummonChoice
-	31, // 16: meurpg.play.v1.ConfirmCastTimePassedRequest.summon:type_name -> meurpg.play.v1.SummonChoice
-	24, // 17: meurpg.play.v1.CastSpellOutsideCombatResponse.cast:type_name -> meurpg.play.v1.OutsideCast
-	32, // 18: meurpg.play.v1.CastSpellOutsideCombatResponse.vitals:type_name -> meurpg.play.v1.CharacterVitals
-	24, // 19: meurpg.play.v1.ConfirmCastTimePassedResponse.cast:type_name -> meurpg.play.v1.OutsideCast
-	32, // 20: meurpg.play.v1.ConfirmCastTimePassedResponse.vitals:type_name -> meurpg.play.v1.CharacterVitals
-	24, // 21: meurpg.play.v1.AbandonCastResponse.cast:type_name -> meurpg.play.v1.OutsideCast
-	24, // 22: meurpg.play.v1.EndActiveSpellResponse.cast:type_name -> meurpg.play.v1.OutsideCast
-	32, // 23: meurpg.play.v1.EndActiveSpellResponse.vitals:type_name -> meurpg.play.v1.CharacterVitals
-	24, // 24: meurpg.play.v1.ListSpellCastsResponse.active:type_name -> meurpg.play.v1.OutsideCast
-	24, // 25: meurpg.play.v1.ListSpellCastsResponse.log:type_name -> meurpg.play.v1.OutsideCast
-	0,  // 26: meurpg.play.v1.OutsideCast.status:type_name -> meurpg.play.v1.OutsideCastStatus
-	2,  // 27: meurpg.play.v1.OutsideCast.rest_ends:type_name -> meurpg.play.v1.RestThatEnds
-	33, // 28: meurpg.play.v1.OutsideCast.started_at:type_name -> google.protobuf.Timestamp
-	33, // 29: meurpg.play.v1.OutsideCast.cast_at:type_name -> google.protobuf.Timestamp
-	33, // 30: meurpg.play.v1.OutsideCast.ended_at:type_name -> google.protobuf.Timestamp
-	1,  // 31: meurpg.play.v1.OutsideCast.end_reason:type_name -> meurpg.play.v1.OutsideCastEnd
-	25, // 32: meurpg.play.v1.OutsideCast.targets:type_name -> meurpg.play.v1.OutsideCastTarget
-	3,  // 33: meurpg.play.v1.OutsideCastTarget.effect:type_name -> meurpg.play.v1.CastEffect
-	12, // 34: meurpg.play.v1.CastingService.GetCastOptions:input_type -> meurpg.play.v1.GetCastOptionsRequest
-	14, // 35: meurpg.play.v1.CastingService.CastSpellOutsideCombat:input_type -> meurpg.play.v1.CastSpellOutsideCombatRequest
-	15, // 36: meurpg.play.v1.CastingService.ConfirmCastTimePassed:input_type -> meurpg.play.v1.ConfirmCastTimePassedRequest
-	18, // 37: meurpg.play.v1.CastingService.AbandonCast:input_type -> meurpg.play.v1.AbandonCastRequest
-	20, // 38: meurpg.play.v1.CastingService.EndActiveSpell:input_type -> meurpg.play.v1.EndActiveSpellRequest
-	22, // 39: meurpg.play.v1.CastingService.ListSpellCasts:input_type -> meurpg.play.v1.ListSpellCastsRequest
-	13, // 40: meurpg.play.v1.CastingService.GetCastOptions:output_type -> meurpg.play.v1.GetCastOptionsResponse
-	16, // 41: meurpg.play.v1.CastingService.CastSpellOutsideCombat:output_type -> meurpg.play.v1.CastSpellOutsideCombatResponse
-	17, // 42: meurpg.play.v1.CastingService.ConfirmCastTimePassed:output_type -> meurpg.play.v1.ConfirmCastTimePassedResponse
-	19, // 43: meurpg.play.v1.CastingService.AbandonCast:output_type -> meurpg.play.v1.AbandonCastResponse
-	21, // 44: meurpg.play.v1.CastingService.EndActiveSpell:output_type -> meurpg.play.v1.EndActiveSpellResponse
-	23, // 45: meurpg.play.v1.CastingService.ListSpellCasts:output_type -> meurpg.play.v1.ListSpellCastsResponse
-	40, // [40:46] is the sub-list for method output_type
-	34, // [34:40] is the sub-list for method input_type
-	34, // [34:34] is the sub-list for extension type_name
-	34, // [34:34] is the sub-list for extension extendee
-	0,  // [0:34] is the sub-list for field type_name
+	29, // 9: meurpg.play.v1.CastingSpell.weapon_bonuses:type_name -> meurpg.play.v1.WeaponBonusAtSlot
+	30, // 10: meurpg.play.v1.CastingTarget.weapon_choices:type_name -> meurpg.play.v1.WeaponChoice
+	7,  // 11: meurpg.play.v1.GetCastOptionsResponse.spells:type_name -> meurpg.play.v1.CastingSpell
+	11, // 12: meurpg.play.v1.GetCastOptionsResponse.targets:type_name -> meurpg.play.v1.CastingTarget
+	24, // 13: meurpg.play.v1.GetCastOptionsResponse.casting:type_name -> meurpg.play.v1.OutsideCast
+	24, // 14: meurpg.play.v1.GetCastOptionsResponse.concentrating:type_name -> meurpg.play.v1.OutsideCast
+	31, // 15: meurpg.play.v1.CastSpellOutsideCombatRequest.slot:type_name -> meurpg.play.v1.SpellSlot
+	32, // 16: meurpg.play.v1.CastSpellOutsideCombatRequest.summon:type_name -> meurpg.play.v1.SummonChoice
+	32, // 17: meurpg.play.v1.ConfirmCastTimePassedRequest.summon:type_name -> meurpg.play.v1.SummonChoice
+	24, // 18: meurpg.play.v1.CastSpellOutsideCombatResponse.cast:type_name -> meurpg.play.v1.OutsideCast
+	33, // 19: meurpg.play.v1.CastSpellOutsideCombatResponse.vitals:type_name -> meurpg.play.v1.CharacterVitals
+	24, // 20: meurpg.play.v1.ConfirmCastTimePassedResponse.cast:type_name -> meurpg.play.v1.OutsideCast
+	33, // 21: meurpg.play.v1.ConfirmCastTimePassedResponse.vitals:type_name -> meurpg.play.v1.CharacterVitals
+	24, // 22: meurpg.play.v1.AbandonCastResponse.cast:type_name -> meurpg.play.v1.OutsideCast
+	24, // 23: meurpg.play.v1.EndActiveSpellResponse.cast:type_name -> meurpg.play.v1.OutsideCast
+	33, // 24: meurpg.play.v1.EndActiveSpellResponse.vitals:type_name -> meurpg.play.v1.CharacterVitals
+	24, // 25: meurpg.play.v1.ListSpellCastsResponse.active:type_name -> meurpg.play.v1.OutsideCast
+	24, // 26: meurpg.play.v1.ListSpellCastsResponse.log:type_name -> meurpg.play.v1.OutsideCast
+	0,  // 27: meurpg.play.v1.OutsideCast.status:type_name -> meurpg.play.v1.OutsideCastStatus
+	2,  // 28: meurpg.play.v1.OutsideCast.rest_ends:type_name -> meurpg.play.v1.RestThatEnds
+	34, // 29: meurpg.play.v1.OutsideCast.started_at:type_name -> google.protobuf.Timestamp
+	34, // 30: meurpg.play.v1.OutsideCast.cast_at:type_name -> google.protobuf.Timestamp
+	34, // 31: meurpg.play.v1.OutsideCast.ended_at:type_name -> google.protobuf.Timestamp
+	1,  // 32: meurpg.play.v1.OutsideCast.end_reason:type_name -> meurpg.play.v1.OutsideCastEnd
+	25, // 33: meurpg.play.v1.OutsideCast.targets:type_name -> meurpg.play.v1.OutsideCastTarget
+	3,  // 34: meurpg.play.v1.OutsideCastTarget.effect:type_name -> meurpg.play.v1.CastEffect
+	12, // 35: meurpg.play.v1.CastingService.GetCastOptions:input_type -> meurpg.play.v1.GetCastOptionsRequest
+	14, // 36: meurpg.play.v1.CastingService.CastSpellOutsideCombat:input_type -> meurpg.play.v1.CastSpellOutsideCombatRequest
+	15, // 37: meurpg.play.v1.CastingService.ConfirmCastTimePassed:input_type -> meurpg.play.v1.ConfirmCastTimePassedRequest
+	18, // 38: meurpg.play.v1.CastingService.AbandonCast:input_type -> meurpg.play.v1.AbandonCastRequest
+	20, // 39: meurpg.play.v1.CastingService.EndActiveSpell:input_type -> meurpg.play.v1.EndActiveSpellRequest
+	22, // 40: meurpg.play.v1.CastingService.ListSpellCasts:input_type -> meurpg.play.v1.ListSpellCastsRequest
+	13, // 41: meurpg.play.v1.CastingService.GetCastOptions:output_type -> meurpg.play.v1.GetCastOptionsResponse
+	16, // 42: meurpg.play.v1.CastingService.CastSpellOutsideCombat:output_type -> meurpg.play.v1.CastSpellOutsideCombatResponse
+	17, // 43: meurpg.play.v1.CastingService.ConfirmCastTimePassed:output_type -> meurpg.play.v1.ConfirmCastTimePassedResponse
+	19, // 44: meurpg.play.v1.CastingService.AbandonCast:output_type -> meurpg.play.v1.AbandonCastResponse
+	21, // 45: meurpg.play.v1.CastingService.EndActiveSpell:output_type -> meurpg.play.v1.EndActiveSpellResponse
+	23, // 46: meurpg.play.v1.CastingService.ListSpellCasts:output_type -> meurpg.play.v1.ListSpellCastsResponse
+	41, // [41:47] is the sub-list for method output_type
+	35, // [35:41] is the sub-list for method input_type
+	35, // [35:35] is the sub-list for extension type_name
+	35, // [35:35] is the sub-list for extension extendee
+	0,  // [0:35] is the sub-list for field type_name
 }
 
 func init() { file_meurpg_play_v1_casting_proto_init() }

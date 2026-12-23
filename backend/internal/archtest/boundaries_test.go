@@ -392,7 +392,7 @@ var playSubpackages = map[string][]string{
 	"enchant":     {},          // a spell cast on a weapon (Magic Weapon): which weapons it takes, the bonus on their attack lines and what the card says
 	"sourcenames": {},          // the walk of a response for the messages that name the source of a roll
 	"mirror":      {},          // Mirror Image's duplicates: the number the d20 needs, a duplicate's armor class, what one attack does to them and what each viewer reads of it
-	"shaping":     {},          // what play works out from plain values alone: a start's digest, a JSONB length, a sheet's names, a spell's dice by slot and a cast's reveal
+	"shaping":     {"enchant"}, // what play works out from plain values alone: a start's digest, a JSONB length, a sheet's names, a spell's dice by slot and a cast's reveal
 	"apiwords":    {},          // the API's values of what the server keeps as its own words: covers, surfaces, shapes, the critical rule, the TV's state word, the puzzles' alphabets and solve line, and a turn's sunlight trait, effect phase, move refusal and spell reason
 	"settling":    {},          // what a change made outside a combat's write read before its transaction, against what the transaction found
 }

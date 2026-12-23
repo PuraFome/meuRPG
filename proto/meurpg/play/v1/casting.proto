@@ -387,6 +387,10 @@ message CastingSpell {
   // spell attack). The cast sheet outside a fight reads it to hide the reach mark
   // (CastSpellOutsideCombatRequest.beyond_reach_ids) for a spell attack, whose range is #1165's.
   bool attack_roll = 24;
+  // A spell that is cast on a weapon (Arma Mágica): the bonus it gives at each slot level it can be
+  // cast at. Not empty means that the cast needs a `weapon_key`; a target with no weapon it may take,
+  // and for a player an NPC, is out in `reach` with its reason. Empty for any other spell.
+  repeated WeaponBonusAtSlot weapon_bonuses = 25;
 }
 
 // CastingDice is the dice a cast rolls at one level, "3d8".

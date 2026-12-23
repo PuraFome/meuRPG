@@ -21,6 +21,50 @@ func IsWeaponSpell(def *rules.EffectDef) bool {
 
 func isBonus(m rules.EffectModifier) bool { return m.Kind == rules.ModifierWeaponBonus }
 
+// BonusAt is the bonus of a cast levelsAbove slot levels above the spell's own: +1, one more for each two
+// levels, up to +3 (Magic Weapon: +2 from a 4th level slot, +3 from a 6th).
+func BonusAt(levelsAbove int) int { return min(3, 1+max(levelsAbove, 0)/2) }
+
+// BonusesFrom is the bonus at each slot level from the spell's own to the 9th.
+func BonusesFrom(level int) []*playv1.WeaponBonusAtSlot {
+	var out []*playv1.WeaponBonusAtSlot
+	for slot := level; slot <= 9; slot++ {
+		out = append(out, &playv1.WeaponBonusAtSlot{SlotLevel: conv.Int32(slot), Bonus: conv.Int32(BonusAt(slot - level))})
+	}
+	return out
+}
+
+// The reasons a target is out of a spell cast on a weapon.
+const (
+	NoWeaponPT    = "Sem arma que possa receber a magia"
+	MasterPicksPT = "Só o mestre escolhe a arma de um NPC"
+)
+
+// Outside puts on each spell cast on a weapon its bonus at each slot, and takes out of its reach the targets
+// with no weapon it may take. A caller who does not pick an NPC's weapon reads who does.
+func Outside(spells []*playv1.CastingSpell, targets []*playv1.CastingTarget, onWeapon func(key string) bool, picksAny bool) {
+	why := map[string]string{}
+	for _, t := range targets {
+		switch {
+		case t.GetNpc() && !picksAny:
+			why[t.GetCharacterId()] = MasterPicksPT
+		case !slices.ContainsFunc(t.GetWeaponChoices(), (*playv1.WeaponChoice).GetEligible):
+			why[t.GetCharacterId()] = NoWeaponPT
+		}
+	}
+	for _, sp := range spells {
+		if !onWeapon(sp.GetSpell().GetKey()) {
+			continue
+		}
+		sp.WeaponBonuses = BonusesFrom(int(sp.GetSpell().GetLevel()))
+		for _, r := range sp.GetReach() {
+			if text := why[r.GetCharacterId()]; text != "" && r.GetInRange() {
+				r.InRange, r.ReasonPt = false, text
+			}
+		}
+	}
+}
+
 // Bonuses is the bonus on each weapon the modifiers give; the same weapon takes the larger one.
 func Bonuses(mods []rules.EffectModifier) map[string]int {
 	out := map[string]int{}

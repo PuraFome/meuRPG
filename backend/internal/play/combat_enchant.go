@@ -98,15 +98,16 @@ func (f *castFlow) checkWeapon(ctx context.Context) error {
 }
 
 // fillWeaponChoices lists, on each target of a spell cast on a weapon, the weapons the viewer may pick.
-func (s *Service) fillWeaponChoices(ctx context.Context, campaignID string, scene spellTargetScene, spellKey string, targets []*playv1.TargetInReach) error {
+func (s *Service) fillWeaponChoices(ctx context.Context, campaignID string, scene spellTargetScene, level int, st *playv1.SpellTargets) error {
 	content, err := s.roster.RulesContent(ctx, nil, campaignID)
 	if err != nil {
 		return err
 	}
-	if def, ok := content.CombatSpellEffect(spellKey); !ok || !enchant.IsWeaponSpell(def) {
+	if def, ok := content.CombatSpellEffect(st.GetSpellKey()); !ok || !enchant.IsWeaponSpell(def) {
 		return nil
 	}
-	for _, tg := range targets {
+	st.WeaponBonuses = enchant.BonusesFrom(level)
+	for _, tg := range st.Targets {
 		i := slices.IndexFunc(scene.cs, func(o playdb.Combatant) bool { return o.ID == tg.GetCombatantId() })
 		if i < 0 || (!scene.v.picksAnyWeapon() && (scene.cs[i].Kind != kindPlayer || tg.GetTooFar())) {
 			continue
@@ -174,10 +175,11 @@ func (s *Service) fillOutsideWeapons(ctx context.Context, m authz.Membership, ca
 	if err != nil {
 		return err
 	}
-	if !slices.ContainsFunc(out.Spells, func(sp *playv1.CastingSpell) bool {
-		def, ok := content.CombatSpellEffect(sp.GetSpell().GetKey())
+	onWeapon := func(key string) bool {
+		def, ok := content.CombatSpellEffect(key)
 		return ok && enchant.IsWeaponSpell(def)
-	}) {
+	}
+	if !slices.ContainsFunc(out.Spells, func(sp *playv1.CastingSpell) bool { return onWeapon(sp.GetSpell().GetKey()) }) {
 		return nil
 	}
 	all := viewerOf(m).picksAnyWeapon()
@@ -189,6 +191,7 @@ func (s *Service) fillOutsideWeapons(ctx context.Context, m authz.Membership, ca
 			return err
 		}
 	}
+	enchant.Outside(out.Spells, out.Targets, onWeapon, all)
 	return nil
 }
 

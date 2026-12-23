@@ -4661,6 +4661,10 @@ message SpellTargets {
   // caster, in feet. The screen asks the player for the square (CastSpellRequest.
   // destination) within it. 0 for any other spell, and in a combat without a map.
   int32 teleport_range_ft = 12;
+  // A spell that is cast on a weapon (Arma Mágica): the bonus it gives at each slot level it can be
+  // cast at. Not empty means that the cast needs a `weapon_key`, from the target's `weapon_choices`: a
+  // target with none it may take is no target of it. Empty for any other spell.
+  repeated WeaponBonusAtSlot weapon_bonuses = 13;
 }
 
 // AreaPlacement is how a spell's area is set on a map with a grid (SRD 5.1,
@@ -4762,6 +4766,13 @@ message WeaponChoice {
   string name_pt = 2;
   // False: the weapon cannot take the spell. The app offers it disabled, with no other reason.
   bool eligible = 3;
+}
+
+// WeaponBonusAtSlot is the bonus to the attack and damage rolls that a spell cast on a weapon gives
+// at a slot level.
+message WeaponBonusAtSlot {
+  int32 slot_level = 1;
+  int32 bonus = 2;
 }
 
 // RollAttackRequest rolls an attack.
