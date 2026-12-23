@@ -453,7 +453,7 @@ test('com dados físicos e desvantagem, a arma preparada é solta com os dois d2
   try {
     const prompt = daggerPrompt(t.p);
     await prompt.getByRole('button', { name: 'Atacar o Capitão Goblin' }).click();
-    await expect(prompt).toContainText(/Role 1d20 para Adaga \(\+\d+\)/);
+    await expect(prompt).toContainText(/Role 2d20 para Adaga \(\+\d+\)/);
     await expect(prompt).toContainText('Desvantagem');
     await expect(prompt).toContainText('Conta o menor.');
     await expect(prompt.getByTestId('readied-clock')).toContainText(rolling);
@@ -525,9 +525,10 @@ test('um Raio Ardente preparado é solto com um d20 digitado por raio, e cada ra
     await expect(prompt).toContainText('Faltam o d20 do raio 1, o do raio 2 e o do raio 3.');
     const rays = prompt.getByRole('list', { name: 'O d20 de cada raio' }).getByRole('listitem');
     await expect(rays).toHaveCount(3);
-    await rays.filter({ hasText: 'Capitão Goblin' }).getByRole('textbox').fill('20');
-    await rays.filter({ hasText: 'Goblin 1' }).getByRole('textbox').fill('1');
-    await rays.filter({ hasText: 'Goblin 2' }).getByRole('textbox').fill('20');
+    // Each field by its whole name: a row's text ("Capitão Goblin" and "20 + 6") can read as another ray's target.
+    for (const [ray, who, face] of [[1, 'Capitão Goblin', '20'], [2, 'Goblin 1', '1'], [3, 'Goblin 2', '20']] as const) {
+      await prompt.getByRole('textbox', { name: `d20 do raio ${ray}, ${who}`, exact: true }).fill(face);
+    }
     await confirm.click();
 
     const cast = prompt.locator('app-cast-result');
@@ -566,8 +567,8 @@ test('um Raio Guiador preparado é solto com o d20 e o dano digitados', { tag: [
     await expect(prompt).toContainText(/Role 1d20 para Raio Guiador \(\+\d+\)/);
     await prompt.getByLabel(/Role 1d20 para Raio Guiador/).fill('20');
     await prompt.getByRole('button', { name: 'Confirmar 20' }).click();
-    await expect(prompt.locator('app-attack-result .pill')).toHaveText(/Crítico\s*$/);
-    await typeDamage(prompt, /para o dano/, '20');
+    await expect(prompt.locator('app-cast-result').getByRole('region', { name: 'Capitão Goblin' }).locator('.pill')).toHaveText(/Crítico\s*$/);
+    await typeDamage(prompt, /Role 8d6 para o dano: some os dois/, '20');
     await prompt.getByRole('button', { name: 'Voltar à sessão' }).click();
     await expect(prompt).toHaveCount(0);
     await expectReactionUsed(t.p, t.campaignId, 'Brisa');

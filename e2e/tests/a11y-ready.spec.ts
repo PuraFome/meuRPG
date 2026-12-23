@@ -1056,12 +1056,22 @@ async function scanSpellRollScreens(browser: Browser, colorScheme: 'light' | 'da
     const rows = prompt.getByRole('list', { name: 'O d20 de cada raio' }).getByRole('listitem');
     await expect(rows).toHaveCount(3);
     await scan(p, 'passo-raios', 'o d20 de cada raio');
-    await rows.filter({ hasText: 'Capitão Goblin' }).getByRole('textbox').fill('20');
-    await rows.filter({ hasText: 'Goblin 1' }).getByRole('textbox').fill('24');
+    if (width === 390) {
+      // "Voltar" and the confirm button side by side, the same height, the confirm's words on one line.
+      const confirm = prompt.getByRole('button', { name: 'Confirmar os 3 raios' });
+      for (const button of [prompt.getByRole('button', { name: 'Voltar' }), confirm]) {
+        expect((await button.boundingBox())?.height).toBe(48);
+      }
+      expect(await confirm.locator('.mdc-button__label').evaluate((label) => label.getClientRects().length)).toBe(1);
+    }
+    // Each field by its whole name: a row's text ("Capitão Goblin" and "20 + 6") can read as another ray's target.
+    const d20Of = (ray: number, who: string): Locator => prompt.getByRole('textbox', { name: `d20 do raio ${ray}, ${who}`, exact: true });
+    await d20Of(1, 'Capitão Goblin').fill('20');
+    await d20Of(2, 'Goblin 1').fill('24');
     await expect(prompt).toContainText('Faltam o d20 do raio 2 e o do raio 3.');
     await scan(p, 'raios-fora', 'um raio fora da faixa e outro por digitar');
-    await rows.filter({ hasText: 'Goblin 1' }).getByRole('textbox').fill('1');
-    await rows.filter({ hasText: 'Goblin 2' }).getByRole('textbox').fill('20');
+    await d20Of(2, 'Goblin 1').fill('1');
+    await d20Of(3, 'Goblin 2').fill('20');
     await prompt.getByRole('button', { name: 'Confirmar os 3 raios' }).click();
     await expect(prompt).toContainText('Dano em Capitão Goblin.');
     await scan(p, 'raios-resultado', 'o resultado dos raios com o dano por rolar');
