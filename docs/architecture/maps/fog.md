@@ -22,7 +22,7 @@ flowchart LR
 
 ## Each person's eyes
 
-- A player sees through their **living character**, on the token's square or, while a combat runs on the map, on the combatant's square (`maps.CombatMaps.CombatPositions`, implemented by `play`; tokens return to their place at the end of combat). A character or familiar that takes more than one square (`CombatPositions.Spaces`) sees from every one of them.
+- A player sees through their **living character**, on the token's square or, while a combat runs on the map, on the combatant's square (`maps.CombatMaps.CombatPositions`, implemented by `play`; tokens return to their place at the end of combat). A character or familiar that takes more than one square (`CombatPositions.Spaces`) sees from the squares of its space joined to its stored square across edges, over squares that are no wall for sight (a wall, a closed, locked or secret door, off the grid; `grid.Terrain.SeeingSquares`). What others see of it is any square of it.
 - With "Visão do grupo" on, everyone sees the union of all player characters' sight.
 - A character without a token on the map sees nothing new (only what they remember); a dead one neither.
 - Senses (darkvision, blindsight, truesight, Devil's Sight) come from the derived sheet through `maps.CharacterDirectory.PartyVision` (implemented by `characters.Service`). In Wild Shape the beast's senses rule, so a druid in beast form loses Devil's Sight, and the familiar a player is seeing through arrives as `link.PartyMember.Eyes`.

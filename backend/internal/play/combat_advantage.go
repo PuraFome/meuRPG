@@ -508,7 +508,7 @@ func (s *Service) turnModes(ctx context.Context, campaignID string, d *encounter
 	if err != nil {
 		return turnModes{}, err
 	}
-	sun, err := s.sunlightOf(ctx, s.queries, d.enc)
+	sun, err := s.sunlightOf(ctx, s.queries, d.enc, d.cs)
 	if err != nil {
 		return turnModes{}, err
 	}

@@ -190,7 +190,7 @@ func (s *Service) deathSaveWrite(ctx context.Context, c *combatTx, call deathSav
 	if err != nil {
 		return nil, err
 	}
-	sources, err := s.deathSaveSources(ctx, c.tx, c.session.CampaignID, who, s.sunOnce(ctx, c.q, c.enc), states, sheet.Traits)
+	sources, err := s.deathSaveSources(ctx, c.tx, c.session.CampaignID, who, s.sunOnce(ctx, c.q, c.enc, cs...), states, sheet.Traits)
 	if err != nil {
 		return nil, err
 	}

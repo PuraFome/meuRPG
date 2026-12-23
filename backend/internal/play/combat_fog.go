@@ -837,7 +837,7 @@ func (s *Service) positionChanged(ctx context.Context, campaignID string, e play
 	if from == nil {
 		from = &to
 	}
-	if wide, ok := s.fog.(SpreadFogSource); ok {
+	if wide, ok := s.fog.(SpreadFogSource); ok && c.Kind == kindNPC { // a player's move is told whole
 		if sp := s.seenSpace(ctx, e, c); sp.Side > 1 {
 			wide.CombatSpaceMoved(ctx, campaignID, *e.MapID, c.Kind == kindNPC, sp.SquaresAt(*from, to))
 			return

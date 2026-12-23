@@ -93,7 +93,7 @@ func (sg *sight) inTheDark() map[string]grid.Square {
 		if m.Dead || !on {
 			continue
 		}
-		if !slices.ContainsFunc(viewSquares(sg.spaces, m.CharacterID, sq), func(at grid.Square) bool {
+		if !slices.ContainsFunc(sg.seeing(spaceOrSquare(sg.spaces, m.CharacterID, sq)), func(at grid.Square) bool {
 			return !sg.entry.lit.InTheDark(vision.Viewer{At: at, Senses: m.Senses})
 		}) {
 			out[m.CharacterID] = sq

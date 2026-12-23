@@ -93,7 +93,7 @@ func (s *Service) reactionView(ctx context.Context, m authz.Membership, d *encou
 	if err != nil {
 		return nil, nil, err
 	}
-	wv := &windowView{s: s, ctx: ctx, m: m, v: v, d: d, names: names, byID: combatantsByID(d.cs), asleep: asleep, sun: s.sunOnce(ctx, s.queries, d.enc)}
+	wv := &windowView{s: s, ctx: ctx, m: m, v: v, d: d, names: names, byID: combatantsByID(d.cs), asleep: asleep, sun: s.sunOnce(ctx, s.queries, d.enc, d.cs...)}
 	line := waitLine{holds: reaction.HoldsTurn}
 	windows, err := wv.openWindows(open, &line)
 	if err != nil {

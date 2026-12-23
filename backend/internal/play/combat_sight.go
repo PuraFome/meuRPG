@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	maplink "github.com/PuraFome/meuRPG/backend/internal/maps/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/sight"
@@ -67,7 +68,7 @@ func (e eyes) inAir(subj playdb.Combatant) bool {
 }
 
 // perceives says whether the observer, with the senses of its sheet, sees the subject now: any square of the one sees any
-// of the other, each from the square it carries, at the distance of the gap between them. No
+// of the other, the observer from the squares that look out of its space, at the distance of the gap between them. No
 // sense passes the master's hidden mark against a player, whose player must also see the token (RN-10).
 func (e eyes) perceives(obs, subj playdb.Combatant, senses link.Senses) bool {
 	if !e.knows(obs, subj) {
@@ -88,9 +89,7 @@ func (e eyes) perceives(obs, subj playdb.Combatant, senses link.Senses) bool {
 		dc, dr := grid.Gap(from, to)
 		look.DistanceSqFt, look.Measured = vision.DistSqFt(grid.Square{}, grid.Square{Col: dc, Row: dr}), !e.theatre
 		if e.fog != nil {
-			onMap = func(v vision.Senses) bool {
-				return grid.AnyPair(from, to, func(a, b grid.Square) bool { return e.fog.sight.CanSee(a, v, b) })
-			}
+			onMap = func(v vision.Senses) bool { return maplink.CanSeeSpace(e.fog.sight, from, v, to) }
 		}
 	}
 	return look.Sees(onMap)

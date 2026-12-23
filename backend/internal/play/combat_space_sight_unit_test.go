@@ -4,14 +4,97 @@ import (
 	"context"
 	"maps"
 	"slices"
+	"strings"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/vision"
 )
+
+// emptyDB answers every query with nothing and keeps the names of the queries asked.
+type emptyDB struct {
+	playdb.DBTX
+	asked []string
+}
+
+func (d *emptyDB) note(sql string) { d.asked = append(d.asked, strings.Fields(sql)[2]) }
+
+func (d *emptyDB) Query(_ context.Context, sql string, _ ...any) (pgx.Rows, error) {
+	d.note(sql)
+	return noResult{}, nil
+}
+
+func (d *emptyDB) QueryRow(_ context.Context, sql string, _ ...any) pgx.Row {
+	d.note(sql)
+	return noResult{}
+}
+
+type noResult struct{ pgx.Rows }
+
+func (noResult) Next() bool        { return false }
+func (noResult) Err() error        { return nil }
+func (noResult) Close()            {}
+func (noResult) Scan(...any) error { return nil }
+
+// The sunlight reads the combatants only for a rider whose mount the caller does not hold.
+func TestSpaceSightSunlightReadsTheCombatantsOnlyForAMountItDoesNotHold(t *testing.T) {
+	t.Parallel()
+	cs, rider, mount := unseenMount()
+	for _, tc := range []struct {
+		name string
+		held []playdb.Combatant
+		want bool
+	}{
+		{"a one-square creature", []playdb.Combatant{spaceFighter("foe", "medium", 1, 1)}, false},
+		{"a list with the mount", cs, false},
+		{"a rider alone", []playdb.Combatant{rider}, true},
+		{"a mount alone", []playdb.Combatant{mount}, false},
+	} {
+		db := &emptyDB{}
+		if _, err := new(Service).sunlightOf(t.Context(), playdb.New(db), playdb.Encounter{SunlightOn: true}, tc.held); err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if got := slices.Contains(db.asked, "ListCombatants"); got != tc.want {
+			t.Errorf("%s: queries %v, list read = %v, want %v", tc.name, db.asked, got, tc.want)
+		}
+	}
+}
+
+// A consumable of a character outside the combat, for another one outside it, does not settle the combat.
+func TestSpaceSightAUseOutsideTheCombatDoesNotSettleIt(t *testing.T) {
+	t.Parallel()
+	f, err := new(Service).openFight(t.Context(), nil, playdb.New(&emptyDB{}), nil, playdb.GameSession{}, consumableCall{}, true)
+	if f != nil || err != nil {
+		t.Errorf("openFight = %v, %v, want no fight and no settling", f, err)
+	}
+}
+
+// A player's rider is told to the fog whole, with no read of its mount.
+func TestSpaceSightAPlayersMoveReadsNoMount(t *testing.T) {
+	t.Parallel()
+	_, rider, _ := unseenMount()
+	rider.Kind = kindPlayer
+	fog, mapID := &moveFogFake{}, "map"
+	(&Service{fog: fog}).positionChanged(t.Context(), "c", playdb.Encounter{MapID: &mapID}, rider, nil)
+	if fog.moves != 1 || fog.watched != nil {
+		t.Errorf("the fog heard %d moves and %v", fog.moves, fog.watched)
+	}
+}
+
+type moveFogFake struct {
+	spreadFogFake
+	moves int
+}
+
+func (f *moveFogFake) CombatMoved(context.Context, string, string, bool, grid.Square, grid.Square) {
+	f.moves++
+}
 
 // Sight of a creature of more than one square (RN-10): seeing any square of it is seeing it.
 
@@ -196,5 +279,26 @@ func TestSpaceSightTheSurfaceIsTheMostOfTheSquaresSeen(t *testing.T) {
 	}
 	if got := surfaceUnder(layer, water, cs, ogre); got != grid.SurfaceWater {
 		t.Errorf("two of the three squares seen are water: %v", got)
+	}
+}
+
+// wideSight is a sight that knows the squares a space looks out of: none here.
+type wideSight struct {
+	sightFake
+	asked int
+}
+
+func (w *wideSight) CanSeeSpace(grid.Space, vision.Senses, grid.Space) bool {
+	w.asked++
+	return false
+}
+
+func TestSpaceSightSensesAskTheFogForTheSquaresThatLookOut(t *testing.T) {
+	t.Parallel()
+	sight := &wideSight{sightFake: sightFake{canSee: true}}
+	watcher, foe := sightOgre(), spaceFighter("foe", "medium", 9, 5)
+	e := eyes{fog: &fogSight{sight: sight}}
+	if e.perceives(watcher, foe, link.Senses{}) || sight.asked != 1 {
+		t.Errorf("the space was asked %d times", sight.asked)
 	}
 }

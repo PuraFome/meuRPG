@@ -263,7 +263,7 @@ func (f *takeActionFlow) turnUndead(ctx context.Context, sheet link.Sheet) error
 	dc := clamp32(sheet.ChannelDC, 0, math.MaxInt32)
 	ev := &channelEvent{DC: dc}
 	var turned []playdb.Combatant
-	sun := f.s.sunOnce(ctx, f.c.q, f.c.enc)
+	sun := f.s.sunOnce(ctx, f.c.q, f.c.enc, cs...)
 	for _, target := range cs {
 		if target.ID == f.who.ID || target.Defeated || target.Dismissed || !f.hearsTheCleric(cs, target) {
 			continue

@@ -4,11 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strings"
 	"sync"
-
-	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
-	"github.com/PuraFome/meuRPG/backend/internal/rules"
 
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -37,7 +33,8 @@ type sunlight struct {
 	cs    []playdb.Combatant
 }
 
-// lit says whether the combatant stands in sunlight: any square of its space does. Darkness beats the sun; an unplaced
+// lit says whether the combatant stands in sunlight: any square of its space on the grid does (a wall square too: the
+// reading has no terrain, and only a creature that already stands in a wall has one). Darkness beats the sun; an unplaced
 // combatant is in the sun of the whole map and in none of the squares.
 func (u sunlight) lit(c playdb.Combatant) bool {
 	if !u.on {
@@ -58,20 +55,23 @@ func (u sunlight) facts(cr combat.Creature, c playdb.Combatant) combat.Creature 
 }
 
 // sunlightOf reads the sunlight of the combat: nothing is read while it is off. A combat with no grid has no squares,
-// so the whole of it is in the sun.
-func (s *Service) sunlightOf(ctx context.Context, q *playdb.Queries, enc playdb.Encounter) (sunlight, error) {
+// so the whole of it is in the sun. held are the combatants the caller has, at least those it asks about; all of them are
+// read only for a rider whose mount is not among them.
+func (s *Service) sunlightOf(ctx context.Context, q *playdb.Queries, enc playdb.Encounter, held []playdb.Combatant) (sunlight, error) {
 	if !enc.SunlightOn {
 		return sunlight{}, nil
 	}
 	var zs []*zone
-	var cs []playdb.Combatant
+	cs := held
 	if !isTheatre(enc) {
 		var err error
 		if zs, err = readZonesOf(ctx, q, enc.ID); err != nil {
 			return sunlight{}, err
 		}
-		if cs, err = q.ListCombatants(ctx, enc.ID); err != nil {
-			return sunlight{}, fmt.Errorf("list the combatants: %w", err)
+		if slices.ContainsFunc(held, func(c playdb.Combatant) bool { return c.MountedOnID != nil && ridingOn(held, c) == nil }) {
+			if cs, err = q.ListCombatants(ctx, enc.ID); err != nil {
+				return sunlight{}, fmt.Errorf("list the combatants: %w", err)
+			}
 		}
 	}
 	return sunlightFrom(enc, zs, cs), nil
@@ -105,29 +105,12 @@ func sunlightFrom(enc playdb.Encounter, zones []*zone, cs []playdb.Combatant) su
 	return out
 }
 
-// sunTraitOf is the sunlight trait the stat block of a monster has, none for a key that is not one.
-func sunTraitOf(content *rules.Content, monsterKey string) playv1.SunlightTrait {
-	d, ok := content.MonsterDerived(monsterKey)
-	if !ok {
-		return playv1.SunlightTrait_SUNLIGHT_TRAIT_UNSPECIFIED
-	}
-	for _, f := range d.Features {
-		switch {
-		case strings.HasSuffix(f.Key, "#sunlight-weakness"):
-			return playv1.SunlightTrait_SUNLIGHT_TRAIT_WEAKNESS
-		case strings.HasSuffix(f.Key, "#sunlight-sensitivity"):
-			return playv1.SunlightTrait_SUNLIGHT_TRAIT_SENSITIVITY
-		}
-	}
-	return playv1.SunlightTrait_SUNLIGHT_TRAIT_UNSPECIFIED
-}
-
 // sunReading gives the sunlight an action's saving throws read: one reading for all of them.
 type sunReading = func() (sunlight, error)
 
 // sunOnce reads the sunlight when a save first asks for it, and never while the sun is off.
-func (s *Service) sunOnce(ctx context.Context, q *playdb.Queries, enc playdb.Encounter) sunReading {
-	return sync.OnceValues(func() (sunlight, error) { return s.sunlightOf(ctx, q, enc) })
+func (s *Service) sunOnce(ctx context.Context, q *playdb.Queries, enc playdb.Encounter, held ...playdb.Combatant) sunReading {
+	return sync.OnceValues(func() (sunlight, error) { return s.sunlightOf(ctx, q, enc, held) })
 }
 
 // read is a reading already made, as a sunReading.

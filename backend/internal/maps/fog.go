@@ -76,6 +76,8 @@ type fogInput struct {
 	layersRev         int32
 	lightRev          int32
 	epoch             int32 // the generation of what the players remember (maps.vision_epoch)
+	// terrain is the scene's walls and doors, for the squares a familiar looks out of; set once the scene is compiled.
+	terrain grid.Terrain
 }
 
 // fogged says whether a map's row has the fog of war on with a grid to work on.
@@ -116,8 +118,10 @@ const (
 	// compiled light and its walls, about 1.6 MB, and 80 kB for each view it keeps.
 	litCacheSize = 8
 	// viewsPerScene is how many viewers' views a compiled scene keeps. A table
-	// has a handful of characters; when the limit is reached the views start over.
-	viewsPerScene = 24
+	// has a handful of characters, and a character of more than one square has a view per
+	// square: eight Large ones (32 views) fit beside 24 more. When the limit is reached
+	// the views start over.
+	viewsPerScene = 56
 )
 
 // litKey is what a compiled scene depends on, hashed: a scene with the same key
@@ -372,10 +376,11 @@ func (s *Service) newSight(ctx context.Context, tx pgx.Tx, in fogInput, points [
 		}
 	}
 
-	if sg.extra, err = s.familiarEyes(ctx, tx, in, members, sg.stands, combat); err != nil {
+	if sg.entry, err = s.sceneEntry(ctx, tx, in, sources, obscured{clouds: combat.Clouds, dark: combat.MagicDark}); err != nil {
 		return nil, err
 	}
-	if sg.entry, err = s.sceneEntry(ctx, tx, in, sources, obscured{clouds: combat.Clouds, dark: combat.MagicDark}); err != nil {
+	in.terrain = sg.terrain()
+	if sg.extra, err = s.familiarEyes(ctx, tx, in, members, sg.stands, combat); err != nil {
 		return nil, err
 	}
 	return sg, nil
@@ -458,7 +463,7 @@ func (s *Service) familiarEyes(ctx context.Context, tx pgx.Tx, in fogInput, memb
 	var out map[string][]vision.Viewer
 	creatures := &creatureSquares{s: s, tx: tx, in: in}
 	for _, m := range members {
-		eyes, err := familiarViewers(ctx, creatures, stands, combat, m)
+		eyes, err := familiarViewers(ctx, creatures, in.terrain, stands, combat, m)
 		if err != nil {
 			return nil, err
 		}
@@ -473,9 +478,9 @@ func (s *Service) familiarEyes(ctx context.Context, tx pgx.Tx, in fogInput, memb
 	return out, nil
 }
 
-// familiarViewers are the viewers the member's familiar is, one for each square it takes, if the member looks through
+// familiarViewers are the viewers the member's familiar is, one for each square it looks out of, if the member looks through
 // its eyes and it is in range of the character: the gap between the two spaces.
-func familiarViewers(ctx context.Context, creatures *creatureSquares, stands map[string]grid.Square, combat link.CombatPositions, m link.PartyMember) ([]vision.Viewer, error) {
+func familiarViewers(ctx context.Context, creatures *creatureSquares, terrain grid.Terrain, stands map[string]grid.Square, combat link.CombatPositions, m link.PartyMember) ([]vision.Viewer, error) {
 	if m.Eyes == nil {
 		return nil, nil
 	}
@@ -496,7 +501,7 @@ func familiarViewers(ctx context.Context, creatures *creatureSquares, stands map
 		return nil, nil
 	}
 	var out []vision.Viewer
-	for _, sq := range its.Squares() {
+	for _, sq := range terrain.SeeingSquares(its) {
 		out = append(out, vision.Viewer{At: sq, Senses: m.Eyes.Senses})
 	}
 	return out, nil
@@ -510,10 +515,13 @@ func spaceOrSquare(spaces map[string]grid.Space, id string, at grid.Square) grid
 	return grid.Space{At: at}
 }
 
-// viewSquares are the squares of spaceOrSquare.
-func viewSquares(spaces map[string]grid.Space, id string, at grid.Square) []grid.Square {
-	return spaceOrSquare(spaces, id, at).Squares()
+// terrain is what stops sight on the compiled scene: its walls and doors.
+func (sg *sight) terrain() grid.Terrain {
+	return grid.Terrain{Grid: sg.g, Walls: sg.entry.set.walls, Doors: sg.entry.set.doors}
 }
+
+// seeing are the squares a creature with the space sees from.
+func (sg *sight) seeing(s grid.Space) []grid.Square { return sg.terrain().SeeingSquares(s) }
 
 // withinFamiliarSight says whether the familiar's square is within 30 m of the
 // character's: the straight line between the centers (RN-21).
@@ -692,7 +700,7 @@ func (sg *sight) viewOf(userID string) (view *vision.View, onMap bool) {
 		// surroundings (SRD): only the familiar's view is the player's, though the
 		// other characters' views still count for the party with "Visão do grupo".
 		if sq, ok := sg.stands[m.CharacterID]; ok && m.Eyes == nil {
-			for _, at := range viewSquares(sg.spaces, m.CharacterID, sq) {
+			for _, at := range sg.seeing(spaceOrSquare(sg.spaces, m.CharacterID, sq)) {
 				views = append(views, sg.entry.see(vision.Viewer{At: at, Senses: m.Senses}))
 			}
 		}

@@ -283,7 +283,7 @@ func (s *Service) rollTrapInCombat(ctx context.Context, c *combatTx, trap maplin
 	if err != nil {
 		return nil, err
 	}
-	targets, err := s.trapTargetsOf(ctx, c.tx, c.session.CampaignID, trap, effect, caught, s.sunOnce(ctx, c.q, c.enc), states)
+	targets, err := s.trapTargetsOf(ctx, c.tx, c.session.CampaignID, trap, effect, caught, s.sunOnce(ctx, c.q, c.enc, caught...), states)
 	if err != nil {
 		return nil, err
 	}

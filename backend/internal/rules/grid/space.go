@@ -249,6 +249,32 @@ func (s Space) Edge(d Direction) Square {
 	return Square{s.At.Col + on(d.Dx), s.At.Row + on(d.Dy)}
 }
 
+// SeeingSquares are the squares of the space that a creature sees and senses from: those joined to its stored square
+// inside the space, by steps across an edge, over squares that are no wall for sight (a wall, a closed, locked or secret
+// door, off the grid). With the stored square such a wall, the first other square in reading order starts; with all of
+// them walls, the stored square alone, as for a space of one square.
+func (t Terrain) SeeingSquares(s Space) []Square {
+	if s.side() == 1 {
+		return []Square{s.At}
+	}
+	all := s.Squares()
+	free := func(sq Square) bool { return !t.wall(sq) }
+	start := slices.IndexFunc(all, free)
+	if start < 0 {
+		return all[:1]
+	}
+	out := []Square{all[start]}
+	for i := 0; i < len(out); i++ {
+		at := out[i]
+		for _, sq := range []Square{{at.Col + 1, at.Row}, {at.Col - 1, at.Row}, {at.Col, at.Row + 1}, {at.Col, at.Row - 1}} {
+			if s.Has(sq) && free(sq) && !slices.Contains(out, sq) {
+				out = append(out, sq)
+			}
+		}
+	}
+	return out
+}
+
 // SpaceWithin says whether the nearest squares of the two spaces are within the
 // radius, in squares, center to center in a straight line.
 func SpaceWithin(a, b Space, radius int) bool {

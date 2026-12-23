@@ -220,6 +220,9 @@ func (s *Service) sightTx(ctx context.Context, c *combatTx, r *sightRun) (any, e
 	if err != nil {
 		return nil, err
 	}
+	if who == nil {
+		c.enc = playdb.Encounter{} // it left the combat the call read: filed as outside one
+	}
 	r.who, r.cs = who, cs
 	r.inCombat = who != nil
 	r.turns = r.inCombat && c.enc.Status == statusActive

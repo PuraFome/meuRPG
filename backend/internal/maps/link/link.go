@@ -79,7 +79,7 @@ type CombatPositions struct {
 	// the ones that are combatants and have a square, never a dismissed one.
 	Creatures map[string]grid.Square
 	// Spaces are the squares of those, by character or creature ID, that take more than one (a rider takes its
-	// mount's); their square above is the space's top-left one.
+	// mount's, unless the mount is hidden); their square above is the space's top-left one.
 	Spaces map[string]grid.Space
 	// Clouds and MagicDark are the squares the spell zones of the combat make heavily obscured (Fog Cloud,
 	// Stinking Cloud) or magically dark (Darkness). They block sight whoever cast them, hidden or not.
@@ -111,6 +111,20 @@ type CombatSight interface {
 	// caller has one (nil: the pool). It is the terrain the player knows: the walls, difficult terrain and
 	// cover of the squares they see now or remember, and plain floor elsewhere.
 	KnownTerrain(ctx context.Context, tx pgx.Tx, userID string) (grid.Terrain, error)
+}
+
+// SpaceSight is a CombatSight that knows which squares of a space look out: a wall or a shut door splits it.
+type SpaceSight interface {
+	CanSeeSpace(from grid.Space, senses vision.Senses, to grid.Space) bool
+}
+
+// CanSeeSpace says whether a viewer with the space from sees any square of the space to: from the squares a SpaceSight
+// says it looks out of, else from all of them.
+func CanSeeSpace(s CombatSight, from grid.Space, senses vision.Senses, to grid.Space) bool {
+	if wide, ok := s.(SpaceSight); ok {
+		return wide.CanSeeSpace(from, senses, to)
+	}
+	return grid.AnyPair(from, to, func(a, b grid.Square) bool { return s.CanSee(a, senses, b) })
 }
 
 // Eyes is what a creature notices with: its passive Perception and its senses

@@ -62,11 +62,14 @@ func (s *Service) openFight(ctx context.Context, tx pgx.Tx, q *playdb.Queries, h
 	if err != nil || !found {
 		return nil, err
 	}
+	giver, recv := wearerIn(cs, use.charText), wearerIn(cs, use.target)
+	if giver == nil && recv == nil { // neither fights: the combat is not settled, so its sight is not asked for
+		return nil, nil
+	}
 	c, err := s.settlingTx(ctx, combatTx{tx: tx, q: q, session: session, enc: enc, now: s.now(), hints: h, actorUserID: use.m.UserID})
 	if err != nil {
 		return nil, err
 	}
-	giver, recv := wearerIn(cs, use.charText), wearerIn(cs, use.target)
 	if giver == nil && (recv == nil || !costs) { // the combat has no part in it: no effect on a combatant and no line of the user's, but a dead receiver is refused
 		return nil, s.refuseTheDeadReceiver(ctx, c, recv)
 	}

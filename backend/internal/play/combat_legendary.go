@@ -10,6 +10,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -38,7 +39,7 @@ func (s *Service) addStatBlockProfiles(ctx context.Context, campaignID string, n
 			}
 			n.parry = slices.ContainsFunc(p.Reactions, func(r rules.MonsterReaction) bool { return r.Kind == rules.ReactionKindParry && r.ACBonus > 0 })
 		}
-		n.sunTrait = sunTraitOf(content, n.monsterKey)
+		n.sunTrait = effecttext.SunTrait(content, n.monsterKey)
 		if plan, ok := content.MonsterPlan(n.monsterKey); ok {
 			n.limited = limitedActionsOf(plan)
 			n.legendaryDetail = legendaryAttackDetails(n.legendary, plan)
@@ -155,7 +156,7 @@ func (s *Service) creatureLimits(ctx context.Context, campaignID string, d *enco
 	for _, c := range mine {
 		n := masterNPC{}
 		if v.master {
-			n.sunTrait = sunTraitOf(content, conv.OrZero(c.MonsterKey))
+			n.sunTrait = effecttext.SunTrait(content, conv.OrZero(c.MonsterKey))
 		}
 		if plan, ok := content.MonsterPlan(conv.OrZero(c.MonsterKey)); ok {
 			n.limited = limitedActionsOf(plan)
