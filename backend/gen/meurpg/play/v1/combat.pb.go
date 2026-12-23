@@ -4244,8 +4244,8 @@ type EncounterBlocked struct {
 	// FAMILIAR_SIGHT_BLOCKED: the cause.
 	FamiliarSightReason FamiliarSightBlockedReason `protobuf:"varint,20,opt,name=familiar_sight_reason,json=familiarSightReason,proto3,enum=meurpg.play.v1.FamiliarSightBlockedReason" json:"familiar_sight_reason,omitempty"`
 	// WALL_ON_SQUARE, SQUARE_OCCUPIED and SPACE_OFF_MAP of the room check of the master's move or placement
-	// (MoveCombatant): the side, in squares, of the space of the creature moved, 1 included. 0 on every other refusal,
-	// the SQUARE_OCCUPIED a walk meets on its way included.
+	// (MoveCombatant): the side, in squares, of the space of the creature moved, 2 to 4. 0 for a creature of one square
+	// and on every other refusal, the SQUARE_OCCUPIED a walk meets on its way included.
 	SpaceSquares  int32 `protobuf:"varint,10,opt,name=space_squares,json=spaceSquares,proto3" json:"space_squares,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

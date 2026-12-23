@@ -44,7 +44,7 @@ func TestSpaceRoomTheWholeSpaceIsAskedAbout(t *testing.T) {
 	}
 }
 
-func TestSpaceRoomTheMastersRefusalSaysTheSide(t *testing.T) {
+func TestSpaceRoomTheMastersRefusalSaysTheSideOfABigCreature(t *testing.T) {
 	t.Parallel()
 	ogre := spaceFighter("ogre", "large", 1, 1)
 	goblin := spaceFighter("goblin", "small", 6, 4)
@@ -59,8 +59,8 @@ func TestSpaceRoomTheMastersRefusalSaysTheSide(t *testing.T) {
 		{"past the edge", ogre, 9, 0, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SPACE_OFF_MAP, 2},
 		{"a wall", ogre, 3, 0, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WALL_ON_SQUARE, 2},
 		{"a creature", ogre, 5, 3, reasonOccupied, 2},
-		{"a wall under one square", goblin, 4, 1, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WALL_ON_SQUARE, 1},
-		{"one square onto a big creature", goblin, 2, 2, reasonOccupied, 1},
+		{"a wall under one square", goblin, 4, 1, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WALL_ON_SQUARE, 0},
+		{"one square onto a big creature", goblin, 2, 2, reasonOccupied, 0},
 	} {
 		a.target, a.col, a.row = tc.who, tc.col, tc.row
 		if got := wantBlockedBy(t, tc.name, a.mustHaveRoom(), tc.reason).GetSpaceSquares(); got != tc.side {

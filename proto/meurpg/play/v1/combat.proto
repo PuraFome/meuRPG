@@ -396,7 +396,7 @@ service CombatService {
   //
   // The master's move and placement, forced too, need the whole space of the creature (Combatant.space_squares): a
   // space past the edge of the map is SPACE_OFF_MAP, a wall on any square of it WALL_ON_SQUARE, and a creature it may
-  // not share with SQUARE_OCCUPIED, each with EncounterBlocked.space_squares. Columns, squares marked "Não dá para
+  // not share with SQUARE_OCCUPIED, each with EncounterBlocked.space_squares when the creature takes more than one square. Columns, squares marked "Não dá para
   // passar" and shut doors do not keep the master out. A creature of one square dropped on creatures of one square
   // only is not refused for them.
   //
@@ -2371,8 +2371,8 @@ message EncounterBlocked {
   // FAMILIAR_SIGHT_BLOCKED: the cause.
   FamiliarSightBlockedReason familiar_sight_reason = 20;
   // WALL_ON_SQUARE, SQUARE_OCCUPIED and SPACE_OFF_MAP of the room check of the master's move or placement
-  // (MoveCombatant): the side, in squares, of the space of the creature moved, 1 included. 0 on every other refusal,
-  // the SQUARE_OCCUPIED a walk meets on its way included.
+  // (MoveCombatant): the side, in squares, of the space of the creature moved, 2 to 4. 0 for a creature of one square
+  // and on every other refusal, the SQUARE_OCCUPIED a walk meets on its way included.
   int32 space_squares = 10;
 }
 

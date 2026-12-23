@@ -10,7 +10,6 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
-	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/space"
@@ -56,7 +55,7 @@ func bodiesAround(cs []playdb.Combatant, who playdb.Combatant, gone ...playdb.Co
 // or covers a creature it may not share with.
 func (a *moveAttempt) mustHaveRoom() error {
 	s := spreadOf(a.cs, a.target, true).MoveTo(grid.Square{Col: int(a.col), Row: int(a.row)})
-	side := func(b *playv1.EncounterBlocked) { b.SpaceSquares = conv.Int32(s.Side) }
+	side := func(b *playv1.EncounterBlocked) { b.SpaceSquares = spaceSquares(a.target.Size) }
 	var dragged []playdb.Combatant
 	if a.dragging && a.req.walking() && placed(a.target) { // as completeDrag moves it
 		dragged = []playdb.Combatant{a.dragged}

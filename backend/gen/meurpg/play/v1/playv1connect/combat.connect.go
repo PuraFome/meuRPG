@@ -509,7 +509,7 @@ type CombatServiceClient interface {
 	//
 	// The master's move and placement, forced too, need the whole space of the creature (Combatant.space_squares): a
 	// space past the edge of the map is SPACE_OFF_MAP, a wall on any square of it WALL_ON_SQUARE, and a creature it may
-	// not share with SQUARE_OCCUPIED, each with EncounterBlocked.space_squares. Columns, squares marked "Não dá para
+	// not share with SQUARE_OCCUPIED, each with EncounterBlocked.space_squares when the creature takes more than one square. Columns, squares marked "Não dá para
 	// passar" and shut doors do not keep the master out. A creature of one square dropped on creatures of one square
 	// only is not refused for them.
 	//
@@ -2846,7 +2846,7 @@ type CombatServiceHandler interface {
 	//
 	// The master's move and placement, forced too, need the whole space of the creature (Combatant.space_squares): a
 	// space past the edge of the map is SPACE_OFF_MAP, a wall on any square of it WALL_ON_SQUARE, and a creature it may
-	// not share with SQUARE_OCCUPIED, each with EncounterBlocked.space_squares. Columns, squares marked "Não dá para
+	// not share with SQUARE_OCCUPIED, each with EncounterBlocked.space_squares when the creature takes more than one square. Columns, squares marked "Não dá para
 	// passar" and shut doors do not keep the master out. A creature of one square dropped on creatures of one square
 	// only is not refused for them.
 	//
