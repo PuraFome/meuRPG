@@ -24,22 +24,38 @@ const (
 
 // featurePushRace makes Toren of a table race whose trait pushes on a hit, with a Strength save.
 func (rt *rollsTable) featurePushRace() {
-	ctx := rt.t.Context()
+	key := rt.featurePushEntry()
+	rt.changeToren(func(f *charactersv1.FullSheet) { f.RaceKey = key })
+}
+
+// twoAttackPusher is featurePushRace for a Toren with two attacks an action, with the push once a turn or on each hit.
+func (rt *rollsTable) twoAttackPusher(frequency string) {
+	key := rt.featurePushEntryOf(featurePushName, frequency)
+	rt.changeToren(func(f *charactersv1.FullSheet) {
+		f.RaceKey, f.Classes = key, []*charactersv1.ClassLevel{{ClassKey: "class:paladin", Level: 5}}
+	})
+}
+
+func (rt *rollsTable) changeToren(edit func(*charactersv1.FullSheet)) {
 	sheet := rt.toren.GetSheet()
-	sheet.GetFull().RaceKey = rt.featurePushEntry()
-	rt.toren = must(rt.master.characters.UpdateCharacter(ctx, rq(&charactersv1.UpdateCharacterRequest{
+	edit(sheet.GetFull())
+	rt.toren = must(rt.master.characters.UpdateCharacter(rt.t.Context(), rq(&charactersv1.UpdateCharacterRequest{
 		CampaignId: rt.campaign, CharacterId: rt.toren.GetId(), Revision: rt.toren.GetRevision(), Name: rt.toren.GetName(), Sheet: sheet,
 	}))).GetCharacter()
 }
 
 // featurePushEntry creates the table race whose trait pushes, and returns its key.
 func (rt *rollsTable) featurePushEntry() string {
+	return rt.featurePushEntryOf(featurePushName, "each_hit")
+}
+
+func (rt *rollsTable) featurePushEntryOf(name, frequency string) string {
 	ctx := rt.t.Context()
 	entry := must(rt.master.table.CreateTableEntry(ctx, rq(&rulesv1.CreateTableEntryRequest{
 		CampaignId: rt.campaign, Body: &rulesv1.CreateTableEntryRequest_TableRace{TableRace: &rulesv1.TableRace{
 			NamePt: "Raça de Teste da Mesa", Size: "Medium", SpeedFt: 30, Languages: []string{"language:common"},
-			Traits: []*rulesv1.TableFeature{{NamePt: featurePushName, DescPt: []string{"Texto de teste."}, Effects: []*rulesv1.TableEffect{{
-				Type: "hit_rider", ForcedMove: "push", ForcedMoveFt: 10, Frequency: "each_hit", SaveAbility: "str", Ability: "str",
+			Traits: []*rulesv1.TableFeature{{NamePt: name, DescPt: []string{"Texto de teste."}, Effects: []*rulesv1.TableEffect{{
+				Type: "hit_rider", ForcedMove: "push", ForcedMoveFt: 10, Frequency: frequency, SaveAbility: "str", Ability: "str",
 			}}}},
 		}},
 	}))).GetEntry()

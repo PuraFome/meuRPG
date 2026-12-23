@@ -1,6 +1,7 @@
 package leaktest
 
 import (
+	"cmp"
 	"regexp"
 	"strings"
 	"testing"
@@ -15,10 +16,15 @@ import (
 )
 
 // The push offer of a feature, read by two tables that differ only in what is hidden (#869): each audience reads, field by
-// field, the offers, the windows and the wait, its log, its options, the refusal of an answer, the screen and the events of the
-// streams. Only ids, times, revisions and the two session counters (sessionSeq of an event, lastSeq of the log) are normalised.
+// field, the whole combat (combatants and their squares, the turn order, offers, windows, the wait, zones), its log, its options
+// (with the damages that wait), the refusal of an answer, the screen and the events of the streams. Only ids, times, revisions and the two session counters (sessionSeq of an event, lastSeq of the log) are normalised.
 
-const npcPusherName = "Vulto Zorvak4321"
+const (
+	npcPusherName = "Vulto Zorvak4321"
+	// The other hidden enemy of the unseen push: another name for it and for its feature.
+	otherPusherName  = "Sombra Quorin8765"
+	otherFeatureName = "Arrasto Quorin8765"
+)
 
 // readCounters are sessionSeq and lastSeq, the session's counters: a write moves them whether or not a player may see it (a
 // hidden move, the save of Toren's sheet that gives him the race), and what they may tell is the matter of their own rows in
@@ -30,74 +36,51 @@ type pushTwin struct {
 	toren, npc bool // Toren has the feature; the master's enemy next to him is the one that attacks
 	plain      bool // the enemy that attacks is a human, with no feature
 	npcHidden  bool // the enemy that attacks is hidden before its hit
-	arrange    func(t *testing.T, rt *rollsTable)
-	act        func(t *testing.T, rt *rollsTable, offer string)
+	pusher     string
+	feature    string // the name of the enemy's feature
+	// twice gives Toren two attacks an action and frequency to his rider: arrange makes the first hit.
+	twice     bool
+	frequency string
+	// atHit, if set, replaces the damage of the hit, and its events are read; earlier is then the offer asked about.
+	atHit   func(t *testing.T, rt *rollsTable, pending string)
+	earlier *string
+	arrange func(t *testing.T, rt *rollsTable)
+	act     func(t *testing.T, rt *rollsTable, offer string)
 }
 
 // run plays the hit and reads the table after act, with the events the streams carried during act.
 func (tw pushTwin) run(t *testing.T) (read map[string]string, rt *rollsTable) {
 	t.Helper()
-	var npc *charactersv1.Character
-	rt = newRollsTableWith(t, func(rt *rollsTable) {
-		// The second map is the marker that closes the events read (hiddenOnlyEvents).
-		image := rt.master.upload(rt.campaign, "marca.png", pngOf(240, 160, 4))
-		rt.map2 = must(rt.master.maps.CreateMap(rt.t.Context(), rq(&mapsv1.CreateMapRequest{CampaignId: rt.campaign, Name: "Marca", ImageId: image}))).GetMap().GetId()
-		if tw.toren {
-			rt.featurePushRace()
-		}
-		key := rt.enemyRace(tw.npc && !tw.plain)
-		npc = must(rt.master.characters.CreateCharacter(rt.t.Context(), rq(&charactersv1.CreateCharacterRequest{
-			CampaignId: rt.campaign, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: npcPusherName,
-			Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
-				BaseScores: &rulesv1.AbilityScores{Strength: 16, Dexterity: 14, Constitution: 14, Intelligence: 10, Wisdom: 10, Charisma: 10},
-				RaceKey:    key, Classes: []*charactersv1.ClassLevel{{ClassKey: "class:barbarian", Level: 3}}, WeaponKeys: []string{dagger},
-			}}},
-		}))).GetCharacter()
-		rt.more = append(rt.more, &playv1.Participant{CharacterId: npc.GetId()})
-	})
-	m, caio := rt.master, rt.caio
-	for _, c := range rt.encounterOf(m).GetCombatants() {
-		if c.GetCharacterId() == npc.GetId() {
-			rt.ids[npcPusherName] = c.GetId()
+	npc := new(string)
+	rt = newRollsTableWith(t, func(rt *rollsTable) { *npc = tw.build(rt) })
+	for _, c := range rt.encounterOf(rt.master).GetCombatants() {
+		if c.GetCharacterId() == *npc {
+			rt.ids[tw.pusherName()] = c.GetId()
 		}
 	}
-	rt.move(t, npcPusherName, 4, 4)
+	rt.move(t, tw.pusherName(), 4, 4)
 	if tw.arrange != nil {
 		tw.arrange(t, rt)
 	}
-	if tw.npc {
-		rt.toTurn(npcPusherName)
-		if tw.npcHidden {
-			rt.hide(t, npcPusherName)
-		}
-		hit := rt.mustAttack(m, npcPusherName, dagger, labelToren, []int32{19}, nil)
-		rt.dice.ScriptFor(t, 4)
-		rt.damage(m, hit.GetPendingDamage().GetId(), func(r *playv1.RollDamageRequest) {
-			r.ExtrasChosen, r.Roll = true, &playv1.RollDamageRequest_RollInApp{RollInApp: true}
-		})
-		must(m.combat.ApplyPendingDamage(t.Context(), rq(&playv1.ApplyPendingDamageRequest{
-			CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), PendingDamageId: hit.GetPendingDamage().GetId(), IdempotencyKey: newKey(),
-		})))
-	} else {
-		rt.toTurn(labelToren)
-		hit := rt.mustAttack(caio, labelToren, dagger, "Esqueleto", []int32{19}, nil)
-		rt.dice.ScriptFor(t, 4, 1)
-		rt.damage(caio, hit.GetPendingDamage().GetId(), func(r *playv1.RollDamageRequest) {
-			r.ExtrasChosen, r.Roll = true, &playv1.RollDamageRequest_RollInApp{RollInApp: true}
-		})
+	pending := tw.hit(t, rt)
+	if tw.atHit == nil {
+		tw.damageHit(t, rt, pending)
 	}
-	offer := newKey() // a table with no offer asks about one that does not exist
-	if offers := rt.featureOffersOf(m); len(offers) == 1 {
-		offer = offers[0].GetId()
-	}
+	var offer string
 	events := rt.hiddenOnlyEvents(func() {
+		if tw.atHit != nil {
+			tw.atHit(t, rt, pending)
+		}
+		offer = tw.offerOf(t, rt)
 		if tw.act != nil {
 			tw.act(t, rt, offer)
 		}
-		read = rt.pushReads(t, offer)
+		read = rt.pushReads(t, offer, tw.readers(rt))
 	})
 	for name, lines := range events {
-		read[name] += strings.Join(lines, "\n")
+		if _, asked := read[name]; asked {
+			read[name] += strings.Join(lines, "\n")
+		}
 	}
 	for name, s := range read {
 		s = readRevision.ReplaceAllString(s, `"revision":0`)
@@ -106,8 +89,110 @@ func (tw pushTwin) run(t *testing.T) (read map[string]string, rt *rollsTable) {
 	return read, rt
 }
 
+// build makes the second map, Toren's feature and the enemy, and returns the enemy's character.
+func (tw pushTwin) build(rt *rollsTable) string {
+	// The second map is the marker that closes the events read (hiddenOnlyEvents).
+	image := rt.master.upload(rt.campaign, "marca.png", pngOf(240, 160, 4))
+	rt.map2 = must(rt.master.maps.CreateMap(rt.t.Context(), rq(&mapsv1.CreateMapRequest{CampaignId: rt.campaign, Name: "Marca", ImageId: image}))).GetMap().GetId()
+	switch {
+	case tw.twice:
+		rt.twoAttackPusher(tw.frequency)
+	case tw.toren:
+		rt.featurePushRace()
+	}
+	key := rt.enemyRace(tw.npc && !tw.plain, cmp.Or(tw.feature, featurePushName))
+	npc := must(rt.master.characters.CreateCharacter(rt.t.Context(), rq(&charactersv1.CreateCharacterRequest{
+		CampaignId: rt.campaign, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: tw.pusherName(),
+		Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
+			BaseScores: &rulesv1.AbilityScores{Strength: 16, Dexterity: 14, Constitution: 14, Intelligence: 10, Wisdom: 10, Charisma: 10},
+			RaceKey:    key, Classes: []*charactersv1.ClassLevel{{ClassKey: "class:barbarian", Level: 3}}, WeaponKeys: []string{dagger},
+		}}},
+	}))).GetCharacter()
+	rt.more = append(rt.more, &playv1.Participant{CharacterId: npc.GetId()})
+	return npc.GetId()
+}
+
+func (tw pushTwin) pusherName() string { return cmp.Or(tw.pusher, npcPusherName) }
+
+// hit is the attack that lands, and the damage it left waiting.
+func (tw pushTwin) hit(t *testing.T, rt *rollsTable) string {
+	t.Helper()
+	if !tw.npc {
+		return rt.torenHits(t)
+	}
+	rt.toTurn(tw.pusherName())
+	if tw.npcHidden {
+		rt.hide(t, tw.pusherName())
+	}
+	return rt.mustAttack(rt.master, tw.pusherName(), dagger, labelToren, []int32{19}, nil).GetPendingDamage().GetId()
+}
+
+// damageHit rolls the damage of the hit; an enemy's is applied too.
+func (tw pushTwin) damageHit(t *testing.T, rt *rollsTable, pending string) {
+	t.Helper()
+	if !tw.npc {
+		rt.torenDamages(t, rt.caio, pending)
+		return
+	}
+	rt.dice.ScriptFor(t, 4)
+	rt.damage(rt.master, pending, func(r *playv1.RollDamageRequest) {
+		r.ExtrasChosen, r.Roll = true, &playv1.RollDamageRequest_RollInApp{RollInApp: true}
+	})
+	must(rt.master.combat.ApplyPendingDamage(t.Context(), rq(&playv1.ApplyPendingDamageRequest{
+		CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), PendingDamageId: pending, IdempotencyKey: newKey(),
+	})))
+}
+
+// offerOf is the last offer the master reads, of as many as the table must have opened; with none, the earlier one the
+// table was given, or one that does not exist.
+func (tw pushTwin) offerOf(t *testing.T, rt *rollsTable) string {
+	t.Helper()
+	want := 0
+	switch {
+	case tw.atHit != nil:
+	case tw.twice:
+		want = 2
+	case tw.toren || (tw.npc && !tw.plain):
+		want = 1
+	}
+	offers := rt.featureOffersOf(rt.master)
+	if len(offers) != want {
+		t.Fatalf("the master reads %d offers, want %d: the positive control", len(offers), want)
+	}
+	switch {
+	case want > 0:
+		return offers[want-1].GetId()
+	case tw.earlier != nil:
+		return *tw.earlier
+	}
+	return newKey()
+}
+
+// readers are the players whose reads are compared. In the table with two offers Caio has one of his own still open in one
+// of the twins, so only Ana and the screen are.
+func (tw pushTwin) readers(rt *rollsTable) map[*person]string {
+	if tw.twice {
+		return map[*person]string{rt.ana: labelPens}
+	}
+	return map[*person]string{rt.caio: labelToren, rt.ana: labelPens}
+}
+
+func (rt *rollsTable) torenHits(t *testing.T) string {
+	t.Helper()
+	rt.toTurn(labelToren)
+	return rt.mustAttack(rt.caio, labelToren, dagger, "Esqueleto", []int32{19}, nil).GetPendingDamage().GetId()
+}
+
+func (rt *rollsTable) torenDamages(t *testing.T, p *person, pending string) {
+	t.Helper()
+	rt.dice.ScriptFor(t, 4, 1)
+	rt.damage(p, pending, func(r *playv1.RollDamageRequest) {
+		r.ExtrasChosen, r.Roll = true, &playv1.RollDamageRequest_RollInApp{RollInApp: true}
+	})
+}
+
 // pushReads is what each audience reads: the players, and the table screen. The master is each scenario's positive control.
-func (rt *rollsTable) pushReads(t *testing.T, offer string) map[string]string {
+func (rt *rollsTable) pushReads(t *testing.T, offer string, players map[*person]string) map[string]string {
 	t.Helper()
 	text := func(m proto.Message) string {
 		body, err := protojson.Marshal(m)
@@ -117,10 +202,8 @@ func (rt *rollsTable) pushReads(t *testing.T, offer string) map[string]string {
 		return string(body) + "\n"
 	}
 	out := map[string]string{}
-	for p, label := range map[*person]string{rt.caio: labelToren, rt.ana: labelPens} {
-		e := rt.encounterOf(p)
-		out[p.name] = text(&playv1.Encounter{HitRiders: e.GetHitRiders(), ReactionWindows: e.GetReactionWindows(), ReactionWait: e.GetReactionWait()}) +
-			text(rt.logOf(p)) + text(rt.optionsOf(p, label)) + rt.refusalOf(t, p, offer) + "\n"
+	for p, label := range players {
+		out[p.name] = text(rt.encounterOf(p)) + text(rt.logOf(p)) + text(rt.optionsOf(p, label)) + rt.refusalOf(t, p, offer) + "\n"
 	}
 	screen := must(rt.master.screen.GetTableScreen(t.Context(), rq(&playv1.GetTableScreenRequest{CampaignId: rt.campaign})))
 	out["screen"] = text(screen.GetStage().GetCombat())
@@ -128,11 +211,11 @@ func (rt *rollsTable) pushReads(t *testing.T, offer string) map[string]string {
 }
 
 // enemyRace is the race of the master's enemy: the one that pushes, or a human.
-func (rt *rollsTable) enemyRace(pushes bool) string {
+func (rt *rollsTable) enemyRace(pushes bool, feature string) string {
 	if !pushes {
 		return "race:human"
 	}
-	return rt.featurePushEntry()
+	return rt.featurePushEntryOf(feature, "each_hit")
 }
 
 func (rt *rollsTable) hide(t *testing.T, label string) {
@@ -167,9 +250,6 @@ func TestADismissedOfferOfAnEnemyReadsAsNoOffer(t *testing.T) {
 	t.Run("with the offer", func(t *testing.T) {
 		with, _ = pushTwin{npc: true, act: func(t *testing.T, rt *rollsTable, offer string) {
 			t.Helper()
-			if len(rt.featureOffersOf(rt.master)) != 1 {
-				t.Fatal("the master reads no offer: the positive control")
-			}
 			rt.answerPush(t, rt.master, offer, playv1.HitRiderChoice_HIT_RIDER_CHOICE_DECLINE)
 		}}.run(t)
 	})
@@ -183,11 +263,23 @@ func (tw pushTwin) enemy() pushTwin {
 	return tw
 }
 
+// requireAt fails unless the master reads the combatant on the square.
+func (rt *rollsTable) requireAt(t *testing.T, label string, col, row int32) {
+	t.Helper()
+	if c := rt.combatantOf(rt.master, label); c.GetCol() != col || c.GetRow() != row {
+		t.Errorf("%s is at (%d,%d), want (%d,%d): the positive control", label, c.GetCol(), c.GetRow(), col, row)
+	}
+}
+
 // A hidden creature that stops a push reads as a wall that stops it at the same square.
 func TestAHiddenCreatureThatStopsAPushReadsAsAWall(t *testing.T) {
 	push := func(t *testing.T, rt *rollsTable, offer string) {
 		t.Helper()
 		rt.answerPush(t, rt.caio, offer, playv1.HitRiderChoice_HIT_RIDER_CHOICE_PUSH)
+		rt.requireAt(t, "Esqueleto", 5, 5)
+		if lines := rt.saveLines(rt.master); len(lines) != 1 || !lines[0].GetHitRider().GetPushStopped() {
+			t.Errorf("the master reads %v, want a push that was stopped: the positive control", lines)
+		}
 	}
 	var creature, wall map[string]string
 	t.Run("a hidden creature", func(t *testing.T) {
@@ -205,24 +297,35 @@ func TestAHiddenCreatureThatStopsAPushReadsAsAWall(t *testing.T) {
 	samePushReads(t, creature, wall, "Caio", "Ana", "screen")
 }
 
-// A push by an unseen enemy names it to no player.
+// A push by an unseen enemy reads the same whatever the enemy and its feature are called, and names neither.
 func TestAPushByAnUnseenEnemyNamesItToNoPlayer(t *testing.T) {
-	read, _ := pushTwin{npc: true, npcHidden: true, act: func(t *testing.T, rt *rollsTable, offer string) {
-		t.Helper()
-		rt.answerPush(t, rt.master, offer, playv1.HitRiderChoice_HIT_RIDER_CHOICE_PUSH)
-		if !strings.Contains(rt.logOf(rt.master).String(), featurePushName) {
-			t.Error("the master reads no name: the positive control")
+	unseen := func(pusher, feature string) pushTwin {
+		return pushTwin{
+			npc: true, npcHidden: true, pusher: pusher, feature: feature,
+			// EscondidoA leaves the square behind Toren, so the push moves him two squares.
+			arrange: func(t *testing.T, rt *rollsTable) { t.Helper(); rt.move(t, "EscondidoA", 20, 14) },
+			act: func(t *testing.T, rt *rollsTable, offer string) {
+				t.Helper()
+				rt.answerPush(t, rt.master, offer, playv1.HitRiderChoice_HIT_RIDER_CHOICE_PUSH)
+				rt.requireAt(t, labelToren, 1, 7)
+				if !strings.Contains(rt.logOf(rt.master).String(), feature) {
+					t.Errorf("the master reads no %q: the positive control", feature)
+				}
+			},
 		}
-	}}.run(t)
-	for name, s := range read {
+	}
+	var one, other map[string]string
+	t.Run("one enemy", func(t *testing.T) { one, _ = unseen(npcPusherName, featurePushName).run(t) })
+	t.Run("another", func(t *testing.T) { other, _ = unseen(otherPusherName, otherFeatureName).run(t) })
+	samePushReads(t, one, other, "Caio", "Ana", "screen")
+	for name, s := range one {
 		if strings.Contains(s, "Zorvak4321") {
 			t.Errorf("%s reads the unseen enemy or its feature:\n%s", name, s)
 		}
 	}
 }
 
-// An offer that ended, or whose target was hidden, reads to the other player and the screen as a hit that offered nothing, and
-// the attacker's player is told of it what is told of an offer that never was.
+// An offer that ended, or whose target was hidden, reads to every player and the screen as a hit that offered nothing.
 func TestAnEndedOfferReadsAsNoOffer(t *testing.T) {
 	for name, act := range map[string]func(*testing.T, *rollsTable){
 		"the undo of its hit":        func(t *testing.T, rt *rollsTable) { t.Helper(); rt.undoLast(t) },
@@ -231,46 +334,86 @@ func TestAnEndedOfferReadsAsNoOffer(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			step := func(t *testing.T, rt *rollsTable, _ string) { t.Helper(); act(t, rt) }
-			var with, without map[string]string
-			t.Run("with the offer", func(t *testing.T) {
-				with, _ = pushTwin{toren: true, act: step}.run(t)
-			})
-			t.Run("without", func(t *testing.T) { without, _ = pushTwin{act: step}.run(t) })
-			samePushReads(t, with, without, "Ana", "screen")
-			// The attacker's player: the refusal is the last line before the events in both tables, and reads the same.
-			if a, b := riderRefusal(with["Caio"]), riderRefusal(without["Caio"]); a != b {
-				t.Errorf("Caio's refusals differ: %q and %q", a, b)
-			}
+			sameAsNoOffer(t, pushTwin{toren: true, act: step}, pushTwin{act: step})
 		})
 	}
-}
-
-// A target hidden before the damage opens no offer, and the attacker's player is refused as for one that does not exist.
-func TestATargetHiddenAtTheHitOpensNoOffer(t *testing.T) {
-	rt := newRollsTableWith(t, func(rt *rollsTable) { rt.featurePushRace() })
-	rt.toTurn(labelToren)
-	hit := rt.mustAttack(rt.caio, labelToren, dagger, "Esqueleto", []int32{19}, nil)
-	rt.hide(t, "Esqueleto")
-	rt.dice.ScriptFor(t, 4, 1)
-	rt.damage(rt.master, hit.GetPendingDamage().GetId(), func(r *playv1.RollDamageRequest) {
-		r.ExtrasChosen, r.Roll = true, &playv1.RollDamageRequest_RollInApp{RollInApp: true}
+	t.Run("the turn of an enemy, whose target is a player's", func(t *testing.T) {
+		step := func(t *testing.T, rt *rollsTable, _ string) { t.Helper(); rt.endTurn(rt.master) }
+		sameAsNoOffer(t, pushTwin{npc: true, act: step}, pushTwin{act: step}.enemy())
 	})
-	for _, p := range []*person{rt.master, rt.caio, rt.ana} {
-		if got := rt.featureOffersOf(p); len(got) != 0 {
-			t.Errorf("%s reads the offers %v", p.name, got)
-		}
-	}
-	if a, b := rt.refusalOf(t, rt.caio, newKey()), rt.refusalOf(t, rt.caio, newKey()); a != b {
-		t.Errorf("the refusals differ: %q and %q", a, b)
-	}
 }
 
-// riderRefusal is the line of the refusal in what a player read.
-func riderRefusal(read string) string {
-	for _, line := range strings.Split(read, "\n") {
-		if strings.HasPrefix(line, "failed_precondition") || strings.HasPrefix(line, "permission_denied") {
-			return line
+// sameAsNoOffer runs the twin with the offer and the one without it and compares every reader.
+func sameAsNoOffer(t *testing.T, offered, none pushTwin) {
+	t.Helper()
+	var with, without map[string]string
+	t.Run("with the offer", func(t *testing.T) { with, _ = offered.run(t) })
+	t.Run("without", func(t *testing.T) { without, _ = none.run(t) })
+	samePushReads(t, with, without, "Caio", "Ana", "screen")
+}
+
+// A target hidden before the damage opens no offer, and reads as in the table whose hit never offers one. Each table had a
+// hit a turn earlier, and the offer of that one, ended, is refused like one that does not exist.
+func TestATargetHiddenAtTheHitOpensNoOffer(t *testing.T) {
+	hidden := func(toren bool) pushTwin {
+		earlier := new(string)
+		return pushTwin{
+			toren: toren, earlier: earlier,
+			arrange: func(t *testing.T, rt *rollsTable) { t.Helper(); *earlier = rt.earlierOffer(t, toren) },
+			atHit: func(t *testing.T, rt *rollsTable, pending string) {
+				t.Helper()
+				rt.hide(t, "Esqueleto")
+				before := rt.combatantOf(rt.master, "Esqueleto").GetHitPointsCurrent()
+				rt.torenDamages(t, rt.master, pending)
+				if after := rt.combatantOf(rt.master, "Esqueleto").GetHitPointsCurrent(); after >= before {
+					t.Errorf("the skeleton has %d hit points after %d: the damage did not land", after, before)
+				}
+			},
 		}
 	}
-	return ""
+	var with, without map[string]string
+	t.Run("with the feature", func(t *testing.T) { with, _ = hidden(true).run(t) })
+	t.Run("without", func(t *testing.T) { without, _ = hidden(false).run(t) })
+	samePushReads(t, with, without, "Caio", "Ana", "screen")
+}
+
+// earlierOffer is a hit of Toren's in an earlier turn, and the id of its offer, which ended with the turn; a table with no
+// feature has none, and gives an id that does not exist.
+func (rt *rollsTable) earlierOffer(t *testing.T, offered bool) string {
+	t.Helper()
+	rt.torenDamages(t, rt.caio, rt.torenHits(t))
+	id := newKey()
+	if offered {
+		offers := rt.featureOffersOf(rt.master)
+		if len(offers) != 1 {
+			t.Fatalf("the master reads %d offers of the earlier hit, want one: the positive control", len(offers))
+		}
+		id = offers[0].GetId()
+	}
+	rt.endTurn(rt.caio)
+	return id
+}
+
+// The other offer that a once-a-turn push closes reads to the other player and the screen as the one a push of every hit
+// leaves open.
+func TestAOnceATurnCloseReadsAsNoClose(t *testing.T) {
+	answer := func(left int) func(*testing.T, *rollsTable, string) {
+		return func(t *testing.T, rt *rollsTable, _ string) {
+			t.Helper()
+			rt.answerPush(t, rt.caio, rt.featureOffersOf(rt.master)[0].GetId(), playv1.HitRiderChoice_HIT_RIDER_CHOICE_PUSH)
+			rt.requireAt(t, "Esqueleto", 6, 5)
+			if got := rt.featureOffersOf(rt.master); len(got) != left {
+				t.Errorf("the master reads %d offers after the answer, want %d: the positive control", len(got), left)
+			}
+		}
+	}
+	first := func(t *testing.T, rt *rollsTable) { t.Helper(); rt.torenDamages(t, rt.caio, rt.torenHits(t)) }
+	var closed, open map[string]string
+	t.Run("once a turn", func(t *testing.T) {
+		closed, _ = pushTwin{toren: true, twice: true, frequency: "once_per_turn", arrange: first, act: answer(0)}.run(t)
+	})
+	t.Run("each hit", func(t *testing.T) {
+		open, _ = pushTwin{toren: true, twice: true, frequency: "each_hit", arrange: first, act: answer(1)}.run(t)
+	})
+	samePushReads(t, closed, open, "Ana", "screen")
 }
