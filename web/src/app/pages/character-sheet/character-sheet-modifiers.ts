@@ -1,5 +1,6 @@
 import type { AttunementEntryVm } from '../../core/characters/attunement';
 import type {
+  AttackVm,
   FullSheetVm,
   HintVm,
   ItemModifierLineVm,
@@ -29,12 +30,42 @@ function targetWords(targets: readonly string[]): string {
   return attack ? 'no ataque' : 'no dano';
 }
 
+/** "Arco longo", "Arco longo e Arco curto", "A, B e C". */
+function joinNames(names: readonly string[]): string {
+  const last = names.at(-1) ?? '';
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} e ${last}` : last;
+}
+
+/**
+ * The words of a line's targets. A weapon's number that comes from anything but the weapon itself (the Bracers of
+ * Archery on each bow) says which weapons of the attacks it is added to: alone, "no dano" would read as any weapon.
+ */
+function lineTarget(
+  sourceKey: string,
+  targets: readonly string[],
+  attacks: readonly Pick<AttackVm, 'key' | 'namePt'>[],
+): string {
+  const words = targetWords(targets);
+  if (!targets.every(isWeaponTarget)) {
+    return words;
+  }
+  const keys = new Set(targets.map((t) => t.slice(t.indexOf(':') + 1)));
+  keys.delete(sourceKey);
+  const names = Array.from(keys, (k) => attacks.find((a) => a.key === k)?.namePt ?? '').filter(
+    Boolean,
+  );
+  return names.length > 0 ? `${words} com ${joinNames(names)}` : words;
+}
+
 /**
  * One line per source and number, in the order of the server's entries: the bonus, the name and where it is added.
  * A weapon's attack and damage share one line. A copy that does not count keeps its own line, apart from the one that
  * does.
  */
-export function itemModifierLines(modifiers: readonly ItemModifierVm[]): ItemModifierLineVm[] {
+export function itemModifierLines(
+  modifiers: readonly ItemModifierVm[],
+  attacks: readonly Pick<AttackVm, 'key' | 'namePt'>[] = [],
+): ItemModifierLineVm[] {
   const lines = new Map<string, ItemModifierVm[]>();
   for (const m of modifiers) {
     const number = isWeaponTarget(m.target) ? 'weapon' : m.target;
@@ -46,7 +77,11 @@ export function itemModifierLines(modifiers: readonly ItemModifierVm[]): ItemMod
     sourceKey: own[0].sourceKey,
     value: own[0].value,
     namePt: own[0].sourceNamePt,
-    targetPt: targetWords(own.map((m) => m.target)),
+    targetPt: lineTarget(
+      own[0].sourceKey,
+      own.map((m) => m.target),
+      attacks,
+    ),
     counts: own[0].counts,
     reasonPt: own[0].reasonPt,
   }));
