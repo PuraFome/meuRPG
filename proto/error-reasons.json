@@ -624,11 +624,11 @@
           "enum": "MasterRule",
           "reasons": [
             "SPELL_RANGE",
+            "TOTAL_COVER",
             "TARGET_COUNT"
           ],
           "unsent": [
             "REACH",
-            "TOTAL_COVER",
             "ACTION_USED",
             "BONUS_ACTION_USED",
             "REACTION_USED",

@@ -149,7 +149,8 @@ type CastingServiceClient interface {
 	//     level (NO_SLOT) or is in a beast form (EncounterBlocked, WILD_SHAPE_NO_SPELLS);
 	//     a Mage Armor target wears armor (TARGET_WEARS_ARMOR); or a player's target of a spell that is
 	//     not an area is behind total cover on the session's map, on the walls the player knows
-	//     (EncounterBlocked, TARGET_COVER_TOTAL; the master is not checked); or a player's spell at a
+	//     (EncounterBlocked, TARGET_COVER_TOTAL; the master's, behind the map's walls, is warned instead,
+	//     `TOTAL_COVER` in `MasterRuleWarning`, asked when the cast starts); or a player's spell at a
 	//     target beyond its reach on the map, a spell attack included (CastingBlocked, TARGET_OUT_OF_REACH, with
 	//     missing_ft; the master's is warned instead, `SPELL_RANGE` in `MasterRuleWarning`, asked when the cast
 	//     starts); or, where the map does not know the distance, a player's spell without an attack roll
@@ -399,7 +400,8 @@ type CastingServiceHandler interface {
 	//     level (NO_SLOT) or is in a beast form (EncounterBlocked, WILD_SHAPE_NO_SPELLS);
 	//     a Mage Armor target wears armor (TARGET_WEARS_ARMOR); or a player's target of a spell that is
 	//     not an area is behind total cover on the session's map, on the walls the player knows
-	//     (EncounterBlocked, TARGET_COVER_TOTAL; the master is not checked); or a player's spell at a
+	//     (EncounterBlocked, TARGET_COVER_TOTAL; the master's, behind the map's walls, is warned instead,
+	//     `TOTAL_COVER` in `MasterRuleWarning`, asked when the cast starts); or a player's spell at a
 	//     target beyond its reach on the map, a spell attack included (CastingBlocked, TARGET_OUT_OF_REACH, with
 	//     missing_ft; the master's is warned instead, `SPELL_RANGE` in `MasterRuleWarning`, asked when the cast
 	//     starts); or, where the map does not know the distance, a player's spell without an attack roll

@@ -388,7 +388,7 @@ func targetsFor(terrain grid.Terrain, cs []playdb.Combatant, attacker playdb.Com
 		}
 		cover := coverAgainst(terrain, attacker, t, pool)
 		target := withCover(&playv1.TargetInReach{CombatantId: t.ID, Label: t.Label, State: stateOf(t)}, cover)
-		target.Untargetable = cover.total() && !v.master
+		target.Untargetable = cover.total()
 		if scope.theatre {
 			out = append(out, target)
 			continue

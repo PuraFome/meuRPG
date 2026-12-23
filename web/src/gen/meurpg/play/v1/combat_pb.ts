@@ -6013,7 +6013,7 @@ export type TargetInReach = Message<"meurpg.play.v1.TargetInReach"> & {
    * The cover it has against this attacker (D4): the larger of what the map
    * gives along the line (a painted cover square, a creature in between, a wall)
    * and the master's mark. TOTAL means it cannot be targeted (RollAttack and
-   * CastSpell refuse a player with TARGET_COVER_TOTAL); for an area spell it is
+   * CastSpell refuse a player with TARGET_COVER_TOTAL and warn the master); for an area spell it is
    * only a note. Never an armor class: a player never gets one (RN-20).
    *
    * @generated from field: meurpg.play.v1.CoverDegree cover = 6;
@@ -6028,10 +6028,11 @@ export type TargetInReach = Message<"meurpg.play.v1.TargetInReach"> & {
   coverSource: CoverSource;
 
   /**
-   * True when this caller cannot target it: total cover against the attacker
-   * (an attack, or a single-target spell). The app offers it as no target, with
-   * the reason, and does no cover math of its own. Never true for the master,
-   * who has the last word, and never for an area spell.
+   * True when the rules let nobody target it: total cover against the attacker
+   * (an attack, or a single-target spell), as this caller reads the cover. The app
+   * does no cover math of its own: it offers it to a player as no target, with
+   * the reason; the master may still pick it and is asked to confirm
+   * (TOTAL_COVER). Never true for an area spell.
    *
    * @generated from field: bool untargetable = 8;
    */
@@ -15787,7 +15788,7 @@ export const CombatantSideSchema: GenEnum<CombatantSide> = /*@__PURE__*/
  * CoverDegree is how much a combatant is covered against an attack (SRD 5.1,
  * D4): half gives +2 to armor class and Dexterity saves, three-quarters +5, and
  * a target with total cover cannot be targeted by an attack or a single-target
- * spell. UNSPECIFIED is "not worked out" (for example a combatant with no
+ * spell (the master is warned and may go ahead). UNSPECIFIED is "not worked out" (for example a combatant with no
  * square): read it as NONE.
  *
  * @generated from enum meurpg.play.v1.CoverDegree
@@ -16318,7 +16319,8 @@ export enum EncounterBlockedReason {
 
   /**
    * RollAttack, CastSpell: the target has total cover against the attacker, from
-   * a wall on the line or the master's mark, so it cannot be targeted.
+   * a wall on the line or the master's mark, so it cannot be targeted. A player's
+   * call only: the master's is warned instead (TOTAL_COVER in MasterRuleWarning).
    *
    * @generated from enum value: ENCOUNTER_BLOCKED_REASON_TARGET_COVER_TOTAL = 37;
    */

@@ -107,8 +107,8 @@ func (s *Service) reachOfTargets(ctx context.Context, campaignID string, spell *
 	return out, nil
 }
 
-// checkOnMap checks the targets on the map: one beyond the spell's reach is refused for a player and noted for the master,
-// and one behind total cover is refused for a player. The squares are read once.
+// checkOnMap checks the targets on the map: one beyond the spell's reach, or behind total cover, is refused for a player and
+// noted for the master. The squares are read once.
 func (s *Service) checkOnMap(ctx context.Context, c *combatTx, m authz.Membership, plan castPlan) error {
 	v := viewerOf(m)
 	pos, err := s.tokenSquares(ctx, c.tx, c.session)
@@ -118,10 +118,7 @@ func (s *Service) checkOnMap(ctx context.Context, c *combatTx, m authz.Membershi
 	if err := checkReach(&c.warn, v.mayGoPast(), plan, pos); err != nil {
 		return err
 	}
-	if !v.readsKnownWalls() { // here it stands for "the caller is a player", not for the walls
-		return nil
-	}
-	return s.checkCover(ctx, c, m.UserID, plan, pos)
+	return s.checkCover(ctx, c, v, plan, pos)
 }
 
 // checkReach refuses a target beyond the spell's reach on the map; the master's is noted in warn. The master with no

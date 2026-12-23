@@ -142,7 +142,7 @@ func spellTargetList(terrain grid.Terrain, cs []playdb.Combatant, caster playdb.
 		}
 		cover := coverAgainst(terrain, caster, t, pool)
 		target := withCover(&playv1.TargetInReach{CombatantId: t.ID, Label: t.Label, State: stateOf(t)}, cover)
-		target.Untargetable = cover.total() && !v.master && !sp.Area && t.ID != caster.ID
+		target.Untargetable = cover.total() && !sp.Area && t.ID != caster.ID
 		if theatre {
 			out = append(out, target)
 			continue

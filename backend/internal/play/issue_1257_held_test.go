@@ -119,6 +119,36 @@ func TestIssue1257_ADieOfAPlayersAttackAnsweredAfterTheTargetMovedAway(t *testin
 	}
 }
 
+// The same for total cover that appears after the player's attack was made: the master's answer asks and keeps nothing, and
+// the player's is refused.
+func TestIssue1259_ADieOfAPlayersAttackAnsweredAfterTheTargetGotTotalCover(t *testing.T) {
+	t.Parallel()
+	for name, byMaster := range map[string]bool{"by the player": false, "by the master": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, e := inspiredBrisa(t, 2)
+			res, err := a.attack(t, a.bia, e, "Brisa", maceKey, "Goblin", d20(4))
+			if err != nil || res.GetHeldRollOffer() == nil {
+				t.Fatalf("RollAttack(player) = %v, %v; want the die's question", res, err)
+			}
+			(&cave{armed: a}).mark(t, "Goblin", playv1.CoverDegree_COVER_DEGREE_TOTAL)
+			if !byMaster {
+				_, err := a.answerHeldRoll(t, a.bia, res.GetHeldRollOffer().GetHoldId(), dieAnswer(true))
+				wantEncounterBlocked(t, err, reasonCoverTotal)
+				return
+			}
+			a.h.afterThePlayersChance()
+			if _, err := a.answerHeldRoll(t, a.master, res.GetHeldRollOffer().GetHoldId(), dieAnswer(true)); err != nil {
+				t.Fatalf("the master's answer: error = %v", err)
+			}
+			if !byLabel(t, a.get(t, a.master), "Brisa").GetActionUsed() {
+				t.Error("the action is not spent after the answer")
+			}
+			wantKept(t, "the master", a.loggedRules(t, a.master, e))
+		})
+	}
+}
+
 // What refuses the call whatever is confirmed comes before the warning.
 func TestIssue1257_AnOpenQuestionRefusesTheCastBeforeTheWarning(t *testing.T) {
 	t.Parallel()

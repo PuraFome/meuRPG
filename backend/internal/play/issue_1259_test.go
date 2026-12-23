@@ -68,6 +68,18 @@ func TestIssue1259_APlayersShotThroughAWallIsStillRefused(t *testing.T) {
 	wantEncounterBlocked(t, err, reasonCoverTotal)
 }
 
+// The master's lists mark total cover as a player's do, and a player's list keeps marking what the map covers.
+func TestIssue1259_APlayersTargetListStillMarksTheTargetBehindAWall(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	o := a.useFlatMap(t, gridColumns)
+	e := a.passTo(t, a.threeAndAGoblin(t), "Pensantus")
+	o.wall(grid.Square{Col: 7, Row: 3}) // between Pensantus (10,3) and the goblin (4,3)
+	if tg := targetOf(a.mustOptions(t, a.ana, e, "Pensantus"), fireBolt, "Goblin"); tg == nil || !tg.GetUntargetable() {
+		t.Errorf("the player's Goblin for Fire Bolt = %v, want listed and untargetable", tg)
+	}
+}
+
 func TestIssue1259_AShotAtHalfCoverRollsWithNoWarning(t *testing.T) {
 	t.Parallel()
 	a, e, o := goblinShot(t)

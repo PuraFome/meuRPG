@@ -588,7 +588,8 @@ func (f *attackFlow) reachRefusal() (int32, error) {
 }
 
 // readCover is D4: the cover the target has against this attacker. Total cover (a wall on the line, or the
-// master's mark) makes it untargetable for a player; the master has the last word. An opportunity attack
+// master's mark) makes it untargetable for a player; the master's attack is noted (TOTAL_COVER, #1259), measured on
+// the real cover, and the master answering the die of a player's request is asked nothing. An opportunity attack
 // comes right before the mover leaves the reach: the cover is measured with it on the square it left the
 // reach at, not where it stands now (a door it walked through is not between the two).
 func (f *attackFlow) readCover(ctx context.Context) error {
@@ -618,10 +619,20 @@ func (f *attackFlow) readCover(ctx context.Context) error {
 		cp = cp.ignoring(ignoresCover(f.sheet.Traits, shape, shape.rangedAt(dist, placedBoth && !isTheatre(f.c.enc))))
 	}
 	f.cp = cp
-	if cp.shown.total() && !f.v.master {
-		return errCoverTotal()
+	return f.checkTotalCover()
+}
+
+// checkTotalCover asks readCover's rule of the cover it left in f.cp.
+func (f *attackFlow) checkTotalCover() error {
+	cover := f.cp.shown
+	if f.v.mayGoPast() { // the master is measured by what stands there, whoever answers the die
+		cover = f.cp.real
 	}
-	return nil
+	if !cover.total() || f.v.answersForPlayer() {
+		return nil
+	}
+	covered := rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_TOTAL_COVER, Breaker: f.attacker.ID, Target: f.target.ID}
+	return f.c.warn.Take(f.v.mayGoPast(), covered, errCoverTotal())
 }
 
 // checkHeld refuses, before the master's warning asks anything, what would refuse the roll all the same: a question of the

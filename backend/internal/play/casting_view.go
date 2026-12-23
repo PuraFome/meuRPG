@@ -514,7 +514,7 @@ func (s *Service) castTargetsFor(ctx context.Context, m authz.Membership, sessio
 		return nil, nil, s.dbError(ctx, "read the tokens", err)
 	}
 	master := m.Role == authz.RoleMaster
-	cover, err := s.coverOnSheet(ctx, session, master, m.UserID, casterID, pos)
+	cover, err := s.coverOnSheet(ctx, session, m, casterID, pos)
 	if err != nil {
 		return nil, nil, err
 	}

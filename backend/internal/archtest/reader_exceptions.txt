@@ -33,7 +33,6 @@ internal/play/combat_attack.go (*Service).attackRollOf flag 2
 internal/play/combat_attack.go (*attackFlow).checkEconomy flag 1
 internal/play/combat_attack.go (*attackFlow).checkTiming flag 1
 internal/play/combat_attack.go (*attackFlow).closeThrow flag 1
-internal/play/combat_attack.go (*attackFlow).readCover flag 1
 internal/play/combat_cast.go (*Service).castReply flag 1
 internal/play/combat_cast.go (*castFlow).checkEnabled flag 1
 internal/play/combat_cast.go (*castFlow).checkSpellAttack flag 1
@@ -286,7 +285,7 @@ internal/play/combat_slowfall_window.go (*Service).answerSlowFall flag 4
 internal/play/combat_slowfall_window.go (*reactionFacts).slowFall flag 1
 internal/play/combat_speed.go (*Service).standingSurfaces flag 1
 internal/play/combat_speed.go surfaceUnder flag 1
-internal/play/combat_spell_targets.go spellTargetList flag 2
+internal/play/combat_spell_targets.go spellTargetList flag 1
 internal/play/combat_spells.go (*Service).CastSpell role 1
 internal/play/combat_spells.go (*Service).spellSave flag 2
 internal/play/combat_spells_view.go (*Service).castProto flag 2
@@ -321,7 +320,7 @@ internal/play/combat_turn_options.go (*Service).listPendingDamage flag 1
 internal/play/combat_turn_options.go (*Service).locateTurnOptions mint 1
 internal/play/combat_turn_options.go (*Service).markUnseenTargets flag 2
 internal/play/combat_turn_options.go (*Service).weighTurnModes flag 1
-internal/play/combat_turn_options.go targetsFor flag 2
+internal/play/combat_turn_options.go targetsFor flag 1
 internal/play/combat_view.go (*Service).armorClasses role 1
 internal/play/combat_view.go (*Service).npcDetails mint 2
 internal/play/combat_view.go (*Service).npcDetails role 1

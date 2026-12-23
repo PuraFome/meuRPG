@@ -239,8 +239,10 @@ func (s *Service) CastSpell(
 // must add up for everyone.
 // Each target must be on the map and in range (link.Spell.HoldsToRange), and as close as the spell says (checkTargetsClose).
 // The master's target beyond the range is noted in warn instead (#1258), one with no square is the master's to judge, and nobody is held to the range without a grid (RN-25).
-// The closeness and the total cover are not asked of the master.
-// A spell attack may take its caster as a target (SRD 5.1, Targeting Yourself), and no target of a single-target spell may have total cover (D4).
+// The closeness is not asked of the master.
+// A spell attack may take its caster as a target (SRD 5.1, Targeting Yourself), and no target of a single-target spell may have total
+// cover (D4): a player is refused, the master's is noted in warn (TOTAL_COVER, #1259), and the master answering the die of a player's
+// request is asked nothing. The master's viewer comes with the real terrain and every creature, a player's with what they know.
 // It does not read the database.
 func (s *Service) checkTargets(warn *rulewarn.Collector, v combatViewer, terrain grid.Terrain, cs []playdb.Combatant, sp link.Spell, caster playdb.Combatant, targs []playdb.Combatant, darts []int, dartsTotal, slotLevel int, theatre bool) error {
 	if err := checkTargetCount(warn, v, sp, caster, targs, darts, dartsTotal, slotLevel); err != nil {
@@ -254,10 +256,13 @@ func (s *Service) checkTargets(warn *rulewarn.Collector, v combatViewer, terrain
 	limit, limited := reachOf(sp)
 	for i, t := range targs {
 		// A target behind total cover (a wall on the line, or the master's mark)
-		// cannot be targeted directly; an area spell may still include it and the
-		// master judges.
-		if !v.mayGoPast() && t.ID != caster.ID && !sp.Area && coverAgainst(terrain, caster, t, coverPool(cs, v)).total() {
-			return errCoverTotal()
+		// cannot be targeted directly; an area spell may still include it, as its own
+		// walls decide.
+		if !v.answersForPlayer() && t.ID != caster.ID && !sp.Area && coverAgainst(terrain, caster, t, coverPool(cs, v)).total() {
+			covered := rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_TOTAL_COVER, Breaker: caster.ID, Target: t.ID}
+			if err := warn.Take(v.mayGoPast(), covered, errCoverTotal()); err != nil {
+				return err
+			}
 		}
 		if t.ID == caster.ID || !limited || theatre || !sp.HoldsToRange(i) { // without a grid the master judges the range (RN-25)
 			continue

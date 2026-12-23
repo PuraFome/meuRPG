@@ -140,6 +140,7 @@ export function rechargeText(recharge: Recharge): string {
 /** What the master's warning (`MasterRuleWarning`) calls each rule a call of the master breaks, by rule. */
 export const MASTER_RULE_TEXT: ReadonlyMap<MasterRule, string> = new Map([
   [MasterRule.SPELL_RANGE, 'Fora do alcance da magia'],
+  [MasterRule.TOTAL_COVER, 'O alvo está atrás de cobertura total'],
   [MasterRule.TARGET_COUNT, 'Alvos demais para este espaço'],
 ]);
 

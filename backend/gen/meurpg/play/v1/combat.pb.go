@@ -331,7 +331,7 @@ func (CombatantSide) EnumDescriptor() ([]byte, []int) {
 // CoverDegree is how much a combatant is covered against an attack (SRD 5.1,
 // D4): half gives +2 to armor class and Dexterity saves, three-quarters +5, and
 // a target with total cover cannot be targeted by an attack or a single-target
-// spell. UNSPECIFIED is "not worked out" (for example a combatant with no
+// spell (the master is warned and may go ahead). UNSPECIFIED is "not worked out" (for example a combatant with no
 // square): read it as NONE.
 type CoverDegree int32
 
@@ -746,7 +746,8 @@ const (
 	// creature two sizes apart can be passed).
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ENEMY_IN_THE_WAY EncounterBlockedReason = 36
 	// RollAttack, CastSpell: the target has total cover against the attacker, from
-	// a wall on the line or the master's mark, so it cannot be targeted.
+	// a wall on the line or the master's mark, so it cannot be targeted. A player's
+	// call only: the master's is warned instead (TOTAL_COVER in MasterRuleWarning).
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_COVER_TOTAL EncounterBlockedReason = 37
 	// CastSpell, CastSummon: the spell takes longer than the place it is cast
 	// allows ("Leva 1 hora: conjure fora do combate"). In a combat only a spell
@@ -13980,15 +13981,16 @@ type TargetInReach struct {
 	// The cover it has against this attacker (D4): the larger of what the map
 	// gives along the line (a painted cover square, a creature in between, a wall)
 	// and the master's mark. TOTAL means it cannot be targeted (RollAttack and
-	// CastSpell refuse a player with TARGET_COVER_TOTAL); for an area spell it is
+	// CastSpell refuse a player with TARGET_COVER_TOTAL and warn the master); for an area spell it is
 	// only a note. Never an armor class: a player never gets one (RN-20).
 	Cover CoverDegree `protobuf:"varint,6,opt,name=cover,proto3,enum=meurpg.play.v1.CoverDegree" json:"cover,omitempty"`
 	// Where `cover` comes from. Unset when there is none.
 	CoverSource CoverSource `protobuf:"varint,7,opt,name=cover_source,json=coverSource,proto3,enum=meurpg.play.v1.CoverSource" json:"cover_source,omitempty"`
-	// True when this caller cannot target it: total cover against the attacker
-	// (an attack, or a single-target spell). The app offers it as no target, with
-	// the reason, and does no cover math of its own. Never true for the master,
-	// who has the last word, and never for an area spell.
+	// True when the rules let nobody target it: total cover against the attacker
+	// (an attack, or a single-target spell), as this caller reads the cover. The app
+	// does no cover math of its own: it offers it to a player as no target, with
+	// the reason; the master may still pick it and is asked to confirm
+	// (TOTAL_COVER). Never true for an area spell.
 	Untargetable bool `protobuf:"varint,8,opt,name=untargetable,proto3" json:"untargetable,omitempty"`
 	// The mode the attack rolls with against this target, worked out by the server
 	// (SRD 5.1, "Advantage and Disadvantage"), and the circumstances behind it as the
