@@ -324,3 +324,40 @@ func TestUndoOfTheAnswerTakesBackItsSaveOnDamage(t *testing.T) {
 		t.Errorf("open saves after answering again = %d, want 1", got)
 	}
 }
+
+// An answer whose damage takes a hidden creature to 0 hit points tells who was held by its concentration, and so does its undo.
+func TestAQuietAnswerThatEndsAConcentrationTellsWhoWasHeld(t *testing.T) {
+	t.Parallel()
+	a, e := quietFightAgainst(t, blueDragon, []string{"Draco"}, "Draco")
+	a.put(t, "Goblin", 11, 5)
+	a.setRules(t, func(r *campaignsv1.TableRules) {
+		r.HiddenAreaHits = campaignsv1.HiddenAreaHitRule_HIDDEN_AREA_HIT_RULE_KEEP_HIDDEN
+	})
+	a.execSQL(t, `UPDATE combatants SET hp_current = 1, concentration_spell = 'spell:hold-person' WHERE id = $1`, a.id(t, "Draco"))
+	a.execSQL(t, `INSERT INTO combatant_states (encounter_id, combatant_id, kind, started_round, created_at, group_id, source_key, source_kind, duration_kind, concentration, source_id)
+		SELECT encounter_id, id, 'effect', 1, now(), gen_random_uuid(), 'spell:hold-person', 'spell', 'concentration', true, $2 FROM combatants WHERE id = $1`,
+		a.id(t, "Pensantus"), a.id(t, "Draco"))
+	w := fireballWithItsRoll(t, a)
+	held := func() int {
+		t.Helper()
+		return a.count(t, `SELECT count(*) FROM combatant_states WHERE source_id = $1 AND concentration`, a.id(t, "Draco"))
+	}
+	told := func(step string, run func()) {
+		t.Helper()
+		player := a.bia.watch(t, a.campaignID)
+		player.ready(t)
+		run()
+		a.master.markCurrentMap(t, a.campaignID, a.mapID, player)
+		if !slices.ContainsFunc(player.beforeMarker(t), func(ev *playv1.WatchGameSessionResponse) bool { return ev.GetEncounterChanged() != nil }) {
+			t.Errorf("%s: a player is not told the combat changed", step)
+		}
+	}
+	told("the answer", func() { a.mustResist(t, w) })
+	if n := held(); n != 0 {
+		t.Fatalf("effects held after the answer = %d, want 0", n)
+	}
+	told("its undo", func() { a.undoLast(t, e) })
+	if n := held(); n != 1 {
+		t.Errorf("effects held after the undo = %d, want 1", n)
+	}
+}

@@ -602,18 +602,8 @@ func (s *Service) settleEffectSave(ctx context.Context, c *combatTx, x *effectSa
 }
 
 // resolveHeld is resolveSave that keeps who held an effect of the creature's concentration when the answer ended one.
-func (s *Service) resolveHeld(ctx context.Context, c *combatTx, x *effectSaveStep, saved bool) error {
-	before, err := heldBy(ctx, c, x.reactor.ID)
-	if err != nil {
-		return err
-	}
-	if err := s.resolveSave(ctx, c, x, saved); err != nil {
-		return err
-	}
-	after, err := heldBy(ctx, c, x.reactor.ID)
-	if len(after) < len(before) {
-		x.run.heldBy = before
-	}
+func (s *Service) resolveHeld(ctx context.Context, c *combatTx, x *effectSaveStep, saved bool) (err error) {
+	x.run.heldBy, err = whoWasHeld(ctx, c, []string{x.reactor.ID}, func() error { return s.resolveSave(ctx, c, x, saved) })
 	return err
 }
 

@@ -464,6 +464,7 @@ type undoRun struct {
 	alsoUndone []string                  // the older parts of a firing that went with it
 	gearOwner  string                    // the owner of the character whose swap was undone: his log changed
 	answer     *actionEvent              // the answer to a kept save that was taken back, for who is told
+	heldBy     []string                  // who a concentration that came back with that undo holds, and whose it is
 }
 
 // UndoLastAction implements playv1connect.CombatServiceHandler.
@@ -547,16 +548,23 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 	if c.endedAir, err = airOfFormsEnded(recent, last); err != nil { // putShape reads it
 		return err
 	}
-	if run.vitals, err = s.takeBackOf(ctx, c, run, last, ev); err != nil {
-		return err
+	var answered []string // the creatures of a kept save's answer, whose concentration may come back
+	if last.Kind == eventLegendarySaveAnswered {
+		answered = hitIDs(ev.Hits)
 	}
-	if err := putAirBack(ctx, c, ev.AirBefore); err != nil { // after the forms are back
-		return err
-	}
-	// What the action ended or revealed is as it was (takeBack): the lines it wrote
-	// about it go too.
-	run.alsoUndone = append(run.alsoUndone, ev.linesBefore()...)
-	return s.takeBackAround(ctx, c, run, recent, last, ev)
+	run.heldBy, err = whoWasHeld(ctx, c, answered, func() (err error) {
+		if run.vitals, err = s.takeBackOf(ctx, c, run, last, ev); err != nil {
+			return err
+		}
+		if err := putAirBack(ctx, c, ev.AirBefore); err != nil { // after the forms are back
+			return err
+		}
+		// What the action ended or revealed is as it was (takeBack): the lines it wrote
+		// about it go too.
+		run.alsoUndone = append(run.alsoUndone, ev.linesBefore()...)
+		return s.takeBackAround(ctx, c, run, recent, last, ev)
+	})
+	return err
 }
 
 // takeBackOf takes the action back by its kind: a favor event and a gear swap have their own, the others go through takeBack.
@@ -758,7 +766,7 @@ func (s *Service) publishUndoRun(ctx context.Context, campaignID string, d *enco
 		return
 	}
 	if run.answer != nil {
-		s.publishAnswerUndone(ctx, campaignID, d, *run.answer)
+		s.publishAnswerUndone(ctx, campaignID, d, *run.answer, run.heldBy)
 	} else {
 		s.publishUndone(ctx, campaignID, d, ev)
 		// The undo rewrote the log: full.

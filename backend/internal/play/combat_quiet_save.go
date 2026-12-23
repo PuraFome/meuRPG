@@ -185,6 +185,44 @@ func heldBy(ctx context.Context, c *combatTx, caster string) ([]string, error) {
 	return ids, nil
 }
 
+// whoWasHeld runs the change and, when it changed whom a concentration of one of the creatures has an effect on (ended it, or
+// an undo brought it back), returns those creatures and the ones they hold, before and after.
+func whoWasHeld(ctx context.Context, c *combatTx, creatures []string, change func() error) ([]string, error) {
+	each := func() ([]string, error) {
+		var out []string
+		for _, id := range creatures {
+			ids, err := heldBy(ctx, c, id)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, ids...)
+		}
+		slices.Sort(out)
+		return out, nil
+	}
+	before, err := each()
+	if err != nil {
+		return nil, err
+	}
+	if err := change(); err != nil {
+		return nil, err
+	}
+	after, err := each()
+	if err != nil || slices.Equal(before, after) {
+		return nil, err
+	}
+	return append(before, after...), nil
+}
+
+// hitIDs are the creatures the hits are on.
+func hitIDs(hits []castHit) []string {
+	ids := make([]string, len(hits))
+	for i, h := range hits {
+		ids[i] = h.Target
+	}
+	return ids
+}
+
 // landQuietSaves lands the kept saves on the creatures still in the combat, the chosen ones as successes, into the answer's event.
 func (s *Service) landQuietSaves(ctx context.Context, c *combatTx, m authz.Membership, t windowTrigger, chosen []string, got *answered) error {
 	land := t.Landing
@@ -212,11 +250,16 @@ func (s *Service) landQuietSaves(ctx context.Context, c *combatTx, m authz.Membe
 	}
 	c.castID, c.roller, c.lateAnswer = land.CastID, t.Actor, true
 	f.out.made = actionEvent{Round: c.enc.Round, Secret: true, Actor: t.Actor, Key: t.Key, CastID: land.CastID, CoverUsers: land.CoverUsers, Reaction: got.ev.Reaction}
-	revealed, err := f.landQuiet(ctx, land, chosen)
-	if err != nil {
+	var revealed []string
+	var rolls []actionEvent
+	var vitals []*playv1.CharacterVitals
+	held, err := whoWasHeld(ctx, c, hitIDs(land.Hits), func() (err error) {
+		if revealed, err = f.landQuiet(ctx, land, chosen); err != nil {
+			return err
+		}
+		rolls, vitals, err = s.rollQuiet(ctx, c, m, t.Actor, land.CastID, f.targs)
 		return err
-	}
-	rolls, vitals, err := s.rollQuiet(ctx, c, m, t.Actor, land.CastID, f.targs)
+	})
 	if err != nil {
 		return err
 	}
@@ -225,7 +268,7 @@ func (s *Service) landQuietSaves(ctx context.Context, c *combatTx, m authz.Membe
 	f.out.made.Secret = !slices.ContainsFunc(f.out.made.Hits, func(h castHit) bool { return !h.HiddenAtCast })
 	got.ev, got.kind = f.out.made, eventLegendarySaveAnswered
 	c.pushed = append(c.pushed, pushesOf(got.ev.Hits)...)
-	got.publish = s.quietPublisher(m.CampaignID, got.ev, revealed, vitals)
+	got.publish = s.quietPublisher(m.CampaignID, got.ev, held, revealed, vitals)
 	return nil
 }
 
@@ -308,11 +351,8 @@ func (f *castFlow) revealLanded(ctx context.Context, m authz.Membership, reveal 
 }
 
 // quietPublisher tells the streams of a quiet answer: the master, who sees a creature it touched, and what a reveal changes.
-func (s *Service) quietPublisher(campaignID string, ev actionEvent, revealed []string, vitals []*playv1.CharacterVitals) func(context.Context, *encounterData) {
-	ids := make([]string, len(ev.Hits))
-	for i, h := range ev.Hits {
-		ids[i] = h.Target
-	}
+func (s *Service) quietPublisher(campaignID string, ev actionEvent, held, revealed []string, vitals []*playv1.CharacterVitals) func(context.Context, *encounterData) {
+	ids := append(hitIDs(ev.Hits), held...)
 	return func(ctx context.Context, d *encounterData) {
 		s.publishEncounterChangedFor(ctx, campaignID, d, ids...)
 		s.publishLogChanged(ctx, campaignID, d.enc.ID, len(revealed) > 0 || !ev.Secret)
@@ -555,11 +595,8 @@ func (s *Service) takeBackAnswerCompanions(ctx context.Context, c *combatTx, run
 
 // publishAnswerUndone tells the streams what the answer told them: the master, who sees a creature it touched, and
 // everybody when it had made one appear.
-func (s *Service) publishAnswerUndone(ctx context.Context, campaignID string, d *encounterData, answer actionEvent) {
-	ids := make([]string, len(answer.Hits))
-	for i, h := range answer.Hits {
-		ids[i] = h.Target
-	}
+func (s *Service) publishAnswerUndone(ctx context.Context, campaignID string, d *encounterData, answer actionEvent, held []string) {
+	ids := append(hitIDs(answer.Hits), held...)
 	revealed := answer.revealedIDs()
 	switch {
 	case len(revealed) > 0:
