@@ -106,3 +106,23 @@ func TestSpaceSqueezeDrag(t *testing.T) {
 		t.Errorf("a whole square beside the squeezed one: %v %v, want (3, 2)", sq, ok)
 	}
 }
+
+// A landing's walk enters no shut door: the rider of a big mount does not get off, or fall beside it, through one.
+func TestSpaceSqueezeLandingEntersNoShutDoor(t *testing.T) {
+	t.Parallel()
+	mount := grid.Space{At: at(2, 2), Side: 3}
+	terrain := openOnly(mount, grid.Space{At: at(6, 2)}, grid.Space{At: at(6, 3)})
+	terrain.Walls.Set(5, 2, false)
+	terrain.Doors.Set(5, 2, grid.DoorClosed)
+	rider, occ := squeezing(grid.SizeLarge), grid.OccupantMap{}
+	if got := LandingSquares(terrain, mount, occ, rider); len(got) != 0 {
+		t.Errorf("through a shut door: LandingSquares = %v, want none", got)
+	}
+	if to, noRoom := ThrownSquare(terrain, occ, mount, rider); !noRoom {
+		t.Errorf("through a shut door: thrown onto %v beside the mount", to)
+	}
+	terrain.Doors.Set(5, 2, grid.DoorOpen)
+	if got := LandingSquares(terrain, mount, occ, rider); len(got) == 0 {
+		t.Errorf("through an open door: LandingSquares is empty")
+	}
+}
