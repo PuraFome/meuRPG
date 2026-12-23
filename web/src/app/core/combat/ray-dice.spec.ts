@@ -30,7 +30,7 @@ describe('RayDiceState', () => {
     expect(dice.ask()).toEqual({
       counts: [2, 1, 1],
       from: 1,
-      alert: 'Os raios 2 e 3 levam só um d20: digite de novo.',
+      alert: 'Os raios 2 e 3 levam só um d20 cada: digite de novo.',
     });
     expect(dice.fromRefusal(refusal(2, 2), 3, 2)).toBe(true);
     expect(dice.ask()).toEqual({
@@ -53,6 +53,17 @@ describe('RayDiceState', () => {
     dice.fromRefusal(refusal(0, 2), 2, 1);
     expect(dice.ask()?.counts).toEqual([2, 2]);
     key.set('b');
+    expect(dice.ask()).toBeNull();
+  });
+
+  it('keeps the refusal when the key is worked out again to the same text', () => {
+    const rays = signal(['a', 'b']);
+    const dice = new RayDiceState(() => rays().join());
+    dice.fromRefusal(refusal(0, 2), 2, 1);
+    expect(dice.ask()?.counts).toEqual([2, 2]);
+    rays.set(['a', 'b']);
+    expect(dice.ask()?.counts).toEqual([2, 2]);
+    rays.set(['a', 'c']);
     expect(dice.ask()).toBeNull();
   });
 });

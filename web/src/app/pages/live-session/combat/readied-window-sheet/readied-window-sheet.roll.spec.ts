@@ -574,7 +574,7 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       await typeRays(s, ['15', '4', '18']);
       s.button('Confirmar os 3 raios').click();
       await s.settle();
-      const sentence = 'Os raios 2 e 3 levam dois d20: digite os dois.';
+      const sentence = 'Os raios 2 e 3 levam dois d20 cada: digite os dois de cada um.';
       expect(flat(s.el.querySelector('[data-roll] [role=alert]'))).toContain(sentence);
       s.state.apply({ ...s.state.encounter()!, revision: 40 });
       await s.settle();
