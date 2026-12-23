@@ -41,9 +41,6 @@ func cantripFightAgainst(t *testing.T, adds *rulesv1.TableSpellWeaponAttack, gob
 		})); err != nil {
 			t.Fatalf("CreateTableEntry() error = %v", err)
 		}
-		if goblinHP > 0 {
-			a.goblin = a.master.npc(t, a.campaignID, "Goblin", goblinHP, 12)
-		}
 		res, err := a.caio.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
 			CampaignId: a.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, Name: "Toren",
 			Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
@@ -63,6 +60,9 @@ func cantripFightAgainst(t *testing.T, adds *rulesv1.TableSpellWeaponAttack, gob
 		a.bri = a.bia.hero(t, a.campaignID, "Brisa", "class:fighter", "race:human", 2,
 			&rulesv1.AbilityScores{Strength: 10, Dexterity: 16, Constitution: 14, Intelligence: 10, Wisdom: 10, Charisma: 8}, []string{rapier}, nil)
 	})
+	if goblinHP > 0 { // after newArmedWith, which makes the party's goblin once the heroes are made
+		a.goblin = a.master.npc(t, a.campaignID, "Goblin", goblinHP, 12)
+	}
 	e := a.start(t, plan{
 		npcs:     []*playv1.Participant{{CharacterId: a.goblin.GetId()}},
 		npcRolls: []int{3},

@@ -121,22 +121,26 @@ func TestTheLogOfAWeaponCantripForEachReader(t *testing.T) {
 			t.Errorf("%s reads %d more parts than of the dagger", name, got)
 		}
 		if (l.HitPointsAfter == nil) != (want.HitPointsAfter == nil) || (name == "the master" && want.GetHitPointsAfter()-l.GetHitPointsAfter() != 5) {
-			t.Errorf("%s reads %v hit points after, the dagger %v: want the spell's 5 less for the master", name, l.HitPointsAfter, want.HitPointsAfter)
+			t.Errorf("%s reads %d hit points after, the dagger %d: want the spell's 5 less for the master", name, l.GetHitPointsAfter(), want.GetHitPointsAfter())
 		}
-		if a, b := comparableLine(l), comparableLine(want); !proto.Equal(a, b) {
+		if a, b := comparableLine(l, whole), comparableLine(want, whole); !proto.Equal(a, b) {
 			t.Errorf("%s reads %v, want as the dagger %v", name, a, b)
 		}
 	}
 	mustNotContain(t, "the table screen", cantrip.screen, "Brasa", emberKey) // RN-23
 }
 
-// comparableLine is a line without what differs between two fights and between a cantrip and its weapon.
-func comparableLine(l *playv1.CombatLogEntry) *playv1.CombatLogEntry {
+// comparableLine is a line without what differs between two fights and between a cantrip and its weapon. The roll and the
+// parts stay for a reader who must not have them, so that anything of the spell inside them fails the comparison.
+func comparableLine(l *playv1.CombatLogEntry, whole bool) *playv1.CombatLogEntry {
 	c := proto.Clone(l).(*playv1.CombatLogEntry)
 	c.Id, c.ActorId, c.TargetId, c.At, c.Seq, c.Key, c.KeyNamePt = "", "", "", nil, 0, "", ""
 	c.HitPointsAfter = nil
 	if d := c.Damage; d != nil {
-		d.Amount, d.Roll, d.Parts = 0, nil, nil
+		d.Amount = 0
+		if whole {
+			d.Roll, d.Parts = nil, nil
+		}
 	}
 	return c
 }
