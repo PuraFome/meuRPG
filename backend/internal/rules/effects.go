@@ -326,7 +326,8 @@ type Effect struct {
 	// TextPT is an optional short Portuguese sentence for the sheet, in
 	// our own words. A note with a text becomes a Hint. In the text,
 	// {value} is replaced by Value's result with its sign ("+8") and {n}
-	// without it ("13"); a note may carry a Value just for that (a save
+	// without it ("13"). On a magic item's modifier with a When, it says why
+	// the item adds nothing. A note may carry a Value just for that (a save
 	// DC, a number of uses).
 	TextPT string `json:"text_pt,omitempty"`
 

@@ -136,6 +136,8 @@ The master can also correct hit points, temporary hit points, spell slots (and p
   It counts only for a piece that is equipped: a carried piece adds nothing.
   A shield adds nothing while a two-handed weapon is equipped, and a piece that needs attunement adds nothing until the character is attuned to it.
   The sheet lists each bonus with its source and says why one adds nothing.
+  It also lists what a magic item adds to the armor class, the saving throws, initiative or every skill.
+  Two different items add up, and two copies of one item count once.
   Two weapons with one key are one row and share the bonus.
 - **Attunement.**
   A character is attuned to at most three magic items at a time, and only an item the sheet lists as one that asks for it can be attuned.

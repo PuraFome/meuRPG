@@ -75,21 +75,41 @@ func TestMagicItemLines(t *testing.T) {
 		"ring":    {[]string{ringKey}, nil, ringLines, 1},
 		"cloak":   {[]string{cloakKey}, nil, cloakLines, 1},
 		"bracers": {[]string{bracersKey}, nil, []numberLine{counted("ac", bracersKey, 2)}, 2},
-		"bracers with armor": {[]string{bracersKey}, func(b *Build) { b.Armor = "equipment:chain-mail" },
-			[]numberLine{idle("ac", bracersKey, 2, reasonBracers)}, 0},
-		"bracers with a shield": {[]string{bracersKey}, func(b *Build) { b.Shield = true },
-			[]numberLine{idle("ac", bracersKey, 2, reasonBracers)}, 0},
+		"bracers with armor": {
+			[]string{bracersKey},
+			func(b *Build) { b.Armor = "equipment:chain-mail" },
+			[]numberLine{idle("ac", bracersKey, 2, reasonBracers)},
+			0,
+		},
+		"bracers with a shield": {
+			[]string{bracersKey},
+			func(b *Build) { b.Shield = true },
+			[]numberLine{idle("ac", bracersKey, 2, reasonBracers)},
+			0,
+		},
 		"luckstone": {[]string{luckstoneKey}, nil, []numberLine{
-			counted("save.all", luckstoneKey, 1), counted("initiative", luckstoneKey, 1), counted("check.all", luckstoneKey, 1),
+			counted("save.all", luckstoneKey, 1), counted("initiative", luckstoneKey, 1), counted("skill.all", luckstoneKey, 1),
 		}, 0},
 		"ioun stone": {[]string{stoneKey}, nil, []numberLine{counted("ac", stoneKey, 1)}, 1},
-		"unattuned": {[]string{ringKey}, unattune,
-			[]numberLine{idle("ac", ringKey, 1, reasonAttune), idle("save.all", ringKey, 1, reasonAttune)}, 0},
-		"unattuned bracers with armor": {[]string{bracersKey}, func(b *Build) { unattune(b); b.Armor = "equipment:chain-mail" },
-			[]numberLine{idle("ac", bracersKey, 2, reasonAttune)}, 0},
+		"unattuned": {
+			[]string{ringKey},
+			unattune,
+			[]numberLine{idle("ac", ringKey, 1, reasonAttune), idle("save.all", ringKey, 1, reasonAttune)},
+			0,
+		},
+		"unattuned bracers with armor": {
+			[]string{bracersKey},
+			func(b *Build) { unattune(b); b.Armor = "equipment:chain-mail" },
+			[]numberLine{idle("ac", bracersKey, 2, reasonAttune)},
+			0,
+		},
 		"two copies": {[]string{ringKey, ringKey}, nil, append(slices.Clone(ringLines),
 			idle("ac", ringKey, 1, reasonCopy), idle("save.all", ringKey, 1, reasonCopy)), 1},
-		"second copy attuned": {[]string{ringKey, ringKey}, func(b *Build) { b.MagicItems[0].Attuned = false }, append([]numberLine{
+		"second copy attuned": {[]string{ringKey, ringKey}, func(b *Build) {
+			if len(b.MagicItems) > 0 {
+				b.MagicItems[0].Attuned = false
+			}
+		}, append([]numberLine{
 			idle("ac", ringKey, 1, reasonAttune), idle("save.all", ringKey, 1, reasonAttune),
 		}, ringLines...), 1},
 		"cloak and ring stack": {[]string{cloakKey, ringKey}, nil, append(slices.Clone(cloakLines), ringLines...), 2},
@@ -187,6 +207,28 @@ func TestMagicItemBracersOfArchery(t *testing.T) {
 		}
 		if got := q.DamageDice.Bonus - p.DamageDice.Bonus; got != 2 {
 			t.Errorf("%s: damage %q (plain %q), want +2", key, q.Damage, p.Damage)
+		}
+	}
+}
+
+// The SRD asks attunement of both Ioun stones and of the Ring of Mind Shielding: unattuned they give nothing.
+func TestMagicItemNewRowsAskAttunement(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	for _, key := range []string{stoneKey, "item:ioun-stone-of-awareness", "item:ring-of-mind-shielding"} {
+		if m, _ := c.MagicItem(key); !m.Attunement {
+			t.Errorf("%s: attunement not asked", key)
+		}
+		d := worn(t, unattune, key)
+		var want []numberLine
+		if key == stoneKey {
+			want = []numberLine{idle("ac", stoneKey, 1, reasonAttune)}
+		}
+		if got := numberLines(d); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: lines = %+v, want %+v", key, got, want)
+		}
+		if len(d.Flags) != 0 || len(hintsFrom(d, key)) != 0 || d.ArmorClass != worn(t, nil).ArmorClass {
+			t.Errorf("%s: flags %v, hints %v, AC %d, want nothing", key, d.Flags, hintsFrom(d, key), d.ArmorClass)
 		}
 	}
 }

@@ -136,6 +136,8 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
   Só vale para uma peça equipada: uma peça guardada não soma nada.
   Um escudo não soma nada enquanto uma arma de duas mãos está equipada, e uma peça que pede sintonização não soma nada até o personagem se sintonizar com ela.
   A ficha lista cada bônus com a origem e diz por que um não soma nada.
+  Ela também lista o que um item mágico soma à classe de armadura, aos testes de resistência, à iniciativa ou a todas as perícias.
+  Dois itens diferentes se somam, e duas cópias do mesmo item valem uma vez.
   Duas armas com a mesma chave são uma linha e dividem o bônus.
 - **Cargas de itens mágicos (SRD 5.1, "Magic Items": a entrada de cada varinha, cajado, anel e outro item que tem cargas).**
   Um item mágico que tem cargas guarda um número fixo, e a ficha mostra quantas restam.

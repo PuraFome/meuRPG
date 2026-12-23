@@ -1105,10 +1105,10 @@ type SheetMagicItem struct {
 	ID      string
 }
 
-// ItemModifier is one line of Derived.ItemModifiers: what a magic piece adds to one number
-// of the sheet, and where it comes from. Target is "ac", "attack:<weapon key>" or
-// "damage:<weapon key>". A piece that adds nothing now is listed with Counts false and the
-// reason in ReasonPT.
+// ItemModifier is one line of Derived.ItemModifiers: what a magic piece or a magic item adds to one number
+// of the sheet, and where it comes from. Target is "ac", "attack:<weapon key>",
+// "damage:<weapon key>", "save.all", "initiative" or "skill.all" (the same number on every skill).
+// One that adds nothing now is listed with Counts false and the reason in ReasonPT.
 type ItemModifier struct {
 	Target       string
 	Value        int
