@@ -341,6 +341,9 @@ A wall (Wall of Fire) keeps how it was laid: `wall_side` (`left`, `right`, `inne
 `hit_marks` is JSON, `{combatant id: "<round>:<first combatant of the turn>"}`: the turn each creature was last caught on, so that a zone catches a creature once on a turn.
 A catch at the cast adds `:cast` to the mark and one at the end of a turn adds `:end`, so each kind of catch asks once.
 `def` is JSON, `{shape, size_ft, placement, movement, save, on_enter, on_start, corners}`: the definition of a zone the table's own spell keeps, kept at cast time (migration 00268); `NULL` for the SRD's twelve, whose definition is the code's.
+`members` (migration 00389) is for a combat without a map, where an area has no squares: `NULL` is a zone on a map, and an array, `[{"id": "<combatant>", "near": <bool>}]` of at most 200, is who is in the zone, `near` being the second group (the creatures near a sphere, or on a wall's burning side).
+Such a row keeps `squares` `[]` and origin 0,0, so the revision before the column reads it as a zone that covers no square; the Down of the migration deletes these rows.
+The event kind `spell_zone_members_set` (migration 00390) is the edit of that list.
 A zone is not a lasting effect: it has no single target, it carries squares, and its clock and its end are three places in the code ([Spell zones](../architecture/play/spell-zones.md)).
 
 ## `readied_actions`

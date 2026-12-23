@@ -35,11 +35,12 @@ const (
 	zoneWhyMove  = "zone_move" // traveled through the area (Spike Growth)
 )
 
-// eventZoneTriggered is a creature caught by the area a spell keeps on the map, and eventZoneMoved
-// the area changing place (Moonbeam moved, Cloudkill drifting); both carry a lastingEvent.
+// eventZoneTriggered is a creature caught by a spell's area, eventZoneMoved the area changing place
+// (Moonbeam moved, Cloudkill drifting), eventZoneMembersSet who is in it edited; all carry a lastingEvent.
 const (
-	eventZoneTriggered = "spell_zone_triggered"
-	eventZoneMoved     = "spell_zone_moved"
+	eventZoneTriggered  = "spell_zone_triggered"
+	eventZoneMoved      = "spell_zone_moved"
+	eventZoneMembersSet = "spell_zone_members_set"
 )
 
 // zoneCatch is one creature a zone catches now.

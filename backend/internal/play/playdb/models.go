@@ -778,6 +778,7 @@ type SpellZone struct {
 	WallDx        int16
 	WallDy        int16
 	WallLengthFt  int32
+	Members       []byte
 }
 
 type StageNpc struct {

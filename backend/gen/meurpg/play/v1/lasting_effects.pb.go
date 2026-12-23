@@ -1638,7 +1638,7 @@ type EffectSavePrompt struct {
 	// The save is the one an area a spell keeps on the map asks (Moonbeam, Spirit Guardians, Cloudkill,
 	// Web, Grease, Entangle): `effect_id` is then the zone's id. `zone_reason` is "zone_enter" (the creature came
 	// in, the first time on this turn), "zone_start" (it began its turn inside), "zone_cast" (it stood in the area
-	// when the spell was cast) or "zone_end" (it ended its turn inside).
+	// when the spell was cast), "zone_end" (it ended its turn inside) or "zone_ram" (the sphere was run into it).
 	ZoneId     string `protobuf:"bytes,16,opt,name=zone_id,json=zoneId,proto3" json:"zone_id,omitempty"`
 	ZoneReason string `protobuf:"bytes,17,opt,name=zone_reason,json=zoneReason,proto3" json:"zone_reason,omitempty"`
 	// What a failure does to who answers: the damage type's Portuguese name ("radiante"; empty
