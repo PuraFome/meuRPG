@@ -23,6 +23,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/rollmarks"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -403,7 +404,7 @@ func (s *Service) rollSearchWithMode(ts *trapSearch, r *searchTurn) (searchDice,
 		return d, nil
 	}
 	if r.cm.Mode == combat.ModeAdvantage {
-		d.totals = append(d.totals, countedFace(d.face, r.floor)+r.bonus+r.dieFace)
+		d.totals = append(d.totals, rollmarks.CountedFace(d.face, r.floor)+r.bonus+r.dieFace)
 	} else {
 		d.totals = append(d.totals, rolled.Total)
 	}
@@ -441,7 +442,7 @@ func (s *Service) rollSearchNormal(ts *trapSearch, r *searchTurn) (searchDice, e
 		d.totals = append(d.totals, roll2.Total+r.dieFace)
 	case typed2 > 0:
 		d.face2 = typed2
-		d.totals = append(d.totals, countedFace(typed2, r.floor)+r.opt.Bonus+r.dieFace)
+		d.totals = append(d.totals, rollmarks.CountedFace(typed2, r.floor)+r.opt.Bonus+r.dieFace)
 	}
 	return d, nil
 }
@@ -555,7 +556,7 @@ func trapSearchAnswer(ts *trapSearch) *playv1.SearchForTrapsResponse {
 	} else if ev.D20B != 0 {
 		out.SecondRoll = checkRoll(ev.D20B, ev.Modifier, ev.Physical, ev.floor())
 	}
-	out.Roll.Rerolled = ev.Lucky.proto() // "Sortudo: 1 → 14", with the d20 it changed
+	out.Roll.Rerolled = ev.Lucky.Proto() // "Sortudo: 1 → 14", with the d20 it changed
 	return out
 }
 

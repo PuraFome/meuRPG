@@ -862,7 +862,6 @@ internal/play	play	TestMR035_OutsideACombat	23	15
 internal/play	play	TestMR035_QuemNotaria	20	21
 internal/play	play	TestMR035_Searching	25	24
 internal/play	play	TestMR035_TheActivityOutsideACombat	30	28
-internal/play	play	TestMR035_TheEffectsArithmetic	72	55
 internal/play	play	TestMR035_TheMasterAddsCreaturesToAFiring	16	18
 internal/play	play	TestMR035_TheMasterFiresATrapByHand	30	15
 internal/play	play	TestMR035_TheWarningBeforeSteppingIn	12	18
@@ -1139,7 +1138,6 @@ internal/play	play	TestTrapDamageSettlingRefusals	19	28
 internal/play	play	TestTrapFiringOfAHiddenNPCDoesNotAppearOnReveal	9	18
 internal/play	play	TestTrapFiringOutsideACombatRollsEveryCreature	16	11
 internal/play	play	TestTrapFiringRefusals	18	30
-internal/play	play	TestTrapResolveModesAndSaves	29	52
 internal/play	play	TestTrimUndoHelpers	18	37
 internal/play	play	TestTurnOptionsListTheMetamagicTheSpellTakes	19	14
 internal/play	play	TestTurnOptionsOfAGrappledCombatantReadTheGateAndTheSpentAction	17	13

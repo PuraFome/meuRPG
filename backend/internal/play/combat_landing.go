@@ -21,8 +21,7 @@ import (
 
 // settled is a damage that is no attack (a zone's, a trap's, an effect's, a Hellish Rebuke's fire) worked out on
 // its target: the steps, the damage before them and the amount its pending damage keeps. kept says the target's
-// modifiers are not for the others to read: an NPC's or a creature's (RN-20), or those of an effect hidden from them
-// that change what lands (RN-10).
+// modifiers changed what it took at once, which is not for the others to read: an NPC's or a creature's (RN-20).
 type settled struct {
 	steps       damagesteps.Landing
 	raw, amount int32
@@ -36,17 +35,6 @@ func (d settled) shown() int32 {
 		return d.raw
 	}
 	return 0
-}
-
-// unreadSources are the effects on a combatant that only its own player, or nobody but the master, reads.
-func unreadSources(states map[string][]playdb.CombatantState, id string) []string {
-	var out []string
-	for _, st := range effectsOn(states, id) {
-		if !st.PlayerVisible || st.Audience == audienceOwner {
-			out = append(out, conv.OrZero(st.SourceKey))
-		}
-	}
-	return out
 }
 
 // settleDamage takes a damage that is no attack through the same modifiers an attack's damage goes through
@@ -66,9 +54,8 @@ func (s *Service) settleDamage(ctx context.Context, c *combatTx, target playdb.C
 		return d, err
 	}
 	if holdsHP(target) && d.steps.Changed {
-		d.amount = d.steps.Amount
+		d.amount, d.kept = d.steps.Amount, true
 	}
-	d.kept = d.steps.Changed && (holdsHP(target) || damagesteps.Reapply(amount, d.steps.Groups, unreadSources(states, target.ID)) != d.steps.Amount)
 	return d, nil
 }
 

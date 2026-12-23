@@ -41,11 +41,12 @@ func traitModifier(r link.Resistance) combat.Modifier {
 	return m
 }
 
-// EffectModifiers are the modifiers one effect gives; an effect the master does not show makes hidden ones.
-func EffectModifiers(source string, modifiers []rules.EffectModifier, shown bool) []combat.Modifier {
+// EffectModifiers are the modifiers one effect gives; an effect the master does not show makes hidden ones, and
+// one for its owner alone, owner-only ones.
+func EffectModifiers(source string, modifiers []rules.EffectModifier, shown, ownerOnly bool) []combat.Modifier {
 	out := combat.EffectResistances(source, modifiers)
 	for i := range out {
-		out[i].Hidden = !shown
+		out[i].Hidden, out[i].OwnerOnly = !shown, ownerOnly
 	}
 	return out
 }

@@ -389,7 +389,7 @@ func (s *Service) firingActivity(ctx context.Context, l *activityLine, v activit
 			return f.names[id]
 		},
 		status: func(id string) (playv1.PendingDamageStatus, bool) { st, ok := f.statuses[id]; return st, ok },
-		amount: func(id string) (int32, bool) { a, ok := f.applied[id]; return a, ok },
+		amount: func(id string) (int32, int32, bool) { a, ok := f.applied[id]; return a, a, ok }, // only their own targets reach a player here
 	}), true
 }
 
@@ -416,7 +416,7 @@ func searchActivity(l *activityLine, v activityViewer, f activityFacts) (*playv1
 	// The d20 the halfling's Lucky rolled again: the first or the second, each told here as a
 	// roll of its own ("Sortudo: 1 → 14").
 	if r := l.ev.Lucky; r != nil {
-		one := (&luckyReroll{From: r.From, To: r.To}).proto()
+		one := (&luckyReroll{From: r.From, To: r.To}).Proto()
 		if r.Index == 0 {
 			sr.Roll.Rerolled = one
 		} else if sr.SecondRoll != nil {

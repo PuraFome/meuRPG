@@ -8,6 +8,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/trapdice"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
@@ -25,15 +26,15 @@ const slowFallMinLevel = 4
 // that took some: the damages of the outcome that are of the fall's type. Only a player's character is
 // asked, and a player's character's damage is stored as rolled (its resistances are the pending damage's
 // steps, taken when the master applies), so this is the amount stored.
-func fallDamagesOf(caught []playdb.Combatant, outcomes []trapOutcome) map[string]int32 {
+func fallDamagesOf(caught []playdb.Combatant, outcomes []trapdice.Outcome) map[string]int32 {
 	out := map[string]int32{}
 	for i, o := range outcomes {
 		if i >= len(caught) {
 			break
 		}
-		for _, d := range o.damages {
-			if d.damageType == fallDamageType && d.amount > 0 {
-				out[caught[i].ID] += clamp32(d.amount, 0, math.MaxInt32)
+		for _, d := range o.Damages {
+			if d.DamageType == fallDamageType && d.Amount > 0 {
+				out[caught[i].ID] += clamp32(d.Amount, 0, math.MaxInt32)
 			}
 		}
 	}

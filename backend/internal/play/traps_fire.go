@@ -24,6 +24,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/trapdice"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -716,7 +717,7 @@ func (s *Service) fireOutside(ctx context.Context, c *combatTx, trap maplink.Tra
 	if err != nil {
 		return nil, err
 	}
-	outcomes, err := resolveTrap(effect, targets, criticalRuleOf(c.rules), s.trapD20, s.trapDice, s.trapExtraDice)
+	outcomes, err := trapdice.Resolve(effect, targets, criticalRuleOf(c.rules), s.trapD20, s.trapDice, s.trapExtraDice)
 	if err != nil {
 		return nil, err
 	}
@@ -738,9 +739,9 @@ func (s *Service) fireOutside(ctx context.Context, c *combatTx, trap maplink.Tra
 // outsideTargets works out what the arithmetic needs of each creature caught outside a combat: the
 // characters first, then the creatures, which have no hit points stored either, so their part is
 // only the line, as an NPC's.
-func (s *Service) outsideTargets(ctx context.Context, c *combatTx, effect *rulesv1.TrapEffect, caught []link.Character, creatures []maplink.MapCreature) ([]trapTarget, error) {
-	ability := trapSaveAbility(effect)
-	targets := make([]trapTarget, len(caught)+len(creatures))
+func (s *Service) outsideTargets(ctx context.Context, c *combatTx, effect *rulesv1.TrapEffect, caught []link.Character, creatures []maplink.MapCreature) ([]trapdice.Target, error) {
+	ability := trapdice.SaveAbility(effect)
+	targets := make([]trapdice.Target, len(caught)+len(creatures))
 	for i, ch := range caught {
 		t, err := s.outsideCharacterTarget(ctx, c, effect, ability, ch)
 		if err != nil {
@@ -760,22 +761,22 @@ func (s *Service) outsideTargets(ctx context.Context, c *combatTx, effect *rules
 
 // outsideCharacterTarget is a character caught outside a combat: its armor class when the trap
 // attacks, and its saving throw when it asks one.
-func (s *Service) outsideCharacterTarget(ctx context.Context, c *combatTx, effect *rulesv1.TrapEffect, ability string, ch link.Character) (trapTarget, error) {
+func (s *Service) outsideCharacterTarget(ctx context.Context, c *combatTx, effect *rulesv1.TrapEffect, ability string, ch link.Character) (trapdice.Target, error) {
 	campaignID := c.session.CampaignID
-	t := trapTarget{id: ch.ID}
+	t := trapdice.Target{ID: ch.ID}
 	creature, hide, err := s.outsideTrapCreature(ctx, c.tx, campaignID, ch.ID)
 	if err != nil {
-		return trapTarget{}, err
+		return trapdice.Target{}, err
 	}
-	if trapNeedsAC(effect) {
+	if trapdice.NeedsAC(effect) {
 		attack := combat.AttackMode(combat.AttackScene{Target: creature, Ranged: true})
-		t.attackSources, t.attackMode, t.hide = attack.Sources, combat.Resolve(attack.Sources), hide
+		t.AttackSources, t.AttackMode, t.Hide = attack.Sources, combat.Resolve(attack.Sources), hide
 		sheet, err := s.roster.CombatSheet(ctx, c.tx, campaignID, ch.ID)
 		if err != nil {
-			return trapTarget{}, err
+			return trapdice.Target{}, err
 		}
-		if t.armorClass, err = s.armorWithSpells(ctx, c.q, campaignID, ch.ID, sheet.ArmorClass); err != nil {
-			return trapTarget{}, err
+		if t.ArmorClass, err = s.armorWithSpells(ctx, c.q, campaignID, ch.ID, sheet.ArmorClass); err != nil {
+			return trapdice.Target{}, err
 		}
 	}
 	if ability == "" {
@@ -783,47 +784,47 @@ func (s *Service) outsideCharacterTarget(ctx context.Context, c *combatTx, effec
 	}
 	save, err := s.roster.CombatSave(ctx, c.tx, campaignID, ch.ID, ability)
 	if err != nil {
-		return trapTarget{}, err
+		return trapdice.Target{}, err
 	}
 	bonus, err := s.outsideSaveBonus(ctx, c.tx, ch.ID)
 	if err != nil {
-		return trapTarget{}, err
+		return trapdice.Target{}, err
 	}
-	t.save, t.saveKnown = save.Bonus+bonus, save.Known
-	if t.saveDice, err = s.outsideSaveDice(ctx, c.tx, ch.ID); err != nil {
-		return trapTarget{}, err
+	t.Save, t.SaveKnown = save.Bonus+bonus, save.Known
+	if t.SaveDice, err = s.outsideSaveDice(ctx, c.tx, ch.ID); err != nil {
+		return trapdice.Target{}, err
 	}
 	traits, err := s.outsideTraits(ctx, c.tx, campaignID, ch)
 	if err != nil {
-		return trapTarget{}, err
+		return trapdice.Target{}, err
 	}
 	creature.Evasion = traits.Evasion
-	t.lucky, t.facts, t.saveFloor = traits.Lucky, creature, floorFor(traits, rules.RollAppliesSave, false)
-	t.saveAuto = combat.AutoFailsSave(creature, ability)
+	t.Lucky, t.Facts, t.SaveFloor = traits.Lucky, creature, floorFor(traits, rules.RollAppliesSave, false)
+	t.SaveAuto = combat.AutoFailsSave(creature, ability)
 	return t, nil
 }
 
 // outsideCreatureTarget is a creature caught outside a combat: its armor class when the trap
 // attacks, and its saving throw when it asks one.
-func (s *Service) outsideCreatureTarget(ctx context.Context, c *combatTx, effect *rulesv1.TrapEffect, ability string, cr maplink.MapCreature) (trapTarget, error) {
+func (s *Service) outsideCreatureTarget(ctx context.Context, c *combatTx, effect *rulesv1.TrapEffect, ability string, cr maplink.MapCreature) (trapdice.Target, error) {
 	campaignID := c.session.CampaignID
-	t := trapTarget{id: cr.ID}
-	if trapNeedsAC(effect) {
+	t := trapdice.Target{ID: cr.ID}
+	if trapdice.NeedsAC(effect) {
 		sheet, ok, err := s.roster.CreatureSheet(ctx, c.tx, campaignID, cr.ID, cr.MonsterKey, "")
 		if err != nil {
-			return trapTarget{}, err
+			return trapdice.Target{}, err
 		}
 		if !ok {
-			return trapTarget{}, errCombatantNotFound()
+			return trapdice.Target{}, errCombatantNotFound()
 		}
-		t.armorClass = sheet.ArmorClass
+		t.ArmorClass = sheet.ArmorClass
 	}
 	if ability != "" {
 		save, err := s.roster.CreatureSave(ctx, c.tx, campaignID, cr.ID, cr.MonsterKey, ability)
 		if err != nil {
-			return trapTarget{}, err
+			return trapdice.Target{}, err
 		}
-		t.save, t.saveKnown = save.Bonus, save.Known
+		t.Save, t.SaveKnown = save.Bonus, save.Known
 	}
 	return t, nil
 }
@@ -840,13 +841,13 @@ func outsideWho(caught []link.Character, creatures []maplink.MapCreature, i int)
 }
 
 // caughtOutside is what the trap did to one creature outside a combat.
-func (s *Service) caughtOutside(ctx context.Context, c *combatTx, pointID, fireID string, ch link.Character, character string, o trapOutcome) (trapCaughtEvent, error) {
-	cc := trapCaughtEvent{Target: ch.ID, Character: character, Player: ch.Player, Conditions: o.conditions, Saves: savesEventOf(o.saves)}
-	for _, a := range o.attacks {
-		cc.Attacks = append(cc.Attacks, trapAttackEventOf(a, o.target))
+func (s *Service) caughtOutside(ctx context.Context, c *combatTx, pointID, fireID string, ch link.Character, character string, o trapdice.Outcome) (trapCaughtEvent, error) {
+	cc := trapCaughtEvent{Target: ch.ID, Character: character, Player: ch.Player, Conditions: o.Conditions, Saves: savesEventOf(o.Saves)}
+	for _, a := range o.Attacks {
+		cc.Attacks = append(cc.Attacks, trapAttackEventOf(a, o.Target))
 	}
-	for _, d := range o.damages {
-		if d.amount <= 0 && !d.half {
+	for _, d := range o.Damages {
+		if d.Amount <= 0 && !d.Half {
 			continue
 		}
 		de, err := s.damageOutside(ctx, c, pointID, fireID, ch, d)
@@ -860,30 +861,22 @@ func (s *Service) caughtOutside(ctx context.Context, c *combatTx, pointID, fireI
 
 // damageOutside records one damage part for a creature outside a combat: a player's character's
 // waits for the master as a trap damage; an NPC's, or a creature's, is only the line, applied.
-func (s *Service) damageOutside(ctx context.Context, c *combatTx, pointID, fireID string, ch link.Character, d trapDamageRoll) (trapDamageEvent, error) {
+func (s *Service) damageOutside(ctx context.Context, c *combatTx, pointID, fireID string, ch link.Character, d trapdice.DamageRoll) (trapDamageEvent, error) {
 	de := trapDamageEventOf(d)
-	de.damageHit = damageHit{Target: ch.ID, Amount: conv.Int32(d.amount), Half: d.half}
+	de.damageHit = damageHit{Target: ch.ID, Amount: conv.Int32(d.Amount), Half: d.Half}
 	if !ch.Player {
 		de.Applied = true // an NPC outside a combat has no hit points: the line says what it took
 		return de, nil
 	}
 	row, err := c.q.InsertTrapDamage(ctx, playdb.InsertTrapDamageParams{
-		GameSessionID: c.session.ID, TrapPointID: pointID, FireID: fireID, CharacterID: ch.ID, Critical: d.critical,
-		DiceCount: de.DiceCount, DiceSides: de.DiceSides, DiceBonus: de.Bonus, DamageType: d.damageType, Faces: de.Faces,
-		RollTotal: de.RollTotal, Half: d.half, Amount: de.Amount, CreatedAt: c.now, CriticalMax: de.CriticalMax,
+		GameSessionID: c.session.ID, TrapPointID: pointID, FireID: fireID, CharacterID: ch.ID, Critical: d.Critical,
+		DiceCount: de.DiceCount, DiceSides: de.DiceSides, DiceBonus: de.Bonus, DamageType: d.DamageType, Faces: de.Faces,
+		RollTotal: de.RollTotal, Half: d.Half, Amount: de.Amount, CreatedAt: c.now, CriticalMax: de.CriticalMax,
 	})
 	if err != nil {
 		return trapDamageEvent{}, fmt.Errorf("open the trap's damage: %w", err)
 	}
 	de.Pending = row.ID
-	// A hidden effect of the character that changes what would land keeps the applied amount from the other players.
-	_, kept, err := s.outsideSteps(ctx, c.tx, c.session.CampaignID, ch.ID, d.damageType, de.Amount)
-	if err != nil {
-		return trapDamageEvent{}, err
-	}
-	if kept {
-		de.Shown = de.Amount
-	}
 	return de, nil
 }
 

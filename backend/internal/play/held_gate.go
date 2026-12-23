@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/rollmarks"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -431,7 +432,7 @@ func (s *Service) gateAsk(ctx context.Context, ae answering) (gateResult, error)
 		return gateResult{}, err
 	}
 	// A lucky roller without a die is asked only about a 1: any other roll goes on at once.
-	luckyAt := luckyIndexOf(roll.Faces, spec.Lucky)
+	luckyAt := rollmarks.LuckyIndexOf(roll.Faces, spec.Lucky)
 	ask, _ := ae.asksAtOnce(roll, luckyAt)
 	strokeAsk, _ := ae.asksStrokeAtOnce(roll, luckyAt)
 	if !ae.st.Holds && luckyAt == nil && !ask && !strokeAsk && ae.rerollAt(roll, luckyAt) == nil {

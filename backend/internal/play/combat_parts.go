@@ -1319,7 +1319,7 @@ func (s *Service) modifiersOf(ctx context.Context, c *combatTx, campaignID strin
 func effectResistancesOf(states map[string][]playdb.CombatantState, id string) []combat.Modifier {
 	var out []combat.Modifier
 	for _, st := range effectsOn(states, id) {
-		out = append(out, damagesteps.EffectModifiers(conv.OrZero(st.SourceKey), effectModifiers(st), st.PlayerVisible)...)
+		out = append(out, damagesteps.EffectModifiers(conv.OrZero(st.SourceKey), effectModifiers(st), st.PlayerVisible, st.Audience == audienceOwner)...)
 	}
 	return out
 }

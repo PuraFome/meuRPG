@@ -237,6 +237,6 @@ func heldD20Of(h heldRoll) *playv1.DiceRoll {
 		roll.CountedIndex = clamp32(h.Counted, 0, 1)
 	}
 	markTreated(roll, modifier, total, h.CountedBy)
-	roll.Rerolled = rerolledOf(h).proto()
+	roll.Rerolled = rerolledOf(h).Proto()
 	return roll
 }

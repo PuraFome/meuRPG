@@ -74,23 +74,6 @@ func (s *Service) closeEffectWindows(ctx context.Context, c *combatTx, st playdb
 	return nil
 }
 
-// effectDie is a die an effect adds to or takes from a roll, with the face it showed.
-type effectDie struct {
-	Key   string `json:"key"`
-	Faces int    `json:"faces"`
-	Sign  int    `json:"sign"`
-	Face  int    `json:"face,omitempty"`
-	// Hidden says the master keeps the effect from the players (RN-10).
-	Hidden bool `json:"hidden,omitempty"`
-	// Once, EffectID and CharacterID say the die is spent by the roll (Guidance, Resistance), and
-	// which effect of which character goes with it; they are not kept in the events.
-	Once        bool   `json:"-"`
-	EffectID    string `json:"-"`
-	CharacterID string `json:"-"`
-	// ManeuverResource says the die is a table maneuver's, and the resource a use of which the roll spends.
-	ManeuverResource string `json:"-"`
-}
-
 // effectDiceFor lists the dice the effects on a combatant add to a roll of the kind
 // (rules.RollAppliesAttack or rules.RollAppliesSave), in the order of the effects.
 func effectDiceFor(states map[string][]playdb.CombatantState, id, applies string) []effectDie {

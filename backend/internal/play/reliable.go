@@ -14,6 +14,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/rollmarks"
 )
 
 // Reliable Talent (SRD 5.1, Rogue, level 11): whenever the character makes an
@@ -27,19 +28,6 @@ import (
 // names it.
 const reliableTalentSource = "feature:reliable-talent"
 
-// countedFace is the d20 a check counts: the face, or the floor of the check for a face below it.
-func countedFace(face int, f rollFloor) int {
-	return max(face, f.Value)
-}
-
-// countedAs is the number to tell when Reliable Talent changed the d20 that counts, 0 when it counted as it came up.
-func countedAs(face, counted int) int32 {
-	if counted == face {
-		return 0
-	}
-	return clamp32(counted, 0, 20)
-}
-
 // checkD20 rolls (or takes, from a physical die) the d20 of an ability check, as d20 does, and counts it by the floor.
 // The returned roll's total uses the counted number, the face is what came up.
 func (s *Service) checkD20(in rollInput, modifier int, f rollFloor) (face int, roll dice.Result, err error) {
@@ -47,7 +35,7 @@ func (s *Service) checkD20(in rollInput, modifier int, f rollFloor) (face int, r
 	if err != nil {
 		return 0, dice.Result{}, err
 	}
-	if counted := countedFace(face, f); counted != face {
+	if counted := rollmarks.CountedFace(face, f); counted != face {
 		roll.Total = counted + modifier
 	}
 	return face, roll, nil
@@ -56,7 +44,7 @@ func (s *Service) checkD20(in rollInput, modifier int, f rollFloor) (face int, r
 // checkRoll is a d20 check's roll as the API tells it: the face that came up, the modifier and the total.
 // It says the number the d20 counted as and the floor's feature only when the floor changed it: a 14 is never marked.
 func checkRoll(face, modifier int32, physical bool, f rollFloor) *playv1.DiceRoll {
-	counted := countedFace(int(face), f)
+	counted := rollmarks.CountedFace(int(face), f)
 	out := diceRoll(1, 20, []int32{face}, modifier, clamp32(counted+int(modifier), -1<<31, 1<<31-1), physical)
 	if counted != int(face) {
 		out.TreatedAs, out.TreatedAsSource = new(clamp32(counted, 0, 20)), f.Source
@@ -81,13 +69,6 @@ func legacySource(source string) string {
 		return reliableTalentSource
 	}
 	return source
-}
-
-// rollFloor is the lowest number the d20 of a roll counts as, and the content key of the feature that gives it.
-// The zero value is no floor.
-type rollFloor struct {
-	Value  int
-	Source string
 }
 
 // floorFor is the floor of a d20 of the kind (rules.RollApplies*) for a character with the traits.
@@ -137,6 +118,13 @@ func floorD20(r d20Roll, modifier int, f rollFloor) d20Roll {
 	}
 	return r
 }
+
+// What a rolled die keeps is play/rollmarks'.
+type (
+	effectDie   = rollmarks.Die
+	rollFloor   = rollmarks.Floor
+	luckyReroll = rollmarks.Reroll
+)
 
 // countedRoll is what a stored roll keeps of a floor: the number the die counted as and the feature that did it.
 // Both are zero when the die counted as it came up.

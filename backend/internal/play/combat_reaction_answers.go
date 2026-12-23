@@ -529,7 +529,7 @@ func (s *Service) rebukeEvent(c *combatTx, w playdb.ReactionWindow, reactor, agg
 // the app rolled again (Lucky).
 func rebukeSaveRoll(face int, bonus int32, roll d20Roll, reroll *luckyReroll) *playv1.DiceRoll {
 	out := countedOf(roll).mark(diceRoll(1, 20, []int32{clamp32(face, 1, 20)}, bonus, conv.Int32(roll.Total), roll.Physical))
-	out.Rerolled = reroll.proto()
+	out.Rerolled = reroll.Proto()
 	return out
 }
 

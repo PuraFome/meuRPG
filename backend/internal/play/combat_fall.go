@@ -86,3 +86,11 @@ func (u *undoer) fallBack(ctx context.Context, fell []string) error {
 	}
 	return nil
 }
+
+// appendOnce is list with key in it once.
+func appendOnce(list []string, key string) []string {
+	if slices.Contains(list, key) {
+		return list
+	}
+	return append(list, key)
+}

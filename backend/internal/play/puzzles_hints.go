@@ -418,12 +418,12 @@ func (h *hintTryTx) record(ctx context.Context, plan hintTryPlan, step gateResul
 func hintRollProto(t playdb.PuzzleHintTry) *playv1.DiceRoll {
 	if t.D20B == 0 {
 		out := treatedRoll(t.D20, t.Modifier, t.Total, t.Physical, t.CountedBy)
-		out.Rerolled = hintLucky(t).proto()
+		out.Rerolled = hintLucky(t).Proto()
 		return out
 	}
 	out := diceRoll(2, 20, pairOf(t.D20, t.D20B, t.Counted), t.Modifier, t.Total, t.Physical)
 	out.CountedIndex = t.Counted
-	out.Rerolled = hintLucky(t).proto()
+	out.Rerolled = hintLucky(t).Proto()
 	return markTreated(out, t.Modifier, t.Total, t.CountedBy)
 }
 

@@ -250,7 +250,7 @@ func Settle(byType map[string]int, mods []combat.Modifier, ignored []string, fro
 			group := Group{DamageType: t, Before: clamp32(amounts[t], 0, math.MaxInt32), From: from}
 			for _, m := range others {
 				if m.Covers(t, from) {
-					group.Mods = append(group.Mods, combat.Modifier{Kind: m.Kind, Source: m.Source, DamageTypes: []string{t}, Qualifier: m.Qualifier, Hidden: m.Hidden})
+					group.Mods = append(group.Mods, combat.Modifier{Kind: m.Kind, Source: m.Source, DamageTypes: []string{t}, Qualifier: m.Qualifier, Hidden: m.Hidden, OwnerOnly: m.OwnerOnly})
 				}
 			}
 			out.Groups = append(out.Groups, group)
@@ -308,6 +308,17 @@ func Reapply(total int32, groups []Group, ignored []string) int32 {
 		out += clamp32(after, 0, math.MaxInt32) - clamp32(before, 0, math.MaxInt32)
 	}
 	return max(out, 0)
+}
+
+// ForOthers is what a player who is not the target's reads of an applied damage of a player's character: what the
+// stored steps leave of total with only the modifiers that player reads, none of an effect hidden from them or for
+// its owner alone (RN-10). ignored are the sources the master left out.
+func ForOthers(total int32, groups []Group, ignored []string) int32 {
+	read := slices.Clone(groups)
+	for i := range read {
+		read[i].Mods = slices.DeleteFunc(slices.Clone(read[i].Mods), func(m combat.Modifier) bool { return m.Hidden || m.OwnerOnly })
+	}
+	return Reapply(total, read, ignored)
 }
 
 // Mods are the modifiers the stored steps were worked out with.

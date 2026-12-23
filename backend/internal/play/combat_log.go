@@ -1944,7 +1944,9 @@ func (e *logEntry) damage(dice, master, targetsOwn, showDC bool, out *playv1.Com
 // damageApplied adds the master's apply of a character's damage to an attack's damage.
 func (e *logEntry) damageApplied(d *playv1.CombatLogDamage, master, targetsOwn, showDC bool) {
 	ap := e.applied
-	d.Amount = ap.Amount
+	if d.Amount = ap.Amount; !master && !targetsOwn {
+		d.Amount = ap.forOthers()
+	}
 	d.RelentlessEndurance = ap.Relentless
 	if master || targetsOwn {
 		d.Hook = hookProto(ap.Hook, "")
@@ -2001,11 +2003,11 @@ func (e *logEntry) trapEntry(ctx context.Context, v combatViewer, byID map[strin
 			}
 			return 0, false
 		},
-		amount: func(pendingID string) (int32, bool) {
+		amount: func(pendingID string) (int32, int32, bool) {
 			if dl, ok := e.pend[pendingID]; ok && dl.applied != nil {
-				return dl.applied.Amount, true
+				return dl.applied.Amount, dl.applied.forOthers(), true
 			}
-			return 0, false
+			return 0, 0, false
 		},
 	}
 	return firingProto(e.ev.Trap, e.id, names.trapName(ctx, e.ev.Trap.PointID), tv)

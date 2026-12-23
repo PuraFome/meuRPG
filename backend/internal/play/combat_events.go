@@ -122,7 +122,7 @@ type saveRoll struct {
 	// Extra are the dice effects added to the roll (Bênção, Perdição).
 	Extra []effectDie `json:"extra,omitempty"`
 	// Lucky is the d20 the app rolled again for a halfling player's character after it showed a 1
-	// (autoLucky, combat_lucky.go): D20, D20B and Counted are the dice after it. Nil when none was.
+	// (rollmarks.AutoLucky): D20, D20B and Counted are the dice after it. Nil when none was.
 	Lucky *luckyReroll `json:"lucky,omitempty"`
 	// Unknown says the target is a basic-sheet NPC with no saving throw bonus:
 	// the roll is d20 + 0 and the master may overrule it.
@@ -1121,4 +1121,13 @@ func grantCostOf(uses int32) int32 {
 		return uses
 	}
 	return 0
+}
+
+// forOthers is the amount of a master's apply as a player who is not the target's reads it: the number the master
+// set in place of the computed one, else the roll through the modifiers that player reads (RN-10).
+func (ev *actionEvent) forOthers() int32 {
+	if ev.Overridden || len(ev.Steps) == 0 {
+		return ev.Amount
+	}
+	return damagesteps.ForOthers(ev.Rolled, ev.Steps, ev.Ignored)
 }

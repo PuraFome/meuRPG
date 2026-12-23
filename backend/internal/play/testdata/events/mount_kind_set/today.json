@@ -1058,6 +1058,7 @@
           ],
           "Qualifier": "x",
           "hidden": true,
+          "owner_only": true,
           "Amount": 1
         }
       ],
