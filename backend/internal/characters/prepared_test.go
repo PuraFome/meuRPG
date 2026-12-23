@@ -383,3 +383,39 @@ func TestPreparingWritesAHistoryLineWithNoSpellNames(t *testing.T) {
 		t.Errorf("event %s %v, want the character, 2 in and 5 out, and nothing else", kind, got)
 	}
 }
+
+func TestReturningToTheReserveClosesTheWindowToPrepare(t *testing.T) {
+	t.Parallel()
+	tb := newPrepareTable(t)
+	c := tb.master.reservedByMaster(t, tb.campaign, "Reserva")
+	if _, err := tb.caio.claim(t, tb.master.link(t, c, 7)); err != nil {
+		t.Fatalf("ClaimCharacter() error = %v", err)
+	}
+	if _, err := tb.h.pool.Exec(t.Context(), `INSERT INTO character_vitals (character_id, prepare_open, revision, updated_at)
+		VALUES ($1, true, 1, now()) ON CONFLICT (character_id) DO UPDATE SET prepare_open = true`, c.GetId()); err != nil {
+		t.Fatalf("open the window: %v", err)
+	}
+	if _, err := tb.master.returnToReserve(tb.campaign, c.GetId()); err != nil {
+		t.Fatalf("ReturnCharacterToReserve() error = %v", err)
+	}
+	if tb.open(t, c.GetId()) {
+		t.Error("the window stayed open for whoever claims the character next")
+	}
+}
+
+func TestASheetThatNoLongerPreparesShowsNoWindow(t *testing.T) {
+	t.Parallel()
+	tb := newPrepareTable(t)
+	tb.rest(t, playv1.RestKind_REST_KIND_LONG)
+	cur := tb.master.get(t, tb.campaign, tb.pc.GetId())
+	if _, err := tb.master.update(t, cur, "Brisa", choiceSheet("race:human", "", "class:fighter", "", 3, "feature:fighter-fighting-style-defense")); err != nil {
+		t.Fatalf("the master makes a fighter: %v", err)
+	}
+	v, err := tb.h.svc.GetVitals(t.Context(), tb.campaign, tb.pc.GetId())
+	if err != nil {
+		t.Fatalf("GetVitals() error = %v", err)
+	}
+	if v.GetPrepareOpen() {
+		t.Error("prepare_open = true for a sheet with no class that prepares")
+	}
+}
