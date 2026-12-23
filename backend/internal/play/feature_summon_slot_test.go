@@ -377,6 +377,7 @@ func TestMR874_ASlotPaysAFeatureSummonInACombat(t *testing.T) {
 			}
 			f.wantPools(t, c.name, c.want)
 			f.wantSilverWolves(t, c.name)
+			f.wantLoggedSlot(t, e, opts.GetSpellKey(), c.slot) // the log names the slot paid as it does a spell's
 			e = f.get(t, f.ana)
 			w := byLabel(t, e, "Lobo de Prata 1")
 			if w.GetInitiative() != 6 || w.GetHitPointsMax() != 8 || !w.GetControlledByMe() || w.GetOwnerCharacterId() != f.gaia.GetId() {
@@ -471,6 +472,22 @@ func TestMR874_TheUndoGivesTheSlotBackToItsOwnPool(t *testing.T) {
 		if got := f.mustCreatures(t, f.ana, f.gaia); len(got) != 0 || len(creatureCombatants(f.get(t, f.ana))) != 0 {
 			t.Errorf("after the undo of %s: creatures %v, want none", c.name, creatureNames(got))
 		}
+	}
+}
+
+// wantLoggedSlot fails unless the guardian's player reads that slot on the log entry of the cast of the spell.
+func (f *featureSummoners) wantLoggedSlot(t *testing.T, e *playv1.Encounter, spellKey string, want *playv1.SpellSlot) {
+	t.Helper()
+	var got *playv1.SpellSlot
+	for _, r := range f.log(t, f.ana, e).GetRounds() {
+		for _, en := range r.GetEntries() {
+			if en.GetKey() == spellKey && en.GetSpell() != nil {
+				got = en.GetSpell().GetSlot()
+			}
+		}
+	}
+	if got.GetLevel() != want.GetLevel() || got.GetPact() != want.GetPact() {
+		t.Errorf("the log's slot = %v, want %v", got, want)
 	}
 }
 

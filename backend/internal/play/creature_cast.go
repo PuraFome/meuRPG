@@ -286,8 +286,8 @@ func parseSummonCall(msg *playv1.CastSummonRequest) (summonCall, error) {
 	switch {
 	case len(grantedBy) > summonKeyMaxLen:
 		return summonCall{}, connect.NewError(connect.CodeInvalidArgument, errors.New("granted_by must name the feature that gives the summon"))
-	case grantedBy != "" && (ritual || msg.GetSlot() != nil):
-		return summonCall{}, connect.NewError(connect.CodeInvalidArgument, errors.New("a summon given by a feature spends a use of the feature: it is neither a ritual nor cast with a slot"))
+	case grantedBy != "" && ritual:
+		return summonCall{}, connect.NewError(connect.CodeInvalidArgument, errors.New("a summon given by a feature is not a ritual"))
 	case grantedBy == "" && ritual != (msg.GetSlot() == nil):
 		return summonCall{}, connect.NewError(connect.CodeInvalidArgument, errors.New("a ritual is cast with no slot, and any other casting needs one"))
 	}
@@ -407,8 +407,8 @@ func (s *Service) summonNotInCombat(ctx context.Context, c *combatTx, characterI
 	return nil
 }
 
-// summonPrice is what a CastSummon spends: a slot of the circle, or a use of a resource of the feature that gives the
-// summon (resource), or nothing for a ritual (circle 0).
+// summonPrice is what a CastSummon spends: a slot, or a use of a resource of the feature that gives the summon
+// (resource), or nothing for a ritual (circle 0). circle is what the creatures are read at.
 type summonPrice struct {
 	slot     *slotRef
 	circle   int
@@ -417,7 +417,7 @@ type summonPrice struct {
 }
 
 // summonCost is the price of the cast, through the character's options: the spell must be one it has prepared, and a
-// slot of that circle free; a feature's summon, one it has with a use of its resource left.
+// slot of that circle free; a feature's summon, one with a use of its resource left, or a slot that may pay.
 func (s *Service) summonCost(ctx context.Context, c *combatTx, r *summonRun) (summonPrice, error) {
 	if r.call.ritual {
 		return summonPrice{}, nil
@@ -428,6 +428,9 @@ func (s *Service) summonCost(ctx context.Context, c *combatTx, r *summonRun) (su
 	}
 	cast, err := castableOf(opts, r.call.spellKey, r.call.grantedBy)
 	if err != nil {
+		return summonPrice{}, err
+	}
+	if err := s.featureSlot(ctx, c.tx, r.m.CampaignID, r.call.characterID, r.call.spellKey, r.call.grantedBy, &cast, r.call.slot); err != nil {
 		return summonPrice{}, err
 	}
 	// The casting time and the economy do not matter outside a combat.
@@ -449,11 +452,14 @@ func (s *Service) summonCost(ctx context.Context, c *combatTx, r *summonRun) (su
 	return summonPrice{slot: slot, circle: int(slot.Level)}, nil
 }
 
-// grantedSummonPrice is the price of a feature's summon: one use of the grant's resource, at the spell's own circle.
+// grantedSummonPrice is the price of a feature's summon: one use of the grant's resource, or a slot, at its own circle.
 func grantedSummonPrice(cast castable) (summonPrice, error) {
 	g := cast.grant
 	if g == nil || g.GetAtWill() || g.GetResource() == "" {
 		return summonPrice{}, connect.NewError(connect.CodeInvalidArgument, errors.New("granted_by is not a feature that gives this summon"))
+	}
+	if cast.paid != nil {
+		return summonPrice{slot: cast.paid, circle: int(cast.level)}, nil
 	}
 	if g.GetUsesLeft() < max(g.GetUsesCost(), 1) {
 		return summonPrice{}, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NO_USES, "the feature has no use left")

@@ -660,6 +660,7 @@ export type CastSpellOutsideCombatRequest = Message<"meurpg.play.v1.CastSpellOut
    * the grant's. With a `slot` it casts through the slot instead, which the grant must
    * allow (also_with_slot) and which spends no use. A grant that is only for rituals
    * takes `as_ritual`. Empty for a spell of the character's classes.
+   * A feature's summon takes a `slot` only to pay for it once its use is gone, as CastSummonRequest.granted_by says.
    *
    * @generated from field: string granted_by = 12;
    */

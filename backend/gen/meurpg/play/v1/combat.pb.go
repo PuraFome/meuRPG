@@ -18247,8 +18247,8 @@ type CastSpellRequest struct {
 	// `grant.source_key` of the turn option): the cast takes no slot, spends a use of the
 	// grant's resource unless it is at will, the spell is cast at the grant's `cast_level` (its
 	// own level when that is 0) and the spell attack and the save DC are the grant's. With a
-	// `slot` it casts through the slot instead (when the grant allows it). Empty for a spell of
-	// the character's classes.
+	// `slot` it casts through the slot instead (when the grant allows it). A feature's summon takes a `slot` only to
+	// pay for it once its use is gone, as CastSummonRequest.granted_by says. Empty for a spell of the character's classes.
 	GrantedBy string `protobuf:"bytes,33,opt,name=granted_by,json=grantedBy,proto3" json:"granted_by,omitempty"`
 	// The cast options of the character's table features the caster ticked
 	// (SpellOption.table_options that are not always on). Each must be an option the

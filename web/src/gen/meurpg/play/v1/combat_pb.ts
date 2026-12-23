@@ -8664,8 +8664,8 @@ export type CastSpellRequest = Message<"meurpg.play.v1.CastSpellRequest"> & {
    * `grant.source_key` of the turn option): the cast takes no slot, spends a use of the
    * grant's resource unless it is at will, the spell is cast at the grant's `cast_level` (its
    * own level when that is 0) and the spell attack and the save DC are the grant's. With a
-   * `slot` it casts through the slot instead (when the grant allows it). Empty for a spell of
-   * the character's classes.
+   * `slot` it casts through the slot instead (when the grant allows it). A feature's summon takes a `slot` only to
+   * pay for it once its use is gone, as CastSummonRequest.granted_by says. Empty for a spell of the character's classes.
    *
    * @generated from field: string granted_by = 33;
    */

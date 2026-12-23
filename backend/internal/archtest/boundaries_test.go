@@ -366,6 +366,7 @@ func reachable(edges map[string]map[string]string, from string) map[string]bool 
 // with the other play subpackages it may import. A subpackage that is not here, and is not one of
 // playSeamPackages, fails the test, so a new one is added on purpose with its place in the order.
 var playSubpackages = map[string][]string{
+	"featurepay":   {},             // whether a spell slot may pay a table feature's summon in place of a use
 	"battleplan":   {},             // what a request of the encounter builder may hold, how a saved encounter is written and read, its refusals
 	"castrow":      {},             // the row of a cast made outside a combat: its audience and who reads it, the spell's duration and rest, the dice faces, the API names
 	"contestopts":  {},             // the grapple, shove, Hide and Help of a combatant's turn options

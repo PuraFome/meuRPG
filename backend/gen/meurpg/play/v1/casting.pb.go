@@ -1324,6 +1324,7 @@ type CastSpellOutsideCombatRequest struct {
 	// the grant's. With a `slot` it casts through the slot instead, which the grant must
 	// allow (also_with_slot) and which spends no use. A grant that is only for rituals
 	// takes `as_ritual`. Empty for a spell of the character's classes.
+	// A feature's summon takes a `slot` only to pay for it once its use is gone, as CastSummonRequest.granted_by says.
 	GrantedBy string `protobuf:"bytes,12,opt,name=granted_by,json=grantedBy,proto3" json:"granted_by,omitempty"`
 	// The targets (a subset of `target_ids`) the player marks as beyond this cast's reach (for Touch, more than 5 ft; for a ranged spell, more than its
 	// range). A cast outside a fight takes no Metamagic, so the range is never doubled. Read

@@ -6523,8 +6523,8 @@ export type SummonSpellOptions = Message<"meurpg.characters.v1.SummonSpellOption
 
   /**
    * The feature that gives the summon, when it is a feature's: its key. The character casts it with a use of
-   * `resource_key` (`uses_left` remain) instead of a slot, at the one circle in `circles`, and CastSummon
-   * and CastSpell name the feature in `granted_by`. Empty for a spell the character has.
+   * `resource_key` (`uses_left` remain), at the one circle in `circles` (with no use left a slot may pay, see
+   * `slot_min_level`), and CastSummon and CastSpell name the feature in `granted_by`. Empty for a spell the character has.
    *
    * @generated from field: string granted_by = 11;
    */
@@ -6581,7 +6581,8 @@ export type SummonSpellOptions = Message<"meurpg.characters.v1.SummonSpellOption
 
   /**
    * The lowest circle of a spell slot that may pay for this feature's summon in place of a use
-   * (TableSummon.slot_min_level); 0: a slot never pays. With no use left, `circles` lists the circles of the slots.
+   * (TableSummon.slot_min_level); 0: a slot never pays. With no use left, `circles` lists the circles of the slots
+   * that may pay (from this one up, normal and pact), each with the same choices: a higher circle adds nothing.
    *
    * @generated from field: int32 slot_min_level = 19;
    */

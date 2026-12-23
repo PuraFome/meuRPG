@@ -674,6 +674,8 @@ type Spell struct {
 	// FeatureSummon says the summon is a table feature's: not a spell the character cast, so no Counterspell
 	// window opens for it and it does not count as the turn's spell.
 	FeatureSummon bool
+	// SlotMinLevel is the lowest circle of a spell slot that may pay a feature's summon once its use is gone; 0: none.
+	SlotMinLevel int
 	// IgnoresCover says the spell's saving throw gets no benefit from cover (Chama
 	// Sagrada, SRD 5.1); the total-cover targeting refusal stays.
 	IgnoresCover bool

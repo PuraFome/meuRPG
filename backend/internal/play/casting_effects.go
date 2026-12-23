@@ -71,9 +71,9 @@ func (s *Service) takeEffect(ctx context.Context, c *combatTx, m authz.Membershi
 }
 
 // spendCastSlot spends the slot now, not at the start of a long casting (SRD 5.1, "Longer
-// Casting Times": a casting that fails spends none). An NPC keeps no slots.
+// Casting Times": a casting that fails spends none). An NPC keeps no slots; a grant's slot was spent at the start (#874).
 func (s *Service) spendCastSlot(ctx context.Context, c *combatTx, plan castPlan, out *castOutcome) error {
-	if plan.slot == nil || !plan.g.caster.Player {
+	if plan.slot == nil || plan.grant != nil || !plan.g.caster.Player {
 		return nil
 	}
 	v, err := s.spendSlot(ctx, c, plan.g.caster.ID, *plan.slot, 1)
@@ -225,7 +225,7 @@ func narratedTargets(plan castPlan) []castTarget {
 // levelOf is the level the spell has in this casting: the slot's, the cast level of its grant or its own
 // (SRD 5.1, "Casting a Spell at a Higher Level").
 func levelOf(plan castPlan) int {
-	if plan.slot != nil {
+	if plan.slot != nil && plan.grant == nil {
 		return int(plan.slot.Level)
 	}
 	return plan.grant.LevelOr(plan.osp.Spell.Level)
@@ -445,10 +445,10 @@ func (s *Service) armorTargets(ctx context.Context, c *combatTx, m authz.Members
 // for the caster, and a new familiar or a new concentration sends the old ones away.
 func (s *Service) summonFor(ctx context.Context, c *combatTx, m authz.Membership, plan castPlan, out *castOutcome) error {
 	circle := 0
-	if plan.slot != nil {
+	if plan.slot != nil && plan.grant == nil {
 		circle = int(plan.slot.Level)
 	}
-	chk, err := s.checkSummonChoice(ctx, c.tx, m.CampaignID, plan.g.caster.ID, plan.spell, circle, plan.pick, plan.grant != nil && plan.slot == nil)
+	chk, err := s.checkSummonChoice(ctx, c.tx, m.CampaignID, plan.g.caster.ID, plan.spell, circle, plan.pick, plan.grant != nil)
 	if err != nil {
 		return err
 	}

@@ -13286,8 +13286,8 @@ type SummonSpellOptions struct {
 	// needs concentration (a new casting ends it, RN-22). Empty when nothing goes.
 	Replaces []*ReplacedCreature `protobuf:"bytes,10,rep,name=replaces,proto3" json:"replaces,omitempty"`
 	// The feature that gives the summon, when it is a feature's: its key. The character casts it with a use of
-	// `resource_key` (`uses_left` remain) instead of a slot, at the one circle in `circles`, and CastSummon
-	// and CastSpell name the feature in `granted_by`. Empty for a spell the character has.
+	// `resource_key` (`uses_left` remain), at the one circle in `circles` (with no use left a slot may pay, see
+	// `slot_min_level`), and CastSummon and CastSpell name the feature in `granted_by`. Empty for a spell the character has.
 	GrantedBy   string `protobuf:"bytes,11,opt,name=granted_by,json=grantedBy,proto3" json:"granted_by,omitempty"`
 	ResourceKey string `protobuf:"bytes,12,opt,name=resource_key,json=resourceKey,proto3" json:"resource_key,omitempty"`
 	UsesLeft    int32  `protobuf:"varint,13,opt,name=uses_left,json=usesLeft,proto3" json:"uses_left,omitempty"`
@@ -13306,7 +13306,8 @@ type SummonSpellOptions struct {
 	// Empty for a spell with none.
 	Notes []string `protobuf:"bytes,18,rep,name=notes,proto3" json:"notes,omitempty"`
 	// The lowest circle of a spell slot that may pay for this feature's summon in place of a use
-	// (TableSummon.slot_min_level); 0: a slot never pays. With no use left, `circles` lists the circles of the slots.
+	// (TableSummon.slot_min_level); 0: a slot never pays. With no use left, `circles` lists the circles of the slots
+	// that may pay (from this one up, normal and pact), each with the same choices: a higher circle adds nothing.
 	SlotMinLevel  int32 `protobuf:"varint,19,opt,name=slot_min_level,json=slotMinLevel,proto3" json:"slot_min_level,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

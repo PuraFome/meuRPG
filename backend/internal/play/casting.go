@@ -406,11 +406,15 @@ func (s *Service) castOutside(ctx context.Context, c *combatTx, m authz.Membersh
 
 // spendGrantUse spends the use a cast through a limited grant costs: one of the grant's resource,
 // refused with NO_USES when none is left. An NPC keeps no uses, as it keeps no slots; nothing is
-// spent for a spell of the classes, an at-will grant or a cast with a slot.
+// spent for a spell of the classes, an at-will grant or a cast with a slot (a feature's summon pays its slot here).
 func (s *Service) spendGrantUse(ctx context.Context, c *combatTx, plan castPlan) ([]*playv1.CharacterVitals, error) {
 	g := plan.grant
 	if g == nil || g.AtWill || !plan.g.caster.Player {
 		return nil, nil
+	}
+	if plan.slot != nil { // the slot pays where the use would (#874)
+		v, err := s.spendSlot(ctx, c, plan.g.caster.ID, *plan.slot, 1)
+		return []*playv1.CharacterVitals{v}, err
 	}
 	v, err := s.spendResource(ctx, c, plan.g.caster.ID, g.Resource, int32(min(max(g.Cost, 1), math.MaxInt32)))
 	if err != nil {
@@ -690,7 +694,7 @@ func (s *Service) planGranted(ctx context.Context, c *combatTx, m authz.Membersh
 	}
 	level := plan.osp.Spell.Level
 	readAt := grant.LevelOr(level)
-	if in != nil && !plan.ritual { // a slot casts it at the slot's level
+	if in != nil && !plan.ritual && !plan.osp.FeatureSummon { // a slot casts it at the slot's level
 		readAt = int(in.GetLevel())
 	}
 	sp, err := s.roster.GrantedCombatSpell(ctx, c.tx, m.CampaignID, plan.g.caster.ID, plan.spell, source, readAt, "")
@@ -704,6 +708,9 @@ func (s *Service) planGranted(ctx context.Context, c *combatTx, m authz.Membersh
 			return plan, errCasting(playv1.CastingBlockedReason_CASTING_BLOCKED_REASON_NOT_A_RITUAL, "this spell does not have the ritual tag")
 		}
 		plan.minutes = plan.osp.RitualMinutes
+	case in != nil && sp.FeatureSummon: // the slot pays in place of the use (#874)
+		plan.slot, plan.minutes = &slotRef{Level: in.GetLevel(), Pact: in.GetPact()}, plan.osp.CastMinutes
+		return plan, slotPays(sp.SlotMinLevel, in, grant.UsesLeft, grant.Cost)
 	case in != nil:
 		err = plan.planGrantedSlot(grant, level, in)
 		return plan, err
