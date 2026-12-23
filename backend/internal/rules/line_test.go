@@ -22,3 +22,32 @@ func TestExtraDamageLineIsDerivedAsTheLinesKeyAndName(t *testing.T) {
 		}
 	}
 }
+
+// A weapon_rule whose line is a natural_attack's, or the unarmed strike's, changes that line and no other.
+func TestAWeaponRuleWithALineChangesThatLineAlone(t *testing.T) {
+	t.Parallel()
+	bite := biteEffect("str")
+	plain := Derive(ruleBuild(), withOverlay(t, stateOverlay([]Effect{bite})))
+	for _, tc := range []struct{ line, key string }{
+		{"mordida de teste", NaturalAttackKey(stateFeature, 1)},
+		{UnarmedStrikeKey, UnarmedStrikeKey},
+	} {
+		rule := Effect{Type: "weapon_rule", Weapon: WeaponAny, Line: tc.line, AttackBonus: 2}
+		d := Derive(ruleBuild(), withOverlay(t, stateOverlay([]Effect{bite, rule})))
+		if len(d.Attacks) != len(plain.Attacks) {
+			t.Fatalf("%s: %d lines, want %d", tc.line, len(d.Attacks), len(plain.Attacks))
+		}
+		for i, a := range d.Attacks {
+			want := plain.Attacks[i].AttackBonus
+			if a.Key == tc.key {
+				want += 2
+			}
+			if a.AttackBonus != want {
+				t.Errorf("%s: %s attack bonus = %d, want %d", tc.line, a.Key, a.AttackBonus, want)
+			}
+		}
+		if _, ok := attackOf(d, tc.key); !ok {
+			t.Errorf("%s: no line %s", tc.line, tc.key)
+		}
+	}
+}
