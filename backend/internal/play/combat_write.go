@@ -208,7 +208,8 @@ type combatTx struct {
 	// unless the closure sets it to the altKind.
 	kind string
 	// castID is the id the pending damages of the spell being cast share.
-	castID string
+	landClock *landClock // set while a change lands a cast made earlier (combat_quiet_save.go)
+	castID    string
 	// meta is the Metamagic of the casting in progress (nil without it).
 	meta *castMeta
 	// sculpted are the creatures the caster's Sculpt Spells spares in the casting in

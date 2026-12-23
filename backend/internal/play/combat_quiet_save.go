@@ -7,15 +7,15 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
 // A quiet save is the failed save of a creature with Legendary Resistance and a use left that the caster's player does
-// not see at the cast. Nothing of the cast lands on it and one window of the master's opens for the cast, which holds
-// nothing: the combat goes on. The window keeps the spell as it was cast and the saves as they were rolled, and the
-// master's answer lands them: no d20 is rolled again.
+// not see at the cast. Nothing of the cast lands on it and one window of the master's opens, which holds nothing. It keeps
+// the spell and the saves as rolled, and the master's answer lands them: no d20 is rolled again.
 
 // quietLanding is what a quiet window keeps to land its saves: ids and numbers only.
 type quietLanding struct {
@@ -32,8 +32,9 @@ type quietLanding struct {
 	CoverUsers []string  `json:"cover_users,omitempty"`
 	// Reveal says the table's rule reveals a hidden creature the area hit, when the window is answered.
 	Reveal bool `json:"reveal,omitempty"`
-	// Lost says the caster stopped concentrating on this cast.
-	Lost bool `json:"lost,omitempty"`
+	// Round and Turn are the cast's round and whose turn it was: the clock of what lands runs from them.
+	Round int32  `json:"round"`
+	Turn  string `json:"turn,omitempty"`
 }
 
 // landedTargets are the targets the cast has a hit for.
@@ -60,11 +61,20 @@ func (f *castFlow) openQuiet(ctx context.Context) error {
 		return nil
 	}
 	reveal, _ := revealDecision(f.c.rules.HiddenAreaHits, f.req.RevealHidden) // a player's request carries no choice
-	kept := actionEvent{Hits: slices.Clone(f.quietHits)}
+	// Who reads each target is counted over the cast's own list of players.
+	kept := actionEvent{Hits: slices.Clone(f.quietHits), CoverUsers: f.out.made.CoverUsers}
 	packCoverSeen(&kept)
+	for i := range kept.Hits {
+		h := &kept.Hits[i]
+		if t, ok := combatantByID(f.cs, h.Target); ok && f.c.sight != nil && t.Kind == kindNPC {
+			f.c.markNPC(&kept, &h.fogSeen, t, h.HiddenAtCast, nil)
+		}
+	}
+	f.out.made.CoverUsers = kept.CoverUsers
 	land := &quietLanding{
 		CastID: f.out.made.CastID, Col: f.caster.GridCol, Row: f.caster.GridRow,
 		Spell: f.sp, Level: f.slotLevel, Ability: f.abilityKey, Hits: kept.Hits, CoverUsers: kept.CoverUsers, Reveal: reveal,
+		Round: f.c.enc.Round, Turn: conv.OrZero(f.c.enc.CurrentCombatantID),
 	}
 	land.Spell.Name = ""
 	trigger := windowTrigger{Actor: f.caster.ID, Key: f.call.spellKey, Spell: f.call.spellKey, Level: clamp32(f.slotLevel, 0, 9), Roll: "cast", Quiet: true, Landing: land}
@@ -76,8 +86,7 @@ func (f *castFlow) openQuiet(ctx context.Context) error {
 	return err
 }
 
-// landQuietSaves lands the saves of an answered quiet window on the creatures still in the combat, the chosen ones as
-// successes, and writes what it did into the answer's event.
+// landQuietSaves lands the kept saves on the creatures still in the combat, the chosen ones as successes, into the answer's event.
 func (s *Service) landQuietSaves(ctx context.Context, c *combatTx, m authz.Membership, t windowTrigger, chosen []string, got *answered) error {
 	land := t.Landing
 	cs, err := listCombatants(ctx, c)
@@ -100,7 +109,7 @@ func (s *Service) landQuietSaves(ctx context.Context, c *combatTx, m authz.Membe
 		v: c.viewer(m, cs), cs: cs, caster: caster, sp: land.Spell, slotLevel: land.Level, abilityKey: land.Ability, terrain: terrain,
 	}
 	c.castID = land.CastID
-	f.out.made = actionEvent{Round: c.enc.Round, Secret: true, Actor: t.Actor, Key: t.Key, CastID: land.CastID, CoverUsers: land.CoverUsers}
+	f.out.made = actionEvent{Round: c.enc.Round, Secret: true, Actor: t.Actor, Key: t.Key, CastID: land.CastID, CoverUsers: land.CoverUsers, Reaction: got.ev.Reaction}
 	if err := f.landQuiet(ctx, land, chosen); err != nil {
 		return err
 	}
@@ -122,8 +131,8 @@ func (f *castFlow) landQuiet(ctx context.Context, land *quietLanding, chosen []s
 	}
 	for _, hit := range land.Hits {
 		target, ok := combatantByID(f.cs, hit.Target)
-		if !ok {
-			continue // it left the combat: nothing lands on it
+		if !ok || target.Defeated {
+			continue // it left the combat or fell: nothing lands on it
 		}
 		if err := f.landQuietHit(ctx, target, hit, slices.Contains(chosen, target.ID), modes); err != nil {
 			return err
@@ -135,9 +144,13 @@ func (f *castFlow) landQuiet(ctx context.Context, land *quietLanding, chosen []s
 	if err := f.pushFailedSaves(ctx); err != nil {
 		return err
 	}
-	if f.sp.Concentration && land.Lost {
-		return nil
+	if f.sp.Concentration {
+		if on, err := concentratesOn(ctx, f.c, f.caster, f.call.spellKey, land.CastID); err != nil || !on {
+			return err
+		}
 	}
+	f.c.landClock = landClockOf(f.c.enc, f.cs, land.Round, land.Turn)
+	defer func() { f.c.landClock = nil }()
 	return f.s.applyLastingSpell(ctx, f.c, f.cs, f.sp, f.slotLevel, f.caster, f.targs, f.abilityKey, &f.out.made)
 }
 
@@ -184,8 +197,7 @@ func (f *castFlow) revealLanded(ctx context.Context, m authz.Membership, reveal 
 	return ids, nil
 }
 
-// quietPublisher tells the streams of a quiet answer: the master, the players who see a creature it touched, and, when it
-// revealed one, the log and the turn.
+// quietPublisher tells the streams of a quiet answer: the master, who sees a creature it touched, and what a reveal changes.
 func (s *Service) quietPublisher(campaignID string, ev actionEvent, revealed []string) func(context.Context, *encounterData) {
 	ids := make([]string, len(ev.Hits))
 	for i, h := range ev.Hits {
@@ -201,45 +213,102 @@ func (s *Service) quietPublisher(campaignID string, ev actionEvent, revealed []s
 	}
 }
 
-// eachQuiet runs do on every open quiet window.
-func eachQuiet(ctx context.Context, c *combatTx, do func(w playdb.ReactionWindow, t windowTrigger) error) error {
-	open, err := openWindowsOf(ctx, c)
-	if err != nil {
-		return err
+// concentratesOn says the caster concentrates now on this cast: the spell, no other casting's effect, the latest beginning.
+func concentratesOn(ctx context.Context, c *combatTx, caster playdb.Combatant, key, castID string) (bool, error) {
+	if conv.OrZero(caster.ConcentrationSpell) != key {
+		return false, nil
 	}
-	for _, w := range open {
-		if !windowTriggerOf(w).Quiet {
+	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
+	if err != nil {
+		return false, fmt.Errorf("list the effects: %w", err)
+	}
+	if slices.ContainsFunc(rows, func(st playdb.CombatantState) bool {
+		return st.Concentration && conv.OrZero(st.SourceID) == caster.ID && conv.OrZero(st.GroupID) != castID
+	}) {
+		return false, nil
+	}
+	events, err := c.q.ListEncounterEvents(ctx, playdb.ListEncounterEventsParams{EncounterID: &c.enc.ID, Limit: logEventLimit})
+	if err != nil {
+		return false, fmt.Errorf("list the combat's events: %w", err)
+	}
+	undone := map[string]bool{}
+	for _, e := range events { // newest first
+		if e.Kind == eventActionUndone {
+			markUndone(undone, e.Payload)
 			continue
 		}
-		if err := do(w, windowTriggerOf(w)); err != nil {
-			return err
+		if ev, err := readEvent(e.Payload); err == nil && !undone[e.ID] && ev.Concentrate && ev.Actor == caster.ID {
+			return ev.CastID == castID, nil
 		}
 	}
-	return nil
+	return false, nil
 }
 
-// loseQuietConcentration notes on the caster's quiet windows that it stopped concentrating: what concentration holds of
-// their casts does not land any more.
-func loseQuietConcentration(ctx context.Context, c *combatTx, casterID string) error {
-	return eachQuiet(ctx, c, func(w playdb.ReactionWindow, t windowTrigger) error {
-		if t.Actor != casterID {
-			return nil
+// landClock is the combat's clock as it stood at a cast that lands later.
+type landClock struct {
+	enc playdb.Encounter
+	cs  []playdb.Combatant
+}
+
+// landClockOf is the clock of a cast made in the round, on the turn of the combatant.
+func landClockOf(enc playdb.Encounter, cs []playdb.Combatant, round int32, turn string) *landClock {
+	enc.Round = round
+	cs = slices.Clone(cs)
+	for i := range cs {
+		cs[i].TurnState = turnIdle
+		if cs[i].ID == turn {
+			cs[i].TurnState = turnActing
 		}
-		t.Landing.Lost = true
-		if _, err := c.q.SetReactionWindowTrigger(ctx, playdb.SetReactionWindowTriggerParams{ID: w.ID, Trigger: mustJSON(t)}); err != nil {
-			return fmt.Errorf("note the lost concentration: %w", err)
+	}
+	return &landClock{enc: enc, cs: cs}
+}
+
+// timedFrom is the combat and the order an effect's end is counted on.
+func (c *combatTx) timedFrom(cs []playdb.Combatant) (playdb.Encounter, []playdb.Combatant) {
+	if k := c.landClock; k != nil {
+		return k.enc, k.cs
+	}
+	return c.enc, cs
+}
+
+// stillRunning leaves out the targets on which an effect timed from an earlier cast has already run out, and their marks.
+func (c *combatTx) stillRunning(cs []playdb.Combatant, d durationSpec, caster *playdb.Combatant, taken []playdb.Combatant, made *actionEvent) []playdb.Combatant {
+	if c.landClock == nil {
+		return taken
+	}
+	return slices.DeleteFunc(taken, func(t playdb.Combatant) bool {
+		round, anchor, phase := endsOf(c.landClock.enc, c.landClock.cs, d, caster, t)
+		if round == nil {
+			return false
 		}
-		return nil
+		next := nextTurnRound(c.enc, cs, *anchor)
+		running := *phase == phaseEndKey && *round == c.enc.Round &&
+			slices.ContainsFunc(cs, func(o playdb.Combatant) bool { return o.ID == *anchor && o.TurnState != turnIdle })
+		if *round >= next || running {
+			return false
+		}
+		for i := range made.Hits {
+			if made.Hits[i].Target == t.ID {
+				made.Hits[i].Lasting = ""
+			}
+		}
+		return true
 	})
 }
 
 // castQuietBack closes the quiet window of a cast that is undone.
 func (u *undoer) castQuietBack(ctx context.Context, _ playdb.Combatant, ev actionEvent) error {
-	return eachQuiet(ctx, u.c, func(w playdb.ReactionWindow, t windowTrigger) error {
-		if t.Landing.CastID != ev.CastID {
-			return nil
-		}
-		_, err := u.s.closeWindow(ctx, u.c, w, windowClosed, reaction.ReasonTriggerGone, windowOutcome{}, "")
+	open, err := openWindowsOf(ctx, u.c)
+	if err != nil {
 		return err
-	})
+	}
+	for _, w := range open {
+		if holds(w) || windowTriggerOf(w).Landing.CastID != ev.CastID {
+			continue
+		}
+		if _, err := u.s.closeWindow(ctx, u.c, w, windowClosed, reaction.ReasonTriggerGone, windowOutcome{}, ""); err != nil {
+			return err
+		}
+	}
+	return nil
 }

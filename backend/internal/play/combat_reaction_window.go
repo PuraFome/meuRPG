@@ -269,10 +269,13 @@ func openWindowsOf(ctx context.Context, c *combatTx) ([]playdb.ReactionWindow, e
 	return open, nil
 }
 
-// holding is the open windows that hold the combat: a quiet one holds nothing (combat_quiet_save.go). It is the one place
-// that says so: every gate, wait, refusal and hint of a window that holds reads the windows through it.
+// holds says the window holds the combat: a quiet one holds nothing (combat_quiet_save.go). It is the one place that says
+// so, for the gates, the waits and the refusals, and for the view.
+func holds(w playdb.ReactionWindow) bool { return !windowTriggerOf(w).Quiet }
+
+// holding is the open windows that hold the combat.
 func holding(open []playdb.ReactionWindow) []playdb.ReactionWindow {
-	return slices.DeleteFunc(slices.Clone(open), func(w playdb.ReactionWindow) bool { return windowTriggerOf(w).Quiet })
+	return slices.DeleteFunc(slices.Clone(open), func(w playdb.ReactionWindow) bool { return !holds(w) })
 }
 
 // reactionGate refuses what the turn cannot do while a window is open: moving,

@@ -1177,7 +1177,7 @@ For the saves the master rolls for it (an effect's and the concentration's) he a
 A roll that fails becomes a success that spends one use.
 A roll that succeeds spends nothing, a creature without the trait or without uses left is refused with nothing changed, and a monster's uses are the combat's (a new combat starts with all of them).
 The master's log line says the roll and the choice; the player's line says the save succeeded (RN-20).
-When a player's spell with a saving throw reaches it (on one target or many), the cast waits for the master (RN-31), whether the save passed or failed. A d20 rolled for a cast or a hit rider that waits stands: a target that comes to fail the save by itself meanwhile is counted with the dice as they were rolled.
+When a player's spell with a saving throw reaches it (on one target or many) and the caster's player sees the creature, the cast waits for the master (RN-31), whether the save passed or failed. A d20 rolled for a cast or a hit rider that waits stands: a target that comes to fail the save by itself meanwhile is counted with the dice as they were rolled.
 The wait reveals nothing about the roll: a player reads the same wait and the same result either way.
 He sees the failed rolls and turns the failures he chooses, one use each, or lets them stand.
 When every such save passed, he has nothing to offer and lets the cast go on.
@@ -1282,7 +1282,7 @@ What a paid reaction bought stays when the reactor can no longer act: the Hellis
 | Reaction feature | A feature of the table whose action is a reaction and that names a trigger: an enemy starts its turn within a distance of the owner, or moves to within it. Its player may use the feature on that creature or let it pass; nothing is spent by letting it pass. |
 | Concentration save | Damage to a concentrating creature asks Constitution against DC 10 or half the damage; 0 HP ends the concentration with no save (RN-22). |
 | Parry (monster) | A melee weapon hit on a creature whose stat block has the reaction: +2 to +5 AC against that attack, decided by the server with no window (a window for the master only in "Perguntar"). |
-| Legendary Resistance | A player's spell with a saving throw, or a hit rider that rolls a save, reaches a creature with the trait and a use left, whether its save passed or failed: the cast or the rider's answer waits for the master alone (RN-29). For a creature in a player's cast that the caster's player does not see, the cast does not wait: a failed save is kept and lands with the master's answer. A spell's area that catches such a creature asks its save of the master alone. |
+| Legendary Resistance | A player's spell with a saving throw, or a hit rider that rolls a save, reaches a creature with the trait and a use left, whether its save passed or failed: the cast or the rider's answer waits for the master alone (RN-29), a cast only when the caster's player sees the creature. For a creature in a player's cast that the caster's player does not see, the cast does not wait: a failed save is kept and lands with the master's answer, and its damage is the area's one roll. A spell's area that catches such a creature asks its save of the master alone. |
 
 A monster's Parry is one a round, and the roll is compared with the new armor class.
 A hit that no longer meets it is a miss.

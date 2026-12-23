@@ -275,7 +275,7 @@ The save events are not among the undoable kinds ([Undo](undo.md)), so the use s
 The one exception is the answer to a zone's catch at a cast: the undo of the cast gives its use back.
 
 **A player's action that makes the creature save** (`combat_legendary_hold.go`).
-A spell with a saving throw, on one target or many (`CastSpell`), asks the master first when a creature with the trait and a use left is among its targets, whether its save passed or failed.
+A spell with a saving throw, on one target or many (`CastSpell`), asks the master first when a creature with the trait and a use left that the caster's player sees is among its targets, whether its save passed or failed.
 The cast is held with the request, in a window of kind `legendary_resistance` that only the master reads and answers (`AnswerReaction`).
 The window offers one choice for each failed save of such a creature (none when every one passed): "Usar Resistência Lendária (restam K)", with the d20, the total, the DC and the uses left.
 The master chooses the failures to turn (`creature_ids`) or declines (`PASS`).
@@ -286,15 +286,6 @@ Each turned failure spends one use, in the same change as the cast.
 An answer that names more than the creature has left is refused with `LEGENDARY_RESISTANCE_NONE_LEFT` and changes nothing.
 A request sent twice spends once.
 No window opens when no target has the trait with a use left, or when the spell has no saving throw.
-
-**A creature the caster's player does not see** (`combat_quiet_save.go`).
-In a player's cast, the save of such a creature is rolled and kept at the cast, and the cast does not wait for it.
-A passed save lands at once as an ordinary hit.
-A failed one lands nothing then, and opens one window on the master's screen alone, which holds nothing: no wait, no refusal and no hint to a player (`holding`).
-The master's answer lands the kept save through the same code as a target of a cast, with the same d20 and effect dice, and writes `legendary_save_answered`.
-A lasting effect whose concentration ended before the answer does not land.
-The window closes with nothing landed when the creature leaves, the combat ends or the cast is undone.
-With a creature the caster's player sees in the same cast, the cast waits for that one, and the quiet window opens when it lands.
 The wait shows only that the creature has the trait and a use left.
 It lasts the same whatever the save rolled: it ends when none of those creatures is in the combat.
 A player sees only the neutral wait ("Esperando o mestre"): not the window, the offer, the roll that failed, the count or the trait.
@@ -303,6 +294,19 @@ The app does not hide that timing.
 The players' line of the cast is a save that passed.
 A hold that is dropped (the combat ends, the cast is no longer possible, the kept dice no longer fit the save) spends nothing and leaves no part of the cast.
 The undo of the cast gives back the uses it spent, with the slot and the damage ([Undo](undo.md)).
+
+**A creature the caster's player does not see** (`combat_quiet_save.go`).
+In a player's cast, the save of such a creature is rolled and kept at the cast, and the cast does not wait for it.
+A passed save lands at once as an ordinary hit.
+A failed one lands nothing then, and opens one window on the master's screen alone, which holds nothing: no wait, no refusal and no hint to a player (`holding`).
+The master's answer lands the kept save through the same code as a target of a cast, with the same d20 and effect dice, and writes `legendary_save_answered`.
+The answer joins the line of its cast in the combat log, and each reader gets the target as any target of a cast.
+A lasting effect that concentration holds lands only if the caster concentrates, at the answer, on that cast.
+Its clock runs from the cast, and an end that has already passed lands nothing of it.
+Nothing lands on a creature that fell before the answer.
+The damage of a kept save is the area's one roll.
+The window closes with nothing landed when the creature leaves, the combat ends or the cast is undone.
+With a creature the caster's player sees in the same cast, the cast waits for that one, and the quiet window opens when it lands.
 
 **The save of a hit rider** (`combat_legendary_rider.go`).
 The answer to a rider that rolls the save of a creature with the trait and a use left is held the same way, by the same path.

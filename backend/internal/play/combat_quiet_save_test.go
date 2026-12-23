@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	campaignsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/campaigns/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -133,38 +134,78 @@ func TestQuietSave_APassLandsTheKeptFailure(t *testing.T) {
 	}
 }
 
-// Hypnotic Pattern leaves a condition and is held by concentration: the answer lands it only while the caster still
+// hypnoticAt casts Hypnotic Pattern as an area on the square, the saves rolling the faces, and returns the master's window.
+func hypnoticAt(t *testing.T, a *armed, col, row int32, faces ...int) *playv1.ReactionWindow {
+	t.Helper()
+	a.h.roller.queue(faces...)
+	if _, err := a.cast(t, a.ana, a.get(t, a.master), "Pensantus", hypnoticPattern, slotOfLevel(3), nil, func(r *playv1.CastSpellRequest) {
+		r.Area = &playv1.CastSpellRequest_Origin{Origin: at(col, row)}
+	}); err != nil {
+		t.Fatalf("CastSpell() error = %v", err)
+	}
+	w := a.windowOf(t, a.master, resistKind)
+	if w == nil {
+		t.Fatal("no window for the failed save")
+	}
+	return w
+}
+
+// endTurnsUntil ends turns, as the master, until the combatant is on turn in the round or a later one.
+func (a *armed) endTurnsUntil(t *testing.T, label string, round int32) {
+	t.Helper()
+	for range 30 {
+		e := a.get(t, a.master)
+		if e.GetRound() >= round && e.GetCurrentCombatantId() == byLabel(t, e, label).GetId() {
+			return
+		}
+		a.mustEndTurn(t, a.master, e)
+	}
+	t.Fatalf("%s's turn of round %d did not come", label, round)
+}
+
+func (a *armed) stopConcentration(t *testing.T) {
+	t.Helper()
+	if _, err := a.conditions(t, a.master, a.get(t, a.master), "Pensantus", nil, false, true); err != nil {
+		t.Fatalf("end the concentration: %v", err)
+	}
+}
+
+// Hypnotic Pattern leaves a condition and is held by concentration: the answer lands it only while the caster
 // concentrates on that cast.
 func TestQuietSave_AConditionLandsWhileTheConcentrationLasts(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name         string
-		ends, resist bool
-		want         bool
+		name   string
+		before func(t *testing.T, a *armed)
+		resist bool
+		want   bool
 	}{
-		{"let pass", false, false, true},
-		{"used", false, true, false},
-		{"concentration ended before the answer", true, false, false},
+		{"let pass", func(*testing.T, *armed) {}, false, true},
+		{"used", func(*testing.T, *armed) {}, true, false},
+		{"concentration ended", func(t *testing.T, a *armed) {
+			t.Helper()
+			a.stopConcentration(t)
+		}, false, false},
+		{"ended and brought back by an undo", func(t *testing.T, a *armed) {
+			t.Helper()
+			a.stopConcentration(t)
+			a.undoLast(t, a.get(t, a.master))
+		}, false, true},
+		{"ended and the same spell cast again", func(t *testing.T, a *armed) {
+			t.Helper()
+			a.stopConcentration(t)
+			a.endTurnsUntil(t, "Pensantus", 2)
+			hypnoticAt(t, a, 10, 5, 15)
+		}, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			a, e := quietFight(t, []string{"Draco"}, "Draco")
-			a.h.roller.queue(1)
-			if _, err := a.cast(t, a.ana, a.get(t, a.master), "Pensantus", hypnoticPattern, slotOfLevel(3), a.at(t, "Draco"), noCastRoll); err != nil {
-				t.Fatalf("CastSpell() error = %v", err)
-			}
-			w := a.windowOf(t, a.master, resistKind)
-			if w == nil {
-				t.Fatal("no window for the failed save")
-			}
+			a, _ := quietFight(t, []string{"Draco"}, "Draco")
+			w := hypnoticAt(t, a, 10, 5, 1)
 			if got := a.conditionsOf(t, "Draco"); len(got) != 0 {
 				t.Errorf("conditions before the answer = %v", got)
 			}
-			if tc.ends {
-				if _, err := a.conditions(t, a.master, e, "Pensantus", nil, false, true); err != nil {
-					t.Fatalf("end the concentration: %v", err)
-				}
-			}
+			tc.before(t, a)
 			if tc.resist {
 				a.mustResist(t, w, "Draco")
 			} else {
@@ -174,6 +215,68 @@ func TestQuietSave_AConditionLandsWhileTheConcentrationLasts(t *testing.T) {
 				t.Errorf("Draco charmed = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+// An effect of a kept save runs from the cast: answered two rounds later, it ends with the other target's.
+func TestQuietSave_TheEffectEndsWithTheOtherTargets(t *testing.T) {
+	t.Parallel()
+	a, _ := quietFight(t, []string{"Draco"}, "Draco")
+	a.put(t, "Goblin", 11, 5)
+	w := hypnoticAt(t, a, 10, 5, 1, 1)
+	a.endTurnsUntil(t, "Toren", 3)
+	a.mustResist(t, w)
+	const effects = `FROM combatant_states WHERE kind = 'effect' AND source_key = 'spell:hypnotic-pattern'`
+	if n := a.count(t, `SELECT count(*) `+effects); n != 2 {
+		t.Fatalf("effects = %d, want the Goblin's and Draco's", n)
+	}
+	if n := a.count(t, `SELECT count(DISTINCT (ends_round, ends_combatant_id, ends_phase, started_round)) `+effects); n != 1 {
+		t.Errorf("distinct ends = %d, want both effects to end together", n)
+	}
+}
+
+func TestQuietSave_NothingLandsOnAFallenCreature(t *testing.T) {
+	t.Parallel()
+	a, _ := quietFight(t, []string{"Draco"}, "Draco")
+	w := quietWindow(t, a, 1)
+	a.execSQL(t, `UPDATE combatants SET defeated = true WHERE id = $1`, a.id(t, "Draco"))
+	a.mustResist(t, w)
+	if n := a.count(t, `SELECT count(*) FROM pending_damages`); n != 0 {
+		t.Errorf("pending damages = %d, want 0", n)
+	}
+}
+
+// The answer joins the line of its cast: the master reads the target there, and the caster's player's log stays as it was
+// while the creature is hidden.
+func TestQuietSave_TheAnswerJoinsTheLineOfItsCast(t *testing.T) {
+	t.Parallel()
+	a, e := quietFight(t, []string{"Draco"}, "Draco")
+	w := quietWindow(t, a, 1)
+	before := a.log(t, a.ana, e)
+	a.mustResist(t, w, "Draco")
+	if after := a.log(t, a.ana, e); !proto.Equal(before, after) {
+		t.Errorf("the player's log changed:\n%v\n%v", before, after)
+	}
+	line := func() *playv1.CombatLogSpellTarget {
+		t.Helper()
+		targets := spellEntry(t, a.log(t, a.master, e)).GetSpell().GetTargets()
+		if len(targets) != 1 || targets[0].GetTargetId() != a.id(t, "Draco") {
+			t.Fatalf("the master's targets = %v, want Draco", targets)
+		}
+		return targets[0]
+	}
+	got := line()
+	if !got.GetSave().GetResisted() || got.GetDamage().GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL {
+		t.Errorf("the line = %v, want the resisted save and damage to roll", got)
+	}
+	pending := a.mustOptions(t, a.master, a.get(t, a.master), "Pensantus").GetPendingDamages()
+	if len(pending) != 1 {
+		t.Fatalf("pending damages = %v, want Draco's", pending)
+	}
+	a.h.roller.queue(3, 3, 3)
+	a.mustDamage(t, a.master, a.get(t, a.master), pending[0].GetId(), inAppDamage)
+	if status := line().GetDamage().GetStatus(); status == playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL {
+		t.Errorf("the damage after its roll = %v", status)
 	}
 }
 

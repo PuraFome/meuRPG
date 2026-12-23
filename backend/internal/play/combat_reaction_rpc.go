@@ -117,16 +117,7 @@ func (s *Service) AnswerReaction(
 		return nil, s.dbError(ctx, "read the answer", err)
 	}
 	out, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
-		if got.publish != nil {
-			got.publish(ctx, d)
-			return
-		}
-		s.publishEncounterChanged(ctx, m.CampaignID, d.enc)
-		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, !ev.Secret && !ev.otherSideHidden(nil))
-		for _, v := range got.vitals {
-			s.publishVitals(ctx, m.CampaignID, v)
-		}
-		s.publishPushed(ctx, m.CampaignID, d, res.pushed)
+		s.publishAnswer(ctx, m.CampaignID, d, ev, got, res.pushed)
 	})
 	if err != nil {
 		return nil, err
@@ -135,6 +126,20 @@ func (s *Service) AnswerReaction(
 		got.fill()
 	}
 	return connect.NewResponse(&playv1.AnswerReactionResponse{Encounter: out, Result: got.result}), nil
+}
+
+// publishAnswer tells the streams of an answered window: the answer's own hints, else the usual ones.
+func (s *Service) publishAnswer(ctx context.Context, campaignID string, d *encounterData, ev actionEvent, got answered, pushed []*forcedMove) {
+	if got.publish != nil {
+		got.publish(ctx, d)
+		return
+	}
+	s.publishEncounterChanged(ctx, campaignID, d.enc)
+	s.publishLogChanged(ctx, campaignID, d.enc.ID, !ev.Secret && !ev.otherSideHidden(nil))
+	for _, v := range got.vitals {
+		s.publishVitals(ctx, campaignID, v)
+	}
+	s.publishPushed(ctx, campaignID, d, pushed)
 }
 
 // answerOpportunityOffer answers the window that is an opportunity-attack offer: only

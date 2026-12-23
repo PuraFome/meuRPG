@@ -304,9 +304,10 @@ func (spec effectSpec) insertParams(c *combatTx, cs []playdb.Combatant, target p
 	if spec.caster != nil {
 		casterID = &spec.caster.ID
 	}
-	round, who, phase := endsOf(c.enc, cs, spec.dur, spec.caster, target)
+	enc, order := c.timedFrom(cs)
+	round, who, phase := endsOf(enc, order, spec.dur, spec.caster, target)
 	p := playdb.InsertLastingEffectParams{
-		EncounterID: c.enc.ID, CombatantID: target.ID, StartedRound: max(c.enc.Round, 1), CreatedAt: c.now,
+		EncounterID: c.enc.ID, CombatantID: target.ID, StartedRound: max(enc.Round, 1), CreatedAt: c.now,
 		GroupID: &spec.group, SourceKey: &spec.key, SourceKind: &spec.sourceKind, Concentration: spec.concentration,
 		ConditionKeys: append([]string{}, conditions...), Modifiers: body, DurationKind: &spec.dur.Kind,
 		PlayerVisible: visible, Audience: audience, SourceID: casterID,
@@ -801,9 +802,6 @@ func (s *Service) effectHiddenFrom(st playdb.CombatantState, targets []playdb.Co
 // castings): the caster stopped concentrating.
 func (s *Service) endConcentrationEffects(ctx context.Context, c *combatTx, caster playdb.Combatant, reason string) error {
 	if err := s.endZonesOf(ctx, c, caster, zoneEndConcentration); err != nil { // the areas it keeps on the map go with it
-		return err
-	}
-	if err := loseQuietConcentration(ctx, c, caster.ID); err != nil {
 		return err
 	}
 	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)

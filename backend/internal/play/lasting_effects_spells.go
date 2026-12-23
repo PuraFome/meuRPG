@@ -74,6 +74,9 @@ func (s *Service) putLastingOnTargets(
 	}
 	def = defAtSlot(def, slotLevel-sp.Level)
 	dur := spellEffectDuration(content, def, sp.Key, caster)
+	if taken = c.stillRunning(cs, dur, &caster, taken, made); len(taken) == 0 {
+		return nil, nil
+	}
 	var dc *int32
 	if sp.CasterDC > 0 {
 		dc = new(clamp32(sp.CasterDC, 1, 40))
