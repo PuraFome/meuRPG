@@ -254,14 +254,8 @@ func (s *Service) checkTargets(warn *rulewarn.Collector, v combatViewer, terrain
 	}
 	limit, limited := reachOf(sp)
 	for i, t := range targs {
-		// A target behind total cover (a wall on the line, or the master's mark)
-		// cannot be targeted directly; an area spell may still include it, as its own
-		// walls decide.
-		if t.ID != caster.ID && !sp.Area && coverAgainst(terrain, caster, t, coverPool(cs, v)).total() {
-			covered := rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_TOTAL_COVER, Breaker: caster.ID, Target: t.ID}
-			if err := warn.Take(v.mayGoPast(), covered, errCoverTotal()); err != nil {
-				return err
-			}
+		if err := checkTargetCover(warn, v, terrain, cs, sp, caster, t); err != nil {
+			return err
 		}
 		if t.ID == caster.ID || !limited || theatre || !sp.HoldsToRange(i) { // without a grid the master judges the range (RN-25)
 			continue
@@ -271,6 +265,15 @@ func (s *Service) checkTargets(warn *rulewarn.Collector, v combatViewer, terrain
 		}
 	}
 	return nil
+}
+
+// checkTargetCover checks that a target is not behind total cover (a wall on the line, or the master's mark), where it
+// cannot be targeted directly; an area spell may still include it, as its own walls decide.
+func checkTargetCover(warn *rulewarn.Collector, v combatViewer, terrain grid.Terrain, cs []playdb.Combatant, sp link.Spell, caster, t playdb.Combatant) error {
+	if t.ID == caster.ID || sp.Area || !coverAgainst(terrain, caster, t, coverPool(cs, v)).total() {
+		return nil
+	}
+	return warn.Take(v.mayGoPast(), rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_TOTAL_COVER, Breaker: caster.ID, Target: t.ID}, errCoverTotal())
 }
 
 // checkTargetRange is checkTargetReach for a listed target: the master's one beyond the range is noted in warn, and one with no

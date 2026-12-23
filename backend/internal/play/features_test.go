@@ -535,6 +535,45 @@ func (m *featureTable) validArgs(t *testing.T, name string) func(*playv1.UseFeat
 	return nil
 }
 
+// economyRulesOf is the one rule the master confirms to use a row the options disable for the economy, none for another row.
+func economyRulesOf(row *rulesv1.ActionOption) []playv1.MasterRule {
+	rule, ok := map[rulesv1.DisabledReasonCode]playv1.MasterRule{
+		rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_ACTION_USED:       ruleActionUsed,
+		rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_BONUS_ACTION_USED: ruleBonusActionUsed,
+		rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_REACTION_USED:     ruleReactionUsed,
+	}[row.GetReason().GetCode()]
+	if row.GetEnabled() || !ok {
+		return nil
+	}
+	return []playv1.MasterRule{rule}
+}
+
+// optionAgrees uses the feature and checks that the call answers what the option of the caller says.
+func (m *featureTable) optionAgrees(t *testing.T, u *user, e *playv1.Encounter, state, name string) {
+	t.Helper()
+	m.h.roller.queue(3)
+	row := m.row(t, u, e, "Pensantus", name)
+	valid := m.validArgs(t, name)
+	_, err := m.use(t, u, e, "Pensantus", name, func(r *playv1.UseFeatureRequest) {
+		if valid != nil {
+			valid(r)
+		}
+		if u == m.master {
+			r.ConfirmedRules = economyRulesOf(row)
+		}
+	})
+	agrees := (err == nil) == row.GetEnabled()
+	if !agrees && u == m.master && err == nil && masterMayOverride(row.GetReason().GetCode()) {
+		agrees = true // the economy the master overrides
+	}
+	if !agrees {
+		t.Errorf("%s, %s: the option says enabled = %v (%v) and the call answers %v", state, name, row.GetEnabled(), row.GetReason().GetCode(), err)
+	}
+	if err != nil {
+		wantCode(t, state+", "+name, err, connect.CodeFailedPrecondition)
+	}
+}
+
 // What GetTurnOptions calls enabled is what UseFeature accepts, in every state the table goes through: on turn, with the
 // economy and the uses spent, off turn, with the reaction spent, and while the turn waits (a question for the master, an
 // opportunity offer). The master may go past the economy and nothing else: a row his options call disabled for the economy is
@@ -547,35 +586,7 @@ func TestUseFeatureOptionsAgreeWithTheCall(t *testing.T) {
 	check := func(state string, u *user) {
 		t.Helper()
 		for _, name := range names {
-			m.h.roller.queue(3)
-			row := m.row(t, u, e, "Pensantus", name)
-			valid := m.validArgs(t, name)
-			_, err := m.use(t, u, e, "Pensantus", name, func(r *playv1.UseFeatureRequest) {
-				if valid != nil {
-					valid(r)
-				}
-				if u != m.master || row.GetEnabled() {
-					return
-				}
-				switch row.GetReason().GetCode() { // the master confirms the one rule the row is disabled by
-				case rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_ACTION_USED:
-					r.ConfirmedRules = []playv1.MasterRule{ruleActionUsed}
-				case rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_BONUS_ACTION_USED:
-					r.ConfirmedRules = []playv1.MasterRule{ruleBonusActionUsed}
-				case rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_REACTION_USED:
-					r.ConfirmedRules = []playv1.MasterRule{ruleReactionUsed}
-				}
-			})
-			agrees := (err == nil) == row.GetEnabled()
-			if !agrees && u == m.master && err == nil && masterMayOverride(row.GetReason().GetCode()) {
-				agrees = true // the economy the master overrides
-			}
-			if !agrees {
-				t.Errorf("%s, %s: the option says enabled = %v (%v) and the call answers %v", state, name, row.GetEnabled(), row.GetReason().GetCode(), err)
-			}
-			if err != nil {
-				wantCode(t, state+", "+name, err, connect.CodeFailedPrecondition)
-			}
+			m.optionAgrees(t, u, e, state, name)
 		}
 	}
 	check("on turn", m.ana)

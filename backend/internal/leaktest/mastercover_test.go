@@ -96,32 +96,7 @@ func TestTheTotalCoverOfACombatLineFollowsWhatTheReaderKnows(t *testing.T) {
 			w, other := coverWorld(t, tc.light)
 			ctx, m := t.Context(), w.master
 			w.pens = w.anasCaster("class:wizard", 5, []string{"spell:fire-bolt"}, "spell:hold-person")
-			npc, _ := w.npc("cover-npc", &charactersv1.BasicSheet{HitPointsMax: 40, ArmorClass: 12, SpeedFt: 30})
-			e := must(m.combat.StartEncounter(ctx, rq(&playv1.StartEncounterRequest{
-				CampaignId: w.campaign, IdempotencyKey: newKey(), Name: w.secrets.public("cover-encounter"),
-				Participants: []*playv1.Participant{{CharacterId: npc.GetId()}},
-			}))).GetEncounter()
-			ids := map[string]string{}
-			squares := map[string][2]int32{w.pens.GetId(): {1, 5}, w.toren.GetId(): {20, 5}, npc.GetId(): {1, 8}}
-			for _, c := range e.GetCombatants() {
-				ids[c.GetCharacterId()] = c.GetId()
-				if c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_PLAYER {
-					must(m.combat.SubmitInitiative(ctx, rq(&playv1.SubmitInitiativeRequest{
-						CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: c.GetId(), IdempotencyKey: newKey(),
-						Roll: &playv1.SubmitInitiativeRequest_D20Face{D20Face: 12},
-					})))
-				}
-				sq := squares[c.GetCharacterId()]
-				must(m.combat.MoveCombatant(ctx, rq(&playv1.MoveCombatantRequest{CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: c.GetId(), IdempotencyKey: newKey(), Col: sq[0], Row: sq[1]})))
-			}
-			must(m.combat.BeginCombat(ctx, rq(&playv1.BeginCombatRequest{CampaignId: w.campaign, EncounterId: e.GetId(), IdempotencyKey: newKey()})))
-			for range 20 { // until Pensantus's turn
-				cur := must(m.combat.GetEncounter(ctx, rq(&playv1.GetEncounterRequest{CampaignId: w.campaign}))).GetEncounter()
-				if cur.GetCurrentCombatantId() == ids[w.pens.GetId()] {
-					break
-				}
-				must(m.combat.EndTurn(ctx, rq(&playv1.EndTurnRequest{CampaignId: w.campaign, EncounterId: e.GetId(), IdempotencyKey: newKey(), ExpectedCombatantId: cur.GetCurrentCombatantId(), ExpectedRound: cur.GetRound()})))
-			}
+			e, ids := w.pensFight("cover")
 
 			cast := &playv1.CastSpellRequest{
 				CampaignId: w.campaign, EncounterId: e.GetId(), CasterId: ids[w.pens.GetId()], SpellKey: "spell:hold-person", Slot: &playv1.SpellSlot{Level: 2},
@@ -149,11 +124,7 @@ func TestTheTotalCoverOfACombatLineFollowsWhatTheReaderKnows(t *testing.T) {
 					t.Errorf("Ana: the line lost %s: %s", rule, shorten(r.body))
 				}
 			}
-			screen := must(m.screen.GetTableScreen(ctx, rq(&playv1.GetTableScreenRequest{CampaignId: w.campaign})))
-			body := []byte(jsonOf(screen))
-			if len(screen.GetStage().GetCombat().GetLog()) == 0 || carriesRules(body) {
-				t.Errorf("the table screen has no combat line or carries the rules: %s", shorten(body))
-			}
+			w.screenHasNoRules(t)
 		})
 	}
 }

@@ -23,7 +23,8 @@ func creatureOnMap(t *testing.T, key, name string, toCol int32) (*armed, *playv1
 	})
 	e = a.begin(t, a.get(t, a.master))
 	a.stand(t, map[string][2]int32{name: {1, 5}, "Brisa": {toCol, 5}, "Toren": {3, 7}, "Pensantus": {3, 8}, "Goblin": {3, 2}})
-	return a, a.passTo(t, e, name)
+	e = a.passTo(t, e, name)
+	return a, e
 }
 
 func TestIssue1261_AGlarePastItsDistanceIsWarned(t *testing.T) {

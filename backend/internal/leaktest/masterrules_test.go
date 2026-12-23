@@ -27,6 +27,50 @@ func carriesRules(body []byte) bool {
 	return false
 }
 
+// screenHasNoRules checks that the table screen has the combat's lines and none of their rules.
+func (w *world) screenHasNoRules(t *testing.T) {
+	t.Helper()
+	screen := must(w.master.screen.GetTableScreen(t.Context(), rq(&playv1.GetTableScreenRequest{CampaignId: w.campaign})))
+	body := []byte(jsonOf(screen))
+	if len(screen.GetStage().GetCombat().GetLog()) == 0 || carriesRules(body) {
+		t.Errorf("the table screen has no combat line or carries the rules: %s", shorten(body))
+	}
+}
+
+// pensFight starts a combat of Pensantus, 95 ft from Toren, with an NPC beside him, and passes to Pensantus's turn. The ids of the
+// combatants are by character.
+func (w *world) pensFight(name string) (e *playv1.Encounter, ids map[string]string) {
+	ctx, m := w.t.Context(), w.master
+	npc, _ := w.npc(name+"-npc", &charactersv1.BasicSheet{HitPointsMax: 40, ArmorClass: 12, SpeedFt: 30})
+
+	e = must(m.combat.StartEncounter(ctx, rq(&playv1.StartEncounterRequest{
+		CampaignId: w.campaign, IdempotencyKey: newKey(), Name: w.secrets.public(name + "-encounter"),
+		Participants: []*playv1.Participant{{CharacterId: npc.GetId()}},
+	}))).GetEncounter()
+	ids = map[string]string{}
+	squares := map[string][2]int32{w.pens.GetId(): {1, 5}, w.toren.GetId(): {20, 5}, npc.GetId(): {1, 8}}
+	for _, c := range e.GetCombatants() {
+		ids[c.GetCharacterId()] = c.GetId()
+		if c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_PLAYER {
+			must(m.combat.SubmitInitiative(ctx, rq(&playv1.SubmitInitiativeRequest{
+				CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: c.GetId(), IdempotencyKey: newKey(),
+				Roll: &playv1.SubmitInitiativeRequest_D20Face{D20Face: 12},
+			})))
+		}
+		sq := squares[c.GetCharacterId()]
+		must(m.combat.MoveCombatant(ctx, rq(&playv1.MoveCombatantRequest{CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: c.GetId(), IdempotencyKey: newKey(), Col: sq[0], Row: sq[1]})))
+	}
+	must(m.combat.BeginCombat(ctx, rq(&playv1.BeginCombatRequest{CampaignId: w.campaign, EncounterId: e.GetId(), IdempotencyKey: newKey()})))
+	for range 20 { // until Pensantus's turn
+		cur := must(m.combat.GetEncounter(ctx, rq(&playv1.GetEncounterRequest{CampaignId: w.campaign}))).GetEncounter()
+		if cur.GetCurrentCombatantId() == ids[w.pens.GetId()] {
+			break
+		}
+		must(m.combat.EndTurn(ctx, rq(&playv1.EndTurnRequest{CampaignId: w.campaign, EncounterId: e.GetId(), IdempotencyKey: newKey(), ExpectedCombatantId: cur.GetCurrentCombatantId(), ExpectedRound: cur.GetRound()})))
+	}
+	return e, ids
+}
+
 func TestTheRulesTheMasterWentPastAreTheMastersAndTheBreakersPlayers(t *testing.T) {
 	w := &world{stack: newStack(t), secrets: newSecrets(), pts: map[string]*mapsv1.MapPoint{}, puzzles: map[string]*playv1.Puzzle{}, notes: map[string]string{}}
 	defer func() {
@@ -56,33 +100,7 @@ func TestTheRulesTheMasterWentPastAreTheMastersAndTheBreakersPlayers(t *testing.
 		}}},
 	}))).GetCharacter()
 	w.toren = w.pc(w.caio, "Toren", "race:human")
-	npc, _ := w.npc("rules-npc", &charactersv1.BasicSheet{HitPointsMax: 40, ArmorClass: 12, SpeedFt: 30})
-
-	e := must(m.combat.StartEncounter(ctx, rq(&playv1.StartEncounterRequest{
-		CampaignId: w.campaign, IdempotencyKey: newKey(), Name: w.secrets.public("rules-encounter"),
-		Participants: []*playv1.Participant{{CharacterId: npc.GetId()}},
-	}))).GetEncounter()
-	ids := map[string]string{}
-	squares := map[string][2]int32{w.pens.GetId(): {1, 5}, w.toren.GetId(): {20, 5}, npc.GetId(): {1, 8}}
-	for _, c := range e.GetCombatants() {
-		ids[c.GetCharacterId()] = c.GetId()
-		if c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_PLAYER {
-			must(m.combat.SubmitInitiative(ctx, rq(&playv1.SubmitInitiativeRequest{
-				CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: c.GetId(), IdempotencyKey: newKey(),
-				Roll: &playv1.SubmitInitiativeRequest_D20Face{D20Face: 12},
-			})))
-		}
-		sq := squares[c.GetCharacterId()]
-		must(m.combat.MoveCombatant(ctx, rq(&playv1.MoveCombatantRequest{CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: c.GetId(), IdempotencyKey: newKey(), Col: sq[0], Row: sq[1]})))
-	}
-	must(m.combat.BeginCombat(ctx, rq(&playv1.BeginCombatRequest{CampaignId: w.campaign, EncounterId: e.GetId(), IdempotencyKey: newKey()})))
-	for range 20 { // until Pensantus's turn
-		cur := must(m.combat.GetEncounter(ctx, rq(&playv1.GetEncounterRequest{CampaignId: w.campaign}))).GetEncounter()
-		if cur.GetCurrentCombatantId() == ids[w.pens.GetId()] {
-			break
-		}
-		must(m.combat.EndTurn(ctx, rq(&playv1.EndTurnRequest{CampaignId: w.campaign, EncounterId: e.GetId(), IdempotencyKey: newKey(), ExpectedCombatantId: cur.GetCurrentCombatantId(), ExpectedRound: cur.GetRound()})))
-	}
+	e, ids := w.pensFight("rules")
 
 	w.breaker = w.ana
 	cast := &playv1.CastSpellRequest{
@@ -115,11 +133,7 @@ func TestTheRulesTheMasterWentPastAreTheMastersAndTheBreakersPlayers(t *testing.
 			t.Errorf("%s: %s", p.name, f)
 		}
 	}
-	screen := must(m.screen.GetTableScreen(ctx, rq(&playv1.GetTableScreenRequest{CampaignId: w.campaign})))
-	body := []byte(jsonOf(screen))
-	if len(screen.GetStage().GetCombat().GetLog()) == 0 || carriesRules(body) {
-		t.Errorf("the table screen has no combat line or carries the rules: %s", shorten(body))
-	}
+	w.screenHasNoRules(t)
 }
 
 // The same for a cast outside a combat (OutsideCast.rules_passed), where the breaker is the caster: the master casts Cure

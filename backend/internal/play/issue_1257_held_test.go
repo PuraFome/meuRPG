@@ -85,68 +85,60 @@ func TestIssue1257_ADieOfTheMastersAttackWithAConfirmationIsAnswered(t *testing.
 	}
 }
 
-// The master answering the die of a player's attack is refused for no reach, though the target has moved out of it
-// since; the player answering is refused.
-func TestIssue1257_ADieOfAPlayersAttackAnsweredAfterTheTargetMovedAway(t *testing.T) {
-	t.Parallel()
-	for name, byMaster := range map[string]bool{"by the player": false, "by the master": true} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			a, e := inspiredBrisa(t, 2)
-			res, err := a.attack(t, a.bia, e, "Brisa", maceKey, "Goblin", d20(4))
-			if err != nil || res.GetHeldRollOffer() == nil {
-				t.Fatalf("RollAttack(player) = %v, %v; want the die's question", res, err)
-			}
-			if _, err := a.master.combat.MoveCombatant(t.Context(), connect.NewRequest(&playv1.MoveCombatantRequest{
-				CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Goblin"), IdempotencyKey: newKey(), Col: 30, Row: 5,
-			})); err != nil {
-				t.Fatalf("MoveCombatant() error = %v", err)
-			}
-			if !byMaster {
-				_, err := a.answerHeldRoll(t, a.bia, res.GetHeldRollOffer().GetHoldId(), dieAnswer(true))
-				wantEncounterBlocked(t, err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH)
-				return
-			}
-			a.h.afterThePlayersChance()
-			if _, err := a.answerHeldRoll(t, a.master, res.GetHeldRollOffer().GetHoldId(), dieAnswer(true)); err != nil {
-				t.Fatalf("the master's answer: error = %v", err)
-			}
-			if !byLabel(t, a.get(t, a.master), "Brisa").GetActionUsed() {
-				t.Error("the action is not spent after the answer")
-			}
-			wantKept(t, "the master", a.loggedRules(t, a.master, e))
-		})
+// answerAfter has Brisa's player attack the goblin and be asked for the die, changes the table, and answers: the player's answer is
+// refused for the reason, and the master's asks and keeps nothing.
+func answerAfter(t *testing.T, change func(t *testing.T, a *armed, e *playv1.Encounter), refused playv1.EncounterBlockedReason) {
+	t.Helper()
+	asked := func(t *testing.T) (*armed, *playv1.Encounter, string) {
+		t.Helper()
+		a, e := inspiredBrisa(t, 2)
+		res, err := a.attack(t, a.bia, e, "Brisa", maceKey, "Goblin", d20(4))
+		if err != nil || res.GetHeldRollOffer() == nil {
+			t.Fatalf("RollAttack(player) = %v, %v; want the die's question", res, err)
+		}
+		change(t, a, e)
+		return a, e, res.GetHeldRollOffer().GetHoldId()
 	}
+	t.Run("by the player", func(t *testing.T) {
+		t.Parallel()
+		a, _, hold := asked(t)
+		_, err := a.answerHeldRoll(t, a.bia, hold, dieAnswer(true))
+		wantEncounterBlocked(t, err, refused)
+	})
+	t.Run("by the master", func(t *testing.T) {
+		t.Parallel()
+		a, e, hold := asked(t)
+		a.h.afterThePlayersChance()
+		if _, err := a.answerHeldRoll(t, a.master, hold, dieAnswer(true)); err != nil {
+			t.Fatalf("the master's answer: error = %v", err)
+		}
+		if !byLabel(t, a.get(t, a.master), "Brisa").GetActionUsed() {
+			t.Error("the action is not spent after the answer")
+		}
+		wantKept(t, "the master", a.loggedRules(t, a.master, e))
+	})
 }
 
-// The same for total cover that appears after the player's attack was made: the master's answer asks and keeps nothing, and
-// the player's is refused.
+// The target moved out of reach after the player's attack was made.
+func TestIssue1257_ADieOfAPlayersAttackAnsweredAfterTheTargetMovedAway(t *testing.T) {
+	t.Parallel()
+	answerAfter(t, func(t *testing.T, a *armed, e *playv1.Encounter) {
+		t.Helper()
+		if _, err := a.master.combat.MoveCombatant(t.Context(), connect.NewRequest(&playv1.MoveCombatantRequest{
+			CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Goblin"), IdempotencyKey: newKey(), Col: 30, Row: 5,
+		})); err != nil {
+			t.Fatalf("MoveCombatant() error = %v", err)
+		}
+	}, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH)
+}
+
+// Total cover appeared after the player's attack was made.
 func TestIssue1259_ADieOfAPlayersAttackAnsweredAfterTheTargetGotTotalCover(t *testing.T) {
 	t.Parallel()
-	for name, byMaster := range map[string]bool{"by the player": false, "by the master": true} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			a, e := inspiredBrisa(t, 2)
-			res, err := a.attack(t, a.bia, e, "Brisa", maceKey, "Goblin", d20(4))
-			if err != nil || res.GetHeldRollOffer() == nil {
-				t.Fatalf("RollAttack(player) = %v, %v; want the die's question", res, err)
-			}
-			(&cave{armed: a}).mark(t, "Goblin", playv1.CoverDegree_COVER_DEGREE_TOTAL)
-			if !byMaster {
-				_, err := a.answerHeldRoll(t, a.bia, res.GetHeldRollOffer().GetHoldId(), dieAnswer(true))
-				wantEncounterBlocked(t, err, reasonCoverTotal)
-				return
-			}
-			a.h.afterThePlayersChance()
-			if _, err := a.answerHeldRoll(t, a.master, res.GetHeldRollOffer().GetHoldId(), dieAnswer(true)); err != nil {
-				t.Fatalf("the master's answer: error = %v", err)
-			}
-			if !byLabel(t, a.get(t, a.master), "Brisa").GetActionUsed() {
-				t.Error("the action is not spent after the answer")
-			}
-			wantKept(t, "the master", a.loggedRules(t, a.master, e))
-		})
-	}
+	answerAfter(t, func(t *testing.T, a *armed, _ *playv1.Encounter) {
+		t.Helper()
+		(&cave{armed: a}).mark(t, "Goblin", playv1.CoverDegree_COVER_DEGREE_TOTAL)
+	}, reasonCoverTotal)
 }
 
 // What refuses the call whatever is confirmed comes before the warning.

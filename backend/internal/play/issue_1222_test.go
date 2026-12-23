@@ -16,7 +16,8 @@ import (
 func countFight(t *testing.T) (*armed, *playv1.Encounter) {
 	t.Helper()
 	a := newArmed(t)
-	return a, a.wizardFight(t, true, nil)
+	e := a.wizardFight(t, true, nil)
+	return a, e
 }
 
 func TestIssue1222_TheMastersCastPastItsCountIsWarned(t *testing.T) {
@@ -85,11 +86,11 @@ func blessTable(t *testing.T) (*armed, *charactersv1.Character, []*charactersv1.
 
 func TestIssue1222_BlessWithinItsCountGoesWithNoWarning(t *testing.T) {
 	t.Parallel()
-	for name, tc := range map[string]struct{ slot, targets int }{"three at the 1st level": {1, 3}, "four at the 2nd level": {2, 4}} {
+	for name, tc := range map[string]struct{ slot, targets int32 }{"three at the 1st level": {1, 3}, "four at the 2nd level": {2, 4}} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			a, priest, four := blessTable(t)
-			a.mustCastOut(t, a.master, priest, blessKey, slotOfLevel(int32(tc.slot)), false, four[:tc.targets])
+			a.mustCastOut(t, a.master, priest, blessKey, slotOfLevel(tc.slot), false, four[:tc.targets])
 		})
 	}
 }

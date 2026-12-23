@@ -564,9 +564,7 @@ func TestCastingOutside_ReachIsMeasuredOnTheMapAndTheMasterJudgesWithoutOne(t *t
 	// The master's cast past the reach is warned, and goes once confirmed.
 	past := a.outsideCall(t, a.bri, cureWounds, a.pens)
 	wantMasterWarned(t, "the master's touch spell three squares away", past(), brk(ruleSpellRange, 10, a.pens.GetId()))
-	if err := past(ruleSpellRange); err != nil {
-		t.Errorf("the master's confirmed cast error = %v", err)
-	}
+	wantGoes(t, "the master's confirmed cast", past(ruleSpellRange))
 }
 
 // TestCastingOutside_DamageAsksForTheConcentrationSaveAndZeroEndsIt: the master's correction of

@@ -240,7 +240,7 @@ func takeActionOtherClasses() []goldenScenario {
 
 // takeActionNimble are the actions of a race trait: the goblin's Fuga Ágil.
 func takeActionNimble() []goldenScenario {
-	nimble := func(suffix string, master, twice bool) goldenScenario {
+	nimble := func(suffix string, master, twice bool, edit func(*playv1.TakeActionRequest)) goldenScenario {
 		name := "Nimble Escape " + suffix
 		if master {
 			name += " as the master"
@@ -265,10 +265,6 @@ func takeActionNimble() []goldenScenario {
 					t.Fatalf("TakeAction(%s) before the scenario error = %v", key, err)
 				}
 			}
-			var edit func(*playv1.TakeActionRequest)
-			if master && twice {
-				edit = takeActionConfirms(ruleBonusActionUsed)
-			}
 			u := a.caio
 			if master {
 				u = a.master
@@ -279,11 +275,11 @@ func takeActionNimble() []goldenScenario {
 		}}
 	}
 	return []goldenScenario{
-		nimble(":disengage", false, false),
-		nimble(":hide", false, false),
-		nimble(":disengage", true, false),
-		nimble(":disengage", false, true),
-		nimble(":disengage", true, true),
+		nimble(":disengage", false, false, nil),
+		nimble(":hide", false, false, nil),
+		nimble(":disengage", true, false, nil),
+		nimble(":disengage", false, true, nil),
+		nimble(":disengage", true, true, takeActionConfirms(ruleBonusActionUsed)),
 	}
 }
 

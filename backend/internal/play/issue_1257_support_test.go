@@ -128,6 +128,14 @@ type warned struct {
 	kept func(t *testing.T) [][]playv1.MasterRule
 }
 
+// wantGoes wants the call to go.
+func wantGoes(t *testing.T, call string, err error) {
+	t.Helper()
+	if err != nil {
+		t.Errorf("%s: error = %v", call, err)
+	}
+}
+
 // wantRefusedUnwritten runs the call and wants the warning, with nothing written.
 func (a *armed) wantRefusedUnwritten(t *testing.T, w warned, confirmed ...playv1.MasterRule) {
 	t.Helper()

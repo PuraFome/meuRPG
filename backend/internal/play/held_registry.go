@@ -216,9 +216,15 @@ func retryOfHeld(msg interface {
 func unmarshalKept(body []byte, req proto.Message) error {
 	var kept anypb.Any
 	if proto.Unmarshal(body, &kept) == nil && kept.MessageName() == req.ProtoReflect().Descriptor().FullName() {
-		return kept.UnmarshalTo(req) //nolint:wrapcheck // the caller reads it as not the same request
+		if err := kept.UnmarshalTo(req); err != nil {
+			return fmt.Errorf("read the kept request with its type: %w", err)
+		}
+		return nil
 	}
-	return proto.Unmarshal(body, req) //nolint:wrapcheck // the same
+	if err := proto.Unmarshal(body, req); err != nil {
+		return fmt.Errorf("read the kept request: %w", err)
+	}
+	return nil
 }
 
 // attackOfRequest is the attack and the target of the request a weapon attack's hold kept.
