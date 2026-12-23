@@ -12,6 +12,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/hitmods"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -702,7 +703,7 @@ func TestAHitEffectOfTheSRDShapeSplitsAndOffersItsPart(t *testing.T) {
 	if only := (&rules.EffectDef{Modifiers: []rules.EffectModifier{hit}}); targetSideOf(only) != nil {
 		t.Errorf("an effect that is only the hit modifier has a target side")
 	}
-	if got := hitModifiersAtSlot(onlyHitModifiers(def.Modifiers), 2); len(got) != 1 || got[0].Dice != 4 || got[0].PerSlotDice != 0 {
+	if got := hitModifiersAtSlot(hitmods.OnlyHitModifiers(def.Modifiers), 2); len(got) != 1 || got[0].Dice != 4 || got[0].PerSlotDice != 0 {
 		t.Errorf("the caster's modifiers at 2 levels above = %+v, want 4d6 with no per-slot dice", got)
 	}
 	if tags := tagsOfRow(def, []rules.EffectModifier{bonus}); slices.ContainsFunc(tags, func(s string) bool { return strings.Contains(s, "golpe") }) {
@@ -712,7 +713,7 @@ func TestAHitEffectOfTheSRDShapeSplitsAndOffersItsPart(t *testing.T) {
 		t.Errorf("the caster's row reads the tags %q, want the hit damage's alone", tags)
 	}
 	row := playdb.CombatantState{ID: "row-1", SourceKey: new("spell:searing-smite"), PlayerVisible: false, Audience: "all"}
-	mods := hitModifiersAtSlot(onlyHitModifiers(def.Modifiers), 0)
+	mods := hitModifiersAtSlot(hitmods.OnlyHitModifiers(def.Modifiers), 0)
 	hf := hitFacts{
 		attacker: playdb.Combatant{ID: "a"}, target: playdb.Combatant{ID: "t"}, attack: linkMeleeAttack(),
 		states: map[string][]playdb.CombatantState{"a": {withMods(row, mods)}}, names: func(string) string { return "Golpe Ardente" },

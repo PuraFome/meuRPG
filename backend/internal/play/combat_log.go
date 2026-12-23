@@ -22,9 +22,11 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/deathsave"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
+	"github.com/PuraFome/meuRPG/backend/internal/play/featureuse"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/seconddmg"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
@@ -1537,7 +1539,7 @@ func (e *logEntry) fillAttack(c *logViewing, out *playv1.CombatLogEntry) bool {
 	out.AsReaction = e.ev.AsReaction
 	out.ReturnedToReach, out.ReturnBlocked = e.returned, v.master && e.returnBlocked
 	coverKey, coverSource := e.ev.coverFor(v)
-	out.Cover, out.CoverSource = coverDegreeProto(coverKey), coverSourceProto(coverSource)
+	out.Cover, out.CoverSource = words.CoverDegreeProto(coverKey), words.CoverSourceProto(coverSource)
 	if v.master && e.ev.TargetAC > 0 { // "CA 17: 15 + 2 de meia cobertura": a player never gets an armor class (RN-20)
 		out.TargetArmorClass, out.CoverBonus = &e.ev.TargetAC, e.ev.CoverBonus
 	}
@@ -1796,7 +1798,7 @@ func (e *logEntry) spellTargetView(v combatViewer, h castHit, caster, target pla
 		Effect: effectView(h, v, target),
 	}
 	coverKey, coverSource := h.coverFor(v, e.ev.CoverUsers)
-	t.Cover, t.CoverSource = coverDegreeProto(coverKey), coverSourceProto(coverSource)
+	t.Cover, t.CoverSource = words.CoverDegreeProto(coverKey), words.CoverSourceProto(coverSource)
 	t.Hidden = v.master && h.HiddenAtCast
 	t.PushedFt, t.PushNoMap, t.PushStopped = pushedFt(h.Pushed), pushedNoMap(h.Pushed), pushedStopped(h.Pushed)
 	if v.master && h.TargetAC > 0 {
@@ -1852,7 +1854,7 @@ func (d *damageLog) viewAmount(out *playv1.CombatLogDamage, v combatViewer, targ
 		out.Amount = d.hit.Shown
 	}
 	out.Half, out.Healing = d.hit.Half, r.Heal
-	out.CriticalRule, out.CriticalMax = pendingCriticalRule(r.Critical, r.CriticalMaxRule), r.CriticalMax
+	out.CriticalRule, out.CriticalMax = words.PendingCriticalRule(r.Critical, r.CriticalMaxRule), r.CriticalMax
 	if r.Heal && !v.master && !v.owns(target) {
 		// A heal capped at the maximum would tell how many hit points the target
 		// lacked: everyone but the master and the target's player gets the roll (RN-20).
@@ -1909,7 +1911,7 @@ func (e *logEntry) damage(dice, master, targetsOwn, showDC bool, out *playv1.Com
 		return d // the attack hit and its damage is not rolled yet
 	}
 	d.Amount, d.DamageTypeKey, d.DamageTypePt = e.dmg.Amount, e.dmg.DamageType, damageTypePT[e.dmg.DamageType]
-	d.CriticalRule, d.CriticalMax = pendingCriticalRule(e.dmg.Critical, e.dmg.CriticalMaxRule), e.dmg.CriticalMax
+	d.CriticalRule, d.CriticalMax = words.PendingCriticalRule(e.dmg.Critical, e.dmg.CriticalMaxRule), e.dmg.CriticalMax
 	if dice {
 		d.ExtraDiceCount, d.ExtraDiceNamePt = e.dmg.ExtraDice, extraDiceName(e.dmg.ExtraDice, e.dmg.SavageDice)
 		d.Roll = diceRoll(e.dmg.DiceCount, e.dmg.DiceSides, e.dmg.Faces, e.dmg.Modifier, e.dmg.Amount, e.dmg.Physical)
@@ -2076,7 +2078,7 @@ func (n *keyNames) choiceText(ctx context.Context, c playdb.Combatant, key, choi
 	if n.of(ctx, c, key) == "" || choice == "" { // reads the sheet into byCharacter
 		return ""
 	}
-	if fa, ok := featureOfKey(n.byCharacter[sheetKey(c)], key); ok && fa.Use != nil {
+	if fa, ok := featureuse.FeatureOfKey(n.byCharacter[sheetKey(c)], key); ok && fa.Use != nil {
 		for _, ch := range fa.Use.Choices {
 			if ch.Key == choice {
 				return ch.TextPT

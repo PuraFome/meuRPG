@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/puzzlestate"
 	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/puzzle"
 )
@@ -388,7 +389,7 @@ func (s *Service) PreviewPuzzleCipher(
 	if sol == nil {
 		return nil, puzzleInvalid(playv1.PuzzleInvalidReason_PUZZLE_INVALID_REASON_KIND, "solution", "solution must be a cipher's")
 	}
-	text, err := puzzle.Encipher(sol.GetMessage(), cipherKey(sol))
+	text, err := puzzle.Encipher(sol.GetMessage(), puzzlestate.CipherKey(sol))
 	if err != nil {
 		return nil, rulesError(err, "solution.cipher")
 	}

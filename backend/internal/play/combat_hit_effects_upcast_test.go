@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/hitmods"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -70,7 +71,7 @@ func TestHitDiceAtWithNoCapGrowsWithEveryLevelAndAboveTheOldLimit(t *testing.T) 
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			m := rules.EffectModifier{Dice: tc.dice, PerSlotDice: tc.perSlot, MaxDice: tc.cap}
-			if got := hitDiceAt(m, tc.above); got != tc.want {
+			if got := hitmods.HitDiceAt(m, tc.above); got != tc.want {
 				t.Errorf("hitDiceAt = %d, want %d", got, tc.want)
 			}
 		})

@@ -14,6 +14,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/spellreason"
 	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -245,7 +246,7 @@ func (s *Service) startTurnOptions(ctx context.Context, m authz.Membership, d *e
 	if err != nil {
 		return nil, grid.Terrain{}, s.dbError(ctx, "read the table's rules", err)
 	}
-	res := &playv1.GetTurnOptionsResponse{Options: opts, YourTurn: actsNow(d.enc, who), CriticalRule: criticalRuleProto(table)}
+	res := &playv1.GetTurnOptionsResponse{Options: opts, YourTurn: actsNow(d.enc, who), CriticalRule: words.CriticalRuleProto(table)}
 	s.effectTurnInfo(d, who, v, res, s.namesFor(ctx, m.CampaignID))
 	return res, planOn(v, terrain, known), nil
 }
@@ -439,6 +440,6 @@ func targetsFor(terrain grid.Terrain, cs []playdb.Combatant, attacker playdb.Com
 
 // withCover puts the cover a target has against the attacker on its list entry.
 func withCover(t *playv1.TargetInReach, cv coverView) *playv1.TargetInReach {
-	t.Cover, t.CoverSource = coverDegreeProto(cv.key()), cv.source
+	t.Cover, t.CoverSource = words.CoverDegreeProto(cv.key()), cv.source
 	return t
 }

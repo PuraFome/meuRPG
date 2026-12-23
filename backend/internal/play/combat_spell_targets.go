@@ -12,6 +12,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/play/spellarea"
 	"github.com/PuraFome/meuRPG/backend/internal/play/spellreason"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -98,9 +99,9 @@ func (sc *spellTargetScene) targetsOf(e spellTargetEntry, sp link.Spell) *playv1
 		shape := shapeOfSpell(sp)
 		sc.modes.annotateShape(&shape, st.Targets)
 	}
-	if spellIgnoresCover(sc.modes.sheet.Traits, sp) { // the caster's own feature, as CastSpell rolls it
+	if words.SpellIgnoresCover(sc.modes.sheet.Traits, sp) { // the caster's own feature, as CastSpell rolls it
 		for _, tg := range st.Targets {
-			clearPartialCover(tg)
+			words.ClearPartialCover(tg)
 		}
 	}
 	st.Darts = dartsOfSlots(sp, e.slots)

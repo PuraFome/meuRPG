@@ -127,21 +127,6 @@ func ignoresCover(t link.Traits, shape attackShape, ranged bool) bool {
 	return t.SpellAttackIgnoresCover
 }
 
-// spellIgnoresCover is ignoresCover for a spell the caster casts: a ranged spell
-// attack, when the caster's spell attacks ignore cover. A saving throw keeps the
-// cover's bonus (Chama Sagrada's own rule aside).
-func spellIgnoresCover(t link.Traits, sp link.Spell) bool {
-	return sp.AttackType == "ranged" && t.SpellAttackIgnoresCover
-}
-
-// clearPartialCover takes half and three-quarters cover off a target list's entry: the
-// attacker ignores it for this attack. Total cover stays.
-func clearPartialCover(t *playv1.TargetInReach) {
-	if t.GetCover() == playv1.CoverDegree_COVER_DEGREE_HALF || t.GetCover() == playv1.CoverDegree_COVER_DEGREE_THREE_QUARTERS {
-		t.Cover, t.CoverSource = playv1.CoverDegree_COVER_DEGREE_NONE, playv1.CoverSource_COVER_SOURCE_UNSPECIFIED
-	}
-}
-
 // The cover and its source as an event keeps them (empty for none).
 var (
 	coverKeys  = map[grid.Cover]string{grid.CoverHalf: "half", grid.CoverThreeQuarters: "three_quarters", grid.CoverTotal: "total"}
@@ -150,30 +135,6 @@ var (
 
 func (c coverView) key() string       { return coverKeys[c.degree] }
 func (c coverView) sourceKey() string { return sourceKeys[c.source] }
-
-// coverDegreeProto is a cover as the API says it: NONE when there is none.
-func coverDegreeProto(key string) playv1.CoverDegree {
-	switch key {
-	case "half":
-		return playv1.CoverDegree_COVER_DEGREE_HALF
-	case "three_quarters":
-		return playv1.CoverDegree_COVER_DEGREE_THREE_QUARTERS
-	case "total":
-		return playv1.CoverDegree_COVER_DEGREE_TOTAL
-	}
-	return playv1.CoverDegree_COVER_DEGREE_NONE
-}
-
-// coverSourceProto is a cover's source as the API says it: UNSPECIFIED for none.
-func coverSourceProto(key string) playv1.CoverSource {
-	switch key {
-	case "map":
-		return playv1.CoverSource_COVER_SOURCE_MAP
-	case "mark":
-		return playv1.CoverSource_COVER_SOURCE_MARK
-	}
-	return playv1.CoverSource_COVER_SOURCE_UNSPECIFIED
-}
 
 // errCoverTotal is the refusal of a target with total cover.
 func errCoverTotal() error {

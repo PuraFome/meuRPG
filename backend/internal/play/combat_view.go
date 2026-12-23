@@ -647,7 +647,7 @@ func publicCombatant(c playdb.Combatant, v combatViewer, controls bool) *playv1.
 		ConcentrationSpell: conv.OrZero(c.ConcentrationSpell),
 		Side:               words.SideProto(c.Side),
 		Size:               sizeProto(c.Size),
-		CoverMark:          coverDegreeProto(markKeyOf(c)),
+		CoverMark:          words.CoverDegreeProto(markKeyOf(c)),
 	}
 	if v.deathHiddenFrom(c) {
 		// The table keeps the death saves to the owner and the master (RN-24): the

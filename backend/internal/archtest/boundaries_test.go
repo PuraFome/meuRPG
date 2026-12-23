@@ -372,7 +372,10 @@ var playSubpackages = map[string][]string{
 	"consumable":    {},          // the dice, the healing, the resistance and the payload of the use of a consumable
 	"deathsave":     {},          // the outcomes of a death saving throw and what a d20 does to it
 	"damagesteps":   {},          // what a damage lands as after the target's modifiers, the stored steps and their text
-	"seconddmg":   {},    // the second creature of a weapon cantrip: who may be picked, the dice and their roll
+	"seconddmg":     {},          // the second creature of a weapon cantrip: who may be picked, the dice and their roll
+	"puzzlestate":   {},          // the state and configuration of each kind of puzzle as the API says them, over plain values
+	"featureuse":    {},          // what a feature action of a sheet asks and spends when it is used, over plain values
+	"hitmods":       {},          // the weapon hit damage modifier of an effect that lasts, over plain values
 	"spellarea":     {"zonedef"}, // how a spell's area is laid on a grid: its placement, origin, shape and size
 	"encounterview": {},          // the answer of the encounter builder: the creatures measured against the party
 	"effecttext":    {},          // the words of an effect: the title, the whole length and the time left of its card, and the note on a hit's part

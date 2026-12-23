@@ -14,6 +14,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/featureuse"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -106,7 +107,7 @@ func (s *Service) flowActionOf(ctx context.Context, c *combatTx, m authz.Members
 
 // startRefusal is the refusal of an action the options show disabled, which a spent economy is not for the master.
 func startRefusal(v combatViewer, action *rulesv1.ActionOption) error {
-	if action.GetEnabled() || (v.mayGoPast() && masterMayOverride(action.GetReason().GetCode())) {
+	if action.GetEnabled() || (v.mayGoPast() && featureuse.MasterMayOverride(action.GetReason().GetCode())) {
 		return nil
 	}
 	return featureError(action.GetReason(), v.master)

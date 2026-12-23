@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/spellarea"
 	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -251,7 +252,7 @@ func previewTarget(t areaTarget, caster playdb.Combatant, origin grid.Square, co
 	}
 	if counts {
 		shown := t.cp.shown
-		out.Cover, out.CoverSource = coverDegreeProto(shown.key()), shown.source
+		out.Cover, out.CoverSource = words.CoverDegreeProto(shown.key()), shown.source
 		if shown.degree == grid.CoverNone {
 			out.CoverSource = playv1.CoverSource_COVER_SOURCE_UNSPECIFIED
 		}

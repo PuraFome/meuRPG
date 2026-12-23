@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/hitmods"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -617,7 +618,7 @@ func (s *Service) endCasting(ctx context.Context, c *combatTx, cs []playdb.Comba
 // they count as used when a damage that was rolled (or applied) took a part from the row (the roll keeps the row's id).
 func endedUnused(ctx context.Context, c *combatTx, rows []playdb.CombatantState) (bool, error) {
 	for _, st := range rows {
-		mod, ok := hitModifierOf(effectModifiers(st))
+		mod, ok := hitmods.HitModifierOf(effectModifiers(st))
 		if !ok {
 			continue
 		}

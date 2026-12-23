@@ -20,6 +20,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
@@ -1072,14 +1073,14 @@ func (s *Service) attackRollOf(ctx context.Context, m authz.Membership, ev actio
 	roll := &playv1.AttackRoll{
 		AttackerId: ev.Actor, TargetId: ev.Target, AttackKey: ev.Key,
 		D20: d20Proto(ev), Outcome: outcomeToProto[ev.Outcome],
-		CriticalRule: criticalRuleProto(tablerules.Rules{CriticalMaxPlusRoll: ev.CriticalMaxRule}),
+		CriticalRule: words.CriticalRuleProto(tablerules.Rules{CriticalMaxPlusRoll: ev.CriticalMaxRule}),
 		Mode:         advantage.ModeToProto[advantage.ModeOfKey(ev.RollMode)], SuggestedMode: advantage.ModeToProto[advantage.ModeOfKey(ev.SuggestedMode)], CriticalOnHit: ev.CritOnHit,
 		BonusDice: bonusDiceOf(ev),
 	}
 	roll.Sources, roll.ModeReason = out.shown, out.reason
 	roll.D20.ExtraDice = extraDiceProto(ev.Extra, v.master, s.namesFor(ctx, m.CampaignID))
 	coverKey, coverSource := ev.coverFor(v)
-	roll.Cover, roll.CoverSource = coverDegreeProto(coverKey), coverSourceProto(coverSource)
+	roll.Cover, roll.CoverSource = words.CoverDegreeProto(coverKey), words.CoverSourceProto(coverSource)
 	if v.master {
 		roll.TargetArmorClass = new(ev.TargetAC) // "Acertou contra CA 18": never a player's
 	}

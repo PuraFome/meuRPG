@@ -9,6 +9,7 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/hitmods"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -25,52 +26,22 @@ import (
 // row it holds, and the undo of the cast (ev.Lasting.Effects) takes both away. A recast ends the old pair first:
 // the new concentration ends the old one's rows (concentrate) before this runs.
 
-// hitModifierOf is the weapon_hit_damage modifier of an effect's modifiers.
-func hitModifierOf(mods []rules.EffectModifier) (rules.EffectModifier, bool) {
-	i := slices.IndexFunc(mods, func(m rules.EffectModifier) bool { return m.Kind == rules.ModifierWeaponHitDamage })
-	if i < 0 {
-		return rules.EffectModifier{}, false
-	}
-	return mods[i], true
-}
-
-// hitDiceAt is the dice a weapon_hit_damage rolls when cast levelsAbove slot levels above the spell's own: Dice
-// and PerSlotDice for each level, up to MaxDice when it has one.
-func hitDiceAt(m rules.EffectModifier, levelsAbove int) int {
-	n := m.Dice + m.PerSlotDice*max(levelsAbove, 0)
-	if m.MaxDice > 0 {
-		n = min(n, m.MaxDice)
-	}
-	return n
-}
-
 // hitModifiersAtSlot is the modifiers with each weapon_hit_damage worked out for the slot: its Dice set to what the
 // slot gives and its PerSlotDice zeroed, so the row says what to roll. The given modifiers are not changed.
 func hitModifiersAtSlot(mods []rules.EffectModifier, levelsAbove int) []rules.EffectModifier {
 	out := slices.Clone(mods)
 	for i, m := range out {
 		if m.Kind == rules.ModifierWeaponHitDamage {
-			out[i].Dice, out[i].PerSlotDice = hitDiceAt(m, levelsAbove), 0
+			out[i].Dice, out[i].PerSlotDice = hitmods.HitDiceAt(m, levelsAbove), 0
 		}
 	}
 	return out
 }
 
-// withoutHitModifiers is the modifiers that are not a weapon_hit_damage: what a spell with both kinds of block puts
-// on its targets (the hit modifier is the caster's alone).
-func withoutHitModifiers(mods []rules.EffectModifier) []rules.EffectModifier {
-	return slices.DeleteFunc(slices.Clone(mods), func(m rules.EffectModifier) bool { return m.Kind == rules.ModifierWeaponHitDamage })
-}
-
-// onlyHitModifiers is the weapon_hit_damage modifiers: what the caster's own row carries.
-func onlyHitModifiers(mods []rules.EffectModifier) []rules.EffectModifier {
-	return slices.DeleteFunc(slices.Clone(mods), func(m rules.EffectModifier) bool { return m.Kind != rules.ModifierWeaponHitDamage })
-}
-
 // targetSideOf is the effect a spell with a weapon_hit_damage leaves on its targets: the effect without the hit
 // modifier, nil when nothing else is left (a spell that only adds damage to the caster's hits).
 func targetSideOf(def *rules.EffectDef) *rules.EffectDef {
-	rest := withoutHitModifiers(def.Modifiers)
+	rest := hitmods.WithoutHitModifiers(def.Modifiers)
 	if len(rest) == 0 && len(def.Conditions) == 0 {
 		return nil
 	}
@@ -120,11 +91,11 @@ func (s *Service) putHitRows(
 	if err != nil {
 		return nil, err
 	}
-	hits, _ := hitModifierOf(def.Modifiers)
+	hits, _ := hitmods.HitModifierOf(def.Modifiers)
 	spec := effectSpec{
 		key: sp.Key, sourceKind: "spell", def: def, caster: &caster, group: made.CastID, targets: []playdb.Combatant{caster},
 		dur: spellEffectDuration(content, def, sp.Key, caster), concentration: def.Concentration,
-		conditions: []string{}, modifiers: hitModifiersAtSlot(onlyHitModifiers(def.Modifiers), slotLevel-sp.Level),
+		conditions: []string{}, modifiers: hitModifiersAtSlot(hitmods.OnlyHitModifiers(def.Modifiers), slotLevel-sp.Level),
 	}
 	if sp.CasterDC > 0 {
 		spec.dc = new(clamp32(sp.CasterDC, 1, 40))
@@ -160,7 +131,7 @@ func (f *castFlow) checkHitTargets(ctx context.Context) error {
 	if !ok {
 		return nil
 	}
-	if hit, has := hitModifierOf(def.Modifiers); !has || hit.Trigger != rules.HitTriggerMarkedTarget {
+	if hit, has := hitmods.HitModifierOf(def.Modifiers); !has || hit.Trigger != rules.HitTriggerMarkedTarget {
 		return nil
 	}
 	if len(f.targs) != 1 || f.targs[0].ID == f.caster.ID {
@@ -172,13 +143,13 @@ func (f *castFlow) checkHitTargets(ctx context.Context) error {
 // tagsOfRow are the tags of the effect for one of its rows when the effect has a weapon_hit_damage: the caster's
 // row reads the damage it adds to its hits, any other row what the spell does to its creature, never the damage.
 func tagsOfRow(def *rules.EffectDef, mods []rules.EffectModifier) []string {
-	if _, has := hitModifierOf(def.Modifiers); !has {
+	if _, has := hitmods.HitModifierOf(def.Modifiers); !has {
 		return def.TagsPT
 	}
-	if _, ownsHit := hitModifierOf(mods); ownsHit {
-		return rules.EffectTagsPT(onlyHitModifiers(def.Modifiers))
+	if _, ownsHit := hitmods.HitModifierOf(mods); ownsHit {
+		return rules.EffectTagsPT(hitmods.OnlyHitModifiers(def.Modifiers))
 	}
-	return rules.EffectTagsPT(withoutHitModifiers(def.Modifiers))
+	return rules.EffectTagsPT(hitmods.WithoutHitModifiers(def.Modifiers))
 }
 
 // modifierCard is a modifier of an effect's card: the hit of a weapon_hit_damage is the details of what the caster's
@@ -208,7 +179,7 @@ func (ev *effectViewer) modifierCard(m rules.EffectModifier) *playv1.EffectModif
 // one, or one the fog hides), so the id never tells a player a creature is there (RN-10). The mark is the row of the
 // same casting on the creature (carriesMark), so it needs no column.
 func (ev *effectViewer) markedIDOf(f playdb.CombatantState, caster playdb.Combatant) string {
-	if hit, ok := hitModifierOf(effectModifiers(f)); !ok || hit.Trigger != rules.HitTriggerMarkedTarget {
+	if hit, ok := hitmods.HitModifierOf(effectModifiers(f)); !ok || hit.Trigger != rules.HitTriggerMarkedTarget {
 		return ""
 	}
 	if !ev.v.master && !ev.v.owns(caster) {
