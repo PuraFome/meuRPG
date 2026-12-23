@@ -928,9 +928,12 @@ func (q *Queries) CloseFavorRefundPromptsOfSession(ctx context.Context, gameSess
 }
 
 const closeHitRidersOfTurn = `-- name: CloseHitRidersOfTurn :many
-UPDATE hit_riders SET used = true
-WHERE encounter_id = $1 AND attacker_id = $2 AND action_key = $3 AND turn_key = $4 AND NOT used
-RETURNING id
+WITH changed AS (
+    UPDATE hit_riders SET used = true
+    WHERE encounter_id = $1 AND attacker_id = $2 AND action_key = $3 AND turn_key = $4 AND NOT used
+    RETURNING id
+)
+SELECT id FROM changed ORDER BY id
 `
 
 type CloseHitRidersOfTurnParams struct {

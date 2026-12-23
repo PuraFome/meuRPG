@@ -2909,7 +2909,7 @@ message CombatLogHitRider {
   // feet away from the attacker, or toward it when `pulled`. 0 when it was not moved, or could not move (then `push_stopped` says a wall or a creature
   // was in the way).
   int32 pushed_ft = 7;
-  // The save was failed but the combat has no map (theatre of the mind), so the push is
+  // The move was to happen (no save, or a failed one) but the combat has no map (theatre of the mind), so it is
   // the table's to imagine.
   bool push_no_map = 8;
   // A creature's rider (UseHitRider on a CREATURE offer): the attack's action key (the master's;

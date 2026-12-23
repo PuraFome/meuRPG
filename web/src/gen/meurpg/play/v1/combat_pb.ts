@@ -1277,7 +1277,7 @@ export type CombatLogHitRider = Message<"meurpg.play.v1.CombatLogHitRider"> & {
   pushedFt: number;
 
   /**
-   * The save was failed but the combat has no map (theatre of the mind), so the push is
+   * The move was to happen (no save, or a failed one) but the combat has no map (theatre of the mind), so it is
    * the table's to imagine.
    *
    * @generated from field: bool push_no_map = 8;

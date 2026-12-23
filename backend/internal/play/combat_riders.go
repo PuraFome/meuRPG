@@ -171,7 +171,7 @@ func (s *Service) useHitRider(ctx context.Context, m authz.Membership, msg *play
 		return nil, s.dbError(ctx, "answer a rider", err)
 	}
 	out, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
-		s.publishEncounterChanged(ctx, m.CampaignID, d.enc)
+		s.publishRiderAnswered(ctx, m.CampaignID, d, res.event)
 		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, res.event == nil || !res.event.Secret)
 		if res.event != nil && res.event.Rider != nil {
 			s.publishPushed(ctx, m.CampaignID, d, []*forcedMove{res.event.Rider.Pushed})
@@ -228,6 +228,7 @@ func (s *Service) answerRider(ctx context.Context, c *combatTx, m authz.Membersh
 		return held, err
 	}
 	ev.Rider = re
+	ev.Secret = ev.Secret || dismissedByMaster(row.Kind, attacker, choice)
 	ev, err = s.closeRider(ctx, c, row, attacker, choice, ev)
 	if err != nil {
 		guard.abort(ctx, c)
@@ -237,6 +238,23 @@ func (s *Service) answerRider(ctx context.Context, c *combatTx, m authz.Membersh
 		return actionEvent{}, err
 	}
 	return ev, nil
+}
+
+// dismissedByMaster says the answer is the master's refusal of a feature's offer of a creature with no player: nobody
+// else learns that there was an offer, so the line is the master's alone and no player is told of a change (RN-10).
+func dismissedByMaster(kind string, attacker playdb.Combatant, choice string) bool {
+	return kind == riders.Feature && attacker.UserID == nil && choice == choiceDecline
+}
+
+// publishRiderAnswered tells the combat changed by an answer, the master alone for a dismissed offer of his own.
+func (s *Service) publishRiderAnswered(ctx context.Context, campaignID string, d *encounterData, ev *actionEvent) {
+	if ev != nil && ev.Rider != nil {
+		if a, ok := combatantByID(d.cs, ev.Actor); ok && dismissedByMaster(ev.Key, a, ev.Rider.Choice) {
+			s.publishEncounterChangedToMaster(ctx, campaignID, d.enc)
+			return
+		}
+	}
+	s.publishEncounterChanged(ctx, campaignID, d.enc)
 }
 
 // answerChoice reads the choice of an answer and the save it rolls; a feature's offer is read against its rider.
@@ -277,21 +295,12 @@ func (s *Service) riderOffer(ctx context.Context, c *combatTx, m authz.Membershi
 	}
 	attacker, okA := combatantByID(cs, row.AttackerID)
 	target, okT := combatantByID(cs, row.TargetID)
-	may := v.mayAnswer(row.Kind, attacker)
-	if row.Kind == riders.Feature && (!may || !okA || !okT || !featureLive(c.enc, v, row, attacker, target)) {
-		return row, attacker, target, errRiderOver()
-	}
-	if row.Kind == riderCreature && !may { // a creature's rider is the master's: a player is told nothing of an NPC's attack (RN-10)
-		return row, playdb.Combatant{}, playdb.Combatant{}, connect.NewError(connect.CodePermissionDenied, errors.New("only the monk's player or the master may answer"))
+	// A player is told the same of an offer that is not theirs to read as of one that does not exist (RN-10).
+	if !v.mayAnswer(row.Kind, attacker) || (row.Kind == riders.Feature && (!okA || !okT || !featureLive(c.enc, v, row, attacker, target))) {
+		return row, playdb.Combatant{}, playdb.Combatant{}, errRiderOver()
 	}
 	if !okA || !okT {
 		return row, attacker, target, connect.NewError(connect.CodeNotFound, errors.New("offer not found"))
-	}
-	if !may { // the monk's: a player who does not see the monk is told it is not there, another that it is not theirs
-		if _, err := findCombatant(cs, attacker.ID, v); err != nil {
-			return row, attacker, target, err
-		}
-		return row, attacker, target, v.mayAct(attacker)
 	}
 	if row.Used || row.Round != c.enc.Round {
 		return row, attacker, target, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_UNSPECIFIED, "the offer was answered or its round is over")

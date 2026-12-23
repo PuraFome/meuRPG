@@ -2272,9 +2272,12 @@ VALUES ($1, $2, $3, 'feature', $4, $5, $6, $7, $8);
 -- name: CloseHitRidersOfTurn :many
 -- A once-a-turn rider was applied: the other offers of it that the attacker has open in the turn close. The ids are
 -- what the undo of the answer opens again.
-UPDATE hit_riders SET used = true
-WHERE encounter_id = $1 AND attacker_id = $2 AND action_key = $3 AND turn_key = $4 AND NOT used
-RETURNING id;
+WITH changed AS (
+    UPDATE hit_riders SET used = true
+    WHERE encounter_id = $1 AND attacker_id = $2 AND action_key = $3 AND turn_key = $4 AND NOT used
+    RETURNING id
+)
+SELECT id FROM changed ORDER BY id;
 
 -- name: ReopenHitRiders :exec
 -- The undo of an answer: the offer and the ones it closed are open again.

@@ -6170,7 +6170,7 @@ type CombatLogHitRider struct {
 	// feet away from the attacker, or toward it when `pulled`. 0 when it was not moved, or could not move (then `push_stopped` says a wall or a creature
 	// was in the way).
 	PushedFt int32 `protobuf:"varint,7,opt,name=pushed_ft,json=pushedFt,proto3" json:"pushed_ft,omitempty"`
-	// The save was failed but the combat has no map (theatre of the mind), so the push is
+	// The move was to happen (no save, or a failed one) but the combat has no map (theatre of the mind), so it is
 	// the table's to imagine.
 	PushNoMap bool `protobuf:"varint,8,opt,name=push_no_map,json=pushNoMap,proto3" json:"push_no_map,omitempty"`
 	// A creature's rider (UseHitRider on a CREATURE offer): the attack's action key (the master's;
