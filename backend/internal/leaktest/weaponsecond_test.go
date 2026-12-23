@@ -89,6 +89,23 @@ func (st *secondTable) torenAgain() {
 	st.toTurn(labelToren)
 }
 
+// discard has the master throw away the damages that wait: no turn passes while one does.
+func (st *secondTable) discard(t *testing.T, pending ...string) {
+	t.Helper()
+	for _, id := range pending {
+		must(st.master.combat.DiscardPendingDamage(t.Context(), rq(&playv1.DiscardPendingDamageRequest{CampaignId: st.campaign, EncounterId: st.encounter.GetId(), PendingDamageId: id, IdempotencyKey: newKey()})))
+	}
+}
+
+// unseenNow makes the name and the id of a combatant canaries for every reader but the master, the table screen
+// included. The master hid it just now; the returned function takes the canaries back before he shows it again.
+func (st *secondTable) unseenNow(label string) (shown func()) {
+	before := len(st.secrets.list)
+	st.secrets.add(&canary{needle: st.combatantOf(st.master, label).GetLabel(), kind: "hidden-combatant-name"})
+	st.secrets.id("hidden-combatant", st.ids[label])
+	return func() { st.secrets.list = st.secrets.list[:before] }
+}
+
 // listed says the hit's pending damage lists the creature as a second one.
 func listed(p *playv1.PendingDamage, id string) bool {
 	return slices.ContainsFunc(p.GetSecondCreatures(), func(c *playv1.SecondCreature) bool { return c.GetCombatantId() == id })
@@ -132,6 +149,7 @@ func (st *secondTable) beside(t *testing.T) {
 		t.Errorf("a hidden creature is refused as %q, an unknown one as %q", a, b)
 	}
 	st.keepReply(t, st.caio, "Caio's damage beside a hidden creature", st.damage(st.caio, own.GetPendingDamage().GetId(), secondInApp("")))
+	st.discard(t, own.GetPendingDamage().GetId())
 }
 
 // picked: the list has a creature in sight and Caio picks it (the control: without it, every refusal above would pass);
@@ -155,9 +173,12 @@ func (st *secondTable) picked(t *testing.T) {
 		}
 	}
 	check("at the roll", true)
+	st.ask(t, "a second creature in sight")
 	st.hide(t, "Arbusto", true)
+	shown := st.unseenNow("Arbusto")
 	check("hidden later", false)
 	st.ask(t, "the second creature hidden later")
+	shown()
 	st.hide(t, "Arbusto", false)
 }
 
@@ -170,25 +191,32 @@ func (st *secondTable) waiting(t *testing.T) {
 	rolled := st.damage(st.caio, hit.GetPendingDamage().GetId(), secondInApp(st.ids[labelPens]))
 	st.keepReply(t, st.caio, "Caio's damage with a second damage that waits", rolled)
 	st.ask(t, "a second damage that waits")
-	if got := st.attackLine(st.ana, labelToren, "Bandido").GetSecondCreature().GetDamage().GetStatus(); got != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_ROLLED {
-		t.Errorf("Ana reads the second damage %v, want waiting", got)
+	for _, p := range []*person{st.caio, st.ana} {
+		got := st.attackLine(p, labelToren, "Bandido").GetSecondCreature().GetDamage()
+		if got.GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_ROLLED || (got.GetRoll() != nil) != (p == st.caio) {
+			t.Errorf("%s reads the second damage %v, want it waiting, with the dice for Caio alone", p.name, got)
+		}
 	}
+	st.discard(t, rolled.GetCastPendingDamages()[0].GetId())
 }
 
 // unseenAttacker: the enemy the players do not see when it rolls hurts two creatures they do see: they have no line.
 func (st *secondTable) unseenAttacker(t *testing.T) {
 	t.Helper()
 	st.hide(t, st.npc, true)
+	shown := st.unseenNow(st.npc)
 	st.toTurn(st.npc)
 	st.move(t, st.npc, 1, 4)
 	hit := st.mustAttack(st.master, st.npc, st.key+"@"+dagger, labelPens, []int32{19}, nil)
-	st.damage(st.master, hit.GetPendingDamage().GetId(), secondInApp(st.ids[labelToren]))
+	rolled := st.damage(st.master, hit.GetPendingDamage().GetId(), secondInApp(st.ids[labelToren]))
 	st.ask(t, "an unseen attacker with a second creature in sight")
 	for _, p := range []*person{st.caio, st.ana} {
 		if line := st.attackLine(p, st.npc, labelPens); line != nil {
 			t.Errorf("%s reads the attack of an unseen enemy: %v", p.name, line)
 		}
 	}
+	st.discard(t, hit.GetPendingDamage().GetId(), rolled.GetCastPendingDamages()[0].GetId())
+	shown()
 	st.hide(t, st.npc, false)
 }
 
@@ -207,4 +235,9 @@ func (st *secondTable) hiddenPicked(t *testing.T) {
 	}
 	st.keepReply(t, st.ana, "Ana's log", st.logOf(st.ana))
 	st.keepReply(t, st.caio, "Caio's log", st.logOf(st.caio))
+	for _, p := range []*person{st.caio, st.ana} {
+		if line := st.attackLine(p, st.npc, labelPens); line == nil || line.GetSecondCreature() != nil {
+			t.Errorf("%s reads %v, want the line with no second creature", p.name, line)
+		}
+	}
 }

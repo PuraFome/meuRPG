@@ -11,8 +11,9 @@ import (
 
 // The attack of a cantrip made with a weapon when it is not all in sight (RN-10, RN-20): the attack, the damage it
 // leaves pending and its log line. A hidden NPC strikes Pensantus with one: its spell is told to the master alone, the
-// target's player and the third one read nothing of it. Toren strikes a hidden creature with another, by the master's
-// hand: his player reads the spell of his own sheet, and nobody else reads it. The TV reads neither (tvScreenLogRead).
+// target's player and the third one read nothing of it. Toren strikes a creature with another, by the master's hand, and
+// the master hides it before the damage is rolled: no player reads of the creature from then, his player reads the spell
+// of his own sheet, and nobody else reads it. The TV reads neither (tvScreenLogRead).
 
 const (
 	unseenCantrip = "Lâmina Quorvax4321"
@@ -89,6 +90,8 @@ func TestAWeaponCantripOfAHiddenAttackerOrTargetIsNotTold(t *testing.T) {
 	rt.toTurn(labelToren)
 	own := rt.mustAttack(m, labelToren, heroKey+"@"+dagger, "Esqueleto", []int32{19}, nil)
 	must(m.combat.SetCombatantHidden(t.Context(), rq(&playv1.SetCombatantHiddenRequest{CampaignId: w.campaign, EncounterId: rt.encounter.GetId(), CombatantId: rt.ids["Esqueleto"], IdempotencyKey: newKey(), Hidden: true})))
+	w.secrets.add(&canary{needle: rt.combatantOf(m, "Esqueleto").GetLabel(), kind: "hidden-combatant-name"})
+	w.secrets.id("hidden-combatant", rt.ids["Esqueleto"])
 	rt.ask(t, "the hit on a hidden target")
 	rolled = rt.damage(m, own.GetPendingDamage().GetId(), func(r *playv1.RollDamageRequest) { r.Roll = &playv1.RollDamageRequest_RollInApp{RollInApp: true} })
 	rt.ask(t, "the damage of a hidden target")
