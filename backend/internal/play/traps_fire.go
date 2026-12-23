@@ -764,7 +764,7 @@ func (s *Service) outsideTargets(ctx context.Context, c *combatTx, effect *rules
 // attacks, and its saving throw when it asks one.
 func (s *Service) outsideCharacterTarget(ctx context.Context, c *combatTx, effect *rulesv1.TrapEffect, ability string, ch link.Character) (trapTarget, error) {
 	campaignID := c.session.CampaignID
-	t := trapTarget{Id: ch.ID}
+	t := trapTarget{ID: ch.ID}
 	creature, hide, err := s.outsideTrapCreature(ctx, c.tx, campaignID, ch.ID)
 	if err != nil {
 		return trapTarget{}, err
@@ -809,7 +809,7 @@ func (s *Service) outsideCharacterTarget(ctx context.Context, c *combatTx, effec
 // attacks, and its saving throw when it asks one.
 func (s *Service) outsideCreatureTarget(ctx context.Context, c *combatTx, effect *rulesv1.TrapEffect, ability string, cr maplink.MapCreature) (trapTarget, error) {
 	campaignID := c.session.CampaignID
-	t := trapTarget{Id: cr.ID}
+	t := trapTarget{ID: cr.ID}
 	if traprolls.NeedsAC(effect) {
 		sheet, ok, err := s.roster.CreatureSheet(ctx, c.tx, campaignID, cr.ID, cr.MonsterKey, "")
 		if err != nil {

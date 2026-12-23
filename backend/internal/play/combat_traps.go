@@ -195,7 +195,7 @@ func (s *Service) trapTargetsOf(ctx context.Context, tx pgx.Tx, campaignID strin
 
 // trapTargetOf is what the trap's roll needs of one caught combatant: its modes, its armor class and its save.
 func (s *Service) trapTargetOf(ctx context.Context, tx pgx.Tx, campaignID string, trap maplink.Trap, effect *rulesv1.TrapEffect, c playdb.Combatant, sun sunReading, states map[string][]playdb.CombatantState, ability string, out *trapTarget) error {
-	out.Id = c.ID
+	out.ID = c.ID
 	if err := s.trapModesOf(ctx, tx, campaignID, trap, c, sun, states, ability, against.TrapSave(effect), out); err != nil {
 		return err
 	}

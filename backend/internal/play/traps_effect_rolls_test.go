@@ -66,7 +66,7 @@ func TestTrapResolveModesAndSaves(t *testing.T) {
 	t.Run("an attack with advantage keeps the higher die and says the other and which came first", func(t *testing.T) {
 		t.Parallel()
 		s := &scripted{faces: []int{5, 17, 3}}
-		target := trapTarget{Id: "a", ArmorClass: 15, AttackMode: combat.ModeAdvantage}
+		target := trapTarget{ID: "a", ArmorClass: 15, AttackMode: combat.ModeAdvantage}
 		out, err := traprolls.Resolve(&rulesv1.TrapEffect{Attack: &rulesv1.TrapAttack{Bonus: 2, Count: 1, Damage: trapDmg("1d6", pierce)}}, []trapTarget{target}, combat.CriticalDoubledDice, s.d20, s.dice, nil)
 		if err != nil {
 			t.Fatalf("Resolve() error = %v", err)
@@ -84,7 +84,7 @@ func TestTrapResolveModesAndSaves(t *testing.T) {
 	t.Run("a save with disadvantage keeps the lower die", func(t *testing.T) {
 		t.Parallel()
 		s := &scripted{faces: []int{15, 4, 2}}
-		target := trapTarget{Id: "a", Save: 1, SaveKnown: true, SaveMode: combat.ModeDisadvantage}
+		target := trapTarget{ID: "a", Save: 1, SaveKnown: true, SaveMode: combat.ModeDisadvantage}
 		out, err := traprolls.Resolve(&rulesv1.TrapEffect{Save: save(caught, rulesv1.TrapPassOutcome_TRAP_PASS_OUTCOME_NONE)}, []trapTarget{target}, combat.CriticalDoubledDice, s.d20, s.dice, nil)
 		if err != nil {
 			t.Fatalf("Resolve() error = %v", err)
@@ -103,7 +103,7 @@ func TestTrapResolveModesAndSaves(t *testing.T) {
 	t.Run("a creature that fails the save without rolling uses no die for it", func(t *testing.T) {
 		t.Parallel()
 		s := &scripted{faces: []int{6}}
-		target := trapTarget{Id: "a", Save: 3, SaveKnown: true, SaveAuto: true}
+		target := trapTarget{ID: "a", Save: 3, SaveKnown: true, SaveAuto: true}
 		out, err := traprolls.Resolve(&rulesv1.TrapEffect{Save: save(caught, rulesv1.TrapPassOutcome_TRAP_PASS_OUTCOME_HALF)}, []trapTarget{target}, combat.CriticalDoubledDice, s.d20, s.dice, nil)
 		if err != nil {
 			t.Fatalf("Resolve() error = %v", err)
@@ -135,7 +135,7 @@ func TestTrapResolveModesAndSaves(t *testing.T) {
 			{"failed while incapacitated", []string{"condition:incapacitated"}, 2, 6, 6, false, false},
 		} {
 			s := &scripted{faces: []int{tc.d20, tc.die}}
-			target := trapTarget{Id: "a", Save: 0, SaveKnown: true, Facts: combat.Creature{Evasion: true, Conditions: tc.conditions}}
+			target := trapTarget{ID: "a", Save: 0, SaveKnown: true, Facts: combat.Creature{Evasion: true, Conditions: tc.conditions}}
 			out, err := traprolls.Resolve(effect, []trapTarget{target}, combat.CriticalDoubledDice, s.d20, s.dice, nil)
 			if err != nil {
 				t.Fatalf("%s: traprolls.Resolve() error = %v", tc.name, err)
@@ -155,7 +155,7 @@ func TestTrapResolveModesAndSaves(t *testing.T) {
 	t.Run("a lucky creature rolls its 1 again and the new die stands", func(t *testing.T) {
 		t.Parallel()
 		s := &scripted{faces: []int{1, 13}}
-		target := trapTarget{Id: "a", Save: 0, SaveKnown: true, Lucky: true}
+		target := trapTarget{ID: "a", Save: 0, SaveKnown: true, Lucky: true}
 		out, err := traprolls.Resolve(&rulesv1.TrapEffect{Save: save(caught, rulesv1.TrapPassOutcome_TRAP_PASS_OUTCOME_NONE)}, []trapTarget{target}, combat.CriticalDoubledDice, s.d20, s.dice, nil)
 		if err != nil {
 			t.Fatalf("Resolve() error = %v", err)
@@ -173,7 +173,7 @@ func TestTrapResolveModesAndSaves(t *testing.T) {
 		t.Parallel()
 		blessing := []effectDie{{Key: "effect:bless", Faces: 4, Sign: 1}}
 		rolled := []effectDie{{Key: "effect:bless", Faces: 4, Sign: 1, Face: 3}}
-		target := trapTarget{Id: "a", Save: 2, SaveKnown: true, SaveDice: blessing}
+		target := trapTarget{ID: "a", Save: 2, SaveKnown: true, SaveDice: blessing}
 		effect := &rulesv1.TrapEffect{Save: save(caught, rulesv1.TrapPassOutcome_TRAP_PASS_OUTCOME_NONE)}
 		var asked []effectDie
 		extra := func(dd []effectDie) ([]effectDie, int, error) {
@@ -203,7 +203,7 @@ func TestTrapResolveModesAndSaves(t *testing.T) {
 		t.Parallel()
 		// Three darts at two creatures: dart 1 at a (hit, 1d6: 4), dart 2 at b (miss), dart 3 at a
 		// (hit, 1d6: 2). The save is asked once of each: a passes (half of 1d4: 3 is 1), b fails (1d4: 2).
-		a, b := trapTarget{Id: "a", ArmorClass: 10, Save: 4, SaveKnown: true}, trapTarget{Id: "b", ArmorClass: 10}
+		a, b := trapTarget{ID: "a", ArmorClass: 10, Save: 4, SaveKnown: true}, trapTarget{ID: "b", ArmorClass: 10}
 		e := &rulesv1.TrapEffect{
 			Attack: &rulesv1.TrapAttack{Bonus: 0, Count: 3, Damage: trapDmg("1d6", pierce)},
 			Save:   save(caught, rulesv1.TrapPassOutcome_TRAP_PASS_OUTCOME_HALF),
@@ -263,7 +263,7 @@ func TestTrapResolveFailures(t *testing.T) {
 			OnFail: &rulesv1.TrapOnFail{Damage: []*rulesv1.TrapDamage{trapDmg("1d4", pierce)}},
 		}
 	}
-	target := trapTarget{Id: "a", ArmorClass: 10, SaveKnown: true, SaveDice: []effectDie{{Key: "effect:bless", Faces: 4, Sign: 1}}}
+	target := trapTarget{ID: "a", ArmorClass: 10, SaveKnown: true, SaveDice: []effectDie{{Key: "effect:bless", Faces: 4, Sign: 1}}}
 	for _, tc := range []struct {
 		name    string
 		effect  *rulesv1.TrapEffect
@@ -304,7 +304,7 @@ func TestTrapResolveFailures(t *testing.T) {
 			calls++
 			return dice.Result{}, errTrapDice
 		}
-		_, err := traprolls.Resolve(&rulesv1.TrapEffect{Save: saveWith(rulesv1.TrapPassOutcome_TRAP_PASS_OUTCOME_HALF)}, []trapTarget{{Id: "a", SaveKnown: true}}, combat.CriticalDoubledDice, f.d20, rollDice, nil)
+		_, err := traprolls.Resolve(&rulesv1.TrapEffect{Save: saveWith(rulesv1.TrapPassOutcome_TRAP_PASS_OUTCOME_HALF)}, []trapTarget{{ID: "a", SaveKnown: true}}, combat.CriticalDoubledDice, f.d20, rollDice, nil)
 		if !errors.Is(err, errTrapDice) || calls != 1 {
 			t.Errorf("Resolve() error = %v after %d damage rolls; want the dice error at the first", err, calls)
 		}
@@ -313,7 +313,7 @@ func TestTrapResolveFailures(t *testing.T) {
 	t.Run("a lucky creature's second die can fail", func(t *testing.T) {
 		t.Parallel()
 		f := &failing{scripted: scripted{faces: []int{1}}, n: 2}
-		_, err := traprolls.Resolve(&rulesv1.TrapEffect{Save: saveWith(rulesv1.TrapPassOutcome_TRAP_PASS_OUTCOME_NONE)}, []trapTarget{{Id: "a", Lucky: true}}, combat.CriticalDoubledDice, f.d20, f.dice, nil)
+		_, err := traprolls.Resolve(&rulesv1.TrapEffect{Save: saveWith(rulesv1.TrapPassOutcome_TRAP_PASS_OUTCOME_NONE)}, []trapTarget{{ID: "a", Lucky: true}}, combat.CriticalDoubledDice, f.d20, f.dice, nil)
 		if !errors.Is(err, errTrapDice) {
 			t.Errorf("Resolve() error = %v, want the dice error", err)
 		}
@@ -322,7 +322,7 @@ func TestTrapResolveFailures(t *testing.T) {
 	t.Run("an attack's first die of two can fail", func(t *testing.T) {
 		t.Parallel()
 		f := &failing{scripted: scripted{faces: []int{10}}, n: 2}
-		_, err := traprolls.Resolve(&rulesv1.TrapEffect{Attack: attack}, []trapTarget{{Id: "a", AttackMode: combat.ModeAdvantage}}, combat.CriticalDoubledDice, f.d20, f.dice, nil)
+		_, err := traprolls.Resolve(&rulesv1.TrapEffect{Attack: attack}, []trapTarget{{ID: "a", AttackMode: combat.ModeAdvantage}}, combat.CriticalDoubledDice, f.d20, f.dice, nil)
 		if !errors.Is(err, errTrapDice) {
 			t.Errorf("Resolve() error = %v, want the dice error", err)
 		}

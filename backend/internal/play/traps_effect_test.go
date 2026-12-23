@@ -46,7 +46,7 @@ func TestMR035_TheEffectsArithmetic(t *testing.T) {
 			},
 		}
 	}
-	targets := []trapTarget{{Id: "a", ArmorClass: 12, Save: 2, SaveKnown: true}, {Id: "b", ArmorClass: 18}}
+	targets := []trapTarget{{ID: "a", ArmorClass: 12, Save: 2, SaveKnown: true}, {ID: "b", ArmorClass: 18}}
 
 	t.Run("the attacks go round, a natural 20 doubles the dice and a natural 1 misses", func(t *testing.T) {
 		t.Parallel()
@@ -78,7 +78,7 @@ func TestMR035_TheEffectsArithmetic(t *testing.T) {
 		}
 		d := out[0].Damages[0]
 		if d.Count != 1 || d.CriticalMax != 6 || !d.MaxRule || d.RollTotal != 8 || d.Amount != 8 || !d.Critical || len(s.faces) != 0 {
-			t.Errorf("the critical damage = %+v, want one effectDie, 6 kept, a roll of 2 + 6 = 8", d)
+			t.Errorf("the critical damage = %+v, want one die, 6 kept, a roll of 2 + 6 = 8", d)
 		}
 	})
 

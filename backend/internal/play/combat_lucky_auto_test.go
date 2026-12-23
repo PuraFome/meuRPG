@@ -88,7 +88,7 @@ func resolveLuckyStatue(t *testing.T, target trapTarget, faces ...int) trapOutco
 // A lucky target's 1 is rolled again (15): 15 + 2 = 17 passes against 12, and nothing burns.
 func TestLuckyAuto_Trap_RerollsTheOne(t *testing.T) {
 	t.Parallel()
-	o := resolveLuckyStatue(t, trapTarget{Id: "pipo", Save: 2, SaveKnown: true, Lucky: true}, 1, 15)
+	o := resolveLuckyStatue(t, trapTarget{ID: "pipo", Save: 2, SaveKnown: true, Lucky: true}, 1, 15)
 	sv := o.Saves[0]
 	if sv.D20 != 15 || sv.Total != 17 || !sv.Saved || sv.Other != 0 || len(o.Damages) != 0 {
 		t.Errorf("the save = %+v, damages %v; want 15 + 2 = 17, passed, nothing burnt", sv, o.Damages)
@@ -99,7 +99,7 @@ func TestLuckyAuto_Trap_RerollsTheOne(t *testing.T) {
 // A target that is not lucky keeps its 1: it fails, and the next faces are the fire (3 + 4).
 func TestLuckyAuto_Trap_NotLucky(t *testing.T) {
 	t.Parallel()
-	o := resolveLuckyStatue(t, trapTarget{Id: "toren", Save: 2, SaveKnown: true}, 1, 3, 4)
+	o := resolveLuckyStatue(t, trapTarget{ID: "toren", Save: 2, SaveKnown: true}, 1, 3, 4)
 	sv := o.Saves[0]
 	if sv.D20 != 1 || sv.Saved || sv.Lucky != nil || len(o.Damages) != 1 || o.Damages[0].Amount != 7 {
 		t.Errorf("the save = %+v, damages %+v; want the 1 kept, failed, 7 fire", sv, o.Damages)
@@ -110,7 +110,7 @@ func TestLuckyAuto_Trap_NotLucky(t *testing.T) {
 // from 17 and 13: the 17, the first.
 func TestLuckyAuto_Trap_Advantage(t *testing.T) {
 	t.Parallel()
-	o := resolveLuckyStatue(t, trapTarget{Id: "pipo", Save: 2, SaveKnown: true, Lucky: true, SaveMode: combat.ModeAdvantage}, 1, 13, 17)
+	o := resolveLuckyStatue(t, trapTarget{ID: "pipo", Save: 2, SaveKnown: true, Lucky: true, SaveMode: combat.ModeAdvantage}, 1, 13, 17)
 	sv := o.Saves[0]
 	if sv.D20 != 17 || sv.Other != 13 || sv.Counted != 0 || sv.Total != 19 || !sv.Saved {
 		t.Errorf("the save = %+v, want 17 and 13 with the 17 counted (19)", sv)
@@ -122,7 +122,7 @@ func TestLuckyAuto_Trap_Advantage(t *testing.T) {
 // 6 + 2 = 8 fails, and the fire is 2 + 2.
 func TestLuckyAuto_Trap_DisadvantageRerollsTheSecondDie(t *testing.T) {
 	t.Parallel()
-	o := resolveLuckyStatue(t, trapTarget{Id: "pipo", Save: 2, SaveKnown: true, Lucky: true, SaveMode: combat.ModeDisadvantage}, 13, 1, 6, 2, 2)
+	o := resolveLuckyStatue(t, trapTarget{ID: "pipo", Save: 2, SaveKnown: true, Lucky: true, SaveMode: combat.ModeDisadvantage}, 13, 1, 6, 2, 2)
 	sv := o.Saves[0]
 	if sv.D20 != 6 || sv.Other != 13 || sv.Counted != 1 || sv.Total != 8 || sv.Saved || len(o.Damages) != 1 || o.Damages[0].Amount != 4 {
 		t.Errorf("the save = %+v, damages %+v; want 13 and 6 with the 6 counted (8), failed, 4 fire", sv, o.Damages)
@@ -133,7 +133,7 @@ func TestLuckyAuto_Trap_DisadvantageRerollsTheSecondDie(t *testing.T) {
 // Both dice show a 1: the first is the one rolled again (14), and 14 counts with advantage (16 passes).
 func TestLuckyAuto_Trap_TheFirstOfTwoOnes(t *testing.T) {
 	t.Parallel()
-	o := resolveLuckyStatue(t, trapTarget{Id: "pipo", Save: 2, SaveKnown: true, Lucky: true, SaveMode: combat.ModeAdvantage}, 1, 1, 14)
+	o := resolveLuckyStatue(t, trapTarget{ID: "pipo", Save: 2, SaveKnown: true, Lucky: true, SaveMode: combat.ModeAdvantage}, 1, 1, 14)
 	sv := o.Saves[0]
 	if sv.D20 != 14 || sv.Other != 1 || sv.Counted != 0 || sv.Total != 16 || !sv.Saved {
 		t.Errorf("the save = %+v, want 14 and 1 with the 14 counted (16)", sv)
@@ -145,7 +145,7 @@ func TestLuckyAuto_Trap_TheFirstOfTwoOnes(t *testing.T) {
 // faces are the fire (3 + 4).
 func TestLuckyAuto_Trap_AnotherOneStands(t *testing.T) {
 	t.Parallel()
-	o := resolveLuckyStatue(t, trapTarget{Id: "pipo", Save: 2, SaveKnown: true, Lucky: true}, 1, 1, 3, 4)
+	o := resolveLuckyStatue(t, trapTarget{ID: "pipo", Save: 2, SaveKnown: true, Lucky: true}, 1, 1, 3, 4)
 	sv := o.Saves[0]
 	if sv.D20 != 1 || sv.Saved || len(o.Damages) != 1 || o.Damages[0].Amount != 7 {
 		t.Errorf("the save = %+v, damages %+v; want the new 1, failed, 7 fire", sv, o.Damages)
@@ -160,7 +160,7 @@ func TestLuckyAuto_Trap_TheTrapsAttackIsNeverRerolled(t *testing.T) {
 	e := luckyStatue(rulesv1.TrapTargets_TRAP_TARGETS_MANUAL)
 	e.Attack = &rulesv1.TrapAttack{Bonus: 5, Count: 1, Damage: &rulesv1.TrapDamage{Dice: "1d6", DamageTypeKey: "damage-type:piercing"}}
 	s := &scripted{faces: []int{1, 1, 15}} // the dart's 1, the save's 1 and its reroll
-	out, err := traprolls.Resolve(e, []trapTarget{{Id: "pipo", ArmorClass: 12, Save: 2, SaveKnown: true, Lucky: true}}, combat.CriticalDoubledDice, s.d20, s.dice, nil)
+	out, err := traprolls.Resolve(e, []trapTarget{{ID: "pipo", ArmorClass: 12, Save: 2, SaveKnown: true, Lucky: true}}, combat.CriticalDoubledDice, s.d20, s.dice, nil)
 	if err != nil {
 		t.Fatalf("Resolve() error = %v", err)
 	}

@@ -40,8 +40,8 @@ const pairDice = 2
 
 // Target is a creature the trap caught, with what the arithmetic needs of it.
 type Target[D any] struct {
-	// Id is the combatant (in a combat) or the character (outside one).
-	Id string
+	// ID is the combatant (in a combat) or the character (outside one).
+	ID string
 	// ArmorClass is its AC for the trap's attacks (0 when the effect has none).
 	ArmorClass int
 	// Save is its saving throw bonus against the trap's ability, and SaveKnown says
@@ -79,7 +79,7 @@ type DamageRoll struct {
 	Half                bool
 	Critical            bool
 	// CriticalMax is what the table's critical rule adds without rolling (the dice's
-	// maximum, "máximo mais uma rolagem"), already in rollTotal; MaxRule says the
+	// maximum, "máximo mais uma rolagem"), already in RollTotal; MaxRule says the
 	// table had that rule when it fired.
 	CriticalMax int
 	MaxRule     bool
@@ -100,7 +100,7 @@ type AttackRoll struct {
 type SaveRoll[D any] struct {
 	D20, Bonus, Total, Dc int
 	Saved, Known          bool
-	// Other, Counted and mode: see AttackRoll. Auto says the creature failed
+	// Other, Counted and Mode: see AttackRoll. Auto says the creature failed
 	// without rolling.
 	Other, Counted int
 	Mode           combat.RollMode
