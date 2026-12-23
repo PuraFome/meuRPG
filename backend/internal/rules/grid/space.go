@@ -113,6 +113,12 @@ const (
 	RoomFree
 )
 
+// Whole is the space with every square of its block.
+func (s Space) Whole() Space { return s }
+
+// Stand is the space as a creature stands in it on the terrain.
+func (t Terrain) Stand(s Space) (Space, Room) { return s, RoomNone }
+
 // RoomFor is the room the mover has with the space: it is free when every
 // square of it is on the grid and Standable and holds no creature the mover
 // may not end with. A bigger space that is not free is squeezed into when a

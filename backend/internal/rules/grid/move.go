@@ -313,6 +313,8 @@ type Move struct {
 	// the floor after the swim is held to the walking speed); 0 when every step fits. LeftAfterDFt is what the mover has left at
 	// the speed of the surface it ends on. Both are 0 without Speeds, where the caller compares CostDFt with its own left.
 	OverDFt, LeftAfterDFt int
+	// SqueezeDFt is the part of CostDFt that squeezing adds.
+	SqueezeDFt int
 	// Squeezed says the mover ends squeezed.
 	Squeezed bool
 }

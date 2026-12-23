@@ -94,6 +94,10 @@ const (
 	SourceTargetCreatureType = "target_creature_type"
 	// SourceFavor is the roller's own Inspiration, spent for advantage before the d20 (RN-43).
 	SourceFavor = "favor"
+	// SourceSqueezed is on the attack rolls and Dexterity saves of a squeezed creature, SourceSqueezedTarget on the
+	// attacks against it (SRD 5.1, "Squeezing into a Smaller Space").
+	SourceSqueezed       = "squeezed"
+	SourceSqueezedTarget = "squeezed_target"
 )
 
 // What a saving throw can be against, for the racial advantages that hold only against one kind of source. A save
@@ -293,6 +297,8 @@ type Creature struct {
 	// TaggedSaves are the racial advantages that hold against one kind of source: they apply to a save that
 	// says what it is against (SaveScene.Against).
 	TaggedSaves []TaggedSave
+	// Squeezed says it is in a space smaller than its own.
+	Squeezed bool
 	// ID names the creature (its combatant), so an effect can spare one target; AttackDisadvantageSpares
 	// is the creature that AttackDisadvantage does not cover (a goad's source), "" for none.
 	ID                       string

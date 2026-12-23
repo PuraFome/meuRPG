@@ -435,11 +435,11 @@ func (t Terrain) endBlock(s Space, f footing, occ Occupants, m Mover) (squeezed 
 // SqueezedAt says whether a mover whose move ended with its stored square on at
 // is squeezed there: it squeezes, its whole space is not free and a block of it
 // is. It is Move.Squeezed for where a MoveUntil ended.
-func (t Terrain) SqueezedAt(at Square, occ Occupants, m Mover) bool {
+func (t Terrain) SqueezedAt(at Square, m Mover) bool {
 	if !m.maySqueeze() {
 		return false
 	}
-	squeezed, _ := t.endBlock(m.space(at), anyBlock, occ, m)
+	squeezed, _ := t.endBlock(m.space(at), anyBlock, nil, m)
 	return squeezed
 }
 
