@@ -15,7 +15,6 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
-	"github.com/PuraFome/meuRPG/backend/internal/platform/names"
 	"github.com/PuraFome/meuRPG/backend/internal/play/copies"
 	"github.com/PuraFome/meuRPG/backend/internal/play/enchant"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
@@ -66,6 +65,9 @@ func (s *Service) bareSheetOf(ctx context.Context, tx pgx.Tx, campaignID string,
 		if err == nil && c.MageArmorAc != nil && int(*c.MageArmorAc) > sheet.ArmorClass {
 			sheet.ArmorClass = int(*c.MageArmorAc)
 		}
+		if err == nil {
+			sheet.AttacksReplaced, err = s.attacksReplaced(ctx, tx, campaignID, c)
+		}
 		return sheet, err
 	}
 	sheet, ok, err := s.roster.CreatureSheet(ctx, tx, campaignID, conv.OrZero(c.CreatureID), conv.OrZero(c.MonsterKey), conv.OrZero(c.SummonAttack))
@@ -86,6 +88,9 @@ func (s *Service) optionsOf(ctx context.Context, tx pgx.Tx, campaignID string, c
 		turn := turnOf(c)
 		var err error
 		if turn.FrenzyReady, err = s.frenzyReadyIn(ctx, tx, c); err != nil {
+			return nil, err
+		}
+		if turn.AttacksReplaced, err = s.attacksReplaced(ctx, tx, campaignID, c); err != nil {
 			return nil, err
 		}
 		if opts, err = s.roster.CombatTurnOptions(ctx, tx, campaignID, c.CharacterID, turn); err != nil {
@@ -694,15 +699,6 @@ func summonOf(campaignID, characterID, spellKey, groupID string, slot int, chk l
 	return sm
 }
 
-// summonSpecs are the creatures of a choice, with their names.
-func summonSpecs(made []link.SummonedForm, given []string) []link.CreatureSpec {
-	out := make([]link.CreatureSpec, len(made))
-	for i, m := range made {
-		out[i] = link.CreatureSpec{MonsterKey: m.MonsterKey, Name: given[i], Attack: m.Attack, CreatureType: m.CreatureType, Mount: m.Mount, MinInt: m.MinInt}
-	}
-	return out
-}
-
 // checkSummonChoice asks the roster whether the character may cast the spell
 // with this slot and this choice, and returns what the spell says and the
 // creatures. viaGrant says the cast goes through a feature's grant with no slot.
@@ -730,28 +726,4 @@ func playerCharacterIDs(parts []planned) []string {
 		}
 	}
 	return out
-}
-
-// summonNames reads the names a casting gives its creatures: none, or one for
-// each, each 1 to 40 characters on one line (a blank one takes the creature's
-// name).
-func summonNames(raw []string, n int) ([]string, error) {
-	if len(raw) == 0 {
-		return make([]string, n), nil
-	}
-	if len(raw) != n {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("summon.names must be empty or have one name for each creature"))
-	}
-	out := make([]string, n)
-	for i, r := range raw {
-		if r == "" {
-			continue
-		}
-		name, err := names.Clean(r, 40)
-		if err != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("summon.names[%d] %w", i, err))
-		}
-		out[i] = name
-	}
-	return out, nil
 }

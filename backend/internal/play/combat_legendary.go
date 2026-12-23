@@ -38,7 +38,7 @@ func (s *Service) addStatBlockProfiles(ctx context.Context, campaignID string, n
 		n.sunTrait = apiwords.SunTrait(content, n.monsterKey)
 		if plan, ok := content.MonsterPlan(n.monsterKey); ok {
 			n.limited = limitedActionsOf(plan)
-			n.legendaryDetail = legendaryAttackDetails(n.legendary, plan)
+			n.legendaryDetail = statblock.LegendaryDetails(n.legendary, plan)
 		}
 		npcs[id] = n
 	}
@@ -64,28 +64,6 @@ func legendaryView(p rules.LegendaryProfile, details map[string]string, who play
 			Key: o.Key, Name: o.Name, NamePt: o.NamePT, AttackKey: o.ActionKey, Cost: conv.Int32(o.Cost), Kind: o.Kind, Text: o.Text,
 			Affordable: o.Cost <= int(out.ActionsLeft), AttackDetailPt: details[o.Key],
 		})
-	}
-	return out
-}
-
-// legendaryAttackDetails is, by option key, the numbers of the attack each "attack" option makes,
-// in Portuguese: "Cauda: +14 · 2d8 + 8 de concussão · alcance 4,5 m". It is the master's
-// (LegendaryOption.attack_detail_pt). An option of another kind, or whose action has no
-// attack roll in the plan, has none.
-func legendaryAttackDetails(p rules.LegendaryProfile, plan *rules.MonsterPlan) map[string]string {
-	var out map[string]string
-	for _, o := range p.Options {
-		if o.Kind != "attack" || o.ActionKey == "" {
-			continue
-		}
-		a, ok := plan.Action(o.ActionKey)
-		if !ok || a.Attack == nil {
-			continue
-		}
-		if out == nil {
-			out = map[string]string{}
-		}
-		out[o.Key] = statblock.AttackDetailPT(a)
 	}
 	return out
 }

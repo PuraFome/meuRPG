@@ -69,8 +69,9 @@ export class MultiRoll {
   /** Fields that fill the row side by side (a phone stacks them) and the buttons side by side, for fields with a hint. */
   readonly wide = input(false);
   readonly busy = input(false);
-  readonly typing = model(false);
+  /** The ids of the lines the roll buttons are described by (the master's warning, the duplicates' notice), or `''`. */
   readonly describedBy = input('');
+  readonly typing = model(false);
   /** What "Digitar o resultado" brings into view and focuses instead of the first field. */
   readonly leadIn = input<(() => void) | null>(null);
 

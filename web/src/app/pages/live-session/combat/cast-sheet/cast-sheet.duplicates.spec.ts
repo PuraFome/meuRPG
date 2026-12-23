@@ -99,6 +99,7 @@ function open(
     usage: opts.darts ? [{ level: 2, total: 2, used: 0 }] : [],
     pact: null,
     targets: {
+      weaponBonuses: [],
       spellKey,
       maxTargets: opts.darts ? 0 : 1,
       targets: [row(opts.target), ...(opts.also ? [row(opts.also)] : [])],

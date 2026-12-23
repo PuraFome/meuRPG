@@ -942,7 +942,7 @@ func sceneRollInput(req *playv1.RollSceneCheckRequest) (rollInput, error) {
 			return in, connect.NewError(connect.CodeInvalidArgument, errors.New("d20_face must be 1 to 20"))
 		}
 	default:
-		in.typedFaces, err = typedD20Faces(req.GetD20Faces())
+		in.typedFaces, err = shaping.TypedD20Faces(req.GetD20Faces())
 	}
 	return in, err
 }

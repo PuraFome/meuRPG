@@ -16,6 +16,7 @@ import { fakeCombatClient } from '../../../../core/combat/combat-client-testing'
 import { CombatState } from '../../../../core/combat/combat-state';
 import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
+import { settle as settled } from '../../../../../test-settle';
 import { NpcCard } from './npc-card';
 
 const plain = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim();
@@ -97,11 +98,7 @@ async function setup(api: object, row: object = {}, play?: (show: unknown) => vo
   } as unknown as CombatState);
   fixture.componentRef.setInput('options', options(row));
   const el = fixture.nativeElement as HTMLElement;
-  const settle = async () => {
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
-  };
+  const settle = () => settled(fixture);
   await settle();
   const button = (text: string) =>
     [...el.querySelectorAll('button')].find((b) => plain(b.textContent).includes(text))!;
@@ -272,7 +269,7 @@ describe('NpcCard: a target with duplicates (Reflexos)', () => {
     s.type(d20, '15');
     s.button('Confirmar 15').click();
     await s.settle();
-    expect(rollAttack.mock.calls[0][11].duplicateD20Face).toBeUndefined();
+    expect(rollAttack.mock.calls[0][11]?.duplicateD20Face).toBeUndefined();
   });
 
   it("throws the duplicates' d20 first in the tray", async () => {

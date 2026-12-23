@@ -76,6 +76,7 @@ func TestAnOpportunityAttackMeetsTheDuplicates(t *testing.T) {
 	t.Parallel()
 	a := newMirrorers(t)
 	e := a.castersFight(t, 1)
+	a.put(t, "Goblin", 5, 4) // within the sword's reach
 	a.mirror(t, e)
 	a.mustMirror(t)
 	a.h.roller.queue(14, 15)

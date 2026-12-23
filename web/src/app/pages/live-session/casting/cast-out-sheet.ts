@@ -14,7 +14,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { DiceMode, DicePreference } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import type {
   CastingSpell,
-  CastingTarget,
   GetCastOptionsResponse,
   OutsideCast,
 } from '../../../../gen/meurpg/play/v1/casting_pb';
@@ -26,6 +25,7 @@ import {
   isLong,
   minutesOf,
   needsTarget,
+  overTargetsText,
   resultSentences,
   resultTitle,
   rollLine,
@@ -50,8 +50,8 @@ import { injectSheet, openSheet } from '../../../shared/sheet/sheet-host';
 import { AbilityPicker } from '../effects/ability-picker/ability-picker';
 import { RollPicker } from '../../../shared/roll-picker/roll-picker';
 import { SlotPicker } from '../../../shared/slot-picker/slot-picker';
-import { openSummonSheet } from './cast-out-summon';
 import { CastOutWeapon } from './cast-out-weapon';
+import { OverLimitLine } from '../../../shared/rule-warning/outside-rule-note';
 import { ChoiceCards } from './choice-cards';
 import { WeaponLine } from './weapon-line';
 import { WeaponPicker } from './weapon-picker';
@@ -59,37 +59,25 @@ import {
   castRequestOf,
   reachRowsOf,
   casterRowsOf,
+  castOutSubject,
   diceOf,
   diceTextAt,
   endsConfirmText,
   missingOf,
   spellRowsOf,
   summonedNotice,
-  targetChoicesOf,
+  choicesOf,
   wayCardsOf,
 } from './cast-out-view';
 import { withMark } from '../../../core/combat/reach-mark';
 import { ReachMarks } from './reach-marks';
-import { openCastConfirmOver } from './confirm-sheet';
+import { askCastConfirm } from './confirm-sheet';
+import { openCastSummon } from './cast-out-summon';
+import { RULE_CANCELLED } from '../../../core/combat/rule-warning';
+import { MasterWarning } from '../../../shared/rule-warning/master-warning';
+import type { CastOutData } from './cast-out-view';
 
-/** What the page hands the sheet: whose cast it is and how the table rolls. */
-export interface CastOutData {
-  readonly campaignId: string;
-  readonly casterId: string;
-  readonly casterName: string;
-  /** The master casts (for an NPC or for a character): not held to the number of targets or to the reach. */
-  readonly master: boolean;
-  readonly diceMode: DiceMode;
-  readonly preference: DicePreference;
-  /** The spell to start on (a cast opened from a spell of the sheet); empty: the list. */
-  readonly spellKey?: string;
-  /** The master casting as an NPC: the NPCs with a full sheet to pick "Quem conjura" from; the sheet asks first. */
-  readonly npcCasters?: readonly {
-    readonly id: string;
-    readonly name: string;
-    readonly detail: string;
-  }[];
-}
+export type { CastOutData };
 
 /** Opens "Conjurar": a bottom sheet on a phone, a dialog from a tablet up. It answers the cast when one was made. */
 export function openCastOut(dialog: MatDialog, bottomSheet: MatBottomSheet, data: CastOutData) {
@@ -112,6 +100,7 @@ export function openCastOut(dialog: MatDialog, bottomSheet: MatBottomSheet, data
   selector: 'app-cast-out-sheet',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    OverLimitLine,
     AbilityPicker,
     ChoiceCards,
     MatButtonModule,
@@ -154,6 +143,7 @@ export class CastOutSheet {
   protected readonly summoned = signal('');
   protected readonly lockWhileBusy = effect(() => this.sheet.lock(this.busy()));
   private readonly key = new ActionKey();
+  private readonly warning = inject(MasterWarning);
 
   protected readonly canApp = this.data.diceMode !== DiceMode.PHYSICAL;
   protected readonly canType = this.data.diceMode !== DiceMode.APP;
@@ -219,13 +209,15 @@ export class CastOutSheet {
     const s = this.spell();
     return s ? targetRuleOf(s, this.level(), this.data.master) : { kind: 'none' as const, max: 0 };
   });
+  protected readonly overLineId = 'cast-out-over';
+  protected readonly overTargets = computed(() =>
+    overTargetsText(this.spell(), this.level(), this.data.master, this.chosen().length),
+  );
   protected readonly showTargets = computed(() => {
     const s = this.spell();
     return !!s && this.rule().kind !== 'none' && (needsTarget(s) || s.maxTargets > 0);
   });
-  private readonly targets = computed<readonly CastingTarget[]>(
-    () => this.options()?.targets ?? [],
-  );
+  private readonly targets = computed(() => this.options()?.targets ?? []);
   protected readonly weapon: CastOutWeapon = new CastOutWeapon(
     this.spell,
     this.targets,
@@ -234,7 +226,7 @@ export class CastOutSheet {
   );
   protected readonly targetChoices = computed(() => {
     const s = this.spell();
-    return s ? targetChoicesOf(targetRows(s, this.targets(), this.casterId())) : [];
+    return s ? choicesOf(s, this.targets(), this.casterId(), this.data.master) : [];
   });
   protected readonly reachRows = computed(() =>
     reachRowsOf(this.spell(), this.targets(), this.chosen(), this.casterId(), this.data.master),
@@ -401,7 +393,7 @@ export class CastOutSheet {
     if (!s) {
       return;
     }
-    openSummonSheet(this.dialog, this.bottomSheet, s.spell?.namePt ?? '', {
+    openCastSummon(this.dialog, this.bottomSheet, s.spell?.namePt ?? '', {
       campaignId: this.data.campaignId,
       characterId: this.casterId(),
       spellKey: this.spellKey(),
@@ -420,11 +412,7 @@ export class CastOutSheet {
     }
     const ends = this.ends();
     if (ends) {
-      const sure = await new Promise<boolean>((resolve) => {
-        openCastConfirmOver(this.dialog, endsConfirmText(s.spell?.namePt ?? '', ends)).subscribe(
-          (r) => resolve(r === true),
-        );
-      });
+      const sure = await askCastConfirm(this.dialog, endsConfirmText(s.spell?.namePt ?? '', ends));
       if (!sure) {
         return;
       }
@@ -433,7 +421,15 @@ export class CastOutSheet {
     this.error.set('');
     const request = this.request(dice);
     try {
-      const res = await this.api.cast(request, this.key.keyFor(request));
+      const res = await this.warning.send(
+        () =>
+          castOutSubject(this.data, this.casterName(), this.spell(), this.chosen(), this.targets()),
+        this.key.keyFor(request),
+        (rules, key) => this.api.cast(rules ? { ...request, confirmedRules: rules } : request, key),
+      );
+      if (res === RULE_CANCELLED) {
+        return;
+      }
       this.cast.set(res.cast ?? null);
     } catch (err) {
       this.error.set(castingErrorText(err));

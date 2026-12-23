@@ -75,6 +75,8 @@ export class RollPicker {
   /** "Digitar o resultado" is the outlined button beside the filled one, never the underlined link (the attack sheet). */
   readonly typeOutlined = input(false);
   readonly busy = input(false);
+  /** The ids of the lines the roll buttons are described by (the master's warning, the duplicates' notice), or `''`. */
+  readonly describedBy = input('');
   /** The buttons stick to the bottom of the sheet that scrolls (the attack sheet). */
   readonly sticky = input(false);
   /** With `sticky`, the typed error still stands under the field instead of in the sticky
@@ -89,8 +91,6 @@ export class RollPicker {
   readonly hideTotal = input(false);
   /** No empty result box while the number is not typed: only the status text for a screen reader. */
   readonly hideWait = input(false);
-  /** The id of a notice the two buttons point to (`aria-describedby`). */
-  readonly describedBy = input('');
   /** What "Digitar o resultado" brings into view and focuses instead of the picker, when another die comes first. */
   readonly leadIn = input<(() => void) | null>(null);
   /** Typing mode, two-way: the sheet reads it to change its title. */

@@ -209,6 +209,31 @@ describe('the targets', () => {
     expect(JSON.stringify(rows)).not.toMatch(/ferid|PV de/i);
   });
 
+  it('warns the master of a reach and keeps off who the server refuses to him too', () => {
+    const NO_ARM = 'Sem arma que possa receber a magia';
+    const far = 'Fora do alcance do toque (1,5 m).';
+    const magicWeapon = spell({
+      rangeKind: 'touch',
+      reach: [
+        create(CastingReachSchema, { characterId: 'far', inRange: false, reasonPt: far }),
+        create(CastingReachSchema, { characterId: 'unarmed', inRange: false, reasonPt: NO_ARM }),
+      ],
+    });
+    const people = ['far', 'unarmed'].map((id) =>
+      create(CastingTargetSchema, { characterId: id, name: id }),
+    );
+    const rows = (master: boolean) =>
+      targetRows(magicWeapon, people, 'x', master).map((r) => [r.enabled, r.reason, r.warn]);
+    expect(rows(true)).toEqual([
+      [true, '', far],
+      [false, NO_ARM, undefined],
+    ]);
+    expect(rows(false)).toEqual([
+      [false, far, undefined],
+      [false, NO_ARM, undefined],
+    ]);
+  });
+
   it('asks for a target only when the server applies something to someone', () => {
     expect(needsTarget(cure)).toBe(true);
     expect(needsTarget(spell({ effect: CastingEffectKind.NARRATED }))).toBe(false);

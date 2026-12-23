@@ -29,7 +29,7 @@ const ONE: TargetRule = { kind: 'single', max: 1, min: 1 };
 
 /** What the flow reads from the combat screen. */
 export interface TargetFlowDeps {
-  /** The player's own turn on a drawn battle map (not the master, not the theatre of the mind). */
+  /** The turn on a drawn battle map (the player's own, or the character the master acts for; not the theatre of the mind). */
   readonly onMap: () => boolean;
   /** The combatant has a square on the map, so a token to tap. */
   readonly placed: (id: string) => boolean;
@@ -39,6 +39,8 @@ export interface TargetFlowDeps {
   readonly origin: () => HTMLElement | null;
   /** The character the master acts for, or `''`. */
   readonly by?: () => string;
+  /** The master chooses: a creature out of the rules is tapped too, and the server warns. */
+  readonly master?: () => boolean;
 }
 
 /** The spell's targets chosen on the map, as the cast sheet takes them. */
@@ -61,7 +63,7 @@ export class TargetFlow {
 
   /** An attack with a weapon or a spell attack roll. `open` is the attack sheet (with the target, or without). */
   attack(data: AttackSheetData, open: (target: string | null) => void): boolean {
-    const rows = attackPickRows(data.targets, data.attack, data.attackerId);
+    const rows = attackPickRows(data.targets, data.attack, data.attackerId, this.master());
     return this.begin({
       key: data.attack.key,
       name: attackName(data.attack),
@@ -88,7 +90,7 @@ export class TargetFlow {
     return this.begin({
       key: data.spellKey,
       name: data.name,
-      rows: castRows(data, keepCaster),
+      rows: castRows(data, keepCaster, this.master()),
       rule,
       detail: castNumbers(data, kind),
       foe: !keepCaster,
@@ -111,18 +113,24 @@ export class TargetFlow {
     labelOf: (id: string) => string,
     open: (target: string | null) => void,
   ): boolean {
+    const master = this.master();
     const rows: PickRow[] = option.targets
       .filter(
         (t) =>
-          t.reason !== ContestTargetReason.OUT_OF_REACH &&
-          t.reason !== ContestTargetReason.NOT_PLACED,
+          t.reason !== ContestTargetReason.NOT_PLACED &&
+          (master || t.reason !== ContestTargetReason.OUT_OF_REACH),
       )
-      .map((t) => ({
-        id: t.combatantId,
-        label: labelOf(t.combatantId),
-        reason: t.eligible ? '' : 'grande demais',
-        note: '',
-      }));
+      .map((t) => {
+        const far = t.reason === ContestTargetReason.OUT_OF_REACH;
+        const why = t.eligible ? '' : far ? 'fora de alcance' : 'grande demais';
+        return {
+          id: t.combatantId,
+          label: labelOf(t.combatantId),
+          reason: master ? '' : why,
+          ...(master && why ? { warn: why } : {}),
+          note: '',
+        };
+      });
     return this.begin({
       key: name,
       name,
@@ -143,7 +151,12 @@ export class TargetFlow {
       data.casterId,
       castLevelOf(null, data.grant, data.level),
       level,
+      this.master(),
     );
+  }
+
+  private master(): boolean {
+    return this.deps.master?.() ?? false;
   }
 
   /** Starts the mode when there is a creature to tap; the map comes into view. */
@@ -164,16 +177,17 @@ export class TargetFlow {
 }
 
 /** The spell's rows on the map: a spell cast on a weapon also refuses who cannot bear it, after today's reasons. */
-function castRows(data: CastSheetData, keepCaster: boolean): PickRow[] {
+function castRows(data: CastSheetData, keepCaster: boolean, master: boolean): PickRow[] {
   const why = weaponWhy(
     data.targets,
     () => data.state.encounter()?.combatants ?? [],
     !!data.master,
   );
-  return castPickRows(data.targets?.targets ?? [], data.casterId, keepCaster).map((r) => ({
-    ...r,
-    reason: r.reason || why(r.id),
-  }));
+  return castPickRows(data.targets?.targets ?? [], data.casterId, keepCaster, master).map((r) => {
+    const reason = r.reason || why(r.id);
+    // What the server refuses to the master too is no warning.
+    return reason ? { ...r, reason, warn: undefined } : r;
+  });
 }
 
 /** A spell that is placed on the map (an area) keeps the picker of its area. */

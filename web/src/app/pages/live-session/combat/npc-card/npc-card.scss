@@ -317,3 +317,10 @@
   font-size: var(--mr-font-16);
   line-height: 22px;
 }
+
+// The gavel of a target out of the rules stands at the end of its option, in the warning ink.
+.aim__gavel {
+  order: 1;
+  margin: 0 0 0 auto;
+  color: var(--mr-warning-ink);
+}

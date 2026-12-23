@@ -42,6 +42,7 @@ const (
 
 // Outside puts on each spell cast on a weapon its bonus at each slot, and takes out of its reach the targets
 // with no weapon it may take. A caller who does not pick an NPC's weapon reads who does.
+// The master, whom the reach only warns, reads this reason before the distance: the cast refuses it anyway.
 func Outside(spells []*playv1.CastingSpell, targets []*playv1.CastingTarget, onWeapon func(key string) bool, picksAny bool) {
 	why := map[string]string{}
 	for _, t := range targets {
@@ -58,7 +59,7 @@ func Outside(spells []*playv1.CastingSpell, targets []*playv1.CastingTarget, onW
 		}
 		sp.WeaponBonuses = BonusesFrom(int(sp.GetSpell().GetLevel()))
 		for _, r := range sp.GetReach() {
-			if text := why[r.GetCharacterId()]; text != "" && r.GetInRange() {
+			if text := why[r.GetCharacterId()]; text != "" && (picksAny || r.GetInRange()) {
 				r.InRange, r.ReasonPt = false, text
 			}
 		}

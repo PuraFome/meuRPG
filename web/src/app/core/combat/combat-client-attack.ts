@@ -17,7 +17,7 @@ import {
   type ConcentrationOutcome,
   type LegendaryResistanceAnswer,
 } from './combat-client-types';
-import { attackResult, need } from './combat-client-wire';
+import { attackResult, confirmedBody, need } from './combat-client-wire';
 import { type CombatClientBase } from './combat-client-base';
 
 /** What a concentration answer rolled in the app or typed adds: the table die, the legendary resistance and the Inspiração. */
@@ -86,6 +86,7 @@ export class CombatAttackCalls {
       ...(effects.powerAttackKey ? { powerAttackKey: effects.powerAttackKey } : {}),
       legendaryOption: effects.legendaryOption ?? '',
       spendFavor: effects.spendFavor ?? false,
+      ...confirmedBody(effects.confirmedRules),
     });
     return attackResult(res);
   }
@@ -279,6 +280,7 @@ export class CombatAttackCalls {
     key: string,
   ): Promise<AnswerResult> {
     const res = await this.base.client.answerReaction({
+      ...confirmedBody(answer.confirmedRules),
       campaignId,
       encounterId,
       windowId,

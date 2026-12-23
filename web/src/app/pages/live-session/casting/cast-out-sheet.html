@@ -99,6 +99,7 @@
         <app-choice-cards
           [label]="targetTitle()"
           [rows]="targetChoices()"
+          [overLine]="overTargets() ? overLineId : ''"
           [chosen]="chosen()"
           [mode]="rule().kind === 'one' ? 'radio' : 'check'"
           [under]="reachRows().length ? reachUnder : null"
@@ -148,6 +149,7 @@
         <button matButton="filled" type="button" class="cast" (click)="openSummon()">Escolher a criatura</button>
       </div>
     } @else if (spell()) {
+      <app-over-limit [id]="overLineId" [text]="overTargets()" />
       <app-weapon-line [asks]="weapon.asks()" [missing]="missing()" [text]="weapon.line()" />
       @if (blocked()) {
         <p class="missing" role="status"><mat-icon aria-hidden="true">block</mat-icon>{{ blocked() }}</p>

@@ -53,22 +53,6 @@ func MoveRefusal(mv grid.Move, occ grid.OccupantMap, sq grid.Square) playv1.Move
 	return playv1.MoveRefusal_MOVE_REFUSAL_TOO_COSTLY
 }
 
-// SpellReasonSentence is the sentence of a spell's reason, empty for the codes that keep the screen's words.
-func SpellReasonSentence(code rulesv1.DisabledReasonCode, name string, economy rulesv1.ActionEconomy) string {
-	switch code {
-	case rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_CASTING_TIME_TOO_LONG:
-		return name + " demora demais para conjurar em um combate."
-	case rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_BONUS_ACTION_SPELL_LIMIT:
-		if economy == rulesv1.ActionEconomy_ACTION_ECONOMY_BONUS_ACTION {
-			return "Você já conjurou outra magia neste turno: junto com " + name + ", uma magia de ação bônus, só cabe um truque de 1 ação."
-		}
-		return "Você já conjurou uma magia de ação bônus neste turno: " + name + " não cabe, só um truque de 1 ação."
-	case rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_ARMOR_NOT_PROFICIENT:
-		return "Armadura ou escudo sem proficiência: " + name + " não pode ser conjurada."
-	}
-	return ""
-}
-
 // Reasons are the reasons of the disabled lines of a turn.
 func Reasons(o *rulesv1.TurnOptions) []*rulesv1.DisabledReason {
 	var out []*rulesv1.DisabledReason

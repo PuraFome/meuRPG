@@ -50,7 +50,7 @@ func TestOutsideTakesOutWhoHasNoWeaponForIt(t *testing.T) {
 		want     []string
 	}{
 		{"a player", false, []string{"", NoWeaponPT, MasterPicksPT, "Longe."}},
-		{"the master", true, []string{"", NoWeaponPT, NoWeaponPT, "Longe."}},
+		{"the master", true, []string{"", NoWeaponPT, NoWeaponPT, NoWeaponPT}},
 	} {
 		weapon, other := read(tt.picksAny)
 		for i, r := range weapon.GetReach() {

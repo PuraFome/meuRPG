@@ -18,6 +18,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -55,7 +56,7 @@ func (s *Service) prepareSummon(ctx context.Context, c *combatTx, m authz.Member
 		return nil, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SUMMON_NEEDS_INITIATIVE,
 			"each creature rolls its own initiative: set roll_in_app, a typed die is one face")
 	}
-	given, err := summonNames(pick.GetNames(), len(chk.Creatures))
+	given, err := shaping.SummonNames(pick.GetNames(), len(chk.Creatures))
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +67,7 @@ func (s *Service) prepareSummon(ctx context.Context, c *combatTx, m authz.Member
 	if chk.Feature {
 		slot = 0 // a feature's summon spends no slot: slot() is 0 in what it makes
 	}
-	return &summoning{creatures: summonSpecs(chk.Creatures, given), in: in, chk: chk, slot: slot}, nil
+	return &summoning{creatures: shaping.SummonSpecs(chk.Creatures, given), in: in, chk: chk, slot: slot}, nil
 }
 
 // summonRollOK checks who casts and how the group's initiative comes: a player's
@@ -347,7 +348,7 @@ func (s *Service) castSummonTx(ctx context.Context, c *combatTx, r *summonRun) (
 	if r.call.ritual && (!chk.CanRitual || !chk.Ritual) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("the character cannot cast this spell as a ritual"))
 	}
-	given, err := summonNames(r.call.pick.GetNames(), len(chk.Creatures))
+	given, err := shaping.SummonNames(r.call.pick.GetNames(), len(chk.Creatures))
 	if err != nil {
 		return nil, err
 	}
@@ -469,7 +470,7 @@ func (s *Service) summonWrite(ctx context.Context, c *combatTx, r *summonRun, co
 	if !chk.Feature {
 		made = int(castSlotLevel(slot))
 	}
-	sum, err := s.roster.SummonCreatures(ctx, c.tx, summonOf(r.m.CampaignID, characterID, spellKey, uuid.New().String(), made, chk, summonSpecs(chk.Creatures, given)))
+	sum, err := s.roster.SummonCreatures(ctx, c.tx, summonOf(r.m.CampaignID, characterID, spellKey, uuid.New().String(), made, chk, shaping.SummonSpecs(chk.Creatures, given)))
 	if err != nil {
 		return err
 	}

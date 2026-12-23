@@ -14,6 +14,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -91,15 +92,6 @@ func powerAttackRule(p link.PowerAttack) rules.PowerAttack {
 	}
 }
 
-// powerAttackLine is the attack line of the sheet as the weapon filter reads it.
-func powerAttackLine(a link.Attack) rules.Attack {
-	line := rules.Attack{Melee: a.Melee, Properties: a.Properties, Proficient: a.Proficient}
-	if a.Weapon && !a.Spell {
-		line.Kind = "weapon"
-	}
-	return line
-}
-
 // checkPowerAttack checks the trade the request names goes on this attack: a weapon attack of a player's character
 // that has the feature, whose weapon filter accepts the line, and a use of its resource left. Nothing is spent here.
 func (f *attackFlow) checkPowerAttack(ctx context.Context) error {
@@ -118,7 +110,7 @@ func (f *attackFlow) checkPowerAttack(ctx context.Context) error {
 	if pin := f.req.GetPowerAttackPin(); pin != nil { // the roll was held: its numbers stay as they were
 		p.NamePT, p.AttackPenalty, p.DamageBonus, p.Resource = pin.GetNamePt(), int(pin.GetPenalty()), int(pin.GetDamageBonus()), pin.GetResource()
 	}
-	if ok, why := powerAttackRule(p).Allows(powerAttackLine(f.attack)); !ok {
+	if ok, why := powerAttackRule(p).Allows(shaping.PowerAttackLine(f.attack)); !ok {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New(why))
 	}
 	if p.Resource != "" {
@@ -206,7 +198,7 @@ func (s *Service) listPowerAttacks(ctx context.Context, who playdb.Combatant, re
 		if i < 0 {
 			continue
 		}
-		line := powerAttackLine(sheet.Attacks[i])
+		line := shaping.PowerAttackLine(sheet.Attacks[i])
 		for _, p := range sheet.Traits.PowerAttacks {
 			if ok, _ := powerAttackRule(p).Allows(line); !ok {
 				continue

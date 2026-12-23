@@ -35,6 +35,8 @@ import { cannotAct, conditionTags } from '../../../../core/combat/conditions';
 import { CombatantTags } from '../combatant-tags/combatant-tags';
 import { RageStatus } from '../rage-end/rage-status';
 import type { CombatState } from '../../../../core/combat/combat-state';
+import { RULE_CANCELLED, sendNpcAttack } from './npc-attack';
+import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import {
   combatantInitial,
@@ -44,7 +46,7 @@ import {
 } from '../../../../core/combat/combat-view';
 import { joinDots } from '../../../../core/format/text';
 import type { RechargeRoll } from '../../../../core/combat/combat-derived';
-import { defaultTarget, isHostile, openPendingDamages } from '../../../../core/combat/attack-flow';
+import { openPendingDamages } from '../../../../core/combat/attack-flow';
 import { isCreature } from '../../../../core/combat/creature-names';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
 import { Portrait } from '../../../../shared/portrait/portrait';
@@ -52,7 +54,9 @@ import { MultiRoll } from '../../../../shared/multi-roll/multi-roll';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { MasterSpend } from '../theatre/master-spend';
 import { RollModePicker } from '../roll-mode/roll-mode-picker';
+import { AttackAim } from './attack-aim';
 import { AttackChoice } from './attack-choice';
+import { RuleLine } from './rule-line';
 import { CreatureActions, type CreatureAreaRequest } from './creature-actions';
 import { NpcRollMode } from './npc-mode';
 import {
@@ -60,11 +64,14 @@ import {
   type LastRoll,
   areaSpellsOf,
   attackShow,
+  breaksRule,
   coverNoteOf,
   distanceText,
+  notesOf,
   pairHintOf,
   resultOf,
   rollLabelOf,
+  ruleLineOf,
   rollWhyOf,
   rollableAttacks,
   statsOf,
@@ -113,6 +120,7 @@ import { PendingDamages } from './pending-damages';
     MultiRoll,
     RollModePicker,
     RollPicker,
+    RuleLine,
   ],
   templateUrl: './npc-card.html',
   styleUrl: './npc-card.scss',
@@ -120,6 +128,7 @@ import { PendingDamages } from './pending-damages';
 export class NpcCard {
   private readonly api = inject(CombatClient);
   private readonly animator = inject(RollAnimator);
+  private readonly warning = inject(MasterWarning);
   private readonly undone = inject(CombatUndone);
   private readonly creatures = inject(CreaturesClient);
 
@@ -155,9 +164,6 @@ export class NpcCard {
   readonly endRage = output<string>();
 
   protected readonly attackKey = signal('');
-  protected readonly targetId = signal('');
-  /** The master chose the target himself: a move of the creature does not take it away. */
-  private pickedByHand = false;
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   /** The master is typing the d20: the roll takes the whole row. */
@@ -203,18 +209,6 @@ export class NpcCard {
     () =>
       this.options()?.attackTargets.find((t) => t.attackKey === this.attackKey())?.targets ?? [],
   );
-  /** The creatures hostile to the one on turn: the party against the enemies, by the sides of the combat. */
-  private readonly foeIds = computed(() => {
-    const side = this.subject().side;
-    return new Set(
-      this.encounter()
-        .combatants.filter((c) => isHostile(side, c.side))
-        .map((c) => c.id),
-    );
-  });
-  protected readonly targetLabel = computed(
-    () => this.targets().find((t) => t.combatantId === this.targetId())?.label ?? '',
-  );
   /** The damages that wait: the master's options also list the applied one a take-out could undo, which holds nothing back. */
   protected readonly pendings = computed(() =>
     openPendingDamages(this.options()?.pendingDamages ?? []),
@@ -242,6 +236,7 @@ export class NpcCard {
     return this.pendings().filter((p) => p.id !== id && !this.creatureDamageIds().includes(p.id));
   });
   protected readonly turn = new MultiattackTurn({
+    id: () => this.subject().id,
     block: () => this.block(),
     attacks: () => this.attacks(),
     economy: () => this.options()?.options?.economy,
@@ -257,15 +252,27 @@ export class NpcCard {
       this.attacks(),
     ),
   );
-  /** How the d20 rolls: the server's suggestion for the target and the master's choice (the player's dialog has the same). */
-  protected readonly mode = new NpcRollMode(
-    () => this.targets().find((t) => t.combatantId === this.targetId()) ?? null,
+  private readonly aim = new AttackAim({
+    targets: () => this.targets(),
+    encounter: () => this.encounter(),
+    subject: () => this.subject(),
+    moved: () => this.restart(),
+  });
+  protected readonly targetId = this.aim.id;
+  /** What the roll breaks, said before it is sent. */
+  protected readonly ruleLine = computed(() =>
+    ruleLineOf(this.options(), this.attackKey(), this.aim.target()),
   );
+  /** What the roll buttons point to: the rule's line and the duplicates' notice. */
+  protected readonly rollNotes = computed(() => notesOf(this.ruleLine(), this.dups.describedBy()));
+  protected readonly breaksRule = breaksRule;
+  /** How the d20 rolls: the server's suggestion for the target and the master's choice (the player's dialog has the same). */
+  protected readonly mode = new NpcRollMode(() => this.aim.target());
   protected readonly faceCount = this.mode.faceCount;
   /** The target's duplicates (Reflexos): the notice, and the d20 typed before the attack's. */
   protected readonly dups = new DuplicatesState({
     target: () => this.targetId(),
-    row: () => this.targets().find((t) => t.combatantId === this.targetId()),
+    row: () => this.aim.target() ?? undefined,
     typing: () => this.typing(),
     pair: () => this.faceCount() === 2,
     attack: () => this.attackKey(),
@@ -283,8 +290,8 @@ export class NpcCard {
       if (id !== turnOf) {
         turnOf = id;
         untracked(() => {
-          this.pickedByHand = false;
           this.typing.set(false);
+          this.aim.release();
           this.last.set(null);
           this.error.set('');
         });
@@ -298,7 +305,7 @@ export class NpcCard {
         undoneSeen = n;
         untracked(() => {
           this.last.set(null);
-          this.turn.ended.set(false);
+          this.turn.restart();
         });
       }
     });
@@ -316,10 +323,14 @@ export class NpcCard {
         }
       });
     });
-    // A new turn (no attack counted) starts the routine again.
+    // A new turn (no attack counted, the action free) starts the routine again.
     effect(() => {
-      if (this.turn.made() === 0) {
-        untracked(() => this.turn.ended.set(false));
+      if (
+        this.turn.made() === 0 &&
+        !this.subject().actionUsed &&
+        untracked(() => this.turn.ended())
+      ) {
+        this.turn.restart();
       }
     });
     effect(() => {
@@ -329,38 +340,23 @@ export class NpcCard {
         this.key = newKey();
       }
     });
-    // The target the attack starts on: the nearest hostile creature in reach, then the nearest out of reach, never an ally while
-    // another creature exists. It follows the creature when it moves (the distances change), until the master picks one.
-    effect(() => {
-      const targets = this.targets();
-      const foes = this.foeIds();
-      untracked(() => {
-        const current = this.targetId();
-        if (this.pickedByHand && targets.some((t) => t.combatantId === current)) {
-          return;
-        }
-        this.pickedByHand = false;
-        const next = defaultTarget(targets, (id) => foes.has(id), this.subject().id);
-        if (next !== current) {
-          this.targetId.set(next);
-          this.mode.reset();
-          this.key = newKey();
-        }
-      });
-    });
+    this.aim.follow();
+  }
+
+  /** Another target or attack: the roll mode and the request key are its own. */
+  private restart(): void {
+    this.mode.reset();
+    this.key = newKey();
   }
 
   protected pickAttack(key: string): void {
     this.attackKey.set(key);
-    this.mode.reset();
-    this.key = newKey();
+    this.restart();
   }
 
   protected pickTarget(id: string): void {
-    this.pickedByHand = true;
-    this.targetId.set(id);
-    this.mode.reset();
-    this.key = newKey();
+    this.aim.pick(id);
+    this.restart();
   }
 
   protected readonly coverNote = coverNoteOf;
@@ -426,25 +422,30 @@ export class NpcCard {
     }
     this.busy.set(true);
     this.error.set('');
+    // The turn may move while the warning is open: the result is the creature's that rolled.
+    const attackerId = this.subject().id;
     try {
-      const res = await this.api.attacks.rollAttack(
-        this.campaignId(),
-        this.encounter().id,
-        this.subject().id,
-        a.key,
+      const res = await sendNpcAttack(this.warning, this.api, {
+        campaignId: this.campaignId(),
+        encounter: this.encounter(),
+        attackerId,
+        attack: a,
+        targets: this.targets(),
         target,
         die,
-        this.key,
-        false,
-        '',
-        this.mode.choice(),
-        '',
-        dup ? { duplicateD20Face: dup } : {},
-      );
+        mode: this.mode.choice(),
+        key: this.key,
+        duplicateFace: dup,
+      });
+      if (res === RULE_CANCELLED) {
+        return;
+      }
       this.key = newKey();
       this.dups.succeeded(target);
       this.state().apply(res.encounter);
-      this.last.set({ roll: res.roll, pending: res.pending ?? null, subject: this.subject().id });
+      if (this.subject().id === attackerId) {
+        this.last.set({ roll: res.roll, pending: res.pending ?? null, subject: attackerId });
+      }
       const show = attackShow(a, res.roll);
       if (show) {
         this.animator.play(show);

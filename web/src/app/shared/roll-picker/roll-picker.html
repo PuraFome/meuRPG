@@ -5,10 +5,10 @@
         matButton="filled"
         type="button"
         class="pick__main"
+        [attr.aria-describedby]="describedBy() || null"
         [class.pick__main--quiet]="outlined() || (!preferApp() && canType())"
         [disabled]="busy()"
         disabledInteractive
-        [attr.aria-describedby]="describedBy() || null"
         (click)="app.emit()"
       >
         <mat-icon aria-hidden="true">casino</mat-icon>{{ appLabel() }}
@@ -19,9 +19,9 @@
         matButton="filled"
         type="button"
         class="pick__main"
+        [attr.aria-describedby]="describedBy() || null"
         [class.pick__main--quiet]="preferApp() && canApp()"
         [class.pick__link]="preferApp() && canApp() && !typeOutlined()"
-        [attr.aria-describedby]="describedBy() || null"
         (click)="startTyping()"
       >
         {{ typeLabel() }}
@@ -81,6 +81,7 @@
       matButton="filled"
       type="button"
       class="pick__main"
+      [attr.aria-describedby]="describedBy() || null"
       [class.pick__main--quiet]="outlined() && value() !== null"
       [class.pick__main--off]="value() === null || waiting()"
       [disabled]="value() === null || busy()"

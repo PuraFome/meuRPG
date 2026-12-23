@@ -25,6 +25,7 @@ import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
+import { settle as settled } from '../../../../../test-settle';
 import { CastSheet, type CastSheetData } from './cast-sheet';
 
 // Magic Weapon (#971): the cast sheet asks which weapon of the bearer gets the spell.
@@ -144,13 +145,7 @@ describe('CastSheet: the weapon of Magic Weapon', () => {
     const el = fixture.nativeElement as HTMLElement;
     document.body.appendChild(el);
     mounted.push(el);
-    const settle = async () => {
-      for (let i = 0; i < 2; i++) {
-        fixture.detectChanges();
-        await fixture.whenStable();
-      }
-      fixture.detectChanges();
-    };
+    const settle = () => settled(fixture);
     await settle();
     const radio = (scope: string, label: string) =>
       Array.from(el.querySelectorAll<HTMLInputElement>(`${scope} input[type=radio]`)).find((x) =>
@@ -254,6 +249,23 @@ describe('CastSheet: the weapon of Magic Weapon', () => {
     expect(why('Bartolo')).toContain('Só o mestre escolhe a arma de um NPC');
     expect(why('Brisa')).toContain('Longe demais');
     expect(s.radio('app-cast-targets', 'Bartolo')!.disabled).toBe(true);
+  });
+
+  it('lets the master pick an armed bearer out of reach, and never one with no weapon that fits', async () => {
+    const s = await open({
+      master: true,
+      targets: [
+        reach('t', 'Toren', [sword], true),
+        reach('x', 'Brisa', [], true),
+        reach('r', 'Ragna', [magicDagger]),
+      ],
+    });
+    expect(s.radio('app-cast-targets', 'Toren')!.disabled).toBe(false);
+    expect(s.radio('app-cast-targets', 'Ragna')!.disabled).toBe(true);
+    const brisa = s.radio('app-cast-targets', 'Brisa')!;
+    expect(brisa.disabled).toBe(true);
+    expect(flat(brisa.closest('label'))).toContain('Sem arma que possa receber a magia');
+    expect(flat(brisa.closest('label'))).not.toContain('Longe demais');
   });
 
   it('treats an NPC as an ordinary target for the master', async () => {

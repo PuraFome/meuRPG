@@ -52,6 +52,11 @@ export class CastWeapon {
     if (reach.length > 0 && reach.every((r) => why(r.id) === NO_WEAPON)) {
       return { rows: [], empty: NO_WEAPON_NEAR };
     }
-    return { rows: rows.map((r) => ({ ...r, blocked: r.blocked || why(r.id) })), empty: '' };
+    // What the server refuses to the master too is no warning.
+    const off = (r: CastTargetRow) => {
+      const blocked = r.blocked || why(r.id);
+      return blocked ? { ...r, blocked, warn: undefined } : r;
+    };
+    return { rows: rows.map(off), empty: '' };
   }
 }

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -14,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -332,17 +332,8 @@ func (s *Service) noteHitSave(ctx context.Context, c *combatTx, u hitUse, st pla
 	if err != nil {
 		return err
 	}
-	re.ConditionName, re.Duration = hitConditionText(names, conds), hitConditionDuration(mod)
+	re.ConditionName, re.Duration = shaping.HitConditionText(names, conds), hitConditionDuration(mod)
 	return nil
-}
-
-// hitConditionText is the names of the conditions a failed save gave, for the line of the save.
-func hitConditionText(names func(string) string, conds []string) string {
-	out := make([]string, len(conds))
-	for i, k := range conds {
-		out[i] = names(k)
-	}
-	return strings.Join(out, ", ")
 }
 
 // The words of how long the conditions of a failed save last when they hold as long as the spell; the neutral words are
