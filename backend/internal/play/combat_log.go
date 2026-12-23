@@ -124,6 +124,8 @@ type damageLog struct {
 	// discarded is the master's discard, which carries the concentration reminder
 	// when it settled the cast's last damage for the target.
 	discarded *actionEvent
+	// rerolled are the dice of a second creature's roll a rule rolled again: it has no parts to list them on.
+	rerolled []*playv1.Reroll
 }
 
 // logSnapshot is what ListCombatLog reads of the database, in one transaction.
@@ -204,7 +206,7 @@ func (s *Service) ListCombatLog(
 	}
 	entries := s.logEntries(ctx, m, &snap)
 	res := &playv1.ListCombatLogResponse{}
-	stampSeqs(entries, snap.events, v)
+	stampSeqs(entries, snap.events, v, snap.cs)
 	since := sinceSeqOf(req.Msg.GetSinceSeq(), v, snap.events, entries, snap.cs)
 	res.Full = since == 0
 	if !v.master {
@@ -440,10 +442,10 @@ func (ev actionEvent) heardBy(v combatViewer) bool {
 	return v.master || (!ev.Secret && ev.seenByViewer(v) && !ev.Trap.addsNothingFor(v))
 }
 
-// names says the entry has the combatant as its actor, its target or one of its hits, or as a creature of a firing the viewer is given, or one a Feather Fall saved. These are the only fields the visibility rules
+// names says the entry has the combatant as its actor, its target or one of its hits, as a cantrip's second creature or a creature of a firing the viewer is given, or one a Feather Fall saved. These are the only fields the visibility rules
 // read today; a rule that reads another combatant of the line (an area's caught list, a rider's target) must extend it.
 func (e *logEntry) names(id string, v combatViewer) bool {
-	if e.ev.Actor == id || e.ev.Target == id {
+	if e.ev.Actor == id || e.ev.Target == id || (e.secondWasRead(v) && e.second.Target == id) {
 		return true
 	}
 	// A creature a firing caught: its being shown or hidden changes the line, but only for a viewer the line gives it to. One hidden
@@ -473,8 +475,8 @@ func lastSeqOf(events []playdb.ListEncounterEventsRow) int64 {
 // an event that joins a line the player holds without being told to them (the damage a master applies to a hidden target of a cast
 // they see, a hidden NPC added to a firing they saw) moves nothing they read, so it cannot move the number of that line, nor the
 // number of their answer.
-func stampSeqs(entries []*logEntry, events []playdb.ListEncounterEventsRow, v combatViewer) {
-	heard := heardJoined(entries, events, v)
+func stampSeqs(entries []*logEntry, events []playdb.ListEncounterEventsRow, v combatViewer, cs []playdb.Combatant) {
+	heard := heardJoined(entries, events, v, unreadSeconds(entries, v, cs))
 	seqOf := make(map[string]int64, len(events))
 	for _, e := range events {
 		seqOf[e.ID] = int64(e.Seq)
@@ -490,7 +492,8 @@ func stampSeqs(entries []*logEntry, events []playdb.ListEncounterEventsRow, v co
 
 // heardJoined are the events that join an entry (not its first) which the player hears of. Only those payloads are read, and none
 // for the master, who hears of all.
-func heardJoined(entries []*logEntry, events []playdb.ListEncounterEventsRow, v combatViewer) map[string]bool {
+// The apply and the discard of a second damage the player's line does not have (unread) are not heard.
+func heardJoined(entries []*logEntry, events []playdb.ListEncounterEventsRow, v combatViewer, unread map[string]bool) map[string]bool {
 	heard := map[string]bool{}
 	if v.master {
 		return heard
@@ -504,7 +507,7 @@ func heardJoined(entries []*logEntry, events []playdb.ListEncounterEventsRow, v 
 	for _, e := range events {
 		if joined[e.ID] {
 			ev, err := readEvent(e.Payload)
-			heard[e.ID] = err == nil && ev.heardBy(v)
+			heard[e.ID] = err == nil && ev.heardBy(v) && (e.Kind == eventDamageRolled || !unread[ev.Pending])
 		}
 	}
 	return heard
@@ -551,6 +554,7 @@ func buildLog(events []playdb.ListEncounterEventsRow) []*logEntry {
 		dropped:   map[string]string{},
 		ruled:     map[string]actionEvent{},
 		carried:   map[string]bool{},
+		early:     map[string][]earlyDamage{},
 	}
 	for _, e := range events {
 		carriedBy(b.carried, e.Kind, e.Payload)
@@ -607,6 +611,8 @@ type logBuilder struct {
 	ruled map[string]actionEvent
 	// carried are the take-outs whose second damage a later roll carries (carriedBy).
 	carried map[string]bool
+	// early are the applies and discards of a damage no line holds yet, by pending damage (hostSecond).
+	early map[string][]earlyDamage
 }
 
 // logHandler fills the entry of an event of one kind and says whether the event is a line
@@ -1051,6 +1057,9 @@ func (b *logBuilder) reactionDeclined(e playdb.ListEncounterEventsRow, entry *lo
 func (b *logBuilder) damageEvent(e playdb.ListEncounterEventsRow, entry *logEntry) bool {
 	host, ok := b.byPending[entry.ev.Pending]
 	if !ok {
+		if e.Kind != eventDamageRolled {
+			b.early[entry.ev.Pending] = append(b.early[entry.ev.Pending], earlyDamage{e.ID, e.Kind, entry.ev})
+		}
 		return false
 	}
 	host.hosts = append(host.hosts, e.ID)
@@ -1844,6 +1853,7 @@ func (d *damageLog) view(v combatViewer, caster, target playdb.Combatant) *playv
 	if v.master || v.owns(caster) { // the caster's dice, as for an attack's damage
 		out.Roll = diceRoll(r.DiceCount, r.DiceSides, r.Faces, r.Modifier, r.Total, r.Physical)
 		out.Roll.CountedDice = countedProto(r.CountedDice) // with the faces: the roller's and the master's
+		out.Roll.Rerolled = d.rerolled
 	}
 	if d.applied != nil { // the master's apply of a character's damage
 		d.viewApplied(out, v, target)

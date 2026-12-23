@@ -20,6 +20,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seconddmg"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -134,13 +135,7 @@ type partRoll struct {
 	GroupHidden bool   `json:"group_hidden,omitempty"`
 }
 
-type rerolled struct {
-	Index int32 `json:"i"`
-	From  int32 `json:"from"`
-	To    int32 `json:"to"`
-	// SourceKey is the feature of the table that rolled the die again; empty for Great Weapon Fighting.
-	SourceKey string `json:"source_key,omitempty"`
-}
+type rerolled = seconddmg.Reroll
 
 func readParts(raw []byte) []partRecord {
 	var out []partRecord

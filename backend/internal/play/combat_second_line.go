@@ -23,7 +23,8 @@ func standingSecond(rolled actionEvent) (*seconddmg.Roll, []damageHit) {
 	return rolled.Second, []damageHit{rolled.Settled[i]}
 }
 
-// hostSecond puts the second damage of an event on the attack's entry, so that its apply and discard land there.
+// hostSecond puts the second damage of an event on the attack's entry, so that its apply and discard land there, and
+// the ones that came before a take-out: the event of the roll that hosted it then is gone.
 func (b *logBuilder) hostSecond(host *logEntry, ev actionEvent) {
 	two, hits := standingSecond(ev)
 	if two == nil {
@@ -34,8 +35,46 @@ func (b *logBuilder) hostSecond(host *logEntry, ev actionEvent) {
 		status = playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_APPLIED
 	}
 	roll := &actionEvent{DiceCount: two.Count, DiceSides: two.Sides, Modifier: two.Bonus, Faces: two.Faces, Total: two.Total, Physical: two.Physical, DamageType: two.DamageType, CountedDice: two.Counted}
-	host.second, host.pend = two, map[string]*damageLog{two.Pending: {status: status, hit: hits[0], roll: roll}}
+	host.second, host.pend = two, map[string]*damageLog{two.Pending: {status: status, hit: hits[0], roll: roll, rerolled: two.RerolledProto()}}
 	b.byPending[two.Pending] = host
+	for _, x := range b.early[two.Pending] {
+		host.hosts = append(host.hosts, x.id)
+		host.land(x.kind, x.ev)
+	}
+	delete(b.early, two.Pending)
+}
+
+// earlyDamage is an apply or a discard of a damage no line holds yet.
+type earlyDamage struct {
+	id, kind string
+	ev       actionEvent
+}
+
+// secondWasRead says the reader may ever have the second creature: a player does not have one that was hidden when it
+// was rolled, or that they did not see then.
+func (e *logEntry) secondWasRead(v combatViewer) bool {
+	two := e.second
+	return two != nil && (v.master || (!two.Hidden && (actionEvent{Fogged: two.Fogged, SeenBy: two.SeenBy}).seenByViewer(v)))
+}
+
+// readsSecond says the reader's line has the second creature now: who is the creature as it stands, when it is there.
+func (e *logEntry) readsSecond(v combatViewer, who playdb.Combatant, known bool) bool {
+	return known && e.secondWasRead(v) && v.sees(playdb.Combatant{Hidden: who.Hidden})
+}
+
+// unreadSeconds are the second damages whose line has no second creature for the reader: a change to one of them moves
+// nothing they read.
+func unreadSeconds(entries []*logEntry, v combatViewer, cs []playdb.Combatant) map[string]bool {
+	unread := map[string]bool{}
+	for _, e := range entries {
+		if e.second == nil {
+			continue
+		}
+		if who, known := combatantByID(cs, e.second.Target); !e.readsSecond(v, who, known) {
+			unread[e.second.Pending] = true
+		}
+	}
+	return unread
 }
 
 // fillSecond adds the second creature to the attack's line of a reader who may have it.
@@ -43,10 +82,7 @@ func (e *logEntry) fillSecond(c *logViewing, out *playv1.CombatLogEntry) {
 	if e.second == nil {
 		return
 	}
-	who, known := c.byID[e.second.Target]
-	// The master reads it. A player does not one that was hidden when it was rolled, is hidden now or that they did not
-	// see then: their line is one with no second creature.
-	if known && c.v.sees(playdb.Combatant{Hidden: e.second.Hidden || who.Hidden}) && (actionEvent{Fogged: e.second.Fogged, SeenBy: e.second.SeenBy}).seenByViewer(c.v) {
+	if who, known := c.byID[e.second.Target]; e.readsSecond(c.v, who, known) {
 		out.SecondCreature = &playv1.CombatLogSecondCreature{TargetId: who.ID, TargetLabel: who.Label, Damage: e.pend[e.second.Pending].view(c.v, c.actor, who)}
 	}
 }

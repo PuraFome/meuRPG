@@ -90,6 +90,15 @@ type Die struct {
 	SourceKey string `json:"source_key,omitempty"`
 }
 
+// Reroll is one damage die a rule rolled again: its place among the dice, what it showed and what came up.
+type Reroll struct {
+	Index int32 `json:"i"`
+	From  int32 `json:"from"`
+	To    int32 `json:"to"`
+	// SourceKey is the feature of the table that rolled the die again; empty for Great Weapon Fighting.
+	SourceKey string `json:"source_key,omitempty"`
+}
+
 // Roll is the second damage of one roll: what was picked, the dice and how they came up. A held roll keeps it, and the
 // event of the roll keeps it with the pending damage it opened.
 type Roll struct {
@@ -107,12 +116,14 @@ type Roll struct {
 	// Total is never below 0.
 	Total    int32 `json:"total"`
 	Physical bool  `json:"physical,omitempty"`
+	// Counted are the dice a minimum raised.
+	Counted []Die `json:"counted,omitempty"`
+	// Rerolled are the dice a reroll rule of the table rolled again.
+	Rerolled []Reroll `json:"rerolled,omitempty"`
 	// Fogged and SeenBy are who saw the creature when it was rolled, on a map with the fog of war: apart from who saw
 	// the hit's target.
-	// Counted are the dice a minimum raised.
-	Counted []Die    `json:"counted,omitempty"`
-	Fogged  bool     `json:"fogged,omitempty"`
-	SeenBy  []string `json:"seen_by,omitempty"`
+	Fogged bool     `json:"fogged,omitempty"`
+	SeenBy []string `json:"seen_by,omitempty"`
 }
 
 // Typed checks the typed sum of a physical roll and keeps its dice as they came: it is taken with dice to roll by hand,
@@ -161,4 +172,39 @@ func (r Roll) With(res dice.Result) Roll {
 	}
 	r.Total, r.Physical = int32(min(max(res.Total, 0), math.MaxInt32)), res.Physical //nolint:gosec // clamped
 	return r
+}
+
+// Reroll rolls once more each die the app rolled that shows atMost or lower, and keeps the new face. count works out what
+// the dice count as after. It says whether any die was rolled again; a roll that is none, or typed, is left as it is.
+func (r *Roll) Reroll(roller dice.Roller, atMost int, source string, count func([]int32) (int32, []Die)) (bool, error) {
+	if r == nil || r.Physical {
+		return false, nil
+	}
+	changed := false
+	for i, face := range r.Faces {
+		if int(face) > atMost {
+			continue
+		}
+		n, err := roller.Roll(int(r.Sides))
+		if err != nil {
+			return false, fmt.Errorf("reroll the second damage: %w", err)
+		}
+		to := int32(n)                                                                                  //nolint:gosec // a die face
+		r.Rerolled = append(r.Rerolled, Reroll{Index: int32(i), From: face, To: to, SourceKey: source})
+		r.Faces[i], changed = to, true
+	}
+	if changed {
+		sum, counted := count(r.Faces)
+		r.Total, r.Counted = max(sum+r.Bonus, 0), counted
+	}
+	return changed, nil
+}
+
+// RerolledProto are the dice rolled again, as a line shows them.
+func (r Roll) RerolledProto() []*playv1.Reroll {
+	var out []*playv1.Reroll
+	for _, d := range r.Rerolled {
+		out = append(out, &playv1.Reroll{Index: d.Index, From: d.From, To: d.To, SourceKey: d.SourceKey})
+	}
+	return out
 }

@@ -31,7 +31,8 @@ func vultoFight(t *testing.T, h weaponHero) (*armed, *playv1.Encounter, string) 
 		reveal:  []string{"Goblin", "Vulto"},
 		at:      map[string][2]int32{"Toren": {3, 3}, "Goblin": {4, 3}, "Vulto": {5, 3}, "Pensantus": {10, 3}, "Brisa": {8, 8}},
 	})
-	return a, e, a.id(t, "Vulto")
+	id := a.id(t, "Vulto")
+	return a, e, id
 }
 
 func (a *armed) hideSet(t *testing.T, e *playv1.Encounter, id string, hidden bool) {

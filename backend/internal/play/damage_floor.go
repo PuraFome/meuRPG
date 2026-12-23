@@ -116,11 +116,16 @@ func (f *damageFlow) floorDamage(ctx context.Context) error {
 	if f.minimums = traits.RollMinimums; len(f.minimums) > 0 {
 		f.recountDice()
 		if two := f.second; two != nil { // a spell's dice: the minimums of its type count them too
-			sum, counted := countDamageDice(two.Faces, two.Sides, damageFloorFor(f.minimums, two.DamageType))
+			sum, counted := f.countSecond(two.Faces)
 			two.Total, two.Counted = max(sum+two.Bonus, 0), counted
 		}
 	}
 	return nil
+}
+
+// countSecond counts the second creature's dice by the floor of their damage type.
+func (f *damageFlow) countSecond(faces []int32) (int32, []countedDie) {
+	return countDamageDice(faces, f.second.Sides, damageFloorFor(f.minimums, f.second.DamageType))
 }
 
 // recountDice counts every die of the roll by the floor again, from the faces as they came up, and works the totals out
