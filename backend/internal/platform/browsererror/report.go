@@ -79,13 +79,17 @@ func (o object) field(name string, v any) error {
 	return json.Unmarshal(raw, v)
 }
 
-// text reads a field that must be one of the values of allowed.
+// text reads a field that must be one of the values of allowed, and gives the list's own copy of it.
 func (o object) text(name string, allowed set) (string, error) {
 	var v string
-	if err := o.field(name, &v); err != nil || !allowed[v] {
+	if err := o.field(name, &v); err != nil {
 		return "", errRefused
 	}
-	return v, nil
+	own, ok := allowed[v]
+	if !ok {
+		return "", errRefused
+	}
+	return own, nil
 }
 
 // number reads a field that must be a whole number from low to high.
@@ -145,7 +149,7 @@ func (r *report) readBuild(o object, build webBuild) error {
 	current := name == build.main
 	r.build = olderBuild
 	if current {
-		r.build = name
+		r.build = build.main
 	}
 	for _, f := range frames {
 		var file string
@@ -158,10 +162,11 @@ func (r *report) readBuild(o object, build webBuild) error {
 		if !current {
 			continue
 		}
-		if !build.scripts[file] {
+		own, ok := build.scripts[file]
+		if !ok {
 			return errRefused
 		}
-		r.frames = append(r.frames, file+":"+strconv.Itoa(line)+":"+strconv.Itoa(column))
+		r.frames = append(r.frames, own+":"+strconv.Itoa(line)+":"+strconv.Itoa(column))
 	}
 	return nil
 }

@@ -49,7 +49,7 @@ func readBuild(dir string) (b webBuild, ok bool) {
 	b = webBuild{main: string(found[1]), scripts: set{}}
 	for _, e := range entries {
 		if !e.IsDir() && strings.HasSuffix(e.Name(), ".js") {
-			b.scripts[e.Name()] = true
+			b.scripts[e.Name()] = e.Name()
 		}
 	}
 	return b, true

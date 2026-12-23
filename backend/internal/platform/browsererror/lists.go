@@ -11,7 +11,8 @@ import (
 //go:embed lists.json
 var listsJSON []byte
 
-type set map[string]bool
+// set holds each of its values under itself: a lookup gives the server's own copy, which is what the log gets.
+type set map[string]string
 
 type closedLists struct{ classes, routes, browsers set }
 
@@ -23,7 +24,7 @@ func loadLists() closedLists {
 	of := func(values []string) set {
 		s := set{}
 		for _, v := range values {
-			s[v] = true
+			s[v] = v
 		}
 		return s
 	}
