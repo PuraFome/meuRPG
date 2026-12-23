@@ -12,6 +12,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/against"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
@@ -37,7 +38,7 @@ func (s *Service) askZoneSave(ctx context.Context, c *combatTx, k zoneCatch, own
 	trigger := windowTrigger{Actor: owner.ID, Target: k.who.ID, Key: k.z.row.SpellKey, Zone: k.z.row.ID, Phase: k.why}
 	if k.made != nil { // a catch at the cast: the cast records the creature, with the conditions the answer may change
 		h := castHit{Target: k.who.ID}
-		if k.z.def.kind == zoneProne {
+		if k.z.def.Kind == zonedef.Prone {
 			h.CondSet, h.CondBefore = true, slices.Clone(k.who.Conditions)
 		}
 		k.made.Hits = append(k.made.Hits, h)
@@ -216,7 +217,7 @@ func (wv *windowView) zoneSavePrompt(w playdb.ReactionWindow, reactor *playdb.Co
 	if owner, ok := wv.byID[z.row.OwnerID]; (ok && (wv.v.master || wv.v.owns(owner))) || (reactor != nil && wv.v.saveDCFor(*reactor)) {
 		p.Dc = new(z.row.SaveDc)
 	}
-	p.TextPt = effecttext.ZoneSave(wv.names("ability:"+z.row.SaveAbility), z.def.kind == zoneProne, z.def.kind == zoneRetch, z.def.kind == zoneRestrain, wv.names(z.row.DamageType))
+	p.TextPt = effecttext.ZoneSave(wv.names("ability:"+z.row.SaveAbility), z.def.Kind == zonedef.Prone, z.def.Kind == zonedef.Retch, z.def.Kind == zonedef.Restrain, wv.names(z.row.DamageType))
 	if z.row.DamageDice != "" {
 		p.DamageTypeNamePt, p.HalfOnSave = wv.names(z.row.DamageType), true
 	}

@@ -37,7 +37,7 @@ func (s *Service) addStatBlockProfiles(ctx context.Context, campaignID string, n
 		n.sunTrait = sunTraitOf(content, n.monsterKey)
 		if plan, ok := content.MonsterPlan(n.monsterKey); ok {
 			n.limited = limitedActionsOf(plan)
-			n.legendaryDetail = statblock.LegendaryAttackDetails(n.legendary, plan)
+			n.legendaryDetail = statblock.LegendaryDetails(n.legendary, plan)
 		}
 		npcs[id] = n
 	}
