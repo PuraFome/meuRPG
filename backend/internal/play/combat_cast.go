@@ -14,6 +14,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/landing"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
@@ -248,7 +249,8 @@ type castFlow struct {
 	// hidden says the cast shows a hidden creature: the caster or a target.
 	hidden bool
 	// landing is the square a teleport puts the caster on (checkTeleport); nil for any other cast.
-	landing *grid.Square
+	landing      *grid.Square
+	landing.Miss // the cast is spent and does nothing else
 	// landed is the caster on the landing square once the teleport is written.
 	landed *playdb.Combatant
 	// resist is the savepoint of a cast that a creature's Legendary Resistance may hold; nil for any other.
@@ -293,8 +295,8 @@ func (f *castFlow) resolve(ctx context.Context) (any, error) {
 	if err := f.spend(ctx); err != nil {
 		return nil, err
 	}
-	if f.c.replay != nil && f.c.replay.countered {
-		return f.settleCountered(ctx)
+	if f.Failed || (f.c.replay != nil && f.c.replay.countered) {
+		return f.settleSpent(ctx)
 	}
 	if err := f.writeCast(ctx); err != nil {
 		return nil, err
@@ -768,7 +770,7 @@ func (f *castFlow) heldBlocked(ctx context.Context) error {
 // window's replay reaches this point, and its question is the window's own (inspiration_held.go).
 func (f *castFlow) holdForDie(ctx context.Context) error {
 	if f.c.replay != nil && f.c.replay.countered {
-		return nil // a countered cast rolls nothing: it is written as countered (settleCountered), and an answer would cast it again
+		return nil // a countered cast rolls nothing: it is written as countered (settleSpent), and an answer would cast it again
 	}
 	var err error
 	f.out.asked, err = f.s.holdSpellAttack(ctx, f.c, f.m, f.req, f.call.key, f.caster, rayCombatants(f.sp, f.targets, f.targs), f.sp, f.call.in, f.out.modes, f.strokeArmor(ctx))
@@ -881,13 +883,20 @@ func (f *castFlow) noteSpellCast(ctx context.Context) error {
 	return nil
 }
 
-// settleCountered ends a cast that a Counterspell failed: the slot and the action are spent, as casting it
-// expended them, and nothing else happens (SRD, Counterspell).
-func (f *castFlow) settleCountered(ctx context.Context) (any, error) {
+// settleSpent ends a cast that a Counterspell countered, or that failed: the slot and the action are spent, as
+// casting it expended them, and nothing else happens (SRD, Counterspell).
+func (f *castFlow) settleSpent(ctx context.Context) (any, error) {
 	made := &f.out.made
 	made.Secret = f.caster.Hidden
-	made.Reaction = &reactionEvent{Kind: string(reaction.CounterspellKind), Countered: true, Spell: f.call.spellKey, Level: int32(f.slotLevel)} //nolint:gosec // a slot level, 0 to 9
-	// A countered readied spell is spent: its slot is gone and its row fired.
+	if f.c.replay != nil && f.c.replay.countered {
+		made.Reaction = &reactionEvent{Kind: string(reaction.CounterspellKind), Countered: true, Spell: f.call.spellKey, Level: int32(f.slotLevel)} //nolint:gosec // a slot level, 0 to 9
+	} else {
+		made.Miss = f.Miss
+		if err := f.giveAway(ctx); err != nil {
+			return nil, err
+		}
+	}
+	// A readied spell that ends here is spent: its slot is gone and its row fired.
 	if err := f.spendReadied(ctx); err != nil {
 		return nil, err
 	}
@@ -896,6 +905,14 @@ func (f *castFlow) settleCountered(ctx context.Context) (any, error) {
 	}
 	f.c.characterID = &f.caster.CharacterID
 	return *made, nil
+}
+
+// giveAway ends the caster's hiding for a spell with a verbal component, by its noise (combat_hide.go).
+func (f *castFlow) giveAway(ctx context.Context) (err error) {
+	if f.sp.Verbal {
+		f.out.made.HidBefore, err = f.s.endHiding(ctx, f.c, f.caster)
+	}
+	return err
 }
 
 // concentrate makes the spell the caster's concentration, if it asks for one. A new concentration spell ends
@@ -1041,13 +1058,8 @@ func (f *castFlow) seal(ctx context.Context) error {
 			return err
 		}
 	}
-	var err error
-	// A spell with a verbal component gives a hidden caster's position away by its noise; one with only
-	// somatic or material components does not (combat_hide.go).
-	if f.sp.Verbal {
-		if made.HidBefore, err = f.s.endHiding(ctx, f.c, f.caster); err != nil {
-			return err
-		}
+	if err := f.giveAway(ctx); err != nil {
+		return err
 	}
 	if err := touch(ctx, f.c); err != nil {
 		return err

@@ -994,10 +994,12 @@ Num mapa com grade, quem conjura não lista quem a magia atinge: coloca a área,
 ### Magias de teletransporte na grade
 
 Passo Nebuloso é uma ação bônus que leva quem conjura até 9 m para um espaço livre que essa pessoa enxergue (SRD 5.1, Misty Step).
-Num mapa com grade o jogador precisa escolher o espaço na própria conjuração (o botão de conjurar fica desligado até haver um espaço, com o ponteiro ou pelo teclado), e o servidor confere antes de gastar o espaço de magia ou a ação bônus. Uma conjuração do personagem de um jogador sem espaço é recusada.
+Num mapa com grade o jogador precisa escolher o espaço na própria conjuração (o botão de conjurar fica desligado até haver um espaço, com o ponteiro ou pelo teclado), e o servidor confere na conjuração. Uma conjuração do personagem de um jogador sem espaço é recusada.
 
 - **Alcance.** Até 6 quadrados pela regra de alcance da mesa (quadrados entre os centros, arredondado para baixo). Um espaço mais longe é recusado com "Longe demais".
-- **Livre e visto.** Não dá para escolher uma parede, uma criatura ou um espaço que quem conjura não vê. O jogador só ouve "Esse espaço não está disponível", seja qual for o motivo, então a resposta nunca revela uma criatura escondida (RN-10). O mestre ouve o motivo, não é preso à visão, e pode escolher por um NPC ou por um jogador.
+- **Livre e visto.** A conjuração do jogador é recusada, sem gastar nada e com "Esse espaço não está disponível", para um espaço que quem conjura não vê, com uma parede que o jogador conhece ou com uma criatura que ele enxerga.
+- **Magia que falha.** Qualquer outra coisa no espaço, ou uma montaria que o jogador não vê sob quem conjura, faz a magia falhar: ela é conjurada, o espaço de magia e a ação bônus são gastos, uma magia com componente verbal encerra o esconderijo, e ninguém sai do lugar. A resposta e o registro dizem "A magia falhou"; só o mestre lê o motivo. O mestre que conjura não é preso à visão, é recusado com o motivo sem gastar nada, e pode escolher por um NPC ou por um jogador.
+- **Depois de uma janela de reação.** Uma conjuração que esperou uma janela é julgada de novo quando acontece: o que impedir quem conjura de chegar ao espaço nesse momento faz a magia falhar.
 - **Armadilhas.** Uma armadilha no espaço de chegada dispara para quem conjurou, como uma entrada na sua área. Desfazer anda um passo de cada vez: primeiro o disparo, depois a conjuração, que devolve quem conjurou ao lugar.
 - **Sem andar.** O teletransporte não gasta movimento e não provoca ataque de oportunidade. Ele limpa a marca de cobertura do mestre, mostra o novo espaço a quem o enxerga, e desfazer a conjuração devolve quem conjurou ao lugar.
 - **Sem espaço** o mestre pode deixá-lo de fora (e, para um NPC, costuma deixar): a conjuração só gasta o espaço de magia e a ação bônus, e o mestre move a ficha. Um combate sem mapa (RN-25) não tem espaço para escolher, e a conjuração funciona do mesmo jeito.

@@ -47,15 +47,20 @@ What the casting does depends on what the spell is:
 | Drain (Vampiric Touch) | A spell attack, as above | Each hit's damage, and the caster heals half the damage dealt (the hit's damage after the target's resistances, including what temporary HP absorb and what goes past 0, rounded down, up to the maximum) in the same transaction; the heal is its own log line, written on every hit that landed, with 0 when nothing heals, linked to the pending damage (`actionEvent.DrainOf`); its numbers go only to the master and the caster's owner, and the undo of the damage takes it back |
 | Reads HP (Sleep, Colour Spray, Power Word, Spare the Dying, Heal, False Life, Aid) | The server reads each target's HP and applies the effect at once, in the same transaction | None |
 | Revivify | See [Death and revival](death-and-revival.md) | None |
-| Teleport (Misty Step, with `destination`) | Spends the slot and the bonus action, then puts the caster on the chosen square; see below | None |
+| Teleport (Misty Step, with `destination`) | Spends the slot and the bonus action, then puts the caster on the chosen square, or fails; see below | None |
 | Zone spell (Web, Spirit Guardians, Moonbeam, Cloudkill, Grease, Entangle, Fog Cloud, Darkness, Stinking Cloud, Silence, Spike Growth, Wall of Fire, or a table spell with a zone), cast at a point on the map | Spends and logs, lays the zone, and Web puts its effect on the creatures inside; Grease and Entangle make the creatures inside save at once (prone, restrained); the zone then makes the later saves and damage ([Spell zones](spell-zones.md)) | None at the cast, except the damage of Wall of Fire to the creatures inside it; the zone's later damage is pending damage of its own |
 | The rest (Misty Step without a square, which only the master may send) | Spends and logs; the effect is the table's, and the master marks conditions afterwards | None |
 
 **A teleport on a map.** `CastSpellRequest.destination` is the square the caster lands on (`teleportReachFt` has the spells and their reach: Misty Step, 30 ft).
-`checkTeleport` runs with the other checks, before anything is spent: a square outside the grid or sent for another spell or in a combat without a map is `invalid_argument`; a square farther than the reach by `grid.RangeFt` is `TELEPORT_TOO_FAR`.
-A wall, a creature (hidden ones too) and, for a player on a map with the fog, a square the caster does not see are all `DESTINATION_UNAVAILABLE` with the same message, so the answer never says that an unseen creature stands there (RN-10); the master is held to the reach and the free square, not to sight, and is told `WALL_ON_SQUARE` or `SQUARE_OCCUPIED`.
-The cast then writes the square with no movement spent, no opportunity offer and the master's cover mark cleared, keeps where the caster stood in the event (`teleport`), and publishes the move and the fog as a move does.
-A cast held by a reaction window checks the square again when it replays, and a countered one moves nobody.
+`checkTeleport` runs with the other checks, before anything is spent: a square outside the grid or sent for another spell or in a combat without a map is `invalid_argument`.
+`squareFree` then judges the square through the one rule of `play/landing` (`landing.Judge`), which answers free, refused or fails.
+A square farther than the reach by `grid.RangeFt` is refused with `TELEPORT_TOO_FAR`.
+For a player, a square the caster does not see, a wall on the terrain the player knows (`planOn`) and a creature they see are refused with `DESTINATION_UNAVAILABLE`, nothing spent.
+A wall or a creature otherwise, or a mount the player does not see under the caster, makes the cast fail: `settleSpent`, which a countered cast also takes, spends the slot and the action and does nothing else, and a spell with a verbal component ends hiding.
+The event keeps `failed` and `failed_why`; `SpellCast` and `CombatLogSpell` give `failed` to who reads the cast and `failed_why_pt` to the master.
+The master is held to the reach and the free square, not to sight, and is refused with `WALL_ON_SQUARE` or `SQUARE_OCCUPIED`.
+A cast that succeeds writes the square with no movement spent, no opportunity offer and the master's cover mark cleared, keeps where the caster stood in the event (`teleport`), and publishes the move and the fog as a move does.
+A cast held by a reaction window is judged again when it replays, and then nothing refuses it: whatever keeps the caster off the square makes it fail. A countered one stays countered.
 The turn options tell the screen which spell teleports (`SpellTargets.teleport_range_ft`, 0 without a map).
 
 **A wall on a map.** A spell that lays a wall (Wall of Fire) takes `CastSpellRequest.wall` and `PreviewSpellAreaRequest.wall` (`SpellWall`: a straight line with a direction and the side `LEFT` or `RIGHT`, or a ring with `INNER` or `OUTER`, and `length_ft`) beside the point in `origin`; [Spell zones](spell-zones.md#wall-of-fire) has the rules.

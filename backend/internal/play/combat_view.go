@@ -156,6 +156,9 @@ func (v combatViewer) readsHitPointsOf(c playdb.Combatant) bool {
 	return v.master || v.owns(c)
 }
 
+// readsFailureCause says the viewer reads why a cast failed: the master alone.
+func (v combatViewer) readsFailureCause() bool { return v.master }
+
 // seesAtAction says the viewer reads a creature of an action as it was when the action was made: the master all of
 // them, a player one they see that the master had not hidden then. A combatant with no ID is one that is gone.
 func (v combatViewer) seesAtAction(c playdb.Combatant, hiddenAtAction bool) bool {

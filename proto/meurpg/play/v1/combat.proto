@@ -5499,10 +5499,12 @@ message CastSpellRequest {
   // token. The server checks it before anything is spent: a
   // square of the grid (otherwise `invalid_argument`), within the spell's reach
   // (30 ft, 6 squares, by the grid's own distance; otherwise `failed_precondition`
-  // with TELEPORT_TOO_FAR), free of any creature and of walls and, for a player,
-  // seen by the caster (otherwise `failed_precondition` with DESTINATION_UNAVAILABLE,
-  // which never says whether a creature the player does not see is the reason, RN-10).
-  // The master is not held to sight and gets SQUARE_OCCUPIED or WALL_ON_SQUARE. The
+  // with TELEPORT_TOO_FAR). A player's cast is refused with DESTINATION_UNAVAILABLE,
+  // nothing spent, for a square the caster does not see, with a wall the player knows
+  // or with a creature they see. Anything else on the square, or a mount the player
+  // does not see under the caster, makes the cast fail (SpellCast.failed): it is spent
+  // and the caster stays. The master is not held to sight and gets SQUARE_OCCUPIED or
+  // WALL_ON_SQUARE. The
   // teleport provokes no opportunity attack and spends no movement; the undo puts the
   // caster back. It is `invalid_argument` for any other spell, and in a combat
   // without a map.
@@ -6042,6 +6044,10 @@ message SpellCast {
   int32 sorcery_points_spent = 31;
   // The line a cast with `also_steed` says about the steed: it is a target too, or the table applies the spell to it. Empty for any other cast.
   string steed_note = 32;
+  // The cast failed: it was spent and did nothing. Everyone who gets the cast reads it.
+  bool failed = 33;
+  // Why it failed, in Portuguese. Only the master.
+  string failed_why_pt = 34;
 }
 
 // UseReactionRequest casts Escudo against a hit.
@@ -7009,6 +7015,10 @@ message CombatLogSpell {
   // The Metamagic the casting used, and the sorcery points it spent.
   repeated string metamagic_keys = 30;
   int32 sorcery_points_spent = 31;
+  // The cast failed: it was spent and did nothing. Everyone who gets the entry reads it.
+  bool failed = 32;
+  // Why it failed, in Portuguese. Only the master.
+  string failed_why_pt = 33;
 }
 
 // CombatLogSpellTarget is what a cast did to one target, in the log. Its fields

@@ -17821,10 +17821,12 @@ type CastSpellRequest struct {
 	// token. The server checks it before anything is spent: a
 	// square of the grid (otherwise `invalid_argument`), within the spell's reach
 	// (30 ft, 6 squares, by the grid's own distance; otherwise `failed_precondition`
-	// with TELEPORT_TOO_FAR), free of any creature and of walls and, for a player,
-	// seen by the caster (otherwise `failed_precondition` with DESTINATION_UNAVAILABLE,
-	// which never says whether a creature the player does not see is the reason, RN-10).
-	// The master is not held to sight and gets SQUARE_OCCUPIED or WALL_ON_SQUARE. The
+	// with TELEPORT_TOO_FAR). A player's cast is refused with DESTINATION_UNAVAILABLE,
+	// nothing spent, for a square the caster does not see, with a wall the player knows
+	// or with a creature they see. Anything else on the square, or a mount the player
+	// does not see under the caster, makes the cast fail (SpellCast.failed): it is spent
+	// and the caster stays. The master is not held to sight and gets SQUARE_OCCUPIED or
+	// WALL_ON_SQUARE. The
 	// teleport provokes no opportunity attack and spends no movement; the undo puts the
 	// caster back. It is `invalid_argument` for any other spell, and in a combat
 	// without a map.
@@ -20073,7 +20075,11 @@ type SpellCast struct {
 	MetamagicKeys      []string `protobuf:"bytes,30,rep,name=metamagic_keys,json=metamagicKeys,proto3" json:"metamagic_keys,omitempty"`
 	SorceryPointsSpent int32    `protobuf:"varint,31,opt,name=sorcery_points_spent,json=sorceryPointsSpent,proto3" json:"sorcery_points_spent,omitempty"`
 	// The line a cast with `also_steed` says about the steed: it is a target too, or the table applies the spell to it. Empty for any other cast.
-	SteedNote     string `protobuf:"bytes,32,opt,name=steed_note,json=steedNote,proto3" json:"steed_note,omitempty"`
+	SteedNote string `protobuf:"bytes,32,opt,name=steed_note,json=steedNote,proto3" json:"steed_note,omitempty"`
+	// The cast failed: it was spent and did nothing. Everyone who gets the cast reads it.
+	Failed bool `protobuf:"varint,33,opt,name=failed,proto3" json:"failed,omitempty"`
+	// Why it failed, in Portuguese. Only the master.
+	FailedWhyPt   string `protobuf:"bytes,34,opt,name=failed_why_pt,json=failedWhyPt,proto3" json:"failed_why_pt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -20202,6 +20208,20 @@ func (x *SpellCast) GetSorceryPointsSpent() int32 {
 func (x *SpellCast) GetSteedNote() string {
 	if x != nil {
 		return x.SteedNote
+	}
+	return ""
+}
+
+func (x *SpellCast) GetFailed() bool {
+	if x != nil {
+		return x.Failed
+	}
+	return false
+}
+
+func (x *SpellCast) GetFailedWhyPt() string {
+	if x != nil {
+		return x.FailedWhyPt
 	}
 	return ""
 }
@@ -24085,8 +24105,12 @@ type CombatLogSpell struct {
 	// The Metamagic the casting used, and the sorcery points it spent.
 	MetamagicKeys      []string `protobuf:"bytes,30,rep,name=metamagic_keys,json=metamagicKeys,proto3" json:"metamagic_keys,omitempty"`
 	SorceryPointsSpent int32    `protobuf:"varint,31,opt,name=sorcery_points_spent,json=sorceryPointsSpent,proto3" json:"sorcery_points_spent,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// The cast failed: it was spent and did nothing. Everyone who gets the entry reads it.
+	Failed bool `protobuf:"varint,32,opt,name=failed,proto3" json:"failed,omitempty"`
+	// Why it failed, in Portuguese. Only the master.
+	FailedWhyPt   string `protobuf:"bytes,33,opt,name=failed_why_pt,json=failedWhyPt,proto3" json:"failed_why_pt,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CombatLogSpell) Reset() {
@@ -24201,6 +24225,20 @@ func (x *CombatLogSpell) GetSorceryPointsSpent() int32 {
 		return x.SorceryPointsSpent
 	}
 	return 0
+}
+
+func (x *CombatLogSpell) GetFailed() bool {
+	if x != nil {
+		return x.Failed
+	}
+	return false
+}
+
+func (x *CombatLogSpell) GetFailedWhyPt() string {
+	if x != nil {
+		return x.FailedWhyPt
+	}
+	return ""
 }
 
 // CombatLogSpellTarget is what a cast did to one target, in the log. Its fields
@@ -32201,7 +32239,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x11inspiration_offer\x18\a \x01(\v2'.meurpg.play.v1.OutsideInspirationOfferB\x02\x18\x01R\x10inspirationOffer\x12?\n" +
 	"\vlucky_offer\x18\b \x01(\v2\x1a.meurpg.play.v1.LuckyOfferB\x02\x18\x01R\n" +
 	"luckyOffer\x12E\n" +
-	"\x0fheld_roll_offer\x18\t \x01(\v2\x1d.meurpg.play.v1.HeldRollOfferR\rheldRollOffer\"\xc6\x05\n" +
+	"\x0fheld_roll_offer\x18\t \x01(\v2\x1d.meurpg.play.v1.HeldRollOfferR\rheldRollOffer\"\x82\x06\n" +
 	"\tSpellCast\x12\x17\n" +
 	"\acast_id\x18\x01 \x01(\tR\x06castId\x12\x1b\n" +
 	"\tspell_key\x18\x02 \x01(\tR\bspellKey\x12-\n" +
@@ -32219,7 +32257,9 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x0emetamagic_keys\x18\x1e \x03(\tR\rmetamagicKeys\x120\n" +
 	"\x14sorcery_points_spent\x18\x1f \x01(\x05R\x12sorceryPointsSpent\x12\x1d\n" +
 	"\n" +
-	"steed_note\x18  \x01(\tR\tsteedNoteB\x13\n" +
+	"steed_note\x18  \x01(\tR\tsteedNote\x12\x16\n" +
+	"\x06failed\x18! \x01(\bR\x06failed\x12\"\n" +
+	"\rfailed_why_pt\x18\" \x01(\tR\vfailedWhyPtB\x13\n" +
 	"\x11_effect_threshold\"\xdc\x01\n" +
 	"\x12UseReactionRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
@@ -32575,7 +32615,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\bmodifier\x18\a \x01(\x05R\bmodifier\"3\n" +
 	"\rCombatLogDoor\x12\x10\n" +
 	"\x03col\x18\x01 \x01(\x05R\x03col\x12\x10\n" +
-	"\x03row\x18\x02 \x01(\x05R\x03row\"\x9a\x05\n" +
+	"\x03row\x18\x02 \x01(\x05R\x03row\"\xd6\x05\n" +
 	"\x0eCombatLogSpell\x12-\n" +
 	"\x04slot\x18\x01 \x01(\v2\x19.meurpg.play.v1.SpellSlotR\x04slot\x12>\n" +
 	"\atargets\x18\x02 \x03(\v2$.meurpg.play.v1.CombatLogSpellTargetR\atargets\x12$\n" +
@@ -32590,7 +32630,9 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x13revived_death_round\x18\n" +
 	" \x01(\x05H\x01R\x11revivedDeathRound\x88\x01\x01\x12%\n" +
 	"\x0emetamagic_keys\x18\x1e \x03(\tR\rmetamagicKeys\x120\n" +
-	"\x14sorcery_points_spent\x18\x1f \x01(\x05R\x12sorceryPointsSpentB\x13\n" +
+	"\x14sorcery_points_spent\x18\x1f \x01(\x05R\x12sorceryPointsSpent\x12\x16\n" +
+	"\x06failed\x18  \x01(\bR\x06failed\x12\"\n" +
+	"\rfailed_why_pt\x18! \x01(\tR\vfailedWhyPtB\x13\n" +
 	"\x11_effect_thresholdB\x16\n" +
 	"\x14_revived_death_round\"\x9e\x06\n" +
 	"\x14CombatLogSpellTarget\x12\x1b\n" +

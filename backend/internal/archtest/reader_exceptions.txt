@@ -311,7 +311,7 @@ internal/play/combat_take_action.go (*Service).secondWind flag 1
 internal/play/combat_take_action.go (*takeActionFlow).disabledError flag 2
 internal/play/combat_take_action.go (*takeActionFlow).flurry flag 1
 internal/play/combat_teleport.go (*castFlow).requireDestination flag 1
-internal/play/combat_teleport.go (*castFlow).squareFree flag 3
+internal/play/combat_teleport.go (*castFlow).squareFree flag 1
 internal/play/combat_theatre.go (*Service).mustBeFreeToMove flag 1
 internal/play/combat_theatre.go (*Service).offerParties mint 1
 internal/play/combat_traps.go (trapView).attackProto flag 2
@@ -336,6 +336,7 @@ internal/play/combat_view.go (combatViewer).extraDice flag 1 # permanent: a comb
 internal/play/combat_view.go (combatViewer).hiddenFrom flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).hidesSource flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).owns flag 1 # permanent: a combatViewer question
+internal/play/combat_view.go (combatViewer).readsFailureCause flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).readsHitPointsOf flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).readsInstantDeath flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).readsKnownWalls flag 1 # permanent: a combatViewer question

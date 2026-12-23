@@ -382,6 +382,7 @@ var playSubpackages = map[string][]string{
 	"aid":         {}, // the arithmetic of Aid's bonus to the hit point maximum: what a new Aid raises, what an ending one takes back
 	"copies":      {}, // the labels of the copies of a creature in a combat: "Goblin 1", "Goblin 2", the longest label
 	"tvstage":     {}, // what the table screen shows: the screen of the mirror order or of the pin, whether a map may go to the TV and the items of the master's panel
+	"landing":     {}, // the square a teleport puts its caster on: what refuses it, what makes the cast fail and the sentence of the cause
 	"wall":        {}, // a wall (Wall of Fire) over plain values: the line or ring a caster lays, its geometry and the reading of a request's or a row's wall
 	"heldmsg":     {}, // the messages of a held action: what its kept request says, the response of its answer
 	"vitalsdiff":  {}, // what a change of a character's vitals asks and ends, and the payload of a correction's event

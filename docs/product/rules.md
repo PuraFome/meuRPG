@@ -994,10 +994,12 @@ On a map with a grid the caster does not list who an area spell touches: they pl
 ### Teleport spells on the grid
 
 Misty Step is a bonus action that takes the caster up to 30 ft to a free space the caster can see (SRD 5.1, Misty Step).
-On a map with a grid the player must pick the square in the cast itself (the cast button stays off until a square is picked, by pointer or by keyboard), and the server checks it before the slot or the bonus action is spent. A cast from a player's character without a square is refused.
+On a map with a grid the player must pick the square in the cast itself (the cast button stays off until a square is picked, by pointer or by keyboard), and the server checks it in the cast. A cast from a player's character without a square is refused.
 
 - **Reach.** Up to 6 squares by the table's range rule (squares between centres, rounded down). A farther square is refused with "Longe demais".
-- **Free and seen.** A wall, a creature or a square the caster does not see cannot be picked. A player is told only "Esse espaço não está disponível", whatever the reason, so the answer never reveals a hidden creature (RN-10). The master is told which, and is not held to sight, and may pick for an NPC or for a player.
+- **Free and seen.** A player's cast is refused, with nothing spent and "Esse espaço não está disponível", for a square the caster does not see, with a wall the player knows or with a creature they see.
+- **A cast that fails.** Anything else on the square, or a mount the player does not see under the caster, makes the cast fail: it is made, the slot and the bonus action are spent, a spell with a verbal component ends hiding, and nobody moves. The answer and the log say "A magia falhou"; only the master reads why. The master casting is not held to sight, is refused with the cause and nothing spent, and may pick for an NPC or for a player.
+- **After a reaction window.** A cast that waited for one is judged again when it takes place: whatever keeps the caster off the square then makes it fail.
 - **Traps.** A trap on the landing square fires for the caster, as a move into its area does. Undoing goes one step at a time: the firing first, then the cast, which puts the caster back.
 - **No walking.** The teleport spends no movement and provokes no opportunity attack. It clears the master's cover mark, shows the new square to the players who see it, and undoing the cast puts the caster back.
 - **Without a square** the master may leave it out (and for an NPC caster usually does): the cast only spends the slot and the bonus action, and the master moves the token. A combat without a map (RN-25) has no square to pick, and the cast works the same way.
