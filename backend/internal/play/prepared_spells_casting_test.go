@@ -1,6 +1,7 @@
 package play
 
 import (
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -117,7 +118,7 @@ func TestACastingUnderWayIsRefusedWhenItsClassIsGone(t *testing.T) {
 			t.Parallel()
 			a := newCastingParty(t)
 			id := a.startLong(t, tc.spell, tc.slot, tc.ritual)
-			a.editBrisa(t, func(s *charactersv1.FullSheet) {
+			a.bri = a.editSheet(t, a.bri, func(s *charactersv1.FullSheet) {
 				s.Classes = []*charactersv1.ClassLevel{classLevel("class:fighter", 3, "")}
 				s.CantripKeys, s.PreparedSpellKeys = nil, nil
 			})
@@ -127,10 +128,10 @@ func TestACastingUnderWayIsRefusedWhenItsClassIsGone(t *testing.T) {
 	}
 }
 
-// editBrisa has the master save Brisa's sheet after edit.
-func (a *armed) editBrisa(t *testing.T, edit func(*charactersv1.FullSheet)) {
+// editSheet has the master save the character's sheet after edit, and returns the saved character.
+func (a *armed) editSheet(t *testing.T, who *charactersv1.Character, edit func(*charactersv1.FullSheet)) *charactersv1.Character {
 	t.Helper()
-	got, err := a.master.characters.GetCharacter(t.Context(), connect.NewRequest(&charactersv1.GetCharacterRequest{CampaignId: a.campaignID, CharacterId: a.bri.GetId()}))
+	got, err := a.master.characters.GetCharacter(t.Context(), connect.NewRequest(&charactersv1.GetCharacterRequest{CampaignId: a.campaignID, CharacterId: who.GetId()}))
 	if err != nil {
 		t.Fatalf("GetCharacter() error = %v", err)
 	}
@@ -142,9 +143,9 @@ func (a *armed) editBrisa(t *testing.T, edit func(*charactersv1.FullSheet)) {
 		Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: sheet}},
 	}))
 	if err != nil {
-		t.Fatalf("UpdateCharacter(Brisa) error = %v", err)
+		t.Fatalf("UpdateCharacter(%s) error = %v", c.GetName(), err)
 	}
-	a.bri = res.Msg.GetCharacter()
+	return res.Msg.GetCharacter()
 }
 
 // tableSpellKey creates the table's spell and returns its key.
@@ -176,7 +177,7 @@ func TestARitualUnderWayDoesNotFinishThroughAGrantAfterTheListChanged(t *testing
 	if err != nil {
 		t.Fatalf("CreateTableEntry(feat) error = %v", err)
 	}
-	a.editBrisa(t, func(s *charactersv1.FullSheet) {
+	a.bri = a.editSheet(t, a.bri, func(s *charactersv1.FullSheet) {
 		s.PreparedSpellKeys = append(s.PreparedSpellKeys, key)
 		s.FeatKeys = []string{feat.Msg.GetEntry().GetKey()}
 	})
@@ -189,21 +190,24 @@ func TestARitualUnderWayDoesNotFinishThroughAGrantAfterTheListChanged(t *testing
 	}
 }
 
-// A cleric's table ritual that summons finishes too: the summon reads the sheet again.
-func TestASummoningRitualUnderWayFinishesAfterTheSpellIsTakenOut(t *testing.T) {
+// A ritual from the grimoire finishes too when the master takes the spell out of it meanwhile, and the summon, which
+// reads the sheet again, brings the familiar.
+func TestAFamiliarRitualUnderWayFinishesAfterTheMasterTakesItFromTheGrimoire(t *testing.T) {
 	t.Parallel()
 	a := newCastingParty(t)
-	call := tableSpell("Chamado do Rito", 1, "class:cleric", rulesv1.SpellRangeKind_SPELL_RANGE_KIND_SELF, tableTarget(rulesv1.TableSpellTargetKind_TABLE_SPELL_TARGET_KIND_SELF))
-	call.Ritual = true
-	call.Summon = &rulesv1.TableSummon{CreatureKeys: []string{"monster:wolf"}, Count: "1", TurnMode: rulesv1.TableSummonTurnMode_TABLE_SUMMON_TURN_MODE_OWN_INITIATIVE}
-	key := a.tableSpellKey(t, call)
-	a.editBrisa(t, func(s *charactersv1.FullSheet) { s.PreparedSpellKeys = append(s.PreparedSpellKeys, key) })
-	id := a.mustCastOut(t, a.bia, a.bri, key, nil, true, nil).GetCast().GetId()
-	a.takeOut(t, a.bri.GetId(), key)
-	done, err := a.finish(t, a.master, id, func(r *playv1.ConfirmCastTimePassedRequest) {
-		r.Summon = &playv1.SummonChoice{CreatureKeys: []string{"monster:wolf"}}
+	a.pens = a.editSheet(t, a.pens, func(s *charactersv1.FullSheet) { s.KnownSpellKeys = append(s.KnownSpellKeys, findFamiliar) })
+	id := a.mustCastOut(t, a.ana, a.pens, findFamiliar, nil, true, nil).GetCast().GetId()
+	a.pens = a.editSheet(t, a.pens, func(s *charactersv1.FullSheet) {
+		s.KnownSpellKeys = slices.DeleteFunc(s.KnownSpellKeys, func(k string) bool { return k == findFamiliar })
 	})
-	if err != nil || done.GetCast().GetStatus() == playv1.OutsideCastStatus_OUTSIDE_CAST_STATUS_CASTING {
-		t.Fatalf("finish = %v, %v; want the ritual over", done.GetCast(), err)
+	done, err := a.finish(t, a.master, id, func(r *playv1.ConfirmCastTimePassedRequest) {
+		r.Summon = &playv1.SummonChoice{CreatureKeys: []string{"monster:owl"}}
+	})
+	if err != nil {
+		t.Fatalf("ConfirmCastTimePassed() error = %v", err)
+	}
+	made := a.mustCreatures(t, a.master, a.pens)
+	if done.GetCast().GetStatus() == playv1.OutsideCastStatus_OUTSIDE_CAST_STATUS_CASTING || len(made) != 1 || made[0].GetMonsterKey() != "monster:owl" {
+		t.Errorf("status %v, creatures %v; want the ritual over and the owl", done.GetCast().GetStatus(), made)
 	}
 }
