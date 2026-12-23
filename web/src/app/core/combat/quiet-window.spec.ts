@@ -32,7 +32,10 @@ function resistance(id: string, holdsNothing: boolean, offers = ['Draco']) {
   } as never);
 }
 
-const combatants = [combatant({ id: 'pen', label: 'Pensantus', kind: CombatantKind.PLAYER })];
+const combatants = [
+  combatant({ id: 'pen', label: 'Pensantus', kind: CombatantKind.PLAYER }),
+  combatant({ id: 'ogr', label: 'Ogro' }),
+];
 const quiet = resistance('quiet', true);
 const combat = (...windows: ReturnType<typeof resistance>[]) =>
   encounter({ combatants, reactionWindows: windows } as never);
@@ -61,6 +64,29 @@ describe('a window that holds nothing', () => {
     expect(queue.items.map((i) => [i.card.id, i.badge, i.waiting])).toEqual([
       ['held', 'Agora', ''],
       ['quiet', 'Agora', ''],
+    ]);
+  });
+
+  it.each([
+    ['a concentration save', ReactionKind.CONCENTRATION_SAVE, { case: undefined }, ''],
+    ['the save of an effect', ReactionKind.EFFECT_SAVE, { case: 'effectSave', value: {} }, ''],
+    ['the save of a zone', ReactionKind.EFFECT_SAVE, { case: 'effectSave', value: {} }, 'zone'],
+  ])('takes %s that holds nothing out of the count and the order', (_, kind, prompt, zoneId) => {
+    const other = reactionWindow({
+      id: 'other',
+      kind,
+      holdsNothing: true,
+      answerNow: true,
+      reactorId: 'ogr',
+      trigger: { actorId: 'pen', actorLabel: 'Pensantus', actionNamePt: '' } as never,
+      prompt: prompt.case ? ({ case: prompt.case, value: { zoneId } } as never) : prompt,
+    } as never);
+    const e = combat(other, resistance('held', false, ['Ignis']));
+    const queue = masterQueue(e);
+    expect(queue.count).toBe(1);
+    expect(queue.items.map((i) => [i.card.id, i.badge, i.waiting])).toEqual([
+      ['held', 'Agora', ''],
+      ['other', 'Agora', ''],
     ]);
   });
 

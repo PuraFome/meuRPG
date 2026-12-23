@@ -1,4 +1,4 @@
-import { type Encounter } from '../../../gen/meurpg/play/v1/combat_pb';
+import { type Encounter, type ReactionWindow } from '../../../gen/meurpg/play/v1/combat_pb';
 import { legendaryCards, type LegendaryCard, windowsAbove } from './legendary-card';
 import { type ReactionCard, reactionCards } from './reaction-master';
 import { cameToMaster, holdingWindows } from './reactions';
@@ -46,21 +46,27 @@ function waitingNote(position: number): string {
   return position <= 0 ? '' : `Depois ${windowsAbove(position)}.`;
 }
 
-/** Whether the card is the one to answer now: its window (or a row's) has `answerNow`. */
-function answersNow(c: ReactionCard): boolean {
+/** The windows a card answers: its rows', or its own. */
+function cardWindows(c: ReactionCard): readonly ReactionWindow[] {
   switch (c.type) {
     case 'queue':
-      return c.rows.some((r) => r.window.answerNow);
+      return c.rows.map((r) => r.window);
     case 'single':
     case 'unanswered':
-      return c.row.window.answerNow;
+      return [c.row.window];
     default:
-      return c.window.answerNow;
+      return [c.window];
   }
 }
 
+/** Whether the card is the one to answer now: one of its windows has `answerNow`. */
+function answersNow(c: ReactionCard): boolean {
+  return cardWindows(c).some((w) => w.answerNow);
+}
+
+/** Whether none of the card's windows holds the combat (`holdsNothing`), whatever the card's kind. */
 function holdsNothing(c: ReactionCard): boolean {
-  return c.type === 'legendaryResistance' && c.window.holdsNothing;
+  return cardWindows(c).every((w) => w.holdsNothing);
 }
 
 /** The master's queue of the combat. */
