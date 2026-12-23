@@ -1458,6 +1458,7 @@ func TestMR037_RenamingACreatureRenamesItsCombatantAndFriendlyFireIsNotAHighligh
 		t.Error("the combatant must take the creature's new name")
 	}
 	// Toren hits Sálvia's wolf with a critical: friendly fire, nobody's highlight.
+	a.standBeside(t, e, "Toren", "Sombra")
 	hit, err := a.attackAs(t, a.master, e, "Toren", "equipment:battleaxe", "Sombra", d20(20), true)
 	if err != nil {
 		t.Fatalf("RollAttack() error = %v", err)
@@ -1470,6 +1471,20 @@ func TestMR037_RenamingACreatureRenamesItsCombatantAndFriendlyFireIsNotAHighligh
 	if err != nil || len(h.GetCategories()) != 0 {
 		t.Errorf("highlights = %v, %v, want none: friendly fire counts nowhere", h, err)
 	}
+}
+
+// standBeside moves the combatant, as the master, to a free square that touches the other's.
+func (a *armed) standBeside(t *testing.T, e *playv1.Encounter, label, other string) {
+	t.Helper()
+	at := byLabel(t, a.get(t, a.master), other)
+	for _, d := range [][2]int32{{-1, 0}, {0, -1}, {-1, -1}, {-1, 1}, {1, -1}} {
+		if _, err := a.master.combat.MoveCombatant(t.Context(), connect.NewRequest(&playv1.MoveCombatantRequest{
+			CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, label), IdempotencyKey: newKey(), Col: at.GetCol() + d[0], Row: at.GetRow() + d[1],
+		})); err == nil {
+			return
+		}
+	}
+	t.Fatalf("no free square beside %s", other)
 }
 
 // wolfFight starts the cave fight with Toren's wolf "Presa" (the master's gift,
