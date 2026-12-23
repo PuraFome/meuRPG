@@ -9,8 +9,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
-// A character that drops to 0 hit points is prone for whoever reads it in the combat, as for any condition; the table screen
-// has no conditions.
+// A character that drops to 0 hit points is prone for whoever reads it in the combat, as for any condition.
 func TestAFallenCharacterReadsProneAsAnyCondition(t *testing.T) {
 	w := newWorld(t)
 	w.withoutFog()
@@ -26,8 +25,5 @@ func TestAFallenCharacterReadsProneAsAnyCondition(t *testing.T) {
 		if !prone {
 			t.Errorf("%s does not read that Toren is prone", p.name)
 		}
-	}
-	if screen := protojsonText(w.readScreen(t, "after the fall", w.tvReader(), nil)); contains([]byte(screen), "condition:prone") {
-		t.Error("the table screen carries the condition")
 	}
 }

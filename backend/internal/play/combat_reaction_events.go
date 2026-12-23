@@ -67,6 +67,9 @@ type reactionEvent struct {
 	Stopped      bool   `json:"stopped,omitempty"`
 	// Bonus is what a Parry added to the armor class (AC is the armor class it was added to, Before the total).
 	Bonus int32 `json:"bonus,omitempty"`
+	// Apart marks a rider's fall written outside a combat's write (the sheet, a trap settled outside the combat): it is part
+	// of no action, so it closes no undo chain.
+	Apart bool `json:"apart,omitempty"`
 	// Auto says the server parried on its own, with no window (combat_parry_auto.go).
 	Auto  bool `json:"auto,omitempty"`
 	Magic bool `json:"magic,omitempty"`

@@ -239,6 +239,7 @@ func TestZeroHPAHeldEffectSaveStandsForACharacterAtZero(t *testing.T) {
 func TestZeroHPAHeldMountSaveStandsForACharacterAtZero(t *testing.T) {
 	t.Parallel()
 	c := riddenCave(t)
+	c.setConditions(t, c.get(t, c.master), "Toren", proneC) // prone already, so the drop to 0 below leaves him on the mount
 	c.askSave(t, "Toren", causePushed)
 	c.execSQL(t, `UPDATE combatants SET inspiration_sides = 6, inspiration_expires_round = 100 WHERE id = $1`, c.id(t, "Toren"))
 	c.h.roller.queue(7)

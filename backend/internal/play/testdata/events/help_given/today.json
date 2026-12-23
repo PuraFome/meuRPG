@@ -1337,6 +1337,7 @@
     "resource": "x",
     "stopped": true,
     "bonus": 1,
+    "apart": true,
     "auto": true,
     "magic": true,
     "save_d20": 1,

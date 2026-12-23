@@ -115,6 +115,10 @@ func TestAHealedCharacterStaysProneAndStandsUpForHalfItsSpeed(t *testing.T) {
 	e = r.passTo(t, e, "Brisa")
 	r.h.roller.queue(4)
 	r.mustCast(t, r.bia, e, "Brisa", healingWord, slotOfLevel(1), r.at(t, "Toren"), noCastRoll)
+	r.mustDamage(t, r.bia, e, r.firstPending(t), inAppDamage) // the heal lands when its die is rolled
+	if got := r.vitals(t, r.toren).GetHitPointsCurrent(); got == 0 {
+		t.Fatal("Healing Word left Toren at 0 hit points")
+	}
 	r.wantProne(t, "Toren", true)
 	e = r.passTo(t, e, "Toren")
 	if got := byLabel(t, r.get(t, r.caio), "Toren").GetStandUpCostDft(); got != 150 {
@@ -273,9 +277,12 @@ func TestACreatureWakesProneWhenTheEffectEnds(t *testing.T) {
 	r.wantProne(t, "Goblin", true)
 }
 
-func TestACharacterAddedToARunningCombatAtZeroIsProne(t *testing.T) {
+// A character the master adds back while the combat is set up is the second road into a combat (a running one takes no player's
+// character).
+func TestACharacterAddedInSetupAtZeroIsProne(t *testing.T) {
 	t.Parallel()
-	r, e := newFallRig(t)
+	r := newTrapRigOn(t, newCave(t))
+	e := r.start(t, plan{npcs: []*playv1.Participant{{CharacterId: r.goblin.GetId()}}, npcRolls: []int{1}, setup: true})
 	if _, err := r.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
 		CampaignId: r.campaignID, EncounterId: e.GetId(), CombatantId: r.id(t, "Toren"), IdempotencyKey: newKey(),
 	})); err != nil {
@@ -354,4 +361,79 @@ func TestUndoOfTheFallsPutsTheCombatBack(t *testing.T) {
 			a.wantProne(t, "Capitão Goblin", true)
 		})
 	})
+}
+
+// A trap fired before the combat, its damage settled while the combat runs, is no write of the combat and drops all the same.
+func TestATrapDamageSettledFromOutsideTheCombatMakesTheCharacterProne(t *testing.T) {
+	t.Parallel()
+	r := newTrapRigOn(t, newCave(t))
+	p := r.trap(t, "Poço", 14, 9, manualTrap, pit("2d6"))
+	r.place(t, r.toren.GetId(), 14, 9)
+	r.correct(t, r.toren, hpIs(1))
+	if _, err := r.fireByHand(t, p, r.toren.GetId()); err != nil {
+		t.Fatalf("FireTrap() error = %v", err)
+	}
+	r.fallFight(t)
+	r.wantProne(t, "Toren", false)
+	r.applyOnlyTrapDamage(t, new(int32(5)))
+	r.wantProne(t, "Toren", true)
+}
+
+// The wolf has 11 hit points: what a blow carries over to the druid decides whether she falls.
+func TestABeastFormFallsOnlyWithTheDruid(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name       string
+		own, taken int32
+		prone      bool
+	}{
+		{"the damage carries her to 0", 1, 30, true},
+		{"she keeps hit points of her own", 10, 12, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			s, e := formWolfFight(t, 0)
+			s.correct(t, s.bri, hpIs(tt.own))
+			s.strikeSalvia(t, e, tt.taken)
+			if v := s.vitals(t, s.bri); v.GetWildShape() != nil || (v.GetHitPointsCurrent() == 0) != tt.prone {
+				t.Fatalf("after %d damage: form %v, %d hit points", tt.taken, v.GetWildShape(), v.GetHitPointsCurrent())
+			}
+			s.wantProne(t, "Sálvia", tt.prone)
+		})
+	}
+}
+
+// Undoing the heal leaves Prone, and undoing the blow that dropped him takes it off. Brisa drops Toren herself, so that no turn
+// ends between the blow and the heal.
+func TestUndoOfAHealAndThenOfTheBlowTakesProneOff(t *testing.T) {
+	t.Parallel()
+	r, e := newFallRig(t)
+	r.correct(t, r.toren, hpIs(1))
+	e = r.passTo(t, e, "Brisa")
+	r.h.roller.queue(1, 3)
+	r.mustCast(t, r.bia, e, "Brisa", sacredFlame, nil, r.at(t, "Toren"), noCastRoll)
+	id := r.firstPending(t)
+	r.mustDamage(t, r.bia, e, id, inAppDamage)
+	if _, err := r.armed.settle(t, r.master, e, id, true); err != nil {
+		t.Fatalf("apply the flame: %v", err)
+	}
+	r.wantProne(t, "Toren", true)
+	r.h.roller.queue(4)
+	r.mustCast(t, r.bia, e, "Brisa", healingWord, slotOfLevel(1), r.at(t, "Toren"), noCastRoll)
+	r.mustDamage(t, r.bia, e, r.firstPending(t), inAppDamage)
+	for range 8 {
+		if r.vitals(t, r.toren).GetHitPointsCurrent() == 1 {
+			break
+		}
+		if err := r.undo(t, r.master, e, lastUndoable(t, r.armed)); err != nil {
+			t.Fatalf("UndoLastAction() error = %v", err)
+		}
+		if r.vitals(t, r.toren).GetHitPointsCurrent() == 0 {
+			r.wantProne(t, "Toren", true)
+		}
+	}
+	if got := r.vitals(t, r.toren).GetHitPointsCurrent(); got != 1 {
+		t.Fatalf("Toren has %d hit points after the undos, want 1", got)
+	}
+	r.wantProne(t, "Toren", false)
 }

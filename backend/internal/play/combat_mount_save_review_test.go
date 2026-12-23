@@ -22,7 +22,7 @@ import (
 func TestMountedCombat_ADyingRiderIsThrownWithNoPrompt(t *testing.T) {
 	t.Parallel()
 	c := riddenCave(t)
-	c.downToren(t)
+	c.downRider(t) // prone already, so the drop left him on the mount
 	c.askSave(t, "Toren", causePushed)
 	if got := c.mountSaveOf(t, c.master); got != nil || len(c.openSaveWindows(t)) != 0 {
 		t.Errorf("the master reads the save %v, want none: a rider at 0 hit points is thrown with no question", got)
@@ -260,7 +260,7 @@ func TestMountedCombat_ThePushThatThrewADyingRiderCannotBeUndone(t *testing.T) {
 	t.Parallel()
 	c := newAreaCave(t)
 	c.mountedWave(t)
-	c.downToren(t)
+	c.downRider(t) // prone already, so the drop left him on the mount
 	c.wave(t)
 	if got := c.saveRowOf(t, "Toren"); !got.Prone || got.MountedOnID != "" {
 		t.Fatalf("the rider after the push = %+v, want thrown", got)
