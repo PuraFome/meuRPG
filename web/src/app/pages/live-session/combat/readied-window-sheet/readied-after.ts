@@ -229,6 +229,8 @@ export class ReadiedAfter {
   private takeBack(): void {
     this.useHeld.set(false);
     this.question.ask(null);
+    // The question it was refused on is gone with the roll: its error would come back over the next send.
+    this.question.error.set('');
     this.askedTarget = '';
     // The window is a question again: the leave the wait gave to close the sheet goes with it.
     this.h.sheet.restoreDismiss();
