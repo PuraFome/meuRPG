@@ -72,6 +72,7 @@ A table feature has effects of these types only; anything else is `forbidden_eff
 | `breathes_water` | The character breathes underwater (`Derived.BreathesWater`). No field of its own: a stray one is refused, `when` and `text_pt` are allowed. |
 | `granted_spell` | See [Granted spells](#granted-spells). |
 | `extra_damage` | See [Extra damage](#extra-damage). May carry `while`. |
+| `hit_rider` | See [Hit rider](#hit-rider). May carry `while`. |
 | `power_attack` | See [Power attack](#power-attack). |
 | `choice` | Picks among SRD options (a key the SRD has) or, for kind `feature`, among the option list of a table feature. Kinds: `skill`, `expertise`, `cantrip`, `spell`, `language`, `tool`, `feature`, `feat`, and, in a feat only, `ability` and `damage_type` (see [Feat options and picks](#feat-options-and-picks)). A `feature` choice never asks for more than the options it lists. A `tool` choice with no `from` and no `filter` offers every catalog proficiency of the kinds `tool` and `other` (vehicles and kits), never a weapon (a daily choice does not: see the row above). A `tool` choice may carry `filter.proficiency_kinds` (`weapon`, `tool`, `other`, each once, at most 3) in place of `from`, and offers every catalog proficiency of those kinds, computed at read time; its `from` may name proficiencies of those kinds too, and a write, an import or a package that names a key of another kind there is refused (at `.from`, `bad_value`; a package reports an invalid entry), while an entry stored with one loads: the pool leaves the key out and the master reads an issue on the entry (`loaded_with_issues`). A `feature` choice may carry `from_feature`, the key of a class or subclass feature with options (never an option, itself, the invocations or a feature that offers another's options), and offers that feature's options; at read time the pool of that choice leaves out the options of an entry the table switched off (for a player; the master reads them) or archived (for everyone) unless the sheet holds the entry, and asks for no more than it lists; a sheet that already holds such a pick keeps it, and a new pick naming one is refused as an unknown key. `filter` and `from_feature` are refused together with `from`, `set` and each other. |
 | `choice` (skill, expertise or tool) `from` | A choice's `from` is enforced per effect: each effect is a source with its own count and list, and an empty list allows any key. See [Sources of skill, expertise and tool picks](#sources-of-skill-expertise-and-tool-picks). |
@@ -299,8 +300,8 @@ On a hit with a line other than its `line`, the part is listed off with "Só val
 
 ### One attack line
 
-`line` (`extra_damage` and `weapon_rule`; `rules/line.go`) is the one attack line the effect goes with.
-It holds together with `weapon`: both must choose the line.
+`line` (`extra_damage`, `weapon_rule` and `hit_rider`; `rules/line.go`) is the one attack line the effect goes with.
+On `extra_damage` and `weapon_rule` it holds together with `weapon`: both must choose the line.
 The value is one of:
 
 - the `attack_name` of a `pseudo_weapon` or `natural_attack` of the same entry, ignoring case and accents;
@@ -311,6 +312,25 @@ The content resolves a name to the line's key when it is built.
 It is refused at `.line` when it names nothing the entry has (`dangling_reference`), a line of another entry included.
 A name that two lines of the entry share is ambiguous (`bad_value`).
 An option of the set `table_feature` is of the same entry as the class that offers it, so it names that class's lines and the class names the option's.
+
+### Hit rider
+
+`hit_rider` (menu name "Empurrar ou puxar ao acertar"; `rules/hitrider.go`) is a push or a pull that a hit offers.
+Its fields are:
+
+- `forced_move`: `push` (away from the attacker) or `pull` (toward it), required;
+- `forced_move_ft`: 5 to 60 ft, in steps of 5, required;
+- `frequency`: `once_per_turn` (default) or `each_hit`;
+- `save_ability`: optional, the ability of the target's saving throw;
+- `ability`: the ability of the DC (8 + proficiency bonus + modifier), required with `save_ability` and refused without it;
+- `line`: a [line](#one-attack-line), or the key of a spell with an attack roll (a spell without one is refused at `.line`); empty is every hit with a weapon or an unarmed strike, a cantrip made with a weapon included;
+- `while`, `when` and `text_pt`.
+
+A wrong or missing value is refused at its field.
+A feature may have more than one: the first has the feature's key and the next ones `<key>#2`, `#3`, each with its own frequency.
+`Derive` fills `Derived.HitRiders`; they reach play as `link.Traits.HitRiders`, and `HitRider.OfferedBy` says which hit offers each.
+The combat does not offer them.
+Repelling Blast (SRD) is one: `spell:eldritch-blast`, push, 10 ft, each hit.
 
 ### Power attack
 
@@ -580,7 +600,7 @@ Mage Armor's armor class (`MageArmorAC`), worked out outside the combat, counts 
 A `duration_rounds` formula that fails when it runs leaves the state listed with no duration, so it lasts until it ends, and records an issue that says so.
 The state stays listed because one that is on must stay on the sheet to be ended.
 
-**The gate.** `while` is on `resistance`, `roll_mode`, `extra_damage`, `weapon_rule` and `pseudo_weapon` (`natural_attack` and `flag` take `when` only) (`gatedEffectTypes` in `rules/gate.go`), and `when` of any type may read `active("name")`, a Bool that is true while the state of that name in the same entry is on.
+**The gate.** `while` is on `resistance`, `roll_mode`, `extra_damage`, `weapon_rule`, `pseudo_weapon` and `hit_rider` (`natural_attack` and `flag` take `when` only) (`gatedEffectTypes` in `rules/gate.go`), and `when` of any type may read `active("name")`, a Bool that is true while the state of that name in the same entry is on.
 A name belongs to the entry of the effect, as a resource name does: `.while` and `active("x")` name a `state` effect of the same class, subclass, race, subrace, background or feat (refused `bad_reference`).
 `active()` is refused in a formula that is not a condition (`bad_formula`).
 A gated effect whose state is off does nothing and is not listed (a resistance is listed only while its state is on).
