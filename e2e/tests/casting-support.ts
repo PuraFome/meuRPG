@@ -104,8 +104,8 @@ export async function tableForRays(master: Page, player: Page, name: string): Pr
   return table;
 }
 
-/** Opens "Conjurar Raio Ardente" from the player's turn and gives two rays to Goblin 1 and one to Goblin 2. */
-export async function shareRays(player: Page): Promise<Locator> {
+/** Opens "Conjurar Raio Ardente" from the player's turn and gives two rays to Goblin 1 and one to Goblin 2, whatever the roll step then draws. */
+export async function openRays(player: Page): Promise<Locator> {
   await openActionTab(player, 'Magias');
   await player.getByRole('button', { name: 'Conjurar Raio Ardente' }).click();
   const sheet = player.getByRole('dialog', { name: 'Conjurar Raio Ardente' });
@@ -114,6 +114,12 @@ export async function shareRays(player: Page): Promise<Locator> {
   await give('Goblin 1').click();
   await give('Goblin 1').click();
   await give('Goblin 2').click();
+  return sheet;
+}
+
+/** `openRays`, then waits for the row of each ray's d20. */
+export async function shareRays(player: Page): Promise<Locator> {
+  const sheet = await openRays(player);
   await expect(sheet.getByRole('list', { name: 'O d20 de cada raio' }).getByRole('listitem')).toHaveCount(3);
   return sheet;
 }
