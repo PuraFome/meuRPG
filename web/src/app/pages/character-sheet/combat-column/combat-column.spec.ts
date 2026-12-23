@@ -289,16 +289,14 @@ describe('CombatColumn spells a subclass always prepares', () => {
       preparedSpellsCounted: counted,
       spellcasting: [caster],
     } as unknown as Partial<FullSheetVm>);
-  const summary = (el: HTMLElement) =>
-    Array.from(el.querySelectorAll('.spells__limits'))
-      .map((p) => p.textContent!.trim())
-      .find((t) => t.includes('preparad') && !t.startsWith('Até'));
+  const text = (el: Element | null) => el?.textContent!.replace(/\s+/g, ' ').trim();
+  const count = (el: HTMLElement) => text(el.querySelector('.att-head strong'));
+  const rest = (el: HTMLElement) => text(el.querySelector('.att-rest'));
 
   it('counts from the server and names the circle', () => {
     const el = column([...picked, ...['e', 'f', 'g', 'h'].map((k) => circle(k))], 4);
-    expect(summary(el)).toBe(
-      '4 de 8 preparadas. Mais 4 sempre preparadas, do Círculo da Terra, fora do limite.',
-    );
+    expect(count(el)).toBe('4 de 8 preparadas');
+    expect(rest(el)).toBe('Mais 4 sempre preparadas, do Círculo da Terra, fora do limite.');
   });
 
   it('tags an always prepared spell "Sempre preparada" in place of "Preparada"', () => {
@@ -307,13 +305,14 @@ describe('CombatColumn spells a subclass always prepares', () => {
     expect(tags).toEqual(['Preparada', 'Sempre preparada']);
   });
 
-  it('says one in the singular, and keeps the book part after the count', () => {
+  it('says one in the singular, and keeps the book part under the count', () => {
     const el = column([circle('e'), spell('b', { prepared: false })], 0, {
       ...druid,
       spellbook: true,
     });
-    expect(summary(el)).toBe(
-      '0 de 8 preparadas e 1 só no grimório. Mais 1 sempre preparada, do Círculo da Terra, fora do limite.',
+    expect(count(el)).toBe('0 de 8 preparadas');
+    expect(rest(el)).toBe(
+      '1 só no grimório. Mais 1 sempre preparada, do Círculo da Terra, fora do limite.',
     );
   });
 
@@ -328,18 +327,97 @@ describe('CombatColumn spells a subclass always prepares', () => {
   ] as const) {
     it(`names ${sources.join(' and ')}`, () => {
       const el = column([circle('a', sources[0]), circle('b', sources[1])], 0);
-      expect(summary(el)).toBe(
-        `0 de 8 preparadas. Mais 2 sempre preparadas${words}, fora do limite.`,
-      );
+      expect(rest(el)).toBe(`Mais 2 sempre preparadas${words}, fora do limite.`);
     });
   }
 
-  it('reads as before for a character with none', () => {
-    expect(summary(column(picked, 4))).toBe('4 preparadas.');
+  it('says the count alone for a character with none', () => {
+    const el = column(picked, 4);
+    expect(count(el)).toBe('4 de 8 preparadas');
+    expect(rest(el)).toBeUndefined();
+  });
+
+  it('says one prepared in the singular', () => {
+    expect(count(column([spell('a')], 1, { ...druid, spellsPreparedMax: 1 }))).toBe(
+      '1 de 1 preparada',
+    );
   });
 
   it('says no line for a class that knows its spells', () => {
     const el = column(picked, 0, { ...druid, spellsPreparedMax: 0, spellsKnownMax: 4 });
-    expect(summary(el)).toBeUndefined();
+    expect(el.querySelector('.att-head')).toBeNull();
+    expect(el.querySelector('.att-rest')).toBeNull();
+  });
+});
+
+describe('CombatColumn "Mudar" of the prepared spells', () => {
+  const sheet = {
+    spellcasting: [
+      { className: 'Druida', ability: 'wis', saveDc: 13, attackBonus: 5, spellsPreparedMax: 8 },
+    ],
+    preparedSpellsCounted: 4,
+  } as unknown as Partial<FullSheetVm>;
+
+  function column(mode: string, saved = false) {
+    const fixture = TestBed.createComponent(CombatColumn);
+    fixture.componentRef.setInput('sheet', {
+      kind: 'full',
+      attacks: [],
+      gear: [],
+      itemModifiers: [],
+      shieldIdle: false,
+      spells: [],
+      spellSlots: [],
+      pactSlots: null,
+      grantedSpells: [],
+      speedExtras: [],
+      breathWeapon: '',
+      ...sheet,
+    });
+    fixture.componentRef.setInput('prepareMode', mode);
+    fixture.componentRef.setInput('preparedSaved', saved);
+    let opened = 0;
+    fixture.componentInstance.prepareOpened.subscribe(() => opened++);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    return {
+      el,
+      button: () => el.querySelector<HTMLButtonElement>('.att-head button'),
+      opened: () => opened,
+    };
+  }
+
+  it('offers "Mudar" with its long name', () => {
+    const t = column('change');
+    expect(t.button()!.getAttribute('aria-label')).toBe('Mudar as magias preparadas');
+    t.button()!.click();
+    expect(t.opened()).toBe(1);
+  });
+
+  it('dashes it with the reason in a combat', () => {
+    const t = column('combat');
+    expect(t.button()!.getAttribute('aria-disabled')).toBe('true');
+    expect(t.el.textContent).toContain('Só fora do combate');
+    t.button()!.click();
+    expect(t.opened()).toBe(0);
+  });
+
+  it('says when it changes outside the window', () => {
+    const t = column('later');
+    expect(t.button()).toBeNull();
+    expect(t.el.textContent).toContain('Muda num descanso longo');
+  });
+
+  it('says nothing to a reader who cannot change it', () => {
+    const t = column('none');
+    expect(t.button()).toBeNull();
+    expect(t.el.textContent).not.toContain('Muda num descanso');
+  });
+
+  it('says it was saved, in a live region', () => {
+    const t = column('later', true);
+    expect(t.el.querySelector('.att-saved[role=status]')!.textContent).toContain(
+      'Magias preparadas salvas.',
+    );
   });
 });

@@ -10,6 +10,9 @@ import {
 } from '../../../gen/meurpg/characters/v1/characters_pb';
 import { ContentService } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { CONNECT_TRANSPORT } from '../connect/transport';
+import { OutsideCastStatus } from '../../../gen/meurpg/play/v1/casting_pb';
+import { CombatService, EncounterStatus } from '../../../gen/meurpg/play/v1/combat_pb';
+import { CastingClient } from '../casting/casting-client';
 import { PreparedSpellsClient, preparedRefusal } from './prepared-spells';
 
 const spell = (key: string, namePt: string, level: number) => ({
@@ -107,6 +110,64 @@ describe('PreparedSpellsClient', () => {
         revision: 7,
       },
     ]);
+  });
+});
+
+describe('PreparedSpellsClient.concentrating', () => {
+  function client(encounter: { status: EncounterStatus; combatants: object[] } | null) {
+    const transport = createRouterTransport(({ service }) => {
+      service(CombatService, { getEncounter: () => ({ encounter: encounter ?? undefined }) });
+    });
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: CONNECT_TRANSPORT, useValue: transport },
+        {
+          provide: CastingClient,
+          useValue: {
+            list: () =>
+              Promise.resolve({
+                active: [
+                  {
+                    casterId: 'c1',
+                    concentrating: true,
+                    status: OutsideCastStatus.ACTIVE,
+                    spellKey: 'spell:outside',
+                  },
+                ],
+              }),
+          },
+        },
+      ],
+    });
+    return TestBed.inject(PreparedSpellsClient);
+  }
+  const fighter = (concentrationSpell: string) => ({ characterId: 'c1', concentrationSpell });
+
+  it("tells the combatant's spell in a combat, started there", async () => {
+    const c = client({ status: EncounterStatus.ACTIVE, combatants: [fighter('spell:fight')] });
+    expect(await c.concentrating('camp', 'c1')).toBe('spell:fight');
+  });
+
+  it('tells none when the combatant lost it, though the cast still says it', async () => {
+    const c = client({ status: EncounterStatus.ACTIVE, combatants: [fighter('')] });
+    expect(await c.concentrating('camp', 'c1')).toBe('');
+  });
+
+  it('reads the casts once the combat ended, and without one', async () => {
+    const ended = client({ status: EncounterStatus.ENDED, combatants: [fighter('spell:fight')] });
+    expect(await ended.concentrating('camp', 'c1')).toBe('spell:outside');
+  });
+
+  it('asks whether the caller may prepare now', async () => {
+    const transport = createRouterTransport(({ service }) => {
+      service(CharacterService, {
+        getCharacter: () => ({ character: create(CharacterSchema, { canPrepareSpells: true }) }),
+      });
+    });
+    TestBed.configureTestingModule({
+      providers: [{ provide: CONNECT_TRANSPORT, useValue: transport }],
+    });
+    expect(await TestBed.inject(PreparedSpellsClient).mayPrepare('camp', 'c1')).toBe(true);
   });
 });
 

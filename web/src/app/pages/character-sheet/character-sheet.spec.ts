@@ -312,6 +312,7 @@ function vm(overrides: Partial<CharacterSheetVm> = {}): CharacterSheetVm {
     canRequestChanges: false,
     canResubmit: false,
     canRevive: false,
+    canPrepareSpells: false,
     review: null,
     isMaster: false,
     playerDisplayName: 'Vinicius',
@@ -4021,5 +4022,121 @@ describe('CharacterSheetPage: a write that fails, or lands after the person left
       'spell:none',
     );
     expect(fake.spellDetailsCalls).toEqual([]);
+  });
+});
+
+describe('CharacterSheetPage: "Mudar" of the prepared spells', () => {
+  let fake: FakeCharacterSheetSource;
+  let dialogResult: 'saved' | undefined;
+  const opened: unknown[] = [];
+
+  const preparer = (overrides: Partial<CharacterSheetVm> = {}) =>
+    vm({
+      state: 'locked',
+      canPrepareSpells: true,
+      sheet: fullSheet({
+        preparedSpellsCounted: 4,
+        spellcasting: [
+          {
+            className: 'Druida',
+            ability: 'wis',
+            saveDc: 13,
+            attackBonus: 5,
+            cantripsKnown: 2,
+            spellsPreparedMax: 8,
+            spellsKnownMax: 0,
+            spellbook: false,
+          },
+        ],
+      }),
+      ...overrides,
+    });
+
+  async function render(...reads: CharacterSheetVm[]) {
+    dialogResult = 'saved';
+    opened.length = 0;
+    const opener = {
+      open: (_c: unknown, config: { data: unknown }) => {
+        opened.push(config.data);
+        return { afterClosed: () => of(dialogResult), afterDismissed: () => of(dialogResult) };
+      },
+    };
+    TestBed.configureTestingModule({
+      imports: [CharacterSheetPage],
+      providers: [
+        { provide: CharacterSheetSource, useClass: FakeCharacterSheetSource },
+        { provide: ActivatedRoute, useValue: activatedRouteFor('camp-1', 'char-1') },
+        { provide: MatDialog, useValue: opener },
+        { provide: MatBottomSheet, useValue: opener },
+        ...xpProviders(),
+      ],
+    });
+    fake = TestBed.inject(CharacterSheetSource) as unknown as FakeCharacterSheetSource;
+    openSessions.set([{ campaignId: 'camp-1' } as OpenSessionVm]);
+    xpWatcher.follow.mockClear();
+    let n = 0;
+    fake.getCharacterSheetFn = () => Promise.resolve(reads[Math.min(n++, reads.length - 1)]);
+    const fixture = TestBed.createComponent(CharacterSheetPage);
+    const settle = async () => {
+      fixture.detectChanges();
+      await nextTurn();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    await settle();
+    const el = fixture.nativeElement as HTMLElement;
+    const call = () => xpWatcher.follow.mock.calls.at(-1)!;
+    return {
+      el,
+      settle,
+      reads: () => n,
+      line: () => el.querySelector('.att-head')!.textContent!.replace(/\s+/g, ' ').trim(),
+      button: () => el.querySelector<HTMLButtonElement>('.att-head button'),
+      form: (who: string | null) => call()[4]!(who),
+      vitals: (over: Partial<VitalsVm>) =>
+        call()[5]!(pensantusVitals({ characterId: 'char-1', revision: 1, ...over })),
+    };
+  }
+
+  afterEach(() => openSessions.set([]));
+
+  it('opens the sheet, then says it was saved and reads the character again', async () => {
+    const t = await render(preparer(), preparer({ canPrepareSpells: false }));
+    expect(t.line()).toContain('4 de 8 preparadas');
+    t.button()!.click();
+    await t.settle();
+    expect(opened).toEqual([
+      expect.objectContaining({ campaignId: 'camp-1', characterId: 'char-1', isMaster: false }),
+    ]);
+    expect(t.el.querySelector('.att-saved')!.textContent).toContain('Magias preparadas salvas.');
+    expect(t.line()).toContain('Muda num descanso longo');
+  });
+
+  it('follows the window the vitals say, and reads the sheet again on the news', async () => {
+    const t = await render(preparer({ canPrepareSpells: false }), preparer());
+    expect(t.line()).toContain('Muda num descanso longo');
+    t.vitals({ prepareOpen: true });
+    t.form('char-1');
+    await t.settle();
+    expect(t.reads()).toBe(2);
+    expect(t.button()!.getAttribute('aria-disabled')).not.toBe('true');
+  });
+
+  it('dashes the player\'s button in a combat, and reads again when the combat changes', async () => {
+    const t = await render(preparer({ canPrepareSpells: false }), preparer());
+    t.vitals({ prepareOpen: true });
+    await t.settle();
+    expect(t.el.textContent).toContain('Só fora do combate');
+    t.form(null);
+    await t.settle();
+    expect(t.el.textContent).not.toContain('Só fora do combate');
+  });
+
+  it('always offers the master "Mudar"', async () => {
+    const t = await render(preparer({ isMaster: true }));
+    t.vitals({ prepareOpen: false });
+    await t.settle();
+    t.button()!.click();
+    expect(opened).toEqual([expect.objectContaining({ isMaster: true })]);
   });
 });

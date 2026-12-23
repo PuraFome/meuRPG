@@ -1464,6 +1464,9 @@ describe('LevelUpPage', () => {
         el(f).querySelector('#pick-prepared .list__lead--strong')?.textContent?.trim();
 
       expect(lead()).toBe('Prepare mais 2.');
+      expect(text(f)).toContain(
+        'Aqui entram só as novas vagas. As magias já preparadas você troca em “Preparar magias”, depois de um descanso longo.',
+      );
       await click(f, el(f).querySelector('#pick-prepared .row__input'));
       expect(lead()).toBe('Prepare mais 1.');
       await click(f, el(f).querySelectorAll('#pick-prepared .row__input')[1]);
