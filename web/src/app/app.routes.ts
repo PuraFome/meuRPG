@@ -2,6 +2,8 @@ import { Routes } from '@angular/router';
 
 import { authGuard } from './core/auth/auth.guard';
 
+const ask = [(page: { confirmLeave(): boolean | Promise<boolean> }) => page.confirmLeave()];
+
 export const routes: Routes = [
   {
     path: '',
@@ -242,7 +244,7 @@ export const routes: Routes = [
     path: 'campaigns/:id/document',
     title: 'Documento da campanha',
     canActivate: [authGuard],
-    canDeactivate: [(page: { confirmLeave(): boolean | Promise<boolean> }) => page.confirmLeave()],
+    canDeactivate: ask,
     loadComponent: () =>
       import('./pages/campaign-document/campaign-document').then((m) => m.CampaignDocumentPage),
   },
@@ -302,7 +304,7 @@ export const routes: Routes = [
     title: 'Mapa',
     canActivate: [authGuard],
     // The master's editor may hold strokes the server has not taken yet: it sends them, or asks, before the page goes.
-    canDeactivate: [(page: { confirmLeave(): boolean | Promise<boolean> }) => page.confirmLeave()],
+    canDeactivate: ask,
     loadComponent: () => import('./pages/maps/map-page/map-page').then((m) => m.MapPage),
   },
   {
