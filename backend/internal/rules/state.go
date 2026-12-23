@@ -235,6 +235,8 @@ func (x effectCompiler) strayStateAndWeapon() error {
 		{[]string{"weapon_rule", "power_attack"}, e.DamageBonus != 0, "damage_bonus belongs to weapon_rule and power_attack"},
 		{[]string{"weapon_rule"}, e.Magical || e.Silvered || e.Adamantine, "magical, silvered and adamantine belong to weapon_rule"},
 		{[]string{"pseudo_weapon", "natural_attack"}, e.AttackName != "" || e.DamageDice != "", "attack_name and damage_dice belong to pseudo_weapon and natural_attack"},
+		{[]string{"weapon_rule", "extra_damage"}, e.Line != "", "line belongs to weapon_rule and extra_damage"},
+		{[]string{"pseudo_weapon"}, e.LongRangeFt != 0, "long_range_ft belongs to pseudo_weapon"},
 		{[]string{"weapon_rule", "pseudo_weapon", "natural_attack"}, e.ReachFt != 0, "reach_ft belongs to weapon_rule, pseudo_weapon and natural_attack"},
 	}
 	for _, g := range groups {

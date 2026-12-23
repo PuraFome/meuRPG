@@ -218,6 +218,10 @@ type Effect struct {
 	ReachFt       int    `json:"reach_ft,omitempty"`
 	AttackName    string `json:"attack_name,omitempty"`
 	DamageDice    string `json:"damage_dice,omitempty"`
+	// Line (weapon_rule and extra_damage, line.go) is the one attack line the effect goes with; on a compiled
+	// effect it is the line's key. LongRangeFt is the long range of a ranged pseudo_weapon, 0 for none.
+	Line        string `json:"line,omitempty"`
+	LongRangeFt int    `json:"long_range_ft,omitempty"`
 	// Magical, Silvered and Adamantine (weapon_rule only) mark the weapon lines the rule
 	// chooses as magical, silvered or adamantine, for the resistances and immunities to
 	// nonmagical attacks. The "magic" filter reads the sheet's own marks, never these.
@@ -359,6 +363,9 @@ type Effect struct {
 	// Set on an effect that reads a token, and kept for Derive, which writes the pick into the
 	// effect's fields and formulas before they run.
 	picks map[string]string
+
+	// lineName is the name of the line of the entry that Line was resolved to, empty for a weapon's.
+	lineName string
 
 	// auraDef is the effect of an aura effect as the combat reads it, made when the effect is compiled.
 	auraDef *EffectDef

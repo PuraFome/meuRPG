@@ -239,9 +239,11 @@ type RollMinimum struct {
 // spends ("" for none), Amount the fixed damage (never doubled by a critical hit) and DiceCount d
 // DiceSides the dice (0 for none; a critical hit doubles them unless NoCritDoubling). DamageType is
 // the damage's own type, empty for the weapon's. Weapon ("any", "melee" or "ranged") says which weapon
-// attacks it goes with and Frequency ("once_per_turn" or "each_hit") how often.
+// attacks it goes with and Frequency ("once_per_turn" or "each_hit") how often. Line is the key of the one
+// attack line it goes with ("" for every line) and LineNamePT that line's name.
 type ExtraDamage struct {
 	Key, NamePT, Applies, Resource, TextPT string
+	Line, LineNamePT                       string
 	DamageType, Weapon, Frequency          string
 	Amount, DiceCount, DiceSides           int
 	NoCritDoubling                         bool

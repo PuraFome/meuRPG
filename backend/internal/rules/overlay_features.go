@@ -732,7 +732,7 @@ var ownFields = map[string][]string{
 	// An ability_increase is a feat's alone (checkEffect).
 	"ability_increase": {"value", "count", "from"},
 	// An extra_damage adds its value to a weapon hit, when its applies holds, from a resource if it names one.
-	"extra_damage": {"applies", "value", "resource", "dice", "dice_sides", "damage_type", "weapon", "frequency", "no_crit_doubling", "while"},
+	"extra_damage": {"applies", "value", "resource", "dice", "dice_sides", "damage_type", "weapon", "frequency", "no_crit_doubling", "while", "line"},
 	// A power_attack trades a penalty on the attack roll for flat damage, for the weapons its filters choose.
 	"power_attack": {"attack_penalty", "damage_bonus", "weapon", "weapon_properties", "only_proficient", "resource"},
 	// An ambush gives an edge against a target, by its applies alone.
@@ -755,8 +755,8 @@ var ownFields = map[string][]string{
 	// A state: its name in the entry, how long it lasts and how it ends, what starting it spends and costs.
 	"state": {"state_name", "duration_rounds", "ends_on", "resource", "economy"},
 	// A weapon rule changes the weapons its filter chooses; a pseudo-weapon is an attack line of its own.
-	"weapon_rule":   {"weapon", "weapon_name", "attack_ability", "damage_ability", "attack_bonus", "damage_bonus", "reach_ft", "magical", "silvered", "adamantine", "while"},
-	"pseudo_weapon": {"attack_name", "weapon", "damage_dice", "damage_type", "ability", "reach_ft", "range_ft", "while"},
+	"weapon_rule":   {"weapon", "weapon_name", "attack_ability", "damage_ability", "attack_bonus", "damage_bonus", "reach_ft", "magical", "silvered", "adamantine", "while", "line"},
+	"pseudo_weapon": {"attack_name", "weapon", "damage_dice", "damage_type", "ability", "reach_ft", "range_ft", "long_range_ft", "while"},
 	// A natural attack: the name, the dice, the damage type, the ability and the reach; the when that gates it.
 	"natural_attack": {"attack_name", "damage_dice", "damage_type", "ability", "reach_ft"},
 	// breathes_water has no field of its own: only the when that gates it.
@@ -858,6 +858,8 @@ var effectFields = []effectField{
 	{"no_material_components", func(e *Effect) bool { return e.NoMaterialComponents }, func(e *Effect) { e.NoMaterialComponents = false }},
 	{"uses_cost", func(e *Effect) bool { return e.UsesCost != 0 }, func(e *Effect) { e.UsesCost = 0 }},
 	{"cast_level", func(e *Effect) bool { return e.CastLevel != 0 }, func(e *Effect) { e.CastLevel = 0 }},
+	{"line", func(e *Effect) bool { return e.Line != "" }, func(e *Effect) { e.Line = "" }},
+	{"long_range_ft", func(e *Effect) bool { return e.LongRangeFt != 0 }, func(e *Effect) { e.LongRangeFt = 0 }},
 	{"no_fly", func(e *Effect) bool { return e.NoFly }, func(e *Effect) { e.NoFly = false }},
 	{"no_swim", func(e *Effect) bool { return e.NoSwim }, func(e *Effect) { e.NoSwim = false }},
 	{"state_name", func(e *Effect) bool { return e.StateName != "" }, func(e *Effect) { e.StateName = "" }},

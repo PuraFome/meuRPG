@@ -50,6 +50,8 @@ const (
 	// MaxWeaponReachFt bounds a melee reach, and MaxWeaponRangeFt a pseudo-weapon's range.
 	MaxWeaponReachFt = 60
 	MaxWeaponRangeFt = 300
+	// MaxWeaponLongRangeFt bounds the long range of a pseudo-weapon.
+	MaxWeaponLongRangeFt = 600
 	// maxPseudoDice is the most dice a pseudo-weapon rolls.
 	maxPseudoDice = 10
 	// maxPseudoNameRunes and maxWeaponNameRunes bound the names the effects carry.
@@ -161,6 +163,9 @@ func checkPseudoReach(e *Effect) weaponProblem {
 		if e.RangeFt != 0 {
 			return problem(".range_ft", ReasonValue, "a melee weapon has a reach, not a range")
 		}
+		if e.LongRangeFt != 0 {
+			return problem(".long_range_ft", ReasonValue, "a melee weapon has no long range")
+		}
 		return checkReach(e, false)
 	}
 	switch {
@@ -168,6 +173,8 @@ func checkPseudoReach(e *Effect) weaponProblem {
 		return problem(".reach_ft", ReasonValue, "a reach belongs to melee weapons")
 	case e.RangeFt <= 0 || e.RangeFt > MaxWeaponRangeFt || e.RangeFt%feetStep != 0:
 		return problem(".range_ft", ReasonLimit, "a ranged weapon has a range of 5 to "+strconv.Itoa(MaxWeaponRangeFt)+" feet, in steps of 5")
+	case e.LongRangeFt != 0 && (e.LongRangeFt <= e.RangeFt || e.LongRangeFt > MaxWeaponLongRangeFt || e.LongRangeFt%feetStep != 0):
+		return problem(".long_range_ft", ReasonLimit, "a long range is longer than the range, at most "+strconv.Itoa(MaxWeaponLongRangeFt)+" feet, in steps of 5")
 	}
 	return weaponProblem{}
 }
@@ -184,7 +191,7 @@ func (x effectCompiler) weaponRule() error {
 	if p := checkWeaponRule(x.e); p.found() {
 		return x.fail("%s", p.msg)
 	}
-	return nil
+	return x.line()
 }
 
 // pseudoWeapon is the compile-time check of a pseudo_weapon.
@@ -197,14 +204,19 @@ func (x effectCompiler) pseudoWeapon() error {
 
 // weaponFacts is what the filters of a weapon rule ask of a weapon line.
 type weaponFacts struct {
+	// key is the line's key, which a rule with a line names.
+	key string
 	// name is the line's Portuguese name, folded (foldPT).
 	name           string
 	melee, finesse bool
 	magical        bool
 }
 
-// matchesWeapon says whether the weapon rule chooses the line.
+// matchesWeapon says whether the weapon rule chooses the line: its filter and, when it has one, its line.
 func (e *Effect) matchesWeapon(f weaponFacts) bool {
+	if e.Line != "" && e.Line != f.key {
+		return false
+	}
 	switch e.Weapon {
 	case WeaponAny:
 		return true
@@ -293,13 +305,14 @@ func (x *deriver) pseudoWeapon(a activeEffect, n int) {
 	e := a.effect
 	melee := e.Weapon == WeaponMelee
 	ab := Ability(e.Ability)
-	t := x.tuneWeapon(ab, weaponFacts{name: foldPT(strings.TrimSpace(e.AttackName)), melee: melee})
+	key := PseudoWeaponKey(a.owner, n)
+	t := x.tuneWeapon(ab, weaponFacts{key: key, name: foldPT(strings.TrimSpace(e.AttackName)), melee: melee})
 	prof := x.prof // a pseudo-weapon counts as a weapon the character is proficient with
 	line := Attack{
-		Key: PseudoWeaponKey(a.owner, n), Name: e.AttackName, NamePT: e.AttackName, Kind: "weapon", Ability: t.attackAbility,
+		Key: key, Name: e.AttackName, NamePT: e.AttackName, Kind: "weapon", Ability: t.attackAbility,
 		AttackBonus: x.mods[t.attackAbility] + prof + t.attackBonus, Proficient: true,
 		DamageType: e.DamageType, DamageTypeNamePT: x.c.namePT(e.DamageType),
-		Melee: melee, AbilityMod: x.mods[t.damageAbility], RangeFt: e.RangeFt,
+		Melee: melee, AbilityMod: x.mods[t.damageAbility], RangeFt: e.RangeFt, LongRangeFt: e.LongRangeFt,
 	}
 	if _, ok := plainDice(e.DamageDice); ok {
 		line.Damage = withModifier(strings.TrimSpace(e.DamageDice), x.mods[t.damageAbility]+t.damageBonus)
@@ -334,6 +347,9 @@ func (b *overlayBuilder) checkWeaponEffects(site effectSite, e *Effect) error {
 	}
 	if p.found() {
 		return site.fail(p.attr, p.reason, "%s", p.msg)
+	}
+	if e.Type == "weapon_rule" {
+		return b.checkLine(site, e)
 	}
 	return nil
 }

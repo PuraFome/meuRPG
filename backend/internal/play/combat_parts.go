@@ -392,18 +392,11 @@ func (h hitFacts) extraDamageParts() []partRecord {
 
 // extraDamageHolds says an extra_damage can be added to this hit, and why not when it cannot.
 func (h hitFacts) extraDamageHolds(x link.ExtraDamage, sp partRecord, used featureState) (bool, string) {
-	ranged := !h.attack.Melee || h.thrownAtRange()
-	switch {
-	case sp.Once && used.used(x.Key, stateNowOf(h.enc)):
+	if sp.Once && used.used(x.Key, stateNowOf(h.enc)) {
 		return false, "Já usado neste turno"
-	case x.Weapon == rules.ExtraDamageMeleeWeapon && ranged:
-		return false, "Só vale com arma corpo a corpo"
-	case x.Weapon == rules.ExtraDamageRangedWeapon && !ranged:
-		return false, "Só vale com arma à distância"
-	case x.Applies == rules.ExtraDamageLargerTarget && combat.SizeRank(h.target.Size) <= combat.SizeRank(h.attacker.Size):
-		return false, "O alvo não é maior que você"
 	}
-	return true, ""
+	why := damagesteps.ExtraRefusal(x, h.attack.Key, !h.attack.Melee || h.thrownAtRange(), combat.SizeRank(h.target.Size) > combat.SizeRank(h.attacker.Size))
+	return why == "", why
 }
 
 // tableExtraDamage is partRecord.Table of an extra_damage part; extraDamageMax bounds its flat damage.
