@@ -76,7 +76,7 @@ func TestACantripsBonusOfAnotherTypeIsTheCastersAndTheMastersAlone(t *testing.T)
 	rt.toTurn(labelPens)
 	rt.ask(t, "the caster's turn")
 
-	hit := rt.mustAttack(ana, labelPens, "spell:fire-bolt", "Lobo", []int32{19}, nil)
+	hit := rt.mustAttack(ana, labelPens, "spell:fire-bolt", "Lobo", []int32{19, 19}, nil) // a hostile creature within 5 feet: disadvantage, two dice
 	rt.keepReply(t, ana, "the hit", hit)
 	if hit.GetPendingDamage() == nil {
 		t.Fatalf("the attack = %v, want a hit", hit.GetRoll())
