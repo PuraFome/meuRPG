@@ -162,6 +162,9 @@ func (v combatViewer) seesAtAction(c playdb.Combatant, hiddenAtAction bool) bool
 	return v.master || (c.ID != "" && !hiddenAtAction && v.sees(c))
 }
 
+// gets says whether the viewer gets a line: a line of the master's alone is his.
+func (v combatViewer) gets(masterOnly bool) bool { return v.master || !masterOnly }
+
 // owns says whether the viewer's player plays the combatant: their own
 // character, or one of its creatures (which carry the owner's user_id). Only a
 // player's character is "mine" (Combatant.mine); controlled_by_me is this.

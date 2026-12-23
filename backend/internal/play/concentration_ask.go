@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
@@ -126,8 +127,12 @@ func (s *Service) AskConcentrationSave(
 	}
 	rolled := ev != nil && ev.D20 != 0
 	out, err := s.finish(ctx, call.m, res, func(ctx context.Context, d *encounterData) {
-		s.publishEncounterChangedFor(ctx, call.m.CampaignID, d, call.combatantID)
-		s.publishLogChanged(ctx, call.m.CampaignID, d.enc.ID, rolled && !ev.Secret) // a save that waits has no line
+		if rolled && !ev.Reaction.Kept { // a failed save ends effects and creatures the players may see: told as an answered save is
+			s.publishEncounterChanged(ctx, call.m.CampaignID, d.enc)
+		} else {
+			s.publishEncounterChangedFor(ctx, call.m.CampaignID, d, call.combatantID)
+		}
+		s.publishLogChanged(ctx, call.m.CampaignID, d.enc.ID, rolled && !ev.Secret) // the line of a save that waits is the master's
 	})
 	if err != nil {
 		return nil, err
@@ -185,6 +190,9 @@ func askTarget(ctx context.Context, c *combatTx, call askCall) (playdb.Combatant
 	var none playdb.Combatant
 	if err := notEnded(c.enc); err != nil {
 		return none, err
+	}
+	if c.enc.Status != statusActive { // the windows of a combat not yet begun are read by nobody
+		return none, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_ACTIVE, "the combat is not running")
 	}
 	cs, err := listCombatants(ctx, c)
 	if err != nil {
@@ -252,26 +260,25 @@ func (s *Service) rollAskedSave(ctx context.Context, c *combatTx, call askCall, 
 	return ev, nil
 }
 
-// concentrationAsked is the line of a save the master asked: the line of a save once it was rolled, none while it waits.
+// concentrationAsked is the line of a save the master asked: the line of a save once it was rolled, and while it waits a
+// line the master alone reads. It is the line the master's undo finds.
 func (b *logBuilder) concentrationAsked(e playdb.ListEncounterEventsRow, entry *logEntry) bool {
-	return entry.ev.D20 != 0 && b.reactionAnswered(e, entry)
+	entry.askedSave, entry.masterOnly = true, entry.ev.D20 == 0
+	return b.reactionAnswered(e, entry)
 }
 
-// concentrationAsked: the window nobody answered closes. What a save rolled by the ask ended comes back with the other
-// ended concentrations (endedConcentrationsBack).
+// concentrationAsked: the window nobody answered closes, with nobody told why, as the windows of a damage taken back do.
+// What a save rolled by the ask ended comes back with the other ended concentrations (endedConcentrationsBack).
 func (u *undoer) concentrationAsked(ctx context.Context, ev actionEvent) error {
 	if ev.Reaction == nil {
 		return nil
 	}
-	open, err := openWindowsOf(ctx, u.c)
-	if err != nil {
-		return err
-	}
-	for _, w := range open {
-		if w.ID == ev.Reaction.Window {
-			_, err := u.s.closeWindow(ctx, u.c, w, windowClosed, reaction.ReasonTriggerGone, windowOutcome{}, "")
-			return err
-		}
+	why := string(reaction.ReasonTriggerGone)
+	_, err := u.c.q.CloseReactionWindow(ctx, playdb.CloseReactionWindowParams{
+		ID: ev.Reaction.Window, Status: windowClosed, ClosedReason: &why, AnsweredAt: &u.c.now,
+	})
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) { // no rows: the save was rolled by the ask
+		return fmt.Errorf("close the window of an ask taken back: %w", err)
 	}
 	return nil
 }

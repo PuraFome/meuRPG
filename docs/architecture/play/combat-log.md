@@ -163,7 +163,7 @@ The master's line says when no square next to the mount was free.
 The lines are the master's alone when the rider or the mount is hidden (RN-10).
 A rider that lands on its feet through the dismount window has the reaction line "usou a reação para desmontar de pé", and a rider that falls from it has the line of `rider_thrown` with no cause (`MOUNT_SAVE_CAUSE_UNSPECIFIED`) and no DC.
 The dismount's own answer writes `reaction_answered`, and a pass is no line of its own.
-`concentration_save_asked` is the save the master asked (`AskConcentrationSave`): no line while it waits, and the line of a save when the call rolled it.
+`concentration_save_asked` is the save the master asked (`AskConcentrationSave`): the line of a save when the call rolled it, and, while it waits, "Teste de concentração pedido a <nome>.", the master's alone. It is the one reaction line that has `undoable`, while it is the last action; once the owner answers, the answer has its own line and the ask's stays.
 The infusion events are `infusion_infused`, `infusion_moved` and `infusion_ended`.
 They are session events with no combat of their own.
 `Service.InfusionChanged` writes one for each change of an Artificer's records when the campaign has an open session, and none when it has none.

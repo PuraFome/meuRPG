@@ -41,13 +41,13 @@ var undoableKinds = []string{
 	eventConcentrationSaveAsked,
 }
 
-// leavesHPAlone are the undoable kinds whose undo never writes hit points: they keep no holds.
+// leavesHPAlone are the undoable kinds whose undo never writes hit points: they keep no holds. An asked concentration save
+// is not one: a failed one can clear temporary hit points (Heroism's), which its undo gives back.
 var leavesHPAlone = []string{
 	eventAttackRolled, eventDamageDiscarded, eventReactionDeclined, eventConditionsSet,
 	eventCombatantMoved, eventFamiliarSight, eventHideResolved, eventLegendarySpent, eventGearSwapped, eventCombatantMounted, eventCombatantDismounted,
 	eventActionReadied, eventReadiedFired,
 	eventFavorGranted, eventFavorPassed, eventFavorAskRefused, eventFavorPassCanceled,
-	eventConcentrationSaveAsked,
 }
 
 // recentEvents is how many of the session's latest events the search for the

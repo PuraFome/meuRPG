@@ -390,7 +390,7 @@ Hellish Rebuke's second-step prompt carries the aggressor's modifier only for th
 
 ## The log and undo
 
-Each reaction is one line (`COMBAT_LOG_KIND_REACTION_WINDOW`) with the master's and the players' text; `reaction_answered` and `concentration_save_rolled` are the session event kinds.
+Each reaction is one line (`COMBAT_LOG_KIND_REACTION_WINDOW`) with the master's and the players' text; `reaction_answered`, `concentration_save_rolled` and `concentration_save_asked` (see [Combat log](combat-log.md)) are the session event kinds.
 A used Shield keeps `reaction_used` (undoable), and so does a used Parry (the automatic one is undone with the attack).
 The event of a Cutting Words answer cannot be undone; undoing the roll that completed its line puts the line back to waiting.
 A spent reaction records its kind and the round in `combatants.reaction_kind` and `reaction_round`.

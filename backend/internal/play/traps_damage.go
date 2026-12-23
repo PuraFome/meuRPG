@@ -304,8 +304,8 @@ func (s *Service) settleTrapDamageTx(ctx context.Context, tx pgx.Tx, h *hints, s
 		return err
 	}
 	if done, err := st.replay(ctx, q, session, hasSession); err != nil || done {
-		if done && err == nil && hasSession {
-			return s.answerSettledAgain(ctx, q, h, st, session)
+		if done && err == nil {
+			return s.answerSettledAgain(ctx, q, h, st, session, hasSession)
 		}
 		return err
 	}
@@ -467,8 +467,12 @@ func (s *Service) keepAsked(ctx context.Context, q *playdb.Queries, st *trapSett
 	return err
 }
 
-// answerSettledAgain answers a settling whose key is stored: the same DC, and what the first call told, told again.
-func (s *Service) answerSettledAgain(ctx context.Context, q *playdb.Queries, h *hints, st *trapSettle, session playdb.GameSession) error {
+// answerSettledAgain answers a settling whose key is stored: the same DC, and what the first call told, told again when
+// a session is open.
+func (s *Service) answerSettledAgain(ctx context.Context, q *playdb.Queries, h *hints, st *trapSettle, session playdb.GameSession, hasSession bool) error {
+	if !hasSession {
+		return st.askedFromRow(ctx, q)
+	}
 	if err := st.askedAgain(ctx, q, session); err != nil {
 		return err
 	}
@@ -476,19 +480,36 @@ func (s *Service) answerSettledAgain(ctx context.Context, q *playdb.Queries, h *
 }
 
 // askedAgain fills the retry's answer with the DC the first call's event keeps (askedAgain). A retry that finds no event
-// of its key in the session has none.
+// of its key in the session works it out from the damage (askedFromRow).
 func (st *trapSettle) askedAgain(ctx context.Context, q *playdb.Queries, session playdb.GameSession) error {
 	if !st.apply {
 		return nil
 	}
 	done, err := q.GetSessionEventByIdempotencyKey(ctx, playdb.GetSessionEventByIdempotencyKeyParams{GameSessionID: session.ID, IdempotencyKey: &st.key})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
+		return st.askedFromRow(ctx, q)
 	}
 	if err != nil {
 		return fmt.Errorf("find the event of this idempotency key: %w", err)
 	}
 	st.check, err = askedAgain(ctx, q, st.row.CharacterID, done.Payload)
+	return err
+}
+
+// askedFromRow is the DC of a retry with no event to read (no session is open, or a later one is): worked out from the
+// amount the damage keeps as applied, with the cast, only while the character still concentrates on one.
+func (st *trapSettle) askedFromRow(ctx context.Context, q *playdb.Queries) error {
+	if !st.apply {
+		return nil
+	}
+	amount := st.row.Amount
+	if st.row.AppliedAmount != nil {
+		amount = *st.row.AppliedAmount
+	}
+	cast, found, err := concentratedCast(ctx, q, st.row.CharacterID)
+	if dc := vitalsdiff.SaveDC(amount); found && dc > 0 {
+		st.check = concentrationCheck{castID: cast.ID, dc: dc}
+	}
 	return err
 }
 

@@ -1,6 +1,7 @@
 package play
 
 import (
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -12,6 +13,17 @@ import (
 
 // Hit points the master takes by hand ask no concentration save by themselves: the answer says the DC, and the master asks
 // the save with AskConcentrationSave (SRD 5.1, "Concentration"). These need the database.
+
+// captainFight is closeFight with the Capitão Goblin (27 hit points) where the Goblin stands.
+func (a *armed) captainFight(t *testing.T) *playv1.Encounter {
+	t.Helper()
+	return a.start(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: a.capitao.GetId(), Hidden: new(false)}},
+		npcRolls: []int{3},
+		players:  map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 1},
+		at:       map[string][2]int32{"Toren": {3, 3}, "Capitão Goblin": {4, 3}, "Pensantus": {10, 3}, "Brisa": {4, 4}},
+	})
+}
 
 // askConcentration calls AskConcentrationSave as u.
 func (a *armed) askConcentration(t *testing.T, u *user, e *playv1.Encounter, label string, damage int32, key string) (*playv1.AskConcentrationSaveResponse, error) {
@@ -45,7 +57,7 @@ func (a *armed) concentratingOn(t *testing.T, label string) string {
 func TestAHandDamageToAConcentratingNPCAnswersTheDC(t *testing.T) {
 	t.Parallel()
 	a := newCasters(t)
-	e := a.closeFight(t)
+	e := a.captainFight(t)
 	tempHP := func(r *playv1.AdjustCombatantHitPointsRequest) { r.HitPointsTemporary = new(int32(25)) }
 	if dc := a.adjustForDC(t, e, "Capitão Goblin", newKey(), tempHP); dc != 0 {
 		t.Errorf("temporary hit points of a creature that does not concentrate: DC %d, want 0", dc)
@@ -197,13 +209,13 @@ func TestAnAskedSaveOfAnNPCRollsAtOnce(t *testing.T) {
 			t.Parallel()
 			a := newCasters(t)
 			e := a.closeFight(t)
-			a.concentrate(t, "Capitão Goblin", webSpell)
+			a.concentrate(t, "Goblin", webSpell)
 			a.h.roller.queue(roll.face)
-			a.wantRolledAtOnce(t, e, "Capitão Goblin", roll.kept)
+			a.wantRolledAtOnce(t, e, "Goblin", roll.kept)
 			if a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE) != nil {
 				t.Error("a window waits for a save that was rolled")
 			}
-			if got := a.concentratingOn(t, "Capitão Goblin"); (got != "") != roll.kept {
+			if got := a.concentratingOn(t, "Goblin"); (got != "") != roll.kept {
 				t.Errorf("the NPC concentrates on %q, want kept %v", got, roll.kept)
 			}
 		})
@@ -245,16 +257,16 @@ func TestUndoOfAnAskedSaveThatFailedGivesTheConcentrationBack(t *testing.T) {
 	t.Parallel()
 	a := newCasters(t)
 	e := a.closeFight(t)
-	a.concentrate(t, "Capitão Goblin", webSpell)
+	a.concentrate(t, "Goblin", webSpell)
 	a.h.roller.queue(1)
-	if _, err := a.askConcentration(t, a.master, e, "Capitão Goblin", 10, newKey()); err != nil {
+	if _, err := a.askConcentration(t, a.master, e, "Goblin", 10, newKey()); err != nil {
 		t.Fatalf("AskConcentrationSave() error = %v", err)
 	}
-	if got := a.concentratingOn(t, "Capitão Goblin"); got != "" {
+	if got := a.concentratingOn(t, "Goblin"); got != "" {
 		t.Fatalf("the NPC concentrates on %q after a failed save", got)
 	}
 	a.mustUndo(t, a.get(t, a.master))
-	if got := a.concentratingOn(t, "Capitão Goblin"); got != webSpell {
+	if got := a.concentratingOn(t, "Goblin"); got != webSpell {
 		t.Errorf("the NPC concentrates on %q after the undo, want Web", got)
 	}
 	if n := concentrationEndedLines(t, a, webSpell); n != 0 {
@@ -293,13 +305,23 @@ func TestAnAskedSaveOfAHiddenNPCTellsThePlayersNothing(t *testing.T) {
 	if _, err := a.h.pool.Exec(t.Context(), `UPDATE combatants SET hidden = true WHERE id = $1`, a.id(t, "Goblin")); err != nil {
 		t.Fatalf("hide the Goblin: %v", err)
 	}
-	before := a.log(t, a.ana, e)
-	a.h.roller.queue(1)
+	before, revision := a.log(t, a.ana, e), a.get(t, a.ana).GetRevision()
+	streams := a.listen(t)
+	a.h.roller.queue(20) // kept: a failed save tells the players what a failed save of a hidden creature's damage tells them
 	if _, err := a.askConcentration(t, a.master, e, "Goblin", 10, newKey()); err != nil {
 		t.Fatalf("AskConcentrationSave() error = %v", err)
 	}
 	if after := a.log(t, a.ana, e); !proto.Equal(&playv1.ListCombatLogResponse{Rounds: before.GetRounds()}, &playv1.ListCombatLogResponse{Rounds: after.GetRounds()}) {
 		t.Errorf("Ana's log after = %v, want the one before, %v", after.GetRounds(), before.GetRounds())
+	}
+	if heard := a.heard(t, streams); !strings.Contains(heard, "caio[] ana[] bia[]") {
+		t.Errorf("the hints = %s, want none for a player", heard)
+	}
+	if after := a.log(t, a.ana, e).GetLastSeq(); after != before.GetLastSeq() {
+		t.Errorf("Ana's last_seq = %d, want the one before, %d", after, before.GetLastSeq())
+	}
+	if after := a.get(t, a.ana).GetRevision(); after != revision {
+		t.Errorf("Ana's revision = %d, want the one before, %d", after, revision)
 	}
 	if view := a.get(t, a.ana); view.GetReactionWait() != nil || len(view.GetReactionWindows()) != 0 {
 		t.Errorf("Ana reads a wait or a window: %v", view)

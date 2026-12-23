@@ -82,6 +82,8 @@ type logEntry struct {
 	noMap bool
 	// masterOnly is a line only the master gets, whatever the combatants.
 	masterOnly bool
+	// askedSave is the line of a concentration save the master asked, the one reaction line he can undo.
+	askedSave bool
 	// gear is the swap of a GEAR_SWAPPED line: its payload is its own type (equip_event.go).
 	gear gearSwapEvent
 	// item is the use of an item of an ITEM_* or AMMUNITION_SPENT line: its payload is its own type (charges.go).
@@ -1090,12 +1092,25 @@ func (e *logEntry) landApplied(ev actionEvent) {
 	}
 }
 
+// reactionView is view for a reaction's line. The line of a save the master asked is the one with an undo (lastID is empty
+// for a player), and while the save waits it is the master's alone.
+func (e *logEntry) reactionView(ctx context.Context, v combatViewer, byID map[string]playdb.Combatant, names *keyNames, lastID string) (*playv1.CombatLogEntry, bool) {
+	if !v.gets(e.masterOnly) {
+		return nil, false
+	}
+	out, ok := e.reactionEntry(ctx, v, byID, names)
+	if ok && e.askedSave {
+		out.Undoable, out.Hidden = slices.Contains(e.hosts, lastID), out.Hidden || e.masterOnly
+	}
+	return out, ok
+}
+
 // view builds the entry the viewer gets, and false when they do not get it. It reads in
 // phases: who the entry is about, whether the viewer may have it at all, the fields every
 // entry has, and the fields of its kind.
 func (e *logEntry) view(ctx context.Context, v combatViewer, byID map[string]playdb.Combatant, names *keyNames, lastID string) (*playv1.CombatLogEntry, bool) {
 	if e.kind == playv1.CombatLogKind_COMBAT_LOG_KIND_REACTION_WINDOW {
-		return e.reactionEntry(ctx, v, byID, names)
+		return e.reactionView(ctx, v, byID, names, lastID)
 	}
 	e, ok := e.forViewer(v, byID)
 	if !ok {

@@ -330,6 +330,9 @@ func (f *reactionFacts) featherFall() (string, bool) {
 
 func (f *reactionFacts) concentration() (string, bool) {
 	re := f.re
+	if f.e.askedSave && f.e.ev.D20 == 0 { // the master asked it and it waited: no result yet; view gives the line to him alone
+		return fmt.Sprintf("Teste de concentração pedido a %s.", f.who), true
+	}
 	spell := f.spellName(re.Spell)
 	if re.Held != "" {
 		spell = f.spellName(re.Held)
