@@ -126,18 +126,21 @@ func TestAWindowThatClosesByItselfPutsTheHitsEffect(t *testing.T) {
 	a.wantEffects(t, e, "after the window closed", "Mago", rayOfFrost, 1)
 }
 
+// The table rule asks the master twice: on the roll, before there is a hit, and on the hit.
 func TestTheMastersCheckReleasedPutsTheHitsEffect(t *testing.T) {
 	t.Parallel()
 	a, e := beamFight(t)
 	a.setRules(t, enemyReactionsAlways)
 	a.mustAttack(t, a.ana, e, "Pensantus", rayOfFrost, "Goblin", d20(15))
-	w := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_MASTER_CHECK)
-	if w == nil {
-		t.Fatal("no master's check")
+	for _, when := range []string{"while the roll waits", "while the hit waits"} {
+		w := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_MASTER_CHECK)
+		if w == nil {
+			t.Fatalf("%s: no master's check", when)
+		}
+		a.wantEffects(t, e, when, "Goblin", rayOfFrost, 0)
+		a.mustAnswer(t, a.master, e, w.GetId(), passAnswer)
 	}
-	a.wantEffects(t, e, "while the check waits", "Goblin", rayOfFrost, 0)
-	a.mustAnswer(t, a.master, e, w.GetId(), passAnswer)
-	a.wantEffects(t, e, "after the check", "Goblin", rayOfFrost, 1)
+	a.wantEffects(t, e, "after both checks", "Goblin", rayOfFrost, 1)
 }
 
 // An attack that went on through AnswerReaction cannot be undone, so no undo has to give back the row it replaced.
