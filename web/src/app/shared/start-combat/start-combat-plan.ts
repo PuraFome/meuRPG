@@ -38,10 +38,10 @@ function mapBlock(i: BlockInput): string | null {
   return !i.hasGrid || i.noGridMap ? 'O mapa precisa de uma grade.' : null;
 }
 
-/** Who enters: the party (or a monster) to start, the NPCs (or a monster) to add. */
+/** Who enters: the party (or a monster) to start; the party, an NPC or a monster to add. */
 function entrantsBlock(i: BlockInput): string | null {
   if (i.adding) {
-    return i.npcTotal === 0 && i.picked === 0 ? 'Escolha quantos NPCs entram.' : null;
+    return i.included === 0 && i.npcTotal === 0 && i.picked === 0 ? 'Escolha quem entra.' : null;
   }
   if (!i.nameOk) {
     return 'Dê um nome ao combate.';
@@ -89,7 +89,6 @@ export function startMonsters(saved: readonly SavedMonsters[], picked: readonly 
 }
 
 export interface JoinInput {
-  readonly adding?: boolean;
   readonly players: readonly RosterEntry[];
   readonly included: ReadonlySet<string>;
   readonly npcs: readonly RosterEntry[];
@@ -97,13 +96,11 @@ export interface JoinInput {
   readonly hiddenAt: ReadonlyMap<string, boolean>;
 }
 
-/** Who joins: the checked party members (not when adding), then each NPC with a count; an NPC starts hidden unless said otherwise. */
+/** Who joins: the checked party members, then each NPC with a count; an NPC starts hidden unless said otherwise. */
 export function joinSpecs(i: JoinInput): JoinSpec[] {
-  const party = i.adding
-    ? []
-    : i.players
-        .filter((p) => i.included.has(p.id) && !p.reserved)
-        .map((p) => ({ characterId: p.id }));
+  const party = i.players
+    .filter((p) => i.included.has(p.id) && !p.reserved)
+    .map((p) => ({ characterId: p.id }));
   const npcs = i.npcs
     .filter((n) => (i.counts.get(n.id) ?? 0) > 0)
     .map((n) => ({
@@ -112,4 +109,33 @@ export function joinSpecs(i: JoinInput): JoinSpec[] {
       hidden: i.hiddenAt.get(n.id) ?? true,
     }));
   return [...party, ...npcs];
+}
+
+/** What "Adicionar" says: how many come in, as characters alone or as combatants once an NPC or a creature is among them. */
+export function addLabel(characters: number, others: number): string {
+  const total = characters + others;
+  if (total === 0) {
+    return 'Adicionar';
+  }
+  const word =
+    others === 0
+      ? total === 1
+        ? 'personagem'
+        : 'personagens'
+      : total === 1
+        ? 'combatente'
+        : 'combatentes';
+  return `Adicionar ${total} ${word}`;
+}
+
+/** The count beside "Grupo" when adding: "1 de 2 entra no combate". */
+export function enteringText(chosen: number, fighters: number): string {
+  return `${chosen} de ${fighters} ${chosen > 1 ? 'entram' : 'entra'} no combate`;
+}
+
+/** The second line of a party member's row: "Halfling · Ladino 5 · de Caio". */
+export function playerSub(e: RosterEntry): string {
+  return [e.raceName, e.classSummary, e.playerName ? `de ${e.playerName}` : null]
+    .filter(Boolean)
+    .join(' · ');
 }

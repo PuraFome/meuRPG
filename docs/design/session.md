@@ -17,6 +17,8 @@ Other panels use a `line` border. A "burgundy border" is never used for anything
   The master's "Iniciar combate" is an outlined button from 768 px and the menu's first item on a phone: the master's "Sessão" is a 44 px button with three dots, and under 360 px "Dados" is an icon for everyone and the live status leaves the bar.
   "Iniciar combate" opens the dialog of the same name (a full-screen dialog on a phone) with the session's current map; it waits while the map is read, and a map that could not be read puts a warning notice with "Tentar de novo" under the bar and starts nothing.
   The dialog's lead says what the old "Combate" strip said: "Escolha quem luta e o app pede a iniciativa de todos." (the theatre of the mind explains itself in the dialog).
+  "Adicionar combatente", in a running fight, opens the same dialog as "Adicionar combatentes": "Grupo" comes first, with the characters that are out of the fight, none checked (a reserved one has no checkbox), then the NPCs and the bestiary.
+  The button says how many come in ("Adicionar 2 personagens", "Adicionar 3 combatentes"), and a refusal stays in the footer while the group is read again.
 - **"Tela da mesa" button** (the master only, from 1024 px, `(min-width: 1024px)` in `session-header/wide-bar.ts`): an outlined button with the TV icon, before the "Sessão" menu, that opens the panel of [the table screen](#the-table-screen-tela-da-mesa).
   Its words follow the TV: "Tela da mesa" while no TV tab is open, "Na TV: Cena" (or "Mapa", "Imagem", "Combate", "Espera") while one is, with a pin marker when the master fixed the item, and "TV sem conexão" with a warning icon and the warning look when the last TV tab lost its connection.
   While a TV tab is open the button takes the accent look.

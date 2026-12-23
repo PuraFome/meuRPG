@@ -221,13 +221,13 @@ describe('"Adicionar combatentes": the group', () => {
   it('says so when nobody of the group can come in', async () => {
     const d = await setup({ inFight: ['p-tamsin', 'p-orrin'] });
     expect(d.text()).toContain('Nenhum personagem do grupo para entrar.');
-    expect(d.groupCount()).toBeNull();
+    expect(plain(d.groupCount()?.textContent)).toBe('');
   });
 
   it('says "Carregando..." and holds the button while the list is read', async () => {
     const d = await setup({ roster: () => new Promise<RosterEntry[]>(() => undefined) });
     expect(d.el.querySelector('[role="status"]')?.textContent).toContain('Carregando...');
-    expect(d.groupCount()).toBeNull();
+    expect(plain(d.groupCount()?.textContent)).toBe('');
     expect(d.go().getAttribute('aria-disabled')).toBe('true');
     expect(d.text()).toContain('Carregando quem pode lutar.');
   });

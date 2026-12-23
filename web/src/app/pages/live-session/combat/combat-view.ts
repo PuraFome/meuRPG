@@ -427,7 +427,7 @@ export class CombatView extends CombatViewItemsDirective {
     }
   }
 
-  /** "Adicionar combatente": the start dialog, with the NPCs only. */
+  /** "Adicionar combatente": the start dialog, with the characters out of the fight and the NPCs. */
   protected addCombatants(): void {
     const e = this.encounter();
     if (e) {
