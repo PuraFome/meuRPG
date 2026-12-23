@@ -150,6 +150,9 @@ func newRollsTableOf(t *testing.T, d20Rerolls, fog bool, afterHeroes func(rt *ro
 				CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: c.GetId(), IdempotencyKey: newKey(),
 				Roll: &playv1.SubmitInitiativeRequest_D20Face{D20Face: 11},
 			})))
+			if c.GetSpaceSquares() > 1 { // a big one goes where it is on none of the squares below
+				w.placeForced(m, e.GetId(), placement{c.GetId(), 5, 5})
+			}
 		case c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_PLAYER:
 			face := int32(20)
 			if c.GetCharacterId() == w.pens.GetId() {

@@ -433,9 +433,9 @@ func TestLegendaryResistance_AnAnswerWithNoUseLeftIsRefused(t *testing.T) {
 func TestLegendaryResistance_AManyTargetCastConvertsOnlyTheChosenFailures(t *testing.T) {
 	t.Parallel()
 	a, e := resistFight(t, "Draco", "Drago")
-	a.put(t, "Draco", 8, 2)
-	a.put(t, "Drago", 8, 5)
-	a.put(t, "Goblin", 7, 7)
+	a.put(t, "Draco", 7, 2)
+	a.put(t, "Drago", 7, 6)
+	a.put(t, "Goblin", 7, 5)
 	a.h.roller.queue(20, 1, 1)
 	if _, err := a.holdAt(t, "Draco", "Drago", "Goblin"); err != nil {
 		t.Fatalf("CastSpell() error = %v", err)
@@ -632,9 +632,9 @@ func TestLegendaryResistance_AWindowOfMixedSavesLastsWhileAnyHolderStays(t *test
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			a, e := resistFight(t, "Draco", "Drago")
-			a.put(t, "Draco", 8, 2)
-			a.put(t, "Drago", 8, 5)
-			a.put(t, "Goblin", 7, 7)
+			a.put(t, "Draco", 7, 2)
+			a.put(t, "Drago", 7, 6)
+			a.put(t, "Goblin", 7, 5)
 			a.h.roller.queue(1, 20, 1) // the goblin rolls first: it fails; Draco passes and Drago fails
 			if _, err := a.holdAt(t, "Draco", "Drago", "Goblin"); err != nil {
 				t.Fatalf("CastSpell() error = %v", err)

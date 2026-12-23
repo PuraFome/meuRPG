@@ -437,7 +437,8 @@ func creatureRiderFight(t *testing.T) (*armed, *playv1.Encounter, string) {
 		t.Fatalf("SetCombatantSide() error = %v", err)
 	}
 	a.execSQL(t, `UPDATE combatants SET grid_col = NULL, grid_row = NULL WHERE label IN ('Draco', 'Belial')`) // no auto-placed dragon in the way
-	a.castStand(t, map[string][2]int32{"Belial": {12, 5}, "Draco": {9, 5}, "Toren": {8, 8}, "Goblin": {7, 8}, "Pensantus": {1, 9}, "Brisa": {1, 1}})
+	a.castStand(t, map[string][2]int32{"Toren": {8, 8}, "Goblin": {7, 8}, "Pensantus": {1, 9}, "Brisa": {1, 1}})
+	a.castStand(t, map[string][2]int32{"Belial": {12, 5}, "Draco": {9, 5}}) // once nobody stands on their squares
 	e = a.passTo(t, e, "Belial")
 	return a, e, "Belial"
 }

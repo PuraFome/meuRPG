@@ -1458,7 +1458,7 @@ func TestRN10_FogCombatADroppedAttackOutOfSightPingsNoPlayer(t *testing.T) {
 		col    int32
 		unseen bool
 	}{
-		{"in the dark", 21, true},
+		{"in the dark", 20, true},
 		{"in Toren's light", 7, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
