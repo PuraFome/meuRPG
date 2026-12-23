@@ -5,6 +5,7 @@ import {
   type GetMoveOptionsResponse,
   type GetTurnOptionsResponse,
   JumpKind,
+  MoveMode,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import {
   type JoinSpec,
@@ -41,6 +42,7 @@ export class CombatMoveCalls {
     forced = false,
     legendaryOption = '',
     releaseReadied = false,
+    mode = MoveMode.UNSPECIFIED,
   ): Promise<MoveResult> {
     const res = await this.base.keyed(
       [
@@ -54,6 +56,7 @@ export class CombatMoveCalls {
         forced,
         legendaryOption,
         releaseReadied,
+        ...(mode ? [mode] : []),
       ],
       (sent) =>
         this.base.client.moveCombatant({
@@ -72,6 +75,7 @@ export class CombatMoveCalls {
           forced,
           legendaryOption,
           releaseReadied,
+          ...(mode ? { mode } : {}),
         }),
       key,
     );
@@ -107,6 +111,7 @@ export class CombatMoveCalls {
     encounterId: string,
     combatantId: string,
     jump?: { readonly runningStart: boolean },
+    mode = MoveMode.UNSPECIFIED,
   ): Promise<GetMoveOptionsResponse> {
     // With a jump the squares are the long jump's, and `provokes_reactor_ids` warns about its opportunity attacks as a walk's does.
     return this.base.client.getMoveOptions({
@@ -115,6 +120,7 @@ export class CombatMoveCalls {
       combatantId,
       jump: jump ? JumpKind.LONG : JumpKind.UNSPECIFIED,
       jumpRunningStart: jump?.runningStart ?? false,
+      ...(mode ? { mode } : {}),
     });
   }
 

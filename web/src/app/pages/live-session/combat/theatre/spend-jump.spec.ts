@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
@@ -268,11 +269,14 @@ describe('"Gastar movimento" without a map: "Saltar" and the crawl', () => {
     pick('Saltar');
     press('Saltar 1,5 m');
     await fixture.whenStable();
+    fixture.detectChanges();
     press('Saltar 1,5 m');
     await fixture.whenStable();
+    fixture.detectChanges();
     pick('Com corrida');
     press('Saltar 1,5 m');
     await fixture.whenStable();
+    fixture.detectChanges();
     expect(calls[0].key).toBe(calls[1].key);
     expect(calls[2].key).not.toBe(calls[1].key);
   });
@@ -346,7 +350,7 @@ describe('"Gastar movimento" without a map: "Saltar" and the crawl', () => {
   });
 
   it('lowers the limit and the number after a refusal read the combat again', async () => {
-    let jumps = limits({ longStandingDft: 80 });
+    const jumps = signal(limits({ longStandingDft: 80 }));
     const c = spentSome(300);
     const state = new CombatState();
     state.apply(theatre(c));
@@ -362,7 +366,7 @@ describe('"Gastar movimento" without a map: "Saltar" and the crawl', () => {
     ]);
     const api = fakeCombatClient({
       spendMovement: async () => {
-        jumps = limits({ longStandingDft: 50 });
+        jumps.set(limits({ longStandingDft: 50 }));
         throw err;
       },
       get: async () => theatre(c, 3),
@@ -376,7 +380,7 @@ describe('"Gastar movimento" without a map: "Saltar" and the crawl', () => {
             encounterId: 'enc',
             combatantId: c.id,
             state,
-            jumps: () => jumps,
+            jumps: () => jumps(),
           },
         },
         { provide: MatDialogRef, useValue: { close: () => undefined } },

@@ -8,6 +8,7 @@ import {
   CombatantSide,
   EncounterMode,
   HiddenRevealQuestionSchema,
+  MoveMode,
   SunlightScope,
   SpellZoneVisibility,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
@@ -644,5 +645,32 @@ describe('CombatMapCard, the sun (#704)', () => {
       fixture.detectChanges();
       expect(el.querySelector('.card__preview')).not.toBeNull();
     });
+  });
+});
+
+describe('CombatMapCard: the way of the creature on turn (#1229)', () => {
+  const way = {
+    name: 'Gárgula',
+    selected: MoveMode.WALK,
+    walkDft: 100,
+    flyDft: 400,
+    takeOffBlocked: false,
+  };
+
+  it('names the creature, shows what is left under each way and asks for the other', () => {
+    const { fixture, el } = mount({ forcedSwitch: true, wayChoice: way });
+    const group = el.querySelector('[role="radiogroup"]')!;
+    expect(group.getAttribute('aria-label')).toBe('Gárgula: a pé ou voando');
+    expect(plain(el.querySelector('.card__way')?.textContent)).toContain('A pé · 3,0 m');
+    expect(plain(el.querySelector('.card__way')?.textContent)).toContain('Voando · 12,0 m');
+    const asked: MoveMode[] = [];
+    fixture.componentInstance.wayChange.subscribe((m) => asked.push(m));
+    group.querySelectorAll('input')[1].click();
+    expect(asked).toEqual([MoveMode.FLY]);
+  });
+
+  it('is not there without a choice', () => {
+    const { el } = mount({ forcedSwitch: true });
+    expect(el.querySelector('.card__way')).toBeNull();
   });
 });

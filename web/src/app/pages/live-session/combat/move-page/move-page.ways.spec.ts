@@ -1,0 +1,209 @@
+import { create } from '@bufbuild/protobuf';
+import { TestBed } from '@angular/core/testing';
+
+import {
+  CombatantKind,
+  GetMoveOptionsResponseSchema,
+  MoveMode,
+  ReachableSquareSchema,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { JumpLimitsSchema } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import { combatant, encounter } from '../../../../core/combat/combat-testing';
+import { textOf } from '../../../../core/combat/contest-testing';
+import type { WayChoice } from '../../../../core/combat/move-ways';
+import { MovePage } from './move-page';
+
+// The states of the board "A pé ou voando e derrubado no mapa" (#1229, #1164): a Coruja that walks 1,5 m and flies 18,0 m.
+
+const owl = (over: object = {}) =>
+  combatant({
+    id: 'owl',
+    label: 'Coruja',
+    kind: CombatantKind.PLAYER,
+    mine: true,
+    col: 8,
+    row: 7,
+    speedFt: 60,
+    speedDft: 600,
+    speedFlyFt: 60,
+    movementLeftFt: 60,
+    movementLeftDft: 600,
+    airborne: true,
+    ...over,
+  });
+
+const choice = (over: Partial<WayChoice> = {}): WayChoice => ({
+  selected: MoveMode.FLY,
+  walkDft: 50,
+  flyDft: 600,
+  takeOffBlocked: false,
+  ...over,
+});
+
+const limits = (over: object = {}) =>
+  create(JumpLimitsSchema, {
+    longRunningDft: 50,
+    longStandingDft: 20,
+    highRunningDft: 30,
+    highStandingDft: 10,
+    ...over,
+  });
+
+const answer = (left: number) =>
+  create(GetMoveOptionsResponseSchema, {
+    movementLeftDft: left,
+    reachable: [create(ReachableSquareSchema, { col: 9, row: 7, costDft: 50, leftAfterDft: 0 })],
+  });
+
+function setup(inputs: Record<string, unknown> = {}, who = owl()) {
+  const fixture = TestBed.createComponent(MovePage);
+  const ref = fixture.componentRef;
+  ref.setInput(
+    'encounter',
+    encounter({ combatants: [who], currentCombatantId: who.id, turnGroupIds: [who.id] }),
+  );
+  ref.setInput('image', { url: '/images/x', width: 2000, height: 1400 });
+  ref.setInput('options', answer(600));
+  ref.setInput('ways', choice());
+  ref.setInput('jumps', limits());
+  for (const [name, value] of Object.entries(inputs)) {
+    ref.setInput(name, value);
+  }
+  fixture.detectChanges();
+  const el = fixture.nativeElement as HTMLElement;
+  const choose = (col: number, row: number) => {
+    (fixture.componentInstance as unknown as { choose(s: object): void }).choose({ col, row });
+    fixture.detectChanges();
+  };
+  const labels = () => Array.from(el.querySelectorAll('.seg__item'), (l) => textOf(l));
+  const radio = (label: string) =>
+    Array.from(el.querySelectorAll('label'))
+      .find((l) => textOf(l).includes(label))!
+      .querySelector('input')!;
+  const groups = () =>
+    Array.from(el.querySelectorAll('[role="radiogroup"]'), (g) => g.getAttribute('aria-label'));
+  const go = () => el.querySelector<HTMLButtonElement>('.move__go')!;
+  return { fixture, el, choose, labels, radio, groups, go };
+}
+
+describe('MovePage: "A pé" or "Voando"', () => {
+  it('opens on where the creature is, with what is left under each way and no jump in the air', () => {
+    const { el, labels, radio, groups } = setup();
+    expect(labels().join(' | ')).toContain('A pé · 1,5 m');
+    expect(labels().join(' | ')).toContain('Voando · 18,0 m');
+    expect(radio('Voando').checked).toBe(true);
+    expect(groups()).toEqual(['A pé ou voando']);
+    expect(textOf(el.querySelector('.move__lead')!)).toContain('Restam 18,0 m de 18,0 m');
+  });
+
+  it('only asks to change the way: nothing moves, and "Andar | Saltar" comes back on foot', () => {
+    const { fixture, radio, groups, el } = setup();
+    const asked: MoveMode[] = [];
+    const moved: unknown[] = [];
+    fixture.componentInstance.wayChange.subscribe((m) => asked.push(m));
+    fixture.componentInstance.confirm.subscribe((s) => moved.push(s));
+    radio('A pé').click();
+    expect(asked).toEqual([MoveMode.WALK]);
+    fixture.componentRef.setInput('ways', choice({ selected: MoveMode.WALK }));
+    fixture.componentRef.setInput('options', answer(50));
+    fixture.detectChanges();
+    expect(groups()).toEqual(['A pé ou voando', 'Como se mover']);
+    expect(textOf(el.querySelector('.move__lead')!)).toContain('Restam 1,5 m de 1,5 m');
+    expect(moved).toEqual([]);
+  });
+
+  it('says the way on the cost card', () => {
+    const { choose, el } = setup();
+    choose(9, 7);
+    expect(textOf(el.querySelector('.status__text')!)).toBe('Voando. Depois restam 0,0 m.');
+  });
+
+  it('refuses the own square while flying', () => {
+    const { choose, el, go } = setup();
+    choose(8, 7);
+    expect(textOf(el.querySelector('.err__title')!)).toBe('Você já está aqui');
+    expect(go().getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('lands on its own square with "A pé", for nothing, even with nothing left on foot', () => {
+    const { fixture, choose, el, go } = setup({
+      ways: choice({ selected: MoveMode.WALK, walkDft: 0 }),
+      options: create(GetMoveOptionsResponseSchema, { movementLeftDft: 0 }),
+    });
+    const moved: unknown[] = [];
+    fixture.componentInstance.confirm.subscribe((s) => moved.push(s));
+    choose(8, 7);
+    expect(textOf(el.querySelector('.status__title')!)).toBe('Mover 0,0 m');
+    expect(textOf(el.querySelector('.status__text')!)).toBe('A pé. Depois restam 0,0 m.');
+    expect(textOf(go())).toContain('Mover para cá');
+    go().click();
+    expect(moved).toEqual([{ col: 8, row: 7 }]);
+  });
+
+  it('lands by a tap on its own token', () => {
+    const { fixture, el } = setup({ ways: choice({ selected: MoveMode.WALK }) });
+    el.querySelector<HTMLElement>('.cm__surface')!.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 200, height: 140 }) as DOMRect;
+    el.querySelector<HTMLElement>('[data-id="owl"]')!.dispatchEvent(
+      new MouseEvent('click', { clientX: 85, clientY: 75, bubbles: true }),
+    );
+    fixture.detectChanges();
+    expect(textOf(el.querySelector('.status__title')!)).toBe('Mover 0,0 m');
+  });
+
+  it('keeps the own square refused for a creature already on the ground', () => {
+    const { choose, el } = setup(
+      { ways: choice({ selected: MoveMode.WALK }) },
+      owl({ airborne: false }),
+    );
+    choose(8, 7);
+    expect(textOf(el.querySelector('.err__title')!)).toBe('Você já está aqui');
+  });
+
+  it('turns "Voando" and "Saltar" off with one reason for a prone creature on the ground', () => {
+    const { el, radio } = setup(
+      {
+        ways: choice({ selected: MoveMode.WALK, takeOffBlocked: true }),
+        jumps: limits({ standUpFirst: true }),
+      },
+      owl({ airborne: false, crawling: true }),
+    );
+    const why = el.querySelector('.move__why')!;
+    expect(textOf(why)).toContain('Levante-se antes de saltar ou voar.');
+    expect(why.parentElement?.getAttribute('role')).toBe('status');
+    for (const name of ['Voando', 'Saltar']) {
+      expect(radio(name).disabled).toBe(true);
+      expect(radio(name).getAttribute('aria-describedby')).toBe(why.id);
+    }
+    expect(radio('Andar').hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('turns "Saltar" alone off for a prone creature that only walks', () => {
+    const { el, radio, groups } = setup(
+      { ways: null, jumps: limits({ standUpFirst: true }) },
+      owl({ airborne: false }),
+    );
+    expect(groups()).toEqual(['Como se mover']);
+    expect(radio('Saltar').disabled).toBe(true);
+    expect(textOf(el.querySelector('.move__why')!)).toContain('Levante-se antes de saltar.');
+    expect(textOf(el.querySelector('.move__why')!)).not.toContain('voar');
+  });
+
+  it('is the page of today with no choice, and names the sides alone while unread', () => {
+    const none = setup({ ways: null });
+    expect(none.groups()).toEqual(['Como se mover']);
+    TestBed.resetTestingModule();
+    const unread = setup({ ways: choice({ walkDft: null, flyDft: null }) });
+    expect(unread.labels().slice(0, 2)).toEqual(['A pé', 'Voando']);
+  });
+
+  it('shows the movement left after some was moved, under the other way, as the server says', () => {
+    const { el } = setup(
+      { ways: choice({ selected: MoveMode.WALK }), options: answer(40) },
+      owl({ movementUsedDft: 10, movementLeftDft: 590 }),
+    );
+    expect(textOf(el.querySelector('.move__lead')!)).toContain(
+      'Restam 1,2 m de 1,5 m (0 quadrados de 1,5 m). Você já se moveu 0,3 m.',
+    );
+  });
+});

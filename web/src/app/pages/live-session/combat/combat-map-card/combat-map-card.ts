@@ -7,6 +7,9 @@ import {
   type Encounter,
   SunlightScope,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import type { MoveMode } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import type { WayChoice } from '../../../../core/combat/move-ways';
+import { MasterWay } from './master-way';
 import { PHONE_QUERY, mediaQuery } from '../../../../shared/map-view/media-query';
 import { ownCombatant } from '../../../../core/combat/combat-view';
 import { metersFixed } from '../../../../core/units';
@@ -62,6 +65,7 @@ const CROP_MAX_SHARE = 0.6;
 @Component({
   selector: 'app-combat-map-card',
   imports: [
+    MasterWay,
     AreaOverlay,
     CombatMap,
     CombatantToken,
@@ -93,6 +97,9 @@ export class CombatMapCard {
   readonly offers = input<readonly OfferMark[]>([]);
   /** The master's switch for the reach of whoever is on turn: its name, and whether it is on. */
   readonly reachSwitch = input<{ readonly name: string; readonly on: boolean } | null>(null);
+  /** "A pé ou voando" of the creature on turn, when the server offers it (the master's map only). */
+  readonly wayChoice = input<(WayChoice & { readonly name: string }) | null>(null);
+  readonly wayChange = output<MoveMode>();
   /** The master's "Movimento forçado" box is offered (a running combat on a map): the next drag skips the opportunity attacks. */
   readonly forcedSwitch = input(false);
   /** The box is on: the next drag is forced. */

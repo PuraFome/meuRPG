@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
 
-import type { GetMoveOptionsResponse } from '../../../gen/meurpg/play/v1/combat_pb';
+import { type GetMoveOptionsResponse, MoveMode } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { CombatClient } from './combat-client';
 
 /**
@@ -13,6 +13,9 @@ export class MoveOptionsState {
   readonly data = signal<GetMoveOptionsResponse | null>(null);
   /** The read failed (the page says so): not a reason to block the move, the server still decides. */
   readonly failed = signal(false);
+  /** The choice between walking and flying, when the server offers one (`mode_choice`). It stays while the other way is read,
+   * so the control keeps its numbers and the focus; another combatant's is dropped. */
+  readonly ways = signal<ReadWays | null>(null);
   private asked = 0;
   private subject = '';
 
@@ -23,20 +26,40 @@ export class MoveOptionsState {
     encounterId: string,
     combatantId: string,
     jump?: { readonly runningStart: boolean },
+    mode = MoveMode.UNSPECIFIED,
   ): Promise<void> {
     const mine = ++this.asked;
+    if (this.ways() && this.ways()?.combatantId !== combatantId) {
+      this.ways.set(null);
+    }
     // Another combatant's circle (or a walk's for a jump) is never drawn while the answer comes.
-    const subject = jump ? `${combatantId}:jump:${jump.runningStart}` : combatantId;
+    const way = mode ? `:${mode}` : '';
+    const subject = jump
+      ? `${combatantId}:jump:${jump.runningStart}${way}`
+      : `${combatantId}${way}`;
     if (this.subject !== subject) {
       this.subject = subject;
       this.data.set(null);
       this.failed.set(false);
     }
     try {
-      const res = await api.moves.moveOptions(campaignId, encounterId, combatantId, jump);
+      const res = await (mode
+        ? api.moves.moveOptions(campaignId, encounterId, combatantId, jump, mode)
+        : api.moves.moveOptions(campaignId, encounterId, combatantId, jump));
       if (mine === this.asked) {
         this.data.set(res);
         this.failed.set(false);
+        this.ways.set(
+          res.modeChoice
+            ? {
+                combatantId,
+                mode: res.mode,
+                walkDft: res.walkLeftDft,
+                flyDft: res.flyLeftDft,
+                takeOffBlocked: res.takeOffBlocked,
+              }
+            : null,
+        );
       }
     } catch {
       // The last good answer stays: the page draws it, and the server still judges the move.
@@ -51,5 +74,15 @@ export class MoveOptionsState {
     this.subject = '';
     this.data.set(null);
     this.failed.set(false);
+    this.ways.set(null);
   }
+}
+
+/** The choice as the last answer for a combatant said it. */
+export interface ReadWays {
+  readonly combatantId: string;
+  readonly mode: MoveMode;
+  readonly walkDft: number;
+  readonly flyDft: number;
+  readonly takeOffBlocked: boolean;
 }

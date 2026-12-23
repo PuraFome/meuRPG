@@ -76,6 +76,7 @@
           >{{ fullscreen.active() ? 'Sair da tela cheia' : 'Tela cheia' }}
         </button>
       }
+      <app-master-way [choice]="preview() ? null : wayChoice()" (wayChange)="wayChange.emit($event)" />
       @if (reachSwitch() || (forcedSwitch() && !preview())) {
         <div class="card__switches">
           @if (reachSwitch(); as sw) {

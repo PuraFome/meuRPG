@@ -28,12 +28,7 @@
           <p class="move__lead">{{ lead() }}</p>
         }
       }
-      @if (jumps() && !release()) {
-        <app-segmented class="move__seg" label="Como se mover" [segments]="modes" [value]="mode()" (choose)="setMode($event)" />
-        @if (jumping()) {
-          <app-segmented class="move__seg" label="Tipo de salto" [segments]="kinds" [value]="kind()" (choose)="setKind($event)" />
-        }
-      }
+      <app-move-choices [choice]="ways_.choice()" [jumps]="!!jumps() && !release()" [standUpFirst]="!release() && standUpFirst()" [jumping]="jumping()" [kind]="kind()" (wayChange)="setWay($event)" (modeChange)="setMode($event)" (kindChange)="setKind($event)" />
     }
 
     @if (!soloHeight() && !goneView()) {

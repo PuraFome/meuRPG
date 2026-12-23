@@ -9,6 +9,7 @@ import {
   ReachableSquareSchema,
   RefusedSquareSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { JumpLimitsSchema } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { textOf } from '../../../../core/combat/contest-testing';
 import { MovePage } from './move-page';
@@ -136,6 +137,40 @@ describe('MovePage: moving with a grappled creature (board W7-Xb 6)', () => {
     expect(textOf(el.querySelector('.mr-notice--danger')!)).toContain(
       'Não há casa livre atrás de você para quem você segura.',
     );
+  });
+
+  describe('in a long jump', () => {
+    const jumpOptions = () => {
+      const t = setup();
+      t.fixture.componentRef.setInput(
+        'jumps',
+        create(JumpLimitsSchema, { longRunningDft: 160, longStandingDft: 80 }),
+      );
+      t.fixture.detectChanges();
+      Array.from(t.el.querySelectorAll('label'))
+        .find((l) => textOf(l).includes('Saltar'))!
+        .querySelector('input')!
+        .click();
+      t.fixture.detectChanges();
+      return t;
+    };
+
+    it('shows the dragged square, the line and the sentence, as a walk does', () => {
+      const { el, choose } = jumpOptions();
+      choose(6, 7);
+      expect(el.querySelector('.cm__dragged')).not.toBeNull();
+      expect(el.querySelector('[data-testid="drag-line"]')).not.toBeNull();
+      expect(textOf(el.querySelector('[data-testid="drag-text"]')!)).toContain(
+        'o Hobgoblin, que você agarra, vem atrás',
+      );
+    });
+
+    it('refuses a square with no room to drag', () => {
+      const { el, choose } = jumpOptions();
+      choose(8, 9);
+      expect(textOf(el.querySelector('.mr-notice--danger')!)).toContain('Sem casa para arrastar');
+      expect(el.querySelector('.cm__dragged')).toBeNull();
+    });
   });
 
   it('says none of it when the mover drags nobody', () => {
