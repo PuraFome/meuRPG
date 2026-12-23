@@ -7562,14 +7562,17 @@ message ReactionWindow {
   // an answer that asks one more thing (Hellish Rebuke's saving throw, the
   // monk's throw back). A second step is answered like the first.
   bool second_step = 12;
-  // The reactor's player is on the map now: they set the mark on entering it and
+  // The reactor's player marked the window: they set the mark on entering the map or the dice and
   // cleared it on going back (MarkReactionRolling, with `clear`). The master reads
   // "Rolando…"; the player reads their own mark back (a second device shows it).
   // False when nobody marked the window or the mark was cleared; read by the master
-  // and the reactor's player only. On a READIED window the mark means the player is on the map
-  // choosing the square or the point of a release; on any other kind, rolling a die. It never
+  // and the reactor's player only. On a READIED window the mark means the player is busy with
+  // the release, and `busy` says with what; on any other kind, rolling a die. It never
   // changes what the window accepts.
   bool rolling = 13;
+  // What the player is busy with while `rolling` is set (the map or the dice), read by whoever reads `rolling`. Unspecified
+  // when `rolling` is false or hidden.
+  ReactionBusy busy = 17;
   // Only the master: the reactor is a player's character and nobody answered in the first 10 s, so the question has come
   // to the master ("10 s sem resposta"). The player may still answer; the first answer wins and the other reads
   // REACTION_ALREADY_ANSWERED.
@@ -7952,6 +7955,11 @@ message AnswerReactionRequest {
   // target takes). Copied one to one into the request the release builds, which checks it as it does. `invalid_argument` on a
   // pass, on another kind of window, or on a row that is not a spell.
   repeated RayRoll ray_rolls = 21;
+  // READIED, a readied attack (a held spell attack too) released at a table with physical dice: the faces of the dice an
+  // effect adds to the attack roll (Bênção, Perdição, a maneuver die), as RollAttackRequest.extra_die_faces. Copied one to
+  // one into the request the release builds, which checks them as it does. `invalid_argument` on a pass, on another kind of
+  // window, and on a readied action that is not released as an attack (a readied cast takes none).
+  repeated int32 extra_die_faces = 22;
 }
 
 // MarkReactionRollingRequest marks a window as being rolled, or, from the master on a READIED window, begins its wait.
@@ -7959,10 +7967,23 @@ message MarkReactionRollingRequest {
   string campaign_id = 1;
   string encounter_id = 2;
   string window_id = 3;
-  // The player came back from the map: it takes the mark off. It does not restart the
+  // The player came back from the map or the dice: it takes the mark off. It does not restart the
   // wait: the wait began at the first mark (or at the master's call, if it came first) and no later mark or clear
   // changes that.
   bool clear = 4;
+  // What the player is busy with: the map (choosing a square or a point) or the dice (typing them). Unspecified is the
+  // map, what a mark meant before there was a choice. A mark that only changes this while the window is already marked
+  // updates it and does not restart the wait. Ignored when `clear` is set.
+  ReactionBusy busy = 5;
+}
+
+// ReactionBusy is what the reactor's player is busy with while a window is marked as being rolled.
+enum ReactionBusy {
+  REACTION_BUSY_UNSPECIFIED = 0;
+  // On the map, choosing the square or the point of a release.
+  REACTION_BUSY_MAP = 1;
+  // Typing the dice of a release.
+  REACTION_BUSY_DICE = 2;
 }
 
 message MarkReactionRollingResponse {
@@ -7979,6 +8000,12 @@ message AnswerReactionResponse {
   // open and no slot or reaction is spent. The master is asked too when he answers for the player, and answers after the
   // player's first 10 s.
   HeldRollOffer held_roll_offer = 3;
+  // What the release of a readied action rolled, as RollAttack or CastSpell showed it to the same caller: the attack roll
+  // and the pending damage of a readied attack (a held spell attack too), the cast of a readied spell. Unset for any other
+  // answer, and while a roll a reaction window holds has not rolled yet.
+  AttackRoll attack_roll = 4;
+  PendingDamage pending_damage = 5;
+  SpellCast cast = 6;
 }
 
 // ReactionResult is what an answered window did, read by the reactor and the
