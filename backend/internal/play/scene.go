@@ -1238,7 +1238,7 @@ func (c *sceneRollCall) write(ctx context.Context, session playdb.GameSession, s
 		ev.Audience = in.users // the roll counts for them, and for the master, in the summary
 	}
 	c.out.ev = ev
-	tc, err := c.s.openTx(ctx, combatTx{tx: c.tx, q: c.q, session: session, now: c.s.now(), characterID: &c.out.who.ID, hash: c.hash})
+	tc, err := c.s.openTx(ctx, combatTx{tx: c.tx, q: c.q, session: session, now: c.s.now(), characterID: &c.out.who.ID, hash: c.hash, actorUserID: heldViewer(ctx, c.m).UserID})
 	if err != nil {
 		return err
 	}

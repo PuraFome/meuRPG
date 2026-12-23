@@ -425,7 +425,7 @@ func (s *Service) rollOwnGroupCheck(ctx context.Context, q *playdb.Queries, tx p
 	if err != nil {
 		return groupCheckEvent{}, "", err
 	}
-	if err := s.rollMember(ctx, q, tx, m.CampaignID, session, checkID, who.ID, in, false, force.refuses(in.inApp)); err != nil {
+	if err := s.rollMember(ctx, q, tx, m, session, checkID, who.ID, in, false, force.refuses(in.inApp)); err != nil {
 		return groupCheckEvent{}, "", err
 	}
 	if hold.asking() {
@@ -436,7 +436,8 @@ func (s *Service) rollOwnGroupCheck(ctx context.Context, q *playdb.Queries, tx p
 
 // rollMember rolls a character's check for an open group check: its number for the skill
 // and a d20 in the mode of the character's circumstances, or no die for a save that fails by itself.
-func (s *Service) rollMember(ctx context.Context, q *playdb.Queries, tx pgx.Tx, campaignID string, session playdb.GameSession, checkID, characterID string, in checkInput, byMaster, wrongForm bool) error {
+func (s *Service) rollMember(ctx context.Context, q *playdb.Queries, tx pgx.Tx, m authz.Membership, session playdb.GameSession, checkID, characterID string, in checkInput, byMaster, wrongForm bool) error {
+	campaignID := m.CampaignID
 	check, err := openCheckOfMember(ctx, q, session.ID, checkID, characterID)
 	if err != nil {
 		return err
@@ -445,7 +446,7 @@ func (s *Service) rollMember(ctx context.Context, q *playdb.Queries, tx pgx.Tx, 
 	if err != nil {
 		return err
 	}
-	spec := memberRoll{check: check, characterID: characterID, in: in, byMaster: byMaster}
+	spec := memberRoll{check: check, characterID: characterID, in: in, byMaster: byMaster, actor: heldViewer(ctx, m).UserID}
 	reliable := false
 	if len(options) == 1 && options[0].Known {
 		spec.bonus, spec.known, spec.lucky, reliable = options[0].Bonus, true, options[0].Lucky, options[0].ReliableTalent
@@ -533,8 +534,9 @@ type memberRoll struct {
 	characterID string
 	in          checkInput
 	byMaster    bool
-	bonus       int // the sheet's own number for the check: the roll's modifier
-	counted     int // the number the d20 is counted with: bonus and what the effects add
+	actor       string // who made the roll: the one who answered, for a held one
+	bonus       int    // the sheet's own number for the check: the roll's modifier
+	counted     int    // the number the d20 is counted with: bonus and what the effects add
 	known       bool
 	lucky       bool
 	floor       rollFloor // the lowest number the d20 of this check counts as
@@ -637,7 +639,7 @@ func (s *Service) keepMemberRoll(ctx context.Context, q *playdb.Queries, tx pgx.
 		roll.Notes = append(rollnote.OfSources(spec.mode.Sources, spec.mode.hide), spec.mode.effectNotes(names)...)
 	}
 	roll.Favor, roll.FavorPrompt = spec.favor.Used, spec.favor.Prompt
-	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), characterID: &spec.characterID})
+	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), characterID: &spec.characterID, actorUserID: spec.actor})
 	if err != nil {
 		return err
 	}
@@ -693,7 +695,7 @@ func (s *Service) RollForPlayer(
 	ctx = context.WithValue(ctx, groupHoldKey{}, hold)
 	_, _, err = s.groupWrite(ctx, m, key, idem.Hash(heldmsg.HashForm(req.Msg, in.inApp)), eventGroupCheckRolled, func(q *playdb.Queries, tx pgx.Tx, session playdb.GameSession) (groupCheckEvent, string, error) {
 		hold.offer, hold.lucky, hold.held = nil, nil, nil
-		if err := s.rollMember(ctx, q, tx, m.CampaignID, session, checkID, characterID, in, true, false); err != nil {
+		if err := s.rollMember(ctx, q, tx, m, session, checkID, characterID, in, true, false); err != nil {
 			return groupCheckEvent{}, "", err
 		}
 		if hold.asking() {
