@@ -245,8 +245,8 @@ func TestActingForTheCasterNeedsTheCastersTurn(t *testing.T) {
 func TestTheCardsMoveStaysFree(t *testing.T) {
 	t.Parallel()
 	c, z := nextBeam(t)
-	c.mustMoveBeam(t, c.master, z.GetId(), 3, 1) // 75 feet away, over nobody
-	c.wantBeamAt(t, 3, false)
+	c.mustMoveBeam(t, c.master, z.GetId(), 1, 7) // 85 feet away, over nobody
+	c.wantBeamAt(t, 1, false)
 	c.passTo(t, c.get(t, c.master), "Pensantus")
 	c.mustMoveBeam(t, c.master, z.GetId(), 18, 7)
 	if got := c.oneZone(t, c.master, moonbeamKey).GetOrigin().GetCol(); got != 18 {
