@@ -154,12 +154,13 @@ func TestAKeptSceneCheckSettlesOnItsEffectDie(t *testing.T) {
 	if again := send().GetHeldRollOffer(); offer == nil || again.GetHoldId() != offer.GetHoldId() {
 		t.Fatalf("the question = %v, then %v on a retry", offer, again)
 	}
-	a.keepDie(t, a.caio, offer.GetHoldId())
-	roll := send().GetRoll()
+	roll := a.keepSceneAnswer(t, a.caio, offer.GetHoldId())
 	wantKeptTotal(t, "the settled scene check", roll.GetRoll().GetTotal(), offer.GetD20().GetTotal())
 	if !hasDieSource(roll, "+1d4: 4") {
 		t.Errorf("the sources = %v, want the d4 of 4", roll.GetSources())
 	}
+	// The first call again reads the same roll (a replay has no sources).
+	wantKeptTotal(t, "the retry", send().GetRoll().GetRoll().GetTotal(), offer.GetD20().GetTotal())
 }
 
 func TestAKeptHintTrySettlesOnItsEffectDie(t *testing.T) {
