@@ -31,6 +31,7 @@ type weaponHero struct {
 	weapons []string
 	armor   string
 	highElf bool // a high elf, whose race grants Lâmina de Brasa; the sheet types no cantrip
+	second  bool // the cantrips also hurt a second creature within 5 ft (1d8 + the modifier of fire)
 }
 
 // swordMage is a fighter 5 (Extra Attack) and wizard 1: character level 6, one die of each cantrip.
@@ -58,6 +59,9 @@ func weaponCantripParty(t *testing.T, h weaponHero) *armed {
 			spell := tableSpell(s.name, 0, "class:wizard", s.kind, tableTarget(rulesv1.TableSpellTargetKind_TABLE_SPELL_TARGET_KIND_CREATURE))
 			spell.Range.DistanceFt = s.ft
 			spell.WeaponAttack = &rulesv1.TableSpellWeaponAttack{Hit: &rulesv1.TableSpellTierDamage{DamageTypeKey: s.typ, PerTier: "1d8"}}
+			if h.second {
+				spell.WeaponAttack.Second = &rulesv1.TableSpellSecondCreature{WithinFt: 5, Damage: &rulesv1.TableSpellTierDamage{DamageTypeKey: "damage-type:fire", PerTier: "1d8", AddsModifier: true}}
+			}
 			if _, err := a.master.table.CreateTableEntry(t.Context(), connect.NewRequest(&rulesv1.CreateTableEntryRequest{
 				CampaignId: a.campaignID, Body: &rulesv1.CreateTableEntryRequest_TableSpell{TableSpell: spell},
 			})); err != nil {
