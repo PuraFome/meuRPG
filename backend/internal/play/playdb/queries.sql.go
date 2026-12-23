@@ -9666,6 +9666,7 @@ const listSpaces = `-- name: ListSpaces :many
 SELECT id, size, grid_col, grid_row, mounted_on_id, hidden, space_off FROM combatants
 WHERE encounter_id = $1 AND NOT dismissed
     AND (size IN ('large', 'huge', 'gargantuan') OR mounted_on_id IS NOT NULL OR space_off IS NOT NULL)
+ORDER BY id
 `
 
 type ListSpacesRow struct {

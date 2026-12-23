@@ -53,5 +53,5 @@ func hasUnreadEffect(states map[string][]playdb.CombatantState, c playdb.Combata
 // hiddenToRoller says which sources of its own roll a combatant's player may not read the origin of: advantage.HideFor over the
 // effects it carries.
 func hiddenToRoller(states map[string][]playdb.CombatantState, who playdb.Combatant) func(combat.Source) bool {
-	return advantage.Veiling(advantage.HideFor(hiddenConditionsOf(states, who), hasHiddenEffect(states, who.ID)), space.Veiled(who.SpaceOff))
+	return advantage.Veiling(advantage.HideFor(hiddenConditionsOf(states, who), hasHiddenEffect(states, who.ID)), space.Veiled(who.SpaceOff), space.Veiled(who.SpaceOff))
 }

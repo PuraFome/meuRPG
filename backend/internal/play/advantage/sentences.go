@@ -109,13 +109,24 @@ func FromEffect(src combat.Source) bool {
 	return false
 }
 
-// Veiling is hide that also keeps from a player the squeeze of a rider whose mount the master hides (RN-10).
-func Veiling(hide func(combat.Source) bool, veiled bool) func(combat.Source) bool {
-	if !veiled {
+// Veiling is hide that also keeps from a player a squeeze that is not theirs to read (RN-10), such as that of a rider whose
+// mount the master hides: roller says it of the sources of who rolls, target of the one against who is attacked.
+func Veiling(hide func(combat.Source) bool, roller, target bool) func(combat.Source) bool {
+	if !roller && !target {
 		return hide
 	}
 	return func(src combat.Source) bool {
-		return hide != nil && hide(src) || src.Kind == combat.SourceSqueezed || src.Kind == combat.SourceSqueezedSave || src.Kind == combat.SourceSqueezedTarget
+		switch src.Kind {
+		case combat.SourceSqueezed, combat.SourceSqueezedSave:
+			if roller {
+				return true
+			}
+		case combat.SourceSqueezedTarget:
+			if target {
+				return true
+			}
+		}
+		return hide != nil && hide(src)
 	}
 }
 

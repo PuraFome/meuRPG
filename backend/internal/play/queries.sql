@@ -202,7 +202,8 @@ ORDER BY order_index, created_at, id;
 -- listed for its mount's sake.
 SELECT id, size, grid_col, grid_row, mounted_on_id, hidden, space_off FROM combatants
 WHERE encounter_id = $1 AND NOT dismissed
-    AND (size IN ('large', 'huge', 'gargantuan') OR mounted_on_id IS NOT NULL OR space_off IS NOT NULL);
+    AND (size IN ('large', 'huge', 'gargantuan') OR mounted_on_id IS NOT NULL OR space_off IS NOT NULL)
+ORDER BY id;
 
 -- name: SetCombatantSpace :exec
 -- What a combatant's space does not hold, as worked out for where it stands (play/space.Pack).

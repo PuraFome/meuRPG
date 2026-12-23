@@ -1140,7 +1140,8 @@ export enum AdvantageSourceKind {
 
   /**
    * A squeezing creature (Combatant.squeezed): disadvantage on its own attack rolls and on its Dexterity saving throws.
-   * Read by every viewer who reads the roll and sees the creature.
+   * Read by who reads the roll and may read where it comes from: for a rider whose mount the master hides, or that the
+   * viewer does not see, a player reads OTHER_SOURCE (RN-10).
    *
    * @generated from enum value: ADVANTAGE_SOURCE_KIND_SQUEEZED = 122;
    */

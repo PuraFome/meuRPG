@@ -178,7 +178,8 @@ const (
 	// the master reads it: a player reads "Outra fonte" and never the type (RN-10).
 	AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_TARGET_CREATURE_TYPE AdvantageSourceKind = 118
 	// A squeezing creature (Combatant.squeezed): disadvantage on its own attack rolls and on its Dexterity saving throws.
-	// Read by every viewer who reads the roll and sees the creature.
+	// Read by who reads the roll and may read where it comes from: for a rider whose mount the master hides, or that the
+	// viewer does not see, a player reads OTHER_SOURCE (RN-10).
 	AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_SQUEEZED AdvantageSourceKind = 122
 	// The target squeezes: advantage for the attacks against it, for the same viewers.
 	AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_SQUEEZED_TARGET AdvantageSourceKind = 123

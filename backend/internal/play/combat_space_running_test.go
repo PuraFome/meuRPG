@@ -33,13 +33,13 @@ func openFloor() onlyFloor {
 }
 
 // largeBrisaAttacksAndCasts has Brisa attack Goblin 1 on one turn and cast on it on the next, passing both.
-func (c *cave) largeBrisaAttacksAndCasts(t *testing.T, e *playv1.Encounter) {
+func (c *cave) largeBrisaAttacksAndCasts(t *testing.T, e *playv1.Encounter, roll func(*playv1.RollAttackRequest)) {
 	t.Helper()
 	c.passTo(t, e, "Brisa")
 	if tg := targetOf(c.mustOptions(t, c.bia, c.get(t, c.bia), "Brisa"), maceKey, "Goblin 1"); tg == nil || tg.GetDistanceFt() != 5 || tg.GetTooFar() {
 		t.Fatalf("Goblin 1 in Brisa's targets = %v, want 5 ft and in reach", tg)
 	}
-	hit := c.mustAttack(t, c.bia, c.get(t, c.bia), "Brisa", maceKey, "Goblin 1", d20(2))
+	hit := c.mustAttack(t, c.bia, c.get(t, c.bia), "Brisa", maceKey, "Goblin 1", roll)
 	if got := hit.GetRoll().GetOutcome(); got != playv1.AttackOutcome_ATTACK_OUTCOME_MISS {
 		t.Errorf("the attack with a 2 = %v, want a miss", got)
 	}
@@ -76,14 +76,19 @@ func TestSpaceRunningFightEveryActionStillGoes(t *testing.T) {
 		at, goblin, caster [2]int32
 		open               bool
 		inside             bool
+		attack             func(*playv1.RollAttackRequest)
 		burningDice        []int
 	}{
 		// Brisa on (22..23, 5..6): column 23 is wall.
-		{name: "over a wall", at: [2]int32{22, 5}, goblin: [2]int32{21, 4}, caster: [2]int32{21, 6}, burningDice: []int{2}},
+		{
+			name: "over a wall", at: [2]int32{22, 5}, goblin: [2]int32{21, 4}, caster: [2]int32{21, 6}, burningDice: []int{2, 2},
+			// She squeezes there: two d20 on her attack and on her Dexterity save.
+			attack: func(r *playv1.RollAttackRequest) { r.D20Faces = []int32{2, 2} },
+		},
 		// Brisa on (17..18, 5..6): Goblin 2 is on (18, 6).
-		{name: "over a creature", at: [2]int32{17, 5}, goblin: [2]int32{16, 5}, caster: [2]int32{16, 6}, inside: true, burningDice: []int{2, 2}},
+		{name: "over a creature", at: [2]int32{17, 5}, goblin: [2]int32{16, 5}, caster: [2]int32{16, 6}, inside: true, attack: d20(2), burningDice: []int{2, 2}},
 		// Brisa on (23..24, 7..8), open floor: column 24 is past the edge.
-		{name: "past the edge", at: [2]int32{23, 7}, goblin: [2]int32{22, 7}, caster: [2]int32{22, 8}, open: true, burningDice: []int{2}},
+		{name: "past the edge", at: [2]int32{23, 7}, goblin: [2]int32{22, 7}, caster: [2]int32{22, 8}, open: true, attack: d20(2), burningDice: []int{2}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -98,7 +103,7 @@ func TestSpaceRunningFightEveryActionStillGoes(t *testing.T) {
 			}
 			c.putLarge(t, "Brisa", tc.at[0], tc.at[1])
 
-			c.largeBrisaAttacksAndCasts(t, e)
+			c.largeBrisaAttacksAndCasts(t, e, tc.attack)
 			c.largeBrisaSaves(t, e, tc.burningDice)
 			wantSquare(t, c, "Brisa", tc.at)
 		})

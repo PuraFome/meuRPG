@@ -257,7 +257,6 @@ func (f modeFacts) scene(attacker, target playdb.Combatant, traits link.Traits, 
 	s.TargetUnseen = f.unseen(attacker, target)
 	s.AllyNearTarget = known && traits.PackTactics && f.allyOf(attacker, target, view) != nil
 	s.HostileNearAttacker = known && ranged && !ignoresHostileNearby(shape, traits) && f.hostileNear(attacker, view)
-	seenSqueezes(&s, pool, attacker, target)
 	f.ambush(&s, target, traits)
 	return s
 }

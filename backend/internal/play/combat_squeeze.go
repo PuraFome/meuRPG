@@ -9,7 +9,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/space"
-	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -51,18 +50,22 @@ func (s *Service) settleSpaces(ctx context.Context, c *combatTx) error {
 }
 
 // standingNow is cs with each creature's space as it stands on its square now, for a change that goes on after a move.
-// The terrain is read only when some creature is bigger than one square.
+// The terrain is read only when a creature bigger than one square is placed, and once in a change: only a door the change
+// opens alters the squares a creature can stand on.
 func (s *Service) standingNow(ctx context.Context, c *combatTx, cs []playdb.Combatant) ([]playdb.Combatant, error) {
 	if isTheatre(c.enc) || !slices.ContainsFunc(cs, func(x playdb.Combatant) bool {
-		return x.SpaceOff != nil || sizeToGrid[sizeKey(x.Size)].Side() > 1
+		return x.SpaceOff != nil || placed(x) && !x.Dismissed && sizeToGrid[sizeKey(x.Size)].Side() > 1
 	}) {
 		return cs, nil
 	}
-	t, err := s.terrainOf(ctx, c.tx, c.session.CampaignID, c.enc)
-	if err != nil {
-		return nil, err
+	if c.spaceTerrain == nil {
+		t, err := s.terrainOf(ctx, c.tx, c.session.CampaignID, c.enc)
+		if err != nil {
+			return nil, err
+		}
+		c.spaceTerrain = &t
 	}
-	return standing(cs, t), nil
+	return standing(cs, *c.spaceTerrain), nil
 }
 
 // standing is a copy of cs with each SpaceOff worked out on t; a rider carries its mount's.
@@ -87,21 +90,9 @@ func squeezes(c playdb.Combatant) bool {
 	return placed(c) && space.Squeezed(c.SpaceOff, squareOfCombatant(c))
 }
 
-// mountSeen says whether cs holds the mount of a rider: a creature that rides nothing needs none.
-func mountSeen(cs []playdb.Combatant, c playdb.Combatant) bool {
-	return c.MountedOnID == nil || ridingOn(cs, c) != nil
-}
-
-// seenSqueezes takes from the scene the squeeze of a rider whose mount the viewer's pool does not hold (RN-10).
-func seenSqueezes(s *combat.AttackScene, pool []playdb.Combatant, attacker, target playdb.Combatant) {
-	s.Attacker.Squeezed = s.Attacker.Squeezed && mountSeen(pool, attacker)
-	s.Target.Squeezed = s.Target.Squeezed && mountSeen(pool, target)
-}
-
-// squeezeFor puts on out what the viewer reads of a squeezing creature (RN-10): a rider's is its mount's, told to who sees
-// the mount.
+// squeezeFor puts on out what the viewer reads of a squeezing creature (RN-10): a rider's is told to who sees the mount.
 func squeezeFor(out *playv1.Combatant, c playdb.Combatant, cs []playdb.Combatant, v combatViewer) {
-	if m := ridingOn(cs, c); !squeezes(c) || !mountSeen(cs, c) || m != nil && !v.sees(*m) {
+	if m := ridingOn(cs, c); !squeezes(c) || c.MountedOnID != nil && (m == nil || !v.sees(*m)) {
 		return
 	}
 	out.Squeezed = true

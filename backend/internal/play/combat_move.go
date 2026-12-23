@@ -938,7 +938,7 @@ func (s *Service) openMoveFeatures(ctx context.Context, a *moveAttempt) error {
 	}
 	moved, from := a.target, a.target
 	moved.GridCol, moved.GridRow = &a.newCol, &a.newRow
-	moved = standing([]playdb.Combatant{moved}, a.terrain)[0]
+	moved = standing([]playdb.Combatant{moved}, a.terrain.WithOpened(a.opened))[0]
 	ids, err := s.openFeatureWindows(ctx, a.c, a.cs, featureMoment{kind: rules.FeatureTriggerMoves, mover: moved, from: &from})
 	a.made.FeatureWindows = ids
 	return err
@@ -1038,6 +1038,7 @@ func (s *Service) openDoors(ctx context.Context, c *combatTx, mover playdb.Comba
 	if len(squares) == 0 || s.doors == nil || c.enc.MapID == nil {
 		return nil, nil
 	}
+	c.spaceTerrain = nil // a door that opens changes where a creature can stand
 	opened, err := s.doors.OpenDoors(ctx, c.tx, c.session.CampaignID, *c.enc.MapID, squares)
 	if err != nil {
 		return nil, fmt.Errorf("open the doors on the way: %w", err)

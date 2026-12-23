@@ -107,8 +107,13 @@ func (v combatViewer) hidesSource(states map[string][]playdb.CombatantState, cs 
 		conds = append(conds, hiddenConditionsOf(states, c)...)
 		unread = unread || hasUnreadEffect(states, c, v)
 	}
-	veiled := slices.ContainsFunc(cs, func(c playdb.Combatant) bool { return space.Veiled(c.SpaceOff) })
-	return advantage.Veiling(advantage.HideFor(conds, unread), veiled)
+	// The roller comes first and the target last; a creature alone is both.
+	return advantage.Veiling(advantage.HideFor(conds, unread), v.veilsSqueeze(cs[0]), v.veilsSqueeze(cs[len(cs)-1]))
+}
+
+// veilsSqueeze says c is a rider squeezing by a mount the master hides or the viewer does not see.
+func (v combatViewer) veilsSqueeze(c playdb.Combatant) bool {
+	return space.Veiled(c.SpaceOff) || c.MountedOnID != nil && v.unseen[*c.MountedOnID]
 }
 
 // hiddenFrom is deathHiddenFrom for an event that was stamped when it was written:
