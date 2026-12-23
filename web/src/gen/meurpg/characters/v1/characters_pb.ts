@@ -4257,7 +4257,8 @@ export type LevelUpOptions = Message<"meurpg.characters.v1.LevelUpOptions"> & {
   /**
    * True at an Ability Score Improvement level: +2 in one ability or +1 in
    * two (LevelUpChoices.ability_increase), no own score above 20, or above the
-   * limit of a feature that raises it. The SRD 5.1 has no feats.
+   * limit of a feature that raises it. Where the table uses feats, one of `feats`
+   * may be taken in its place.
    *
    * @generated from field: bool ability_score_improvement = 11;
    */
@@ -4535,6 +4536,9 @@ export type LevelUpOptions = Message<"meurpg.characters.v1.LevelUpOptions"> & {
    * The warlock's own swap, at every level of the class for a character that has an
    * invocation: `picks` are the ones it has, `pool` the ones it may take at the new level
    * and `blocked` the ones it cannot, each with why, judged on the sheet at the new level.
+   * Where the level asks for the Pact Boon, or the table's rule offers it for a swap, an
+   * invocation that lacks only a boon is in `pool`: LevelUpCharacter judges it with the
+   * boon sent, and refuses it when the boon does not match.
    * The group is "invocation". The request names the given up one in
    * LevelUpChoices.swap_invocation_key and the new one among feature_choice_keys. A player
    * receives in `pool` and `blocked` none of the options the table retired or switched off.
@@ -5097,7 +5101,8 @@ export type LevelUpSwapGroup = Message<"meurpg.characters.v1.LevelUpSwapGroup"> 
   /**
    * What it may take instead: the pool of the group (the SRD's and the table's options)
    * without the picks it has. In swap_groups, prerequisites are checked when the level is taken;
-   * in invocation_swap, the options whose prerequisite is unmet are in `blocked` instead.
+   * in invocation_swap, the options whose prerequisite is unmet are in `blocked` instead,
+   * but for one that lacks only a Pact Boon the level may change (LevelUpOptions.invocation_swap).
    *
    * @generated from field: repeated meurpg.characters.v1.LevelUpNamedKey pool = 4;
    */
