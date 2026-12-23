@@ -1,5 +1,5 @@
 import type { DamagePart } from '../../../gen/meurpg/play/v1/combat_rolls_pb';
-import { type ExtraPick, activeParts, partDice } from './damage-parts';
+import { type ExtraPick, activeParts, initialPicks, partDice } from './damage-parts';
 
 /** The extra die of Divine Smite: whether it counts depends on the target, so the server keeps it out of every group
  * (`inGroup` in `combat_parts.go`) and it keeps its own `part_key`. */
@@ -84,6 +84,25 @@ function field(key: string, own: boolean, rolled: readonly Rolled[], named: bool
     label = `${rolled[0].part.labelPt}${typePt ? `, ${typePt}` : ''}: ${formula}`;
   }
   return { key, kind: own ? 'part' : 'type', label, hint: rangeHint(min, max), min, max };
+}
+
+/** The fields of a damage whose dice come in more than one part, with the extras marked as they come, for a screen that
+ * has no extras to mark; empty with one part, typed as one sum (`typed_sum`). */
+export function splitFields(parts: readonly DamagePart[]): readonly TypedField[] {
+  const picks = initialPicks(parts);
+  const rolled = activeParts(parts, picks).filter(
+    (p) =>
+      partDice(
+        p,
+        picks.find((x) => x.key === p.key),
+      ).count > 0,
+  );
+  return rolled.length > 1 ? typedFields(parts, picks) : [];
+}
+
+/** The fixed numbers of the parts that count, which the player does not type. */
+export function partsFlat(parts: readonly DamagePart[]): number {
+  return activeParts(parts, initialPicks(parts)).reduce((sum, p) => sum + p.flat, 0);
 }
 
 /** The `typed_parts` of the request: the sums in the order of the fields, each under its type or its part. */

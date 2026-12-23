@@ -76,6 +76,7 @@ import { CastArea } from './cast-area';
 import { CastCaller } from './cast-caller';
 import { CastChoices } from './cast-choices';
 import { CastDamage } from './cast-damage';
+import { CastDamageRoll } from './cast-damage-roll';
 import { D20_FIELDS, CastMode } from './cast-mode';
 import { CastQuestions } from './cast-questions';
 import { CastResult, CastSlots } from './cast-result';
@@ -129,6 +130,7 @@ let nextId = 0;
     MatButtonModule,
     MetamagicPicker,
     MatIconModule,
+    CastDamageRoll,
     MultiRoll,
     RollModePicker,
     ReleaseBandView,
@@ -410,6 +412,12 @@ export class CastSheet {
 
   protected async rollTyped(sum: number): Promise<void> {
     if (await this.damage.rollTyped(sum)) {
+      this.s.typing.set(false);
+    }
+  }
+
+  protected async rollParts(sums: number[]): Promise<void> {
+    if (await this.damage.rollParts(sums)) {
       this.s.typing.set(false);
     }
   }

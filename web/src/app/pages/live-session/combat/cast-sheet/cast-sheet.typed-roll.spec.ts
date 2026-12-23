@@ -78,8 +78,26 @@ describe('a failed typed damage keeps the typed form open', () => {
 
 describe('a typed damage with a die of its own beside the dice of the spell', () => {
   const parts = [
-    { key: 'weapon', labelPt: 'Raio Ardente', diceCount: 2, diceSides: 6, flat: 1, damageTypeKey: 'damage-type:fire', damageTypePt: 'fogo', slotOptions: [] },
-    { key: 'cast-die:x', labelPt: 'Foco Ardente', diceCount: 1, diceSides: 8, flat: 0, damageTypeKey: 'damage-type:fire', damageTypePt: 'fogo', slotOptions: [] },
+    {
+      key: 'weapon',
+      labelPt: 'Raio Ardente',
+      diceCount: 2,
+      diceSides: 6,
+      flat: 1,
+      damageTypeKey: 'damage-type:fire',
+      damageTypePt: 'fogo',
+      slotOptions: [],
+    },
+    {
+      key: 'cast-die:x',
+      labelPt: 'Foco Ardente',
+      diceCount: 1,
+      diceSides: 8,
+      flat: 0,
+      damageTypeKey: 'damage-type:fire',
+      damageTypePt: 'fogo',
+      slotOptions: [],
+    },
   ];
 
   it('draws one field for each part and sends the sums as typed_parts', async () => {
@@ -135,7 +153,9 @@ describe('a typed damage with a die of its own beside the dice of the spell', ()
     await fixture.whenStable();
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    (fixture.componentInstance as unknown as { typing: { set(v: boolean): void } }).typing.set(true);
+    (fixture.componentInstance as unknown as { typing: { set(v: boolean): void } }).typing.set(
+      true,
+    );
     fixture.detectChanges();
     const fields = el.querySelectorAll<HTMLInputElement>('app-multi-roll input');
     expect(fields).toHaveLength(2);
@@ -147,18 +167,11 @@ describe('a typed damage with a die of its own beside the dice of the spell', ()
     fixture.detectChanges();
     el.querySelector('app-multi-roll form')!.dispatchEvent(new Event('submit'));
     await fixture.whenStable();
-    expect(rollDamage).toHaveBeenCalledWith(
-      'c',
-      'enc',
-      'p1',
-      { parts: true },
-      expect.any(String),
-      {
-        typedParts: [
-          { damageType: 'damage-type:fire', sum: 7 },
-          { partKey: 'cast-die:x', sum: 5 },
-        ],
-      },
-    );
+    expect(rollDamage).toHaveBeenCalledWith('c', 'enc', 'p1', { parts: true }, expect.any(String), {
+      typedParts: [
+        { damageType: 'damage-type:fire', sum: 7 },
+        { partKey: 'cast-die:x', sum: 5 },
+      ],
+    });
   });
 });

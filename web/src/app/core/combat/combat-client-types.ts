@@ -84,7 +84,8 @@ import type { TypedEntry } from './typed-fields';
 
 /** What the player marked in the damage sheet: the extras with Divine Smite's slot, and the sums typed for physical dice. */
 export interface DamageChoice {
-  readonly extras: readonly {
+  /** The whole choice of extras (even none); absent leaves the server's marks. */
+  readonly extras?: readonly {
     readonly key: string;
     readonly slotLevel: number;
     readonly pact: boolean;

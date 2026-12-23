@@ -1100,7 +1100,7 @@
   },
   "src/app/pages/live-session/combat/cast-sheet/cast-sheet.html": {
     "@angular-eslint/template/cyclomatic-complexity": {
-      "count": 33
+      "count": 32
     }
   },
   "src/app/pages/live-session/combat/cast-sheet/cast-targets.ts": {

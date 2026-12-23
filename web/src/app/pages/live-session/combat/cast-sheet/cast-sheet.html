@@ -331,33 +331,19 @@
     } @else {
       <app-cast-result [rows]="tx.resultRows()" [plain]="tx.plain()" [sentence]="tx.sentence()" [pool]="tx.poolText()" />
       @if (tx.nextRoll(); as r) {
-        <div class="dmg">
-          <p class="dmg__what">
-            {{ r.what }}.{{ r.crit && (!canApp || s.typing()) ? ' ' + r.crit : '' }}
-            @if (r.count > 1) {
-              Role um de cada vez ou todos no app.
-            }
-          </p>
-          <app-roll-picker
-            [compact]="true"
-            [canApp]="canApp"
-            [canType]="canTypeDamage"
-            [preferApp]="preferApp"
-            [label]="r.label"
-            [hint]="r.typedHint"
-            [totalNote]="r.pending.healing ? 'Cura total' : 'Dano total'"
-            [min]="r.range.min"
-            [max]="r.range.max"
-            [modifier]="r.modifier"
-            [fixedText]="r.fixedText"
-            [busy]="s.busy()"
-            [appLabel]="r.count > 1 ? 'Rolar o dano no app' : 'Rolar ' + r.name + ' no app'"
-            [sticky]="true"
-            [(typing)]="s.typing"
-            (app)="damage.rollAll()"
-            (typed)="rollTyped($event)"
-          />
-        </div>
+        <app-cast-damage-roll
+          [roll]="r"
+          [fields]="damage.fields()"
+          [flat]="damage.flat()"
+          [canApp]="canApp"
+          [canType]="canTypeDamage"
+          [preferApp]="preferApp"
+          [busy]="s.busy()"
+          [(typing)]="s.typing"
+          (app)="damage.rollAll()"
+          (typed)="rollTyped($event)"
+          (typedParts)="rollParts($event)"
+        />
       }
       <app-cast-slots [after]="tx.after()" [shieldLost]="tx.shieldLost()" [notes]="tx.notes()" />
     }

@@ -3,9 +3,10 @@ import { type WritableSignal, computed, signal } from '@angular/core';
 import type { PendingDamage } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { rollGroups } from '../../../../core/combat/cast-flow';
 import { type CombatClient } from '../../../../core/combat/combat-client';
-import { type DamageDie } from '../../../../core/combat/combat-client-types';
+import { type DamageChoice, type DamageDie } from '../../../../core/combat/combat-client-types';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
+import { partsFlat, splitFields, typedEntries } from '../../../../core/combat/typed-fields';
 import { ActionKey } from '../../../../core/connect/idempotency';
 import { showOfDice, type RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 
@@ -33,6 +34,10 @@ export class CastDamage {
   readonly pendings: WritableSignal<ReadonlyMap<string, PendingDamage>>;
   readonly groups = computed(() => rollGroups([...this.pendings().values()]));
   readonly owed = computed(() => this.groups().length > 0);
+  private readonly parts = computed(() => this.groups()[0]?.[0]?.parts ?? []);
+  /** One field for each part of the first group when it has more than one dice part; else empty. */
+  readonly fields = computed(() => splitFields(this.parts()));
+  readonly flat = computed(() => partsFlat(this.parts()));
   /** One key per damage roll of a pending (its die): the same die again is a retry, another die a new request. */
   private readonly keys = new Map<string, ActionKey>();
 
@@ -60,7 +65,18 @@ export class CastDamage {
     return group ? this.rollGroup(group, { sum }) : false;
   }
 
-  async rollGroup(group: readonly PendingDamage[], die: DamageDie): Promise<boolean> {
+  /** The sums typed for each part of the first group, in the order of the fields. */
+  async rollParts(sums: readonly number[]): Promise<boolean> {
+    const group = this.groups()[0];
+    const choice = { typedParts: typedEntries(this.fields(), sums) };
+    return group ? this.rollGroup(group, { parts: true }, choice) : false;
+  }
+
+  async rollGroup(
+    group: readonly PendingDamage[],
+    die: DamageDie | { readonly parts: true },
+    choice?: DamageChoice,
+  ): Promise<boolean> {
     const p = group[0];
     if (this.host.busy()) {
       return false;
@@ -73,7 +89,8 @@ export class CastDamage {
         this.host.encounterId,
         p.id,
         die,
-        this.keyOf(p.id).keyFor(die),
+        this.keyOf(p.id).keyFor(choice ? { die, choice } : die),
+        ...(choice ? [choice] : []),
       );
       this.host.state.apply(res.encounter);
       const next = new Map(this.pendings());

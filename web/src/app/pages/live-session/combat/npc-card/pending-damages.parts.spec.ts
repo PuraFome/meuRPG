@@ -154,8 +154,26 @@ describe('PendingDamages: a typed damage with more than one dice part', () => {
         bonus: 1,
         damageTypePt: 'fogo',
         parts: [
-          { key: 'weapon', labelPt: 'Raio Ardente', diceCount: 2, diceSides: 6, flat: 1, damageTypeKey: 'damage-type:fire', damageTypePt: 'fogo', slotOptions: [] },
-          { key: 'cast-die:x', labelPt: 'Foco Ardente', diceCount: 1, diceSides: 8, flat: 0, damageTypeKey: 'damage-type:fire', damageTypePt: 'fogo', slotOptions: [] },
+          {
+            key: 'weapon',
+            labelPt: 'Raio Ardente',
+            diceCount: 2,
+            diceSides: 6,
+            flat: 1,
+            damageTypeKey: 'damage-type:fire',
+            damageTypePt: 'fogo',
+            slotOptions: [],
+          },
+          {
+            key: 'cast-die:x',
+            labelPt: 'Foco Ardente',
+            diceCount: 1,
+            diceSides: 8,
+            flat: 0,
+            damageTypeKey: 'damage-type:fire',
+            damageTypePt: 'fogo',
+            slotOptions: [],
+          },
         ],
         partRolls: [],
         steps: [],
@@ -174,7 +192,9 @@ describe('PendingDamages: a typed damage with more than one dice part', () => {
     fixture.componentRef.setInput('state', new CombatState());
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    (fixture.componentInstance as unknown as { typing: { set(v: boolean): void } }).typing.set(true);
+    (fixture.componentInstance as unknown as { typing: { set(v: boolean): void } }).typing.set(
+      true,
+    );
     fixture.detectChanges();
     const fields = el.querySelectorAll<HTMLInputElement>('app-multi-roll input');
     expect(fields).toHaveLength(2);
