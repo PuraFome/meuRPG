@@ -92,6 +92,11 @@ A player's entries carry `seq` 0: the numbers of the entries a player reads woul
 The number of a player's answer is built from the same rule as the entries: the highest number among the entries they read (each one counting only the events the player hears of, see above) and the events that would have asked for the whole log; no event they do not hear of reaches it, whether it sits on a line of its own or joins one they read.
 They are unrelated to the live stream's `session_seq`, the hint number ([Live session](live-session.md#the-hint-number)): two counters, never compared.
 
+### A zone's damage line that waits for a roll
+
+The line of a zone's damage with no save is written before the roll, with `awaits_roll` ([A damage that waits](spell-zones.md#a-damage-that-waits)).
+The app then says the damage is still to be rolled, never an amount of 0.
+
 ### A reaction line that waits for a roll
 
 A Cutting Words that takes a die off a held roll (an attack, a spell attack, a damage roll or a check) writes a line that is pending until the roll is written: while another window of its group is open, or while the replay waits for its roller (a Bardic die or Lucky).

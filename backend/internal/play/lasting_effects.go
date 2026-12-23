@@ -87,6 +87,9 @@ type lastingEvent struct {
 	// Unused says an on-hit effect ended with its use still waiting (no hit spent it): the line is read from
 	// the event, so it keeps saying so after the rows are gone, and the undo takes it away with the line.
 	Unused bool `json:"unused,omitempty"`
+	// Zone and Mark are, for a zone's damage with no save, the zone and the turn it marked the creature on: the undo takes the mark back.
+	Zone string `json:"zone,omitempty"`
+	Mark string `json:"mark,omitempty"`
 }
 
 // effectSeen is the record of who saw one NPC target of an effect's line.

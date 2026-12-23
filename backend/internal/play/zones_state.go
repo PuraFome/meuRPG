@@ -163,6 +163,24 @@ func (z *zone) markHit(ctx context.Context, c *combatTx, who, mark string) error
 	return nil
 }
 
+// unmarkZoneHit takes back the mark that the zone caught the creature on the turn. A catch with no mark (Spike Growth), and a
+// zone that ended, have none.
+func unmarkZoneHit(ctx context.Context, c *combatTx, zoneID, who, mark string) error {
+	if mark == "" {
+		return nil
+	}
+	zs, err := listZones(ctx, c)
+	if err != nil {
+		return err
+	}
+	for _, z := range zs {
+		if z.row.ID == zoneID && z.hitOn(who, mark) {
+			return z.markHit(ctx, c, who, "")
+		}
+	}
+	return nil
+}
+
 // owned are the zones of the combatant.
 func owned(zs []*zone, owner string) []*zone {
 	return slices.DeleteFunc(slices.Clone(zs), func(z *zone) bool { return z.row.OwnerID != owner })

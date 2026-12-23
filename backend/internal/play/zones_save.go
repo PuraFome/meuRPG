@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/PuraFome/meuRPG/backend/internal/play/against"
+	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
@@ -63,7 +64,7 @@ func (s *Service) catchWithoutSave(ctx context.Context, c *combatTx, k zoneCatch
 	}
 	ev := actionEvent{
 		Round: k.round, Secret: owner.Hidden || k.who.Hidden, Actor: owner.ID, Target: k.who.ID, Key: k.z.row.SpellKey, Pending: p.ID,
-		Lasting: &lastingEvent{Key: k.z.row.SpellKey, Change: "damage", Targets: []string{k.who.ID}, Caster: owner.ID, Reason: k.why, DType: k.z.row.DamageType},
+		Lasting: &lastingEvent{Key: k.z.row.SpellKey, Change: "damage", Targets: []string{k.who.ID}, Caster: owner.ID, Reason: k.why, DType: k.z.row.DamageType, Zone: k.z.row.ID, Mark: k.mark},
 	}
 	c.queueZone(eventZoneTriggered, ev)
 	return nil
@@ -215,7 +216,7 @@ func (wv *windowView) zoneSavePrompt(w playdb.ReactionWindow, reactor *playdb.Co
 	if owner, ok := wv.byID[z.row.OwnerID]; (ok && (wv.v.master || wv.v.owns(owner))) || (reactor != nil && wv.v.saveDCFor(*reactor)) {
 		p.Dc = new(z.row.SaveDc)
 	}
-	p.TextPt = zoneSaveText(z, wv.names)
+	p.TextPt = effecttext.ZoneSave(wv.names("ability:"+z.row.SaveAbility), z.def.kind == zoneProne, z.def.kind == zoneRetch, z.def.kind == zoneRestrain, wv.names(z.row.DamageType))
 	if z.row.DamageDice != "" {
 		p.DamageTypeNamePt, p.HalfOnSave = wv.names(z.row.DamageType), true
 	}
@@ -241,19 +242,4 @@ func (wv *windowView) zoneOfWindow(id string) *zone {
 	}
 	z, _ := readZone(row)
 	return z
-}
-
-// zoneSaveText says what the save asks, without a number.
-func zoneSaveText(z *zone, names func(string) string) string {
-	ability := names("ability:" + z.row.SaveAbility)
-	if z.def.kind == zoneProne {
-		return "Teste de resistência de " + ability + ". Se falhar, você cai no chão."
-	}
-	if z.def.kind == zoneRetch {
-		return "Teste de resistência de " + ability + ". Se falhar, você passa a ação deste turno enjoado e cambaleando."
-	}
-	if z.def.kind == zoneRestrain {
-		return "Teste de resistência de " + ability + ". Se falhar, você fica contido até se soltar."
-	}
-	return "Teste de resistência de " + ability + ". Se falhar, você sofre dano de " + names(z.row.DamageType) + ". Se passar, metade do dano."
 }

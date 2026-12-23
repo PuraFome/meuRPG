@@ -184,14 +184,20 @@ func chainStateEndedByVitals(c chainEvent) chainVerdict {
 	return chainGoOn
 }
 
+// zoneDamageLine says the event is a zone's damage line written before its roll (catchWithoutSave): no linked damage, not one.
+func zoneDamageLine(kind string, ev actionEvent) bool {
+	return kind == eventZoneTriggered && ev.Pending != "" && ev.Lasting != nil && ev.Lasting.Change == "damage"
+}
+
 // chainCastZoneCatch: a creature caught by a zone at the cast (Grease, Entangle) is written after the cast's own
 // event, which is what an undo acts on: the line stays, what it changed goes with the cast, and it never closes
-// the undo chain. The same holds for the answer of a player's character to that catch.
+// the undo chain. The same holds for the answer of a player's character to that catch, and for the line of a damage
+// that asked no save (zoneDamageLine): it goes with the movement that opened it (takeBackZoneDamages).
 func chainCastZoneCatch(c chainEvent) chainVerdict {
 	if c.row.Kind != eventZoneTriggered && c.row.Kind != eventLastingSaved {
 		return chainGoOn
 	}
-	if ev, ok := c.payload(); ok && ev.Lasting != nil && ev.Lasting.Reason == zoneWhyCast {
+	if ev, ok := c.payload(); ok && (zoneDamageLine(c.row.Kind, ev) || (ev.Lasting != nil && ev.Lasting.Reason == zoneWhyCast)) {
 		return chainSkip
 	}
 	return chainGoOn
@@ -584,7 +590,44 @@ func (s *Service) takeBackAround(ctx context.Context, c *combatTx, run *undoRun,
 	if err := s.takeBackCompanions(ctx, c, run, recent, last, ev); err != nil {
 		return err
 	}
+	if err := takeBackZoneDamages(ctx, c, run, recent, last); err != nil {
+		return err
+	}
 	return s.brokenReadiedBack(ctx, c, run, recent, last)
+}
+
+// movingKinds are the actions that put a creature on another square, and so may open a zone's damage.
+var movingKinds = []string{eventCombatantMoved, eventCombatantMounted, eventCombatantDismounted, eventSpellCast}
+
+// takeBackZoneDamages takes back the damages the zones that ask no save opened for the action's movement, with their
+// lines and the zones' marks: the lines written after it that no undo took yet (a later change of its own would have closed the
+// chain first). A damage rolled or applied was taken back before, by the undo of its own events.
+func takeBackZoneDamages(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow) error {
+	if !slices.Contains(movingKinds, last.Kind) {
+		return nil
+	}
+	undone := map[string]bool{}
+	for _, newer := range recent {
+		if newer.ID == last.ID {
+			break
+		}
+		if newer.Kind == eventActionUndone {
+			markUndone(undone, newer.Payload)
+			continue
+		}
+		ev, err := readEvent(newer.Payload)
+		if err != nil || undone[newer.ID] || !zoneDamageLine(newer.Kind, ev) {
+			continue
+		}
+		if err := c.q.DeletePendingDamage(ctx, ev.Pending); err != nil {
+			return fmt.Errorf("delete the zone's damage: %w", err)
+		}
+		if err := unmarkZoneHit(ctx, c, ev.Lasting.Zone, ev.Target, ev.Lasting.Mark); err != nil {
+			return err
+		}
+		run.alsoUndone = append(run.alsoUndone, newer.ID)
+	}
+	return nil
 }
 
 // takeBackCompanions takes back what goes with the action of its kind: the move for the

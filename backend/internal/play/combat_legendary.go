@@ -104,7 +104,7 @@ func attackDetailPT(a rules.ActionPlan) string {
 	if len(dmg) > 0 {
 		parts = append(parts, strings.Join(dmg, " + "))
 	}
-	parts = append(parts, "alcance "+attackReachPT(a.Attack))
+	parts = append(parts, "alcance "+reach.ActionReachPT(a.Attack))
 	return strings.Join(parts, " · ")
 }
 
@@ -119,18 +119,6 @@ func damageDiceText(d rules.DiceFormula) string {
 		text += fmt.Sprintf(" + %d", d.Bonus)
 	case d.Bonus < 0:
 		text += fmt.Sprintf(" - %d", -d.Bonus)
-	}
-	return text
-}
-
-// attackReachPT is a melee attack's reach in meters, or a ranged attack's range ("18 m / 72 m").
-func attackReachPT(a *rules.ActionAttack) string {
-	if a.Melee {
-		return reach.Meters(conv.Int32(a.ReachFt))
-	}
-	text := reach.Meters(conv.Int32(a.RangeFt))
-	if a.LongRangeFt > 0 {
-		text += " / " + reach.Meters(conv.Int32(a.LongRangeFt))
 	}
 	return text
 }

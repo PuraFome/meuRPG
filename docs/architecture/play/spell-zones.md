@@ -67,7 +67,23 @@ The undo of a move, of a push or of a shove puts the creature back and re-evalua
 
 The events a zone leaves (`spell_zone_triggered`, `spell_zone_moved`, and the `lasting_effect_ended` of a zone that timed out) are held on the change (`combatTx.zoneOut`) and written by `record` right after the change's own event, so the log reads the move and then what it brought.
 They are registered as effect lines in `logHandlers` and `effectLogKinds`; `COMBAT_LOG_EFFECT_CHANGE_ZONE_MOVED` is the change of a zone that moved.
-None of the three is undoable (`undoableKinds`), so a move that caught someone cannot be undone as a move: the damage is a pending damage, discarded and undone as one.
+None of the three is undoable (`undoableKinds`).
+A catch that asked a save closes the undo chain, so that movement cannot be undone as a movement.
+A catch that asks no save goes with the movement that opened it ([A damage that waits](#a-damage-that-waits)).
+
+## A damage that waits
+
+A zone that asks no save opens a pending damage and writes its line before the roll (`catchWithoutSave`).
+The line is `spell_zone_triggered` with change `damage` and the pending damage in the event (`zoneDamageLine`).
+The log sets `CombatLogEffect.awaits_roll` on it until the damage is rolled.
+The roll and the "Aplicar" land in the same line (`byPending`), as an attack's do.
+The line reads the amount an attack's line gives the same reader, and nothing else of the damage (`awaitedDamage`).
+A line whose event has no pending damage never waits.
+The undo of a movement (a move, a mount, a dismount or a cast that pushes or teleports) takes these damages away (`takeBackZoneDamages`).
+It deletes the pending damage, the line and the zone's mark on the creature.
+A damage already rolled or applied is undone first, as the newer action.
+A catch at the end of a turn cannot be taken back, because a turn passing is not undoable; its roll can.
+No zone asks a damage with no save at the start of a turn.
 
 ## Moving a zone
 
@@ -90,7 +106,7 @@ A creature that starts its turn with its square in the cloud makes a Constitutio
 Creatures occupy one square, so "wholly inside" means the creature's square is in the cloud.
 A creature immune to poison damage or to the poisoned condition is not asked (`immuneToRetching`).
 Nothing else counts: no rule reads the creature's type, because the SRD data has none for this.
-The text a player reads when asked is in `zoneSaveText` (`zones_save.go`).
+The text a player reads when asked is in `effecttext.ZoneSave` (`effecttext/zonesave.go`).
 
 ## Silence
 
@@ -239,7 +255,7 @@ The caster's own player and the master read the whole zone, and a map without th
 
 ## Tests
 
-`zones_silence_test.go` (Silence: the gate, the immunity, the deafened state, the overlap and the hidden caster), `zones_grease_test.go` (Grease: the shape, the cast, entering, the end of the turn, the end of the zone and the undo; Entangle: the shape, the cast only, the end with the concentration and the undo) and `zones_test.go` (Spirit Guardians, Moonbeam, Cloudkill, Web, the push, the forced move, the undo, the player's character, the permissions and the retry) and `zones_hidden_test.go` (the viewer matrix for a hidden caster, a revealed one and a hidden creature, and the stream hint), `zones_spikes_test.go` (Spike Growth: the area, the damage for every square, what counts as movement) and `zones_wall_test.go` with `play/wall/wall_test.go` (Wall of Fire: the geometry, the request, the cast, the later hits, the fog, the placement in the turn options and the refusal of a cast without a wall); `internal/leaktest` classifies `MoveSpellZone`.
+`zones_silence_test.go` (Silence: the gate, the immunity, the deafened state, the overlap and the hidden caster), `zones_grease_test.go` (Grease: the shape, the cast, entering, the end of the turn, the end of the zone and the undo; Entangle: the shape, the cast only, the end with the concentration and the undo) and `zones_test.go` (Spirit Guardians, Moonbeam, Cloudkill, Web, the push, the forced move, the undo, the player's character, the permissions and the retry) and `zones_hidden_test.go` (the viewer matrix for a hidden caster, a revealed one and a hidden creature, and the stream hint), `zones_spikes_test.go` (Spike Growth: the area, the damage for every square, what counts as movement), `zones_open_damage_test.go` (a damage that waits: who rolls it, the log line, the undo) and `zones_wall_test.go` with `play/wall/wall_test.go` (Wall of Fire: the geometry, the request, the cast, the later hits, the fog, the placement in the turn options and the refusal of a cast without a wall); `internal/leaktest` classifies `MoveSpellZone`.
 `internal/leaktest` reads the map as a player (`mapzones_test.go`): a Darkness takes a creature off a darkvision player's map while a Devil's Sight player and the master keep it, a hidden caster's Fog Cloud or Wall of Fire reaches no player but the unseen squares, a revealed caster's wall reaches a player only where they see (the master reads the burning side behind it), the damage a hidden caster's wall leaves names no caster to a player, a hidden caster's Silence deafens in the view of the master and the creature's own player alone, and a cloud that ends leaves nothing new in the streams.
 The grid cube is in `rules/grid/area_test.go`.
 

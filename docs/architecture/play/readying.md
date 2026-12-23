@@ -171,6 +171,12 @@ They still see the readier's earlier concentration end: its `concentration_spell
 A hidden readier's window and lines are the master's alone.
 `internal/leaktest` (`ready_test.go`, `ready_fire_test.go`, `ready_spell_test.go`) checks each of these with canaries and positive controls.
 
+## The damage of a readied hit
+
+The damage of a readied attack, with a weapon or a spell, is rolled at once, off the readier's turn.
+The readier's player rolls it, or the master does, on anyone's turn.
+It holds nobody's turn.
+
 ## Readied spells
 
 A readied spell is cast at Ready and released by the trigger (SRD 5.1, "Ready").

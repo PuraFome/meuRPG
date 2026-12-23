@@ -128,12 +128,13 @@ internal/play/combat_log.go (*Service).logViewer flag 1
 internal/play/combat_log.go (*damageLog).view flag 1
 internal/play/combat_log.go (*damageLog).viewAmount flag 2
 internal/play/combat_log.go (*damageLog).viewApplied flag 3
+internal/play/combat_log.go (*logEntry).attackDamage flag 3
 internal/play/combat_log.go (*logEntry).attackDice flag 1
 internal/play/combat_log.go (*logEntry).commonFields flag 1
 internal/play/combat_log.go (*logEntry).creatureActionView flag 3
 internal/play/combat_log.go (*logEntry).fillAction flag 2
 internal/play/combat_log.go (*logEntry).fillAnswer flag 1
-internal/play/combat_log.go (*logEntry).fillAttack flag 6
+internal/play/combat_log.go (*logEntry).fillAttack flag 3
 internal/play/combat_log.go (*logEntry).fillConditions flag 1
 internal/play/combat_log.go (*logEntry).fillConsumableUse flag 1
 internal/play/combat_log.go (*logEntry).fillDeathSave flag 2

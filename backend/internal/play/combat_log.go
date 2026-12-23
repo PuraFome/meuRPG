@@ -641,7 +641,7 @@ var logHandlers = map[string]logHandler{
 	eventLastingEnded:            effectLine,
 	eventLastingSaved:            effectLine,
 	eventLastingTriggered:        effectLine,
-	eventZoneTriggered:           effectLine,
+	eventZoneTriggered:           (*logBuilder).zoneTriggered,
 	eventZoneMoved:               effectLine,
 	eventLastingVisibility:       effectLine,
 	eventExhaustion:              effectLine,
@@ -775,6 +775,15 @@ var ownerLineKinds = map[playv1.CombatLogKind]bool{
 func effectLine(_ *logBuilder, e playdb.ListEncounterEventsRow, entry *logEntry) bool {
 	entry.kind = effectLogKinds[e.Kind]
 	return true
+}
+
+// zoneTriggered is the line of a creature a zone caught. A damage with no save is rolled later and lands here, as an attack's does.
+func (b *logBuilder) zoneTriggered(e playdb.ListEncounterEventsRow, entry *logEntry) bool {
+	if zoneDamageLine(e.Kind, entry.ev) {
+		entry.status = playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL
+		b.byPending[entry.ev.Pending] = entry
+	}
+	return effectLine(b, e, entry)
 }
 
 // contestLine is the handler of grapple, shove, escape, Hide and Help (combat_contests.go):
@@ -1332,7 +1341,20 @@ func (e *logEntry) fill(c *logViewing, out *playv1.CombatLogEntry) bool {
 
 func (e *logEntry) fillEffect(c *logViewing, out *playv1.CombatLogEntry) bool {
 	c.names.s.effectLogView(c.ctx, e, out, c.v, c.byID, c.names.campaignID)
+	e.awaitedDamage(c, out.Effect)
 	return true
+}
+
+// awaitedDamage fills the line of a damage rolled after the line (zoneTriggered): it waits, or it has the amount an attack's line
+// gives this viewer, and nothing else of the damage (RN-10). A discarded one reads as before the roll, without the wait.
+func (e *logEntry) awaitedDamage(c *logViewing, le *playv1.CombatLogEffect) {
+	switch {
+	case le == nil || e.status == playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_DISCARDED:
+	case e.status == playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL:
+		le.AwaitsRoll = true
+	case e.dmg != nil:
+		le.Amount = e.attackDamage(c, false, &playv1.CombatLogEntry{}).GetAmount() // its other fields are not the line's
+	}
 }
 
 func (e *logEntry) fillResource(c *logViewing, out *playv1.CombatLogEntry) bool {
@@ -1525,10 +1547,17 @@ func (e *logEntry) fillAttack(c *logViewing, out *playv1.CombatLogEntry) bool {
 		out.Outcome = playv1.AttackOutcome_ATTACK_OUTCOME_MISS
 		out.StoppedByReaction = len(e.stopped) > 0 || v.master // a player is not told a reaction did it (RN-20)
 	} else if e.ev.Pending != "" {
-		out.Damage = e.damage(c.dice, v.master, v.master || v.owns(c.target), v.saveDCFor(c.target), out)
-		e.dressDamage(out.Damage, v, c.dice, v.master || (c.target.Kind == kindPlayer && v.owns(c.target)), holdsHP(c.target))
+		out.Damage = e.attackDamage(c, c.dice, out)
 	}
 	return true
+}
+
+// attackDamage is the damage of an attack's line as the viewer reads it: the one rule of who reads which amount.
+func (e *logEntry) attackDamage(c *logViewing, dice bool, out *playv1.CombatLogEntry) *playv1.CombatLogDamage {
+	v := c.v
+	d := e.damage(dice, v.master, v.master || v.owns(c.target), v.saveDCFor(c.target), out)
+	e.dressDamage(d, v, dice, v.master || (c.target.Kind == kindPlayer && v.owns(c.target)), holdsHP(c.target))
+	return d
 }
 
 // attackDice are the dice of an attack: the master's and the attacker's player's.
