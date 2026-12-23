@@ -2,7 +2,6 @@ package play
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"connectrpc.com/connect"
@@ -63,7 +62,7 @@ func (s *Service) openFight(ctx context.Context, tx pgx.Tx, q *playdb.Queries, h
 	if err != nil || !found {
 		return nil, err
 	}
-	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, enc: enc, now: s.now(), hints: h, actorUserID: use.m.UserID, svc: s})
+	c, err := s.settlingTx(ctx, combatTx{tx: tx, q: q, session: session, enc: enc, now: s.now(), hints: h, actorUserID: use.m.UserID})
 	if err != nil {
 		return nil, err
 	}
@@ -230,12 +229,8 @@ func (s *Service) entryCostsAction(ctx context.Context, campaignID, characterID,
 // character that does not fight to none that does. Any other case has no distance and no turn: the party's characters not dead. It also says
 // whether the character fights in a running combat (ListConsumableTargetsResponse.in_combat).
 func (s *Service) consumableTargets(ctx context.Context, m authz.Membership, characterID string, costs, master bool) (out []*playv1.ConsumableTarget, inCombat bool, err error) {
-	campaignID, enc, cs, found := m.CampaignID, playdb.Encounter{}, []playdb.Combatant(nil), false
-	open, err := s.queries.GetOpenGameSession(ctx, campaignID)
-	if err == nil {
-		enc, cs, found, err = openCombatants(ctx, s.queries, open.ID)
-	}
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	enc, cs, found, err := s.openCombat(ctx, m.CampaignID)
+	if err != nil {
 		return nil, false, err
 	}
 	running := found && enc.Status == statusActive
@@ -246,7 +241,7 @@ func (s *Service) consumableTargets(ctx context.Context, m authz.Membership, cha
 		out, err = s.fightTargets(ctx, m, enc, cs, *giver, master)
 		return out, inCombat, err
 	}
-	party, err := s.roster.CombatParty(ctx, nil, campaignID)
+	party, err := s.roster.CombatParty(ctx, nil, m.CampaignID)
 	if err != nil {
 		return nil, false, err
 	}
@@ -254,7 +249,7 @@ func (s *Service) consumableTargets(ctx context.Context, m authz.Membership, cha
 		if p.ID == characterID {
 			continue
 		}
-		if ok, err := s.partyMayReceive(ctx, campaignID, wearerIn(cs, p.ID), fight, master); err != nil {
+		if ok, err := s.partyMayReceive(ctx, m.CampaignID, wearerIn(cs, p.ID), fight, master); err != nil {
 			return nil, false, err
 		} else if ok {
 			out = append(out, consumable.Target(p.ID, p.Name, 0, playv1.ConsumableTargetState_CONSUMABLE_TARGET_STATE_UNSPECIFIED))
