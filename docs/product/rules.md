@@ -817,6 +817,20 @@ Members read the campaign's content, except creatures (below); only the master w
   In a combat such a creature has no initiative and no turn: it sits right after its owner and acts on its owner's turn, the turn it is made included.
   Its economy, its effects and the areas on it count with its owner's turn; with the owner dead, when the order passes the owner's place.
   It has no reaction.
+  A summon cast in a fight asks no initiative roll for it.
+  The first thing it does on its owner's turn, a walk or an action, spends the owner's bonus action.
+  After that it walks as its speed allows and takes one action until the owner's turn ends.
+  It walks, stands up, attacks and uses the actions of text of its entry (the "Canhão" has its "Disparo" and, say, a flash of light).
+  "Usar" spends the action as an attack does and writes one line with the action's name; it rolls nothing.
+  The owner and the master read the text of the action.
+  It has no Dash, Dodge, Disengage, Hide, Help, readied action, grapple, shove or extra action.
+  No order can be given when the creature cannot act, the owner cannot act or is down, the bonus action is used or the creature is past the distance, and each has its own reason.
+  The distance is measured when the bonus action is spent and not again; without a map nothing is measured.
+  The master who uses the creature's own controls spends as the owner does, with a warning for a used bonus action and for the distance.
+  Putting its token elsewhere is free.
+  When the owner has no player, the master's drag on the turn is a paid walk and is refused like a player's; "Mover mesmo assim" puts the token there and spends nothing.
+  Undoing what the creature did gives back the bonus action only when that was the first thing.
+  Another player reads that the creature is there, never its hit points, its movement, its distance or why an order is refused.
   Players read the creatures as for any summon.
   The caster is offered the names of the creatures (no numbers) when choosing which to bring.
 - **A table feature can summon creatures.** A class, subclass, race trait or background feature, or a feature the master adds to a class as its own entry, may bring creatures of the table or of the SRD.
@@ -1266,6 +1280,7 @@ Legal play does not warn, except for a step of a Multiattack or for a bonus acti
 | A spell's range | A listed target, the point of an area, a spell rolled as an attack, the square of a teleport or a touch (Revivify included) past the range, in a combat or outside one |
 | Reach | An attack past the weapon's reach or a ranged attack's long range; a grapple or a shove past the creature's natural reach; Help past 1.5 m |
 | A stat block action's distance | A creature the action picks, farther than the distance the action's text gives, in feet (RN-38) |
+| A command's distance | A walk, stand up, attack or action of a creature its owner's bonus action commands, farther from the owner than its entry states |
 | Total cover | An attack or a spell aimed at a target in total cover |
 | The action, the bonus action, the reaction | A part of the turn that is already used |
 | The attacks | An attack after the last one the Attack action or the Multiattack gives |

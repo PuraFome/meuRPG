@@ -817,6 +817,20 @@ Os membros leem o conteúdo da campanha, menos as criaturas; só o mestre escrev
   Num combate, essa criatura não tem iniciativa nem turno: fica logo depois do dono e age no turno dele, inclusive no turno em que é criada.
   A economia, os efeitos e as áreas sobre ela contam com o turno do dono; com o dono morto, quando a ordem passa pelo lugar dele.
   Ela não tem reação.
+  Uma invocação feita num combate não pede rolagem de iniciativa para ela.
+  A primeira coisa que ela faz no turno do dono, andar ou agir, gasta a ação bônus do dono.
+  Depois disso ela anda o que o deslocamento permitir e faz uma ação até o turno do dono acabar.
+  Ela anda, levanta, ataca e usa as ações em texto da entrada (o "Canhão" tem o "Disparo" e, por exemplo, um clarão de luz).
+  "Usar" gasta a ação como um ataque e escreve uma linha com o nome da ação; não rola nada.
+  O dono e o mestre leem o texto da ação.
+  Ela não tem Disparada, Esquiva, Desengajar, Esconder-se, Ajudar, ação preparada, agarrar, empurrar nem ação extra.
+  Nenhuma ordem pode ser dada quando a criatura não pode agir, o dono não pode agir ou está caído, a ação bônus já foi usada ou a criatura passou da distância, e cada caso tem o seu motivo.
+  A distância é medida quando a ação bônus é gasta e não de novo; sem mapa nada é medido.
+  O mestre que usa os controles da própria criatura gasta como o dono, com um aviso para a ação bônus usada e para a distância.
+  Colocar a ficha dela em outro lugar é de graça.
+  Quando o dono não tem jogador, o arrasto do mestre no turno é um andar pago e é recusado como o de um jogador; "Mover mesmo assim" coloca a ficha lá e não gasta nada.
+  Desfazer o que a criatura fez devolve a ação bônus só quando aquilo foi a primeira coisa.
+  Outro jogador lê que a criatura está ali, nunca os pontos de vida, o movimento, a distância nem por que uma ordem é recusada.
   Os jogadores leem as criaturas como em qualquer invocação.
   Quem conjura recebe os nomes das criaturas (sem números) ao escolher quais trazer.
 - **Uma habilidade da mesa pode invocar criaturas.** Uma habilidade de classe, subclasse, traço de raça ou antecedente, ou uma habilidade que o mestre adiciona a uma classe como entrada própria, pode trazer criaturas da mesa ou do SRD.
@@ -1266,6 +1280,7 @@ Uma jogada dentro das regras não avisa, salvo o passo de um Ataque Múltiplo ou
 | Alcance da magia | Um alvo listado, o ponto de uma área, uma magia rolada como ataque, o quadrado de um teletransporte ou um toque (Revivificar incluído) além do alcance, num combate ou fora dele |
 | Alcance | Um ataque além do alcance da arma ou do alcance longo de um ataque à distância; agarrar ou empurrar além do alcance natural da criatura; Ajudar além de 1,5 m |
 | A distância de uma ação da ficha | Uma criatura que a ação escolhe, mais longe que a distância que o texto da ação dá, em pés (RN-38) |
+| A distância do comando | Andar, levantar, atacar ou agir com uma criatura que a ação bônus do dono comanda, mais longe do dono do que a entrada diz |
 | Cobertura total | Um ataque ou uma magia contra um alvo em cobertura total |
 | A ação, a ação bônus, a reação | Uma parte do turno que já foi usada |
 | Os ataques | Um ataque depois do último que a ação Atacar ou o Ataque Múltiplo dá |

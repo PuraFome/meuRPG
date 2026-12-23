@@ -245,7 +245,19 @@ The combatant keeps `acts_on_owner_bonus`, `command_range_ft` and `stays_pt` fro
 - **An owner who is dead** keeps the place in the order.
   When the order passes it, the creature's start-of-turn and then its end-of-turn effects run, once a round.
 - **No reaction.** No opportunity attack reaches it, and `OfferOpportunity`, `RollAttack` as a reaction and the release of a readied action are refused (`CREATURE_CANNOT_ATTACK`).
-- **Who reads what.** Everyone reads `acts_on_owner_bonus` and the owner; only the owner and the master read `commanded`, `command_range_ft` and `stays_pt`.
+- **Order.** The rule is `command.Order` (`play/command`), over the facts `ownedOf` reads (`combat_command.go`).
+  Its reasons come in this order: not the owner's turn, the creature cannot act, a second action, the owner cannot act or is down, the bonus action used, the distance (`distanceFt`, not measured without a map or a square).
+  A creature already commanded is asked only for the first three.
+  `MoveCombatant`, `SpendMovement`, `StandUp`, `RollAttack` and `UseCreatureAction` ask it before anything is written; the first one writes the owner's `bonus_action_used` and the creature's `commanded` in the same transaction (`giveOrder`).
+  Each write of a session locks its row first, so of two calls at once one pays.
+  A walk that goes nowhere gives no order.
+- **Master.** On the creature's own controls (`RollAttack`, `UseCreatureAction`, `SpendMovement`, `StandUp`) a used bonus action and the distance are warnings (`BONUS_ACTION_USED`, `COMMAND_RANGE`).
+  `MoveCombatant` asks the order only of a walk that pays (`paysItsWay`: the creature has no player) and refuses the master too; `forced` and a placement ask nothing.
+- **Actions of text.** `UseCreatureAction` is the owner's and the master's for an action of text of the entry alone (`Content.CreatureTextPlans`, keyed `<entry>#<slug>`): it spends the action and writes a line with the name; the owner and the master read the text.
+- **What it never has.** `mustNotBeLimited` refuses every other action (`CREATURE_ACTION_UNAVAILABLE`).
+- **Undo.** The event of each act keeps the owner's id, the owner's bonus action before and `commanded` before (`command.Told`); its undo puts back exactly those.
+- **Reads.** `Combatant.command_block` says why no order can be given now (`COMMAND_DONE` once it has acted and has no movement left); `GetTurnOptions` lists its attacks and its actions of text, off with the same reason; `GetMoveOptions` refuses its owner with it.
+- **Who reads what.** Everyone reads `acts_on_owner_bonus` and the owner; only the owner and the master read `commanded`, `command_range_ft`, `command_block` and `stays_pt`.
 
 ### Where a creature is not an NPC
 

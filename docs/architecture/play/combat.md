@@ -137,10 +137,11 @@ The product rule is [RN-29](../../product/rules.md#the-masters-warning).
 | `SPELL_RANGE` | A listed target and each ray (`checkTargetRange`), the point of an area (`planArea`, noted by the cast), a spell rolled as an attack line (`attackFlow.checkReach`), a teleport's square (`checkTeleport`), Revivify's touch (`revivify.go`) and a cast outside a combat (`casting_reach.go`) | feet past the range |
 | `REACH` | An attack (`attackFlow.checkReach`, against the longer of the weapon's reach or range and its long range), a grapple or a shove (`mustBeInReach`, the natural reach) and Help with an attack (`helpTarget`, 5 ft) | feet past the reach |
 | `TOTAL_COVER` | An attack (`readCover`), a listed spell target in a combat (`checkTargetCover`) and outside one (`casting_cover.go`) | none |
-| `ACTION_USED`, `BONUS_ACTION_USED` | Every call that spends one and has `confirmed_rules`: attacks, casts, standard actions, Help, Hide, grapple, shove and escape, a creature action, a feature, a maneuver's grapple, a metamagic cost and Revivify (`takeEconomy`) | none |
+| `ACTION_USED`, `BONUS_ACTION_USED` | Every call that spends one and has `confirmed_rules`: attacks, casts, standard actions, Help, Hide, grapple, shove and escape, a creature action, a feature, a maneuver's grapple, a metamagic cost and Revivify (`takeEconomy`); for a commanded creature, the owner's bonus action, on its attack, action of text, walk in feet and standing up | none |
 | `REACTION_USED` | A reaction attack, a reaction window's answer, an opportunity offer made by hand and a readied release for an NPC, and a feature that spends the reaction (`takeEconomy`, `takeSpent`) | none |
 | `ATTACKS_USED` | An attack after the last one of the Attack action or the Multiattack (`attackEconomy`) | none |
 | `BONUS_ACTION_SPELL_LIMIT` | A cast in a turn that already has the bonus action spell, or the other way round (`takeEconomy`, `behindEconomy`) | none |
+| `COMMAND_RANGE` | An act of a commanded creature past its distance from its owner (`passOrder`); see [Creatures](creatures.md#a-creature-commanded-by-its-owner) | feet past the distance |
 | `ACTION_RANGE` | A target of a stat block action that picks its targets, past the distance its text gives (`creatureFlow.measure`) | feet past the distance |
 | `GRAPPLE_SIZE` | A grapple or a shove of a creature more than one size larger (`mustBeInReach`) | none |
 | `TARGET_COUNT` | More targets or rays than the slot takes, in a combat and outside one (`checkCount`) | `limit`: the most it takes |
