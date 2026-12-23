@@ -68,6 +68,13 @@ describe('chosenSpace: the space of the square chosen on "Mover"', () => {
     expect(keys(space.hatched)).toEqual(['4,3']);
   });
 
+  it('does not count the creature the mover drags as in the way', () => {
+    const tor = combatant({ id: 't', label: 'Tor', col: 6, row: 3 });
+    const space = ask({ combatants: [bear, tor], dragged: 't' })!;
+    expect(keys(space.solid)).toEqual(['6,3', '7,3']);
+    expect(keys(space.dashed)).toEqual(['6,4', '7,4']);
+  });
+
   it('is solid where the creature already stands, not dashed', () => {
     const space = ask({ at: { col: 1, row: 1 }, refused: true, squeezes: null })!;
     expect(keys(space.solid)).toEqual(['1,1', '2,1', '1,2', '2,2']);

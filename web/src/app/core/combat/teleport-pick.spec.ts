@@ -1,4 +1,5 @@
 import { CombatantKind } from '../../../gen/meurpg/play/v1/combat_pb';
+import { CreatureSize } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { NO_LAYERS } from '../maps/layers';
 import { Sight, type Vision } from '../maps/vision';
 import { combatant } from './combat-testing';
@@ -153,7 +154,7 @@ describe('teleportJudge: a big caster and the space held (#973)', () => {
   });
 
   it("measures a rider's range from the space of its mount", () => {
-    const rider = combatant({ ...caster, mountedOnId: 'm' });
+    const rider = combatant({ ...caster, mountedOnId: 'm', spaceSquares: 2, size: CreatureSize.MEDIUM });
     const mount = combatant({ id: 'm', label: 'Cavalo', col: 2, row: 4, spaceSquares: 2 });
     const judge = teleportJudge(scene({ combatants: [rider, mount] }));
     expect(judge({ col: 9, row: 4 })).toBe('ok');
@@ -196,11 +197,50 @@ describe('teleportJudge: a big caster and the space held (#973)', () => {
     expect(judge({ col: 5, row: 4 })).toBe('unavailable');
     expect(judge({ col: 5, row: 2 })).toBe('ok');
     expect(judge({ col: 3, row: 7 })).toBe('unavailable'); // row 8 is off the map
-    const rider = combatant({ ...caster, mountedOnId: 'm' });
+    const rider = combatant({
+      ...caster,
+      mountedOnId: 'm',
+      spaceSquares: 2,
+      size: CreatureSize.MEDIUM,
+    });
     const mount = combatant({ id: 'm', label: 'Cavalo', col: 2, row: 4, spaceSquares: 2 });
     expect(teleportJudge(scene({ combatants: [rider, mount] }))({ col: 3, row: 5 })).toBe(
       'unavailable',
     );
+  });
+
+  it("asks a rider for its own space, not for its mount's: the server's view gives it the mount's side", () => {
+    const mount = combatant({ id: 'm', label: 'Cavalo', col: 2, row: 4, spaceSquares: 2 });
+    const rider = combatant({
+      ...caster,
+      mountedOnId: 'm',
+      spaceSquares: 2,
+      size: CreatureSize.MEDIUM,
+    });
+    const judge = teleportJudge(
+      scene({
+        combatants: [rider, mount],
+        layers: layersWith({ walls: [{ col: 6, row: 5 }] }),
+        fog: fogOf([
+          { col: 1, row: 4 },
+          { col: 5, row: 4 },
+          { col: 4, row: 7 },
+        ]),
+      }),
+    );
+    expect(judge({ col: 1, row: 4 })).toBe('ok'); // beside the mount
+    expect(judge({ col: 5, row: 4 })).toBe('ok'); // beside the wall
+    expect(judge({ col: 4, row: 7 })).toBe('ok'); // the last row
+  });
+
+  it('asks a big rider for the space of its own size', () => {
+    const mount = combatant({ id: 'm', label: 'Elefante', col: 2, row: 4, spaceSquares: 3 });
+    const rider = combatant({ ...caster, mountedOnId: 'm', spaceSquares: 3, size: CreatureSize.LARGE });
+    const judge = teleportJudge(
+      scene({ combatants: [rider, mount], layers: layersWith({ walls: [{ col: 7, row: 5 }] }) }),
+    );
+    expect(judge({ col: 6, row: 4 })).toBe('unavailable'); // 2 by 2 holds the wall
+    expect(judge({ col: 5, row: 2 })).toBe('ok'); // 3 by 3 would not be on the map
   });
 
   it('refuses a square taken by any square of a bigger creature', () => {
