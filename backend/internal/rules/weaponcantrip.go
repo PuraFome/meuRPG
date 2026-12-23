@@ -23,15 +23,26 @@ func tierCount(base, per, level int) int {
 	return base
 }
 
-// MaxAttackKeyLen is the longest attack key a request may name and a row may keep.
-const MaxAttackKeyLen = 100
+// MaxAttackKeyLen is the longest attack key a request may name and a row may keep: a weapon cantrip's line is a
+// spell's key, "@" and a weapon line's key, and the longest of those is a table option's pseudo weapon line. The
+// columns pending_damages.attack_key and roll_mode_requests.attack_key take the same.
+const MaxAttackKeyLen = 200
 
-// CantripSpellKey is the spell of an attack line's key: the spell of a cantrip made with a weapon, else the key itself.
-func CantripSpellKey(key string) string { return key }
+// CantripSpellKey is the spell of an attack line's key: the spell of a cantrip made with a weapon, else the key
+// itself. It reads the key weaponCantripRow builds, whose spell is a table's and so ends at the first "@mesa".
+func CantripSpellKey(key string) string {
+	if spell, weapon, ok := strings.Cut(key, tableSuffix+"@"); ok && weapon != "" {
+		return spell + tableSuffix
+	}
+	return key
+}
 
 // HeldSpell is the key and the Portuguese name of the spell of a readied action of the key and name: an action held
 // under a cantrip's line key is its spell, named by names.
 func HeldSpell(key, name string, names func(string) string) (spell, spellName string) {
+	if spell = CantripSpellKey(key); spell != key {
+		return spell, names(spell)
+	}
 	return key, name
 }
 

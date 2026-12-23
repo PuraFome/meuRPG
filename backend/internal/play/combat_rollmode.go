@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
@@ -187,7 +188,7 @@ type rollModeAsk struct {
 }
 
 // maxAttackKeyLength is the longest attack key a request may name.
-const maxAttackKeyLength = 100
+const maxAttackKeyLength = rules.MaxAttackKeyLen
 
 // parseRollModeAsk checks the fields of a request, in the order of the proto.
 func parseRollModeAsk(msg *playv1.RequestRollModeRequest) (rollModeAsk, error) {

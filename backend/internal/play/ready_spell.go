@@ -16,6 +16,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
@@ -312,13 +313,13 @@ func (s *Service) useReadiedSpell(ctx context.Context, m authz.Membership, in an
 // heldSpellView is the concentration of a combatant holding a readied spell as the viewer reads it: the held spell for
 // the master and the readier's player (readied is their copy of the row), nothing for anyone else (RN-10), who reads no
 // spell, no level and not even that a spell is held.
-func heldSpellView(out *playv1.Combatant, readied *playv1.ReadiedAction, c playdb.Combatant) {
+func heldSpellView(out *playv1.Combatant, readied *playv1.ReadiedAction, c playdb.Combatant, names func(key string) string) {
 	if conv.OrZero(c.ConcentrationSpell) != concentrationReadied {
 		return
 	}
 	out.ConcentrationSpell, out.ConcentrationSpellNamePt = "", ""
 	if readied.GetKind() == playv1.ReadiedKind_READIED_KIND_SPELL {
-		out.ConcentrationSpell, out.ConcentrationSpellNamePt = readied.GetActionKey(), readied.GetActionNamePt()
+		out.ConcentrationSpell, out.ConcentrationSpellNamePt = rules.HeldSpell(readied.GetActionKey(), readied.GetActionNamePt(), names)
 	}
 }
 
@@ -342,7 +343,7 @@ func heldSpellOf(ctx context.Context, c *combatTx, who playdb.Combatant) (string
 	}
 	for _, row := range rows {
 		if row.CombatantID == who.ID && row.Kind == readiedSpell {
-			return conv.OrZero(row.ActionKey), nil
+			return rules.CantripSpellKey(conv.OrZero(row.ActionKey)), nil
 		}
 	}
 	return "", nil

@@ -89,7 +89,7 @@ func readAttackIDs(req *playv1.RollAttackRequest) (attackCall, error) {
 		return call, err
 	}
 	call.attackKey = req.GetAttackKey()
-	if call.attackKey == "" || len(call.attackKey) > 100 {
+	if call.attackKey == "" || len(call.attackKey) > maxAttackKeyLength {
 		return call, connect.NewError(connect.CodeInvalidArgument, errors.New("attack_key must name one of the attacker's attacks"))
 	}
 	return call, nil
