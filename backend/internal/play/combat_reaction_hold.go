@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 
 	"connectrpc.com/connect"
@@ -123,6 +124,10 @@ func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, d
 	defer func() { c.kind, c.stamped, c.characterID, c.warn = kind, stamped, characterID, warn }()
 	c.kind, c.characterID, c.warn = w.kind, nil, rulewarn.Collector{}
 	held := len(c.madeHold)
+	outer := c.standing // the replay reads its own: who fell before it is the change's to say
+	if err := s.standingOf(ctx, c, w.kind, nil); err != nil {
+		return combatResult{}, err
+	}
 	payload, err := do(c)
 	if err != nil {
 		return combatResult{}, err
@@ -143,11 +148,15 @@ func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, d
 	}
 	// The event of the replayed action carries no key: the request's own key
 	// belongs to the event that held it.
-	said, err := s.keepFallen(ctx, c, w.kind, ev)
+	said, fell, err := s.keepFallen(ctx, c, w.kind, ev)
 	if err != nil {
 		return combatResult{}, err
 	}
 	ev, _ = said.(actionEvent) // the same event, with who fell in it
+	c.standing = maps.Clone(outer)
+	for _, id := range fell {
+		delete(c.standing, id)
+	}
 	if err := insertEvent(ctx, c, w.kind, &w.m.UserID, nil, c.keepRules(ev)); err != nil {
 		return combatResult{}, err
 	}

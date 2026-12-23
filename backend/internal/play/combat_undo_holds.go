@@ -67,7 +67,7 @@ func (s *Service) withHolds(ctx context.Context, c *combatTx, payload any) (any,
 	if err != nil {
 		return nil, err
 	}
-	ev.HPKept = true
+	c.hpAfter, ev.HPKept = after, true
 	for id, now := range after {
 		if before, had := c.hpBefore[id]; had && !before.same(now) {
 			if ev.Holds == nil {

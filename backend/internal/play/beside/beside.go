@@ -43,8 +43,9 @@ type Event struct {
 
 // The kinds of event that change the reading without saying a Fact.
 const (
-	// KindUndone takes events back.
-	KindUndone = "action_undone"
+	// KindUndone takes events back, and so does KindPartRemoved: the roll of the damage a part was taken out of.
+	KindUndone      = "action_undone"
+	KindPartRemoved = "damage_part_removed"
 	// KindTurnEnded ends what was new.
 	KindTurnEnded = "turn_ended"
 )
@@ -80,7 +81,7 @@ func Fold(events []Event) (State, error) {
 func takenBack(events []Event) (map[string]bool, error) {
 	undone := map[string]bool{}
 	for _, e := range events {
-		if e.Kind != KindUndone {
+		if e.Kind != KindUndone && e.Kind != KindPartRemoved {
 			continue
 		}
 		undone[e.Undone] = true

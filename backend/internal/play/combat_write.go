@@ -22,6 +22,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/logging"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/tablerules"
+	"github.com/PuraFome/meuRPG/backend/internal/play/beside"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
@@ -268,8 +269,11 @@ type combatTx struct {
 	// lines (leaveFollowUp), which the undo takes away.
 	// hpBefore is the hit points of the combatants before an undoable change, to keep what it left (Holds).
 	hpBefore map[string]hpState
-	// standing are the combatants with hit points before a change to a combat without a map (standingOf).
-	standing      map[string]bool
+	// standing are the hit points before a change to a combat without a map (standingOf); hpAfter the ones the change
+	// left (withHolds); besideRead who stands beside whom as last read (storedBeside).
+	standing      map[string]hpState
+	hpAfter       map[string]hpState
+	besideRead    *beside.State
 	endedEffects  []playdb.CombatantState
 	endedLines    []string
 	followUps     []effectRef
@@ -453,7 +457,7 @@ func (s *Service) changeInTx(ctx context.Context, tx pgx.Tx, h *hints, w combatW
 	if err := s.snapshotHP(ctx, c, w); err != nil {
 		return err
 	}
-	if err := s.standingOf(ctx, c); err != nil {
+	if err := s.standingOf(ctx, c, w.kind, c.hpBefore); err != nil {
 		return err
 	}
 	payload, err := do(c)
@@ -732,7 +736,7 @@ func (r *changeRun) record(ctx context.Context, c *combatTx, w combatWrite, payl
 	if err != nil {
 		return err
 	}
-	if payload, err = c.svc.keepFallen(ctx, c, c.kind, payload); err != nil {
+	if payload, _, err = c.svc.keepFallen(ctx, c, c.kind, payload); err != nil {
 		return err
 	}
 	if err := insertEvent(ctx, c, c.kind, &w.m.UserID, &w.key, c.keepRules(withEndedEffects(c, payload))); err != nil {
@@ -847,7 +851,7 @@ func insertEventID(ctx context.Context, c *combatTx, kind string, actor, key *st
 		if ev, err = c.stampLine(ctx, kind, ev); err != nil { // who could see it, on a fog map
 			return "", err
 		}
-		c.stamped = &ev
+		c.stamped, c.besideRead = &ev, nil
 		c.lines = append(c.lines, ev)
 		payload = ev
 	}

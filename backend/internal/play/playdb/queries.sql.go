@@ -6870,7 +6870,7 @@ SELECT id, kind, (payload->'beside')::JSONB AS beside, COALESCE(payload->>'undon
        (payload->'undone_also')::JSONB AS undone_also
 FROM session_events
 WHERE encounter_id = $1
-  AND (kind IN ('turn_ended', 'action_undone')
+  AND (kind IN ('turn_ended', 'action_undone', 'damage_part_removed')
        OR (kind = ANY($2::TEXT[]) AND payload->'beside' IS NOT NULL))
 ORDER BY seq
 `
@@ -6889,7 +6889,7 @@ type ListBesideEventsRow struct {
 }
 
 // What a combat's events say of who stands beside whom, oldest first (play/beside). Only these fields, never the
-// payload: the events of the kinds that can say something and say it, the turns passed and the undos.
+// payload: the events of the kinds that can say something and say it, the turns passed and the events that take others back.
 func (q *Queries) ListBesideEvents(ctx context.Context, arg ListBesideEventsParams) ([]ListBesideEventsRow, error) {
 	rows, err := q.db.Query(ctx, listBesideEvents, arg.EncounterID, arg.Kinds)
 	if err != nil {

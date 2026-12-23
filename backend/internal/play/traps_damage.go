@@ -474,11 +474,6 @@ func (s *Service) landTrapDamageOnVitals(ctx context.Context, tx pgx.Tx, q *play
 		if err := s.followSettledCombat(ctx, q, st, session); err != nil {
 			return nil, err
 		}
-		if st.touched != nil {
-			if err := s.sayFell(ctx, q, *st.touched, st.m.UserID, characterID, before, vit); err != nil {
-				return nil, err
-			}
-		}
 	}
 	return applied, nil
 }

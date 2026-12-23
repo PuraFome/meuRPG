@@ -175,11 +175,11 @@ func (s *Service) readModeInputs(ctx context.Context, c *combatTx, cs []playdb.C
 	if err != nil {
 		return attackModeInputs{}, err
 	}
-	near, err := besideOf(ctx, c.q, c.enc, cs)
+	stored, err := c.storedBeside(ctx)
 	if err != nil {
 		return attackModeInputs{}, err
 	}
-	return attackModeInputs{beside: near, cs: cs, states: withAuras(statesOf(rows), cs, v, downSet(down)), hiding: hiding, helps: helps, surprised: surprised, down: down, sun: sun}, nil
+	return attackModeInputs{beside: stored.Among(beside.Sides(fightersOf(cs))), cs: cs, states: withAuras(statesOf(rows), cs, v, downSet(down)), hiding: hiding, helps: helps, surprised: surprised, down: down, sun: sun}, nil
 }
 
 // facts is the combat as the advantage rules read it.
