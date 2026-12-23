@@ -1,12 +1,14 @@
 package leaktest
 
 import (
+	"slices"
 	"testing"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	"github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1/charactersv1connect"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1/playv1connect"
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 )
 
 // The mark of an always-prepared spell, the subclass it names, the number of counted prepared spells (#1705) and the
@@ -55,8 +57,13 @@ func checkSpellsAndLines(t *testing.T, w *world, p *person, id string) {
 	if marked != 4 || d.GetPreparedSpellsCounted() != 1 {
 		t.Errorf("%s reads %d marked spells and %d counted, want 4 and 1", p.name, marked, d.GetPreparedSpellsCounted())
 	}
-	if lines := d.GetItemModifiers(); len(lines) == 0 || lines[0].GetSourceNamePt() != "Anel de Proteção" {
-		t.Errorf("%s reads the item lines %v, want the ring's", p.name, lines)
+	lines := d.GetItemModifiers()
+	for _, target := range []string{"ac", "save.all"} {
+		if !slices.ContainsFunc(lines, func(l *rulesv1.ItemModifier) bool {
+			return l.GetTarget() == target && l.GetValue() == 1 && l.GetCounts() && l.GetSourceNamePt() == "Anel de proteção"
+		}) {
+			t.Errorf("%s reads the item lines %v, want the ring's +1 on %s", p.name, lines, target)
+		}
 	}
 }
 
