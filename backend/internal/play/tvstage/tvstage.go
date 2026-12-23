@@ -1,16 +1,17 @@
-// Package tablescreen decides what the TV of the table shows, over plain values, in three single places:
+// Package tvstage decides what the table screen, the TV at the table, shows, over plain values. The
+// decision is in three single places:
 //   - Resolve: which screen (the mirror order, the pin and its fallbacks);
 //   - MapOnTV: whether a map's content may go to the TV;
-//   - showsConversation: whether the Conversa goes to the TV.
-package tablescreen
+//   - ShowsConversation: whether the Conversa goes to the TV.
+package tvstage
 
 import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
-// showsConversation is false: the Conversa (RN-36) never goes to the TV, and the narration to
+// ShowsConversation is false: the Conversa (RN-36) never goes to the TV, and the narration to
 // the whole table is not shown on it either.
-const showsConversation = false
+const ShowsConversation = false
 
 // Facts is what Resolve needs to know of the session, already read.
 type Facts struct {
@@ -75,8 +76,8 @@ func unavailable(kind playv1.TableScreenKind, f Facts) playv1.TableScreenUnavail
 	return playv1.TableScreenUnavailable_TABLE_SCREEN_UNAVAILABLE_UNSPECIFIED
 }
 
-// Pinnable lists the items the master can pick, in the order the panel shows them.
-var Pinnable = []playv1.TableScreenKind{
+// pinnable lists the items the master can pick, in the order the panel shows them.
+var pinnable = []playv1.TableScreenKind{
 	playv1.TableScreenKind_TABLE_SCREEN_KIND_IDLE,
 	playv1.TableScreenKind_TABLE_SCREEN_KIND_MAP,
 	playv1.TableScreenKind_TABLE_SCREEN_KIND_IMAGE,
@@ -86,8 +87,8 @@ var Pinnable = []playv1.TableScreenKind{
 
 // Options are the items of the master's panel and whether each can be picked now.
 func Options(f Facts) []*playv1.TableScreenOption {
-	out := make([]*playv1.TableScreenOption, 0, len(Pinnable))
-	for _, k := range Pinnable {
+	out := make([]*playv1.TableScreenOption, 0, len(pinnable))
+	for _, k := range pinnable {
 		why := unavailable(k, f)
 		out = append(out, &playv1.TableScreenOption{
 			Kind:        k,
@@ -164,8 +165,8 @@ const (
 	pinCombat
 )
 
-// PinColumn is the column value of each item the master can pin.
-var PinColumn = map[playv1.TableScreenKind]int16{
+// pinColumns is the column value of each item the master can pin.
+var pinColumns = map[playv1.TableScreenKind]int16{
 	playv1.TableScreenKind_TABLE_SCREEN_KIND_IDLE:   pinIdle,
 	playv1.TableScreenKind_TABLE_SCREEN_KIND_MAP:    pinMap,
 	playv1.TableScreenKind_TABLE_SCREEN_KIND_IMAGE:  pinImage,
@@ -173,9 +174,15 @@ var PinColumn = map[playv1.TableScreenKind]int16{
 	playv1.TableScreenKind_TABLE_SCREEN_KIND_COMBAT: pinCombat,
 }
 
+// PinColumn gives the column value of the item, and false when the master cannot pin it.
+func PinColumn(kind playv1.TableScreenKind) (int16, bool) {
+	column, ok := pinColumns[kind]
+	return column, ok
+}
+
 // ValidPin says whether kind is one the master can pin.
 func ValidPin(kind playv1.TableScreenKind) bool {
-	for _, k := range Pinnable {
+	for _, k := range pinnable {
 		if k == kind {
 			return true
 		}

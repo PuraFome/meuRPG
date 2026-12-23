@@ -366,27 +366,30 @@ func reachable(edges map[string]map[string]string, from string) map[string]bool 
 // with the other play subpackages it may import. A subpackage that is not here, and is not one of
 // playSeamPackages, fails the test, so a new one is added on purpose with its place in the order.
 var playSubpackages = map[string][]string{
-	"against":     {}, // what a saving throw is against, from its source: a spell, an effect that lasts or a trap
-	"advantage":   {}, // the modes, the source kinds of the API and the sentence of each source
-	"consumable":  {}, // the dice, the healing, the resistance and the payload of the use of a consumable
-	"damagesteps": {}, // what a damage lands as after the target's modifiers, the stored steps and their text
-	"effecttext":  {}, // the words of the card of an effect on a character: its title, its whole length and the time left
-	"infusion":    {}, // the session event kinds of an Artificer's infusions, their payload and the characters a change names
-	"mount":       {}, // the turn options of a mount that carries a rider, over plain values
-	"steed":       {}, // the rules of Find Steed over plain values: the spells that reach the steed, its notes, the Intelligence floor
-	"cutting":     {}, // the rules of Cutting Words on an NPC check over plain values: the bards asked, their sight, the asks and the settled total
-	"autopass":    {}, // the idempotency key of a reaction window's automatic pass, as the master's screen derives it
-	"aid":         {}, // the arithmetic of Aid's bonus to the hit point maximum: what a new Aid raises, what an ending one takes back
-	"copies":      {}, // the labels of the copies of a creature in a combat: "Goblin 1", "Goblin 2", the longest label
-	"heldmsg":     {}, // the messages of a held action: what its kept request says, the response of its answer
-	"vitalsdiff":  {}, // what a change of a character's vitals asks and ends, and the payload of a correction's event
-	"tvline":      {}, // the sentence of a combat log entry on the table screen
-	"zonedef":     {}, // the catalog of the spell zones: what each does and the form a zone row stores
-	"spellreason": {}, // the sentence of a disabled spell of a turn's options, with the spell's name
-	"tablescreen": {}, // what the TV of the table shows: the screen the mirror or the pin gives, and whether a map may go to it
-	"rulewarn":    {}, // the master's warning over plain values: the rules a call breaks, the ones confirmed and what the event keeps
-	"reach":       {}, // how far a spell or an attack reaches, in a combat and out of one, the words that say a target is not in reach and the marking of the Distant Spell range
-	"settling":    {}, // what a change made outside a combat's write read before its transaction, against what the transaction found
+	"against":     {},       // what a saving throw is against, from its source: a spell, an effect that lasts or a trap
+	"advantage":   {},       // the modes, the source kinds of the API and the sentence of each source
+	"consumable":  {},       // the dice, the healing, the resistance and the payload of the use of a consumable
+	"deathsave":   {},       // the outcomes of a death saving throw and what a d20 does to it
+	"damagesteps": {},       // what a damage lands as after the target's modifiers, the stored steps and their text
+	"effecttext":  {},       // the words of the card of an effect on a character: its title, its whole length and the time left
+	"freeroll":    {},       // the free dice roller's roll: what may be asked, the dice, its words, its event's payload and its proto
+	"infusion":    {},       // the session event kinds of an Artificer's infusions, their payload and the characters a change names
+	"mount":       {},       // the turn options of a mount that carries a rider, over plain values
+	"steed":       {},       // the rules of Find Steed over plain values: the spells that reach the steed, its notes, the Intelligence floor
+	"cutting":     {},       // the rules of Cutting Words on an NPC check over plain values: the bards asked, their sight, the asks and the settled total
+	"autopass":    {},       // the idempotency key of a reaction window's automatic pass, as the master's screen derives it
+	"aid":         {},       // the arithmetic of Aid's bonus to the hit point maximum: what a new Aid raises, what an ending one takes back
+	"copies":      {},       // the labels of the copies of a creature in a combat: "Goblin 1", "Goblin 2", the longest label
+	"tvstage":     {},       // what the table screen shows: the screen of the mirror order or of the pin, whether a map may go to the TV and the items of the master's panel
+	"wall":        {},       // a wall (Wall of Fire) over plain values: the line or ring a caster lays, its geometry and the reading of a request's or a row's wall
+	"heldmsg":     {},       // the messages of a held action: what its kept request says, the response of its answer
+	"vitalsdiff":  {},       // what a change of a character's vitals asks and ends, and the payload of a correction's event
+	"tvline":      {},       // the sentence of a combat log entry on the table screen
+	"zonedef":     {"wall"}, // the catalog of the spell zones: what each does and the form a zone row stores
+	"spellreason": {},       // the sentence of a disabled spell of a turn's options, with the spell's name
+	"rulewarn":    {},       // the master's warning over plain values: the rules a call breaks, the ones confirmed and what the event keeps
+	"reach":       {},       // how far a spell or an attack reaches, in a combat and out of one, the words that say a target is not in reach and the marking of the Distant Spell range
+	"settling":    {},       // what a change made outside a combat's write read before its transaction, against what the transaction found
 }
 
 // playSeamPackages are the subpackages of play that are not moved logic: the seam to other modules, the live hub, the

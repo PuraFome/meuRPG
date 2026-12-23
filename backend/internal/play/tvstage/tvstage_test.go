@@ -1,4 +1,4 @@
-package tablescreen
+package tvstage
 
 import (
 	"testing"
@@ -40,12 +40,12 @@ func TestMapOnTV(t *testing.T) {
 
 func TestTVNeverShowsTheConversation(t *testing.T) {
 	t.Parallel()
-	if showsConversation {
+	if ShowsConversation {
 		t.Error("the Conversa must not go to the TV")
 	}
 }
 
-func TestResolveStageMirrorOrder(t *testing.T) {
+func TestResolveMirrorOrder(t *testing.T) {
 	t.Parallel()
 	f := everything()
 	steps := []struct {
@@ -69,7 +69,7 @@ func TestResolveStageMirrorOrder(t *testing.T) {
 	}
 }
 
-func TestResolveStageMirrorSkipsWhatTheTableDoesNotSee(t *testing.T) {
+func TestResolveMirrorSkipsWhatTheTableDoesNotSee(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name  string
@@ -93,7 +93,7 @@ func TestResolveStageMirrorSkipsWhatTheTableDoesNotSee(t *testing.T) {
 	}
 }
 
-func TestResolveStageEachPin(t *testing.T) {
+func TestResolveEachPin(t *testing.T) {
 	t.Parallel()
 	for _, pin := range []playv1.TableScreenKind{kIdle, kMap, kImage, kScene, kCombat} {
 		got := Resolve(Choice{Pin: pin}, everything())
@@ -103,7 +103,7 @@ func TestResolveStageEachPin(t *testing.T) {
 	}
 }
 
-func TestResolveStagePinFallsToIdleWithItsNotice(t *testing.T) {
+func TestResolvePinFallsToIdleWithItsNotice(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name  string
@@ -130,7 +130,7 @@ func TestResolveStagePinFallsToIdleWithItsNotice(t *testing.T) {
 	}
 }
 
-func TestResolveStageIgnoresAPinWhileMirroringAndAnInvalidPin(t *testing.T) {
+func TestResolveIgnoresAPinWhileMirroringAndAnInvalidPin(t *testing.T) {
 	t.Parallel()
 	if got := Resolve(Choice{Mirror: true, Pin: kCombat}, Facts{HasMap: true}); got.Kind != kMap {
 		t.Errorf("mirror with a stale combat pin: stage = %v, want the map", got.Kind)
@@ -142,7 +142,7 @@ func TestResolveStageIgnoresAPinWhileMirroringAndAnInvalidPin(t *testing.T) {
 	}
 }
 
-func TestTVOptionsSayWhyAnItemCannotBePicked(t *testing.T) {
+func TestOptionsSayWhyAnItemCannotBePicked(t *testing.T) {
 	t.Parallel()
 	got := map[playv1.TableScreenKind]*playv1.TableScreenOption{}
 	for _, o := range Options(Facts{SceneOpen: true, HasMap: true, FogOn: true}) {
@@ -166,15 +166,15 @@ func TestTVOptionsSayWhyAnItemCannotBePicked(t *testing.T) {
 	}
 }
 
-func TestTvPinColumnIsTheEnumNumber(t *testing.T) {
+func TestPinColumnIsTheEnumNumber(t *testing.T) {
 	t.Parallel()
-	if len(PinColumn) != len(Pinnable) {
-		t.Fatalf("PinColumn has %d items, Pinnable %d", len(PinColumn), len(Pinnable))
+	if len(pinColumns) != len(pinnable) {
+		t.Fatalf("pinColumns has %d items, pinnable %d", len(pinColumns), len(pinnable))
 	}
-	for _, kind := range Pinnable {
-		column, ok := PinColumn[kind]
+	for _, kind := range pinnable {
+		column, ok := pinColumns[kind]
 		if !ok || int32(column) != int32(kind) {
-			t.Errorf("PinColumn[%v] = %d, want %d", kind, column, int32(kind))
+			t.Errorf("pinColumns[%v] = %d, want %d", kind, column, int32(kind))
 		}
 	}
 }

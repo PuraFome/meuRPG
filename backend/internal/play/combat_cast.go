@@ -19,6 +19,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
+	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -246,7 +247,7 @@ type castFlow struct {
 	steedTarget bool
 	steedNote   string
 	// wall is the wall the request lays, for a spell that lays one.
-	wall *wallSpec
+	wall *wall.Spec
 	// hidden says the cast shows a hidden creature: the caster or a target.
 	hidden bool
 	// landing is the square a teleport puts the caster on (checkTeleport); nil for any other cast.
@@ -469,9 +470,9 @@ func (f *castFlow) applyTableOptions(ctx context.Context) error {
 }
 
 // checkTargetsAlive refuses a spell aimed at the dead. A dead creature regains no hit points (SRD 5.1), so a
-// healing aimed at one is refused before the slot or the action is spent.
+// healing or a stabilizing aimed at one is refused before the slot or the action is spent.
 func (f *castFlow) checkTargetsAlive(ctx context.Context) error {
-	if healsHitPoints(f.sp) {
+	if needsTheLiving(f.sp) {
 		if err := f.s.refuseTheDead(ctx, f.c, f.targs); err != nil {
 			return err
 		}
@@ -538,7 +539,7 @@ func (f *castFlow) placeArea(ctx context.Context) error {
 
 // wallOfRequest reads the wall of the request.
 // A combat without a map lays nothing, so a wall has no place there.
-func (f *castFlow) wallOfRequest() (*wallSpec, error) {
+func (f *castFlow) wallOfRequest() (*wall.Spec, error) {
 	if isTheatre(f.c.enc) {
 		if f.req.GetWall() != nil {
 			return nil, badArea("a combat without a map has no wall to place: the master decides who is inside")

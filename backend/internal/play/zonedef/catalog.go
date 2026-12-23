@@ -7,6 +7,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -165,9 +166,6 @@ const (
 	DriftFt     = 10
 )
 
-// WallLineFt is the longest line of a Wall of Fire.
-const WallLineFt = 60
-
 // The effects the restraining zones put on a creature (combat_effects.json).
 const (
 	webRestrainedKey      = "effect:web-restrained"
@@ -197,7 +195,7 @@ var Defs = map[string]Def{
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},
 	"spell:wall-of-fire": {
-		Kind: Wall, OnCast: true, OnEnter: true, OnTurnEnd: true, Shape: grid.ShapeLine, SizeFt: WallLineFt, Save: "dex", Sight: sightCloud,
+		Kind: Wall, OnCast: true, OnEnter: true, OnTurnEnd: true, Shape: grid.ShapeLine, SizeFt: wall.LineFt, Save: "dex", Sight: sightCloud,
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},
 	"spell:spirit-guardians": {
