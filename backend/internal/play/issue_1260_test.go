@@ -144,7 +144,9 @@ func (m *featureTable) featureCall(t *testing.T, e *playv1.Encounter, who, name 
 		m.h.roller.queue(3)
 		valid := m.validArgs(t, name)
 		_, err := m.use(t, m.master, e, who, name, func(r *playv1.UseFeatureRequest) {
-			valid(r)
+			if valid != nil { // nil: the feature takes nothing more
+				valid(r)
+			}
 			r.ConfirmedRules = confirmed
 		})
 		return err

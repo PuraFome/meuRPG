@@ -3,9 +3,6 @@ package play
 import (
 	"testing"
 
-	"connectrpc.com/connect"
-
-	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
@@ -83,25 +80,13 @@ func TestIssue1260_ASpentResourceIsRefusedBeforeTheWarning(t *testing.T) {
 	})
 	t.Run("an NPC's innate spell", func(t *testing.T) {
 		t.Parallel()
-		// An NPC with a sheet: its options count the daily uses on the combatant.
-		a := newArmed(t)
-		res, err := a.master.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
-			CampaignId: a.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_MINION, Name: "Couatl",
-			Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Basic{Basic: &charactersv1.BasicSheet{
-				HitPointsMax: 97, ArmorClass: 19, SpeedFt: 30, MonsterKey: "monster:couatl",
-			}}},
-		}))
-		if err != nil {
-			t.Fatalf("CreateCharacter(Couatl) error = %v", err)
-		}
-		e := a.start(t, plan{
-			npcs: []*playv1.Participant{{CharacterId: res.Msg.GetCharacter().GetId()}}, npcRolls: []int{20}, reveal: []string{"Couatl"},
-			players: map[string]int32{"Toren": 10, "Pensantus": 5, "Brisa": 1}, theatre: true,
-		})
+		a, e := monsterFight(t, "monster:couatl", "Couatl")
+		e = a.passTo(t, e, "Couatl")
+		source := grantOf(a.mustOptions(t, a.master, e, "Couatl"), "spell:bless").GetSourceKey()
 		a.spendEconomyOf(t, "Couatl", true, false)
 		a.execSQL(t, `UPDATE combatants SET slots_used = '{"res:innate_3_day_bless": 3}' WHERE id = $1`, a.id(t, "Couatl"))
 		check(t, func(confirmed ...playv1.MasterRule) error {
-			_, err := a.cast(t, a.master, e, "Couatl", "spell:bless", nil, a.at(t, "Couatl"), confirmingCast(noCastRoll, confirmed))
+			_, err := a.cast(t, a.master, e, "Couatl", "spell:bless", nil, a.at(t, "Toren"), confirmingCast(func(r *playv1.CastSpellRequest) { r.GrantedBy = source }, confirmed))
 			return err
 		}, ruleActionUsed)
 		var used int

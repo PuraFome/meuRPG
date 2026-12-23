@@ -824,7 +824,7 @@ func TestRN02_DamageToAPlayerWaitsForTheMaster(t *testing.T) {
 	}
 
 	// A third one is left open: the master passes the turn anyway, which drops it.
-	hit = a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Brisa", inAppRoll)
+	hit = a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Brisa", confirmingAttack(inAppRoll, []playv1.MasterRule{ruleActionUsed}))
 	left := hit.GetPendingDamage().GetId()
 	if _, err := a.endTurn(t, a.master, e, true); err != nil {
 		t.Fatalf("EndTurn(discard_pending_damage) error = %v", err)

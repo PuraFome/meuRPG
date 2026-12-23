@@ -126,7 +126,7 @@ func takeActionRogueAndMonk() []goldenScenario {
 		{name: "Cunning Action: Dash after the action is used", key: "feature:cunning-action:dash", fight: rogue, prep: takeActionFirst("Toren", "standard:dodge", nil)},
 		{name: "Cunning Action: Disengage after a Dash", key: "feature:cunning-action:disengage", fight: rogue, prep: takeActionFirst("Toren", "standard:dash", nil)},
 		{name: "Cunning Action twice in the same turn", key: "feature:cunning-action:disengage", fight: rogue, prep: takeActionFirst("Toren", "feature:cunning-action:dash", nil)},
-		{name: "Cunning Action twice as the master", key: "feature:cunning-action:disengage", fight: rogue, as: takeActionAsMaster, prep: takeActionFirst("Toren", "feature:cunning-action:dash", nil)},
+		{name: "Cunning Action twice as the master", key: "feature:cunning-action:disengage", edit: takeActionConfirms(ruleBonusActionUsed), fight: rogue, as: takeActionAsMaster, prep: takeActionFirst("Toren", "feature:cunning-action:dash", nil)},
 		{name: "a Dash after Cunning Action: Dash", key: "standard:dash", fight: rogue, prep: takeActionFirst("Toren", "feature:cunning-action:dash", nil)},
 		{name: "Cunning Action with the extra action", key: "feature:cunning-action:dash", fight: rogue, edit: takeActionExtra},
 		{name: "Patient Defense", key: "feature:patient-defense", fight: monk},
@@ -191,7 +191,7 @@ func takeActionBarbarians() []goldenScenario {
 		{name: "Rage without Frenzy by a Berserker", key: "feature:rage", fight: berserk},
 		{name: "Rage with Frenzy by a Berserker as the master", key: "feature:rage", fight: berserk, edit: takeActionFrenzy, as: takeActionAsMaster},
 		{name: "Rage twice in the same turn", key: "feature:rage", fight: barb, prep: takeActionFirst("Toren", "feature:rage", nil)},
-		{name: "Rage twice as the master", key: "feature:rage", fight: barb, as: takeActionAsMaster, prep: takeActionFirst("Toren", "feature:rage", nil)},
+		{name: "Rage twice as the master", key: "feature:rage", edit: takeActionConfirms(ruleBonusActionUsed), fight: barb, as: takeActionAsMaster, prep: takeActionFirst("Toren", "feature:rage", nil)},
 		{name: "Rage with the uses spent", key: "feature:rage", fight: barb, prep: takeActionRepeat(3, "Toren", "feature:rage", nil)},
 		{name: "Rage with the uses spent as the master", key: "feature:rage", fight: barb, as: takeActionAsMaster, prep: takeActionRepeat(3, "Toren", "feature:rage", nil)},
 		{name: "Rage with the extra action", key: "feature:rage", fight: barb, edit: takeActionExtra},
@@ -265,12 +265,16 @@ func takeActionNimble() []goldenScenario {
 					t.Fatalf("TakeAction(%s) before the scenario error = %v", key, err)
 				}
 			}
+			var edit func(*playv1.TakeActionRequest)
+			if master && twice {
+				edit = takeActionConfirms(ruleBonusActionUsed)
+			}
 			u := a.caio
 			if master {
 				u = a.master
 			}
 			before := a.markCall(t)
-			res, err := a.takeActionRaw(t, u, e, "Ragna", key, nil)
+			res, err := a.takeActionRaw(t, u, e, "Ragna", key, edit)
 			return a.takeActionReport(t, e, before, res, err)
 		}}
 	}
@@ -356,7 +360,7 @@ func takeActionWorldScenarios() []goldenScenario {
 				t.Fatalf("TakeAction(Slow Fall) error = %v", err)
 			}
 			before := r.markCall(t)
-			res, err := r.takeActionRaw(t, r.master, e, "Toren", "feature:slow-fall", nil)
+			res, err := r.takeActionRaw(t, r.master, e, "Toren", "feature:slow-fall", takeActionConfirms(ruleReactionUsed))
 			return r.armed, e, before, res, err
 		}),
 		takeActionOnce("a Dodge in a combat that ended", func(t *testing.T) (*armed, *playv1.Encounter, int, *playv1.TakeActionResponse, error) {

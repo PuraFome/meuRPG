@@ -1479,7 +1479,7 @@ func TestRN22_ConditionsAndTheConcentrationReminder(t *testing.T) {
 		t.Errorf("concentration after the undo = %q, want Teia again", got)
 	}
 
-	hit = a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", d20(9))
+	hit = a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", confirmingAttack(d20(9), []playv1.MasterRule{ruleActionUsed}))
 	if _, err := a.declineReaction(t, a.ana, e, hit.GetPendingDamage().GetId()); err != nil {
 		t.Fatalf("DeclineReaction() error = %v", err)
 	}

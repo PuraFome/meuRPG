@@ -163,7 +163,7 @@ func TestMR025_ATableSpellAttackInCombat(t *testing.T) {
 	if p := up.GetCast().GetPendingDamages()[0]; p.GetDiceCount() != 3 || p.GetDiceSides() != 8 {
 		t.Errorf("at the 2nd circle: pending damage = %v, want 3d8", p)
 	}
-	miss := a.mustCast(t, a.master, e, "Pensantus", tableBolt, slotOfLevel(1), a.at(t, "Capitão Goblin"), castDisadvantage(2))
+	miss := a.mustCast(t, a.master, e, "Pensantus", tableBolt, slotOfLevel(1), a.at(t, "Capitão Goblin"), confirmingCast(castDisadvantage(2), []playv1.MasterRule{ruleActionUsed}))
 	if tg := miss.GetCast().GetTargets()[0]; tg.GetOutcome() != playv1.AttackOutcome_ATTACK_OUTCOME_MISS || len(miss.GetCast().GetPendingDamages()) != 0 {
 		t.Errorf("a 2 = %v, want a miss with no damage", miss.GetCast())
 	}
@@ -185,7 +185,7 @@ func TestMR025_ATableSpellAttackInCombat(t *testing.T) {
 	if o := spellOption(a.mustOptions(t, a.ana, e, "Pensantus"), tableBolt); o == nil {
 		t.Error("the retired spell is gone from the sheet that has it")
 	}
-	a.mustCast(t, a.master, e, "Pensantus", tableBolt, slotOfLevel(1), a.at(t, "Capitão Goblin"), castDisadvantage(15))
+	a.mustCast(t, a.master, e, "Pensantus", tableBolt, slotOfLevel(1), a.at(t, "Capitão Goblin"), confirmingCast(castDisadvantage(15), []playv1.MasterRule{ruleActionUsed}))
 }
 
 // TestMR025_ATableAreaSpellWithASaveAgainstThreeTargets: a cone from the caster
@@ -263,7 +263,7 @@ func TestMR025_ATableAreaSpellWithASaveAgainstThreeTargets(t *testing.T) {
 	if p := up.GetCast().GetPendingDamages(); len(p) != 1 || p[0].GetDiceCount() != 4 || p[0].GetDiceSides() != 6 {
 		t.Errorf("at the 2nd circle: pending damage = %v, want 4d6", p)
 	}
-	a.mustCast(t, a.master, e, "Pensantus", tableBreath, slotOfLevel(1), nil, noCastRoll)
+	a.mustCast(t, a.master, e, "Pensantus", tableBreath, slotOfLevel(1), nil, confirmingCast(noCastRoll, []playv1.MasterRule{ruleActionUsed}))
 }
 
 // TestMR025_ATableHealingSpell: healing by circle with the spellcasting modifier, at a
