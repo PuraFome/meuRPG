@@ -182,24 +182,31 @@ export class CombatCastCalls {
     return need(res.encounter, 'ResolveHiddenReveal');
   }
 
-  /** `MoveSpellZone`: the caster moves an area that moves by an action (the master moves any zone). One key per move:
-   * the same zone and square again is a retry and keeps it; after the move worked the next one is new. */
+  /** `MoveSpellZone`: the caster moves an area that moves by hand (the master moves any zone, or with `byCaster` acts
+   * for the caster, past the rules he confirmed). One key per move: the same zone and square again is a retry and keeps
+   * it; after the move worked the next one is new. */
   async moveSpellZone(
     campaignId: string,
     encounterId: string,
     zoneId: string,
     origin: { col: number; row: number },
+    byCaster = false,
+    confirmedRules?: readonly MasterRule[],
   ): Promise<Encounter> {
     const res = await this.base.keyed(
-      ['moveSpellZone', campaignId, encounterId, zoneId, origin.col, origin.row],
-      (sent) =>
+      ['moveSpellZone', campaignId, encounterId, zoneId, origin.col, origin.row, byCaster],
+      (sent, rules) =>
         this.base.client.moveSpellZone({
           campaignId,
           encounterId,
           zoneId,
           origin: { col: origin.col, row: origin.row },
           idempotencyKey: sent,
+          ...(byCaster ? { byCaster } : {}),
+          ...confirmedBody(rules),
         }),
+      undefined,
+      confirmedRules,
     );
     return need(res.encounter, 'MoveSpellZone');
   }

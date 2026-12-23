@@ -95,6 +95,16 @@
           (leaveForm)="r.leaveForm()"
           (stayForm)="r.stayForm()"
         >
+          <app-zone-move-rows
+            areas
+            [zones]="e.zones"
+            [casterId]="me.id"
+            [theatre]="r.theatre()"
+            [locked]="r.waiting()?.title ?? ''"
+            [busy]="r.busy()"
+            [master]="!!r.acting()"
+            (move)="r.zoneFlow.moveAsCaster($event)"
+          />
           @if (r.targeting.mode.active() && r.laptop()) {
             <app-target-bar pending variant="card" [mode]="r.targeting.mode" />
           }

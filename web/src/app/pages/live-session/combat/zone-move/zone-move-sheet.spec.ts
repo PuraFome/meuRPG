@@ -6,6 +6,8 @@ import { By } from '@angular/platform-browser';
 
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
+import { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_pb';
+import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
 import { combatant, encounter, spellZone } from '../../../../core/combat/combat-testing';
 import { CombatMap } from '../../../../shared/combat-map/combat-map';
 import { settle } from '../../../../../test-settle';
@@ -14,12 +16,15 @@ import { ZoneMoveSheet, type ZoneMoveSheetData } from './zone-move-sheet';
 const plain = (t: string | null | undefined) =>
   (t ?? '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
 
-async function open(moveSpellZone: () => Promise<unknown>, master = true) {
+async function open(
+  moveSpellZone: () => Promise<unknown>,
+  mover: ZoneMoveSheetData['mover'] = 'master',
+) {
   TestBed.resetTestingModule();
   const close = vi.fn();
   const apply = vi.fn();
   const next = encounter({ id: 'enc', revision: 7 });
-  const move = vi.fn(async () => {
+  const move = vi.fn(async (..._args: unknown[]) => {
     await moveSpellZone();
     return next;
   });
@@ -27,7 +32,7 @@ async function open(moveSpellZone: () => Promise<unknown>, master = true) {
     campaignId: 'c',
     encounterId: 'enc',
     zoneId: 'z1',
-    master,
+    mover,
     map: {
       image: { url: 'cave.png', width: 1200, height: 800 },
       mapName: 'A caverna',
@@ -39,7 +44,7 @@ async function open(moveSpellZone: () => Promise<unknown>, master = true) {
     state: {
       encounter: signal(
         encounter({
-          combatants: [combatant({ id: 'b', label: 'Bartolo', col: 1, row: 1 })],
+          combatants: [combatant({ id: 'bartolo', label: 'Bartolo', col: 1, row: 1 })],
           zones: [spellZone({ id: 'z1', origin: { col: 4, row: 4 } })],
         }),
       ),
@@ -77,12 +82,12 @@ describe('ZoneMoveSheet', () => {
   });
 
   it('says the master spends no action and a player spends the caster action', async () => {
-    const master = await open(async () => undefined, true);
+    const master = await open(async () => undefined, 'master');
     expect(plain(master.el.querySelector('.frame__sub')?.textContent)).toContain(
       'Sem limite de alcance',
     );
     expect(plain(master.el.querySelector('.frame__sub')?.textContent)).toContain('As setas movem');
-    const player = await open(async () => undefined, false);
+    const player = await open(async () => undefined, 'player');
     expect(plain(player.el.querySelector('.frame__sub')?.textContent)).toContain(
       'Gasta a ação de Bartolo',
     );
@@ -130,12 +135,79 @@ describe('ZoneMoveSheet', () => {
   });
 
   it('keeps the confirm off for a player beyond the range, and says why', async () => {
-    const { el, byText, pick, move } = await open(async () => undefined, false);
+    const { el, byText, pick, move } = await open(async () => undefined, 'player');
     await pick(19, 4);
     expect(plain(el.querySelector('[role="alert"]')?.textContent)).toContain('Longe demais');
     expect(byText('Mover a zona').classList.contains('mr-button--off')).toBe(true);
     byText('Mover a zona').click();
     expect(move).not.toHaveBeenCalled();
+  });
+
+  it('sends the player move with no field of the master', async () => {
+    const { byText, pick, move, fixture } = await open(async () => undefined, 'player');
+    await pick(8, 4);
+    byText('Mover a zona').click();
+    await settle(fixture);
+    expect(move.mock.calls[0]).toEqual(['c', 'enc', 'z1', { col: 8, row: 4 }]);
+  });
+
+  it('acting for the caster says the action it spends and sends by_caster', async () => {
+    const { el, byText, pick, move, fixture } = await open(async () => undefined, 'actFor');
+    expect(plain(el.querySelector('.frame__sub')?.textContent)).toBe(
+      'Para onde? Até 18 m do ponto atual. Gasta a ação de Bartolo. As setas movem o quadrado.',
+    );
+    await pick(8, 4);
+    byText('Mover a zona').click();
+    await settle(fixture);
+    expect(move.mock.calls[0]).toEqual(['c', 'enc', 'z1', { col: 8, row: 4 }, true, undefined]);
+  });
+
+  it('acting for the caster lets a square past the range be asked for, with no range line', async () => {
+    const { el, byText, pick } = await open(async () => undefined, 'actFor');
+    await pick(19, 4);
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+    expect(plain(el.querySelector('.summary')?.textContent)).not.toContain('alcance');
+    expect(byText('Mover a zona').classList.contains('mr-button--off')).toBe(false);
+  });
+
+  const past = () => warningError([MasterRule.SPELL_RANGE], [{ missingFt: 15 }]);
+
+  it('asks the master once and sends again with the rules he confirmed', async () => {
+    let refused = false;
+    const { byText, pick, move, close, fixture } = await open(async () => {
+      if (!refused) {
+        refused = true;
+        throw past();
+      }
+    }, 'actFor');
+    const { open: dialog } = answerWarnings(true);
+    await pick(19, 4);
+    byText('Mover a zona').click();
+    await settle(fixture);
+    expect(dialog).toHaveBeenCalledTimes(1);
+    expect(move.mock.calls[1]).toEqual([
+      'c',
+      'enc',
+      'z1',
+      { col: 19, row: 4 },
+      true,
+      [MasterRule.SPELL_RANGE],
+    ]);
+    expect(close).toHaveBeenCalledWith(true);
+  });
+
+  it('sends nothing more and stays open when the master cancels the warning', async () => {
+    const { el, byText, pick, move, close, apply, fixture } = await open(async () => {
+      throw past();
+    }, 'actFor');
+    answerWarnings(false);
+    await pick(19, 4);
+    byText('Mover a zona').click();
+    await settle(fixture);
+    expect(move).toHaveBeenCalledTimes(1);
+    expect(apply).not.toHaveBeenCalled();
+    expect(close).not.toHaveBeenCalled();
+    expect(el.querySelector('[role="alert"]')).toBeNull();
   });
 
   it('cancels without a call', async () => {

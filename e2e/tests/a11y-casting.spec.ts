@@ -26,7 +26,7 @@ import { setTableRulesRPC } from './table-rules-support';
 import { secondPlayer } from './theatre-support';
 import { brisa, brisaSheet } from './combat-support';
 import { featShotScale } from './feat-options-support';
-import { castZoneRPC, enterZoneRPC, expectOnMap, expectWallCalculated, moreZonesTable, nextStep, openWallSheet, openZoneMenu, tapWallSquare, WALL_SPELL, wallTable, zoneAction, zoneBadges, zoneCard, zoneLayer, zoneOf, zoneTable, zonesPanel } from './zones-support';
+import { beamCasterTable, beamRow, castZoneRPC, enterZoneRPC, expectOnMap, expectWallCalculated, moreZonesTable, nextStep, openWallSheet, openZoneMenu, tapWallSquare, WALL_SPELL, wallTable, zoneAction, zoneBadges, zoneCard, zoneLayer, zoneOf, zoneTable, zonesPanel } from './zones-support';
 import { bardTable, cuttingBardDies, passWindow, setCuttingWords, type BardTable } from './cutting-words-support';
 import { openCombatPanel, openOrderRow, openTurn } from './combat-layout';
 import { waitForEncounterRevision } from './revision-support';
@@ -673,6 +673,109 @@ test('as conjurações fora do combate passam no axe e nas conferências de layo
   test.setTimeout(300_000);
   await scanOutsideCastingScreens(browser, 'light', 320);
 });
+
+/**
+ * The caster's move of the Raio Lunar (RN-37) on the player's own turn: the row free, the sheet, the row spent; and the cast
+ * of Espíritos Guardiões, whose step says in a note that the cast hits nobody.
+ */
+async function scanBeamMoveScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await beamCasterTable(browser, `Acessibilidade mover o raio ${Date.now()}`, { width, colorScheme });
+  const { p } = t;
+  try {
+    const button = p.getByRole('button', { name: 'Mover o Raio Lunar' });
+    await expect(beamRow(p)).toContainText('Até 18 m do ponto atual.');
+    await expect(button).not.toHaveAttribute('aria-disabled', 'true');
+    await expectScreenPasses(p, `A linha de mover o raio, livre ${where}`);
+
+    await button.click();
+    const sheet = p.getByRole('dialog', { name: 'Mover o Raio Lunar' });
+    const map = sheet.getByRole('group', { name: /Mapa de batalha/ });
+    await map.focus();
+    await map.press('ArrowRight');
+    await map.press('ArrowRight');
+    await expect(sheet.getByRole('button', { name: 'Mover a zona' })).not.toHaveAttribute('aria-disabled', 'true');
+    await expectScreenPasses(p, `Mover o raio, a folha do jogador com o quadrado escolhido ${where}`);
+    await sheet.getByRole('button', { name: 'Mover a zona' }).click();
+    await expect(sheet).toHaveCount(0);
+
+    await expect(beamRow(p)).toContainText('Você já usou a sua ação neste turno.');
+    await expectScreenPasses(p, `A linha de mover o raio, gasta ${where}`);
+  } finally {
+    await t.done();
+  }
+}
+
+/** The master in "Agir por Folha" (RN-37): the same row, a square past the beam's 18 m, the one warning, and the row spent. */
+async function scanBeamActForScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await beamCasterTable(browser, `Acessibilidade agir por Folha ${Date.now()}`, { width, colorScheme });
+  const { m } = t;
+  try {
+    // The master's own move takes the beam where a square more than 18 m away is still on the map.
+    const { id: zoneId } = await zoneOf(m, t.campaignId, 'spell:moonbeam', 'Folha');
+    const moved = await combatRPC(m, 'MoveSpellZone', { campaignId: t.campaignId, encounterId: t.encounterId, zoneId, origin: { col: 16, row: 3 } });
+    await waitForEncounterRevision(m, moved);
+    await m.getByRole('button', { name: 'Agir por Folha' }).click();
+    await expect(beamRow(m)).toContainText('Até 18 m do ponto atual.');
+    await expectScreenPasses(m, `Agir por Folha, a linha de mover o raio ${where}`);
+
+    await m.getByRole('button', { name: 'Mover o Raio Lunar' }).click();
+    const sheet = m.getByRole('dialog', { name: 'Mover o Raio Lunar' });
+    await expect(sheet).toContainText('Gasta a ação de Folha.');
+    const map = sheet.getByRole('group', { name: /Mapa de batalha/ });
+    await map.focus();
+    for (let column = 16; column >= 3; column--) {
+      await map.press('ArrowLeft');
+      await expect(sheet).toContainText(`Coluna ${column}, linha 4`);
+    }
+    await expect(sheet).toContainText('21 m · 14 quadrados');
+    await expectScreenPasses(m, `Agir por Folha, um quadrado além do alcance ${where}`);
+    await sheet.getByRole('button', { name: 'Mover a zona' }).click();
+    const anyway = m.getByRole('button', { name: 'Fazer mesmo assim' });
+    await expect(anyway).toBeVisible();
+    await expectScreenPasses(m, `Agir por Folha, o aviso do alcance ${where}`);
+    await anyway.click();
+    await expect(sheet).toHaveCount(0);
+    await expect(beamRow(m)).toContainText('Você já usou a sua ação neste turno.');
+    expect((await zoneOf(m, t.campaignId, 'spell:moonbeam', 'Folha')).origin?.col).toBe(2);
+  } finally {
+    await t.done();
+  }
+}
+
+async function scanGuardiansNote(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await moreZonesTable(browser, `Acessibilidade guardiões ${Date.now()}`, [{ label: 'Druida', at: [18, 1], face: 20 }], {
+    width,
+    colorScheme,
+    player: { build: { ...brisa, level: 5 }, sheet: { preparedSpellKeys: ['spell:spirit-guardians'] } },
+  });
+  try {
+    await openSessionPage(t.p, t.campaignId);
+    await passTurnsToAndWait(t.m, t.campaignId, 'Brisa', t.p);
+    await openActionTab(t.p, 'Magias');
+    await t.p.getByRole('button', { name: 'Conjurar Espíritos Guardiões' }).click();
+    const sheet = t.p.getByRole('dialog', { name: 'Conjurar Espíritos Guardiões' });
+    await expect(sheet.getByRole('note').filter({ hasText: 'A conjuração não atinge ninguém.' })).toBeVisible();
+    await expectScreenPasses(t.p, `Espíritos Guardiões, a nota de que a conjuração não atinge ninguém ${where}`);
+  } finally {
+    await t.done();
+  }
+}
+
+for (const [scheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
+  test(`a linha de mover o Raio Lunar, a sua folha e a nota dos Espíritos Guardiões passam no axe e nas conferências de layout no tema ${theme}`, { tag: ['@a11y', '@RN-37'] }, async ({ browser }) => {
+    test.setTimeout(500_000);
+    await scanBeamMoveScreens(browser, scheme, 390);
+    await scanGuardiansNote(browser, scheme, 390);
+  });
+
+  test(`o mestre que age por quem conjurou move o Raio Lunar além do alcance com um aviso só, no tema ${theme}`, { tag: ['@a11y', '@RN-37'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await scanBeamActForScreens(browser, scheme, 1280);
+  });
+}
 
 /**
  * The spell zones (RN-37): the combat screen with a zone on the map and "Zonas ativas" for the master and for a player

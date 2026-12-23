@@ -1,7 +1,7 @@
 import { expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
-import { combatRPC, getEncounterRPC, passTurnsTo, pensantusCasting, startEncounterRPC, tableForCombat, type CombatTable, type Encounter } from './combat-support';
-import { endOpenSessionRPC } from './live-session-support';
+import { combatRPC, getEncounterRPC, passTurnsTo, passTurnsToAndWait, pensantusCasting, startEncounterRPC, tableForCombat, type CombatTable, type Encounter } from './combat-support';
+import { endOpenSessionRPC, openSessionPage } from './live-session-support';
 import { callRPC, characterRpcBody, createCharacterRPC, newSignedInContext, openActionTab, pensantus, type CharacterBuild } from './support';
 
 // Setup for the spell zone specs (RN-37), through the API: a combat of Pensantus (the player's, who casts Teia) and two NPC
@@ -268,7 +268,7 @@ export interface MoreCaster {
  * casters first. Nobody has cast yet: the spec casts with `cast` on the caster's turn (`passTurnsTo` moves the combat).
  * `fog` turns the fog of the map on with a bright base light, so Darkness is what hides a square.
  */
-export async function moreZonesTable(browser: Browser, name: string, casters: MoreCaster[], options: { width?: number; colorScheme?: 'light' | 'dark'; fog?: boolean; player?: { build?: CharacterBuild; sheet?: Record<string, unknown> }; playerFace?: number } = {}): Promise<ZoneTable> {
+export async function moreZonesTable(browser: Browser, name: string, casters: MoreCaster[], options: { width?: number; colorScheme?: 'light' | 'dark'; fog?: boolean; player?: { build?: CharacterBuild; sheet?: Record<string, unknown> }; playerFace?: number; join?: (master: Page, campaignId: string) => Promise<void>; faces?: Record<string, number> } = {}): Promise<ZoneTable> {
   const width = options.width ?? 1280;
   const viewport = { width, height: width >= 768 ? 900 : 844 };
   const master: BrowserContext = await newSignedInContext(browser, 'Mestre Teste', { viewport, colorScheme: options.colorScheme ?? 'light' });
@@ -283,6 +283,7 @@ export async function moreZonesTable(browser: Browser, name: string, casters: Mo
     const fog = await callRPC(m, 'meurpg.maps.v1.MapService/SetMapFog', { campaignId, mapId: table.mapId, fogEnabled: true, baseLight: 'LIGHT_LEVEL_BRIGHT' });
     expect(fog.ok(), await fog.text()).toBeTruthy();
   }
+  await options.join?.(m, campaignId);
   const ids = new Map<string, string>();
   for (const c of casters) {
     ids.set(c.label, c.wizard ? await createWizardRPC(m, campaignId, c.label, c.wizard) : await createDruidRPC(m, campaignId, c.label, MORE_ZONE_SPELLS));
@@ -292,7 +293,7 @@ export async function moreZonesTable(browser: Browser, name: string, casters: Mo
     table,
     casters.map((c) => ({ characterId: ids.get(c.label)!, count: 1, hidden: c.hidden ?? false })),
   );
-  const faces: Record<string, number> = { Pensantus: options.playerFace ?? 1, ...Object.fromEntries(casters.map((c) => [c.label, c.face])) };
+  const faces: Record<string, number> = { Pensantus: options.playerFace ?? 1, ...Object.fromEntries(casters.map((c) => [c.label, c.face])), ...options.faces };
   for (const c of enc.combatants) {
     enc = await combatRPC(m, 'SubmitInitiative', { campaignId, encounterId: enc.id, combatantId: c.id, d20Face: faces[c.label] ?? 1 });
   }
@@ -315,6 +316,33 @@ export async function moreZonesTable(browser: Browser, name: string, casters: Mo
       await player.close();
     },
   };
+}
+
+/** Where `beamCasterTable` lays Folha's Raio Lunar: open floor, two squares right of where a spec may put a target. */
+export const BEAM_AT = { col: 12, row: 3 };
+
+/**
+ * A table where the player's druid, Folha, laid Raio Lunar on an earlier turn and is on turn again, so the beam may be moved:
+ * the NPC Druida stands far from it. Both pages are on the session page.
+ */
+export async function beamCasterTable(browser: Browser, name: string, options: Parameters<typeof moreZonesTable>[3] = {}): Promise<ZoneTable> {
+  const t = await moreZonesTable(browser, name, [{ label: 'Druida', at: [3, 12], face: 20 }], {
+    ...options,
+    player: { build: druid('Folha'), sheet: { preparedSpellKeys: ['spell:moonbeam'] } },
+    faces: { Folha: 10, ...options.faces },
+  });
+  await openSessionPage(t.m, t.campaignId);
+  await openSessionPage(t.p, t.campaignId);
+  await passTurnsTo(t.m, t.campaignId, 'Folha');
+  await castZoneRPC(t.p, t, t.id('Folha'), 'spell:moonbeam', BEAM_AT);
+  await passTurnsTo(t.m, t.campaignId, 'Druida');
+  await passTurnsToAndWait(t.m, t.campaignId, 'Folha', [t.m, t.p]);
+  return t;
+}
+
+/** The turn's row that moves the caster's area (RN-37). */
+export function beamRow(page: Page): Locator {
+  return page.locator('app-action-row.groups__zone');
 }
 
 /** Wall of Fire, the spell the wall specs cast. */

@@ -94,7 +94,7 @@ describe('the label and the detail line of a zone', () => {
       master,
     );
     expect(v.pieces[0]).toBe('Cilindro de 1,5 m de raio, anda 3 m por turno');
-    expect(v.pieces.slice(3)).toEqual(['contido', 'terreno difícil', 'velocidade pela metade']);
+    expect(v.pieces.slice(3)).toEqual(['impedido', 'terreno difícil', 'velocidade pela metade']);
   });
 });
 
@@ -182,7 +182,7 @@ describe('visibility and hidden details', () => {
     expect(v.pieces).toEqual(['Cilindro de 1,5 m de raio']);
     expect(v.roundsLeft).toBe('');
     expect(v.concentration).toBe('Concentração de Bartolo');
-    expect(JSON.stringify(v)).not.toMatch(/Constituição|CD 14|2d10|radiante|contido|restam|anda/);
+    expect(JSON.stringify(v)).not.toMatch(/Constituição|CD 14|2d10|radiante|impedido|restam|anda/);
   });
 
   it('is the same for the master reading hidden details (the server sends none)', () => {
@@ -240,10 +240,32 @@ describe('who can move or end a zone', () => {
     expect(v.canEnd).toBe(true);
   });
 
-  it('gives a player neither (this stage reads only the master as the one who acts)', () => {
+  it('gives a player no button on the card', () => {
     const v = zoneView(moves, player);
     expect(v.canMove).toBe(false);
     expect(v.canEnd).toBe(false);
+  });
+
+  const plain = (t: string) => t.replace(/\u00a0/g, ' ');
+
+  it('tells the caster player, whose zone has a range, where to move it, on any turn', () => {
+    expect(plain(zoneView(moves, player).moveHint)).toBe(
+      'No seu turno, mova com a ação, até 18 m.',
+    );
+    const bonus = spellZone({
+      id: 'z',
+      movement: SpellZoneMovement.BONUS_ACTION,
+      moveRangeFt: 30,
+    });
+    expect(plain(zoneView(bonus, player).moveHint)).toBe(
+      'No seu turno, mova com a ação bônus, até 9 m.',
+    );
+  });
+
+  it('tells another player (no range) and the master (the card menu) nothing', () => {
+    const others = spellZone({ id: 'z', detailsHidden: true, moveRangeFt: 0 });
+    expect(zoneView(others, player).moveHint).toBe('');
+    expect(zoneView(moves, master).moveHint).toBe('');
   });
 
   it.each([

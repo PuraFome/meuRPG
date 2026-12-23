@@ -132,7 +132,7 @@ describe('ZonesPanel', () => {
     const card = plain(el.querySelector('li')!.textContent);
     expect(card).toContain('anda 3 m por turno');
     expect(card).toContain('sem teste');
-    expect(card).toContain('contido');
+    expect(card).toContain('impedido');
   });
 
   it('never prints "restam 0": a zone with no count has no chip', () => {
@@ -269,5 +269,23 @@ describe('ZonesPanel', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(plain(live.textContent)).toBe('Zona criada: A, Raio Lunar · Bartolo.');
+  });
+});
+
+describe('ZonesPanel: the line of where to move', () => {
+  const moving = spellZone({ id: 'z' });
+  const lines = (el: HTMLElement) =>
+    [...el.querySelectorAll('.zp__call')].map((p) => plain(p.textContent));
+
+  it('is written for the caster player, with no button on the card', () => {
+    const { el } = mount([moving], { master: false });
+    expect(lines(el)).toEqual(['No seu turno, mova com a ação, até 18 m.']);
+    expect(el.querySelector('.zp__card button')).toBeNull();
+  });
+
+  it('is not written for another player or for the master', () => {
+    const others = spellZone({ id: 'z', detailsHidden: true, moveRangeFt: 0 });
+    expect(lines(mount([others], { master: false }).el)).toEqual([]);
+    expect(lines(mount([moving]).el)).toEqual([]);
   });
 });

@@ -17,6 +17,9 @@
               }
             </h3>
             <p class="zp__detail">{{ z.detail }}</p>
+            @if (z.moveHint) {
+              <p class="zp__call">{{ z.moveHint }}</p>
+            }
             @if (z.reminder) {
               <p class="zp__call">{{ z.reminder }}</p>
             }

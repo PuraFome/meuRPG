@@ -173,6 +173,9 @@ export function spellZone(
     movesPerTurnFt: 0,
     notes: [],
     occupantIds: [],
+    moveRangeFt: 60,
+    moveOffered: false,
+    moveBlocked: 0,
     ...over,
   } as unknown as SpellZone;
 }

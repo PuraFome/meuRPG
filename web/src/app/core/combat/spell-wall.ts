@@ -237,6 +237,7 @@ export function wallZoneView(
     occupants: '',
     masterOnly: '',
     reminder: '',
+    moveHint: '',
     dashed: false,
     detailsHidden: false,
     canMove: false,

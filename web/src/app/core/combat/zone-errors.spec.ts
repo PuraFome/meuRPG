@@ -15,26 +15,28 @@ function blocked(reason: EncounterBlockedReason, missingFt = 0): ConnectError {
 
 describe('the words of a refused zone move or end', () => {
   it('says how far past the range the square was, in meters, and the range', () => {
-    expect(zoneMoveError(blocked(EncounterBlockedReason.TARGET_OUT_OF_REACH, 10))).toBe(
+    expect(zoneMoveError(blocked(EncounterBlockedReason.TARGET_OUT_OF_REACH, 10), 60)).toBe(
       'Longe demais: a área anda até 18 m do ponto atual. Faltam 3 m.',
     );
   });
 
   it('uses the words of the other combat refusals for the turn and the action', () => {
-    expect(zoneMoveError(blocked(EncounterBlockedReason.NOT_YOUR_TURN))).toBe('Não é a sua vez.');
-    expect(zoneMoveError(blocked(EncounterBlockedReason.ACTION_USED))).toBe(
+    expect(zoneMoveError(blocked(EncounterBlockedReason.NOT_YOUR_TURN), 60)).toBe(
+      'Não é a sua vez.',
+    );
+    expect(zoneMoveError(blocked(EncounterBlockedReason.ACTION_USED), 60)).toBe(
       'Sua ação já foi usada neste turno.',
     );
   });
 
   it('says who may move a zone, and that a zone gone is gone', () => {
-    expect(zoneMoveError(new ConnectError('no', Code.PermissionDenied))).toBe(
+    expect(zoneMoveError(new ConnectError('no', Code.PermissionDenied), 60)).toBe(
       'Só quem lançou a magia, na vez dela, pode mover a zona.',
     );
-    expect(zoneMoveError(new ConnectError('no', Code.NotFound))).toBe(
+    expect(zoneMoveError(new ConnectError('no', Code.NotFound), 60)).toBe(
       'Essa zona não existe mais, ou você não a vê. A tela foi atualizada.',
     );
-    expect(zoneMoveError(new ConnectError('no', Code.InvalidArgument))).toMatch(/mover a zona/);
+    expect(zoneMoveError(new ConnectError('no', Code.InvalidArgument), 60)).toMatch(/mover a zona/);
   });
 
   it('says only the master ends a zone', () => {

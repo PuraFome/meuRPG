@@ -16,7 +16,7 @@ export interface ZoneFlowContext {
   readonly state: () => CombatState;
   readonly isMaster: () => boolean;
   /** Opens the move picker for a zone; `onClosed` runs when it closes. `false` when there is no map to pick on. */
-  readonly openMove: (zoneId: string, onClosed: () => void) => boolean;
+  readonly openMove: (zoneId: string, onClosed: () => void, byCaster: boolean) => boolean;
 }
 
 /**
@@ -33,14 +33,24 @@ export class ZoneFlow {
 
   constructor(private readonly ctx: ZoneFlowContext) {}
 
-  /** "Mover": opens the picker for a zone the viewer may move (a movement ACTION zone and the master); a scene without a map says so. */
+  /** "Mover" of the card: the master's free move of a zone moved by hand; a scene without a map says so. */
   move(zoneId: string): void {
-    if (!this.views().find((v) => v.id === zoneId)?.canMove) {
-      return;
+    if (this.views().find((v) => v.id === zoneId)?.canMove) {
+      this.open(zoneId, false);
     }
+  }
+
+  /** The turn's row: the caster's move (the player's own, or the master's for the character he acts for). */
+  moveAsCaster(zoneId: string): void {
+    if (this.ctx.encounter()?.zones.find((z) => z.id === zoneId)?.moveOffered) {
+      this.open(zoneId, true);
+    }
+  }
+
+  private open(zoneId: string, byCaster: boolean): void {
     this.error.set('');
     this.moving.set(zoneId);
-    const opened = this.ctx.openMove(zoneId, () => this.moving.set(null));
+    const opened = this.ctx.openMove(zoneId, () => this.moving.set(null), byCaster);
     if (!opened) {
       this.moving.set(null);
       this.error.set('Esta cena não tem mapa para escolher o lugar da zona.');

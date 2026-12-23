@@ -3,6 +3,7 @@ import { ConnectError, Code } from '@connectrpc/connect';
 
 import { CONNECT_TRANSPORT } from '../connect/transport';
 import { CombatClient } from './combat-client';
+import { MasterRule } from '../../../gen/meurpg/play/v1/rule_warning_pb';
 
 interface Req {
   readonly zoneId: string;
@@ -10,6 +11,8 @@ interface Req {
   readonly origin?: { col: number; row: number };
   readonly campaignId: string;
   readonly encounterId: string;
+  readonly byCaster?: boolean;
+  readonly confirmedRules?: number[];
 }
 
 function setup(answers: (Error | null)[] = []) {
@@ -43,6 +46,28 @@ describe('CombatClient spell zones', () => {
       origin: { col: 4, row: 5 },
     });
     expect(moves[0].idempotencyKey).not.toBe('');
+  });
+
+  it('sends no field of the master for a player move or the master free move', async () => {
+    const { client, moves } = setup();
+    await client.casts.moveSpellZone('c', 'e', 'z1', { col: 4, row: 5 });
+    expect(moves[0]).not.toHaveProperty('byCaster');
+    expect(moves[0]).not.toHaveProperty('confirmedRules');
+  });
+
+  it('sends by_caster for the master acting, and the confirmed rules under another key', async () => {
+    const { client, moves } = setup();
+    await client.casts.moveSpellZone('c', 'e', 'z1', { col: 4, row: 5 }, true);
+    await client.casts.moveSpellZone('c', 'e', 'z1', { col: 4, row: 5 }, true, [
+      MasterRule.SPELL_RANGE,
+    ]);
+    expect(moves[0]).toMatchObject({ byCaster: true });
+    expect(moves[0]).not.toHaveProperty('confirmedRules');
+    expect(moves[1]).toMatchObject({
+      byCaster: true,
+      confirmedRules: [MasterRule.SPELL_RANGE],
+    });
+    expect(moves[1].idempotencyKey).not.toBe(moves[0].idempotencyKey);
   });
 
   it('keeps the key of the same move after a lost answer, and renews it after success', async () => {

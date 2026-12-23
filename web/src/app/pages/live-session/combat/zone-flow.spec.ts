@@ -71,7 +71,7 @@ describe('ZoneFlow', () => {
     const { flow, openMove } = setup(async () => encounter({}));
     expect(flow.moving()).toBeNull();
     flow.move('z1');
-    expect(openMove).toHaveBeenCalledWith('z1', expect.any(Function));
+    expect(openMove).toHaveBeenCalledWith('z1', expect.any(Function), false);
     expect(flow.moving()).toBe('z1');
     (openMove.mock.calls[0] as unknown as [string, () => void])[1]();
     expect(flow.moving()).toBeNull();
@@ -93,5 +93,16 @@ describe('ZoneFlow', () => {
     flow.move('z1');
     expect(flow.moving()).toBeNull();
     expect(flow.error()).toContain('mapa');
+  });
+
+  it('opens the turn row move as the caster, only for a zone the server offers', () => {
+    const { flow, state, openMove } = setup(async () => encounter({}));
+    flow.moveAsCaster('z1');
+    expect(openMove).not.toHaveBeenCalled();
+    state.apply(
+      encounter({ id: 'e1', revision: 8, zones: [spellZone({ id: 'z1', moveOffered: true })] }),
+    );
+    flow.moveAsCaster('z1');
+    expect(openMove).toHaveBeenCalledWith('z1', expect.any(Function), true);
   });
 });

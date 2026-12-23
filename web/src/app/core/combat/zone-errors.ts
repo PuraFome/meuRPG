@@ -11,10 +11,10 @@ function code(err: unknown): Code {
 }
 
 /** The words of a refused `MoveSpellZone`: the range in meters and how far past it, else the other combat refusals. */
-export function zoneMoveError(err: unknown): string {
+export function zoneMoveError(err: unknown, rangeFt: number): string {
   const blocked = encounterBlocked(err);
   if (blocked?.reason === EncounterBlockedReason.TARGET_OUT_OF_REACH) {
-    return zoneOutOfReach(blocked.missingFt);
+    return zoneOutOfReach(blocked.missingFt, rangeFt);
   }
   if (!blocked && code(err) === Code.NotFound) {
     return ZONE_GONE;

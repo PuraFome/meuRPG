@@ -4,12 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import type { Combatant, SpellZone } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { Square } from '../../core/combat/combat-grid';
 import { DFT_PER_FOOT } from '../../core/combat/teleport-pick';
-import {
-  ZONE_MOVE_RANGE_FT,
-  zoneMovePreview,
-  zoneRangeText,
-  zoneSquareSpoken,
-} from '../../core/combat/zone-move';
+import { zoneMovePreview, zoneRangeText, zoneSquareSpoken } from '../../core/combat/zone-move';
 import type { MapLayers } from '../../core/maps/layers';
 import type { Vision } from '../../core/maps/vision';
 import { metersFixed } from '../../core/units';
@@ -19,10 +14,10 @@ import { AreaOverlay } from './area-overlay';
 /**
  * Where a spell zone that moves goes ("Mover o Raio Lunar"), picked on the battle map the way a teleport square is: the zone's
  * current footprint stays drawn dimmed ("Ponto atual"), the footprint it would have around the picked square is the preview
- * (open floor: a wall does not cut it here, the server cuts it on commit), and the dashed ring is the reach of a player's
- * move. The master is held to no range.
+ * (open floor: a wall does not cut it here, the server cuts it on commit), and the dashed ring is the range of the caster's
+ * move. A `rangeFt` of 0 holds nobody (the master's own move); with `warnsBeyond` a square past the ring can be picked.
  *
- * - **Pointer:** a click on a square picks it; one past the range is drawn as refused and says why.
+ * - **Pointer:** a click on a square picks it; one the range refuses is drawn as such and says why.
  * - **Keyboard:** the map is one focus stop; the arrows move the square (the first one starts from the zone's origin), Enter
  *   confirms. Every pick is spoken in the live region.
  *
@@ -118,8 +113,12 @@ export class ZoneMoveMap {
   readonly fog = input<Vision | null>(null);
   /** The zone being moved, as the combat has it now. */
   readonly zone = input.required<SpellZone>();
-  /** The master is held to no range. */
+  /** The master reads the map: hidden creatures are drawn. */
   readonly master = input(false);
+  /** The range of the move, in feet; 0 for none. */
+  readonly rangeFt = input(0);
+  /** A square past the range can be picked, and the server warns (the master acting for the caster). */
+  readonly warnsBeyond = input(false);
   /** The square picked, as the sheet has it. */
   readonly picked = input<Square | null>(null);
 
@@ -132,15 +131,15 @@ export class ZoneMoveMap {
 
   protected readonly preview = computed(() => {
     const at = this.picked();
-    return at ? zoneMovePreview(this.zone(), at, this.master()) : null;
+    return at ? this.previewOf(at) : null;
   });
-  /** The ring of a player's reach around the zone's origin; the master has none (zero radius draws nothing). */
+  /** The ring of the range around the zone's origin (zero radius draws nothing). */
   protected readonly reach = computed<Reach | null>(() => {
     const origin = this.zone().origin;
     return origin
       ? {
           origin: { col: origin.col, row: origin.row },
-          leftDft: this.master() ? 0 : ZONE_MOVE_RANGE_FT * DFT_PER_FOOT,
+          leftDft: this.rangeFt() * DFT_PER_FOOT,
           squares: [],
         }
       : null;
@@ -148,15 +147,20 @@ export class ZoneMoveMap {
   protected readonly frame = computed<Chosen | null>(() => {
     const at = this.picked();
     const p = this.preview();
-    return at && p ? { square: at, refused: !p.inRange, label: metersFixed(p.distanceFt) } : null;
+    return at && p ? { square: at, refused: p.refused, label: metersFixed(p.distanceFt) } : null;
   });
   protected readonly refusal = computed(() => {
     const p = this.preview();
-    return p && !p.inRange ? zoneRangeText(p, this.master()) : '';
+    return p?.refused ? zoneRangeText(p, this.rangeFt()) : '';
   });
 
   protected choose(square: Square): void {
-    this.spoken.set(zoneSquareSpoken(square, zoneMovePreview(this.zone(), square, this.master())));
+    this.spoken.set(zoneSquareSpoken(square, this.previewOf(square)));
     this.pick.emit(square);
+  }
+
+  private previewOf(at: Square) {
+    const limit = { rangeFt: this.rangeFt(), warnsBeyond: this.warnsBeyond() };
+    return zoneMovePreview(this.zone(), at, limit);
   }
 }

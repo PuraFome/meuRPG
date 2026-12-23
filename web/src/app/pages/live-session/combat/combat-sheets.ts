@@ -23,7 +23,8 @@ import {
   masterAreaFocus,
   opensOnMap,
 } from './cast-sheet/cast-sheet-data';
-import { ZoneMoveSheet, zoneMoveTitle, type ZoneMoveSheetData } from './zone-move/zone-move-sheet';
+import { ZoneMoveSheet, type ZoneMoveSheetData } from './zone-move/zone-move-sheet';
+import { zoneMoveTitle } from '../../../core/combat/zone-move';
 import { spellKind } from '../../../core/combat/cast-flow';
 import { castRefOfKey, optionOfRef, splitCastRef } from '../../../core/combat/cast-ref';
 import type { CastPreset } from './target-mode/target-flow';
@@ -315,8 +316,9 @@ export class CombatSheets {
     ).subscribe((outcome) => req.done(outcome ?? null));
   }
 
-  /** "Mover" on a zone: the picker of its new place (a sheet on a phone, a dialog from a tablet up). `false` without a battle map. */
-  moveZone(zoneId: string, onClosed: () => void): boolean {
+  /** "Mover" on a zone: the picker of its new place (a sheet on a phone, a dialog from a tablet up). `false` without a battle
+   * map. `byCaster` is the turn's row: the move spends the caster's economy, also when the master makes it. */
+  moveZone(zoneId: string, onClosed: () => void, byCaster = false): boolean {
     const e = this.ctx.encounter();
     const map = this.castMap();
     const zone = e?.zones.find((z) => z.id === zoneId);
@@ -327,7 +329,7 @@ export class CombatSheets {
       campaignId: this.ctx.campaignId(),
       encounterId: e.id,
       zoneId,
-      master: this.ctx.isMaster(),
+      mover: this.mover(byCaster),
       map,
       state: this.ctx.state(),
     };
@@ -346,6 +348,13 @@ export class CombatSheets {
       },
     ).subscribe({ complete: onClosed });
     return true;
+  }
+
+  private mover(byCaster: boolean): ZoneMoveSheetData['mover'] {
+    if (!this.ctx.isMaster()) {
+      return 'player';
+    }
+    return byCaster ? 'actFor' : 'master';
   }
 
   private isSummon(key: string, grantedBy = ''): Promise<boolean> {

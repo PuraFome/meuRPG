@@ -2,7 +2,6 @@ import {
   type Combatant,
   type Encounter,
   type SpellZone,
-  SpellZoneMovement,
   SpellZoneVisibility,
   WallSide,
 } from '../../../gen/meurpg/play/v1/combat_pb';
@@ -11,6 +10,7 @@ import { abilityName } from '../effects/ability-choice';
 import { metersText } from '../units';
 import { shapeText } from './area-text';
 import type { Square } from './combat-grid';
+import { zoneMoveCost } from './zone-move';
 
 /**
  * What the combat screen says about a spell zone (RN-37): the pure view of `Encounter.zones`, tested without a DOM.
@@ -55,6 +55,8 @@ export interface ZoneView {
   readonly masterOnly: string;
   /** The master's call for this spell (RN-37), one line; empty for a player or a spell with none. */
   readonly reminder: string;
+  /** "No seu turno, mova com a ação, até 18 m.": the caster's player's alone, on any turn. */
+  readonly moveHint: string;
   /** The map draws the outline dashed (the zone of a hidden caster). */
   readonly dashed: boolean;
   readonly detailsHidden: boolean;
@@ -77,7 +79,7 @@ const CALL_WORDS: Readonly<Record<string, string>> = {
 };
 
 const NOTE_WORDS: Readonly<Record<string, string>> = {
-  restrains: 'contido',
+  restrains: 'impedido',
   difficult_terrain: 'terreno difícil',
   speed_halved: 'velocidade pela metade',
 };
@@ -142,6 +144,16 @@ function occupantsText(zone: SpellZone, viewer: ZoneViewer): string {
   return names.length > 0 ? `Aqui: ${names.join(', ')}` : '';
 }
 
+/** Where the caster's player moves it: the server sends the range to that player and to the master alone. */
+function moveHint(zone: SpellZone, viewer: ZoneViewer): string {
+  const cost = zoneMoveCost(zone);
+  if (viewer.master || zone.detailsHidden || zone.moveRangeFt <= 0 || !cost) {
+    return '';
+  }
+  const word = cost === 'bonus' ? 'a ação bônus' : 'a ação';
+  return `No seu turno, mova com ${word}, até ${metersText(zone.moveRangeFt)}.`;
+}
+
 /** The view of a zone for `viewer`. */
 export function zoneView(zone: SpellZone, viewer: ZoneViewer, index = 0): ZoneView {
   const parts = pieces(zone);
@@ -162,11 +174,11 @@ export function zoneView(zone: SpellZone, viewer: ZoneViewer, index = 0): ZoneVi
       viewer.master && !zone.detailsHidden
         ? (zone.notes.flatMap((n) => CALL_WORDS[n] ?? [])[0] ?? '')
         : '',
+    moveHint: moveHint(zone, viewer),
     dashed: masterOnly,
     detailsHidden: zone.detailsHidden,
-    // The server lets the caster's player move it too; the screen offers it to the master only (RN-37: the
-    // master moves any zone, with no turn or action to spend).
-    canMove: viewer.master && zone.movement === SpellZoneMovement.ACTION,
+    // The card's "Mover" is the master's free one; the caster's player moves from the row of the turn (RN-37).
+    canMove: viewer.master && zoneMoveCost(zone) !== null,
     canEnd: viewer.master,
     origin: zone.origin ? { col: zone.origin.col, row: zone.origin.row } : null,
     squares: zone.squares.map((s) => ({ col: s.col, row: s.row })),

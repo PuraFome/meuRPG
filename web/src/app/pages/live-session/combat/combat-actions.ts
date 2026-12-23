@@ -3,6 +3,7 @@ import type { Encounter } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { BeastTraits } from '../../../shared/wild-shape/beast-traits';
 import { EconomyMark } from '../../../shared/economy-shapes/economy-shapes';
 import { ActionGroups } from './action-groups/action-groups';
+import { ZoneMoveRows } from './action-groups/zone-move-rows';
 import type { CombatViewReads } from './combat-view-reads';
 import { CreatureBlock } from './creature-turn/creature-block';
 import { CuttingWordsRow } from './cutting-words/cutting-words-row';
@@ -70,6 +71,7 @@ export type CombatActionsReads = Pick<
   | 'useRage'
   | 'waiting'
   | 'wild'
+  | 'zoneFlow'
 >;
 
 /** What the actions rail holds: a creature's blocks, the death saves, the action tabs, or off turn the reaction. */
@@ -83,6 +85,7 @@ export type CombatActionsReads = Pick<
     DeathSaves,
     EconomyMark,
     TargetBar,
+    ZoneMoveRows,
   ],
   templateUrl: './combat-actions.html',
   styleUrl: './combat-actions.scss',
