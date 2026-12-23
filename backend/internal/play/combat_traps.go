@@ -440,7 +440,7 @@ func (s *Service) trapDamageInCombat(ctx context.Context, c *combatTx, pointID s
 	}
 	var hit damageHit
 	if hold {
-		hit = damageHit{Pending: p.ID, Target: who.ID, Amount: settled.amount, Half: p.Half, Shown: settled.shown(*who)}
+		hit = damageHit{Pending: p.ID, Target: who.ID, Amount: settled.amount, Half: p.Half, Shown: settled.shown()}
 		if err := keepSteps(ctx, c, p.ID, settled); err != nil {
 			return trapDamageEvent{}, err
 		}
@@ -881,9 +881,10 @@ func (v trapView) saveProto(sv saveRoll, sources []sourceRec, mine bool) *playv1
 	return r
 }
 
-// damageProto is one damage part done to the creature: where it is now, what the master applied
-// when it is not the rolled amount, and the dice for the target's own player and the master;
-// everyone else gets the damage as rolled, before the target's resistance, vulnerability or immunity.
+// damageProto is one damage part done to the creature: where it is now, its amount (what the master
+// applied, once applied) and the dice for the target's own player and the master. When the target's
+// modifiers are kept from the others (d.Shown: an NPC's, or a hidden effect's), they read the damage as
+// rolled, before them.
 func (v trapView) damageProto(d trapDamageEvent, mine bool) *playv1.TrapDamageDone {
 	status := playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_ROLLED
 	if d.Applied {
@@ -893,9 +894,9 @@ func (v trapView) damageProto(d trapDamageEvent, mine bool) *playv1.TrapDamageDo
 		status = now
 	}
 	if !mine && d.Shown > 0 {
-		d.Amount = d.Shown // an NPC's modifiers are the master's (RN-20): as rolled
+		d.Amount = d.Shown // the modifiers are kept from this reader (RN-10, RN-20): as rolled
 	}
-	if v.amount != nil && mine { // what the master applied is after the target's modifiers
+	if v.amount != nil && (mine || d.Shown == 0) { // what the master applied is after the target's modifiers
 		if a, ok := v.amount(d.Pending); ok {
 			d.Amount = a // the master changed it before applying
 		}

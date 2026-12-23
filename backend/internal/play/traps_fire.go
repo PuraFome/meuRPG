@@ -876,6 +876,14 @@ func (s *Service) damageOutside(ctx context.Context, c *combatTx, pointID, fireI
 		return trapDamageEvent{}, fmt.Errorf("open the trap's damage: %w", err)
 	}
 	de.Pending = row.ID
+	// A hidden effect of the character that changes what would land keeps the applied amount from the other players.
+	_, kept, err := s.outsideSteps(ctx, c.tx, c.session.CampaignID, ch.ID, d.damageType, de.Amount)
+	if err != nil {
+		return trapDamageEvent{}, err
+	}
+	if kept {
+		de.Shown = de.Amount
+	}
 	return de, nil
 }
 

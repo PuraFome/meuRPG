@@ -21,6 +21,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
@@ -185,7 +186,7 @@ func (s *Service) readTrapSteps(ctx context.Context, campaignID string, w *waiti
 		put(damages[i], damagesteps.Read(p.Steps), p.AfterSteps)
 	}
 	for i, d := range w.outside {
-		steps, err := s.outsideSteps(ctx, nil, campaignID, d.CharacterID, d.DamageType, d.Amount)
+		steps, _, err := s.outsideSteps(ctx, nil, campaignID, d.CharacterID, d.DamageType, d.Amount)
 		if err != nil {
 			return err
 		}
@@ -197,37 +198,59 @@ func (s *Service) readTrapSteps(ctx context.Context, campaignID string, w *waiti
 }
 
 // outsideSteps is what a damage comes to on a character outside a combat: its sheet's resistances,
-// immunities, vulnerabilities and reductions (no rage: it is a state of a combat) and its effects'. A character
-// with no sheet to read takes it as it is.
-func (s *Service) outsideSteps(ctx context.Context, tx pgx.Tx, campaignID, characterID, damageType string, amount int32) (damagesteps.Landing, error) {
-	var none damagesteps.Landing
+// immunities, vulnerabilities and reductions (with those of a rage, while it rages in a running combat) and its
+// effects'. kept says an effect the other players do not read changes what lands. A character with no sheet to
+// read takes the damage as it is.
+func (s *Service) outsideSteps(ctx context.Context, tx pgx.Tx, campaignID, characterID, damageType string, amount int32) (land damagesteps.Landing, kept bool, err error) {
 	if damageType == "" || amount <= 0 {
-		return none, nil
+		return land, false, nil
 	}
 	sheet, err := s.roster.CombatSheet(ctx, tx, campaignID, characterID)
 	if connect.CodeOf(err) == connect.CodeNotFound {
-		return none, nil
+		return land, false, nil
 	}
 	if err != nil {
-		return none, err
+		return land, false, err
 	}
-	mods := damagesteps.SheetModifiers(sheet.Traits, false)
 	q := s.queriesIn(tx)
+	raging, err := q.IsCharacterRaging(ctx, characterID)
+	if err != nil {
+		return land, false, fmt.Errorf("read the character's rage: %w", err)
+	}
+	mods := damagesteps.SheetModifiers(sheet.Traits, raging)
+	ofEffects, unread, err := outsideModifiers(ctx, q, characterID)
+	if err != nil {
+		return land, false, err
+	}
+	mods = append(mods, ofEffects...)
+	land = damagesteps.Settle(map[string]int{damageType: int(amount)}, mods, nil, combat.Origin{})
+	return land, land.Changed && damagesteps.Reapply(amount, land.Groups, unread) != land.Amount, nil
+}
+
+// outsideModifiers are the modifiers of a character's effects, and the sources of the ones the other players do not
+// read: hidden, or for its owner alone.
+func outsideModifiers(ctx context.Context, q *playdb.Queries, characterID string) (mods []combat.Modifier, unread []string, err error) {
+	add := func(source string, modifiers []rules.EffectModifier, shown bool, audience string) {
+		mods = append(mods, damagesteps.EffectModifiers(source, modifiers, shown)...)
+		if !shown || audience == audienceOwner {
+			unread = append(unread, source)
+		}
+	}
 	rows, err := q.ListCharacterEffects(ctx, []string{characterID})
 	if err != nil {
-		return none, fmt.Errorf("list the character's effects: %w", err)
+		return nil, nil, fmt.Errorf("list the character's effects: %w", err)
 	}
 	for _, r := range rows {
-		mods = append(mods, damagesteps.EffectModifiers(r.SourceKey, modifiersOf(r.Modifiers), r.PlayerVisible)...)
+		add(r.SourceKey, modifiersOf(r.Modifiers), r.PlayerVisible, r.Audience)
 	}
 	inCombat, err := q.ListCombatEffectsOfCharacter(ctx, characterID) // in a running combat its effects are its combatant's
 	if err != nil {
-		return none, fmt.Errorf("list the effects in the combats: %w", err)
+		return nil, nil, fmt.Errorf("list the effects in the combats: %w", err)
 	}
 	for _, st := range inCombat {
-		mods = append(mods, damagesteps.EffectModifiers(conv.OrZero(st.SourceKey), effectModifiers(st), st.PlayerVisible)...)
+		add(conv.OrZero(st.SourceKey), effectModifiers(st), st.PlayerVisible, st.Audience)
 	}
-	return damagesteps.Settle(map[string]int{damageType: int(amount)}, mods, nil, combat.Origin{}), nil
+	return mods, unread, nil
 }
 
 // trapDamageOf is the row of a listing as the trap_damages row it is.
@@ -588,7 +611,7 @@ func (st *trapSettle) askedFromRow(ctx context.Context, q *playdb.Queries) error
 // earlier one.
 func (s *Service) landTrapDamageOnVitals(ctx context.Context, tx pgx.Tx, q *playdb.Queries, st *trapSettle, session playdb.GameSession, hasSession bool, ev *actionEvent) (*int32, error) {
 	campaignID, characterID := st.m.CampaignID, st.row.CharacterID
-	steps, err := s.outsideSteps(ctx, tx, campaignID, characterID, st.row.DamageType, st.row.Amount)
+	steps, _, err := s.outsideSteps(ctx, tx, campaignID, characterID, st.row.DamageType, st.row.Amount)
 	if err != nil {
 		return nil, err
 	}

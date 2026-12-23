@@ -25849,7 +25849,11 @@ type TrapDamageDone struct {
 	// creature took it at once.
 	Status PendingDamageStatus `protobuf:"varint,2,opt,name=status,proto3,enum=meurpg.play.v1.PendingDamageStatus" json:"status,omitempty"`
 	Roll   *DiceRoll           `protobuf:"bytes,3,opt,name=roll,proto3" json:"roll,omitempty"`
-	// What lands: half the roll for a creature that passed a save that halves.
+	// The damage: half the roll for a creature that passed a save that halves. Once
+	// applied, what the master applied (the steps of the target's resistance,
+	// vulnerability or immunity, or the master's own number). For a viewer the target's
+	// modifiers are kept from (an NPC's or a creature's that changed the damage, or a
+	// character's hidden effect that did), it is the damage before them, applied or not.
 	Amount        int32  `protobuf:"varint,4,opt,name=amount,proto3" json:"amount,omitempty"`
 	DamageTypeKey string `protobuf:"bytes,5,opt,name=damage_type_key,json=damageTypeKey,proto3" json:"damage_type_key,omitempty"`
 	DamageTypePt  string `protobuf:"bytes,6,opt,name=damage_type_pt,json=damageTypePt,proto3" json:"damage_type_pt,omitempty"`

@@ -2032,6 +2032,15 @@ JOIN encounters e ON e.id = c.encounter_id
 WHERE c.character_id = $1 AND cs.kind = 'effect' AND e.status <> 'ended'
 ORDER BY cs.created_at, cs.id;
 
+-- name: IsCharacterRaging :one
+-- Says one of the character's combatants, in a combat that is not ended, is in a rage.
+SELECT EXISTS (
+    SELECT 1 FROM combatant_states cs
+    JOIN combatants c ON c.id = cs.combatant_id
+    JOIN encounters e ON e.id = c.encounter_id
+    WHERE c.character_id = $1 AND cs.kind = 'rage' AND e.status <> 'ended'
+);
+
 -- name: ListCombatEffectsOfGroup :many
 -- The effects of one casting that a combat holds now (the cast ended while a fight ran), with
 -- the character each is on.

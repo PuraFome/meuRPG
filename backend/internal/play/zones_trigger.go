@@ -249,7 +249,7 @@ func (s *Service) dealZoneDamage(ctx context.Context, c *combatTx, k zoneCatch, 
 
 // writeZoneCaught writes the line of a creature caught by a zone: why, the saving throw, and the damage.
 func writeZoneCaught(c *combatTx, k zoneCatch, owner playdb.Combatant, hit castHit, dealt zoneDamageDealt) {
-	l := &lastingEvent{Key: k.z.row.SpellKey, Change: "failed", Targets: []string{k.who.ID}, Caster: owner.ID, Reason: k.why, Ability: k.z.row.SaveAbility, Amount: dealt.amount, DType: dealt.dtype}
+	l := &lastingEvent{Key: k.z.row.SpellKey, Change: "failed", Targets: []string{k.who.ID}, Caster: owner.ID, Reason: k.why, Ability: k.z.row.SaveAbility, Amount: dealt.amount, Shown: dealt.hit.Shown, DType: dealt.dtype}
 	if sv := hit.Save; sv != nil {
 		l.D20, l.Total, l.DC = sv.D20, sv.Total, sv.DC
 		if sv.Saved {

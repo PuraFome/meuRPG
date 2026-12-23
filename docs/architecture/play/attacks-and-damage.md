@@ -215,7 +215,7 @@ An NPC's resistances reach the master alone (RN-20).
 The conditions a stat block is immune to do not go through these modifiers: they ride on the traits and `immuneToCondition` reads them when a condition is given (see [Creatures](creatures.md#what-the-combat-does-with-a-creature)).
 A damage that is no attack goes through the same modifiers (`settleDamage`): a zone's, a trap's, an effect's at the start or the end of a turn and a Hellish Rebuke's fire.
 An NPC or a creature takes the adjusted amount at once; a player's character's pending damage keeps the amount as rolled with the steps (`landSettled`), which `ApplyPendingDamage` takes.
-A player who owns no target reads an NPC's trap and effect damage as rolled, in the combat log too (`damageHit.Shown`, `lastingEvent.Shown`).
+A player who does not own the target reads a zone's, a trap's and an effect's damage as rolled, in the combat log too, when the target's modifiers are kept from them (`damageHit.Shown`, `lastingEvent.Shown`): an NPC's or a creature's, or an effect hidden from them that changes what lands.
 Slow Fall takes its points off a fall before the resistance: the steps are worked out again from the reduced amount (`damagesteps.Rebase`).
 
 ### Damage by parts

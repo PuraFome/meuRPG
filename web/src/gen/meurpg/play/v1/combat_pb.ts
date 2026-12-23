@@ -13078,7 +13078,11 @@ export type TrapDamageDone = Message<"meurpg.play.v1.TrapDamageDone"> & {
   roll?: DiceRoll | undefined;
 
   /**
-   * What lands: half the roll for a creature that passed a save that halves.
+   * The damage: half the roll for a creature that passed a save that halves. Once
+   * applied, what the master applied (the steps of the target's resistance,
+   * vulnerability or immunity, or the master's own number). For a viewer the target's
+   * modifiers are kept from (an NPC's or a creature's that changed the damage, or a
+   * character's hidden effect that did), it is the damage before them, applied or not.
    *
    * @generated from field: int32 amount = 4;
    */

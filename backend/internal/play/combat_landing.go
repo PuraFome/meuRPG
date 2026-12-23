@@ -20,19 +20,33 @@ import (
 // Where a damage or a heal lands on its target, and the concentration save it owes.
 
 // settled is a damage that is no attack (a zone's, a trap's, an effect's, a Hellish Rebuke's fire) worked out on
-// its target: the steps, the damage before them and the amount its pending damage keeps.
+// its target: the steps, the damage before them and the amount its pending damage keeps. kept says the target's
+// modifiers are not for the others to read: an NPC's or a creature's (RN-20), or those of an effect hidden from them
+// that change what lands (RN-10).
 type settled struct {
 	steps       damagesteps.Landing
 	raw, amount int32
+	kept        bool
 }
 
-// shown is what a player who is not the target's reads of a damage an NPC or a creature took through its modifiers:
-// the damage before them (RN-20); 0 when the amount says it.
-func (d settled) shown(target playdb.Combatant) int32 {
-	if holdsHP(target) && d.steps.Changed {
+// shown is what a player who is not the target's reads of a damage whose modifiers are kept from them: the damage
+// before them; 0 when they read the amount.
+func (d settled) shown() int32 {
+	if d.kept {
 		return d.raw
 	}
 	return 0
+}
+
+// unreadSources are the effects on a combatant that only its own player, or nobody but the master, reads.
+func unreadSources(states map[string][]playdb.CombatantState, id string) []string {
+	var out []string
+	for _, st := range effectsOn(states, id) {
+		if !st.PlayerVisible || st.Audience == audienceOwner {
+			out = append(out, conv.OrZero(st.SourceKey))
+		}
+	}
+	return out
 }
 
 // settleDamage takes a damage that is no attack through the same modifiers an attack's damage goes through
@@ -54,6 +68,7 @@ func (s *Service) settleDamage(ctx context.Context, c *combatTx, target playdb.C
 	if holdsHP(target) && d.steps.Changed {
 		d.amount = d.steps.Amount
 	}
+	d.kept = d.steps.Changed && (holdsHP(target) || damagesteps.Reapply(amount, d.steps.Groups, unreadSources(states, target.ID)) != d.steps.Amount)
 	return d, nil
 }
 
@@ -72,7 +87,7 @@ func (s *Service) landSettled(ctx context.Context, c *combatTx, p playdb.Pending
 		return damageHit{}, nil, err
 	}
 	hit, vit, err := s.landDamage(ctx, c, p, target, d.amount)
-	hit.Shown = d.shown(target)
+	hit.Shown = d.shown()
 	return hit, vit, err
 }
 

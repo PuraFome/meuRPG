@@ -16,9 +16,15 @@ const fireDamageKey = "damage-type:fire"
 
 func tieflingToren(t *testing.T, a *armed) {
 	t.Helper()
+	tieflingPair(t, a)
+	a.bri = a.bia.hero(t, a.campaignID, "Brisa", "class:fighter", "race:human", 2, abilities(10, 16, 14, 10, 8), []string{rapier}, nil)
+}
+
+// tieflingPair makes Toren and Pensantus, leaving Bia's character to the caller.
+func tieflingPair(t *testing.T, a *armed) {
+	t.Helper()
 	a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:tiefling", 3, abilities(16, 14, 14, 10, 14), []string{battleaxe}, nil)
 	a.pens = a.ana.hero(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 1, abilities(10, 14, 12, 16, 8), nil, []string{fireBolt})
-	a.bri = a.bia.hero(t, a.campaignID, "Brisa", "class:fighter", "race:human", 2, abilities(10, 16, 14, 10, 8), []string{rapier}, nil)
 }
 
 func newFireRig(t *testing.T) (*trapRig, *mapsv1.MapPoint) {
@@ -177,7 +183,7 @@ func TestOutsideACombatTheTrapDamageRowCarriesItsSteps(t *testing.T) {
 func TestOutsideACombatTheConcentrationDCOfAResistantCasterIsOfTheHalvedDamage(t *testing.T) {
 	t.Parallel()
 	c := newCaveFrom(t, func(a *armed) {
-		tieflingToren(t, a)
+		tieflingPair(t, a)
 		a.bri = a.bia.caster(t, a.campaignID, "Sálvia", "class:druid", "race:tiefling", 5, abilities(10, 12, 14, 16, 8), nil, nil, nil, []string{barkskinKey})
 	})
 	r := newTrapRigOn(t, c)
@@ -220,4 +226,43 @@ func TestUndoOfTheApplyOfAResistantCharactersFireTakesBackWhatLanded(t *testing.
 			}
 		})
 	})
+}
+
+// Slow Fall takes its points off the fall before the resistance (SRD 5.1): a raging monk's 30 points of bludgeoning
+// are 10 after it and 5 landing, and the undo gives back the 30 and the 15.
+func TestSlowFallOfARagingMonkComesBeforeTheResistanceAndUndoes(t *testing.T) {
+	t.Parallel()
+	c := newCaveOf(t, 3, []string{magicMissileSpell}, func(a *armed) *charactersv1.Character {
+		return a.caio.createSheet(t, a.campaignID, "Toren", charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, &charactersv1.FullSheet{
+			BaseScores: abilities(14, 16, 14, 14, 8), RaceKey: "race:human",
+			Classes: []*charactersv1.ClassLevel{classLevel("class:monk", 4, ""), classLevel("class:barbarian", 1, "")},
+		})
+	})
+	r := newTrapRigOn(t, c)
+	r.trap(t, "Fosso", 9, 7, pit("6d6"), func(s *mapsv1.TrapSpec) { s.PresetKey = "trap:simple-pit" })
+	e := r.fight(t)
+	e, err := r.action(t, r.caio, e, "Toren", "feature:rage")
+	if err != nil {
+		t.Fatalf("TakeAction(Rage) error = %v", err)
+	}
+	r.h.roller.queue(fiveSixTimes()...)
+	r.torenFalls(t)
+	wantFall := func(when string, amount, after int32) {
+		t.Helper()
+		var gotAmount, gotAfter *int32
+		if err := r.h.pool.QueryRow(t.Context(), `SELECT amount, after_steps FROM pending_damages WHERE target_id = $1 AND trap_point_id IS NOT NULL`,
+			r.id(t, "Toren")).Scan(&gotAmount, &gotAfter); err != nil {
+			t.Fatalf("read Toren's fall: %v", err)
+		}
+		if gotAmount == nil || gotAfter == nil || *gotAmount != amount || *gotAfter != after {
+			t.Errorf("%s: the fall = %v, after the steps %v; want %d and %d", when, gotAmount, gotAfter, amount, after)
+		}
+	}
+	wantFall("before Slow Fall", 30, 15)
+	id := r.windowOf(t, r.caio, slowFallKind).GetId()
+	newUndoWatch(t, r.armed).run(t, "Slow Fall on a resistant monk", nil, func() {
+		r.mustAnswer(t, r.caio, e, id, use)
+		wantFall("after Slow Fall", 10, 5)
+	})
+	wantFall("after the undo", 30, 15)
 }

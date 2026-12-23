@@ -6514,6 +6514,23 @@ func (q *Queries) InsertTrapPendingDamage(ctx context.Context, arg InsertTrapPen
 	return i, err
 }
 
+const isCharacterRaging = `-- name: IsCharacterRaging :one
+SELECT EXISTS (
+    SELECT 1 FROM combatant_states cs
+    JOIN combatants c ON c.id = cs.combatant_id
+    JOIN encounters e ON e.id = c.encounter_id
+    WHERE c.character_id = $1 AND cs.kind = 'rage' AND e.status <> 'ended'
+)
+`
+
+// Says one of the character's combatants, in a combat that is not ended, is in a rage.
+func (q *Queries) IsCharacterRaging(ctx context.Context, characterID string) (bool, error) {
+	row := q.db.QueryRow(ctx, isCharacterRaging, characterID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const joinCombatantTurn = `-- name: JoinCombatantTurn :exec
 UPDATE combatants
 SET creature_spent = creature_spent - 'legendary_actions', movement_used_ft = 0, movement_used_dft = 0, last_move_dft = 0, dashed = false, disengaged = false, jump_doubled = false, mount_move_used = false, action_surged = false, spell_cast = false, bonus_spell_cast = false, action_used = false, bonus_action_used = false, object_interaction_used = false,

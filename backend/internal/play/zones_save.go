@@ -108,7 +108,7 @@ func (s *Service) settleZoneSave(ctx context.Context, c *combatTx, x *effectSave
 	if err != nil {
 		return err
 	}
-	x.le.Amount, x.le.DType = dealt.amount, dealt.dtype
+	x.le.Amount, x.le.Shown, x.le.DType = dealt.amount, dealt.hit.Shown, dealt.dtype
 	if dealt.pending.ID != "" {
 		x.ev.Pending = dealt.pending.ID
 	}
