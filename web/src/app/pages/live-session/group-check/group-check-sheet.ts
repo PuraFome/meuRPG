@@ -261,29 +261,33 @@ export class GroupCheckSheet {
       }
       this.settle(made);
     } catch (err) {
-      if (err instanceof InspirationAsked) {
-        // Not an error: the d20 is rolled and kept, and the session panel asks about the die.
-        this.error.set('');
-        this.sheet.close(true);
-        return;
-      }
-      const more = dice.fromRefusal(err);
-      if (more) {
-        this.error.set(more);
-        return;
-      }
-      // A save that stopped failing by itself after the sheet drew it takes only the table's kind of roll: the check read
-      // again brings the form, with nothing to say.
-      const stale =
-        noDie && encounterBlocked(err)?.reason === EncounterBlockedReason.WRONG_DICE_MODE;
-      this.error.set(
-        stale ? '' : (this.fav.refused(err) ?? combatErrorMessage(err, 'rolar o teste')),
-      );
-      // The check changed under the sheet (the master closed it): read it again.
-      void this.data.state.load(this.api, this.data.campaignId);
+      this.rollFailed(err, noDie, dice);
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** The roll refused: the question about a die kept, the dice still missing, or what went wrong. */
+  private rollFailed(err: unknown, noDie: boolean, dice: ExtraDiceState): void {
+    if (err instanceof InspirationAsked) {
+      // Not an error: the d20 is rolled and kept, and the session panel asks about the die.
+      this.error.set('');
+      this.sheet.close(true);
+      return;
+    }
+    const more = dice.fromRefusal(err);
+    if (more) {
+      this.error.set(more);
+      return;
+    }
+    // A save that stopped failing by itself after the sheet drew it takes only the table's kind of roll: the check read
+    // again brings the form, with nothing to say.
+    const stale = noDie && encounterBlocked(err)?.reason === EncounterBlockedReason.WRONG_DICE_MODE;
+    this.error.set(
+      stale ? '' : (this.fav.refused(err) ?? combatErrorMessage(err, 'rolar o teste')),
+    );
+    // The check changed under the sheet (the master closed it): read it again.
+    void this.data.state.load(this.api, this.data.campaignId);
   }
 
   /** The check written: the player's own d20, as the result step shows it; "passou" only comes when the master closes it. */
