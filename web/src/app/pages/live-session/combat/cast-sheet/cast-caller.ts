@@ -11,11 +11,11 @@ import { releaseRefusal } from '../../../../core/combat/release-text';
 import { windowClosedRefusal } from '../../../../core/combat/release-watch';
 import { metamagicChoices } from '../../../../core/resources/metamagic';
 import type { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
-import type { FavorSpend } from '../../../../core/play/favor-spend';
 import { runBusy } from '../../../../shared/sheet/run-busy';
 import type { CastArea } from './cast-area';
 import type { CastChoices } from './cast-choices';
 import type { CastDamage } from './cast-damage';
+import type { CastMode } from './cast-mode';
 import type { CastQuestions } from './cast-questions';
 import { castShow, castTargetsOf } from './cast-sheet-view';
 import type { CastState } from './cast-state';
@@ -38,8 +38,9 @@ export class CastCaller {
     private readonly host: {
       readonly api: CombatClient;
       readonly animator: Pick<RollAnimator, 'play'>;
-      /** The box of the master's Inspiração: ticked, the cast spends it and sends no mode of its own. */
-      readonly fav?: FavorSpend;
+      /** The roll mode of a spell attack and the box of the master's Inspiração: ticked, the cast spends it and sends no mode
+       * of its own. */
+      readonly md: Pick<CastMode, 'sent' | 'fav'>;
       /** Typed rays refused for the number of d20 of one: true when the rows now ask it (nothing was spent). */
       readonly raysRefused?: (err: unknown) => boolean;
       /** A release the server refused as a closed window: the sheet shows the gone state instead of the refusal. */
@@ -108,7 +109,7 @@ export class CastCaller {
           : die && 'rays' in die
             ? this.rayKey.keyFor([this.castKey, die.rays, picked, this.s.reason()])
             : this.castKey;
-        const spend = this.host.fav?.spend() ?? false;
+        const spend = this.host.md.fav.spend();
         const destination = this.s.teleportFt > 0 ? this.s.destination() : null;
         const res = await this.host.api.casts.castSpell(
           data.campaignId,
@@ -128,24 +129,22 @@ export class CastCaller {
           key,
           undefined,
           this.choices.damageType(),
-          this.choices.kind() === 'attack' && picked !== null && !spend
-            ? { mode: picked, reason: this.s.reason().trim() }
-            : undefined,
+          this.choices.kind() === 'attack' && !spend ? this.host.md.sent() : undefined,
           metamagicChoices(this.s.chosenMeta(), this.s.picks(), this.choices.beyondIds()),
           this.extras(sculpted, destination, spend),
         );
-        this.host.fav?.spent();
+        this.host.md.fav.spent();
         this.show(res.encounter, res.cast);
       },
       (err) => {
         if (this.questions.asks(err)) {
           // The d20 is rolled and kept for a question: the Inspiração is spent already.
-          this.host.fav?.spent();
+          this.host.md.fav.spent();
         } else if (this.host.windowClosed && windowClosedRefusal(err)) {
           this.host.windowClosed();
         } else if (!(die && 'rays' in die && this.host.raysRefused?.(err))) {
           this.s.error.set(
-            this.host.fav?.refused(err) ??
+            this.host.md.fav.refused(err) ??
               releaseRefusal(err, 'conjurar a magia', this.host.reactor),
           );
         }

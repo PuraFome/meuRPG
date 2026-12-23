@@ -291,7 +291,7 @@ export class CastSheet {
     {
       api: this.api,
       animator: this.animator,
-      fav: this.fav,
+      md: this.md,
       raysRefused: (err) => this.rayDice.fromRefusal(err, this.ch.rayCount(), this.md.faceCount()),
       // Only a release has a window to lose: an ordinary cast shows every refusal's sentence.
       windowClosed: this.release ? () => this.watch?.closedByServer() : undefined,

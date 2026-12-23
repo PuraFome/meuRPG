@@ -58,6 +58,14 @@ export class CastMode {
       ? 'ready'
       : modeStatus(this.approval, this.judged(), this.chosen(), this.s.reason(), null),
   );
+  /** The mode the request names, with its reason: a pick that differs from a target's suggested mode. A pick that is what
+   * every target suggests is no pick, so the server judges each attack roll by its own suggestion. */
+  readonly sent = computed(() => {
+    const mode = this.s.picked();
+    return mode !== null && this.judged() !== this.chosen()
+      ? { mode, reason: this.s.reason().trim() }
+      : undefined;
+  });
   /** The d20 of the attack may be rolled: the mode is settled. */
   readonly ready = computed(() => this.state() === 'ready');
   /** What the mode still waits for, in words; empty once it is settled. */
@@ -82,7 +90,7 @@ export class CastMode {
     private readonly s: CastState,
     private readonly choices: CastChoices,
     private readonly hooks: CastHooks,
-    private readonly fav: FavorSpend,
+    readonly fav: FavorSpend,
   ) {
     this.approval = s.data.master ? 'free' : 'blocked';
   }
