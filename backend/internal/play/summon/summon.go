@@ -1,39 +1,11 @@
-// Package summon holds what a summoning spell records of the creatures it brings, over plain values: their names, where
+// Package summon holds what a summoning spell records of the creatures it brings, over plain values: where
 // they came from and the casting the roster keeps. Package play asks the roster and writes the combat.
 package summon
 
 import (
-	"errors"
-	"fmt"
-
-	"github.com/PuraFome/meuRPG/backend/internal/platform/names"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
-
-// Names reads the names a casting gives its creatures: none, or one for
-// each, each 1 to 40 characters on one line (a blank one takes the creature's
-// name).
-func Names(raw []string, n int) ([]string, error) {
-	if len(raw) == 0 {
-		return make([]string, n), nil
-	}
-	if len(raw) != n {
-		return nil, errors.New("summon.names must be empty or have one name for each creature")
-	}
-	out := make([]string, n)
-	for i, r := range raw {
-		if r == "" {
-			continue
-		}
-		name, err := names.Clean(r, 40)
-		if err != nil {
-			return nil, fmt.Errorf("summon.names[%d] %w", i, err)
-		}
-		out[i] = name
-	}
-	return out, nil
-}
 
 // SourceTable is the source of the creatures of a table spell's summon.
 const SourceTable = "table"

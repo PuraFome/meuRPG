@@ -2,6 +2,7 @@ package contestrule
 
 import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 )
 
 // The values of combat_contests' columns.
@@ -13,10 +14,10 @@ const (
 	PurposeShove   = "shove"
 	PurposeEscape  = "escape"
 
-	AwaitingDefender = "awaiting_defender"
-	AwaitingOutcome  = "awaiting_outcome"
-	Resolved         = "resolved"
-	Closed           = "closed"
+	AwaitingDefender = apiwords.ContestAwaitingDefender
+	AwaitingOutcome  = apiwords.ContestAwaitingOutcome
+	Resolved         = apiwords.ContestResolved
+	Closed           = apiwords.ContestClosed
 
 	WinnerInitiator = "initiator"
 	WinnerDefender  = "defender"
@@ -88,21 +89,6 @@ func PurposeProto(p string) playv1.ContestPurpose {
 		return playv1.ContestPurpose_CONTEST_PURPOSE_ESCAPE
 	}
 	return playv1.ContestPurpose_CONTEST_PURPOSE_UNSPECIFIED
-}
-
-// StatusProto is the API's state of a stored contest.
-func StatusProto(s string) playv1.ContestStatus {
-	switch s {
-	case AwaitingDefender:
-		return playv1.ContestStatus_CONTEST_STATUS_AWAITING_DEFENDER
-	case AwaitingOutcome:
-		return playv1.ContestStatus_CONTEST_STATUS_AWAITING_OUTCOME
-	case Resolved:
-		return playv1.ContestStatus_CONTEST_STATUS_RESOLVED
-	case Closed:
-		return playv1.ContestStatus_CONTEST_STATUS_CLOSED
-	}
-	return playv1.ContestStatus_CONTEST_STATUS_UNSPECIFIED
 }
 
 // WinnerProto is the API's winner of a stored contest, unspecified while it has none.

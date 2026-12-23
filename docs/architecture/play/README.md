@@ -125,7 +125,7 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 | `play/lingering` | A concentration that outlives its combat: the cast that holds it, the game time it has left and who may read it |
 | `play/settling` | What a change of a combat made outside its write read before its transaction, kept in the call's context, against the combat the transaction found under the lock |
 | `play/legendary` | The line of the attack a legendary creature's option makes, in Portuguese (bonus, damage, reach), for the master's card |
-| `play/summon` | What a summoning spell records of the creatures it brings: the names the caster gives them, their source and the casting the roster keeps |
+| `play/summon` | What a summoning spell records of the creatures it brings: their source and the casting the roster keeps |
 | `play/puzzlekind` | What each kind of puzzle does (lights, lock, pillars, riddle, sequence, cipher): check what the master wrote, start, move, solved, minimum and what a player reads of the configuration; its refusal is a typed error that `play` turns into the API's |
 | `play/featurestate` | The document of the state of a combatant's features (`combatants.feature_state`): its entries, when they still hold and the limits |
 | `play/contestrule` | The plain part of the contests and special actions: the values the tables keep and how the API spells them, the notes of a check and their hiding, and the log lines |

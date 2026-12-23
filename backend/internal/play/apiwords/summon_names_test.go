@@ -1,4 +1,4 @@
-package summon
+package apiwords
 
 import (
 	"slices"
@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestNames(t *testing.T) {
+func TestSummonNames(t *testing.T) {
 	t.Parallel()
 	long := strings.Repeat("a", 40)
 	for name, c := range map[string]struct {
@@ -22,9 +22,9 @@ func TestNames(t *testing.T) {
 		"fewer than asked": {[]string{"Rex"}, 2, nil},
 		"more than asked":  {[]string{"a", "b"}, 1, nil},
 	} {
-		got, err := Names(c.raw, c.n)
+		got, err := SummonNames(c.raw, c.n)
 		if (err != nil) != (c.want == nil) || !slices.Equal(got, c.want) {
-			t.Errorf("%s: Names(%q, %d) = %q, %v; want %q", name, c.raw, c.n, got, err, c.want)
+			t.Errorf("%s: SummonNames(%q, %d) = %q, %v; want %q", name, c.raw, c.n, got, err, c.want)
 		}
 	}
 }
