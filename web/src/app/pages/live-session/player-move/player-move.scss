@@ -81,3 +81,39 @@
     min-height: 44px;
   }
 }
+
+// The phone's map card (#1645): two equal halves of 48px, "Mover <nome>" at the left and the neighbour at the right.
+.pm--paired {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.pm__two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mr-space-2);
+
+  // With neither button there is no row, and no gap for it.
+  &:not(:has(button)) {
+    display: none;
+  }
+
+  .pm__go {
+    grid-column: 1;
+    padding: 0 var(--mr-space-2);
+    font-size: var(--mr-font-15);
+    line-height: 18px;
+  }
+}
+
+.pm__neighbour {
+  display: grid;
+  grid-column: 2;
+  min-width: 0;
+}
+
+// A long name breaks inside its half.
+.pm__label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

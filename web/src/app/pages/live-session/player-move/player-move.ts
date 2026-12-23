@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  booleanAttribute,
   computed,
   effect,
   inject,
@@ -12,6 +13,7 @@ import {
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { NgTemplateOutlet } from '@angular/common';
 
 import type { MapState } from '../../../core/maps/map-state';
 import type { TokenMover } from '../../../core/maps/token-mover';
@@ -35,10 +37,10 @@ export const NOTICE_MS = 8000;
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-player-move',
-  imports: [MatIconModule, TokenMovePanel],
+  imports: [MatIconModule, NgTemplateOutlet, TokenMovePanel],
   template: `
     @if (state().map()) {
-      <div class="pm">
+      <div class="pm" [class.pm--paired]="paired()">
         @if (notice(); as n) {
           <p class="pm__line pm__line--notice" [class.pm__line--free]="n.free">
             <mat-icon aria-hidden="true">{{ n.free ? 'open_with' : 'lock' }}</mat-icon>{{ n.text }}
@@ -52,10 +54,13 @@ export const NOTICE_MS = 8000;
             <mat-icon aria-hidden="true">lock</mat-icon>O mestre move os tokens agora.
           </p>
         }
-        @if (canMove() && !open()) {
-          <button type="button" class="pm__go" (click)="start()">
-            <mat-icon aria-hidden="true">open_with</mat-icon>Mover {{ name() }}
-          </button>
+        @if (paired()) {
+          <div class="pm__two">
+            <ng-container *ngTemplateOutlet="go" />
+            <div class="pm__neighbour"><ng-content /></div>
+          </div>
+        } @else {
+          <ng-container *ngTemplateOutlet="go" />
         }
         @if (canMove() && open() && !phone()) {
           <app-token-move-panel [mover]="mover()" (closed)="stop()" />
@@ -63,6 +68,14 @@ export const NOTICE_MS = 8000;
         <p class="mr-visually-hidden" role="status" aria-live="polite">{{ announced() }}</p>
       </div>
     }
+    <ng-template #go>
+      @if (canMove() && !open()) {
+        <button type="button" class="pm__go" (click)="start()">
+          <mat-icon aria-hidden="true">open_with</mat-icon
+          ><span class="pm__label">Mover {{ name() }}</span>
+        </button>
+      }
+    </ng-template>
   `,
   styleUrl: './player-move.scss',
 })
@@ -77,6 +90,11 @@ export class PlayerMove {
   readonly name = input.required<string>();
   /** The map takes a drag of the player's own token (a computer: the phone moves with the button). */
   readonly drag = input(false);
+  /**
+   * The phone's map card (#1645): no rule above the line, and the button takes the left half of a row whose right half is what is
+   * projected into this component. Each half keeps its place and size when the other is absent.
+   */
+  readonly paired = input(false, { transform: booleanAttribute });
 
   protected readonly phone = mediaQuery(PHONE_QUERY);
   protected readonly open = signal(false);

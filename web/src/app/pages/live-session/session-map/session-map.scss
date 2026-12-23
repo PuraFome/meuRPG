@@ -229,6 +229,15 @@
   color: var(--mr-accent-text);
 }
 
+// Beside "Mover <nome>" (#1645) the search is one half of the row: the same 48px and 15px label, and a label that may break.
+app-player-move .map__search {
+  --mat-button-outlined-horizontal-padding: var(--mr-space-2);
+  --mat-button-outlined-label-text-size: var(--mr-font-15);
+  min-width: 0;
+  line-height: 18px;
+  white-space: normal;
+}
+
 // The player's title: the map icon, "Mapa" and, muted, the map's name (C6-08); the full-screen button is a 44px icon at the right.
 .map__title {
   display: flex;
