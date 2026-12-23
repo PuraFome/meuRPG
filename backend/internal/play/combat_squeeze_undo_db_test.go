@@ -72,6 +72,7 @@ func TestSqueezeAFormThatGrowsAndEnds(t *testing.T) {
 	t.Parallel()
 	s := newShapersAt(t, 8)
 	s.fight(t)
+	s.execSQL(t, `UPDATE encounters SET grid_columns = 24, grid_rows = 16 WHERE id = $1`, s.get(t, s.master).GetId()) // the floor's own size
 	s.h.svc.terrain = slices.DeleteFunc(openFloor(), func(sq grid.Square) bool { return sq == walkSq(13, 6) || sq == walkSq(13, 7) })
 	if _, err := s.master.combat.MoveCombatant(t.Context(), connect.NewRequest(&playv1.MoveCombatantRequest{
 		CampaignId: s.campaignID, EncounterId: s.get(t, s.master).GetId(), CombatantId: s.id(t, "Sálvia"), IdempotencyKey: newKey(), Col: 12, Row: 6, Forced: true,

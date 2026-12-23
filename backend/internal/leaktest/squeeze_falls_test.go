@@ -19,7 +19,9 @@ func hugeRidingWorld(t *testing.T, at, hidden [2]int32) (w *world, mount, unseen
 	if _, err := w.pool.Exec(t.Context(), `UPDATE combatants SET size = CASE WHEN id = $1 THEN 'huge' ELSE 'large' END WHERE id IN ($1, $2)`, mount.GetId(), rider.GetId()); err != nil {
 		t.Fatalf("make the pair big: %v", err)
 	}
-	w.placeForced(w.master, w.encounter.GetId(), placement{mount.GetId(), at[0], at[1]}, placement{unseen.GetId(), hidden[0], hidden[1]})
+	// The boss and the bandit leave the room, and the hidden creature its first square, before the mount needs them.
+	w.placeForced(w.master, w.encounter.GetId(), placement{w.combatant(w.boss).GetId(), 12, 13}, placement{w.combatant(w.bandit).GetId(), 9, 12},
+		placement{unseen.GetId(), hidden[0], hidden[1]}, placement{mount.GetId(), at[0], at[1]})
 	return w, mount, unseen, rider
 }
 
@@ -69,7 +71,7 @@ func TestSqueezeABigRidersFallBesideAHiddenCreatureTellsNothingOnEachSide(t *tes
 			w, mount, hidden, rider := hugeRidingWorld(t, tc.mount, tc.hidden)
 			must(w.master.combat.AdjustCombatantHitPoints(t.Context(), rq(&playv1.AdjustCombatantHitPointsRequest{
 				CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: mount.GetId(), IdempotencyKey: newKey(),
-				Change: &playv1.AdjustCombatantHitPointsRequest_Damage{Damage: 500},
+				Change: &playv1.AdjustCombatantHitPointsRequest_Damage{Damage: mount.GetHitPointsMax()},
 			})))
 			asked := w.encounterOf(w.caio).GetReactionWindows()
 			if len(asked) == 0 {
