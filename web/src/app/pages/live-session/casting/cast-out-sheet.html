@@ -101,7 +101,7 @@
           [rows]="targetChoices()"
           [overLine]="overTargets() ? overLineId : ''"
           [chosen]="chosen()"
-          [mode]="rule().kind === 'one' ? 'radio' : 'check'"
+          [mode]="targetMode()"
           [under]="reachRows().length ? reachUnder : null"
           (choose)="toggle($event)"
         />

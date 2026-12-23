@@ -97,6 +97,8 @@ export function spellLine(spell: CastingSpell): string {
   );
 }
 
+import { MENDING } from './mending';
+
 /** Which way a spell is cast: with a slot (or a cantrip) or as a ritual. */
 export type CastWay = 'slot' | 'ritual';
 
@@ -245,26 +247,29 @@ export function targetRows(
   master = false,
 ): TargetRow[] {
   const reach = new Map<string, CastingReach>(spell.reach.map((r) => [r.characterId, r]));
-  return targets.map((t) => {
-    const r = reach.get(t.characterId);
-    const self = t.characterId === casterId;
-    const distance = t.distanceKnown && !self ? `a ${metersText(t.distanceFt)}` : '';
-    const detail = joinDots(
-      [t.npc ? 'NPC que o mestre mostrou' : '', distance].filter((x) => x !== ''),
-    );
-    const why = r && !r.inRange ? r.reasonPt : '';
-    const warn = master && why !== WEARS_ARMOR ? why : '';
-    return {
-      id: t.characterId,
-      name: t.name,
-      npc: t.npc,
-      detail,
-      enabled: warn !== '' || (r?.inRange ?? true),
-      reason: warn ? '' : why,
-      ...(warn ? { warn } : {}),
-      self,
-    };
-  });
+  // A creature of the caster's is Mending's target alone (`creatureRows`).
+  return targets
+    .filter((t) => !t.creatureId)
+    .map((t) => {
+      const r = reach.get(t.characterId);
+      const self = t.characterId === casterId;
+      const distance = t.distanceKnown && !self ? `a ${metersText(t.distanceFt)}` : '';
+      const detail = joinDots(
+        [t.npc ? 'NPC que o mestre mostrou' : '', distance].filter((x) => x !== ''),
+      );
+      const why = r && !r.inRange ? r.reasonPt : '';
+      const warn = master && why !== WEARS_ARMOR ? why : '';
+      return {
+        id: t.characterId,
+        name: t.name,
+        npc: t.npc,
+        detail,
+        enabled: warn !== '' || (r?.inRange ?? true),
+        reason: warn ? '' : why,
+        ...(warn ? { warn } : {}),
+        self,
+      };
+    });
 }
 
 /** The server's reason for a row it refuses, the master's too: Mage Armor on somebody in armor. Every other reason is of a
@@ -455,6 +460,12 @@ export function endsConcentrationOf(
 
 /** One line of the session's casts, as the viewer may read it: "Ilaria conjurou Curar Ferimentos em Toren e Brisa". */
 export function logLine(cast: OutsideCast): string {
+  // What a creature got back from Mending is said too; only who may read it gets the target (RN-20).
+  const mended = cast.spellKey === MENDING ? cast.targets.filter((t) => t.amount > 0) : [];
+  return [castLine(cast), ...mended.map(targetSentence)].join(' ');
+}
+
+function castLine(cast: OutsideCast): string {
   const who = cast.casterName;
   const names = namesList(cast.targets.map((t) => t.name));
   const on = names ? ` em ${names}` : '';

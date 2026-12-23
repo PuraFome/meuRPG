@@ -8,10 +8,14 @@ import {
   type CastWay,
   minutesWords,
   needsTarget,
+  targetHeading,
+  targetRuleOf,
+  type TargetRuleOut,
   ritualTimeText,
   spellLine,
   targetRows,
 } from '../../../core/casting/cast-out-flow';
+import { creatureRows } from '../../../core/casting/mending';
 import {
   castableNow,
   grantCard,
@@ -138,7 +142,41 @@ export function choicesOf(
   casterId: string,
   master: boolean,
 ): readonly ChoiceRow[] {
-  return targetChoicesOf(targetRows(spell, targets, casterId, master));
+  const creatures = creatureRows(spell, targets);
+  return targetChoicesOf(
+    creatures.length ? creatures : targetRows(spell, targets, casterId, master),
+  );
+}
+
+/** The target step: whether it shows, how many the spell takes, its heading and whether the cards are radios. */
+export interface TargetStep {
+  /** The targets are creatures of the caster's (Mending): one or none, on boxes so it can be left out again. */
+  readonly creature: boolean;
+  readonly rule: TargetRuleOut;
+  readonly show: boolean;
+  readonly title: string;
+  readonly mode: 'radio' | 'check';
+}
+
+export function targetStepOf(
+  spell: CastingSpell | null,
+  targets: readonly CastingTarget[],
+  level: number,
+  master: boolean,
+): TargetStep {
+  if (!spell) {
+    const none = { kind: 'none' as const, max: 0 };
+    return { creature: false, rule: none, show: false, title: '', mode: 'check' };
+  }
+  if (creatureRows(spell, targets).length > 0) {
+    const one = { kind: 'one' as const, max: 1 };
+    const title = 'Qual criatura sua (pode ser nenhuma)';
+    return { creature: true, rule: one, show: true, title, mode: 'check' };
+  }
+  const rule = targetRuleOf(spell, level, master);
+  const show = rule.kind !== 'none' && (needsTarget(spell) || spell.maxTargets > 0);
+  const mode = rule.kind === 'one' ? 'radio' : 'check';
+  return { creature: false, rule, show, title: targetHeading(spell, rule), mode };
 }
 
 /** The chosen targets that get the mark "beyond reach" (#1475): a player's ranged or touch spell with no attack roll, a target other than the caster
@@ -206,6 +244,8 @@ export interface CastRequestParts {
   readonly spell: CastingSpell | null;
   readonly slot: SlotRow | null;
   readonly chosen: readonly string[];
+  /** `chosen` holds a creature of the caster's (Mending), not characters. */
+  readonly creature?: boolean;
   /** The chosen targets the player marked beyond reach (#1475). */
   readonly beyond?: readonly string[];
   /** `null`: the spell rolls nothing here. */
@@ -214,6 +254,14 @@ export interface CastRequestParts {
   readonly ability: string | null;
   /** The way picked, for a grant's: `grantedBy` and whether a slot goes with it. */
   readonly pick?: WayPick | null;
+}
+
+/** The picks as characters, or as the caster's creature (Mending). */
+function pickedOf(p: CastRequestParts): {
+  targetIds: readonly string[];
+  creatureIds?: readonly string[];
+} {
+  return p.creature ? { targetIds: [], creatureIds: p.chosen } : { targetIds: p.chosen };
 }
 
 /** What the cast sends: the way, the slot, the targets, the dice and the ability when the spell asks for one. */
@@ -227,7 +275,7 @@ export function castRequestOf(p: CastRequestParts): OutsideCastRequest {
     spellKey: p.spellKey,
     asRitual: p.way === 'ritual',
     slot: slot ? { level: slot.level, pact: slot.pact } : null,
-    targetIds: p.chosen,
+    ...pickedOf(p),
     ...(p.beyond?.length ? { beyondIds: p.beyond.filter((id) => p.chosen.includes(id)) } : {}),
     dice: p.dice,
     ...(p.ability === null ? {} : { abilityKey: p.ability }),

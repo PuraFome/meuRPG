@@ -25,15 +25,12 @@ import {
   endsConcentrationOf,
   isLong,
   minutesOf,
-  needsTarget,
   overTargetsText,
   resultSentences,
   resultTitle,
   rollLine,
   spellLine,
-  targetHeading,
   targetRows,
-  targetRuleOf,
   toggledTarget,
 } from '../../../core/casting/cast-out-flow';
 import { defaultWayId, grantNumbers, pickOfWay } from '../../../core/casting/cast-grants';
@@ -57,6 +54,7 @@ import {
   castRequestOf,
   reachRowsOf,
   casterRowsOf,
+  targetStepOf,
   castOutSubject,
   diceOf,
   diceTextAt,
@@ -201,18 +199,15 @@ export class CastOutSheet {
       this.spell()?.spell?.level ?? 0,
     );
   });
-  protected readonly rule = computed(() => {
-    const s = this.spell();
-    return s ? targetRuleOf(s, this.level(), this.data.master) : { kind: 'none' as const, max: 0 };
-  });
+  private readonly step = computed(() =>
+    targetStepOf(this.spell(), this.targets(), this.level(), this.data.master),
+  );
+  protected readonly rule = computed(() => this.step().rule);
   protected readonly overLineId = 'cast-out-over';
   protected readonly overTargets = computed(() =>
     overTargetsText(this.spell(), this.level(), this.data.master, this.chosen().length),
   );
-  protected readonly showTargets = computed(() => {
-    const s = this.spell();
-    return !!s && this.rule().kind !== 'none' && (needsTarget(s) || s.maxTargets > 0);
-  });
+  protected readonly showTargets = computed(() => this.step().show);
   private readonly targets = computed<readonly CastingTarget[]>(
     () => this.options()?.targets ?? [],
   );
@@ -223,10 +218,8 @@ export class CastOutSheet {
   protected readonly reachRows = computed(() =>
     reachRowsOf(this.spell(), this.targets(), this.chosen(), this.casterId(), this.data.master),
   );
-  protected readonly targetTitle = computed(() => {
-    const s = this.spell();
-    return s ? targetHeading(s, this.rule()) : '';
-  });
+  protected readonly targetTitle = computed(() => this.step().title);
+  protected readonly targetMode = computed(() => this.step().mode);
   protected readonly long = computed(() => {
     const s = this.spell();
     return !!s && isLong(s, this.way());
@@ -369,6 +362,7 @@ export class CastOutSheet {
       spell: this.spell(),
       slot: this.slot(),
       chosen: this.chosen(),
+      creature: this.step().creature,
       beyond: this.reachRows().length ? this.beyond() : [],
       dice: this.rollsDice() ? (dice ?? { inApp: true as const }) : null,
       ability: this.asksAbility() ? this.ability() : null,
