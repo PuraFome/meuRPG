@@ -33,31 +33,43 @@ func TestAPlayersAlwaysPreparedMarkAndItemLinesAreTheOwnersAndTheMastersAlone(t 
 	}
 
 	for _, p := range []*person{w.caio, m} {
-		d := must(p.characters.GetCharacter(ctx, rq(&charactersv1.GetCharacterRequest{CampaignId: w.campaign, CharacterId: toren.GetId()}))).GetCharacter().GetDerived()
-		marked := 0
-		for _, s := range d.GetSpells() {
-			if s.GetAlwaysPrepared() && s.GetAlwaysPreparedSourcePt() == "Domínio da Vida" {
-				marked++
-			}
-		}
-		if marked != 4 || d.GetPreparedSpellsCounted() != 1 {
-			t.Errorf("%s reads %d marked spells and %d counted, want 4 and 1", p.name, marked, d.GetPreparedSpellsCounted())
-		}
-		lines := d.GetItemModifiers()
-		if len(lines) == 0 || lines[0].GetSourceNamePt() != "Anel de Proteção" {
-			t.Errorf("%s reads the item lines %v, want the ring's", p.name, lines)
-		}
+		checkSpellsAndLines(t, w, p, toren.GetId())
 	}
 	for _, p := range []*person{w.ana, w.pending} {
-		replies := append(w.reads(p),
-			p.call(charactersv1connect.CharacterServiceGetCharacterProcedure, &charactersv1.GetCharacterRequest{CampaignId: w.campaign, CharacterId: toren.GetId()}),
-			p.call(charactersv1connect.CharacterServiceListCharactersProcedure, &charactersv1.ListCharactersRequest{CampaignId: w.campaign}),
-			p.call(playv1connect.PlayServiceGetLiveSessionProcedure, &playv1.GetLiveSessionRequest{CampaignId: w.campaign}))
-		for _, r := range replies {
-			for _, f := range w.inspect(p, r, nil) {
-				t.Errorf("%s: %s\n\tanswer: %s", p.name, f, shorten(r.body))
-			}
-		}
+		checkNothingOfTheSheet(t, w, p, toren.GetId())
 	}
 	checkTableScreen(t, w, newAnswers())
+}
+
+// checkSpellsAndLines is the positive control: p reads the marks, the count and the item's line.
+func checkSpellsAndLines(t *testing.T, w *world, p *person, id string) {
+	t.Helper()
+	res := must(p.characters.GetCharacter(t.Context(), rq(&charactersv1.GetCharacterRequest{CampaignId: w.campaign, CharacterId: id})))
+	d := res.GetCharacter().GetDerived()
+	marked := 0
+	for _, s := range d.GetSpells() {
+		if s.GetAlwaysPrepared() && s.GetAlwaysPreparedSourcePt() == "Domínio da Vida" {
+			marked++
+		}
+	}
+	if marked != 4 || d.GetPreparedSpellsCounted() != 1 {
+		t.Errorf("%s reads %d marked spells and %d counted, want 4 and 1", p.name, marked, d.GetPreparedSpellsCounted())
+	}
+	if lines := d.GetItemModifiers(); len(lines) == 0 || lines[0].GetSourceNamePt() != "Anel de Proteção" {
+		t.Errorf("%s reads the item lines %v, want the ring's", p.name, lines)
+	}
+}
+
+// checkNothingOfTheSheet inspects every read of p, the sheet's own reads among them, for the canaries.
+func checkNothingOfTheSheet(t *testing.T, w *world, p *person, id string) {
+	t.Helper()
+	replies := append(w.reads(p),
+		p.call(charactersv1connect.CharacterServiceGetCharacterProcedure, &charactersv1.GetCharacterRequest{CampaignId: w.campaign, CharacterId: id}),
+		p.call(charactersv1connect.CharacterServiceListCharactersProcedure, &charactersv1.ListCharactersRequest{CampaignId: w.campaign}),
+		p.call(playv1connect.PlayServiceGetLiveSessionProcedure, &playv1.GetLiveSessionRequest{CampaignId: w.campaign}))
+	for _, r := range replies {
+		for _, f := range w.inspect(p, r, nil) {
+			t.Errorf("%s: %s\n\tanswer: %s", p.name, f, shorten(r.body))
+		}
+	}
 }

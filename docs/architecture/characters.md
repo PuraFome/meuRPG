@@ -189,6 +189,7 @@ It accepts the callers and sheets the save it previews accepts, through the same
 It does not refuse a skill, expertise or tool pick that no list places (`pickKeysOnly`): only the save does.
 The ability method and the portrait are not checked (the save does them; neither changes the numbers).
 The editor reads from the answer `hit_points_from_effects` (what `hp.max` effects add, such as Dwarven Toughness) and `spellcasting` (`cantrips_known`, `spells_known`, `prepared_max` of each casting class), so the browser copies no rule arithmetic.
+A spell a subclass always prepares is marked on the sheet and does not count against `prepared_max`; `prepared_spells_counted` is the count that does.
 
 ## Equipping gear
 

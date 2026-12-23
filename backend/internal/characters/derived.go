@@ -115,6 +115,7 @@ func derivedNumbersToProto(d rules.Derived) *rulesv1.DerivedSheet {
 		NextLevelXp:           i32(d.NextLevelXP),
 		ArmorClass:            i32(d.ArmorClass),
 		ArmorClassDescription: d.ArmorClassDescription,
+		PreparedSpellsCounted: i32(d.PreparedSpellsCounted),
 		ShieldIdle:            d.ShieldIdle,
 		ItemModifiers:         itemModifiersOf(d.ItemModifiers),
 		DailyChoices:          dailyChoicesOf(d.DailyChoices),
@@ -195,7 +196,10 @@ func spellSlotsToProto(slots []int) []*rulesv1.SpellSlots {
 }
 
 func characterSpellToProto(sp rules.CharacterSpell) *rulesv1.CharacterSpell {
-	return &rulesv1.CharacterSpell{Spell: spellToProto(sp.Spell), Prepared: sp.Prepared}
+	return &rulesv1.CharacterSpell{
+		Spell: spellToProto(sp.Spell), Prepared: sp.Prepared,
+		AlwaysPrepared: sp.AlwaysPrepared, AlwaysPreparedSourcePt: sp.AlwaysPreparedSourcePT,
+	}
 }
 
 func resourceToProto(r rules.Resource) *rulesv1.Resource {
