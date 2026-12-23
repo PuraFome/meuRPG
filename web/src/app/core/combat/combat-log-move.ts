@@ -3,11 +3,11 @@ import { metersFixed, metersText } from '../units';
 
 /** The lines of movement: a walk, a jump, a landing and the movement spent by number. */
 
-/** Movement spent by number, in a combat without a map: "gastou 6,0 m de movimento". */
+/** Movement spent by number, in a combat without a map: "gastou 6,0 m de movimento". A crawl spends more than it covers, so
+ * its line is the map's: "anda 1,5 m, gasta 3,0 m de movimento (rastejando)". */
 export function spentText(e: CombatLogEntry): string {
-  // A crawl spends more than it covers: the line says what was spent, and why.
   if (e.moveCrawling && e.spentDft > 0) {
-    return ` gastou ${metersFixed(e.spentDft / 10)} de movimento (rastejando)`;
+    return movedText(e);
   }
   const length = e.distanceDft > 0 ? metersFixed(e.distanceDft / 10) : metersFixed(e.distanceFt);
   return ` gastou ${length} de movimento`;

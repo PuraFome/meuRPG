@@ -343,7 +343,7 @@ describe('the combat log sentences (timeline.md, Rodadas 1 and 2)', () => {
     expect(moved({ landed: true })).toBe(' pousou');
     expect(moved({ distanceDft: 150 }, true)).toBe(' gastou 4,5 m de movimento');
     expect(moved({ distanceDft: 50, spentDft: 100, moveCrawling: true }, true)).toBe(
-      ' gastou 3,0 m de movimento (rastejando)',
+      ' anda 1,5 m, gasta 3,0 m de movimento (rastejando)',
     );
     expect(
       moved(

@@ -85,7 +85,7 @@ test('derrubado sem mapa: rasteja pelo dobro, não salta e o motivo está no con
     await expect(await masterLog(m)).toContainText('Toren saltou 6,0 m');
     await pickRadio(card, 'Andar');
     await card.getByRole('button', { name: 'Gastar movimento' }).click();
-    await expect(await masterLog(m)).toContainText('Toren gastou 3,0 m de movimento (rastejando)');
+    await expect(await masterLog(m)).toContainText('Toren anda 1,5 m, gasta 3,0 m de movimento (rastejando)');
     const toren = (await getEncounterRPC(m, campaignId)).combatants.find((c) => c.label === 'Toren') as unknown as { movementLeftDft?: number };
     expect(toren.movementLeftDft ?? 0).toBe(0);
   } finally {
