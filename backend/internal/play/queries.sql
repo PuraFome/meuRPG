@@ -691,6 +691,13 @@ WHERE e.encounter_id = sqlc.arg(encounter_id) AND e.kind = 'initiative_submitted
 ORDER BY e.seq DESC
 LIMIT 100;
 
+-- name: GetOfferRulesEvent :one
+-- The event of an offer by hand that went past a rule (`rules_passed`), for the attack that answers it.
+SELECT payload FROM session_events
+WHERE encounter_id = $1 AND kind = 'opportunity_offered'
+  AND payload->>'offer_id' = sqlc.arg(offer_id)::TEXT
+  AND payload->'rules_passed' IS NOT NULL;
+
 -- name: ListRecentSessionEvents :many
 -- The session's latest events, newest first (the undo looks for the last action). The drop of a held roll is left out: it
 -- is no action of anybody's, and no walk over these rows may stop on it.
