@@ -12,6 +12,11 @@
   "pending_id": "x",
   "drain_of": "x",
   "key": "x",
+  "order": {
+    "owner": "x",
+    "bonus": true,
+    "commanded": true
+  },
   "d20": 1,
   "modifier": 1,
   "total": 1,
