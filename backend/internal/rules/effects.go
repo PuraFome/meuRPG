@@ -642,7 +642,8 @@ func (x effectCompiler) straySpellAndRangeFields() error {
 // strayExtraDamage refuses the fields of extra_damage and spell_modifier on an effect of another type.
 func (x effectCompiler) strayExtraDamage() error {
 	e := x.e
-	if e.Type != "extra_damage" && (e.Dice != "" || e.DiceSides != 0 || e.Frequency != "" || e.NoCritDoubling) {
+	dice := (e.Dice != "" || e.DiceSides != 0) && e.Type != "spell_modifier" // spell_modifier's are its shape's to check
+	if e.Type != "extra_damage" && (dice || e.Frequency != "" || e.NoCritDoubling) {
 		return x.fail("dice, dice_sides, frequency and no_crit_doubling belong to extra_damage")
 	}
 	if !slices.Contains(damageTypeEffects, e.Type) && e.DamageType != "" {
