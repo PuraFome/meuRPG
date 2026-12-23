@@ -185,8 +185,8 @@ func occupantsFor(cs []playdb.Combatant, mover playdb.Combatant, v combatViewer)
 }
 
 // moveStop is the failed_precondition for a straight move that cannot be made (moving.Stop).
-func moveStop(mv grid.Move, occ grid.OccupantMap, to grid.Space, master bool) error {
-	reason, why, side := moving.Stop(mv, occ, to, master)
+func moveStop(mv grid.Move, occ grid.OccupantMap, to grid.Space, told bool) error {
+	reason, why, side := moving.Stop(mv, occ, to, told)
 	return errEncounter(reason, why, func(b *playv1.EncounterBlocked) { b.SpaceSquares = side })
 }
 
@@ -704,7 +704,7 @@ func (a *moveAttempt) planWalk(p playerPlan) error {
 	}
 	mv := p.terrain.Move(p.origin, a.to, p.seen, p.mover)
 	if mv.Blocked {
-		return moveStop(mv, p.seen, grid.Space{At: a.to, Side: p.mover.Side}, a.v.master)
+		return moveStop(mv, p.seen, grid.Space{At: a.to, Side: p.mover.Side}, a.v.readsRoomRefused())
 	}
 	if missing := moving.Missing(mv, p.mover, p.leftDFt); missing > 0 {
 		return tooFar(missing)
@@ -755,7 +755,7 @@ func (a *moveAttempt) planLongJump(p playerPlan) error {
 	}
 	mv := p.terrain.Jump(p.origin, a.to, p.seen, p.mover)
 	if mv.Blocked {
-		return moveStop(mv, p.seen, grid.Space{At: a.to}, a.v.master)
+		return moveStop(mv, p.seen, grid.Space{At: a.to}, a.v.readsRoomRefused())
 	}
 	if mv.CostDFt > p.leftDFt {
 		return tooFar(mv.CostDFt - p.leftDFt)
