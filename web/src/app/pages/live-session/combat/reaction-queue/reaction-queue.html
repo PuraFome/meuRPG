@@ -322,28 +322,11 @@
         }
       }
     }
-    @for (release of leftOver(); track release.window.id) {
-      <section class="card" [attr.aria-label]="'Ação preparada de ' + release.window.reactorLabel">
-        <h2 class="card__title">Ação preparada</h2>
-        <div class="row">
-          <span class="avatar" aria-hidden="true">{{ release.window.reactorLabel.charAt(0) }}</span>
-          <div class="row__main">
-            <p class="row__name"><b>{{ release.window.reactorLabel }}</b></p>
-            <p class="row__desc">{{ release.picked.readied.actionNamePt }}</p>
-            <app-master-release-step
-              data-testid="master-step"
-              [attr.data-release]="release.window.id"
-              [release]="release"
-              (back)="closeRelease(release)"
-              (closed)="closeRelease(release)"
-            />
-          </div>
-        </div>
-      </section>
-    }
-    @for (note of footNotes(); track $index) {
-      <p class="foot-note"><mat-icon aria-hidden="true">info</mat-icon><span>{{ note }}</span></p>
-    }
+    <app-master-release-cards
+      [cards]="releases.leftOver()"
+      [notes]="releases.footNotes()"
+      (closed)="releases.end($event)"
+    />
     <ng-content />
     <span class="mr-visually-hidden" role="status" aria-live="polite">{{ said() }}</span>
     <div class="mr-live" role="status">
@@ -372,24 +355,14 @@
         @if (row.status) {
           <p class="row__status" [id]="uid + row.window.id + '-why'">{{ row.status }}</p>
         }
-        @let release = releases().get(row.window.id);
-        @if (release) {
-          <p class="row__status row__status--wait" [id]="uid + row.window.id + '-wait'" data-testid="readied-wait">
-            <mat-icon class="row__pin" aria-hidden="true">hourglass_top</mat-icon>
-            {{ answeringText(row.window.reactorLabel) }}
-          </p>
-        } @else if (row.readied) {
-          @let wait = aim.waitOf(row, autoLeft()[row.window.id]);
-          <p class="row__status row__status--wait" [id]="uid + row.window.id + '-wait'" data-testid="readied-wait">
-            @if (wait.dice) {
-              <mat-icon class="row__pin" aria-hidden="true">casino</mat-icon>
-            } @else if (wait.onMap) {
-              <mat-icon class="row__pin" aria-hidden="true">location_on</mat-icon>
-            } @else {
-              <mat-icon class="row__pin" aria-hidden="true">hourglass_top</mat-icon>
-            }
-            {{ wait.text }}
-          </p>
+        @let release = releases.of(row.window.id);
+        @if (row.readied) {
+          <app-readied-wait-line
+            class="row__status row__status--wait"
+            [id]="uid + row.window.id + '-wait'"
+            data-testid="readied-wait"
+            [wait]="release ? { text: answeringText(row.window.reactorLabel) } : aim.waitOf(row, autoLeft()[row.window.id])"
+          />
         } @else if (autoLeft()[row.window.id] !== undefined) {
           <p class="row__status">
             {{ row.window.rolling ? rollingText(autoLeft()[row.window.id]) : autoText(autoLeft()[row.window.id]) }}
@@ -423,8 +396,8 @@
             data-testid="master-step"
             [attr.data-release]="row.window.id"
             [release]="release"
-            (back)="closeRelease(release)"
-            (closed)="closeRelease(release)"
+            (back)="releases.end(row.window.id)"
+            (closed)="releases.end(row.window.id)"
           />
         }
         <div class="btns" [class.row__hidden]="!!release">

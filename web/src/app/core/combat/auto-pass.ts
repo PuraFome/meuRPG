@@ -112,6 +112,11 @@ export class MasterAutoPass {
     this.secondsLeft(this.offersClock, (e) => autoPassOffers(e).map((o) => o.id)),
   );
 
+  /** The master's band: what he waits for, with the time left (`masterWaitNote`). */
+  note(e: Encounter, playerName: (characterId: string) => string): string {
+    return masterWaitNote(e, this.windowsLeft(), playerName, undefined, this.ctx.held?.());
+  }
+
   constructor(private readonly ctx: AutoPassContext) {
     inject(DestroyRef).onDestroy(() => clearInterval(this.timer));
     effect(() => {

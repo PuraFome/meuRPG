@@ -1,10 +1,4 @@
-import {
-  computed,
-  type Injector,
-  linkedSignal,
-  runInInjectionContext,
-  signal,
-} from '@angular/core';
+import { computed, type Injector, runInInjectionContext, signal } from '@angular/core';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import {
@@ -59,7 +53,7 @@ export interface MasterReleasePicked {
 
 /** What one step needs of the queue that opened it. */
 export interface MasterReleaseHost {
-  readonly campaignId: string;
+  readonly campaignId: () => string;
   readonly encounter: () => Encounter;
   readonly state: () => CombatState;
   readonly api: CombatClient;
@@ -84,10 +78,7 @@ export interface MasterReleaseHost {
 export class MasterRelease {
   readonly extra = new ExtraDiceState();
   /** The d20 the server said the one attack takes, once it refused the number sent. */
-  private readonly asked = linkedSignal<ReadiedAction, 1 | 2 | null>({
-    source: () => this.picked.readied,
-    computation: () => null,
-  });
+  private readonly asked = signal<1 | 2 | null>(null);
   readonly roll = computed(() => releaseRollOf({ ...this.picked, faces: this.asked() }));
   readonly rays;
   readonly busy = signal(false);
@@ -201,7 +192,7 @@ export class MasterRelease {
         () => host.encounter(),
         'Reação',
         {
-          campaignId: host.campaignId,
+          campaignId: host.campaignId(),
           encounterId: host.encounter().id,
           window,
           answer,
@@ -249,7 +240,7 @@ export class MasterRelease {
     const encounter = host.encounter();
     const combatants = host.state().encounter()?.combatants ?? encounter.combatants;
     const result = new ReleaseResult({
-      campaignId: host.campaignId,
+      campaignId: host.campaignId(),
       encounterId: encounter.id,
       round: encounter.round,
       attackerId: window.reactorId,
