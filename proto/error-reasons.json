@@ -38,7 +38,9 @@
             "ATTUNEMENT_SAME_ITEM",
             "CHARGES_NOT_ENOUGH",
             "ITEM_DESTROYED",
-            "ITEM_NO_CHARGES"
+            "ITEM_NO_CHARGES",
+            "PREPARE_NEEDS_LONG_REST",
+            "PREPARE_IN_COMBAT"
           ],
           "unsent": []
         }

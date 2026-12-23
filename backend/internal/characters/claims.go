@@ -377,17 +377,26 @@ func claimedThroughLink(row charactersdb.Character) bool {
 // requireOutOfCombat refuses a character that is a combatant of the campaign's combat
 // (MR-049), inside tx. Without the play module connected, no character is in one.
 func (s *Service) requireOutOfCombat(ctx context.Context, tx pgx.Tx, campaignID, characterID string) error {
-	if s.creatureHost == nil {
-		return nil
-	}
-	inCombat, err := s.creatureHost.CharacterInCombat(ctx, tx, campaignID, characterID)
+	inCombat, err := s.characterInCombat(ctx, tx, campaignID, characterID)
 	if err != nil {
-		return wrap("find the character in a combat", err)
+		return err
 	}
 	if inCombat {
 		return errBlocked(charactersv1.CharacterBlockedReason_CHARACTER_BLOCKED_REASON_CHARACTER_IN_COMBAT, characterID)
 	}
 	return nil
+}
+
+// characterInCombat says whether the character is a combatant of the campaign's combat that is not ended, inside tx.
+func (s *Service) characterInCombat(ctx context.Context, tx pgx.Tx, campaignID, characterID string) (bool, error) {
+	if s.creatureHost == nil {
+		return false, nil
+	}
+	inCombat, err := s.creatureHost.CharacterInCombat(ctx, tx, campaignID, characterID)
+	if err != nil {
+		return false, wrap("find the character in a combat", err)
+	}
+	return inCombat, nil
 }
 
 // characterAfterWrite is the character a write answers with, read after the commit;

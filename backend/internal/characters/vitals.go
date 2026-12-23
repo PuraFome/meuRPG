@@ -56,6 +56,8 @@ type vitalsMax struct {
 	pactSlots    int
 	hitDice      []rules.HitDice
 	hitDiceTotal int
+	// prepares says a class of the sheet prepares spells: a long rest opens the window to change the list.
+	prepares bool
 	// classLevels are the levels of the character in each class, by class key (the slot
 	// recoveries count one class alone).
 	classLevels map[string]int
@@ -139,6 +141,7 @@ func maxima(content *rules.Content, characterID string, doc []byte, beast *strin
 	}
 	m.hitDieMin = d.HitDieMinimum
 	m.formSeconds = rules.WildShapeSeconds(d)
+	m.prepares = prepares(d)
 	return m, nil
 }
 
@@ -191,6 +194,7 @@ func vitalsToProto(row vitalsRow, m vitalsMax) *playv1.CharacterVitals {
 		ExhaustionLevel:          level,
 		ArmorClassBase:           conv.OrZero(row.ArmorClassBase),
 		AttunementOpen:           conv.OrZero(row.AttunementOpen),
+		PrepareOpen:              conv.OrZero(row.PrepareOpen),
 		ArcaneRecoveryAllowance:  i32(m.recoveryAllowance(rules.ArcaneRecovery)),
 		NaturalRecoveryAllowance: i32(m.recoveryAllowance(rules.NaturalRecovery)),
 		HitPointsMaxBonus:        bonus,

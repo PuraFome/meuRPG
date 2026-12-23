@@ -240,6 +240,7 @@ function characterWithFullSheet(full: FullSheet): Character {
     canRevive: false,
     deathEncounterId: '',
     revivifyBlocked: false,
+    canPrepareSpells: false,
     canLevelUp: false,
     levelUpReason: LevelUpReason.UNSPECIFIED,
     reserved: false,

@@ -425,13 +425,8 @@ func (s *Service) restEveryone(ctx context.Context, tx pgx.Tx, kind string, rows
 		if err != nil {
 			return nil, nil, err
 		}
-		// A short or a long rest opens the window to attune a magic item. The window is not a number of
-		// the vitals: opening it moves no revision and does not make the rest "change" the character.
-		opened := !r.view.GetAttunementOpen()
-		if opened {
-			if err := q.SetAttunementOpen(ctx, charactersdb.SetAttunementOpenParams{CharacterID: r.row.ID, Open: true, Now: s.now()}); err != nil {
-				return nil, nil, wrap("open the window to attune", err)
-			}
+		if err := s.openRestWindows(ctx, q, r, kind == rules.RestLong); err != nil {
+			return nil, nil, err
 		}
 		if err := s.endRestPicks(ctx, q, r, kind == rules.RestLong); err != nil {
 			return nil, nil, err
@@ -443,10 +438,31 @@ func (s *Service) restEveryone(ctx context.Context, tx pgx.Tx, kind string, rows
 			return nil, nil, err
 		}
 		plan.after.AttunementOpen = true
+		plan.after.PrepareOpen = r.view.GetPrepareOpen() || opensPrepare(r, kind == rules.RestLong)
 		before, after = append(before, r.view), append(after, plan.after)
 	}
 	return before, after, nil
 }
+
+// openRestWindows opens what the rest lets the player change: a short or a long rest the window to attune a magic item, a
+// long one the window to prepare spells for a class that prepares. A window is not a number of the vitals: opening it
+// moves no revision and does not make the rest "change" the character.
+func (s *Service) openRestWindows(ctx context.Context, q *charactersdb.Queries, r restRow, long bool) error {
+	if !r.view.GetAttunementOpen() {
+		if err := q.SetAttunementOpen(ctx, charactersdb.SetAttunementOpenParams{CharacterID: r.row.ID, Open: true, Now: s.now()}); err != nil {
+			return wrap("open the window to attune", err)
+		}
+	}
+	if !r.view.GetPrepareOpen() && opensPrepare(r, long) {
+		if err := q.SetPrepareOpen(ctx, charactersdb.SetPrepareOpenParams{CharacterID: r.row.ID, Open: true, Now: s.now()}); err != nil {
+			return wrap("open the window to prepare spells", err)
+		}
+	}
+	return nil
+}
+
+// opensPrepare says the rest opens the window to prepare spells for this character.
+func opensPrepare(r restRow, long bool) bool { return long && r.m.prepares }
 
 // writeRestPlan stores one character's vitals after the rest and puts the revision on
 // plan.after.

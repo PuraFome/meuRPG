@@ -245,7 +245,7 @@ func TestPreparingWhoMayAskAndWhen(t *testing.T) {
 		t.Error("the master may prepare with no rest")
 	}
 	tb.host.inCombat = true
-	got, err := tb.set(tb.master, cur, with(tb.list(), spBless, spShieldF))
+	_, err = tb.set(tb.master, cur, with(tb.list(), spBless, spShieldF))
 	if err != nil {
 		t.Fatalf("the master in a combat with no rest: %v", err)
 	}
@@ -258,7 +258,8 @@ func TestPreparingWhoMayAskAndWhen(t *testing.T) {
 	}
 	_, err = tb.set(tb.dona, cur, tb.list())
 	wantBlocked(t, "the owner in a combat", err, inCombatNow)
-	if got, err = tb.set(tb.master, cur, tb.list()); err != nil || !tb.open(t, tb.pc.GetId()) {
+	got, err := tb.set(tb.master, cur, tb.list())
+	if err != nil || !tb.open(t, tb.pc.GetId()) {
 		t.Fatalf("the master spends no window of the owner: err %v, open %v", err, tb.open(t, tb.pc.GetId()))
 	}
 	tb.host.inCombat = false

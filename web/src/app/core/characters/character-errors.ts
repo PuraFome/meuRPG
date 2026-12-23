@@ -95,6 +95,9 @@ const BLOCKED_MESSAGES: Partial<Record<CharacterBlockedReason, string>> = {
   charges_not_enough: 'O item não tem tantas cargas.',
   item_destroyed: 'O item foi destruído.',
   item_no_charges: 'O item não tem cargas.',
+  prepare_needs_long_rest:
+    'Descanse antes de preparar: cada descanso longo abre uma troca das magias preparadas.',
+  prepare_in_combat: 'Não dá para trocar as magias preparadas durante um combate.',
 };
 
 export function characterBlockedMessage(
@@ -239,6 +242,8 @@ const BLOCKED_FROM_GEN: Partial<Record<GenCharacterBlockedReason, CharacterBlock
   [GenCharacterBlockedReason.CHARGES_NOT_ENOUGH]: 'charges_not_enough',
   [GenCharacterBlockedReason.ITEM_DESTROYED]: 'item_destroyed',
   [GenCharacterBlockedReason.ITEM_NO_CHARGES]: 'item_no_charges',
+  [GenCharacterBlockedReason.PREPARE_NEEDS_LONG_REST]: 'prepare_needs_long_rest',
+  [GenCharacterBlockedReason.PREPARE_IN_COMBAT]: 'prepare_in_combat',
 };
 
 /** Maps the wire `CharacterBlockedReason` enum (characters.proto) onto the

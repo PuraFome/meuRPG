@@ -21,6 +21,8 @@ var infusionSites = map[string]string{
 	"Service.previewDerived":         "loads: the records of the character the preview is for",
 	"refuseInfusedBonus":             "loads: both builds carry the records of the save",
 	"Service.attuneIn":               "loads: the records of the locked character",
+	"Service.preparingSheet":         "loads: the records of the locked character, on the build it checks",
+	"judgePrepared":                  "given: preparingSheet passes the build with the records",
 	"Service.newLevelUpTarget":       "loads: the records of the character, kept in the target's build",
 	"levelUpTarget.buildOf":          "loads: the target's records on the planned sheet",
 	"Service.PreviewLevelUp":         "loads: the planned sheet is built with the target's records",
