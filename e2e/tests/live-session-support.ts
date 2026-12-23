@@ -280,3 +280,16 @@ export async function openPlayerMap(page: Page, sessionUrl: string): Promise<voi
   await page.goto(sessionUrl);
   await followMapLink(page);
 }
+
+/** A combat left in setup, in the theatre of the mind: the party and a Bandido, no map or token needed. */
+export async function startTheatreFightRPC(masterPage: Page, campaignId: string): Promise<void> {
+  const res = await callRPC(masterPage, 'meurpg.play.v1.CombatService/StartEncounter', {
+    campaignId,
+    idempotencyKey: crypto.randomUUID(),
+    name: 'Emboscada na estrada',
+    participants: [],
+    monsters: [{ creatureKey: 'monster:bandit', count: 1 }],
+    mode: 'ENCOUNTER_MODE_THEATRE',
+  });
+  expect(res.ok(), await res.text()).toBeTruthy();
+}

@@ -51,6 +51,7 @@ import {
   EncounterStatus,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { combatant, encounter } from '../../core/combat/combat-testing';
+import { endPhone, startPhone } from '../campaign-detail/phone-testing';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { XpMode } from '../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import {
@@ -1036,6 +1037,45 @@ describe('LiveSession', () => {
 
     expect(source.endSession).toHaveBeenCalledWith('mirathel', 's4');
     expect(el.querySelector('h1')?.textContent).toContain('Sessão 4 encerrada');
+  });
+
+  it('the confirm of the end follows the combat, from the menu on a phone too (#1626)', async () => {
+    startPhone();
+    try {
+      source.campaign = {
+        name: 'Mirathel',
+        isMaster: true,
+        awaitingApproval: false,
+        diceMode: 1,
+        dicePreference: 1,
+      };
+      const fixture = TestBed.createComponent(LiveSession);
+      const el = await settle(fixture);
+      const page = flat(fixture) as unknown as { combat: CombatState };
+      openSessionMenu(el);
+      await settle(fixture);
+      sessionMenuItem('Encerrar sessão')!.click();
+      await settle(fixture);
+      const said = () => el.querySelector('#confirm-end-text')!.textContent!;
+      expect(said()).not.toContain('combate');
+
+      page.combat.apply(encounter({ id: 'e1', status: EncounterStatus.SETUP, combatants: [] }));
+      await settle(fixture);
+      expect(said()).toContain('O combate que você está montando');
+
+      page.combat.apply(encounter({ id: 'e1', revision: 2, combatants: [] }));
+      await settle(fixture);
+      expect(said()).toContain('Para dar o XP');
+
+      // An ended combat still on the screen says nothing.
+      page.combat.apply(
+        encounter({ id: 'e1', revision: 3, status: EncounterStatus.ENDED, combatants: [] }),
+      );
+      await settle(fixture);
+      expect(said()).not.toContain('combate');
+    } finally {
+      endPhone();
+    }
   });
 
   it('opens the session by itself when the master starts it (the RN-06 poll sees it)', async () => {
