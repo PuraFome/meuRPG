@@ -2224,12 +2224,10 @@ type TableEffect struct {
 	// choose the line. Refused: a name that names nothing the entry has, a name two lines of the
 	// entry share, a line of another entry, and `line` on any other effect type.
 	Line string `protobuf:"bytes,99,opt,name=line,proto3" json:"line,omitempty"`
-	// pseudo_weapon (ranged only) and natural_attack: the long range, beyond `range_ft`, a
-	// multiple of 5, at most 600. A target between the two ranges is attacked with disadvantage
-	// and one beyond it is out of reach, as for a weapon. A natural_attack takes an optional
-	// `range_ft` (5 to 300, in steps of 5) with an optional `long_range_ft`: melee up to its
-	// reach and thrown beyond it, as a dagger is. Refused without `range_ft`, on a melee
-	// pseudo_weapon and on any other effect type.
+	// pseudo_weapon, ranged only: the long range, longer than `range_ft`, a multiple of 5, at
+	// most 600. A target between the two ranges is attacked with disadvantage and one beyond it
+	// is out of reach, as for a weapon. Refused on a melee pseudo_weapon and on any other effect
+	// type (a natural_attack is melee).
 	LongRangeFt   int32 `protobuf:"varint,100,opt,name=long_range_ft,json=longRangeFt,proto3" json:"long_range_ft,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
