@@ -305,3 +305,48 @@ describe('AbilityIncreases', () => {
     el.remove();
   });
 });
+
+describe('the block after "Mudar", and a row that says why', () => {
+  async function render(g: ChoiceGroup, selection: ReadonlyMap<string, IncreasePick>) {
+    const fixture = TestBed.createComponent(AbilityIncreases);
+    fixture.componentRef.setInput('groups', [g]);
+    fixture.componentRef.setInput('selection', selection);
+    await fixture.whenStable();
+    return { fixture, el: fixture.nativeElement as HTMLElement };
+  }
+
+  it('moves the focus to the title of the block it opens', async () => {
+    const { fixture, el } = await render(
+      group({ picked: ['ability:wis'] }),
+      new Map([pick('feature:asi-4', ['ability:wis'])]),
+    );
+    document.body.appendChild(el);
+    try {
+      fixture.componentRef.setInput('active', false);
+      await fixture.whenStable();
+      el.querySelector<HTMLButtonElement>('.done__change')!.click();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(el.querySelector('.block__title'));
+    } finally {
+      el.remove();
+    }
+  });
+
+  it('marks the rows that show a reason, for the layout to give it the full width', async () => {
+    const { el } = await render(
+      group({ abilities: { str: { room: 0, reason: 'Já está em 20.' } } }),
+      new Map(),
+    );
+
+    const rows = Array.from(el.querySelectorAll('.row'));
+    expect(rows.map((r) => r.classList.contains('row--why'))).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
+});

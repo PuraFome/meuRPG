@@ -64,7 +64,9 @@ test(
       const button = p.getByRole('button', { name: 'Criar personagem' });
       await expect(button).toHaveAttribute('aria-disabled', 'true');
       await expect(p.locator('#choices-missing')).toContainText('Habilidades: falta o incremento do nível 4.');
-      await button.click();
+      // The button is aria-disabled, so a person can reach it and press it; Playwright's click would wait for it.
+      await button.focus();
+      await button.press('Enter');
       await expect(block(p, 4).getByRole('heading', { name: 'Incremento no Valor de Habilidade' })).toBeFocused();
 
       await block(p, 4).getByRole('radio', { name: 'Força (incremento)' }).check();
