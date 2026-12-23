@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -113,6 +114,9 @@ func TestAHitRiderRefusalNamesItsField(t *testing.T) {
 		{"an unknown save", `{` + move + `,"save_ability":"luck","ability":"str"}`, ".save_ability", ReasonValue},
 		{"an unknown ability", `{` + move + `,"save_ability":"str","ability":"luck"}`, ".ability", ReasonValue},
 		{"a spell with a save", `{` + move + `,"line":"spell:fireball"}`, ".line", ReasonValue},
+		{"a melee spell attack with a save", `{` + move + `,"line":"spell:contagion"}`, ".line", ReasonValue},
+		{"another melee spell attack with a save", `{` + move + `,"line":"spell:plane-shift"}`, ".line", ReasonValue},
+		{"a ranged spell attack with a save", `{` + move + `,"line":"spell:ray-of-enfeeblement"}`, ".line", ReasonValue},
 		{"a spell with neither", `{` + move + `,"line":"spell:magic-missile"}`, ".line", ReasonValue},
 		{"a line that names nothing", `{` + move + `,"line":"Sem Linha"}`, ".line", ReasonReference},
 		{"a spell that does not exist", `{` + move + `,"line":"spell:nenhuma"}`, ".line", ReasonReference},
@@ -149,6 +153,10 @@ func TestAHitRiderIsOnTheMenuWithItsFields(t *testing.T) {
 	var names []string
 	for _, f := range menu.Types[i].Fields {
 		names = append(names, f.Name)
+	}
+	hint := menu.Types[i].HintPT
+	if !strings.Contains(hint, "1,5 a 18 m") || strings.Contains(hint, " ft") || strings.Contains(hint, "chave") {
+		t.Errorf("hint = %q, want the distance in metres and no instruction for a field the page does not have", hint)
 	}
 	want := []string{"forced_move", "forced_move_ft", "frequency", "save_ability", "ability", "line", "when", "while", "text_pt"}
 	if !slices.Equal(names, want) {
