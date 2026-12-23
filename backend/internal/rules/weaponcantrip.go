@@ -23,6 +23,18 @@ func tierCount(base, per, level int) int {
 	return base
 }
 
+// MaxAttackKeyLen is the longest attack key a request may name and a row may keep.
+const MaxAttackKeyLen = 100
+
+// CantripSpellKey is the spell of an attack line's key: the spell of a cantrip made with a weapon, else the key itself.
+func CantripSpellKey(key string) string { return key }
+
+// HeldSpell is the key and the Portuguese name of the spell of a readied action of the key and name: an action held
+// under a cantrip's line key is its spell, named by names.
+func HeldSpell(key, name string, names func(string) string) (spell, spellName string) {
+	return key, name
+}
+
 // The bounds of the distance from the target to a second creature, in feet, on the feetStep grid.
 const (
 	minSecondWithinFt = 5

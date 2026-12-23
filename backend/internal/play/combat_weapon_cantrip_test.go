@@ -1,6 +1,7 @@
 package play
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -9,6 +10,7 @@ import (
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
 // A table cantrip that is a weapon attack, in a fight: what the turn offers. The name is invented.
@@ -120,7 +122,103 @@ func TestAWeaponAttackCantripIsReadiedAsASpell(t *testing.T) {
 	if o := attackOption(after, longsword); o.GetEnabled() {
 		t.Errorf("after Ready: %v, want the action used", o)
 	}
-	if got := a.concentrationAs(t, a.caio, "Toren"); got != emberKey {
-		t.Errorf("concentration = %q, want the held spell", got)
+	for _, u := range []*user{a.caio, a.master} {
+		toren := byLabel(t, a.get(t, u), "Toren")
+		if toren.GetConcentrationSpell() != emberKey || toren.GetConcentrationSpellNamePt() != "Lâmina de Brasa" {
+			t.Errorf("%s reads the concentration %q (%q), want the held spell", u.id, toren.GetConcentrationSpell(), toren.GetConcentrationSpellNamePt())
+		}
+		if got := toren.GetReadied().GetActionKey(); got != row {
+			t.Errorf("%s reads the readied action %q, want the line: the release names it", u.id, got)
+		}
+	}
+}
+
+// holdBoth has Toren ready the cantrip made with the dagger and Pensantus a Fire Bolt, and leaves the goblin's turn.
+func holdBoth(t *testing.T) (*armed, *playv1.Encounter) {
+	t.Helper()
+	a, e := cantripFight(t)
+	a.mustReady(t, a.caio, a.readySpell(t, e, "Toren", emberKey+"@equipment:dagger", 0, ""))
+	e = a.passTo(t, e, "Pensantus")
+	a.mustReady(t, a.ana, a.readySpell(t, e, "Pensantus", fireBolt, 0, ""))
+	return a, a.passTo(t, e, "Goblin")
+}
+
+// Another player and the table screen read of a held weapon cantrip what they read of a held Fire Bolt.
+func TestAHeldWeaponCantripIsToldToOthersAsAFireBolt(t *testing.T) {
+	t.Parallel()
+	a, e := holdBoth(t)
+	toren, pens := byLabel(t, a.get(t, a.bia), "Toren"), byLabel(t, a.get(t, a.bia), "Pensantus")
+	for name, got := range map[string][2]string{
+		"concentration_spell":         {toren.GetConcentrationSpell(), pens.GetConcentrationSpell()},
+		"concentration_spell_name_pt": {toren.GetConcentrationSpellNamePt(), pens.GetConcentrationSpellNamePt()},
+		"readied":                     {toren.GetReadied().String(), pens.GetReadied().String()},
+	} {
+		if got[0] != got[1] {
+			t.Errorf("Bia reads %s %q of Toren and %q of Pensantus", name, got[0], got[1])
+		}
+	}
+	lines := a.readiedLines(t, a.bia, e, playv1.CombatLogKind_COMBAT_LOG_KIND_ACTION_READIED)
+	if len(lines) != 2 {
+		t.Fatalf("Bia's readied lines = %v, want two", lines)
+	}
+	for _, l := range lines {
+		if l.GetKey() != lines[0].GetKey() || l.GetSpell() != nil || l.GetReadied() != nil || l.GetConcentrationEndedKey() != "" {
+			t.Errorf("Bia's readied line = %v, want the actor alone", l)
+		}
+	}
+	mustNotContain(t, "the table screen", asJSON(t, a.mustGetScreen(t)), "Brasa", emberKey, fireBolt, "Raio de Fogo")
+}
+
+// Damage on the holder: the save's prompt and its line name the cantrip, to the owner and the master.
+func TestTheConcentrationSaveOnAHeldWeaponCantripNamesTheSpell(t *testing.T) {
+	t.Parallel()
+	a, e := holdBoth(t)
+	hit := a.mustAttack(t, a.master, e, "Goblin", sword, "Toren", d20(19))
+	a.h.roller.queue(1)
+	a.mustDamage(t, a.master, e, hit.GetPendingDamage().GetId(), inAppDamage)
+	if _, err := a.settle(t, a.master, e, hit.GetPendingDamage().GetId(), true); err != nil {
+		t.Fatalf("ApplyPendingDamage() error = %v", err)
+	}
+	for _, u := range []*user{a.caio, a.master} {
+		w := a.windowOf(t, u, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE)
+		if got := w.GetConcentrationSave(); got.GetSpellKey() != emberKey || got.GetSpellNamePt() != "Lâmina de Brasa" {
+			t.Errorf("%s's prompt names %q (%q), want the cantrip", u.id, got.GetSpellKey(), got.GetSpellNamePt())
+		}
+	}
+	w := a.windowOf(t, a.caio, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE)
+	if _, err := a.resolveConcentration(t, a.caio, e, w.GetId(), concentrationFace(20)); err != nil {
+		t.Fatalf("ResolveConcentrationSave() error = %v", err)
+	}
+	for _, u := range []*user{a.caio, a.master} {
+		if !strings.Contains(asJSON(t, a.log(t, u, e)), "manteve a concentração em Lâmina de Brasa") {
+			t.Errorf("%s's log does not name the cantrip in the save's line", u.id)
+		}
+	}
+	if text := asJSON(t, a.log(t, a.ana, e)); strings.Contains(text, "concentração") || strings.Contains(text, "Brasa") {
+		t.Errorf("Ana's log tells of the save on the held spell: %s", text)
+	}
+}
+
+// A key longer than a spell's is taken at Ready only when it is a cantrip's line of the combatant.
+func TestAReadiedKeyOverASpellKeysLengthIsRefused(t *testing.T) {
+	t.Parallel()
+	a, e := cantripFight(t)
+	long := emberKey + "@equipment:" + strings.Repeat("a", 100)
+	_, err := a.ready(t, a.caio, a.readySpell(t, e, "Toren", long, 0, ""))
+	wantBlockedBy(t, "a long key that is no line", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_READY_ACTION)
+}
+
+// The keys kept of an attack take the longest a row can have.
+func TestTheAttackKeyColumnsTakeTheLongestRow(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	for _, name := range []string{"pending_damages_key_length", "roll_mode_requests_key_length"} {
+		var def string
+		if err := a.h.pool.QueryRow(t.Context(), `SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = $1`, name).Scan(&def); err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		if !strings.Contains(def, strconv.Itoa(rules.MaxAttackKeyLen)) {
+			t.Errorf("%s = %q, want the limit %d", name, def, rules.MaxAttackKeyLen)
+		}
 	}
 }

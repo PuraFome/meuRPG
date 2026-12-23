@@ -203,3 +203,47 @@ func TestAWeaponCantripWithANegativeModifier(t *testing.T) {
 		}
 	}
 }
+
+func TestCantripSpellKey(t *testing.T) {
+	t.Parallel()
+	for key, want := range map[string]string{
+		"spell:lamina-de-brasa@mesa@equipment:dagger":        emberSpell,
+		"spell:lamina-de-brasa@mesa@equipment:faca@mesa":     emberSpell,
+		"spell:lamina-de-brasa@mesa@pseudo:feature:x@mesa#2": emberSpell,
+		emberSpell:        emberSpell,
+		"spell:fire-bolt": "spell:fire-bolt",
+		"":                "",
+	} {
+		if got := CantripSpellKey(key); got != want {
+			t.Errorf("CantripSpellKey(%q) = %q, want %q", key, got, want)
+		}
+	}
+}
+
+func TestHeldSpell(t *testing.T) {
+	t.Parallel()
+	names := func(key string) string { return "nome de " + key }
+	key, name := HeldSpell(emberSpell+"@equipment:dagger", "Lâmina de Brasa com Adaga", names)
+	if key != emberSpell || name != "nome de "+emberSpell {
+		t.Errorf("a held line = %q, %q", key, name)
+	}
+	if key, name = HeldSpell("spell:fire-bolt", "Raio de Fogo", names); key != "spell:fire-bolt" || name != "Raio de Fogo" {
+		t.Errorf("a held spell = %q, %q, want it as it is", key, name)
+	}
+}
+
+// The longest key a row can have: a table spell's and a table weapon line's, each with the longest slug.
+func TestMaxAttackKeyLenHoldsTheLongestRow(t *testing.T) {
+	t.Parallel()
+	slug := strings.Repeat("a", MaxSlugLength) + tableSuffix
+	set := ""
+	for _, d := range optionSetDefs {
+		if len(d.Name) > len(set) {
+			set = d.Name
+		}
+	}
+	line := PseudoWeaponKey(OptionKeyPrefix+set+":"+slug, maxFeatureEffects)
+	if key := "spell:" + slug + "@" + line; len(key) > MaxAttackKeyLen {
+		t.Errorf("a row key has %d characters, the limit is %d", len(key), MaxAttackKeyLen)
+	}
+}
