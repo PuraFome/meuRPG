@@ -16,7 +16,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
-// placementFor reads what the placement needs in the transaction: the terrain, the
+// spellarea.PlacementFor reads what the placement needs in the transaction: the terrain, the
 // battle point the combat came from, and who stands where in cs.
 func (s *Service) placementFor(ctx context.Context, c *combatTx, cs []playdb.Combatant) (*placement, error) {
 	terrain, err := s.terrainOf(ctx, c.tx, c.session.CampaignID, c.enc)

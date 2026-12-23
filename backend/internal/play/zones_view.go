@@ -5,8 +5,8 @@ import (
 	"slices"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
-	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/spellarea"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -54,11 +54,11 @@ func (z *zone) onlySeen(view *playv1.SpellZone, v combatViewer) bool {
 	if len(kept) == 0 {
 		return false
 	}
-	view.Squares = squaresProto(kept)
+	view.Squares = spellarea.SquaresProto(kept)
 	if !own(z.origin()) {
-		view.Origin = originProto(kept[0]) // a square the viewer reads, so the answer holds nothing of the unseen ones
+		view.Origin = spellarea.OriginProto(kept[0]) // a square the viewer reads, so the answer holds nothing of the unseen ones
 	}
-	view.BurningSquares = squaresProto(slices.DeleteFunc(z.burning(), func(sq grid.Square) bool { return !seen(sq) }))
+	view.BurningSquares = spellarea.SquaresProto(slices.DeleteFunc(z.burning(), func(sq grid.Square) bool { return !seen(sq) }))
 	if z.wall != nil && len(view.BurningSquares) == 0 {
 		view.WallSide = playv1.WallSide_WALL_SIDE_UNSPECIFIED // no side is told before a burning square is in sight
 	}
@@ -105,13 +105,13 @@ func (z *zone) view(owner playdb.Combatant, round int32, names func(string) stri
 	}
 	out := &playv1.SpellZone{
 		Id: z.row.ID, SpellKey: z.row.SpellKey, OwnerCombatantId: owner.ID, OwnerLabel: owner.Label,
-		Shape: shapeProto(shape), SizeFt: clamp32(size, 0, math.MaxInt32),
-		Origin: originProto(z.origin()), Squares: squaresProto(z.squares),
+		Shape: spellarea.ShapeProto(shape), SizeFt: clamp32(size, 0, math.MaxInt32),
+		Origin: spellarea.OriginProto(z.origin()), Squares: spellarea.SquaresProto(z.squares),
 		Concentration: z.row.Concentration, RoundsLeft: z.roundsLeft(round), Movement: z.def.Movement,
 		Visibility: playv1.SpellZoneVisibility_SPELL_ZONE_VISIBILITY_EVERYONE,
 	}
 	if z.wall != nil {
-		out.WallSide, out.BurningSquares = z.wall.Side, squaresProto(z.burning())
+		out.WallSide, out.BurningSquares = z.wall.Side, spellarea.SquaresProto(z.burning())
 	}
 	if names != nil {
 		out.SpellNamePt = names(z.row.SpellKey)
@@ -141,21 +141,4 @@ func (z *zone) addDetails(out *playv1.SpellZone, names func(string) string, mast
 			out.DamageTypeNamePt = names(z.row.DamageType)
 		}
 	}
-}
-
-// shapeProto is the API's name of a grid shape.
-func shapeProto(s grid.Shape) rulesv1.SpellAreaShape {
-	switch s {
-	case grid.ShapeCone:
-		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_CONE
-	case grid.ShapeCube:
-		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_CUBE
-	case grid.ShapeCylinder:
-		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_CYLINDER
-	case grid.ShapeLine:
-		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_LINE
-	case grid.ShapeSphere:
-		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_SPHERE
-	}
-	return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_UNSPECIFIED
 }

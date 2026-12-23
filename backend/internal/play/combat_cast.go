@@ -19,6 +19,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
+	"github.com/PuraFome/meuRPG/backend/internal/play/spellarea"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -527,7 +528,7 @@ func (f *castFlow) placeArea(ctx context.Context) error {
 		f.sp.ZoneLaid = true
 		f.sp = zonedef.WithSize(f.sp, f.slotLevel)
 	}
-	f.placedArea = placementOf(f.sp) != playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED && !isTheatre(f.c.enc)
+	f.placedArea = spellarea.PlacementOf(f.sp) != playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED && !isTheatre(f.c.enc)
 	switch {
 	case f.placedArea:
 		return f.planPlacedArea(ctx)
@@ -555,7 +556,7 @@ func (f *castFlow) planPlacedArea(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if f.sp.ZoneLaid && placementOf(f.sp) == playv1.AreaPlacement_AREA_PLACEMENT_CASTER {
+	if f.sp.ZoneLaid && spellarea.PlacementOf(f.sp) == playv1.AreaPlacement_AREA_PLACEMENT_CASTER {
 		choice = areaChoice{} // centered on the caster: the point only says the cast lays the zone
 	}
 	if f.plan, err = planArea(areaInput{

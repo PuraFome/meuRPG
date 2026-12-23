@@ -10,6 +10,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
+	"github.com/PuraFome/meuRPG/backend/internal/play/spellarea"
 	"github.com/PuraFome/meuRPG/backend/internal/play/spellreason"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -84,8 +85,8 @@ func (s *Service) spellTargetsFor(ctx context.Context, campaignID string, scene 
 func (sc *spellTargetScene) targetsOf(e spellTargetEntry, sp link.Spell) *playv1.SpellTargets {
 	st := &playv1.SpellTargets{
 		SpellKey: e.key, Targets: spellTargetList(sc.terrain, sc.cs, sc.who, sc.v, sp, sc.theatre),
-		Placement: placementFor(sp, sc.theatre), AreaShape: areaShapeProto(sp, sc.theatre), AreaSizeFt: areaSizeFor(sp, sc.theatre),
-		AreaWidthFt: areaWidthFor(sp, sc.theatre), RangeFt: placedRangeFor(sp, sc.theatre),
+		Placement: spellarea.PlacementFor(sp, sc.theatre), AreaShape: spellarea.AreaShapeProto(sp, sc.theatre), AreaSizeFt: spellarea.AreaSizeFor(sp, sc.theatre),
+		AreaWidthFt: spellarea.AreaWidthFor(sp, sc.theatre), RangeFt: spellarea.PlacedRangeFor(sp, sc.theatre),
 		MaxTargets: clamp32(sp.MaxTargetsAt(e.level), 0, maxCombatants), ExtraTargetPerLevel: sp.ExtraTargetPerLevel || sp.Key == magicMissile,
 		TargetsPerLevel: clamp32(sp.TargetPerLevel, 0, maxCombatants),
 	}

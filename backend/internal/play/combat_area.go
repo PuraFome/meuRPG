@@ -9,14 +9,13 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
-	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/spellarea"
 	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
-	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -41,58 +40,6 @@ import (
 //     (SRD, "Targets"); the master's does not. A player's range is the spell's,
 //     measured to the point they asked for; the master's point past it is warned
 //     (SPELL_RANGE).
-
-// placementOf says how a spell's area is set on a grid. A sphere or a cylinder is
-// centered on a point within range, or on the caster when the spell's range is
-// Self; a cone, a line and a cube come out of the caster (range Self) in one of the
-// eight directions. Anything else (a wall far away, a cube at a distance, a spell
-// with a range of sight or Touch) stays on the caster's list: the SRD gives the
-// shape a point of origin the table does not lay out here.
-func placementOf(sp link.Spell) playv1.AreaPlacement {
-	if z, ok := zonedef.OfSpell(sp); ok && laidAsZone(sp, z) { // a cast that lays its area on the map as a zone: laid out as the zone says
-		return z.Placement
-	}
-	shape := grid.Shape(sp.AreaShape)
-	switch shape {
-	case grid.ShapeSphere, grid.ShapeCylinder:
-		switch sp.RangeKind {
-		case rules.RangeSelf:
-			return playv1.AreaPlacement_AREA_PLACEMENT_CASTER
-		case rules.RangeRanged:
-			return playv1.AreaPlacement_AREA_PLACEMENT_POINT
-		}
-	case grid.ShapeCone, grid.ShapeLine, grid.ShapeCube:
-		if sp.RangeKind == rules.RangeSelf {
-			return playv1.AreaPlacement_AREA_PLACEMENT_DIRECTION
-		}
-	}
-	return playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED
-}
-
-// laidAsZone says whether the spell's area is the zone's: a cast that lays it on the map, and always a spell that lays a
-// wall, whose line is not the one the spell's own data give (the turn options must say it is placed on a point).
-func laidAsZone(sp link.Spell, z zonedef.Def) bool { return sp.ZoneLaid || z.Kind == zonedef.Wall }
-
-// areaOf is the grid shape of a spell's area.
-func areaOf(sp link.Spell) grid.Area {
-	if z, ok := zonedef.OfSpell(sp); ok && laidAsZone(sp, z) {
-		a := z.Area()
-		if sp.ZoneSizeFt > 0 {
-			a.SizeFt = sp.ZoneSizeFt
-		}
-		return a
-	}
-	return grid.Area{Shape: grid.Shape(sp.AreaShape), SizeFt: sp.AreaSizeFt, WidthFt: sp.AreaWidthFt}
-}
-
-// placedRangeFt is how far the point of origin may be from the caster: the spell's
-// range for a point, 0 for the rest.
-func placedRangeFt(sp link.Spell) int32 {
-	if placementOf(sp) != playv1.AreaPlacement_AREA_PLACEMENT_POINT {
-		return 0
-	}
-	return clamp32(sp.RangeFt, 0, math.MaxInt32)
-}
 
 // areaChoice is what the caster chose: a point or a direction, neither for a spell
 // centered on the caster.
@@ -170,7 +117,7 @@ func badArea(msg string) error { return connect.NewError(connect.CodeInvalidArgu
 
 // planArea places the area and finds who is inside.
 func planArea(in areaInput) (areaPlan, error) {
-	placement := placementOf(in.sp)
+	placement := spellarea.PlacementOf(in.sp)
 	if placement == playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED {
 		return areaPlan{}, badArea("this spell has no area to place on the map")
 	}
@@ -193,7 +140,7 @@ func planArea(in areaInput) (areaPlan, error) {
 // place sets where the area lands from the caster's choice and returns its squares before walls
 // are taken out: the choice must be the one the spell's placement takes.
 func (p *areaPlan) place(in areaInput, placement playv1.AreaPlacement, from grid.Square) ([]grid.Square, error) {
-	area := areaOf(in.sp)
+	area := spellarea.AreaOf(in.sp)
 	switch placement {
 	case playv1.AreaPlacement_AREA_PLACEMENT_POINT:
 		if in.choice.origin == nil || in.choice.dir != nil {
@@ -226,7 +173,7 @@ func (p *areaPlan) place(in areaInput, placement playv1.AreaPlacement, from grid
 func (p *areaPlan) settleOrigin(in areaInput, from grid.Square) error {
 	// The point must be within the spell's range, measured to the square they
 	// chose, even when a wall hides it (SRD, "Spell Range").
-	if over := int32(grid.RangeFt(from, p.asked)) - placedRangeFt(in.sp); over > 0 { //nolint:gosec // a distance on a grid
+	if over := int32(grid.RangeFt(from, p.asked)) - spellarea.PlacedRangeFt(in.sp); over > 0 { //nolint:gosec // a distance on a grid
 		if !in.v.mayGoPast() {
 			return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH, "the point is beyond the spell's range",
 				func(b *playv1.EncounterBlocked) { b.MissingFt = over })
@@ -294,11 +241,6 @@ func markOnly(cp coverPair, target playdb.Combatant) coverPair {
 // the master's.
 func sideOf(c playdb.Combatant) bool { return c.Kind != kindNPC }
 
-// coverCounts says the spell's saving throw is one cover helps with: a Dexterity
-// save (SRD 5.1, "Cover": +2 or +5 to AC and Dexterity saving throws), and not one of
-// the spells that ignore it (Chama Sagrada).
-func coverCounts(sp link.Spell) bool { return sp.SaveAbility == "dex" && !sp.IgnoresCover }
-
 // previewTarget is a creature of the plan as the preview tells it.
 func previewTarget(t areaTarget, caster playdb.Combatant, origin grid.Square, counts bool, v combatViewer) *playv1.AreaTarget {
 	out := &playv1.AreaTarget{
@@ -315,19 +257,6 @@ func previewTarget(t areaTarget, caster playdb.Combatant, origin grid.Square, co
 		}
 	}
 	return out
-}
-
-// squaresProto lists squares for the API.
-func squaresProto(sq []grid.Square) []*playv1.SpellOrigin {
-	out := make([]*playv1.SpellOrigin, len(sq))
-	for i, s := range sq {
-		out[i] = originProto(s)
-	}
-	return out
-}
-
-func originProto(s grid.Square) *playv1.SpellOrigin {
-	return &playv1.SpellOrigin{Col: clamp32(s.Col, 0, math.MaxInt32), Row: clamp32(s.Row, 0, math.MaxInt32)}
 }
 
 // PreviewSpellArea implements playv1connect.CombatServiceHandler.
@@ -463,13 +392,13 @@ func (s *Service) previewPlan(
 // previewResponse is what the viewer is told of the plan: where it landed and who is inside, leaving
 // out a creature they cannot see.
 func previewResponse(plan areaPlan, sp link.Spell, caster playdb.Combatant, v combatViewer) *playv1.PreviewSpellAreaResponse {
-	counts := coverCounts(sp)
+	counts := spellarea.CoverCounts(sp)
 	out := &playv1.PreviewSpellAreaResponse{
-		Origin: originProto(plan.origin), Squares: squaresProto(plan.squares), CoverCounts: counts,
-		RangeFt: placedRangeFt(sp), Moved: plan.origin != plan.asked,
+		Origin: spellarea.OriginProto(plan.origin), Squares: spellarea.SquaresProto(plan.squares), CoverCounts: counts,
+		RangeFt: spellarea.PlacedRangeFt(sp), Moved: plan.origin != plan.asked,
 	}
 	if w := plan.wall; w != nil {
-		out.BurningSquares, out.LengthFt = squaresProto(w.Burning(plan.origin, plan.squares)), clamp32(w.LengthFt, 0, math.MaxInt32)
+		out.BurningSquares, out.LengthFt = spellarea.SquaresProto(w.Burning(plan.origin, plan.squares)), clamp32(w.LengthFt, 0, math.MaxInt32)
 	}
 	for _, t := range plan.targets {
 		if v.sees(t.who) { // a hidden creature, or one in the dark, is not named or counted
@@ -520,7 +449,7 @@ func (s *Service) areaProto(ctx context.Context, res combatResult, ev actionEven
 		terrain = planOn(v, terrain, known)
 	}
 	var choice areaChoice
-	switch placementOf(sp) {
+	switch spellarea.PlacementOf(sp) {
 	case playv1.AreaPlacement_AREA_PLACEMENT_DIRECTION:
 		d := grid.Direction{Dx: int(ev.Dx), Dy: int(ev.Dy)}
 		choice.dir = &d
@@ -535,7 +464,7 @@ func (s *Service) areaProto(ctx context.Context, res combatResult, ev actionEven
 	if err != nil {
 		return nil, nil //nolint:nilerr // the map changed since: the cast keeps its answer, only without a drawing
 	}
-	return &playv1.SpellArea{Origin: originProto(plan.origin), Squares: squaresProto(plan.squares)}, nil
+	return &playv1.SpellArea{Origin: spellarea.OriginProto(plan.origin), Squares: spellarea.SquaresProto(plan.squares)}, nil
 }
 
 // areaSpellOf is the spell whose area a cast event placed: the caster's spell, or the spell made from the
@@ -576,41 +505,4 @@ func (s *Service) fogKnown(ctx context.Context, campaignID string, enc playdb.En
 		return nil, s.dbError(ctx, "read the terrain the player knows", err)
 	}
 	return known, nil
-}
-
-// placementFor is the placement a combat's mode gives a spell: without a grid the
-// caster lists who the spell touches, whatever its shape.
-func placementFor(sp link.Spell, theatre bool) playv1.AreaPlacement {
-	if theatre {
-		return playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED
-	}
-	return placementOf(sp)
-}
-
-func areaShapeProto(sp link.Spell, theatre bool) rulesv1.SpellAreaShape {
-	if placementFor(sp, theatre) == playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED {
-		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_UNSPECIFIED
-	}
-	return shapeProto(areaOf(sp).Shape)
-}
-
-func areaSizeFor(sp link.Spell, theatre bool) int32 {
-	if placementFor(sp, theatre) == playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED {
-		return 0
-	}
-	return clamp32(areaOf(sp).SizeFt, 0, math.MaxInt32)
-}
-
-func areaWidthFor(sp link.Spell, theatre bool) int32 {
-	if placementFor(sp, theatre) == playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED || areaOf(sp).Shape != grid.ShapeLine {
-		return 0
-	}
-	return clamp32(sp.AreaWidthFt, 0, math.MaxInt32)
-}
-
-func placedRangeFor(sp link.Spell, theatre bool) int32 {
-	if theatre {
-		return 0
-	}
-	return placedRangeFt(sp)
 }

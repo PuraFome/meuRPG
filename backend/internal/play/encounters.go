@@ -16,10 +16,10 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
-	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/names"
+	"github.com/PuraFome/meuRPG/backend/internal/play/encounterview"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/encounter"
@@ -86,6 +86,11 @@ type builderParty struct {
 	// their live creatures (a familiar, summoned animals), which join with their owners. The NPCs
 	// the master adds are not combatants.
 	fighters int
+}
+
+// view is the party as the evaluation reads it.
+func (p builderParty) view() encounterview.Party {
+	return encounterview.Party{Members: p.members, Levels: p.levels, Fighters: p.fighters, MaxCombatants: maxCombatants}
 }
 
 // encounterParty reads the party: the campaign's living player characters (their total level)
@@ -248,58 +253,6 @@ func encounterEntries(c *rules.Content, in []*playv1.MonsterGroup) (entries []en
 	return entries, base, nil
 }
 
-// summaryOf is a creature as a list row shows it (the bestiary's CreatureSummary).
-func summaryOf(e rules.CreatureEntry) *rulesv1.CreatureSummary {
-	return &rulesv1.CreatureSummary{
-		Key: e.Key, Name: e.Name, NamePt: e.NamePT, Size: e.Size, SizePt: e.SizeNamePT,
-		Type: e.Type, TypePt: e.TypeNamePT, Subtype: e.Subtype, ChallengeRating: e.ChallengeRating, Xp: n32(e.XP),
-		CanFly: e.CanFly, CanSwim: e.CanSwim, ArmorClass: n32(e.ArmorClass), HitPoints: n32(e.HitPoints),
-	}
-}
-
-var bandOf = map[encounter.Band]playv1.EncounterBand{
-	encounter.BandLow:      playv1.EncounterBand_ENCOUNTER_BAND_LOW,
-	encounter.BandModerate: playv1.EncounterBand_ENCOUNTER_BAND_MODERATE,
-	encounter.BandHigh:     playv1.EncounterBand_ENCOUNTER_BAND_HIGH,
-	encounter.BandAbove:    playv1.EncounterBand_ENCOUNTER_BAND_ABOVE_HIGH,
-}
-
-// evaluationOf measures the entries against the party and writes the answer. base are the
-// base names saved with the entries, or nil.
-func evaluationOf(c *rules.Content, p builderParty, entries []encounter.Entry, base []string) (*playv1.EncounterEvaluation, error) {
-	ev, err := c.EvaluateEncounter(p.levels, entries)
-	if err != nil {
-		return nil, fmt.Errorf("measure an encounter: %w", err)
-	}
-	out := &playv1.EncounterEvaluation{
-		Party: p.members, Budget: &playv1.XpBudget{Low: n32(ev.Budget.Low), Moderate: n32(ev.Budget.Moderate), High: n32(ev.Budget.High)},
-		TotalXp: n32(ev.TotalXP), CreatureCount: n32(ev.Creatures), Band: bandOf[ev.Band], OverXp: n32(ev.OverXP),
-		MaxCr: ev.MaxCR, LowestLevel: n32(ev.LowestLevel),
-	}
-	aboveCap := false
-	for i, l := range ev.Lines {
-		line := &playv1.EncounterLine{Creature: summaryOf(l.Creature), Count: n32(l.Count), SubtotalXp: n32(l.Subtotal), AboveCap: l.AboveCap}
-		if i < len(base) {
-			line.Name = base[i]
-		}
-		out.Lines = append(out.Lines, line)
-		aboveCap = aboveCap || l.AboveCap
-	}
-	if ev.Band == encounter.BandAbove && len(p.levels) > 0 {
-		out.Warnings = append(out.Warnings, playv1.EncounterWarning_ENCOUNTER_WARNING_ABOVE_HIGH)
-	}
-	if aboveCap {
-		out.Warnings = append(out.Warnings, playv1.EncounterWarning_ENCOUNTER_WARNING_ABOVE_CR_CAP)
-	}
-	if len(p.levels) == 0 {
-		out.Warnings = append(out.Warnings, playv1.EncounterWarning_ENCOUNTER_WARNING_NO_PARTY)
-	}
-	if ev.Creatures+p.fighters > maxCombatants {
-		out.Warnings = append(out.Warnings, playv1.EncounterWarning_ENCOUNTER_WARNING_TOO_MANY)
-	}
-	return out, nil
-}
-
 // EvaluateEncounter implements playv1connect.EncounterServiceHandler.
 func (s *Service) EvaluateEncounter(
 	ctx context.Context,
@@ -321,7 +274,7 @@ func (s *Service) EvaluateEncounter(
 	if err != nil {
 		return nil, err
 	}
-	ev, err := evaluationOf(content, p, entries, nil)
+	ev, err := encounterview.Evaluation(content, p.view(), entries, nil)
 	if err != nil {
 		return nil, s.dbError(ctx, "measure an encounter", err)
 	}
@@ -377,7 +330,7 @@ func (s *Service) GenerateEncounter(
 	for i, l := range ev.Lines {
 		entries[i] = encounter.Entry{Key: l.Creature.Key, Count: l.Count}
 	}
-	out, err := evaluationOf(content, p, entries, nil)
+	out, err := encounterview.Evaluation(content, p.view(), entries, nil)
 	if err != nil {
 		return nil, s.dbError(ctx, "measure an encounter", err)
 	}
@@ -446,7 +399,7 @@ func (s *Service) ListEncounterSwaps(
 	}
 	out := &playv1.ListEncounterSwapsResponse{}
 	for _, e := range swaps {
-		out.Creatures = append(out.Creatures, summaryOf(e))
+		out.Creatures = append(out.Creatures, encounterview.Summary(e))
 	}
 	return connect.NewResponse(out), nil
 }
@@ -539,7 +492,7 @@ func (s *Service) SaveBattleEncounter(
 	if err != nil {
 		return nil, err
 	}
-	ev, err := evaluationOf(content, p, entries, base)
+	ev, err := encounterview.Evaluation(content, p.view(), entries, base)
 	if err != nil {
 		return nil, s.dbError(ctx, "measure an encounter", err)
 	}
@@ -625,7 +578,7 @@ func (s *Service) GetBattleEncounter(
 			unknown = append(unknown, e.Key)
 		}
 	}
-	ev, err := evaluationOf(content, p, known, knownBase)
+	ev, err := encounterview.Evaluation(content, p.view(), known, knownBase)
 	if err != nil {
 		return nil, s.dbError(ctx, "measure an encounter", err)
 	}

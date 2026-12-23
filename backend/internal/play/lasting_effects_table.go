@@ -113,7 +113,7 @@ func (b *turnClockBuilder) add(r int32, who, text string, phase string, save boo
 		p = 1
 	}
 	b.all = append(b.all, clockKeyed{r, i, p, &playv1.TurnClockEntry{
-		Round: r, CombatantId: who, CombatantLabel: b.ev.byID[who].Label, Phase: phaseProto(phase), IsSave: save, EffectId: effect, TextPt: text,
+		Round: r, CombatantId: who, CombatantLabel: b.ev.byID[who].Label, Phase: effecttext.PhaseProto(phase), IsSave: save, EffectId: effect, TextPt: text,
 	}})
 }
 

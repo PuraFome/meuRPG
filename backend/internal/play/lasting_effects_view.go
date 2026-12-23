@@ -324,7 +324,7 @@ func (ev *effectViewer) cardTargets(out *playv1.LastingEffect, g effectGroup, on
 func (ev *effectViewer) cardClock(out *playv1.LastingEffect, f playdb.CombatantState, caster playdb.Combatant, casterSeen bool) {
 	out.DurationKind = effecttext.DurationKindProto(conv.OrZero(f.DurationKind))
 	if e := endsAtOf(f); e.Timed() {
-		end := &playv1.EffectEnd{Round: clamp32(e.Round, 0, 1<<20), CombatantId: e.CombatantID, Phase: phaseProto(e.Phase)}
+		end := &playv1.EffectEnd{Round: clamp32(e.Round, 0, 1<<20), CombatantId: e.CombatantID, Phase: effecttext.PhaseProto(e.Phase)}
 		round := max(ev.d.enc.Round, 1)
 		out.EndsAt, out.RoundsLeft = end, new(clamp32(e.RoundsLeft(int(round)), 0, 1<<20))
 	}
@@ -445,21 +445,11 @@ func (ev *effectViewer) endText(f playdb.CombatantState, caster playdb.Combatant
 }
 
 func (ev *effectViewer) saveProto(ability, phase string, dc *int32, ownCaster bool) *playv1.EffectSave {
-	out := &playv1.EffectSave{Ability: ability, AbilityNamePt: ev.names(ability), Phase: phaseProto(phase)}
+	out := &playv1.EffectSave{Ability: ability, AbilityNamePt: ev.names(ability), Phase: effecttext.PhaseProto(phase)}
 	if ownCaster {
 		out.Dc = dc
 	}
 	return out
-}
-
-func phaseProto(p string) playv1.EffectPhase {
-	switch p {
-	case combat.PhaseStart:
-		return playv1.EffectPhase_EFFECT_PHASE_START
-	case combat.PhaseEnd:
-		return playv1.EffectPhase_EFFECT_PHASE_END
-	}
-	return playv1.EffectPhase_EFFECT_PHASE_UNSPECIFIED
 }
 
 func audienceProto(a string) playv1.EffectAudience {
@@ -469,40 +459,14 @@ func audienceProto(a string) playv1.EffectAudience {
 	return playv1.EffectAudience_EFFECT_AUDIENCE_OWNER
 }
 
-// modifierKindProto maps the kinds of modifier a card shows.
-var modifierKindProto = map[string]playv1.EffectModifierKind{
-	rules.ModifierRollDie:           playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_ROLL_DIE,
-	rules.ModifierACBonus:           playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_AC_BONUS,
-	rules.ModifierSpeedMultiplier:   playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_SPEED_MULTIPLIER,
-	rules.ModifierSaveAdvantage:     playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_SAVE_ADVANTAGE,
-	rules.ModifierExtraAction:       playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_EXTRA_ACTION,
-	rules.ModifierNoMove:            playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_NO_MOVE,
-	rules.ModifierNoAction:          playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_NO_ACTION,
-	rules.ModifierNoReaction:        playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_NO_REACTION,
-	rules.ModifierRollBonus:         playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_ROLL_BONUS,
-	rules.ModifierTempHP:            playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_TEMP_HP,
-	rules.ModifierResistance:        playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_RESISTANCE,
-	rules.ModifierAttackAdvantage:   playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_ATTACK_ADVANTAGE,
-	rules.ModifierSaveDisadvantage:  playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_SAVE_DISADVANTAGE,
-	rules.ModifierCheckDisadvantage: playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_CHECK_DISADVANTAGE,
-	rules.ModifierWeaponHitDamage:   playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_WEAPON_HIT_DAMAGE,
-}
-
-// rollKindProto maps the rolls a modifier touches.
-var rollKindProto = map[string]playv1.EffectRollKind{
-	rules.RollAppliesAttack: playv1.EffectRollKind_EFFECT_ROLL_KIND_ATTACK,
-	rules.RollAppliesSave:   playv1.EffectRollKind_EFFECT_ROLL_KIND_SAVE,
-	rules.RollAppliesCheck:  playv1.EffectRollKind_EFFECT_ROLL_KIND_CHECK,
-}
-
 func modifierProto(m rules.EffectModifier) *playv1.EffectModifier {
 	out := &playv1.EffectModifier{
-		Kind: modifierKindProto[m.Kind], Die: clamp32(m.Die, 0, 100), Sign: clamp32(m.Sign, -1, 1), Value: clamp32(m.Value, -1000, 1000),
+		Kind: effecttext.ModifierKindProto[m.Kind], Die: clamp32(m.Die, 0, 100), Sign: clamp32(m.Sign, -1, 1), Value: clamp32(m.Value, -1000, 1000),
 		Abilities: m.Abilities, AllowedActions: m.Allowed, MaxWeaponAttacks: clamp32(m.MaxWeaponAttacks, 0, 10),
 		ResistanceKind: m.ResistanceKind, DamageTypes: m.DamageTypes,
 	}
 	for _, a := range m.AppliesTo {
-		if k, ok := rollKindProto[a]; ok {
+		if k, ok := effecttext.RollKindProto[a]; ok {
 			out.AppliesTo = append(out.AppliesTo, k)
 		}
 	}
@@ -555,14 +519,6 @@ func spentTagsPT(st playdb.CombatantState) []string {
 	return []string{spentTagPT}
 }
 
-// enhanceNotesPT are what an Aprimorar Habilidade gives besides the advantage, which the app does
-// not count and the master narrates (SRD 5.1, Enhance Ability).
-var enhanceNotesPT = map[string]string{
-	"con": "Resistência do Urso: 2d6 PV temporários, perdidos quando a magia acaba (o mestre concede).",
-	"str": "Força do Touro: a capacidade de carga dobra.",
-	"dex": "Graça do Gato: não sofre dano de queda de até 6 m se não estiver incapacitado.",
-}
-
 // narratedNotesPT are the lines of what the effect gives that the table plays by narration.
 func narratedNotesPT(key string, mods []rules.EffectModifier) []string {
 	if isTableKey(key) {
@@ -574,7 +530,7 @@ func narratedNotesPT(key string, mods []rules.EffectModifier) []string {
 			continue
 		}
 		for _, a := range m.Abilities {
-			if note := enhanceNotesPT[a]; note != "" {
+			if note := effecttext.EnhanceNotesPT[a]; note != "" {
 				out = append(out, note)
 			}
 		}
