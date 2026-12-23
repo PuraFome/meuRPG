@@ -384,9 +384,15 @@ func (s *Service) PreviewSpellArea(
 	return connect.NewResponse(previewResponse(plan, sp, caster, v)), nil
 }
 
-// previewSpell reads the spell of a preview at the slot the caster would use.
+// previewSpell reads the spell of a preview at the slot the caster would use. A caster whose open READIED window holds the
+// spell previews it as declared (also when since unprepared), at the slot it spent at Ready.
 func (s *Service) previewSpell(ctx context.Context, m authz.Membership, msg *playv1.PreviewSpellAreaRequest, caster playdb.Combatant) (link.Spell, error) {
-	opts, err := s.optionsOf(ctx, nil, m.CampaignID, caster)
+	_, row, held, err := heldByWindow(ctx, s.queries, caster.EncounterID, caster.ID, msg.GetSpellKey())
+	if err != nil {
+		return link.Spell{}, s.dbError(ctx, "find the readied spell", err)
+	}
+	held = held && msg.GetGrantedBy() == "" // a preview that names a grant is the grant's, not the held spell's
+	opts, err := s.optionsOf(link.Declaring(ctx, msg.GetSpellKey(), held), nil, m.CampaignID, caster)
 	if err != nil {
 		return link.Spell{}, s.dbError(ctx, "work out the turn options", err)
 	}
@@ -394,9 +400,11 @@ func (s *Service) previewSpell(ctx context.Context, m authz.Membership, msg *pla
 	if err != nil {
 		return link.Spell{}, err
 	}
-	slotLevel, err := s.previewSlotLevel(ctx, msg, caster, cast)
-	if err != nil {
-		return link.Spell{}, err
+	slotLevel := int(row.SlotLevel)
+	if !held {
+		if slotLevel, err = previewSlotLevel(msg, cast); err != nil {
+			return link.Spell{}, err
+		}
 	}
 	sp, err := s.roster.GrantedCombatSpell(ctx, nil, m.CampaignID, caster.CharacterID, msg.GetSpellKey(), msg.GetGrantedBy(), slotLevel, "")
 	if err != nil {
@@ -410,16 +418,8 @@ func (s *Service) previewSpell(ctx context.Context, m authz.Membership, msg *pla
 }
 
 // previewSlotLevel is the level a preview reads the spell at: the slot the request names, which must be a free one of the
-// caster's, else the cast level of the grant, else the spell's own. A caster whose open READIED window holds the spell previews it at the slot it spent at Ready, and the
-// request's slot is not read.
-func (s *Service) previewSlotLevel(ctx context.Context, msg *playv1.PreviewSpellAreaRequest, caster playdb.Combatant, cast castable) (int, error) {
-	_, row, held, err := heldByWindow(ctx, s.queries, caster.EncounterID, caster.ID, msg.GetSpellKey())
-	if err != nil {
-		return 0, s.dbError(ctx, "find the readied spell", err)
-	}
-	if held && msg.GetGrantedBy() == "" { // a preview that names a grant is the grant's, not the held spell's
-		return int(row.SlotLevel), nil
-	}
+// caster's, else the cast level of the grant, else the spell's own.
+func previewSlotLevel(msg *playv1.PreviewSpellAreaRequest, cast castable) (int, error) {
 	slot, err := slotOf(msg.GetSlot(), cast)
 	if err != nil {
 		return 0, err
