@@ -58,6 +58,10 @@ export class ReactionSheets {
   /** The reaction windows whose sheet already opened by itself: it opens once for each, never again after it closed. */
   readonly reactionHandled = new Set<string>();
 
+  /** Another sheet the reopening waited for has closed. */
+  private readonly otherClosed = signal(0);
+  private waitingForOther = false;
+
   /** The readier of the readied window's sheet and what it asks, while it is the one on screen. */
   private releasing: { readonly reactorId: string; readonly asking: ReleaseAsking } | null = null;
 
@@ -70,22 +74,59 @@ export class ReactionSheets {
   ) {}
 
   /** The first window the player answers opens its sheet by itself, once. A held spell's question that comes after its
-   * window's sheet was closed brings the sheet back, once: no other place asks it. Call it from an effect. */
+   * window's sheet was closed brings the sheet back, once and over no other sheet: no other place asks it. Call it from
+   * an effect. */
   openOwn(e: Encounter, own: Combatant): void {
+    this.otherClosed();
     const window = sheetWindow(e);
     if (!window) {
       return;
     }
-    const held = own.heldRollOffer;
-    const spell =
-      isReadiedWindow(window) && held?.kind === HeldRollKind.SPELL_ATTACK ? held.holdId : null;
-    if (!this.reactionHandled.has(window.id) || (spell && !this.reactionHandled.has(spell))) {
-      this.reactionHandled.add(window.id);
-      if (spell) {
-        this.reactionHandled.add(spell);
+    const spell = this.releaseSpellHold(e, own, window);
+    if (this.reactionHandled.has(window.id)) {
+      if (!spell || this.reactionHandled.has(spell) || this.anotherSheetOpen()) {
+        return;
       }
-      untracked(() => this.reaction(window));
     }
+    this.reactionHandled.add(window.id);
+    if (spell) {
+      this.reactionHandled.add(spell);
+    }
+    untracked(() => this.reaction(window));
+  }
+
+  /** The held spell's question of the release the window of the player's own character holds, if one waits. */
+  private releaseSpellHold(e: Encounter, own: Combatant, window: ReactionWindow): string | null {
+    const held = own.heldRollOffer;
+    if (
+      held?.kind !== HeldRollKind.SPELL_ATTACK ||
+      !isReadiedWindow(window) ||
+      window.reactorId !== own.id
+    ) {
+      return null;
+    }
+    const readied = readiedOfWindow(e, window);
+    return new ReleaseAsking(readied, window).owns(held, e) ? held.holdId : null;
+  }
+
+  /** A dialog or a bottom sheet is on screen; `openOwn` runs again once it closes. */
+  private anotherSheetOpen(): boolean {
+    const closed =
+      this.ctx.dialog.openDialogs?.at(-1)?.afterClosed() ??
+      this.ctx.bottomSheet._openedBottomSheetRef?.afterDismissed();
+    if (!closed) {
+      return false;
+    }
+    if (!this.waitingForOther) {
+      this.waitingForOther = true;
+      closed.subscribe({
+        complete: () => {
+          this.waitingForOther = false;
+          this.otherClosed.update((n) => n + 1);
+        },
+      });
+    }
+    return true;
   }
 
   /** "Você foi atingido: usar Escudo?" and the other reactions: opens by itself, and has to be answered. */

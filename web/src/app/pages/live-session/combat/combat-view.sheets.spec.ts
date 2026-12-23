@@ -1023,6 +1023,7 @@ describe('CombatView sheets: the held roll of a readied release', () => {
     expect(m.opened).toHaveLength(1);
     Object.assign(dialog, { openDialogs: [] });
     closed.next();
+    closed.complete();
     await settle(m.fixture, 2);
     expect(m.opened.map((o) => o.component)).toEqual([ReadiedWindowSheet, ReadiedWindowSheet]);
   });
