@@ -556,6 +556,9 @@
   "follow_up_lines": [
     "x"
   ],
+  "made_hold": [
+    "x"
+  ],
   "extra_used": true,
   "spend_cost": 1,
   "spend_name": "x",
