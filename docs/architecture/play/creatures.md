@@ -302,7 +302,10 @@ A failed one lands nothing then, and opens one window on the master's screen alo
 The master's answer lands the kept save through the same code as a target of a cast, with the same d20 and effect dice, and writes `legendary_save_answered`.
 The answer joins the line of its cast in the combat log.
 A window that the answer opens on a creature the caster's player does not see holds nothing either, and its own answer is the master's alone (`hushAnswer`).
-A rider keeps one window for two causes: a second push or fall whose own window would hold makes the open one hold (`holdFrom`), and its answer is then everybody's to read; a window that holds stays so.
+A rider keeps one window for two causes: a second push or fall whose own window would hold makes the open one hold (`holdFrom`), and its answer is then everybody's to read, unless the rider or the mount is hidden; a window that holds stays so.
+The undo of the second cause makes the window hold nothing again.
+The master reads a rider's save as `Encounter.mount_save` alone, never as a window of the list.
+What a dismount window counted of its mount's defeat ends when the mount stands again (`forgetFelled`).
 The save an effect asks for damage is asked once for the damage of one answer.
 A lasting effect that concentration holds lands only if the caster concentrates, at the answer, on that cast.
 Its clock runs from the cast, and an end that has already passed lands nothing of it.
