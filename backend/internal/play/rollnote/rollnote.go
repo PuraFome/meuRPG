@@ -35,6 +35,8 @@ type Note struct {
 	Adv   bool   `json:"adv,omitempty"`
 	// Value is for an effect_bonus: the flat bonus a lasting effect added (Label is the effect's name).
 	Value int `json:"value,omitempty"`
+	// Die is for an effect_bonus that is a die: what DieText writes of it, in the place of Value.
+	Die string `json:"die,omitempty"`
 	// Hidden says the roller may not read the source behind the note: the master hides it (RN-10). It is stored with the note,
 	// so every read of the roll follows the rule: only the master reads what the source is (Proto). The Inspiração's judgement
 	// leaves these sources out as well (notesSources).
@@ -74,7 +76,10 @@ func (n Note) Proto(master bool) *playv1.RollNote {
 	if n.HiddenFromOwner() && !master {
 		kind, label = n.maskedKind(), damagesteps.OtherSource
 	}
-	if n.Kind == EffectBonus {
+	switch {
+	case n.Die != "":
+		label += " " + n.Die
+	case n.Kind == EffectBonus:
 		label = fmt.Sprintf("%s %+d", label, n.Value)
 	}
 	return &playv1.RollNote{Kind: kind, LabelPt: label, Advantage: n.Adv}
@@ -87,6 +92,15 @@ func (n Note) maskedKind() string {
 		return n.Kind
 	}
 	return "other"
+}
+
+// DieText writes a die an effect added to a roll, with its face: "+1d4: 3", "-1d4: 2".
+func DieText(sign, faces, face int) string {
+	op := "+"
+	if sign < 0 {
+		op = "-"
+	}
+	return fmt.Sprintf("%s1d%d: %d", op, faces, face)
 }
 
 // Protos are the notes as the reader gets them.

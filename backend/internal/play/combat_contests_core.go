@@ -198,6 +198,8 @@ type checkInput struct {
 	faces []int
 	// spend is the request's spend_favor: the roller's Inspiration on this check (favor_spend.go).
 	spend bool
+	// extra is the request's extra_die_faces: the typed faces of the dice the effects add.
+	extra []int32
 }
 
 // parseCheckInput reads a request's CheckRollInput: exactly one way, the faces 1 to 20.

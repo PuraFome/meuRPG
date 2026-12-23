@@ -16,6 +16,7 @@ func TestRollNotesFollowTheHidingRule(t *testing.T) {
 	poisoned := Note{Kind: Poisoned, Label: LabelPoisoned}
 	effect := Note{Kind: "effect", Label: "Efeito ativo", Adv: true}
 	bonus := Note{Kind: EffectBonus, Label: "Marca", Value: 3}
+	die := Note{Kind: EffectBonus, Label: "Marca", Die: DieText(-1, 4, 2)}
 	hide := func(n Note) Note { return n.Judged(true) }
 	show := func(n Note) Note { return n.Judged(false) }
 	cases := []struct {
@@ -33,6 +34,7 @@ func TestRollNotesFollowTheHidingRule(t *testing.T) {
 		{"an advantage with no judgement stored", effect, &playv1.RollNote{Kind: "effect", LabelPt: "Efeito ativo", Advantage: true}, &playv1.RollNote{Kind: "other", LabelPt: damagesteps.OtherSource, Advantage: true}},
 		{"a bonus with no judgement stored", bonus, &playv1.RollNote{Kind: EffectBonus, LabelPt: "Marca +3"}, &playv1.RollNote{Kind: EffectBonus, LabelPt: damagesteps.OtherSource + " +3"}},
 		{"the roller's own Inspiração with no judgement stored", Note{Kind: Favor, Label: LabelFavor, Adv: true}, &playv1.RollNote{Kind: Favor, LabelPt: LabelFavor, Advantage: true}, &playv1.RollNote{Kind: Favor, LabelPt: LabelFavor, Advantage: true}},
+		{"a hidden die", hide(die), &playv1.RollNote{Kind: EffectBonus, LabelPt: "Marca -1d4: 2"}, &playv1.RollNote{Kind: EffectBonus, LabelPt: damagesteps.OtherSource + " -1d4: 2"}},
 		{"a hidden bonus", hide(bonus), &playv1.RollNote{Kind: EffectBonus, LabelPt: "Marca +3"}, &playv1.RollNote{Kind: EffectBonus, LabelPt: damagesteps.OtherSource + " +3"}},
 	}
 	for _, c := range cases {

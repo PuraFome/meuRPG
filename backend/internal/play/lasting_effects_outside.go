@@ -12,6 +12,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/rollnote"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -174,20 +175,30 @@ func (cm checkMode) shownCheck(names func(string) string, master bool) []*playv1
 	return append(out, effectDieSources(cm.Rolled, names, master)...)
 }
 
+// effectNotes are what the effects added to a check, as the notes a roll keeps: each flat bonus and each die with its effect's
+// name, hidden from the player when the master hides the effect.
+func (cm checkMode) effectNotes(names func(string) string) []rollnote.Note {
+	var out []rollnote.Note
+	for _, b := range cm.Bonuses {
+		out = append(out, rollnote.Note{Kind: rollnote.EffectBonus, Label: names(b.Key), Value: b.Value}.Judged(b.Hidden))
+	}
+	for _, d := range cm.Rolled {
+		out = append(out, rollnote.Note{Kind: rollnote.EffectBonus, Label: names(d.Key), Die: rollnote.DieText(d.Sign, d.Faces, d.Face)}.Judged(d.Hidden))
+	}
+	return out
+}
+
 // effectDieSources writes the dice an effect added to a roll as sources ("Bênção +1d4: 3"). What an
 // effect the master hides gives reads "Outra fonte" to a player; the master reads the name.
 func effectDieSources(dd []effectDie, names func(string) string, master bool) []*playv1.AdvantageSource {
 	var out []*playv1.AdvantageSource
 	for _, d := range dd {
-		name, sign := names(d.Key), "+"
-		if d.Sign < 0 {
-			sign = "-"
-		}
+		name := names(d.Key)
 		if d.Hidden && !master {
 			name = "Outra fonte"
 		}
 		out = append(out, &playv1.AdvantageSource{
-			Kind: playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_EFFECT_DIE, TextPt: fmt.Sprintf("%s %s1d%d: %d", name, sign, d.Faces, d.Face),
+			Kind: playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_EFFECT_DIE, TextPt: name + " " + rollnote.DieText(d.Sign, d.Faces, d.Face),
 		})
 	}
 	return out
