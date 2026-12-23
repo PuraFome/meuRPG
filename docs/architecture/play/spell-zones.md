@@ -90,7 +90,7 @@ A creature that starts its turn with its square in the cloud makes a Constitutio
 Creatures occupy one square, so "wholly inside" means the creature's square is in the cloud.
 A creature immune to poison damage or to the poisoned condition is not asked (`immuneToRetching`).
 Nothing else counts: no rule reads the creature's type, because the SRD data has none for this.
-The text a player reads when asked is in `zoneSaveText` (`zones_save.go`).
+The text a player reads when asked is in `apiwords.ZoneSave`.
 
 ## Silence
 
