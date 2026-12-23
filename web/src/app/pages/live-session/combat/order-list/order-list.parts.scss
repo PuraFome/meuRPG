@@ -109,6 +109,11 @@
   color: var(--mr-ink-muted);
 }
 
+// A part with nothing to say takes no gap; a live region stays in the tree.
+.row__open > :empty:not([role]) {
+  display: none;
+}
+
 .row__facts {
   color: var(--mr-ink);
 }
