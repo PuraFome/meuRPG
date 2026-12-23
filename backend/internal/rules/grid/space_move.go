@@ -183,12 +183,18 @@ func (p *pace) whole(st stride) {
 		tr.hit, tr.by = st.Square, StopWall
 		return
 	}
+	met := false
 	for _, sq := range judged {
-		if o, ok := occupantAt(p.occ, sq); ok && !p.m.passes(o) && !p.excused(sq) {
+		o, ok := occupantAt(p.occ, sq)
+		if ok && !p.m.passes(o) && !p.excused(sq) {
 			tr.by = StopOccupied
 		}
+		met = met || ok
 	}
-	tr.occupied, tr.met = charge(p.occ, tr.gains, p.met)
+	tr.met = p.met
+	if met { // what costs is asked only where somebody stands
+		tr.occupied, tr.met = charge(p.occ, tr.gains, p.met)
+	}
 }
 
 // one is whole for a one-square mover, without the lists a bigger space needs.

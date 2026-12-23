@@ -59,10 +59,12 @@ func Options(t grid.Terrain, from grid.Square, mover grid.Mover, sp grid.Speeds,
 	left := mover.Speeds.LeftAt(under)
 	most := MostLeftDFt(*mover.Speeds)
 	out := &playv1.GetMoveOptionsResponse{MovementLeftDft: clamp32(left, 0, math.MaxInt32), Flier: mover.Flier}
-	reach := t.Reach(from, most, occ, mover)
-	reachable := make(map[grid.Square]bool, len(reach))
+	var refused []*playv1.RefusedSquare
+	reach := t.Judged(from, most, occ, mover, func(sq grid.Square, mv grid.Move) {
+		reason := moveRefusalOf(mv, occ, grid.Space{At: sq, Side: mover.Side})
+		refused = append(refused, &playv1.RefusedSquare{Col: clamp32(sq.Col, 0, math.MaxInt32), Row: clamp32(sq.Row, 0, math.MaxInt32), Reason: reason})
+	})
 	for _, r := range reach {
-		reachable[r.Square] = true
 		out.Reachable = append(out.Reachable, &playv1.ReachableSquare{
 			Col: clamp32(r.Square.Col, 0, math.MaxInt32), Row: clamp32(r.Square.Row, 0, math.MaxInt32), CostDft: clamp32(r.CostDFt, 0, math.MaxInt32),
 			ExtraDft: clamp32(r.SurfaceDFt, 0, math.MaxInt32), SurfaceExtra: surfaceExtraOf(r.Surface), SwimExtraDft: clamp32(r.SurfaceDFt-r.ClimbDFt, 0, math.MaxInt32), ClimbExtraDft: clamp32(r.ClimbDFt, 0, math.MaxInt32), CrawlExtraDft: clamp32(r.CrawlDFt, 0, math.MaxInt32), PathDft: clamp32(r.CostDFt-r.SurfaceDFt-r.CrawlDFt, 0, math.MaxInt32),
@@ -72,7 +74,7 @@ func Options(t grid.Terrain, from grid.Square, mover grid.Mover, sp grid.Speeds,
 	if most <= 0 {
 		return out
 	}
-	out.Refused = refusedSquares(t, from, most, reachable, occ, mover)
+	out.Refused = refused
 	return out
 }
 
@@ -85,24 +87,6 @@ func surfaceExtraOf(s grid.Surface) playv1.SurfaceExtra {
 		return playv1.SurfaceExtra_SURFACE_EXTRA_CLIMB
 	}
 	return playv1.SurfaceExtra_SURFACE_EXTRA_UNSPECIFIED
-}
-
-// refusedSquares lists the squares inside the circle of the movement left that are not
-// reachable, and why not. They come in reading order too, like the reachable ones.
-func refusedSquares(t grid.Terrain, from grid.Square, left int, reachable map[grid.Square]bool, occ grid.OccupantMap, mover grid.Mover) []*playv1.RefusedSquare {
-	var refused []*playv1.RefusedSquare
-	radius := left/grid.DFtPerSquare + 1
-	for row := max(from.Row-radius, 0); row <= min(from.Row+radius, t.Grid.Rows-1); row++ {
-		for col := max(from.Col-radius, 0); col <= min(from.Col+radius, t.Grid.Columns-1); col++ {
-			sq := grid.Square{Col: col, Row: row}
-			if sq == from || reachable[sq] || grid.LengthDFt(from, sq) > left {
-				continue
-			}
-			reason := moveRefusalOf(t.Move(from, sq, occ, mover), occ, grid.Space{At: sq, Side: mover.Side})
-			refused = append(refused, &playv1.RefusedSquare{Col: clamp32(col, 0, math.MaxInt32), Row: clamp32(row, 0, math.MaxInt32), Reason: reason})
-		}
-	}
-	return refused
 }
 
 // moveRefusalOf is why a move to the square cannot be made: too costly unless something

@@ -828,6 +828,15 @@ type Reachable struct {
 // the mover may not end in. The list is in reading order (row by row), so it
 // is the same every time.
 func (t Terrain) Reach(from Square, left int, occ Occupants, m Mover) []Reachable {
+	return t.Judged(from, left, occ, m, nil)
+}
+
+// Judged is Reach that also gives refused, when not nil, every other square within left of the start with the move to
+// it as judged here, in the same order, so that nobody judges it again.
+func (t Terrain) Judged(from Square, left int, occ Occupants, m Mover, refused func(Square, Move)) []Reachable {
+	if !t.Surface.painted() {
+		t.Surface = nil // nothing to tally at each step
+	}
 	if left <= 0 || !t.Grid.Valid() || !t.Grid.Contains(from) {
 		return nil
 	}
@@ -843,6 +852,8 @@ func (t Terrain) Reach(from Square, left int, occ Occupants, m Mover) []Reachabl
 			}
 			if mv := t.Move(from, sq, occ, m); !mv.Blocked && mv.CostDFt <= left && mv.OverDFt == 0 {
 				out = append(out, Reachable{Square: sq, CostDFt: mv.CostDFt, SurfaceDFt: mv.SurfaceDFt, Surface: mv.Surface, ClimbDFt: mv.ClimbDFt, CrawlDFt: mv.CrawlDFt, LeftAfterDFt: mv.LeftAfterDFt})
+			} else if refused != nil {
+				refused(sq, mv)
 			}
 		}
 	}
