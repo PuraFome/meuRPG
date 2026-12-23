@@ -20,7 +20,8 @@ import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
         [busy]="busy() || notReady()"
         [appLabel]="appLabel()"
         [sticky]="true"
-        [(typing)]="typing"
+        [typing]="typing()"
+        (typingChange)="type($event)"
         (app)="app.emit()"
       />
     } @else {
@@ -33,7 +34,7 @@ import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
         [confirmLabel]="confirmLabel()"
         [blocked]="blocked()"
         [busy]="busy()"
-        [focusFirst]="canApp()"
+        [focusFirst]="asked"
         (confirmed)="confirmed.emit($event)"
       >
         @if (canApp()) {
@@ -85,4 +86,12 @@ export class CastRays {
   readonly confirmed = output<number[][]>();
 
   protected readonly confirmLabel = computed(() => `Confirmar os ${this.total()} raios`);
+
+  /** The person pressed "Digitar o resultado" here: only then do the rows take the focus as they open. */
+  protected asked = false;
+
+  protected type(typing: boolean): void {
+    this.asked = typing;
+    this.typing.set(typing);
+  }
 }

@@ -284,10 +284,12 @@ export class CastSheet {
   protected readonly rayAppLabel = computed(() =>
     this.ch.metaCost() > 0 ? this.castText() : 'Conjurar e rolar no app',
   );
-  /** Why the typed rays cannot be sent yet: what the cast still needs, or targets whose modes differ with none picked. */
+  /** Why the typed rays cannot be sent yet: what the cast still needs, a mode that waits for its reason or is not the
+   * caster's to pick, or targets whose modes differ with none picked. */
   protected readonly rayBlocked = computed(
     () =>
       this.ch.missing() ||
+      this.md.waiting() ||
       (this.md.mixed() && this.s.picked() === null
         ? 'Com dados físicos, escolha um alvo por vez.'
         : ''),

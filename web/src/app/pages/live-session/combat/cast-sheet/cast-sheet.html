@@ -293,7 +293,9 @@
           />
         }
       }
-      @if (ch.severalRays() && md.ready() && md.canType()) {
+      <!-- The rows stay while the mode waits for its reason: taking them away would drop the typed faces and, back again, take the focus
+           from the reason. -->
+      @if (ch.severalRays() && md.canType() && (md.ready() || !canApp || s.typing())) {
         <app-cast-rays
           [canApp]="canApp"
           [preferApp]="preferApp"

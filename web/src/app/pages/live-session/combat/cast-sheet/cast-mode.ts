@@ -2,7 +2,7 @@ import { computed } from '@angular/core';
 
 import { DiceMode } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
-import { d20Count, modeStatus, orNormal } from '../../../../core/combat/roll-mode';
+import { d20Count, modeStatus, modeWord, orNormal } from '../../../../core/combat/roll-mode';
 import type { FavorSpend } from '../../../../core/play/favor-spend';
 import type { RollField } from '../../../../shared/multi-roll/multi-roll';
 import type { CastChoices, CastHooks } from './cast-choices';
@@ -41,6 +41,17 @@ export class CastMode {
   );
   /** The d20 of the attack may be rolled: the mode is settled. */
   readonly ready = computed(() => this.state() === 'ready');
+  /** What the mode still waits for, in words; empty once it is settled. */
+  readonly waiting = computed(() => {
+    switch (this.state()) {
+      case 'ready':
+        return '';
+      case 'blocked':
+        return `Só o mestre dá ${modeWord(this.chosen())} aqui.`;
+      default:
+        return 'Escreva o motivo antes de confirmar.';
+    }
+  });
   readonly faceCount = computed(() => d20Count(this.chosen()));
   readonly combine = computed(() => (this.chosen() === RollMode.DISADVANTAGE ? 'lower' : 'higher'));
   /** How many d20 each ray takes, and which counts. */
