@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 
 	"connectrpc.com/connect"
 
@@ -93,6 +94,56 @@ func (s *Service) endConcentrationAtZero(ctx context.Context, c *combatTx, targe
 		return err
 	}
 	return insertEvent(ctx, c, eventConditionsSet, &c.actorUserID, nil, ev)
+}
+
+// endedConcentration is a concentration an action ended by incapacitating its caster, with what went with it.
+type endedConcentration struct {
+	Combatant string      `json:"combatant"`
+	Spell     string      `json:"spell"`
+	Dismissed []string    `json:"dismissed,omitempty"`
+	Unseated  []unseat    `json:"unseated,omitempty"`
+	Marks     []markState `json:"marks,omitempty"`
+}
+
+// putConditions is the write of a combatant's conditions wherever one may be added: whoever they incapacitate stops
+// concentrating (loseToIncapacity).
+func (s *Service) putConditions(ctx context.Context, c *combatTx, who *playdb.Combatant, list []string, own *actionEvent) error {
+	if err := setConditions(ctx, c, *who, list); err != nil {
+		return err
+	}
+	who.Conditions = list
+	return s.loseToIncapacity(ctx, c, who, own)
+}
+
+// loseToIncapacity ends the concentration of a combatant whose conditions incapacitate it (SRD 5.1, Concentration).
+// own is the event of an action that says the end itself (the master's conditions). With none, the end has its own
+// line, and an action with an undo keeps in its event what ended, for the undo to put back.
+func (s *Service) loseToIncapacity(ctx context.Context, c *combatTx, who *playdb.Combatant, own *actionEvent) error {
+	if who.ConcentrationSpell == nil || !(combat.Creature{Conditions: who.Conditions}).Incapacitated() {
+		return nil
+	}
+	was := *who
+	who.ConcentrationSpell = nil
+	if own != nil {
+		return s.stopConcentrating(ctx, c, was, own)
+	}
+	ev := actionEvent{Round: c.enc.Round, Secret: was.Hidden, Actor: was.ID}
+	undoable := slices.Contains(undoableKinds, c.kind)
+	if undoable { // the undo walks past the line, as past the one of 0 hit points
+		ev.Reaction = &reactionEvent{Kind: concentrationEnd}
+	}
+	if err := s.stopConcentrating(ctx, c, was, &ev); err != nil {
+		return err
+	}
+	line, err := insertEventID(ctx, c, eventConditionsSet, &c.actorUserID, nil, ev)
+	if err != nil || !undoable {
+		return err
+	}
+	c.endedLines = append(c.endedLines, line)
+	c.endedConcentrations = append(c.endedConcentrations, endedConcentration{
+		Combatant: was.ID, Spell: ev.ConcEnded, Dismissed: ev.Dismissed, Unseated: c.stamped.Unseated, Marks: ev.MarksBefore,
+	})
+	return nil
 }
 
 // concentrationDamageTaken is the damage the save's DC comes from: the whole blow, what temporary hit

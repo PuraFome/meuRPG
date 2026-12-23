@@ -252,6 +252,7 @@ The options' reach hint reads the spell's data (`link.Spell`) for a Self or rang
 Durations are game time, never the wall clock.
 `endSpellsAtRest` is the seam the master's rest calls.
 After damage outside combat, the master's HP correction returns the DC (10 or half the damage) in `AdjustCharacterVitalsResponse.concentration_dc` and `concentration_cast_id`; 0 HP ends the concentration.
+A character that an effect incapacitates outside a combat (`AddCharacterEffect`, or a spell cast there) concentrates no more either (`closeIncapacitated`): the cast closes with its effects and creatures, a long casting fails as `interrupted`, and taking the effect off brings nothing back. A trap outside a combat only records its conditions, so it closes nothing.
 The same correction of a character who is a combatant of the open combat, taken to 0 HP, ends the combatant's concentration with the end a damage to 0 HP has (`stopConcentrating`: the spell's effects and creatures, and the log line); it writes no pending damage and no save, and it is nothing for an undo to take back. The same end follows an NPC the master takes to 0 HP with `AdjustCombatantHitPoints`, and that adjustment's undo gives the concentration back.
 
 **Who sees what (RN-10, RN-20).** The master reads every cast.

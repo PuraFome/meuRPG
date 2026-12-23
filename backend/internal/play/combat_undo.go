@@ -624,7 +624,8 @@ func (s *Service) takeBackCompanions(ctx context.Context, c *combatTx, run *undo
 func (s *Service) takeBackEndedConcentration(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, group string) error {
 	at := slices.IndexFunc(recent, func(e playdb.ListRecentSessionEventsRow) bool { return e.ID == last.ID })
 	for _, older := range recent[at+1:] {
-		if older.Kind == eventReadiedLost { // the readied actions the change ended are written after it (settleChange)
+		// The readied actions the change ended are written after it (settleChange); the lines the action names go already.
+		if older.Kind == eventReadiedLost || slices.Contains(run.alsoUndone, older.ID) {
 			continue
 		}
 		pe, ok := concentrationEndOf(older, group)
@@ -832,6 +833,10 @@ func (s *Service) takeBack(ctx context.Context, c *combatTx, kind string, ev act
 	}
 	u := &undoer{s: s, c: c, cs: cs, holds: ev.Holds, kept: ev.HPKept}
 	if err := u.undoWithTemp(ctx, kind, undo, ev); err != nil {
+		return nil, err
+	}
+	// Last, so that nothing the undo works out again finds them concentrating while still incapacitated.
+	if err := u.endedConcentrationsBack(ctx, ev.EndedConcentrations); err != nil {
 		return nil, err
 	}
 	if err := u.readiedUseBack(ctx, kind, ev); err != nil {

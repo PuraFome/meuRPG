@@ -155,15 +155,10 @@ func (s *Service) endCarriedCasts(ctx context.Context, c *combatTx, cs []playdb.
 // closeLostCast ends a carried cast whose concentration no combatant of its caster kept; holds says one of them holds
 // another spell.
 func (s *Service) closeLostCast(ctx context.Context, c *combatTx, r playdb.SpellCast, holds bool) error {
-	status, reason := castEnded, endConcentration
-	if r.Status == castCasting {
-		status, reason = castFailed, endInterrupted
-	}
 	if holds {
 		r.Concentrating = false // it holds another spell: the creatures are that one's
 	}
-	_, _, _, err := s.closeCast(ctx, c, r, status, reason)
-	return err
+	return s.closeConcentrating(ctx, c, r)
 }
 
 // holdsConcentration says the combatant concentrates on the spell.
@@ -247,11 +242,7 @@ func (s *Service) concentrationAfter(ctx context.Context, tx pgx.Tx, q *playdb.Q
 		if err != nil {
 			return out, false, err
 		}
-		status, reason := castEnded, endConcentration
-		if r.Status == castCasting {
-			status, reason = castFailed, endInterrupted
-		}
-		if _, _, _, err := s.closeCast(ctx, c, r, status, reason); err != nil {
+		if err := s.closeConcentrating(ctx, c, r); err != nil {
 			return out, false, err
 		}
 		out.readers = c.castsReaders

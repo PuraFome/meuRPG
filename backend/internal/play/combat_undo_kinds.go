@@ -1306,6 +1306,29 @@ func (u *undoer) endedConcentrationBack(ctx context.Context, who playdb.Combatan
 	return u.marksBack(ctx, ev.MarksBefore)
 }
 
+// endedConcentrationsBack puts back the concentrations the action ended by incapacitating their casters, never over
+// another spell one of them concentrates on since.
+func (u *undoer) endedConcentrationsBack(ctx context.Context, ended []endedConcentration) error {
+	if len(ended) == 0 {
+		return nil
+	}
+	cs, err := listCombatants(ctx, u.c)
+	if err != nil {
+		return err
+	}
+	for _, e := range ended {
+		who, ok := combatantByID(cs, e.Combatant)
+		if !ok || who.ConcentrationSpell != nil {
+			continue
+		}
+		back := actionEvent{ConcEnded: e.Spell, Dismissed: e.Dismissed, Unseated: e.Unseated, MarksBefore: e.Marks}
+		if err := u.endedConcentrationBack(ctx, who, back); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (u *undoer) wildShapeStarted(ctx context.Context, ev actionEvent) error {
 	return u.s.shapeUndo(ctx, u.c, eventWildShapeStarted, ev, u.find, u.keep)
 }

@@ -417,6 +417,9 @@ Conditions that come from lasting effects are managed there (see [Lasting effect
 The browser keeps a list of the 15 condition names in `core/combat/conditions.ts`; it must match `names_pt.json`.
 
 A concentration spell puts its name in the caster's `concentration_spell`; a second swaps it, and the log says which ended (RN-22).
+A combatant whose conditions incapacitate it (`combat.IncapacitatingConditions`) stops concentrating (`loseToIncapacity`).
+`putConditions` is the write of the master's list, of a spell's or a creature's condition and of a trap's; the effects' refresh (`refreshOne`) asks the same check after its own write.
+The master's list says the end on its own event (`conc_ended`); every other road writes its own conditions line, hidden for a hidden combatant (see [Undo](undo.md) for what comes back).
 When damage is applied to someone concentrating, the response and log carry `concentration_dc` (`combat.ConcentrationDC` of the whole blow, what temporary HP absorbed included), only for the master and the target's player.
 A spell is one source of damage however many types it deals: the reminder comes once per target and cast, on the damage that settles the cast's last pending damage for that target in any way (applied, or discarded: the DC then comes with the discard, from what landed before it, and there is none when nothing landed), with the DC from the sum of the cast's damage on the target (`pending_damages.taken`, set when damage lands and cleared by the undo).
 The save itself is `ResolveConcentrationSave` (see [Reactions](reactions.md)).

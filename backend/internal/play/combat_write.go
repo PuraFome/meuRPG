@@ -254,6 +254,9 @@ type combatTx struct {
 	endedLines    []string
 	followUps     []effectRef
 	followUpLines []string
+	// endedConcentrations are the concentrations the change ended by incapacitating their casters, kept in its
+	// event with the effects (loseToIncapacity).
+	endedConcentrations []endedConcentration
 	// tempCleared are the temporary hit points the ended effects took off, kept in the event
 	// with the ended effects.
 	tempCleared []tempCleared
@@ -719,11 +722,11 @@ func (r *changeRun) record(ctx context.Context, c *combatTx, w combatWrite, payl
 // them back (RN-22).
 func withEndedEffects(c *combatTx, payload any) any {
 	ev, ok := payload.(actionEvent)
-	if !ok || len(c.endedEffects) == 0 || !slices.Contains(undoableKinds, c.kind) {
+	if !ok || len(c.endedEffects)+len(c.endedConcentrations) == 0 || !slices.Contains(undoableKinds, c.kind) {
 		return payload
 	}
 	ev.Restore, ev.EndedLines, ev.FollowUps, ev.FollowUpLines = c.endedEffects, c.endedLines, c.followUps, c.followUpLines
-	ev.TempCleared = c.tempCleared
+	ev.TempCleared, ev.EndedConcentrations = c.tempCleared, c.endedConcentrations
 	return ev
 }
 

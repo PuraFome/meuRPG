@@ -329,6 +329,9 @@ var speedZero = []string{
 	conditionGrappled, conditionRestrained, conditionParalyzed, conditionPetrified, conditionStunned, conditionUnconscious,
 }
 
+// IncapacitatingConditions are the keys of the conditions that make a creature incapacitated.
+func IncapacitatingConditions() []string { return slices.Clone(incapacitating) }
+
 // Incapacitated says the creature cannot take actions or reactions.
 func (c Creature) Incapacitated() bool {
 	return slices.ContainsFunc(incapacitating, c.Has)

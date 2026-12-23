@@ -59,7 +59,7 @@ func couldReactTo(r, mover playdb.Combatant, v *combatViewer, draggedID string) 
 
 // cannotReact says a combatant carries a condition that takes its reaction away.
 func cannotReact(r playdb.Combatant) bool {
-	return slices.ContainsFunc(r.Conditions, func(k string) bool { return slices.Contains(incapacitatedKeys, k) })
+	return slices.ContainsFunc(r.Conditions, func(k string) bool { return slices.Contains(incapacitating, k) })
 }
 
 // reactorCandidate turns a foe into a candidate. A player's warning (not exact)

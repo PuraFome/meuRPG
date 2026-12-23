@@ -357,12 +357,11 @@ func giveTrapConditions(ctx context.Context, c *combatTx, cc *trapCaughtEvent, w
 	if slices.Equal(merged, who.Conditions) {
 		return nil
 	}
-	if err := c.q.SetCombatantConditions(ctx, playdb.SetCombatantConditionsParams{ID: who.ID, Conditions: merged}); err != nil {
-		return fmt.Errorf("give the trap's conditions: %w", err)
-	}
 	cc.CondSet, cc.CondBefore = true, who.Conditions
 	wasProne := slices.Contains(who.Conditions, condProne)
-	who.Conditions = merged
+	if err := c.svc.putConditions(ctx, c, who, merged, nil); err != nil {
+		return err
+	}
 	if !wasProne && slices.Contains(merged, condProne) { // a rider knocked prone owes a save (combat_mount_save.go)
 		return c.svc.riderProne(ctx, c, who.ID)
 	}

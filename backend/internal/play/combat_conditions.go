@@ -148,8 +148,8 @@ func (s *Service) markConditions(ctx context.Context, c *combatTx, target *playd
 	if slices.Equal(conditions, target.Conditions) {
 		return false, nil
 	}
-	if err := c.q.SetCombatantConditions(ctx, playdb.SetCombatantConditionsParams{ID: target.ID, Conditions: conditions}); err != nil {
-		return false, fmt.Errorf("set the conditions: %w", err)
+	if err := s.putConditions(ctx, c, target, conditions, ev); err != nil {
+		return false, err
 	}
 	ev.CondSet, ev.Conditions, ev.CondBefore = true, conditions, condBefore
 	// A rage ends when the barbarian is knocked unconscious (SRD 5.1); a condition

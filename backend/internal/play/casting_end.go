@@ -16,6 +16,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/lingering"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
 // Finishing, interrupting and ending the casts outside a combat (casting.go), and what
@@ -73,6 +74,38 @@ func (s *Service) closeCast(ctx context.Context, c *combatTx, r playdb.SpellCast
 // one applies while the durations overlap).
 func (s *Service) takeBackCast(ctx context.Context, c *combatTx, r playdb.SpellCast) ([]*playv1.CharacterVitals, error) {
 	return s.takeBackMaxHP(ctx, c, r)
+}
+
+// closeConcentrating ends a cast its caster concentrates on no more: a casting that takes time fails.
+func (s *Service) closeConcentrating(ctx context.Context, c *combatTx, r playdb.SpellCast) error {
+	status, reason := castEnded, endConcentration
+	if r.Status == castCasting {
+		status, reason = castFailed, endInterrupted
+	}
+	_, _, _, err := s.closeCast(ctx, c, r, status, reason)
+	return err
+}
+
+// closeIncapacitated ends, outside a combat, what a character concentrates on when the conditions it is given
+// incapacitate it (SRD 5.1, Concentration). keep is the cast that gives them ("" for none).
+func (s *Service) closeIncapacitated(ctx context.Context, c *combatTx, characterID string, conditions []string, keep string) error {
+	if !(combat.Creature{Conditions: conditions}).Incapacitated() {
+		return nil
+	}
+	live, err := c.q.ListLiveSpellCastsOfCaster(ctx, characterID)
+	if err != nil {
+		return fmt.Errorf("list the caster's casts: %w", err)
+	}
+	for _, r := range live {
+		if r.ID == keep || !r.Concentrating || r.CarriedEncounterID != nil {
+			continue
+		}
+		if err := s.closeConcentrating(ctx, c, r); err != nil {
+			return err
+		}
+		c.castToldOf(r)
+	}
+	return nil
 }
 
 // dismissConcentrationCreatures sends away the creatures that lasted only while the

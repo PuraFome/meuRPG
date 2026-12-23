@@ -546,6 +546,9 @@ type actionEvent struct {
 	// log still says the effects ended and the lines do not stop the undo chain.
 	Restore    []playdb.CombatantState `json:"restore,omitempty"`
 	EndedLines []string                `json:"ended_lines,omitempty"`
+	// EndedConcentrations are those the action ended by incapacitating their casters (loseToIncapacity): its
+	// undo puts them back.
+	EndedConcentrations []endedConcentration `json:"ended_concentrations,omitempty"`
 	// FollowUps are the effects the ended ones left behind (Haste's lethargy), and
 	// FollowUpLines the IDs of their "added" lines, written before the action's own event:
 	// its undo, which puts the ended effects back, takes these away, rows and lines.

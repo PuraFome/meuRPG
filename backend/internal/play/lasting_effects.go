@@ -409,7 +409,7 @@ func (s *Service) refreshOne(ctx context.Context, c *combatTx, cs []playdb.Comba
 	if err := s.dropStatesIfIncapacitated(ctx, c, cs[i]); err != nil {
 		return err
 	}
-	if err := s.dropConcentrationIfIncapacitated(ctx, c, cs[i]); err != nil {
+	if err := s.loseToIncapacity(ctx, c, &cs[i], nil); err != nil {
 		return err
 	}
 	if slices.Contains(st.conds, condProne) && !slices.Contains(cb.Conditions, condProne) {
@@ -514,15 +514,6 @@ func (s *Service) refreshMageArmor(ctx context.Context, c *combatTx, cs []playdb
 	}
 	cs[i].MageArmorAc = value
 	return nil
-}
-
-// dropConcentrationIfIncapacitated ends the concentration of a caster that cannot act (SRD,
-// Concentration: incapacitated).
-func (s *Service) dropConcentrationIfIncapacitated(ctx context.Context, c *combatTx, cb playdb.Combatant) error {
-	if cb.ConcentrationSpell == nil || !(combat.Creature{Conditions: cb.Conditions}).Incapacitated() {
-		return nil
-	}
-	return s.loseConcentration(ctx, c, cb)
 }
 
 // casting is the rows of one casting of an effect: they share a group and a source key.

@@ -15,6 +15,7 @@ import (
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
@@ -44,9 +45,7 @@ var reactionSpellLevel = map[string]int32{spellShield: 1, spellCounterspell: rea
 // incapacitating are the conditions that take a creature's reactions away (SRD,
 // Incapacitated and what includes it). Blinded does not: a blind creature reacts
 // to what it can still perceive, and the sight of a trigger is checked apart.
-var incapacitating = []string{
-	"condition:incapacitated", "condition:paralyzed", "condition:petrified", "condition:stunned", "condition:unconscious",
-}
+var incapacitating = combat.IncapacitatingConditions()
 
 // kit is what a combatant can react with.
 type kit struct {

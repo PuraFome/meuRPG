@@ -406,10 +406,11 @@ func (s *Service) giveCondition(ctx context.Context, c *combatTx, t playdb.Comba
 
 // setCondition writes a target's conditions and notes the old ones for an undo.
 func (s *Service) setCondition(ctx context.Context, c *combatTx, t playdb.Combatant, conditions []string, h *castHit) error {
-	if err := c.q.SetCombatantConditions(ctx, playdb.SetCombatantConditionsParams{ID: t.ID, Conditions: nonNil(conditions)}); err != nil {
-		return fmt.Errorf("set the conditions: %w", err)
-	}
 	h.CondSet, h.CondBefore = true, t.Conditions
+	who := t
+	if err := s.putConditions(ctx, c, &who, conditions, nil); err != nil {
+		return err
+	}
 	return s.endFormIfAsleep(ctx, c, t, conditions) // a druid put to sleep is itself again (SRD)
 }
 
