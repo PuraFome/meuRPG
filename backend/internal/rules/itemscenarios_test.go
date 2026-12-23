@@ -61,7 +61,7 @@ func scnBuild(t *testing.T, s scnSetup, item string) Build {
 		b.FeatureChoices = []string{"feature:fighter-fighting-style-archery"}
 	case "bows":
 		b = standard("class:wizard", 1)
-		b.Weapons = []string{"equipment:longbow", "equipment:shortbow"}
+		b.Weapons = []string{"equipment:longbow", "equipment:shortbow", "equipment:crossbow-light", "equipment:longsword"}
 	default:
 		t.Fatalf("unknown character %q", s.Character)
 	}

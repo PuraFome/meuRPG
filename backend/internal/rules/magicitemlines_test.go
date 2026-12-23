@@ -195,7 +195,8 @@ func TestMagicItemNewRows(t *testing.T) {
 
 func TestMagicItemBracersOfArchery(t *testing.T) {
 	t.Parallel()
-	bows := func(b *Build) { b.Weapons = []string{longbow, shortbow} }
+	const crossbow = "equipment:crossbow-light"
+	bows := func(b *Build) { b.Weapons = []string{longbow, shortbow, crossbow, sword} }
 	plain, with := worn(t, bows), worn(t, bows, "item:bracers-of-archery")
 	for _, key := range []string{longbow, shortbow} {
 		p, q := weaponLine(t, plain, key), weaponLine(t, with, key)
@@ -207,6 +208,14 @@ func TestMagicItemBracersOfArchery(t *testing.T) {
 		}
 		if got := q.DamageDice.Bonus - p.DamageDice.Bonus; got != 2 {
 			t.Errorf("%s: damage %q (plain %q), want +2", key, q.Damage, p.Damage)
+		}
+	}
+	// No other weapon changes: not another ranged one, not a melee one.
+	for _, key := range []string{crossbow, sword} {
+		p, q := weaponLine(t, plain, key), weaponLine(t, with, key)
+		if p.Proficient != q.Proficient || p.AttackBonus != q.AttackBonus || p.Damage != q.Damage {
+			t.Errorf("%s: proficient %v, attack %d, damage %q with the bracers, want %v, %d, %q", key,
+				q.Proficient, q.AttackBonus, q.Damage, p.Proficient, p.AttackBonus, p.Damage)
 		}
 	}
 }
