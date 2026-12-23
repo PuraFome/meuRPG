@@ -187,8 +187,9 @@ func wantTypedDie(t *testing.T, g *optionTable, e *playv1.Encounter, id, typ str
 	if len(parts) != 2 || die.GetDamageTypeKey() != want || die.GetLabelPt() != emberFeature || die.GetDiceCount() != 1 || die.GetDiceSides() != 8 {
 		t.Fatalf("offered parts = %v, want the ray's dice and a 1d8 of %s named %s", parts, want, emberFeature)
 	}
+	// The die's field is its own: the base dice are typed by their damage type or by their key.
 	base := func(dieSum int32) func(*playv1.RollDamageRequest) {
-		return typedParts(&playv1.TypedPart{PartKey: parts[0].GetKey(), Sum: 7}, &playv1.TypedPart{PartKey: die.GetKey(), Sum: dieSum})
+		return typedParts(&playv1.TypedPart{DamageType: fireType, Sum: 7}, &playv1.TypedPart{PartKey: die.GetKey(), Sum: dieSum})
 	}
 	if _, err := g.damage(t, g.ana, e, id, base(9)); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("a typed 9 on a d8 = %v, want invalid_argument", err)
