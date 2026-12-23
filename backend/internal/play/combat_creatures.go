@@ -179,7 +179,7 @@ func (s *Service) familiarAttack(ctx context.Context, tx pgx.Tx, campaignID stri
 			PerAction: sheet.AttacksPerAction, Turn: turnOfAttacks(*warlock, sheet.AttacksReplaced), Cantrip: hasLast && last.Spell,
 		}
 	}
-	return command.Familiar(familiar.ReactionUsed, turn), warlock, nil
+	return command.Familiar(familiar.ReactionUsed, familiar.EffectNoReaction, turn), warlock, nil
 }
 
 // groupRoll is the initiative a group of creatures rolled once (RN-18): the

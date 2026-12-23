@@ -571,7 +571,8 @@ func (s *Service) summonStanding(d rules.Derived, spellKey string, ritualSpell b
 // creatureDerived is the stat block of a creature as the combat reads it: the
 // SRD creature's numbers, and what the spell lets it attack with. A creature
 // that may not attack (a familiar) has no attacks and no Attack action; one that
-// attacks only with its reaction keeps its attacks for the opportunity attack.
+// attacks as a reaction (the Pact of the Chain's) keeps its attacks listed, which
+// play enables when its warlock can give one up.
 // No creature casts a spell here.
 func creatureDerived(content *rules.Content, key, attack string) (rules.Derived, bool) {
 	return creatureDerivedFrom(content, key, attack, nil)

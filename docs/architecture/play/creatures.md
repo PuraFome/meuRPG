@@ -203,7 +203,7 @@ The creature resolves wherever an SRD one does, so `GiveCreature`, the list, the
 - **Turn and economy.** The creature has its own turn and economy, computed from `MonsterDerived`: attacks (each action with an attack bonus, the first damage part), Dash and the standard actions, without "Cast a spell".
   The familiar does not attack (no attacks nor the Attack action, even for the master: `CREATURE_CANNOT_ATTACK`); the Pact of the Chain's attacks only as one its warlock gives up (below); those of Animate Dead and Conjure Animals attack like any creature.
 - **The Pact of the Chain's familiar (SRD 5.1).** `RollAttack` with `as_reaction` is accepted only when `familiarAttack` says so, and the master is held to it.
-  The decision is `command.Familiar` (`play/command`): the familiar's reaction is free (`REACTION_USED`), its warlock is on turn (`FAMILIAR_NOT_OWNER_TURN`), and the warlock can act and has the action free or an attack of the Attack action left (`FAMILIAR_NO_ATTACK_LEFT`).
+  The decision is `command.Familiar` (`play/command`): the familiar's reaction is free and no effect takes it away (`REACTION_USED`), its warlock is on turn (`FAMILIAR_NOT_OWNER_TURN`), and the warlock can act and has the action free or an attack of the Attack action left (`FAMILIAR_NO_ATTACK_LEFT`).
   A familiar that cannot act itself is refused like any creature, and the warlock's waiting question or offer holds the attack as it holds the warlock's own.
   It spends the familiar's reaction and, on the warlock, what a grapple spends (`spendAttack`): the action, one attack and the mark of the Attack action, which opens no second-weapon attack and lets Flurry of Blows follow.
   The extra action of Haste gives nothing to it; Action Surge does, with the action free again.

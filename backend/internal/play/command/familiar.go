@@ -24,10 +24,10 @@ const allowed = rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_UNSPECIFIED
 
 // Familiar says whether the familiar's warlock may give up an attack to it now: UNSPECIFIED when it may, else why
 // not. The warlock is on turn, able to act, and has the action free or an attack of the Attack action left; the
-// familiar's reaction is free.
-func Familiar(reactionUsed bool, w Warlock) rulesv1.DisabledReasonCode {
+// familiar's reaction is free, and no effect takes its reactions away (noReaction), which answers as a used one.
+func Familiar(reactionUsed, noReaction bool, w Warlock) rulesv1.DisabledReasonCode {
 	switch {
-	case reactionUsed:
+	case reactionUsed, noReaction:
 		return rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_REACTION_USED
 	case !w.OnTurn:
 		return rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_FAMILIAR_NOT_OWNER_TURN

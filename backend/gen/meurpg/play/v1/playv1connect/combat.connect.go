@@ -897,9 +897,11 @@ type CombatServiceClient interface {
 	// options.economy.attacks_left). attack_targets is filled also when the
 	// combatant is off turn, so the app can offer an opportunity attack
 	// (RollAttack, as_reaction) while the reaction is unused. The attacks of the
-	// familiar of the Pact of the Chain are enabled exactly when RollAttack
-	// accepts them with as_reaction (its warlock can give up an attack), on its
-	// turn or off it, else their reason says why not.
+	// familiar of the Pact of the Chain are enabled, on its turn or off it, when
+	// its warlock can give up an attack and the familiar may react, else their
+	// reason says why not. RollAttack with as_reaction may still refuse an
+	// enabled one while the combat waits (a reaction window, a question for the
+	// master, or for a player an opportunity attack offer).
 	//
 	// A player never gets a hidden combatant among the targets, nor anyone's
 	// armor class.
@@ -983,8 +985,9 @@ type CombatServiceClient interface {
 	//     cantrip such as Chama Sagrada), the attacker is the target of a weapon
 	//     attack (a spell attack may take its caster), or
 	//     as_reaction is set for an attack that is not melee or on the
-	//     attacker's own turn (the familiar of the Pact of the Chain may, in a
-	//     turn it shares with its warlock).
+	//     attacker's own turn (neither is asked of the familiar of the Pact of
+	//     the Chain, whose attack may be ranged and may come in a turn it shares
+	//     with its warlock).
 	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN
 	//     (the attacker is not on turn; not for as_reaction), ACTION_USED,
 	//     BONUS_ACTION_USED, ATTACKS_USED or REACTION_USED (as_reaction), these four
@@ -994,6 +997,15 @@ type CombatServiceClient interface {
 	//     With opportunity_offer_id, also REACTION_PENDING while another attack
 	//     on the offer waits, for a reaction window or for its roller's answer
 	//     about a die.
+	//     CREATURE_CANNOT_ATTACK for a creature that may not attack, and for the
+	//     familiar of the Pact of the Chain in any attack but the one its warlock
+	//     gives up (as_reaction, with no offer). That one is refused, to the
+	//     master too, with FAMILIAR_NOT_OWNER_TURN (the warlock is not on turn),
+	//     FAMILIAR_NO_ATTACK_LEFT (the warlock cannot act, or has no attack of
+	//     the Attack action to give up), REACTION_USED (the familiar's reaction
+	//     is used, or an effect takes it away), as any creature that cannot act,
+	//     and while the combat waits for a question or a reaction window; for a
+	//     player, also while an opportunity attack offer on the warlock waits.
 	RollAttack(context.Context, *connect.Request[v1.RollAttackRequest]) (*connect.Response[v1.RollAttackResponse], error)
 	// RollDamage is the second step of an attack that hit: it rolls the damage
 	// of the pending damage with the attack's dice (a critical hit follows the
@@ -3279,9 +3291,11 @@ type CombatServiceHandler interface {
 	// options.economy.attacks_left). attack_targets is filled also when the
 	// combatant is off turn, so the app can offer an opportunity attack
 	// (RollAttack, as_reaction) while the reaction is unused. The attacks of the
-	// familiar of the Pact of the Chain are enabled exactly when RollAttack
-	// accepts them with as_reaction (its warlock can give up an attack), on its
-	// turn or off it, else their reason says why not.
+	// familiar of the Pact of the Chain are enabled, on its turn or off it, when
+	// its warlock can give up an attack and the familiar may react, else their
+	// reason says why not. RollAttack with as_reaction may still refuse an
+	// enabled one while the combat waits (a reaction window, a question for the
+	// master, or for a player an opportunity attack offer).
 	//
 	// A player never gets a hidden combatant among the targets, nor anyone's
 	// armor class.
@@ -3365,8 +3379,9 @@ type CombatServiceHandler interface {
 	//     cantrip such as Chama Sagrada), the attacker is the target of a weapon
 	//     attack (a spell attack may take its caster), or
 	//     as_reaction is set for an attack that is not melee or on the
-	//     attacker's own turn (the familiar of the Pact of the Chain may, in a
-	//     turn it shares with its warlock).
+	//     attacker's own turn (neither is asked of the familiar of the Pact of
+	//     the Chain, whose attack may be ranged and may come in a turn it shares
+	//     with its warlock).
 	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN
 	//     (the attacker is not on turn; not for as_reaction), ACTION_USED,
 	//     BONUS_ACTION_USED, ATTACKS_USED or REACTION_USED (as_reaction), these four
@@ -3376,6 +3391,15 @@ type CombatServiceHandler interface {
 	//     With opportunity_offer_id, also REACTION_PENDING while another attack
 	//     on the offer waits, for a reaction window or for its roller's answer
 	//     about a die.
+	//     CREATURE_CANNOT_ATTACK for a creature that may not attack, and for the
+	//     familiar of the Pact of the Chain in any attack but the one its warlock
+	//     gives up (as_reaction, with no offer). That one is refused, to the
+	//     master too, with FAMILIAR_NOT_OWNER_TURN (the warlock is not on turn),
+	//     FAMILIAR_NO_ATTACK_LEFT (the warlock cannot act, or has no attack of
+	//     the Attack action to give up), REACTION_USED (the familiar's reaction
+	//     is used, or an effect takes it away), as any creature that cannot act,
+	//     and while the combat waits for a question or a reaction window; for a
+	//     player, also while an opportunity attack offer on the warlock waits.
 	RollAttack(context.Context, *connect.Request[v1.RollAttackRequest]) (*connect.Response[v1.RollAttackResponse], error)
 	// RollDamage is the second step of an attack that hit: it rolls the damage
 	// of the pending damage with the attack's dice (a critical hit follows the

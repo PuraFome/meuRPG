@@ -233,6 +233,7 @@ func (s *Service) workOutOptions(ctx context.Context, m authz.Membership, d *enc
 			return nil, none, s.dbError(ctx, "check the familiar's attack", err)
 		}
 		command.Offer(opts, attack)
+		s.explainEffectReason(d, who, v, &rulesv1.TurnOptions{Attacks: opts.Attacks}, attack, s.namesFor(ctx, m.CampaignID))
 	}
 	return opts, code, nil
 }

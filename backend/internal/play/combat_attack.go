@@ -433,7 +433,7 @@ func (f *attackFlow) checkTiming(ctx context.Context) error {
 }
 
 // takeFromWarlock checks the familiar's attack against familiarAttack and against what holds its warlock's own
-// attack: a question for the master or an offer that waits. No one goes past it, the master included.
+// attack: a question for the master or a reaction window, and for a player an offer that waits (mustNotWait).
 func (f *attackFlow) takeFromWarlock(ctx context.Context) error {
 	if err := notEnded(f.c.enc); err != nil {
 		return err

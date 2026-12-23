@@ -1293,8 +1293,8 @@ func TestMR037_TheChainFamiliarAttacksOnlyWithItsReaction(t *testing.T) {
 	if standardOption(opts, "standard:attack") != nil || len(opts.GetOptions().GetAttacks()) == 0 {
 		t.Fatalf("options = %v, want its attacks and no Attack action", opts.GetOptions())
 	}
-	if sting := opts.GetOptions().GetAttacks()[0]; sting.GetEnabled() || sting.GetReason().GetCode() != rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_REACTION_USED {
-		t.Errorf("the imp's attack = %v, want disabled, its reaction used", sting)
+	if sting := opts.GetOptions().GetAttacks()[0]; sting.GetEnabled() || sting.GetReason().GetCode() != rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_FAMILIAR_NOT_OWNER_TURN {
+		t.Errorf("the imp's attack = %v, want disabled, not its warlock's turn", sting)
 	}
 	_, err = a.attackAs(t, a.bia, e, "Fagulha", key, "Goblin", d20(15), false)
 	wantBlockedBy(t, "RollAttack on its own turn", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CREATURE_CANNOT_ATTACK)

@@ -29,22 +29,24 @@ func TestFamiliar(t *testing.T) {
 	cases := []struct {
 		name     string
 		reaction bool
+		taken    bool // an effect takes the familiar\'s reactions away
 		w        Warlock
 		want     rulesv1.DisabledReasonCode
 	}{
-		{"action free", false, ready(1, turnOf(false, 0)), yes},
-		{"an attack of two left", false, ready(2, turnOf(true, 1)), yes},
-		{"the familiar's reaction is used", true, ready(1, turnOf(false, 0)), spent},
-		{"not in the combat", false, Warlock{}, offTurn},
-		{"off turn", false, Warlock{Able: true, PerAction: 1}, offTurn},
-		{"unable to act", false, unable, noAttack},
-		{"the one attack made", false, ready(1, turnOf(true, 1)), noAttack},
-		{"both attacks made", false, ready(2, turnOf(true, 2)), noAttack},
-		{"the action went to something else", false, ready(2, turnOf(true, 0)), noAttack},
-		{"the action went to a cantrip with beams", false, cantrip, noAttack},
+		{"action free", false, false, ready(1, turnOf(false, 0)), yes},
+		{"an attack of two left", false, false, ready(2, turnOf(true, 1)), yes},
+		{"the familiar's reaction is used", true, false, ready(1, turnOf(false, 0)), spent},
+		{"an effect takes its reactions away", false, true, ready(1, turnOf(false, 0)), spent},
+		{"not in the combat", false, false, Warlock{}, offTurn},
+		{"off turn", false, false, Warlock{Able: true, PerAction: 1}, offTurn},
+		{"unable to act", false, false, unable, noAttack},
+		{"the one attack made", false, false, ready(1, turnOf(true, 1)), noAttack},
+		{"both attacks made", false, false, ready(2, turnOf(true, 2)), noAttack},
+		{"the action went to something else", false, false, ready(2, turnOf(true, 0)), noAttack},
+		{"the action went to a cantrip with beams", false, false, cantrip, noAttack},
 	}
 	for _, c := range cases {
-		if got := Familiar(c.reaction, c.w); got != c.want {
+		if got := Familiar(c.reaction, c.taken, c.w); got != c.want {
 			t.Errorf("%s: Familiar() = %v, want %v", c.name, got, c.want)
 		}
 	}

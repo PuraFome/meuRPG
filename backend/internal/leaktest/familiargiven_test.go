@@ -5,8 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"google.golang.org/protobuf/proto"
-
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -14,8 +12,9 @@ import (
 )
 
 // The familiar of a warlock with the Pact of the Chain attacks as one attack its warlock gives up, and its log line
-// names the warlock (attack_given_up_by). Ana plays the warlock, Caio does not. A reader who sees the familiar and
-// not the warlock reads the line with no word that anything was given up.
+// names the warlock (attack_given_up_by) to who sees them: here the master, Ana, who plays the warlock, and Caio,
+// who does not. The table screen's line names nobody who gave up the attack. No call hides a player's combatant, so
+// the line of a hidden warlock is tested in play.
 
 const warlockName = "Morwenna"
 
@@ -139,46 +138,18 @@ func (g *givenUp) tvLines() []string {
 	return slices.DeleteFunc(screen.GetStage().GetCombat().GetLog(), func(line string) bool { return !strings.Contains(line, "Fagulha") })
 }
 
-func TestAHiddenWarlockIsNotNamedByTheFamiliarsAttackLine(t *testing.T) {
+func TestTheFamiliarsAttackLineNamesTheWarlockInSight(t *testing.T) {
 	t.Parallel()
 	g := newGivenUp(t)
 	g.attack()
 	w := g.w
-	shown := map[*person]*playv1.CombatLogEntry{w.master: g.line(w.master), w.ana: g.line(w.ana), w.caio: g.line(w.caio)}
-	for p, line := range shown {
-		if line.GetAttackGivenUpBy() != warlockName {
-			t.Errorf("%s reads given up by %q, want the warlock, who they see", p.name, line.GetAttackGivenUpBy())
+	for _, p := range []*person{w.master, w.ana, w.caio} {
+		if got := g.line(p).GetAttackGivenUpBy(); got != warlockName {
+			t.Errorf("%s reads given up by %q, want the warlock, who they see", p.name, got)
 		}
 	}
 	tv := g.tvLines()
 	if len(tv) == 0 || strings.Contains(strings.Join(tv, "|"), warlockName) {
 		t.Errorf("the table screen reads %q, want the familiar's line without the warlock's name", tv)
-	}
-
-	g.hide(g.warlock, true)
-	for _, p := range []*person{w.master, w.ana} {
-		if got := g.line(p).GetAttackGivenUpBy(); got != warlockName {
-			t.Errorf("%s reads given up by %q with the warlock hidden, want it still", p.name, got)
-		}
-	}
-	want := proto.CloneOf(shown[w.caio])
-	want.AttackGivenUpBy = ""
-	if got := g.line(w.caio); !proto.Equal(got, want) {
-		t.Errorf("the other player reads with the warlock hidden %v, want the line with nothing given up %v", got, want)
-	}
-	if got := g.tvLines(); !slices.Equal(got, tv) {
-		t.Errorf("the table screen reads %q with the warlock hidden, want %q", got, tv)
-	}
-}
-
-// A warlock hidden when the familiar attacked is not named later, once shown, to who did not see them then.
-func TestAWarlockHiddenAtTheAttackIsNeverNamedToAnotherPlayer(t *testing.T) {
-	t.Parallel()
-	g := newGivenUp(t)
-	g.hide(g.warlock, true)
-	g.attack()
-	g.hide(g.warlock, false)
-	if got := g.line(g.w.caio).GetAttackGivenUpBy(); got != "" {
-		t.Errorf("the other player reads given up by %q, want nothing", got)
 	}
 }

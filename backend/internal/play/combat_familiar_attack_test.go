@@ -2,9 +2,12 @@ package play
 
 import (
 	"slices"
+	"strings"
+	"sync"
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -24,6 +27,7 @@ type chainSetup struct {
 	weapons []string
 	warlock [2]int32
 	theatre bool
+	joint   bool // the warlock and the familiar share a turn
 }
 
 // loneWarlock has one attack in the Attack action, and stands next to the goblin.
@@ -60,10 +64,14 @@ func newChainTable(t *testing.T, s chainSetup) *chainTable {
 		})
 	})
 	a.mustCastSummon(t, a.bia, a.bri, findFamiliar, nil, 0, []string{"monster:imp"}, "Fagulha")
+	faces := map[string]int32{"Brisa": 20, "Toren": 12, "Fagulha": 2}
+	if s.joint { // with Dexterity +2 and +3, both total 17
+		faces["Brisa"], faces["Fagulha"] = 15, 14
+	}
 	p := plan{
 		npcs:     []*playv1.Participant{{CharacterId: a.goblin.GetId()}},
 		npcRolls: []int{3},
-		players:  map[string]int32{"Brisa": 20, "Toren": 12, "Fagulha": 2},
+		players:  faces,
 		reveal:   []string{"Goblin"},
 		theatre:  s.theatre,
 	}
@@ -71,7 +79,9 @@ func newChainTable(t *testing.T, s chainSetup) *chainTable {
 		p.at = map[string][2]int32{"Toren": {3, 3}, "Goblin": {4, 3}, "Brisa": s.warlock, "Fagulha": {5, 3}}
 	}
 	c := &chainTable{armed: a, e: a.start(t, p)}
-	c.e = a.passTo(t, c.e, "Brisa")
+	if !s.joint { // the joint turn is the first one
+		c.e = a.passTo(t, c.e, "Brisa")
+	}
 	c.key = a.mustOptions(t, a.bia, c.e, "Fagulha").GetOptions().GetAttacks()[0].GetAttack().GetKey()
 	return c
 }
@@ -167,7 +177,9 @@ func TestPactFamiliarTakesTheWarlocksAttackAction(t *testing.T) {
 
 func TestPactFamiliarTakesOneOfTwoAttacks(t *testing.T) {
 	t.Parallel()
-	c := newChainTable(t, twoAttackWarlock())
+	s := twoAttackWarlock()
+	s.weapons = []string{dagger, battleaxe} // one light weapon alone: no second-weapon attack after her dagger
+	c := newChainTable(t, s)
 	c.mustFamiliar(t, 1)
 	c.wantSpent(t, "after the familiar's attack", spent{action: true, attacks: 1, reaction: true, logged: 1})
 	_, err := c.familiar(t, c.bia, 1)
@@ -334,6 +346,236 @@ func TestPactFamiliarAttackOpensNoSecondWeaponAttack(t *testing.T) {
 		wantCode(t, "a weapon attack of the warlock, "+key, err, connect.CodeFailedPrecondition)
 	}
 	c.wantSpent(t, "after the refusals", spent{action: true, attacks: 1, reaction: true, logged: 1})
+}
+
+// The warlock's own light attack opens the second-weapon attack, alone or after the familiar's.
+func TestPactFamiliarLeavesTheSecondWeaponAttackToTheWarlocksOwn(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		setup    chainSetup
+		familiar bool
+	}{"her one attack": {setup: loneWarlock()}, "her other attack, after the familiar's": {setup: twoAttackWarlock(), familiar: true}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := newChainTable(t, tc.setup)
+			if tc.familiar {
+				c.mustFamiliar(t, 1)
+			}
+			if _, err := c.warlockAttacks(t); err != nil {
+				t.Fatalf("the warlock's attack error = %v", err)
+			}
+			if _, err := c.attack(t, c.bia, c.e, "Brisa", "equipment:handaxe", "Goblin", d20(1)); err != nil {
+				t.Errorf("the second-weapon attack error = %v", err)
+			}
+			if !byLabel(t, c.get(t, c.master), "Brisa").GetBonusActionUsed() {
+				t.Error("the second-weapon attack must spend the bonus action")
+			}
+		})
+	}
+}
+
+// An effect that takes the familiar's reactions away takes its attack, the master's call included.
+func TestPactFamiliarWithoutReactionsDoesNotAttack(t *testing.T) {
+	t.Parallel()
+	c := newChainTable(t, loneWarlock())
+	c.execSQL(t, `UPDATE combatants SET effect_no_reaction = TRUE WHERE id = $1`, c.id(t, "Fagulha"))
+	o := c.mustOptions(t, c.bia, c.e, "Fagulha").GetOptions().GetAttacks()[0]
+	if o.GetEnabled() || o.GetReason().GetCode() != rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_REACTION_USED {
+		t.Errorf("the familiar's attack = %v %v, want disabled, REACTION_USED", o.GetEnabled(), o.GetReason())
+	}
+	for who, u := range map[string]*user{"its player": c.bia, "the master": c.master} {
+		_, err := c.familiar(t, u, 15)
+		wantBlockedBy(t, "the familiar's attack, by "+who, err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_USED)
+	}
+	c.wantSpent(t, "after the refusals", spent{})
+}
+
+// A paralyzed familiar's attack keeps the sentences of the effect, on its warlock's turn.
+func TestPactFamiliarThatCannotActSaysWhy(t *testing.T) {
+	t.Parallel()
+	c := newChainTable(t, loneWarlock())
+	if _, err := c.conditions(t, c.master, c.e, "Fagulha", []string{"condition:paralyzed"}, true, false); err != nil {
+		t.Fatalf("SetCombatantConditions() error = %v", err)
+	}
+	for who, u := range map[string]*user{"its player": c.bia, "the master": c.master} {
+		r := c.mustOptions(t, u, c.e, "Fagulha").GetOptions().GetAttacks()[0].GetReason()
+		if r.GetCode() != rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_INCAPACITATED || r.GetTextPt() == "" || (r.GetTextMasterPt() != "") != (u == c.master) {
+			t.Errorf("%s reads the reason %v, want INCAPACITATED with its sentences", who, r)
+		}
+	}
+}
+
+func TestPactFamiliarAttacksInATurnSharedWithItsWarlock(t *testing.T) {
+	t.Parallel()
+	s := loneWarlock()
+	s.joint = true
+	c := newChainTable(t, s)
+	if got := group(c.e); !strings.Contains(got, "Brisa") || !strings.Contains(got, "Fagulha") {
+		t.Fatalf("on turn = %q, want Brisa and Fagulha together", got)
+	}
+	c.mustFamiliar(t, 1)
+	c.wantSpent(t, "after the familiar's attack", spent{action: true, attacks: 1, reaction: true, logged: 1})
+}
+
+func TestPactFamiliarIsRefusedOnceItsWarlocksPartEnded(t *testing.T) {
+	t.Parallel()
+	s := loneWarlock()
+	s.joint = true
+	c := newChainTable(t, s)
+	c.e = c.mustEndPart(t, c.bia, c.e, "Brisa")
+	_, err := c.familiar(t, c.bia, 15)
+	wantBlockedBy(t, "the familiar's attack after the warlock's part", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_FAMILIAR_NOT_OWNER_TURN)
+	c.wantSpent(t, "after the refusal", spent{})
+}
+
+func TestPactFamiliarAttacksAgainAfterActionSurge(t *testing.T) {
+	t.Parallel()
+	c := newChainTable(t, twoAttackWarlock())
+	for range 2 {
+		if _, err := c.warlockAttacks(t); err != nil {
+			t.Fatalf("the warlock's attack error = %v", err)
+		}
+	}
+	_, err := c.familiar(t, c.bia, 15)
+	wantBlockedBy(t, "the familiar's attack after the Attack action", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_FAMILIAR_NO_ATTACK_LEFT)
+	if _, err := c.feature(t, c.bia, c.e, "Brisa", actionSurgeKey, noTakeRoll); err != nil {
+		t.Fatalf("Action Surge error = %v", err)
+	}
+	c.mustFamiliar(t, 1)
+	if left := c.attacksLeft(t, c.e, "Brisa"); left != 1 {
+		t.Errorf("the warlock's attacks left = %d, want 1", left)
+	}
+}
+
+func TestPactFamiliarIsRefusedWhileItsWarlockCannotAct(t *testing.T) {
+	t.Parallel()
+	for name, stop := range map[string]func(t *testing.T, c *chainTable){
+		"down": func(t *testing.T, c *chainTable) {
+			t.Helper()
+			cur, _, _ := c.hp(t, "Brisa")
+			if _, err := c.adjustHP(t, c.e, "Brisa", damageHP(cur)); err != nil {
+				t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
+			}
+		},
+		"incapacitated": func(t *testing.T, c *chainTable) {
+			t.Helper()
+			if _, err := c.conditions(t, c.master, c.e, "Brisa", []string{"condition:incapacitated"}, true, false); err != nil {
+				t.Fatalf("SetCombatantConditions() error = %v", err)
+			}
+		},
+		"surprised": func(t *testing.T, c *chainTable) {
+			t.Helper()
+			c.execSQL(t, `INSERT INTO combat_surprised (combatant_id, encounter_id, created_at) SELECT id, encounter_id, now() FROM combatants WHERE id = $1`, c.id(t, "Brisa"))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := newChainTable(t, loneWarlock())
+			stop(t, c)
+			_, err := c.familiar(t, c.bia, 15)
+			wantBlockedBy(t, "the familiar's attack with its warlock "+name, err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_FAMILIAR_NO_ATTACK_LEFT)
+			c.wantSpent(t, "after the refusal", spent{})
+		})
+	}
+}
+
+// familiarCall is the request of the imp's attack on the goblin with the key.
+func (c *chainTable) familiarCall(t *testing.T, key string) *playv1.RollAttackRequest {
+	t.Helper()
+	req := &playv1.RollAttackRequest{
+		CampaignId: c.campaignID, EncounterId: c.e.GetId(), AttackerId: c.id(t, "Fagulha"), AttackKey: c.key,
+		TargetId: c.id(t, "Goblin"), IdempotencyKey: key, AsReaction: true,
+	}
+	d20(1)(req)
+	return req
+}
+
+func TestPactFamiliarAttackRetriedIsOneAttack(t *testing.T) {
+	t.Parallel()
+	c := newChainTable(t, twoAttackWarlock())
+	req := c.familiarCall(t, newKey())
+	first, err := c.bia.combat.RollAttack(t.Context(), connect.NewRequest(req))
+	if err != nil {
+		t.Fatalf("RollAttack() error = %v", err)
+	}
+	again, err := c.bia.combat.RollAttack(t.Context(), connect.NewRequest(req))
+	if err != nil {
+		t.Fatalf("RollAttack() again error = %v", err)
+	}
+	if !proto.Equal(first.Msg.GetRoll(), again.Msg.GetRoll()) {
+		t.Errorf("the retry = %v, want the first roll %v", again.Msg.GetRoll(), first.Msg.GetRoll())
+	}
+	c.wantSpent(t, "after the retry", spent{action: true, attacks: 1, reaction: true, logged: 1})
+}
+
+func TestPactFamiliarAttacksOnceOfTwoCallsAtOnce(t *testing.T) {
+	t.Parallel()
+	c := newChainTable(t, twoAttackWarlock())
+	reqs := []*playv1.RollAttackRequest{c.familiarCall(t, newKey()), c.familiarCall(t, newKey())}
+	errs := make([]error, len(reqs))
+	var wg sync.WaitGroup
+	for i, req := range reqs {
+		wg.Go(func() { _, errs[i] = c.bia.combat.RollAttack(t.Context(), connect.NewRequest(req)) })
+	}
+	wg.Wait()
+	refused := errs[0]
+	if refused == nil {
+		refused = errs[1]
+	}
+	if (errs[0] == nil) == (errs[1] == nil) {
+		t.Fatalf("errors = %v, want one call accepted and one refused", errs)
+	}
+	wantBlockedBy(t, "the other call", refused, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_USED)
+	c.wantSpent(t, "after both", spent{action: true, attacks: 1, reaction: true, logged: 1})
+}
+
+// lineOf is the one attack line u reads.
+func (c *chainTable) lineOf(t *testing.T, u *user) *playv1.CombatLogEntry {
+	t.Helper()
+	lines := logLinesOf(t, c.armed, u, c.e, playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK)
+	if len(lines) != 1 {
+		t.Fatalf("attack lines = %d, want 1", len(lines))
+	}
+	return lines[0]
+}
+
+// hideWarlock sets the flag in the table: no call hides a player's combatant.
+func (c *chainTable) hideWarlock(t *testing.T, hidden bool) {
+	t.Helper()
+	c.execSQL(t, `UPDATE combatants SET hidden = $1 WHERE id = $2`, hidden, c.id(t, "Brisa"))
+}
+
+// A reader who does not see the warlock reads the familiar's line with nothing given up, and nothing else changed.
+func TestPactFamiliarLineOfAHiddenWarlock(t *testing.T) {
+	t.Parallel()
+	c := newChainTable(t, loneWarlock())
+	c.mustFamiliar(t, 1)
+	want := proto.CloneOf(c.lineOf(t, c.caio))
+	if want.GetAttackGivenUpBy() != "Brisa" {
+		t.Fatalf("another player reads given up by %q, want the warlock, who they see", want.GetAttackGivenUpBy())
+	}
+	want.AttackGivenUpBy = ""
+	c.hideWarlock(t, true)
+	for who, u := range map[string]*user{"the master": c.master, "the warlock's player": c.bia} {
+		if got := c.lineOf(t, u).GetAttackGivenUpBy(); got != "Brisa" {
+			t.Errorf("%s reads given up by %q, want it still", who, got)
+		}
+	}
+	if got := c.lineOf(t, c.caio); !proto.Equal(got, want) {
+		t.Errorf("another player reads %v, want %v", got, want)
+	}
+}
+
+// A warlock hidden when the familiar attacked is not named later, once shown, to who did not see them then.
+func TestPactFamiliarLineOfAWarlockHiddenAtTheAttack(t *testing.T) {
+	t.Parallel()
+	c := newChainTable(t, loneWarlock())
+	c.hideWarlock(t, true)
+	c.mustFamiliar(t, 1)
+	c.hideWarlock(t, false)
+	if got := c.lineOf(t, c.caio).GetAttackGivenUpBy(); got != "" {
+		t.Errorf("another player reads given up by %q, want nothing", got)
+	}
 }
 
 // The familiar's line names its warlock as who gave up the attack, and calls it no opportunity attack.
