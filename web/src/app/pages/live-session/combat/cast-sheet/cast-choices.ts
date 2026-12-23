@@ -4,7 +4,6 @@ import { SpellTargetKind } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 
 import {
   type SlotRow,
-  anyNumberOfCreatures,
   dartsAt,
   dartsStatus,
   pickLimit,
@@ -101,7 +100,6 @@ export class CastChoices {
       this.s.slotLevel(),
       // With Twinned Spell the spell keeps its own number: the server refuses a second target, the master's too.
       !!this.s.data.master && !this.s.chosenMeta().includes(TWINNED_KEY),
-      anyNumberOfCreatures(this.s.details()),
     ),
   );
   readonly dartsTotal = computed(() =>

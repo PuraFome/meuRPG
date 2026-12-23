@@ -12,9 +12,8 @@ import {
   GetCastOptionsResponseSchema,
   OutsideCastStatus,
 } from '../../../../gen/meurpg/play/v1/casting_pb';
-import { SlotChoiceSchema, SpellTargetKind } from '../../../../gen/meurpg/rules/v1/rules_pb';
+import { SlotChoiceSchema } from '../../../../gen/meurpg/rules/v1/rules_pb';
 import { CastingClient } from '../../../core/casting/casting-client';
-import { SpellCatalog } from '../../../core/combat/spell-catalog';
 import {
   FakeCastingClient,
   castingSpell,
@@ -36,17 +35,6 @@ describe('CastOutSheet (MR-048)', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: CastingClient, useValue: api },
-        {
-          provide: SpellCatalog,
-          useValue: {
-            details: (_: string, key: string) =>
-              Promise.resolve(
-                key === 'spell:pass-without-trace'
-                  ? { target: { kind: SpellTargetKind.CREATURES, count: 0 } }
-                  : { target: { kind: SpellTargetKind.AREA, count: 0 } },
-              ),
-          },
-        },
         { provide: MatDialogRef, useValue: { close } },
         {
           provide: MAT_DIALOG_DATA,

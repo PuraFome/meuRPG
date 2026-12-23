@@ -127,6 +127,15 @@ describe('the target step', () => {
     expect(targetRule(st({ maxTargets: 3, targetsPerLevel: 0 }), 'me', 2, 4).max).toBe(3);
   });
 
+  it('asks at least one creature of Passos sem Pegadas alone, even when only the caster is listed', () => {
+    const two = [{ combatantId: 'me' }, { combatantId: 'g' }];
+    const trace = (targets: object[], spellKey = 'spell:pass-without-trace') =>
+      targetRule(st({ spellKey, maxTargets: 0, targets }), 'me', 2, 2);
+    expect(trace(two)).toEqual({ kind: 'multi', max: 10, min: 1 });
+    expect(trace(two.slice(0, 1))).toEqual({ kind: 'multi', max: 10, min: 1 });
+    expect(trace(two, 'spell:spirit-guardians')).toEqual({ kind: 'multi', max: 10, min: 0 });
+  });
+
   it('knows who takes one target, several, an area, only the caster and the darts', () => {
     const self = [{ combatantId: 'me' }];
     expect(targetRule(st({ maxTargets: 1 }), 'me', 1, 1)).toEqual({
@@ -634,29 +643,6 @@ describe('the level a cast scales at', () => {
     expect(targetRule(bless(5), 'me', 3, castLevelOf({ level: 2 }, { castLevel: 3 }, 1)).max).toBe(
       4,
     );
-  });
-});
-
-describe('the targets of a spell for several creatures with no count', () => {
-  const st = (ids: string[]) =>
-    ({
-      spellKey: 'spell:pass-without-trace',
-      maxTargets: 0,
-      targets: ids.map((combatantId) => ({ combatantId })),
-      darts: [],
-    }) as never;
-
-  it('takes 1 to 10, also when only the caster is listed', () => {
-    expect(targetRule(st(['me', 'you']), 'me', 2, 2, true)).toEqual({
-      kind: 'multi',
-      max: 10,
-      min: 1,
-    });
-    expect(targetRule(st(['me']), 'me', 2, 2, true)).toEqual({ kind: 'multi', max: 10, min: 1 });
-  });
-
-  it('leaves an area with no count as it is', () => {
-    expect(targetRule(st(['me', 'you']), 'me', 2, 2, false).min).toBe(0);
   });
 });
 

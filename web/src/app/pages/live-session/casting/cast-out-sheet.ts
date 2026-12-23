@@ -43,7 +43,12 @@ import {
   type OutsideCastRequest,
 } from '../../../core/casting/casting-client';
 import { castingErrorText } from '../../../core/casting/casting-errors';
-import { type SlotRow, castLevelOf, slotRows } from '../../../core/combat/cast-flow';
+import {
+  type SlotRow,
+  castLevelOf,
+  picksCreatures,
+  slotRows,
+} from '../../../core/combat/cast-flow';
 import { ActionKey } from '../../../core/connect/idempotency';
 import { needsAbility } from '../../../core/effects/ability-choice';
 import { needsCondition } from '../../../core/effects/condition-choice';
@@ -53,7 +58,6 @@ import { AbilityPicker } from '../effects/ability-picker/ability-picker';
 import { RollPicker } from '../../../shared/roll-picker/roll-picker';
 import { SlotPicker } from '../../../shared/slot-picker/slot-picker';
 import { OverLimitLine } from '../../../shared/rule-warning/outside-rule-note';
-import { anyCreaturesReader } from './any-creatures';
 import { ChoiceCards } from './choice-cards';
 import { ConditionPicker } from './condition-picker/condition-picker';
 import { openSummonSheet } from './open-summon';
@@ -67,13 +71,12 @@ import {
   endsConfirmText,
   missingOf,
   spellRowsOf,
-  targetChoicesOf,
+  choicesOf,
   wayCardsOf,
 } from './cast-out-view';
 import { withMark } from '../../../core/combat/reach-mark';
 import { ReachMarks } from './reach-marks';
 import { askCastConfirm } from './confirm-sheet';
-import { openCastSummon } from './cast-out-summon';
 import { RULE_CANCELLED } from '../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../shared/rule-warning/master-warning';
 import type { CastOutData } from './cast-out-view';
@@ -135,7 +138,6 @@ export class CastOutSheet {
   protected readonly chosen = signal<string[]>([]);
   protected readonly ability = signal('');
   protected readonly condition = signal('');
-  private readonly creatures = anyCreaturesReader(this.data.campaignId);
   protected readonly beyond = signal<string[]>([]); // marked beyond the spell's reach (#1475)
   protected readonly typing = signal(false);
   protected readonly busy = signal(false);
@@ -220,7 +222,7 @@ export class CastOutSheet {
     return (
       !!s &&
       this.rule().kind !== 'none' &&
-      (needsTarget(s) || s.maxTargets > 0 || this.creatures.any())
+      (needsTarget(s) || s.maxTargets > 0 || picksCreatures(s.spell?.key))
     );
   });
   private readonly targets = computed<readonly CastingTarget[]>(
@@ -265,7 +267,6 @@ export class CastOutSheet {
       spellKey: this.spellKey(),
       ability: this.ability(),
       condition: this.condition(),
-      anyCreatures: this.creatures.any(),
     }),
   );
   protected readonly ready = computed(() => this.missing() === '' && !this.busy());
@@ -329,7 +330,6 @@ export class CastOutSheet {
     this.chosen.set([]);
     this.ability.set('');
     this.condition.set('');
-    void this.creatures.read(s);
     this.error.set('');
     const rows = this.slots();
     const free = rows.filter((r) => r.enabled);
