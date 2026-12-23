@@ -375,8 +375,23 @@ func chainHideDecision(c chainEvent) chainVerdict {
 // undoableRiderAnswer says a hit_rider event is the answer to a feature's offer that reached no area: the monk's, a
 // creature's and the line of a spell's hit effect are not undone by themselves.
 func undoableRiderAnswer(payload []byte) bool {
+	ev, ok := featureAnswer(payload)
+	return ok && !ev.Rider.Area
+}
+
+// featureAnswer reads a hit_rider event that is the answer to a feature's offer, an action of its own.
+func featureAnswer(payload []byte) (actionEvent, bool) {
 	ev, err := readEvent(payload)
-	return err == nil && ev.Key == riders.Feature && ev.Rider != nil && ev.Rider.RiderID != "" && !ev.Rider.Area
+	return ev, err == nil && ev.Key == riders.Feature && ev.Rider != nil && ev.Rider.RiderID != ""
+}
+
+// startsAction says the event is an action's own, so what is older than it is not a newer action's change.
+func startsAction(e playdb.ListRecentSessionEventsRow) bool {
+	if e.Kind != eventHitRider {
+		return slices.Contains(undoableKinds, e.Kind)
+	}
+	_, ok := featureAnswer(e.Payload)
+	return ok
 }
 
 // chainForcedFall: an action whose change threw a rider at 0 hit points off its mount (the fall is written before the action's own
@@ -391,7 +406,7 @@ func chainForcedFall(c chainEvent) chainVerdict {
 		return chainGoOn
 	}
 	for _, e := range c.recent[i+1:] {
-		if slices.Contains(undoableKinds, e.Kind) && (e.Kind != eventHitRider || undoableRiderAnswer(e.Payload)) {
+		if startsAction(e) {
 			break // the previous action's event: what is older is not this change's
 		}
 		if e.Kind != eventRiderThrown {
