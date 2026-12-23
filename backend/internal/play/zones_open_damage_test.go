@@ -1,6 +1,7 @@
 package play
 
 import (
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -328,5 +329,303 @@ func (a *armed) wantRolledOffTurn(t *testing.T, e *playv1.Encounter, player, by 
 	}
 	if left := a.mustOptions(t, player, e, readier).GetPendingDamages(); len(left) != 0 {
 		t.Errorf("the player still reads %v", left)
+	}
+}
+
+// Discarded (discarded = 23): the line says so, never waits, and has the amount of an attack's discarded damage, 0 for one
+// that was never rolled. Every road that can discard a zone's open damage is below. The master's RemoveCombatant cannot:
+// it refuses a combatant a damage still names (mayLeave).
+
+// wantDiscardedLine checks that each reader has exactly one DAMAGE line, discarded, not waiting, with the amount.
+func (c *cave) wantDiscardedLine(t *testing.T, step string, amount int32, readers ...*user) {
+	t.Helper()
+	for _, u := range readers {
+		lines := c.spikeLines(t, u)
+		if len(lines) != 1 {
+			t.Errorf("%s: %s reads %d damage lines, want 1: %v", step, u.id, len(lines), lines)
+			continue
+		}
+		if l := lines[0]; !l.GetDiscarded() || l.GetAwaitsRoll() || l.GetAmount() != amount {
+			t.Errorf("%s: %s reads discarded %v, awaits_roll %v and amount %d, want discarded with %d", step, u.id, l.GetDiscarded(), l.GetAwaitsRoll(), l.GetAmount(), amount)
+		}
+	}
+}
+
+// discardSpikes has the master discard the one open damage of the caster.
+func (c *cave) discardSpikes(t *testing.T, e *playv1.Encounter, caster string) {
+	t.Helper()
+	p := c.openSpikes(t, c.master, caster)
+	if _, err := c.settle(t, c.master, e, p.GetId(), false); err != nil {
+		t.Fatalf("DiscardPendingDamage() error = %v", err)
+	}
+}
+
+// wantNeverZeroOrWaiting checks a discarded damage: no reader's line waits, and none says an amount of 0 unless it says
+// it was discarded.
+func (c *cave) wantNeverZeroOrWaiting(t *testing.T, readers ...*user) {
+	t.Helper()
+	for _, u := range readers {
+		for _, l := range c.spikeLines(t, u) {
+			if l.GetAwaitsRoll() || (l.GetAmount() == 0 && !l.GetDiscarded()) {
+				t.Errorf("%s reads awaits_roll %v, discarded %v and amount %d on a discarded damage", u.id, l.GetAwaitsRoll(), l.GetDiscarded(), l.GetAmount())
+			}
+		}
+	}
+}
+
+func TestADiscardedZonesDamageNeverReadsZeroNorWaiting(t *testing.T) {
+	t.Parallel()
+	c := spikeCave(t)
+	e := c.goblinInTheSpikes(t)
+	c.walkGoblin(t)
+	c.discardSpikes(t, e, "Toren")
+	c.wantNeverZeroOrWaiting(t, c.master, c.caio, c.ana, c.bia)
+	c.wantDiscardedLine(t, "discarded before the roll", 0, c.master, c.caio, c.ana, c.bia)
+}
+
+// Discarded after its roll, the line keeps the rolled amount, as an attack's "N de dano descartado" does.
+func TestTheLineOfAZonesDamageDiscardedAfterItsRoll(t *testing.T) {
+	t.Parallel()
+	c := spikeCave(t)
+	e := c.pensantusWalks(t)
+	p := c.openSpikes(t, c.caio, "Toren")
+	c.h.roller.queue(3, 3, 3, 3)
+	c.mustDamage(t, c.caio, e, p.GetId(), inAppDamage)
+	if _, err := c.settle(t, c.master, e, p.GetId(), false); err != nil {
+		t.Fatalf("DiscardPendingDamage() error = %v", err)
+	}
+	c.wantDiscardedLine(t, "discarded after the roll", 12, c.master, c.caio, c.ana, c.bia)
+}
+
+// The end of the caster's own turn with the discard flag drops the zone's damage.
+func TestTheEndOfTheCastersTurnDiscardsTheZonesDamage(t *testing.T) {
+	t.Parallel()
+	c := spikeCave(t)
+	c.goblinInTheSpikes(t)
+	c.walkGoblin(t)
+	e := c.passTo(t, c.get(t, c.master), "Toren")
+	c.wantSpikeLine(t, "on the caster's turn", true, 0, c.master, c.caio, c.ana)
+	if _, err := c.endTurn(t, c.master, e, true); err != nil {
+		t.Fatalf("EndTurn() with the discard error = %v", err)
+	}
+	c.wantDiscardedLine(t, "the turn passed over it", 0, c.master, c.caio, c.ana, c.bia)
+}
+
+// linesAfterTheFight are the DAMAGE lines of the spikes u reads in the combat e, which may have ended.
+func (c *cave) linesAfterTheFight(t *testing.T, u *user, e *playv1.Encounter) []*playv1.CombatLogEffect {
+	t.Helper()
+	var out []*playv1.CombatLogEffect
+	for _, r := range c.log(t, u, e).GetRounds() {
+		for _, en := range r.GetEntries() {
+			if fx := en.GetEffect(); fx.GetSourceKey() == spikeGrowthKey && fx.GetChange() == playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_DAMAGE {
+				out = append(out, fx)
+			}
+		}
+	}
+	return out
+}
+
+// The end of the fight leaves no damage to roll or to apply: the line does not wait forever.
+func TestTheEndOfTheFightDiscardsTheZonesDamage(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name   string
+		rolled bool
+		amount int32
+	}{{"never rolled", false, 0}, {"rolled and waiting for the master", true, 12}} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			c := spikeCave(t)
+			e := c.pensantusWalks(t)
+			if tt.rolled {
+				p := c.openSpikes(t, c.caio, "Toren")
+				c.h.roller.queue(3, 3, 3, 3)
+				c.mustDamage(t, c.caio, e, p.GetId(), inAppDamage)
+			}
+			if _, err := c.master.combat.EndEncounter(t.Context(), connect.NewRequest(&playv1.EndEncounterRequest{
+				CampaignId: c.campaignID, EncounterId: e.GetId(), IdempotencyKey: newKey(),
+			})); err != nil {
+				t.Fatalf("EndEncounter() error = %v", err)
+			}
+			for _, u := range []*user{c.master, c.caio, c.ana, c.bia} {
+				lines := c.linesAfterTheFight(t, u, e)
+				if len(lines) != 1 || !lines[0].GetDiscarded() || lines[0].GetAwaitsRoll() || lines[0].GetAmount() != tt.amount {
+					t.Errorf("%s reads the lines %v, want one discarded with %d", u.id, lines, tt.amount)
+				}
+			}
+		})
+	}
+}
+
+// A creature of a character, the target of the spikes, that its owner or the master sends away from the sheet. It leaves
+// the combat with its row, so only the master still reads its line.
+func TestACreatureSentAwayDiscardsTheZonesDamageOnIt(t *testing.T) {
+	t.Parallel()
+	c := spikeCave(t)
+	c.give(t, c.pens, "monster:wolf", "Presa")
+	c.start(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: c.ogre.GetId()}},
+		npcRolls: []int{2},
+		players:  map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 5, "Presa": 3},
+		reveal:   []string{"Ogro"},
+		at:       map[string][2]int32{"Toren": {5, 7}, "Pensantus": {2, 7}, "Brisa": {3, 7}, "Ogro": {7, 7}, "Presa": {20, 7}},
+	})
+	c.mustCastArea(t, c.caio, "Toren", spikeGrowthKey, slotOfLevel(2), at(14, 7), nil)
+	c.passTo(t, c.get(t, c.master), "Presa")
+	c.mustMove(t, c.master, "Presa", 18, 7)
+	if _, err := c.move(t, c.master, "Presa", 15, 7); err != nil {
+		t.Fatalf("MoveCombatant(Presa through the spikes) error = %v", err)
+	}
+	var creature string
+	if err := c.h.pool.QueryRow(t.Context(), `SELECT creature_id::text FROM combatants WHERE id = $1`, c.id(t, "Presa")).Scan(&creature); err != nil {
+		t.Fatalf("read the wolf's creature: %v", err)
+	}
+	c.wantSpikeLine(t, "before it leaves", true, 0, c.master)
+	if err := c.dismissCall(t, c.master, creature)(); err != nil {
+		t.Fatalf("DismissCreature() error = %v", err)
+	}
+	c.wantDiscardedLine(t, "the creature left", 0, c.master)
+	c.wantNeverZeroOrWaiting(t, c.caio, c.ana)
+}
+
+// spikesAndWolves is a cave where Toren keeps the spikes and Sálvia, a druid too, the wolves of Conjurar Animais.
+func spikesAndWolves(t *testing.T) *cave {
+	t.Helper()
+	return newCaveFrom(t, func(a *armed) {
+		a.toren = a.caio.caster(t, a.campaignID, "Toren", "class:druid", "race:human", 7, abilities(12, 12, 14, 16, 10),
+			nil, nil, nil, []string{spikeGrowthKey})
+		a.pens = a.ana.caster(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 5, abilities(10, 14, 12, 16, 10),
+			nil, []string{fireBolt}, nil, nil)
+		a.bri = a.bia.caster(t, a.campaignID, "Sálvia", "class:druid", "race:human", 5, abilities(10, 12, 14, 10, 16),
+			nil, nil, nil, []string{conjureAnimals})
+	})
+}
+
+// A conjured creature that its caster's concentration takes out of the fight keeps its row, and nobody can roll a damage
+// on it: the line says discarded, and waits again when the master undoes the end of the concentration.
+func TestACreatureTheConcentrationTakesAwayLeavesNoDamageWaiting(t *testing.T) {
+	t.Parallel()
+	c := spikesAndWolves(t)
+	e := c.start(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: c.ogre.GetId()}},
+		npcRolls: []int{2},
+		players:  map[string]int32{"Toren": 18, "Sálvia": 15, "Pensantus": 5},
+		reveal:   []string{"Ogro"},
+		at:       map[string][2]int32{"Toren": {5, 7}, "Pensantus": {2, 7}, "Sálvia": {3, 7}, "Ogro": {7, 7}},
+	})
+	c.mustCastArea(t, c.caio, "Toren", spikeGrowthKey, slotOfLevel(2), at(14, 7), nil)
+	c.passTo(t, c.get(t, c.master), "Sálvia")
+	if _, err := c.summonWolves(t, c.bia, e, 11); err != nil {
+		t.Fatalf("CastSpell(Conjurar Animais) error = %v", err)
+	}
+	const wolf = "Lobo atroz 1"
+	c.passTo(t, c.get(t, c.master), wolf)
+	c.mustMove(t, c.master, wolf, 18, 7)
+	if _, err := c.move(t, c.master, wolf, 15, 7); err != nil {
+		t.Fatalf("MoveCombatant(%s through the spikes) error = %v", wolf, err)
+	}
+	c.wantSpikeLine(t, "before it leaves", true, 0, c.master)
+	if _, err := c.conditions(t, c.master, e, "Sálvia", nil, false, true); err != nil {
+		t.Fatalf("SetCombatantConditions(end the concentration) error = %v", err)
+	}
+	c.wantDiscardedLine(t, "the concentration ended", 0, c.master, c.caio, c.ana)
+	c.undoLast(t)
+	c.wantSpikeLine(t, "the concentration back", true, 0, c.master, c.caio, c.ana)
+}
+
+// The undo of the discard gives the line back as it was.
+func TestUndoOfAZonesDiscardedDamage(t *testing.T) {
+	t.Parallel()
+	c := spikeCave(t)
+	e := c.pensantusWalks(t)
+	readers := []*user{c.master, c.caio, c.ana, c.bia}
+	c.discardSpikes(t, e, "Toren")
+	c.wantDiscardedLine(t, "discarded before the roll", 0, readers...)
+	c.undoLast(t)
+	c.wantSpikeLine(t, "the discard undone", true, 0, readers...)
+	p := c.openSpikes(t, c.caio, "Toren")
+	c.h.roller.queue(3, 3, 3, 3)
+	c.mustDamage(t, c.caio, e, p.GetId(), inAppDamage)
+	c.discardSpikes(t, e, "Toren")
+	c.undoLast(t)
+	c.wantSpikeLine(t, "the discard of the roll undone", false, 12, readers...)
+}
+
+// A walk whose damage was discarded is undone after the discard, and leaves nothing.
+func TestUndoOfAWalkWhoseDamageWasDiscarded(t *testing.T) {
+	t.Parallel()
+	c := spikeCave(t)
+	e := c.goblinInTheSpikes(t)
+	c.walkGoblin(t)
+	c.discardSpikes(t, e, "Toren")
+	c.undoLast(t) // the discard
+	c.wantSpikeLine(t, "the discard undone", true, 0, c.master, c.caio, c.ana)
+	c.undoLast(t) // the walk
+	c.wantWalkUndone(t)
+}
+
+// wantNoSpikes checks that no damage of the spikes waits for the creatures and nobody reads a line of them.
+func (c *cave) wantNoSpikes(t *testing.T, labels ...string) {
+	t.Helper()
+	for _, label := range labels {
+		if got := c.spikeDamagesOf(t, label); len(got) != 0 {
+			t.Errorf("the damages of %s = %v, want none", label, got)
+		}
+	}
+	for _, u := range []*user{c.master, c.caio, c.ana} {
+		if lines := c.spikeLines(t, u); len(lines) != 0 {
+			t.Errorf("%s still reads the lines %v", u.id, lines)
+		}
+	}
+}
+
+func TestUndoOfACastThatPushedIntoTheSpikes(t *testing.T) {
+	t.Parallel()
+	c := spikeCave(t)
+	c.castSpikes(t, 6, 7) // columns 2 to 10
+	c.mustMove(t, c.master, "Ogro", 11, 7)
+	c.passTo(t, c.get(t, c.master), "Pensantus")
+	c.h.roller.queue(1)
+	c.mustCastArea(t, c.ana, "Pensantus", thunderwave, slotOfLevel(1), nil, toward(-1, 0))
+	if got := c.spikeDamagesOf(t, "Ogro"); len(got) != 1 {
+		t.Fatalf("the damages of the pushed ogre = %v, want one", got)
+	}
+	c.undoLast(t)
+	c.wantNoSpikes(t, "Ogro")
+}
+
+// A drag writes a line for the grappler and one for who is dragged.
+func TestUndoOfADragThroughTheSpikes(t *testing.T) {
+	t.Parallel()
+	c := spikeCave(t)
+	c.castSpikes(t, 14, 7)
+	c.mustMove(t, c.master, "Toren", 8, 7)
+	c.mustMove(t, c.master, "Brisa", 7, 8)
+	c.setConditions(t, c.get(t, c.master), "Brisa", "condition:grappled")
+	c.execSQL(t, `INSERT INTO combat_holds (grappled_id, encounter_id, grappler_id, escape_dc, created_at) SELECT $1, encounter_id, $2, 10, now() FROM combatants WHERE id = $1`, c.id(t, "Brisa"), c.id(t, "Toren"))
+	c.execSQL(t, `UPDATE combatants SET speed_ft = 90 WHERE id = $1`, c.id(t, "Toren"))
+	if _, err := c.move(t, c.caio, "Toren", 11, 7); err != nil {
+		t.Fatalf("MoveCombatant(Toren drags Brisa) error = %v", err)
+	}
+	if got := c.spikeLines(t, c.master); len(got) != 2 {
+		t.Fatalf("the master reads the lines %v, want one for each creature", got)
+	}
+	c.undoLast(t)
+	c.wantNoSpikes(t, "Toren", "Brisa")
+}
+
+// The undo of the entry into a wall takes the wall's mark too: entering again on the same turn hurts again.
+func TestUndoOfAnEntryIntoTheWallTakesItsMark(t *testing.T) {
+	t.Parallel()
+	c := wallCave(t)
+	c.layNorthWallWithOgreAt(t, 12, 7, 4, false)
+	c.mustMove(t, c.master, "Ogro", 9, 7)
+	c.undoLast(t)
+	if got := c.wallHitsOn(t, "Ogro"); len(got) != 0 {
+		t.Fatalf("hits after the undo = %v, want none", got)
+	}
+	c.mustMove(t, c.master, "Ogro", 9, 7)
+	if got := c.wallHitsOn(t, "Ogro"); !slices.Equal(got, []int{5}) {
+		t.Errorf("hits after entering again = %v, want one", got)
 	}
 }

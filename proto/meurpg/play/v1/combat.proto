@@ -6827,6 +6827,11 @@ message CombatLogEffect {
   // A DAMAGE line whose damage is not rolled yet: amount is 0 and says nothing. The roll puts the
   // amount in this same line.
   bool awaits_roll = 22;
+  // A DAMAGE line of a zone whose damage was discarded before it landed (by the master, by a turn
+  // that passed over it, by a creature that left the fight or by its end). `amount` is what the
+  // damage's roll gave, read as an attack's discarded damage is; 0 when it was never rolled, and
+  // then it says nothing. Never true together with awaits_roll.
+  bool discarded = 23;
 }
 
 // CombatLogEffectChange is what an effect did.

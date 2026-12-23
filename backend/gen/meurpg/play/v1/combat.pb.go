@@ -23194,7 +23194,12 @@ type CombatLogEffect struct {
 	Unused bool `protobuf:"varint,21,opt,name=unused,proto3" json:"unused,omitempty"`
 	// A DAMAGE line whose damage is not rolled yet: amount is 0 and says nothing. The roll puts the
 	// amount in this same line.
-	AwaitsRoll    bool `protobuf:"varint,22,opt,name=awaits_roll,json=awaitsRoll,proto3" json:"awaits_roll,omitempty"`
+	AwaitsRoll bool `protobuf:"varint,22,opt,name=awaits_roll,json=awaitsRoll,proto3" json:"awaits_roll,omitempty"`
+	// A DAMAGE line of a zone whose damage was discarded before it landed (by the master, by a turn
+	// that passed over it, by a creature that left the fight or by its end). `amount` is what the
+	// damage's roll gave, read as an attack's discarded damage is; 0 when it was never rolled, and
+	// then it says nothing. Never true together with awaits_roll.
+	Discarded     bool `protobuf:"varint,23,opt,name=discarded,proto3" json:"discarded,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -23379,6 +23384,13 @@ func (x *CombatLogEffect) GetUnused() bool {
 func (x *CombatLogEffect) GetAwaitsRoll() bool {
 	if x != nil {
 		return x.AwaitsRoll
+	}
+	return false
+}
+
+func (x *CombatLogEffect) GetDiscarded() bool {
+	if x != nil {
+		return x.Discarded
 	}
 	return false
 }
@@ -32498,7 +32510,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x10expires_at_round\x18\n" +
 	" \x01(\x05R\x0eexpiresAtRoundB\t\n" +
 	"\a_healedB\x11\n" +
-	"\x0f_nothing_reason\"\xcc\x06\n" +
+	"\x0f_nothing_reason\"\xea\x06\n" +
 	"\x0fCombatLogEffect\x12\x1d\n" +
 	"\n" +
 	"source_key\x18\x01 \x01(\tR\tsourceKey\x12$\n" +
@@ -32525,7 +32537,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x16treated_as_source_name\x18\x14 \x01(\tR\x13treatedAsSourceName\x12\x16\n" +
 	"\x06unused\x18\x15 \x01(\bR\x06unused\x12\x1f\n" +
 	"\vawaits_roll\x18\x16 \x01(\bR\n" +
-	"awaitsRollB\x06\n" +
+	"awaitsRoll\x12\x1c\n" +
+	"\tdiscarded\x18\x17 \x01(\bR\tdiscardedB\x06\n" +
 	"\x04_d20B\b\n" +
 	"\x06_totalB\x05\n" +
 	"\x03_dcB\r\n" +

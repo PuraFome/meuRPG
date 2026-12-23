@@ -141,6 +141,22 @@ describe('the log lines of spell zones', () => {
   });
 
   it.each([
+    [12, 'Tor andou no Crescer Espinhos: 12 de dano perfurante descartado'],
+    [0, 'Tor andou no Crescer Espinhos: o dano foi descartado'],
+  ])('says a damage was discarded, never 0: %s', (amount, line) => {
+    const e = effect({
+      change: CombatLogEffectChange.DAMAGE,
+      reason: 'zone_move',
+      sourceNamePt: 'Crescer Espinhos',
+      targetLabels: ['Tor'],
+      discarded: true,
+      amount,
+      damageTypePt: 'perfurante',
+    });
+    expect(text(e)).toBe(line);
+  });
+
+  it.each([
     ['concentration', 'Raio Lunar acabou em Bartolo: a concentração acabou'],
     ['duration', 'Raio Lunar acabou em Bartolo: o tempo da magia passou'],
     ['ended_by_master', 'Raio Lunar acabou em Bartolo: o mestre a encerrou'],

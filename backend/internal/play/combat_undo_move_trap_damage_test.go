@@ -162,6 +162,20 @@ func TestUndoKindCombatantMovedThroughSpikes(t *testing.T) {
 	})
 }
 
+// TestUndoKindDamageDiscardedThroughSpikes: the master's discard of a zone's damage, before its roll and after it.
+func TestUndoKindDamageDiscardedThroughSpikes(t *testing.T) {
+	t.Parallel()
+	c := spikeCave(t)
+	e := c.pensantusWalks(t)
+	w := newUndoWatch(t, c.armed)
+
+	w.run(t, "the discard of a damage not rolled", nil, func() { c.discardSpikes(t, e, "Toren") })
+	p := c.openSpikes(t, c.caio, "Toren")
+	c.h.roller.queue(3, 3, 3, 3)
+	c.mustDamage(t, c.caio, e, p.GetId(), inAppDamage)
+	w.run(t, "the discard of a rolled damage", nil, func() { c.discardSpikes(t, e, "Toren") })
+}
+
 // TestUndoKindTrapTriggeredFromAMove: a player's move that runs into an armed pit. The
 // move and the firing are two events, and one undo takes back the firing alone (the
 // pending damage waits for the master, nothing landed), so the scenario takes the move

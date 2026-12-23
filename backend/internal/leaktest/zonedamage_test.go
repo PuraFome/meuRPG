@@ -70,7 +70,7 @@ func (z *zoneTable) noEffectOnTheScreen(t *testing.T, step string) {
 		t.Fatalf("%s: the table screen shows no combat, so the scan proves nothing: %v", step, res.GetStage())
 	}
 	for _, line := range combat.GetLog() {
-		if strings.Contains(line, "de dano") || strings.Contains(line, "rolado") {
+		if strings.Contains(line, "de dano") || strings.Contains(line, "rolado") || strings.Contains(line, "descartado") {
 			t.Errorf("%s: the table screen says %q", step, line)
 		}
 	}
@@ -148,4 +148,59 @@ func TestAHiddenTargetsWaitingZoneDamageReachesNoPlayer(t *testing.T) {
 	z.rollAs(z.master, open[0].GetId())
 	unseen("rolled")
 	z.wantDamageLine(t, "the master, rolled", false, z.master)
+}
+
+func (z *zoneTable) discardAsMaster() {
+	open := z.openDamages(z.master)
+	if len(open) != 1 {
+		z.t.Fatalf("the master reads the damages %v, want one", open)
+	}
+	must(z.master.combat.DiscardPendingDamage(z.t.Context(), rq(&playv1.DiscardPendingDamageRequest{
+		CampaignId: z.campaign, EncounterId: z.enc.GetId(), PendingDamageId: open[0].GetId(), IdempotencyKey: newKey(),
+	})))
+}
+
+// wantDiscardedLine checks the one DAMAGE line of each person: discarded, not waiting, no amount (it was never rolled).
+func (z *zoneTable) wantDiscardedLine(t *testing.T, people ...*person) {
+	t.Helper()
+	for _, p := range people {
+		lines := z.damageLines(p)
+		if len(lines) != 1 {
+			t.Fatalf("%s reads %d damage lines, want 1: %v", p.name, len(lines), lines)
+		}
+		if l := lines[0]; !l.GetDiscarded() || l.GetAwaitsRoll() || l.GetAmount() != 0 {
+			t.Errorf("%s reads discarded %v, awaits_roll %v and amount %d, want only discarded", p.name, l.GetDiscarded(), l.GetAwaitsRoll(), l.GetAmount())
+		}
+	}
+}
+
+func TestAZonesDiscardedDamageLineReachesWhoReadsTheLine(t *testing.T) {
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("%v", r)
+		}
+	}()
+	z := spikesOverTheFoe(t, false)
+	z.chooseScreen(t, 0, false, playv1.TableScreenKind_TABLE_SCREEN_KIND_COMBAT)
+	z.discardAsMaster()
+	z.wantDiscardedLine(t, z.master, z.ana, z.caio)
+	z.noEffectOnTheScreen(t, "discarded")
+}
+
+func TestAHiddenTargetsDiscardedZoneDamageReachesNoPlayer(t *testing.T) {
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("%v", r)
+		}
+	}()
+	z := spikesOverTheFoe(t, true)
+	z.chooseScreen(t, 0, false, playv1.TableScreenKind_TABLE_SCREEN_KIND_COMBAT)
+	z.discardAsMaster()
+	z.wantDiscardedLine(t, z.master)
+	for _, p := range []*person{z.ana, z.caio} {
+		if lines := z.damageLines(p); len(lines) != 0 {
+			t.Errorf("%s reads the damage lines %v of a hidden creature", p.name, lines)
+		}
+	}
+	z.noEffectOnTheScreen(t, "discarded")
 }
