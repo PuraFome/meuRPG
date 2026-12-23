@@ -351,7 +351,7 @@ var menuTypes = []MenuType{
 		{Name: "damage_type", Required: true, Kind: "choice", List: ListDamageTypes},
 		{Name: "ability", Required: true, Kind: "choice", List: ListAbilities},
 		{Name: "range_ft", Kind: "number", Min: feetStep, Max: MaxWeaponRangeFt, AlwaysShown: true},
-		{Name: "long_range_ft", Kind: "number", Min: 2 * feetStep, Max: MaxWeaponLongRangeFt, AlwaysShown: true},
+		{Name: "long_range_ft", Kind: "number", Min: minWeaponLongRangeFt, Max: MaxWeaponLongRangeFt, AlwaysShown: true},
 		{Name: "reach_ft", Kind: "number", Min: feetStep, Max: MaxWeaponReachFt, AlwaysShown: true},
 		{Name: "when", Kind: "condition"},
 		{Name: "while", Kind: "state_ref"},

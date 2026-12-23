@@ -50,8 +50,10 @@ const (
 	// MaxWeaponReachFt bounds a melee reach, and MaxWeaponRangeFt a pseudo-weapon's range.
 	MaxWeaponReachFt = 60
 	MaxWeaponRangeFt = 300
-	// MaxWeaponLongRangeFt bounds the long range of a pseudo-weapon.
+	// MaxWeaponLongRangeFt bounds the long range of a pseudo-weapon, and minWeaponLongRangeFt is the shortest
+	// one there is: longer than the shortest range.
 	MaxWeaponLongRangeFt = 600
+	minWeaponLongRangeFt = 10
 	// maxPseudoDice is the most dice a pseudo-weapon rolls.
 	maxPseudoDice = 10
 	// maxPseudoNameRunes and maxWeaponNameRunes bound the names the effects carry.
