@@ -397,6 +397,7 @@ var playSubpackages = map[string][]string{
 	"zonedef":     {"wall"},  // the catalog of the spell zones: what each does and the form a zone row stores
 	"spellreason": {},        // the sentence of a disabled spell of a turn's options, with the spell's name
 	"rulewarn":    {},        // the master's warning over plain values: the rules a call breaks, the ones confirmed and what the event keeps
+	"puzzlerules": {},        // a puzzle's limits, the checks of an imported one and the line read once it is solved
 }
 
 // playSeamPackages are the subpackages of play that are not moved logic: the seam to other modules, the live hub, the

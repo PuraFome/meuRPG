@@ -18,6 +18,7 @@ import (
 	maplink "github.com/PuraFome/meuRPG/backend/internal/maps/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/puzzlerules"
 )
 
 // What the master sets in a puzzle whatever its kind, and the limits
@@ -25,14 +26,8 @@ import (
 // that wins a hint and the split information. The checks run when the master makes
 // or edits the puzzle, inside its transaction.
 
-// The limits of what the master writes here.
+// The limits of what the master writes here; those of the split information and of "Ao errar" are puzzlerules'.
 const (
-	maxParts        = 8
-	maxPartText     = 300
-	maxAttempts     = 10
-	maxMovesLimit   = 200
-	minTimeLimit    = 10    // seconds
-	maxTimeLimit    = 14400 // seconds: four hours
 	minHintDC       = 1
 	maxHintDC       = 30
 	stoppedLine     = "O quebra-cabeça parou. O mestre decide o que acontece agora."
@@ -80,7 +75,7 @@ func onWrongRange(name string, n, lo, hi int32) error {
 // and copies the ones that are set into out.
 func checkOnWrongNumbers(kind puzzleKind, on, out *playv1.PuzzleOnWrong) error {
 	if n := on.GetAttemptsPerPlayer(); n != 0 {
-		if err := onWrongRange("attempts_per_player", n, 1, maxAttempts); err != nil {
+		if err := onWrongRange("attempts_per_player", n, 1, puzzlerules.MaxAttempts); err != nil {
 			return err
 		}
 		if !kind.judges() {
@@ -89,13 +84,13 @@ func checkOnWrongNumbers(kind puzzleKind, on, out *playv1.PuzzleOnWrong) error {
 		out.AttemptsPerPlayer = n
 	}
 	if n := on.GetMaxMoves(); n != 0 {
-		if err := onWrongRange("max_moves", n, 1, maxMovesLimit); err != nil {
+		if err := onWrongRange("max_moves", n, 1, puzzlerules.MaxMovesLimit); err != nil {
 			return err
 		}
 		out.MaxMoves = n
 	}
 	if n := on.GetTimeLimitSeconds(); n != 0 {
-		if err := onWrongRange("time_limit_seconds", n, minTimeLimit, maxTimeLimit); err != nil {
+		if err := onWrongRange("time_limit_seconds", n, puzzlerules.MinTimeLimit, puzzlerules.MaxTimeLimit); err != nil {
 			return err
 		}
 		out.TimeLimitSeconds = n
@@ -156,8 +151,8 @@ func (s *Service) checkHintCheck(hc *playv1.PuzzleHintCheck, hints []string) (*p
 // characters, each for a living player character of the campaign (the party: a member
 // that is still pending has none) or for nobody yet, and no character twice.
 func (s *Service) checkParts(ctx context.Context, tx pgx.Tx, campaignID string, parts []*playv1.PuzzlePart) ([]*playv1.PuzzlePart, error) {
-	if len(parts) > maxParts {
-		return nil, partsInvalid("parts", fmt.Sprintf("a puzzle has at most %d parts", maxParts))
+	if len(parts) > puzzlerules.MaxParts {
+		return nil, partsInvalid("parts", fmt.Sprintf("a puzzle has at most %d parts", puzzlerules.MaxParts))
 	}
 	if len(parts) == 0 {
 		return nil, nil
@@ -187,8 +182,8 @@ func partsInvalid(field, msg string) error {
 // owners holds the characters that already have a part.
 func checkPart(i int, p *playv1.PuzzlePart, party []link.Character, owners map[string]bool) (*playv1.PuzzlePart, error) {
 	text := strings.TrimSpace(p.GetText())
-	if n := utf8.RuneCountInString(text); n < 1 || n > maxPartText {
-		return nil, partsInvalid(fmt.Sprintf("parts[%d].text", i), fmt.Sprintf("a part must have 1 to %d characters", maxPartText))
+	if n := utf8.RuneCountInString(text); n < 1 || n > puzzlerules.MaxPartText {
+		return nil, partsInvalid(fmt.Sprintf("parts[%d].text", i), fmt.Sprintf("a part must have 1 to %d characters", puzzlerules.MaxPartText))
 	}
 	id := strings.TrimSpace(p.GetCharacterId())
 	if id != "" {
@@ -290,7 +285,7 @@ func limitsProto(d puzzleDef, run playdb.PuzzleRun, now time.Time, wrongMine int
 	}
 	if dl := deadlineOf(d, run); dl != nil {
 		out.Deadline = timestamppb.New(*dl)
-		out.SecondsLeft = clamp32(int(max(dl.Sub(now), 0)/time.Second), 0, maxTimeLimit)
+		out.SecondsLeft = clamp32(int(max(dl.Sub(now), 0)/time.Second), 0, puzzlerules.MaxTimeLimit)
 	}
 	return out
 }
