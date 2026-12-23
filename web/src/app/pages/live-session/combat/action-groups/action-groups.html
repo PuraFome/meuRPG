@@ -103,6 +103,7 @@
           button="Escapar"
           buttonLabel="Escapar do agarrão"
           [off]="!contest()?.canEscape || !!locked()"
+          [warned]="past.row({ enabled: !!contest()?.canEscape, reason: contest()?.escapeReason })"
           [reason]="locked() || escapeWhy()"
           [busy]="busy()"
           (press)="escape.emit()"

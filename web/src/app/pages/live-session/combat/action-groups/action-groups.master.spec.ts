@@ -57,6 +57,12 @@ function mount(master: boolean, off: boolean) {
   );
   ref.setInput('own', create(CombatantSchema, { label: 'Brisa', actionUsed: off }));
   ref.setInput('master', master);
+  ref.setInput('contest', {
+    grappled: true,
+    canEscape: !off,
+    escapeReason: off ? { code: DisabledReasonCode.ACTION_USED } : undefined,
+    hideActions: [],
+  });
   ref.setInput('contestAttacks', [
     create(ContestAttackOptionSchema, {
       ...state,
@@ -70,6 +76,7 @@ function mount(master: boolean, off: boolean) {
   c.cast.subscribe(() => pressed.push('spell'));
   c.contestAttack.subscribe(() => pressed.push('contest'));
   c.action.subscribe(() => pressed.push('standard'));
+  c.escape.subscribe(() => pressed.push('escape'));
   fixture.detectChanges();
   const el = fixture.nativeElement as HTMLElement;
   // With the action spent its rows wait behind the "Ação · Usada" lines.
@@ -85,6 +92,7 @@ function mount(master: boolean, off: boolean) {
     row('Espada longa').querySelector('button')!,
     row('Perdição').querySelector('button')!,
     row('Agarrar').querySelector('button')!,
+    row('Escapar').querySelector('button')!,
     Array.from(el.querySelectorAll<HTMLButtonElement>('.std__btn')).find(
       (b) => text(b) === 'Disparada',
     )!,
@@ -96,11 +104,15 @@ function mount(master: boolean, off: boolean) {
       .map((id) => el.querySelector(`[id="${id}"]`));
   const gavels = () =>
     Array.from(el.querySelectorAll('mat-icon')).filter((i) => text(i) === 'gavel');
-  return { el, buttons, described, gavels, pressed };
+  const setContest = (over: object) => {
+    ref.setInput('contest', { grappled: true, hideActions: [], ...over });
+    fixture.detectChanges();
+  };
+  return { el, buttons, described, gavels, pressed, setContest };
 }
 
 describe('ActionGroups: the master acting with the action spent', () => {
-  it('keeps the attack, spell, grapple and standard rows on, with the gavel and the reason', () => {
+  it('keeps the attack, spell, grapple, escape and standard rows on, with the gavel and the reason', () => {
     const { buttons, described, pressed } = mount(true, true);
     for (const button of buttons()) {
       expect(button.getAttribute('aria-disabled')).not.toBe('true');
@@ -111,7 +123,20 @@ describe('ActionGroups: the master acting with the action spent', () => {
       expect(why.map(text).join(' ')).toContain('gavelAção já usada');
       button.click();
     }
-    expect(pressed).toEqual(['attack', 'spell', 'contest', 'standard']);
+    expect(pressed).toEqual(['attack', 'spell', 'contest', 'escape', 'standard']);
+  });
+
+  it('keeps "Escapar" off for the master when the reason is not the economy of the turn', () => {
+    const { el, pressed, setContest } = mount(true, false);
+    setContest({ canEscape: false, escapeReason: { code: DisabledReasonCode.INCAPACITATED } });
+    const escape = Array.from(el.querySelectorAll('app-action-row')).find(
+      (r) => text(r.querySelector('.row__name')) === 'Escapar',
+    )!;
+    const button = escape.querySelector('button')!;
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    button.click();
+    expect(pressed).toEqual([]);
+    expect(text(escape)).not.toContain('gavel');
   });
 
   it('draws no gavel and no reason while the action is free', () => {

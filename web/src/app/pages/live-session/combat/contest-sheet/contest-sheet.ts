@@ -21,6 +21,7 @@ import { HeldRollPrompt } from '../../../../shared/held-roll-prompt/held-roll-pr
 import {
   type ContestView,
   type ContestSkillOption,
+  type ManeuverGrappleOption,
   ContestKind,
   ContestPurpose,
   ContestSkill,
@@ -74,6 +75,7 @@ import { upFirst } from '../../../../core/format/text';
 import { FavorSpend, circumstancesOfNotes, favorWho } from '../../../../core/play/favor-spend';
 import { FavorState } from '../../../../core/play/favor-state';
 import { RULE_CANCELLED } from '../../../../core/combat/rule-warning';
+import { warnsOnEconomy } from '../../../../core/combat/master-warns';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { OutsideRuleNote, RowReason } from '../../../../shared/rule-warning/outside-rule-note';
 import type { ContestSheetData } from './contest-sheet-view';
@@ -229,6 +231,11 @@ export class ContestSheet {
   );
 
   protected readonly maneuverWhy = maneuverWhy;
+
+  /** The master's: only the turn's economy turns it off, so it is picked and the server warns. */
+  protected maneuverWarned(o: ManeuverGrappleOption): boolean {
+    return !!this.data.master && !o.enabled && !o.noMeleeHit && warnsOnEconomy(o.reason);
+  }
 
   protected pickManeuver(key: string): void {
     this.maneuverKey.set(key);
