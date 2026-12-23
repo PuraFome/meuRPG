@@ -136,12 +136,16 @@ func randomPicks(r *rand.Rand, set ChoiceSet) []IncreasePick {
 	return out
 }
 
-// bonusAndIncreaseMissing is what is missing of each of the race's and the increase's choices, by key.
-func bonusAndIncreaseMissing(s ChoiceSet) map[string]int {
-	out := map[string]int{}
+// previewAndSaved are what the preview and the save say is missing: each of the race's choices by key, and the
+// increases in all, under "increases" (the saved sheet has nothing to say which level a pick was for).
+func previewAndSaved(s ChoiceSet) map[string]int {
+	out := map[string]int{"increases": 0}
 	for _, g := range s.Groups {
 		for _, ch := range g.Choices {
-			if ch.Kind == ChoiceKindAbilityIncrease || g.Origin == ChoiceOriginRace {
+			switch {
+			case ch.Kind == ChoiceKindAbilityIncrease:
+				out["increases"] += ch.Missing()
+			case g.Origin == ChoiceOriginRace:
 				out[ch.Key] = ch.Missing()
 			}
 		}
@@ -160,21 +164,21 @@ func TestWhatThePreviewCallsDoneTheSaveTakes(t *testing.T) {
 		before := c.Choices(b)
 		picks := randomPicks(r, before)
 		preview, problems := c.ChoicesWithPicks(b, picks)
-		laid, _ := c.LayAbilityIncreases(b, picks)
 		if len(problems) > 0 {
 			continue // the picks were not laid: the preview refuses them
 		}
-		saved := bonusAndIncreaseMissing(c.Choices(laid))
-		for key, missing := range bonusAndIncreaseMissing(preview) {
-			if missing == 0 && saved[key] > 0 {
+		laid, _ := c.LayAbilityIncreases(b, picks)
+		saved := previewAndSaved(c.Choices(laid))
+		for key, missing := range previewAndSaved(preview) {
+			if saved[key] > missing {
 				failures++
-				t.Errorf("seed %d: %s is done in the preview and misses %d saved\nbuild %+v\npicks %+v", seed, key, saved[key], b, picks)
+				t.Errorf("seed %d: %s misses %d in the preview and %d saved\nbuild %+v\npicks %+v", seed, key, missing, saved[key], b, picks)
 			}
 		}
 		shown := owns(Derive(b, c))
 		for _, ch := range increaseChoices(preview) {
 			for _, k := range ch.Picked {
-				shown[Ability(k[len(abilityPrefix):])] += before.missingOf(ch.Key) / len(ch.Picked)
+				shown[Ability(k[len(abilityPrefix):])] += choiceMisses(before, ch.Key) / len(ch.Picked)
 			}
 		}
 		if got := owns(Derive(laid, c)); !maps.Equal(shown, got) {
@@ -187,8 +191,17 @@ func TestWhatThePreviewCallsDoneTheSaveTakes(t *testing.T) {
 	}
 }
 
-// missingOf is what the choice with the key misses.
-func (s ChoiceSet) missingOf(key string) int { return bonusAndIncreaseMissing(s)[key] }
+// choiceMisses is what the choice with the key misses.
+func choiceMisses(s ChoiceSet, key string) int {
+	for _, g := range s.Groups {
+		for _, ch := range g.Choices {
+			if ch.Key == key {
+				return ch.Missing()
+			}
+		}
+	}
+	return 0
+}
 
 // The preview computes a race placed by hand from the sheet's own bonuses, never from the picks laid on them.
 func TestTheLaidPicksAreNotARacePlacedByHand(t *testing.T) {
@@ -202,7 +215,7 @@ func TestTheLaidPicksAreNotARacePlacedByHand(t *testing.T) {
 	if len(problems) != 0 {
 		t.Fatalf("problems = %+v", problems)
 	}
-	if n := set.missingOf(BonusChoiceKey(b.Race, 2)); n != 1 {
+	if n := choiceMisses(set, BonusChoiceKey(b.Race, 2)); n != 1 {
 		t.Errorf("the race's +2 misses %d, want 1", n)
 	}
 }

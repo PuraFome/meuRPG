@@ -339,7 +339,7 @@ func TestAnOpenIncreaseIsAMissingChoice(t *testing.T) {
 	}
 }
 
-// The level-up stays as it was: an increase left behind stops no level (question-1 F6).
+// The level-up stays as it was: an increase left behind stops no level.
 func TestALevelUpIsNotRefusedForAMissingIncrease(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)

@@ -14,6 +14,9 @@ import (
 // there and less the points of a table race that were placed there by hand. The points pay the levels in the order of
 // the sheet's classes and levels, and a sheet is never asked for more than its abilities still take.
 //
+// An ability with a negative manual bonus takes no increase: the pick would only cancel the bonus. A feat may write
+// there, and then what it wrote is not looked for in the other abilities.
+//
 // A pick goes to Build.ExtraAbilityBonuses and nowhere else: LayAbilityIncreases is the one function that writes it,
 // for the preview (ChoicesWithPicks) and for the save.
 
@@ -33,6 +36,18 @@ type increaseLevel struct {
 	classIndex, level int // classIndex is the position in Build.Classes, from 1
 }
 
+// negativeBonusPT says why an ability with a negative manual bonus takes no increase.
+const negativeBonusPT = "Tem bônus manual negativo. Tire-o antes de aumentar."
+
+// increaseRoomFor is the points an ability can still take: up to its ceiling and to the largest manual bonus, and
+// none while its manual bonus is negative.
+func increaseRoomFor(own, ceiling, manual int) int {
+	if manual < 0 {
+		return 0
+	}
+	return max(min(ceiling-own, MaxManualBonus-manual), 0)
+}
+
 // increaseDue is an increase level that no feat took, with the points it misses and the manual ones that pay it.
 type increaseDue struct {
 	increaseLevel
@@ -45,9 +60,12 @@ type increaseDue struct {
 type increaseState struct {
 	increaseDue
 	before map[Ability]int
-	room   map[Ability]int // the points each ability can still take here
+	room   map[Ability]int    // the points each ability can still take here
+	why    map[Ability]string // why an ability takes none
 	picked []string
 	raised map[Ability]int
+	// short is what the sheet with the picks laid on it still owes and no other choice shows (markShort).
+	short int
 }
 
 func (c *content) increaseLevels(b Build) []increaseLevel {
@@ -71,11 +89,11 @@ func (c *content) increasesDue(b Build, abilities []AbilityScore) []increaseDue 
 	}
 	free := positiveManual(b)
 	c.takeRacePoints(b, free)
-	taken := c.takeFeats(b, levels, free)
+	taken := c.takeFeats(b, levels, free, abilities)
 	room := 0
 	for _, s := range abilities {
 		own, ceiling := s.ownAndCeiling()
-		room += max(ceiling-own, 0)
+		room += increaseRoomFor(own, ceiling, b.ExtraAbilityBonuses[s.Ability])
 	}
 	var out []increaseDue
 	for _, l := range levels {
@@ -146,7 +164,7 @@ func (c *content) takeRacePoints(b Build, free map[Ability]int) {
 }
 
 // takeFeats says which increase levels a feat took, and takes from free what those feats wrote there.
-func (c *content) takeFeats(b Build, levels []increaseLevel, free map[Ability]int) map[string]bool {
+func (c *content) takeFeats(b Build, levels []increaseLevel, free map[Ability]int, abilities []AbilityScore) map[string]bool {
 	taken := map[string]bool{}
 	for _, feat := range slices.Sorted(maps.Keys(b.FeatSlots)) {
 		slot := b.FeatSlots[feat]
@@ -156,11 +174,34 @@ func (c *content) takeFeats(b Build, levels []increaseLevel, free map[Ability]in
 		taken[slot] = true
 		if f := c.feats[feat]; f != nil {
 			if inc := c.featEntry(f).Increase; inc != nil {
-				takePoints(free, inc.From, inc.Count*inc.Value, inc.Value)
+				takeFeatPoints(b, inc, free, abilities)
 			}
 		}
 	}
 	return taken
+}
+
+// takeFeatPoints takes from free what a feat with this increase wrote in the manual bonuses. Where it cannot be told,
+// the doubt goes to the player: a feat whose abilities are all at their ceiling is taken to have written nothing the
+// increases need, and an ability with a negative bonus is taken to be where a feat wrote.
+func takeFeatPoints(b Build, inc *FeatIncrease, free map[Ability]int, abilities []AbilityScore) {
+	room := slices.ContainsFunc(abilities, func(s AbilityScore) bool {
+		own, ceiling := s.ownAndCeiling()
+		return own < ceiling && slices.Contains(inc.From, s.Ability)
+	})
+	if !room {
+		return
+	}
+	count := inc.Count
+	for _, a := range inc.From {
+		if b.ExtraAbilityBonuses[a] < 0 {
+			count--
+		}
+	}
+	// The abilities with the fewest points first: a whole increase stays together.
+	from := slices.Clone(inc.From)
+	slices.SortStableFunc(from, func(x, y Ability) int { return cmp.Compare(free[x], free[y]) })
+	takePoints(free, from, max(count, 0)*inc.Value, inc.Value)
 }
 
 // LayAbilityIncreases returns b with the picks added to its manual ability bonuses, and a problem for each pick it did
@@ -172,10 +213,34 @@ func (c *Content) LayAbilityIncreases(b Build, picks []IncreasePick) (Build, []C
 }
 
 // ChoicesWithPicks is Choices of the sheet with the picks laid on it, as the save lays them: each increase choice shows
-// its pick, over what b's own manual bonuses already pay.
+// its pick, over what b's own manual bonuses already pay. A race placed by hand is read from b's own bonuses, never
+// from the picks, and what the sheet with the picks would still owe stays missing: no choice it shows done is missing
+// in the save.
 func (c *Content) ChoicesWithPicks(b Build, picks []IncreasePick) (ChoiceSet, []ChoiceProblem) {
 	laid, states, problems := c.c.layIncreases(b, picks)
-	return c.c.choiceSetOf(laid, states), problems
+	c.c.markShort(laid, states)
+	return c.c.choiceSetOf(laid, b.ExtraAbilityBonuses, states), problems
+}
+
+// markShort puts on the last picked increase what laid, the sheet with the picks, still owes beyond the choices with
+// no pick: the saved sheet is judged with nothing to tell a pick from a bonus placed by hand.
+func (c *content) markShort(laid Build, states []increaseState) {
+	last, unpicked := -1, 0
+	for i, st := range states {
+		if st.picked == nil {
+			unpicked += st.missing
+		} else {
+			last = i
+		}
+	}
+	if last < 0 {
+		return
+	}
+	owes := 0
+	for _, due := range c.increasesDue(laid, derive(laid, c).Abilities) {
+		owes += due.missing
+	}
+	states[last].short = max(owes-unpicked, 0)
 }
 
 func (c *content) layIncreases(b Build, picks []IncreasePick) (Build, []increaseState, []ChoiceProblem) {
@@ -192,9 +257,13 @@ func (c *content) layIncreases(b Build, picks []IncreasePick) (Build, []increase
 	var states []increaseState
 	var problems []ChoiceProblem
 	for _, due := range c.increasesDue(b, abilities) {
-		st := increaseState{increaseDue: due, before: maps.Clone(score), room: map[Ability]int{}}
+		st := increaseState{increaseDue: due, before: maps.Clone(score), room: map[Ability]int{}, why: map[Ability]string{}}
 		for _, a := range AllAbilities() {
-			st.room[a] = max(min(due.missing, ceiling[a]-score[a]), 0)
+			manual := laid.ExtraAbilityBonuses[a]
+			st.room[a] = min(due.missing, increaseRoomFor(score[a], ceiling[a], manual))
+			if st.room[a] == 0 {
+				st.why[a] = blockedIncreasePT(score[a], ceiling[a], manual)
+			}
 		}
 		i := slices.IndexFunc(rest, func(p IncreasePick) bool { return p.ChoiceKey == due.feature })
 		if i >= 0 && due.missing > 0 {
@@ -210,6 +279,17 @@ func (c *content) layIncreases(b Build, picks []IncreasePick) (Build, []increase
 		problems = append(problems, increaseProblem(ChoiceProblemNotOpen, p.ChoiceKey, 0))
 	}
 	return laid, states, problems
+}
+
+// blockedIncreasePT says why an ability takes no points of an increase.
+func blockedIncreasePT(score, ceiling, manual int) string {
+	switch {
+	case manual < 0:
+		return negativeBonusPT
+	case score >= ceiling:
+		return fmt.Sprintf("Já está em %d.", score)
+	}
+	return fmt.Sprintf("O bônus manual já está em %s.", signed(MaxManualBonus))
 }
 
 // lay adds what the option keys raise to the sheet and to the running scores; false when they are not an answer.
@@ -270,9 +350,9 @@ func (cb *choiceBuilder) increases(states []increaseState) {
 		g := cb.group(ChoiceOriginClass, st.class, st.level, st.classIndex)
 		ch := cb.addChoice(g, &Choice{
 			Key: st.feature, FeatureKey: st.feature, Kind: ChoiceKindAbilityIncrease, TitlePT: c.namePT(st.feature),
-			Picks: st.missing, Picked: st.picked, PaidPT: c.paidText(st.paid),
+			Picks: st.missing + st.short, Picked: st.picked, PaidPT: c.paidText(st.paid), short: st.short,
 		})
-		if st.missing == 0 {
+		if ch.Picks == 0 {
 			continue
 		}
 		var results []string
@@ -281,9 +361,7 @@ func (cb *choiceBuilder) increases(states []increaseState) {
 			o := ChoiceOption{
 				Key: abilityValue(a), NamePT: c.namePT(string(a)), Score: score, Room: st.room[a],
 				ScoreModifiers: []int{modifier(score), modifier(score + 1), modifier(score + 2)},
-			}
-			if o.Room == 0 {
-				o.ReasonPT = fmt.Sprintf("Já está em %d.", score)
+				ReasonPT:       st.why[a],
 			}
 			ch.Options = append(ch.Options, o)
 			if n := st.raised[a]; n > 0 {

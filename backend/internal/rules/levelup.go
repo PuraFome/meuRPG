@@ -1728,7 +1728,7 @@ func checkChoiceProblems(setBefore, setAfter ChoiceSet, stored []string, opened 
 	opens := openedChoices(setBefore, setAfter, opened)
 	past, pastAfter := overflowSizes(setBefore), overflowSizes(setAfter)
 	for _, p := range slices.Concat(setAfter.unmetPoolPicks(), setAfter.ChoiceProblemsSince(stored, true)) {
-		// An increase left behind stops no level (question-1 F6): checkAbilities judges the level's own.
+		// An increase left behind stops no level: checkAbilities judges only what this level raised.
 		if p.Code == ChoiceProblemMissing && (p.increase || opens[p.ChoiceKey]) || p.Code == ChoiceProblemPrerequisite && lacked[p.OptionKey] {
 			continue
 		}
@@ -2021,6 +2021,11 @@ func checkAbilities(before, after Build, asi bool, feat *FeatEntry, c *content) 
 		return checkFeatIncrease(feat.Increase, before, after, room)
 	case total != abilityScoreImprovementPoints:
 		return refuse(field, LevelUpReasonAbilityShape, "+2 in one ability or +1 in two")
+	}
+	for _, a := range raised {
+		if before.ExtraAbilityBonuses[a] < 0 {
+			return refuse(field+"."+protoAbility[a], LevelUpReasonAbilityShape, negativeBonusPT)
+		}
 	}
 	return checkRaisedWithinRoom(raised, before, after, room)
 }

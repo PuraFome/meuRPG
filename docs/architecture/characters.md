@@ -177,6 +177,7 @@ Who rolls is the player or the pending member; the master gets `permission_denie
 **Other creation checks.**
 
 - The positive `extra_ability_bonuses`, plus what each item score lifts over the character's own score (`rules.PlacedAbilityPoints`), may not exceed what the race lets you place plus 2 per Ability Score Improvement reached (`rules.FreeAbilityPoints`): `EXTRA_BONUSES`.
+- An Ability Score Improvement nothing paid is an open choice (`rules/abilityincrease.go`), counted in points: 2 for each class level that gives one and no feat took, paid by the positive manual bonuses less what a table race placed by hand and what such a feat wrote there. An ability with a negative manual bonus has no room for it, and a penalty therefore goes in the score, not in the manual bonus. The preview keeps missing whatever the saved sheet would still owe, so it never calls done what the save refuses (the saved sheet cannot tell a pick from a bonus typed by hand).
 - Hit points above level 1 follow the table rule: `HIT_POINTS_RULE`.
 - **Feats are the master's in the editor** (`featguard.go`): `CreateCharacter` and `UpdateCharacter` compare the sheet's feats with the stored ones and, for anyone but the campaign's master, answer `permission_denied` when they differ.
   A player's feats come from `LevelUpCharacter` and the table's choices.

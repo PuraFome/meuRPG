@@ -160,6 +160,8 @@ type Choice struct {
 	// legacy counts the selections a sheet made before they were asked here (a
 	// bonus cantrip in the cantrip list) without saying which ones.
 	legacy int
+	// short is what an increase still misses with its pick laid (markShort).
+	short int
 	// viaCantrips says the picks are cantrips the cantrip list carries too (a bonus
 	// cantrip): the guided level-up asks for them with the cantrips.
 	viaCantrips bool
@@ -168,8 +170,8 @@ type Choice struct {
 // Done is how many of the choice's selections are made (never more than Picks). A pick of an
 // option another choice took is a repeat, not a selection made.
 func (ch Choice) Done() int {
-	if ch.Kind == ChoiceKindAbilityIncrease && len(ch.Picked) == 1 {
-		return ch.Picks // the one ability picked takes every point
+	if ch.Kind == ChoiceKindAbilityIncrease && len(ch.Picked) > 0 {
+		return ch.Picks - ch.short // the abilities picked take every point the choice had open
 	}
 	n := min(len(ch.Picked)-ch.repeats()+ch.legacy, ch.Picks)
 	if n > 0 && ch.needsTexts() && !ch.textsComplete() {
@@ -443,6 +445,8 @@ type choiceBuilder struct {
 	c *content
 	b Build
 	x *deriver
+	// manual are the bonuses a table race may have been placed in by hand (choiceSetOf).
+	manual map[Ability]int
 
 	plain  []string
 	scoped map[string][]string
@@ -464,14 +468,15 @@ type choiceBuilder struct {
 
 func (c *content) choiceSet(b Build) ChoiceSet {
 	_, states, _ := c.layIncreases(b, nil)
-	return c.choiceSetOf(b, states)
+	return c.choiceSetOf(b, b.ExtraAbilityBonuses, states)
 }
 
-// choiceSetOf is the choices of b with these increases.
-func (c *content) choiceSetOf(b Build, increases []increaseState) ChoiceSet {
+// choiceSetOf is the choices of b with these increases. manual are the manual bonuses a table race may have been placed
+// in by hand: b's own, or those b had before the increases' picks were laid.
+func (c *content) choiceSetOf(b Build, manual map[Ability]int, increases []increaseState) ChoiceSet {
 	x := &deriver{b: b, c: c, d: &Derived{}, proficient: map[string]bool{}, conditions: map[*Effect]bool{}}
 	x.resolve()
-	cb := &choiceBuilder{c: c, b: b, x: x, scoped: map[string][]string{}, used: map[string]bool{}, groups: map[string]*groupBuild{}}
+	cb := &choiceBuilder{c: c, b: b, manual: manual, x: x, scoped: map[string][]string{}, used: map[string]bool{}, groups: map[string]*groupBuild{}}
 	for _, k := range b.FeatureChoices {
 		if choiceKey, value, ok := SplitScopedChoice(k); ok {
 			if !slices.Contains(cb.scoped[choiceKey], value) {

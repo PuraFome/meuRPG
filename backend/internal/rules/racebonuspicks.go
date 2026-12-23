@@ -181,7 +181,7 @@ func (cb *choiceBuilder) bonusChoices(raceKey string, sets [][]int) {
 	c := cb.c
 	g := cb.group(ChoiceOriginRace, raceKey, 0, 0)
 	picks := c.racePicksOf(raceKey, cb.scoped)
-	legacy := c.legacyBonusSet(raceKey, cb.b.ExtraAbilityBonuses, cb.scoped)
+	legacy := c.legacyBonusSet(raceKey, cb.manual, cb.scoped)
 	chosen := picks.set
 	if len(sets) > 1 {
 		ch := cb.addChoice(g, &Choice{Key: BonusSetChoiceKey(raceKey), FeatureKey: raceKey, Kind: ChoiceKindOptions, TitlePT: "Grupo de bônus de habilidade", Picks: 1})
