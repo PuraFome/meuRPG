@@ -112,6 +112,9 @@ export class PairFoot {
         if (stacked === this.stacked()) {
           this.wrap.set(overflows);
         }
+        if (stacked !== this.stacked()) {
+          this.keepFocus(foot);
+        }
         this.stacked.set(stacked);
       };
       check();
@@ -132,6 +135,18 @@ export class PairFoot {
         },
         { injector: this.injector },
       );
+    });
+  }
+
+  /** The two buttons are drawn again when they change places: the one that had the focus takes it back. */
+  private keepFocus(foot: HTMLElement): void {
+    const held = foot.ownerDocument.activeElement;
+    if (!held || !foot.contains(held)) {
+      return;
+    }
+    const button = held.classList.contains('pf__cancel') ? '.pf__cancel' : '.pf__go, .pf__off';
+    afterNextRender(() => foot.querySelector<HTMLElement>(button)?.focus(), {
+      injector: this.injector,
     });
   }
 }
