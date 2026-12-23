@@ -151,6 +151,21 @@ func (w *lateJoinWorld) wantFirstTurnOfItsOwn(t *testing.T, id string) {
 	}
 }
 
+// wantTheScreenToWait: the table screen says of the newcomer alone that she has no initiative yet, until she has one.
+func (w *lateJoinWorld) wantTheScreenToWait(t *testing.T, want ...string) {
+	t.Helper()
+	var got []string
+	screen := must(w.master.screen.GetTableScreen(t.Context(), rq(&playv1.GetTableScreenRequest{CampaignId: w.campaign})))
+	for _, c := range screen.GetStage().GetCombat().GetOrder() {
+		if c.GetAwaitsInitiative() {
+			got = append(got, c.GetName())
+		}
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("the table screen waits for the initiative of %v, want %v", got, want)
+	}
+}
+
 // heardDuring is the kinds of event each player's stream heard during the script, each once.
 func (w *lateJoinWorld) heardDuring(t *testing.T, act func()) map[string]string {
 	t.Helper()
@@ -186,10 +201,12 @@ func lateJoinScript(t *testing.T, hidden bool) map[string]string {
 	heard := w.heardDuring(t, func() {
 		id := w.comeIn(t)
 		w.reads(t, "before the roll", id, out)
+		w.wantTheScreenToWait(t, "Brisa")
 		if err := w.roll(w.duda, id); err != nil {
 			t.Fatalf("Duda's SubmitInitiative() error = %v", err)
 		}
 		w.reads(t, "after the roll", id, out)
+		w.wantTheScreenToWait(t)
 		out["a second roll"] = lateRefusal(w.roll(w.duda, id))
 		w.wantAsAPartyMember(t, id)
 		w.wantFirstTurnOfItsOwn(t, id)

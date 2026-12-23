@@ -287,6 +287,8 @@ message TvCombatant {
   bool on_turn = 4;
   // True for a player character.
   bool is_player = 5;
+  // True for a player character of a running combat that has no initiative yet. Any other combatant without one reads false.
+  bool awaits_initiative = 6;
 }
 
 // TvRoll is a free roll made for the whole table (MR-052).
