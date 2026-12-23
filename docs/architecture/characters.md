@@ -428,7 +428,7 @@ It returns `ErrAmmunitionRecovered` when it was done and `ErrNothingToRecover` w
 
 `SetPreparedSpells` (`prepared.go`) changes only `prepared_spell_keys`, on a locked sheet too, for a full sheet with a class that prepares (a `Spellcasting` with a limit).
 It runs under play's funnel (`InSession`): the session's row first, then the character's.
-The window is `character_vitals.prepare_open` (`CharacterVitals.prepare_open`): a long rest sets it for a character whose class prepares (`TakeRest`, no revision moves), and the owner's save clears it, also a save of the same list.
+The window is `character_vitals.prepare_open` (`CharacterVitals.prepare_open`): a long rest sets it for a character whose class prepares (`TakeRest`, no revision moves), and the owner's save clears it, also a save of the same list. A return to the reserve clears it too, and a sheet with no class that prepares reads it as closed.
 The master needs no window and spends none.
 `Character.can_prepare_spells` says whether the caller may call it now.
 The checks run in this order: the request's shape, `not_found`, a stale revision (`aborted`), a basic sheet or no class that prepares, a dead character, for the owner a combat (`PREPARE_IN_COMBAT`) and the window (`PREPARE_NEEDS_LONG_REST`), then the list (the content's archived entries, then the issues of the derived sheet).
