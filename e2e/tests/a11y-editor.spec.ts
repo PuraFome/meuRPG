@@ -1414,6 +1414,8 @@ async function scanAbilityIncrease(browser: Browser, colorScheme: 'light' | 'dar
     const block = (page: Page, level: number) => page.getByRole('region', { name: `Incremento no Valor de Habilidade, Guerreiro · nível ${level}` });
 
     await fill(p, 'characters/new');
+    await expect(block(p, 4)).toContainText('Preencha os seis valores primeiro.');
+    await expectScreenPasses(p, `Habilidades, sem os seis valores ${where}`);
     await p.locator('.seg__item').filter({ hasText: 'Digitar' }).click();
     await expect(block(p, 4)).toContainText('Falta escolher');
     await expect(p.locator('#choices-missing')).toContainText('faltam os incrementos dos níveis 4 e 6.');
@@ -1430,8 +1432,8 @@ async function scanAbilityIncrease(browser: Browser, colorScheme: 'light' | 'dar
     await expectScreenPasses(p, `Habilidades, um incremento feito e dobrado ${where}`);
 
     // The longest reason and the shortest, under their names: a negative manual bonus and a score at 20.
-    await p.getByLabel('Sabedoria', { exact: true }).fill('19');
-    await p.locator('details.bonuses > summary').click();
+    await p.getByLabel('Força', { exact: true }).fill('18');
+    await p.locator('details.bonuses > summary').filter({ hasText: 'Bônus manuais' }).click();
     await p.getByLabel('Constituição (bônus manual)').fill('-1');
     await expect(block(p, 6).getByText('Tem bônus manual negativo. Tire-o antes de aumentar.')).toBeVisible();
     await expect(block(p, 6).getByText('Já está em 20.')).toBeVisible();
