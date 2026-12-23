@@ -69,6 +69,12 @@ export interface PairDie {
   readonly faces: readonly number[];
 }
 
+/** The physical d20 of each attack roll (ray) of a spell with several: one face, or the two of advantage or
+ * disadvantage, for each ray, in the order of the targets and of the rays each takes. */
+export interface RayDie {
+  readonly rays: readonly (readonly number[])[];
+}
+
 /** How the d20 of a death save comes: as an attack's, or the two faces typed with advantage or disadvantage. */
 export type DeathSaveDie = AttackDie | PairDie;
 

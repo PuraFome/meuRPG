@@ -9,6 +9,7 @@ import {
   type PairDie,
   type ModeChoice,
   type PoolDie,
+  type RayDie,
   type SlotRef,
   type MetamagicSpec,
   type CastTarget,
@@ -36,7 +37,7 @@ export class CombatCastCalls {
     spellKey: string,
     slot: SlotRef | null,
     targets: readonly CastTarget[],
-    die: AttackDie | PoolDie | PairDie | null,
+    die: AttackDie | PoolDie | PairDie | RayDie | null,
     key: string,
     summon?: SummonRequest,
     damageTypeKey = '',
@@ -59,6 +60,9 @@ export class CombatCastCalls {
       damageTypeKey,
       roll: castRollOneof(die),
       d20Faces: die && 'faces' in die ? [...die.faces] : [],
+      ...(die && 'rays' in die
+        ? { rayRolls: die.rays.map((faces) => ({ d20Faces: [...faces] })) }
+        : {}),
       ...(mode ? { rollMode: mode.mode, modeReason: mode.reason } : {}),
       metamagic: metamagic.map((m) => ({
         key: m.key,

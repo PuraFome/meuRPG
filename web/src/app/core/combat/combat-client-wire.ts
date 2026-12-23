@@ -11,6 +11,7 @@ import {
   type AttackDie,
   type PairDie,
   type PoolDie,
+  type RayDie,
   type AttackResult,
   type AreaChoice,
   type CastExtras,
@@ -35,8 +36,9 @@ export function castExtrasBody(extras: CastExtras) {
   };
 }
 
-/** The roll of a cast as the request's oneof: the app rolls, a typed pool sum, or a typed d20. */
-export function castRollOneof(die: AttackDie | PoolDie | PairDie | null) {
+/** The roll of a cast as the request's oneof: the app rolls, a typed pool sum, or a typed d20. A pair and the faces of
+ * several rays go in their own fields, with no oneof set. */
+export function castRollOneof(die: AttackDie | PoolDie | PairDie | RayDie | null) {
   if (!die) {
     return { case: undefined };
   }
