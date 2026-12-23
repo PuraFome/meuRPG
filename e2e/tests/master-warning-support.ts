@@ -148,6 +148,11 @@ export async function tapFarOnMap(m: Page): Promise<Locator> {
   await m.getByRole('button', { name: 'Atacar com Maça' }).click();
   const asking = m.getByRole('region', { name: 'Escolha do alvo' });
   await expect(asking).toBeVisible();
+  // On a phone the map is another tab of the combat; on a laptop it is on the screen already.
+  const mapTab = m.getByRole('tab', { name: 'Mapa' });
+  if ((m.viewportSize()?.width ?? 0) < 768) {
+    await mapTab.click();
+  }
   // The name of the button is "Escolher … como alvo" for a creature that can be tapped, and "…: reason" for one that cannot.
   await m.getByRole('button', { name: /^(Escolher Capitão Goblin como alvo|Capitão Goblin: )/ }).click();
   return asking;
@@ -169,9 +174,10 @@ export async function aimWightAtBrisa(m: Page): Promise<Locator> {
 export async function openNpcGrapple(m: Page): Promise<Locator> {
   await m.getByRole('button', { name: 'Agarrar ou empurrar por um NPC' }).click();
   const sheet = m.getByRole('dialog', { name: 'Agarrar ou empurrar por um NPC' });
-  const giant = sheet.getByRole('option', { name: /^Gigante do gelo/ });
+  const target = sheet.getByLabel('Alvo', { exact: true });
+  const giant = target.getByRole('option', { name: /^Gigante do gelo/ });
   await expect(giant).toHaveCount(1);
-  await sheet.getByLabel('Alvo', { exact: true }).selectOption((await giant.getAttribute('value'))!);
+  await target.selectOption((await giant.getAttribute('value'))!);
   return sheet;
 }
 

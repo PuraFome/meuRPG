@@ -138,7 +138,7 @@ for (const [colorScheme, theme] of themes) {
       await closeSheets(t);
 
       const asking = await tapFarOnMap(t.m);
-      await expect(asking).toContainText(/Capitão Goblin: Longe demais/);
+      await expect(asking).toContainText(/Capitão Goblin: fora de alcance/);
       await expectScreenPasses(t.m, `O alvo fora da regra tocado no mapa ${where}`);
     } finally {
       await t.done();
