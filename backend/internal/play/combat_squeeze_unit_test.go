@@ -179,9 +179,12 @@ func TestSpaceSqueezeSourcesAreVeiledByRole(t *testing.T) {
 	if h := (combatViewer{master: true}).hidesSource(nil, rider); h != nil {
 		t.Error("the master has sources hidden")
 	}
-	own := hiddenToRoller(nil, rider)
-	if !own(attack) || !own(save) || hiddenToRoller(nil, shown)(attack) {
+	own := hiddenToRoller(nil, rider, nil)
+	if !own(attack) || !own(save) || hiddenToRoller(nil, shown, nil)(attack) {
 		t.Error("hiddenToRoller does not follow the roller's veil")
+	}
+	if !hiddenToRoller(nil, shown, map[string]bool{"mount": true})(attack) {
+		t.Error("a mount unseen in the fog does not veil the rider's squeeze")
 	}
 }
 

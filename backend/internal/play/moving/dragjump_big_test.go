@@ -58,8 +58,8 @@ func TestADragOfOneSquareIsAsBefore(t *testing.T) {
 	}
 }
 
-// A bigger pair's creature ends apart from the grappler and beside it, where its whole space can be stood in, and every
-// square of its space is one the grappler does not take.
+// A bigger pair's creature ends apart from the grappler and beside it, on the squares it holds there: its whole space
+// where that can be stood in, else squeezed. None of them is one the grappler takes.
 func TestABigDragEndsBesideTheNewSpaceWhereItFits(t *testing.T) {
 	t.Parallel()
 	r := newDraws(3)
@@ -88,7 +88,8 @@ func wantBeside(t *testing.T, d Drag, held, by grid.Space, walking bool) {
 	if walking { // the doors its walk opens are open
 		stand = d.opened(d.Plan)
 	}
-	if dc, dr := grid.Gap(now, left); max(dc, -dc, dr, -dr) != 1 || left.Any(func(at grid.Square) bool { return !stand.Standable(at) }) {
+	left, room := stand.Stand(left)
+	if dc, dr := grid.Gap(now, left); max(dc, -dc, dr, -dr) != 1 || room == grid.RoomNone {
 		t.Fatalf("walking %v: %+v of %+v ends on %v, not beside %v on free ground", walking, held, by, got, now)
 	}
 }
@@ -146,7 +147,7 @@ func TestWhereABigDragEnds(t *testing.T) {
 func TestABigDragIsNotLeftInAWallItDidNotKnow(t *testing.T) {
 	t.Parallel()
 	d := DragOf(terrainWith(), grid.Space{At: cell(3, 3), Side: 1}, grid.Space{At: cell(1, 2), Side: 2}, grid.Mover{})
-	d.To, d.Real = cell(5, 3), terrainWith(cell(3, 2))
+	d.To, d.Real = cell(5, 3), terrainWith(cell(3, 2), cell(4, 2), cell(3, 3), cell(4, 3))
 	got, ok := d.Walk(func(grid.Square) bool { return true })
 	if !ok || d.MayLeave(got, true) {
 		t.Errorf("Walk = %v, %v and it may be left there; want a place that may not", got, ok)
