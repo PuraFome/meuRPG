@@ -72,9 +72,11 @@ func (s *Service) UseConsumable(ctx context.Context, req *connect.Request[playv1
 		use.target = id
 	}
 	var run consumableRun
-	err = s.txOpen(ctx, call.m.CampaignID, func(tx pgx.Tx, h *hints, session playdb.GameSession) error {
-		run = consumableRun{} // a retry starts over
-		return s.useConsumableTx(ctx, tx, h, session, use, &run)
+	err = s.SettlingSight(ctx, call.m.CampaignID, func(ctx context.Context) error { // the use settles the combat
+		return s.txOpen(ctx, call.m.CampaignID, func(tx pgx.Tx, h *hints, session playdb.GameSession) error {
+			run = consumableRun{} // a retry starts over
+			return s.useConsumableTx(ctx, tx, h, session, use, &run)
+		})
 	})
 	if err != nil {
 		return nil, s.dbError(ctx, "use a consumable", err)

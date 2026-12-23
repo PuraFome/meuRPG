@@ -8,6 +8,7 @@ import (
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
 // The last roads on which a held question stayed open after no answer could be given, so the turn could not end (#1587;
@@ -184,6 +185,102 @@ func TestMarkingDeadWithNothingHeldWorks(t *testing.T) {
 	})
 }
 
+// --- the saving throws of the dead ---
+
+// deadSave is a saving throw of a halfling's that waits with its Lucky question: asked has the window open and the question held.
+type deadSave struct {
+	name string
+	ask  func(t *testing.T) (a *armed, e *playv1.Encounter, c *charactersv1.Character, holdID string)
+}
+
+// concentrationSaveAsked is Pensantus, a halfling who concentrates on Teia, hit and asked a concentration save that shows a 1.
+func concentrationSaveAsked(t *testing.T) (*armed, *playv1.Encounter, *charactersv1.Character, string) {
+	t.Helper()
+	a, e := concentratingHitOn(t, newCastersOf(t, 3, "race:halfling"), 6)
+	w := a.windowOf(t, a.ana, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE)
+	res, err := a.resolveConcentration(t, a.ana, e, w.GetId(), concentrationFace(1))
+	id := res.GetHeldRollOffer().GetHoldId()
+	if err != nil || id == "" {
+		t.Fatalf("ResolveConcentrationSave() = %v, %v; want Lucky's question", res, err)
+	}
+	return a, e, a.pens, id
+}
+
+func wantNoSave(t *testing.T, a *armed, kind playv1.ReactionKind) {
+	t.Helper()
+	if w := a.windowOf(t, a.master, kind); w != nil {
+		t.Fatalf("the window %v is still open", w)
+	}
+}
+
+func TestTheDeadConcentratorOwesNoSaveAndItsConcentrationEnds(t *testing.T) {
+	t.Parallel()
+	a, e, c, id := concentrationSaveAsked(t)
+	a.markedDead(t, c)
+	wantNoSave(t, a, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE)
+	party := favorPartyOf(t, a)
+	mustHaveEnded(t, party, id, "marked dead with a concentration save waiting", false)
+	if got := byLabel(t, a.get(t, a.master), "Pensantus").GetConcentrationSpell(); got != "" {
+		t.Errorf("the dead Pensantus concentrates on %q", got)
+	}
+	var lines int
+	for _, r := range a.log(t, a.master, e).GetRounds() {
+		for _, en := range r.GetEntries() {
+			if en.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_CONDITIONS_CHANGED && en.GetConcentrationEndedKey() == webSpell {
+				lines++
+			}
+		}
+	}
+	if lines != 1 {
+		t.Errorf("the log has %d lines of the concentration that ended, want 1", lines)
+	}
+	wantMasterPassesTheTurn(t, a, e)
+}
+
+func TestALivingCharacterKeepsItsConcentrationSaveWhenAnotherIsMarkedDead(t *testing.T) {
+	t.Parallel()
+	a, _, _, id := concentrationSaveAsked(t)
+	a.markedDead(t, a.toren)
+	mustStillWait(t, favorPartyOf(t, a), id, "another character marked dead")
+	if a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE) == nil {
+		t.Error("the living Pensantus's concentration save closed")
+	}
+}
+
+// The master asked this save (he rolled it for Toren), so only the death ends it; another's death does not.
+func TestTheDeadOweNoEffectSaveAndTheTurnEnds(t *testing.T) {
+	t.Parallel()
+	a, id := mastersEffectSave(t)
+	party := favorPartyOf(t, a)
+	a.markedDead(t, a.pens)
+	mustStillWait(t, party, id, "another character marked dead")
+	if a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE) == nil {
+		t.Fatal("the living Toren's effect save closed")
+	}
+	a.markedDead(t, a.toren)
+	wantNoSave(t, a, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
+	mustHaveEnded(t, party, id, "marked dead with an effect save waiting", false)
+	wantMasterPassesTheTurn(t, a, a.get(t, a.master))
+}
+
+func TestWhatTheDeadConcentratedOnEndsForOthers(t *testing.T) {
+	t.Parallel()
+	a := newCasters(t)
+	e := a.closeFight(t)
+	a.mustAddEffect(t, e, webSpell, []string{"Goblin"}, func(r *playv1.AddLastingEffectRequest) {
+		a.rounds(t, 10, "Pensantus")(r)
+		r.CasterId, r.Concentration = a.id(t, "Pensantus"), new(true)
+	})
+	const held = `SELECT count(*) FROM combatant_states WHERE source_key = $1`
+	if n := a.count(t, held, webSpell); n != 1 {
+		t.Fatalf("Teia's effects = %d, want 1", n)
+	}
+	a.markedDead(t, a.pens)
+	if n := a.count(t, held, webSpell); n != 0 {
+		t.Errorf("Teia's effects = %d after its caster was marked dead, want none", n)
+	}
+}
+
 // --- road 2: a free reaction attack whose roller plays next ---
 
 // freeReaction is Toren's reaction attack on the Goblin, with no offer and no window, waiting for Lucky's question on the
@@ -225,6 +322,27 @@ func TestTheQuestionOfAFreeReactionStaysWhileItsRollerIsOffTurn(t *testing.T) {
 	mustStillWait(t, f.favorParty, id, "a turn passed to another combatant")
 	if _, err := f.answerHeldRoll(t, f.caio, id, luckyAnswer(2)); err != nil {
 		t.Errorf("the answer of the reaction attack error = %v", err)
+	}
+}
+
+// An offer's question that the player's answer cannot use now (total cover) stays, and the master may still answer it.
+func TestAnOfferQuestionStaysWhenCoverRefusesThePlayersAnswer(t *testing.T) {
+	t.Parallel()
+	a, id, _ := offerQuestion(t)
+	e := a.get(t, a.master)
+	if _, err := a.master.combat.SetCombatantCover(t.Context(), connect.NewRequest(&playv1.SetCombatantCoverRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Goblin"), IdempotencyKey: newKey(),
+		Cover: playv1.CoverDegree_COVER_DEGREE_TOTAL,
+	})); err != nil {
+		t.Fatalf("SetCombatantCover(Goblin) error = %v", err)
+	}
+	if _, err := a.answerHeldRoll(t, a.caio, id, luckyAnswer(2)); err == nil {
+		t.Fatal("the player's answer was accepted behind total cover")
+	}
+	mustStillWait(t, favorPartyOf(t, a), id, "a player's answer refused for total cover")
+	a.h.afterThePlayersChance()
+	if _, err := a.answerHeldRoll(t, a.master, id, luckyAnswer(2)); err != nil {
+		t.Errorf("the master's answer error = %v", err)
 	}
 }
 
@@ -360,6 +478,25 @@ func TestADeathSaveQuestionEndsWhenALevelUpBringsTheCharacterUp(t *testing.T) {
 	e, id := savingAtZero(t, a, afterBrisa)
 	torenLevels(t, a)
 	cameUp(t, a, e, id, "a level-up")
+	wantParts(t, a, e, map[string]*user{"Toren": a.caio})
+	wantEndedOnce(t, favorPartyOf(t, a), id, false)
+}
+
+// A pick that raises Constitution raises the maximum, so the character comes up and owes no death save. The open choice is a
+// half-elf's: the stored sheet is made one, with its abilities still to pick, after the halfling's question is asked.
+func TestADeathSaveQuestionEndsWhenACompletedChoiceRaisesTheMaximum(t *testing.T) {
+	t.Parallel()
+	a := newCastersOf(t, 3, "race:halfling")
+	e, id := savingAtZero(t, a, afterBrisa)
+	a.execSQL(t, `UPDATE characters SET sheet = jsonb_set(jsonb_set(sheet #- '{full,subrace_key}', '{full,race_key}', '"race:half-elf"'),
+		'{full,base_scores,constitution}', '13') WHERE id = $1`, a.toren.GetId())
+	if _, err := a.caio.characters.CompleteCharacterChoices(t.Context(), connect.NewRequest(&charactersv1.CompleteCharacterChoicesRequest{
+		CampaignId: a.campaignID, CharacterId: a.toren.GetId(), ExpectedRevision: a.caio.character(t, a.toren).GetRevision(),
+		Picks: []*charactersv1.ChoicePick{{ChoiceKey: rules.AbilityChoiceKey("race:half-elf"), OptionKeys: []string{"ability:con", "ability:dex"}}},
+	})); err != nil {
+		t.Fatalf("CompleteCharacterChoices() error = %v", err)
+	}
+	cameUp(t, a, e, id, "a completed choice that raises the maximum")
 	wantParts(t, a, e, map[string]*user{"Toren": a.caio})
 	wantEndedOnce(t, favorPartyOf(t, a), id, false)
 }

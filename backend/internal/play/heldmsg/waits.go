@@ -103,8 +103,8 @@ func (s Scene) openWindow(id string) bool {
 	return s.open(func(w Window) bool { return strings.EqualFold(w.ID, id) })
 }
 
-// attackWaits says the weapon attack can still be made: its offer and its window wait, its target stands, and its roller is not
-// down nor, on its own turn, unable to act. A reaction and a legendary action end with a roller that is down, and no condition
+// attackWaits says the weapon attack can still be made: its offer and its window wait, its target stands, a free reaction's
+// roller is off turn, and its roller is not down nor, on its own turn, unable to act. A reaction and a legendary action end with a roller that is down, and no condition
 // is read for them: the offers and the windows go with a reactor that cannot react.
 func attackWaits(q question, s Scene) bool {
 	var req playv1.RollAttackRequest
@@ -120,7 +120,15 @@ func attackWaits(q question, s Scene) bool {
 	}
 	offTurn := req.GetAsReaction() || offer != "" || catch != "" || req.GetLegendaryOption() != ""
 	roller := s.fighter(q.roller)
+	if freeReaction(&req) && roller.InTurn {
+		return false // a reaction with no offer and no window is refused on the roller's own turn
+	}
 	return !roller.Down && (offTurn || !roller.CannotAct)
+}
+
+// freeReaction says the attack is a reaction with no offer and no window.
+func freeReaction(req *playv1.RollAttackRequest) bool {
+	return req.GetAsReaction() && req.GetOpportunityOfferId() == "" && req.GetCatchWindowId() == ""
 }
 
 // castWaits says the spell attack can still be cast: its targets stand, and either the READIED window that holds its spell is

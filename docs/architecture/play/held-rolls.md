@@ -120,13 +120,14 @@ This is the one rule of which refusals close a question and which keep it.
 
 A refusal says the roll has nothing left to happen to (`heldClosed`) when it is one of these:
 
-- a final refusal (`rpcerr.IsFinal`);
+- a final refusal (`rpcerr.IsFinal`): an opportunity attack or a readied use that its own facts refuse (out of range, a weapon or spell no longer on the sheet, total cover);
 - a `not_found`;
 - a `failed_precondition` whose detail says it is closed (`heldmsg.ClosedBy`): the session ended; no scene is open or it has no attempt left; the group check closed, was answered already or does not ask the character; the puzzle was solved, stopped, archived or not shown, has no hint check, or has no hint left to try or was tried already.
 
 Out of a combat each of the three closes the question.
 In a combat (the hold has a `round`) a `not_found` that is not final keeps it, since what the roll was for may only be hidden.
 Every other failure (the roll's own rules, a bad answer, a database error) keeps it, in a combat and out of one.
+A readied use that is refused for good ends its question and leaves its window open, to be tried again or passed.
 
 A closed question's refusal goes to the caller and the hold is forgotten in a transaction of its own (`forgetClosedHold`), which gives back the Inspiration it spent, once, so the character's next roll is not refused. In a combat that moves the combat's revision.
 A kept question is answered again. In a combat it also ends with the settling that finds it waits for nothing any more (below), or with the master's end of the turn.
@@ -152,6 +153,9 @@ Every delete of `inspiration_holds` goes through `hold_forget.go`, before the ro
 A hold that spent the master's Inspiration (`favor_spent`) and has no answer gives it back there, once ([favor](favor.md#the-spend)); an answered one gives nothing.
 
 In a combat the rule is one: what each kind of roll waits for is `heldmsg.Waits` (a kind it does not know fails its test), and a question that waits for nothing any more ends, the Inspiration it spent coming back.
+A free reaction attack (no offer, no window) waits for nothing once its roller is on turn.
+A character marked dead owes no death save, so its question ends.
+Marking a character dead, a sheet save or a level-up that raises the maximum hit points, and a consumable used in a combat all settle that combat.
 `pruneQuestions` applies it at the end of every settling: inside a combat's write, and for a change made outside that write by `settleAndTell` (run inside `SettlingSight`, see [fog](fog.md)).
 A window left to the master ends its player's question, though the window stays open (leaving a save to the master runs `pruneQuestions` itself), and the question of the master's own roll of that save, or of that contest's defense, stays.
 No delete of an `inspiration_holds` row is left to the foreign-key cascade from `combatants` and `encounters` (migration 00255): a path that deletes a combatant calls `deleteCombatant`, which forgets the holds first. An archtest fails for any other call of `DeleteCombatant`, for a query that deletes from `combatants` (other than `DeleteCombatant`) or from `encounters`, and for a `deleteCombatant` that deletes before it forgets.
@@ -302,7 +306,7 @@ The answer given again under the same key (a retry after a lost answer) finds th
 **A replay the roll refuses.** `releaseHold` replays the held request inside a savepoint (`guardReplay`: a nested transaction of the answer's own) and keeps a copy of the change's state in memory (`combatTx` and the hints gathered so far). `settleReplay` reads how the replay ended:
 
 - a replay that went through, or that asks (`ambientDoneError`, asking or not), releases the savepoint and keeps what it wrote;
-- a refusal (`clientError`: the target is gone, the slot was spent, a mode asked that the roll's sources do not allow) rolls the savepoint back and puts the copy back, then marks the hold `dropped` and writes the master's `held_dropped` line. Everything the replay wrote is gone with it: the Inspiração, a slot, a reason, a kept d20 or its question, the event, and what it had queued to tell (hints, log lines, pushed moves, vitals). The faces a roller typed for the replay (a table of physical dice) were only in the held request, never in a roll, so none is kept;
+- a refusal (`rpcerr.Refusal`: the target is gone, the slot was spent, a mode asked that the roll's sources do not allow) rolls the savepoint back and puts the copy back, then marks the hold `dropped` and writes the master's `held_dropped` line. Everything the replay wrote is gone with it: the Inspiração, a slot, a reason, a kept d20 or its question, the event, and what it had queued to tell (hints, log lines, pushed moves, vitals). The faces a roller typed for the replay (a table of physical dice) were only in the held request, never in a roll, so none is kept;
 - any other error (a serialization failure, a bug) is no refusal: it aborts the transaction and reaches the retry untouched, and the retry runs the whole answer again.
 
 What stays spent is exactly what the window's own answers wrote before the savepoint: the reactor's slot and reaction, as a reaction used against an action that then did not happen. The reactor's retry (the same answer under the same key) finds the answer stored and the hold dropped, and spends nothing a second time (`favor_replay_refusal_test.go`).

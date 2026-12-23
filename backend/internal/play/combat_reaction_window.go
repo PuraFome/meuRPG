@@ -314,12 +314,15 @@ func (s *Service) factsOf(ctx context.Context, c *combatTx, w playdb.ReactionWin
 			f.SecondStep = w.Step == stepSecond
 			f.ReactionUsed = r.ReactionUsed && !f.SecondStep // a second step comes after the reaction was spent
 			f.Incapacitated = r.Defeated || r.EffectNoReaction || slices.ContainsFunc(r.Conditions, func(k string) bool { return slices.Contains(incapacitating, k) })
-			if !f.Incapacitated && r.Kind == kindPlayer {
+			if r.Kind == kindPlayer {
 				down, err := s.isDown(ctx, c.tx, c.session.CampaignID, r)
+				if down {
+					f.Incapacitated = true
+					f.Dead, err = s.isDead(ctx, c.tx, c.session.CampaignID, r)
+				}
 				if err != nil {
 					return f, err
 				}
-				f.Incapacitated = down
 			}
 		}
 	}
