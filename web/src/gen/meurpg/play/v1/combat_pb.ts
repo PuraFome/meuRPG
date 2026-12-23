@@ -8811,8 +8811,9 @@ export const SpellWallSchema: GenMessage<SpellWall> = /*@__PURE__*/
   messageDesc(file_meurpg_play_v1_combat, 142);
 
 /**
- * SpellArea is where an area spell landed: the point of origin it really had (the
- * caster's square for a cone, a line and a cube) and the squares it covers, after
+ * SpellArea is where an area spell landed: the point of origin it really had (for
+ * a cone, a line and a cube, the square of the caster's space the shape starts
+ * from) and the squares it covers, after
  * the line of effect cut it (walls and doors cut it; cover does not).
  *
  * @generated from message meurpg.play.v1.SpellArea
@@ -9043,8 +9044,8 @@ export const PreviewSpellAreaRequestSchema: GenMessage<PreviewSpellAreaRequest> 
 export type PreviewSpellAreaResponse = Message<"meurpg.play.v1.PreviewSpellAreaResponse"> & {
   /**
    * The point of origin the area really has: the one asked for, or the near side
-   * of a wall for a player's point behind it; the caster's square for a cone, a
-   * line and a cube.
+   * of a wall for a player's point behind it; for a cone, a line and a cube, the
+   * square of the caster's space the shape starts from.
    *
    * @generated from field: meurpg.play.v1.SpellOrigin origin = 1;
    */
@@ -21248,8 +21249,11 @@ export const CombatService: GenService<{
    *
    * The point of origin (SRD 5.1, "Areas of Effect"): a sphere or a cylinder is
    * centered on a point within the spell's range (`origin`); a cone, a line and a
-   * cube come out of the caster, who points a direction (`direction`), and the
-   * caster's own square is not inside; a sphere or a cylinder that is itself Self
+   * cube come out of the edge of the caster's space (the middle of the side that
+   * faces the direction, or the corner on a diagonal; with a wall there, the
+   * nearest square of those sides with none), the caster points a direction
+   * (`direction`), and the caster's space is not inside; a sphere or a cylinder
+   * that is itself Self
    * ("a 15-foot radius around you") is centered on the caster and needs neither.
    * A location is outside the area when no unblocked straight line runs from the
    * origin to it, and only total cover (a wall, a closed door) blocks; a spell

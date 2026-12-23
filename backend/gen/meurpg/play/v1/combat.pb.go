@@ -18774,8 +18774,9 @@ func (x *SpellWall) GetSide() WallSide {
 	return WallSide_WALL_SIDE_UNSPECIFIED
 }
 
-// SpellArea is where an area spell landed: the point of origin it really had (the
-// caster's square for a cone, a line and a cube) and the squares it covers, after
+// SpellArea is where an area spell landed: the point of origin it really had (for
+// a cone, a line and a cube, the square of the caster's space the shape starts
+// from) and the squares it covers, after
 // the line of effect cut it (walls and doors cut it; cover does not).
 type SpellArea struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -19220,8 +19221,8 @@ func (*PreviewSpellAreaRequest_Direction) isPreviewSpellAreaRequest_Area() {}
 type PreviewSpellAreaResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The point of origin the area really has: the one asked for, or the near side
-	// of a wall for a player's point behind it; the caster's square for a cone, a
-	// line and a cube.
+	// of a wall for a player's point behind it; for a cone, a line and a cube, the
+	// square of the caster's space the shape starts from.
 	Origin *SpellOrigin `protobuf:"bytes,1,opt,name=origin,proto3" json:"origin,omitempty"`
 	// The squares inside, in rows from the top.
 	Squares []*SpellOrigin `protobuf:"bytes,2,rep,name=squares,proto3" json:"squares,omitempty"`
