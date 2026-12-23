@@ -3119,7 +3119,8 @@ const (
 	// The master confirmed a character's death: the target.
 	CombatLogKind_COMBAT_LOG_KIND_DEATH_CONFIRMED CombatLogKind = 11
 	// The conditions or the concentration of a combatant changed: the target,
-	// `conditions` and `concentration_ended_key`.
+	// `conditions`, `concentration_ended` and, for the master and the combatant's
+	// player, `concentration_ended_key`.
 	CombatLogKind_COMBAT_LOG_KIND_CONDITIONS_CHANGED CombatLogKind = 12
 	// A member of a joint turn ended their part and the turn goes on ("Brisa
 	// encerrou a parte dela"): the actor. The last part to end is not a line:

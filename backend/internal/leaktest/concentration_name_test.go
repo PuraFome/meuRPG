@@ -277,9 +277,10 @@ func TestRN10_TheLogOfAnEnemysReplacedConcentrationNamesNoSpellToAPlayer(t *test
 	n.compareEnded(t, "replaced by a cast, the name seen")
 }
 
-// A player's character brings a cast of its own into a new combat. Another player reads that its caster concentrates on it
-// only with the name of the combatant's concentration; the cast stays listed.
-func TestRN10_ACastCarriedIntoACombatIsConcentratedOnForWhoReadsTheName(t *testing.T) {
+// carriedCast has Caio's wizard cast Detect Magic outside a combat and starts a second one, which carries the
+// concentration; it returns the world and the cast.
+func carriedCast(t *testing.T) (*world, string) {
+	t.Helper()
 	w := newWorld(t)
 	ctx, m := t.Context(), w.master
 	must(m.combat.EndEncounter(ctx, rq(&playv1.EndEncounterRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId(), IdempotencyKey: newKey()})))
@@ -298,14 +299,38 @@ func TestRN10_ACastCarriedIntoACombatIsConcentratedOnForWhoReadsTheName(t *testi
 		CampaignId: w.campaign, IdempotencyKey: newKey(), Name: w.secrets.public("second-encounter-name"), MapPointId: w.pts["battle"].GetId(),
 		Participants: []*playv1.Participant{{CharacterId: w.bandit.GetId(), Hidden: &revealed}},
 	}))).GetEncounter()
+	return w, cast.GetId()
+}
+
+// A player's character brings a cast of its own into a new combat. Another player reads that its caster concentrates on it
+// only with the name of the combatant's concentration; the cast stays listed.
+func TestRN10_ACastCarriedIntoACombatIsConcentratedOnForWhoReadsTheName(t *testing.T) {
+	w, castID := carriedCast(t)
+	m := w.master
 	n := &nameTable{w: w, bandit: w.combatant(w.toren).GetId()}
 	for _, seen := range []bool{false, true} {
 		n.choose(seen)
 		for p, want := range map[*person]bool{m: true, w.caio: true, w.ana: seen} {
-			got := w.castsOf(p)[cast.GetId()]
+			got := w.castsOf(p)[castID]
 			if got == nil || got.GetConcentrating() != want {
 				t.Errorf("the name seen %v: %s reads the cast %v, want it listed with concentrating %v", seen, p.name, got, want)
 			}
+		}
+	}
+}
+
+// A carried cast whose caster has no combatant in the combat: the master and the caster's player read the
+// concentration.
+func TestRN10_ACastOfACasterOutOfTheCombatIsConcentratedOnForTheMasterAndItsPlayer(t *testing.T) {
+	w, castID := carriedCast(t)
+	m := w.master
+	must(m.combat.RemoveCombatant(t.Context(), rq(&playv1.RemoveCombatantRequest{
+		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: w.combatant(w.toren).GetId(), IdempotencyKey: newKey(),
+	})))
+	for p, want := range map[*person]bool{m: true, w.caio: true, w.ana: false} {
+		got := w.castsOf(p)[castID]
+		if got == nil || got.GetConcentrating() != want {
+			t.Errorf("%s reads the cast %v, want it listed with concentrating %v", p.name, got, want)
 		}
 	}
 }

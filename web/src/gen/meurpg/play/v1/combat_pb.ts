@@ -18982,7 +18982,8 @@ export enum CombatLogKind {
 
   /**
    * The conditions or the concentration of a combatant changed: the target,
-   * `conditions` and `concentration_ended_key`.
+   * `conditions`, `concentration_ended` and, for the master and the combatant's
+   * player, `concentration_ended_key`.
    *
    * @generated from enum value: COMBAT_LOG_KIND_CONDITIONS_CHANGED = 12;
    */

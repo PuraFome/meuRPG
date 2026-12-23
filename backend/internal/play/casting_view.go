@@ -103,10 +103,10 @@ func (l *castLens) readCarried(ctx context.Context, q *playdb.Queries, m authz.M
 	return nil
 }
 
-// concentrating says the viewer reads that the caster concentrates on the cast: while a combat carries it, only with the
-// name of the combatant's concentration (RN-10, RN-22).
+// concentrating says the viewer reads that the caster concentrates on the cast: the master and the caster's own player
+// always, anyone else, while a combat carries it, only with the name of the combatant's concentration (RN-10, RN-22).
 func (l castLens) concentrating(r playdb.SpellCast) bool {
-	return r.Concentrating && (l.master || r.CarriedEncounterID == nil || l.named[r.CasterID])
+	return r.Concentrating && (l.master || r.CarriedEncounterID == nil || l.mine(r.CasterID) || l.named[r.CasterID])
 }
 
 // rulesOfCasts reads the rules each cast went past from the event that recorded it.
