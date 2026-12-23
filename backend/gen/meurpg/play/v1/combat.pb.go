@@ -6176,8 +6176,8 @@ type CombatLogHitRider struct {
 	SaveAbilityNamePt string `protobuf:"bytes,25,opt,name=save_ability_name_pt,json=saveAbilityNamePt,proto3" json:"save_ability_name_pt,omitempty"`
 	// A creature's rider: a ward or an immunity kept the condition off the target ("Não teve efeito."), read by who reads the
 	// condition when it is given; `condition_key` and its duration are then unset. The reason is the master's alone.
-	NoEffect             bool   `protobuf:"varint,26,opt,name=no_effect,json=noEffect,proto3" json:"no_effect,omitempty"`
-	NoEffectReasonMaster string `protobuf:"bytes,27,opt,name=no_effect_reason_master,json=noEffectReasonMaster,proto3" json:"no_effect_reason_master,omitempty"`
+	NoEffect             bool   `protobuf:"varint,29,opt,name=no_effect,json=noEffect,proto3" json:"no_effect,omitempty"`
+	NoEffectReasonMaster string `protobuf:"bytes,30,opt,name=no_effect_reason_master,json=noEffectReasonMaster,proto3" json:"no_effect_reason_master,omitempty"`
 	unknownFields        protoimpl.UnknownFields
 	sizeCache            protoimpl.SizeCache
 }
@@ -25018,12 +25018,14 @@ type CombatLogSpellTarget struct {
 	// A spell attack: the d20 of the target's illusory duplicates and what came of it. The face and
 	// the number needed are for the master and the caster's player only.
 	DuplicateRoll *DuplicateRoll `protobuf:"bytes,18,opt,name=duplicate_roll,json=duplicateRoll,proto3" json:"duplicate_roll,omitempty"`
-	// A creature's action only (a spell's cast never sets them): a ward or an immunity kept the condition off a target that
-	// failed its save, with the same visibility as CreatureActionTarget.no_effect. The reason is the master's alone.
-	NoEffect             bool   `protobuf:"varint,19,opt,name=no_effect,json=noEffect,proto3" json:"no_effect,omitempty"`
-	NoEffectReasonMaster string `protobuf:"bytes,20,opt,name=no_effect_reason_master,json=noEffectReasonMaster,proto3" json:"no_effect_reason_master,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// Why the spell did nothing to this target, as SpellTargetResult.no_effect_reason_master says it. Only the master; empty for
+	// everybody else, and in a line written before.
+	NoEffectReason string `protobuf:"bytes,19,opt,name=no_effect_reason,json=noEffectReason,proto3" json:"no_effect_reason,omitempty"`
+	// A creature's action only (a spell's cast never sets it): a ward or an immunity kept the condition off a target that
+	// failed its save, with the same visibility as CreatureActionTarget.no_effect.
+	NoEffect      bool `protobuf:"varint,20,opt,name=no_effect,json=noEffect,proto3" json:"no_effect,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CombatLogSpellTarget) Reset() {
@@ -25182,18 +25184,18 @@ func (x *CombatLogSpellTarget) GetDuplicateRoll() *DuplicateRoll {
 	return nil
 }
 
+func (x *CombatLogSpellTarget) GetNoEffectReason() string {
+	if x != nil {
+		return x.NoEffectReason
+	}
+	return ""
+}
+
 func (x *CombatLogSpellTarget) GetNoEffect() bool {
 	if x != nil {
 		return x.NoEffect
 	}
 	return false
-}
-
-func (x *CombatLogSpellTarget) GetNoEffectReasonMaster() string {
-	if x != nil {
-		return x.NoEffectReasonMaster
-	}
-	return ""
 }
 
 // CombatLogDeathSave is a death save in the log. When the table hides the death
@@ -31855,8 +31857,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x16treated_as_source_name\x18\x17 \x01(\tR\x13treatedAsSourceName\x12!\n" +
 	"\fsave_ability\x18\x18 \x01(\tR\vsaveAbility\x12/\n" +
 	"\x14save_ability_name_pt\x18\x19 \x01(\tR\x11saveAbilityNamePt\x12\x1b\n" +
-	"\tno_effect\x18\x1a \x01(\bR\bnoEffect\x125\n" +
-	"\x17no_effect_reason_master\x18\x1b \x01(\tR\x14noEffectReasonMasterB\r\n" +
+	"\tno_effect\x18\x1d \x01(\bR\bnoEffect\x125\n" +
+	"\x17no_effect_reason_master\x18\x1e \x01(\tR\x14noEffectReasonMasterB\r\n" +
 	"\v_treated_as\"\xb4\x01\n" +
 	"\x14HiddenRevealQuestion\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
@@ -33490,7 +33492,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x06failed\x18  \x01(\bR\x06failed\x12\"\n" +
 	"\rfailed_why_pt\x18! \x01(\tR\vfailedWhyPtB\x13\n" +
 	"\x11_effect_thresholdB\x16\n" +
-	"\x14_revived_death_round\"\xb8\a\n" +
+	"\x14_revived_death_round\"\xab\a\n" +
 	"\x14CombatLogSpellTarget\x12\x1b\n" +
 	"\ttarget_id\x18\x01 \x01(\tR\btargetId\x12!\n" +
 	"\ftarget_label\x18\x02 \x01(\tR\vtargetLabel\x12\x14\n" +
@@ -33512,9 +33514,9 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\tpushed_ft\x18\x0f \x01(\x05R\bpushedFt\x12\x1e\n" +
 	"\vpush_no_map\x18\x10 \x01(\bR\tpushNoMap\x12!\n" +
 	"\fpush_stopped\x18\x11 \x01(\bR\vpushStopped\x12D\n" +
-	"\x0eduplicate_roll\x18\x12 \x01(\v2\x1d.meurpg.play.v1.DuplicateRollR\rduplicateRoll\x12\x1b\n" +
-	"\tno_effect\x18\x13 \x01(\bR\bnoEffect\x125\n" +
-	"\x17no_effect_reason_master\x18\x14 \x01(\tR\x14noEffectReasonMasterB\x15\n" +
+	"\x0eduplicate_roll\x18\x12 \x01(\v2\x1d.meurpg.play.v1.DuplicateRollR\rduplicateRoll\x12(\n" +
+	"\x10no_effect_reason\x18\x13 \x01(\tR\x0enoEffectReason\x12\x1b\n" +
+	"\tno_effect\x18\x14 \x01(\bR\bnoEffectB\x15\n" +
 	"\x13_target_armor_class\"\xff\x02\n" +
 	"\x12CombatLogDeathSave\x12,\n" +
 	"\x04roll\x18\x01 \x01(\v2\x18.meurpg.play.v1.DiceRollR\x04roll\x12:\n" +

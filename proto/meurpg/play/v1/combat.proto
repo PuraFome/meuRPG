@@ -2938,8 +2938,8 @@ message CombatLogHitRider {
   string save_ability_name_pt = 25;
   // A creature's rider: a ward or an immunity kept the condition off the target ("Não teve efeito."), read by who reads the
   // condition when it is given; `condition_key` and its duration are then unset. The reason is the master's alone.
-  bool no_effect = 26;
-  string no_effect_reason_master = 27;
+  bool no_effect = 29;
+  string no_effect_reason_master = 30;
 }
 
 // HiddenRevealQuestion is one question the master has to answer: the area spell
@@ -7330,10 +7330,12 @@ message CombatLogSpellTarget {
   // A spell attack: the d20 of the target's illusory duplicates and what came of it. The face and
   // the number needed are for the master and the caster's player only.
   DuplicateRoll duplicate_roll = 18;
-  // A creature's action only (a spell's cast never sets them): a ward or an immunity kept the condition off a target that
-  // failed its save, with the same visibility as CreatureActionTarget.no_effect. The reason is the master's alone.
-  bool no_effect = 19;
-  string no_effect_reason_master = 20;
+  // Why the spell did nothing to this target, as SpellTargetResult.no_effect_reason_master says it. Only the master; empty for
+  // everybody else, and in a line written before.
+  string no_effect_reason = 19;
+  // A creature's action only (a spell's cast never sets it): a ward or an immunity kept the condition off a target that
+  // failed its save, with the same visibility as CreatureActionTarget.no_effect.
+  bool no_effect = 20;
 }
 
 // CombatLogDeathSave is a death save in the log. When the table hides the death
