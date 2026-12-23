@@ -27,7 +27,7 @@ func emberResource() *rulesv1.TableEffect {
 	return &rulesv1.TableEffect{Type: "resource", Resource: emberUses, Max: "2", Recharge: "long_rest"}
 }
 
-// ---- pure: the facts of a spell, what applies to it, and what the options do to its damage ----
+// ---- pure: the options ticked against the spell ----
 
 func burningFacts() link.Spell {
 	return link.Spell{

@@ -123,6 +123,7 @@ func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, d
 	defer func() { c.kind, c.stamped, c.characterID, c.warn = kind, stamped, characterID, warn }()
 	c.kind, c.characterID, c.warn = w.kind, nil, rulewarn.Collector{}
 	defer c.ownEnded()()
+	held := len(c.madeHold)
 	payload, err := do(c)
 	if err != nil {
 		return combatResult{}, err
@@ -140,7 +141,7 @@ func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, d
 	}
 	// The event of the replayed action carries no key: the request's own key
 	// belongs to the event that held it.
-	if err := insertEvent(ctx, c, w.kind, &w.m.UserID, nil, c.keepRules(withEndedEffects(c, ev))); err != nil {
+	if err := insertEvent(ctx, c, w.kind, &w.m.UserID, nil, c.keepRules(withEndedEffects(c, ev, held))); err != nil {
 		return combatResult{}, err
 	}
 	return combatResult{}, connect.NewError(connect.CodeUnknown, &ambientDoneError{event: ev})

@@ -6,7 +6,6 @@ import (
 	"math"
 	"slices"
 
-	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -156,38 +155,17 @@ func MayRead(readBy []string, userID string) bool {
 	return readBy == nil || slices.Contains(readBy, userID)
 }
 
-// Effect is an effect on a character that went with a cast: who it is on, whether players see it and whether it is for
-// every player, not the character's alone.
-type Effect struct {
-	On           string
-	Visible, All bool
-}
-
-// LookUp are the characters to read for Hearers: the caster and those with an effect a player sees.
-func LookUp(casterID string, gone []Effect) []string {
-	ids := []string{casterID}
-	for _, e := range gone {
-		if e.Visible {
-			ids = append(ids, e.On)
-		}
+// Readers is who reads a cast a combat left, among the players: of those of readBy, the ones the usual rule lets read it
+// (everyone, or users), and the caster's own player ("" for an NPC).
+func Readers(readBy []string, everyone bool, users []string, own string) []string {
+	out := slices.DeleteFunc(slices.Clone(readBy), func(u string) bool { return !everyone && !slices.Contains(users, u) })
+	if own != "" {
+		out = append(out, own)
 	}
-	return ids
+	return out
 }
 
-// Hearers are the players of chars (those of LookUp); everyone says an effect for every player was on a player's
-// character, so every player could read it. An NPC's effects are the master's to read (RN-10).
-func Hearers(chars []link.Character, gone []Effect) (users []string, everyone bool) {
-	for _, ch := range chars {
-		if ch.PlayerUserID != "" {
-			users = append(users, ch.PlayerUserID)
-		}
-		everyone = everyone || (ch.Player && slices.Contains(gone, Effect{On: ch.ID, Visible: true, All: true}))
-	}
-	return users, everyone
-}
-
-// Union is the players of both, never nil, so that "somebody to tell of" stays apart from "no such change". The slices
-// given are not changed.
+// Union is the players of both, never nil: an empty list is nobody, and nil none kept. The slices given are not changed.
 func Union(sofar, more []string) []string {
 	out := append(append([]string{}, sofar...), more...)
 	slices.Sort(out)

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
+
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -144,7 +146,7 @@ func (r *contestReader) optionOf(ctx context.Context, who playdb.Combatant, skil
 // player does not see (a hidden NPC) unnamed, as its id is the master's (RN-10).
 func (r *contestReader) baseContestView(row playdb.CombatContest, initiator, defender playdb.Combatant) *playv1.ContestView {
 	out := &playv1.ContestView{
-		Id: row.ID, Kind: contestrule.KindProto(row.Kind), Purpose: contestrule.PurposeProto(row.Purpose), Status: contestrule.StatusProto(row.Status),
+		Id: row.ID, Kind: contestrule.KindProto(row.Kind), Purpose: contestrule.PurposeProto(row.Purpose), Status: apiwords.ContestStatus(row.Status),
 		InitiatorId: row.InitiatorID, DefenderId: row.DefenderID, Round: row.Round, CreatedAt: timestamppb.New(row.CreatedAt),
 	}
 	if !r.v.master {

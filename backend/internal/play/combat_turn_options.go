@@ -4,6 +4,8 @@ import (
 	"context"
 	"slices"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
+
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -14,7 +16,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/spellreason"
 	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
-	"github.com/PuraFome/meuRPG/backend/internal/play/vitalspool"
+	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -360,7 +362,7 @@ func (s *Service) listManeuverDice(ctx context.Context, who playdb.Combatant, re
 		return nil, s.dbError(ctx, "read the character's maneuver dice", err)
 	}
 	dice := slices.DeleteFunc(slices.Clone(sheet.Traits.Maneuvers), func(m link.Maneuver) bool {
-		return !maneuverFits(m, rules.ManeuverAttack, "", "")
+		return !m.Fits(rules.ManeuverAttack, "", "")
 	})
 	if len(dice) == 0 {
 		return nil, nil
@@ -375,7 +377,7 @@ func (s *Service) listManeuverDice(ctx context.Context, who playdb.Combatant, re
 	}
 	out := make([]*playv1.ManeuverDieOption, 0, len(dice))
 	for _, m := range dice {
-		left, _ := vitalspool.Left(vit, m.Resource)
+		left, _ := vitalsdiff.PoolLeft(vit, m.Resource)
 		out = append(out, &playv1.ManeuverDieOption{
 			Die: &rulesv1.RollDie{
 				Key: m.Key, NamePt: m.NamePT, Applies: m.Applies, Sides: clamp32(m.Sides, 0, 100), Resource: m.Resource,
@@ -440,6 +442,6 @@ func targetsFor(terrain grid.Terrain, cs []playdb.Combatant, attacker playdb.Com
 
 // withCover puts the cover a target has against the attacker on its list entry.
 func withCover(t *playv1.TargetInReach, cv coverView) *playv1.TargetInReach {
-	t.Cover, t.CoverSource = coverDegreeProto(cv.key()), cv.source
+	t.Cover, t.CoverSource = apiwords.CoverDegree(cv.key()), cv.source
 	return t
 }

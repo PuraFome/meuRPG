@@ -12,7 +12,7 @@ func SheetModifiers(t link.Traits, raging bool) []combat.Modifier {
 	var out []combat.Modifier
 	for _, r := range t.Resistances {
 		if rules.ResistanceActive(r.While, raging && !t.HeavyArmor) {
-			out = append(out, traitModifier(r))
+			out = append(out, TraitModifier(r))
 		}
 	}
 	for _, r := range t.DamageReductions {
@@ -23,22 +23,6 @@ func SheetModifiers(t link.Traits, raging bool) []combat.Modifier {
 		out = append(out, m)
 	}
 	return out
-}
-
-// traitModifier is the modifier a sheet's resistance, immunity or vulnerability makes. A trait of the
-// content that names no kind is a resistance.
-func traitModifier(r link.Resistance) combat.Modifier {
-	m := combat.Modifier{Kind: combat.StepResistance, Source: r.Source, DamageTypes: r.DamageTypes}
-	switch r.Kind {
-	case rules.ResistanceKindImmune:
-		m.Kind = combat.StepImmunity
-	case rules.ResistanceKindVulnerable:
-		m.Kind = combat.StepVulnerability
-	}
-	if r.Nonmagical {
-		m.Qualifier = combat.QualifierNonmagical
-	}
-	return m
 }
 
 // EffectModifiers are the modifiers one effect gives; an effect the master does not show makes hidden ones, and

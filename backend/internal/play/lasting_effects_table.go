@@ -11,7 +11,6 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
-	"github.com/PuraFome/meuRPG/backend/internal/play/effectcard"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -80,7 +79,7 @@ func (ev *effectViewer) looseConditions() []*playv1.LastingEffect {
 				SourceKind: playv1.EffectSourceKind_EFFECT_SOURCE_KIND_CONDITION, SourceKey: k, SourceNamePt: ev.names(k), OriginPt: "Do mestre",
 				ConditionKeys: []string{k}, ConditionNamesPt: []string{ev.names(k)}, DurationKind: playv1.EffectDurationKind_EFFECT_DURATION_KIND_UNTIL_DISMISSED,
 				ClockTextPt: "Dura até o mestre encerrar.", EndTextPt: "Até o mestre encerrar.", PlayerVisible: info.Visibility == rules.EffectVisibilityPublic,
-				Audience: audienceProto(map[bool]string{true: "all", false: "owner"}[info.Visibility == rules.EffectVisibilityPublic]), ChangesPt: info.ChangesPT,
+				Audience: effecttext.AudienceProto(map[bool]string{true: "all", false: "owner"}[info.Visibility == rules.EffectVisibilityPublic]), ChangesPt: info.ChangesPT,
 				PlayersSeePt: map[bool]string{true: ev.names(k), false: ""}[info.Visibility == rules.EffectVisibilityPublic],
 			})
 		}
@@ -114,7 +113,7 @@ func (b *turnClockBuilder) add(r int32, who, text string, phase string, save boo
 		p = 1
 	}
 	b.all = append(b.all, clockKeyed{r, i, p, &playv1.TurnClockEntry{
-		Round: r, CombatantId: who, CombatantLabel: b.ev.byID[who].Label, Phase: effectcard.PhaseProto(phase), IsSave: save, EffectId: effect, TextPt: text,
+		Round: r, CombatantId: who, CombatantLabel: b.ev.byID[who].Label, Phase: effecttext.PhaseProto(phase), IsSave: save, EffectId: effect, TextPt: text,
 	}})
 }
 

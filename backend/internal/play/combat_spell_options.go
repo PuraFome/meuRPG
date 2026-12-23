@@ -12,7 +12,7 @@ import (
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
-	"github.com/PuraFome/meuRPG/backend/internal/play/spelloption"
+	"github.com/PuraFome/meuRPG/backend/internal/play/spelloptions"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -24,12 +24,12 @@ import (
 
 // tickedOptions reads and checks the options the caster ticked: each one the spell offers, ticked once, a swap
 // with a type it offers. The resource is spent later, with the slot.
-func tickedOptions(chosen []*playv1.SpellOptionChoice, mods []link.SpellModifier, sp link.Spell) ([]spelloption.Tick, error) {
-	f := spelloption.FactsOfSpell(sp)
-	var out []spelloption.Tick
+func tickedOptions(chosen []*playv1.SpellOptionChoice, mods []link.SpellModifier, sp link.Spell) ([]spelloptions.Tick, error) {
+	f := spelloptions.FactsOfSpell(sp)
+	var out []spelloptions.Tick
 	for _, c := range chosen {
 		i := slices.IndexFunc(mods, func(m link.SpellModifier) bool { return m.Key == c.GetKey() })
-		if i < 0 || !f.Fits(mods[i]) || spelloption.AlwaysOn(mods[i]) || slices.ContainsFunc(out, func(t spelloption.Tick) bool { return t.Mod.Key == c.GetKey() }) {
+		if i < 0 || !f.Fits(mods[i]) || spelloptions.AlwaysOn(mods[i]) || slices.ContainsFunc(out, func(t spelloptions.Tick) bool { return t.Mod.Key == c.GetKey() }) {
 			return nil, optionRefusal("the spell does not take this option, or it is ticked twice")
 		}
 		m := mods[i]
@@ -40,7 +40,7 @@ func tickedOptions(chosen []*playv1.SpellOptionChoice, mods []link.SpellModifier
 		} else if c.GetDamageTypeKey() != "" {
 			return nil, optionRefusal("only a damage type swap names a damage type")
 		}
-		out = append(out, spelloption.Tick{Mod: m, Pick: c.GetDamageTypeKey()})
+		out = append(out, spelloptions.Tick{Mod: m, Pick: c.GetDamageTypeKey()})
 	}
 	return out, nil
 }
@@ -52,7 +52,7 @@ func optionRefusal(msg string) error {
 
 // applyTableSpellOptions reads the caster's options for a player's cast and gives the spell what they change.
 // It returns the options ticked, whose uses the cast spends.
-func (s *Service) applyTableSpellOptions(ctx context.Context, c *combatTx, campaignID string, caster playdb.Combatant, chosen []*playv1.SpellOptionChoice, sp link.Spell, slotLevel int) (link.Spell, []spelloption.Tick, error) {
+func (s *Service) applyTableSpellOptions(ctx context.Context, c *combatTx, campaignID string, caster playdb.Combatant, chosen []*playv1.SpellOptionChoice, sp link.Spell, slotLevel int) (link.Spell, []spelloptions.Tick, error) {
 	if caster.Kind != kindPlayer {
 		if len(chosen) > 0 {
 			return sp, nil, optionRefusal("cast options are for a player's character")
@@ -68,7 +68,7 @@ func (s *Service) applyTableSpellOptions(ctx context.Context, c *combatTx, campa
 	if err != nil {
 		return sp, nil, err
 	}
-	return spelloption.Apply(sp, mods, ticks, slotLevel), ticks, nil
+	return spelloptions.Apply(sp, mods, ticks, slotLevel), ticks, nil
 }
 
 // spendTableOptions spends a use of the resource of each option ticked, noting them in the event for the undo.
@@ -77,12 +77,12 @@ func (f *castFlow) spendTableOptions(ctx context.Context) error {
 		if t.Mod.Resource == "" {
 			continue
 		}
-		v, err := f.s.spendResource(ctx, f.c, f.caster.CharacterID, t.Mod.Resource, clamp32(spelloption.Cost(t.Mod), 1, math.MaxInt32))
+		v, err := f.s.spendResource(ctx, f.c, f.caster.CharacterID, t.Mod.Resource, clamp32(spelloptions.Cost(t.Mod), 1, math.MaxInt32))
 		if err != nil {
 			return err
 		}
 		f.out.vitals = append(f.out.vitals, v)
-		for range spelloption.Cost(t.Mod) {
+		for range spelloptions.Cost(t.Mod) {
 			f.out.made.TableUses = append(f.out.made.TableUses, t.Mod.Resource)
 		}
 	}
@@ -127,7 +127,7 @@ func (s *Service) attachTableOptions(ctx context.Context, reads *turnReads, who 
 		if !ok {
 			continue
 		}
-		so.TableOptions = spelloption.ForSheet(spelloption.FactsOfDetails(det), sheet.Traits.SpellModifiers, vitals)
+		so.TableOptions = spelloptions.For(spelloptions.FactsOfDetails(det), sheet.Traits.SpellModifiers, vitals)
 	}
 	return nil
 }

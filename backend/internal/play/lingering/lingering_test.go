@@ -3,8 +3,6 @@ package lingering
 import (
 	"slices"
 	"testing"
-
-	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 )
 
 func round(n int32) *int32 { return &n }
@@ -134,30 +132,22 @@ func TestMayReadAndUnion(t *testing.T) {
 	}
 }
 
-func TestHearers(t *testing.T) {
+func TestReaders(t *testing.T) {
 	t.Parallel()
-	pc := link.Character{ID: "pc", Player: true, PlayerUserID: "ana"}
-	npc := link.Character{ID: "npc"}
-	for name, tc := range map[string]struct {
-		gone     Effect
-		lookUp   []string
+	for _, tc := range []struct {
+		name     string
 		everyone bool
+		users    []string
+		own      string
+		want     []string
 	}{
-		"for its owner":             {Effect{On: "pc", Visible: true}, []string{"caster", "pc"}, false},
-		"for every player":          {Effect{On: "pc", Visible: true, All: true}, []string{"caster", "pc"}, true},
-		"hidden from the players":   {Effect{On: "pc", All: true}, []string{"caster"}, false},
-		"on an NPC, for the master": {Effect{On: "npc", Visible: true, All: true}, []string{"caster", "npc"}, false},
+		{"everyone may read: those it lists", true, nil, "", []string{"ana", "bia"}},
+		{"only some may read: those of them it lists", false, []string{"bia", "caio"}, "", []string{"bia"}},
+		{"the caster's player, whatever it lists", false, []string{"caio"}, "davi", []string{"davi"}},
+		{"nobody", false, nil, "", nil},
 	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			gone := []Effect{tc.gone}
-			if got := LookUp("caster", gone); !slices.Equal(got, tc.lookUp) {
-				t.Errorf("LookUp = %v, want %v", got, tc.lookUp)
-			}
-			users, everyone := Hearers([]link.Character{pc, npc}, gone)
-			if !slices.Equal(users, []string{"ana"}) || everyone != tc.everyone {
-				t.Errorf("Hearers = %v, %v; want [ana], %v", users, everyone, tc.everyone)
-			}
-		})
+		if got := Readers([]string{"ana", "bia"}, tc.everyone, tc.users, tc.own); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: Readers = %v, want %v", tc.name, got, tc.want)
+		}
 	}
 }

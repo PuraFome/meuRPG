@@ -38,9 +38,8 @@ type adjustRun struct {
 	repeated     bool
 	touched      *playdb.Encounter
 	check        concentrationCheck // what the damage asks of a spell the character concentrates on
-	castsEnded   bool
-	visionMap    string // the map whose fog the change touches
-	zonesEnded   bool   // a zone that changes what is seen ended with a concentration
+	visionMap    string             // the map whose fog the change touches
+	zonesEnded   bool               // a zone that changes what is seen ended with a concentration
 	shapeChanged bool
 }
 
@@ -178,7 +177,7 @@ func (s *Service) adjustWrite(ctx context.Context, tx pgx.Tx, h *hints, session 
 	}
 	// Damage outside a combat asks the Constitution save of a spell the character
 	// concentrates on (casting.go).
-	if run.check, run.castsEnded, err = s.concentrationAfter(ctx, tx, h, q, session, call.m, before, adjusted); err != nil {
+	if run.check, err = s.concentrationAfter(ctx, tx, q, session, h, call.m, before, adjusted); err != nil {
 		return err
 	}
 	if run.check.dc == 0 { // a combatant of the open combat: no cast outside it holds the concentration
@@ -252,8 +251,7 @@ func (s *Service) leaveBeastForm(ctx context.Context, tx pgx.Tx, q *playdb.Queri
 }
 
 // tellAdjusted collects what the correction changed, for the streams and the fog once it is committed: the vitals, the combat
-// that shows them, the fog when the beast's senses went away or a cloud did (MR-036), and the casts a concentration that ended
-// leaves.
+// that shows them, and the fog when the beast's senses went away or a cloud did (MR-036).
 func (s *Service) tellAdjusted(h *hints, campaignID string, run adjustRun) {
 	h.tell(campaignID, vitalsHint(run.after))
 	if run.touched != nil {
@@ -262,19 +260,6 @@ func (s *Service) tellAdjusted(h *hints, campaignID string, run adjustRun) {
 	if run.shapeChanged || run.zonesEnded {
 		s.tellVisionAfter(h, campaignID, run.visionMap)
 	}
-	tellCheck(h, campaignID, run.check, run.castsEnded)
-}
-
-// tellCheck tells the casts a concentration that ended at 0 hit points leaves (concentrationAfter).
-func tellCheck(h *hints, campaignID string, check concentrationCheck, ended bool) {
-	if check.castID == "" || !ended {
-		return
-	}
-	if check.readers != nil { // one a combat left
-		tellCasts(h, campaignID, castsMasterOnly, check.readers)
-		return
-	}
-	h.tell(campaignID, castsChangedEvent(check.secret))
 }
 
 // tellAdjustedAgain fills h for a correction whose key was found stored, with what the first call would have told, worked out

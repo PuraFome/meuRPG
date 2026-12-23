@@ -11,6 +11,8 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/sessiontell"
+	"github.com/PuraFome/meuRPG/backend/internal/play/castrow"
+	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
@@ -144,77 +146,45 @@ func revivifyChangedEvent(casterUserID string) live.Event {
 	}
 }
 
-// tellEffects collects what a write of the lasting effects on characters outside a combat changed: the casts, for the master and the
-// players, and the vitals the write changed, each to the master and the character's player.
-func tellEffects(h *hints, campaignID string, vitals []*playv1.CharacterVitals) {
-	h.tell(campaignID, castsChangedEvent(false))
-	tellVitalsHints(h, campaignID, vitals)
+// toldBy is who hears of what the write noted, as its keyed event keeps it; it takes the notes, which tellEffects tells.
+func (s *Service) toldBy(ctx context.Context, c *combatTx) (*castrow.Told, error) {
+	n := c.hints.news
+	c.hints.news = castNews{}
+	var to viewers
+	var party []link.Character
+	if n.campaignID != "" {
+		var err error
+		if to, err = s.castHearers(ctx, c.tx, n); err != nil {
+			return nil, err
+		}
+		if party, err = s.roster.CombatParty(ctx, c.tx, n.campaignID); err != nil {
+			return nil, err
+		}
+	}
+	return castrow.ToldOf(n.campaignID != "", to.all, to.users, party, c.told), nil
 }
 
-func tellVitalsHints(h *hints, campaignID string, vitals []*playv1.CharacterVitals) {
+// tellEffects tells what t keeps, the same for a write and for its retry: the hint of the casts, then vitals, or on a retry
+// the vitals as they stand. With nothing kept, the master alone hears the hint.
+func (s *Service) tellEffects(ctx context.Context, tx pgx.Tx, h *hints, campaignID string, t *castrow.Told, vitals []*playv1.CharacterVitals) error {
+	if t == nil {
+		h.tell(campaignID, castsChangedEvent(true))
+		return nil
+	}
+	if t.Casts {
+		party, err := s.roster.CombatParty(ctx, tx, campaignID)
+		if err != nil {
+			return err
+		}
+		tellTo(h, campaignID, true, viewers{all: t.Everyone}.union(usersViewers(t.Users(party))).audiences(), castsChangedMessage)
+	}
 	for _, v := range vitals {
 		if v != nil {
 			h.tell(campaignID, vitalsHint(v))
 		}
 	}
-}
-
-// keptCastOf is the cast of the effect when the write ended one a combat left, "" otherwise.
-func keptCastOf(c *combatTx, row playdb.CharacterEffect) string {
-	if c.castsReaders == nil {
-		return ""
+	if h.replayed {
+		s.tellVitalsAfter(h, campaignID, t.Vitals...)
 	}
-	return row.GroupID
-}
-
-// tellEndedEffects is tellEffects for the master ending an effect or a casting: when it ended a cast a combat left, only
-// the master and its readers hear that the casts changed.
-func tellEndedEffects(h *hints, campaignID string, c *combatTx) {
-	if c.castsReaders == nil {
-		tellEffects(h, campaignID, c.told)
-		return
-	}
-	tellCasts(h, campaignID, castsMasterOnly, c.castsReaders)
-	tellVitalsHints(h, campaignID, c.told)
-}
-
-// tellEndedEffectsAgain is tellEffectsAgain for a retry of that write.
-func (s *Service) tellEndedEffectsAgain(ctx context.Context, q *playdb.Queries, h *hints, campaignID, keptCast string) error {
-	if keptCast == "" {
-		s.tellEffectsAgain(h, campaignID)
-		return nil
-	}
-	row, err := q.GetSpellCast(ctx, playdb.GetSpellCastParams{ID: keptCast, CampaignID: campaignID})
-	if err != nil {
-		return fmt.Errorf("find the cast the write ended: %w", err)
-	}
-	h.replay()
-	tellCasts(h, campaignID, castsMasterOnly, row.ReadBy)
-	s.tellAllVitalsAfter(h, campaignID)
 	return nil
-}
-
-// tellEffectsAgain fills h for a retry of such a write whose key was found stored, with what the first call would have told: the casts
-// and, once the transaction committed, the vitals of the characters it may have changed, as they stand, each to the master and its
-// player. A write that kept who it changed passes them; one that did not (no id) tells every character's. Nothing was written, so h
-// only replays.
-func (s *Service) tellEffectsAgain(h *hints, campaignID string, characterIDs ...string) {
-	h.replay()
-	h.tell(campaignID, castsChangedEvent(false))
-	if len(characterIDs) > 0 {
-		s.tellVitalsAfter(h, campaignID, characterIDs...)
-		return
-	}
-	s.tellAllVitalsAfter(h, campaignID)
-}
-
-// tellAllVitalsAfter collects every character's vitals as they stand once the transaction committed.
-func (s *Service) tellAllVitalsAfter(h *hints, campaignID string) {
-	h.after(func(ctx context.Context, say sayFn) {
-		if all, err := s.vitals.ListVitals(ctx, campaignID); err == nil {
-			for _, v := range all {
-				say(campaignID, vitalsHint(v))
-			}
-		}
-	})
 }

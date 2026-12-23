@@ -52,7 +52,7 @@ func (s *Service) concentrationAsked(ctx context.Context, q *playdb.Queries, ses
 	}
 	cast, found, err := concentratedCast(ctx, q, after.GetCharacterId())
 	if err != nil || found {
-		return concentrationCheck{castID: cast.ID, dc: dc, secret: cast.Secret}, err
+		return concentrationCheck{castID: cast.ID, dc: dc}, err
 	}
 	if sessionID == "" {
 		return concentrationCheck{}, nil

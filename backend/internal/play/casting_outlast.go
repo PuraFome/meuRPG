@@ -193,7 +193,6 @@ func (s *Service) keepOneOf(ctx context.Context, c *combatTx, cs []playdb.Combat
 	}
 	if held := win.held; held.ID != "" { // cast again: the old row closes; the creatures it would dismiss are the new cast's
 		held.Concentrating = false
-		c.castToldOf(held)
 		if _, _, _, err := s.closeCast(ctx, c, held, castEnded, endConcentration); err != nil {
 			return err
 		}
@@ -207,7 +206,6 @@ func (s *Service) shortenCarried(ctx context.Context, c *combatTx, held playdb.S
 	case held.Status != castActive:
 		return nil
 	case left.Over:
-		c.castToldOf(held)
 		_, _, _, err := s.closeCast(ctx, c, held, castEnded, endConcentration)
 		return err
 	case left.Seconds == nil:
@@ -256,7 +254,7 @@ func (s *Service) insertKeptCast(ctx context.Context, c *combatTx, cs []playdb.C
 	if err != nil {
 		return fmt.Errorf("keep the concentration: %w", err)
 	}
-	c.castToldOf(row)
+	c.castsTold(row)
 	return nil
 }
 

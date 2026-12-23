@@ -13,6 +13,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/puzzle"
 )
 
@@ -339,18 +340,6 @@ func (Lock) Stored() string { return "lock" }
 // Generates is false: the master chooses the start.
 func (Lock) Generates() bool { return false }
 
-func lockAlphabet(cfg *playv1.PuzzleConfig) puzzle.Alphabet {
-	switch cfg.GetLock().GetAlphabet() {
-	case playv1.PuzzleAlphabet_PUZZLE_ALPHABET_DIGITS:
-		return puzzle.Digits
-	case playv1.PuzzleAlphabet_PUZZLE_ALPHABET_LETTERS:
-		return puzzle.Letters
-	case playv1.PuzzleAlphabet_PUZZLE_ALPHABET_RUNES:
-		return puzzle.Runes
-	}
-	return 0
-}
-
 func lockState(wheels []int) *playv1.PuzzleState {
 	return &playv1.PuzzleState{Kind: &playv1.PuzzleState_Lock{Lock: &playv1.LockState{Wheels: int32s(wheels)}}}
 }
@@ -368,7 +357,7 @@ func (Lock) Build(in Input, _ int64) (Built, error) {
 		return Built{}, refuse(playv1.PuzzleInvalidReason_PUZZLE_INVALID_REASON_KIND, "start", "a lock needs its start")
 	}
 	solution, start := ints(in.Solution.GetLock().GetWheels()), ints(in.Start.GetLock().GetWheels())
-	if err := puzzle.ValidateLock(int(cfg.GetWheels()), lockAlphabet(in.Config), solution, start); err != nil {
+	if err := puzzle.ValidateLock(int(cfg.GetWheels()), apiwords.LockAlphabet(in.Config), solution, start); err != nil {
 		field := "config.lock"
 		switch {
 		case errors.Is(err, puzzle.ErrSolved):
@@ -401,7 +390,7 @@ func (Lock) Move(d Def, state *playv1.PuzzleState, mv *playv1.PuzzleMove) (Outco
 	if state.GetLock() == nil {
 		return Outcome{}, wrongKind("state")
 	}
-	next, err := puzzle.LockTurn(lockAlphabet(d.Config), ints(state.GetLock().GetWheels()), int(mv.GetLock().GetWheel()), int(mv.GetLock().GetDelta()))
+	next, err := puzzle.LockTurn(apiwords.LockAlphabet(d.Config), ints(state.GetLock().GetWheels()), int(mv.GetLock().GetWheel()), int(mv.GetLock().GetDelta()))
 	if err != nil {
 		return Outcome{}, RulesError(err, "move.lock")
 	}
@@ -421,7 +410,7 @@ func (Lock) Minimum(d Def, state *playv1.PuzzleState) (*playv1.PuzzleMinimum, er
 	if state.GetLock() == nil || d.Solution.GetLock() == nil {
 		return nil, wrongKind("state")
 	}
-	moves, path := puzzle.LockMinimum(lockAlphabet(d.Config), ints(state.GetLock().GetWheels()), ints(d.Solution.GetLock().GetWheels()))
+	moves, path := puzzle.LockMinimum(apiwords.LockAlphabet(d.Config), ints(state.GetLock().GetWheels()), ints(d.Solution.GetLock().GetWheels()))
 	out := &playv1.PuzzleMinimum{Solvable: true, Moves: clamp32(moves, 0, 1<<20)}
 	for _, st := range path {
 		out.Path = append(out.Path, &playv1.PuzzleMove{Kind: &playv1.PuzzleMove_Lock{Lock: &playv1.LockMove{Wheel: clamp32(st.Wheel, 0, 6), Delta: clamp32(st.Delta, -1, 1)}}})
@@ -434,7 +423,7 @@ func (Lock) PlayerConfig(cfg *playv1.PuzzleConfig) *playv1.PuzzleConfig { return
 
 // Symbols are the faces of the alphabet, in turning order.
 func (Lock) Symbols(cfg *playv1.PuzzleConfig) []*playv1.PuzzleSymbol {
-	return symbolsOf(lockAlphabet(cfg).Symbols())
+	return symbolsOf(apiwords.LockAlphabet(cfg).Symbols())
 }
 
 // --- the turning symbols ---

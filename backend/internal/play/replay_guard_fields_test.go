@@ -44,13 +44,15 @@ var replayRestoredBy = map[string]string{
 	"pushed":              "append only during a replay (settleReplay adds to it after the guard is kept): the restored header hides what it added",
 	"tellIDs":             "append only during a replay (tellActorVitals sorts it in place, but only after the guard is kept)",
 	"answered":            "append only during a replay: the restored header hides what it added",
-	"castsReaders":        "castToldOf assigns a new slice (lingering.Union) and nothing writes into the old one: the copy puts the old one back",
 	"session":             "a struct value: a replay never writes through its pointers or into its slices",
 	"enc":                 "a struct value: a replay assigns a whole new Encounter and never writes through its pointers or into SunlightSquares",
 	"now":                 "a time.Time value: nothing writes through its location",
 	"rules":               "a struct value: a replay never writes into Reminders",
 	"by":                  "not changed by a replay: the viewer of who makes the change, which nothing assigns after write",
 	"warn":                "writeAmbient gives the replayed action a new empty collector, which every replay writes through, and puts the old one back",
+	"castHints":           "nil in a write that replays (writeOnce sets hints alone), whose replay notes into hints: undo rewinds them, the notes too (hints.rewind)",
+	"madeHold":            "append only during a replay: the restored header hides what it added",
+	"landClock":           "only landQuiet assigns it, for the landing of a kept save, which no replay runs, and clears it on every way out: a refused replay gets back the pointer the guard copied, nil outside a landing, and nothing writes through it",
 }
 
 // A field of combatTx that a shallow copy does not give back whole must say how a refused replay restores it.

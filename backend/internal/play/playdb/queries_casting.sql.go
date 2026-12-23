@@ -27,7 +27,7 @@ const endSpellCast = `-- name: EndSpellCast :one
 UPDATE spell_casts
 SET status = $2, end_reason = $3, ended_at = $4, concentrating = false, carried_encounter_id = NULL
 WHERE id = $1
-RETURNING id, campaign_id, game_session_id, caster_id, spell_key, ritual, slot_level, slot_pact, status, end_reason, concentrating, casting_minutes, lasts, duration_seconds, rest_ends, secret, targets, dice_count, dice_sides, roll_faces, roll_total, physical, creature_ids, carried_encounter_id, started_at, cast_at, ended_at, grant_source, read_by
+RETURNING id, campaign_id, game_session_id, caster_id, spell_key, ritual, slot_level, slot_pact, status, end_reason, concentrating, casting_minutes, lasts, duration_seconds, rest_ends, secret, targets, dice_count, dice_sides, roll_faces, roll_total, physical, creature_ids, carried_encounter_id, started_at, cast_at, ended_at, grant_source, audience, read_by
 `
 
 type EndSpellCastParams struct {
@@ -75,6 +75,7 @@ func (q *Queries) EndSpellCast(ctx context.Context, arg EndSpellCastParams) (Spe
 		&i.CastAt,
 		&i.EndedAt,
 		&i.GrantSource,
+		&i.Audience,
 		&i.ReadBy,
 	)
 	return i, err
@@ -84,9 +85,9 @@ const finishSpellCast = `-- name: FinishSpellCast :one
 UPDATE spell_casts
 SET status = $2, end_reason = $3, ended_at = $4, concentrating = $5, targets = $6,
     dice_count = $7, dice_sides = $8, roll_faces = $9, roll_total = $10, physical = $11,
-    creature_ids = $12, cast_at = $13, slot_level = $14, slot_pact = $15
+    creature_ids = $12, cast_at = $13, slot_level = $14, slot_pact = $15, audience = $16
 WHERE id = $1
-RETURNING id, campaign_id, game_session_id, caster_id, spell_key, ritual, slot_level, slot_pact, status, end_reason, concentrating, casting_minutes, lasts, duration_seconds, rest_ends, secret, targets, dice_count, dice_sides, roll_faces, roll_total, physical, creature_ids, carried_encounter_id, started_at, cast_at, ended_at, grant_source, read_by
+RETURNING id, campaign_id, game_session_id, caster_id, spell_key, ritual, slot_level, slot_pact, status, end_reason, concentrating, casting_minutes, lasts, duration_seconds, rest_ends, secret, targets, dice_count, dice_sides, roll_faces, roll_total, physical, creature_ids, carried_encounter_id, started_at, cast_at, ended_at, grant_source, audience, read_by
 `
 
 type FinishSpellCastParams struct {
@@ -105,6 +106,7 @@ type FinishSpellCastParams struct {
 	CastAt        *time.Time
 	SlotLevel     int32
 	SlotPact      bool
+	Audience      []string
 }
 
 // The casting is done and the spell took effect: it lasts (active) or it is over
@@ -126,6 +128,7 @@ func (q *Queries) FinishSpellCast(ctx context.Context, arg FinishSpellCastParams
 		arg.CastAt,
 		arg.SlotLevel,
 		arg.SlotPact,
+		arg.Audience,
 	)
 	var i SpellCast
 	err := row.Scan(
@@ -157,13 +160,14 @@ func (q *Queries) FinishSpellCast(ctx context.Context, arg FinishSpellCastParams
 		&i.CastAt,
 		&i.EndedAt,
 		&i.GrantSource,
+		&i.Audience,
 		&i.ReadBy,
 	)
 	return i, err
 }
 
 const getSpellCast = `-- name: GetSpellCast :one
-SELECT id, campaign_id, game_session_id, caster_id, spell_key, ritual, slot_level, slot_pact, status, end_reason, concentrating, casting_minutes, lasts, duration_seconds, rest_ends, secret, targets, dice_count, dice_sides, roll_faces, roll_total, physical, creature_ids, carried_encounter_id, started_at, cast_at, ended_at, grant_source, read_by FROM spell_casts
+SELECT id, campaign_id, game_session_id, caster_id, spell_key, ritual, slot_level, slot_pact, status, end_reason, concentrating, casting_minutes, lasts, duration_seconds, rest_ends, secret, targets, dice_count, dice_sides, roll_faces, roll_total, physical, creature_ids, carried_encounter_id, started_at, cast_at, ended_at, grant_source, audience, read_by FROM spell_casts
 WHERE id = $1 AND campaign_id = $2
 `
 
@@ -204,6 +208,7 @@ func (q *Queries) GetSpellCast(ctx context.Context, arg GetSpellCastParams) (Spe
 		&i.CastAt,
 		&i.EndedAt,
 		&i.GrantSource,
+		&i.Audience,
 		&i.ReadBy,
 	)
 	return i, err
@@ -217,7 +222,7 @@ INSERT INTO spell_casts (
     $1, $2, $3, $4, $5, $6, $7, 'active', true,
     true, $8, $9, $10, $11, $12, $13, $13
 )
-RETURNING id, campaign_id, game_session_id, caster_id, spell_key, ritual, slot_level, slot_pact, status, end_reason, concentrating, casting_minutes, lasts, duration_seconds, rest_ends, secret, targets, dice_count, dice_sides, roll_faces, roll_total, physical, creature_ids, carried_encounter_id, started_at, cast_at, ended_at, grant_source, read_by
+RETURNING id, campaign_id, game_session_id, caster_id, spell_key, ritual, slot_level, slot_pact, status, end_reason, concentrating, casting_minutes, lasts, duration_seconds, rest_ends, secret, targets, dice_count, dice_sides, roll_faces, roll_total, physical, creature_ids, carried_encounter_id, started_at, cast_at, ended_at, grant_source, audience, read_by
 `
 
 type InsertCombatSpellCastParams struct {
@@ -284,6 +289,7 @@ func (q *Queries) InsertCombatSpellCast(ctx context.Context, arg InsertCombatSpe
 		&i.CastAt,
 		&i.EndedAt,
 		&i.GrantSource,
+		&i.Audience,
 		&i.ReadBy,
 	)
 	return i, err
@@ -293,12 +299,12 @@ const insertSpellCast = `-- name: InsertSpellCast :one
 
 INSERT INTO spell_casts (
     campaign_id, game_session_id, caster_id, spell_key, ritual, slot_level, slot_pact, status, concentrating,
-    casting_minutes, lasts, duration_seconds, rest_ends, secret, started_at, grant_source
+    casting_minutes, lasts, duration_seconds, rest_ends, secret, started_at, grant_source, audience
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9,
-    $10, $11, $12, $13, $14, $15, $16
+    $10, $11, $12, $13, $14, $15, $16, $17
 )
-RETURNING id, campaign_id, game_session_id, caster_id, spell_key, ritual, slot_level, slot_pact, status, end_reason, concentrating, casting_minutes, lasts, duration_seconds, rest_ends, secret, targets, dice_count, dice_sides, roll_faces, roll_total, physical, creature_ids, carried_encounter_id, started_at, cast_at, ended_at, grant_source, read_by
+RETURNING id, campaign_id, game_session_id, caster_id, spell_key, ritual, slot_level, slot_pact, status, end_reason, concentrating, casting_minutes, lasts, duration_seconds, rest_ends, secret, targets, dice_count, dice_sides, roll_faces, roll_total, physical, creature_ids, carried_encounter_id, started_at, cast_at, ended_at, grant_source, audience, read_by
 `
 
 type InsertSpellCastParams struct {
@@ -318,6 +324,7 @@ type InsertSpellCastParams struct {
 	Secret          bool
 	StartedAt       time.Time
 	GrantSource     string
+	Audience        []string
 }
 
 // The spells cast outside a combat (casting.go). Every write below runs after the
@@ -340,6 +347,7 @@ func (q *Queries) InsertSpellCast(ctx context.Context, arg InsertSpellCastParams
 		arg.Secret,
 		arg.StartedAt,
 		arg.GrantSource,
+		arg.Audience,
 	)
 	var i SpellCast
 	err := row.Scan(
@@ -371,13 +379,14 @@ func (q *Queries) InsertSpellCast(ctx context.Context, arg InsertSpellCastParams
 		&i.CastAt,
 		&i.EndedAt,
 		&i.GrantSource,
+		&i.Audience,
 		&i.ReadBy,
 	)
 	return i, err
 }
 
 const listCarriedSpellCasts = `-- name: ListCarriedSpellCasts :many
-SELECT id, campaign_id, game_session_id, caster_id, spell_key, ritual, slot_level, slot_pact, status, end_reason, concentrating, casting_minutes, lasts, duration_seconds, rest_ends, secret, targets, dice_count, dice_sides, roll_faces, roll_total, physical, creature_ids, carried_encounter_id, started_at, cast_at, ended_at, grant_source, read_by FROM spell_casts
+SELECT id, campaign_id, game_session_id, caster_id, spell_key, ritual, slot_level, slot_pact, status, end_reason, concentrating, casting_minutes, lasts, duration_seconds, rest_ends, secret, targets, dice_count, dice_sides, roll_faces, roll_total, physical, creature_ids, carried_encounter_id, started_at, cast_at, ended_at, grant_source, audience, read_by FROM spell_casts
 WHERE carried_encounter_id = $1 AND status IN ('casting', 'active')
 ORDER BY started_at, id
 `
@@ -421,6 +430,7 @@ func (q *Queries) ListCarriedSpellCasts(ctx context.Context, carriedEncounterID 
 			&i.CastAt,
 			&i.EndedAt,
 			&i.GrantSource,
+			&i.Audience,
 			&i.ReadBy,
 		); err != nil {
 			return nil, err
@@ -469,7 +479,7 @@ func (q *Queries) ListCastRuleEvents(ctx context.Context, arg ListCastRuleEvents
 }
 
 const listLiveSpellCasts = `-- name: ListLiveSpellCasts :many
-SELECT id, campaign_id, game_session_id, caster_id, spell_key, ritual, slot_level, slot_pact, status, end_reason, concentrating, casting_minutes, lasts, duration_seconds, rest_ends, secret, targets, dice_count, dice_sides, roll_faces, roll_total, physical, creature_ids, carried_encounter_id, started_at, cast_at, ended_at, grant_source, read_by FROM spell_casts
+SELECT id, campaign_id, game_session_id, caster_id, spell_key, ritual, slot_level, slot_pact, status, end_reason, concentrating, casting_minutes, lasts, duration_seconds, rest_ends, secret, targets, dice_count, dice_sides, roll_faces, roll_total, physical, creature_ids, carried_encounter_id, started_at, cast_at, ended_at, grant_source, audience, read_by FROM spell_casts
 WHERE campaign_id = $1 AND status IN ('casting', 'active')
 ORDER BY started_at, id
 `
@@ -514,6 +524,7 @@ func (q *Queries) ListLiveSpellCasts(ctx context.Context, campaignID string) ([]
 			&i.CastAt,
 			&i.EndedAt,
 			&i.GrantSource,
+			&i.Audience,
 			&i.ReadBy,
 		); err != nil {
 			return nil, err
@@ -527,7 +538,7 @@ func (q *Queries) ListLiveSpellCasts(ctx context.Context, campaignID string) ([]
 }
 
 const listLiveSpellCastsOfCaster = `-- name: ListLiveSpellCastsOfCaster :many
-SELECT id, campaign_id, game_session_id, caster_id, spell_key, ritual, slot_level, slot_pact, status, end_reason, concentrating, casting_minutes, lasts, duration_seconds, rest_ends, secret, targets, dice_count, dice_sides, roll_faces, roll_total, physical, creature_ids, carried_encounter_id, started_at, cast_at, ended_at, grant_source, read_by FROM spell_casts
+SELECT id, campaign_id, game_session_id, caster_id, spell_key, ritual, slot_level, slot_pact, status, end_reason, concentrating, casting_minutes, lasts, duration_seconds, rest_ends, secret, targets, dice_count, dice_sides, roll_faces, roll_total, physical, creature_ids, carried_encounter_id, started_at, cast_at, ended_at, grant_source, audience, read_by FROM spell_casts
 WHERE caster_id = $1 AND status IN ('casting', 'active')
 ORDER BY started_at, id
 `
@@ -570,6 +581,7 @@ func (q *Queries) ListLiveSpellCastsOfCaster(ctx context.Context, casterID strin
 			&i.CastAt,
 			&i.EndedAt,
 			&i.GrantSource,
+			&i.Audience,
 			&i.ReadBy,
 		); err != nil {
 			return nil, err
@@ -583,7 +595,7 @@ func (q *Queries) ListLiveSpellCastsOfCaster(ctx context.Context, casterID strin
 }
 
 const listLiveSpellCastsOfCasters = `-- name: ListLiveSpellCastsOfCasters :many
-SELECT id, campaign_id, game_session_id, caster_id, spell_key, ritual, slot_level, slot_pact, status, end_reason, concentrating, casting_minutes, lasts, duration_seconds, rest_ends, secret, targets, dice_count, dice_sides, roll_faces, roll_total, physical, creature_ids, carried_encounter_id, started_at, cast_at, ended_at, grant_source, read_by FROM spell_casts
+SELECT id, campaign_id, game_session_id, caster_id, spell_key, ritual, slot_level, slot_pact, status, end_reason, concentrating, casting_minutes, lasts, duration_seconds, rest_ends, secret, targets, dice_count, dice_sides, roll_faces, roll_total, physical, creature_ids, carried_encounter_id, started_at, cast_at, ended_at, grant_source, audience, read_by FROM spell_casts
 WHERE caster_id = ANY($1::UUID[]) AND status IN ('casting', 'active')
 ORDER BY started_at, id
 `
@@ -627,6 +639,7 @@ func (q *Queries) ListLiveSpellCastsOfCasters(ctx context.Context, casterIds []s
 			&i.CastAt,
 			&i.EndedAt,
 			&i.GrantSource,
+			&i.Audience,
 			&i.ReadBy,
 		); err != nil {
 			return nil, err
@@ -640,7 +653,7 @@ func (q *Queries) ListLiveSpellCastsOfCasters(ctx context.Context, casterIds []s
 }
 
 const listLiveSpellCastsOnTarget = `-- name: ListLiveSpellCastsOnTarget :many
-SELECT id, campaign_id, game_session_id, caster_id, spell_key, ritual, slot_level, slot_pact, status, end_reason, concentrating, casting_minutes, lasts, duration_seconds, rest_ends, secret, targets, dice_count, dice_sides, roll_faces, roll_total, physical, creature_ids, carried_encounter_id, started_at, cast_at, ended_at, grant_source, read_by FROM spell_casts
+SELECT id, campaign_id, game_session_id, caster_id, spell_key, ritual, slot_level, slot_pact, status, end_reason, concentrating, casting_minutes, lasts, duration_seconds, rest_ends, secret, targets, dice_count, dice_sides, roll_faces, roll_total, physical, creature_ids, carried_encounter_id, started_at, cast_at, ended_at, grant_source, audience, read_by FROM spell_casts
 WHERE campaign_id = $1 AND status = 'active' AND targets @> $2::JSONB
 ORDER BY started_at, id
 `
@@ -690,6 +703,7 @@ func (q *Queries) ListLiveSpellCastsOnTarget(ctx context.Context, arg ListLiveSp
 			&i.CastAt,
 			&i.EndedAt,
 			&i.GrantSource,
+			&i.Audience,
 			&i.ReadBy,
 		); err != nil {
 			return nil, err
@@ -703,7 +717,7 @@ func (q *Queries) ListLiveSpellCastsOnTarget(ctx context.Context, arg ListLiveSp
 }
 
 const listSessionSpellCasts = `-- name: ListSessionSpellCasts :many
-SELECT id, campaign_id, game_session_id, caster_id, spell_key, ritual, slot_level, slot_pact, status, end_reason, concentrating, casting_minutes, lasts, duration_seconds, rest_ends, secret, targets, dice_count, dice_sides, roll_faces, roll_total, physical, creature_ids, carried_encounter_id, started_at, cast_at, ended_at, grant_source, read_by FROM spell_casts
+SELECT id, campaign_id, game_session_id, caster_id, spell_key, ritual, slot_level, slot_pact, status, end_reason, concentrating, casting_minutes, lasts, duration_seconds, rest_ends, secret, targets, dice_count, dice_sides, roll_faces, roll_total, physical, creature_ids, carried_encounter_id, started_at, cast_at, ended_at, grant_source, audience, read_by FROM spell_casts
 WHERE game_session_id = $1
 ORDER BY started_at DESC, id DESC
 LIMIT $2
@@ -753,6 +767,7 @@ func (q *Queries) ListSessionSpellCasts(ctx context.Context, arg ListSessionSpel
 			&i.CastAt,
 			&i.EndedAt,
 			&i.GrantSource,
+			&i.Audience,
 			&i.ReadBy,
 		); err != nil {
 			return nil, err

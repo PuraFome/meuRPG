@@ -9,7 +9,6 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
-	"github.com/PuraFome/meuRPG/backend/internal/play/lingering"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -26,74 +25,6 @@ import (
 //     spell ends there).
 //   - Mage Armor on the character goes to its combatant, which the combat reads.
 //   - A rest ends the spells whose whole duration it covers.
-
-// What changed in the casts, for the stream after the commit: nothing, only the
-// master's, or everyone's (a change to a cast the players see).
-const (
-	castsUnchanged = iota
-	castsMasterOnly
-	castsPublic
-)
-
-// castsTold notes that the casts changed, for write to tell the streams once the change
-// is committed.
-func (c *combatTx) castsTold(secret bool) {
-	level := castsPublic
-	if secret {
-		level = castsMasterOnly
-	}
-	c.castsChanged = max(c.castsChanged, level)
-}
-
-// castToldOf is castsTold of one cast: one a combat left (read_by) is told to the master and its readers alone, a secret
-// one to the master.
-func (c *combatTx) castToldOf(r playdb.SpellCast) {
-	if r.ReadBy == nil {
-		c.castsTold(r.Secret)
-		return
-	}
-	c.castsTold(true)
-	readers := r.ReadBy
-	if r.Secret {
-		readers = nil
-	}
-	c.castsReaders = lingering.Union(c.castsReaders, readers)
-}
-
-// keptCastTold is castToldOf with the caster's current player, who hears of their own cast whatever read_by lists.
-func (s *Service) keptCastTold(ctx context.Context, c *combatTx, r playdb.SpellCast) error {
-	c.castToldOf(r)
-	if r.ReadBy == nil || r.Secret {
-		return nil
-	}
-	return s.hintKeptCast(ctx, c, r.CasterID, nil)
-}
-
-// hintKeptCast adds, to those told of a change to a cast a combat left, the player of casterID and whoever could read the
-// effects gone with it. With no such cast changed, it adds nobody.
-func (s *Service) hintKeptCast(ctx context.Context, c *combatTx, casterID string, gone []playdb.CharacterEffect) error {
-	if c.castsReaders == nil {
-		return nil
-	}
-	effects := make([]lingering.Effect, len(gone))
-	for i, r := range gone {
-		effects[i] = lingering.Effect{On: r.CharacterID, Visible: r.PlayerVisible, All: r.Audience == "all"}
-	}
-	chars, err := s.roster.SessionCharacters(ctx, c.tx, c.session.CampaignID, lingering.LookUp(casterID, effects))
-	if err != nil {
-		return err
-	}
-	users, everyone := lingering.Hearers(chars, effects)
-	if everyone {
-		players, err := s.campaigns.PlayerIDs(ctx, c.tx, c.session.CampaignID)
-		if err != nil {
-			return err
-		}
-		users = append(users, players...)
-	}
-	c.castsReaders = lingering.Union(c.castsReaders, users)
-	return nil
-}
 
 // carryCasts runs when a character joins a combat (addParticipants): it fails the
 // casting that was going, carries the concentration into the combatant and puts Mage
@@ -116,9 +47,7 @@ func (s *Service) carryCasts(ctx context.Context, c *combatTx, cb playdb.Combata
 			if err := c.q.SetSpellCastConcentration(ctx, playdb.SetSpellCastConcentrationParams{ID: r.ID, Concentrating: true, CarriedEncounterID: &c.enc.ID}); err != nil {
 				return fmt.Errorf("mark the concentration as carried: %w", err)
 			}
-			if err := s.keptCastTold(ctx, c, r); err != nil {
-				return err
-			}
+			c.castsTold(r)
 		}
 	}
 	return nil
@@ -143,9 +72,8 @@ func (s *Service) endCarriedCasts(ctx context.Context, c *combatTx, cs []playdb.
 			}
 		} else if err := c.q.SetSpellCastConcentration(ctx, playdb.SetSpellCastConcentrationParams{ID: r.ID, Concentrating: true}); err != nil {
 			return fmt.Errorf("give the concentration back: %w", err)
-		}
-		if err := s.keptCastTold(ctx, c, r); err != nil {
-			return err
+		} else {
+			c.castsTold(r)
 		}
 	}
 	return nil
@@ -183,7 +111,6 @@ func (s *Service) endSpellsAtRest(ctx context.Context, c *combatTx, restMinutes 
 			return nil, nil, err
 		}
 		ended, vitals = append(ended, r.ID), append(vitals, v...)
-		c.castToldOf(r)
 	}
 	return ended, vitals, nil
 }
@@ -207,9 +134,6 @@ func (s *Service) armorWithSpells(ctx context.Context, q *playdb.Queries, _, cha
 type concentrationCheck struct {
 	castID string
 	dc     int32
-	secret bool
-	// readers are who alone is told that it ended (with the master), when a combat left it; nil otherwise.
-	readers []string
 }
 
 // concentrationAfter looks at a correction of a character's hit points, or a trap's damage, made
@@ -218,30 +142,26 @@ type concentrationCheck struct {
 // incapacitated, SRD 5.1, "Duration"). The app only reminds: the table rolls, and the master
 // ends the spell when the save fails (EndActiveSpell). A character in a combat has the
 // combat's own concentration, which the combat asks for.
-func (s *Service) concentrationAfter(ctx context.Context, tx pgx.Tx, h *hints, q *playdb.Queries, session playdb.GameSession, m authz.Membership, before, after *playv1.CharacterVitals) (concentrationCheck, bool, error) {
+func (s *Service) concentrationAfter(ctx context.Context, tx pgx.Tx, q *playdb.Queries, session playdb.GameSession, h *hints, m authz.Membership, before, after *playv1.CharacterVitals) (concentrationCheck, error) {
 	var out concentrationCheck
 	taken := vitalsdiff.DamageTaken(before, after)
 	if taken <= 0 {
-		return out, false, nil
+		return out, nil
 	}
 	r, found, err := concentratedCast(ctx, q, after.GetCharacterId())
 	if err != nil || !found {
-		return out, false, err
+		return out, err
 	}
-	out.castID, out.secret = r.ID, r.Secret
+	out.castID = r.ID
 	if after.GetHitPointsCurrent() > 0 {
 		out.dc = vitalsdiff.SaveDC(taken)
-		return out, false, nil
+		return out, nil
 	}
-	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), actorUserID: m.UserID, svc: s, master: true, hints: h})
+	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), actorUserID: m.UserID, svc: s, master: true, castHints: h})
 	if err != nil {
-		return out, false, err
+		return out, err
 	}
-	if err := s.closeConcentrating(ctx, c, r); err != nil {
-		return out, false, err
-	}
-	out.readers = c.castsReaders
-	return out, true, nil
+	return out, s.closeConcentrating(ctx, c, r)
 }
 
 // roundsOfSeconds is the game time in rounds an effect enters a combat with: a partial round

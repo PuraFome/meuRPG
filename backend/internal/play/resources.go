@@ -329,12 +329,10 @@ type restCall struct {
 
 // restRun is what the transaction of TakeRest leaves for after the commit.
 type restRun struct {
-	after        []*playv1.CharacterVitals
-	repeated     []string
-	touched      []playdb.Encounter
-	castsChanged int      // how much of the casts outside a combat the rest changed (casting_combat.go)
-	castsReaders []string // as combatTx keeps it
-	spellVitals  []*playv1.CharacterVitals
+	after       []*playv1.CharacterVitals
+	repeated    []string
+	touched     []playdb.Encounter
+	spellVitals []*playv1.CharacterVitals
 }
 
 // readRestCall reads and checks the request. The refusals come in the order of the checks below.
@@ -366,7 +364,7 @@ func (s *Service) TakeRest(
 	}
 	var run restRun
 	err = s.txOpen(ctx, call.m.CampaignID, func(tx pgx.Tx, h *hints, session playdb.GameSession) error {
-		run = restRun{castsChanged: castsUnchanged} // a retry starts over
+		run = restRun{} // a retry starts over
 		return s.takeRestTx(ctx, tx, h, session, call, &run)
 	})
 	if err != nil {
@@ -493,7 +491,6 @@ func (s *Service) restEndsSpells(ctx context.Context, tx pgx.Tx, q *playdb.Queri
 		return err
 	}
 	run.spellVitals = append(run.spellVitals, ct.told...)
-	run.castsChanged, run.castsReaders = ct.castsChanged, ct.castsReaders
 	return nil
 }
 
@@ -535,7 +532,6 @@ func (s *Service) tellRest(h *hints, campaignID string, run restRun) {
 			h.tell(campaignID, vitalsHint(v))
 		}
 	}
-	tellCasts(h, campaignID, run.castsChanged, run.castsReaders)
 	for _, enc := range run.touched {
 		s.tellEncounterRowAfter(h, campaignID, enc)
 	}

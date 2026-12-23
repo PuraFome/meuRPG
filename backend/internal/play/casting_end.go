@@ -43,11 +43,7 @@ func (s *Service) closeCast(ctx context.Context, c *combatTx, r playdb.SpellCast
 	if err != nil {
 		return r, nil, nil, fmt.Errorf("end the cast: %w", err)
 	}
-	if was.ReadBy != nil { // whoever closes it, only its readers hear
-		if err := s.keptCastTold(ctx, c, was); err != nil {
-			return r, nil, nil, err
-		}
-	}
+	c.castsTold(row)
 	// What the cast left on the characters out of a combat goes with it.
 	if err := s.endCharacterEffectsOfCast(ctx, c, r.ID); err != nil {
 		return r, nil, nil, err
@@ -112,7 +108,6 @@ func (s *Service) closeIncapacitated(ctx context.Context, c *combatTx, character
 		if err := s.closeConcentrating(ctx, c, r); err != nil {
 			return err
 		}
-		c.castToldOf(r)
 	}
 	if kept {
 		return nil

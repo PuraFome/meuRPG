@@ -344,7 +344,6 @@ type trapSettle struct {
 	touched       *playdb.Encounter
 	visionMap     string
 	check         concentrationCheck // what the damage asks of a spell the character concentrates on
-	castsEnded    bool
 }
 
 // newTrapSettle describes the request. The key is kept on the damage it settled, scoped to the
@@ -367,7 +366,7 @@ func newTrapSettle(m authz.Membership, key, id string, apply bool, override *int
 // reset forgets what an attempt of the transaction left, for the next one.
 func (st *trapSettle) reset() {
 	st.before, st.after, st.repeated, st.shapeChanged, st.touched, st.visionMap = nil, nil, false, false, nil, ""
-	st.check, st.castsEnded = concentrationCheck{}, false
+	st.check = concentrationCheck{}
 }
 
 // settleTrapDamageTx is the settling inside its transaction, with the session lock held (the open session, or the damage's own when
@@ -436,7 +435,7 @@ func (s *Service) askAfterTrap(ctx context.Context, tx pgx.Tx, h *hints, q *play
 	if !st.apply {
 		return nil
 	}
-	st.check, st.castsEnded, err = s.concentrationAfter(ctx, tx, h, q, session, st.m, st.before, st.after)
+	st.check, err = s.concentrationAfter(ctx, tx, q, session, h, st.m, st.before, st.after)
 	return err
 }
 
@@ -717,7 +716,6 @@ func (s *Service) tellSettled(h *hints, st *trapSettle) {
 		h.tell(campaignID, vitalsHint(st.after))
 	}
 	h.tell(campaignID, masterMapChanged(""))
-	tellCheck(h, campaignID, st.check, st.castsEnded)
 	if st.touched != nil {
 		s.tellEncounterRowAfter(h, campaignID, *st.touched)
 	}
