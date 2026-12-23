@@ -212,12 +212,12 @@ func TestAPushByAnUnseenEnemyNamesItToNoPlayer(t *testing.T) {
 // the attacker's player is told of it what is told of an offer that never was.
 func TestAnEndedOfferReadsAsNoOffer(t *testing.T) {
 	for name, act := range map[string]func(*testing.T, *rollsTable){
-		"the undo of its hit":        func(t *testing.T, rt *rollsTable) { rt.undoLast(t) },
-		"the turn":                   func(_ *testing.T, rt *rollsTable) { rt.endTurn(rt.caio) },
-		"the target hidden after it": func(t *testing.T, rt *rollsTable) { rt.hide(t, "Esqueleto") },
+		"the undo of its hit":        func(t *testing.T, rt *rollsTable) { t.Helper(); rt.undoLast(t) },
+		"the turn":                   func(t *testing.T, rt *rollsTable) { t.Helper(); rt.endTurn(rt.caio) },
+		"the target hidden after it": func(t *testing.T, rt *rollsTable) { t.Helper(); rt.hide(t, "Esqueleto") },
 	} {
 		t.Run(name, func(t *testing.T) {
-			step := func(t *testing.T, rt *rollsTable, _ string) { act(t, rt) }
+			step := func(t *testing.T, rt *rollsTable, _ string) { t.Helper(); act(t, rt) }
 			var with, without map[string]string
 			t.Run("with the offer", func(t *testing.T) {
 				with, _ = pushTwin{toren: true, act: step}.run(t)
