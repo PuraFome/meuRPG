@@ -198,7 +198,7 @@ func TestTheOptionsOfAJumpGoByTheWholeSpace(t *testing.T) {
 	}
 }
 
-// The doors a walk opens are open where a big pair's held creature ends.
+// The doors a walk opens are open where a big pair's held creature ends, through a wall too when the walk passes walls.
 func TestADragThroughTheDoorsItsWalkOpens(t *testing.T) {
 	t.Parallel()
 	terrain := terrainWith()
@@ -215,5 +215,10 @@ func TestADragThroughTheDoorsItsWalkOpens(t *testing.T) {
 	}
 	if terrain.Doors.Get(4, 3) != grid.DoorClosed {
 		t.Error("the drag changed the terrain it was given")
+	}
+	terrain.Walls.Set(3, 3, true) // on the line, before the door
+	d.Plan, d.Real, d.PassesWalls = terrain, terrain, true
+	if sq, ok = d.Place(true, func(grid.Square) bool { return true }); !ok || sq != cell(4, 3) || !d.MayLeave(sq, true) {
+		t.Errorf("through the wall the held creature ends on %v, %v; want (4, 3)", sq, ok)
 	}
 }
