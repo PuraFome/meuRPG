@@ -122,9 +122,8 @@ func (s *Service) stopHeldConcentration(ctx context.Context, cc *combatTx, cs []
 	return true, nil
 }
 
-// spendAttackEffects spends what an attack roll used, hit or miss: the attacker's disadvantage (Vicious Mockery) and
-// the advantage against the target (Guiding Bolt); a trap's attack has no attacker (""). The row stays, spent, until
-// its clock ends it, so the undo gives it back (unspend). It returns the ids.
+// spendAttackEffects spends what an attack roll used, hit or miss (Vicious Mockery on the attacker, Guiding Bolt on the
+// target; a trap has no attacker, ""). The rows stay spent until their clock, for the undo (unspend). It returns the ids.
 func (s *Service) spendAttackEffects(ctx context.Context, c *combatTx, attackerID, targetID string) ([]string, error) {
 	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
 	if err != nil {

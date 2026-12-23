@@ -860,8 +860,7 @@ func effectAttackAdvantage(states map[string][]playdb.CombatantState, id string)
 	return ""
 }
 
-// effectAttackedAdvantage is the key of the effect on a combatant that gives the attack rolls against it advantage
-// (Raio Guiador), "" for none or once an attack roll spent it.
+// effectAttackedAdvantage is the key of the unspent effect that gives the attacks against a combatant advantage.
 func effectAttackedAdvantage(states map[string][]playdb.CombatantState, id string) string {
 	for _, st := range effectsOn(states, id) {
 		if st.SpentAt == nil && combat.HasAttackedAdvantage(effectModifiers(st)) {

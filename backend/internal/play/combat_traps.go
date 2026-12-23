@@ -95,11 +95,10 @@ type trapCaughtEvent struct {
 	// On a map with the fog of war, Fogged says an NPC was caught and SeenBy lists the
 	// players (user IDs) who saw it then: the firing is public, the NPC's part of its
 	// line is theirs alone (combat_fog.go).
-	Fogged     bool     `json:"fogged,omitempty"`
-	SeenBy     []string `json:"seen_by,omitempty"`
-	CondSet    bool     `json:"cond_set,omitempty"`
-	CondBefore []string `json:"cond_before,omitempty"`
-	// EffectsSpent are the effects on the creature its attacks used up (spendAttackEffects), for the undo.
+	Fogged       bool     `json:"fogged,omitempty"`
+	SeenBy       []string `json:"seen_by,omitempty"`
+	CondSet      bool     `json:"cond_set,omitempty"`
+	CondBefore   []string `json:"cond_before,omitempty"`
 	EffectsSpent []string `json:"effects_spent,omitempty"`
 }
 

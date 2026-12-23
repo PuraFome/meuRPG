@@ -136,29 +136,37 @@ func (a *armed) resourceSpent(name, key string) func(*testing.T, *playv1.Encount
 }
 
 func cureWoundsRoad(t *testing.T) healRoad {
+	t.Helper()
 	a := chillParty(t)
 	return healRoad{a: a, target: "Toren", actor: "Brisa", spent: a.slotSpent(a.bri, 1), heal: func(t *testing.T, e *playv1.Encounter) {
+		t.Helper()
 		a.castAndLand(t, a.bia, e, "Brisa", cureWounds, 1, "Toren", noCastRoll, 4)
 	}}
 }
 
 func fixedHealRoad(t *testing.T) healRoad {
+	t.Helper()
 	a := chillParty(t)
 	return healRoad{a: a, target: "Toren", actor: "Brisa", spent: a.slotSpent(a.bri, 6), heal: func(t *testing.T, e *playv1.Encounter) {
+		t.Helper()
 		a.castAndLand(t, a.bia, e, "Brisa", flatHealSpell, 6, "Toren", noCastRoll)
 	}}
 }
 
 func vampiricTouchRoad(t *testing.T) healRoad {
+	t.Helper()
 	a := chillParty(t)
 	return healRoad{a: a, target: "Pensantus", actor: "Pensantus", spent: a.slotSpent(a.pens, 3), heal: func(t *testing.T, e *playv1.Encounter) {
+		t.Helper()
 		a.castAndLand(t, a.ana, e, "Pensantus", vampiricTouch, 3, "Goblin", spellAttackHits, 3, 3, 3)
 	}}
 }
 
 func preserveLifeRoad(t *testing.T) healRoad {
+	t.Helper()
 	a := chillParty(t)
 	return healRoad{a: a, target: "Toren", actor: "Brisa", spent: a.resourceSpent("Brisa", "channel_divinity"), heal: func(t *testing.T, e *playv1.Encounter) {
+		t.Helper()
 		if _, err := a.takeActionRaw(t, a.bia, e, "Brisa", preserveLife, preserve(t, a, map[string]int32{"Toren": 10})); err != nil {
 			t.Fatalf("TakeAction(Preserve Life) error = %v", err)
 		}
@@ -166,8 +174,10 @@ func preserveLifeRoad(t *testing.T) healRoad {
 }
 
 func secondWindRoad(t *testing.T) healRoad {
+	t.Helper()
 	a := chillParty(t)
 	return healRoad{a: a, target: "Toren", actor: "Toren", spent: a.resourceSpent("Toren", "second_wind"), heal: func(t *testing.T, e *playv1.Encounter) {
+		t.Helper()
 		a.h.roller.queue(6)
 		if _, err := a.feature(t, a.caio, e, "Toren", secondWindKey, takeInApp); err != nil {
 			t.Fatalf("TakeAction(Second Wind) error = %v", err)
@@ -176,41 +186,62 @@ func secondWindRoad(t *testing.T) healRoad {
 }
 
 func potionRoad(t *testing.T) healRoad {
+	t.Helper()
 	a := chillParty(t)
 	a.toren = a.withItems(t, a.toren, potionCommon)
 	s := &stocked{a}
 	return healRoad{
 		a: a, target: "Toren", actor: "Toren",
 		heal: func(t *testing.T, _ *playv1.Encounter) {
+			t.Helper()
 			a.h.roller.queue(3, 4)
 			s.mustUse(t, a.caio, a.toren, potionCommon)
 		},
-		spent: func(t *testing.T, _ *playv1.Encounter) bool { return !s.holds(t, a.toren, potionCommon) },
+		spent: func(t *testing.T, _ *playv1.Encounter) bool {
+			t.Helper()
+			return !s.holds(t, a.toren, potionCommon)
+		},
 	}
 }
 
 func layOnHandsRoad(t *testing.T) healRoad {
+	t.Helper()
 	a := newResourceTable(t)
 	return healRoad{
 		a: a, target: "Nael", actor: "Tavo",
 		heal: func(t *testing.T, e *playv1.Encounter) {
+			t.Helper()
 			if _, err := a.layOnHands(t, a.caio, e, "Tavo", "Nael", healAmount(6)); err != nil {
 				t.Fatalf("UseLayOnHands() error = %v", err)
 			}
 		},
 		spent: func(t *testing.T, _ *playv1.Encounter) bool {
+			t.Helper()
 			left, _ := poolOf(a.vitalsOfCharacter(t, a.toren), "lay_on_hands")
 			return left == 19
 		},
 	}
 }
 
+func wholenessRoad(t *testing.T) healRoad {
+	t.Helper()
+	a := wholenessParty(t, openHand(6))
+	return healRoad{a: a, target: "Toren", actor: "Toren", spent: a.resourceSpent("Toren", "wholeness_of_body"), heal: func(t *testing.T, e *playv1.Encounter) {
+		t.Helper()
+		if _, err := a.feature(t, a.caio, e, "Toren", wholenessKey, noTakeRoll); err != nil {
+			t.Fatalf("TakeAction(wholeness of body) error = %v", err)
+		}
+	}}
+}
+
 // featureHealRoad also gives temporary hit points, which are not healing and pass.
 func featureHealRoad(t *testing.T) healRoad {
+	t.Helper()
 	m := newFeatureTable(t)
 	return healRoad{
 		a: m.armed, target: "Toren", actor: "Pensantus",
 		heal: func(t *testing.T, e *playv1.Encounter) {
+			t.Helper()
 			m.h.roller.queue(4)
 			if _, err := m.use(t, m.ana, e, "Pensantus", "Brado", m.aim(t, "Toren")); err != nil {
 				t.Fatalf("UseFeature() error = %v", err)
@@ -220,16 +251,19 @@ func featureHealRoad(t *testing.T) healRoad {
 			}
 		},
 		spent: func(t *testing.T, e *playv1.Encounter) bool {
+			t.Helper()
 			return m.row(t, m.ana, e, "Pensantus", "Brado").GetUseLeft() == 1
 		},
 	}
 }
 
 func tableActionRoad(t *testing.T) healRoad {
+	t.Helper()
 	const name = "Fôlego da Mesa"
 	a := fxTable(t, fxTrait(name, fxPool(poolKey, "4", "long_rest"),
 		&rulesv1.TableEffect{Type: "grant_action", Economy: "action", Resource: poolKey, Cost: "1", Heal: "1d6", TextPt: "Cura de teste."}))
 	return healRoad{a: a, target: "Ragna", actor: "Ragna", spent: a.resourceSpent("Ragna", poolKey), heal: func(t *testing.T, e *playv1.Encounter) {
+		t.Helper()
 		a.h.roller.queue(4)
 		if _, err := fxUse(t, a, e, fxActionKey(t, a, e, name), takeInApp); err != nil {
 			t.Fatalf("TakeAction(%s) error = %v", name, err)
@@ -242,7 +276,7 @@ func TestAChilledCreatureRegainsNoHitPointsByAnyRoad(t *testing.T) {
 	for name, road := range map[string]func(*testing.T) healRoad{
 		"Cure Wounds' roll": cureWoundsRoad, "a fixed heal": fixedHealRoad, "Vampiric Touch's drain": vampiricTouchRoad,
 		"Preserve Life": preserveLifeRoad, "Lay on Hands": layOnHandsRoad, "a feature's heal": featureHealRoad,
-		"Second Wind": secondWindRoad, "a potion in a fight": potionRoad, "a table action's heal": tableActionRoad,
+		"Second Wind": secondWindRoad, "Wholeness of Body": wholenessRoad, "a potion in a fight": potionRoad, "a table action's heal": tableActionRoad,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -328,6 +362,58 @@ func TestTheMastersCorrectionAndUndoGiveAChilledCreatureItsHitPoints(t *testing.
 	}
 }
 
+// The table's own hook heals by the sheet, not by healCombatant: under the chill the use is spent, nothing is regained
+// and the failure counts.
+func TestATableHookHealsAChilledCreatureNothing(t *testing.T) {
+	t.Parallel()
+	a := fxTable(t, fxTrait(lastGaspPt, fxPool("folego_final", "1", "long_rest"),
+		&rulesv1.TableEffect{Type: "on_event", Event: "death_save_failed", Resource: "folego_final", HealPercentMax: 50, TextPt: "Último fôlego de teste."}))
+	e := a.chillFight(t)
+	a.chill(t, e, "Ragna")
+	a.correct(t, a.toren, hpIs(0))
+	a.passTo(t, e, "Ragna")
+	if _, err := a.deathSave(t, a.caio, e, "Ragna", deathFace(5)); err != nil {
+		t.Fatalf("RollDeathSave() error = %v", err)
+	}
+	v := a.vitals(t, a.toren)
+	if v.GetHitPointsCurrent() != 0 || usedOf(v, "folego_final") != 1 {
+		t.Errorf("Ragna has %d hit points and %d uses spent, want 0 and 1", v.GetHitPointsCurrent(), usedOf(v, "folego_final"))
+	}
+	if _, f := ragnaCounts(t, a); f != 1 {
+		t.Errorf("failures = %d, want 1: the hook did not stand her up", f)
+	}
+}
+
+// A cast from outside the combat view reaches a combatant through its character: Brisa is out of the fight.
+func TestACastFromOutsideTheCombatHealsAChilledCreatureNothing(t *testing.T) {
+	t.Parallel()
+	a := chillParty(t)
+	e := a.chillFight(t)
+	a.chill(t, e, "Toren")
+	if _, err := a.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Brisa"), IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("RemoveCombatant(Brisa) error = %v", err)
+	}
+	a.hurt(t, a.toren, 5)
+	a.h.roller.queue(4)
+	a.mustCastOut(t, a.bia, a.bri, cureWounds, slotOfLevel(1), false, []*charactersv1.Character{a.toren})
+	if got := a.vitals(t, a.toren).GetHitPointsCurrent(); got != 5 {
+		t.Errorf("Toren has %d hit points, want 5: no hit point regained", got)
+	}
+}
+
+func TestTheUndoOfAHealThatGaveAChilledCreatureNothing(t *testing.T) {
+	t.Parallel()
+	r := secondWindRoad(t)
+	a := r.a
+	e := a.chillFight(t)
+	a.chill(t, e, "Toren")
+	a.hurt(t, a.toren, 5)
+	a.passTo(t, e, "Toren")
+	newUndoWatch(t, a).run(t, "Second Wind under Chill Touch", nil, func() { r.heal(t, e) })
+}
+
 // dyingUnderChill is Toren at 0 hit points on his turn, hit by Chill Touch just before if chilled.
 func dyingUnderChill(t *testing.T, chilled bool) (*armed, *playv1.Encounter) {
 	t.Helper()
@@ -360,7 +446,12 @@ func (a *armed) wantOneSuccess(t *testing.T, e *playv1.Encounter) {
 func TestANaturalTwentyOnADeathSaveUnderTheChillIsOneSuccess(t *testing.T) {
 	t.Parallel()
 	a, e := dyingUnderChill(t, true)
-	newUndoWatch(t, a).run(t, "a natural 20 under Chill Touch", nil, func() { a.wantOneSuccess(t, e) })
+	newUndoWatch(t, a).run(t, "a natural 20 under Chill Touch", nil, func() {
+		a.wantOneSuccess(t, e)
+		if raw, err := protojson.Marshal(a.log(t, a.caio, e)); err != nil || !strings.Contains(string(raw), "DEATH_SAVE_OUTCOME_SUCCESS") {
+			t.Errorf("the log = %s, %v; want the save as a success", raw, err)
+		}
+	})
 }
 
 // Guard: without the effect a natural 20 still revives with 1 hit point.

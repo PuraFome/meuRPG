@@ -257,8 +257,7 @@ func (p hookPlan) request() *playv1.AdjustCharacterVitalsRequest {
 
 // planHook works out what the hook gives a character with hp and temp hit points now (the vitals of now carry the
 // maximum and the uses): the heal (its dice rolled by the app, plus its share of the maximum), the temporary hit points
-// (the larger number is kept) and the uses it spends and restores (never more than are spent). With noHeal it heals
-// nothing (regainsNothing) and the rest stands.
+// (the larger number is kept) and the uses it spends and restores (never more than are spent). noHeal heals nothing.
 func (s *Service) planHook(h link.Hook, now *playv1.CharacterVitals, hp, temp int32, noHeal bool) (hookPlan, error) {
 	p := hookPlan{hp: hp, temp: temp, ev: hookEvent{Source: h.Source}}
 	used := map[string]int32{}
