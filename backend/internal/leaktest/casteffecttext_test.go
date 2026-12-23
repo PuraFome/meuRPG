@@ -48,6 +48,9 @@ func TestTheLineOfACastsResultIsTheTargetsAndTheMastersOnly(t *testing.T) {
 		if got := read(p); got != want {
 			t.Errorf("%s reads %q, want %q", p.name, got, want)
 		}
+		if p == w.master {
+			continue // the sweep looks for what a player must not read
+		}
 		list := p.call(playv1connect.CastingServiceListSpellCastsProcedure, &playv1.ListSpellCastsRequest{CampaignId: w.campaign})
 		for _, found := range w.inspect(p, list, nil) {
 			t.Errorf("%s: %s", p.name, found)

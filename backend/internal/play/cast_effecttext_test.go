@@ -218,7 +218,11 @@ func TestEffectTextOfAnNPCOutsideACombat(t *testing.T) {
 	t.Parallel()
 	a := newEffectTellers(t)
 	a.onStage(t, a.goblin)
-	cast := a.mustCastOut(t, a.ana, a.pens, veilKey, slotOfLevel(2), false, []*charactersv1.Character{a.goblin}).GetCast()
+	var place string // a player names an NPC by its place on the stage (RN-20)
+	if err := a.h.pool.QueryRow(t.Context(), `SELECT id FROM stage_npcs WHERE character_id = $1`, a.goblin.GetId()).Scan(&place); err != nil {
+		t.Fatalf("read the goblin's place on the stage: %v", err)
+	}
+	cast := a.mustCastOut(t, a.ana, a.pens, veilKey, slotOfLevel(2), false, nil, func(r *playv1.CastSpellOutsideCombatRequest) { r.TargetIds = []string{place} }).GetCast()
 	const line = "O mestre aplica o efeito em Goblin: fora de combate o app não o guarda."
 	for who, tc := range map[string]struct {
 		u    *user
