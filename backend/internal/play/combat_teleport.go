@@ -211,7 +211,7 @@ func (f *castFlow) fireTrapOnLanding(ctx context.Context, made actionEvent) (any
 	if f.landed == nil {
 		return made, nil
 	}
-	th, err := f.s.newTrapHook(ctx, f.c.tx, f.m.CampaignID, f.c.enc, f.caster)
+	th, err := f.s.newTrapHook(ctx, f.c.tx, f.m.CampaignID, f.c.enc, f.cs, f.caster)
 	if err != nil {
 		return nil, err
 	}

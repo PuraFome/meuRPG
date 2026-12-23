@@ -60,6 +60,12 @@ type Occupants interface {
 // OccupantMap is an Occupants made of a map.
 type OccupantMap map[Square]Occupant
 
+// Has says whether anyone is on the square.
+func (m OccupantMap) Has(sq Square) bool {
+	_, ok := m[sq]
+	return ok
+}
+
 // At is the occupant of the square.
 func (m OccupantMap) At(sq Square) (Occupant, bool) {
 	o, ok := m[sq]
@@ -618,7 +624,8 @@ type Stopped struct {
 // squares, MarkedAt and LockedAt the square of its space that hit the trap or
 // the door (a trap fires for any square the space newly enters, squeezed or
 // not), and it backs up to the last place it may end in: with its whole space,
-// or squeezed, if it squeezed its way in there (SqueezedAt says it ends so).
+// or, for one that Squeezes, squeezed into a free block of the space (SqueezedAt
+// says it ends so), also when it got there with its whole space.
 func (t Terrain) MoveUntil(from, to Square, occ Occupants, m Mover, stopAt Set, left int) Stopped {
 	if !t.Grid.Valid() || !t.Grid.Contains(from) || !t.Grid.Contains(to) {
 		return Stopped{Reached: from, Reason: StopWall}

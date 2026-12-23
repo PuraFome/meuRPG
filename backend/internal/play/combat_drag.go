@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
@@ -41,15 +42,12 @@ func (s *Service) draggedBy(ctx context.Context, q *playdb.Queries, cs []playdb.
 // dragRoom says whether the square a dragged creature would end on is free: no other creature
 // is there, as far as the viewer knows (the whole table for the real move).
 func dragRoom(cs []playdb.Combatant, grappler, dragged playdb.Combatant, sq grid.Square, v *combatViewer) bool {
-	for _, o := range cs {
-		if o.ID == grappler.ID || o.ID == dragged.ID || samePair(o, dragged) || o.Defeated || !placed(o) || squareOfCombatant(o) != sq {
-			continue
-		}
-		if v == nil || v.sees(o) {
-			return false
-		}
+	if v != nil {
+		cs = coverPool(cs, *v)
 	}
-	return true
+	return !slices.ContainsFunc(cs, func(o playdb.Combatant) bool {
+		return o.ID != grappler.ID && o.ID != dragged.ID && !samePair(o, dragged) && !o.Defeated && placed(o) && spaceOf(cs, o).Has(sq)
+	})
 }
 
 // dragRoomError is the refusal of a drag onto a taken square, nil when there is

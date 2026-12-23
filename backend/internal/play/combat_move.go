@@ -18,6 +18,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
+	"github.com/PuraFome/meuRPG/backend/internal/play/space"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -155,6 +156,16 @@ func (s *Service) moverWith(ctx context.Context, tx pgx.Tx, campaignID string, c
 	return m, nil
 }
 
+// walkerWith is moverWith for a move and its options: a walk takes the whole space of the creature along (a mount's
+// carries its rider), a jump goes by the stored square.
+func (s *Service) walkerWith(ctx context.Context, tx pgx.Tx, campaignID string, c playdb.Combatant, jump playv1.JumpKind) (grid.Mover, error) {
+	m, err := s.moverWith(ctx, tx, campaignID, c)
+	if jump == playv1.JumpKind_JUMP_KIND_UNSPECIFIED {
+		m.Side = sizeToGrid[sizeKey(c.Size)].Side()
+	}
+	return m, err
+}
+
 // noSpeed are the conditions that leave a creature with no speed (SRD 5.1):
 // grappled and restrained set it to 0, and a paralyzed, petrified, stunned or
 // unconscious creature cannot move at all. (Prone does not set the speed to 0: standing
@@ -166,45 +177,23 @@ var noSpeed = []string{
 // placed says whether the combatant has a square on the grid.
 func placed(c playdb.Combatant) bool { return c.GridCol != nil && c.GridRow != nil }
 
-// occupantsFor says who stands where, as far as the mover's move goes: every
-// other combatant on the map that is not defeated, hostile when its side is the
-// other one, with the largest size when several share a square. A player plans
-// on the combatants they see (RN-10), which with the fog of war are
-// the ones the mover sees, and the real move is then cut short where something
-// unseen is in the way. The master sees everyone.
+// occupantsFor says who stands where, as far as the mover's move goes: every square of the other creatures' spaces
+// (space.ForMove). A player plans on the combatants they see (RN-10), which with the fog of war are the ones the mover
+// sees, and the real move is then cut short where something unseen is in the way. The master sees everyone.
 func occupantsFor(cs []playdb.Combatant, mover playdb.Combatant, v combatViewer) grid.OccupantMap {
-	out := grid.OccupantMap{}
-	for _, o := range cs {
-		if o.ID == mover.ID || samePair(o, mover) || o.Defeated || !placed(o) || !v.sees(o) { // the pair is one occupant: neither is in the other's way
-			continue
-		}
-		sq := squareOfCombatant(o)
-		size := sizeToGrid[sizeKey(o.Size)]
-		cur, ok := out[sq]
-		if !ok || size > cur.Size {
-			cur.Size = size
-		}
-		cur.Hostile = cur.Hostile || o.Side != mover.Side
-		out[sq] = cur
-	}
-	return out
+	return space.ForMove(spaceOf(cs, mover), bodiesAround(coverPool(cs, v), mover))
 }
 
-// moveStop is the failed_precondition for a straight move that cannot be made.
-func moveStop(mv grid.Move, occ grid.Occupants, to grid.Square) error {
-	if mv.By == grid.StopOccupied {
-		if _, here := occ.At(to); here {
-			return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SQUARE_OCCUPIED, "another combatant is on that square")
-		}
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ENEMY_IN_THE_WAY, "an enemy is in the way")
-	}
-	return errMoveBlocked()
+// moveStop is the failed_precondition for a straight move that cannot be made (moving.Stop).
+func moveStop(mv grid.Move, occ grid.OccupantMap, to grid.Space, master bool) error {
+	reason, why, side := moving.Stop(mv, occ, to, master)
+	return errEncounter(reason, why, func(b *playv1.EncounterBlocked) { b.SpaceSquares = side })
 }
 
 // errMoveBlocked is the generic refusal of a move that cannot go on: it names no
 // creature, so it reveals none.
 func errMoveBlocked() error {
-	return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_MOVE_BLOCKED, "a wall, a column or a squeeze is in the way")
+	return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_MOVE_BLOCKED, moving.MoveBlockedWhy)
 }
 
 // tooFar is the TOO_FAR error: the move costs missing tenths of a foot more than
@@ -485,7 +474,7 @@ func (s *Service) readMoveOfMover(ctx context.Context, a *moveAttempt) error {
 	if err != nil {
 		return err
 	}
-	if a.mover, err = s.moverWith(ctx, a.c.tx, a.req.m.CampaignID, a.target); err != nil {
+	if a.mover, err = s.walkerWith(ctx, a.c.tx, a.req.m.CampaignID, a.target, a.req.jump); err != nil {
 		return err
 	}
 	a.setFactor()
@@ -637,7 +626,7 @@ func (a *moveAttempt) lands() bool {
 // startMove opens the move's event and the trap hook, and takes the move to be
 // free and as long as the line to the square asked.
 func (s *Service) startMove(ctx context.Context, a *moveAttempt) error {
-	th, err := s.newTrapHook(ctx, a.c.tx, a.req.m.CampaignID, a.c.enc, a.target)
+	th, err := s.newTrapHook(ctx, a.c.tx, a.req.m.CampaignID, a.c.enc, a.cs, a.target)
 	if err != nil {
 		return err
 	}
@@ -715,7 +704,7 @@ func (a *moveAttempt) planWalk(p playerPlan) error {
 	}
 	mv := p.terrain.Move(p.origin, a.to, p.seen, p.mover)
 	if mv.Blocked {
-		return moveStop(mv, p.seen, a.to)
+		return moveStop(mv, p.seen, grid.Space{At: a.to, Side: p.mover.Side}, a.v.master)
 	}
 	if missing := moving.Missing(mv, p.mover, p.leftDFt); missing > 0 {
 		return tooFar(missing)
@@ -766,7 +755,7 @@ func (a *moveAttempt) planLongJump(p playerPlan) error {
 	}
 	mv := p.terrain.Jump(p.origin, a.to, p.seen, p.mover)
 	if mv.Blocked {
-		return moveStop(mv, p.seen, a.to)
+		return moveStop(mv, p.seen, grid.Space{At: a.to}, a.v.master)
 	}
 	if mv.CostDFt > p.leftDFt {
 		return tooFar(mv.CostDFt - p.leftDFt)
@@ -833,12 +822,15 @@ func (a *moveAttempt) planMasterWalk() error {
 		return nil
 	}
 	origin := squareOfCombatant(a.target)
-	st := grid.Terrain{Grid: a.terrain.Grid, Doors: a.terrain.Doors}.MoveUntil(origin, a.to, nil, moverOf(a.target), nil, math.MaxInt)
+	st := grid.Terrain{Grid: a.terrain.Grid, Doors: a.terrain.Doors}.MoveUntil(origin, a.to, nil, a.mover, nil, math.MaxInt)
 	if st.Reason == grid.StopLocked && len(st.Entered) == 0 {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_DOOR_LOCKED, "the door is locked")
 	}
 	a.made.StoppedEarly, a.made.LockedDoor = st.Reason != grid.StopNone, st.Reason == grid.StopLocked
 	a.to, a.opened = st.Reached, st.Opens
+	if st.Reason != grid.StopNone && a.mover.Side > 1 {
+		a.to, a.opened = space.CutShort(a.terrain, grid.Space{At: origin, Side: a.mover.Side}, st, a.roomBodies(), moverOf(a.target))
+	}
 	a.length = grid.LengthDFt(origin, a.to)
 	return nil
 }
@@ -1161,7 +1153,7 @@ func (s *Service) GetMoveOptions(
 		return nil, s.dbError(ctx, "work out the opportunity attacks", err)
 	}
 	if !v.master {
-		s.markKnownTraps(ctx, m.CampaignID, d.enc, asked, out, jump == playv1.JumpKind_JUMP_KIND_LONG) // the warning before stepping into a trap the character knows
+		s.markKnownTraps(ctx, m.CampaignID, d.enc, asked, spaceOf(d.cs, asked), out, jump == playv1.JumpKind_JUMP_KIND_LONG) // the warning before stepping into a trap the character knows
 	}
 	return connect.NewResponse(out), nil
 }
@@ -1283,7 +1275,7 @@ func (s *Service) moveOptionsOn(ctx context.Context, m authz.Membership, d *enco
 	if err != nil {
 		return nil, false, s.dbError(ctx, "read the terrain the player knows", err)
 	}
-	mover, err := s.moverWith(ctx, nil, m.CampaignID, who)
+	mover, err := s.walkerWith(ctx, nil, m.CampaignID, who, jump)
 	if err != nil {
 		return nil, false, s.dbError(ctx, "read the sheet", err)
 	}

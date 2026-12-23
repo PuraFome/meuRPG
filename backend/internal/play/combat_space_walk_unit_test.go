@@ -1,0 +1,160 @@
+package play
+
+import (
+	"maps"
+	"math/rand/v2"
+	"slices"
+	"testing"
+
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	maplink "github.com/PuraFome/meuRPG/backend/internal/maps/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
+)
+
+// The walk of a creature of one square or more over plain values (#973): no database.
+
+// walkAttempt is who's walk to a square over an open map, as planWalk reads it.
+func walkAttempt(cs []playdb.Combatant, who playdb.Combatant, v combatViewer, to grid.Square) (*moveAttempt, playerPlan) {
+	terrain := grid.Terrain{Grid: grid.Grid{Columns: 12, Rows: 12}}
+	a := &moveAttempt{cs: cs, target: who, v: v, to: to, terrain: terrain, th: &trapHook{}, factor: 1, req: moveRequest{legendary: "x"}}
+	p := playerPlan{
+		terrain: terrain, seen: occupantsFor(cs, who, v), all: occupantsFor(cs, who, combatViewer{master: true}),
+		mover: grid.Mover{Size: sizeToGrid[who.Size], Side: sizeToGrid[who.Size].Side()}, origin: squareOfCombatant(who), leftDFt: 300,
+	}
+	return a, p
+}
+
+// A hidden ogre stops the walk short on any of its squares, as its one square would.
+func TestRN10_SpaceUnitAHiddenOgreStopsTheWalkOnEverySquare(t *testing.T) {
+	t.Parallel()
+	ogre := walker("ogre", "enemy", "large", 5, 5)
+	for _, tc := range []struct{ from, to, want grid.Square }{
+		{walkSq(5, 3), walkSq(5, 5), walkSq(5, 4)},
+		{walkSq(6, 3), walkSq(6, 5), walkSq(6, 4)},
+		{walkSq(5, 8), walkSq(5, 6), walkSq(5, 7)},
+		{walkSq(6, 8), walkSq(6, 6), walkSq(6, 7)},
+	} {
+		toren := walker("toren", "party", "medium", int32(tc.from.Col), int32(tc.from.Row))
+		v := combatViewer{unseen: map[string]bool{"ogre": true}}
+		a, p := walkAttempt([]playdb.Combatant{toren, ogre}, toren, v, tc.to)
+		if err := a.planWalk(p); err != nil {
+			t.Fatalf("planWalk to %v: %v", tc.to, err)
+		}
+		if a.to != tc.want || a.cost != 50 || !a.made.StoppedEarly {
+			t.Errorf("walk onto %v ends on %v, cost %d, stopped %v; want %v, 50 and stopped", tc.to, a.to, a.cost, a.made.StoppedEarly, tc.want)
+		}
+	}
+}
+
+// A walk ending on, or crossing, a far square of a creature the mover sees is refused; only the master is told a size.
+func TestSpaceUnitAWalkIntoAFarSquareIsRefused(t *testing.T) {
+	t.Parallel()
+	ogre, toren := walker("ogre", "enemy", "large", 5, 5), walker("toren", "party", "medium", 6, 9)
+	big := walker("big", "party", "large", 7, 9)
+	for _, tc := range []struct {
+		name   string
+		who    playdb.Combatant
+		master bool
+		to     grid.Square
+		want   playv1.EncounterBlockedReason
+		size   int32
+	}{
+		{"ends on the far square", toren, false, walkSq(6, 6), reasonOccupied, 0},
+		{"crosses the far square", toren, false, walkSq(6, 4), reasonEnemy, 0},
+		{"a big one ends over it, a player", big, false, walkSq(6, 6), reasonOccupied, 0},
+		{"a big one ends over it, the master", big, true, walkSq(6, 6), reasonOccupied, 2},
+	} {
+		a, p := walkAttempt([]playdb.Combatant{toren, big, ogre}, tc.who, combatViewer{master: tc.master}, tc.to)
+		if got := wantBlockedBy(t, tc.name, a.planWalk(p), tc.want).GetSpaceSquares(); got != tc.size {
+			t.Errorf("%s: space_squares = %d, want %d", tc.name, got, tc.size)
+		}
+	}
+}
+
+// One square for one, the occupants of a move are what the stored squares say.
+func TestSpaceUnitOccupantsOfOneSquareCreaturesAreByTheirSquares(t *testing.T) {
+	t.Parallel()
+	r := rand.New(rand.NewPCG(7, 973))
+	sizes, sides := []string{"tiny", "small", "medium"}, []string{"party", "enemy"}
+	for n := range 2000 {
+		var cs []playdb.Combatant
+		for i := range 2 + r.IntN(6) {
+			c := walker(string(rune('a'+i)), sides[r.IntN(2)], sizes[r.IntN(3)], int32(r.IntN(3)), int32(r.IntN(3)))
+			c.Defeated = r.IntN(6) == 0
+			cs = append(cs, c)
+		}
+		v := combatViewer{unseen: map[string]bool{"c": r.IntN(2) == 0}}
+		want := grid.OccupantMap{}
+		for _, o := range cs[1:] {
+			if o.Defeated || !v.sees(o) {
+				continue
+			}
+			cur := want[squareOfCombatant(o)]
+			cur.Size = max(cur.Size, sizeToGrid[o.Size])
+			// What stands where the mover stands is passed like a friend.
+			cur.Hostile = cur.Hostile || (o.Side != cs[0].Side && squareOfCombatant(o) != squareOfCombatant(cs[0]))
+			want[squareOfCombatant(o)] = cur
+		}
+		if got := occupantsFor(cs, cs[0], v); !maps.Equal(got, want) {
+			t.Fatalf("case %d: occupants = %v, want %v", n, got, want)
+		}
+	}
+}
+
+// Only leaving the reach of the whole space, and of the whole of the reactor's, provokes.
+func TestSpaceUnitOpportunityGoesBySpaces(t *testing.T) {
+	t.Parallel()
+	ogre := []candidate{{who: walker("ogre", "enemy", "large", 5, 5), reachFt: 5, side: 2}}
+	one := func(at grid.Square) grid.Space { return grid.Space{At: at} }
+	if got := provokedBy(ogre, one(walkSq(4, 5)), walkSq(4, 7)); len(got) != 0 {
+		t.Errorf("walking along the ogre provokes %v", got)
+	}
+	if got := provokedBy(ogre, one(walkSq(7, 6)), walkSq(9, 6)); len(got) != 1 || got[0].left != walkSq(7, 6) {
+		t.Errorf("leaving its far side = %v, want one offer left at (7, 6)", got)
+	}
+	big := grid.Space{At: walkSq(3, 5), Side: 2} // its (c+1) is beside the ogre
+	if got := provokedBy(ogre, big, walkSq(1, 5)); len(got) != 1 {
+		t.Errorf("a big mover leaving = %v, want one offer", got)
+	}
+}
+
+// A trap fires when any square of the mover's space comes down in it.
+func TestSpaceUnitATrapIsEnteredByAnySquareOfALanding(t *testing.T) {
+	t.Parallel()
+	th := &trapHook{traps: []maplink.Trap{{PointID: "p", Squares: []grid.Square{walkSq(3, 3)}}}, space: grid.Space{Side: 2}}
+	th.landed(walkSq(2, 2))
+	if th.entered == nil {
+		t.Error("the far square came down on the trap and it did not fire")
+	}
+}
+
+// The master's walk cut short before a locked door ends where the whole space is free.
+func TestSpaceUnitTheMastersCutShortWalkKeepsItsSpaceFree(t *testing.T) {
+	t.Parallel()
+	ogre := walker("ogre", "enemy", "large", 0, 0)
+	g := grid.Grid{Columns: 8, Rows: 4}
+	terrain := grid.Terrain{Grid: g, Walls: grid.NewLayer(g), Doors: grid.NewDoorLayer(g)}
+	terrain.Doors.Set(5, 1, grid.DoorLocked)
+	terrain.Walls.Set(4, 0, true)
+	a := &moveAttempt{cs: []playdb.Combatant{ogre}, target: ogre, terrain: terrain, to: walkSq(5, 0), mover: grid.Mover{Size: grid.SizeLarge, Side: 2}}
+	if err := a.planMasterWalk(); err != nil {
+		t.Fatalf("planMasterWalk: %v", err)
+	}
+	if a.to != walkSq(2, 0) || !a.made.StoppedEarly || !a.made.LockedDoor {
+		t.Errorf("the walk ends on %v, stopped %v, locked %v; want (2, 0), stopped before the lock", a.to, a.made.StoppedEarly, a.made.LockedDoor)
+	}
+}
+
+// A dragged creature never ends on a far square of a creature.
+func TestSpaceUnitDragRoomReadsTheWholeSpace(t *testing.T) {
+	t.Parallel()
+	cs := []playdb.Combatant{walker("toren", "party", "medium", 0, 0), walker("gob", "enemy", "small", 1, 0), walker("ogre", "party", "large", 2, 1)}
+	v := combatViewer{unseen: map[string]bool{"ogre": true}}
+	if dragRoom(cs, cs[0], cs[1], walkSq(3, 2), nil) || !dragRoom(cs, cs[0], cs[1], walkSq(3, 2), &v) {
+		t.Error("the far square of the ogre is free for the server, or taken for who does not see it")
+	}
+	if !slices.ContainsFunc(cs, func(o playdb.Combatant) bool { return o.ID == "ogre" }) {
+		t.Error("dragRoom changed the list it was given")
+	}
+}

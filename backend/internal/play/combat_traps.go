@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/against"
+	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -533,6 +534,8 @@ type trapHook struct {
 	mapID  string
 	mover  playdb.Combatant
 	origin grid.Square
+	// space is what the mover takes where it comes down (landed).
+	space grid.Space
 	// traps are the armed "Ao entrar na área" traps the mover is not standing in.
 	traps []maplink.Trap
 	// entered is the trap the move entered (the first one along the line, or the one
@@ -548,18 +551,19 @@ type trapHook struct {
 // nothing. A failure to read them is the move's failure: the read runs in the
 // move's transaction, where a failed statement aborts it, so swallowing the error
 // would turn a retryable conflict (40001) into a 25P02.
-func (s *Service) newTrapHook(ctx context.Context, tx pgx.Tx, campaignID string, enc playdb.Encounter, mover playdb.Combatant) (*trapHook, error) {
+func (s *Service) newTrapHook(ctx context.Context, tx pgx.Tx, campaignID string, enc playdb.Encounter, cs []playdb.Combatant, mover playdb.Combatant) (*trapHook, error) {
 	th := &trapHook{s: s, mover: mover}
 	if s.traps == nil || enc.MapID == nil || enc.Status != statusActive || mover.Kind == kindNPC || !placed(mover) {
 		return th, nil
 	}
 	th.mapID, th.origin = *enc.MapID, squareOfCombatant(mover)
+	th.space = grid.SpaceOf(th.origin, sizeToGrid[sizeKey(mover.Size)])
 	traps, err := s.traps.Traps(ctx, tx, campaignID, th.mapID) // inside the move's transaction: a trap disarmed or deleted meanwhile makes it retry, and is simply not there
 	if err != nil {
 		return nil, fmt.Errorf("read the map's traps: %w", err)
 	}
 	for _, t := range traps {
-		if t.Armed() && t.OnEnter && len(t.Squares) > 0 && !t.Covers(th.origin) {
+		if t.Armed() && t.OnEnter && len(t.Squares) > 0 && !spaceOf(cs, mover).Any(t.Covers) { // a rider getting off stood in its mount's
 			th.traps = append(th.traps, t)
 		}
 	}
@@ -582,18 +586,24 @@ func (th *trapHook) stops() grid.Set {
 // marked records that a move on foot entered a stop square (Stopped.Marked).
 func (th *trapHook) marked(entered bool, at grid.Square) {
 	if th != nil && entered {
-		th.landed(at)
+		th.enter(grid.Space{At: at})
 	}
 }
 
-// landed records where the mover ended (a jump, the master's move): a trap whose
-// area holds the square fires. A trap already entered stays the first.
+// landed records where the mover ended (a jump, the master's move), with its whole space.
 func (th *trapHook) landed(at grid.Square) {
-	if th == nil || th.entered != nil {
+	if th != nil {
+		th.enter(th.space.MoveTo(at))
+	}
+}
+
+// enter is the trap whose area has a square of s: it fires. A trap already entered stays the first.
+func (th *trapHook) enter(s grid.Space) {
+	if th.entered != nil {
 		return
 	}
 	for i := range th.traps {
-		if th.traps[i].Covers(at) {
+		if s.Any(th.traps[i].Covers) {
 			th.entered = &th.traps[i]
 			return
 		}
@@ -709,7 +719,7 @@ func (s *Service) lookingFrom(ctx context.Context, tx pgx.Tx, campaignID string,
 // no Fosso escondido. Mover assim mesmo?" first. The master is not warned, and a
 // trap the character does not know is never marked (RN-10). For a long jump only the
 // landing square counts: the jumper clears the squares in between.
-func (s *Service) markKnownTraps(ctx context.Context, campaignID string, enc playdb.Encounter, who playdb.Combatant, out *playv1.GetMoveOptionsResponse, jump bool) {
+func (s *Service) markKnownTraps(ctx context.Context, campaignID string, enc playdb.Encounter, who playdb.Combatant, from grid.Space, out *playv1.GetMoveOptionsResponse, jump bool) {
 	if s.traps == nil || enc.MapID == nil || who.Kind == kindNPC || len(out.GetReachable()) == 0 {
 		return
 	}
@@ -718,40 +728,12 @@ func (s *Service) markKnownTraps(ctx context.Context, campaignID string, enc pla
 		s.logger.ErrorContext(ctx, "play: cannot read the traps the character knows", "error", err)
 		return
 	}
-	from := squareOfCombatant(who)
-	ahead := trapsAhead(known, from)
+	ahead := moving.TrapsAhead(known, from)
 	if len(ahead) == 0 {
 		return
 	}
 	for _, r := range out.Reachable {
-		markTrapOnRoute(r, ahead, from, jump)
-	}
-}
-
-// trapsAhead are the traps that fire on entering an area the mover is not standing in.
-func trapsAhead(known []maplink.Trap, from grid.Square) []maplink.Trap {
-	var ahead []maplink.Trap
-	for _, t := range known {
-		if t.OnEnter && len(t.Squares) > 0 && !t.Covers(from) {
-			ahead = append(ahead, t)
-		}
-	}
-	return ahead
-}
-
-// markTrapOnRoute names on a reachable square the first known trap the straight move there
-// runs into; a jump runs into a trap only where it lands.
-func markTrapOnRoute(r *playv1.ReachableSquare, ahead []maplink.Trap, from grid.Square, jump bool) {
-	to := grid.Square{Col: int(r.GetCol()), Row: int(r.GetRow())}
-	steps := grid.Line(from, to)
-	if jump {
-		steps = steps[len(steps)-1:] // a jump fires a trap only where it lands
-	}
-	for _, step := range steps {
-		if i := slices.IndexFunc(ahead, func(t maplink.Trap) bool { return t.Covers(step.Square) }); i >= 0 {
-			r.KnownTrapPointId, r.KnownTrapName = ahead[i].PointID, ahead[i].Name
-			return
-		}
+		moving.MarkTrapOnRoute(r, ahead, from, jump)
 	}
 }
 

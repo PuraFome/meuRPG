@@ -302,3 +302,25 @@ func TestStayingSqueezedAgreesWithSqueezedAt(t *testing.T) {
 		t.Errorf("%+v", mv)
 	}
 }
+
+// A mover that starts squeezed has stood on the free blocks of its space: it does not pay for them again.
+func TestSqueezedStartDoesNotPayForItsOwnBlocks(t *testing.T) {
+	t.Parallel()
+	m := bigMover(grid.SizeLarge)
+	m.Squeezes = true
+	ally := grid.OccupantMap{sq(1, 0): {Size: grid.SizeMedium}}
+	if mv := blank(5, 2).Move(sq(0, 0), sq(2, 0), ally, m); mv.Blocked || mv.CostDFt != 150 {
+		t.Errorf("Move() = %+v, want cost 150", mv)
+	}
+}
+
+// Ending squeezed on a step is offered only when the movement pays for it.
+func TestSqueezedStopNeedsTheMovement(t *testing.T) {
+	t.Parallel()
+	m := bigMover(grid.SizeLarge)
+	m.Squeezes = true
+	ally := grid.OccupantMap{sq(2, 1): {Size: grid.SizeMedium}}
+	if got := blank(8, 2).MoveUntil(sq(0, 0), sq(5, 0), ally, m, nil, 150); got.Reached != sq(1, 0) || got.CostDFt != 100 {
+		t.Errorf("MoveUntil() reached %v for %d, want (1, 0) for 100", got.Reached, got.CostDFt)
+	}
+}

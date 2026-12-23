@@ -54,7 +54,8 @@ func Options(t grid.Terrain, from grid.Square, mover grid.Mover, sp grid.Speeds,
 	mover = WithSpeeds(mover, sp, div)
 	// The lead is what is left at the speed of the surface the mover stands on (on what the viewer knows of it); the circle is the
 	// most it has left on any surface, and each square says what is left once it is there.
-	left := mover.Speeds.LeftAt(t.Surface.Get(from.Col, from.Row))
+	under := grid.SurfaceOn(grid.Space{At: from, Side: mover.Side}.Squares(), func(sq grid.Square) grid.Surface { return t.Surface.Get(sq.Col, sq.Row) })
+	left := mover.Speeds.LeftAt(under)
 	most := MostLeftDFt(*mover.Speeds)
 	out := &playv1.GetMoveOptionsResponse{MovementLeftDft: clamp32(left, 0, math.MaxInt32), Flier: mover.Flier}
 	reach := t.Reach(from, most, occ, mover)
@@ -96,7 +97,7 @@ func refusedSquares(t grid.Terrain, from grid.Square, left int, reachable map[gr
 			if sq == from || reachable[sq] || grid.LengthDFt(from, sq) > left {
 				continue
 			}
-			reason := moveRefusalOf(t.Move(from, sq, occ, mover), occ, sq)
+			reason := moveRefusalOf(t.Move(from, sq, occ, mover), occ, grid.Space{At: sq, Side: mover.Side})
 			refused = append(refused, &playv1.RefusedSquare{Col: clamp32(col, 0, math.MaxInt32), Row: clamp32(row, 0, math.MaxInt32), Reason: reason})
 		}
 	}
@@ -105,10 +106,10 @@ func refusedSquares(t grid.Terrain, from grid.Square, left int, reachable map[gr
 
 // moveRefusalOf is why a move to the square cannot be made: too costly unless something
 // stops it, and then an enemy, an occupant or a wall.
-func moveRefusalOf(mv grid.Move, occ grid.OccupantMap, sq grid.Square) playv1.MoveRefusal {
+func moveRefusalOf(mv grid.Move, occ grid.OccupantMap, to grid.Space) playv1.MoveRefusal {
 	switch {
 	case mv.Blocked && mv.By == grid.StopOccupied:
-		if _, here := occ.At(sq); here {
+		if to.Any(occ.Has) {
 			return playv1.MoveRefusal_MOVE_REFUSAL_OCCUPIED
 		}
 		return playv1.MoveRefusal_MOVE_REFUSAL_ENEMY

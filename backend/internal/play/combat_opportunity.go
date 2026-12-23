@@ -41,10 +41,11 @@ const (
 )
 
 // candidate is a combatant that could make an opportunity attack, with the
-// reach it has.
+// reach it has and the side of the space it reaches from (0 is one square).
 type candidate struct {
 	who     playdb.Combatant
 	reachFt int
+	side    int
 	sheet   link.Sheet // the exact list only: the sheet its reach was read from
 }
 
@@ -57,11 +58,11 @@ type provoker struct {
 }
 
 // provokedBy filters the candidates down to the ones whose reach the straight
-// move from one square to another leaves.
-func provokedBy(cands []candidate, from, to grid.Square) []provoker {
+// move of the mover's space to another stored square leaves altogether.
+func provokedBy(cands []candidate, mover grid.Space, to grid.Square) []provoker {
 	var out []provoker
 	for _, r := range cands {
-		if re := grid.LeavesReach(from, to, squareOfCombatant(r.who), r.reachFt); re.Leaves {
+		if re := grid.SpaceLeavesReach(mover.At, to, mover.Side, grid.Space{At: squareOfCombatant(r.who), Side: r.side}, r.reachFt); re.Leaves {
 			out = append(out, provoker{reactor: r.who, left: re.LastInReach, sheet: r.sheet})
 		}
 	}
@@ -78,7 +79,7 @@ func (s *Service) offerOpportunities(ctx context.Context, c *combatTx, cs []play
 	if err != nil {
 		return "", nil, err
 	}
-	provokers := provokedBy(reactors, from, to) // the reach first: the sight is asked of the reactors a move leaves
+	provokers := provokedBy(reactors, spaceOf(cs, mover).MoveTo(from), to) // the reach first: the sight is asked of the reactors a move leaves
 	if len(provokers) > 0 {
 		e, err := s.eyesOf(ctx, c)
 		if err != nil {

@@ -285,7 +285,7 @@ func (s *Service) rideWrite(ctx context.Context, c *combatTx, call rideCall, don
 // the firing is the change's own (so a retry finds it under the idempotency key, and an undo takes the firing back first, then the
 // ride).
 func (s *Service) fireTrapOnRide(ctx context.Context, c *combatTx, call rideCall, cs []playdb.Combatant, before, after playdb.Combatant, to grid.Square, made actionEvent, done *rideDone) (any, error) {
-	th, err := s.newTrapHook(ctx, c.tx, call.m.CampaignID, c.enc, before)
+	th, err := s.newTrapHook(ctx, c.tx, call.m.CampaignID, c.enc, cs, before)
 	if err != nil {
 		return nil, err
 	}

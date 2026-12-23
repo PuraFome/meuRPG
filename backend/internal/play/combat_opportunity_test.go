@@ -902,10 +902,10 @@ func TestRN21_AReactorsReachIsItsLongestMeleeReach(t *testing.T) {
 	}
 	// A snake with 10 ft of reach is left at (2, 0): (2, 0) is 10 ft from it.
 	reactor := playdb.Combatant{GridCol: new(int32(0)), GridRow: new(int32(0))}
-	if got := provokedBy([]candidate{{who: reactor, reachFt: 10}}, grid.Square{Col: 2, Row: 0}, grid.Square{Col: 4, Row: 0}); len(got) != 1 {
+	if got := provokedBy([]candidate{{who: reactor, reachFt: 10}}, grid.Space{At: grid.Square{Col: 2, Row: 0}}, grid.Square{Col: 4, Row: 0}); len(got) != 1 {
 		t.Errorf("a move from 10 ft to 20 ft of a 10 ft reach: provokers %v, want one", got)
 	}
-	if got := provokedBy([]candidate{{who: reactor, reachFt: 5}}, grid.Square{Col: 2, Row: 0}, grid.Square{Col: 4, Row: 0}); len(got) != 0 {
+	if got := provokedBy([]candidate{{who: reactor, reachFt: 5}}, grid.Space{At: grid.Square{Col: 2, Row: 0}}, grid.Square{Col: 4, Row: 0}); len(got) != 0 {
 		t.Errorf("the same move with a 5 ft reach provoked: %v", got)
 	}
 }

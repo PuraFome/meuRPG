@@ -1,0 +1,34 @@
+package space
+
+import (
+	"slices"
+
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
+)
+
+// ForMove is Occupants for a move that starts with the space start: what the mover already stands on never blocks its
+// way out, so a creature whose space overlaps it is passed like a friend. Ending on it stays refused.
+func ForMove(start grid.Space, bodies []Body) grid.OccupantMap {
+	bodies = slices.Clone(bodies)
+	for i := range bodies {
+		if bodies[i].Space.Overlaps(start) {
+			bodies[i].Hostile = false
+		}
+	}
+	return Occupants(bodies)
+}
+
+// CutShort is where a walk of the master's that st stopped ends, with from the mover's space at the start: the last
+// stored square entered where he may put it (ForMaster), else the start; and the doors of st that the way there opens.
+func CutShort(t grid.Terrain, from grid.Space, st grid.Stopped, bodies []Body, m grid.Mover) (grid.Square, []grid.Square) {
+	n := len(st.Entered)
+	for n > 0 && ForMaster(t, from.MoveTo(st.Entered[n-1]), bodies, m) != Fits {
+		n--
+	}
+	to := from.At
+	if n > 0 {
+		to = st.Entered[n-1]
+	}
+	way := from.SquaresAt(st.Entered[:n]...)
+	return to, slices.DeleteFunc(slices.Clone(st.Opens), func(sq grid.Square) bool { return !slices.Contains(way, sq) })
+}
