@@ -7,6 +7,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -96,7 +97,7 @@ func AreaShapeProto(sp link.Spell, theatre bool) rulesv1.SpellAreaShape {
 	if PlacementFor(sp, theatre) == playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED {
 		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_UNSPECIFIED
 	}
-	return ShapeProto(AreaOf(sp).Shape)
+	return apiwords.Shape(AreaOf(sp).Shape)
 }
 
 func AreaSizeFor(sp link.Spell, theatre bool) int32 {
@@ -118,23 +119,6 @@ func PlacedRangeFor(sp link.Spell, theatre bool) int32 {
 		return 0
 	}
 	return PlacedRangeFt(sp)
-}
-
-// ShapeProto is the API's name of a grid shape.
-func ShapeProto(s grid.Shape) rulesv1.SpellAreaShape {
-	switch s {
-	case grid.ShapeCone:
-		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_CONE
-	case grid.ShapeCube:
-		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_CUBE
-	case grid.ShapeCylinder:
-		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_CYLINDER
-	case grid.ShapeLine:
-		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_LINE
-	case grid.ShapeSphere:
-		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_SPHERE
-	}
-	return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_UNSPECIFIED
 }
 
 // int32Of is a distance in feet or a square as an int32, never below 0.

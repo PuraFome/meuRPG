@@ -32,19 +32,6 @@ func LightsState(n int, state uint64) *playv1.PuzzleState {
 	return &playv1.PuzzleState{Kind: &playv1.PuzzleState_Lights{Lights: &playv1.LightsState{Lit: puzzle.LightsToBools(n, state)}}}
 }
 
-// LockAlphabet is the alphabet of a lock's configuration, 0 when it names none.
-func LockAlphabet(cfg *playv1.PuzzleConfig) puzzle.Alphabet {
-	switch cfg.GetLock().GetAlphabet() {
-	case playv1.PuzzleAlphabet_PUZZLE_ALPHABET_DIGITS:
-		return puzzle.Digits
-	case playv1.PuzzleAlphabet_PUZZLE_ALPHABET_LETTERS:
-		return puzzle.Letters
-	case playv1.PuzzleAlphabet_PUZZLE_ALPHABET_RUNES:
-		return puzzle.Runes
-	}
-	return 0
-}
-
 // RiddleState is the state of a riddle, which holds nothing.
 func RiddleState() *playv1.PuzzleState {
 	return &playv1.PuzzleState{Kind: &playv1.PuzzleState_Riddle{Riddle: &playv1.RiddleState{}}}

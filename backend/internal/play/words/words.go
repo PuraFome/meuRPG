@@ -103,22 +103,6 @@ func EconomyOfWord(w string) playv1.FeatureEconomy {
 	return playv1.FeatureEconomy_FEATURE_ECONOMY_UNSPECIFIED
 }
 
-// CoverMarkKey is a cover as the table stores the master's mark, and false for
-// UNSPECIFIED (not a cover).
-func CoverMarkKey(c playv1.CoverDegree) (string, bool) {
-	switch c {
-	case playv1.CoverDegree_COVER_DEGREE_NONE:
-		return "none", true
-	case playv1.CoverDegree_COVER_DEGREE_HALF:
-		return "half", true
-	case playv1.CoverDegree_COVER_DEGREE_THREE_QUARTERS:
-		return "three_quarters", true
-	case playv1.CoverDegree_COVER_DEGREE_TOTAL:
-		return "total", true
-	}
-	return "", false
-}
-
 // SideKeyOf is the side as the table stores it, and false for UNSPECIFIED (not a side).
 func SideKeyOf(side playv1.CombatantSide) (string, bool) {
 	switch side {
