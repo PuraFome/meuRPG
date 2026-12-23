@@ -158,6 +158,27 @@ func TestMistyStepOfAPlayersRiderOfAHiddenMountLands(t *testing.T) {
 	}
 }
 
+// The dismount from a hidden mount stays the master's line after the mount is shown.
+func TestMistyStepFromAHiddenMountKeepsTheDismountTheMasters(t *testing.T) {
+	t.Parallel()
+	c := mountedMisty(t)
+	c.hide(t, "Ogro")
+	if _, err := c.misty(t, c.ana, at(7, 7)); err != nil {
+		t.Fatalf("CastSpell(Misty Step) error = %v", err)
+	}
+	e := c.get(t, c.master)
+	if _, err := c.master.combat.SetCombatantHidden(t.Context(), connect.NewRequest(&playv1.SetCombatantHiddenRequest{
+		CampaignId: c.campaignID, EncounterId: e.GetId(), CombatantId: c.id(t, "Ogro"), IdempotencyKey: newKey(), Hidden: false,
+	})); err != nil {
+		t.Fatalf("SetCombatantHidden() error = %v", err)
+	}
+	for u, want := range map[*user]int{c.master: 1, c.ana: 0, c.caio: 0} {
+		if lines := c.linesOfKind(t, u, playv1.CombatLogKind_COMBAT_LOG_KIND_DISMOUNTED); len(lines) != want {
+			t.Errorf("the dismounted lines = %v, want %d", lines, want)
+		}
+	}
+}
+
 // mistyWizard is a wizard NPC that knows and prepared Misty Step.
 func (u *user) mistyWizard(t *testing.T, campaignID, name string) *charactersv1.Character {
 	t.Helper()
