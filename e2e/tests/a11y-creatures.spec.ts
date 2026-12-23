@@ -5,7 +5,7 @@ import { createPointRPC, tableForMaps } from './maps-support';
 import { combatRPC, getEncounterRPC, startEncounterRPC, endTurnOf, passTurnsTo, passTurnsToAndWait, tableForCombat } from './combat-support';
 import { sessionRoute } from './fog-support';
 import { beginCreatureCombat, hitAndApply, tableForCreatureCombat } from './creatures-combat-support';
-import { authStatePath, createCharacterRPC, newSignedInContext, openActionTab } from './support';
+import { authStatePath, createCharacterRPC, newSignedInContext, openActionTab, viaTargetList } from './support';
 import { tableForCaster, tableForCreatures } from './creatures-support';
 import { beginLegendaryFight, legendaryScreens, shotScale } from './legendary-support';
 import { createEntryRPC, creatureBody } from './content-support';
@@ -357,8 +357,8 @@ test('as criaturas no combate e a Forma Selvagem passam no axe e nas conferênci
   await scanCreatureCombatScreens(browser, 'light', 320);
 });
 
-// The attack of the familiar of the Pact of the Chain (#963): its "Reação" row on its warlock's turn, and off with its
-// reason on its own turn, at a phone, a tablet and a computer.
+// The attack of the familiar of the Pact of the Chain (#963): its "Reação" row on its warlock's turn, the attack sheet's
+// target list and done step, and the row off with its reason on its own turn, at a phone, a tablet and a computer.
 async function scanChainFamiliarScreens(browser: Browser, colorScheme: 'light' | 'dark'): Promise<void> {
   const contexts = await Promise.all(
     (['Mestre Teste', 'Jogador Teste', 'E-mail Não Verificado'] as const).map((user) =>
@@ -371,7 +371,12 @@ async function scanChainFamiliarScreens(browser: Browser, colorScheme: 'light' |
     await Promise.all([m.goto('/'), p.goto('/'), t.goto('/')]);
     const table = await tableForCreatureCombat(m, p, t, `Acessibilidade familiar ${Date.now()}`, { hero: 'selene', diabrete: true });
     campaignId = table.campaignId;
-    await beginCreatureCombat(m, table, { Selene: p, Toren: t }, { Selene: 20, Toren: 12, Diabrete: 8, 'Capitão Goblin': 5, 'Goblin 1': 4, 'Goblin 2': 3 });
+    // Goblin 1 stands beside the Diabrete, so that the sheet has a target within its reach.
+    await beginCreatureCombat(m, table, { Selene: p, Toren: t }, { Selene: 20, Toren: 12, Diabrete: 8, 'Capitão Goblin': 5, 'Goblin 1': 4, 'Goblin 2': 3 }, {
+      'Capitão Goblin': [21, 3],
+      'Goblin 1': [4, 8],
+      'Goblin 2': [20, 7],
+    });
     await passTurnsTo(m, campaignId, 'Selene');
     await p.goto(sessionRoute(campaignId));
     await expect(p.getByRole('heading', { name: 'Sua vez, Selene' })).toBeVisible();
@@ -379,15 +384,29 @@ async function scanChainFamiliarScreens(browser: Browser, colorScheme: 'light' |
     const attack = p.getByRole('button', { name: /^Atacar com .+ como reação: Diabrete$/ }).first();
     await expect(p.getByText('Na vez de Selene, o familiar só ataca, com a reação.')).toBeVisible();
     await expect(attack).not.toHaveAttribute('aria-disabled', 'true');
-    const scanWidths = async (screen: string) => {
+    const scanWidths = async (screen: string, shown: Locator = attack) => {
       for (const width of [390, 768, 1280]) {
         await p.setViewportSize({ width, height: width < 768 ? 844 : 800 });
-        await expect(attack).toBeVisible();
+        await expect(shown).toBeVisible();
         await expectScreenPasses(p, `${screen} (${colorScheme}, ${width}px)`);
       }
       await p.setViewportSize({ width: 390, height: 844 });
     };
     await scanWidths('O familiar na vez da bruxa, a linha Reação acesa');
+    await attack.click();
+    const sheet = p.getByRole('dialog', { name: /como reação: Diabrete$/ });
+    await viaTargetList(p, sheet);
+    const goblin = sheet.locator('label', { hasText: 'Goblin 1' });
+    await scanWidths('O ataque do familiar, a lista de alvos', goblin);
+    await goblin.click();
+    // A natural 1 always misses: the sheet goes straight to its done step.
+    await sheet.getByRole('button', { name: 'Digitar o resultado' }).click();
+    await sheet.getByLabel(/Role 1d20/).fill('1');
+    await sheet.getByRole('button', { name: 'Confirmar 1' }).click();
+    const done = sheet.getByText('Um ataque seu e a reação do familiar foram usados.');
+    await scanWidths('O ataque do familiar, feito', done);
+    await sheet.getByRole('button', { name: 'Voltar à sua vez' }).click();
+    await expect(sheet).toBeHidden();
     await passTurnsToAndWait(m, campaignId, 'Diabrete', p);
     await expect(p.getByText('Só na vez de Selene').first()).toBeVisible();
     await expect(attack).toHaveAttribute('aria-disabled', 'true');
