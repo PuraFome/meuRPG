@@ -1,0 +1,147 @@
+package play
+
+import (
+	"testing"
+
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
+)
+
+// Room for a creature's whole space (#973).
+
+func floorOf(columns, rows int, walls ...grid.Square) grid.Terrain {
+	g := grid.Grid{Columns: columns, Rows: rows}
+	t := grid.Terrain{Grid: g, Walls: grid.NewLayer(g)}
+	for _, sq := range walls {
+		t.Walls.Set(sq.Col, sq.Row, true)
+	}
+	return t
+}
+
+func TestSpaceRoomTheWholeSpaceIsAskedAbout(t *testing.T) {
+	t.Parallel()
+	ogre := spaceFighter("ogre", "large", 1, 1)
+	cs := []playdb.Combatant{ogre, spaceFighter("goblin", "small", 6, 4)}
+	terrain := floorOf(10, 8, grid.Square{Col: 4, Row: 1})
+	for _, tc := range []struct {
+		name     string
+		col, row int
+		want     bool
+	}{
+		{"over its own space", 2, 1, true},
+		{"a wall on a far square", 3, 0, false},
+		{"a creature on a far square", 5, 3, false},
+		{"off the map", 9, 2, false},
+	} {
+		if got := roomAt(terrain, cs, ogre, grid.Square{Col: tc.col, Row: tc.row}); got != tc.want {
+			t.Errorf("%s: roomAt = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestSpaceRoomTheMastersRefusalSaysTheSide(t *testing.T) {
+	t.Parallel()
+	ogre := spaceFighter("ogre", "large", 1, 1)
+	goblin := spaceFighter("goblin", "small", 6, 4)
+	a := &moveAttempt{cs: []playdb.Combatant{ogre, goblin}, terrain: floorOf(10, 8, grid.Square{Col: 4, Row: 1})}
+	for _, tc := range []struct {
+		name     string
+		who      playdb.Combatant
+		col, row int32
+		reason   playv1.EncounterBlockedReason
+		side     int32
+	}{
+		{"past the edge", ogre, 9, 0, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SPACE_OFF_MAP, 2},
+		{"a wall", ogre, 3, 0, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WALL_ON_SQUARE, 2},
+		{"a creature", ogre, 5, 3, reasonOccupied, 2},
+		{"a wall under one square", goblin, 4, 1, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WALL_ON_SQUARE, 1},
+		{"one square onto a big creature", goblin, 2, 2, reasonOccupied, 1},
+	} {
+		a.target, a.col, a.row = tc.who, tc.col, tc.row
+		if got := wantBlockedBy(t, tc.name, a.mustHaveRoom(), tc.reason).GetSpaceSquares(); got != tc.side {
+			t.Errorf("%s: space_squares = %d, want %d", tc.name, got, tc.side)
+		}
+	}
+	a.target, a.col, a.row = goblin, 8, 7
+	if err := a.mustHaveRoom(); err != nil {
+		t.Errorf("a free square: %v", err)
+	}
+}
+
+func TestSpaceRoomATokensBigCreatureGoesWhereItFits(t *testing.T) {
+	t.Parallel()
+	g := link.Grid{Columns: 12, Rows: 10}
+	x, y := centerOf(g, 4, 4)
+	tokens := []link.TokenPosition{{CharacterID: "c", XBP: x, YBP: y}}
+	walled := floorOf(12, 10, grid.Square{Col: 5, Row: 5})
+	var shut []grid.Square
+	for row := range 10 {
+		for col := range 12 {
+			shut = append(shut, grid.Square{Col: col, Row: row})
+		}
+	}
+	far := spaceFighter("big", "large", 3, 3) // its far square is the token's
+	for _, tc := range []struct {
+		name    string
+		size    string
+		terrain grid.Terrain
+		all     []playdb.Combatant
+		want    *grid.Square
+	}{
+		{"room on the token", "large", floorOf(12, 10), nil, &grid.Square{Col: 4, Row: 4}},
+		{"a wall under it", "large", walled, nil, &grid.Square{Col: 3, Row: 3}},
+		{"no room within four", "large", floorOf(12, 10, shut...), nil, nil},
+		{"one square on a wall, as before", "medium", floorOf(12, 10, shut...), nil, &grid.Square{Col: 4, Row: 4}},
+		{"one square on a big creature's square", "medium", floorOf(12, 10), []playdb.Combatant{far}, nil},
+	} {
+		row := playdb.InsertCombatantParams{Size: tc.size}
+		placeOnToken(&row, &joining{grid: g, tokens: tokens, terrain: tc.terrain, all: tc.all}, "c")
+		var got *grid.Square
+		if row.GridCol != nil {
+			got = &grid.Square{Col: int(*row.GridCol), Row: int(*row.GridRow)}
+		}
+		if (got == nil) != (tc.want == nil) || (got != nil && *got != *tc.want) {
+			t.Errorf("%s: placed on %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestSpaceRoomASummonKeepsOffEverySquareOfABigCreature(t *testing.T) {
+	t.Parallel()
+	enc := playdb.Encounter{GridColumns: 10, GridRows: 10}
+	// Its far squares are the first ones the ring around (3, 3) would give.
+	col, row, ok := squareNear(enc, []playdb.Combatant{spaceFighter("ogre", "large", 1, 1)}, 3, 3)
+	if !ok || col != 3 || row != 2 {
+		t.Errorf("squareNear = (%d, %d, %v), want (3, 2)", col, row, ok)
+	}
+}
+
+func TestSpaceRoomACombatantSaysTheSideOfItsSpace(t *testing.T) {
+	t.Parallel()
+	cs, rider, _ := unseenMount()
+	mount := cs[0]
+	read := func(v combatViewer, c playdb.Combatant) int32 {
+		out := publicCombatant(c, v, false)
+		mountFor(out, c, cs, v)
+		return out.GetSpaceSquares()
+	}
+	master, player := combatViewer{master: true}, combatViewer{userID: "u"}
+	if got := read(master, rider); got != 2 {
+		t.Errorf("the master reads the rider's side %d, want its mount's 2", got)
+	}
+	if got := read(player, rider); got != 0 {
+		t.Errorf("a player who does not see the mount reads %d, want 0", got)
+	}
+	cs[0].Hidden = false
+	if got := read(player, rider); got != 2 {
+		t.Errorf("a player who sees the mount reads %d, want 2", got)
+	}
+	if got := read(player, mount); got != 2 {
+		t.Errorf("a Large creature reads %d, want 2", got)
+	}
+	if got := read(player, spaceFighter("foe", "medium", 1, 1)); got != 0 {
+		t.Errorf("one square reads %d, want 0", got)
+	}
+}

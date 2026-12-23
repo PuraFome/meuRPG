@@ -539,7 +539,7 @@ func (s *Service) chooseSquare(ctx context.Context, a *moveAttempt) error {
 		if err != nil {
 			return err
 		}
-		sq, ok := p.next()
+		sq, ok := p.Next(spreadOf(a.cs, a.target, true).Side)
 		if !ok {
 			return errNoRoom()
 		}
@@ -553,15 +553,15 @@ func (s *Service) chooseSquare(ctx context.Context, a *moveAttempt) error {
 	return nil
 }
 
-// readTerrain reads the map's layers and refuses the master a wall to stand in.
+// readTerrain reads the map's layers and refuses the master a square where the one moved has no room.
 func (s *Service) readTerrain(ctx context.Context, a *moveAttempt) error {
 	terrain, err := s.terrainOf(ctx, a.c.tx, a.req.m.CampaignID, a.c.enc)
 	if err != nil {
 		return err
 	}
 	a.terrain = terrain
-	if a.v.master && a.req.jump != playv1.JumpKind_JUMP_KIND_HIGH && terrain.Walls.Has(grid.Square{Col: int(a.col), Row: int(a.row)}) {
-		return errWall() // nobody stands in a wall, and a creature in one is seen by no player
+	if a.v.master && a.req.jump != playv1.JumpKind_JUMP_KIND_HIGH && a.target.MountedOnID == nil { // a rider is refused as mounted
+		return a.mustHaveRoom()
 	}
 	return nil
 }

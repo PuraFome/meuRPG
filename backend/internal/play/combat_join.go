@@ -18,6 +18,8 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/copies"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/space"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
 // Who joins a combat: the participants of a request, checked (participants), and their
@@ -179,9 +181,11 @@ func errCharacterNotFound() error {
 type joining struct {
 	grid   link.Grid
 	tokens []link.TokenPosition
-	taken  map[string]bool
-	all    []playdb.Combatant
-	added  []playdb.Combatant
+	// terrain is read only when a creature of more than one square joins.
+	terrain grid.Terrain
+	taken   map[string]bool
+	all     []playdb.Combatant
+	added   []playdb.Combatant
 }
 
 // addParticipants inserts the combatants of the participants into the combat
@@ -196,6 +200,11 @@ func (s *Service) addParticipants(ctx context.Context, c *combatTx, grid link.Gr
 	if c.enc.MapID != nil {
 		if j.tokens, err = s.maps.MapTokens(ctx, c.tx, *c.enc.MapID); err != nil {
 			return nil, nil, fmt.Errorf("read the tokens: %w", err)
+		}
+		if slices.ContainsFunc(parts, func(p planned) bool { return sizeToGrid[sizeKey(p.char.Size)].Side() > 1 }) {
+			if j.terrain, err = s.terrainOf(ctx, c.tx, c.session.CampaignID, c.enc); err != nil {
+				return nil, nil, err
+			}
 		}
 	}
 	for _, e := range existing {
@@ -245,7 +254,7 @@ func (s *Service) joinParticipant(ctx context.Context, c *combatTx, j *joining, 
 }
 
 // joinRow is the row of the i-th copy of a participant: copied from the sheet, rolled for an
-// NPC, and placed on its token's square when nobody stands there.
+// NPC, and placed on its token's square when it has room there (placeOnToken).
 func (s *Service) joinRow(c *combatTx, j *joining, p planned, i int, label string) (playdb.InsertCombatantParams, error) {
 	row := playdb.InsertCombatantParams{
 		EncounterID: c.enc.ID, CharacterID: p.char.ID, Label: label, Kind: kindNPC, Hidden: p.hidden,
@@ -297,17 +306,25 @@ func (s *Service) npcRow(row *playdb.InsertCombatantParams, p planned, i int) er
 }
 
 // placeOnToken puts the row on the square of its character's token, when it has one and nobody
-// stands there.
+// stands there. A creature of more than one square needs its whole space free, and goes to the
+// nearest square around the token where it has it.
 func placeOnToken(row *playdb.InsertCombatantParams, j *joining, characterID string) {
 	t, ok := tokenOf(j.tokens, characterID)
 	if !ok {
 		return
 	}
 	col, r := squareOf(j.grid, t.XBP, t.YBP)
-	if !slices.ContainsFunc(j.all, func(o playdb.Combatant) bool {
-		return placed(o) && *o.GridCol == col && *o.GridRow == r
-	}) {
-		row.GridCol, row.GridRow = &col, &r
+	at := grid.Square{Col: int(col), Row: int(r)}
+	who := playdb.Combatant{Size: row.Size, Side: row.Side}
+	free := func(sq grid.Square) bool { return roomAt(j.terrain, j.all, who, sq) }
+	switch {
+	case spreadOf(j.all, who, true).Side == 1:
+		ok = !slices.ContainsFunc(j.all, func(o playdb.Combatant) bool { return placed(o) && spaceOf(j.all, o).Has(at) })
+	case !free(at):
+		at, ok = space.Near(at, squareNearRings, free)
+	}
+	if ok {
+		row.GridCol, row.GridRow = new(conv.Int32(at.Col)), new(conv.Int32(at.Row))
 	}
 }
 

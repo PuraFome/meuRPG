@@ -255,8 +255,10 @@ type CombatServiceClient interface {
 	// starts hidden unless the request says otherwise (question 31).
 	//
 	// Each combatant starts on the square of its character's token on the
-	// map, if it has one (snapped to a square), and unplaced otherwise: the
-	// master places it (MoveCombatant). Every NPC's initiative is rolled at
+	// map, if it has one (snapped to a square) and nobody is on it, and unplaced
+	// otherwise: the master places it (MoveCombatant). A creature of more than one
+	// square needs its whole space free, and with no room on its token goes to the
+	// nearest square within four where it has it. Every NPC's initiative is rolled at
 	// once by the app, one roll for each copy (RN-19). The players roll
 	// theirs (SubmitInitiative).
 	//
@@ -504,6 +506,12 @@ type CombatServiceClient interface {
 	// that is a plain walk like a player's (it pays its way, spends the NPC's movement and stops for
 	// walls, creatures and squares marked "Não dá para passar"), and one past the movement left is
 	// refused (TOO_FAR) unless `forced`. Out of its turn, and for a player's character, it stays free.
+	//
+	// The master's move and placement, forced too, need the whole space of the creature (Combatant.space_squares): a
+	// space past the edge of the map is SPACE_OFF_MAP, a wall on any square of it WALL_ON_SQUARE, and a creature it may
+	// not share with SQUARE_OCCUPIED, each with EncounterBlocked.space_squares. Columns, squares marked "Não dá para
+	// passar" and shut doors do not keep the master out. A creature of one square dropped on creatures of one square
+	// only is not refused for them.
 	//
 	// A readied move (ReadyService.ReadyAction, kind MOVE) is released by this call while the combatant's
 	// READIED window of that move is open, off its turn. The player's own walk is the release: it spends the
@@ -2584,8 +2592,10 @@ type CombatServiceHandler interface {
 	// starts hidden unless the request says otherwise (question 31).
 	//
 	// Each combatant starts on the square of its character's token on the
-	// map, if it has one (snapped to a square), and unplaced otherwise: the
-	// master places it (MoveCombatant). Every NPC's initiative is rolled at
+	// map, if it has one (snapped to a square) and nobody is on it, and unplaced
+	// otherwise: the master places it (MoveCombatant). A creature of more than one
+	// square needs its whole space free, and with no room on its token goes to the
+	// nearest square within four where it has it. Every NPC's initiative is rolled at
 	// once by the app, one roll for each copy (RN-19). The players roll
 	// theirs (SubmitInitiative).
 	//
@@ -2833,6 +2843,12 @@ type CombatServiceHandler interface {
 	// that is a plain walk like a player's (it pays its way, spends the NPC's movement and stops for
 	// walls, creatures and squares marked "Não dá para passar"), and one past the movement left is
 	// refused (TOO_FAR) unless `forced`. Out of its turn, and for a player's character, it stays free.
+	//
+	// The master's move and placement, forced too, need the whole space of the creature (Combatant.space_squares): a
+	// space past the edge of the map is SPACE_OFF_MAP, a wall on any square of it WALL_ON_SQUARE, and a creature it may
+	// not share with SQUARE_OCCUPIED, each with EncounterBlocked.space_squares. Columns, squares marked "Não dá para
+	// passar" and shut doors do not keep the master out. A creature of one square dropped on creatures of one square
+	// only is not refused for them.
 	//
 	// A readied move (ReadyService.ReadyAction, kind MOVE) is released by this call while the combatant's
 	// READIED window of that move is open, off its turn. The player's own walk is the release: it spends the

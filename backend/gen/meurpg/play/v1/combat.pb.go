@@ -1057,6 +1057,8 @@ const (
 	// answer does not: a point or a direction on a map, an ability, a damage type, the creatures of a summon, or the dead creature of a
 	// revival. Held, it could only be let pass. Nothing is spent.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_READY_SPELL_NOT_RELEASABLE EncounterBlockedReason = 148
+	// MoveCombatant, the master's: the creature's space would pass the edge of the map. space_squares says its side.
+	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SPACE_OFF_MAP EncounterBlockedReason = 154
 )
 
 // Enum value maps for EncounterBlockedReason.
@@ -1191,6 +1193,7 @@ var (
 		146: "ENCOUNTER_BLOCKED_REASON_TARGET_NOT_ADJACENT",
 		147: "ENCOUNTER_BLOCKED_REASON_ITEM_GONE",
 		148: "ENCOUNTER_BLOCKED_REASON_READY_SPELL_NOT_RELEASABLE",
+		154: "ENCOUNTER_BLOCKED_REASON_SPACE_OFF_MAP",
 	}
 	EncounterBlockedReason_value = map[string]int32{
 		"ENCOUNTER_BLOCKED_REASON_UNSPECIFIED":                      0,
@@ -1322,6 +1325,7 @@ var (
 		"ENCOUNTER_BLOCKED_REASON_TARGET_NOT_ADJACENT":              146,
 		"ENCOUNTER_BLOCKED_REASON_ITEM_GONE":                        147,
 		"ENCOUNTER_BLOCKED_REASON_READY_SPELL_NOT_RELEASABLE":       148,
+		"ENCOUNTER_BLOCKED_REASON_SPACE_OFF_MAP":                    154,
 	}
 )
 
@@ -4239,8 +4243,11 @@ type EncounterBlocked struct {
 	JumpRunningStart bool `protobuf:"varint,9,opt,name=jump_running_start,json=jumpRunningStart,proto3" json:"jump_running_start,omitempty"`
 	// FAMILIAR_SIGHT_BLOCKED: the cause.
 	FamiliarSightReason FamiliarSightBlockedReason `protobuf:"varint,20,opt,name=familiar_sight_reason,json=familiarSightReason,proto3,enum=meurpg.play.v1.FamiliarSightBlockedReason" json:"familiar_sight_reason,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// WALL_ON_SQUARE, SQUARE_OCCUPIED and SPACE_OFF_MAP of the master's move or placement (MoveCombatant): the side, in
+	// squares, of the space of the creature moved, 1 included. 0 on every other refusal.
+	SpaceSquares  int32 `protobuf:"varint,10,opt,name=space_squares,json=spaceSquares,proto3" json:"space_squares,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *EncounterBlocked) Reset() {
@@ -4341,6 +4348,13 @@ func (x *EncounterBlocked) GetFamiliarSightReason() FamiliarSightBlockedReason {
 		return x.FamiliarSightReason
 	}
 	return FamiliarSightBlockedReason_FAMILIAR_SIGHT_BLOCKED_REASON_UNSPECIFIED
+}
+
+func (x *EncounterBlocked) GetSpaceSquares() int32 {
+	if x != nil {
+		return x.SpaceSquares
+	}
+	return 0
 }
 
 // Encounter is a combat as the caller may see it.
@@ -7241,7 +7255,12 @@ type Combatant struct {
 	// each of its speeds (the sheet's `speed_ft` and `speed_*_ft` above are not changed by
 	// them), for the master's NPC card. Same audience as `speed_dft`. Numbers 125 to 128 are
 	// taken by other work in progress.
-	SpeedsNow     *CombatantSpeeds `protobuf:"bytes,129,opt,name=speeds_now,json=speedsNow,proto3" json:"speeds_now,omitempty"`
+	SpeedsNow *CombatantSpeeds `protobuf:"bytes,129,opt,name=speeds_now,json=speedsNow,proto3" json:"speeds_now,omitempty"`
+	// The side, in squares, of the space the creature takes on the grid when it takes more than one square: 2 (Large), 3
+	// (Huge) or 4 (Gargantuan), from `col` and `row`, which are the top-left one, to the east and south. 0 means one square.
+	// A rider takes its mount's space: it carries the mount's side for a viewer who sees the mount, and its own otherwise.
+	// Every viewer who reads the combatant gets it.
+	SpaceSquares  int32 `protobuf:"varint,140,opt,name=space_squares,json=spaceSquares,proto3" json:"space_squares,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7941,6 +7960,13 @@ func (x *Combatant) GetSpeedsNow() *CombatantSpeeds {
 		return x.SpeedsNow
 	}
 	return nil
+}
+
+func (x *Combatant) GetSpaceSquares() int32 {
+	if x != nil {
+		return x.SpaceSquares
+	}
+	return 0
 }
 
 // The Cutting Words settings of one bard, as the combat reads them (Combatant.cutting_words).
@@ -30806,7 +30832,7 @@ var File_meurpg_play_v1_combat_proto protoreflect.FileDescriptor
 
 const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\n" +
-	"\x1bmeurpg/play/v1/combat.proto\x12\x0emeurpg.play.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a%meurpg/characters/v1/characters.proto\x1a!meurpg/play/v1/combat_rolls.proto\x1a\"meurpg/play/v1/contest_types.proto\x1a$meurpg/play/v1/lasting_effects.proto\x1a\x1bmeurpg/rules/v1/rules.proto\"\xd6\x03\n" +
+	"\x1bmeurpg/play/v1/combat.proto\x12\x0emeurpg.play.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a%meurpg/characters/v1/characters.proto\x1a!meurpg/play/v1/combat_rolls.proto\x1a\"meurpg/play/v1/contest_types.proto\x1a$meurpg/play/v1/lasting_effects.proto\x1a\x1bmeurpg/rules/v1/rules.proto\"\xfb\x03\n" +
 	"\x10EncounterBlocked\x12>\n" +
 	"\x06reason\x18\x01 \x01(\x0e2&.meurpg.play.v1.EncounterBlockedReasonR\x06reason\x12\x1d\n" +
 	"\n" +
@@ -30819,7 +30845,9 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"missingDft\x12$\n" +
 	"\x0ejump_limit_dft\x18\b \x01(\x05R\fjumpLimitDft\x12,\n" +
 	"\x12jump_running_start\x18\t \x01(\bR\x10jumpRunningStart\x12^\n" +
-	"\x15familiar_sight_reason\x18\x14 \x01(\x0e2*.meurpg.play.v1.FamiliarSightBlockedReasonR\x13familiarSightReason\"\xf1\f\n" +
+	"\x15familiar_sight_reason\x18\x14 \x01(\x0e2*.meurpg.play.v1.FamiliarSightBlockedReasonR\x13familiarSightReason\x12#\n" +
+	"\rspace_squares\x18\n" +
+	" \x01(\x05R\fspaceSquares\"\xf1\f\n" +
 	"\tEncounter\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x127\n" +
@@ -31071,7 +31099,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\bswim_dft\x18\x03 \x01(\x05R\aswimDft\x12\x1b\n" +
 	"\tclimb_dft\x18\x04 \x01(\x05R\bclimbDft\x12\x1d\n" +
 	"\n" +
-	"burrow_dft\x18\x05 \x01(\x05R\tburrowDft\"\xe6$\n" +
+	"burrow_dft\x18\x05 \x01(\x05R\tburrowDft\"\x8c%\n" +
 	"\tCombatant\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x121\n" +
@@ -31185,7 +31213,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x0fmount_move_used\x18{ \x01(\bR\rmountMoveUsed\x12J\n" +
 	"\rcutting_words\x18| \x01(\v2%.meurpg.play.v1.CombatantCuttingWordsR\fcuttingWords\x12?\n" +
 	"\n" +
-	"speeds_now\x18\x81\x01 \x01(\v2\x1f.meurpg.play.v1.CombatantSpeedsR\tspeedsNowB\r\n" +
+	"speeds_now\x18\x81\x01 \x01(\v2\x1f.meurpg.play.v1.CombatantSpeedsR\tspeedsNow\x12$\n" +
+	"\rspace_squares\x18\x8c\x01 \x01(\x05R\fspaceSquaresB\r\n" +
 	"\v_initiativeB\x13\n" +
 	"\x11_initiative_bonusB\x12\n" +
 	"\x10_initiative_faceB\x15\n" +
@@ -33227,7 +33256,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x14COMBATANT_STATE_DOWN\x10\x05\x12\x19\n" +
 	"\x15COMBATANT_STATE_DYING\x10\x06\x12\x1a\n" +
 	"\x16COMBATANT_STATE_STABLE\x10\a\x12\x18\n" +
-	"\x14COMBATANT_STATE_DEAD\x10\b*\xf90\n" +
+	"\x14COMBATANT_STATE_DEAD\x10\b*\xa61\n" +
 	"\x16EncounterBlockedReason\x12(\n" +
 	"$ENCOUNTER_BLOCKED_REASON_UNSPECIFIED\x10\x00\x123\n" +
 	"/ENCOUNTER_BLOCKED_REASON_ENCOUNTER_ALREADY_OPEN\x10\x01\x12+\n" +
@@ -33358,7 +33387,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	")ENCOUNTER_BLOCKED_REASON_AMMUNITION_EMPTY\x10\x91\x01\x121\n" +
 	",ENCOUNTER_BLOCKED_REASON_TARGET_NOT_ADJACENT\x10\x92\x01\x12'\n" +
 	"\"ENCOUNTER_BLOCKED_REASON_ITEM_GONE\x10\x93\x01\x128\n" +
-	"3ENCOUNTER_BLOCKED_REASON_READY_SPELL_NOT_RELEASABLE\x10\x94\x01*\x91\x03\n" +
+	"3ENCOUNTER_BLOCKED_REASON_READY_SPELL_NOT_RELEASABLE\x10\x94\x01\x12+\n" +
+	"&ENCOUNTER_BLOCKED_REASON_SPACE_OFF_MAP\x10\x9a\x01*\x91\x03\n" +
 	"\x1aFamiliarSightBlockedReason\x12-\n" +
 	")FAMILIAR_SIGHT_BLOCKED_REASON_UNSPECIFIED\x10\x00\x12-\n" +
 	")FAMILIAR_SIGHT_BLOCKED_REASON_NO_FAMILIAR\x10\x01\x12,\n" +

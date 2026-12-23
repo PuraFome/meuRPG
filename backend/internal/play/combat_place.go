@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/space"
@@ -25,14 +26,48 @@ func newPlacement(terrain grid.Terrain, cs []playdb.Combatant, center *grid.Squa
 	var bodies []space.Body
 	for _, c := range cs {
 		if placed(c) {
-			bodies = append(bodies, space.Body{At: squareOfCombatant(c), Party: c.Kind == kindPlayer})
+			bodies = append(bodies, space.Body{Space: spaceOf(cs, c), Party: c.Kind == kindPlayer})
 		}
 	}
 	return &placement{space.NewPlacement(terrain, bodies, center)}
 }
 
-// next is the square for one more combatant.
-func (p *placement) next() (grid.Square, bool) { return p.Next() }
+// next is the square for one more creature of one square.
+func (p *placement) next() (grid.Square, bool) { return p.Next(1) }
+
+// roomAt says whether the whole space of who is free with its stored square on at: on the map, no square of it
+// that cannot be stood on and no other standing creature of cs it may not share a square with.
+func roomAt(t grid.Terrain, cs []playdb.Combatant, who playdb.Combatant, at grid.Square) bool {
+	room, _ := t.RoomFor(spreadOf(cs, who, true).MoveTo(at), space.Occupants(bodiesAround(cs, who)), moverOf(who))
+	return room == grid.RoomFree
+}
+
+// bodiesAround are the other standing creatures of cs on the map, as who finds them: a mount and its rider are one.
+func bodiesAround(cs []playdb.Combatant, who playdb.Combatant) []space.Body {
+	var out []space.Body
+	for _, o := range cs {
+		if o.ID != who.ID && !samePair(o, who) && !o.Defeated && placed(o) {
+			out = append(out, space.Body{Space: spaceOf(cs, o), Size: sizeToGrid[sizeKey(o.Size)], Hostile: o.Side != who.Side})
+		}
+	}
+	return out
+}
+
+// mustHaveRoom refuses the master a square where the space of the one moved passes the edge of the map, covers a wall
+// or covers a creature it may not share with.
+func (a *moveAttempt) mustHaveRoom() error {
+	s := spreadOf(a.cs, a.target, true).MoveTo(grid.Square{Col: int(a.col), Row: int(a.row)})
+	side := func(b *playv1.EncounterBlocked) { b.SpaceSquares = conv.Int32(s.Side) }
+	switch space.ForMaster(a.terrain, s, bodiesAround(a.cs, a.target), moverOf(a.target)) {
+	case space.OffMap:
+		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SPACE_OFF_MAP, "the creature would pass the edge of the map", side)
+	case space.Wall:
+		return errWall(side) // nobody stands in a wall, and a creature in one is seen by no player
+	case space.Taken:
+		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SQUARE_OCCUPIED, "another combatant is on that square", side)
+	}
+	return nil
+}
 
 // placementFor reads what the placement needs in the transaction: the terrain, the
 // battle point the combat came from, and who stands where in cs.
@@ -57,8 +92,8 @@ func (s *Service) placementFor(ctx context.Context, c *combatTx, cs []playdb.Com
 }
 
 // placeUnplaced puts every NPC of the combat that has no square on one, by the
-// placement rule, so a combat on a map never starts with creatures off it. A map
-// with no room left leaves the rest where they are. It returns the combatants as
+// placement rule, so a combat on a map never starts with creatures off it. One the
+// map has no room for stays off it. It returns the combatants as
 // they are afterwards.
 func (s *Service) placeUnplaced(ctx context.Context, c *combatTx, cs []playdb.Combatant) ([]playdb.Combatant, error) {
 	if isTheatre(c.enc) || !slices.ContainsFunc(cs, func(o playdb.Combatant) bool { return o.Kind == kindNPC && !placed(o) }) {
@@ -73,9 +108,9 @@ func (s *Service) placeUnplaced(ctx context.Context, c *combatTx, cs []playdb.Co
 		if o.Kind != kindNPC || placed(o) {
 			continue
 		}
-		sq, ok := p.next()
+		sq, ok := p.Next(spreadOf(out, o, true).Side)
 		if !ok {
-			break
+			continue
 		}
 		col, row := clamp32(sq.Col, 0, math.MaxInt32), clamp32(sq.Row, 0, math.MaxInt32)
 		if err := c.q.SetCombatantMove(ctx, playdb.SetCombatantMoveParams{
@@ -95,8 +130,8 @@ func errNoRoom() error {
 }
 
 // errWall is the refusal for a master's move or placement onto a wall.
-func errWall() error {
-	return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WALL_ON_SQUARE, "that square is a wall")
+func errWall(edit ...func(*playv1.EncounterBlocked)) error {
+	return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WALL_ON_SQUARE, "that square is a wall", edit...)
 }
 
 var errAlreadyPlaced = connect.NewError(connect.CodeInvalidArgument, errors.New("the combatant is already on the map"))

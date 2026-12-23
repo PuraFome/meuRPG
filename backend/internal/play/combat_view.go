@@ -620,6 +620,7 @@ func publicCombatant(c playdb.Combatant, v combatViewer, controls bool) *playv1.
 		ConcentrationSpell: conv.OrZero(c.ConcentrationSpell),
 		Side:               sideProto(c.Side),
 		Size:               sizeProto(c.Size),
+		SpaceSquares:       spaceSquares(c.Size),
 		CoverMark:          reach.CoverDegree(markKeyOf(c)),
 	}
 	if v.deathHiddenFrom(c) {
