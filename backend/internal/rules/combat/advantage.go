@@ -94,6 +94,8 @@ const (
 	SourceTargetCreatureType = "target_creature_type"
 	// SourceFavor is the roller's own Inspiration, spent for advantage before the d20 (RN-43).
 	SourceFavor = "favor"
+	// SourceConcentrationAdvantage is the advantage a table feature gives the save that keeps a concentration.
+	SourceConcentrationAdvantage = "concentration_advantage"
 )
 
 // What a saving throw can be against, for the racial advantages that hold only against one kind of source. A save
@@ -289,6 +291,9 @@ type Creature struct {
 	// ArmorUntrained says it wears armor or a shield it is not proficient with: disadvantage
 	// on the checks, saves and weapon attacks that use Strength or Dexterity (SRD 5.1, "Armor").
 	ArmorUntrained bool
+	// ConcentrationAdvantage says a feature gives it advantage on the save that keeps a concentration
+	// (SaveScene.KeepsConcentration).
+	ConcentrationAdvantage bool
 
 	// TaggedSaves are the racial advantages that hold against one kind of source: they apply to a save that
 	// says what it is against (SaveScene.Against).
@@ -592,6 +597,8 @@ type SaveScene struct {
 	// Perception says the check is Wisdom (Perception): the Sunlight Sensitivity's check. The app has no
 	// per-check sense, so every Perception check counts as one that relies on sight.
 	Perception bool
+	// KeepsConcentration says the save is the Constitution save that keeps a concentration after damage.
+	KeepsConcentration bool
 	// Against lists what the saving throw is against (an Against* constant for each kind its source is), when the
 	// app knows it: the racial advantages on saves against a kind of source apply only then.
 	Against []string
@@ -608,6 +615,7 @@ func SaveMode(s SaveScene) []Source {
 	rs = append(rs, sourceRule{s.Ability == strengthAbility && s.Creature.Raging, SourceRageStrength, ModeAdvantage, ""})
 	rs = append(rs, sourceRule{s.Creature.ArmorUntrained && ArmorSpoilsAbility(s.Ability), SourceArmorUntrained, ModeDisadvantage, ""})
 	rs = append(rs, saveRules(s)...)
+	rs = append(rs, sourceRule{!s.Check && s.KeepsConcentration && s.Creature.ConcentrationAdvantage, SourceConcentrationAdvantage, ModeAdvantage, ""})
 	rs = append(rs, checkRules(s)...)
 	rs = append(rs, sourceRule{!s.Check && s.Creature.MagicResistance && slices.Contains(s.Against, AgainstMagic), SourceMagicResistance, ModeAdvantage, ""})
 	rs = append(rs, sourceRule{!s.Check && s.TypeMode != ModeNormal, SourceTargetCreatureType, s.TypeMode, s.CreatureType})

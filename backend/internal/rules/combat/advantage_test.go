@@ -452,3 +452,28 @@ func TestResolveWithTheInspirationSource(t *testing.T) {
 		t.Fatalf("SourceFavor = %q, want %q", SourceFavor, "favor")
 	}
 }
+
+// TestConcentrationAdvantageIsOnlyForTheSaveThatKeepsConcentration: the switch gives advantage to that save alone,
+// never to a check, and a disadvantage from elsewhere cancels it.
+func TestConcentrationAdvantageIsOnlyForTheSaveThatKeepsConcentration(t *testing.T) {
+	t.Parallel()
+	caster := Creature{ConcentrationAdvantage: true}
+	tired := Creature{ConcentrationAdvantage: true, Exhaustion: 3}
+	for _, tt := range []struct {
+		name  string
+		scene SaveScene
+		want  []string
+		mode  RollMode
+	}{
+		{"keeping concentration", SaveScene{Creature: caster, Ability: "con", KeepsConcentration: true}, []string{SourceConcentrationAdvantage}, ModeAdvantage},
+		{"another Constitution save", SaveScene{Creature: caster, Ability: "con"}, []string{}, ModeNormal},
+		{"a check", SaveScene{Creature: caster, Ability: "con", Check: true, KeepsConcentration: true}, []string{}, ModeNormal},
+		{"without the switch", SaveScene{Ability: "con", KeepsConcentration: true}, []string{}, ModeNormal},
+		{"with a disadvantage", SaveScene{Creature: tired, Ability: "con", KeepsConcentration: true}, []string{SourceConcentrationAdvantage, SourceExhaustionSave}, ModeNormal},
+	} {
+		got := SaveMode(tt.scene)
+		if !slices.Equal(kinds(got), tt.want) || Resolve(got) != tt.mode {
+			t.Errorf("%s: %v (%v), want %v (%v)", tt.name, kinds(got), Resolve(got), tt.want, tt.mode)
+		}
+	}
+}
