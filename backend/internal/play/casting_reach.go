@@ -83,26 +83,20 @@ func (s *Service) reachOfTargets(ctx context.Context, m authz.Membership, spell 
 	}
 	var out []*playv1.CastingReach
 	for _, t := range targets {
-		r := &playv1.CastingReach{CharacterId: t.GetCharacterId(), InRange: true}
-		switch {
-		case t.GetCharacterId() == casterID:
-		case limited && spell.GetCasterOnly():
-			r.InRange, r.ReasonPt = false, "Só quem conjura."
-		case limited && t.GetDistanceKnown() && reach.Beyond(t.GetDistanceFt(), limit, reach.NoSlack):
-			r.InRange, r.ReasonPt = false, reach.OutOfReach(spell.GetRangeKind(), limit)
-		case behind[t.GetCharacterId()] && spell.GetMaxTargets() > 0:
-			r.InRange, r.ReasonPt = false, reach.Behind
+		why := ""
+		if t.GetCharacterId() != casterID {
+			why = reach.WhyNot(spell, t, limit, limited, behind[t.GetCharacterId()])
 		}
-		if r.InRange || viewerOf(m).mayGoPast() {
+		if why == "" || viewerOf(m).mayGoPast() {
 			wears, err := s.wearsMageArmor(ctx, m.CampaignID, spell, t)
 			if err != nil {
 				return nil, err
 			}
 			if wears {
-				r.InRange, r.ReasonPt = false, reach.WearsArmor
+				why = reach.WearsArmor
 			}
 		}
-		out = append(out, r)
+		out = append(out, &playv1.CastingReach{CharacterId: t.GetCharacterId(), InRange: why == "", ReasonPt: why})
 	}
 	return out, nil
 }

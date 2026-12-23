@@ -35,16 +35,21 @@ func TestIssue1258_TheMastersMageArmorListTellsTheArmorBeforeTheDistance(t *test
 		if err != nil {
 			t.Fatal(err)
 		}
-		var got *playv1.CastingReach
-		for _, s := range o.GetSpells() {
-			for _, r := range s.GetReach() {
-				if s.GetSpell().GetKey() == mageArmorKey && r.GetCharacterId() == armored.GetId() {
-					got = r
-				}
-			}
-		}
+		got := reachRead(o.GetSpells(), mageArmorKey, armored.GetId())
 		if got == nil || got.GetInRange() || got.GetReasonPt() != c.want {
 			t.Errorf("%s reads %v, want %q", c.name, got, c.want)
 		}
 	}
+}
+
+// reachRead is what the options say of one spell's reach to one target, or nil when they say nothing.
+func reachRead(spells []*playv1.CastingSpell, key, targetID string) *playv1.CastingReach {
+	for _, s := range spells {
+		for _, r := range s.GetReach() {
+			if s.GetSpell().GetKey() == key && r.GetCharacterId() == targetID {
+				return r
+			}
+		}
+	}
+	return nil
 }
