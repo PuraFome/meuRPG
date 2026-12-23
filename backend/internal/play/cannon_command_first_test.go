@@ -183,3 +183,21 @@ func TestCannonCommandTwoAtOnceOnePays(t *testing.T) {
 		t.Errorf("calls that paid = %d, creatures commanded = %d; want 1, 1", paid, commanded)
 	}
 }
+
+// A creature that acts with its owner's bonus action has no initiative: its summon in a fight asks no roll.
+func TestCannonCommandSummonInTheFightAsksNoRoll(t *testing.T) {
+	t.Parallel()
+	f := newCannoneers(t)
+	e := f.start(t, f.cannonPlan(true))
+	opts := f.option(t)
+	res, err := f.cast(t, f.ana, e, cannonOwner, opts.GetSpellKey(), nil, nil, func(r *playv1.CastSpellRequest) {
+		r.GrantedBy = opts.GetGrantedBy()
+		r.Summon = &playv1.SummonChoice{CreatureKeys: []string{f.cannonKey}}
+	})
+	if err != nil {
+		t.Fatalf("CastSpell(cannon) with no roll: %v", err)
+	}
+	if n := len(res.GetSummonedCombatantIds()); n != 1 {
+		t.Errorf("combatants summoned = %d, want 1", n)
+	}
+}

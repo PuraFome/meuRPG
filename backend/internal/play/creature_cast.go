@@ -42,17 +42,22 @@ type summoning struct {
 }
 
 // prepareSummon checks, inside the cast's transaction, what a summoning spell
-// cast in a combat needs: the caster is a player's character, the initiative of
-// the group is rolled (RN-18: in the app, or typed from a physical die, as the
-// campaign's dice setting allows) and the choice is what the spell allows with
-// this slot and this character.
+// cast in a combat needs: the caster is a player's character, the choice is what
+// the spell allows with this slot and this character, and the initiative of the
+// group is rolled (RN-18: in the app, or typed from a physical die, as the
+// campaign's dice setting allows) for creatures that have one.
 func (s *Service) prepareSummon(ctx context.Context, c *combatTx, m authz.Membership, v combatViewer, caster playdb.Combatant, spellKey string, slotLevel int, pick *playv1.SummonChoice, in rollInput, rolled bool, concentration bool, viaGrant bool) (*summoning, error) {
-	if err := s.summonRollOK(ctx, c, m, v, caster, in, rolled); err != nil {
-		return nil, err
+	if caster.Kind != kindPlayer {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("only a player's character summons creatures"))
 	}
 	chk, err := s.checkSummonChoice(ctx, c.tx, m.CampaignID, caster.CharacterID, spellKey, slotLevel, pick, viaGrant)
 	if err != nil {
 		return nil, err
+	}
+	if chk.TurnMode != rules.SummonTurnOwnerBonusAction { // a commanded creature takes its owner's place: no roll
+		if err := s.summonRollOK(ctx, c, m, v, in, rolled); err != nil {
+			return nil, err
+		}
 	}
 	if chk.Table && rules.OwnInitiativeInCombat(chk.TurnMode) && len(chk.Creatures) > 1 && !in.inApp {
 		return nil, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SUMMON_NEEDS_INITIATIVE,
@@ -72,13 +77,9 @@ func (s *Service) prepareSummon(ctx context.Context, c *combatTx, m authz.Member
 	return &summoning{creatures: summoned.Specs(chk.Creatures, given), in: in, chk: chk, slot: slot}, nil
 }
 
-// summonRollOK checks who casts and how the group's initiative comes: a player's
-// character, rolled in the app or typed from a physical die, the way the campaign
-// lets this caller roll.
-func (s *Service) summonRollOK(ctx context.Context, c *combatTx, m authz.Membership, v combatViewer, caster playdb.Combatant, in rollInput, rolled bool) error {
-	if caster.Kind != kindPlayer {
-		return connect.NewError(connect.CodeInvalidArgument, errors.New("only a player's character summons creatures"))
-	}
+// summonRollOK checks how the group's initiative comes: rolled in the app or typed
+// from a physical die, the way the campaign lets this caller roll.
+func (s *Service) summonRollOK(ctx context.Context, c *combatTx, m authz.Membership, v combatViewer, in rollInput, rolled bool) error {
 	if !rolled || in.pool {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SUMMON_NEEDS_INITIATIVE,
 			"set roll_in_app or d20_face: it is the initiative roll of the creatures")
@@ -146,11 +147,11 @@ func (s *Service) joinSummon(ctx context.Context, c *combatTx, caster playdb.Com
 	}
 	made.Dismissed = append(made.Dismissed, gone...)
 	made.Source, made.OwnerCharacter = summoned.SourceOf(spellKey, sm.chk), caster.CharacterID
-	rolls, roll, err := s.summonRolls(sm.in, res.Created)
+	rolls, roll, err := s.summonRolls(sm, res.Created)
 	if err != nil {
 		return err
 	}
-	made.SummonRoll = &roll
+	made.SummonRoll = roll
 	cs, err := listCombatants(ctx, c)
 	if err != nil {
 		return err
@@ -167,30 +168,33 @@ func (s *Service) joinSummon(ctx context.Context, c *combatTx, caster playdb.Com
 	}
 	return s.creatureEvent(ctx, c, eventCreatureSummoned, caster, actionEvent{
 		Round: c.enc.Round, Actor: caster.ID, OwnerCharacter: caster.CharacterID, Created: made.Created, MonsterKeys: made.MonsterKeys,
-		Source: made.Source, Key: spellKey, SummonRoll: &roll,
+		Source: made.Source, Key: spellKey, SummonRoll: roll,
 	})
 }
 
 // summonRolls rolls the initiative of a casting's creatures: one roll for each group among them (the creatures
 // of a casting share one, a creature that rolls its own initiative has a group of its own). The first creature's
-// roll is the one the cast's event keeps.
-func (s *Service) summonRolls(in rollInput, created []link.Creature) (map[string]groupRoll, groupRoll, error) {
+// roll is the one the cast's event keeps. A commanded creature has no initiative: nothing is rolled.
+func (s *Service) summonRolls(sm *summoning, created []link.Creature) (map[string]groupRoll, *groupRoll, error) {
+	if sm.chk.TurnMode == rules.SummonTurnOwnerBonusAction {
+		return nil, nil, nil
+	}
 	rolls := make(map[string]groupRoll, len(created))
 	var first groupRoll
 	for i, cr := range created {
 		if _, done := rolls[cr.GroupID]; done {
 			continue
 		}
-		roll, err := s.rollGroup(in, cr.InitiativeBonus)
+		roll, err := s.rollGroup(sm.in, cr.InitiativeBonus)
 		if err != nil {
-			return nil, first, err
+			return nil, nil, err
 		}
 		rolls[cr.GroupID] = roll
 		if i == 0 {
 			first = roll
 		}
 	}
-	return rolls, first, nil
+	return rolls, &first, nil
 }
 
 // combatantsOfCreatures are the combatants of the creatures, in the order of ids,
