@@ -135,10 +135,38 @@ func TestTheTypedSecondSum(t *testing.T) {
 	}
 }
 
-// A damage roll held by Cutting Words keeps the second creature picked and its dice, which the die does not cut.
+// A damage roll held by Cutting Words keeps the second creature picked and its dice, which the die does not cut: dice
+// rolled in the app, a typed sum (no faces) and the modifier alone (no dice, below level 5) are all run again.
 func TestAHeldDamageRollKeepsTheSecondCreature(t *testing.T) {
 	t.Parallel()
-	a := weaponCantripParty(t, secondWizard())
+	typedSecond := func(id string) func(*playv1.RollDamageRequest) {
+		return func(r *playv1.RollDamageRequest) {
+			typedParts(&playv1.TypedPart{PartKey: partWeapon, Sum: 2}, &playv1.TypedPart{PartKey: emberKey, Sum: 4}, &playv1.TypedPart{PartKey: "second", Sum: 5})(r)
+			r.SecondTargetId = id
+		}
+	}
+	for name, c := range map[string]struct {
+		level  int32
+		roll   func(string) func(*playv1.RollDamageRequest)
+		faces  []int
+		amount int32
+	}{
+		"in the app":         {level: 5, roll: second, faces: []int{3, 4, 5}, amount: 8},
+		"a typed sum":        {level: 5, roll: typedSecond, amount: 8},
+		"the modifier alone": {level: 1, roll: second, faces: []int{3}, amount: 3},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			heldSecondDamage(t, c.level, c.roll, c.faces, c.amount)
+		})
+	}
+}
+
+func heldSecondDamage(t *testing.T, level int32, roll func(string) func(*playv1.RollDamageRequest), faces []int, amount int32) {
+	t.Helper()
+	h := plainWizard(level)
+	h.second = true
+	a := weaponCantripParty(t, h)
 	bard := a.npcSheet(t, "Trovador", &charactersv1.FullSheet{
 		BaseScores: abilities(10, 14, 12, 10, 16), RaceKey: "race:human",
 		Classes:    []*charactersv1.ClassLevel{classLevel("class:bard", 3, "subclass:lore")},
@@ -157,16 +185,16 @@ func TestAHeldDamageRollKeepsTheSecondCreature(t *testing.T) {
 	if pend == "" {
 		pend = a.firstPending(t)
 	}
-	a.h.roller.queue(3, 4, 5)
-	a.mustDamage(t, a.caio, e, pend, second(a.id(t, "Pensantus")))
+	a.h.roller.queue(faces...)
+	a.mustDamage(t, a.caio, e, pend, roll(a.id(t, "Pensantus")))
 	w := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_CUTTING_WORDS)
 	if w == nil {
 		t.Fatal("the bard has no window on the damage roll")
 	}
 	a.mustAnswer(t, a.master, e, w.GetId(), typedAnswer(2))
 	two := a.attackLineOf(t, a.caio, e).GetSecondCreature()
-	if two.GetTargetLabel() != "Pensantus" || two.GetDamage().GetAmount() != 8 {
-		t.Errorf("after the reaction the second creature = %v, want Pensantus and 5 + 3", two)
+	if two.GetTargetLabel() != "Pensantus" || two.GetDamage().GetAmount() != amount {
+		t.Errorf("after the reaction the second creature = %v, want Pensantus and %d", two, amount)
 	}
 }
 
@@ -207,9 +235,9 @@ func TestUndoOfASecondDamageThatEndedAConcentration(t *testing.T) {
 	}
 }
 
-// The attack undone after an extra was taken out of its damage leaves no second damage: the row is gone and the NPC that took
-// it at once has its hit points back.
-func TestUndoOfTheAttackAfterATakeOutTakesTheSecondDamage(t *testing.T) {
+// After an extra is taken out of the hit's damage, the second damage stands and no second creature is picked again. The
+// take-out ends the undo chain; the sum of the new roll carries the second damage, so its undo takes both back.
+func TestTheSecondDamageGoesWithTheSumRolledAfterATakeOut(t *testing.T) {
 	t.Parallel()
 	rogue := weaponHero{classes: []*charactersv1.ClassLevel{{ClassKey: "class:rogue", Level: 4}, {ClassKey: "class:wizard", Level: 1}}, weapons: []string{"equipment:dagger"}, second: true}
 	a, e := weaponDuel(t, rogue, 1)
@@ -217,31 +245,40 @@ func TestUndoOfTheAttackAfterATakeOutTakesTheSecondDamage(t *testing.T) {
 	a.moveTo(t, e, "Brisa", 3, 5) // beside Pensantus, for the Sneak Attack
 	before, _, _ := a.hp(t, "Goblin")
 	hit := a.mustAttack(t, a.caio, e, "Toren", emberDagger, "Pensantus", d20(15))
-	id := hit.GetPendingDamage().GetId()
-	goblin := a.id(t, "Goblin")
+	id, goblin := hit.GetPendingDamage().GetId(), a.id(t, "Goblin")
 	res := a.mustDamage(t, a.caio, e, id, func(r *playv1.RollDamageRequest) {
 		extrasMarked([]*playv1.SelectedExtra{{Key: "sneak-attack"}},
 			&playv1.TypedPart{DamageType: groupPiercing, Sum: 5}, &playv1.TypedPart{PartKey: emberKey, Sum: 1}, &playv1.TypedPart{PartKey: "second", Sum: 1})(r)
 		r.SecondTargetId = goblin
 	})
 	two := res.GetCastPendingDamages()[0].GetId()
+	hurt, _, _ := a.hp(t, "Goblin")
 	if _, err := a.master.combat.RemoveDamagePart(t.Context(), connect.NewRequest(&playv1.RemoveDamagePartRequest{
 		CampaignId: a.campaignID, EncounterId: e.GetId(), PendingDamageId: id, PartKey: "sneak-attack", Reason: "não vale", IdempotencyKey: newKey(),
 	})); err != nil {
 		t.Fatalf("RemoveDamagePart() error = %v", err)
 	}
-	if got := a.attackLineOf(t, a.master, e).GetSecondCreature().GetTargetLabel(); got != "Goblin" {
-		t.Errorf("after the take-out the line's second creature = %q, want it still there", got)
+	line := func() string {
+		return a.attackLineOf(t, a.master, e).GetSecondCreature().GetTargetLabel()
 	}
-	for i := 0; i < 4 && len(a.readiedLines(t, a.master, e, playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK)) > 0; i++ {
-		a.undoLast(t, e)
+	if got, _, _ := a.hp(t, "Goblin"); got != hurt || line() != "Goblin" {
+		t.Errorf("after the take-out: Goblin %d hit points (was %d), line %q; want the second damage standing", got, hurt, line())
 	}
+	if _, err := a.damage(t, a.caio, e, id, second(goblin)); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("a second creature on the awaited sum: error = %v, want not found", err)
+	}
+	a.h.roller.queue(2)
+	a.mustDamage(t, a.caio, e, id, inAppDamage)
+	if got, _, _ := a.hp(t, "Goblin"); got != hurt || line() != "Goblin" {
+		t.Errorf("after the sum: Goblin %d hit points (was %d), line %q; want the second damage standing", got, hurt, line())
+	}
+	a.undoLast(t, e)
 	var rows int
-	if err := a.h.pool.QueryRow(t.Context(), `SELECT count(*) FROM pending_damages WHERE id IN ($1, $2)`, id, two).Scan(&rows); err != nil {
-		t.Fatalf("count the pending damages: %v", err)
+	if err := a.h.pool.QueryRow(t.Context(), `SELECT count(*) FROM pending_damages WHERE id = $1`, two).Scan(&rows); err != nil {
+		t.Fatalf("count the second damage: %v", err)
 	}
-	if after, _, _ := a.hp(t, "Goblin"); rows != 0 || after != before {
-		t.Errorf("after the undo of the attack: %d rows left, Goblin %d hit points (was %d)", rows, after, before)
+	if got, _, _ := a.hp(t, "Goblin"); rows != 0 || got != before || line() != "" {
+		t.Errorf("after the undo of the sum: %d rows, Goblin %d hit points (was %d), line %q; want none of the second damage", rows, got, before, line())
 	}
 }
 
