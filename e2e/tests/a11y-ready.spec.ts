@@ -1104,6 +1104,12 @@ async function openMasterStep(queue: Locator, use = 'Atacar por Pensantus'): Pro
   return step;
 }
 
+/** The icon of the phone bar's chip keeps its 14 px beside a note of two lines. */
+async function expectChipIconWhole(m: Page): Promise<void> {
+  const icon = m.locator('.phone__bar > .mr-tag mat-icon');
+  expect((await icon.boundingBox())!.width).toBeGreaterThanOrEqual(13.5);
+}
+
 /** The master's side of the same release (boards 938-05 and 938-06, cards 5 and 12): his queue row and the step inside it. */
 async function scanMasterRollScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
   await rollCase(browser, colorScheme, width, heldDagger, async ({ m, p, scan }) => {
@@ -1112,6 +1118,9 @@ async function scanMasterRollScreens(browser: Browser, colorScheme: 'light' | 'd
     await expect(queue.getByTestId('readied-wait')).toContainText('rola o dado');
     await expect(queue.getByRole('button', { name: 'Atacar por Pensantus' })).not.toHaveClass(/btn--off/);
     await queue.scrollIntoViewIfNeeded();
+    if (width === 390) {
+      await expectChipIconWhole(m);
+    }
     await scan(m, 'mestre-rolando', 'a linha do mestre enquanto o jogador rola');
     await prompt.getByRole('button', { name: 'Voltar' }).click();
     await expect(queue.getByTestId('readied-wait')).not.toContainText('rola o dado');
@@ -1126,6 +1135,7 @@ async function scanMasterRollScreens(browser: Browser, colorScheme: 'light' | 'd
       // The bar's long wait breaks in lines and leaves the turn button whole inside the screen.
       const next = (await m.getByRole('button', { name: 'Próximo turno' }).boundingBox())!;
       expect(next.x + next.width).toBeLessThanOrEqual(width);
+      await expectChipIconWhole(m);
     }
     await scan(m, 'mestre-escolha', 'o mestre antes de escolher como rolar');
     await step.getByRole('button', { name: 'Digitar por Pensantus' }).click();
@@ -1169,7 +1179,7 @@ async function scanMasterRollScreens(browser: Browser, colorScheme: 'light' | 'd
   await rollCase(browser, colorScheme, width, heldDagger, async ({ m, p, scan }) => {
     const step = await openMasterStep(m.locator('app-reaction-queue[part="rest"]'));
     await p.getByRole('alertdialog', { name: 'Ação preparada: atacar com Adaga' }).getByRole('button', { name: 'Deixar passar' }).click();
-    await expect(step).toContainText('A janela fechou.');
+    await expect(step).toContainText('Pensantus respondeu no próprio aparelho.');
     await expect(step.getByRole('button', { name: 'Fechar' })).toBeVisible();
     await step.scrollIntoViewIfNeeded();
     await scan(m, 'mestre-respondida', 'o passo do mestre depois da resposta do jogador');

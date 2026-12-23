@@ -721,7 +721,7 @@ test('a linha do mestre diz que o jogador rola o dado, e a resposta do jogador f
     await step.getByLabel(/Role 1d20 para Adaga/).fill('14');
     await prompt.getByLabel(/Role 1d20 para Adaga/).fill('1');
     await prompt.getByRole('button', { name: 'Confirmar 1' }).click();
-    await expect(step).toContainText('A janela fechou e a reação de Pensantus foi usada.');
+    await expect(step).toContainText('Esta jogada já se resolveu. O resultado está no registro do combate.');
     await expect(step.getByRole('textbox')).toHaveCount(0);
     await step.getByRole('button', { name: 'Fechar' }).click();
     await expect(step).toHaveCount(0);
@@ -729,3 +729,33 @@ test('a linha do mestre diz que o jogador rola o dado, e a resposta do jogador f
     await t.done();
   }
 });
+
+test('a criatura que o mestre escolheu fica escolhida quando a fila é desenhada de novo, e é nela que o passo rola', { tag: ['@RN-31', '@RN-22'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const t = await physicalTable(browser, 'Preparar dados escolha', { ...dagger, squares: rangedSquares });
+  try {
+    const queue = masterQueueOf(t.m);
+    const other = queue.getByRole('radio', { name: /Goblin 1/ });
+    // The trigger named the Capitão Goblin; the master picks another creature within the dagger's range.
+    await expect(queue.getByRole('radio', { name: /Capitão Goblin/ })).toBeChecked();
+    await queue.locator('label', { hasText: 'Goblin 1' }).click();
+    await expect(other).toBeChecked();
+    const use = queue.getByRole('button', { name: 'Atacar por Pensantus' });
+    await use.click();
+    const step = queue.getByTestId('master-step');
+    await expect(step.getByRole('button', { name: 'Rolar no app' })).toBeVisible();
+    // The phone's layout draws its own queue, and so does the desktop's when it comes back.
+    await t.m.setViewportSize({ width: 390, height: 844 });
+    await t.m.setViewportSize({ width: 1280, height: 900 });
+    await step.getByRole('button', { name: 'Voltar' }).click();
+    await expect(other).toBeChecked();
+    await use.click();
+    const sent = t.m.waitForRequest((r) => r.url().endsWith('/AnswerReaction'));
+    await step.getByRole('button', { name: 'Rolar no app' }).click();
+    const picked = (await getEncounterRPC(t.m, t.campaignId)).combatants.find((c) => c.label === 'Goblin 1')!;
+    expect((await sent).postDataJSON().creatureIds).toEqual([picked.id]);
+  } finally {
+    await t.done();
+  }
+});
+
