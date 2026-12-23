@@ -83,9 +83,8 @@ func (s *Service) landDamage(ctx context.Context, c *combatTx, p playdb.PendingD
 	return hit, nil, nil
 }
 
-// regainsNothing says an effect stops the creature from regaining hit points (Chill Touch). Every road that gives hit
-// points back asks it: healCombatant, healCharacter, the table's hooks and a natural 20 on a death save. Temporary hit
-// points, a raised maximum, the master's correction and the undo are not healing.
+// regainsNothing says an effect stops the creature from regaining hit points (Chill Touch). Every road that heals asks
+// it: healCombatant, healCharacter, the table's hooks and a death save's natural 20.
 func regainsNothing(ctx context.Context, q *playdb.Queries, who playdb.Combatant) (bool, error) {
 	var rows []playdb.CombatantState
 	var err error
