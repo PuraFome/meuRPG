@@ -336,36 +336,41 @@ func (s *Service) PreviewRest(ctx context.Context, tx pgx.Tx, campaignID string,
 
 // TakeRest gives each character of the campaign what the rest of the kind gives
 // back and returns the vitals before and after, for the characters it changed
-// (a character the rest changes nothing for is left alone: its revision stays). It
-// implements play.RestKeeper. Errors are Connect errors, except link's, which package
-// play words.
-func (s *Service) TakeRest(ctx context.Context, tx pgx.Tx, campaignID string, req *playv1.TakeRestRequest) (before, after []*playv1.CharacterVitals, err error) {
+// (a character the rest changes nothing for is left alone: its revision stays). opened
+// are the IDs of those left alone whose window to attune or to prepare spells the rest
+// opened: their vitals say so and are to be told. It implements play.RestKeeper. Errors
+// are Connect errors, except link's, which package play words.
+func (s *Service) TakeRest(ctx context.Context, tx pgx.Tx, campaignID string, req *playv1.TakeRestRequest) (before, after []*playv1.CharacterVitals, opened []string, err error) {
 	k, ok := restKindOf(req.GetKind())
 	if !ok {
-		return nil, nil, connect.NewError(connect.CodeInvalidArgument, errors.New("kind must be a short or a long rest"))
+		return nil, nil, nil, connect.NewError(connect.CodeInvalidArgument, errors.New("kind must be a short or a long rest"))
 	}
 	rows, err := s.restRows(ctx, tx, campaignID)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	choices, err := restHitDiceChoices(rows, req.GetHitDiceChoices())
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if rows, err = s.withoutTheDead(ctx, tx, rows); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	before, after, err = s.restEveryone(ctx, tx, k, rows, choices)
+	before, after, opened, err = s.restEveryone(ctx, tx, k, rows, choices)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if k == rules.RestLong && !req.GetWithoutFoodOrDrink() {
 		// A long rest with food and drink takes one level of exhaustion off (SRD 5.1).
 		if before, after, err = s.restEaseExhaustion(ctx, tx, campaignID, rows, before, after); err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 	}
-	return before, after, nil
+	// Easing exhaustion may have changed a character the plan left alone: it is told as changed.
+	opened = slices.DeleteFunc(opened, func(id string) bool {
+		return slices.ContainsFunc(after, func(v *playv1.CharacterVitals) bool { return v.GetCharacterId() == id })
+	})
+	return before, after, opened, nil
 }
 
 // withoutTheDead leaves out of a rest the characters with three failed death saves: the rest gives
@@ -417,48 +422,55 @@ func restHitDicePick(c *playv1.HitDiceChoice) (rules.HitDiceUsed, error) {
 }
 
 // restEveryone writes what the rest of the kind gives each character back, and returns
-// the vitals before and after of the characters it changed, in the party's order.
-func (s *Service) restEveryone(ctx context.Context, tx pgx.Tx, kind string, rows []restRow, choices map[string]rules.HitDiceUsed) (before, after []*playv1.CharacterVitals, err error) {
+// the vitals before and after of the characters it changed, in the party's order, and the
+// IDs of the others whose window it opened.
+func (s *Service) restEveryone(ctx context.Context, tx pgx.Tx, kind string, rows []restRow, choices map[string]rules.HitDiceUsed) (before, after []*playv1.CharacterVitals, opened []string, err error) {
 	q := s.queries.WithTx(tx)
 	for _, r := range rows {
 		plan, err := planRestWith(kind, r.view, r.m, choices[r.row.ID], s.rollHookDice)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
-		if err := s.openRestWindows(ctx, q, r, kind == rules.RestLong); err != nil {
-			return nil, nil, err
+		opens, err := s.openRestWindows(ctx, q, r, kind == rules.RestLong)
+		if err != nil {
+			return nil, nil, nil, err
 		}
 		if err := s.endRestPicks(ctx, q, r, kind == rules.RestLong); err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		if proto.Equal(plan.after, r.view) {
+			if opens {
+				opened = append(opened, r.row.ID)
+			}
 			continue
 		}
 		if err := s.writeRestPlan(ctx, q, r, plan, kind == rules.RestLong); err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		plan.after.AttunementOpen = true
 		plan.after.PrepareOpen = r.view.GetPrepareOpen() || opensPrepare(r, kind == rules.RestLong)
 		before, after = append(before, r.view), append(after, plan.after)
 	}
-	return before, after, nil
+	return before, after, opened, nil
 }
 
 // openRestWindows opens what the rest lets the player change: a short or a long rest the window to attune a magic item, a
 // long one the window to prepare spells for a class that prepares. A window is not a number of the vitals: opening it
-// moves no revision and does not make the rest "change" the character.
-func (s *Service) openRestWindows(ctx context.Context, q *charactersdb.Queries, r restRow, long bool) error {
+// moves no revision and does not make the rest "change" the character. opened says a window that was closed is open now.
+func (s *Service) openRestWindows(ctx context.Context, q *charactersdb.Queries, r restRow, long bool) (opened bool, err error) {
 	if !r.view.GetAttunementOpen() {
 		if err := q.SetAttunementOpen(ctx, charactersdb.SetAttunementOpenParams{CharacterID: r.row.ID, Open: true, Now: s.now()}); err != nil {
-			return wrap("open the window to attune", err)
+			return false, wrap("open the window to attune", err)
 		}
+		opened = true
 	}
 	if !r.view.GetPrepareOpen() && opensPrepare(r, long) {
 		if err := q.SetPrepareOpen(ctx, charactersdb.SetPrepareOpenParams{CharacterID: r.row.ID, Open: true, Now: s.now()}); err != nil {
-			return wrap("open the window to prepare spells", err)
+			return false, wrap("open the window to prepare spells", err)
 		}
+		opened = true
 	}
-	return nil
+	return opened, nil
 }
 
 // opensPrepare says the rest opens the window to prepare spells for this character.

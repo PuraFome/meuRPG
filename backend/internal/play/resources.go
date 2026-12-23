@@ -55,7 +55,7 @@ type RestKeeper interface {
 	PreviewRest(ctx context.Context, tx pgx.Tx, campaignID string, kind playv1.RestKind) ([]*playv1.RestPreview, error)
 	// TakeRest gives the party what the rest gives back, and returns the vitals before
 	// and after of the characters it changed.
-	TakeRest(ctx context.Context, tx pgx.Tx, campaignID string, req *playv1.TakeRestRequest) (before, after []*playv1.CharacterVitals, err error)
+	TakeRest(ctx context.Context, tx pgx.Tx, campaignID string, req *playv1.TakeRestRequest) (before, after []*playv1.CharacterVitals, opened []string, err error)
 	// SpendHitDie spends one hit die of the size and heals the face plus the
 	// Constitution modifier (at least 0, up to the maximum).
 	SpendHitDie(ctx context.Context, tx pgx.Tx, campaignID, characterID string, faces, face, extra int) (before, after *playv1.CharacterVitals, conMod, healed int, err error)
@@ -300,6 +300,7 @@ type restRun struct {
 	touched      []playdb.Encounter
 	castsChanged int // how much of the casts outside a combat the rest changed (casting_combat.go)
 	spellVitals  []*playv1.CharacterVitals
+	opened       []string // the unchanged characters whose window the rest opened, to tell their vitals
 }
 
 // readRestCall reads and checks the request. The refusals come in the order of the checks below.
@@ -363,7 +364,7 @@ func (s *Service) takeRestTx(ctx context.Context, tx pgx.Tx, h *hints, session p
 	if err := activeCombatBlocks(ctx, q, session.ID); err != nil {
 		return err
 	}
-	if _, run.after, err = s.vitals.TakeRest(ctx, tx, call.m.CampaignID, call.msg); err != nil {
+	if _, run.after, run.opened, err = s.vitals.TakeRest(ctx, tx, call.m.CampaignID, call.msg); err != nil {
 		return resourceError(err)
 	}
 	dawned, err := s.restDawn(ctx, tx, q, h, session, call)
@@ -495,6 +496,9 @@ func (s *Service) repeatedRestAnswer(ctx context.Context, campaignID string, cha
 // game's clock, so the session's number moves whatever else it tells.
 func (s *Service) tellRest(h *hints, campaignID string, run restRun) {
 	h.touch()
+	if len(run.opened) > 0 {
+		s.tellVitalsAfter(h, campaignID, run.opened...)
+	}
 	for _, v := range slices.Concat(run.after, run.spellVitals) {
 		if v != nil {
 			h.tell(campaignID, vitalsHint(v))
@@ -511,6 +515,8 @@ func (s *Service) tellRest(h *hints, campaignID string, run restRun) {
 // tellRestAgain fills h for a rest whose key was found stored, with what the first call would have told, worked out from the
 // stored event: the vitals of the characters it changed and of the owners of the items its dawn recharged as they stand, the casts to the master only (a rest ends spells; whether
 // the players were told is not kept) and the open combat when one of those characters is a player's combatant in it, which shows the vitals. Nothing was written, so h only replays.
+// The characters whose window the rest opened and changed nothing else are not stored in the event, so a retry does not
+// tell them.
 func (s *Service) tellRestAgain(ctx context.Context, q *playdb.Queries, h *hints, sessionID, campaignID string, characterIDs, dawned []string) error {
 	h.replay()
 	told := slices.Clone(characterIDs)
