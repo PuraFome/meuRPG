@@ -156,13 +156,11 @@ func (s *Service) moverWith(ctx context.Context, tx pgx.Tx, campaignID string, c
 	return m, nil
 }
 
-// walkerWith is moverWith for a move and its options: a walk takes the whole space of the creature along (a mount's
-// carries its rider), a jump goes by the stored square.
-func (s *Service) walkerWith(ctx context.Context, tx pgx.Tx, campaignID string, c playdb.Combatant, jump playv1.JumpKind) (grid.Mover, error) {
+// walkerWith is moverWith for a move and its options, which take the whole space of the creature along (a mount's carries
+// its rider).
+func (s *Service) walkerWith(ctx context.Context, tx pgx.Tx, campaignID string, c playdb.Combatant) (grid.Mover, error) {
 	m, err := s.moverWith(ctx, tx, campaignID, c)
-	if jump == playv1.JumpKind_JUMP_KIND_UNSPECIFIED {
-		m.Side = sizeToGrid[sizeKey(c.Size)].Side()
-	}
+	m.Side = sizeToGrid[sizeKey(c.Size)].Side()
 	return m, err
 }
 
@@ -474,7 +472,7 @@ func (s *Service) readMoveOfMover(ctx context.Context, a *moveAttempt) error {
 	if err != nil {
 		return err
 	}
-	if a.mover, err = s.walkerWith(ctx, a.c.tx, a.req.m.CampaignID, a.target, a.req.jump); err != nil {
+	if a.mover, err = s.walkerWith(ctx, a.c.tx, a.req.m.CampaignID, a.target); err != nil {
 		return err
 	}
 	a.setFactor()
@@ -755,7 +753,7 @@ func (a *moveAttempt) planLongJump(p playerPlan) error {
 	}
 	mv := p.terrain.Jump(p.origin, a.to, p.seen, p.mover)
 	if mv.Blocked {
-		return moveStop(mv, p.seen, grid.Space{At: a.to}, a.v.readsRoomRefused())
+		return moveStop(mv, p.seen, grid.Space{At: a.to, Side: p.mover.Side}, a.v.readsRoomRefused())
 	}
 	if mv.CostDFt > p.leftDFt {
 		return tooFar(mv.CostDFt - p.leftDFt)
@@ -887,17 +885,14 @@ func (s *Service) writeMove(ctx context.Context, a *moveAttempt) error {
 	return err
 }
 
-// dragAlong moves the creature the mover holds to the square behind its path.
+// dragAlong moves the creature the mover holds to where the move leaves it (moving.Drag).
 func (s *Service) dragAlong(ctx context.Context, a *moveAttempt) error {
 	if !a.dragging || !a.req.carries() || !a.squareChanged || !placed(a.target) {
 		return nil
 	}
 	from := squareOfCombatant(a.dragged)
-	var sq grid.Square
-	var err error
-	if a.req.walking() {
-		sq = moving.DragSquare(a.terrain, squareOfCombatant(a.target), a.to, moverOf(a.target))
-	} else if sq, err = s.jumpDragSquare(ctx, a); err != nil {
+	sq, err := s.dragPlace(ctx, a)
+	if err != nil {
 		return err
 	}
 	moved, err := s.dragTo(ctx, a.c, a.v, a.cs, a.target, a.dragged, sq)
@@ -967,7 +962,7 @@ func (a *moveAttempt) describeMove() {
 		made.Jump, made.JumpRunning = jumpLong, combat.HasRunningStart(int(a.target.LastMoveDft))
 		// SRD: landing in difficult terrain asks for a DC 10 Acrobatics check or
 		// the jumper falls prone. The app rolls nothing: the master's log says it.
-		made.LandingDifficult = a.terrain.DifficultFor(a.to, a.mover)
+		made.LandingDifficult = grid.Space{At: a.to, Side: a.mover.Side}.Any(func(sq grid.Square) bool { return a.terrain.DifficultFor(sq, a.mover) })
 	case playv1.JumpKind_JUMP_KIND_HIGH:
 		made.Jump, made.HeightDFt = jumpHigh, a.req.height
 	}
@@ -1275,7 +1270,7 @@ func (s *Service) moveOptionsOn(ctx context.Context, m authz.Membership, d *enco
 	if err != nil {
 		return nil, false, s.dbError(ctx, "read the terrain the player knows", err)
 	}
-	mover, err := s.walkerWith(ctx, nil, m.CampaignID, who, jump)
+	mover, err := s.walkerWith(ctx, nil, m.CampaignID, who)
 	if err != nil {
 		return nil, false, s.dbError(ctx, "read the sheet", err)
 	}

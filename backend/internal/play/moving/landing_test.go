@@ -46,3 +46,14 @@ func TestSpaceLandingGoesAroundTheWholeMount(t *testing.T) {
 		t.Errorf("the nearest of %v is %v, want (3, 2)", far, near)
 	}
 }
+
+// A creature that comes down with only a far square of its space in an area entered it (SRD 5.1, "Creature Size").
+func TestSpaceAFarSquareComingDownEntersTheArea(t *testing.T) {
+	t.Parallel()
+	at := grid.Square{Col: 2, Row: 2}
+	step := Step{From: &at, Path: []grid.Square{at}, Lands: &at, Space: grid.Space{At: at, Side: 2}}
+	far := func(sq grid.Square) bool { return sq == grid.Square{Col: 3, Row: 3} }
+	if !step.landsIn(far) || !step.Enters(far) || step.SquaresIn(far) != 1 {
+		t.Errorf("landsIn %v, Enters %v, SquaresIn %d; want it in once", step.landsIn(far), step.Enters(far), step.SquaresIn(far))
+	}
+}

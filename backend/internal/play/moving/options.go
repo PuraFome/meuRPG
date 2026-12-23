@@ -38,7 +38,8 @@ func JumpOptions(t grid.Terrain, b Body, from grid.Square, mover grid.Mover, occ
 			}
 			if mv := t.Jump(from, sq, occ, mover); !mv.Blocked && mv.CostDFt <= left {
 				// What is left once it lands is at the speed of the surface it lands on, as the counter will read it.
-				leftAfter := sp.LeftAt(t.Surface.Get(col, row))/div - mv.CostDFt
+				landing := grid.Space{At: sq, Side: mover.Side}.Squares()
+				leftAfter := sp.LeftAt(grid.SurfaceOn(landing, func(on grid.Square) grid.Surface { return t.Surface.Get(on.Col, on.Row) }))/div - mv.CostDFt
 				out.Reachable = append(out.Reachable, &playv1.ReachableSquare{Col: clamp32(col, 0, math.MaxInt32), Row: clamp32(row, 0, math.MaxInt32), CostDft: clamp32(mv.CostDFt, 0, math.MaxInt32), LeftAfterDft: clamp32(leftAfter, 0, math.MaxInt32)})
 			}
 		}
