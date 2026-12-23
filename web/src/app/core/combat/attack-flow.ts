@@ -322,19 +322,21 @@ export function ownDamages(
 }
 
 /** `pendingNote` of the damage of an attacker who is not the one on turn: it says whose ("… de dano de Goblin 1"), or,
- * with no attacker, on whom ("… de dano em Toren"). */
+ * with no attacker in the fight, on whom ("… de dano em Toren"), counting that target's damages alone. */
 function othersNote(
   others: readonly AttackerDamages[],
-  labelOf: (attackerId: string) => string | undefined,
+  labelOf: (combatantId: string) => string | undefined,
 ): string | null {
   const first = others.at(0);
   if (!first) {
     return null;
   }
   const who = labelOf(first.attackerId);
-  const note = pendingNote(first.pendings, () => who);
+  const { targetId } = first.pendings[0];
+  const list = who ? first.pendings : first.pendings.filter((p) => p.targetId === targetId);
+  const note = pendingNote(list, () => who);
   const unnamed = note?.startsWith('Falta aplicar') || note === 'Falta rolar o dano';
-  const on = first.attackerId ? undefined : labelOf(first.pendings[0].targetId);
+  const on = who ? undefined : labelOf(targetId);
   const whose = on ? ` em ${on}` : who && ` de ${who}`;
   return whose && unnamed ? `${note}${whose}` : note;
 }
