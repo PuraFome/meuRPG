@@ -72,7 +72,7 @@ import { EndAidQuestion } from './end-aid-question';
 import { LoseQuestion } from './lose-question';
 import { OrderLegend } from './order-legend';
 import { RowCover } from './row-cover';
-import { isDown, isDying, rowDetail, rowFacts, rowState } from './row-words';
+import { isDown, isDying, rowDetail, rowFacts, rowState, sumShield } from './row-words';
 import { rowsBelow } from './rows-below';
 import { ShieldWatch } from './shield-watch';
 import { DeathRow } from '../death-saves/death-marks';
@@ -290,7 +290,7 @@ export class OrderList {
     return joinDots(
       [
         init === null ? '' : `Inic. ${init}`,
-        rowDetail(c, this.encounter(), this.info().get(c.characterId), this.shield(c) > 0),
+        rowDetail(c, this.encounter(), this.info().get(c.characterId), this.sumShield(c) > 0),
       ].filter(Boolean),
     );
   }
@@ -348,10 +348,12 @@ export class OrderList {
     return `${groupName(item.members)}${owner ? ` ${owner}` : ''}`;
   }
 
-  /** The Escudo Arcano's bonus on the combatant: the row says "CA 13 + 5" and the label under the name. */
+  /** The Escudo Arcano's bonus on the combatant: the label under the name, and the row's "CA 13 + 5". */
   protected shield(c: Combatant): number {
     return c.armorClass === undefined ? 0 : Math.max(0, c.armorClassBonus);
   }
+
+  protected readonly sumShield = sumShield;
 
   protected readonly shieldLabel = shieldLabelForMaster;
 

@@ -25,7 +25,8 @@ import {
   aidBar,
   aidLabel,
   aidTag,
-  armorClassWithShield,
+  armorClassNow,
+  shieldShownBonus,
   shieldEndedParts,
   shieldLabelForOwner,
   shieldSum,
@@ -155,16 +156,19 @@ export class PlayerVitals {
       ? this.beastAc()
       : betterArmorClass(this.sheet()?.armorClass ?? null, this.vitals().armorClassBase),
   );
-  /** What the shield shows: the armor class already summed with the Escudo Arcano ("18"). */
+  private readonly armorClassMin = computed(() => this.vitals().armorClassMin ?? 0);
+  /** What the shield shows: the armor class already summed with the Escudo Arcano ("18"), never under the floor. */
   protected readonly armorClass = computed(() => {
     const base = this.baseArmorClass();
-    return base === null ? null : armorClassWithShield(base, this.shieldBonus());
+    return base === null ? null : armorClassNow(base, this.shieldBonus(), this.armorClassMin());
   });
   protected readonly shieldBonus = computed(() => this.armorClassBonus() ?? 0);
-  /** The small sum under the shield: "13 + 5"; empty without the spell. */
+  /** The small sum under the shield: "13 + 5"; empty without the spell or when the floor decides. */
   protected readonly shieldSum = computed(() => {
     const base = this.baseArmorClass();
-    return base !== null && this.shieldBonus() > 0 ? shieldSum(base, this.shieldBonus()) : '';
+    return base !== null && shieldShownBonus(base, this.shieldBonus(), this.armorClassMin()) > 0
+      ? shieldSum(base, this.shieldBonus())
+      : '';
   });
   protected readonly shieldLabel = shieldLabelForOwner;
   protected readonly conditions = computed(() => this.conditionNames());
@@ -301,7 +305,14 @@ export class PlayerVitals {
       const before = this.previousBonus;
       this.previousBonus = bonus;
       if (before !== null && before > 0 && bonus === 0) {
-        this.shieldEnded.set(shieldEndedParts(untracked(() => this.baseArmorClass())));
+        this.shieldEnded.set(
+          shieldEndedParts(
+            untracked(() => {
+              const base = this.baseArmorClass();
+              return base === null ? null : armorClassNow(base, 0, this.armorClassMin());
+            }),
+          ),
+        );
         clearTimeout(this.endedTimer);
         this.endedTimer = setTimeout(() => this.shieldEnded.set(null), SHIELD_ENDED_MS);
       }

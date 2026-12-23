@@ -8,9 +8,35 @@
 /** How long the sentence "O Escudo Arcano acabou" stays on the player's screen. */
 export const SHIELD_ENDED_MS = 6000;
 
-/** The armor class on the shield: the sheet's own plus the Escudo Arcano's bonus ("18"). */
-export function armorClassWithShield(base: number, bonus: number): number {
-  return base + Math.max(0, bonus);
+/**
+ * The armor class a creature has on a screen: its own plus the Escudo Arcano's bonus (never below 0), and never less
+ * than the floor an effect puts under it (Pele de Árvore; `min` is 0 without one).
+ */
+export function armorClassNow(base: number, bonus: number, min = 0): number {
+  return Math.max(min, base + Math.max(0, bonus));
+}
+
+/** The bonus a screen writes beside the armor class: 0 without one, and 0 when the floor decides the number. */
+export function shieldShownBonus(base: number, bonus: number, min = 0): number {
+  return bonus > 0 && base + bonus > min ? bonus : 0;
+}
+
+/** "13 + 5" while the bonus counts; else the number alone (the floor's, when it decides). */
+export function armorClassText(base: number, bonus: number, min = 0): string {
+  return shieldShownBonus(base, bonus, min) > 0
+    ? shieldSum(base, bonus)
+    : `${armorClassNow(base, bonus, min)}`;
+}
+
+/** `armorClassNow` of a combatant; `undefined` for a viewer who gets no armor class (RN-20). */
+export function combatantArmorClass(c: {
+  readonly armorClass?: number;
+  readonly armorClassBonus: number;
+  readonly armorClassMin: number;
+}): number | undefined {
+  return c.armorClass === undefined
+    ? undefined
+    : armorClassNow(c.armorClass, c.armorClassBonus, c.armorClassMin);
 }
 
 /** The small sum under the shield: "13 + 5". */
