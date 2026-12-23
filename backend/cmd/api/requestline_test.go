@@ -22,10 +22,18 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
-// A call refused by the real wiring, against the real database, says why and what it cost the database on its
-// request line.
-func TestRefusedCallOnTheRealWiringSaysWhyOnTheRequestLine(t *testing.T) {
-	pool := dbtest.NewPool(t, "requestline")
+// signedIn is the server with the identity service and the modules on the real database, and somebody
+// signed in on it.
+type signedIn struct {
+	srv           *httpserver.Server
+	logger        *slog.Logger
+	logs          *bytes.Buffer
+	userID, token string
+}
+
+func newSignedIn(t *testing.T, schema string) *signedIn {
+	t.Helper()
+	pool := dbtest.NewPool(t, schema)
 	ctx := context.Background()
 	logs := &bytes.Buffer{}
 	logger := logging.New(logs, slog.LevelInfo)
@@ -54,19 +62,31 @@ func TestRefusedCallOnTheRealWiringSaysWhyOnTheRequestLine(t *testing.T) {
 		MaxClients: 100,
 	})
 	mountModules(srv.Handle, m, svc, connectOptions(logger, nil), limiter, logger)
+	return &signedIn{srv: srv, logger: logger, logs: logs, userID: userID, token: token}
+}
 
+// getCampaign asks, as who is signed in, for a campaign that does not exist.
+func (s *signedIn) getCampaign(t *testing.T) {
+	t.Helper()
 	const procedure = "/meurpg.campaigns.v1.CampaignService/GetCampaign"
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, procedure,
 		strings.NewReader(`{"campaignId":"`+uuid.New().String()+`"}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Connect-Protocol-Version", "1")
-	req.Header.Set("Cookie", identity.SessionCookieName+"="+token)
-	logs.Reset()
-	srv.Handler().ServeHTTP(httptest.NewRecorder(), req)
+	req.Header.Set("Cookie", identity.SessionCookieName+"="+s.token)
+	s.srv.Handler().ServeHTTP(httptest.NewRecorder(), req)
+}
+
+// A call refused by the real wiring, against the real database, says why and what it cost the database on its
+// request line.
+func TestRefusedCallOnTheRealWiringSaysWhyOnTheRequestLine(t *testing.T) {
+	s := newSignedIn(t, "requestline")
+	s.logs.Reset()
+	s.getCampaign(t)
 
 	var line map[string]any
-	if err := json.Unmarshal(logs.Bytes(), &line); err != nil {
-		t.Fatalf("want one line at INFO, got %q: %v", logs.String(), err)
+	if err := json.Unmarshal(s.logs.Bytes(), &line); err != nil {
+		t.Fatalf("want one line at INFO, got %q: %v", s.logs.String(), err)
 	}
 	if line["message"] != "http request" || line["code"] != "not_found" {
 		t.Errorf("line = %v, want code not_found", line)
