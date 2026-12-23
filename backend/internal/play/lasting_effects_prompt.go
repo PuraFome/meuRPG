@@ -65,6 +65,8 @@ func (wv *windowView) effectSavePrompt(w playdb.ReactionWindow, reactor *playdb.
 	}
 	def, _ := wv.s.effectDef(content, key)
 	p.TextPt = effecttext.SaveQuestion(def, t.Phase == combat.PhaseStart, p.AbilityNamePt, wv.names)
+	p.SkipByRule = (p.Skippable || reactor != nil && !isCreature(*reactor) && wv.v.owns(*reactor)) && effecttext.SkipByRule(def, t.Phase == combat.PhaseStart)
+	p.Skippable = p.Skippable || p.SkipByRule
 	if reactor != nil {
 		if err := wv.reactorSave(p, w.ID, *reactor, ability, against.EffectSave(key, def), t.OnDamage, unread); err != nil {
 			return err
