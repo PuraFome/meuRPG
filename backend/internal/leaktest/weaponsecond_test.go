@@ -2,6 +2,7 @@ package leaktest
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -100,14 +101,15 @@ func (st *secondTable) discard(t *testing.T, pending ...string) {
 // unseenNow makes the name and the id of a combatant canaries for every reader but the master, the table screen
 // included. The master hid it just now; the returned function takes the canaries back before he shows it again.
 func (st *secondTable) unseenNow(label string) (shown func()) {
-	before := len(st.secrets.list)
+	before, read := len(st.secrets.list), len(st.got.bodies[st.master.name])
 	st.secrets.add(&canary{needle: st.combatantOf(st.master, label).GetLabel(), kind: "hidden-combatant-name"})
 	st.secrets.id("hidden-combatant", st.ids[label])
 	return func() {
-		// The control: the master reads them, so every refusal to the others could have failed.
+		// The control: the master reads them while the creature is hidden, so every refusal to the others could have failed.
 		for _, c := range st.secrets.list[before:] {
-			if !st.got.holds(st.master, c) {
-				st.t.Errorf("the master reads %s in no answer: the canary is unreachable", c)
+			has := func(b []byte) bool { return strings.Contains(string(b), c.needle) }
+			if !slices.ContainsFunc(st.got.bodies[st.master.name][read:], has) {
+				st.t.Errorf("the master reads %s in no answer since it was hidden: the canary is unreachable", c)
 			}
 		}
 		st.secrets.list = st.secrets.list[:before]
