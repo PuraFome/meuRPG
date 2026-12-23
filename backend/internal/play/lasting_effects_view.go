@@ -356,7 +356,7 @@ func (ev *effectViewer) cardSaves(out *playv1.LastingEffect, f playdb.CombatantS
 func (ev *effectViewer) cardNotes(out *playv1.LastingEffect, f playdb.CombatantState, def *rules.EffectDef) {
 	if def != nil {
 		out.TagsPt = append(append(append([]string{}, tagsOfRow(def, effectModifiers(f))...), effecttext.ModifierTagsPT(conv.OrZero(f.SourceKey), effectModifiers(f))...), spentTagsPT(f)...)
-		out.BreakFreeAbility = def.BreakFree
+		out.BreakFreeAbility, out.ChangesPt = def.BreakFree, append(out.ChangesPt, def.ChangesPT...)
 	}
 	for _, k := range f.ConditionKeys {
 		if info, ok := ev.content.ConditionInfo(k); ok {

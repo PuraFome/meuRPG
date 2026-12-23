@@ -246,13 +246,13 @@ func (s *Service) endOneCharacterEffect(ctx context.Context, c *combatTx, row pl
 // effectTagsPT are the tags the owner and the master read on an effect: the catalog's, then the
 // modifiers' and the notes.
 func effectTagsPT(r playdb.CharacterEffect, content *rules.Content) []string {
-	var tags []string
+	var tags, changes []string
 	mods := modifiersOf(r.Modifiers)
 	if d, ok := content.CombatEffect(r.SourceKey); ok {
 		tags = d.TagsPT
 	} else if d, ok := content.CombatSpellEffect(r.SourceKey); ok {
-		tags = tagsOfRow(d, mods)
+		tags, changes = tagsOfRow(d, mods), d.ChangesPT
 	}
 	tags = append(append([]string{}, tags...), effecttext.ModifierTagsPT(r.SourceKey, mods)...)
-	return append(append(append(tags, enchant.TagsPT(mods)...), content.PotionChipsPT(r.SourceKey)...), effecttext.NarratedNotesPT(r.SourceKey, mods)...)
+	return append(append(append(tags, enchant.TagsPT(mods)...), content.PotionChipsPT(r.SourceKey)...), append(effecttext.NarratedNotesPT(r.SourceKey, mods), changes...)...)
 }

@@ -82,13 +82,18 @@ func Evaluation(c *rules.Content, p Party, entries []encounter.Entry, base []str
 	return out, nil
 }
 
+// UnknownCreature is the error of a creature key the content does not have; it holds the key.
+type UnknownCreature string
+
+func (u UnknownCreature) Error() string { return fmt.Sprintf("%q is not an SRD creature", string(u)) }
+
 // EncounterEntries reads and checks the creatures of a request: each an SRD creature, a count
 // of 1 to 40 (unset: 1), a creature once, at most 20 kinds, and a base name of 1 to 30
-// characters when there is one. The names, in the order of the entries, come back too, and
-// the key of a creature the content does not have, which is a refusal of its own.
-func EncounterEntries(c *rules.Content, in []*playv1.MonsterGroup, maxName int) (entries []encounter.Entry, base []string, unknown string, err error) {
+// characters when there is one. The names, in the order of the entries, come back too. A
+// creature the content does not have is an UnknownCreature error.
+func EncounterEntries(c *rules.Content, in []*playv1.MonsterGroup, maxName int) (entries []encounter.Entry, base []string, err error) {
 	if len(in) > MaxEncounterEntries {
-		return nil, nil, "", fmt.Errorf("an encounter has at most %d kinds of creature", MaxEncounterEntries)
+		return nil, nil, fmt.Errorf("an encounter has at most %d kinds of creature", MaxEncounterEntries)
 	}
 	for i, g := range in {
 		count := int(g.GetCount())
@@ -97,20 +102,20 @@ func EncounterEntries(c *rules.Content, in []*playv1.MonsterGroup, maxName int) 
 		}
 		switch {
 		case !c.HasCreature(g.GetCreatureKey()):
-			return nil, nil, g.GetCreatureKey(), nil
+			return nil, nil, UnknownCreature(g.GetCreatureKey())
 		case count < 1 || count > MaxEntryCount:
-			return nil, nil, "", fmt.Errorf("entries[%d].count must be 1 to %d", i, MaxEntryCount)
+			return nil, nil, fmt.Errorf("entries[%d].count must be 1 to %d", i, MaxEntryCount)
 		case slices.ContainsFunc(entries, func(e encounter.Entry) bool { return e.Key == g.GetCreatureKey() }):
-			return nil, nil, "", fmt.Errorf("entries[%d] repeats a creature", i)
+			return nil, nil, fmt.Errorf("entries[%d] repeats a creature", i)
 		}
 		name := ""
 		if strings.TrimSpace(g.GetName()) != "" {
 			if name, err = names.Clean(g.GetName(), maxName); err != nil {
-				return nil, nil, "", fmt.Errorf("entries[%d].name %w", i, err)
+				return nil, nil, fmt.Errorf("entries[%d].name %w", i, err)
 			}
 		}
 		entries = append(entries, encounter.Entry{Key: g.GetCreatureKey(), Count: count})
 		base = append(base, name)
 	}
-	return entries, base, "", nil
+	return entries, base, nil
 }

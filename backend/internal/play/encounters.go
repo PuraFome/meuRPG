@@ -219,9 +219,9 @@ func cmpName(given, own string) string {
 
 // encounterEntries reads and checks the creatures of a request (apiwords.EncounterEntries).
 func encounterEntries(c *rules.Content, in []*playv1.MonsterGroup) (entries []encounter.Entry, base []string, err error) {
-	entries, base, unknown, err := apiwords.EncounterEntries(c, in, maxMonsterName)
-	if unknown != "" {
-		return nil, nil, errUnknownCreature(unknown)
+	entries, base, err = apiwords.EncounterEntries(c, in, maxMonsterName)
+	if unknown, ok := errors.AsType[apiwords.UnknownCreature](err); ok {
+		return nil, nil, errUnknownCreature(string(unknown))
 	}
 	if err != nil {
 		return nil, nil, connect.NewError(connect.CodeInvalidArgument, err)

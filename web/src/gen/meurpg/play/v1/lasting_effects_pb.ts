@@ -1446,8 +1446,8 @@ export enum EffectModifierKind {
   WEAPON_HIT_DAMAGE = 27,
 
   /**
-   * Attack rolls against the creature have disadvantage, except from an attacker that does not
-   * rely on sight (Nublar).
+   * Attack rolls against the creature have disadvantage: from every attacker that relies on sight
+   * (Nublar), or from the kinds of creature that the effect wards off (Proteção contra o Bem e o Mal).
    *
    * @generated from enum value: EFFECT_MODIFIER_KIND_ATTACKED_DISADVANTAGE = 28;
    */
