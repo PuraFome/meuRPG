@@ -327,6 +327,8 @@ type actionEvent struct {
 	DrainOf string `json:"drain_of,omitempty"`
 	// Key is the attack or the action.
 	Key string `json:"key,omitempty"`
+	// Order is what an act of a commanded creature found of its order (#874): the undo puts it back.
+	Order *command.Told `json:"order,omitempty"`
 
 	// The attack roll: the d20, the bonus, the total and the outcome.
 	D20      int32  `json:"d20,omitempty"`

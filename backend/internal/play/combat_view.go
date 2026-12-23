@@ -160,6 +160,16 @@ func viewerOf(m authz.Membership) combatViewer {
 	return combatViewer{master: m.Role == authz.RoleMaster, userID: m.UserID}
 }
 
+// readsOrderOf says whether the viewer reads why the commanded creature takes no order: the master, and its owner's player.
+func (v combatViewer) readsOrderOf(c playdb.Combatant) bool { return v.master || v.owns(c) }
+
+// usesStatBlocks says whether the viewer uses the actions of an NPC's stat block: the master alone.
+func (v combatViewer) usesStatBlocks() bool { return v.master }
+
+// placesFreely says whether a move of the viewer's spends nothing of a commanded creature's order: the master's, when it
+// is no act of the turn (a token put elsewhere).
+func (v combatViewer) placesFreely(act bool) bool { return v.master && !act }
+
 // readsInstantDeath says the viewer reads from which amount a pending damage kills: the master alone.
 func (v combatViewer) readsInstantDeath() bool { return v.master }
 
@@ -840,6 +850,9 @@ func (s *Service) viewFor(ctx context.Context, m authz.Membership, d *encounterD
 		return nil, err
 	}
 	s.cuttingWordsView(ctx, m, d, v, byCharacter, out)
+	if err := s.commandBlocks(ctx, m.CampaignID, d, v, out); err != nil {
+		return nil, s.dbError(ctx, "work out the orders to the creatures", err)
+	}
 	if err := s.deathSaveModes(ctx, m.CampaignID, d, v, names, out); err != nil {
 		return nil, s.dbError(ctx, "work out how a death save rolls", err)
 	}

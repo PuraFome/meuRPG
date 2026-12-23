@@ -320,6 +320,9 @@ func (u *undoer) dieHeldAgain(ctx context.Context, who playdb.Combatant, ev acti
 // attackerBack gives the attacker what the roll spent: the die, the extra action,
 // the action or the reaction.
 func (u *undoer) attackerBack(ctx context.Context, who playdb.Combatant, ev actionEvent) error {
+	if err := u.orderBack(ctx, ev); err != nil {
+		return err
+	}
 	if err := u.dieHeldAgain(ctx, who, ev); err != nil {
 		return err
 	}
@@ -655,6 +658,9 @@ func (u *undoer) combatantMoved(ctx context.Context, ev actionEvent) error {
 	if err := u.moverBack(ctx, who, ev); err != nil {
 		return err
 	}
+	if err := u.orderBack(ctx, ev); err != nil {
+		return err
+	}
 	if err := carryRiderBack(ctx, u.c.q, who.ID, ev.From); err != nil { // a mount's rider goes back with it
 		return err
 	}
@@ -857,7 +863,7 @@ func (u *undoer) spellCast(ctx context.Context, ev actionEvent) error {
 		return nil
 	}
 	steps := []func(context.Context, playdb.Combatant, actionEvent) error{
-		u.castCounters, u.castDieBack, u.strokeBack, u.d20RerollBack, u.favorBack, u.castEffectsBack, u.castTeleportBack, u.castSpentBack, u.castConcentrationBack, u.castCreaturesBack, u.castRevealBack, u.castHitsBack, u.resistedBack, u.castQuietBack, u.castLimitBack,
+		u.castCounters, u.castOrderBack, u.castDieBack, u.strokeBack, u.d20RerollBack, u.favorBack, u.castEffectsBack, u.castTeleportBack, u.castSpentBack, u.castConcentrationBack, u.castCreaturesBack, u.castRevealBack, u.castHitsBack, u.resistedBack, u.castQuietBack, u.castLimitBack,
 	}
 	for _, step := range steps {
 		if err := step(ctx, who, ev); err != nil {
@@ -884,6 +890,11 @@ func (u *undoer) castCounters(ctx context.Context, who playdb.Combatant, ev acti
 		return fmt.Errorf("put back the spells cast: %w", err)
 	}
 	return nil
+}
+
+// castOrderBack is orderBack as a step of the undo of a cast.
+func (u *undoer) castOrderBack(ctx context.Context, _ playdb.Combatant, ev actionEvent) error {
+	return u.orderBack(ctx, ev)
 }
 
 // castDieBack holds again the Bardic Inspiration die the spell attack used.

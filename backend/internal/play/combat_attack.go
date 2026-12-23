@@ -195,6 +195,7 @@ type attackFlow struct {
 	cs               []playdb.Combatant
 	attacker, target playdb.Combatant
 	warlock          *playdb.Combatant // who gives up an attack to the familiar that attacks, nil otherwise
+	order            order             // what the attack does to the order of a commanded creature
 	offer            playdb.OpportunityOffer
 	sheet            link.Sheet
 	caught           playdb.ReactionWindow
@@ -415,6 +416,8 @@ func (f *attackFlow) checkTiming(ctx context.Context) error {
 		err = f.takeFromWarlock(ctx)
 	case f.call.asReaction:
 		err = f.s.mustReactNow(ctx, f.c, f.attacker, f.call.offerID != "" || f.call.catchID != "")
+	case f.attacker.ActsOnOwnerBonus:
+		err = f.orderAttack(ctx)
 	default:
 		err = f.s.mustActNow(ctx, f.c, f.attacker)
 	}
@@ -433,6 +436,19 @@ func (f *attackFlow) checkTiming(ctx context.Context) error {
 		return nil
 	}
 	return mayAttack(f.attacker)
+}
+
+// orderAttack is checkTiming of a commanded creature's attack (#874): its turn and the order to it.
+func (f *attackFlow) orderAttack(ctx context.Context) error {
+	if f.call.useExtra {
+		return unavailable("a creature its owner commands takes no extra action")
+	}
+	if err := f.s.mustBeOnTurn(ctx, f.c, f.attacker); err != nil {
+		return err
+	}
+	var err error
+	f.order, err = f.s.checkOrder(ctx, f.c, f.v, f.cs, f.attacker, true)
+	return err
 }
 
 // takeFromWarlock checks the familiar's attack against familiarAttack and against what holds its warlock's own
@@ -931,6 +947,9 @@ func (f *attackFlow) attackEvent(run int32) actionEvent {
 func (f *attackFlow) spendEconomy(ctx context.Context) error {
 	after := f.attacker
 	if err := f.spendTurn(ctx, &after); err != nil {
+		return err
+	}
+	if err := giveOrder(ctx, f.c, f.cs, f.attacker, f.order, &f.out.made); err != nil {
 		return err
 	}
 	if err := f.c.q.SetCombatantEconomy(ctx, playdb.SetCombatantEconomyParams{

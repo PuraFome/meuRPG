@@ -87,6 +87,9 @@ func (s *Service) GetTurnOptions(
 		return nil, err
 	}
 	limitMountOptions(res, d.cs, v, who, riderDown) // last: nothing above turns a row of a mount back on
+	if who.ActsOnOwnerBonus {
+		command.Without(res)
+	}
 	return connect.NewResponse(res), nil
 }
 
@@ -225,6 +228,9 @@ func (s *Service) workOutOptions(ctx context.Context, m authz.Membership, d *enc
 		return nil, none, s.dbError(ctx, "check the combatant's turn", err)
 	}
 	reads.features = featureRowsOf(opts)
+	if code, err = s.orderOptions(ctx, m.CampaignID, d, who, opts, code); err != nil {
+		return nil, none, s.dbError(ctx, "check the order to the creature", err)
+	}
 	if code != none {
 		command.DisableAll(opts, code)
 		s.explainEffectReason(d, who, v, opts, code, s.namesFor(ctx, m.CampaignID))

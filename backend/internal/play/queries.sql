@@ -344,6 +344,10 @@ SET turn_state = 'ended'
 WHERE combatants.id = $1 OR (combatants.turn_state = 'commanded' AND (combatants.encounter_id, combatants.character_id) IN (
     SELECT o.encounter_id, o.character_id FROM combatants o WHERE o.id = $1 AND o.kind = 'player'));
 
+-- name: SetCombatantCommanded :exec
+-- The order to a creature its owner's bonus action commands was given in this turn (or an undo takes it back).
+UPDATE combatants SET commanded = $2 WHERE id = $1;
+
 -- name: MarkCombatantDashed :exec
 UPDATE combatants
 SET dashed = true

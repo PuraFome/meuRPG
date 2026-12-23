@@ -10725,6 +10725,21 @@ func (q *Queries) SetCombatantBodyOfCharacter(ctx context.Context, arg SetCombat
 	return err
 }
 
+const setCombatantCommanded = `-- name: SetCombatantCommanded :exec
+UPDATE combatants SET commanded = $2 WHERE id = $1
+`
+
+type SetCombatantCommandedParams struct {
+	ID        string
+	Commanded bool
+}
+
+// The order to a creature its owner's bonus action commands was given in this turn (or an undo takes it back).
+func (q *Queries) SetCombatantCommanded(ctx context.Context, arg SetCombatantCommandedParams) error {
+	_, err := q.db.Exec(ctx, setCombatantCommanded, arg.ID, arg.Commanded)
+	return err
+}
+
 const setCombatantConcentration = `-- name: SetCombatantConcentration :exec
 UPDATE combatants
 SET concentration_spell = $2

@@ -192,3 +192,14 @@ func (c *content) attackMods(m *srd51.Monster, mods map[Ability]int) map[Ability
 	}
 	return out
 }
+
+// CreatureTextPlans are the actions of text of a table creature as actions of its stat block: keyed like the others,
+// with no roll. Nil for any other creature.
+func (c *Content) CreatureTextPlans(key string) []ActionPlan {
+	texts, _ := c.CreatureTextActions(key)
+	var out []ActionPlan
+	for _, a := range texts {
+		out = append(out, ActionPlan{Key: key + "#" + slugOf(a.NamePT), Name: a.NamePT, NamePT: a.NamePT, Kind: "other", Text: a.TextPT})
+	}
+	return out
+}
