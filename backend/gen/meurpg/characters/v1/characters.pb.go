@@ -14750,7 +14750,8 @@ type PreviewChoicesRequest struct {
 	Sheet *CharacterSheet `protobuf:"bytes,4,opt,name=sheet,proto3" json:"sheet,omitempty"`
 	// Picks of ability score increases that the sheet does not hold yet, laid over it for this
 	// answer only (nothing is stored), as CompleteCharacterChoices lays them. A pick of another
-	// kind of choice goes in the sheet's feature_choice_keys, not here.
+	// kind of choice goes in the sheet's feature_choice_keys, not here. A pick that cannot be
+	// laid is left out: its choice comes back as it was.
 	Picks         []*ChoicePick `protobuf:"bytes,5,rep,name=picks,proto3" json:"picks,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

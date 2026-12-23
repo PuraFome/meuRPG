@@ -19,7 +19,7 @@ const testDruidIncrease = "feature:druid-ability-score-improvement-1"
 func druid4(t *testing.T) (*rules.Content, *charactersv1.FullSheet, charactersdb.Character) {
 	t.Helper()
 	content := loadRules(t)
-	sheet := choiceSheet("race:human", "", "class:druid", "subclass:circle-of-the-land", 4)
+	sheet := choiceSheet("race:human", "", "class:druid", "subclass:land", 4)
 	doc, err := storeJSON.Marshal(sheet)
 	if err != nil {
 		t.Fatal(err)

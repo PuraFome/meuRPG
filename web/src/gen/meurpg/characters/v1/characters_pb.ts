@@ -7365,7 +7365,8 @@ export type PreviewChoicesRequest = Message<"meurpg.characters.v1.PreviewChoices
   /**
    * Picks of ability score increases that the sheet does not hold yet, laid over it for this
    * answer only (nothing is stored), as CompleteCharacterChoices lays them. A pick of another
-   * kind of choice goes in the sheet's feature_choice_keys, not here.
+   * kind of choice goes in the sheet's feature_choice_keys, not here. A pick that cannot be
+   * laid is left out: its choice comes back as it was.
    *
    * @generated from field: repeated meurpg.characters.v1.ChoicePick picks = 5;
    */
