@@ -11,6 +11,7 @@ import {
   beginAttackCombatRPC,
   combatRPC,
   getEncounterRPC,
+  waitTurnLeaves,
   passTurnsTo,
   passTurnsToAndWait,
   pensantusCasting,
@@ -329,6 +330,11 @@ async function scanActionScreens(browser: Browser, colorScheme: 'light' | 'dark'
 
     // The master: the captain's card, the roll with the armor class, the damage and the questions.
     await p.getByRole('button', { name: 'Encerrar turno' }).click();
+    // The Capitão steps beside Pensantus, within the reach of its scimitar; only now, so that no foe stood beside her for her shot.
+    await waitTurnLeaves(m, campaignId, 'Pensantus');
+    const shot = await getEncounterRPC(m, campaignId);
+    const near = await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: shot.id, combatantId: shot.combatants.find((c) => c.label === 'Capitão Goblin')!.id, col: 6, row: 7 });
+    await waitForEncounterRevision(p, near);
     await openSessionPage(m, campaignId);
     await expect(m.getByRole('heading', { name: /Ações do Capitão Goblin|Vez do Capitão Goblin/ })).toBeVisible();
     await expectScreenPasses(m, `Cartão do mestre, antes de rolar ${where}`);
@@ -2303,7 +2309,8 @@ async function scanInstantDeath(browser: Browser, colorScheme: 'light' | 'dark',
     await p.goto('/');
     const table = await tableForCombat(m, p, `Acessibilidade morte instantânea ${Date.now()}`, true, true, { build: frail, sheet: {} });
     campaignId = table.campaignId;
-    await beginAttackCombatRPC(m, table, { 'Capitão Goblin': 20, Pensantus: 10, 'Goblin 1': 5, 'Goblin 2': 4 });
+    // The Capitão starts beside Pensantus (who stands on 5, 7), within the reach of its scimitar.
+    await beginAttackCombatRPC(m, table, { 'Capitão Goblin': 20, Pensantus: 10, 'Goblin 1': 5, 'Goblin 2': 4 }, { 'Capitão Goblin': [6, 7], 'Goblin 1': [9, 9], 'Goblin 2': [14, 10] });
     await openSessionPage(m, campaignId);
     await m.getByRole('button', { name: 'Digitar o resultado' }).click();
     await m.getByLabel(/Role 1d20/).fill('18');
