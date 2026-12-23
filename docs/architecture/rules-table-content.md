@@ -323,7 +323,7 @@ Its fields are:
 - `frequency`: `once_per_turn` (default) or `each_hit`;
 - `save_ability`: optional, the ability of the target's saving throw;
 - `ability`: the ability of the DC (8 + proficiency bonus + modifier), required with `save_ability` and refused without it;
-- `line`: a [line](#one-attack-line), or the key of a spell with an attack roll (a spell without one is refused at `.line`); empty is every hit with a weapon or an unarmed strike, a cantrip made with a weapon included;
+- `line`: a [line](#one-attack-line), or the key of a spell with an attack roll and no saving throw (any other spell is refused at `.line`); empty is every hit with a weapon or an unarmed strike, a cantrip made with a weapon included;
 - `while`, `when` and `text_pt`.
 
 A wrong or missing value is refused at its field.
