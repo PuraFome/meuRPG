@@ -20,6 +20,7 @@ import { circleLabel } from './combat-options';
 import { metamagicName } from '../resources/metamagic';
 import { pointsText } from '../resources/pools';
 import { degreeWord, sourceWord } from './cover';
+import { duplicatesCountText } from './duplicates';
 import { hpCastText } from './combat-log-hp-cast';
 import { LogContext, LogRoll, PoolCard } from './combat-log-types';
 import { inThe, pushText, the } from './combat-log-words';
@@ -152,9 +153,40 @@ function opportunityNote(e: CombatLogEntry, readied: boolean): string {
   return e.asReaction && !readied ? ' (ataque de oportunidade)' : '';
 }
 
+function targetOf(e: CombatLogEntry): string {
+  return e.targetLabel || 'alguém';
+}
+
+/** A struck duplicate's sentence for one target of a cast, without the closing period. */
+function duplicateTargetText(who: string, d: { destroyed: boolean; left: number }): string {
+  return `${inThe(who)}${duplicateOutcome(d).replace(/\.$/, '')}`;
+}
+
+/** An attack that went to a duplicate (Reflexos): what became of it, never the die or the number needed. */
+function duplicateAttackText(e: CombatLogEntry, readied: boolean, ctx?: LogContext): string {
+  const target = targetOf(e);
+  const name = ctx && !ctx.players.has(target) ? the(target) : target;
+  const weapon = e.keyNamePt ? ` com ${e.keyNamePt}` : '';
+  return ` atacou ${name}${weapon}${opportunityNote(e, readied)}${duplicateOutcome(e.duplicateRoll!)}`;
+}
+
+function duplicateOutcome(d: { readonly destroyed: boolean; readonly left: number }): string {
+  if (!d.destroyed) {
+    return ': o ataque foi num reflexo e errou.';
+  }
+  const rest =
+    d.left === 0
+      ? 'Era o último reflexo: a magia acabou.'
+      : `${d.left === 1 ? 'Resta' : 'Restam'} ${duplicatesCountText(d.left)}.`;
+  return ` e acertou um reflexo, que se desfez. ${rest}`;
+}
+
 /** `readied`: the line is the use of a readied attack, which is not an opportunity attack although it is a reaction. */
-export function attackText(e: CombatLogEntry, readied = false): string {
-  const target = e.targetLabel || 'alguém';
+export function attackText(e: CombatLogEntry, readied = false, ctx?: LogContext): string {
+  if (e.duplicateRoll?.struck) {
+    return duplicateAttackText(e, readied, ctx);
+  }
+  const target = targetOf(e);
   const weapon = e.keyNamePt ? ` com ${the(e.keyNamePt)}` : '';
   const verb = isShot(e.key) ? `atira ${inThe(target)}` : `ataca ${the(target)}`;
   const opportunity = opportunityNote(e, readied);
@@ -195,6 +227,20 @@ function saveNotes(save: SaveResult, ctx: LogContext): string {
   return notes.length > 0 ? ` (${notes.join('; ')})` : '';
 }
 
+/** A spell attack on one target: the duplicate it went to, or the outcome, the cover and the damage of a hit. */
+function attackTargetText(who: string, t: CombatLogSpellTarget, damage: string): string {
+  if (t.duplicateRoll?.struck) {
+    return duplicateTargetText(who, t.duplicateRoll);
+  }
+  const word =
+    t.outcome === AttackOutcome.CRITICAL_HIT
+      ? 'crítico'
+      : t.outcome === AttackOutcome.MISS
+        ? 'errou'
+        : 'acertou';
+  return `${inThe(who)}: ${word}${coverNote(t)}${t.outcome === AttackOutcome.MISS ? '' : damage}`;
+}
+
 /** One target of a cast: what the roll, the save and the damage did to it. */
 export function castTargetText(t: CombatLogSpellTarget, ctx: LogContext): string {
   const who = t.targetLabel || 'alguém';
@@ -214,7 +260,7 @@ export function castTargetText(t: CombatLogSpellTarget, ctx: LogContext): string
     const push = pushText(t);
     out = `${the(who)} ${verb}${dc}${damage}${push === '' ? '' : `; ${push}`}`;
   } else if (t.outcome !== AttackOutcome.UNSPECIFIED) {
-    out = `${inThe(who)}: ${t.outcome === AttackOutcome.CRITICAL_HIT ? 'crítico' : t.outcome === AttackOutcome.MISS ? 'errou' : 'acertou'}${coverNote(t)}${t.outcome === AttackOutcome.MISS ? '' : damage}`;
+    out = attackTargetText(who, t, damage);
   } else if (t.damage?.healing) {
     out = `${the(who)}${damage}`;
   } else {
@@ -229,6 +275,10 @@ export function castTargetText(t: CombatLogSpellTarget, ctx: LogContext): string
 export function castText(e: CombatLogEntry, ctx: LogContext): { text: string; card?: PoolCard } {
   if (e.spell && e.spell.effectKind !== SpellEffectKind.UNSPECIFIED) {
     return hpCastText(e, ctx);
+  }
+  // Reflexos touches nobody but its caster (the sentence of the board).
+  if (e.key === 'spell:mirror-image') {
+    return { text: ' conjurou Reflexos.' };
   }
   const slot = e.spell?.slot;
   const circle = slot ? ` (${circleLabel(slot.level)})` : '';

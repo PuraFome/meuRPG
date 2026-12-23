@@ -189,6 +189,8 @@ export interface CastExtras {
   readonly grantedBy?: string;
   /** The caster spends the master's Inspiração on the spell attack's d20 (`CastSpellRequest.spend_favor`); no `rollMode` goes with it. */
   readonly spendFavor?: boolean;
+  /** The duplicates' d20 typed with a single spell attack's (`CastSpellRequest.duplicate_d20_face`). */
+  readonly duplicateD20Face?: number;
 }
 
 /** What a summoning spell brings (`SummonChoice`): the option, a content key per creature and, optionally, a name each. */
@@ -265,6 +267,8 @@ export interface AnswerResult {
 /** What an effect changes in an attack roll: the faces of the d4 it adds from physical dice, and the extra action it gives. */
 export interface AttackEffects {
   readonly extraDieFaces?: readonly number[];
+  /** The duplicates' d20 typed from a physical die (`RollAttackRequest.duplicate_d20_face`). */
+  readonly duplicateD20Face?: number;
   readonly useExtraAction?: boolean;
   /** The weapon-attack table die ticked (`RollAttackRequest.maneuver_key`); empty for none. */
   readonly maneuverKey?: string;

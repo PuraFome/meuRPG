@@ -6,6 +6,7 @@ import type {
   CombatantEffect,
   ConditionSource,
 } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
+import { DUPLICATE_ICON, isDuplicatesLabel } from '../../../../core/combat/duplicates';
 import { conditionSourceText, stateChip } from './state-text';
 
 let nextId = 0;
@@ -35,7 +36,10 @@ let nextId = 0;
               <span class="sr" [id]="uid + chip.id">{{ chip.description }}</span>
             </li>
           } @else {
-            <li class="tag">
+            <li class="tag" [class.tag--dup]="t.duplicates">
+              @if (t.duplicates) {
+                <mat-icon aria-hidden="true">{{ duplicateIcon }}</mat-icon>
+              }
               {{ t.text }}
               @if (t.by) {
                 <span class="tag__by">, {{ t.by }}</span>
@@ -74,6 +78,21 @@ let nextId = 0;
       line-height: 18px;
       // A long tag ("Três quartos · marcada pelo mestre") wraps in a narrow chip instead of being cut.
       overflow-wrap: anywhere;
+    }
+
+    // "2 reflexos" (Reflexos): the two heads in line with the words.
+    .tag--dup {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding-left: 7px;
+
+      .mat-icon {
+        flex: none;
+        width: 14px;
+        height: 14px;
+        font-size: var(--mr-font-14);
+      }
     }
 
     .tag--more {
@@ -126,17 +145,19 @@ export class CombatantTags {
   readonly people = input<readonly Pick<Combatant, 'id' | 'label'>[]>([]);
 
   protected readonly uid = `state-${nextId++}-`;
+  protected readonly duplicateIcon = DUPLICATE_ICON;
 
   private readonly all = computed(() => [
     ...this.states().map((s) => {
       const chip = stateChip(s, this.people());
-      return { key: `state:${s.id}`, text: chip.text, by: '', state: chip };
+      return { key: `state:${s.id}`, text: chip.text, by: '', state: chip, duplicates: false };
     }),
     ...this.names().map((n) => ({
       key: `tag:${n}`,
       text: n,
       by: conditionSourceText(n, this.sources(), this.people()),
       state: null,
+      duplicates: isDuplicatesLabel(n),
     })),
   ]);
   protected readonly shown = computed(() => (this.compact() ? this.all().slice(0, 1) : this.all()));

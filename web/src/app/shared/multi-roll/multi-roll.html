@@ -8,19 +8,21 @@
         [class.pick__main--quiet]="!preferApp() && canType()"
         [disabled]="busy()"
         disabledInteractive
+        [attr.aria-describedby]="describedBy() || null"
         (click)="app.emit()"
       >
         <mat-icon aria-hidden="true">casino</mat-icon>{{ appLabel() }}
       </button>
     }
     @if (canType() && typeLink() && preferApp() && canApp()) {
-      <button type="button" class="type__back" (click)="startTyping()">Digitar o resultado</button>
+      <button type="button" class="type__back" [attr.aria-describedby]="describedBy() || null" (click)="startTyping()">Digitar o resultado</button>
     } @else if (canType()) {
       <button
         matButton="filled"
         type="button"
         class="pick__main"
         [class.pick__main--quiet]="preferApp() && canApp()"
+        [attr.aria-describedby]="describedBy() || null"
         (click)="startTyping()"
       >
         Digitar o resultado

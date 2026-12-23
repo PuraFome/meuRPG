@@ -11,6 +11,7 @@ import { combatantInitial } from '../../../../core/combat/combat-view';
 import { reachChoices, reachLabel, type ReachAsk } from '../../../../core/combat/reach-mark';
 import { ChoiceRow } from '../../../../shared/choice-row/choice-row';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
+import { DuplicatesLabel } from '../duplicates/duplicates-label';
 
 let nextId = 0;
 
@@ -24,7 +25,7 @@ let nextId = 0;
  */
 @Component({
   selector: 'app-cast-targets',
-  imports: [ChoiceRow, CombatantToken, MatIconModule],
+  imports: [ChoiceRow, CombatantToken, DuplicatesLabel, MatIconModule],
   template: `
     <span class="cap" [id]="id + '-l'">{{ caption() }}</span>
     @if (rule().kind === 'darts') {
@@ -34,7 +35,7 @@ let nextId = 0;
             <app-combatant-token [initial]="initial(t.label)" [npc]="isNpc(t.id) && !isCreature(t.id)" [creature]="isCreature(t.id)" [size]="30" />
             <span class="dart__text">
               <b class="dart__name">{{ t.label }}</b>
-              <span class="dart__sub">{{ t.sub }}</span>
+              <span class="dart__sub">{{ t.sub }}@if (t.duplicates) { <app-duplicates-label [count]="t.duplicates" />}</span>
               @if (t.blocked) {
                 <span class="why"><mat-icon aria-hidden="true">block</mat-icon>{{ t.blocked }}</span>
               }
@@ -93,7 +94,7 @@ let nextId = 0;
             <app-combatant-token [initial]="initial(t.label)" [npc]="isNpc(t.id) && !isCreature(t.id)" [creature]="isCreature(t.id)" [size]="30" />
             <span class="target__text">
               <b class="target__name">{{ t.label }}</b>
-              <span class="target__sub">{{ t.sub }}</span>
+              <span class="target__sub">{{ t.sub }}@if (t.duplicates) { <app-duplicates-label [count]="t.duplicates" />}</span>
               @if (t.cover) {
                 <span class="cover">
                   @if (t.coverMark) {

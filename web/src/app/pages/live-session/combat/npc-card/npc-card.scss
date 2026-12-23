@@ -305,3 +305,15 @@
   --mat-button-outlined-label-text-color: var(--mr-ink);
   --mat-button-outlined-outline-color: var(--mr-control-line);
 }
+
+.pill--neutral {
+  border: 1px solid var(--mr-ink);
+  background: var(--mr-surface);
+  color: var(--mr-ink);
+}
+
+// The duplicates' lines of the result (Reflexos).
+.res__line {
+  font-size: var(--mr-font-16);
+  line-height: 22px;
+}

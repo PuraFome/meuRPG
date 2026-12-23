@@ -42,6 +42,12 @@ import { ResourceBlockedReason } from '../../../../../gen/meurpg/play/v1/resourc
 import { rerollShow } from '../../../../shared/held-roll-prompt/held-roll-shows';
 import type { RollAnimator, RollShow } from '../../../../shared/roll-overlay/roll-animator';
 import { runBusy } from '../../../../shared/sheet/run-busy';
+import {
+  DUPLICATE_MISSING,
+  DUPLICATE_REFUSAL,
+  isDuplicateRefusal,
+} from '../../../../core/combat/duplicates';
+import { type DuplicatesState, targetsNow } from '../duplicates/duplicates-state';
 import type { AttackDamage } from './attack-damage';
 import {
   EFFECT_DIE_FACES,
@@ -102,6 +108,8 @@ export class AttackRolls {
       readonly trade: PowerTrade;
       /** The box of the master's Inspiração: ticked, the roll spends it and sends no mode of its own. */
       readonly fav?: FavorSpend;
+      /** The duplicates' d20 of the target (Reflexos). */
+      readonly duplicates?: DuplicatesState;
     },
   ) {
     this.maneuverDice.set(s.data.maneuverDice ?? []);
@@ -123,7 +131,8 @@ export class AttackRolls {
     const extra = this.typedExtra(die);
     const maneuverKey = this.extra.maneuverKey();
     const trade = this.host.trade.picked();
-    if (extra === null) {
+    const dup = this.typedDuplicate(die);
+    if (extra === null || dup === null) {
       return;
     }
     const { data } = this.s;
@@ -149,12 +158,16 @@ export class AttackRolls {
             maneuver: maneuverKey,
             power: trade?.key ?? '',
             favor: spend,
+            dup,
           }),
           data.asReaction ?? false,
           data.opportunity?.offerId ?? '',
           mode,
           data.catchWindowId ?? '',
-          this.effectsOf(extra, maneuverKey, trade, spend),
+          {
+            ...this.effectsOf(extra, maneuverKey, trade, spend),
+            ...(dup ? { duplicateD20Face: dup } : {}),
+          },
         );
         data.state.apply(res.encounter);
         this.host.trade.made.set(trade ?? null);
@@ -318,6 +331,10 @@ export class AttackRolls {
   }
 
   private fail(err: unknown): void {
+    if (isDuplicateRefusal(err)) {
+      void this.askDuplicates(err);
+      return;
+    }
     const refused = this.host.fav?.refused(err);
     if (refused !== null && refused !== undefined) {
       this.s.error.set(refused);
@@ -344,6 +361,26 @@ export class AttackRolls {
       this.extraFields.set(genericDieFields(refusal.more, EFFECT_DIE_FACES));
     }
     this.s.error.set(refusal.message);
+  }
+
+  /** The screen was older than the combat: the target has duplicates. Nothing was spent; the field appears, the number
+   * typed stays, and the target's row is read again for the notice. */
+  private async askDuplicates(err: unknown): Promise<void> {
+    const { data } = this.s;
+    this.s.error.set(DUPLICATE_REFUSAL);
+    await this.host.duplicates?.refuse(err, this.s.targetId() ?? '', () =>
+      targetsNow(this.host.api, data, { attackKey: this.host.attack.key }),
+    );
+  }
+
+  /** The duplicates' d20 typed: 0 when the roll asks none, `null` while it is missing (the sheet says so). */
+  private typedDuplicate(die: AttackDie | PairDie): number | null {
+    const dups = this.host.duplicates;
+    const face = dups ? dups.take(!('inApp' in die)) : 0;
+    if (face === null) {
+      this.s.error.set(DUPLICATE_MISSING);
+    }
+    return face;
   }
 
   /** The roll was refused for want of uses with a trade ticked: read the uses again and say what is short. Two things that

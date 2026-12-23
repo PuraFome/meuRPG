@@ -75,7 +75,7 @@ describe('combat errors', () => {
       blockedMessage(
         create(EncounterBlockedSchema, { reason: EncounterBlockedReason.DUPLICATE_ROLL_NEEDED }),
       ),
-    ).toBe('Role antes o d20 dos reflexos.');
+    ).toBe('O alvo tem reflexos: digite também o d20 dos reflexos. Nada foi gasto.');
     expect(
       blockedMessage(
         create(EncounterBlockedSchema, { reason: EncounterBlockedReason.WEAPON_NOT_ELIGIBLE }),

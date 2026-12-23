@@ -293,6 +293,7 @@
           />
         }
       }
+      <app-duplicate-die [state]="dups.state" [notes]="dups.notes()" />
       @if (ch.kind() === 'attack' && md.ready() && md.faceCount() === 2 && md.canType()) {
         <app-multi-roll
           [fields]="d20Fields"
@@ -306,6 +307,9 @@
           [hint]="'Role os dois d20 e digite os dois números, na ordem em que saíram (1 a 20 cada). Conta o ' + (md.combine() === 'lower' ? 'menor' : 'maior') + '.'"
           [busy]="s.busy() || !ch.ready()"
           [(typing)]="s.typing"
+          [waiting]="dups.state.waits()"
+          [describedBy]="dups.noteIds()"
+          [leadIn]="dups.state.leadIn()"
           (app)="caller.cast({ inApp: true })"
           (typed)="caller.cast({ faces: $event })"
         />
@@ -323,6 +327,9 @@
           [appLabel]="ch.metaCost() > 0 ? castText() : 'Conjurar e rolar no app'"
           [sticky]="true"
           [(typing)]="s.typing"
+          [waiting]="dups.state.waits()"
+          [describedBy]="dups.noteIds()"
+          [leadIn]="dups.state.leadIn()"
           (app)="caller.cast({ inApp: true })"
           (typed)="caller.cast({ face: $event })"
         />
