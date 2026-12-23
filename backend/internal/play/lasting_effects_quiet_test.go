@@ -60,7 +60,8 @@ func checkAddedEffectReaders(t *testing.T, visible bool, audience playv1.EffectA
 	t.Helper()
 	const restrained = "effect:web-restrained"
 	a, e := failedWebSave(t, visible, audience)
-	if cardOf(t, byLabel(t, a.get(t, a.master), "Toren"), restrained) == nil {
+	card := cardOf(t, byLabel(t, a.get(t, a.master), "Toren"), restrained)
+	if card == nil {
 		t.Fatal("the master reads no added effect")
 	}
 	toAll := visible && audience == playv1.EffectAudience_EFFECT_AUDIENCE_ALL
@@ -68,8 +69,9 @@ func checkAddedEffectReaders(t *testing.T, visible bool, audience playv1.EffectA
 		u    *user
 		want bool
 	}{"Toren's player": {a.caio, visible}, "another player": {a.ana, toAll}} {
-		if got := cardOf(t, byLabel(t, a.get(t, who.u), "Toren"), restrained) != nil; got != who.want {
-			t.Errorf("%s reads the card of the added effect = %v, want %v", name, got, who.want)
+		labels := byLabel(t, a.get(t, who.u), "Toren").GetEffectLabels() // the card is the owner's; the label is every reader's
+		if got := slices.ContainsFunc(labels, func(l *playv1.EffectLabel) bool { return l.GetEffectId() == card.GetId() }); got != who.want {
+			t.Errorf("%s reads the label of the added effect = %v, want %v", name, got, who.want)
 		}
 		read := slices.ContainsFunc(logEntries(a.log(t, who.u, e)), func(l *playv1.CombatLogEntry) bool { return l.GetEffect().GetSourceKey() == restrained })
 		if read != who.want {
