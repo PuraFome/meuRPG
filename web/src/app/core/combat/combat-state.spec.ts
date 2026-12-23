@@ -193,7 +193,9 @@ describe('CombatState', () => {
 
       state.apply(encounter({ revision: 3, combatants: [squeezed()] }));
       move(state, 5);
-      expect(state.applyRead(state.beginRead(), encounter({ combatants: [squeezed()] }))).toBe(true);
+      expect(state.applyRead(state.beginRead(), encounter({ combatants: [squeezed()] }))).toBe(
+        true,
+      );
       expect(seen(state)).toEqual([true, 1]);
     });
   });

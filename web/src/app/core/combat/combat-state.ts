@@ -340,9 +340,7 @@ export class CombatState {
     this.patched++;
     this.encounter.set({
       ...e,
-      combatants: e.combatants.map((c) =>
-        c.id === move.combatantId ? this.movedTo(c, move) : c,
-      ),
+      combatants: e.combatants.map((c) => (c.id === move.combatantId ? this.movedTo(c, move) : c)),
     });
     return true;
   }

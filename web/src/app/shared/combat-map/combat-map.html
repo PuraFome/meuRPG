@@ -65,8 +65,8 @@
         preserveAspectRatio="none"
         [attr.viewBox]="'0 0 ' + columns() + ' ' + rows()"
       >
-        <ellipse class="under" [attr.cx]="r.origin.col + 0.5" [attr.cy]="r.origin.row + 0.5" [attr.rx]="ringRadius()" [attr.ry]="ringRadius()" />
-        <ellipse [attr.cx]="r.origin.col + 0.5" [attr.cy]="r.origin.row + 0.5" [attr.rx]="ringRadius()" [attr.ry]="ringRadius()" />
+        <ellipse class="under" [attr.cx]="(r.centre ?? r.origin).col + 0.5" [attr.cy]="(r.centre ?? r.origin).row + 0.5" [attr.rx]="ringRadius()" [attr.ry]="ringRadius()" />
+        <ellipse [attr.cx]="(r.centre ?? r.origin).col + 0.5" [attr.cy]="(r.centre ?? r.origin).row + 0.5" [attr.rx]="ringRadius()" [attr.ry]="ringRadius()" />
       </svg>
     }
 

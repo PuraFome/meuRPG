@@ -21,7 +21,7 @@ import {
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { JumpLimits } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import type { Vision } from '../../../../core/maps/vision';
-import type { Square } from '../../../../core/combat/combat-grid';
+import { type Square, stepSquare } from '../../../../core/combat/combat-grid';
 import {
   HEIGHT_STEP_DFT,
   type JumpMode,
@@ -72,7 +72,7 @@ import { MoveChoices } from './move-choices';
 import { MoveDrag } from './move-drag';
 import { MapScroll } from './move-page-scroll';
 import { PageWays } from './move-page-ways';
-import { nudged, spaceFrame } from './mover-space';
+import { onMap, spaceFrame } from './mover-space';
 import { MoveStatus, type MoveSummary } from './move-status';
 
 /** Sides of a square on this page, in pixels: the map is zoomed in so a thumb hits one (E9-05: 30 px). */
@@ -295,7 +295,8 @@ export class MovePage {
   protected readonly frame = computed(() => {
     const [at, kind, verdict] = [this.chosen(), this.kind(), this.verdict()];
     const frame = frameOf(at, this.summary(), this.jumping(), kind, verdict, this.jumpCost());
-    return spaceFrame(frame, this.own(), this.encounter(), this.layers(), verdict);
+    const dragged = this.options()?.draggingCombatantId;
+    return spaceFrame(frame, this.own(), this.encounter(), this.layers(), verdict, dragged);
   });
   /** A long jump that leaves an enemy's reach: Desengajar can be chosen and spent with it. */
   protected readonly jumpProvokes = computed(
@@ -351,7 +352,7 @@ export class MovePage {
     effect(() => {
       const start = this.start();
       if (start) {
-        untracked(() => this.chosen.set(start));
+        untracked(() => this.choose(start));
       }
     });
     // A refusal belongs to the square it came for.
@@ -397,11 +398,12 @@ export class MovePage {
     if (this.jumping() && this.kind() === 'high') {
       return;
     }
-    this.chosen.set(square);
+    this.chosen.set(onMap(this.own(), square, this.encounter()));
   }
 
   protected nudge(key: string): void {
-    this.choose(nudged(this.own(), this.chosen() ?? this.origin(), key, this.encounter()));
+    const { gridColumns, gridRows } = this.encounter();
+    this.choose(stepSquare(this.chosen() ?? this.origin(), key, gridColumns, gridRows));
   }
 
   protected setMode(mode: 'walk' | 'jump'): void {

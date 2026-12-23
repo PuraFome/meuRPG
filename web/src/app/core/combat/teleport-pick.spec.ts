@@ -154,7 +154,12 @@ describe('teleportJudge: a big caster and the space held (#973)', () => {
   });
 
   it("measures a rider's range from the space of its mount", () => {
-    const rider = combatant({ ...caster, mountedOnId: 'm', spaceSquares: 2, size: CreatureSize.MEDIUM });
+    const rider = combatant({
+      ...caster,
+      mountedOnId: 'm',
+      spaceSquares: 2,
+      size: CreatureSize.MEDIUM,
+    });
     const mount = combatant({ id: 'm', label: 'Cavalo', col: 2, row: 4, spaceSquares: 2 });
     const judge = teleportJudge(scene({ combatants: [rider, mount] }));
     expect(judge({ col: 9, row: 4 })).toBe('ok');
@@ -235,7 +240,12 @@ describe('teleportJudge: a big caster and the space held (#973)', () => {
 
   it('asks a big rider for the space of its own size', () => {
     const mount = combatant({ id: 'm', label: 'Elefante', col: 2, row: 4, spaceSquares: 3 });
-    const rider = combatant({ ...caster, mountedOnId: 'm', spaceSquares: 3, size: CreatureSize.LARGE });
+    const rider = combatant({
+      ...caster,
+      mountedOnId: 'm',
+      spaceSquares: 3,
+      size: CreatureSize.LARGE,
+    });
     const judge = teleportJudge(
       scene({ combatants: [rider, mount], layers: layersWith({ walls: [{ col: 7, row: 5 }] }) }),
     );

@@ -19,6 +19,8 @@ export interface ChoiceQuestion {
   readonly rows: number;
   readonly layers: MapLayers | null;
   readonly combatants: readonly Combatant[];
+  /** The creature the mover drags along, which is not in its way. */
+  readonly dragged?: string;
   /** The page says the move cannot be made. */
   readonly refused: boolean;
   /** Whether the server says the move ends squeezed; `null` when it said nothing of the square. */
@@ -43,7 +45,8 @@ export function chosenSpace(q: ChoiceQuestion): ChosenSpace | null {
   if (q.at.col === q.mover.col && q.at.row === q.mover.row) {
     return space(heldSquares(q.mover));
   }
-  const judged = judgeSpace({ ...q, walks: true, grapples: [] });
+  const grapples = q.dragged ? [{ grapplerId: q.mover.id, grappledId: q.dragged }] : [];
+  const judged = judgeSpace({ ...q, walks: true, grapples });
   const inTheWay = judged.state === 'wall' || judged.state === 'taken';
   if (q.refused || (q.squeezes === null && inTheWay)) {
     return space([], blockSquares(q.at, side), inTheWay ? judged.blocked : []);

@@ -2870,7 +2870,10 @@ describe('LiveSession', () => {
     const ogre = (over: Partial<Combatant> = {}) =>
       combatant({ id: 'b', label: 'Ogro', col: 2, row: 2, spaceSquares: 2, ...over });
     const squeezedOgre = () =>
-      ogre({ squeezed: true, squeezedSquares: [{ col: 2, row: 2 }] as Combatant['squeezedSquares'] });
+      ogre({
+        squeezed: true,
+        squeezedSquares: [{ col: 2, row: 2 }] as Combatant['squeezedSquares'],
+      });
     const moveB = { kind: 'combatantMoved', encounterId: 'e1', combatantId: 'b', col: 7, row: 8 };
 
     for (const [name, mover, others, after] of [
