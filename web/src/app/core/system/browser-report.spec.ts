@@ -256,7 +256,7 @@ describe('the report', () => {
     });
   });
 
-  it('never sends a file name a message line made up', async () => {
+  it('drops a line of a message whose file does not have the shape of a build file', async () => {
     const line = `    at a (${location.origin}/Zorvak.js:1:2)`;
     setup().handleError(
       // The message was cut after the stack was captured, so its second line reads as a frame.

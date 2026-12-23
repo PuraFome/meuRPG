@@ -228,7 +228,7 @@ func run(logger *slog.Logger, cfg config.Config) error {
 	if taskEndpoint != nil {
 		// Cloud Tasks calls back here. The load balancer sends every path to the service,
 		// so the endpoint's own OIDC check is the only gate. No rate limit applies:
-		// ratelimit.Middleware limits only the API prefixes, not /internal/tasks/.
+		// ratelimit.Middleware does not cover /internal/tasks/.
 		srv.Handle(tasks.EndpointPrefix, taskEndpoint)
 	}
 	if err := mountWeb(ctx, logger, srv, cfg, policy); err != nil {

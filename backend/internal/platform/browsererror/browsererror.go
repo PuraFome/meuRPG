@@ -1,5 +1,6 @@
 // Package browsererror takes the errors the web app reports about itself and writes them to the log, as
-// closed values only (docs/architecture/logs.md#browser-errors). It reads no session and no cookie.
+// values of closed lists, bounded numbers and file names of the served build (docs/architecture/logs.md#browser-errors).
+// It reads no session and no cookie.
 package browsererror
 
 import (

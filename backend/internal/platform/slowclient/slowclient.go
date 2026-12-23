@@ -11,7 +11,8 @@
 //     Send until the platform closes the connection;
 //   - the read of a request body that a client can trickle: ReadBody, for the
 //     image upload, the sign-in form, the campaign package's parts and the
-//     browser errors, and Middleware, for every unary RPC (UnaryBodyTimeout).
+//     browser errors, and Middleware, for every POST with the content type of a
+//     unary Connect call (IsUnaryRPC, UnaryBodyTimeout).
 //     Only the end of the body clears its deadline;
 //   - the write of a large response on a plain route: WriteBody, for the
 //     image, thumbnail and tile downloads and the app's files.
@@ -37,8 +38,9 @@ type controllerKey struct{}
 // Middleware puts the request's http.ResponseController in its context. Connect
 // does not hand the handler the ResponseWriter, and the write deadline can only
 // be set through it, so the Interceptor finds it here.
-// It also gives the body of every unary RPC UnaryBodyTimeout to arrive
-// (ReadBody); a route that reads its body under ReadBody sets its own time.
+// It also gives the body of every POST that IsUnaryRPC tells, a delivery of
+// Cloud Tasks included, UnaryBodyTimeout to arrive (ReadBody); a route that
+// reads its body under ReadBody sets its own time.
 func Middleware(next http.Handler) http.Handler {
 	return MiddlewareWith(UnaryBodyTimeout)(next)
 }
@@ -69,8 +71,8 @@ func MiddlewareWith(unaryBody time.Duration) func(http.Handler) http.Handler {
 //
 // The deadline is what ends a client that goes on trickling after the handler
 // has answered: the server has no ReadTimeout, and when a handler returns with
-// the body unread, net/http discards what is left (up to 256 KB, or the whole
-// of a chunked body) under whatever deadline the connection still has. Cleared,
+// the body unread, net/http discards what is left (up to 256 KB, chunked or
+// not) under whatever deadline the connection still has. Cleared,
 // a trickler would hold the connection and the goroutine for as long as Cloud
 // Run lets a request live. Armed, the discard ends with the deadline.
 //
@@ -187,7 +189,8 @@ func (c *deadlineConn) Send(msg any) error {
 	return err
 }
 
-// IsUnaryRPC reports whether r is the POST of a unary Connect call. A stream's
+// IsUnaryRPC reports whether r has the method and the content type of a unary
+// Connect call; a plain route that takes JSON looks the same. A stream's
 // request (application/connect+...) is left out: its client may stay silent
 // after the one message for as long as it listens.
 func IsUnaryRPC(r *http.Request) bool {
