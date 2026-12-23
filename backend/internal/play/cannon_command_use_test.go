@@ -56,6 +56,20 @@ func TestCannonCommandUseWritesOneLineWithTheTextForItsOwner(t *testing.T) {
 	}
 }
 
+// The line of a commanded creature's action of text says what it used, and is no reminder of a spent action.
+func TestCannonCommandUseLineIsNoReminder(t *testing.T) {
+	t.Parallel()
+	c := newOrdered(t, false)
+	if _, err := c.useText(t, c.ana); err != nil {
+		t.Fatalf("UseCreatureAction: %v", err)
+	}
+	for who, u := range map[string]*user{"master": c.master, "owner": c.ana, "other player": c.caio} {
+		if lines := c.creatureLines(t, u); len(lines) != 1 || lines[0].GetReminder() {
+			t.Errorf("%s reads %v, want one line that is no reminder", who, lines)
+		}
+	}
+}
+
 // The same call again is the same action: the event is read back, one line, nothing spent twice.
 func TestCannonCommandUseIsReadBackFromItsEvent(t *testing.T) {
 	t.Parallel()
