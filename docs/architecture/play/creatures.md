@@ -261,7 +261,7 @@ The combatant keeps `acts_on_owner_bonus`, `command_range_ft` and `stays_pt` fro
   A walk that goes nowhere gives no order.
 - **Master.** On the creature's own controls (`RollAttack`, `UseCreatureAction`, `SpendMovement`, `StandUp`) a used bonus action and the distance are warnings (`BONUS_ACTION_USED`, `COMMAND_RANGE`).
   `MoveCombatant` asks the order only of a walk that pays (`paysItsWay`: the creature has no player) and refuses the master too; `forced` and a placement ask nothing.
-- **Actions of text.** `UseCreatureAction` is the owner's and the master's for an action of text of the entry alone (`Content.CreatureTextPlans`, keyed `<entry>#<slug>`): it spends the action and writes a line with the name; the owner and the master read the text.
+- **Actions of text.** `UseCreatureAction` is the owner's and the master's for an action of text of the entry alone (`Content.CreatureTextPlans`, keyed `<entry>#<slug>`): it spends the action and writes a line with the name, which the log sends with `reminder` false (the event holds the order); the owner and the master read the text.
 - **What it never has.** `mustNotBeLimited` refuses every other action (`CREATURE_ACTION_UNAVAILABLE`).
 - **Undo.** The event of each act keeps the owner's id, the owner's bonus action before and `commanded` before (`command.Told`); its undo puts back exactly those.
 - **Reads.** `Combatant.command_block` says why no order can be given now (`COMMAND_DONE` once it has acted and has no movement left); `GetTurnOptions` lists its attacks and its actions of text, off with the same reason; `GetMoveOptions` refuses its owner with it.
