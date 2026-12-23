@@ -315,7 +315,6 @@ func TestMountedCombat_WhoMayBeMounted(t *testing.T) {
 	c.mustMove(t, c.master, "Goblin 1", 5, 7)
 	_, err = c.mountAs(t, c.master, "Toren", "Goblin 1")
 	wantBlockedBy(t, "the master on a Small goblin", err, reasonMountTooSmall)
-	c.mustMove(t, c.master, "Pensantus", 7, 8)
 	c.execSQL(t, `UPDATE combatants SET size = 'large' WHERE id = $1`, c.id(t, "Pensantus"))
 	_, err = c.mountAs(t, c.master, "Toren", "Pensantus")
 	wantBlockedBy(t, "a player's character as a mount", err, reasonNotAMount)
@@ -344,7 +343,7 @@ func TestMountedCombat_AnOwnCreatureNeedsNoMark(t *testing.T) {
 		t.Fatalf("Toren on his own creature = %v, want it allowed with no mark", err)
 	}
 	c.undoLast(t)
-	c.mustMove(t, c.master, "Presa", 5, 7)
+	c.mustMove(t, c.master, "Presa", 2, 6)
 	c.passTo(t, c.get(t, c.master), "Brisa")
 	_, err := c.mountAs(t, c.bia, "Brisa", "Presa")
 	wantBlockedBy(t, "Brisa on Toren's unmarked creature", err, reasonNotAMount)
@@ -361,12 +360,13 @@ func TestMountedCombat_TheMountIsWithinFiveFeet(t *testing.T) {
 	c.fight(t)
 	c.mustMark(t, "Ogro", "controlled")
 	c.side(t, "Ogro", playv1.CombatantSide_COMBATANT_SIDE_PARTY)
+	c.mustMove(t, c.master, "Toren", 6, 6)
 	c.mustMove(t, c.master, "Ogro", 8, 7)
 	_, err := c.mountAs(t, c.caio, "Toren", "Ogro")
 	if b := wantBlockedBy(t, "a mount two squares away", err, reasonMountTooFar); len(b.GetCombatantIds()) != 1 || b.GetCombatantIds()[0] != c.id(t, "Ogro") {
 		t.Errorf("combatant_ids = %v, want the mount", b.GetCombatantIds())
 	}
-	c.mustMove(t, c.master, "Ogro", 7, 8)
+	c.mustMove(t, c.master, "Ogro", 7, 7)
 	if _, err := c.mountAs(t, c.caio, "Toren", "Ogro"); err != nil {
 		t.Fatalf("a mount on the diagonal = %v, want it allowed", err)
 	}
@@ -422,8 +422,8 @@ func TestMountedCombat_DismountLandsNextToTheMount(t *testing.T) {
 		t.Fatalf("the dismount on a free square = %v", err)
 	}
 	toren, ogro := c.rideRowOf(t, "Toren"), c.rideRowOf(t, "Ogro")
-	if toren.Col != 8 || toren.Row != 7 || toren.MountedOn != "" || toren.UsedDft != 150 || res.GetMovementLeftDft() != 150 || !toren.MoveUsed {
-		t.Errorf("Toren after the dismount = %+v (left %d), want (8,7), on foot, 150 used and the move used", toren, res.GetMovementLeftDft())
+	if toren.Col != 9 || toren.Row != 7 || toren.MountedOn != "" || toren.UsedDft != 150 || res.GetMovementLeftDft() != 150 || !toren.MoveUsed {
+		t.Errorf("Toren after the dismount = %+v (left %d), want (9,7), on foot, 150 used and the move used", toren, res.GetMovementLeftDft())
 	}
 	if ogro.Col != 7 || ogro.Row != 7 {
 		t.Errorf("the mount is on (%d,%d), want it still on (7,7)", ogro.Col, ogro.Row)
@@ -596,7 +596,7 @@ func TestMountedCombat_AnyMoveOfTheMountCarriesTheRider(t *testing.T) {
 		c.fight(t)
 		c.steed(t)
 		c.mustMount(t, c.caio, "Toren", "Ogro")
-		c.mustMove(t, c.master, "Ogro", 11, 8)
+		c.mustMove(t, c.master, "Ogro", 11, 7)
 		if toren := c.rideRowOf(t, "Toren"); toren.Col != 11 || toren.Row != 8 {
 			t.Errorf("Toren at (%d,%d), want (11,8) with the mount", toren.Col, toren.Row)
 		}
@@ -675,12 +675,12 @@ func TestMountedCombat_TurnOptionsListTheMountsAndTheLanding(t *testing.T) {
 	if len(mount.GetMounts()) != 1 || mount.GetMounts()[0].GetCombatantId() != c.id(t, "Ogro") || mount.GetMounts()[0].GetCostDft() != 150 || mount.GetMounts()[0].GetRefusal() != 0 {
 		t.Fatalf("the mounts on offer = %v, want the Ogro at 150 with no refusal", mount.GetMounts())
 	}
-	c.mustMove(t, c.master, "Ogro", 9, 7)
+	c.mustMove(t, c.master, "Toren", 5, 7)
 	mount = turn(c.caio).GetOptions().GetMount()
 	if got := mount.GetMounts()[0].GetRefusal(); got != 2 { // MOUNT_REFUSAL_TOO_FAR
 		t.Errorf("the refusal of a mount two squares away = %v, want TOO_FAR", got)
 	}
-	c.mustMove(t, c.master, "Ogro", 7, 7)
+	c.mustMove(t, c.master, "Toren", 6, 7)
 	c.mustMount(t, c.caio, "Toren", "Ogro")
 	mount = turn(c.caio).GetOptions().GetMount()
 	if mount.GetMountedOnId() != c.id(t, "Ogro") || mount.GetDismountCostDft() != 150 || mount.GetDismountRefusal() != 4 { // MOVE_USED
@@ -688,11 +688,11 @@ func TestMountedCombat_TurnOptionsListTheMountsAndTheLanding(t *testing.T) {
 	}
 	c.nextTurnOf(t, "Toren")
 	mount = turn(c.caio).GetOptions().GetMount()
-	if mount.GetDismountRefusal() != 0 || len(mount.GetLanding()) != 5 { // 8 neighbors less the walls on (7,6), (8,6) and (8,8)
-		t.Errorf("the dismount options = refusal %v and %d squares, want none and 5", mount.GetDismountRefusal(), len(mount.GetLanding()))
+	if mount.GetDismountRefusal() != 0 || len(mount.GetLanding()) != 7 { // the ring of the 2 x 2 mount less the walls on (7,6), (8,6), (9,6), (7,9) and (9,8)
+		t.Errorf("the dismount options = refusal %v and %d squares, want none and 7", mount.GetDismountRefusal(), len(mount.GetLanding()))
 	}
 	for _, sq := range mount.GetLanding() {
-		if sq.GetCol() == 8 && sq.GetRow() == 8 {
+		if sq.GetCol() == 9 && sq.GetRow() == 8 {
 			t.Errorf("the wall is a landing square")
 		}
 	}

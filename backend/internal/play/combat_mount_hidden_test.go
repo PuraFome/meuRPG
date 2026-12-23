@@ -280,8 +280,8 @@ func TestMountedCombat_ADismountReplaysByItsKey(t *testing.T) {
 	if n := c.eventsOf(t, "combatant_dismounted"); n != 1 {
 		t.Errorf("combatant_dismounted events = %d, want 1", n)
 	}
-	if got := c.rideRowOf(t, "Toren"); got.Col != 8 || got.UsedDft != 150 {
-		t.Errorf("Toren after the replay = %+v, want on (8,7) with 150 spent once", got)
+	if got := c.rideRowOf(t, "Toren"); got.Col != 9 || got.UsedDft != 150 {
+		t.Errorf("Toren after the replay = %+v, want on (9,7) with 150 spent once", got)
 	}
 }
 
@@ -301,7 +301,7 @@ func TestMountedCombat_ADismountOntoAHiddenCreatureStopsEarlyLikeAMove(t *testin
 
 	landing := func(o *rulesv1.MountOptions) bool {
 		for _, sq := range o.GetLanding() {
-			if sq.GetCol() == 8 && sq.GetRow() == 7 {
+			if sq.GetCol() == 9 && sq.GetRow() == 7 {
 				return true
 			}
 		}
