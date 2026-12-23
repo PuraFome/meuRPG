@@ -4871,6 +4871,7 @@ options as options of Toren on his turn to his player
 + .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_SHOVE].rollOption.notes[poisoned].labelPt = "Envenenado"
 + .contestState.hideOption.notes[poisoned].kind = "poisoned"
 + .contestState.hideOption.notes[poisoned].labelPt = "Envenenado"
++ .options.jumps.standUpFirst = true
 ~ .attackTargets[attack:unarmed-strike].targets[Brisa].rollMode = "ROLL_MODE_DISADVANTAGE"
 ~ .attackTargets[attack:unarmed-strike].targets[Goblin].rollMode = "ROLL_MODE_DISADVANTAGE"
 ~ .attackTargets[attack:unarmed-strike].targets[Pensantus].rollMode = "ROLL_MODE_DISADVANTAGE"

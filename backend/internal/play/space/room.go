@@ -1,3 +1,4 @@
+// Package space holds the rules of the room a creature's space takes on the grid, over plain values.
 package space
 
 import (

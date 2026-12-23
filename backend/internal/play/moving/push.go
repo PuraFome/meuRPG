@@ -1,4 +1,4 @@
-package space
+package moving
 
 import (
 	"math"
@@ -6,18 +6,18 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
-// Pushed is where a push would end. Short says something stopped it before its whole distance.
-type Pushed struct {
+// PushPlan is where a push would end. Short says something stopped it before its whole distance.
+type PushPlan struct {
 	To    grid.Square
 	Short bool
 }
 
-// Push works out the push of a creature whose stored square is from, straight away from the source along the gap
+// PlanPush works out the push of a creature whose stored square is from, straight away from the source along the gap
 // between the two spaces (Mover.Side is the side of the pushed one), by feet: the squares of the straight line
 // (Euclidean, 5 ft a square) whose distance from the start is within the feet, up to the first one where its whole
 // space cannot go. occ holds the other creatures; any of them is in the way, whatever its size or side.
-func Push(t grid.Terrain, occ grid.OccupantMap, mover grid.Mover, source grid.Space, from grid.Square, feet int) Pushed {
-	plan := Pushed{To: from}
+func PlanPush(t grid.Terrain, occ grid.OccupantMap, mover grid.Mover, source grid.Space, from grid.Square, feet int) PushPlan {
+	plan := PushPlan{To: from}
 	dc, dr := grid.Gap(source, grid.Space{At: from, Side: mover.Side})
 	for _, step := range pushLine(dc, dr, from, feet) {
 		if grid.LengthDFt(from, step.Square) > feet*10 {

@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -68,4 +69,21 @@ func BehindCover(t grid.Terrain, pos map[string]grid.Square, casterID string) fu
 		to, ok := pos[id]
 		return placed && ok && id != casterID && t.CoverBetween(from, to, nil) == grid.CoverTotal
 	}
+}
+
+// ShapeProto is the API's name of a grid shape.
+func ShapeProto(s grid.Shape) rulesv1.SpellAreaShape {
+	switch s {
+	case grid.ShapeCone:
+		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_CONE
+	case grid.ShapeCube:
+		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_CUBE
+	case grid.ShapeCylinder:
+		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_CYLINDER
+	case grid.ShapeLine:
+		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_LINE
+	case grid.ShapeSphere:
+		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_SPHERE
+	}
+	return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_UNSPECIFIED
 }

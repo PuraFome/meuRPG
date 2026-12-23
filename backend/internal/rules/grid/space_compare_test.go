@@ -45,13 +45,15 @@ func randomPaint(r *rng, t grid.Terrain, col, row int) {
 		t.Surface.Set(col, row, grid.SurfaceWater)
 	case 13, 14:
 		t.Surface.Set(col, row, grid.SurfaceClimb)
+	case 15:
+		t.ZoneAir.Set(col, row, true)
 	}
 }
 
 func randomTerrain(r *rng) grid.Terrain {
 	g := grid.Grid{Columns: 2 + r.intn(11), Rows: 2 + r.intn(9)}
 	t := grid.Terrain{
-		Grid: g, Walls: grid.NewLayer(g), Difficult: grid.NewLayer(g), ZoneDifficult: grid.NewLayer(g),
+		Grid: g, Walls: grid.NewLayer(g), Difficult: grid.NewLayer(g), ZoneDifficult: grid.NewLayer(g), ZoneAir: grid.NewLayer(g),
 		Cover: grid.NewCoverLayer(g), Doors: grid.NewDoorLayer(g), NoPass: grid.NewLayer(g), Surface: grid.NewSurfaceLayer(g),
 	}
 	for row := range g.Rows {
@@ -81,7 +83,7 @@ func randomSquares(r *rng, g grid.Grid) grid.Squares {
 func randomMover(r *rng) grid.Mover {
 	m := grid.Mover{
 		Flier: r.oneIn(5), IgnoresMapDifficult: r.oneIn(5), Swims: r.oneIn(3), Climbs: r.oneIn(3), Crawls: r.oneIn(5),
-		Size: randomSizes[r.intn(len(randomSizes))], Side: r.intn(2),
+		Size: randomSizes[r.intn(len(randomSizes))], Side: r.intn(2), ThroughLarger: r.oneIn(4),
 	}
 	if r.oneIn(3) {
 		m.Speeds = &grid.Speeds{UsedDFt: r.intn(150), FloorDFt: r.intn(600), WaterDFt: r.intn(600), ClimbDFt: r.intn(600)}

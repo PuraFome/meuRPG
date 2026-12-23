@@ -58,6 +58,14 @@ type shapeState struct {
 	HP    int32  `json:"hp"`
 }
 
+// keepAir notes where the combatant is before a change of its form.
+func (ev *actionEvent) keepAir(who playdb.Combatant) {
+	if ev.AirBefore == nil {
+		ev.AirBefore = map[string]bool{}
+	}
+	ev.AirBefore[who.ID] = who.Airborne
+}
+
 // hpStateOf is a player's character's hit points, and its form, in its vitals.
 func hpStateOf(v *playv1.CharacterVitals) hpState {
 	out := hpState{HP: v.GetHitPointsCurrent(), Temp: v.GetHitPointsTemporary()}
@@ -633,7 +641,7 @@ type actionEvent struct {
 	CostDFt     int32 `json:"cost_dft,omitempty"`
 	DistanceFt  int32 `json:"distance_ft,omitempty"`
 	DistanceDFt int32 `json:"distance_dft,omitempty"`
-	// SpentDFt is the movement a walk really spent, in tenths of a foot: the path's
+	// SpentDFt is the movement a walk, or a spend without a map, really took, in tenths of a foot: the path's
 	// cost (which already holds the extra feet of swimming, climbing and crawling) times the factor of a
 	// drag, which Dragging names; Crawling says the cost has the crawl in it.
 	// Zero when the move spent nothing (the master's free move) or was written before.
@@ -650,6 +658,8 @@ type actionEvent struct {
 	LandingDifficult bool       `json:"landing_difficult,omitempty"`
 	JumpRunning      bool       `json:"jump_running,omitempty"`
 	From             *moveState `json:"from,omitempty"`
+	// Landed says the creature was in the air and landed where it stands, with no distance.
+	Landed bool `json:"landed,omitempty"`
 	// StoppedEarly says a creature the mover did not see cut the move short.
 	StoppedEarly bool `json:"stopped_early,omitempty"`
 	// LockedDoor says a locked door stopped the move (RN-26); a replay of the move
@@ -747,6 +757,8 @@ type actionEvent struct {
 	Carried     int32       `json:"carried_damage,omitempty"`
 	ShapeSet    bool        `json:"shape_set,omitempty"`
 	ShapeBefore *shapeState `json:"shape_before,omitempty"`
+	// AirBefore says, for each combatant whose form the action changed, whether it was in the air: the undo puts it back.
+	AirBefore map[string]bool `json:"air_before,omitempty"`
 	// Stay says a started form was the same beast again (a use spent, the clock reset, nothing
 	// else changed), with the game time the clock had left, in seconds, for the undo.
 	Stay        bool     `json:"stay,omitempty"`
@@ -866,6 +878,8 @@ type actionEvent struct {
 	DraggedFrom *moveState `json:"dragged_from,omitempty"`
 	// Teleport is where a teleport spell put the caster, and where it stood: the undo puts it back.
 	Teleport *teleportEvent `json:"teleport,omitempty"`
+	// MoveUsed is, on the dismount a teleport writes, whether the rider had used its mount or dismount before the cast.
+	MoveUsed bool `json:"mount_move_used,omitempty"`
 	// Contest is what a contest or a special action says of the event: grapple, shove,
 	// escape, Hide, Help, surprise (combat_contests_core.go).
 	Contest *contestEvent `json:"contest,omitempty"`

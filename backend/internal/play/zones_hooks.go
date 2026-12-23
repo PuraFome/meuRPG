@@ -10,8 +10,8 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
-	"github.com/PuraFome/meuRPG/backend/internal/play/space"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -22,19 +22,8 @@ import (
 // write are held until the change's own event is written, so the log reads the move, then what it
 // brought.
 
-// zoneStep is a creature that changed square: where it stood (nil when it was not on the map) and
-// the squares it went through, the last being where it stands now.
-type zoneStep struct {
-	who  string
-	from *grid.Square
-	path []grid.Square
-	// travels says the creature crossed the squares to get there: a walk or a push.
-	// A jump, a teleport and a placement do not cross them.
-	travels bool
-	ride    bool        // a mount or a dismount: one step, whatever the line between the stored squares
-	space   grid.Space  // what the creature takes, moved along path; zero is one square
-	was     *grid.Space // what it took before the step, when a ride changed it; nil is space on from
-}
+// zoneStep is a creature that changed square (moving.Step).
+type zoneStep = moving.Step
 
 // currentMark is the turn that runs: the round and the first member of the group on turn.
 func currentMark(c *combatTx) string {
@@ -57,12 +46,9 @@ func (s *Service) zonesAfterSteps(ctx context.Context, c *combatTx, steps ...zon
 		return err
 	}
 	for _, st := range withRiders(cs, steps) {
-		who, _ := combatantByID(cs, st.who) // one that is gone reads as one square
-		st.space = spreadOf(cs, who, true)
-		if st.was == nil {
-			st.was = st.space.Before(st.from)
-		}
-		if err := s.followCaster(ctx, c, zs, st.who, mark, c.enc.Round, followMoved); err != nil {
+		who, _ := combatantByID(cs, st.Who) // one that is gone reads as one square
+		st.Space = spreadOf(cs, who, true)
+		if err := s.followCaster(ctx, c, zs, st.Who, mark, c.enc.Round, followMoved); err != nil {
 			return err
 		}
 		for _, z := range zs {
@@ -79,27 +65,31 @@ func (s *Service) zonesAfterSteps(ctx context.Context, c *combatTx, steps ...zon
 func withRiders(cs []playdb.Combatant, steps []zoneStep) []zoneStep {
 	out := slices.Clone(steps)
 	for _, st := range steps {
-		rider := riderOf(cs, st.who)
-		if rider == nil || slices.ContainsFunc(steps, func(o zoneStep) bool { return o.who == rider.ID }) {
+		rider := riderOf(cs, st.Who)
+		if rider == nil || slices.ContainsFunc(steps, func(o zoneStep) bool { return o.Who == rider.ID }) {
 			continue
 		}
 		along := st
-		along.who = rider.ID
+		along.Who = rider.ID
 		out = append(out, along)
 	}
 	return out
 }
 
 // zoneAfterStep catches the creature that stepped when the step brought it into the zone.
-// Spike Growth hurts it for the squares it crossed instead.
+// Spike Growth hurts it for the squares it crossed instead. A creature that comes down enters an area that lies on the
+// ground where it lands (moving.Step.Lands); an area that fills the air held it already.
 func (s *Service) zoneAfterStep(ctx context.Context, c *combatTx, z *zone, st zoneStep, mark string) error {
+	if !z.def.onGround() {
+		st.Lands = nil
+	}
 	if z.def.kind == zoneSpikes {
 		return s.spikeCatch(ctx, c, z, st)
 	}
-	if !st.space.EntersAfter(st.was, st.path, z.has) {
+	if !st.Enters(z.has) {
 		return nil
 	}
-	return s.catchByID(ctx, c, zoneCatch{z: z, why: zoneWhyEnter, mark: mark, round: c.enc.Round}, st.who)
+	return s.catchByID(ctx, c, zoneCatch{z: z, why: zoneWhyEnter, mark: mark, round: c.enc.Round}, st.Who)
 }
 
 // catchByID catches the creature with the id, as it stands now.
@@ -199,9 +189,9 @@ func (s *Service) relayZones(ctx context.Context, c *combatTx, before playdb.Com
 	return nil
 }
 
-// reshape gives a combatant the numbers of its body and lays its zones again.
+// reshape gives a combatant the numbers of the form it took or left and lays its zones again.
 func (s *Service) reshape(ctx context.Context, c *combatTx, who playdb.Combatant, body link.Character, why follow) error {
-	if err := applyBody(ctx, c, who, body); err != nil {
+	if err := applyBody(ctx, c, who, body, true); err != nil {
 		return err
 	}
 	return s.relayZones(ctx, c, who, why)
@@ -356,7 +346,7 @@ func (s *Service) drift(ctx context.Context, c *combatTx, z *zone, cs []playdb.C
 	if !ok || !placed(owner) {
 		return nil
 	}
-	to := space.Push(terrain, grid.OccupantMap{}, grid.Mover{Flier: true}, grid.Space{At: squareOfCombatant(owner)}, z.origin(), driftFt).To
+	to := moving.PlanPush(terrain, grid.OccupantMap{}, grid.Mover{Flier: true}, grid.Space{At: squareOfCombatant(owner)}, z.origin(), driftFt).To
 	if to == z.origin() {
 		return nil
 	}
@@ -402,16 +392,25 @@ func ownerHidden(cs []playdb.Combatant, z *zone) bool {
 	return !ok || o.Hidden
 }
 
-// zonesAfterMove looks at the zones for what a move put on a new square: the mover, and the creature it
-// dragged along.
+// zonesAfterMove looks at the zones for what a move put on a new square, or down on the ground: the mover, and the
+// creature it dragged along.
 func (s *Service) zonesAfterMove(ctx context.Context, a *moveAttempt) error {
-	if !a.squareChanged {
+	comesDown := a.wasAir && !a.target.Airborne
+	if !a.squareChanged && !comesDown {
 		return nil
 	}
 	from := squareOfState(a.made.From)
-	steps := []zoneStep{{who: a.target.ID, from: from, path: grid.PathSquares(from, a.to, a.req.walking()), travels: a.req.walking()}}
+	steps := []zoneStep{{Who: a.target.ID, From: from, Path: moving.PathOf(from, a.to, a.req.walking()), Travels: a.req.walking()}}
+	if comesDown {
+		// A walk or a jump comes down where it starts; a forced move or a placement, where it puts the creature.
+		at := a.to
+		if from != nil && (a.req.walking() || a.req.jump != playv1.JumpKind_JUMP_KIND_UNSPECIFIED) {
+			at = *from
+		}
+		steps[0].Lands = &at
+	}
 	if a.draggedMoved != nil {
-		steps = append(steps, zoneStep{who: a.draggedMoved.ID, from: a.draggedFrom, path: []grid.Square{squareOfCombatant(*a.draggedMoved)}, travels: a.req.walking()})
+		steps = append(steps, zoneStep{Who: a.draggedMoved.ID, From: a.draggedFrom, Path: []grid.Square{squareOfCombatant(*a.draggedMoved)}, Travels: a.req.walking()})
 	}
 	return s.zonesAfterSteps(ctx, a.c, steps...)
 }

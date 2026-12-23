@@ -1,4 +1,4 @@
-package space
+package moving
 
 import (
 	"slices"
@@ -6,9 +6,9 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
-// Landing are the stored squares a rider may get off onto, next to the mount's whole space: the whole space of the
+// LandingSquares are the stored squares a rider may get off onto, next to the mount's whole space: the whole space of the
 // rider stands there with nobody in it, and the rider can step to it from the nearest square of the mount.
-func Landing(t grid.Terrain, mount grid.Space, occ grid.OccupantMap, rider grid.Mover) []grid.Square {
+func LandingSquares(t grid.Terrain, mount grid.Space, occ grid.OccupantMap, rider grid.Mover) []grid.Square {
 	side := rider.Size.Side()
 	return slices.DeleteFunc(freeAround(t, mount, occ, side, 1), func(sq grid.Square) bool {
 		from := mount.Nearest(sq)
@@ -56,4 +56,20 @@ func NearerLanding(mount grid.Space, rider grid.Size) func(a, b grid.Square) int
 		}
 		return a.Col - b.Col
 	}
+}
+
+// mountSearchReach is how far, in squares, a rider with no free square next to the mount looks for the nearest one.
+const mountSearchReach = 10
+
+// ThrownSquare is the square a rider thrown off a mount lands on: the nearest free one next to the mount's space, in the
+// order of gap, then row, then column. With none it is the nearest free square, and noRoom says so.
+func ThrownSquare(t grid.Terrain, occ grid.OccupantMap, mount grid.Space, rider grid.Mover) (to grid.Square, noRoom bool) {
+	nearer := NearerLanding(mount, rider.Size)
+	if near := LandingSquares(t, mount, occ, rider); len(near) > 0 {
+		return slices.MinFunc(near, nearer), false
+	}
+	if far := LandingFar(t, mount, occ, rider, mountSearchReach); len(far) > 0 {
+		return slices.MinFunc(far, nearer), true
+	}
+	return mount.At, true
 }

@@ -425,17 +425,21 @@ func keepCastEffects(made *actionEvent, key string, rows []playdb.CombatantState
 	}
 }
 
+// carrierOf is the mount a rider goes on, or the creature itself: the one that touches the ground or not.
+func carrierOf(cs []playdb.Combatant, who playdb.Combatant) playdb.Combatant {
+	if who.MountedOnID != nil {
+		if mount, ok := combatantByID(cs, *who.MountedOnID); ok {
+			return mount
+		}
+	}
+	return who
+}
+
 // spikeCatch hurts a creature for each step on which it had a square in a Spike Growth.
 // Nobody is spared, and the same creature is hurt again on every move.
-// A flier is not: it moves over the ground, as difficult terrain costs it nothing.
+// A flier is not: it moves over the ground, as the ground's difficult terrain costs it nothing.
 func (s *Service) spikeCatch(ctx context.Context, c *combatTx, z *zone, st zoneStep) error {
-	n := 0 // the steps on which it had a square in the zone
-	switch {
-	case st.ride && st.space.MoveTo(st.path[len(st.path)-1]).Any(z.has):
-		n = 1
-	case st.travels:
-		n = st.space.Crossed(st.from, st.path, z.has)
-	}
+	n := st.SquaresIn(z.has)
 	if n == 0 {
 		return nil
 	}
@@ -443,9 +447,9 @@ func (s *Service) spikeCatch(ctx context.Context, c *combatTx, z *zone, st zoneS
 	if err != nil {
 		return err
 	}
-	who, ok := combatantByID(cs, st.who)
+	who, ok := combatantByID(cs, st.Who)
 	owner, okOwner := combatantByID(cs, z.row.OwnerID)
-	if !ok || !okOwner || !placed(who) || who.Defeated || moverOf(who).Flier {
+	if !ok || !okOwner || !placed(who) || who.Defeated || moverOf(carrierOf(cs, who)).Flier {
 		return nil
 	}
 	return s.catchWithoutSave(ctx, c, zoneCatch{z: z, who: who, why: zoneWhyMove, round: c.enc.Round, times: n}, owner)

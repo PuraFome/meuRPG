@@ -513,3 +513,22 @@ func TestRN20_ALegendaryMoveLeavesNoTraceForPlayers(t *testing.T) {
 		t.Errorf("the master reads %v for the vampire, want 2 left", l)
 	}
 }
+
+// A legendary move with no way said leaves the creature in the air or on the ground as it was.
+func TestALegendaryMoveWithNoWayStaysAsItStands(t *testing.T) {
+	t.Parallel()
+	for name, air := range map[string]bool{"in the air": true, "on the ground": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, e, vamp := vampireFight(t)
+			e = a.passTo(t, e, "Toren")
+			a.execSQL(t, `UPDATE combatants SET speed_fly_ft = 60, airborne = $2 WHERE id = $1`, a.id(t, vamp), air)
+			if _, err := a.legendaryMove(t, a.master, e, vamp, "move", 10, 8); err != nil {
+				t.Fatalf("legendary move: %v", err)
+			}
+			if got := byLabel(t, a.get(t, a.master), vamp).GetAirborne(); got != air {
+				t.Errorf("airborne = %v, want %v", got, air)
+			}
+		})
+	}
+}

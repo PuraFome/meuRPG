@@ -59,15 +59,6 @@ func (s Space) Crossed(from *Square, path []Square, in func(Square) bool) int {
 	return n
 }
 
-// PathSquares are the squares a creature goes through to to: the straight line from from for a walk, only the end for
-// anything else (a jump, a push or a forced move put it there) and for a creature that was not on the map.
-func PathSquares(from *Square, to Square, walk bool) []Square {
-	if !walk || from == nil {
-		return []Square{to}
-	}
-	return LineSquares(*from, to)
-}
-
 // LineSquares are the squares of the steps of Line.
 func LineSquares(from, to Square) []Square {
 	steps := Line(from, to)

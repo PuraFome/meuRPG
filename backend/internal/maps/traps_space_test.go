@@ -6,6 +6,7 @@ import (
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/maps/link"
 	"github.com/PuraFome/meuRPG/backend/internal/maps/mapsdb"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -17,7 +18,7 @@ func TestSpaceATrapIsNoticedFromAFarSquare(t *testing.T) {
 	x, y := g.CenterOf(grid.Square{Col: 8, Row: 6})
 	ts := &trapScene{
 		g:       g,
-		points:  []mapsdb.MapPoint{{ID: "pit", Kind: kindToDB[mapsv1.MapPointKind_MAP_POINT_KIND_TRAP], TrapState: &armedState, XBp: int32(x), YBp: int32(y)}}, //nolint:gosec // small
+		points:  []mapsdb.MapPoint{{ID: "pit", Kind: kindToDB[mapsv1.MapPointKind_MAP_POINT_KIND_TRAP], TrapState: &armedState, XBp: conv.Int32(x), YBp: conv.Int32(y)}},
 		specs:   map[string]*mapsv1.TrapSpec{"pit": {NoticeDc: 10}},
 		members: map[string]link.PartyMember{"toren": {UserID: "u", PassivePerception: 12}},
 	}

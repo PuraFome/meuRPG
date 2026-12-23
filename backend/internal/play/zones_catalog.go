@@ -121,8 +121,9 @@ type zoneDef struct {
 	// restrainKey is the effect a failed save puts on the creature of a restraining zone.
 	restrainKey string
 	// slows says a creature the zone catches moves at half speed for the turn (Spirit Guardians), and
-	// difficult says the squares are difficult terrain (Web, Grease, Entangle).
-	slows, difficult bool
+	// difficult says the squares are difficult terrain (Web, Grease, Entangle); fillsAir that the area fills its volume
+	// (Web), so a flier pays it too.
+	slows, difficult, fillsAir bool
 	// corners says the area spreads around corners: it is the part of the shape the origin reaches.
 	corners bool
 	// keepsCastHits says the cast still hits the creatures inside the area when the spell is cast (the
@@ -204,7 +205,7 @@ var zoneDefs = map[string]zoneDef{
 		placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_DRIFTS,
 	},
 	"spell:web": {
-		kind: zoneRestrain, onEnter: true, onStart: true, shape: grid.ShapeCube, sizeFt: webFt, save: "dex", keepsCastHits: true, difficult: true,
+		kind: zoneRestrain, onEnter: true, onStart: true, shape: grid.ShapeCube, sizeFt: webFt, save: "dex", keepsCastHits: true, difficult: true, fillsAir: true,
 		restrainKey: webRestrainedKey,
 		placement:   playv1.AreaPlacement_AREA_PLACEMENT_POINT, movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},
@@ -289,6 +290,10 @@ func defOfStored(raw []byte) (zoneDef, bool) {
 
 // burns says the zone deals the damage of its spell to a creature it catches, half of it on a passed save.
 func (d zoneDef) burns() bool { return d.kind == zoneDamage || d.kind == zoneWall }
+
+// onGround says the area's difficult terrain lies on the ground: a creature in the air is spared that terrain and Spike
+// Growth's damage; its saves are as for any creature.
+func (d zoneDef) onGround() bool { return d.difficult && !d.fillsAir }
 
 // area is the zone's shape and size for the geometry of the map.
 func (d zoneDef) area() grid.Area { return grid.Area{Shape: d.shape, SizeFt: d.sizeFt} }

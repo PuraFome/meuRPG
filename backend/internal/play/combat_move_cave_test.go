@@ -122,6 +122,7 @@ func flying(label string, ft int) func(t *testing.T, c *cave) {
 	return func(t *testing.T, c *cave) {
 		t.Helper()
 		c.execSQL(t, `UPDATE combatants SET speed_fly_ft = $2 WHERE id = $1`, c.id(t, label), ft)
+		c.airborneFromSpeeds(t, label)
 	}
 }
 
@@ -152,9 +153,9 @@ func marked(label string, cover playv1.CoverDegree) func(t *testing.T, c *cave) 
 func TestMoveCombatantFrozen_OnFoot(t *testing.T) {
 	t.Parallel()
 	runCaveMoves(t, []caveMove{
-		{name: "three squares", col: 9, row: 7, want: moveWant{col: 9, row: 7, usedDft: 150, lastDft: 150, event: `{"col": 9, "combatant_id": "<Toren>", "cost_dft": 150, "cost_ft": 15, "distance_dft": 150, "distance_ft": 15, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 150}`}},
-		{name: "to the limit of the speed", col: 12, row: 7, want: moveWant{col: 12, row: 7, usedDft: 300, lastDft: 300, event: `{"col": 12, "combatant_id": "<Toren>", "cost_dft": 300, "cost_ft": 30, "distance_dft": 300, "distance_ft": 30, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 300}`}},
-		{name: "a diagonal of three squares costs the exact line, rounded down", col: 9, row: 10, want: moveWant{col: 9, row: 10, usedDft: 212, lastDft: 212, event: `{"col": 9, "combatant_id": "<Toren>", "cost_dft": 212, "cost_ft": 21, "distance_dft": 212, "distance_ft": 21, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 10, "spent_dft": 212}`}},
+		{name: "three squares", col: 9, row: 7, want: moveWant{col: 9, row: 7, usedDft: 150, lastDft: 150, event: `{"col": 9, "combatant_id": "<Toren>", "cost_dft": 150, "cost_ft": 15, "distance_dft": 150, "distance_ft": 15, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 150}`}},
+		{name: "to the limit of the speed", col: 12, row: 7, want: moveWant{col: 12, row: 7, usedDft: 300, lastDft: 300, event: `{"col": 12, "combatant_id": "<Toren>", "cost_dft": 300, "cost_ft": 30, "distance_dft": 300, "distance_ft": 30, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 300}`}},
+		{name: "a diagonal of three squares costs the exact line, rounded down", col: 9, row: 10, want: moveWant{col: 9, row: 10, usedDft: 212, lastDft: 212, event: `{"col": 9, "combatant_id": "<Toren>", "cost_dft": 212, "cost_ft": 21, "distance_dft": 212, "distance_ft": 21, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 10, "spent_dft": 212}`}},
 		// A move to the square the mover stands on travels nothing, so
 		// it is refused like the jump to the same square rather than written as a step that spends
 		// nothing and leaves an undo entry that undoes nothing. The master's moves stay free of it:
@@ -162,11 +163,11 @@ func TestMoveCombatantFrozen_OnFoot(t *testing.T) {
 		{name: "to where it stands", col: 6, row: 7, refused: new(refuse(connect.CodeInvalidArgument, "a move needs another square"))},
 		{
 			name: "through rubble", setup: standAt(map[string][2]int32{"Toren": {3, 9}}), col: 6, row: 9,
-			want: moveWant{col: 6, row: 9, usedDft: 250, lastDft: 150, event: `{"col": 6, "combatant_id": "<Toren>", "cost_dft": 250, "cost_ft": 25, "distance_dft": 150, "distance_ft": 15, "from": {"col": 3, "cover": "none", "placed": true, "row": 9}, "on_turn": true, "round": 1, "row": 9, "spent_dft": 250}`},
+			want: moveWant{col: 6, row: 9, usedDft: 250, lastDft: 150, event: `{"col": 6, "combatant_id": "<Toren>", "cost_dft": 250, "cost_ft": 25, "distance_dft": 150, "distance_ft": 15, "from": {"airborne": false, "col": 3, "cover": "none", "placed": true, "row": 9}, "on_turn": true, "round": 1, "row": 9, "spent_dft": 250}`},
 		},
 		{
 			name: "ending in rubble", setup: standAt(map[string][2]int32{"Toren": {3, 9}}), col: 5, row: 9,
-			want: moveWant{col: 5, row: 9, usedDft: 200, lastDft: 100, event: `{"col": 5, "combatant_id": "<Toren>", "cost_dft": 200, "cost_ft": 20, "distance_dft": 100, "distance_ft": 10, "from": {"col": 3, "cover": "none", "placed": true, "row": 9}, "on_turn": true, "round": 1, "row": 9, "spent_dft": 200}`},
+			want: moveWant{col: 5, row: 9, usedDft: 200, lastDft: 100, event: `{"col": 5, "combatant_id": "<Toren>", "cost_dft": 200, "cost_ft": 20, "distance_dft": 100, "distance_ft": 10, "from": {"airborne": false, "col": 3, "cover": "none", "placed": true, "row": 9}, "on_turn": true, "round": 1, "row": 9, "spent_dft": 200}`},
 		},
 		{name: "one square too far", col: 13, row: 7, refused: new(blockedBy("TOO_FAR", "that is beyond your movement", `"missingFt":5`, `"missingDft":50`))},
 		{name: "into a wall", col: 6, row: 5, refused: new(blockedBy("MOVE_BLOCKED", "a wall, a column or a squeeze is in the way"))},
@@ -190,11 +191,11 @@ func TestMoveCombatantFrozen_AnUnseenCreatureInTheWay(t *testing.T) {
 	runCaveMoves(t, []caveMove{
 		{
 			name: "on the line", setup: hiddenAt(8, 7), col: 10, row: 7,
-			want: moveWant{col: 7, row: 7, usedDft: 50, lastDft: 50, stopped: true, event: `{"col": 7, "combatant_id": "<Toren>", "cost_dft": 50, "cost_ft": 5, "distance_dft": 50, "distance_ft": 5, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 50, "stopped_early": true}`},
+			want: moveWant{col: 7, row: 7, usedDft: 50, lastDft: 50, stopped: true, event: `{"col": 7, "combatant_id": "<Toren>", "cost_dft": 50, "cost_ft": 5, "distance_dft": 50, "distance_ft": 5, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 50, "stopped_early": true}`},
 		},
 		{
 			name: "on the destination", setup: hiddenAt(8, 7), col: 8, row: 7,
-			want: moveWant{col: 7, row: 7, usedDft: 50, lastDft: 50, stopped: true, event: `{"col": 7, "combatant_id": "<Toren>", "cost_dft": 50, "cost_ft": 5, "distance_dft": 50, "distance_ft": 5, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 50, "stopped_early": true}`},
+			want: moveWant{col: 7, row: 7, usedDft: 50, lastDft: 50, stopped: true, event: `{"col": 7, "combatant_id": "<Toren>", "cost_dft": 50, "cost_ft": 5, "distance_dft": 50, "distance_ft": 5, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 50, "stopped_early": true}`},
 		},
 		{
 			// A jump that a creature the player cannot see holds at the
@@ -202,7 +203,7 @@ func TestMoveCombatantFrozen_AnUnseenCreatureInTheWay(t *testing.T) {
 			// so nothing is spent and the running start stands. It is still written as a long jump of
 			// distance 0 so the answer says it was cut short.
 			name: "holding the landing of a long jump", setup: hiddenAt(7, 7), col: 7, row: 7, edit: []func(*playv1.MoveCombatantRequest){jumpTo(playv1.JumpKind_JUMP_KIND_LONG)},
-			want: moveWant{col: 6, row: 7, usedDft: 0, lastDft: 0, stopped: true, event: `{"col": 6, "combatant_id": "<Toren>", "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "jump": "long", "on_turn": true, "round": 1, "row": 7, "stopped_early": true}`},
+			want: moveWant{col: 6, row: 7, usedDft: 0, lastDft: 0, stopped: true, event: `{"col": 6, "combatant_id": "<Toren>", "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "jump": "long", "on_turn": true, "round": 1, "row": 7, "stopped_early": true}`},
 		},
 	})
 }
@@ -224,11 +225,11 @@ func TestMoveCombatantFrozen_Jumps(t *testing.T) {
 		{name: "a long jump standing, too far", setup: onRow9, col: 5, row: 9, edit: []func(*playv1.MoveCombatantRequest){long}, refused: tooFar(20, 80, false)},
 		{
 			name: "a long jump with a running start into rubble", setup: runUp, col: 5, row: 9, edit: []func(*playv1.MoveCombatantRequest){long},
-			want: moveWant{col: 5, row: 9, usedDft: 200, lastDft: 0, event: `{"col": 5, "combatant_id": "<Toren>", "cost_dft": 100, "cost_ft": 10, "distance_dft": 100, "distance_ft": 10, "from": {"col": 3, "cover": "none", "last_dft": 100, "placed": true, "row": 9, "used_dft": 100}, "jump": "long", "jump_running": true, "landing_difficult": true, "on_turn": true, "round": 1, "row": 9}`},
+			want: moveWant{col: 5, row: 9, usedDft: 200, lastDft: 0, event: `{"col": 5, "combatant_id": "<Toren>", "cost_dft": 100, "cost_ft": 10, "distance_dft": 100, "distance_ft": 10, "from": {"airborne": false, "col": 3, "cover": "none", "last_dft": 100, "placed": true, "row": 9, "used_dft": 100}, "jump": "long", "jump_running": true, "landing_difficult": true, "on_turn": true, "round": 1, "row": 9}`},
 		},
 		{
 			name: "a long jump standing, one square", setup: onRow9, col: 2, row: 9, edit: []func(*playv1.MoveCombatantRequest){long},
-			want: moveWant{col: 2, row: 9, usedDft: 50, lastDft: 0, event: `{"col": 2, "combatant_id": "<Toren>", "cost_dft": 50, "cost_ft": 5, "distance_dft": 50, "distance_ft": 5, "from": {"col": 3, "cover": "none", "placed": true, "row": 9}, "jump": "long", "on_turn": true, "round": 1, "row": 9}`},
+			want: moveWant{col: 2, row: 9, usedDft: 50, lastDft: 0, event: `{"col": 2, "combatant_id": "<Toren>", "cost_dft": 50, "cost_ft": 5, "distance_dft": 50, "distance_ft": 5, "from": {"airborne": false, "col": 3, "cover": "none", "placed": true, "row": 9}, "jump": "long", "on_turn": true, "round": 1, "row": 9}`},
 		},
 		{name: "a long jump to the same square", col: 6, row: 7, edit: []func(*playv1.MoveCombatantRequest){long}, refused: new(refuse(connect.CodeInvalidArgument, "a jump needs another square"))},
 		{
@@ -245,7 +246,7 @@ func TestMoveCombatantFrozen_Jumps(t *testing.T) {
 		},
 		{
 			name: "a high jump standing", col: 6, row: 7, edit: []func(*playv1.MoveCombatantRequest){high(30)},
-			want: moveWant{col: 6, row: 7, usedDft: 30, lastDft: 0, event: `{"col": 6, "combatant_id": "<Toren>", "cost_dft": 30, "cost_ft": 3, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "height_dft": 30, "jump": "high", "on_turn": true, "round": 1, "row": 7}`},
+			want: moveWant{col: 6, row: 7, usedDft: 30, lastDft: 0, event: `{"col": 6, "combatant_id": "<Toren>", "cost_dft": 30, "cost_ft": 3, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "height_dft": 30, "jump": "high", "on_turn": true, "round": 1, "row": 7}`},
 		},
 		{name: "a high jump standing, too high", col: 6, row: 7, edit: []func(*playv1.MoveCombatantRequest){high(31)}, refused: tooFar(1, 30, false)},
 		{name: "a high jump with a running start, too high", setup: walks(8, 7), col: 8, row: 7, edit: []func(*playv1.MoveCombatantRequest){high(61)}, refused: tooFar(1, 60, true)},
@@ -273,29 +274,29 @@ func TestMoveCombatantFrozen_TheMaster(t *testing.T) {
 	runCaveMoves(t, []caveMove{
 		{
 			name: "an NPC off its turn", as: "master", label: "Goblin 1", col: 17, row: 5,
-			want: moveWant{col: 17, row: 5, usedDft: 0, lastDft: 0, event: `{"col": 17, "combatant_id": "<Goblin 1>", "distance_dft": 50, "distance_ft": 5, "from": {"col": 18, "cover": "none", "placed": true, "row": 5}, "round": 1, "row": 5}`},
+			want: moveWant{col: 17, row: 5, usedDft: 0, lastDft: 0, event: `{"col": 17, "combatant_id": "<Goblin 1>", "distance_dft": 50, "distance_ft": 5, "from": {"airborne": false, "col": 18, "cover": "none", "placed": true, "row": 5}, "round": 1, "row": 5}`},
 		},
 		{
 			name: "a player on turn, forced, far away", as: "master", col: 14, row: 7, edit: []func(*playv1.MoveCombatantRequest){asForced},
-			want: moveWant{col: 14, row: 7, usedDft: 0, lastDft: 0, event: `{"col": 14, "combatant_id": "<Toren>", "distance_dft": 400, "distance_ft": 40, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7}`},
+			want: moveWant{col: 14, row: 7, usedDft: 0, lastDft: 0, event: `{"col": 14, "combatant_id": "<Toren>", "distance_dft": 400, "distance_ft": 40, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7}`},
 		},
 		{name: "into a wall", as: "master", label: "Goblin 1", col: 0, row: 0, refused: new(blockedBy("WALL_ON_SQUARE", "that square is a wall"))},
 		{name: "into a wall, forced", as: "master", label: "Goblin 1", col: 0, row: 0, edit: []func(*playv1.MoveCombatantRequest){asForced}, refused: new(blockedBy("WALL_ON_SQUARE", "that square is a wall"))},
 		{
 			name: "a long jump beyond the limits", as: "master", col: 16, row: 7, edit: []func(*playv1.MoveCombatantRequest){long},
-			want: moveWant{col: 16, row: 7, usedDft: 0, lastDft: 0, event: `{"col": 16, "combatant_id": "<Toren>", "distance_dft": 500, "distance_ft": 50, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "jump": "long", "on_turn": true, "round": 1, "row": 7}`},
+			want: moveWant{col: 16, row: 7, usedDft: 0, lastDft: 0, event: `{"col": 16, "combatant_id": "<Toren>", "distance_dft": 500, "distance_ft": 50, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "jump": "long", "on_turn": true, "round": 1, "row": 7}`},
 		},
 		{
 			name: "a high jump beyond the limits", as: "master", col: 6, row: 7, edit: []func(*playv1.MoveCombatantRequest){highJump(100)},
-			want: moveWant{col: 6, row: 7, usedDft: 0, lastDft: 0, event: `{"col": 6, "combatant_id": "<Toren>", "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "height_dft": 100, "jump": "high", "on_turn": true, "round": 1, "row": 7}`},
+			want: moveWant{col: 6, row: 7, usedDft: 0, lastDft: 0, event: `{"col": 6, "combatant_id": "<Toren>", "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "height_dft": 100, "jump": "high", "on_turn": true, "round": 1, "row": 7}`},
 		},
 		{
 			name: "an NPC put on the map by a move", setup: unplaced("Goblin 1"), as: "master", label: "Goblin 1", col: 17, row: 5,
-			want: moveWant{col: 17, row: 5, usedDft: 0, lastDft: 0, event: `{"col": 17, "combatant_id": "<Goblin 1>", "from": {"cover": "none"}, "round": 1, "row": 5}`},
+			want: moveWant{col: 17, row: 5, usedDft: 0, lastDft: 0, event: `{"col": 17, "combatant_id": "<Goblin 1>", "from": {"airborne": false, "cover": "none"}, "round": 1, "row": 5}`},
 		},
 		{
 			name: "a placement", setup: unplaced("Goblin 1"), as: "master", label: "Goblin 1", col: 0, row: 0, edit: []func(*playv1.MoveCombatantRequest){asPlaced},
-			want: moveWant{col: 12, row: 8, usedDft: 0, lastDft: 0, event: `{"col": 12, "combatant_id": "<Goblin 1>", "from": {"cover": "none"}, "round": 1, "row": 8}`},
+			want: moveWant{col: 12, row: 8, usedDft: 0, lastDft: 0, event: `{"col": 12, "combatant_id": "<Goblin 1>", "from": {"airborne": false, "cover": "none"}, "round": 1, "row": 8}`},
 		},
 		{name: "a placement of a combatant already placed", as: "master", label: "Goblin 1", edit: []func(*playv1.MoveCombatantRequest){asPlaced}, refused: new(refuse(connect.CodeInvalidArgument, "the combatant is already on the map"))},
 		{name: "a placement that is a jump", as: "master", label: "Goblin 1", edit: []func(*playv1.MoveCombatantRequest){asPlaced, long}, refused: new(refuse(connect.CodeInvalidArgument, "a placement is not a jump"))},
@@ -338,33 +339,33 @@ func TestMoveCombatantFrozen_Provoking(t *testing.T) {
 	runCaveMoves(t, []caveMove{
 		{
 			name: "a player leaving an enemy's reach", setup: goblinNextToToren, col: 4, row: 6,
-			want: moveWant{col: 4, row: 6, usedDft: 112, lastDft: 112, offered: true, event: `{"col": 4, "combatant_id": "<Toren>", "cost_dft": 112, "cost_ft": 11, "distance_dft": 112, "distance_ft": 11, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "move_id": "<offers>", "on_turn": true, "round": 1, "row": 6, "spent_dft": 112}`},
+			want: moveWant{col: 4, row: 6, usedDft: 112, lastDft: 112, offered: true, event: `{"col": 4, "combatant_id": "<Toren>", "cost_dft": 112, "cost_ft": 11, "distance_dft": 112, "distance_ft": 11, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "move_id": "<offers>", "on_turn": true, "round": 1, "row": 6, "spent_dft": 112}`},
 		},
 		{
 			name: "a player leaving it after Disengage", setup: then(goblinNextToToren, disengaging), col: 4, row: 6,
-			want: moveWant{col: 4, row: 6, usedDft: 112, lastDft: 112, event: `{"col": 4, "combatant_id": "<Toren>", "cost_dft": 112, "cost_ft": 11, "distance_dft": 112, "distance_ft": 11, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 6, "spent_dft": 112}`},
+			want: moveWant{col: 4, row: 6, usedDft: 112, lastDft: 112, event: `{"col": 4, "combatant_id": "<Toren>", "cost_dft": 112, "cost_ft": 11, "distance_dft": 112, "distance_ft": 11, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 6, "spent_dft": 112}`},
 		},
 		{
 			name: "the master moving a player on turn out of the reach", setup: goblinNextToToren, as: "master", col: 4, row: 6,
-			want: moveWant{col: 4, row: 6, usedDft: 0, lastDft: 0, offered: true, event: `{"col": 4, "combatant_id": "<Toren>", "distance_dft": 112, "distance_ft": 11, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "move_id": "<offers>", "on_turn": true, "round": 1, "row": 6}`},
+			want: moveWant{col: 4, row: 6, usedDft: 0, lastDft: 0, offered: true, event: `{"col": 4, "combatant_id": "<Toren>", "distance_dft": 112, "distance_ft": 11, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "move_id": "<offers>", "on_turn": true, "round": 1, "row": 6}`},
 		},
 		{
 			name: "the master, forced", setup: goblinNextToToren, as: "master", col: 4, row: 6, edit: []func(*playv1.MoveCombatantRequest){asForced},
-			want: moveWant{col: 4, row: 6, usedDft: 0, lastDft: 0, event: `{"col": 4, "combatant_id": "<Toren>", "distance_dft": 112, "distance_ft": 11, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 6}`},
+			want: moveWant{col: 4, row: 6, usedDft: 0, lastDft: 0, event: `{"col": 4, "combatant_id": "<Toren>", "distance_dft": 112, "distance_ft": 11, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 6}`},
 		},
 		{
 			name: "moving inside the reach", setup: goblinNextToToren, col: 7, row: 7,
-			want: moveWant{col: 7, row: 7, usedDft: 50, lastDft: 50, event: `{"col": 7, "combatant_id": "<Toren>", "cost_dft": 50, "cost_ft": 5, "distance_dft": 50, "distance_ft": 5, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 50}`},
+			want: moveWant{col: 7, row: 7, usedDft: 50, lastDft: 50, event: `{"col": 7, "combatant_id": "<Toren>", "cost_dft": 50, "cost_ft": 5, "distance_dft": 50, "distance_ft": 5, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 50}`},
 		},
 		{
 			name: "a move clears the master's cover mark", setup: marked("Toren", playv1.CoverDegree_COVER_DEGREE_HALF), col: 7, row: 7,
-			want: moveWant{col: 7, row: 7, usedDft: 50, lastDft: 50, cover: "none", event: `{"col": 7, "combatant_id": "<Toren>", "cost_dft": 50, "cost_ft": 5, "distance_dft": 50, "distance_ft": 5, "from": {"col": 6, "cover": "half", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 50}`},
+			want: moveWant{col: 7, row: 7, usedDft: 50, lastDft: 50, cover: "none", event: `{"col": 7, "combatant_id": "<Toren>", "cost_dft": 50, "cost_ft": 5, "distance_dft": 50, "distance_ft": 5, "from": {"airborne": false, "col": 6, "cover": "half", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 50}`},
 		},
 		{
 			// The mark of a creature the players do not see clears too; only the master is told.
 			name: "a hidden creature's cover mark clears", setup: then(hiding("Goblin 1"), marked("Goblin 1", playv1.CoverDegree_COVER_DEGREE_HALF)),
 			as: "master", label: "Goblin 1", col: 17, row: 5,
-			want: moveWant{col: 17, row: 5, usedDft: 0, lastDft: 0, cover: "none", event: `{"col": 17, "combatant_id": "<Goblin 1>", "distance_dft": 50, "distance_ft": 5, "from": {"col": 18, "cover": "half", "placed": true, "row": 5}, "round": 1, "row": 5, "secret": true}`},
+			want: moveWant{col: 17, row: 5, usedDft: 0, lastDft: 0, cover: "none", event: `{"col": 17, "combatant_id": "<Goblin 1>", "distance_dft": 50, "distance_ft": 5, "from": {"airborne": false, "col": 18, "cover": "half", "placed": true, "row": 5}, "round": 1, "row": 5, "secret": true}`},
 		},
 		// A player's walk to where it stands is refused, and a refusal
 		// changes nothing, so the master's mark stays.
@@ -382,20 +383,20 @@ func TestMoveCombatantFrozen_Conditions(t *testing.T) {
 		{
 			// Crawling: every foot costs one more, in the cost itself (200 for 100 of path). The run adds the length, not the cost.
 			name: "prone crawls at twice the cost", setup: conditioned("Toren", "condition:prone"), col: 8, row: 7,
-			want: moveWant{col: 8, row: 7, usedDft: 200, lastDft: 100, event: `{"col": 8, "combatant_id": "<Toren>", "cost_dft": 200, "cost_ft": 20, "crawling": true, "distance_dft": 100, "distance_ft": 10, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 200}`},
+			want: moveWant{col: 8, row: 7, usedDft: 200, lastDft: 100, event: `{"col": 8, "combatant_id": "<Toren>", "cost_dft": 200, "cost_ft": 20, "crawling": true, "distance_dft": 100, "distance_ft": 10, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 200}`},
 		},
 		{
 			name: "prone, a forced move is no crawl", setup: conditioned("Toren", "condition:prone"), as: "master", col: 8, row: 7, edit: []func(*playv1.MoveCombatantRequest){asForced},
-			want: moveWant{col: 8, row: 7, usedDft: 0, lastDft: 0, event: `{"col": 8, "combatant_id": "<Toren>", "distance_dft": 100, "distance_ft": 10, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7}`},
+			want: moveWant{col: 8, row: 7, usedDft: 0, lastDft: 0, event: `{"col": 8, "combatant_id": "<Toren>", "distance_dft": 100, "distance_ft": 10, "from": {"airborne": false, "col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7}`},
 		},
 		{
 			// A flier's walk is no run: it leaves no running start behind.
 			name: "a flier's move adds no running start", setup: flying("Toren", 60), col: 8, row: 7,
-			want: moveWant{col: 8, row: 7, usedDft: 100, lastDft: 0, event: `{"col": 8, "combatant_id": "<Toren>", "cost_dft": 100, "cost_ft": 10, "distance_dft": 100, "distance_ft": 10, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 100}`},
+			want: moveWant{col: 8, row: 7, usedDft: 100, lastDft: 0, event: `{"col": 8, "combatant_id": "<Toren>", "cost_dft": 100, "cost_ft": 10, "distance_dft": 100, "distance_ft": 10, "from": {"airborne": true, "col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 100}`},
 		},
 		{
 			name: "a prone flier does not crawl", setup: then(flying("Toren", 60), conditioned("Toren", "condition:prone")), col: 8, row: 7,
-			want: moveWant{col: 8, row: 7, usedDft: 100, lastDft: 0, event: `{"col": 8, "combatant_id": "<Toren>", "cost_dft": 100, "cost_ft": 10, "distance_dft": 100, "distance_ft": 10, "from": {"col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 100}`},
+			want: moveWant{col: 8, row: 7, usedDft: 100, lastDft: 0, event: `{"col": 8, "combatant_id": "<Toren>", "cost_dft": 100, "cost_ft": 10, "distance_dft": 100, "distance_ft": 10, "from": {"airborne": true, "col": 6, "cover": "none", "placed": true, "row": 7}, "on_turn": true, "round": 1, "row": 7, "spent_dft": 100}`},
 		},
 		{
 			name: "grappled has no speed", setup: conditioned("Toren", "condition:grappled"), col: 7, row: 7,

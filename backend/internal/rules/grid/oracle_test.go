@@ -17,7 +17,7 @@ func oracleRank(s grid.Size) int {
 
 func oraclePasses(m grid.Mover, o grid.Occupant) bool {
 	d := oracleRank(m.Size) - oracleRank(o.Size)
-	return !o.Hostile || d >= 2 || d <= -2
+	return !o.Hostile || d >= 2 || d <= -2 || (m.ThroughLarger && d < 0)
 }
 
 func oracleCanEnd(m grid.Mover, o grid.Occupant) bool {

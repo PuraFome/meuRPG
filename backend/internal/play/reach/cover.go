@@ -25,3 +25,19 @@ func CoverSource(key string) playv1.CoverSource {
 	}
 	return playv1.CoverSource_COVER_SOURCE_UNSPECIFIED
 }
+
+// CoverKey is a cover as the table stores the master's mark, and false for
+// UNSPECIFIED (not a cover).
+func CoverKey(c playv1.CoverDegree) (string, bool) {
+	switch c {
+	case playv1.CoverDegree_COVER_DEGREE_NONE:
+		return "none", true
+	case playv1.CoverDegree_COVER_DEGREE_HALF:
+		return "half", true
+	case playv1.CoverDegree_COVER_DEGREE_THREE_QUARTERS:
+		return "three_quarters", true
+	case playv1.CoverDegree_COVER_DEGREE_TOTAL:
+		return "total", true
+	}
+	return "", false
+}

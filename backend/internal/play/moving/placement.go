@@ -1,5 +1,4 @@
-// Package space holds the rules of where a creature goes on the grid, over plain values.
-package space
+package moving
 
 import (
 	"math"
@@ -30,15 +29,12 @@ type Placement struct {
 	center  grid.Square
 }
 
-// NewPlacement works out the squares in play: who stands where, and the middle of
-// the fight, center when it is a square of the grid, else the middle of the grid.
-func NewPlacement(terrain grid.Terrain, bodies []Body, center *grid.Square) *Placement {
-	p := &Placement{terrain: terrain, taken: map[grid.Square]bool{}}
-	for _, b := range bodies {
-		p.take(b.Space)
-		if b.Party {
-			p.party = append(p.party, b.Space)
-		}
+// NewPlacement works out the squares in play from the spaces that are taken, which of them are player's characters'
+// (party) and the middle of the fight: center when it is a square of the map, else the middle of the grid.
+func NewPlacement(terrain grid.Terrain, occupied, party []grid.Space, center *grid.Square) *Placement {
+	p := &Placement{terrain: terrain, taken: map[grid.Square]bool{}, party: party}
+	for _, s := range occupied {
+		p.take(s)
 	}
 	p.center = grid.Square{Col: terrain.Grid.Columns / halves, Row: terrain.Grid.Rows / halves}
 	if center != nil && terrain.Grid.Contains(*center) {

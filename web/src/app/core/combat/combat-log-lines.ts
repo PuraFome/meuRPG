@@ -2,6 +2,7 @@ import {
   CombatEffect,
   type CombatLogEntry,
   CombatLogKind,
+  JumpKind,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { circleLabel } from './combat-options';
 import { spellCastLine } from './combat-log-cast-line';
@@ -21,12 +22,11 @@ import {
   spellRiderText,
   modeAnsweredText,
   monstersAddedText,
-  movedText,
   resourceText,
-  spentText,
   stateText,
   wildShapeText,
 } from './combat-log-actions';
+import { movedText, spentText } from './combat-log-move';
 import { attackText, damageNotes, modeNote, pairOf } from './combat-log-attack';
 import { contestText } from './combat-log-contest';
 import { effectEndedText, effectLine, exhaustionLogText } from './combat-log-effects';
@@ -103,7 +103,8 @@ const LINE_BUILDERS: ReadonlyMap<CombatLogKind, (args: LineArgs) => LogLine | nu
       return {
         ...base,
         icon: ctx.theatre ? 'directions_run' : 'arrow_forward',
-        text: ctx.theatre ? spentText(e) : movedText(e),
+        // Without a map a plain spend is a number; a jump keeps the line it has on a map.
+        text: ctx.theatre && e.jump === JumpKind.UNSPECIFIED ? spentText(e) : movedText(e),
       };
     },
   ],

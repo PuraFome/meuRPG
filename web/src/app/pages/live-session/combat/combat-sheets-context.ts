@@ -57,6 +57,8 @@ export interface CombatSheetsContext {
   readonly preference: () => DicePreference;
   /** The player's `GetTurnOptions`. */
   readonly options: () => GetTurnOptionsResponse | null;
+  /** The `GetTurnOptions` of each creature the player plays. */
+  readonly creatureOptions: () => ReadonlyMap<string, GetTurnOptionsResponse>;
   readonly vitals: () => readonly VitalsVm[];
   readonly ownVitals: Signal<VitalsVm | null>;
   readonly casterClasses: () => string;

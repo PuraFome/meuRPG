@@ -6,6 +6,7 @@ import (
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/maps/link"
 	"github.com/PuraFome/meuRPG/backend/internal/maps/mapsdb"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -15,7 +16,7 @@ func TestSpaceATrapsNoticersLookFromTheWholeSpace(t *testing.T) {
 	g := grid.Grid{Columns: 20, Rows: 20}
 	state := "armed"
 	x, y := g.CenterOf(grid.Square{Col: 10, Row: 7})
-	p := mapsdb.MapPoint{ID: "pit", Kind: kindToDB[mapsv1.MapPointKind_MAP_POINT_KIND_TRAP], TrapState: &state, XBp: int32(x), YBp: int32(y)} //nolint:gosec // small
+	p := mapsdb.MapPoint{ID: "pit", Kind: kindToDB[mapsv1.MapPointKind_MAP_POINT_KIND_TRAP], TrapState: &state, XBp: conv.Int32(x), YBp: conv.Int32(y)}
 	spec := &mapsv1.TrapSpec{NoticeDc: 10}
 	member := link.PartyMember{CharacterID: "toren", UserID: "u", PassivePerception: 12}
 	ts := &trapScene{g: g, points: []mapsdb.MapPoint{p}, specs: map[string]*mapsv1.TrapSpec{"pit": spec}}

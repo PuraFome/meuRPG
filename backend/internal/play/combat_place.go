@@ -11,24 +11,30 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/space"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
-// placement picks the squares of the combatants that come to a map without one (space.Placement).
-type placement struct{ *space.Placement }
+// placement picks the squares of the combatants that come to a map without one (moving.Placement).
+type placement = moving.Placement
 
-// newPlacement is the placement among cs. center is the middle of the fight: the
-// battle point when the combat came from one on this very map, else nil.
+// newPlacement is the placement over cs: the spaces they take, and among them the player's characters'. center is the
+// middle of the fight: the battle point when the combat came from one on this very map, else nil.
 func newPlacement(terrain grid.Terrain, cs []playdb.Combatant, center *grid.Square) *placement {
-	var bodies []space.Body
+	var occupied, party []grid.Space
 	for _, c := range cs {
-		if placed(c) {
-			bodies = append(bodies, space.Body{Space: spaceOf(cs, c), Party: c.Kind == kindPlayer})
+		if !placed(c) {
+			continue
+		}
+		sp := spaceOf(cs, c)
+		occupied = append(occupied, sp)
+		if c.Kind == kindPlayer {
+			party = append(party, sp)
 		}
 	}
-	return &placement{space.NewPlacement(terrain, bodies, center)}
+	return moving.NewPlacement(terrain, occupied, party, center)
 }
 
 // roomAt says whether the whole space of who is free with its stored square on at: on the map, no square of it

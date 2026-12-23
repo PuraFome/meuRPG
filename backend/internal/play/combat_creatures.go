@@ -110,7 +110,7 @@ func markReadyOption(opts *rulesv1.TurnOptions) {
 // turn, in tenths of a foot and in feet rounded down (RN-21), at the speed of the surface it stands on:
 // the number its view shows (shareEconomy) and the Mover page leads with.
 func movementLeftOf(c playdb.Combatant, standing grid.Surface) *rulesv1.MovementLeft {
-	speed, left := speedOnDFt(c, standing), movementLeftAtDFt(c, standing)
+	speed, left := mostSpeedDFt(c, standing), mostLeftDFt(c, standing)
 	return &rulesv1.MovementLeft{
 		SpeedFt: clamp32(speed/10, 0, math.MaxInt32), UsedFt: clamp32(int(c.MovementUsedDft)/10, 0, math.MaxInt32), LeftFt: clamp32(left/10, 0, math.MaxInt32),
 		SpeedDft: clamp32(speed, 0, math.MaxInt32), UsedDft: clamp32(int(c.MovementUsedDft), 0, math.MaxInt32), LeftDft: clamp32(left, 0, math.MaxInt32),
@@ -251,7 +251,7 @@ func creatureRow(c *combatTx, cr link.Creature, n int, taken map[string]bool, gr
 		CreatureID: &cr.ID, MonsterKey: &cr.MonsterKey, SummonAttack: &cr.Attack, SummonGroupID: &cr.GroupID,
 		// A creature fights for the party (D7), with its stat block's size, fly speed and
 		// jump limits, as a character's are copied when it joins.
-		Size: sizeKey(cr.Size), SpeedFlyFt: clamp32(cr.SpeedFlyFt, 0, 600),
+		Size: sizeKey(cr.Size), SpeedFlyFt: clamp32(cr.SpeedFlyFt, 0, 600), Hovers: cr.Hovers,
 		JumpLongDft: clamp32(cr.JumpLongDFt, 0, 6000), JumpHighDft: clamp32(cr.JumpHighDFt, 0, 6000),
 		SpeedSwimFt: clamp32(cr.SpeedSwimFt, 0, 600), SpeedClimbFt: clamp32(cr.SpeedClimbFt, 0, 600), SpeedBurrowFt: clamp32(cr.SpeedBurrowFt, 0, 600),
 	}
@@ -419,16 +419,20 @@ func dismissCombatant(ctx context.Context, c *combatTx, rest []playdb.Combatant,
 }
 
 // unseatRider puts the rider of a dismissed mount on foot where it stands: the link goes, and the change remembers it for the undo,
-// which seats the rider again (rejoinCreatures). A mount that is deleted needs no code: the foreign key clears the link.
+// which seats the rider again (rejoinCreatures). A mount that is deleted loses its link by the
+// foreign key (deleteCombatant).
 func unseatRider(ctx context.Context, c *combatTx, cs []playdb.Combatant, mount playdb.Combatant) error {
 	rider := riderOf(cs, mount.ID)
 	if rider == nil {
 		return nil
 	}
+	if err := landRiders(ctx, c.q, mount.ID); err != nil {
+		return err
+	}
 	if err := setRiderLink(ctx, c.q, *rider, nil); err != nil {
 		return err
 	}
-	c.unseated = append(c.unseated, unseat{Rider: rider.ID, Mount: mount.ID})
+	c.unseated = append(c.unseated, unseat{Rider: rider.ID, Mount: mount.ID, Air: new(rider.Airborne)})
 	if len(mount.MountPriorInit) == 0 {
 		return nil
 	}

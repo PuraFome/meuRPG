@@ -3,6 +3,8 @@ package play
 import (
 	"slices"
 	"testing"
+
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 )
 
 // The fog of war and a creature of 2 x 2 squares (#973, RN-10): seeing any square of it is seeing it.
@@ -32,7 +34,7 @@ func (f *fogCave) firstColumnAtTheEdgeOfSight(t *testing.T) int32 {
 			continue
 		}
 		if f.seesSquare(t, f.caio, col+1, 7) || f.seesSquare(t, f.caio, col+1, 8) {
-			return int32(col) //nolint:gosec // G115: under 10
+			return conv.Int32(col)
 		}
 	}
 	t.Fatal("the fixture has no column at the edge of Toren's sight")

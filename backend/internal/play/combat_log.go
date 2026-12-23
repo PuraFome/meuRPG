@@ -788,7 +788,7 @@ func (b *logBuilder) moved(_ playdb.ListEncounterEventsRow, entry *logEntry) boo
 	if ev.Contest != nil && ev.Contest.Line == contestLineStoodUp { // "se levantou" (combat_standup.go)
 		return contestLogEntry(entry, ev)
 	}
-	if (!ev.OnTurn && ev.SpendCost == 0 && ev.Readied == nil) || (ev.DistanceFt == 0 && ev.DistanceDFt == 0 && ev.Jump != jumpHigh) {
+	if !ev.Landed && ((!ev.OnTurn && ev.SpendCost == 0 && ev.Readied == nil) || (ev.DistanceFt == 0 && ev.DistanceDFt == 0 && ev.Jump != jumpHigh)) {
 		return false // placing a token is not a move of the fight; a legendary move and a readied move are
 	}
 	entry.kind = playv1.CombatLogKind_COMBAT_LOG_KIND_MOVED
@@ -1422,6 +1422,7 @@ func (e *logEntry) fillMoved(c *logViewing, out *playv1.CombatLogEntry) bool {
 	case jumpHigh:
 		out.Jump, out.JumpHeightDft = playv1.JumpKind_JUMP_KIND_HIGH, e.ev.HeightDFt
 	}
+	out.Landed = e.ev.Landed
 	out.LandingDifficult = c.v.master && e.ev.LandingDifficult // the Acrobatics reminder is the master's alone
 	return true
 }
@@ -1827,7 +1828,7 @@ func (d *damageLog) viewAmount(out *playv1.CombatLogDamage, v combatViewer, targ
 		out.Amount = d.hit.Shown
 	}
 	out.Half, out.Healing = d.hit.Half, r.Heal
-	out.CriticalRule, out.CriticalMax = pendingCriticalRule(r.Critical, r.CriticalMaxRule), r.CriticalMax
+	out.CriticalRule, out.CriticalMax = damagesteps.PendingCriticalRule(r.Critical, r.CriticalMaxRule), r.CriticalMax
 	if r.Heal && !v.master && !v.owns(target) {
 		// A heal capped at the maximum would tell how many hit points the target
 		// lacked: everyone but the master and the target's player gets the roll (RN-20).
@@ -1884,7 +1885,7 @@ func (e *logEntry) damage(dice, master, targetsOwn, showDC bool, out *playv1.Com
 		return d // the attack hit and its damage is not rolled yet
 	}
 	d.Amount, d.DamageTypeKey, d.DamageTypePt = e.dmg.Amount, e.dmg.DamageType, damageTypePT[e.dmg.DamageType]
-	d.CriticalRule, d.CriticalMax = pendingCriticalRule(e.dmg.Critical, e.dmg.CriticalMaxRule), e.dmg.CriticalMax
+	d.CriticalRule, d.CriticalMax = damagesteps.PendingCriticalRule(e.dmg.Critical, e.dmg.CriticalMaxRule), e.dmg.CriticalMax
 	if dice {
 		d.ExtraDiceCount, d.ExtraDiceNamePt = e.dmg.ExtraDice, extraDiceName(e.dmg.ExtraDice, e.dmg.SavageDice)
 		d.Roll = diceRoll(e.dmg.DiceCount, e.dmg.DiceSides, e.dmg.Faces, e.dmg.Modifier, e.dmg.Amount, e.dmg.Physical)

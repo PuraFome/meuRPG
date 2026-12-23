@@ -76,24 +76,3 @@ func TestSpaceRoomNearGoesRingByRing(t *testing.T) {
 		t.Error("Near found a square")
 	}
 }
-
-// A creature of 2 x 2 squares is placed where all four are free, away from the players by its nearest square, and keeps
-// them.
-func TestSpaceRoomPlacementFitsTheWholeSpace(t *testing.T) {
-	t.Parallel()
-	terrain := terrainWith(grid.Square{Col: 5, Row: 4})
-	p := NewPlacement(terrain, []Body{body(0, 0, 1, grid.SizeMedium)}, nil)
-	at, ok := p.Next(2)
-	if !ok || (grid.Space{At: at, Side: 2}).Has(grid.Square{Col: 5, Row: 4}) {
-		t.Fatalf("Next(2) = %v %v, want a space with no wall", at, ok)
-	}
-	next, ok := p.Next(2)
-	if !ok || (grid.Space{At: next, Side: 2}).Overlaps(grid.Space{At: at, Side: 2}) {
-		t.Errorf("the second creature is on %v over the first on %v", next, at)
-	}
-	party := Body{Space: grid.Space{At: grid.Square{Col: 0, Row: 0}, Side: 1}, Party: true}
-	if at, ok := NewPlacement(terrainWith(), []Body{party}, &grid.Square{Col: 1, Row: 1}).Next(2); !ok ||
-		grid.SpaceRangeSquares(party.Space, grid.Space{At: at, Side: 2}) <= keepApartSquares {
-		t.Errorf("Next(2) = %v, want out of the player's reach", at)
-	}
-}

@@ -60,12 +60,12 @@ func (e eyes) knows(obs, subj playdb.Combatant) bool {
 	return !subj.Hidden && (e.fog == nil || obs.UserID == nil || e.fog.seesNPC(*obs.UserID, e.all, subj))
 }
 
-// inAir says the subject is in the air: a pair is when its mount is, whatever the speeds of its rider.
+// inAir says the subject is in the air, as the combat keeps it: a pair is when its mount is, whatever its rider's own.
 func (e eyes) inAir(subj playdb.Combatant) bool {
 	if mount := ridingOn(e.all, subj); mount != nil {
 		subj = *mount
 	}
-	return flies(subj)
+	return bodyOf(subj).InTheAir()
 }
 
 // perceives says whether the observer, with the senses of its sheet, sees the subject now: any square of the one sees any
@@ -102,6 +102,7 @@ func (e eyes) perceives(obs, subj playdb.Combatant, senses link.Senses) bool {
 
 // seesMover is perceives for the mover of an opportunity attack: a mount and its rider are seen when either is.
 func (e eyes) seesMover(obs, mover playdb.Combatant, cs []playdb.Combatant, senses link.Senses) bool {
+	e.all = append([]playdb.Combatant{mover}, e.all...) // a rider is where the move leaves its mount, in the air or not
 	return e.perceives(obs, mover, senses) || slices.ContainsFunc(cs, func(c playdb.Combatant) bool {
 		c.GridCol, c.GridRow = mover.GridCol, mover.GridRow // the pair stands on the mover's square
 		return samePair(c, mover) && e.perceives(obs, c, senses)

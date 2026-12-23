@@ -6,6 +6,7 @@ import (
 	"math"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -13,11 +14,11 @@ import (
 
 // Moving a grappled creature (SRD 5.1, "Moving a Grappled Creature"): when the grappler
 // moves it drags the creature it holds along, and its speed is halved, unless the creature is
-// two or more sizes smaller. A move that drags costs twice its length, which is the half
+// two or more sizes smaller. A walk and a long jump drag; a high jump moves nobody. A move that drags costs twice its length, which is the half
 // speed: with 9 m of speed, 4.5 m of path fit. The dragged creature ends on the square the
 // grappler left just before the last square of its path (the grappler's own starting square for
 // a one-square move), which the server works out; when that square is held by another creature
-// the move is refused (NO_ROOM_TO_DRAG). The dragged creature spends nothing and provokes
+// a walk is refused (NO_ROOM_TO_DRAG), and a long jump looks for another square touching the landing (moving.JumpDragSquare). The dragged creature spends nothing and provokes
 // nothing: it is moved without its own movement, action or reaction.
 
 // draggedBy is the creature a grappler holds, when the hold still holds.
@@ -35,16 +36,6 @@ func (s *Service) draggedBy(ctx context.Context, q *playdb.Queries, cs []playdb.
 		}
 	}
 	return playdb.Combatant{}, false, nil
-}
-
-// dragSquare is the square a dragged creature ends on for a move from origin to to: the
-// one before the last square the line enters, or the origin for a one-square move.
-func dragSquare(terrain grid.Terrain, origin, to grid.Square, mover grid.Mover) grid.Square {
-	entered := terrain.Move(origin, to, grid.OccupantMap{}, mover).Entered
-	if len(entered) > 1 {
-		return entered[len(entered)-2]
-	}
-	return origin
 }
 
 // dragRoom says whether the square a dragged creature would end on is free: no other creature
@@ -96,42 +87,77 @@ func (s *Service) dragTo(ctx context.Context, c *combatTx, v combatViewer, cs []
 	return dragged, nil
 }
 
-// moveOptionsWithDrag is moveOptions for a combatant that may drag the creature it holds: the
+// jumpDragSquare is where the creature ends for a long jump that drags it: chosen on what the mover's caller sees. A square
+// it may not really end on is the walk's generic refusal, with no other square chosen (RN-10); dragTo refuses the taken one.
+func (s *Service) jumpDragSquare(ctx context.Context, a *moveAttempt) (grid.Square, error) {
+	known, err := a.c.sight.knownTerrain(ctx, a.c.tx, a.v)
+	if err != nil {
+		return grid.Square{}, err
+	}
+	from, mover := squareOfCombatant(a.target), moverOf(a.target)
+	sq, ok := moving.JumpDragSquare(planOn(a.v, a.terrain, known), from, a.to, mover, func(sq grid.Square) bool {
+		return dragRoom(a.cs, a.target, a.dragged, sq, &a.v)
+	})
+	switch {
+	case !ok:
+		return sq, errContest(playv1.ContestBlockedReason_CONTEST_BLOCKED_REASON_NO_ROOM_TO_DRAG, "there is no room to leave the creature")
+	case !moving.CanLeave(a.terrain, from, a.to, sq, mover):
+		return sq, errMoveBlocked()
+	}
+	return sq, nil
+}
+
+// jumpOptionsWithDrag is moving.JumpOptions for a combatant that may drag the creature it holds: the jumps the movement
+// left pays at the drag's cost, each square saying where the dragged creature would end. A jump that would take a rider off
+// its mount is offered nowhere. It says whether the drag halves what is left, which holds with a creature the caller does
+// not see too.
+func (s *Service) jumpOptionsWithDrag(ctx context.Context, plan grid.Terrain, cs []playdb.Combatant, who playdb.Combatant, mover grid.Mover, v combatViewer) (*playv1.GetMoveOptionsResponse, bool, error) {
+	dragged, dragging, err := s.draggedBy(ctx, s.queries, cs, who)
+	if err != nil {
+		return nil, false, err
+	}
+	halves, div := dragging && combat.DragHalvesSpeed(who.Size, dragged.Size), 1
+	if halves {
+		div = slowedFoot
+	}
+	from := squareOfCombatant(who)
+	out := moving.JumpOptions(plan, bodyOf(who), from, mover, occupantsFor(cs, who, v), div)
+	if !dragging || !v.sees(dragged) {
+		return out, halves, nil // the halving holds, but what it drags is not theirs to know
+	}
+	out.DraggingCombatantId, out.DraggingHalved = dragged.ID, halves
+	if mount := ridingOn(cs, dragged); mount != nil && v.sees(*mount) {
+		out.Reachable = nil
+		return out, halves, nil
+	}
+	free := func(sq grid.Square) bool { return dragRoom(cs, who, dragged, sq, &v) }
+	moving.SayDragged(out, func(to grid.Square) (grid.Square, bool) { return moving.JumpDragSquare(plan, from, to, mover, free) })
+	return out, halves, nil
+}
+
+// moveOptionsWithDrag is moving.Options for a combatant that may drag the creature it holds: the
 // movement left is the path that fits at half speed, and each square says where the dragged
 // creature would end (a square with no room for it is refused). A combatant that drags nobody
-// gets moveOptions as it is.
-func (s *Service) moveOptionsWithDrag(ctx context.Context, plan grid.Terrain, cs []playdb.Combatant, o moverOption, mover grid.Mover, v combatViewer) (*playv1.GetMoveOptionsResponse, error) {
+// gets moving.Options as it is.
+func (s *Service) moveOptionsWithDrag(ctx context.Context, plan grid.Terrain, cs []playdb.Combatant, o moverOption, mover grid.Mover, v combatViewer) (*playv1.GetMoveOptionsResponse, bool, error) {
 	who, sp := o.who, o.speeds()
 	occ := occupantsFor(cs, who, v)
 	dragged, dragging, err := s.draggedBy(ctx, s.queries, cs, who)
-	// moveOptions reads the movement left: the path that fits is what is left divided by
-	// what the move multiplies the cost by: a drag at half speed doubles it. (A crawl is in the
-	// cost itself, grid.Mover.Crawls.)
-	div := 1
-	if err != nil || !dragging {
-		return moveOptions(plan, who, mover, sp, occ, div), err
-	}
-	halves := combat.DragHalvesSpeed(who.Size, dragged.Size)
+	// moving.Options reads the movement left: the path that fits is what is left divided by what the move multiplies the
+	// cost by, which a drag at half speed doubles. (A crawl is in the cost itself, grid.Mover.Crawls.)
+	halves, div := err == nil && dragging && combat.DragHalvesSpeed(who.Size, dragged.Size), 1
 	if halves {
-		div *= 2
+		div = slowedFoot
 	}
-	out := moveOptions(plan, who, mover, sp, occ, div)
-	if !v.master && !v.sees(dragged) {
-		return out, nil // the halving holds, but what it drags is not theirs to know
+	from := squareOfCombatant(who)
+	out := moving.Options(plan, from, mover, sp, occ, div)
+	if err != nil || !dragging || !v.sees(dragged) {
+		return out, halves, err // the halving holds, but what it drags is not theirs to know
 	}
 	out.DraggingCombatantId, out.DraggingHalved = dragged.ID, halves
-	from := squareOfCombatant(who)
-	reachable := out.Reachable[:0]
-	for _, r := range out.Reachable {
-		to := grid.Square{Col: int(r.Col), Row: int(r.Row)}
-		sq := dragSquare(plan, from, to, mover)
-		if !dragRoom(cs, who, dragged, sq, &v) {
-			out.Refused = append(out.Refused, &playv1.RefusedSquare{Col: r.Col, Row: r.Row, Reason: playv1.MoveRefusal_MOVE_REFUSAL_NO_ROOM_TO_DRAG})
-			continue
-		}
-		r.DraggedTo = &playv1.DraggedSquare{Col: clamp32(sq.Col, 0, math.MaxInt32), Row: clamp32(sq.Row, 0, math.MaxInt32)}
-		reachable = append(reachable, r)
-	}
-	out.Reachable = reachable
-	return out, nil
+	moving.SayDragged(out, func(to grid.Square) (grid.Square, bool) {
+		sq := moving.DragSquare(plan, from, to, mover)
+		return sq, dragRoom(cs, who, dragged, sq, &v)
+	})
+	return out, halves, nil
 }

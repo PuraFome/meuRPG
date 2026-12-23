@@ -100,7 +100,7 @@ func TestReadiedSpeeds(t *testing.T) {
 	if got := readiedSpeedsOf(swimmer, 20); got != (grid.Speeds{FloorDFt: 100, WaterDFt: 200, ClimbDFt: 100}) {
 		t.Errorf("readiedSpeedsOf(walk 10, swim 40; 20) = %+v", got)
 	}
-	flier := playdb.Combatant{SpeedFt: 30, SpeedFlyFt: 60, MovementUsedDft: 300}
+	flier := playdb.Combatant{SpeedFt: 30, SpeedFlyFt: 60, Airborne: true, MovementUsedDft: 300}
 	if got := readyMoveFt(flier); got != 60 {
 		t.Errorf("readyMoveFt(walk 30, fly 60) = %d, want 60", got)
 	}

@@ -80,12 +80,12 @@ func characterCombatant(ctx context.Context, q *playdb.Queries, sessionID, chara
 // shapeLine says where a form's end belongs in the combat log: the session's combat that is
 // running (not in SETUP) and the druid's combatant in it. Empty when there is none, and the
 // event then stays out of the log (it has no combat).
-func (s *Service) shapeLine(ctx context.Context, q *playdb.Queries, sessionID, characterID string) (encounterID string, round int32, actor string, hidden bool) {
+func (s *Service) shapeLine(ctx context.Context, q *playdb.Queries, sessionID, characterID string) (encounterID string, round int32, actor string, hidden, air bool) {
 	enc, who, err := characterCombatant(ctx, q, sessionID, characterID)
 	if err != nil || who.ID == "" || enc.Status != statusActive {
-		return "", 0, "", false
+		return "", 0, "", false, false
 	}
-	return enc.ID, enc.Round, who.ID, who.Hidden
+	return enc.ID, enc.Round, who.ID, who.Hidden, who.Airborne
 }
 
 // formEnds ends a druid's form where only the vitals are at hand (it fell to 0 hit
@@ -100,7 +100,8 @@ func (s *Service) formEnds(ctx context.Context, q *playdb.Queries, tx pgx.Tx, se
 	if err := dropFormClock(ctx, q, characterID); err != nil {
 		return nil, err
 	}
-	enc, was, err := characterCombatant(ctx, q, sessionID, characterID) // before it takes its own numbers
+	encID, round, actor, hidden, air := s.shapeLine(ctx, q, sessionID, characterID) // before the combatant takes its own speeds back
+	enc, was, err := characterCombatant(ctx, q, sessionID, characterID)
 	if err != nil {
 		return nil, err
 	}
@@ -109,6 +110,7 @@ func (s *Service) formEnds(ctx context.Context, q *playdb.Queries, tx pgx.Tx, se
 		Size: sizeKey(body.Size), JumpLongDft: clamp32(body.JumpLongDFt, 0, 6000), JumpHighDft: clamp32(body.JumpHighDFt, 0, 6000),
 		JumpLongBonusDft: clamp32(body.JumpLongBonusDFt, 0, 6000),
 		SpeedSwimFt:      clamp32(body.SpeedSwimFt, 0, 600), SpeedClimbFt: clamp32(body.SpeedClimbFt, 0, 600), SpeedBurrowFt: clamp32(body.SpeedBurrowFt, 0, 600),
+		Hovers: body.Hovers,
 	}); err != nil {
 		return nil, fmt.Errorf("give the combatant its own numbers: %w", err)
 	}
@@ -119,8 +121,11 @@ func (s *Service) formEnds(ctx context.Context, q *playdb.Queries, tx pgx.Tx, se
 	if err != nil {
 		return nil, fmt.Errorf("next event number: %w", err)
 	}
-	encID, round, actor, hidden := s.shapeLine(ctx, q, sessionID, characterID)
-	payload, err := json.Marshal(actionEvent{OwnerCharacter: characterID, Beast: beast, Carried: carried, Reason: reason, EncounterID: encID, Round: round, Actor: actor, Secret: hidden})
+	ended := actionEvent{OwnerCharacter: characterID, Beast: beast, Carried: carried, Reason: reason, EncounterID: encID, Round: round, Actor: actor, Secret: hidden}
+	if actor != "" {
+		ended.keepAir(playdb.Combatant{ID: actor, Airborne: air})
+	}
+	payload, err := json.Marshal(ended)
 	if err != nil {
 		return nil, fmt.Errorf("encode the event payload: %w", err)
 	}
@@ -165,9 +170,11 @@ func (s *Service) endFormIfAsleep(ctx context.Context, c *combatTx, who playdb.C
 	}
 	c.characterID = &who.CharacterID
 	c.told = append(c.told, after)
-	return insertEvent(ctx, c, eventWildShapeEnded, &c.actorUserID, nil, actionEvent{
+	ended := actionEvent{
 		Round: c.enc.Round, Secret: who.Hidden, Actor: who.ID, OwnerCharacter: who.CharacterID, Beast: w.GetBeastKey(), Reason: endedAsleep, EncounterID: c.enc.ID,
-	})
+	}
+	ended.keepAir(who)
+	return insertEvent(ctx, c, eventWildShapeEnded, &c.actorUserID, nil, ended)
 }
 
 // refuseIfDown refuses a Wild Shape for a druid at 0 hit points or unconscious: it
@@ -221,12 +228,15 @@ func noSpellsIn(v *playv1.CharacterVitals, castsInForm bool) error {
 
 // applyBody gives a combatant the numbers a character has in its form: speed, fly
 // speed, size and jump limits (the beast's, or its own again when the form ends).
-func applyBody(ctx context.Context, c *combatTx, who playdb.Combatant, body link.Character) error {
+// formChanged says a form was taken or left: the new speeds then say whether it is in
+// the air; any other change keeps where it is, unless it gains a fly speed or loses it.
+func applyBody(ctx context.Context, c *combatTx, who playdb.Combatant, body link.Character, formChanged bool) error {
 	if err := c.q.SetCombatantBody(ctx, playdb.SetCombatantBodyParams{
 		ID: who.ID, SpeedFt: clamp32(body.SpeedFt, 0, 600), SpeedFlyFt: clamp32(body.SpeedFlyFt, 0, 600), Size: sizeKey(body.Size),
 		JumpLongDft: clamp32(body.JumpLongDFt, 0, 6000), JumpHighDft: clamp32(body.JumpHighDFt, 0, 6000),
 		JumpLongBonusDft: clamp32(body.JumpLongBonusDFt, 0, 6000),
 		SpeedSwimFt:      clamp32(body.SpeedSwimFt, 0, 600), SpeedClimbFt: clamp32(body.SpeedClimbFt, 0, 600), SpeedBurrowFt: clamp32(body.SpeedBurrowFt, 0, 600),
+		Hovers: body.Hovers, FormChanged: formChanged,
 	}); err != nil {
 		return fmt.Errorf("give the combatant its form's numbers: %w", err)
 	}
@@ -262,10 +272,12 @@ func (s *Service) damageBeast(ctx context.Context, c *combatTx, target playdb.Co
 	c.told = append(c.told, after)
 	ev.Carried = carried
 	c.characterID = &target.CharacterID
-	if err := insertEvent(ctx, c, eventWildShapeEnded, &c.actorUserID, nil, actionEvent{
+	ended := actionEvent{
 		Round: c.enc.Round, Secret: target.Hidden, Actor: target.ID, OwnerCharacter: target.CharacterID, Beast: w.GetBeastKey(),
 		Carried: carried, Reason: endedByDamage, EncounterID: c.enc.ID,
-	}); err != nil {
+	}
+	ended.keepAir(target)
+	if err := insertEvent(ctx, c, eventWildShapeEnded, &c.actorUserID, nil, ended); err != nil {
 		return nil, nil, err
 	}
 	return before, after, nil
@@ -591,6 +603,7 @@ func (s *Service) shapeSeal(ctx context.Context, c *combatTx, r *shapeRun) (any,
 			if r.leave {
 				why = followResize
 			}
+			r.made.keepAir(*r.who)
 			if err := s.reshape(ctx, c, *r.who, r.body, why); err != nil {
 				return nil, err
 			}

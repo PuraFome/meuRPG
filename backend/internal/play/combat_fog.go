@@ -279,10 +279,19 @@ func (c *combatTx) viewer(m authz.Membership, cs []playdb.Combatant) combatViewe
 // the master hid, the NPCs in the dark of a fog map), as the player is; everyone else sees as
 // themselves.
 func (c *combatTx) actorSight(v combatViewer, cs []playdb.Combatant, actor playdb.Combatant) combatViewer {
-	if !v.master || actor.Kind != kindPlayer || actor.UserID == nil {
+	if actor.Kind != kindPlayer {
 		return v
 	}
-	return c.playerViewer(*actor.UserID, cs)
+	return c.ownSight(v, cs, actor)
+}
+
+// ownSight is what the creature's own player reads: for the master acting on a character or a creature a player plays, that
+// player's viewer; everyone else sees as themselves.
+func (c *combatTx) ownSight(v combatViewer, cs []playdb.Combatant, who playdb.Combatant) combatViewer {
+	if !v.master || who.UserID == nil {
+		return v
+	}
+	return c.playerViewer(*who.UserID, cs)
 }
 
 func (c *combatTx) playerViewer(userID string, cs []playdb.Combatant) combatViewer {

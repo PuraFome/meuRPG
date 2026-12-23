@@ -381,6 +381,7 @@ var playSubpackages = map[string][]string{
 	"autopass":    {}, // the idempotency key of a reaction window's automatic pass, as the master's screen derives it
 	"aid":         {}, // the arithmetic of Aid's bonus to the hit point maximum: what a new Aid raises, what an ending one takes back
 	"copies":      {}, // the labels of the copies of a creature in a combat: "Goblin 1", "Goblin 2", the longest label
+	"moving":      {}, // the arithmetic of movement over plain values: the speeds, the cost of standing up, the jumps and the squares in reach
 	"tvstage":     {}, // what the table screen shows: the screen of the mirror order or of the pin, whether a map may go to the TV and the items of the master's panel
 	"wall":        {}, // a wall (Wall of Fire) over plain values: the line or ring a caster lays, its geometry and the reading of a request's or a row's wall
 	"heldmsg":     {}, // the messages of a held action: what its kept request says, the response of its answer
@@ -390,7 +391,7 @@ var playSubpackages = map[string][]string{
 	"sight":       {}, // whether a creature sees another now, over its senses, its conditions and the subject's, and the map's answer
 	"statblock":   {}, // the stat block action an attack of an NPC's basic sheet was made from, by its cut name and its numbers
 	"spellwords":  {}, // the sentence of a spell that a turn has disabled
-	"space":       {}, // where a creature goes on the grid: room for its whole space, the master's refusals and the placement
+	"space":       {}, // the room a creature's space takes on the grid: who holds each square, the master's refusals and the nearest free place
 	"settling":    {}, // what a change made outside a combat's write read before its transaction, against what the transaction found
 }
 

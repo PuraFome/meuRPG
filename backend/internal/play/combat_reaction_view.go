@@ -446,7 +446,7 @@ func (wv *windowView) trigger(w playdb.ReactionWindow) *playv1.ReactionTrigger {
 	if reaction.Kind(w.Kind) == reaction.Concentration {
 		out.SpellKey, out.ConcentrationSpellKey = t.concentrationSpell(), t.concentrationSpell()
 	}
-	// Unlike rollKindOf, a trigger that names no roll stays unspecified.
+	// Unlike cutting.RollKindOf, a trigger that names no roll stays unspecified.
 	switch t.Roll {
 	case "attack":
 		out.RollKind = playv1.ReactionRollKind_REACTION_ROLL_KIND_ATTACK

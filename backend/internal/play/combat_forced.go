@@ -6,6 +6,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/space"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -126,7 +127,7 @@ func (p *pusher) push(ctx context.Context, target playdb.Combatant) (*forcedMove
 	from := squareOfCombatant(target)
 	mover := moverOf(target)
 	mover.Side = spaceOf(p.cs, target).Side
-	plan := space.Push(p.terrain, pushBlockers(p.cs, target), mover, spaceOf(p.cs, p.source), from, p.rider.PushFeet)
+	plan := moving.PlanPush(p.terrain, pushBlockers(p.cs, target), mover, spaceOf(p.cs, p.source), from, p.rider.PushFeet)
 	if plan.To == from {
 		if !plan.Short {
 			return nil, nil
@@ -153,7 +154,7 @@ func (p *pusher) push(ctx context.Context, target playdb.Combatant) (*forcedMove
 	if err := p.s.mountPushed(ctx, p.c, target.ID); err != nil { // a mount that carries a rider owes it a save (combat_mount_save.go)
 		return nil, err
 	}
-	p.moved = append(p.moved, zoneStep{who: target.ID, from: &from, path: []grid.Square{plan.To}, travels: true})
+	p.moved = append(p.moved, zoneStep{Who: target.ID, From: &from, Path: []grid.Square{plan.To}, Travels: true})
 	return &moved, nil
 }
 

@@ -9,8 +9,9 @@ import { metersFixed } from '../units';
 
 /**
  * Moving with a grappled creature (W7-X, board W7-Xb 6): the mover drags the creature it holds, the speed is halved unless it
- * is two or more sizes smaller (SRD 5.1, Moving a Grappled Creature), and the creature ends on the square the mover left just
- * before the last square of its path. The server works the halving and the square out (`GetMoveOptions.dragging_halved`,
+ * is two or more sizes smaller (SRD 5.1, Moving a Grappled Creature). After a walk the creature ends on the square the mover
+ * left just before the last square of its path; after a long jump, behind where the mover lands, or another square touching
+ * it. The server works the halving and the square out (`GetMoveOptions.dragging_halved`,
  * `dragged_to`, `movement_left_dft` already halved); here only the words are written.
  */
 
@@ -64,17 +65,23 @@ export function squaresOf(from: Square, to: Square): number {
 
 /**
  * "Você anda 2 casas para o oeste; o Hobgoblin, que você agarra, vem atrás e para na casa que você deixou. Cabem até 4,5 m neste
- * turno." The path and where the creature ends are the server's; the sentence only says them.
+ * turno." The path and where the creature ends are the server's; the sentence only says them. A long jump says where it
+ * ends by the landing and names no limit (the movement left is not the jump's).
  */
 export function dragSentence(
   from: Square,
   to: Square,
   who: Pick<Combatant, 'label' | 'kind'>,
   leftDft: number,
+  jumped = false,
 ): string {
   const n = squaresOf(from, to);
   const name = named(whoIs(who));
-  const walk = n === 1 ? 'Você anda 1 casa' : `Você anda ${n} casas`;
+  const squares = n === 1 ? '1 casa' : `${n} casas`;
+  if (jumped) {
+    return `Você salta ${squares} para o ${compass(from, to)}; ${name}, que você agarra, vem atrás e para ao lado de onde você cai, na casa marcada.`;
+  }
+  const walk = `Você anda ${squares}`;
   return `${walk} para o ${compass(from, to)}; ${name}, que você agarra, vem atrás e para na casa que você deixou. Cabem até ${metersFixed(leftDft / 10)} neste turno.`;
 }
 
