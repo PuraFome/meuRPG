@@ -185,4 +185,39 @@ describe('OrderColumn', () => {
     // Another player's druid says the form by name, and no number (RN-20).
     expect(rows[1]).toContain('Na forma de Lobo');
   });
+
+  it('says the party member without initiative is awaited, and the joiner "Falta a iniciativa"', () => {
+    const fixture = TestBed.createComponent(OrderColumn);
+    fixture.componentRef.setInput(
+      'encounter',
+      encounter({
+        currentCombatantId: 'g',
+        combatants: [
+          combatant({ id: 'g', label: 'Goblin 2', initiative: 19 }),
+          combatant({ id: 'a', label: 'Brisa', kind: CombatantKind.PLAYER }),
+          combatant({ id: 'm', label: 'Brom', kind: CombatantKind.PLAYER, mine: true }),
+        ],
+      }),
+    );
+    fixture.detectChanges();
+    const words = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('.row__word'),
+      (w) => w.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(words.slice(1)).toEqual(['Esperando a iniciativa', 'Você · Falta a iniciativa']);
+  });
+
+  it('says nothing different for an NPC with no number, which is only masked', () => {
+    const fixture = TestBed.createComponent(OrderColumn);
+    fixture.componentRef.setInput(
+      'encounter',
+      encounter({
+        currentCombatantId: 'g',
+        combatants: [combatant({ id: 'g', label: 'Goblin 2', state: CombatantState.UNHURT })],
+      }),
+    );
+    fixture.detectChanges();
+    const row = (fixture.nativeElement as HTMLElement).querySelector('.row__word');
+    expect(row?.textContent?.trim()).toBe('Ileso');
+  });
 });
