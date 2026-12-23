@@ -130,6 +130,20 @@ func TestMR035_AnNPCWalksOverATrap(t *testing.T) {
 	r.wantState(t, hole, walkArmed)
 }
 
+// TestMR035_AnNPCWalksAheadOfACharacterOverATrap: in a group, the NPC whose line enters the area first walks over it, and the character
+// behind it is the one stopped, who fires it.
+func TestMR035_AnNPCWalksAheadOfACharacterOverATrap(t *testing.T) {
+	t.Parallel()
+	r := newTrapRig(t)
+	hole := r.trap(t, "Fosso Dourado", 8, 7)
+	r.place(t, r.goblins.GetId(), 7, 7)
+	r.place(t, r.toren.GetId(), 6, 7)
+	res := r.walk(t, r.master, r.mapID, 11, 7, r.goblins.GetId(), r.toren.GetId())
+	wantWalked(t, res, 0, 11, 7, 4, walkThere)
+	wantWalked(t, res, 1, 8, 7, 2, walkTrap)
+	r.wantState(t, hole, walkTriggered)
+}
+
 // TestMR035_AByHandTrapIsWalkedOver: a trap the master fires by hand stops no walk.
 func TestMR035_AByHandTrapIsWalkedOver(t *testing.T) {
 	t.Parallel()

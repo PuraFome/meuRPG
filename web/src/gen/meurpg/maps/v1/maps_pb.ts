@@ -2059,9 +2059,9 @@ export type MapTokenMove = Message<"meurpg.maps.v1.MapTokenMove"> & {
   token?: MapToken | undefined;
 
   /**
-   * How many squares it was asked to move (the larger of the column and row distance, as
-   * the grid counts) and how many it really moved. Both 0 on a map without a grid, which
-   * has no squares and no layers to stop a token.
+   * How many squares it was asked to move and how many it really moved, each the
+   * straight distance from where it started, in squares, rounded down. Both 0 on a map
+   * without a grid, which has no squares and no layers to stop a token.
    *
    * @generated from field: int32 squares_asked = 2;
    */

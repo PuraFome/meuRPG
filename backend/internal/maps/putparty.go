@@ -93,14 +93,16 @@ func (s *Service) PutPartyOnMap(
 
 // announcePut tells the watchers of each token the party's formation wrote, and lets a trap react to it.
 func (s *Service) announcePut(ctx context.Context, m authz.Membership, mapID, current string, put partyPut) {
+	landed := make([]landedToken, len(put.chars))
 	for i, c := range put.chars {
 		before := &put.was[i]
 		if put.placed[i] {
 			before = nil
 		}
 		s.publishTokenWritten(ctx, m.CampaignID, put.row, current, before, &put.tokens[i], isPlayerCharacter(c), !put.placed[i])
-		s.tokenLanded(ctx, m.CampaignID, m.UserID, mapID, put.tokens[i], c)
+		landed[i] = landedToken{token: put.tokens[i], character: c}
 	}
+	s.tokensLanded(ctx, m.CampaignID, m.UserID, mapID, landed)
 }
 
 // putPartyTx chooses the squares of the formation and writes the tokens, in one transaction.

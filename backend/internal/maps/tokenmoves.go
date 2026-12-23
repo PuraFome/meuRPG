@@ -401,17 +401,22 @@ func (s *Service) openWalkedDoors(ctx context.Context, q *mapsdb.Queries, mapID 
 // announceMove tells the watchers of every token that moved, lets a trap react to it, and tells them
 // of the doors it opened. It runs after the commit and never fails the move.
 func (s *Service) announceMove(ctx context.Context, ask tokenAsk, out moveOutcome) {
-	var landed []int
+	var moved []int
 	for i, c := range out.chars {
 		if out.before[i].XBp == out.after[i].XBp && out.before[i].YBp == out.after[i].YBp {
 			continue
 		}
 		before := out.before[i]
 		s.publishTokenWritten(ctx, ask.m.CampaignID, out.row, ask.v.currentMap, &before, &out.after[i], isPlayerCharacter(c), true)
-		landed = append(landed, i)
+		moved = append(moved, i)
 	}
-	for _, i := range landingOrder(out.plan.steps, landed) {
-		out.fired[i] = s.tokenLanded(ctx, ask.m.CampaignID, ask.m.UserID, ask.id, out.after[i], out.chars[i])
+	moved = landingOrder(out.plan.steps, moved)
+	landed := make([]landedToken, len(moved))
+	for n, i := range moved {
+		landed[n] = landedToken{token: out.after[i], character: out.chars[i]}
+	}
+	for n, fired := range s.tokensLanded(ctx, ask.m.CampaignID, ask.m.UserID, ask.id, landed) {
+		out.fired[moved[n]] = fired
 	}
 	if out.doorsOpened {
 		s.layersChanged(ctx, ask.m.CampaignID, out.row, true, true)
