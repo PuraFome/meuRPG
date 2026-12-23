@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
+
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 
@@ -29,10 +31,10 @@ import (
 
 // The state kinds of combatant_states.
 const (
-	stateRage     = "rage"
-	stateMark     = "hunters_mark_target"
-	stateDodging  = "dodging"
-	stateReckless = "reckless"
+	stateRage     = apiwords.StateRage
+	stateMark     = apiwords.StateMark
+	stateDodging  = apiwords.StateDodging
+	stateReckless = apiwords.StateReckless
 )
 
 // statesOf groups the states of a combat by the combatant that has them.

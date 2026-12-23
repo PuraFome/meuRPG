@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
+
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -39,22 +41,6 @@ func stateLabelPT(kind string) string {
 		return "Ataque descuidado"
 	}
 	return ""
-}
-
-func stateKindProto(kind string) playv1.CombatantStateKind {
-	switch kind {
-	case stateRage:
-		return playv1.CombatantStateKind_COMBATANT_STATE_KIND_RAGE
-	case stateMark:
-		return playv1.CombatantStateKind_COMBATANT_STATE_KIND_HUNTERS_MARK_TARGET
-	case stateDodging:
-		return playv1.CombatantStateKind_COMBATANT_STATE_KIND_DODGING
-	case stateReckless:
-		return playv1.CombatantStateKind_COMBATANT_STATE_KIND_RECKLESS
-	case stateTable:
-		return playv1.CombatantStateKind_COMBATANT_STATE_KIND_TABLE
-	}
-	return playv1.CombatantStateKind_COMBATANT_STATE_KIND_UNSPECIFIED
 }
 
 // stateEffectPT says what a state does, in Portuguese.
@@ -502,7 +488,7 @@ func statesFor(states []playdb.CombatantState, cs []playdb.Combatant, v combatVi
 			continue
 		}
 		e := &playv1.CombatantEffect{
-			Id: st.ID, Kind: stateKindProto(st.Kind), SourceId: conv.OrZero(st.SourceID), LabelPt: stateLabelPT(st.Kind), EffectPt: stateEffectPT(st),
+			Id: st.ID, Kind: apiwords.StateKind(st.Kind), SourceId: conv.OrZero(st.SourceID), LabelPt: stateLabelPT(st.Kind), EffectPt: stateEffectPT(st),
 			EndsCombatantId: conv.OrZero(st.EndsCombatantID), EndsRound: conv.OrZero(st.EndsRound),
 		}
 		if frenzied(st) {
