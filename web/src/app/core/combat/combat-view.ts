@@ -186,7 +186,7 @@ export function nextCombatant(e: Encounter): Combatant | null {
   }
   for (let step = 1; step < list.length; step++) {
     const c = list[(at + step) % list.length];
-    if (!c.defeated) {
+    if (!c.defeated && !c.actsOnOwnerBonus) {
       return c;
     }
   }

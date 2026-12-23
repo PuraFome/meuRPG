@@ -44,7 +44,8 @@ import { RowStateLine } from './row-state-line';
 import { RowCuttingWordsLine } from './row-cutting-words-line';
 import { rowCuttingWords } from './row-cutting-words';
 import { NudgeButton } from '../../nudge-button/nudge-button';
-import { joinDots, tieNumbers } from '../../../../core/format/text';
+import { tieNumbers } from '../../../../core/format/text';
+import { withCommanded } from '../../../../core/combat/commanded';
 import { conditionTags } from '../../../../core/combat/conditions';
 import { holdsReadied } from '../../../../core/combat/ready-card';
 import { type Pool, combatPool } from '../../../../core/combat/form-pool';
@@ -72,11 +73,12 @@ import { EndAidQuestion } from './end-aid-question';
 import { LoseQuestion } from './lose-question';
 import { OrderLegend } from './order-legend';
 import { RowCover } from './row-cover';
-import { isDown, isDying, rowDetail, rowFacts, rowState } from './row-words';
+import { isDown, isDying, compactLine, rowFacts, rowState } from './row-words';
 import { rowsBelow } from './rows-below';
 import { ShieldWatch } from './shield-watch';
 import { DeathRow } from '../death-saves/death-marks';
 import { OrderGroup } from '../joint-turn/order-group';
+import { OrderPair } from '../turn-panel/order-pair';
 import { PartState } from '../joint-turn/part-state';
 
 /** The spell a combatant concentrates on, as the question says it. */
@@ -116,6 +118,7 @@ function concentrationOf(c: Combatant): string {
     MatMenuModule,
     NgTemplateOutlet,
     OrderGroup,
+    OrderPair,
     PartState,
   ],
   templateUrl: './order-list.html',
@@ -178,6 +181,7 @@ export class OrderList {
   /** The sun note of a row shows only for a combatant with the sun trait that stands in the light. */
   protected readonly NoSunTrait = SunlightTrait.UNSPECIFIED;
   protected readonly holdsReadied = holdsReadied;
+  protected readonly withCommanded = withCommanded;
 
   /** The count chip of the heading shows from this many combatants (the board's eight players). */
   protected readonly crowded = 7;
@@ -205,7 +209,9 @@ export class OrderList {
   private readonly joint = computed(() => jointTurn(this.encounter()));
   /** Every combatant in the order of the list, the joint turns' members in their place. */
   protected readonly flat = computed(() =>
-    this.items().flatMap((i) => (i.kind === 'group' ? [...i.members] : [i.combatant])),
+    this.items()
+      .flatMap((i) => (i.kind === 'group' ? [...i.members] : [i.combatant]))
+      .flatMap((c) => withCommanded(this.encounter(), c)),
   );
   /** Everything is read-only after the combat ends. */
   protected readonly live = computed(() => this.encounter().status !== EncounterStatus.ENDED);
@@ -282,17 +288,8 @@ export class OrderList {
 
   /** The line under the name of a compact row: "Inic. 14 · CA 15", or the state word first ("Escondido · inic. 7"). */
   protected compactSub(c: Combatant, inGroup: boolean): string {
-    const init = c.initiative !== undefined && !inGroup ? c.initiative : null;
-    const state = rowState(c);
-    if (state) {
-      return joinDots([state, init === null ? '' : `inic. ${init}`].filter(Boolean));
-    }
-    return joinDots(
-      [
-        init === null ? '' : `Inic. ${init}`,
-        rowDetail(c, this.encounter(), this.info().get(c.characterId), this.shield(c) > 0),
-      ].filter(Boolean),
-    );
+    const info = this.info().get(c.characterId);
+    return compactLine(c, this.encounter(), info, this.shield(c) > 0, inGroup);
   }
 
   /** The limits of a creature's actions, one line each in the opened row (the server sends them to the master and the controller only). */

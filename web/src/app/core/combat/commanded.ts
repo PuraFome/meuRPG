@@ -207,6 +207,29 @@ export function ownerRows(
   );
 }
 
-export const commandedOf = (_e: Encounter, _owner: Combatant): Combatant[] => [];
-export const orderWithoutCommanded = (e: Encounter): readonly Combatant[] => e.combatants;
-export const commandedLine = (_e: Encounter, _c: Combatant, _master: boolean): string => '';
+/**
+ * In the order (the column, the strip, the master's list, the setup of the initiative) a commanded creature stands
+ * under its owner, with no number and no turn; at 0 hit points it leaves. These say which, whose it is and who is told.
+ */
+const standsUnder = (e: Encounter, c: Combatant): Combatant | null =>
+  c.actsOnOwnerBonus ? ownerOf(e, c) : null;
+
+/** The creatures that stand under this combatant's row. */
+export const commandedOf = (e: Encounter, owner: Combatant): Combatant[] =>
+  e.combatants.filter((c) => !c.defeated && standsUnder(e, c)?.id === owner.id);
+
+/** A combatant and the creatures under it: one list item when there is more than it. */
+export const withCommanded = (e: Encounter, c: Combatant): Combatant[] => [c, ...commandedOf(e, c)];
+
+/** The order's own rows: everyone but the commanded creatures whose owner the reader has, and the fallen ones. */
+export const orderWithoutCommanded = (e: Encounter): Combatant[] =>
+  e.combatants.filter((c) => !c.actsOnOwnerBonus || (!c.defeated && !ownerOf(e, c)));
+
+/** "Age com a ação bônus de Brasa"; with no owner in the list only the master is told, anyone else reads nothing. */
+export function commandedLine(e: Encounter, c: Combatant, master: boolean): string {
+  if (!c.actsOnOwnerBonus) {
+    return '';
+  }
+  const owner = ownerOf(e, c)?.label ?? (master ? 'quem comanda' : '');
+  return owner ? `Age com a ação bônus de ${owner}` : '';
+}
