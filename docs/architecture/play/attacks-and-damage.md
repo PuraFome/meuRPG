@@ -535,7 +535,7 @@ A rider with a save has the app roll the target's after the answer.
 The move uses the [forced movement](movement.md#forced-movement); a 5 ft move on the diagonal is one square and counts 5 ft.
 A rider of once a turn closes the attacker's other open offers of it when applied.
 A late answer, another player's and an id with no offer are all `HIT_RIDER_OVER`.
-The log line carries the feature's name (for a player, only of a player's character) and never the target's roll or bonus to a player; the undo of the hit takes the offers back, and an answered one cannot be undone.
+The log line carries the feature's name (for a player, only of a player's character) and never the target's roll or bonus to a player; the undo of the hit takes the offers back. The answer is undone on its own, unless an area caught the creature or asks its save ([Undo](undo.md)).
 
 ### A creature's actions and riders
 

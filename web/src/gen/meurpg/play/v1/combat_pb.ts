@@ -22294,12 +22294,11 @@ export const CombatService: GenService<{
    * what a failure does and writes the line. The monk's player or the master.
    *
    * Errors:
-   *   - `failed_precondition` with HIT_RIDER_OVER: there is no offer of that id (of any kind), or,
-   *     for a FEATURE offer, it no longer counts or is not the caller's.
-   *   - `not_found`, `permission_denied`: a monk's offer as TakeAction; `permission_denied` for a
-   *     creature's rider asked by a player.
+   *   - `failed_precondition` with HIT_RIDER_OVER, for every kind: there is no offer of that id, or it is not the
+   *     caller's to answer (the same refusal for both); for a FEATURE offer, also when it no longer counts.
    *   - `failed_precondition`: a monk's or a creature's offer was already answered, or its round is
    *     over; or, for Stunning Strike, there is no ki point left.
+   *   - `not_found`: the attacker or the target of the offer is no longer in the combat (the master).
    *   - `invalid_argument`: the choice or the distance is not one the offer has.
    *
    * @generated from rpc meurpg.play.v1.CombatService.UseHitRider

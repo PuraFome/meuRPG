@@ -4,7 +4,10 @@
 It is a compensation, not an erasure: the history keeps both the action and the undo.
 The code is `combat_undo.go` and `combat_undo_kinds.go`.
 
-The answer to a feature's offer of a push or a pull (`hit_rider` of the feature kind, `riderAnswered`) is an action of its own. Its undo puts the creature back, opens the offer again with the ones a once-a-turn answer closed, and gives back a Legendary Resistance its save spent. The undo of the hit then takes the offer away. An answer after which an area caught the creature is not undone, since the area's line closes the chain.
+The answer to a feature's offer of a push or a pull (`hit_rider` of the feature kind, `riderAnswered`) is an action of its own. Its undo puts the creature back, opens the offer again with the ones a once-a-turn answer closed, and gives back a Legendary Resistance its save spent. The undo of the hit then takes the offer away, except when the answer was held for a Legendary Resistance: the held event stays under it and closes the chain, so the hit is not undone.
+Its undo is told to whoever was told of the answer (`publishRiderAnswered`).
+An answer is not undone when the move reached an area of RN-37: the area caught the creature, asks its save (pending or answered), or followed the creature as its own aura (`Area` in the event).
+The master then puts the creature back with a forced move, and discards or undoes the area's damage as RN-37 says.
 
 ## What can be undone
 
@@ -24,7 +27,7 @@ A saving throw answered from a window that holds nothing closes the chain as any
 The cast is older than its answer, so it is undone after it.
 The use of a limited action is given back by the undo of the event that spent it (`limit_key` on the event): the Recharge action is available again, or the action with uses a day has the use back ([Creatures](creatures.md#limited-actions)).
 The roll of a Recharge action at a turn start (`recharge_rolled`) cannot be undone, and it closes the chain like the turn change.
-The death confirmation cannot be undone, and neither can a contest, a hit rider, a turn passing, an effect's or a concentration's saving throw (so a use of Legendary Resistance on those saves, or on a rider's, is not given back; a zone's catch at a cast is the exception above).
+The death confirmation cannot be undone, and neither can a contest, a monk's or a creature's hit rider, the line of a spell's hit effect, a turn passing, an effect's or a concentration's saving throw (so a use of Legendary Resistance on those saves, or on a monk's or a creature's rider, is not given back; a zone's catch at a cast is the exception above).
 The undo of an attack gives back the piece of ammunition the shot took, in the same transaction, and takes the shot's line out of the log ([Attacks and damage](attacks-and-damage.md#the-two-step-attack)).
 The use of a charge of a magic item cannot be undone: `item_charge_spent`, `item_charges_restored` and `item_destroyed` are not undoable kinds, so each closes the chain, and the attack before it can no longer be undone ([Item charges](item-charges.md)).
 The use of a consumable (`consumable_used`) is the same: it spends a unit of the sheet, and it closes the chain.
