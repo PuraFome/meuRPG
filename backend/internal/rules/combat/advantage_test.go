@@ -310,7 +310,7 @@ func TestSaveModeSources(t *testing.T) {
 		{"dodge gives advantage on dexterity saves", SaveScene{Creature: Creature{Dodging: true}, Ability: "dex"}, []string{SourceDodgingSave}},
 		{"dodge gives nothing on a wisdom save", SaveScene{Creature: Creature{Dodging: true}, Ability: "wis"}, []string{}},
 		{"dodge is lost at speed 0", SaveScene{Creature: Creature{Dodging: true, Conditions: []string{"condition:grappled"}}, Ability: "dex"}, []string{}},
-		{"squeezed imposes disadvantage on dexterity saves", SaveScene{Creature: Creature{Squeezed: true}, Ability: "dex"}, []string{SourceSqueezed}},
+		{"squeezed imposes disadvantage on dexterity saves", SaveScene{Creature: Creature{Squeezed: true}, Ability: "dex"}, []string{SourceSqueezedSave}},
 		{"squeezed leaves other saves alone", SaveScene{Creature: Creature{Squeezed: true}, Ability: "str"}, []string{}},
 		{"squeezed leaves dexterity checks alone", SaveScene{Creature: Creature{Squeezed: true}, Ability: "dex", Check: true}, []string{}},
 		{"restrained imposes disadvantage on dexterity saves", SaveScene{Creature: Creature{Conditions: []string{"condition:restrained"}}, Ability: "dex"}, []string{SourceRestrainedSave}},

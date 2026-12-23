@@ -197,6 +197,19 @@ SELECT * FROM combatants
 WHERE encounter_id = $1
 ORDER BY order_index, created_at, id;
 
+-- name: ListSpaces :many
+-- What settling the spaces reads (combat_squeeze.go): the combatants whose space can be less than whole. A rider is
+-- listed for its mount's sake.
+SELECT id, size, grid_col, grid_row, mounted_on_id, hidden, space_off FROM combatants
+WHERE encounter_id = $1 AND NOT dismissed
+    AND (size IN ('large', 'huge', 'gargantuan') OR mounted_on_id IS NOT NULL OR space_off <> 0);
+
+-- name: SetCombatantSpace :exec
+-- What a combatant's space does not hold, as worked out for where it stands (play/space.Pack).
+UPDATE combatants
+SET space_off = $2
+WHERE id = $1;
+
 -- name: InsertCombatant :one
 INSERT INTO combatants (
     encounter_id, character_id, user_id, label, kind, hidden, initiative, initiative_bonus, initiative_face,

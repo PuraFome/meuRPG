@@ -49,6 +49,15 @@ func (s Space) offWhere(out func(Square) bool) (off uint16) {
 	return off
 }
 
+// Off is what the space does not hold, a bit for each square of its block in reading order; 0 holds them all.
+func (s Space) Off() uint16 { return s.off }
+
+// WithOff is the space without the squares of off (Off), for a stored value read back.
+func (s Space) WithOff(off uint16) Space {
+	s.off = off
+	return s
+}
+
 // Squares are the squares of the space in reading order (row by row).
 func (s Space) Squares() []Square {
 	n := s.side()

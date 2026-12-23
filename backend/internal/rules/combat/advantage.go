@@ -94,9 +94,10 @@ const (
 	SourceTargetCreatureType = "target_creature_type"
 	// SourceFavor is the roller's own Inspiration, spent for advantage before the d20 (RN-43).
 	SourceFavor = "favor"
-	// SourceSqueezed is on the attack rolls and Dexterity saves of a squeezed creature, SourceSqueezedTarget on the
-	// attacks against it (SRD 5.1, "Squeezing into a Smaller Space").
+	// SourceSqueezed is on the attack rolls of a squeezed creature, SourceSqueezedSave on its Dexterity saves and
+	// SourceSqueezedTarget on the attacks against it (SRD 5.1, "Squeezing into a Smaller Space").
 	SourceSqueezed       = "squeezed"
+	SourceSqueezedSave   = "squeezed_save"
 	SourceSqueezedTarget = "squeezed_target"
 )
 
@@ -640,7 +641,7 @@ func dexSaveRules(s SaveScene) []sourceRule {
 		{c.dodgeHolds(), SourceDodgingSave, ModeAdvantage, ""},
 		{dangerSenseHolds(s), SourceDangerSense, ModeAdvantage, ""},
 		{c.Has(conditionRestrained), SourceRestrainedSave, ModeDisadvantage, conditionRestrained},
-		{c.Squeezed, SourceSqueezed, ModeDisadvantage, ""},
+		{c.Squeezed, SourceSqueezedSave, ModeDisadvantage, ""},
 	}
 }
 
