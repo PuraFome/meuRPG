@@ -48,6 +48,23 @@ func TestATableZoneIsFoundByItsRuleAndReadBackEqual(t *testing.T) {
 	}
 }
 
+func TestASpellIsLaidOutAsItsZone(t *testing.T) {
+	t.Parallel()
+	plain := link.Spell{Key: "spell:of-the-table", Level: 1, AreaSizeFt: 15}
+	if got := Laid(plain, 3); got.ZoneLaid || got.ZoneSizeFt != 0 {
+		t.Errorf("Laid of a spell with no zone = %+v, want it unchanged", got)
+	}
+	fog := Laid(link.Spell{Key: "spell:fog-cloud", Level: 1}, 3)
+	if !fog.ZoneLaid || fog.ZoneSizeFt != 60 {
+		t.Errorf("Fog Cloud at slot 3 = laid %v, size %d; want laid, 60", fog.ZoneLaid, fog.ZoneSizeFt)
+	}
+	table := plain
+	table.AreaShape, table.Zone = string(grid.ShapeCube), &link.ZoneRule{Trigger: rules.ZoneStartOfTurn}
+	if got := Laid(table, 3); !got.ZoneLaid || got.ZoneSizeFt != 0 || got.AreaSizeFt != 15 {
+		t.Errorf("Laid of a table zone = %+v, want laid with its own size", got)
+	}
+}
+
 // The master's calls ride the zone's notes (the web shows them on the master's card alone, RN-37).
 func TestZoneDefsNameTheMastersCalls(t *testing.T) {
 	t.Parallel()

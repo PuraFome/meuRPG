@@ -523,9 +523,8 @@ func (f *castFlow) placeArea(ctx context.Context) error {
 	}
 	// A spell that keeps its area on the map lays it only when the request chooses a point: a cast without one is the
 	// spell as it was before the zones (its targets, its effects), and lays nothing.
-	if _, ok := zonedef.OfSpell(f.sp); ok && f.req.GetOrigin() != nil && !isTheatre(f.c.enc) {
-		f.sp.ZoneLaid = true
-		f.sp = zonedef.WithSize(f.sp, f.slotLevel)
+	if f.req.GetOrigin() != nil && !isTheatre(f.c.enc) {
+		f.sp = zonedef.Laid(f.sp, f.slotLevel)
 	}
 	f.placedArea = placementOf(f.sp) != playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED && !isTheatre(f.c.enc)
 	switch {
@@ -554,9 +553,6 @@ func (f *castFlow) planPlacedArea(ctx context.Context) error {
 	choice, err := areaChoiceOf(f.req.GetOrigin(), f.req.GetDirection(), grid.Grid{Columns: int(f.c.enc.GridColumns), Rows: int(f.c.enc.GridRows)})
 	if err != nil {
 		return err
-	}
-	if f.sp.ZoneLaid && placementOf(f.sp) == playv1.AreaPlacement_AREA_PLACEMENT_CASTER {
-		choice = areaChoice{} // centered on the caster: the point only says the cast lays the zone
 	}
 	if f.plan, err = planArea(areaInput{
 		v: f.v, terrain: f.terrain, cs: f.cs, caster: f.caster, sp: f.sp, choice: choice, wall: f.wall,

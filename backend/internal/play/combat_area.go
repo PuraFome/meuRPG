@@ -69,8 +69,8 @@ func placementOf(sp link.Spell) playv1.AreaPlacement {
 	return playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED
 }
 
-// laidAsZone says whether the spell's area is the zone's: a cast that lays it on the map, and always a spell that lays a
-// wall, whose line is not the one the spell's own data give (the turn options must say it is placed on a point).
+// laidAsZone says whether the spell's area is the zone's: a spell read as laid (zonedef.Laid), and always a spell that lays
+// a wall, whose line is not the one the spell's own data give.
 func laidAsZone(sp link.Spell, z zonedef.Def) bool { return sp.ZoneLaid || z.Kind == zonedef.Wall }
 
 // areaOf is the grid shape of a spell's area.
@@ -213,7 +213,8 @@ func (p *areaPlan) place(in areaInput, placement playv1.AreaPlacement, from grid
 		}
 		return area.FromCaster(from, *in.choice.dir), nil
 	default: // centered on the caster
-		if in.choice.origin != nil || in.choice.dir != nil {
+		// Of a spell laid as its zone, the point only says the cast lays the zone: it is not where the area goes.
+		if !in.sp.ZoneLaid && (in.choice.origin != nil || in.choice.dir != nil) {
 			return nil, badArea("this spell is centered on the caster: set neither origin nor direction")
 		}
 		return area.FromPoint(from), nil
@@ -402,9 +403,8 @@ func (s *Service) previewSpell(ctx context.Context, m authz.Membership, msg *pla
 	if err != nil {
 		return link.Spell{}, s.dbError(ctx, "read the spell", err)
 	}
-	if _, ok := zonedef.OfSpell(sp); ok && msg.GetOrigin() != nil {
-		sp.ZoneLaid = true // the preview of a cast that would lay the area as a zone
-		sp = zonedef.WithSize(sp, slotLevel)
+	if msg.GetOrigin() != nil {
+		sp = zonedef.Laid(sp, slotLevel) // the preview of a cast that would lay the area as a zone
 	}
 	return sp, nil
 }
@@ -504,10 +504,7 @@ func (s *Service) areaProto(ctx context.Context, res combatResult, ev actionEven
 	if err != nil {
 		return nil, s.dbError(ctx, "read the spell", err)
 	}
-	if _, ok := zonedef.OfSpell(sp); ok && ev.Placed {
-		sp.ZoneLaid = true // a placed cast of a spell that keeps its area laid it out as the zone says
-		sp = zonedef.WithSize(sp, slotLevelOf(ev))
-	}
+	sp = zonedef.Laid(sp, slotLevelOf(ev)) // a placed cast of a spell that keeps its area laid it out as the zone says
 	terrain, err := s.terrainOf(ctx, nil, res.session.CampaignID, enc)
 	if err != nil {
 		return nil, s.dbError(ctx, "read the terrain", err)

@@ -11,6 +11,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/play/spellreason"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -82,6 +83,9 @@ func (s *Service) spellTargetsFor(ctx context.Context, campaignID string, scene 
 // targetsOf lists the targets of one spell: who, the area and the range it is cast with, how many targets it
 // takes, the roll mode of a spell attack and the darts of each slot.
 func (sc *spellTargetScene) targetsOf(e spellTargetEntry, sp link.Spell) *playv1.SpellTargets {
+	if !sc.theatre { // on a map, a spell that keeps its area is offered as the cast that lays it
+		sp = zonedef.Laid(sp, e.level)
+	}
 	st := &playv1.SpellTargets{
 		SpellKey: e.key, Targets: spellTargetList(sc.terrain, sc.cs, sc.who, sc.v, sp, sc.theatre),
 		Placement: placementFor(sp, sc.theatre), AreaShape: areaShapeProto(sp, sc.theatre), AreaSizeFt: areaSizeFor(sp, sc.theatre),

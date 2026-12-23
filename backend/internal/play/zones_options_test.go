@@ -212,3 +212,47 @@ func TestSpiritGuardiansCastAsTheTurnOptionsSayLaysTheAura(t *testing.T) {
 		t.Errorf("zone = %v, want a %d-foot aura that follows the cleric at (%d,%d)", z, st.GetAreaSizeFt(), cleric.GetCol(), cleric.GetRow())
 	}
 }
+
+// The preview of a cast that lays the zone draws the squares the cast then lays: at the point, or around the caster when
+// the point is the caster's own square.
+func TestThePreviewOfAZoneSpellDrawsWhatTheCastLays(t *testing.T) {
+	t.Parallel()
+	for _, zc := range zoneCasters() {
+		for key := range zc.want {
+			t.Run(key, func(t *testing.T) {
+				t.Parallel()
+				c := zc.cave(t)
+				c.passTo(t, c.zoneFight(t), zc.label)
+				caster, u := byLabel(t, c.get(t, c.master), zc.label), c.playerOf(zc.label)
+				slot := slotOfLevel(max(1, zoneSpellLevel[key]))
+				own := &playv1.SpellOrigin{Col: caster.GetCol(), Row: caster.GetRow()}
+				shown, err := c.preview(t, u, zc.label, key, slot, own, nil)
+				if err != nil {
+					t.Fatalf("PreviewSpellArea() error = %v", err)
+				}
+				c.mustCastArea(t, u, zc.label, key, slot, at(own.GetCol(), own.GetRow()), nil)
+				laid := c.oneZone(t, c.master, key).GetSquares()
+				if len(laid) == 0 || !sameSquares(shown.GetSquares(), laid) {
+					t.Errorf("the preview drew %v, the cast laid %v", shown.GetSquares(), laid)
+				}
+			})
+		}
+	}
+}
+
+// zoneSpellLevel is the level of the spells of zoneCasters above the first.
+var zoneSpellLevel = map[string]int32{webKey: 2, spiritGuardiansKey: 3}
+
+// sameSquares says whether two answers name the same squares, in any order.
+func sameSquares(a, b []*playv1.SpellOrigin) bool {
+	in := map[[2]int32]bool{}
+	for _, sq := range a {
+		in[[2]int32{sq.GetCol(), sq.GetRow()}] = true
+	}
+	for _, sq := range b {
+		if !in[[2]int32{sq.GetCol(), sq.GetRow()}] {
+			return false
+		}
+	}
+	return len(a) == len(b)
+}

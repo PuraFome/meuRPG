@@ -318,6 +318,16 @@ func WithSize(sp link.Spell, slotLevel int) link.Spell {
 	return sp
 }
 
+// Laid is the spell laid out as its zone at the slot of a cast: ZoneLaid, so the placement and the area are the zone's,
+// and the size the zone has there. A spell that keeps no zone is returned unchanged.
+func Laid(sp link.Spell, slotLevel int) link.Spell {
+	if _, ok := OfSpell(sp); !ok {
+		return sp
+	}
+	sp.ZoneLaid = true
+	return WithSize(sp, slotLevel)
+}
+
 // Notes are the keys of what else the zone does, for the screens. The master's calls are the master's alone: the caster's
 // player gets the other notes and no call.
 func (d Def) Notes(master bool) []string {
