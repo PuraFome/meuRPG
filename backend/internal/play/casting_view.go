@@ -200,7 +200,7 @@ func (l castLens) view(r playdb.SpellCast) *playv1.OutsideCast {
 		out.CreatureIds = r.CreatureIds
 	}
 	out.RulesPassed = l.rules[r.ID] // read only for the casts the viewer reads the rules of
-	for _, t := range castrow.OfCharacters(castTargetsOf(r)) {
+	for _, t := range castrow.OfCharacters(castrow.Read(castTargetsOf(r), r.CasterID, l.readsRulesOf(r.CasterID))) {
 		if !l.master && l.leftOut(r, t.ID) {
 			continue
 		}

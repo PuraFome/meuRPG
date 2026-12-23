@@ -331,7 +331,7 @@ export function namesList(names: readonly string[]): string {
 
 /** The roll of a healing or temporary-hit-points cast, as the sheet writes it: "1d8 (6) + 3 (modificador) + 3 (Discípulo da Vida: 2 + nível da magia) = 12". */
 export function rollLine(cast: OutsideCast, extra: number): string {
-  if (cast.diceCount === 0 && cast.rollTotal === 0) {
+  if (cast.faces.length === 0 && cast.rollTotal === 0) {
     return '';
   }
   const sum = cast.faces.reduce((a, b) => a + b, 0);

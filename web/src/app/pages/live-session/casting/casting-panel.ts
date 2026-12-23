@@ -236,6 +236,10 @@ export class CastingPanel {
       await run();
       await this.load();
     } catch (err) {
+      // What refused a finish may have changed what it asks for, the dice for one: read the casts again.
+      if (what === 'finish') {
+        await this.load();
+      }
       this.error.set(castingErrorText(err));
     } finally {
       this.busyId.set('');

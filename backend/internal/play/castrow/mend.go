@@ -148,6 +148,15 @@ func Mended(cr link.Creature, total int) Target {
 
 func clamp32(n int) int32 { return conv.Int32(min(max(n, 0), 1<<30)) }
 
+// Read is ts as a viewer of a caster's cast reads it. Who may not read the caster's creature (reads false) reads a
+// mended one as the cast with no creature ends: the caster, narrated.
+func Read(ts []Target, casterID string, reads bool) []Target {
+	if !reads && slices.ContainsFunc(ts, func(t Target) bool { return t.Creature != "" && t.Effect != "" }) {
+		return []Target{{ID: casterID, Effect: link.EffectNarrated}}
+	}
+	return ts
+}
+
 // ViewCreature writes on out what a viewer reads of a creature target. reads is the master and the caster's player: they get
 // its line and, while the spell is cast, the dice to roll (by creature). Anyone else gets no line and no dice.
 func ViewCreature(out *playv1.OutsideCast, ts []Target, reads bool, dice map[string]link.Dice) {
@@ -168,11 +177,11 @@ func ViewCreature(out *playv1.OutsideCast, ts []Target, reads bool, dice map[str
 	}
 }
 
-// DiceOf are the mending dice of each creature that has them, by creature.
+// DiceOf are the mending dice to roll for each creature, by creature: a full one has none to roll.
 func DiceOf(living []link.Creature) map[string]link.Dice {
 	dice := map[string]link.Dice{}
 	for _, cr := range living {
-		if d, ok := mendDice(cr); ok {
+		if d, ok := mendDice(cr); ok && !Full(cr) {
 			dice[cr.ID] = d
 		}
 	}
