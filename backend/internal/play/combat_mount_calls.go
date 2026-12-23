@@ -289,21 +289,16 @@ func (s *Service) fireTrapOnRide(ctx context.Context, c *combatTx, call rideCall
 	if err != nil {
 		return nil, err
 	}
-	th.landed(to)
-	ev, err := th.fire(ctx, c, cs, after)
-	if err != nil || ev == nil {
-		return made, err
+	if !call.dismount { // the rider takes its mount's space
+		th.space = spaceOf(cs, done.mount)
 	}
+	th.landed(to)
+	done.hook = th
 	kind := eventCombatantMounted
 	if call.dismount {
 		kind = eventCombatantDismounted
 	}
-	if err := insertEvent(ctx, c, kind, &c.actorUserID, nil, made); err != nil {
-		return nil, err
-	}
-	th.fired, done.hook = ev, th
-	c.kind = eventTrapTriggered
-	return actionEvent{Round: c.enc.Round, Actor: after.ID, Trap: ev, OnTurn: made.OnTurn}, nil
+	return th.fireAll(ctx, c, kind, made, cs, after)
 }
 
 // rideMountOf is the mount of the ride: the one the rider sits on for a dismount, the one the request names for a mount.

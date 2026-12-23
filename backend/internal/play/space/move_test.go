@@ -39,3 +39,22 @@ func TestSpaceRoomACutShortWalkEndsWhereTheSpaceIsFree(t *testing.T) {
 		t.Errorf("CutShort with no room = %v, %v; want the start and no door", to, opens)
 	}
 }
+
+// A creature of one square is kept out of a bigger creature's space when the master's walk is cut short, and of nothing
+// else: walls and creatures of one square leave it where the walk stopped.
+func TestCutShortForOneSquare(t *testing.T) {
+	g := grid.Grid{Columns: 8, Rows: 2}
+	terrain := grid.Terrain{Grid: g, Walls: grid.NewLayer(g)}
+	terrain.Walls.Set(4, 0, true)
+	st := grid.Stopped{Reached: grid.Square{Col: 4}, Entered: []grid.Square{{Col: 1}, {Col: 2}, {Col: 3}, {Col: 4}}, Reason: grid.StopLocked}
+	goblin := grid.Mover{Size: grid.SizeSmall, Side: 1}
+	from := grid.Space{Side: 1}
+	one := Body{Space: grid.Space{At: grid.Square{Col: 4}}, Size: grid.SizeMedium, Hostile: true}
+	if to, _ := CutShort(terrain, from, st, []Body{one}, goblin); to != st.Reached {
+		t.Errorf("among creatures of one square the walk ends on %v, want %v", to, st.Reached)
+	}
+	ogre := Body{Space: grid.Space{At: grid.Square{Col: 3}, Side: 2}, Size: grid.SizeLarge, Hostile: true}
+	if to, _ := CutShort(terrain, from, st, []Body{ogre}, goblin); to != (grid.Square{Col: 2}) {
+		t.Errorf("with an ogre on (3, 0) the walk ends on %v, want (2, 0)", to)
+	}
+}

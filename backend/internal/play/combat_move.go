@@ -710,7 +710,7 @@ func (a *moveAttempt) planWalk(p playerPlan) error {
 		return err
 	}
 	a.opened = st.Opens
-	a.th.marked(st.Marked, st.MarkedAt)
+	a.th.marked(st, a.to)
 	if st.Reached == p.origin && a.to != p.origin {
 		a.stayAsItWas()
 	}
@@ -818,13 +818,13 @@ func (a *moveAttempt) planMasterWalk() error {
 	}
 	origin := squareOfCombatant(a.target)
 	st := grid.Terrain{Grid: a.terrain.Grid, Doors: a.terrain.Doors}.MoveUntil(origin, a.to, nil, a.mover, nil, math.MaxInt)
-	if st.Reason == grid.StopLocked && len(st.Entered) == 0 {
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_DOOR_LOCKED, "the door is locked")
-	}
 	a.made.StoppedEarly, a.made.LockedDoor = st.Reason != grid.StopNone, st.Reason == grid.StopLocked
 	a.to, a.opened = st.Reached, st.Opens
-	if st.Reason != grid.StopNone && a.mover.Side > 1 {
+	if st.Reason != grid.StopNone {
 		a.to, a.opened = space.CutShort(a.terrain, grid.Space{At: origin, Side: a.mover.Side}, st, a.roomBodies(), moverOf(a.target))
+	}
+	if st.Reason == grid.StopLocked && a.to == origin { // the walk goes nowhere: refused, nothing written
+		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_DOOR_LOCKED, "the door is locked")
 	}
 	a.length = grid.LengthDFt(origin, a.to)
 	return nil

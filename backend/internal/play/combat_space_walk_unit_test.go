@@ -124,7 +124,7 @@ func TestSpaceUnitATrapIsEnteredByAnySquareOfALanding(t *testing.T) {
 	t.Parallel()
 	th := &trapHook{traps: []maplink.Trap{{PointID: "p", Squares: []grid.Square{walkSq(3, 3)}}}, space: grid.Space{Side: 2}}
 	th.landed(walkSq(2, 2))
-	if th.entered == nil {
+	if len(th.entered) == 0 {
 		t.Error("the far square came down on the trap and it did not fire")
 	}
 }
@@ -156,5 +156,47 @@ func TestSpaceUnitDragRoomReadsTheWholeSpace(t *testing.T) {
 	}
 	if !slices.ContainsFunc(cs, func(o playdb.Combatant) bool { return o.ID == "ogre" }) {
 		t.Error("dragRoom changed the list it was given")
+	}
+}
+
+// masterWalk is the master's walk of who from (0, 0) past a locked door.
+func masterWalk(who playdb.Combatant, others []playdb.Combatant, door, wall, to grid.Square) (*moveAttempt, error) {
+	g := grid.Grid{Columns: 8, Rows: 4}
+	terrain := grid.Terrain{Grid: g, Walls: grid.NewLayer(g), Doors: grid.NewDoorLayer(g)}
+	terrain.Doors.Set(door.Col, door.Row, grid.DoorLocked)
+	terrain.Walls.Set(wall.Col, wall.Row, true)
+	a := &moveAttempt{
+		cs: append([]playdb.Combatant{who}, others...), target: who, terrain: terrain, to: to,
+		mover: grid.Mover{Size: sizeToGrid[who.Size], Side: sizeToGrid[who.Size].Side()},
+	}
+	return a, a.planMasterWalk()
+}
+
+func TestSpaceUnitTheMastersCutShortWalkOfOneSquareStaysOutOfABigOne(t *testing.T) {
+	t.Parallel()
+	a, err := masterWalk(walker("gob", "enemy", "small", 0, 0), []playdb.Combatant{walker("ogre", "enemy", "large", 3, 0)},
+		walkSq(5, 0), walkSq(7, 3), walkSq(7, 0))
+	if err != nil || a.to != walkSq(2, 0) {
+		t.Errorf("the walk ends on %v (%v), want (2, 0)", a.to, err)
+	}
+}
+
+func TestSpaceUnitTheMastersWalkThatGoesNowhereIsRefused(t *testing.T) {
+	t.Parallel()
+	_, err := masterWalk(walker("ogre", "enemy", "large", 0, 0), nil, walkSq(3, 0), walkSq(2, 1), walkSq(6, 0))
+	if err == nil {
+		t.Error("a walk that ends where it started before a locked door was not refused")
+	}
+}
+
+// A walk that enters a trap takes every trap under the whole space at that step.
+func TestSpaceUnitABigWalkEntersEveryTrapOfItsStep(t *testing.T) {
+	t.Parallel()
+	th := &trapHook{traps: []maplink.Trap{
+		{PointID: "p", Squares: []grid.Square{walkSq(3, 0)}}, {PointID: "q", Squares: []grid.Square{walkSq(3, 1)}},
+	}, space: grid.Space{Side: 2}, origin: walkSq(0, 0)}
+	th.marked(grid.Stopped{Marked: true, MarkedAt: walkSq(3, 0)}, walkSq(6, 0))
+	if len(th.entered) != 2 {
+		t.Errorf("entered %d traps, want 2", len(th.entered))
 	}
 }

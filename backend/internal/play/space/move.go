@@ -20,8 +20,12 @@ func ForMove(start grid.Space, bodies []Body) grid.OccupantMap {
 
 // CutShort is where a walk of the master's that st stopped ends, with from the mover's space at the start: the last
 // stored square entered where he may put it (ForMaster), else the start; and the doors of st that the way there opens.
+// A creature of one square is kept out of a bigger creature's space alone.
 func CutShort(t grid.Terrain, from grid.Space, st grid.Stopped, bodies []Body, m grid.Mover) (grid.Square, []grid.Square) {
 	n := len(st.Entered)
+	if from.Side <= 1 { // the master's walk passes the walls
+		t = grid.Terrain{Grid: t.Grid}
+	}
 	for n > 0 && ForMaster(t, from.MoveTo(st.Entered[n-1]), bodies, m) != Fits {
 		n--
 	}

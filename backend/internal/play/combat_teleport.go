@@ -216,17 +216,12 @@ func (f *castFlow) fireTrapOnLanding(ctx context.Context, made actionEvent) (any
 		return nil, err
 	}
 	th.landed(*f.landing)
-	ev, err := th.fire(ctx, f.c, f.cs, *f.landed)
-	if err != nil || ev == nil {
+	own, err := th.fireAll(ctx, f.c, eventSpellCast, made, f.cs, *f.landed)
+	if err != nil || own.Trap == nil {
 		return made, err
 	}
-	if err := insertEvent(ctx, f.c, eventSpellCast, &f.c.actorUserID, nil, made); err != nil {
-		return nil, err
-	}
-	th.fired = ev
 	f.out.hook = th
-	f.c.kind = eventTrapTriggered
-	f.out.made.Trap = ev
+	f.out.made.Trap = own.Trap
 	return f.out.made, nil
 }
 

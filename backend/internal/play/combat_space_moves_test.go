@@ -82,3 +82,36 @@ func TestSpaceAFarSquareEnteringATrapFiresIt(t *testing.T) {
 		t.Errorf("trap damages = %d, want the trap fired by the far square", n)
 	}
 }
+
+// Mounting takes the mount's space for the traps: an armed pit under a far square of the horse fires.
+func TestSpaceMountingEntersATrapUnderTheMountsFarSquare(t *testing.T) {
+	t.Parallel()
+	r := newTrapRig(t)
+	r.trap(t, "Fosso Dourado", 8, 8, pit("1d6"))
+	r.spaceFight(t)
+	r.mustMark(t, "Ogro", "controlled")
+	r.side(t, "Ogro", playv1.CombatantSide_COMBATANT_SIDE_PARTY)
+	r.mustMove(t, r.master, "Ogro", 7, 7) // covers (7..8, 7..8), beside Toren on (6, 7)
+	r.h.roller.queue(4)
+	r.mustMount(t, r.caio, "Toren", "Ogro")
+	if n := len(r.trapDamages(t)); n != 1 {
+		t.Errorf("trap damages = %d, want the trap fired by the mount's far square", n)
+	}
+}
+
+// Two traps entered by one step of a big creature both fire.
+func TestSpaceAStepIntoTwoTrapsFiresBoth(t *testing.T) {
+	t.Parallel()
+	r := newTrapRig(t)
+	r.trap(t, "Fosso Dourado", 9, 7, pit("1d6"))
+	r.trap(t, "Fosso de Ferro", 9, 8, pit("1d6"))
+	r.spaceFight(t)
+	r.execSQL(t, `UPDATE combatants SET size = 'large' WHERE id = $1`, r.id(t, "Toren"))
+	r.h.roller.queue(4, 4)
+	if _, err := r.moveResult(t, r.caio, "Toren", 8, 7); err != nil {
+		t.Fatalf("MoveCombatant() error = %v", err)
+	}
+	if n := len(r.trapDamages(t)); n != 2 {
+		t.Errorf("trap damages = %d, want both traps fired", n)
+	}
+}

@@ -33,3 +33,28 @@ func MarkTrapOnRoute(r *playv1.ReachableSquare, ahead []maplink.Trap, from grid.
 		}
 	}
 }
+
+// TrapsEntered are the traps whose area has a square of s, where a creature came: for a space of one square the first
+// alone, else every one of them.
+func TrapsEntered(armed []maplink.Trap, s grid.Space) []maplink.Trap {
+	var out []maplink.Trap
+	for _, t := range armed {
+		if s.Any(t.Covers) {
+			out = append(out, t)
+			if s.Side <= 1 {
+				break
+			}
+		}
+	}
+	return out
+}
+
+// StepSpace is the space at the first step of the line from from's stored square to to that holds at.
+func StepSpace(from grid.Space, to, at grid.Square) grid.Space {
+	for _, st := range grid.Line(from.At, to) {
+		if s := from.MoveTo(st.Square); s.Has(at) {
+			return s
+		}
+	}
+	return grid.Space{At: at}
+}
