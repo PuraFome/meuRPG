@@ -1686,3 +1686,82 @@ for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as c
     await scanLossQuestions(browser, colorScheme);
   });
 }
+
+// MR-012, RN-10 (#1645): the player's map card on a phone with no scene open: the line that says who moves, "Mover Pensantus" and
+// "Procurar armadilhas" in two equal halves of one row, the light under them, the sheet and the notices of 8 s. E2E_SHOTS_DIR, when set,
+// also saves the screenshots (feat-options-support.ts).
+async function scanPhoneMapCardScreens(browser: Browser, colorScheme: 'light' | 'dark'): Promise<void> {
+  const width = 390;
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport: sizeOf(width) });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport: sizeOf(width), ...featShotScale });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const where = `(${colorScheme}, ${width}px)`;
+  let campaignId = '';
+  try {
+    await Promise.all([m.goto('/'), p.goto('/')]);
+    const table = await tableForScenes(m, p, `Acessibilidade cartão do mapa ${Date.now()}`, false);
+    campaignId = table.campaignId;
+    await setGridRPC(m, campaignId, table.mapId, 24);
+    const fog = await callRPC(m, 'meurpg.maps.v1.MapService/SetMapFog', { campaignId, mapId: table.mapId, fogEnabled: true, baseLight: 'LIGHT_LEVEL_BRIGHT' });
+    expect(fog.ok(), await fog.text()).toBeTruthy();
+    const switchTo = async (enabled: boolean) => {
+      const res = await callRPC(m, 'meurpg.maps.v1.MapService/SetMapPlayersMove', { campaignId, mapId: table.mapId, enabled });
+      expect(res.ok(), await res.text()).toBeTruthy();
+    };
+    const card = p.getByRole('region', { name: /^Mapa ·/ });
+    const move = card.getByRole('button', { name: 'Mover Pensantus', exact: true });
+    const search = card.getByRole('button', { name: 'Procurar armadilhas' });
+    const judge = async (screen: string, what: string) => {
+      await expectScreenPasses(p, `${what} ${where}`);
+      await card.scrollIntoViewIfNeeded();
+      await shootFeat(p, `1645-${screen}`, width, colorScheme);
+    };
+
+    await p.goto(`/campaigns/${campaignId}/session`);
+    await expect(card.getByText('O mestre move os tokens agora.')).toBeVisible();
+    await expect(card.getByRole('button', { name: /Luz que você carrega/ })).toBeVisible();
+    await expect(move).toHaveCount(0);
+    const alone = (await search.boundingBox())!;
+    await judge('chave-desligada', 'O cartão do mapa, o mestre move os tokens');
+
+    await switchTo(true);
+    await expect(card.getByText('O mestre liberou: agora você move Pensantus.').first()).toBeVisible();
+    await judge('liberou', 'O cartão do mapa, o mestre liberou');
+    // A page opened with the switch on has the usual line.
+    await p.reload();
+    await expect(card.getByText('Use “Mover Pensantus”. Os outros ficam com o mestre.')).toBeVisible();
+    await judge('mover', 'O cartão do mapa com "Mover Pensantus"');
+
+    // Two equal halves of 48 px, side by side; the search keeps its place and size with the other absent; no label spills out.
+    const [go, find] = await Promise.all([move.boundingBox(), search.boundingBox()]);
+    expect(Math.round(go!.height), '"Mover" is 48 px high').toBe(48);
+    expect(Math.round(find!.height), '"Procurar armadilhas" is 48 px high').toBe(48);
+    expect(Math.abs(go!.width - find!.width), 'two equal halves').toBeLessThanOrEqual(1);
+    expect(Math.abs(go!.y - find!.y), 'one row').toBeLessThanOrEqual(1);
+    expect(go!.x + go!.width, '"Mover" is at the left').toBeLessThan(find!.x);
+    expect(Math.abs(find!.x - alone.x) + Math.abs(find!.width - alone.width), 'the search keeps its half').toBeLessThanOrEqual(2);
+    for (const button of [move, search]) {
+      expect(await button.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight), 'the label is inside').toBe(true);
+    }
+
+    await move.click();
+    await expect(p.getByRole('dialog', { name: 'Mover Pensantus' })).toBeVisible();
+    await expectScreenPasses(p, `O cartão do mapa, a folha "Mover Pensantus" ${where}`);
+    await switchTo(false);
+    await expect(p.getByRole('dialog', { name: 'Mover Pensantus' })).toBeHidden();
+    await expect(card.getByText('O mestre voltou a mover os tokens.').first()).toBeVisible();
+    await judge('voltou', 'O cartão do mapa, o mestre voltou a mover os tokens');
+  } finally {
+    await endOpenSessionRPC(m, campaignId);
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
+  test(`o cartão do mapa do jogador com "Mover" passa no axe e nas conferências de layout no tema ${theme}, no celular`, { tag: ['@a11y', '@MR-012', '@RN-10'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await scanPhoneMapCardScreens(browser, colorScheme);
+  });
+}
