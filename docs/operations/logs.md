@@ -32,12 +32,13 @@ gcloud logging read 'resource.type="cloud_run_revision" AND jsonPayload.request_
 gcloud logging read 'resource.type="cloud_run_revision" AND jsonPayload.campaign_id="<id>"' --freshness=1d
 # Rate-limit hits (WARN, with the limit name and no IP)
 gcloud logging read 'resource.type="cloud_run_revision" AND jsonPayload.message="rate limit hit"' --freshness=1d
+# A query that counts or sorts takes no `--limit`: gcloud returns the newest lines first, so a limit cuts the period before the pipe reads it.
 # Refusals in the last day, counted by reason
 gcloud logging read 'resource.type="cloud_run_revision" AND jsonPayload.message="http request" AND jsonPayload.reason:*' \
-  --freshness=1d --limit=1000 --format='value(jsonPayload.reason)' | sort | uniq -c | sort -rn
-# The slowest calls by database time: db_ms, duration_ms, db_queries, tx_retries, path
+  --freshness=1d --format='value(jsonPayload.reason)' | sort | uniq -c | sort -rn
+# The 20 slowest calls by database time among those over 100 ms of it in the last day: db_ms, duration_ms, db_queries, tx_retries, path
 gcloud logging read 'resource.type="cloud_run_revision" AND jsonPayload.message="http request" AND jsonPayload.db_ms>100' \
-  --freshness=1d --limit=1000 \
+  --freshness=1d \
   --format='value(jsonPayload.db_ms,jsonPayload.duration_ms,jsonPayload.db_queries,jsonPayload.tx_retries,jsonPayload.path)' | sort -rn | head -20
 # The web app's errors: class, page, browser and first frame
 gcloud logging read 'resource.type="cloud_run_revision" AND jsonPayload.message="browser error"' --freshness=1d \
