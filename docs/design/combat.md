@@ -68,6 +68,16 @@ The browser draws what the server sends (reach from `GetMoveOptions`, totals, ve
   While the options of the next turn are on the way, these cards and the note stay as they were.
 - **Phone:** the pinned nav "Combate · Grupo · Conversa" ("Grupo" is the party's panel in the session, as outside a combat; the combat waits behind it); inside "Combate" the tabs "Turno · Ordem · Mapa" (no "Mapa" in a theatre combat), the same rows of "Mais do combate" in a "Mais" fold at the end of "Turno", and a fixed bar with the waiting tag and "Próximo turno" (the NPC card has no button of its own). The page keeps `scroll-padding` under the sticky bars so the focus never hides behind them.
 
+### A character without initiative in a running fight
+
+A character that comes into a running fight rolls its own initiative on its player's page. The fight does not wait.
+
+- **The card** is the setup's roll card (`player-initiative`), with the kicker "Você entrou no combate", the title "Role a iniciativa" and the lead "A luta continua enquanto você rola.". It has no "Quem já rolou". The dice box, the two ways, a kept d20's question, "Mudar" and "Suas criaturas" are the setup's. Its button is the only filled one: the creatures' buttons are outlined.
+- **Where:** under 1024 px it is first on the page, before the map. From 1024 px it is first in the actions rail, above the reaction. The rail is on for this character, also at 0 hit points.
+- **Focus** goes once to the title when the card arrives.
+- **After the roll** the card leaves. The turn card shows one neutral notice in its status region, after any damage that waits: "Iniciativa 18. Você age nesta rodada." or "… na próxima rodada.". The server says which (`Combatant.first_turn`); the web never works it out.
+- A refused roll says "Sua iniciativa já foi rolada." in the card's error place.
+
 ### The initiative setup
 
 The setup (status `SETUP`) is the bar, the "Ordem de iniciativa" list and, beside or under it, "Quem está surpreso?", "Tudo pronto" and the starting positions. Its parts answer to the width they are given, not to the screen's: from 1600 px the page puts the conversation column (380 to 420 px) beside the board, so the board is about 740 px at every width above, while on a laptop it is up to 1200 px. Container queries do the work (`.setup-wrap`, the list, the bar), never the viewport.

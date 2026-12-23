@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import type { Encounter } from '../../../../gen/meurpg/play/v1/combat_pb';
+import { ownCombatant } from '../../../core/combat/combat-view';
 import { owedDamages } from '../../../core/combat/owed-damage';
 import { HitRiderCard } from './hit-rider/hit-rider-card';
 import { CreatureHero } from './creature-turn/creature-hero';
@@ -65,6 +66,7 @@ export class CombatPlayerTurn {
   readonly reads = input.required<CombatPlayerTurnReads>();
   readonly encounter = input.required<Encounter>();
 
+  protected readonly own = computed(() => ownCombatant(this.encounter()));
   /** The damages the open creature tab's own banners already say. */
   private readonly said = computed(() => {
     const r = this.reads();

@@ -18,6 +18,9 @@
       [(selected)]="r.railTab"
     >
       <div appRailPanel="actions">
+        @if (lateCard(); as card) {
+          <div class="player__late"><ng-container *ngTemplateOutlet="card" /></div>
+        }
         <app-combat-actions
         [reads]="r"
         [encounter]="e"

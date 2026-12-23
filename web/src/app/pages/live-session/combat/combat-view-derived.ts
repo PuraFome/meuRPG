@@ -286,6 +286,7 @@ export abstract class CombatViewDerivedDirective extends CombatViewStateDirectiv
       (this.myTurn() && !!this.options()) ||
       !!this.creatureTab() ||
       !!this.offRail() ||
+      (this.laptop() && this.lateRoll()) ||
       this.chat() !== null,
   );
   /** The turn bar sticks under the bars of the page from 1024px, on the player's own turn. */

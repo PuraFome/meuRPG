@@ -4,12 +4,14 @@ import {
   ElementRef,
   Injector,
   Directive,
+  afterNextRender,
   computed,
   effect,
   inject,
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
@@ -33,7 +35,7 @@ import { CreaturesClient } from '../../../core/creatures/creatures-client';
 import { EncounterStatus } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { isTheatre } from '../../../core/combat/theatre';
 import { CreatureOptionsState } from '../../../core/combat/creature-options-state';
-import { CHARACTER_TAB, type MineTab, mineTabs } from '../../../core/combat/mine';
+import { CHARACTER_TAB, type MineTab, mineTabs, ownCreatures } from '../../../core/combat/mine';
 import { offersToAnswer } from '../../../core/combat/opportunity';
 import { LayersState } from '../../../core/maps/layers-state';
 import { CombatLogState } from '../../../core/combat/combat-log-state';
@@ -193,6 +195,30 @@ export abstract class CombatViewStateDirective {
     const e = this.encounter();
     const own = this.own();
     return !!e && !!own && acts(e, own);
+  });
+  /** A player whose character, or a creature of theirs, has no initiative in a running fight: the roll card is drawn. */
+  protected readonly lateRoll = computed(() => {
+    const e = this.encounter();
+    const own = this.own();
+    if (this.isMaster() || !own || e?.status !== EncounterStatus.ACTIVE) {
+      return false;
+    }
+    return [own, ...ownCreatures(e)].some((c) => c.initiative === undefined);
+  });
+  /** The character's own card is among them. */
+  private readonly lateCard = computed(
+    () => this.lateRoll() && this.own()?.initiative === undefined,
+  );
+  /** The focus goes to the card's title when it arrives, once, as it goes to the hero when a turn arrives. */
+  protected readonly focusLateCard = effect(() => {
+    if (this.lateCard()) {
+      untracked(() =>
+        afterNextRender(
+          () => this.host.nativeElement.querySelector<HTMLElement>('#roll-title')?.focus(),
+          { injector: this.injector },
+        ),
+      );
+    }
   });
   /** The tabs of the turn bar: the character, then each group of creatures (a casting's, in a joint turn, or one alone). */
   protected readonly tabs = computed<readonly MineTab[]>(() => {

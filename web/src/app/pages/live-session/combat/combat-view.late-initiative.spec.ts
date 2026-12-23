@@ -85,14 +85,16 @@ describe('CombatView, a character without initiative in a running fight', () => 
     expect(plain(c.querySelector('.roll__lead')?.textContent)).toBe(
       'A luta continua enquanto você rola.',
     );
-    expect(plain(c.querySelector('.roll__box')?.textContent)).toBe(
-      '1d20 + 3 Bônus de iniciativa de Tor: +3',
+    expect(plain(c.querySelector('.roll__dice')?.textContent)).toBe('1d20 + 3');
+    expect(plain(c.querySelector('.roll__cap')?.textContent)).toBe(
+      'Bônus de iniciativa de Tor: +3',
     );
     expect(button(el, 'Rolar no app')).toBeTruthy();
     expect(button(el, 'Digitar o resultado')).toBeTruthy();
     expect(plain(c.querySelector('.roll__way')?.textContent)).toContain(
-      'Seus dados nesta campanha: No app. Mudar',
+      'Seus dados nesta campanha: No app.',
     );
+    expect(button(el, 'Mudar')).toBeTruthy();
     expect(el.textContent).not.toContain('Quem já rolou');
   });
 

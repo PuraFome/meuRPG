@@ -2,7 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
-import type { PendingDamage } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import {
+  type Combatant,
+  FirstTurn,
+  type PendingDamage,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { listNames } from '../../../../core/combat/joint-turn';
 import type { OwedDamage } from '../../../../core/combat/owed-damage';
 import { MasterWait } from '../../../../shared/master-wait/master-wait';
@@ -10,7 +14,8 @@ import { MasterWait } from '../../../../shared/master-wait/master-wait';
 /**
  * "Falta rolar o dano" (or "a cura"), off the player's turn (#948, #1624): a hit of theirs or of a creature of theirs that nobody's turn
  * waits for, said in the turn card with the button that opens the sheet at it. Rolled on a character, it waits for the
- * master. The status region is in the card before anything arrives, so what arrives is read.
+ * master. The status region is in the card before anything arrives, so what arrives is read. It also says, after the damages,
+ * when a character that came into the fight and rolled has its first turn (`Combatant.first_turn`, from the server).
  */
 @Component({
   selector: 'app-owed-damages',
@@ -50,6 +55,12 @@ import { MasterWait } from '../../../../shared/master-wait/master-wait';
           </div>
         }
       }
+      @if (first(); as line) {
+        <div class="mr-notice mr-notice--neutral" data-testid="first-turn">
+          <mat-icon aria-hidden="true">check_circle</mat-icon>
+          <p><strong>Iniciativa {{ line.total }}.</strong> Você age {{ line.when }}.</p>
+        </div>
+      }
     </div>
   `,
   styles: `
@@ -82,6 +93,17 @@ import { MasterWait } from '../../../../shared/master-wait/master-wait';
 export class OwedDamages {
   readonly notices = input.required<readonly OwedDamage[]>();
   readonly busy = input(false);
+  /** The player's own combatant. */
+  readonly joined = input<Combatant | null>(null);
+  protected readonly first = computed(() => {
+    const own = this.joined();
+    const when = {
+      [FirstTurn.UNSPECIFIED]: '',
+      [FirstTurn.THIS_ROUND]: 'nesta rodada',
+      [FirstTurn.NEXT_ROUND]: 'na próxima rodada',
+    }[own?.firstTurn ?? FirstTurn.UNSPECIFIED];
+    return when && own?.initiative !== undefined ? { total: own.initiative, when } : null;
+  });
   /** The damage to roll. */
   readonly roll = output<PendingDamage>();
 

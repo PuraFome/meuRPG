@@ -306,7 +306,9 @@ export class TurnPanel {
   protected readonly before = computed(() => playsBefore(this.encounter()));
   protected readonly nextLine = computed(() => {
     const banner = this.banner();
-    if (banner.mine || banner.masterTurn || !banner.next) {
+    // One without initiative is last in the order and has no turn to be next for.
+    const waits = this.own()?.initiative === undefined;
+    if (banner.mine || banner.masterTurn || !banner.next || waits) {
       return null;
     }
     return banner.nextIsMine
