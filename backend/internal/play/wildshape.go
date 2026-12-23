@@ -95,7 +95,7 @@ func (s *Service) formEnds(ctx context.Context, q *playdb.Queries, tx pgx.Tx, se
 	if err != nil {
 		return nil, err
 	}
-	if err := dropFormClock(ctx, q, characterID); err != nil {
+	if err := dropFormClock(ctx, q, nil, characterID); err != nil {
 		return nil, err
 	}
 	if err := q.SetCombatantBodyOfCharacter(ctx, playdb.SetCombatantBodyOfCharacterParams{

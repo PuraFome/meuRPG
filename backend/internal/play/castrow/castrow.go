@@ -3,7 +3,6 @@
 package castrow
 
 import (
-	"reflect"
 	"slices"
 
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
@@ -63,18 +62,6 @@ func Readers(kept []string, sceneAll bool, inScene []string, casterUser string) 
 	}
 	slices.Sort(users)
 	return false, slices.Compact(users)
-}
-
-// Changed are the values of before and after that the other list does not hold.
-func Changed[T any](before, after []T) []T {
-	return append(missing(before, after), missing(after, before)...)
-}
-
-// missing are the values of a that b does not hold.
-func missing[T any](a, b []T) []T {
-	return slices.DeleteFunc(slices.Clone(a), func(v T) bool {
-		return slices.ContainsFunc(b, func(o T) bool { return reflect.DeepEqual(v, o) })
-	})
 }
 
 // Duration is the timed duration a cast records: nil when the spell has none.

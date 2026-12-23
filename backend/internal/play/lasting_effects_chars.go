@@ -126,7 +126,7 @@ func characterEffectProto(r playdb.CharacterEffect, name string, names func(stri
 	}
 	e.TagsPt = effectTagsPT(r, content)
 	if master {
-		e.PlayerVisible, e.Audience = r.PlayerVisible, audienceProto(r.Audience)
+		e.PlayerVisible, e.Audience = r.PlayerVisible, effecttext.AudienceProto(r.Audience)
 	}
 	return e
 }
@@ -169,8 +169,8 @@ func (s *Service) endCharacterEffectTx(ctx context.Context, tx pgx.Tx, h *hints,
 		var ev gameTimeEvent
 		_ = json.Unmarshal(done.Payload, &ev)
 		out.ended = ev.Ended
-		s.tellEffectsAgain(h, m.CampaignID)
-		return nil
+		h.replay()
+		return s.tellEffects(ctx, tx, h, m.CampaignID, ev.Told, nil)
 	}
 	row, err := q.GetCharacterEffect(ctx, playdb.GetCharacterEffectParams{ID: id, CampaignID: m.CampaignID})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -183,10 +183,6 @@ func (s *Service) endCharacterEffectTx(ctx context.Context, tx pgx.Tx, h *hints,
 	if err != nil {
 		return err
 	}
-	before, err := q.ListCharacterEffectsOfCampaign(ctx, m.CampaignID)
-	if err != nil {
-		return fmt.Errorf("list the effects: %w", err)
-	}
 	if msg.GetScope() == playv1.EffectEndScope_EFFECT_END_SCOPE_CONCENTRATION_GROUP {
 		out.ended, err = s.endCharacterCasting(ctx, c, row)
 	} else {
@@ -195,10 +191,14 @@ func (s *Service) endCharacterEffectTx(ctx context.Context, tx pgx.Tx, h *hints,
 	if err != nil {
 		return err
 	}
-	if err := s.appendKeyedEvent(ctx, q, keyedEvent{sessionID: session.ID, kind: eventLastingEnded, userID: m.UserID, key: key, hash: hash}, gameTimeEvent{Ended: out.ended}); err != nil {
+	told, err := s.toldBy(ctx, c)
+	if err != nil {
 		return err
 	}
-	return tellEffects(ctx, c, before)
+	if err := s.appendKeyedEvent(ctx, q, keyedEvent{sessionID: session.ID, kind: eventLastingEnded, userID: m.UserID, key: key, hash: hash}, gameTimeEvent{Ended: out.ended, Told: told}); err != nil {
+		return err
+	}
+	return s.tellEffects(ctx, tx, h, m.CampaignID, told, c.told)
 }
 
 // endCharacterCasting ends every effect of a casting on the characters, and the cast that held
@@ -208,6 +208,7 @@ func (s *Service) endCharacterCasting(ctx context.Context, c *combatTx, row play
 	if err != nil {
 		return 0, fmt.Errorf("end the casting: %w", err)
 	}
+	c.news().effectsTold(characterEffects(gone)...)
 	ended := int32(len(gone)) //nolint:gosec // a handful of effects
 	if err := s.afterCharacterEffectsGone(ctx, c, characterEffects(gone), endedMasterEnded); err != nil {
 		return 0, err
@@ -232,6 +233,7 @@ func (s *Service) endOneCharacterEffect(ctx context.Context, c *combatTx, row pl
 	if err := c.q.DeleteCharacterEffect(ctx, row.ID); err != nil {
 		return 0, fmt.Errorf("end the effect: %w", err)
 	}
+	c.news().effectsTold(row)
 	if err := s.afterCharacterEffectsGone(ctx, c, []playdb.CharacterEffect{row}, endedMasterEnded); err != nil {
 		return 0, err
 	}
@@ -241,8 +243,7 @@ func (s *Service) endOneCharacterEffect(ctx context.Context, c *combatTx, row pl
 	return 1, nil
 }
 
-// effectTagsPT are the tags the owner and the master read on an effect: the catalog's, then the
-// modifiers' and the notes.
+// effectTagsPT are the tags the owner and the master read: the catalog's, then the modifiers' and the notes.
 func effectTagsPT(r playdb.CharacterEffect, content *rules.Content) []string {
 	var tags []string
 	mods := modifiersOf(r.Modifiers)

@@ -8,35 +8,50 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/castrow"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
-// The hint spell_casts_changed (RN-10): the write notes the casts and the effects on characters it changed, and who hears
-// it is worked out from them, once, after the commit. A stream gets it at most once for a write.
+// The hint spell_casts_changed (RN-10): the write notes the casts, the effects on characters and the Inspiration dice it
+// changed, and who hears it is worked out from them, once, after the commit. A stream gets it at most once for a write.
 
 // castNews is what a write changed; it names its campaign once there is something to tell.
 type castNews struct {
 	campaignID string
 	casts      []playdb.SpellCast
 	effects    []playdb.CharacterEffect
+	dice       []string // the characters whose player holds, or gave, an Inspiration die that changed
 }
 
-// castsChanged notes casts and effects this write changed. The master hears of any.
-func (h *hints) castsChanged(campaignID string, casts []playdb.SpellCast, effects []playdb.CharacterEffect) {
-	h.news.campaignID = campaignID
-	h.news.casts, h.news.effects = append(h.news.casts, casts...), append(h.news.effects, effects...)
-	h.touch()
+// news is where the change notes what it altered, nil with nowhere to tell it.
+func (c *combatTx) news() *hints { return cmp.Or(c.castHints, c.hints) }
+
+// castsTold notes a cast this change ended or altered. The master hears of any.
+func (c *combatTx) castsTold(r playdb.SpellCast) {
+	if h := c.news(); h != nil {
+		h.news.campaignID, h.news.casts = c.session.CampaignID, append(h.news.casts, r)
+		h.touch()
+	}
 }
 
-// castsTold notes a cast this change ended or altered.
-func (c *combatTx) castsTold(r playdb.SpellCast) { c.noteNews([]playdb.SpellCast{r}, nil) }
+// effectsTold notes rows of character_effects a write put, changed or took away, next to the query that did it.
+func (h *hints) effectsTold(rows ...playdb.CharacterEffect) {
+	if h != nil && len(rows) > 0 {
+		h.news.campaignID, h.news.effects = rows[0].CampaignID, append(h.news.effects, rows...)
+		h.touch()
+	}
+}
 
-// noteNews notes what the change altered, when it has somewhere to tell it.
-func (c *combatTx) noteNews(casts []playdb.SpellCast, effects []playdb.CharacterEffect) {
-	if h := cmp.Or(c.castHints, c.hints); h != nil {
-		h.castsChanged(c.session.CampaignID, casts, effects)
+// diceTold notes Inspiration dice held outside a combat that game time counted down or ended.
+func diceTold[R playdb.DeleteExpiredCharacterInspirationRow | playdb.AdvanceCharacterInspirationRow](h *hints, rows []R) {
+	for _, row := range rows {
+		r := playdb.CharacterInspiration(row) // the same columns, read through the CTE
+		if h != nil {
+			h.news.campaignID, h.news.dice = r.CampaignID, append(h.news.dice, r.CharacterID, conv.OrZero(r.SourceCharacterID))
+			h.touch()
+		}
 	}
 }
 
@@ -46,7 +61,7 @@ func (s *Service) tellCastNews(ctx context.Context, say sayFn, n castNews) {
 	if n.campaignID == "" {
 		return
 	}
-	to, err := s.castHearers(ctx, n)
+	to, err := s.castHearers(ctx, nil, n)
 	if err != nil {
 		s.logger.ErrorContext(ctx, "play: cannot work out who hears of the casts", "error", err)
 		to = viewers{}
@@ -54,25 +69,26 @@ func (s *Service) tellCastNews(ctx context.Context, say sayFn, n castNews) {
 	sayTo(say, n.campaignID, true, to.audiences(), castsChangedMessage)
 }
 
-// castHearers are the players who may read one of the casts or effects of n.
-func (s *Service) castHearers(ctx context.Context, n castNews) (viewers, error) {
+// castHearers are the players who may read one of the casts or effects of n, or who hold or gave one of its dice.
+func (s *Service) castHearers(ctx context.Context, tx pgx.Tx, n castNews) (viewers, error) {
 	hidden, inScene := map[string]bool{}, allViewers()
-	session, err := s.queries.GetOpenGameSession(ctx, n.campaignID)
+	q := s.queriesIn(tx)
+	session, err := q.GetOpenGameSession(ctx, n.campaignID)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows): // no stage and no scene keep anything from anyone
 	case err != nil:
 		return viewers{}, err
 	default:
-		if hidden, err = hiddenNPCsOf(ctx, s.queries, session.ID); err != nil {
+		if hidden, err = hiddenNPCsOf(ctx, q, session.ID); err != nil {
 			return viewers{}, err
 		}
 		if partialScene(session) {
-			if inScene, err = scenePlayersOf(ctx, s.queries, session.ID); err != nil {
+			if inScene, err = scenePlayersOf(ctx, q, session.ID); err != nil {
 				return viewers{}, err
 			}
 		}
 	}
-	chars, err := s.charactersOfNews(ctx, n)
+	chars, err := s.charactersOfNews(ctx, tx, n)
 	if err != nil {
 		return viewers{}, err
 	}
@@ -83,12 +99,17 @@ func (s *Service) castHearers(ctx context.Context, n castNews) (viewers, error) 
 	for _, e := range n.effects {
 		out = out.union(effectHearersOf(e, chars[e.CharacterID]))
 	}
+	for _, id := range n.dice {
+		if user := chars[id].PlayerUserID; user != "" {
+			out = out.union(usersViewers([]string{user}))
+		}
+	}
 	return out, nil
 }
 
-// charactersOfNews reads the characters the casts and effects of n name, by ID.
-func (s *Service) charactersOfNews(ctx context.Context, n castNews) (map[string]link.Character, error) {
-	var ids []string
+// charactersOfNews reads the characters the casts, effects and dice of n name, by ID.
+func (s *Service) charactersOfNews(ctx context.Context, tx pgx.Tx, n castNews) (map[string]link.Character, error) {
+	ids := slices.DeleteFunc(slices.Clone(n.dice), func(id string) bool { return id == "" }) // a die with no giver
 	for _, r := range n.casts {
 		ids = append(ids, r.CasterID)
 		for _, t := range castTargetsOf(r) {
@@ -102,7 +123,7 @@ func (s *Service) charactersOfNews(ctx context.Context, n castNews) (map[string]
 	if len(ids) == 0 {
 		return out, nil
 	}
-	chars, err := s.roster.SessionCharacters(ctx, nil, n.campaignID, slices.Compact(slices.Sorted(slices.Values(ids))))
+	chars, err := s.roster.SessionCharacters(ctx, tx, n.campaignID, slices.Compact(slices.Sorted(slices.Values(ids))))
 	for _, ch := range chars {
 		out[ch.ID] = ch
 	}

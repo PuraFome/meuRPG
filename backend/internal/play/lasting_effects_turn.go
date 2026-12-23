@@ -324,9 +324,11 @@ func (s *Service) endEffectsOfTheDead(ctx context.Context, c *combatTx, cs []pla
 	if who.CharacterID == "" {
 		return nil
 	}
-	if err := c.q.DeleteCharacterEffectsOfCharacter(ctx, who.CharacterID); err != nil {
+	gone, err := c.q.DeleteCharacterEffectsOfCharacter(ctx, who.CharacterID)
+	if err != nil {
 		return fmt.Errorf("end the effects of the dead: %w", err)
 	}
+	c.news().effectsTold(characterEffects(gone)...)
 	return s.syncArmorBase(ctx, c, who.CharacterID)
 }
 

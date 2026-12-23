@@ -16,6 +16,7 @@ const (
 	blessSpell = "spell:bless"
 	armorSpell = "spell:mage-armor"
 	castsHint  = "SpellCastsChanged"
+	vitalsKind = "VitalsChanged"
 )
 
 // hintTable is one world watched by the four readers of the roads below: the master, the player of the caster (Ana), a
@@ -114,7 +115,15 @@ func (h *hintTable) setHitPoints(characterID string, hp int32) {
 	})))
 }
 
-// heard runs the road and returns what each stream got of it, without the vitals, the heartbeats and settle's marker.
+// byNature are the events a road tells besides the two hints under test, to readers it works out by its own rules: the
+// combat's, the map's, the scene's and the stream's own.
+var byNature = []string{
+	"Heartbeat", "CurrentMapChanged", "EncounterChanged", "TurnChanged", "CombatLogChanged", "CombatantMoved", "TokenMoved",
+	"VisionChanged", "MapChanged", "SceneChanged", "SceneCheckRolled", "StageChanged", "HeldRollsChanged",
+}
+
+// heard runs the road and returns, for each stream, what it got of it apart from byNature: the events by name, the vitals
+// with the character's ID.
 func (h *hintTable) heard(road func()) [][]string {
 	h.settle(h.streams...)
 	from := make([]int, len(h.streams))
@@ -126,19 +135,26 @@ func (h *hintTable) heard(road func()) [][]string {
 	out := make([][]string, len(h.streams))
 	for i, sw := range h.streams {
 		for _, ev := range sw.since(from[i]) {
-			if ev.GetCurrentMapChanged() != nil || ev.GetHeartbeat() != nil || ev.GetVitalsChanged() != nil {
-				continue
+			kind := strings.TrimSuffix(strings.TrimPrefix(fmt.Sprintf("%T", ev.GetEvent()), "*playv1.WatchGameSessionResponse_"), "_")
+			if kind == vitalsKind {
+				kind += " " + ev.GetVitalsChanged().GetVitals().GetCharacterId()
 			}
-			out[i] = append(out[i], strings.TrimSuffix(strings.TrimPrefix(fmt.Sprintf("%T", ev.GetEvent()), "*playv1.WatchGameSessionResponse_"), "_"))
+			if !slices.Contains(byNature, kind) {
+				out[i] = append(out[i], kind)
+			}
 		}
 	}
 	return out
 }
 
-// onlyHint checks that the readers in who got the hint and nothing else, and the others nothing.
+// onlyHint checks that the readers in who got the hint of the casts once and nothing else, and the others nothing; vitals
+// apart, which go to the master and the character's player alone (checkVitals).
 func (h *hintTable) onlyHint(t *testing.T, name string, who int, road func()) {
 	t.Helper()
-	for i, got := range h.heard(road) {
+	heard := h.heard(road)
+	h.checkVitals(t, name, heard)
+	for i, got := range heard {
+		got = slices.DeleteFunc(got, func(kind string) bool { return strings.HasPrefix(kind, vitalsKind) })
 		var want []string
 		if who&(1<<i) != 0 {
 			want = []string{castsHint}
@@ -149,18 +165,21 @@ func (h *hintTable) onlyHint(t *testing.T, name string, who int, road func()) {
 	}
 }
 
-// oneHint is onlyHint for a road that tells other things too: it counts the hints alone.
-func (h *hintTable) oneHint(t *testing.T, name string, who int, road func()) {
+// checkVitals checks that each vitals hint the road told reached the master and the character's player, and nobody else.
+func (h *hintTable) checkVitals(t *testing.T, name string, heard [][]string) {
 	t.Helper()
-	for i, got := range h.heard(road) {
-		n := 0
-		for _, kind := range got {
-			if kind == castsHint {
-				n++
+	owners := map[string]int{h.pens.GetId(): readsAna, h.toren.GetId(): readsCaio}
+	got := map[string]int{}
+	for i, kinds := range heard {
+		for _, kind := range kinds {
+			if id, ok := strings.CutPrefix(kind, vitalsKind+" "); ok {
+				got[id] |= 1 << i
 			}
 		}
-		if want := who >> i & 1; n != want {
-			t.Errorf("%s: %s got %d hints of the casts, want %d", name, h.streams[i].p.name, n, want)
+	}
+	for id, who := range got {
+		if want := readsMaster | owners[id]; who != want {
+			t.Errorf("%s: the vitals of %s reached the readers %04b, want %04b", name, id, who, want)
 		}
 	}
 }
@@ -174,6 +193,14 @@ func TestRN10_TheHintOfAChangedCastGoesToWhoMayReadIt(t *testing.T) {
 	h.checkNewConcentration(t)
 	h.checkCombatRoads(t)
 	h.checkArmorRoads(t)
+	h.checkCarriedCast(t)
+	h.checkSpentEffect(t)
+	h.checkCasterNoPlayerSees(t)
+	h.checkDieAtGameTime(t)
+}
+
+func (h *hintTable) advance() {
+	must(h.master.lasting.AdvanceGameTime(h.t.Context(), rq(&playv1.AdvanceGameTimeRequest{CampaignId: h.campaign, Seconds: 6, IdempotencyKey: newKey()})))
 }
 
 func (h *hintTable) checkRoadsThatEndACast(t *testing.T) {
@@ -207,10 +234,10 @@ func (h *hintTable) checkRoadsOfAnEffect(t *testing.T) {
 
 	h.blessBoth()
 	h.onlyHint(t, "game time", effect, func() {
-		must(h.master.lasting.AdvanceGameTime(h.t.Context(), rq(&playv1.AdvanceGameTimeRequest{CampaignId: h.campaign, Seconds: 6, IdempotencyKey: newKey()})))
+		h.advance()
 	})
 	h.onlyHint(t, "one ended effect", effect, func() {
-		h.endEffect(h.toren.GetId(), blessSpell, playv1.EffectEndScope_EFFECT_END_SCOPE_UNSPECIFIED)
+		h.endEffect(h.toren.GetId(), blessSpell, playv1.EffectEndScope_EFFECT_END_SCOPE_THIS)
 	})
 	h.onlyHint(t, "an added effect", effect, func() { h.give(h.toren.GetId(), blessSpell, true) })
 	h.onlyHint(t, "an added hidden effect", readsMaster, func() { h.give(h.pens.GetId(), armorSpell, false) })
@@ -233,14 +260,14 @@ func (h *hintTable) checkCombatRoads(t *testing.T) {
 	h.longRest()
 	h.blessBoth()
 	var id string
-	h.oneHint(t, "a combat's start", cast, func() {
+	h.onlyHint(t, "a combat's start", cast, func() {
 		revealed := false
 		id = must(h.master.combat.StartEncounter(ctx, rq(&playv1.StartEncounterRequest{
 			CampaignId: h.campaign, IdempotencyKey: newKey(), Name: "Emboscada", MapPointId: h.pts["battle"].GetId(),
 			Participants: []*playv1.Participant{{CharacterId: h.healer.GetId(), Hidden: &revealed}},
 		}))).GetEncounter().GetId()
 	})
-	h.oneHint(t, "a combat's end", cast, func() {
+	h.onlyHint(t, "a combat's end", cast, func() {
 		must(h.master.combat.EndEncounter(ctx, rq(&playv1.EndEncounterRequest{CampaignId: h.campaign, EncounterId: id, IdempotencyKey: newKey()})))
 	})
 }
@@ -259,7 +286,86 @@ func (h *hintTable) checkArmorRoads(t *testing.T) {
 	}
 	h.longRest() // no effect with a clock is left
 	h.give(h.pens.GetId(), armorSpell, false)
-	h.oneHint(t, "armor over a hidden effect", readsMaster, wear(h.pens.GetId(), "class:cleric", 3))
+	h.onlyHint(t, "armor over a hidden effect", readsMaster, wear(h.pens.GetId(), "class:cleric", 3))
 	h.give(h.toren.GetId(), armorSpell, true)
-	h.oneHint(t, "armor over an effect for everyone", readsMaster|readsAna|readsCaio|readsDuda, wear(h.toren.GetId(), "class:wizard", 1))
+	h.onlyHint(t, "armor over an effect for everyone", readsMaster|readsAna|readsCaio|readsDuda, wear(h.toren.GetId(), "class:wizard", 1))
+}
+
+// A concentration broken in a fight ends its cast when the combat does.
+func (h *hintTable) checkCarriedCast(t *testing.T) {
+	t.Helper()
+	ctx := t.Context()
+	h.longRest()
+	h.blessBoth()
+	encounter := must(h.master.combat.StartEncounter(ctx, rq(&playv1.StartEncounterRequest{
+		CampaignId: h.campaign, IdempotencyKey: newKey(), Name: "Emboscada", MapPointId: h.pts["battle"].GetId(),
+		Participants: []*playv1.Participant{{CharacterId: h.healer.GetId()}},
+	}))).GetEncounter()
+	i := slices.IndexFunc(encounter.GetCombatants(), func(c *playv1.Combatant) bool { return c.GetCharacterId() == h.pens.GetId() })
+	must(h.master.combat.EndConcentration(ctx, rq(&playv1.EndConcentrationRequest{
+		CampaignId: h.campaign, EncounterId: encounter.GetId(), CombatantId: encounter.GetCombatants()[i].GetId(), IdempotencyKey: newKey(),
+	})))
+	h.onlyHint(t, "a carried cast closed at the combat's end", readsMaster|readsAna|readsCaio, func() {
+		must(h.master.combat.EndEncounter(ctx, rq(&playv1.EndEncounterRequest{CampaignId: h.campaign, EncounterId: encounter.GetId(), IdempotencyKey: newKey()})))
+	})
+}
+
+// A check takes the die of Guidance, or a saving throw that of Resistance, and the effect ends.
+func (h *hintTable) checkSpentEffect(t *testing.T) {
+	t.Helper()
+	ctx := t.Context()
+	h.longRest()
+	h.setSceneTo(h.caio)
+	h.give(h.toren.GetId(), "spell:guidance", true)
+	h.give(h.toren.GetId(), "spell:resistance", true)
+	actions := must(h.caio.play.GetOpenScene(ctx, rq(&playv1.GetOpenSceneRequest{CampaignId: h.campaign}))).GetScene().GetActions()
+	h.onlyHint(t, "a spent effect", readsMaster|readsCaio, func() {
+		must(h.caio.play.RollSceneCheck(ctx, rq(&playv1.RollSceneCheckRequest{
+			CampaignId: h.campaign, ActionId: actions[0].GetId(), IdempotencyKey: newKey(), Roll: &playv1.RollSceneCheckRequest_RollInApp{RollInApp: true},
+		})))
+	})
+}
+
+// The cast of an NPC that is off the stage is read by the scene's players then; its effect on Toren by Caio, who is not one.
+func (h *hintTable) checkCasterNoPlayerSees(t *testing.T) {
+	t.Helper()
+	ctx := t.Context()
+	const hearers = readsMaster | readsCaio | readsDuda
+	h.editSheet(h.casterNPC.GetId(), func() *charactersv1.CharacterSheet {
+		sheet := h.fullSheet("class:cleric", "race:human", 3)
+		sheet.GetFull().PreparedSpellKeys = []string{blessSpell}
+		sheet.GetFull().Classes[0].Subclass = &charactersv1.ClassLevel_SubclassKey{SubclassKey: "subclass:life"}
+		return sheet
+	})
+	bless := func() string {
+		return must(h.master.casting.CastSpellOutsideCombat(ctx, rq(&playv1.CastSpellOutsideCombatRequest{
+			CampaignId: h.campaign, CasterCharacterId: h.casterNPC.GetId(), SpellKey: blessSpell, Slot: &playv1.SpellSlot{Level: 1},
+			TargetIds: []string{h.toren.GetId()}, IdempotencyKey: newKey(),
+		}))).GetCast().GetId()
+	}
+	h.longRest()
+	h.setSceneTo(h.duda)
+	var id string
+	h.onlyHint(t, "a cast by an NPC off the stage", hearers, func() { id = bless() })
+	h.onlyHint(t, "its end", hearers, func() {
+		must(h.master.casting.EndActiveSpell(ctx, rq(&playv1.EndActiveSpellRequest{CampaignId: h.campaign, CastId: id, IdempotencyKey: newKey()})))
+	})
+	bless()
+	h.onlyHint(t, "its end by a rest", hearers, func() { h.rest(playv1.RestKind_REST_KIND_SHORT) })
+}
+
+// Game time counts down the die Toren, a bard, gave to Ana's character: the two players and the master.
+func (h *hintTable) checkDieAtGameTime(t *testing.T) {
+	t.Helper()
+	h.longRest()
+	h.editSheet(h.toren.GetId(), func() *charactersv1.CharacterSheet {
+		sheet := h.fullSheet("class:bard", "race:human", 3)
+		sheet.GetFull().Classes[0].Subclass = &charactersv1.ClassLevel_SubclassKey{SubclassKey: "subclass:lore"}
+		return sheet
+	})
+	h.longRest()
+	must(h.caio.resources.GiveBardicInspirationOutside(t.Context(), rq(&playv1.GiveBardicInspirationOutsideRequest{
+		CampaignId: h.campaign, TargetCharacterId: h.pens.GetId(), IdempotencyKey: newKey(),
+	})))
+	h.onlyHint(t, "game time over a die", readsMaster|readsAna|readsCaio, h.advance)
 }

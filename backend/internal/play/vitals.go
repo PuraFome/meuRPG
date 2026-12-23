@@ -166,7 +166,7 @@ func (s *Service) adjustWrite(ctx context.Context, tx pgx.Tx, h *hints, session 
 	}
 	run.shapeChanged = (before.GetWildShape() == nil) != (adjusted.GetWildShape() == nil)
 	run.visionMap = conv.OrZero(session.CurrentMapID)
-	ownBody, adjusted, err := s.leaveBeastForm(ctx, tx, q, session.ID, call, before, adjusted)
+	ownBody, adjusted, err := s.leaveBeastForm(ctx, tx, q, h, session.ID, call, before, adjusted)
 	if err != nil {
 		return err
 	}
@@ -197,7 +197,7 @@ func (s *Service) adjustWrite(ctx context.Context, tx pgx.Tx, h *hints, session 
 // points to 0) leaves: the character's own numbers are back on its combatant, and the history
 // says so (MR-037). It returns that body (nil when the form did not end) and the vitals as
 // they are then. The event has no combat, so it is nothing for an undo to take back.
-func (s *Service) leaveBeastForm(ctx context.Context, tx pgx.Tx, q *playdb.Queries, sessionID string, call adjustCall, before, adjusted *playv1.CharacterVitals) (*link.Character, *playv1.CharacterVitals, error) {
+func (s *Service) leaveBeastForm(ctx context.Context, tx pgx.Tx, q *playdb.Queries, h *hints, sessionID string, call adjustCall, before, adjusted *playv1.CharacterVitals) (*link.Character, *playv1.CharacterVitals, error) {
 	if before.GetWildShape() == nil || adjusted.GetWildShape() != nil || adjusted.GetHitPointsCurrent() <= 0 {
 		return nil, adjusted, nil
 	}
@@ -205,7 +205,7 @@ func (s *Service) leaveBeastForm(ctx context.Context, tx pgx.Tx, q *playdb.Queri
 	if err != nil {
 		return nil, adjusted, err
 	}
-	if err := dropFormClock(ctx, q, call.charText); err != nil {
+	if err := dropFormClock(ctx, q, h, call.charText); err != nil {
 		return nil, adjusted, err
 	}
 	seq, err := q.NextSessionEventSeq(ctx, sessionID)

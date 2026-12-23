@@ -89,13 +89,3 @@ func TestReaders(t *testing.T) {
 		}
 	}
 }
-
-func TestChanged(t *testing.T) {
-	t.Parallel()
-	type row struct{ id, left int }
-	got := Changed([]row{{1, 9}, {2, 9}, {3, 9}}, []row{{1, 9}, {2, 3}, {4, 9}})
-	want := []row{{2, 9}, {3, 9}, {2, 3}, {4, 9}}
-	if !slices.Equal(got, want) {
-		t.Errorf("Changed() = %v, want %v", got, want)
-	}
-}

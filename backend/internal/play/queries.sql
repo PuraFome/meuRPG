@@ -1978,12 +1978,18 @@ SELECT COALESCE(
       WHERE cb.character_id = $1 AND cs.kind = 'effect' AND cs.source_key = 'effect:wild-shape' AND cs.ends_round IS NOT NULL
       ORDER BY cs.created_at DESC, cs.id LIMIT 1), -1)::INT4 AS seconds_left;
 
--- name: DeleteFormClockOfCharacterOutside :exec
-DELETE FROM character_effects WHERE character_id = $1 AND source_key = 'effect:wild-shape';
+-- name: DeleteFormClockOfCharacterOutside :many
+WITH changed AS (
+    DELETE FROM character_effects WHERE character_id = $1 AND source_key = 'effect:wild-shape' RETURNING *
+)
+SELECT * FROM changed ORDER BY created_at, id;
 
--- name: DeleteCharacterEffectsOfCharacter :exec
+-- name: DeleteCharacterEffectsOfCharacter :many
 -- A character that died keeps no old effect when it lives again.
-DELETE FROM character_effects WHERE character_id = $1;
+WITH changed AS (
+    DELETE FROM character_effects WHERE character_id = $1 RETURNING *
+)
+SELECT * FROM changed ORDER BY created_at, id;
 
 -- name: SetCharacterEffectModifiers :exec
 UPDATE character_effects SET modifiers = $2 WHERE id = $1;
@@ -2019,11 +2025,10 @@ ORDER BY cs.created_at, cs.id;
 -- name: DeleteCharacterEffectsOfSpell :many
 -- The same spell cast again on a character replaces the first (SRD 5.1, Combining Magical
 -- Effects): the effects of the other castings go.
--- Returns their IDs.
 WITH changed AS (
-    DELETE FROM character_effects WHERE character_id = $1 AND source_key = $2 AND group_id <> $3 RETURNING id
+    DELETE FROM character_effects WHERE character_id = $1 AND source_key = $2 AND group_id <> $3 RETURNING *
 )
-SELECT id FROM changed ORDER BY id;
+SELECT * FROM changed ORDER BY created_at, id;
 
 -- name: GetLatestRestKindInSession :one
 -- The kind ('short' or 'long') of the latest rest the master took in the session. No row:
@@ -2058,11 +2063,17 @@ ON CONFLICT (character_id) DO UPDATE SET source_character_id = EXCLUDED.source_c
 -- name: DeleteCharacterInspiration :execrows
 DELETE FROM character_inspiration WHERE character_id = $1;
 
--- name: DeleteExpiredCharacterInspiration :exec
-DELETE FROM character_inspiration WHERE campaign_id = $1 AND seconds_left <= $2::INT4;
+-- name: DeleteExpiredCharacterInspiration :many
+WITH changed AS (
+    DELETE FROM character_inspiration WHERE campaign_id = $1 AND seconds_left <= $2::INT4 RETURNING *
+)
+SELECT * FROM changed ORDER BY character_id;
 
--- name: AdvanceCharacterInspiration :exec
-UPDATE character_inspiration SET seconds_left = seconds_left - $2::INT4 WHERE campaign_id = $1;
+-- name: AdvanceCharacterInspiration :many
+WITH changed AS (
+    UPDATE character_inspiration SET seconds_left = seconds_left - $2::INT4 WHERE campaign_id = $1 RETURNING *
+)
+SELECT * FROM changed ORDER BY character_id;
 
 -- name: DeleteCharacterInspirationOfCampaign :exec
 DELETE FROM character_inspiration WHERE campaign_id = $1;

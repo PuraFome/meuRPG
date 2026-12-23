@@ -207,7 +207,7 @@ func (g *gearBase) refit(ctx context.Context, body []byte) ([]byte, bool, error)
 
 // refitEffects works the base out again in the effects of the character, out of a combat and in
 // the combats, and says whether any record changed.
-func (g *gearBase) refitEffects(ctx context.Context, q *playdb.Queries, out []playdb.CharacterEffect, in []playdb.CombatantState) (bool, error) {
+func (g *gearBase) refitEffects(ctx context.Context, q *playdb.Queries, h *hints, out []playdb.CharacterEffect, in []playdb.CombatantState) (bool, error) {
 	touched := false
 	for _, r := range out {
 		body, changed, err := g.refit(ctx, r.Modifiers)
@@ -220,6 +220,7 @@ func (g *gearBase) refitEffects(ctx context.Context, q *playdb.Queries, out []pl
 		if err := q.SetCharacterEffectModifiers(ctx, playdb.SetCharacterEffectModifiersParams{ID: r.ID, Modifiers: body}); err != nil {
 			return false, fmt.Errorf("work out the base armor class again: %w", err)
 		}
+		h.effectsTold(r)
 		touched = true
 	}
 	for _, st := range in {
@@ -267,7 +268,7 @@ func (s *Service) GearChanged(ctx context.Context, tx pgx.Tx, campaignID, charac
 		return fmt.Errorf("list the effects in the combats: %w", err)
 	}
 	g := &gearBase{s: s, tx: tx, campaignID: campaignID, characterID: characterID}
-	touched, err := g.refitEffects(ctx, q, out, in)
+	touched, err := g.refitEffects(ctx, q, tellOf(t).steps(), out, in)
 	if err != nil || !touched {
 		return err
 	}
@@ -315,7 +316,7 @@ func (s *Service) ArmorWorn(ctx context.Context, tx pgx.Tx, campaignID, characte
 		return err
 	}
 	c.castHints = tellOf(t).steps()
-	c.noteNews(nil, gone)
+	c.news().effectsTold(gone...)
 	if err := q.ClearMageArmorACOfCharacter(ctx, characterID); err != nil {
 		return fmt.Errorf("take the base armor class off the combatants: %w", err)
 	}
