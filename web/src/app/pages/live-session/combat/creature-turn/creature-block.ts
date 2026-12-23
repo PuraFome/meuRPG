@@ -26,6 +26,14 @@ import {
 import { attackDetail, attackName, reasonText } from '../../../../core/combat/combat-options';
 import { article } from '../../../../core/combat/combat-log';
 import { stateWord } from '../../../../core/combat/combat-view';
+import {
+  type CommandView,
+  OWED_SENTENCE,
+  TEXT_ACTION_SENTENCE,
+  actedReason,
+  moveLabel,
+  textActions,
+} from '../../../../core/combat/commanded';
 import type { Warlock } from '../../../../core/combat/mine';
 import { CreaturesClient } from '../../../../core/creatures/creatures-client';
 import { standUpRow } from '../../../../core/combat/stand-up';
@@ -33,6 +41,7 @@ import { tight } from '../../../../core/format/text';
 import type { FallNote } from '../../../../core/traps/trap-log';
 import { metersFixed } from '../../../../core/units';
 import { CreatureArt } from '../../../../shared/creatures/creature-art';
+import { EconomyMark } from '../../../../shared/economy-shapes/economy-shapes';
 import { ActionRow } from '../action-groups/action-row';
 import { PartState } from '../joint-turn/part-state';
 
@@ -47,10 +56,12 @@ import { PartState } from '../joint-turn/part-state';
  * Each creature has its own action and its own movement: attacking with one never spends another's. Off its turn
  * every button but the familiar's "Reação" row is off with the reason in a line. The numbers and the lists are what the server sent (`GetTurnOptions`
  * on the creature); nothing is worked out here.
+ * A creature that acts with its owner's bonus action (#874, `command`, from `commanded.ts`) has that tile in place of
+ * "Ação", the text actions the app does not roll, none of the standard actions, and where it stays.
  */
 @Component({
   selector: 'app-creature-block',
-  imports: [ActionRow, CreatureArt, MatButtonModule, MatIconModule, PartState],
+  imports: [ActionRow, CreatureArt, EconomyMark, MatButtonModule, MatIconModule, PartState],
   templateUrl: './creature-block.html',
   styleUrl: './creature-block.scss',
 })
@@ -78,6 +89,16 @@ export class CreatureBlock {
 
   /** In the air with nothing left and both speeds: "Mover" stays, to land. */
   readonly mayLand = input(false);
+
+  /** Set for a creature that acts with its owner's bonus action (#874). */
+  readonly command = input<CommandView | null>(null);
+  /** It already attacked this turn (the log or a hit still open says so). */
+  readonly attacked = input(false);
+  /** "O mestre desfez o ataque do Canhão: ..."; empty when nothing was undone. */
+  readonly undone = input('');
+
+  /** "Usar" of a text action of a commanded creature, by key. */
+  readonly useText = output<string>();
 
   /** "Atacar": the attack's key. */
   readonly attack = output<string>();
@@ -109,6 +130,10 @@ export class CreatureBlock {
   protected readonly ended = computed(() => this.creature().turnPartEnded);
   /** The reason every button is off: not its turn, its part ended, or the turn waits for an answer. */
   protected readonly why = computed(() => {
+    const command = this.command();
+    if (command) {
+      return command.line?.text ?? '';
+    }
     if (this.locked()) {
       return this.locked();
     }
@@ -130,14 +155,23 @@ export class CreatureBlock {
     return attacks && warlock?.acting ? warlock : null;
   });
   /** The line over the block is news of what may be done, not a block: it has the info icon. */
-  protected readonly whyIcon = computed(() =>
-    !this.locked() && !this.ended() && this.onWarlocksTurn() ? 'info' : 'block',
+  protected readonly whyIcon = computed(
+    () =>
+      this.command()?.line?.icon ??
+      (!this.locked() && !this.ended() && this.onWarlocksTurn() ? 'info' : 'block'),
   );
   /** The chain's familiar's own line under its attack: whose attack it spends. */
   protected readonly spends = computed(() =>
     this.warlock() ? 'Gasta um ataque seu e a reação do familiar.' : '',
   );
-  protected readonly off = computed(() => !!this.why());
+  protected readonly off = computed(() => this.command()?.off ?? !!this.why());
+  /** A commanded creature that has acted keeps only its walk: why its rows are off. */
+  private readonly acted = computed(() => {
+    const c = this.creature();
+    return this.command() && c.actionUsed ? actedReason(c, this.attacked()) : '';
+  });
+  /** What turns every attack and text row off, `''` when they are on; the row's own server reason comes after. */
+  protected readonly rowWhy = computed(() => (this.off() ? this.why() : this.acted()));
   protected readonly actionWord = computed(() =>
     this.creature().actionUsed ? 'Usada' : 'Disponível',
   );
@@ -152,16 +186,31 @@ export class CreatureBlock {
     () => this.creature().movementLeftDft <= 0 && !this.mayLand(),
   );
   protected readonly standRow = computed(() => standUpRow(this.creature()));
-  protected readonly moveLabel = computed(() => `Mover o ${this.creature().label}`);
+  protected readonly moveLabel = computed(() =>
+    this.command() ? moveLabel(this.creature()) : `Mover o ${this.creature().label}`,
+  );
 
   /** What it attacks with as an action; a familiar of the chain attacks with its reaction instead. */
   protected readonly attacks = computed<readonly AttackOption[]>(() =>
-    this.mode() === CreatureAttack.FULL ? (this.options()?.options?.attacks ?? []) : [],
+    this.command() || this.mode() === CreatureAttack.FULL
+      ? (this.options()?.options?.attacks ?? [])
+      : [],
   );
   protected readonly reactionAttacks = computed<readonly AttackOption[]>(() =>
-    this.mode() === CreatureAttack.REACTION ? (this.options()?.options?.attacks ?? []) : [],
+    !this.command() && this.mode() === CreatureAttack.REACTION
+      ? (this.options()?.options?.attacks ?? [])
+      : [],
   );
-  protected readonly cannotAttack = computed(() => this.mode() === CreatureAttack.NONE);
+  protected readonly cannotAttack = computed(
+    () => !this.command() && this.mode() === CreatureAttack.NONE,
+  );
+  protected readonly texts = computed(() =>
+    this.command() ? textActions(this.options()?.options) : [],
+  );
+  protected readonly textSentence = TEXT_ACTION_SENTENCE;
+  protected readonly owedSentence = computed(() =>
+    this.command() ? OWED_SENTENCE : 'Role para poder encerrar a vez.',
+  );
   /** The actions everyone has, without Atacar and Conjurar (a creature has the first only as its attacks). */
   protected readonly standard = computed<readonly ActionOption[]>(() =>
     (this.options()?.options?.standardActions ?? []).filter(

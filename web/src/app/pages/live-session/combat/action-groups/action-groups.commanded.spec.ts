@@ -1,28 +1,20 @@
-import { create } from '@bufbuild/protobuf';
 import { TestBed } from '@angular/core/testing';
 
-import { CombatantSchema } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import { TurnOptionsSchema } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { flat } from '../../../../core/creatures/creatures-testing';
-import { ActionGroups } from './action-groups';
+import { CommandedRows } from './commanded-rows';
 
-describe("ActionGroups: the row of a commanded creature on its owner's tab (#874)", () => {
+describe("the row of a commanded creature on its owner's tab (#874)", () => {
   function setup(row: { off: boolean; reason: string }) {
-    const fixture = TestBed.createComponent(ActionGroups);
-    fixture.componentRef.setInput('options', create(TurnOptionsSchema, {}));
-    fixture.componentRef.setInput('own', create(CombatantSchema, {}));
-    fixture.componentRef.setInput('commandedRows', [{ tabId: 'c', name: 'Canhão', ...row }]);
+    const fixture = TestBed.createComponent(CommandedRows);
+    fixture.componentRef.setInput('rows', [{ tabId: 'c', name: 'Canhão', ...row }]);
     const opened: string[] = [];
     fixture.componentInstance.openTab.subscribe((id) => opened.push(id));
     fixture.detectChanges();
-    const el = fixture.nativeElement as HTMLElement;
-    const found = Array.from(el.querySelectorAll('app-action-row')).find((r) =>
-      (flat(r) ?? '').includes('Canhão'),
-    )!;
+    const found = (fixture.nativeElement as HTMLElement).querySelector('app-action-row')!;
     return { fixture, found, opened };
   }
 
-  it('is in the class tab, spends the Bônus and only opens the tab', () => {
+  it('spends the Bônus and only opens the tab', () => {
     const { found, opened } = setup({ off: false, reason: '' });
     expect(flat(found)).toContain('Bônus');
     expect(flat(found)).toContain('Anda e ataca com a sua ação bônus.');

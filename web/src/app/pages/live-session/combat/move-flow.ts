@@ -15,7 +15,7 @@ import { masterReach } from '../../../core/combat/combat-derived';
 import type { CombatState } from '../../../core/combat/combat-state';
 import { currentCombatant } from '../../../core/combat/combat-view';
 import { article } from '../../../core/combat/combat-log';
-import { acts } from '../../../core/combat/joint-turn';
+import { mayMove, noDisengage } from '../../../core/combat/commanded';
 import { MoveOptionsState } from '../../../core/combat/move-options-state';
 import { ActionKey } from '../../../core/connect/idempotency';
 import { MoveSaves } from '../../../core/maps/move-saves';
@@ -117,12 +117,12 @@ export class MoveFlow {
     const e = this.ctx.encounter();
     const who = this.mover();
     // A readied move is made off the turn: the page stays for the release, whatever the turn says.
-    return !!e && !!who && (acts(e, who) || this.release.current()?.reactorId === who.id);
+    return !!e && !!who && (mayMove(e, who) || this.release.current()?.reactorId === who.id);
   });
   /** "Desengajar" can still be taken here: the action is free and it was not (a readied move is a walk: no Disengage). */
   readonly canDisengage = computed(() => {
     const who = this.mover();
-    return !!who && !who.actionUsed && !who.disengaged && !this.release.current();
+    return !!who && !noDisengage(who) && !this.release.current();
   });
   /** How far and how high the mover can jump: the creature's own options, or the character's. */
   readonly jumps = computed(() => {

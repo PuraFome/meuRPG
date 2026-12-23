@@ -12,7 +12,11 @@ import { focusWithRing } from '../../../core/creatures/focus-ring';
 import { ChargesClient } from '../../../core/play/charges-client';
 import { openUseConsumable } from '../../../shared/consumable-use/use-consumable-sheet';
 import { tabId } from '../../../shared/tab-list/tab-list';
-import type { CombatantSide, CoverDegree } from '../../../../gen/meurpg/play/v1/combat_pb';
+import {
+  type CombatantSide,
+  CombatLogKind,
+  type CoverDegree,
+} from '../../../../gen/meurpg/play/v1/combat_pb';
 import type { MineTab } from '../../../core/combat/mine';
 import { CombatItems } from './combat-items';
 import { CombatViewPartsDirective } from './combat-view-parts';
@@ -60,6 +64,35 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
   // Declared on the view itself (combat-view.ts, at its line cap): the entries of `childReads` call them.
   protected abstract readonly effectsCount: WritableSignal<number>;
   protected abstract answerRider(pick: RiderPick): Promise<boolean>;
+  /** A commanded creature of the player's: its order undone, or its end at 0 hit points (#874). */
+  protected readonly commandWatching = effect(() => {
+    const e = this.encounter();
+    const rounds = this.log.rounds();
+    if (e && !this.isMaster()) {
+      untracked(() => this.notices.command.read(e, rounds));
+    }
+  });
+
+  /** "Usar" of a commanded creature's action that the app does not roll (#874): it only spends and logs. */
+  protected useTextAction(id: string, key: string): Promise<boolean> {
+    return this.calls.run(
+      async (e) =>
+        (await this.api.casts.useCreatureAction(this.campaignId(), e.id, id, key, [])).encounter,
+    );
+  }
+
+  /** It attacked this turn: a hit still waits for its damage, or the log has its attack of this round. */
+  protected creatureAttacked(id: string): boolean {
+    const round = this.encounter()?.round;
+    return (
+      !!this.creaturePending(id) ||
+      !!this.log
+        .rounds()
+        .find((r) => r.round === round)
+        ?.entries.some((x) => x.actorId === id && x.kind === CombatLogKind.ATTACK)
+    );
+  }
+
   protected abstract endTab(tab: MineTab): Promise<void>;
   protected abstract settled(): void;
   protected abstract endCombat(): Promise<boolean>;
@@ -211,6 +244,8 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     openCreatureAttack: (id: string, key: string) => this.openCreatureAttack(id, key),
     openCreatureReaction: (id: string, key: string) => this.openCreatureAttack(id, key, true),
     creatureAction: (id: string, key: string) => this.creatureAction(id, key),
+    useTextAction: (id: string, key: string) => this.useTextAction(id, key),
+    creatureAttacked: (id: string) => this.creatureAttacked(id),
     standUp: () => this.standUp(),
     standUpCreature: (id: string) => this.standUp(id),
     openAttack: (key: string) => this.openAttack(key),

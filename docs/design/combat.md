@@ -257,6 +257,15 @@ The master's NPC card (`npc-card`) has, under the attack card, a section "Outras
 
 **The log lines** (`core/combat/combat-log-creature.ts`, `combat-log-actions.ts`). A used action is a cast line: " usou Sopro de fogo: Brisa falhou (CD 13), 14 de dano; Toren resistiu (CD 13), 7 de dano. Amedrontado: Brisa, por 1 minuto; repete o teste no fim de cada turno dele", and for an action with no roll " usou Invisibilidade: lembrete, a ação foi gasta"; the master's copy keeps the SRD text as a note. A rider answered is " usou Garras em Brisa: Brisa falhou no teste (1d20 (8) + 2 = 10 contra CD 10); ficou Paralisado por 1 minuto", " ... passou no teste", " usou Constrição em Brisa: Brisa ficou Agarrado (CD de fuga 12)" or, when set aside, " dispensou o efeito de Garras em Brisa". The DC and the escape DC are the master's alone; the dice of a save are written for the master and for the owner of the target character; a player's line has the names, the pass or fail and the damage.
 
+### A creature that acts with its owner's bonus action
+
+A summoned creature whose casting says so has no initiative and no turn (`acts_on_owner_bonus`): the first thing it does on its owner's turn, walking or attacking, spends the owner's bonus action. On the owner's page `core/combat/commanded.ts` is the one place that turns the server's facts (`commanded`, `command_block`, `command_range_ft`, `stays_pt`, the owner's bonus action) into words.
+
+- **The tab** has no number and never reads "Sua vez": "Com o seu bônus" and "Age agora" (accent), "Já agiu", "Sem ação bônus", "Longe demais", "Espera a sua vez" and, for a state of the creature's own, "Não pode agir". The page does not jump to it, and "Encerrar" never ends it. At 0 hit points it leaves the tabs and a notice says "O Canhão chegou a 0 PV e saiu do combate." with "Entendi".
+- **The header** reads "O Canhão age com a sua ação bônus", with the accent frame on the owner's turn, and its button is the owner's "Encerrar turno" (in the pinned bar below 1024 px).
+- **The block** has the tiles "Bônus de <owner>" (the Bonus action's triangle) and "Movimento", the line of the cost or of why everything is off, its attacks, the actions the app does not roll (the table's text and "Usar", which calls `UseCreatureAction`), "Mover o Canhão" and how long it stays. It has none of the standard actions. When the master undoes its order the block says "O mestre desfez o ataque do Canhão: a sua ação bônus voltou." in its live region.
+- **On the owner's own tab** the class tab has one row, "Abrir", which only changes the tab.
+
 ## End of combat
 
 `combat-summary` is a `success-ink` frame with rounds, combatants and defeated; the master also sees "O grupo agora". In an enemies-XP campaign "Voltar à sessão" is outlined and the filled button is the XP one until XP is given.

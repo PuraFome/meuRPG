@@ -1,7 +1,7 @@
 import { Component, ElementRef, computed, effect, input, output, viewChild } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
-import type { Encounter } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import type { Combatant, Encounter } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import {
   creatureTurnTitle,
   endLabel as endLabelOf,
@@ -10,6 +10,7 @@ import {
   partLeftSentence,
 } from '../../../../core/combat/creature-names';
 import { roundLabel, turnBanner } from '../../../../core/combat/combat-view';
+import { heroTitle } from '../../../../core/combat/commanded';
 import { type MineTab } from '../../../../core/combat/mine';
 import { tieNumbers } from '../../../../core/format/text';
 import { mediaQuery } from '../../../../shared/map-view/media-query';
@@ -28,11 +29,34 @@ import { EndTurn } from '../turn-panel/end-turn';
   selector: 'app-creature-hero',
   imports: [EndPart, EndTurn, MatIconModule],
   template: `
-    <section class="hero" [class.hero--turn]="acting()" aria-label="Vez das suas criaturas">
-      <span class="mr-label hero__kicker">{{ round() }} · {{ encounter().name }}</span>
+    <section
+      class="hero"
+      [class.hero--turn]="framed()"
+      [class.hero--command]="command()"
+      aria-label="Vez das suas criaturas"
+    >
+      @if (!command() || !desktop()) {
+        <span class="mr-label hero__kicker">{{ round() }} · {{ encounter().name }}</span>
+      }
       <div class="hero__banner" role="status" aria-live="polite">
         <h2 #hero class="hero__title" tabindex="-1">{{ title() }}</h2>
       </div>
+      @if (command() && desktop()) {
+        <p class="hero__next hero__line">{{ commandLine() }}</p>
+        @if (ownerTurn(); as own) {
+          <div class="hero__end hero__end--side">
+            <app-end-turn
+              [own]="own"
+              [attacksLeft]="attacksLeft()"
+              [surprised]="surprised()"
+              [settling]="settling()"
+              [busy]="busy()"
+              [waiting]="waiting()"
+              (endTurn)="endOwnTurn.emit()"
+            />
+          </div>
+        }
+      }
       @if (after(); as a) {
         <p class="hero__next">{{ a }}</p>
       }
@@ -42,7 +66,7 @@ import { EndTurn } from '../turn-panel/end-turn';
           <p>{{ note() }}</p>
         </div>
       }
-      @if (desktop() && acting()) {
+      @if (desktop() && acting() && !command()) {
         <div class="hero__end">
           @if (group()) {
             <app-end-part
@@ -73,6 +97,13 @@ export class CreatureHero {
   /** What the turn waits for, and what the last move said: lines under the title. */
   readonly note = input('');
 
+  /** A commanded creature's header has the owner's own "Encerrar turno" (#874): the owner while its turn may be ended. */
+  readonly ownerTurn = input<Combatant | null>(null);
+  readonly attacksLeft = input(0);
+  readonly surprised = input(false);
+  readonly settling = input(false);
+  readonly endOwnTurn = output<void>();
+
   /** "Encerrar a parte dos Lobos" / "Encerrar a vez do Nanquim": the whole tab ends. */
   readonly endPart = output<void>();
   /** The question to end the part is open (the tabs above are inert until it is answered). */
@@ -81,12 +112,23 @@ export class CreatureHero {
   private readonly heading = viewChild<ElementRef<HTMLElement>>('hero');
   protected readonly desktop = mediaQuery('(min-width: 1024px)');
 
+  protected readonly command = computed(() => !!this.tab().command);
   protected readonly acting = computed(() => this.tab().state === 'turn');
+  protected readonly framed = computed(() => (this.command() ? !!this.ownerTurn() : this.acting()));
+  /** "Rodada 2 · Cripta de Mirathel · depois de você: Goblin 1". */
+  protected readonly commandLine = computed(() => {
+    const after = this.ownerTurn() ? turnBanner(this.encounter()).after : null;
+    const where = `${this.round()} · ${this.encounter().name}`;
+    return after ? `${where} · depois de você: ${after.name}` : where;
+  });
   protected readonly group = computed(() => this.tab().members.length > 1);
   protected readonly round = computed(() => tieNumbers(roundLabel(this.encounter().round)));
   protected readonly name = computed(() => groupName(this.tab().members));
   protected readonly title = computed(() => {
     const t = this.tab();
+    if (t.command) {
+      return heroTitle(t.members[0]);
+    }
     if (t.state === 'turn') {
       return creatureTurnTitle(this.encounter(), t.members, true);
     }

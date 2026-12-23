@@ -179,11 +179,11 @@ describe('the creature its owner commands (#874): one place decides the words', 
   });
 
   it('takes the article of a feminine name', () => {
-    const c = canhao({ label: 'Torre', commandBlock: Code.COMMAND_DONE });
+    const c = canhao({ label: 'Balista', commandBlock: Code.COMMAND_DONE });
     const view = commandView(encounter({ combatants: [brasa(true), c] }), c);
-    expect(view.tile).toBe('Gasta na Torre');
-    expect(view.line?.text).toBe('A Torre já andou e atacou neste turno.');
-    expect(heroTitle(c)).toBe('A Torre age com a sua ação bônus');
+    expect(view.tile).toBe('Gasta na Balista');
+    expect(view.line?.text).toBe('A Balista já andou e atacou neste turno.');
+    expect(heroTitle(c)).toBe('A Balista age com a sua ação bônus');
   });
 
   it('says the titles and the sentences of the boards', () => {

@@ -30,7 +30,9 @@ const canhao = (over = {}) =>
 const now = (bonus: boolean, over = {}, current = 'b') =>
   encounter({ currentCombatantId: current, combatants: [brasa(bonus), canhao(over)] });
 const log = (kind: CombatLogKind, actorId = 'c') =>
-  [{ round: 1, entries: [{ id: 'e', kind, actorId }] }] as unknown as CombatLogRound[];
+  [
+    { round: now(true).round, entries: [{ id: 'e', kind, actorId }] },
+  ] as unknown as CombatLogRound[];
 const spent = { commanded: true, actionUsed: true };
 
 describe('CommandWatch: the undo of an order', () => {

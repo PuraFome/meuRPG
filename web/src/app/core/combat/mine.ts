@@ -3,6 +3,7 @@ import {
   CombatantState,
   type Encounter,
 } from '../../../gen/meurpg/play/v1/combat_pb';
+import { type CommandView, commandView } from './commanded';
 import { groupName, isCreature, ownerOf } from './creature-names';
 import { acts, actingIds, turnMembers } from './joint-turn';
 
@@ -33,6 +34,8 @@ export interface MineTab {
   readonly initiative: number | undefined;
   /** The members that may act now. */
   readonly acting: readonly Combatant[];
+  /** A creature that acts with its owner's bonus action (#874): its word and accent are these, and it has no turn. */
+  readonly command?: CommandView;
 }
 
 /** The combatants the caller plays: the character and its creatures. Always empty for the master. */
@@ -52,7 +55,8 @@ function tabLabel(members: readonly Combatant[]): string {
 
 /** The tabs of what the player plays: the character first, then each group in the order. The turn bar shows them only when there is more than one. */
 export function mineTabs(e: Encounter): MineTab[] {
-  const all = controlled(e);
+  // A commanded creature at 0 hit points leaves the tabs (#874).
+  const all = controlled(e).filter((c) => !(c.actsOnOwnerBonus && c.defeated));
   if (all.length === 0) {
     return [];
   }
@@ -70,8 +74,10 @@ export function mineTabs(e: Encounter): MineTab[] {
   const tabs = [...groups].map(([id, members]) => {
     const live = members.filter((m) => acting.has(m.id));
     const at = Math.min(...members.map((m) => e.combatants.indexOf(m)));
-    const state: TabState =
-      live.length > 0
+    const command = members[0].actsOnOwnerBonus ? commandView(e, members[0]) : undefined;
+    const state: TabState = command
+      ? 'wait'
+      : live.length > 0
         ? 'turn'
         : Number.isFinite(turnAt) && at < turnAt
           ? 'done'
@@ -85,7 +91,8 @@ export function mineTabs(e: Encounter): MineTab[] {
       label: id === CHARACTER_TAB ? members[0].label : tabLabel(members),
       state,
       initiative: members[0].initiative,
-      acting: live,
+      acting: command ? [] : live,
+      command,
     } satisfies MineTab;
   });
   // The character first, then the creatures in the order they act.
@@ -94,6 +101,9 @@ export function mineTabs(e: Encounter): MineTab[] {
 
 /** The tab's word: "Sua vez · 10", "Já agiu · 13", "Espera · vez 10"; without the number when `compact` (a 320 px phone). */
 export function tabWord(tab: MineTab, compact = false): string {
+  if (tab.command) {
+    return tab.command.tab;
+  }
   const n = tab.initiative;
   switch (tab.state) {
     case 'turn':
@@ -119,7 +129,7 @@ export function validTab(tabs: readonly MineTab[], chosen: string): string {
 export function membersToEnd(e: Encounter, tab: MineTab): Combatant[] {
   return tab.members.filter((member) => {
     const now = e.combatants.find((c) => c.id === member.id);
-    return !!now && acts(e, now);
+    return !!now && !now.actsOnOwnerBonus && acts(e, now);
   });
 }
 

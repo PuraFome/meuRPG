@@ -22,10 +22,12 @@ const canhao = (over = {}) =>
     controlledByMe: true,
     actsOnOwnerBonus: true,
     hitPointsCurrent: 25,
+    monsterKey: 'monster:canhao',
     ...over,
   });
 const at = (over = {}, revision = 1) =>
   encounter({ revision, currentCombatantId: 'b', combatants: [brasa, canhao(over)] });
+const creatures = { statBlock: async () => ({ armorClass: 18 }) };
 const settle = async (f: { detectChanges(): void; whenStable(): Promise<unknown> }) => {
   f.detectChanges();
   await f.whenStable();
@@ -34,7 +36,7 @@ const settle = async (f: { detectChanges(): void; whenStable(): Promise<unknown>
 
 describe('CombatView: the owner of a commanded creature (#874)', () => {
   it('sends UseCreatureAction for a text action', async () => {
-    const { view, callsOf } = mountCombatView({ enc: at() });
+    const { view, callsOf } = mountCombatView({ enc: at(), creatures });
     await view.useTextAction('c', 'x#sinal');
     expect(callsOf('useCreatureAction')[0].args.slice(0, 5)).toEqual([
       'c',
@@ -46,14 +48,14 @@ describe('CombatView: the owner of a commanded creature (#874)', () => {
   });
 
   it('keeps the move page open for the creature, which is in no turn', async () => {
-    const { view, state, fixture } = mountCombatView({ enc: at() });
+    const { view, state, fixture } = mountCombatView({ enc: at(), creatures });
     view.moves.openCreature('c');
     await settle(fixture);
     expect(state.moving()).toBe(true);
   });
 
   it('says it left at 0 hit points, with Entendi, and goes back to the character', async () => {
-    const { view, state, fixture } = mountCombatView({ enc: at() });
+    const { view, state, fixture } = mountCombatView({ enc: at(), creatures });
     await settle(fixture);
     view.tabId.set('c');
     await settle(fixture);
@@ -67,5 +69,15 @@ describe('CombatView: the owner of a commanded creature (#874)', () => {
     notice.querySelector('button')!.click();
     await settle(fixture);
     expect(el.querySelector('[data-testid="commanded-down"]')).toBeNull();
+  });
+
+  it("puts its row in the owner's class tab, which only opens its tab", async () => {
+    const { view, fixture } = mountCombatView({ enc: at(), creatures });
+    await settle(fixture);
+    const row = (fixture.nativeElement as HTMLElement).querySelector('app-commanded-rows')!;
+    expect(flat(row)).toContain('Anda e ataca com a sua ação bônus.');
+    row.querySelector('button')!.click();
+    await settle(fixture);
+    expect(view.tabId()).toBe('c');
   });
 });

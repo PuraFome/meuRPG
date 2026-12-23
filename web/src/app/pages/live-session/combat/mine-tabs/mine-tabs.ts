@@ -23,7 +23,7 @@ import { mediaQuery } from '../../../../shared/map-view/media-query';
           role="tab"
           class="tab"
           [class.tab--on]="t.id === selected()"
-          [class.tab--turn]="t.state === 'turn'"
+          [class.tab--turn]="t.state === 'turn' || t.command?.accent"
           [attr.aria-selected]="t.id === selected()"
           [attr.tabindex]="t.id === selected() ? 0 : -1"
           [attr.data-tab]="t.id"

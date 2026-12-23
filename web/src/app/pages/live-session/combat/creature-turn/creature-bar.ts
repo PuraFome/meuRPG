@@ -1,5 +1,6 @@
 import { Component, computed, input, output, signal } from '@angular/core';
 
+import type { Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { endLabel, partLeftSentence } from '../../../../core/combat/creature-names';
 import { type MineTab } from '../../../../core/combat/mine';
 import { EndPart } from '../joint-turn/end-part';
@@ -17,7 +18,20 @@ import { EndTurn } from '../turn-panel/end-turn';
   imports: [EndPart, EndTurn, MineTabs],
   template: `
     <app-mine-tabs [tabs]="tabs()" [selected]="tab().id" [inert]="asking()" (select)="select.emit($event)" />
-    @if (tab().state === 'turn') {
+    @if (tab().command) {
+      @if (ownerTurn(); as own) {
+        <app-end-turn
+          [own]="own"
+          [attacksLeft]="attacksLeft()"
+          [surprised]="surprised()"
+          [settling]="settling()"
+          [busy]="busy()"
+          [waiting]="waiting()"
+          [block]="true"
+          (endTurn)="endOwnTurn.emit()"
+        />
+      }
+    } @else if (tab().state === 'turn') {
       @if (tab().members.length > 1) {
         <app-end-part
           [label]="label()"
@@ -58,6 +72,13 @@ export class CreatureBar {
   readonly tab = input.required<MineTab>();
   readonly busy = input(false);
   readonly waiting = input('');
+
+  /** The owner, while their turn may be ended from a commanded creature's page (#874). */
+  readonly ownerTurn = input<Combatant | null>(null);
+  readonly attacksLeft = input(0);
+  readonly surprised = input(false);
+  readonly settling = input(false);
+  readonly endOwnTurn = output<void>();
 
   readonly select = output<string>();
   readonly endPart = output<void>();

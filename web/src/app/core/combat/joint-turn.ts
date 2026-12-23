@@ -207,7 +207,7 @@ export function afterTurn(
   const inGroup = new Set(members.map((m) => m.id));
   for (let step = 1; step <= list.length; step++) {
     const c = list[(lastAt + step) % list.length];
-    if (c.defeated || inGroup.has(c.id)) {
+    if (c.defeated || c.actsOnOwnerBonus || inGroup.has(c.id)) {
       continue;
     }
     if (c.kind === CombatantKind.CREATURE) {
