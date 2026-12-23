@@ -46,13 +46,13 @@ func (rt *rollsTable) wantChillAndBolt(t *testing.T, seen bool) {
 		if !strings.Contains(master, needle) {
 			t.Errorf("the master reads no %q: the needle is unreachable", needle)
 		}
-		if strings.Contains(screen, needle) && !seen {
-			t.Errorf("the table screen reads %q of a hidden effect", needle)
+		if strings.Contains(screen, needle) { // the table screen shows no effect of anybody
+			t.Errorf("the table screen reads %q", needle)
 		}
 	}
 	bearer := rt.readsOf(t, rt.caio)
 	// On another's character or a monster a player reads the effect's short label, never its card.
-	for who, text := range map[string]string{"the bearer's player": bearer, "the other player": rt.readsOf(t, rt.ana), "the table screen": screen} {
+	for who, text := range map[string]string{"the bearer's player": bearer, "the other player": rt.readsOf(t, rt.ana)} {
 		if seen != strings.Contains(text, boltLabel) || seen != strings.Contains(text, noHealWords) {
 			t.Errorf("%s reads the labels %q and %q: want %v", who, boltLabel, noHealWords, seen)
 		}
