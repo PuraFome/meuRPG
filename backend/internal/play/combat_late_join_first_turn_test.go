@@ -113,6 +113,55 @@ func TestLateJoinARollThatStartsTheTurnHasNoFirstTurnToSay(t *testing.T) {
 	a.wantFirstTurn(t, "Brisa", noFirstTurn, a.master, a.bia)
 }
 
+// A defeated combatant still holds the turn, and the roll of another starts the turn of a third.
+func TestLateJoinFirstTurnWhenTheRollStartsSomebodyElsesTurn(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		holder, starts string
+		face           int
+		want           playv1.FirstTurn
+	}{
+		"its place is still to come": {"Toren", "Pensantus", 1, firstThisTurn},
+		"its place had passed":       {"Pensantus", "Goblin", 10, firstNextTurn},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newArmed(t)
+			e := a.lateParty(t)
+			if tc.holder != "Toren" {
+				a.pass(t)
+			}
+			a.wantOnTurn(t, "before the roll", 1, tc.holder)
+			a.mustJoinLate(t, e, a.bri)
+			a.execSQL(t, `UPDATE combatants SET defeated = true WHERE id = $1`, a.id(t, tc.holder))
+			a.lateRoll(t, a.bia, "Brisa", tc.face)
+			a.wantOnTurn(t, "the roll started a turn", 1, tc.starts)
+			a.wantFirstTurn(t, "Brisa", tc.want, a.master, a.bia)
+			a.wantFirstTurn(t, "Brisa", noFirstTurn, a.caio)
+			if id := a.log(t, a.master, a.get(t, a.master)).GetUndoableEventId(); id != "" {
+				t.Errorf("undoable event = %q, want none: a roll that starts a turn is not undone", id)
+			}
+		})
+	}
+}
+
+// The second roll stores nothing about Brisa, so only leaving out the undone one keeps it from being read.
+func TestLateJoinFirstTurnNeverReadsAnUndoneRoll(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	e := a.lateParty(t)
+	a.mustJoinLate(t, e, a.bri)
+	a.lateRoll(t, a.bia, "Brisa", 17) // 20, as Toren, who is on turn
+	a.wantFirstTurn(t, "Brisa", firstNextTurn, a.master, a.bia)
+	a.wantUndoable(t, "the roll")
+	a.execSQL(t, `UPDATE combatants SET defeated = true WHERE id = $1`, a.id(t, "Toren"))
+	a.lateRoll(t, a.bia, "Brisa", 10)
+	a.wantOnTurn(t, "her roll started her turn", 1, "Brisa")
+	a.pass(t)
+	a.wantOnTurn(t, "after her turn", 1, "Pensantus")
+	a.wantFirstTurn(t, "Brisa", noFirstTurn, a.master, a.bia)
+}
+
 func TestLateJoinACharacterAlreadyInTheFightAddsNothing(t *testing.T) {
 	t.Parallel()
 	a := newArmed(t)
