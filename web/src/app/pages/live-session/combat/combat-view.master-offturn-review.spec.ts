@@ -216,6 +216,28 @@ describe("CombatView, the master and a player's damage still to roll on that cha
   });
 });
 
+describe('CombatView, the master and a damage whose attacker left the fight', () => {
+  const left = damage('p1', 'gone', 'g', PendingDamageStatus.AWAITING_ROLL);
+  const bar = (el: HTMLElement) => plain(el.querySelector('app-combat-bar')?.textContent);
+
+  it('says on whom it waits for the roll, and offers it', async () => {
+    const { el } = await mount(fight('h'), [left]);
+    expect(bar(el)).toContain('Falta rolar o dano em Goblin 1');
+    expect(cards(offturn(el)!)).toEqual(['Dano em Goblin 1']);
+    expect(plain(offturn(el)!.querySelector('.dmg__title')?.textContent)).toBe('Dano em Goblin 1');
+    expect(button(offturn(el)!, 'Rolar dano')).toBeDefined();
+  });
+
+  it('says on whom each amount waits', async () => {
+    const { el } = await mount(fight('h'), [
+      damage('p1', 'gone', 't'),
+      damage('p2', 'gone', 'b'),
+      damage('p3', 'gone', 't'),
+    ]);
+    expect(bar(el)).toContain('Falta aplicar 10 de dano em Toren');
+  });
+});
+
 describe('CombatView, the master and a damage with no attacker', () => {
   it('names the target in the card, its group and the bar', async () => {
     const { el } = await mount(fight('h'), [damage('p1', '', 't')]);
