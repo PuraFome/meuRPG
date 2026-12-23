@@ -38,6 +38,12 @@ import type { LeaveQuestion } from './leave-question';
       display: contents;
     }
 
+    // Nothing opens while the person has not answered, so the shell's line waits too: it would push the page down. The
+    // map editor's question about strokes holds a navigation the same way.
+    ::ng-deep main:has(app-leave-question dialog, app-map-editor .leave) > .app-loading {
+      display: none;
+    }
+
     .detail {
       margin: 0;
     }
