@@ -1,3 +1,6 @@
+import { EncounterMode } from '../../../gen/meurpg/play/v1/combat_pb';
+import { TrapBoard } from '../../core/traps/trap-board';
+import { nextTurn } from '../../../test-settle';
 import { LiveSessionEvents } from './live-session-events';
 
 /** The handlers of the page's stream, with the rest of the page faked: only what a re-read touches. */
@@ -191,5 +194,70 @@ describe('LiveSessionEvents: a save that starts or stops failing with no die', (
     const { handlers, damages } = page();
     handlers.onSpellCastsChanged();
     expect(damages).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('LiveSessionEvents: a damage that waits, in a combat without a map (#1166)', () => {
+  /** The combat's handlers over the real trap board; `answers` is what each `ListTrapDamages` reads, in order. */
+  function page(...answers: { id: string; amountAfterSteps?: number }[][]) {
+    let reads = 0;
+    const board = new TrapBoard(
+      { damages: async () => ({ damages: answers[reads++] ?? [] }) } as never,
+      {} as never,
+      () => 'c1',
+      () => null,
+      () => true,
+    );
+    const events = new LiveSessionEvents(
+      {} as never,
+      {} as never,
+      {
+        trapBoard: board,
+        combat: { touchLog: () => undefined, encounter: () => ({ id: 'e1', revision: 3 }) },
+      } as never,
+      { inTheatre: () => true } as never,
+      { scheduleVision: () => undefined, loadCombat: () => undefined } as never,
+    );
+    const handlers = (
+      events as unknown as {
+        combatHandlers(g: number): {
+          onEncounterChanged(c: {
+            encounterId: string;
+            revision: number;
+            mode: EncounterMode;
+          }): void;
+        };
+      }
+    ).combatHandlers(1);
+    // A rage starts: the server says only that the combat changed.
+    const rage = async () => {
+      handlers.onEncounterChanged({
+        encounterId: 'e1',
+        revision: 4,
+        mode: EncounterMode.THEATRE,
+      });
+      await nextTurn();
+    };
+    return { board, rage, reads: () => reads };
+  }
+
+  it('reads it again: what it lands may have moved', async () => {
+    const { board, rage } = page([{ id: 'd1' }], [{ id: 'd1', amountAfterSteps: 4 }]);
+    await board.refreshDamages();
+    await rage();
+    expect(board.damages()).toEqual([{ id: 'd1', amountAfterSteps: 4 }]);
+  });
+
+  it('asks nothing when the page knows that none waits', async () => {
+    const { board, rage, reads } = page([]);
+    await board.refreshDamages();
+    await rage();
+    expect(reads()).toBe(1);
+  });
+
+  it('asks while the page does not know yet', async () => {
+    const { rage, reads } = page([]);
+    await rage();
+    expect(reads()).toBe(1);
   });
 });

@@ -109,7 +109,10 @@ export class TrapDamages {
   protected readonly announcement = computed(() =>
     this.waiting()
       .map((w) => {
-        const after = w.d.steps.length ? `. Dano depois dos ajustes: ${w.base}` : '';
+        // The final number is said whenever it is not the rolled one: the steps, or the half of a passed save.
+        const rolled = w.d.roll?.total ?? w.d.amount;
+        const after =
+          w.d.steps.length || w.base !== rolled ? `. Dano depois dos ajustes: ${w.base}` : '';
         return `${w.title}: ${w.formula}${after}, esperando você aplicar.`;
       })
       .join(' '),

@@ -191,10 +191,9 @@ export class LiveSessionEvents {
         ) {
           void loader.loadCombat(generation);
         }
-        // A trap that fired in the combat leaves damage that waits for the master.
-        if (!noMap) {
-          void parts.trapBoard.refreshDamages();
-        }
+        // A trap that fired in the combat leaves damage that waits for the master. Without a map none fires in it, but a
+        // change of the combat (a rage that starts or ends) moves what a damage that waits lands.
+        void (noMap ? parts.trapBoard.refreshWaitingDamages() : parts.trapBoard.refreshDamages());
       },
       // A window opened for this person: its prompt comes with the combat, read again like `encounter_changed`.
       onReactionWindowOpened: (opened) => {

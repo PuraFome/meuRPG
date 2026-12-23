@@ -35,31 +35,31 @@ const pairDice = 2
 
 // Target is a creature the trap caught, with what the arithmetic needs of it.
 type Target struct {
-	// id is the combatant (in a combat) or the character (outside one).
+	// ID is the combatant (in a combat) or the character (outside one).
 	ID string
-	// armorClass is its AC for the trap's attacks (0 when the effect has none).
+	// ArmorClass is its AC for the trap's attacks (0 when the effect has none).
 	ArmorClass int
-	// save is its saving throw bonus against the trap's ability, and saveKnown says
+	// Save is its saving throw bonus against the trap's ability, and SaveKnown says
 	// its sheet has one (a basic-sheet NPC does not: d20 + 0).
 	Save      int
 	SaveKnown bool
-	// attackMode and saveMode are the modes the trap's attack at this creature and its
+	// AttackMode and SaveMode are the modes the trap's attack at this creature and its
 	// saving throw roll with (SRD 5.1): the creature's conditions and states, and its
-	// Danger Sense against a trap it knew. saveAuto says it fails the save without
+	// Danger Sense against a trap it knew. SaveAuto says it fails the save without
 	// rolling (stunned, paralyzed, unconscious or petrified: Strength and Dexterity).
-	// The sources are the circumstances, kept for the master's and the creature's player's line.
+	// AttackSources and SaveSources are the circumstances, kept for the master's and the creature's player's line.
 	AttackMode, SaveMode       combat.RollMode
 	AttackSources, SaveSources []combat.Source
-	Hide                       func(combat.Source) bool // the sources whose origin is the master's
+	Hide                       func(combat.Source) bool // Hide says which sources' origin is the master's
 	SaveAuto                   bool
-	// saveDice are the dice the target's effects add to its saving throw (Bênção, Perdição).
+	// SaveDice are the dice the target's effects add to its saving throw (Bênção, Perdição).
 	SaveDice []rollmarks.Die
-	// lucky says the target is a halfling player's character: the app rolls a 1 on its saving
+	// Lucky says the target is a halfling player's character: the app rolls a 1 on its saving
 	// throw again by itself (rollmarks.AutoLucky). The trap's attack roll is the trap's.
 	Lucky bool
-	// saveFloor is the lowest number the d20 of its saving throw counts as: the table's minimum of the target's sheet.
+	// SaveFloor is the lowest number the d20 of its saving throw counts as: the table's minimum of the target's sheet.
 	SaveFloor rollmarks.Floor
-	// facts are the creature's conditions and Evasion, which decide the share of the damage a
+	// Facts are the creature's conditions and Evasion, which decide the share of the damage a
 	// saving throw that halves it leaves (combat.HalfSaveShare).
 	Facts combat.Creature
 }
@@ -73,8 +73,8 @@ type DamageRoll struct {
 	Amount              int // what lands: the roll, or half of it for a creature that saved
 	Half                bool
 	Critical            bool
-	// criticalMax is what the table's critical rule adds without rolling (the dice's
-	// maximum, "máximo mais uma rolagem"), already in rollTotal; maxRule says the
+	// CriticalMax is what the table's critical rule adds without rolling (the dice's
+	// maximum, "máximo mais uma rolagem"), already in RollTotal; MaxRule says the
 	// table had that rule when it fired.
 	CriticalMax int
 	MaxRule     bool
@@ -85,8 +85,8 @@ type AttackRoll struct {
 	D20, Bonus, Total int
 	ArmorClass        int
 	Hit, Critical     bool
-	// other is the d20 that did not count when the roll had advantage or disadvantage
-	// (0 for a normal roll), counted which of the two came first, and mode the mode.
+	// Other is the d20 that did not count when the roll had advantage or disadvantage
+	// (0 for a normal roll), Counted which of the two came first, and Mode the mode.
 	Other, Counted int
 	Mode           combat.RollMode
 }
@@ -95,15 +95,15 @@ type AttackRoll struct {
 type SaveRoll struct {
 	D20, Bonus, Total, DC int
 	Saved, Known          bool
-	// other, counted and mode: see AttackRoll. auto says the creature failed
+	// Other, Counted and Mode: see AttackRoll. Auto says the creature failed
 	// without rolling.
 	Other, Counted int
 	Mode           combat.RollMode
 	Auto           bool
-	// extra are the dice the target's effects added to the roll, already in total and bonus.
+	// Extra are the dice the target's effects added to the roll, already in Total and Bonus.
 	Extra []rollmarks.Die
-	// lucky is the d20 the app rolled again for a lucky target after it showed a 1 (d20, other
-	// and counted are the dice after it), nil when none was.
+	// Lucky is the d20 the app rolled again for a lucky target after it showed a 1 (D20, Other
+	// and Counted are the dice after it), nil when none was.
 	Lucky *rollmarks.Reroll
 	// CountedAs and CountedBy are the number the d20 counted as when a minimum raised it, and the feature
 	// that did it; Total already uses it.
@@ -137,9 +137,9 @@ func SaveAbility(e *rulesv1.TrapEffect) string {
 // NeedsAC says the effect makes attack rolls.
 func NeedsAC(e *rulesv1.TrapEffect) bool { return e.GetAttack() != nil }
 
-// ParseDice reads a trap's damage, "2d6" or a flat "1": the dice, and the
+// parseDice reads a trap's damage, "2d6" or a flat "1": the dice, and the
 // flat number as a bonus on no dice.
-func ParseDice(s string) (dice.Expr, error) {
+func parseDice(s string) (dice.Expr, error) {
 	if n, err := strconv.Atoi(s); err == nil {
 		if n < 0 || n > 1000 {
 			return dice.Expr{}, errors.New("a flat trap damage is 0 to 1000")
@@ -338,7 +338,7 @@ func (r trapRolls) addDamages(o *Outcome, parts []*rulesv1.TrapDamage, half bool
 // damage rolls one damage part: the dice (doubled on a critical hit by the table's rule), or the
 // flat number, and half of it for a creature that saved.
 func (r trapRolls) damage(d *rulesv1.TrapDamage, critical, half bool) (DamageRoll, error) {
-	expr, err := ParseDice(d.GetDice())
+	expr, err := parseDice(d.GetDice())
 	if err != nil {
 		return DamageRoll{}, fmt.Errorf("read the trap's damage %q: %w", d.GetDice(), err)
 	}

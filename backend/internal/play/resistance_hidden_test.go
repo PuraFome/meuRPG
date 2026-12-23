@@ -237,3 +237,49 @@ func TestAZonesAnsweredSaveKeepsTheModifiersOfACreatureFromThePlayers(t *testing
 		t.Errorf("a player reads %v, want [20]: the roll", got)
 	}
 }
+
+// A zone's line on a player's character is its roll to another player, before the apply and after it, when a hidden
+// resistance halves what the character takes: Toren fails the save of a Cloudkill, 5d8 = 20, and loses 10.
+func TestAZonesLineOnACharacterWithAHiddenResistanceIsItsRoll(t *testing.T) {
+	t.Parallel()
+	c := wardCave(t, damageMod(rulesv1.TableResistanceKind_TABLE_RESISTANCE_KIND_RESIST, "damage-type:cold"))
+	e := c.zoneFight(t)
+	c.resistOn(t, e, "Toren", "resist", "damage-type:poison", false, "all")
+	c.passTo(t, e, "Pensantus")
+	c.mustMove(t, c.master, "Toren", 15, 7) // far from Brisa and the ogre, so only Toren's player has a question to answer
+	c.mustCastArea(t, c.ana, "Pensantus", cloudkillKey, slotOfLevel(5), at(15, 7), nil)
+	c.passRaw(t, "Toren")
+	w := c.windowOf(t, c.caio, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
+	if w == nil {
+		t.Fatal("Toren's player has no question")
+	}
+	c.h.roller.queue(4, 4, 4, 4, 4)
+	if _, err := c.rollEffectSave(t, c.caio, c.get(t, c.master), w.GetId(), effectSaveFace(2)); err != nil {
+		t.Fatalf("RollEffectSave() error = %v", err)
+	}
+	read := func() (amounts []int32) {
+		for _, l := range logEntries(c.log(t, c.ana, c.get(t, c.ana))) {
+			if f := l.GetEffect(); f.GetSourceKey() == cloudkillKey && f.GetChange() == playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_SAVE_FAILED {
+				amounts = append(amounts, f.GetAmount())
+			}
+		}
+		return amounts
+	}
+	if got := read(); !slices.Equal(got, []int32{20}) {
+		t.Errorf("before the apply another player reads %v, want [20]: the roll", got)
+	}
+	var id string
+	if err := c.h.pool.QueryRow(t.Context(), `SELECT id FROM pending_damages WHERE target_id = $1 AND effect_source_key = $2`, c.id(t, "Toren"), cloudkillKey).Scan(&id); err != nil {
+		t.Fatalf("read the zone's damage: %v", err)
+	}
+	before := c.vitals(t, c.toren).GetHitPointsCurrent()
+	if _, err := c.settle(t, c.master, e, id, true); err != nil {
+		t.Fatalf("ApplyPendingDamage() error = %v", err)
+	}
+	if lost := before - c.vitals(t, c.toren).GetHitPointsCurrent(); lost != 10 {
+		t.Errorf("Toren lost %d hit points, want 10: the hidden resistance halves the 20", lost)
+	}
+	if got := read(); !slices.Equal(got, []int32{20}) {
+		t.Errorf("after the apply another player reads %v, want [20]: the roll", got)
+	}
+}

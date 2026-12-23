@@ -233,6 +233,7 @@ describe('TrapDamages', () => {
     const resisted = (extra = {}) =>
       damage({
         amount: 9,
+        roll: { diceCount: 2, diceSides: 6, faces: [4, 5], total: 9 },
         damageTypePt: 'fogo',
         amountAfterSteps: 4,
         steps: [
@@ -274,23 +275,50 @@ describe('TrapDamages', () => {
     });
 
     it('says what the server says landed', async () => {
-      const { fixture, el, button } = setup(resisted(), { damage: { appliedAmount: 3 } });
+      const { fixture, el, button } = setup(resisted(), { damage: { appliedAmount: 4 } });
       button('Aplicar 4 de dano').click();
       await fixture.whenStable();
       fixture.detectChanges();
-      expect(el.textContent).toContain('Dano de 3 aplicado a Toren.');
+      expect(el.textContent).toContain('Dano de 4 aplicado a Toren.');
+    });
+
+    it('says the number sent when the server names none, as for the rolled one', async () => {
+      const s = setup(resisted(), { damage: {} });
+      type(s, '9');
+      s.button('Aplicar 9 de dano').click();
+      await s.fixture.whenStable();
+      s.fixture.detectChanges();
+      expect(s.el.textContent).toContain('Dano de 9 aplicado a Toren.');
+    });
+
+    it('keeps the number the master typed when the waiting damage is read again', async () => {
+      const s = setup(resisted());
+      type(s, '6');
+      s.fixture.componentRef.setInput('damages', [resisted({ amountAfterSteps: 2 })]);
+      await s.fixture.whenStable();
+      s.fixture.detectChanges();
+      expect(s.el.querySelector<HTMLInputElement>('.td__input')!.value).toBe('6');
+    });
+
+    it('says to a screen reader the half of a passed save, with no step', () => {
+      const { el } = setup(damage({ amount: 3, half: true }));
+      expect(el.querySelector('[aria-live=polite]')!.textContent!.trim()).toBe(
+        'Fosso escondido pegou Toren: 2d6 (3, 4) = 7 de concussão. Dano depois dos ajustes: 3, esperando você aplicar.',
+      );
     });
 
     it('says to a screen reader what the card applies, and again when a read moves it', async () => {
       const { fixture, el } = setup(resisted());
       const live = () => el.querySelector('[aria-live=polite]')!.textContent!.trim();
       expect(live()).toBe(
-        'Fosso escondido pegou Toren: 2d6 (3, 4) = 7 de fogo. Dano depois dos ajustes: 4, esperando você aplicar.',
+        'Fosso escondido pegou Toren: 2d6 (4, 5) = 9 de fogo. Dano depois dos ajustes: 4, esperando você aplicar.',
       );
-      fixture.componentRef.setInput('damages', [damage({ amount: 9, damageTypePt: 'fogo' })]);
+      fixture.componentRef.setInput('damages', [
+        resisted({ amountAfterSteps: undefined, steps: [] }),
+      ]);
       await fixture.whenStable();
       expect(live()).toBe(
-        'Fosso escondido pegou Toren: 2d6 (3, 4) = 7 de fogo, esperando você aplicar.',
+        'Fosso escondido pegou Toren: 2d6 (4, 5) = 9 de fogo, esperando você aplicar.',
       );
     });
 
