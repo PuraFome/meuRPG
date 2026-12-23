@@ -797,7 +797,7 @@ func (b *logBuilder) moved(_ playdb.ListEncounterEventsRow, entry *logEntry) boo
 	if ev.Contest != nil && ev.Contest.Line == contestLineStoodUp { // "se levantou" (combat_standup.go)
 		return contestLogEntry(entry, ev)
 	}
-	if (!ev.OnTurn && ev.SpendCost == 0 && ev.Readied == nil) || (ev.DistanceFt == 0 && ev.DistanceDFt == 0 && ev.Jump != jumpHigh) {
+	if !ev.Landed && ((!ev.OnTurn && ev.SpendCost == 0 && ev.Readied == nil) || (ev.DistanceFt == 0 && ev.DistanceDFt == 0 && ev.Jump != jumpHigh)) {
 		return false // placing a token is not a move of the fight; a legendary move and a readied move are
 	}
 	entry.kind = playv1.CombatLogKind_COMBAT_LOG_KIND_MOVED
@@ -1444,6 +1444,7 @@ func (e *logEntry) fillMoved(c *logViewing, out *playv1.CombatLogEntry) bool {
 	case jumpHigh:
 		out.Jump, out.JumpHeightDft = playv1.JumpKind_JUMP_KIND_HIGH, e.ev.HeightDFt
 	}
+	out.Landed = e.ev.Landed
 	out.LandingDifficult = c.v.master && e.ev.LandingDifficult // the Acrobatics reminder is the master's alone
 	return true
 }

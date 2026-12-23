@@ -380,6 +380,7 @@ var playSubpackages = map[string][]string{
 	"autopass":    {}, // the idempotency key of a reaction window's automatic pass, as the master's screen derives it
 	"aid":         {}, // the arithmetic of Aid's bonus to the hit point maximum: what a new Aid raises, what an ending one takes back
 	"copies":      {}, // the labels of the copies of a creature in a combat: "Goblin 1", "Goblin 2", the longest label
+	"moving":      {}, // the arithmetic of movement over plain values: the speeds, the cost of standing up, the jumps and the squares in reach
 	"tvstage":     {}, // what the table screen shows: the screen of the mirror order or of the pin, whether a map may go to the TV and the items of the master's panel
 	"wall":        {}, // a wall (Wall of Fire) over plain values: the line or ring a caster lays, its geometry and the reading of a request's or a row's wall
 	"heldmsg":     {}, // the messages of a held action: what its kept request says, the response of its answer

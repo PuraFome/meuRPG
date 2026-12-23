@@ -28,3 +28,15 @@ func NearerTo(at Square) func(a, b Square) int {
 		return a.Col - b.Col
 	}
 }
+
+// LayerOf is the layer with the squares, nil when there is none.
+func LayerOf(g Grid, squares []Square) *Layer {
+	if len(squares) == 0 {
+		return nil
+	}
+	layer := NewLayer(g)
+	for _, sq := range squares {
+		layer.Set(sq.Col, sq.Row, true)
+	}
+	return layer
+}

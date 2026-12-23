@@ -79,6 +79,8 @@
         [optionsFailed]="r.moves.options.failed()"
         [moverId]="r.moves.moverId()"
         [jumps]="r.moves.jumps()"
+        [ways]="r.moves.ways.ofMover()"
+        (wayChange)="r.moves.ways.setMover($event)"
         [canDisengage]="r.moves.canDisengage()"
         [start]="r.moves.dropStart()"
         (confirm)="r.moves.confirmMove($event)"

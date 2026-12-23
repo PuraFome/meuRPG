@@ -139,8 +139,8 @@ func npcSheetFromCreature(content *rules.Content, key string) (*charactersv1.Bas
 		return nil, fieldErr("creature_key", "is not an SRD creature")
 	}
 	d, _ := content.MonsterDerived(key)
-	// The walking speed; a creature that does not walk (a fish, a ghost) takes
-	// its best other speed, so the NPC is not stuck.
+	// The walking speed; the sheet of a creature that does not walk (a fish, a ghost) says
+	// its best other speed. In a combat one that flies still never walks (statBlockSpeeds).
 	speed := c.SpeedWalkFt
 	if speed == 0 {
 		speed = max(c.SpeedFlyFt, c.SpeedSwimFt, c.SpeedClimbFt, c.SpeedBurrowFt)

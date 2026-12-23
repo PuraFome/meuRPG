@@ -13,7 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
-	mounts "github.com/PuraFome/meuRPG/backend/internal/play/mount"
+	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -348,18 +348,21 @@ func (s *Service) dropRiderOf(ctx context.Context, c *combatTx, rider, mount pla
 	if err != nil {
 		return err
 	}
-	at, err := s.landAt(ctx, c, cs, rider, mount)
+	after := dismounting(rider, mount)
+	at, err := s.landAt(ctx, c, cs, after, mount)
 	if err != nil {
 		return err
 	}
 	col, row, from, noRoom, cover := at.col, at.row, at.from, at.noRoom, at.cover
+	if err := landRiders(ctx, c.q, mount.ID); err != nil {
+		return err
+	}
 	if err := c.q.SetCombatantRide(ctx, playdb.SetCombatantRideParams{
 		ID: rider.ID, GridCol: col, GridRow: row,
 		MovementUsedFt: rider.MovementUsedFt, MovementUsedDft: rider.MovementUsedDft, MountMoveUsed: rider.MountMoveUsed, CoverMark: cover,
 	}); err != nil {
 		return err
 	}
-	after := rider
 	after.MountedOnID, after.GridCol, after.GridRow, after.CoverMark = nil, col, row, cover
 	if immune, err := c.immuneToCondition(ctx, rider, condProne); err != nil {
 		return err
@@ -430,15 +433,6 @@ func (s *Service) landingOf(ctx context.Context, c *combatTx, cs []playdb.Combat
 	if err != nil {
 		return at, true, err
 	}
-	occ := occupantsFor(cs, rider, combatViewer{master: true})
-	if near := mounts.LandingSquares(terrain, at, occ, mover); len(near) > 0 {
-		return slices.MinFunc(near, grid.NearerTo(at)), false, nil
-	}
-	if far := terrain.FreeSquaresAround(occ, at, mountSearchReach); len(far) > 0 {
-		return slices.MinFunc(far, grid.NearerTo(at)), true, nil
-	}
-	return at, true, nil
+	to, noRoom = moving.ThrownSquare(terrain, occupantsFor(cs, rider, combatViewer{master: true}), at, mover)
+	return to, noRoom, nil
 }
-
-// mountSearchReach is how far, in squares, a rider with no free neighbor looks for the nearest free square.
-const mountSearchReach = 10

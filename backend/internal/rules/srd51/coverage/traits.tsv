@@ -21,7 +21,7 @@ trait:elf-weapon-training	claimed
 trait:extra-language	runs	proof=TestSheetScenarios
 trait:fey-ancestry	wrong	issue=956
 trait:gnome-cunning	part	issue=990,1038
-trait:halfling-nimbleness	wrong	issue=964
+trait:halfling-nimbleness	runs	proof=TestAHalflingMovesThroughAHostileMediumCreature
 trait:hellish-resistance	wrong	issue=1166
 trait:high-elf-cantrip	wrong	issue=965
 trait:infernal-legacy	silent	issue=966

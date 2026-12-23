@@ -83,7 +83,7 @@
       <p class="offer__why" id="stand-why">{{ su.off ? su.reason : su.detail }}</p>
     }
     @if (theatre() && !down()) {
-      <app-master-spend [campaignId]="campaignId()" [encounterId]="encounter().id" [subject]="subject()" [state]="state()" />
+      <app-master-spend [campaignId]="campaignId()" [encounterId]="encounter().id" [subject]="subject()" [state]="state()" [jumps]="options()?.options?.jumps" />
     }
     @if (isNpc()) {
       <!-- The offer form (from "Mais ações") opens right here, under the stats. -->

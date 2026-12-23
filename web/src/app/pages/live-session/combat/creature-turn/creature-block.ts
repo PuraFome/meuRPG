@@ -66,6 +66,9 @@ export class CreatureBlock {
   /** What a trap did to this creature this round (9.14's note, for the creature whose part is showing). */
   readonly trapNote = input<FallNote | null>(null);
 
+  /** In the air with nothing left and both speeds: "Mover" stays, to land. */
+  readonly mayLand = input(false);
+
   /** "Atacar": the attack's key. */
   readonly attack = output<string>();
   /** A reaction attack of the familiar of the Pacto da Corrente. */
@@ -116,6 +119,9 @@ export class CreatureBlock {
   );
   protected readonly moveTotal = computed(() =>
     tight(metersFixed(Math.max(1, this.creature().speedDft) / 10)),
+  );
+  protected readonly spent = computed(
+    () => this.creature().movementLeftDft <= 0 && !this.mayLand(),
   );
   protected readonly standRow = computed(() => standUpRow(this.creature()));
   protected readonly moveLabel = computed(() => `Mover o ${this.creature().label}`);

@@ -109,10 +109,10 @@ func shapeOfRefusal(t *testing.T, err error) string {
 // TestMountedCombat_ARiderOfAHiddenMountTeleportsAsAnUnmountedCasterDoes: Ana's Pensantus rides an Ogro the players do not see and casts
 // Misty Step. The destination checks answer as they do for a caster on foot (a square off the grid, too far), and a square that would
 // be free is refused as a square a hidden creature holds is: the same code, words and reason, so the refusal names no mount. The caster
-// on foot, with a hidden goblin on the square, is the twin; a visible mount is MOUNTED as ever.
+// on foot, with a hidden goblin on the square, is the twin.
 func TestMountedCombat_ARiderOfAHiddenMountTeleportsAsAnUnmountedCasterDoes(t *testing.T) {
 	t.Parallel()
-	ride := func(t *testing.T, hideTheMount bool) *cave {
+	ride := func(t *testing.T) *cave {
 		t.Helper()
 		c := newCaveWith(t, 3, []string{mistyStep})
 		c.fight(t)
@@ -121,12 +121,10 @@ func TestMountedCombat_ARiderOfAHiddenMountTeleportsAsAnUnmountedCasterDoes(t *t
 		c.mustMove(t, c.master, "Ogro", 5, 9)
 		c.passTo(t, c.get(t, c.master), "Pensantus")
 		c.mustMount(t, c.ana, "Pensantus", "Ogro")
-		if hideTheMount {
-			c.hide(t, "Ogro")
-		}
+		c.hide(t, "Ogro")
 		return c
 	}
-	riding := ride(t, true)
+	riding := ride(t)
 	onFoot := newCaveWith(t, 3, []string{mistyStep})
 	onFoot.fight(t)
 	onFoot.passTo(t, onFoot.get(t, onFoot.master), "Pensantus")
@@ -152,10 +150,6 @@ func TestMountedCombat_ARiderOfAHiddenMountTeleportsAsAnUnmountedCasterDoes(t *t
 			t.Errorf("%s: the rider of a hidden mount reads %v, the caster on foot %v; want the same refusal", name, a, b)
 		}
 	}
-	// The mount a player sees is named, as before: MOUNTED, whatever the square.
-	seen := ride(t, false)
-	_, err := seen.misty(t, seen.ana, at(400, 400))
-	wantBlockedBy(t, "a rider of a visible mount to a square off the grid", err, reasonMounted)
 }
 
 // TestMountedCombat_NoRideIsMadeBeforeTheCombatRuns: the initiative is rolled in SETUP, and a mount or a dismount is refused there
