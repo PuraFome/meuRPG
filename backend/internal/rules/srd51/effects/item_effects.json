@@ -31,7 +31,7 @@
       {"type": "note", "text_pt": "Ataques contra você têm desvantagem. O efeito para quando você sofre dano, até o início do seu próximo turno, e também enquanto você estiver incapacitado, impedido ou sem poder se mover."}
     ],
     "item:cloak-of-elvenkind": [
-      {"type": "roll_mode", "roll": "advantage", "targets": ["skill.stealth"], "tags": ["about:hiding"], "text_pt": "Vantagem em testes de Furtividade para se esconder."},
+      {"type": "roll_mode", "roll": "advantage", "targets": ["skill.stealth"], "tags": ["about:hiding"], "text_pt": "Com o capuz levantado, vantagem em testes de Furtividade para se esconder."},
       {"type": "note", "text_pt": "Com o capuz levantado, testes de Percepção para ver você têm desvantagem."}
     ],
     "item:cloak-of-protection": [
