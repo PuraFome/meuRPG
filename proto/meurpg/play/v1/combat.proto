@@ -3452,7 +3452,8 @@ message ReadiedAction {
   string trigger_text = 2;
   ReadiedKind kind = 3;
   // The attack's, the standard action's or the spell's key; empty for a move. For a held cantrip made with a weapon it is the
-  // attack line's key ("<spell>@<weapon>"), and the spell is in Combatant.concentration_spell.
+  // attack line's key ("<spell>@<weapon>"), and Combatant.concentration_spell names the spell while the action is
+  // held.
   string action_key = 4;
   // The name of the action in Portuguese, when the content has one.
   string action_name_pt = 5;
@@ -7108,7 +7109,8 @@ message CombatLogReadied {
   string trigger_text = 2;
   ReadiedKind kind = 3;
   // The attack's, the standard action's or the spell's key; empty for a move. For a held cantrip made with a weapon it is the
-  // attack line's key ("<spell>@<weapon>"), and the spell is in Combatant.concentration_spell.
+  // attack line's key ("<spell>@<weapon>"), and Combatant.concentration_spell names the spell while the action is
+  // held.
   string action_key = 4;
   // Its name in Portuguese, when the content has one.
   string action_name_pt = 5;

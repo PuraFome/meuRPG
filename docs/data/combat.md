@@ -351,7 +351,7 @@ The end of the combat deletes the rows.
 `round` is when it was readied, and `trigger_text` the player's own words, 1 to 200 characters.
 `kind` is `attack`, `spell`, `move` or `other`.
 `action_key` is the attack's, the standard action's or the spell's key, and `action_name_pt` its name when it was readied.
-For a held cantrip made with a weapon it is the attack line's key, `<spell>@<weapon>`, and the spell is in the combatant's `concentration_spell`.
+For a held cantrip made with a weapon it is the attack line's key, `<spell>@<weapon>`, and the combatant's `concentration_spell` is `readied` while the row waits; the API names the spell only then.
 `move_ft` is the most speed of a move on any surface at Ready, as at the start of a turn.
 `spell_cast_id` is the held cast of a spell, `NULL` for a spell attack cantrip (released as an attack).
 `slot_level` is the level of the slot a readied spell spent at Ready, 0 for a cantrip and for every other kind (`readied_actions_slot_valid`).

@@ -8111,7 +8111,8 @@ type ReadiedAction struct {
 	TriggerText string      `protobuf:"bytes,2,opt,name=trigger_text,json=triggerText,proto3" json:"trigger_text,omitempty"`
 	Kind        ReadiedKind `protobuf:"varint,3,opt,name=kind,proto3,enum=meurpg.play.v1.ReadiedKind" json:"kind,omitempty"`
 	// The attack's, the standard action's or the spell's key; empty for a move. For a held cantrip made with a weapon it is the
-	// attack line's key ("<spell>@<weapon>"), and the spell is in Combatant.concentration_spell.
+	// attack line's key ("<spell>@<weapon>"), and Combatant.concentration_spell names the spell while the action is
+	// held.
 	ActionKey string `protobuf:"bytes,4,opt,name=action_key,json=actionKey,proto3" json:"action_key,omitempty"`
 	// The name of the action in Portuguese, when the content has one.
 	ActionNamePt string `protobuf:"bytes,5,opt,name=action_name_pt,json=actionNamePt,proto3" json:"action_name_pt,omitempty"`
@@ -24104,7 +24105,8 @@ type CombatLogReadied struct {
 	TriggerText string      `protobuf:"bytes,2,opt,name=trigger_text,json=triggerText,proto3" json:"trigger_text,omitempty"`
 	Kind        ReadiedKind `protobuf:"varint,3,opt,name=kind,proto3,enum=meurpg.play.v1.ReadiedKind" json:"kind,omitempty"`
 	// The attack's, the standard action's or the spell's key; empty for a move. For a held cantrip made with a weapon it is the
-	// attack line's key ("<spell>@<weapon>"), and the spell is in Combatant.concentration_spell.
+	// attack line's key ("<spell>@<weapon>"), and Combatant.concentration_spell names the spell while the action is
+	// held.
 	ActionKey string `protobuf:"bytes,4,opt,name=action_key,json=actionKey,proto3" json:"action_key,omitempty"`
 	// Its name in Portuguese, when the content has one.
 	ActionNamePt string `protobuf:"bytes,5,opt,name=action_name_pt,json=actionNamePt,proto3" json:"action_name_pt,omitempty"`

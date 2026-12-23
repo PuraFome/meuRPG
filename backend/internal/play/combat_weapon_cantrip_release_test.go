@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -104,38 +105,96 @@ func TestUndoKindAttackRolledWeaponCantrip(t *testing.T) {
 	})
 }
 
-// The attack's line names the cantrip and the weapon to everyone who may read it; the dice and the parts are the
-// attacker's player's and the master's, another player reads what a plain dagger attack gives them.
+// The attack's line names the cantrip and the weapon to everyone who may read it. Field by field, every reader gets
+// what a plain dagger attack gives them, but for the key, the name, and the spell's dice and part.
 func TestTheLogOfAWeaponCantripForEachReader(t *testing.T) {
 	t.Parallel()
+	cantrip := daggerLines(t, emberKey+"@equipment:dagger", []int{3, 5})
+	plain := daggerLines(t, "equipment:dagger", []int{3})
+	for name, l := range cantrip.lines {
+		if l.GetKeyNamePt() != "Lâmina de Brasa com Adaga" || l.GetKey() != emberKey+"@equipment:dagger" {
+			t.Errorf("%s reads %q (%q), want the cantrip and the weapon", name, l.GetKeyNamePt(), l.GetKey())
+		}
+		want := plain.lines[name]
+		if got := l.GetDamage().GetAmount() - want.GetDamage().GetAmount(); got != 5 {
+			t.Errorf("%s reads %d more damage than the dagger, want the spell's 5", name, got)
+		}
+		whole := name != "another player"
+		if got := len(l.GetDamage().GetParts()) - len(want.GetDamage().GetParts()); (whole && got != 1) || (!whole && got != 0) {
+			t.Errorf("%s reads %d more parts than of the dagger", name, got)
+		}
+		if a, b := comparableLine(l), comparableLine(want); !proto.Equal(a, b) {
+			t.Errorf("%s reads %v, want as the dagger %v", name, a, b)
+		}
+	}
+	mustNotContain(t, "the table screen", cantrip.screen, "Brasa", emberKey) // RN-23
+}
+
+// comparableLine is a line without what differs between two fights and between a cantrip and its weapon.
+func comparableLine(l *playv1.CombatLogEntry) *playv1.CombatLogEntry {
+	c := proto.Clone(l).(*playv1.CombatLogEntry)
+	c.Id, c.ActorId, c.TargetId, c.At, c.Seq, c.Key, c.KeyNamePt = "", "", "", nil, 0, "", ""
+	if d := c.Damage; d != nil {
+		d.Amount, d.Roll, d.Parts = 0, nil, nil
+	}
+	return c
+}
+
+type readLines struct {
+	lines  map[string]*playv1.CombatLogEntry
+	screen string
+}
+
+// daggerLines is what each reader gets of Toren's attack with the line of the key and its damage.
+func daggerLines(t *testing.T, key string, faces []int) readLines {
+	t.Helper()
 	a, e := cantripFight(t)
-	hit := a.mustAttack(t, a.caio, e, "Toren", emberKey+"@equipment:dagger", "Goblin", d20(15))
-	a.h.roller.queue(3, 5)
+	hit := a.mustAttack(t, a.caio, e, "Toren", key, "Goblin", d20(15))
+	a.h.roller.queue(faces...)
 	a.mustDamage(t, a.caio, e, hit.GetPendingDamage().GetId(), inAppDamage)
+	out := readLines{lines: map[string]*playv1.CombatLogEntry{}, screen: asJSON(t, a.mustGetScreen(t))}
 	for name, u := range map[string]*user{"the master": a.master, "the owner": a.caio, "another player": a.ana} {
 		lines := a.readiedLines(t, u, e, playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK)
 		if len(lines) != 1 {
 			t.Fatalf("%s reads %d attack lines, want one", name, len(lines))
 		}
-		l := lines[0]
-		if l.GetKeyNamePt() != "Lâmina de Brasa com Adaga" || l.GetKey() != emberKey+"@equipment:dagger" {
-			t.Errorf("%s reads %q (%q), want the cantrip and the weapon", name, l.GetKeyNamePt(), l.GetKey())
-		}
-		whole := u != a.ana
-		if got := len(l.GetDamage().GetParts()); (whole && got != 2) || (!whole && got != 0) {
-			t.Errorf("%s reads %d parts of the damage", name, got)
-		}
-		if whole == (l.GetAttackRoll() == nil) {
-			t.Errorf("%s reads the attack roll %v", name, l.GetAttackRoll())
-		}
+		out.lines[name] = lines[0]
 	}
-	// The name of a table spell is not told on the table screen (RN-23).
-	mustNotContain(t, "the table screen", asJSON(t, a.mustGetScreen(t)), "Brasa", emberKey)
+	return out
 }
 
-// A player who is asked to react to an attacker they do not see reads the weapon, as of a plain attack: nothing
-// says a cantrip was cast.
-func TestAnUnseenAttackersCantripIsToldAsTheWeaponInAReactionPrompt(t *testing.T) {
+// A release with the weapon no longer in hand is refused and leaves the window open.
+func TestAHeldWeaponCantripIsNotReleasedWithTheWeaponStowed(t *testing.T) {
+	t.Parallel()
+	a, e := heldDagger(t)
+	w := a.mustFire(t, e, "Toren")
+	a.mustSwap(t, a.master, a.toren, "equipment:dagger", false)
+	if _, err := a.answerReaction(t, a.caio, e, w.GetId(), useSpellAnswer); err == nil {
+		t.Error("the release with the dagger stowed was not refused")
+	}
+	if !a.readiedOpen(t, "Toren") {
+		t.Error("the refused release closed the window")
+	}
+}
+
+// A release at a target that was defeated is refused.
+func TestAHeldWeaponCantripIsNotReleasedAtADefeatedTarget(t *testing.T) {
+	t.Parallel()
+	a, e := heldDagger(t)
+	w := a.mustFire(t, e, "Toren")
+	if _, err := a.adjustHP(t, e, "Goblin", func(r *playv1.AdjustCombatantHitPointsRequest) {
+		r.Change = &playv1.AdjustCombatantHitPointsRequest_Damage{Damage: 100}
+	}); err != nil {
+		t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
+	}
+	if _, err := a.answerReaction(t, a.caio, e, w.GetId(), useSpellAnswer); err == nil {
+		t.Error("the release at a defeated target was not refused")
+	}
+}
+
+// A player who is asked to react to an attacker they do not see gets no trigger and no source, as with a plain
+// dagger; the master gets the row.
+func TestAnUnseenAttackersCantripIsNotToldInAReactionPrompt(t *testing.T) {
 	t.Parallel()
 	a := weaponCantripParty(t, plainWizard(5))
 	res, err := a.master.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
@@ -166,8 +225,8 @@ func TestAnUnseenAttackersCantripIsToldAsTheWeaponInAReactionPrompt(t *testing.T
 		t.Fatalf("ApplyPendingDamage() error = %v", err)
 	}
 	w := a.windowOf(t, a.ana, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE)
-	if got := w.GetTrigger(); got.GetActionKey() != "equipment:dagger" || got.GetActionNamePt() != "Adaga" {
-		t.Errorf("Ana reads the trigger %q (%q), want the dagger", got.GetActionKey(), got.GetActionNamePt())
+	if w.GetTrigger() != nil || w.GetConcentrationSave().GetSourceLabel() != "" {
+		t.Errorf("Ana reads the trigger %v and the source %q, want neither", w.GetTrigger(), w.GetConcentrationSave().GetSourceLabel())
 	}
 	w = a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE)
 	if got := w.GetTrigger().GetActionKey(); got != emberKey+"@equipment:dagger" {

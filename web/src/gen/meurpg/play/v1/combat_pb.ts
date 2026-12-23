@@ -2626,7 +2626,8 @@ export type ReadiedAction = Message<"meurpg.play.v1.ReadiedAction"> & {
 
   /**
    * The attack's, the standard action's or the spell's key; empty for a move. For a held cantrip made with a weapon it is the
-   * attack line's key ("<spell>@<weapon>"), and the spell is in Combatant.concentration_spell.
+   * attack line's key ("<spell>@<weapon>"), and Combatant.concentration_spell names the spell while the action is
+   * held.
    *
    * @generated from field: string action_key = 4;
    */
@@ -12031,7 +12032,8 @@ export type CombatLogReadied = Message<"meurpg.play.v1.CombatLogReadied"> & {
 
   /**
    * The attack's, the standard action's or the spell's key; empty for a move. For a held cantrip made with a weapon it is the
-   * attack line's key ("<spell>@<weapon>"), and the spell is in Combatant.concentration_spell.
+   * attack line's key ("<spell>@<weapon>"), and Combatant.concentration_spell names the spell while the action is
+   * held.
    *
    * @generated from field: string action_key = 4;
    */

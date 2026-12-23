@@ -555,20 +555,6 @@ func (a Attack) NotRolled() string {
 	return ""
 }
 
-// ToldLine is the key and the name of an attack line as a reader is told them. A reader who does not see the
-// attacker is told the weapon's own line for a cantrip made with it: nothing says a cantrip was cast. A key
-// that is no line answers itself, with no name.
-func ToldLine(lines []Attack, key string, seen bool) (string, string) {
-	i := slices.IndexFunc(lines, func(a Attack) bool { return a.Key == key })
-	switch {
-	case i < 0:
-		return key, ""
-	case !seen && lines[i].CastSpellKey != "":
-		return ToldLine(lines, lines[i].WeaponKey, true)
-	}
-	return key, lines[i].Name
-}
-
 // Action is a standard action: its key ("standard:dash") and Portuguese name.
 type Action struct {
 	Key, Name string
