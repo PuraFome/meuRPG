@@ -23,7 +23,7 @@ import { describeConnectError } from '../../core/connect/connect-errors';
 import { GalleryClient } from '../../core/images/gallery-client';
 import type { MarkdownRefs, RefOpen } from '../../shared/markdown/markdown-view';
 import { formatClock } from '../../shared/session-time/session-time';
-import { DocDialog } from './doc-dialog/doc-dialog';
+import { DocDialog } from '../../shared/doc-dialog/doc-dialog';
 import { DocumentClient, DocumentLinks } from '../../shared/campaign-document/document-clients';
 import { DocumentEditor } from './document-editor/document-editor';
 import { editedLine, whenText } from '../../shared/campaign-document/document-format';

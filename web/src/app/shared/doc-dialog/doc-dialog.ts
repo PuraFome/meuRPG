@@ -1,11 +1,11 @@
 import { Component, ElementRef, afterNextRender, input, output, viewChild } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
-import { RelayEvents } from '../../../shared/relay-events/relay-events';
+import { RelayEvents } from '../relay-events/relay-events';
 
 let nextId = 0;
 
 /**
- * The frame of every dialog of the document screens (E5-29): a native modal
+ * The frame of the document screens' dialogs (E5-29) and of "Sair sem salvar?": a native modal
  * `<dialog>` with an icon, a title (Alegreya 24), an optional line under it,
  * "Fechar", the content, and a footer slot (`dialogFooter`).
  *
