@@ -1,16 +1,16 @@
-import { expect, type Browser, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 import { endOpenSessionRPC, openSessionPage } from './live-session-support';
 import { attackCombatSquares, beginAttackCombatRPC, combatRPC, getEncounterRPC, endTurnOf, passTurnsToAndWait, pensantusCasting, tableForCombat } from './combat-support';
 import { tapSquare } from './move-support';
-import { authStatePath, openActionTab } from './support';
+import { authStatePath, openActionTab, pensantus } from './support';
 import { setConditionsRPC } from './favor-support';
 import { featShotScale, featViewport } from './feat-options-support';
 import { tapWallSquare } from './zones-support';
 import { openOrderRow, openTurn } from './combat-layout';
 import { waitForEncounterRevision } from './revision-support';
 import { fireReadied, freezeLiveUpdates, heldSpell, longReactor, masterQueue, mapSquares, moveWindow, pickFireballPoint, placeFireball, readyMapTable, releaseSheet, releaseTexts, scrollToLegend, spellWindow, undoFire } from './ready-map-support';
-import { goblinTrigger, openReadySheet, pensantusReadyKit, readyAttackRPC, readyRPC, readySpellRPC, shootReady, summonOffText } from './ready-support';
+import { adjacentSquares, fireReadiedCase, goblinTrigger, openReadySheet, pensantusReadyKit, rangedSquares, raysKit, readyAttackRPC, readyRPC, readySpellRPC, shootReady, summonOffText, type FiredCase } from './ready-support';
 import { expectScreenPasses } from './a11y-support';
 
 /**
@@ -925,6 +925,176 @@ for (const [colorScheme, theme] of [
     test(`soltar a ação preparada no mapa, a soltura recusada e os estados do mestre, passa no axe e nas conferências de layout no tema ${theme}, em ${width}`, { tag: ['@a11y', '@RN-31'] }, async ({ browser }) => {
       test.setTimeout(900_000);
       await scanReadyMapRefusedScreens(browser, colorScheme, width);
+    });
+  }
+}
+
+/**
+ * Step 2 of a readied action's window (#938, boards 938-01 to 938-04 and 938-06) at a table of physical dice: the d20, the pair, the
+ * pool, the rays and Bênção's d4, a number out of range, the server's refusal, the other device, the wait for other reactions, the hit
+ * with its damage and the miss.
+ */
+interface RollScreens {
+  readonly m: Page;
+  readonly p: Page;
+  readonly player: BrowserContext;
+  readonly campaignId: string;
+  readonly scan: (page: Page, state: string, words: string) => Promise<void>;
+}
+
+/** One table per case, in its own contexts: `run` reads it, then the session ends. */
+async function rollCase(browser: Browser, colorScheme: 'light' | 'dark', width: number, c: Omit<FiredCase, 'physical'>, run: (s: RollScreens) => Promise<void>): Promise<void> {
+  const viewport = featViewport(width);
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport, ...featShotScale });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport, ...featShotScale });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  m.setDefaultTimeout(20_000);
+  p.setDefaultTimeout(20_000);
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    ({ campaignId } = await fireReadiedCase(m, p, 'Acessibilidade rolar ao soltar', { ...c, physical: true }));
+    const scan = async (page: Page, state: string, words: string): Promise<void> => {
+      await expectScreenPasses(page, `Rolar ao soltar, ${words} (${colorScheme}, ${width}px)`);
+      await shootReady(page, state, width, colorScheme, '938');
+    };
+    await run({ m, p, player, campaignId, scan });
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+const heldDagger: Omit<FiredCase, 'physical'> = { held: { kind: 'attack' }, target: 'Capitão Goblin', squares: adjacentSquares };
+const answerRoute = '**/meurpg.play.v1.CombatService/AnswerReaction';
+
+/** The window at step 2 of the held dagger. */
+async function daggerStep(p: Page): Promise<Locator> {
+  const prompt = p.getByRole('alertdialog', { name: 'Ação preparada: atacar com Adaga' });
+  await prompt.getByRole('button', { name: 'Atacar o Capitão Goblin' }).click();
+  await expect(prompt.getByTestId('readied-clock')).toContainText('Você está rolando');
+  return prompt;
+}
+
+async function scanWeaponRollScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  // One d20: the field, out of range, the refusal, the other device and the miss.
+  await rollCase(browser, colorScheme, width, heldDagger, async ({ p, player, campaignId, scan }) => {
+    const prompt = await daggerStep(p);
+    const field = prompt.getByLabel(/Role 1d20 para Adaga/);
+    await scan(p, 'passo-d20', 'o passo do d20');
+    await field.fill('23');
+    await expect(prompt).toContainText('Digite um número de 1 a 20');
+    await expect(prompt.getByRole('button', { name: 'Confirmar', exact: true })).toHaveAttribute('aria-disabled', 'true');
+    await scan(p, 'numero-fora', 'o número fora da faixa');
+
+    await p.route(answerRoute, (route) => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ code: 'unavailable', message: 'sem resposta' }) }));
+    await field.fill('14');
+    await prompt.getByRole('button', { name: 'Confirmar 14' }).click();
+    await expect(prompt.getByRole('alert')).toContainText('Não deu para responder à reação');
+    await scan(p, 'recusa', 'a recusa do servidor');
+    await p.unroute(answerRoute);
+
+    const other = await player.newPage();
+    other.setDefaultTimeout(20_000);
+    await openSessionPage(other, campaignId);
+    await expect(other.getByTestId('readied-clock')).toContainText('Você está rolando em outro aparelho.');
+    await scan(other, 'outro-aparelho', 'o outro aparelho');
+    await other.close();
+
+    await field.fill('1');
+    await prompt.getByRole('button', { name: 'Confirmar 1' }).click();
+    await expect(prompt.locator('app-attack-result .pill')).toContainText('Errou');
+    await expect(prompt.getByRole('button', { name: 'Voltar à sessão' })).toBeVisible();
+    await scan(p, 'errou', 'o ataque errado');
+  });
+
+  // With Bênção: the d4 above the d20, then the hit with its damage owed and rolled.
+  await rollCase(browser, colorScheme, width, { ...heldDagger, bless: true }, async ({ p, scan }) => {
+    const prompt = await daggerStep(p);
+    await prompt.getByLabel('Resultado do d4 (Bênção)').fill('3');
+    await prompt.getByLabel(/Role 1d20 para Adaga/).fill('20');
+    await expect(prompt.getByRole('button', { name: /^Confirmar \d+$/ })).not.toHaveAttribute('aria-disabled', 'true');
+    await scan(p, 'passo-bencao', 'o d20 com o d4 da Bênção');
+    await prompt.getByRole('button', { name: /^Confirmar \d+$/ }).click();
+    await expect(prompt.locator('app-attack-result .pill')).toHaveText(/Crítico\s*$/);
+    await prompt.getByLabel(/para o dano/).fill('5');
+    await scan(p, 'acertou-dano', 'o acerto com o dano por rolar');
+    await prompt.getByRole('button', { name: /^Confirmar \d+$/ }).click();
+    await expect(prompt.getByRole('button', { name: 'Voltar à sessão' })).toBeVisible();
+    await scan(p, 'dano-rolado', 'o dano rolado');
+  });
+
+  // Disadvantage: the pair, then the roll that waits for other reactions (the server's answer is stood in for).
+  await rollCase(browser, colorScheme, width, { ...heldDagger, conditions: ['condition:poisoned'] }, async ({ p, campaignId, scan }) => {
+    const prompt = await daggerStep(p);
+    await prompt.getByLabel('Primeiro d20').fill('17');
+    await prompt.getByLabel('Segundo d20').fill('8');
+    await expect(prompt).toContainText('Desvantagem');
+    await scan(p, 'passo-par', 'o par de d20 com desvantagem');
+    const encounter = await getEncounterRPC(p, campaignId);
+    await p.route(answerRoute, (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ encounter, result: { used: false } }) }));
+    await prompt.getByRole('button', { name: 'Confirmar', exact: true }).click();
+    await expect(prompt).toContainText('A sua jogada espera as reações de outros.');
+    await scan(p, 'esperando', 'a espera pelas reações de outros');
+    await p.unroute(answerRoute);
+  });
+}
+
+async function scanSpellRollScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const rays: Omit<FiredCase, 'physical'> = { build: { ...pensantus, level: 3 }, sheet: raysKit, held: { kind: 'spell', key: 'spell:scorching-ray', slot: 2 }, squares: rangedSquares };
+  await rollCase(browser, colorScheme, width, rays, async ({ p, scan }) => {
+    const prompt = p.getByRole('alertdialog', { name: 'Soltar Raio Ardente' });
+    for (const who of ['Capitão Goblin', 'Goblin 1', 'Goblin 2']) {
+      await prompt.getByRole('button', { name: `Pôr um raio em ${who}` }).click();
+    }
+    await prompt.getByRole('button', { name: 'Soltar agora' }).click();
+    const rows = prompt.getByRole('list', { name: 'O d20 de cada raio' }).getByRole('listitem');
+    await expect(rows).toHaveCount(3);
+    await scan(p, 'passo-raios', 'o d20 de cada raio');
+    await rows.filter({ hasText: 'Capitão Goblin' }).getByRole('textbox').fill('20');
+    await rows.filter({ hasText: 'Goblin 1' }).getByRole('textbox').fill('24');
+    await expect(prompt).toContainText('Faltam o d20 do raio 2 e o do raio 3.');
+    await scan(p, 'raios-fora', 'um raio fora da faixa e outro por digitar');
+    await rows.filter({ hasText: 'Goblin 1' }).getByRole('textbox').fill('1');
+    await rows.filter({ hasText: 'Goblin 2' }).getByRole('textbox').fill('20');
+    await prompt.getByRole('button', { name: 'Confirmar os 3 raios' }).click();
+    await expect(prompt).toContainText('Dano em Capitão Goblin.');
+    await scan(p, 'raios-resultado', 'o resultado dos raios com o dano por rolar');
+  });
+
+  // A pool of dice (Sono), in a combat with no map.
+  const sleep: Omit<FiredCase, 'physical'> = { held: { kind: 'spell', key: 'spell:sleep', slot: 1 }, theatre: true };
+  await rollCase(browser, colorScheme, width, sleep, async ({ p, scan }) => {
+    const prompt = p.getByRole('alertdialog', { name: 'Soltar Sono' });
+    await prompt.locator('label', { hasText: 'Capitão Goblin' }).click();
+    await prompt.getByRole('button', { name: 'Soltar agora' }).click();
+    await prompt.getByLabel(/Role 5d8 para Sono/).fill('23');
+    await scan(p, 'passo-soma', 'a soma dos dados do Sono');
+    await prompt.getByRole('button', { name: 'Confirmar 23' }).click();
+    await expect(prompt.locator('app-cast-result')).toContainText('Sua rolagem');
+    await expect(prompt.getByRole('button', { name: 'Voltar à sessão' })).toBeVisible();
+    await scan(p, 'soma-resultado', 'o resultado do Sono');
+  });
+}
+
+for (const [colorScheme, theme] of [
+  ['light', 'claro'],
+  ['dark', 'escuro'],
+] as const) {
+  // The tablet width is for the pictures: it runs when they are asked for.
+  for (const width of process.env.E2E_SHOTS_DIR ? [390, 768, 1280] : [390, 1280]) {
+    test(`o passo dos dados da arma preparada passa no axe e nas conferências de layout no tema ${theme}, em ${width}`, { tag: ['@a11y', '@RN-31', '@RN-18'] }, async ({ browser }) => {
+      test.setTimeout(600_000);
+      await scanWeaponRollScreens(browser, colorScheme, width);
+    });
+    test(`o passo dos dados da magia preparada passa no axe e nas conferências de layout no tema ${theme}, em ${width}`, { tag: ['@a11y', '@RN-31', '@RN-18'] }, async ({ browser }) => {
+      test.setTimeout(600_000);
+      await scanSpellRollScreens(browser, colorScheme, width);
     });
   }
 }

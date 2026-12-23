@@ -1,12 +1,14 @@
 import { expect, type Browser, type Page } from '@playwright/test';
 import { test } from './diagnostics';
-import { beginAttackCombatRPC, getEncounterRPC, passTurnsToAndWait, pensantusCasting, tableForCombat, type Encounter } from './combat-support';
+import { beginAttackCombatRPC, brisa, brisaSheet, getEncounterRPC, passTurnsTo, passTurnsToAndWait, pensantusCasting, tableForCombat, type Encounter } from './combat-support';
 import { openCombatPanel } from './combat-layout';
 import { endSessionOf } from './feature-use-support';
-import { goblinTrigger, pensantusReadyKit, readiedOf, readyAttackRPC, readySpellRPC } from './ready-support';
+import { adjacentSquares, fireReadiedCase, finishRelease, goblinTrigger, pensantusReadyKit, raysKit, rangedSquares, readiedOf, readyAttackRPC, readySpellRPC, typeDamage, type FiredCase } from './ready-support';
 import { openSessionPage } from './live-session-support';
 import { waitForEncounterRevision } from './revision-support';
-import { newSignedInContext, openCombatLog } from './support';
+import { orla, orlaSheet } from './rests-support';
+import { callRPC, newSignedInContext, openCombatLog, pensantus } from './support';
+import { secondPlayer } from './theatre-support';
 
 /**
  * The windows and prompts of a readied action (#582, boards 582-05 to 582-08) through the real stack: the master fires from the fold, the readier's
@@ -66,8 +68,14 @@ test('o mestre dispara, o jogador lê o gatilho e ataca, e o mestre lê a mesma 
     await expect(queue).toContainText(/Esperando Pensantus · passa sozinho em \d+ s/);
     await expect(queue.locator('.btns button')).toHaveText(['Deixar passar', 'Atacar por Pensantus']);
 
-    // The attack is the reaction: the prompt closes, the reaction is spent and the log tells the use, then the attack.
+    // The attack is the reaction. Where each player chooses, it has a second step; the result (and the damage of a hit) comes in
+    // the same sheet, and then the reaction is spent and the log tells the use, then the attack.
     await prompt.getByRole('button', { name: 'Atacar o Capitão Goblin' }).click();
+    await expect(prompt).toContainText(/Role 1d20 para Adaga \(\+\d+\)/);
+    await expect(prompt.getByRole('button', { name: 'Digitar o resultado' })).toBeVisible();
+    await expect(prompt.getByRole('button', { name: 'Voltar' })).toBeVisible();
+    await prompt.getByRole('button', { name: 'Rolar no app' }).click();
+    await finishRelease(prompt);
     await expect(prompt).toHaveCount(0);
     const after = await getEncounterRPC(p, campaignId);
     expect(after.reactionWindows ?? []).toHaveLength(0);
@@ -186,6 +194,12 @@ test('um ataque de magia preparado é solto pelo jogador, na criatura que ele es
     await expect(prompt.getByRole('radio', { name: /Capitão Goblin/ })).toBeChecked();
     await expect(prompt.locator('.pair button')).toHaveText(['Deixar passar', 'Soltar no Capitão Goblin']);
     await prompt.getByRole('button', { name: 'Soltar no Capitão Goblin' }).click();
+    // The Capitão is next to the caster: a ranged attack has disadvantage, so the second step takes two d20.
+    await expect(prompt).toContainText('Desvantagem');
+    await expect(prompt.getByRole('button', { name: 'Digitar o resultado' })).toBeVisible();
+    await expect(prompt.getByRole('button', { name: 'Voltar' })).toBeVisible();
+    await prompt.getByRole('button', { name: 'Rolar 2d20 no app' }).click();
+    await finishRelease(prompt);
     await expect(prompt).toHaveCount(0);
     const after = await getEncounterRPC(p, campaignId);
     expect(after.reactionWindows ?? []).toHaveLength(0);
@@ -400,5 +414,234 @@ test('uma magia de uma criatura preparada é solta na criatura que o jogador esc
     await endSessionOf(m, campaignId);
     await master.close();
     await player.close();
+  }
+});
+
+// The release with typed dice (#938): at a table whose dice are physical the held action has a second step in the same sheet.
+// A 20 on the d20 hits and a 1 misses, so each outcome below is sure.
+
+/** A readied table of physical dice, with both pages open on the session and the readier's window open. */
+async function physicalTable(browser: Browser, name: string, c: Omit<FiredCase, 'physical'>) {
+  const master = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width: 1280, height: 900 } });
+  const player = await newSignedInContext(browser, 'Jogador Teste', { viewport: { width: 1280, height: 900 } });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  await m.goto('/');
+  await p.goto('/');
+  const { campaignId } = await fireReadiedCase(m, p, name, { ...c, physical: true });
+  const done = async (): Promise<void> => {
+    await endSessionOf(m, campaignId);
+    await master.close();
+    await player.close();
+  };
+  return { player, m, p, campaignId, done };
+}
+
+const dagger: Omit<FiredCase, 'physical'> = { held: { kind: 'attack' }, target: 'Capitão Goblin' };
+const daggerPrompt = (p: Page) => p.getByRole('alertdialog', { name: 'Ação preparada: atacar com Adaga' });
+const rolling = /Você está rolando: a mesa espera 1 min \d+ s\. Depois disso a reação passa sozinha\./;
+
+async function expectReactionUsed(page: Page, campaignId: string, who: string): Promise<void> {
+  const after = await getEncounterRPC(page, campaignId);
+  expect(after.reactionWindows ?? []).toHaveLength(0);
+  expect(after.combatants.find((c) => c.label === who)?.reactionUsed).toBe(true);
+}
+
+test('com dados físicos e desvantagem, a arma preparada é solta com os dois d20 digitados e o dano na mesma folha', { tag: ['@RN-31', '@RN-18'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const t = await physicalTable(browser, 'Preparar dados par', { ...dagger, conditions: ['condition:poisoned'] });
+  try {
+    const prompt = daggerPrompt(t.p);
+    await prompt.getByRole('button', { name: 'Atacar o Capitão Goblin' }).click();
+    await expect(prompt).toContainText(/Role 1d20 para Adaga \(\+\d+\)/);
+    await expect(prompt).toContainText('Desvantagem');
+    await expect(prompt).toContainText('Conta o menor.');
+    await expect(prompt.getByTestId('readied-clock')).toContainText(rolling);
+    await expect(prompt.getByRole('button', { name: /no app$/ })).toHaveCount(0);
+    const confirm = prompt.getByRole('button', { name: 'Confirmar', exact: true });
+    await expect(confirm).toHaveAttribute('aria-disabled', 'true');
+    await prompt.getByLabel('Primeiro d20').fill('19');
+    await prompt.getByLabel('Segundo d20').fill('18');
+    await confirm.click();
+
+    const result = prompt.locator('app-attack-result');
+    await expect(result.locator('.part__num').first()).toHaveText(/^\d+$/);
+    await expect(result).toContainText('dado físico');
+    await expect(result.locator('.pill')).toHaveText(/Acertou\s*$/);
+    await expect(prompt).toContainText('Acertou: role o dano.');
+    await expect(prompt).toContainText('O ataque já saiu e a reação foi usada. O dano não tem relógio.');
+    await typeDamage(prompt, /Role 1d4 para o dano/, '3');
+    await expect(result.locator('.part', { hasText: 'Dano' })).toContainText('dado físico');
+    await prompt.getByRole('button', { name: 'Voltar à sessão' }).click();
+    await expect(prompt).toHaveCount(0);
+    await expectReactionUsed(t.p, t.campaignId, 'Pensantus');
+  } finally {
+    await t.done();
+  }
+});
+
+test('com Bênção e dados físicos, o d4 do efeito é digitado e entra no total do ataque preparado', { tag: ['@RN-31', '@RN-18', '@RN-22'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const t = await physicalTable(browser, 'Preparar dados bênção', { ...dagger, bless: true });
+  try {
+    const prompt = daggerPrompt(t.p);
+    await prompt.getByRole('button', { name: 'Atacar o Capitão Goblin' }).click();
+    await prompt.getByLabel('Resultado do d4 (Bênção)').fill('3');
+    await prompt.getByLabel(/Role 1d20 para Adaga/).fill('14');
+    await expect(prompt).toContainText(/14 \+ \d+ \+ 3 = \d+/);
+    // With one more die the button reads the total.
+    const confirm = prompt.getByRole('button', { name: /^Confirmar \d+$/ });
+    const total = (await confirm.innerText()).replace(/\D/g, '');
+    await confirm.click();
+    const result = prompt.locator('app-attack-result');
+    await expect(result.locator('.part__num').first()).toHaveText(total);
+    await expect(result.locator('.pill')).toHaveText(/Acertou\s*$/);
+    await typeDamage(prompt, /Role 1d4 para o dano/, '2');
+    await prompt.getByRole('button', { name: 'Voltar à sessão' }).click();
+    await expect(prompt).toHaveCount(0);
+    await expectReactionUsed(t.p, t.campaignId, 'Pensantus');
+  } finally {
+    await t.done();
+  }
+});
+
+test('um Raio Ardente preparado é solto com um d20 digitado por raio, e cada raio que acertou pede o dano', { tag: ['@RN-31', '@RN-18'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const t = await physicalTable(browser, 'Preparar dados raios', {
+    build: { ...pensantus, level: 3 },
+    sheet: raysKit,
+    held: { kind: 'spell', key: 'spell:scorching-ray', slot: 2 },
+    squares: rangedSquares,
+  });
+  try {
+    const prompt = t.p.getByRole('alertdialog', { name: 'Soltar Raio Ardente' });
+    for (const who of ['Capitão Goblin', 'Goblin 1', 'Goblin 2']) {
+      await prompt.getByRole('button', { name: `Pôr um raio em ${who}` }).click();
+    }
+    await prompt.getByRole('button', { name: 'Soltar agora' }).click();
+    await expect(prompt).toContainText(/Role 3d20 para Raio Ardente \(\+\d+\)/);
+    const confirm = prompt.getByRole('button', { name: 'Confirmar os 3 raios' });
+    await expect(confirm).toHaveAttribute('aria-disabled', 'true');
+    await expect(prompt).toContainText('Faltam o d20 do raio 1, o do raio 2 e o do raio 3.');
+    const rays = prompt.getByRole('list', { name: 'O d20 de cada raio' }).getByRole('listitem');
+    await expect(rays).toHaveCount(3);
+    await rays.filter({ hasText: 'Capitão Goblin' }).getByRole('textbox').fill('20');
+    await rays.filter({ hasText: 'Goblin 1' }).getByRole('textbox').fill('1');
+    await rays.filter({ hasText: 'Goblin 2' }).getByRole('textbox').fill('20');
+    await confirm.click();
+
+    const cast = prompt.locator('app-cast-result');
+    await expect(cast.getByRole('region', { name: 'Capitão Goblin' }).locator('.pill')).toHaveText(/Crítico\s*$/);
+    await expect(cast.getByRole('region', { name: 'Goblin 1' }).locator('.pill')).toContainText('Errou');
+    await expect(cast.getByRole('region', { name: 'Goblin 2' }).locator('.pill')).toHaveText(/Crítico\s*$/);
+    // One damage at a time, in the order of the rays.
+    await expect(prompt).toContainText('Dano em Capitão Goblin.');
+    await typeDamage(prompt, /para o dano/, '12');
+    await expect(prompt).toContainText('Dano em Goblin 2.');
+    await typeDamage(prompt, /para o dano/, '13');
+    await prompt.getByRole('button', { name: 'Voltar à sessão' }).click();
+    await expect(prompt).toHaveCount(0);
+    await expectReactionUsed(t.p, t.campaignId, 'Pensantus');
+  } finally {
+    await t.done();
+  }
+});
+
+/** `rangedSquares` with Brisa where Pensantus stands. */
+const brisaSquares = Object.fromEntries(Object.entries(rangedSquares).map(([label, at]) => [label === 'Pensantus' ? 'Brisa' : label, at]));
+
+test('um Raio Guiador preparado é solto com o d20 e o dano digitados', { tag: ['@RN-31', '@RN-18'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const t = await physicalTable(browser, 'Preparar dados guiador', {
+    build: brisa,
+    sheet: { ...brisaSheet, preparedSpellKeys: [...brisaSheet.preparedSpellKeys, 'spell:guiding-bolt'] },
+    who: 'Brisa',
+    held: { kind: 'spell', key: 'spell:guiding-bolt', slot: 1 },
+    squares: brisaSquares,
+  });
+  try {
+    const prompt = t.p.getByRole('alertdialog', { name: 'Soltar Raio Guiador' });
+    await prompt.locator('label', { hasText: 'Capitão Goblin' }).click();
+    await prompt.getByRole('button', { name: 'Soltar agora' }).click();
+    await expect(prompt).toContainText(/Role 1d20 para Raio Guiador \(\+\d+\)/);
+    await prompt.getByLabel(/Role 1d20 para Raio Guiador/).fill('20');
+    await prompt.getByRole('button', { name: 'Confirmar 20' }).click();
+    await expect(prompt.locator('app-attack-result .pill')).toHaveText(/Crítico\s*$/);
+    await typeDamage(prompt, /para o dano/, '20');
+    await prompt.getByRole('button', { name: 'Voltar à sessão' }).click();
+    await expect(prompt).toHaveCount(0);
+    await expectReactionUsed(t.p, t.campaignId, 'Brisa');
+  } finally {
+    await t.done();
+  }
+});
+
+test('o ataque preparado espera o dado de Inspiração de Bardo e depois mostra o resultado na mesma folha', { tag: ['@RN-31', '@RN-18'] }, async ({ browser }) => {
+  test.setTimeout(300_000);
+  let bard: Awaited<ReturnType<typeof secondPlayer>> | undefined;
+  const t = await physicalTable(browser, 'Preparar dados inspiração', {
+    ...dagger,
+    faces: { Orla: 20, Pensantus: 14 },
+    squares: { ...adjacentSquares, Orla: [1, 2] },
+    // Orla, a bard, gives Pensantus the die on the first turn, hers.
+    join: async (campaignId, master) => {
+      const joined = await secondPlayer(browser, master, campaignId, orla, orlaSheet);
+      bard = joined;
+      return async (encounter) => {
+        const id = (label: string): string => encounter.combatants.find((c) => c.label === label)!.id;
+        const gift = await callRPC(joined.page, 'meurpg.play.v1.ResourceService/GiveBardicInspiration', {
+          campaignId,
+          encounterId: encounter.id,
+          actorId: id('Orla'),
+          targetId: id('Pensantus'),
+          idempotencyKey: crypto.randomUUID(),
+        });
+        expect(gift.ok(), await gift.text()).toBeTruthy();
+        await passTurnsTo(master, campaignId, 'Pensantus');
+      };
+    },
+  });
+  try {
+    const prompt = daggerPrompt(t.p);
+    await prompt.getByRole('button', { name: 'Atacar o Capitão Goblin' }).click();
+    await prompt.getByLabel(/Role 1d20 para Adaga/).fill('1');
+    await prompt.getByRole('button', { name: 'Confirmar 1' }).click();
+    await expect(prompt.getByRole('heading', { name: 'Usar a Inspiração de Bardo (d6)?' })).toBeVisible();
+    // No outcome before the question is answered.
+    await expect(prompt.locator('app-attack-result')).toHaveCount(0);
+    await prompt.getByRole('button', { name: 'Digitar o dado' }).click();
+    await prompt.getByLabel(/Número que saiu no d6/).fill('4');
+    await prompt.getByRole('button', { name: 'Usar o dado digitado' }).click();
+    await expect(prompt.locator('app-attack-result .pill')).toContainText('Errou');
+    await expect(prompt).toContainText('A reação foi usada; ela volta no começo da sua vez.');
+    await prompt.getByRole('button', { name: 'Voltar à sessão' }).click();
+    await expect(prompt).toHaveCount(0);
+    await expectReactionUsed(t.p, t.campaignId, 'Pensantus');
+  } finally {
+    await t.done();
+    await bard?.close();
+  }
+});
+
+test('o segundo aparelho do jogador lê que a rolagem está em outro, até ele voltar ao primeiro passo', { tag: ['@RN-31', '@RN-18'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const t = await physicalTable(browser, 'Preparar dados aparelho', dagger);
+  try {
+    const prompt = daggerPrompt(t.p);
+    await prompt.getByRole('button', { name: 'Atacar o Capitão Goblin' }).click();
+    await expect(prompt.getByTestId('readied-clock')).toContainText(rolling);
+    const other = await t.player.newPage();
+    await openSessionPage(other, t.campaignId);
+    const second = daggerPrompt(other);
+    await expect(second.getByTestId('readied-clock')).toContainText(/Você está rolando em outro aparelho\. Passa sozinho em 1 min \d+ s\./);
+    await expect(second.getByRole('button', { name: 'Atacar o Capitão Goblin' })).toBeVisible();
+    // "Voltar" sends nothing: the window stays, and the other device no longer reads it.
+    await prompt.getByRole('button', { name: 'Voltar' }).click();
+    await expect(prompt.getByRole('button', { name: 'Atacar o Capitão Goblin' })).toBeFocused();
+    await expect(second.getByTestId('readied-clock')).not.toContainText('outro aparelho');
+    await prompt.getByRole('button', { name: 'Deixar passar' }).click();
+    await expect(prompt).toHaveCount(0);
+  } finally {
+    await t.done();
   }
 });
