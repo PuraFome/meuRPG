@@ -265,7 +265,7 @@ func TestMountedCombat_ADismountReplaysByItsKey(t *testing.T) {
 	c.steed(t)
 	c.mustMount(t, c.caio, "Toren", "Ogro")
 	c.nextTurnOf(t, "Toren")
-	req := &playv1.DismountCombatantRequest{CampaignId: c.campaignID, EncounterId: c.get(t, c.master).GetId(), RiderId: c.id(t, "Toren"), Col: 8, Row: 7, IdempotencyKey: newKey()}
+	req := &playv1.DismountCombatantRequest{CampaignId: c.campaignID, EncounterId: c.get(t, c.master).GetId(), RiderId: c.id(t, "Toren"), Col: 9, Row: 7, IdempotencyKey: newKey()}
 	var answers []*playv1.DismountCombatantResponse
 	for range 2 {
 		res, err := c.caio.combat.DismountCombatant(t.Context(), connect.NewRequest(req))
@@ -314,10 +314,10 @@ func TestMountedCombat_ADismountOntoAHiddenCreatureStopsEarlyLikeAMove(t *testin
 		t.Fatalf("the player's options do not offer the square a hidden creature holds, want it offered as any free square")
 	}
 
-	_, err := c.dismountAs(t, c.master, "Toren", 8, 7)
+	_, err := c.dismountAs(t, c.master, "Toren", 9, 7)
 	wantBlockedBy(t, "the master dismounting onto the hidden goblin", err, reasonNoRoom)
 
-	res, err := c.dismountAs(t, c.caio, "Toren", 8, 7)
+	res, err := c.dismountAs(t, c.caio, "Toren", 9, 7)
 	if err != nil {
 		t.Fatalf("a player's dismount onto a square a hidden creature holds = %v, want it answered as a move cut short", err)
 	}
@@ -350,6 +350,6 @@ func TestMountedCombat_ADismountOntoARevealedCreatureIsRefused(t *testing.T) {
 	c.mustMount(t, c.caio, "Toren", "Ogro")
 	c.nextTurnOf(t, "Toren")
 	c.mustMove(t, c.master, "Goblin 1", 9, 7)
-	_, err := c.dismountAs(t, c.caio, "Toren", 8, 7)
+	_, err := c.dismountAs(t, c.caio, "Toren", 9, 7)
 	wantBlockedBy(t, "a dismount onto a creature the player sees", err, reasonNoRoom)
 }

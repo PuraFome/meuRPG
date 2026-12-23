@@ -265,7 +265,7 @@ func TestMountedCombat_OneMountOrDismountPerMove(t *testing.T) {
 	c.fight(t)
 	c.steed(t)
 	c.mustMount(t, c.caio, "Toren", "Ogro")
-	_, err := c.dismountAs(t, c.caio, "Toren", 8, 7)
+	_, err := c.dismountAs(t, c.caio, "Toren", 9, 7)
 	b := wantBlockedBy(t, "a dismount in the move that mounted", err, reasonMountMoveUsed)
 	if len(b.GetCombatantIds()) != 1 || b.GetCombatantIds()[0] != c.id(t, "Toren") {
 		t.Errorf("combatant_ids = %v, want the rider", b.GetCombatantIds())
@@ -274,7 +274,7 @@ func TestMountedCombat_OneMountOrDismountPerMove(t *testing.T) {
 	if c.rideRowOf(t, "Toren").MoveUsed {
 		t.Fatalf("the mark of the used move is still set in the next turn")
 	}
-	res, err := c.dismountAs(t, c.caio, "Toren", 8, 7)
+	res, err := c.dismountAs(t, c.caio, "Toren", 9, 7)
 	if err != nil {
 		t.Fatalf("the dismount of the next turn = %v", err)
 	}
@@ -402,22 +402,22 @@ func TestMountedCombat_OneRiderPerMountAndOneMountPerRider(t *testing.T) {
 func TestMountedCombat_DismountLandsNextToTheMount(t *testing.T) {
 	t.Parallel()
 	c := newCave(t)
-	c.terrain.addWalls(grid.Square{Col: 8, Row: 8})
+	c.terrain.addWalls(grid.Square{Col: 9, Row: 8})
 	c.fight(t)
 	c.steed(t)
-	_, err := c.dismountAs(t, c.caio, "Toren", 8, 7)
+	_, err := c.dismountAs(t, c.caio, "Toren", 9, 7)
 	wantCode(t, "a dismount of a rider that rides nothing", err, connect.CodeInvalidArgument)
 	c.mustMount(t, c.caio, "Toren", "Ogro")
 	c.nextTurnOf(t, "Toren")
 	c.mustMove(t, c.master, "Escudeiro", 6, 8)
-	for name, sq := range map[string][2]int32{"not next to the mount": {9, 7}, "a wall": {8, 8}, "a taken square": {6, 8}, "the mount's own": {7, 7}} {
+	for name, sq := range map[string][2]int32{"not next to the mount": {10, 7}, "a wall": {9, 8}, "a taken square": {6, 8}, "the mount's own": {7, 7}} {
 		_, err := c.dismountAs(t, c.caio, "Toren", sq[0], sq[1])
 		wantBlockedBy(t, "a dismount on "+name, err, reasonNoRoom)
 	}
 	if got := c.rideRowOf(t, "Toren"); got.MountedOn == "" || got.UsedDft != 0 {
 		t.Fatalf("Toren after the refusals = %+v, want still mounted and nothing spent", got)
 	}
-	res, err := c.dismountAs(t, c.caio, "Toren", 8, 7)
+	res, err := c.dismountAs(t, c.caio, "Toren", 9, 7)
 	if err != nil {
 		t.Fatalf("the dismount on a free square = %v", err)
 	}
@@ -659,7 +659,7 @@ func TestMountedCombat_UndoTakesBackAMountAndADismount(t *testing.T) {
 
 	c.mustMount(t, c.caio, "Toren", "Ogro")
 	c.nextTurnOf(t, "Toren")
-	if _, err := c.dismountAs(t, c.caio, "Toren", 8, 7); err != nil {
+	if _, err := c.dismountAs(t, c.caio, "Toren", 9, 7); err != nil {
 		t.Fatalf("the dismount = %v", err)
 	}
 	c.undoLast(t)
@@ -674,7 +674,7 @@ func TestMountedCombat_UndoTakesBackAMountAndADismount(t *testing.T) {
 func TestMountedCombat_TurnOptionsListTheMountsAndTheLanding(t *testing.T) {
 	t.Parallel()
 	c := newCave(t)
-	c.terrain.addWalls(grid.Square{Col: 8, Row: 8})
+	c.terrain.addWalls(grid.Square{Col: 9, Row: 8})
 	c.fight(t)
 	c.steed(t)
 	turn := func(u *user) *playv1.GetTurnOptionsResponse {
