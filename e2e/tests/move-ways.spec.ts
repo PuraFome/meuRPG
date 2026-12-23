@@ -6,7 +6,7 @@ import { toren as torenBuild, torenSheet } from './combat-support';
 import { sessionRoute } from './creatures-combat-support';
 import { openSessionPage } from './live-session-support';
 import { movingTable, pickRadio, tapSquare } from './move-support';
-import { flyingTable, grappleRPC, nanquim, proneRPC, tapNanquim } from './move-ways-support';
+import { flyingTable, grappleRPC, halflingPath, nanquim, proneRPC, tapNanquim } from './move-ways-support';
 
 // "A pé" or "Voando", prone and a jump that drags on a map (#1229, #1164, #1161). The creature with both speeds is the raven of
 // move-ways-support.ts. Toren is the prone creature that only walks, and the one that grapples.
@@ -108,4 +108,9 @@ test('o salto à distância arrasta a criatura agarrada: a marca, a frase e o re
   } finally {
     await t.done();
   }
+});
+
+test('um halfling vê o caminho pelo espaço de uma criatura maior, e não pelo de uma do seu tamanho', { tag: ['@MR-034'] }, async ({ browser }) => {
+  test.setTimeout(300_000);
+  await halflingPath(browser, 'Halfling entre criaturas', {});
 });

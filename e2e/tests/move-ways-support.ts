@@ -1,9 +1,11 @@
-import { type Browser, type Page } from '@playwright/test';
+import { expect, type Browser, type Page } from '@playwright/test';
 
 import { combatRPC, getEncounterRPC } from './combat-support';
 import { beginCreatureCombat, tableForCreatureCombat, tapCaveSquare } from './creatures-combat-support';
 import { contestRPC, idOf } from './contests-support';
-import { endOpenSessionRPC } from './live-session-support';
+import { endOpenSessionRPC, openSessionPage } from './live-session-support';
+import { movingTable, paintRPC, tapSquare } from './move-support';
+import { pipo } from './combat-rolls-support';
 import { newSignedInContext } from './support';
 
 // Setup shared by the specs of walking, flying and dragging on a map. The creature with both speeds is Pensantus's familiar, the
@@ -67,4 +69,40 @@ export async function grappleRPC(player: Page, master: Page, campaignId: string,
     skill: 'CONTEST_SKILL_ATHLETICS',
     roll: { d20Faces: { faces: [1] } },
   });
+}
+
+/**
+ * #964 on the "Mover" page: a halfling (Pipo, Pequeno) previews a path through the Capitão (Médio), a larger hostile creature,
+ * and is refused through a Goblin of the bestiary (Pequeno). A wall along column 6 leaves only that creature's square to pass.
+ * `onScreen` is called with each of the two screens up.
+ */
+export async function halflingPath(browser: Browser, name: string, look: { width?: number; colorScheme?: 'light' | 'dark' }, onScreen: (p: Page, screen: string) => Promise<void> = async () => undefined): Promise<void> {
+  const wall = Array.from({ length: 14 }, (_, row): [number, number] => [6, row]).filter(([, row]) => row !== 7);
+  const t = await movingTable(browser, name, { Pipo: 20, 'Goblin 1': 15, 'Capitão Goblin': 10, 'Goblin 2': 4 }, {
+    at: { 'Capitão Goblin': [6, 7] },
+    character: { build: pipo },
+    paint: (master, table) => paintRPC(master, table, 'MAP_LAYER_WALL', 1, wall),
+    viewport: { width: look.width ?? 1280, height: 900 },
+    colorScheme: look.colorScheme,
+  });
+  const { m, p, campaignId } = t;
+  const open = async () => {
+    await openSessionPage(p, campaignId);
+    await p.getByRole('button', { name: 'Mover', exact: true }).click();
+    await tapSquare(p, 7, 7);
+  };
+  try {
+    await open();
+    await expect(p.getByRole('button', { name: 'Mover para cá' })).toBeEnabled();
+    await onScreen(p, 'Mover, halfling passa por uma criatura maior');
+    const enc = await getEncounterRPC(m, campaignId);
+    await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: enc.id, combatantId: idOf(enc, 'Capitão Goblin'), col: 9, row: 9 });
+    const added = await combatRPC(m, 'AddMonsters', { campaignId, encounterId: enc.id, creatureKey: 'monster:goblin', count: 1, name: 'Batedor', hidden: false });
+    await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: enc.id, combatantId: idOf(added, 'Batedor'), col: 6, row: 7, place: true });
+    await open();
+    await expect(p.getByRole('button', { name: 'Mover para cá' })).toBeDisabled();
+    await onScreen(p, 'Mover, halfling não passa por uma criatura do seu tamanho');
+  } finally {
+    await t.done();
+  }
 }

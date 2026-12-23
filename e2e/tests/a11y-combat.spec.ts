@@ -19,7 +19,7 @@ import {
 } from './combat-support';
 import { getOpenSceneRPC, openSceneRPC, rollSceneRPC, tableForScenes } from './scene-support';
 import { movingTable, paintRPC, pickRadio, tapSquare } from './move-support';
-import { flyingTable, grappleRPC, proneRPC, tapNanquim } from './move-ways-support';
+import { flyingTable, grappleRPC, halflingPath, proneRPC, tapNanquim } from './move-ways-support';
 import { sessionRoute } from './creatures-combat-support';
 import { beginManeuverCombatRPC, maneuverTable, spendPoolRPC } from './maneuver-support';
 import {
@@ -698,39 +698,9 @@ async function scanDragScreens(browser: Browser, colorScheme: 'light' | 'dark', 
   }
 }
 
-/** #964: a halfling's path through a larger hostile creature (the Capitão, Médio) is previewed, and through one of its own size
- * (a Goblin of the bestiary, Pequeno) is refused. The wall of column 6 leaves only the creature's square to pass. */
+/** #964: the halfling's two previews, through a larger creature and through one of its own size. */
 async function scanHalflingScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
-  const wall = Array.from({ length: 14 }, (_, row): [number, number] => [6, row]).filter(([, row]) => row !== 7);
-  const t = await movingTable(browser, 'Acessibilidade halfling', { Pipo: 20, 'Goblin 1': 15, 'Capitão Goblin': 10, 'Goblin 2': 4 }, {
-    at: { 'Capitão Goblin': [6, 7] },
-    character: { build: pipo },
-    paint: (master, table) => paintRPC(master, table, 'MAP_LAYER_WALL', 1, wall),
-    viewport: { width, height: 900 },
-    colorScheme,
-  });
-  const { m, p, campaignId } = t;
-  const where = `(${colorScheme}, ${width}px)`;
-  try {
-    await openSessionPage(p, campaignId);
-    await p.getByRole('button', { name: 'Mover', exact: true }).click();
-    await tapSquare(p, 7, 7);
-    await expect(p.getByRole('button', { name: 'Mover para cá' })).toBeEnabled();
-    await scanWhole(p, `Mover, halfling passa por uma criatura maior ${where}`);
-    const enc = await getEncounterRPC(m, campaignId);
-    const captain = enc.combatants.find((c) => c.label === 'Capitão Goblin')!.id;
-    await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: enc.id, combatantId: captain, col: 9, row: 9 });
-    const added = await combatRPC(m, 'AddMonsters', { campaignId, encounterId: enc.id, creatureKey: 'monster:goblin', count: 1, name: 'Batedor', hidden: false });
-    const small = added.combatants.find((c) => c.label === 'Batedor')!.id;
-    await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: enc.id, combatantId: small, col: 6, row: 7, place: true });
-    await openSessionPage(p, campaignId);
-    await p.getByRole('button', { name: 'Mover', exact: true }).click();
-    await tapSquare(p, 7, 7);
-    await expect(p.getByRole('button', { name: 'Mover para cá' })).toBeDisabled();
-    await scanWhole(p, `Mover, halfling não passa por uma criatura do seu tamanho ${where}`);
-  } finally {
-    await t.done();
-  }
+  await halflingPath(browser, 'Acessibilidade halfling', { width, colorScheme }, (p, screen) => scanWhole(p, `${screen} (${colorScheme}, ${width}px)`));
 }
 
 for (const [scheme, width] of [['light', 1280], ['dark', 1280], ['light', 390], ['dark', 390], ['light', 320]] as const) {
