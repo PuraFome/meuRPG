@@ -553,6 +553,10 @@ func checkAHiddenMoveShowsNothing(t *testing.T, w *world, tw *tvWatcher, got *an
 		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: bandit.GetId(), IdempotencyKey: newKey(), Col: 22, Row: 3, Forced: true,
 	})))
 	waitChanged(t, tw, changed, "the hidden NPC's move")
+	// The hidden NPC takes 2 x 2 squares: the TV reads no more of it for that.
+	if _, err := w.pool.Exec(t.Context(), `UPDATE combatants SET size = 'large' WHERE id = $1`, bandit.GetId()); err != nil {
+		t.Fatalf("enlarge the bandit: %v", err)
+	}
 	after := w.readScreen(t, "the combat, after the hidden move", tv, got)
 	if !proto.Equal(before, after) {
 		t.Errorf("a hidden NPC's move changed what the TV shows:\n\tbefore: %v\n\tafter:  %v", before, after)
