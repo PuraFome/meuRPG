@@ -1585,8 +1585,8 @@ func TestExtraAttackAllowsTwoAttacks(t *testing.T) {
 		t.Errorf("after both attacks: %v, want none left, ATTACKS_USED", attackOption(o, battleaxe))
 	}
 
-	// The master may attack again, and a single-attack character gets ACTION_USED.
-	if _, err := a.attack(t, a.master, e, "Toren", battleaxe, "Goblin", d20(15)); err != nil {
+	// The master may attack again, past the warning that the attacks are used.
+	if _, err := a.attack(t, a.master, e, "Toren", battleaxe, "Goblin", confirmingAttack(d20(15), []playv1.MasterRule{ruleAttacksUsed})); err != nil {
 		t.Errorf("the master's third attack for Toren: %v, want it allowed", err)
 	}
 	if _, err := a.endTurn(t, a.master, e, true); err != nil { // the pending damages of Toren's drop with the turn

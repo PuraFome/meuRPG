@@ -116,6 +116,9 @@ func withoutStates(d rules.Derived) rules.Derived {
 	return d
 }
 
+// basicAttackPrefix starts the key of an attack of a basic sheet.
+const basicAttackPrefix = "basic:"
+
 // basicDerived is the little of rules.Derived that a combat reads, for a
 // basic sheet: the numbers as written, its attacks with a key of their own
 // ("basic:0", "basic:1"...), and the standard actions.
@@ -154,7 +157,7 @@ func basicDerived(content *rules.Content, b *charactersv1.BasicSheet) rules.Deri
 		typeKey := "damage-type:" + strings.ToLower(strings.TrimPrefix(a.GetDamageType().String(), "DAMAGE_TYPE_"))
 		dice := rules.DiceFormula{Count: int(a.GetDamageDiceCount()), Sides: int(a.GetDamageDiceSides()), Bonus: int(a.GetDamageBonus())}
 		attack := rules.Attack{
-			Key: fmt.Sprintf("basic:%d", i), Name: a.GetName(), NamePT: a.GetName(), Kind: "weapon",
+			Key: fmt.Sprintf("%s%d", basicAttackPrefix, i), Name: a.GetName(), NamePT: a.GetName(), Kind: "weapon",
 			AttackBonus: int(a.GetAttackBonus()), DamageDice: dice, Damage: diceText(dice),
 			DamageType: typeKey, DamageTypeNamePT: content.NamePT(typeKey), RangeFt: int(a.GetRangeFt()),
 			Melee: a.GetRangeFt() <= 5, // a basic sheet's attack that reaches 5 ft or less is a melee one
@@ -213,6 +216,7 @@ func (s *Service) CombatSheet(ctx context.Context, tx pgx.Tx, campaignID, charac
 	}
 	for _, a := range d.Attacks {
 		out.Attacks = append(out.Attacks, combatAttack(a))
+		out.StatBlock = out.StatBlock || strings.HasPrefix(a.Key, basicAttackPrefix)
 	}
 	for _, a := range d.StandardActions {
 		out.Actions = append(out.Actions, link.Action{Key: a.Key, Name: a.NamePT})

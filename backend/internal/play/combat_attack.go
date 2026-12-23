@@ -471,9 +471,9 @@ func (f *attackFlow) checkAttack(context.Context) error {
 	return nil
 }
 
-// checkEconomy is RN-18, then the economy: a player has one action a turn (the Attack action's attacks, with
-// Extra Attack), or the reaction for an opportunity attack, and the reach. The master has the last word, and
-// an NPC with several attacks is his to run.
+// checkEconomy is RN-18, then the economy, and the reach: a turn has one action (the Attack action's attacks, with Extra
+// Attack or a Multiattack), or the reaction. A player is refused past it and the master is warned (#1260). A legendary
+// attack has a count of its own (checkLegendary).
 func (f *attackFlow) checkEconomy(ctx context.Context) error {
 	f.bonusKind = combat.BonusNone
 	if f.call.useExtra {
@@ -481,31 +481,12 @@ func (f *attackFlow) checkEconomy(ctx context.Context) error {
 			return err
 		}
 	}
-	if f.v.master {
-		if err := f.routineLeft(); err != nil {
+	if f.call.legendary == "" {
+		if err := f.c.takeEconomy(f.v, f.attacker.ID, f.turnEconomy(ctx)); err != nil {
 			return err
 		}
-		return f.checkReach()
-	}
-	if err := f.playerEconomy(ctx); err != nil {
-		return err
 	}
 	return f.checkReach()
-}
-
-// routineLeft holds the master to the Multiattack of a creature he runs (SRD 5.1): once the Attack
-// action made as many attacks as the longest routine has, one more is refused. A creature with no
-// Multiattack (one attack per action), an attack that is not of the Attack action (a reaction, the extra
-// action) and a player's character the master acts for stay as they were: the master has the last word.
-func (f *attackFlow) routineLeft() error {
-	a := f.attacker
-	if a.Kind != kindNPC || f.call.asReaction || f.call.useExtra || f.attack.Spell || f.call.legendary != "" {
-		return nil
-	}
-	if f.sheet.AttacksPerAction > 1 && a.ActionUsed && int(a.AttacksMade) >= f.sheet.AttacksPerAction {
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ATTACKS_USED, "the Multiattack has no attacks left this turn")
-	}
-	return nil
 }
 
 // checkLimit reads the action of a stat block the attack is and refuses it when it is spent (a Recharge
@@ -534,8 +515,9 @@ func (f *attackFlow) checkExtraAction(ctx context.Context) error {
 	return f.s.mustHaveExtraAction(ctx, f.c, f.attacker, "attack")
 }
 
-// playerEconomy is what the attack spends of a player's turn and what it says about the bonus action.
-func (f *attackFlow) playerEconomy(ctx context.Context) error {
+// turnEconomy is what the attack spends of the turn and what it says about the bonus action, or the refusal of a turn
+// that has none of it left.
+func (f *attackFlow) turnEconomy(ctx context.Context) error {
 	switch {
 	case f.call.asReaction && f.attacker.ReactionUsed && f.call.catchID == "": // the throw is the reaction already spent
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_USED, "the reaction is used")

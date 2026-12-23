@@ -20516,8 +20516,10 @@ export const CombatService: GenService<{
    * way round. With Extra Attack the first weapon attack spends
    * it and the next ones of the same Attack action (2 at level 5) are allowed
    * while options.economy.attacks_left is above 0 (ATTACKS_USED after; a
-   * single-attack combatant gets ACTION_USED). An NPC's multiattack is the
-   * master's, who may attack again. With as_reaction the attack is an
+   * single-attack combatant gets ACTION_USED). The master's call past the action,
+   * the attacks, the bonus action or the reaction is warned (MasterRuleWarning)
+   * and goes with the rule in confirmed_rules. A line of a stat block is never a
+   * bonus action attack. With as_reaction the attack is an
    * opportunity attack: a melee attack off turn that spends the reaction
    * instead of the action. Without an opportunity_offer_id the server does not
    * check the trigger: any target within reach, an ally included, is accepted,
@@ -20561,11 +20563,9 @@ export const CombatService: GenService<{
    *     as_reaction is set for an attack that is not melee or on the
    *     attacker's own turn.
    *   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN
-   *     (the attacker is not on turn; not for as_reaction), ACTION_USED or
-   *     ATTACKS_USED (a player), ATTACKS_USED (the master's NPC made as many
-   *     attacks as its creature's Multiattack has; other NPCs are not held to a
-   *     count), REACTION_USED (as_reaction, a player),
-   *     COMBATANT_DOWN,
+   *     (the attacker is not on turn; not for as_reaction), ACTION_USED,
+   *     BONUS_ACTION_USED, ATTACKS_USED or REACTION_USED (as_reaction), these four
+   *     for a player, COMBATANT_DOWN,
    *     TARGET_DEFEATED, NOT_PLACED (a player without a square, or a target
    *     without one), TARGET_OUT_OF_REACH (with missing_ft) and WRONG_DICE_MODE.
    *     With opportunity_offer_id, also REACTION_PENDING while another attack

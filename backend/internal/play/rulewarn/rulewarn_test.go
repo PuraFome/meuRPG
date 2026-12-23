@@ -111,3 +111,22 @@ func TestKeepNamesOnlyTheRulesPast(t *testing.T) {
 		}
 	}
 }
+
+func TestTakeEconomy(t *testing.T) {
+	t.Parallel()
+	const spent = playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ACTION_USED
+	refusal := errors.New("used")
+	var c Collector
+	if err := c.TakeEconomy(false, false, "me", spent, refusal); !errors.Is(err, refusal) || len(c.Past()) != 0 {
+		t.Errorf("a player: error = %v, past = %v, want the refusal and nothing noted", err, c.Past())
+	}
+	if err := c.TakeEconomy(true, false, "me", playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NO_SLOT, refusal); !errors.Is(err, refusal) || len(c.Past()) != 0 {
+		t.Errorf("another reason: error = %v, past = %v, want it back", err, c.Past())
+	}
+	if err := c.TakeEconomy(false, true, "me", spent, refusal); err != nil || len(c.Past()) != 0 {
+		t.Errorf("a player's die: error = %v, past = %v, want nothing", err, c.Past())
+	}
+	if err := c.TakeEconomy(true, false, "me", spent, refusal); err != nil || !slices.Equal(c.Past(), []playv1.MasterRule{used}) || c.Breaker() != "me" {
+		t.Errorf("the master: error = %v, past = %v, want the break noted", err, c.Past())
+	}
+}

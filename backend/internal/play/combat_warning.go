@@ -54,6 +54,22 @@ func (c *combatTx) settleRules(ctx context.Context, breaker string, confirmed []
 	return refusal
 }
 
+// takeEconomy asks a refusal of the turn's economy of the viewer's call (rulewarn.TakeEconomy): a player gets it back, the
+// master's is noted for settleRules.
+func (c *combatTx) takeEconomy(v combatViewer, breaker string, refusal error) error {
+	var reason playv1.EncounterBlockedReason
+	var ce *connect.Error
+	if errors.As(refusal, &ce) {
+		for _, d := range ce.Details() {
+			msg, err := d.Value()
+			if blocked, ok := msg.(*playv1.EncounterBlocked); ok && err == nil {
+				reason = blocked.GetReason()
+			}
+		}
+	}
+	return c.warn.TakeEconomy(v.mayGoPast(), v.answersForPlayer(), breaker, reason, refusal)
+}
+
 // keepRules puts the rules the change went past on the event of the action itself, never on a side line of the change.
 func (c *combatTx) keepRules(payload any) any {
 	ev, ok := payload.(actionEvent)

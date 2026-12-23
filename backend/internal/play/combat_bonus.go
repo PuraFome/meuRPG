@@ -38,13 +38,14 @@ func lastAttack(sheet link.Sheet, c playdb.Combatant) (link.Attack, bool) {
 	return sheet.Attacks[i], true
 }
 
-// attackEconomy is what a player's attack (not a reaction) costs. It is the
+// attackEconomy is what an attack (not a reaction) costs. It is the
 // action when the action is free; the next attack of the Attack action when
 // Extra Attack leaves one; the next beam of the cantrip the action cast; and
 // otherwise the bonus action, when a bonus action attack rule lets it (Flurry
 // of Blows, the Berserker's Frenzy, Martial Arts, Two-Weapon Fighting). frenzy says a
 // frenzied rage that began in an earlier turn is on. It returns the rule that made
-// it a bonus action attack, or the error that says why it cannot be made.
+// it a bonus action attack, or the error that says why it cannot be made. A line of a stat block is never a bonus
+// action attack: its count of attacks is the Multiattack's and nothing more.
 func attackEconomy(attacker playdb.Combatant, sheet link.Sheet, attack link.Attack, frenzy bool) (combat.BonusKind, error) {
 	last, hasLast := lastAttack(sheet, attacker)
 	if attack.Spell {
@@ -56,11 +57,14 @@ func attackEconomy(attacker playdb.Combatant, sheet link.Sheet, attack link.Atta
 	if !castCantrip && combat.AttacksLeft(perAction, turn) > 0 {
 		return combat.BonusNone, nil
 	}
-	kind := combat.BonusAttack(combat.BonusAttackTurn{
-		AttackAction: attacker.ActionUsed && attacker.AttacksMade > 0 && hasLast,
-		FlurryLeft:   int(attacker.BonusAttacksLeft), Last: traitsOf(last),
-		NoSecondLight: combat.SecondLightWeaponMissing(lightMelee(sheet)), FrenzyReady: frenzy,
-	}, traitsOf(attack))
+	kind := combat.BonusNone
+	if !sheet.StatBlock {
+		kind = combat.BonusAttack(combat.BonusAttackTurn{
+			AttackAction: attacker.ActionUsed && attacker.AttacksMade > 0 && hasLast,
+			FlurryLeft:   int(attacker.BonusAttacksLeft), Last: traitsOf(last),
+			NoSecondLight: combat.SecondLightWeaponMissing(lightMelee(sheet)), FrenzyReady: frenzy,
+		}, traitsOf(attack))
+	}
 	return bonusAttackEconomy(attacker, kind, castCantrip, perAction)
 }
 

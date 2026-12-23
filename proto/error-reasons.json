@@ -625,14 +625,14 @@
           "reasons": [
             "SPELL_RANGE",
             "TOTAL_COVER",
-            "TARGET_COUNT"
-          ],
-          "unsent": [
-            "REACH",
+            "TARGET_COUNT",
             "ACTION_USED",
             "BONUS_ACTION_USED",
             "REACTION_USED",
-            "ATTACKS_USED",
+            "ATTACKS_USED"
+          ],
+          "unsent": [
+            "REACH",
             "BONUS_ACTION_SPELL_LIMIT",
             "ACTION_RANGE",
             "GRAPPLE_SIZE"

@@ -29,7 +29,7 @@ Its numbers can be formulas of its owner, resolved by `ResolveCreature` and writ
 
 **Multiattack corrections.**
 The Multiattack count (`MonsterDerived(...).AttacksPerAction`, the same number the character's creatures use on their turn) applies to any basic sheet linked to a creature, so a monster's turn options count the attacks of the Attack action, and NPCs made by "Criar NPC" follow it.
-The master plays the monsters and has the last word, so no extra attack is refused to them.
+The master is warned before an attack past that count, and may go on.
 The number comes from SRD 5.1 and not from the snapshot, which gets some wrong: `effects/corrections.json` corrects it (`creature_corrections`, a closed type: a known creature and field).
 The same file corrects other stat-block fields, a spell's attack, saving throw and damage by slot level, and the spells a subclass always has, all applied over the snapshot at load (see [Rules content](../rules-content.md)).
 `TestMultiattackCountsFollowTheSRDText` reads the Multiattack text of every creature and checks the number the engine uses, with an explicit list of the creatures whose text it cannot read, each with the reason.

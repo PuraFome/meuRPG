@@ -149,6 +149,8 @@ type TokenPosition struct {
 // actions it has (MR-012, MR-014). The characters module fills it from the
 // derived full sheet, or from the structured attacks of a basic one.
 type Sheet struct {
+	// StatBlock says the attacks are the lines of a stat block (a creature, or a basic sheet), not a character's weapons.
+	StatBlock bool
 	// ArmorClass is the number a d20 plus the attack bonus must reach. It
 	// never goes to a player (RN-20).
 	ArmorClass int

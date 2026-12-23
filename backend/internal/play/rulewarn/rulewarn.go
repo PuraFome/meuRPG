@@ -113,6 +113,28 @@ func (c *Collector) Warning() *playv1.MasterRuleWarning {
 	return w
 }
 
+var economyRules = map[playv1.EncounterBlockedReason]playv1.MasterRule{
+	playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ACTION_USED:              playv1.MasterRule_MASTER_RULE_ACTION_USED,
+	playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_BONUS_ACTION_USED:        playv1.MasterRule_MASTER_RULE_BONUS_ACTION_USED,
+	playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_USED:            playv1.MasterRule_MASTER_RULE_REACTION_USED,
+	playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ATTACKS_USED:             playv1.MasterRule_MASTER_RULE_ATTACKS_USED,
+	playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_BONUS_ACTION_SPELL_LIMIT: playv1.MasterRule_MASTER_RULE_BONUS_ACTION_SPELL_LIMIT,
+}
+
+// TakeEconomy is Take for a refusal of the turn's economy, which names no target; reason is the refusal's, and one of
+// another reason comes back unchanged. forPlayer says the master answers the die of a player's request, which passed this
+// check when it was made: the refusal is dropped and nothing is noted.
+func (c *Collector) TakeEconomy(master, forPlayer bool, breaker string, reason playv1.EncounterBlockedReason, refusal error) error {
+	rule, ok := economyRules[reason]
+	switch {
+	case !ok:
+		return refusal
+	case forPlayer:
+		return nil
+	}
+	return c.Take(master, Break{Rule: rule, Breaker: breaker}, refusal)
+}
+
 // Keep is the request to store for an action that waits and runs again later: when it has confirmed_rules, a copy that
 // names the rules of Past alone, so that the later run keeps no rule that nothing broke.
 func (c *Collector) Keep(msg proto.Message) proto.Message {

@@ -30,7 +30,6 @@ internal/play/combat_area.go (*Service).fogKnown mint 1
 internal/play/combat_area.go (*areaPlan).settleOrigin flag 1
 internal/play/combat_area.go previewTarget flag 1
 internal/play/combat_attack.go (*Service).attackRollOf flag 2
-internal/play/combat_attack.go (*attackFlow).checkEconomy flag 1
 internal/play/combat_attack.go (*attackFlow).checkTiming flag 1
 internal/play/combat_attack.go (*attackFlow).closeThrow flag 1
 internal/play/combat_cast.go (*Service).castReply flag 1
