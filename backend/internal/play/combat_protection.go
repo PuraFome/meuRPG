@@ -31,7 +31,7 @@ func (s *Service) protectionWindows(ctx context.Context, c *combatTx, cs []playd
 		if r.ID == attacker.ID || r.ID == target.ID || r.Defeated || r.Side != target.Side || r.Side == attacker.Side {
 			continue
 		}
-		if d, placed := distanceFt(cs, r, target); !placed || d > reaction.ProtectionReachFt {
+		if d, placed := distanceFt(c.controllerPool(cs, r), r, target); !placed || d > reaction.ProtectionReachFt {
 			continue
 		}
 		ok, err := s.canProtect(ctx, c, r, attacker)

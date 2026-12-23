@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -177,7 +178,7 @@ func planArea(in areaInput) (areaPlan, error) {
 	if !placed(in.caster) {
 		return areaPlan{}, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the caster must be on the map")
 	}
-	from := spaceOf(in.cs, in.caster)
+	from := spaceOf(coverPool(in.cs, in.v), in.caster)
 	plan := areaPlan{asked: from.At, origin: from.At, from: grid.Space{At: from.At}, corners: in.sp.SpreadsAroundCorners, wall: in.wall}
 	if err := plan.place(in, placement, from); err != nil {
 		return areaPlan{}, err
@@ -199,7 +200,7 @@ func (p *areaPlan) place(in areaInput, placement playv1.AreaPlacement, from grid
 			return badArea("this spell is placed at a point: set origin")
 		}
 		p.asked = *in.choice.origin
-		if err := p.settleOrigin(in); err != nil {
+		if err := p.settleOrigin(in, from); err != nil {
 			return err
 		}
 		p.from = grid.Space{At: p.origin}
@@ -212,9 +213,9 @@ func (p *areaPlan) place(in areaInput, placement playv1.AreaPlacement, from grid
 		if in.choice.dir == nil || in.choice.origin != nil {
 			return badArea("this spell comes out of the caster: set direction")
 		}
-		p.origin = from.Edge(*in.choice.dir)
+		p.origin = in.terrain.OpenEdge(from, *in.choice.dir)
 		p.asked, p.from = p.origin, grid.Space{At: p.origin}
-		raw = area.FromSpace(from, *in.choice.dir)
+		raw = area.FromCaster(p.origin, *in.choice.dir)
 	default: // centered on the caster: it spreads from every square of it
 		if in.choice.origin != nil || in.choice.dir != nil {
 			return badArea("this spell is centered on the caster: set neither origin nor direction")
@@ -229,19 +230,19 @@ func (p *areaPlan) place(in areaInput, placement playv1.AreaPlacement, from grid
 
 // settleOrigin works out the origin of an area placed at a point: a player's point must be within
 // range, and one a wall hides comes into being on the near side; the master's is taken as asked.
-func (p *areaPlan) settleOrigin(in areaInput) error {
+func (p *areaPlan) settleOrigin(in areaInput, from grid.Space) error {
 	if in.v.master {
 		p.origin = p.asked
 		return nil
 	}
 	// The point must be within the spell's range, measured from the caster's nearest square to the one they
 	// chose, even when a wall hides it (SRD, "Spell Range"), over the creatures the player sees (RN-10).
-	from := spaceOf(coverPool(in.cs, in.v), in.caster).Nearest(p.asked)
-	if dist := int32(grid.RangeFt(from, p.asked)); dist > placedRangeFt(in.sp) { //nolint:gosec // a distance on a grid
+	near := from.Nearest(p.asked)
+	if dist := int32(grid.RangeFt(near, p.asked)); dist > placedRangeFt(in.sp) { //nolint:gosec // a distance on a grid
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH, "the point is beyond the spell's range",
 			func(b *playv1.EncounterBlocked) { b.MissingFt = dist - placedRangeFt(in.sp) })
 	}
-	p.origin = in.terrain.NearSide(from, p.asked) // a point behind a wall comes into being on the near side
+	p.origin = in.terrain.NearSide(near, p.asked) // a point behind a wall comes into being on the near side
 	return nil
 }
 
@@ -292,8 +293,7 @@ func (p *areaPlan) originStandIn(in areaInput, from grid.Space) playdb.Combatant
 	return origin
 }
 
-// leastCover is the cover of the creature from the origin: the least over the squares of it that are
-// inside the area, and false when none is.
+// leastCover is the creature's cover from the origin, real and shown each the least over its squares in the area (false: none).
 func (p *areaPlan) leastCover(in areaInput, origin, o playdb.Combatant, space grid.Space) (best coverPair, inside bool, err error) {
 	for _, sq := range space.Squares() {
 		if !slices.Contains(p.squares, sq) {
@@ -306,9 +306,14 @@ func (p *areaPlan) leastCover(in areaInput, origin, o playdb.Combatant, space gr
 		if err != nil {
 			return best, false, err
 		}
-		if !inside || cp.real.degree < best.real.degree || (cp.real.degree == best.real.degree && cp.shown.degree < best.shown.degree) {
-			best, inside = cp, true
+		shown := best.shown
+		if !inside || cp.shown.degree < shown.degree {
+			shown = cp.shown
 		}
+		if !inside || cp.real.degree < best.real.degree {
+			best = cp
+		}
+		best.shown, inside = shown, true
 	}
 	return best, inside, nil
 }
@@ -349,7 +354,7 @@ func previewTarget(t areaTarget, caster playdb.Combatant, counts bool, v combatV
 	}
 	if counts {
 		shown := t.cp.shown
-		out.Cover, out.CoverSource = coverDegreeProto(shown.key()), shown.source
+		out.Cover, out.CoverSource = reach.CoverDegree(shown.key()), shown.source
 		if shown.degree == grid.CoverNone {
 			out.CoverSource = playv1.CoverSource_COVER_SOURCE_UNSPECIFIED
 		}

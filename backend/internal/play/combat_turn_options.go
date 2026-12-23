@@ -12,6 +12,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -408,6 +409,6 @@ func targetsFor(terrain grid.Terrain, cs []playdb.Combatant, attacker playdb.Com
 
 // withCover puts the cover a target has against the attacker on its list entry.
 func withCover(t *playv1.TargetInReach, cv coverView) *playv1.TargetInReach {
-	t.Cover, t.CoverSource = coverDegreeProto(cv.key()), cv.source
+	t.Cover, t.CoverSource = reach.CoverDegree(cv.key()), cv.source
 	return t
 }

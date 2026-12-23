@@ -33,7 +33,7 @@ func auraMark(st playdb.CombatantState) (rules.EffectModifier, bool) {
 }
 
 // auraReaches says the creature is one the aura of the bearer reaches: on the side it names, in the radius. The
-// sides are the combat's (Side), as Pack Tactics reads them. Distance is the map's, from the bearer's square;
+// sides are the combat's (Side), as Pack Tactics reads them. Distance is the map's, between the spaces of the two;
 // without a square for either (no grid, or a creature not on the map) nobody is reached but the bearer (of a self or an
 // allies aura), and the master judges (RN-25).
 func auraReaches(cs []playdb.Combatant, a rules.EffectModifier, bearer, c playdb.Combatant) bool {

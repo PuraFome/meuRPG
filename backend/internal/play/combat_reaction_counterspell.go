@@ -68,7 +68,7 @@ func withinReaction(cs []playdb.Combatant, enc playdb.Encounter, reactor, actor 
 // reactorSees says whether a reactor sees the combatant that triggered a window and
 // is within the 60 feet of the reactions (18 m), as combat_sight.go answers it.
 func (s *Service) reactorSees(ctx context.Context, c *combatTx, cs []playdb.Combatant, reactor, actor playdb.Combatant) (dist int32, ok bool, err error) {
-	dist, ok = withinReaction(cs, c.enc, reactor, actor)
+	dist, ok = withinReaction(c.controllerPool(cs, reactor), c.enc, reactor, actor)
 	if !ok {
 		return 0, false, nil
 	}

@@ -118,7 +118,7 @@ func (s *Service) featureSpecs(ctx context.Context, c *combatTx, cs []playdb.Com
 	}
 	var specs []windowSpec
 	for _, fa := range waiting {
-		dist, near := m.within(cs, r, fa.Use.Trigger.RangeFt)
+		dist, near := m.within(c.controllerPool(cs, r), r, fa.Use.Trigger.RangeFt)
 		if !near || !s.featureReady(ctx, c, cs, k, fa, m.mover, dist) {
 			continue
 		}
@@ -198,7 +198,7 @@ func (s *Service) featureGone(ctx context.Context, c *combatTx, w playdb.Reactio
 	if err != nil {
 		return false, err
 	}
-	dist, _ := distanceFt(cs, reactor, mover)
+	dist, _ := distanceFt(c.controllerPool(cs, reactor), reactor, mover)
 	return !s.featureReady(ctx, c, cs, k, fa, mover, dist), nil
 }
 
@@ -207,7 +207,7 @@ func (c *combatTx) featureViewer(user, mover playdb.Combatant, cs []playdb.Comba
 	if mover.Hidden || user.UserID == nil {
 		return c.viewer(authz.Membership{CampaignID: c.session.CampaignID, Role: authz.RoleMaster}, cs)
 	}
-	return c.viewer(authz.Membership{CampaignID: c.session.CampaignID, UserID: *user.UserID, Role: authz.RolePlayer}, cs)
+	return c.playerViewer(*user.UserID, cs)
 }
 
 // canAimAt says the feature can be aimed at the creature, within the reach it asks of its targets. A feature that is not

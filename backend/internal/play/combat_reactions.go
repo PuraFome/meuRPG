@@ -44,13 +44,9 @@ func playerAgainstEnemy(actor, target playdb.Combatant) bool {
 // for a critical hit, which hits whatever the armor class), and, when the table
 // plays "Sempre", the master's check of a player's hit on an enemy that nobody
 // answers otherwise. total and ac are the attack's, for the master's card.
-func (s *Service) hitWindows(ctx context.Context, c *combatTx, attacker, target playdb.Combatant, key string, critical, magic bool, total, ac int32) ([]windowSpec, error) {
+func (s *Service) hitWindows(ctx context.Context, c *combatTx, cs []playdb.Combatant, attacker, target playdb.Combatant, key string, critical, magic bool, total, ac int32) ([]windowSpec, error) {
 	trigger := windowTrigger{Actor: attacker.ID, Target: target.ID, Key: key, Total: total, AC: ac, Crit: critical, Magic: magic}
-	cs, err := listCombatants(ctx, c)
-	if err != nil {
-		return nil, err
-	}
-	if d, ok := distanceFt(cs, attacker, target); ok {
+	if d, ok := distanceFt(c.controllerPool(cs, target), attacker, target); ok {
 		trigger.Distance = d
 	}
 	if !critical || magic {
@@ -95,9 +91,9 @@ func (s *Service) openPendingWindows(ctx context.Context, c *combatTx, p playdb.
 // openHit opens the pending damage of a hit, an attack's or a spell attack's:
 // to be rolled, or, when a reaction window waits on it (Escudo, or the master's
 // check), to wait for the answers first. attackTotal is kept for the new comparison.
-func (s *Service) openHit(ctx context.Context, c *combatTx, attacker, target playdb.Combatant, key string, dmg link.Dice, critical bool, extraDice, savageDice, attackTotal, attackAC int) (playdb.PendingDamage, error) {
+func (s *Service) openHit(ctx context.Context, c *combatTx, cs []playdb.Combatant, attacker, target playdb.Combatant, key string, dmg link.Dice, critical bool, extraDice, savageDice, attackTotal, attackAC int) (playdb.PendingDamage, error) {
 	total := conv.Int32(attackTotal)
-	specs, err := s.hitWindows(ctx, c, attacker, target, key, critical, false, total, clamp32(attackAC, 0, math.MaxInt32))
+	specs, err := s.hitWindows(ctx, c, cs, attacker, target, key, critical, false, total, clamp32(attackAC, 0, math.MaxInt32))
 	if err != nil {
 		return playdb.PendingDamage{}, err
 	}

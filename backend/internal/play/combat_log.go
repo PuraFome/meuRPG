@@ -24,6 +24,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
@@ -1511,7 +1512,7 @@ func (e *logEntry) fillAttack(c *logViewing, out *playv1.CombatLogEntry) bool {
 	out.AsReaction = e.ev.AsReaction
 	out.ReturnedToReach, out.ReturnBlocked = e.returned, v.master && e.returnBlocked
 	coverKey, coverSource := e.ev.coverFor(v)
-	out.Cover, out.CoverSource = coverDegreeProto(coverKey), coverSourceProto(coverSource)
+	out.Cover, out.CoverSource = reach.CoverDegree(coverKey), reach.CoverSource(coverSource)
 	if v.master && e.ev.TargetAC > 0 { // "CA 17: 15 + 2 de meia cobertura": a player never gets an armor class (RN-20)
 		out.TargetArmorClass, out.CoverBonus = &e.ev.TargetAC, e.ev.CoverBonus
 	}
@@ -1770,7 +1771,7 @@ func (e *logEntry) spellTargetView(v combatViewer, h castHit, caster, target pla
 		Effect: effectView(h, v, target),
 	}
 	coverKey, coverSource := h.coverFor(v, e.ev.CoverUsers)
-	t.Cover, t.CoverSource = coverDegreeProto(coverKey), coverSourceProto(coverSource)
+	t.Cover, t.CoverSource = reach.CoverDegree(coverKey), reach.CoverSource(coverSource)
 	t.Hidden = v.master && h.HiddenAtCast
 	t.PushedFt, t.PushNoMap, t.PushStopped = pushedFt(h.Pushed), pushedNoMap(h.Pushed), pushedStopped(h.Pushed)
 	if v.master && h.TargetAC > 0 {

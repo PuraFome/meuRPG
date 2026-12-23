@@ -194,8 +194,8 @@ func targetRules(u link.FeatureUse) rules.FeatureTargets {
 
 // candidates lists the creatures the caller sees as targets of the feature, in turn order, each with the reason it cannot
 // be picked ("" when it can). A creature the caller cannot see is not listed (RN-10), and neither is one that is out of the
-// fight. The distance is the squares between the centers, 5 ft each (RN-21); the master and a combat with no grid are not
-// held to the reach.
+// fight. The distance is between the nearest squares of the two, a rider's mount counting when the caller sees it (RN-21);
+// the master and a combat with no grid are not held to the reach.
 func (sc featureScene) candidates(u link.FeatureUse) []*playv1.ResourceTarget {
 	t := targetRules(u)
 	heals := u.Heal != nil

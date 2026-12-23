@@ -302,7 +302,7 @@ func (s *Service) answerRider(ctx context.Context, c *combatTx, m authz.Membersh
 // applyAnswer applies the choice of an offer: a creature's rider, a monk's rider, or nothing for a decline.
 func (s *Service) applyAnswer(ctx context.Context, c *combatTx, m authz.Membership, cs []playdb.Combatant, row playdb.HitRider, attacker, target playdb.Combatant, choice string, re *riderEvent) error {
 	if row.Kind == riderCreature {
-		return s.answerCreatureRider(ctx, c, m, row, attacker, target, choice, re)
+		return s.answerCreatureRider(ctx, c, m, cs, row, attacker, target, choice, re)
 	}
 	if choice == choiceDecline {
 		return nil

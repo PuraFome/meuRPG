@@ -306,33 +306,31 @@ func (t Terrain) NearSide(caster, point Square) Square {
 	return point
 }
 
-// FromSpace is FromCaster for a caster that takes a space: the shape starts from
-// the square of the edge the direction leaves from (Space.Edge).
-func (a Area) FromSpace(s Space, d Direction) []Square {
-	if !d.Valid() {
-		return nil
+// OpenEdge is the square of the space an area that goes toward d leaves from: Edge,
+// or, with a wall there, the nearest square of the sides facing d that has none. It
+// is Edge when they all have one.
+func (t Terrain) OpenEdge(s Space, d Direction) Square {
+	at := s.Edge(d)
+	if !t.wall(at) {
+		return at
 	}
-	return a.FromCaster(s.Edge(d), d)
+	open := slices.DeleteFunc(s.Squares(), func(sq Square) bool {
+		faces := (d.Dx != 0 && sq.Col == at.Col) || (d.Dy != 0 && sq.Row == at.Row)
+		return !faces || t.wall(sq)
+	})
+	if len(open) == 0 {
+		return at
+	}
+	return slices.MinFunc(open, func(a, b Square) int { return RangeSquares(at, a) - RangeSquares(at, b) })
 }
 
-// AroundSpace is the squares of an area centered on a creature, which spreads
-// from every square of its space: the union of FromPoint over them, in reading
-// order.
-func (a Area) AroundSpace(s Space) []Square {
-	return unionOf(s.Squares(), a.FromPoint)
-}
-
-// OpenAround is AroundSpace with the walls looked at: each square of the space
-// reaches what OpenArea says of the area centered on it.
+// OpenAround is the squares of an area centered on a creature, which spreads from
+// every square of its space: each reaches what OpenArea says of the area centered
+// on it. In reading order, each once.
 func (t Terrain) OpenAround(a Area, s Space, corners bool) []Square {
-	return unionOf(s.Squares(), func(o Square) []Square { return t.OpenArea(o, a.FromPoint(o), corners) })
-}
-
-// unionOf is the squares of every origin, in reading order, each once.
-func unionOf(origins []Square, of func(Square) []Square) []Square {
 	var out []Square
-	for _, o := range origins {
-		out = append(out, of(o)...)
+	for _, o := range s.Squares() {
+		out = append(out, t.OpenArea(o, a.FromPoint(o), corners)...)
 	}
 	slices.SortFunc(out, readingOrder)
 	return slices.Compact(out)

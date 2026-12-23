@@ -85,20 +85,20 @@ func (s *Service) StopFamiliarSight(
 // session's current map by their tokens. ok is false when either has no square.
 func (s *Service) familiarSquares(ctx context.Context, c *combatTx, who *playdb.Combatant, cs []playdb.Combatant, characterID, creatureID string) (me, it grid.Space, ok bool, err error) {
 	if who != nil {
-		me, it, ok = combatantSquares(*who, cs, creatureID)
+		me, it, ok = combatantSquares(*who, cs, c.controllerPool(cs, *who), creatureID)
 		return me, it, ok, nil
 	}
 	return s.familiarMapSquares(ctx, c, characterID, creatureID)
 }
 
 // combatantSquares finds the squares of the character's combatant and of its
-// familiar's, which must be in the combat and placed.
-func combatantSquares(who playdb.Combatant, cs []playdb.Combatant, creatureID string) (me, it grid.Space, ok bool) {
+// familiar's, which must be in the combat and placed; seen are the combatants the character's player sees.
+func combatantSquares(who playdb.Combatant, cs, seen []playdb.Combatant, creatureID string) (me, it grid.Space, ok bool) {
 	i := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return conv.OrZero(o.CreatureID) == creatureID && !o.Dismissed })
 	if i < 0 || !placed(who) || !placed(cs[i]) {
 		return me, it, false
 	}
-	return spaceOf(cs, who), spaceOf(cs, cs[i]), true
+	return spaceOf(seen, who), spaceOf(seen, cs[i]), true
 }
 
 // familiarMapSquares finds the squares of the character's token and of its familiar's on

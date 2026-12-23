@@ -76,7 +76,7 @@ func (s *Service) reactorKnows(ctx context.Context, c *combatTx, cs []playdb.Com
 	if err != nil {
 		return 0, false, err
 	}
-	dist, ok = withinReaction(cs, c.enc, reactor, actor)
+	dist, ok = withinReaction(c.controllerPool(cs, reactor), c.enc, reactor, actor)
 	return dist, ok && e.knows(reactor, actor), nil
 }
 

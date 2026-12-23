@@ -243,7 +243,19 @@ func (c *combatTx) actorSight(v combatViewer, cs []playdb.Combatant, actor playd
 	if !v.master || actor.Kind != kindPlayer || actor.UserID == nil {
 		return v
 	}
-	return c.viewer(authz.Membership{CampaignID: c.session.CampaignID, UserID: *actor.UserID, Role: authz.RolePlayer}, cs)
+	return c.playerViewer(*actor.UserID, cs)
+}
+
+func (c *combatTx) playerViewer(userID string, cs []playdb.Combatant) combatViewer {
+	return c.viewer(authz.Membership{CampaignID: c.session.CampaignID, UserID: userID, Role: authz.RolePlayer}, cs)
+}
+
+// controllerPool is the combatants whose mounts count in what who's controller is told: the master all, a player those seen (RN-10).
+func (c *combatTx) controllerPool(cs []playdb.Combatant, who playdb.Combatant) []playdb.Combatant {
+	if who.UserID == nil {
+		return cs
+	}
+	return coverPool(cs, c.playerViewer(*who.UserID, cs))
 }
 
 // actorSightFor is actorSight for a read outside a change: it also returns the sight of the

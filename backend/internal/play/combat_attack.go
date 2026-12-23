@@ -932,7 +932,7 @@ func (f *attackFlow) openHitDamage(ctx context.Context) error {
 	}
 	bonus := f.damageBonus()
 	savage := savageAttacksDice(f.attacker, f.attack, f.sheet, f.result.Critical)
-	p, err := f.s.openHit(ctx, f.c, f.attacker, f.target, f.attackKey,
+	p, err := f.s.openHit(ctx, f.c, f.cs, f.attacker, f.target, f.attackKey,
 		link.Dice{Count: f.attack.DiceCount, Sides: f.attack.DiceSides, Bonus: bonus, DamageType: f.attack.DamageType}, f.result.Critical,
 		brutalCriticalDice(f.attacker, f.attack, f.sheet, f.result.Critical)+savage, savage, f.result.Total, f.targetAC)
 	if err != nil {
@@ -1038,7 +1038,7 @@ func (s *Service) attackRollOf(ctx context.Context, m authz.Membership, ev actio
 	roll.Sources, roll.ModeReason = out.shown, out.reason
 	roll.D20.ExtraDice = extraDiceProto(ev.Extra, v.master, s.namesFor(ctx, m.CampaignID))
 	coverKey, coverSource := ev.coverFor(v)
-	roll.Cover, roll.CoverSource = coverDegreeProto(coverKey), coverSourceProto(coverSource)
+	roll.Cover, roll.CoverSource = reach.CoverDegree(coverKey), reach.CoverSource(coverSource)
 	if v.master {
 		roll.TargetArmorClass = new(ev.TargetAC) // "Acertou contra CA 18": never a player's
 	}

@@ -208,6 +208,9 @@ func (s Space) Nearest(sq Square) Square {
 	return Square{min(max(sq.Col, s.At.Col), s.At.Col+n-1), min(max(sq.Row, s.At.Row), s.At.Row+n-1)}
 }
 
+// middleOfEdge halves an edge: its middle is half its length along it.
+const middleOfEdge = 2
+
 // Edge is the square of the space an area that goes toward d starts from: the
 // middle of the edge on that side for a straight direction (the top or left one
 // of the two middles of an even side), the corner for a diagonal one.
@@ -220,7 +223,7 @@ func (s Space) Edge(d Direction) Square {
 		case dir < 0:
 			return 0
 		}
-		return (n - 1) >> 1
+		return (n - 1) / middleOfEdge
 	}
 	return Square{s.At.Col + on(d.Dx), s.At.Row + on(d.Dy)}
 }

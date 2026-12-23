@@ -388,7 +388,7 @@ func (s *Service) resolveOnTarget(ctx context.Context, c *combatTx, m authz.Memb
 	case sp.SaveAbility != "":
 		return s.spellSave(ctx, c, m, sp, caster, target, cover, hit, modes)
 	case sp.DartsAt(slotLevel) > 0:
-		return s.openDarts(ctx, c, sp, caster, target, hit)
+		return s.openDarts(ctx, c, modes.in.cs, sp, caster, target, hit)
 	case sp.Heal != nil:
 		if why, err := s.noLifeMagic(ctx, c, sp.Key, target); err != nil || why != "" { // no effect on undead or constructs (SRD 5.1)
 			hit.Lasting, hit.NoEffectWhy = lastingNoEffect, why
@@ -510,7 +510,7 @@ func (s *Service) spellAttack(ctx context.Context, c *combatTx, m authz.Membersh
 	if err != nil {
 		return err
 	}
-	return s.openSpellAttackHit(ctx, c, sp, caster, target, hit, result, targetAC)
+	return s.openSpellAttackHit(ctx, c, modes.in.cs, sp, caster, target, hit, result, targetAC)
 }
 
 // resolveSpellAttack works the armor class of the target out, rolls the dice that add to the attack and
@@ -543,7 +543,7 @@ func (s *Service) resolveSpellAttack(ctx context.Context, c *combatTx, m authz.M
 }
 
 // openSpellAttackHit says the outcome of a spell attack and opens its pending damage on a hit.
-func (s *Service) openSpellAttackHit(ctx context.Context, c *combatTx, sp link.Spell, caster, target playdb.Combatant, hit *castHit, result combat.AttackResult, targetAC int) error {
+func (s *Service) openSpellAttackHit(ctx context.Context, c *combatTx, cs []playdb.Combatant, sp link.Spell, caster, target playdb.Combatant, hit *castHit, result combat.AttackResult, targetAC int) error {
 	hit.Outcome = outcomeMiss
 	if !result.Hit {
 		return s.openSplash(ctx, c, sp, caster, target, hit)
@@ -557,7 +557,7 @@ func (s *Service) openSpellAttackHit(ctx context.Context, c *combatTx, sp link.S
 	}
 	// A spell attack deals its first damage type: no spell of the SRD that rolls an
 	// attack lists a second one.
-	p, err := s.openHit(ctx, c, caster, target, sp.Key, sp.Damages[0], result.Critical, 0, 0, result.Total, targetAC)
+	p, err := s.openHit(ctx, c, cs, caster, target, sp.Key, sp.Damages[0], result.Critical, 0, 0, result.Total, targetAC)
 	if err != nil {
 		return err
 	}
@@ -703,7 +703,7 @@ func (s *Service) rollSpellSave(ctx context.Context, c *combatTx, sp link.Spell,
 
 // openDarts opens Magic Missile's damage for a target: its darts, each one
 // 1d4 + 1 (the spell's damage at its own level divided by its three darts).
-func (s *Service) openDarts(ctx context.Context, c *combatTx, sp link.Spell, caster, target playdb.Combatant, hit *castHit) error {
+func (s *Service) openDarts(ctx context.Context, c *combatTx, cs []playdb.Combatant, sp link.Spell, caster, target playdb.Combatant, hit *castHit) error {
 	if len(sp.Damages) == 0 {
 		return nil
 	}
@@ -718,7 +718,7 @@ func (s *Service) openDarts(ctx context.Context, c *combatTx, sp link.Spell, cas
 	dmg := link.Dice{Count: perDart.Count * n, Sides: perDart.Sides, Bonus: perDart.Bonus * n, DamageType: perDart.DamageType}
 	// The darts hit by themselves: a target that can cast Escudo may stop all of them
 	// (SRD, Shield), and the master's check of "Sempre" waits for each target too.
-	specs, err := s.hitWindows(ctx, c, caster, target, sp.Key, false, true, 0, 0)
+	specs, err := s.hitWindows(ctx, c, cs, caster, target, sp.Key, false, true, 0, 0)
 	if err != nil {
 		return err
 	}
