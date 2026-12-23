@@ -314,7 +314,9 @@ export type Encounter = Message<"meurpg.play.v1.Encounter"> & {
    * What the combat waits for, as the caller may read it (PM-04a): unset when
    * nothing waits. It says "Esperando o mestre" for a reactor that is an NPC or
    * that the caller does not see, and "Esperando a reação de Sálvia" only for a
-   * player's character the caller sees; never which NPC, and never why.
+   * player's character the caller sees; never which NPC, and never why. A saving
+   * throw of an effect or of a concentration is in the line only of a caller who
+   * sees who makes it, or when a player's combatant makes it.
    *
    * @generated from field: meurpg.play.v1.ReactionWait reaction_wait = 23;
    */

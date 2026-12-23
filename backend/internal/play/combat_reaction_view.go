@@ -127,15 +127,37 @@ func (wv *windowView) openOne(w playdb.ReactionWindow, order []reaction.Window, 
 			return nil, err
 		}
 	}
-	wv.waitOf(w, reactor, answers, &line.Wait)
-	if !line.Held() && !answers {
-		h, err := wv.holdsOf(w)
-		if err != nil {
-			return nil, err
-		}
-		line.HoldFirst(h)
+	if err := wv.addToWait(w, reactor, answers, line); err != nil {
+		return nil, err
 	}
 	return pw, nil
+}
+
+// tellsWait says the reader's wait tells of the window. A saving throw of an effect or of a concentration is told to a reader
+// who sees who makes it, and always when a player's combatant makes it.
+func (wv *windowView) tellsWait(w playdb.ReactionWindow, reactor *playdb.Combatant) bool {
+	switch reaction.Kind(w.Kind) {
+	case reaction.EffectSave, reaction.Concentration:
+		return wv.v.master || reactor == nil || reactor.UserID != nil || reactor.Kind == kindPlayer || wv.v.sees(*reactor)
+	}
+	return true
+}
+
+// addToWait adds the window to the line the caller reads: who is waited for, and what it holds.
+func (wv *windowView) addToWait(w playdb.ReactionWindow, reactor *playdb.Combatant, answers bool, line *waitline.Line) error {
+	if !wv.tellsWait(w, reactor) {
+		return nil
+	}
+	wv.waitOf(w, reactor, answers, &line.Wait)
+	if line.Held() || answers {
+		return nil
+	}
+	h, err := wv.holdsOf(w)
+	if err != nil {
+		return err
+	}
+	line.HoldFirst(h)
+	return nil
 }
 
 // shownNow says the window the caller answers is in their list now: a player is asked the questions of the zones

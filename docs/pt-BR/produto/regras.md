@@ -1322,6 +1322,7 @@ A queda de uma criatura do mestre que o jogador não vê (escondida, ou em uma c
 Uma oferta de ataque de oportunidade que espera continua quando o reator está cego e ainda percebe quem se move.
 O jogador da reação de um NPC lê "Esperando o mestre".
 O teste de concentração, ou o teste que um efeito pede ao sofrer dano, que uma rolagem de dano pede a uma criatura do mestre que o jogador de quem atacou não vê não segura nada: o jogo segue, e o mestre responde quando quiser.
+O teste de resistência de um efeito ou de concentração que uma criatura do mestre faz só entra na espera de um jogador que vê essa criatura.
 O mestre responde por todo NPC, e pode responder por um jogador (o aviso diz isso).
 Não existe "Pular": toda janela é respondida com "Usar" ou "Deixar passar", ou se fecha sozinha e diz por quê, só para o próprio reator (o reator gastou a reação, não pode mais agir, ou aquilo a que reagiria sumiu).
 O que uma reação paga comprou fica quando o reator não pode mais agir: a Repreensão Infernal ainda pede o teste de resistência, e Defletir Projéteis mantém a redução; só o arremesso de volta se perde.
@@ -1395,7 +1396,7 @@ Um jogador lê só as próprias janelas, e os números do gatilho (um total de a
   Os jogadores que não são o de quem preparou leem só que ela preparou uma ação, nunca qual magia, o nível dela nem que é uma magia.
   A linha do Preparar deles não nomeia nenhuma concentração que acabou.
   Eles ainda veem o que qualquer concentração encerrada faz: o indicador de concentração da criatura fica em branco e os efeitos da magia de concentração anterior terminam.
-  O teste de concentração de uma magia guardada é do jogador de quem preparou e do mestre: os outros jogadores leem só que a mesa espera o mestre.
+  O teste de concentração de uma magia guardada é do jogador de quem preparou e do mestre: os outros jogadores não leem pergunta nem linha dele, e uma espera por ele diz só que a mesa espera o mestre, quando um teste de resistência entra na espera deles.
   A ação preparada de uma criatura escondida é só do mestre.
 - **Uma característica com reação e gatilho** (a janela da característica).
   A mesa escreve o gatilho na característica: os momentos (um inimigo começa o turno a até certa distância, um inimigo se move para dentro dela) e a distância.

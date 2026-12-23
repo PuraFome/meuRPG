@@ -1322,6 +1322,7 @@ The fall of a creature of the master's that the player does not see (hidden, or 
 An opportunity offer that waits stays when its reactor is blinded and still senses the mover.
 The player of an NPC's reaction reads "Esperando o mestre".
 The concentration save, or the save an effect asks on damage, that a damage roll asks of a creature of the master's the attacker's player does not see holds nothing: the game goes on, and the master answers it when they choose.
+A saving throw of an effect or of concentration that a creature of the master's makes is in the wait only of a player who sees that creature.
 The master answers for every NPC, and may answer for a player (the prompt says so).
 There is no "Pular": every window is answered with "Usar" or "Deixar passar", or it closes by itself and says why, only to its own reactor (the reactor spent its reaction, can no longer act, or what it would react to is gone).
 What a paid reaction bought stays when the reactor can no longer act: the Hellish Rebuke still asks for the saving throw, and Deflect Missiles keeps the reduction; only the throw back is lost.
@@ -1395,7 +1396,7 @@ A player reads only their own windows, and the numbers of the trigger (an attack
   The players who are not the readier's read only that it readied an action, never which spell, its level or that it is a spell.
   Their line of the Ready names no concentration that ended.
   They still see what any ended concentration does: the creature's concentration indicator goes blank and the effects of its earlier concentration spell end.
-  The concentration save of a held spell is the readier's player's and the master's: the other players read only that the table waits for the master.
+  The concentration save of a held spell is the readier's player's and the master's: the other players read no question and no line of it, and a wait for it reads only that the table waits for the master, where a saving throw is in their wait.
   A hidden creature's readied action is the master's alone.
 - **A reaction feature with a trigger** (the feature window).
   The table writes the trigger on the feature: the moments (an enemy starts its turn within a distance, an enemy moves to within it) and the distance.

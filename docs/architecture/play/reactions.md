@@ -381,6 +381,7 @@ If the call fails the roll goes on with the 30 s clock.
 
 A player gets only their own windows (`for_you`) and `reaction_wait`, the line the server writes for the whole table ("Esperando o mestre", "Esperando a reação de Pensantus": the name only when the reactor is a player character the reader sees).
 Never which NPC, which reaction or why.
+A saving throw, an effect's or a concentration's, is in the line (who is waited for and what it holds) only of a member who sees who makes it, or when a player's combatant makes it (`tellsWait`); the master always reads it.
 The Legendary Resistance window has no reactor: a player reads the wait and nothing of the offer, the failed roll, the count or the trait.
 The wait itself is visible: that it opens at all tells a player that the NPC has a reaction or a trait (a Shield, a Parry in "Perguntar" or Legendary Resistance).
 The automatic Parry opens no wait: a hit it does not turn reads as a hit on a creature with no Parry.
