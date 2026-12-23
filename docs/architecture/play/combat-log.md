@@ -52,7 +52,8 @@ Another player reads the line with the actor alone; a hidden readier's lines are
 The `ACTION_READIED` line of a spell carries its slot (`spell.slot`) for the master and the readier's player; its `concentration_ended_key` is public.
 A readied spell's pass and the end of its concentration write `READIED_LOST` (status `IGNORED` or `BROKEN`), which names the spell for the same two.
 The fire itself writes no line: the window tells it.
-Initiative, turn order and reinforcements are not log lines.
+Initiative, turn order and NPC reinforcements are not log lines.
+A player's character that comes into a running fight is one (`COMBAT_LOG_KIND_COMBATANT_JOINED`), a `combatants_added` event of its own, read by whoever sees the combatant.
 
 | What | The master | The player |
 | --- | --- | --- |

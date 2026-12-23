@@ -114,3 +114,33 @@ func TestUndoOfALateInitiativePutsEverythingBack(t *testing.T) {
 	w := newUndoWatch(t, a)
 	w.run(t, "the initiative of who came in", nil, func() { a.lateRoll(t, a.bia, "Brisa", 10) })
 }
+
+// The Bardic Inspiration die the roll used comes back with the undo of the roll.
+func TestUndoOfALateInitiativeGivesTheDieBack(t *testing.T) {
+	t.Parallel()
+	a := newArmed(t)
+	e := a.lateParty(t)
+	giveDieByRow(t, a.h, a.campaignID, a.bri.GetId())
+	e = a.mustJoinLate(t, e, a.bri)
+	res, err := a.submitInitiative(t, a.bia, e, "Brisa", 7)
+	if err != nil || res.GetHeldRollOffer() == nil {
+		t.Fatalf("SubmitInitiative() = %v, %v; want the question", res, err)
+	}
+	dieOn := func() (n int) {
+		if err := a.h.pool.QueryRow(t.Context(), `SELECT count(inspiration_sides) FROM combatants WHERE id = $1`, a.id(t, "Brisa")).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	a.h.roller.queue(4)
+	if _, err := a.answerHeldRoll(t, a.bia, res.GetHeldRollOffer().GetHoldId(), dieAnswer(true)); err != nil {
+		t.Fatalf("AnswerHeldRoll() error = %v", err)
+	}
+	if dieOn() != 0 {
+		t.Fatal("the die was not used")
+	}
+	a.wantUndoable(t, "the roll")
+	if dieOn() != 1 || byLabel(t, a.get(t, a.master), "Brisa").Initiative != nil {
+		t.Errorf("after the undo: die %d; want it back and no initiative", dieOn())
+	}
+}

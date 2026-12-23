@@ -19,9 +19,11 @@ import (
 // What the newcomer, another player and the table screen read, before and after the roll (the order and its places, the
 // refusals, the log and the hints of the streams), is the same with that creature and without it. The master reads all.
 
-var revisionRE = regexp.MustCompile(`"[a-zA-Z]*[Rr]evision":("[0-9]+"|[0-9]+),?`)
+// The log's last_seq numbers the session's events: the world with the hidden creature has one event more before the join.
+// That a hidden write leaves a player's number where it was is TestAPlayersSinceSeqAnswerIgnoresWhatTheyCannotSee.
+var countersRE = regexp.MustCompile(`"([a-zA-Z]*[Rr]evision|lastSeq)":("[0-9]+"|[0-9]+),?`)
 
-// plain is a message as one text that two worlds built the same way read alike: ids, times and revisions aside.
+// plain is a message as one text that two worlds built the same way read alike: ids, times and counters aside.
 func plain(t *testing.T, m proto.Message) string {
 	t.Helper()
 	raw, err := protojson.Marshal(m)
@@ -32,7 +34,7 @@ func plain(t *testing.T, m proto.Message) string {
 	if err := json.Compact(&b, raw); err != nil {
 		t.Fatalf("Compact() error = %v", err)
 	}
-	return revisionRE.ReplaceAllString(b.String(), "")
+	return countersRE.ReplaceAllString(b.String(), "")
 }
 
 // lateJoinWorld is the rolls table with Duda, whose character Brisa is not in the fight.

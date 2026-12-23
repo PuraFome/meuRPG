@@ -18,6 +18,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/copies"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
 // Who joins a combat: the participants of a request, checked (participants), and their
@@ -305,9 +306,7 @@ func placeOnToken(row *playdb.InsertCombatantParams, j *joining, characterID str
 		return
 	}
 	col, r := squareOf(j.grid, t.XBP, t.YBP)
-	if !slices.ContainsFunc(j.all, func(o playdb.Combatant) bool {
-		return placed(o) && *o.GridCol == col && *o.GridRow == r
-	}) {
+	if !occupiedBy(j.all, playdb.Combatant{}, grid.Square{Col: int(col), Row: int(r)}) {
 		row.GridCol, row.GridRow = &col, &r
 	}
 }

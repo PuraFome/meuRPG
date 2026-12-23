@@ -61,12 +61,12 @@ The mode (`grid` or `theatre`) is chosen at the start and never changes (see [Th
 | `GetStartRoster` | Master, session open | Who would enter a combat started now: the party's living player characters, each with whether it has a token on the fight's map (the battle point's destination or the current map) and the square that token gives it, and whether another character's token holds that square (`shares_square`: it would start with no square). Changes nothing; `StartEncounter` still puts each combatant on its token's square when nobody stands there, and a combat that ends puts each token on its combatant's square (`combat_roster.go`) |
 | `StartEncounter` | Master, session open | Creates the combat in `setup`, on the current map (which needs a grid), on a battle point's map, or with none in theatre. Puts the group and NPC copies; each NPC rolls initiative at once. With `monsters`, also puts bestiary monsters in the same transaction (see [Encounters](encounters.md)) |
 | `GetEncounter` | Members, filtered | The session's latest combat, including one that just ended, or none |
-| `SubmitInitiative` | The player on their own character; the master on any | d20 rolled in the app (`roll_in_app`) or the typed physical d20 (`d20_face`), under RN-18. Only in `setup`. A character creature's roll sets its whole summon group. A player's character that holds a Bardic Inspiration die, or a halfling's 1, gets a question first (`held_roll_offer`, see held-rolls.md) |
+| `SubmitInitiative` | The player on their own character; the master on any | d20 rolled in the app (`roll_in_app`) or the typed physical d20 (`d20_face`), under RN-18. In `setup`, and in `active` for a combatant that has no initiative (a second roll there is `INITIATIVE_ALREADY_SET`, the master's too). A character creature's roll sets its whole summon group. A player's character that holds a Bardic Inspiration die, or a halfling's 1, gets a question first (`held_roll_offer`, see held-rolls.md) |
 | `SetInitiativeOrder` | Master | Orders a tie (same total and bonus) |
 | `BeginCombat` | Master | `active`, round 1, the first in the order on turn. Without someone's initiative: `INITIATIVE_MISSING` with who is missing |
 | `EndTurn` | The member's player; the master (any) | Ends one member's part of the turn; when the last acting member ends, the turn passes to the next group not defeated and, after the last, the round rises. `aborted` if `expected_combatant_id` is no longer a member who acts. Refused with `PENDING_DAMAGE` (damage to roll, to apply, or a reaction of the combatant on turn pending) unless the master passes anyway (`discard_pending_damage`); `DEATH_SAVE_DUE` for a player's character with a death save to roll (the master too: he rolls it with `RollDeathSave`, in the app or with a typed d20, and then ends the turn); `REACTION_PENDING`, `MOUNT_SAVE_PENDING` (a rider's save to stay on its mount), `OPPORTUNITY_PENDING`, `HIDDEN_REVEAL_PENDING` while those wait. If nobody is on turn (the combatant left or its character was deleted) only the master calls, and the turn restarts from the first in the order in the same round |
 | `EndEncounter` | Master | `ended`; the players' tokens go where they stopped, and every combatant backed by a character (a player's or an NPC's) has its Cutting Words allies switch turned off (`settleEndedCombatants`; the end of a game session does the same). Ending again is not an error |
-| `AddCombatants` | Master | Reinforcements (NPCs), initiative rolled at once |
+| `AddCombatants` | Master | Reinforcements: NPCs, initiative rolled at once, and in `setup` or `active` a player's character that is not in the fight (see [Coming into a running fight](#coming-into-a-running-fight)) |
 | `AddMonsters` | Master | "Pôr no combate" (see [Encounters](encounters.md)) |
 | `RemoveCombatant` | Master | Takes someone out; if it was their turn, the turn passes. Refused (`PENDING_DAMAGE`) while a damage the combatant attacked with or took is still to roll or apply. A character's effects go back to game time when it leaves (`effectRowsToCharacters`; its inspiration die is not given back), and its Cutting Words allies switch goes off, a player's or an NPC's (`resetCuttingWords`). A creature leaving because its owner or the master dismissed it cannot be refused: the damage waiting on it is written as dropped (`damage_discarded`, before the `combatant_removed`) |
 | `SetCombatantSide` | Master | "Aliado" or enemy for an NPC (`side_set`); passes over opportunity offers now between allies |
@@ -188,6 +188,15 @@ Whoever has not rolled goes last.
 The server stores each position (`order_index`) and rebuilds the order on every roll or reinforcement.
 A player rolls their own initiative once; the master can correct any value.
 Each NPC rolls its own on the server with `crypto/rand`; the physical die is validated by `platform/dice`.
+
+## Coming into a running fight
+
+A player's character comes into a fight by one road at the setup and after it (`addParticipants`).
+It brings its hit points, effects, form, concentration and creatures, and no initiative.
+It stands on its token's square when that is free (`occupiedBy`), otherwise off the map.
+`nextTurnGroup` never gives the turn to a combatant without an initiative, so every road that hands on a turn skips it, creatures that came unrolled too.
+If nobody had the turn, the roll starts one.
+An effect anchored on its turn ends at the latest as the next round starts while it has no initiative (`effectsEndingAtStart`).
 
 ## Joint turn
 

@@ -727,7 +727,8 @@ const (
 	// BeginCombat: some combatants have no initiative yet. combatant_ids names
 	// them.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_INITIATIVE_MISSING EncounterBlockedReason = 7
-	// SubmitInitiative: the player's initiative is already set.
+	// SubmitInitiative: the initiative is already set (the player's in SETUP, anyone's
+	// in an ACTIVE combat).
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_INITIATIVE_ALREADY_SET EncounterBlockedReason = 8
 	// SubmitInitiative, RollAttack, RollDamage: the master forced the other way
 	// of rolling (RN-18): the app's roll when everybody rolls their own dice, a

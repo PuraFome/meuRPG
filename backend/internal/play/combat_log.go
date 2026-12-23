@@ -808,8 +808,12 @@ func (b *logBuilder) moved(_ playdb.ListEncounterEventsRow, entry *logEntry) boo
 }
 
 func (b *logBuilder) monstersAdded(_ playdb.ListEncounterEventsRow, entry *logEntry) bool {
+	if entry.ev.Joined { // a player's character came into the running fight
+		entry.kind = playv1.CombatLogKind_COMBAT_LOG_KIND_COMBATANT_JOINED
+		return true
+	}
 	if entry.ev.Monsters == nil {
-		return false // reinforcements (AddCombatants) are no line
+		return false // other reinforcements (AddCombatants) are no line
 	}
 	entry.kind, entry.masterOnly = playv1.CombatLogKind_COMBAT_LOG_KIND_MONSTERS_ADDED, true
 	return true

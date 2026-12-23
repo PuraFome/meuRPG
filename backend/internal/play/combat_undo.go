@@ -14,6 +14,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/latejoin"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -38,6 +39,7 @@ var undoableKinds = []string{
 	eventLegendarySpent, eventGearSwapped, eventFeatureUsed, eventCombatantMounted, eventCombatantDismounted,
 	eventActionReadied, eventReadiedFired,
 	eventFavorGranted, eventFavorPassed, eventFavorAskRefused, eventFavorPassCanceled,
+	eventCombatantsAdded, eventInitiativeSubmitted, // only the ones of a running fight (lateUndoable)
 }
 
 // leavesHPAlone are the undoable kinds whose undo never writes hit points: they keep no holds.
@@ -46,6 +48,7 @@ var leavesHPAlone = []string{
 	eventCombatantMoved, eventFamiliarSight, eventHideResolved, eventLegendarySpent, eventGearSwapped, eventCombatantMounted, eventCombatantDismounted,
 	eventActionReadied, eventReadiedFired,
 	eventFavorGranted, eventFavorPassed, eventFavorAskRefused, eventFavorPassCanceled,
+	eventCombatantsAdded, eventInitiativeSubmitted,
 }
 
 // recentEvents is how many of the session's latest events the search for the
@@ -403,7 +406,32 @@ func chainAction(c chainEvent) chainVerdict {
 			return chainClose
 		}
 	}
+	if !lateUndoable(c) {
+		return chainClose
+	}
 	return chainTake
+}
+
+// lateUndoable says an addition or an initiative is one the undo can take back: the entry of a player's character into a
+// running fight, and a roll made in one (#1625). Any other event of the kinds passes as it is.
+func lateUndoable(c chainEvent) bool {
+	if c.row.Kind != eventCombatantsAdded && c.row.Kind != eventInitiativeSubmitted {
+		return true
+	}
+	ev, ok := c.payload()
+	return ok && (ev.LateJoin != nil || ev.LateRoll != nil)
+}
+
+// linesBeforeEvent are the events older than last, as latejoin reads them.
+func linesBeforeEvent(recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow) []latejoin.Line {
+	at := slices.IndexFunc(recent, func(e playdb.ListRecentSessionEventsRow) bool { return e.ID == last.ID })
+	var out []latejoin.Line
+	for _, row := range recent[at+1:] {
+		if ev, err := readEvent(row.Payload); err == nil {
+			out = append(out, latejoin.Line{ID: row.ID, Actor: ev.Actor, Joined: ev.Joined})
+		}
+	}
+	return out
 }
 
 // firingBefore lists the older events of the firing that last (a trap_triggered
@@ -644,6 +672,8 @@ func (s *Service) takeBackCompanions(ctx context.Context, c *combatTx, run *undo
 		return err
 	}
 	switch last.Kind {
+	case eventCombatantsAdded:
+		run.alsoUndone = append(run.alsoUndone, ev.LateJoin.Lines(linesBeforeEvent(recent, last))...)
 	case eventDamageRolled, eventDamageApplied:
 		if err := s.takeBackEndedConcentration(ctx, c, run, recent, last, ev.Pending); err != nil {
 			return err

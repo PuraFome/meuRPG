@@ -68,6 +68,13 @@ The undo of an NPC's cast gives the slot back only when the event says `slot_cou
 `expected_event_id` is the log's `undoable_event_id`; if it is already another, the call is `aborted`, and two masters never undo two things.
 The undone line disappears from the log.
 
+**A running fight's entry and initiative.**
+"Desfazer" takes back the roll, then the entry; it closes at the end of a turn, as for every action.
+Only an addition that brought a player's character into a running fight and an initiative rolled in one can be taken back (`lateUndoable`).
+The undo of the roll puts back the order, a mount's initiative, the die and the uses the roll spent or gave back.
+The undo of the entry gives each character back its effects, die, concentration and familiar's sight, removes what came in and restores the order.
+A roll that started a turn cannot be taken back.
+
 ## What the befores hold
 
 - **The hit points the action left.** An undo is refused when a hit point value it would overwrite is not the one the action left.

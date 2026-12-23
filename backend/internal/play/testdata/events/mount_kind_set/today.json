@@ -8,6 +8,51 @@
   ],
   "combatant_id": "x",
   "target_id": "x",
+  "joined": true,
+  "late_join": {
+    "added": [
+      "x"
+    ],
+    "order": [
+      {
+        "id": "x",
+        "index": 1,
+        "tie": true
+      }
+    ],
+    "sights": [
+      {
+        "character_id": "x",
+        "creature_id": "x",
+        "in_combat": true,
+        "conditions_given": [
+          "x"
+        ]
+      }
+    ]
+  },
+  "late_roll": {
+    "rows": [
+      {
+        "id": "x",
+        "index": 1,
+        "tie": true,
+        "initiative": 1,
+        "face": 1,
+        "counted_as": 1,
+        "counted_by": "x",
+        "bonus": 1,
+        "prior": "AQ==",
+        "die_sides": 1,
+        "die_from": "x",
+        "die_expires": 1
+      }
+    ],
+    "character_id": "x",
+    "used": {
+      "x": 1
+    }
+  },
   "hidden": true,
   "pending_id": "x",
   "drain_of": "x",

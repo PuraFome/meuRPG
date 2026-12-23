@@ -373,6 +373,7 @@ var playSubpackages = map[string][]string{
 	"damagesteps": {},        // what a damage lands as after the target's modifiers, the stored steps and their text
 	"effecttext":  {},        // the words of an effect: the title, length and time left of its card, the note on a hit's part, a zone's save and a disabled spell's reason
 	"freeroll":    {},        // the free dice roller's roll: what may be asked, the dice, its words, its event's payload and its proto
+	"latejoin":    {},        // what the undo of a running fight's entry and initiative keeps
 	"infusion":    {},        // the session event kinds of an Artificer's infusions, their payload and the characters a change names
 	"mount":       {},        // the turn options of a mount that carries a rider, over plain values
 	"steed":       {},        // the rules of Find Steed over plain values: the spells that reach the steed, its notes, the Intelligence floor

@@ -198,8 +198,8 @@ type encounterData struct {
 	// allHolds are the rolls of every kind held in the combat that wait for an answer, for the question each
 	// combatant carries (Combatant.held_roll_offer).
 	allHolds []heldRoll
-	// setupOffers are the questions of the initiatives that wait in SETUP, by the character that rolls: that roll is
-	// the character's, not the combatant's, since the die it may use is still the character's own.
+	// setupOffers are the questions of the initiatives that wait (at the setup, or of one that came into a running
+	// fight), by the character that rolls: their hold names no combatant.
 	setupOffers map[string]heldOffer
 	riders      []playdb.HitRider
 	// zones are the areas spells keep on the map.
@@ -259,18 +259,18 @@ func loadEncounter(ctx context.Context, q *playdb.Queries, enc playdb.Encounter,
 	return &encounterData{enc: enc, cs: cs, states: states, requests: requests, holds: holds, allHolds: allHolds, setupOffers: setupOffers, riders: riders, zones: zones, readied: readied, openWindows: open}, nil
 }
 
-// openInitiatives are the questions of the initiatives of a combat in SETUP that wait for an answer, by character: the
-// die they ask about is the character's, kept out of the combat until it begins.
+// openInitiatives are the questions of the initiatives that wait for an answer, by character: at the setup, and in a
+// running fight for a character that came in and has none.
 func openInitiatives(ctx context.Context, q *playdb.Queries, enc playdb.Encounter, cs []playdb.Combatant) (map[string]heldOffer, error) {
-	if enc.Status != statusSetup {
+	if enc.Status == statusEnded {
 		return nil, nil
 	}
 	var out map[string]heldOffer
 	for _, c := range cs {
-		if c.Kind != kindPlayer || !backedByCharacter(c) {
+		if c.Kind != kindPlayer || !backedByCharacter(c) || enc.Status == statusActive && c.Initiative != nil {
 			continue
 		}
-		asked, found, err := openInitiativeOf(ctx, q, c.CharacterID)
+		asked, found, err := openInitiativeOf(ctx, q, inCombat{enc: enc, cs: cs, who: c})
 		if err != nil {
 			return nil, err
 		}
@@ -285,8 +285,9 @@ func openInitiatives(ctx context.Context, q *playdb.Queries, enc playdb.Encounte
 }
 
 // openInitiativeOf is the question of the initiative of a character that waits, if any and if there is still something to
-// ask: Lucky's 1, or a die the character still holds.
-func openInitiativeOf(ctx context.Context, q *playdb.Queries, characterID string) (heldOffer, bool, error) {
+// ask: Lucky's 1, or a die the character still holds (on its combatant, or out of the combat).
+func openInitiativeOf(ctx context.Context, q *playdb.Queries, in inCombat) (heldOffer, bool, error) {
+	characterID := in.who.CharacterID
 	holds, err := newHeldStores(q).openOf(ctx, heldRoller{CharacterID: characterID})
 	if err != nil {
 		return heldOffer{}, false, err
@@ -300,6 +301,9 @@ func openInitiativeOf(ctx context.Context, q *playdb.Queries, characterID string
 			return heldOffer{}, false, fmt.Errorf("find the die of the character: %w", err)
 		}
 		st := rollerState{Die: heldDie{Sides: row.Sides, Source: row.SourceCharacterID}, Holds: err == nil}
+		if die, holds := dieIn(in); holds {
+			st = rollerState{Die: die, Holds: true}
+		}
 		if asked := askedBy(h, st); asked.Asks == askLucky || st.Holds {
 			return asked, true, nil
 		}

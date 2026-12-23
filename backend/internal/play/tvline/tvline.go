@@ -28,6 +28,8 @@ func Of(e *playv1.CombatLogEntry) (string, bool) {
 		return "", false
 	}
 	switch e.GetKind() {
+	case playv1.CombatLogKind_COMBAT_LOG_KIND_COMBATANT_JOINED:
+		return actor + " entrou no combate", true
 	case playv1.CombatLogKind_COMBAT_LOG_KIND_MOVED:
 		return actor + " se moveu", true
 	case playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK:

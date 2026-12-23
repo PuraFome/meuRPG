@@ -321,8 +321,8 @@ type CombatServiceClient interface {
 	GetEncounter(context.Context, *connect.Request[v1.GetEncounterRequest]) (*connect.Response[v1.GetEncounterResponse], error)
 	// SubmitInitiative sets a combatant's initiative: a d20 plus the
 	// combatant's initiative bonus (RN-19). The combatant's player may roll
-	// for their own character, and the master for anyone. Only while the combat
-	// is in SETUP. A character that holds a Bardic Inspiration die, or a halfling whose d20 shows a 1, is asked first
+	// for their own character, and the master for anyone. While the combat is in
+	// SETUP, or ACTIVE (below). A character that holds a Bardic Inspiration die, or a halfling whose d20 shows a 1, is asked first
 	// (`held_roll_offer`).
 	//
 	// The roll is either rolled by the app (roll_in_app), or a face typed from
@@ -332,8 +332,14 @@ type CombatServiceClient interface {
 	// forced binds them: with "everybody rolls in the app" a typed face is
 	// refused, and with "everybody rolls their own dice" the app's roll is
 	// (WRONG_DICE_MODE). The master may do either for anyone, and may set a
-	// value again; a player sets theirs once, so nobody rolls again until the
-	// result is good.
+	// value again while the combat is in SETUP; a player sets theirs once, so
+	// nobody rolls again until the result is good.
+	//
+	// In an ACTIVE combat it rolls the initiative of a combatant that has none (a
+	// player's character that came in, or a creature): it then acts from its place,
+	// this round if that comes after the turn that is running, otherwise the next,
+	// and with the group on turn from the next round if it has its total. A second
+	// roll is refused, the master's too.
 	//
 	// Every stream gets `encounter_changed`.
 	//
@@ -342,10 +348,10 @@ type CombatServiceClient interface {
 	//     player and may not see it.
 	//   - `permission_denied`: the caller is a player and the combatant is not
 	//     their character.
-	//   - `failed_precondition`: the combat is not in SETUP (EncounterBlocked,
-	//     NOT_IN_SETUP); the player's initiative is already set
-	//     (INITIATIVE_ALREADY_SET); the master forced the other way of rolling
-	//     (WRONG_DICE_MODE).
+	//   - `failed_precondition` (EncounterBlocked): the combat is ended
+	//     (ENCOUNTER_ENDED); the initiative is already set, for a player always and
+	//     for the master in an ACTIVE combat (INITIATIVE_ALREADY_SET); the master
+	//     forced the other way of rolling (WRONG_DICE_MODE).
 	//   - `invalid_argument`: neither roll_in_app nor d20_face is set, or the
 	//     face is not 1 to 20.
 	SubmitInitiative(context.Context, *connect.Request[v1.SubmitInitiativeRequest]) (*connect.Response[v1.SubmitInitiativeResponse], error)
@@ -808,17 +814,21 @@ type CombatServiceClient interface {
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
 	SetSunlight(context.Context, *connect.Request[v1.SetSunlightRequest]) (*connect.Response[v1.SetSunlightResponse], error)
 	// AddCombatants brings reinforcements into the combat: copies of NPCs, as
-	// in StartEncounter. Only the master may call it, while the combat is in
+	// in StartEncounter, and player characters that are not in it. Only the master may call it, while the combat is in
 	// SETUP or ACTIVE. Each new NPC rolls its initiative at once and takes its
 	// place in the order; during an ACTIVE combat the turn does not change: an NPC that ties with the
 	// group on turn is in its box from the group's next turn, not now.
-	// Player characters can be added only in SETUP.
+	// A player's character comes with its hit points, effects, form, concentration
+	// and creatures, and without an initiative. In an ACTIVE combat no turn is
+	// given to it until SubmitInitiative, the log gets a COMBATANT_JOINED line, and
+	// UndoLastAction takes back the roll, then the entry; it closes at the end of a
+	// turn, as for every action.
 	//
 	// Errors:
 	//   - `not_found`: a participant is not a living character of the campaign.
 	//   - `permission_denied`: the caller is a player.
 	//   - `invalid_argument`: no participants, more than 40 combatants in all,
-	//     a player character already in the combat or added during ACTIVE, or
+	//     a player character already in the combat, or
 	//     a count outside 1 to 10.
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
 	AddCombatants(context.Context, *connect.Request[v1.AddCombatantsRequest]) (*connect.Response[v1.AddCombatantsResponse], error)
@@ -2668,8 +2678,8 @@ type CombatServiceHandler interface {
 	GetEncounter(context.Context, *connect.Request[v1.GetEncounterRequest]) (*connect.Response[v1.GetEncounterResponse], error)
 	// SubmitInitiative sets a combatant's initiative: a d20 plus the
 	// combatant's initiative bonus (RN-19). The combatant's player may roll
-	// for their own character, and the master for anyone. Only while the combat
-	// is in SETUP. A character that holds a Bardic Inspiration die, or a halfling whose d20 shows a 1, is asked first
+	// for their own character, and the master for anyone. While the combat is in
+	// SETUP, or ACTIVE (below). A character that holds a Bardic Inspiration die, or a halfling whose d20 shows a 1, is asked first
 	// (`held_roll_offer`).
 	//
 	// The roll is either rolled by the app (roll_in_app), or a face typed from
@@ -2679,8 +2689,14 @@ type CombatServiceHandler interface {
 	// forced binds them: with "everybody rolls in the app" a typed face is
 	// refused, and with "everybody rolls their own dice" the app's roll is
 	// (WRONG_DICE_MODE). The master may do either for anyone, and may set a
-	// value again; a player sets theirs once, so nobody rolls again until the
-	// result is good.
+	// value again while the combat is in SETUP; a player sets theirs once, so
+	// nobody rolls again until the result is good.
+	//
+	// In an ACTIVE combat it rolls the initiative of a combatant that has none (a
+	// player's character that came in, or a creature): it then acts from its place,
+	// this round if that comes after the turn that is running, otherwise the next,
+	// and with the group on turn from the next round if it has its total. A second
+	// roll is refused, the master's too.
 	//
 	// Every stream gets `encounter_changed`.
 	//
@@ -2689,10 +2705,10 @@ type CombatServiceHandler interface {
 	//     player and may not see it.
 	//   - `permission_denied`: the caller is a player and the combatant is not
 	//     their character.
-	//   - `failed_precondition`: the combat is not in SETUP (EncounterBlocked,
-	//     NOT_IN_SETUP); the player's initiative is already set
-	//     (INITIATIVE_ALREADY_SET); the master forced the other way of rolling
-	//     (WRONG_DICE_MODE).
+	//   - `failed_precondition` (EncounterBlocked): the combat is ended
+	//     (ENCOUNTER_ENDED); the initiative is already set, for a player always and
+	//     for the master in an ACTIVE combat (INITIATIVE_ALREADY_SET); the master
+	//     forced the other way of rolling (WRONG_DICE_MODE).
 	//   - `invalid_argument`: neither roll_in_app nor d20_face is set, or the
 	//     face is not 1 to 20.
 	SubmitInitiative(context.Context, *connect.Request[v1.SubmitInitiativeRequest]) (*connect.Response[v1.SubmitInitiativeResponse], error)
@@ -3155,17 +3171,21 @@ type CombatServiceHandler interface {
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
 	SetSunlight(context.Context, *connect.Request[v1.SetSunlightRequest]) (*connect.Response[v1.SetSunlightResponse], error)
 	// AddCombatants brings reinforcements into the combat: copies of NPCs, as
-	// in StartEncounter. Only the master may call it, while the combat is in
+	// in StartEncounter, and player characters that are not in it. Only the master may call it, while the combat is in
 	// SETUP or ACTIVE. Each new NPC rolls its initiative at once and takes its
 	// place in the order; during an ACTIVE combat the turn does not change: an NPC that ties with the
 	// group on turn is in its box from the group's next turn, not now.
-	// Player characters can be added only in SETUP.
+	// A player's character comes with its hit points, effects, form, concentration
+	// and creatures, and without an initiative. In an ACTIVE combat no turn is
+	// given to it until SubmitInitiative, the log gets a COMBATANT_JOINED line, and
+	// UndoLastAction takes back the roll, then the entry; it closes at the end of a
+	// turn, as for every action.
 	//
 	// Errors:
 	//   - `not_found`: a participant is not a living character of the campaign.
 	//   - `permission_denied`: the caller is a player.
 	//   - `invalid_argument`: no participants, more than 40 combatants in all,
-	//     a player character already in the combat or added during ACTIVE, or
+	//     a player character already in the combat, or
 	//     a count outside 1 to 10.
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
 	AddCombatants(context.Context, *connect.Request[v1.AddCombatantsRequest]) (*connect.Response[v1.AddCombatantsResponse], error)

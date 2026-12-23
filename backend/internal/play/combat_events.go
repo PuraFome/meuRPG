@@ -11,6 +11,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
+	"github.com/PuraFome/meuRPG/backend/internal/play/latejoin"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
@@ -313,6 +314,11 @@ type actionEvent struct {
 	// whose hit points changed), Target who it was done to.
 	Actor  string `json:"combatant_id,omitempty"`
 	Target string `json:"target_id,omitempty"`
+	// Joined says Actor came into the running fight (#1625): the line of the log. LateJoin and LateRoll are what the undo
+	// of an addition and of an initiative made there need.
+	Joined   bool            `json:"joined,omitempty"`
+	LateJoin *latejoin.Entry `json:"late_join,omitempty"`
+	LateRoll *latejoin.Roll  `json:"late_roll,omitempty"`
 	// NowHidden is the new state of the combatant a combatant_hidden_set event
 	// is about.
 	NowHidden bool `json:"hidden,omitempty"`

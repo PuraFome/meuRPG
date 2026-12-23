@@ -27,7 +27,12 @@ func (a *armed) moveAs(t *testing.T, u *user, label string, col, row int32) {
 func TestLateJoinBeforeItRollsItIsInTheFight(t *testing.T) {
 	t.Parallel()
 	a := newArmed(t)
-	e := a.lateParty(t)
+	e := a.lateFight(t, plan{
+		npcs: []*playv1.Participant{{CharacterId: a.goblin.GetId()}}, npcRolls: []int{1},
+		players: map[string]int32{"Toren": 18, "Pensantus": 3},
+		reveal:  []string{"Goblin"},
+		at:      map[string][2]int32{"Toren": {11, 3}, "Goblin": {4, 3}, "Pensantus": {10, 3}}, // the way west is free
+	})
 	a.mustJoinLate(t, e, a.bri)
 	a.moveAs(t, a.master, "Brisa", 5, 3) // next to the goblin
 	a.pass(t)
@@ -47,7 +52,7 @@ func TestLateJoinBeforeItRollsItIsInTheFight(t *testing.T) {
 	if got := byLabel(t, a.get(t, a.master), "Brisa").GetHitPointsCurrent(); got != full {
 		t.Errorf("Brisa healed to %d, want %d", got, full)
 	}
-	a.moveAs(t, a.master, "Goblin", 9, 3) // out of her reach
+	a.moveAs(t, a.master, "Goblin", 2, 3) // out of her reach
 	offers := a.get(t, a.master).GetOpportunityOffers()
 	if !slices.ContainsFunc(offers, func(o *playv1.OpportunityOffer) bool { return o.GetReactorId() == a.id(t, "Brisa") }) {
 		t.Errorf("offers = %v, want one for Brisa: she may react", offers)
