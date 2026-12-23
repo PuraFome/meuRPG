@@ -224,7 +224,7 @@ There is no "Andar \| Saltar" while flying.
 A creature in the air that chooses "A pé" may choose its own square: the cost card reads "Mover 0,0 m" and "Mover para cá" lands it.
 A player's prone creature has "Saltar" and "Voando" off (dashed), with one reason under them that both point to ("Levante-se antes de saltar ou voar.", or "Levante-se antes de saltar." for one that only walks).
 
-On a phone, when a square is chosen and the cost card would cover it, the page scrolls so the square shows (no motion with reduced motion, no scroll when it shows already, the focus stays).
+On a phone, when a square is chosen and the cost card would cover it, the page scrolls so the square (for a big mover, its whole space) shows (no motion with reduced motion, no scroll when it shows already, the focus stays).
 
 ### Spell zones
 

@@ -72,7 +72,7 @@ import { MoveChoices } from './move-choices';
 import { MoveDrag } from './move-drag';
 import { MapScroll } from './move-page-scroll';
 import { PageWays } from './move-page-ways';
-import { onMap, spaceFrame } from './mover-space';
+import { onMap, sideOf, spaceFrame } from './mover-space';
 import { MoveStatus, type MoveSummary } from './move-status';
 
 /** Sides of a square on this page, in pixels: the map is zoomed in so a thumb hits one (E9-05: 30 px). */
@@ -183,7 +183,12 @@ export class MovePage {
   /** From 1024px the map fits the left column and the controls sit beside it. */
   protected readonly wide = mediaQuery('(min-width: 1024px)');
   protected readonly cell = computed(() => ZOOMS[this.zoom()]);
-  private readonly scroll = new MapScroll(this.scroller, this.cell, this.wide);
+  private readonly scroll = new MapScroll(
+    this.scroller,
+    this.cell,
+    this.wide,
+    computed(() => sideOf(this.own())),
+  );
   protected readonly round = computed(() => tieNumbers(roundLabel(this.encounter().round)));
   protected readonly sessionLabel = computed(() => tieNumbers(`Sessão ${this.sessionNumber()}`));
   /** The height of a high jump has no map: the page is one column, with the content where the eye starts. */

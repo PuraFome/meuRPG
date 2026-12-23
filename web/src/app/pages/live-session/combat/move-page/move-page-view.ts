@@ -265,39 +265,41 @@ const HALF = 0.5;
 /** A square and a half of margin around a square kept in view, for its label. */
 const MARGIN_SQUARES = 1.5;
 
-/** Where to scroll so the square is in the middle of the visible part. */
+/** Where to scroll so the space of `side` squares whose top left is `sq` is in the middle of the visible part. */
 export function centreScroll(
   sq: Square,
   cell: number,
   box: ScrollBox,
+  side = 1,
 ): { left: number; top: number } {
   return {
-    left: Math.max(0, (sq.col + HALF) * cell - box.width / 2),
-    top: Math.max(0, (sq.row + HALF) * cell - box.height / 2),
+    left: Math.max(0, (sq.col + side * HALF) * cell - box.width / 2),
+    top: Math.max(0, (sq.row + side * HALF) * cell - box.height / 2),
   };
 }
 
-/** One axis of keeping a square in view: `from` is the square's edge, `at` where the box is scrolled to. */
-function keepAxis(from: number, cell: number, pad: number, at: number, size: number): number {
+/** One axis of keeping a space in view: `from` is its edge, `long` its length, `at` where the box is scrolled to. */
+function keepAxis(from: number, long: number, pad: number, at: number, size: number): number {
   if (from - pad < at) {
     return Math.max(0, from - pad);
   }
-  if (from + cell + pad > at + size) {
-    return from + cell + pad - size;
+  if (from + long + pad > at + size) {
+    return from + long + pad - size;
   }
   return at;
 }
 
-/** Where to scroll to bring the square into view when it is not, with a square and a half of margin for its label. */
+/** Where to scroll to bring a space (`side` squares from `sq`) into view when it is not, with a square and a half of margin for its label. */
 export function keepInViewScroll(
   sq: Square,
   cell: number,
   box: ScrollBox,
+  side = 1,
 ): { left: number; top: number } {
   const pad = cell * MARGIN_SQUARES;
   return {
-    left: keepAxis(sq.col * cell, cell, pad, box.left, box.width),
-    top: keepAxis(sq.row * cell, cell, pad, box.top, box.height),
+    left: keepAxis(sq.col * cell, side * cell, pad, box.left, box.width),
+    top: keepAxis(sq.row * cell, side * cell, pad, box.top, box.height),
   };
 }
 

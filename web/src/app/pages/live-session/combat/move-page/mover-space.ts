@@ -38,5 +38,10 @@ export function onMap(
   at: Square,
   { gridColumns, gridRows }: Encounter,
 ): Square {
-  return clampCorner(at, mover ? spaceSide(mover) : 1, gridColumns, gridRows);
+  return clampCorner(at, sideOf(mover), gridColumns, gridRows);
+}
+
+/** The side of the mover's space, in squares: 1 while there is no mover. */
+export function sideOf(mover: Combatant | null | undefined): number {
+  return mover ? spaceSide(mover) : 1;
 }

@@ -105,7 +105,10 @@ describe('MovePage: a big mover (#973)', () => {
       removeEventListener: () => undefined,
     }));
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   it('outlines the whole space at once from the square tapped, with the cost and no frame of one square', () => {
     const { el, choose, path, legend } = setup(2);
@@ -167,6 +170,26 @@ describe('MovePage: a big mover (#973)', () => {
     expect(path('dashed')).toContain('M10.07 ');
     expect(path('dashed')).toContain('L11.93 ');
     expect(path('dashed')).not.toMatch(/[ML]1[2-9]/);
+  });
+
+  it.each([
+    { side: 2, by: [{ top: 18, behavior: 'smooth' }] },
+    { side: 1, by: [] },
+  ])('scrolls the page until all $side by $side squares show over the cost card', async (row) => {
+    const scrolled = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+    const { fixture, el, choose } = setup(row.side);
+    const at = (top: number) => () => ({ top }) as DOMRect;
+    // The map starts 100px down, the dock at 240px; from row 3, one square ends at 220px and two at 250px.
+    const map = el.querySelector<HTMLElement>('.move__scroll')!;
+    map.getBoundingClientRect = at(100);
+    // Tall enough that the map itself has nothing to scroll.
+    Object.defineProperty(map, 'clientHeight', { value: 300 });
+    Object.defineProperty(map, 'clientWidth', { value: 390 });
+    map.scrollTop = 0;
+    el.querySelector<HTMLElement>('.move__dock')!.getBoundingClientRect = at(240);
+    choose(2, 3);
+    await fixture.whenStable();
+    expect(scrolled.mock.calls.map(([to]) => to)).toEqual(row.by);
   });
 
   it('leaves the page of a creature of one square as it was', () => {
