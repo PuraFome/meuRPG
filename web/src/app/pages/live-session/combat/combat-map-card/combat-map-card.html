@@ -212,6 +212,7 @@
           (pickTap)="pickTap.emit($event)"
           (doorPick)="doorPick.emit($event)"
           (tokenDrop)="tokenDrop.emit($event)"
+          [dragRules]="dragRules()"
           [refused]="refused()"
           (held)="heldSpace.set($event)"
           (touched)="mapTouched.emit()"

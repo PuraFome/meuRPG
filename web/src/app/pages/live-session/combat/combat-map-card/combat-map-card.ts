@@ -23,6 +23,7 @@ import {
   type PickNote,
   type Reach,
   type TokenDrop,
+  type DragRules,
 } from '../../../../shared/combat-map/combat-map';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
 import { ZoneLayer } from '../../../../shared/combat-map/zone-layer/zone-layer';
@@ -108,6 +109,8 @@ export class CombatMapCard {
   readonly wayChange = output<{ readonly id: string; readonly mode: MoveMode }>();
   /** The master's "Movimento forçado" box is offered (a running combat on a map): the next drag skips the opportunity attacks. */
   readonly forcedSwitch = input(false);
+  /** The grapples in force: a drag that walks takes the held creature along. */
+  readonly grapples = input<DragRules['grapples']>([]);
   /** The box is on: the next drag is forced. */
   readonly forced = input(false);
   /** What the last forced drag did, in words, for the live region. */
@@ -152,6 +155,11 @@ export class CombatMapCard {
   readonly mapTouched = output<void>();
   /** What the map says of the big creature held. */
   protected readonly heldSpace = signal<SpaceHeld | null>(null);
+  /** The server walks the master's drag unless "Movimento forçado" is on: before the start too. */
+  protected readonly dragRules = computed<DragRules>(() => ({
+    walks: !(this.forcedSwitch() && this.forced()),
+    grapples: this.grapples(),
+  }));
   protected readonly hasSqueezed = computed(() =>
     this.encounter().combatants.some((c) => c.placed && c.squeezed),
   );

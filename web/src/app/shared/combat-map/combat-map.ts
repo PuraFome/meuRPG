@@ -32,11 +32,11 @@ import { gridPath, watchUnit } from './measure-unit';
 import { type PickMark, type PickNote, PickLayer } from './pick-layer';
 import { pillSide } from './pill-side';
 import { centreOf, drawnSide, hitBoxes, standingSquares, tokenBox } from './space-box';
-import { type RefusedSpace, SpaceHold, type SpaceHeld } from './space-hold';
+import { type DragRules, type RefusedSpace, SpaceHold, type SpaceHeld } from './space-hold';
 import { SpaceLayer } from './space-layer';
 
 export type { PickMark, PickNote } from './pick-layer';
-export type { RefusedSpace, SpaceHeld } from './space-hold';
+export type { DragRules, RefusedSpace, SpaceHeld } from './space-hold';
 
 /** The map's picture: its URL and size (the frame is reserved from it). */
 export interface CombatMapImage {
@@ -153,6 +153,9 @@ export class CombatMap {
   /** A drop the server refused for want of room: the outline stays where it was let go. */
   readonly refused = input<RefusedSpace | null>(null);
 
+  /** How a drag moves, for what the page judges of a big creature's space. */
+  readonly dragRules = input<DragRules>({ walks: false, grapples: [] });
+
   /** A creature offered as a target was tapped (`pick`). */
   readonly pickTap = output<string>();
   /** A square was chosen (a click, or an arrow key) in `pickSquares` mode. */
@@ -196,6 +199,7 @@ export class CombatMap {
     cursor: () => this.cursor(),
     keyboardId: () => (this.pickSquares() ? null : this.keyboardId()),
     refused: () => this.refused(),
+    rules: () => this.dragRules(),
   });
   private readonly surfaceEl = viewChild<ElementRef<HTMLElement>>('surface');
   protected readonly layer = new PickLayer(
@@ -437,9 +441,10 @@ export class CombatMap {
     }
   }
 
-  /** A touch on the map ends what was said of the last drop, whatever it starts. */
+  /** A touch on the map ends what was said of the last drop and the arrows' cursor, whatever it starts. */
   protected onPress(event: PointerEvent): void {
     this.touched.emit();
+    this.cursor.set(null);
     this.onPointerDown(event);
   }
 
@@ -465,8 +470,11 @@ export class CombatMap {
       this.onEnter();
     } else if (event.key === 'Escape') {
       this.cursor.set(null);
-      this.drag.set(null);
-      this.dragging = null;
+      // A one-square token's drag goes on; only a big one, whose space the key gives up, stops.
+      if (this.dragging && this.space.big(this.dragging.id)) {
+        this.drag.set(null);
+        this.dragging = null;
+      }
     } else if (event.key.startsWith('Arrow')) {
       event.preventDefault();
       this.onArrow(event.key);

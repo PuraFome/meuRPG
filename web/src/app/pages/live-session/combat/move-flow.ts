@@ -284,7 +284,8 @@ export class MoveFlow {
           );
           this.ctx.state().apply(res.encounter);
           this.space.landed(res.encounter, c.id);
-          if (forced) {
+          // "Espremido" is said first and alone: the forced note is not kept for later.
+          if (forced && !this.space.squeezed()) {
             this.forcedNote.set(forcedText(c.label));
           }
           const said = stoppedText(res);

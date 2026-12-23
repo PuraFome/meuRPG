@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import type { Combatant, Encounter } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { encounterBlocked } from '../../../core/combat/combat-errors';
 import type { Square } from '../../../core/combat/combat-grid';
-import { refusedState } from '../../../core/combat/space';
+import { type Holding, refusedState } from '../../../core/combat/space';
 import type { RefusedSpace } from '../../../shared/combat-map/combat-map';
 
 /** A drop turned down for want of room, with the creatures the server named as in the way. */
@@ -16,6 +16,9 @@ export class MoveSpace {
   readonly refused = signal<RefusedDrop | null>(null);
   /** The name of the creature the last drop left squeezed. */
   readonly squeezed = signal('');
+
+  /** The grapples in force, as the master's contest card read them: the map judges a walk with them. */
+  readonly grapples = signal<readonly Holding[]>([]);
 
   /** The next touch or key on the map, and the next drag, end both. */
   clear(): void {

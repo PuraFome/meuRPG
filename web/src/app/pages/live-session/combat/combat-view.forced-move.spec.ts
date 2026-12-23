@@ -87,7 +87,7 @@ function setup(move: (args: unknown[]) => Promise<void>, lands: { squeezed?: boo
               ...e,
               revision: e.revision + 1,
               combatants: e.combatants.map((c) =>
-                c.id === a[3] ? { ...c, spaceSquares: 2, squeezed: true } : c,
+                c.id === a[2] ? { ...c, spaceSquares: 2, squeezed: true } : c,
               ),
             } as never)
           : e;

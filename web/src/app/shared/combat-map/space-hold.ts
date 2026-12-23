@@ -6,6 +6,7 @@ import {
   blockSquares,
   clampCorner,
   heldSquares,
+  type Holding,
   judgeSpace,
   type SpaceJudgement,
   spaceSide,
@@ -29,6 +30,12 @@ export interface RefusedSpace {
   readonly state: SpaceState;
 }
 
+/** How a drag on the map moves: whether it walks, and who holds whom. */
+export interface DragRules {
+  readonly walks: boolean;
+  readonly grapples: readonly Holding[];
+}
+
 export interface SpaceHoldSources {
   /** The outline is the master's: a player's drag opens "Mover", where the space is read. */
   readonly master: () => boolean;
@@ -41,6 +48,7 @@ export interface SpaceHoldSources {
   readonly cursor: () => Square | null;
   readonly keyboardId: () => string | null;
   readonly refused: () => RefusedSpace | null;
+  readonly rules: () => DragRules;
 }
 
 /** The states the outline draws dashed: what does not fit. */
@@ -96,25 +104,35 @@ export class SpaceHold {
 
   /** The plate under each creature that stands squeezed. */
   readonly plates = computed(() =>
-    this.from
-      .combatants()
-      .filter((c) => c.placed && c.squeezed && c.id !== this.from.drag()?.id)
-      .map((c) => ({ id: c.id, squares: heldSquares(c) })),
+    this.standingSqueezed().map((c) => ({ id: c.id, squares: heldSquares(c) })),
   );
 
   /** The mark on the corner of each squeezed token, where the map draws it (in percent, and its side). */
   readonly badges = computed(() => {
     const { columns, rows } = this.from.grid();
-    return this.from
-      .combatants()
-      .filter((c) => c.placed && c.squeezed && c.id !== this.from.drag()?.id)
-      .map((c) => {
-        const box = tokenBox(c, null, columns, rows);
-        return { id: c.id, ...centreOf(box, columns, rows), span: box.span };
-      });
+    return this.standingSqueezed().map((c) => {
+      const box = tokenBox(c, null, columns, rows);
+      return { id: c.id, ...centreOf(box, columns, rows), span: box.span };
+    });
   });
 
   constructor(private readonly from: SpaceHoldSources) {}
+
+  /** The squeezed creatures the viewer sees, but the one in hand: they have the plate and the mark. */
+  private standingSqueezed(): Combatant[] {
+    const master = this.from.master();
+    return this.from
+      .combatants()
+      .filter(
+        (c) => c.placed && c.squeezed && (master || !c.hidden) && c.id !== this.from.drag()?.id,
+      );
+  }
+
+  /** Whether the token takes more than one square, so that Esc gives up its drag. */
+  big(id: string): boolean {
+    const c = this.combatant(id);
+    return !!c && spaceSide(c) > 1;
+  }
 
   /** The square of a big token the pointer took it by, counted from its top left. */
   grabbed(c: Combatant, under: Square): Square {
@@ -162,6 +180,7 @@ export class SpaceHold {
       rows,
       layers: this.from.layers(),
       combatants: this.from.combatants(),
+      ...this.from.rules(),
     });
     return { ...judged, id, name: mover.label };
   }

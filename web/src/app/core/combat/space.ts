@@ -49,6 +49,12 @@ export interface SpaceJudgement {
   readonly who: readonly string[];
 }
 
+/** A grapple in force: who holds whom. */
+export interface Holding {
+  readonly grapplerId: string;
+  readonly grappledId: string;
+}
+
 export interface SpaceQuestion {
   readonly mover: Combatant;
   /** The top-left square asked about, already on the map. */
@@ -57,6 +63,10 @@ export interface SpaceQuestion {
   readonly rows: number;
   readonly layers: MapLayers | null;
   readonly combatants: readonly Combatant[];
+  /** The drop walks (the master's drag without "Movimento forçado"), so it opens closed doors and takes along what the
+   * mover holds; else it only places. */
+  readonly walks: boolean;
+  readonly grapples: readonly Holding[];
 }
 
 const keyOf = (s: Square) => `${s.col},${s.row}`;
@@ -68,14 +78,25 @@ function keys(squares: readonly Square[] | undefined): Set<string> {
 /** A door that is open leaves its square to stand on. */
 const DOOR_OPEN = 1;
 
-/** The squares no creature can stand on: a wall, a column, "Não dá para passar" and a shut door. */
-function unstandable(layers: MapLayers | null): Set<string> {
+/**
+ * The squares no creature can stand on: a wall, a column, "Não dá para passar" and, when the drop only places, any door
+ * that is not open. A walk opens a closed door, and stops before a locked, barred or secret one, so it squeezes at none.
+ */
+function unstandable(layers: MapLayers | null, walks: boolean): Set<string> {
+  const doors = walks ? [] : (layers?.doors ?? []).filter((d) => d.state !== DOOR_OPEN);
   return keys([
     ...(layers?.walls ?? []),
     ...(layers?.threeQuarters ?? []),
     ...(layers?.noPass ?? []),
-    ...(layers?.doors ?? []).filter((d) => d.state !== DOOR_OPEN),
+    ...doors,
   ]);
+}
+
+/** Whether what is left out of a 2 by 2 space leaves two squares that only touch at a corner, where nobody stands. */
+function pinched(side: number, left: readonly Square[]): boolean {
+  return (
+    side === 2 && left.length === 2 && left[0].col !== left[1].col && left[0].row !== left[1].row
+  );
 }
 
 /** Whether a block one square smaller, inside the space, touches none of `out`. */
@@ -87,11 +108,13 @@ function fitsSmaller(at: Square, side: number, out: ReadonlySet<string>): boolea
 /** The other creatures that stand on one of `squares`, and the squares they share with it. */
 function inTheWay(q: SpaceQuestion, squares: readonly Square[]) {
   const mine = keys(squares);
+  // A walk takes along the creature the mover holds, so that one is not in the way.
+  const carried = q.walks ? q.grapples.find((g) => g.grapplerId === q.mover.id)?.grappledId : '';
   const shared = new Set<string>();
   const who: string[] = [];
   for (const o of q.combatants) {
     const pair = o.id === q.mover.mountedOnId || o.id === q.mover.riderId;
-    if (o.id === q.mover.id || pair || o.defeated || !o.placed) {
+    if (o.id === q.mover.id || o.id === carried || pair || o.defeated || !o.placed) {
       continue;
     }
     const held = heldSquares(o).filter((s) => mine.has(keyOf(s)));
@@ -105,8 +128,9 @@ function inTheWay(q: SpaceQuestion, squares: readonly Square[]) {
 
 /**
  * What the page says of the mover at a place, by the server's own rule: a wall refuses when no block one square smaller is
- * free of walls; a creature on a square that is no wall refuses; a space with a square that cannot be stood on is squeezed
- * when a block one square smaller can be. A creature of one square is never judged.
+ * free of walls, or when the walls leave a 2 by 2 space only two squares at a corner; a creature on a square that is no
+ * wall refuses; a space with a square that cannot be stood on (see `unstandable`) is squeezed when a block one square
+ * smaller can be, except for such a corner pair. A creature of one square is never judged.
  */
 export function judgeSpace(q: SpaceQuestion): SpaceJudgement {
   const side = spaceSide(q.mover);
@@ -122,7 +146,7 @@ export function judgeSpace(q: SpaceQuestion): SpaceJudgement {
   }
   const walls = keys(q.layers?.walls);
   const walled = block.filter((s) => walls.has(keyOf(s)));
-  if (walled.length > 0 && !fitsSmaller(q.at, side, walls)) {
+  if (walled.length > 0 && (pinched(side, walled) || !fitsSmaller(q.at, side, walls))) {
     return found('wall', walled);
   }
   const way = inTheWay(
@@ -132,9 +156,9 @@ export function judgeSpace(q: SpaceQuestion): SpaceJudgement {
   if (way.who.length > 0) {
     return found('taken', way.shared, way.who);
   }
-  const out = unstandable(q.layers);
+  const out = unstandable(q.layers, q.walks);
   const left = block.filter((s) => out.has(keyOf(s)));
-  if (left.length > 0 && fitsSmaller(q.at, side, out)) {
+  if (left.length > 0 && !pinched(side, left) && fitsSmaller(q.at, side, out)) {
     return found(
       'squeezed',
       left,
