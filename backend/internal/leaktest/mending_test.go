@@ -162,6 +162,7 @@ func TestAMendingBeingCastNamesTheCreatureToItsOwnerAndTheMasterAlone(t *testing
 	w.target(w.ana, id)
 	got := w.timeless(w.caio, id)
 	w.wantClean(w.castList(w.caio))
+	w.finish(id) // a caster casts one spell at a time
 	if want := w.timeless(w.caio, w.bareCast(false)); !proto.Equal(got, want) {
 		t.Errorf("another player reads %v, want what a Mending with no creature shows: %v", got, want)
 	}
