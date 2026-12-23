@@ -224,3 +224,68 @@ describe('the ended line of a hit effect', () => {
     );
   });
 });
+
+describe('the log lines of a push or a pull a feature offered', () => {
+  const offer = (over: object, entry: object = {}): CombatLogEntry =>
+    create(CombatLogEntrySchema, {
+      id: 'f',
+      kind: CombatLogKind.HIT_RIDER,
+      actorLabel: 'Brisa',
+      targetLabel: 'Zumbi 1',
+      key: 'feature',
+      hitRider: {
+        choice: HitRiderChoice.PUSH,
+        result: HitRiderLogResult.APPLIED,
+        sourceNamePt: 'Puxão Sombrio',
+        pushedFt: 10,
+        ...over,
+      } as never,
+      ...entry,
+    });
+  const text = (e: CombatLogEntry) => clean(logLine(e, '', ctx)!.text);
+  const stop = 'que parou antes: parede, porta, borda do mapa ou criatura';
+
+  it('says who used the feature and how far the push went', () => {
+    expect(text(offer({}))).toBe(' usou Puxão Sombrio em Zumbi 1: empurrão de 3 m');
+  });
+
+  it('says a pull toward the attacker', () => {
+    const line = offer({ choice: HitRiderChoice.PULL, pulled: true, pushedFt: 5 });
+    expect(text(line)).toBe(' usou Puxão Sombrio em Zumbi 1: puxão de 1,5 m');
+  });
+
+  it('says a stop without saying what stopped it', () => {
+    const line = offer({ pushedFt: 5, pushStopped: true });
+    expect(text(line)).toBe(` usou Puxão Sombrio em Zumbi 1: empurrão de 1,5 m, ${stop}`);
+  });
+
+  it('says how the save ended, and nothing of the roll to who reads none', () => {
+    expect(text(offer({ result: HitRiderLogResult.SAVED, pushedFt: 0 }))).toBe(
+      ' usou Puxão Sombrio em Zumbi 1: Zumbi 1 passou no teste e não saiu do lugar',
+    );
+    expect(text(offer({ result: HitRiderLogResult.FAILED }))).toBe(
+      ' usou Puxão Sombrio em Zumbi 1: Zumbi 1 falhou no teste; empurrão de 3 m',
+    );
+  });
+
+  it('leaves the move to the master without a map', () => {
+    expect(text(offer({ pushedFt: 0, pushNoMap: true }))).toBe(
+      ' usou Puxão Sombrio em Zumbi 1: o mestre posiciona a criatura, porque o combate não tem mapa',
+    );
+  });
+
+  it('says a refusal', () => {
+    const line = offer({
+      choice: HitRiderChoice.DECLINE,
+      result: HitRiderLogResult.DECLINED,
+      pushedFt: 0,
+    });
+    expect(text(line)).toBe(' dispensou Puxão Sombrio em Zumbi 1');
+  });
+
+  it('keeps an unnamed feature of an NPC apart from the monk', () => {
+    expect(text(offer({ sourceNamePt: '' }))).toBe(
+      ' usou uma característica em Zumbi 1: empurrão de 3 m',
+    );
+  });
+});
