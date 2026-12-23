@@ -1,5 +1,6 @@
 import { DiceMode, DicePreference } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import { create } from '@bufbuild/protobuf';
+import { timestampFromMs } from '@bufbuild/protobuf/wkt';
 import { of } from 'rxjs';
 
 import {
@@ -90,9 +91,13 @@ describe('ReactionSheets, the window of a readied action (#857, #856)', () => {
     const { sheets, opened } = setup();
     const own = (held?: object) =>
       combatant({ id: 'toren', label: 'Toren', heldRollOffer: held as never });
-    const e = encounterWith([encounterWindow()]);
+    // The times the server sends, so only the window's reactor tells that the question is not its release's.
+    const e = encounterWith([encounterWindow({ waitBeganAt: timestampFromMs(2000) })]);
     sheets.openOwn(e, own());
-    sheets.openOwn(e, own({ holdId: 'h-spell', kind: HeldRollKind.SPELL_ATTACK }));
+    sheets.openOwn(
+      e,
+      own({ holdId: 'h-spell', kind: HeldRollKind.SPELL_ATTACK, createdAt: timestampFromMs(3000) }),
+    );
     expect(opened).toHaveLength(1);
   });
 
@@ -112,11 +117,12 @@ function encounterWith(windows: ReturnType<typeof encounterWindow>[]) {
   } as never);
 }
 
-function encounterWindow() {
+function encounterWindow(over: object = {}) {
   return reactionWindow({
     id: 'w1',
     kind: ReactionKind.READIED,
     reactorId: 'pen',
     reactorLabel: 'Pensantus',
+    ...over,
   } as never);
 }

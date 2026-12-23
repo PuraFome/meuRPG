@@ -71,6 +71,13 @@ describe('isReleaseQuestion (#938)', () => {
     expect(isReleaseQuestion(spellOffer(), facts({ readied: bolt, sentTarget: 'z1' }))).toBe(true);
   });
 
+  it("takes a readied spell's question when the release has no wait or no time: nothing else asks it", () => {
+    const noWait = facts({ readied: bolt, waitBeganAt: undefined });
+    expect(isReleaseQuestion(spellOffer(), noWait)).toBe(true);
+    const noTime = spellOffer({ createdAt: undefined });
+    expect(isReleaseQuestion(noTime, facts({ readied: bolt }))).toBe(true);
+  });
+
   it("leaves a spell's question for a weapon, for a wait that had not begun, or of another kind", () => {
     expect(isReleaseQuestion(spellOffer(), facts())).toBe(false);
     const before = spellOffer({ createdAt: timestampFromMs(1000) });

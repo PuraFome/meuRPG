@@ -1002,6 +1002,31 @@ describe('CombatView sheets: the held roll of a readied release', () => {
     expect(m.opened).toHaveLength(2);
   });
 
+  // A release that never marked its window (the app rolls, the creature named at "Preparar") has no wait.
+  const unmarked = reactionWindow({ ...window, waitBeganAt: undefined });
+  const noWait = (row: object, own: object) =>
+    theatre({ reactionWindows: [unmarked] }, [toren({ readied: row, ...own }), goblin()]);
+
+  it("brings the window's sheet back for a held spell's question of a release with no wait", async () => {
+    const m = await setup({ enc: noWait(spellRow, {}), turnOptions: options });
+    m.opened[0].close(undefined);
+    await settle(m.fixture, 2);
+    m.state.apply({ ...noWait(spellRow, { heldRollOffer: asked }), revision: 9 });
+    await settle(m.fixture, 2);
+    expect(m.opened.map((o) => o.component)).toEqual([ReadiedWindowSheet, ReadiedWindowSheet]);
+  });
+
+  it('asks a held weapon question of a release with no wait in the attack sheet, once', async () => {
+    const m = await setup({ enc: noWait(row, {}), turnOptions: options });
+    m.state.apply({ ...noWait(row, { heldRollOffer: offer }), revision: 9 });
+    await settle(m.fixture, 2);
+    m.opened[0].close(undefined);
+    await settle(m.fixture, 2);
+    m.state.apply({ ...noWait(row, { heldRollOffer: offer }), revision: 10 });
+    await settle(m.fixture, 2);
+    expect(m.opened.map((o) => o.component)).toEqual([ReadiedWindowSheet, AttackSheet]);
+  });
+
   it('brings no window back for a spell question when the held action is a weapon', async () => {
     const m = await setup({ enc: enc({}), turnOptions: options });
     m.opened[0].close(undefined);

@@ -1190,6 +1190,27 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
     const prompt = (el: HTMLElement) => el.querySelector('app-held-roll-prompt');
     const heldForReaction = () => ({ encounter: windowsOpen(null, 5), result: { used: false } });
 
+    // At a table that rolls in the app, with the creature named at "Preparar", no mark is made and the window has no wait.
+    const unmarked: Opts = { ...boltOpts(), mode: DiceMode.APP, preference: DicePreference.APP };
+
+    it('asks a held spell question with no wait begun on reading the screen again or on another device', async () => {
+      const s = setup({ ...unmarked, held: spellDie });
+      await s.settle();
+      await s.settle();
+      expect(prompt(s.el)).not.toBeNull();
+    });
+
+    it('asks it on the sheet already open when the master releases the spell for the player', async () => {
+      const s = setup(unmarked);
+      await s.settle();
+      expect(prompt(s.el)).toBeNull();
+      const e = windowsOpen(spellDie, 6);
+      s.state.apply({ ...e, reactionWindows: [window] });
+      await s.settle();
+      await s.settle();
+      expect(prompt(s.el)).not.toBeNull();
+    });
+
     async function toHeld(s: Awaited<ReturnType<typeof toStepTwo>>) {
       await s.type('14');
       s.button('Confirmar 14').click();
