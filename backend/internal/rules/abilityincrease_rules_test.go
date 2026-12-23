@@ -1,13 +1,30 @@
 package rules
 
 import (
+	"errors"
 	"maps"
-	"math/rand/v2"
 	"slices"
 	"testing"
 )
 
 const negativeBonusReason = "Tem bônus manual negativo. Tire-o antes de aumentar."
+
+// sequence is a small repeatable generator (splitmix64) for the sheets of the property test.
+type sequence struct{ state uint64 }
+
+func (d *sequence) IntN(n int) int {
+	d.state += 0x9e3779b97f4a7c15
+	z := d.state
+	z = (z ^ z>>30) * 0xbf58476d1ce4e5b9
+	z = (z ^ z>>27) * 0x94d049bb133111eb
+	return int(((z ^ z>>31) & 0x7fffffff)) % n
+}
+
+func (d *sequence) Shuffle(n int, swap func(i, j int)) {
+	for i := n - 1; i > 0; i-- {
+		swap(i, d.IntN(i+1))
+	}
+}
 
 // propertyContent has a table race of each kind and the feats that raise an ability.
 func propertyContent(t *testing.T) (*Content, []string) {
@@ -47,7 +64,7 @@ func propertyContent(t *testing.T) (*Content, []string) {
 }
 
 // randomSheet is a sheet of a random race, classes, race picks, manual bonuses and feat.
-func randomSheet(r *rand.Rand, c *Content, races []string) Build {
+func randomSheet(r *sequence, c *Content, races []string) Build {
 	classes := [][]ClassLevel{
 		{{Class: "class:druid", Level: 4}},
 		{{Class: "class:druid", Level: 8}},
@@ -81,7 +98,7 @@ func randomSheet(r *rand.Rand, c *Content, races []string) Build {
 }
 
 // randomRacePicks takes a set of the race and fills its choices, or nothing for a race without them.
-func randomRacePicks(r *rand.Rand, c *Content, race string) []string {
+func randomRacePicks(r *sequence, c *Content, race string) []string {
 	abilities := AllAbilities()
 	r.Shuffle(len(abilities), func(i, j int) { abilities[i], abilities[j] = abilities[j], abilities[i] })
 	sets := c.c.raceBonusSets(race)
@@ -104,7 +121,7 @@ func randomRacePicks(r *rand.Rand, c *Content, race string) []string {
 }
 
 // randomPicks answers some of the open increases with options that have room, in any order.
-func randomPicks(r *rand.Rand, set ChoiceSet) []IncreasePick {
+func randomPicks(r *sequence, set ChoiceSet) []IncreasePick {
 	var out []IncreasePick
 	left := map[string]int{} // the room the picks before this one left
 	for _, ch := range increaseChoices(set) {
@@ -157,37 +174,38 @@ func previewAndSaved(s ChoiceSet) map[string]int {
 func TestWhatThePreviewCallsDoneTheSaveTakes(t *testing.T) {
 	t.Parallel()
 	c, races := propertyContent(t)
-	failures := 0
 	for seed := range uint64(4000) {
-		r := rand.New(rand.NewPCG(seed, 1704))
+		r := &sequence{state: seed<<32 | 1704}
 		b := randomSheet(r, c, races)
-		before := c.Choices(b)
-		picks := randomPicks(r, before)
-		preview, problems := c.ChoicesWithPicks(b, picks)
-		if len(problems) > 0 {
-			continue // the picks were not laid: the preview refuses them
-		}
-		laid, _ := c.LayAbilityIncreases(b, picks)
-		saved := previewAndSaved(c.Choices(laid))
-		for key, missing := range previewAndSaved(preview) {
-			if saved[key] > missing {
-				failures++
-				t.Errorf("seed %d: %s misses %d in the preview and %d saved\nbuild %+v\npicks %+v", seed, key, missing, saved[key], b, picks)
-			}
-		}
-		shown := owns(Derive(b, c))
-		for _, ch := range increaseChoices(preview) {
-			for _, k := range ch.Picked {
-				shown[Ability(k[len(abilityPrefix):])] += choiceMisses(before, ch.Key) / len(ch.Picked)
-			}
-		}
-		if got := owns(Derive(laid, c)); !maps.Equal(shown, got) {
-			failures++
-			t.Errorf("seed %d: preview %v, save %v\nbuild %+v\npicks %+v", seed, shown, got, b, picks)
-		}
-		if failures > 5 {
+		checkPreviewAndSave(t, c, b, randomPicks(r, c.Choices(b)), seed)
+		if t.Failed() {
 			t.FailNow()
 		}
+	}
+}
+
+// checkPreviewAndSave compares the preview of the picks with the saved sheet that has them.
+func checkPreviewAndSave(t *testing.T, c *Content, b Build, picks []IncreasePick, seed uint64) {
+	t.Helper()
+	preview, problems := c.ChoicesWithPicks(b, picks)
+	if len(problems) > 0 {
+		return // the picks were not laid: the preview refuses them
+	}
+	laid, _ := c.LayAbilityIncreases(b, picks)
+	saved, shownMissing := previewAndSaved(c.Choices(laid)), previewAndSaved(preview)
+	for key, missing := range shownMissing {
+		if saved[key] > missing {
+			t.Errorf("seed %d: %s misses %d in the preview and %d saved\nbuild %+v\npicks %+v", seed, key, missing, saved[key], b, picks)
+		}
+	}
+	before, shown := c.Choices(b), owns(Derive(b, c))
+	for _, ch := range increaseChoices(preview) {
+		for _, k := range ch.Picked {
+			shown[Ability(k[len(abilityPrefix):])] += choiceMisses(before, ch.Key) / len(ch.Picked)
+		}
+	}
+	if got := owns(Derive(laid, c)); !maps.Equal(shown, got) {
+		t.Errorf("seed %d: preview %v, save %v\nbuild %+v\npicks %+v", seed, shown, got, b, picks)
 	}
 }
 
@@ -260,7 +278,7 @@ func TestALevelUpRefusesAnIncreaseOnANegativeBonus(t *testing.T) {
 	after.ExtraAbilityBonuses[INT] = 0
 	err := CheckLevelUp(before, after, c)
 	wantRefusal(t, err, LevelUpReasonAbilityShape, "full.extra_ability_bonuses.intelligence")
-	if le := err.(*LevelUpError); le.Message != negativeBonusReason {
+	if le, _ := errors.AsType[*LevelUpError](err); le.Message != negativeBonusReason {
 		t.Errorf("message = %q", le.Message)
 	}
 }

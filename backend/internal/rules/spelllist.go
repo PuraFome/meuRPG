@@ -119,7 +119,7 @@ func (c *Content) spellPasses(f SpellFilter, e SpellEntry, query, list string) b
 	switch {
 	case f.Hidden != nil && f.Hidden(e.Key):
 		return false
-	case query != "" && !strings.Contains(foldPT(e.NamePT), query) && !strings.Contains(foldPT(e.Name), query):
+	case !named(e, query):
 		return false
 	case list != "" && !slices.Contains(e.Classes, list) && !c.expandedInClass(f, e):
 		return false
@@ -131,6 +131,11 @@ func (c *Content) spellPasses(f SpellFilter, e SpellEntry, query, list string) b
 	return f.Learnable == nil || slices.ContainsFunc(f.Learnable, func(a SpellAccess) bool {
 		return e.Level <= a.MaxLevel && (slices.Contains(e.Classes, a.List) || c.expands(a, e.Key))
 	})
+}
+
+// named says the folded query is part of the spell's Portuguese or English name ("" is part of any).
+func named(e SpellEntry, query string) bool {
+	return strings.Contains(foldPT(e.NamePT), query) || strings.Contains(foldPT(e.Name), query)
 }
 
 // expandedInClass says the character's subclass adds the spell to the list the class filter names: a class's key, or a

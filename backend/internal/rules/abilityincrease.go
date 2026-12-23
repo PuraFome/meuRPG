@@ -257,14 +257,7 @@ func (c *content) layIncreases(b Build, picks []IncreasePick) (Build, []increase
 	var states []increaseState
 	var problems []ChoiceProblem
 	for _, due := range c.increasesDue(b, abilities) {
-		st := increaseState{increaseDue: due, before: maps.Clone(score), room: map[Ability]int{}, why: map[Ability]string{}}
-		for _, a := range AllAbilities() {
-			manual := laid.ExtraAbilityBonuses[a]
-			st.room[a] = min(due.missing, increaseRoomFor(score[a], ceiling[a], manual))
-			if st.room[a] == 0 {
-				st.why[a] = blockedIncreasePT(score[a], ceiling[a], manual)
-			}
-		}
+		st := newIncreaseState(due, laid.ExtraAbilityBonuses, score, ceiling)
 		i := slices.IndexFunc(rest, func(p IncreasePick) bool { return p.ChoiceKey == due.feature })
 		if i >= 0 && due.missing > 0 {
 			options := rest[i].Options
@@ -279,6 +272,18 @@ func (c *content) layIncreases(b Build, picks []IncreasePick) (Build, []increase
 		problems = append(problems, increaseProblem(ChoiceProblemNotOpen, p.ChoiceKey, 0))
 	}
 	return laid, states, problems
+}
+
+// newIncreaseState is a due increase over the running scores and manual bonuses, with no pick.
+func newIncreaseState(due increaseDue, manual, score, ceiling map[Ability]int) increaseState {
+	st := increaseState{increaseDue: due, before: maps.Clone(score), room: map[Ability]int{}, why: map[Ability]string{}}
+	for _, a := range AllAbilities() {
+		st.room[a] = min(due.missing, increaseRoomFor(score[a], ceiling[a], manual[a]))
+		if st.room[a] == 0 {
+			st.why[a] = blockedIncreasePT(score[a], ceiling[a], manual[a])
+		}
+	}
+	return st
 }
 
 // blockedIncreasePT says why an ability takes no points of an increase.
