@@ -401,6 +401,7 @@ var playSubpackages = map[string][]string{
 	"words":         {},          // the words the rows keep for some API enums, read both ways
 	"zonedef":       {"wall"},    // the catalog of the spell zones: what each does and the form a zone row stores
 	"spellreason":   {},          // the sentence of a disabled spell of a turn's options, with the spell's name
+	"riders":        {},          // the rules of what a hit offers: the monk's, the push and the pull of a feature and the line of an answer
 	"rulewarn":      {},          // the master's warning over plain values: the rules a call breaks, the ones confirmed and what the event keeps
 }
 

@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/riders"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -31,25 +32,25 @@ import (
 // The push moves the target's token away from the monk (combat_forced.go).
 
 const (
-	riderOpenHand = "open_hand"
-	riderStunning = "stunning_strike"
+	riderOpenHand = riders.OpenHand
+	riderStunning = riders.Stunning
 	// riderCreature is the rider of a creature's attack (combat_creature_rider.go).
-	riderCreature = "creature"
+	riderCreature = riders.Creature
 
-	choiceProne       = "prone"
-	choicePush        = "push"
-	choiceNoReactions = "no_reactions"
-	choiceStun        = "stun"
-	choiceDecline     = "decline"
-	choiceApply       = "apply"
+	choiceProne       = riders.Prone
+	choicePush        = riders.Push
+	choiceNoReactions = riders.NoReactions
+	choiceStun        = riders.Stun
+	choiceDecline     = riders.Decline
+	choiceApply       = riders.Apply
 
 	effectStunningStrike = "effect:stunning-strike"
 	effectNoReactions    = "effect:open-hand-no-reactions"
 
-	riderSaved   = "saved"
-	riderFailed  = "failed"
-	riderApplied = "applied"
-	riderDecl    = "declined"
+	riderSaved   = riders.Saved
+	riderFailed  = riders.Failed
+	riderApplied = riders.Applied
+	riderDecl    = riders.Declined
 )
 
 // riderEvent is the line of an answered rider.
@@ -102,28 +103,12 @@ type riderEvent struct {
 	save *saveRoll
 }
 
-// ridersFor says which riders a hit offers: Open Hand for a Flurry of Blows hit, Stunning
-// Strike for a melee weapon hit; only a player's character with the feature.
-func ridersFor(attacker playdb.Combatant, attack link.Attack, sheet link.Sheet, flurry bool) []string {
-	if attacker.Kind != kindPlayer || attack.Spell || !attack.Melee || attack.Save || sheet.Traits.KiSaveDC <= 0 {
-		return nil
-	}
-	var out []string
-	if flurry && sheet.Traits.OpenHand {
-		out = append(out, riderOpenHand)
-	}
-	if sheet.Traits.StunningStrike {
-		out = append(out, riderStunning)
-	}
-	return out
-}
-
 // offerRiders opens the offers of a hit.
 func (s *Service) offerRiders(ctx context.Context, c *combatTx, attacker, target playdb.Combatant, attack link.Attack, sheet link.Sheet, flurry bool) error {
 	if target.Side == attacker.Side {
 		return nil
 	}
-	for _, kind := range ridersFor(attacker, attack, sheet, flurry) {
+	for _, kind := range riders.Monk(attacker.Kind == kindPlayer, attack, sheet.Traits, flurry) {
 		if _, err := c.q.InsertHitRider(ctx, playdb.InsertHitRiderParams{
 			EncounterID: c.enc.ID, AttackerID: attacker.ID, TargetID: target.ID, Kind: kind, Round: c.enc.Round, CreatedAt: c.now,
 		}); err != nil {
@@ -131,16 +116,6 @@ func (s *Service) offerRiders(ctx context.Context, c *combatTx, attacker, target
 		}
 	}
 	return nil
-}
-
-func riderKindProto(kind string) playv1.HitRiderKind {
-	switch kind {
-	case riderOpenHand:
-		return playv1.HitRiderKind_HIT_RIDER_KIND_OPEN_HAND
-	case riderCreature:
-		return playv1.HitRiderKind_HIT_RIDER_KIND_CREATURE
-	}
-	return playv1.HitRiderKind_HIT_RIDER_KIND_STUNNING_STRIKE
 }
 
 // hitRidersView builds the open offers the viewer reads: the master's all, a player's the
@@ -159,7 +134,7 @@ func (d *encounterData) hitRidersView(v combatViewer, vitals map[string]*playv1.
 		if !okA || !okT || a.Defeated || !mayRead || !v.sees(t) {
 			continue
 		}
-		offer := &playv1.HitRiderOffer{Id: r.ID, Kind: riderKindProto(r.Kind), AttackerId: r.AttackerID, TargetId: r.TargetID, ActionKey: conv.OrZero(r.ActionKey)}
+		offer := &playv1.HitRiderOffer{Id: r.ID, Kind: riders.KindProto(r.Kind), AttackerId: r.AttackerID, TargetId: r.TargetID, ActionKey: conv.OrZero(r.ActionKey)}
 		for _, res := range vitals[a.CharacterID].GetResources() {
 			if res.GetKey() == resKi {
 				offer.KiLeft = max(res.GetTotal()-res.GetUsed(), 0)
@@ -168,44 +143,6 @@ func (d *encounterData) hitRidersView(v combatViewer, vitals map[string]*playv1.
 		out = append(out, offer)
 	}
 	return out
-}
-
-// riderChoiceOf checks that the choice belongs to the rider.
-func riderChoiceOf(kind string, in playv1.HitRiderChoice) (string, error) {
-	var choice string
-	switch in {
-	case playv1.HitRiderChoice_HIT_RIDER_CHOICE_PRONE:
-		choice = choiceProne
-	case playv1.HitRiderChoice_HIT_RIDER_CHOICE_PUSH:
-		choice = choicePush
-	case playv1.HitRiderChoice_HIT_RIDER_CHOICE_NO_REACTIONS:
-		choice = choiceNoReactions
-	case playv1.HitRiderChoice_HIT_RIDER_CHOICE_STUN:
-		choice = choiceStun
-	case playv1.HitRiderChoice_HIT_RIDER_CHOICE_APPLY:
-		choice = choiceApply
-	case playv1.HitRiderChoice_HIT_RIDER_CHOICE_DECLINE:
-		return choiceDecline, nil
-	}
-	ok := (kind == riderCreature && choice == choiceApply) || (kind == riderOpenHand && slices.Contains([]string{choiceProne, choicePush, choiceNoReactions}, choice)) ||
-		(kind == riderStunning && choice == choiceStun)
-	if !ok {
-		return "", connect.NewError(connect.CodeInvalidArgument, errors.New("the choice is not one this offer has"))
-	}
-	return choice, nil
-}
-
-// riderSaveAbility is the ability of the target's save for a choice ("" for none).
-func riderSaveAbility(choice string) string {
-	switch choice {
-	case choiceProne:
-		return "dex"
-	case choicePush:
-		return "str"
-	case choiceStun:
-		return "con"
-	}
-	return ""
 }
 
 // UseHitRider implements playv1connect.CombatServiceHandler.
@@ -267,9 +204,9 @@ func (s *Service) answerRider(ctx context.Context, c *combatTx, m authz.Membersh
 	if err := s.riderHeld(ctx, c); err != nil {
 		return actionEvent{}, err
 	}
-	choice, err := riderChoiceOf(row.Kind, msg.GetChoice())
-	if err != nil {
-		return actionEvent{}, err
+	choice, ok := riders.ChoiceOf(row.Kind, msg.GetChoice())
+	if !ok {
+		return actionEvent{}, connect.NewError(connect.CodeInvalidArgument, errors.New("the choice is not one this offer has"))
 	}
 	guard, err := s.guardRider(ctx, c, row, target, choice)
 	if err != nil {
@@ -394,27 +331,15 @@ func (s *Service) spendStunKi(ctx context.Context, c *combatTx, m authz.Membersh
 	return err
 }
 
-// riderAgainst is what the saving throw of a rider's choice is against: the condition the choice puts on a
-// target that fails it.
-func riderAgainst(choice string) []string {
-	switch choice {
-	case choiceProne:
-		return []string{condProne}
-	case choiceStun:
-		return []string{conditionStunned}
-	}
-	return nil
-}
-
 // rollRiderOutcome sets what the rider's result says and tells whether the choice lands: a choice
 // with no save lands, one with a save lands only when the target fails it.
 func (s *Service) rollRiderOutcome(ctx context.Context, c *combatTx, m authz.Membership, target playdb.Combatant, choice string, dc int32, re *riderEvent) (bool, error) {
-	ability := riderSaveAbility(choice)
+	ability := riders.SaveAbility(choice)
 	if ability == "" {
 		re.Result = riderApplied
 		return true, nil
 	}
-	saved, err := s.rollRiderSave(ctx, c, m, target, ability, riderAgainst(choice), dc, re)
+	saved, err := s.rollRiderSave(ctx, c, m, target, ability, riders.Against(choice), dc, re)
 	if err != nil {
 		return false, err
 	}
@@ -548,68 +473,14 @@ func (s *Service) rollRiderSave(ctx context.Context, c *combatTx, m authz.Member
 	return s.resistRiderSave(ctx, c, target, re, saved)
 }
 
-// riderLogProto is the line of an answered rider: the target's roll for the master and, when
-// the target is a player's character, its player (RN-20: the monk's player reads how the save
-// ended, never an NPC's roll); the DC for the master, and for that player when the table shows
-// the DC of a save (showDC).
+// riderLogProto is the line of an answered rider as a viewer reads it (riders.LogProto).
 func riderLogProto(r *riderEvent, numbers, showDC bool) *playv1.CombatLogHitRider {
-	out := &playv1.CombatLogHitRider{}
-	switch r.Choice {
-	case choiceProne:
-		out.Choice = playv1.HitRiderChoice_HIT_RIDER_CHOICE_PRONE
-	case choicePush:
-		out.Choice = playv1.HitRiderChoice_HIT_RIDER_CHOICE_PUSH
-	case choiceNoReactions:
-		out.Choice = playv1.HitRiderChoice_HIT_RIDER_CHOICE_NO_REACTIONS
-	case choiceStun:
-		out.Choice = playv1.HitRiderChoice_HIT_RIDER_CHOICE_STUN
-	case choiceApply:
-		out.Choice = playv1.HitRiderChoice_HIT_RIDER_CHOICE_APPLY
-	default:
-		out.Choice = playv1.HitRiderChoice_HIT_RIDER_CHOICE_DECLINE
-	}
-	out.Result = riderResultProto(r.Result)
-	out.PushedFt, out.PushNoMap, out.PushStopped = pushedFt(r.Pushed), pushedNoMap(r.Pushed), pushedStopped(r.Pushed)
-	if r.ActionKey != "" {
-		out.ActionKey, out.ActionNamePt, out.DurationText, out.RepeatSave = r.ActionKey, r.ActionName, r.Duration, r.RepeatSave
-		if r.Given {
-			out.ConditionKey, out.ConditionNamePt = r.ConditionKey, r.ConditionName
-		}
-		if showDC { // the stat block's numbers are the master's alone
-			out.EscapeDc = r.EscapeDC
-		}
-	}
-	if r.OwnersOnly && r.ConditionName != "" { // a spell's save: the condition a failed save gave and how long it lasts
-		out.ConditionNamePt, out.DurationText = r.ConditionName, r.Duration
-	}
-	if numbers && r.D20 > 0 {
-		riderNumbersProto(out, r, showDC)
-	}
-	return out
-}
-
-// riderResultProto is how an answered rider ended, as the line reads it.
-func riderResultProto(result string) playv1.HitRiderLogResult {
-	switch result {
-	case riderSaved:
-		return playv1.HitRiderLogResult_HIT_RIDER_LOG_RESULT_SAVED
-	case riderFailed:
-		return playv1.HitRiderLogResult_HIT_RIDER_LOG_RESULT_FAILED
-	case riderApplied:
-		return playv1.HitRiderLogResult_HIT_RIDER_LOG_RESULT_APPLIED
-	}
-	return playv1.HitRiderLogResult_HIT_RIDER_LOG_RESULT_DECLINED
-}
-
-// riderNumbersProto sets the roll of the save on the line: the d20, the total, what the die counted as and the DC.
-func riderNumbersProto(out *playv1.CombatLogHitRider, r *riderEvent, showDC bool) {
-	out.Numbers, out.D20, out.SaveTotal = true, r.D20, r.Total
-	if r.CountedAs != 0 {
-		out.TreatedAs, out.TreatedAsSource = new(r.CountedAs), legacySource(r.CountedBy)
-	}
-	if showDC { // the DC is the master's, and the target's player's when the table shows it
-		out.Dc = r.DC
-	}
+	return riders.LogProto(riders.Line{
+		Choice: r.Choice, Result: r.Result, PushedFt: pushedFt(r.Pushed), NoMap: pushedNoMap(r.Pushed), Stopped: pushedStopped(r.Pushed),
+		ActionKey: r.ActionKey, ActionName: r.ActionName, Duration: r.Duration, ConditionKey: r.ConditionKey, ConditionName: r.ConditionName,
+		RepeatSave: r.RepeatSave, Given: r.Given, EscapeDC: r.EscapeDC, OwnersOnly: r.OwnersOnly,
+		D20: r.D20, Total: r.Total, DC: r.DC, CountedAs: r.CountedAs, CountedSource: legacySource(r.CountedBy),
+	}, numbers, showDC)
 }
 
 // creatureRiderForPlayer takes from a creature rider's line what a player may not read: the stat block's key,
