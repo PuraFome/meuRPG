@@ -14,6 +14,10 @@ import {
   GetCastOptionsResponseSchema,
   OutsideCastStatus,
 } from '../../../../gen/meurpg/play/v1/casting_pb';
+import {
+  EncounterBlockedReason,
+  EncounterBlockedSchema,
+} from '../../../../gen/meurpg/play/v1/combat_pb';
 import { SlotChoiceSchema } from '../../../../gen/meurpg/rules/v1/rules_pb';
 import { CastingClient } from '../../../core/casting/casting-client';
 import {
@@ -730,6 +734,10 @@ describe('CastOutSheet (MR-048)', () => {
       maxTargets: 1,
       rangeKind: 'touch',
       effect: CastingEffectKind.NARRATED,
+      slots: [
+        { level: 2, free: 3 },
+        { level: 4, free: 1 },
+      ],
       weaponBonuses: [
         { slotLevel: 2, bonus: 1 },
         { slotLevel: 4, bonus: 2 },
@@ -742,12 +750,13 @@ describe('CastOutSheet (MR-048)', () => {
         weaponChoices: [
           { key: 'longsword', namePt: 'Espada longa', eligible: true },
           { key: 'dagger', namePt: 'Adaga +1', eligible: false },
+          { key: 'mace', namePt: 'Maça', eligible: true },
         ],
       }),
       create(CastingTargetSchema, {
         characterId: 'brisa',
         name: 'Brisa',
-        weaponChoices: [{ key: 'mace', namePt: 'Maça', eligible: true }],
+        weaponChoices: [{ key: 'longsword', namePt: 'Espada longa', eligible: true }],
       }),
     ];
     const open = async () => {
@@ -755,6 +764,7 @@ describe('CastOutSheet (MR-048)', () => {
         api.options_ = create(GetCastOptionsResponseSchema, { spells: [magic], targets: armed });
       });
       await s.click('label.row', 'Arma Mágica');
+      await s.click('label.row', '2º nível');
       const status = () => s.el.querySelector('[foot] .missing');
       const button = () =>
         Array.from(s.el.querySelectorAll('button')).find((b) =>
@@ -767,6 +777,7 @@ describe('CastOutSheet (MR-048)', () => {
     it('asks which weapon of the chosen one, and waits for it', async () => {
       const s = await open();
       expect(plain(s.el.textContent)).not.toContain('Qual arma?');
+      expect(plain(s.status()?.textContent)).toBe('blockEscolha em quem a magia age.');
       await s.click('label.row', 'Toren');
       expect(plain(s.el.textContent)).toContain('Qual arma?');
       expect(plain(s.el.textContent)).toContain('Esta arma não pode receber a magia');
@@ -780,6 +791,47 @@ describe('CastOutSheet (MR-048)', () => {
       expect(s.off()).toBe(false);
       await s.click('label.row', 'Brisa');
       expect(plain(s.status()?.textContent)).toBe('blockEscolha a arma.');
+    });
+
+    it('says the bonus of the slot picked', async () => {
+      const s = await open();
+      await s.click('label.row', 'Toren');
+      await s.click('label.row', 'Espada longa');
+      expect(plain(s.status()?.textContent)).toContain('+1 no ataque e no dano');
+      await s.click('label.row', '4º nível');
+      expect(plain(s.status()?.textContent)).toContain('Espada longa de Toren: +2 no ataque');
+    });
+
+    it('takes another weapon and another key after the server refuses the first', async () => {
+      const s = await open();
+      s.api.failWith = new ConnectError('x', Code.FailedPrecondition, undefined, [
+        {
+          desc: EncounterBlockedSchema,
+          value: create(EncounterBlockedSchema, {
+            reason: EncounterBlockedReason.WEAPON_NOT_ELIGIBLE,
+          }),
+        },
+      ]);
+      const keys: string[] = [];
+      const cast = s.api.cast.bind(s.api);
+      vi.spyOn(s.api, 'cast').mockImplementation((req, key) => {
+        keys.push(key);
+        return cast(req, key);
+      });
+      await s.click('label.row', 'Toren');
+      await s.click('label.row', 'Espada longa');
+      s.button().click();
+      await s.settle();
+      const refusal = 'Esta arma não pode receber a magia. Nada foi gasto.';
+      expect(plain(s.el.querySelector('[role="alert"]')?.textContent)).toContain(refusal);
+      s.api.failWith = null;
+      await s.click('label.row', 'Maça');
+      expect(plain(s.el.textContent)).not.toContain(refusal);
+      s.button().click();
+      await s.settle();
+      expect(s.api.casts[0].req.weaponKey).toBe('mace');
+      expect(keys).toHaveLength(2);
+      expect(keys[1]).not.toBe(keys[0]);
     });
 
     it('sends the weapon with the cast', async () => {

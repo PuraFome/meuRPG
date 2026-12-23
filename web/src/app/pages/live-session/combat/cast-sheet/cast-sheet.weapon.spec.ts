@@ -2,11 +2,14 @@ import { create } from '@bufbuild/protobuf';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { Code, ConnectError } from '@connectrpc/connect';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import {
   CombatantKind,
   CombatantState,
+  EncounterBlockedReason,
+  EncounterBlockedSchema,
   SpellCastSchema,
   SpellTargetsSchema,
   TargetInReachSchema,
@@ -48,6 +51,13 @@ const reach = (id: string, label: string, choices = [sword, bow, magicDagger], t
 describe('CastSheet: the weapon of Magic Weapon', () => {
   const castSpell = vi.fn();
   const scrolled: string[] = [];
+  const scrollIntoView = Element.prototype.scrollIntoView;
+  const mounted: HTMLElement[] = [];
+
+  afterEach(() => {
+    Element.prototype.scrollIntoView = scrollIntoView;
+    mounted.splice(0).forEach((el) => el.remove());
+  });
 
   beforeEach(() => {
     castSpell.mockReset();
@@ -63,6 +73,7 @@ describe('CastSheet: the weapon of Magic Weapon', () => {
       master?: boolean;
       concentrating?: boolean;
       plain?: boolean;
+      preset?: string;
     } = {},
   ) {
     TestBed.resetTestingModule();
@@ -111,6 +122,7 @@ describe('CastSheet: the weapon of Magic Weapon', () => {
       preference: DicePreference.APP,
       state: { encounter: signal(encounter({ combatants: [caster, npc] })), apply: vi.fn() },
       master: over.master,
+      ...(over.preset ? { preset: { chosen: [over.preset], dealt: new Map() } } : {}),
     } as unknown as CastSheetData;
     TestBed.configureTestingModule({
       providers: [
@@ -131,6 +143,7 @@ describe('CastSheet: the weapon of Magic Weapon', () => {
     const fixture = TestBed.createComponent(CastSheet);
     const el = fixture.nativeElement as HTMLElement;
     document.body.appendChild(el);
+    mounted.push(el);
     const settle = async () => {
       for (let i = 0; i < 2; i++) {
         fixture.detectChanges();
@@ -256,6 +269,54 @@ describe('CastSheet: the weapon of Magic Weapon', () => {
     expect(flat(targets)).not.toContain('Não há ninguém ao alcance.');
     expect(targets.querySelectorAll('input')).toHaveLength(0);
     expect(s.el.querySelector('app-weapon-picker app-choice-cards')).toBeNull();
+  });
+
+  it('opens with the bearer tapped on the map chosen and "Qual arma?" there', async () => {
+    const s = await open({ preset: 't' });
+    expect(s.radio('app-cast-targets', 'Toren')!.checked).toBe(true);
+    expect(s.radio('app-weapon-picker', 'Espada longa')).toBeTruthy();
+    expect(s.line()).toContain('Escolha a arma.');
+  });
+
+  it('keeps the rows and their reasons while an NPC in reach may have a weapon', async () => {
+    const s = await open({
+      targets: [reach('r', 'Ragna', [magicDagger]), reach('b', 'Bartolo', [])],
+    });
+    const targets = s.el.querySelector('app-cast-targets')!;
+    expect(flat(targets)).not.toContain('Ninguém ao alcance tem uma arma');
+    expect(flat(targets)).toContain('Só o mestre escolhe a arma de um NPC');
+    expect(flat(targets)).toContain('Sem arma que possa receber a magia');
+  });
+
+  it('takes another weapon and another key after the server refuses the first', async () => {
+    castSpell.mockRejectedValueOnce(
+      new ConnectError('x', Code.FailedPrecondition, undefined, [
+        {
+          desc: EncounterBlockedSchema,
+          value: create(EncounterBlockedSchema, {
+            reason: EncounterBlockedReason.WEAPON_NOT_ELIGIBLE,
+          }),
+        },
+      ]),
+    );
+    castSpell.mockResolvedValue({
+      encounter: encounter(),
+      cast: create(SpellCastSchema, { spellKey: 'spell:magic-weapon', targets: [] }),
+      summoned: [],
+    });
+    const s = await open();
+    await s.bearer('Toren');
+    await s.arm('Espada longa');
+    s.button().click();
+    await s.settle();
+    const refusal = 'Esta arma não pode receber a magia. Nada foi gasto.';
+    expect(flat(s.el.querySelector('[role="alert"]'))).toContain(refusal);
+    await s.arm('Besta leve');
+    expect(flat(s.el)).not.toContain(refusal);
+    s.button().click();
+    await s.settle();
+    expect(castSpell.mock.calls[1][12]).toMatchObject({ weaponKey: 'light-crossbow' });
+    expect(castSpell.mock.calls[1][7]).not.toBe(castSpell.mock.calls[0][7]);
   });
 
   it('changes nothing for a spell that is not cast on a weapon', async () => {
