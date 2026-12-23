@@ -8,7 +8,7 @@ import { openSceneRPC, tableForScenes } from './scene-support';
 import { printRoute, tableForPrinting } from './print-support';
 import { movingTable, paintRPC, pickRadio, tapSquare } from './move-support';
 import { beginFogCombat, moveTo, sessionRoute, setCarriedLightRPC, tableForFog } from './fog-support';
-import { authStatePath, callRPC, newSignedInContext, openActionTab } from './support';
+import { authStatePath, callRPC, newSignedInContext, openActionTab, pensantus } from './support';
 import { movePensantus, pensantusFirst, trapRPC, treasureRPC } from './trap-support';
 import { cavePoints, clickSquare, dragSquares, editorRoute, mapToPaint } from './editor-support';
 import { factor, masterCampaign, setTableRulesRPC, wallSquares } from './table-rules-support';
@@ -1687,6 +1687,32 @@ for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as c
   });
 }
 
+// The two halves of the phone's map card (#1645): one height and one width in one row, "Mover" at the left; the same surface, border and
+// label colour; the label and the icon at least 8px inside the border. The boxes of the two are returned.
+async function expectEqualHalves(move: Locator, search: Locator) {
+  const [go, find] = [(await move.boundingBox())!, (await search.boundingBox())!];
+  expect(Math.abs(go.height - find.height), 'one height').toBeLessThanOrEqual(0.5);
+  expect(go.height, '"Mover" is at least 48 px high').toBeGreaterThanOrEqual(48);
+  expect(Math.abs(go.width - find.width), 'two equal halves').toBeLessThanOrEqual(1);
+  expect(Math.abs(go.y - find.y), 'one row').toBeLessThanOrEqual(1);
+  expect(go.x + go.width, '"Mover" is at the left').toBeLessThan(find.x);
+  const look = (button: Locator) =>
+    button.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return { surface: style.backgroundColor, border: style.borderTopColor, width: style.borderTopWidth, label: style.color };
+    });
+  expect(await look(search), 'the two halves look the same').toEqual(await look(move));
+  for (const [button, label] of [[move, '.pm__label'], [search, '.mdc-button__label']] as const) {
+    const box = (await button.boundingBox())!;
+    for (const part of [button.locator(label), button.locator('mat-icon')]) {
+      const inner = (await part.boundingBox())!;
+      const free = Math.min(inner.x - box.x, inner.y - box.y, box.x + box.width - (inner.x + inner.width), box.y + box.height - (inner.y + inner.height));
+      expect(free, `${label} and the icon are 8px inside the border`).toBeGreaterThanOrEqual(8);
+    }
+  }
+  return [go, find] as const;
+}
+
 // MR-012, RN-10 (#1645): the player's map card on a phone with no scene open: the line that says who moves, "Mover Pensantus" and
 // "Procurar armadilhas" in two equal halves of one row, the light under them, the sheet and the notices of 8 s. E2E_SHOTS_DIR, when set,
 // also saves the screenshots (feat-options-support.ts).
@@ -1733,17 +1759,10 @@ async function scanPhoneMapCardScreens(browser: Browser, colorScheme: 'light' | 
     await expect(card.getByText('Use “Mover Pensantus”. Os outros ficam com o mestre.')).toBeVisible();
     await judge('mover', 'O cartão do mapa com "Mover Pensantus"');
 
-    // Two equal halves of 48 px, side by side; the search keeps its place and size with the other absent; no label spills out.
-    const [go, find] = await Promise.all([move.boundingBox(), search.boundingBox()]);
-    expect(Math.round(go!.height), '"Mover" is 48 px high').toBe(48);
-    expect(Math.round(find!.height), '"Procurar armadilhas" is 48 px high').toBe(48);
-    expect(Math.abs(go!.width - find!.width), 'two equal halves').toBeLessThanOrEqual(1);
-    expect(Math.abs(go!.y - find!.y), 'one row').toBeLessThanOrEqual(1);
-    expect(go!.x + go!.width, '"Mover" is at the left').toBeLessThan(find!.x);
-    expect(Math.abs(find!.x - alone.x) + Math.abs(find!.width - alone.width), 'the search keeps its half').toBeLessThanOrEqual(2);
-    for (const button of [move, search]) {
-      expect(await button.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight), 'the label is inside').toBe(true);
-    }
+    // Two equal halves of 48 px, side by side and alike; the search keeps its place and size with the other absent.
+    const [go, find] = await expectEqualHalves(move, search);
+    expect(Math.round(go.height), '"Mover" is 48 px high').toBe(48);
+    expect(Math.abs(find.x - alone.x) + Math.abs(find.width - alone.width), 'the search keeps its half').toBeLessThanOrEqual(2);
 
     await move.click();
     await expect(p.getByRole('dialog', { name: 'Mover Pensantus' })).toBeVisible();
@@ -1765,3 +1784,35 @@ for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as c
     await scanPhoneMapCardScreens(browser, colorScheme);
   });
 }
+
+test('o cartão do mapa do jogador mantém as duas metades iguais com um nome longo, a 320 e a 390', { tag: ['@a11y', '@MR-012', '@RN-10'] }, async ({ browser }) => {
+  test.setTimeout(180_000);
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), viewport: sizeOf(390) });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), viewport: sizeOf(390) });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const name = 'Brisa da Montanha Azul';
+  let campaignId = '';
+  try {
+    await Promise.all([m.goto('/'), p.goto('/')]);
+    const table = await tableForScenes(m, p, `Acessibilidade cartão do mapa, nome longo ${Date.now()}`, false, {}, { ...pensantus, name });
+    campaignId = table.campaignId;
+    await setGridRPC(m, campaignId, table.mapId, 24);
+    const res = await callRPC(m, 'meurpg.maps.v1.MapService/SetMapPlayersMove', { campaignId, mapId: table.mapId, enabled: true });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    await p.goto(`/campaigns/${campaignId}/session`);
+    const card = p.getByRole('region', { name: /^Mapa ·/ });
+    const move = card.getByRole('button', { name: `Mover ${name}`, exact: true });
+    const search = card.getByRole('button', { name: 'Procurar armadilhas' });
+    for (const width of [320, 390]) {
+      await p.setViewportSize(sizeOf(width));
+      await expect(move).toBeVisible();
+      await expectEqualHalves(move, search);
+      expect(await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `rolagem lateral a ${width}px`).toBeLessThanOrEqual(0);
+    }
+  } finally {
+    await endOpenSessionRPC(m, campaignId);
+    await master.close();
+    await player.close();
+  }
+});
