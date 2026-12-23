@@ -22,6 +22,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -644,7 +645,7 @@ func publicCombatant(c playdb.Combatant, v combatViewer, controls bool) *playv1.
 		DeathFailures:      c.DeathFailures,
 		Conditions:         c.Conditions,
 		ConcentrationSpell: conv.OrZero(c.ConcentrationSpell),
-		Side:               sideProto(c.Side),
+		Side:               words.SideProto(c.Side),
 		Size:               sizeProto(c.Size),
 		CoverMark:          coverDegreeProto(markKeyOf(c)),
 	}

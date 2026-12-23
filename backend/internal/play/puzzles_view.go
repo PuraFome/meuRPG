@@ -14,6 +14,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/puzzle"
 )
 
@@ -445,7 +446,7 @@ func masterRunProto(d puzzleDef, run *playdb.PuzzleRun, names runNames, shown bo
 		out.Run = players
 	}
 	if run.SolvedAt != nil {
-		out.Outcome = outcomeOf(conv.OrZero(run.SolveOutcome))
+		out.Outcome = words.OutcomeOf(conv.OrZero(run.SolveOutcome))
 	}
 	if len(run.LastMove) > 0 {
 		if out.LastMove, err = lastMoveOf(*run); err != nil {

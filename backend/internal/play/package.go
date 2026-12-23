@@ -16,6 +16,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/campaignpackage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -245,14 +246,14 @@ func (p *packagePart) stageOnSolve(in *campaignpackage.Import, name string, on *
 			return "", nil, invalid
 		}
 		if message == "" {
-			return solveNotify, nil, 0
+			return words.SolveNotify, nil, 0
 		}
-		return solveNotify, out, 0
+		return words.SolveNotify, out, 0
 	}
 	if reason := stageSolveTarget(in, name, on, out); reason != 0 {
 		return "", nil, reason
 	}
-	return solveActionName(action), out, 0
+	return words.SolveActionName(action), out, 0
 }
 
 // stageSolveTarget checks the target of an action that has one and writes it, with

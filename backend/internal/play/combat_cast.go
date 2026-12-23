@@ -21,6 +21,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
 	"github.com/PuraFome/meuRPG/backend/internal/play/spellarea"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -423,7 +424,7 @@ func (f *castFlow) checkEnabled(ctx context.Context) error {
 
 // behindEconomy is what the options' one reason hides: the bonus action spell limit (warned too) and a spent grant.
 func (f *castFlow) behindEconomy(ctx context.Context) error {
-	if combat.SpellLimited(combat.TurnState{SpellCast: f.caster.SpellCast, BonusSpellCast: f.caster.BonusSpellCast}, economyWordOf(f.cast.economy), int(f.cast.level)) {
+	if combat.SpellLimited(combat.TurnState{SpellCast: f.caster.SpellCast, BonusSpellCast: f.caster.BonusSpellCast}, words.EconomyWordOf(f.cast.economy), int(f.cast.level)) {
 		f.c.warn.Note(rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_BONUS_ACTION_SPELL_LIMIT, Breaker: f.caster.ID})
 	}
 	if g := f.cast.grant; f.req.GetSlot() == nil {

@@ -21,6 +21,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/sessiontell"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 )
 
 // What the players do with a puzzle: see which are shown, read one, and move.
@@ -208,13 +209,13 @@ func (s *Service) replayRevealAfter(campaignID, userID string, res *moveResult) 
 	}
 	outcome, on := conv.OrZero(res.run.SolveOutcome), res.d.onSolve
 	switch {
-	case on.GetAction() == playv1.PuzzleSolveAction_PUZZLE_SOLVE_ACTION_OPEN_DOOR && outcome == outcomeName(playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_DOOR_OPENED):
+	case on.GetAction() == playv1.PuzzleSolveAction_PUZZLE_SOLVE_ACTION_OPEN_DOOR && outcome == words.OutcomeName(playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_DOOR_OPENED):
 		res.doorMap = on.GetDoor().GetMapId() // the door the first call opened: tell its watchers again
-	case on.GetAction() == playv1.PuzzleSolveAction_PUZZLE_SOLVE_ACTION_REVEAL_POINT && outcome == outcomeName(playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_POINT_REVEALED):
+	case on.GetAction() == playv1.PuzzleSolveAction_PUZZLE_SOLVE_ACTION_REVEAL_POINT && outcome == words.OutcomeName(playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_POINT_REVEALED):
 		res.after = append(res.after, func(ctx context.Context) {
 			s.puzzles.maps.PuzzleRevealedAgain(ctx, campaignID, on.GetPoint().GetMapId(), on.GetPoint().GetPointId())
 		})
-	case on.GetAction() == playv1.PuzzleSolveAction_PUZZLE_SOLVE_ACTION_REVEAL_CLUE && outcome == outcomeName(playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_CLUE_REVEALED):
+	case on.GetAction() == playv1.PuzzleSolveAction_PUZZLE_SOLVE_ACTION_REVEAL_CLUE && outcome == words.OutcomeName(playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_CLUE_REVEALED):
 		res.after = append(res.after, func(ctx context.Context) {
 			s.puzzles.maps.PuzzleClueGivenAgain(ctx, campaignID, on.GetClue().GetClueId(), userID)
 		})
@@ -489,7 +490,7 @@ func (s *Service) savePuzzleMove(ctx context.Context, tx pgx.Tx, q *playdb.Queri
 		if err != nil {
 			return nil, err
 		}
-		name := outcomeName(outcome)
+		name := words.OutcomeName(outcome)
 		p.SolvedAt, p.SolvedByCharacterID, p.SolveOutcome = &now, &who.ID, &name
 		if line != "" {
 			p.SolveMessage = &line
@@ -656,7 +657,7 @@ func (s *Service) runSolveAction(ctx context.Context, tx pgx.Tx, m authz.Members
 	return playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_NOTIFIED, "", nil
 }
 
-// solveOpenDoor opens the door the puzzle points to.
+// words.SolveOpenDoor opens the door the puzzle points to.
 func (s *Service) solveOpenDoor(ctx context.Context, tx pgx.Tx, m authz.Membership, t *playv1.PuzzleDoorTarget, res *moveResult) (playv1.PuzzleSolveOutcome, string, error) {
 	maps := s.puzzles.maps
 	if maps == nil {
@@ -675,7 +676,7 @@ func (s *Service) solveOpenDoor(ctx context.Context, tx pgx.Tx, m authz.Membersh
 	return playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_DOOR_OPENED, "", nil
 }
 
-// solveRevealPoint reveals the hidden point the puzzle points to, and returns its name.
+// words.SolveRevealPoint reveals the hidden point the puzzle points to, and returns its name.
 func (s *Service) solveRevealPoint(ctx context.Context, tx pgx.Tx, m authz.Membership, t *playv1.PuzzlePointTarget, res *moveResult) (playv1.PuzzleSolveOutcome, string, error) {
 	maps := s.puzzles.maps
 	if maps == nil {
@@ -698,7 +699,7 @@ func (s *Service) solveRevealPoint(ctx context.Context, tx pgx.Tx, m authz.Membe
 	return playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_POINT_REVEALED, name, nil
 }
 
-// solveRevealClue gives the clue the puzzle points to, to the solver only.
+// words.SolveRevealClue gives the clue the puzzle points to, to the solver only.
 func (s *Service) solveRevealClue(ctx context.Context, tx pgx.Tx, m authz.Membership, t *playv1.PuzzleClueTarget, who link.Character, now time.Time, res *moveResult) (playv1.PuzzleSolveOutcome, string, error) {
 	maps := s.puzzles.maps
 	if maps == nil || who.PlayerUserID == "" {

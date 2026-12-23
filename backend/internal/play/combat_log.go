@@ -1078,6 +1078,9 @@ func (e *logEntry) landRolled(ev actionEvent) {
 		hits = []damageHit{{Pending: ev.Pending, Target: ev.Target, Amount: ev.Amount, Applied: ev.Applied, After: ev.After, ConcentrationDC: ev.ConcentrationDC}}
 	}
 	for _, h := range hits {
+		if ev.Second != nil && h.Pending == ev.Second.Pending {
+			continue // the second creature's damage is not the hit's
+		}
 		status := playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_ROLLED
 		if h.Applied {
 			status = playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_APPLIED

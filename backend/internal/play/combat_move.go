@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -107,12 +108,6 @@ var (
 	coverToGrid = map[string]grid.Cover{
 		"none": grid.CoverNone, "half": grid.CoverHalf, "three_quarters": grid.CoverThreeQuarters, "total": grid.CoverTotal,
 	}
-)
-
-// The two sides of a combat (combatants_side_valid).
-const (
-	sidePartyKey = "party"
-	sideEnemyKey = "enemy"
 )
 
 // sizeKey is the size a link.Character carries, as the table stores it: a name
@@ -1319,17 +1314,6 @@ func readMasterTargetCall(ctx context.Context, campaignID, rawKey, encounterID, 
 	return masterTargetCall{m: m, key: key, encID: encID, combID: combID}, nil
 }
 
-// sideKeyOf is the side as the table stores it, and false for UNSPECIFIED (not a side).
-func sideKeyOf(side playv1.CombatantSide) (string, bool) {
-	switch side {
-	case playv1.CombatantSide_COMBATANT_SIDE_PARTY:
-		return sidePartyKey, true
-	case playv1.CombatantSide_COMBATANT_SIDE_ENEMY:
-		return sideEnemyKey, true
-	}
-	return "", false
-}
-
 // SetCombatantSide implements playv1connect.CombatServiceHandler.
 func (s *Service) SetCombatantSide(
 	ctx context.Context,
@@ -1339,7 +1323,7 @@ func (s *Service) SetCombatantSide(
 	if err != nil {
 		return nil, err
 	}
-	side, ok := sideKeyOf(req.Msg.GetSide())
+	side, ok := words.SideKeyOf(req.Msg.GetSide())
 	if !ok {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("side must be PARTY or ENEMY"))
 	}
@@ -1406,7 +1390,7 @@ func (s *Service) SetCombatantCover(
 	if err != nil {
 		return nil, err
 	}
-	mark, ok := coverMarkKey(req.Msg.GetCover())
+	mark, ok := words.CoverMarkKey(req.Msg.GetCover())
 	if !ok {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("cover must be NONE, HALF, THREE_QUARTERS or TOTAL"))
 	}
@@ -1443,37 +1427,13 @@ func (s *Service) coverIn(ctx context.Context, c *combatTx, call masterTargetCal
 	return actionEvent{Round: c.enc.Round, Secret: target.Hidden, Actor: target.ID, CoverMark: mark, CoverMarkBefore: target.CoverMark}, nil
 }
 
-// coverMarkKey is a cover as the table stores the master's mark, and false for
-// UNSPECIFIED (not a cover).
-func coverMarkKey(c playv1.CoverDegree) (string, bool) {
-	switch c {
-	case playv1.CoverDegree_COVER_DEGREE_NONE:
-		return "none", true
-	case playv1.CoverDegree_COVER_DEGREE_HALF:
-		return "half", true
-	case playv1.CoverDegree_COVER_DEGREE_THREE_QUARTERS:
-		return "three_quarters", true
-	case playv1.CoverDegree_COVER_DEGREE_TOTAL:
-		return "total", true
-	}
-	return "", false
-}
-
-// sideProto is a combatant's side as the API says it.
-func sideProto(side string) playv1.CombatantSide {
-	if side == sidePartyKey {
-		return playv1.CombatantSide_COMBATANT_SIDE_PARTY
-	}
-	return playv1.CombatantSide_COMBATANT_SIDE_ENEMY
-}
-
 // sideOfKind is the side a combatant joins on: the players' characters are the
 // party, the NPCs the enemy (the master marks one "Aliado" later).
 func sideOfKind(kind string) string {
 	if kind == kindPlayer {
-		return sidePartyKey
+		return words.SidePartyKey
 	}
-	return sideEnemyKey
+	return words.SideEnemyKey
 }
 
 // sizeProto is a combatant's size as the API says it.

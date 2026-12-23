@@ -606,7 +606,11 @@ func (s *Service) takeBackCompanions(ctx context.Context, c *combatTx, run *undo
 	}
 	switch last.Kind {
 	case eventDamageRolled, eventDamageApplied:
-		if err := s.takeBackEndedConcentration(ctx, c, run, recent, last, ev.Pending); err != nil {
+		groups := []string{ev.Pending}
+		if ev.Second != nil { // a concentration its damage ended is filed under its own pending damage
+			groups = append(groups, ev.Second.Pending)
+		}
+		if err := s.takeBackEndedConcentration(ctx, c, run, recent, last, groups...); err != nil {
 			return err
 		}
 		if err := s.takeBackDrain(ctx, c, run, recent, last, ev.Pending); err != nil {
@@ -629,13 +633,19 @@ func (s *Service) takeBackCompanions(ctx context.Context, c *combatTx, run *undo
 // takeBackEndedConcentration takes back the concentration the change ended (at 0 hit
 // points), written just before the change's own event and grouped by group (the pending damage,
 // or the combatant whose hit points the master adjusted).
-func (s *Service) takeBackEndedConcentration(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, group string) error {
+func (s *Service) takeBackEndedConcentration(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, groups ...string) error {
 	at := slices.IndexFunc(recent, func(e playdb.ListRecentSessionEventsRow) bool { return e.ID == last.ID })
 	for _, older := range recent[at+1:] {
 		if older.Kind == eventReadiedLost { // the readied actions the change ended are written after it (settleChange)
 			continue
 		}
-		pe, ok := concentrationEndOf(older, group)
+		var pe actionEvent
+		var ok bool
+		for _, group := range groups {
+			if pe, ok = concentrationEndOf(older, group); ok {
+				break
+			}
+		}
 		if !ok {
 			break
 		}

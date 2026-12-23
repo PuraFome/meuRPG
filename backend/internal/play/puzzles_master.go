@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/puzzle"
 )
 
@@ -90,7 +91,7 @@ func columnsOf(d puzzleDef) (puzzleColumns, error) {
 		return puzzleColumns{}, fmt.Errorf("encode the hints: %w", err)
 	}
 	c := puzzleColumns{config: toJSON(d.config), solution: toJSON(d.solution), start: toJSON(d.start), hints: hints}
-	if d.row.SolveAction != solveNotify || d.onSolve.GetMessage() != "" {
+	if d.row.SolveAction != words.SolveNotify || d.onSolve.GetMessage() != "" {
 		c.target = toJSON(d.onSolve)
 	}
 	parts := make([]storedPart, len(d.parts))

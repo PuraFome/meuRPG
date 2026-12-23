@@ -372,6 +372,7 @@ var playSubpackages = map[string][]string{
 	"consumable":    {},          // the dice, the healing, the resistance and the payload of the use of a consumable
 	"deathsave":     {},          // the outcomes of a death saving throw and what a d20 does to it
 	"damagesteps":   {},          // what a damage lands as after the target's modifiers, the stored steps and their text
+	"seconddmg":   {},    // the second creature of a weapon cantrip: who may be picked, the dice and their roll
 	"spellarea":     {"zonedef"}, // how a spell's area is laid on a grid: its placement, origin, shape and size
 	"encounterview": {},          // the answer of the encounter builder: the creatures measured against the party
 	"effecttext":    {},          // the words of an effect: the title, the whole length and the time left of its card, and the note on a hit's part
@@ -393,6 +394,7 @@ var playSubpackages = map[string][]string{
 	"sight":         {},          // whether a creature sees another now, over its senses, its conditions and the subject's, and the map's answer
 	"statblock":     {"reach"},   // the actions of a stat block over plain values: the one a sheet attack was made from, its texts and who it lists
 	"settling":      {},          // what a change made outside a combat's write read before its transaction, against what the transaction found
+	"words":         {},          // the words the rows keep for some API enums, read both ways
 	"zonedef":       {"wall"},    // the catalog of the spell zones: what each does and the form a zone row stores
 	"spellreason":   {},          // the sentence of a disabled spell of a turn's options, with the spell's name
 	"rulewarn":      {},          // the master's warning over plain values: the rules a call breaks, the ones confirmed and what the event keeps

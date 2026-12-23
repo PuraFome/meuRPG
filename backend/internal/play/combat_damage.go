@@ -20,6 +20,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seconddmg"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
@@ -140,6 +141,8 @@ type damageFlow struct {
 	total       int
 	faces       []int32
 	rolledTotal int32
+	// second is the second damage of a weapon cantrip, when one was picked (combat_second_creature.go).
+	second *seconddmg.Roll
 }
 
 func newDamageFlow(s *Service, c *combatTx, m authz.Membership, req *playv1.RollDamageRequest, call damageCall, out *damageOut) *damageFlow {
@@ -192,6 +195,9 @@ func (f *damageFlow) landAll(ctx context.Context) error {
 			return err
 		}
 	}
+	if err := f.landSecond(ctx); err != nil {
+		return err
+	}
 	return f.s.useHitEffects(ctx, f.c, hitUse{m: f.m, cs: f.cs, attacker: f.attacker, target: f.target}, f.pr, &f.out.made)
 }
 
@@ -214,6 +220,9 @@ func (f *damageFlow) prepare(ctx context.Context) error {
 		return err
 	}
 	if err := f.openGroup(ctx); err != nil {
+		return err
+	}
+	if err := f.chooseSecond(ctx); err != nil {
 		return err
 	}
 	// The damage: the dice (doubled on a critical hit under the SRD's rule, as the pending damage kept them),
@@ -328,7 +337,7 @@ func (f *damageFlow) rollDice(ctx context.Context) error {
 		f.roll = replayedRoll(f.expr, f.c.replay.rolled)
 		f.counted = f.c.replay.rolled.Counted
 	}
-	return nil
+	return f.rollSecond()
 }
 
 // rollParts rolls the parts of a hit with parts (the weapon and its extras), each of them.
@@ -374,7 +383,7 @@ func (f *damageFlow) rollPlainDamage(ctx context.Context) error {
 // hold holds the roll for the reactions that can change the damage (Uncanny Dodge, Deflect Missiles,
 // Cutting Words): it waits for the windows, and lands when they are answered (PM-04). It says whether it did.
 func (f *damageFlow) hold(ctx context.Context) (bool, error) {
-	held, ok, err := f.s.holdDamage(ctx, f.c, f.m, f.req, f.cs, f.p, f.attacker, f.target, f.roll, f.counted, f.pr)
+	held, ok, err := f.s.holdDamage(ctx, f.c, f.m, f.req, f.cs, f.p, f.attacker, f.target, f.roll, f.counted, f.pr, f.second)
 	if err != nil || !ok {
 		return false, err
 	}
@@ -439,7 +448,7 @@ func (f *damageFlow) land(ctx context.Context, g playdb.PendingDamage) error {
 	// A hidden creature in the one roll of a cast that settles several makes the roll the master's alone,
 	// unless the cast lists its targets for each viewer: an area's line leaves out the hidden ones itself
 	// (spellView).
-	f.out.made.Secret = f.out.made.Secret || (tgt.Hidden && f.p.CastID == nil)
+	f.out.made.Secret = f.out.made.Secret || (tgt.Hidden && g.CastID == nil)
 	amount, shown, own, err := f.amounts(ctx, g, tgt)
 	if err != nil {
 		return err
@@ -466,7 +475,7 @@ func (f *damageFlow) land(ctx context.Context, g playdb.PendingDamage) error {
 			return err
 		}
 	}
-	if f.p.CastID != nil || f.p.Healing {
+	if f.p.CastID != nil || f.p.Healing || f.second != nil {
 		f.out.made.Settled = append(f.out.made.Settled, hit)
 	}
 	return nil
@@ -624,7 +633,7 @@ func (f *damageFlow) keepRoll(ctx context.Context, g playdb.PendingDamage, tgt p
 	if f.pr != nil && g.ID == f.p.ID && rewritesParts(f.p.Parts, f.pr.parts) {
 		f.out.made.PartsBefore = f.p.Parts // the roll rewrote the list: its undo puts this one back
 	}
-	if f.p.CastID == nil || !hit.Applied || g.Healing {
+	if g.CastID == nil || !hit.Applied || g.Healing {
 		return nil
 	}
 	// A spell asks one concentration save of a target, not one per damage type.

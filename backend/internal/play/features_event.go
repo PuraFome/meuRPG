@@ -5,8 +5,8 @@ import (
 	"fmt"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
-	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 )
 
 // featureUseEvent is what a feature_used event keeps of the use: IDs, keys and numbers, and the words of the economy and of the
@@ -37,42 +37,6 @@ type featureUseEvent struct {
 	ResourceMax int32 `json:"resource_max,omitempty"`
 	// Overridden says the master used the feature although the turn's economy was spent ("Usar mesmo assim").
 	Overridden bool `json:"overridden,omitempty"`
-}
-
-// The words of featureUseEvent.Economy.
-const (
-	economyWordAction = "action"
-	economyWordBonus  = "bonus_action"
-	economyWordReact  = "reaction"
-	economyWordNone   = "none"
-)
-
-// economyWordOf is the word the event keeps for the economy a feature spends: the free and the movement cost none.
-func economyWordOf(e rulesv1.ActionEconomy) string {
-	switch e {
-	case rulesv1.ActionEconomy_ACTION_ECONOMY_BONUS_ACTION:
-		return economyWordBonus
-	case rulesv1.ActionEconomy_ACTION_ECONOMY_REACTION:
-		return economyWordReact
-	case rulesv1.ActionEconomy_ACTION_ECONOMY_FREE, rulesv1.ActionEconomy_ACTION_ECONOMY_MOVEMENT:
-		return economyWordNone
-	}
-	return economyWordAction
-}
-
-// economyOfWord is the line's economy of the word the event keeps, UNSPECIFIED for an event that kept none.
-func economyOfWord(w string) playv1.FeatureEconomy {
-	switch w {
-	case economyWordAction:
-		return playv1.FeatureEconomy_FEATURE_ECONOMY_ACTION
-	case economyWordBonus:
-		return playv1.FeatureEconomy_FEATURE_ECONOMY_BONUS_ACTION
-	case economyWordReact:
-		return playv1.FeatureEconomy_FEATURE_ECONOMY_REACTION
-	case economyWordNone:
-		return playv1.FeatureEconomy_FEATURE_ECONOMY_NONE
-	}
-	return playv1.FeatureEconomy_FEATURE_ECONOMY_UNSPECIFIED
 }
 
 // featureTargetUse is what one target got.
@@ -148,7 +112,7 @@ func (e *logEntry) fillFeatureUsed(c *logViewing, out *playv1.CombatLogEntry) bo
 	}
 	if c.v.master || c.v.owns(c.actor) {
 		used.Healed, used.TempHp = f.Healed, f.TempHP
-		used.Economy, used.ResourceNamePt, used.ResourceLeft, used.ResourceMax = economyOfWord(f.Economy), f.ResourceName, f.ResourceLeft, f.ResourceMax
+		used.Economy, used.ResourceNamePt, used.ResourceLeft, used.ResourceMax = words.EconomyOfWord(f.Economy), f.ResourceName, f.ResourceLeft, f.ResourceMax
 		used.Overridden = f.Overridden
 	}
 	out.FeatureUsed = used

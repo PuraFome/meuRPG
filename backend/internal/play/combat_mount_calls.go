@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -51,7 +52,7 @@ func willingMount(v combatViewer, mount playdb.Combatant) bool {
 	case v.master:
 		return true
 	}
-	return v.owns(mount) || (mount.MountKind != mountKindNone && mount.Side == sidePartyKey)
+	return v.owns(mount) || (mount.MountKind != mountKindNone && mount.Side == words.SidePartyKey)
 }
 
 // mountVerdict says why the rider cannot get on the mount now, or nil. standing is the surface the rider stands on. The order is the

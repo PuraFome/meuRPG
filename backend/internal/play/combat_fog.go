@@ -678,6 +678,9 @@ func (ev actionEvent) combatantIDs() []string {
 		}
 	}
 	for _, h := range ev.Settled {
+		if ev.Second != nil && h.Pending == ev.Second.Pending {
+			continue // a reader who does not see it reads the line without it
+		}
 		add(h.Target)
 	}
 	if re := ev.Reaction; re != nil {

@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seconddmg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
@@ -444,6 +445,8 @@ type actionEvent struct {
 	Hits       []castHit   `json:"hits,omitempty"`
 	CoverUsers []string    `json:"cover_users,omitempty"` // the players the hits' CoverSeenMask counts, bit by bit
 	Settled    []damageHit `json:"settled,omitempty"`
+	// Second is the second creature of a weapon cantrip's damage roll; its hit is among Settled.
+	Second *seconddmg.Roll `json:"second,omitempty"`
 	// Placed says the server worked out who an area spell hit, from the point or the
 	// direction the caster chose (AreaCol and AreaRow, Dx and Dy): the line of the
 	// cast is the players', with the hits on the hidden left out, instead of being

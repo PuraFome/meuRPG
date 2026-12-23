@@ -73,6 +73,10 @@ func (s *Service) takeOutOfGroup(ctx context.Context, c *combatTx, run *undoRun,
 // reroll rule stays the undo's: it is the roll's, and a new roll spends its own.
 func onlyWhatComesOut(ev actionEvent, removed partRecord) actionEvent {
 	ev.Slot, ev.ManeuverSpent = nil, nil
+	if two := ev.Second; two != nil { // the second creature's damage is no part of the hit's: it stands
+		ev.Second = nil
+		ev.Settled = slices.DeleteFunc(slices.Clone(ev.Settled), func(h damageHit) bool { return h.Pending == two.Pending })
+	}
 	if ev.FeatureBefore == nil {
 		return ev
 	}

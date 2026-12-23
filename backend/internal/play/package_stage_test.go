@@ -7,6 +7,7 @@ import (
 	pkgv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/campaignpackage/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/campaignpackage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 )
 
 // Characterization of the staging of a puzzle's "Ao resolver", "Ao errar" and
@@ -92,19 +93,19 @@ func TestPackageStage_OnSolveAccepted(t *testing.T) {
 	p := &packagePart{}
 
 	in := newStageImport()
-	if action, out, reason := p.stageOnSolve(in, "Enigma", nil); action != solveNotify || out != nil || reason != 0 {
+	if action, out, reason := p.stageOnSolve(in, "Enigma", nil); action != words.SolveNotify || out != nil || reason != 0 {
 		t.Errorf("nothing = %q, %v, %v; want notify with no payload", action, out, reason)
 	}
-	if action, out, reason := p.stageOnSolve(in, "Enigma", &playv1.PuzzleOnSolve{Message: "  A porta cede.  "}); action != solveNotify || out.GetMessage() != "A porta cede." || out.GetAction() != playv1.PuzzleSolveAction_PUZZLE_SOLVE_ACTION_NOTIFY || reason != 0 {
+	if action, out, reason := p.stageOnSolve(in, "Enigma", &playv1.PuzzleOnSolve{Message: "  A porta cede.  "}); action != words.SolveNotify || out.GetMessage() != "A porta cede." || out.GetAction() != playv1.PuzzleSolveAction_PUZZLE_SOLVE_ACTION_NOTIFY || reason != 0 {
 		t.Errorf("a message = %q, %v, %v; want notify with the trimmed message", action, out, reason)
 	}
 
 	action, out, reason := p.stageOnSolve(in, "Enigma", solveDoor(idMapA, 1, 2))
-	if action != solveOpenDoor || reason != 0 || out.GetDoor().GetMapId() != newID(t, in, "map", idMapA) || out.GetDoor().GetCol() != 1 || out.GetDoor().GetRow() != 2 {
+	if action != words.SolveOpenDoor || reason != 0 || out.GetDoor().GetMapId() != newID(t, in, "map", idMapA) || out.GetDoor().GetCol() != 1 || out.GetDoor().GetRow() != 2 {
 		t.Errorf("a door = %q, %v, %v; want open_door on the new map id", action, out, reason)
 	}
 	action, out, reason = p.stageOnSolve(in, "Enigma", solvePoint(idMapA, idPointA))
-	if action != solveRevealPoint || reason != 0 || out.GetPoint().GetMapId() != newID(t, in, "map", idMapA) || out.GetPoint().GetPointId() != newID(t, in, "point", idPointA) {
+	if action != words.SolveRevealPoint || reason != 0 || out.GetPoint().GetMapId() != newID(t, in, "map", idMapA) || out.GetPoint().GetPointId() != newID(t, in, "point", idPointA) {
 		t.Errorf("a point = %q, %v, %v; want reveal_point on the new ids", action, out, reason)
 	}
 	clue := &playv1.PuzzleOnSolve{
@@ -112,7 +113,7 @@ func TestPackageStage_OnSolveAccepted(t *testing.T) {
 		Target: &playv1.PuzzleOnSolve_Clue{Clue: &playv1.PuzzleClueTarget{ClueId: idClueA}},
 	}
 	action, out, reason = p.stageOnSolve(in, "Enigma", clue)
-	if action != solveRevealClue || reason != 0 || out.GetClue().GetClueId() != newID(t, in, "clue", idClueA) || out.GetMessage() != "x" {
+	if action != words.SolveRevealClue || reason != 0 || out.GetClue().GetClueId() != newID(t, in, "clue", idClueA) || out.GetMessage() != "x" {
 		t.Errorf("a clue = %q, %v, %v; want reveal_clue on the new id, with its message", action, out, reason)
 	}
 }

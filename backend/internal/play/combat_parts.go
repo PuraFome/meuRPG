@@ -1438,6 +1438,7 @@ func (s *Service) pendingView(ctx context.Context, campaignID string, p playdb.P
 	if p.Status == pendingAwaitingRoll && slices.ContainsFunc(out.Parts, func(d *playv1.DamagePart) bool { return d.GetNeedsSlot() }) {
 		s.addSlotOptions(ctx, campaignID, out, p, cs)
 	}
+	s.addSecondCreatures(ctx, campaignID, out, p, cs)
 	return out
 }
 

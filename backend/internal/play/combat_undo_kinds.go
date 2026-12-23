@@ -388,6 +388,11 @@ func (u *undoer) damageRolled(ctx context.Context, ev actionEvent) error {
 			return err
 		}
 	}
+	if ev.Second != nil { // the second creature's damage was opened by this roll
+		if err := u.c.q.DeletePendingDamage(ctx, ev.Second.Pending); err != nil {
+			return fmt.Errorf("take the second creature's damage away: %w", err)
+		}
+	}
 	if err := u.partsOfferedBack(ctx, ev); err != nil {
 		return err
 	}
