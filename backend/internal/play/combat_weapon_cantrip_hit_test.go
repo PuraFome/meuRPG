@@ -254,6 +254,7 @@ func TestAWeaponCantripTakesTheAction(t *testing.T) {
 func TestAWeaponCantripRefusals(t *testing.T) {
 	t.Parallel()
 	a, e := weaponDuel(t, swordMage("equipment:dagger"), 1)
+	a.mustAddEffect(t, e, "spell:haste", []string{"Toren"}, a.rounds(t, 3, "Toren")) // with an extra action to refuse
 	_, err := a.attack(t, a.caio, e, "Toren", emberDagger, "Goblin", func(r *playv1.RollAttackRequest) { d20(15)(r); useExtra(r) })
 	wantBlockedBy(t, "the extra action", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_EXTRA_ACTION_UNAVAILABLE)
 	e = a.passTo(t, e, "Goblin")
