@@ -309,14 +309,19 @@ func (s *Service) useReadiedAttack(ctx context.Context, m authz.Membership, in a
 	if err != nil {
 		return nil, err
 	}
+	roll := res.Msg.GetRoll()
+	held := roll.GetHeldForReaction() // by a Cutting Words or a Protection: nothing rolled, and it is used once it does
+	if held {
+		roll = nil
+	}
 	return connect.NewResponse(&playv1.AnswerReactionResponse{
 		Encounter: res.Msg.GetEncounter(),
 		Result: &playv1.ReactionResult{
 			Kind: playv1.ReactionKind_REACTION_KIND_READIED, ByMaster: m.Role == authz.RoleMaster,
-			Used: !res.Msg.GetRoll().GetHeldForReaction(), // a roll held by a Cutting Words or a Protection is used once it rolls
+			Used: !held,
 		},
 		HeldRollOffer: res.Msg.GetHeldRollOffer(),
-		AttackRoll:    res.Msg.GetRoll(), PendingDamage: res.Msg.GetPendingDamage(), // what RollAttack shows this caller
+		AttackRoll:    roll, PendingDamage: res.Msg.GetPendingDamage(), // what RollAttack shows this caller
 	}), nil
 }
 
