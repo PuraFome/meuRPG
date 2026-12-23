@@ -203,7 +203,8 @@ func TestLegendaryResistance_AZoneSaveIsOfferedToTheMaster(t *testing.T) {
 	c.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) {
 		r.CreatureKey, r.Count, r.Name, r.Hidden = adultRedDragon, 1, "Draco", new(false)
 	})
-	c.mustMove(t, c.master, "Draco", 21, 6) // outside the cube of columns 17 to 20, rows 2 to 5
+	c.mustMove(t, c.master, "Goblin", 22, 3) // out of the dragon's 3 x 3 squares
+	c.mustMove(t, c.master, "Draco", 20, 6)  // outside the cube of columns 17 to 20, rows 2 to 5
 	c.mustMove(t, c.master, "Pensantus", 17, 7)
 	c.passTo(t, c.get(t, c.master), "Pensantus")
 	c.mustCastArea(t, c.ana, "Pensantus", webKey, slotOfLevel(2), at(18, 3), nil)

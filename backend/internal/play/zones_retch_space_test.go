@@ -51,18 +51,12 @@ func TestSpaceStinkingCloudAsksWhoIsWhollyInside(t *testing.T) {
 			t.Parallel()
 			c := obscureCave(t)
 			c.passTo(t, c.zoneFight(t), "Pensantus")
-			c.mustCastArea(t, c.ana, "Pensantus", stinkingCloudKey, slotOfLevel(3), at(8, 11), nil)
+			c.mustCastArea(t, c.ana, "Pensantus", stinkingCloudKey, slotOfLevel(3), at(14, 7), nil)
+			c.mustMove(t, c.master, "Pensantus", 2, 8) // out of the cloud, so only the ogre is asked
 			z := c.oneZone(t, c.master, stinkingCloudKey)
 			has := func(col, row int32) bool { return zoneHas(z, col, row) }
-			col := int32(8)
-			for has(col+1, 11) && has(col+1, 12) {
-				col++
-			}
-			// Its east column is the cloud's last one for wholly inside, one past it for half.
-			if tc.whole {
-				col--
-			}
-			c.mustMove(t, c.master, "Ogro", col, 11)
+			col := ogreColumnAtTheCloudsEdge(t, has, tc.whole)
+			c.mustMove(t, c.master, "Ogro", col, 7)
 			c.h.roller.queue(1)
 			c.nextTurnOf(t, "Ogro")
 			if got := len(c.zoneLines(t, c.master, stinkingCloudKey)); got != tc.lines {
@@ -70,4 +64,28 @@ func TestSpaceStinkingCloudAsksWhoIsWhollyInside(t *testing.T) {
 			}
 		})
 	}
+}
+
+// ogreColumnAtTheCloudsEdge is the column that puts a 2 x 2 ogre on rows 7 and 8 at the cloud's east edge, all four of its
+// squares inside (whole) or only some; it fails the set-up when the squares are not so.
+func ogreColumnAtTheCloudsEdge(t *testing.T, has func(col, row int32) bool, whole bool) int32 {
+	t.Helper()
+	col := int32(14)
+	for has(col+1, 7) && has(col+1, 8) {
+		col++
+	}
+	// Its east column is the cloud's last one for wholly inside, one past it for half.
+	if whole {
+		col--
+	}
+	inside := 0
+	for _, sq := range [][2]int32{{col, 7}, {col + 1, 7}, {col, 8}, {col + 1, 8}} {
+		if has(sq[0], sq[1]) {
+			inside++
+		}
+	}
+	if inside == 0 || (inside == 4) != whole {
+		t.Fatalf("the ogre on (%d, 7) has %d squares in the cloud: the set-up is wrong", col, inside)
+	}
+	return col
 }

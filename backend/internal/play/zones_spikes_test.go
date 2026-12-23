@@ -25,6 +25,7 @@ func spikeCave(t *testing.T) *cave {
 func (c *cave) castSpikes(t *testing.T, col, row int32) *playv1.Encounter {
 	t.Helper()
 	e := c.zoneFight(t)
+	c.mustMove(t, c.master, "Pensantus", 17, 8) // out of the ogre's way
 	c.mustCastArea(t, c.caio, "Toren", spikeGrowthKey, slotOfLevel(2), at(col, row), nil)
 	return e
 }
@@ -121,7 +122,8 @@ func TestSpikeGrowthDoesNotHurtTheSquaresOutside(t *testing.T) {
 func TestSpikeGrowthHurtsWhoIsPushedThrough(t *testing.T) {
 	t.Parallel()
 	c := spikeCave(t)
-	c.castSpikes(t, 6, 7) // columns 2 to 10
+	c.castSpikes(t, 6, 7)                       // columns 2 to 10
+	c.mustMove(t, c.master, "Pensantus", 13, 7) // just east of the ogre to be
 	c.mustMove(t, c.master, "Ogro", 11, 7)
 	c.passTo(t, c.get(t, c.master), "Pensantus")
 	c.h.roller.queue(1)
@@ -190,7 +192,8 @@ func TestSpikeGrowthDoesNotHurtAFlier(t *testing.T) {
 func TestSpikeGrowthHurtsWhoIsDraggedThrough(t *testing.T) {
 	t.Parallel()
 	c := spikeCave(t)
-	c.castSpikes(t, 14, 7) // columns 10 to 18
+	c.castSpikes(t, 14, 7)                 // columns 10 to 18
+	c.mustMove(t, c.master, "Ogro", 17, 2) // out of the drag's way
 	c.mustMove(t, c.master, "Toren", 8, 7, func(r *playv1.MoveCombatantRequest) { r.Forced = true })
 	c.mustMove(t, c.master, "Brisa", 7, 8)
 	c.setConditions(t, c.get(t, c.master), "Brisa", "condition:grappled")

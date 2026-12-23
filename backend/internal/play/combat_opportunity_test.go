@@ -949,7 +949,7 @@ func TestMR034_TheWaitHoldsTheSamePlayersCreaturesInTheTurn(t *testing.T) {
 		reveal:   []string{"Capitão Goblin", "Goblin 1", "Goblin 2", "Goblin 3", "Ogro", "Escudeiro"},
 		at: map[string][2]int32{
 			"Toren": {6, 7}, "Pensantus": {5, 8}, "Brisa": {4, 7}, "Escudeiro": {3, 8}, "Presa": {8, 7},
-			"Goblin 1": {7, 8}, "Goblin 2": {20, 7}, "Goblin 3": {21, 3}, "Capitão Goblin": {12, 13}, "Ogro": {22, 9},
+			"Goblin 1": {7, 8}, "Goblin 2": {20, 7}, "Goblin 3": {21, 3}, "Capitão Goblin": {12, 13}, "Ogro": {21, 8},
 		},
 	})
 	// The wolf takes part in Toren's turn (a joint turn of the character and its creature).

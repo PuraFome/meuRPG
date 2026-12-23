@@ -249,7 +249,7 @@ func (c *cave) fight(t *testing.T) *playv1.Encounter {
 		reveal:   []string{"Capitão Goblin", "Goblin 1", "Goblin 2", "Goblin 3", "Ogro", "Escudeiro"},
 		at: map[string][2]int32{
 			"Toren": {6, 7}, "Pensantus": {5, 8}, "Brisa": {4, 7}, "Escudeiro": {3, 8},
-			"Goblin 1": {18, 5}, "Goblin 2": {20, 7}, "Goblin 3": {21, 3}, "Capitão Goblin": {12, 13}, "Ogro": {22, 9},
+			"Goblin 1": {18, 5}, "Goblin 2": {20, 7}, "Goblin 3": {21, 3}, "Capitão Goblin": {12, 13}, "Ogro": {21, 8},
 		},
 	})
 	c.side(t, "Escudeiro", playv1.CombatantSide_COMBATANT_SIDE_PARTY)
@@ -575,6 +575,9 @@ func TestRN21_GetMoveOptionsDrawsTheCircle(t *testing.T) {
 	t.Parallel()
 	c := newCave(t)
 	c.fight(t)
+	// The drawings keep (22, 9) taken: the captain stands there, and the ogre waits in the south room, out of both reaches.
+	c.mustMove(t, c.master, "Ogro", 9, 13)
+	c.mustMove(t, c.master, "Capitão Goblin", 22, 9)
 
 	reachOf := func(opts *playv1.GetMoveOptionsResponse) map[grid.Square]int32 {
 		out := map[grid.Square]int32{}

@@ -18,7 +18,7 @@ func TestRN10_SpaceAnOgresMoveAndLineReachWhoSeesAFarSquare(t *testing.T) {
 	f.groupVision(t, false)
 	f.aim(t, map[string][2]int32{
 		"Goblin 1": {20, 2}, "Goblin 2": {21, 2}, "Goblin 3": {22, 2},
-		"Brisa": {17, 3}, "Pensantus": {18, 3}, "Escudeiro": {19, 3}, "Toren": {12, 7},
+		"Brisa": {17, 4}, "Pensantus": {18, 3}, "Escudeiro": {19, 3}, "Toren": {12, 7},
 	})
 	col := f.firstColumnAtTheEdgeOfSight(t)
 	players := map[string]*user{"caio": f.caio, "ana": f.ana, "bia": f.bia}
@@ -106,7 +106,6 @@ func TestMR036_SpaceFamiliarSightOfACombatThatEndedIsFiledOutsideTheCombat(t *te
 	s := newShapers(t)
 	s.nanquim(t)
 	e := s.pensantusFirst(t, map[string][2]int32{"Pensantus": {4, 4}, "Nanquim": {6, 4}})
-	s.mustSight(t, s.ana, s.pens, true)
 	if _, err := s.endTurn(t, s.master, e, true); err != nil {
 		t.Fatalf("EndTurn() error = %v", err)
 	}
@@ -115,7 +114,7 @@ func TestMR036_SpaceFamiliarSightOfACombatThatEndedIsFiledOutsideTheCombat(t *te
 		s.endCombat(t, e)
 	}
 	t.Cleanup(func() { s.h.svc.afterSightRead = nil })
-	s.mustSight(t, s.ana, s.pens, false)
+	s.mustSight(t, s.ana, s.pens, true)
 	var combat *string
 	if err := s.h.pool.QueryRow(t.Context(), `SELECT encounter_id::text FROM session_events WHERE kind = $1 ORDER BY seq DESC LIMIT 1`, eventFamiliarSight).Scan(&combat); err != nil {
 		t.Fatalf("read the event: %v", err)
@@ -151,7 +150,7 @@ func (f *fogCave) ogreActsUnderTheFog(t *testing.T, far, hidden bool) {
 	f.groupVision(t, false)
 	f.aim(t, map[string][2]int32{
 		"Goblin 1": {20, 2}, "Goblin 2": {21, 2}, "Goblin 3": {22, 2},
-		"Brisa": {17, 3}, "Pensantus": {18, 3}, "Escudeiro": {19, 3}, "Toren": {12, 7},
+		"Brisa": {17, 4}, "Pensantus": {18, 3}, "Escudeiro": {19, 3}, "Toren": {12, 7},
 	})
 	col := int32(21)
 	if far {

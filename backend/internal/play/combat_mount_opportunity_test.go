@@ -106,7 +106,7 @@ func enemyPair(t *testing.T) *cave {
 	c := newCave(t)
 	e := c.fight(t)
 	c.mustMove(t, c.master, "Ogro", 7, 7)
-	c.mustMove(t, c.master, "Goblin 1", 8, 8)
+	c.mustMove(t, c.master, "Goblin 1", 9, 8)
 	c.sitOn(t, "Goblin 1", "Ogro")
 	c.passTo(t, e, "Ogro")
 	return c

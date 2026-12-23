@@ -336,7 +336,7 @@ func TestMountedCombat_AnOwnCreatureNeedsNoMark(t *testing.T) {
 		reveal:   []string{"Capitão Goblin", "Goblin 1", "Goblin 2", "Goblin 3", "Ogro", "Escudeiro"},
 		at: map[string][2]int32{
 			"Toren": {6, 7}, "Pensantus": {5, 8}, "Brisa": {4, 7}, "Escudeiro": {3, 8}, "Presa": {7, 7},
-			"Goblin 1": {18, 5}, "Goblin 2": {20, 7}, "Goblin 3": {21, 3}, "Capitão Goblin": {12, 13}, "Ogro": {22, 9},
+			"Goblin 1": {18, 5}, "Goblin 2": {20, 7}, "Goblin 3": {21, 3}, "Capitão Goblin": {12, 13}, "Ogro": {21, 8},
 		},
 	})
 	c.execSQL(t, `UPDATE combatants SET size = 'large' WHERE id = $1`, c.id(t, "Presa"))
@@ -754,7 +754,7 @@ func TestMountedCombat_AMountThatCarriesARiderDoesNotMountAnother(t *testing.T) 
 	c.steed(t)
 	c.mustMark(t, "Ogro", "independent")
 	c.mustMount(t, c.caio, "Toren", "Ogro")
-	c.mustMove(t, c.master, "Goblin 1", 8, 7)
+	c.mustMove(t, c.master, "Goblin 1", 9, 7)
 	c.execSQL(t, `UPDATE combatants SET size = 'huge' WHERE id = $1`, c.id(t, "Goblin 1"))
 	c.passTo(t, c.get(t, c.master), "Ogro")
 	_, err := c.mountAs(t, c.master, "Ogro", "Goblin 1")

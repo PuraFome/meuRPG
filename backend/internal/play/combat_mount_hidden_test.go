@@ -45,7 +45,7 @@ func TestMountedCombat_AHiddenRiderOnAVisibleMountLeaksNothing(t *testing.T) {
 		}, reasonMountTaken},
 		"a mount that rides a hidden mount": {func(t *testing.T, c *cave) {
 			t.Helper()
-			c.mustMove(t, c.master, "Goblin 1", 8, 7)
+			c.mustMove(t, c.master, "Goblin 1", 9, 7)
 			c.sitOn(t, "Ogro", "Goblin 1")
 		}, reasonAlreadyRiding},
 	} {
@@ -296,7 +296,7 @@ func TestMountedCombat_ADismountOntoAHiddenCreatureStopsEarlyLikeAMove(t *testin
 	c.steed(t)
 	c.mustMount(t, c.caio, "Toren", "Ogro")
 	c.nextTurnOf(t, "Toren")
-	c.mustMove(t, c.master, "Goblin 1", 8, 7)
+	c.mustMove(t, c.master, "Goblin 1", 9, 7)
 	c.hide(t, "Goblin 1")
 
 	landing := func(o *rulesv1.MountOptions) bool {
@@ -349,7 +349,7 @@ func TestMountedCombat_ADismountOntoARevealedCreatureIsRefused(t *testing.T) {
 	c.steed(t)
 	c.mustMount(t, c.caio, "Toren", "Ogro")
 	c.nextTurnOf(t, "Toren")
-	c.mustMove(t, c.master, "Goblin 1", 8, 7)
+	c.mustMove(t, c.master, "Goblin 1", 9, 7)
 	_, err := c.dismountAs(t, c.caio, "Toren", 8, 7)
 	wantBlockedBy(t, "a dismount onto a creature the player sees", err, reasonNoRoom)
 }

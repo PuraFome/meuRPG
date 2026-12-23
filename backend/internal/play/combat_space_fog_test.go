@@ -14,7 +14,7 @@ func TestRN10_SpaceAnOgreSeenByAFarSquareIsListed(t *testing.T) {
 	f.groupVision(t, false)
 	f.aim(t, map[string][2]int32{
 		"Goblin 1": {20, 2}, "Goblin 2": {21, 2}, "Goblin 3": {22, 2},
-		"Brisa": {17, 3}, "Pensantus": {18, 3}, "Escudeiro": {19, 3}, "Toren": {12, 7},
+		"Brisa": {17, 4}, "Pensantus": {18, 3}, "Escudeiro": {19, 3}, "Toren": {12, 7},
 	})
 	col := f.firstColumnAtTheEdgeOfSight(t)
 	f.mustMove(t, f.master, "Ogro", col, 7)
