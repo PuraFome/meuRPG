@@ -253,7 +253,8 @@ The master's screen passes the window when the 120 s end, with `AnswerReaction` 
 The mark also says what the player is busy with (`busy`: the map or the dice), kept beside the flag in the window's trigger (`setMark`).
 A mark that names nothing is the map.
 A mark that only changes `busy` while the flag is on updates it and does not restart the wait; the clear takes `rolling` and `busy` off, and so does the undo that reopens the window.
-Only a `READIED` window keeps and shows `busy`: on any other kind the mark is a die and `busy` stays unspecified. A number the enum does not have is `invalid_argument`.
+Only a `READIED` window shows `busy`. On any other kind the mark is a die: the trigger stores it as the map, and reads leave `busy` unspecified.
+A number the enum does not have is `invalid_argument`.
 The master and the reactor's player read it (`busyOf`), and it is unspecified whenever `rolling` is false.
 The reactor's player reads the mark back too (a second device of the same player shows it), `rolling`, `wait_began_at` and `waited_ms`.
 No other player reads either: another player and the TV read the same wait line in every moment.

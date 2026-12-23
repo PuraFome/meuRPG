@@ -195,10 +195,14 @@ It:
 
 **The player's first chance.** For `heldPlayerFirst` (10 seconds) after a question is asked, measured from the hold's `created_at` on the service clock, `playerFirst` refuses the master's answer with `failed_precondition` and `ResourceBlocked` `PLAYER_FIRST`, whose `wait_seconds` is the time left rounded up; it runs for every answer RPC, after the state of the roll is checked and before anything is rolled. It does not apply to the player's own answer, to the master's answer to a roll no user plays (an NPC's, a player who left: `rollerPlayer`), or to a repeated answer. The Lucky and die questions of one roll share the hold's time.
 
-**The dice of the effects.** A scene check, a group check, a hint try and a trap search keep the faces of the dice the effects added in the request the hold keeps (`extra_die_faces`, `heldmsg.PinExtra`).
-The run that answers takes those faces in both ways of rolling (`withEffectDice`), so the question, the total and the note show the same dice.
-A die takes the face in its place. A die with no face that fits is not counted and its effect is not spent, as when an effect began or ended while the question waited (`heldmsg.Fitting`).
-With the app's dice the idempotency hash leaves `extra_die_faces` out (`heldmsg.HashForm`), so the first call sent again reads the written roll.
+**The dice of the effects.** A scene check, a group check, a hint try and a trap search keep the dice the effects added, each with its face and who gave it.
+The request the hold keeps is the request as it was sent.
+The dice go in the same column, in one record after the request (`heldmsg.Join` and `heldmsg.Split`); a row with no record is read as the request alone.
+The record is not a proto field, because a caller sends the request.
+The run that answers gives each die the face kept for the same giver: the effect or the maneuver, with its key, sides and sign (`heldmsg.Matched`).
+A die with no kept face is not counted and not spent: its effect began, or was cast again, while the question waited.
+A kept face with no die is not counted: its effect ended.
+This holds for typed dice too.
 
 **The master's own rolls (E4-10).** The master's roll for a player's character asks like the player's: `saveSpec` (an effect's or a concentration save), `spellMayAsk` (a spell attack) and `mayAskMember` (`RollForPlayer`, a group check) let the roll wait whenever a user plays the combatant or the character (`playedBy`); an NPC's, a creature's or an unplayed character's never waits. The hold names the master as its user, the player reads the question by owning the combatant or the character, and either may answer; the path runs again as the user who rolled (`holdRollerRole` says whether that was the player or the master), and `rerunGroupCheck` picks `RollForPlayer` for the master's group check, whose answer rides in the group check's arm of `AnswerHeldRollResponse`.
 

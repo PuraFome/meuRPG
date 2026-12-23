@@ -58,6 +58,7 @@ The group check is also how the master asks one, some or all living player chara
 - The effects on the character count as on a scene roll (`addMemberEffects`, `withEffectDice`): their dice (Guidance, Bless, Bane) and flat bonuses (Pass without Trace), in a combat or out of one.
   `CheckRoll.modifier` stays the sheet's number; `total` counts the effects, and each one is a note of kind `effect_bonus` ("Orientação +1d4: 3", "Passos sem Pegadas +10"), "Outra fonte" to the player when the master hides it (`effectNotes`, `rollnote.Note.Proto`).
   The number that goes to the held-roll gate includes them, so the question's d20 shows it; the one-time effect ends only when `keepMemberRoll` writes the roll.
+  An answer counts, for each die, only the face kept for its giver ([Held rolls](held-rolls.md#the-registry-and-the-one-answer)).
   A kept roll keeps the faces of those dice ([Held rolls](held-rolls.md)).
   At a physical-dice table the faces come in `extra_die_faces` (`RollGroupCheckRequest` and `RollForPlayerRequest`); with the app's dice the server rolls them and ignores the field.
 - A save that fails with no die (as on a scene, [Rolling](scenes-and-stage.md#rolling)) is decided from the same `checkModeOf`: `rollMember`, and so `RollForPlayer`, keeps a roll with no faces and why, and the verdict counts it as failed whatever the DC.
