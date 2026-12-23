@@ -332,7 +332,7 @@ The master alone reads what the row holds, as it reads the combatant's (RN-20, R
 
 `spell_zones` are the areas spells keep on the map while they last (RN-37): Spirit Guardians, Moonbeam, Cloudkill, Web, Grease, Entangle, Fog Cloud, Darkness, Stinking Cloud, Silence, Spike Growth and Wall of Fire.
 A row belongs to the combat (`encounter_id`) and to its caster (`owner_id`), and goes away with either.
-`ended_at` (migration 00379) is when the area stopped being on the map; nothing writes it, so it is `NULL`.
+`ended_at` (migration 00386) is when the area stopped being on the map; nothing writes it, so it is `NULL`.
 `spell_key` and `cast_id` (the id of the cast that made it, which the undo of the cast finds it by); `slot_level`; `origin_col`, `origin_row` and `squares` (JSON, `[[col,row],...]`, at most 4,096: where it stands now, after the walls cut it).
 The limit is 4,096 because Fog Cloud cast with a 9th-level slot is a sphere of 180 feet of radius, 4,053 squares (migration 00296).
 The cast keeps what a trigger needs, so none reads the caster's sheet: `save_ability`, `save_dc`, `damage_dice` (at the slot level, such as `3d8`) and `damage_type` (the one the caster picked).
