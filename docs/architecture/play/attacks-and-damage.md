@@ -5,7 +5,7 @@ This page covers the two steps, pending damage, roll modes, damage parts, resist
 
 ## The two-step attack
 
-`RollAttack` checks who may: the player on their own character, on their turn, with the action free, the target in sight and in reach; the master on any combatant on turn, with no limit of reach or action (the Captain with several weapons is theirs).
+`RollAttack` checks who may: the player on their own character, on their turn, with the action free, the target in sight and in reach; the master on any combatant on turn, whose attack with no action left warns (`MasterRuleWarning`, `rules-combat.md`) and goes once the rule is confirmed; a weapon's reach is the master's to judge.
 It rolls the d20 (`crypto/rand` in the app, or the typed face 1 to 20), spends the action and compares with the target's AC (`rules/combat.ResolveAttackFrom`).
 A natural roll in the sheet's critical range or more is a critical hit for a weapon attack, a natural roll in the spell critical range or more is one for a spell attack roll (20 unless a table feature lowers it), and a natural 1 misses.
 The natural roll is the d20 as it counts: a table's roll minimum can raise a 1 to a number that hits.

@@ -4627,9 +4627,9 @@ message RollAttackRequest {
     int32 d20_face = 8;
   }
   // True: an opportunity attack. A melee attack off the attacker's turn that
-  // spends its reaction instead of its action (a player: the reaction must be
-  // unused; the master may for anyone). Other reaction spells stay the
-  // table's.
+  // spends its reaction instead of its action. The reaction must be unused: the
+  // master goes past a spent one by naming the rule in `confirmed_rules`. Other
+  // reaction spells stay the table's.
   bool as_reaction = 9;
   // Answers an opportunity offer (Encounter.opportunity_offers) with this attack:
   // the attacker must be the offer's reactor and the target its mover. It

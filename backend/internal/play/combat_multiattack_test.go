@@ -77,8 +77,8 @@ func TestMR042_MultiattackLogsEachAttackAndUndoTakesBackTheLast(t *testing.T) {
 	a.mustAttack(t, a.master, e, "Armadura", sword, "Toren", d20(1)) // the second slam again
 }
 
-// A creature without a Multiattack works as before: the master is not held to a count.
-func TestMR042_NoMultiattackLeavesTheMasterFree(t *testing.T) {
+// A creature without a Multiattack has one attack with its action: the master is warned past it and goes on once confirmed.
+func TestMR042_NoMultiattackTheMasterConfirmsPastTheAction(t *testing.T) {
 	t.Parallel()
 	a, e := multiattackFight(t, "monster:skeleton", "Esqueleto")
 	for i := 1; i <= 3; i++ {

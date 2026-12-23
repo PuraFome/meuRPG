@@ -6148,9 +6148,9 @@ export type RollAttackRequest = Message<"meurpg.play.v1.RollAttackRequest"> & {
 
   /**
    * True: an opportunity attack. A melee attack off the attacker's turn that
-   * spends its reaction instead of its action (a player: the reaction must be
-   * unused; the master may for anyone). Other reaction spells stay the
-   * table's.
+   * spends its reaction instead of its action. The reaction must be unused: the
+   * master goes past a spent one by naming the rule in `confirmed_rules`. Other
+   * reaction spells stay the table's.
    *
    * @generated from field: bool as_reaction = 9;
    */

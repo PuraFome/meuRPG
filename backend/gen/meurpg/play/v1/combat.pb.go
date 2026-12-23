@@ -14153,9 +14153,9 @@ type RollAttackRequest struct {
 	//	*RollAttackRequest_D20Face
 	Roll isRollAttackRequest_Roll `protobuf_oneof:"roll"`
 	// True: an opportunity attack. A melee attack off the attacker's turn that
-	// spends its reaction instead of its action (a player: the reaction must be
-	// unused; the master may for anyone). Other reaction spells stay the
-	// table's.
+	// spends its reaction instead of its action. The reaction must be unused: the
+	// master goes past a spent one by naming the rule in `confirmed_rules`. Other
+	// reaction spells stay the table's.
 	AsReaction bool `protobuf:"varint,9,opt,name=as_reaction,json=asReaction,proto3" json:"as_reaction,omitempty"`
 	// Answers an opportunity offer (Encounter.opportunity_offers) with this attack:
 	// the attacker must be the offer's reactor and the target its mover. It
