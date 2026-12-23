@@ -1233,8 +1233,8 @@ func TestMR037_TheFamiliarHelps(t *testing.T) {
 // TestMR037_TheChainFamiliarAttacksOnlyWithItsReaction: the familiar of a warlock
 // with the Pact of the Chain may be an imp (it is not a wizard's form), and it
 // attacks only with its reaction: its attacks are disabled as an action, the
-// Attack action is not offered, and an attack on its own turn is refused; an
-// opportunity attack with the reaction works once.
+// Attack action is not offered, and an attack on its own turn is refused; the
+// reaction attack works once, on its warlock's turn.
 func TestMR037_TheChainFamiliarAttacksOnlyWithItsReaction(t *testing.T) {
 	t.Parallel()
 	a := newArmedWith(t, func(a *armed) {
@@ -1270,7 +1270,10 @@ func TestMR037_TheChainFamiliarAttacksOnlyWithItsReaction(t *testing.T) {
 	// The imp's attack is the first the sheet lists; off its turn the options say so.
 	key := a.mustOptions(t, a.bia, e, "Fagulha").GetOptions().GetAttacks()[0].GetAttack().GetKey()
 
-	// Off its turn, the reaction attack works, and only once.
+	// Off its warlock's turn the attack is refused; on it, the reaction attack works, and only once.
+	_, err := a.attackAs(t, a.bia, e, "Fagulha", key, "Goblin", d20(15), true)
+	wantCode(t, "a reaction attack on another's turn", err, connect.CodeFailedPrecondition)
+	e = a.passTo(t, e, "Brisa")
 	hit, err := a.attackAs(t, a.bia, e, "Fagulha", key, "Goblin", d20(15), true)
 	if err != nil {
 		t.Fatalf("RollAttack(as a reaction) error = %v", err)
@@ -1279,10 +1282,10 @@ func TestMR037_TheChainFamiliarAttacksOnlyWithItsReaction(t *testing.T) {
 		t.Errorf("attack = %v, want a hit", hit.GetRoll())
 	}
 	if !byLabel(t, a.get(t, a.bia), "Fagulha").GetReactionUsed() {
-		t.Error("the opportunity attack must spend the imp's reaction")
+		t.Error("the attack must spend the imp's reaction")
 	}
 	_, err = a.attackAs(t, a.bia, e, "Fagulha", key, "Goblin", d20(15), true)
-	wantBlockedBy(t, "a second reaction attack", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_USED)
+	wantCode(t, "a second reaction attack", err, connect.CodeFailedPrecondition)
 	// On its own turn it never takes the Attack action: the options disable its
 	// attacks (only the reaction does) and offer no Attack action, and an attack is refused.
 	e = a.passTo(t, e, "Fagulha")
