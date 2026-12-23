@@ -127,13 +127,15 @@ func Spell(plan rules.ActionPlan) link.Spell {
 // words the distance in its text, and the master places the point.
 const maxPlanPointFt = 120
 
-// NameActions writes on each pending damage whose attack_key names a stat block action (it holds a "#") that
-// action's Portuguese name. The key is the viewer's, so a row whose key is kept back from the viewer has no
-// name here either. The content is read once, and only when some row needs it.
+// NameActions writes on each pending damage the name its attack_key stands for: a stat block action's (the key
+// holds a "#"), or the spell's of a cantrip made with a weapon ("<spell>@mesa@<weapon>"). The key is the
+// viewer's, so a row whose key is kept back from the viewer has no name here either. The content is read once,
+// and only when some row needs it.
 func NameActions(rows []*playv1.PendingDamage, content func() (*rules.Content, error)) error {
 	var c *rules.Content
 	for _, p := range rows {
-		if !strings.Contains(p.GetAttackKey(), "#") {
+		spell, _, made := strings.Cut(p.GetAttackKey(), "@mesa@")
+		if !made && !strings.Contains(p.GetAttackKey(), "#") {
 			continue
 		}
 		if c == nil {
@@ -142,7 +144,9 @@ func NameActions(rows []*playv1.PendingDamage, content func() (*rules.Content, e
 				return err
 			}
 		}
-		if plan, ok := c.MonsterActionPlan(p.GetAttackKey()); ok {
+		if made {
+			p.ActionNamePt = c.NamePT(spell + "@mesa")
+		} else if plan, ok := c.MonsterActionPlan(p.GetAttackKey()); ok {
 			p.ActionNamePt = Name(plan)
 		}
 	}

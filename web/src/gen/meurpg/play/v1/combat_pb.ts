@@ -5726,10 +5726,12 @@ export type PendingDamage = Message<"meurpg.play.v1.PendingDamage"> & {
   effectSourceNamePt: string;
 
   /**
-   * The Portuguese name of the stat block action `attack_key` names ("Mordida"), or its
-   * English name when it has none. Filled in only when the viewer's `attack_key` holds a
-   * "#" (a stat block action), so it is empty where the key is kept back from the viewer. The
-   * rule is this field's alone: the combat log gives a player the action's name (RN-20).
+   * The Portuguese name of what `attack_key` names: a stat block action ("Mordida"; its
+   * English name when it has none), or the spell of a cantrip made with a weapon
+   * ("Lâmina de Brasa", without the weapon). Filled in only when the viewer's `attack_key`
+   * holds a "#" (a stat block action) or "@mesa@" (such a cantrip), so it is empty where the
+   * key is kept back from the viewer. The rule is this field's alone: the combat log gives a
+   * player the action's name (RN-20).
    *
    * @generated from field: string action_name_pt = 101;
    */
