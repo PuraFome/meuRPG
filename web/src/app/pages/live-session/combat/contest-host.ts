@@ -197,6 +197,7 @@ export class ContestHost {
         campaignId: this.deps.campaignId(),
         encounterId,
         initiatorId,
+        master: this.deps.isMaster(),
         purpose:
           option.kind === ContestAttackOptionKind.SHOVE
             ? ContestPurpose.SHOVE

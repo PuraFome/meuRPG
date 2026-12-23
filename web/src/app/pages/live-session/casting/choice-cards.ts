@@ -1,6 +1,15 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, input, output, type TemplateRef } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  input,
+  output,
+  type TemplateRef,
+} from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+
+import { OutsideRuleNote } from '../../../shared/rule-warning/outside-rule-note';
 
 let nextId = 0;
 
@@ -13,6 +22,8 @@ export interface ChoiceRow {
   readonly enabled: boolean;
   /** Why a disabled card cannot be picked ("Fora do alcance do toque (1,5 m)."). */
   readonly reason: string;
+  /** The rule an enabled card breaks (the master's lists): written with the gavel. */
+  readonly warn?: string;
 }
 
 /**
@@ -23,12 +34,17 @@ export interface ChoiceRow {
 @Component({
   selector: 'app-choice-cards',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatIconModule, NgTemplateOutlet],
+  imports: [MatIconModule, NgTemplateOutlet, OutsideRuleNote],
   template: `
     @if (label()) {
       <span class="cap" [id]="id + '-l'">{{ label() }}</span>
     }
-    <div class="rows" [attr.role]="mode() === 'radio' ? 'radiogroup' : 'group'" [attr.aria-labelledby]="label() ? id + '-l' : null">
+    <div
+      class="rows"
+      [attr.role]="mode() === 'radio' ? 'radiogroup' : 'group'"
+      [attr.aria-labelledby]="label() ? id + '-l' : null"
+      [attr.aria-describedby]="outside() ? id + '-out' : null"
+    >
       @for (r of rows(); track r.id) {
         <label class="row" [class.row--off]="!r.enabled">
           <input
@@ -37,6 +53,7 @@ export interface ChoiceRow {
             [name]="id"
             [checked]="chosen().includes(r.id)"
             [disabled]="!r.enabled"
+            [attr.aria-describedby]="r.warn ? id + '-w-' + r.id : null"
             (change)="choose.emit(r.id)"
           />
           <span class="row__text">
@@ -46,6 +63,9 @@ export interface ChoiceRow {
             }
             @if (!r.enabled && r.reason) {
               <span class="row__why"><mat-icon aria-hidden="true">block</mat-icon>{{ r.reason }}</span>
+            }
+            @if (r.warn) {
+              <span class="row__why row__why--warn" [id]="id + '-w-' + r.id"><mat-icon aria-hidden="true">gavel</mat-icon>{{ r.warn }}</span>
             }
           </span>
           @if (chosen().includes(r.id)) {
@@ -59,6 +79,9 @@ export interface ChoiceRow {
         }
       }
     </div>
+    @if (outside()) {
+      <app-outside-rule-note [id]="id + '-out'" />
+    }
   `,
   styleUrl: './choice-cards.scss',
 })
@@ -72,4 +95,5 @@ export class ChoiceCards {
   readonly choose = output<string>();
 
   protected readonly id = `choice-cards-${nextId++}`;
+  protected readonly outside = computed(() => this.rows().some((r) => !!r.warn));
 }

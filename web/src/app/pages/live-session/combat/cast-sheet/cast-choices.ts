@@ -5,7 +5,10 @@ import { SpellTargetKind } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import {
   type SlotRow,
   dartsAt,
+  dartsPlaced,
   dartsStatus,
+  overLimitText,
+  pickLimit,
   dealOne,
   defaultSlot,
   lastSlotWarning,
@@ -88,11 +91,26 @@ export class CastChoices {
   /** A spell that reads hit points says its area: who is in it is for the caster to say. */
   readonly hpArea = computed(() => this.kind() === 'pool');
   readonly rule = computed(() =>
-    targetRule(this.s.data.targets, this.s.data.casterId, this.s.entryLevel(), this.s.slotLevel()),
+    targetRule(
+      this.s.data.targets,
+      this.s.data.casterId,
+      this.s.entryLevel(),
+      this.s.slotLevel(),
+      !!this.s.data.master,
+    ),
   );
   readonly dartsTotal = computed(() =>
     dartsAt(this.s.data.targets?.darts ?? [], this.s.slotLevel()),
   );
+  /** The master picked past the slot's number: the status line says it, with the gavel. */
+  readonly overLimit = computed(() => {
+    const rays = this.rule().kind === 'darts';
+    return overLimitText(
+      this.rule(),
+      rays ? dartsPlaced(this.s.dealt()) : this.s.chosen().length,
+      rays ? this.dartsTotal() : this.rule().max,
+    );
+  });
   /** Distant Spell is chosen: the server lists who is too far with it (`tooFarDistant`). */
   readonly distant = computed(() => this.s.chosenMeta().includes(DISTANT_KEY));
   private readonly reachFt = computed(() => reachFtOf(this.s.details()));
@@ -103,6 +121,7 @@ export class CastChoices {
       this.s.data.casterId,
       this.reachFt(),
       this.distant(),
+      !!this.s.data.master,
     ),
   );
   /** #1475: without a map the sheet asks, for a ranged or touch spell with no attack roll, whether each target is beyond reach. */
@@ -231,13 +250,19 @@ export class CastChoices {
         .filter((t) => !t.blocked)
         .map((t) => t.id),
     );
-    const kept = keptTargets(this.s.chosen(), ok, r.max);
+    const kept = keptTargets(this.s.chosen(), ok, pickLimit(r));
     if (kept) {
       this.s.chosen.set(kept);
       untracked(() => this.hooks.changed());
     }
     if (r.kind === 'darts') {
-      const dealt = dartsAfterChange(this.s.dealt(), [...ok], this.dartsTotal(), !!this.s.cast());
+      const dealt = dartsAfterChange(
+        this.s.dealt(),
+        [...ok],
+        this.dartsTotal(),
+        !!this.s.cast(),
+        pickLimit(this.rule(), this.dartsTotal()),
+      );
       if (dealt) {
         this.s.dealt.set(dealt);
         untracked(() => this.hooks.changed());
@@ -329,7 +354,9 @@ export class CastChoices {
   }
 
   deal(change: { id: string; delta: 1 | -1 }): void {
-    this.s.dealt.set(dealOne(this.s.dealt(), change.id, change.delta, this.dartsTotal()));
+    this.s.dealt.set(
+      dealOne(this.s.dealt(), change.id, change.delta, pickLimit(this.rule(), this.dartsTotal())),
+    );
     this.chose();
   }
 }

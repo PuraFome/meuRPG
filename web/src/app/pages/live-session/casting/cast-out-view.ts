@@ -1,3 +1,4 @@
+import type { DiceMode, DicePreference } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import type {
   CastingGrant,
   CastingSpell,
@@ -9,6 +10,7 @@ import {
   needsTarget,
   ritualTimeText,
   spellLine,
+  targetRows,
 } from '../../../core/casting/cast-out-flow';
 import {
   castableNow,
@@ -24,6 +26,25 @@ import type { SummonSheetResult } from '../../../shared/summon-sheet/summon-shee
 import type { ChoiceRow } from './choice-cards';
 import type { CastConfirmData } from './confirm-sheet';
 import type { RuleSubject } from '../../../core/combat/rule-warning';
+
+/** What the page hands the sheet: whose cast it is and how the table rolls. */
+export interface CastOutData {
+  readonly campaignId: string;
+  readonly casterId: string;
+  readonly casterName: string;
+  /** The master casts (for an NPC or for a character): not held to the number of targets or to the reach. */
+  readonly master: boolean;
+  readonly diceMode: DiceMode;
+  readonly preference: DicePreference;
+  /** The spell to start on (a cast opened from a spell of the sheet); empty: the list. */
+  readonly spellKey?: string;
+  /** The master casting as an NPC: the NPCs with a full sheet to pick "Quem conjura" from; the sheet asks first. */
+  readonly npcCasters?: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly detail: string;
+  }[];
+}
 
 /** The NPCs the master can cast as ("Quem conjura"). */
 export function casterRowsOf(
@@ -96,6 +117,7 @@ export function targetChoicesOf(
     readonly detail: string;
     readonly enabled: boolean;
     readonly reason: string;
+    readonly warn?: string;
   }[],
 ): readonly ChoiceRow[] {
   return rows.map((t) => ({
@@ -104,7 +126,18 @@ export function targetChoicesOf(
     detail: t.detail,
     enabled: t.enabled,
     reason: t.reason,
+    ...(t.warn ? { warn: t.warn } : {}),
   }));
+}
+
+/** The cards of the target step; the master's hold every target, marked where it breaks a rule. */
+export function choicesOf(
+  spell: CastingSpell,
+  targets: readonly CastingTarget[],
+  casterId: string,
+  master: boolean,
+): readonly ChoiceRow[] {
+  return targetChoicesOf(targetRows(spell, targets, casterId, master));
 }
 
 /** The chosen targets that get the mark "beyond reach" (#1475): a player's ranged or touch spell with no attack roll, a target other than the caster

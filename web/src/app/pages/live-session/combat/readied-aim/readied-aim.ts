@@ -9,13 +9,14 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
 
 import type {
   Encounter,
   GetTurnOptionsResponse,
   ReadiedAction,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import { dealOne } from '../../../../core/combat/cast-flow';
+import { dealOne, pickLimit } from '../../../../core/combat/cast-flow';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { isPlayer } from '../../../../core/combat/combat-view';
 import { isCreature } from '../../../../core/combat/creature-names';
@@ -40,7 +41,16 @@ import { ResourcePick } from '../resource-pick/resource-pick';
 @Component({
   selector: 'app-readied-aim',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ResourcePick, CastTargets],
+  imports: [ResourcePick, CastTargets, MatIconModule],
+  styles: `
+    .over {
+      width: 16px;
+      height: 16px;
+      font-size: var(--mr-font-16);
+      vertical-align: text-bottom;
+      color: var(--mr-warning-ink);
+    }
+  `,
   styleUrls: ['../resource-pick/resource-sheet.scss'],
   template: `
     @if (need() === 'failed') {
@@ -61,7 +71,12 @@ import { ResourcePick } from '../resource-pick/resource-pick';
           (deal)="touch(); release.set(dealt(release(), $event.id, $event.delta))"
         />
         @if (status()) {
-          <p class="small" role="status">{{ status() }}</p>
+          <p class="small" role="status">
+            @if (over()) {
+              <mat-icon class="over" aria-hidden="true">gavel</mat-icon>
+            }
+            {{ status() }}
+          </p>
         }
       }
     } @else if (aim().rows.length > 0 || need() === 'required') {
@@ -81,6 +96,8 @@ export class ReadiedAimList implements OnInit {
   readonly readied = input.required<ReadiedAction>();
   readonly encounter = input.required<Encounter | null>();
   readonly reactorId = input.required<string>();
+  /** The master answers: a target out of the rules stays pickable, and the server warns. */
+  readonly master = input(false);
   /** What the sentence after "Não deu para ler quem está ao alcance." says the one answering can still do. */
   readonly failedText = input('Dá para deixar passar.');
   readonly need = model<AimNeed>('loading');
@@ -98,13 +115,14 @@ export class ReadiedAimList implements OnInit {
   protected readonly aim = computed<ReadiedAim>(() => {
     const res = this.result();
     return res
-      ? readiedAim(res, this.readied(), this.encounter(), this.reactorId())
+      ? readiedAim(res, this.readied(), this.encounter(), this.reactorId(), this.master())
       : { need: 'loading', rows: [], legend: '', chosen: null, plan: null };
   });
   protected readonly status = computed(() => {
     const plan = this.aim().plan;
     return plan ? releaseStatus(plan, this.release()) : '';
   });
+  protected readonly over = computed(() => this.status().startsWith('Alvos demais'));
   protected readonly npcs = computed(
     () =>
       new Set((this.encounter()?.combatants ?? []).filter((c) => !isPlayer(c)).map((c) => c.id)),
@@ -123,8 +141,12 @@ export class ReadiedAimList implements OnInit {
     return plan ? releaseToggled(plan, pick, id) : pick;
   }
   protected readonly dealt = (pick: ReleasePick, id: string, delta: 1 | -1): ReleasePick => {
-    const total = this.aim().plan?.total ?? 0;
-    return { ...pick, dealt: dealOne(pick.dealt, id, delta, total) };
+    const plan = this.aim().plan;
+    const total = plan?.total ?? 0;
+    return {
+      ...pick,
+      dealt: dealOne(pick.dealt, id, delta, plan ? pickLimit(plan.rule, total) : total),
+    };
   };
 
   ngOnInit(): void {

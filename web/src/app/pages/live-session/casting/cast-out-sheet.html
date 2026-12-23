@@ -150,6 +150,7 @@
       @if (missing()) {
         <p class="missing" role="status"><mat-icon aria-hidden="true">block</mat-icon>{{ missing() }}</p>
       }
+      <app-over-limit [text]="overTargets()" />
       <div class="actions">
         @if (!data.spellKey) {
           <button matButton="outlined" type="button" (click)="back()">Outra magia</button>

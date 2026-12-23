@@ -163,6 +163,8 @@ export interface TargetRow {
   readonly enabled: boolean;
   /** Why it cannot be picked ("Fora do alcance do toque (1,5 m)."); empty when it can. */
   readonly reason: string;
+  /** The master's: the rule this target breaks; the card stays pickable and the server warns. */
+  readonly warn?: string;
   readonly self: boolean;
 }
 
@@ -196,6 +198,23 @@ export function targetRuleOf(
     : { kind: max === 1 ? 'one' : 'many', max };
 }
 
+/** The status line once the master picked past what the slot takes (the server warns); else `''`. One target stays a
+ * choice of one. */
+export function overTargetsText(
+  spell: CastingSpell | null,
+  slotLevel: number,
+  master: boolean,
+  picked: number,
+): string {
+  if (!spell) {
+    return '';
+  }
+  const own = targetRuleOf(spell, slotLevel, false);
+  return master && spell.maxTargets > 0 && picked > own.max
+    ? `Alvos demais para este espaço: no máximo ${own.max}`
+    : '';
+}
+
 /** "Quem você toca (uma criatura, até 1,5 m)": the heading of the target step. */
 export function targetHeading(spell: CastingSpell, rule: TargetRuleOut): string {
   const who = rule.kind === 'one' ? 'uma criatura' : `até ${rule.max} criaturas`;
@@ -213,6 +232,7 @@ export function targetRows(
   spell: CastingSpell,
   targets: readonly CastingTarget[],
   casterId: string,
+  master = false,
 ): TargetRow[] {
   const reach = new Map<string, CastingReach>(spell.reach.map((r) => [r.characterId, r]));
   return targets.map((t) => {
@@ -222,16 +242,31 @@ export function targetRows(
     const detail = joinDots(
       [t.npc ? 'NPC que o mestre mostrou' : '', distance].filter((x) => x !== ''),
     );
+    const why = r && !r.inRange ? r.reasonPt : '';
+    const warn = master && why && warnedPast(spell, t) ? why : '';
     return {
       id: t.characterId,
       name: t.name,
       npc: t.npc,
       detail,
-      enabled: r?.inRange ?? true,
-      reason: r && !r.inRange ? r.reasonPt : '',
+      enabled: warn !== '' || (r?.inRange ?? true),
+      reason: warn ? '' : why,
+      ...(warn ? { warn } : {}),
       self,
     };
   });
+}
+
+/** Touch, in feet. */
+const TOUCH_FT = 5;
+
+/** Whether the server warns the master about this unreached target (the reach and total cover), rather than refusing:
+ * Mage Armor on somebody in armor is refused, unless the distance is the reason. */
+function warnedPast(spell: CastingSpell, t: CastingTarget): boolean {
+  if (spell.spell?.key !== 'spell:mage-armor') {
+    return true;
+  }
+  return t.distanceKnown && t.distanceFt > TOUCH_FT;
 }
 
 /** Whether the cast needs a target before it can go: a spell the server applies to someone does. */

@@ -14,6 +14,7 @@ import {
   dartsAt,
   dartsPlaced,
   dartsStatus,
+  overLimitText,
   targetRule,
   toggled,
 } from './cast-flow';
@@ -70,19 +71,20 @@ export function releasePlan(
   r: ReadiedAction,
   reactorId: string,
   mapOn = true,
+  master = false,
 ): ReleasePlan | null {
   const st = heldTargetsOf(res, r);
   if (!st) {
     return null;
   }
   const slot = st.darts[0]?.slotLevel ?? 0;
-  const rule = targetRule(st, reactorId, slot, slot);
+  const rule = targetRule(st, reactorId, slot, slot, master);
   // The darts of the held slot, all of them: `rule.max` is the most creatures a list holds (10), which Magic Missile at the 9th level (11 darts) passes.
   const total = rule.kind === 'darts' ? dartsAt(st.darts, slot) : 0;
   const reach = st.rangeFt > 0 ? st.rangeFt : null;
   return {
     rule,
-    rows: castTargetRows(st.targets, reactorId, reach),
+    rows: castTargetRows(st.targets, reactorId, reach, false, master),
     total,
     placement: st.placement,
     onMap: mapOn && st.placement !== AreaPlacement.UNSPECIFIED,
@@ -133,7 +135,13 @@ export function releaseComplete(plan: ReleasePlan, pick: ReleasePick): boolean {
   }
   switch (plan.rule.kind) {
     case 'darts':
-      return plan.total > 0 && dartsPlaced(pick.dealt) === plan.total;
+      // The master may hand out rays past the slot's number (`rule.cap`).
+      return (
+        plan.total > 0 &&
+        (plan.rule.cap
+          ? dartsPlaced(pick.dealt) >= plan.total
+          : dartsPlaced(pick.dealt) === plan.total)
+      );
     case 'none':
       return true;
     default:
@@ -143,6 +151,14 @@ export function releaseComplete(plan: ReleasePlan, pick: ReleasePick): boolean {
 
 /** The line under the list: the darts still to deal; nothing for the other rules. */
 export function releaseStatus(plan: ReleasePlan, pick: ReleasePick): string {
+  const over = overLimitText(
+    plan.rule,
+    plan.rule.kind === 'darts' ? dartsPlaced(pick.dealt) : pick.chosen.length,
+    plan.rule.kind === 'darts' ? plan.total : plan.rule.max,
+  );
+  if (over) {
+    return over;
+  }
   return plan.rule.kind === 'darts'
     ? dartsStatus(plan.total, pick.dealt, plan.rule.rays === true)
     : '';
@@ -168,7 +184,7 @@ export function releaseTargets(plan: ReleasePlan, pick: ReleasePick): readonly C
  * now. A spell that may meet nobody, and the darts, start empty so what is sent is what was ticked.
  */
 export function releaseStart(plan: ReleasePlan, named: string): ReleasePick {
-  const aimable = plan.rows.some((x) => x.id === named && !x.blocked);
+  const aimable = plan.rows.some((x) => x.id === named && !x.blocked && !x.warn);
   const takesOne = plan.rule.kind === 'single' || (plan.rule.kind === 'multi' && plan.rule.min > 0);
   return takesOne && aimable ? { chosen: [named], dealt: new Map() } : NO_PICK;
 }

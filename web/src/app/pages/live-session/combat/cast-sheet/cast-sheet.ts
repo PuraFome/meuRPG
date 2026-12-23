@@ -82,6 +82,7 @@ import { CastResult, CastSlots } from './cast-result';
 import type { CastSheetData } from './cast-sheet-types';
 import { CastState } from './cast-state';
 import { CastTargets } from './cast-targets';
+import { OverLimitLine } from '../../../../shared/rule-warning/outside-rule-note';
 import { CastTexts } from './cast-texts';
 import { DamageTypePicker } from './damage-type-picker';
 import { MetamagicPicker } from './metamagic-picker';
@@ -117,6 +118,7 @@ export type { CastMapData, CastRelease, CastSheetData } from './cast-sheet-types
     CastResult,
     CastSlots,
     CastTargets,
+    OverLimitLine,
     AbilityPicker,
     CheckRow,
     DamageTypePicker,
