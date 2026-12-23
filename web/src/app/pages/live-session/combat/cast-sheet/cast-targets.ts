@@ -94,13 +94,14 @@ let nextId = 0;
         [attr.aria-describedby]="describedBy()"
       >
         <!-- Drawn again when the list turns into a choice of one: a box that becomes a radio in place loses its tick. -->
-        @for (t of rows(); track rule().kind + t.id) {
+        @for (o of options(); track o.key) {
+          @let t = o.row;
           <label class="target" [class.target--off]="t.blocked || (!chosen().includes(t.id) && full())">
             <input
               [type]="rule().kind === 'single' ? 'radio' : 'checkbox'"
               class="mr-visually-hidden"
               [name]="id"
-              [checked]="chosen().includes(t.id)"
+              [checked]="ticked().includes(t.id)"
               [disabled]="!!t.blocked || (!chosen().includes(t.id) && full())"
               [attr.aria-describedby]="t.warn ? id + '-w-' + t.id : null"
               (change)="toggle.emit(t.id)"
@@ -196,6 +197,12 @@ export class CastTargets {
       [this.outside() ? `${this.id}-out` : '', this.overLimit() ? `${this.id}-over` : '']
         .filter(Boolean)
         .join(' ') || null,
+  );
+  /** What shows as ticked: never more than the list holds, or a radio of the same group would untick the one kept. */
+  protected readonly ticked = computed(() => this.chosen().slice(0, pickLimit(this.rule())));
+  /** The list's rows, keyed by the kind of choice too: a box that becomes a radio in place loses its tick. */
+  protected readonly options = computed(() =>
+    this.rows().map((row) => ({ row, key: `${this.rule().kind}:${row.id}` })),
   );
   protected readonly reachLabel = reachLabel;
   protected readonly reachChoices = computed(() =>
