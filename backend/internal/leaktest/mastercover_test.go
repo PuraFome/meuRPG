@@ -43,7 +43,7 @@ func coverWorld(t *testing.T, light mapsv1.LightLevel) (*world, *person) {
 	return w, other
 }
 
-func (w *world) anasCaster(class string, level int32, spells ...string) *charactersv1.Character {
+func (w *world) anasCaster(class string, level int32, cantrips []string, spells ...string) *charactersv1.Character {
 	levels := &charactersv1.ClassLevel{ClassKey: class, Level: level}
 	if class == "class:cleric" {
 		levels.Subclass = &charactersv1.ClassLevel_SubclassKey{SubclassKey: "subclass:life"}
@@ -53,7 +53,7 @@ func (w *world) anasCaster(class string, level int32, spells ...string) *charact
 		Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
 			BaseScores: &rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 16, Charisma: 8},
 			RaceKey:    "race:human", Classes: []*charactersv1.ClassLevel{levels},
-			KnownSpellKeys: spells, PreparedSpellKeys: spells,
+			KnownSpellKeys: spells, PreparedSpellKeys: spells, CantripKeys: cantrips,
 		}}},
 	}))).GetCharacter()
 }
@@ -95,7 +95,7 @@ func TestTheTotalCoverOfACombatLineFollowsWhatTheReaderKnows(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			w, other := coverWorld(t, tc.light)
 			ctx, m := t.Context(), w.master
-			w.pens = w.anasCaster("class:wizard", 5, "spell:hold-person", "spell:fire-bolt")
+			w.pens = w.anasCaster("class:wizard", 5, []string{"spell:fire-bolt"}, "spell:hold-person")
 			npc, _ := w.npc("cover-npc", &charactersv1.BasicSheet{HitPointsMax: 40, ArmorClass: 12, SpeedFt: 30})
 			e := must(m.combat.StartEncounter(ctx, rq(&playv1.StartEncounterRequest{
 				CampaignId: w.campaign, IdempotencyKey: newKey(), Name: w.secrets.public("cover-encounter"),
@@ -169,7 +169,7 @@ func TestTheTotalCoverOfACastOutsideACombatFollowsWhatTheCastersPlayerKnows(t *t
 		t.Run(name, func(t *testing.T) {
 			w, other := coverWorld(t, tc.light)
 			ctx, m := t.Context(), w.master
-			cleric := w.anasCaster("class:cleric", 3, "spell:healing-word")
+			cleric := w.anasCaster("class:cleric", 3, nil, "spell:healing-word")
 			w.place(w.fogMap, cleric.GetId(), 1, 5)
 			w.place(w.fogMap, w.toren.GetId(), 6, 5)
 			cast := &playv1.CastSpellOutsideCombatRequest{
