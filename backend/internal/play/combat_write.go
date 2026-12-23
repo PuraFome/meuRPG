@@ -728,6 +728,30 @@ func withEndedEffects(c *combatTx, payload any) any {
 	return ev
 }
 
+// endedMark is how much the change had ended at one point of it (withEndedEffects).
+type endedMark struct{ effects, lines, followUps, followUpLines, temp int }
+
+func (c *combatTx) endedMark() endedMark {
+	return endedMark{len(c.endedEffects), len(c.endedLines), len(c.followUps), len(c.followUpLines), len(c.tempCleared)}
+}
+
+// takeEnded puts in a replayed action's event what the replay ended, for the undo of that action, and takes it
+// out of the change, so that the answer's event does not put it back a second time. A kind with no undo leaves it.
+func (c *combatTx) takeEnded(m endedMark, ev actionEvent) any {
+	if !slices.Contains(undoableKinds, c.kind) {
+		return ev
+	}
+	if len(c.endedEffects) > m.effects {
+		ev.Restore, ev.EndedLines = c.endedEffects[m.effects:], c.endedLines[m.lines:]
+		ev.FollowUps, ev.FollowUpLines = c.followUps[m.followUps:], c.followUpLines[m.followUpLines:]
+		ev.TempCleared = c.tempCleared[m.temp:]
+	}
+	c.endedEffects, c.endedLines = slices.Clip(c.endedEffects[:m.effects]), slices.Clip(c.endedLines[:m.lines])
+	c.followUps, c.followUpLines = slices.Clip(c.followUps[:m.followUps]), slices.Clip(c.followUpLines[:m.followUpLines])
+	c.tempCleared = slices.Clip(c.tempCleared[:m.temp])
+	return ev
+}
+
 // combatEventNames are the names of the combat's log events, where the kind
 // of the session event does not already read well as `combat.<kind>`.
 var combatEventNames = map[string]string{

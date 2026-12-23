@@ -9,6 +9,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -324,7 +325,7 @@ func (ev *effectViewer) cardTargets(out *playv1.LastingEffect, g effectGroup, on
 func (ev *effectViewer) cardClock(out *playv1.LastingEffect, f playdb.CombatantState, caster playdb.Combatant, casterSeen bool) {
 	out.DurationKind = effecttext.DurationKindProto(conv.OrZero(f.DurationKind))
 	if e := endsAtOf(f); e.Timed() {
-		end := &playv1.EffectEnd{Round: clamp32(e.Round, 0, 1<<20), CombatantId: e.CombatantID, Phase: phaseProto(e.Phase)}
+		end := &playv1.EffectEnd{Round: clamp32(e.Round, 0, 1<<20), CombatantId: e.CombatantID, Phase: apiwords.EffectPhase(e.Phase)}
 		round := max(ev.d.enc.Round, 1)
 		out.EndsAt, out.RoundsLeft = end, new(clamp32(e.RoundsLeft(int(round)), 0, 1<<20))
 	}
@@ -445,21 +446,11 @@ func (ev *effectViewer) endText(f playdb.CombatantState, caster playdb.Combatant
 }
 
 func (ev *effectViewer) saveProto(ability, phase string, dc *int32, ownCaster bool) *playv1.EffectSave {
-	out := &playv1.EffectSave{Ability: ability, AbilityNamePt: ev.names(ability), Phase: phaseProto(phase)}
+	out := &playv1.EffectSave{Ability: ability, AbilityNamePt: ev.names(ability), Phase: apiwords.EffectPhase(phase)}
 	if ownCaster {
 		out.Dc = dc
 	}
 	return out
-}
-
-func phaseProto(p string) playv1.EffectPhase {
-	switch p {
-	case combat.PhaseStart:
-		return playv1.EffectPhase_EFFECT_PHASE_START
-	case combat.PhaseEnd:
-		return playv1.EffectPhase_EFFECT_PHASE_END
-	}
-	return playv1.EffectPhase_EFFECT_PHASE_UNSPECIFIED
 }
 
 func audienceProto(a string) playv1.EffectAudience {

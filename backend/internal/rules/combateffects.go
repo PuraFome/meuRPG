@@ -293,6 +293,9 @@ type EffectDef struct {
 	// Haste), "failed_save" (Bane, Hold Person: the ones that failed the save the
 	// spell asks) or "hit" (Acid Arrow: the ones the spell attack hit).
 	Applies string `json:"applies,omitempty"`
+	// EndsOn is what the bearer's own doing ends the effect with (EndsOnAttack, EndsOnCast): Invisibility
+	// ends for a target that attacks or casts a spell. Empty: nothing the bearer does ends it.
+	EndsOn []string `json:"ends_on,omitempty"`
 	// TargetType limits the targets to a creature type ("humanoid": Hold Person).
 	TargetType string `json:"target_type,omitempty"`
 	// OnEnd is the effect that follows when this one ends (Haste's lethargy).
@@ -313,6 +316,13 @@ type EffectDef struct {
 	TagsPT    []string `json:"tags_pt,omitempty"`
 	ChangesPT []string `json:"changes_pt,omitempty"`
 }
+
+// What a bearer does that can end an effect on it (EffectDef.EndsOn). A grapple and a shove are attacks
+// (SRD 5.1, each is "a special melee attack").
+const (
+	EndsOnAttack = "attack"
+	EndsOnCast   = "cast"
+)
 
 // ConditionInfo is what a condition shows to the table: who reads it and what
 // it does to the creature, in our words (SRD 5.1, "Conditions").
@@ -550,6 +560,11 @@ func checkEffectHeader(_ *content, d *EffectDef, _ *combatEffects, bad effectFai
 	}
 	if d.Visibility != "" && d.Visibility != EffectVisibilityPublic && d.Visibility != EffectVisibilityOwner {
 		return bad("unknown visibility %q", d.Visibility)
+	}
+	for i, act := range d.EndsOn {
+		if (act != EndsOnAttack && act != EndsOnCast) || slices.Contains(d.EndsOn[:i], act) {
+			return bad("ends_on must list attack and cast, each once at most")
+		}
 	}
 	if d.TargetType != "" && d.TargetType != "humanoid" {
 		return bad("the only target type limit is humanoid")

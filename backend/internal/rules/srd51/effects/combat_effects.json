@@ -87,6 +87,21 @@
       "on_end": "effect:lethargy",
       "tags_pt": ["CA +2", "Deslocamento dobrado", "Vantagem em resistências de Destreza"]
     },
+    "spell:invisibility": {
+      "applies": "all",
+      "visibility": "owner",
+      "conditions": ["condition:invisible"],
+      "ends_on": ["attack", "cast"],
+      "tags_pt": ["Invisível"],
+      "changes_pt": ["Acaba se você atacar ou conjurar."]
+    },
+    "spell:greater-invisibility": {
+      "applies": "all",
+      "visibility": "owner",
+      "conditions": ["condition:invisible"],
+      "tags_pt": ["Invisível"],
+      "changes_pt": ["Continua mesmo se você atacar ou conjurar."]
+    },
     "spell:mage-armor": {
       "applies": "all",
       "visibility": "public",

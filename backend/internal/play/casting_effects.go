@@ -41,6 +41,9 @@ type castRolled struct {
 // over). The row exists already, in the casting state.
 func (s *Service) takeEffect(ctx context.Context, c *combatTx, m authz.Membership, plan castPlan) (castOutcome, error) {
 	out := castOutcome{guard: plan.g}
+	if err := s.endOnAction(ctx, c, stub(plan.g.caster), rules.EndsOnCast); err != nil { // before the cast puts its own effect
+		return out, err
+	}
 	if err := s.spendCastSlot(ctx, c, plan, &out); err != nil {
 		return out, err
 	}

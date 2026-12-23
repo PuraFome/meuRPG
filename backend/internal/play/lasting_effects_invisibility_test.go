@@ -176,21 +176,21 @@ func TestAHeldAttackKeepsInvisibilityUntilItIsSettled(t *testing.T) {
 	a.wantConcentrating(t, "")
 }
 
-// The condition the master marked by hand is not the spell's: an attack ends the spell only.
+// The condition the master marked by hand is not the spell's: Toren's attack ends the spell on him,
+// and the Capitão's leaves the mark on him.
 func TestAnAttackLeavesTheInvisibilityTheMasterMarked(t *testing.T) {
 	t.Parallel()
 	a := newVeilers(t)
 	e := a.castersFight(t, 1)
-	a.setConditions(t, e, "Toren", veilCondition)
+	a.setConditions(t, e, "Capitão Goblin", veilCondition)
 	a.veil(t, e, "Toren")
 	a.mustVeil(t, "Toren", veilKey)
 	e = a.passTo(t, e, "Toren")
 	a.mustAttack(t, a.caio, e, "Toren", battleaxe, "Goblin", func(r *playv1.RollAttackRequest) { r.D20Faces = []int32{2, 3} })
-	after := a.get(t, a.master)
-	if cardOf(t, byLabel(t, after, "Toren"), veilKey) != nil {
-		t.Error("the spell is still on Toren after his attack")
-	}
-	if !hasCondition(after, t, "Toren", veilCondition) {
+	a.wantVeil(t, "Toren", veilKey, false)
+	e = a.passTo(t, e, "Capitão Goblin")
+	a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", inAppRoll)
+	if !hasCondition(a.get(t, a.master), t, "Capitão Goblin", veilCondition) {
 		t.Error("the condition the master marked went away with the attack")
 	}
 }
@@ -226,9 +226,7 @@ func TestGreaterInvisibilityOutlastsACastAndEndsByTheClock(t *testing.T) {
 	a.mustVeil(t, "Pensantus", greaterVeilKey)
 	a.passTo(t, e, "Toren")
 	e = a.passTo(t, e, "Pensantus")
-	a.mustCast(t, a.ana, e, "Pensantus", fireBolt, nil, a.at(t, "Goblin"), func(r *playv1.CastSpellRequest) {
-		r.Roll = &playv1.CastSpellRequest_RollInApp{RollInApp: true}
-	})
+	a.mustCast(t, a.ana, e, "Pensantus", magicMissileSpell, slotOfLevel(1), []*playv1.SpellTarget{darts(a, t, "Goblin", 3)}, noCastRoll)
 	a.wantVeil(t, "Pensantus", greaterVeilKey, true)
 	for a.get(t, a.master).GetRound() < 10 {
 		a.passTo(t, e, "Toren")

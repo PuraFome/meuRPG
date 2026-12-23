@@ -503,7 +503,7 @@ func shownPartOf(sp partRecord, p playdb.PendingDamage, rule combat.CriticalRule
 	note := sp.Note
 	if sp.Key == partWeapon && count > 0 && p.ExtraDice > 0 {
 		count += int(p.ExtraDice)
-		note = joinNote(note, fmt.Sprintf("inclui %dd%d do %s", p.ExtraDice, sp.Sides, extraDiceName(p.ExtraDice, p.SavageDice)))
+		note = damagesteps.JoinNote(note, fmt.Sprintf("inclui %dd%d do %s", p.ExtraDice, sp.Sides, extraDiceName(p.ExtraDice, p.SavageDice)))
 	}
 	sh := shownPart{key: sp.Key, label: sp.Label, source: sp.Source, reason: sp.Reason, note: note, count: count, fixed: fixed, sides: sp.Sides}
 	if sp.Table == tableHitEffect && !reads { // the dice, the words and the reason of a spell are its caster's and the master's (RN-10)
@@ -1344,7 +1344,7 @@ func (s *Service) ownModifiersOf(ctx context.Context, c *combatTx, campaignID st
 		if !rules.ResistanceActive(r.While, raging) {
 			continue
 		}
-		out = append(out, traitModifier(r))
+		out = append(out, damagesteps.TraitModifier(r))
 	}
 	for _, r := range sheet.Traits.DamageReductions {
 		m := combat.Modifier{Kind: combat.StepReduction, Source: r.Source, Amount: r.Amount}
@@ -1354,22 +1354,6 @@ func (s *Service) ownModifiersOf(ctx context.Context, c *combatTx, campaignID st
 		out = append(out, m)
 	}
 	return out, nil
-}
-
-// traitModifier is the modifier a sheet's resistance, immunity or vulnerability makes. A trait of the
-// content that names no kind is a resistance.
-func traitModifier(r link.Resistance) combat.Modifier {
-	m := combat.Modifier{Kind: combat.StepResistance, Source: r.Source, DamageTypes: r.DamageTypes}
-	switch r.Kind {
-	case rules.ResistanceKindImmune:
-		m.Kind = combat.StepImmunity
-	case rules.ResistanceKindVulnerable:
-		m.Kind = combat.StepVulnerability
-	}
-	if r.Nonmagical {
-		m.Qualifier = combat.QualifierNonmagical
-	}
-	return m
 }
 
 // statBlockModifiers are the immunities, resistances and vulnerabilities of a creature
@@ -1749,12 +1733,4 @@ func (r *partsRoll) scale(from, to int, st *replayState) {
 		}
 	}
 	r.adjust = func(shown int) int { return adjustedDamage(st, shown) }
-}
-
-// joinNote puts two notes of a part in one line.
-func joinNote(a, b string) string {
-	if a == "" {
-		return b
-	}
-	return a + "; " + b
 }

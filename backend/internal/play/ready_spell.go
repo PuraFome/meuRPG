@@ -144,7 +144,7 @@ func (f *readyFlow) holdSpell(ctx context.Context) error {
 	}
 	cf.out.made = actionEvent{CastID: uuid.New().String(), Slot: cf.slot}
 	cf.sp.Concentration = true // a readied spell holds concentration whatever its duration
-	for _, phase := range []func(context.Context) error{cf.spendCastSlot, cf.noteSpellCast, func(ctx context.Context) error { return cf.concentrateOn(ctx, concentrationReadied) }, cf.markHunters} {
+	for _, phase := range []func(context.Context) error{cf.spendCastSlot, cf.noteSpellCast, func(ctx context.Context) error { return cf.concentrateOn(ctx, concentrationReadied) }, cf.markHunters, cf.endOnCast} {
 		if err := phase(ctx); err != nil {
 			return err
 		}

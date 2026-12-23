@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
 // Casting outside a combat (SRD 5.1, "Spellcasting"): rituals, spells that take
@@ -373,6 +374,9 @@ func (s *Service) castOutside(ctx context.Context, c *combatTx, m authz.Membersh
 		return castOutcome{}, err
 	}
 	if long {
+		if err := s.endOnAction(ctx, c, stub(plan.g.caster), rules.EndsOnCast); err != nil {
+			return castOutcome{}, err
+		}
 		made, err := s.startLongCast(ctx, c, plan, closed)
 		made.vitals = append(spent, made.vitals...)
 		return made, err

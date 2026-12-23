@@ -302,3 +302,23 @@ func TestEffectTagsPT(t *testing.T) {
 		t.Errorf("EffectTagsPT =\n %q\nwant\n %q", got, want)
 	}
 }
+
+// ends_on takes attack and cast, each once: what ends an effect for its bearer is the file's to say.
+func TestLoadCombatEffectsReadsWhatEndsAnEffectForItsBearer(t *testing.T) {
+	t.Parallel()
+	conds := allConditionsJSON("")
+	for name, c := range map[string]struct {
+		endsOn string
+		ok     bool
+	}{
+		"both":    {`["attack","cast"]`, true},
+		"unknown": {`["move"]`, false},
+		"twice":   {`["cast","cast"]`, false},
+	} {
+		spell := `"spell:bless":{"applies":"all","ends_on":` + c.endsOn + `}`
+		err := combatEffectsFixture().loadCombatEffects(fixtureFile(conds, spell, `"effect:x":{"visibility":"public"}`))
+		if (err == nil) != c.ok {
+			t.Errorf("%s: error = %v, want accepted: %v", name, err, c.ok)
+		}
+	}
+}

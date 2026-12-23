@@ -16,6 +16,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -595,6 +596,11 @@ func (s *Service) startContestTx(ctx context.Context, c *combatTx, st contestSta
 		return actionEvent{}, err
 	}
 	c.characterID = &r.initiator.CharacterID
+	if st.purpose != playv1.ContestPurpose_CONTEST_PURPOSE_ESCAPE { // a grapple and a shove are attacks
+		if err := s.endOnAction(ctx, c, r.initiator, rules.EndsOnAttack); err != nil {
+			return actionEvent{}, err
+		}
+	}
 	made := actionEvent{
 		Round: c.enc.Round, Secret: secretOf(r.initiator, r.defender), Actor: r.initiator.ID, Target: r.defender.ID,
 		Contest: &contestEvent{ContestID: contestID, Purpose: st.purposeKey, Line: line, Waiting: winner == ""},

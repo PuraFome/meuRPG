@@ -249,6 +249,9 @@ func (s *Service) useShield(ctx context.Context, c *combatTx, w playdb.ReactionW
 	if err := spendReactionAs(ctx, c, target, string(reaction.Shield)); err != nil {
 		return none, nil, err
 	}
+	if err := s.endOnAction(ctx, c, target, rules.EndsOnCast); err != nil {
+		return none, nil, err
+	}
 	if err := c.q.SetCombatantAcBonus(ctx, playdb.SetCombatantAcBonusParams{ID: target.ID, AcBonus: combat.ShieldACBonus}); err != nil {
 		return none, nil, fmt.Errorf("give the armor class bonus: %w", err)
 	}

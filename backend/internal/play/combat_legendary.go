@@ -5,13 +5,13 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
-	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
+	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -38,7 +38,7 @@ func (s *Service) addStatBlockProfiles(ctx context.Context, campaignID string, n
 			}
 			n.parry = slices.ContainsFunc(p.Reactions, func(r rules.MonsterReaction) bool { return r.Kind == rules.ReactionKindParry && r.ACBonus > 0 })
 		}
-		n.sunTrait = sunTraitOf(content, n.monsterKey)
+		n.sunTrait = apiwords.SunTrait(content, n.monsterKey)
 		if plan, ok := content.MonsterPlan(n.monsterKey); ok {
 			n.limited = limitedActionsOf(plan)
 			n.legendaryDetail = legendaryAttackDetails(n.legendary, plan)
@@ -99,40 +99,13 @@ func attackDetailPT(a rules.ActionPlan) string {
 	parts := []string{fmt.Sprintf("%s: %+d", name, a.Attack.Bonus)}
 	var dmg []string
 	for _, d := range a.Damage {
-		dmg = append(dmg, damageDiceText(d.Dice)+" de "+d.TypeNamePT)
+		dmg = append(dmg, statblock.DamageDiceText(d.Dice)+" de "+d.TypeNamePT)
 	}
 	if len(dmg) > 0 {
 		parts = append(parts, strings.Join(dmg, " + "))
 	}
-	parts = append(parts, "alcance "+attackReachPT(a.Attack))
+	parts = append(parts, "alcance "+statblock.AttackReachPT(a.Attack))
 	return strings.Join(parts, " · ")
-}
-
-// damageDiceText writes a damage part's dice: "2d8 + 8", "1d6 - 1", or a flat "5".
-func damageDiceText(d rules.DiceFormula) string {
-	if d.Count == 0 {
-		return strconv.Itoa(d.Bonus)
-	}
-	text := fmt.Sprintf("%dd%d", d.Count, d.Sides)
-	switch {
-	case d.Bonus > 0:
-		text += fmt.Sprintf(" + %d", d.Bonus)
-	case d.Bonus < 0:
-		text += fmt.Sprintf(" - %d", -d.Bonus)
-	}
-	return text
-}
-
-// attackReachPT is a melee attack's reach in meters, or a ranged attack's range ("18 m / 72 m").
-func attackReachPT(a *rules.ActionAttack) string {
-	if a.Melee {
-		return reach.Meters(conv.Int32(a.ReachFt))
-	}
-	text := reach.Meters(conv.Int32(a.RangeFt))
-	if a.LongRangeFt > 0 {
-		text += " / " + reach.Meters(conv.Int32(a.LongRangeFt))
-	}
-	return text
 }
 
 // creatureLimits are the limited actions of the creatures of a stat block that the viewer reads: all of them for the
@@ -155,7 +128,7 @@ func (s *Service) creatureLimits(ctx context.Context, campaignID string, d *enco
 	for _, c := range mine {
 		n := masterNPC{}
 		if v.master {
-			n.sunTrait = sunTraitOf(content, conv.OrZero(c.MonsterKey))
+			n.sunTrait = apiwords.SunTrait(content, conv.OrZero(c.MonsterKey))
 		}
 		if plan, ok := content.MonsterPlan(conv.OrZero(c.MonsterKey)); ok {
 			n.limited = limitedActionsOf(plan)

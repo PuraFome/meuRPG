@@ -49,7 +49,7 @@ func TestASpellAGrappleOrAShoveEndsInvisibility(t *testing.T) {
 	t.Parallel()
 	enders := []veiledEnder{
 		{"a spell attack cantrip of the caster itself", "Pensantus", func(t *testing.T, a *armed, e *playv1.Encounter) {
-			a.mustCast(t, a.ana, e, "Pensantus", fireBolt, nil, a.at(t, "Goblin"), spellRollInApp)
+			a.mustAttack(t, a.ana, e, "Pensantus", fireBolt, "Goblin", inAppRoll)
 		}},
 		{"a spell attack with a slot", "Brisa", func(t *testing.T, a *armed, e *playv1.Encounter) {
 			a.mustCast(t, a.bia, e, "Brisa", guidingBolt, slotOfLevel(1), a.at(t, "Goblin"), spellRollInApp)
@@ -151,6 +151,14 @@ func TestUndoKindSpellCastInvisibility(t *testing.T) {
 	a.wantConcentrating(t, "")
 }
 
+// wantCastEnded checks the cast outside a combat ended and nobody concentrates on it.
+func (a *armed) wantCastEnded(t *testing.T, id string) {
+	t.Helper()
+	if got := a.castByID(t, a.master, id); got.GetStatus() != playv1.OutsideCastStatus_OUTSIDE_CAST_STATUS_ENDED || got.GetConcentrating() {
+		t.Errorf("the emptied cast = %v, want ended with no concentration", got)
+	}
+}
+
 // Out of a combat the effect is a row of the target, and another cast by the target ends it. The
 // cast that gives it to the caster itself does not.
 func TestASpellOutsideACombatEndsInvisibility(t *testing.T) {
@@ -163,7 +171,7 @@ func TestASpellOutsideACombatEndsInvisibility(t *testing.T) {
 			if c.self {
 				bearer, u = a.pens, a.ana
 			}
-			a.mustCastOut(t, a.ana, a.pens, veilKey, slotOfLevel(2), false, []*charactersv1.Character{bearer})
+			veil := a.mustCastOut(t, a.ana, a.pens, veilKey, slotOfLevel(2), false, []*charactersv1.Character{bearer}).GetCast()
 			if n := a.effectRows(t, bearer.GetId(), veilKey); n != 1 {
 				t.Fatalf("%s has %d rows of the spell, want 1", bearer.GetName(), n)
 			}
@@ -175,6 +183,7 @@ func TestASpellOutsideACombatEndsInvisibility(t *testing.T) {
 			if n := a.effectRows(t, bearer.GetId(), veilKey); n != 0 {
 				t.Errorf("%s has %d rows after casting, want none", bearer.GetName(), n)
 			}
+			a.wantCastEnded(t, veil.GetId())
 		})
 	}
 }

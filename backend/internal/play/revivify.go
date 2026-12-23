@@ -373,6 +373,9 @@ func (s *Service) revivifyWrite(ctx context.Context, c *combatTx, m authz.Member
 	if out.made, out.vitals, err = s.spendForRevivify(ctx, c, caster, slot); err != nil {
 		return nil, err
 	}
+	if err := s.endOnAction(ctx, c, caster, rules.EndsOnCast); err != nil {
+		return nil, err
+	}
 	if c.replay != nil && c.replay.countered {
 		return s.revivifyCountered(ctx, c, caster, slot, out)
 	}

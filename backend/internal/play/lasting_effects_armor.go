@@ -30,7 +30,7 @@ import (
 // lists, with the armor class worked out for the target when the effect sets one. false means the
 // effect does not take hold (Mage Armor on a creature that wears armor, or on a basic sheet).
 func (s *Service) modifiersFor(ctx context.Context, c *combatTx, def *rules.EffectDef, characterID string, opts castOpts) ([]rules.EffectModifier, bool, error) {
-	mods := slices.Clone(def.Modifiers)
+	mods := append([]rules.EffectModifier{}, def.Modifiers...) // never nil: the row stores a list
 	for i, m := range mods {
 		switch {
 		case m.Kind == rules.ModifierCheckAdvantage && m.Choose:

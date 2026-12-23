@@ -789,7 +789,7 @@ func (f *castFlow) spend(ctx context.Context) error {
 	if f.out.made.CutGroup, err = f.s.cutGroupOfAnswer(ctx, f.c); err != nil {
 		return err
 	}
-	for _, phase := range []func(context.Context) error{f.spendCastSlot, f.spendGrantUse, f.spendPoints, f.spendTableOptions, f.spendEconomy, f.noteSpellCast} {
+	for _, phase := range []func(context.Context) error{f.spendCastSlot, f.spendGrantUse, f.spendPoints, f.spendTableOptions, f.spendEconomy, f.noteSpellCast, f.endOnCast} {
 		if err := phase(ctx); err != nil {
 			return err
 		}
@@ -962,6 +962,9 @@ func (f *castFlow) bringSummons(ctx context.Context) error {
 func (f *castFlow) affect(ctx context.Context) error {
 	f.c.castID = f.out.made.CastID
 	f.hidden = f.caster.Hidden
+	if err := f.refreshedConditions(ctx, f.targs); err != nil { // the caster's own copy stays as read: its attack rolls with it
+		return err
+	}
 	if f.sp.HP != nil {
 		return f.affectHitPoints(ctx)
 	}

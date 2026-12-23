@@ -9,6 +9,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -51,27 +52,12 @@ func (s *Service) explainEffectReason(d *encounterData, who playdb.Combatant, v 
 	default:
 		return
 	}
-	for _, r := range reasonsOf(o) {
+	for _, r := range apiwords.Reasons(o) {
 		r.TextPt = player
 		if v.master {
 			r.TextMasterPt = master
 		}
 	}
-}
-
-// reasonsOf are the reasons of the disabled lines of a turn.
-func reasonsOf(o *rulesv1.TurnOptions) []*rulesv1.DisabledReason {
-	var out []*rulesv1.DisabledReason
-	for _, a := range o.GetAttacks() {
-		out = append(out, a.GetReason())
-	}
-	for _, sp := range o.GetSpells() {
-		out = append(out, sp.GetReason())
-	}
-	for _, a := range append(append([]*rulesv1.ActionOption{}, o.GetStandardActions()...), o.GetFeatureActions()...) {
-		out = append(out, a.GetReason())
-	}
-	return out
 }
 
 func incapacitatingOf(conds []string) []string {
