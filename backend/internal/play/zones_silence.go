@@ -39,9 +39,9 @@ func boardOf(enc playdb.Encounter) grid.Grid {
 	return grid.Grid{Columns: int(enc.GridColumns), Rows: int(enc.GridRows)}
 }
 
-// mountsOf reads the combatants for a rider alone, whose space is its mount's.
-func mountsOf(ctx context.Context, q *playdb.Queries, encounterID string, who playdb.Combatant) ([]playdb.Combatant, error) {
-	if who.MountedOnID == nil {
+// mountsOf reads the combatants for a rider alone, whose space is its mount's, when some zone of zs asks for it.
+func mountsOf(ctx context.Context, q *playdb.Queries, encounterID string, who playdb.Combatant, zs []*zone) ([]playdb.Combatant, error) {
+	if who.MountedOnID == nil || len(zs) == 0 {
 		return nil, nil
 	}
 	cs, err := q.ListCombatants(ctx, encounterID)
@@ -90,18 +90,26 @@ func errMute() error {
 	return connect.NewError(connect.CodeFailedPrecondition, errors.New("the caster cannot speak where it stands: a spell with a verbal component cannot be cast"))
 }
 
-// mutedIn says the combatant is entirely inside a Silence of the combat.
-func mutedIn(ctx context.Context, q *playdb.Queries, encounterID string, who playdb.Combatant) (bool, error) {
+// silencing are the zones that are a Silence.
+func silencing(zs []*zone) []*zone {
+	return slices.DeleteFunc(slices.Clone(zs), func(z *zone) bool { return !z.def.silences })
+}
+
+// mutedIn says the combatant is entirely inside a Silence of the combat. held are the combatants when the caller has
+// them, else nil.
+func mutedIn(ctx context.Context, q *playdb.Queries, encounterID string, who playdb.Combatant, held []playdb.Combatant) (bool, error) {
 	if !placed(who) {
 		return false, nil
 	}
 	zs, err := readZonesOf(ctx, q, encounterID)
-	if err != nil {
+	if zs = silencing(zs); err != nil || len(zs) == 0 {
 		return false, err
 	}
-	cs, err := mountsOf(ctx, q, encounterID, who)
-	if err != nil {
-		return false, err
+	cs := held
+	if cs == nil {
+		if cs, err = mountsOf(ctx, q, encounterID, who, zs); err != nil {
+			return false, err
+		}
 	}
 	var board grid.Grid
 	if spaceOf(cs, who).Side > 1 { // one square is always on the grid
@@ -115,8 +123,8 @@ func mutedIn(ctx context.Context, q *playdb.Queries, encounterID string, who pla
 }
 
 // refuseMuted refuses the cast of a spell with a verbal component to a caster entirely inside a Silence.
-func refuseMuted(ctx context.Context, c *combatTx, caster playdb.Combatant) error {
-	muted, err := mutedIn(ctx, c.q, c.enc.ID, caster)
+func refuseMuted(ctx context.Context, c *combatTx, caster playdb.Combatant, held []playdb.Combatant) error {
+	muted, err := mutedIn(ctx, c.q, c.enc.ID, caster, held)
 	if err != nil {
 		return err
 	}
@@ -131,5 +139,5 @@ func (f *castFlow) checkSilence(ctx context.Context) error {
 	if !f.sp.Verbal {
 		return nil
 	}
-	return refuseMuted(ctx, f.c, f.caster)
+	return refuseMuted(ctx, f.c, f.caster, f.cs)
 }

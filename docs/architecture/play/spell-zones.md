@@ -48,10 +48,11 @@ Without a grid (`isTheatre`) a spell is not placed, so there is no zone.
 
 | Where | What it does |
 | --- | --- |
-| `zonesAfterSteps` (`zones_hooks.go`) | Called with the creatures that changed square: `moveInTx` (the mover and the creature it dragged; this also covers the master's move and a placement), `castFlow.teleport` (Misty Step's landing, `combat_teleport.go`), `pusher.enterZones` (a push by a cast or by the Open Hand technique) and the shove outcome (`shovePushes`). A step has where the creature stood and the squares it went through (the straight line for a walk, only the end for a jump or a placement; a walk, a push and a shove also say they travelled, and Spike Growth counts the squares of the straight line from where the creature stood to where it landed). A zone catches a step that comes into it: one square inside whose predecessor is outside |
+| `zonesAfterSteps` (`zones_hooks.go`) | Called with the creatures that changed square: `moveInTx` (the mover and the creature it dragged; this also covers the master's move and a placement), `castFlow.teleport` (Misty Step's landing, `combat_teleport.go`), `pusher.enterZones` (a push by a cast or by the Open Hand technique) and the shove outcome (`shovePushes`). A mount and a dismount step the rider too (`rideWrite`), with the squares it took before the ride and after it. A step has where the creature stood and the squares it went through (the straight line for a walk, only the end for a jump or a placement; a walk, a push and a shove also say they travelled). The creature takes all the squares of its size, a rider those of its mount, and is in a zone when any of them is. A zone catches a step that comes into it: the creature has a square inside where it had none. Spike Growth counts the steps of the straight line from where it stood to where it landed on which it has a square inside |
 | `zonesAtTurnStart` | Called at the end of `startOfTurnEffects`: ends the zones whose round is out, moves the zones that drift, then catches every creature that starts its turn inside |
 | `zonesAtTurnEnd` | Called when a member's part of the turn ends (`closeTurnPart`), right before the saves of the effects open: both questions are then open together, in no order. It catches the creature if it stands in a zone that asks at the end of the turn: in Grease, or in reach of a Wall of Fire (`endsOn`). Its hit mark is `"<round>:<leader>:end"`, so the entry and the end of one turn each ask once |
-| `followCaster` | Part of `zonesAfterSteps`: when the creature that moved owns a zone centred on it, the zone is placed on its square and the creatures the new area covers and the old one did not are caught as if they had come in |
+| `followCaster` | Part of `zonesAfterSteps`: when the creature that moved owns a zone centred on it, the zone is placed on its squares and the creatures the new area covers and the old one did not are caught as if they had come in |
+| `relayZones` | A creature that changes size where it stands (Wild Shape starts or ends, or is undone) has its following zones, and its rider's, laid again in the same transaction. Who a start of a form newly covers is caught; an end and an undo catch nobody |
 
 The undo of a move, of a push or of a shove puts the creature back and re-evaluates nothing.
 
@@ -86,8 +87,8 @@ A hidden caster's cloud or wall still blocks sight.
 
 ## Stinking Cloud
 
-A creature that starts its turn with its square in the cloud makes a Constitution save, and on a failure its action for the turn is spent (`retchOnTheTurn`).
-Creatures occupy one square, so "wholly inside" means the creature's square is in the cloud.
+A creature that starts its turn with a square in the cloud makes a Constitution save, and on a failure its action for the turn is spent (`retchOnTheTurn`).
+The app asks it of a creature with any square in the cloud.
 A creature immune to poison damage or to the poisoned condition is not asked (`immuneToRetching`).
 Nothing else counts: no rule reads the creature's type, because the SRD data has none for this.
 The text a player reads when asked is in `zoneSaveText` (`zones_save.go`).
@@ -96,8 +97,8 @@ The text a player reads when asked is in `zoneSaveText` (`zones_save.go`).
 
 Silence (`zoneOpen`, `silences`) asks nobody and the cast hits nobody; the zone is a sphere of 20 feet that does not spread around corners.
 Its three effects are read where they matter, from the zones of the combat; none is stored on a creature.
-Creatures occupy one square, so "entirely inside" is the creature's square in the sphere.
-`occupiedSquares` (`zones_silence.go`) is the one place that says which squares a creature covers, and `zone.holds` asks that all of them are in the zone.
+"Entirely inside" is every square of the creature that is on the map being in the sphere.
+`occupiedSquares` (`zones_silence.go`) says which squares those are; a rider's are its mount's.
 `silencedBy` says a combatant is entirely inside any Silence of the combat.
 
 - **Verbal gate.** `castFlow.checkSilence` runs right after `pickSlot`, before anything is spent.

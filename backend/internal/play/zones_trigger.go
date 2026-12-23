@@ -425,7 +425,7 @@ func keepCastEffects(made *actionEvent, key string, rows []playdb.CombatantState
 	}
 }
 
-// spikeCatch hurts a creature for each square it crossed in a Spike Growth.
+// spikeCatch hurts a creature for each step on which it had a square in a Spike Growth.
 // Nobody is spared, and the same creature is hurt again on every move.
 // A flier is not: it moves over the ground, as difficult terrain costs it nothing.
 func (s *Service) spikeCatch(ctx context.Context, c *combatTx, z *zone, st zoneStep) error {

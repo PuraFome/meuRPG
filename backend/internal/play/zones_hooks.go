@@ -2,11 +2,15 @@ package play
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
+	"github.com/jackc/pgx/v5"
+
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -27,7 +31,8 @@ type zoneStep struct {
 	// travels says the creature crossed the squares to get there: a walk or a push.
 	// A jump, a teleport and a placement do not cross them.
 	travels bool
-	space   grid.Space // what the creature takes, moved along from and path; zero is one square
+	space   grid.Space  // what the creature takes, moved along path; zero is one square
+	was     *grid.Space // what it took before the step, when a ride changed it; nil is space on from
 }
 
 // currentMark is the turn that runs: the round and the first member of the group on turn.
@@ -53,7 +58,10 @@ func (s *Service) zonesAfterSteps(ctx context.Context, c *combatTx, steps ...zon
 	for _, st := range withRiders(cs, steps) {
 		who, _ := combatantByID(cs, st.who) // one that is gone reads as one square
 		st.space = spreadOf(cs, who, true)
-		if err := s.followCaster(ctx, c, zs, st.who, mark, c.enc.Round); err != nil {
+		if st.was == nil {
+			st.was = st.space.Before(st.from)
+		}
+		if err := s.followCaster(ctx, c, zs, st.who, mark, c.enc.Round, followMoved); err != nil {
 			return err
 		}
 		for _, z := range zs {
@@ -87,7 +95,7 @@ func (s *Service) zoneAfterStep(ctx context.Context, c *combatTx, z *zone, st zo
 	if z.def.kind == zoneSpikes {
 		return s.spikeCatch(ctx, c, z, st)
 	}
-	if !st.space.Enters(st.from, st.path, z.has) {
+	if !st.space.EntersAfter(st.was, st.path, z.has) {
 		return nil
 	}
 	return s.catchByID(ctx, c, zoneCatch{z: z, why: zoneWhyEnter, mark: mark, round: c.enc.Round}, st.who)
@@ -112,9 +120,17 @@ func zoneSquares(z *zone, terrain grid.Terrain, from grid.Space) []grid.Square {
 	return terrain.OpenAround(grid.Area{Shape: z.def.shape, SizeFt: z.sizeFt()}, from, z.def.corners)
 }
 
-// followCaster moves the zones centered on a combatant that moved to where it stands, and catches the
-// creatures the new area reaches that the old one did not.
-func (s *Service) followCaster(ctx context.Context, c *combatTx, zs []*zone, ownerID, mark string, round int32) error {
+// follow says why a zone centered on a creature is laid again.
+type follow int
+
+const (
+	followMoved  follow = iota // the creature changed square: who the area now reaches is caught
+	followGrew                 // it may take more squares where it stands: the same
+	followResize               // the same with nobody caught: it shrank, or an undo
+)
+
+// followCaster lays the zones centered on a combatant on the squares it takes now.
+func (s *Service) followCaster(ctx context.Context, c *combatTx, zs []*zone, ownerID, mark string, round int32, why follow) error {
 	var mine []*zone
 	for _, z := range owned(zs, ownerID) {
 		if z.def.movement == playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FOLLOWS_CASTER {
@@ -138,14 +154,72 @@ func (s *Service) followCaster(ctx context.Context, c *combatTx, zs []*zone, own
 	}
 	for _, z := range mine {
 		from := spaceOf(cs, owner)
-		if z.origin() == from.At {
-			continue
+		switch {
+		case why == followResize:
+			err = z.place(ctx, c, from.At, zoneSquares(z, terrain, from))
+		case why == followMoved && z.origin() == from.At:
+		default:
+			err = s.relocate(ctx, c, z, terrain, from, mark, round)
 		}
-		if err := s.relocate(ctx, c, z, terrain, from, mark, round); err != nil {
+		if err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// relayZones lays again the zones that follow a combatant, or its rider, whose size changed where it stands.
+func (s *Service) relayZones(ctx context.Context, c *combatTx, ownerID string, why follow) error {
+	if isTheatre(c.enc) || c.enc.Status != statusActive {
+		return nil
+	}
+	zs, err := listZones(ctx, c)
+	if err != nil || len(zs) == 0 {
+		return err
+	}
+	cs, err := listCombatants(ctx, c)
+	if err != nil {
+		return err
+	}
+	ids := []string{ownerID}
+	if rider := riderOf(cs, ownerID); rider != nil {
+		ids = append(ids, rider.ID)
+	}
+	for _, id := range ids {
+		if err := s.followCaster(ctx, c, zs, id, currentMark(c), c.enc.Round, why); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// reshape gives a combatant the numbers of its body and lays its zones again.
+func (s *Service) reshape(ctx context.Context, c *combatTx, who playdb.Combatant, body link.Character, why follow) error {
+	if err := applyBody(ctx, c, who, body); err != nil {
+		return err
+	}
+	return s.relayZones(ctx, c, who.ID, why)
+}
+
+// relayZonesOfCharacter is relayZones, with nobody caught, where a form ended with only the vitals at hand.
+func (s *Service) relayZonesOfCharacter(ctx context.Context, q *playdb.Queries, tx pgx.Tx, sessionID, campaignID, characterID string) error {
+	enc, err := q.GetOpenEncounter(ctx, sessionID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("find the open encounter: %w", err)
+	}
+	cs, err := q.ListCombatants(ctx, enc.ID)
+	if err != nil {
+		return fmt.Errorf("list the combatants: %w", err)
+	}
+	i := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return o.Kind == kindPlayer && o.CharacterID == characterID })
+	if i < 0 {
+		return nil
+	}
+	c := &combatTx{q: q, tx: tx, session: playdb.GameSession{ID: sessionID, CampaignID: campaignID}, enc: enc}
+	return s.relayZones(ctx, c, cs[i].ID, followResize)
 }
 
 // relocate puts a zone with its origin on the stored square of from, spread from its squares, and catches who it now
@@ -210,13 +284,14 @@ func (s *Service) zonesAtTurnEnd(ctx context.Context, c *combatTx, who playdb.Co
 	if err != nil {
 		return err
 	}
-	cs, err := mountsOf(ctx, c.q, c.enc.ID, who)
+	zs = slices.DeleteFunc(zs, func(z *zone) bool { return !z.def.onTurnEnd })
+	cs, err := mountsOf(ctx, c.q, c.enc.ID, who, zs)
 	if err != nil {
 		return err
 	}
 	mark := currentMark(c) + ":end"
 	for _, z := range zs {
-		if !z.def.onTurnEnd || !z.endsOn(spaceOf(cs, who)) {
+		if !z.endsOn(spaceOf(cs, who)) {
 			continue
 		}
 		if err := s.catchByID(ctx, c, zoneCatch{z: z, why: zoneWhyEnd, mark: mark, round: c.enc.Round}, who.ID); err != nil {

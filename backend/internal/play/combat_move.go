@@ -981,7 +981,7 @@ func (s *Service) publishMove(ctx context.Context, campaignID string, d *encount
 	s.publishRideAlong(ctx, campaignID, d, a.moved, squareOfState(a.made.From))
 	s.publishDoorsOpened(ctx, campaignID, d.enc, a)
 	a.th.after(ctx, campaignID, d.enc)
-	s.noticeAfterMove(ctx, campaignID, d.enc, a.moved) // a trap near where the mover ended may be noticed (MR-035)
+	s.noticeAfterMove(ctx, campaignID, d.enc, d.cs, a.moved) // a trap near where the mover ended may be noticed (MR-035)
 }
 
 // publishCoverCleared tells who saw the combatant that its cover mark is gone.

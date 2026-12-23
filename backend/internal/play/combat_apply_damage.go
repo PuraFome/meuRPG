@@ -16,6 +16,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
@@ -342,7 +343,7 @@ func (f *applyDamageFlow) landBeast(ctx context.Context) error {
 // below 0. At 0 it is down ("Caído") and makes death saves.
 func (f *applyDamageFlow) landNormal(ctx context.Context) error {
 	dmg := combat.ApplyDamage(int(f.now.GetHitPointsCurrent()), int(f.now.GetHitPointsTemporary()), int(f.amount))
-	if relentlessEndurance(f.now, dmg) { // the half-orc stays on its feet with 1 hit point (SRD 5.1)
+	if vitalsdiff.Relentless(f.now, resRelentlessEndurance, dmg) { // the half-orc stays on its feet with 1 hit point (SRD 5.1)
 		if _, err := f.s.spendResource(ctx, f.c, f.target.CharacterID, resRelentlessEndurance, 1); err != nil {
 			return err
 		}

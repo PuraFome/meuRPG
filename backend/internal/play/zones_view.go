@@ -7,6 +7,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/space"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -48,7 +49,10 @@ func (z *zone) onlySeen(view *playv1.SpellZone, v combatViewer) bool {
 		return true
 	}
 	seen := func(sq grid.Square) bool { return v.sight.sight.Sees(v.userID, sq) }
-	own := func(sq grid.Square) bool { return seen(sq) || z.faces(sq, seen) }
+	// The edge of a zone that blocks sight is read too; the squares behind it are not.
+	own := func(sq grid.Square) bool {
+		return seen(sq) || (z.def.sight != sightNone && space.Faces(sq, z.has, seen))
+	}
 	kept := slices.DeleteFunc(slices.Clone(z.squares), func(sq grid.Square) bool { return !own(sq) })
 	if len(kept) == 0 {
 		return false
@@ -65,23 +69,6 @@ func (z *zone) onlySeen(view *playv1.SpellZone, v combatViewer) bool {
 		view.SizeFt = clamp32(grid.RangeFt(kept[0], kept[len(kept)-1])+grid.FeetPerSquare, 0, math.MaxInt32) // the length read, not the wall's
 	}
 	return true
-}
-
-// faces says whether the square of a zone that blocks sight faces the viewer: it touches a square they see now. The
-// fog never counts such a square as seen, since nothing past the edge of the cloud or the wall shows, but the edge
-// itself does. The squares behind it are not read.
-func (z *zone) faces(sq grid.Square, seen func(grid.Square) bool) bool {
-	if z.def.sight == sightNone || !z.has(sq) {
-		return false
-	}
-	for dr := -1; dr <= 1; dr++ {
-		for dc := -1; dc <= 1; dc++ {
-			if near := (grid.Square{Col: sq.Col + dc, Row: sq.Row + dr}); near != sq && !z.has(near) && seen(near) {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // occupantsFor are the creatures standing in the area now that the viewer sees.

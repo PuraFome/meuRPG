@@ -199,7 +199,7 @@ func (u *undoer) putShape(ctx context.Context, who playdb.Combatant, want *shape
 		return nil, err
 	}
 	u.c.told = append(u.c.told, restored)
-	return restored, applyBody(ctx, u.c, who, body)
+	return restored, u.s.reshape(ctx, u.c, who, body, followResize)
 }
 
 // putCreatureOrVitals puts back the hit points of a combatant: an NPC or a creature

@@ -664,11 +664,15 @@ func (th *trapHook) after(ctx context.Context, campaignID string, enc playdb.Enc
 // that ended a move on a map with traps (MR-035): after the commit, so the maps
 // module sees the square the mover stands on now. A failure is logged and never
 // fails the move.
-func (s *Service) noticeAfterMove(ctx context.Context, campaignID string, enc playdb.Encounter, moved playdb.Combatant) {
+func (s *Service) noticeAfterMove(ctx context.Context, campaignID string, enc playdb.Encounter, cs []playdb.Combatant, moved playdb.Combatant) {
 	if s.traps == nil || enc.MapID == nil || enc.Status != statusActive || moved.Kind == kindNPC || !placed(moved) {
 		return
 	}
-	ob := maplink.Observer{CharacterID: moved.CharacterID, At: squareOfCombatant(moved), Squares: s.lookingOut(ctx, campaignID, enc, moved)}
+	looking, err := s.lookingFrom(ctx, nil, campaignID, enc, cs, moved)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "play: cannot read the walls around a creature", "error", err)
+	}
+	ob := maplink.Observer{CharacterID: moved.CharacterID, At: squareOfCombatant(moved), Squares: looking}
 	if isCreature(moved) {
 		eyes, ok, err := s.roster.CreatureEyes(ctx, nil, campaignID, conv.OrZero(moved.MonsterKey))
 		if err != nil {
@@ -685,18 +689,17 @@ func (s *Service) noticeAfterMove(ctx context.Context, campaignID string, enc pl
 	}
 }
 
-// lookingOut are the squares a big creature looks from; nil for one square, and when the walls cannot be read.
-func (s *Service) lookingOut(ctx context.Context, campaignID string, enc playdb.Encounter, who playdb.Combatant) []grid.Square {
-	space := s.seenSpace(ctx, enc, who)
+// lookingFrom are the squares a big creature looks from; nil for one square.
+func (s *Service) lookingFrom(ctx context.Context, tx pgx.Tx, campaignID string, enc playdb.Encounter, cs []playdb.Combatant, who playdb.Combatant) ([]grid.Square, error) {
+	space := spreadOf(cs, who, false)
 	if space.Side <= 1 {
-		return nil
+		return nil, nil
 	}
-	terrain, err := s.terrainOf(ctx, nil, campaignID, enc)
+	terrain, err := s.terrainOf(ctx, tx, campaignID, enc)
 	if err != nil {
-		s.logger.ErrorContext(ctx, "play: cannot read the walls around a creature", "error", err)
-		return nil
+		return nil, err
 	}
-	return terrain.SeeingSquares(space)
+	return terrain.SeeingSquares(space), nil
 }
 
 // ---- the warning before stepping into a trap ----

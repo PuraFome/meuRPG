@@ -177,6 +177,9 @@ func (s *Service) adjustWrite(ctx context.Context, tx pgx.Tx, h *hints, session 
 	if run.touched, err = s.touchCombatOf(ctx, q, session.ID, call.charText, ownBody); err != nil {
 		return err
 	}
+	if err := s.relayAfterLeaving(ctx, q, tx, session.ID, call, ownBody); err != nil {
+		return err
+	}
 	if run.touched != nil {
 		run.visionMap = conv.OrZero(run.touched.MapID)
 		change := vitalsChange{call.m.UserID, call.charText, call.msg.GetEndStates(), before, adjusted}
@@ -192,6 +195,14 @@ func (s *Service) adjustWrite(ctx context.Context, tx pgx.Tx, h *hints, session 
 	run.after = adjusted
 	s.tellAdjusted(h, call.m.CampaignID, *run)
 	return nil
+}
+
+// relayAfterLeaving lays the zones again when leaveBeastForm gave the combatant its own body back.
+func (s *Service) relayAfterLeaving(ctx context.Context, q *playdb.Queries, tx pgx.Tx, sessionID string, call adjustCall, ownBody *link.Character) error {
+	if ownBody == nil {
+		return nil
+	}
+	return s.relayZonesOfCharacter(ctx, q, tx, sessionID, call.m.CampaignID, call.charText)
 }
 
 // leaveBeastForm is what the master taking a druid out of its beast form (the beast's hit

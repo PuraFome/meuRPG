@@ -1304,7 +1304,7 @@ func (s *Service) modifiersOf(ctx context.Context, c *combatTx, campaignID strin
 	if err != nil {
 		return nil, err
 	}
-	muted, err := mutedIn(ctx, c.q, c.enc.ID, who)
+	muted, err := mutedIn(ctx, c.q, c.enc.ID, who, nil)
 	if err != nil {
 		return nil, err
 	}

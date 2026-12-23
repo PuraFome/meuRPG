@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/space"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -87,25 +88,8 @@ func (z *zone) setSquares(sq []grid.Square) {
 	}
 }
 
-// squaresOfJSON reads the squares a row keeps, [[col,row],...].
-func squaresOfJSON(raw []byte) []grid.Square {
-	var pairs [][2]int
-	_ = json.Unmarshal(raw, &pairs) // a value this package wrote
-	out := make([]grid.Square, len(pairs))
-	for i, p := range pairs {
-		out[i] = grid.Square{Col: p[0], Row: p[1]}
-	}
-	return out
-}
-
-func squaresToJSON(sq []grid.Square) []byte {
-	pairs := make([][2]int, len(sq))
-	for i, s := range sq {
-		pairs[i] = [2]int{s.Col, s.Row}
-	}
-	body, _ := json.Marshal(pairs) // ints cannot fail to encode
-	return body
-}
+// squaresOfJSON and squaresToJSON are how a row keeps squares.
+var squaresOfJSON, squaresToJSON = space.ReadSquares, space.WriteSquares
 
 // listZones reads the zones of the combat, oldest first.
 func listZones(ctx context.Context, c *combatTx) ([]*zone, error) {

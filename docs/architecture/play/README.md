@@ -107,14 +107,15 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 | `play/copies` | The labels of the copies of a creature in a combat ("Goblin 1", "Goblin 2"): the longest label and whether a label is a numbered copy of a name |
 | `play/freeroll` | The roll of the free dice roller: what may be asked, the dice, the formula and the log line, the roller's name, the payload of its event and its decode, and the proto of a roll |
 | `play/tvstage` | What the table screen shows, over plain values: the screen of the mirror order or of the pin with its notice, whether a map may go to the TV, whether the Conversa does, and the items of the master's panel with why each cannot be picked |
-| `play/space` | Where a creature goes on the grid, over plain values: what keeps the master from putting its space somewhere, the square near another where it has room, and the placement of a combatant that has none |
+| `play/spellwords` | The Portuguese sentence of a spell that a turn has disabled, written on the turn options |
+| `play/space` | Where a creature goes on the grid, over plain values: what keeps the master from putting its space somewhere, the square near another where it has room, and the placement of a combatant that has none; the squares a zone row keeps and the seen edge of an area |
 | `play/tvline` | The sentence of a combat log entry on the table screen, which names no table content (RN-23) |
 | `play/reach` | How far a spell or an attack reaches, in a combat and out of one (touch, ranged, self), whether a target is beyond it, the distance in meters as the app writes it, the reasons a target is not in reach, the marking of the targets that Distant Spell range leaves in reach, and a creature's natural reach (its stat block's longest melee attack, reach weapons apart; its sheet's with no known key) |
 | `play/sight` | Whether one creature sees another now, over plain values: the observer's senses, blinded and deafened, the subject's invisibility, outline, hide and flight, the distance, and the answer of the fog map about light, walls and clouds |
 | `play/conditions` | A combatant's list of conditions with some added or taken off |
 | `play/statblock` | The stat block action that an attack of an NPC's basic sheet was made from: by the name, cut to the sheet's length, then by the numbers when two actions share it; an action's Portuguese name, the action read as a spell, and the names of the actions that pending damages come from |
 | `play/settling` | What a change of a combat made outside its write read before its transaction, kept in the call's context, against the combat the transaction found under the lock |
-| `play/vitalsdiff` | What a change of a character's vitals is: the changes a heal and a damage on a beast form ask for, the states one ended, and the payload of the event of a correction (the numbers before and after) |
+| `play/vitalsdiff` | What a change of a character's vitals is: whether Relentless Endurance holds a damage, the changes a heal and a damage on a beast form ask for, the states one ended, and the payload of the event of a correction (the numbers before and after) |
 
 A function of `play` that takes no `context.Context`, reads no query and is no `Service` method (a rule, a text builder, a calculation over plain values) moves with its tests when a change edits it, or the PR says why it cannot. The candidates are advantage, the log's text, the contests' calculations and the pure part of the undo kinds. A move lowers the cap by the lines that left `play`.
 

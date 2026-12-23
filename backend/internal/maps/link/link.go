@@ -151,7 +151,7 @@ type Eyes struct {
 
 // Observer is someone who looks for traps: a player's character, or one of its
 // creatures, standing on a square of the map (MR-035, D5). The maps module works
-// out what it sees and notices from the square given, which is why a combat move
+// out what it sees and notices from the squares given, which is why a combat move
 // passes it: the move committed a moment ago, and the combatants' squares the
 // maps module reads for itself may not have caught up.
 type Observer struct {

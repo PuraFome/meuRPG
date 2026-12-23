@@ -506,7 +506,7 @@ func trapDamageVitalsRequest(now *playv1.CharacterVitals, amount int32, ev *acti
 	}
 	dmg := combat.ApplyDamage(int(now.GetHitPointsCurrent()), int(now.GetHitPointsTemporary()), int(amount))
 	req = &playv1.AdjustCharacterVitalsRequest{}
-	if relentlessEndurance(now, dmg) {
+	if vitalsdiff.Relentless(now, resRelentlessEndurance, dmg) {
 		dmg.HP, ev.Relentless = 1, true
 		req.ResourcesUsed = []*playv1.ResourceUsed{{Key: resRelentlessEndurance, Used: usesSpentOf(now, resRelentlessEndurance) + 1}}
 	}

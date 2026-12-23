@@ -106,6 +106,9 @@ func (s *Service) formEnds(ctx context.Context, q *playdb.Queries, tx pgx.Tx, se
 	}); err != nil {
 		return nil, fmt.Errorf("give the combatant its own numbers: %w", err)
 	}
+	if err := s.relayZonesOfCharacter(ctx, q, tx, sessionID, campaignID, characterID); err != nil {
+		return nil, err
+	}
 	seq, err := q.NextSessionEventSeq(ctx, sessionID)
 	if err != nil {
 		return nil, fmt.Errorf("next event number: %w", err)
@@ -151,7 +154,7 @@ func (s *Service) endFormIfAsleep(ctx context.Context, c *combatTx, who playdb.C
 	if err := takeFormClock(ctx, c, who.CharacterID); err != nil {
 		return err
 	}
-	if err := applyBody(ctx, c, who, body); err != nil {
+	if err := s.reshape(ctx, c, who, body, followResize); err != nil {
 		return err
 	}
 	c.characterID = &who.CharacterID
@@ -247,7 +250,7 @@ func (s *Service) damageBeast(ctx context.Context, c *combatTx, target playdb.Co
 	if err := takeFormClock(ctx, c, target.CharacterID); err != nil {
 		return nil, nil, err
 	}
-	if err := applyBody(ctx, c, target, body); err != nil {
+	if err := s.reshape(ctx, c, target, body, followResize); err != nil {
 		return nil, nil, err
 	}
 	c.told = append(c.told, after)
@@ -564,7 +567,11 @@ func (s *Service) shapeSeal(ctx context.Context, c *combatTx, r *shapeRun) (any,
 	r.made.OwnerCharacter = r.characterID
 	if r.inCombat {
 		if !r.stay {
-			if err := applyBody(ctx, c, *r.who, r.body); err != nil {
+			why := followGrew
+			if r.leave {
+				why = followResize
+			}
+			if err := s.reshape(ctx, c, *r.who, r.body, why); err != nil {
 				return nil, err
 			}
 		}
@@ -653,7 +660,7 @@ func (s *Service) shapeUndoSet(ctx context.Context, c *combatTx, ev actionEvent,
 	keep(after)
 	c.told = append(c.told, after)
 	if ok {
-		return applyBody(ctx, c, who, body)
+		return s.reshape(ctx, c, who, body, followResize)
 	}
 	return nil
 }

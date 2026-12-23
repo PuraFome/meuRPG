@@ -19,12 +19,27 @@ func (s Space) On(g Grid) []Square {
 // Enters says whether the space came to hold a square in, its stored square going from from (nil: it was not on the
 // map) through each of path.
 func (s Space) Enters(from *Square, path []Square, in func(Square) bool) bool {
-	prev := from
+	return s.EntersAfter(s.Before(from), path, in)
+}
+
+// Before is the space with its stored square on from, or nil for one that was not on the map.
+func (s Space) Before(from *Square) *Space {
+	if from == nil {
+		return nil
+	}
+	was := s.MoveTo(*from)
+	return &was
+}
+
+// EntersAfter is Enters for a space that took was's squares before the first step: a rider that mounts or gets off
+// takes another number of squares than it did.
+func (s Space) EntersAfter(was *Space, path []Square, in func(Square) bool) bool {
 	for _, sq := range path {
-		if s.MoveTo(sq).Any(in) && (prev == nil || !s.MoveTo(*prev).Any(in)) {
+		next := s.MoveTo(sq)
+		if next.Any(in) && (was == nil || !was.Any(in)) {
 			return true
 		}
-		prev = &sq
+		was = &next
 	}
 	return false
 }

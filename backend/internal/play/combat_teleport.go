@@ -183,7 +183,7 @@ func (s *Service) publishTeleport(ctx context.Context, campaignID string, d *enc
 	}
 	s.positionChanged(ctx, campaignID, d.enc, moved, squareOfState(ev.Teleport.From))
 	s.publishRideAlong(ctx, campaignID, d, moved, squareOfState(ev.Teleport.From))
-	s.noticeAfterMove(ctx, campaignID, d.enc, moved) // a trap near where the caster landed may be noticed, as after a move
+	s.noticeAfterMove(ctx, campaignID, d.enc, d.cs, moved) // a trap near where the caster landed may be noticed, as after a move
 }
 
 // unseenMountOf is the mount a rider sits on when the viewer does not see it, or nil: a rider that is not on one, or whose mount the
