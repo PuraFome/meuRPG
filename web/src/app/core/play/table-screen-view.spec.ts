@@ -122,6 +122,8 @@ describe('toTvScreen', () => {
       { name: 'Brisa', isPlayer: true, awaitsInitiative: true },
       { name: 'Tor', isPlayer: true },
       { name: 'Jabuti', isPlayer: true, awaitsInitiative: true, state: TvState.FALLEN },
+      { name: 'Coruja', awaitsInitiative: true, state: TvState.HURT },
+      { name: 'Esqueleto', awaitsInitiative: true, state: TvState.DEFEATED },
     ];
     const stage = stageOf(TableScreenKind.COMBAT, { case: 'combat', value: { round: 1, order } });
     const vm = toTvScreen(screenResponse({ stage })).stage;
@@ -130,6 +132,8 @@ describe('toTvScreen', () => {
         { stateWord: 'Esperando a iniciativa' },
         { stateWord: null },
         { stateWord: 'Caído' },
+        { stateWord: 'Esperando a iniciativa' },
+        { stateWord: 'Derrotado' },
       ],
     });
   });

@@ -131,6 +131,22 @@ func TestLateJoinTheFormAndACreatureComeAlong(t *testing.T) {
 	}
 }
 
+// wantScreenWaiting: the table screen says of these, and of nobody else, that they have no initiative yet.
+func (a *armed) wantScreenWaiting(t *testing.T, when string, want ...string) {
+	t.Helper()
+	var got []string
+	for _, c := range a.mustGetScreen(t).GetStage().GetCombat().GetOrder() {
+		if c.GetAwaitsInitiative() {
+			got = append(got, c.GetName())
+		}
+	}
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("%s the table screen waits for %v, want %v", when, got, want)
+	}
+}
+
 // C14: the creatures come unrolled and their player rolls by group.
 func TestLateJoinTheCreaturesComeUnrolledAndRollByGroup(t *testing.T) {
 	t.Parallel()
@@ -148,12 +164,14 @@ func TestLateJoinTheCreaturesComeUnrolledAndRollByGroup(t *testing.T) {
 			t.Errorf("%s came with an initiative: %v", label, c)
 		}
 	}
+	a.wantScreenWaiting(t, "before any roll", "Pensantus", "Nanquim", "Esqueleto 1", "Esqueleto 2", "Zumbi")
 	a.pass(t)
 	a.pass(t)
 	a.wantOnTurn(t, "nobody unrolled gets a turn", 2, "Toren")
 	if _, err := a.submitFor(t, a.ana, got, "Zumbi", 8); err != nil {
 		t.Fatalf("SubmitInitiative(Zumbi) by its player error = %v", err)
 	}
+	a.wantScreenWaiting(t, "after the group's roll", "Pensantus", "Nanquim")
 	got = a.get(t, a.master)
 	for _, label := range []string{"Esqueleto 1", "Esqueleto 2"} {
 		if byLabel(t, got, label).GetInitiative() != byLabel(t, got, "Zumbi").GetInitiative() {

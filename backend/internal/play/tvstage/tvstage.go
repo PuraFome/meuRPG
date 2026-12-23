@@ -207,3 +207,9 @@ func StateOf(state playv1.CombatantState) playv1.TvState {
 	}
 	return playv1.TvState_TV_STATE_UNSPECIFIED
 }
+
+// AwaitsInitiative says whether the table reads of a combatant of a running combat that its initiative is missing: a
+// player's character or a creature of one. An NPC's initiative never reaches the players, and neither does the lack of it.
+func AwaitsInitiative(c *playv1.Combatant) bool {
+	return c.Initiative == nil && (c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_PLAYER || c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_CREATURE)
+}

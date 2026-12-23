@@ -569,7 +569,8 @@ export type TvCombatant = Message<"meurpg.play.v1.TvCombatant"> & {
   isPlayer: boolean;
 
   /**
-   * True for a player character of a running combat that has no initiative yet. Any other combatant without one reads false.
+   * True for a player character, or a creature of one, that has no initiative yet in a running combat: the same ones the players' order says it of.
+   * An NPC of the master reads false with an initiative and without one. `state` says what it always says.
    *
    * @generated from field: bool awaits_initiative = 6;
    */

@@ -235,3 +235,32 @@ func TestAHiddenCreatureInTheOrderChangesNothingOfALateJoin(t *testing.T) {
 		}
 	}
 }
+
+// An NPC everybody sees reads the same with an initiative and without one: to the players and to the table screen the
+// order never says that a master's creature has not rolled. The shrub is the last of the order, so its place is the same.
+func TestAnNPCWithoutInitiativeReadsAsOneWithIt(t *testing.T) {
+	rt := newRollsTableFog(t, false, nil)
+	readers := map[string]func() string{
+		"Ana":  func() string { return plain(t, rt.encounterOf(rt.ana)) + plain(t, rt.logOf(rt.ana)) },
+		"Caio": func() string { return plain(t, rt.encounterOf(rt.caio)) + plain(t, rt.logOf(rt.caio)) },
+		"the table screen": func() string {
+			return plain(t, must(rt.master.screen.GetTableScreen(t.Context(), rq(&playv1.GetTableScreenRequest{CampaignId: rt.campaign}))))
+		},
+		"the master": func() string { return plain(t, rt.encounterOf(rt.master)) },
+	}
+	with := map[string]string{}
+	for name, read := range readers {
+		with[name] = read()
+		if !strings.Contains(with[name], "vis-Arbusto") {
+			t.Fatalf("%s does not read the shrub: the row checks nothing\n%s", name, with[name])
+		}
+	}
+	if _, err := rt.pool.Exec(t.Context(), `UPDATE combatants SET initiative = NULL, initiative_face = NULL WHERE id = $1`, rt.ids["Arbusto"]); err != nil {
+		t.Fatalf("clear the shrub's initiative: %v", err)
+	}
+	for name, read := range readers {
+		if without := read(); (without == with[name]) == (name == "the master") {
+			t.Errorf("%s: with the shrub's initiative\n%s\nwithout it\n%s", name, with[name], without)
+		}
+	}
+}
