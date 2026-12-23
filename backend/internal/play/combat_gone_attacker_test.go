@@ -167,10 +167,12 @@ func TestTheTurnsPassOnceTheDamageOfACreatureThatLeftIsSettled(t *testing.T) {
 	t.Parallel()
 	for name, settle := range map[string]func(*testing.T, *armed, *playv1.Encounter, string) error{
 		"rolled by its player": func(t *testing.T, a *armed, e *playv1.Encounter, id string) error {
+			t.Helper()
 			_, err := a.damage(t, a.bia, e, id, typedDamage(4))
 			return err
 		},
 		"discarded by the master": func(t *testing.T, a *armed, e *playv1.Encounter, id string) error {
+			t.Helper()
 			_, err := a.settle(t, a.master, e, id, false)
 			return err
 		},
