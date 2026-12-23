@@ -67,10 +67,10 @@ func TestASecondBadEntryIsStillNew(t *testing.T) {
 	}
 	before := Build{SpellsKnown: []string{"spell:a", offList}}
 	after := Build{SpellsKnown: []string{offList, "spell:b"}}
-	if err := checkNewIssues(before, after, Derived{Issues: []Issue{bad(1)}}, Derived{Issues: []Issue{bad(0)}}, nil); err != nil {
+	if err := checkNewIssues(before, after, Derived{Issues: []Issue{bad(1)}}, Derived{Issues: []Issue{bad(0)}}, nil, false); err != nil {
 		t.Errorf("the same entry in another place: %v", err)
 	}
-	if err := checkNewIssues(before, after, Derived{Issues: []Issue{bad(1)}}, Derived{Issues: []Issue{bad(0), bad(1)}}, nil); err == nil {
+	if err := checkNewIssues(before, after, Derived{Issues: []Issue{bad(1)}}, Derived{Issues: []Issue{bad(0), bad(1)}}, nil, false); err == nil {
 		t.Error("a second bad spell was taken as the first")
 	}
 }
