@@ -1443,13 +1443,16 @@ func (s *Service) pendingView(ctx context.Context, campaignID string, p playdb.P
 }
 
 // showAsRolled makes a player read the damage as rolled: not what the target's modifiers
-// made of it, nor whether a conditional die counted.
+// made of it, nor whether a conditional die counted. The roll's total stays whole, as for a
+// target that took it as rolled: a save halves the amount alone.
 func showAsRolled(out *playv1.PendingDamage, p playdb.PendingDamage) {
 	if shown, ok := shownOfPending(p); ok {
 		out.Amount = shown
 		if out.Roll != nil {
 			out.Roll.Total = shown
-			if p.RollTotal != nil && len(readPartRolls(p.PartRolls)) == 0 { // the roll's total stays whole, as for a target that took it as rolled: only the amount is halved
+			if rolls := readPartRolls(p.PartRolls); len(rolls) > 0 {
+				out.Roll.Total = clamp32(shownTotalOf(rolls), 0, math.MaxInt32)
+			} else if p.RollTotal != nil {
 				out.Roll.Total = *p.RollTotal
 			}
 		}
