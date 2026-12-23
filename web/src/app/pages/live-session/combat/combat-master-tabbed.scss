@@ -85,3 +85,8 @@
   line-height: 18px;
   white-space: normal;
 }
+
+// The icon keeps its width beside a note of two lines.
+.phone__bar > .mr-tag .mat-icon {
+  flex: none;
+}
