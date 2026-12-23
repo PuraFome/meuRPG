@@ -140,8 +140,13 @@ Before the window is marked, the clock of the 30 s waits too, and "Voltar" goes 
 On a window already marked the server's 2 minutes run on (`wait_began_at`): the step only holds the pass back, and "Voltar" after them passes at once.
 Closing the step, the answer or the window going away ends the hold.
 When the turn options or the held spell's details do not load, the step gives the reason with "Tentar de novo" and "Rolar no app": nothing rolls without the master's tap.
-A roll the server holds (a question of the roller, other reactions) keeps the step open: it says what it waits for, then shows the damage left to roll, or that it was answered.
+A roll the server holds (a question of the roller, other reactions) keeps the step open: it says what it waits for, then shows the damage left to roll.
+When nothing is left to read, it says the play is resolved if the action was used (the combat log has a line for a miss, a pool, a countered spell and an answer), and the window's gone sentence if it was not.
+A dropped roll (the window still listed, taking an answer again, with no question of this release open) gives the step back with what was typed, and holds the automatic pass again.
 The step has no "Fechar" while a damage is owed to it.
+A step whose window went away before anything was sent reads the log once: a pass of the player is told as their answer.
+With the turn options unread, the damages already owed are read before the use is sent, so none of them is taken for this release's.
+`MasterReleases` also holds what the master picked in each row, so a queue drawn again shows it and sends it.
 A window the player marked with `busy` `DICE` reads "<name> rola o dado" on the master's row and band.
 
 A use closes the window as answered, marks the row `fired` and writes the `readied_fired` line just before the action's own event.
