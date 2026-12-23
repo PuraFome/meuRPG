@@ -100,6 +100,8 @@ Where a spell level could be confused with the character's level, the text says 
 | Família de itens, variante | Item family, variant | A magic item the SRD lists in several versions (Armor +1, +2, +3). In a treasure draw a family counts as one unit per rarity. |
 | Nível de desafio (ND) | Challenge rating (CR) | A creature's strength, from 0 to 30. The SRD table gives its XP when defeated (CR 1/4 = 50 XP); the master can type another value. |
 | Tamanho | Size | A creature's size, Tiny to Gargantuan. It decides who can pass through an enemy (two sizes of difference) and who shares a square (only Tiny with Tiny). On the map a creature takes 1 square up to Medium, then 2, 3 and 4 squares a side. |
+| Espaço (no mapa) | Space | The squares a creature takes on the map: 1 up to Medium, 2 by 2 Large, 3 by 3 Huge, 4 by 4 Gargantuan. Reach, cover, areas, zones and sight read every square of it, and a rider takes its mount's (RN-21). Not the "espaço de magia", the spell slot. |
+| Espremido | Squeezed, squeezing | A creature of more than one square standing where walls, columns or shut doors leave room only for a creature one size smaller (SRD 5.1). It holds only the free squares, each squeezed step costs 1.5 m more, it has disadvantage on attacks and Dexterity saves, and attacks against it have advantage (RN-21). |
 
 ## Resources, rests and class features
 
