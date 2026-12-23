@@ -6,6 +6,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // Both sides of a contest add the roll bonuses of their lasting effects that apply to ability checks, through the
@@ -208,7 +209,7 @@ func TestAHideAddsTheCheckBonusOfAnEffect(t *testing.T) {
 		c := a.arena(t, arenaPlan{toren: 10, brisa: 11, pens: 20})
 		a.mustCast(t, a.ana, c.e, "Pensantus", tableMark, slotOfLevel(1), a.at(t, "Toren"), noCastRoll)
 		c.advance(t, "Toren")
-		return c.mustHide(t, a.caio, "Toren", actionHide, 10).GetRoll()
+		return c.mustHide(t, a.caio, "Toren", contestrule.ActionHide, 10).GetRoll()
 	}
 	base, with := hide(saveBonus3), hide(skillBonusOf(3, "skill:stealth"))
 	if got, want := with.GetModifier(), base.GetModifier()+3; got != want {

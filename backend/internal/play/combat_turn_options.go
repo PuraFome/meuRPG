@@ -12,6 +12,8 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/spellreason"
+	"github.com/PuraFome/meuRPG/backend/internal/play/vitalspool"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -193,7 +195,7 @@ func (s *Service) workOutOptions(ctx context.Context, m authz.Membership, d *enc
 		disableAll(opts, code)
 		s.explainEffectReason(d, who, v, opts, code, s.namesFor(ctx, m.CampaignID))
 	} else {
-		explainSpellReasons(opts)
+		spellreason.Explain(opts)
 	}
 	return opts, code, nil
 }
@@ -343,7 +345,7 @@ func (s *Service) listManeuverDice(ctx context.Context, who playdb.Combatant, re
 	}
 	out := make([]*playv1.ManeuverDieOption, 0, len(dice))
 	for _, m := range dice {
-		left, _ := poolLeft(vit, m.Resource)
+		left, _ := vitalspool.Left(vit, m.Resource)
 		out = append(out, &playv1.ManeuverDieOption{
 			Die: &rulesv1.RollDie{
 				Key: m.Key, NamePt: m.NamePT, Applies: m.Applies, Sides: clamp32(m.Sides, 0, 100), Resource: m.Resource,

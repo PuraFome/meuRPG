@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
+	"github.com/PuraFome/meuRPG/backend/internal/play/featurestate"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -284,18 +285,18 @@ func giveBackOnce(ctx context.Context, c *combatTx, attacker playdb.Combatant, k
 	var feature string
 	switch key {
 	case combat.ExtraSneakAttack:
-		feature = featureSneakAttack
+		feature = featurestate.SneakAttack
 	case combat.ExtraColossusSlayer:
-		feature = featureColossusSlayer
+		feature = featurestate.ColossusSlayer
 	default:
 		return nil
 	}
 	now := stateNowOf(c.enc)
-	state := readFeatureState(attacker.FeatureState)
-	if !state.used(feature, now) {
+	state := featurestate.Read(attacker.FeatureState)
+	if !state.Used(feature, now) {
 		return nil
 	}
-	state.del(feature)
+	state.Del(feature)
 	if err := saveFeatureState(ctx, c, attacker.ID, state, now); err != nil {
 		return fmt.Errorf("give back the once-per-turn damage: %w", err)
 	}

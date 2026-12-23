@@ -13,8 +13,10 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/play/against"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -58,7 +60,7 @@ type zoneCatch struct {
 // spares says the zone leaves the creature alone: the caster and the caster's allies for the zones
 // that spare them.
 func (z *zone) spares(owner, who playdb.Combatant) bool {
-	return z.def.sparesAllies && (who.ID == owner.ID || who.Side == owner.Side)
+	return z.def.SparesAllies && (who.ID == owner.ID || who.Side == owner.Side)
 }
 
 // asks says the zone catches a creature for this reason: it was inside at the cast, it came in, it began
@@ -66,13 +68,13 @@ func (z *zone) spares(owner, who playdb.Combatant) bool {
 func (z *zone) asks(why string) bool {
 	switch why {
 	case zoneWhyStart:
-		return z.def.onStart
+		return z.def.OnStart
 	case zoneWhyCast:
-		return z.def.onCast
+		return z.def.OnCast
 	case zoneWhyEnd:
-		return z.def.onTurnEnd
+		return z.def.OnTurnEnd
 	}
-	return z.def.onEnter
+	return z.def.OnEnter
 }
 
 // catches reports whether the creature is one the zone can catch: on the map, standing, not spared
@@ -84,7 +86,7 @@ func (z *zone) catches(owner, who playdb.Combatant, mark string) bool {
 // asksNoSave says the catch asks no saving throw.
 // A wall asks its saving throw only of who stands in it at the cast.
 func (z *zone) asksNoSave(why string) bool {
-	return z.row.SaveAbility == "" || (z.def.kind == zoneWall && why != zoneWhyCast)
+	return z.row.SaveAbility == "" || (z.def.Kind == zonedef.ZoneWall && why != zoneWhyCast)
 }
 
 // catchZone catches a creature in a zone: it writes that the zone hit it on this turn, makes its saving
@@ -114,7 +116,7 @@ func (s *Service) catchZone(ctx context.Context, c *combatTx, cs []playdb.Combat
 // slowing). It says whether the catch goes on: a creature the web holds or has a save for already is not asked twice,
 // and one immune to poison succeeds the retching save by itself.
 func (s *Service) markCaught(ctx context.Context, c *combatTx, cs []playdb.Combatant, k zoneCatch, owner playdb.Combatant) (bool, error) {
-	if k.z.def.kind == zoneRestrain {
+	if k.z.def.Kind == zonedef.ZoneRestrain {
 		if held, err := s.heldByZone(ctx, c, k.z, owner, k.who); err != nil || held {
 			return false, err
 		}
@@ -122,12 +124,12 @@ func (s *Service) markCaught(ctx context.Context, c *combatTx, cs []playdb.Comba
 	if err := k.z.markHit(ctx, c, k.who.ID, k.mark); err != nil {
 		return false, err
 	}
-	if k.z.def.kind == zoneRetch {
+	if k.z.def.Kind == zonedef.ZoneRetch {
 		if immune, err := s.immuneToRetching(ctx, c, k.who); err != nil || immune {
 			return false, err // nothing is asked
 		}
 	}
-	if k.z.def.slows {
+	if k.z.def.Slows {
 		if err := s.slowInZone(ctx, c, cs, k.z, owner, k.who); err != nil {
 			return false, err
 		}
@@ -170,12 +172,12 @@ func (s *Service) resolveCatch(ctx context.Context, c *combatTx, cs []playdb.Com
 // spells that burn, the restraint of the web.
 func (s *Service) applyZone(ctx context.Context, c *combatTx, cs []playdb.Combatant, k zoneCatch, owner playdb.Combatant, saved bool, h *castHit) (zoneDamageDealt, error) {
 	switch {
-	case k.z.def.burns():
+	case k.z.def.Burns():
 		return s.dealZoneDamage(ctx, c, k, saved)
 	case saved:
-	case k.z.def.kind == zoneRetch:
+	case k.z.def.Kind == zonedef.ZoneRetch:
 		return zoneDamageDealt{}, s.retchOnTheTurn(ctx, c, k.who)
-	case k.z.def.kind == zoneProne:
+	case k.z.def.Kind == zonedef.ZoneProne:
 		return zoneDamageDealt{}, s.knockProne(ctx, c, k, h)
 	default:
 		return zoneDamageDealt{}, s.restrainInZone(ctx, c, cs, k, owner)
@@ -281,15 +283,9 @@ func (s *Service) heldByZone(ctx context.Context, c *combatTx, z *zone, owner, w
 	}
 	return slices.ContainsFunc(rows, func(st playdb.CombatantState) bool {
 		key := conv.OrZero(st.SourceKey)
-		return st.CombatantID == who.ID && conv.OrZero(st.SourceID) == owner.ID && (key == z.row.SpellKey || key == z.def.restrainKey)
+		return st.CombatantID == who.ID && conv.OrZero(st.SourceID) == owner.ID && (key == z.row.SpellKey || key == z.def.RestrainKey)
 	}), nil
 }
-
-// The effects of the web (combat_effects.json).
-const (
-	webRestrainedKey      = "effect:web-restrained"
-	entangleRestrainedKey = "effect:entangle-restrained"
-)
 
 // immuneToRetching says the creature is immune to what Stinking Cloud's gas does: to poison damage or to the poisoned
 // condition (the SRD data has no "does not need to breathe").
@@ -301,7 +297,7 @@ func (s *Service) immuneToRetching(ctx context.Context, c *combatTx, who playdb.
 	if combat.AdjustForType(poisonProbe, against.PoisonDamage, mods) == 0 {
 		return true, nil
 	}
-	immune, err := c.immuneToCondition(ctx, who, condPoisoned)
+	immune, err := c.immuneToCondition(ctx, who, contestrule.CondPoisoned)
 	if isCreature(who) && connect.CodeOf(err) == connect.CodeNotFound {
 		return false, nil // a creature the content does not know has no stat block to be immune by
 	}
@@ -324,7 +320,7 @@ func (s *Service) retchOnTheTurn(ctx context.Context, c *combatTx, who playdb.Co
 // knockProne knocks a creature prone: it stays so until it stands up. The condition it had before goes into h,
 // for the undo.
 func (s *Service) knockProne(ctx context.Context, c *combatTx, k zoneCatch, h *castHit) error {
-	return s.giveCondition(ctx, c, k.who, condProne, h)
+	return s.giveCondition(ctx, c, k.who, contestrule.CondProne, h)
 }
 
 // restrainInZone restrains a creature that failed its save against the zone, with the zone's effect, as the
@@ -335,7 +331,7 @@ func (s *Service) restrainInZone(ctx context.Context, c *combatTx, cs []playdb.C
 	if err != nil {
 		return err
 	}
-	key := z.def.restrainKey
+	key := z.def.RestrainKey
 	def, ok := content.CombatEffect(key)
 	if !ok {
 		return nil

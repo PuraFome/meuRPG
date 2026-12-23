@@ -10,7 +10,9 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
+	"github.com/PuraFome/meuRPG/backend/internal/play/featurestate"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
@@ -820,8 +822,8 @@ type actionEvent struct {
 	OnceBefore *onceMarks `json:"once_before,omitempty"`
 	// FeatureBefore are the entries of the attacker's feature state before the roll, one for each key it marked (nil: no entry
 	// that held); an undo puts them back.
-	FeatureBefore map[string]*featureEntry `json:"feature_before,omitempty"`
-	Steps         []damagesteps.Group      `json:"steps,omitempty"`
+	FeatureBefore map[string]*featurestate.Entry `json:"feature_before,omitempty"`
+	Steps         []damagesteps.Group            `json:"steps,omitempty"`
 	// Shown is the damage as rolled, before the target's modifiers and with every die the
 	// roll made: what a player who is not the target's reads.
 	Shown int32 `json:"shown,omitempty"`
@@ -871,7 +873,7 @@ type actionEvent struct {
 	Teleport *teleportEvent `json:"teleport,omitempty"`
 	// Contest is what a contest or a special action says of the event: grapple, shove,
 	// escape, Hide, Help, surprise (combat_contests_core.go).
-	Contest *contestEvent `json:"contest,omitempty"`
+	Contest *contestrule.Event `json:"contest,omitempty"`
 	// Res is what a class resource flow did (Lay on Hands, Flexible Casting,
 	// Bardic Inspiration): see combat_resources.go.
 	Res *resourceEvent `json:"res,omitempty"`

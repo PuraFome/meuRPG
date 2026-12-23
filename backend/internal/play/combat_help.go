@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -240,7 +241,7 @@ func (s *Service) giveHelp(ctx context.Context, c *combatTx, m authz.Membership,
 	c.characterID = &helper.CharacterID
 	return actionEvent{
 		Round: c.enc.Round, Secret: secretOf(helper, ally), Actor: helper.ID, Target: ally.ID,
-		Contest: &contestEvent{HelpID: inserted.ID, Line: contestLineHelped},
+		Contest: &contestrule.Event{HelpID: inserted.ID, Line: contestrule.LineHelped},
 	}, nil
 }
 
@@ -273,7 +274,7 @@ func (s *Service) mustHaveHelpAction(ctx context.Context, c *combatTx, m authz.M
 		return err
 	}
 	list := opts.GetStandardActions()
-	i := slices.IndexFunc(list, func(a *rulesv1.ActionOption) bool { return a.GetAction().GetKey() == actionHelp })
+	i := slices.IndexFunc(list, func(a *rulesv1.ActionOption) bool { return a.GetAction().GetKey() == contestrule.ActionHelp })
 	switch {
 	case i < 0:
 		return errContest(playv1.ContestBlockedReason_CONTEST_BLOCKED_REASON_NOT_AVAILABLE, "the combatant has no Help action")
@@ -290,13 +291,13 @@ func (s *Service) aimHelp(ctx context.Context, c *combatTx, v combatViewer, cs [
 		if err := s.mustBeATask(ctx, c, helper, p.taskKey); err != nil {
 			return err
 		}
-		row.Kind, row.Task = helpCheck, &p.taskKey
+		row.Kind, row.Task = contestrule.HelpCheck, &p.taskKey
 	case playv1.HelpKind_HELP_KIND_ATTACK:
 		target, err := helpTarget(c, v, cs, helper, p.targetID)
 		if err != nil {
 			return err
 		}
-		row.Kind, row.TargetID = helpAttack, &target.ID
+		row.Kind, row.TargetID = contestrule.HelpAttack, &target.ID
 	}
 	return nil
 }
@@ -421,5 +422,5 @@ func clearHelp(ctx context.Context, c *combatTx, helpID string) (actionEvent, er
 	if err := touch(ctx, c); err != nil {
 		return actionEvent{}, err
 	}
-	return actionEvent{Round: c.enc.Round, Contest: &contestEvent{HelpID: help.ID}}, nil
+	return actionEvent{Round: c.enc.Round, Contest: &contestrule.Event{HelpID: help.ID}}, nil
 }

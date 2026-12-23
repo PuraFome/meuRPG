@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -412,7 +413,7 @@ func (s *Service) refreshOne(ctx context.Context, c *combatTx, cs []playdb.Comba
 	if err := s.loseToIncapacity(ctx, c, &cs[i], nil); err != nil {
 		return err
 	}
-	if slices.Contains(st.conds, condProne) && !slices.Contains(cb.Conditions, condProne) {
+	if slices.Contains(st.conds, contestrule.CondProne) && !slices.Contains(cb.Conditions, contestrule.CondProne) {
 		return s.riderProne(ctx, c, cb.ID) // a rider or a mount an effect knocked prone owes its save or its dismount
 	}
 	return nil

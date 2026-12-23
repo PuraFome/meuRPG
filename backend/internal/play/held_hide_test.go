@@ -6,6 +6,7 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // The Stealth check of a Hide is an ability check (SRD 5.1): a Bardic Inspiration die the combatant holds may be added to
@@ -64,7 +65,7 @@ func TestACreaturesHideWaitsForNobody(t *testing.T) {
 	a := newSneaks(t)
 	c := a.arena(t, arenaPlan{})
 	c.advance(t, c.hob)
-	res, err := c.hide(t, a.master, c.hob, actionHide, 10)
+	res, err := c.hide(t, a.master, c.hob, contestrule.ActionHide, 10)
 	if err != nil || res.GetHeldRollOffer() != nil {
 		t.Fatalf("Hide(creature) = %v, %v; want the attempt kept", res, err)
 	}

@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // Snapshot scenarios (undoWatch) of actions whose undo has marks, holds, clocks or records of its
@@ -39,7 +40,7 @@ func TestUndoOfDefeatingAGrappler(t *testing.T) {
 		if _, err := a.adjustHP(t, c.refresh(t), c.hob, damageHP(99)); err != nil {
 			t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
 		}
-		if c.hasCondition(t, "Toren", condGrappled) || len(c.state(t, a.master).GetGrapples()) != 0 {
+		if c.hasCondition(t, "Toren", contestrule.CondGrappled) || len(c.state(t, a.master).GetGrapples()) != 0 {
 			t.Fatal("the grapple did not end when its grappler fell")
 		}
 	})

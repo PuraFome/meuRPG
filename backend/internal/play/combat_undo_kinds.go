@@ -9,6 +9,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/featurestate"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
@@ -486,7 +487,7 @@ func (u *undoer) damageRerollBack(ctx context.Context, who playdb.Combatant, ev 
 // onceMarksBack puts the once-per-turn marks of the roll's attacker back: the entry each key the roll marked had before. An
 // event written before the feature state holds them as once_before (legacyFeatureBefore).
 func (u *undoer) onceMarksBack(ctx context.Context, who playdb.Combatant, ev actionEvent) error {
-	state := readFeatureState(who.FeatureState)
+	state := featurestate.Read(who.FeatureState)
 	now := stateNowOf(u.c.enc)
 	before := ev.FeatureBefore
 	if before == nil && ev.OnceBefore != nil {
@@ -497,10 +498,10 @@ func (u *undoer) onceMarksBack(ctx context.Context, who playdb.Combatant, ev act
 	}
 	for key, e := range before {
 		if e == nil {
-			state.del(key)
+			state.Del(key)
 			continue
 		}
-		state.set(key, *e)
+		state.Set(key, *e)
 	}
 	if err := saveFeatureState(ctx, u.c, who.ID, state, now); err != nil {
 		return fmt.Errorf("put back the once-per-turn marks: %w", err)
@@ -511,24 +512,24 @@ func (u *undoer) onceMarksBack(ctx context.Context, who playdb.Combatant, ev act
 // legacyFeatureBefore translates the once_before of an event written before the feature state into the entries to put back
 // (all of scope turn): Sneak Attack's and Colossus Slayer's, always, and the table's when the roll changed them (the whole
 // table is put back: a mark of the state that is not in it goes).
-func legacyFeatureBefore(old onceMarks, state featureState, now stateNow) map[string]*featureEntry {
-	entry := func(mark string) *featureEntry {
+func legacyFeatureBefore(old onceMarks, state featurestate.State, now featurestate.Now) map[string]*featurestate.Entry {
+	entry := func(mark string) *featurestate.Entry {
 		if mark == "" {
 			return nil
 		}
-		return &featureEntry{S: scopeTurn, At: mark, N: 1}
+		return &featurestate.Entry{S: featurestate.ScopeTurn, At: mark, N: 1}
 	}
-	out := map[string]*featureEntry{featureSneakAttack: entry(old.Sneak), featureColossusSlayer: entry(old.Colossus)}
+	out := map[string]*featurestate.Entry{featurestate.SneakAttack: entry(old.Sneak), featurestate.ColossusSlayer: entry(old.Colossus)}
 	if !old.TableChanged {
 		return out
 	}
 	for key, e := range state {
-		if _, own := out[key]; !own && e.S == scopeTurn && e.live(now) {
+		if _, own := out[key]; !own && e.S == featurestate.ScopeTurn && e.Live(now) {
 			out[key] = nil
 		}
 	}
 	for key, mark := range old.Table {
-		if key == featureSneakAttack || key == featureColossusSlayer {
+		if key == featurestate.SneakAttack || key == featurestate.ColossusSlayer {
 			continue
 		}
 		out[key] = entry(mark)

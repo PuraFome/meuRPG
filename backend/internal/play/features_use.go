@@ -11,6 +11,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/featurestate"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -130,13 +131,13 @@ type featureScene struct {
 	v    combatViewer
 	down map[string]bool
 	dead map[string]bool // by three death save failures (combat.DeadByFailures)
-	now  stateNow
-	st   featureState
+	now  featurestate.Now
+	st   featurestate.State
 }
 
 // featureSceneOf reads the scene; tx is the open transaction, or nil for a read.
 func (s *Service) featureSceneOf(ctx context.Context, tx pgx.Tx, campaignID string, enc playdb.Encounter, cs []playdb.Combatant, who playdb.Combatant, v combatViewer) (featureScene, error) {
-	sc := featureScene{enc: enc, cs: cs, who: who, v: v, down: map[string]bool{}, dead: map[string]bool{}, now: stateNowOf(enc), st: readFeatureState(who.FeatureState)}
+	sc := featureScene{enc: enc, cs: cs, who: who, v: v, down: map[string]bool{}, dead: map[string]bool{}, now: stateNowOf(enc), st: featurestate.Read(who.FeatureState)}
 	ids, err := s.downCharacters(ctx, tx, campaignID, cs)
 	if err != nil {
 		return sc, err
@@ -164,7 +165,7 @@ func (s *Service) markDead(ctx context.Context, tx pgx.Tx, campaignID string, sc
 
 // spent is how many uses of the feature the combatant spent in the scope that holds now.
 func (sc featureScene) spent(key string, u link.FeatureUse) int {
-	e, ok := sc.st.live(useStateKey(key), sc.now)
+	e, ok := sc.st.Live(featurestate.UseStateKey(key), sc.now)
 	if !ok || e.S != u.Scope {
 		return 0
 	}
@@ -179,9 +180,9 @@ func (sc featureScene) left(key string, u link.FeatureUse) int {
 // mark is the mark of the scope the use is written under now: the turn's key, the round, or none for the combat.
 func (sc featureScene) mark(scope string) string {
 	switch scope {
-	case scopeTurn:
+	case featurestate.ScopeTurn:
 		return sc.now.Turn
-	case scopeRound:
+	case featurestate.ScopeRound:
 		return strconv.Itoa(int(sc.now.Round))
 	}
 	return ""

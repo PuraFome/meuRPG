@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/against"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -363,11 +364,11 @@ func giveTrapConditions(ctx context.Context, c *combatTx, cc *trapCaughtEvent, w
 		return nil
 	}
 	cc.CondSet, cc.CondBefore = true, who.Conditions
-	wasProne := slices.Contains(who.Conditions, condProne)
+	wasProne := slices.Contains(who.Conditions, contestrule.CondProne)
 	if err := c.svc.putConditions(ctx, c, who, merged, nil); err != nil {
 		return err
 	}
-	if !wasProne && slices.Contains(merged, condProne) { // a rider knocked prone owes a save (combat_mount_save.go)
+	if !wasProne && slices.Contains(merged, contestrule.CondProne) { // a rider knocked prone owes a save (combat_mount_save.go)
 		return c.svc.riderProne(ctx, c, who.ID)
 	}
 	return nil

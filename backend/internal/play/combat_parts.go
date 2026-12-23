@@ -18,6 +18,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
+	"github.com/PuraFome/meuRPG/backend/internal/play/featurestate"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -234,11 +235,11 @@ func (h hitFacts) scene() combat.ExtraScene {
 	return combat.ExtraScene{
 		Weapon: a.Weapon, Melee: melee, Finesse: a.Finesse, Ranged: a.Weapon && !melee, UsesStrength: a.Ability == "str",
 		WeaponName: a.Name, Mode: h.mode, WithoutMap: isTheatre(h.enc), EnemyNearTarget: h.enemyNearTarget(), DisadvantageSource: h.disadvantaged,
-		SneakAttackDice: t.SneakAttackDice, SneakUsed: featureUsedThisTurn(h.attacker, h.enc, featureSneakAttack),
+		SneakAttackDice: t.SneakAttackDice, SneakUsed: featureUsedThisTurn(h.attacker, h.enc, featurestate.SneakAttack),
 		DivineSmite: t.DivineSmite, SmiteSlotFree: h.freeSlots, ImprovedDivineSmite: t.ImprovedDivineSmite,
 		HuntersMarkKnown: t.HuntersMark, HuntersMarkActive: conv.OrZero(h.attacker.ConcentrationSpell) == "spell:hunters-mark",
 		TargetMarked:   h.targetMarked(),
-		ColossusSlayer: t.ColossusSlayer, ColossusUsed: featureUsedThisTurn(h.attacker, h.enc, featureColossusSlayer),
+		ColossusSlayer: t.ColossusSlayer, ColossusUsed: featureUsedThisTurn(h.attacker, h.enc, featurestate.ColossusSlayer),
 		TargetHurt: h.targetHurt, TargetState: stateWordPT(h.target), TargetLabel: h.target.Label,
 		Raging: hasState(h.states, h.attacker.ID, stateRage) && !t.HeavyArmor, BarbarianLevel: t.BarbarianLevel,
 	}
@@ -367,7 +368,7 @@ func (h hitFacts) extraDamageParts() []partRecord {
 	if h.attacker.Kind != kindPlayer || !h.attack.Weapon {
 		return nil
 	}
-	used := readFeatureState(h.attacker.FeatureState)
+	used := featurestate.Read(h.attacker.FeatureState)
 	var out []partRecord
 	for _, x := range h.sheet.Traits.ExtraDamages {
 		sp := partRecord{
@@ -391,10 +392,10 @@ func (h hitFacts) extraDamageParts() []partRecord {
 }
 
 // extraDamageHolds says an extra_damage can be added to this hit, and why not when it cannot.
-func (h hitFacts) extraDamageHolds(x link.ExtraDamage, sp partRecord, used featureState) (bool, string) {
+func (h hitFacts) extraDamageHolds(x link.ExtraDamage, sp partRecord, used featurestate.State) (bool, string) {
 	ranged := !h.attack.Melee || h.thrownAtRange()
 	switch {
-	case sp.Once && used.used(x.Key, stateNowOf(h.enc)):
+	case sp.Once && used.Used(x.Key, stateNowOf(h.enc)):
 		return false, "Já usado neste turno"
 	case x.Weapon == rules.ExtraDamageMeleeWeapon && ranged:
 		return false, "Só vale com arma corpo a corpo"
@@ -1210,7 +1211,7 @@ type extraCheck struct {
 	c          *combatTx
 	campaignID string
 	attacker   playdb.Combatant
-	now        stateNow
+	now        featurestate.Now
 }
 
 // errExtraNotAvailable is the refusal of an extra that does not hold now.
@@ -1234,7 +1235,7 @@ func (s *Service) checkExtra(ctx context.Context, e extraCheck, sp partRecord, m
 	if !sp.Available {
 		return errExtraNotAvailable()
 	}
-	if sp.Once && readFeatureState(e.attacker.FeatureState).used(sp.Key, e.now) {
+	if sp.Once && featurestate.Read(e.attacker.FeatureState).Used(sp.Key, e.now) {
 		return errExtraNotAvailable()
 	}
 	if sp.Resource != "" {
@@ -1242,11 +1243,11 @@ func (s *Service) checkExtra(ctx context.Context, e extraCheck, sp partRecord, m
 	}
 	switch sp.Key {
 	case combat.ExtraSneakAttack:
-		if readFeatureState(e.attacker.FeatureState).used(featureSneakAttack, e.now) {
+		if featurestate.Read(e.attacker.FeatureState).Used(featurestate.SneakAttack, e.now) {
 			return errExtraNotAvailable()
 		}
 	case combat.ExtraColossusSlayer:
-		if readFeatureState(e.attacker.FeatureState).used(featureColossusSlayer, e.now) {
+		if featurestate.Read(e.attacker.FeatureState).Used(featurestate.ColossusSlayer, e.now) {
 			return errExtraNotAvailable()
 		}
 	case combat.ExtraHuntersMark:
@@ -1542,7 +1543,7 @@ func (s *Service) rollPendingParts(ctx context.Context, c *combatTx, campaignID 
 func (s *Service) settleParts(ctx context.Context, c *combatTx, attacker playdb.Combatant, pr *partsRoll, ev *actionEvent, paid bool) (*playv1.CharacterVitals, error) {
 	ev.Parts = pr.rolls
 	var vit *playv1.CharacterVitals
-	once := onceTurn{now: stateNowOf(c.enc), state: readFeatureState(attacker.FeatureState), before: map[string]*featureEntry{}}
+	once := onceTurn{now: stateNowOf(c.enc), state: featurestate.Read(attacker.FeatureState), before: map[string]*featurestate.Entry{}}
 	for i, r := range pr.rolls {
 		if !r.Counted && !r.Conditional {
 			continue
@@ -1571,9 +1572,9 @@ func (s *Service) settleParts(ctx context.Context, c *combatTx, attacker playdb.
 // onceTurn is the once-per-turn marks of the attacker while the parts of a roll settle: the state read, and for each key the
 // roll marked the entry it had before (nil: none that held), for the undo.
 type onceTurn struct {
-	now    stateNow
-	state  featureState
-	before map[string]*featureEntry
+	now    featurestate.Now
+	state  featurestate.State
+	before map[string]*featurestate.Entry
 }
 
 // markTable notes that the table's extra of the feature key was used this turn.
@@ -1585,22 +1586,22 @@ func (o *onceTurn) markTable(featureKey string) {
 func (o *onceTurn) mark(partKey string) {
 	switch partKey {
 	case combat.ExtraSneakAttack:
-		o.touch(featureSneakAttack)
+		o.touch(featurestate.SneakAttack)
 	case combat.ExtraColossusSlayer:
-		o.touch(featureColossusSlayer)
+		o.touch(featurestate.ColossusSlayer)
 	}
 }
 
 // touch marks the feature used this turn, keeping the entry that held before the first time.
 func (o *onceTurn) touch(key string) {
 	if _, seen := o.before[key]; !seen {
-		if e, ok := o.state.live(key, o.now); ok {
+		if e, ok := o.state.Live(key, o.now); ok {
 			o.before[key] = &e
 		} else {
 			o.before[key] = nil
 		}
 	}
-	o.state.set(key, o.now.turnEntry())
+	o.state.Set(key, o.now.TurnEntry())
 }
 
 // keepOnceMarks stores the once-per-turn marks the roll set, and the entries before in the event for the undo.

@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -399,7 +400,7 @@ func (s *Service) spendStunKi(ctx context.Context, c *combatTx, m authz.Membersh
 func riderAgainst(choice string) []string {
 	switch choice {
 	case choiceProne:
-		return []string{condProne}
+		return []string{contestrule.CondProne}
 	case choiceStun:
 		return []string{conditionStunned}
 	}
@@ -444,13 +445,13 @@ func (s *Service) riderConsequence(ctx context.Context, c *combatTx, cs []playdb
 // riderKnocksProne gives the target the Prone condition unless it is immune or already has it; a rider knocked prone
 // owes a save (combat_mount_save.go).
 func (s *Service) riderKnocksProne(ctx context.Context, c *combatTx, target playdb.Combatant) error {
-	if immune, err := c.immuneToCondition(ctx, target, condProne); err != nil || immune {
+	if immune, err := c.immuneToCondition(ctx, target, contestrule.CondProne); err != nil || immune {
 		return err
 	}
-	if slices.Contains(target.Conditions, condProne) || len(target.Conditions) >= maxConditions {
+	if slices.Contains(target.Conditions, contestrule.CondProne) || len(target.Conditions) >= maxConditions {
 		return nil
 	}
-	if err := setConditionsOf(ctx, c, target, withCondition(target.Conditions, condProne)); err != nil {
+	if err := setConditionsOf(ctx, c, target, contestrule.WithCondition(target.Conditions, contestrule.CondProne)); err != nil {
 		return err
 	}
 	return s.riderProne(ctx, c, target.ID)

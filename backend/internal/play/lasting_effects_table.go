@@ -11,6 +11,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/effectcard"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -113,7 +114,7 @@ func (b *turnClockBuilder) add(r int32, who, text string, phase string, save boo
 		p = 1
 	}
 	b.all = append(b.all, clockKeyed{r, i, p, &playv1.TurnClockEntry{
-		Round: r, CombatantId: who, CombatantLabel: b.ev.byID[who].Label, Phase: phaseProto(phase), IsSave: save, EffectId: effect, TextPt: text,
+		Round: r, CombatantId: who, CombatantLabel: b.ev.byID[who].Label, Phase: effectcard.PhaseProto(phase), IsSave: save, EffectId: effect, TextPt: text,
 	}})
 }
 

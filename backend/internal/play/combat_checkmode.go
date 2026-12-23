@@ -14,6 +14,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -151,7 +152,7 @@ func (s *Service) heldSaveOf(ctx context.Context, h heldRoll) (string, error) {
 // The character's combatant is read in the session's running combat, if there is one.
 func (s *Service) checkModeOf(ctx context.Context, tx pgx.Tx, campaignID, sessionID, characterID, skillKey string, ability string, check bool) (checkMode, error) {
 	cm, err := s.baseCheckModeOf(ctx, tx, campaignID, sessionID, characterID, skillKey, ability, check)
-	if err != nil || !check || skillKey != skillStealth {
+	if err != nil || !check || skillKey != contestrule.SkillStealth {
 		return cm, err
 	}
 	// Armor that gives disadvantage on Dexterity (Stealth) counts in every Stealth check,
@@ -192,7 +193,7 @@ func (s *Service) baseCheckModeOf(ctx context.Context, tx pgx.Tx, campaignID, se
 	}
 	sources := combat.SaveMode(combat.SaveScene{
 		Creature: creature, Ability: ability, Check: check, EffectVisible: true,
-		StealthArmor: skillKey == skillStealth && sheet.Traits.StealthDisadvantage, Perception: skillKey == skillPercept,
+		StealthArmor: skillKey == contestrule.SkillStealth && sheet.Traits.StealthDisadvantage, Perception: skillKey == contestrule.SkillPercept,
 	})
 	// A Help with this check gives advantage on it, whatever rolls it (SRD 5.1, "Help").
 	var helpIDs []string
@@ -245,7 +246,7 @@ func (s *Service) checkCombatant(ctx context.Context, q *playdb.Queries, session
 func withCheckHelps(sources []combat.Source, helps []playdb.CombatHelp, who playdb.Combatant, skillKey string) ([]combat.Source, []string) {
 	var ids []string
 	for _, h := range helps {
-		if h.Kind == helpCheck && helpsAlly(h, who) && conv.OrZero(h.Task) == skillKey {
+		if h.Kind == contestrule.HelpCheck && helpsAlly(h, who) && conv.OrZero(h.Task) == skillKey {
 			sources = append(sources, combat.Source{Kind: combat.SourceHelp, Effect: combat.ModeAdvantage})
 			ids = append(ids, h.ID)
 		}
@@ -286,12 +287,12 @@ func (s *Service) spendCheckHelps(ctx context.Context, c *combatTx, ids []string
 }
 
 // notesOfSources writes the circumstances behind a check's mode as the notes a roll keeps: each with its source and whether the
-// roller may read it (hide: an effect the master hides, or the sun), so that the reader decides what it says (rollNote.proto).
-func notesOfSources(sources []combat.Source, hide func(combat.Source) bool) []rollNote {
-	var out []rollNote
+// roller may read it (hide: an effect the master hides, or the sun), so that the reader decides what it says (contestrule.Note.Proto).
+func notesOfSources(sources []combat.Source, hide func(combat.Source) bool) []contestrule.Note {
+	var out []contestrule.Note
 	for _, src := range sources {
 		label := advantage.TextContext{Self: true, Names: func(k string) string { return k }}.Sentence(src)
-		out = append(out, rollNote{Kind: src.Kind, Label: label, Adv: src.Effect == combat.ModeAdvantage}.judged(hide != nil && hide(src)))
+		out = append(out, contestrule.Note{Kind: src.Kind, Label: label, Adv: src.Effect == combat.ModeAdvantage}.Judged(hide != nil && hide(src)))
 	}
 	return out
 }

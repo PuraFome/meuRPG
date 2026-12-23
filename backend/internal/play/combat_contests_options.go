@@ -12,6 +12,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -55,8 +56,8 @@ func characterGone(err error) bool { return connect.CodeOf(err) == connect.CodeN
 
 // checkOptionOf is what a check would roll, as an option reads it: the master reads whether
 // the number is known, a player always reads it.
-func checkOptionOf(n checkNumbers, notes []rollNote, master bool) *playv1.CheckOption {
-	return &playv1.CheckOption{Modifier: conv.Int32(n.Bonus), Known: n.Known || !master, Mode: advantage.CheckProto(notesMode(notes)), Notes: notesProto(notes, master)}
+func checkOptionOf(n contestrule.Numbers, notes []contestrule.Note, master bool) *playv1.CheckOption {
+	return &playv1.CheckOption{Modifier: conv.Int32(n.Bonus), Known: n.Known || !master, Mode: advantage.CheckProto(contestrule.NotesMode(notes)), Notes: contestrule.NotesProto(notes, master)}
 }
 
 // escapeAvailability says whether the grappled combatant can escape now, and if not why: the
@@ -78,14 +79,14 @@ func (s *Service) fillGrappled(ctx context.Context, d *encounterData, v combatVi
 	}
 	state.EscapeReason = escapeAvailability(gate, who, v.master)
 	state.CanEscape = state.EscapeReason == nil
-	for _, sk := range []string{skillAthletics, skillAcrobat} {
+	for _, sk := range []string{contestrule.SkillAthletics, contestrule.SkillAcrobat} {
 		n, notes, err := r.optionOf(ctx, who, sk)
 		if err != nil {
 			return err
 		}
 		state.EscapeOptions = append(state.EscapeOptions, &playv1.ContestSkillOption{
-			Skill: skillEnum(sk), Modifier: conv.Int32(n.Bonus), Known: n.Known || !v.master,
-			Mode: advantage.CheckProto(notesMode(notes)), Notes: notesProto(notes, v.master),
+			Skill: contestrule.SkillEnum(sk), Modifier: conv.Int32(n.Bonus), Known: n.Known || !v.master,
+			Mode: advantage.CheckProto(contestrule.NotesMode(notes)), Notes: contestrule.NotesProto(notes, v.master),
 		})
 	}
 	return nil
@@ -108,7 +109,7 @@ func holdingOf(cd *contestData, cs []playdb.Combatant, v combatViewer, who playd
 func helpTargetOf(cd *contestData, cs []playdb.Combatant, v combatViewer, who playdb.Combatant) string {
 	var out string
 	for _, h := range cd.helps {
-		if h.Kind == helpAttack && helpsAlly(h, who) {
+		if h.Kind == contestrule.HelpAttack && helpsAlly(h, who) {
 			if t, ok := combatantByID(cs, conv.OrZero(h.TargetID)); ok && (v.master || v.sees(t)) {
 				out = t.ID
 			}
@@ -245,8 +246,8 @@ func (s *Service) contestOptionsFor(ctx context.Context, m authz.Membership, d *
 }
 
 // contestRollOption is what the combatant's Strength (Athletics) check would roll.
-func (s *Service) contestRollOption(ctx context.Context, r *contestReader, who playdb.Combatant) (*playv1.CheckOption, []rollNote, error) {
-	n, notes, err := r.optionOf(ctx, who, skillAthletics)
+func (s *Service) contestRollOption(ctx context.Context, r *contestReader, who playdb.Combatant) (*playv1.CheckOption, []contestrule.Note, error) {
+	n, notes, err := r.optionOf(ctx, who, contestrule.SkillAthletics)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -262,9 +263,9 @@ func contestActionOf(a *rulesv1.ActionOption) *playv1.ContestAction {
 func standardHideAndHelp(opts *rulesv1.TurnOptions, state *playv1.ContestTurnState) {
 	for _, a := range opts.GetStandardActions() {
 		switch a.GetAction().GetKey() {
-		case actionHide:
+		case contestrule.ActionHide:
 			state.HideActions = append(state.HideActions, contestActionOf(a))
-		case actionHelp:
+		case contestrule.ActionHelp:
 			state.HelpAction = contestActionOf(a)
 		}
 	}
@@ -281,7 +282,7 @@ func (s *Service) featureHideActions(ctx context.Context, m authz.Membership, wh
 		return characterGone(err), ignoreGone(err) // a character that is gone has no feature to list
 	}
 	for _, a := range opts.GetFeatureActions() {
-		if i := slices.IndexFunc(sheet.FeatureActions, func(fa link.FeatureAction) bool { return fa.Key == a.GetAction().GetKey() }); i >= 0 && sheet.FeatureActions[i].Standard == actionHide && !a.GetViaUseFeature() {
+		if i := slices.IndexFunc(sheet.FeatureActions, func(fa link.FeatureAction) bool { return fa.Key == a.GetAction().GetKey() }); i >= 0 && sheet.FeatureActions[i].Standard == contestrule.ActionHide && !a.GetViaUseFeature() {
 			state.HideActions = append(state.HideActions, contestActionOf(a))
 		}
 	}
@@ -301,7 +302,7 @@ func (s *Service) hideOptionOf(ctx context.Context, who playdb.Combatant, state 
 	if len(state.HideActions) == 0 {
 		return nil
 	}
-	n, notes, err := r.optionOf(ctx, who, skillStealth)
+	n, notes, err := r.optionOf(ctx, who, contestrule.SkillStealth)
 	if err != nil {
 		if characterGone(err) { // a character that is gone hides no more
 			state.HideActions = nil

@@ -2,7 +2,7 @@
 
 A feature that a combatant may use only so often (once per turn, once per round, once per combat) leaves a mark on the combatant.
 The marks live in ONE column, `combatants.feature_state`, not in a column for each feature.
-The code is `backend/internal/play/featurestate.go`; the column is described in [Combat data](../../data/combat.md).
+The code is `backend/internal/play/featurestate` (the document) and `backend/internal/play/featurestate.go` (its moment and its write); the column is described in [Combat data](../../data/combat.md).
 A test (`TestCombatantsGainNoColumnPerFeature`, `backend/internal/archtest`) refuses a new `combatants` column that is about one feature.
 
 ## The state

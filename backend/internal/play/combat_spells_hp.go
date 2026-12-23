@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/play/aid"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -402,7 +403,7 @@ func (s *Service) giveCondition(ctx context.Context, c *combatTx, t playdb.Comba
 	if err := s.setCondition(ctx, c, t, append(slices.Clone(t.Conditions), key), h); err != nil {
 		return err
 	}
-	if key == condProne { // a rider knocked prone owes a save (combat_mount_save.go)
+	if key == contestrule.CondProne { // a rider knocked prone owes a save (combat_mount_save.go)
 		return s.riderProne(ctx, c, t.ID)
 	}
 	return nil

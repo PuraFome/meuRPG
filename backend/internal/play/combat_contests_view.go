@@ -14,6 +14,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -127,7 +128,7 @@ func (r *contestReader) terrains(ctx context.Context) (grid.Terrain, grid.Terrai
 }
 
 // optionOf is what a combatant's check of a skill would roll, for a view.
-func (r *contestReader) optionOf(ctx context.Context, who playdb.Combatant, skill string) (checkNumbers, []rollNote, error) {
+func (r *contestReader) optionOf(ctx context.Context, who playdb.Combatant, skill string) (contestrule.Numbers, []contestrule.Note, error) {
 	n, err := r.s.numbersOf(ctx, nil, r.m.CampaignID, who, skill)
 	if err != nil {
 		return n, nil, err
@@ -143,7 +144,7 @@ func (r *contestReader) optionOf(ctx context.Context, who playdb.Combatant, skil
 // player does not see (a hidden NPC) unnamed, as its id is the master's (RN-10).
 func (r *contestReader) baseContestView(row playdb.CombatContest, initiator, defender playdb.Combatant) *playv1.ContestView {
 	out := &playv1.ContestView{
-		Id: row.ID, Kind: kindProto(row.Kind), Purpose: purposeProto(row.Purpose), Status: statusProto(row.Status),
+		Id: row.ID, Kind: contestrule.KindProto(row.Kind), Purpose: contestrule.PurposeProto(row.Purpose), Status: contestrule.StatusProto(row.Status),
 		InitiatorId: row.InitiatorID, DefenderId: row.DefenderID, Round: row.Round, CreatedAt: timestamppb.New(row.CreatedAt),
 	}
 	if !r.v.master {
@@ -154,11 +155,11 @@ func (r *contestReader) baseContestView(row playdb.CombatContest, initiator, def
 			out.DefenderId = ""
 		}
 	}
-	if row.Winner != nil && (row.Status == contestResolved || row.Status == contestAwaitingOutcome) {
-		out.Winner = winnerProto(*row.Winner)
+	if row.Winner != nil && (row.Status == contestrule.Resolved || row.Status == contestrule.AwaitingOutcome) {
+		out.Winner = contestrule.WinnerProto(*row.Winner)
 	}
 	if row.ShoveOutcome != nil {
-		out.ShoveOutcome = shoveProto(*row.ShoveOutcome)
+		out.ShoveOutcome = contestrule.ShoveProto(*row.ShoveOutcome)
 	}
 	return out
 }
@@ -173,7 +174,7 @@ func (r *contestReader) fillContestRolls(out *playv1.ContestView, row playdb.Com
 		}
 	}
 	if dRoll != nil && dRoll.Deferred {
-		out.Deferred, out.DeferredSkill = true, skillEnum(dRoll.Skill)
+		out.Deferred, out.DeferredSkill = true, contestrule.SkillEnum(dRoll.Skill)
 	} else if dRoll != nil && (r.v.master || r.v.owns(defender)) {
 		out.DefenderRoll = dRoll.proto(r.v.master)
 	}
@@ -189,7 +190,7 @@ func (r *contestReader) fillAwaitingDefender(ctx context.Context, out *playv1.Co
 	if defender.UserID != nil && !out.Deferred {
 		out.WaitingFor, out.WaitingCombatantId = playv1.ContestWaitFor_CONTEST_WAIT_FOR_PLAYER, defender.ID
 	}
-	out.YouAnswer = row.Kind == contestKindContest && (r.v.master || (r.v.owns(defender) && !out.Deferred))
+	out.YouAnswer = row.Kind == contestrule.KindContest && (r.v.master || (r.v.owns(defender) && !out.Deferred))
 	if !out.YouAnswer {
 		return nil
 	}
@@ -232,9 +233,9 @@ func (r *contestReader) contestView(ctx context.Context, row playdb.CombatContes
 	out := r.baseContestView(row, initiator, defender)
 	r.fillContestRolls(out, row, iRoll, dRoll, initiator, defender)
 	switch row.Status {
-	case contestAwaitingDefender:
+	case contestrule.AwaitingDefender:
 		err = r.fillAwaitingDefender(ctx, out, row, defender)
-	case contestAwaitingOutcome:
+	case contestrule.AwaitingOutcome:
 		err = r.fillAwaitingOutcome(ctx, out, initiator, defender)
 	default:
 		out.WaitingFor = playv1.ContestWaitFor_CONTEST_WAIT_FOR_NONE
@@ -250,7 +251,7 @@ func (r *contestReader) contestView(ctx context.Context, row playdb.CombatContes
 // is known. An escape is contested by the grappler's Athletics alone.
 func (r *contestReader) answerOptions(ctx context.Context, row playdb.CombatContest, defender playdb.Combatant, deferred bool, deferredSkill playv1.ContestSkill) ([]*playv1.ContestSkillOption, error) {
 	skills := []playv1.ContestSkill{playv1.ContestSkill_CONTEST_SKILL_ATHLETICS, playv1.ContestSkill_CONTEST_SKILL_ACROBATICS}
-	if row.Purpose == purposeEscape {
+	if row.Purpose == contestrule.PurposeEscape {
 		skills = skills[:1]
 	}
 	if deferred {
@@ -259,12 +260,12 @@ func (r *contestReader) answerOptions(ctx context.Context, row playdb.CombatCont
 	var out []*playv1.ContestSkillOption
 	best := -1
 	for i, sk := range skills {
-		n, notes, err := r.optionOf(ctx, defender, skillKeyOf(sk))
+		n, notes, err := r.optionOf(ctx, defender, contestrule.SkillKeyOf(sk))
 		if err != nil {
 			return nil, err
 		}
 		opt := &playv1.ContestSkillOption{
-			Skill: sk, Modifier: conv.Int32(n.Bonus), Mode: advantage.CheckProto(notesMode(notes)), Notes: notesProto(notes, r.v.master),
+			Skill: sk, Modifier: conv.Int32(n.Bonus), Mode: advantage.CheckProto(contestrule.NotesMode(notes)), Notes: contestrule.NotesProto(notes, r.v.master),
 			Known: n.Known || !r.v.master,
 		}
 		out = append(out, opt)
@@ -302,9 +303,9 @@ func (r *contestReader) hideAttemptView(ctx context.Context, a playdb.CombatHide
 	if err != nil || roll == nil {
 		return nil, fmt.Errorf("read the roll of hide attempt %s: %w", a.ID, err)
 	}
-	out := &playv1.HideAttemptView{Id: a.ID, HiderId: a.HiderID, Status: hideStatusProto(a.Status), Roll: roll.proto(r.v.master), Round: a.Round}
-	if a.Status == hideRefused {
-		out.Refusal = defaultHideRefus
+	out := &playv1.HideAttemptView{Id: a.ID, HiderId: a.HiderID, Status: contestrule.HideStatusProto(a.Status), Roll: roll.proto(r.v.master), Round: a.Round}
+	if a.Status == contestrule.HideRefused {
+		out.Refusal = contestrule.DefaultHideRefus
 		if a.Refusal != nil {
 			out.Refusal = *a.Refusal
 		}
@@ -331,7 +332,7 @@ func (r *contestReader) observers(ctx context.Context, a playdb.CombatHideAttemp
 		if o.ID == hider.ID || o.Defeated || !oppositeSide(hider, o) {
 			continue
 		}
-		if h, ok := stored[o.ID]; ok && a.Status == hideApplied {
+		if h, ok := stored[o.ID]; ok && a.Status == contestrule.HideApplied {
 			out = append(out, &playv1.HideObserver{CombatantId: o.ID, PassivePerception: h.Passive, Known: true, Noticed: h.Noticed})
 			continue
 		}
@@ -354,10 +355,10 @@ func (r *contestReader) helpViewOf(h playdb.CombatHelp) (*playv1.HelpView, bool)
 	}
 	view := &playv1.HelpView{Id: h.ID, HelperId: helper.ID, AllyId: ally.ID}
 	switch h.Kind {
-	case helpCheck:
+	case contestrule.HelpCheck:
 		view.Kind, view.TaskKey = playv1.HelpKind_HELP_KIND_CHECK, conv.OrZero(h.Task)
 		view.TaskNamePt = r.s.roster.SceneCheckName(view.TaskKey)
-	case helpAttack:
+	case contestrule.HelpAttack:
 		target, ok := combatantByID(r.d.cs, conv.OrZero(h.TargetID))
 		if !ok || (!r.v.master && !r.v.sees(target)) {
 			return nil, false
@@ -470,10 +471,10 @@ func (r *contestReader) hideAttemptViews(ctx context.Context) ([]*playv1.HideAtt
 	var out []*playv1.HideAttemptView
 	seen := map[string]bool{}
 	for _, a := range r.d.attempts { // newest first
-		if a.Status != hidePending && seen[a.HiderID] {
+		if a.Status != contestrule.HidePending && seen[a.HiderID] {
 			continue
 		}
-		if a.Status != hidePending {
+		if a.Status != contestrule.HidePending {
 			seen[a.HiderID] = true
 		}
 		view, err := r.hideAttemptView(ctx, a)
@@ -573,73 +574,4 @@ func (s *Service) contestViewFor(ctx context.Context, m authz.Membership, encoun
 		}
 	}
 	return nil, nil
-}
-
-func kindProto(k string) playv1.ContestKind {
-	if k == contestKindEscapeDC {
-		return playv1.ContestKind_CONTEST_KIND_ESCAPE_DC
-	}
-	return playv1.ContestKind_CONTEST_KIND_CONTEST
-}
-
-func purposeProto(p string) playv1.ContestPurpose {
-	switch p {
-	case purposeGrapple:
-		return playv1.ContestPurpose_CONTEST_PURPOSE_GRAPPLE
-	case purposeShove:
-		return playv1.ContestPurpose_CONTEST_PURPOSE_SHOVE
-	case purposeEscape:
-		return playv1.ContestPurpose_CONTEST_PURPOSE_ESCAPE
-	}
-	return playv1.ContestPurpose_CONTEST_PURPOSE_UNSPECIFIED
-}
-
-func statusProto(s string) playv1.ContestStatus {
-	switch s {
-	case contestAwaitingDefender:
-		return playv1.ContestStatus_CONTEST_STATUS_AWAITING_DEFENDER
-	case contestAwaitingOutcome:
-		return playv1.ContestStatus_CONTEST_STATUS_AWAITING_OUTCOME
-	case contestResolved:
-		return playv1.ContestStatus_CONTEST_STATUS_RESOLVED
-	case contestClosed:
-		return playv1.ContestStatus_CONTEST_STATUS_CLOSED
-	}
-	return playv1.ContestStatus_CONTEST_STATUS_UNSPECIFIED
-}
-
-func winnerProto(w string) playv1.ContestWinner {
-	switch w {
-	case winnerInitiator:
-		return playv1.ContestWinner_CONTEST_WINNER_INITIATOR
-	case winnerDefender:
-		return playv1.ContestWinner_CONTEST_WINNER_DEFENDER
-	case winnerTie:
-		return playv1.ContestWinner_CONTEST_WINNER_TIE
-	}
-	return playv1.ContestWinner_CONTEST_WINNER_UNSPECIFIED
-}
-
-func shoveProto(o string) playv1.ShoveOutcome {
-	switch o {
-	case shoveProne:
-		return playv1.ShoveOutcome_SHOVE_OUTCOME_PRONE
-	case shovePush:
-		return playv1.ShoveOutcome_SHOVE_OUTCOME_PUSH
-	case shoveStays:
-		return playv1.ShoveOutcome_SHOVE_OUTCOME_STAYS
-	}
-	return playv1.ShoveOutcome_SHOVE_OUTCOME_UNSPECIFIED
-}
-
-func hideStatusProto(s string) playv1.HideAttemptStatus {
-	switch s {
-	case hidePending:
-		return playv1.HideAttemptStatus_HIDE_ATTEMPT_STATUS_PENDING
-	case hideApplied:
-		return playv1.HideAttemptStatus_HIDE_ATTEMPT_STATUS_APPLIED
-	case hideRefused:
-		return playv1.HideAttemptStatus_HIDE_ATTEMPT_STATUS_REFUSED
-	}
-	return playv1.HideAttemptStatus_HIDE_ATTEMPT_STATUS_UNSPECIFIED
 }

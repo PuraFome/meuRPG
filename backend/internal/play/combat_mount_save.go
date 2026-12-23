@@ -11,6 +11,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -165,7 +166,7 @@ func mountSaveGone(w playdb.ReactionWindow, t windowTrigger, byID map[string]pla
 		return true
 	}
 	if t.Cause == mountCauseProne {
-		return !slices.Contains(rider.Conditions, condProne)
+		return !slices.Contains(rider.Conditions, contestrule.CondProne)
 	}
 	if !placed(mount) {
 		return true

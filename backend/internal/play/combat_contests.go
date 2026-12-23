@@ -13,6 +13,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
@@ -102,7 +103,7 @@ func spendAction(ctx context.Context, c *combatTx, who playdb.Combatant, master 
 // applyGrapple makes the target Grappled by the grappler, and keeps who holds it and the
 // escape DC of a grapple that came from an attack.
 func applyGrapple(ctx context.Context, c *combatTx, grappler, target playdb.Combatant, escapeDC *int32) error {
-	if err := setConditionsOf(ctx, c, target, withCondition(target.Conditions, condGrappled)); err != nil {
+	if err := setConditionsOf(ctx, c, target, contestrule.WithCondition(target.Conditions, contestrule.CondGrappled)); err != nil {
 		return err
 	}
 	if err := c.q.UpsertHold(ctx, playdb.UpsertHoldParams{
@@ -115,7 +116,7 @@ func applyGrapple(ctx context.Context, c *combatTx, grappler, target playdb.Comb
 
 // releaseHold ends a grapple: the condition and the hold go.
 func releaseHold(ctx context.Context, c *combatTx, grappled playdb.Combatant) error {
-	if err := setConditionsOf(ctx, c, grappled, withoutCondition(grappled.Conditions, condGrappled)); err != nil {
+	if err := setConditionsOf(ctx, c, grappled, contestrule.WithoutCondition(grappled.Conditions, contestrule.CondGrappled)); err != nil {
 		return err
 	}
 	if err := c.q.DeleteHold(ctx, grappled.ID); err != nil {
@@ -128,40 +129,40 @@ func releaseHold(ctx context.Context, c *combatTx, grappled playdb.Combatant) er
 func winnerKey(w combat.ContestWinner) string {
 	switch w {
 	case combat.ContestInitiator:
-		return winnerInitiator
+		return contestrule.WinnerInitiator
 	case combat.ContestDefender:
-		return winnerDefender
+		return contestrule.WinnerDefender
 	case combat.ContestTie:
 	}
-	return winnerTie
+	return contestrule.WinnerTie
 }
 
 // settleContest applies what a contest decided: the grapple, the escape, or the shove that
 // waits for its choice. It returns the status the contest has now and the log line (empty
 // when there is none yet).
 func settleContest(ctx context.Context, c *combatTx, row playdb.CombatContest, winner string, initiator, defender playdb.Combatant) (status, line string, err error) {
-	won := winner == winnerInitiator
+	won := winner == contestrule.WinnerInitiator
 	switch row.Purpose {
-	case purposeGrapple:
+	case contestrule.PurposeGrapple:
 		if !won {
-			return contestResolved, contestLineGrappleFailed, nil
+			return contestrule.Resolved, contestrule.LineGrappleFailed, nil
 		}
 		if immune, err := c.immuneToCondition(ctx, defender, "condition:grappled"); err != nil || immune {
-			return contestResolved, contestLineGrappleFailed, err
+			return contestrule.Resolved, contestrule.LineGrappleFailed, err
 		}
-		return contestResolved, contestLineGrappled, applyGrapple(ctx, c, initiator, defender, row.EscapeDc)
-	case purposeEscape:
+		return contestrule.Resolved, contestrule.LineGrappled, applyGrapple(ctx, c, initiator, defender, row.EscapeDc)
+	case contestrule.PurposeEscape:
 		if !won {
-			return contestResolved, contestLineEscapeFailed, nil
+			return contestrule.Resolved, contestrule.LineEscapeFailed, nil
 		}
-		return contestResolved, contestLineEscaped, releaseHold(ctx, c, initiator)
-	case purposeShove:
+		return contestrule.Resolved, contestrule.LineEscaped, releaseHold(ctx, c, initiator)
+	case contestrule.PurposeShove:
 		if !won {
-			return contestResolved, contestLineShoveFailed, nil
+			return contestrule.Resolved, contestrule.LineShoveFailed, nil
 		}
-		return contestAwaitingOutcome, "", nil
+		return contestrule.AwaitingOutcome, "", nil
 	}
-	return contestResolved, "", nil
+	return contestrule.Resolved, "", nil
 }
 
 // The escape DC a master may give a grapple that came from an attack (SRD 5.1: the
@@ -195,11 +196,11 @@ type contestStart struct {
 func purposeKeyOf(purpose playv1.ContestPurpose) (string, error) {
 	switch purpose {
 	case playv1.ContestPurpose_CONTEST_PURPOSE_GRAPPLE:
-		return purposeGrapple, nil
+		return contestrule.PurposeGrapple, nil
 	case playv1.ContestPurpose_CONTEST_PURPOSE_SHOVE:
-		return purposeShove, nil
+		return contestrule.PurposeShove, nil
 	case playv1.ContestPurpose_CONTEST_PURPOSE_ESCAPE:
-		return purposeEscape, nil
+		return contestrule.PurposeEscape, nil
 	case playv1.ContestPurpose_CONTEST_PURPOSE_UNSPECIFIED:
 	}
 	return "", connect.NewError(connect.CodeInvalidArgument, errors.New("purpose must be GRAPPLE, SHOVE or ESCAPE"))
@@ -325,7 +326,7 @@ func (s *Service) readContestRun(ctx context.Context, c *combatTx, st contestSta
 	return &contestRun{
 		st: st, c: c, cs: cs, v: v, holds: holds, initiator: initiator,
 		row: playdb.InsertContestParams{
-			EncounterID: c.enc.ID, InitiatorID: initiator.ID, Round: c.enc.Round, CreatedAt: c.now, Purpose: st.purposeKey, Kind: contestKindContest,
+			EncounterID: c.enc.ID, InitiatorID: initiator.ID, Round: c.enc.Round, CreatedAt: c.now, Purpose: st.purposeKey, Kind: contestrule.KindContest,
 		},
 	}, nil
 }
@@ -343,7 +344,7 @@ func (s *Service) resolveEscape(ctx context.Context, r *contestRun) error {
 	}
 	r.defender = grappler
 	if hold.EscapeDc != nil {
-		r.row.Kind, r.row.EscapeDc = contestKindEscapeDC, hold.EscapeDc
+		r.row.Kind, r.row.EscapeDc = contestrule.KindEscapeDC, hold.EscapeDc
 	}
 	return nil
 }
@@ -401,7 +402,7 @@ func (s *Service) resolveAttackContest(ctx context.Context, r *contestRun) error
 		// A grapple that came from an attack: the attack was rolled already, so nothing is
 		// spent and nobody rolls.
 		escapeDC := r.st.escapeDC
-		r.row.Kind, r.row.EscapeDc = contestKindEscapeDC, &escapeDC
+		r.row.Kind, r.row.EscapeDc = contestrule.KindEscapeDC, &escapeDC
 		return nil
 	}
 	if r.st.purpose == playv1.ContestPurpose_CONTEST_PURPOSE_GRAPPLE {
@@ -442,7 +443,7 @@ func (s *Service) gateContestInitiator(ctx context.Context, r *contestRun) (prep
 			return preparedCheck{}, gateResult{}, err
 		}
 	}
-	p, err := s.prepareCheck(ctx, r.c, r.initiator, skillKeyOf(r.st.skill), r.cs)
+	p, err := s.prepareCheck(ctx, r.c, r.initiator, contestrule.SkillKeyOf(r.st.skill), r.cs)
 	if err != nil {
 		return preparedCheck{}, gateResult{}, err
 	}
@@ -489,12 +490,12 @@ func (s *Service) rollContestInitiator(ctx context.Context, r *contestRun, p pre
 func (r *contestRun) instantWinner() string {
 	switch {
 	case r.st.byAttack:
-		return winnerInitiator
-	case r.row.Kind == contestKindEscapeDC:
+		return contestrule.WinnerInitiator
+	case r.row.Kind == contestrule.KindEscapeDC:
 		if combat.MeetsEscapeDC(int(r.roll.Total), int(*r.row.EscapeDc)) {
-			return winnerInitiator
+			return contestrule.WinnerInitiator
 		}
-		return winnerDefender
+		return contestrule.WinnerDefender
 	}
 	return ""
 }
@@ -504,7 +505,7 @@ func (r *contestRun) instantWinner() string {
 // who won ("" while the defender has to answer).
 func (s *Service) writeContest(ctx context.Context, r *contestRun) (contestID, line, winner string, err error) {
 	c := r.c
-	r.row.Status = contestAwaitingDefender
+	r.row.Status = contestrule.AwaitingDefender
 	winner = r.instantWinner()
 	if winner != "" {
 		r.row.Winner = &winner
@@ -520,7 +521,7 @@ func (s *Service) writeContest(ctx context.Context, r *contestRun) (contestID, l
 		if err != nil {
 			return "", "", "", err
 		}
-		if inserted, err = c.q.SetContestState(ctx, playdb.SetContestStateParams{EncounterID: c.enc.ID, ID: inserted.ID, Status: contestResolved, ShoveOutcome: nil, ResolvedAt: &c.now}); err != nil {
+		if inserted, err = c.q.SetContestState(ctx, playdb.SetContestStateParams{EncounterID: c.enc.ID, ID: inserted.ID, Status: contestrule.Resolved, ShoveOutcome: nil, ResolvedAt: &c.now}); err != nil {
 			return "", "", "", fmt.Errorf("settle the contest: %w", err)
 		}
 	}
@@ -597,7 +598,7 @@ func (s *Service) startContestTx(ctx context.Context, c *combatTx, st contestSta
 	c.characterID = &r.initiator.CharacterID
 	made := actionEvent{
 		Round: c.enc.Round, Secret: secretOf(r.initiator, r.defender), Actor: r.initiator.ID, Target: r.defender.ID,
-		Contest: &contestEvent{ContestID: contestID, Purpose: st.purposeKey, Line: line, Waiting: winner == ""},
+		Contest: &contestrule.Event{ContestID: contestID, Purpose: st.purposeKey, Line: line, Waiting: winner == ""},
 	}
 	if r.usedMan {
 		made.ManeuverSpent = []string{r.man.Resource}
@@ -781,12 +782,12 @@ func sidesOfContest(cs []playdb.Combatant, row playdb.CombatContest, v combatVie
 // Athletics, and a roll the player left to the master uses the player's choice.
 func answerSkillKey(row playdb.CombatContest, skill playv1.ContestSkill, previous *contestRoll, deferred bool) string {
 	switch {
-	case row.Purpose == purposeEscape:
-		return skillAthletics
+	case row.Purpose == contestrule.PurposeEscape:
+		return contestrule.SkillAthletics
 	case deferred:
 		return previous.Skill
 	}
-	return skillKeyOf(skill)
+	return contestrule.SkillKeyOf(skill)
 }
 
 // readAnswerRun is the read-and-validate phase of the transaction: the combat runs, the
@@ -808,7 +809,7 @@ func (s *Service) readAnswerRun(ctx context.Context, c *combatTx, ans contestAns
 	if err != nil {
 		return nil, err
 	}
-	if row.Status != contestAwaitingDefender || row.Kind != contestKindContest {
+	if row.Status != contestrule.AwaitingDefender || row.Kind != contestrule.KindContest {
 		return nil, errNotAwaiting()
 	}
 	previous, err := decodeRoll(row.DefenderRoll)
@@ -832,7 +833,7 @@ func leaveRollToMaster(ctx context.Context, r *answerRun) error {
 		return err
 	}
 	if _, err := r.c.q.SetContestAnswered(ctx, playdb.SetContestAnsweredParams{
-		EncounterID: r.c.enc.ID, ID: r.row.ID, DefenderRoll: stored, Winner: nil, Status: contestAwaitingDefender, ResolvedAt: nil,
+		EncounterID: r.c.enc.ID, ID: r.row.ID, DefenderRoll: stored, Winner: nil, Status: contestrule.AwaitingDefender, ResolvedAt: nil,
 	}); err != nil {
 		return fmt.Errorf("leave the roll to the master: %w", err)
 	}
@@ -866,7 +867,7 @@ func (r *answerRun) defenderFavor() favorAsk {
 
 // rollDefender rolls the defender's side, settles the contest and writes the answer. It
 // returns the contest part of the event.
-func (s *Service) rollDefender(ctx context.Context, r *answerRun, p preparedCheck, gate gateResult) (*contestEvent, error) {
+func (s *Service) rollDefender(ctx context.Context, r *answerRun, p preparedCheck, gate gateResult) (*contestrule.Event, error) {
 	c := r.c
 	roll, err := s.finishCheck(ctx, c, r.defender, r.cs, p, r.ans.in, gate)
 	if err != nil {
@@ -887,7 +888,7 @@ func (s *Service) rollDefender(ctx context.Context, r *answerRun, p preparedChec
 		return nil, err
 	}
 	resolvedAt := &c.now
-	if status == contestAwaitingOutcome {
+	if status == contestrule.AwaitingOutcome {
 		resolvedAt = nil
 	}
 	if _, err := c.q.SetContestAnswered(ctx, playdb.SetContestAnsweredParams{
@@ -895,7 +896,7 @@ func (s *Service) rollDefender(ctx context.Context, r *answerRun, p preparedChec
 	}); err != nil {
 		return nil, fmt.Errorf("answer the contest: %w", err)
 	}
-	return &contestEvent{Line: line, Waiting: status == contestAwaitingOutcome}, nil
+	return &contestrule.Event{Line: line, Waiting: status == contestrule.AwaitingOutcome}, nil
 }
 
 // answerContestTx is the whole change of RespondContest: read and validate, then the
@@ -905,7 +906,7 @@ func (s *Service) answerContestTx(ctx context.Context, c *combatTx, ans contestA
 	if err != nil {
 		return actionEvent{}, err
 	}
-	part := &contestEvent{Waiting: true}
+	part := &contestrule.Event{Waiting: true}
 	if held, ok, err := s.holdContestAnswer(ctx, r); err != nil || ok {
 		return held, err
 	}
@@ -1131,7 +1132,7 @@ func (s *Service) readShoveRun(ctx context.Context, c *combatTx, req shoveChoice
 	if err != nil {
 		return nil, err
 	}
-	if row.Status != contestAwaitingOutcome || row.Purpose != purposeShove {
+	if row.Status != contestrule.AwaitingOutcome || row.Purpose != contestrule.PurposeShove {
 		return nil, errNotAwaiting()
 	}
 	terrain, err := s.terrainOf(ctx, c.tx, req.m.CampaignID, c.enc)
@@ -1148,16 +1149,16 @@ func (s *Service) readShoveRun(ctx context.Context, c *combatTx, req shoveChoice
 
 // shoveKnocksProne is the outcome PRONE: the target falls.
 func shoveKnocksProne(ctx context.Context, r *shoveRun) (stored, line string, err error) {
-	if immune, err := r.c.immuneToCondition(ctx, r.target, condProne); err != nil || immune {
-		return shoveStays, contestLineShoveStays, err // a target that cannot be knocked prone stays on its feet
+	if immune, err := r.c.immuneToCondition(ctx, r.target, contestrule.CondProne); err != nil || immune {
+		return contestrule.ShoveStays, contestrule.LineShoveStays, err // a target that cannot be knocked prone stays on its feet
 	}
-	if err := setConditionsOf(ctx, r.c, r.target, withCondition(r.target.Conditions, condProne)); err != nil {
-		return shoveProne, contestLineShoveProne, err
+	if err := setConditionsOf(ctx, r.c, r.target, contestrule.WithCondition(r.target.Conditions, contestrule.CondProne)); err != nil {
+		return contestrule.ShoveProne, contestrule.LineShoveProne, err
 	}
-	if !slices.Contains(r.target.Conditions, condProne) { // a rider knocked prone owes a save (combat_mount_save.go)
-		return shoveProne, contestLineShoveProne, r.c.svc.riderProne(ctx, r.c, r.target.ID)
+	if !slices.Contains(r.target.Conditions, contestrule.CondProne) { // a rider knocked prone owes a save (combat_mount_save.go)
+		return contestrule.ShoveProne, contestrule.LineShoveProne, r.c.svc.riderProne(ctx, r.c, r.target.ID)
 	}
-	return shoveProne, contestLineShoveProne, nil
+	return contestrule.ShoveProne, contestrule.LineShoveProne, nil
 }
 
 // shovePushes is the outcome PUSH: the target goes to the square behind it, unless something
@@ -1168,10 +1169,10 @@ func shovePushes(ctx context.Context, r *shoveRun) (stored, line string, err err
 		return "", "", errContest(playv1.ContestBlockedReason_CONTEST_BLOCKED_REASON_PUSH_BLOCKED, "the square behind the target is blocked")
 	}
 	if !push.has {
-		return shovePush, contestLineShovePushed, nil
+		return contestrule.ShovePush, contestrule.LineShovePushed, nil
 	}
 	if push.reallyBlocked {
-		return shoveStays, contestLineShoveStays, nil
+		return contestrule.ShoveStays, contestrule.LineShoveStays, nil
 	}
 	if err := r.c.q.SetCombatantPlace(ctx, playdb.SetCombatantPlaceParams{
 		ID: r.target.ID, GridCol: new(clamp32(push.to.Col, 0, math.MaxInt32)), GridRow: new(clamp32(push.to.Row, 0, math.MaxInt32)), CoverMark: "none",
@@ -1188,7 +1189,7 @@ func shovePushes(ctx context.Context, r *shoveRun) (stored, line string, err err
 	if err := r.c.svc.zonesAfterSteps(ctx, r.c, zoneStep{who: r.target.ID, from: &from, path: []grid.Square{push.to}, travels: true}); err != nil {
 		return "", "", err
 	}
-	return shovePush, contestLineShovePushed, nil
+	return contestrule.ShovePush, contestrule.LineShovePushed, nil
 }
 
 // shoveStaysPut is the outcome STAYS: for a push that is blocked, the target keeps its place.
@@ -1196,7 +1197,7 @@ func shoveStaysPut(_ context.Context, r *shoveRun) (stored, line string, err err
 	if !r.push.has || !r.push.reallyBlocked {
 		return "", "", connect.NewError(connect.CodeInvalidArgument, errors.New("outcome STAYS is for a push that is blocked"))
 	}
-	return shoveStays, contestLineShoveStays, nil
+	return contestrule.ShoveStays, contestrule.LineShoveStays, nil
 }
 
 // shoveOutcomes say what each outcome writes and what the stored outcome and the log line
@@ -1220,7 +1221,7 @@ func (s *Service) resolveShoveTx(ctx context.Context, c *combatTx, req shoveChoi
 			return actionEvent{}, err
 		}
 	}
-	if _, err := c.q.SetContestState(ctx, playdb.SetContestStateParams{EncounterID: c.enc.ID, ID: r.row.ID, Status: contestResolved, ShoveOutcome: &stored, ResolvedAt: &c.now}); err != nil {
+	if _, err := c.q.SetContestState(ctx, playdb.SetContestStateParams{EncounterID: c.enc.ID, ID: r.row.ID, Status: contestrule.Resolved, ShoveOutcome: &stored, ResolvedAt: &c.now}); err != nil {
 		return actionEvent{}, fmt.Errorf("settle the shove: %w", err)
 	}
 	if err := touch(ctx, c); err != nil {
@@ -1229,7 +1230,7 @@ func (s *Service) resolveShoveTx(ctx context.Context, c *combatTx, req shoveChoi
 	c.characterID = &r.shover.CharacterID
 	return actionEvent{
 		Round: c.enc.Round, Secret: secretOf(r.shover, r.target), Actor: r.shover.ID, Target: r.target.ID,
-		Contest: &contestEvent{ContestID: r.row.ID, Purpose: purposeShove, Line: line},
+		Contest: &contestrule.Event{ContestID: r.row.ID, Purpose: contestrule.PurposeShove, Line: line},
 	}, nil
 }
 
@@ -1295,7 +1296,7 @@ func (s *Service) closeContestTx(ctx context.Context, c *combatTx, req contestCl
 	if err != nil {
 		return actionEvent{}, contestNotFound(err)
 	}
-	if row.Status != contestAwaitingDefender && row.Status != contestAwaitingOutcome {
+	if row.Status != contestrule.AwaitingDefender && row.Status != contestrule.AwaitingOutcome {
 		return actionEvent{}, errNotAwaiting()
 	}
 	cs, err := listCombatants(ctx, c)
@@ -1304,7 +1305,7 @@ func (s *Service) closeContestTx(ctx context.Context, c *combatTx, req contestCl
 	}
 	initiator, _ := combatantByID(cs, row.InitiatorID)
 	defender, _ := combatantByID(cs, row.DefenderID)
-	if _, err := c.q.SetContestState(ctx, playdb.SetContestStateParams{EncounterID: c.enc.ID, ID: row.ID, Status: contestClosed, ShoveOutcome: row.ShoveOutcome, ResolvedAt: &c.now}); err != nil {
+	if _, err := c.q.SetContestState(ctx, playdb.SetContestStateParams{EncounterID: c.enc.ID, ID: row.ID, Status: contestrule.Closed, ShoveOutcome: row.ShoveOutcome, ResolvedAt: &c.now}); err != nil {
 		return actionEvent{}, fmt.Errorf("close the contest: %w", err)
 	}
 	if err := touch(ctx, c); err != nil {
@@ -1312,7 +1313,7 @@ func (s *Service) closeContestTx(ctx context.Context, c *combatTx, req contestCl
 	}
 	return actionEvent{
 		Round: c.enc.Round, Secret: secretOf(initiator, defender), Actor: initiator.ID, Target: defender.ID,
-		Contest: &contestEvent{ContestID: row.ID, Purpose: row.Purpose, Line: contestLineClosed},
+		Contest: &contestrule.Event{ContestID: row.ID, Purpose: row.Purpose, Line: contestrule.LineClosed},
 	}, nil
 }
 
@@ -1383,7 +1384,7 @@ func (s *Service) releaseTx(ctx context.Context, c *combatTx, m authz.Membership
 	c.characterID = &grappler.CharacterID
 	return actionEvent{
 		Round: c.enc.Round, Secret: secretOf(grappler, grappled), Actor: grappler.ID, Target: grappled.ID,
-		Contest: &contestEvent{Purpose: purposeGrapple, Line: contestLineReleased},
+		Contest: &contestrule.Event{Purpose: contestrule.PurposeGrapple, Line: contestrule.LineReleased},
 	}, nil
 }
 

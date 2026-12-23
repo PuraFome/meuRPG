@@ -17,7 +17,9 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
+	"github.com/PuraFome/meuRPG/backend/internal/play/spelloption"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -232,7 +234,7 @@ type castFlow struct {
 	abilityKey string
 	meta       *castMeta
 	// ticks are the options of the caster's table features ticked on the cast sheet.
-	ticks []tableTick
+	ticks []spelloption.Tick
 	// known is what the player knows of the map, for the cover they are told; terrain is the real one.
 	known      *grid.Terrain
 	terrain    grid.Terrain
@@ -506,11 +508,11 @@ func (f *castFlow) placeArea(ctx context.Context) error {
 	}
 	// A spell that keeps its area on the map lays it only when the request chooses a point: a cast without one is the
 	// spell as it was before the zones (its targets, its effects), and lays nothing.
-	if _, ok := zoneDefOfSpell(f.sp); ok && f.req.GetOrigin() != nil && !isTheatre(f.c.enc) {
+	if _, ok := zonedef.OfSpell(f.sp); ok && f.req.GetOrigin() != nil && !isTheatre(f.c.enc) {
 		f.sp.ZoneLaid = true
-		f.sp = withZoneSize(f.sp, f.slotLevel)
+		f.sp = zonedef.WithZoneSize(f.sp, f.slotLevel)
 	}
-	f.placedArea = placementOf(f.sp) != playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED && !isTheatre(f.c.enc)
+	f.placedArea = zonedef.PlacementOf(f.sp) != playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED && !isTheatre(f.c.enc)
 	switch {
 	case f.placedArea:
 		return f.planPlacedArea(ctx)
@@ -538,7 +540,7 @@ func (f *castFlow) planPlacedArea(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if f.sp.ZoneLaid && placementOf(f.sp) == playv1.AreaPlacement_AREA_PLACEMENT_CASTER {
+	if f.sp.ZoneLaid && zonedef.PlacementOf(f.sp) == playv1.AreaPlacement_AREA_PLACEMENT_CASTER {
 		choice = areaChoice{} // centered on the caster: the point only says the cast lays the zone
 	}
 	if f.plan, err = planArea(areaInput{
@@ -965,7 +967,7 @@ func (f *castFlow) affect(ctx context.Context) error {
 	if f.sp.HP != nil {
 		return f.affectHitPoints(ctx)
 	}
-	if def, ok := zoneDefOfSpell(f.sp); ok && f.sp.ZoneLaid { // the area stays on the map (zones_cast.go)
+	if def, ok := zonedef.OfSpell(f.sp); ok && f.sp.ZoneLaid { // the area stays on the map (zones_cast.go)
 		return f.affectZone(ctx, def)
 	}
 	for k, i := range raysAt(f.sp, f.targets) { // a ray of Scorching Ray is an attack of its own

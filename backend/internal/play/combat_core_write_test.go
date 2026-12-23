@@ -7,6 +7,7 @@ import (
 
 	campaignsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/campaigns/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // The refusals the transaction of each core handler reads from the combat, with their exact
@@ -171,7 +172,7 @@ func TestCoreSetupRefusals(t *testing.T) {
 
 	// SetCombatantConditions.
 	wantRefusal(t, "a player marks conditions", x.conditions(t, x.caio, "Toren", func(r *playv1.SetCombatantConditionsRequest) {
-		r.Conditions = &playv1.ConditionList{Keys: []string{condProne}}
+		r.Conditions = &playv1.ConditionList{Keys: []string{contestrule.CondProne}}
 	}), forbidden, "only the master marks conditions")
 	wantRefusal(t, "another player's combatant", x.conditions(t, x.ana, "Toren", func(r *playv1.SetCombatantConditionsRequest) {
 		r.EndConcentration = true

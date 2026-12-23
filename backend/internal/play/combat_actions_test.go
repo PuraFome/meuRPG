@@ -18,6 +18,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dbtest"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // The actions of a turn (MR-012, MR-014): the options of a
@@ -336,7 +337,7 @@ func (a *armed) settle(t *testing.T, u *user, e *playv1.Encounter, pendingID str
 // action calls TakeAction as u.
 func (a *armed) action(t *testing.T, u *user, e *playv1.Encounter, label, key string) (*playv1.Encounter, error) {
 	t.Helper()
-	if key == actionHide { // Hide has its own call (ContestService.Hide): a die of 10, typed
+	if key == contestrule.ActionHide { // Hide has its own call (ContestService.Hide): a die of 10, typed
 		res, err := u.contests.Hide(t.Context(), connect.NewRequest(&playv1.HideRequest{
 			CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, label), ActionKey: key, IdempotencyKey: newKey(), Roll: faces(10),
 		}))

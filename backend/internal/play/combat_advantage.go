@@ -14,6 +14,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
@@ -289,7 +290,7 @@ func (f modeFacts) unseen(observer, subject playdb.Combatant) bool {
 // Help of an ally aimed at that target, not used and not past its helper's next turn.
 func (f modeFacts) helperOf(attacker, target playdb.Combatant) *playdb.Combatant {
 	for _, h := range f.helps {
-		if h.Kind != helpAttack || !helpsAlly(h, attacker) || conv.OrZero(h.TargetID) != target.ID {
+		if h.Kind != contestrule.HelpAttack || !helpsAlly(h, attacker) || conv.OrZero(h.TargetID) != target.ID {
 			continue
 		}
 		if helper, ok := helpHelper(f.cs, h); ok {

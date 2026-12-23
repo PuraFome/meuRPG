@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/featurestate"
 )
 
 // What a take-out of a group part puts back (#835): one rule. The costs of the declaration (the smite's slot) are paid by the first
@@ -17,7 +18,7 @@ func (h *sumSmiteHit) marked(t *testing.T, feature string) bool {
 	if err := h.a.h.pool.QueryRow(t.Context(), `SELECT feature_state FROM combatants WHERE id = $1`, h.a.id(t, "Toren")).Scan(&raw); err != nil {
 		t.Fatalf("read the feature state: %v", err)
 	}
-	_, ok := readFeatureState(raw)[feature]
+	_, ok := featurestate.Read(raw)[feature]
 	return ok
 }
 
@@ -77,20 +78,20 @@ func TestDiscardingTheDamageThatWaitsForTheSumGivesTheSmiteSlotBackToNobody(t *t
 func TestTakingSneakAttackOutOfAGroupGivesTheTurnsUseBack(t *testing.T) {
 	t.Parallel()
 	h := newSumSmiteHit(t, "Brisa", true)
-	if !h.marked(t, featureSneakAttack) {
+	if !h.marked(t, featurestate.SneakAttack) {
 		t.Fatal("Sneak Attack is not marked used after the roll that counted it")
 	}
 	if _, err := h.takeOut(t, "sneak-attack", "x"); err != nil {
 		t.Fatalf("RemoveDamagePart() error = %v", err)
 	}
-	if h.marked(t, featureSneakAttack) {
+	if h.marked(t, featurestate.SneakAttack) {
 		t.Error("Sneak Attack is still marked used after the master took it out")
 	}
 	if _, err := h.a.damage(t, h.a.caio, h.e, h.id, typedDamage(4)); err != nil {
 		t.Fatalf("RollDamage() error = %v", err)
 	}
-	if h.marked(t, featureSneakAttack) || h.slotsUsed(t) != 1 {
-		t.Errorf("after the second roll: Sneak Attack marked %v, slots used %d; want it free and the slot spent once", h.marked(t, featureSneakAttack), h.slotsUsed(t))
+	if h.marked(t, featurestate.SneakAttack) || h.slotsUsed(t) != 1 {
+		t.Errorf("after the second roll: Sneak Attack marked %v, slots used %d; want it free and the slot spent once", h.marked(t, featurestate.SneakAttack), h.slotsUsed(t))
 	}
 }
 

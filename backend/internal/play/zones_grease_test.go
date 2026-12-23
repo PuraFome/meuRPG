@@ -7,6 +7,7 @@ import (
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // Grease and Entangle (SRD 5.1) keep their area on the map. These tests need the database
@@ -18,7 +19,7 @@ const (
 	entangleKey  = "spell:entangle"
 	entangleFx   = "effect:entangle-restrained"
 	restrainedC  = "condition:restrained"
-	proneC       = condProne
+	proneC       = contestrule.CondProne
 	greaseOrigin = 10 // the column of an empty patch of the strip: nobody stands within a square of it
 )
 

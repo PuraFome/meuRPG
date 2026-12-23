@@ -7,6 +7,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // A controlled mount that carries a rider takes only Dash, Disengage and Dodge (SRD 5.1, "Mounted Combat"): it acts as its rider directs.
@@ -81,7 +82,7 @@ func (c *cave) limitedCalls() map[string]func(t *testing.T, u *user) error {
 		},
 		"Hide": func(t *testing.T, u *user) error {
 			t.Helper()
-			_, err := c.action(t, u, c.get(t, c.master), "Ogro", actionHide)
+			_, err := c.action(t, u, c.get(t, c.master), "Ogro", contestrule.ActionHide)
 			return err
 		},
 	}

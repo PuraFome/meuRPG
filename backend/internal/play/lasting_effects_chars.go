@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/uid"
+	"github.com/PuraFome/meuRPG/backend/internal/play/effectcard"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -253,6 +254,6 @@ func effectTagsPT(r playdb.CharacterEffect, content *rules.Content) []string {
 	} else if d, ok := content.CombatSpellEffect(r.SourceKey); ok {
 		tags = tagsOfRow(d, mods)
 	}
-	tags = append(append([]string{}, tags...), modifierTagsPT(r.SourceKey, mods)...)
-	return append(append(tags, content.PotionChipsPT(r.SourceKey)...), narratedNotesPT(r.SourceKey, mods)...)
+	tags = append(append([]string{}, tags...), effectcard.ModifierTagsPT(r.SourceKey, mods)...)
+	return append(append(tags, content.PotionChipsPT(r.SourceKey)...), effectcard.NarratedNotesPT(r.SourceKey, mods)...)
 }

@@ -7,6 +7,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // A Hide, a trap search and an escape are rolls of the turn: their questions end when the roller can no longer make them.
@@ -34,7 +35,7 @@ func hideAsks(t *testing.T, die, spent bool) (*favorFight, string) {
 	turnDice(t, f, die, spent)
 	res, err := f.caio.contests.Hide(t.Context(), connect.NewRequest(&playv1.HideRequest{
 		CampaignId: f.campaignID, EncounterId: f.e.GetId(), IdempotencyKey: newKey(), CombatantId: f.id(t, "Toren"),
-		ActionKey: actionHide, Roll: rollIn(), SpendFavor: spent,
+		ActionKey: contestrule.ActionHide, Roll: rollIn(), SpendFavor: spent,
 	}))
 	if err != nil || res.Msg.GetHeldRollOffer().GetHoldId() == "" {
 		t.Fatalf("Hide() = %v, %v; want the question", res, err)

@@ -11,6 +11,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -24,8 +25,8 @@ import (
 // preparedCheck is a combatant's check before its d20: the number it adds, the circumstances and the mode they make.
 type preparedCheck struct {
 	skill string
-	n     checkNumbers
-	notes []rollNote
+	n     contestrule.Numbers
+	notes []contestrule.Note
 	mode  combat.CheckMode
 	// floor is the lowest number the check's d20 counts as: the table's minimum of a check, or Reliable Talent.
 	floor rollFloor
@@ -62,7 +63,7 @@ func (s *Service) prepareCheck(ctx context.Context, c *combatTx, who playdb.Comb
 	if err != nil {
 		return preparedCheck{}, err
 	}
-	return preparedCheck{skill: skill, n: n, notes: notes, mode: notesMode(notes), floor: floor}, nil
+	return preparedCheck{skill: skill, n: n, notes: notes, mode: contestrule.NotesMode(notes), floor: floor}, nil
 }
 
 // cutOf is what the Cutting Words of the windows that were answered take off the roll of a replayed check, 0 for any

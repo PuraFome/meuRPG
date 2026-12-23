@@ -118,6 +118,13 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 | `play/measure` | The answer of the encounter builder for a set of creatures against a party (budget, band, lines, warnings) and a creature as a list row shows it |
 | `play/summon` | What a summoning spell records of the creatures it brings: the names the caster gives them, their source and the casting the roster keeps |
 | `play/puzzlekind` | What each kind of puzzle does (lights, lock, pillars, riddle, sequence, cipher): check what the master wrote, start, move, solved, minimum and what a player reads of the configuration; its refusal is a typed error that `play` turns into the API's |
+| `play/zonedef` | What the spells that keep an area on the map are (the twelve SRD spells and a table spell's own zone), the form a zone row keeps of one, and how a cast places and shapes its area |
+| `play/featurestate` | The document of the state of a combatant's features (`combatants.feature_state`): its entries, when they still hold and the limits |
+| `play/vitalspool` | One resource pool of a character's vitals: the points left, the name and when it comes back |
+| `play/spellreason` | The sentence of each disabled spell line of the turn, with the spell's name in it (RN-20) |
+| `play/spelloption` | The cast options of a character's table features: what they read of a spell, which fit it, what they do to its damage and the rows of the cast sheet |
+| `play/contestrule` | The plain part of the contests and special actions: the values the tables keep and how the API spells them, the notes of a check and their hiding, and the log lines |
+| `play/effectcard` | The modifiers of a lasting effect as its card shows them, the tags and the notes the table narrates |
 | `play/vitalsdiff` | What a change of a character's vitals is: the changes a heal and a damage on a beast form ask for, the states one ended, and the payload of the event of a correction (the numbers before and after) |
 
 A function of `play` that takes no `context.Context`, reads no query and is no `Service` method (a rule, a text builder, a calculation over plain values) moves with its tests when a change edits it, or the PR says why it cannot. The candidates are advantage, the log's text, the contests' calculations and the pure part of the undo kinds. A move lowers the cap by the lines that left `play`.

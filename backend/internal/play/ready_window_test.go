@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // The READIED window against the rest of the table: the windows an attack roll opens, the actions Ready refuses because a
@@ -74,7 +75,7 @@ func TestReadyRefusesTheActionsAReactionCannotUse(t *testing.T) {
 		r.Kind, r.ActionKey, r.TargetCombatantId = playv1.ReadiedKind_READIED_KIND_OTHER, key, ""
 		return r
 	}
-	for _, key := range []string{actionHide, actionHelp, actionDash, actionDisengage} {
+	for _, key := range []string{contestrule.ActionHide, contestrule.ActionHelp, actionDash, actionDisengage} {
 		_, err := a.ready(t, a.caio, other(key))
 		wantBlockedBy(t, "Ready("+key+")", err, blockedReadyAction)
 	}

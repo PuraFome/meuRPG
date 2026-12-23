@@ -6,6 +6,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
@@ -127,7 +128,7 @@ func dismountGone(w playdb.ReactionWindow, t windowTrigger, byID map[string]play
 		return true
 	}
 	// A mount that was knocked prone and is then defeated keeps the window, whatever its cause said: the rider still owes its landing.
-	return !mount.Defeated && (t.Cause == mountCauseMountDefeated || !slices.Contains(mount.Conditions, condProne))
+	return !mount.Defeated && (t.Cause == mountCauseMountDefeated || !slices.Contains(mount.Conditions, contestrule.CondProne))
 }
 
 // answerDismount: "Usar" spends the reaction and lands the rider on its feet within 5 feet of the mount; "Deixar passar" throws it

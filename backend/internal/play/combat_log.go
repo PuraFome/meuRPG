@@ -19,6 +19,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/consumable"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/deathsave"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
@@ -1426,7 +1427,7 @@ func (e *logEntry) fillMoved(c *logViewing, out *playv1.CombatLogEntry) bool {
 }
 
 func (e *logEntry) fillContest(_ *logViewing, out *playv1.CombatLogEntry) bool {
-	out.Contest = &playv1.CombatLogContest{Line: contestLineProto[e.ev.Contest.Line]} // never a total or a DC (RN-20)
+	out.Contest = &playv1.CombatLogContest{Line: contestrule.LineProto[e.ev.Contest.Line]} // never a total or a DC (RN-20)
 	return true
 }
 

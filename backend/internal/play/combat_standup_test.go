@@ -6,6 +6,7 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // Standing up from Prone (SRD 5.1, "Being Prone"): half the speed, and not without it.
@@ -49,7 +50,7 @@ func TestStandUpCostsHalfTheSpeedAndTheMasterCanUndoIt(t *testing.T) {
 	_, err := a.standUp(t, a.caio, c.refresh(t), "Toren")
 	wantBlockedBy(t, "StandUp while not prone", err, blockedNotProne)
 
-	a.setConditions(t, c.refresh(t), "Toren", condProne)
+	a.setConditions(t, c.refresh(t), "Toren", contestrule.CondProne)
 	if got := c.combatant(t, a.caio, "Toren").GetStandUpCostDft(); got != 150 {
 		t.Fatalf("stand_up_cost_dft = %d, want 150 (half of 30 ft)", got)
 	}
@@ -60,8 +61,8 @@ func TestStandUpCostsHalfTheSpeedAndTheMasterCanUndoIt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("StandUp() error = %v", err)
 	}
-	if res.GetMovementLeftDft() != 150 || c.hasCondition(t, "Toren", condProne) {
-		t.Errorf("after standing up: left %d, prone %v; want 150 and not prone", res.GetMovementLeftDft(), c.hasCondition(t, "Toren", condProne))
+	if res.GetMovementLeftDft() != 150 || c.hasCondition(t, "Toren", contestrule.CondProne) {
+		t.Errorf("after standing up: left %d, prone %v; want 150 and not prone", res.GetMovementLeftDft(), c.hasCondition(t, "Toren", contestrule.CondProne))
 	}
 	if got := c.combatant(t, a.caio, "Toren").GetStandUpCostDft(); got != 0 {
 		t.Errorf("stand_up_cost_dft = %d after standing, want 0", got)
@@ -76,8 +77,8 @@ func TestStandUpCostsHalfTheSpeedAndTheMasterCanUndoIt(t *testing.T) {
 		t.Fatalf("the master's line = %v, want it undoable", en)
 	}
 	a.undoLast(t, c.e)
-	if !c.hasCondition(t, "Toren", condProne) || c.combatant(t, a.caio, "Toren").GetMovementLeftDft() != 300 {
-		t.Errorf("after the undo: prone %v, left %d; want prone and 300", c.hasCondition(t, "Toren", condProne), c.combatant(t, a.caio, "Toren").GetMovementLeftDft())
+	if !c.hasCondition(t, "Toren", contestrule.CondProne) || c.combatant(t, a.caio, "Toren").GetMovementLeftDft() != 300 {
+		t.Errorf("after the undo: prone %v, left %d; want prone and 300", c.hasCondition(t, "Toren", contestrule.CondProne), c.combatant(t, a.caio, "Toren").GetMovementLeftDft())
 	}
 }
 
@@ -85,7 +86,7 @@ func TestStandUpIsRefusedWithoutTheMovement(t *testing.T) {
 	t.Parallel()
 	a := newArmed(t)
 	c := a.arena(t, arenaPlan{at: map[string][2]int32{"Hobgoblin": {8, 3}}}) // nobody's reach: the crawl offers no opportunity attack
-	a.setConditions(t, c.refresh(t), "Toren", condProne)
+	a.setConditions(t, c.refresh(t), "Toren", contestrule.CondProne)
 
 	// Crawling: two squares (10 ft) cost 20 ft while prone, so 10 ft are left, 5 ft short.
 	if _, err := c.moveTo(t, a.caio, "Toren", 3, 5); err != nil {
@@ -105,7 +106,7 @@ func TestStandUpIsRefusedWithoutTheMovement(t *testing.T) {
 	if b.GetMissingFt() != 5 || b.GetMissingDft() != 50 {
 		t.Errorf("TOO_FAR missing = %d ft, %d tenths; want 5 and 50", b.GetMissingFt(), b.GetMissingDft())
 	}
-	if !c.hasCondition(t, "Toren", condProne) {
+	if !c.hasCondition(t, "Toren", contestrule.CondProne) {
 		t.Error("a refused stand up took the condition off")
 	}
 	// The preview of the reach is the crawl's: it offers each square at the cost the move charges (twice the path),
@@ -124,11 +125,11 @@ func TestStandUpIsRefusedWithSpeedZeroOrOutOfTurn(t *testing.T) {
 	t.Parallel()
 	a := newArmed(t)
 	c := a.arena(t, arenaPlan{})
-	a.setConditions(t, c.refresh(t), "Toren", condProne, "condition:grappled")
+	a.setConditions(t, c.refresh(t), "Toren", contestrule.CondProne, "condition:grappled")
 	_, err := a.standUp(t, a.caio, c.e, "Toren")
 	wantBlockedBy(t, "StandUp while grappled", err, blockedCantStandUp)
 
-	a.setConditions(t, c.refresh(t), "Pensantus", condProne)
+	a.setConditions(t, c.refresh(t), "Pensantus", contestrule.CondProne)
 	_, err = a.standUp(t, a.ana, c.e, "Pensantus")
 	wantBlockedBy(t, "StandUp out of turn", err, blockedNotYourTurn)
 	_, err = a.standUp(t, a.master, c.e, "Pensantus")
@@ -137,7 +138,7 @@ func TestStandUpIsRefusedWithSpeedZeroOrOutOfTurn(t *testing.T) {
 	wantCode(t, "StandUp for another player's character", err, connect.CodePermissionDenied)
 
 	// The master stands an NPC up on its turn.
-	a.setConditions(t, c.refresh(t), "Goblin", condProne)
+	a.setConditions(t, c.refresh(t), "Goblin", contestrule.CondProne)
 	c.advance(t, "Goblin")
 	res, err := a.standUp(t, a.master, c.refresh(t), "Goblin")
 	if err != nil {
@@ -152,7 +153,7 @@ func TestStandUpWithoutAMap(t *testing.T) {
 	t.Parallel()
 	a := newArmed(t)
 	e := a.theatreThree(t) // Toren first
-	a.setConditions(t, e, "Toren", condProne)
+	a.setConditions(t, e, "Toren", contestrule.CondProne)
 	if _, err := a.standUp(t, a.caio, e, "Toren"); err != nil {
 		t.Fatalf("StandUp in theatre mode error = %v", err)
 	}

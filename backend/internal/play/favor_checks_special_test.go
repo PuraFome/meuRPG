@@ -11,6 +11,7 @@ import (
 
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // The cases of the checks that are not the table's: the master's rolls for a player, the calls that roll no d20, the reaction windows that
@@ -31,7 +32,7 @@ func TestFavorOfTheMasterOnACombatCheckIsNotTheHolders(t *testing.T) {
 		"a hide": func(t *testing.T, e *checkEnv) error {
 			t.Helper()
 			_, err := e.master.contests.Hide(t.Context(), connect.NewRequest(&playv1.HideRequest{
-				CampaignId: e.campaignID, EncounterId: e.fight.e.GetId(), IdempotencyKey: newKey(), CombatantId: e.fight.id(t, "Toren"), ActionKey: actionHide,
+				CampaignId: e.campaignID, EncounterId: e.fight.e.GetId(), IdempotencyKey: newKey(), CombatantId: e.fight.id(t, "Toren"), ActionKey: contestrule.ActionHide,
 				Roll: rollIn(), SpendFavor: true,
 			}))
 			return err
@@ -249,7 +250,7 @@ func (e *checkEnv) wantRolledWithoutIt(t *testing.T, path, note string, dice int
 	if err := json.Unmarshal([]byte(raw), &roll); err != nil {
 		t.Fatalf("read the roll %s: %v", raw, err)
 	}
-	if e.stored(t) || !slices.Contains(roll.Notes, rollNote{Kind: noteFavorLost, Label: note}) {
+	if e.stored(t) || !slices.Contains(roll.Notes, contestrule.Note{Kind: contestrule.NoteFavorLost, Label: note}) {
 		t.Errorf("the roll = %s (made with the Inspiração: %v), want it made without and a note %q of kind favor_lost", raw, e.stored(t), note)
 	}
 	if len(roll.Faces) != dice {

@@ -14,6 +14,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/undotest"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -571,7 +572,7 @@ func (p *undoPlayer) actionPicksOf(c *playv1.Combatant, o *playv1.GetTurnOptions
 		return []undoPick{p.inspirationPick(c, o, key)}
 	case strings.Contains(key, "flexible-casting"):
 		return p.slotPicks(c, key)
-	case slices.Contains([]string{actionHide, "standard:attack", "standard:cast-a-spell", "standard:help"}, key), strings.Contains(key, "wild-shape"):
+	case slices.Contains([]string{contestrule.ActionHide, "standard:attack", "standard:cast-a-spell", "standard:help"}, key), strings.Contains(key, "wild-shape"):
 		return nil // each has a source of its own
 	}
 	return []undoPick{p.takeActionPick(c, a)}

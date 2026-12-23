@@ -14,6 +14,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/featurestate"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -563,20 +564,20 @@ func (f *featureFlow) remember(ctx context.Context) error {
 	if scope == "" {
 		return nil
 	}
-	key, now := useStateKey(f.call.actionKey), f.scene.now
+	key, now := featurestate.UseStateKey(f.call.actionKey), f.scene.now
 	f.countScope(*f.fa.Use)
-	state := readFeatureState(f.who.FeatureState)
-	var before *featureEntry
+	state := featurestate.Read(f.who.FeatureState)
+	var before *featurestate.Entry
 	n := int32(1)
-	if e, ok := state.live(key, now); ok {
+	if e, ok := state.Live(key, now); ok {
 		kept := e
 		before = &kept
 		if e.S == scope {
 			n = e.N + 1
 		}
 	}
-	f.made.FeatureBefore = map[string]*featureEntry{key: before}
-	state.set(key, featureEntry{S: scope, At: f.scene.mark(scope), N: n, C: f.call.choice})
+	f.made.FeatureBefore = map[string]*featurestate.Entry{key: before}
+	state.Set(key, featurestate.Entry{S: scope, At: f.scene.mark(scope), N: n, C: f.call.choice})
 	if err := saveFeatureState(ctx, f.c, f.who.ID, state, now); err != nil {
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	}

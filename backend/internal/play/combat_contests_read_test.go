@@ -6,6 +6,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // The characterization of what the contests show: GetContestState (the contests, the Helps,
@@ -82,11 +83,11 @@ func TestContestStateHidesHelpsAndGrapplesBetweenCreaturesThePlayerDoesNotSee(t 
 
 	// A Help for a check between two creatures the players see, and one that names the hidden Goblin.
 	c.advance(t, "Brisa")
-	if _, err := c.helpCheck(t, a.bia, "Brisa", "Toren", skillAthletics); err != nil {
+	if _, err := c.helpCheck(t, a.bia, "Brisa", "Toren", contestrule.SkillAthletics); err != nil {
 		t.Fatalf("Help() error = %v", err)
 	}
 	c.advance(t, c.hob)
-	if _, err := c.helpCheck(t, a.master, c.hob, "Goblin", skillAthletics); err != nil {
+	if _, err := c.helpCheck(t, a.master, c.hob, "Goblin", contestrule.SkillAthletics); err != nil {
 		t.Fatalf("Help(hob -> Goblin) error = %v", err)
 	}
 	if got := c.state(t, a.master).GetHelps(); len(got) != 2 {
@@ -94,7 +95,7 @@ func TestContestStateHidesHelpsAndGrapplesBetweenCreaturesThePlayerDoesNotSee(t 
 	}
 	for _, u := range []*user{a.caio, a.ana, a.bia} {
 		got := c.state(t, u).GetHelps()
-		if len(got) != 1 || got[0].GetHelperId() != c.id(t, "Brisa") || got[0].GetAllyId() != c.id(t, "Toren") || got[0].GetKind() != playv1.HelpKind_HELP_KIND_CHECK || got[0].GetTaskKey() != skillAthletics || got[0].GetTaskNamePt() == "" {
+		if len(got) != 1 || got[0].GetHelperId() != c.id(t, "Brisa") || got[0].GetAllyId() != c.id(t, "Toren") || got[0].GetKind() != playv1.HelpKind_HELP_KIND_CHECK || got[0].GetTaskKey() != contestrule.SkillAthletics || got[0].GetTaskNamePt() == "" {
 			t.Errorf("a player reads helps %v, want only Brisa's for Toren", got)
 		}
 	}
@@ -155,7 +156,7 @@ func TestContestStateReadsTwoShovesWaitingForTheirWinners(t *testing.T) {
 	c.mustRespond(t, a.master, second.GetId(), answerSkillAthletics, 2)
 	// A combat cannot move on while a shove waits for its winner, so the first one is put
 	// back to waiting by hand: two shoves wait in one state.
-	c.execSQL(t, `UPDATE combat_contests SET status = $2, shove_outcome = NULL, resolved_at = NULL WHERE id = $1`, first.GetId(), contestAwaitingOutcome)
+	c.execSQL(t, `UPDATE combat_contests SET status = $2, shove_outcome = NULL, resolved_at = NULL WHERE id = $1`, first.GetId(), contestrule.AwaitingOutcome)
 
 	byID := func(u *user) map[string]*playv1.ContestView {
 		out := map[string]*playv1.ContestView{}

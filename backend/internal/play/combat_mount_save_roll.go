@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -360,10 +361,10 @@ func (s *Service) dropRiderOf(ctx context.Context, c *combatTx, rider, mount pla
 	}
 	after := rider
 	after.MountedOnID, after.GridCol, after.GridRow, after.CoverMark = nil, col, row, cover
-	if immune, err := c.immuneToCondition(ctx, rider, condProne); err != nil {
+	if immune, err := c.immuneToCondition(ctx, rider, contestrule.CondProne); err != nil {
 		return err
-	} else if prone && !immune && !slices.Contains(rider.Conditions, condProne) && len(rider.Conditions) < maxConditions {
-		after.Conditions = withCondition(rider.Conditions, condProne)
+	} else if prone && !immune && !slices.Contains(rider.Conditions, contestrule.CondProne) && len(rider.Conditions) < maxConditions {
+		after.Conditions = contestrule.WithCondition(rider.Conditions, contestrule.CondProne)
 		if err := setConditionsOf(ctx, c, rider, after.Conditions); err != nil {
 			return err
 		}

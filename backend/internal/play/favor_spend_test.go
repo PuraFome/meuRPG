@@ -12,6 +12,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dbtest"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -37,7 +38,7 @@ func TestFavorModeCancelsAgainstDisadvantage(t *testing.T) {
 			t.Errorf("favorMode(%s) = %v, want %v", name, got, tt.want)
 		}
 	}
-	got, hide := notesSources([]rollNote{{Kind: noteHelp, Adv: true, Shown: true}, {Kind: notePoisoned, Hidden: true}, {Kind: noteEffectBonus, Value: 2}})
+	got, hide := notesSources([]contestrule.Note{{Kind: contestrule.NoteHelp, Adv: true, Shown: true}, {Kind: contestrule.NotePoisoned, Hidden: true}, {Kind: contestrule.NoteEffectBonus, Value: 2}})
 	if len(got) != 2 || got[0].Effect != combat.ModeAdvantage || got[1].Effect != combat.ModeDisadvantage {
 		t.Errorf("notesSources = %+v, want an advantage and a disadvantage, and no bonus", got)
 	}
@@ -92,16 +93,16 @@ func TestFavorAdaptersCountTheSourceOnlyWhenUsed(t *testing.T) {
 		t.Errorf("checkMode.withFavor = %+v, want advantage with the favor source", got2)
 	}
 
-	p := preparedCheck{notes: []rollNote{{Kind: notePoisoned, Label: labelPoisoned}}, mode: combat.CheckDisadvantage}
+	p := preparedCheck{notes: []contestrule.Note{{Kind: contestrule.NotePoisoned, Label: contestrule.LabelPoisoned}}, mode: combat.CheckDisadvantage}
 	if got := p.withFavor(favorUse{Mode: combat.ModeDisadvantage}); got.mode != combat.CheckDisadvantage || len(got.notes) != 1 {
 		t.Errorf("preparedCheck.withFavor without a spend = %+v, want it unchanged", got)
 	}
 	got3 := p.withFavor(used)
-	if got3.mode != combat.CheckNormal || len(got3.notes) != 2 || got3.notes[1] != (rollNote{Kind: noteFavor, Label: labelFavor, Adv: true}) {
+	if got3.mode != combat.CheckNormal || len(got3.notes) != 2 || got3.notes[1] != (contestrule.Note{Kind: contestrule.NoteFavor, Label: contestrule.LabelFavor, Adv: true}) {
 		t.Errorf("preparedCheck.withFavor = %+v, want a normal check with the favor note last", got3)
 	}
-	if notesMode(got3.notes) != combat.CheckNormal {
-		t.Errorf("notesMode of the favored notes = %v, want normal", notesMode(got3.notes))
+	if contestrule.NotesMode(got3.notes) != combat.CheckNormal {
+		t.Errorf("NotesMode of the favored notes = %v, want normal", contestrule.NotesMode(got3.notes))
 	}
 	if got4 := (preparedCheck{mode: combat.CheckNormal}).withFavor(favorUse{Mode: combat.ModeAdvantage, Used: true}); got4.mode != combat.CheckAdvantage {
 		t.Errorf("preparedCheck.withFavor on a normal check = %v, want advantage", got4.mode)
@@ -145,10 +146,10 @@ func TestFavorSentenceIsNeverHidden(t *testing.T) {
 	if shown := advantage.SourceProto(favorSource, advantage.TextContext{Self: true, Names: names}, hideEffects); shown.GetTextPt() != "Inspiração" {
 		t.Errorf("advantage.SourceProto of the Inspiration beside a hidden effect = %v, want the sentence Inspiração", shown)
 	}
-	note := rollNote{Kind: noteFavor, Label: labelFavor, Adv: true}
+	note := contestrule.Note{Kind: contestrule.NoteFavor, Label: contestrule.LabelFavor, Adv: true}
 	for _, master := range []bool{true, false} {
-		if got := note.proto(master); got.GetLabelPt() != "Inspiração" || got.GetKind() != "favor" || !got.GetAdvantage() {
-			t.Errorf("rollNote.proto(master=%v) = %v, want Inspiração", master, got)
+		if got := note.Proto(master); got.GetLabelPt() != "Inspiração" || got.GetKind() != "favor" || !got.GetAdvantage() {
+			t.Errorf("Note.Proto(master=%v) = %v, want Inspiração", master, got)
 		}
 	}
 }

@@ -9,6 +9,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
@@ -93,7 +94,7 @@ func (s *Service) holdContestRoll(ctx context.Context, r *contestRun) (actionEve
 		return ev, held, err
 	}
 	// The Inspiration is spent by the replay, the roll that is made: one that could not take it then is refused now.
-	return ev, true, s.checkFavorOfCheck(ctx, r.c, r.initiator, skillKeyOf(r.st.skill), r.cs, r.initiatorFavor())
+	return ev, true, s.checkFavorOfCheck(ctx, r.c, r.initiator, contestrule.SkillKeyOf(r.st.skill), r.cs, r.initiatorFavor())
 }
 
 // holdContestAnswer holds the defender's roll of a contest. A roll the player leaves to the master
@@ -136,13 +137,12 @@ func (s *Service) replayHeldCheck(ctx context.Context, m authz.Membership, h pla
 
 // The circumstance a cut check keeps, to be read beside the dice.
 const (
-	noteCutting  = "cutting_words"
 	labelCutting = "Palavras de Interrupção"
 )
 
 // cutNote says in a roll's notes what Cutting Words took off it.
-func cutNote[N int | int32](cut N) rollNote {
-	return rollNote{Kind: noteCutting, Label: fmt.Sprintf("%s: −%d", labelCutting, cut)}
+func cutNote[N int | int32](cut N) contestrule.Note {
+	return contestrule.Note{Kind: contestrule.NoteCutting, Label: fmt.Sprintf("%s: −%d", labelCutting, cut)}
 }
 
 // cutRoll takes the die of the Cutting Words windows that were answered off the roll of a replayed
