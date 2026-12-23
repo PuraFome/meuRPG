@@ -83,7 +83,9 @@ func TestTheUndoOfAReadyAndOfItsReleaseWithAPickLeavesNoDifference(t *testing.T)
 	a.wantFree(t, e, "after the undo", holdCases[1], "Bandido")
 }
 
-func TestTheUndoOfAnEndSaveLeavesNoDifference(t *testing.T) {
+// An effect save is no undoable event (rests-and-resources.md): the save that ended the effect stays, and the undo
+// button does not offer it.
+func TestAnEndSaveThatPassedIsNoUndoableEvent(t *testing.T) {
 	t.Parallel()
 	a, e := holdTable(t, banditA)
 	c := holdCases[2]
@@ -97,13 +99,13 @@ func TestTheUndoOfAnEndSaveLeavesNoDifference(t *testing.T) {
 	if w == nil {
 		t.Fatal("no save asked at the end of the turn")
 	}
-	newUndoWatch(t, a).run(t, "the end save", nil, func() {
-		if _, err := a.rollEffectSave(t, a.master, e, w.GetId(), effectSaveFace(20)); err != nil {
-			t.Fatalf("RollEffectSave() error = %v", err)
-		}
-		a.wantFree(t, e, "after the save passed", c, "Bandido")
-	})
-	a.wantHeld(t, e, "after the undo", c, "Bandido")
+	if _, err := a.rollEffectSave(t, a.master, e, w.GetId(), effectSaveFace(20)); err != nil {
+		t.Fatalf("RollEffectSave() error = %v", err)
+	}
+	a.wantFree(t, e, "after the save passed", c, "Bandido")
+	if id := a.log(t, a.master, e).GetUndoableEventId(); id != "" {
+		t.Errorf("the end save left %q to undo, want nothing", id)
+	}
 }
 
 // greaseModifier is the modifier of the save Grease asks of Pensantus's player, slowed or not.

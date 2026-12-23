@@ -28,15 +28,13 @@ type holdReader struct {
 	p    *person
 }
 
-// holdRowsTable is the fight with Pensantus a caster next to the bandit, a third player and the hidden wizard.
+// holdRowsTable is the fight with Pensantus a caster next to the bandit, Toren who sees it, and the hidden wizard.
 func holdRowsTable(t *testing.T) (*rollsTable, []holdReader) {
 	t.Helper()
 	rt := newRollsTableWith(t, holderSheet)
 	rt.encounter = rt.encounterOf(rt.master)
-	third := rt.newPerson("Duda")
-	rt.join(false, third)
 	rt.addWizard(t)
-	return rt, []holdReader{{"another player", third}, {"the caster's player", rt.ana}}
+	return rt, []holdReader{{"another player", rt.caio}, {"the caster's player", rt.ana}}
 }
 
 // putRow has the row's spell land on the target and returns its effect's id: Blindness is cast (its pick is the cast's),
@@ -168,6 +166,7 @@ func TestAHoldOnAHiddenCreatureChangesNothingAPlayerReads(t *testing.T) {
 			same("after the effect landed")
 			must(rt.master.lasting.EndLastingEffect(t.Context(), rq(&playv1.EndLastingEffectRequest{
 				CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), IdempotencyKey: newKey(), EffectId: id,
+				Scope: playv1.EffectEndScope_EFFECT_END_SCOPE_THIS,
 			})))
 			same("after it ended")
 		})
