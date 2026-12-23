@@ -983,6 +983,7 @@ func (f *castFlow) bringSummons(ctx context.Context) error {
 func (f *castFlow) affect(ctx context.Context) error {
 	f.c.castID = f.out.made.CastID
 	f.hidden = f.caster.Hidden
+	f.out.made.revealChoice = f.req.RevealHidden // an area's catch reads it (zones_save.go)
 	if f.sp.HP != nil {
 		return f.affectHitPoints(ctx)
 	}
@@ -1001,7 +1002,6 @@ func (f *castFlow) affect(ctx context.Context) error {
 		return err
 	}
 	// What a spell that lasts leaves on the targets it took hold of (RN-22).
-	f.out.made.revealChoice = f.req.RevealHidden
 	if err := f.s.applyLastingSpell(ctx, f.c, f.cs, f.sp, f.slotLevel, f.caster, f.landedTargets(), f.abilityKey, &f.out.made); err != nil {
 		return err
 	}

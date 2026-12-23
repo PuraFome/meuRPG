@@ -315,32 +315,40 @@ func TestTheSaveAfterAKeptSave_IsTheMastersToAnswer(t *testing.T) {
 	var after map[string]string
 	got := w.hiddenOnlyEvents(func() {
 		q.answer(t, &out)
-		var save *playv1.ReactionWindow
-		for _, rw := range q.read().GetReactionWindows() {
-			if rw.GetKind() == playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE {
-				save = rw
-			}
-		}
-		if save == nil || !save.GetHoldsNothing() {
-			t.Fatalf("window = %v, want the dragon's concentration save, holding nothing", save)
-		}
+		save := q.concentrationSave(t)
 		must(w.master.combat.ResolveConcentrationSave(ctx, rq(&playv1.ResolveConcentrationSaveRequest{
 			CampaignId: w.campaign, EncounterId: q.encounter, WindowId: save.GetId(), IdempotencyKey: newKey(),
 			Roll: &playv1.ResolveConcentrationSaveRequest_D20Face{D20Face: 1},
 		})))
 		after = q.reads(t) // the reads are made with the session open
 	})
-	for name, before := range out.beforeAnswer {
-		if out.afterAnswer[name] != before {
-			t.Errorf("%s reads the answer:\n--- before\n%s\n--- after\n%s", name, before, out.afterAnswer[name])
-		}
-		if after[name] != before {
-			t.Errorf("%s reads the save:\n--- before\n%s\n--- after\n%s", name, before, after[name])
-		}
-	}
+	sameReads(t, out.beforeAnswer, out.afterAnswer, "the answer")
+	sameReads(t, out.beforeAnswer, after, "the save")
 	for _, name := range []string{"Ana", "Caio"} {
 		if len(got[name]) != 0 {
 			t.Errorf("%s hears of the answer or the save: %v", name, got[name])
+		}
+	}
+}
+
+// concentrationSave is the master's open concentration save, which holds nothing.
+func (q *quietSaveTable) concentrationSave(t *testing.T) *playv1.ReactionWindow {
+	t.Helper()
+	for _, rw := range q.read().GetReactionWindows() {
+		if rw.GetKind() == playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE && rw.GetHoldsNothing() {
+			return rw
+		}
+	}
+	t.Fatalf("windows = %v, want the dragon's concentration save, holding nothing", q.read().GetReactionWindows())
+	return nil
+}
+
+// sameReads compares what each reader reads after the step with what it read before.
+func sameReads(t *testing.T, before, after map[string]string, step string) {
+	t.Helper()
+	for name, b := range before {
+		if after[name] != b {
+			t.Errorf("%s reads %s:\n--- before\n%s\n--- after\n%s", name, step, b, after[name])
 		}
 	}
 }

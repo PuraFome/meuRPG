@@ -9,6 +9,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
+	campaignsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/campaigns/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
@@ -229,6 +230,38 @@ func TestAQuietZoneSaveAtTheCastRevealsWithTheAnswer(t *testing.T) {
 	}
 }
 
+// The master's choice on the cast, against the table's rule, is what the answer of the save follows.
+func TestAQuietZoneSaveAtTheCastFollowsTheMastersChoice(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		rule   campaignsv1.HiddenAreaHitRule
+		reveal bool
+	}{
+		{"keep it hidden", campaignsv1.HiddenAreaHitRule_HIDDEN_AREA_HIT_RULE_REVEAL, false},
+		{"reveal it", campaignsv1.HiddenAreaHitRule_HIDDEN_AREA_HIT_RULE_KEEP_HIDDEN, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			c := greaseCave(t)
+			c.setRules(t, func(r *campaignsv1.TableRules) { r.HiddenAreaHits = tc.rule })
+			c.hideVampire(t)
+			c.mustCastArea(t, c.master, "Pensantus", greaseKey, slotOfLevel(1), at(8, 7), nil,
+				func(r *playv1.CastSpellRequest) { r.RevealHidden = new(tc.reveal) })
+			w := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
+			if w == nil || !w.GetHoldsNothing() {
+				t.Fatalf("the master's window = %v, want the vampire's save, holding nothing", w)
+			}
+			if _, err := c.answerBoss(t, w, 1, false); err != nil {
+				t.Fatalf("RollEffectSave() error = %v", err)
+			}
+			if got := byLabel(t, c.get(t, c.master), "Vampiro").GetHidden(); got == tc.reveal {
+				t.Errorf("the vampire hidden after the answer = %v, want %v", got, !tc.reveal)
+			}
+		})
+	}
+}
+
 // The action a failed save against Stinking Cloud takes is the one of the turn of the catch.
 func TestAQuietStinkingCloudSaveTakesTheActionOfItsTurnAlone(t *testing.T) {
 	t.Parallel()
@@ -238,28 +271,33 @@ func TestAQuietStinkingCloudSaveTakesTheActionOfItsTurnAlone(t *testing.T) {
 	}{{"answered on its turn", false}, {"answered after its turn", true}} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			c := obscureCave(t)
-			e := c.bossFight(t, blueDragon, "Draco")
-			c.passTo(t, e, "Pensantus")
-			c.setHidden(t, e, "Draco")
-			c.mustCastArea(t, c.ana, "Pensantus", stinkingCloudKey, slotOfLevel(3), at(10, 7), nil)
-			c.endTurnsUntilAsked(t, e)
-			w := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
-			if w == nil || !w.GetHoldsNothing() {
-				t.Fatalf("the master's window = %v, want the dragon's save, holding nothing", w)
-			}
-			if tc.after {
-				if _, err := c.endTurnRaw(t, c.master, e, false); err != nil { // endTurn skips the save
-					t.Fatalf("EndTurn() error = %v", err)
-				}
-			}
-			if _, err := c.answerBoss(t, w, 1, false); err != nil {
-				t.Fatalf("RollEffectSave() error = %v", err)
-			}
-			if got := byLabel(t, c.get(t, c.master), "Draco").GetActionUsed(); got == tc.after {
-				t.Errorf("action used = %v, want %v", got, !tc.after)
-			}
+			stinkingCloudActionUsed(t, tc.after)
 		})
+	}
+}
+
+func stinkingCloudActionUsed(t *testing.T, after bool) {
+	t.Helper()
+	c := obscureCave(t)
+	e := c.bossFight(t, blueDragon, "Draco")
+	c.passTo(t, e, "Pensantus")
+	c.setHidden(t, e, "Draco")
+	c.mustCastArea(t, c.ana, "Pensantus", stinkingCloudKey, slotOfLevel(3), at(10, 7), nil)
+	c.endTurnsUntilAsked(t, e)
+	w := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
+	if w == nil || !w.GetHoldsNothing() {
+		t.Fatalf("the master's window = %v, want the dragon's save, holding nothing", w)
+	}
+	if after {
+		if _, err := c.endTurnRaw(t, c.master, e, false); err != nil { // endTurn skips the save
+			t.Fatalf("EndTurn() error = %v", err)
+		}
+	}
+	if _, err := c.answerBoss(t, w, 1, false); err != nil {
+		t.Fatalf("RollEffectSave() error = %v", err)
+	}
+	if got := byLabel(t, c.get(t, c.master), "Draco").GetActionUsed(); got == after {
+		t.Errorf("action used = %v, want %v", got, !after)
 	}
 }
 
