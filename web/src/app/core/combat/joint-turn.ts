@@ -5,8 +5,8 @@ import {
   EncounterStatus,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { article } from './combat-log';
-import { orderWithoutCommanded } from './commanded';
 import { groupName, ofOwner, pluralName } from './creature-names';
+import { orderWithoutCommanded } from './order-rows';
 import { distanceText } from '../units';
 
 /**

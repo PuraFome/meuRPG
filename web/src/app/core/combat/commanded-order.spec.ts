@@ -1,5 +1,6 @@
 // Where a commanded creature stands in the order and who is told whose it is (#874).
-import { commandedLine, commandedOf, orderWithoutCommanded } from './commanded';
+import { commandedLine, commandedOf } from './commanded';
+import { orderWithoutCommanded } from './order-rows';
 import { nextCombatant } from './combat-view';
 import { orderItems, playsBefore } from './joint-turn';
 import { brasa, canhao, fight, goblin } from './commanded-testing';

@@ -18,11 +18,8 @@ import {
   listNames,
   orderItems,
 } from '../../../../core/combat/joint-turn';
-import {
-  commandedLine,
-  orderWithoutCommanded,
-  withCommanded,
-} from '../../../../core/combat/commanded';
+import { commandedLine, withCommanded } from '../../../../core/combat/commanded';
+import { orderWithoutCommanded } from '../../../../core/combat/order-rows';
 import { conditionTags } from '../../../../core/combat/conditions';
 import { combatPool } from '../../../../core/combat/form-pool';
 import { labelTags } from '../../../../core/effects/effects';

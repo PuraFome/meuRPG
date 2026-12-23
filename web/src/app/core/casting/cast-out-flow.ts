@@ -97,7 +97,8 @@ export function spellLine(spell: CastingSpell): string {
   );
 }
 
-import { MENDING } from './mending';
+/** The one spell that takes a creature as its target. */
+export const MENDING = 'spell:mending';
 
 /** Which way a spell is cast: with a slot (or a cantrip) or as a ritual. */
 export type CastWay = 'slot' | 'ritual';

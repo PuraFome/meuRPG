@@ -272,10 +272,6 @@ export const commandedOf = (e: Encounter, owner: Combatant): Combatant[] =>
 /** A combatant and the creatures under it: one list item when there is more than it. */
 export const withCommanded = (e: Encounter, c: Combatant): Combatant[] => [c, ...commandedOf(e, c)];
 
-/** The order's own rows: everyone but the commanded creatures whose owner the reader has, and the fallen ones. */
-export const orderWithoutCommanded = (e: Encounter): Combatant[] =>
-  e.combatants.filter((c) => !c.actsOnOwnerBonus || (!c.defeated && !ownerOf(e, c)));
-
 /** "Age com a ação bônus de Brasa"; with no owner in the list only the master is told, anyone else reads nothing. */
 export function commandedLine(e: Encounter, c: Combatant, master: boolean): string {
   if (!c.actsOnOwnerBonus) {
