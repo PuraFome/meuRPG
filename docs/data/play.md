@@ -322,7 +322,9 @@ Ids, spell keys and numbers; the only account ids are in `read_by`. It cascades 
   The end of a long casting reads that grant; it is never sent to a client.
 - `concentrating` says the caster concentrates on this cast now.
   `duration_seconds` is the spell's timed duration (`NULL`: nothing to count) and `rest_ends` the rest long enough to end it.
-  The app never counts a duration: the master, the caster's concentration or a rest ends the spell.
+  The master, the caster's concentration or a rest ends the spell.
+  Of a live concentration, `duration_seconds` is the time it has left: game time that moves outside a combat (`AdvanceGameTime`, a finished long casting, a rest) takes its seconds off it, and the cast ends when none is left.
+  The app counts no other spell's duration.
 - `targets` is JSON with, per target, the character, the effect (`narrated`, `heal`, `temporary_hit_points`, `max_hit_points`, `armor_class`), the amounts and the HP before and after.
   `roll_faces` are the faces a healing spell rolled and `creature_ids` the creatures a summon made.
 - `secret` is set when an NPC that is not on stage cast it, or when the combat that left the cast had the caster hidden.

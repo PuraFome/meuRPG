@@ -2132,8 +2132,9 @@ type OutsideCast struct {
 	// the spell needs concentration).
 	Concentrating bool `protobuf:"varint,12,opt,name=concentrating,proto3" json:"concentrating,omitempty"`
 	// Whether the spell lasts after the cast, and for how long (0: no time to count). The
-	// app does not count the time: the spell ends by EndActiveSpell, the caster's concentration,
-	// or the rest in `rest_ends`.
+	// spell ends by EndActiveSpell, the caster's concentration or the rest in `rest_ends`.
+	// For a concentration spell the time is what it has left: game time that moves outside
+	// a combat takes from it, and the spell ends when none is left.
 	Lasts           bool                   `protobuf:"varint,13,opt,name=lasts,proto3" json:"lasts,omitempty"`
 	DurationSeconds int32                  `protobuf:"varint,14,opt,name=duration_seconds,json=durationSeconds,proto3" json:"duration_seconds,omitempty"`
 	RestEnds        RestThatEnds           `protobuf:"varint,15,opt,name=rest_ends,json=restEnds,proto3,enum=meurpg.play.v1.RestThatEnds" json:"rest_ends,omitempty"`
