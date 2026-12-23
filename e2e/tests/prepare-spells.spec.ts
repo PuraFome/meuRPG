@@ -1,0 +1,206 @@
+import { expect, type Page } from '@playwright/test';
+import { test } from './diagnostics';
+
+import { startEncounterRPC, tableForCombat } from './combat-support';
+import { tableForLevelUp } from './levelup-support';
+import { endOpenSessionRPC, openSessionPage, openSheetTab } from './live-session-support';
+import {
+  folhaverde,
+  folhaverdeSheet,
+  preparedOfRPC,
+  setPreparedRPC,
+  spellRow,
+  takeLongRestRPC,
+  toggleSpell,
+} from './prepare-support';
+import { expectCharacterBlocked, newSignedInContext } from './support';
+
+// "Preparar magias" on screen (#1125): the long rest tells the player's open page, the player changes the list once, the
+// master changes it at any time, and in a combat the player cannot. The tables come through the API.
+
+const sheetRoute = (campaignId: string, characterId: string) => `/campaigns/${campaignId}/characters/${characterId}`;
+const magic = (page: Page) => page.getByRole('region', { name: /^Magias de druida/ });
+
+test(
+  'o jogador, no celular, lê que o descanso longo foi feito sem recarregar, troca uma magia, salva e o aviso sai',
+  { tag: ['@1125'] },
+  async ({ browser }) => {
+    test.setTimeout(240_000);
+    const master = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width: 1280, height: 900 } });
+    const player = await newSignedInContext(browser, 'Jogador Teste', { viewport: { width: 390, height: 844 } });
+    const m = await master.newPage();
+    const p = await player.newPage();
+    let campaignId = '';
+    try {
+      await m.goto('/');
+      await p.goto('/');
+      const table = await tableForLevelUp(m, p, `Preparar magias ${Date.now()}`, { build: folhaverde, sheet: folhaverdeSheet, milestone: false });
+      campaignId = table.campaignId;
+
+      // Two pages of the player, open before the rest and never reloaded: the session and the whole sheet.
+      const sheetPage = await player.newPage();
+      await sheetPage.goto(sheetRoute(campaignId, table.characterId));
+      await expect(magic(sheetPage).getByText('2 de 6 preparadas', { exact: true })).toBeVisible();
+      await expect(magic(sheetPage).getByText('Muda num descanso longo')).toBeVisible();
+      await openSessionPage(p, campaignId);
+      const ficha = await openSheetTab(p);
+      await expect(ficha.getByRole('button', { name: 'Preparar magias' })).toHaveCount(0);
+
+      // The character is at full health: the rest changes no number, and the notice comes all the same.
+      await openSessionPage(m, campaignId, 'grupo');
+      const card = m.getByRole('region', { name: 'Descanso' });
+      await card.getByRole('button', { name: 'Descanso longo' }).click();
+      await card.getByRole('alertdialog', { name: 'Começar o descanso longo?' }).getByRole('button', { name: 'Descansar' }).click();
+      await expect(card.getByText('Descanso longo feito.').first()).toBeVisible();
+
+      const notice = ficha.getByRole('status').filter({ hasText: 'Descanso longo feito.' });
+      await expect(notice).toContainText('Você pode trocar as magias preparadas.');
+      await expect(magic(sheetPage).getByRole('button', { name: 'Mudar as magias preparadas' })).toBeVisible();
+
+      await ficha.getByRole('button', { name: 'Preparar magias' }).click();
+      const sheet = p.getByRole('dialog', { name: 'Preparar magias' });
+      await expect(sheet).toContainText('Folhaverde · Druida 3 · depois do descanso longo');
+      await expect(sheet).toContainText('2 de 6 preparadas. Faltam 4.');
+      await toggleSpell(sheet, 'Bom Fruto');
+      await toggleSpell(sheet, 'Curar Ferimentos');
+      await expect(sheet).toContainText('2 de 6 preparadas. Faltam 4.');
+      await sheet.getByRole('button', { name: 'Salvar magias' }).click();
+
+      await expect(sheet).toHaveCount(0);
+      await expect(ficha.getByText('Magias preparadas salvas.')).toBeVisible();
+      await expect(ficha.getByRole('button', { name: 'Preparar magias' })).toHaveCount(0);
+      await expect(ficha.getByText('Descanso longo feito.')).toHaveCount(0);
+
+      // The other page followed the stream: the new list and the closed window, with no reload.
+      await expect(magic(sheetPage).getByText('Muda num descanso longo')).toBeVisible();
+      await expect(magic(sheetPage).getByRole('button', { name: /^Curar Ferimentos.*Preparada/ })).toBeVisible();
+      expect((await preparedOfRPC(p, campaignId, table.characterId)).keys.sort()).toEqual(['spell:cure-wounds', 'spell:entangle']);
+    } finally {
+      await endOpenSessionRPC(m, campaignId);
+      await master.close();
+      await player.close();
+    }
+  },
+);
+
+test(
+  'o mestre troca a lista de um jogador sem descanso, e a ficha aberta do jogador a mostra sem recarregar',
+  { tag: ['@1125'] },
+  async ({ browser }) => {
+    test.setTimeout(240_000);
+    const master = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width: 1280, height: 900 } });
+    const player = await newSignedInContext(browser, 'Jogador Teste', { viewport: { width: 390, height: 844 } });
+    const m = await master.newPage();
+    const p = await player.newPage();
+    let campaignId = '';
+    try {
+      await m.goto('/');
+      await p.goto('/');
+      const table = await tableForLevelUp(m, p, `Preparar pelo mestre ${Date.now()}`, { build: folhaverde, sheet: folhaverdeSheet, milestone: false });
+      campaignId = table.campaignId;
+      await p.goto(sheetRoute(campaignId, table.characterId));
+      await expect(magic(p).getByText('2 de 6 preparadas', { exact: true })).toBeVisible();
+
+      await m.goto(sheetRoute(campaignId, table.characterId));
+      await magic(m).getByRole('button', { name: 'Mudar as magias preparadas' }).click();
+      const sheet = m.getByRole('dialog', { name: 'Preparar magias · Folhaverde' });
+      await expect(sheet).toContainText('Druida 3 · o mestre troca a qualquer momento');
+      await expect(sheet).toContainText('Não gasta a troca de Folhaverde depois do descanso longo.');
+      await toggleSpell(sheet, 'Curar Ferimentos');
+      await sheet.getByRole('button', { name: 'Salvar magias' }).click();
+
+      await expect(sheet).toHaveCount(0);
+      await expect(magic(m).getByText('Magias preparadas salvas.')).toBeVisible();
+      await expect(magic(m).getByText('3 de 6 preparadas', { exact: true })).toBeVisible();
+      await expect(magic(m).getByRole('button', { name: 'Mudar as magias preparadas' })).toBeVisible();
+
+      await expect(magic(p).getByText('3 de 6 preparadas', { exact: true })).toBeVisible();
+      await expect(magic(p).getByText('Muda num descanso longo')).toBeVisible();
+    } finally {
+      await endOpenSessionRPC(m, campaignId);
+      await master.close();
+      await player.close();
+    }
+  },
+);
+
+test(
+  'num combate o botão do jogador fica tracejado com "Só fora do combate", e o servidor recusa',
+  { tag: ['@1125'] },
+  async ({ browser }) => {
+    test.setTimeout(240_000);
+    const master = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width: 1280, height: 900 } });
+    const player = await newSignedInContext(browser, 'Jogador Teste', { viewport: { width: 390, height: 844 } });
+    const m = await master.newPage();
+    const p = await player.newPage();
+    let campaignId = '';
+    try {
+      await m.goto('/');
+      await p.goto('/');
+      const table = await tableForCombat(m, p, `Preparar em combate ${Date.now()}`, true, false, { build: folhaverde, sheet: folhaverdeSheet });
+      campaignId = table.campaignId;
+      await takeLongRestRPC(m, campaignId);
+      await openSessionPage(p, campaignId);
+      const ficha = await openSheetTab(p);
+      const button = ficha.getByRole('button', { name: 'Preparar magias' });
+      await expect(button).not.toHaveAttribute('aria-disabled', 'true');
+
+      await startEncounterRPC(m, table, [{ characterId: table.goblinId, count: 1 }]);
+      await openSheetTab(p);
+      await expect(button).toHaveAttribute('aria-disabled', 'true');
+      await expect(ficha.getByText('Só fora do combate')).toBeVisible();
+
+      const { revision, keys } = await preparedOfRPC(p, campaignId, table.characterId);
+      const refused = await setPreparedRPC(p, campaignId, table.characterId, revision, keys);
+      await expectCharacterBlocked(refused, 'CHARACTER_BLOCKED_REASON_PREPARE_IN_COMBAT');
+    } finally {
+      await endOpenSessionRPC(m, campaignId);
+      await master.close();
+      await player.close();
+    }
+  },
+);
+
+test(
+  'a folha do jogador diz a recusa quando o mestre mudou a ficha, e quando a troca já foi usada',
+  { tag: ['@1125'] },
+  async ({ browser }) => {
+    test.setTimeout(240_000);
+    const master = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width: 1280, height: 900 } });
+    const player = await newSignedInContext(browser, 'Jogador Teste', { viewport: { width: 390, height: 844 } });
+    const m = await master.newPage();
+    const p = await player.newPage();
+    let campaignId = '';
+    try {
+      await m.goto('/');
+      await p.goto('/');
+      const table = await tableForLevelUp(m, p, `Preparar recusado ${Date.now()}`, { build: folhaverde, sheet: folhaverdeSheet, milestone: false });
+      campaignId = table.campaignId;
+      await takeLongRestRPC(m, campaignId);
+      await openSessionPage(p, campaignId);
+      const ficha = await openSheetTab(p);
+      await ficha.getByRole('button', { name: 'Preparar magias' }).click();
+      const sheet = p.getByRole('dialog', { name: 'Preparar magias' });
+      await toggleSpell(sheet, 'Curar Ferimentos');
+
+      // The master writes first: the revision the player's sheet read is old.
+      const before = await preparedOfRPC(m, campaignId, table.characterId);
+      const changed = await setPreparedRPC(m, campaignId, table.characterId, before.revision, ['spell:entangle']);
+      expect(changed.ok(), await changed.text()).toBeTruthy();
+      await sheet.getByRole('button', { name: 'Salvar magias' }).click();
+      await expect(sheet.getByRole('alert')).toHaveText(/A ficha mudou enquanto você escolhia\. Nada foi salvo/);
+      await expect(spellRow(sheet, 'Curar Ferimentos').getByRole('checkbox')).toBeChecked();
+
+      // The player's own window spent elsewhere, with the list as it is: the revision holds, the window does not.
+      const now = await preparedOfRPC(p, campaignId, table.characterId);
+      const spent = await setPreparedRPC(p, campaignId, table.characterId, now.revision, now.keys);
+      expect(spent.ok(), await spent.text()).toBeTruthy();
+      await sheet.getByRole('button', { name: 'Salvar magias' }).click();
+      await expect(sheet.getByRole('alert')).toHaveText(/Você já trocou as magias depois deste descanso longo\. Nada foi salvo\./);
+    } finally {
+      await endOpenSessionRPC(m, campaignId);
+      await master.close();
+      await player.close();
+    }
+  },
+);

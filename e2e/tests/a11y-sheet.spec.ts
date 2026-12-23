@@ -21,6 +21,15 @@ import { spendForRestRPC } from './rests-support';
 import { pickRadio } from './move-support';
 import { beginPowerCombatRPC, powerAttackTable, spendBreathRPC } from './power-attack-support';
 import { authStatePath, boxOf, callRPC, newSignedInContext, showAllPicks, openActionTab, viaTargetList } from './support';
+import {
+  folhaverde,
+  folhaverdeSheet,
+  preparedOfRPC,
+  setPreparedRPC,
+  spellRow,
+  takeLongRestRPC,
+  toggleSpell,
+} from './prepare-support';
 import { ATT_WIDTHS, attViewport, attunementScale } from './attunement-support';
 import { armorClassOf, bonusCombatSheet, bonusSheet, cropBonus, masterSetsBonuses, masterSetsShieldBonus, readDaggerTwice, shootBonus } from './bonus-support';
 import { createPrerequisiteFeatsRPC } from './feat-prerequisites-support';
@@ -1092,8 +1101,10 @@ async function scanCircleSpellsSheet(browser: Browser, colorScheme: 'light' | 'd
     const saveLine = block.locator('.modifiers__item').filter({ hasText: 'nos testes de resistência' });
     await expect(saveLine.locator('.modifiers__name')).toHaveText('+1 · Anel de proteção');
     await expect(block.locator('.modifiers__item')).toHaveCount(2);
-    const counter = p.getByText('2 de 6 preparadas. Mais 2 sempre preparadas, do Círculo da Terra, fora do limite.');
+    const magic = p.getByRole('region', { name: /^Magias de druida/ });
+    const counter = magic.getByText('2 de 6 preparadas', { exact: true });
     await expect(counter).toBeVisible();
+    await expect(magic.getByText('Mais 2 sempre preparadas, do Círculo da Terra, fora do limite.')).toBeVisible();
     await expect(p.locator('.spell__tag').filter({ hasText: 'Sempre preparada' })).toHaveCount(2);
     await expectScreenPasses(p, `A ficha do druida com magias do círculo e o anel ${where}`);
     await shootBonus(p, 'ficha-druida-circulo', width, colorScheme, counter);
@@ -1703,4 +1714,169 @@ for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
     test.setTimeout(180_000);
     await scanLockedBardInstruments(browser, scheme, width);
   });
+}
+
+/** The target is at least 44 px tall, and nothing of the page runs past its right edge. */
+async function expectTargetAndNoOverflow(page: Page, target: Locator): Promise<void> {
+  expect((await boxOf(target)).height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+}
+
+/**
+ * "Preparar magias" (#1125, boards nc-06 and nc-07): the sheet's "Magias" line closed and open, the notice on the session's
+ * "Ficha" and the line that says it was saved, the sheet with places missing, the search, the list full, the always-prepared
+ * spells open, the spell concentrated on taken out, the two refusals, and the master's sheet for a player.
+ */
+async function scanPrepareSpells(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = { width, height: width <= 390 ? 844 : 900 };
+  const master = await newSignedInContext(browser, 'Mestre Teste', { colorScheme, viewport });
+  const player = await newSignedInContext(browser, 'Jogador Teste', { colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  m.setDefaultTimeout(20_000);
+  p.setDefaultTimeout(20_000);
+  const where = `(${colorScheme}, ${width}px)`;
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForLevelUp(m, p, `Acessibilidade preparar ${Date.now()}`, { build: folhaverde, sheet: folhaverdeSheet, milestone: false });
+    campaignId = table.campaignId;
+    const route = `/campaigns/${campaignId}/characters/${table.characterId}`;
+    const magic = (page: Page) => page.getByRole('region', { name: /^Magias de druida/ });
+
+    await open(p, route);
+    await expect(magic(p).getByText('Muda num descanso longo')).toBeVisible();
+    await expectScreenPasses(p, `Ficha, as magias fora da janela ${where}`);
+
+    // Constrição is concentrated on, then the rest (an entangle of one minute ends with it): the casting comes after.
+    await takeLongRestRPC(m, campaignId);
+    const cast = await callRPC(p, 'meurpg.play.v1.CastingService/CastSpellOutsideCombat', {
+      campaignId,
+      casterCharacterId: table.characterId,
+      spellKey: 'spell:entangle',
+      slot: { level: 1 },
+      idempotencyKey: crypto.randomUUID(),
+    });
+    expect(cast.ok(), await cast.text()).toBeTruthy();
+
+    const change = magic(p).getByRole('button', { name: 'Mudar as magias preparadas' });
+    await expect(change).toBeVisible();
+    await expectTargetAndNoOverflow(p, change);
+    await expectScreenPasses(p, `Ficha, as magias com a janela aberta ${where}`);
+
+    await openSessionPage(p, campaignId);
+    const ficha = await openSheetTab(p);
+    const offer = ficha.getByRole('button', { name: 'Preparar magias' });
+    await expect(ficha.getByText('Descanso longo feito.')).toBeVisible();
+    await expectTargetAndNoOverflow(p, offer);
+    await expectScreenPasses(p, `Ficha da sessão, o aviso do descanso longo ${where}`);
+
+    await offer.click();
+    const sheet = p.getByRole('dialog', { name: 'Preparar magias' });
+    await expect(sheet).toContainText('2 de 6 preparadas. Faltam 4.');
+    await expectTargetAndNoOverflow(p, sheet.getByRole('button', { name: 'Salvar magias' }));
+    await expectScreenPasses(p, `Preparar magias, faltam ${where}`);
+
+    await spellRow(sheet, 'Constrição').click();
+    await expect(sheet).toContainText('Constrição continua até a concentração acabar.');
+    await expectScreenPasses(p, `Preparar magias, a concentração tirada ${where}`);
+    await spellRow(sheet, 'Constrição').click();
+
+    await sheet.getByLabel('Buscar magia').fill('Curar');
+    await expect(spellRow(sheet, 'Curar Ferimentos')).toContainText('1º nível · ');
+    await expectScreenPasses(p, `Preparar magias, a busca ${where}`);
+    await sheet.getByLabel('Buscar magia').fill('');
+
+    const always = sheet.getByRole('button', { name: /Sempre preparadas · 2/ });
+    await expectTargetAndNoOverflow(p, always);
+    await always.click();
+    await expect(spellRow(sheet, 'Pele de Árvore')).toContainText('Sempre preparada');
+    await expectScreenPasses(p, `Preparar magias, as sempre preparadas abertas ${where}`);
+    await always.click();
+
+    await sheet.getByRole('button', { name: /^Ver as outras \d+ magias de 1º nível/ }).click();
+    const free = sheet.locator('label.row__main:not(.row__main--on):not(.row__main--off)');
+    for (let marked = 2; marked < 6; marked++) {
+      await free.first().click();
+      await expect(sheet).toContainText(`${marked + 1} de 6 preparadas.`);
+    }
+    await expect(sheet).toContainText('Limite de 6: desmarque uma para pôr outra.');
+    await expect(sheet.getByText('Limite de 6 preparadas').first()).toBeVisible();
+    await expectScreenPasses(p, `Preparar magias, a lista cheia ${where}`);
+
+    const before = await preparedOfRPC(m, campaignId, table.characterId);
+    const changed = await setPreparedRPC(m, campaignId, table.characterId, before.revision, ['spell:entangle']);
+    expect(changed.ok(), await changed.text()).toBeTruthy();
+    await sheet.getByRole('button', { name: 'Salvar magias' }).click();
+    await expect(sheet.getByRole('alert')).toContainText('A ficha mudou enquanto você escolhia.');
+    await expectScreenPasses(p, `Preparar magias, a ficha mudou ${where}`);
+
+    const now = await preparedOfRPC(p, campaignId, table.characterId);
+    const spent = await setPreparedRPC(p, campaignId, table.characterId, now.revision, now.keys);
+    expect(spent.ok(), await spent.text()).toBeTruthy();
+    await sheet.getByRole('button', { name: 'Salvar magias' }).click();
+    await expect(sheet.getByRole('alert')).toContainText('Você já trocou as magias');
+    await expectScreenPasses(p, `Preparar magias, a troca já usada ${where}`);
+    await sheet.getByRole('button', { name: 'Cancelar' }).click();
+
+    // A second rest opens the window again: saved, the notice gives way to its sentence.
+    await takeLongRestRPC(m, campaignId);
+    await offer.click();
+    await toggleSpell(sheet, 'Curar Ferimentos');
+    await sheet.getByRole('button', { name: 'Salvar magias' }).click();
+    await expect(ficha.getByText('Magias preparadas salvas.')).toBeVisible();
+    await expectScreenPasses(p, `Ficha da sessão, as magias salvas ${where}`);
+
+    await open(m, route);
+    await magic(m).getByRole('button', { name: 'Mudar as magias preparadas' }).click();
+    const masters = m.getByRole('dialog', { name: 'Preparar magias · Folhaverde' });
+    await expect(masters).toContainText('o mestre troca a qualquer momento');
+    await expectScreenPasses(m, `Preparar magias, o mestre por um jogador ${where}`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+/** The wizard's sheet says that only the spellbook's spells are offered. */
+async function scanPrepareSpellbook(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = { width, height: width <= 390 ? 844 : 900 };
+  const master = await newSignedInContext(browser, 'Mestre Teste', { colorScheme, viewport });
+  const player = await newSignedInContext(browser, 'Jogador Teste', { colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForLevelUp(m, p, `Acessibilidade grimório ${Date.now()}`, { milestone: false });
+    campaignId = table.campaignId;
+    await takeLongRestRPC(m, campaignId);
+    await openSessionPage(p, campaignId);
+    const ficha = await openSheetTab(p);
+    await ficha.getByRole('button', { name: 'Preparar magias' }).click();
+    const sheet = p.getByRole('dialog', { name: 'Preparar magias' });
+    await expect(sheet).toContainText(/Só as magias do grimório: \d+\./);
+    await expectScreenPasses(p, `Preparar magias, o grimório (${colorScheme}, ${width}px)`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
+  for (const width of [390, 1280]) {
+    test(`"Preparar magias" e as duas entradas passam no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@1125'] }, async ({ browser }) => {
+      test.setTimeout(300_000);
+      await scanPrepareSpells(browser, colorScheme, width);
+      await scanPrepareSpellbook(browser, colorScheme, width);
+    });
+  }
 }
