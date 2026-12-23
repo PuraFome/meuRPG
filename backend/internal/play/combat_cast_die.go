@@ -61,10 +61,10 @@ func (f *attackFlow) cantripDies(ctx context.Context) ([]partRecord, error) {
 			return nil, err
 		}
 		i := slices.IndexFunc(events, func(e liveEvent) bool {
-			return e.kind == eventAttackRolled && e.ev.Actor == f.attacker.ID && e.ev.Key == f.attackKey
+			return e.kind == eventAttackRolled && e.ev.Actor == f.attacker.ID && e.ev.Key == f.attackKey && e.ev.DieCast != "" // not a hold's
 		})
 		if i >= 0 {
-			f.out.made.DieCast = cmp.Or(events[i].ev.DieCast, f.out.made.DieCast)
+			f.out.made.DieCast = events[i].ev.DieCast
 		}
 	}
 	return dieParts(dies, f.out.made.DieCast), nil
@@ -84,17 +84,27 @@ func castDieTaken(ctx context.Context, q *playdb.Queries, encounterID, pendingID
 }
 
 // dropTakenDies leaves out of what a damage offers the dice another damage of the casting took, so no field asks for one.
+// A damage already rolled lists the die when its roll had it: one with no rolls of its own shared the roll of its group.
 func (s *Service) dropTakenDies(ctx context.Context, p playdb.PendingDamage, out *playv1.PendingDamage) {
 	for _, die := range readParts(p.Parts) {
 		if die.Cast == "" {
 			continue
 		}
-		taken, err := castDieTaken(ctx, s.queries, p.EncounterID, p.ID, die)
-		if err != nil {
-			s.logger.WarnContext(ctx, "play: could not say whether a die of a cast is taken", "error", err)
-		}
-		if taken {
+		if s.dieGone(ctx, p, die) {
 			out.Parts = slices.DeleteFunc(out.Parts, func(x *playv1.DamagePart) bool { return x.GetKey() == die.Key })
 		}
 	}
+}
+
+// dieGone says the damage has no use for the die: its own roll went without it, or, not rolled yet, another took it.
+func (s *Service) dieGone(ctx context.Context, p playdb.PendingDamage, die partRecord) bool {
+	if p.RollTotal != nil {
+		rolls := readPartRolls(p.PartRolls)
+		return len(rolls) > 0 && !slices.ContainsFunc(rolls, func(r partRoll) bool { return r.Key == die.Key })
+	}
+	taken, err := castDieTaken(ctx, s.queries, p.EncounterID, p.ID, die)
+	if err != nil {
+		s.logger.WarnContext(ctx, "play: could not say whether a die of a cast is taken", "error", err)
+	}
+	return taken
 }

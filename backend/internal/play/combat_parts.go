@@ -1693,7 +1693,7 @@ func shownTotalOf(rolls []partRoll) int {
 // the target's, when the target's modifiers or a conditional die made the real one differ.
 func shownOfPending(p playdb.PendingDamage) (int32, bool) {
 	if rolls := readPartRolls(p.PartRolls); len(rolls) > 0 {
-		return clamp32(shownTotalOf(rolls), 0, math.MaxInt32), true
+		return halfIf(p.Half, shownTotalOf(rolls)), true
 	}
 	if p.RollTotal == nil || p.Amount == nil {
 		return 0, false
