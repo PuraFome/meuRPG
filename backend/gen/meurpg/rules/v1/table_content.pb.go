@@ -3977,8 +3977,8 @@ type TableCreature struct {
 	// Actions that are a name and a text, which the app does not roll, at most 8.
 	// A name may not repeat a trait, an action or an attack of the creature, compared as the traits' names are.
 	TextActions []*TableCreatureTextAction `protobuf:"bytes,17,rep,name=text_actions,json=textActions,proto3" json:"text_actions,omitempty"`
-	// The hit points the Mending spell gives the creature back: dice alone, such as "2d6", with no modifier.
-	// Empty: the entry states no amount.
+	// The hit points the Mending spell gives the creature back: dice alone, such as "2d6", with no modifier: 1 to 20
+	// dice of d4, d6, d8, d10, d12, d20 or d100. Empty: the entry states no amount.
 	MendingDice   string `protobuf:"bytes,18,opt,name=mending_dice,json=mendingDice,proto3" json:"mending_dice,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

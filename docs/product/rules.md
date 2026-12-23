@@ -809,6 +809,7 @@ Members read the campaign's content, except creatures (below); only the master w
   They follow the same rules as a summoning spell: concentration, replacement, dismissal and undo.
   The feature says how many creatures come, how many at a time, the turn and what a new casting does to the old ones.
   It also says how fast it casts and how long it lasts.
+  As a spell's summon, it can say that the owner's bonus action commands the creature, within a distance (5 to 600 feet) or none; in a combat such a creature rolls its own initiative and takes its own turn.
   Each casting spends one use of a resource of the feature (or of its class).
   The uses come back through the resource's own recharge.
   The entry can name the lowest circle of a spell slot that may pay; the app spends the use.
@@ -936,7 +937,7 @@ Members read the campaign's content, except creatures (below); only the master w
   An entry is added to the base's and never replaces or narrows them.
   An entry can also set its ability scores (1 to 30), its speeds (0 to 600 feet), its size, up to 8 actions that are a name and a text, and the dice Mending gives back. Each one left empty keeps the base's.
   The scores count for the checks, saving throws and initiative the base does not list, and for the jumps; they change no to-hit, damage, listed saving throw or listed skill.
-  An edit of these applies to the creatures already given; one in a fight keeps what it joined with. The creature editor has no field for them: they come with a content pack, and editing the creature keeps them.
+  An edit of these applies to the creatures already given; one in a fight keeps the speeds, size, jumps, initiative bonus and hit points it joined with, while its saves, checks, passive Perception, stat block and text actions follow the entry, as the resistances do. The creature editor has no field for them: they come with a content pack, and editing the creature keeps them.
   If the base already resists a type, a qualified entry for that type does not remove the base's resistance.
   An edit of these entries applies to the creatures already given: the entry holds them, and a creature reads them from it.
   Its numbers can be formulas of its owner: hit points, armor class, the damage bonus, the attack bonus, and the to-hit and damage bonus of each own attack.

@@ -43,6 +43,8 @@ func TestATableFeatureThatSummonsKeepsItsCreatureAndCountFromThoseWhoHoldNone(t 
 	w.secrets.id("feature-summon-creature-key", creatureKey, w.ana)
 	w.secrets.add(&canary{needle: countFormula, kind: "feature-summon-count-formula"})
 	w.secrets.number("feature-summon-command-range", 587) // the summon's command distance is the master's
+	// The paying circle is in the holder's own options alone; 1 is searched only in the field that carries it.
+	w.secrets.add(&canary{needle: "1", kind: "feature-summon-slot-min-level", numeric: true, value: 1, fields: []string{"slot_min_level"}, readers: names([]*person{w.ana})})
 	class := must(m.table.CreateTableEntry(ctx, rq(&rulesv1.CreateTableEntryRequest{
 		CampaignId: w.campaign, Body: &rulesv1.CreateTableEntryRequest_TableClass{TableClass: summonerClass(
 			w.secrets.public("feature-summon-class-name"), w.secrets.public("feature-summon-feature-name"), w.secrets.public("feature-summon-feature-text"),

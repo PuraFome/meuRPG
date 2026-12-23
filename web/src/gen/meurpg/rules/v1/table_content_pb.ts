@@ -1887,8 +1887,8 @@ export type TableCreature = Message<"meurpg.rules.v1.TableCreature"> & {
   textActions: TableCreatureTextAction[];
 
   /**
-   * The hit points the Mending spell gives the creature back: dice alone, such as "2d6", with no modifier.
-   * Empty: the entry states no amount.
+   * The hit points the Mending spell gives the creature back: dice alone, such as "2d6", with no modifier: 1 to 20
+   * dice of d4, d6, d8, d10, d12, d20 or d100. Empty: the entry states no amount.
    *
    * @generated from field: string mending_dice = 18;
    */

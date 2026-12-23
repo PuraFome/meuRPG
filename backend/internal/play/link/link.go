@@ -1099,7 +1099,7 @@ type SummonSpell struct {
 	Level int
 	// Creatures are the creatures the choice made, with what each may do.
 	Creatures []SummonedForm
-	// Table says the spell is a table spell's summon; TurnMode ("own_initiative" or "owner_roll_group"),
+	// Table says the spell is a table spell's summon; TurnMode (a rules.SummonTurn* constant),
 	// MaxLive and ReplacesSame are its rule (rules.SummonRule).
 	Table        bool
 	TurnMode     string

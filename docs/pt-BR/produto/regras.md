@@ -809,6 +809,7 @@ Os membros leem o conteúdo da campanha, menos as criaturas; só o mestre escrev
   Elas seguem as mesmas regras de uma magia de invocação: concentração, substituição, dispensa e desfazer.
   A habilidade diz quantas criaturas vêm, quantas ao mesmo tempo, o turno e o que uma nova conjuração faz com as antigas.
   Diz também em quanto tempo conjura e quanto dura.
+  Como a invocação de uma magia, ela pode dizer que a ação bônus do dono comanda a criatura, dentro de uma distância (5 a 600 pés) ou sem limite; num combate, essa criatura rola a própria iniciativa e tem o próprio turno.
   Cada conjuração gasta um uso de um recurso da habilidade (ou da classe).
   Os usos voltam pela recarga do próprio recurso.
   A entrada pode dizer o menor círculo de espaço de magia que pode pagar; o app gasta o uso.
@@ -936,7 +937,7 @@ Os membros leem o conteúdo da campanha, menos as criaturas; só o mestre escrev
   Uma entrada é somada às da base e nunca as substitui nem as reduz.
   A entrada também pode definir os valores de habilidade (1 a 30), os deslocamentos (0 a 600 pés), o tamanho, até 8 ações que são um nome e um texto, e os dados que Remendar devolve. Cada um deixado vazio mantém o da base.
   Os valores de habilidade contam para os testes, as salvaguardas e a iniciativa que a base não lista, e para os saltos; não mudam acerto, dano, salvaguarda listada nem perícia listada.
-  Uma edição disso vale para as criaturas já dadas; uma que já está num combate mantém o que trouxe. O editor de criatura não tem campo para eles: vêm com um pacote de conteúdo, e editar a criatura os mantém.
+  Uma edição disso vale para as criaturas já dadas; uma que já está num combate mantém os deslocamentos, o tamanho, os saltos, o bônus de iniciativa e os pontos de vida com que entrou, enquanto as salvaguardas, os testes, a Percepção passiva, o bloco de estatísticas e as ações em texto seguem a entrada, como as resistências. O editor de criatura não tem campo para eles: vêm com um pacote de conteúdo, e editar a criatura os mantém.
   Se a base já resiste a um tipo, uma entrada com qualificador para esse tipo não tira a resistência da base.
   Editar essas entradas vale para as criaturas já dadas: a entrada as guarda, e a criatura as lê dela.
   Os números dela podem ser fórmulas do dono: pontos de vida, classe de armadura, o bônus de dano, o bônus de ataque, e o acerto e o bônus de dano de cada ataque próprio.

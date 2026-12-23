@@ -86,11 +86,11 @@ type ResolvedCreature struct {
 	DamageMods           []TableCreatureDamageMod
 	Attacks              []ResolvedAttack
 	// The entry's own scores, speeds, size, text actions and Mending dice (see TableCreature).
-	AbilityScores map[Ability]int
-	Speeds        TableCreatureSpeeds
-	Size          string
-	TextActions   []TableCreatureTextAction
-	MendingDice   string
+	AbilityScores map[Ability]int           `json:",omitempty"`
+	Speeds        TableCreatureSpeeds       `json:",omitzero"`
+	Size          string                    `json:",omitempty"`
+	TextActions   []TableCreatureTextAction `json:",omitempty"`
+	MendingDice   string                    `json:",omitempty"`
 	Failed        []string
 	// MinInt is the Intelligence the creature has at least (a steed): the snapshot of an SRD creature that has no formula.
 	MinInt int
