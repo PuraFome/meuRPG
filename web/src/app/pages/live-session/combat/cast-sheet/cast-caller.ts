@@ -13,7 +13,7 @@ import { metamagicChoices } from '../../../../core/resources/metamagic';
 import type { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import type { FavorSpend } from '../../../../core/play/favor-spend';
 import { runBusy } from '../../../../shared/sheet/run-busy';
-import { DUPLICATE_MISSING, isDuplicateRefusal } from '../../../../core/combat/duplicates';
+import { DUPLICATE_REFUSAL, isDuplicateRefusal } from '../../../../core/combat/duplicates';
 import type { CastArea } from './cast-area';
 import type { CastDuplicates } from './cast-duplicates';
 import type { CastChoices } from './cast-choices';
@@ -85,7 +85,7 @@ export class CastCaller {
     }
     const dup = this.host.duplicates.state.take(!!die && ('face' in die || 'faces' in die));
     if (dup === null) {
-      this.s.error.set(DUPLICATE_MISSING);
+      this.s.error.set(DUPLICATE_REFUSAL);
       return;
     }
     const { data } = this.s;
@@ -141,6 +141,7 @@ export class CastCaller {
           },
         );
         this.host.fav?.spent();
+        this.host.duplicates.succeeded();
         this.show(res.encounter, res.cast);
       },
       (err) => {

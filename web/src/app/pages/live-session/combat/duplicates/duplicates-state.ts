@@ -62,10 +62,15 @@ export class DuplicatesState {
   readonly noteId = `duplicates-${nextId++}`;
   /** The face typed, as `ExtraDice` gives it. */
   readonly faces = signal<readonly (number | null)[]>([]);
-  /** The target the server refused a typed roll of: the field stays, with or without the notice's numbers. */
-  private readonly refused = signal('');
-  /** The row read again after the refusal. */
-  private readonly fresh = signal<Met | null>(null);
+  /** What the last refusal taught a screen older than the combat: its target, the row it showed then, and the row read
+   * again. It holds while the live row stays that one and no roll on the target went through. */
+  private readonly taught = signal<{
+    readonly target: string;
+    readonly row: TargetInReach | undefined;
+    readonly met: Met | null;
+  } | null>(null);
+  private readonly lesson: Signal<{ readonly met: Met | null } | null>;
+  private readonly liveRow: () => TargetInReach | undefined;
 
   private readonly pair: () => boolean;
   readonly met: Signal<Met | null>;
@@ -83,22 +88,32 @@ export class DuplicatesState {
     readonly typing: () => boolean;
     readonly pair?: () => boolean;
     readonly alsoWaits?: () => boolean;
+    /** The attack chosen, where the screen can change it. */
+    readonly attack?: () => string;
   }) {
     const { target, row } = screen;
     this.pair = screen.pair ?? (() => false);
+    this.liveRow = row;
     this.typing = computed(screen.typing);
+    this.lesson = computed(() => {
+      const taught = this.taught();
+      return taught && taught.target === target() && taught.row === row() ? taught : null;
+    });
+    // A new array empties the field (`ExtraDice`): the face typed was another target's, or another attack's.
+    this.fields = computed(() => {
+      target();
+      screen.attack?.();
+      return [duplicateField(this.pair())];
+    });
     this.waits = computed(
       () =>
         (screen.alsoWaits?.() ?? false) || (this.typing() && this.asks() && this.face() === null),
     );
-    this.met = computed(() => {
-      const fresh = this.fresh();
-      return fresh && fresh.id === target() ? fresh : metOf(row());
-    });
-    this.asks = computed(() => this.met() !== null || (!!target() && this.refused() === target()));
+    this.met = computed(() => this.lesson()?.met ?? metOf(row()));
+    this.asks = computed(() => this.met() !== null || this.lesson() !== null);
   }
 
-  readonly fields = computed<readonly ExtraDieField[]>(() => [duplicateField(this.pair())]);
+  readonly fields: Signal<readonly ExtraDieField[]>;
   readonly describedBy = computed(() => (this.met() ? this.noteId : ''));
   /** "Digitar o resultado" with a die before the attack's: the notice comes to the top and its field takes the focus. */
   readonly leadIn = computed(() => (this.asks() ? this.lead : null));
@@ -122,6 +137,13 @@ export class DuplicatesState {
     return typed && untracked(this.asks) ? this.face() : 0;
   }
 
+  /** A roll on this target went through: what a refusal taught about it is over. */
+  succeeded(target: string): void {
+    if (untracked(this.taught)?.target === target) {
+      this.taught.set(null);
+    }
+  }
+
   /** Reads a refusal. When it is the duplicates' one: the field appears with the focus, and the target's row is read
    * again. */
   async refuse(
@@ -132,10 +154,11 @@ export class DuplicatesState {
     if (!isDuplicateRefusal(err)) {
       return;
     }
-    this.refused.set(target);
+    const row = untracked(this.liveRow);
+    this.taught.set({ target, row, met: null });
     try {
-      const row = (await reread())?.find((t) => t.combatantId === target);
-      this.fresh.set(metOf(row));
+      const now = (await reread())?.find((t) => t.combatantId === target);
+      this.taught.set({ target, row, met: metOf(now) });
     } catch {
       // The field is there without the notice's numbers.
     }

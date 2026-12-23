@@ -83,7 +83,7 @@
         matButton="filled"
         type="submit"
         class="pick__main"
-        [class.pick__main--off]="!complete()"
+        [class.pick__main--off]="!complete() || waiting()"
         [disabled]="!complete() || busy()"
         disabledInteractive
       >

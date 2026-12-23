@@ -31,6 +31,7 @@ import {
   type RollShow,
   showOfDice,
   withDuplicates,
+  raysShow,
 } from '../../../../shared/roll-overlay/roll-animator';
 import type { SlotAfter } from './cast-result';
 
@@ -235,13 +236,13 @@ export function castShow(name: string, cast: SpellCast): RollShow | null {
     return singleAttackShow(name, attacks[0]);
   }
   if (attacks.length > 1) {
-    const dice = attacks.flatMap((t) => showOfDice(name, t.attackRoll)?.dice ?? []);
-    return dice.length > 0
-      ? withDuplicates(
-          { label: `Ataque com ${name}`, dice },
-          attacks.map((t) => t.duplicateRoll),
-        )
-      : null;
+    return raysShow(
+      `Ataque com ${name}`,
+      attacks.map((t) => ({
+        dice: showOfDice(name, t.attackRoll)?.dice ?? [],
+        duplicate: t.duplicateRoll,
+      })),
+    );
   }
   return null;
 }

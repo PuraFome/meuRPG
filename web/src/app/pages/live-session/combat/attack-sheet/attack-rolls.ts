@@ -40,13 +40,13 @@ import { poolShortMessage, tradesOf } from '../../../../core/combat/power-attack
 import { resourceBlocked } from '../../../../core/resources/resources-errors';
 import { ResourceBlockedReason } from '../../../../../gen/meurpg/play/v1/resources_pb';
 import { rerollShow } from '../../../../shared/held-roll-prompt/held-roll-shows';
-import type { RollAnimator, RollShow } from '../../../../shared/roll-overlay/roll-animator';
-import { runBusy } from '../../../../shared/sheet/run-busy';
 import {
-  DUPLICATE_MISSING,
-  DUPLICATE_REFUSAL,
-  isDuplicateRefusal,
-} from '../../../../core/combat/duplicates';
+  type RollAnimator,
+  type RollShow,
+  withDuplicates,
+} from '../../../../shared/roll-overlay/roll-animator';
+import { runBusy } from '../../../../shared/sheet/run-busy';
+import { DUPLICATE_REFUSAL, isDuplicateRefusal } from '../../../../core/combat/duplicates';
 import { type DuplicatesState, targetsNow } from '../duplicates/duplicates-state';
 import type { AttackDamage } from './attack-damage';
 import {
@@ -169,6 +169,7 @@ export class AttackRolls {
             ...(dup ? { duplicateD20Face: dup } : {}),
           },
         );
+        this.host.duplicates?.succeeded(id);
         data.state.apply(res.encounter);
         this.host.trade.made.set(trade ?? null);
         // The roll is made (or held for a question): the Inspiração is spent, so the box unticks and who has it is read again.
@@ -266,11 +267,12 @@ export class AttackRolls {
     this.s.data.state.apply(attack.encounter);
     this.settle(attack);
     const { answer } = done;
-    this.play(
+    const show =
       answer.kind === 'die'
         ? inspirationShow(attack.roll, answer.use, answer.roll)
-        : rerollShow(attack.roll.d20, answer.kind === 'stroke' ? null : answer.roll),
-    );
+        : rerollShow(attack.roll.d20, answer.kind === 'stroke' ? null : answer.roll);
+    // The duplicates' d20 comes with the answer that resolves the roll, never with the question.
+    this.play(withDuplicates(show, [attack.roll.duplicateRoll]));
   }
 
   /** A roll a reaction window held is now a question of the combat: the sheet that waited for the window asks it. */
@@ -378,7 +380,7 @@ export class AttackRolls {
     const dups = this.host.duplicates;
     const face = dups ? dups.take(!('inApp' in die)) : 0;
     if (face === null) {
-      this.s.error.set(DUPLICATE_MISSING);
+      this.s.error.set(DUPLICATE_REFUSAL);
     }
     return face;
   }

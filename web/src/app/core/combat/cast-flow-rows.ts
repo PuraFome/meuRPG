@@ -134,10 +134,11 @@ function rayRows(
       }
     }
     const left = mine.flatMap((x) => x.t.duplicateRoll?.left ?? []).at(-1) ?? 0;
+    const who = labels.get(id);
     return {
       id,
-      label: labels.get(id)?.label ?? 'Alvo',
-      state: '',
+      label: who?.label ?? 'Alvo',
+      state: who ? stateWord(who.state, who.label) : '',
       word: '',
       tone: 'plain',
       lines,
@@ -171,12 +172,9 @@ function rayFormula(roll: DiceRoll): string {
 
 function rayOf(t: SpellTargetResult, n: number): CastRay {
   const d = t.duplicateRoll;
+  const miss = t.outcome === AttackOutcome.MISS ? ['errou', naturalOne(t)] : ['acertou'];
   const outcome =
-    t.outcome === AttackOutcome.CRITICAL_HIT
-      ? 'crítico'
-      : t.outcome === AttackOutcome.MISS
-        ? 'errou'
-        : 'acertou';
+    t.outcome === AttackOutcome.CRITICAL_HIT ? 'crítico' : miss.filter(Boolean).join(' · ');
   return {
     title: `Raio ${n}`,
     die: d ? rayDieText(d) : '',
@@ -311,6 +309,11 @@ function lastingPart(t: SpellTargetResult): RowPart {
   return { word: NO_EFFECT, icon: 'block', tone: 'plain', lines: [] };
 }
 
+/** "1 natural" of a spell attack's d20; `''` for any other face. */
+function naturalOne(t: SpellTargetResult): string {
+  return t.attackRoll && diceNaturalMark(t.attackRoll) === '1 natural' ? '1 natural' : '';
+}
+
 /** The attack roll of a spell attack and what it came to: critical, hit or miss, and a natural 1. */
 function attackPart(t: SpellTargetResult): RowPart {
   const lines: string[] = [];
@@ -344,8 +347,7 @@ function attackPart(t: SpellTargetResult): RowPart {
   return {
     word: t.outcome === AttackOutcome.CRITICAL_HIT ? 'Crítico' : hit ? 'Acertou' : 'Errou',
     tone: hit ? 'good' : 'bad',
-    natural:
-      !hit && t.attackRoll && diceNaturalMark(t.attackRoll) === '1 natural' ? '1 natural' : '',
+    natural: hit ? '' : naturalOne(t),
     lines,
     d20s,
   };

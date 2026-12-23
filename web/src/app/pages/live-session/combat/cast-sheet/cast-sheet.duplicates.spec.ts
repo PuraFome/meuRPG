@@ -66,6 +66,8 @@ function open(
     darts?: number;
     cast?: object;
     api?: object;
+    play?: (show: unknown) => void;
+    also?: object;
   } = {},
 ) {
   TestBed.resetTestingModule();
@@ -99,7 +101,7 @@ function open(
     targets: {
       spellKey,
       maxTargets: opts.darts ? 0 : 1,
-      targets: [row(opts.target)],
+      targets: [row(opts.target), ...(opts.also ? [row(opts.also)] : [])],
       darts: opts.darts ? [{ slotLevel: 2, darts: opts.darts }] : [],
     },
     shieldFree: null,
@@ -113,7 +115,7 @@ function open(
     providers: [
       { provide: CombatClient, useValue: fakeCombatClient({ castSpell, ...opts.api }) },
       { provide: SpellCatalog, useValue: { details: () => Promise.resolve(attackSpell) } },
-      { provide: RollAnimator, useValue: { play: vi.fn() } },
+      { provide: RollAnimator, useValue: { play: opts.play ?? vi.fn() } },
       { provide: MAT_DIALOG_DATA, useValue: data },
       { provide: MatDialogRef, useValue: { close: vi.fn() } },
     ],
@@ -244,5 +246,58 @@ describe('CastSheet: a spell attack against a target with duplicates', () => {
     expect(text).toContain('4 + 7 = 11 · errou');
     expect(text).toContain('Raio 3 · d20 dos reflexos: 3, foi no alvo');
     expect(text).toContain('18 + 7 = 25 · acertou');
+  });
+
+  it('shows nothing and sends no face for a row with no duplicates', async () => {
+    const s = open({ diceMode: DiceMode.PHYSICAL, target: { duplicates: 0, duplicateFrom: 0 } });
+    await s.choose();
+    expect(plain(s.el.querySelector('app-cast-targets')!.textContent)).not.toContain('reflexo');
+    expect(s.el.querySelector('[role="note"]')).toBeNull();
+    expect(s.el.querySelector(dup)).toBeNull();
+    s.type(attack, '12');
+    s.button('Confirmar 12').click();
+    await s.settle();
+    expect(s.castSpell.mock.calls[0][12].duplicateD20Face).toBeUndefined();
+  });
+
+  it('forgets the face typed when the target changes', async () => {
+    const s = open({ diceMode: DiceMode.PHYSICAL, also: { combatantId: 's', label: 'Sálvia' } });
+    await s.choose();
+    s.type(dup, '5');
+    s.el.querySelectorAll<HTMLInputElement>('app-cast-targets input')[1].click();
+    await s.settle();
+    expect(s.el.querySelector<HTMLInputElement>(dup)!.value).toBe('');
+    s.type(attack, '12');
+    expect(s.button('Confirmar').classList).toContain('pick__main--off');
+  });
+
+  const faces = (play: ReturnType<typeof vi.fn>) =>
+    play.mock.calls[0][0].dice.map((d: { face: number }) => d.face);
+
+  it("throws the duplicates' d20 first in the tray", async () => {
+    const play = vi.fn();
+    const s = open({ play, cast: { targets: [result(14, { face: 9, struck: true, left: 2 })] } });
+    await s.choose();
+    s.button('Conjurar e rolar no app').click();
+    await s.settle();
+    expect(faces(play)).toEqual([9, 14]);
+  });
+
+  it("throws each ray's duplicates' d20 right before its own d20", async () => {
+    const play = vi.fn();
+    const s = open({
+      play,
+      cast: {
+        targets: [
+          result(15, { face: 14, struck: true, left: 2 }),
+          result(4, { face: 9, struck: true, left: 2 }),
+        ],
+      },
+    });
+    await s.choose();
+    s.button('Conjurar e rolar no app').click();
+    await s.settle();
+    expect(faces(play)).toEqual([14, 15, 9, 4]);
+    expect(play.mock.calls[0][0].line).toBe('d20 dos reflexos: 14, 9');
   });
 });

@@ -315,7 +315,11 @@ export class ReactionSheets {
       attackerId: offer.reactorId,
       round: e.round,
       attack,
-      targets: [],
+      // The mover's own row of this attack: its duplicates (Reflexos) are known from the start.
+      targets:
+        options?.attackTargets
+          .find((t) => t.attackKey === key)
+          ?.targets.filter((t) => t.combatantId === offer.moverId) ?? [],
       diceMode: this.ctx.diceMode(),
       preference: this.ctx.preference(),
       state: this.ctx.state(),

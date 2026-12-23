@@ -1,5 +1,5 @@
 import { type CombatLogEntry } from '../../../gen/meurpg/play/v1/combat_pb';
-import { castTargetText } from './combat-log-attack';
+import { castTargetText, struckCastText } from './combat-log-attack';
 import { listNames } from './conditions';
 import { durationPt } from './creature-action';
 import { the } from './combat-log-words';
@@ -17,8 +17,9 @@ export function creatureActionText(e: CombatLogEntry, ctx: LogContext): string {
     return ` usou ${name}: lembrete, a ação foi gasta`;
   }
   const targets = e.spell?.targets ?? [];
-  let out = ` usou ${name}`;
-  if (targets.length > 0) {
+  const struck = struckCastText(name, targets, 'usou');
+  let out = struck || ` usou ${name}`;
+  if (!struck && targets.length > 0) {
     out += `: ${targets.map((t) => castTargetText(t, ctx)).join('; ')}`;
   }
   if (a.conditionNamePt && a.conditionTargetIds.length > 0) {
@@ -27,6 +28,7 @@ export function creatureActionText(e: CombatLogEntry, ctx: LogContext): string {
     });
     const duration = a.durationText ? `, por ${durationPt(a.durationText)}` : '';
     const repeat = a.repeatSave ? '; repete o teste no fim de cada turno dele' : '';
+    out = out.replace(/\.$/, '');
     out += `. ${a.conditionNamePt}: ${listNames(labels)}${duration}${repeat}`;
   }
   return out;

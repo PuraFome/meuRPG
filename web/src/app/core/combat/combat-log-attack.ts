@@ -157,17 +157,13 @@ function targetOf(e: CombatLogEntry): string {
   return e.targetLabel || 'alguém';
 }
 
-/** A struck duplicate's sentence for one target of a cast, without the closing period. */
-function duplicateTargetText(who: string, d: { destroyed: boolean; left: number }): string {
-  return `${inThe(who)}${duplicateOutcome(d).replace(/\.$/, '')}`;
-}
-
 /** An attack that went to a duplicate (Reflexos): what became of it, never the die or the number needed. */
 function duplicateAttackText(e: CombatLogEntry, readied: boolean, ctx?: LogContext): string {
   const target = targetOf(e);
   const name = ctx && !ctx.players.has(target) ? the(target) : target;
   const weapon = e.keyNamePt ? ` com ${e.keyNamePt}` : '';
-  return ` atacou ${name}${weapon}${opportunityNote(e, readied)}${duplicateOutcome(e.duplicateRoll!)}`;
+  const notes = `${bonusDiceNote(e)}${powerAttackNote(e.powerAttack)}`;
+  return ` atacou ${name}${weapon}${opportunityNote(e, readied)}${notes}${duplicateOutcome(e.duplicateRoll!)}`;
 }
 
 function duplicateOutcome(d: { readonly destroyed: boolean; readonly left: number }): string {
@@ -179,6 +175,22 @@ function duplicateOutcome(d: { readonly destroyed: boolean; readonly left: numbe
       ? 'Era o último reflexo: a magia acabou.'
       : `${d.left === 1 ? 'Resta' : 'Restam'} ${duplicatesCountText(d.left)}.`;
   return ` e acertou um reflexo, que se desfez. ${rest}`;
+}
+
+/** The sentence of a cast whose one attack went to a duplicate, with `tail` before its period: "conjurou Raio de Fogo
+ * no Arquimago e acertou um reflexo, que se desfez. Restam 2 reflexos."; `''` for any other cast. */
+export function struckCastText(
+  spell: string,
+  targets: readonly CombatLogSpellTarget[],
+  verb: 'conjurou' | 'usou',
+  tail = '',
+): string {
+  const [t, ...others] = targets;
+  if (others.length > 0 || !t?.duplicateRoll?.struck) {
+    return '';
+  }
+  const outcome = duplicateOutcome(t.duplicateRoll).replace(/\.$/, '');
+  return ` ${verb} ${spell} ${inThe(t.targetLabel || 'alguém')}${outcome}${tail}.`;
 }
 
 /** `readied`: the line is the use of a readied attack, which is not an opportunity attack although it is a reaction. */
@@ -230,7 +242,8 @@ function saveNotes(save: SaveResult, ctx: LogContext): string {
 /** A spell attack on one target: the duplicate it went to, or the outcome, the cover and the damage of a hit. */
 function attackTargetText(who: string, t: CombatLogSpellTarget, damage: string): string {
   if (t.duplicateRoll?.struck) {
-    return duplicateTargetText(who, t.duplicateRoll);
+    // One of several targets: the clause follows the colon as an ordinary "errou" does, with no period of its own.
+    return `${inThe(who)}: ${duplicateOutcome(t.duplicateRoll).replace(/^(: | e )|\.$/g, '')}`;
   }
   const word =
     t.outcome === AttackOutcome.CRITICAL_HIT
@@ -286,17 +299,20 @@ export function castText(e: CombatLogEntry, ctx: LogContext): { text: string; ca
   const plain = targets.every(
     (t) => t.darts === 0 && !t.save && t.outcome === AttackOutcome.UNSPECIFIED && !t.damage,
   );
-  let out = ` conjura ${e.keyNamePt || 'uma magia'}${circle}`;
+  const name = `${e.keyNamePt || 'uma magia'}${circle}`;
+  const ended = e.spell?.concentrationEndedKey ? '. A concentração anterior acabou' : '';
+  const tail = `${metamagicNote(e.spell)}${ended}`;
+  const struck = struckCastText(name, targets, 'conjurou', tail);
+  if (struck) {
+    return { text: struck };
+  }
+  let out = ` conjura ${name}`;
   if (targets.length > 0) {
     out += plain
       ? ` ${listNames(targets.map((t) => castTargetText(t, ctx)))}`
       : `: ${targets.map((t) => castTargetText(t, ctx)).join('; ')}`;
   }
-  out += metamagicNote(e.spell);
-  if (e.spell?.concentrationEndedKey) {
-    out += '. A concentração anterior acabou';
-  }
-  return { text: out };
+  return { text: out + tail };
 }
 
 /** "Ilaria conjurou Revivificar em Toren: voltou com 1 PV (morreu na rodada 3)", and for whoever may read it the
