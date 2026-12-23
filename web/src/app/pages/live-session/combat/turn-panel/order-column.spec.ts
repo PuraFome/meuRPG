@@ -96,6 +96,7 @@ describe('OrderColumn', () => {
             label: 'Sálvia',
             kind: CombatantKind.PLAYER,
             characterId: 'sc',
+            concentrating: true,
             concentrationSpell: 'spell:conjure-animals',
             concentrationSpellNamePt: 'Conjurar Animais',
           }),
