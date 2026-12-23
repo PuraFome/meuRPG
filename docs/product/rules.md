@@ -1321,6 +1321,7 @@ Feather Fall asks only for the distance: a player's character is asked about a c
 The fall of a creature of the master's that the player does not see (hidden, or on a square of the fog the player does not see) opens no Feather Fall window, and the creature is not named in one (RN-10).
 An opportunity offer that waits stays when its reactor is blinded and still senses the mover.
 The player of an NPC's reaction reads "Esperando o mestre".
+The concentration save, or the save an effect asks on damage, that a damage roll asks of a creature of the master's the attacker's player does not see holds nothing: the game goes on, and the master answers it when they choose.
 The master answers for every NPC, and may answer for a player (the prompt says so).
 There is no "Pular": every window is answered with "Usar" or "Deixar passar", or it closes by itself and says why, only to its own reactor (the reactor spent its reaction, can no longer act, or what it would react to is gone).
 What a paid reaction bought stays when the reactor can no longer act: the Hellish Rebuke still asks for the saving throw, and Deflect Missiles keeps the reduction; only the throw back is lost.

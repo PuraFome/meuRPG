@@ -39,6 +39,9 @@ The damage its answer lands is the area's one roll, already made or still to com
 `holding` is the one place that says which open windows hold.
 A zone's save against such a creature has no hold: the master answers the zone's `EFFECT_SAVE` window, which only the master reads, with the roll and the choice of the trait.
 That window holds nothing when the player of the zone's owner does not see the creature.
+A damage roll that asks a concentration save, or an effect's save on damage, of a creature no player has, unseen by the player of who dealt the damage, opens a window that holds nothing too (`markUnseen`, from the damage's attacker).
+Outside a late answer of the master's, a damage with no attacker, or dealt by a creature of the master's, opens one that holds.
+In a late answer, every window on a creature the answer's roller does not see holds nothing.
 [Creatures](creatures.md#legendary-resistance) lists the saves that are not offered the trait.
 
 `AnswerReaction` answers a window: "Usar" (with the slot, `use_racial`, the die, the creatures of a Feather Fall) or "Deixar passar".

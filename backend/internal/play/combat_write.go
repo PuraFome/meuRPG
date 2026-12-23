@@ -217,6 +217,8 @@ type combatTx struct {
 	// that it answers a window that holds nothing (combat_quiet_save.go).
 	roller              string
 	lateAnswer, unheard bool
+	// dealer is who dealt the damage that is landing, empty for one with no attacker.
+	dealer string
 	// meta is the Metamagic of the casting in progress (nil without it).
 	meta *castMeta
 	// sculpted are the creatures the caster's Sculpt Spells spares in the casting in

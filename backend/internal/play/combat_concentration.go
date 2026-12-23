@@ -45,7 +45,7 @@ type damageLanded struct {
 // concentration at 0 hit points, or its saving throw. It runs in the transaction that
 // applied the damage, once for each source of damage (a cast is one source).
 func (s *Service) afterDamage(ctx context.Context, c *combatTx, target playdb.Combatant, d damageLanded) error {
-	c.roller = cmp.Or(d.attacker, c.roller)
+	c.roller, c.dealer = cmp.Or(d.attacker, c.roller), d.attacker
 	if d.pending.Healing || !d.hit.Applied || isCreature(target) {
 		return nil
 	}

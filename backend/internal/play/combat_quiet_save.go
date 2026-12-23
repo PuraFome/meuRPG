@@ -88,10 +88,20 @@ func (f *castFlow) openQuiet(ctx context.Context) error {
 	return err
 }
 
-// markUnseen makes a window on a creature the roller's player does not see one that holds nothing (holds).
+// askedByDamage says the window is a saving throw a damage that just landed asks.
+func askedByDamage(sp *windowSpec) bool {
+	return sp.kind == reaction.Concentration || sp.kind == reaction.EffectSave && sp.trigger.OnDamage
+}
+
+// markUnseen makes a window on a creature the roller's player does not see one that holds nothing (holds): any window of the
+// master's late answer and, outside it, the save a damage asks of a creature no player has, told by who dealt that damage.
 func (s *Service) markUnseen(ctx context.Context, c *combatTx, sp *windowSpec) error {
-	if !c.lateAnswer { // the mark is for the windows of the master's late answer alone
-		return nil
+	by := c.roller
+	if !c.lateAnswer {
+		if !askedByDamage(sp) {
+			return nil
+		}
+		by = c.dealer
 	}
 	if sp.reactor == nil {
 		return nil
@@ -100,9 +110,9 @@ func (s *Service) markUnseen(ctx context.Context, c *combatTx, sp *windowSpec) e
 	if err != nil {
 		return err
 	}
-	roller, _ := combatantByID(cs, c.roller)
+	roller, _ := combatantByID(cs, by)
 	who, ok := combatantByID(cs, sp.reactor.ID)
-	if !ok || roller.UserID == nil || sp.trigger.Quiet {
+	if !ok || roller.UserID == nil || sp.trigger.Quiet || (!c.lateAnswer && who.UserID != nil) {
 		return nil
 	}
 	sp.trigger.Quiet, err = c.unseenBy(ctx, *roller.UserID, who, cs)

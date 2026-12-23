@@ -1321,6 +1321,7 @@ A Queda Suave pede só a distância: o personagem de um jogador é perguntado so
 A queda de uma criatura do mestre que o jogador não vê (escondida, ou em uma casa da névoa que o jogador não vê) não abre janela de Queda Suave, e a criatura não é citada em nenhuma (RN-10).
 Uma oferta de ataque de oportunidade que espera continua quando o reator está cego e ainda percebe quem se move.
 O jogador da reação de um NPC lê "Esperando o mestre".
+O teste de concentração, ou o teste que um efeito pede ao sofrer dano, que uma rolagem de dano pede a uma criatura do mestre que o jogador de quem atacou não vê não segura nada: o jogo segue, e o mestre responde quando quiser.
 O mestre responde por todo NPC, e pode responder por um jogador (o aviso diz isso).
 Não existe "Pular": toda janela é respondida com "Usar" ou "Deixar passar", ou se fecha sozinha e diz por quê, só para o próprio reator (o reator gastou a reação, não pode mais agir, ou aquilo a que reagiria sumiu).
 O que uma reação paga comprou fica quando o reator não pode mais agir: a Repreensão Infernal ainda pede o teste de resistência, e Defletir Projéteis mantém a redução; só o arremesso de volta se perde.
