@@ -55,7 +55,7 @@ import {
 } from './attack-sheet-view';
 import type { AttackState } from './attack-state';
 import type { PowerTrade } from './power-trade';
-import { readSecondAgain, secondLeft } from './second-refusal';
+import { refuseSecond } from './second-refusal';
 
 /** The requests of the sheet that roll: the d20, the damage, and the follow-up of a hit that waited for a reaction.
  * Plain class the attack sheet builds. */
@@ -236,20 +236,23 @@ export class AttackRolls {
         data.state.apply(res.encounter);
         this.s.damage.set(res.pending);
         const taken = who && res.cast.find((c) => c.targetId === who.combatantId);
-        this.s.secondTaken.set(
-          who && taken ? { label: who.label, player: who.player, pending: taken } : null,
-        );
+        this.s.secondTaken.set(who && taken ? { label: who.label, pending: taken } : null);
         this.play(damageShow(res.pending));
         this.s.typing.set(false);
         this.s.stage.set('done');
       },
       (err) =>
-        who && secondLeft(err) ? void readSecondAgain(this.s, this.host.api) : this.fail(err),
+        who
+          ? void refuseSecond(this.s, this.host.api, who.combatantId, err, () => this.fail(err))
+          : this.fail(err),
     );
   }
 
   /** The sums typed for each damage type (or part that needs its own key), in the order of the fields. */
   rollDamageParts(sums: number[]): Promise<void> {
+    if (this.damage.parts().length === 0) {
+      return this.rollDamage({ sum: sums[0] }, undefined, sums[1]);
+    }
     const typed = this.damage.typed();
     // The second creature's field, when there is one, is the last.
     return this.rollDamage(

@@ -35,7 +35,7 @@ import { InstantDeathNotice } from '../../../../shared/instant-death-mark/instan
 import { DamageBreakdown } from '../damage-parts/damage-breakdown';
 import { pendingCard, landedAmount, totalOf } from './pending-damage-card';
 import { SecondChoice, type SecondPick } from '../../../../core/combat/second-creature';
-import { SECOND_LEFT, secondLeft } from '../attack-sheet/second-refusal';
+import { SECOND_LEFT, secondGone } from '../attack-sheet/second-refusal';
 import { DamageRoll } from './damage-roll';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { runBusy } from '../../../../shared/sheet/run-busy';
@@ -220,8 +220,13 @@ export class PendingDamages {
       const more: [choice?: undefined, second?: SecondPick] = second ? [undefined, second] : [];
       const res = await this.api.attacks
         .rollDamage(this.campaignId(), this.encounter().id, p.id, die, this.keyFor(name), ...more)
-        .catch((err: unknown) => {
-          if (second && secondLeft(err)) {
+        .catch(async (err: unknown) => {
+          const where = {
+            campaignId: this.campaignId(),
+            encounterId: this.encounter().id,
+            attackerId: p.attackerId,
+          };
+          if (second && (await secondGone(this.api, where, p.id, second.targetId, err))) {
             this.error.set(SECOND_LEFT);
             return null;
           }

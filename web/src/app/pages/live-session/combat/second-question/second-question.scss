@@ -1,21 +1,3 @@
 :host {
   display: contents;
 }
-
-// Why the roll waits for the choice.
-.why {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--mr-space-2);
-  margin: 0;
-  font-size: var(--mr-font-14);
-  font-weight: 500;
-  line-height: 19px;
-
-  .mat-icon {
-    flex: none;
-    width: 18px;
-    height: 18px;
-    font-size: var(--mr-font-18);
-  }
-}

@@ -44,6 +44,20 @@ export function cantripNames(name: string): { spell: string; weapon: string } {
     : { spell: name.slice(0, at), weapon: name.slice(at + ' com '.length) };
 }
 
+/** The rows of a damage as the damage step names them: the weapon's row of a weapon cantrip is the weapon alone, the
+ * spell having its own row. */
+export function weaponAlone<T extends { readonly key: string; readonly labelPt: string }>(
+  attackKey: string,
+  parts: readonly T[],
+): readonly T[] {
+  if (!isWeaponCantripKey(attackKey)) {
+    return parts;
+  }
+  return parts.map((x) =>
+    x.key === 'weapon' ? { ...x, labelPt: cantripNames(x.labelPt).weapon || x.labelPt } : x,
+  );
+}
+
 /** "1d8 + 3", "1d8 − 1", "1d8" or the number alone. */
 function amountText(count: number, sides: number, bonus: number): string {
   if (count === 0) {
@@ -75,6 +89,8 @@ export class SecondChoice {
   readonly creatures: Signal<readonly SecondCreature[]>;
   /** The question is asked: the server listed somebody. */
   readonly asks: Signal<boolean>;
+  /** It was asked of this damage, even if nobody is listed any more: what was typed stays on screen. */
+  readonly asked: Signal<boolean>;
   /** The id of the card chosen, `NOBODY`, or `''` for nothing. */
   readonly chosen;
 
@@ -84,6 +100,11 @@ export class SecondChoice {
   ) {
     this.creatures = computed(() => pending()?.secondCreatures ?? []);
     this.asks = computed(() => this.creatures().length > 0);
+    this.asked = linkedSignal<{ id: string; asks: boolean }, boolean>({
+      source: () => ({ id: pending()?.id ?? '', asks: this.asks() }),
+      computation: (now, before) =>
+        now.asks || (before?.source.id === now.id && before.value === true),
+    });
     // Chosen from the start: one enemy alone, on a map. A damage read again keeps the choice while the creature is
     // listed, and chooses nothing once it left the list.
     this.chosen = linkedSignal<
@@ -113,6 +134,14 @@ export class SecondChoice {
 
   /** A question is open with nothing chosen: the roll waits. */
   readonly missing = computed(() => this.asks() && this.chosen() === '');
+
+  /** Why the roll waits, else `''`. */
+  readonly reason = computed(() => (this.missing() ? SECOND_MISSING : ''));
+
+  /** The reason's line, which only a damage that lists somebody has. */
+  lineId(whyId: string): string {
+    return this.asks() ? whyId : '';
+  }
 
   readonly picked = computed(() => (this.chosen() ? [this.chosen()] : []));
 

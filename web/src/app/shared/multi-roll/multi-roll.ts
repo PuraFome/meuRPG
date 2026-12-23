@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -41,7 +42,7 @@ export interface RollField {
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-multi-roll',
-  imports: [MatButtonModule, MatIconModule],
+  imports: [MatButtonModule, MatIconModule, NgTemplateOutlet],
   templateUrl: './multi-roll.html',
   styleUrl: './multi-roll.scss',
 })
@@ -75,12 +76,20 @@ export class MultiRoll {
   readonly blocked = input(false);
   /** The id of a line the roll buttons are described by (the master's warning), or `''`. */
   readonly describedBy = input('');
+  /** The master's NPC card has no filled button of its own ("Próximo turno" owns it). */
+  readonly outlined = input(false);
+  /** Why the roll waits, said right above its button, in the live line `reasonId`; no line without an id. */
+  readonly reason = input('');
+  readonly reasonId = input('');
+  /** "Digitar o resultado" scrolls the sheet until the fields are in view. */
+  readonly bringIntoView = input(false);
   readonly typing = model(false);
 
   readonly app = output<void>();
   readonly typed = output<number[]>();
 
   private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly inputs = viewChildren<ElementRef<HTMLInputElement>>('field');
   protected readonly id = `multi-roll-${nextId++}`;
   protected readonly texts = signal<Partial<Record<string, string>>>({});
@@ -134,7 +143,18 @@ export class MultiRoll {
 
   protected startTyping(): void {
     this.typing.set(true);
-    afterNextRender(() => this.inputs()[0]?.nativeElement.focus(), { injector: this.injector });
+    afterNextRender(
+      () => {
+        const into = this.bringIntoView();
+        if (into) {
+          this.host.nativeElement.querySelector('.type__fields')?.scrollIntoView?.({
+            block: 'start',
+          });
+        }
+        this.inputs()[0]?.nativeElement.focus({ preventScroll: into });
+      },
+      { injector: this.injector },
+    );
   }
 
   protected onType(key: string, event: Event): void {

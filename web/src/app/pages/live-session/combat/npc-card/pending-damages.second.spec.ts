@@ -87,7 +87,10 @@ describe("PendingDamages: the second creature of the master's own roll (#868)", 
     const { el, button, choose, settle } = open(vi.fn(), {
       ...(pending as object),
       actionNamePt: 'Lâmina de Brasa com Adaga',
-      parts: [{ key: 'fury', labelPt: 'Fúria', auto: true }],
+      parts: [
+        { key: 'fury', labelPt: 'Fúria', auto: true },
+        { key: 'weapon', labelPt: 'Lâmina de Brasa com Adaga' },
+      ],
     } as never);
     await choose('Toren');
     button('Digitar o resultado').click();

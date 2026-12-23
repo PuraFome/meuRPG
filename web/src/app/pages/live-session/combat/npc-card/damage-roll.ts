@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
 
 import type { PendingDamage } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import type { SecondChoice } from '../../../../core/combat/second-creature';
+import { type SecondChoice, cantripNames } from '../../../../core/combat/second-creature';
 import { MultiRoll, type RollField } from '../../../../shared/multi-roll/multi-roll';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { SecondQuestion } from '../second-question/second-question';
@@ -25,7 +25,7 @@ export interface DamageRollForm {
   imports: [MultiRoll, RollPicker, SecondQuestion],
   template: `
     @if (second().asks()) {
-      <app-second-question [second]="second()" [target]="it().target" [whyId]="whyId()" />
+      <app-second-question [second]="second()" [target]="it().target" />
       <app-multi-roll
         [fields]="fields()"
         [modifier]="it().modifier"
@@ -33,7 +33,11 @@ export interface DamageRollForm {
         [note]="second().note(it().modifier, it().target, '')"
         [(typing)]="typing"
         appLabel="Rolar dano no app"
+        [outlined]="true"
+        [typeLink]="true"
         [busy]="busy()"
+        [reason]="second().reason()"
+        [reasonId]="whyId()"
         [blocked]="second().missing()"
         [describedBy]="second().describedBy(whyId())"
         (app)="app.emit()"
@@ -83,9 +87,10 @@ export class DamageRoll {
       min: it.range.min,
       max: it.range.max,
     };
-    // The cantrip's own line carries the spell's name.
-    const spell = (it.p.parts ?? []).find((x) => x.auto)?.labelPt || it.p.actionNamePt || 'Truque';
-    const second = this.second().field(spell);
+    // The weapon's row is named as the attack line is, "<spell> com <weapon>", as the sheet reads it.
+    const line = (it.p.parts ?? []).find((x) => !x.auto && !x.choosable)?.labelPt;
+    const name = line || it.p.actionNamePt || 'Truque';
+    const second = this.second().field(cantripNames(name).spell);
     return second ? [own, second] : [own];
   });
 }

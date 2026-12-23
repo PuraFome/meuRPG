@@ -25,11 +25,11 @@ function initialStage(data: AttackSheetData): AttackStage {
   return data.opportunity || data.target ? 'roll' : 'target';
 }
 
+const NO_PARTS: PendingDamage['parts'] = [];
+
 /** The second creature of the roll that was just made. */
 export interface SecondTaken {
   readonly label: string;
-  /** A player's character: its damage waits for the master, and its dice are not told. */
-  readonly player: boolean;
   readonly pending: PendingDamage;
 }
 
@@ -54,6 +54,8 @@ export class AttackState {
   /** The roll waits for an answer: neither a result nor the damage is told. */
   readonly asking = computed(() => this.stage() === 'lucky' || this.stage() === 'inspire');
   readonly pending: WritableSignal<PendingDamage | null>;
+  /** The rows the waiting damage offers: the same list keeps the player's marks. */
+  readonly offered = computed(() => this.pending()?.parts ?? NO_PARTS);
   /** The damage rolled, once it is. */
   readonly damage = signal<PendingDamage | null>(null);
   /** "Quem mais é atingido?": the second creature of a weapon cantrip. */
@@ -67,7 +69,9 @@ export class AttackState {
       return null;
     }
     const { words, formula } = secondWords(t.pending);
-    return { label: t.label, words, formula: t.player ? '' : formula };
+    // While it waits for the master its dice are not told.
+    const waits = t.pending.status === PendingDamageStatus.ROLLED;
+    return { label: t.label, words, formula: waits ? '' : formula };
   });
   /** "O dano em Brasa espera o mestre.", while it waits. */
   readonly secondWaits = computed(() => {

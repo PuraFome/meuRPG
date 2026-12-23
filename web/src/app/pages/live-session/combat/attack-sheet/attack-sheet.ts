@@ -345,7 +345,7 @@ export class AttackSheet {
     effect(() => this.back()?.nativeElement.focus());
     // The extras that come marked are the starting choice of each damage.
     effect(() => {
-      const parts = s.pending()?.parts ?? [];
+      const parts = s.offered();
       untracked(() => s.picks.set(initialPicks(parts)));
     });
     // The answer of a request in the air has to be shown: the sheet can't be dismissed meanwhile.

@@ -1,12 +1,13 @@
 @if (!showTyping()) {
   <div class="pick">
+    <ng-container *ngTemplateOutlet="why" />
     @if (canApp()) {
       <button
         matButton="filled"
         type="button"
         class="pick__main"
         [attr.aria-describedby]="describedBy() || null"
-        [class.pick__main--quiet]="!preferApp() && canType()"
+        [class.pick__main--quiet]="outlined() || (!preferApp() && canType())"
         [class.pick__main--off]="blocked()"
         [disabled]="busy() || blocked()"
         disabledInteractive
@@ -80,11 +81,13 @@
       </div>
     }
     <div class="actions" [class.actions--row]="wide()">
+      <ng-container *ngTemplateOutlet="why" />
       <button
         matButton="filled"
         type="submit"
         class="pick__main"
         [attr.aria-describedby]="describedBy() || null"
+        [class.pick__main--quiet]="outlined() && complete() && !blocked()"
         [class.pick__main--off]="!complete() || blocked()"
         [disabled]="!complete() || busy() || blocked()"
         disabledInteractive
@@ -97,3 +100,13 @@
     </div>
   </form>
 }
+
+<ng-template #why>
+  @if (reasonId()) {
+    <p class="why" [id]="reasonId()" role="status" [class.mr-visually-hidden]="!reason()">
+      @if (reason()) {
+        <mat-icon aria-hidden="true">block</mat-icon><span>{{ reason() }}</span>
+      }
+    </p>
+  }
+</ng-template>
