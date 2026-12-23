@@ -39,7 +39,7 @@ import { ReleaseWatch } from '../../../../core/combat/release-watch';
 import { castLabel } from '../../../../core/resources/metamagic';
 import { ResourceClient } from '../../../../core/resources/resources-client';
 import { AreaList } from '../../../../shared/area-picker/area-list';
-import { AreaNotice } from '../../../../shared/area-picker/area-notice';
+import { AreaCastNote, AreaNotice } from '../../../../shared/area-picker/area-notice';
 import { AreaMap } from '../../../../shared/area-picker/area-map';
 import { AreaStep } from '../../../../shared/area-picker/area-step';
 import { WallControls } from '../../../../shared/area-picker/wall-controls';
@@ -113,6 +113,7 @@ let nextId = 0;
   selector: 'app-cast-sheet',
   imports: [
     AreaList,
+    AreaCastNote,
     AreaNotice,
     AreaMap,
     AreaStep,

@@ -23,6 +23,7 @@ import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { AreaMap } from '../../../../shared/area-picker/area-map';
 import { CastSheet, type CastSheetData } from './cast-sheet';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
+import { nextTurn } from '../../../../../test-settle';
 
 const plain = (t: string | null | undefined) =>
   (t ?? '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
@@ -58,7 +59,7 @@ const fireball = {
   higherLevel: [],
 };
 
-function preview(targets: { id: string; label: string; ally?: boolean }[]) {
+function preview(targets: { id: string; label: string; ally?: boolean; self?: boolean }[]) {
   return create(PreviewSpellAreaResponseSchema, {
     origin: { col: 6, row: 4 },
     squares: [{ col: 6, row: 4 }],
@@ -67,6 +68,7 @@ function preview(targets: { id: string; label: string; ally?: boolean }[]) {
       combatantId: t.id,
       label: t.label,
       ally: t.ally ?? false,
+      self: t.self ?? false,
       distanceFt: 5,
     })),
   });
@@ -279,6 +281,110 @@ describe('CastSheet: an area spell placed on the map', () => {
     expect(plain(el.textContent)).toContain('Onde ela explode');
     expect(button('Confirmar local')?.getAttribute('aria-disabled')).not.toBe('true');
     expect(castSpell).not.toHaveBeenCalled();
+  });
+});
+
+describe('CastSheet: an area spell around the caster', () => {
+  const around = (keepsArea: boolean) =>
+    create(SpellTargetsSchema, {
+      spellKey: 'spell:fireball',
+      placement: AreaPlacement.CASTER,
+      areaShape: SpellAreaShape.SPHERE,
+      areaSizeFt: 15,
+      keepsArea,
+    });
+
+  async function cast(keepsArea: boolean) {
+    const opened = await open({
+      targets: around(keepsArea),
+      answer: preview([{ id: 'g1', label: 'Goblin 1' }]),
+    });
+    // A sphere around the caster has nothing to place: the list opens by itself.
+    await nextTurn();
+    await opened.settle();
+    opened.button('Conjurar Bola de Fogo')!.click();
+    await opened.settle();
+    return opened;
+  }
+
+  it("sends the caster's own square when the spell keeps its area, in the preview and in the cast", async () => {
+    const { castSpell, previewSpellArea } = await cast(true);
+    expect(previewSpellArea.mock.calls[0][5]).toEqual({ origin: { col: 2, row: 4 } });
+    expect((castSpell.mock.calls[0] as unknown[])[12]).toEqual({
+      area: { origin: { col: 2, row: 4 } },
+    });
+  });
+
+  it('sends no point for a spell that keeps no area', async () => {
+    const { castSpell, previewSpellArea } = await cast(false);
+    expect(previewSpellArea.mock.calls[0][5]).toBeNull();
+    expect((castSpell.mock.calls[0] as unknown[])[12]).toEqual({ area: null });
+  });
+});
+
+describe('CastSheet: a cast that lays a zone and hits nobody', () => {
+  const inside = preview([
+    { id: 'p', label: 'Pensantus', self: true, ally: true },
+    { id: 't', label: 'Toren', ally: true },
+  ]);
+
+  const silent = (el: HTMLElement) => {
+    const text = plain(el.textContent);
+    expect(text).not.toContain('atinge você');
+    expect(text).not.toContain('está na área.');
+    expect(text).not.toContain('atinge aliados');
+    expect(text).not.toContain('é aliado');
+    expect(el.querySelector('app-area-notice')).toBeNull();
+  };
+  const note = (el: HTMLElement) => plain(el.querySelector('[role="note"] strong')?.textContent);
+
+  it('around the caster: no warning, the neutral note, the caster in the list, no cover', async () => {
+    const { el, button, settle } = await open({
+      targets: create(SpellTargetsSchema, {
+        spellKey: 'spell:fireball',
+        placement: AreaPlacement.CASTER,
+        areaShape: SpellAreaShape.SPHERE,
+        areaSizeFt: 15,
+        keepsArea: true,
+        castHitsNobody: true,
+      }),
+      answer: inside,
+    });
+    await nextTurn();
+    await settle();
+    silent(el);
+    expect(note(el)).toBe('A conjuração não atinge ninguém.');
+    const list = plain(el.querySelector('app-area-list')?.textContent);
+    expect(list).toContain('Pensantus (você)');
+    expect(list).not.toContain('cobertura');
+    expect(list).not.toContain('· a');
+    expect(button('Conjurar Bola de Fogo')).toBeDefined();
+  });
+
+  it('at a point: no warning on either step', async () => {
+    const { el, button, placeAt, settle } = await open({
+      targets: create(SpellTargetsSchema, { ...fireballTargets, castHitsNobody: true }),
+      answer: inside,
+    });
+    await placeAt(6, 4);
+    silent(el);
+    button('Confirmar local')!.click();
+    await settle();
+    silent(el);
+    expect(note(el)).toBe('A conjuração não atinge ninguém.');
+    expect(plain(el.querySelector('app-area-list')?.textContent)).toContain('a 1,5 m do ponto');
+  });
+
+  it('with nobody seen inside, asks as before and keeps the note after it', async () => {
+    const { el, button, placeAt, settle } = await open({
+      targets: create(SpellTargetsSchema, { ...fireballTargets, castHitsNobody: true }),
+    });
+    await placeAt(6, 4);
+    button('Confirmar local')!.click();
+    await settle();
+    expect(plain(el.textContent)).toContain('Ninguém que você vê está na área.');
+    expect(note(el)).toBe('A conjuração não atinge ninguém.');
+    expect(button('Conjurar mesmo assim')).toBeDefined();
   });
 });
 

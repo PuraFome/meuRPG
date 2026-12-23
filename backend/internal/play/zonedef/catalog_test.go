@@ -84,3 +84,20 @@ func TestZoneDefsNameTheMastersCalls(t *testing.T) {
 		t.Errorf("silence notes = %v, want none", Defs["spell:silence"].Notes(true))
 	}
 }
+
+func TestTheCastOfAZoneHitsNobodyUnlessItCatchesAtTheCast(t *testing.T) {
+	t.Parallel()
+	hits := []string{"spell:web", "spell:grease", "spell:entangle", "spell:wall-of-fire"}
+	for key := range Defs {
+		if keeps, none := CastOf(link.Spell{Key: key}); !keeps || none == slices.Contains(hits, key) {
+			t.Errorf("CastOf(%s) = %v, %v", key, keeps, none)
+		}
+	}
+	table := link.Spell{Key: "spell:of-the-table", AreaShape: string(grid.ShapeSphere), Zone: &link.ZoneRule{Trigger: rules.ZoneStartOfTurn}}
+	if keeps, none := CastOf(table); !keeps || !none {
+		t.Errorf("CastOf(table zone) = %v, %v; want a zone whose cast hits nobody", keeps, none)
+	}
+	if keeps, none := CastOf(link.Spell{Key: "spell:of-the-table"}); keeps || none {
+		t.Errorf("CastOf(no zone) = %v, %v; want neither", keeps, none)
+	}
+}

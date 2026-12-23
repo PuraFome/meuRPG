@@ -2,7 +2,9 @@ import { computed, signal } from '@angular/core';
 
 import {
   AreaPlacement,
+  type Combatant,
   type PreviewSpellAreaResponse,
+  type SpellTargets,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { AreaChoice } from './combat-client-types';
 import { combatErrorMessage, encounterBlocked } from './combat-errors';
@@ -40,6 +42,19 @@ export function choiceOf(pick: AreaPick | null): AreaChoice | null {
 }
 
 /**
+ * The point a spell that keeps an area around its caster sends (Spirit Guardians): the caster's own square, which only says
+ * that the cast lays the zone. `null` for any other spell, and for a caster with no square on the map.
+ */
+export function ownSquareOf(
+  targets: SpellTargets | null | undefined,
+  caster: Combatant | null | undefined,
+): Square | null {
+  return targets?.keepsArea && targets.placement === AreaPlacement.CASTER && caster?.placed
+    ? { col: caster.col, row: caster.row }
+    : null;
+}
+
+/**
  * The two steps of placing an area (PM-02a, PM-02b, PM-02d), shared by the player's cast sheet and the master's dialog.
  *
  * - Step 1 ("Onde ela explode", "Para onde?"): the browser draws the outline while the point moves, and asks nothing. Once a
@@ -49,7 +64,7 @@ export function choiceOf(pick: AreaPick | null): AreaChoice | null {
  * - Confirming opens step 2 ("Quem está na área") with that answer; "Mudar o local" goes back with the point where it was.
  *
  * Nothing is spent until the cast itself, and the server works the area out again then. A sphere centered on the caster has
- * nothing to place: `start()` goes straight to its list.
+ * nothing to place: `start()` goes straight to its list. When it keeps a zone, the caster's `own` square goes as the point.
  */
 export class AreaFlow {
   readonly step = signal<'place' | 'list'>('place');
@@ -95,14 +110,14 @@ export class AreaFlow {
   });
 
   /** The area to send with the cast: the server's effective point when the preview moved it (a wall), so the cast is what the
-   * caster saw; the direction as placed. `null` for a sphere on the caster. */
+   * caster saw; the direction as placed. `null` for a sphere on the caster, unless it sends the caster's own square. */
   readonly choice = computed<AreaChoice | null>(() => {
     const pick = this.placed();
     const origin = this.preview()?.origin;
     if (pick?.kind === 'point' && origin) {
       return { origin: { col: origin.col, row: origin.row } };
     }
-    return choiceOf(pick);
+    return this.areaOf(pick);
   });
 
   constructor(
@@ -112,10 +127,15 @@ export class AreaFlow {
       wall: WallChoice | null,
     ) => Promise<PreviewSpellAreaResponse>,
     laysWall = false,
+    private readonly own: Square | null = null,
   ) {
     if (laysWall) {
       this.wall.set(newWall(false));
     }
+  }
+
+  private areaOf(pick: AreaPick | null): AreaChoice | null {
+    return choiceOf(pick) ?? (this.own ? { origin: this.own } : null);
   }
 
   /** A sphere around the caster: nothing to place, the list at once. */
@@ -172,7 +192,7 @@ export class AreaFlow {
   private load(): Promise<PreviewSpellAreaResponse | null> {
     const seq = ++this.seq;
     this.loading.set(true);
-    const run = this.ask(choiceOf(this.placed()), this.wallAsked()).then(
+    const run = this.ask(this.areaOf(this.placed()), this.wallAsked()).then(
       (res) => {
         if (seq === this.seq) {
           this.preview.set(res);

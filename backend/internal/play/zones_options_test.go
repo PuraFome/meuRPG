@@ -31,6 +31,23 @@ func wantPlacements(t *testing.T, opts *playv1.GetTurnOptionsResponse, want map[
 	}
 }
 
+// wantZonePlacements is wantPlacements for spells that all keep their area, placed or not. On a map, the cast of the
+// ones that do not catch at the cast (all but Web, Grease and Entangle) hits nobody.
+func wantZonePlacements(t *testing.T, opts *playv1.GetTurnOptionsResponse, want map[string]wantPlacement) {
+	t.Helper()
+	wantPlacements(t, opts, want)
+	for key, w := range want {
+		st := spellTargetsOf(opts, key)
+		if !st.GetKeepsArea() {
+			t.Errorf("%s: keeps_area false, want true", key)
+		}
+		none := w.placement != playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED && key != webKey && key != greaseKey && key != entangleKey
+		if st.GetCastHitsNobody() != none {
+			t.Errorf("%s: cast_hits_nobody %v, want %v", key, st.GetCastHitsNobody(), none)
+		}
+	}
+}
+
 // zoneCaster is a caster of zone spells: the cave that has them, who casts, the class and level of an NPC with the
 // same spells, and how each spell is placed on a map.
 type zoneCaster struct {
@@ -98,7 +115,7 @@ func TestTheTurnOptionsSayHowATableZoneSpellIsPlaced(t *testing.T) {
 	t.Parallel()
 	c := tableOptionsCave(t)
 	e := c.passTo(t, c.zoneFight(t), "Pensantus")
-	wantPlacements(t, c.mustOptions(t, c.ana, e, "Pensantus"), map[string]wantPlacement{
+	wantZonePlacements(t, c.mustOptions(t, c.ana, e, "Pensantus"), map[string]wantPlacement{
 		tableWideZone: {playv1.AreaPlacement_AREA_PLACEMENT_POINT, 10, 60},
 		tableCubeAura: {playv1.AreaPlacement_AREA_PLACEMENT_CASTER, 15, 0},
 	})
@@ -129,7 +146,7 @@ func TestTheTurnOptionsPlaceNoZoneSpellWithoutAMap(t *testing.T) {
 			for key := range zc.want {
 				none[key] = wantPlacement{placement: playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED}
 			}
-			wantPlacements(t, c.mustOptions(t, c.playerOf(zc.label), e, zc.label), none)
+			wantZonePlacements(t, c.mustOptions(t, c.playerOf(zc.label), e, zc.label), none)
 		})
 	}
 }
@@ -153,7 +170,7 @@ func TestTheTurnOptionsOfAnNPCSayHowEachZoneSpellIsPlaced(t *testing.T) {
 				players:  map[string]int32{"Toren": 1, "Pensantus": 1, "Brisa": 1},
 				at:       map[string][2]int32{"Conjuradora": {5, 7}, "Toren": {3, 7}, "Brisa": {3, 8}, "Pensantus": {12, 7}},
 			})
-			wantPlacements(t, c.mustOptions(t, c.master, e, "Conjuradora"), zc.want)
+			wantZonePlacements(t, c.mustOptions(t, c.master, e, "Conjuradora"), zc.want)
 		})
 	}
 }

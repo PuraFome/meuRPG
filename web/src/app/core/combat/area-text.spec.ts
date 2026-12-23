@@ -121,6 +121,19 @@ describe('what the area picker says', () => {
     expect(thunder[0].mark).toBeNull();
   });
 
+  it('writes no cover for a cast that hits nobody, and keeps the distance', () => {
+    const [row] = areaRows(
+      [target({ cover: CoverDegree.HALF, coverSource: CoverSource.MAP })],
+      true,
+      'Sabedoria',
+      AreaPlacement.POINT,
+      true,
+    );
+    expect(row.cover).toBe('');
+    expect(row.mark).toBeNull();
+    expect(plain(row.distance)).toBe('a 3,0 m do ponto');
+  });
+
   it("counts the master's hidden ones, and only what a player sees for a player", () => {
     expect(plain(countText([target({}), target({ hidden: true })]))).toBe(
       '2 criaturas · 1 escondida',

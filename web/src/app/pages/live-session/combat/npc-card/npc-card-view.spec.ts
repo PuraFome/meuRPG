@@ -58,6 +58,17 @@ describe('npc card view', () => {
     expect(areaSpellsOf(null, false)).toEqual([]);
   });
 
+  it('lists a spell whose area stays around the NPC too', () => {
+    const o = options({
+      options: {
+        attacks: [],
+        spells: [{ enabled: true, spell: { key: 'sg', namePt: 'Guardiões', name: 'Guardians' } }],
+      },
+      spellTargets: [{ spellKey: 'sg', placement: AreaPlacement.CASTER, keepsArea: true }],
+    });
+    expect(areaSpellsOf(o, false)).toEqual([{ key: 'sg', name: 'Guardiões' }]);
+  });
+
   it('lists the area spell an NPC has only as an innate grant by its reference, apart from the class option of the same spell', () => {
     const grant = { sourceKey: 'trait:inato', sourceNamePt: 'Dom inato' };
     const o = options({

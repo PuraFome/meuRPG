@@ -245,6 +245,13 @@ func OfSpell(sp link.Spell) (Def, bool) {
 	return ofRule(sp), true
 }
 
+// CastOf says, of the zone a spell keeps, whether it keeps one at all and whether its cast hits nobody: a zone that
+// neither keeps the cast's hits (Web) nor catches who is inside at the cast (Grease, Entangle, Wall of Fire).
+func CastOf(sp link.Spell) (keeps, hitsNobody bool) {
+	d, ok := OfSpell(sp)
+	return ok, ok && !d.KeepsCastHits && !d.OnCast
+}
+
 // ofRule is the definition of a table spell's zone: the spell's area, saving throw and damage, and the
 // trigger and the following the master chose.
 func ofRule(sp link.Spell) Def {

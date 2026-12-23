@@ -24,6 +24,7 @@ import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { AreaMap } from '../../../../shared/area-picker/area-map';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { MasterAreaCast, type MasterAreaCastData } from './master-area-cast';
+import { nextTurn } from '../../../../../test-settle';
 
 const plain = (t: string | null | undefined) =>
   (t ?? '')
@@ -50,7 +51,13 @@ const pen = combatant({
 const ogro = combatant({ id: 'og', label: 'Ogro', col: 6, row: 4 });
 const live = reactionWindow({ id: 'w1', kind: ReactionKind.READIED, reactorId: 'pen' } as never);
 
-async function open(over: { refuse?: boolean; castRefusal?: unknown } = {}) {
+async function open(
+  over: {
+    refuse?: boolean;
+    castRefusal?: unknown;
+    targets?: MasterAreaCastData['targets'];
+  } = {},
+) {
   TestBed.resetTestingModule();
   const castSpell = over.castRefusal
     ? vi.fn().mockRejectedValue(over.castRefusal)
@@ -81,12 +88,14 @@ async function open(over: { refuse?: boolean; castRefusal?: unknown } = {}) {
     level: 3,
     slot: null,
     economy: ActionEconomy.REACTION,
-    targets: create(SpellTargetsSchema, {
-      placement: AreaPlacement.POINT,
-      areaShape: SpellAreaShape.SPHERE,
-      areaSizeFt: 20,
-      rangeFt: 150,
-    }),
+    targets:
+      over.targets ??
+      create(SpellTargetsSchema, {
+        placement: AreaPlacement.POINT,
+        areaShape: SpellAreaShape.SPHERE,
+        areaSizeFt: 20,
+        rangeFt: 150,
+      }),
     map: {
       image: { url: 'c.png', width: 1200, height: 800 },
       mapName: 'Cripta',
@@ -318,5 +327,22 @@ describe('MasterAreaCast: the master releases a readied spell for the player (#8
       'A reação de Pensantus já foi usada: ela volta no começo da vez de Pensantus.',
     );
     expect(plain(el.querySelector('[role=alert]')?.textContent)).not.toMatch(/\b(você|sua)\b/i);
+  });
+
+  it("releases a held area around the character with the character's own square", async () => {
+    const { button, settle, castSpell, previewSpellArea } = await open({
+      targets: create(SpellTargetsSchema, {
+        placement: AreaPlacement.CASTER,
+        areaShape: SpellAreaShape.SPHERE,
+        areaSizeFt: 15,
+        keepsArea: true,
+      }),
+    });
+    await nextTurn();
+    await settle();
+    expect(previewSpellArea.mock.calls[0][5]).toEqual({ origin: { col: 2, row: 4 } });
+    button('Conjurar Bola de Fogo')!.click();
+    await settle();
+    expect(castSpell.mock.calls[0][12]).toMatchObject({ area: { origin: { col: 2, row: 4 } } });
   });
 });

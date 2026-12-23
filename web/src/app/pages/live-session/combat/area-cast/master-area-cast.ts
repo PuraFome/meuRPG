@@ -28,7 +28,7 @@ import {
   type SpellDetails,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { TableRulesClient } from '../../../../core/campaigns/table-rules';
-import { AreaFlow } from '../../../../core/combat/area-flow';
+import { AreaFlow, ownSquareOf } from '../../../../core/combat/area-flow';
 import {
   areaRows,
   confirmLabel,
@@ -55,7 +55,7 @@ import { ActionKey } from '../../../../core/connect/idempotency';
 import type { AreaShape } from '../../../../core/combat/spell-area';
 import { type WallChoice, WALL_NEXT, laysWall } from '../../../../core/combat/spell-wall';
 import { AreaList } from '../../../../shared/area-picker/area-list';
-import { AreaNotice } from '../../../../shared/area-picker/area-notice';
+import { AreaCastNote, AreaNotice } from '../../../../shared/area-picker/area-notice';
 import { AreaMap } from '../../../../shared/area-picker/area-map';
 import { AreaStep } from '../../../../shared/area-picker/area-step';
 import { WallControls } from '../../../../shared/area-picker/wall-controls';
@@ -111,6 +111,7 @@ export interface MasterAreaCastData {
 @Component({
   selector: 'app-master-area-cast',
   imports: [
+    AreaCastNote,
     AreaList,
     AreaNotice,
     AreaMap,
@@ -178,6 +179,7 @@ export class MasterAreaCast {
     this.placement,
     (area, wall) => this.preview(area, wall),
     laysWall(this.data.spellKey),
+    ownSquareOf(this.data.targets, this.data.caster),
   );
   /** The spell lays a wall (Muralha de Fogo): "Onde fica", with its shape, length and burning side. */
   protected readonly lays = !!this.flow.wall();
@@ -262,14 +264,24 @@ export class MasterAreaCast {
     }
     return parts.join(' · ');
   });
+  /** The cast lays a zone and hits nobody: a neutral note, and no warning or cover. */
+  protected readonly hitsNobody = this.data.targets.castHitsNobody;
   protected readonly rows = computed(() => {
     const p = this.flow.preview();
-    return p ? areaRows(p.targets, p.coverCounts, saveAbility(this.details()), this.placement) : [];
+    return p
+      ? areaRows(
+          p.targets,
+          p.coverCounts,
+          saveAbility(this.details()),
+          this.placement,
+          this.hitsNobody,
+        )
+      : [];
   });
   protected readonly count = computed(() => countText(this.flow.preview()?.targets ?? []));
   protected readonly warning = computed(() => {
     const p = this.flow.preview();
-    return p ? masterAllyWarning(p.targets, this.data.caster.label) : null;
+    return p && !this.hitsNobody ? masterAllyWarning(p.targets, this.data.caster.label) : null;
   });
   protected readonly hidden = computed(
     () =>

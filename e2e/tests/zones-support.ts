@@ -33,7 +33,7 @@ export interface ZoneTable {
 }
 
 /** A level 5 druid for the NPCs that cast Raio Lunar (Wisdom 16: the same build the creature specs use for a druid). */
-const druid = (name: string): CharacterBuild => ({
+export const druid = (name: string): CharacterBuild => ({
   name,
   raceKey: 'race:human',
   race: 'Humano',

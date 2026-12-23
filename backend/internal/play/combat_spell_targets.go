@@ -87,8 +87,9 @@ func (sc *spellTargetScene) targetsOf(e spellTargetEntry, sp link.Spell) *playv1
 	if !sc.theatre { // on a map, a spell that keeps its area is offered as the cast that lays it
 		sp = zonedef.Laid(sp, e.level)
 	}
+	keeps, none := zonedef.CastOf(sp) // on a map or without one
 	st := &playv1.SpellTargets{
-		SpellKey: e.key, Targets: spellTargetList(sc.terrain, sc.cs, sc.who, sc.v, sp, sc.theatre),
+		SpellKey: e.key, KeepsArea: keeps, CastHitsNobody: none && !sc.theatre, Targets: spellTargetList(sc.terrain, sc.cs, sc.who, sc.v, sp, sc.theatre),
 		Placement: placementFor(sp, sc.theatre), AreaShape: areaShapeProto(sp, sc.theatre), AreaSizeFt: areaSizeFor(sp, sc.theatre),
 		AreaWidthFt: areaWidthFor(sp, sc.theatre), RangeFt: placedRangeFor(sp, sc.theatre),
 		MaxTargets: clamp32(sp.MaxTargetsAt(e.level), 0, maxCombatants), ExtraTargetPerLevel: sp.ExtraTargetPerLevel || sp.Key == magicMissile,

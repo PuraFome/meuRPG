@@ -3,7 +3,7 @@ import { computed } from '@angular/core';
 import { AreaPlacement, type Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { ActionEconomy, SpellAreaShape } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { damageDice, saveAbility } from '../../../../core/combat/cast-flow';
-import { AreaFlow } from '../../../../core/combat/area-flow';
+import { AreaFlow, ownSquareOf } from '../../../../core/combat/area-flow';
 import {
   allyWarning,
   areaRows,
@@ -78,16 +78,28 @@ export class CastArea {
   private readonly casterLabel = computed(
     () => this.combatants().find((c) => c.id === this.s.data.casterId)?.label ?? '',
   );
+  /** The cast lays a zone and hits nobody (Spirit Guardians): a neutral note, and no warning or cover. */
+  readonly hitsNobody: boolean;
+  /** The note is drawn at step 2 alone. */
+  readonly noted = computed(() => this.hitsNobody && this.flow?.step() === 'list');
   readonly rows = computed(() => {
     const p = this.flow?.preview();
     return p
-      ? areaRows(p.targets, p.coverCounts, saveAbility(this.s.details()), this.placement)
+      ? areaRows(
+          p.targets,
+          p.coverCounts,
+          saveAbility(this.s.details()),
+          this.placement,
+          this.hitsNobody,
+        )
       : [];
   });
   readonly count = computed(() => countText(this.flow?.preview()?.targets ?? []));
   readonly warning = computed(() => {
     const p = this.flow?.preview();
-    return p ? allyWarning(p.targets, this.s.data.name, this.casterLabel()) : null;
+    return p && !this.hitsNobody
+      ? allyWarning(p.targets, this.s.data.name, this.casterLabel())
+      : null;
   });
   /** "Ninguém que você vê está na área." (on the map) or "Ninguém está marcado." (the list), with what it spends. */
   readonly nobodyLine = computed(() =>
@@ -102,7 +114,9 @@ export class CastArea {
   readonly dice = computed(() =>
     damageDice(this.s.details(), this.s.data.level > 0 ? this.s.slotLevel() : 0),
   );
-  readonly coverNote = computed(() => coverNoteOf(this.flow?.preview(), this.s.data.name));
+  readonly coverNote = computed(() =>
+    this.hitsNobody ? '' : coverNoteOf(this.flow?.preview(), this.s.data.name),
+  );
   /** The area waits for the caster's "Conjurar mesmo assim" (nobody in it) before the cast can be sent. */
   readonly asks = computed(() => !!this.flow && this.flow.nobody() && !this.flow.nobodyAccepted());
 
@@ -111,6 +125,7 @@ export class CastArea {
     api: CombatClient,
   ) {
     const { data } = s;
+    this.hitsNobody = !!data.targets?.castHitsNobody;
     this.placement = data.map && data.targets ? data.targets.placement : AreaPlacement.UNSPECIFIED;
     this.flow =
       this.placement === AreaPlacement.UNSPECIFIED
@@ -129,6 +144,10 @@ export class CastArea {
                 ...(wall ? [wall] : []),
               ),
             laysWall(data.spellKey),
+            ownSquareOf(
+              data.targets,
+              this.combatants().find((c) => c.id === data.casterId),
+            ),
           );
     this.shape = {
       shape: data.targets?.areaShape ?? SpellAreaShape.UNSPECIFIED,

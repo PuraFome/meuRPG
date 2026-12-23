@@ -62,7 +62,9 @@
           [nobody]="nobody()"
           [npcs]="npcs()"
           [creatures]="creatures()"
+          [countOnly]="hitsNobody"
         />
+        <app-area-cast-note [shown]="hitsNobody" />
         @if (hidden().length > 0) {
           <app-hidden-switch
             class="switch"

@@ -920,6 +920,9 @@ func TestTheTurnOptionsSayHowEachAreaSpellIsPlaced(t *testing.T) {
 		lightningBolt: {playv1.AreaPlacement_AREA_PLACEMENT_DIRECTION, 100, 0},
 		sleepSpell:    {playv1.AreaPlacement_AREA_PLACEMENT_POINT, 20, 90},
 	})
+	if st := spellTargetsOf(opts, fireball); st.GetKeepsArea() || st.GetCastHitsNobody() {
+		t.Errorf("Fireball: keeps_area %v, cast_hits_nobody %v, want both false", st.GetKeepsArea(), st.GetCastHitsNobody())
+	}
 	if st := spellTargetsOf(opts, lightningBolt); st.GetAreaWidthFt() != 5 {
 		t.Errorf("Lightning Bolt's width = %d ft, want 5", st.GetAreaWidthFt())
 	}
@@ -928,7 +931,7 @@ func TestTheTurnOptionsSayHowEachAreaSpellIsPlaced(t *testing.T) {
 			t.Parallel()
 			c := zc.cave(t)
 			e := c.passTo(t, c.zoneFight(t), zc.label)
-			wantPlacements(t, c.mustOptions(t, c.playerOf(zc.label), e, zc.label), zc.want)
+			wantZonePlacements(t, c.mustOptions(t, c.playerOf(zc.label), e, zc.label), zc.want)
 		})
 	}
 }

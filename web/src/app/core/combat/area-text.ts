@@ -203,9 +203,13 @@ export function areaRows(
   coverCounts: boolean,
   ability: string,
   placement: AreaPlacement,
+  /** A cast that lays a zone and hits nobody (`cast_hits_nobody`): no save is made now, so no cover is said. */
+  hitsNobody = false,
 ): AreaRow[] {
   return targets.map((t) => {
-    const c = coverOf(t.cover, t.coverSource, coverCounts, ability);
+    const c = hitsNobody
+      ? { text: '', mark: null }
+      : coverOf(t.cover, t.coverSource, coverCounts, ability);
     const from = placement === AreaPlacement.POINT ? 'do ponto' : 'de você';
     return {
       id: t.combatantId,

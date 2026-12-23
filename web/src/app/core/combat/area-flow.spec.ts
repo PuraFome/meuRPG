@@ -7,9 +7,11 @@ import {
   EncounterBlockedReason,
   EncounterBlockedSchema,
   PreviewSpellAreaResponseSchema,
+  SpellTargetsSchema,
 } from '../../../gen/meurpg/play/v1/combat_pb';
-import { AreaFlow, samePick } from './area-flow';
+import { AreaFlow, ownSquareOf, samePick } from './area-flow';
 import type { AreaChoice } from './combat-client-types';
+import { combatant } from './combat-testing';
 import { nextTurn } from '../../../test-settle';
 
 const answer = (
@@ -117,6 +119,32 @@ describe('AreaFlow', () => {
     await flow.start();
     expect(asked).toEqual([null]);
     expect(flow.step()).toBe('list');
+  });
+
+  it('sends the own square as the point of an area kept around its caster, to the preview and the cast', async () => {
+    const asked: (AreaChoice | null)[] = [];
+    const flow = new AreaFlow(
+      AreaPlacement.CASTER,
+      (area) => {
+        asked.push(area);
+        return Promise.resolve(answer());
+      },
+      false,
+      { col: 2, row: 4 },
+    );
+    await flow.start();
+    expect(asked).toEqual([{ origin: { col: 2, row: 4 } }]);
+    expect(flow.choice()).toEqual({ origin: { col: 2, row: 4 } });
+  });
+
+  it('has an own square only for a spell that keeps an area around a caster who has a square', () => {
+    const keeps = create(SpellTargetsSchema, { placement: AreaPlacement.CASTER, keepsArea: true });
+    const caster = combatant({ id: 'p', label: 'Toren', col: 2, row: 4 });
+    expect(ownSquareOf(keeps, caster)).toEqual({ col: 2, row: 4 });
+    expect(ownSquareOf({ ...keeps, keepsArea: false }, caster)).toBeNull();
+    expect(ownSquareOf({ ...keeps, placement: AreaPlacement.POINT }, caster)).toBeNull();
+    expect(ownSquareOf(keeps, { ...caster, placed: false })).toBeNull();
+    expect(ownSquareOf(keeps, undefined)).toBeNull();
   });
 
   it('tells a second tap on the same place from a new one', () => {

@@ -148,6 +148,7 @@
             [count]="ar.count()"
             [nobody]="ar.asks() ? ar.nobodyLine() : null"
             [note]="ar.coverNote()"
+            [countOnly]="ar.hitsNobody"
             [npcs]="ch.npcs()"
             [creatures]="ch.creatures()"
           />
@@ -167,6 +168,7 @@
             <app-area-notice [notice]="areaNotice" />
           }
         </div>
+        <app-area-cast-note [shown]="ar.noted()" />
         @if (f.error()) {
           <div class="mr-notice mr-notice--danger" role="alert">
             <mat-icon aria-hidden="true">error</mat-icon>

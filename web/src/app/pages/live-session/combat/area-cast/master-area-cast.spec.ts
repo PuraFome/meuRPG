@@ -36,6 +36,12 @@ async function open(
   grantedBy = '',
   slotless = false,
   send?: ReturnType<typeof vi.fn>,
+  targets = create(SpellTargetsSchema, {
+    placement: AreaPlacement.POINT,
+    areaShape: SpellAreaShape.SPHERE,
+    areaSizeFt: 20,
+    rangeFt: 150,
+  }),
 ) {
   TestBed.resetTestingModule();
   const castSpell =
@@ -63,12 +69,7 @@ async function open(
     level: slotless ? 4 : 3,
     slot: slotless ? null : { level: 3, pact: false },
     economy: ActionEconomy.ACTION,
-    targets: create(SpellTargetsSchema, {
-      placement: AreaPlacement.POINT,
-      areaShape: SpellAreaShape.SPHERE,
-      areaSizeFt: 20,
-      rangeFt: 150,
-    }),
+    targets,
     map: {
       image: { url: 'cave.png', width: 1200, height: 800 },
       mapName: 'A caverna',
@@ -109,11 +110,17 @@ async function open(
       plain(b.textContent).includes(label),
     )!;
   const regions = new Set(el.querySelectorAll('.mr-live[role="status"]'));
-  const map = fixture.debugElement.query(By.directive(AreaMap)).componentInstance as AreaMap;
-  map.place.emit({ kind: 'point', square: { col: 6, row: 4 } });
-  await settle();
-  button('Confirmar local').click();
-  await settle();
+  // A sphere around the caster has nothing to place: the list is already open.
+  if (targets.placement !== AreaPlacement.CASTER) {
+    const map = fixture.debugElement.query(By.directive(AreaMap)).componentInstance as AreaMap;
+    map.place.emit({ kind: 'point', square: { col: 6, row: 4 } });
+    await settle();
+    button('Confirmar local').click();
+    await settle();
+  } else {
+    await nextTurn();
+    await settle();
+  }
   return { el, button, settle, castSpell, previewSpellArea, close, regions };
 }
 
@@ -142,6 +149,25 @@ describe("MasterAreaCast: the master casts an NPC's area spell", () => {
       revealHidden: true,
     });
     expect(close).toHaveBeenCalledWith(true);
+  });
+
+  it('for a cast that lays a zone and hits nobody: no ally warning, the neutral note', async () => {
+    const silent = create(SpellTargetsSchema, {
+      placement: AreaPlacement.POINT,
+      areaShape: SpellAreaShape.SPHERE,
+      areaSizeFt: 20,
+      rangeFt: 150,
+      castHitsNobody: true,
+    });
+    const { el } = await open(HiddenAreaHitRule.REVEAL, true, '', false, undefined, silent);
+    const text = plain(el.textContent);
+    expect(text).not.toContain('é aliado');
+    expect(text).not.toContain('atinge todos');
+    expect(text).not.toContain('cobertura');
+    expect(el.querySelector('app-area-notice')).toBeNull();
+    expect(plain(el.querySelector('[role="note"] strong')?.textContent)).toBe(
+      'A conjuração não atinge ninguém.',
+    );
   });
 
   it('starts the switch off for "Manter escondidas", and sends what the master turned it to', async () => {
@@ -193,6 +219,27 @@ describe("MasterAreaCast: the master casts an NPC's area spell", () => {
     button('Conjurar Bola de Fogo').click();
     await settle();
     expect(castSpell.mock.calls[0][4]).toBeNull();
+  });
+
+  it("sends the NPC's own square for a spell that keeps an area around it", async () => {
+    const around = create(SpellTargetsSchema, {
+      placement: AreaPlacement.CASTER,
+      areaShape: SpellAreaShape.SPHERE,
+      areaSizeFt: 15,
+      keepsArea: true,
+    });
+    const { button, settle, castSpell, previewSpellArea } = await open(
+      HiddenAreaHitRule.REVEAL,
+      false,
+      '',
+      false,
+      undefined,
+      around,
+    );
+    expect(previewSpellArea.mock.calls[0][5]).toEqual({ origin: { col: 8, row: 1 } });
+    button('Conjurar Bola de Fogo').click();
+    await settle();
+    expect(castSpell.mock.calls[0][12]).toMatchObject({ area: { origin: { col: 8, row: 1 } } });
   });
 
   it('the warning: "Cancelar" casts nothing and keeps the list, a yes sends the same cast with the listed rules', async () => {
