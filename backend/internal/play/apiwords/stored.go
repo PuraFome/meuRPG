@@ -65,3 +65,19 @@ func ContestStatus(s string) playv1.ContestStatus {
 	}
 	return playv1.ContestStatus_CONTEST_STATUS_UNSPECIFIED
 }
+
+// StateLabelPT is a state's name on the screen: "Em fúria", "Esquivando", "Marcado" and "Ataque descuidado" are screen
+// labels, not entries of names_pt.json.
+func StateLabelPT(kind string) string {
+	switch kind {
+	case StateRage:
+		return "Em fúria"
+	case StateDodging:
+		return "Esquivando"
+	case StateMark:
+		return "Marcado"
+	case StateReckless:
+		return "Ataque descuidado"
+	}
+	return ""
+}
