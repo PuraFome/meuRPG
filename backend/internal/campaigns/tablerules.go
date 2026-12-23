@@ -113,6 +113,22 @@ func (s *Service) CampaignName(ctx context.Context, tx pgx.Tx, campaignID string
 	return c.Name, nil
 }
 
+// PlayerIDs are the user IDs of the campaign's active players, read in tx (nil: the pool). Package play asks who of them
+// may read what a combat leaves behind.
+func (s *Service) PlayerIDs(ctx context.Context, tx pgx.Tx, campaignID string) ([]string, error) {
+	members, err := s.queriesIn(tx).ListMembers(ctx, campaignID)
+	if err != nil {
+		return nil, fmt.Errorf("list the members: %w", err)
+	}
+	var out []string
+	for _, m := range members {
+		if m.Role == string(authz.RolePlayer) {
+			out = append(out, m.UserID)
+		}
+	}
+	return out, nil
+}
+
 // CombatWithoutMap says whether "Iniciar combate" starts without a map by
 // default (RN-24, RN-25): the table's rule "combate com mapa". Package play asks
 // it, in the transaction that starts the combat (tx; nil: the pool), when the

@@ -141,6 +141,9 @@ func (s *Service) endCharacterEffectsOfCast(ctx context.Context, c *combatTx, ca
 	if err := s.afterCharacterEffectsGone(ctx, c, characterEffects(gone), ""); err != nil {
 		return err
 	}
+	if err := s.hintKeptCast(ctx, c, "", characterEffects(gone)); err != nil {
+		return err
+	}
 	// The cast ended while a fight ran: what it left in the combat goes too.
 	inFight, err := c.q.ListCombatEffectsOfGroup(ctx, &castID)
 	if err != nil {

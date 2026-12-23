@@ -271,6 +271,7 @@ type combatTx struct {
 	// that began failed a casting, carried a concentration, ended one): castsUnchanged,
 	// castsMasterOnly or castsPublic. write tells the streams after the commit.
 	castsChanged int
+	castsReaders []string // the players told, with the master, of the casts a combat left that changed; nil: none did
 	// reactionNotes are the reaction windows the change opened or closed, told
 	// after the commit to their reactor and the master; replay is set while a held
 	// action is replayed (combat_reaction_hold.go); lastAnswered is the reaction the
@@ -475,9 +476,7 @@ func stillOpenOr(ctx context.Context, q *playdb.Queries, campaignID, wantID stri
 // change wrote an event, so the session's number moves whatever else it tells.
 func (s *Service) tellChange(h *hints, campaignID string, c *combatTx) {
 	h.touch()
-	if c.castsChanged != castsUnchanged {
-		h.tell(campaignID, castsChangedEvent(c.castsChanged == castsMasterOnly))
-	}
+	tellCasts(h, campaignID, c.castsChanged, c.castsReaders)
 	// A turn that started ended some familiar's sight (MR-036): the player's vitals
 	// and the fog's view change.
 	for _, v := range c.told {

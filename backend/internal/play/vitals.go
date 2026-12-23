@@ -242,7 +242,11 @@ func (s *Service) tellAdjusted(h *hints, campaignID string, run adjustRun) {
 		s.tellVisionAfter(h, campaignID, run.visionMap)
 	}
 	if run.check.castID != "" && run.castsEnded {
-		h.tell(campaignID, castsChangedEvent(run.check.secret))
+		if run.check.readers != nil { // one a combat left
+			tellCasts(h, campaignID, castsMasterOnly, run.check.readers)
+		} else {
+			h.tell(campaignID, castsChangedEvent(run.check.secret))
+		}
 	}
 }
 

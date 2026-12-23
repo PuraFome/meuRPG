@@ -148,11 +148,50 @@ func revivifyChangedEvent(casterUserID string) live.Event {
 // players, and the vitals the write changed, each to the master and the character's player.
 func tellEffects(h *hints, campaignID string, vitals []*playv1.CharacterVitals) {
 	h.tell(campaignID, castsChangedEvent(false))
+	tellVitalsHints(h, campaignID, vitals)
+}
+
+func tellVitalsHints(h *hints, campaignID string, vitals []*playv1.CharacterVitals) {
 	for _, v := range vitals {
 		if v != nil {
 			h.tell(campaignID, vitalsHint(v))
 		}
 	}
+}
+
+// keptCastOf is the cast of the effect when the write ended one a combat left, "" otherwise.
+func keptCastOf(c *combatTx, row playdb.CharacterEffect) string {
+	if c.castsReaders == nil {
+		return ""
+	}
+	return row.GroupID
+}
+
+// tellEndedEffects is tellEffects for the master ending an effect or a casting: when it ended a cast a combat left, only
+// the master and its readers hear that the casts changed.
+func tellEndedEffects(h *hints, campaignID string, c *combatTx) {
+	if c.castsReaders == nil {
+		tellEffects(h, campaignID, c.told)
+		return
+	}
+	tellCasts(h, campaignID, castsMasterOnly, c.castsReaders)
+	tellVitalsHints(h, campaignID, c.told)
+}
+
+// tellEndedEffectsAgain is tellEffectsAgain for a retry of that write.
+func (s *Service) tellEndedEffectsAgain(ctx context.Context, q *playdb.Queries, h *hints, campaignID, keptCast string) error {
+	if keptCast == "" {
+		s.tellEffectsAgain(h, campaignID)
+		return nil
+	}
+	row, err := q.GetSpellCast(ctx, playdb.GetSpellCastParams{ID: keptCast, CampaignID: campaignID})
+	if err != nil {
+		return fmt.Errorf("find the cast the write ended: %w", err)
+	}
+	h.replay()
+	tellCasts(h, campaignID, castsMasterOnly, row.ReadBy)
+	s.tellAllVitalsAfter(h, campaignID)
+	return nil
 }
 
 // tellEffectsAgain fills h for a retry of such a write whose key was found stored, with what the first call would have told: the casts
@@ -166,6 +205,11 @@ func (s *Service) tellEffectsAgain(h *hints, campaignID string, characterIDs ...
 		s.tellVitalsAfter(h, campaignID, characterIDs...)
 		return
 	}
+	s.tellAllVitalsAfter(h, campaignID)
+}
+
+// tellAllVitalsAfter collects every character's vitals as they stand once the transaction committed.
+func (s *Service) tellAllVitalsAfter(h *hints, campaignID string) {
 	h.after(func(ctx context.Context, say sayFn) {
 		if all, err := s.vitals.ListVitals(ctx, campaignID); err == nil {
 			for _, v := range all {

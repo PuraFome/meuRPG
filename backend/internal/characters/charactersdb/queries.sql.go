@@ -3562,7 +3562,7 @@ func (q *Queries) ListPartyVision(ctx context.Context, campaignID string) ([]Lis
 }
 
 const listSessionCharacters = `-- name: ListSessionCharacters :many
-SELECT id, kind, name, player_user_id, reserved FROM characters
+SELECT id, kind, name, player_user_id, reserved, COALESCE(sheet->'basic'->>'combat_only', 'false') = 'true' AS combat_only FROM characters
 WHERE campaign_id = $1::UUID
   AND id = ANY($2::UUID[])
 ORDER BY id
@@ -3579,12 +3579,13 @@ type ListSessionCharactersRow struct {
 	Name         string
 	PlayerUserID *string
 	Reserved     bool
+	CombatOnly   bool
 }
 
 // Those of the given characters of the campaign, whatever their status: the
 // session summary names a character that died or left during the session
 // (package play). reserved says the master gave the character back to the reserve
-// since: a player's reads leave it out (RN-10).
+// since: a player's reads leave it out (RN-10). combat_only marks the NPC the app keeps for a creature's monsters (RN-29).
 func (q *Queries) ListSessionCharacters(ctx context.Context, arg ListSessionCharactersParams) ([]ListSessionCharactersRow, error) {
 	rows, err := q.db.Query(ctx, listSessionCharacters, arg.CampaignID, arg.Ids)
 	if err != nil {
@@ -3600,6 +3601,7 @@ func (q *Queries) ListSessionCharacters(ctx context.Context, arg ListSessionChar
 			&i.Name,
 			&i.PlayerUserID,
 			&i.Reserved,
+			&i.CombatOnly,
 		); err != nil {
 			return nil, err
 		}

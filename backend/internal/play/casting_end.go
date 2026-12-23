@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/uid"
+	"github.com/PuraFome/meuRPG/backend/internal/play/lingering"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
@@ -39,6 +40,11 @@ func (s *Service) closeCast(ctx context.Context, c *combatTx, r playdb.SpellCast
 	row, err := c.q.EndSpellCast(ctx, playdb.EndSpellCastParams{ID: r.ID, Status: status, EndReason: &reason, EndedAt: &c.now})
 	if err != nil {
 		return r, nil, nil, fmt.Errorf("end the cast: %w", err)
+	}
+	if was.ReadBy != nil { // whoever closes it, only its readers hear
+		if err := s.keptCastTold(ctx, c, was); err != nil {
+			return r, nil, nil, err
+		}
 	}
 	// What the cast left on the characters out of a combat goes with it.
 	if err := s.endCharacterEffectsOfCast(ctx, c, r.ID); err != nil {
@@ -148,6 +154,9 @@ func (s *Service) castRowFor(ctx context.Context, c *combatTx, m authz.Membershi
 	}
 	caster := chars[0]
 	if !master && (!caster.Player || caster.PlayerUserID != m.UserID) {
+		if !lingering.MayRead(row.ReadBy, m.UserID) {
+			return row, caster, errCastNotFound()
+		}
 		return row, caster, connect.NewError(connect.CodePermissionDenied, errors.New("only the character's player or the master may do this"))
 	}
 	return row, caster, nil

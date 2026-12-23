@@ -477,6 +477,8 @@ type CampaignDirectory interface {
 	ActiveCampaigns(ctx context.Context, userID string) ([]*campaignsv1.Campaign, error)
 	// CampaignName returns the campaign's name, read in tx (nil: the pool).
 	CampaignName(ctx context.Context, tx pgx.Tx, campaignID string) (string, error)
+	// PlayerIDs are the user IDs of the campaign's active players, read in tx.
+	PlayerIDs(ctx context.Context, tx pgx.Tx, campaignID string) ([]string, error)
 }
 
 // The live stream's timing (docs/operations/README.md). Tests shorten them through

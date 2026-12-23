@@ -40,6 +40,7 @@ var replayRestoredBy = map[string]string{
 	"pushed":        "append only during a replay (settleReplay adds to it after the guard is kept): the restored header hides what it added",
 	"tellIDs":       "append only during a replay (tellActorVitals sorts it in place, but only after the guard is kept)",
 	"answered":      "append only during a replay: the restored header hides what it added",
+	"castsReaders":  "castToldOf assigns a new slice (lingering.Union) and nothing writes into the old one: the copy puts the old one back",
 	"session":       "a struct value: a replay never writes through its pointers or into its slices",
 	"enc":           "a struct value: a replay assigns a whole new Encounter and never writes through its pointers or into SunlightSquares",
 	"now":           "a time.Time value: nothing writes through its location",

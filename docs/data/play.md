@@ -310,7 +310,7 @@ A player out of a scene open to only some players reads no row of it: the stage 
 ## `spell_casts`
 
 One casting outside a combat, from start to end (MR-048, RN-32); the rows of a session are also its log of casts.
-Ids, spell keys and numbers, no personal data; cascades with the campaign, the session and the caster.
+Ids, spell keys and numbers; the only account ids are in `read_by`. It cascades with the campaign, the session and the caster.
 
 - `status` is `casting` (the spell takes time and the time has not passed: no slot spent, the caster concentrates on the casting), `active` (it took effect and lasts), `ended` or `failed` (no slot spent).
   `end_reason` is `instant`, `dismissed`, `concentration`, `rest`, `interrupted` or `caster_gone`.
@@ -325,7 +325,11 @@ Ids, spell keys and numbers, no personal data; cascades with the campaign, the s
   The app never counts a duration: the master, the caster's concentration or a rest ends the spell.
 - `targets` is JSON with, per target, the character, the effect (`narrated`, `heal`, `temporary_hit_points`, `max_hit_points`, `armor_class`), the amounts and the HP before and after.
   `roll_faces` are the faces a healing spell rolled and `creature_ids` the creatures a summon made.
-- `secret` is set when an NPC that is not on stage cast it.
+- `secret` is set when an NPC that is not on stage cast it, or when the combat that left the cast had the caster hidden.
+- `read_by` is `NULL` for a cast made outside a combat (the usual rule), and stays so while a combat carries it.
+  For a cast a combat left (a concentration that outlives it) it lists the accounts of the players who could read the caster there as it ended, plus the caster's player: no other player reads it, and an empty list leaves it to the master.
+  Erasing an account takes its id out of it (trigger `users_scrub_spell_casts`, migration 00379).
+  Such a row is never `casting`, and its id is the combat cast's, or a new one when the combat names none or another row has it.
 - `carried_encounter_id` is the combat that carries the caster's concentration while a long cast goes on in it (`SET NULL`).
 - Two partial unique indexes make the rules a fact of the table: one `casting` row per caster and one concentrating live row per caster.
 

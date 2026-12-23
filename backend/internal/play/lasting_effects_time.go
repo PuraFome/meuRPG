@@ -24,6 +24,8 @@ const maxGameTimeStep = 24 * 3600
 type gameTimeEvent struct {
 	Seconds int32 `json:"seconds"`
 	Ended   int32 `json:"ended"`
+	// KeptCast is the cast a combat left that the write ended: a retry tells its readers alone.
+	KeptCast string `json:"keptCast,omitempty"`
 }
 
 // AdvanceGameTime implements playv1connect.LastingEffectServiceHandler.

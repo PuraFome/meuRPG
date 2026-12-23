@@ -393,6 +393,7 @@ var playSubpackages = map[string][]string{
 	"sources":     {},        // the messages of a response that carry the content key of a feature to name
 	"measure":     {},        // the answer of the encounter builder for a set of creatures against a party, and a creature as a list row
 	"summon":      {},        // what a summoning spell records of its creatures: their names, their source and the casting the roster keeps
+	"lingering":   {},        // a concentration that outlives a combat: the cast that holds it, the time left and who may read it
 	"puzzlekind":  {},        // what each kind of puzzle does: build, move, solved, minimum, and the typed refusal of what the master wrote
 }
 

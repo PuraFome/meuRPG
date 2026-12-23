@@ -10,6 +10,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
+	"github.com/PuraFome/meuRPG/backend/internal/play/lingering"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -45,6 +46,56 @@ func (c *combatTx) castsTold(secret bool) {
 	c.castsChanged = max(c.castsChanged, level)
 }
 
+// castToldOf is castsTold of one cast: one a combat left (read_by) is told to the master and its readers alone, a secret
+// one to the master.
+func (c *combatTx) castToldOf(r playdb.SpellCast) {
+	if r.ReadBy == nil {
+		c.castsTold(r.Secret)
+		return
+	}
+	c.castsTold(true)
+	readers := r.ReadBy
+	if r.Secret {
+		readers = nil
+	}
+	c.castsReaders = lingering.Union(c.castsReaders, readers)
+}
+
+// keptCastTold is castToldOf with the caster's current player, who hears of their own cast whatever read_by lists.
+func (s *Service) keptCastTold(ctx context.Context, c *combatTx, r playdb.SpellCast) error {
+	c.castToldOf(r)
+	if r.ReadBy == nil || r.Secret {
+		return nil
+	}
+	return s.hintKeptCast(ctx, c, r.CasterID, nil)
+}
+
+// hintKeptCast adds, to those told of a change to a cast a combat left, the player of casterID and whoever could read the
+// effects gone with it. With no such cast changed, it adds nobody.
+func (s *Service) hintKeptCast(ctx context.Context, c *combatTx, casterID string, gone []playdb.CharacterEffect) error {
+	if c.castsReaders == nil {
+		return nil
+	}
+	effects := make([]lingering.Effect, len(gone))
+	for i, r := range gone {
+		effects[i] = lingering.Effect{On: r.CharacterID, Visible: r.PlayerVisible, All: r.Audience == "all"}
+	}
+	chars, err := s.roster.SessionCharacters(ctx, c.tx, c.session.CampaignID, lingering.LookUp(casterID, effects))
+	if err != nil {
+		return err
+	}
+	users, everyone := lingering.Hearers(chars, effects)
+	if everyone {
+		players, err := s.campaigns.PlayerIDs(ctx, c.tx, c.session.CampaignID)
+		if err != nil {
+			return err
+		}
+		users = append(users, players...)
+	}
+	c.castsReaders = lingering.Union(c.castsReaders, users)
+	return nil
+}
+
 // carryCasts runs when a character joins a combat (addParticipants): it fails the
 // casting that was going, carries the concentration into the combatant and puts Mage
 // Armor on it. Nothing happens for a character with no cast.
@@ -66,7 +117,9 @@ func (s *Service) carryCasts(ctx context.Context, c *combatTx, cb playdb.Combata
 			if err := c.q.SetSpellCastConcentration(ctx, playdb.SetSpellCastConcentrationParams{ID: r.ID, Concentrating: true, CarriedEncounterID: &c.enc.ID}); err != nil {
 				return fmt.Errorf("mark the concentration as carried: %w", err)
 			}
-			c.castsTold(r.Secret)
+			if err := s.keptCastTold(ctx, c, r); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -82,21 +135,35 @@ func (s *Service) endCarriedCasts(ctx context.Context, c *combatTx, cs []playdb.
 		return fmt.Errorf("list the carried casts: %w", err)
 	}
 	for _, r := range carried {
-		i := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return o.CharacterID == r.CasterID && !isCreature(o) })
-		if i >= 0 && !holdsConcentration(cs[i], r.SpellKey) {
-			status, reason := castEnded, endConcentration
-			if r.Status == castCasting {
-				status, reason = castFailed, endInterrupted
-			}
-			if _, _, _, err := s.closeCast(ctx, c, r, status, reason); err != nil {
+		mine := func(o playdb.Combatant) bool { return o.CharacterID == r.CasterID && !isCreature(o) }
+		i := slices.IndexFunc(cs, mine) // copies of an NPC share the character: any of them may hold the spell
+		if i >= 0 && !slices.ContainsFunc(cs, func(o playdb.Combatant) bool { return mine(o) && holdsConcentration(o, r.SpellKey) }) {
+			holds := slices.ContainsFunc(cs, func(o playdb.Combatant) bool { return mine(o) && o.ConcentrationSpell != nil })
+			if err := s.closeLostCast(ctx, c, r, holds); err != nil {
 				return err
 			}
 		} else if err := c.q.SetSpellCastConcentration(ctx, playdb.SetSpellCastConcentrationParams{ID: r.ID, Concentrating: true}); err != nil {
 			return fmt.Errorf("give the concentration back: %w", err)
 		}
-		c.castsTold(r.Secret)
+		if err := s.keptCastTold(ctx, c, r); err != nil {
+			return err
+		}
 	}
 	return nil
+}
+
+// closeLostCast ends a carried cast whose concentration no combatant of its caster kept; holds says one of them holds
+// another spell.
+func (s *Service) closeLostCast(ctx context.Context, c *combatTx, r playdb.SpellCast, holds bool) error {
+	status, reason := castEnded, endConcentration
+	if r.Status == castCasting {
+		status, reason = castFailed, endInterrupted
+	}
+	if holds {
+		r.Concentrating = false // it holds another spell: the creatures are that one's
+	}
+	_, _, _, err := s.closeCast(ctx, c, r, status, reason)
+	return err
 }
 
 // holdsConcentration says the combatant concentrates on the spell.
@@ -122,7 +189,7 @@ func (s *Service) endSpellsAtRest(ctx context.Context, c *combatTx, restMinutes 
 			return nil, nil, err
 		}
 		ended, vitals = append(ended, r.ID), append(vitals, v...)
-		c.castsTold(r.Secret)
+		c.castToldOf(r)
 	}
 	return ended, vitals, nil
 }
@@ -147,6 +214,8 @@ type concentrationCheck struct {
 	castID string
 	dc     int32
 	secret bool
+	// readers are who alone is told that it ended (with the master), when a combat left it; nil otherwise.
+	readers []string
 }
 
 // concentrationAfter looks at a correction of a character's hit points made outside the
@@ -185,6 +254,7 @@ func (s *Service) concentrationAfter(ctx context.Context, tx pgx.Tx, q *playdb.Q
 		if _, _, _, err := s.closeCast(ctx, c, r, status, reason); err != nil {
 			return out, false, err
 		}
+		out.readers = c.castsReaders
 		return out, true, nil
 	}
 	return out, false, nil

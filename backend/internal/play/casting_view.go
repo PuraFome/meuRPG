@@ -12,6 +12,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/uid"
+	"github.com/PuraFome/meuRPG/backend/internal/play/lingering"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -95,10 +96,11 @@ func (l castLens) idOf(characterID string) string {
 	return l.stage.byChar[characterID]
 }
 
-// sees says the viewer may read the cast at all: a player never reads a secret cast, nor one by an
-// NPC the master hid on the stage, nor, out of the open scene, one with an NPC in it that is not their character's.
+// sees says the viewer may read the cast at all. A player never reads a secret cast, nor one by an NPC the master hid on
+// the stage. Their own character's, otherwise, always. Another's, never when a combat left it without listing them
+// (read_by), nor, out of the open scene, with an NPC in it.
 func (l castLens) sees(r playdb.SpellCast) bool {
-	return l.master || (!r.Secret && !l.hidden[r.CasterID] && (!l.outside || l.mine(r.CasterID) || !l.hasNPC(r)))
+	return l.master || (!r.Secret && !l.hidden[r.CasterID] && (l.mine(r.CasterID) || (lingering.MayRead(r.ReadBy, l.userID) && (!l.outside || !l.hasNPC(r)))))
 }
 
 // hasNPC says an NPC cast it or is a target of it.
@@ -213,11 +215,28 @@ func (s *Service) publishCastsChanged(campaignID string, secret bool) {
 	s.send(campaignID, castsChangedEvent(secret))
 }
 
+// tellCasts collects the hint that the casts changed for those who may hear of the change.
+// readers are the players told of the casts a combat left, with the master, when nothing else told everyone.
+func tellCasts(h *hints, campaignID string, changed int, readers []string) {
+	if changed == castsUnchanged {
+		return
+	}
+	h.tell(campaignID, castsChangedEvent(changed == castsMasterOnly))
+	if changed == castsMasterOnly {
+		tellTo(h, campaignID, false, usersViewers(readers).audiences(), func() *playv1.WatchGameSessionResponse { return castsChangedEvent(false).Message })
+	}
+}
+
 // publishCastChange is the hint of one cast's change. A cast with an NPC in it is told to the master, to the players in the
 // open scene and to the caster's own player; one with none, to everyone; a secret one, to the master.
 func (s *Service) publishCastChange(ctx context.Context, campaignID string, l castLens, r playdb.SpellCast) {
-	if r.Secret || !l.hasNPC(r) {
+	if r.Secret || (r.ReadBy == nil && !l.hasNPC(r)) {
 		s.publishCastsChanged(campaignID, r.Secret)
+		return
+	}
+	if r.ReadBy != nil { // one a combat left: the master, its readers and the caster's player
+		readers := lingering.Union(r.ReadBy, []string{l.chars[r.CasterID].PlayerUserID})
+		s.publishTo(campaignID, true, usersViewers(readers).audiences(), castsChangedEvent(false).Message)
 		return
 	}
 	in, _, err := s.sceneViewersNow(ctx, campaignID)

@@ -11,6 +11,18 @@ INSERT INTO spell_casts (
 )
 RETURNING *;
 
+-- name: InsertCombatSpellCast :one
+-- A concentration that outlives its combat (casting_outlast.go): the row of a cast made there, already in effect, with
+-- the id of the cast (the group of what it holds) and the players who read it.
+INSERT INTO spell_casts (
+    id, campaign_id, game_session_id, caster_id, spell_key, slot_level, slot_pact, status, concentrating,
+    lasts, duration_seconds, rest_ends, secret, read_by, targets, started_at, cast_at
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7, 'active', true,
+    true, $8, $9, $10, $11, $12, $13, $13
+)
+RETURNING *;
+
 -- name: GetSpellCast :one
 SELECT * FROM spell_casts
 WHERE id = $1 AND campaign_id = $2;

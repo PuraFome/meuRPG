@@ -172,8 +172,7 @@ func (s *Service) endCharacterEffectTx(ctx context.Context, tx pgx.Tx, h *hints,
 		var ev gameTimeEvent
 		_ = json.Unmarshal(done.Payload, &ev)
 		out.ended = ev.Ended
-		s.tellEffectsAgain(h, m.CampaignID)
-		return nil
+		return s.tellEndedEffectsAgain(ctx, q, h, m.CampaignID, ev.KeptCast)
 	}
 	row, err := q.GetCharacterEffect(ctx, playdb.GetCharacterEffectParams{ID: id, CampaignID: m.CampaignID})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -194,10 +193,10 @@ func (s *Service) endCharacterEffectTx(ctx context.Context, tx pgx.Tx, h *hints,
 	if err != nil {
 		return err
 	}
-	if err := s.appendKeyedEvent(ctx, q, keyedEvent{sessionID: session.ID, kind: eventLastingEnded, userID: m.UserID, key: key, hash: hash}, gameTimeEvent{Ended: out.ended}); err != nil {
+	if err := s.appendKeyedEvent(ctx, q, keyedEvent{sessionID: session.ID, kind: eventLastingEnded, userID: m.UserID, key: key, hash: hash}, gameTimeEvent{Ended: out.ended, KeptCast: keptCastOf(c, row)}); err != nil {
 		return err
 	}
-	tellEffects(h, m.CampaignID, c.told)
+	tellEndedEffects(h, m.CampaignID, c)
 	return nil
 }
 
@@ -221,6 +220,9 @@ func (s *Service) endCharacterCasting(ctx context.Context, c *combatTx, row play
 	}
 	if cast, err := c.q.GetSpellCast(ctx, playdb.GetSpellCastParams{ID: row.GroupID, CampaignID: c.session.CampaignID}); err == nil && cast.Status == castActive {
 		if _, _, _, err := s.closeCast(ctx, c, cast, castEnded, endDismissed); err != nil {
+			return 0, err
+		}
+		if err := s.hintKeptCast(ctx, c, "", characterEffects(gone)); err != nil {
 			return 0, err
 		}
 	}

@@ -208,6 +208,17 @@ The slot, targets and dice are checked by the server alone: `invalid_argument` c
   `Derived.SpellStanding` is the one place that answers it: the cast menu, the cast plan and `GetSummonOptions` read it, so a slot cast of a book spell is refused as not the caster's.
 - **A combat that starts does not cancel a long cast.** The combatant carries the concentration (`spell_casts.carried_encounter_id`, given back when the combat ends), the caster spends the action each turn, and the cast can be confirmed only outside combat (`IN_COMBAT`).
   `combatants.mage_armor_ac` copies Mage Armor's armor class when a combat starts or the character joins.
+- **A concentration outlives its combat** (`casting_outlast.go`, after `endCarriedCasts`; the session's end does the same).
+  Each character still concentrating on a spell, NPCs included, has one live `spell_casts` row; a creature, a bestiary monster (a `combat_only` NPC) and a readied spell have none.
+  The copies of one NPC share a character, so the copy whose spell has the most time left has the row, and what the other copies' concentrations held ends with the combat.
+  A row carried in and not cast again is given back, with the time its effects have left or, with nothing timed, its own time less 6 seconds for each round of the combat; with none left it ends.
+  A cast made in the fight gets a new row whose id is the combat cast's (the group of its effects and areas, from the combat's events when it holds nothing), so ending it ends what it left.
+  `duration_seconds` is 6 times the rounds left of its effect or area, else the spell's time less the rounds since the cast, else `NULL`; with none left there is no row and the effects and creatures go.
+  `targets` are only the characters that hold its effects and that the combat kept from no player, never a `combat_only` one.
+  `secret` is set for a hidden caster. `read_by` holds the players who could read the caster when the combat ended: active members only, none for a hidden caster, and on a fog map only who saw it, plus the caster's own player.
+  Only they, the caster's current player and the master read the row (`castLens.sees`, which still applies the stage and private-scene rules); a player who joins or is approved later is not in it.
+  A change is told to the master, `read_by`, the caster's current player (never for a secret cast) and whoever could read an effect on a player's character that goes with it (`hintKeptCast`).
+  The areas stay with the combat.
 
 What the server applies when the spell takes effect:
 

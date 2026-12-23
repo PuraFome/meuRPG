@@ -749,6 +749,7 @@ type SpellCast struct {
 	CastAt             *time.Time
 	EndedAt            *time.Time
 	GrantSource        string
+	ReadBy             []string
 }
 
 type SpellZone struct {
@@ -775,6 +776,7 @@ type SpellZone struct {
 	WallDx        int16
 	WallDy        int16
 	WallLengthFt  int32
+	EndedAt       *time.Time
 }
 
 type StageNpc struct {

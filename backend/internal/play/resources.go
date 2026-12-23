@@ -298,7 +298,8 @@ type restRun struct {
 	after        []*playv1.CharacterVitals
 	repeated     []string
 	touched      []playdb.Encounter
-	castsChanged int // how much of the casts outside a combat the rest changed (casting_combat.go)
+	castsChanged int      // how much of the casts outside a combat the rest changed (casting_combat.go)
+	castsReaders []string // as combatTx keeps it
 	spellVitals  []*playv1.CharacterVitals
 }
 
@@ -458,7 +459,7 @@ func (s *Service) restEndsSpells(ctx context.Context, tx pgx.Tx, q *playdb.Queri
 		return err
 	}
 	run.spellVitals = append(run.spellVitals, ct.told...)
-	run.castsChanged = ct.castsChanged
+	run.castsChanged, run.castsReaders = ct.castsChanged, ct.castsReaders
 	return nil
 }
 
@@ -500,9 +501,7 @@ func (s *Service) tellRest(h *hints, campaignID string, run restRun) {
 			h.tell(campaignID, vitalsHint(v))
 		}
 	}
-	if run.castsChanged != castsUnchanged {
-		h.tell(campaignID, castsChangedEvent(run.castsChanged == castsMasterOnly))
-	}
+	tellCasts(h, campaignID, run.castsChanged, run.castsReaders)
 	for _, enc := range run.touched {
 		s.tellEncounterRowAfter(h, campaignID, enc)
 	}

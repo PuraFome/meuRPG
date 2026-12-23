@@ -49,6 +49,12 @@ import "meurpg/rules/v1/rules.proto";
 // of the characters they may see: the player characters, and the NPCs on the stage.
 // A cast by an NPC that is not on the stage, and every target who is not on the
 // stage, never reach a player: not the cast, not its ID, not its hint on the stream.
+// The exception is a cast a combat left, a concentration that outlived it: it is read
+// by the players who could read its caster in that combat when it ended and by the
+// caster's own player, and by nobody else, whether or not the caster is on the stage.
+// Its changes are hinted to them, and to a player who could read an effect that goes
+// with it. A caster the master hid on the stage, and a private scene that is open,
+// still keep it from a player as above.
 // The healing a target got, its hit points and its armor class go only to the
 // master and the target's player.
 //
