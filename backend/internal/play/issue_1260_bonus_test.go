@@ -30,9 +30,12 @@ func TestIssue1260_AConfirmedOffHandAttackStaysABonusActionAttack(t *testing.T) 
 	if n := a.attacksMade(t, "Toren"); n != 1 {
 		t.Errorf("attacks_made = %d, want 1 (the off hand is not the Attack action's)", n)
 	}
+	pending := func() int { return len(a.mustOptions(t, a.master, e, "Toren").GetPendingDamages()) }
+	before := pending()
 	(&cave{armed: a}).undoLast(t)
-	if c := byLabel(t, a.get(t, a.master), "Toren"); !c.GetBonusActionUsed() || a.attacksMade(t, "Toren") != 1 {
-		t.Errorf("after the undo: bonus action used %v, attacks %d; want true and 1", c.GetBonusActionUsed(), a.attacksMade(t, "Toren"))
+	if c := byLabel(t, a.get(t, a.master), "Toren"); before != 1 || pending() != 0 || !c.GetBonusActionUsed() || a.attacksMade(t, "Toren") != 1 {
+		t.Errorf("after the undo: %d pending damages (%d before), bonus action used %v, attacks %d; want 0 (1 before), true and 1",
+			pending(), before, c.GetBonusActionUsed(), a.attacksMade(t, "Toren"))
 	}
 }
 
