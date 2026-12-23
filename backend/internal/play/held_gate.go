@@ -15,6 +15,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/heldmsg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -178,6 +179,7 @@ type rollSpec struct {
 	Window bool
 	// Request is the request the answer runs again, pinned by the caller (the mode and its reason) before the gate stores it.
 	Request proto.Message
+	Extra   []int32 // the faces of the dice the effects added, kept with the request
 	Roller  heldRoller
 	In      rollInput
 	// Modifier, Mode and Floor are what the d20 is counted with: the bonus, advantage or disadvantage, and the lowest
@@ -466,6 +468,7 @@ func (s *Service) gateOpen(ctx context.Context, ae answering, stores heldStores)
 // the question.
 func (s *Service) gateInsert(ctx context.Context, ae answering, stores heldStores, roll d20Roll, luckyAt *int32) (gateResult, error) {
 	def := heldRegistry[ae.spec.Kind]
+	heldmsg.PinExtra(ae.spec.Request, ae.spec.Extra)
 	body, err := def.pinned(ae.spec.Request, roll.Faces)
 	if err != nil {
 		return gateResult{}, fmt.Errorf("keep the request: %w", err)

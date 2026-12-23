@@ -22,6 +22,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/logging"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/heldmsg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -952,7 +953,6 @@ func (s *Service) newSceneRollCall(m authz.Membership, req *playv1.RollSceneChec
 	if err != nil {
 		return nil, err
 	}
-	hash := idem.Hash(req)
 	actionID, err := uuid.Parse(req.GetActionId())
 	if err != nil {
 		return nil, errSceneActionNotFound()
@@ -961,7 +961,7 @@ func (s *Service) newSceneRollCall(m authz.Membership, req *playv1.RollSceneChec
 	if err != nil {
 		return nil, err
 	}
-	return &sceneRollCall{s: s, m: m, req: req, key: key, hash: hash, actionID: actionID.String(), in: in}, nil
+	return &sceneRollCall{s: s, m: m, req: req, key: key, hash: idem.Hash(heldmsg.HashForm(req, in.inApp)), actionID: actionID.String(), in: in}, nil
 }
 
 // RollSceneCheck implements playv1connect.PlayServiceHandler.
@@ -1060,7 +1060,7 @@ func (c *sceneRollCall) settle(ctx context.Context, session playdb.GameSession, 
 		return err
 	}
 	step, err := c.s.heldGate(ctx, c.s.outsideGate(c.tx, c.q, c.h), rollSpec{
-		Kind: heldSceneCheck, Key: c.key, Request: c.req, Roller: heldRoller{CampaignID: c.m.CampaignID, CharacterID: c.out.who.ID, UserID: c.m.UserID},
+		Kind: heldSceneCheck, Key: c.key, Request: c.req, Extra: cm.faces, Roller: heldRoller{CampaignID: c.m.CampaignID, CharacterID: c.out.who.ID, UserID: c.m.UserID},
 		In: c.in, Modifier: bonus, Mode: cm.Mode, Floor: floor, Lucky: opt.Lucky, MayAsk: true, NoDie: cm.Fail.Failed(),
 		Stroke: checkStrokeRule(action.DC, !scene.ShowDC), FavorSpent: c.out.favor.Used, FavorPrompt: c.out.favor.Prompt,
 	})
@@ -1204,7 +1204,7 @@ func (c *sceneRollCall) modeAndBonus(ctx context.Context, sessionID string, acti
 		return cm, 0, err
 	}
 	cm.Dice = append(cm.Dice, own...)
-	if bonus, err = c.s.withEffectDice(c.in, c.in.extraFaces, &cm, bonus); err != nil {
+	if bonus, err = c.s.withEffectDice(ctx, c.in, c.in.extraFaces, &cm, bonus); err != nil {
 		return cm, 0, err
 	}
 	c.out.shown = cm.shownCheck(names, heldViewerIsMaster(ctx, c.m))

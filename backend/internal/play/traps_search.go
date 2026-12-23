@@ -20,6 +20,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/logging"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/heldmsg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -135,7 +136,7 @@ func (s *Service) readTrapSearch(ctx context.Context, msg *playv1.SearchForTraps
 	if !has {
 		return nil, errScene(playv1.SceneBlockedReason_SCENE_BLOCKED_REASON_NO_CHARACTER, "you have no living character to search with")
 	}
-	return &trapSearch{m: m, key: key, hash: idem.Hash(msg), req: msg, who: who, skill: skill, in: in, typed2: typed2}, nil
+	return &trapSearch{m: m, key: key, hash: idem.Hash(heldmsg.HashForm(msg, in.inApp)), req: msg, who: who, skill: skill, in: in, typed2: typed2}, nil
 }
 
 // searchSkillOf is the skill the request searches with: its key for the check, or the SRD skill of
@@ -326,7 +327,7 @@ func (s *Service) prepareSearchRoll(ctx context.Context, ts *trapSearch, r *sear
 	if r.names, err = s.namerFor(ctx, r.c.tx, ts.m.CampaignID); err != nil {
 		return false, err
 	}
-	if r.bonus, err = s.withEffectDice(ts.in, ts.in.extraFaces, &r.cm, r.opt.Bonus); err != nil {
+	if r.bonus, err = s.withEffectDice(ctx, ts.in, ts.in.extraFaces, &r.cm, r.opt.Bonus); err != nil {
 		return false, err
 	}
 	if held, err := s.askSearchGate(ctx, ts, r); held || err != nil {
@@ -368,7 +369,7 @@ func (s *Service) askSearchGate(ctx context.Context, ts *trapSearch, r *searchTu
 		env.h = r.h // the search's combatTx has no hints of its own: the held row is told through the search's
 	}
 	step, err := s.heldGate(ctx, env, rollSpec{
-		Kind: heldTrapSearch, Key: ts.key, Request: ts.req, Roller: roller,
+		Kind: heldTrapSearch, Key: ts.key, Request: ts.req, Extra: r.cm.faces, Roller: roller,
 		In: held, Modifier: r.bonus, Mode: r.cm.Mode, Floor: r.floor, Lucky: r.opt.Lucky, MayAsk: true, FavorSpent: r.favor.Used, FavorPrompt: r.favor.Prompt,
 	})
 	if err != nil {

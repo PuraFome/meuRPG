@@ -11,6 +11,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/heldmsg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rollnote"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -147,19 +148,26 @@ func modifiersOf(body []byte) []rules.EffectModifier {
 
 // withEffectDice rolls the dice the effects add to the roll (the app rolls them) and returns the
 // bonus with them: Bênção's d4 on a saving throw. The dice and where they came from are kept for
-// the sources of the roll.
-func (s *Service) withEffectDice(in rollInput, typed []int32, cm *checkMode, bonus int) (int, error) {
+// the sources of the roll. The run that answers a held roll takes the faces the question was asked with.
+func (s *Service) withEffectDice(ctx context.Context, in rollInput, typed []int32, cm *checkMode, bonus int) (int, error) {
 	for _, b := range cm.Bonuses {
 		bonus += b.Value
 	}
 	if len(cm.Dice) == 0 {
 		return bonus, nil
 	}
+	if _, answering := heldReplyOf(ctx); answering { // typed is what the question was asked with
+		cm.Dice, typed = heldmsg.Fitting(cm.Dice, func(d effectDie) int { return d.Faces }, typed)
+		in.inApp = false
+	}
 	rolled, delta, err := s.rollEffectDice(in, cm.Dice, typed)
 	if err != nil {
 		return bonus, err
 	}
 	cm.Rolled = rolled
+	for _, d := range rolled {
+		cm.faces = append(cm.faces, clamp32(d.Face, 0, 100))
+	}
 	return bonus + delta, nil
 }
 

@@ -20,6 +20,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/heldmsg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -374,7 +375,7 @@ func (s *Service) RollGroupCheck(
 	in.spend, in.extra = req.Msg.GetSpendFavor(), req.Msg.GetExtraDieFaces()
 	hold := &groupHold{m: m, key: key, raw: req.Msg}
 	ctx = context.WithValue(ctx, groupHoldKey{}, hold)
-	_, _, err = s.groupWrite(ctx, m, key, idem.Hash(req.Msg), eventGroupCheckRolled, func(q *playdb.Queries, tx pgx.Tx, session playdb.GameSession) (groupCheckEvent, string, error) {
+	_, _, err = s.groupWrite(ctx, m, key, idem.Hash(heldmsg.HashForm(req.Msg, in.inApp)), eventGroupCheckRolled, func(q *playdb.Queries, tx pgx.Tx, session playdb.GameSession) (groupCheckEvent, string, error) {
 		return s.rollOwnGroupCheck(ctx, q, tx, m, session, hold, checkID, in)
 	}, tellGroupRolled(m))
 	if err != nil {
@@ -472,7 +473,7 @@ func (s *Service) rollMember(ctx context.Context, q *playdb.Queries, tx pgx.Tx, 
 		return err
 	}
 	spec.mode = spec.mode.withFavor(spec.favor)
-	if err := s.addMemberEffects(&spec); err != nil {
+	if err := s.addMemberEffects(ctx, &spec); err != nil {
 		return err
 	}
 	roll, held, err := s.memberRollOf(ctx, q, tx, spec)
@@ -484,12 +485,12 @@ func (s *Service) rollMember(ctx context.Context, q *playdb.Queries, tx pgx.Tx, 
 
 // addMemberEffects rolls, or reads typed, the dice the effects on the character add to the check, and adds them and the flat
 // bonuses to counted, as a scene roll does (withEffectDice). A save that fails with no die takes nothing.
-func (s *Service) addMemberEffects(spec *memberRoll) (err error) {
+func (s *Service) addMemberEffects(ctx context.Context, spec *memberRoll) (err error) {
 	spec.counted = spec.bonus
 	if spec.mode.Fail.Failed() {
 		return nil
 	}
-	spec.counted, err = s.withEffectDice(rollInput{inApp: spec.in.inApp}, spec.in.extra, &spec.mode, spec.bonus)
+	spec.counted, err = s.withEffectDice(ctx, rollInput{inApp: spec.in.inApp}, spec.in.extra, &spec.mode, spec.bonus)
 	return err
 }
 
@@ -600,7 +601,7 @@ func (s *Service) mayAskMember(ctx context.Context, tx pgx.Tx, gh *groupHold, sp
 // settled the roll (settled), or kept it for an answer (held).
 func (s *Service) gatedMemberRoll(ctx context.Context, q *playdb.Queries, tx pgx.Tx, gh *groupHold, spec memberRoll) (roll contestRoll, settled, held bool, err error) {
 	step, err := s.heldGate(ctx, s.outsideGate(tx, q, gh.h), rollSpec{
-		Kind: heldGroupCheck, Key: gh.key, Request: gh.raw, Roller: heldRoller{CampaignID: gh.m.CampaignID, CharacterID: spec.characterID, UserID: gh.m.UserID},
+		Kind: heldGroupCheck, Key: gh.key, Request: gh.raw, Extra: spec.mode.faces, Roller: heldRoller{CampaignID: gh.m.CampaignID, CharacterID: spec.characterID, UserID: gh.m.UserID},
 		In: rollInput{inApp: spec.in.inApp, typedFaces: spec.in.faces}, Modifier: spec.counted, Mode: spec.mode.Mode, Floor: spec.floor, Lucky: spec.lucky, MayAsk: true, NoDie: spec.mode.Fail.Failed(),
 		Stroke: groupStrokeRule(spec.check), FavorSpent: spec.favor.Used, FavorPrompt: spec.favor.Prompt,
 	})
@@ -690,7 +691,7 @@ func (s *Service) RollForPlayer(
 	// player reads the same question, and the first answer wins (AnswerHeldRoll).
 	hold := &groupHold{m: m, key: key, raw: req.Msg}
 	ctx = context.WithValue(ctx, groupHoldKey{}, hold)
-	_, _, err = s.groupWrite(ctx, m, key, idem.Hash(req.Msg), eventGroupCheckRolled, func(q *playdb.Queries, tx pgx.Tx, session playdb.GameSession) (groupCheckEvent, string, error) {
+	_, _, err = s.groupWrite(ctx, m, key, idem.Hash(heldmsg.HashForm(req.Msg, in.inApp)), eventGroupCheckRolled, func(q *playdb.Queries, tx pgx.Tx, session playdb.GameSession) (groupCheckEvent, string, error) {
 		hold.offer, hold.lucky, hold.held = nil, nil, nil
 		if err := s.rollMember(ctx, q, tx, m.CampaignID, session, checkID, characterID, in, true, false); err != nil {
 			return groupCheckEvent{}, "", err
