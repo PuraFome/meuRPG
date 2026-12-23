@@ -135,13 +135,20 @@ func wantOpenImprovement(t *testing.T, call string, err error) {
 	}
 }
 
+// wantExtraBonuses fails unless the call was refused for more bonuses than the race and the improvements allow.
+func wantExtraBonuses(t *testing.T, call string, err error) {
+	t.Helper()
+	if r := abilityRefusal(t, call, err); r.GetReason() != charactersv1.AbilityScoresRefusalReason_ABILITY_SCORES_REFUSAL_REASON_EXTRA_BONUSES {
+		t.Errorf("%s: refusal = %v, want EXTRA_BONUSES", call, r)
+	}
+}
+
 // RN-24: with a method, the manual bonuses and what an item lifts a score above the own one are
 // held together to what the race and the improvements allow. A penalty and an item under the own
 // score give no points back. What an item lifts does not pay an improvement: the choice stays open
 // until its points are placed (#1704). The master's save is free.
 func TestRN24_TheItemsLiftCountsWithTheManualBonuses(t *testing.T) {
 	t.Parallel()
-	const extra = charactersv1.AbilityScoresRefusalReason_ABILITY_SCORES_REFUSAL_REASON_EXTRA_BONUSES
 	// A gnome wizard 4 may place the 2 points of one improvement.
 	with := func(manual, item *rulesv1.AbilityScores) *charactersv1.CharacterSheet {
 		s := scoresSheet(15, 14, 13, 12, 10, 8)
@@ -177,9 +184,7 @@ func TestRN24_TheItemsLiftCountsWithTheManualBonuses(t *testing.T) {
 		master, player, campaign := next()
 		c, err := player.createWith(campaign, mStd, with(tc.manual, tc.item))
 		if tc.refused {
-			if r := abilityRefusal(t, tc.name, err); r.GetReason() != extra {
-				t.Errorf("%s: refusal = %v, want EXTRA_BONUSES", tc.name, r)
-			}
+			wantExtraBonuses(t, tc.name, err)
 			continue
 		}
 		if tc.open {
@@ -193,9 +198,7 @@ func TestRN24_TheItemsLiftCountsWithTheManualBonuses(t *testing.T) {
 		more := c.GetSheet()
 		more.GetFull().ItemAbilityScores = &rulesv1.AbilityScores{Strength: 25}
 		_, err = player.update(t, c, c.GetName(), more)
-		if r := abilityRefusal(t, "a draft edit with an item of 25", err); r.GetReason() != extra {
-			t.Errorf("a draft edit: refusal = %v, want EXTRA_BONUSES", r)
-		}
+		wantExtraBonuses(t, "a draft edit with an item of 25", err)
 		if _, err := master.update(t, c, c.GetName(), more); err != nil {
 			t.Errorf("the master's save: %v", err)
 		}
