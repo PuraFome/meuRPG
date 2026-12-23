@@ -44,8 +44,9 @@ export class CastMode {
     this.attacked().length === 1 ? this.attacked()[0].sources : [],
   );
   readonly chosen = computed(() => this.fav.mode() ?? this.s.picked() ?? this.suggested());
-  /** The suggestion the pick is judged against. The server judges it for each target, so: the lowest one when the pick is
-   * better than it (blocked for a player), else one that differs from the pick (a reason is asked), if any does. */
+  /** The suggestion the pick is judged against. The server judges it for each target, so: the first target's mode that the
+   * pick is better than (any such one blocks a player), else the first that differs from the pick (a reason is asked), if any
+   * does. */
   readonly judged = computed(() => {
     const all = this.attacked().map((t) => orNormal(t.rollMode));
     const chosen = this.chosen();
