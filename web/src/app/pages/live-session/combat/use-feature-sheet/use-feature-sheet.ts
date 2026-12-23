@@ -31,6 +31,7 @@ import type { ResourceUsageVm } from '../../../../core/play/resource-usage.types
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
 import { ResourcePick } from '../resource-pick/resource-pick';
+import { warnsOnEconomy } from '../../../../core/combat/master-warns';
 import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 
@@ -100,7 +101,7 @@ const ECONOMY_WORD: Readonly<Partial<Record<ActionEconomy, string>>> = {
         }
         @if (overrideText(); as why) {
           <p class="override" role="status">
-            <mat-icon aria-hidden="true">gavel</mat-icon>{{ why }}
+            <mat-icon aria-hidden="true">{{ warns() ? 'gavel' : 'info' }}</mat-icon>{{ why }}
           </p>
         }
         @if (choices().length > 0) {
@@ -176,7 +177,7 @@ const ECONOMY_WORD: Readonly<Partial<Record<ActionEconomy, string>>> = {
             [attr.aria-describedby]="missing() ? 'use-missing' : null"
             (click)="use()"
           >
-            {{ busy() ? 'Usando…' : doLabel() }}
+            {{ busy() ? 'Usando…' : overriding() && !warns() ? 'Usar mesmo assim' : doLabel() }}
           </button>
         </div>
       </div>
@@ -198,12 +199,17 @@ export class UseFeatureSheet {
   protected readonly overriding = computed(
     () => this.data.master && this.data.option.masterMayOverride,
   );
+  /** The server warns about it (a part of the turn spent); what else the master may go past keeps its own words. */
+  protected readonly warns = computed(
+    () => this.overriding() && warnsOnEconomy(this.data.option.reason),
+  );
   protected readonly overrideText = computed(() => {
     if (!this.overriding()) {
       return '';
     }
     const why = reasonText(this.data.option.reason, true).replace(/\.$/, '');
-    return `${why ? `${why}. ` : ''}O app avisa antes de usar.`;
+    const end = this.warns() ? 'O app avisa antes de usar.' : 'O mestre pode usar mesmo assim.';
+    return `${why ? `${why}. ` : ''}${end}`;
   });
   protected readonly asksTargets = asksTargets(this.data.option);
   protected readonly many = this.data.option.targetMax > 1;
