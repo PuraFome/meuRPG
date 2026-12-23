@@ -20,16 +20,17 @@ export function rayDiceRefusal(message: string): { ray: number; count: RayCount 
   return found ? { ray: Number(found[1]), count: Number(found[2]) as RayCount } : null;
 }
 
-/** "Este raio leva só um d20: digite de novo." / "Os raios 2 e 3 levam dois d20: digite os dois." */
+/** "Este raio leva só um d20: digite de novo." / "Os raios 2 e 3 levam dois d20 cada: digite os dois de cada um." */
 function sentence(rays: readonly number[], count: RayCount): string {
   const several = rays.length > 1;
   const names = several
     ? `Os raios ${rays.slice(0, -1).join(', ')} e ${rays[rays.length - 1]}`
     : 'Este raio';
-  const verb = several ? 'levam' : 'leva';
+  const takes = several ? 'levam' : 'leva';
+  const each = several ? ' cada' : '';
   return count === 1
-    ? `${names} ${verb} só um d20: digite de novo.`
-    : `${names} ${verb} dois d20: digite os dois.`;
+    ? `${names} ${takes} só um d20${each}: digite de novo.`
+    : `${names} ${takes} dois d20${each}: digite os dois${several ? ' de cada um' : ''}.`;
 }
 
 /**
