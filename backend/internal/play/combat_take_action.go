@@ -375,7 +375,7 @@ func (f *takeActionFlow) mayTake(ctx context.Context) error {
 }
 
 // refusedAnyway is what refuses the master too, checked before the question: a Slow Fall with no fall, a healing aimed at
-// the dead and a spent resource.
+// the dead, a slot the sheet has none free of and a spent resource.
 func (f *takeActionFlow) refusedAnyway(ctx context.Context) error {
 	if f.call.actionKey == slowFallAction {
 		if _, err := f.s.waitingFall(ctx, f.c, f.who); err != nil {
@@ -391,7 +391,7 @@ func (f *takeActionFlow) refusedAnyway(ctx context.Context) error {
 		return err
 	}
 	cs = slices.DeleteFunc(cs, func(c playdb.Combatant) bool { return !slices.Contains(healed, c.ID) })
-	if err := f.s.refuseTheDead(ctx, f.c, cs); err != nil {
+	if err := cmp.Or(f.s.refuseTheDead(ctx, f.c, cs), f.noFreeSlot(ctx)); err != nil {
 		return err
 	}
 	return f.s.spentUses(ctx, f.c, f.who, f.action.GetAction().GetResourceKey(), f.action.GetUsesLeft(), f.action.GetAction().GetCost())

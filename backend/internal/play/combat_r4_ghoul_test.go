@@ -22,7 +22,7 @@ func TestR4_AGhoulsClawsAtAWizardWithMageArmor(t *testing.T) {
 		npcs: []*playv1.Participant{{CharacterId: a.goblin.GetId()}}, npcRolls: []int{1},
 		players: map[string]int32{"Toren": 10, "Pensantus": 5, "Brisa": 1},
 		setup:   true,
-		at:      map[string][2]int32{"Toren": {3, 3}, "Goblin": {4, 3}, "Pensantus": {6, 5}, "Brisa": {7, 5}},
+		at:      map[string][2]int32{"Toren": {3, 3}, "Goblin": {4, 3}, "Pensantus": {5, 3}, "Brisa": {7, 5}},
 	})
 	a.h.roller.queue(1)
 	res := a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) {

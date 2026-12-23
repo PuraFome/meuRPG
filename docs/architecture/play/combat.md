@@ -129,7 +129,7 @@ Nothing is written, spent, rolled or held.
 The master sends the call again with those rules in `confirmed_rules`, and it goes ahead.
 A confirmation covers only the rules it names, and a rule that the call does not break is ignored and not kept.
 It holds for whoever the master acts for: an NPC, a monster, a creature or a player's character.
-A player's call is refused as the rule says, a legal call never warns, and a player's request with `confirmed_rules` is `permission_denied` before anything else in it is read.
+A player's call is refused as the rule says, a legal call does not warn (except for a step of a Multiattack or a bonus action of a stat block that the app cannot read), and a player's request with `confirmed_rules` is `permission_denied` before anything else in it is read.
 The product rule is [RN-29](../../product/rules.md#the-masters-warning).
 
 | `MasterRule` | Where it is checked | `missing_ft`, `limit` |
@@ -151,9 +151,10 @@ On a map, a creature with no square is no break of the master's for reach, range
 Without a map (RN-25) no distance and no map cover is measured; the master's total cover mark, the economy, the count and the grapple size are checked.
 The closeness of several targets and the tools by hand (moves, conditions, effects, hit points, the undo) are not checked.
 Potions, equipping, a search, moving a zone, readying and ending a rage take no `confirmed_rules`; Lay on Hands, sorcery points and Bardic Inspiration used by the master are not stopped by a spent part of the turn.
+Nor is the master's `AssumeWildShape` or `StartFamiliarSight` (`spendAction` lets him through).
 A feature's use once a turn and Flurry of Blows before the Attack action pass for the master with no warning ([feature state](feature-state.md#using-a-feature)).
 
-**What still refuses the master**, before any warning: the turn, a defeated or dead target, a question that waits, no spell slot, a spent resource, use or usage limit, and more targets than any cast takes (`maxSpellTargets`).
+**What still refuses the master**, before any warning: the turn, a defeated or dead target, a question that waits, no spell slot, a spent resource, use or usage limit, a Revivify of a character whose player has another living one (RN-03), and more targets than any cast takes (`maxSpellTargets`).
 
 **When it asks.** The question is asked once, after the call's checks and before a reaction window can hold it.
 A casting that takes time is asked when it starts, not when it finishes.

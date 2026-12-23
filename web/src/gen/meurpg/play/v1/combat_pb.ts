@@ -14616,7 +14616,7 @@ export type AnswerReactionRequest = Message<"meurpg.play.v1.AnswerReactionReques
    * The rules of `MasterRuleWarning` that the master goes past: the call refused with that warning, sent again with them.
    * It covers only the rules it names: a call that breaks another is refused with the warning again.
    * The master's alone: a player's call that carries it is `permission_denied`.
-   * An answer that releases an attack, a spell or another action passes them to it.
+   * An answer that releases an attack or a spell passes them to it; one that releases another action takes none.
    *
    * @generated from field: repeated meurpg.play.v1.MasterRule confirmed_rules = 23;
    */

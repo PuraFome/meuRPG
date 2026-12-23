@@ -381,12 +381,12 @@ func aimToward(dx, dy int32) func(*playv1.CastSpellRequest) {
 	}
 }
 
-// both applies the edits to the request, one after the other.
 // castConfirms has the master confirm the one rule the scenario goes past.
 func castConfirms(rule playv1.MasterRule) func(*playv1.CastSpellRequest) {
 	return func(r *playv1.CastSpellRequest) { r.ConfirmedRules = []playv1.MasterRule{rule} }
 }
 
+// together applies the edits to the request, one after the other.
 func together(edits ...func(*playv1.CastSpellRequest)) func(*playv1.CastSpellRequest) {
 	return func(r *playv1.CastSpellRequest) {
 		for _, e := range edits {

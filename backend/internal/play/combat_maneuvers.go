@@ -119,7 +119,7 @@ func addManeuverDie(r *contestRoll, m link.Maneuver, face int32) {
 // grappleManeuverOptions lists, for the options of a grapple, the character's grapple
 // maneuvers with whether each can be used now and why not. gate is why the combatant cannot
 // act now (nil when it can).
-func (s *Service) grappleManeuverOptions(ctx context.Context, campaignID string, enc playdb.Encounter, who playdb.Combatant, sheet link.Sheet, gate *rulesv1.DisabledReason, master bool) ([]*playv1.ManeuverGrappleOption, error) {
+func (s *Service) grappleManeuverOptions(ctx context.Context, campaignID string, enc playdb.Encounter, who playdb.Combatant, sheet link.Sheet, gate *rulesv1.DisabledReason) ([]*playv1.ManeuverGrappleOption, error) {
 	if who.Kind != kindPlayer {
 		return nil, nil
 	}
@@ -140,7 +140,7 @@ func (s *Service) grappleManeuverOptions(ctx context.Context, campaignID string,
 		switch {
 		case gate != nil:
 			opt.Enabled, opt.Reason = false, gate
-		case who.BonusActionUsed && !master:
+		case who.BonusActionUsed:
 			opt.Enabled, opt.Reason = false, &rulesv1.DisabledReason{Code: rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_BONUS_ACTION_USED}
 		case left[m.Resource] <= 0:
 			opt.Enabled, opt.Reason = false, &rulesv1.DisabledReason{Code: rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_NO_USES}

@@ -32,6 +32,14 @@ func (f *takeActionFlow) giveSlot(ctx context.Context, level, spent int) error {
 	return nil
 }
 
+// noFreeSlot is spendSlot's refusal of a level with no free slot, read before the master's warning.
+func (f *takeActionFlow) noFreeSlot(ctx context.Context) error {
+	if !f.action.GetAction().GetSpendsSlot() || f.who.Kind != kindPlayer {
+		return nil
+	}
+	return resourceError(f.s.vitals.FreeSpellSlot(ctx, f.c.tx, f.m.CampaignID, f.who.CharacterID, int(f.call.spend)))
+}
+
 // spendSlot expends the free slot of the level the player picked (the `spend` of the request, 1 to 9) and returns
 // the level: the heal grows with it.
 func (f *takeActionFlow) spendSlot(ctx context.Context) (int, error) {

@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -363,6 +364,11 @@ func (s *Service) revivifyWrite(ctx context.Context, c *combatTx, m authz.Member
 	if err != nil {
 		return nil, err
 	}
+	if target.Kind == kindPlayer && c.replay == nil && c.warn.Warning() != nil { // only the master is asked: RN-03 first
+		if err := s.roster.MayRevive(ctx, c.tx, m.CampaignID, target.CharacterID); err != nil {
+			return nil, err
+		}
+	}
 	if err := c.settleRules(ctx, caster.ID, msg.GetConfirmedRules()); err != nil {
 		return nil, err
 	}
@@ -501,7 +507,8 @@ func (s *Service) revivifyCaster(ctx context.Context, c *combatTx, m authz.Membe
 		return caster, nil, err
 	}
 	if !cast.enabled {
-		if err := c.takeEconomy(v, caster.ID, castError(cast.reason, false)); err != nil {
+		f := &castFlow{s: s, c: c, caster: caster, cast: cast, req: &playv1.CastSpellRequest{Slot: in}}
+		if err := cmp.Or(c.takeEconomy(v, caster.ID, castError(cast.reason, false)), f.behindEconomy(ctx)); err != nil {
 			return caster, nil, err
 		}
 	}
