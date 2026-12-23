@@ -195,6 +195,23 @@ The chosen square has a 3 px frame with a check (refused: dashed, `danger-ink`, 
 The "Mover", "Saltar" and "Ver mapa" page (`move-page`) draws the server's reach, the cost beside the chosen square (always one decimal) and the legend. Under the map the legend and, on a phone or a tablet, the zoom buttons (− and +, 44 px) share one row: the legend wraps, the zoom keeps to the end, and nothing floats over the map. Swimming, climbing and crawling are written under the cost, each with its word and as the server counted it (`swim_extra_dft`, `climb_extra_dft`, `crawl_extra_dft`, `path_dft`; the page never subtracts): "+3,0 m nadando: cada metro na água conta dobrado." for a swim alone (a climb says "cada metro escalado conta dobrado"), "+1,5 m nadando · +1,5 m rastejando" and "+1,5 m nadando · +1,5 m escalando" when two are paid, and, for a crawl, the detail "1,5 m do caminho + 1,5 m nadando + 1,5 m rastejando. Depois restam 4,5 m." A creature with the matching speed pays nothing extra and the card says nothing more. A move that can provoke shows a `warning` notice and "Desengajar (gasta a ação)"; a move into a known trap asks in place.
 Fog, layers and doors are in [maps.md](maps.md).
 
+**A creature of more than one square** takes the space the server says (`space_squares`, from the top left square). While the master holds its token, with the pointer or the arrows, the map draws the outline of the whole space (`app-space-outline`, the map's fixed accent over a white edge, inside the squares) and a ghost token (dashed, see-through, a little smaller) in place of the frame: solid is where it will stand, dashed what does not fit, hatched what is in the way. The square grabbed stays under the pointer, the space stops at the map's edge, and letting go where it stands moves nothing. A creature of one square is dragged with none of this.
+
+The line under the master's map (`app-map-lines`, the same slot as "Mover mesmo assim?" and the forced note, one at a time) says it in a `role="status"` region that is there before the words. It carries the icon `check`, `block` or `compress` and a plain, refused or warning notice:
+
+| State | Line |
+| --- | --- |
+| Free | "Troll ocupa 3 m por 3 m. Solte para colocar aqui." |
+| At the edge | "Troll ocupa 3 m por 3 m e encosta na borda do mapa. Solte para colocar aqui." |
+| A creature in the way | "Não cabe aqui: Lia está nesse espaço. Troll ocupa 3 m por 3 m." (two: "Lia e Toren estão"; three: "A, B e C estão") |
+| A wall | "Não cabe aqui: há uma parede nesse espaço. Troll ocupa 3 m por 3 m." |
+| Past the edge (server only) | "Não cabe aqui: o espaço passa da borda do mapa. Troll ocupa 3 m por 3 m." |
+| Only squeezed | "Aqui só cabe espremendo-se. Troll ocupa 3 m por 3 m. Solte para colocar." |
+
+A Huge space reads "4,5 m por 4,5 m", a Gargantuan one "6 m por 6 m". The page judges from the walls, the edge and the creatures it has; the server decides. When it refuses a big creature's drop for want of room, the token goes back, and the outline and the same sentence (now `role="alert"`, and not in the combat's error notice) stay at that square until the next touch or key on the map. A drop that ends squeezed says "Troll: Espremido. Move-se pelo dobro, ataca com desvantagem e sofre ataques com vantagem." until the next touch.
+
+**A creature that stands squeezed** is drawn one size smaller, centred on the squares it holds, on a pale plate with a thin dark edge, with the `compress` mark on its corner; the hidden list says "Espremido" and the legend names it while one stands so.
+
 **"A pé" or "Voando"** (a creature the server says may choose): a segmented control over "Andar \| Saltar", each way with what is left under it ("A pé · 3,0 m", "Voando · 15,0 m"), opening on where the creature is. Choosing sends nothing.
 The lead reads what is left of the way shown and its total ("Restam 3,0 m de 3,0 m."), never the other way's.
 There is no "Andar \| Saltar" while flying.
