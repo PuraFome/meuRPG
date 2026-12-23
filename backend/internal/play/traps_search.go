@@ -20,7 +20,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/logging"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
-	"github.com/PuraFome/meuRPG/backend/internal/play/heldmsg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -136,7 +135,7 @@ func (s *Service) readTrapSearch(ctx context.Context, msg *playv1.SearchForTraps
 	if !has {
 		return nil, errScene(playv1.SceneBlockedReason_SCENE_BLOCKED_REASON_NO_CHARACTER, "you have no living character to search with")
 	}
-	return &trapSearch{m: m, key: key, hash: idem.Hash(heldmsg.HashForm(msg, in.inApp)), req: msg, who: who, skill: skill, in: in, typed2: typed2}, nil
+	return &trapSearch{m: m, key: key, hash: idem.Hash(msg), req: msg, who: who, skill: skill, in: in, typed2: typed2}, nil
 }
 
 // searchSkillOf is the skill the request searches with: its key for the check, or the SRD skill of
@@ -369,7 +368,7 @@ func (s *Service) askSearchGate(ctx context.Context, ts *trapSearch, r *searchTu
 		env.h = r.h // the search's combatTx has no hints of its own: the held row is told through the search's
 	}
 	step, err := s.heldGate(ctx, env, rollSpec{
-		Kind: heldTrapSearch, Key: ts.key, Request: ts.req, Extra: r.cm.faces, Roller: roller,
+		Kind: heldTrapSearch, Key: ts.key, Request: ts.req, Dice: r.cm.kept, Roller: roller,
 		In: held, Modifier: r.bonus, Mode: r.cm.Mode, Floor: r.floor, Lucky: r.opt.Lucky, MayAsk: true, FavorSpent: r.favor.Used, FavorPrompt: r.favor.Prompt,
 	})
 	if err != nil {

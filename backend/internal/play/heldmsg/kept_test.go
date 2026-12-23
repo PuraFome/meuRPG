@@ -1,0 +1,78 @@
+package heldmsg_test
+
+import (
+	"bytes"
+	"slices"
+	"testing"
+
+	"github.com/PuraFome/meuRPG/backend/internal/play/heldmsg"
+)
+
+func TestARowOfAKeptRollIsTheRequestAndItsDice(t *testing.T) {
+	dice := []heldmsg.KeptDie{{EffectID: "e", CharacterID: "c", Key: "spell:guidance", Faces: 4, Sign: 1, Face: 3}}
+	for _, kind := range []string{"scene_check", "group_check", "trap_search", "hint_try"} {
+		for _, kept := range [][]heldmsg.KeptDie{dice, nil} {
+			body, got := heldmsg.Split(kind, heldmsg.Join(kind, []byte("request"), kept))
+			if string(body) != "request" || !slices.Equal(got, kept) {
+				t.Errorf("%s: Split(Join(%v)) = %q, %v", kind, kept, body, got)
+			}
+		}
+	}
+}
+
+// A request ends as the caller sent it when its row has a record of its own, even one that reads as a record.
+func TestBytesACallerSentAreNotReadAsARecord(t *testing.T) {
+	forged := heldmsg.Join("scene_check", []byte("request"), []heldmsg.KeptDie{{Face: 4}})
+	body, dice := heldmsg.Split("scene_check", heldmsg.Join("scene_check", forged, nil))
+	if !bytes.Equal(body, forged) || len(dice) != 0 {
+		t.Errorf("Split() = %q, %v; want the bytes sent and no dice", body, dice)
+	}
+}
+
+func TestARowWithNoRecordIsTheRequestAlone(t *testing.T) {
+	mark := "\x00meurpg.kept-dice\x00"
+	for name, row := range map[string]string{
+		"an old row":           "request",
+		"an empty row":         "",
+		"a mark alone":         mark,
+		"a length too long":    "r\x00\x00\x00\x09" + mark,
+		"a record not of dice": "r{\x00\x00\x00\x01" + mark,
+	} {
+		body, dice := heldmsg.Split("scene_check", []byte(row))
+		if string(body) != row || dice != nil {
+			t.Errorf("%s: Split() = %q, %v; want the row unchanged", name, body, dice)
+		}
+	}
+}
+
+func TestOtherKindsKeepNoRecord(t *testing.T) {
+	row := heldmsg.Join("weapon_attack", []byte("request"), []heldmsg.KeptDie{{Face: 4}})
+	if body, dice := heldmsg.Split("weapon_attack", row); string(row) != "request" || string(body) != "request" || dice != nil {
+		t.Errorf("row %q, Split() = %q, %v; want the request alone", row, body, dice)
+	}
+}
+
+func TestMatchedGivesEachDieTheFaceKeptForItsGiver(t *testing.T) {
+	die := func(effect string, sides, sign int) heldmsg.KeptDie {
+		return heldmsg.KeptDie{EffectID: effect, Faces: sides, Sign: sign}
+	}
+	face := func(d heldmsg.KeptDie, f int32) heldmsg.KeptDie { d.Face = f; return d }
+	maneuver := heldmsg.KeptDie{ManeuverResource: "dice", Key: "look", Faces: 8, Sign: 1}
+	kept := []heldmsg.KeptDie{face(die("guidance", 4, 1), 2), face(die("two", 6, 1), 5), face(die("two", 6, 1), 6), face(maneuver, 7)}
+	for _, c := range []struct {
+		name  string
+		now   []heldmsg.KeptDie
+		faces []int32
+	}{
+		{"the same dice", []heldmsg.KeptDie{die("guidance", 4, 1), die("two", 6, 1), die("two", 6, 1), maneuver}, []int32{2, 5, 6, 7}},
+		{"the first ended", []heldmsg.KeptDie{maneuver}, []int32{7}},
+		{"another effect in its place", []heldmsg.KeptDie{die("recast", 4, 1), maneuver}, []int32{7}},
+		{"the sign changed", []heldmsg.KeptDie{die("guidance", 4, -1)}, nil},
+		{"one more die of a giver", []heldmsg.KeptDie{die("guidance", 4, 1), die("guidance", 4, 1)}, []int32{2}},
+	} {
+		got, faces := heldmsg.Matched(c.now, func(d heldmsg.KeptDie) heldmsg.KeptDie { return d }, kept)
+		if !slices.Equal(faces, c.faces) || len(got) != len(faces) {
+			t.Errorf("%s: Matched() = %v, %v; want faces %v", c.name, got, faces, c.faces)
+		}
+	}
+}

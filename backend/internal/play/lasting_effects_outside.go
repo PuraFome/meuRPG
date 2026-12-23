@@ -148,7 +148,7 @@ func modifiersOf(body []byte) []rules.EffectModifier {
 
 // withEffectDice rolls the dice the effects add to the roll (the app rolls them) and returns the
 // bonus with them: Bênção's d4 on a saving throw. The dice and where they came from are kept for
-// the sources of the roll. The run that answers a held roll takes the faces the question was asked with.
+// the sources of the roll. The run that answers a held roll takes, for each die, the face kept with the question.
 func (s *Service) withEffectDice(ctx context.Context, in rollInput, typed []int32, cm *checkMode, bonus int) (int, error) {
 	for _, b := range cm.Bonuses {
 		bonus += b.Value
@@ -156,8 +156,8 @@ func (s *Service) withEffectDice(ctx context.Context, in rollInput, typed []int3
 	if len(cm.Dice) == 0 {
 		return bonus, nil
 	}
-	if _, answering := heldReplyOf(ctx); answering { // typed is what the question was asked with
-		cm.Dice, typed = heldmsg.Fitting(cm.Dice, func(d effectDie) int { return d.Faces }, typed)
+	if a, answering := heldReplyOf(ctx); answering {
+		cm.Dice, typed = heldmsg.Matched(cm.Dice, keptDie, a.dice)
 		in.inApp = false
 	}
 	rolled, delta, err := s.rollEffectDice(in, cm.Dice, typed)
@@ -166,9 +166,17 @@ func (s *Service) withEffectDice(ctx context.Context, in rollInput, typed []int3
 	}
 	cm.Rolled = rolled
 	for _, d := range rolled {
-		cm.faces = append(cm.faces, clamp32(d.Face, 0, 100))
+		cm.kept = append(cm.kept, keptDie(d))
 	}
 	return bonus + delta, nil
+}
+
+// keptDie is what a held roll keeps of a die an effect added.
+func keptDie(d effectDie) heldmsg.KeptDie {
+	return heldmsg.KeptDie{
+		EffectID: d.EffectID, CharacterID: d.CharacterID, ManeuverResource: d.ManeuverResource,
+		Key: d.Key, Faces: d.Faces, Sign: d.Sign, Face: clamp32(d.Face, 0, 100),
+	}
 }
 
 // shownCheck writes the sources of a check or a saving throw: the mode's, and each die an
