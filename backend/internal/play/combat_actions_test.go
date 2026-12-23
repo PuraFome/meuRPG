@@ -808,7 +808,7 @@ func TestRN02_DamageToAPlayerWaitsForTheMaster(t *testing.T) {
 	// rolled, nor rolled twice; "Não aplicar" drops it and the hit points stay.
 	pens := a.vitals(t, a.pens)
 	a.h.roller.queue(15, 6)
-	hit = a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", confirmingAttack(inAppRoll, []playv1.MasterRule{ruleActionUsed}))
+	hit = a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", confirmingAttack(inAppRoll, []playv1.MasterRule{ruleActionUsed, ruleReach}))
 	id := hit.GetPendingDamage().GetId()
 	_, err = a.settle(t, a.master, e, id, true)
 	wantBlockedBy(t, "applying before rolling", err, blockedNotRolled)
@@ -929,7 +929,7 @@ func TestRN20_PlayersNeverReceiveCAOrHiddenLogEntries(t *testing.T) {
 
 	// The Capitão hits Pensantus: 1d20 (16) + 4 = 20; 1d6 (5) + 2 = 7, applied by the master.
 	a.h.roller.queue(16, 5)
-	capHit := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", inAppRoll)
+	capHit := a.mustAttack(t, a.master, e, "Capitão Goblin", sword, "Pensantus", confirmingAttack(inAppRoll, []playv1.MasterRule{ruleReach}))
 	capID := capHit.GetPendingDamage().GetId()
 	a.mustDamage(t, a.master, e, capID, inAppDamage)
 	if _, err := a.settle(t, a.master, e, capID, true); err != nil {

@@ -75,7 +75,7 @@ func TestHelpAndClearHelpRefusalMessagesAreFrozen(t *testing.T) {
 func TestHelpOfAHelperWithNoNumberForTheTaskIsRefused(t *testing.T) {
 	t.Parallel()
 	a := newSneaks(t)
-	c := a.arena(t, arenaPlan{})
+	c := a.arena(t, arenaPlan{at: map[string][2]int32{"Goblin": {4, 4}, "Brisa": {5, 4}}})
 	c.advance(t, c.hob)
 	c.advance(t, "Goblin")
 

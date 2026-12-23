@@ -16,6 +16,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
@@ -319,7 +320,9 @@ func helpTarget(c *combatTx, v combatViewer, cs []playdb.Combatant, helper playd
 	if target.Defeated || target.Side == helper.Side || target.ID == helper.ID {
 		return target, errContest(playv1.ContestBlockedReason_CONTEST_BLOCKED_REASON_NOT_AN_ALLY, "the target is not a creature the ally can attack")
 	}
-	return target, c.takeReach(v.mayGoPast(), helper, target, combat.MeleeReachFt, "the target is beyond 5 feet of the helper")
+	return target, c.takeReach(v.mayGoPast(), helper, target, "the target is beyond 5 feet of the helper", func(dist int32) (int32, error) {
+		return reach.Past(combat.MeleeReachFt, dist), nil
+	})
 }
 
 // mustBeATask checks that a Help with a check names a check the app knows (a skill or an

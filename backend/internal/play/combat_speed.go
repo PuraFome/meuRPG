@@ -2,10 +2,12 @@ package play
 
 import (
 	"context"
+	"math"
 	"slices"
 
 	"github.com/jackc/pgx/v5"
 
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	playdb "github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -34,6 +36,12 @@ func speedAtDFt(c playdb.Combatant, ft int32) int {
 		speed = speed * int(c.EffectSpeedPct) / 100
 	}
 	return speed
+}
+
+// speedsNow is each of its speeds as speedAtDFt leaves it (Combatant.speeds_now), 0 for a kind it does not have.
+func speedsNow(c playdb.Combatant) *playv1.CombatantSpeeds {
+	at := func(ft int32) int32 { return clamp32(speedAtDFt(c, ft)*int(min(ft, 1)), 0, math.MaxInt32) }
+	return &playv1.CombatantSpeeds{WalkDft: at(c.SpeedFt), FlyDft: at(c.SpeedFlyFt), SwimDft: at(c.SpeedSwimFt), ClimbDft: at(c.SpeedClimbFt), BurrowDft: at(c.SpeedBurrowFt)}
 }
 
 // speedsOf is the combatant's speed on each surface and what it has spent this turn.

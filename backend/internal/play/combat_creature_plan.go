@@ -12,6 +12,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
@@ -25,6 +26,20 @@ import (
 // none (a player's character, an NPC made by hand).
 func (s *Service) monsterKeyOf(ctx context.Context, c *combatTx, who playdb.Combatant) (string, error) {
 	return s.monsterKeyIn(ctx, c.tx, c.session.CampaignID, who)
+}
+
+// naturalReachFt is the reach of who's grapple, shove and hold (reach.NaturalFor): the one road both the refusal and the
+// hold's end (beyondReachFt) and the listed targets take.
+func (s *Service) naturalReachFt(ctx context.Context, tx pgx.Tx, campaignID string, who playdb.Combatant, sheet link.Sheet) (int, error) {
+	key, err := s.monsterKeyIn(ctx, tx, campaignID, who)
+	if err != nil || key == "" {
+		return reach.Natural(sheet), err
+	}
+	content, err := s.roster.RulesContent(ctx, tx, campaignID)
+	if err != nil {
+		return 0, err
+	}
+	return reach.NaturalFor(content, key, sheet), nil
 }
 
 // monsterKeyIn is monsterKeyOf outside a write: tx is the open transaction, or nil for a read.
@@ -42,12 +57,9 @@ func (s *Service) monsterKeyIn(ctx context.Context, tx pgx.Tx, campaignID string
 	return chars[0].MonsterKey, nil
 }
 
-// planOfAction finds the action of the combatant's stat block that has the key.
-func (s *Service) planOfAction(ctx context.Context, c *combatTx, who playdb.Combatant, actionKey string) (rules.ActionPlan, bool, error) {
-	monster, err := s.monsterKeyOf(ctx, c, who)
-	if err != nil || monster == "" || !strings.HasPrefix(actionKey, monster+"#") {
-		return rules.ActionPlan{}, false, err
-	}
+// planByKey finds the action a key written by the server names, whatever the combatant is now: a druid who
+// left the form keeps what the beast's hit did.
+func (s *Service) planByKey(ctx context.Context, c *combatTx, actionKey string) (rules.ActionPlan, bool, error) {
 	content, err := s.contentOf(ctx, c)
 	if err != nil {
 		return rules.ActionPlan{}, false, err
@@ -56,14 +68,27 @@ func (s *Service) planOfAction(ctx context.Context, c *combatTx, who playdb.Comb
 	return plan, ok, nil
 }
 
+// planOfAction finds the action of the combatant's stat block that has the key.
+func (s *Service) planOfAction(ctx context.Context, c *combatTx, who playdb.Combatant, actionKey string) (rules.ActionPlan, bool, error) {
+	monster, err := s.monsterKeyOf(ctx, c, who)
+	if err != nil || monster == "" || !strings.HasPrefix(actionKey, monster+"#") {
+		return rules.ActionPlan{}, false, err
+	}
+	return s.planByKey(ctx, c, actionKey)
+}
+
 // planOfAttack finds the action of the attacker's stat block that an attack of its sheet is: a creature's
-// attack has the action's key; an NPC made from a stat block has a basic sheet whose attack is named like
-// the action (cut to the sheet's length).
+// attack and a beast form's have the action's key, which is enough to find it; an NPC made from a stat block
+// has a basic sheet whose attack is named like the action (cut to the sheet's length).
 // Two actions whose names are equal up to the cut are told apart by the numbers of the sheet's attack (attack
 // bonus, damage, range). When the numbers do not tell them apart either, and one of them is limited, the attack
 // is refused when refuse is set (the making of the attack): the limit cannot be enforced on the right action.
 // What follows the attack (its damage, its rider) never refuses.
 func (s *Service) planOfAttack(ctx context.Context, c *combatTx, attacker playdb.Combatant, attackKey string, refuse bool) (rules.ActionPlan, bool, error) {
+	if strings.Contains(attackKey, "#") {
+		plan, ok, err := s.planByKey(ctx, c, attackKey)
+		return plan, ok && plan.Attack != nil, err
+	}
 	if attacker.Kind != kindNPC && attacker.Kind != kindCreature {
 		return rules.ActionPlan{}, false, nil
 	}
@@ -74,10 +99,6 @@ func (s *Service) planOfAttack(ctx context.Context, c *combatTx, attacker playdb
 	content, err := s.contentOf(ctx, c)
 	if err != nil {
 		return rules.ActionPlan{}, false, err
-	}
-	if strings.Contains(attackKey, "#") {
-		plan, ok := content.MonsterActionPlan(attackKey)
-		return plan, ok && plan.Attack != nil, nil
 	}
 	sheet, err := s.sheetOf(ctx, c.tx, c.session.CampaignID, attacker)
 	if err != nil {

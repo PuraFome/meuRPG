@@ -12,10 +12,10 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
-	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -679,6 +679,19 @@ func (s *Service) startContest(ctx context.Context, m authz.Membership, msg *pla
 // initiatorIsNPC says the combatant is not a player's.
 func initiatorIsNPC(c playdb.Combatant) bool { return c.UserID == nil }
 
+// beyondReachFt is how far dist is past the reach of who's grapple and shove (naturalReachFt); a gone sheet reaches 5 ft.
+func (s *Service) beyondReachFt(ctx context.Context, tx pgx.Tx, campaignID string, who playdb.Combatant, dist int32) (int32, error) {
+	if dist <= reach.TouchFt {
+		return 0, nil // no sheet read: every creature reaches this far
+	}
+	sheet, err := s.sheetOf(ctx, tx, campaignID, who)
+	if err := ignoreGone(err); err != nil {
+		return 0, err
+	}
+	ft, err := s.naturalReachFt(ctx, tx, campaignID, who, sheet)
+	return reach.Past(ft, dist), err
+}
+
 // mustBeInReach checks that the target is a size the combatant may grapple or shove and then within its reach (SRD 5.1,
 // "Grappling"), for every initiator: a player is refused and the master is warned (#1209, #1252).
 func (s *Service) mustBeInReach(ctx context.Context, c *combatTx, v combatViewer, who, target playdb.Combatant) error {
@@ -688,11 +701,9 @@ func (s *Service) mustBeInReach(ctx context.Context, c *combatTx, v combatViewer
 			return err
 		}
 	}
-	ft, err := s.holdReachFt(ctx, c.tx, c.session.CampaignID, who)
-	if err != nil {
-		return err
-	}
-	return c.takeReach(v.mayGoPast(), who, target, conv.Int32(ft), "the target is beyond your reach")
+	return c.takeReach(v.mayGoPast(), who, target, "the target is beyond your reach", func(dist int32) (int32, error) {
+		return s.beyondReachFt(ctx, c.tx, c.session.CampaignID, who, dist)
+	})
 }
 
 // contestAnswer is a RespondContest request read and checked: everything the transaction
@@ -1466,8 +1477,8 @@ func (s *Service) holdEnds(ctx context.Context, c *combatTx, by map[string]playd
 		return false, nil
 	}
 	dist, _ := distanceFt(grappler, grappled)
-	ft, err := s.holdReachFt(ctx, c.tx, c.session.CampaignID, grappler)
-	return int(dist) > ft, err
+	missing, err := s.beyondReachFt(ctx, c.tx, c.session.CampaignID, grappler, dist)
+	return missing > 0, err
 }
 
 // pruneHolds ends the grapples that no longer hold, after any change of a combat (SRD 5.1,

@@ -1,10 +1,12 @@
-// Package statblock reads an action of a stat block (rules.ActionPlan) as the combat does: the action a sheet's attack is
-// made from, its name, and the spell the spell machinery reads it as. It needs no store: play calls it.
+// Package statblock reads the actions of a stat block over plain values: the one an attack of an NPC's basic sheet was made
+// from, its name and the action as the spell machinery reads it.
 package statblock
 
 import (
 	"slices"
+	"strings"
 
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
@@ -44,12 +46,12 @@ func sameNumbers(a rules.ActionPlan, at link.Attack) bool {
 	}
 	d := a.Damage[0]
 	return a.Attack.Bonus == at.ToHit && d.Dice.Count == at.DiceCount && d.Dice.Sides == at.DiceSides &&
-		d.Dice.Bonus == at.DiceBonus && d.TypeKey == at.DamageType && SheetRange(a.Attack) == at.RangeFt
+		d.Dice.Bonus == at.DiceBonus && d.TypeKey == at.DamageType && sheetRangeOf(a.Attack) == at.RangeFt
 }
 
-// SheetRange is the range a basic sheet writes for the attack: the range of a ranged or thrown attack, else
+// sheetRangeOf is the range a basic sheet writes for the attack: the range of a ranged or thrown attack, else
 // the reach, and 0 for a melee attack at the normal reach.
-func SheetRange(a *rules.ActionAttack) int {
+func sheetRangeOf(a *rules.ActionAttack) int {
 	reach := a.ReachFt
 	if a.RangeFt > 0 {
 		reach = a.RangeFt
@@ -57,23 +59,15 @@ func SheetRange(a *rules.ActionAttack) int {
 	if a.Melee && reach <= normalReachFt {
 		return 0
 	}
-	return min(reach, maxRangeFt)
+	return min(reach, maxPlanRangeFt)
 }
 
-// normalReachFt is the reach of a melee attack a basic sheet writes as range 0; maxRangeFt the longest
+// normalReachFt is the reach of a melee attack a basic sheet writes as range 0; maxPlanRangeFt the longest
 // range it keeps (characters.maxRangeFt).
 const (
-	normalReachFt = 5
-	maxRangeFt    = 600
+	normalReachFt  = 5
+	maxPlanRangeFt = 600
 )
-
-// Name is the action's name in Portuguese, or its English name when the content has no translation.
-func Name(plan rules.ActionPlan) string {
-	if plan.NamePT != "" {
-		return plan.NamePT
-	}
-	return plan.Name
-}
 
 // cutName cuts an action's name to the length a basic sheet keeps.
 func cutName(name string) string {
@@ -83,8 +77,16 @@ func cutName(name string) string {
 	return name
 }
 
-// diceOf is a damage part of an action as the spell machinery rolls it.
-func diceOf(d rules.ActionDamage) link.Dice {
+// Name is the action's name in Portuguese, or its English name when the content has no translation.
+func Name(plan rules.ActionPlan) string {
+	if plan.NamePT != "" {
+		return plan.NamePT
+	}
+	return plan.Name
+}
+
+// diceOfPlan is a damage part of an action as the spell machinery rolls it.
+func diceOfPlan(d rules.ActionDamage) link.Dice {
 	return link.Dice{Count: d.Dice.Count, Sides: d.Dice.Sides, Bonus: d.Dice.Bonus, DamageType: d.TypeKey}
 }
 
@@ -102,7 +104,7 @@ func Spell(plan rules.ActionPlan) link.Spell {
 			sp.SaveOnSuccess = "none"
 		}
 		for _, d := range sv.Damage {
-			sp.Damages = append(sp.Damages, diceOf(d))
+			sp.Damages = append(sp.Damages, diceOfPlan(d))
 		}
 	}
 	if a := plan.Area; a != nil {
@@ -112,12 +114,34 @@ func Spell(plan rules.ActionPlan) link.Spell {
 		case rules.AreaRadius:
 			sp.AreaShape = rules.AreaSphere
 		case rules.AreaSphere, rules.AreaCylinder:
-			sp.RangeKind, sp.RangeFt = rules.RangeRanged, maxPointFt
+			sp.RangeKind, sp.RangeFt = rules.RangeRanged, maxPlanPointFt
 		}
 	}
 	return sp
 }
 
-// maxPointFt is how far from the creature the point of a sphere or cylinder may be: the stat block
+// maxPlanPointFt is how far from the creature the point of a sphere or cylinder may be: the stat block
 // words the distance in its text, and the master places the point.
-const maxPointFt = 120
+const maxPlanPointFt = 120
+
+// NameActions writes on each pending damage whose attack_key names a stat block action (it holds a "#") that
+// action's Portuguese name. The key is the viewer's, so a row whose key is kept back from the viewer has no
+// name here either. The content is read once, and only when some row needs it.
+func NameActions(rows []*playv1.PendingDamage, content func() (*rules.Content, error)) error {
+	var c *rules.Content
+	for _, p := range rows {
+		if !strings.Contains(p.GetAttackKey(), "#") {
+			continue
+		}
+		if c == nil {
+			var err error
+			if c, err = content(); err != nil {
+				return err
+			}
+		}
+		if plan, ok := c.MonsterActionPlan(p.GetAttackKey()); ok {
+			p.ActionNamePt = Name(plan)
+		}
+	}
+	return nil
+}
