@@ -81,7 +81,8 @@ export class MasterReleaseStep {
       const at = fields().indexOf(e.target as HTMLInputElement);
       this.release().field = at < 0 ? null : at;
     };
-    // Only the master leaving for something else forgets the field: a step taken off the screen leaves no such event.
+    // Only the focus leaving for another control forgets the field: a step taken off the screen leaves no such event, and a
+    // press that takes no focus (a finger that scrolls) leaves the field as it is.
     const left = (e: Event) => {
       if (!host.contains(e.target as Node)) {
         this.release().field = null;
@@ -89,12 +90,10 @@ export class MasterReleaseStep {
     };
     host.addEventListener('focusin', entered);
     document.addEventListener('focusin', left, true);
-    document.addEventListener('pointerdown', left, true);
     inject(DestroyRef).onDestroy(() => {
       host.removeEventListener('input', keep, true);
       host.removeEventListener('focusin', entered);
       document.removeEventListener('focusin', left, true);
-      document.removeEventListener('pointerdown', left, true);
     });
     // The fields come and go (a step drawn again, a roll given back): each time they are filled from what was typed.
     const restore = () => {
