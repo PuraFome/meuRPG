@@ -1332,6 +1332,46 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       expect(answerReaction).toHaveBeenCalledTimes(1);
       expect(markReactionRolling).not.toHaveBeenCalled();
     });
+
+    it('keeps the list pickable, unpicked, and offers "Tentar de novo" when that read fails', async () => {
+      let fallen = false;
+      let down = false;
+      answerReaction.mockResolvedValue({ encounter: listed(5, true), result: { used: false } });
+      const s = setup({
+        mode: DiceMode.APP,
+        preference: DicePreference.APP,
+        second: true,
+        gone: () => fallen,
+        failOptions: () => down,
+      });
+      await s.settle();
+      s.button('Atacar o Zumbi 1').click();
+      await s.settle();
+      fallen = true;
+      down = true;
+      await drop(s);
+      await s.settle();
+      const list = () => flat(s.el.querySelector('app-readied-aim'));
+      const use = () => s.el.querySelector('[data-use]') as HTMLButtonElement;
+      expect(list()).toContain('Não deu para ler quem está ao alcance.');
+      expect(list()).toContain('Zumbi 2');
+      expect(s.el.querySelector('app-readied-aim input:checked')).toBeNull();
+      expect(flat(use())).toBe('Atacar');
+      expect(use().getAttribute('aria-disabled')).toBe('true');
+      const radios = s.el.querySelectorAll<HTMLInputElement>('app-readied-aim input[type=radio]');
+      radios[radios.length - 1].click();
+      await s.settle();
+      expect(flat(use())).toBe('Atacar o Zumbi 2');
+      expect(use().getAttribute('aria-disabled')).not.toBe('true');
+      down = false;
+      s.button('Tentar de novo').click();
+      await s.settle();
+      await s.settle();
+      expect(list()).not.toContain('Não deu para ler');
+      expect(list()).not.toContain('Zumbi 1');
+      expect(flat(use())).toBe('Atacar');
+      expect(s.button('Tentar de novo')).toBeUndefined();
+    });
   });
 
   describe('the result', () => {
