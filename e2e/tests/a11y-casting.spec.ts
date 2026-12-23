@@ -614,6 +614,23 @@ async function scanOutsideCastingScreens(browser: Browser, colorScheme: 'light' 
     await expectScreenPasses(p, `Encerrar a magia, a confirmação ${where}`);
     await p.locator('app-cast-confirm-sheet').getByRole('button', { name: 'Cancelar' }).click();
 
+    // A cast that went past a rule (mw-06): the master casts for Pensantus on two targets, one more than the slot takes.
+    const past = await callRPC(m, 'meurpg.play.v1.CastingService/CastSpellOutsideCombat', {
+      campaignId,
+      casterCharacterId: table.characterId,
+      spellKey: 'spell:mage-armor',
+      slot: { level: 1 },
+      targetIds: [table.characterId, friend.characterId],
+      confirmedRules: ['MASTER_RULE_TARGET_COUNT'],
+      idempotencyKey: crypto.randomUUID(),
+    });
+    expect(past.ok(), await past.text()).toBeTruthy();
+    await expect(p.locator('app-casting-panel').getByText('Só você e o mestre veem')).toBeVisible();
+    await expectScreenPasses(p, `O que foi conjurado, o mestre seguiu mesmo assim, visto pelo dono ${where}`);
+    await m.locator('app-casting-panel').getByRole('button', { name: /O que foi conjurado nesta sessão/ }).click();
+    await expect(m.locator('app-casting-panel').getByText('Você e o dono de Pensantus veem')).toBeVisible();
+    await expectScreenPasses(m, `O que foi conjurado, o mestre seguiu mesmo assim, visto pelo mestre ${where}`);
+
     // A ritual: the way, the time computed, and the cast waiting for the master.
     const ritual = await openCastOf(p, 'Alarme');
     await pickChoice(ritual, 'Como ritual');

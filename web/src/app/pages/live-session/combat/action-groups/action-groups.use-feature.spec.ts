@@ -130,7 +130,7 @@ describe('ActionGroups: a feature taken with UseFeature (#743)', () => {
     expect(b.classList.contains('row__btn--off')).toBe(true);
     expect(b.getAttribute('aria-disabled')).toBeNull();
     expect(b.getAttribute('aria-label')).toBe(
-      'Usar Entidade simbiótica: o mestre pode usar mesmo assim',
+      'Usar Entidade simbiótica: o app avisa antes de usar',
     );
     b.click();
     fixture.detectChanges();

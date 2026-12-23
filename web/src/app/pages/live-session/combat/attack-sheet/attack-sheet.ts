@@ -40,6 +40,7 @@ import { FavorSpendBox } from '../../../../shared/favor-spend/favor-spend';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
 import { HeldRollPrompt } from '../../../../shared/held-roll-prompt/held-roll-prompt';
 import { RollDieOffer } from '../../../../shared/roll-die-offer/roll-die-offer';
+import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
@@ -174,6 +175,7 @@ export class AttackSheet {
     api: this.api,
     trade: this.trade,
     animator: this.animator,
+    warning: inject(MasterWarning),
     attack: this.attack,
     name: this.name,
     modeChoice: () => this.mode.choice(),

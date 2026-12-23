@@ -140,3 +140,12 @@ func TestAttacksLeftAfterAStepOfTheRoutine(t *testing.T) {
 		t.Error("a routine is open with the action spent on something else")
 	}
 }
+
+func TestOptionsSayTheAttacksAStepReplaced(t *testing.T) {
+	t.Parallel()
+	turn := TurnState{ActionUsed: true, LastAttackKey: RoutineAttackKey, AttacksReplaced: 1}
+	eco := Options(rules.Derived{AttacksPerAction: 3}, turn, Usage{}).Economy
+	if eco.AttacksLeft != 2 || eco.AttacksReplaced != 1 {
+		t.Errorf("economy = %d left, %d replaced, want 2 and 1", eco.AttacksLeft, eco.AttacksReplaced)
+	}
+}

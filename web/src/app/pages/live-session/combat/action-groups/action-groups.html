@@ -405,7 +405,7 @@
       [economy]="featureEconomy(f)"
       [detail]="featureDetail(f)"
       [button]="featureVerb(f)"
-      [buttonLabel]="featureVerb(f) + ' ' + (f.action?.namePt ?? '') + (overridable(f) ? ': o mestre pode usar mesmo assim' : '')"
+      [buttonLabel]="featureVerb(f) + ' ' + (f.action?.namePt ?? '') + (overridable(f) ? ': o app avisa antes de usar' : '')"
       [off]="featureOff(f) || !!locked()"
       [overridable]="overridable(f)"
       [reason]="locked() || featureWhy(f)"

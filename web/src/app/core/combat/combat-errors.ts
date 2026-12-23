@@ -141,6 +141,7 @@ export function rechargeText(recharge: Recharge): string {
 export const MASTER_RULE_TEXT: ReadonlyMap<MasterRule, string> = new Map([
   [MasterRule.SPELL_RANGE, 'Fora do alcance da magia'],
   [MasterRule.REACH, 'Fora do alcance'],
+  [MasterRule.ACTION_RANGE, 'Fora do alcance da ação'],
   [MasterRule.GRAPPLE_SIZE, 'Grande demais: no máximo um tamanho acima'],
   [MasterRule.ACTION_RANGE, 'Fora do alcance da ação'],
   [MasterRule.TOTAL_COVER, 'O alvo está atrás de cobertura total'],

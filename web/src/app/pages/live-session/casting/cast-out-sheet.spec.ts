@@ -22,6 +22,8 @@ import {
 } from '../../../core/casting/casting-testing';
 import { CastOutSheet, type CastOutData } from './cast-out-sheet';
 import { nextTurn } from '../../../../test-settle';
+import { answerWarnings, warningError } from '../../../shared/rule-warning/rule-warning-testing';
+import { MasterRule } from '../../../../gen/meurpg/play/v1/rule_warning_pb';
 
 const plain = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 
@@ -665,5 +667,25 @@ describe('CastOutSheet (MR-048)', () => {
     expect(plain(el.querySelector('.frame__title')?.textContent)).toBe('Conjurar: como NPC');
     await click('label.row', 'Lich');
     expect(plain(el.querySelector('.frame__title')?.textContent)).toBe('Conjurar: Lich');
+  });
+
+  it('asks the master first: "Cancelar" keeps the picks, a yes sends the listed rules', async () => {
+    const { el, api, click } = await setup(withSpells(cure), { master: true });
+    const warned = warningError([MasterRule.SPELL_RANGE]);
+    const cast = vi.spyOn(api, 'cast').mockRejectedValueOnce(warned).mockRejectedValueOnce(warned);
+    api.cast_ = outsideCast({ spellNamePt: 'Curar Ferimentos', status: OutsideCastStatus.ENDED });
+    const dialog = answerWarnings(false, true);
+    await click('label.row', 'Curar Ferimentos');
+    await click('label.row', '1º nível');
+    await click('label.row', 'Toren');
+
+    await click('.roll-picker, button', 'Conjurar e rolar no app');
+    expect(dialog.opened[0].subtitle).toBe('Ilaria · Curar Ferimentos');
+    expect(cast).toHaveBeenCalledTimes(1);
+    expect(el.querySelector('.mr-notice--danger')).toBeNull();
+
+    await click('.roll-picker, button', 'Conjurar e rolar no app');
+    expect(cast.mock.lastCall?.[0].confirmedRules).toEqual([MasterRule.SPELL_RANGE]);
+    expect(cast.mock.lastCall?.[0].targetIds).toEqual(['toren']);
   });
 });

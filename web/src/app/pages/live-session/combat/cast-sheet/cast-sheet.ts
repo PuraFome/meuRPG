@@ -47,6 +47,7 @@ import { TeleportMap } from '../../../../shared/area-picker/teleport-map';
 import { HeldFollow } from '../../../../core/held-rolls/held-follow';
 import { heldOfferOf } from '../../../../core/held-rolls/held-roll-offer';
 import { HeldRollPrompt } from '../../../../shared/held-roll-prompt/held-roll-prompt';
+import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
@@ -269,6 +270,7 @@ export class CastSheet {
     {
       api: this.api,
       animator: this.animator,
+      warning: inject(MasterWarning),
       fav: this.fav,
       // Only a release has a window to lose: an ordinary cast shows every refusal's sentence.
       windowClosed: this.release ? () => this.watch?.closedByServer() : undefined,

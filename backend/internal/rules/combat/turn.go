@@ -108,6 +108,8 @@ type Economy struct {
 	// AttacksLeft how many remain: all of them before the first attack, none
 	// once the action is spent on something else.
 	AttacksPerAction, AttacksLeft int
+	// AttacksReplaced is how many attacks of an NPC's Multiattack the steps of this turn took the place of.
+	AttacksReplaced int
 }
 
 // Option is something the character may try. When Enabled is false, Reason
@@ -240,6 +242,7 @@ func economyOf(d rules.Derived, turn TurnState) Economy {
 	}
 	e.AttacksPerAction = max(d.AttacksPerAction, 1)
 	e.AttacksLeft = AttacksLeft(e.AttacksPerAction, turn)
+	e.AttacksReplaced = turn.AttacksReplaced
 	return e
 }
 

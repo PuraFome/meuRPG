@@ -20,12 +20,17 @@ import {
   sheetTitleWith,
   isSettled,
   named,
+  proneLine,
+  pushLine,
   sizeWord,
   whoIs,
 } from '../../../../core/combat/contest-view';
 import type { Who } from '../../../../core/combat/contest-view';
 import { joinDots, tight } from '../../../../core/format/text';
 import { metersText } from '../../../../core/units';
+import { combatSubject, type RuleSubject } from '../../../../core/combat/rule-warning';
+import type { Encounter } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { ShoveBlockedReason } from '../../../../../gen/meurpg/play/v1/contest_types_pb';
 
 /** Where the sheet is: choosing the target, rolling, waiting for the other side, choosing what a won shove does, or the result. */
 export type Stage = 'target' | 'roll' | 'wait' | 'choice' | 'result';
@@ -173,4 +178,28 @@ export function startInputOf(
     ...(maneuverKey ? { maneuverKey, maneuverFace } : {}),
     ...(spendFavor ? { spendFavor } : {}),
   };
+}
+
+/** What the won shove's choice says: the lead, the two cards' sentences and whether the push is out. */
+export function shoveTextOf(contest: ContestView | undefined, other: Who) {
+  const c = contest?.shoveChoice;
+  return {
+    lead: `Escolha o que fazer com ${named(other)}.`,
+    prone: proneLine(other),
+    push: pushLine(c?.pushBlocked ?? ShoveBlockedReason.UNSPECIFIED),
+    pushOff: !c || !c.pushAvailable,
+  };
+}
+
+/** Who and what the master's warning is about, with the target's size when there is one. */
+export function warningSubjectOf(
+  encounter: Encounter | null | undefined,
+  initiatorId: string,
+  purpose: ContestPurpose,
+  targetId: string,
+): RuleSubject {
+  return combatSubject(encounter, initiatorId, sheetTitle(purpose), {
+    picked: targetId ? 1 : 0,
+    size: (id) => sizeWord(encounter?.combatants.find((c) => c.id === id)?.size ?? 0),
+  });
 }

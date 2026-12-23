@@ -26,7 +26,6 @@ import {
   ContestKind,
   ContestPurpose,
   ContestSkill,
-  ShoveBlockedReason,
   ShoveOutcome,
 } from '../../../../../gen/meurpg/play/v1/contest_types_pb';
 import { ActionKey } from '../../../../core/connect/idempotency';
@@ -41,10 +40,7 @@ import {
   escapeIntro,
   holdLine,
   initiatorVerdict,
-  named,
   ofNamed,
-  proneLine,
-  pushLine,
   sheetTitle,
   signed,
   sizeWord,
@@ -62,6 +58,8 @@ import {
   GRAPPLE_STEPS,
   type Stage,
   checkOf,
+  shoveTextOf,
+  warningSubjectOf,
   startInputOf,
   limitTextOf,
   maneuverWhy,
@@ -79,6 +77,8 @@ import { injectSheet, openSheet } from '../../../../shared/sheet/sheet-host';
 import { upFirst } from '../../../../core/format/text';
 import { FavorSpend, circumstancesOfNotes, favorWho } from '../../../../core/play/favor-spend';
 import { FavorState } from '../../../../core/play/favor-state';
+import { RULE_CANCELLED } from '../../../../core/combat/rule-warning';
+import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 
 /** What the page hands the initiator's sheet: a grapple, a shove or an escape. */
 export interface ContestSheetData {
@@ -170,6 +170,7 @@ export class ContestSheet {
   /** What a won shove will do. */
   protected readonly outcome = signal<ShoveOutcome | null>(null);
 
+  private readonly warning = inject(MasterWarning);
   private readonly injector = inject(Injector);
   private get resources(): ResourceClient {
     return this.injector.get(ResourceClient); // built when a question is answered: the sheet needs it for no other call
@@ -320,15 +321,7 @@ export class ContestSheet {
   // ---- the shove's choice ----
 
   /** What the won shove's choice says: the lead, the two cards' sentences and whether the push is out. */
-  protected readonly shove = computed(() => {
-    const c = this.contest()?.shoveChoice;
-    return {
-      lead: `Escolha o que fazer com ${named(this.other())}.`,
-      prone: proneLine(this.other()),
-      push: pushLine(c?.pushBlocked ?? ShoveBlockedReason.UNSPECIFIED),
-      pushOff: !c || !c.pushAvailable,
-    };
-  });
+  protected readonly shove = computed(() => shoveTextOf(this.contest(), this.other()));
   protected readonly upFirst = upFirst;
   protected readonly ofNamed = ofNamed;
 
@@ -406,7 +399,14 @@ export class ContestSheet {
         this.maneuverFace(),
         this.fav.spend(),
       );
-      const res = await this.api.start(input, this.startKeys.keyFor(input));
+      const res = await this.warning.send(
+        () => warningSubjectOf(this.encounter(), this.data.initiatorId, this.data.purpose, target),
+        this.startKeys.keyFor(input),
+        (confirmedRules, key) => this.api.start({ ...input, confirmedRules }, key),
+      );
+      if (res === RULE_CANCELLED) {
+        return;
+      }
       this.fav.spent();
       this.data.state.apply(res.encounter);
       if (!res.contest) {
