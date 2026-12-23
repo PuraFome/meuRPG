@@ -187,11 +187,20 @@ func retryOfHeld(msg interface {
 			return false
 		}
 		pinned := msg.ProtoReflect().New().Interface()
-		if row.WindowHold || proto.Unmarshal(row.Request, pinned) != nil {
+		if row.WindowHold || unmarshalKept(row.Request, pinned) != nil {
 			return false
 		}
 		return !hashDiffers(stored, idem.Hash(pinned)) && heldmsg.SameApartFromPins(msg, pinned)
 	}
+}
+
+// unmarshalKept reads the request a hold kept into req, which a hold that two paths share keeps with its type (keptAs).
+func unmarshalKept(body []byte, req proto.Message) error {
+	var kept anypb.Any
+	if proto.Unmarshal(body, &kept) == nil && kept.MessageName() == req.ProtoReflect().Descriptor().FullName() {
+		return kept.UnmarshalTo(req) //nolint:wrapcheck // the caller reads it as not the same request
+	}
+	return proto.Unmarshal(body, req) //nolint:wrapcheck // the same
 }
 
 // attackOfRequest is the attack and the target of the request a weapon attack's hold kept.

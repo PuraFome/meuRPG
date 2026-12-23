@@ -235,7 +235,7 @@ func (s *Service) giveHelp(ctx context.Context, c *combatTx, m authz.Membership,
 	if _, err := breakRun(ctx, c, helper); err != nil {
 		return actionEvent{}, err
 	}
-	if err := spendAction(ctx, c, helper, v.master); err != nil {
+	if err := spendAction(ctx, c, helper); err != nil {
 		return actionEvent{}, err
 	}
 	inserted, err := c.q.InsertHelp(ctx, row)

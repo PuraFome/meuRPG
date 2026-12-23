@@ -47,12 +47,16 @@ func markMeleeHit(ctx context.Context, c *combatTx, attacker playdb.Combatant, a
 	return nil
 }
 
-// grappleManeuverRefusal says why a maneuver cannot start a grapple now, nil when it can:
-// no bonus action, no melee hit this turn, no use. The master is not held to the economy.
-func (s *Service) grappleManeuverRefusal(c *combatTx, who playdb.Combatant, usesLeft int32, master bool) error {
+// grappleManeuverRefusal says why a maneuver cannot start a grapple now, nil when it can: the bonus action is spent
+// (the master is warned), no melee weapon hit this turn, or no use left.
+func (s *Service) grappleManeuverRefusal(c *combatTx, who playdb.Combatant, usesLeft int32, v combatViewer) error {
+	if who.BonusActionUsed {
+		spent := errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_BONUS_ACTION_USED, "the bonus action of this turn is used")
+		if err := c.takeEconomy(v, who.ID, spent); err != nil {
+			return err
+		}
+	}
 	switch {
-	case who.BonusActionUsed && !master:
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_BONUS_ACTION_USED, "the bonus action of this turn is used")
 	case conv.OrZero(who.MeleeHitTurn) != turnKey(c.enc):
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NO_MELEE_HIT, "no melee weapon hit this turn")
 	case usesLeft <= 0:
@@ -61,9 +65,8 @@ func (s *Service) grappleManeuverRefusal(c *combatTx, who playdb.Combatant, uses
 	return nil
 }
 
-// useGrappleManeuver checks and spends what a grapple started by a maneuver costs (the
-// bonus action and one use) and returns the maneuver.
-func (s *Service) useGrappleManeuver(ctx context.Context, c *combatTx, campaignID string, who playdb.Combatant, sheet link.Sheet, key string, master bool) (link.Maneuver, error) {
+// checkGrappleManeuver finds the maneuver a grapple is started by and checks it may start one now.
+func (s *Service) checkGrappleManeuver(ctx context.Context, c *combatTx, campaignID string, who playdb.Combatant, sheet link.Sheet, key string, v combatViewer) (link.Maneuver, error) {
 	if who.Kind != kindPlayer {
 		return link.Maneuver{}, connect.NewError(connect.CodeInvalidArgument, errors.New("only a player's character uses a maneuver"))
 	}
@@ -75,18 +78,20 @@ func (s *Service) useGrappleManeuver(ctx context.Context, c *combatTx, campaignI
 	if err != nil {
 		return link.Maneuver{}, err
 	}
-	if err := s.grappleManeuverRefusal(c, who, usesLeftOf(vit)[m.Resource], master); err != nil {
-		return link.Maneuver{}, err
-	}
+	return m, s.grappleManeuverRefusal(c, who, usesLeftOf(vit)[m.Resource], v)
+}
+
+// spendGrappleManeuver spends what the maneuver costs: one use and the bonus action.
+func (s *Service) spendGrappleManeuver(ctx context.Context, c *combatTx, who playdb.Combatant, m link.Maneuver) error {
 	if _, err := s.spendResource(ctx, c, who.CharacterID, m.Resource, 1); err != nil {
-		return link.Maneuver{}, err
+		return err
 	}
 	if err := c.q.SetCombatantEconomy(ctx, playdb.SetCombatantEconomyParams{
 		ID: who.ID, ActionUsed: who.ActionUsed, BonusActionUsed: true, ReactionUsed: who.ReactionUsed, Dashed: who.Dashed,
 	}); err != nil {
-		return link.Maneuver{}, fmt.Errorf("spend the bonus action: %w", err)
+		return fmt.Errorf("spend the bonus action: %w", err)
 	}
-	return m, nil
+	return nil
 }
 
 // rollManeuverDie rolls the die of a maneuver in the app, or reads the face typed for a

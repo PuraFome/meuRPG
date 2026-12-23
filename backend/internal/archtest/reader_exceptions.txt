@@ -44,8 +44,6 @@ internal/play/combat_contests.go (*Service).mustBeInReach flag 1
 internal/play/combat_contests.go (*Service).readAnswerRun flag 1
 internal/play/combat_contests.go (*Service).rollContestInitiator flag 1
 internal/play/combat_contests.go (*Service).rollDefender flag 1
-internal/play/combat_contests.go (*Service).spendContest flag 1
-internal/play/combat_contests.go (*Service).spendContestAttack flag 2
 internal/play/combat_contests.go checkContestKind role 1
 internal/play/combat_contests.go parseContestAnswer role 1
 internal/play/combat_contests.go sidesOfContest flag 1
@@ -106,7 +104,6 @@ internal/play/combat_groupcheck.go (*Service).addGroupMembers flag 2
 internal/play/combat_groupcheck.go (*Service).buildGroupCheckView flag 2
 internal/play/combat_groupcheck.go (*Service).groupViewerOf flag 1
 internal/play/combat_groupcheck.go (*Service).groupViewerOf role 1
-internal/play/combat_help.go (*Service).giveHelp flag 1
 internal/play/combat_help.go (*Service).mustHaveHelpAction flag 1
 internal/play/combat_help.go helpTarget flag 1
 internal/play/combat_hide.go (*Service).hider flag 1

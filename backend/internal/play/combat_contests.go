@@ -49,26 +49,27 @@ func mustBeRunning(c *combatTx) error {
 	return nil
 }
 
-// spendAttack spends one attack of the Attack action for a grapple or a shove: the action
-// when it is the first, the next attack of the Attack action when Extra Attack leaves one
-// (SRD 5.1, "Grappling": the special attack replaces one of them). A player is held to
-// it; the master has the last word on an NPC and runs its attacks as he wants, as
-// RollAttack does.
-func spendAttack(ctx context.Context, c *combatTx, who playdb.Combatant, sheet link.Sheet, master bool) error {
+// attackRefusal is why the turn has no attack of the Attack action left for a grapple or a shove, nil when it has one: it
+// is the action when it is the first, the next attack of the Attack action when Extra Attack leaves one (SRD 5.1,
+// "Grappling": the special attack replaces one of them).
+func attackRefusal(who playdb.Combatant, sheet link.Sheet) error {
 	perAction := max(sheet.AttacksPerAction, 1)
 	last, hasLast := lastAttack(sheet, who)
 	castCantrip := hasLast && last.Spell // the action went to a cantrip: no Attack action attacks left
 	turn := combat.TurnState{ActionUsed: who.ActionUsed, AttacksMade: int(who.AttacksMade)}
-	if !master && (castCantrip || combat.AttacksLeft(perAction, turn) == 0) {
-		if !castCantrip && who.AttacksMade > 0 && perAction > 1 {
-			return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ATTACKS_USED, "the Attack action made all its attacks")
-		}
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ACTION_USED, "the action of this turn is used")
+	switch {
+	case !castCantrip && combat.AttacksLeft(perAction, turn) > 0:
+		return nil
+	case !castCantrip && who.AttacksMade > 0 && perAction > 1:
+		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ATTACKS_USED, "the Attack action made all its attacks")
 	}
-	if err := c.q.SetCombatantEconomy(ctx, playdb.SetCombatantEconomyParams{
-		ID: who.ID, ActionUsed: true, BonusActionUsed: who.BonusActionUsed, ReactionUsed: who.ReactionUsed, Dashed: who.Dashed,
-	}); err != nil {
-		return fmt.Errorf("spend the action: %w", err)
+	return errActionUsed()
+}
+
+// spendAttack spends the attack that attackRefusal asked about.
+func spendAttack(ctx context.Context, c *combatTx, who playdb.Combatant) error {
+	if err := spendAction(ctx, c, who); err != nil {
+		return err
 	}
 	if err := c.q.SetCombatantAttacksMade(ctx, playdb.SetCombatantAttacksMadeParams{ID: who.ID, AttacksMade: who.AttacksMade + 1}); err != nil {
 		return fmt.Errorf("count the attack: %w", err)
@@ -84,12 +85,8 @@ func spendAttack(ctx context.Context, c *combatTx, who playdb.Combatant, sheet l
 	return nil
 }
 
-// spendAction spends the action of a combatant that tries to escape; a player with the
-// action spent is refused.
-func spendAction(ctx context.Context, c *combatTx, who playdb.Combatant, master bool) error {
-	if who.ActionUsed && !master {
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ACTION_USED, "the action of this turn is used")
-	}
+// spendAction marks the action of a combatant used; the caller asked whether it was free.
+func spendAction(ctx context.Context, c *combatTx, who playdb.Combatant) error {
 	if err := c.q.SetCombatantEconomy(ctx, playdb.SetCombatantEconomyParams{
 		ID: who.ID, ActionUsed: true, BonusActionUsed: who.BonusActionUsed, ReactionUsed: who.ReactionUsed, Dashed: who.Dashed,
 	}); err != nil {
@@ -347,19 +344,30 @@ func (s *Service) resolveEscape(ctx context.Context, r *contestRun) error {
 	return nil
 }
 
-// spendContestAttack pays for a grapple or a shove: one attack of the Attack action, or the
-// bonus action and a use when a table maneuver starts the grapple.
-func (s *Service) spendContestAttack(ctx context.Context, r *contestRun, sheet link.Sheet) error {
-	if r.st.maneuverKey == "" {
-		return spendAttack(ctx, r.c, r.initiator, sheet, r.v.master)
+// checkContestCost asks, before anything is rolled or spent, whether the turn still has what the contest costs: the action
+// of an escape, the attack of a grapple or a shove, or the bonus action and a use of the maneuver that starts a grapple.
+// A player is refused and the master is warned (#1260).
+func (s *Service) checkContestCost(ctx context.Context, r *contestRun) error {
+	switch {
+	case r.st.purpose == playv1.ContestPurpose_CONTEST_PURPOSE_ESCAPE:
+		if r.initiator.ActionUsed {
+			return r.c.takeEconomy(r.v, r.initiator.ID, errActionUsed())
+		}
+		return nil
+	case r.st.byAttack:
+		return nil // the attack was rolled already: nothing is spent
 	}
-	// A table maneuver after a melee hit: the bonus action and a use, not an attack.
-	man, err := s.useGrappleManeuver(ctx, r.c, r.st.m.CampaignID, r.initiator, sheet, r.st.maneuverKey, r.v.master)
+	sheet, err := s.sheetOf(ctx, r.c.tx, r.st.m.CampaignID, r.initiator)
 	if err != nil {
 		return err
 	}
-	r.man, r.usedMan = man, true
-	return nil
+	if r.st.maneuverKey == "" {
+		return r.c.takeEconomy(r.v, r.initiator.ID, attackRefusal(r.initiator, sheet))
+	}
+	// A table maneuver after a melee hit: the bonus action and a use, not an attack.
+	r.man, err = s.checkGrappleManeuver(ctx, r.c, r.st.m.CampaignID, r.initiator, sheet, r.st.maneuverKey, r.v)
+	r.usedMan = err == nil
+	return err
 }
 
 // noteContestAttack records that a grapple or a shove is an attack on the target: it keeps
@@ -414,20 +422,20 @@ func (s *Service) resolveAttackContest(ctx context.Context, r *contestRun) error
 	return mayAttack(r.initiator, false)
 }
 
-// spendContest spends what the contest costs the initiator, once nothing holds the roll: the
-// action of an escape, the attack of a grapple or a shove (or the maneuver that starts it).
+// spendContest spends what checkContestCost asked about, once nothing holds the roll.
 func (s *Service) spendContest(ctx context.Context, r *contestRun) error {
-	if r.st.purpose == playv1.ContestPurpose_CONTEST_PURPOSE_ESCAPE {
-		return spendAction(ctx, r.c, r.initiator, r.v.master)
-	}
-	if r.st.byAttack {
+	var err error
+	switch {
+	case r.st.purpose == playv1.ContestPurpose_CONTEST_PURPOSE_ESCAPE:
+		return spendAction(ctx, r.c, r.initiator)
+	case r.st.byAttack:
 		return nil // the attack was rolled already: nothing is spent
+	case r.usedMan:
+		err = s.spendGrappleManeuver(ctx, r.c, r.initiator, r.man)
+	default:
+		err = spendAttack(ctx, r.c, r.initiator)
 	}
-	sheet, err := s.sheetOf(ctx, r.c.tx, r.st.m.CampaignID, r.initiator)
 	if err != nil {
-		return err
-	}
-	if err := s.spendContestAttack(ctx, r, sheet); err != nil {
 		return err
 	}
 	return s.noteContestAttack(ctx, r)
@@ -449,7 +457,7 @@ func (s *Service) gateContestInitiator(ctx context.Context, r *contestRun) (prep
 	if p, err = s.favorOnCheck(ctx, r.c, p, r.initiatorFavor()); err != nil {
 		return preparedCheck{}, gateResult{}, err
 	}
-	gate, err := s.gateCheck(ctx, r.c, p, checkHold{kind: heldContest, key: r.st.key, req: keptAs(r.st.req), m: r.st.m, who: r.initiator, in: r.st.in})
+	gate, err := s.gateCheck(ctx, r.c, p, checkHold{kind: heldContest, key: r.st.key, req: keptAs(r.c.warn.Keep(r.st.req)), m: r.st.m, who: r.initiator, in: r.st.in})
 	return p, gate, err
 }
 
@@ -576,6 +584,12 @@ func (s *Service) startContestTx(ctx context.Context, c *combatTx, st contestSta
 		return actionEvent{}, err
 	}
 	r.row.DefenderID = r.defender.ID
+	if err := s.checkContestCost(ctx, r); err != nil {
+		return actionEvent{}, err
+	}
+	if err := c.settleRules(ctx, r.initiator.ID, st.req.GetConfirmedRules()); err != nil {
+		return actionEvent{}, err
+	}
 	// A Cutting Words can take a die off the initiator's roll: the roll waits for the windows, with
 	// nothing spent (combat_cutting_checks.go).
 	if held, ok, err := s.holdContestRoll(ctx, r); err != nil || ok {
@@ -630,7 +644,7 @@ func (s *Service) startContest(ctx context.Context, m authz.Membership, msg *pla
 		made actionEvent
 		held *playv1.HeldRollOffer
 	)
-	res, err := s.write(ctx, combatWrite{m: st.m, key: st.key, hash: idem.Hash(msg), kind: eventContestStarted, encounterID: st.encID}, func(c *combatTx) (any, error) {
+	res, err := s.write(ctx, combatWrite{m: st.m, key: st.key, hash: idem.Hash(msg), kind: eventContestStarted, encounterID: st.encID, sameHeld: retryOfHeld(msg)}, func(c *combatTx) (any, error) {
 		made, held = actionEvent{}, nil
 		var err error
 		if made, err = s.startContestTx(ctx, c, st, &held); err != nil {
