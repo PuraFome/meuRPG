@@ -16,9 +16,7 @@ const (
 	NoteFavor        = "favor"
 	NoteFavorLost    = "favor_lost"
 	NoteEffectBonus  = "effect_bonus"
-	noteUnseen       = "unseen_attacker"
 	NotePoisoned     = "poisoned"
-	labelUnseen      = "Atacante não visto"
 	LabelPoisoned    = "Envenenado"
 	LabelFavor       = advantage.LabelFavor
 	DefaultHideRefus = "Alguém vê você claramente: não dá para se esconder agora."
@@ -35,11 +33,11 @@ type Note struct {
 	// Value is for an effect_bonus: the flat bonus a lasting effect added (Label is the effect's name).
 	Value int `json:"value,omitempty"`
 	// Hidden says the roller may not read the source behind the note: the master hides it (RN-10). It is stored with the note,
-	// so every read of the roll follows the rule: only the master reads what the source is (proto). The Inspiração's judgement
-	// leaves these sources out as well (notesSources).
+	// so every read of the roll follows the rule: only the master reads what the source is (Proto). The Inspiração's judgement
+	// leaves these sources out as well (play's notesSources).
 	Hidden bool `json:"hidden,omitempty"`
 	// Shown says the source was judged readable by the roller when the note was stored. A note with neither flag has no
-	// judgement stored, and its source reads as hidden unless the note is the roller's own act (hiddenFromOwner).
+	// judgement stored, and its source reads as hidden unless the note is the roller's own act (HiddenFromOwner).
 	Shown bool `json:"shown,omitempty"`
 }
 

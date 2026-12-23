@@ -105,13 +105,13 @@ type Def struct {
 	Save string
 	// SparesAllies says the zone does not touch the caster or the caster's allies.
 	SparesAllies bool
-	// Dice and dtype are the damage of a zone whose spell does not give it as a table the cast can read (the
+	// Dice and Dtype are the damage of a zone whose spell does not give it as a table the cast can read (the
 	// zone of a spell with no saving throw: the damage just lands); empty: the cast's own.
 	Dice, Dtype string
-	// OnEnter and onStart say when the zone catches a creature: when it comes in the first time on a turn,
+	// OnEnter and OnStart say when the zone catches a creature: when it comes in the first time on a turn,
 	// when it starts its turn inside.
 	OnEnter, OnStart bool
-	// OnCast says the zone catches the creatures standing in the area when the spell is cast, and onTurnEnd the
+	// OnCast says the zone catches the creatures standing in the area when the spell is cast, and OnTurnEnd the
 	// creature that ends its turn inside (Grease) or, for a wall, within 10 feet of its damaging side (Wall of Fire).
 	OnCast, OnTurnEnd bool
 	// Sight is what the zone does to what is seen (rules/vision).
@@ -123,7 +123,7 @@ type Def struct {
 	// RestrainKey is the effect a failed save puts on the creature of a restraining zone.
 	RestrainKey string
 	// Slows says a creature the zone catches moves at half speed for the turn (Spirit Guardians), and
-	// difficult says the squares are difficult terrain (Web, Grease, Entangle).
+	// Difficult says the squares are difficult terrain (Web, Grease, Entangle).
 	Slows, Difficult bool
 	// Corners says the area spreads around corners: it is the part of the shape the origin reaches.
 	Corners bool
@@ -158,7 +158,7 @@ const (
 	spikeDamage = "damage-type:piercing"
 )
 
-// MoveRangeFt is how far the caster moves an area with an action (Moonbeam), and driftFt how far a
+// MoveRangeFt is how far the caster moves an area with an action (Moonbeam), and DriftFt how far a
 // drifting area goes at the start of each of the caster's turns (Cloudkill).
 const (
 	MoveRangeFt = 60

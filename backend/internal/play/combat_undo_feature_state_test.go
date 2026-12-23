@@ -93,7 +93,7 @@ func TestUndoPutsBackTheEntryOfEachKeyTheRollMarked(t *testing.T) {
 	}
 }
 
-// The largest document Go lets through (64 keys of 80 characters, entries with a choice, at most featureStateMaxBytes compact)
+// The largest document Go lets through (64 keys of 80 characters, entries with a choice, at most featurestate.MaxBytes compact)
 // is accepted by the database too: the column checks the text jsonb gives back, which has spaces after every colon and comma.
 func TestTheLargestFeatureStateGoAcceptsIsAcceptedByTheDatabase(t *testing.T) {
 	t.Parallel()

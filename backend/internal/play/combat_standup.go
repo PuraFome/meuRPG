@@ -26,8 +26,8 @@ import (
 // undo puts the movement back) that carries it in Contest.Line.
 const contestLineStoodUp = "stood_up"
 
-// The log lines this file adds to the contests' table: contestLineProto lives in the
-// contests' file, which another change owns, so the lines register themselves here.
+// The log lines this file adds to the contests' table (contestrule.LineProto): they
+// register themselves here.
 func init() {
 	contestrule.LineProto[contestLineStoodUp] = playv1.ContestLogLine_CONTEST_LOG_LINE_STOOD_UP
 	contestrule.LineProto[contestLineHideRevealed] = playv1.ContestLogLine_CONTEST_LOG_LINE_HIDE_REVEALED

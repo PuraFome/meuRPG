@@ -100,7 +100,7 @@ func (fs State) Used(key string, now Now) bool {
 	return ok && e.S == ScopeTurn
 }
 
-// Set puts the entry of the key; the document is checked when it is written (validate).
+// Set puts the entry of the key; the document is checked when it is written (Validate).
 func (fs State) Set(key string, e Entry) {
 	fs[key] = e
 }
