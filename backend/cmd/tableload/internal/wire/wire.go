@@ -17,7 +17,8 @@ import (
 type Call struct {
 	Procedure string
 	// Duration runs from the request leaving its slot's queue to the response
-	// body being closed; for a stream, its whole life.
+	// body being closed; for a stream, its whole life. The wait for the slot is
+	// not in it: Stats counts it.
 	Duration  time.Duration
 	Outcome   string // "ok", "http <status>" or "transport error"
 	RequestID string // the response's X-Request-Id

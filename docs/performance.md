@@ -209,6 +209,7 @@ The report:
 
 - The rounds and turns played, the attacks, spells, dashes and dodges and the hit points brought back, the hints received, the streams opened again, the calls retried (`aborted` and `unavailable`, as the page does) and the refusals nobody planned, by reason.
 - One row per procedure, or per pattern of a plain route: calls, refused or failed, p50 and p95 (nearest rank) of the server's `duration_ms` and of the client's, the database share (sum of `db_ms` over sum of `duration_ms`), `db_queries` per call and `tx_retries`.
+  A client time starts when the call has its slot: the wait for a slot is in no column, it is on the `Slots` line.
 - The server's numbers come from its `http request` lines, joined by `request_id`; [`db_queries`](architecture/logs.md#the-request-line) counts `BEGIN`, `COMMIT` and `ROLLBACK` too.
 - The refusals by code and reason.
 - The API process's resident memory, sampled each second: peak and median.

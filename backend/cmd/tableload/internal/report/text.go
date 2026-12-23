@@ -32,7 +32,7 @@ func Text(in Input) string {
 		calls += r.Calls
 	}
 	fmt.Fprintf(&b, "Full table, seed %d: %d calls in %s.\n", in.Seed, calls, in.Took.Round(time.Second))
-	b.WriteString("Durations in ms; p50 and p95 by nearest rank; \"-\" where no line says.\n\n")
+	b.WriteString("Durations in ms; p50 and p95 by nearest rank; \"-\" where no line says. A client time starts when the call has its slot: the wait for a slot is in no column, it is on the Slots line.\n\n")
 	writeFight(&b, in.Fight)
 	writeRows(&b, in.Summary.Rows)
 	writeRefusals(&b, in.Summary.Refusals)

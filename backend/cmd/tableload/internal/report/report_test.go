@@ -125,6 +125,15 @@ func TestText(t *testing.T) {
 	}
 }
 
+// The client's columns leave out the wait for a slot, and the report says so under its title.
+func TestTextSaysWhatAClientTimeHolds(t *testing.T) {
+	text := report.Text(report.Input{})
+	want := "A client time starts when the call has its slot: the wait for a slot is in no column, it is on the Slots line."
+	if second := strings.Split(text, "\n")[1]; !strings.HasSuffix(second, want) {
+		t.Errorf("the second line lacks %q: %q", want, second)
+	}
+}
+
 // A line that says zero is a number; only a missing line prints "-".
 func TestAZeroIsNotAMissingLine(t *testing.T) {
 	calls := []wire.Call{{Procedure: "S/M", RequestID: "a", Outcome: "ok"}, {Procedure: "S/N", RequestID: "b", Outcome: "ok"}}
