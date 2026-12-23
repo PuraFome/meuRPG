@@ -3,7 +3,6 @@ package zonedef
 import (
 	"encoding/json"
 
-	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
