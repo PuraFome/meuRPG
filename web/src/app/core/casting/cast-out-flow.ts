@@ -334,6 +334,10 @@ export function resultSentences(cast: OutsideCast): string[] {
 export const RECORDED = 'Conjuração registrada. O efeito é narrado pelo mestre.';
 
 function targetSentence(t: OutsideCastTarget): string {
+  // A spell that leaves an effect says what it did in the server's words.
+  if (t.effectTextPt) {
+    return `${t.name}: ${t.effectTextPt}`;
+  }
   switch (t.effect) {
     case CastEffect.HEAL:
       return t.amount > 0 ? `${t.name} recuperou ${t.amount} PV.` : `${t.name} foi curado.`;

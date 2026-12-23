@@ -19,7 +19,8 @@ import {
 import { aurora, auroraSheet, beginPlacedCombatRPC, nael, naelSheet, orla, orlaSheet } from './rests-support';
 import { castSheet, choiceCard, openCastOf, pickChoice, pickSlotRadio, pickTargetOf, tableForCasting } from './casting-support';
 import { pickRadio } from './move-support';
-import { salvia } from './creatures-combat-support';
+import { salvia, salviaSheet } from './creatures-combat-support';
+import { tableForMaps } from './maps-support';
 import { authStatePath, callRPC, characterRpcBody, layoutSize, newSignedInContext, pensantus, openActionTab, openCombatLog, viaTargetList } from './support';
 import { FAVOR_WIDTHS, favorShotScale, favorViewport, shootFavor } from './favor-support';
 import { setTableRulesRPC } from './table-rules-support';
@@ -652,6 +653,160 @@ test('as conjurações fora do combate passam no axe e nas conferências de layo
   test.setTimeout(300_000);
   await scanOutsideCastingScreens(browser, 'light', 320);
 });
+
+// ---- the spells of issue #971: the cast result and the effect card of each ----
+
+interface SelfCast {
+  name: string;
+  slot: string;
+  /** A spell that reaches only the caster has no target step. */
+  target: boolean;
+  /** The concentration this cast ends, which the sheet asks about first. */
+  ends?: string;
+}
+
+/** Casts on the caster from the open "Ficha", scans what the sheet says the cast did and closes it. */
+async function scanSelfCast(p: Page, caster: string, cast: SelfCast, where: string): Promise<void> {
+  await p.getByRole('button', { name: 'Conjurar fora do combate', exact: true }).click();
+  const sheet = castSheet(p);
+  await expect(sheet.getByText('Magia', { exact: true }).first()).toBeVisible();
+  // The accessible name starts with the spell's name: the line under it keeps "Invisibilidade" apart from "Invisibilidade Maior".
+  await choiceCard(sheet, `${cast.name}(?! Maior)`).click();
+  await expect(sheet.locator('.frame__title')).toHaveText(cast.name);
+  await pickSlotRadio(sheet, cast.slot);
+  if (cast.target) {
+    await pickTargetOf(sheet, caster);
+  }
+  await sheet.getByRole('button', { name: new RegExp(`^Conjurar ${cast.name}`) }).click();
+  if (cast.ends) {
+    await p.locator('app-cast-confirm-sheet').getByRole('button', { name: `Encerrar ${cast.ends} e conjurar` }).click();
+  }
+  await expect(sheet.locator('.result')).toContainText(caster);
+  await expectScreenPasses(p, `${cast.name}, o resultado ${where}`);
+  await sheet.getByRole('button', { name: 'Fechar' }).last().click();
+  await expect(sheet).toHaveCount(0);
+}
+
+/** Waits for the effect's card in "Seus efeitos" and scans the screen with it. */
+async function scanEffectCard(p: Page, name: string, where: string): Promise<void> {
+  const card = p.locator('app-effect-cards').getByRole('group', { name, exact: true });
+  await expect(card).toBeVisible();
+  await card.scrollIntoViewIfNeeded();
+  await expectScreenPasses(p, `${name}, o efeito em "Seus efeitos" ${where}`);
+}
+
+const wizardSpells = [
+  'spell:invisibility',
+  'spell:greater-invisibility',
+  'spell:blur',
+  'spell:mirror-image',
+  'spell:magic-weapon',
+  'spell:protection-from-evil-and-good',
+  'spell:spider-climb',
+];
+
+async function scanWizardEffects(m: Page, p: Page, campaignName: string, where: string): Promise<string> {
+  const table = await tableForMaps(
+    m,
+    p,
+    campaignName,
+    false,
+    { cantripKeys: ['spell:fire-bolt'], weaponKeys: ['equipment:dagger'], knownSpellKeys: wizardSpells, preparedSpellKeys: wizardSpells },
+    { ...pensantus, level: 9 },
+  );
+  await startSessionRPC(m, table.campaignId);
+  await openSessionPage(p, table.campaignId);
+  await openSheetTab(p);
+  const casts: SelfCast[] = [
+    { name: 'Invisibilidade', slot: '2º nível', target: true },
+    { name: 'Invisibilidade Maior', slot: '4º nível', target: true, ends: 'Invisibilidade' },
+    { name: 'Nublar', slot: '2º nível', target: false, ends: 'Invisibilidade Maior' },
+    // Reflexos needs no concentration: Nublar goes on beside it.
+    { name: 'Reflexos', slot: '2º nível', target: false },
+  ];
+  for (const cast of casts) {
+    await scanSelfCast(p, pensantus.name, cast, where);
+    await scanEffectCard(p, cast.name, where);
+  }
+  // No screen picks the weapon of Arma Mágica yet: the cast goes through the API and only its card is scanned.
+  const res = await callRPC(p, 'meurpg.play.v1.CastingService/CastSpellOutsideCombat', {
+    campaignId: table.campaignId,
+    casterCharacterId: table.characterId,
+    spellKey: 'spell:magic-weapon',
+    slot: { level: 3 },
+    targetIds: [table.characterId],
+    weaponKey: 'equipment:dagger',
+    idempotencyKey: crypto.randomUUID(),
+  });
+  expect(res.ok(), await res.text()).toBeTruthy();
+  await scanEffectCard(p, 'Arma Mágica', where);
+  const after: SelfCast[] = [
+    { name: 'Proteção contra o Bem e Mal', slot: '1º nível', target: true, ends: 'Arma Mágica' },
+    { name: 'Patas de Aranha', slot: '3º nível', target: true, ends: 'Proteção contra o Bem e Mal' },
+  ];
+  for (const cast of after) {
+    await scanSelfCast(p, pensantus.name, cast, where);
+    await scanEffectCard(p, cast.name, where);
+  }
+  return table.campaignId;
+}
+
+async function scanDruidEffect(m: Page, p: Page, campaignName: string, where: string): Promise<string> {
+  const table = await tableForMaps(
+    m,
+    p,
+    campaignName,
+    false,
+    { ...salviaSheet, preparedSpellKeys: ['spell:barkskin'] },
+    salvia,
+  );
+  await startSessionRPC(m, table.campaignId);
+  await openSessionPage(p, table.campaignId);
+  await openSheetTab(p);
+  await scanSelfCast(p, salvia.name, { name: 'Pele de Árvore', slot: '2º nível', target: true }, where);
+  await scanEffectCard(p, 'Pele de Árvore', where);
+  return table.campaignId;
+}
+
+async function scanSpellEffectScreens(
+  browser: Browser,
+  colorScheme: 'light' | 'dark',
+  width: number,
+  scan: typeof scanWizardEffects,
+): Promise<void> {
+  const viewport = sizeOf(width);
+  const contexts = await Promise.all(
+    (['Mestre Teste', 'Jogador Teste'] as const).map((user) =>
+      browser.newContext({ storageState: authStatePath(user), colorScheme, viewport }),
+    ),
+  );
+  const [m, p] = await Promise.all(contexts.map((c) => c.newPage()));
+  let campaignId = '';
+  try {
+    await Promise.all([m.goto('/'), p.goto('/')]);
+    campaignId = await scan(m, p, `Acessibilidade efeitos ${Date.now()}`, `(${colorScheme}, ${width}px)`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await Promise.all(contexts.map((c) => c.close()));
+  }
+}
+
+for (const [theme, colorScheme, width] of [
+  ['claro, no desktop', 'light', 1280],
+  ['escuro, no celular', 'dark', 390],
+  ['claro, no celular de 360', 'light', 360],
+] as const) {
+  test(`o resultado e o cartão das magias do mago passam no axe e nas conferências de layout no tema ${theme}`, { tag: ['@a11y', '@MR-048'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await scanSpellEffectScreens(browser, colorScheme, width, scanWizardEffects);
+  });
+  test(`o resultado e o cartão de Pele de Árvore passam no axe e nas conferências de layout no tema ${theme}`, { tag: ['@a11y', '@MR-048'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await scanSpellEffectScreens(browser, colorScheme, width, scanDruidEffect);
+  });
+}
 
 /**
  * The spell zones (RN-37): the combat screen with a zone on the map and "Zonas ativas" for the master and for a player

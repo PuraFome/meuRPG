@@ -282,6 +282,22 @@ describe('what a cast did', () => {
     expect(resultSentences(hidden)).toEqual(['Toren foi curado.']);
   });
 
+  it("says the server's line of each target in place of the recorded sentence", () => {
+    const cast = create(OutsideCastSchema, {
+      targets: [
+        create(OutsideCastTargetSchema, {
+          name: 'Toren',
+          effectTextPt: 'CA mínima 16 por até 1 hora.',
+        }),
+        create(OutsideCastTargetSchema, { name: 'Brisa', effectTextPt: 'Invisível.' }),
+      ],
+    });
+    expect(resultSentences(cast)).toEqual([
+      'Toren: CA mínima 16 por até 1 hora.',
+      'Brisa: Invisível.',
+    ]);
+  });
+
   it('words Mage Armor', () => {
     const armor = create(OutsideCastSchema, {
       spellNamePt: 'Armadura Arcana',

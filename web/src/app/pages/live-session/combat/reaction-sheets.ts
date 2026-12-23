@@ -91,6 +91,7 @@ export class ReactionSheets {
       pact: vitals?.pactSlots ?? null,
       state: this.ctx.state(),
       armorClass: this.ctx.armorClass(),
+      armorClassMin: e.combatants.find((c) => c.id === window.reactorId)?.armorClassMin,
       diceMode: this.ctx.diceMode(),
       preference: this.ctx.preference(),
       rollDice: this.ctx.rollDice?.() ?? [],

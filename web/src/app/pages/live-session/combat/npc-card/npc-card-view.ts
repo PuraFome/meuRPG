@@ -25,6 +25,7 @@ import { joinDots } from '../../../../core/format/text';
 import { metersFixed, reachSquares, squaresText } from '../../../../core/units';
 import { showOfDice, type RollShow } from '../../../../shared/roll-overlay/roll-animator';
 import type { RollField } from '../../../../shared/multi-roll/multi-roll';
+import { combatantArmorClass } from '../../../../core/combat/combat-effects';
 
 /** The d20 the master types when the roll has advantage or disadvantage: one field for each die. */
 export const D20_FIELDS: readonly RollField[] = [
@@ -123,7 +124,7 @@ export function statsOf(
 ) {
   return {
     hp: c.hitPointsMax !== undefined ? { now: c.hitPointsCurrent ?? 0, max: c.hitPointsMax } : null,
-    ac: c.armorClass,
+    ac: combatantArmorClass(c),
     speed: speedOf(c, theatre, block?.hover ?? false),
     movement: theatre
       ? restamText(c.movementLeftDft)

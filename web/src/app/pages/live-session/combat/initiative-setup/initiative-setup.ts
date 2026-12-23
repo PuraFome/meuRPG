@@ -29,6 +29,7 @@ import type { HeldQuestions } from '../../../../core/held-rolls/held-questions';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
 import { HeldQuestion } from '../../held-questions/held-question';
 import type { CombatantInfo } from '../combat-info';
+import { combatantArmorClass } from '../../../../core/combat/combat-effects';
 
 /** A row of the list: a combatant, or the sentence over a tie group. */
 type Item =
@@ -163,8 +164,9 @@ export class InitiativeSetup {
     if (!isPlayer(c)) {
       const parts = [info?.kindLabel ?? 'NPC'];
       // The master reads each monster's armor class and hit points before the first turn, as the order does.
-      if (c.armorClass !== undefined) {
-        parts.push(`CA ${c.armorClass}`);
+      const ac = combatantArmorClass(c);
+      if (ac !== undefined) {
+        parts.push(`CA ${ac}`);
       }
       if (c.hitPointsMax !== undefined) {
         parts.push(`PV ${c.hitPointsCurrent ?? c.hitPointsMax} de ${c.hitPointsMax}`);

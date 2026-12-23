@@ -157,12 +157,15 @@ export function resultRowsOf<R>(rows: R[], details: SpellDetails | null, plain: 
   return plain && details?.target?.kind === SpellTargetKind.NONE ? [] : rows;
 }
 
-/** The spell is plain: nothing to roll, hit or save. */
+/** The spell is plain: nothing to roll, hit or save, and no line from the server about what it did. */
 export function isPlainCast(c: SpellCast | null, kind: SpellKind): boolean {
   return (
     !!c &&
     kind === 'plain' &&
-    c.targets.every((t) => !t.pendingDamageId && t.outcome === AttackOutcome.UNSPECIFIED && !t.save)
+    c.targets.every(
+      (t) =>
+        !t.pendingDamageId && t.outcome === AttackOutcome.UNSPECIFIED && !t.save && !t.effectTextPt,
+    )
   );
 }
 
