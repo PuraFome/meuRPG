@@ -383,9 +383,6 @@ func (s *Service) revivifyWrite(ctx context.Context, c *combatTx, m authz.Member
 	if out.made, out.vitals, err = s.spendForRevivify(ctx, c, caster, slot); err != nil {
 		return nil, err
 	}
-	if err := s.endOnAction(ctx, c, caster, rules.EndsOnCast); err != nil {
-		return nil, err
-	}
 	if c.replay != nil && c.replay.countered {
 		return s.revivifyCountered(ctx, c, caster, slot, out)
 	}
@@ -546,8 +543,8 @@ func (s *Service) revivifyTarget(ctx context.Context, c *combatTx, m authz.Membe
 	return cs[i], nil
 }
 
-// spendForRevivify spends the slot and the action at once, as every spell does (MR-014), and
-// returns the event so far and the vitals the slot changed.
+// spendForRevivify spends the slot and the action at once, as every spell does (MR-014), ends the caster's own effects that
+// a cast ends, and returns the event so far and the vitals the slot changed.
 func (s *Service) spendForRevivify(ctx context.Context, c *combatTx, caster playdb.Combatant, slot *slotRef) (actionEvent, []*playv1.CharacterVitals, error) {
 	run, err := breakRun(ctx, c, caster)
 	if err != nil {
@@ -575,6 +572,9 @@ func (s *Service) spendForRevivify(ctx context.Context, c *combatTx, caster play
 	}
 	if err := c.q.SetCombatantSpellsCast(ctx, playdb.SetCombatantSpellsCastParams{ID: caster.ID, SpellCast: true, BonusSpellCast: caster.BonusSpellCast}); err != nil {
 		return actionEvent{}, nil, fmt.Errorf("note the spell cast: %w", err)
+	}
+	if err := s.endOnAction(ctx, c, caster, rules.EndsOnCast); err != nil {
+		return actionEvent{}, nil, err
 	}
 	return made, vitals, nil
 }
