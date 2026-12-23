@@ -1,8 +1,9 @@
 import { computed } from '@angular/core';
 
-import type { CombatantState } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import type { CombatantState, PendingDamage } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { castRows, castSubtitle, effectSentence } from '../../../../core/combat/cast-flow';
 import { shapeText } from '../../../../core/combat/area-text';
+import { isWeaponCantripKey } from '../../../../core/combat/second-creature';
 import { poolRollText } from '../../../../core/combat/hp-effects';
 import { releaseSubtitle, releaseTitle } from '../../../../core/combat/release-text';
 import { castFailedText } from '../../../../core/combat/combat-log-cast-line';
@@ -23,6 +24,11 @@ import {
   slotAfter,
 } from './cast-sheet-view';
 import type { CastState } from './cast-state';
+
+/** A damage that carries an action's name is a stat block's, unless it is a weapon cantrip's: there the name is the spell's. */
+function isStatBlockAction(p: PendingDamage | undefined): boolean {
+  return !!p?.actionNamePt && !isWeaponCantripKey(p.attackKey);
+}
 
 /** What the sheet says about the cast: its title and subtitle, the result as told, the damage still to roll. */
 export class CastTexts {
@@ -70,7 +76,7 @@ export class CastTexts {
         kind: this.choices.kind(),
         placedArea: !!this.area.flow,
         details: this.s.details(),
-        action: !!data.resume?.[0]?.actionNamePt,
+        action: isStatBlockAction(data.resume?.[0]),
       });
     }
     if (this.s.typing()) {

@@ -1,10 +1,12 @@
 import { TestBed } from '@angular/core/testing';
+import { Code, ConnectError } from '@connectrpc/connect';
 
 import { PendingDamageStatus } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { CombatState } from '../../../../core/combat/combat-state';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
+import { GENERIC_FAILURE } from '../../../../core/connect/connect-errors';
 import { PendingDamages } from './pending-damages';
 
 const plain = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim();
@@ -28,10 +30,10 @@ describe("PendingDamages: the second creature of the master's own roll (#868)", 
     secondWithinFt: 5,
   } as never;
 
-  function open(rollDamage = vi.fn(), damage = pending) {
+  function open(rollDamage = vi.fn(), damage = pending, turnOptions = vi.fn()) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-      providers: [{ provide: CombatClient, useValue: fakeCombatClient({ rollDamage }) }],
+      providers: [{ provide: CombatClient, useValue: fakeCombatClient({ rollDamage, turnOptions }) }],
     });
     const fixture = TestBed.createComponent(PendingDamages);
     fixture.componentRef.setInput('pendings', [damage]);
@@ -97,5 +99,32 @@ describe("PendingDamages: the second creature of the master's own roll (#868)", 
     await settle();
     const labels = Array.from(el.querySelectorAll('.type__label'), (l) => plain(l.textContent));
     expect(labels.at(-1)).toBe('Lâmina de Brasa em Toren: 1d8');
+  });
+
+  it('says the general sentence, not that the combat is gone, when the list cannot be read', async () => {
+    const lost = new ConnectError('not found', Code.NotFound);
+    const { el, button, choose, settle } = open(
+      vi.fn().mockRejectedValue(lost),
+      pending,
+      vi.fn().mockRejectedValue(new Error('offline')),
+    );
+    await choose('Toren');
+    button().click();
+    await settle();
+    await settle();
+    expect(plain(el.textContent)).toContain(GENERIC_FAILURE);
+    expect(plain(el.textContent)).not.toContain('Esse combate não existe mais');
+  });
+
+  it("does not cut a spell's whole name at \" com \"", async () => {
+    const { el, button, choose, settle } = open(vi.fn(), {
+      ...(pending as object),
+      actionNamePt: 'Golpe com Chamas',
+    } as never);
+    await choose('Toren');
+    button('Digitar o resultado').click();
+    await settle();
+    const labels = Array.from(el.querySelectorAll('.type__label'), (l) => plain(l.textContent));
+    expect(labels.at(-1)).toBe('Golpe com Chamas em Toren: 1d8');
   });
 });

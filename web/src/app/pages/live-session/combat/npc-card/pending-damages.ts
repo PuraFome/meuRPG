@@ -28,6 +28,7 @@ import { CombatClient } from '../../../../core/combat/combat-client';
 import { newKey } from '../../../../core/connect/idempotency';
 import { RollAnimator, showOfDice } from '../../../../shared/roll-overlay/roll-animator';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
+import { GENERIC_FAILURE } from '../../../../core/connect/connect-errors';
 import { takeOutErrorMessage } from '../../../../core/combat/take-out-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import { article } from '../../../../core/combat/combat-log';
@@ -228,8 +229,8 @@ export class PendingDamages {
             attackerId: p.attackerId,
           };
           const now = second && (await secondGone(this.api, where, p.id, second.targetId, err));
-          if (now && now !== 'unsure') {
-            this.error.set(secondLeftText(now, label));
+          if (now) {
+            this.error.set(now === 'unsure' ? GENERIC_FAILURE : secondLeftText(now, label));
             return null;
           }
           throw err;

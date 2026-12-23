@@ -487,6 +487,18 @@ describe('CastSheet: the title and the subtitle', () => {
     expect(sheet.title()).toBe('Você conjurou Feitiço');
   });
 
+  it('keeps "Truque" for a weapon cantrip whose damage is resumed here', async () => {
+    const owed = create(PendingDamageSchema, {
+      id: 'p1',
+      targetId: 'g1',
+      attackKey: 'spell:x@mesa@weapon:dagger',
+      actionNamePt: 'Onda de Choque',
+    });
+    const { sheet } = await open({ data: { level: 0, slots: [], usage: [], resume: [owed] } });
+    sheet.cast.set(create(SpellCastSchema, {}));
+    expect(sheet.subtitle()).toBe('Truque');
+  });
+
   it('says what was cast, in the gender of its name, and the damage still to roll when it resumes', async () => {
     const resumed = await open({
       data: { resume: [create(PendingDamageSchema, { id: 'p1', targetId: 'g1' })] },

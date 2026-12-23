@@ -89,8 +89,9 @@ export class DamageRoll {
     };
     // The weapon's row is named as the attack line is, "<spell> com <weapon>", as the sheet reads it.
     const line = (it.p.parts ?? []).find((x) => !x.auto && !x.choosable)?.labelPt;
-    const name = line || it.p.actionNamePt || 'Truque';
-    const second = this.second().field(cantripNames(name).spell);
+    // The server's `action_name_pt` is the spell's whole name already: it is not cut.
+    const spell = line ? cantripNames(line).spell : it.p.actionNamePt || 'Truque';
+    const second = this.second().field(spell);
     return second ? [own, second] : [own];
   });
 }
