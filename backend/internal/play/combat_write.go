@@ -690,10 +690,18 @@ func (s *Service) openChange(ctx context.Context, tx pgx.Tx, h *hints, q *playdb
 // settleChange follows what the change did through the rest of the combat, before the
 // change's own event is written.
 func (s *Service) settleChange(ctx context.Context, c *combatTx) error {
-	// Where the change left the creatures, for what follows and for who reads next.
+	// Where the change left the creatures, for what follows and, once a rider may have fallen, for who reads next.
 	if err := s.settleSpaces(ctx, c); err != nil {
 		return err
 	}
+	if err := s.settleRest(ctx, c); err != nil {
+		return err
+	}
+	return s.settleSpaces(ctx, c)
+}
+
+// settleRest is settleChange between the two times the spaces are worked out.
+func (s *Service) settleRest(ctx context.Context, c *combatTx) error {
 	// A change to a combatant's hit points may defeat a creature or give one back
 	// (MR-037): the creatures follow.
 	if err := s.syncCreatures(ctx, c); err != nil {
