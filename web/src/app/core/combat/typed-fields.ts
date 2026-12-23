@@ -5,6 +5,9 @@ import { type ExtraPick, activeParts, partDice } from './damage-parts';
  * (`inGroup` in `combat_parts.go`) and it keeps its own `part_key`. */
 const OWN_KEY_PARTS: ReadonlySet<string> = new Set(['divine-smite-extra']);
 
+/** How the key of a feature's die on a cast starts (`rules/combat.ExtraCastDie`): it has a field of its own too. */
+const CAST_DIE_PREFIX = 'cast-die:';
+
 /** One number the player types for physical dice: the sum of one damage type, or of one part that needs its own key. */
 export interface TypedField {
   /** The `damage-type:` key of a type field, or the part's key of a part field; unique among the fields. */
@@ -31,7 +34,8 @@ interface Rolled {
 
 /** Whether the server can cover a part with the sum of its damage type. */
 function groupable(p: DamagePart): boolean {
-  return p.damageTypeKey.startsWith('damage-type:') && !OWN_KEY_PARTS.has(p.key);
+  const own = OWN_KEY_PARTS.has(p.key) || p.key.startsWith(CAST_DIE_PREFIX);
+  return p.damageTypeKey.startsWith('damage-type:') && !own;
 }
 
 function rangeHint(min: number, max: number): string {

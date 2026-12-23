@@ -210,7 +210,7 @@ const bolt = part({
 });
 const bonusDie = (over: Partial<DamagePart> = {}) =>
   part({
-    key: 'feature:brasa@mesa',
+    key: 'cast-die:feature:brasa@mesa',
     sourceKey: 'feature:brasa@mesa',
     labelPt: 'Brasa',
     auto: true,

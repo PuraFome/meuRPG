@@ -29,11 +29,16 @@ export function keptToInit(kept: TableEffect): EffectInit {
   return out as EffectInit;
 }
 
-/** A spell_modifier's bonus damage die has no input in the editor's block: it goes back as it came. */
-export function bonusDie(d: EffectDraft): Pick<EffectInit, 'dice' | 'diceSides'> {
-  return d.type === 'spell_modifier' && d.spellChange === 'bonus_damage' && d.diceSides > 0
-    ? { dice: d.dice, diceSides: d.diceSides }
-    : {};
+/** A spell_modifier's bonus damage is a fixed number or dice, never both: what is typed in one clears the other. */
+export function oneAmount(d: EffectDraft, name: string): EffectDraft {
+  if (d.type !== 'spell_modifier') {
+    return d;
+  }
+  if (name === 'value' && d.value !== '') {
+    return { ...d, dice: '', diceSides: 0 };
+  }
+  const die = (name === 'dice' && d.dice !== '') || (name === 'dice_sides' && d.diceSides !== 0);
+  return die ? { ...d, value: '' } : d;
 }
 
 /** The numbers of a kept effect, as the lines the editor shows in place of its fields: [label, text]. A closed-list key is

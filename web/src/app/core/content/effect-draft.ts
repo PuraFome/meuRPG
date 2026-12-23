@@ -7,7 +7,7 @@ import type {
   TableEffect,
 } from '../../../gen/meurpg/rules/v1/table_content_pb';
 import type { EffectDraft, EffectInit, FeatureWithOptions } from './effect-draft.types';
-import { bonusDie, keptOf, keptToInit } from './effect-kept';
+import { keptOf, keptToInit } from './effect-kept';
 import { offeredTypes, visibleFields } from './effect-visible';
 import { CHOICE_EMPTY } from './effect-required';
 import { underAura } from './effect-input-paths';
@@ -237,7 +237,6 @@ export function draftToEffect(d: EffectDraft, menu: EffectMenuVm): EffectInit {
   for (const f of visibleFields(menu.fieldsOf(d.type), d)) {
     Object.assign(out, EFFECT_WRITERS.get(f.name)?.(d));
   }
-  Object.assign(out, bonusDie(d));
   // A named choice picks one: "@name" stands for a single pick, so "Quantos" is locked at 1.
   if (d.type === 'choice' && d.name !== '') {
     out.count = 1;
