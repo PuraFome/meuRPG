@@ -25,6 +25,7 @@ import {
   DISTANT_KEY,
   type MetamagicPicks,
   NO_PICKS,
+  TWINNED_KEY,
   chosenLine,
   metamagicCost,
   metamagicRows,
@@ -104,10 +105,15 @@ export class CastChoices {
     const at = this.targetRows().map((t) => t.id);
     return shares.sort((a, b) => at.indexOf(a.combatantId) - at.indexOf(b.combatantId));
   });
-  /** Who a spell attack is made at. */
-  readonly attackedIds = computed(() =>
-    this.rule().kind === 'darts' ? this.dartShares().map((s) => s.combatantId) : this.s.chosen(),
-  );
+  /** Who a spell attack is made at, one entry for each attack roll: Twinned Spell's second target comes last, where the server
+   * appends it. */
+  readonly attackedIds = computed(() => {
+    if (this.rule().kind === 'darts') {
+      return this.dartShares().map((s) => s.combatantId);
+    }
+    const twinned = this.s.chosenMeta().includes(TWINNED_KEY) ? this.s.picks().twinned : '';
+    return twinned ? [...this.s.chosen(), twinned] : this.s.chosen();
+  });
   /** One row for each attack roll (ray) of a spell attack: Raio Ardente's rays, else one for each target. */
   readonly rayRows = computed(() =>
     rayRowsOf(
