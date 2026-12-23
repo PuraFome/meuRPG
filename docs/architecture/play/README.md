@@ -91,7 +91,7 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 | `play/live` | The live stream's hub |
 | `play/playdb` | The sqlc queries (generated) |
 | `play/voice` | The voice generator and its fake |
-| `play/damagesteps` | What a damage comes to after resistance, vulnerability, immunity and flat reductions, the steps as the store keeps them (JSON), and the Portuguese text of each step with the hiding of an effect the master does not show |
+| `play/damagesteps` | What a damage comes to after resistance, vulnerability, immunity and flat reductions, the steps as the store keeps them (JSON), the modifier a sheet's resistance, immunity or vulnerability makes, and the Portuguese text of each step with the hiding of an effect the master does not show |
 | `play/cutting` | Cutting Words over plain values: which bards are asked about an NPC's check and which may still cut it at the answer (the setting, the hit points, the sight, the name the bard may read), the order and the states of the asks as the rows spell them, which kinds of roll a bard's "Perguntar" asks about in a combat (`AsksRoll`, for an enemy's roll and an ally's), the settled total, the checks the picker offers, the totals each bard's line of a group of cuts reads (`Chain`) and the master's line of a held action that was dropped (`Dropped`) |
 | `play/against` | What a saving throw is against, from its source (a spell, an effect that lasts, a trap), for the racial advantages that hold against one kind of source |
 | `play/advantage` | The roll modes as the database and the API spell them, the API's source kinds, and the sentence of each advantage source with the hiding of the ones a viewer may not know |

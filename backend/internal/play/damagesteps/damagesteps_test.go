@@ -3,9 +3,12 @@ package damagesteps
 import (
 	"bytes"
 	"encoding/json"
+	"reflect"
 	"testing"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
@@ -228,5 +231,22 @@ func TestInstantDeathCountsTheBeastAndTheTemporaryHitPoints(t *testing.T) {
 	}
 	if none := InstantDeath(nil); none != nil {
 		t.Errorf("InstantDeath(nil) = %v, want nil", none)
+	}
+}
+
+func TestTraitModifier(t *testing.T) {
+	fire := []string{"damage-type:fire"}
+	for _, tc := range []struct {
+		in   link.Resistance
+		want combat.Modifier
+	}{
+		{link.Resistance{Source: "race:x", DamageTypes: fire}, combat.Modifier{Kind: combat.StepResistance, Source: "race:x", DamageTypes: fire}},
+		{link.Resistance{Kind: rules.ResistanceKindResist, DamageTypes: fire}, combat.Modifier{Kind: combat.StepResistance, DamageTypes: fire}},
+		{link.Resistance{Kind: rules.ResistanceKindImmune, DamageTypes: fire}, combat.Modifier{Kind: combat.StepImmunity, DamageTypes: fire}},
+		{link.Resistance{Kind: rules.ResistanceKindVulnerable, Nonmagical: true, DamageTypes: fire}, combat.Modifier{Kind: combat.StepVulnerability, Qualifier: combat.QualifierNonmagical, DamageTypes: fire}},
+	} {
+		if got := TraitModifier(tc.in); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("TraitModifier(%+v) = %+v, want %+v", tc.in, got, tc.want)
+		}
 	}
 }
