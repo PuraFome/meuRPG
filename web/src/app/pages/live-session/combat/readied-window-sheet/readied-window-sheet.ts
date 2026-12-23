@@ -7,6 +7,7 @@ import {
   ElementRef,
   inject,
   Injector,
+  linkedSignal,
   signal,
   untracked,
   viewChild,
@@ -133,7 +134,11 @@ export class ReadiedWindowSheet {
    * held roll's own question (Lucky, the Inspiration die); the result is what the release rolled.
    */
   protected readonly stage = signal<'ask' | 'roll' | 'held' | 'question' | 'result'>('ask');
-  private readonly asked = signal<1 | 2 | null>(null);
+  /** The number of d20 the server said, for this aim only: another creature, or another mode on it, asks anew. */
+  private readonly asked = linkedSignal<string, 1 | 2 | null>({
+    source: () => this.aimKey(),
+    computation: () => null,
+  });
   /** What the step asks for the held action; `null` for an action that rolls nothing here. */
   protected readonly roll = computed(() =>
     releaseRollOf({
@@ -201,7 +206,7 @@ export class ReadiedWindowSheet {
 
   protected readonly busy = signal(false);
   protected readonly lockWhileBusy = effect(() =>
-    this.sheet.lock(this.busy() || this.after.busy()),
+    this.sheet.lock(this.busy() || this.after.busy() || this.after.asking()),
   );
   protected readonly error = signal('');
   private readonly key = new ActionKey();
@@ -265,6 +270,17 @@ export class ReadiedWindowSheet {
     });
     // The safe answer has the focus; the browser draws a ring only when the last input was a key.
     afterNextRender(() => this.focusInitial(), { injector: this.injector });
+  }
+
+  /** The creatures aimed at and the mode the server suggests on them. */
+  private aimKey(): string {
+    const options = this.options();
+    const id = this.target() ?? '';
+    const modes = [...(options?.attackTargets ?? []), ...(options?.spellTargets ?? [])]
+      .flatMap((t) => t.targets)
+      .filter((t) => t.combatantId === id)
+      .map((t) => t.rollMode);
+    return `${id}|${this.release().chosen.join()}|${modes.join()}`;
   }
 
   /** "Tentar de novo": the list of creatures or the spell's details, whichever did not load. */

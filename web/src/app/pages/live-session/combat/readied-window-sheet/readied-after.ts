@@ -2,6 +2,7 @@ import {
   type WritableSignal,
   afterNextRender,
   computed,
+  DestroyRef,
   effect,
   inject,
   Injector,
@@ -10,12 +11,22 @@ import {
   untracked,
 } from '@angular/core';
 
-import type { HeldRollOffer, PendingDamage } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import {
+  HeldRollKind,
+  type HeldRollOffer,
+  type PendingDamage,
+  PendingDamageStatus,
+  ReadiedKind,
+} from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { AnswerHeldRollResponse } from '../../../../../gen/meurpg/play/v1/resources_pb';
+import { openPendingDamages } from '../../../../core/combat/attack-flow';
 import type { CombatClient } from '../../../../core/combat/combat-client';
 import { attackResult } from '../../../../core/combat/combat-client-wire';
 import { HeldFollow } from '../../../../core/held-rolls/held-follow';
-import { HeldRollController } from '../../../../core/held-rolls/held-roll-controller';
+import {
+  HeldRollController,
+  wasAnsweredHere,
+} from '../../../../core/held-rolls/held-roll-controller';
 import { heldOfferOf } from '../../../../core/held-rolls/held-roll-offer';
 import { ResourceClient } from '../../../../core/resources/resources-client';
 import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
@@ -54,9 +65,10 @@ export interface ReadiedSent {
 }
 
 /**
- * What becomes of the use of a readied action once it was sent (#938): the question of a held roll (the attack sheet's and the cast
- * sheet's own pieces), the wait for other reactions and the result, which follows the combat as the attack sheet does. Build it in
- * an injection context.
+ * What became of the release of a readied action (#938): the question of a held roll (the attack sheet's and the cast sheet's own
+ * pieces), the wait for other reactions and the result. While the sheet is open it follows its release from the combat, not only
+ * from its own answer: a question may come after another's reaction, from the stream before the answer, or be answered elsewhere.
+ * Build it in an injection context.
  */
 export class ReadiedAfter {
   private readonly injector = inject(Injector);
@@ -73,21 +85,19 @@ export class ReadiedAfter {
   readonly result = signal<ReleaseResult | null>(null);
   /** The use was sent and its roll is held for other windows: the window leaving the combat is then the use. */
   readonly useHeld = signal(false);
-  /** A sheet closed before the damage leaves it waiting: while it is owed the result can be closed. */
-  readonly dismissable = computed(() => !!this.result()?.asksDamage());
+  /** The roll is out (it waits for other reactions) or its damage is owed: the sheet can be closed. */
+  readonly dismissable = computed(() => this.h.stage() === 'held' || !!this.result()?.asksDamage());
+  /** A question is on screen: it is answered, not dismissed. */
+  readonly asking = computed(() => this.h.stage() === 'question' && !!this.question.offer());
   readonly busy = computed(() => this.question.busy() || !!this.result()?.state.busy());
   private sent: ReadiedSent | null = null;
   private owed = false;
   private recovering = false;
+  /** The sheet is gone: a read that comes back late shows nothing. */
+  private destroyed = false;
 
   constructor(private readonly h: ReadiedAfterHost) {
-    effect(() => {
-      const me = this.reactor();
-      this.question.offer();
-      if (me) {
-        untracked(() => this.follow.see(heldOfferOf(me)));
-      }
-    });
+    inject(DestroyRef).onDestroy(() => (this.destroyed = true));
     effect(() => {
       if (this.dismissable()) {
         h.sheet.allowDismiss();
@@ -100,11 +110,14 @@ export class ReadiedAfter {
         untracked(() => void result.follow());
       }
     });
-    // A held use went through: its result comes in this sheet, or the sheet closes when it cannot be had.
     effect(() => {
-      const waiting = this.useHeld() && h.stage() !== 'result' && h.stage() !== 'question';
-      if (waiting && h.wait.gone() && !h.busy()) {
-        untracked(() => void this.recover());
+      const me = this.reactor();
+      const shown = this.question.offer();
+      const gone = h.wait.gone();
+      const stage = h.stage();
+      // While a call is in the air its answer says what comes.
+      if (!h.busy() && !this.question.busy() && stage !== 'result') {
+        untracked(() => this.reconcile(me ? heldOfferOf(me) : undefined, shown, gone, stage));
       }
     });
     // After the damage the focus goes to "Voltar à sessão", once it is drawn.
@@ -125,12 +138,12 @@ export class ReadiedAfter {
     },
     sent: ReadiedSent,
   ): void {
+    this.sent = sent;
     if (sent.use && res.held) {
       // No outcome yet: this sheet asks the question, and shows the result once it is answered.
       this.ask(res.held);
     } else if (sent.use && res.result?.used === false) {
       // The roll waits for other reactions: the window stays open, and so does this prompt.
-      this.sent = sent;
       if (this.h.stage() === 'roll') {
         this.h.wait.finish();
         this.h.stage.set('held');
@@ -146,6 +159,36 @@ export class ReadiedAfter {
   private reactor() {
     const { data } = this.h;
     return data.state.encounter()?.combatants.find((c) => c.id === data.window.reactorId);
+  }
+
+  /** `open` is the question the combat has on the reactor now, `shown` the one on screen. */
+  private reconcile(
+    open: HeldRollOffer | undefined,
+    shown: HeldRollOffer | null,
+    gone: boolean,
+    stage: ReadiedStage,
+  ): void {
+    if (shown) {
+      this.follow.see(open);
+      // Answered somewhere else, by whoever: the combat no longer asks it, so neither does the sheet.
+      if (this.question.offer() === shown && open?.holdId !== shown.holdId) {
+        this.question.ask(null);
+      }
+      return;
+    }
+    if (open && this.isMine(open) && !wasAnsweredHere(open)) {
+      this.ask(open);
+    } else if (gone && (stage === 'question' || this.useHeld())) {
+      void this.recover();
+    }
+  }
+
+  /** The question is of this release: the held weapon's, or a spell's when a spell was readied. */
+  private isMine(offer: HeldRollOffer): boolean {
+    const { readied } = this.h.data;
+    return offer.attackKey
+      ? offer.attackKey === readied?.actionKey
+      : offer.kind === HeldRollKind.SPELL_ATTACK && readied?.kind === ReadiedKind.SPELL;
   }
 
   private ask(offer: HeldRollOffer): void {
@@ -179,25 +222,27 @@ export class ReadiedAfter {
     }
   }
 
-  /** The hold ended with no answer to this sheet: a question for the roller, or the damage the hit left; else it closes. */
+  /** The roll is out and the sheet has no answer of it: the damage it left, else it closes (or keeps the line that says who
+   * answered its question). */
   private async recover(): Promise<void> {
     if (this.recovering) {
       return;
     }
-    if (!this.sent?.rolls) {
+    const asked = this.h.stage() === 'question';
+    if (this.sent && !this.sent.rolls && !asked) {
       this.h.sheet.close();
       return;
     }
     this.recovering = true;
-    const me = this.reactor();
-    const offer = me ? heldOfferOf(me) : null;
-    if (offer && offer.attackKey === this.h.data.readied?.actionKey) {
-      this.ask(offer);
+    const made = await this.damagesMade(this.sent?.owed ?? []);
+    this.recovering = false;
+    if (this.destroyed || this.question.offer() || this.h.stage() === 'result') {
       return;
     }
-    const made = await this.damagesMade(this.sent.owed);
     if (made.length === 0) {
-      this.h.sheet.close();
+      if (!asked) {
+        this.h.sheet.close();
+      }
       return;
     }
     const one = this.h.rays() || made.length > 1 ? undefined : made[0];
@@ -216,8 +261,9 @@ export class ReadiedAfter {
         data.encounterId,
         data.window.reactorId,
       );
-      return res.pendingDamages.filter(
+      return openPendingDamages(res.pendingDamages).filter(
         (p) =>
+          p.status !== PendingDamageStatus.ROLLED &&
           p.attackerId === data.window.reactorId &&
           p.attackKey === data.readied?.actionKey &&
           !owed.includes(p.id),
