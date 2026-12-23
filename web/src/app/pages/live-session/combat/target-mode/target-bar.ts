@@ -17,6 +17,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { OverLimitLine } from '../../../../shared/rule-warning/outside-rule-note';
 import { clearBelowBar, keepClear } from '../../../../shared/scroll-clearance/scroll-clearance';
 import type { TargetRule } from '../../../../core/combat/cast-flow';
+import type { PickNote } from '../../../../shared/combat-map/combat-map';
 import type { TargetMode } from './target-mode';
 
 let nextId = 0;
@@ -24,6 +25,14 @@ let nextId = 0;
 /** A choice of one: the slot takes a single target (the master may still go past it). */
 function takesOne(rule: TargetRule | undefined): boolean {
   return !!rule && rule.kind !== 'darts' && rule.max === 1;
+}
+
+/**
+ * Why a tapped creature cannot be the target: in the bar's own line, since a chip over a narrow map would cover a token.
+ * A rule the master may go past is said on the laptop's card too, where the chip only says "Alvo".
+ */
+function tappedWhy(variant: 'bar' | 'card', note: PickNote | null): string | undefined {
+  return variant === 'bar' || note?.warn ? note?.text : undefined;
 }
 
 /**
@@ -242,16 +251,13 @@ export class TargetBar {
       ? 'Escolha o alvo no mapa'
       : (words?.title ?? '');
   });
-  /** The bar's line says a rule the master may go past. */
-  protected readonly warned = computed(
-    () => this.variant() === 'bar' && !!this.mode().note()?.warn,
-  );
+  /** The line says a rule the master may go past. */
+  protected readonly warned = computed(() => !!this.mode().note()?.warn);
   protected readonly hint = computed(() => {
     const m = this.mode();
     const words = m.words();
     const single = takesOne(m.session()?.rule);
-    // Why a tapped creature cannot be the target: in the bar's own line, since a chip over a narrow map would cover a token.
-    const why = this.variant() === 'bar' ? m.note()?.text : undefined;
+    const why = tappedWhy(this.variant(), m.note());
     if (why) {
       return why;
     }
