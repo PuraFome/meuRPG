@@ -1,6 +1,7 @@
 package play
 
 import (
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -8,20 +9,31 @@ import (
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
 // No extra comes out of a damage already rolled that has a second creature (#868): the master undoes the roll, which
 // takes back both damages, and it is rolled again without the extra.
 
-// sneakOnTheGoblin is a rogue's cantrip on the goblin, with Brisa beside it, rolled with Sneak Attack. second is the
-// label of the second creature, empty for nobody.
-func sneakOnTheGoblin(t *testing.T, second string) (a *armed, e *playv1.Encounter, id string) {
+// sneakFight is a rogue's cantrip hit on the goblin, with Vulto beside it and Sneak Attack on offer, not rolled yet.
+func sneakFight(t *testing.T) (a *armed, e *playv1.Encounter, hit *playv1.PendingDamage) {
 	t.Helper()
 	rogue := weaponHero{classes: []*charactersv1.ClassLevel{{ClassKey: "class:rogue", Level: 4}, {ClassKey: "class:wizard", Level: 1}}, weapons: []string{"equipment:dagger"}, second: true}
 	a, e, _ = vultoFight(t, rogue)
 	a.moveTo(t, e, "Brisa", 3, 4)
-	hit := a.mustAttack(t, a.caio, e, "Toren", emberDagger, "Goblin", d20(15))
-	id = hit.GetPendingDamage().GetId()
+	return a, e, a.mustAttack(t, a.caio, e, "Toren", emberDagger, "Goblin", d20(15)).GetPendingDamage()
+}
+
+// sneakOnTheGoblin is that hit rolled with Sneak Attack. second is the label of the second creature, empty for nobody.
+func sneakOnTheGoblin(t *testing.T, second string) (a *armed, e *playv1.Encounter, id string) {
+	t.Helper()
+	a, e, hit := sneakFight(t)
+	a.rollWithSneak(t, e, hit.GetId(), second)
+	return a, e, hit.GetId()
+}
+
+func (a *armed) rollWithSneak(t *testing.T, e *playv1.Encounter, id, second string) {
+	t.Helper()
 	parts := []*playv1.TypedPart{{DamageType: groupPiercing, Sum: 5}, {PartKey: emberKey, Sum: 1}}
 	if second != "" {
 		parts = append(parts, &playv1.TypedPart{PartKey: "second", Sum: 1})
@@ -32,7 +44,26 @@ func sneakOnTheGoblin(t *testing.T, second string) (a *armed, e *playv1.Encounte
 			r.SecondTargetId = a.id(t, second)
 		}
 	})
-	return a, e, id
+}
+
+// rollWithoutSneak rolls the damage as the page does with Sneak Attack unticked. second is the label of the second
+// creature, empty for nobody.
+func (a *armed) rollWithoutSneak(t *testing.T, e *playv1.Encounter, id, second string) *playv1.RollDamageResponse {
+	t.Helper()
+	parts := []*playv1.TypedPart{{PartKey: partWeapon, Sum: 2}, {PartKey: emberKey, Sum: 1}}
+	if second != "" {
+		parts = append(parts, &playv1.TypedPart{PartKey: "second", Sum: 1})
+	}
+	return a.mustDamage(t, a.caio, e, id, func(r *playv1.RollDamageRequest) {
+		extrasMarked(nil, parts...)(r)
+		if second != "" {
+			r.SecondTargetId = a.id(t, second)
+		}
+	})
+}
+
+func sneakCounted(p *playv1.PendingDamage) bool {
+	return slices.ContainsFunc(p.GetPartRolls(), func(r *playv1.DamagePartRoll) bool { return r.GetPartKey() == "sneak-attack" && r.GetCounted() })
 }
 
 func (a *armed) takeSneak(t *testing.T, e *playv1.Encounter, id string) error {
@@ -77,17 +108,32 @@ func TestAnExtraIsNotTakenOutOfARolledDamageWithASecondCreature(t *testing.T) {
 // The undo takes back both damages, and the roll is made again without the extra.
 func TestTheUndoTakesBackBothDamagesAndTheNewRollGoesWithoutTheExtra(t *testing.T) {
 	t.Parallel()
-	a, e, id := sneakOnTheGoblin(t, "Vulto")
-	a.undoLast(t, e)
+	a, e, hit := sneakFight(t)
+	id := hit.GetId()
 	goblin, _, _ := a.hp(t, "Goblin")
 	vulto, _, _ := a.hp(t, "Vulto")
-	a.mustDamage(t, a.caio, e, id, func(r *playv1.RollDamageRequest) {
-		typedParts(&playv1.TypedPart{PartKey: partWeapon, Sum: 2}, &playv1.TypedPart{PartKey: emberKey, Sum: 1}, &playv1.TypedPart{PartKey: "second", Sum: 1})(r)
-		r.SecondTargetId = a.id(t, "Vulto")
-	})
+	a.rollWithSneak(t, e, id, "Vulto")
+	a.undoLast(t, e)
+	if g, _, _ := a.hp(t, "Goblin"); g != goblin {
+		t.Errorf("after the undo the goblin has %d hit points, want %d", g, goblin)
+	}
+	if v, _, _ := a.hp(t, "Vulto"); v != vulto {
+		t.Errorf("after the undo Vulto has %d hit points, want %d", v, vulto)
+	}
+	rows, err := a.h.svc.queries.ListCastPendingDamages(t.Context(), playdb.ListCastPendingDamagesParams{EncounterID: e.GetId(), CastID: &id})
+	if err != nil || len(rows) != 0 {
+		t.Errorf("after the undo the second damage's rows = %v (error %v), want none", rows, err)
+	}
+	open := a.mustOptions(t, a.caio, e, "Toren").GetPendingDamages()
+	if len(open) != 1 || open[0].GetId() != id || open[0].GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL {
+		t.Errorf("after the undo the open damages = %v, want the hit's alone, waiting for its roll", open)
+	}
+	res := a.rollWithoutSneak(t, e, id, "Vulto")
+	if sneakCounted(res.GetPendingDamage()) {
+		t.Errorf("the new roll still has Sneak Attack: %v", res.GetPendingDamage().GetPartRolls())
+	}
 	g, _, _ := a.hp(t, "Goblin")
 	v, _, _ := a.hp(t, "Vulto")
-	// 2 + 1 and the Dexterity's modifier on the goblin, 1 and the Intelligence's on Vulto.
 	if g >= goblin || v >= vulto {
 		t.Errorf("after the new roll: Goblin %d (was %d), Vulto %d (was %d); want both damaged", g, goblin, v, vulto)
 	}
@@ -102,15 +148,28 @@ func TestAnExtraComesOutOfARolledDamageWhereNobodyWasPicked(t *testing.T) {
 	}
 }
 
-// Before the roll the extra is left out as always, with a second creature.
+// Before the roll the extra is left out as always, with a second creature on the list, picked or not.
 func TestAnExtraIsLeftOutBeforeTheRollWithASecondCreature(t *testing.T) {
 	t.Parallel()
-	a, e, vulto := vultoFight(t, secondWizard())
-	hit := a.mustAttack(t, a.caio, e, "Toren", emberDagger, "Goblin", d20(15))
-	a.h.roller.queue(3, 4, 5)
-	res := a.mustDamage(t, a.caio, e, hit.GetPendingDamage().GetId(), second(vulto))
-	if got := res.GetPendingDamage().GetParts(); len(got) != 2 || len(res.GetCastPendingDamages()) != 1 {
-		t.Errorf("the damage's parts = %v with %d second damages, want the weapon's and the cantrip's, and one", got, len(res.GetCastPendingDamages()))
+	for name, second := range map[string]string{"nobody picked": "", "one picked": "Vulto"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, e, hit := sneakFight(t)
+			if !slices.ContainsFunc(hit.GetParts(), func(p *playv1.DamagePart) bool { return p.GetKey() == "sneak-attack" }) || len(hit.GetSecondCreatures()) == 0 {
+				t.Fatalf("the hit offers %v with the creatures %v, want Sneak Attack and a second creature", hit.GetParts(), hit.GetSecondCreatures())
+			}
+			res := a.rollWithoutSneak(t, e, hit.GetId(), second)
+			if sneakCounted(res.GetPendingDamage()) || len(res.GetPendingDamage().GetPartRolls()) == 0 {
+				t.Errorf("the roll's parts = %v, want them without Sneak Attack", res.GetPendingDamage().GetPartRolls())
+			}
+			want := 0
+			if second != "" {
+				want = 1
+			}
+			if got := res.GetCastPendingDamages(); len(got) != want {
+				t.Errorf("second damages = %v, want %d", got, want)
+			}
+		})
 	}
 }
 

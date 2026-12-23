@@ -98,3 +98,34 @@ func TestTheUndoOfARollGivesBackTheTemporaryHitPointsTheHitTookFromTheSecondCrea
 		t.Errorf("after the undo: Vulto %d hit points and %d temporary, Goblin %d; want %d and %d, 1", hp, got, goblin, hpBefore, tempBefore)
 	}
 }
+
+// Vulto holds a Heroism on the goblin. The hit takes from the goblin's temporary hit points and the second damage drops
+// Vulto, which ends it and takes the rest: the undo of the roll gives the goblin all of them back.
+func TestTheUndoOfARollGivesBackTheTemporaryHitPointsTheSecondDamageTookFromTheHitsTarget(t *testing.T) {
+	t.Parallel()
+	const temp = int32(30)
+	var full int32
+	a, e := cantripOnTwo(t, func(a *armed, e *playv1.Encounter) {
+		a.dropToOne(t, e, "Vulto")
+		a.mustAddEffect(t, e, heroismKey, []string{"Goblin"}, all(a.rounds(t, 5, "Vulto"), a.by(t, "Vulto")))
+		a.execSQL(t, `UPDATE combatants SET hp_temp = $2 WHERE id = $1`, a.id(t, "Goblin"), temp)
+		full, _, _ = a.hp(t, "Goblin")
+	})
+	step := func(when string, wantTemp int32, up bool) {
+		t.Helper()
+		hp, got, _ := a.hp(t, "Goblin")
+		other, _, _ := a.hp(t, "Vulto")
+		spell, held := a.concentrationHeld(t, "Vulto", "Goblin", heroismKey)
+		wantOther, wantSpell := int32(0), ""
+		if up {
+			wantOther, wantSpell = 1, heroismKey
+		}
+		if hp != full || got != wantTemp || other != wantOther || spell != wantSpell || held != up {
+			t.Errorf("%s: Goblin %d hit points and %d temporary, Vulto %d, concentration %q, effect held %v; want %d and %d, %d, %q, %v",
+				when, hp, got, other, spell, held, full, wantTemp, wantOther, wantSpell, up)
+		}
+	}
+	step("after the roll", 0, false)
+	a.undoLast(t, e)
+	step("after the undo", temp, true)
+}
