@@ -2,7 +2,12 @@ package play
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"maps"
 	"slices"
+
+	"github.com/jackc/pgx/v5"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -39,39 +44,70 @@ func (e *logEntry) fillSecond(c *logViewing, out *playv1.CombatLogEntry) {
 		return
 	}
 	who, known := c.byID[e.second.Target]
-	if known && e.second.ReadBy(c.v.master, c.v.userID, who.Hidden) {
+	// The master reads it. A player does not one that was hidden when it was rolled, is hidden now or that they did not
+	// see then: their line is one with no second creature.
+	if known && c.v.sees(playdb.Combatant{Hidden: e.second.Hidden || who.Hidden}) && (actionEvent{Fogged: e.second.Fogged, SeenBy: e.second.SeenBy}).seenByViewer(c.v) {
 		out.SecondCreature = &playv1.CombatLogSecondCreature{TargetId: who.ID, TargetLabel: who.Label, Damage: e.pend[e.second.Pending].view(c.v, c.actor, who)}
 	}
 }
 
-// takeBackStandingSecond takes back, with the attack, the second damage a take-out left standing: no second damage outlives
-// its hit. The take-out's event keeps its hit and names the roll, before which its concentration ended.
-func (s *Service) takeBackStandingSecond(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, pending string) error {
-	var made actionEvent
-	if !slices.ContainsFunc(recent, func(row playdb.ListRecentSessionEventsRow) bool {
-		ev, err := readEvent(row.Payload)
-		made = ev
-		return err == nil && row.Kind == eventDamagePartRemoved && ev.Pending == pending && ev.Second != nil
-	}) {
+// A take-out leaves the second damage standing and ends the undo chain. The roll of the awaited sum then carries it
+// (Carries), so that the undo of that roll takes it back with the hit's: no second damage outlives the roll of its hit.
+
+// findCarried reads the second damage the take-out left standing on the damage that awaits its sum. One the master has
+// applied or discarded by himself since is settled, and no roll carries it.
+func (f *damageFlow) findCarried(ctx context.Context) error {
+	if f.p.Status != pendingAwaitingGroupSum {
 		return nil
 	}
-	cs, err := listCombatants(ctx, c)
+	recent, err := f.c.q.ListRecentSessionEvents(ctx, playdb.ListRecentSessionEventsParams{GameSessionID: f.c.session.ID, Limit: recentEvents})
 	if err != nil {
-		return err
+		return fmt.Errorf("read the latest events: %w", err)
 	}
-	u := &undoer{s: s, c: c, cs: cs}
-	for _, h := range made.Settled {
-		if err := u.hitRolledBack(ctx, h); err != nil {
-			return err
+	for _, row := range recent {
+		ev, err := readEvent(row.Payload)
+		if err != nil || row.Kind != eventDamagePartRemoved || ev.Pending != f.p.ID || ev.Second == nil {
+			continue
 		}
-	}
-	run.vitals = append(run.vitals, u.vitals...)
-	if err := c.q.DeletePendingDamage(ctx, made.Second.Pending); err != nil {
-		return err
-	}
-	at := slices.IndexFunc(recent, func(row playdb.ListRecentSessionEventsRow) bool { return row.ID == made.Undone })
-	if at < 0 {
+		two, err := f.c.q.GetPendingDamage(ctx, playdb.GetPendingDamageParams{EncounterID: f.c.enc.ID, ID: ev.Second.Pending})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("find the second creature's damage: %w", err)
+		}
+		if two.Status == pendingRolled || (two.Status == pendingApplied && ev.Settled[0].Applied) {
+			f.carried, f.carriedFrom = &ev, row.ID
+		}
 		return nil
 	}
-	return s.takeBackEndedConcentration(ctx, c, run, recent, recent[at], made.Second.Pending)
+	return nil
+}
+
+// carrySecond puts on the event of the roll the second damage it carries, with its hit and the hit points it left.
+func (f *damageFlow) carrySecond() {
+	if f.carried == nil {
+		return
+	}
+	made := &f.out.made
+	made.Second, made.SecondRoll, made.Carries = f.carried.Second, f.carried.SecondRoll, f.carriedFrom
+	made.Settled = append(made.Settled, f.carried.Settled...)
+	made.Holds = maps.Clone(f.carried.Holds)
+}
+
+// carriedBy notes the take-out whose second damage a damage roll carries: the take-out's own event no longer has it,
+// even after that roll is undone.
+func carriedBy(carried map[string]bool, kind string, payload []byte) {
+	if ev, err := readEvent(payload); err == nil && kind == eventDamageRolled && ev.Carries != "" {
+		carried[ev.Carries] = true
+	}
+}
+
+// takeBackCarriedConcentration gives back the concentration the carried damage ended, filed before the roll that made it.
+func (s *Service) takeBackCarriedConcentration(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, ev actionEvent) error {
+	at := slices.IndexFunc(recent, func(row playdb.ListRecentSessionEventsRow) bool { return row.ID == ev.SecondRoll })
+	if at < 0 || ev.Second == nil {
+		return nil
+	}
+	return s.takeBackEndedConcentration(ctx, c, run, recent, recent[at], ev.Second.Pending)
 }

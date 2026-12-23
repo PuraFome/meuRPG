@@ -447,6 +447,10 @@ type actionEvent struct {
 	Settled    []damageHit `json:"settled,omitempty"`
 	// Second is the second creature of a weapon cantrip's damage roll; its hit is among Settled.
 	Second *seconddmg.Roll `json:"second,omitempty"`
+	// SecondRoll is the event of the roll that made a second damage a take-out left standing, and Carries the take-out's
+	// event, on the roll of the awaited sum (combat_second_line.go).
+	SecondRoll string `json:"second_roll_id,omitempty"`
+	Carries    string `json:"carries_id,omitempty"`
 	// standing is the second damage a take-out leaves where it is (onlyWhatComesOut).
 	standing string
 	// Placed says the server worked out who an area spell hit, from the point or the

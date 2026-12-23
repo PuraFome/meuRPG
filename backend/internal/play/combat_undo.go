@@ -607,16 +607,15 @@ func (s *Service) takeBackCompanions(ctx context.Context, c *combatTx, run *undo
 	}
 	run.standing = ev.standing
 	switch last.Kind {
-	case eventAttackRolled, eventReadiedFired:
-		if err := s.takeBackStandingSecond(ctx, c, run, recent, ev.Pending); err != nil {
-			return err
-		}
 	case eventDamageRolled, eventDamageApplied:
 		groups := []string{ev.Pending}
 		if ev.Second != nil { // a concentration its damage ended is filed under its own pending damage
 			groups = append(groups, ev.Second.Pending)
 		}
 		if err := s.takeBackEndedConcentration(ctx, c, run, recent, last, groups...); err != nil {
+			return err
+		}
+		if err := s.takeBackCarriedConcentration(ctx, c, run, recent, ev); err != nil {
 			return err
 		}
 		if err := s.takeBackDrain(ctx, c, run, recent, last, ev.Pending); err != nil {

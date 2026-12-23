@@ -103,8 +103,9 @@ type highlightTally struct {
 // each player's character, in the order of the combatants.
 func tallyHighlights(events []playdb.ListEncounterCombatEventsRow, combatants []playdb.Combatant) []*characterTally {
 	h, out := newHighlightTally(combatants)
-	undone := map[string]bool{}
+	undone, carried := map[string]bool{}, map[string]bool{}
 	for _, e := range events {
+		carriedBy(carried, e.Kind, e.Payload)
 		// The take-out of a part of a group takes the damage's roll back as an undo does (combat_group_sum.go).
 		if e.Kind == eventActionUndone || e.Kind == eventDamagePartRemoved {
 			markUndone(undone, e.Payload)
@@ -117,6 +118,9 @@ func tallyHighlights(events []playdb.ListEncounterCombatEventsRow, combatants []
 		var ev actionEvent
 		if err := json.Unmarshal(e.Payload, &ev); err != nil {
 			continue // a payload of this module never fails to decode; skip what does
+		}
+		if e.Kind == eventDamagePartRemoved && carried[e.ID] {
+			continue // a later roll has the second damage the take-out left
 		}
 		h.fold(e.Kind, &ev)
 	}
@@ -157,6 +161,10 @@ func (h *highlightTally) fold(kind string, ev *actionEvent) {
 		foldActionHealing(actor, ev)
 	case eventDamageRolled:
 		h.foldDamageRolled(actor, ev)
+	case eventDamagePartRemoved:
+		for _, hit := range ev.Settled { // the second creature's damage, left standing
+			h.foldDealt(actor, hit)
+		}
 	case eventReactionAnswered, eventReactionUsed:
 		h.foldReactionDamage(actor, ev)
 	case eventZoneTriggered:

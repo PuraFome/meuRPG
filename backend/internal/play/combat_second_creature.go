@@ -24,8 +24,9 @@ import (
 // secondAdds is what the hit's cantrip gives a second creature at the attacker's level, nil when the pending damage is no
 // hit of such a cantrip.
 func (s *Service) secondAdds(ctx context.Context, tx pgx.Tx, campaignID string, p playdb.PendingDamage, attacker playdb.Combatant) (*rules.CantripSecond, error) {
-	// A damage that waits for a group's sum was rolled once already: it has no second creature to pick again.
-	if p.CastID != nil || p.Status == pendingAwaitingGroupSum || p.Healing || p.TrapPointID != nil || !strings.Contains(p.AttackKey, "@") {
+	// Only a hit's damage still to be rolled: a damage that waits for a group's sum was rolled once already, and one hit
+	// never gives two second damages.
+	if p.CastID != nil || p.Status != pendingAwaitingRoll || p.Healing || p.TrapPointID != nil || !strings.Contains(p.AttackKey, "@") {
 		return nil, nil
 	}
 	sheet, err := s.sheetOf(ctx, tx, campaignID, attacker)
@@ -39,9 +40,8 @@ func (s *Service) secondAdds(ctx context.Context, tx pgx.Tx, campaignID string, 
 	return sheet.Attacks[i].CantripAdds.Second, nil
 }
 
-// secondListOf is who may be picked, as the viewer v of the list sees the combat (the attacker's player, or the master for
-// an NPC of theirs).
-func secondListOf(enc playdb.Encounter, terrain grid.Terrain, cs []playdb.Combatant, v combatViewer, attacker playdb.Combatant, targetID string, within int) []*playv1.SecondCreature {
+// secondListOf is who may be picked, among the creatures the list's reader sees (secondSight).
+func secondListOf(enc playdb.Encounter, terrain grid.Terrain, cs []playdb.Combatant, sees func(playdb.Combatant) bool, attacker playdb.Combatant, targetID string, within int) []*playv1.SecondCreature {
 	f := seconddmg.Field{Theatre: isTheatre(enc), Terrain: terrain, WithinFt: within}
 	if i := slices.IndexFunc(cs, func(c playdb.Combatant) bool { return c.ID == targetID }); i >= 0 && placed(cs[i]) {
 		f.Target, f.Placed = squareOfCombatant(cs[i]), true
@@ -50,7 +50,7 @@ func secondListOf(enc playdb.Encounter, terrain grid.Terrain, cs []playdb.Combat
 	for i, o := range cs {
 		all[i] = seconddmg.Candidate{
 			ID: o.ID, Label: o.Label, Ally: o.Side == attacker.Side, Player: o.Kind == kindPlayer || o.UserID != nil,
-			Attacker: o.ID == attacker.ID, Target: o.ID == targetID, Defeated: o.Defeated, Seen: v.sees(o), Placed: placed(o),
+			Attacker: o.ID == attacker.ID, Target: o.ID == targetID, Defeated: o.Defeated, Seen: sees(o), Placed: placed(o),
 		}
 		if all[i].Placed {
 			all[i].Square = squareOfCombatant(o)
@@ -59,12 +59,14 @@ func secondListOf(enc playdb.Encounter, terrain grid.Terrain, cs []playdb.Combat
 	return seconddmg.List(f, all)
 }
 
-// secondViewerOf is the member whose eyes make the list: the attacker's player; false for an NPC of the master's.
-func secondViewerOf(campaignID string, attacker playdb.Combatant) (authz.Membership, bool) {
+// secondSight is whose eyes make the list and judge the choice, so that they never differ: the attacker's player's, built
+// by viewer; an NPC is the master's, who has every creature.
+func secondSight(campaignID string, attacker playdb.Combatant, viewer func(authz.Membership) (combatViewer, error)) (func(playdb.Combatant) bool, error) {
 	if attacker.UserID == nil {
-		return authz.Membership{}, false
+		return func(playdb.Combatant) bool { return true }, nil
 	}
-	return authz.Membership{CampaignID: campaignID, UserID: *attacker.UserID, Role: authz.RolePlayer}, true
+	v, err := viewer(authz.Membership{CampaignID: campaignID, UserID: *attacker.UserID})
+	return v.sees, err
 }
 
 // addSecondCreatures puts on a hit's damage waiting for its roll who may take the cantrip's second damage, its dice and
@@ -89,17 +91,15 @@ func (s *Service) readSecondCreatures(ctx context.Context, campaignID string, ou
 	if err != nil {
 		return fmt.Errorf("find the combat: %w", err)
 	}
-	v := combatViewer{master: true}
-	if m, ok := secondViewerOf(campaignID, attacker); ok {
-		if v, err = s.viewerFor(ctx, m, enc, cs); err != nil {
-			return err
-		}
+	sees, err := secondSight(campaignID, attacker, func(m authz.Membership) (combatViewer, error) { return s.viewerFor(ctx, m, enc, cs) })
+	if err != nil {
+		return err
 	}
 	terrain, err := s.terrainOf(ctx, nil, campaignID, enc)
 	if err != nil {
 		return err
 	}
-	out.SecondCreatures = secondListOf(enc, terrain, cs, v, attacker, p.TargetID, adds.WithinFt)
+	out.SecondCreatures = secondListOf(enc, terrain, cs, sees, attacker, p.TargetID, adds.WithinFt)
 	out.SecondDice = &playv1.SecondDice{
 		DiceCount: conv.Int32(adds.Count), DiceSides: conv.Int32(adds.Sides), Bonus: conv.Int32(adds.Bonus),
 		DamageTypeKey: adds.DamageType, DamageTypePt: damageTypePT[adds.DamageType],
@@ -132,18 +132,18 @@ func (f *damageFlow) chooseSecond(ctx context.Context) error {
 	if adds == nil {
 		return errCombatantNotFound()
 	}
-	v := combatViewer{master: true}
-	if m, ok := secondViewerOf(f.m.CampaignID, f.attacker); ok {
-		v = f.c.viewer(m, f.cs)
+	sees, err := secondSight(f.m.CampaignID, f.attacker, func(m authz.Membership) (combatViewer, error) { return f.c.viewer(m, f.cs), nil })
+	if err != nil {
+		return err
 	}
 	terrain, err := f.s.terrainOf(ctx, f.c.tx, f.m.CampaignID, f.c.enc)
 	if err != nil {
 		return err
 	}
-	if !seconddmg.Listed(secondListOf(f.c.enc, terrain, f.cs, v, f.attacker, f.p.TargetID, adds.WithinFt), id) {
+	if !seconddmg.Listed(secondListOf(f.c.enc, terrain, f.cs, sees, f.attacker, f.p.TargetID, adds.WithinFt), id) {
 		return errCombatantNotFound()
 	}
-	who, _ := findCombatant(f.cs, id, combatViewer{master: true})
+	who, _ := combatantByID(f.cs, id)
 	f.second = &seconddmg.Roll{
 		Target: id, Hidden: who.Hidden, DamageType: adds.DamageType,
 		Count: conv.Int32(adds.Count), Sides: conv.Int32(adds.Sides), Bonus: conv.Int32(adds.Bonus),

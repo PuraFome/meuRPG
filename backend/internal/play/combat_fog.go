@@ -321,7 +321,7 @@ func (c *combatTx) stamp(ctx context.Context, kind string, ev actionEvent) (acti
 	if err != nil {
 		return ev, fmt.Errorf("list the combatants: %w", err)
 	}
-	if ev.Second != nil { // who saw the second creature is kept apart from who saw the target
+	if ev.Second != nil && ev.SecondRoll == "" { // a carried one keeps who saw it; who saw the second creature is kept apart from who saw the target
 		two := *ev.Second
 		if sq := npcSquaresOf(kind, actionEvent{Target: two.Target}, cs); len(sq) > 0 {
 			two.Fogged, two.SeenBy = true, c.seenByAll(sq)

@@ -550,6 +550,10 @@ func buildLog(events []playdb.ListEncounterEventsRow) []*logEntry {
 		finals:    map[string]cutFinal{},
 		dropped:   map[string]string{},
 		ruled:     map[string]actionEvent{},
+		carried:   map[string]bool{},
+	}
+	for _, e := range events {
+		carriedBy(b.carried, e.Kind, e.Payload)
 	}
 	var out []*logEntry
 	for _, e := range events {
@@ -601,6 +605,8 @@ type logBuilder struct {
 	dropped map[string]string
 	// ruled are the events that started a contest past a rule and wrote no line: the line of its end shows the rules.
 	ruled map[string]actionEvent
+	// carried are the take-outs whose second damage a later roll carries (carriedBy).
+	carried map[string]bool
 }
 
 // logHandler fills the entry of an event of one kind and says whether the event is a line
@@ -937,7 +943,9 @@ func (b *logBuilder) partRemoved(e playdb.ListEncounterEventsRow, entry *logEntr
 		return true
 	}
 	host.hosts = append(host.hosts, e.ID)
-	b.hostSecond(host, ev)  // the second creature's damage stands when the hit's is taken back
+	if !b.carried[e.ID] { // the second creature's damage stands when the hit's is taken back
+		b.hostSecond(host, ev)
+	}
 	if ev.AwaitsSum != "" { // the damage was taken back and awaits a new sum: its roll is no line, the part's name is the event's
 		entry.partLabel, entry.partHidden = ev.PartLabel, ev.PartHidden
 		return true

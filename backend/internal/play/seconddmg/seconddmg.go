@@ -97,11 +97,11 @@ type Roll struct {
 	Pending string `json:"pending_id,omitempty"`
 	Target  string `json:"target_id"`
 	// Hidden says the creature was hidden when it was rolled: a player never reads of it, even after a reveal.
-	Hidden     bool    `json:"hidden,omitempty"`
-	Count      int32   `json:"dice_count,omitempty"`
-	Sides      int32   `json:"dice_sides,omitempty"`
-	Bonus      int32   `json:"modifier,omitempty"`
-	DamageType string  `json:"damage_type"`
+	Hidden     bool   `json:"hidden,omitempty"`
+	Count      int32  `json:"dice_count,omitempty"`
+	Sides      int32  `json:"dice_sides,omitempty"`
+	Bonus      int32  `json:"modifier,omitempty"`
+	DamageType string `json:"damage_type"`
 	// Faces is kept even when empty: the column of a pending damage refuses a list that is none.
 	Faces []int32 `json:"faces"`
 	// Total is never below 0.
@@ -113,12 +113,6 @@ type Roll struct {
 	Counted []Die    `json:"counted,omitempty"`
 	Fogged  bool     `json:"fogged,omitempty"`
 	SeenBy  []string `json:"seen_by,omitempty"`
-}
-
-// ReadBy says whether a reader has the second creature on the attack's line. The master does. A player does not one that
-// was hidden when it was rolled, is hidden now or that they did not see then: their line is one with no second creature.
-func (r Roll) ReadBy(master bool, userID string, hiddenNow bool) bool {
-	return master || (!r.Hidden && !hiddenNow && (!r.Fogged || slices.Contains(r.SeenBy, userID)))
 }
 
 // Typed checks the typed sum of a physical roll and keeps its dice as they came: it is taken with dice to roll by hand,
