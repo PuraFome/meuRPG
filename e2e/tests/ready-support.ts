@@ -129,6 +129,8 @@ export interface FiredCase {
   faces?: Record<string, number>;
   /** A combat with no map. */
   theatre?: boolean;
+  /** Monsters of the SRD added to the combat on the map ("monster:mage"); give each a square. */
+  monsters?: string[];
   /** Every die is typed; otherwise the table's default (each player chooses). */
   physical?: boolean;
   /** Conditions the readier has when the window opens ("condition:poisoned" gives disadvantage on attack rolls). */
@@ -160,7 +162,7 @@ export async function fireReadiedCase(master: Page, player: Page, name: string, 
     ]);
     begun = await beginTheatreRPC(master, table, started, faces);
   } else {
-    begun = await beginAttackCombatRPC(master, table, faces, c.squares ?? adjacentSquares);
+    begun = await beginAttackCombatRPC(master, table, faces, c.squares ?? adjacentSquares, [], c.monsters ?? []);
   }
   await openSessionPage(player, campaignId);
   await before?.(begun);

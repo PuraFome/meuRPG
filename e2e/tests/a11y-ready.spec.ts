@@ -1118,11 +1118,22 @@ async function scanMasterRollScreens(browser: Browser, colorScheme: 'light' | 'd
 
     const step = await openMasterStep(queue);
     await step.scrollIntoViewIfNeeded();
+    // The two ways take at most two lines each, stacked where the column is narrow (two lines of a button are under 60px).
+    for (const name of ['Rolar no app', 'Digitar por Pensantus']) {
+      expect((await step.getByRole('button', { name }).boundingBox())!.height).toBeLessThan(60);
+    }
+    if (width === 390) {
+      // The bar's long wait breaks in lines and leaves the turn button whole inside the screen.
+      const next = (await m.getByRole('button', { name: 'Próximo turno' }).boundingBox())!;
+      expect(next.x + next.width).toBeLessThanOrEqual(width);
+    }
     await scan(m, 'mestre-escolha', 'o mestre antes de escolher como rolar');
     await step.getByRole('button', { name: 'Digitar por Pensantus' }).click();
     const field = step.getByLabel(/Role 1d20 para Adaga/);
     await field.fill('14');
     await expect(step.getByRole('button', { name: 'Confirmar 14' })).not.toHaveAttribute('aria-disabled', 'true');
+    // "Confirmar 14" stays on one line: the height of a one-line button.
+    expect((await step.getByRole('button', { name: 'Confirmar 14' }).boundingBox())!.height).toBeLessThan(52);
     await step.scrollIntoViewIfNeeded();
     await scan(m, 'mestre-d20', 'o mestre digita o d20');
     await field.fill('23');
@@ -1140,6 +1151,10 @@ async function scanMasterRollScreens(browser: Browser, colorScheme: 'light' | 'd
 
     await step.getByRole('button', { name: 'Confirmar 20' }).click();
     await expect(step.locator('app-attack-result .pill')).toHaveText(/Crítico\s*$/);
+    await expect(step.getByRole('button', { name: 'Digitar por Pensantus' })).toBeVisible();
+    await step.scrollIntoViewIfNeeded();
+    await scan(m, 'mestre-dano-escolha', 'o dano do mestre antes de escolher como rolar');
+    await step.getByRole('button', { name: 'Digitar por Pensantus' }).click();
     await step.getByLabel(/para o dano/).fill('5');
     await expect(step.getByRole('button', { name: /^Confirmar \d+$/ })).not.toHaveAttribute('aria-disabled', 'true');
     await step.scrollIntoViewIfNeeded();

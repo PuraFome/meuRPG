@@ -666,12 +666,40 @@ test('com dados físicos, o mestre ataca pelo jogador digitando o d20 na linha d
     await step.getByLabel(/Role 1d20 para Adaga/).fill('20');
     await step.getByRole('button', { name: 'Confirmar 20' }).click();
     await expect(step.locator('app-attack-result .pill')).toHaveText(/Crítico\s*$/);
+    // The damage opens with the same two ways as the d20.
+    await step.getByRole('button', { name: 'Digitar por Pensantus' }).click();
     await typeDamage(step, /para o dano/, '5');
     await expect(step.locator('app-attack-result .part', { hasText: 'Dano' })).toContainText('dado físico');
     await step.getByRole('button', { name: 'Fechar' }).click();
     await expect(step).toHaveCount(0);
     await expectReactionUsed(t.m, t.campaignId, 'Pensantus');
     await expect(daggerPrompt(t.p)).toContainText('A janela fechou e a sua reação foi usada.');
+  } finally {
+    await t.done();
+  }
+});
+
+test('o passo do mestre continua na fila quando o ataque preparado abre o Escudo de um NPC, e pede o dano depois', { tag: ['@RN-31', '@RN-18'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const t = await physicalTable(browser, 'Preparar dados escudo', { held: { kind: 'attack' }, target: 'Mago', monsters: ['monster:mage'], squares: { ...adjacentSquares, Mago: [1, 2] }, faces: { Mago: 1 } });
+  try {
+    const queue = masterQueueOf(t.m);
+    const use = queue.getByRole('button', { name: 'Atacar por Pensantus' });
+    await expect(use).not.toHaveClass(/btn--off/);
+    await use.click();
+    const step = queue.getByTestId('master-step');
+    await step.getByRole('button', { name: 'Digitar por Pensantus' }).click();
+    await step.getByLabel(/Role 1d20 para Adaga/).fill('19');
+    await step.getByRole('button', { name: /^Confirmar \d+$/ }).click();
+    // The Mago's Escudo is the master's own window: it takes the queue to the top of the column, and the step goes with it.
+    await expect(queue.getByRole('button', { name: /^Usar Escudo Arcano pelo Mago/ })).toBeVisible();
+    await expect(step).toBeVisible();
+    await expect(step.getByRole('button', { name: 'Fechar' })).toHaveCount(0);
+    await queue.getByRole('button', { name: 'Deixar passar' }).click();
+    await step.getByRole('button', { name: 'Digitar por Pensantus' }).click();
+    await typeDamage(step, /para o dano/, '3');
+    await step.getByRole('button', { name: 'Fechar' }).click();
+    await expect(step).toHaveCount(0);
   } finally {
     await t.done();
   }
