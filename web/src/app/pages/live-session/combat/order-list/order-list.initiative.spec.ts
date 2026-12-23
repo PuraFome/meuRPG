@@ -124,3 +124,120 @@ describe('OrderList, a character without initiative', () => {
     expect(row().querySelector('app-held-question')).not.toBeNull();
   });
 });
+
+describe('OrderList, the line of one that waits', () => {
+  const sub = (el: HTMLElement) => el.querySelector('.row__sub')!;
+
+  it('separates the shield from "Falta a iniciativa", in the line and in the button', () => {
+    const { row } = setup(brom({ armorClassBonus: 5 }));
+    const line = 'hourglass_emptyFalta a iniciativa · CA 15 + 5';
+    expect(plain(sub(row()).textContent)).toBe(line);
+    expect(plain(row().querySelector('.row__head')?.textContent)).toContain(line);
+  });
+
+  it('lets a waiting line wrap, and only that one', () => {
+    const { el, row } = setup();
+    expect(sub(row()).classList).toContain('row__sub--wait');
+    expect(sub(el.querySelector('[data-combatant="g"]')!).classList).not.toContain(
+      'row__sub--wait',
+    );
+  });
+
+  it('keeps whose a waiting creature is', () => {
+    const { fixture, row } = setup();
+    fixture.componentRef.setInput(
+      'encounter',
+      encounter({
+        currentCombatantId: 'g',
+        combatants: [
+          goblin,
+          combatant({
+            id: 's',
+            label: 'Sálvia',
+            kind: CombatantKind.PLAYER,
+            characterId: 'cs',
+            initiative: 9,
+          }),
+          brom({ label: 'Lobo', kind: CombatantKind.CREATURE, ownerCharacterId: 'cs' }),
+        ],
+      }),
+    );
+    fixture.detectChanges();
+    expect(plain(sub(row()).textContent)).toBe('da Sálvia · hourglass_emptyFalta a iniciativa');
+  });
+});
+
+describe('OrderList, where the focus goes around the initiative of one that waits', () => {
+  const rolled = () => brom({ initiative: 18, initiativeFace: 15 });
+  const named = () => plain(document.activeElement?.textContent);
+
+  async function opened() {
+    const s = setup(brom(), { canRoll: true });
+    s.open();
+    const settle = async () => {
+      s.fixture.detectChanges();
+      await s.fixture.whenStable();
+    };
+    const focusAndPress = async (text: string) => {
+      s.button(text)!.focus();
+      s.press(text);
+      await settle();
+    };
+    const arrive = async () => {
+      s.show(rolled());
+      await settle();
+    };
+    return { ...s, settle, focusAndPress, arrive };
+  }
+
+  it('returns to "Digitar pelo jogador" after Cancelar', async () => {
+    const { focusAndPress } = await opened();
+    await focusAndPress('Digitar pelo jogador');
+    await focusAndPress('Cancelar');
+    expect(named()).toBe('editDigitar pelo jogador');
+  });
+
+  it('returns to "Digitar pelo jogador" after Escape', async () => {
+    const { row, focusAndPress, settle } = await opened();
+    await focusAndPress('Digitar pelo jogador');
+    row()
+      .querySelector('input')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await settle();
+    expect(named()).toBe('editDigitar pelo jogador');
+  });
+
+  it("goes to the row's head once a saved face sets the initiative", async () => {
+    const { row, type, focusAndPress, arrive } = await opened();
+    await focusAndPress('Digitar pelo jogador');
+    type('15');
+    await focusAndPress('Salvar');
+    await arrive();
+    expect(document.activeElement).toBe(row().querySelector('.row__head'));
+  });
+
+  it("goes to the row's head once the app's roll sets the initiative", async () => {
+    const { row, focusAndPress, arrive } = await opened();
+    await focusAndPress('Rolar por Brom');
+    await arrive();
+    expect(document.activeElement).toBe(row().querySelector('.row__head'));
+  });
+
+  it('leaves the focus where the master took it meanwhile', async () => {
+    const { el, focusAndPress, arrive } = await opened();
+    await focusAndPress('Rolar por Brom');
+    const other = el.querySelector<HTMLButtonElement>('[data-combatant="g"] .row__head')!;
+    other.focus();
+    await arrive();
+    expect(document.activeElement).toBe(other);
+  });
+
+  it('takes no focus for a press that did not hold it', async () => {
+    const { press, settle, arrive } = await opened();
+    (document.activeElement as HTMLElement | null)?.blur();
+    press('Rolar por Brom');
+    await settle();
+    await arrive();
+    expect(document.activeElement).toBe(document.body);
+  });
+});

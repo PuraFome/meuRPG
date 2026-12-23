@@ -49,21 +49,35 @@ describe('CombatView, the master and a character without initiative', () => {
     ]);
   });
 
-  it("says a refusal once, where the page's errors are", async () => {
-    const view = await open({
-      api: {
-        submitInitiative: () => {
-          throw new ConnectError('refused', Code.FailedPrecondition, undefined, [
-            {
-              desc: EncounterBlockedSchema,
-              value: { reason: EncounterBlockedReason.INITIATIVE_ALREADY_SET },
-            },
-          ]);
+  it.each(['roll', 'typed face'])(
+    'says once, naming the combatant, that the initiative was rolled (%s)',
+    async (way) => {
+      const view = await open({
+        api: {
+          submitInitiative: () => {
+            throw new ConnectError('refused', Code.FailedPrecondition, undefined, [
+              {
+                desc: EncounterBlockedSchema,
+                value: { reason: EncounterBlockedReason.INITIATIVE_ALREADY_SET },
+              },
+            ]);
+          },
         },
-      },
-    });
-    await view.press('Rolar por Brom');
-    const alerts = [...view.el.querySelectorAll('[role="alert"] p')];
-    expect(alerts.map((a) => plain(a.textContent))).toEqual(['Sua iniciativa já foi rolada.']);
-  });
+      });
+      if (way === 'roll') {
+        await view.press('Rolar por Brom');
+      } else {
+        await view.press('Digitar pelo jogador');
+        const field = view.row().querySelector('input')!;
+        field.value = '15';
+        field.dispatchEvent(new Event('input'));
+        await settle(view.fixture);
+        await view.press('Salvar');
+      }
+      const alerts = [...view.el.querySelectorAll('[role="alert"] p')];
+      expect(alerts.map((a) => plain(a.textContent))).toEqual([
+        'A iniciativa de Brom já foi rolada.',
+      ]);
+    },
+  );
 });
