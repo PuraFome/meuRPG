@@ -238,6 +238,7 @@ export class CharacterEditor {
     nameOfKey: (key) => this.views.nameOfKey(key),
     markSwitchedOff: (key) => this.submitting.markSwitchedOff(key),
     openStep: (step) => this.submitting.openStep(step),
+    showIncrease: () => void this.submitting.showIncrease(),
     refreshCatalog: () => this.refreshCatalog(),
   });
   /** The class block a refusal points at (`full.classes[i]`), so the block says so. */

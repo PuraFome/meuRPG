@@ -543,6 +543,8 @@ export interface ChoicesPreviewVm {
 }
 
 export interface CharacterForEdit {
+  /** The keys of the ability score increases the stored sheet has open; `undefined` when the page does not know. */
+  readonly openIncreases?: readonly string[];
   readonly kind: CharacterKind;
   readonly revision: number;
   readonly full: CharacterFormValue | null;

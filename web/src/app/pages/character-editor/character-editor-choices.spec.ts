@@ -242,9 +242,7 @@ class FakeSource {
     return Promise.reject(new Error('unused'));
   }
   loadCharacterForEdit(): Promise<CharacterForEdit> {
-    return storedSheet
-      ? Promise.resolve(storedSheet)
-      : Promise.reject(new Error('unused'));
+    return storedSheet ? Promise.resolve(storedSheet) : Promise.reject(new Error('unused'));
   }
   loadAbilityTable() {
     return Promise.resolve(null);
@@ -697,7 +695,9 @@ describe('CharacterEditor, the ability score increase (#1704)', () => {
 
       expect(fake.previews.at(-1)?.forPlayer).toBe(true);
       expect(el.querySelector('app-ability-increases .block')).not.toBeNull();
-      expect(el.querySelector('.editor__open-increase')?.textContent).toContain('ficou sem escolha');
+      expect(el.querySelector('.editor__open-increase')?.textContent).toContain(
+        'ficou sem escolha',
+      );
     } finally {
       viewerIsMaster = false;
     }

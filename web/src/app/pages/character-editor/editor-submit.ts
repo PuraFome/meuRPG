@@ -109,6 +109,15 @@ export class EditorSubmit {
     );
   }
 
+  /** The server refused for an increase: "Habilidades" opens and the focus goes to the block, asked for again when
+   * the page had no answer to draw it from. */
+  async showIncrease(): Promise<void> {
+    const h = this.host;
+    this.openStep('atributos');
+    await h.freshIncreases().catch(() => false);
+    afterNextRender(() => h.increaseBlocks()?.focusFirstPending(), { injector: h.injector });
+  }
+
   /** The blocked "Criar personagem": the "Escolhas" step opens and the focus goes to the first choice still open. */
   focusFirstPendingChoice(): void {
     this.focusFirstPending('escolhas', () => this.host.choiceGroups()?.focusFirstPending());

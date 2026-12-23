@@ -294,6 +294,16 @@ export function abilityRefusalMessage(reason: AbilityScoresRefusalReason): strin
   }
 }
 
+/** Whether the server refused a sheet for an ability score increase nobody made: it is on the "Habilidades" step. */
+export function isMissingIncrease(err: unknown): boolean {
+  const [refusal] = ConnectError.from(err, Code.Unavailable).findDetails(ChoiceRefusalSchema);
+  return (
+    refusal?.reason === ChoiceRefusalReason.CHOICES_MISSING &&
+    refusal.issues.length > 0 &&
+    refusal.issues.every((i) => i.field.endsWith('extra_ability_bonuses'))
+  );
+}
+
 /**
  * What a `ChoiceRefusal` says (PM-05): the choices a player's sheet still has open, or a pick the rules do not
  * take, by the typed reason and the labels the server sends, never by its message. `null` for any other error.
@@ -309,7 +319,14 @@ export function choiceRefusalMessage(err: unknown): string | null {
   }
   const labels = refusal.issues.map((i) => i.labelPt).filter((l) => l !== '');
   switch (refusal.reason) {
+    case ChoiceRefusalReason.RACE_FIRST:
+      return 'Escolha antes os bônus da raça.';
     case ChoiceRefusalReason.CHOICES_MISSING:
+      if (isMissingIncrease(err)) {
+        return labels.length === 1
+          ? `Falta uma escolha: ${labels[0]}. Faça-o no passo "Habilidades".`
+          : `Faltam escolhas: ${labels.join('; ')}. Faça-as no passo "Habilidades".`;
+      }
       return labels.length === 0
         ? 'Faltam escolhas de classe ou de raça. Faça-as no passo "Escolhas".'
         : labels.length === 1

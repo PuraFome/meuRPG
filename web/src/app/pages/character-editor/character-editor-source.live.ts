@@ -39,6 +39,7 @@ import {
   RulesCatalogVm,
   UpdateCharacterInput,
 } from './character-editor.types';
+import { splitIncreases } from '../../shared/ability-increases/increase-picks';
 import {
   abilityOriginFromGen,
   abilityTableFromGen,
@@ -140,6 +141,22 @@ export class CharacterEditorSourceLive implements CharacterEditorSource {
     return spellDetailsFromGen(res.spell!);
   }
 
+  /** The increases the stored sheet has open, by the server's reading of it (no sheet sent); `undefined` when that
+   * read fails, and then the save is left to the server. */
+  private async storedOpenIncreases(
+    campaignId: string,
+    characterId: string,
+  ): Promise<readonly string[] | undefined> {
+    try {
+      const res = await this.characterClient.previewChoices({ campaignId, characterId });
+      return splitIncreases(res.groups)
+        .increases.filter((b) => b.choice.missing > 0)
+        .map((b) => b.choice.key);
+    } catch {
+      return undefined;
+    }
+  }
+
   async loadCharacterForEdit(campaignId: string, characterId: string): Promise<CharacterForEdit> {
     const res = await this.characterClient.getCharacter({ campaignId, characterId });
     const character = res.character!;
@@ -155,6 +172,10 @@ export class CharacterEditorSourceLive implements CharacterEditorSource {
 
     return {
       kind,
+      openIncreases:
+        kind === 'player' && full && character.canEdit
+          ? await this.storedOpenIncreases(campaignId, characterId)
+          : undefined,
       revision: character.revision,
       // The server says whether this caller may save the sheet now: a
       // player's sheet locks at the first session (RN-01), and a dead

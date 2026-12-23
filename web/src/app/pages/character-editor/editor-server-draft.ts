@@ -1,4 +1,4 @@
-import { type Signal, computed, effect, signal, untracked } from '@angular/core';
+import { type Signal, computed, effect, untracked } from '@angular/core';
 
 import { isFullSheetKind } from '../../core/characters/characters.types';
 import {
@@ -35,8 +35,6 @@ export interface ServerDraftHost {
   readonly views: EditorCatalog;
   readonly picks: EditorPicks;
   readonly abilityTable: Signal<AbilityTableVm | null>;
-  /** Whether nobody typed in the form yet. */
-  readonly fullForm: { readonly pristine: boolean };
   /** The full sheet the draft stands for now. */
   readonly build: () => CharacterFormValue;
   /** The same without the picked increases, which `PreviewChoices` takes apart. */
@@ -87,10 +85,13 @@ export class EditorServerDraft {
   private readonly split = computed(() => splitIncreases(this.allGroups()));
   /** The choices of the "Escolhas" step: the ability score increases have their own blocks on "Habilidades". */
   readonly choiceGroups = computed(() => this.split().others);
-  /** The groups the blocks read; empty when the draft reached no increase. */
-  readonly increaseGroups = computed(() =>
-    this.split().increases.length > 0 ? this.allGroups() : [],
-  );
+  /** The groups the blocks read; empty when the draft reached no increase, and for an NPC, who is never asked. */
+  readonly increaseGroups = computed(() => {
+    const s = this.host.state();
+    return s.status === 'ready' && s.kind === 'player' && this.split().increases.length > 0
+      ? this.allGroups()
+      : [];
+  });
   /** "Escolhas feitas: done de total", without the increases; `null` while there is no answer. */
   readonly counts = computed(() => {
     const answer = this.choicesAnswer();
@@ -101,21 +102,30 @@ export class EditorServerDraft {
   private readonly pending = computed(() => pendingLabels(this.choiceGroups()));
   /** The open choices that stop a player's sheet: the languages and tools only warn. */
   private readonly blocking = computed(() => pendingLabels(this.choiceGroups(), false));
-  /** The increases the stored draft already had open when an edit opened it: the server lets it keep saving. */
-  private readonly storedOpen = signal<ReadonlySet<string> | null>(null);
-  /** "Habilidades: falta o incremento do nível 4.", `''` when this save opens none. */
+  /** "Habilidades: falta o incremento do nível 4.", `''` when this save opens none. An edit keeps what the stored
+   * sheet had open, and leaves the save to the server when the page does not know what that was. */
   private readonly increaseSentence = computed(() => {
-    const stored = this.storedOpen();
+    const s = this.host.state();
+    if (s.status !== 'ready') {
+      return '';
+    }
     const groups = this.increaseGroups();
-    return missingIncreaseSentence(
-      stored
-        ? groups.map((g) => ({ ...g, choices: g.choices.filter((c) => !stored.has(c.key)) }))
-        : groups,
-    );
+    if (s.mode === 'create') {
+      return missingIncreaseSentence(groups);
+    }
+    const stored = s.openIncreases;
+    return stored
+      ? missingIncreaseSentence(
+          groups.map((g) => ({
+            ...g,
+            choices: g.choices.filter((c) => !stored.includes(c.key)),
+          })),
+        )
+      : '';
   });
   /** The tab carries the "!" while a choice or an increase is open. */
   readonly pendingSteps = computed(() => [
-    ...(this.split().increases.some((b) => b.choice.missing > 0)
+    ...(splitIncreases(this.increaseGroups()).increases.some((b) => b.choice.missing > 0)
       ? [EDITOR_STEP_LABELS.atributos]
       : []),
     ...(this.choicesStep() && this.pending().length > 0 ? [EDITOR_STEP_LABELS.escolhas] : []),
@@ -205,20 +215,12 @@ export class EditorServerDraft {
     });
   }
 
-  /** Drops the increase the answer did not lay, and remembers what an edit found open. */
+  /** Drops the increase the answer did not lay. */
   private keepIncreases(answer: ChoicesPreviewVm): void {
     const { increasePicks } = this.host.picks;
     const kept = keepLaidPicks(increasePicks(), answer.groups);
     if (kept) {
       increasePicks.set(kept);
-    }
-    const s = this.host.state();
-    if (s.status === 'ready' && s.mode === 'edit' && this.storedOpen() === null) {
-      // Only an answer about the sheet as it was opened says what it had open; after a keystroke, none did.
-      const asStored = this.host.fullForm.pristine ? splitIncreases(answer.groups).increases : [];
-      this.storedOpen.set(
-        new Set(asStored.filter((b) => b.choice.missing > 0).map((b) => b.choice.key)),
-      );
     }
   }
 
@@ -238,7 +240,6 @@ export class EditorServerDraft {
 
   /** The page is gone: nothing more is asked, and no late answer lands. */
   stop(): void {
-    this.storedOpen.set(null);
     this.choices.stop();
     this.hitPoints.stop();
   }

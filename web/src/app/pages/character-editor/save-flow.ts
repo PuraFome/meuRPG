@@ -3,6 +3,7 @@ import { computed, signal } from '@angular/core';
 import {
   describeCharacterError,
   invalidFieldPath,
+  isMissingIncrease,
   pickRefusalAt,
   switchedOffKey,
 } from '../../core/characters/character-errors';
@@ -72,6 +73,8 @@ export interface SaveFlowContext {
   readonly refreshCatalog: () => Promise<void>;
   /** Opens a step of the editor, so a refusal that is about its field is on screen. */
   readonly openStep?: (step: EditorStepKey) => void;
+  /** Opens "Habilidades" at the increase the server refused for. */
+  readonly showIncrease?: () => void;
 }
 
 /**
@@ -237,5 +240,8 @@ export class SaveFlow {
         ? `Veja o passo ${pick.step === 'escolhas' ? 'Escolhas' : 'Perícias'}.`
         : describeCharacterError(err, (key) => this.host.nameOfKey(key)),
     });
+    if (isMissingIncrease(err)) {
+      this.host.showIncrease?.();
+    }
   }
 }
