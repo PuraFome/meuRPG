@@ -35,6 +35,31 @@ describe('InitiativeSetup', () => {
     return { fixture, el: fixture.nativeElement as HTMLElement, orders, submits };
   }
 
+  it('says whose bonus action a commanded creature acts with, and gives it no place', () => {
+    const { fixture, el } = setup();
+    const canhao = combatant({
+      id: 'canhao',
+      label: 'Canhão',
+      kind: CombatantKind.CREATURE,
+      ownerCharacterId: 'char-b',
+      actsOnOwnerBonus: true,
+    });
+    const owner = rolled('b', 'Brasa', 19, { kind: CombatantKind.PLAYER, characterId: 'char-b' });
+    fixture.componentRef.setInput(
+      'encounter',
+      encounter({
+        status: EncounterStatus.SETUP,
+        round: 0,
+        combatants: [owner, canhao, rolled('g1', 'Goblin 1', 12)],
+      }),
+    );
+    fixture.detectChanges();
+    const rows = el.querySelectorAll('.row');
+    expect(rows[1].textContent).toContain('Age com a ação bônus de Brasa');
+    expect(rows[1].querySelector('.row__place')!.textContent!.trim()).toBe('');
+    expect(rows[2].querySelector('.row__place')!.textContent!.trim()).toBe('2');
+  });
+
   it('asks nothing of a creature its owner commands', () => {
     const { fixture, el } = setup();
     fixture.componentRef.setInput(

@@ -206,3 +206,7 @@ export function ownerRows(
       : [],
   );
 }
+
+export const commandedOf = (_e: Encounter, _owner: Combatant): Combatant[] => [];
+export const orderWithoutCommanded = (e: Encounter): readonly Combatant[] => e.combatants;
+export const commandedLine = (_e: Encounter, _c: Combatant, _master: boolean): string => '';
