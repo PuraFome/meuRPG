@@ -68,7 +68,8 @@ export function mineTabs(e: Encounter): MineTab[] {
   );
   const groups = new Map<string, Combatant[]>();
   for (const c of all) {
-    const key = c.mine ? CHARACTER_TAB : c.summonGroupId || c.id;
+    // A commanded creature has its own tab: each is ordered on its own.
+    const key = c.mine ? CHARACTER_TAB : (!c.actsOnOwnerBonus && c.summonGroupId) || c.id;
     groups.set(key, [...(groups.get(key) ?? []), c]);
   }
   const tabs = [...groups].map(([id, members]) => {

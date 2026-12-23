@@ -2,6 +2,7 @@ import { Component, computed, input, output, signal } from '@angular/core';
 
 import type { Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { endLabel, partLeftSentence } from '../../../../core/combat/creature-names';
+import { leftSentence } from '../../../../core/combat/joint-turn';
 import { type MineTab } from '../../../../core/combat/mine';
 import { EndPart } from '../joint-turn/end-part';
 import { MineTabs } from '../mine-tabs/mine-tabs';
@@ -20,8 +21,12 @@ import { EndTurn } from '../turn-panel/end-turn';
     <app-mine-tabs [tabs]="tabs()" [selected]="tab().id" [inert]="asking()" (select)="select.emit($event)" />
     @if (tab().command) {
       @if (ownerTurn(); as own) {
+        @if (joint()) {
+          <app-end-part [left]="partLeft()" [busy]="busy()" (asked)="asking.set($event)" (endPart)="endOwnTurn.emit()" />
+        } @else {
         <app-end-turn
           [own]="own"
+          [label]="surprised() ? 'Passar o turno' : 'Encerrar turno'"
           [attacksLeft]="attacksLeft()"
           [surprised]="surprised()"
           [settling]="settling()"
@@ -30,6 +35,7 @@ import { EndTurn } from '../turn-panel/end-turn';
           [block]="true"
           (endTurn)="endOwnTurn.emit()"
         />
+        }
       }
     } @else if (tab().state === 'turn') {
       @if (tab().members.length > 1) {
@@ -79,6 +85,12 @@ export class CreatureBar {
   readonly surprised = input(false);
   readonly settling = input(false);
   readonly endOwnTurn = output<void>();
+  /** In a joint turn, who else must end: the owner then ends only its part (asked first). */
+  readonly joint = input<readonly string[] | null>(null);
+  protected readonly partLeft = computed(() => {
+    const own = this.ownerTurn();
+    return own ? leftSentence(own) : '';
+  });
 
   readonly select = output<string>();
   readonly endPart = output<void>();

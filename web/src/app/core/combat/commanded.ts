@@ -7,7 +7,6 @@ import {
 import { article } from '../format/article';
 import { tight } from '../format/text';
 import { metersText } from '../units';
-import { reasonText } from './combat-options';
 import { ownerOf } from './creature-names';
 import { acts } from './joint-turn';
 
@@ -151,7 +150,7 @@ function words(f: Facts): Words {
     : {
         tab: 'Não pode agir',
         tile: f.bonus,
-        line: blocked(reasonText({ code } as Parameters<typeof reasonText>[0])),
+        line: blocked(`${theCreature(f.c)} não pode agir.`),
       };
 }
 

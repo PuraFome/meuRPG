@@ -189,6 +189,8 @@ export class ActionRow {
   /** The master's: what turns the row off is a rule the server warns about. The button stays on, the reason has the gavel. */
   readonly warned = input(false);
   readonly reason = input('');
+  /** The id of a line outside the row that the button is described by while the row is on. */
+  readonly hint = input('');
   readonly busy = input(false);
   /** The player is choosing this action's target on the map (C7-05): the pill takes the button's place. */
   readonly choosing = input(false);
@@ -216,7 +218,7 @@ export class ActionRow {
   protected readonly masterWait = computed(() => this.off() && isMasterWait(this.reason()));
   protected readonly describedBy = computed(() => {
     if (!this.off() || !this.reason()) {
-      return null;
+      return this.hint() || null;
     }
     return this.masterWait() ? MASTER_WAIT_NOTE_ID : this.whyId;
   });

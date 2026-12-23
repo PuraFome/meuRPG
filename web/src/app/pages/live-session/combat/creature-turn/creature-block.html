@@ -2,7 +2,7 @@
   <div class="head">
     <app-creature-art class="head__art" [monsterKey]="c().monsterKey" />
     <div class="head__text">
-      <h3 class="head__name">{{ c().label }}</h3>
+      <h3 class="head__name">{{ c().label }} <app-table-mark [fromTable]="fromTable()" /></h3>
       <span class="head__sub">{{ hp() }}</span>
     </div>
     @if (joint()) {
@@ -32,7 +32,7 @@
   </ul>
 
   @if (why()) {
-    <p class="why"><mat-icon aria-hidden="true">{{ whyIcon() }}</mat-icon>{{ why() }}</p>
+    <p class="why" [id]="costId() || null"><mat-icon aria-hidden="true">{{ whyIcon() }}</mat-icon>{{ why() }}</p>
   }
 
   <div class="mr-live" role="status">
@@ -74,8 +74,9 @@
         [rider]="atk.notes"
         button="Atacar"
         [buttonLabel]="'Atacar com ' + attackName(atk) + ': ' + c().label"
-        [off]="!a.enabled || !!rowWhy()"
-        [reason]="rowWhy() || reasonText(a.reason)"
+        [off]="!a.enabled || off()"
+        [reason]="rowReason(a.reason)"
+        [hint]="costId()"
         [busy]="busy()"
         (press)="attack.emit(atk.key)"
       />
@@ -111,8 +112,9 @@
       [note]="a.textPt"
       button="Usar"
       [buttonLabel]="'Usar ' + (a.action?.namePt ?? '') + ': ' + c().label"
-      [off]="!a.enabled || !!rowWhy()"
-      [reason]="rowWhy() || reasonText(a.reason)"
+      [off]="!a.enabled || off()"
+      [reason]="rowReason(a.reason)"
+      [hint]="costId()"
       [busy]="busy()"
       (press)="useText.emit(a.action?.key ?? '')"
     />
@@ -127,6 +129,7 @@
     [disabled]="busy() || off() || spent()"
     disabledInteractive
     [attr.aria-label]="moveLabel()"
+    [attr.aria-describedby]="costId() || null"
     (click)="move.emit()"
   >
     <mat-icon aria-hidden="true">directions_run</mat-icon>{{ moveLabel() }}

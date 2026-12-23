@@ -108,6 +108,7 @@
       [settling]="r.turn.settling()"
       [surprised]="r.contestFacts()?.surprised === true"
       (endOwnTurn)="r.nextTurn()"
+      [joint]="r.jointOthers()"
       (select)="r.tabId.set($event)"
       (endPart)="r.endTab(ct)"
     />

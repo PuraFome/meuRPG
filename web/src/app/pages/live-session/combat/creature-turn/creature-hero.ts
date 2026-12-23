@@ -11,6 +11,7 @@ import {
 } from '../../../../core/combat/creature-names';
 import { roundLabel, turnBanner } from '../../../../core/combat/combat-view';
 import { heroTitle } from '../../../../core/combat/commanded';
+import { leftSentence } from '../../../../core/combat/joint-turn';
 import { type MineTab } from '../../../../core/combat/mine';
 import { tieNumbers } from '../../../../core/format/text';
 import { mediaQuery } from '../../../../shared/map-view/media-query';
@@ -45,15 +46,21 @@ import { EndTurn } from '../turn-panel/end-turn';
         <p class="hero__next hero__line">{{ commandLine() }}</p>
         @if (ownerTurn(); as own) {
           <div class="hero__end hero__end--side">
-            <app-end-turn
-              [own]="own"
-              [attacksLeft]="attacksLeft()"
-              [surprised]="surprised()"
-              [settling]="settling()"
-              [busy]="busy()"
-              [waiting]="waiting()"
-              (endTurn)="endOwnTurn.emit()"
-            />
+            @if (joint()) {
+              <app-end-part [left]="partLeft()" [busy]="busy()" (asked)="asked.emit($event)" (endPart)="endOwnTurn.emit()" />
+            } @else {
+              <app-end-turn
+                [own]="own"
+                [label]="ownerLabel()"
+                [filled]="true"
+                [attacksLeft]="attacksLeft()"
+                [surprised]="surprised()"
+                [settling]="settling()"
+                [busy]="busy()"
+                [waiting]="waiting()"
+                (endTurn)="endOwnTurn.emit()"
+              />
+            }
           </div>
         }
       }
@@ -103,6 +110,8 @@ export class CreatureHero {
   readonly surprised = input(false);
   readonly settling = input(false);
   readonly endOwnTurn = output<void>();
+  /** In a joint turn, who else must end: the owner then ends only its part (asked first). */
+  readonly joint = input<readonly string[] | null>(null);
 
   /** "Encerrar a parte dos Lobos" / "Encerrar a vez do Nanquim": the whole tab ends. */
   readonly endPart = output<void>();
@@ -120,6 +129,13 @@ export class CreatureHero {
     const after = this.ownerTurn() ? turnBanner(this.encounter()).after : null;
     const where = `${this.round()} · ${this.encounter().name}`;
     return after ? `${where} · depois de você: ${after.name}` : where;
+  });
+  protected readonly ownerLabel = computed(() =>
+    this.surprised() ? 'Passar o turno' : 'Encerrar turno',
+  );
+  protected readonly partLeft = computed(() => {
+    const own = this.ownerTurn();
+    return own ? leftSentence(own) : '';
   });
   protected readonly group = computed(() => this.tab().members.length > 1);
   protected readonly round = computed(() => tieNumbers(roundLabel(this.encounter().round)));
@@ -154,11 +170,12 @@ export class CreatureHero {
   protected readonly left = computed(() => partLeftSentence(this.tab().acting));
 
   constructor() {
-    // Focus moves to the title when the turn arrives, once, so the next Tab reaches the blocks.
-    let was = false;
+    // Focus moves to the title when the turn arrives, once, so the next Tab reaches the blocks; and when a commanded
+    // creature's page opens, as the button that opened it may be gone ("Abrir" on the owner's tab).
+    let was = '';
     effect(() => {
-      const now = this.acting();
-      if (now && !was) {
+      const now = this.command() || this.acting() ? this.tab().id : '';
+      if (now && now !== was) {
         queueMicrotask(() => this.heading()?.nativeElement.focus({ preventScroll: true }));
       }
       was = now;

@@ -137,8 +137,10 @@ export class SummonSheet {
   /** The group's initiative d20 comes from a physical die: the campaign allows no other (RN-18), or the player prefers it where both are allowed. */
   protected readonly typing = signal(this.dice.typing);
   protected readonly typed = signal('');
+  /** In a combat, creatures that act on their owner's bonus action roll no initiative: nothing is asked or said. */
+  protected readonly rolls = computed(() => !!this.combat && !this.spell()?.actsOnOwnerBonus);
   /** The face field shows, and the cast needs and sends the face. */
-  protected readonly needsFace = computed(() => !!this.combat && (this.typing() || !this.canApp));
+  protected readonly needsFace = computed(() => this.rolls() && (this.typing() || !this.canApp));
   private readonly back = viewChild('back', { read: ElementRef<HTMLButtonElement> });
   protected readonly inSheet = this.sheet.inSheet;
   protected readonly max = CREATURE_NAME_MAX;

@@ -39,10 +39,9 @@ const lastKind = (entries: readonly CombatLogEntry[], id: string): CommandKind |
 export class CommandWatch {
   /** The sentence of each creature whose order was undone, by combatant id, until it is commanded again or the turn goes. */
   readonly undone = signal<ReadonlyMap<string, string>>(new Map());
-  /** "O Canhão chegou a 0 PV e saiu do combate.", until "Entendi". */
-  readonly down = signal('');
+  /** "O Canhão chegou a 0 PV e saiu do combate." of each creature that fell, by combatant id, until its "Entendi". */
+  readonly down = signal<ReadonlyMap<string, string>>(new Map());
   private encounterId = '';
-  private downId = '';
   private seen = new Map<string, Seen>();
 
   read(e: Encounter, rounds: readonly CombatLogRound[]): void {
@@ -50,7 +49,7 @@ export class CommandWatch {
       this.encounterId = e.id;
       this.seen = new Map();
       this.undone.set(new Map());
-      this.dismiss();
+      this.down.set(new Map());
     }
     const turn = `${e.round}:${e.currentCombatantId}`;
     const entries = rounds.find((r) => r.round === e.round)?.entries ?? [];
@@ -64,7 +63,7 @@ export class CommandWatch {
       const sentence = this.undoneSentence(e, c, same ? before : undefined);
       if (sentence) {
         undone.set(c.id, sentence);
-      } else if (c.commanded || !same) {
+      } else if (c.commanded || !same || ownerOf(e, c)?.bonusActionUsed) {
         undone.delete(c.id);
       }
       const kind = lastKind(entries, c.id) ?? (same ? before.kind : null);
@@ -75,9 +74,11 @@ export class CommandWatch {
     this.undone.set(undone);
   }
 
-  dismiss(): void {
-    this.downId = '';
-    this.down.set('');
+  dismiss(id: string): void {
+    const down = new Map(this.down());
+    if (down.delete(id)) {
+      this.down.set(down);
+    }
   }
 
   private undoneSentence(e: Encounter, c: Combatant, before: Seen | undefined): string {
@@ -94,8 +95,8 @@ export class CommandWatch {
   private readDown(c: Combatant, before: Seen | undefined): void {
     if (before && !before.creature.defeated && c.defeated) {
       this.tell(c);
-    } else if (!c.defeated && this.downId === c.id) {
-      this.dismiss();
+    } else if (!c.defeated) {
+      this.dismiss(c.id);
     }
   }
 
@@ -109,7 +110,6 @@ export class CommandWatch {
   }
 
   private tell(c: Combatant): void {
-    this.downId = c.id;
-    this.down.set(downText(c));
+    this.down.set(new Map(this.down()).set(c.id, downText(c)));
   }
 }

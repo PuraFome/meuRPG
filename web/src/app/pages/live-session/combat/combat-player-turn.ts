@@ -27,6 +27,7 @@ export type CombatPlayerTurnReads = Pick<
   | 'ownDown'
   | 'own'
   | 'myTurn'
+  | 'jointOthers'
   | 'notices'
   | 'openOpportunity'
   | 'opportunities'

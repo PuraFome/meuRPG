@@ -42,6 +42,7 @@ import type { FallNote } from '../../../../core/traps/trap-log';
 import { metersFixed } from '../../../../core/units';
 import { CreatureArt } from '../../../../shared/creatures/creature-art';
 import { EconomyMark } from '../../../../shared/economy-shapes/economy-shapes';
+import { TableMark } from '../../../../shared/table-mark/table-mark';
 import { ActionRow } from '../action-groups/action-row';
 import { PartState } from '../joint-turn/part-state';
 
@@ -61,7 +62,15 @@ import { PartState } from '../joint-turn/part-state';
  */
 @Component({
   selector: 'app-creature-block',
-  imports: [ActionRow, CreatureArt, EconomyMark, MatButtonModule, MatIconModule, PartState],
+  imports: [
+    ActionRow,
+    CreatureArt,
+    EconomyMark,
+    MatButtonModule,
+    MatIconModule,
+    PartState,
+    TableMark,
+  ],
   templateUrl: './creature-block.html',
   styleUrl: './creature-block.scss',
 })
@@ -165,13 +174,24 @@ export class CreatureBlock {
     this.warlock() ? 'Gasta um ataque seu e a reação do familiar.' : '',
   );
   protected readonly off = computed(() => this.command()?.off ?? !!this.why());
-  /** A commanded creature that has acted keeps only its walk: why its rows are off. */
-  private readonly acted = computed(() => {
-    const c = this.creature();
-    return this.command() && c.actionUsed ? actedReason(c, this.attacked()) : '';
-  });
-  /** What turns every attack and text row off, `''` when they are on; the row's own server reason comes after. */
-  protected readonly rowWhy = computed(() => (this.off() ? this.why() : this.acted()));
+  /** Why an attack or text row is off: the block's reason, else the server's; a commanded creature that acted is named. */
+  protected rowReason(reason: DisabledReason | undefined): string {
+    if (this.off()) {
+      return this.why();
+    }
+    const acted =
+      reason?.code === DisabledReasonCode.ACTION_USED ||
+      reason?.code === DisabledReasonCode.COMMAND_DONE;
+    return this.command() && acted
+      ? actedReason(this.creature(), this.attacked())
+      : reasonText(reason);
+  }
+  /** The id of the line that says what walking or attacking costs, `''` when there is none: the buttons point to it. */
+  protected readonly costId = computed(() =>
+    this.command()?.line?.icon === 'info' ? `cost-${this.creature().id}` : '',
+  );
+  /** A creature of the table's own content: "Da mesa" beside its name. */
+  protected readonly fromTable = computed(() => this.creature().monsterKey.endsWith('@mesa'));
   protected readonly actionWord = computed(() =>
     this.creature().actionUsed ? 'Usada' : 'Disponível',
   );
