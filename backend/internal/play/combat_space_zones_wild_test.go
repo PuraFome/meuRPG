@@ -9,10 +9,10 @@ import (
 
 // An area that follows a creature is laid again when Wild Shape changes its size (#973). These tests need the database.
 
-func (s *shapers) zoneSquaresNow(t *testing.T) []grid.Square {
+func (a *armed) zoneSquaresNow(t *testing.T) []grid.Square {
 	t.Helper()
 	var raw []byte
-	if err := s.h.pool.QueryRow(t.Context(), `SELECT squares FROM spell_zones`).Scan(&raw); err != nil {
+	if err := a.h.pool.QueryRow(t.Context(), `SELECT squares FROM spell_zones`).Scan(&raw); err != nil {
 		t.Fatalf("read the zone: %v", err)
 	}
 	return squaresOfJSON(raw)

@@ -2,7 +2,6 @@ package play
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 
@@ -32,6 +31,7 @@ type zoneStep struct {
 	// travels says the creature crossed the squares to get there: a walk or a push.
 	// A jump, a teleport and a placement do not cross them.
 	travels bool
+	ride    bool        // a mount or a dismount: one step, whatever the line between the stored squares
 	space   grid.Space  // what the creature takes, moved along path; zero is one square
 	was     *grid.Space // what it took before the step, when a ride changed it; nil is space on from
 }
@@ -169,9 +169,10 @@ func (s *Service) followCaster(ctx context.Context, c *combatTx, zs []*zone, own
 	return nil
 }
 
-// relayZones lays again the zones that follow a combatant, or its rider, whose size changed where it stands.
-func (s *Service) relayZones(ctx context.Context, c *combatTx, ownerID string, why follow) error {
-	if isTheatre(c.enc) || c.enc.Status != statusActive {
+// relayZones lays again the zones that follow a combatant, or its rider, when the side of its space is no longer what it
+// was in before, the combatant ahead of the change (zero: none).
+func (s *Service) relayZones(ctx context.Context, c *combatTx, before playdb.Combatant, why follow) error {
+	if before.ID == "" || isTheatre(c.enc) || c.enc.Status != statusActive {
 		return nil
 	}
 	zs, err := listZones(ctx, c)
@@ -182,8 +183,12 @@ func (s *Service) relayZones(ctx context.Context, c *combatTx, ownerID string, w
 	if err != nil {
 		return err
 	}
-	ids := []string{ownerID}
-	if rider := riderOf(cs, ownerID); rider != nil {
+	now, ok := combatantByID(cs, before.ID)
+	if !ok || !placed(now) || spaceOf(cs, now).Side == spaceOf(cs, before).Side {
+		return nil
+	}
+	ids := []string{now.ID}
+	if rider := riderOf(cs, now.ID); rider != nil {
 		ids = append(ids, rider.ID)
 	}
 	for _, id := range ids {
@@ -199,28 +204,16 @@ func (s *Service) reshape(ctx context.Context, c *combatTx, who playdb.Combatant
 	if err := applyBody(ctx, c, who, body); err != nil {
 		return err
 	}
-	return s.relayZones(ctx, c, who.ID, why)
+	return s.relayZones(ctx, c, who, why)
 }
 
 // relayZonesOfCharacter is relayZones, with nobody caught, where a form ended with only the vitals at hand.
-func (s *Service) relayZonesOfCharacter(ctx context.Context, q *playdb.Queries, tx pgx.Tx, sessionID, campaignID, characterID string) error {
-	enc, err := q.GetOpenEncounter(ctx, sessionID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil
-	}
+func (s *Service) relayZonesOfCharacter(ctx context.Context, q *playdb.Queries, tx pgx.Tx, campaignID string, enc playdb.Encounter, was playdb.Combatant) error {
+	c, err := s.openTx(ctx, combatTx{q: q, tx: tx, session: playdb.GameSession{ID: enc.GameSessionID, CampaignID: campaignID}, enc: enc})
 	if err != nil {
-		return fmt.Errorf("find the open encounter: %w", err)
+		return err
 	}
-	cs, err := q.ListCombatants(ctx, enc.ID)
-	if err != nil {
-		return fmt.Errorf("list the combatants: %w", err)
-	}
-	i := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return o.Kind == kindPlayer && o.CharacterID == characterID })
-	if i < 0 {
-		return nil
-	}
-	c := &combatTx{q: q, tx: tx, session: playdb.GameSession{ID: sessionID, CampaignID: campaignID}, enc: enc}
-	return s.relayZones(ctx, c, cs[i].ID, followResize)
+	return s.relayZones(ctx, c, was, followResize)
 }
 
 // relocate puts a zone with its origin on the stored square of from, spread from its squares, and catches who it now

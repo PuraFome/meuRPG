@@ -111,7 +111,7 @@ func TestSpikeGrowthDoesNotHurtTheSquaresOutside(t *testing.T) {
 	c := spikeCave(t)
 	c.castSpikes(t, 14, 7)
 	c.mustMove(t, c.master, "Ogro", 11, 7)
-	c.walkOgre(t, 9, 7) // on (9,7) the ogre's far column, 10, is still inside
+	c.walkOgre(t, 8, 7) // on (9,7) the ogre's far column, 10, is still inside; on (8,7) neither is
 	if got := c.spikeDamagesOf(t, "Ogro"); len(got) != 1 || got[0] != 4 {
 		t.Errorf("damages after leaving = %v, want one of 4 dice: two steps inside", got)
 	}

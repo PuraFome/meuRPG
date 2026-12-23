@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
-	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -17,7 +16,7 @@ func (a *armed) zoneAt(t *testing.T, spell, owner string, squares ...grid.Square
 	t.Helper()
 	a.execSQL(t, `INSERT INTO spell_zones (encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row,
 		squares, save_ability, save_dc, concentration, started_round, created_at)
-		SELECT encounter_id, id, $2, 'test', 1, $3, $4, $5::jsonb, 'dex', 14, false, 1, now() FROM combatants WHERE id = $1`,
+		SELECT encounter_id, id, $2, gen_random_uuid(), 1, $3, $4, $5::jsonb, 'dex', 14, false, 1, now() FROM combatants WHERE id = $1`,
 		a.id(t, owner), spell, squares[0].Col, squares[0].Row, string(squaresToJSON(squares)))
 }
 
@@ -27,8 +26,8 @@ func TestSpaceZonesADismountIsNoNewEntry(t *testing.T) {
 	e := c.zoneFight(t)
 	c.mustMove(t, c.master, "Ogro", 8, 7)
 	c.sitOn(t, "Goblin", "Ogro")
-	c.zoneAt(t, greaseKey, "Pensantus", grid.Square{Col: 9, Row: 7}, grid.Square{Col: 7, Row: 7})
 	c.passTo(t, e, "Goblin")
+	c.zoneAt(t, greaseKey, "Pensantus", grid.Square{Col: 9, Row: 7}, grid.Square{Col: 7, Row: 7})
 	c.h.roller.queue(20, 20, 20)
 	// Inside by (9, 7) on the mount, and by (7, 7) on foot: the rider never left.
 	if _, err := c.dismountAs(t, c.master, "Goblin", 7, 7); err != nil {
@@ -47,8 +46,8 @@ func TestSpaceZonesAMountIntoAnAreaIsAnEntry(t *testing.T) {
 	c.mustMove(t, c.master, "Goblin", 7, 7)
 	c.mustMark(t, "Ogro", "controlled")
 	// (8, 8) is a square of the ogre, and of no square of the goblin on (7, 7) alone.
-	c.zoneAt(t, greaseKey, "Pensantus", grid.Square{Col: 8, Row: 8})
 	c.passTo(t, e, "Goblin")
+	c.zoneAt(t, greaseKey, "Pensantus", grid.Square{Col: 8, Row: 8})
 	c.h.roller.queue(20, 20, 20)
 	c.mustMount(t, c.master, "Goblin", "Ogro")
 	if got := c.zoneReasons(t, greaseKey); !slices.Equal(got, []string{zoneWhyEnter}) {
@@ -60,7 +59,7 @@ func TestSpaceZonesAMountWalksItsRiderInOnce(t *testing.T) {
 	t.Parallel()
 	c := zoneCave(t)
 	c.zoneFight(t)
-	c.mustMove(t, c.master, "Ogro", 12, 7)
+	c.mustMove(t, c.master, "Ogro", 13, 7)
 	c.sitOn(t, "Goblin", "Ogro")
 	c.zoneAt(t, greaseKey, "Pensantus", grid.Square{Col: 9, Row: 7}, grid.Square{Col: 7, Row: 7})
 	c.h.roller.queue(20, 20, 20, 20)
@@ -141,7 +140,7 @@ func TestSpaceZonesASearchLooksFromAFarSquare(t *testing.T) {
 	r.execSQL(t, `UPDATE combatants SET size = 'large', grid_col = 7, grid_row = 7 WHERE id = $1`, r.id(t, "Toren"))
 	r.passTo(t, e, "Toren")
 	// Stored on (7, 7) Toren is 3 squares from the pit, and its far column 2: within 3 m.
-	if _, err := r.search(t, r.caio, playv1.TrapSearchSkill_TRAP_SEARCH_SKILL_PERCEPTION, 20); err != nil {
+	if _, err := r.search(t, r.caio, investigation, 20); err != nil { // Perception is against NoticeDc, Investigation against FindDc
 		t.Fatalf("SearchForTraps() error = %v", err)
 	}
 	r.wantKnows(t, "Toren's player", r.caio, pit.GetId(), true)

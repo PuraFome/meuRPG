@@ -48,13 +48,16 @@ Without a grid (`isTheatre`) a spell is not placed, so there is no zone.
 
 | Where | What it does |
 | --- | --- |
-| `zonesAfterSteps` (`zones_hooks.go`) | Called with the creatures that changed square: `moveInTx` (the mover and the creature it dragged; this also covers the master's move and a placement), `castFlow.teleport` (Misty Step's landing, `combat_teleport.go`), `pusher.enterZones` (a push by a cast or by the Open Hand technique) and the shove outcome (`shovePushes`). A mount and a dismount step the rider too (`rideWrite`), with the squares it took before the ride and after it. A step has where the creature stood and the squares it went through (the straight line for a walk, only the end for a jump or a placement; a walk, a push and a shove also say they travelled). The creature takes all the squares of its size, a rider those of its mount, and is in a zone when any of them is. A zone catches a step that comes into it: the creature has a square inside where it had none. Spike Growth counts the steps of the straight line from where it stood to where it landed on which it has a square inside |
+| `zonesAfterSteps` (`zones_hooks.go`) | Called with the creatures that changed square: `moveInTx` (the mover and the creature it dragged; this also covers the master's move and a placement), `castFlow.teleport` (Misty Step's landing, `combat_teleport.go`), `pusher.enterZones` (a push by a cast or by the Open Hand technique) and the shove outcome (`shovePushes`). A mount and a dismount step the rider too (`rideWrite`), with the squares it took before the ride and after it. A step has where the creature stood and the squares it went through (the straight line for a walk, only the end for a jump or a placement; a walk, a push and a shove also say they travelled). The creature takes all the squares of its size, a rider those of its mount, and is in a zone when any of them is. A zone catches a step that comes into it: the creature has a square inside where it had none. Spike Growth counts the steps of the straight line from where it stood to where it landed on which it has a square inside; a mount or a dismount is one step, counted when the rider has a square inside after it |
 | `zonesAtTurnStart` | Called at the end of `startOfTurnEffects`: ends the zones whose round is out, moves the zones that drift, then catches every creature that starts its turn inside |
 | `zonesAtTurnEnd` | Called when a member's part of the turn ends (`closeTurnPart`), right before the saves of the effects open: both questions are then open together, in no order. It catches the creature if it stands in a zone that asks at the end of the turn: in Grease, or in reach of a Wall of Fire (`endsOn`). Its hit mark is `"<round>:<leader>:end"`, so the entry and the end of one turn each ask once |
 | `followCaster` | Part of `zonesAfterSteps`: when the creature that moved owns a zone centred on it, the zone is placed on its squares and the creatures the new area covers and the old one did not are caught as if they had come in |
-| `relayZones` | A creature that changes size where it stands (Wild Shape starts or ends, or is undone) has its following zones, and its rider's, laid again in the same transaction. Who a start of a form newly covers is caught; an end and an undo catch nobody |
+| `relayZones` | A creature whose side of squares changes where it stands (Wild Shape starts or ends, or is undone) has its following zones, and its rider's, laid again in the same transaction; a form of the same size lays nothing. Who a start of a form newly covers is caught; an end and an undo catch nobody |
 
 The undo of a move, of a push or of a shove puts the creature back and re-evaluates nothing.
+The undo of a mount or a dismount lays the zones that follow the rider again where it is back, and catches nobody.
+
+The creatures a zone lists to the screens (`occupantsFor`) are the ones inside as the zone asks it: Silence and Stinking Cloud list only who has every square inside, the other zones who has any.
 
 ## Catching a creature
 
@@ -125,10 +128,10 @@ Silence and Stinking Cloud ask it this way (`zoneDef.wholly`, read by `zone.hold
 
 Spike Growth (`zoneSpikes`) is a cylinder of 20 feet of radius at a point, difficult terrain, concentration up to 10 minutes (100 rounds).
 It asks no saving throw and the cast hits nobody.
-A creature that moves through the area takes 2d4 piercing damage for every square it enters inside it (`spikeCatch`).
+A creature that travels takes 2d4 piercing damage for every step on which it has a square inside (`spikeCatch`); a mount or a dismount is one step.
 The damage is a pending damage awaiting its roll, with the caster as attacker, rolled by whoever rolls the caster's damage (`catchWithoutSave`).
-A move of several squares is one pending damage with the dice multiplied by the squares crossed inside.
-Only a movement that crosses squares counts: a walk, a push, a shove and the drag of a grappled creature (`zoneStep.travels`).
+A move of several squares is one pending damage with the dice multiplied by the steps inside.
+Only a movement that crosses squares counts: a walk, a push, a shove and the drag of a grappled creature (`zoneStep.travels`), and a mount or a dismount (`zoneStep.ride`).
 The dragged creature is hurt for the squares it travels, and its grappler for its own.
 A creature that flies is not hurt, as difficult terrain costs it nothing (`spikeCatch` reads `moverOf(who).Flier`).
 A jump, a teleport and the master's placement hurt nobody, because the creature crosses no square.

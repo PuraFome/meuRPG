@@ -67,23 +67,30 @@ func endsBySelf(reason string) bool {
 	return reason == endedByDamage || reason == endedAtZero || reason == endedAsleep || reason == endedByMaster || reason == endedExpired || reason == endedMasterEnded
 }
 
+// playerOf is the character's combatant among cs, the zero one when there is none.
+func playerOf(cs []playdb.Combatant, characterID string) playdb.Combatant {
+	i := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return o.Kind == kindPlayer && o.CharacterID == characterID })
+	if i < 0 {
+		return playdb.Combatant{}
+	}
+	return cs[i]
+}
+
+// characterCombatant is the character's combatant in the session's open combat, as it stands, with the combat.
+func characterCombatant(ctx context.Context, q *playdb.Queries, sessionID, characterID string) (playdb.Encounter, playdb.Combatant, error) {
+	enc, cs, _, err := openCombatants(ctx, q, sessionID)
+	return enc, playerOf(cs, characterID), err
+}
+
 // shapeLine says where a form's end belongs in the combat log: the session's combat that is
 // running (not in SETUP) and the druid's combatant in it. Empty when there is none, and the
 // event then stays out of the log (it has no combat).
 func (s *Service) shapeLine(ctx context.Context, q *playdb.Queries, sessionID, characterID string) (encounterID string, round int32, actor string, hidden bool) {
-	enc, err := q.GetOpenEncounter(ctx, sessionID)
-	if err != nil || enc.Status != statusActive {
+	enc, who, err := characterCombatant(ctx, q, sessionID, characterID)
+	if err != nil || who.ID == "" || enc.Status != statusActive {
 		return "", 0, "", false
 	}
-	cs, err := q.ListCombatants(ctx, enc.ID)
-	if err != nil {
-		return "", 0, "", false
-	}
-	i := slices.IndexFunc(cs, func(c playdb.Combatant) bool { return c.Kind == kindPlayer && c.CharacterID == characterID })
-	if i < 0 {
-		return "", 0, "", false
-	}
-	return enc.ID, enc.Round, cs[i].ID, cs[i].Hidden
+	return enc.ID, enc.Round, who.ID, who.Hidden
 }
 
 // formEnds ends a druid's form where only the vitals are at hand (it fell to 0 hit
@@ -98,6 +105,10 @@ func (s *Service) formEnds(ctx context.Context, q *playdb.Queries, tx pgx.Tx, se
 	if err := dropFormClock(ctx, q, characterID); err != nil {
 		return nil, err
 	}
+	enc, was, err := characterCombatant(ctx, q, sessionID, characterID) // before it takes its own numbers
+	if err != nil {
+		return nil, err
+	}
 	if err := q.SetCombatantBodyOfCharacter(ctx, playdb.SetCombatantBodyOfCharacterParams{
 		CharacterID: characterID, GameSessionID: sessionID, SpeedFt: clamp32(body.SpeedFt, 0, 600), SpeedFlyFt: clamp32(body.SpeedFlyFt, 0, 600),
 		Size: sizeKey(body.Size), JumpLongDft: clamp32(body.JumpLongDFt, 0, 6000), JumpHighDft: clamp32(body.JumpHighDFt, 0, 6000),
@@ -106,7 +117,7 @@ func (s *Service) formEnds(ctx context.Context, q *playdb.Queries, tx pgx.Tx, se
 	}); err != nil {
 		return nil, fmt.Errorf("give the combatant its own numbers: %w", err)
 	}
-	if err := s.relayZonesOfCharacter(ctx, q, tx, sessionID, campaignID, characterID); err != nil {
+	if err := s.relayZonesOfCharacter(ctx, q, tx, campaignID, enc, was); err != nil {
 		return nil, err
 	}
 	seq, err := q.NextSessionEventSeq(ctx, sessionID)
@@ -347,7 +358,11 @@ func (s *Service) shapeChange(ctx context.Context, campaignID, rawCharacter, raw
 		kind = eventWildShapeEnded
 	}
 	r := &shapeRun{m: m, v: viewerOf(m), characterID: characterID, beast: beast, leave: leave, wantStay: stay}
-	res, err := s.write(ctx, combatWrite{m: m, key: key, hash: requestHash(campaignID, rawCharacter, beast, strconv.FormatBool(leave), strconv.FormatBool(stay)), kind: kind, replayed: s.tellFormAgain(campaignID, characterID)}, func(c *combatTx) (any, error) {
+	_, cs, _, err := s.openCombat(ctx, campaignID)
+	if err != nil {
+		return nil, nil, s.dbError(ctx, "find the druid's combat", err)
+	}
+	res, err := s.write(ctx, combatWrite{m: m, key: key, hash: requestHash(campaignID, rawCharacter, beast, strconv.FormatBool(leave), strconv.FormatBool(stay)), kind: kind, sightOf: playerOf(cs, characterID).EncounterID, replayed: s.tellFormAgain(campaignID, characterID)}, func(c *combatTx) (any, error) {
 		return s.shapeTx(ctx, c, r)
 	})
 	if err != nil {

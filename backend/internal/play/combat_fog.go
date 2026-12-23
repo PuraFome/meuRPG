@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -156,10 +157,11 @@ func (s *Service) encounterMapOf(ctx context.Context, campaignID, encounterID st
 // for a change that creates a combat, one whose combat has no map, or a map with no
 // fog. The revision is read first, so a change that lands meanwhile shows.
 func (s *Service) sightForWrite(ctx context.Context, w combatWrite) (*fogSight, error) {
-	if s.fog == nil || w.encounterID == "" {
+	id := cmp.Or(w.encounterID, w.sightOf)
+	if s.fog == nil || id == "" {
 		return nil, nil
 	}
-	mapID, rev, err := s.encounterMapOf(ctx, w.m.CampaignID, w.encounterID)
+	mapID, rev, err := s.encounterMapOf(ctx, w.m.CampaignID, id)
 	if err != nil || mapID == "" {
 		return nil, err
 	}

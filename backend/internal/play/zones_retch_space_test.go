@@ -51,10 +51,10 @@ func TestSpaceStinkingCloudAsksWhoIsWhollyInside(t *testing.T) {
 			t.Parallel()
 			c := obscureCave(t)
 			c.passTo(t, c.zoneFight(t), "Pensantus")
-			c.mustCastArea(t, c.ana, "Pensantus", stinkingCloudKey, slotOfLevel(3), at(14, 11), nil)
+			c.mustCastArea(t, c.ana, "Pensantus", stinkingCloudKey, slotOfLevel(3), at(8, 11), nil)
 			z := c.oneZone(t, c.master, stinkingCloudKey)
 			has := func(col, row int32) bool { return zoneHas(z, col, row) }
-			col := int32(14)
+			col := int32(8)
 			for has(col+1, 11) && has(col+1, 12) {
 				col++
 			}

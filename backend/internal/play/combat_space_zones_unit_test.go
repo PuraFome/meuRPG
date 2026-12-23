@@ -22,7 +22,7 @@ func TestSpaceZonesAZoneHoldsABigCreatureOnceByAnySquare(t *testing.T) {
 	ogre := spaceFighter("ogre", "large", 4, 4)
 	cs := []playdb.Combatant{ogre}
 	z := spaceZone(grid.Square{Col: 5, Row: 5}, grid.Square{Col: 5, Row: 4})
-	if got := z.occupantsFor(cs, combatViewer{master: true}); !slices.Equal(got, []string{"ogre"}) {
+	if got := z.occupantsFor(grid.Grid{}, cs, combatViewer{master: true}); !slices.Equal(got, []string{"ogre"}) {
 		t.Errorf("occupants = %v, want the ogre once", got)
 	}
 	if !z.endsOn(spaceOf(cs, ogre)) {
@@ -45,10 +45,10 @@ func TestSpaceZonesAPlayerReadsNoUnseenMountInAZone(t *testing.T) {
 	rider.MountedOnID = &mount.ID
 	cs := []playdb.Combatant{mount, rider}
 	z := spaceZone(grid.Square{Col: 5, Row: 5})
-	if got := z.occupantsFor(cs, combatViewer{master: true}); !slices.Equal(got, []string{"mount", "rider"}) {
+	if got := z.occupantsFor(grid.Grid{}, cs, combatViewer{master: true}); !slices.Equal(got, []string{"mount", "rider"}) {
 		t.Errorf("the master reads %v, want both", got)
 	}
-	if got := z.occupantsFor(cs, combatViewer{unseen: map[string]bool{"mount": true}}); len(got) != 0 {
+	if got := z.occupantsFor(grid.Grid{}, cs, combatViewer{unseen: map[string]bool{"mount": true}}); len(got) != 0 {
 		t.Errorf("the player reads %v, want nobody", got)
 	}
 }
@@ -58,7 +58,7 @@ func TestSpaceZonesSilenceAsksEverySquareOnTheGrid(t *testing.T) {
 	ogre := spaceFighter("ogre", "large", 4, 4)
 	cs := []playdb.Combatant{ogre}
 	z := spaceZone(grid.Square{Col: 4, Row: 4}, grid.Square{Col: 4, Row: 5})
-	z.def.silences = true
+	z.def.silences, z.def.wholly = true, true
 	if silencedBy([]*zone{z}, grid.Grid{Columns: 20, Rows: 20}, cs, ogre) {
 		t.Error("an ogre half inside is silenced")
 	}
@@ -76,5 +76,30 @@ func TestSpaceZonesAFollowingAreaSpreadsFromTheSpace(t *testing.T) {
 	got := zoneSquares(z, terrain, grid.Space{At: grid.Square{Col: 5, Row: 5}, Side: 2})
 	if !slices.Contains(got, grid.Square{Col: 7, Row: 6}) {
 		t.Errorf("squares = %v, want (7, 6), one square past the far side", got)
+	}
+}
+
+// Silence and Stinking Cloud list who is inside with every square; the other zones, who is inside with any.
+func TestSpaceZonesOccupantsFollowWholly(t *testing.T) {
+	t.Parallel()
+	cs := []playdb.Combatant{spaceFighter("ogre", "large", 4, 4)}
+	board := grid.Grid{Columns: 20, Rows: 20}
+	half := []grid.Square{{Col: 4, Row: 4}, {Col: 4, Row: 5}}
+	all := append(slices.Clone(half), grid.Square{Col: 5, Row: 4}, grid.Square{Col: 5, Row: 5})
+	for _, tc := range []struct {
+		name    string
+		squares []grid.Square
+		wholly  bool
+		want    int
+	}{
+		{"half inside, any square", half, false, 1},
+		{"half inside, wholly", half, true, 0},
+		{"all inside, wholly", all, true, 1},
+	} {
+		z := spaceZone(tc.squares...)
+		z.def.wholly = tc.wholly
+		if got := z.occupantsFor(board, cs, combatViewer{master: true}); len(got) != tc.want {
+			t.Errorf("%s: occupants = %v, want %d", tc.name, got, tc.want)
+		}
 	}
 }

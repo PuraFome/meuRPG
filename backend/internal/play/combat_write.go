@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -176,6 +177,9 @@ type combatWrite struct {
 	hash        *string
 	kind        string
 	encounterID string
+	// sightOf is the combat whose sight a change that names none (encounterID) reads: a Wild Shape is made for a
+	// character, and the area that follows it may catch creatures.
+	sightOf string
 	// altKind is the other kind the change may write instead of kind (EndTurn
 	// writes turn_part_ended when the turn does not pass yet): a retry of the
 	// change under the same key may find either.
@@ -644,18 +648,22 @@ func (s *Service) openChange(ctx context.Context, tx pgx.Tx, h *hints, q *playdb
 	if c.rules, err = s.tableRules(ctx, tx, w.m.CampaignID); err != nil {
 		return nil, err
 	}
-	if w.encounterID == "" {
+	id := cmp.Or(w.encounterID, w.sightOf)
+	if id == "" {
 		return c, nil
 	}
-	c.enc, err = q.GetEncounterInSession(ctx, playdb.GetEncounterInSessionParams{GameSessionID: session.ID, ID: w.encounterID})
+	enc, err := q.GetEncounterInSession(ctx, playdb.GetEncounterInSessionParams{GameSessionID: session.ID, ID: id})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("encounter not found"))
 	}
 	if err != nil {
 		return nil, fmt.Errorf("find the encounter: %w", err)
 	}
-	if sight != nil && c.enc.Revision != sight.rev {
+	if sight != nil && enc.Revision != sight.rev {
 		return nil, errSightStale
+	}
+	if w.encounterID != "" {
+		c.enc = enc
 	}
 	return c, nil
 }

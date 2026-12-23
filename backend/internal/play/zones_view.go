@@ -35,7 +35,7 @@ func (d *encounterData) zonesView(v combatViewer, names func(string) string) []*
 				continue
 			}
 		}
-		view.OccupantIds = z.occupantsFor(d.cs, v)
+		view.OccupantIds = z.occupantsFor(boardOf(d.enc), d.cs, v)
 		out = append(out, view)
 	}
 	return out
@@ -71,12 +71,12 @@ func (z *zone) onlySeen(view *playv1.SpellZone, v combatViewer) bool {
 	return true
 }
 
-// occupantsFor are the creatures standing in the area now that the viewer sees.
-func (z *zone) occupantsFor(cs []playdb.Combatant, v combatViewer) []string {
+// occupantsFor are the creatures inside the area now, as the zone asks it (holds), that the viewer sees.
+func (z *zone) occupantsFor(board grid.Grid, cs []playdb.Combatant, v combatViewer) []string {
 	var out []string
 	pool := coverPool(cs, v) // a rider whose mount the viewer does not see is its own square (RN-10)
 	for _, o := range pool {
-		if placed(o) && !o.Defeated && spaceOf(pool, o).Any(z.has) {
+		if !o.Defeated && z.holds(board, pool, o) {
 			out = append(out, o.ID)
 		}
 	}

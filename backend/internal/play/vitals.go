@@ -174,10 +174,7 @@ func (s *Service) adjustWrite(ctx context.Context, tx pgx.Tx, h *hints, session 
 	// A combat in progress with this character shows its state ("Caído", the
 	// healing) from the vitals: its revision goes up in the same transaction, so
 	// every screen reads it again.
-	if run.touched, err = s.touchCombatOf(ctx, q, session.ID, call.charText, ownBody); err != nil {
-		return err
-	}
-	if err := s.relayAfterLeaving(ctx, q, tx, session.ID, call, ownBody); err != nil {
+	if run.touched, err = s.touchOwnBody(ctx, tx, q, session.ID, call, ownBody); err != nil {
 		return err
 	}
 	if run.touched != nil {
@@ -197,12 +194,18 @@ func (s *Service) adjustWrite(ctx context.Context, tx pgx.Tx, h *hints, session 
 	return nil
 }
 
-// relayAfterLeaving lays the zones again when leaveBeastForm gave the combatant its own body back.
-func (s *Service) relayAfterLeaving(ctx context.Context, q *playdb.Queries, tx pgx.Tx, sessionID string, call adjustCall, ownBody *link.Character) error {
-	if ownBody == nil {
-		return nil
+// touchOwnBody is touchCombatOf for the master's correction, which may give the combatant its own body back: the zones
+// that follow it are then laid again, on its own size.
+func (s *Service) touchOwnBody(ctx context.Context, tx pgx.Tx, q *playdb.Queries, sessionID string, call adjustCall, ownBody *link.Character) (*playdb.Encounter, error) {
+	_, was, err := characterCombatant(ctx, q, sessionID, call.charText) // in the beast's size still
+	if err != nil {
+		return nil, err
 	}
-	return s.relayZonesOfCharacter(ctx, q, tx, sessionID, call.m.CampaignID, call.charText)
+	touched, err := s.touchCombatOf(ctx, q, sessionID, call.charText, ownBody)
+	if err != nil || touched == nil {
+		return touched, err
+	}
+	return touched, s.relayZonesOfCharacter(ctx, q, tx, call.m.CampaignID, *touched, was)
 }
 
 // leaveBeastForm is what the master taking a druid out of its beast form (the beast's hit

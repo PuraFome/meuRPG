@@ -430,7 +430,10 @@ func keepCastEffects(made *actionEvent, key string, rows []playdb.CombatantState
 // A flier is not: it moves over the ground, as difficult terrain costs it nothing.
 func (s *Service) spikeCatch(ctx context.Context, c *combatTx, z *zone, st zoneStep) error {
 	n := 0 // the steps on which it had a square in the zone
-	if st.travels {
+	switch {
+	case st.ride && st.space.MoveTo(st.path[len(st.path)-1]).Any(z.has):
+		n = 1
+	case st.travels:
 		n = st.space.Crossed(st.from, st.path, z.has)
 	}
 	if n == 0 {
