@@ -337,8 +337,8 @@ func (s *Service) PreviewRest(ctx context.Context, tx pgx.Tx, campaignID string,
 // TakeRest gives each character of the campaign what the rest of the kind gives
 // back and returns the vitals before and after, for the characters it changed
 // (a character the rest changes nothing for is left alone: its revision stays). opened
-// are the IDs of those left alone whose window to attune or to prepare spells the rest
-// opened: their vitals say so and are to be told. It implements play.RestKeeper. Errors
+// are the IDs of those left alone whose window to prepare spells the rest opened: their
+// vitals say so and are to be told. The window to attune, which it opens for everybody, is not told. It implements play.RestKeeper. Errors
 // are Connect errors, except link's, which package play words.
 func (s *Service) TakeRest(ctx context.Context, tx pgx.Tx, campaignID string, req *playv1.TakeRestRequest) (before, after []*playv1.CharacterVitals, opened []string, err error) {
 	k, ok := restKindOf(req.GetKind())
@@ -423,7 +423,7 @@ func restHitDicePick(c *playv1.HitDiceChoice) (rules.HitDiceUsed, error) {
 
 // restEveryone writes what the rest of the kind gives each character back, and returns
 // the vitals before and after of the characters it changed, in the party's order, and the
-// IDs of the others whose window it opened.
+// IDs of the others whose window to prepare spells it opened.
 func (s *Service) restEveryone(ctx context.Context, tx pgx.Tx, kind string, rows []restRow, choices map[string]rules.HitDiceUsed) (before, after []*playv1.CharacterVitals, opened []string, err error) {
 	q := s.queries.WithTx(tx)
 	for _, r := range rows {
@@ -431,7 +431,7 @@ func (s *Service) restEveryone(ctx context.Context, tx pgx.Tx, kind string, rows
 		if err != nil {
 			return nil, nil, nil, err
 		}
-		opens, err := s.openRestWindows(ctx, q, r, kind == rules.RestLong)
+		prepares, err := s.openRestWindows(ctx, q, r, kind == rules.RestLong)
 		if err != nil {
 			return nil, nil, nil, err
 		}
@@ -439,7 +439,7 @@ func (s *Service) restEveryone(ctx context.Context, tx pgx.Tx, kind string, rows
 			return nil, nil, nil, err
 		}
 		if proto.Equal(plan.after, r.view) {
-			if opens {
+			if prepares {
 				opened = append(opened, r.row.ID)
 			}
 			continue
@@ -456,21 +456,21 @@ func (s *Service) restEveryone(ctx context.Context, tx pgx.Tx, kind string, rows
 
 // openRestWindows opens what the rest lets the player change: a short or a long rest the window to attune a magic item, a
 // long one the window to prepare spells for a class that prepares. A window is not a number of the vitals: opening it
-// moves no revision and does not make the rest "change" the character. opened says a window that was closed is open now.
-func (s *Service) openRestWindows(ctx context.Context, q *charactersdb.Queries, r restRow, long bool) (opened bool, err error) {
+// moves no revision and does not make the rest "change" the character. prepares says the window to prepare was closed and
+// is open now: the one to attune opens for everybody, and nobody is told of it.
+func (s *Service) openRestWindows(ctx context.Context, q *charactersdb.Queries, r restRow, long bool) (prepares bool, err error) {
 	if !r.view.GetAttunementOpen() {
 		if err := q.SetAttunementOpen(ctx, charactersdb.SetAttunementOpenParams{CharacterID: r.row.ID, Open: true, Now: s.now()}); err != nil {
 			return false, wrap("open the window to attune", err)
 		}
-		opened = true
 	}
 	if !r.view.GetPrepareOpen() && opensPrepare(r, long) {
 		if err := q.SetPrepareOpen(ctx, charactersdb.SetPrepareOpenParams{CharacterID: r.row.ID, Open: true, Now: s.now()}); err != nil {
 			return false, wrap("open the window to prepare spells", err)
 		}
-		opened = true
+		prepares = true
 	}
-	return opened, nil
+	return prepares, nil
 }
 
 // opensPrepare says the rest opens the window to prepare spells for this character.

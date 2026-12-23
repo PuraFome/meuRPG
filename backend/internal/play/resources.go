@@ -54,7 +54,7 @@ type RestKeeper interface {
 	// character of the campaign, writing nothing.
 	PreviewRest(ctx context.Context, tx pgx.Tx, campaignID string, kind playv1.RestKind) ([]*playv1.RestPreview, error)
 	// TakeRest gives the party what the rest gives back, and returns the vitals before
-	// and after of the characters it changed.
+	// and after of the characters it changed, and the IDs of the others whose window to prepare spells it opened.
 	TakeRest(ctx context.Context, tx pgx.Tx, campaignID string, req *playv1.TakeRestRequest) (before, after []*playv1.CharacterVitals, opened []string, err error)
 	// SpendHitDie spends one hit die of the size and heals the face plus the
 	// Constitution modifier (at least 0, up to the maximum).
@@ -147,6 +147,9 @@ type restEvent struct {
 	// DawnCharacters are the owners of the items the dawn of a long rest recharged, whom the retry tells as the first call
 	// did; absent in a rest without the dawn and in the events stored before it existed.
 	DawnCharacters []string `json:"dawn_character_ids,omitempty"`
+	// PrepareOpened are the characters the rest did not change but whose window to prepare spells it opened, whom the
+	// retry tells as the first call did; absent when there are none and in the events stored before it existed.
+	PrepareOpened []string `json:"prepare_opened_character_ids,omitempty"`
 }
 
 // hitDieEvent is the payload of a hit_dice_spent event: the die, the face
@@ -360,7 +363,7 @@ func (s *Service) takeRestTx(ctx context.Context, tx pgx.Tx, h *hints, session p
 			return fmt.Errorf("read the rest event: %w", err)
 		}
 		run.repeated = append([]string{}, ev.Characters...)
-		return s.tellRestAgain(ctx, q, h, session.ID, call.m.CampaignID, run.repeated, ev.DawnCharacters)
+		return s.tellRestAgain(ctx, q, h, session.ID, call.m.CampaignID, run.repeated, ev.DawnCharacters, ev.PrepareOpened)
 	}
 	if err := activeCombatBlocks(ctx, q, session.ID); err != nil {
 		return err
@@ -384,7 +387,7 @@ func (s *Service) takeRestTx(ctx context.Context, tx pgx.Tx, h *hints, session p
 	}
 	if err := s.appendKeyedEvent(ctx, q, keyedEvent{
 		sessionID: session.ID, kind: eventRestTaken, userID: call.m.UserID, key: call.keyText, hash: call.hash,
-	}, restEvent{Kind: call.kind, Characters: ids, DawnCharacters: dawned}); err != nil {
+	}, restEvent{Kind: call.kind, Characters: ids, DawnCharacters: dawned, PrepareOpened: run.opened}); err != nil {
 		return err
 	}
 	s.tellRest(h, call.m.CampaignID, *run)
@@ -506,12 +509,14 @@ func (s *Service) tellRest(h *hints, campaignID string, run restRun) {
 }
 
 // tellRestAgain fills h for a rest whose key was found stored, with what the first call would have told, worked out from the
-// stored event: the vitals of the characters it changed and of the owners of the items its dawn recharged as they stand, the casts to the master only (a rest ends spells; whether
-// the players were told is not kept) and the open combat when one of those characters is a player's combatant in it, which shows the vitals. Nothing was written, so h only replays. The event does not store whose window alone the rest opened: a retry does not tell them.
-func (s *Service) tellRestAgain(ctx context.Context, q *playdb.Queries, h *hints, sessionID, campaignID string, characterIDs, dawned []string) error {
+// stored event: the vitals, as they stand, of the characters it changed, of the owners of the items its dawn recharged and of
+// those whose window to prepare it opened; the casts to the master only (a rest ends spells; whether the players were told is
+// not kept); and the open combat when one of the characters it changed is a player's combatant in it, which shows the vitals.
+// Nothing was written, so h only replays.
+func (s *Service) tellRestAgain(ctx context.Context, q *playdb.Queries, h *hints, sessionID, campaignID string, characterIDs, dawned, prepared []string) error {
 	h.replay()
 	told := slices.Clone(characterIDs)
-	for _, id := range dawned {
+	for _, id := range slices.Concat(dawned, prepared) {
 		if !slices.Contains(told, id) {
 			told = append(told, id)
 		}
