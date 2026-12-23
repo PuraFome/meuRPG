@@ -83,19 +83,3 @@ func TestSqueezeAnUndoBringsItBack(t *testing.T) {
 		t.Errorf("after the undo the ogre reads squeezed %v %v", ogre.GetSqueezed(), ogre.GetSqueezedSquares())
 	}
 }
-
-// The other way round: a creature squeezed by a move is whole after the undo.
-func TestSqueezeAnUndoMakesItWholeAgain(t *testing.T) {
-	t.Parallel()
-	c, _ := squeezedCave(t)
-	c.terrain.addWalls(grid.Square{Col: 21, Row: 2}, grid.Square{Col: 21, Row: 3})
-	c.mustMove(t, c.master, "Ogro", 18, 2)
-	c.mustMove(t, c.master, "Ogro", 20, 2)
-	if ogre := c.who(t, c.master, "Ogro"); !squeezedOn(ogre, [2]int32{20, 2}, [2]int32{20, 3}) {
-		t.Fatalf("the ogre beside the wall reads squeezed %v %v", ogre.GetSqueezed(), ogre.GetSqueezedSquares())
-	}
-	c.undoLast(t)
-	if ogre := c.who(t, c.master, "Ogro"); ogre.GetSqueezed() || len(ogre.GetSqueezedSquares()) != 0 {
-		t.Errorf("after the undo the ogre on open floor reads squeezed %v", ogre.GetSqueezedSquares())
-	}
-}

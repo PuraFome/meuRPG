@@ -120,3 +120,96 @@ func TestSpaceSqueezeMeasuresTheHeldSquares(t *testing.T) {
 		t.Errorf("cover of the squeezed ogre behind the wall = %v, want total", got)
 	}
 }
+
+// A rider carries its mount's squeeze, veiled while the master hides the mount; its own hiding veils nothing.
+func TestSpaceSqueezeOfARiderIsVeiledByAHiddenMount(t *testing.T) {
+	t.Parallel()
+	ogre := spaceFighter("ogre", "large", 5, 5)
+	rider := spaceFighter("rider", "medium", 5, 5)
+	rider.MountedOnID = &ogre.ID
+	for name, hidden := range map[string]bool{"hidden mount": true, "shown mount": false} {
+		m := ogre
+		m.Hidden = hidden
+		got := standing([]playdb.Combatant{m, rider}, squeezeCorridor())
+		if !squeezes(got[1]) || space.Veiled(got[1].SpaceOff) != hidden {
+			t.Errorf("%s: rider squeezes %v veiled %v, want true and %v", name, squeezes(got[1]), space.Veiled(got[1].SpaceOff), hidden)
+		}
+		if !squeezes(got[0]) || space.Veiled(got[0].SpaceOff) {
+			t.Errorf("%s: mount squeezes %v veiled %v, want true and false", name, squeezes(got[0]), space.Veiled(got[0].SpaceOff))
+		}
+	}
+}
+
+// squeezePair is a rider squeezed with its mount and another creature squeezed on its own, the rider veiled or not.
+func squeezePair(veiled bool) (mount, rider, other playdb.Combatant) {
+	mount = spaceFighter("mount", "large", 5, 5)
+	rider = spaceFighter("rider", "medium", 5, 5)
+	rider.MountedOnID = &mount.ID
+	rider.SpaceOff = space.Stored(squeezeCorridor(), grid.SizeLarge, grid.Square{Col: 5, Row: 5}, veiled)
+	other = spaceFighter("other", "large", 8, 5)
+	other.SpaceOff = space.Stored(squeezeCorridor(), grid.SizeLarge, grid.Square{Col: 8, Row: 5}, false)
+	return mount, rider, other
+}
+
+// Each squeeze is veiled by its own creature: the roller's sources by the roller, the target's by the target.
+func TestSpaceSqueezeSourcesAreVeiledByRole(t *testing.T) {
+	t.Parallel()
+	attack := combat.Source{Kind: combat.SourceSqueezed}
+	save := combat.Source{Kind: combat.SourceSqueezedSave}
+	against := combat.Source{Kind: combat.SourceSqueezedTarget}
+	_, rider, other := squeezePair(true)
+	_, shown, _ := squeezePair(false)
+	for name, tc := range map[string]struct {
+		cs                    []playdb.Combatant
+		unseen                map[string]bool
+		attack, save, against bool
+	}{
+		"a veiled roller":           {cs: []playdb.Combatant{rider, other}, attack: true, save: true},
+		"a veiled target":           {cs: []playdb.Combatant{other, rider}, against: true},
+		"a veiled creature alone":   {cs: []playdb.Combatant{rider}, attack: true, save: true, against: true},
+		"nothing veiled":            {cs: []playdb.Combatant{shown, other}},
+		"a mount unseen in the fog": {cs: []playdb.Combatant{shown, other}, unseen: map[string]bool{"mount": true}, attack: true, save: true},
+		"a target on an unseen one": {cs: []playdb.Combatant{other, shown}, unseen: map[string]bool{"mount": true}, against: true},
+	} {
+		hide := combatViewer{unseen: tc.unseen}.hidesSource(nil, tc.cs...)
+		if a, s, x := hide(attack), hide(save), hide(against); a != tc.attack || s != tc.save || x != tc.against {
+			t.Errorf("%s: hides attack %v save %v target %v, want %v %v %v", name, a, s, x, tc.attack, tc.save, tc.against)
+		}
+	}
+	if h := (combatViewer{master: true}).hidesSource(nil, rider); h != nil {
+		t.Error("the master has sources hidden")
+	}
+	own := hiddenToRoller(nil, rider)
+	if !own(attack) || !own(save) || hiddenToRoller(nil, shown)(attack) {
+		t.Error("hiddenToRoller does not follow the roller's veil")
+	}
+}
+
+// In the list of targets the squeeze of a veiled rider reads as any hidden source, counts in the mode, and leaves the
+// sentence of a squeezing creature the viewer sees.
+func TestSpaceSqueezeOfAVeiledRiderReadsAsAHiddenSource(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		veiled bool
+		unseen map[string]bool
+		want   string
+	}{
+		"the mount hidden":            {veiled: true, unseen: map[string]bool{"mount": true}, want: "Outra fonte: desvantagem"},
+		"the mount unseen in the fog": {unseen: map[string]bool{"mount": true}, want: "Outra fonte: desvantagem"},
+		"the mount seen":              {want: "Espremido: desvantagem nos ataques"},
+	} {
+		mount, rider, other := squeezePair(tc.veiled)
+		other.GridCol = rider.GridCol // within reach, whatever the walls
+		other.SpaceOff = space.Stored(squeezeCorridor(), grid.SizeLarge, grid.Square{Col: 5, Row: 5}, false)
+		f := modeFacts{cs: []playdb.Combatant{mount, rider, other}}
+		got := f.attackMode(rider, other, link.Traits{}, attackShape{Melee: true, Weapon: true, RangeFt: 5, MeleeReachFt: 5}, true,
+			combatViewer{unseen: tc.unseen}, func(k string) string { return k })
+		var texts []string
+		for _, s := range got.Shown {
+			texts = append(texts, s.GetTextPt())
+		}
+		if !slices.Equal(texts, []string{tc.want, "Alvo espremido: vantagem"}) || got.Mode != combat.ModeNormal {
+			t.Errorf("%s: sources %q mode %v, want %q and the target's, normal", name, texts, got.Mode, tc.want)
+		}
+	}
+}
