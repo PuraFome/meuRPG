@@ -255,6 +255,9 @@ func leaveTurn(ctx context.Context, c *combatTx, cs []playdb.Combatant, who play
 	if !inTurn(c.enc, who) || who.ActsOnOwnerBonus { // a commanded creature holds no turn
 		return false, touch(ctx, c)
 	}
+	if err := c.svc.endCommanded(ctx, c, cs, who); err != nil {
+		return false, err
+	}
 	if acting := othersActing(cs, who.ID); len(acting) > 0 {
 		// The group's turn goes on without it.
 		return false, setCurrent(ctx, c, acting[0], c.enc.Round)

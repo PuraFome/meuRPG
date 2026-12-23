@@ -322,19 +322,24 @@ func (s *Service) closeTurnPart(ctx context.Context, c *combatTx, current playdb
 		return err
 	}
 	for _, who := range turnPartOf(cs, current) {
-		if err := s.afterTurnPart(ctx, c, who); err != nil {
-			return err
-		}
-		// A zone that catches who ends its turn inside (Grease, Wall of Fire) opens its saving throw or its damage here; the effects' own open right after, so both questions are open together.
-		if err := s.zonesAtTurnEnd(ctx, c, who); err != nil {
-			return err
-		}
-		// The saving throws the effects on the member ask at the end of its turn open now.
-		if err := s.openEndSaves(ctx, c, who); err != nil {
+		if err := s.endedPart(ctx, c, who); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// endedPart is what the end of who's part of the turn does, once it is stored as ended.
+func (s *Service) endedPart(ctx context.Context, c *combatTx, who playdb.Combatant) error {
+	if err := s.afterTurnPart(ctx, c, who); err != nil {
+		return err
+	}
+	// A zone that catches who ends its turn inside (Grease, Wall of Fire) opens its saving throw or its damage here; the effects' own open right after, so both questions are open together.
+	if err := s.zonesAtTurnEnd(ctx, c, who, c.enc.Round); err != nil {
+		return err
+	}
+	// The saving throws the effects on the member ask at the end of its turn open now.
+	return s.openEndSaves(ctx, c, who)
 }
 
 // partIsMasters says the line of current's part ending is the master's alone: a part of a group of

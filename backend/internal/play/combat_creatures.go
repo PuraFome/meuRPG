@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -133,13 +134,16 @@ func (s *Service) saveOf(ctx context.Context, tx pgx.Tx, campaignID string, c pl
 	return s.roster.CreatureSave(ctx, tx, campaignID, conv.OrZero(c.CreatureID), conv.OrZero(c.MonsterKey), ability)
 }
 
-// mayReact is mayAttack for a reaction: a commanded creature has none (#874).
-func mayReact(c playdb.Combatant) error {
+// noReaction refuses every reaction of a commanded creature: it has none (#874).
+func noReaction(c playdb.Combatant) error {
 	if c.ActsOnOwnerBonus {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CREATURE_CANNOT_ATTACK, "this creature has no reaction")
 	}
-	return mayAttack(c)
+	return nil
 }
+
+// mayReact is mayAttack for a reaction.
+func mayReact(c playdb.Combatant) error { return cmp.Or(noReaction(c), mayAttack(c)) }
 
 // mayAttack checks what the spell that brought a creature lets it do on its own: a familiar never takes the Attack
 // action (and has no attacks), and the familiar of a warlock with the Pact of the Chain makes no attack but the one

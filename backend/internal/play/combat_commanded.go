@@ -43,6 +43,23 @@ func joinCommanded(ctx context.Context, c *combatTx, cs []playdb.Combatant) erro
 	return nil
 }
 
+// endCommanded ends the part of the creatures that have it with owner's, who leaves the fight while its own runs: the
+// turn does not wait for them.
+func (s *Service) endCommanded(ctx context.Context, c *combatTx, cs []playdb.Combatant, owner playdb.Combatant) error {
+	for _, who := range turnPartOf(cs, owner)[1:] {
+		if who.TurnState != turnCommanded {
+			continue
+		}
+		if err := c.q.EndCombatantTurnPart(ctx, who.ID); err != nil {
+			return fmt.Errorf("end the creature's part: %w", err)
+		}
+		if err := s.endedPart(ctx, c, who); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // passPlaces runs the start and then the end of a turn of the commanded creatures whose owner's place the order
 // passes with its owner out of the fight, before the next group's turn starts. newRound is that group's round.
 func (s *Service) passPlaces(ctx context.Context, c *combatTx, passed []seat.Passing, newRound int32) error {
@@ -74,7 +91,7 @@ func (s *Service) passPlace(ctx context.Context, c *combatTx, id string, round i
 	if err := s.effectsEndingWith(ctx, c, cs, []playdb.Combatant{who}, round); err != nil {
 		return err
 	}
-	if err := s.zonesAtTurnEnd(ctx, c, who); err != nil {
+	if err := s.zonesAtTurnEnd(ctx, c, who, round); err != nil {
 		return err
 	}
 	return s.openEndSaves(ctx, c, who)

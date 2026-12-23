@@ -241,9 +241,10 @@ The combatant keeps `acts_on_owner_bonus`, `command_range_ft` and `stays_pt` fro
   A creature that joins while its owner's part runs is `commanded` at once.
 - **What counts on a turn** (economy, effects, areas, recharges, saving throws) starts and ends with the owner's part.
   Its damage still to roll holds the owner's `EndTurn`.
+- **An owner who dies or leaves while its part runs** ends the creature's part with it: the end-of-turn effects run once, and the turn does not wait for it.
 - **An owner who is dead** keeps the place in the order.
   When the order passes it, the creature's start-of-turn and then its end-of-turn effects run, once a round.
-- **No reaction.** No opportunity attack reaches it and `OfferOpportunity` refuses it (`CREATURE_CANNOT_ATTACK`).
+- **No reaction.** No opportunity attack reaches it, and `OfferOpportunity`, `RollAttack` as a reaction and the release of a readied action are refused (`CREATURE_CANNOT_ATTACK`).
 - **Who reads what.** Everyone reads `acts_on_owner_bonus` and the owner; only the owner and the master read `commanded`, `command_range_ft` and `stays_pt`.
 
 ### Where a creature is not an NPC
