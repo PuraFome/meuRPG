@@ -428,6 +428,13 @@
   ],
   "attacks_before": 1,
   "as_reaction": true,
+  "gave": {
+    "warlock": "x",
+    "hidden": true,
+    "action": true,
+    "attacks": 1,
+    "key": "x"
+  },
   "as_bonus": true,
   "attack_key_before": "x",
   "flurry_before": 1,
