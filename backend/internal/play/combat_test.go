@@ -1002,6 +1002,10 @@ func TestMR013_CombatAuthorizationMatrix(t *testing.T) {
 			_, err := u.combat.EndSpellZone(ctx, connect.NewRequest(&playv1.EndSpellZoneRequest{CampaignId: campaign, EncounterId: enc, ZoneId: "00000000-0000-4000-8000-000000000001", IdempotencyKey: newKey()}))
 			return err
 		},
+		"SetSpellZoneMembers": func(u *user, ctx context.Context) error {
+			_, err := u.combat.SetSpellZoneMembers(ctx, connect.NewRequest(&playv1.SetSpellZoneMembersRequest{CampaignId: campaign, EncounterId: enc, ZoneId: "00000000-0000-4000-8000-000000000001", IdempotencyKey: newKey()}))
+			return err
+		},
 		"UseHitRider": func(u *user, ctx context.Context) error {
 			_, err := u.combat.UseHitRider(ctx, connect.NewRequest(&playv1.UseHitRiderRequest{CampaignId: campaign, EncounterId: enc, RiderId: "00000000-0000-4000-8000-000000000001", Choice: playv1.HitRiderChoice_HIT_RIDER_CHOICE_DECLINE, IdempotencyKey: newKey()}))
 			return err
@@ -1034,7 +1038,7 @@ func TestMR013_CombatAuthorizationMatrix(t *testing.T) {
 	masterOnly := map[string]bool{
 		"StartEncounter": true, "GetStartRoster": true, "SetInitiativeOrder": true, "BeginCombat": true, "SetCombatantHidden": true,
 		"AddCombatants": true, "AddMonsters": true, "RemoveCombatant": true, "EndEncounter": true, "SetCombatantSide": true, "SetCombatantMount": true, "SetCombatantCover": true, "SetMonsterReactionMode": true, "SetSunlight": true,
-		"OfferOpportunity": true, "WithdrawOpportunity": true, "EndCombatEffect": true, "EndSpellZone": true, "UseCreatureAction": true, "SpendLegendaryAction": true,
+		"OfferOpportunity": true, "WithdrawOpportunity": true, "EndCombatEffect": true, "EndSpellZone": true, "SetSpellZoneMembers": true, "UseCreatureAction": true, "SpendLegendaryAction": true,
 	}
 	for name, call := range calls {
 		if err := call(anonymous, t.Context()); connect.CodeOf(err) != connect.CodeUnauthenticated {

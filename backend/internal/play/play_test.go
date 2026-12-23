@@ -1055,6 +1055,7 @@ func TestEveryMethodNeedsASession(t *testing.T) {
 	_, combat["EndRage"] = cc.EndRage(ctx, connect.NewRequest(&playv1.EndRageRequest{CampaignId: id}))
 	_, combat["MoveSpellZone"] = cc.MoveSpellZone(ctx, connect.NewRequest(&playv1.MoveSpellZoneRequest{CampaignId: id}))
 	_, combat["EndSpellZone"] = cc.EndSpellZone(ctx, connect.NewRequest(&playv1.EndSpellZoneRequest{CampaignId: id}))
+	_, combat["SetSpellZoneMembers"] = cc.SetSpellZoneMembers(ctx, connect.NewRequest(&playv1.SetSpellZoneMembersRequest{CampaignId: id}))
 	_, combat["UseHitRider"] = cc.UseHitRider(ctx, connect.NewRequest(&playv1.UseHitRiderRequest{CampaignId: id}))
 	_, combat["UseCreatureAction"] = cc.UseCreatureAction(ctx, connect.NewRequest(&playv1.UseCreatureActionRequest{CampaignId: id}))
 	_, combat["SpendLegendaryAction"] = cc.SpendLegendaryAction(ctx, connect.NewRequest(&playv1.SpendLegendaryActionRequest{CampaignId: id}))
