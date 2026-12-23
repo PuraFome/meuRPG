@@ -226,6 +226,18 @@ export class CastSheet {
   );
   /** The count past the slot, said at the foot, over the buttons; the target list points to this id. */
   protected readonly overLineId = `cast-over-${nextId++}`;
+  /** The sheet's foot: `plain` has the buttons; an attack spell's are in its roll, so its foot is only the count,
+   * when there is one. An area and a typed pool draw their own. */
+  protected readonly foot = computed(() => {
+    if (this.s.done() || this.gone()) {
+      return '';
+    }
+    if (this.ch.kind() === 'attack') {
+      return this.overLimit() ? 'count' : '';
+    }
+    return this.ar.flow || (this.ch.kind() === 'pool' && this.ch.usesPicker()) ? '' : 'plain';
+  });
+  protected readonly footLine = computed(() => (this.foot() ? this.overLineId : ''));
   protected readonly overLimit = computed(() =>
     listOverLimit(this.ch.rule(), this.s.chosen(), this.s.dealt(), this.ch.dartsTotal()),
   );

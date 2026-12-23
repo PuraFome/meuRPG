@@ -1,6 +1,3 @@
-<!-- The sheet's plain foot: a spell that is no area, attack or typed pool. -->
-@let footed = !s.done() && !gone() && !ar.flow && ch.kind() !== 'attack' && !(ch.kind() === 'pool' && ch.usesPicker());
-@let attacking = !s.done() && !gone() && ch.kind() === 'attack';
 <app-sheet-frame [title]="tx.title()" [subtitle]="tx.subtitle()" [subtitleLead]="release && !s.done() ? releaseLead : ''" [icon]="release && !s.done() ? 'alarm' : ''" [phone]="inSheet" [closable]="!release" (closed)="close()">
   @if (!s.done() && !gone()) {
     <app-spell-help head-action [name]="data.name" (press)="describe()" />
@@ -183,7 +180,7 @@
           [chosen]="s.chosen()"
           [dealt]="s.dealt()"
           [total]="ch.dartsTotal()"
-          [footLine]="footed || attacking ? overLineId : ''"
+          [footLine]="footLine()"
           [npcs]="ch.npcs()"
           [creatures]="ch.creatures()"
           [area]="ch.hpArea()"
@@ -443,11 +440,7 @@
       }
     </div>
   }
-  @if (attacking && overLimit()) {
-    <!-- An attack spell's buttons are in its roll; its foot holds only the count of the rays past the slot. -->
-    <div foot><app-over-limit [id]="overLineId" [text]="overLimit()" /></div>
-  }
-  @if (footed) {
+  @if (foot() === 'plain') {
     <div foot>
       @if (tx.endsConcentration(); as ends) {
         <!-- A concentration spell cast over another one: what it ends, and what goes with it (the combat's own data). -->
@@ -489,5 +482,8 @@
     <div foot>
       <button #back matButton="filled" type="button" class="cast" (click)="close()">{{ doneLabel }}</button>
     </div>
+  } @else if (foot() === 'count') {
+    <!-- An attack spell's buttons are in its roll; its foot holds only the count of the rays past the slot. -->
+    <div foot><app-over-limit [id]="overLineId" [text]="overLimit()" /></div>
   }
 </app-sheet-frame>
