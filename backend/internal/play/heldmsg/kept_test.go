@@ -35,15 +35,20 @@ func TestBytesACallerSentAreNotReadAsARecord(t *testing.T) {
 
 func TestARowWithNoRecordIsTheRequestAlone(t *testing.T) {
 	mark := "\x00meurpg.kept-dice\x00"
+	// wrapped is a record as Join writes it, one field after the request, over any bytes and any length.
+	wrapped := func(record, length string) string {
+		field := protowire.AppendTag([]byte("r"), 19000, protowire.BytesType)
+		return string(protowire.AppendString(field, record+length+mark))
+	}
 	for name, row := range map[string]string{
 		"an old row":           "request",
 		"an empty row":         "",
 		"a mark alone":         mark,
-		"a length too long":    "r\x00\x00\x00\x09" + mark,
-		"a record not of dice": "r{\x00\x00\x00\x01" + mark,
-		"a decimal too long":   "r0000000009" + mark,
-		"a negative length":    "r-000000001" + mark,
-		"a decimal not dice":   "r{0000000001" + mark,
+		"a length too short":   "r[]02" + mark,
+		"a length too long":    wrapped("[]", "0000000999"),
+		"a negative length":    wrapped("[]", "-000000001"),
+		"a length not decimal": wrapped("[]", "00000000x2"),
+		"a record not of dice": wrapped("{", "0000000001"),
 		"a record not wrapped": "r[]0000000002" + mark,
 	} {
 		body, dice := heldmsg.Split("scene_check", []byte(row))
