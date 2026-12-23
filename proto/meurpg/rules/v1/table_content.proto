@@ -523,7 +523,7 @@ message TableEffect {
   reserved 90;
   // weapon_rule and extra_damage: the effect goes with ONE attack line. The value is the
   // `attack_name` of a pseudo_weapon or natural_attack of the same entry (ignoring case and
-  // accents), the key of a weapon of the SRD or of the table ("equipment:..."), or the key of
+  // accents), the key of a weapon of the SRD ("equipment:...") or of the table ("weapon:...@mesa"), or the key of
   // the unarmed strike ("attack:unarmed-strike"). It holds together with `weapon`: both must
   // choose the line. Refused: a name that names nothing the entry has, a name two lines of the
   // entry share, a line of another entry, and `line` on any other effect type.
