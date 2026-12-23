@@ -55,6 +55,10 @@ interface Fake {
   monsters: string[];
   addFails: unknown[];
   monsterFails: unknown[];
+  /** How many of the next calls the server makes while their answer is lost. */
+  addLost: number;
+  monsterLost: number;
+  monsterAdds: { creatureKey: string; count: number; hidden: boolean; key: string }[];
 }
 
 async function setup(over: Partial<Fake> = {}, data: Partial<StartCombatData> = {}) {
@@ -65,8 +69,15 @@ async function setup(over: Partial<Fake> = {}, data: Partial<StartCombatData> = 
     monsters: [],
     addFails: [],
     monsterFails: [],
+    addLost: 0,
+    monsterLost: 0,
+    monsterAdds: [],
     ...over,
   };
+  /** The server replays a key it has seen: it changes nothing. */
+  const made = new Set<string>();
+  let creatures = 0;
+  const lost = () => new ConnectError('lost', Code.Unavailable);
   const close = vi.fn();
   const current = () =>
     encounter({
@@ -113,14 +124,44 @@ async function setup(over: Partial<Fake> = {}, data: Partial<StartCombatData> = 
             if (fail) {
               throw fail;
             }
-            fake.inFight = [...fake.inFight, ...specs.map((s) => s.characterId)];
+            if (!made.has(key)) {
+              if (specs.some((s) => !s.count && fake.inFight.includes(s.characterId))) {
+                throw refused(EncounterBlockedReason.CHARACTER_ALREADY_IN_FIGHT);
+              }
+              made.add(key);
+              fake.inFight = [
+                ...fake.inFight,
+                ...specs.flatMap((s) => Array<string>(s.count ?? 1).fill(s.characterId)),
+              ];
+            }
+            if (fake.addLost > 0) {
+              fake.addLost--;
+              throw lost();
+            }
             return current();
           },
-          addMonsters: async (_c: string, _e: string, _a: unknown, key: string) => {
+          addMonsters: async (
+            _c: string,
+            _e: string,
+            a: { creatureKey: string; count: number; hidden: boolean },
+            key: string,
+          ) => {
             fake.monsters.push(key);
+            const { creatureKey, count, hidden } = a;
+            fake.monsterAdds.push({ creatureKey, count, hidden, key });
             const fail = fake.monsterFails.shift();
             if (fail) {
               throw fail;
+            }
+            if (!made.has(key)) {
+              made.add(key);
+              for (let i = 0; i < count; i++) {
+                fake.inFight = [...fake.inFight, `m-${++creatures}`];
+              }
+            }
+            if (fake.monsterLost > 0) {
+              fake.monsterLost--;
+              throw lost();
             }
             return { encounter: current(), combatantIds: [] };
           },
@@ -158,11 +199,11 @@ async function setup(over: Partial<Fake> = {}, data: Partial<StartCombatData> = 
     cmp.setCount(id, n);
     await settle();
   };
-  const goblins = async (n: number) => {
+  const goblins = async (n: number, creature = GOBLIN) => {
     const pick = fixture.debugElement.query(By.directive(CreaturePick))
       .componentInstance as CreaturePick;
     for (let i = 0; i < n; i++) {
-      pick.picked.emit(GOBLIN);
+      pick.picked.emit(creature);
     }
     await settle();
   };
@@ -349,10 +390,151 @@ describe('"Adicionar combatentes": sending', () => {
       await d.press();
       expect(d.fake.adds).toHaveLength(1);
       expect(d.fake.monsters).toHaveLength(2);
-      expect(d.fake.monsters[1]).toBe(d.fake.monsters[0]);
+      expect(d.fake.monsters[1] === d.fake.monsters[0]).toBe(what === 'lost');
       expect(d.close).toHaveBeenCalled();
     });
   }
+});
+
+describe('"Adicionar combatentes": a call whose answer was lost', () => {
+  it('lets an NPC chosen again after a half-done send enter again', async () => {
+    const d = await setup();
+    await d.count('n-guard', 1);
+    await d.goblins(1);
+    d.fake.monsterFails = [new ConnectError('lost', Code.Unavailable)];
+    await d.press();
+    await d.count('n-guard', 1);
+    await d.press();
+    expect(d.fake.adds).toHaveLength(2);
+    expect(d.fake.adds[1].key).not.toBe(d.fake.adds[0].key);
+    expect(d.fake.inFight.filter((id) => id === 'n-guard')).toHaveLength(2);
+  });
+
+  it('sends it again unchanged, then only the character checked since', async () => {
+    const d = await setup({ addLost: 1 });
+    await d.check('Tamsin');
+    await d.press();
+    await d.check('Orrin');
+    await d.press();
+    expect(d.fake.adds).toHaveLength(3);
+    expect(d.fake.adds[1]).toEqual(d.fake.adds[0]);
+    expect(d.fake.adds[2].specs).toEqual([{ characterId: 'p-orrin' }]);
+    expect(d.fake.adds[2].key).not.toBe(d.fake.adds[0].key);
+    expect(d.footError()).toBe('');
+    expect(d.close).toHaveBeenCalled();
+  });
+
+  it('sends only the copies raised since, for an NPC', async () => {
+    const d = await setup({ addLost: 1 });
+    await d.count('n-guard', 1);
+    await d.press();
+    await d.count('n-guard', 3);
+    await d.press();
+    expect(d.fake.adds[1]).toEqual(d.fake.adds[0]);
+    expect(d.fake.adds[2].specs).toEqual([{ characterId: 'n-guard', count: 2, hidden: true }]);
+    expect(d.fake.inFight).toHaveLength(3);
+  });
+
+  it('does not send again who the master unchecked meanwhile', async () => {
+    const d = await setup({ addLost: 1 });
+    await d.check('Tamsin');
+    await d.press();
+    await d.check('Tamsin');
+    await d.check('Orrin');
+    await d.press();
+    expect(d.fake.adds.map((a) => a.specs)).toEqual([
+      [{ characterId: 'p-tamsin' }],
+      [{ characterId: 'p-tamsin' }],
+      [{ characterId: 'p-orrin' }],
+    ]);
+    expect(d.close).toHaveBeenCalledWith(
+      expect.objectContaining({
+        combatants: [
+          expect.objectContaining({ characterId: 'p-tamsin' }),
+          expect.objectContaining({ characterId: 'p-orrin' }),
+        ],
+      }),
+    );
+  });
+
+  it('repeats a creature as it was, then sends the ones raised since', async () => {
+    const d = await setup({ monsterLost: 1 });
+    await d.goblins(2);
+    await d.press();
+    await d.goblins(1);
+    await d.press();
+    expect(d.fake.monsterAdds[1]).toEqual(d.fake.monsterAdds[0]);
+    expect(d.fake.monsterAdds[2].count).toBe(1);
+    expect(d.fake.inFight).toHaveLength(3);
+    expect(d.close).toHaveBeenCalled();
+  });
+
+  it('drops the kept call when its repeat is refused', async () => {
+    const d = await setup();
+    await d.check('Tamsin');
+    d.fake.addFails = [
+      new ConnectError('lost', Code.Unavailable),
+      refused(EncounterBlockedReason.CANNOT_ACT),
+    ];
+    await d.press();
+    await d.check('Orrin');
+    await d.press();
+    expect(d.footError()).toContain('Não dá para agir agora.');
+    await d.press();
+    expect(d.fake.adds).toHaveLength(3);
+    expect(d.fake.adds[2].specs).toEqual([{ characterId: 'p-tamsin' }, { characterId: 'p-orrin' }]);
+    expect(d.fake.adds[2].key).not.toBe(d.fake.adds[0].key);
+  });
+});
+
+describe('"Adicionar combatentes": what is read after an answer', () => {
+  it('counts the creatures that entered in the limit of 40', async () => {
+    const d = await setup({ inFight: Array<string>(38).fill('x') }, { existing: 38 });
+    await d.goblins(1);
+    await d.goblins(1, { ...GOBLIN, key: 'monster:orc', namePt: 'Orc' });
+    d.fake.monsterFails = [undefined, new ConnectError('lost', Code.Unavailable)];
+    await d.press();
+    // 38 and the Goblin that entered, the Orc still chosen: one more character would be 41.
+    await d.check('Tamsin');
+    expect(d.text()).toContain('Um combate tem no máximo 40 combatentes.');
+  });
+
+  it('shows how a character listed only by the new read rolls', async () => {
+    let listed = [TAMSIN];
+    const d = await setup({ roster: async () => listed });
+    await d.check('Tamsin');
+    listed = [TAMSIN, ORRIN];
+    d.fake.addFails = [refused(EncounterBlockedReason.CANNOT_ACT)];
+    await d.press();
+    const tags = Array.from(d.el.querySelectorAll('app-player-row .mr-tag')).map((t) =>
+      plain(t.textContent),
+    );
+    expect(tags).toEqual(['casinoNo app', 'casinoNo app']);
+  });
+
+  it('does not say the fight is gone when a character left', async () => {
+    let listed = [TAMSIN, ORRIN];
+    const d = await setup({ roster: async () => listed });
+    await d.check('Tamsin');
+    await d.check('Orrin');
+    listed = [TAMSIN];
+    d.fake.addFails = [new ConnectError('character not found', Code.NotFound)];
+    await d.press();
+    expect(d.footError()).toContain(
+      'O combate mudou enquanto você agia. A tela foi atualizada; tente de novo.',
+    );
+    expect(d.close).not.toHaveBeenCalled();
+    expect(d.rows()).toEqual(['Tamsin']);
+    expect(d.boxes().map((b) => b.checked)).toEqual([true]);
+  });
+
+  it('still says the fight is gone when the new read does not find it', async () => {
+    const d = await setup({}, { encounterId: 'enc-gone' });
+    await d.check('Tamsin');
+    d.fake.addFails = [new ConnectError('gone', Code.NotFound)];
+    await d.press();
+    expect(d.footError()).toContain('Esse combate não existe mais');
+  });
 });
 
 describe('"Iniciar combate" keeps its group as it was', () => {
