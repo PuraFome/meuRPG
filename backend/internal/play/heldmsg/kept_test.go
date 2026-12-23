@@ -5,6 +5,10 @@ import (
 	"slices"
 	"testing"
 
+	"google.golang.org/protobuf/encoding/protowire"
+	"google.golang.org/protobuf/proto"
+
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/heldmsg"
 )
 
@@ -37,6 +41,10 @@ func TestARowWithNoRecordIsTheRequestAlone(t *testing.T) {
 		"a mark alone":         mark,
 		"a length too long":    "r\x00\x00\x00\x09" + mark,
 		"a record not of dice": "r{\x00\x00\x00\x01" + mark,
+		"a decimal too long":   "r0000000009" + mark,
+		"a negative length":    "r-000000001" + mark,
+		"a decimal not dice":   "r{0000000001" + mark,
+		"a record not wrapped": "r[]0000000002" + mark,
 	} {
 		body, dice := heldmsg.Split("scene_check", []byte(row))
 		if string(body) != row || dice != nil {
@@ -74,5 +82,46 @@ func TestMatchedGivesEachDieTheFaceKeptForItsGiver(t *testing.T) {
 		if !slices.Equal(faces, c.faces) || len(got) != len(faces) {
 			t.Errorf("%s: Matched() = %v, %v; want faces %v", c.name, got, faces, c.faces)
 		}
+	}
+}
+
+// The revision before this one reads the whole row as the request (docs/operations/runbook.md, rolling back): the record is a
+// field of a reserved number, which it reads past.
+func TestARowOfAKeptRollReadsAsItsRequest(t *testing.T) {
+	dice := []heldmsg.KeptDie{{EffectID: "e", CharacterID: "c", Key: "spell:guidance", Faces: 4, Sign: 1, Face: 3}}
+	for kind, req := range map[string]proto.Message{
+		"scene_check": &playv1.RollSceneCheckRequest{CampaignId: "c", ActionId: "a", IdempotencyKey: "k", Roll: &playv1.RollSceneCheckRequest_D20Face{D20Face: 7}},
+		"group_check": &playv1.RollGroupCheckRequest{CampaignId: "c", GroupCheckId: "g", IdempotencyKey: "k", ExtraDieFaces: []int32{3}},
+		"trap_search": &playv1.SearchForTrapsRequest{CampaignId: "c", IdempotencyKey: "k"},
+		"hint_try":    &playv1.TryPuzzleHintRequest{CampaignId: "c", IdempotencyKey: "k"},
+	} {
+		sent, err := proto.Marshal(req)
+		if err != nil {
+			t.Fatalf("%s: Marshal() error = %v", kind, err)
+		}
+		row := heldmsg.Join(kind, sent, dice)
+		got := req.ProtoReflect().New().Interface()
+		if err := proto.Unmarshal(row, got); err != nil {
+			t.Errorf("%s: Unmarshal() of the row error = %v", kind, err)
+			continue
+		}
+		got.ProtoReflect().SetUnknown(nil)
+		if !proto.Equal(got, req) {
+			t.Errorf("%s: the row reads as %v, want %v", kind, got, req)
+		}
+		if body, kept := heldmsg.Split(kind, row); !bytes.Equal(body, sent) || !slices.Equal(kept, dice) {
+			t.Errorf("%s: Split() = %x, %v; want the bytes sent and the dice", kind, body, kept)
+		}
+	}
+}
+
+// A caller may send a field of the record's number: it stays in the request, and the dice are the server's.
+func TestAReservedFieldACallerSentStaysInTheRequest(t *testing.T) {
+	forged := []byte(`[{"Face":4}]0000000012` + "\x00meurpg.kept-dice\x00")
+	sent := protowire.AppendBytes(protowire.AppendTag([]byte("request"), 19000, protowire.BytesType), forged)
+	dice := []heldmsg.KeptDie{{Face: 2}}
+	body, kept := heldmsg.Split("scene_check", heldmsg.Join("scene_check", sent, dice))
+	if !bytes.Equal(body, sent) || !slices.Equal(kept, dice) {
+		t.Errorf("Split() = %q, %v; want the bytes sent and the server's dice", body, kept)
 	}
 }
