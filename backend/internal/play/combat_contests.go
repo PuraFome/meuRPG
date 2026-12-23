@@ -1024,11 +1024,12 @@ type pushPlan struct {
 // there is on the grid, not on a wall or a column and not held by another creature. A player is told only what they know of the map and
 // see of the creatures (RN-10): a push that really is blocked by something they do not
 // see is offered and does not move the target. A rider is never pushed: its mount holds its square.
-func (s *Service) pushPlanOf(terrain, plan grid.Terrain, enc playdb.Encounter, cs []playdb.Combatant, shover, target playdb.Combatant, v combatViewer) pushPlan {
+// mounts is the combatants whose mounts count for the shover's controller: the direction is measured from that space.
+func (s *Service) pushPlanOf(terrain, plan grid.Terrain, enc playdb.Encounter, cs, mounts []playdb.Combatant, shover, target playdb.Combatant, v combatViewer) pushPlan {
 	if isTheatre(enc) || !placed(shover) || !placed(target) {
 		return pushPlan{}
 	}
-	dc, dr := grid.Gap(spaceOf(cs, shover), spaceOf(cs, target))
+	dc, dr := grid.Gap(spaceOf(mounts, shover), spaceOf(cs, target))
 	col, row := combat.PushStep(int(*target.GridCol)-dc, int(*target.GridRow)-dr, int(*target.GridCol), int(*target.GridRow))
 	to := grid.Square{Col: col, Row: row}
 	out := pushPlan{has: true, to: to}
@@ -1134,7 +1135,7 @@ func (s *Service) readShoveRun(ctx context.Context, c *combatTx, req shoveChoice
 	if err != nil {
 		return nil, err
 	}
-	push := s.pushPlanOf(terrain, planOn(v, terrain, known), c.enc, cs, shover, target, v)
+	push := s.pushPlanOf(terrain, planOn(v, terrain, known), c.enc, cs, c.controllerPool(cs, shover), shover, target, v)
 	return &shoveRun{req: req, c: c, row: row, shover: shover, target: target, push: push}, nil
 }
 

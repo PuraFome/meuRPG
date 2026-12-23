@@ -8414,10 +8414,12 @@ export type CastSpellRequest = Message<"meurpg.play.v1.CastSpellRequest"> & {
    * token. The server checks it before anything is spent: a
    * square of the grid (otherwise `invalid_argument`), within the spell's reach
    * (30 ft, 6 squares, by the grid's own distance; otherwise `failed_precondition`
-   * with TELEPORT_TOO_FAR), free of any creature and of walls and, for a player,
-   * seen by the caster (otherwise `failed_precondition` with DESTINATION_UNAVAILABLE,
-   * which never says whether a creature the player does not see is the reason, RN-10).
-   * The master is not held to sight and gets SQUARE_OCCUPIED or WALL_ON_SQUARE. The
+   * with TELEPORT_TOO_FAR). The caster's whole space from that square is on the map and
+   * free of any creature and of walls and, for a player, wholly seen by the caster
+   * (otherwise `failed_precondition` with DESTINATION_UNAVAILABLE, which never says
+   * whether a creature the player does not see is the reason, RN-10). The master is not
+   * held to sight and gets SQUARE_OCCUPIED or WALL_ON_SQUARE, or DESTINATION_UNAVAILABLE
+   * for a space past the edge. The
    * teleport provokes no opportunity attack and spends no movement; the undo puts the
    * caster back. It is `invalid_argument` for any other spell, and in a combat
    * without a map.
@@ -10994,7 +10996,7 @@ export type CombatLogEntry = Message<"meurpg.play.v1.CombatLogEntry"> & {
   returnedToReach: boolean;
 
   /**
-   * Only the master: the same, but that square was taken, so the mover stayed
+   * Only the master: the same, but the mover had no room there, so it stayed
    * where it was.
    *
    * @generated from field: bool return_blocked = 35;
@@ -16853,9 +16855,10 @@ export enum EncounterBlockedReason {
   TELEPORT_TOO_FAR = 106,
 
   /**
-   * CastSpell (a teleport with `destination`), for a player: the square cannot be used.
-   * It may be out of the caster's sight, a wall or taken by a creature; the answer
-   * never says which, so it cannot name a creature the player does not see (RN-10).
+   * CastSpell (a teleport with `destination`): the caster's space there cannot be used.
+   * For a player, part of it may be out of the caster's sight, past the edge, on a wall or
+   * taken by a creature; the answer never says which, so it cannot name a creature the
+   * player does not see (RN-10). The master gets it only for a space past the edge.
    *
    * @generated from enum value: ENCOUNTER_BLOCKED_REASON_DESTINATION_UNAVAILABLE = 107;
    */

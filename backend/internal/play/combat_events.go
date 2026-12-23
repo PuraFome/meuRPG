@@ -671,7 +671,7 @@ type actionEvent struct {
 	OfferID        string     `json:"offer_id,omitempty"`
 	Skipped        bool       `json:"skipped,omitempty"`
 	ReturnedFrom   *moveState `json:"returned_from,omitempty"`
-	// ReturnBlocked says the square to go back to was taken, so the mover stayed.
+	// ReturnBlocked says there was no room on the square to go back to, so the mover stayed.
 	ReturnBlocked bool `json:"return_blocked,omitempty"`
 	// ByHand says the master made the offer (OfferOpportunity, a combat without a
 	// grid): it has no square and its undo is a withdrawal. Withdrawn says the

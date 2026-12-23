@@ -69,9 +69,43 @@ func TestSpaceMovesAShoveGoesAlongTheGapWithTheWholeSpace(t *testing.T) {
 			v.unseen = map[string]bool{"o": true}
 		}
 		terrain := floorOf(12, 10, tc.walls...)
-		got := (&Service{}).pushPlanOf(terrain, terrain, enc, []playdb.Combatant{tc.shover, tc.target, tc.other}, tc.shover, tc.target, v)
+		cs := []playdb.Combatant{tc.shover, tc.target, tc.other}
+		got := (&Service{}).pushPlanOf(terrain, terrain, enc, cs, cs, tc.shover, tc.target, v)
 		if got.to != tc.to || got.why != tc.why || got.reallyBlocked != tc.reallyIsBlocked {
 			t.Errorf("%s: %+v, want to %v why %v really %v", tc.name, got, tc.to, tc.why, tc.reallyIsBlocked)
+		}
+	}
+}
+
+// A shove of a rider goes from the space its controller reads, whoever resolves it: a player's hidden mount counts as one square.
+func TestSpaceMovesAShoveFromAHiddenMountGoesFromTheRidersSquare(t *testing.T) {
+	t.Parallel()
+	enc, c, user := playdb.Encounter{GridColumns: 12, GridRows: 10}, &combatTx{}, "u"
+	cs, rider, _ := unseenMount() // the mount on (5, 5), 2 x 2
+	for _, tc := range []struct {
+		name      string
+		user      *string
+		col, row  int32
+		walls     []grid.Square
+		to        grid.Square
+		isBlocked bool
+	}{
+		{"a player, up and right", &user, 6, 4, nil, grid.Square{Col: 7, Row: 3}, false},
+		{"a player, down and left", &user, 4, 6, nil, grid.Square{Col: 3, Row: 7}, false},
+		{"a player, a wall behind the mount's line", &user, 6, 4, []grid.Square{{Col: 6, Row: 3}}, grid.Square{Col: 7, Row: 3}, false},
+		{"a player, a wall on their line", &user, 6, 4, []grid.Square{{Col: 7, Row: 3}}, grid.Square{Col: 7, Row: 3}, true},
+		{"the master's creature", nil, 6, 4, []grid.Square{{Col: 6, Row: 3}}, grid.Square{Col: 6, Row: 3}, true},
+	} {
+		shover := rider
+		shover.UserID = tc.user
+		target := spaceFighter("target", "medium", tc.col, tc.row)
+		all := []playdb.Combatant{cs[0], shover, target}
+		terrain := floorOf(12, 10, tc.walls...)
+		for _, v := range []combatViewer{{master: true}, {userID: user}} {
+			got := (&Service{}).pushPlanOf(terrain, terrain, enc, all, c.controllerPool(all, shover), shover, target, v)
+			if got.to != tc.to || got.reallyBlocked != tc.isBlocked {
+				t.Errorf("%s (read by the master %v): %+v, want to %v blocked %v", tc.name, v.master, got, tc.to, tc.isBlocked)
+			}
 		}
 	}
 }
@@ -105,6 +139,24 @@ func TestSpaceMovesTheWayBackNeedsTheWholeSpace(t *testing.T) {
 		free, err := (&Service{}).roomBack(t.Context(), c, cs, ogre, grid.Square{Col: tc.col, Row: tc.row})
 		if err != nil || free != tc.want {
 			t.Errorf("%s: roomBack = %v %v, want %v", tc.name, free, err, tc.want)
+		}
+	}
+}
+
+func TestSpaceMovesTheWayBackAsksABigCreatureAboutWalls(t *testing.T) {
+	t.Parallel()
+	mapID := "cave"
+	s := &Service{terrain: &caveTerrain{}}
+	c := &combatTx{enc: playdb.Encounter{MapID: &mapID, GridColumns: 24, GridRows: 16}}
+	for _, tc := range []struct {
+		size     string
+		col, row int
+		want     bool
+	}{{"large", 22, 9, false}, {"medium", 23, 9, true}} { // (23, 9) is a wall of the cave
+		who := spaceFighter("who", tc.size, 20, 7)
+		free, err := s.roomBack(t.Context(), c, []playdb.Combatant{who}, who, grid.Square{Col: tc.col, Row: tc.row})
+		if err != nil || free != tc.want {
+			t.Errorf("%s: roomBack = %v %v, want %v", tc.size, free, err, tc.want)
 		}
 	}
 }
