@@ -112,6 +112,9 @@ const (
 	// ModifierWeaponBonus adds Value to the attack and damage of one weapon (WeaponKey), whose damage counts as
 	// magical (Magic Weapon). Value and the weapon are worked out when the spell is cast.
 	ModifierWeaponBonus = "weapon_bonus"
+	// ModifierMinAC is a floor under the armor class (Barkskin): whatever adds to it, the
+	// final number is never under Value.
+	ModifierMinAC = "min_ac"
 )
 
 // The hits a ModifierWeaponHitDamage rides on.
@@ -368,7 +371,7 @@ var (
 		EffectDurationRounds, EffectDurationUntilStartOfTurnOf, EffectDurationUntilEndOfTurnOf,
 		EffectDurationConcentration, EffectDurationUntilDismissed, EffectDurationLongRest,
 	}
-	modifierKinds = []string{ModifierRollDie, ModifierACBonus, ModifierSpeedMultiplier, ModifierSaveAdvantage, ModifierExtraAction, ModifierNoMove, ModifierNoAction, ModifierNoReaction, ModifierCheckBonus, ModifierSpeedAdd, ModifierBaseAC, ModifierCheckAdvantage, ModifierConditionImmunity, ModifierTurnTempHP, ModifierAttackDisadvantage, ModifierRollBonus, ModifierTempHP, ModifierResistance, ModifierAttackAdvantage, ModifierSaveDisadvantage, ModifierCheckDisadvantage, ModifierAura, ModifierWeaponHitDamage, ModifierAttackedDisadvantage, ModifierDuplicates, ModifierWeaponBonus}
+	modifierKinds = []string{ModifierRollDie, ModifierACBonus, ModifierSpeedMultiplier, ModifierSaveAdvantage, ModifierExtraAction, ModifierNoMove, ModifierNoAction, ModifierNoReaction, ModifierCheckBonus, ModifierSpeedAdd, ModifierBaseAC, ModifierCheckAdvantage, ModifierConditionImmunity, ModifierTurnTempHP, ModifierAttackDisadvantage, ModifierRollBonus, ModifierTempHP, ModifierResistance, ModifierAttackAdvantage, ModifierSaveDisadvantage, ModifierCheckDisadvantage, ModifierAura, ModifierWeaponHitDamage, ModifierAttackedDisadvantage, ModifierDuplicates, ModifierWeaponBonus, ModifierMinAC}
 	saveAbilities = []string{"str", "dex", "con", "int", "wis", "cha"}
 	// extraActions are the standard actions an extra action may be: the keys of
 	// effects/standard_actions.json.
@@ -744,6 +747,7 @@ var modifierChecks = map[string]func(m EffectModifier) error{
 	ModifierRollDie:           checkRollDie,
 	ModifierCheckBonus:        checkCheckBonus,
 	ModifierBaseAC:            checkBaseAC,
+	ModifierMinAC:             checkMinAC,
 	ModifierSpeedAdd:          checkSpeedAdd,
 	ModifierACBonus:           checkACBonus,
 	ModifierSpeedMultiplier:   checkSpeedMultiplier,
@@ -901,6 +905,13 @@ func checkCheckBonus(m EffectModifier) error {
 func checkBaseAC(m EffectModifier) error {
 	if m.Value < 1 || m.Value > maxBaseAC {
 		return fmt.Errorf("base_ac needs an armor class from 1 to 60")
+	}
+	return nil
+}
+
+func checkMinAC(m EffectModifier) error {
+	if m.Value < 1 || m.Value > maxBaseAC {
+		return modifierField("value", "min_ac needs an armor class from 1 to 60")
 	}
 	return nil
 }

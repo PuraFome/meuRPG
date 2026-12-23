@@ -1955,7 +1955,9 @@ export type Combatant = Message<"meurpg.play.v1.Combatant"> & {
   concentrationSpell: string;
 
   /**
-   * The armor class from its sheet ("CA 15"). Only the master gets it: a
+   * The armor class from its sheet ("CA 15"). With `armor_class_bonus` it adds up to
+   * the armor class attacks meet, cover aside: under a floor (`armor_class_min`) it is
+   * raised by what the sum lacks. Only the master gets it: a
    * player never learns an armor class (RN-20). Unset for a player, and for
    * a character whose sheet is gone.
    *

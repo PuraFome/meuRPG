@@ -521,7 +521,7 @@ func (s *Service) spellAttack(ctx context.Context, c *combatTx, m authz.Membersh
 	}
 	choice := rolled.choice
 	hit.D20B, hit.Counted, hit.RollMode, hit.SuggestedMode, hit.ReasonID = clamp32(d20.otherFace(), 0, 20), clamp32(d20.Index, 0, 1), advantage.ModeKey(choice.Mode), advantage.ModeKey(choice.Suggested), choice.ReasonID
-	result, targetAC, err := s.resolveSpellAttack(ctx, c, m, sp, caster, target, cover, hit, modes, rolled, bonusFace)
+	result, acSum, err := s.resolveSpellAttack(ctx, c, m, sp, caster, target, cover, hit, modes, rolled, bonusFace)
 	if err != nil {
 		return err
 	}
@@ -536,7 +536,7 @@ func (s *Service) spellAttack(ctx context.Context, c *combatTx, m authz.Membersh
 			return nil
 		}
 	}
-	return s.openSpellAttackHit(ctx, c, sp, caster, target, hit, result, targetAC)
+	return s.openSpellAttackHit(ctx, c, sp, caster, target, hit, result, acSum)
 }
 
 // spellDuplicates is what a spell attack meets of the target's Mirror Image: what the held d20 was rolled with, else rolled now.
@@ -557,7 +557,8 @@ func (s *Service) resolveSpellAttack(ctx context.Context, c *combatTx, m authz.M
 	if err != nil {
 		return combat.AttackResult{}, 0, err
 	}
-	targetAC := sheet.ArmorClass + int(target.AcBonus) + int(target.EffectAcBonus) + cover.bonus()
+	acSum := sheet.ArmorClass + int(target.AcBonus) + int(target.EffectAcBonus) + cover.bonus()
+	targetAC := combat.FinalArmorClass(int(target.EffectAcMin), acSum)
 	// Bênção and Perdição (SRD 5.1): the d4 the app rolls for the caster's spell attack.
 	extra, extraTotal, err := s.rollEffectDice(rollInput{inApp: true}, effectDiceFor(modes.in.states, caster.ID, rules.RollAppliesAttack), nil)
 	if err != nil {
@@ -574,11 +575,11 @@ func (s *Service) resolveSpellAttack(ctx context.Context, c *combatTx, m authz.M
 	hit.TargetAC = clamp32(targetAC, 0, math.MaxInt32)
 	hit.D20, hit.Modifier, hit.Total, hit.Physical = clamp32(d20.Face(), 1, 20), conv.Int32(rolled.toHit+bonusFace), conv.Int32(result.Total), d20.Physical
 	hit.countedRoll = countedOf(d20)
-	return result, targetAC, nil
+	return result, acSum, nil
 }
 
 // openSpellAttackHit says the outcome of a spell attack and opens its pending damage on a hit.
-func (s *Service) openSpellAttackHit(ctx context.Context, c *combatTx, sp link.Spell, caster, target playdb.Combatant, hit *castHit, result combat.AttackResult, targetAC int) error {
+func (s *Service) openSpellAttackHit(ctx context.Context, c *combatTx, sp link.Spell, caster, target playdb.Combatant, hit *castHit, result combat.AttackResult, acSum int) error {
 	hit.Outcome = outcomeMiss
 	if !result.Hit {
 		return s.openSplash(ctx, c, sp, caster, target, hit)
@@ -592,7 +593,7 @@ func (s *Service) openSpellAttackHit(ctx context.Context, c *combatTx, sp link.S
 	}
 	// A spell attack deals its first damage type: no spell of the SRD that rolls an
 	// attack lists a second one.
-	p, err := s.openHit(ctx, c, caster, target, sp.Key, sp.Damages[0], result.Critical, 0, 0, result.Total, targetAC)
+	p, err := s.openHit(ctx, c, caster, target, sp.Key, sp.Damages[0], result.Critical, 0, 0, result.Total, acSum)
 	if err != nil {
 		return err
 	}

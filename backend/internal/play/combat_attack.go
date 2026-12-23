@@ -210,6 +210,7 @@ type attackFlow struct {
 	rolled    attackRolled
 	bonusFace int
 	targetAC  int
+	acSum     int // targetAC without the floor, for what adds to the armor class after the roll
 	acRead    bool
 	result    combat.AttackResult
 	// parried is the Parry the server used to turn the hit into a miss (autoParry).
@@ -964,7 +965,7 @@ func (f *attackFlow) openHitDamage(ctx context.Context) error {
 	savage := savageAttacksDice(f.attacker, f.attack, f.sheet, f.result.Critical)
 	p, err := f.s.openHit(ctx, f.c, f.attacker, f.target, f.attackKey,
 		link.Dice{Count: f.attack.DiceCount, Sides: f.attack.DiceSides, Bonus: bonus, DamageType: f.attack.DamageType}, f.result.Critical,
-		brutalCriticalDice(f.attacker, f.attack, f.sheet, f.result.Critical)+savage, savage, f.result.Total, f.targetAC)
+		brutalCriticalDice(f.attacker, f.attack, f.sheet, f.result.Critical)+savage, savage, f.result.Total, f.acSum)
 	if err != nil {
 		return err
 	}

@@ -601,7 +601,7 @@ func combatantToProto(c playdb.Combatant, v combatViewer, tieUnresolved bool, vi
 		if c.ReactionUsed { // which reaction and when: the owner's and the master's; a joint-turn partner reads reaction_used
 			out.ReactionKind, out.ReactionRound = reactionKindOf(c.ReactionKind), conv.OrZero(c.ReactionRound)
 		}
-		out.ArmorClassBonus = c.AcBonus + c.EffectAcBonus
+		out.ArmorClassBonus, out.ArmorClassMin = c.AcBonus+c.EffectAcBonus, c.EffectAcMin
 		out.ObjectInteractionUsed = c.ObjectInteractionUsed
 		out.DeathSaveDue = onTurn && deathSaveDue(c, vitals)
 	}
@@ -1106,7 +1106,10 @@ func masterFields(out *playv1.Combatant, c playdb.Combatant, tieUnresolved bool,
 	out.Hidden = c.Hidden
 	out.TieUnresolved = tieUnresolved
 	if armorClass > 0 {
-		out.ArmorClass = new(armorClass)
+		// The screens add armor_class_bonus to this number, so the floor is taken on the sum and the bonus
+		// given back: the two still add up to the armor class attacks meet.
+		bonus := int(out.ArmorClassBonus)
+		out.ArmorClass = new(clamp32(combat.FinalArmorClass(int(c.EffectAcMin), int(armorClass), bonus)-bonus, 0, math.MaxInt32))
 	}
 	out.HitPointsCurrent, out.HitPointsMax, out.HitPointsTemporary = c.HpCurrent, c.HpMax, c.HpTemp
 	out.HitPointsMaxBonus = c.HpMaxBonus

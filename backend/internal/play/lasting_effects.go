@@ -382,8 +382,9 @@ func (s *Service) refreshCombatants(ctx context.Context, c *combatTx, ids ...str
 type effectState struct {
 	conds, derived               []string
 	mods                         []rules.EffectModifier
-	ac, pct, addFt               int
+	ac, acMin, pct, addFt        int
 	noAction, noReaction, noMove bool
+	climb                        bool // a climbing speed from an effect: no effect gives one yet
 }
 
 // refreshOne works out again the combatant cs[i] and writes what changed.
@@ -401,7 +402,7 @@ func (s *Service) refreshOne(ctx context.Context, c *combatTx, cs []playdb.Comba
 		return nil
 	}
 	if err := c.q.SetCombatantEffectState(ctx, playdb.SetCombatantEffectStateParams{
-		ID: cb.ID, Conditions: st.conds, EffectConditions: st.derived, EffectAcBonus: int32(st.ac), EffectSpeedPct: int32(st.pct), EffectNoAction: st.noAction, EffectNoReaction: st.noReaction, EffectNoMove: st.noMove, EffectSpeedAddFt: int32(st.addFt), //nolint:gosec // small numbers
+		ID: cb.ID, Conditions: st.conds, EffectConditions: st.derived, EffectAcBonus: int32(st.ac), EffectSpeedPct: int32(st.pct), EffectNoAction: st.noAction, EffectNoReaction: st.noReaction, EffectNoMove: st.noMove, EffectSpeedAddFt: int32(st.addFt), EffectAcMin: int32(st.acMin), EffectClimb: st.climb, //nolint:gosec // small numbers
 	}); err != nil {
 		return fmt.Errorf("work out the effects' state: %w", err)
 	}
@@ -459,7 +460,7 @@ func effectStateOf(cb playdb.Combatant, level int, rows []playdb.CombatantState)
 	if combat.ExhaustionAt(level).SpeedHalved {
 		st.pct /= 2
 	}
-	st.ac = combat.ArmorClassBonus(st.mods)
+	st.ac, st.acMin = combat.ArmorClassBonus(st.mods), combat.MinArmorClass(st.mods)
 	st.addFt = combat.SpeedAddFt(st.mods)
 	st.noAction = slices.ContainsFunc(st.mods, func(m rules.EffectModifier) bool { return m.Kind == rules.ModifierNoAction })
 	st.noReaction = slices.ContainsFunc(st.mods, func(m rules.EffectModifier) bool { return m.Kind == rules.ModifierNoReaction })
@@ -494,7 +495,7 @@ func effectsOfCombatant(id string, rows []playdb.CombatantState) (derived []stri
 func (st effectState) sameAs(cb playdb.Combatant) bool {
 	return slices.Equal(st.conds, cb.Conditions) && slices.Equal(st.derived, cb.EffectConditions) && int(cb.EffectAcBonus) == st.ac &&
 		int(cb.EffectSpeedPct) == st.pct && cb.EffectNoAction == st.noAction && cb.EffectNoReaction == st.noReaction &&
-		cb.EffectNoMove == st.noMove && int(cb.EffectSpeedAddFt) == st.addFt
+		cb.EffectNoMove == st.noMove && int(cb.EffectSpeedAddFt) == st.addFt && int(cb.EffectAcMin) == st.acMin && cb.EffectClimb == st.climb
 }
 
 // refreshMageArmor keeps the base armor class the effects give (Mage Armor), which the combat's

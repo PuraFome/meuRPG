@@ -19,6 +19,12 @@ func own(w *world, p *person, m protoreflect.Message) bool {
 	return (fd != nil && m.Get(fd).Bool()) || ownsCreature(w, p, m)
 }
 
+// ownVitals is true for the vitals of the caller's own character.
+func ownVitals(w *world, p *person, m protoreflect.Message) bool {
+	fd := m.Descriptor().Fields().ByName("character_id")
+	return fd != nil && m.Get(fd).String() == w.ownCharacter(p).GetId() && (p == w.ana || p == w.caio || p == w.pending)
+}
+
 // ownsCreature is true for a creature combatant whose owner is the caller's character: its player plays it, so the
 // numbers of its turn are theirs.
 func ownsCreature(w *world, p *person, m protoreflect.Message) bool {
@@ -138,6 +144,8 @@ var masterOnly = []masterOnlyField{
 	{"meurpg.play.v1.Combatant", "hidden", "a hidden combatant is not sent to a player", nil},
 	{"meurpg.play.v1.Combatant", "tie_unresolved", "the master's bookkeeping", nil},
 	{"meurpg.play.v1.Combatant", "armor_class", "a player never learns an armor class", nil},
+	{"meurpg.play.v1.Combatant", "armor_class_min", "the floor under an armor class (Barkskin) is the master's and the bearer's player's (RN-20)", own},
+	{"meurpg.play.v1.CharacterVitals", "armor_class_min", "the floor under a character's armor class is the master's and the character's player's", ownVitals},
 	{"meurpg.play.v1.Combatant", "death_save_mode", "how a character's death save rolls is its player's and the master's, at any table rule (RN-10)", own},
 	{"meurpg.play.v1.Combatant", "death_save_sources", "as death_save_mode", own},
 	{"meurpg.play.v1.Combatant", "xp_value", "what an NPC gives is the master's", nil},

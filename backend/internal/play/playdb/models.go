@@ -240,6 +240,8 @@ type Combatant struct {
 	MountMoveUsed           bool
 	Airborne                bool
 	Hovers                  bool
+	EffectAcMin             int32
+	EffectClimb             bool
 }
 
 type CombatantState struct {

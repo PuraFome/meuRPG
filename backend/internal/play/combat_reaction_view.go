@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
@@ -478,7 +479,7 @@ func (wv *windowView) shieldPrompt(w playdb.ReactionWindow, reactor *playdb.Comb
 			p.Slots = k.slotsFor(spellShield)
 		}
 		if wv.v.master {
-			with := clamp32(int(t.AC)-int(reactor.AcBonus)+5, 0, math.MaxInt32)
+			with := clamp32(combat.FinalArmorClass(int(reactor.EffectAcMin), int(cmp.Or(t.ACSum, t.AC)), -int(reactor.AcBonus), combat.ShieldACBonus), 0, math.MaxInt32)
 			if out.Trigger != nil {
 				out.Trigger.ArmorClassWithShield = &with
 			}

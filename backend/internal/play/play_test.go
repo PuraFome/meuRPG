@@ -616,7 +616,7 @@ func (noVitals) SetExhaustion(context.Context, pgx.Tx, string, string, int32) (b
 	return nil, nil, errors.New("not in this test")
 }
 
-func (noVitals) SetArmorBase(context.Context, pgx.Tx, string, string, int32) (before, after *playv1.CharacterVitals, err error) {
+func (noVitals) SetEffectArmor(context.Context, pgx.Tx, string, string, int32, int32) (before, after *playv1.CharacterVitals, err error) {
 	return nil, nil, errors.New("not in this test")
 }
 

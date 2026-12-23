@@ -38,7 +38,8 @@ func (f *attackFlow) armorClass(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	f.targetAC, f.acRead = targetSheet.ArmorClass+int(f.target.AcBonus)+int(f.target.EffectAcBonus)+f.cp.real.bonus(), true
+	f.acSum, f.acRead = targetSheet.ArmorClass+int(f.target.AcBonus)+int(f.target.EffectAcBonus)+f.cp.real.bonus(), true
+	f.targetAC = combat.FinalArmorClass(int(f.target.EffectAcMin), f.acSum)
 	return f.targetAC, nil
 }
 
@@ -93,7 +94,7 @@ func (f *castFlow) strokeArmor(ctx context.Context) func(playdb.Combatant) (int,
 		if err != nil {
 			return 0, err
 		}
-		return sheet.ArmorClass + int(target.AcBonus) + int(target.EffectAcBonus) + cp.real.bonus(), nil
+		return combat.FinalArmorClass(int(target.EffectAcMin), sheet.ArmorClass, int(target.AcBonus), int(target.EffectAcBonus), cp.real.bonus()), nil
 	}
 }
 

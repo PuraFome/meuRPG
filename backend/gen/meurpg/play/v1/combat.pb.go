@@ -7056,7 +7056,9 @@ type Combatant struct {
 	// nothing (RN-10).
 	Conditions         []string `protobuf:"bytes,28,rep,name=conditions,proto3" json:"conditions,omitempty"`
 	ConcentrationSpell string   `protobuf:"bytes,29,opt,name=concentration_spell,json=concentrationSpell,proto3" json:"concentration_spell,omitempty"`
-	// The armor class from its sheet ("CA 15"). Only the master gets it: a
+	// The armor class from its sheet ("CA 15"). With `armor_class_bonus` it adds up to
+	// the armor class attacks meet, cover aside: under a floor (`armor_class_min`) it is
+	// raised by what the sum lacks. Only the master gets it: a
 	// player never learns an armor class (RN-20). Unset for a player, and for
 	// a character whose sheet is gone.
 	ArmorClass *int32 `protobuf:"varint,30,opt,name=armor_class,json=armorClass,proto3,oneof" json:"armor_class,omitempty"`

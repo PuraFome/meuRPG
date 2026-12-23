@@ -63,7 +63,7 @@ func (s *Service) ReviveInCombat(ctx context.Context, tx pgx.Tx, campaignID, cha
 	if err := q.DeleteCharacterEffectsOfCharacter(ctx, characterID); err != nil {
 		return "", fmt.Errorf("clear the old effects of the revived character: %w", err)
 	}
-	if _, _, err := s.vitals.SetArmorBase(ctx, tx, campaignID, characterID, 0); err != nil && connect.CodeOf(err) != connect.CodeNotFound {
+	if _, _, err := s.vitals.SetEffectArmor(ctx, tx, campaignID, characterID, 0, 0); err != nil && connect.CodeOf(err) != connect.CodeNotFound {
 		return "", err
 	}
 	session, enc, found, err := openCombatOf(ctx, q, campaignID)

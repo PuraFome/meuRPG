@@ -202,7 +202,7 @@ func (s *Service) trapTargetOf(ctx context.Context, tx pgx.Tx, campaignID string
 		if err != nil {
 			return err
 		}
-		out.armorClass = sheet.ArmorClass + int(c.AcBonus) + int(c.EffectAcBonus)
+		out.armorClass = combat.FinalArmorClass(int(c.EffectAcMin), sheet.ArmorClass, int(c.AcBonus), int(c.EffectAcBonus))
 	}
 	if ability != "" {
 		save, err := s.saveOf(ctx, tx, campaignID, c, ability)

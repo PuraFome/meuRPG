@@ -46,7 +46,7 @@ func (b *overlayBuilder) checkLastingEffect(c *entryErrors, key, path string, ts
 // auraRefusedKinds are the modifiers an aura cannot give: they are written on the combatant when the effect
 // lands (the armor class, the speed, the temporary hit points), so they would stay behind when it moves away. An
 // aura gives what a roll or a damage reads where the creature stands then.
-var auraRefusedKinds = []string{ModifierACBonus, ModifierSpeedAdd, ModifierSpeedMultiplier, ModifierTempHP}
+var auraRefusedKinds = []string{ModifierACBonus, ModifierSpeedAdd, ModifierSpeedMultiplier, ModifierTempHP, ModifierMinAC}
 
 // checkEffectAura checks the aura of a spell's effect: its radius and side, that the spell is one the caster
 // keeps on themself and that lasts, and that it gives only what is read at the roll.
@@ -145,7 +145,7 @@ func modifierFieldSuffix(err error) string {
 }
 
 // refusedForTableSpell are the kinds of modifier a table spell's effect does not offer.
-var refusedForTableSpell = []string{ModifierAura, ModifierBaseAC, ModifierExtraAction, ModifierNoMove, ModifierNoAction, ModifierNoReaction, ModifierConditionImmunity, ModifierTurnTempHP}
+var refusedForTableSpell = []string{ModifierAura, ModifierBaseAC, ModifierMinAC, ModifierExtraAction, ModifierNoMove, ModifierNoAction, ModifierNoReaction, ModifierConditionImmunity, ModifierTurnTempHP}
 
 // spellModifierRefusal refuses what a modifier may be in the SRD's file but makes no sense for a table
 // spell: the base armor class and the extra action need the engine's own working out, and the rest are

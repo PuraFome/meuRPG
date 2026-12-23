@@ -135,6 +135,13 @@
       "modifiers": [{"kind": "ac_bonus", "value": 2}],
       "tags_pt": ["CA +2"]
     },
+    "spell:barkskin": {
+      "applies": "all",
+      "visibility": "public",
+      "modifiers": [{"kind": "min_ac", "value": 16}],
+      "player_label_pt": "Pele de Árvore",
+      "tags_pt": ["CA mínima 16"]
+    },
     "spell:pass-without-trace": {
       "applies": "all",
       "visibility": "owner",

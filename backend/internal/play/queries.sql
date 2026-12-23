@@ -1898,9 +1898,9 @@ UPDATE combatant_states SET triggers_fired = triggers_fired + 1 WHERE id = $1;
 -- name: SetCombatantEffectState :exec
 -- What the effects leave on a combatant, worked out again (combat_effects.go): the
 -- conditions (the ones set by hand and the effects'), the ones that came from effects,
--- the armor class bonus, the speed in percent and the lethargy.
+-- the armor class bonus and floor, the speed in percent, the lethargy and the climbing.
 UPDATE combatants
-SET conditions = $2, effect_conditions = $3, effect_ac_bonus = $4, effect_speed_pct = $5, effect_no_action = $6, effect_no_move = $7, effect_speed_add_ft = $8, effect_no_reaction = $9
+SET conditions = $2, effect_conditions = $3, effect_ac_bonus = $4, effect_speed_pct = $5, effect_no_action = $6, effect_no_move = $7, effect_speed_add_ft = $8, effect_no_reaction = $9, effect_ac_min = $10, effect_climb = $11
 WHERE id = $1;
 
 -- name: SetCombatantExhaustion :exec
