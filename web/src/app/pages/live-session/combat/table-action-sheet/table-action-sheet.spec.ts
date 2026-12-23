@@ -14,6 +14,7 @@ import { fakeCombatClient } from '../../../../core/combat/combat-client-testing'
 import { CombatState } from '../../../../core/combat/combat-state';
 import { encounter } from '../../../../core/combat/combat-testing';
 import { TableActionSheet } from './table-action-sheet';
+import { nextTurn } from '../../../../../test-settle';
 
 /** An invented table feature: spends 1 to 3 points of a pool and heals 1d6 per point; `bare` has no result at all. */
 const option = (
@@ -137,6 +138,7 @@ describe('TableActionSheet: "Quantos?", who gets it, and the roll', () => {
   it('sends no target for self, and shows what came back', async () => {
     const { btn, click, takeAction, el, fixture } = open();
     click(btn(/no app/));
+    await nextTurn();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(takeAction.mock.calls[0][9]).toBe('');

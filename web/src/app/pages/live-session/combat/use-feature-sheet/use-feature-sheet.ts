@@ -31,6 +31,8 @@ import type { ResourceUsageVm } from '../../../../core/play/resource-usage.types
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
 import { ResourcePick } from '../resource-pick/resource-pick';
+import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
+import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 
 /** What the page hands the sheet of a feature taken with `UseFeature`. */
 export interface UseFeatureSheetData {
@@ -98,7 +100,7 @@ const ECONOMY_WORD: Readonly<Partial<Record<ActionEconomy, string>>> = {
         }
         @if (overrideText(); as why) {
           <p class="override" role="status">
-            <mat-icon aria-hidden="true">info</mat-icon>{{ why }}
+            <mat-icon aria-hidden="true">gavel</mat-icon>{{ why }}
           </p>
         }
         @if (choices().length > 0) {
@@ -174,7 +176,7 @@ const ECONOMY_WORD: Readonly<Partial<Record<ActionEconomy, string>>> = {
             [attr.aria-describedby]="missing() ? 'use-missing' : null"
             (click)="use()"
           >
-            {{ busy() ? 'Usando…' : overriding() ? 'Usar mesmo assim' : doLabel() }}
+            {{ busy() ? 'Usando…' : doLabel() }}
           </button>
         </div>
       </div>
@@ -201,7 +203,7 @@ export class UseFeatureSheet {
       return '';
     }
     const why = reasonText(this.data.option.reason, true).replace(/\.$/, '');
-    return `${why ? `${why}. ` : ''}O mestre pode usar mesmo assim.`;
+    return `${why ? `${why}. ` : ''}O app avisa antes de usar.`;
   });
   protected readonly asksTargets = asksTargets(this.data.option);
   protected readonly many = this.data.option.targetMax > 1;
@@ -244,6 +246,7 @@ export class UseFeatureSheet {
   protected readonly lockWhileBusy = effect(() => this.sheet.lock(this.busy()));
   protected readonly error = signal<{ readonly lead: string; readonly rest: string } | null>(null);
   private readonly key = new ActionKey();
+  private readonly warning = inject(MasterWarning);
 
   /** The name of a creature of the list, or of the user. */
   private labelOf(id: string): string | undefined {
@@ -287,7 +290,15 @@ export class UseFeatureSheet {
     this.busy.set(true);
     this.error.set(null);
     try {
-      const res = await this.api.features.useFeature(args, this.key.keyFor(args));
+      const res = await this.warning.send(
+        () => combatSubject(this.data.state.encounter(), this.data.combatantId, this.name()),
+        this.key.keyFor(args),
+        (confirmedRules, key) => this.api.features.useFeature({ ...args, confirmedRules }, key),
+      );
+      if (res === RULE_CANCELLED) {
+        this.busy.set(false);
+        return;
+      }
       this.key.renew();
       this.data.state.apply(res.encounter);
       this.busy.set(false);

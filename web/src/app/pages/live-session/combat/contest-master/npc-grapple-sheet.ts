@@ -33,11 +33,13 @@ import {
 } from '../../../../core/combat/contest-master';
 import type { ContestState } from '../../../../core/combat/contest-state';
 import { isPlayer } from '../../../../core/combat/combat-view';
-import { skillLine, whoIs } from '../../../../core/combat/contest-view';
+import { sizeWord, skillLine, whoIs } from '../../../../core/combat/contest-view';
 import { ActionKey } from '../../../../core/connect/idempotency';
 import { CheckRollForm } from '../check-roll-form/check-roll-form';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet, openSheet } from '../../../../shared/sheet/sheet-host';
+import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
+import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 
 /** What the page hands the sheet of an NPC's grapple or shove. */
 export interface NpcGrappleData {
@@ -215,6 +217,7 @@ export class NpcGrappleSheet {
   private readonly sheet = injectSheet<NpcGrappleData, NpcGrappleResult>();
   protected readonly data = this.sheet.data;
   protected readonly inSheet = this.sheet.inSheet;
+  private readonly warning = inject(MasterWarning);
   private readonly keys = new ActionKey();
   private readonly frame = viewChild(SheetFrame);
 
@@ -309,7 +312,20 @@ export class NpcGrappleSheet {
     this.busy.set(true);
     this.error.set('');
     try {
-      const res = await this.api.start(request, this.keys.keyFor(request));
+      const res = await this.warning.send(
+        () =>
+          combatSubject(
+            this.data.state.encounter(),
+            request.initiatorId,
+            request.purpose === ContestPurpose.SHOVE ? 'Empurrar' : 'Agarrar',
+            { size: (id) => sizeWord(this.combatants().find((c) => c.id === id)?.size ?? 0) },
+          ),
+        this.keys.keyFor(request),
+        (confirmedRules, key) => this.api.start({ ...request, confirmedRules }, key),
+      );
+      if (res === RULE_CANCELLED) {
+        return;
+      }
       this.data.state.apply(res.encounter);
       if (!res.contest) {
         // A creature's roll waits for nobody, so this is not expected; the combat above is what stands.

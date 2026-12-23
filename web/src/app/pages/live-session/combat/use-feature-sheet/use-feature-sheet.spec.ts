@@ -22,6 +22,7 @@ import { CombatClient } from '../../../../core/combat/combat-client';
 import { CombatState } from '../../../../core/combat/combat-state';
 import { encounter } from '../../../../core/combat/combat-testing';
 import { UseFeatureSheet, type UseFeatureSheetData } from './use-feature-sheet';
+import { nextTurn } from '../../../../../test-settle';
 
 const flat = (n: Element | null | undefined) =>
   n?.textContent?.replace(/\s+/g, ' ').replace(/ /g, ' ').trim() ?? '';
@@ -88,6 +89,7 @@ describe('UseFeatureSheet (#743)', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const settle = async () => {
+      await nextTurn();
       await fixture.whenStable();
       fixture.detectChanges();
     };
@@ -388,14 +390,14 @@ describe('UseFeatureSheet (#743)', () => {
         { namePt: 'Entidade simbiótica', economy: ActionEconomy.ACTION },
       );
 
-    it('says why it is spent and asks "Usar mesmo assim"', () => {
+    it('says why it is spent and keeps "Usar": the app warns first', () => {
       const { el, button } = render({ master: true, userLabel: 'Sálvia', option: spent() });
-      expect(flat(el.querySelector('.override')).replace(/^info ?/, '')).toBe(
-        'Reação já usada. O mestre pode usar mesmo assim.',
+      expect(flat(el.querySelector('.override')).replace(/^gavel ?/, '')).toBe(
+        'Reação já usada. O app avisa antes de usar.',
       );
       expect(el.querySelector('.override')?.getAttribute('role')).toBe('status');
-      expect(flat(button('Usar mesmo assim'))).toBe('Usar mesmo assim');
-      expect(button('Usar mesmo assim').getAttribute('aria-disabled')).toBeNull();
+      expect(flat(button('Usar'))).toBe('Usar');
+      expect(button('Usar').getAttribute('aria-disabled')).toBeNull();
     });
 
     it('calls UseFeature as any use: the server lets the master through', async () => {
@@ -405,7 +407,7 @@ describe('UseFeatureSheet (#743)', () => {
         tempHp: 0,
       });
       const { button, click, settle } = render({ master: true, option: spent() });
-      click(button('Usar mesmo assim'));
+      click(button('Usar'));
       await settle();
       expect(useFeature).toHaveBeenCalledWith(
         {

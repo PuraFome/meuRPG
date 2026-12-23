@@ -23,6 +23,7 @@ import { castNotice, creaturesText } from '../../../core/creatures/summon-labels
 import type { SummonSheetResult } from '../../../shared/summon-sheet/summon-sheet';
 import type { ChoiceRow } from './choice-cards';
 import type { CastConfirmData } from './confirm-sheet';
+import type { RuleSubject } from '../../../core/combat/rule-warning';
 
 /** The NPCs the master can cast as ("Quem conjura"). */
 export function casterRowsOf(
@@ -218,5 +219,21 @@ export function endsConfirmText(spellName: string, ends: string): CastConfirmDat
     body: `Conjurar ${spellName} encerra a concentração em ${ends}, e os efeitos dela terminam.`,
     confirm: `Encerrar ${ends} e conjurar`,
     cancel: 'Cancelar',
+  };
+}
+
+/** Who and what the master's warning is about, outside a combat; a character's cast is in their player's log too. */
+export function castOutSubject(
+  data: { readonly master: boolean; readonly npcCasters?: readonly unknown[] },
+  casterName: string,
+  spell: CastingSpell | null,
+  chosen: readonly string[],
+  targets: readonly CastingTarget[],
+): RuleSubject {
+  return {
+    subtitle: `${casterName} · ${spell?.spell?.namePt ?? ''}`,
+    actingFor: data.master && !data.npcCasters ? casterName : undefined,
+    picked: chosen.length,
+    target: (id) => ({ name: targets.find((t) => t.characterId === id)?.name }),
   };
 }

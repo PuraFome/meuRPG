@@ -249,6 +249,8 @@ export interface ReactionAnswer {
   readonly die?: { readonly inApp: true } | { readonly typed: number };
   /** A maneuver reduction: the option of the prompt the player uses. */
   readonly maneuverKey?: string;
+  /** The rules the master confirmed after a warning. */
+  readonly confirmedRules?: readonly MasterRule[];
 }
 
 /** The answer to a Legendary Resistance window: the creatures whose failed save becomes a success (none: leave them as rolled). */

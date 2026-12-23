@@ -279,6 +279,7 @@ export class CombatAttackCalls {
     key: string,
   ): Promise<AnswerResult> {
     const res = await this.base.client.answerReaction({
+      ...confirmedBody(answer.confirmedRules),
       campaignId,
       encounterId,
       windowId,
