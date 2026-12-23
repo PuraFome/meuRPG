@@ -6541,6 +6541,10 @@ enum CombatLogKind {
   // A pass was refused by the master or given up by the giver. The master and the giver's owner read it, and nobody else. `favor`
   // has the text.
   COMBAT_LOG_KIND_FAVOR_PASS_ANSWERED = 118;
+  // 120 and 121 are kept for another branch.
+  // A player's character came into a combat that was running ("Brisa entrou no combate"): the actor alone. Everybody reads it,
+  // the table screen too, since a player's character is never hidden.
+  COMBAT_LOG_KIND_COMBATANT_JOINED = 122;
 }
 
 // CombatLogFavor is a line about the Inspiration (FAVOR_PASSED, FAVOR_REFUNDED and FAVOR_PASS_ANSWERED): the sentence is built for the
