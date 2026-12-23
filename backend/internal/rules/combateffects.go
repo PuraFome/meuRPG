@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -117,6 +118,8 @@ const (
 	// ModifierMinAC is a floor under the armor class (Barkskin): whatever adds to it, the
 	// final number is never under Value.
 	ModifierMinAC = "min_ac"
+	// ModifierClimbAsWalk gives a climbing speed equal to the walking speed (Spider Climb). It takes no other field.
+	ModifierClimbAsWalk = "climb_as_walk"
 )
 
 // The hits a ModifierWeaponHitDamage rides on.
@@ -375,7 +378,7 @@ var (
 		EffectDurationRounds, EffectDurationUntilStartOfTurnOf, EffectDurationUntilEndOfTurnOf,
 		EffectDurationConcentration, EffectDurationUntilDismissed, EffectDurationLongRest,
 	}
-	modifierKinds = []string{ModifierRollDie, ModifierACBonus, ModifierSpeedMultiplier, ModifierSaveAdvantage, ModifierExtraAction, ModifierNoMove, ModifierNoAction, ModifierNoReaction, ModifierCheckBonus, ModifierSpeedAdd, ModifierBaseAC, ModifierCheckAdvantage, ModifierConditionImmunity, ModifierTurnTempHP, ModifierAttackDisadvantage, ModifierRollBonus, ModifierTempHP, ModifierResistance, ModifierAttackAdvantage, ModifierSaveDisadvantage, ModifierCheckDisadvantage, ModifierAura, ModifierWeaponHitDamage, ModifierAttackedDisadvantage, ModifierDuplicates, ModifierWeaponBonus, ModifierMinAC}
+	modifierKinds = []string{ModifierRollDie, ModifierACBonus, ModifierSpeedMultiplier, ModifierSaveAdvantage, ModifierExtraAction, ModifierNoMove, ModifierNoAction, ModifierNoReaction, ModifierCheckBonus, ModifierSpeedAdd, ModifierBaseAC, ModifierCheckAdvantage, ModifierConditionImmunity, ModifierTurnTempHP, ModifierAttackDisadvantage, ModifierRollBonus, ModifierTempHP, ModifierResistance, ModifierAttackAdvantage, ModifierSaveDisadvantage, ModifierCheckDisadvantage, ModifierAura, ModifierWeaponHitDamage, ModifierAttackedDisadvantage, ModifierDuplicates, ModifierWeaponBonus, ModifierMinAC, ModifierClimbAsWalk}
 	saveAbilities = []string{"str", "dex", "con", "int", "wis", "cha"}
 	// extraActions are the standard actions an extra action may be: the keys of
 	// effects/standard_actions.json.
@@ -769,6 +772,7 @@ var modifierChecks = map[string]func(m EffectModifier) error{
 	ModifierWeaponHitDamage:   checkWeaponHitDamage,
 
 	ModifierAttackedDisadvantage: checkWard,
+	ModifierClimbAsWalk:          checkClimbAsWalk,
 }
 
 // checkModifier checks one modifier's fields against its kind.
@@ -805,6 +809,13 @@ const (
 )
 
 // checkWard checks the creature types of a ward, and that only a ward names conditions.
+func checkClimbAsWalk(m EffectModifier) error {
+	if !reflect.DeepEqual(m, EffectModifier{Kind: m.Kind}) {
+		return modifierField("kind", "climb_as_walk takes no other field")
+	}
+	return nil
+}
+
 func checkWard(m EffectModifier) error {
 	if len(m.Conditions) > 0 && len(m.CreatureTypes) == 0 {
 		return modifierField("conditions", "conditions go with creature_types")

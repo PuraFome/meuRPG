@@ -165,6 +165,13 @@
       "modifiers": [{"kind": "check_bonus", "skill": "skill:stealth", "value": 10}],
       "tags_pt": ["+10 em Furtividade (Destreza)"]
     },
+    "spell:spider-climb": {
+      "applies": "all",
+      "visibility": "owner",
+      "modifiers": [{"kind": "climb_as_walk"}],
+      "tags_pt": ["Escalada igual ao deslocamento"],
+      "changes_pt": ["Pode andar por paredes e tetos, com as mãos livres. O mestre diz onde há parede ou teto."]
+    },
     "spell:longstrider": {
       "applies": "all",
       "visibility": "owner",

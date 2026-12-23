@@ -29,6 +29,7 @@ var ModifierKindProto = map[string]playv1.EffectModifierKind{
 	rules.ModifierDuplicates:           playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_DUPLICATES,
 	rules.ModifierWeaponBonus:          playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_WEAPON_BONUS,
 	rules.ModifierMinAC:                playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_MIN_AC,
+	rules.ModifierClimbAsWalk:          playv1.EffectModifierKind_EFFECT_MODIFIER_KIND_CLIMB_AS_WALK,
 }
 
 // Modifier is one modifier of an effect as a card shows it.

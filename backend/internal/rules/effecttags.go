@@ -30,6 +30,7 @@ var (
 		ModifierNoMove: "Sem deslocamento", ModifierNoAction: "Sem ações", ModifierNoReaction: "Sem reações",
 		ModifierAttackAdvantage: "Vantagem em ataques", ModifierAttackDisadvantage: "Desvantagem em ataques",
 		ModifierExtraAction: "Ação extra", ModifierAttackedDisadvantage: "Ataques contra com desvantagem",
+		ModifierClimbAsWalk: "Escalada igual ao deslocamento",
 	}
 )
 

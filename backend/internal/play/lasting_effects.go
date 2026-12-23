@@ -385,7 +385,7 @@ type effectState struct {
 	mods                         []rules.EffectModifier
 	ac, acMin, pct, addFt        int
 	noAction, noReaction, noMove bool
-	climb                        bool // a climbing speed from an effect: no effect gives one yet
+	climb                        bool // a climbing speed equal to the walking one (Spider Climb)
 }
 
 // refreshOne works out again the combatant cs[i] and writes what changed.
@@ -465,6 +465,7 @@ func effectStateOf(cb playdb.Combatant, level int, rows []playdb.CombatantState)
 	st.addFt = combat.SpeedAddFt(st.mods)
 	st.noAction = slices.ContainsFunc(st.mods, func(m rules.EffectModifier) bool { return m.Kind == rules.ModifierNoAction })
 	st.noReaction = slices.ContainsFunc(st.mods, func(m rules.EffectModifier) bool { return m.Kind == rules.ModifierNoReaction })
+	st.climb = slices.ContainsFunc(st.mods, func(m rules.EffectModifier) bool { return m.Kind == rules.ModifierClimbAsWalk })
 	// Speed 0 (exhaustion 5, the lethargy) is no movement; a percentage of 0 is never stored.
 	st.noMove = ex0(level) || slices.ContainsFunc(st.mods, func(m rules.EffectModifier) bool { return m.Kind == rules.ModifierNoMove })
 	if st.derived == nil {
