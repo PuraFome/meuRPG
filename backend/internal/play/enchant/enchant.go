@@ -32,6 +32,18 @@ func Bonuses(mods []rules.EffectModifier) map[string]int {
 	return out
 }
 
+// OtherWeapon says a and b are the modifiers of one spell cast on different weapons: the two castings stand
+// side by side instead of one replacing the other.
+func OtherWeapon(a, b []rules.EffectModifier) bool {
+	x, y := Bonuses(a), Bonuses(b)
+	for key := range x {
+		if _, same := y[key]; same {
+			return false
+		}
+	}
+	return len(x) > 0 && len(y) > 0
+}
+
 // Apply is the attack lines with the bonuses: the weapon attacks and damages with them, its damage is
 // magical and no other spell may take it. The lines given are left as they are.
 func Apply(attacks []link.Attack, bonus map[string]int) []link.Attack {

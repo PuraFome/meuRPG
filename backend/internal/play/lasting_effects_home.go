@@ -13,6 +13,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
+	"github.com/PuraFome/meuRPG/backend/internal/play/enchant"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -111,9 +112,8 @@ func (s *Service) putCharacterEffect(ctx context.Context, c *combatTx, plan cast
 	if err != nil {
 		return playdb.CharacterEffect{}, fmt.Errorf("encode the modifiers: %w", err)
 	}
-	// The same spell on the same target does not stack (SRD 5.1, Combining Magical Effects).
-	if _, err := c.q.DeleteCharacterEffectsOfSpell(ctx, playdb.DeleteCharacterEffectsOfSpellParams{CharacterID: characterID, SourceKey: plan.spell, GroupID: plan.row.ID}); err != nil {
-		return playdb.CharacterEffect{}, fmt.Errorf("replace the same spell: %w", err)
+	if err := s.dropCharacterSpell(ctx, c, characterID, plan, mods); err != nil {
+		return playdb.CharacterEffect{}, err
 	}
 	p := playdb.InsertCharacterEffectParams{
 		CampaignID: c.session.CampaignID, CharacterID: characterID, SourceCharacterID: &caster, GroupID: plan.row.ID, SourceKey: plan.spell,
@@ -128,6 +128,23 @@ func (s *Service) putCharacterEffect(ctx context.Context, c *combatTx, plan cast
 		return playdb.CharacterEffect{}, fmt.Errorf("put the effect on the character: %w", err)
 	}
 	return row, nil
+}
+
+// dropCharacterSpell is dropSameSpell outside a combat (SRD 5.1, Combining Magical Effects).
+func (s *Service) dropCharacterSpell(ctx context.Context, c *combatTx, characterID string, plan castPlan, mods []rules.EffectModifier) error {
+	rows, err := c.q.ListCharacterEffects(ctx, []string{characterID})
+	if err != nil {
+		return fmt.Errorf("list the effects: %w", err)
+	}
+	for _, o := range rows {
+		if o.SourceKey != plan.spell || o.GroupID == plan.row.ID || enchant.OtherWeapon(mods, modifiersOf(o.Modifiers)) {
+			continue
+		}
+		if err := c.q.DeleteCharacterEffect(ctx, o.ID); err != nil {
+			return fmt.Errorf("replace the same spell: %w", err)
+		}
+	}
+	return nil
 }
 
 // endCharacterEffectsOfCast takes away the effects a cast left on characters out of a combat

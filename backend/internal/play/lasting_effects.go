@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/enchant"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -242,7 +243,7 @@ func (s *Service) addEffects(ctx context.Context, c *combatTx, cs []playdb.Comba
 	var rows []playdb.CombatantState
 	for _, target := range spec.targets {
 		if spec.sourceKind == "spell" {
-			if err := s.dropSameSpell(ctx, c, cs, target.ID, spec.key, spec.group); err != nil {
+			if err := s.dropSameSpell(ctx, c, cs, target.ID, spec.key, spec.group, mods); err != nil {
 				return nil, err
 			}
 		}
@@ -337,14 +338,14 @@ func setSavesAndTrigger(p *playdb.InsertLastingEffectParams, def *rules.EffectDe
 
 // dropSameSpell ends, on a target, the effect of the same spell another casting left
 // (SRD 5.1, "Combining Magical Effects": the effects of the same spell cast several times
-// do not combine).
-func (s *Service) dropSameSpell(ctx context.Context, c *combatTx, cs []playdb.Combatant, target, key, group string) error {
+// do not combine). A spell on a weapon replaces only the casting on the same weapon: the target is the weapon.
+func (s *Service) dropSameSpell(ctx context.Context, c *combatTx, cs []playdb.Combatant, target, key, group string, mods []rules.EffectModifier) error {
 	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
 	if err != nil {
 		return fmt.Errorf("list the effects: %w", err)
 	}
 	old := slices.DeleteFunc(rows, func(st playdb.CombatantState) bool {
-		return st.CombatantID != target || conv.OrZero(st.SourceKey) != key || conv.OrZero(st.GroupID) == group
+		return st.CombatantID != target || conv.OrZero(st.SourceKey) != key || conv.OrZero(st.GroupID) == group || enchant.OtherWeapon(mods, effectModifiers(st))
 	})
 	return s.endEffectRows(ctx, c, cs, old, endReplaced)
 }

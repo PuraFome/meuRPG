@@ -46,6 +46,28 @@ func Modifier(m rules.EffectModifier) *playv1.EffectModifier {
 	return out
 }
 
+// Card is a modifier of an effect's card, with the details of a weapon_hit_damage: what the caster's own card
+// reads. The mark a marked_target leaves on its target carries no modifier, so no other player is ever given
+// these numbers.
+func Card(m rules.EffectModifier, names func(string) string) *playv1.EffectModifier {
+	out := Modifier(m)
+	if m.Kind != rules.ModifierWeaponHitDamage {
+		return out
+	}
+	out.Hit = &playv1.WeaponHitDamage{
+		Trigger: m.Trigger, Die: within(m.Die, 0, 100), Dice: within(m.Dice, 0, 100), PerSlotDice: within(m.PerSlotDice, 0, 100),
+		MaxDice: within(m.MaxDice, 0, 100), DamageTypeKey: m.DamageType, Save: m.Save, ConditionKeys: m.OnFailConditions,
+		ConditionDuration: m.ConditionDuration,
+	}
+	if m.DamageType != "" {
+		out.Hit.DamageTypePt = names(m.DamageType)
+	}
+	for _, k := range m.OnFailConditions {
+		out.Hit.ConditionNamesPt = append(out.Hit.ConditionNamesPt, names(k))
+	}
+	return out
+}
+
 // within is v held between low and high.
 func within(v, low, high int) int32 {
 	return conv.Int32(min(max(v, low), high))

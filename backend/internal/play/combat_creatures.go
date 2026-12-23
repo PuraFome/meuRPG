@@ -50,6 +50,15 @@ func sheetKey(c playdb.Combatant) string {
 // sheetOf reads the sheet a combat works a combatant from: its character's, or
 // a creature's stat block with what its spell lets it attack with.
 func (s *Service) sheetOf(ctx context.Context, tx pgx.Tx, campaignID string, c playdb.Combatant) (link.Sheet, error) {
+	sheet, err := s.bareSheetOf(ctx, tx, campaignID, c)
+	if err != nil || isCreature(c) {
+		return sheet, err
+	}
+	return s.enchanted(ctx, tx, c, sheet)
+}
+
+// bareSheetOf is sheetOf without the spells on the weapons: it reads no state of the combat.
+func (s *Service) bareSheetOf(ctx context.Context, tx pgx.Tx, campaignID string, c playdb.Combatant) (link.Sheet, error) {
 	if !isCreature(c) {
 		sheet, err := s.roster.CombatSheet(ctx, tx, campaignID, c.CharacterID)
 		// Mage Armor, cast outside the combat, gives the better of the two armor classes
@@ -57,10 +66,7 @@ func (s *Service) sheetOf(ctx context.Context, tx pgx.Tx, campaignID string, c p
 		if err == nil && c.MageArmorAc != nil && int(*c.MageArmorAc) > sheet.ArmorClass {
 			sheet.ArmorClass = int(*c.MageArmorAc)
 		}
-		if err != nil {
-			return sheet, err
-		}
-		return s.enchanted(ctx, tx, c, sheet)
+		return sheet, err
 	}
 	sheet, ok, err := s.roster.CreatureSheet(ctx, tx, campaignID, conv.OrZero(c.CreatureID), conv.OrZero(c.MonsterKey), conv.OrZero(c.SummonAttack))
 	if err != nil {
