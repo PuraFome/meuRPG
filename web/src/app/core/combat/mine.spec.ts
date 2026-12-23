@@ -1,4 +1,5 @@
 import { CombatantKind } from '../../../gen/meurpg/play/v1/combat_pb';
+import { DisabledReasonCode } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { combatant, encounter } from './combat-testing';
 import { CHARACTER_TAB, actingTab, membersToEnd, mineTabs, tabWord, validTab } from './mine';
 
@@ -109,5 +110,60 @@ describe('following the turn and ending a part', () => {
       turnGroupIds: ['w1', 'w2'],
     });
     expect(membersToEnd(one, tab).map((m) => m.id)).toEqual(['w2']);
+  });
+});
+
+describe('a creature its owner commands (#874)', () => {
+  const brasa = combatant({
+    id: 'b',
+    label: 'Brasa',
+    kind: CombatantKind.PLAYER,
+    characterId: 'char-b',
+    mine: true,
+    controlledByMe: true,
+    initiative: 12,
+  });
+  const canhao = (over = {}) =>
+    combatant({
+      id: 'c',
+      label: 'Canhão',
+      kind: CombatantKind.CREATURE,
+      ownerCharacterId: 'char-b',
+      controlledByMe: true,
+      actsOnOwnerBonus: true,
+      ...over,
+    });
+  const at = (over = {}, current = 'b') =>
+    encounter({
+      combatants: [brasa, canhao(over), goblin],
+      currentCombatantId: current,
+      turnGroupIds: [current],
+    });
+
+  it('has its word, no number, never "Sua vez", and the page stays on the character', () => {
+    const tabs = mineTabs(at());
+    expect(tabs.map((t) => tabWord(t))).toEqual(['Sua vez · 12', 'Com o seu bônus']);
+    expect(tabs[1].command?.accent).toBe(true);
+    expect(tabs[1].state).not.toBe('turn');
+    expect(actingTab(tabs)).toBe(CHARACTER_TAB);
+    expect(tabWord(mineTabs(at({ commandBlock: DisabledReasonCode.NOT_YOUR_TURN }, 'g'))[1])).toBe(
+      'Espera a sua vez',
+    );
+  });
+
+  it('is never ended by "Encerrar", even while the server says it is in the turn', () => {
+    const e = encounter({
+      combatants: [brasa, canhao()],
+      currentCombatantId: 'b',
+      turnGroupIds: ['b', 'c'],
+    });
+    const tab = mineTabs(e).find((t) => t.id === 'c')!;
+    expect(membersToEnd(e, tab)).toEqual([]);
+  });
+
+  it('leaves the tabs at 0 hit points, so the page goes back to the character', () => {
+    const tabs = mineTabs(at({ defeated: true }));
+    expect(tabs.map((t) => t.id)).toEqual([CHARACTER_TAB]);
+    expect(validTab(tabs, 'c')).toBe(CHARACTER_TAB);
   });
 });
