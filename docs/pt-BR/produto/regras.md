@@ -913,7 +913,8 @@ Os membros leem o conteúdo da campanha, menos as criaturas; só o mestre escrev
 - **Espaços de magia.** Uma característica da mesa pode transformar usos do seu recurso num espaço de magia livre de um nível, até o próximo descanso longo; gastar um espaço de magia do nível que o jogador escolhe para curar mais dados a cada nível; ou, depois de um descanso curto, recuperar espaços gastos até um nível e um nível combinado, uma vez por uso do seu recurso (o formato da Recuperação Arcana). Cada gasto passa pelos números do personagem como qualquer outro, aparece no registro do combate com o nível do espaço, e o desfazer do mestre o devolve; a recuperação, como a Recuperação Arcana, não se desfaz, o mestre ajusta os espaços à mão.
 - **O antecedente "Outro"** segue a regra do SRD 5.1 "Customizing a Background".
 - **Criaturas.**
-  Uma criatura da mesa é uma criatura do SRD com outros pontos de vida (1 a 9.999), classe de armadura (1 a 40), um bônus de dano em cada um dos seus ataques (-10 a 30), até 10 traços só de texto e até 8 ataques próprios.
+  Uma criatura da mesa é uma criatura do SRD com outros pontos de vida (1 a 9.999), classe de armadura (1 a 40), um bônus de dano em cada um dos seus ataques (-10 a 30), até 10 traços e até 8 ataques próprios.
+  Um traço é um nome e um texto, e o app não lê o texto. Ele só tem efeito pelo nome: "Angelic Weapons", "Hellish Weapons", "Devil's Sight" (numa base com visão no escuro), "Echolocation" e "Blind Senses" (numa base com visão às cegas), escritos exatamente assim, e "Pack Tactics", "Magic Resistance", "Sunlight Sensitivity", "Sunlight Weakness" e "Evasion", sem distinguir maiúsculas nem pontuação. Qualquer outro traço é só texto, um "Legendary Resistance" acrescentado também.
   Ela pode somar resistências, imunidades e vulnerabilidades às da sua base, até 12 entradas.
   Só uma resistência ou uma imunidade a dano contundente, perfurante ou cortante pode ter qualificador.
   O qualificador é não mágico, ou não mágico exceto prateado, ou não mágico exceto adamantino.
@@ -1237,9 +1238,9 @@ Uma reação que exige ver pergunta aos olhos e aos sentidos do próprio reator,
 Para o personagem de um jogador, o jogador também precisa ver a criatura.
 Uma reação só exige ver quando a regra dela exige.
 Esquiva Sobrenatural, Repreensão Infernal, Contramágica, Palavras de Interrupção, Proteção, o Aparar de um monstro, uma característica com reação e o ataque de oportunidade exigem.
-Escudo Arcano, Defletir Projéteis, Queda Suave e Queda Lenta não.
+Escudo Arcano, Defletir Projéteis, Queda Suave, Queda Lenta e a manobra da mesa que reduz o dano de um acerto corpo a corpo não.
 A Queda Suave pede só a distância: o personagem de um jogador é perguntado sobre um companheiro do grupo que cai a até 18 m, com luz ou sem, cego ou não.
-Uma criatura do mestre que o jogador não vê (escondida, ou em uma casa da névoa que o jogador não vê) não abre janela e não é citada em nenhuma (RN-10).
+A queda de uma criatura do mestre que o jogador não vê (escondida, ou em uma casa da névoa que o jogador não vê) não abre janela de Queda Suave, e a criatura não é citada em nenhuma (RN-10).
 Uma oferta de ataque de oportunidade que espera continua quando o reator está cego e ainda percebe quem se move.
 O jogador da reação de um NPC lê "Esperando o mestre".
 O mestre responde por todo NPC, e pode responder por um jogador (o aviso diz isso).

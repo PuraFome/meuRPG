@@ -832,9 +832,10 @@ const (
 	// StartEncounter: a THEATRE combat takes no map point (it needs no map).
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_THEATRE_HAS_NO_MAP EncounterBlockedReason = 63
 	// OfferOpportunity: the opportunity attack cannot be offered now: the reactor
-	// cannot make it (defeated, down, surprised, incapacitated, blinded, no melee attack) or is
-	// on the mover's side, the mover is defeated, hidden or took the Disengage
-	// action, or the same offer already waits. (The reactor's reaction being used is
+	// cannot make it (defeated, down, surprised, incapacitated, no melee attack), does not
+	// sense the mover (an invisible mover, or a blinded reactor, say, with no sense that
+	// reaches it) or is on the mover's side, the mover is defeated, hidden or took the
+	// Disengage action, or the same offer already waits. (The reactor's reaction being used is
 	// REACTION_USED.)
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NO_OPPORTUNITY EncounterBlockedReason = 64
 	// TakeAction: a feature that can be used once per turn (Action Surge) was
@@ -7190,7 +7191,9 @@ type Combatant struct {
 	// Your Turn"): the next change of gear costs the action. The owner's and the master's; never another player's.
 	ObjectInteractionUsed bool `protobuf:"varint,113,opt,name=object_interaction_used,json=objectInteractionUsed,proto3" json:"object_interaction_used,omitempty"`
 	// The other speeds in feet, 0 for none (a table's speed.swim, speed.climb and speed.burrow modifiers, a creature's
-	// stat block, a Wild Shape form). The grid does not spend them yet. Same audience as `speed_fly_ft`.
+	// stat block, a Wild Shape form). The grid spends the swim speed in water and the climb speed on a climbable
+	// surface (`speed_dft`), unless the combatant flies; it does not spend the burrow speed. Same audience as
+	// `speed_fly_ft`.
 	SpeedSwimFt   int32 `protobuf:"varint,114,opt,name=speed_swim_ft,json=speedSwimFt,proto3" json:"speed_swim_ft,omitempty"`
 	SpeedClimbFt  int32 `protobuf:"varint,115,opt,name=speed_climb_ft,json=speedClimbFt,proto3" json:"speed_climb_ft,omitempty"`
 	SpeedBurrowFt int32 `protobuf:"varint,116,opt,name=speed_burrow_ft,json=speedBurrowFt,proto3" json:"speed_burrow_ft,omitempty"`
@@ -27509,7 +27512,8 @@ func (x *FallingCreature) GetDistanceFt() int32 {
 
 type FeatherFallPrompt struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Only the creatures that fall and the reactor sees.
+	// The creatures that fall that the reactor's player reads, the reactor included; the master reads all. The
+	// reactor's senses are not asked, and the list is not cut at 60 ft: AnswerReaction refuses one beyond it.
 	Falling       []*FallingCreature `protobuf:"bytes,1,rep,name=falling,proto3" json:"falling,omitempty"`
 	MaxTargets    int32              `protobuf:"varint,2,opt,name=max_targets,json=maxTargets,proto3" json:"max_targets,omitempty"`
 	FallFt        int32              `protobuf:"varint,3,opt,name=fall_ft,json=fallFt,proto3" json:"fall_ft,omitempty"`

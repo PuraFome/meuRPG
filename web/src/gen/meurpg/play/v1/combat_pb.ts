@@ -2413,7 +2413,9 @@ export type Combatant = Message<"meurpg.play.v1.Combatant"> & {
 
   /**
    * The other speeds in feet, 0 for none (a table's speed.swim, speed.climb and speed.burrow modifiers, a creature's
-   * stat block, a Wild Shape form). The grid does not spend them yet. Same audience as `speed_fly_ft`.
+   * stat block, a Wild Shape form). The grid spends the swim speed in water and the climb speed on a climbable
+   * surface (`speed_dft`), unless the combatant flies; it does not spend the burrow speed. Same audience as
+   * `speed_fly_ft`.
    *
    * @generated from field: int32 speed_swim_ft = 114;
    */
@@ -13926,7 +13928,8 @@ export const FallingCreatureSchema: GenMessage<FallingCreature> = /*@__PURE__*/
  */
 export type FeatherFallPrompt = Message<"meurpg.play.v1.FeatherFallPrompt"> & {
   /**
-   * Only the creatures that fall and the reactor sees.
+   * The creatures that fall that the reactor's player reads, the reactor included; the master reads all. The
+   * reactor's senses are not asked, and the list is not cut at 60 ft: AnswerReaction refuses one beyond it.
    *
    * @generated from field: repeated meurpg.play.v1.FallingCreature falling = 1;
    */
@@ -16461,9 +16464,10 @@ export enum EncounterBlockedReason {
 
   /**
    * OfferOpportunity: the opportunity attack cannot be offered now: the reactor
-   * cannot make it (defeated, down, surprised, incapacitated, blinded, no melee attack) or is
-   * on the mover's side, the mover is defeated, hidden or took the Disengage
-   * action, or the same offer already waits. (The reactor's reaction being used is
+   * cannot make it (defeated, down, surprised, incapacitated, no melee attack), does not
+   * sense the mover (an invisible mover, or a blinded reactor, say, with no sense that
+   * reaches it) or is on the mover's side, the mover is defeated, hidden or took the
+   * Disengage action, or the same offer already waits. (The reactor's reaction being used is
    * REACTION_USED.)
    *
    * @generated from enum value: ENCOUNTER_BLOCKED_REASON_NO_OPPORTUNITY = 64;
@@ -19899,9 +19903,12 @@ export const CombatService: GenService<{
    * square holding another creature (once per square). A wall, a three-quarters
    * cover square or a squeeze between two of them blocks the line; an enemy
    * blocks it too, unless the two are two sizes apart; nobody ends in another
-   * creature's square (only Tiny with Tiny). A creature with a fly speed moves as
-   * a flier: difficult terrain costs it nothing. Swimming and climbing are not
-   * modelled. The master moves anyone anywhere for free, except an NPC he drags on its own turn:
+   * creature's square (only Tiny with Tiny). A creature whose fly speed is at least
+   * its walking speed moves as a flier: difficult terrain, water and climbing cost it
+   * nothing. For any other, each foot over water or a climbable surface costs 1 extra
+   * foot unless it has the swim or the climb speed, which the move then spends
+   * (Combatant.speed_dft). The burrow speed is not spent.
+   * The master moves anyone anywhere for free, except an NPC he drags on its own turn:
    * that is a plain walk like a player's (it pays its way, spends the NPC's movement and stops for
    * walls, creatures and squares marked "Não dá para passar"), and one past the movement left is
    * refused (TOO_FAR) unless `forced`. Out of its turn, and for a player's character, it stays free.
@@ -20050,8 +20057,10 @@ export const CombatService: GenService<{
    * left the reach of another, the reactor, which the master chooses. In THEATRE
    * mode the server never finds out by itself that anyone left a reach; in GRID
    * mode it finds the ones a move makes, and the master adds the ones it cannot
-   * see (a push, a forced move, a ruling). The offer looks at no square and no
-   * reach: the master decides. The fog still decides who reads it: the reactor's
+   * see (a push, a forced move, a ruling). The offer looks at no reach, light,
+   * wall or fog: the master says who left whose reach. The reactor must still sense
+   * the mover with its own senses, their ranges counting on a map.
+   * The fog still decides who reads it: the reactor's
    * player must see the mover, or reads nothing and the master withdraws or
    * skips the offer (RN-10). It makes the same offer a move makes in GRID
    * mode (OpportunityOffer, with no square):
@@ -20074,10 +20083,12 @@ export const CombatService: GenService<{
    *   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED) or not ACTIVE
    *     (NOT_ACTIVE); the mover is not on turn (NOT_YOUR_TURN); the reactor used
    *     its reaction (REACTION_USED); the reactor cannot make the attack now
-   *     (surprised, down, incapacitated), or is on the mover's side, or has no
-   *     melee attack, or the mover is defeated, hidden or took the Disengage
-   *     action, or the same offer already waits (NO_OPPORTUNITY), also when a
-   *     move made it.
+   *     (defeated, surprised, down, incapacitated), or is on the mover's side, or has
+   *     no melee attack, or does not sense the mover (an invisible mover, or a
+   *     blinded reactor, say, with no sense that reaches it), or the mover is
+   *     defeated, hidden or took the Disengage action, or the same offer already
+   *     waits (NO_OPPORTUNITY), also when a move made it; the reactor is a creature
+   *     that may not attack (CREATURE_CANNOT_ATTACK).
    *
    * @generated from rpc meurpg.play.v1.CombatService.OfferOpportunity
    */

@@ -913,7 +913,8 @@ Members read the campaign's content, except creatures (below); only the master w
 - **Spell slots.** A table feature can turn uses of its resource into a free spell slot of a level, until the next long rest; spend a spell slot of a level the player picks to heal more dice for each level; or, after a short rest, take expended slots back up to a level and a combined level, once per use of its resource (the shape of Arcane Recovery). Each spend goes through the character's numbers like any other, shows in the combat log with the slot's level, and the master's undo gives it back; the recovery, like Arcane Recovery, is not undone, the master adjusts the slots by hand.
 - **The background "Outro"** follows the SRD 5.1 rule "Customizing a Background".
 - **Creatures.**
-  A table creature is an SRD creature with other hit points (1 to 9,999), armor class (1 to 40), a damage bonus on each of its attacks (-10 to 30), up to 10 traits that are text only and up to 8 attacks of its own.
+  A table creature is an SRD creature with other hit points (1 to 9,999), armor class (1 to 40), a damage bonus on each of its attacks (-10 to 30), up to 10 traits and up to 8 attacks of its own.
+  A trait is a name and a text, and the app does not read the text. It takes effect only by its name: "Angelic Weapons", "Hellish Weapons", "Devil's Sight" (for a base with darkvision), "Echolocation" and "Blind Senses" (for a base with blindsight), written exactly so, and "Pack Tactics", "Magic Resistance", "Sunlight Sensitivity", "Sunlight Weakness" and "Evasion", ignoring case and punctuation. Any other trait is text only, an added "Legendary Resistance" too.
   It can add resistances, immunities and vulnerabilities to its base's, up to 12 entries.
   Only a resistance or an immunity to bludgeoning, piercing or slashing can take a qualifier.
   The qualifier is nonmagical, or nonmagical unless silvered, or nonmagical unless adamantine.
@@ -1237,9 +1238,9 @@ A reaction that asks for sight asks the reactor's own eyes and senses, from its 
 For a player's character, its player must also see the creature.
 A reaction asks for sight only when its rule does.
 Uncanny Dodge, Hellish Rebuke, Counterspell, Cutting Words, Protection, a monster's Parry, a reaction feature and the opportunity attack ask for it.
-Shield, Deflect Missiles, Feather Fall and Slow Fall do not.
+Shield, Deflect Missiles, Feather Fall, Slow Fall and a table maneuver that reduces the damage of a melee hit do not.
 Feather Fall asks only for the distance: a player's character is asked about a companion of the party that falls within 60 ft, in the light or not, blinded or not.
-A creature of the master's that the player does not see (hidden, or on a square of the fog the player does not see) opens no window and is not named in one (RN-10).
+The fall of a creature of the master's that the player does not see (hidden, or on a square of the fog the player does not see) opens no Feather Fall window, and the creature is not named in one (RN-10).
 An opportunity offer that waits stays when its reactor is blinded and still senses the mover.
 The player of an NPC's reaction reads "Esperando o mestre".
 The master answers for every NPC, and may answer for a player (the prompt says so).

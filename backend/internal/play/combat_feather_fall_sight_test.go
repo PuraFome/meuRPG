@@ -110,37 +110,46 @@ func (r *trapRig) hideFrom(t *testing.T, e *playv1.Encounter, label string) {
 func TestFeatherFallNeverNamesACreatureThePlayerDoesNotSee(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name   string
-		hidden bool
+		name        string
+		hidden, lit bool
 	}{
-		{name: "a hidden creature", hidden: true},
+		{name: "a hidden creature in the dark", hidden: true},
+		{name: "a hidden creature in the light", hidden: true, lit: true},
 		{name: "a creature on a square the player does not see"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			runFallOfTheUnseen(t, tc.hidden)
+			runFallOfTheUnseen(t, tc.hidden, tc.lit)
 		})
 		t.Run(tc.name+" beside a companion", func(t *testing.T) {
 			t.Parallel()
-			runFallBesideTheUnseen(t, tc.hidden)
+			runFallBesideTheUnseen(t, tc.hidden, tc.lit)
 		})
 	}
 }
 
-// unseenGoblin is darkTraps with a goblin 30 feet from the wizard, hidden or only in the dark.
-func unseenGoblin(t *testing.T, hidden bool) (*trapRig, *playv1.Encounter, *mapsv1.MapPoint) {
+// unseenGoblin is darkTraps with a goblin 30 feet from the wizard: hidden, in the dark, or both. With lit, a light
+// shows the goblin's square to the wizard's player, so only the hidden mark keeps the goblin from them.
+func unseenGoblin(t *testing.T, hidden, lit bool) (*trapRig, *playv1.Encounter, *mapsv1.MapPoint) {
 	t.Helper()
 	r, e, pt := darkTraps(t)
 	r.mustMoveTo(t, "Goblin 1", 10, 8)
 	if hidden {
 		r.hideFrom(t, e, "Goblin 1")
 	}
+	if lit {
+		f := &fogCave{cave: r.cave, msvc: r.msvc, server: r.server}
+		f.light(t, 10, 8, 5, 0)
+		if !f.seesSquare(t, f.ana, 10, 8) {
+			t.Fatal("the wizard's player does not see the lit square of the goblin")
+		}
+	}
 	return r, e, pt
 }
 
-func runFallOfTheUnseen(t *testing.T, hidden bool) {
+func runFallOfTheUnseen(t *testing.T, hidden, lit bool) {
 	t.Helper()
-	r, _, pt := unseenGoblin(t, hidden)
+	r, _, pt := unseenGoblin(t, hidden, lit)
 	r.h.roller.queue(4)
 	if _, err := r.fireByHand(t, pt, r.id(t, "Goblin 1")); err != nil {
 		t.Fatalf("FireTrap(the goblin) error = %v", err)
@@ -150,9 +159,9 @@ func runFallOfTheUnseen(t *testing.T, hidden bool) {
 	}
 }
 
-func runFallBesideTheUnseen(t *testing.T, hidden bool) {
+func runFallBesideTheUnseen(t *testing.T, hidden, lit bool) {
 	t.Helper()
-	r, e, pt := unseenGoblin(t, hidden)
+	r, e, pt := unseenGoblin(t, hidden, lit)
 	r.mustMoveTo(t, "Toren", 10, 7) // 30 feet from the wizard, off the pit
 	r.h.roller.queue(4, 4)
 	if _, err := r.fireByHand(t, pt, r.id(t, "Toren"), r.id(t, "Goblin 1")); err != nil {
