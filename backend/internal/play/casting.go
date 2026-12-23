@@ -64,22 +64,7 @@ const (
 )
 
 // castTarget is what a cast did to one target. It is stored with the cast.
-type castTarget struct {
-	ID     string `json:"id"`
-	Effect string `json:"effect,omitempty"`
-	// Amount is the hit points regained (after Disciple of Life), gained as temporary
-	// hit points, or added to the maximum; Before and After are the hit points around it.
-	Amount int32 `json:"amount,omitempty"`
-	Before int32 `json:"before,omitempty"`
-	After  int32 `json:"after,omitempty"`
-	// Extra is what Disciple of Life added to the healing of this target.
-	Extra int32 `json:"extra,omitempty"`
-	// AC is the armor class Mage Armor gave.
-	AC int32 `json:"ac,omitempty"`
-	// Blessed marks the caster's own regained hit points of Blessed Healer, which are
-	// not a target the caster picked.
-	Blessed bool `json:"blessed,omitempty"`
-}
+type castTarget = castrow.Target
 
 // castEvent is the payload of the session events the casts write.
 type castEvent struct {
@@ -455,6 +440,9 @@ func (s *Service) planOutside(ctx context.Context, c *combatTx, m authz.Membersh
 	if plan.ability, err = s.abilityChoiceOf(ctx, c, in.spell, msg.GetAbilityKey()); err != nil {
 		return castPlan{}, err
 	}
+	if plan.mend, err = s.mendPicked(ctx, c, g.caster.ID, in.creature); err != nil {
+		return castPlan{}, err
+	}
 	return plan, s.checkOutsideCast(ctx, c, m, plan)
 }
 
@@ -532,6 +520,9 @@ func (s *Service) startLongCast(ctx context.Context, c *combatTx, plan castPlan,
 	for _, t := range g.targets {
 		chosen = append(chosen, castTarget{ID: t.ID})
 	}
+	if plan.mend != nil {
+		chosen = append(chosen, castrow.Chosen(*plan.mend))
+	}
 	body, err := json.Marshal(chosen)
 	if err != nil {
 		return castOutcome{}, fmt.Errorf("encode the cast's targets: %w", err)
@@ -582,7 +573,7 @@ type castOutcome struct {
 func (o castOutcome) event() castEvent {
 	return castEvent{
 		CastID: o.row.ID, Caster: o.row.CasterID, Key: o.row.SpellKey, Secret: o.row.Secret, Ritual: o.row.Ritual,
-		Slot: slotOfRow(o.row), Minutes: o.row.CastingMinutes, Targets: o.targets, Ended: o.ended, Created: o.created,
+		Slot: slotOfRow(o.row), Minutes: o.row.CastingMinutes, Targets: castrow.Nameless(o.targets), Ended: o.ended, Created: o.created,
 		Dismissed: o.dismissed, Reason: o.reason,
 	}
 }
@@ -628,6 +619,7 @@ func (s *Service) mayCastNow(ctx context.Context, c *combatTx, caster link.Chara
 
 // castPlan is a cast once checked: who, what, with which slot.
 type castPlan struct {
+	mend   *link.Creature // the creature Mending mends, nil for none
 	g      castGuard
 	osp    link.OutsideSpell
 	spell  string
@@ -814,9 +806,12 @@ func (s *Service) checkCastTargets(_ context.Context, c *combatTx, m authz.Membe
 // dice of a spell that rolls them (RN-18), the summoning choice of a summoning spell
 // and no armor on a Mage Armor target.
 func (s *Service) checkCastInput(ctx context.Context, c *combatTx, m authz.Membership, plan castPlan) error {
+	if plan.mend != nil {
+		return s.mustRollPool(ctx, c.tx, m, plan.in, plan.rolled)
+	}
 	switch plan.osp.Effect {
 	case link.EffectHeal, link.EffectTempHP:
-		if rollsDice(plan.osp) {
+		if castrow.RollsDice(plan.osp) {
 			if err := s.mustRollPool(ctx, c.tx, m, plan.in, plan.rolled); err != nil {
 				return err
 			}
@@ -846,19 +841,6 @@ func (s *Service) checkNoArmor(ctx context.Context, c *combatTx, m authz.Members
 	return nil
 }
 
-// rollsDice says the spell rolls dice the caster must provide: a healing spell with
-// dice (Supreme Healing uses the highest number instead of rolling) and a spell that
-// gives temporary hit points.
-func rollsDice(osp link.OutsideSpell) bool {
-	switch osp.Effect {
-	case link.EffectHeal:
-		return osp.Spell.Heal != nil && osp.Spell.Heal.Count > 0 && !osp.Healing.Supreme
-	case link.EffectTempHP:
-		return osp.Spell.HP != nil && osp.Spell.HP.Pool.Count > 0
-	}
-	return false
-}
-
 // effectTargets are the characters the server applies the spell's effect to: the
 // player characters among the targets (an NPC keeps no hit points or armor class
 // outside a combat), and the caster for a spell that reaches only the caster.
@@ -880,6 +862,7 @@ type castRequest struct {
 	// grantedBy is the source of the granted_spell effect that casts the spell ("" for a spell
 	// of the character's classes).
 	grantedBy string
+	creature  string // the caster's creature Mending is aimed at
 }
 
 // readCastRequest checks the shape of a request: the ids, the spell, the targets (no more than
@@ -901,6 +884,9 @@ func readCastRequest(msg *playv1.CastSpellOutsideCombatRequest) (castRequest, er
 	case reach.NotFound:
 		return in, errCharacterNotFound()
 	default:
+		return in, badCast(why)
+	}
+	if in.creature, why = castrow.ReadCreature(in.spell, msg.GetTargetCreatureIds(), len(in.targetIDs)); why != "" {
 		return in, badCast(why)
 	}
 	var inApp *bool

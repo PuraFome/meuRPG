@@ -4,10 +4,13 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"time"
 	"uuid"
+
+	"connectrpc.com/connect"
 
 	"github.com/PuraFome/meuRPG/backend/internal/play/summoned"
 
@@ -106,6 +109,9 @@ func (s *Service) applyCastEffect(ctx context.Context, c *combatTx, m authz.Memb
 	if err != nil {
 		return rolled, err
 	}
+	if plan.mend != nil {
+		return s.mend(ctx, c, plan, out)
+	}
 	switch plan.osp.Effect {
 	case link.EffectHeal:
 		rolled, out.targets, err = s.healTargets(ctx, c, plan, out)
@@ -126,6 +132,40 @@ func (s *Service) applyCastEffect(ctx context.Context, c *combatTx, m authz.Memb
 	return rolled, err
 }
 
+// mendable is the caster's creature of that ID that Mending mends, nil for none.
+func (s *Service) mendable(ctx context.Context, c *combatTx, casterID, id string) (*link.Creature, error) {
+	if id == "" {
+		return nil, nil
+	}
+	living, err := s.roster.CharacterCreatures(ctx, c.tx, c.session.CampaignID, []string{casterID})
+	return castrow.Mendable(living, id), err
+}
+
+// mendPicked is the creature a cast asks to mend: one that cannot be mended is not found, whatever the reason.
+func (s *Service) mendPicked(ctx context.Context, c *combatTx, casterID, id string) (*link.Creature, error) {
+	cr, err := s.mendable(ctx, c, casterID, id)
+	switch {
+	case err == nil && id != "" && cr == nil:
+		err = connect.NewError(connect.CodeNotFound, errors.New("creature not found"))
+	case err == nil && cr != nil && castrow.Full(*cr):
+		err = connect.NewError(connect.CodeFailedPrecondition, errors.New("the creature has all its hit points"))
+	}
+	return cr, err
+}
+
+// mend rolls the entry's mending dice, with no modifier, and writes the creature's hit points under the session's lock.
+func (s *Service) mend(ctx context.Context, c *combatTx, plan castPlan, out *castOutcome) (castRolled, error) {
+	d := castrow.Dice(*plan.mend)
+	r, err := s.poolRoll(d, plan.in)
+	if err != nil {
+		return castRolled{}, err
+	}
+	t := castrow.Mended(*plan.mend, r.Total)
+	out.targets = []castTarget{t}
+	err = s.roster.WriteBackCreatures(ctx, c.tx, c.session.CampaignID, []link.CreatureState{{ID: t.Creature, HP: int(t.After)}}, c.now)
+	return castRolled{count: clamp32(d.Count, 0, 100), sides: clamp32(d.Sides, 0, 100), faces: faces32(r.Faces), total: clamp32(r.Total, 0, math.MaxInt32), physical: r.Physical}, err
+}
+
 // finishCastRow closes the cast's row: it stays active when it lasts, and is over at once when not.
 func (s *Service) finishCastRow(ctx context.Context, c *combatTx, plan castPlan, rolled castRolled, lasts bool, out *castOutcome) error {
 	now := c.now
@@ -133,7 +173,7 @@ func (s *Service) finishCastRow(ctx context.Context, c *combatTx, plan castPlan,
 	if !lasts {
 		status, reason, endedAt = castEnded, new(endInstant), &now
 	}
-	targets, err := json.Marshal(nonNilTargets(out.targets))
+	targets, err := json.Marshal(castrow.NonNil(out.targets))
 	if err != nil {
 		return fmt.Errorf("encode the cast's targets: %w", err)
 	}
@@ -154,13 +194,6 @@ func (s *Service) finishCastRow(ctx context.Context, c *combatTx, plan castPlan,
 	out.row = row
 	c.castsTold(row)
 	return nil
-}
-
-func nonNilTargets(t []castTarget) []castTarget {
-	if t == nil {
-		return []castTarget{}
-	}
-	return t
 }
 
 // castOnTheDying is what a healing or stabilizing spell cast outside a combat does about the death saves: the dead are
@@ -342,7 +375,7 @@ func (s *Service) blessedHealer(ctx context.Context, c *combatTx, plan castPlan,
 		return nil, err
 	}
 	out.vitals = append(out.vitals, v)
-	if i := indexOfTarget(targets, plan.g.caster.ID); i >= 0 {
+	if i := castrow.IndexOf(targets, plan.g.caster.ID); i >= 0 {
 		targets[i].Amount += hit.Amount
 		if hit.After != nil {
 			targets[i].After = hit.After.HP
@@ -354,15 +387,6 @@ func (s *Service) blessedHealer(ctx context.Context, c *combatTx, plan castPlan,
 		ct.Before, ct.After = hit.Before.HP, hit.After.HP
 	}
 	return append(targets, ct), nil
-}
-
-func indexOfTarget(targets []castTarget, id string) int {
-	for i, t := range targets {
-		if t.ID == id {
-			return i
-		}
-	}
-	return -1
 }
 
 // tempHPTargets gives the temporary hit points of False Life: the dice plus the fixed

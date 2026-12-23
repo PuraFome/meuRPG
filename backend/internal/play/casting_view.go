@@ -35,6 +35,8 @@ type castLens struct {
 	// hidden are the NPCs on the stage the master hid from the players: a player reads no cast of
 	// theirs, and no cast names them (RN-10).
 	hidden map[string]bool
+	// dice are the mending dice of the creatures of the casters who cast on one.
+	dice map[string]link.Dice
 	// rules are the rules the master went past in each cast, by cast id.
 	rules map[string][]playv1.MasterRule
 	// outside says the reader is out of a scene open to only some players now: it rules the casts that keep no audience (outsideOf).
@@ -44,10 +46,13 @@ type castLens struct {
 // lensFor reads the characters and the spell names the rows name.
 func (s *Service) lensFor(ctx context.Context, m authz.Membership, rows []playdb.SpellCast) (castLens, error) {
 	l := castLens{master: m.Role == authz.RoleMaster, userID: m.UserID, chars: map[string]link.Character{}}
-	var ids []string
+	var ids, menders []string // menders cast on a creature of theirs
 	for _, r := range rows {
 		ids = append(ids, r.CasterID)
-		for _, t := range castTargetsOf(r) {
+		if castrow.CreatureOf(castTargetsOf(r)) != "" {
+			menders = append(menders, r.CasterID)
+		}
+		for _, t := range castrow.OfCharacters(castTargetsOf(r)) {
 			ids = append(ids, t.ID)
 		}
 	}
@@ -73,6 +78,11 @@ func (s *Service) lensFor(ctx context.Context, m authz.Membership, rows []playdb
 		return l, err
 	}
 	l.name = names
+	living, err := s.roster.CharacterCreatures(ctx, nil, m.CampaignID, menders)
+	if err != nil {
+		return l, err
+	}
+	l.dice = castrow.DiceOf(living)
 	// Only the casts whose rules the viewer reads are asked for.
 	l.rules, err = s.rulesOfCasts(ctx, viewerOf(m), slices.DeleteFunc(slices.Clone(rows), func(r playdb.SpellCast) bool { return !l.readsRulesOf(r.CasterID) }))
 	return l, err
@@ -143,7 +153,7 @@ func (l castLens) sees(r playdb.SpellCast) bool {
 
 // hasNPC says an NPC cast it or is a target of it.
 func (l castLens) hasNPC(r playdb.SpellCast) bool {
-	return !l.chars[r.CasterID].Player || slices.ContainsFunc(castTargetsOf(r), func(t castTarget) bool { return !l.chars[t.ID].Player })
+	return !l.chars[r.CasterID].Player || slices.ContainsFunc(castrow.OfCharacters(castTargetsOf(r)), func(t castTarget) bool { return !l.chars[t.ID].Player })
 }
 
 // leftOut says a target is not named to a player: an NPC the master has hidden since, or any NPC to a reader out of the
@@ -190,7 +200,7 @@ func (l castLens) view(r playdb.SpellCast) *playv1.OutsideCast {
 		out.CreatureIds = r.CreatureIds
 	}
 	out.RulesPassed = l.rules[r.ID] // read only for the casts the viewer reads the rules of
-	for _, t := range castTargetsOf(r) {
+	for _, t := range castrow.OfCharacters(castTargetsOf(r)) {
 		if !l.master && l.leftOut(r, t.ID) {
 			continue
 		}
@@ -202,22 +212,13 @@ func (l castLens) view(r playdb.SpellCast) *playv1.OutsideCast {
 		}
 		out.Targets = append(out.Targets, ot)
 	}
+	castrow.ViewCreature(out, castTargetsOf(r), l.readsRulesOf(r.CasterID), l.dice)
 	return out
 }
 
-// filterVitals keeps the vitals the caller may read: the master reads every one, a
-// player their own character's.
+// filterVitals keeps the vitals the caller may read (castrow.OwnVitals).
 func filterVitals(m authz.Membership, vitals []*playv1.CharacterVitals) []*playv1.CharacterVitals {
-	if m.Role == authz.RoleMaster {
-		return vitals
-	}
-	var out []*playv1.CharacterVitals
-	for _, v := range vitals {
-		if v != nil && v.GetPlayerUserId() == m.UserID {
-			out = append(out, v)
-		}
-	}
-	return out
+	return castrow.OwnVitals(vitals, m.Role == authz.RoleMaster, m.UserID)
 }
 
 // castsChangedEvent is the hint that the casts changed, for the master and, unless secret, the players.
@@ -256,7 +257,7 @@ func (s *Service) afterCastChange(ctx context.Context, m authz.Membership, res c
 		for _, v := range made.vitals {
 			s.publishVitals(ctx, m.CampaignID, v)
 		}
-		if made.guard.caster.PlayerUserID != "" && (len(made.created) > 0 || len(made.dismissed) > 0) {
+		if made.guard.caster.PlayerUserID != "" && (len(made.created) > 0 || len(made.dismissed) > 0 || castrow.CreatureOf(made.targets) != "") {
 			s.publishCreaturesChanged(m.CampaignID, made.guard.caster.PlayerUserID)
 		}
 	}
@@ -470,6 +471,12 @@ func (s *Service) fillCastOptions(ctx context.Context, m authz.Membership, sessi
 		if sp.Reach, err = s.reachOfTargets(ctx, m, sp, id, out.Targets, behind); err != nil {
 			return err
 		}
+	}
+	// The creatures Mending mends are its caster's targets too; they have no reach of their own.
+	if slices.ContainsFunc(out.Spells, castrow.IsMending) {
+		living, err := s.roster.CharacterCreatures(ctx, nil, m.CampaignID, []string{id})
+		out.Targets = append(out.Targets, castrow.Options(living)...)
+		return err
 	}
 	return nil
 }
