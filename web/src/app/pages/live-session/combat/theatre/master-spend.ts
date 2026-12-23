@@ -1,5 +1,5 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { Code, ConnectError } from '@connectrpc/connect';
+import { ConnectError } from '@connectrpc/connect';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
@@ -7,22 +7,29 @@ import {
   type Combatant,
   EncounterBlockedReason,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { STALE_CODES } from '../../../../core/combat/combat-calls';
 import { CombatClient } from '../../../../core/combat/combat-client';
-import { newKey } from '../../../../core/connect/idempotency';
 import { combatErrorMessage, encounterBlocked } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import { spendPlan } from '../../../../core/combat/theatre';
+import { ofThe } from '../../../../core/combat/move-plan';
+import type { JumpLimits } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { PHONE_QUERY, mediaQuery } from '../../../../shared/map-view/media-query';
-import { SpendStepper, startAmount } from './spend-stepper';
+import { SpendChoice } from './spend-choice';
+import { SpendRows } from './spend-rows';
+import { SpendStepper } from './spend-stepper';
+
+let nextId = 0;
 
 /**
  * The master's "Gastar movimento" for an NPC (RN-25, E10-04 state 2): the movement the NPC has, as a bar, and a number to spend in steps of
  * 1,5 m. It is the master's word: the app checks no path, only that the sum never passes what the turn has (the server). The plus stops at
- * what is left; once nothing is left the button is dashed and says why. Inside the NPC's card, under its chips.
+ * what is left; once nothing is left the button is dashed and says why. A creature with jump limits may also "Saltar" (#1170): the master
+ * reads the limit and is not held by it, nor by a Prone creature, which still crawls at double cost. Inside the NPC's card, under its chips.
  */
 @Component({
   selector: 'app-master-spend',
-  imports: [MatButtonModule, MatIconModule, SpendStepper],
+  imports: [MatButtonModule, MatIconModule, SpendRows, SpendStepper],
   template: `
     <section class="move" aria-labelledby="ms-title">
       <div class="move__head">
@@ -33,10 +40,21 @@ import { SpendStepper, startAmount } from './spend-stepper';
         <span class="bar__fill" [style.width.%]="plan().leftPercent"></span>
       </span>
       @if (subject().movementLeftFt > 0) {
+        <app-spend-rows [choice]="choice" [busy]="busy()" />
+      }
+      @if (subject().movementLeftFt > 0 && !view().spent) {
+        @if (view().jumping) {
+          <p class="move__limit" role="status">Limite {{ ofSubject() }}: <b>{{ view().limitText }}</b>. Para você, vale o número que escolher.</p>
+        }
         <div class="move__row">
-          <span class="move__cap">Gastar, em passos de 1,5 m</span>
-          <app-spend-stepper [who]="subject()" [ft]="ft()" [fill]="phone()" [busy]="busy()" [label]="'Quanto ' + subject().label + ' gastou'" (ftChange)="change($event)" />
-          <button matButton="outlined" type="button" class="move__go" [disabled]="busy()" (click)="spend()">Gastar movimento</button>
+          <span class="move__cap" role="status" [id]="capId">{{ caption() }}</span>
+          <app-spend-stepper [view]="view()" [fill]="phone()" [busy]="busy()" [label]="stepperLabel()" [describedBy]="capId" (step)="choice.step($event)" />
+          <button matButton="outlined" type="button" class="move__go" [disabled]="busy() || !view().can" (click)="spend()">
+            @if (view().jumping) {
+              <mat-icon aria-hidden="true">north_east</mat-icon>
+            }
+            {{ view().jumping ? 'Saltar' : 'Gastar movimento' }}
+          </button>
         </div>
       } @else {
         <div class="move__row">
@@ -59,15 +77,31 @@ export class MasterSpend {
   /** The NPC on turn. */
   readonly subject = input.required<Combatant>();
   readonly state = input.required<CombatState>();
+  /** The subject's jumps (`GetTurnOptions`); without them there is no "Saltar". */
+  readonly jumps = input<JumpLimits | null | undefined>(null);
 
   /** On a phone the stepper and the button have one width. */
   protected readonly phone = mediaQuery(PHONE_QUERY);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
-  protected readonly ft = signal(5);
-  private key = newKey();
-
-  protected readonly plan = computed(() => spendPlan(this.subject(), this.ft()));
+  protected readonly choice = new SpendChoice(
+    () => this.subject(),
+    () => this.jumps(),
+    true,
+    () => this.error.set(''),
+  );
+  protected readonly view = this.choice.view;
+  protected readonly capId = `ms-cap-${nextId++}`;
+  protected readonly plan = computed(() => spendPlan(this.subject()));
+  protected readonly ofSubject = computed(() => ofThe([this.subject().label]));
+  /** The master's walk line says "Gastar," before the steps; a crawl and a jump say their own. */
+  protected readonly caption = computed(() => {
+    const v = this.view();
+    return v.jumping || v.crawling ? v.caption : 'Gastar, em passos de 1,5 m';
+  });
+  protected readonly stepperLabel = computed(
+    () => `Quanto ${this.subject().label} ${this.view().jumping ? 'saltou' : 'gastou'}`,
+  );
 
   constructor() {
     // Each NPC, and each turn, starts at one step; a refresh of the same turn keeps the number.
@@ -78,9 +112,8 @@ export class MasterSpend {
       if (id !== of) {
         of = id;
         untracked(() => {
-          this.ft.set(startAmount(s));
+          this.choice.reset();
           this.error.set('');
-          this.key = newKey();
         });
       }
     });
@@ -88,41 +121,34 @@ export class MasterSpend {
 
   /** A refusal that means the screen is stale reads the combat again before it says so. */
   private async reread(err: unknown): Promise<void> {
-    const code = ConnectError.from(err).code;
-    if (code === Code.Aborted || code === Code.FailedPrecondition || code === Code.NotFound) {
+    // A lost answer (Unavailable, DeadlineExceeded) too: the server may have spent it, and the next press reads first.
+    if (STALE_CODES.has(ConnectError.from(err).code)) {
       try {
         this.state().apply(await this.api.turn.get(this.campaignId()));
-        this.ft.set(this.plan().ft);
       } catch {
         // The stream's next read brings it.
       }
     }
   }
 
-  protected change(ft: number): void {
-    this.ft.set(ft);
-    this.key = newKey();
-    this.error.set('');
-  }
-
   protected async spend(): Promise<void> {
-    const plan = this.plan();
-    if (plan.ft <= 0 || this.busy()) {
+    if (!this.view().can || this.busy()) {
       return;
     }
     this.busy.set(true);
     this.error.set('');
     try {
+      const { distanceFt, jump } = this.choice.request();
       const res = await this.api.moves.spendMovement(
         this.campaignId(),
         this.encounterId(),
         this.subject().id,
-        plan.ft,
-        this.key,
+        distanceFt,
+        this.choice.key,
+        jump,
       );
       this.state().apply(res.encounter);
-      this.key = newKey();
-      this.ft.set(startAmount({ movementLeftFt: Math.floor(res.movementLeftDft / 10) }));
+      this.choice.reset();
     } catch (err) {
       await this.reread(err);
       const left = this.plan().left;
