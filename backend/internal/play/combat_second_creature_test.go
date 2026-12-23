@@ -69,6 +69,10 @@ func TestTheSecondCreaturesDamageIsARowOfItsOwnThatWaits(t *testing.T) {
 	if o.GetAmount() != 8 || o.GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_ROLLED || o.GetDamageTypeKey() != "damage-type:fire" {
 		t.Errorf("the second damage = %v, want 1d8 (5) + 3 of fire, waiting", o)
 	}
+	// A table's spell keeps its whole key, "@mesa" and all: it is what names it.
+	if o.GetAttackKey() != emberKey {
+		t.Errorf("the second damage's key = %q, want the spell's %q", o.GetAttackKey(), emberKey)
+	}
 	line := a.readiedLines(t, a.caio, e, playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK)[0].GetSecondCreature()
 	if line.GetTargetLabel() != "Pensantus" || line.GetDamage().GetAmount() != 8 {
 		t.Errorf("the line's second creature = %v", line)
