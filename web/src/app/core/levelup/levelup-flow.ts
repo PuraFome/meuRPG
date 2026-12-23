@@ -231,6 +231,33 @@ export function spellOptions(
     });
 }
 
+/** What says which spells a class that prepares can prepare. */
+export interface PreparableRule {
+  /** The class whose list it casts from. */
+  readonly listClassKey: string;
+  /** The highest circle the class casts at its level. */
+  readonly maxSpellLevel: number;
+  /** A Wizard prepares from the spellbook, not from the list. */
+  readonly fromBook: boolean;
+}
+
+/** The spells a class can prepare: the spellbook's, or its list's, up to its circle. A retired spell
+ * only when the sheet already holds it (`held`): the server takes no new pick of it. */
+export function preparableSpells(
+  rule: PreparableRule,
+  spells: readonly Spell[],
+  book: ReadonlySet<string>,
+  held: ReadonlySet<string>,
+): Spell[] {
+  return spells.filter(
+    (s) =>
+      s.level >= 1 &&
+      s.level <= rule.maxSpellLevel &&
+      (!s.archived || held.has(s.key)) &&
+      (rule.fromBook ? book.has(s.key) : s.classKeys.includes(rule.listClassKey)),
+  );
+}
+
 /** The spells that can be prepared in the new slots: the spellbook's (with the new
  * ones just picked) for a Wizard, the class's list for the others. */
 export function preparedOptions(
@@ -241,15 +268,13 @@ export function preparedOptions(
 ): PickItem[] {
   const prepared = new Set(have.prepared);
   const book = new Set([...have.known, ...newSpells]);
-  const fromBook = o.spellsKind === LevelUpSpellsKind.SPELLBOOK;
-  return spells
-    .filter(
-      (s) =>
-        s.level >= 1 &&
-        s.level <= o.maxSpellLevel &&
-        !prepared.has(s.key) &&
-        (fromBook ? book.has(s.key) : s.classKeys.includes(o.spellListClassKey)),
-    )
+  const rule = {
+    listClassKey: o.spellListClassKey,
+    maxSpellLevel: o.maxSpellLevel,
+    fromBook: o.spellsKind === LevelUpSpellsKind.SPELLBOOK,
+  };
+  return preparableSpells(rule, spells, book, new Set([...book, ...prepared]))
+    .filter((s) => !prepared.has(s.key))
     .sort(byLevelThenName)
     .map((s) =>
       toItem(

@@ -1,9 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { Code, ConnectError } from '@connectrpc/connect';
+import { of } from 'rxjs';
+
+import {
+  CharacterBlockedReason,
+  CharacterBlockedSchema,
+} from '../../../gen/meurpg/characters/v1/characters_pb';
 
 import { type PreparedSheetVm, PreparedSpellsClient } from '../../core/characters/prepared-spells';
-import { PREPARED_SAVED, PrepareSpellsSheet } from './prepare-spells-sheet';
+import { PREPARED_SAVED, PrepareSpellsSheet, openPrepareSpells } from './prepare-spells-sheet';
 
 const option = (key: string, namePt: string, level: number, concentration = false) => ({
   key: `spell:${key}`,
@@ -41,11 +47,19 @@ function vm(over: Partial<PreparedSheetVm> = {}): PreparedSheetVm {
 
 async function setup(
   over: Partial<PreparedSheetVm> = {},
-  opts: { master?: boolean; concentrating?: string; save?: () => Promise<void> } = {},
+  opts: {
+    master?: boolean;
+    concentrating?: string;
+    save?: () => Promise<void>;
+    failLoads?: number;
+  } = {},
 ) {
   const close = vi.fn();
   const save = vi.fn(opts.save ?? (() => Promise.resolve()));
   const load = vi.fn().mockResolvedValue(vm(over));
+  for (let i = 0; i < (opts.failLoads ?? 0); i++) {
+    load.mockRejectedValueOnce(new ConnectError('x', Code.Unavailable));
+  }
   TestBed.configureTestingModule({
     providers: [
       {
@@ -79,7 +93,7 @@ async function setup(
       .find((r) => r.querySelector('.row__name')?.textContent?.includes(name))!
       .querySelector<HTMLInputElement>('input')!;
   const toggle = async (name: string) => {
-    box(name).dispatchEvent(new Event('change'));
+    box(name).dispatchEvent(new Event('change', { bubbles: true }));
     await settle();
   };
   const button = (label: string) =>
@@ -251,5 +265,106 @@ describe('PrepareSpellsSheet', () => {
     await t.press('Cancelar');
     expect(t.close).toHaveBeenCalledWith(undefined);
     expect(t.save).not.toHaveBeenCalled();
+  });
+
+  it('shows a spell stored meanwhile in its level after a stale refusal, unmarked, marks kept', async () => {
+    const t = await setup(
+      {},
+      { save: () => Promise.reject(new ConnectError('old', Code.Aborted)) },
+    );
+    t.load.mockResolvedValueOnce(vm({ revision: 8, stored: ['spell:a', 'spell:c', 'spell:e'] }));
+    await t.press('Salvar magias');
+    expect(t.names()).toContain('Enfeitiçar Pessoa');
+    expect(t.box('Enfeitiçar Pessoa').checked).toBe(false);
+    expect(t.box('Raio Lunar').checked).toBe(true);
+    expect(t.text()).toContain('Ver as outras 3 magias de 1º nível');
+  });
+
+  it('keeps the master’s "·" with the word before it', async () => {
+    const t = await setup({}, { master: true });
+    expect(t.el.querySelector('h2')!.textContent).toBe('Preparar magias\u00a0· Bruna');
+  });
+
+  it('keeps its height while there is a search', async () => {
+    const t = await setup();
+    const frame = t.el.querySelector<HTMLElement>('.frame')!;
+    Object.defineProperty(frame, 'offsetHeight', { configurable: true, value: 500 });
+    await t.search('rai');
+    expect(frame.style.height).toBe('500px');
+    await t.search('');
+    expect(frame.style.height).toBe('');
+  });
+
+  it('searches without accents and says how many it found', async () => {
+    const t = await setup();
+    const said = () => t.el.querySelector('.found[role=status]')!.textContent!.trim();
+    await t.search('restauracao');
+    expect(t.names()).toEqual(['Restauração Menor']);
+    expect(said()).toBe('1 magia encontrada.');
+    await t.search('a');
+    expect(said()).toMatch(/^\d+ magias encontradas\.$/);
+    await t.search('zzz');
+    expect(said()).toBe('Nenhuma magia encontrada.');
+  });
+
+  it('keeps the tapped row in place when rows come in above it', async () => {
+    const t = await setup();
+    const body = t.el.querySelector<HTMLElement>('.frame__body')!;
+    Object.defineProperty(body, 'scrollTop', { writable: true, value: 40 });
+    const row = t.box('Raio Lunar').closest<HTMLElement>('.row')!;
+    const tops = [100, 300];
+    row.getBoundingClientRect = () => ({ top: tops.shift() ?? 300 }) as DOMRect;
+    await t.toggle('Raio Lunar');
+    expect(body.scrollTop).toBe(240);
+  });
+
+  it('says the window already used in the neutral box', async () => {
+    const t = await setup(
+      {},
+      {
+        save: () =>
+          Promise.reject(
+            new ConnectError('no', Code.FailedPrecondition, undefined, [
+              {
+                desc: CharacterBlockedSchema,
+                value: { reason: CharacterBlockedReason.PREPARE_NEEDS_LONG_REST },
+              },
+            ]),
+          ),
+      },
+    );
+    await t.press('Salvar magias');
+    const alert = t.el.querySelector('[role=alert]')!;
+    expect(alert.classList).toContain('mr-notice--neutral');
+    expect(alert.textContent).toContain('Você já trocou as magias');
+  });
+
+  it('says a failed read, tries again and leaves the focus on the title', async () => {
+    const t = await setup({}, { failLoads: 1 });
+    expect(t.el.querySelector('[role=alert]')?.textContent).toContain('Não foi possível falar');
+    expect(t.button('Salvar magias').disabled).toBe(true);
+    await t.press('Tentar de novo');
+    expect(t.names()).toContain('Alarme');
+    expect(document.activeElement).toBe(t.el.querySelector('h2'));
+  });
+
+  it('opens on a phone with the panel that keeps the footer in view', () => {
+    const before = window.matchMedia;
+    window.matchMedia = (() => ({ matches: true })) as unknown as typeof window.matchMedia;
+    const configs: { panelClass?: string }[] = [];
+    const bottomSheet = {
+      open: (_c: unknown, config: { panelClass?: string }) => {
+        configs.push(config);
+        return { afterDismissed: () => of(undefined) };
+      },
+    };
+    openPrepareSpells({} as never, bottomSheet as never, {
+      campaignId: 'c',
+      characterId: 'x',
+      characterName: 'Bruna',
+      isMaster: false,
+    });
+    window.matchMedia = before;
+    expect(configs[0].panelClass).toBe('mr-sheet-fit');
   });
 });

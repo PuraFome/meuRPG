@@ -10,6 +10,7 @@ import { CombatService, EncounterStatus } from '../../../gen/meurpg/play/v1/comb
 import { ContentService, type Spell } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { OutsideCastStatus } from '../../../gen/meurpg/play/v1/casting_pb';
 import { CastingClient } from '../casting/casting-client';
+import { preparableSpells } from '../levelup/levelup-flow';
 import { CONNECT_TRANSPORT } from '../connect/transport';
 import { spellDetailsFromGen } from '../../shared/spell-details/spell-details-map';
 import type { SpellDetailsVm } from '../../shared/spell-details/spell-details.types';
@@ -20,7 +21,6 @@ export interface PreparedOptionVm {
   readonly key: string;
   readonly namePt: string;
   readonly level: number;
-  /** Empty for a stored spell no list of the classes has any more. */
   readonly schoolPt: string;
   readonly concentration: boolean;
 }
@@ -56,8 +56,6 @@ export interface PreparedRefusal {
   readonly text: string;
 }
 
-/** The levels a prepared spell can have (cantrips are not prepared). */
-const SPELL_LEVELS = Array.from({ length: 9 }, (_, i) => i + 1);
 const STALE =
   'A ficha mudou enquanto você escolhia. Nada foi salvo: confira a lista e salve de novo.';
 const USED = 'Você já trocou as magias depois deste descanso longo. Nada foi salvo.';
@@ -112,13 +110,26 @@ export class PreparedSpellsClient {
       throw new ConnectError('no full sheet', Code.NotFound);
     }
     const preparing = derived.spellcasting.filter((c) => c.preparedMax > 0);
+    const { content } = await this.content.listContent({ campaignId, characterId });
+    if (!content) {
+      throw new ConnectError('no content', Code.Unavailable);
+    }
     const book = new Set(sheet.value.knownSpellKeys);
-    const lists = await Promise.all(
-      preparing.map(async (c) => {
-        const all = await this.listOf(campaignId, characterId, c.classKey);
-        return c.spellbook ? all.filter((s) => book.has(s.key)) : all;
-      }),
-    );
+    const held = new Set([...book, ...sheet.value.preparedSpellKeys]);
+    // The level-up's own rule: a third caster's list is its subclass's, not the class's.
+    const lists = preparing.map((c) => {
+      const own = sheet.value.classes.find((cl) => cl.classKey === c.classKey);
+      const casting =
+        content.subclasses.find(
+          (s) => own?.subclass.case === 'subclassKey' && s.key === own.subclass.value,
+        )?.spellcasting ?? content.classes.find((cl) => cl.key === c.classKey)?.spellcasting;
+      const rule = {
+        listClassKey: casting?.listClassKey || c.classKey,
+        maxSpellLevel: casting?.maxSpellLevelByLevel[(own?.level ?? 0) - 1] ?? 0,
+        fromBook: c.spellbook,
+      };
+      return preparableSpells(rule, content.spells, book, held);
+    });
     const stored = sheet.value.preparedSpellKeys;
     const sheetSpells = derived.spells.flatMap((cs) => (cs.spell ? [{ cs, spell: cs.spell }] : []));
     const always: AlwaysPreparedVm[] = sheetSpells
@@ -145,25 +156,6 @@ export class PreparedSpellsClient {
       always,
       book: onlyBooks ? lists.reduce((n, l) => n + l.length, 0) : null,
     };
-  }
-
-  /** The class's spells of level 1 and up that the character can reach ("Só as que posso aprender"). */
-  private async listOf(campaignId: string, characterId: string, classKey: string) {
-    const spells: Spell[] = [];
-    let pageToken = '';
-    do {
-      const res = await this.content.listSpells({
-        campaignId,
-        characterId,
-        classKey,
-        levels: SPELL_LEVELS,
-        pageSize: 400,
-        pageToken,
-      });
-      spells.push(...res.spells);
-      pageToken = res.nextPageToken;
-    } while (pageToken !== '');
-    return spells;
   }
 
   /** Replaces the prepared list at the revision the caller read. */
@@ -208,6 +200,11 @@ export class PreparedSpellsClient {
     } catch {
       return '';
     }
+  }
+
+  /** Whether the character is in a combat not yet ended. */
+  async fighting(campaignId: string, characterId: string): Promise<boolean> {
+    return (await this.inCombat(campaignId, characterId)) !== null;
   }
 
   /** What the character's combatant concentrates on in a combat not yet ended; `null` when it is in none. */

@@ -1,3 +1,4 @@
+import { PreparedSpellsClient } from '../../core/characters/prepared-spells';
 import { create } from '@bufbuild/protobuf';
 import {
   EncounterBlockedReason,
@@ -4069,6 +4070,7 @@ describe('CharacterSheetPage: "Mudar" of the prepared spells', () => {
         { provide: ActivatedRoute, useValue: activatedRouteFor('camp-1', 'char-1') },
         { provide: MatDialog, useValue: opener },
         { provide: MatBottomSheet, useValue: opener },
+        { provide: PreparedSpellsClient, useValue: { fighting: () => Promise.resolve(true) } },
         ...xpProviders(),
       ],
     });

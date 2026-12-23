@@ -18,6 +18,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 
+import { PreparedSpellsClient } from '../../../core/characters/prepared-spells';
 import { focusWithRing } from '../../../core/creatures/focus-ring';
 import type { VitalsVm } from '../../../core/play/live-session.types';
 import { PREPARED_SAVED } from '../../../shared/prepare-spells/prepared-saved';
@@ -78,12 +79,22 @@ export class PreparedLine {
     if (vm.state === 'dead') {
       return 'none';
     }
-    const live = this.vitals();
-    if (!(live ? !!live.prepareOpen : vm.canPrepareSpells)) {
+    if (!this.window()) {
       return 'later';
     }
-    return vm.canPrepareSpells ? 'change' : 'combat';
+    if (vm.canPrepareSpells) {
+      return 'change';
+    }
+    // A sheet read before the window opened says no too: only a combat is named.
+    return this.fighting() ? 'combat' : 'none';
   });
+
+  /** Whether the player's window is open: the session's word, else the sheet's. */
+  private readonly window = computed(() => {
+    const live = this.vitals();
+    return live ? !!live.prepareOpen : this.vm().canPrepareSpells;
+  });
+  private readonly fighting = signal(false);
 
   private readonly characterId = computed(() => this.vm().id);
 
@@ -91,6 +102,34 @@ export class PreparedLine {
     effect(() => {
       this.characterId();
       untracked(() => this.saved.set(false));
+    });
+    // A window that opens again is a new long rest: "salvas" is old news.
+    let wasOpen: boolean | null = null;
+    effect(() => {
+      const open = this.window();
+      if (open && wasOpen === false) {
+        untracked(() => this.saved.set(false));
+      }
+      wasOpen = open;
+    });
+    // Why the player may not use an open window is read, not guessed.
+    let asked = 0;
+    effect(() => {
+      const vm = this.vm();
+      const open = !!this.vitals()?.prepareOpen;
+      this.news();
+      const seq = ++asked;
+      if (vm.isMaster || vm.canPrepareSpells || !open) {
+        this.fighting.set(false);
+        return;
+      }
+      untracked(
+        () =>
+          void this.injector
+            .get(PreparedSpellsClient)
+            .fighting(vm.campaignId, vm.id)
+            .then((fighting) => seq === asked && this.fighting.set(fighting)),
+      );
     });
     // A save pushes the vitals, whoever made it, and a combat that starts or ends changes who may use the window.
     let seen = 0;

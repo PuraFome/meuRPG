@@ -1,6 +1,9 @@
+import type { WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
+import { PreparedSpellsClient } from '../../../core/characters/prepared-spells';
 import { pensantusVitals } from '../../../core/play/live-testing';
+import { nextTurn } from '../../../../test-settle';
 import type { CharacterSheetVm, FullSheetVm } from '../character-sheet.types';
 import { PreparedLine } from './prepared-line';
 
@@ -8,7 +11,13 @@ function line(
   sheet: object,
   vm: Partial<CharacterSheetVm> = { canPrepareSpells: true },
   prepareOpen?: boolean,
+  fighting = false,
 ) {
+  TestBed.configureTestingModule({
+    providers: [
+      { provide: PreparedSpellsClient, useValue: { fighting: () => Promise.resolve(fighting) } },
+    ],
+  });
   const fixture = TestBed.createComponent(PreparedLine);
   fixture.componentRef.setInput('sheet', { spells: [], spellcasting: [], ...sheet });
   fixture.componentRef.setInput('vm', { id: 'c1', state: 'locked', isMaster: false, ...vm });
@@ -17,7 +26,23 @@ function line(
   }
   fixture.detectChanges();
   const el = fixture.nativeElement as HTMLElement;
-  return { el, button: () => el.querySelector<HTMLButtonElement>('.att-head button') };
+  const set = async (name: string, value: unknown) => {
+    fixture.componentRef.setInput(name, value);
+    fixture.detectChanges();
+    await nextTurn();
+    fixture.detectChanges();
+  };
+  const settle = async () => {
+    await nextTurn();
+    fixture.detectChanges();
+  };
+  return {
+    el,
+    set,
+    settle,
+    fixture,
+    button: () => el.querySelector<HTMLButtonElement>('.att-head button'),
+  };
 }
 
 describe('PreparedLine: what it counts', () => {
@@ -118,8 +143,9 @@ describe('PreparedLine: "Mudar"', () => {
     expect(line(sheet).button()!.getAttribute('aria-label')).toBe('Mudar as magias preparadas');
   });
 
-  it("dashes the player's, with the reason, in a combat", () => {
-    const t = line(sheet, { canPrepareSpells: false }, true);
+  it("dashes the player's, with the reason, in a combat", async () => {
+    const t = line(sheet, { canPrepareSpells: false }, true, true);
+    await t.settle();
     expect(t.button()!.getAttribute('aria-disabled')).toBe('true');
     expect(t.el.textContent).toContain('Só fora do combate');
   });
@@ -139,5 +165,23 @@ describe('PreparedLine: "Mudar"', () => {
     const t = line(sheet, { canPrepareSpells: false, state: 'dead' });
     expect(t.button()).toBeNull();
     expect(t.el.textContent).not.toContain('Muda num descanso');
+  });
+
+  it('says no combat from a sheet read before the window opened', async () => {
+    const t = line(sheet, { canPrepareSpells: false }, true, false);
+    await t.settle();
+    expect(t.el.textContent).not.toContain('Só fora do combate');
+    expect(t.button()).toBeNull();
+  });
+
+  it('forgets "salvas" at the next long rest', async () => {
+    const t = line(sheet, { canPrepareSpells: true }, false);
+    const saved = (t.fixture.componentInstance as unknown as { saved: WritableSignal<boolean> })
+      .saved;
+    saved.set(true);
+    await t.settle();
+    expect(t.el.textContent).toContain('Magias preparadas salvas.');
+    await t.set('vitals', pensantusVitals({ prepareOpen: true }));
+    expect(t.el.textContent).not.toContain('Magias preparadas salvas.');
   });
 });

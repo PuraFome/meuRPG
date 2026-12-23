@@ -22,7 +22,71 @@ const spell = (key: string, namePt: string, level: number) => ({
   schoolNamePt: 'Evocação',
 });
 
-function clientWith(sent: unknown[] = []) {
+interface Sheet {
+  readonly classes?: readonly object[];
+  readonly spellcasting?: readonly object[];
+  readonly derivedClasses?: readonly object[];
+  readonly stored?: readonly string[];
+  readonly known?: readonly string[];
+  readonly spells?: readonly object[];
+}
+
+const listed = (key: string, namePt: string, level: number, classKeys: string[], over = {}) => ({
+  ...spell(key, namePt, level),
+  classKeys,
+  ...over,
+});
+
+const CATALOG = {
+  classes: [
+    { key: 'class:druid', spellcasting: { maxSpellLevelByLevel: [1, 1, 2, 2, 3] } },
+    { key: 'class:wizard', spellcasting: { maxSpellLevelByLevel: [1, 1] } },
+    { key: 'class:sorcerer', spellcasting: { maxSpellLevelByLevel: [1, 1, 2] } },
+    { key: 'class:fighter' },
+  ],
+  subclasses: [
+    {
+      key: 'subclass:arcano@mesa',
+      classKey: 'class:fighter',
+      spellcasting: { listClassKey: 'class:wizard', maxSpellLevelByLevel: [0, 0, 1] },
+    },
+  ],
+  spells: [
+    listed('spell:cure-wounds', 'Curar Ferimentos', 1, ['class:druid']),
+    listed('spell:barkskin', 'Pele de Árvore', 2, ['class:druid']),
+    listed('spell:shield', 'Escudo Arcano', 1, ['class:wizard']),
+    listed('spell:high', 'Muralha', 4, ['class:druid']),
+    listed('spell:old', 'Aposentada', 1, ['class:druid'], { archived: true }),
+    listed('spell:sorc', 'Só Feiticeiro', 1, ['class:sorcerer']),
+  ],
+};
+
+const DRUID_WIZARD: Sheet = {
+  classes: [
+    { classKey: 'class:druid', level: 5 },
+    { classKey: 'class:wizard', level: 2 },
+  ],
+  derivedClasses: [
+    { classKey: 'class:druid', namePt: 'Druida', level: 5 },
+    { classKey: 'class:wizard', namePt: 'Mago', level: 2 },
+  ],
+  spellcasting: [
+    { classKey: 'class:druid', preparedMax: 9 },
+    { classKey: 'class:wizard', preparedMax: 3, spellbook: true },
+  ],
+  stored: ['spell:cure-wounds', 'spell:away'],
+  spells: [
+    {
+      spell: spell('spell:barkskin', 'Pele de Árvore', 2),
+      alwaysPrepared: true,
+      alwaysPreparedSourcePt: 'Círculo da Terra',
+    },
+    { spell: spell('spell:away', 'Fora da Lista', 1), prepared: true },
+  ],
+};
+
+function clientWith(sent: unknown[] = [], over: Sheet = {}) {
+  const sheet = { ...DRUID_WIZARD, ...over };
   const transport = createRouterTransport(({ service }) => {
     service(CharacterService, {
       getCharacter: () => ({
@@ -33,29 +97,17 @@ function clientWith(sent: unknown[] = []) {
             content: {
               case: 'full',
               value: {
-                preparedSpellKeys: ['spell:cure-wounds', 'spell:away'],
-                knownSpellKeys: [],
+                classes: [...sheet.classes!],
+                preparedSpellKeys: [...sheet.stored!],
+                knownSpellKeys: [...(sheet.known ?? [])],
               },
             },
           },
           derived: {
-            classes: [
-              { classKey: 'class:druid', namePt: 'Druida', level: 5 },
-              { classKey: 'class:wizard', namePt: 'Mago', level: 2 },
-            ],
-            spellcasting: [
-              { classKey: 'class:druid', preparedMax: 9 },
-              { classKey: 'class:wizard', preparedMax: 3, spellbook: true },
-            ],
+            classes: [...sheet.derivedClasses!],
+            spellcasting: [...sheet.spellcasting!],
             preparedSpellsCounted: 2,
-            spells: [
-              {
-                spell: spell('spell:barkskin', 'Pele de Árvore', 2),
-                alwaysPrepared: true,
-                alwaysPreparedSourcePt: 'Círculo da Terra',
-              },
-              { spell: spell('spell:away', 'Fora da Lista', 1), prepared: true },
-            ],
+            spells: [...sheet.spells!],
           },
         }),
       }),
@@ -64,23 +116,16 @@ function clientWith(sent: unknown[] = []) {
         return {};
       },
     });
-    service(ContentService, {
-      listSpells: (req) =>
-        req.classKey === 'class:druid'
-          ? {
-              spells: [
-                spell('spell:cure-wounds', 'Curar Ferimentos', 1),
-                spell('spell:barkskin', 'Pele de Árvore', 2),
-              ],
-            }
-          : { spells: [spell('spell:shield', 'Escudo Arcano', 1)] },
-    });
+    service(ContentService, { listContent: () => ({ content: CATALOG }) });
   });
   TestBed.configureTestingModule({
     providers: [{ provide: CONNECT_TRANSPORT, useValue: transport }],
   });
   return TestBed.inject(PreparedSpellsClient);
 }
+
+const keysOf = async (over: Sheet) =>
+  (await clientWith([], over).load('camp', 'c1')).options.map((o) => o.key);
 
 describe('PreparedSpellsClient', () => {
   it('reads the classes, the limit, the options and the always-prepared apart', async () => {
@@ -97,6 +142,47 @@ describe('PreparedSpellsClient', () => {
     // The wizard offers only the book (empty here); a stored spell off the lists still shows.
     expect(vm.options.map((o) => o.key)).toEqual(['spell:cure-wounds', 'spell:away']);
     expect(vm.book).toBeNull();
+  });
+
+  it('offers a third caster that prepares the list its subclass casts from', async () => {
+    const keys = await keysOf({
+      classes: [
+        {
+          classKey: 'class:fighter',
+          level: 3,
+          subclass: { case: 'subclassKey', value: 'subclass:arcano@mesa' },
+        },
+      ],
+      derivedClasses: [{ classKey: 'class:fighter', namePt: 'Guerreiro', level: 3 }],
+      spellcasting: [{ classKey: 'class:fighter', preparedMax: 3 }],
+      stored: [],
+      spells: [],
+    });
+    expect(keys).toEqual(['spell:shield']);
+  });
+
+  it('offers each class its own list up to its own circle, not another class’s', async () => {
+    const keys = await keysOf({
+      classes: [
+        { classKey: 'class:druid', level: 3 },
+        { classKey: 'class:sorcerer', level: 1 },
+      ],
+      spellcasting: [
+        { classKey: 'class:druid', preparedMax: 5 },
+        { classKey: 'class:sorcerer', preparedMax: 0 },
+      ],
+      stored: [],
+      spells: [],
+    });
+    expect(keys).toEqual(['spell:cure-wounds', 'spell:barkskin']);
+  });
+
+  it('offers a retired spell only to the sheet that holds it', async () => {
+    expect(await keysOf({ stored: [], spells: [] })).not.toContain('spell:old');
+    TestBed.resetTestingModule();
+    expect(await keysOf({ stored: ['spell:old'], spells: [] })).toContain('spell:old');
+    TestBed.resetTestingModule();
+    expect(await keysOf({ stored: [], known: ['spell:old'], spells: [] })).toContain('spell:old');
   });
 
   it('saves the whole list at the revision read', async () => {

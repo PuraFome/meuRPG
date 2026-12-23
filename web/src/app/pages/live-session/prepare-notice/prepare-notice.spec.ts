@@ -78,6 +78,16 @@ describe('PrepareNotice', () => {
     expect(t.text()).not.toContain('Só fora do combate');
   });
 
+  it('reads the button again when the character enters or leaves a running combat', async () => {
+    const t = await setup(true, true);
+    t.client.may = false;
+    await t.set('fighting', true);
+    expect(t.button()!.getAttribute('aria-disabled')).toBe('true');
+    t.client.may = true;
+    await t.set('fighting', false);
+    expect(t.button()!.getAttribute('aria-disabled')).toBeNull();
+  });
+
   it('gives way to "Magias preparadas salvas." once saved', async () => {
     const t = await setup(true);
     t.button()!.click();

@@ -1,4 +1,4 @@
-<app-sheet-frame [title]="title" [subtitle]="subtitle()" titleId="sheet-t" [phone]="inSheet" (closed)="close()">
+<app-sheet-frame [title]="title" [subtitle]="subtitle()" titleId="sheet-t" [phone]="inSheet" [height]="height()" (closed)="close()">
   @if (vm(); as vm) {
     @if (refusal(); as r) {
       <div class="mr-notice refusal" [class.mr-notice--danger]="r.kind !== 'used'" [class.mr-notice--neutral]="r.kind === 'used'" role="alert">
@@ -23,12 +23,13 @@
       <input type="search" autocomplete="off" placeholder="Nome da magia" [value]="query()" (input)="search($event)" />
     </label>
 
-    @if (results(); as found) {
+    <p class="found mr-visually-hidden" role="status">{{ found() }}</p>
+    @if (results(); as matches) {
       <h3 class="mr-visually-hidden" id="prep-found">Resultados da busca</h3>
-      <app-choice-list pickId="prep-found" headingId="prep-found" [showAll]="true" [multiple]="true" [items]="found.items" [picked]="marked()" [count]="limit()" [fullNote]="fullNote()" [describable]="true" (pick)="toggle($event)" (describe)="describe($event)" />
+      <app-choice-list pickId="prep-found" headingId="prep-found" [showAll]="true" [multiple]="true" [items]="matches.items" [picked]="marked()" [count]="limit()" [fullNote]="fullNote()" [describable]="true" (pick)="toggle($event)" (describe)="describe($event)" (change)="hold($event)" />
       <div class="mr-live" role="status">
-        @if (found.goesOn) {
-          <p class="why"><mat-icon aria-hidden="true">info</mat-icon><span>{{ found.goesOn }}</span></p>
+        @if (matches.goesOn) {
+          <p class="why"><mat-icon aria-hidden="true">info</mat-icon><span>{{ matches.goesOn }}</span></p>
         }
       </div>
     } @else {
@@ -53,7 +54,7 @@
             {{ level.title }} <small>{{ level.count }} {{ level.count === 1 ? 'preparada' : 'preparadas' }}</small>
           </h3>
           @if (level.items.length > 0) {
-            <app-choice-list [pickId]="'prep-' + level.level" [headingId]="'prep-lv' + level.level" [showAll]="true" [multiple]="true" [items]="level.items" [picked]="marked()" [count]="limit()" [fullNote]="fullNote()" [describable]="true" (pick)="toggle($event)" (describe)="describe($event)" />
+            <app-choice-list [pickId]="'prep-' + level.level" [headingId]="'prep-lv' + level.level" [showAll]="true" [multiple]="true" [items]="level.items" [picked]="marked()" [count]="limit()" [fullNote]="fullNote()" [describable]="true" (pick)="toggle($event)" (describe)="describe($event)" (change)="hold($event)" />
           }
           <div class="mr-live" role="status">
             @if (level.goesOn) {
@@ -71,7 +72,7 @@
       <mat-icon aria-hidden="true">error</mat-icon>
       <p>{{ loadFailure() }}</p>
     </div>
-    <button matButton="outlined" type="button" class="mr-button--ink retry" (click)="load()">Tentar de novo</button>
+    <button matButton="outlined" type="button" class="mr-button--ink retry" (click)="retry()">Tentar de novo</button>
   } @else {
     <p class="mr-muted" role="status">Carregando as magias…</p>
   }

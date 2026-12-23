@@ -1,6 +1,9 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   inject,
   signal,
@@ -49,12 +52,23 @@ export function openPrepareSpells(
     dialog,
     bottomSheet,
     PrepareSpellsSheet,
-    { data, ariaLabel: titleOf(data), labelledBy: 'sheet-t', width: '480px', tall: true },
+    {
+      data,
+      ariaLabel: titleOf(data),
+      labelledBy: 'sheet-t',
+      width: '480px',
+      panelClass: 'mr-sheet-fit',
+    },
   );
 }
 
 const titleOf = (data: PrepareSpellsData) =>
-  data.isMaster ? `Preparar magias · ${data.characterName}` : 'Preparar magias';
+  // The "·" stays with the word before it when the title breaks.
+  data.isMaster ? `Preparar magias\u00a0· ${data.characterName}` : 'Preparar magias';
+
+/** Without case and accents, as the server's own search ("constricao" finds "Constrição"). */
+const fold = (text: string) =>
+  text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
 
 /** How many rows a level shows while there is room, besides the marked ones. */
 const FIRST_ROWS = 4;
@@ -103,6 +117,10 @@ export class PrepareSpellsSheet {
   protected readonly inSheet = this.sheet.inSheet;
   protected readonly title = titleOf(this.data);
   private readonly frame = viewChild.required(SheetFrame);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  /** The frame keeps its height while there is a search, so the sheet does not shrink to the results. */
+  protected readonly height = signal('');
 
   protected readonly vm = signal<PreparedSheetVm | null>(null);
   protected readonly loadFailure = signal('');
@@ -194,14 +212,14 @@ export class PrepareSpellsSheet {
 
   /** The matches of the search over every level, the always-prepared ones locked; `null` while there is no search. */
   protected readonly results = computed(() => {
-    const q = this.query().trim().toLocaleLowerCase('pt-BR');
+    const q = fold(this.query().trim());
     const vm = this.vm();
     if (q === '' || !vm) {
       return null;
     }
     const always = new Set(vm.always.map((a) => a.key));
     const found = [...vm.options, ...vm.always]
-      .filter((o) => o.namePt.toLocaleLowerCase('pt-BR').includes(q))
+      .filter((o) => fold(o.namePt).includes(q))
       .sort((a, b) => a.level - b.level || a.namePt.localeCompare(b.namePt, 'pt-BR'));
     return {
       items: found.map((o) =>
@@ -211,6 +229,17 @@ export class PrepareSpellsSheet {
       ),
       goesOn: this.goesOn(found),
     };
+  });
+
+  /** What a screen reader hears of the search. */
+  protected readonly found = computed(() => {
+    const n = this.results()?.items.length;
+    if (n === undefined) {
+      return '';
+    }
+    return n === 0
+      ? 'Nenhuma magia encontrada.'
+      : `${n} ${n === 1 ? 'magia encontrada' : 'magias encontradas'}.`;
   });
 
   constructor() {
@@ -271,12 +300,37 @@ export class PrepareSpellsSheet {
     this.marked.set(next);
   }
 
+  protected async retry(): Promise<void> {
+    // The button goes away with the failure: the focus stays in the sheet, on its title.
+    this.host.nativeElement.querySelector<HTMLElement>('#sheet-t')?.focus();
+    await this.load();
+  }
+
+  /** Unmarking in a full list brings rows in above the tapped one: the body scrolls with them, so it stays put. */
+  protected hold(event: Event): void {
+    const row = (event.target as HTMLElement).closest<HTMLElement>('.row');
+    if (!row) {
+      return;
+    }
+    const top = row.getBoundingClientRect().top;
+    afterNextRender(() => this.frame().scrollBy(row.getBoundingClientRect().top - top), {
+      injector: this.injector,
+    });
+  }
+
   protected openLevel(level: number): void {
     this.expanded.update((e) => new Set(e).add(level));
   }
 
   protected search(event: Event): void {
-    this.query.set((event.target as HTMLInputElement).value);
+    const value = (event.target as HTMLInputElement).value;
+    if (value.trim() === '') {
+      this.height.set('');
+    } else if (this.query().trim() === '') {
+      const frame = this.host.nativeElement.querySelector<HTMLElement>('.frame');
+      this.height.set(frame?.offsetHeight ? `${frame.offsetHeight}px` : '');
+    }
+    this.query.set(value);
   }
 
   protected describe(item: PickItem): void {
@@ -332,6 +386,13 @@ export class PrepareSpellsSheet {
       const offered = new Set(vm.options.map((o) => o.key));
       const was = new Set(before.options.map((o) => o.key));
       this.marked.update((m) => new Set([...m].filter((k) => offered.has(k) || !was.has(k))));
+      // What was stored meanwhile shows in its level, unmarked: the next save drops nothing unseen.
+      const locked = new Set(vm.always.map((a) => a.key));
+      const fresh = vm.stored.filter((k) => !before.stored.includes(k) && !locked.has(k));
+      this.initial.update((i) => new Set([...i, ...fresh]));
+      if (this.marked().size < vm.limit) {
+        this.roomy.set(true);
+      }
       this.vm.set(vm);
     } catch {
       // The sheet keeps what it had; saving again answers the same and tries again.

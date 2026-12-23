@@ -46,6 +46,8 @@ export class PrepareNotice {
   readonly open = input.required<boolean>();
   /** The combat's status, 0 without one: `can_prepare_spells` is read again when it changes. */
   readonly combatStatus = input(0);
+  /** Whether the character is among the combatants: they can enter or leave a running combat. */
+  readonly fighting = input(false);
 
   protected readonly savedWords = PREPARED_SAVED;
   protected readonly saved = signal(false);
@@ -63,6 +65,7 @@ export class PrepareNotice {
     effect(() => {
       const open = this.open();
       this.combatStatus();
+      this.fighting();
       const campaignId = this.campaignId();
       const characterId = this.characterId();
       untracked(() => void this.read(open, campaignId, characterId));

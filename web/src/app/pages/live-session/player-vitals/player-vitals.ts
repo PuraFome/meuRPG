@@ -109,6 +109,8 @@ export class PlayerVitals {
   readonly onTurn = input(false);
   /** The session combat's status, 0 without one, for the "Preparar magias" notice. */
   readonly combatStatus = input(0);
+  /** Whether the character is among the combatants. */
+  readonly inCombat = input(false);
   /** The states that are on, each with the rounds left in words ("2 rodadas"; nothing for one that lasts until it ends). */
   protected readonly states = computed(() =>
     (this.vitals().states ?? []).map((s) => ({
