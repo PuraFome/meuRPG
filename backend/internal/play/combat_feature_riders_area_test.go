@@ -10,6 +10,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
 // The undo of a feature's answer against the areas spells keep on the map, and what each player hears of it (#869).
@@ -176,6 +177,119 @@ func vampirePush(t *testing.T, effect func() []*rulesv1.TableEffect) (*armed, *p
 	a.put(t, "Goblin", 3, 8)
 	e = a.get(t, a.master)
 	return a, e
+}
+
+// A push through Spike Growth, which hurts for each square crossed and asks no save, is not undone.
+func TestAPushThroughSpikeGrowthIsNotUndone(t *testing.T) {
+	t.Parallel()
+	a := newArmedWith(t, func(a *armed) {
+		race := riderRace(t, a, moveEffect(rules.ForcedMovePush, 10, rules.ExtraDamageEachHit))
+		a.toren = a.caio.hero(t, a.campaignID, "Ragna", "class:fighter", race, 5, abilities(16, 13, 14, 10, 10), []string{greataxe}, nil)
+		a.pens = a.ana.caster(t, a.campaignID, "Pensantus", "class:druid", "race:human", 3, abilities(10, 14, 12, 10, 16),
+			nil, nil, nil, []string{spikeGrowthKey})
+		a.bri = a.bia.hero(t, a.campaignID, "Brisa", "class:fighter", "race:human", 2, abilities(10, 16, 14, 10, 8), []string{rapier}, nil)
+		a.goblin = a.master.npc(t, a.campaignID, "Goblin", 60, 12)
+	})
+	p := sturdyPlan(a, 4)
+	p.players = map[string]int32{"Pensantus": 20, "Ragna": 18, "Brisa": 1}
+	e := a.start(t, p)
+	c := &cave{armed: a}
+	// The spikes' 20 ft reach the columns 5 to 13 of the Goblin's row: not the square it stands on.
+	c.mustCastArea(t, a.ana, "Pensantus", spikeGrowthKey, slotOfLevel(2), at(9, 3), nil)
+	a.mustEndTurn(t, a.ana, e)
+	w := newUndoWatch(t, a)
+	a.hitFoe(t, e, "Goblin")
+	a.answerFeature(t, e, featurePush, nil)
+	if got := c.pendingDiceOf(t, "Goblin", spikeGrowthKey); len(got) != 1 {
+		t.Fatalf("damages of the spikes = %v, want one: the positive control", got)
+	}
+	a.wantUndoRefused(t, e, w)
+}
+
+// A push of a creature whose own area goes with it (Spirit Guardians) is not undone, even when the area catches nobody.
+func TestAPushThatTakesACreaturesOwnAreaAlongIsNotUndone(t *testing.T) {
+	t.Parallel()
+	var race string
+	a := newArmedWith(t, func(a *armed) {
+		race = riderRace(t, a, moveEffect(rules.ForcedMovePush, 10, rules.ExtraDamageEachHit))
+		a.toren = a.caio.caster(t, a.campaignID, "Ragna", "class:cleric", "race:human", 5, abilities(14, 12, 14, 10, 16),
+			[]string{maceKey}, []string{sacredFlame}, nil, []string{spiritGuardiansKey})
+		a.pens = a.ana.hero(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 1, abilities(10, 14, 12, 16, 10), nil, []string{fireBolt})
+		a.bri = a.bia.hero(t, a.campaignID, "Brisa", "class:fighter", "race:human", 2, abilities(10, 16, 14, 10, 8), []string{rapier}, nil)
+	})
+	made, err := a.master.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
+		CampaignId: a.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: "Orla",
+		Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
+			BaseScores: abilities(16, 13, 14, 10, 10), RaceKey: race, Classes: []*charactersv1.ClassLevel{{ClassKey: "class:fighter", Level: 5}},
+			WeaponKeys: []string{"equipment:javelin"}, FeatureChoiceKeys: styleOf("class:fighter", 5, nil),
+		}}},
+	}))
+	if err != nil {
+		t.Fatalf("CreateCharacter(Orla) error = %v", err)
+	}
+	// Orla throws from 30 ft, outside the 15 ft of the guardians.
+	e := a.start(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: made.Msg.GetCharacter().GetId()}},
+		npcRolls: []int{15},
+		players:  map[string]int32{"Ragna": 20, "Pensantus": 5, "Brisa": 1}, // d20 faces
+		reveal:   []string{"Orla"},
+		at:       map[string][2]int32{"Ragna": {3, 3}, "Orla": {9, 3}, "Pensantus": {10, 8}, "Brisa": {8, 8}},
+	})
+	(&cave{armed: a}).mustCastArea(t, a.caio, "Ragna", spiritGuardiansKey, slotOfLevel(3), at(3, 3), nil)
+	a.mustEndTurn(t, a.caio, e)
+	pd := a.hitFor(t, a.master, e, "Orla", "equipment:javelin", "Ragna")
+	a.mustDamage(t, a.master, e, pd.GetId(), typedDamage(2))
+	if _, err := a.settle(t, a.master, e, pd.GetId(), true); err != nil {
+		t.Fatalf("ApplyPendingDamage() error = %v", err)
+	}
+	a.keepAllConcentrations(t, e)
+	w := newUndoWatch(t, a)
+	a.answerAsMaster(t, e)
+	if got := a.squareOfLabel(t, "Ragna"); got != [2]int32{1, 3} {
+		t.Fatalf("Ragna stands at %v, want (1, 3)", got)
+	}
+	if zs := a.get(t, a.master).GetZones(); len(zs) != 1 || !zoneHas(zs[0], 1, 3) || zoneHas(zs[0], 6, 3) {
+		t.Fatalf("zones = %v, want the guardians around (1, 3)", zs)
+	}
+	a.wantUndoRefused(t, e, w)
+}
+
+// noSightOf is a sight under which one user sees no square.
+type noSightOf struct {
+	squareHidden
+	blind string
+}
+
+func (s noSightOf) Sees(u string, _ grid.Square) bool { return u != s.blind }
+
+// On a map with fog, a player who sees nothing hears of the undo of an answer only the content-free hints of any change:
+// the combat with no revision, and the log.
+func TestTheUndoOfAnAnswerOnAFogMapTellsABlindPlayerNothing(t *testing.T) {
+	t.Parallel()
+	a, e := npcFeatureHit(t)
+	a.h.svc.fog = fogOf{FogSource: &dragFogRecorder{}, sight: noSightOf{squareHidden: squareHidden{users: []string{a.caio.id, a.ana.id, a.bia.id}}, blind: a.bia.id}}
+	a.answerAsMaster(t, e)
+	a.h.hints.Settle(t)
+	blind, master := a.bia.watch(t, a.campaignID), a.master.watch(t, a.campaignID)
+	blind.ready(t)
+	master.ready(t)
+	a.mustUndo(t, e)
+	both := a.streamsHeard(t, blind, master)
+	heard := both[0]
+	for _, ev := range heard {
+		changed, log := ev.GetEncounterChanged(), ev.GetCombatLogChanged()
+		if (changed == nil || changed.GetRevision() != 0) && (log == nil || log.GetFull()) {
+			t.Errorf("the blind player heard %v", ev)
+		}
+	}
+	if len(heard) == 0 {
+		t.Error("the blind player heard nothing: the positive control")
+	}
+	if !slices.ContainsFunc(both[1], func(ev *playv1.WatchGameSessionResponse) bool {
+		return ev.GetEncounterChanged().GetRevision() != 0
+	}) {
+		t.Error("the master heard no revision: the positive control")
+	}
 }
 
 // A creature with Legendary Resistance that a push takes into an area asks the master, and the push is not undone.
