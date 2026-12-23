@@ -551,7 +551,7 @@ export type TableEffect = Message<"meurpg.rules.v1.TableEffect"> & {
    * mark as magical counts as nonmagical.
    *
    * `while` is the state gate, shared by the effects that hold only while a state is on:
-   * resistance, roll_mode, extra_damage, weapon_rule and pseudo_weapon. On resistance it
+   * resistance, roll_mode, extra_damage, weapon_rule, pseudo_weapon and hit_rider. On resistance it
    * is empty, "rage" or the `state_name` of a state of the same entry; on the others it is
    * optional and names a state of the same entry (never "rage"): the effect applies only
    * while that state is on. A name no state effect of the entry defines is refused.
@@ -1126,11 +1126,11 @@ export type TableEffect = Message<"meurpg.rules.v1.TableEffect"> & {
   fromFeature: string;
 
   /**
-   * weapon_rule and extra_damage: the effect goes with ONE attack line. The value is the
+   * weapon_rule, extra_damage and hit_rider: the effect goes with ONE attack line. The value is the
    * `attack_name` of a pseudo_weapon or natural_attack of the same entry (ignoring case and
    * accents), the key of a weapon of the SRD ("equipment:...") or of the table ("weapon:...@mesa"), or the key of
-   * the unarmed strike ("attack:unarmed-strike"). It holds together with `weapon`: both must
-   * choose the line. Refused: a name that names nothing the entry has, a name two lines of the
+   * the unarmed strike ("attack:unarmed-strike"). On weapon_rule and extra_damage it holds
+   * together with `weapon`: both must choose the line (a hit_rider takes no `weapon`). Refused: a name that names nothing the entry has, a name two lines of the
    * entry share, a line of another entry, and `line` on any other effect type. An option of the
    * set "table_feature" is of the same entry as the class that offers it, and shares its line names.
    *
@@ -1150,7 +1150,7 @@ export type TableEffect = Message<"meurpg.rules.v1.TableEffect"> & {
 
   /**
    * hit_rider: a push or a pull a hit offers. `line` says which hit: one attack line (as
-   * above), or the key of a spell with an attack roll; empty is every hit with a weapon or an
+   * above), or the key of a spell with an attack roll and no saving throw; empty is every hit with a weapon or an
    * unarmed strike of the character. `frequency` is the same two words as an extra_damage's.
    * "push" moves the target away from the attacker, "pull" toward it.
    *

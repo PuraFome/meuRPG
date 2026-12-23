@@ -1,6 +1,7 @@
 package characters
 
 import (
+	"cmp"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -173,6 +174,7 @@ func traitsOf(content *rules.Content, d rules.Derived) link.Traits {
 	t.RangedWeaponNoLongRangeDisadvantage = d.RangedWeaponNoLongRangeDisadvantage
 	t.UnactedAdvantage, t.SurprisedCritical = d.UnactedAdvantage, d.SurprisedCritical
 	t.Maneuvers, t.ExtraDamages, t.SpellModifiers = tableTraitsOf(d)
+	t.ExtraDamages = slices.DeleteFunc(t.ExtraDamages, func(x link.ExtraDamage) bool { return hiddenLineNotHeld(content, d, x.Line) })
 	t.PowerAttacks = powerAttacksOf(d)
 	t.HitRiders = hitRidersOf(d)
 	t.RerollRules = rerollRulesOf(d)
@@ -226,6 +228,12 @@ func tableTraitsOf(d rules.Derived) (maneuvers []link.Maneuver, extras []link.Ex
 		})
 	}
 	return maneuvers, extras, options
+}
+
+// hiddenLineNotHeld says line is one the players do not see and the sheet has no attack with it. An effect of such a
+// line can never apply, and the reason it would be listed off with names the line.
+func hiddenLineNotHeld(content *rules.Content, d rules.Derived, line string) bool {
+	return line != "" && content.Hidden(line) && !slices.ContainsFunc(d.Attacks, func(a rules.Attack) bool { return cmp.Or(a.WeaponKey, a.Key) == line })
 }
 
 // powerAttacksOf are the attack-for-damage trades the character's table features offer.

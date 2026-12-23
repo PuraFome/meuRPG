@@ -218,13 +218,13 @@ type Effect struct {
 	ReachFt       int    `json:"reach_ft,omitempty"`
 	AttackName    string `json:"attack_name,omitempty"`
 	DamageDice    string `json:"damage_dice,omitempty"`
-	// Line (weapon_rule and extra_damage, line.go) is the one attack line the effect goes with; on a compiled
+	// Line (weapon_rule, extra_damage and hit_rider, line.go) is the one attack line the effect goes with; on a compiled
 	// effect it is the line's key. LongRangeFt is the long range of a ranged pseudo_weapon, 0 for none.
 	Line        string `json:"line,omitempty"`
 	LongRangeFt int    `json:"long_range_ft,omitempty"`
 	// hit_rider (hitrider.go): ForcedMove is ForcedMovePush or ForcedMovePull and ForcedMoveFt its longest
 	// distance; SaveAbility, when set, is the ability of the target's saving throw, with Ability the one of the DC.
-	// Its Line may also be a spell with an attack roll, and its Frequency is extra_damage's.
+	// Its Line may also be a spell with an attack roll and no saving throw, and its Frequency is extra_damage's.
 	ForcedMove   string `json:"forced_move,omitempty"`
 	ForcedMoveFt int    `json:"forced_move_ft,omitempty"`
 	SaveAbility  string `json:"save_ability,omitempty"`

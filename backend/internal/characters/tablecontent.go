@@ -1371,6 +1371,7 @@ func (v playerView) strip(body tableBody) {
 	case *rulesv1.TableOption:
 		v.stripOption(b)
 	case *rulesv1.TableClassFeature:
+		b.Effects = v.readableLines(b.GetEffects())
 		v.dropEffects([]*rulesv1.TableFeature{{Effects: b.GetEffects(), Summon: b.GetSummon()}})
 		if v.hidden(b.GetReplacesFeatureKey()) {
 			b.ReplacesFeatureKey = "" // a feature the players do not see is not named to them
@@ -1415,6 +1416,7 @@ func (v playerView) stripOption(b *rulesv1.TableOption) {
 	if v.hidden(b.GetOfferedBy()) {
 		b.OfferedBy = "" // a feature the players do not see is not named to them
 	}
+	b.Effects = v.readableLines(b.GetEffects())
 	v.dropEffects([]*rulesv1.TableFeature{{Effects: b.GetEffects()}})
 	v.stripOptionPrerequisite(b.GetPrerequisite())
 	b.Infusion = nil // the infusion data is the master's and the sheet's, as a feature's
@@ -1473,6 +1475,7 @@ func nameLackedFeature(body tableBody, c *rules.Content) {
 
 // stripFeat takes the hidden keys out of a feat: its effects and the race it asks for.
 func (v playerView) stripFeat(b *rulesv1.TableFeat) {
+	b.Effects = v.readableLines(b.GetEffects())
 	v.dropEffects([]*rulesv1.TableFeature{{Effects: b.GetEffects(), Options: b.GetOptions()}})
 	if p := b.GetPrerequisite(); p != nil {
 		asked := len(p.Races) > 0 || p.GetRaceKey() != ""
@@ -1503,13 +1506,20 @@ func (v playerView) visible(keys []string) []string {
 	return slices.DeleteFunc(keys, func(k string) bool { return v.hidden(k) })
 }
 
+// readableLines is effects without those whose `line` names a spell or weapon the player may not read, in place. The
+// whole effect goes: without its line it would read as one of every hit.
+func (v playerView) readableLines(effects []*rulesv1.TableEffect) []*rulesv1.TableEffect {
+	return slices.DeleteFunc(effects, func(ef *rulesv1.TableEffect) bool { return ef.GetLine() != "" && v.hidden(ef.GetLine()) })
+}
+
 // dropEffects takes the hidden spells and choices out of the effects of the features and of
-// their options.
+// their options, and the effects of a hidden line.
 func (v playerView) dropEffects(fs []*rulesv1.TableFeature) {
 	for _, f := range fs {
 		v.stripSummon(f.GetSummon())
 		// The infusion data is the master's and the sheet's: a player reads the infusions through the character.
 		f.Infusion, f.InfusionRule = nil, nil
+		f.Effects = v.readableLines(f.GetEffects())
 		for _, ef := range f.GetEffects() {
 			ef.Spells = v.visible(ef.Spells)
 			ef.From = v.visible(ef.From)

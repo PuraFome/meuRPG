@@ -6,10 +6,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/PuraFome/meuRPG/backend/internal/rules/srd51"
 )
 
 // The hit_rider effect: a push or a pull that a hit offers the attacker, on one attack line, on the rays of a
-// spell with an attack roll, or on every hit with a weapon or an unarmed strike. Deriving only lists the riders;
+// spell with an attack roll and no saving throw, or on every hit with a weapon or an unarmed strike. Deriving only lists the riders;
 // the combat offers and applies them.
 
 // Which way a hit_rider moves the target (its `forced_move`).
@@ -79,8 +81,8 @@ func (x effectCompiler) hitRider() error {
 		return x.fail("%s", msg)
 	}
 	if s, ok := x.c.spells[x.e.Line]; ok {
-		if s.AttackType == "" {
-			return x.fail("line %q is a spell with no attack roll", x.e.Line)
+		if why := riderSpellRefusal(s); why != "" {
+			return x.fail("line %q is %s", x.e.Line, why)
 		}
 		return nil
 	}
@@ -99,10 +101,22 @@ func (b *overlayBuilder) checkHitRider(site effectSite, e *Effect) error {
 	switch {
 	case !ok:
 		return site.fail(".line", ReasonReference, "line %q is not a spell of the content", e.Line)
-	case s.AttackType == "":
-		return site.fail(".line", ReasonValue, "line %q is a spell with no attack roll", e.Line)
+	case riderSpellRefusal(s) != "":
+		return site.fail(".line", ReasonValue, "line %q is %s", e.Line, riderSpellRefusal(s))
 	}
 	return nil
+}
+
+// riderSpellRefusal says why the spell cannot be the line of a hit_rider, "" when it can: it needs an attack roll,
+// which is the hit that offers the move, and no saving throw, even beside an attack roll.
+func riderSpellRefusal(s *srd51.Spell) string {
+	switch {
+	case s.AttackType == "":
+		return "a spell with no attack roll"
+	case s.SaveAbility != "":
+		return "a spell with a saving throw"
+	}
+	return ""
 }
 
 // hitRiders fills Derived.HitRiders from the hit_rider effects the character has. A rider keeps its key while

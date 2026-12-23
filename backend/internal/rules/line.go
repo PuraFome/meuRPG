@@ -2,7 +2,7 @@ package rules
 
 import "strings"
 
-// The line filter of weapon_rule and extra_damage (their `line`): the one attack line the effect goes with,
+// The line filter of weapon_rule, extra_damage and hit_rider (their `line`): the one attack line the effect goes with,
 // on top of the weapon filter. The table writes the attack_name of a pseudo_weapon or natural_attack of the
 // same entry, the key of a weapon of the content, or the key of the unarmed strike; the effect that is
 // compiled carries the key of the line, so the sheet and the combat compare keys alone.
@@ -22,7 +22,7 @@ func (x effectCompiler) line() error {
 	return x.fail("line %q names no weapon of the content", l)
 }
 
-// checkLine checks the line of a weapon_rule or extra_damage of the table's content at its field and
+// checkLine checks the line of a weapon_rule, extra_damage or hit_rider of the table's content at its field and
 // resolves it: the effect then carries the line's key, and the name of a line of the entry.
 func (b *overlayBuilder) checkLine(site effectSite, e *Effect) error {
 	if e.Line == "" || b.n.contentLine(e.Line) {

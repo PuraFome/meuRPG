@@ -276,7 +276,7 @@ var menuTypes = []MenuType{
 		{Name: "line", Kind: "text"},
 		{Name: "text_pt", Kind: "text"},
 	}},
-	{Type: "hit_rider", NamePT: "Empurrar ou puxar ao acertar", HintPT: "Um acerto oferece mover o alvo em linha reta, para longe ou para perto, até a distância escolhida (de 5 a 60 ft, de 5 em 5). A linha limita a um só ataque (o nome de um ataque que esta entrada dá, a chave de uma arma ou a de uma magia com jogada de ataque); vazia, vale para todo acerto com arma ou golpe desarmado. Com um teste de resistência, o alvo testa contra CD 8 + proficiência + o modificador da habilidade. Por padrão vale uma vez por turno; pode valer em todo acerto.", Fields: []MenuField{
+	{Type: "hit_rider", NamePT: "Empurrar ou puxar ao acertar", HintPT: "Um acerto oferece ao atacante mover o alvo em linha reta, para longe ou para perto, de 1,5 a 18 m, de 1,5 em 1,5 m. Vale em um só ataque ou em todo acerto com arma ou golpe desarmado, uma vez por turno ou em todo acerto. Pode pedir um teste de resistência do alvo, contra CD 8 + proficiência + o modificador da habilidade.", Fields: []MenuField{
 		{Name: "forced_move", Required: true, Kind: "choice", List: ListForcedMoves},
 		{Name: "forced_move_ft", Required: true, Kind: "number", Min: feetStep, Max: MaxForcedMoveFt},
 		{Name: "frequency", Kind: "choice", List: ListExtraDamageFrequencies, AlwaysShown: true},
