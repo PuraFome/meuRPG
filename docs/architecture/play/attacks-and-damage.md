@@ -378,6 +378,9 @@ It is a spell's damage: the cantrip's dice of the level plus the casting modifie
 The table's minimum dice of its type count its dice; a damage reroll (weapon dice) does not.
 No reaction to the hit covers it; a concentration save opens as for any damage, and a player's character waits for the master.
 With physical dice its sum is one more typed part, `second`.
+A take-out of an extra from the hit's damage leaves the second damage standing, and no second creature is picked on the awaited sum.
+The roll of that sum carries it (`Carries`, `SecondRoll` on its event), so the undo of that roll takes it back too, with its hit points and the concentration it ended.
+A second damage the master applied or discarded himself before the sum is settled and is not carried.
 The attack's line carries it (`CombatLogEntry.second_creature`), with the damage as rolled for whoever is not the creature's player.
 A reader has no second creature when it was hidden at the roll, is hidden now, or, under the fog, they did not see it then; that is kept apart from who saw the target.
 
