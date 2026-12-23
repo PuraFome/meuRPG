@@ -292,6 +292,7 @@ var choiceProblemReasons = map[string]charactersv1.ChoiceRefusalReason{
 	rules.ChoiceProblemNotOffered:   charactersv1.ChoiceRefusalReason_CHOICE_REFUSAL_REASON_CHOICE_NOT_OFFERED,
 	rules.ChoiceProblemMissing:      charactersv1.ChoiceRefusalReason_CHOICE_REFUSAL_REASON_CHOICES_MISSING,
 	rules.ChoiceProblemNotOpen:      charactersv1.ChoiceRefusalReason_CHOICE_REFUSAL_REASON_CHOICE_NOT_OPEN,
+	rules.ChoiceProblemRaceFirst:    charactersv1.ChoiceRefusalReason_CHOICE_REFUSAL_REASON_CHOICES_MISSING,
 }
 
 // refuseChoices is what CreateCharacter and UpdateCharacter ask of the choices of a

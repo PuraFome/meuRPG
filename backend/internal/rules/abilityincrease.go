@@ -39,6 +39,9 @@ type increaseLevel struct {
 // negativeBonusPT says why an ability with a negative manual bonus takes no increase.
 const negativeBonusPT = "Tem bônus manual negativo. Tire-o antes de aumentar."
 
+// raceFirstPT says why an increase is not saved before the race's bonuses.
+const raceFirstPT = "Escolha antes os bônus da raça."
+
 // increaseRoomFor is the points an ability can still take: up to its ceiling and to the largest manual bonus, and
 // none while its manual bonus is negative.
 func increaseRoomFor(own, ceiling, manual int) int {
@@ -181,20 +184,15 @@ func (c *content) takeFeats(b Build, levels []increaseLevel, free map[Ability]in
 	return taken
 }
 
-// takeFeatPoints takes from free what a feat with this increase wrote in the manual bonuses. Where it cannot be told,
-// the doubt goes to the player: a feat whose abilities are all at their ceiling is taken to have written nothing the
-// increases need, and an ability with a negative bonus is taken to be where a feat wrote.
+// takeFeatPoints takes from free the least a feat with this increase can have written in the manual bonuses: its value
+// for each ability it raises, less those of its list at the ceiling or with a negative bonus, and never more than the
+// positive bonuses on its own list. A penalty the feat brought back to exactly 0 cannot be told from the sheet: it is
+// counted as an ability the feat did not write (the manual bonus is the way out).
 func takeFeatPoints(b Build, inc *FeatIncrease, free map[Ability]int, abilities []AbilityScore) {
-	room := slices.ContainsFunc(abilities, func(s AbilityScore) bool {
-		own, ceiling := s.ownAndCeiling()
-		return own < ceiling && slices.Contains(inc.From, s.Ability)
-	})
-	if !room {
-		return
-	}
 	count := inc.Count
-	for _, a := range inc.From {
-		if b.ExtraAbilityBonuses[a] < 0 {
+	for _, s := range abilities {
+		own, ceiling := s.ownAndCeiling()
+		if slices.Contains(inc.From, s.Ability) && (own >= ceiling || b.ExtraAbilityBonuses[s.Ability] < 0) {
 			count--
 		}
 	}
@@ -209,16 +207,38 @@ func takeFeatPoints(b Build, inc *FeatIncrease, free map[Ability]int, abilities 
 // the room the ones before it left. It never changes b nor its feature choices.
 func (c *Content) LayAbilityIncreases(b Build, picks []IncreasePick) (Build, []ChoiceProblem) {
 	laid, _, problems := c.c.layIncreases(b, picks)
+	// Saved while the race's bonuses are open, the increase would be read as them.
+	if len(picks) > 0 && c.c.racePlacedOpen(b) {
+		p := increaseProblem(ChoiceProblemRaceFirst, picks[0].ChoiceKey, 0)
+		p.LabelPT = raceFirstPT
+		problems = append([]ChoiceProblem{p}, problems...)
+	}
 	return laid, problems
+}
+
+// racePlacedOpen says a table race still has bonuses for the player to place, in no pick and not in the manual bonuses.
+func (c *content) racePlacedOpen(b Build) bool {
+	if c.racePlacedPoints(b.Race, b.Subrace) == 0 {
+		return false
+	}
+	scoped := scopedOf(b.FeatureChoices)
+	if c.legacyBonusSet(b.Race, b.ExtraAbilityBonuses, scoped) >= 0 {
+		return false
+	}
+	picks := c.racePicksOf(b.Race, scoped)
+	return picks.set < 0 || len(picks.bonuses()) < len(c.raceBonusSets(b.Race)[picks.set])
 }
 
 // ChoicesWithPicks is Choices of the sheet with the picks laid on it, as the save lays them: each increase choice shows
 // its pick, over what b's own manual bonuses already pay. A race placed by hand is read from b's own bonuses, never
-// from the picks, and what the sheet with the picks would still owe stays missing: no choice it shows done is missing
-// in the save.
+// from the picks. A preview with nothing open is a sheet the save leaves with nothing open: what the sheet with the
+// picks would still owe stays missing, but for the race's open bonuses, which the preview shows as their own choice.
 func (c *Content) ChoicesWithPicks(b Build, picks []IncreasePick) (ChoiceSet, []ChoiceProblem) {
 	laid, states, problems := c.c.layIncreases(b, picks)
-	c.c.markShort(laid, states)
+	// With the race's bonuses open the save is refused anyway, and the picks are not read as them.
+	if !c.c.racePlacedOpen(b) {
+		c.c.markShort(laid, states)
+	}
 	return c.c.choiceSetOf(laid, b.ExtraAbilityBonuses, states), problems
 }
 
