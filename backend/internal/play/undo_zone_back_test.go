@@ -278,3 +278,89 @@ func TestUndoOfTheEndBringsBackWhatACloudHides(t *testing.T) {
 		t.Error("after the undo Pensantus does not see what she saw with the cloud up, want the same")
 	}
 }
+
+// The other roads that end a concentration: a condition that incapacitates, and the save the master asks, rolled at once.
+func TestUndoOfEveryOtherEndBringsTheAreaBack(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, caster string
+		end          func(t *testing.T, z *zoneBack)
+	}{
+		{"a condition the master marks", "Toren", func(t *testing.T, z *zoneBack) {
+			t.Helper()
+			if _, err := z.conditions(t, z.master, z.e, "Toren", []string{"condition:paralyzed"}, true, false); err != nil {
+				t.Fatalf("SetCombatantConditions(paralyzed) error = %v", err)
+			}
+		}},
+		{"a save the master asks and rolls", shamanLabel, func(t *testing.T, z *zoneBack) {
+			t.Helper()
+			z.h.roller.queue(1) // the Xamã fails
+			if _, err := z.askConcentration(t, z.master, z.e, shamanLabel, 30, newKey()); err != nil {
+				t.Fatalf("AskConcentrationSave() error = %v", err)
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			z := newZoneBack(t)
+			u := z.caio
+			if tc.caster == shamanLabel {
+				u = z.master
+			}
+			z.castBeam(t, u, tc.caster, 18, 7)
+			z.wantAreaBack(t, tc.caster, func() { tc.end(t, z) })
+		})
+	}
+}
+
+// While it is ended an area is as one that never was: it answers no call and catches nobody.
+func TestAnEndedAreaDoesNothing(t *testing.T) {
+	t.Parallel()
+	z := newZoneBack(t)
+	z.castBeam(t, z.caio, "Toren", 18, 7)
+	id := z.oneZone(t, z.master, moonbeamKey).GetId()
+	z.endByHand(t, "Toren")()
+	_, err := z.moveZone(t, z.master, id, 17, 7)
+	wantCode(t, "MoveSpellZone of an ended area", err, connect.CodeNotFound)
+	_, err = z.master.combat.EndSpellZone(t.Context(), connect.NewRequest(&playv1.EndSpellZoneRequest{
+		CampaignId: z.campaignID, EncounterId: z.e.GetId(), ZoneId: id, IdempotencyKey: newKey(),
+	}))
+	wantCode(t, "EndSpellZone of an ended area", err, connect.CodeNotFound)
+	lines, hp := len(z.zoneLines(t, z.master, moonbeamKey)), byLabel(t, z.get(t, z.master), "Ogro").GetHitPointsCurrent()
+	z.mustMove(t, z.master, "Ogro", 18, 7)
+	z.passTo(t, z.get(t, z.master), "Ogro")
+	if got := len(z.zoneLines(t, z.master, moonbeamKey)); got != lines {
+		t.Errorf("Moonbeam lines after the ogre entered and started its turn there = %d, want %d", got, lines)
+	}
+	if got := byLabel(t, z.get(t, z.master), "Ogro").GetHitPointsCurrent(); got != hp {
+		t.Errorf("Ogro's hit points = %d, want %d", got, hp)
+	}
+}
+
+// What a web did to a creature goes with the end of its area and comes back with it, once.
+func TestUndoOfTheEndBringsBackAWebAndItsHoldOnce(t *testing.T) {
+	t.Parallel()
+	c := newCaveOf(t, 5, []string{webSpell}, func(a *armed) *charactersv1.Character {
+		return a.caio.druidBarbarian(t, a.campaignID, []string{moonbeamKey})
+	})
+	e := c.passTo(t, c.zoneFight(t), "Pensantus")
+	c.h.roller.queue(1) // the goblin fails
+	c.mustCastArea(t, c.ana, "Pensantus", webSpell, slotOfLevel(2), at(20, 7), nil)
+	id, held := c.oneZone(t, c.master, webSpell).GetId(), c.heldEffects(t, webSpell)
+	if held == 0 {
+		t.Fatal("the web holds nobody: the test proves nothing")
+	}
+	if _, err := c.conditions(t, c.master, e, "Pensantus", nil, false, true); err != nil {
+		t.Fatalf("SetCombatantConditions(end_concentration) error = %v", err)
+	}
+	if zs, got := zonesOf(c.get(t, c.master), webSpell), c.heldEffects(t, webSpell); len(zs) != 0 || got != 0 {
+		t.Fatalf("after the end, webs = %v and effects = %d, want none", zs, got)
+	}
+	c.undoLast(t)
+	if got := c.oneZone(t, c.master, webSpell).GetId(); got != id {
+		t.Errorf("the web back is %q, want %q", got, id)
+	}
+	if got := c.heldEffects(t, webSpell); got != held {
+		t.Errorf("effects of the web after the undo = %d, want %d", got, held)
+	}
+}

@@ -10,17 +10,47 @@ import (
 	"time"
 )
 
-const deleteConcentrationZonesOf = `-- name: DeleteConcentrationZonesOf :many
+const deleteSpellZone = `-- name: DeleteSpellZone :exec
+DELETE FROM spell_zones WHERE id = $1
+`
+
+func (q *Queries) DeleteSpellZone(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, deleteSpellZone, id)
+	return err
+}
+
+const deleteSpellZonesOfCast = `-- name: DeleteSpellZonesOfCast :exec
+DELETE FROM spell_zones WHERE encounter_id = $1 AND cast_id = $2
+`
+
+type DeleteSpellZonesOfCastParams struct {
+	EncounterID string
+	CastID      string
+}
+
+// The undo of a cast takes away the zone it made.
+func (q *Queries) DeleteSpellZonesOfCast(ctx context.Context, arg DeleteSpellZonesOfCastParams) error {
+	_, err := q.db.Exec(ctx, deleteSpellZonesOfCast, arg.EncounterID, arg.CastID)
+	return err
+}
+
+const endConcentrationZonesOf = `-- name: EndConcentrationZonesOf :many
 WITH changed AS (
-    DELETE FROM spell_zones
-    WHERE owner_id = $1 AND concentration
+    UPDATE spell_zones
+    SET ended_at = $1::TIMESTAMPTZ
+    WHERE owner_id = $2 AND concentration AND ended_at IS NULL
     RETURNING id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, ended_at
 )
 SELECT id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, ended_at FROM changed
 ORDER BY created_at, id
 `
 
-type DeleteConcentrationZonesOfRow struct {
+type EndConcentrationZonesOfParams struct {
+	EndedAt time.Time
+	OwnerID string
+}
+
+type EndConcentrationZonesOfRow struct {
 	ID            string
 	EncounterID   string
 	OwnerID       string
@@ -47,16 +77,16 @@ type DeleteConcentrationZonesOfRow struct {
 	EndedAt       *time.Time
 }
 
-// The zones a caster's concentration holds end with it; the rows that went, oldest first.
-func (q *Queries) DeleteConcentrationZonesOf(ctx context.Context, ownerID string) ([]DeleteConcentrationZonesOfRow, error) {
-	rows, err := q.db.Query(ctx, deleteConcentrationZonesOf, ownerID)
+// The zones a caster's concentration holds end with it and are kept, marked, for the undo; the rows marked, oldest first.
+func (q *Queries) EndConcentrationZonesOf(ctx context.Context, arg EndConcentrationZonesOfParams) ([]EndConcentrationZonesOfRow, error) {
+	rows, err := q.db.Query(ctx, endConcentrationZonesOf, arg.EndedAt, arg.OwnerID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []DeleteConcentrationZonesOfRow
+	var items []EndConcentrationZonesOfRow
 	for rows.Next() {
-		var i DeleteConcentrationZonesOfRow
+		var i EndConcentrationZonesOfRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.EncounterID,
@@ -93,33 +123,9 @@ func (q *Queries) DeleteConcentrationZonesOf(ctx context.Context, ownerID string
 	return items, nil
 }
 
-const deleteSpellZone = `-- name: DeleteSpellZone :exec
-DELETE FROM spell_zones WHERE id = $1
-`
-
-func (q *Queries) DeleteSpellZone(ctx context.Context, id string) error {
-	_, err := q.db.Exec(ctx, deleteSpellZone, id)
-	return err
-}
-
-const deleteSpellZonesOfCast = `-- name: DeleteSpellZonesOfCast :exec
-DELETE FROM spell_zones WHERE encounter_id = $1 AND cast_id = $2
-`
-
-type DeleteSpellZonesOfCastParams struct {
-	EncounterID string
-	CastID      string
-}
-
-// The undo of a cast takes away the zone it made.
-func (q *Queries) DeleteSpellZonesOfCast(ctx context.Context, arg DeleteSpellZonesOfCastParams) error {
-	_, err := q.db.Exec(ctx, deleteSpellZonesOfCast, arg.EncounterID, arg.CastID)
-	return err
-}
-
 const getSpellZone = `-- name: GetSpellZone :one
 SELECT id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, ended_at FROM spell_zones
-WHERE id = $1 AND encounter_id = $2
+WHERE id = $1 AND encounter_id = $2 AND ended_at IS NULL
 `
 
 type GetSpellZoneParams struct {
@@ -250,11 +256,12 @@ func (q *Queries) InsertSpellZone(ctx context.Context, arg InsertSpellZoneParams
 
 const listSpellZones = `-- name: ListSpellZones :many
 SELECT id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, ended_at FROM spell_zones
-WHERE encounter_id = $1
+WHERE encounter_id = $1 AND ended_at IS NULL
 ORDER BY created_at, id
 `
 
-// The zones of a combat, oldest first.
+// The zones of a combat, oldest first. A zone that ended with its concentration stays for the undo (ended_at) and is not
+// read here, nor by any other read of the live zones.
 func (q *Queries) ListSpellZones(ctx context.Context, encounterID string) ([]SpellZone, error) {
 	rows, err := q.db.Query(ctx, listSpellZones, encounterID)
 	if err != nil {
@@ -300,10 +307,100 @@ func (q *Queries) ListSpellZones(ctx context.Context, encounterID string) ([]Spe
 	return items, nil
 }
 
+const restoreConcentrationZones = `-- name: RestoreConcentrationZones :many
+WITH changed AS (
+    UPDATE spell_zones AS z
+    SET ended_at = NULL
+    WHERE z.encounter_id = $1 AND z.id = ANY($2::UUID[]) AND z.ended_at IS NOT NULL
+        AND EXISTS (SELECT 1 FROM combatants AS cb WHERE cb.id = z.owner_id AND cb.concentration_spell = z.spell_key)
+    RETURNING id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, ended_at
+)
+SELECT id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, ended_at FROM changed
+ORDER BY created_at, id
+`
+
+type RestoreConcentrationZonesParams struct {
+	EncounterID string
+	Ids         []string
+}
+
+type RestoreConcentrationZonesRow struct {
+	ID            string
+	EncounterID   string
+	OwnerID       string
+	SpellKey      string
+	CastID        string
+	SlotLevel     int32
+	OriginCol     int32
+	OriginRow     int32
+	Squares       []byte
+	SaveAbility   string
+	SaveDc        int32
+	DamageDice    string
+	DamageType    string
+	Concentration bool
+	StartedRound  int32
+	EndsRound     *int32
+	HitMarks      []byte
+	CreatedAt     time.Time
+	Def           []byte
+	WallSide      string
+	WallDx        int16
+	WallDy        int16
+	WallLengthFt  int32
+	EndedAt       *time.Time
+}
+
+// The undo gives back the zones that ended with a concentration, each only if its caster concentrates on its spell again.
+func (q *Queries) RestoreConcentrationZones(ctx context.Context, arg RestoreConcentrationZonesParams) ([]RestoreConcentrationZonesRow, error) {
+	rows, err := q.db.Query(ctx, restoreConcentrationZones, arg.EncounterID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RestoreConcentrationZonesRow
+	for rows.Next() {
+		var i RestoreConcentrationZonesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.EncounterID,
+			&i.OwnerID,
+			&i.SpellKey,
+			&i.CastID,
+			&i.SlotLevel,
+			&i.OriginCol,
+			&i.OriginRow,
+			&i.Squares,
+			&i.SaveAbility,
+			&i.SaveDc,
+			&i.DamageDice,
+			&i.DamageType,
+			&i.Concentration,
+			&i.StartedRound,
+			&i.EndsRound,
+			&i.HitMarks,
+			&i.CreatedAt,
+			&i.Def,
+			&i.WallSide,
+			&i.WallDx,
+			&i.WallDy,
+			&i.WallLengthFt,
+			&i.EndedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setSpellZoneHitMarks = `-- name: SetSpellZoneHitMarks :exec
 UPDATE spell_zones
 SET hit_marks = $2
-WHERE id = $1
+WHERE id = $1 AND ended_at IS NULL
 `
 
 type SetSpellZoneHitMarksParams struct {
@@ -319,7 +416,7 @@ func (q *Queries) SetSpellZoneHitMarks(ctx context.Context, arg SetSpellZoneHitM
 const setSpellZonePlace = `-- name: SetSpellZonePlace :exec
 UPDATE spell_zones
 SET origin_col = $2, origin_row = $3, squares = $4
-WHERE id = $1
+WHERE id = $1 AND ended_at IS NULL
 `
 
 type SetSpellZonePlaceParams struct {

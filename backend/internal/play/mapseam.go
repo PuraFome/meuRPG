@@ -122,7 +122,7 @@ func sightZonesOn(ctx context.Context, conn playdb.DBTX, campaignID, mapID strin
 		FROM spell_zones AS z
 		JOIN encounters AS e ON e.id = z.encounter_id
 		JOIN game_sessions AS g ON g.id = e.game_session_id
-		WHERE g.campaign_id = $1 AND e.map_id = $2 AND e.status <> 'ended' AND z.spell_key = ANY($3)`, campaignID, mapID, keys)
+		WHERE g.campaign_id = $1 AND e.map_id = $2 AND e.status <> 'ended' AND z.ended_at IS NULL AND z.spell_key = ANY($3)`, campaignID, mapID, keys)
 	if err != nil {
 		return fmt.Errorf("read the zones that change what is seen: %w", err)
 	}

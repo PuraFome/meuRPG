@@ -111,22 +111,26 @@ const (
 	zoneEndReplaced      = "concentration_replaced" // the caster began another concentration spell
 )
 
-// endZonesOf ends the zones a combatant's concentration holds, with a line for each: why they ended.
+// endZonesOf ends the zones a combatant's concentration holds, with a line for each: why they ended. The rows stay,
+// marked, and the change keeps their ids and their lines, so that the undo of the end gives them back (RN-22, RN-37).
 func (s *Service) endZonesOf(ctx context.Context, c *combatTx, owner playdb.Combatant, reason string) error {
-	rows, err := c.q.DeleteConcentrationZonesOf(ctx, owner.ID)
+	rows, err := c.q.EndConcentrationZonesOf(ctx, playdb.EndConcentrationZonesOfParams{OwnerID: owner.ID, EndedAt: c.now})
 	if err != nil {
 		return fmt.Errorf("end the spell zones: %w", err)
 	}
 	for _, z := range zonesOfRows(spellZones(rows)) {
 		c.zoneChanged(z)
+		c.endedZones = append(c.endedZones, z.row.ID)
 		if err := s.closeZoneWindows(ctx, c, z.row.ID, endConcentration); err != nil {
 			return err
 		}
 		// Written now, not held for the end of the change: a concentration also ends outside the changes that
 		// flush the lines of the zones (the vitals a character is brought to 0 by).
-		if err := insertEvent(ctx, c, eventLastingEnded, &c.actorUserID, nil, zoneEvent(z, c.enc.Round, owner.Hidden, "ended", reason)); err != nil {
+		line, err := insertEventID(ctx, c, eventLastingEnded, &c.actorUserID, nil, zoneEvent(z, c.enc.Round, owner.Hidden, "ended", reason))
+		if err != nil {
 			return err
 		}
+		c.endedLines = append(c.endedLines, line)
 	}
 	return nil
 }

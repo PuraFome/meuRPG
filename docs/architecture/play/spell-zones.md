@@ -8,8 +8,13 @@ The code is `zones_*.go` in `backend/internal/play`; the rules are in [Rules](..
 A zone is a row of `spell_zones` ([data](../../data/combat.md#spell_zones)): the combat, the caster (`owner_id`), the spell, the squares it covers now, and what a trigger needs (the save and the damage as the cast made them).
 It is not a lasting effect (RN-22).
 A lasting effect belongs to one target and has its own clock; a zone has no single target and carries geometry.
-Its life has three points, each a single call: the cast makes it (`createZone`), the end of a concentration deletes it (`endZonesOf`, called by `endConcentrationEffects`, so every way a concentration ends reaches it, `stopConcentrating` and `endConcentrationAtZero` included), and the start of the caster's turn deletes it when its round is out (`endZonesOutOfTime`).
+Its life has three points, each a single call: the cast makes it (`createZone`), the end of a concentration ends it (`endZonesOf`, called by `endConcentrationEffects`, so every way a concentration ends reaches it, `stopConcentrating` and `endConcentrationAtZero` included), and the start of the caster's turn deletes it when its round is out (`endZonesOutOfTime`).
 The foreign keys delete it with the combat or the caster.
+
+An area that ends with its concentration is marked (`ended_at`), not deleted, and every read of the live areas (`listZones`, `GetSpellZone`, the sight of `mapseam.go`) leaves it out in its SQL: it covers nothing, catches nobody, hides nothing and answers as an area that does not exist.
+The change keeps the ids in its event (`ended_zones`, sent to nobody) and the ids of the "ended" lines (`ended_lines`).
+The undo clears the mark (`endedZonesBack`), after it has given the concentrations back and only for a caster that concentrates on the area's spell again, so the area returns with its squares, end round and hit marks, and the fog looks again (`zonesMoved`).
+The saving throws the area was asking when it ended are closed and are not opened again by the undo.
 
 `zonedef.Defs` (`play/zonedef`) is the table of the twelve spells: kind (damage, restrain, prone, open, retch, spikes or wall), shape and size (`growsFt` is what a slot above the spell's level adds to the radius, `SizeAt`), how the cast places it (`AreaPlacement`), how it moves, the save, when it catches (`OnEnter`, `OnStart`, `OnCast`, `OnTurnEnd`), the effect a restraint puts on a creature (`RestrainKey`), whether it spares the caster's side, whether the cast still hits the creatures inside, and what it does to sight (`Sight`: none, cloud or dark).
 Another spell with a lingering area is another row, plus its entry in the catalogue of lasting effects if it also puts an effect on its targets.
@@ -41,7 +46,7 @@ The undo of the cast puts it all back: the conditions from the recorded `castHit
 The `spell_zone_triggered` lines of the cast and the `lasting_effect_saved` line of an answer to it never close the undo chain (`chainCastZoneCatch`).
 The cast's event keeps its place (`placed`, `area_col`, `area_row`).
 The cast's `cast_id` is on the zone.
-The undo of the cast deletes the zone with that id (`castEffectsBack`).
+The undo of the cast deletes the zone with that id (`castZonesBack`).
 Without a grid (`isTheatre`) a spell is not placed, so there is no zone.
 
 ## When a zone looks

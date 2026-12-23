@@ -1348,6 +1348,22 @@ func (u *undoer) endedConcentrationsBack(ctx context.Context, ev actionEvent) er
 	return nil
 }
 
+// endedZonesBack gives back the areas that ended with a concentration, as they were: an area whose caster is gone, or
+// concentrates on something else by now, stays ended.
+func (u *undoer) endedZonesBack(ctx context.Context, ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, err := u.c.q.RestoreConcentrationZones(ctx, playdb.RestoreConcentrationZonesParams{EncounterID: u.c.enc.ID, Ids: ids})
+	if err != nil {
+		return fmt.Errorf("give back the spell zones: %w", err)
+	}
+	for _, z := range zonesOfRows(spellZones(rows)) {
+		u.c.zoneChanged(z)
+	}
+	return nil
+}
+
 func (u *undoer) wildShapeStarted(ctx context.Context, ev actionEvent) error {
 	return u.s.shapeUndo(ctx, u.c, eventWildShapeStarted, ev, u.find, u.keep)
 }

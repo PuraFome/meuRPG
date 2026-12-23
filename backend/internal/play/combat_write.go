@@ -261,6 +261,8 @@ type combatTx struct {
 	// endedConcentrations are the concentrations the change ended by incapacitating their casters, kept in its
 	// event with the effects (loseToIncapacity).
 	endedConcentrations []endedConcentration
+	// endedZones are the areas that ended with a concentration in the change (endZonesOf), kept in its event.
+	endedZones []string
 	// fell are those a fall of the change put Prone on where its event keeps no conditions from before (fallProne).
 	fell []string
 	// tempCleared are the temporary hit points the ended effects took off, kept in the event
@@ -728,11 +730,12 @@ func (r *changeRun) record(ctx context.Context, c *combatTx, w combatWrite, payl
 // them back (RN-22).
 func withEndedEffects(c *combatTx, payload any) any {
 	ev, ok := payload.(actionEvent)
-	if !ok || len(c.endedEffects)+len(c.endedConcentrations)+len(c.fell) == 0 || !slices.Contains(undoableKinds, c.kind) {
+	if !ok || len(c.endedEffects)+len(c.endedConcentrations)+len(c.endedZones)+len(c.fell) == 0 || !slices.Contains(undoableKinds, c.kind) {
 		return payload
 	}
 	ev.Restore, ev.EndedLines, ev.FollowUps, ev.FollowUpLines = c.endedEffects, c.endedLines, c.followUps, c.followUpLines
 	ev.TempCleared, ev.EndedConcentrations, ev.Fell = c.tempCleared, c.endedConcentrations, c.fell
+	ev.EndedZones = c.endedZones
 	return ev
 }
 
@@ -741,9 +744,11 @@ func withEndedEffects(c *combatTx, payload any) any {
 func (c *combatTx) ownEnded() (restore func()) {
 	was := *c
 	c.endedEffects, c.endedLines, c.followUps, c.followUpLines, c.tempCleared, c.endedConcentrations, c.fell = nil, nil, nil, nil, nil, nil, nil
+	c.endedZones = nil
 	return func() {
 		c.endedEffects, c.endedLines, c.followUps, c.followUpLines = was.endedEffects, was.endedLines, was.followUps, was.followUpLines
 		c.tempCleared, c.endedConcentrations, c.fell = was.tempCleared, was.endedConcentrations, was.fell
+		c.endedZones = was.endedZones
 	}
 }
 

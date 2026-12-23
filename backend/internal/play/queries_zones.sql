@@ -9,25 +9,26 @@ INSERT INTO spell_zones (
 RETURNING *;
 
 -- name: ListSpellZones :many
--- The zones of a combat, oldest first.
+-- The zones of a combat, oldest first. A zone that ended with its concentration stays for the undo (ended_at) and is not
+-- read here, nor by any other read of the live zones.
 SELECT * FROM spell_zones
-WHERE encounter_id = $1
+WHERE encounter_id = $1 AND ended_at IS NULL
 ORDER BY created_at, id;
 
 -- name: GetSpellZone :one
 SELECT * FROM spell_zones
-WHERE id = $1 AND encounter_id = $2;
+WHERE id = $1 AND encounter_id = $2 AND ended_at IS NULL;
 
 -- name: SetSpellZonePlace :exec
 -- A zone that moved: its point of origin and the squares it covers there.
 UPDATE spell_zones
 SET origin_col = $2, origin_row = $3, squares = $4
-WHERE id = $1;
+WHERE id = $1 AND ended_at IS NULL;
 
 -- name: SetSpellZoneHitMarks :exec
 UPDATE spell_zones
 SET hit_marks = $2
-WHERE id = $1;
+WHERE id = $1 AND ended_at IS NULL;
 
 -- name: DeleteSpellZone :exec
 DELETE FROM spell_zones WHERE id = $1;
@@ -36,11 +37,24 @@ DELETE FROM spell_zones WHERE id = $1;
 -- The undo of a cast takes away the zone it made.
 DELETE FROM spell_zones WHERE encounter_id = $1 AND cast_id = $2;
 
--- name: DeleteConcentrationZonesOf :many
--- The zones a caster's concentration holds end with it; the rows that went, oldest first.
+-- name: EndConcentrationZonesOf :many
+-- The zones a caster's concentration holds end with it and are kept, marked, for the undo; the rows marked, oldest first.
 WITH changed AS (
-    DELETE FROM spell_zones
-    WHERE owner_id = $1 AND concentration
+    UPDATE spell_zones
+    SET ended_at = sqlc.arg(ended_at)::TIMESTAMPTZ
+    WHERE owner_id = sqlc.arg(owner_id) AND concentration AND ended_at IS NULL
+    RETURNING *
+)
+SELECT * FROM changed
+ORDER BY created_at, id;
+
+-- name: RestoreConcentrationZones :many
+-- The undo gives back the zones that ended with a concentration, each only if its caster concentrates on its spell again.
+WITH changed AS (
+    UPDATE spell_zones AS z
+    SET ended_at = NULL
+    WHERE z.encounter_id = sqlc.arg(encounter_id) AND z.id = ANY(sqlc.arg(ids)::UUID[]) AND z.ended_at IS NOT NULL
+        AND EXISTS (SELECT 1 FROM combatants AS cb WHERE cb.id = z.owner_id AND cb.concentration_spell = z.spell_key)
     RETURNING *
 )
 SELECT * FROM changed

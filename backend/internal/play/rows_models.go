@@ -34,7 +34,7 @@ func characterEffects[R characterEffectRow](rows []R) []playdb.CharacterEffect {
 
 // spellZoneRow is a row type of a query on spell_zones.
 type spellZoneRow interface {
-	playdb.DeleteConcentrationZonesOfRow
+	playdb.EndConcentrationZonesOfRow | playdb.RestoreConcentrationZonesRow
 }
 
 func spellZones[R spellZoneRow](rows []R) []playdb.SpellZone {

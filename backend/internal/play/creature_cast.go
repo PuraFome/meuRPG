@@ -596,6 +596,9 @@ func (s *Service) stopConcentrating(ctx context.Context, c *combatTx, target pla
 	if ev.Dismissed, err = s.endSummons(ctx, c, target); err != nil {
 		return err
 	}
-	// The effects the concentration held end with it (RN-22).
-	return s.endConcentrationEffects(ctx, c, target, endConcentration)
+	// The effects and the areas the concentration held end with it (RN-22); the event names the areas, for the undo.
+	before := len(c.endedZones)
+	err = s.endConcentrationEffects(ctx, c, target, endConcentration)
+	ev.EndedZones = slices.Clone(c.endedZones[before:])
+	return err
 }

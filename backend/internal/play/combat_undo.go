@@ -860,6 +860,10 @@ func (s *Service) takeBack(ctx context.Context, c *combatTx, kind string, ev act
 	if err := u.endedConcentrationsBack(ctx, ev); err != nil {
 		return nil, err
 	}
+	// After every road that gives a concentration back: an area returns only with its own.
+	if err := u.endedZonesBack(ctx, ev.EndedZones); err != nil {
+		return nil, err
+	}
 	if err := u.readiedUseBack(ctx, kind, ev); err != nil {
 		return nil, err
 	}

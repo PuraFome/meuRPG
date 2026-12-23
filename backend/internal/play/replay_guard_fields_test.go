@@ -30,6 +30,7 @@ var replayRestoredBy = map[string]string{
 	"endedAir":            "assigned by undoInTx before anything is taken back; no replay runs in an undo and nothing writes into it",
 	"endedConcentrations": "a replay gets an empty one (ownEnded): writeAmbient puts the old one back",
 	"endedEffects":        "a replay gets an empty one (ownEnded): writeAmbient puts the old one back",
+	"endedZones":          "a replay gets an empty one (ownEnded): writeAmbient puts the old one back",
 	"endedLines":          "a replay gets an empty one (ownEnded): writeAmbient puts the old one back",
 	"fell":                "a replay gets an empty one (ownEnded): writeAmbient puts the old one back",
 	"followUps":           "a replay gets an empty one (ownEnded): writeAmbient puts the old one back",

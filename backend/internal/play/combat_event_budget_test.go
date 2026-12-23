@@ -29,6 +29,7 @@ func withHelpers(reveal, followLines, ended, follow, marks, windows int) actionE
 	}
 	if ended > 0 {
 		ev.EndedLines = budgetIDs(3, ended)
+		ev.EndedZones = budgetIDs(11, ended)
 	}
 	targets := budgetIDs(5, follow)
 	for i, id := range budgetIDs(4, follow) {
@@ -62,12 +63,12 @@ func encodedWithout(t *testing.T, ev actionEvent, names []string) []byte {
 }
 
 // TestTrimUndoHelpers: an event over the payload budget drops its undo helpers in the
-// fixed order (the line lists, then follow_ups, marks_before, ended_concentrations and closed_windows), only the
+// fixed order (the line lists, then follow_ups, marks_before, ended_concentrations, ended_zones and closed_windows), only the
 // ones it has and only as many as it takes to fit, and keeps the rest of the event as it
 // was; an event under the budget is written whole.
 func TestTrimUndoHelpers(t *testing.T) {
 	t.Parallel()
-	order := []string{"reveal_lines", "follow_up_lines", "ended_lines", "follow_ups", "marks_before", "ended_concentrations", "closed_windows"}
+	order := []string{"reveal_lines", "follow_up_lines", "ended_lines", "follow_ups", "marks_before", "ended_concentrations", "ended_zones", "closed_windows"}
 	var names []string
 	for _, h := range undoHelpers {
 		names = append(names, h.name)
