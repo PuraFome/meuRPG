@@ -85,6 +85,7 @@
     }
     @if (r.asksDamage()) {
       <app-attack-damage-step
+        [compact]="true"
         [state]="r.state"
         [damage]="r.damage"
         [actions]="r.rolls"
