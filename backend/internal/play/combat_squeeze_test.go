@@ -1,6 +1,7 @@
 package play
 
 import (
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -81,5 +82,46 @@ func TestSqueezeAnUndoBringsItBack(t *testing.T) {
 	c.undoLast(t)
 	if ogre := c.who(t, c.master, "Ogro"); !squeezedOn(ogre, [2]int32{16, 2}, [2]int32{16, 3}) {
 		t.Errorf("after the undo the ogre reads squeezed %v %v", ogre.GetSqueezed(), ogre.GetSqueezedSquares())
+	}
+}
+
+// The other way round: a creature squeezed by a move is whole after the undo.
+func TestSqueezeAnUndoMakesItWholeAgain(t *testing.T) {
+	t.Parallel()
+	c, _ := squeezedCave(t)
+	c.terrain.addWalls(grid.Square{Col: 21, Row: 5}, grid.Square{Col: 21, Row: 6})
+	c.mustMove(t, c.master, "Ogro", 18, 5)
+	c.mustMove(t, c.master, "Ogro", 20, 5)
+	if ogre := c.who(t, c.master, "Ogro"); !squeezedOn(ogre, [2]int32{20, 5}, [2]int32{20, 6}) {
+		t.Fatalf("the ogre beside the wall reads squeezed %v %v", ogre.GetSqueezed(), ogre.GetSqueezedSquares())
+	}
+	c.undoLast(t)
+	if ogre := c.who(t, c.master, "Ogro"); ogre.GetSqueezed() || len(ogre.GetSqueezedSquares()) != 0 {
+		t.Errorf("after the undo the ogre on open floor reads squeezed %v", ogre.GetSqueezedSquares())
+	}
+}
+
+// The master undoing a move into a smaller space and a move out of one leaves the combat as it was, the row's space
+// included.
+func TestSqueezeUndoLeavesNothingBehind(t *testing.T) {
+	t.Parallel()
+	c, _ := squeezedCave(t)
+	c.terrain.addWalls(grid.Square{Col: 21, Row: 5}, grid.Square{Col: 21, Row: 6})
+	c.mustMove(t, c.master, "Ogro", 18, 5) // a change, so that the squeezed row is written before the picture
+	w := newUndoWatch(t, c.armed)
+	w.run(t, "a move into a smaller space", nil, func() { c.mustMove(t, c.master, "Ogro", 20, 5) })
+	c.mustMove(t, c.master, "Ogro", 20, 5)
+	w.run(t, "a move out of a smaller space", nil, func() { c.mustMove(t, c.master, "Ogro", 18, 5) })
+}
+
+// The master's drop over a creature names who is in the space to the master.
+func TestSqueezeTheMastersDropNamesWhoIsThere(t *testing.T) {
+	t.Parallel()
+	c, _ := squeezedCave(t)
+	c.mustMove(t, c.master, "Toren", 9, 9)
+	_, err := c.move(t, c.master, "Ogro", 8, 8)
+	blocked := wantBlockedBy(t, "the drop", err, reasonOccupied)
+	if !slices.Contains(blocked.GetCombatantIds(), c.id(t, "Toren")) {
+		t.Errorf("combatant_ids = %v, want Toren", blocked.GetCombatantIds())
 	}
 }
