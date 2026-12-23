@@ -168,6 +168,8 @@ func carryRider(ctx context.Context, q *playdb.Queries, mountID string) error {
 type unseat struct {
 	Rider string `json:"rider"`
 	Mount string `json:"mount"`
+	// Air says whether the rider was in the air, which getting off changes; nil when the event does not say, and the row stays.
+	Air *bool `json:"air,omitempty"`
 }
 
 // setRiderLink writes the mount the rider sits on (nil: none) and leaves the rest of the row as it is.
@@ -200,6 +202,35 @@ func seatRiders(ctx context.Context, q *playdb.Queries, cs []playdb.Combatant, u
 		if err := setRiderLink(ctx, q, *rider, &mount.ID); err != nil {
 			return err
 		}
+		if u.Air == nil {
+			continue
+		}
+		if err := q.SetCombatantAirborne(ctx, playdb.SetCombatantAirborneParams{ID: rider.ID, Airborne: *u.Air}); err != nil {
+			return fmt.Errorf("put back where the rider was: %w", err)
+		}
+	}
+	return nil
+}
+
+// dismounting is the rider as it stands once off the mount: in the air when the mount is and it has a fly speed of its own.
+func dismounting(rider, mount playdb.Combatant) playdb.Combatant {
+	rider.Airborne = mount.Airborne && rider.SpeedFlyFt > 0
+	return rider
+}
+
+// asRidden is the rider as the viewer reads where it is: with a mount the viewer sees, as it would stand off it (dismounting);
+// with no mount, or one the viewer does not see, as the row keeps it. Nothing is written.
+func (v combatViewer) asRidden(cs []playdb.Combatant, c playdb.Combatant) playdb.Combatant {
+	if mount := ridingOn(cs, c); mount != nil && v.sees(*mount) {
+		return dismounting(c, *mount)
+	}
+	return c
+}
+
+// landRiders writes where the rider of the mount stands once off it (dismounting). It runs before the link goes.
+func landRiders(ctx context.Context, q *playdb.Queries, mountID string) error {
+	if err := q.LandRiders(ctx, mountID); err != nil {
+		return fmt.Errorf("write where the rider stands: %w", err)
 	}
 	return nil
 }
@@ -245,7 +276,7 @@ func (v combatViewer) mayMove(cs []playdb.Combatant, c playdb.Combatant) error {
 	return v.mayAct(c)
 }
 
-// mountedFor is the refusal of a rider's own move or teleport, as the viewer may be told: MOUNTED, unless the viewer does not see the
+// mountedFor is the refusal of a rider's own move, as the viewer may be told: MOUNTED, unless the viewer does not see the
 // mount (it is hidden): then it is the refusal the viewer gets for something in the way, and says nothing of what the rider sits on.
 func mountedFor(v combatViewer, cs []playdb.Combatant, rider playdb.Combatant, otherwise error) error {
 	if mount := ridingOn(cs, rider); mount != nil && !v.sees(*mount) {
@@ -282,7 +313,7 @@ func (u *undoer) dismountBack(ctx context.Context, ev actionEvent) error {
 }
 
 // rideBack puts the rider's link, square, movement and cover mark back as the event kept them; on is the mount it sat on, or nil. The
-// move of the turn was free, or the ride could not have been made.
+// turn's mount or dismount is free again, or as the event says for a teleport's dismount, which neither needs nor uses it.
 func (u *undoer) rideBack(ctx context.Context, ev actionEvent, on *string) error {
 	who, ok := u.find(ev.Actor)
 	if ev.From == nil {
@@ -297,9 +328,14 @@ func (u *undoer) rideBack(ctx context.Context, ev actionEvent, on *string) error
 	}
 	if err := u.c.q.SetCombatantRide(ctx, playdb.SetCombatantRideParams{
 		ID: who.ID, MountedOnID: on, GridCol: col, GridRow: row,
-		MovementUsedFt: ev.From.UsedDFt / undoDFtPerFt, MovementUsedDft: ev.From.UsedDFt, MountMoveUsed: false, CoverMark: coverOrNone(ev.From.Cover),
+		MovementUsedFt: ev.From.UsedDFt / undoDFtPerFt, MovementUsedDft: ev.From.UsedDFt, MountMoveUsed: ev.MoveUsed, CoverMark: coverOrNone(ev.From.Cover),
 	}); err != nil {
 		return fmt.Errorf("put back the ride: %w", err)
+	}
+	if ev.From.Airborne != nil { // getting off set it from the mount's
+		if err := putAirBack(ctx, u.c, map[string]bool{who.ID: *ev.From.Airborne}); err != nil {
+			return err
+		}
 	}
 	return u.joinBack(ctx, ev.Join)
 }

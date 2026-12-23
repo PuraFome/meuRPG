@@ -54,4 +54,10 @@ describe('moveLine', () => {
     });
     expect(moveLine(own({ label: 'Toren' }), true).lead).toBe('Indisponível: Agarrado.');
   });
+
+  it('draws the most left of the greater speed (board state 9)', () => {
+    const line = moveLine(own({ speedDft: 600, movementLeftDft: 400, movementLeftFt: 40 }), false);
+    expect(plain(line.lead)).toBe('Restam 12,0 m');
+    expect(Math.round(line.percent)).toBe(67);
+  });
 });

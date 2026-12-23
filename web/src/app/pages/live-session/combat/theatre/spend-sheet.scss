@@ -80,7 +80,7 @@
 }
 
 .limit {
-  margin: 0;
+  margin: 12px 0 0;
   font-size: var(--mr-font-15);
   line-height: 20px;
   color: var(--mr-ink-muted);
@@ -128,4 +128,11 @@
   --mat-button-filled-disabled-container-color: var(--mr-surface);
   --mat-button-filled-disabled-label-text-color: var(--mr-ink-muted);
   border: 1px dashed var(--mr-control-line);
+}
+
+// "Cai em terreno difícil": a whole line of the sheet, a 44 px target.
+.landing {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
 }

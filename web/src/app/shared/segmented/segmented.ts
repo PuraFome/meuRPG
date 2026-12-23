@@ -42,6 +42,7 @@ let nextId = 0;
             [value]="s.value"
             [checked]="s.value === value()"
             [disabled]="s.disabled ?? false"
+            [attr.aria-describedby]="s.disabled ? describedBy() || null : null"
             (change)="choose.emit(s.value)"
           />
           @if (appearance() === 'buttons') {
@@ -68,6 +69,8 @@ export class Segmented<T extends string> {
   readonly wrap = input(false);
   /** From a phone's width down the options are full-width rows of one group (a label that cannot keep one line in an equal share). */
   readonly stackOnPhone = input(false);
+  /** The id of the text that says why a disabled choice is off; only the disabled radios point to it. */
+  readonly describedBy = input('');
   readonly choose = output<T>();
   protected readonly name = `seg-${nextId++}`;
 }

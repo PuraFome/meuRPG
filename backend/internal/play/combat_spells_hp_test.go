@@ -481,13 +481,23 @@ func TestRN18_PoolSpellsFollowTheDiceMode(t *testing.T) {
 // the wolf form (11 hit points). Pensantus is on turn.
 func newBeastFormCasters(t *testing.T) (a *armed, e *playv1.Encounter) {
 	t.Helper()
+	a, e = newFormCasters(t, 5, wolfKey)
+	if w := a.vitals(t, a.bri); w.GetWildShape().GetHitPointsCurrent() != 11 || w.GetHitPointsCurrent() != 38 {
+		t.Fatalf("fixture: beast %v, own %d; want the wolf at 11 and her own 38", w.GetWildShape(), w.GetHitPointsCurrent())
+	}
+	return a, e
+}
+
+// newFormCasters is newBeastFormCasters with the druid's level and form chosen.
+func newFormCasters(t *testing.T, druidLevel int32, beast string) (a *armed, e *playv1.Encounter) {
+	t.Helper()
 	a = newArmedWith(t, func(a *armed) {
 		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 5,
 			&rulesv1.AbilityScores{Strength: 16, Dexterity: 13, Constitution: 14, Intelligence: 10, Wisdom: 10, Charisma: 8}, []string{battleaxe}, nil)
 		spells := []string{sleepSpell, wordKill}
 		a.pens = a.ana.caster(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 17,
 			&rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 20, Wisdom: 10, Charisma: 8}, nil, nil, spells, spells)
-		a.bri = a.bia.caster(t, a.campaignID, "Sálvia", "class:druid", "race:half-elf", 5,
+		a.bri = a.bia.caster(t, a.campaignID, "Sálvia", "class:druid", "race:half-elf", druidLevel,
 			&rulesv1.AbilityScores{Strength: 10, Dexterity: 12, Constitution: 14, Intelligence: 10, Wisdom: 16, Charisma: 8}, nil, nil, nil,
 			[]string{conjureAnimals})
 	})
@@ -500,11 +510,7 @@ func newBeastFormCasters(t *testing.T) (a *armed, e *playv1.Encounter) {
 			"Sálvia": {6, 5}, "Capitão Goblin": {5, 5}, "Goblin": {6, 6}, "Pensantus": {12, 2}, "Toren": {2, 2},
 		},
 	})
-	e = a.mustAssume(t, a.bia, a.bri, wolfKey).GetEncounter()
-	w := a.vitals(t, a.bri)
-	if w.GetWildShape().GetHitPointsCurrent() != 11 || w.GetHitPointsCurrent() != 38 {
-		t.Fatalf("fixture: beast %v, own %d; want the wolf at 11 and her own 38", w.GetWildShape(), w.GetHitPointsCurrent())
-	}
+	e = a.mustAssume(t, a.bia, a.bri, beast).GetEncounter()
 	e = a.passTo(t, e, "Pensantus")
 	return a, e
 }

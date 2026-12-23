@@ -98,7 +98,7 @@ describe('npc card view', () => {
 
   it('builds the stats of a map and of a theatre', () => {
     const c = combatant({
-      speedDft: 90,
+      speedDft: 300,
       speedFt: 30,
       movementLeftDft: 0,
       movementLeftFt: 0,

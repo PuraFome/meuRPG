@@ -168,7 +168,8 @@ describe('CombatState', () => {
         reactionUsed: true,
         movementUsedDft: 100,
         movementLeftDft: 0,
-        speedDft: 100,
+        speedDft: 600,
+        speedFt: 30,
       }),
     ];
     state.apply(
@@ -186,7 +187,8 @@ describe('CombatState', () => {
       bonusActionUsed: false,
       reactionUsed: false,
       movementUsedDft: 0,
-      movementLeftDft: 100,
+      movementLeftDft: 600,
+      movementLeftFt: 60,
     });
     expect(dead.actionUsed).toBe(true);
   });

@@ -1,15 +1,17 @@
 # Roadmap
 
 The app is built, hardened, rehearsed and running in production (see [Operations](operations/README.md)).
-The MVP is session zero, the table's first full session through the app: its first three floors, played at levels 3, 4 and 5.
-The rules engine ships one version per character level, each holding what the party first needs at that level, and each ships before the party reaches it.
+The MVP is session zero, the table's first full session through the app.
+It holds what that first evening needs; what the master can work around that night comes right after it.
+Then the rules engine ships one version per character level, each holding what the party first needs at that level, and each ships before the party reaches it.
 Then come "Antes de outra mesa", the English UI and the post-MVP stories.
 There are no dates: the pace depends on everyone's free time.
 
 ```mermaid
 flowchart LR
-    done["Built: milestones 1 to 10 and what shipped since"] --> zero["Session zero: v0.3 to v0.5"]
-    zero --> levels["v0.6 to v0.12: one version per level"]
+    done["Built: milestones 1 to 10 and what shipped since"] --> zero["Sessão zero: the table's first evening"]
+    zero --> after["Depois da primeira noite: what the master could work around"]
+    after --> levels["v0.4 to v0.12: one version per level"]
     levels --> second["Antes de outra mesa (v1.0): the rest, ready for a second table"]
     second --> i18n["English UI"]
     i18n --> later["Post-MVP stories"]
@@ -46,15 +48,15 @@ Also built:
 
 ## Next
 
-1. **Session zero: the milestones "Sessão zero" (v0.3), v0.4 and v0.5.** The MVP waits for them.
-   v0.3 holds what a level-3 party of the table's characters and the first floor need: the general rules, the spells and class features the party reaches by level 3, and what the party makes or buys.
-   v0.4 and v0.5 add what the party first needs at levels 4 and 5.
-   An effect that is rarer at the table is applied by the master by hand, and its automation waits in "Antes de outra mesa"; a comment on an issue says which part of it stays in its version.
-   v0.3's acceptance is the characters built at level 3 and a rehearsal of the first floor's fights; v0.4's and v0.5's are the level-up ladder's rungs for their levels.
-2. **v0.6 to v0.12.** One version per level, each shipped before the party reaches that level, with the ladder's rung for its level as its acceptance.
+1. **"Sessão zero".** The MVP waits for it.
+   It holds what the table's first evening needs: play that stops, a rule that goes wrong with nobody at the table noticing, something typed or played that is lost, and a way round that would cost the master more than a few taps in every session.
+   What the evening can do without waits in the next two milestones; a comment on an issue says which part of it stays.
+   Its acceptance is a rehearsal of the table's characters in a fight.
+2. **"Depois da primeira noite".** What somebody at the table notices that evening and the master puts right in a few taps, or by saying it aloud.
+3. **v0.4 to v0.12.** One version per level, each shipped before the party reaches that level, with the level-up ladder's rung for its level as its acceptance.
    When a floor is prepared, the issues it uses move into the version that ships before it.
-3. **"Antes de outra mesa" (v1.0).** Everything no version needs yet: the classes and subclasses the party lacks, features past level 12, the automation of rarer effects, and what must hold before a second table uses the app ([#657](https://github.com/PuraFome/meuRPG/issues/657), [#658](https://github.com/PuraFome/meuRPG/issues/658) and [#659](https://github.com/PuraFome/meuRPG/issues/659)).
-4. **English UI** ([#656](https://github.com/PuraFome/meuRPG/issues/656)).
+4. **"Antes de outra mesa" (v1.0).** Everything no version needs yet: the classes and subclasses the party lacks, features past level 12, the automation of rarer effects, and what must hold before a second table uses the app ([#657](https://github.com/PuraFome/meuRPG/issues/657), [#658](https://github.com/PuraFome/meuRPG/issues/658) and [#659](https://github.com/PuraFome/meuRPG/issues/659)).
+5. **English UI** ([#656](https://github.com/PuraFome/meuRPG/issues/656)).
    The screens are in Portuguese until then.
    Then the post-MVP stories below.
 

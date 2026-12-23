@@ -494,10 +494,10 @@ type CombatServiceClient interface {
 	// one, plus 5 ft for each square of difficult terrain it enters and for each
 	// square holding another creature (once per square). A wall, a three-quarters
 	// cover square or a squeeze between two of them blocks the line; an enemy
-	// blocks it too, unless the two are two sizes apart; nobody ends in another
-	// creature's square (only Tiny with Tiny). A creature whose fly speed is at least
-	// its walking speed moves as a flier: difficult terrain, water and climbing cost it
-	// nothing. For any other, each foot over water or a climbable surface costs 1 extra
+	// blocks it too, unless the two are two sizes apart (a halfling also passes a larger one); nobody ends in another
+	// creature's square (only Tiny with Tiny). A creature in the air
+	// (Combatant.airborne) moves as a flier: the ground's difficult terrain costs it nothing, a Web's does. One that walks and
+	// flies says the way of each move (`mode`). For any other, each foot over water or a climbable surface costs 1 extra
 	// foot unless it has the swim or the climb speed, which the move then spends
 	// (Combatant.speed_dft). The burrow speed is not spent.
 	// The master moves anyone anywhere for free, except an NPC he drags on its own turn:
@@ -517,15 +517,18 @@ type CombatServiceClient interface {
 	//
 	// `jump` turns it into a jump (D3): LONG goes to the square without paying for
 	// difficult terrain on the way (it cannot cross a wall or land on a creature),
-	// and costs its length in movement; HIGH spends `jump_height_dft` of movement
-	// and moves nobody. The limits come from the sheet (GetTurnOptions,
+	// and costs its length in movement, twice when it drags a creature at half speed; HIGH spends `jump_height_dft` of movement
+	// and moves nobody. A player's Prone creature does not jump, on the ground or in the
+	// air, and one on the ground does not take off (`mode` FLY): both are
+	// `failed_precondition`, STAND_UP_FIRST; the master is let through. The limits
+	// come from the sheet (GetTurnOptions,
 	// options.jumps) and a running start needs a move of 10 ft or more on foot
 	// right before. A move clears the master's manual cover mark of the combatant
 	// (SetCombatantCover).
 	//
 	// Only in GRID mode: in THEATRE mode there are no squares, so every move, jump
 	// and placement is refused with `failed_precondition` (EncounterBlocked,
-	// NEEDS_A_MAP). Spend the movement with SpendMovement instead.
+	// NEEDS_A_MAP). Spend the movement, or the jump, with SpendMovement instead.
 	MoveCombatant(context.Context, *connect.Request[v1.MoveCombatantRequest]) (*connect.Response[v1.MoveCombatantResponse], error)
 	// GetMoveOptions says where a combatant can go in one straight move: every
 	// square it reaches with its movement left, with what the move costs, and, for
@@ -552,7 +555,9 @@ type CombatServiceClient interface {
 	//     their character.
 	//   - `failed_precondition`: the combat is not ACTIVE (NOT_ACTIVE) or it is not
 	//     the combatant's turn (NOT_YOUR_TURN), for a player; the combatant is not
-	//     on the map (NOT_PLACED).
+	//     on the map (NOT_PLACED); a player asks the LONG jump's squares of a Prone
+	//     creature (STAND_UP_FIRST, with or without a map), or the squares it flies to
+	//     (`mode` FLY) of a Prone creature on the ground (STAND_UP_FIRST, on a map).
 	//
 	// In THEATRE mode the answer is valid and empty: no square is reachable or
 	// refused, and `movement_left_dft` is what SpendMovement can still spend.
@@ -562,13 +567,22 @@ type CombatServiceClient interface {
 	// It adds to the combatant's movement used this turn (`movement_used_dft`, the
 	// same field MoveCombatant uses, kept in tenths of a foot) and never passes the
 	// movement the turn has: its speed (the better of walking and flying), twice
-	// after the Dash action. The server does not judge the path or the distance:
-	// the master does. The caller's own combatant on its turn, for a player (and for
+	// after the Dash action. A creature that crawls (Prone and not flying) pays twice
+	// the distance, the master's spend too. The server does not judge the path or the
+	// distance: the master does. The caller's own combatant on its turn, for a player (and for
 	// the creatures of their character); any combatant for the master, who is
 	// held to the same limit. It is the combatant's movement in the combat log
 	// ("gastou 6,0 m de movimento") when it is the combatant's turn, and the
 	// master can undo it (UndoLastAction). It provokes nothing: the master offers
 	// the opportunity attack (OfferOpportunity).
+	//
+	// With `jump` it is a jump instead: `jump_dft` is its length (LONG) or height (HIGH), in
+	// tenths of a foot, and costs as much movement; `distance_ft` is ignored. A player is
+	// held to the jump's limit (options.jumps of GetTurnOptions) with the running start the
+	// request says (`jump_running_start`; nothing measures the walk), and a player's Prone
+	// creature does not jump. The master is held only to the movement left. A crawl does not
+	// double a jump. The log line is the one of a jump on a map; `landing_difficult` (LONG
+	// only) is written in the master's line, for the landing check.
 	//
 	// The answer tells what is left (`movement_left_dft`), so the screen says
 	// "Restam 3,0 m". Every stream gets `encounter_changed`.
@@ -578,12 +592,16 @@ type CombatServiceClient interface {
 	//     hidden NPC is not found for a player).
 	//   - `permission_denied`: the caller is a player and the combatant is not
 	//     theirs.
-	//   - `invalid_argument`: `distance_ft` is not 1 to 600.
+	//   - `invalid_argument`: without `jump`, `distance_ft` is not 1 to 600; with it,
+	//     `jump` is not LONG or HIGH or `jump_dft` is not 1 to 1000; `landing_difficult`
+	//     without a LONG jump.
 	//   - `failed_precondition`: the combat is a GRID one (THEATRE_ONLY); it is
 	//     ended (ENCOUNTER_ENDED) or not ACTIVE (NOT_ACTIVE); for a player, it is not
 	//     the combatant's turn (NOT_YOUR_TURN) or an opportunity attack on it waits
-	//     for its answer (OPPORTUNITY_PENDING); the distance is more than the
-	//     movement left (TOO_FAR, with missing_ft and missing_dft).
+	//     for its answer (OPPORTUNITY_PENDING); the movement it costs is more than the
+	//     movement left (TOO_FAR, with missing_ft and missing_dft); for a player, a jump
+	//     past its limit (TOO_FAR, also with jump_limit_dft and jump_running_start) or of
+	//     a Prone creature (STAND_UP_FIRST).
 	SpendMovement(context.Context, *connect.Request[v1.SpendMovementRequest]) (*connect.Response[v1.SpendMovementResponse], error)
 	// StandUp is "Levantar-se": the combatant stands up from Prone (SRD 5.1, "Being
 	// Prone": standing up takes an amount of movement equal to half your speed, and you
@@ -2823,10 +2841,10 @@ type CombatServiceHandler interface {
 	// one, plus 5 ft for each square of difficult terrain it enters and for each
 	// square holding another creature (once per square). A wall, a three-quarters
 	// cover square or a squeeze between two of them blocks the line; an enemy
-	// blocks it too, unless the two are two sizes apart; nobody ends in another
-	// creature's square (only Tiny with Tiny). A creature whose fly speed is at least
-	// its walking speed moves as a flier: difficult terrain, water and climbing cost it
-	// nothing. For any other, each foot over water or a climbable surface costs 1 extra
+	// blocks it too, unless the two are two sizes apart (a halfling also passes a larger one); nobody ends in another
+	// creature's square (only Tiny with Tiny). A creature in the air
+	// (Combatant.airborne) moves as a flier: the ground's difficult terrain costs it nothing, a Web's does. One that walks and
+	// flies says the way of each move (`mode`). For any other, each foot over water or a climbable surface costs 1 extra
 	// foot unless it has the swim or the climb speed, which the move then spends
 	// (Combatant.speed_dft). The burrow speed is not spent.
 	// The master moves anyone anywhere for free, except an NPC he drags on its own turn:
@@ -2846,15 +2864,18 @@ type CombatServiceHandler interface {
 	//
 	// `jump` turns it into a jump (D3): LONG goes to the square without paying for
 	// difficult terrain on the way (it cannot cross a wall or land on a creature),
-	// and costs its length in movement; HIGH spends `jump_height_dft` of movement
-	// and moves nobody. The limits come from the sheet (GetTurnOptions,
+	// and costs its length in movement, twice when it drags a creature at half speed; HIGH spends `jump_height_dft` of movement
+	// and moves nobody. A player's Prone creature does not jump, on the ground or in the
+	// air, and one on the ground does not take off (`mode` FLY): both are
+	// `failed_precondition`, STAND_UP_FIRST; the master is let through. The limits
+	// come from the sheet (GetTurnOptions,
 	// options.jumps) and a running start needs a move of 10 ft or more on foot
 	// right before. A move clears the master's manual cover mark of the combatant
 	// (SetCombatantCover).
 	//
 	// Only in GRID mode: in THEATRE mode there are no squares, so every move, jump
 	// and placement is refused with `failed_precondition` (EncounterBlocked,
-	// NEEDS_A_MAP). Spend the movement with SpendMovement instead.
+	// NEEDS_A_MAP). Spend the movement, or the jump, with SpendMovement instead.
 	MoveCombatant(context.Context, *connect.Request[v1.MoveCombatantRequest]) (*connect.Response[v1.MoveCombatantResponse], error)
 	// GetMoveOptions says where a combatant can go in one straight move: every
 	// square it reaches with its movement left, with what the move costs, and, for
@@ -2881,7 +2902,9 @@ type CombatServiceHandler interface {
 	//     their character.
 	//   - `failed_precondition`: the combat is not ACTIVE (NOT_ACTIVE) or it is not
 	//     the combatant's turn (NOT_YOUR_TURN), for a player; the combatant is not
-	//     on the map (NOT_PLACED).
+	//     on the map (NOT_PLACED); a player asks the LONG jump's squares of a Prone
+	//     creature (STAND_UP_FIRST, with or without a map), or the squares it flies to
+	//     (`mode` FLY) of a Prone creature on the ground (STAND_UP_FIRST, on a map).
 	//
 	// In THEATRE mode the answer is valid and empty: no square is reachable or
 	// refused, and `movement_left_dft` is what SpendMovement can still spend.
@@ -2891,13 +2914,22 @@ type CombatServiceHandler interface {
 	// It adds to the combatant's movement used this turn (`movement_used_dft`, the
 	// same field MoveCombatant uses, kept in tenths of a foot) and never passes the
 	// movement the turn has: its speed (the better of walking and flying), twice
-	// after the Dash action. The server does not judge the path or the distance:
-	// the master does. The caller's own combatant on its turn, for a player (and for
+	// after the Dash action. A creature that crawls (Prone and not flying) pays twice
+	// the distance, the master's spend too. The server does not judge the path or the
+	// distance: the master does. The caller's own combatant on its turn, for a player (and for
 	// the creatures of their character); any combatant for the master, who is
 	// held to the same limit. It is the combatant's movement in the combat log
 	// ("gastou 6,0 m de movimento") when it is the combatant's turn, and the
 	// master can undo it (UndoLastAction). It provokes nothing: the master offers
 	// the opportunity attack (OfferOpportunity).
+	//
+	// With `jump` it is a jump instead: `jump_dft` is its length (LONG) or height (HIGH), in
+	// tenths of a foot, and costs as much movement; `distance_ft` is ignored. A player is
+	// held to the jump's limit (options.jumps of GetTurnOptions) with the running start the
+	// request says (`jump_running_start`; nothing measures the walk), and a player's Prone
+	// creature does not jump. The master is held only to the movement left. A crawl does not
+	// double a jump. The log line is the one of a jump on a map; `landing_difficult` (LONG
+	// only) is written in the master's line, for the landing check.
 	//
 	// The answer tells what is left (`movement_left_dft`), so the screen says
 	// "Restam 3,0 m". Every stream gets `encounter_changed`.
@@ -2907,12 +2939,16 @@ type CombatServiceHandler interface {
 	//     hidden NPC is not found for a player).
 	//   - `permission_denied`: the caller is a player and the combatant is not
 	//     theirs.
-	//   - `invalid_argument`: `distance_ft` is not 1 to 600.
+	//   - `invalid_argument`: without `jump`, `distance_ft` is not 1 to 600; with it,
+	//     `jump` is not LONG or HIGH or `jump_dft` is not 1 to 1000; `landing_difficult`
+	//     without a LONG jump.
 	//   - `failed_precondition`: the combat is a GRID one (THEATRE_ONLY); it is
 	//     ended (ENCOUNTER_ENDED) or not ACTIVE (NOT_ACTIVE); for a player, it is not
 	//     the combatant's turn (NOT_YOUR_TURN) or an opportunity attack on it waits
-	//     for its answer (OPPORTUNITY_PENDING); the distance is more than the
-	//     movement left (TOO_FAR, with missing_ft and missing_dft).
+	//     for its answer (OPPORTUNITY_PENDING); the movement it costs is more than the
+	//     movement left (TOO_FAR, with missing_ft and missing_dft); for a player, a jump
+	//     past its limit (TOO_FAR, also with jump_limit_dft and jump_running_start) or of
+	//     a Prone creature (STAND_UP_FIRST).
 	SpendMovement(context.Context, *connect.Request[v1.SpendMovementRequest]) (*connect.Response[v1.SpendMovementResponse], error)
 	// StandUp is "Levantar-se": the combatant stands up from Prone (SRD 5.1, "Being
 	// Prone": standing up takes an amount of movement equal to half your speed, and you

@@ -380,16 +380,23 @@ func (s *Service) CombatTurnOptions(ctx context.Context, tx pgx.Tx, campaignID, 
 		SpeedFt: i32(speed / 10), UsedFt: i32(turn.MovementUsedDFt / 10), LeftFt: i32(left / 10),
 		SpeedDft: i32(speed), UsedDft: i32(turn.MovementUsedDFt), LeftDft: i32(left),
 	}
-	if len(d.Abilities) > 0 { // a basic sheet has no Strength to jump with
-		// What the combatant has on it, which is what MoveCombatant enforces.
-		jumps := combat.FromRunning(turn.JumpLongDFt, turn.JumpLongBonusDFt, turn.JumpHighDFt).WithStepOfTheWind(turn.JumpDoubled)
-		out.Jumps = &rulesv1.JumpLimits{
-			LongRunningDft: i32(jumps.Long(true)), LongStandingDft: i32(jumps.Long(false)),
-			HighRunningDft: i32(jumps.High(true)), HighStandingDft: i32(jumps.High(false)),
-			RunningStart: combat.HasRunningStart(turn.LastMoveDFt),
-		}
-	}
+	out.Jumps = turnJumps(d, turn)
 	return out, nil
+}
+
+// turnJumps are the jump limits of a turn, for a character and for a creature with a stat block alike: from the numbers
+// the combatant has on it, which are what MoveCombatant and SpendMovement enforce. Nil with no ability scores (a basic
+// sheet has no Strength to jump with).
+func turnJumps(d rules.Derived, turn link.Turn) *rulesv1.JumpLimits {
+	if len(d.Abilities) == 0 {
+		return nil
+	}
+	jumps := combat.FromRunning(turn.JumpLongDFt, turn.JumpLongBonusDFt, turn.JumpHighDFt).WithStepOfTheWind(turn.JumpDoubled)
+	return &rulesv1.JumpLimits{
+		LongRunningDft: i32(jumps.Long(true)), LongStandingDft: i32(jumps.Long(false)),
+		HighRunningDft: i32(jumps.High(true)), HighStandingDft: i32(jumps.High(false)),
+		RunningStart: combat.HasRunningStart(turn.LastMoveDFt),
+	}
 }
 
 // offerFrenzy marks the Berserker's Rage as asking whether to frenzy (SRD 5.1, Path of the Berserker).

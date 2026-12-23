@@ -30,7 +30,7 @@ import { moveLine } from '../../../../core/combat/move-line';
         <span class="row__why" [id]="whyId"><mat-icon aria-hidden="true">block</mat-icon>{{ locked() }}</span>
       }
     </div>
-    @if (button() && line().canMove) {
+    @if (button() && (line().canMove || (mayLand() && !grappled()))) {
       <button
         matButton="outlined"
         type="button"
@@ -51,6 +51,8 @@ import { moveLine } from '../../../../core/combat/move-line';
 export class MoveRow {
   readonly own = input.required<Combatant>();
   readonly grappled = input(false);
+  /** In the air with nothing left and both speeds: "Mover" stays, to land. */
+  readonly mayLand = input(false);
   /** Why nothing can be done now ("Esperando a reação do mestre"); `''` when free. */
   readonly locked = input('');
   readonly busy = input(false);

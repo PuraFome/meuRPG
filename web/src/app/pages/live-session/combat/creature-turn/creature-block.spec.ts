@@ -94,6 +94,15 @@ describe('CreatureBlock (E9-12 states 3 and 6)', () => {
     expect(el.querySelector('.go')?.getAttribute('aria-label')).toBe('Mover o Lobo atroz 1');
   });
 
+  it('keeps "Mover" for a creature that may still land with nothing left', () => {
+    const none = { movementLeftDft: 0, movementLeftFt: 0 };
+    const off = setup(none, options(['monster:dire-wolf#bite']));
+    expect(off.el.querySelector('.go')!.classList).toContain('go--off');
+    TestBed.resetTestingModule();
+    const on = setup(none, options(['monster:dire-wolf#bite']), { mayLand: true });
+    expect(on.el.querySelector('.go')!.classList).not.toContain('go--off');
+  });
+
   it('asks the attack and the move of its own creature', () => {
     const { fixture, el } = setup({}, options(['monster:dire-wolf#bite']));
     const attacked: string[] = [];

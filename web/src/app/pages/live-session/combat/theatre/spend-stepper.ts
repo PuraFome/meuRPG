@@ -1,27 +1,26 @@
 import { Component, computed, input, output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
-import { type Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import { clampSpend, spendPlan, stepSpend } from '../../../../core/combat/theatre';
+import type { SpendView } from '../../../../core/combat/theatre-jump';
 
 let nextId = 0;
 
 /**
- * The amount of "Gastar movimento" (RN-25, E10-04): a minus, the amount in meters with one decimal and a plus, in steps of 1,5 m (5 ft).
- * The plus stops at what is left and goes dashed there; the minus stops at one step. It does no rule: what is left is the server's
- * (`movement_left_*`), and the server refuses what is too far. Both the master's row and the player's sheet use it, with the amount held by
- * the caller (`ft`, two-way) so a refresh of the combat never changes what was chosen, only the limits.
+ * The amount of "Gastar movimento" (RN-25, E10-04): a minus, the amount in meters with one decimal and a plus. The steps and the stops
+ * are the caller's (`spendView`): 1,5 m walked, crawled or jumped far, 0,3 m jumped up. The button at a stop goes dashed. Both the
+ * master's row and the player's sheet use it, with the amount held by the caller so a refresh of the combat never changes what was
+ * chosen, only the limits.
  */
 @Component({
   selector: 'app-spend-stepper',
   imports: [MatIconModule],
   template: `
-    <div class="stepper" role="group" [attr.aria-label]="label()">
-      <button type="button" class="step" aria-label="Menos 1,5 m" [attr.aria-disabled]="!plan().canLess || busy()" (click)="move(-1)">
+    <div class="stepper" role="group" [attr.aria-label]="label()" [attr.aria-describedby]="describedBy() || null">
+      <button type="button" class="step" [attr.aria-label]="lessLabel()" [attr.aria-disabled]="!view().canLess || busy()" (click)="move(-1)">
         <mat-icon aria-hidden="true">remove</mat-icon>
       </button>
-      <output class="amount" [id]="id" aria-live="polite" [attr.aria-label]="'Quanto gastar: ' + plan().amount">{{ plan().amount }}</output>
-      <button type="button" class="step" aria-label="Mais 1,5 m" [attr.aria-disabled]="!plan().canMore || busy()" (click)="move(1)">
+      <output class="amount" [id]="id" aria-live="polite" [attr.aria-label]="name() + ': ' + view().text">{{ view().text }}</output>
+      <button type="button" class="step" [attr.aria-label]="moreLabel()" [attr.aria-disabled]="!view().canMore || busy()" (click)="move(1)">
         <mat-icon aria-hidden="true">add</mat-icon>
       </button>
     </div>
@@ -92,29 +91,37 @@ let nextId = 0;
   `,
 })
 export class SpendStepper {
-  /** Who spends: its movement left and its speed. */
-  readonly who = input.required<Combatant>();
-  /** The amount now, in whole feet. */
-  readonly ft = input.required<number>();
+  /** The number and its stops, from `spendView`. */
+  readonly view = input.required<SpendView>();
   readonly label = input('Quanto gastar');
+  /** The line that says what the number is, for the group's description. */
+  readonly describedBy = input('');
   readonly busy = input(false);
   /** The stepper takes the whole line: the minus, the number and the plus spread to the width of the button under it. */
   readonly fill = input(false);
-  readonly ftChange = output<number>();
+  readonly step = output<-1 | 1>();
 
   protected readonly id = `spend-amount-${nextId++}`;
-  protected readonly plan = computed(() => spendPlan(this.who(), this.ft()));
+  private readonly high = computed(() => this.view().jumping && this.view().kind === 'high');
+  protected readonly lessLabel = computed(() =>
+    this.high() ? 'Diminuir a altura em 0,3 m' : 'Menos 1,5 m',
+  );
+  protected readonly moreLabel = computed(() =>
+    this.high() ? 'Aumentar a altura em 0,3 m' : 'Mais 1,5 m',
+  );
+  /** What the number is, as the screen reader says it with the number. */
+  protected readonly name = computed(() => {
+    if (!this.view().jumping) {
+      return 'Quanto gastar';
+    }
+    return this.high() ? 'Altura do salto' : 'Distância do salto';
+  });
 
   protected move(direction: -1 | 1): void {
     // At its limit the button stays focusable (aria-disabled), and a press does nothing.
-    if (this.busy() || (direction === -1 ? !this.plan().canLess : !this.plan().canMore)) {
+    if (this.busy() || (direction === -1 ? !this.view().canLess : !this.view().canMore)) {
       return;
     }
-    this.ftChange.emit(stepSpend(this.plan().ft, direction, this.who().movementLeftFt));
+    this.step.emit(direction);
   }
-}
-
-/** The amount to start from: one step (1,5 m), or what is left when that is less. */
-export function startAmount(c: Pick<Combatant, 'movementLeftFt'>): number {
-  return clampSpend(5, c.movementLeftFt);
 }

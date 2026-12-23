@@ -178,6 +178,9 @@ func (s *Service) workOutOptions(ctx context.Context, m authz.Membership, d *enc
 		}
 		opts.Economy.Movement = movementLeftOf(who, standing)
 	}
+	if jumps := opts.GetJumps(); jumps != nil {
+		jumps.StandUpFirst = v.mustStandUpFirst(who)
+	}
 	if err := s.attachMetamagic(ctx, reads, who, opts); err != nil {
 		return nil, none, s.dbError(ctx, "work out the Metamagic", err)
 	}

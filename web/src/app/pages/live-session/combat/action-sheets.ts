@@ -139,6 +139,10 @@ export class ActionSheets {
       encounterId: e.id,
       combatantId: who,
       state: this.ctx.state(),
+      // Their own options for the character, the creature's for one of theirs.
+      jumps: () =>
+        (who === this.ctx.own()?.id ? this.ctx.options() : this.ctx.creatureOptions().get(who))
+          ?.options?.jumps,
     };
     openSheet<SpendSheet, SpendSheetData, boolean>(
       this.ctx.dialog,
