@@ -31,6 +31,9 @@ import {
   pickedWithOptions,
   type ReleaseOf,
   goneSentence,
+  passWasLogged,
+  RESOLVED_TEXT,
+  wasUsed,
 } from './master-release-reads';
 import { readiedRefusalText } from '../../../../core/combat/readied-refusal';
 import {
@@ -107,8 +110,14 @@ export class MasterRelease {
   /** Where the focus goes the next time the step is drawn. */
   readonly focusWanted = signal<'first' | 'result' | 'close' | null>('first');
   private readonly waiting = signal<ReleaseWaiting | null>(null);
-  /** The roll that waited was answered elsewhere and left nothing this screen can read. */
+  /** The roll that waited left nothing this screen can read: it was resolved elsewhere, or the window left with no roll. */
   private readonly lost = signal(false);
+  /** Whether the readied action was used when the window went away; `null` while it is open. Kept: a new turn frees the reaction. */
+  private readonly used = signal<boolean | null>(null);
+  /** The window went away unanswered here and the log has the pass. */
+  private readonly passed = signal(false);
+  /** This step sent an answer the server took. */
+  private sent = false;
   private readonly watch: ReleaseWatch;
   private readonly key = new ActionKey();
   private readonly encounterId: string;
@@ -123,14 +132,19 @@ export class MasterRelease {
   private readonly gone = computed(
     () => !this.result() && !this.waiting() && !this.lost() && !this.busy() && this.watch.gone(),
   );
-  private readonly goneText = computed(() =>
-    goneSentence(this.watch.view(), this.chosen().readied.kind === ReadiedKind.SPELL),
-  );
+  private readonly goneText = computed(() => {
+    if (this.used()) {
+      return RESOLVED_TEXT;
+    }
+    if (this.passed() && !this.host.state.passedAlone(this.window.id)) {
+      return `${this.window.reactorLabel} respondeu no próprio aparelho.`;
+    }
+    return goneSentence(this.watch.view(), this.chosen().readied.kind === ReadiedKind.SPELL);
+  });
   /** The sentence that stands in the place of the dice: what the roll waits for, or why there is nothing to roll. */
   readonly note = computed(() => {
     if (this.lost()) {
-      const who = this.window.reactorLabel;
-      return `A jogada de ${who} foi respondida. Se houver dano, ele fica com ${who}.`;
+      return this.goneText();
     }
     return this.waiting()?.text ?? (this.gone() ? this.goneText() : '');
   });
@@ -178,6 +192,9 @@ export class MasterRelease {
           },
         ),
     );
+    runInInjectionContext(host.injector, () => {
+      this.watching = [...this.watching, effect(() => this.seeGone())];
+    });
     this.askExtraDice();
   }
 
@@ -186,6 +203,27 @@ export class MasterRelease {
 
   get picked(): MasterReleasePicked {
     return this.chosen();
+  }
+
+  /** The window left the combat: whether the action was used, and, when nothing was sent from here, whether the player passed. */
+  private seeGone(): void {
+    if (!this.watch.gone()) {
+      return;
+    }
+    untracked(() => {
+      if (this.used() !== null) {
+        return;
+      }
+      const { readied } = this.chosen();
+      const used = wasUsed(this.combat(), this.window.reactorId, readied.id);
+      this.used.set(used);
+      if (!used && !this.sent && this.window.reactorIsPlayer) {
+        const { api, campaignId } = this.host;
+        void passWasLogged(api, campaignId, this.encounterId, readied.id).then((passed) =>
+          this.passed.set(passed),
+        );
+      }
+    });
   }
 
   private askExtraDice(): void {
@@ -412,6 +450,7 @@ export class MasterRelease {
         return;
       }
       this.key.renew();
+      this.sent = true;
       host.state.apply(res.encounter);
       this.heldSince = host.state.shown();
       host.answered(answer, res.result?.result);

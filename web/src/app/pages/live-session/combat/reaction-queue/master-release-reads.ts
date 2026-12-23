@@ -3,6 +3,7 @@ import {
   type PendingDamage,
   PendingDamageStatus,
   ReadiedKind,
+  ReadiedStatus,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { openPendingDamages } from '../../../../core/combat/attack-flow';
 import type { CombatClient } from '../../../../core/combat/combat-client';
@@ -35,6 +36,37 @@ export async function damagesLeft(
       p.attackKey === actionKey &&
       !owedBefore.includes(p.id),
   );
+}
+
+/** What the master reads of a roll that happened and left nothing this screen can show: a miss, a pool, a countered spell. */
+export const RESOLVED_TEXT =
+  'Esta jogada já se resolveu. O resultado está no registro do combate.';
+
+/** Whether the readied action was used: the reaction is spent and its row no longer waits. */
+export function wasUsed(encounter: Encounter, reactorId: string, readiedId: string): boolean {
+  const reactor = encounter.combatants.find((c) => c.id === reactorId);
+  return !!reactor?.reactionUsed && reactor.readied?.id !== readiedId;
+}
+
+/** Whether the log has the pass of the readied action ("Deixar passar"); `false` when it cannot be read. */
+export async function passWasLogged(
+  api: Pick<CombatClient, 'turn'>,
+  campaignId: string,
+  encounterId: string,
+  readiedId: string,
+): Promise<boolean> {
+  try {
+    const res = await api.turn.log(campaignId, encounterId);
+    return res.rounds
+      .flatMap((r) => r.entries)
+      .some(
+        (e) =>
+          e.readiedFired?.readiedId === readiedId &&
+          e.readiedFired.status === ReadiedStatus.IGNORED,
+      );
+  } catch {
+    return false;
+  }
 }
 
 /** The readier's turn options read again, with what they say of the held action. */
