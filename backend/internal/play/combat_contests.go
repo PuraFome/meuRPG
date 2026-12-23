@@ -98,13 +98,13 @@ func spendAction(ctx context.Context, c *combatTx, who playdb.Combatant) error {
 }
 
 // applyGrapple makes the target Grappled by the grappler and keeps who holds it; UpsertHold says when taken_ft is not 0.
-func applyGrapple(ctx context.Context, c *combatTx, grappler, target playdb.Combatant, escapeDC *int32, contestID string) error {
+func applyGrapple(ctx context.Context, c *combatTx, grappler, target playdb.Combatant, escapeDC *int32, madeBy string) error {
 	if err := setConditionsOf(ctx, c, target, withCondition(target.Conditions, condGrappled)); err != nil {
 		return err
 	}
 	ft, _ := distanceFt(grappler, target)
 	if err := c.q.UpsertHold(ctx, playdb.UpsertHoldParams{
-		GrappledID: target.ID, EncounterID: c.enc.ID, GrapplerID: grappler.ID, EscapeDc: escapeDC, CreatedAt: c.now, ContestID: contestID, ReachRule: int32(playv1.MasterRule_MASTER_RULE_REACH), Feet: ft,
+		GrappledID: target.ID, EncounterID: c.enc.ID, GrapplerID: grappler.ID, EscapeDc: escapeDC, CreatedAt: c.now, MadeBy: madeBy, ReachRule: int32(playv1.MasterRule_MASTER_RULE_REACH), Feet: ft,
 	}); err != nil {
 		return fmt.Errorf("keep the hold: %w", err)
 	}

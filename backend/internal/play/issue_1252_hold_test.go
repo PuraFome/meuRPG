@@ -84,3 +84,17 @@ func TestIssue1252_AGrappleInReachEndsPastTheReach(t *testing.T) {
 	x.put(t, "Toren", 3, 5)
 	x.wantHeld(t, "a move past the reach", false)
 }
+
+func TestIssue1252_AHoldFromAHitConfirmedPastTheReachHoldsUntilTheyAreFartherApart(t *testing.T) {
+	t.Parallel()
+	x := reachFight(t, reachPlan{creature: constrictorKey, name: "Laço", cols: 40, toCol: 4}) // 15 ft
+	x.h.roller.queue(19)
+	hit := x.mustAttack(t, x.master, x.e, "Laço", "basic:1", "Toren", confirmingAttack(inAppRoll, []playv1.MasterRule{ruleReach}))
+	x.land(t, x.e, hit.GetPendingDamage().GetId())
+	x.applyRider(t, x.e)
+	x.wantHeld(t, "a hit confirmed past the reach", true)
+	x.setConditions(t, x.e, "Goblin", condProne)
+	x.wantHeld(t, "another write", true)
+	x.put(t, "Toren", 5, 5) // 20 ft
+	x.wantHeld(t, "a move 5 ft farther", false)
+}

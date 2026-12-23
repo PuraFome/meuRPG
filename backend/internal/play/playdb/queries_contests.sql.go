@@ -1129,8 +1129,9 @@ const upsertHold = `-- name: UpsertHold :exec
 INSERT INTO combat_holds (grappled_id, encounter_id, grappler_id, escape_dc, created_at, taken_ft)
 VALUES ($1, $2, $3, $4, $5, CASE WHEN EXISTS (
     SELECT 1 FROM session_events e
-    WHERE e.encounter_id = $2 AND e.kind = 'contest_started'
-      AND e.payload->'contest'->>'contest_id' = $6::TEXT
+    WHERE e.encounter_id = $2
+      AND ((e.kind = 'contest_started' AND e.payload->'contest'->>'contest_id' = $6::TEXT)
+        OR (e.kind = 'attack_rolled' AND e.payload->>'pending_id' = $6::TEXT))
       AND e.payload->'rules_passed' @> jsonb_build_array($7::INT4)
 ) THEN $8::INT4 ELSE 0 END)
 ON CONFLICT (grappled_id) DO UPDATE
@@ -1143,13 +1144,14 @@ type UpsertHoldParams struct {
 	GrapplerID  string
 	EscapeDc    *int32
 	CreatedAt   time.Time
-	ContestID   string
+	MadeBy      string
 	ReachRule   int32
 	Feet        int32
 }
 
-// taken_ft is the feet between the two only for a contest whose start the master confirmed past the reach (the rule kept
-// on its `contest_started` event, #1252), else 0; a hold that no contest gives names none.
+// taken_ft is the feet between the two only when the master confirmed past the reach what gave the hold (the rule kept on
+// the `contest_started` event of its contest, or on the `attack_rolled` event of the damage its hit made, #1252), else 0.
+// made_by is that contest or that pending damage.
 func (q *Queries) UpsertHold(ctx context.Context, arg UpsertHoldParams) error {
 	_, err := q.db.Exec(ctx, upsertHold,
 		arg.GrappledID,
@@ -1157,7 +1159,7 @@ func (q *Queries) UpsertHold(ctx context.Context, arg UpsertHoldParams) error {
 		arg.GrapplerID,
 		arg.EscapeDc,
 		arg.CreatedAt,
-		arg.ContestID,
+		arg.MadeBy,
 		arg.ReachRule,
 		arg.Feet,
 	)

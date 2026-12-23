@@ -56,13 +56,15 @@ SELECT * FROM combat_holds
 WHERE grappled_id = $1;
 
 -- name: UpsertHold :exec
--- taken_ft is the feet between the two only for a contest whose start the master confirmed past the reach (the rule kept
--- on its `contest_started` event, #1252), else 0; a hold that no contest gives names none.
+-- taken_ft is the feet between the two only when the master confirmed past the reach what gave the hold (the rule kept on
+-- the `contest_started` event of its contest, or on the `attack_rolled` event of the damage its hit made, #1252), else 0.
+-- made_by is that contest or that pending damage.
 INSERT INTO combat_holds (grappled_id, encounter_id, grappler_id, escape_dc, created_at, taken_ft)
 VALUES ($1, $2, $3, $4, $5, CASE WHEN EXISTS (
     SELECT 1 FROM session_events e
-    WHERE e.encounter_id = $2 AND e.kind = 'contest_started'
-      AND e.payload->'contest'->>'contest_id' = sqlc.arg(contest_id)::TEXT
+    WHERE e.encounter_id = $2
+      AND ((e.kind = 'contest_started' AND e.payload->'contest'->>'contest_id' = sqlc.arg(made_by)::TEXT)
+        OR (e.kind = 'attack_rolled' AND e.payload->>'pending_id' = sqlc.arg(made_by)::TEXT))
       AND e.payload->'rules_passed' @> jsonb_build_array(sqlc.arg(reach_rule)::INT4)
 ) THEN sqlc.arg(feet)::INT4 ELSE 0 END)
 ON CONFLICT (grappled_id) DO UPDATE

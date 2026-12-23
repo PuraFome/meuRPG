@@ -1247,7 +1247,7 @@ A chamada de um jogador que quebra uma regra é recusada, e uma jogada dentro da
 - **Continuam do mestre, sem aviso:** a proximidade entre os alvos de uma magia e as ferramentas à mão (mover um token, condições, efeitos, pontos de vida e o desfazer).
   Uma poção recusa o mestre como recusa o jogador, e Cura pelas Mãos, pontos de feitiçaria e Inspiração de Bardo usados pelo mestre não geram aviso.
 - **Continuam recusados:** uma ação fora do turno da criatura, um alvo derrotado ou morto, uma pergunta que espera resposta, falta de espaço de magia ou de uso, e mais alvos do que qualquer conjuração leva.
-- **Uma agarrada confirmada de além do alcance** vale à distância em que foi feita ou mais perto, e termina quando os dois se afastam mais (RN-34).
+- **Uma agarrada confirmada de além do alcance**, ou a que um ataque confirmado dá ao acertar, vale à distância em que foi feita ou mais perto, e termina quando os dois se afastam mais (RN-34).
 - **Perguntado uma vez.** O ataque que responde a uma oferta de ataque de oportunidade feita à mão, e uma ação preparada que é solta, não são perguntados de novo por uma regra já confirmada.
   Uma conjuração que leva tempo é perguntada quando começa.
   Uma chamada que ficou esperando uma reação ou um dado passa quando roda de novo, e uma regra que ela não quebrava quando foi feita é dita no registro como qualquer outra, aos mesmos leitores.

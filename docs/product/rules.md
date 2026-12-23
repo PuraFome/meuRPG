@@ -1247,7 +1247,7 @@ A player's call that breaks a rule is refused, and legal play never warns.
 - **Still the master's with no warning:** how close the targets of one spell stand to each other, and the tools by hand (moving a token, conditions, effects, hit points and the undo).
   A potion refuses the master as it refuses a player, and Lay on Hands, sorcery points and Bardic Inspiration used by the master raise no warning.
 - **Still refused:** an action outside the creature's turn, a defeated or dead target, a question that waits for an answer, no spell slot or no use left, and more targets than any cast takes.
-- **A grapple confirmed from past the reach** holds where it was taken or nearer, and ends when the two go farther apart (RN-34).
+- **A grapple confirmed from past the reach**, or one that a confirmed attack gives with its hit, holds where it was taken or nearer, and ends when the two go farther apart (RN-34).
 - **Asked once.** An attack that answers an opportunity offer made by hand, and a readied action that is released, are not asked again for a rule already confirmed.
   A cast that takes time is asked when it starts.
   A call held for a reaction or a die goes through when it runs again, and a rule it did not break when it was made is said in the log like any other, to the same readers.
