@@ -74,7 +74,7 @@ func (h *hintTable) longRest() { h.rest(playv1.RestKind_REST_KIND_LONG) }
 func (h *hintTable) bless(targets ...string) string {
 	return must(h.master.casting.CastSpellOutsideCombat(h.t.Context(), rq(&playv1.CastSpellOutsideCombatRequest{
 		CampaignId: h.campaign, CasterCharacterId: h.pens.GetId(), SpellKey: blessSpell, Slot: &playv1.SpellSlot{Level: 1},
-		TargetIds: targets, IdempotencyKey: newKey(),
+		TargetIds: targets, IdempotencyKey: newKey(), ConfirmedRules: []playv1.MasterRule{playv1.MasterRule_MASTER_RULE_SPELL_RANGE}, // the map may keep them apart
 	}))).GetCast().GetId()
 }
 
