@@ -48,6 +48,7 @@ import { openCombatPanel, openOrderRow, openTurn } from './combat-layout';
 import { waitForEncounterRevision } from './revision-support';
 import { setConditionsRPC } from './favor-support';
 import { expectScreenPasses, open, sizeOf } from './a11y-support';
+import { legendaryHitRPC, rollDamageRPC } from './offturn-damage-support';
 import { setExhaustionRPC } from './effects-support';
 
 /** The combat (MR-013, E6-01 to E6-16): the grid page, the start dialog, the
@@ -2405,3 +2406,41 @@ test('o teste contra a morte com dois d20 passa no axe e nas conferências de la
   test.setTimeout(240_000);
   await scanDeathSavePairScreens(browser, 'dark', 390);
 });
+
+/** The master's card of a creature's damage over a player's turn (#1623): still to roll, then rolled, to apply. */
+async function scanOffTurnDamage(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = { width, height: 900 };
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport, ...featShotScale });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const where = `(${colorScheme}, ${width}px)`;
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForCombat(m, p, `Acessibilidade dano fora da vez ${Date.now()}`, true, false, { build: toren, sheet: torenSheet });
+    campaignId = table.campaignId;
+    const { enc, pendingDamageId } = await legendaryHitRPC(m, table);
+    await openSessionPage(m, campaignId);
+    const card = m.getByTestId('offturn-damages');
+    await expect(card.getByRole('button', { name: 'Rolar dano' })).toBeVisible();
+    await expectScreenPasses(m, `Mestre, o dano de outra criatura a rolar ${where}`);
+    await rollDamageRPC(m, campaignId, enc.id, pendingDamageId);
+    await expect(card.getByRole('button', { name: /^Aplicar \d+ de dano$/ })).toBeVisible();
+    await expectScreenPasses(m, `Mestre, o dano de outra criatura a aplicar ${where}`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
+  test(`o dano de uma criatura na vez de um jogador passa no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@MR-013', '@RN-02'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await scanOffTurnDamage(browser, scheme, width);
+  });
+}
