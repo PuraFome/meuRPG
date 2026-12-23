@@ -691,6 +691,7 @@
         [lastHit]="view.ownHit()"
         [effectCards]="ownEffects.cards()"
         [conditionNames]="ownEffects.conditions()"
+        [combatStatus]="combat.encounter()?.status ?? 0"
         [diceMode]="state.campaign()?.diceMode ?? 1"
         [dicePreference]="state.campaign()?.dicePreference ?? 1"
         [foot]="false"

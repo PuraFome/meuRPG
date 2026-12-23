@@ -30,15 +30,22 @@ async function setup(open: boolean, may = true, result: 'saved' | undefined = 's
     await nextTurn();
     fixture.detectChanges();
   };
-  await set('campaignId', 'camp');
-  await set('characterId', 'c1');
-  await set('characterName', 'Bruna');
-  await set('combatStatus', 0);
+  fixture.componentRef.setInput('campaignId', 'camp');
+  fixture.componentRef.setInput('characterId', 'c1');
+  fixture.componentRef.setInput('characterName', 'Bruna');
   await set('open', open);
   const el = fixture.nativeElement as HTMLElement;
   const text = () => el.textContent!.replace(/\s+/g, ' ').trim();
   const button = () => el.querySelector('button');
-  return { client, opened, set, el, text, button, status: () => el.querySelector('[role=status]')! };
+  return {
+    client,
+    opened,
+    set,
+    el,
+    text,
+    button,
+    status: () => el.querySelector('[role=status]')!,
+  };
 }
 
 describe('PrepareNotice', () => {

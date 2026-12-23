@@ -95,6 +95,7 @@ function vm(overrides: Partial<CharacterSheetVm> = {}): CharacterSheetVm {
     canRequestChanges: false,
     canResubmit: false,
     canRevive: false,
+    canPrepareSpells: false,
     review: null,
     isMaster: false,
     playerDisplayName: 'Vinicius',

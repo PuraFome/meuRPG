@@ -634,7 +634,7 @@
   },
   "src/app/pages/character-sheet/combat-column/combat-column.html": {
     "@angular-eslint/template/cyclomatic-complexity": {
-      "count": 12
+      "count": 11
     }
   },
   "src/app/pages/character-sheet/combat-column/combat-column.ts": {
@@ -979,16 +979,6 @@
     }
   },
   "src/app/pages/level-up/level-up.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    }
-  },
-  "src/app/pages/level-up/pick-list/pick-list.spec.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    }
-  },
-  "src/app/pages/level-up/pick-list/pick-list.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
     }

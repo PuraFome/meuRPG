@@ -26,8 +26,7 @@ import { SheetFrame } from '../sheet/sheet-frame/sheet-frame';
 import { injectSheet, openSheet } from '../sheet/sheet-host';
 import { openSpellDetails } from '../spell-details/open-spell-details';
 
-/** What the opener says once the sheet closed with `'saved'`, also when the list is the one it was. */
-export const PREPARED_SAVED = 'Magias preparadas salvas.';
+export { PREPARED_SAVED } from './prepared-saved';
 
 export interface PrepareSpellsData {
   readonly campaignId: string;

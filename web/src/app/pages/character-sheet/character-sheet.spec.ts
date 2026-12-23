@@ -645,7 +645,8 @@ describe('CharacterSheetPage', () => {
       expect(rows(groups[1])[0]).toBe('Detectar Magia Ritual Concentração No grimório');
       expect(rows(groups[1])[1]).toBe('Escudo Arcano Reação Preparada');
       expect(rows(groups[2])[0]).toBe('Teia Concentração Preparada');
-      expect(text(el.querySelector('.spells'))).toContain('2 preparadas e 1 só no grimório.');
+      expect(text(el.querySelector('.att-head'))).toContain('0 de 7 preparadas');
+      expect(text(el.querySelector('.att-rest'))).toBe('1 só no grimório.');
     });
 
     it('says nothing of preparation for a class that knows its spells', async () => {
@@ -4122,7 +4123,7 @@ describe('CharacterSheetPage: "Mudar" of the prepared spells', () => {
     expect(t.button()!.getAttribute('aria-disabled')).not.toBe('true');
   });
 
-  it('dashes the player\'s button in a combat, and reads again when the combat changes', async () => {
+  it("dashes the player's button in a combat, and reads again when the combat changes", async () => {
     const t = await render(preparer({ canPrepareSpells: false }), preparer());
     t.vitals({ prepareOpen: true });
     await t.settle();

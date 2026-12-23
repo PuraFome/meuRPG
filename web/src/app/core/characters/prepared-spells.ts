@@ -6,6 +6,7 @@ import {
   CharacterBlockedSchema,
   CharacterService,
 } from '../../../gen/meurpg/characters/v1/characters_pb';
+import { CombatService, EncounterStatus } from '../../../gen/meurpg/play/v1/combat_pb';
 import { ContentService, type Spell } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { OutsideCastStatus } from '../../../gen/meurpg/play/v1/casting_pb';
 import { CastingClient } from '../casting/casting-client';
@@ -101,6 +102,7 @@ export class PreparedSpellsClient {
   private readonly characters = createClient(CharacterService, this.transport);
   private readonly content = createClient(ContentService, this.transport);
   private readonly casting = inject(CastingClient);
+  private readonly combat = createClient(CombatService, this.transport);
 
   async load(campaignId: string, characterId: string): Promise<PreparedSheetVm> {
     const { character } = await this.characters.getCharacter({ campaignId, characterId });
@@ -179,8 +181,22 @@ export class PreparedSpellsClient {
     });
   }
 
-  /** The spell the character concentrates on, or ''. Outside a session there is none to tell, and a failed read tells none. */
+  /** `Character.can_prepare_spells`: whether the caller may call `SetPreparedSpells` now. */
+  async mayPrepare(campaignId: string, characterId: string): Promise<boolean> {
+    const { character } = await this.characters.getCharacter({ campaignId, characterId });
+    return character?.canPrepareSpells ?? false;
+  }
+
+  /**
+   * The spell the character concentrates on, or ''. While it fights, the combatant holds the concentration, one started
+   * in the combat too; otherwise the casts tell it. Outside a session there is none to tell, and a failed read tells none.
+   * A concentration started in a combat is kept nowhere once the combat ends.
+   */
   async concentrating(campaignId: string, characterId: string): Promise<string> {
+    const fighting = await this.inCombat(campaignId, characterId);
+    if (fighting !== null) {
+      return fighting;
+    }
     try {
       const { active } = await this.casting.list(campaignId, characterId);
       return (
@@ -191,6 +207,20 @@ export class PreparedSpellsClient {
       );
     } catch {
       return '';
+    }
+  }
+
+  /** What the character's combatant concentrates on in a combat not yet ended; `null` when it is in none. */
+  private async inCombat(campaignId: string, characterId: string): Promise<string | null> {
+    try {
+      const { encounter } = await this.combat.getEncounter({ campaignId });
+      if (!encounter || encounter.status === EncounterStatus.ENDED) {
+        return null;
+      }
+      const mine = encounter.combatants.find((c) => c.characterId === characterId);
+      return mine ? mine.concentrationSpell : null;
+    } catch {
+      return null;
     }
   }
 

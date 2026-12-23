@@ -490,6 +490,8 @@ export interface CharacterSheetVm {
    * master marked a milestone and its level has not gone up since. Only the
    * master and the owning player ever get it as true. */
   readonly canLevelUp: boolean;
+  /** `Character.can_prepare_spells`: whether the caller may change the prepared list now. */
+  readonly canPrepareSpells: boolean;
   /** Why it can (`Character.level_up_reason`): XP, or a milestone the master marked; null when it cannot. */
   readonly levelUpReason: 'xp' | 'milestone' | null;
   /** An enemy's, boss's or minion's challenge rating ("ND") and the XP it gives

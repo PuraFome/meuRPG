@@ -82,7 +82,13 @@ export class LiveSessionEvents {
         const before =
           state.vitals().find((x) => x.characterId === v.characterId)?.familiarSight?.creatureId ??
           '';
+        const prepareWasOpen = !!state.vitals().find((x) => x.characterId === v.characterId)
+          ?.prepareOpen;
         changeVitals(state, parts, (list) => applyVitals(list, v));
+        // The list of prepared spells was saved, from this page or another: what the sheet says of them (Revivificar) is read again.
+        if (prepareWasOpen && !v.prepareOpen) {
+          loader.loadPlayerSheet(campaignId, generation);
+        }
         // A grant tells nothing but this hint (the vitals carry nothing of it): read who has it again.
         void services.favor.refresh();
         if ((v.familiarSight?.creatureId ?? '') !== before) {

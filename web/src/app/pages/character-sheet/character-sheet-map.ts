@@ -474,6 +474,7 @@ export function toCharacterSheetVm(character: Character): CharacterSheetVm {
     ...derivedLabelsOf(character.derived),
     ...storedIdentityOf(character),
     canLevelUp: character.canLevelUp,
+    canPrepareSpells: character.canPrepareSpells,
     levelUpReason: LEVEL_UP_REASON[character.levelUpReason] ?? null,
   };
 }

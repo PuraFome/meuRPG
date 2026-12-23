@@ -129,6 +129,9 @@
       }
     }
 
+    <!-- The count of the prepared spells and its "Mudar" (`PreparedLine`), handed in by the page. -->
+    <ng-content select="[prepared]" />
+
     @if (slotRows().length > 0 && !liveSlots()) {
       <ul class="slots" aria-label="Espaços de magia">
         @for (row of slotRows(); track row.level) {
@@ -158,9 +161,6 @@
     }
 
     @if (spellGroupList().length > 0) {
-      @if (stateSummary(); as summary) {
-        <p class="spells__limits">{{ summary }}</p>
-      }
       <div class="spells__lists">
         @for (group of spellGroupList(); track group.level) {
           <div class="spells__group">

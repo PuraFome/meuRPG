@@ -14,6 +14,7 @@ import {
   ReviewVm,
   SheetSpellVm,
   SpellcastingVm,
+  FullSheetVm,
 } from './character-sheet.types';
 
 /**
@@ -318,22 +319,14 @@ function alwaysPreparedSentence(rows: readonly SpellRow[]): string {
 }
 
 /**
- * "7 preparadas e 3 no grimório." for a class that prepares; `''` for one that knows its spells. With spells a
- * subclass always prepares it says the server's count against the limit, "4 de 8 preparadas.", and names them
- * in a second sentence.
+ * What the line under "4 de 8 preparadas" adds for a class that prepares: "3 só no grimório. Mais 4 sempre preparadas,
+ * do Círculo da Terra, fora do limite."; `''` when every spell is prepared or the class knows its spells.
  */
-export function spellStateSummary(groups: readonly SpellGroup[], counted = 0, limit = 0): string {
+export function spellRestSummary(groups: readonly SpellGroup[]): string {
   const rows = groups.flatMap((g) => g.rows);
-  const prepared = rows.filter((r) => r.state === 'Preparada').length;
   const book = rows.filter((r) => r.state === 'No grimório').length;
   const known = rows.filter((r) => r.state === 'Conhecida').length;
   const parts: string[] = [];
-  const always = rows.filter((r) => r.state === 'Sempre preparada');
-  if (always.length > 0) {
-    parts.push(`${counted} de ${limit} preparadas`);
-  } else if (prepared + book + known > 0) {
-    parts.push(prepared === 1 ? '1 preparada' : `${prepared} preparadas`);
-  }
   if (book > 0) {
     parts.push(book === 1 ? '1 só no grimório' : `${book} só no grimório`);
   }
@@ -341,7 +334,10 @@ export function spellStateSummary(groups: readonly SpellGroup[], counted = 0, li
     parts.push(known === 1 ? '1 só conhecida' : `${known} só conhecidas`);
   }
   const summary = parts.length === 0 ? '' : `${parts.join(' e ')}.`;
-  return always.length > 0 ? `${summary} ${alwaysPreparedSentence(always)}` : summary;
+  const always = rows.filter((r) => r.state === 'Sempre preparada');
+  return [summary, always.length > 0 ? alwaysPreparedSentence(always) : '']
+    .filter(Boolean)
+    .join(' ');
 }
 
 /** How a granted spell is cast, in tags: "À vontade" or the resource it spends, then the switches of the grant. */
@@ -405,4 +401,11 @@ export function lostKeys(
     out.add(at >= 0 ? value.slice(at + FEAT_PICK.length) : value);
   }
   return out;
+}
+
+/** The skills the sheet is trained in, by name (the line of "O que mudou"). */
+export function trainedSkills(full: FullSheetVm): string[] {
+  return full.skills
+    .filter((s) => s.proficiency === 'proficient' || s.proficiency === 'expertise')
+    .map((s) => s.namePt);
 }

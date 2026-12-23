@@ -135,6 +135,13 @@
   }
 
   @if (!compact()) {
+    <app-prepare-notice
+      [campaignId]="campaignId()"
+      [characterId]="v.characterId"
+      [characterName]="v.name"
+      [open]="!!v.prepareOpen"
+      [combatStatus]="combatStatus()"
+    />
     <div class="dice">
       <button
         matButton="outlined"
