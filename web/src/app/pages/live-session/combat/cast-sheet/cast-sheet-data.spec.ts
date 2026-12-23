@@ -45,6 +45,7 @@ function turn(spells: object[] = [], attacks: object[] = [], spellTargets: objec
     attackTargets: [],
     spellTargets,
     pendingDamages: [],
+    npcSpellSlots: [],
   } as unknown as SpellTurnOptions;
 }
 
@@ -252,6 +253,7 @@ describe('the master casting an NPC area spell', () => {
       attackTargets: [],
       spellTargets: [targets],
       pendingDamages: [],
+      npcSpellSlots: [],
     }) as unknown as GetTurnOptionsResponse;
 
   it('finds a spell with its targets, level and name; null when either is missing', () => {
@@ -368,9 +370,7 @@ describe('the master casting an NPC area spell', () => {
     ['spell:conjure-elemental', true, true],
   ])('%s with npc %s lists targets: %s', (key, npc, listed) => {
     const entry = { spellKey: key, targets: [{ combatantId: 'z' }] };
-    const data = castSheetData(
-      request({ key, npc, turn: turn([spellOption(key)], [], [entry]) }),
-    );
+    const data = castSheetData(request({ key, npc, turn: turn([spellOption(key)], [], [entry]) }));
     expect(!!data.targets).toBe(listed);
   });
 

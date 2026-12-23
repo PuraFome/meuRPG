@@ -133,7 +133,7 @@ describe("CombatView sheets: casting from the NPC's card", () => {
     expect(m.opened[0].component).toBe(MasterAreaCast);
     expect(m.opened[0].config.data).toMatchObject({
       slot: { level: 3, pact: false },
-      slotRows: [{ level: 3, free: 1, total: 1 }],
+      slotRows: [{ level: 3, total: 1 }],
     });
   });
 

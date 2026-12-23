@@ -124,7 +124,7 @@ function casterFacts(vitals: VitalsVm | undefined) {
 const npcListed = (s: SpellOption): boolean => s.enabled || onlyEconomy(s);
 
 /** An NPC's slots from the turn's table (every level it has, the empty ones too), and its choices where the option lists none. */
-function npcSlots(turn: SpellTurnOptions, spell: SpellOption | undefined) {
+function npcSlots(turn: GetTurnOptionsResponse, spell: SpellOption | undefined) {
   const level = spell?.spell?.level ?? 0;
   const table = turn.npcSpellSlots;
   const pact = table.find((c) => c.pact);
@@ -138,6 +138,11 @@ function npcSlots(turn: SpellTurnOptions, spell: SpellOption | undefined) {
     pact: pact ? { slotLevel: pact.level, total: pact.total, used: pact.total - pact.free } : null,
   };
 }
+
+/** The spells the server only records for an NPC, with no target (#1586): the ones that summon creatures. */
+const RECORDED_SUMMONS: ReadonlySet<string> = new Set(
+  ['animate-dead', 'conjure-animals', 'find-familiar', 'find-steed'].map((k) => `spell:${k}`),
+);
 
 /** The targets of a spell of the options. */
 function spellTargetsOf(req: CastSheetRequest, spell: SpellOption) {
@@ -173,6 +178,7 @@ export function castSheetData(req: CastSheetRequest): CastSheetData {
     ...optionFacts(spell, cantrip),
     ...casterFacts(req.vitals),
     targets: spell ? spellTargetsOf(req, spell) : spellTargets.find((t) => t.spellKey === key), // a save cantrip lists under its attack's key
+    ...(req.npc && RECORDED_SUMMONS.has(key) ? { targets: undefined } : {}),
     ...shieldOf(options.spells),
     ...(req.npc
       ? { ...npcSlots(req.turn, spell), npcName: req.caster.label, shieldFree: null }
@@ -215,13 +221,14 @@ export function areaSpellOf(turn: GetTurnOptionsResponse | null | undefined, key
   return {
     spell,
     targets,
+    npc: npcSlots(turn!, spell),
     level: spell.spell.level,
     name: spell.spell.namePt || spell.spell.name,
   };
 }
 
-/** The data of the master's area-spell picker for an NPC: it casts with the lowest slot the options offer, or the spell's
- * own level. */
+/** The data of the master's area-spell picker for an NPC: it picks among the NPC's slots from the spell's level up (the
+ * lowest free one first). A spell cast through a grant, or a cantrip, has no picker. */
 export function masterAreaCastData(req: {
   readonly campaignId: string;
   readonly encounter: Encounter;
@@ -232,9 +239,10 @@ export function masterAreaCastData(req: {
   readonly map: CastMapData;
   readonly state: CombatState;
 }): MasterAreaCastData {
-  const { spell, targets, level, name } = req.found;
+  const { spell, targets, level, name, npc } = req.found;
   const { key, grantedBy } = splitCastRef(req.key);
-  const row = defaultSlot(slotRows(level, spell.slots, [], null));
+  const rows = spell.grant ? [] : slotRows(level, npc.slots, npc.usage, npc.pact);
+  const row = defaultSlot(spell.grant ? slotRows(level, spell.slots, [], null) : rows);
   // A leveled spell the NPC has through a grant that allows no slot is cast with none, at the grant's cast level.
   const free = level > 0 && !!spell.grant && !spell.grant.alsoWithSlot;
   return {
@@ -246,6 +254,7 @@ export function masterAreaCastData(req: {
     name,
     level: free ? castLevelOf(null, spell.grant, level) : level,
     slot: level > 0 && !free ? { level: row?.level ?? level, pact: row?.pact ?? false } : null,
+    slotRows: rows,
     economy: spell.economy,
     targets,
     map: req.map,

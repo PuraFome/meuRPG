@@ -39,6 +39,7 @@ import {
   stepOneTitle,
 } from '../../../../core/combat/area-text';
 import {
+  type SlotRow,
   castSubtitle,
   damageDice,
   saveAbility,
@@ -60,6 +61,7 @@ import { AreaMap } from '../../../../shared/area-picker/area-map';
 import { AreaStep } from '../../../../shared/area-picker/area-step';
 import { WallControls } from '../../../../shared/area-picker/wall-controls';
 import { HiddenSwitch } from '../../../../shared/hidden-switch/hidden-switch';
+import { SlotPicker } from '../../../../shared/slot-picker/slot-picker';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import {
@@ -90,8 +92,10 @@ export interface MasterAreaCastData {
   readonly name: string;
   /** 0 for a cantrip. */
   readonly level: number;
-  /** The slot the NPC casts with, spent from the slots counted on the combatant; `null` for a cantrip and for a leveled spell the NPC has through a grant that allows no slot. */
+  /** The slot the NPC casts with when the dialog opens, spent from the slots counted on the combatant; `null` for a cantrip and for a leveled spell the NPC has through a grant that allows no slot. */
   readonly slot: SlotRef | null;
+  /** The NPC's slots to pick from; empty or absent for a cantrip, a grant and a release. */
+  readonly slotRows?: readonly SlotRow[];
   readonly economy: ActionEconomy;
   readonly targets: SpellTargets;
   readonly map: CastMapData;
@@ -120,6 +124,7 @@ export interface MasterAreaCastData {
     MatIconModule,
     ReleaseBandView,
     SheetFrame,
+    SlotPicker,
     WallControls,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -135,6 +140,14 @@ export class MasterAreaCast {
   private readonly sheet = injectSheet<MasterAreaCastData, boolean>();
   protected readonly data = this.sheet.data;
   protected readonly inSheet = this.sheet.inSheet;
+  protected readonly slotRows = this.data.slotRows ?? [];
+  private readonly slot = signal(this.data.slot);
+  protected readonly chosenRow = computed(() => {
+    const s = this.slot();
+    return (
+      this.slotRows.find((r) => r.enabled && r.level === s?.level && r.pact === s.pact) ?? null
+    );
+  });
 
   /** A readied spell released for the player (#857): its words, its band and the footer that says the player may still answer. */
   protected readonly release = this.data.release;
@@ -192,7 +205,7 @@ export class MasterAreaCast {
       data.encounterId,
       data.caster.id,
       data.spellKey,
-      data.slot,
+      this.slot(),
     ] as const;
     return wall
       ? this.api.casts.previewSpellArea(...args, area, data.grantedBy ?? '', wall)
@@ -202,7 +215,7 @@ export class MasterAreaCast {
   protected readonly details = signal<SpellDetails | null>(null);
   /** The dice of the wall's burning side at the NPC's slot ("5d8"). */
   protected readonly dice = computed(() =>
-    damageDice(this.details(), this.data.slot?.level ?? this.data.level),
+    damageDice(this.details(), this.slot()?.level ?? this.data.level),
   );
   /** The table's rule on hidden creatures an area hits, read when the dialog opens (it may change mid-session). */
   protected readonly rule = signal<HiddenAreaHitRule | null>(null);
@@ -250,15 +263,16 @@ export class MasterAreaCast {
         this.data.economy,
         spellKind(this.data.spellKey, this.details()),
         this.details(),
-        this.data.slot?.level ?? this.data.level,
+        this.slot()?.level ?? this.data.level,
         0,
         '',
         '',
         shapeText(this.area),
       ),
     ];
-    if (this.data.slot) {
-      parts.push(`espaço de ${circleLabel(this.data.slot.level)}`);
+    const slot = this.slot();
+    if (slot) {
+      parts.push(`espaço de ${circleLabel(slot.level)}`);
     }
     return parts.join(' · ');
   });
@@ -300,7 +314,7 @@ export class MasterAreaCast {
   });
   protected readonly nobody = computed(() =>
     this.flow.nobody() && !this.flow.nobodyAccepted()
-      ? nobodyText(true, this.data.slot?.level ?? 0, false, !!this.release)
+      ? nobodyText(true, this.slot()?.level ?? 0, false, !!this.release)
       : null,
   );
 
@@ -330,6 +344,11 @@ export class MasterAreaCast {
     });
   }
 
+  protected pickSlot(row: SlotRow): void {
+    this.slot.set({ level: row.level, pact: row.pact });
+    this.error.set('');
+  }
+
   protected toggle(on: boolean): void {
     this.chosen.set(on);
   }
@@ -352,6 +371,7 @@ export class MasterAreaCast {
     this.busy.set(true);
     this.error.set('');
     try {
+      const slot = this.slot();
       const area = this.flow.choice();
       // The choice goes with the cast only when there is someone hidden to decide on; otherwise the rule stands.
       const revealHidden = this.hidden().length > 0 ? this.reveal() : undefined;
@@ -359,14 +379,14 @@ export class MasterAreaCast {
         spellKind(this.data.spellKey, this.details()) === 'pool' ? { inApp: true as const } : null;
       const res = await this.masterWarning.send(
         () => combatSubject(this.data.state.encounter(), this.data.caster.id, this.data.name),
-        this.key.keyFor([this.data.slot, area, this.flow.wall(), revealHidden]),
+        this.key.keyFor([slot, area, this.flow.wall(), revealHidden]),
         (confirmedRules, key) =>
           this.api.casts.castSpell(
             this.data.campaignId,
             this.data.encounterId,
             this.data.caster.id,
             this.data.spellKey,
-            this.data.slot,
+            slot,
             [],
             die,
             key,

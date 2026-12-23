@@ -12,6 +12,9 @@
   } @else {
   <div class="cols">
     <div class="col">
+      @if (slotRows.length) {
+        <app-slot-picker [rows]="slotRows" [chosen]="chosenRow()" (pick)="pickSlot($event)" />
+      }
       <app-area-step [n]="1" [title]="stepOne" />
       @if (flow.wall(); as w) {
         <app-wall-controls part="shape" [wall]="w" [loading]="flow.loading()" [stops]="flow.stops()" [disabled]="flow.step() === 'list'" (changed)="flow.setWall($event)" />

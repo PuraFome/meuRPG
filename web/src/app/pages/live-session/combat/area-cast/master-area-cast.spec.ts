@@ -238,7 +238,7 @@ describe("MasterAreaCast: the master casts an NPC's area spell", () => {
 
   const rows = slotRows(
     3,
-    [{ level: 4, pact: false, free: 1 }],
+    [{ level: 4, pact: false, free: 1 } as never, { level: 5, pact: false, free: 1 } as never],
     [
       { level: 3, total: 3, used: 3 },
       { level: 4, total: 2, used: 1 },
