@@ -51,7 +51,7 @@ export class AttackDamage {
       max: f.max,
     }));
     // The second creature's field is the last.
-    const second = this.s.second.field(cantripNames(this.name).spell);
+    const second = this.s.second?.field(cantripNames(this.name).spell);
     return second ? [...own, second] : own;
   });
   /** Under the typed fields: what the app adds, to the target and to a second creature. */

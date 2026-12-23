@@ -136,7 +136,13 @@ describe('AttackSheet: the second creature of a weapon cantrip (#868)', () => {
     const button = (name: string) =>
       Array.from(el.querySelectorAll('button')).find((b) => plain(b.textContent).includes(name))!;
     const cards = () =>
-      Array.from(el.querySelectorAll('app-choice-cards label')).map((l) => plain(l.textContent));
+      Array.from(el.querySelectorAll('app-choice-cards label')).map((l) =>
+        plain(
+          Array.from(l.querySelectorAll('.row__title, .row__detail'), (x) => x.textContent).join(
+            ' ',
+          ),
+        ),
+      );
     const radio = (name: string) =>
       Array.from(el.querySelectorAll('app-choice-cards label'))
         .find((l) => plain(l.textContent).startsWith(name))!
@@ -189,10 +195,7 @@ describe('AttackSheet: the second creature of a weapon cantrip (#868)', () => {
   it('1: asks with one enemy already chosen, and sends it with one tap', async () => {
     const { text, cards, checked, button } = open();
     expect(text()).toContain('Quem mais é atingido? Uma criatura a até 1,5 m de Goblin 1.');
-    expect(cards()).toEqual([
-      'Goblin 2 1d8 + 3 de fogo check_circle',
-      'Ninguém radio_button_unchecked',
-    ]);
+    expect(cards()).toEqual(['Goblin 2 1d8 + 3 de fogo', 'Ninguém']);
     expect(checked()).toHaveLength(1);
     answers();
     button(roll).click();

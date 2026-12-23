@@ -230,11 +230,12 @@ export class AttackRolls {
           die,
           this.damageKeys.keyFor({ die, choice, second }),
           choice,
-          second,
+          // Named only when a creature was picked: without one the request is the one it always was.
+          ...(second ? ([second] as const) : []),
         );
         data.state.apply(res.encounter);
         this.s.damage.set(res.pending);
-        const taken = res.cast.find((c) => c.targetId === who?.combatantId);
+        const taken = who && res.cast.find((c) => c.targetId === who.combatantId);
         this.s.secondTaken.set(
           who && taken ? { label: who.label, player: who.player, pending: taken } : null,
         );

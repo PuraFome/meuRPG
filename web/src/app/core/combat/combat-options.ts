@@ -300,7 +300,7 @@ export function isCantrip(attack: Attack): boolean {
 
 /** Whether the line is a cantrip's for the action it takes and for when it may be made: an attack cantrip, or a cantrip made with a weapon (only its roll and damage are a weapon's). */
 export function takesWholeAction(attack: Attack): boolean {
-  return isCantrip(attack) || attack.castSpellKey !== '';
+  return isCantrip(attack) || !!attack.castSpellKey;
 }
 
 /** An attack an extra action may make: a weapon's, with no saving throw and not the whole action. */

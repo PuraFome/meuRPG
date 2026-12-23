@@ -34,9 +34,10 @@ import { article } from '../../../../core/combat/combat-log';
 import { InstantDeathNotice } from '../../../../shared/instant-death-mark/instant-death-mark';
 import { DamageBreakdown } from '../damage-parts/damage-breakdown';
 import { pendingCard, landedAmount, totalOf } from './pending-damage-card';
-import { SecondChoice } from '../../../../core/combat/second-creature';
+import { SecondChoice, type SecondPick } from '../../../../core/combat/second-creature';
 import { SECOND_LEFT, secondLeft } from '../attack-sheet/second-refusal';
 import { DamageRoll } from './damage-roll';
+import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { runBusy } from '../../../../shared/sheet/run-busy';
 
 /** The whole damage the concentration save of this apply is for, as the server's open question says it (what the
@@ -71,6 +72,7 @@ function blowOf(e: Encounter, p: PendingDamage, applied: PendingDamage): number 
     MatIconModule,
     MatInputModule,
     DamageRoll,
+    RollPicker,
   ],
   templateUrl: './pending-damages.html',
   styleUrl: './pending-damages.scss',
@@ -214,16 +216,10 @@ export class PendingDamages {
     const second = choice.send(secondSum);
     return this.run(async () => {
       const name = `roll:${p.id}:${JSON.stringify([die, second])}`;
+      // Named only when a creature was picked: without one the request is the one it always was.
+      const more: [choice?: undefined, second?: SecondPick] = second ? [undefined, second] : [];
       const res = await this.api.attacks
-        .rollDamage(
-          this.campaignId(),
-          this.encounter().id,
-          p.id,
-          die,
-          this.keyFor(name),
-          undefined,
-          second,
-        )
+        .rollDamage(this.campaignId(), this.encounter().id, p.id, die, this.keyFor(name), ...more)
         .catch((err: unknown) => {
           if (second && secondLeft(err)) {
             this.error.set(SECOND_LEFT);
