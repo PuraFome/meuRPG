@@ -193,7 +193,7 @@
       "applies": "failed_save",
       "per_target": true,
       "ends_on_damage": "any",
-      "visibility": "public",
+      "visibility": "owner",
       "conditions": ["condition:charmed", "condition:incapacitated"],
       "modifiers": [{"kind": "no_move"}],
       "tags_pt": ["Deslocamento 0", "Acaba se sofrer dano ou se alguém gastar a ação para sacudir"]
