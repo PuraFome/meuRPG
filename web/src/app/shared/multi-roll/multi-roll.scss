@@ -228,3 +228,9 @@
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
+
+// As the compact single-die picker names its field.
+.type--compact .type__label {
+  font-size: var(--mr-font-17);
+  line-height: 22px;
+}

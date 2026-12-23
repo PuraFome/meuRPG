@@ -16,6 +16,7 @@
       <!-- The master took an extra out of a group (#835): only the notice, the parts and the one sum that is asked again. -->
       <app-group-sum-parts [notice]="damage().groupNotice()" [awaited]="a" [kept]="damage().kept()" [removal]="damage().removal()" />
       <app-multi-roll
+        [compact]="compact()"
         [fields]="[{ key: a.typeKey, label: a.label, hint: a.hint + ' ' + damage().bonusLine(), min: a.min, max: a.max }]"
         [canApp]="canApp()"
         [canType]="canType()"
@@ -34,6 +35,7 @@
     } @else if (damage().parts().length) {
       <app-damage-parts [parts]="damage().parts()" [(picks)]="picks" [disabled]="state().busy()" />
       <app-multi-roll
+        [compact]="compact()"
         [fields]="damage().fields()"
         [canApp]="canApp()"
         [canType]="canType()"

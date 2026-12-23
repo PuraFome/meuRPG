@@ -589,8 +589,7 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       await type('11');
       button('Confirmar 11').click();
       await settle();
-      button('Digitar o resultado').click();
-      await settle();
+      // A physical table has the fields open already.
       expect(el.querySelector('app-multi-roll .type--compact')).not.toBeNull();
     });
 

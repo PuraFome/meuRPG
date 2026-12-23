@@ -49,6 +49,8 @@ export class MultiRoll {
   /** A line drawn over the buttons (the clock of the window of a readied action). */
   readonly actionsNote = input<TemplateRef<unknown> | null>(null);
   readonly fields = input.required<readonly RollField[]>();
+  /** The fields' names in the size of the single-die picker's compact label. */
+  readonly compact = input(false);
   readonly canApp = input(true);
   readonly canType = input(true);
   /** A title over the typed fields and their hint. Empty: none drawn. */

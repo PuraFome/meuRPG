@@ -38,7 +38,7 @@
     }
   </div>
 } @else {
-  <form class="type" aria-label="Resultado dos dados físicos" (submit)="$event.preventDefault(); confirm()">
+  <form class="type" [class.type--compact]="compact()" aria-label="Resultado dos dados físicos" (submit)="$event.preventDefault(); confirm()">
     @if (title()) {
       <p class="type__title">{{ title() }}</p>
     }
