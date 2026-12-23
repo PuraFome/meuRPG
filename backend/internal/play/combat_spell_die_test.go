@@ -9,6 +9,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
 // A bonus_damage option of dice: one die of the cast, taken by the first damage rolled of it. These tests need the
@@ -30,7 +31,7 @@ func dieEffect(damageType string) *rulesv1.TableEffect {
 
 // diePartOf is the die's part among the parts offered, or nil.
 func diePartOf(parts []*playv1.DamagePart, key string) *playv1.DamagePart {
-	i := slices.IndexFunc(parts, func(p *playv1.DamagePart) bool { return p.GetKey() == key })
+	i := slices.IndexFunc(parts, func(p *playv1.DamagePart) bool { return p.GetKey() == combat.ExtraCastDie+key })
 	if i < 0 {
 		return nil
 	}
@@ -39,7 +40,7 @@ func diePartOf(parts []*playv1.DamagePart, key string) *playv1.DamagePart {
 
 // dieRollOf is the die's roll among the rolled parts, or nil.
 func dieRollOf(rolls []*playv1.DamagePartRoll, key string) *playv1.DamagePartRoll {
-	i := slices.IndexFunc(rolls, func(p *playv1.DamagePartRoll) bool { return p.GetPartKey() == key })
+	i := slices.IndexFunc(rolls, func(p *playv1.DamagePartRoll) bool { return p.GetPartKey() == combat.ExtraCastDie+key })
 	if i < 0 {
 		return nil
 	}
@@ -141,7 +142,7 @@ func wantFirstRollTakesDie(t *testing.T, tc firstRoll) {
 	}
 	g.rollRay(t, e, pending[tc.first].GetId(), []int{3, 4, 5}, 12, true)
 	g.wantDieOffered(t, e, false, rest...)
-	_, err := g.damage(t, g.ana, e, rest[0], typedParts(&playv1.TypedPart{PartKey: g.featureKey(t), Sum: 5}))
+	_, err := g.damage(t, g.ana, e, rest[0], typedParts(&playv1.TypedPart{PartKey: combat.ExtraCastDie + g.featureKey(t), Sum: 5}))
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("a typed sum for the taken die = %v, want invalid_argument", err)
 	}
