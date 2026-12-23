@@ -177,6 +177,9 @@ func (s *Service) liveFamiliar(ctx context.Context, q *charactersdb.Queries, cam
 	return nil
 }
 
+// prepareWindow is the stored window to prepare spells, closed for a sheet that no longer has a class that prepares.
+func (m vitalsMax) prepareWindow(open *bool) bool { return m.prepares && conv.OrZero(open) }
+
 // vitalsToProto merges the stored values with the maximums, clamping each
 // value to its maximum: a sheet that lost a level, or a class, never shows
 // more than it has now.
@@ -194,7 +197,7 @@ func vitalsToProto(row vitalsRow, m vitalsMax) *playv1.CharacterVitals {
 		ExhaustionLevel:          level,
 		ArmorClassBase:           conv.OrZero(row.ArmorClassBase),
 		AttunementOpen:           conv.OrZero(row.AttunementOpen),
-		PrepareOpen:              conv.OrZero(row.PrepareOpen) && m.prepares, // a sheet that no longer prepares has no window
+		PrepareOpen:              m.prepareWindow(row.PrepareOpen),
 		ArcaneRecoveryAllowance:  i32(m.recoveryAllowance(rules.ArcaneRecovery)),
 		NaturalRecoveryAllowance: i32(m.recoveryAllowance(rules.NaturalRecovery)),
 		HitPointsMaxBonus:        bonus,

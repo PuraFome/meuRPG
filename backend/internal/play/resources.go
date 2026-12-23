@@ -409,9 +409,8 @@ func (s *Service) restDawn(ctx context.Context, tx pgx.Tx, q *playdb.Queries, h 
 	return owners, nil
 }
 
-// restNPCUses gives the hand-made NPCs what the rest returns: a long rest their spell slots, uses a day and
-// Legendary Resistance, and a short or long rest the actions that recharge after a rest. A combat in setup
-// holds a copy of it, cleared first.
+// restNPCUses gives the hand-made NPCs what the rest returns: a long rest their spell slots, uses a day and Legendary
+// Resistance, and a short or long rest the actions that recharge after a rest. A combat in setup holds a copy of it, cleared first.
 func restNPCUses(ctx context.Context, q *playdb.Queries, call restCall) error {
 	if call.kind == rules.RestLong {
 		if err := q.ClearSetupCombatantsSpellUse(ctx, &call.m.CampaignID); err != nil {
@@ -434,10 +433,9 @@ func restNPCUses(ctx context.Context, q *playdb.Queries, call restCall) error {
 	return nil
 }
 
-// restEndsSpells ends the spells that last end with the rest when their whole duration fits it
-// (SRD 5.1, "Resting"): 8 hours or less at a long rest, an hour or less at a short one. The
-// same transaction, so a rest never leaves a spell running that it ended on the vitals. The
-// rest is game time passing too: what had a clock loses the hour or the eight hours.
+// restEndsSpells ends the spells that last end with the rest when their whole duration fits it (SRD 5.1, "Resting"):
+// 8 hours or less at a long rest, an hour or less at a short one. The same transaction, so a rest never leaves a spell
+// running that it ended on the vitals. The rest is game time passing too: what had a clock loses the hour or the eight hours.
 func (s *Service) restEndsSpells(ctx context.Context, tx pgx.Tx, q *playdb.Queries, h *hints, session playdb.GameSession, call restCall, run *restRun) error {
 	minutes := rules.ShortRestMinutes
 	if call.kind == rules.RestLong {
@@ -496,9 +494,7 @@ func (s *Service) repeatedRestAnswer(ctx context.Context, campaignID string, cha
 // game's clock, so the session's number moves whatever else it tells.
 func (s *Service) tellRest(h *hints, campaignID string, run restRun) {
 	h.touch()
-	if len(run.opened) > 0 {
-		s.tellVitalsAfter(h, campaignID, run.opened...)
-	}
+	s.tellVitalsAfter(h, campaignID, run.opened...)
 	for _, v := range slices.Concat(run.after, run.spellVitals) {
 		if v != nil {
 			h.tell(campaignID, vitalsHint(v))
@@ -514,9 +510,7 @@ func (s *Service) tellRest(h *hints, campaignID string, run restRun) {
 
 // tellRestAgain fills h for a rest whose key was found stored, with what the first call would have told, worked out from the
 // stored event: the vitals of the characters it changed and of the owners of the items its dawn recharged as they stand, the casts to the master only (a rest ends spells; whether
-// the players were told is not kept) and the open combat when one of those characters is a player's combatant in it, which shows the vitals. Nothing was written, so h only replays.
-// The characters whose window the rest opened and changed nothing else are not stored in the event, so a retry does not
-// tell them.
+// the players were told is not kept) and the open combat when one of those characters is a player's combatant in it, which shows the vitals. Nothing was written, so h only replays. The event does not store whose window alone the rest opened: a retry does not tell them.
 func (s *Service) tellRestAgain(ctx context.Context, q *playdb.Queries, h *hints, sessionID, campaignID string, characterIDs, dawned []string) error {
 	h.replay()
 	told := slices.Clone(characterIDs)
