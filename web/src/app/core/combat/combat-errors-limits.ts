@@ -80,7 +80,10 @@ export const LIMITED_ACTION_BLOCKED_TEXT: ReadonlyMap<EncounterBlockedReason, st
   [EncounterBlockedReason.FEATURE_TARGET, 'O alvo saiu do alcance. Escolha outro alvo.'],
   [EncounterBlockedReason.FEATURE_CHOICE, 'Essa opção não vale mais. Escolha outra.'],
   [EncounterBlockedReason.DUPLICATE_ROLL_NEEDED, 'Role antes o d20 dos reflexos.'],
-  [EncounterBlockedReason.WEAPON_NOT_ELIGIBLE, 'Esta arma não pode receber a magia.'],
+  [
+    EncounterBlockedReason.WEAPON_NOT_ELIGIBLE,
+    'Esta arma não pode receber a magia. Nada foi gasto.',
+  ],
 ]);
 
 /** The same refusal naming who changed (`labelOf` gives the name of a combatant on screen). */

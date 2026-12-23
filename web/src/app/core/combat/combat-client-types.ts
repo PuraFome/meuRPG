@@ -189,6 +189,8 @@ export interface CastExtras {
   readonly grantedBy?: string;
   /** The caster spends the master's Inspiração on the spell attack's d20 (`CastSpellRequest.spend_favor`); no `rollMode` goes with it. */
   readonly spendFavor?: boolean;
+  /** A spell cast on a weapon (Magic Weapon): the bearer's weapon that takes it. */
+  readonly weaponKey?: string;
 }
 
 /** What a summoning spell brings (`SummonChoice`): the option, a content key per creature and, optionally, a name each. */

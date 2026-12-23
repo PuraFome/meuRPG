@@ -80,7 +80,7 @@ describe('combat errors', () => {
       blockedMessage(
         create(EncounterBlockedSchema, { reason: EncounterBlockedReason.WEAPON_NOT_ELIGIBLE }),
       ),
-    ).toBe('Esta arma não pode receber a magia.');
+    ).toBe('Esta arma não pode receber a magia. Nada foi gasto.');
   });
 
   it('says every refusal of a spent action of a stat block in words, and that nothing was spent', () => {

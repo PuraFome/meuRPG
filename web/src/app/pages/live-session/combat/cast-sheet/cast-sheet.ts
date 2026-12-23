@@ -63,6 +63,8 @@ import { ReleaseBandView } from '../release-band/release-band';
 import { CheckRow } from '../../../../shared/form-fields/check-row';
 import { MultiRoll } from '../../../../shared/multi-roll/multi-roll';
 import { RollModePicker } from '../roll-mode/roll-mode-picker';
+import { WeaponLine } from '../../casting/weapon-line';
+import { WeaponPicker } from '../../casting/weapon-picker';
 import { isPlayer } from '../../../../core/combat/combat-view';
 import {
   type FavorCircumstances,
@@ -134,6 +136,8 @@ export type { CastMapData, CastRelease, CastSheetData } from './cast-sheet-types
     SpellHelp,
     TableOptionPicker,
     TeleportMap,
+    WeaponLine,
+    WeaponPicker,
   ],
   templateUrl: './cast-sheet.html',
   styleUrl: './cast-sheet.scss',

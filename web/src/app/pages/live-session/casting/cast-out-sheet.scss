@@ -56,3 +56,8 @@
   font-size: var(--mr-font-14);
   color: var(--mr-ink-muted);
 }
+
+/* The footer has no gap of its own: the weapon's line keeps the space the "missing" line has. */
+app-weapon-line {
+  --mr-weapon-line-gap: 8px;
+}

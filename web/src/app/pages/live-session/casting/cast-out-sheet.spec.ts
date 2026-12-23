@@ -10,6 +10,7 @@ import {
   CastingEffectKind,
   CastingGrantSchema,
   CastingReachSchema,
+  CastingTargetSchema,
   GetCastOptionsResponseSchema,
   OutsideCastStatus,
 } from '../../../../gen/meurpg/play/v1/casting_pb';
@@ -722,5 +723,72 @@ describe('CastOutSheet (MR-048)', () => {
       TestBed.inject(MatDialog).closeAll();
       vi.unstubAllGlobals();
     }
+  });
+
+  describe('Magic Weapon (#971)', () => {
+    const magic = castingSpell('spell:magic-weapon', 'Arma Mágica', 2, {
+      maxTargets: 1,
+      rangeKind: 'touch',
+      effect: CastingEffectKind.NARRATED,
+      weaponBonuses: [
+        { slotLevel: 2, bonus: 1 },
+        { slotLevel: 4, bonus: 2 },
+      ],
+    });
+    const armed = [
+      create(CastingTargetSchema, {
+        characterId: 'toren',
+        name: 'Toren',
+        weaponChoices: [
+          { key: 'longsword', namePt: 'Espada longa', eligible: true },
+          { key: 'dagger', namePt: 'Adaga +1', eligible: false },
+        ],
+      }),
+      create(CastingTargetSchema, {
+        characterId: 'brisa',
+        name: 'Brisa',
+        weaponChoices: [{ key: 'mace', namePt: 'Maça', eligible: true }],
+      }),
+    ];
+    const open = async () => {
+      const s = await setup((api) => {
+        api.options_ = create(GetCastOptionsResponseSchema, { spells: [magic], targets: armed });
+      });
+      await s.click('label.row', 'Arma Mágica');
+      const status = () => s.el.querySelector('[foot] .missing');
+      const button = () =>
+        Array.from(s.el.querySelectorAll('button')).find((b) =>
+          plain(b.textContent).startsWith('Conjurar'),
+        )!;
+      const off = () => button().getAttribute('aria-disabled') === 'true' || button().disabled;
+      return { ...s, status, button, off };
+    };
+
+    it('asks which weapon of the chosen one, and waits for it', async () => {
+      const s = await open();
+      expect(plain(s.el.textContent)).not.toContain('Qual arma?');
+      await s.click('label.row', 'Toren');
+      expect(plain(s.el.textContent)).toContain('Qual arma?');
+      expect(plain(s.el.textContent)).toContain('Esta arma não pode receber a magia');
+      expect(plain(s.status()?.textContent)).toBe('blockEscolha a arma.');
+      expect(s.status()?.getAttribute('role')).toBe('status');
+      expect(s.off()).toBe(true);
+      await s.click('label.row', 'Espada longa');
+      expect(plain(s.status()?.textContent)).toBe(
+        'auto_awesomeEspada longa de Toren: +1 no ataque e no dano',
+      );
+      expect(s.off()).toBe(false);
+      await s.click('label.row', 'Brisa');
+      expect(plain(s.status()?.textContent)).toBe('blockEscolha a arma.');
+    });
+
+    it('sends the weapon with the cast', async () => {
+      const s = await open();
+      await s.click('label.row', 'Toren');
+      await s.click('label.row', 'Espada longa');
+      s.button().click();
+      await s.settle();
+      expect(s.api.casts[0].req.weaponKey).toBe('longsword');
+    });
   });
 });
