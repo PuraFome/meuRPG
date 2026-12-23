@@ -1236,7 +1236,7 @@ func TestMR014_EscudoJudgesTheHitByTheArmorClassCoverRaised(t *testing.T) {
 	e := c.fight(t)
 	c.aim(t, map[string][2]int32{"Pensantus": {17, 7}, "Goblin 1": {20, 7}})
 	e = c.passTo(t, e, "Goblin 1")
-	hit := c.mustAttack(t, c.master, e, "Goblin 1", sword, "Pensantus", d20(14)) // 14 + 4 = 18 against 14
+	hit := c.mustAttack(t, c.master, e, "Goblin 1", sword, "Pensantus", confirmingAttack(d20(14), []playv1.MasterRule{ruleReach})) // 14 + 4 = 18 against 14
 	pending := hit.GetPendingDamage()
 	if hit.GetRoll().GetTargetArmorClass() != 14 || pending.GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_REACTION {
 		t.Fatalf("the hit = AC %d, %v; want 14 and a hit that waits for the reaction", hit.GetRoll().GetTargetArmorClass(), pending)

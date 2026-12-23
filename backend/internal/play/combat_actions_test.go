@@ -1387,10 +1387,10 @@ func TestTimelineRound1And2Log(t *testing.T) {
 	// attackAndApply is one attack by label: the d20 and the damage die are
 	// queued, the damage is applied at once for an NPC, by the master for a
 	// player's character.
-	attackAndApply := func(u *user, attacker, key, target string, d20, die int) {
+	attackAndApply := func(u *user, attacker, key, target string, d20, die int, past ...playv1.MasterRule) {
 		t.Helper()
 		a.h.roller.queue(d20, die)
-		hit := a.mustAttack(t, u, e, attacker, key, target, inAppRoll)
+		hit := a.mustAttack(t, u, e, attacker, key, target, confirmingAttack(inAppRoll, past))
 		if hit.GetPendingDamage() == nil {
 			t.Fatalf("%s's attack on %s = %v, want a hit", attacker, target, hit.GetRoll())
 		}
@@ -1408,7 +1408,7 @@ func TestTimelineRound1And2Log(t *testing.T) {
 		t.Fatalf("TakeAction(hide) error = %v", err)
 	}
 	end(a.bia)
-	attackAndApply(a.master, "Capitão Goblin", sword, "Toren", 15, 3) // 2. Capitão acerta o Toren: 5 de dano
+	attackAndApply(a.master, "Capitão Goblin", sword, "Toren", 15, 3, ruleReach) // 2. Capitão acerta o Toren: 5 de dano
 	end(a.master)
 	end(a.ana)                                                     // 3. Pensantus (Sono: a próxima fatia)
 	end(a.master)                                                  // 4. Goblin 1 dorme; Goblin 2 tem o mesmo 12 e joga no mesmo turno conjunto
@@ -1491,7 +1491,7 @@ func TestTimelineRound1And2Log(t *testing.T) {
 		t.Fatalf("SetCombatantHidden() error = %v", err)
 	}
 	a.h.roller.queue(20, 5, 4)
-	crit := a.mustAttack(t, a.master, e, "Goblin 3", sword, "Brisa", inAppRoll)
+	crit := a.mustAttack(t, a.master, e, "Goblin 3", sword, "Brisa", confirmingAttack(inAppRoll, []playv1.MasterRule{ruleReach}))
 	if crit.GetRoll().GetOutcome() != playv1.AttackOutcome_ATTACK_OUTCOME_CRITICAL_HIT || crit.GetPendingDamage().GetDiceCount() != 2 {
 		t.Fatalf("Goblin 3's attack = %v, want a critical hit with 2 dice", crit)
 	}
