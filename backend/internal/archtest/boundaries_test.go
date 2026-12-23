@@ -407,7 +407,7 @@ var playSubpackages = map[string][]string{
 	"spelloptions": {"vitalsdiff"}, // the cast options of a character's table features: which fit a spell, the sheet's list and the damage they change
 	"summoned":     {},             // what a casting that brings creatures records: the source, the casting and the spell of its concentration
 	"command":      {},             // when a creature does what its owner gives it: the attack a warlock gives up to the familiar of the Pact of the Chain, and options turned off with a reason
-	"seat":         {},             // where a creature that its owner's bonus action commands sits, when it is in the turn and until when it stays
+	"seat":         {},             // where a creature that its owner's bonus action commands sits, when it is in the turn
 	"coverwire":    {},             // a cover as the API says it, and taking it off what an attacker ignores it for
 	"puzzlewire":   {},             // a puzzle of the rules as the messages of the API, and back
 	"resourcepool": {},             // a character's resource pools read from its vitals, and a combatant of the combat as the API says it

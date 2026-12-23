@@ -3,12 +3,7 @@
 // stands for its own, and when the owner is out of the fight the owner's place in the order does.
 package seat
 
-import (
-	"fmt"
-	"slices"
-
-	"github.com/PuraFome/meuRPG/backend/internal/rules"
-)
+import "slices"
 
 // Member is a combatant as the seat reads it.
 type Member struct {
@@ -112,21 +107,4 @@ func Passed[T any](runs [][]T, of func(T) Member, current, next string) []Passin
 		}
 	}
 	return out
-}
-
-// Stays is the line that says until when a summoned creature stays ("Fica por até 1 hora."), from its summon's
-// duration; "" when the duration is no time.
-func Stays(d rules.TableDuration) string {
-	units := map[string][2]string{
-		rules.DurationRound: {"rodada", "rodadas"}, rules.DurationMinute: {"minuto", "minutos"},
-		rules.DurationHour: {"hora", "horas"}, rules.DurationDay: {"dia", "dias"},
-	}
-	u, ok := units[d.Unit]
-	if d.Kind != rules.DurationTimed || d.Amount < 1 || !ok {
-		return ""
-	}
-	if d.Amount == 1 {
-		return fmt.Sprintf("Fica por até 1 %s.", u[0])
-	}
-	return fmt.Sprintf("Fica por até %d %s.", d.Amount, u[1])
 }

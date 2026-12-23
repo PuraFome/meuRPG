@@ -3,8 +3,6 @@ package seat
 import (
 	"slices"
 	"testing"
-
-	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
 func same(m Member) Member { return m }
@@ -85,23 +83,5 @@ func TestPassed(t *testing.T) {
 	}
 	if got := Passed([][]Member{{owner, cannon}, {goblin}}, same, "goblin", "owner"); got != nil {
 		t.Errorf("Passed() with the owner in the fight = %v, want none", got)
-	}
-}
-
-func TestStays(t *testing.T) {
-	t.Parallel()
-	timed := func(n int, unit string) rules.TableDuration {
-		return rules.TableDuration{Kind: rules.DurationTimed, Amount: n, Unit: unit}
-	}
-	for want, d := range map[string]rules.TableDuration{
-		"Fica por até 1 hora.":     timed(1, rules.DurationHour),
-		"Fica por até 10 minutos.": timed(10, rules.DurationMinute),
-		"Fica por até 2 dias.":     timed(2, rules.DurationDay),
-		"Fica por até 1 rodada.":   timed(1, rules.DurationRound),
-		"":                         {Kind: rules.DurationInstantaneous},
-	} {
-		if got := Stays(d); got != want {
-			t.Errorf("Stays(%+v) = %q, want %q", d, got, want)
-		}
 	}
 }
