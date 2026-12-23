@@ -388,6 +388,8 @@ var playSubpackages = map[string][]string{
 	"reach":       {},        // how far a spell or an attack reaches, in a combat and out of one, the words that say a target is not in reach and the marking of the Distant Spell range
 	"sight":       {},        // whether a creature sees another now, over its senses, its conditions and the subject's, and the map's answer
 	"statblock":   {"reach"}, // the stat block action an attack of an NPC's basic sheet was made from, by its cut name and its numbers, and the words of an action's dice and reach
+	"mirror":      {},        // Mirror Image's duplicates: the number the d20 needs, a duplicate's armor class, what one attack does to them and what each viewer reads of it
+	"shaping":     {},        // what play works out from plain values alone: a start's digest, a JSONB length, a sheet's names, a spell's dice by slot and a cast's reveal
 	"apiwords":    {},        // the API's values of what the server keeps as its own words: covers, surfaces, shapes, the critical rule, the TV's state word, the puzzles' alphabets and solve line, and a turn's sunlight trait, effect phase, move refusal and spell reason
 	"settling":    {},        // what a change made outside a combat's write read before its transaction, against what the transaction found
 }

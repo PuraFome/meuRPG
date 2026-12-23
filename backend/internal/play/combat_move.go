@@ -7,6 +7,8 @@ import (
 	"math"
 	"strings"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
+
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 
@@ -695,7 +697,7 @@ func (a *moveAttempt) planWalk(p playerPlan) error {
 	a.th.marked(st.Marked, st.MarkedAt)
 	a.to, a.cost = st.Reached, st.CostDFt
 	a.length = grid.LengthDFt(p.origin, a.to)
-	a.last = runAfterWalk(a.last, a.length, p.mover.Flier)
+	a.last = shaping.RunAfterWalk(a.last, a.length, p.mover.Flier)
 	return nil
 }
 
@@ -720,18 +722,6 @@ func (a *moveAttempt) noteLock(plan grid.Terrain, st grid.Stopped) error {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_DOOR_LOCKED, "the door is locked")
 	}
 	return nil
-}
-
-// runAfterWalk is the running start after a walk of length: consecutive moves on
-// foot add up to it (10 ft just before); a flier's move is no run.
-func runAfterWalk(last, length int, flier bool) int {
-	switch {
-	case length == 0:
-		return last
-	case flier:
-		return 0
-	}
-	return last + length
 }
 
 // planLongJump is a player's long jump: within the limit of the jump, over no

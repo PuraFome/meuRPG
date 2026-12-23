@@ -18,6 +18,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/against"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -217,6 +218,12 @@ func (s *Service) CastSpell(
 	ctx context.Context,
 	req *connect.Request[playv1.CastSpellRequest],
 ) (*connect.Response[playv1.CastSpellResponse], error) {
+	req.Msg.DuplicatePin = nil // only the server pins the duplicates' d20 (a held roll's rerun), never the caller
+	return s.castSpellAgain(ctx, req)
+}
+
+// castSpellAgain is CastSpell for a request the server keeps: a held roll's answer reruns it with its pinned d20.
+func (s *Service) castSpellAgain(ctx context.Context, req *connect.Request[playv1.CastSpellRequest]) (*connect.Response[playv1.CastSpellResponse], error) {
 	m, err := heldMember(ctx, req.Msg.GetCampaignId())
 	if err != nil {
 		return nil, err
@@ -490,6 +497,10 @@ func (s *Service) spendSpellAttackRoll(ctx context.Context, c *combatTx, caster,
 // Help aimed at the target and spends the effect that gave the caster's next attack
 // roll disadvantage; made keeps both, for the cast's undo.
 func (s *Service) spellAttack(ctx context.Context, c *combatTx, m authz.Membership, sp link.Spell, caster, target playdb.Combatant, in rollInput, cover coverView, hit *castHit, modes *spellModes, made *actionEvent) error {
+	met, err := s.spellDuplicates(ctx, c, caster, target, in, modes) // their d20 comes before the attack's
+	if err != nil {
+		return err
+	}
 	rolled, err := s.spellAttackD20(ctx, c, sp, caster, target, in, modes)
 	if err != nil {
 		return err
@@ -514,7 +525,27 @@ func (s *Service) spellAttack(ctx context.Context, c *combatTx, m authz.Membersh
 	if err != nil {
 		return err
 	}
+	if met != nil {
+		met.Settle(rolled.step.Roll.Value(), result.Total, rolled.step.Stroke != nil)
+		hit.Duplicate = met
+		if err := s.keepDuplicates(ctx, c, met); err != nil {
+			return err
+		}
+		if met.Struck { // no damage, and no half of it: the attack was not on the target
+			hit.Outcome = outcomeMiss
+			return nil
+		}
+	}
 	return s.openSpellAttackHit(ctx, c, sp, caster, target, hit, result, targetAC)
+}
+
+// spellDuplicates is what a spell attack meets of the target's Mirror Image: what the held d20 was rolled with, else rolled now.
+func (s *Service) spellDuplicates(ctx context.Context, c *combatTx, caster, target playdb.Combatant, in rollInput, modes *spellModes) (*mirror.Roll, error) {
+	if pre := modes.pre; pre != nil && pre.target == target.ID {
+		return pre.duplicates, nil
+	}
+	met, _, err := s.rollDuplicates(ctx, c, modes.v, caster, target, modes.senses, in)
+	return met, err
 }
 
 // resolveSpellAttack works the armor class of the target out, rolls the dice that add to the attack and

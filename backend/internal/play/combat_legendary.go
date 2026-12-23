@@ -1,11 +1,8 @@
 package play
 
 import (
-	"cmp"
 	"context"
-	"fmt"
 	"slices"
-	"strings"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
@@ -88,24 +85,9 @@ func legendaryAttackDetails(p rules.LegendaryProfile, plan *rules.MonsterPlan) m
 		if out == nil {
 			out = map[string]string{}
 		}
-		out[o.Key] = attackDetailPT(a)
+		out[o.Key] = statblock.AttackDetailPT(a)
 	}
 	return out
-}
-
-// attackDetailPT is the line of an action with an attack roll: its name, attack bonus, damage and reach.
-func attackDetailPT(a rules.ActionPlan) string {
-	name := cmp.Or(a.NamePT, a.Name)
-	parts := []string{fmt.Sprintf("%s: %+d", name, a.Attack.Bonus)}
-	var dmg []string
-	for _, d := range a.Damage {
-		dmg = append(dmg, statblock.DamageDiceText(d.Dice)+" de "+d.TypeNamePT)
-	}
-	if len(dmg) > 0 {
-		parts = append(parts, strings.Join(dmg, " + "))
-	}
-	parts = append(parts, "alcance "+statblock.AttackReachPT(a.Attack))
-	return strings.Join(parts, " · ")
 }
 
 // creatureLimits are the limited actions of the creatures of a stat block that the viewer reads: all of them for the

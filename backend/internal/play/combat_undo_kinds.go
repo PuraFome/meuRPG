@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
@@ -251,6 +252,9 @@ func (u *undoer) attackRolled(ctx context.Context, ev actionEvent) error {
 		return err
 	}
 	if err := u.parryBack(ctx, ev); err != nil {
+		return err
+	}
+	if err := u.duplicatesBack(ctx, ev.Duplicate); err != nil {
 		return err
 	}
 	if who, ok := u.find(ev.Actor); ok {
@@ -1025,6 +1029,11 @@ func (u *undoer) castRevealBack(ctx context.Context, _ playdb.Combatant, ev acti
 // castHitsBack deletes the pending damages the cast opened and puts back what a
 // spell that read hit points changed at once.
 func (u *undoer) castHitsBack(ctx context.Context, _ playdb.Combatant, ev actionEvent) error {
+	for _, h := range slices.Backward(ev.Hits) { // the rays took duplicates one by one
+		if err := u.duplicatesBack(ctx, h.Duplicate); err != nil {
+			return err
+		}
+	}
 	for _, h := range ev.Hits {
 		if err := putPushedBack(ctx, u.c, h.Pushed); err != nil {
 			return err

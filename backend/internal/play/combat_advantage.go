@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/play/sight"
@@ -565,6 +566,7 @@ func (t turnModes) annotateShape(shape *attackShape, targets []*playv1.TargetInR
 		t.facts.pair = t.pairs.Of(tg.GetCombatantId(), t.facts.cs[j])
 		r := t.facts.attackMode(t.who, t.facts.cs[j], t.sheet.Traits, *shape, t.ownTurn, t.viewer, t.names)
 		tg.RollMode, tg.Sources, tg.CriticalOnHit = advantage.ModeToProto[r.Mode], r.Shown, r.CriticalOnHit
+		t.annotateDuplicates(tg, t.facts.cs[j])
 	}
 }
 
@@ -635,3 +637,12 @@ func (m *spellModes) attach(cast *playv1.SpellCast) {
 
 // The d20 and the pair of them a roll with advantage or disadvantage takes.
 const pairDice = 2
+
+// annotateDuplicates says, on a target of an attack, how many duplicates its Mirror Image has and from which d20 the attack
+// goes to one, to a viewer who reads the effect and an attacker they can fool.
+func (t turnModes) annotateDuplicates(tg *playv1.TargetInReach, target playdb.Combatant) {
+	row, left := duplicatesRow(effectsOn(t.facts.states, target.ID))
+	if left > 0 && t.viewer.readsRow(row, target) && !sparedDuplicates(t.who, t.pairs.Of(target.ID, target).seen) {
+		tg.Duplicates, tg.DuplicateFrom = conv.Int32(left), conv.Int32(mirror.Needed(left))
+	}
+}

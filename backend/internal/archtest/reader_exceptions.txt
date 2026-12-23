@@ -285,7 +285,7 @@ internal/play/combat_slowfall_window.go (*reactionFacts).slowFall flag 1
 internal/play/combat_speed.go (*Service).standingSurfaces flag 1
 internal/play/combat_speed.go surfaceUnder flag 1
 internal/play/combat_spell_targets.go spellTargetList flag 2
-internal/play/combat_spells.go (*Service).CastSpell role 1
+internal/play/combat_spells.go (*Service).castSpellAgain role 1
 internal/play/combat_spells.go (*Service).checkTargets flag 1
 internal/play/combat_spells.go (*Service).spellSave flag 1
 internal/play/combat_spells.go checkRays flag 1
@@ -332,6 +332,7 @@ internal/play/combat_view.go (*encounterData).npcOnlyGroups flag 1
 internal/play/combat_view.go (*encounterData).turnFor flag 1
 internal/play/combat_view.go (*encounterData).viewOn flag 1
 internal/play/combat_view.go (combatViewer).deathHiddenFrom flag 1 # permanent: a combatViewer question
+internal/play/combat_view.go (combatViewer).duplicatesRead flag 2 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).extraDice flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).hiddenFrom flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).hidesSource flag 1 # permanent: a combatViewer question
@@ -339,6 +340,7 @@ internal/play/combat_view.go (combatViewer).owns flag 1 # permanent: a combatVie
 internal/play/combat_view.go (combatViewer).readsHitPointsOf flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).readsInstantDeath flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).readsKnownWalls flag 1 # permanent: a combatViewer question
+internal/play/combat_view.go (combatViewer).readsRow flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).readsSenses flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).saveDCFor flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).sees flag 1 # permanent: a combatViewer question

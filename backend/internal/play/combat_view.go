@@ -22,6 +22,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/cutting"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
+	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -666,25 +667,6 @@ func characterFormsFor(out *playv1.Combatant, c playdb.Combatant, vitals *playv1
 	}
 }
 
-// masterFields are what only the master reads of a combatant.
-func masterFields(out *playv1.Combatant, c playdb.Combatant, tieUnresolved bool, vitals *playv1.CharacterVitals, armorClass int32, portrait string) {
-	out.Hidden = c.Hidden
-	out.TieUnresolved = tieUnresolved
-	if armorClass > 0 {
-		out.ArmorClass = new(armorClass)
-	}
-	out.HitPointsCurrent, out.HitPointsMax, out.HitPointsTemporary = c.HpCurrent, c.HpMax, c.HpTemp
-	out.HitPointsMaxBonus = c.HpMaxBonus
-	out.XpValue = c.XpValue // an NPC's, the master's alone (RN-20); 0 for a player's character
-	out.PortraitUrl = portrait
-	if vitals != nil {
-		out.HitPointsCurrent = new(vitals.GetHitPointsCurrent())
-		out.HitPointsMax = new(vitals.GetHitPointsMax())
-		out.HitPointsTemporary = new(vitals.GetHitPointsTemporary())
-		out.HitPointsMaxBonus = vitals.GetHitPointsMaxBonus()
-	}
-}
-
 // stateWordFor is the state word of a combatant, from the one it has so far.
 //
 // A player's character at 0 hit points is down ("Caído"): everyone who
@@ -1091,5 +1073,35 @@ func (s *Service) cuttingWordsView(ctx context.Context, m authz.Membership, d *e
 		out.Combatants[i].CuttingWords = &playv1.CombatantCuttingWords{
 			Ask: cutting.AskEnum(st.CuttingAsk), Allies: st.CuttingAllies, UsesLeft: kit{who: c, vit: vitals[c.CharacterID]}.resourceLeft(resBardic),
 		}
+	}
+}
+
+// readsRow says the viewer may read an effect row on its target. What the master hides is his alone, the target's player
+// included (RN-10).
+func (v combatViewer) readsRow(st playdb.CombatantState, target playdb.Combatant) bool {
+	return v.master || (st.PlayerVisible && (v.owns(target) || (v.sees(target) && st.Audience == "all")))
+}
+
+// duplicatesRead is what the viewer reads of an attack's duplicates; attacked says the viewer's own creature made the attack.
+func (v combatViewer) duplicatesRead(r *mirror.Roll, attacked bool) *playv1.DuplicateRoll {
+	return r.View(v.master, v.userID, v.master || attacked)
+}
+
+// masterFields are what only the master reads of a combatant.
+func masterFields(out *playv1.Combatant, c playdb.Combatant, tieUnresolved bool, vitals *playv1.CharacterVitals, armorClass int32, portrait string) {
+	out.Hidden = c.Hidden
+	out.TieUnresolved = tieUnresolved
+	if armorClass > 0 {
+		out.ArmorClass = new(armorClass)
+	}
+	out.HitPointsCurrent, out.HitPointsMax, out.HitPointsTemporary = c.HpCurrent, c.HpMax, c.HpTemp
+	out.HitPointsMaxBonus = c.HpMaxBonus
+	out.XpValue = c.XpValue // an NPC's, the master's alone (RN-20); 0 for a player's character
+	out.PortraitUrl = portrait
+	if vitals != nil {
+		out.HitPointsCurrent = new(vitals.GetHitPointsCurrent())
+		out.HitPointsMax = new(vitals.GetHitPointsMax())
+		out.HitPointsTemporary = new(vitals.GetHitPointsTemporary())
+		out.HitPointsMaxBonus = vitals.GetHitPointsMaxBonus()
 	}
 }

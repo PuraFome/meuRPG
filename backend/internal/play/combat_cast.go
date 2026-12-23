@@ -15,8 +15,10 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
+	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -198,7 +200,7 @@ func (s *Service) castSpell(ctx context.Context, m authz.Membership, req *connec
 		return nil, err
 	}
 	out := &castOut{v: viewerOf(heldViewer(ctx, m))}
-	res, err := s.write(ctx, combatWrite{m: m, key: call.key, hash: idem.Hash(req.Msg), kind: eventSpellCast, altKind: eventTrapTriggered, encounterID: call.encounterID}, func(c *combatTx) (any, error) {
+	res, err := s.write(ctx, combatWrite{m: m, key: call.key, hash: idem.Hash(shaping.WithoutDuplicatePin(req.Msg)), kind: eventSpellCast, altKind: eventTrapTriggered, encounterID: call.encounterID}, func(c *combatTx) (any, error) {
 		return newCastFlow(s, c, m, req.Msg, call, out).run(ctx)
 	})
 	if err != nil {
@@ -315,7 +317,7 @@ func (f *castFlow) prepare(ctx context.Context) error {
 	}
 	f.aimAtCaster()
 	f.aimAtSteed()
-	for _, phase := range []func(context.Context) error{f.checkHitTargets, f.checkReleaseDice, f.checkPool, f.readModes, f.checkSpellAttack, f.checkFavor} {
+	for _, phase := range []func(context.Context) error{f.checkHitTargets, f.checkReleaseDice, f.checkPool, f.readModes, f.checkSpellAttack, f.checkDuplicates, f.checkFavor} {
 		if err := phase(ctx); err != nil {
 			return err
 		}
@@ -771,7 +773,7 @@ func (f *castFlow) holdForDie(ctx context.Context) error {
 		return nil // a countered cast rolls nothing: it is written as countered (settleCountered), and an answer would cast it again
 	}
 	var err error
-	f.out.asked, err = f.s.holdSpellAttack(ctx, f.c, f.m, f.req, f.call.key, f.caster, rayCombatants(f.sp, f.targets, f.targs), f.sp, f.call.in, f.out.modes, f.strokeArmor(ctx))
+	f.out.asked, err = f.s.holdSpellAttack(ctx, f.c, f.m, f.req, f.call.key, f.caster, rayCombatants(f.sp, f.targets, f.targs), f.sp, f.rayInput(0), f.out.modes, f.strokeArmor(ctx))
 	return err
 }
 
@@ -1003,10 +1005,33 @@ func (f *castFlow) affectHitPoints(ctx context.Context) error {
 // rayInput is how the d20 of the k-th ray comes: the cast's own, or, with ray_rolls, the physical d20s typed for that ray.
 func (f *castFlow) rayInput(k int) rollInput {
 	in := f.call.in
+	in.dup, in.dupPin = int(f.req.GetDuplicateD20Face()), mirror.Pinned(f.req.GetDuplicatePin(), k)
 	if k < len(in.rays) {
 		in.typed, in.typedFaces, in.ray = 0, in.rays[k], k+1
+		in.dup = int(f.req.GetRayRolls()[k].GetDuplicateD20Face())
 	}
 	return in
+}
+
+// checkDuplicates refuses a bad duplicates' d20, and a typed spell attack that brings none for a ray that would meet them. The
+// release of a readied spell has no field for the one of a single attack: the app rolls it.
+func (f *castFlow) checkDuplicates(ctx context.Context) error {
+	faces := []int32{f.req.GetDuplicateD20Face()}
+	for _, r := range f.req.GetRayRolls() {
+		faces = append(faces, r.GetDuplicateD20Face())
+	}
+	if err := mirror.CheckTyped(f.call.in.inApp, faces...); err != nil {
+		return connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	if f.sp.AttackType == "" || f.readied != nil {
+		return nil
+	}
+	for k, i := range raysAt(f.sp, f.targets) {
+		if err := f.s.needDuplicatesFace(ctx, f.c, f.v, f.caster, f.targs[i], f.out.modes.senses, f.rayInput(k)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // hitTarget is the spell on one target: its cover, and the attack or the save it asks. in is how its d20 comes.

@@ -152,6 +152,8 @@ type Sheet struct {
 	// ArmorClass is the number a d20 plus the attack bonus must reach. It
 	// never goes to a player (RN-20).
 	ArmorClass int
+	// DexMod is the Dexterity modifier, the beast's in a beast form (Mirror Image's duplicates).
+	DexMod int
 	// Attacks are the weapon attacks and the attack cantrips, in sheet order.
 	Attacks []Attack
 	// Actions are the standard actions every creature has.

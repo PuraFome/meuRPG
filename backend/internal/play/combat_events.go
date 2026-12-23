@@ -12,6 +12,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
+	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -157,6 +158,8 @@ type castHit struct {
 	Lucky *luckyReroll `json:"lucky,omitempty"`
 	// Stroke is the use of Stroke of Luck on the spell attack (held_stroke.go): the miss that became a hit.
 	Stroke *strokeUse `json:"stroke,omitempty"`
+	// Duplicate is what the spell attack met of its target's Mirror Image, nil when it met none.
+	Duplicate *mirror.Roll `json:"duplicate,omitempty"`
 	// A spell attack made with advantage or disadvantage: the other d20, which die
 	// counts (D20 is the one that does), the mode and the suggestion.
 	D20B          int32  `json:"d20_b,omitempty"`
@@ -286,6 +289,8 @@ type damageHit struct {
 type actionEvent struct {
 	// Round is the combat's round when it happened.
 	Round int32 `json:"round,omitempty"`
+	// Duplicate is what a weapon attack met of its target's Mirror Image, nil when it met none.
+	Duplicate *mirror.Roll `json:"duplicate,omitempty"`
 	// Secret says a hidden combatant was in it when it happened: the players
 	// never get its line of the log, even after the master reveals the
 	// combatant (RN-10, RN-20).

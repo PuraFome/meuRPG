@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
+
 	"connectrpc.com/connect"
 
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
@@ -72,7 +74,7 @@ func (s *Service) putLastingOnTargets(
 	if err != nil || len(taken) == 0 {
 		return nil, err
 	}
-	def = defAtSlot(def, slotLevel-sp.Level)
+	def = shaping.DefAtSlot(def, slotLevel-sp.Level)
 	dur := spellEffectDuration(content, def, sp.Key, caster)
 	var dc *int32
 	if sp.CasterDC > 0 {
@@ -216,18 +218,6 @@ func claimedTempHP(mods []rules.EffectModifier, pool int) []byte {
 	}
 	body, _ := json.Marshal(out)
 	return body
-}
-
-// defAtSlot is the effect as a cast levelsAbove slot levels above the spell's own makes it: the
-// damage of its trigger grows (Acid Arrow's later damage). The catalogue's entry is not changed.
-func defAtSlot(def *rules.EffectDef, levelsAbove int) *rules.EffectDef {
-	if def.Trigger == nil || def.Trigger.PerSlotLevel == "" || levelsAbove < 1 {
-		return def
-	}
-	cast, trigger := *def, *def.Trigger
-	trigger.Dice = trigger.DiceAt(levelsAbove)
-	cast.Trigger = &trigger
-	return &cast
 }
 
 // creatureKindsOf is the kind of creature an NPC was made from, by character, for the spells

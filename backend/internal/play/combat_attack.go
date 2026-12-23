@@ -18,6 +18,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -119,6 +120,10 @@ func readAttackRoll(req *playv1.RollAttackRequest) (rollInput, error) {
 			return in, err
 		}
 	}
+	in.dup, in.dupPin = int(req.GetDuplicateD20Face()), mirror.Pinned(req.GetDuplicatePin(), 0)
+	if err := mirror.CheckTyped(in.inApp, req.GetDuplicateD20Face()); err != nil {
+		return in, connect.NewError(connect.CodeInvalidArgument, err)
+	}
 	return in, nil
 }
 
@@ -139,7 +144,7 @@ func (s *Service) RollAttack(
 	ctx context.Context,
 	req *connect.Request[playv1.RollAttackRequest],
 ) (*connect.Response[playv1.RollAttackResponse], error) {
-	req.Msg.PowerAttackPin = nil // only the server pins a trade (rerunAttack, a replay), never the caller
+	req.Msg.PowerAttackPin, req.Msg.DuplicatePin = nil, nil // only the server pins (rerunAttack, a replay), never the caller
 	return s.rollAttackAgain(ctx, req)
 }
 
@@ -217,6 +222,9 @@ type attackFlow struct {
 	readied *readiedUse
 	// power is the power attack trade the request names (checked in prepare); its penalty is off the roll's bonus.
 	power *link.PowerAttack
+	// dup is what the attack meets of the target's Mirror Image (nil for none), and dupReads says the caller reads it.
+	dup      *mirror.Roll
+	dupReads bool
 	// powerHidden says the master had hidden the trade's feature from the players (readPowerHidden).
 	powerHidden bool
 	// ammoSpent is the kind of ammunition the shot took and ammoLine the id of its line (spendAmmunition), "" for an attack that took none.
@@ -273,7 +281,13 @@ func (f *attackFlow) prepare(ctx context.Context) error {
 	if err := f.readCover(ctx); err != nil {
 		return err
 	}
-	return f.checkAmmunition(ctx)
+	if err := f.checkAmmunition(ctx); err != nil {
+		return err
+	}
+	if f.readied != nil { // the release has no field for the duplicates' d20: the app rolls it
+		return nil
+	}
+	return f.s.needDuplicatesFace(ctx, f.c, f.v, f.attacker, f.coverTarget, f.sheet.Senses, f.call.in)
 }
 
 // onOffer marks a refusal of an attack on an opportunity offer as one no later try can pass, so that the question of the held
@@ -651,10 +665,13 @@ func (f *attackFlow) rollD20(ctx context.Context) error {
 	if err := f.applyProtection(); err != nil {
 		return err
 	}
-	f.strokeSpec(ctx)
+	var err error
+	if f.dup, f.dupReads, err = f.s.rollDuplicates(ctx, f.c, f.v, f.attacker, f.coverTarget, f.sheet.Senses, f.call.in); err != nil {
+		return err
+	}
+	f.strokeSpec(ctx) // before the attack's d20, after the duplicates'
 	f.attack.ToHit += bonusTotal(rollBonusesOf(f.modeIn.states, f.attacker.ID, rules.RollAppliesAttack))
 	f.attack.ToHit -= f.powerPenalty() // a held roll's replay reads the bonus the roll was made with, so this counts once
-	var err error
 	f.rolled, err = f.s.rollHeldAttack(ctx, f.c, f.v, f.pinnedRequest(), f.spec, f.attacker, f.target, f.attackKey, f.truth.Mode, f.call.in, f.attack.ToHit)
 	if err != nil || f.rolled.Held != nil {
 		return err
@@ -744,10 +761,25 @@ func (f *attackFlow) resolve(ctx context.Context) error {
 	if f.result.Hit && f.truth.CriticalOnHit {
 		f.result.Critical = true
 	}
+	if err := f.meetDuplicates(ctx); err != nil {
+		return err
+	}
 	if err := closeRequestsOf(ctx, f.c, f.attacker.ID); err != nil {
 		return err
 	}
 	return f.keepRage(ctx)
+}
+
+// meetDuplicates settles the roll against the duplicates: an attack sent to one never hits the target.
+func (f *attackFlow) meetDuplicates(ctx context.Context) error {
+	if f.dup == nil {
+		return nil
+	}
+	f.dup.Settle(f.rolled.D20.Value(), f.result.Total, f.rolled.Stroke != nil)
+	if f.dup.Struck {
+		f.result = combat.AttackResult{Total: f.result.Total}
+	}
+	return f.s.keepDuplicates(ctx, f.c, f.dup)
 }
 
 // rollExtraDice rolls the dice added to the attack roll and answers their total: Bênção and Perdição (SRD 5.1), a d4
@@ -840,7 +872,7 @@ func (f *attackFlow) attackEvent(run int32) actionEvent {
 	made.Lucky = f.rolled.Lucky   // the d20 Lucky rolled again: the log says "Sortudo: 1 → 14"
 	made.Stroke = f.rolled.Stroke // the use of Stroke of Luck: the log says the miss became a hit, the undo gives it back
 	made.ProtectedBy = f.protectedBy()
-	made.Parried = f.parried
+	made.Parried, made.Duplicate = f.parried, f.dup
 	made.Ammo, made.AmmoLine = f.ammoSpent, f.ammoLine
 	return made
 }
@@ -1037,6 +1069,7 @@ func (s *Service) attackRollOf(ctx context.Context, m authz.Membership, ev actio
 		BonusDice: bonusDiceOf(ev),
 	}
 	roll.Sources, roll.ModeReason = out.shown, out.reason
+	roll.DuplicateRoll = v.duplicatesRead(ev.Duplicate, true)
 	roll.D20.ExtraDice = extraDiceProto(ev.Extra, v.master, s.namesFor(ctx, m.CampaignID))
 	coverKey, coverSource := ev.coverFor(v)
 	roll.Cover, roll.CoverSource = apiwords.CoverDegree(coverKey), apiwords.CoverSource(coverSource)

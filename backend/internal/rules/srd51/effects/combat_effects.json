@@ -95,6 +95,14 @@
       "tags_pt": ["Ataques contra com desvantagem"],
       "changes_pt": ["Não vale contra quem não depende da visão."]
     },
+    "spell:mirror-image": {
+      "applies": "all",
+      "visibility": "public",
+      "modifiers": [{"kind": "duplicates", "value": 3}],
+      "player_label_pt": "3 reflexos",
+      "tags_pt": ["Reflexos"],
+      "changes_pt": ["Não vale contra quem não depende da visão."]
+    },
     "spell:invisibility": {
       "applies": "all",
       "visibility": "owner",

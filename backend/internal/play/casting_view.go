@@ -124,15 +124,6 @@ var castStatusToProto = map[string]playv1.OutsideCastStatus{
 	castFailed:  playv1.OutsideCastStatus_OUTSIDE_CAST_STATUS_FAILED,
 }
 
-var castEndToProto = map[string]playv1.OutsideCastEnd{
-	endInstant:       playv1.OutsideCastEnd_OUTSIDE_CAST_END_INSTANT,
-	endDismissed:     playv1.OutsideCastEnd_OUTSIDE_CAST_END_DISMISSED,
-	endConcentration: playv1.OutsideCastEnd_OUTSIDE_CAST_END_CONCENTRATION,
-	endRest:          playv1.OutsideCastEnd_OUTSIDE_CAST_END_REST,
-	endInterrupted:   playv1.OutsideCastEnd_OUTSIDE_CAST_END_INTERRUPTED,
-	endCasterGone:    playv1.OutsideCastEnd_OUTSIDE_CAST_END_CASTER_GONE,
-}
-
 var castEffectToProto = map[string]playv1.CastEffect{
 	castNarrated: playv1.CastEffect_CAST_EFFECT_NARRATED,
 	castHeal:     playv1.CastEffect_CAST_EFFECT_HEAL,
@@ -560,4 +551,13 @@ func (s *Service) castTargetsFor(ctx context.Context, m authz.Membership, sessio
 		out = add(out, public, n)
 	}
 	return out, behind, nil
+}
+
+var castEndToProto = map[string]playv1.OutsideCastEnd{
+	endInstant:       playv1.OutsideCastEnd_OUTSIDE_CAST_END_INSTANT,
+	endDismissed:     playv1.OutsideCastEnd_OUTSIDE_CAST_END_DISMISSED,
+	endConcentration: playv1.OutsideCastEnd_OUTSIDE_CAST_END_CONCENTRATION,
+	endRest:          playv1.OutsideCastEnd_OUTSIDE_CAST_END_REST,
+	endInterrupted:   playv1.OutsideCastEnd_OUTSIDE_CAST_END_INTERRUPTED,
+	endCasterGone:    playv1.OutsideCastEnd_OUTSIDE_CAST_END_CASTER_GONE,
 }

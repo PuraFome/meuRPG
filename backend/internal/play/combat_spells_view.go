@@ -11,7 +11,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
-	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
@@ -111,16 +110,6 @@ func pairOf(counted, other, index int32) []int32 {
 	return []int32{other, counted}
 }
 
-var effectKindToProto = map[string]playv1.SpellEffectKind{
-	rules.SpellKindHPPool:      playv1.SpellEffectKind_SPELL_EFFECT_KIND_POOL,
-	rules.SpellKindHPThreshold: playv1.SpellEffectKind_SPELL_EFFECT_KIND_THRESHOLD,
-	rules.SpellKindZeroHP:      playv1.SpellEffectKind_SPELL_EFFECT_KIND_ZERO_HP,
-	rules.SpellKindFlatHeal:    playv1.SpellEffectKind_SPELL_EFFECT_KIND_FLAT_HEAL,
-	rules.SpellKindTempHP:      playv1.SpellEffectKind_SPELL_EFFECT_KIND_TEMP_HP,
-	rules.SpellKindMaxHP:       playv1.SpellEffectKind_SPELL_EFFECT_KIND_MAX_HP,
-	rules.SpellKindRevive:      playv1.SpellEffectKind_SPELL_EFFECT_KIND_REVIVE,
-}
-
 var effectReasonToProto = map[string]playv1.SpellEffectReason{
 	combat.PoolTooHigh: playv1.SpellEffectReason_SPELL_EFFECT_REASON_ABOVE_POOL,
 	combat.PoolSkipped: playv1.SpellEffectReason_SPELL_EFFECT_REASON_SKIPPED,
@@ -174,7 +163,7 @@ func effectView(h castHit, v combatViewer, target playdb.Combatant) *playv1.Spel
 // the caster's player, the limit for the master. It returns them as the fields
 // SpellCast and CombatLogSpell share.
 func effectHeader(ev actionEvent, v combatViewer, caster playdb.Combatant) (kind playv1.SpellEffectKind, pool *playv1.DiceRoll, condition string, limit *int32) {
-	kind = effectKindToProto[ev.FxKind]
+	kind = apiwords.EffectKindToProto[ev.FxKind]
 	if kind == playv1.SpellEffectKind_SPELL_EFFECT_KIND_UNSPECIFIED {
 		return kind, nil, "", nil
 	}
@@ -240,7 +229,7 @@ func targetResultProto(ev actionEvent, h castHit, v combatViewer, caster, target
 	r := &playv1.SpellTargetResult{
 		CombatantId: h.Target, Darts: h.Darts, Outcome: outcomeToProto[h.Outcome],
 		AttackRoll: attackRollView(h, v, caster), Save: creatureSaveView(ev, h, v, caster, target),
-		Effect: effectView(h, v, target),
+		Effect: effectView(h, v, target), DuplicateRoll: v.duplicatesRead(h.Duplicate, v.owns(caster)),
 	}
 	r.AttackMode = advantage.ModeToProto[advantage.ModeOfKey(h.RollMode)]
 	if h.BonusFace != 0 && r.AttackRoll != nil { // only who reads the roll reads the die added to it

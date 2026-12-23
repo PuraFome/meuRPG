@@ -13,6 +13,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
+
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 
@@ -803,17 +805,6 @@ func (s *Service) logCombatEvent(ctx context.Context, res combatResult) {
 // event under that is undoHelpersBudget (combat_event_budget.go).
 const eventPayloadBudget = 3500
 
-// fitPrefix is how many of the first n items fit: the largest count from 1 to n
-// for which fits is true (1 when none does: an item cannot be split further).
-func fitPrefix(n int, fits func(count int) bool) int {
-	for count := n; count > 1; count-- {
-		if fits(count) {
-			return count
-		}
-	}
-	return min(n, 1)
-}
-
 // insertEvent appends a session event inside the change's transaction. A firing
 // of a trap whose caught creatures do not fit one event is written as several
 // (insertFiringInParts).
@@ -932,7 +923,7 @@ func insertFiringInParts(ctx context.Context, c *combatTx, kind string, actor, k
 			return err == nil && len(body) <= eventPayloadBudget
 		}
 	}
-	n := fitPrefix(len(caught), size(ev, *ev.Trap, 0))
+	n := shaping.FitPrefix(len(caught), size(ev, *ev.Trap, 0))
 	body, _, err := with(ev, *ev.Trap, 0, n)
 	if err != nil {
 		return "", err
@@ -948,7 +939,7 @@ func insertFiringInParts(ctx context.Context, c *combatTx, kind string, actor, k
 	part := actionEvent{Round: ev.Round, Secret: ev.Secret, Fogged: ev.Fogged, SeenBy: ev.SeenBy, Actor: ev.Actor}
 	trap := trapFireEvent{PointID: ev.Trap.PointID, MapID: ev.Trap.MapID, Manual: ev.Trap.Manual, ExtendsID: group, Part: true}
 	for at := n; at < len(caught); at += n {
-		n = fitPrefix(len(caught)-at, size(part, trap, at))
+		n = shaping.FitPrefix(len(caught)-at, size(part, trap, at))
 		body, _, err := with(part, trap, at, at+n)
 		if err != nil {
 			return "", err

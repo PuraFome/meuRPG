@@ -637,30 +637,6 @@ func summonErr(err error) error {
 	return err
 }
 
-// summonNames reads the names a casting gives its creatures: none, or one for
-// each, each 1 to 40 characters on one line (a blank one takes the creature's
-// name).
-func summonNames(raw []string, n int) ([]string, error) {
-	if len(raw) == 0 {
-		return make([]string, n), nil
-	}
-	if len(raw) != n {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("summon.names must be empty or have one name for each creature"))
-	}
-	out := make([]string, n)
-	for i, r := range raw {
-		if r == "" {
-			continue
-		}
-		name, err := names.Clean(r, 40)
-		if err != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("summon.names[%d] %w", i, err))
-		}
-		out[i] = name
-	}
-	return out, nil
-}
-
 // summonSourceTable is the source of the creatures of a table spell's summon.
 const summonSourceTable = "table"
 
@@ -735,4 +711,28 @@ func playerCharacterIDs(parts []planned) []string {
 		}
 	}
 	return out
+}
+
+// summonNames reads the names a casting gives its creatures: none, or one for
+// each, each 1 to 40 characters on one line (a blank one takes the creature's
+// name).
+func summonNames(raw []string, n int) ([]string, error) {
+	if len(raw) == 0 {
+		return make([]string, n), nil
+	}
+	if len(raw) != n {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("summon.names must be empty or have one name for each creature"))
+	}
+	out := make([]string, n)
+	for i, r := range raw {
+		if r == "" {
+			continue
+		}
+		name, err := names.Clean(r, 40)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("summon.names[%d] %w", i, err))
+		}
+		out[i] = name
+	}
+	return out, nil
 }

@@ -15,7 +15,7 @@ import (
 func SameApartFromPins(a, b *playv1.RollAttackRequest) bool {
 	unpin := func(r *playv1.RollAttackRequest) *playv1.RollAttackRequest {
 		c, _ := proto.Clone(r).(*playv1.RollAttackRequest)
-		c.RollMode, c.ModeReason, c.D20Faces, c.PowerAttackPin = 0, "", nil, nil
+		c.RollMode, c.ModeReason, c.D20Faces, c.PowerAttackPin, c.DuplicatePin = 0, "", nil, nil, nil
 		return c
 	}
 	return proto.Equal(unpin(a), unpin(b))

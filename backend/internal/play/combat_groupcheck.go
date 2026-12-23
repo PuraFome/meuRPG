@@ -313,23 +313,6 @@ func (s *Service) askGroupCheck(ctx context.Context, q *playdb.Queries, tx pgx.T
 	return groupCheckEvent{GroupCheckID: created.ID}, nil
 }
 
-// askedCharacters are the characters asked: all of the party, or the ones named (each must be a
-// living player character of this campaign: never an NPC, a dead or an unknown one).
-func askedCharacters(party []link.Character, named []string) ([]link.Character, error) {
-	if len(named) == 0 {
-		return party, nil
-	}
-	asked := make([]link.Character, 0, len(named))
-	for _, id := range named {
-		i := slices.IndexFunc(party, func(c link.Character) bool { return c.ID == id })
-		if i < 0 {
-			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("character_ids must name living player characters of this campaign"))
-		}
-		asked = append(asked, party[i])
-	}
-	return asked, nil
-}
-
 // askIsGroup says whether the request has a group verdict. A group check is the default of asking
 // everyone; asking some is judged one by one, unless the master says group.
 func askIsGroup(ask groupAsk, askedCount int) (bool, error) {
@@ -1042,4 +1025,21 @@ func setGroupVerdict(out *playv1.GroupCheckView, check playdb.GroupCheck, master
 	case check.Status != "open" && check.ShowDc && check.Passed != nil:
 		out.VerdictKnown, out.GroupPassed = true, *check.Passed
 	}
+}
+
+// askedCharacters are the characters asked: all of the party, or the ones named (each must be a
+// living player character of this campaign: never an NPC, a dead or an unknown one).
+func askedCharacters(party []link.Character, named []string) ([]link.Character, error) {
+	if len(named) == 0 {
+		return party, nil
+	}
+	asked := make([]link.Character, 0, len(named))
+	for _, id := range named {
+		i := slices.IndexFunc(party, func(c link.Character) bool { return c.ID == id })
+		if i < 0 {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("character_ids must name living player characters of this campaign"))
+		}
+		asked = append(asked, party[i])
+	}
+	return asked, nil
 }

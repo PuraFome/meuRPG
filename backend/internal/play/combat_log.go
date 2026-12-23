@@ -25,6 +25,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
@@ -1230,31 +1231,10 @@ func (e *logEntry) ownersOnly(v combatViewer, actor, target playdb.Combatant) bo
 	return false
 }
 
-// actedForPlayerKinds are the lines of what a character does on its turn: when the master's hand
-// made one for a player's character, the line says so (his corrections of hit points, conditions
-// and the like are the master's own tools, not an act for the character).
-var actedForPlayerKinds = map[playv1.CombatLogKind]bool{
-	playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK:                  true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_SPELL_CAST:              true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_DEATH_SAVE:              true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_MOVED:                   true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_ACTION:                  true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_GEAR_SWAPPED:            true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_ACTION_READIED:          true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_ITEM_CHARGE_SPENT:       true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_ITEM_LAST_CHARGE_ROLLED: true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_AMMUNITION_SPENT:        true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_CONSUMABLE_USED:         true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_FEATURE_USED:            true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_RESOURCE:                true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_WILD_SHAPE:              true,
-	playv1.CombatLogKind_COMBAT_LOG_KIND_TURN_PART_ENDED:         true,
-}
-
 // byMasterFor says the line is the master's act for the player's character that is its actor: a
 // user other than the character's player made it.
 func (e *logEntry) byMasterFor(actor playdb.Combatant) bool {
-	return actedForPlayerKinds[e.kind] && actor.Kind == kindPlayer && actor.UserID != nil && e.actorUser != nil && *e.actorUser != *actor.UserID
+	return apiwords.ActedForPlayerKinds[e.kind] && actor.Kind == kindPlayer && actor.UserID != nil && e.actorUser != nil && *e.actorUser != *actor.UserID
 }
 
 // commonFields are the fields every entry has, and the master's marks.
@@ -1393,23 +1373,6 @@ func (e *logEntry) fillConsumableUse(c *logViewing, out *playv1.CombatLogEntry) 
 	return true
 }
 
-// itemOutcomeOf is the outcome a payload says, as the line has it.
-func itemOutcomeOf(outcome string) playv1.ItemUseOutcome {
-	switch outcome {
-	case itemOutcomeSpent:
-		return playv1.ItemUseOutcome_ITEM_USE_OUTCOME_SPENT
-	case itemOutcomeLastCharge:
-		return playv1.ItemUseOutcome_ITEM_USE_OUTCOME_LAST_CHARGE
-	case itemOutcomeLost:
-		return playv1.ItemUseOutcome_ITEM_USE_OUTCOME_LOST
-	case itemOutcomeStays:
-		return playv1.ItemUseOutcome_ITEM_USE_OUTCOME_STAYS
-	case itemOutcomeRegained:
-		return playv1.ItemUseOutcome_ITEM_USE_OUTCOME_REGAINED
-	}
-	return playv1.ItemUseOutcome_ITEM_USE_OUTCOME_UNSPECIFIED
-}
-
 func (e *logEntry) fillMoved(c *logViewing, out *playv1.CombatLogEntry) bool {
 	out.DistanceFt, out.DistanceDft = e.ev.DistanceFt, e.ev.DistanceDFt
 	out.SpentDft, out.MoveDragging, out.MoveCrawling = e.ev.SpentDFt, e.ev.Dragging, e.ev.Crawling
@@ -1510,6 +1473,7 @@ func (e *logEntry) fillAttack(c *logViewing, out *playv1.CombatLogEntry) bool {
 	v := c.v
 	out.Outcome = outcomeToProto[e.ev.Outcome]
 	out.AsReaction = e.ev.AsReaction
+	out.DuplicateRoll = v.duplicatesRead(e.ev.Duplicate, v.owns(c.actor))
 	out.ReturnedToReach, out.ReturnBlocked = e.returned, v.master && e.returnBlocked
 	coverKey, coverSource := e.ev.coverFor(v)
 	out.Cover, out.CoverSource = apiwords.CoverDegree(coverKey), apiwords.CoverSource(coverSource)
@@ -1768,7 +1732,7 @@ func (e *logEntry) spellTargetView(v combatViewer, h castHit, caster, target pla
 	t := &playv1.CombatLogSpellTarget{
 		TargetId: target.ID, TargetLabel: target.Label, Darts: h.Darts, Outcome: outcomeToProto[h.Outcome],
 		AttackRoll: attackRollView(h, v, caster), Save: creatureSaveView(e.ev, h, v, caster, target),
-		Effect: effectView(h, v, target),
+		Effect: effectView(h, v, target), DuplicateRoll: v.duplicatesRead(h.Duplicate, v.owns(caster)),
 	}
 	coverKey, coverSource := h.coverFor(v, e.ev.CoverUsers)
 	t.Cover, t.CoverSource = apiwords.CoverDegree(coverKey), apiwords.CoverSource(coverSource)
@@ -2034,7 +1998,7 @@ func (n *keyNames) of(ctx context.Context, c playdb.Combatant, key string) strin
 		}
 		n.byCharacter[sheetKey(c)] = sheet
 	}
-	if name, found := sheetActionName(sheet, key); found {
+	if name, found := shaping.SheetActionName(sheet, key); found {
 		return name
 	}
 	if strings.HasPrefix(key, "spell:") && !isCreature(c) {
@@ -2059,27 +2023,6 @@ func (n *keyNames) choiceText(ctx context.Context, c playdb.Combatant, key, choi
 		}
 	}
 	return ""
-}
-
-// sheetActionName is the name of the key among the attacks, the actions and the feature
-// actions of a sheet, in that order; found says the sheet has the key.
-func sheetActionName(sheet link.Sheet, key string) (name string, found bool) {
-	for _, a := range sheet.Attacks {
-		if a.Key == key {
-			return a.Name, true
-		}
-	}
-	for _, a := range sheet.Actions {
-		if a.Key == key {
-			return a.Name, true
-		}
-	}
-	for _, a := range sheet.FeatureActions {
-		if a.Key == key {
-			return a.Name, true
-		}
-	}
-	return "", false
 }
 
 // contentName is the name of a content key in the campaign's content, "" when it
@@ -2111,4 +2054,21 @@ func withoutOwnerOnly(keys []string) []string {
 		}
 	}
 	return out
+}
+
+// itemOutcomeOf is the outcome a payload says, as the line has it.
+func itemOutcomeOf(outcome string) playv1.ItemUseOutcome {
+	switch outcome {
+	case itemOutcomeSpent:
+		return playv1.ItemUseOutcome_ITEM_USE_OUTCOME_SPENT
+	case itemOutcomeLastCharge:
+		return playv1.ItemUseOutcome_ITEM_USE_OUTCOME_LAST_CHARGE
+	case itemOutcomeLost:
+		return playv1.ItemUseOutcome_ITEM_USE_OUTCOME_LOST
+	case itemOutcomeStays:
+		return playv1.ItemUseOutcome_ITEM_USE_OUTCOME_STAYS
+	case itemOutcomeRegained:
+		return playv1.ItemUseOutcome_ITEM_USE_OUTCOME_REGAINED
+	}
+	return playv1.ItemUseOutcome_ITEM_USE_OUTCOME_UNSPECIFIED
 }

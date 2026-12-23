@@ -16,6 +16,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/uid"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
+	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
@@ -120,7 +121,7 @@ func characterEffectProto(r playdb.CharacterEffect, name string, names func(stri
 		// Another player's character: the label the master wrote and the conditions, never the numbers (RN-10).
 		label := conv.OrZero(r.PlayerLabel)
 		if d, ok := content.CombatSpellEffect(r.SourceKey); label == "" && ok {
-			label = d.PlayerLabelPT
+			label = mirror.Label(d.PlayerLabelPT, storedModifiers(playdb.CombatantState{Modifiers: r.Modifiers}))
 		}
 		if label != "" {
 			e.TagsPt = []string{label}
@@ -251,6 +252,6 @@ func effectTagsPT(r playdb.CharacterEffect, content *rules.Content) []string {
 	} else if d, ok := content.CombatSpellEffect(r.SourceKey); ok {
 		tags = tagsOfRow(d, mods)
 	}
-	tags = append(append([]string{}, tags...), modifierTagsPT(r.SourceKey, mods)...)
-	return append(append(tags, content.PotionChipsPT(r.SourceKey)...), narratedNotesPT(r.SourceKey, mods)...)
+	tags = append(append([]string{}, tags...), effecttext.ModifierTagsPT(r.SourceKey, mods)...)
+	return append(append(tags, content.PotionChipsPT(r.SourceKey)...), effecttext.NarratedNotesPT(r.SourceKey, mods)...)
 }

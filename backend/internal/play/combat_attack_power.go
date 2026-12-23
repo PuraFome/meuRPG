@@ -139,14 +139,21 @@ func (f *attackFlow) checkPowerAttack(ctx context.Context) error {
 }
 
 // pinnedRequest is the request a roll that waits keeps: as sent, with the trade as it is now, so the answer settles on
-// these numbers and not on what the sheet says by then (RollAttackRequest.power_attack_pin).
+// these numbers and not on what the sheet says by then (RollAttackRequest.power_attack_pin), and with the duplicates' d20
+// the app rolled (duplicate_pin).
 func (f *attackFlow) pinnedRequest() *playv1.RollAttackRequest {
-	if f.power == nil {
+	appRolled := f.dup != nil && !f.dup.Physical // the duplicates' d20 is rolled once
+	if f.power == nil && !appRolled {
 		return f.req
 	}
 	pinned, _ := proto.Clone(f.req).(*playv1.RollAttackRequest)
-	pinned.PowerAttackPin = &playv1.PowerAttackPin{
-		NamePt: f.power.NamePT, Penalty: conv.Int32(f.power.AttackPenalty), DamageBonus: conv.Int32(f.power.DamageBonus), Resource: f.power.Resource,
+	if f.power != nil {
+		pinned.PowerAttackPin = &playv1.PowerAttackPin{
+			NamePt: f.power.NamePT, Penalty: conv.Int32(f.power.AttackPenalty), DamageBonus: conv.Int32(f.power.DamageBonus), Resource: f.power.Resource,
+		}
+	}
+	if appRolled {
+		pinned.DuplicatePin = &playv1.DuplicatePin{D20Faces: []int32{conv.Int32(f.dup.Face)}}
 	}
 	return pinned
 }
