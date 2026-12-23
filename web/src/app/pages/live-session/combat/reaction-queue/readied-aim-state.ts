@@ -104,6 +104,18 @@ export class ReadiedAimState {
     }
   }
 
+  /** A step read what had failed in its row: the row reads it again, so it says the failure no more. */
+  recover(row: QueueRow, list: { retry(): void } | undefined): void {
+    if (this.needOf(row) === 'failed') {
+      list?.retry();
+    }
+    const spell = this.spells().get(row.window.id);
+    const readied = this.held(row);
+    if (spell?.failed() && readied) {
+      void spell.retry(readied.actionKey);
+    }
+  }
+
   private readiedAt(windowId: string) {
     const window = this.encounter().reactionWindows.find((w) => w.id === windowId);
     return window ? this.held({ window }) : undefined;

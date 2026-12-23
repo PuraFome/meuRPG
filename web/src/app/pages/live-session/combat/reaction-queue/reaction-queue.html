@@ -402,6 +402,7 @@
             (back)="steps.end(row.window.id)"
             (closed)="steps.end(row.window.id)"
             (reread)="steps.reread(row.window.id)"
+            (recovered)="aim.recover(row, steps.aimListOf(row.window.id))"
           />
         } @else {
         <div class="btns">

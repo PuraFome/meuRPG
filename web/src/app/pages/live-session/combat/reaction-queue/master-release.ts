@@ -349,6 +349,8 @@ export class MasterRelease {
       let picked = this.chosen();
       if (this.unread() === 'options') {
         picked = await pickedWithOptions(this.readsOf(), picked, this.combat());
+        // Kept even if the details then fail: the next try and "Rolar no app" start from what was read.
+        this.chosen.set(picked);
       }
       if (needsDetails(picked)) {
         this.unread.set('spell');

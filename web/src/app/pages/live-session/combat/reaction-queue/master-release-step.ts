@@ -55,6 +55,8 @@ export class MasterReleaseStep {
   readonly closed = output<void>();
   /** "Tentar de novo" worked and there is a pick to make: the row takes over and reads again. */
   readonly reread = output<void>();
+  /** "Tentar de novo" worked: the row reads again what failed there. */
+  readonly recovered = output<void>();
   private readonly injector = inject(Injector);
 
   constructor() {
@@ -124,6 +126,8 @@ export class MasterReleaseStep {
       .then((done) => {
         if (!done) {
           this.reread.emit();
+        } else if (!this.release().unread()) {
+          this.recovered.emit();
         }
       });
   }

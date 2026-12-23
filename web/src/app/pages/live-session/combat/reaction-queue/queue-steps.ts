@@ -47,13 +47,16 @@ export class QueueSteps {
     });
   }
 
+  /** The list of the row of the window's step. */
+  aimListOf(windowId: string): ReadiedAimList | undefined {
+    const reactor = this.releases.of(windowId)?.window.reactorId;
+    return this.queue.aimLists().find((list) => list.reactorId() === reactor);
+  }
+
   /** A step's retry left a pick to make: the step goes and the row's list reads again. */
   reread(windowId: string): void {
-    const reactor = this.releases.of(windowId)?.window.reactorId;
+    const list = this.aimListOf(windowId);
     this.end(windowId);
-    this.queue
-      .aimLists()
-      .find((list) => list.reactorId() === reactor)
-      ?.retry();
+    list?.retry();
   }
 }
