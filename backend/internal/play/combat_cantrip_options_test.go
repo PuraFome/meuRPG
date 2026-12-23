@@ -362,16 +362,19 @@ func (a *armed) wantColdBonusOnTheLines(t *testing.T, e *playv1.Encounter) {
 	}
 }
 
+// coldCase is one Raio de Fogo of the caster with the cold focus, and what it deals.
+type coldCase struct {
+	name      string
+	mod       *rulesv1.TableCreatureDamageMod // of the creature hit; nil hits the Capitão
+	face      int32
+	outcome   playv1.AttackOutcome
+	faces     []int
+	fire, all int32
+}
+
 func TestACantripsBonusOfAnotherTypeIsAPartOfItsOwn(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct {
-		name      string
-		mod       *rulesv1.TableCreatureDamageMod // of the creature hit; nil hits the Capitão
-		face      int32
-		outcome   playv1.AttackOutcome
-		faces     []int
-		fire, all int32
-	}{
+	for _, tc := range []coldCase{
 		{"a hit", nil, 15, hit, []int{4}, 4, 7},
 		{"a critical", nil, 20, crit, []int{4, 6}, 10, 13},
 		{"a target that resists the cantrip's type", creatureMod("resist", "damage-type:fire"), 15, hit, []int{5}, 5, 5},
@@ -380,22 +383,29 @@ func TestACantripsBonusOfAnotherTypeIsAPartOfItsOwn(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			g := newCantripTable(t, coldFocus)
-			target, e := g.coldFight(t, tc.mod)
-			g.wantColdBonusOnTheLines(t, e)
-			before, _, _ := g.hp(t, target)
-			pending := wantHit(t, tc.name, g.mustAttack(t, g.ana, e, "Pensantus", fireBolt, target, d20(tc.face)), tc.outcome)
-			if p := pending.GetParts(); len(p) != 2 || p[1].GetFlat() != 3 || p[1].GetDamageTypeKey() != "damage-type:cold" || pending.GetBonus() != 0 {
-				t.Fatalf("pending damage = %v, want the fire dice and a cold part of 3", pending)
-			}
-			g.h.roller.queue(tc.faces...)
-			rolled := g.mustDamage(t, g.ana, e, pending.GetId(), inAppDamage).GetPendingDamage()
-			wantColdParts(t, "the roll", rolled.GetPartRolls(), tc.fire)
-			wantColdParts(t, "the log", g.loggedParts(t, e), tc.fire)
-			if after, _, _ := g.hp(t, target); before-after != tc.all {
-				t.Errorf("%s lost %d PV, want %d", target, before-after, tc.all)
-			}
+			wantColdShot(t, tc)
 		})
+	}
+}
+
+// wantColdShot fires the case's cantrip and checks the lines, the pending damage, the roll, the log and the
+// hit points lost.
+func wantColdShot(t *testing.T, tc coldCase) {
+	t.Helper()
+	g := newCantripTable(t, coldFocus)
+	target, e := g.coldFight(t, tc.mod)
+	g.wantColdBonusOnTheLines(t, e)
+	before, _, _ := g.hp(t, target)
+	pending := wantHit(t, tc.name, g.mustAttack(t, g.ana, e, "Pensantus", fireBolt, target, d20(tc.face)), tc.outcome)
+	if p := pending.GetParts(); len(p) != 2 || p[1].GetFlat() != 3 || p[1].GetDamageTypeKey() != "damage-type:cold" || pending.GetBonus() != 0 {
+		t.Fatalf("pending damage = %v, want the fire dice and a cold part of 3", pending)
+	}
+	g.h.roller.queue(tc.faces...)
+	rolled := g.mustDamage(t, g.ana, e, pending.GetId(), inAppDamage).GetPendingDamage()
+	wantColdParts(t, "the roll", rolled.GetPartRolls(), tc.fire)
+	wantColdParts(t, "the log", g.loggedParts(t, e), tc.fire)
+	if after, _, _ := g.hp(t, target); before-after != tc.all {
+		t.Errorf("%s lost %d PV, want %d", target, before-after, tc.all)
 	}
 }
 
