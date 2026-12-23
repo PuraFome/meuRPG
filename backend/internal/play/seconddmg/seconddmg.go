@@ -5,6 +5,7 @@ package seconddmg
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 
@@ -15,6 +16,15 @@ import (
 
 // PartKey is the key of the typed sum of a physical roll of the second damage.
 const PartKey = "second"
+
+// Take reads the typed sum of the second damage out of the typed parts: the sum, whether it is there, and the other
+// parts. The parts it is given are not changed: another try of the same call reads them again.
+func Take(byPart map[string]int) (sum int, has bool, rest map[string]int) {
+	sum, has = byPart[PartKey]
+	rest = maps.Clone(byPart)
+	delete(rest, PartKey)
+	return sum, has, rest
+}
 
 // Candidate is a combatant as the list judges it: whether the viewer of the list sees it, and where it stands.
 type Candidate struct {
@@ -92,7 +102,8 @@ type Roll struct {
 	Sides      int32   `json:"dice_sides,omitempty"`
 	Bonus      int32   `json:"modifier,omitempty"`
 	DamageType string  `json:"damage_type"`
-	Faces      []int32 `json:"faces,omitempty"`
+	// Faces is kept even when empty: the column of a pending damage refuses a list that is none.
+	Faces []int32 `json:"faces"`
 	// Total is never below 0.
 	Total    int32 `json:"total"`
 	Physical bool  `json:"physical,omitempty"`

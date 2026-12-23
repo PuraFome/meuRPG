@@ -112,8 +112,8 @@ func (s *Service) readSecondCreatures(ctx context.Context, campaignID string, ou
 // combatant that does not exist, then the typed sum of its dice is checked. Nothing was rolled or spent yet. A held roll
 // that is run again keeps what was picked and rolled when it was held, and is not judged again.
 func (f *damageFlow) chooseSecond(ctx context.Context) error {
-	typed, hasTyped := f.call.typedParts.byPart[seconddmg.PartKey]
-	delete(f.call.typedParts.byPart, seconddmg.PartKey)
+	typed, hasTyped, rest := seconddmg.Take(f.call.typedParts.byPart)
+	f.call.typedParts.byPart = rest
 	if f.c.replay != nil {
 		f.second = f.c.replay.second
 		return nil
