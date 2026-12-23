@@ -13,6 +13,10 @@ import type { LogContext } from './combat-log-types';
 export function creatureActionText(e: CombatLogEntry, ctx: LogContext): string {
   const a = e.creatureAction;
   const name = a?.actionNamePt || e.keyNamePt || 'uma ação';
+  // A commanded creature spent its owner's bonus action, said by the line's name alone (#874).
+  if (ctx.commanded?.has(e.actorId)) {
+    return ` usou ${name}`;
+  }
   if (!a || a.reminder) {
     return ` usou ${name}: lembrete, a ação foi gasta`;
   }
