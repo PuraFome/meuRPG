@@ -7,9 +7,8 @@ import type { RollField } from '../../../../shared/multi-roll/multi-roll';
 import {
   bonusWord,
   concentrationBonus,
-  concentrationAsk,
   concentrationDice,
-  concentrationLead,
+  concentrationMasterText,
   concentrationMode,
   concentrationModeLine,
   concentrationRule,
@@ -63,8 +62,7 @@ export abstract class ReactionQueueWords {
   protected readonly rebukeBonus = rebukeBonus;
   protected readonly rebukeModifier = rebukeModifier;
   protected readonly concentrationTitle = concentrationTitle;
-  protected readonly concentrationAsk = concentrationAsk;
-  protected readonly concentrationLead = concentrationLead;
+  protected readonly concentrationMasterText = concentrationMasterText;
   protected readonly concentrationRule = concentrationRule;
   protected readonly concentrationMode = concentrationMode;
   protected readonly concentrationDice = concentrationDice;
