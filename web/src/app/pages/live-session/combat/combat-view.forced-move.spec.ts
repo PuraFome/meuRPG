@@ -40,6 +40,7 @@ interface Internals {
     moveAnyway(): Promise<void>;
     dropOverAsk(): void;
     space: {
+      squeezed: () => string;
       refused: () => { state: string; who: readonly string[]; at: unknown } | null;
       clear(): void;
     };
@@ -47,7 +48,7 @@ interface Internals {
   error: () => string;
 }
 
-function setup(move: (args: unknown[]) => Promise<void>) {
+function setup(move: (args: unknown[]) => Promise<void>, lands: { squeezed?: boolean } = {}) {
   TestBed.resetTestingModule();
   const sent: Drag[] = [];
   const state = new CombatState();
@@ -81,7 +82,16 @@ function setup(move: (args: unknown[]) => Promise<void>) {
       return async (...a: unknown[]) => {
         sent.push({ forced: a[7] === true });
         await move(a);
-        return { encounter: e, stoppedEarly: false, lockedDoor: false, provoked: false };
+        const after = lands.squeezed
+          ? encounter({
+              ...e,
+              revision: e.revision + 1,
+              combatants: e.combatants.map((c) =>
+                c.id === a[3] ? { ...c, spaceSquares: 2, squeezed: true } : c,
+              ),
+            } as never)
+          : e;
+        return { encounter: after, stoppedEarly: false, lockedDoor: false, provoked: false };
       };
     }
     if (name === 'log') {
@@ -164,6 +174,24 @@ describe('CombatView: the master\'s "Movimento forçado"', () => {
     expect(view.moves.forcedMove()).toBe(true);
     expect(view.moves.forcedNote()).toBe('');
     expect(view.error()).not.toBe('');
+  });
+});
+
+describe('CombatView: a drop that leaves the creature squeezed', () => {
+  it('says so under the map', async () => {
+    const { view } = setup(async () => undefined, { squeezed: true });
+    await view.moves.drop({ id: 'p', col: 5, row: 5 });
+    expect(view.moves.space.squeezed()).toBe('Pensantus');
+  });
+
+  it('drops the forced note of a forced drag that ends squeezed, then and after', async () => {
+    const { view } = setup(async () => undefined, { squeezed: true });
+    view.moves.forcedMove.set(true);
+    await view.moves.drop({ id: 'p', col: 5, row: 5 });
+    expect(view.moves.space.squeezed()).toBe('Pensantus');
+    expect(view.moves.forcedNote()).toBe('');
+    view.moves.space.clear();
+    expect(view.moves.forcedNote()).toBe('');
   });
 });
 

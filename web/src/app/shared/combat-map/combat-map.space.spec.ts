@@ -143,6 +143,91 @@ describe('CombatMap, the space of a big creature', () => {
     expect(s.hasOutline()).toBe(false);
   });
 
+  const arrowsThenPointer = (refused?: unknown) => {
+    const s = setup({ currentId: 't' });
+    s.key('ArrowRight');
+    expect(s.hasOutline()).toBe(true);
+    if (refused) {
+      s.fixture.componentRef.setInput('refused', refused);
+    }
+    return s;
+  };
+
+  it('ends the arrows’ cursor with a pointer press, so a click on another token shows no ghost', () => {
+    const s = arrowsThenPointer();
+    s.send(s.token('a'), 'pointerdown', 1050, 450);
+    s.send(s.token('a'), 'pointerup', 1050, 450);
+    expect(s.root.querySelector('.ghost')).toBeNull();
+    expect(s.hasOutline()).toBe(false);
+    expect(s.last()).toBeNull();
+  });
+
+  it('shows the refusal of a drop made with the pointer after the arrows, and Enter moves nothing', () => {
+    const s = arrowsThenPointer();
+    drag(s, [4, 4], [9, 9]);
+    s.fixture.componentRef.setInput('refused', { id: 't', at: { col: 9, row: 9 }, state: 'taken' });
+    s.fixture.detectChanges();
+    expect(s.last()).toBeNull();
+    expect(s.hasOutline()).toBe(true);
+    expect(s.root.querySelector('.ghost')).toBeNull();
+    s.key('Enter');
+    expect(s.drops).toEqual([{ id: 't', col: 9, row: 9 }]);
+  });
+
+  it('shows no outline, ghost or hatching on a player’s map', () => {
+    const s = setup({
+      isMaster: false,
+      masterMoves: false,
+      ownMoveId: 't',
+    });
+    drag(s, [4, 4], [9, 4], false);
+    expect(s.hasOutline()).toBe(false);
+    expect(s.root.querySelector('.ghost')).toBeNull();
+    expect(s.token('t').classList).not.toContain('cm__tk--held');
+    expect(s.last()).toBeNull();
+  });
+
+  it('draws no plate or mark for a squeezed creature the player does not see', () => {
+    const squeezed = combatant({
+      id: 'h',
+      label: 'Troll',
+      col: 4,
+      row: 4,
+      spaceSquares: 2,
+      squeezed: true,
+      hidden: true,
+      squeezedSquares: [
+        { col: 4, row: 4 },
+        { col: 5, row: 4 },
+      ] as never,
+    });
+    const player = setup({ isMaster: false, masterMoves: false }, [squeezed]);
+    expect(player.root.querySelector('app-space-outline.plate')).toBeNull();
+    expect(player.root.querySelector('.badge')).toBeNull();
+    const master = setup({}, [squeezed]);
+    expect(master.root.querySelector('app-space-outline.plate')).not.toBeNull();
+    expect(master.root.querySelector('.badge')).not.toBeNull();
+  });
+
+  it('keeps Esc to the keyboard for a creature of one square: its drag still drops', () => {
+    const s = setup();
+    s.send(s.token('a'), 'pointerdown', 1050, 450);
+    s.send(s.token('a'), 'pointermove', 1250, 450);
+    s.key('Escape');
+    s.send(s.token('a'), 'pointerup', 1250, 450);
+    expect(s.drops).toEqual([{ id: 'a', col: 12, row: 4 }]);
+  });
+
+  it('does not count the held creature for a walk, and does for a placement', () => {
+    const grapples = [{ grapplerId: 't', grappledId: 'a' }];
+    const walk = setup({ dragRules: { walks: true, grapples } });
+    drag(walk, [4, 4], [9, 4], false);
+    expect(walk.last()?.state).toBe('free');
+    const place = setup({ dragRules: { walks: false, grapples } });
+    drag(place, [4, 4], [9, 4], false);
+    expect(place.last()?.state).toBe('taken');
+  });
+
   it('draws a squeezed creature one size smaller on a plate over its squares, with its mark and its word', () => {
     const squeezed = combatant({
       id: 't',

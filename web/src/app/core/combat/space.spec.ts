@@ -22,6 +22,8 @@ function judge(
     layers?: Partial<MapLayers>;
     others?: ReturnType<typeof combatant>[];
     mover?: typeof troll;
+    walks?: boolean;
+    grapples?: { grapplerId: string; grappledId: string }[];
   } = {},
 ) {
   const mover = over.mover ?? troll;
@@ -32,6 +34,8 @@ function judge(
     rows: 8,
     layers: over.layers ? layers(over.layers) : null,
     combatants: [mover, ...(over.others ?? [])],
+    walks: over.walks ?? false,
+    grapples: over.grapples ?? [],
   });
 }
 
@@ -140,6 +144,71 @@ describe('judgeSpace', () => {
   it('does not refuse columns or shut doors, whatever they leave', () => {
     const all = [sq(3, 3), sq(4, 3), sq(3, 4), sq(4, 4)];
     expect(judge(sq(3, 3), { layers: { threeQuarters: all } }).state).toBe('free');
+    const doors = all.map((s) => ({ ...s, state: 2 as const, axis: 'h' as const }));
+    expect(judge(sq(3, 3), { layers: { doors } }).state).toBe('free');
+  });
+
+  it('refuses two walls that leave only two squares touching at a corner', () => {
+    for (const walls of [
+      [sq(3, 3), sq(4, 4)],
+      [sq(4, 3), sq(3, 4)],
+    ]) {
+      const found = judge(sq(3, 3), { layers: { walls } });
+      expect(found.state).toBe('wall');
+      expect(found.blocked).toEqual(walls);
+    }
+  });
+
+  it('does not call squeezed a pair at a corner left by columns, "Não dá para passar" or shut doors', () => {
+    const corners = [sq(3, 3), sq(4, 4)];
+    const doors = corners.map((s) => ({ ...s, state: 2 as const, axis: 'h' as const }));
+    for (const blocking of [
+      { threeQuarters: corners },
+      { noPass: corners },
+      { doors },
+      { walls: [sq(3, 3)], threeQuarters: [sq(4, 4)] },
+    ]) {
+      expect(judge(sq(3, 3), { layers: blocking }).state).toBe('free');
+      expect(judge(sq(0, 0), { layers: { threeQuarters: [sq(0, 0), sq(1, 1)] } }).state).toBe(
+        'edge',
+      );
+    }
+  });
+
+  it('judges a door by its state and by whether the drop walks or places', () => {
+    // 1 open, 2 closed, 3 locked, 4 barred, 5 secret.
+    const at = (state: 1 | 2 | 3 | 4 | 5, walks: boolean) =>
+      judge(sq(3, 3), {
+        walks,
+        layers: {
+          doors: [sq(3, 4), sq(4, 4)].map((s) => ({ ...s, state, axis: 'h' as const })),
+        },
+      }).state;
+    // Placed, the door stays as it is.
+    expect([1, 2, 3, 4, 5].map((d) => at(d as 1, false))).toEqual([
+      'free',
+      'squeezed',
+      'squeezed',
+      'squeezed',
+      'squeezed',
+    ]);
+    // A walk opens a closed one, and stops before the others, so none of them squeezes it.
+    expect([1, 2, 3, 4, 5].map((d) => at(d as 1, true))).toEqual([
+      'free',
+      'free',
+      'free',
+      'free',
+      'free',
+    ]);
+  });
+
+  it('does not count the creature it holds when the drop walks, which takes it along', () => {
+    const lia = combatant({ id: 'a', label: 'Lia', col: 3, row: 3 });
+    const grapples = [{ grapplerId: 't', grappledId: 'a' }];
+    expect(judge(sq(3, 3), { others: [lia], grapples, walks: true }).state).toBe('free');
+    expect(judge(sq(3, 3), { others: [lia], grapples, walks: false }).state).toBe('taken');
+    const other = [{ grapplerId: 'x', grappledId: 'a' }];
+    expect(judge(sq(3, 3), { others: [lia], grapples: other, walks: true }).state).toBe('taken');
   });
 
   it('refuses a creature even beside a wall, but not one inside the wall', () => {

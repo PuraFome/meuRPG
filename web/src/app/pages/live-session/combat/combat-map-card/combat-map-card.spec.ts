@@ -722,3 +722,18 @@ describe('CombatMapCard: a big creature', () => {
     expect(touched).toBe(1);
   });
 });
+
+describe('CombatMapCard: how a drag of the master’s map moves', () => {
+  const grapples = [{ grapplerId: 't', grappledId: 'p' }];
+  const rules = (inputs: Record<string, unknown>) => {
+    const { fixture } = mount({ grapples, ...inputs });
+    return fixture.debugElement.query(By.directive(CombatMap)).componentInstance.dragRules();
+  };
+
+  it('walks, taking what the mover holds, unless "Movimento forçado" is on', () => {
+    expect(rules({ forcedSwitch: true, forced: false })).toEqual({ walks: true, grapples });
+    expect(rules({ forcedSwitch: true, forced: true }).walks).toBe(false);
+    // Before the start the server walks the drag too.
+    expect(rules({ forcedSwitch: false }).walks).toBe(true);
+  });
+});
