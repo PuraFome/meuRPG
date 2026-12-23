@@ -65,4 +65,34 @@ describe('PairFoot, the focus when it stacks', () => {
     expect(el.querySelector('.pf--stacked')).not.toBeNull();
     expect(document.activeElement).toBe(document.body);
   });
+
+  it('leaves the focus on a field elsewhere in the page', async () => {
+    const { fixture, el, width, resize } = phonePair();
+    const field = document.createElement('input');
+    document.body.append(field);
+    await fixture.whenStable();
+    field.focus();
+
+    width.label = 200;
+    resize();
+    await fixture.whenStable();
+
+    expect(el.querySelector('.pf--stacked')).not.toBeNull();
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('keeps the focus on the button that cannot be pressed yet', async () => {
+    const { fixture, el, width, resize } = phonePair();
+    fixture.componentRef.setInput('ready', false);
+    await fixture.whenStable();
+    const off = () => el.querySelector<HTMLButtonElement>('.pf__off')!;
+    off().focus();
+
+    width.label = 200;
+    resize();
+    await fixture.whenStable();
+
+    expect(el.querySelector('.pf--stacked')).not.toBeNull();
+    expect(document.activeElement).toBe(off());
+  });
 });
