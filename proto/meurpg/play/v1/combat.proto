@@ -3392,8 +3392,14 @@ message Combatant {
   // The side, in squares, of the space the creature takes on the grid when it takes more than one square: 2 (Large), 3
   // (Huge) or 4 (Gargantuan), from `col` and `row`, which are the top-left one, to the east and south. 0 means one square.
   // A rider takes its mount's space: it carries the mount's side for a viewer who sees the mount, and its own otherwise.
-  // Every viewer who reads the combatant gets it.
+  // Every viewer who reads the combatant gets it. It is the whole side, squeezed or not.
   int32 space_squares = 140;
+
+  // The creature squeezes: the terrain leaves it less than its whole space (SRD 5.1, "Squeezing into a Smaller Space").
+  // Every viewer who reads the combatant gets it; a rider takes its mount's, for a viewer who sees the mount.
+  bool squeezed = 141;
+  // The squares it holds while it squeezes, in reading order, for the viewers of `squeezed`. Empty when it does not squeeze.
+  repeated SunlightSquare squeezed_squares = 142;
 }
 
 // The Cutting Words settings of one bard, as the combat reads them (Combatant.cutting_words).
@@ -4001,6 +4007,11 @@ message ReachableSquare {
   // and before, is taken from the speed of the surface it ends on), in tenths of a foot.
   // The screen shows it as is and never subtracts across a switch of surface.
   int32 left_after_dft = 27;
+  // The part of `cost_dft` that squeezing adds (5 ft for each step that ends squeezed), in tenths of a foot. The screen
+  // of whoever gets this square reads it.
+  int32 squeeze_extra_dft = 28;
+  // The creature squeezes on this square, as the screen of whoever gets it shows.
+  bool ends_squeezed = 29;
 }
 
 // RefusedSquare is a square inside the circle that the combatant cannot go to.

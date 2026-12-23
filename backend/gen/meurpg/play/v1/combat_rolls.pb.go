@@ -177,6 +177,11 @@ const (
 	// The advantage or disadvantage a spell gives a save because of the target's creature type (Blight: disadvantage for a plant). Only
 	// the master reads it: a player reads "Outra fonte" and never the type (RN-10).
 	AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_TARGET_CREATURE_TYPE AdvantageSourceKind = 118
+	// A squeezing creature (Combatant.squeezed): disadvantage on its own attack rolls and on its Dexterity saving throws.
+	// Read by every viewer who reads the roll and sees the creature.
+	AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_SQUEEZED AdvantageSourceKind = 122
+	// The target squeezes: advantage for the attacks against it, for the same viewers.
+	AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_SQUEEZED_TARGET AdvantageSourceKind = 123
 )
 
 // Enum value maps for AdvantageSourceKind.
@@ -231,6 +236,8 @@ var (
 		115: "ADVANTAGE_SOURCE_KIND_SUNLIGHT_SAVE",
 		116: "ADVANTAGE_SOURCE_KIND_FAVOR",
 		118: "ADVANTAGE_SOURCE_KIND_TARGET_CREATURE_TYPE",
+		122: "ADVANTAGE_SOURCE_KIND_SQUEEZED",
+		123: "ADVANTAGE_SOURCE_KIND_SQUEEZED_TARGET",
 	}
 	AdvantageSourceKind_value = map[string]int32{
 		"ADVANTAGE_SOURCE_KIND_UNSPECIFIED":          0,
@@ -282,6 +289,8 @@ var (
 		"ADVANTAGE_SOURCE_KIND_SUNLIGHT_SAVE":        115,
 		"ADVANTAGE_SOURCE_KIND_FAVOR":                116,
 		"ADVANTAGE_SOURCE_KIND_TARGET_CREATURE_TYPE": 118,
+		"ADVANTAGE_SOURCE_KIND_SQUEEZED":             122,
+		"ADVANTAGE_SOURCE_KIND_SQUEEZED_TARGET":      123,
 	}
 )
 
@@ -1954,7 +1963,7 @@ const file_meurpg_play_v1_combat_rolls_proto_rawDesc = "" +
 	"\x15ROLL_MODE_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10ROLL_MODE_NORMAL\x10\x01\x12\x17\n" +
 	"\x13ROLL_MODE_ADVANTAGE\x10\x02\x12\x1a\n" +
-	"\x16ROLL_MODE_DISADVANTAGE\x10\x03*\xaa\x10\n" +
+	"\x16ROLL_MODE_DISADVANTAGE\x10\x03*\xf9\x10\n" +
 	"\x13AdvantageSourceKind\x12%\n" +
 	"!ADVANTAGE_SOURCE_KIND_UNSPECIFIED\x10\x00\x12&\n" +
 	"\"ADVANTAGE_SOURCE_KIND_PRONE_TARGET\x10\x01\x12(\n" +
@@ -2005,7 +2014,9 @@ const file_meurpg_play_v1_combat_rolls_proto_rawDesc = "" +
 	")ADVANTAGE_SOURCE_KIND_SUNLIGHT_PERCEPTION\x10r\x12'\n" +
 	"#ADVANTAGE_SOURCE_KIND_SUNLIGHT_SAVE\x10s\x12\x1f\n" +
 	"\x1bADVANTAGE_SOURCE_KIND_FAVOR\x10t\x12.\n" +
-	"*ADVANTAGE_SOURCE_KIND_TARGET_CREATURE_TYPE\x10v*\xb3\x01\n" +
+	"*ADVANTAGE_SOURCE_KIND_TARGET_CREATURE_TYPE\x10v\x12\"\n" +
+	"\x1eADVANTAGE_SOURCE_KIND_SQUEEZED\x10z\x12)\n" +
+	"%ADVANTAGE_SOURCE_KIND_SQUEEZED_TARGET\x10{*\xb3\x01\n" +
 	"\x15RollModeRequestStatus\x12(\n" +
 	"$ROLL_MODE_REQUEST_STATUS_UNSPECIFIED\x10\x00\x12$\n" +
 	" ROLL_MODE_REQUEST_STATUS_PENDING\x10\x01\x12%\n" +
