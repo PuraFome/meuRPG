@@ -132,7 +132,7 @@ func (s *Service) startFlow(ctx context.Context, c *combatTx, m authz.Membership
 	if err := s.mustActNow(ctx, c, who); err != nil {
 		return nil, err
 	}
-	if !action.GetEnabled() && (!v.master || !masterMayOverride(action.GetReason().GetCode())) {
+	if !action.GetEnabled() && (!v.mayGoPast() || !masterMayOverride(action.GetReason().GetCode())) {
 		if err := featureError(action.GetReason(), v.master); err != nil {
 			return nil, err
 		}

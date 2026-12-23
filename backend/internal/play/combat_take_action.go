@@ -366,8 +366,7 @@ func (f *takeActionFlow) mayTake(ctx context.Context) error {
 		}
 	}
 	if !f.action.GetEnabled() && !f.call.useExtra {
-		a := f.action.GetAction()
-		return cmp.Or(f.c.takeEconomy(f.v, f.who.ID, f.disabledError()), spentUses(a.GetResourceKey(), f.action.GetUsesLeft(), a.GetCost()))
+		return cmp.Or(f.c.takeEconomy(f.v, f.who.ID, f.disabledError()), f.s.spentUses(ctx, f.c, f.who, f.action.GetAction().GetResourceKey(), f.action.GetUsesLeft(), f.action.GetAction().GetCost()))
 	}
 	return nil
 }
@@ -731,11 +730,14 @@ func featureError(r *rulesv1.DisabledReason, master bool) error {
 }
 
 // spentUses refuses a spent resource, which a spent economy hides and no confirmation goes past. After takeEconomy.
-func spentUses(resource string, left, cost int32) error {
+func (s *Service) spentUses(ctx context.Context, c *combatTx, who playdb.Combatant, resource string, left, cost int32) (err error) {
 	if resource == "" || left >= max(cost, 1) {
 		return nil
 	}
-	return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NO_USES, "no uses left")
+	if who.Kind == kindPlayer { // the spend that cannot be made says when the uses come back
+		_, err = s.spendResource(ctx, c, who.CharacterID, resource, max(cost, 1))
+	}
+	return cmp.Or(err, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NO_USES, "no uses left"))
 }
 
 // secondWindDieSides is the die Second Wind rolls: a d10.

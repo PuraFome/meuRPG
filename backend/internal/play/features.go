@@ -266,8 +266,7 @@ func (f *featureFlow) mayUse(ctx context.Context) error {
 	// The use got past a spent economy only because the master said so: the line keeps it.
 	f.fe.Overridden = f.v.master && !f.row.GetEnabled() && masterMayOverride(f.row.GetReason().GetCode())
 	if f.fe.Overridden {
-		a := f.row.GetAction()
-		return cmp.Or(f.c.takeEconomy(f.v, f.who.ID, featureError(f.row.GetReason(), true)), spentUses(a.GetResourceKey(), f.row.GetUsesLeft(), a.GetCost()))
+		return cmp.Or(f.c.takeEconomy(f.v, f.who.ID, featureError(f.row.GetReason(), true)), f.s.spentUses(ctx, f.c, f.who, f.row.GetAction().GetResourceKey(), f.row.GetUsesLeft(), f.row.GetAction().GetCost()))
 	}
 	return nil
 }

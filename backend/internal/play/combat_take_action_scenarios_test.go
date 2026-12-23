@@ -10,12 +10,18 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
-// takeActionRepeat takes an action n times first, as the master, who is not stopped by the economy.
+// takeActionRepeat takes a bonus action n times first, as the master, who confirms going past the spent bonus action.
 func takeActionRepeat(n int, who, key string, edit func(*playv1.TakeActionRequest)) func(t *testing.T, a *armed, e *playv1.Encounter) {
 	return func(t *testing.T, a *armed, e *playv1.Encounter) {
 		t.Helper()
+		confirmed := func(r *playv1.TakeActionRequest) {
+			if edit != nil {
+				edit(r)
+			}
+			r.ConfirmedRules = []playv1.MasterRule{ruleBonusActionUsed}
+		}
 		for range n {
-			if _, err := a.takeActionRaw(t, a.master, e, who, key, edit); err != nil {
+			if _, err := a.takeActionRaw(t, a.master, e, who, key, confirmed); err != nil {
 				t.Fatalf("TakeAction(%s %s) as the master before the scenario error = %v", who, key, err)
 			}
 		}

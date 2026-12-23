@@ -304,8 +304,7 @@ func (s *Service) checkHide(ctx context.Context, c *combatTx, m authz.Membership
 		}
 	}
 	if !option.GetEnabled() {
-		a := option.GetAction()
-		return option, fa, cmp.Or(c.takeEconomy(v, who.ID, spentHideRefusal(option, feature, v.mayGoPast())), spentUses(a.GetResourceKey(), option.GetUsesLeft(), a.GetCost()))
+		return option, fa, cmp.Or(c.takeEconomy(v, who.ID, spentHideRefusal(option, feature, v.mayGoPast())), s.spentUses(ctx, c, who, option.GetAction().GetResourceKey(), option.GetUsesLeft(), option.GetAction().GetCost()))
 	}
 	return option, fa, nil
 }
