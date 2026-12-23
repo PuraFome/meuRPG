@@ -1,6 +1,5 @@
 import {
   Component,
-  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -23,7 +22,8 @@ import { describeConnectError } from '../../core/connect/connect-errors';
 import { GalleryClient } from '../../core/images/gallery-client';
 import type { MarkdownRefs, RefOpen } from '../../shared/markdown/markdown-view';
 import { formatClock } from '../../shared/session-time/session-time';
-import { DocDialog } from '../../shared/doc-dialog/doc-dialog';
+import { LeaveDialog } from '../../shared/leave-question/leave-dialog';
+import { LeaveQuestion } from '../../shared/leave-question/leave-question';
 import { DocumentClient, DocumentLinks } from '../../shared/campaign-document/document-clients';
 import { DocumentEditor } from './document-editor/document-editor';
 import { editedLine, whenText } from '../../shared/campaign-document/document-format';
@@ -57,11 +57,11 @@ type PageState =
 @Component({
   selector: 'app-campaign-document',
   imports: [
-    DocDialog,
     DocumentEditor,
     DocumentMapDialog,
     DocumentRead,
     DocumentSheetDialog,
+    LeaveDialog,
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
@@ -86,7 +86,6 @@ export class CampaignDocumentPage {
   protected readonly refs = signal<MarkdownRefs | null>(null);
   protected readonly savedAt = signal('');
   protected readonly opened = signal<RefOpen | null>(null);
-  protected readonly leaving = signal(false);
   protected readonly announcement = signal('');
 
   protected readonly title = computed(() =>
@@ -107,7 +106,15 @@ export class CampaignDocumentPage {
   private readonly editor = viewChild(DocumentEditor);
   private readonly editButton = viewChild('editButton', { read: ElementRef<HTMLButtonElement> });
   private trigger: HTMLElement | null = null;
-  private leaveResolve: ((leave: boolean) => void) | null = null;
+  /** "Sair sem salvar?" with unsaved text: the app's routes only, never the browser's own question. */
+  protected readonly leave = new LeaveQuestion(() =>
+    this.mode() === 'edit' && this.editor()?.hasUnsavedChanges()
+      ? {
+          lost: 'O texto que você escreveu ainda não foi salvo.',
+          detail: 'Se sair agora, o rascunho se perde: ele fica só neste navegador, na memória.',
+        }
+      : null,
+  );
 
   constructor() {
     this.route.paramMap.pipe(takeUntilDestroyed()).subscribe((params) => {
@@ -117,7 +124,6 @@ export class CampaignDocumentPage {
         this.load(id);
       }
     });
-    inject(DestroyRef).onDestroy(() => this.leaveResolve?.(true));
   }
 
   protected load(campaignId = this.campaignId()): void {
@@ -224,25 +230,7 @@ export class CampaignDocumentPage {
 
   /** For the route guard: true when it is fine to leave. */
   confirmLeave(): boolean | Promise<boolean> {
-    if (this.mode() !== 'edit' || !this.editor()?.hasUnsavedChanges()) {
-      return true;
-    }
-    this.trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    this.leaving.set(true);
-    return new Promise<boolean>((resolve) => {
-      this.leaveResolve = resolve;
-    });
-  }
-
-  protected answerLeave(leave: boolean): void {
-    this.leaving.set(false);
-    const resolve = this.leaveResolve;
-    this.leaveResolve = null;
-    resolve?.(leave);
-    if (!leave) {
-      this.trigger?.focus();
-    }
-    this.trigger = null;
+    return this.leave.confirm();
   }
 
   private announce(text: string): void {
