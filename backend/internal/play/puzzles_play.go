@@ -9,6 +9,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
+
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/proto"
@@ -608,26 +610,6 @@ func (s *Service) fireAndRecordTrap(ctx context.Context, q *playdb.Queries, c *c
 	return fired, nil
 }
 
-// solveLine is what the players read once the puzzle is solved: the master's own
-// text, or a generic line for what the action did, and nothing when it did nothing.
-func solveLine(master string, outcome playv1.PuzzleSolveOutcome, pointName string) string {
-	if master != "" {
-		return master
-	}
-	switch outcome {
-	case playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_DOOR_OPENED:
-		return "Uma porta se abriu."
-	case playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_POINT_REVEALED:
-		if pointName == "" { // the players do not see the point: its name is not theirs to read
-			return "Algo apareceu no mapa."
-		}
-		return pointName + " apareceu no mapa."
-	case playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_CLUE_REVEALED:
-		return "Você ganhou uma pista." // the clue itself goes to the solver only
-	}
-	return ""
-}
-
 // solvePuzzle runs the puzzle's "Ao resolver" inside the winning move's
 // transaction and says what it did, and the line the players read. A target that is
 // gone (deleted since the puzzle was made) does not undo the solve: the master reads
@@ -638,7 +620,7 @@ func (s *Service) solvePuzzle(ctx context.Context, tx pgx.Tx, m authz.Membership
 	if err != nil {
 		return 0, "", err
 	}
-	return outcome, solveLine(d.onSolve.GetMessage(), outcome, pointName), nil
+	return outcome, apiwords.SolveLine(d.onSolve.GetMessage(), outcome, pointName), nil
 }
 
 // solveGone is the outcome of a target that cannot be reached any more.

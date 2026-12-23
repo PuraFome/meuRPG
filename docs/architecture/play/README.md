@@ -115,6 +115,8 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 | `play/sight` | Whether one creature sees another now, over plain values: the observer's senses, blinded and deafened, the subject's invisibility, outline, hide and flight, the distance, and the answer of the fog map about light, walls and clouds |
 | `play/statblock` | The stat block action that an attack of an NPC's basic sheet was made from: by the name, cut to the sheet's length, then by the numbers when two actions share it; an action's Portuguese name, the action read as a spell, and the names of the actions that pending damages come from |
 | `play/settling` | What a change of a combat made outside its write read before its transaction, kept in the call's context, against the combat the transaction found under the lock |
+| `play/apiwords` | The API's names and the sentences of plain values: a grid shape, the state word of the table screen, the critical rule, the line of a solved puzzle |
+| `play/waitline` | What the open reaction windows a member does not answer say of the wait: who is waited for and what the first of them holds |
 | `play/vitalsdiff` | What a change of a character's vitals is: the changes a heal and a damage on a beast form ask for, the states one ended, and the payload of the event of a correction (the numbers before and after) |
 
 A function of `play` that takes no `context.Context`, reads no query and is no `Service` method (a rule, a text builder, a calculation over plain values) moves with its tests when a change edits it, or the PR says why it cannot. The candidates are advantage, the log's text, the contests' calculations and the pure part of the undo kinds. A move lowers the cap by the lines that left `play`.
