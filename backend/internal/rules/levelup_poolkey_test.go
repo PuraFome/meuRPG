@@ -23,7 +23,12 @@ func TestASwapPastTheNumberKeepsTheInvocationThatAlreadyLackedItsPrerequisite(t 
 			t.Parallel()
 			b := fiendWith(t, c, tc.level, tc.held...)
 			b.FeatureChoices = append(b.FeatureChoices, ascendant)
-			pool := namedKeys(invocationSwapOf(t, mustOffer(t, c, b, "class:warlock")).Pool)
+			// Two skills Beguiling Influence does not give, so that no swap leaves a skill to choose.
+			b.SkillProficiencies = []string{"skill:arcana", "skill:history"}
+			// The pool the sheet's own Pact Boon leaves: the boon's table swap is not sent.
+			o := mustOffer(t, c, b, "class:warlock")
+			o.WithoutPickSwaps()
+			pool := namedKeys(invocationSwapOf(t, o).Pool)
 			if len(pool) == 0 {
 				t.Fatal("the offer's pool is empty")
 			}
