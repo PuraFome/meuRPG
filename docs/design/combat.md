@@ -84,7 +84,8 @@ On a player character's turn the master's "Turno" leads with that character's ca
 A log line whose entry carries `rules_passed` has a small line of its own under the sentence and its notes (`app-rules-past-line`, mw-06): `gavel`, bold and muted, 14/20, "O mestre seguiu mesmo assim: fora do alcance; o alvo está atrás de cobertura total" (the warning's sentences, each starting in lower case, joined by "; "), then who reads it.
 
 - **Master's screen, an NPC's call:** "Só você vê" (`visibility_off`).
-- **Master's screen, a character's call** (or a call of one of their creatures): "Você e o dono de Brisa veem" (`visibility`).
+- **Master's screen, a character's call** (or a call of one of their creatures): "Você e o dono de Brisa veem" (`visibility`). The owner is named as a reader also when a total cover they do not know of is left out of their copy.
+  A line the players do not get ("Só o mestre vê") reads "Só você vê" instead, except a reaction window's, which the reactor's player always gets.
 - **Owner's screen:** "Só você e o mestre veem" (`visibility`).
 - **Everybody else** gets no such field, so no line and no gap.
 

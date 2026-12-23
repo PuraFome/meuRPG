@@ -413,7 +413,10 @@ export function logLine(
   }
   // Whose call it was: the actor, but for the master's offer of an opportunity attack, where it is the reactor (the target).
   const breaker = e.kind === CombatLogKind.OPPORTUNITY_OFFERED ? e.targetId : e.actorId;
-  const past = rulesPast(e.rulesPassed, ctx.master, ctx.owners?.get(breaker));
+  const owner = ctx.owners?.get(breaker);
+  // A line the players do not get is the master's alone; a reaction's always reaches the reactor's player.
+  const withheld = e.hidden && e.kind !== CombatLogKind.REACTION_WINDOW;
+  const past = rulesPast(e.rulesPassed, ctx.master, withheld && owner ? '' : owner);
   // "<nome> usou a Inspiração.": the server sends it only to the master and the roller's player, so a line that has it shows it.
   const notes = e.favorTextPt ? [...(line.notes ?? []), e.favorTextPt] : line.notes;
   return { ...line, ...(notes ? { notes } : {}), ...(past ? { past } : {}) };

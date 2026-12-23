@@ -181,4 +181,23 @@ describe('LogList: the rules the master went past (mw-06)', () => {
     expect(now.el.textContent).not.toContain('usou mesmo assim');
     expect(now.text).toContain('a ação bônus deste turno já foi usada');
   });
+
+  it("names no owner on a line the players do not get, except a reaction's", () => {
+    const hidden = (kind: CombatLogKind) =>
+      create(CombatLogEntrySchema, {
+        id: 'h',
+        kind,
+        actorId: 'brisa',
+        actorLabel: 'Brisa',
+        hidden: true,
+        reactionTextPt: 'Brisa usou a reação.',
+        rulesPassed: [MasterRule.REACTION_USED],
+      });
+    expect(draw(hidden(CombatLogKind.ATTACK), master).text).toBe(
+      'O mestre seguiu mesmo assim: a reação já foi usada Só você vê',
+    );
+    expect(draw(hidden(CombatLogKind.REACTION_WINDOW), master).text).toBe(
+      'O mestre seguiu mesmo assim: a reação já foi usada Você e o dono de Brisa veem',
+    );
+  });
 });
