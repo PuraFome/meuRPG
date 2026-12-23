@@ -57,7 +57,7 @@ import { DungeonRooms } from '../dungeon-rooms/dungeon-rooms';
 import { EditorDungeon } from './editor-dungeon';
 import { EditorItems } from './editor-items';
 import { EditorSelection } from './editor-selection';
-import { EditorPointSaves } from './editor-point-saves';
+import { EditorPointSaves, type PointPanelApi } from './editor-point-saves';
 import { EditorPainting } from './editor-painting';
 import {
   cluePlayers,
@@ -74,15 +74,9 @@ import { TrapPointPanel } from '../point-kinds/trap-point-panel';
 import { TreasurePointPanel } from '../point-kinds/treasure-point-panel';
 import { PointList } from '../point-list/point-list';
 import { PointPanel } from '../point-panel/point-panel';
-import type { PointChanges } from '../../../core/maps/maps-client';
 import { factorLabel } from '../../../core/maps/calibration';
 
 /** What each point panel offers the page: the shape `PointPanel` always had. */
-interface PointPanelApi {
-  changes(): PointChanges | null | undefined;
-  discard(): void;
-}
-
 /**
  * The master's map editor on a computer (E5-23, E9-01, E9-02, MR-008, MR-034, MR-035, MR-036, MR-041): a bar, the map and a side
  * column, in two modes.
@@ -248,7 +242,7 @@ export class MapEditor {
     {
       ...this.ctx,
       selectedPoint: () => this.selectedPoint(),
-      panelChanges: () => this.activePanel()?.changes(),
+      panel: () => this.activePanel(),
       movePending: (id) => this.items.pendingPoint(id),
       placing: this.placing,
       saving: this.saving,
@@ -418,7 +412,7 @@ export class MapEditor {
     this.sel.request(next);
   }
 
-  /** Whichever point panel is open: they all answer `changes()` and `discard()`. */
+  /** Whichever point panel is open. */
   private activePanel(): PointPanelApi | undefined {
     return this.pointPanel() ?? this.lightPanel() ?? this.trapPanel() ?? this.treasurePanel();
   }

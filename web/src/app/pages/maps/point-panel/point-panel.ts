@@ -51,6 +51,7 @@ import {
   draftOf,
   isDirty,
 } from './point-draft';
+import { takeSaved } from './take-saved';
 import { RelayEvents } from '../../../shared/relay-events/relay-events';
 
 /** The select's "Criar mapa novo…" option (never a map id). */
@@ -187,6 +188,8 @@ export class PointPanel {
     read: ElementRef<HTMLButtonElement>,
   });
   private currentId = '';
+  /** The draft the last `changes()` read. */
+  private sent: PointDraft | null = null;
 
   constructor() {
     // Another point: a fresh draft. The same point after a save or a move
@@ -318,7 +321,25 @@ export class PointPanel {
       (errors.name ? this.nameField() : undefined)?.nativeElement.focus();
       return null;
     }
-    return changesOf(this.draft(), this.point());
+    this.sent = this.draft();
+    const changes = changesOf(this.sent, this.point());
+    if (!changes) {
+      this.adopt(this.point());
+    }
+    return changes;
+  }
+
+  /** The save worked (or there was nothing to send): what was not typed since `changes()` is what the server kept. */
+  adopt(point: MapPoint): void {
+    const draft = takeSaved(this.draft(), this.sent ?? this.draft(), draftOf(point));
+    this.draft.set(draft);
+    this.nameControl.setValue(draft.name, { emitEvent: false });
+    this.descriptionControl.setValue(draft.description, { emitEvent: false });
+    this.hooksControl.setValue(draft.hooks, { emitEvent: false });
+  }
+
+  unsaved(): boolean {
+    return this.dirty();
   }
 
   /** Drops the unsaved changes. */
