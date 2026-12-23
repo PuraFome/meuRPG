@@ -38,6 +38,8 @@ export interface OutsideCastRequest {
   readonly summon?: CastSummon;
   /** Aprimorar Habilidade only: the ability it is cast for ("str" to "cha"). */
   readonly abilityKey?: string;
+  /** The weapon of the target a spell cast on a weapon (Magic Weapon) takes. */
+  readonly weaponKey?: string;
   /** The trait, feat or feature whose granted spell effect casts the spell; empty for a spell of the classes. */
   readonly grantedBy?: string;
 }
@@ -76,6 +78,7 @@ export class CastingClient {
       ...(req.dice ? { roll: diceOf(req.dice) } : {}),
       ...(req.abilityKey ? { abilityKey: req.abilityKey } : {}),
       ...(req.grantedBy ? { grantedBy: req.grantedBy } : {}),
+      ...(req.weaponKey ? { weaponKey: req.weaponKey } : {}),
       ...(req.summon
         ? {
             summon: {

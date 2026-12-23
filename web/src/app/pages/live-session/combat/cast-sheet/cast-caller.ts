@@ -177,6 +177,7 @@ export class CastCaller {
       ...(destination ? { destination } : {}),
       ...(data.grant ? { grantedBy: data.grant.sourceKey } : {}),
       ...(spend ? { spendFavor: true } : {}),
+      ...(this.choices.weapon.key() ? { weaponKey: this.choices.weapon.key() } : {}),
     };
   }
 

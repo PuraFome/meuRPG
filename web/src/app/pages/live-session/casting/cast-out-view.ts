@@ -18,6 +18,7 @@ import {
 } from '../../../core/casting/cast-grants';
 import type { CastDice, OutsideCastRequest } from '../../../core/casting/casting-client';
 import type { SlotRow } from '../../../core/combat/cast-flow';
+import { WEAPON_MISSING } from '../../../core/combat/weapon-choice';
 import { abilityMissing } from '../../../core/effects/ability-choice';
 import { castNotice, creaturesText } from '../../../core/creatures/summon-labels';
 import type { SummonSheetResult } from '../../../shared/summon-sheet/summon-sheet';
@@ -145,6 +146,8 @@ export interface CastPicks {
   readonly ability: string;
   /** The grant the cast goes through, and whether it casts with a slot; the class's own when absent. */
   readonly pick?: WayPick | null;
+  /** The weapon picked for a spell cast on one. */
+  readonly weapon?: string;
 }
 
 /** What the slot, the way and the targets still lack, as the button says it; empty when nothing does. */
@@ -156,8 +159,13 @@ export function missingOf(s: CastingSpell | null, picks: CastPicks): string {
   if (slotWay && (s.spell?.level ?? 0) > 0 && !picks.slot) {
     return 'Escolha o espaço de magia.';
   }
-  if (picks.showTargets && needsTarget(s) && picks.chosen.length === 0) {
+  // A spell cast on a weapon always needs who bears it, and then which weapon.
+  const onWeapon = s.weaponBonuses.length > 0;
+  if (picks.showTargets && (needsTarget(s) || onWeapon) && picks.chosen.length === 0) {
     return 'Escolha em quem a magia age.';
+  }
+  if (onWeapon && !picks.weapon) {
+    return WEAPON_MISSING;
   }
   return abilityMissing(picks.spellKey, picks.ability);
 }
@@ -179,6 +187,8 @@ export interface CastRequestParts {
   readonly ability: string | null;
   /** The way picked, for a grant's: `grantedBy` and whether a slot goes with it. */
   readonly pick?: WayPick | null;
+  /** The weapon picked for a spell cast on one; empty for any other. */
+  readonly weapon?: string;
 }
 
 /** What the cast sends: the way, the slot, the targets, the dice and the ability when the spell asks for one. */
@@ -197,6 +207,7 @@ export function castRequestOf(p: CastRequestParts): OutsideCastRequest {
     dice: p.dice,
     ...(p.ability === null ? {} : { abilityKey: p.ability }),
     ...(grant ? { grantedBy: grant.sourceKey } : {}),
+    ...(p.weapon ? { weaponKey: p.weapon } : {}),
   };
 }
 

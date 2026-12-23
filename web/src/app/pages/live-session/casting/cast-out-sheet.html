@@ -105,6 +105,7 @@
           (choose)="toggle($event)"
         />
       }
+      <app-weapon-picker [bearer]="weapon.bearerId()" [choices]="weapon.choices()" [chosen]="weapon.key()" (choose)="weapon.pick($event)" />
       <ng-template #reachUnder let-id>
         <app-reach-marks [rows]="reachRows()" [only]="id" [beyond]="beyond()" (mark)="markBeyond($event)" />
       </ng-template>
@@ -147,8 +148,9 @@
         <button matButton="filled" type="button" class="cast" (click)="openSummon()">Escolher a criatura</button>
       </div>
     } @else if (spell()) {
-      @if (missing()) {
-        <p class="missing" role="status"><mat-icon aria-hidden="true">block</mat-icon>{{ missing() }}</p>
+      <app-weapon-line [asks]="weapon.asks()" [missing]="missing()" [text]="weapon.line()" />
+      @if (blocked()) {
+        <p class="missing" role="status"><mat-icon aria-hidden="true">block</mat-icon>{{ blocked() }}</p>
       }
       <div class="actions">
         @if (!data.spellKey) {

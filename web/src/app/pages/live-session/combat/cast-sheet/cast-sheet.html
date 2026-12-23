@@ -176,6 +176,7 @@
       } @else if (ch.rule().kind !== 'none') {
         <app-cast-targets
           [rows]="ch.targetRows()"
+          [empty]="ch.targetList().empty"
           [rule]="ch.rule()"
           [chosen]="s.chosen()"
           [dealt]="s.dealt()"
@@ -190,6 +191,12 @@
           (mark)="ch.markBeyond($event)"
           (toggle)="ch.toggle($event)"
           (deal)="ch.deal($event)"
+        />
+        <app-weapon-picker
+          [bearer]="ch.weapon.bearerId()"
+          [choices]="ch.weapon.choices()"
+          [chosen]="ch.weapon.key()"
+          (choose)="ch.pickWeapon($event)"
         />
         @if (ch.sculptRows().length) {
           <app-sculpt-picker
@@ -452,8 +459,9 @@
         <!-- A concentration spell cast over another one: what it ends, and what goes with it (the combat's own data). -->
         <p class="ends" role="status"><mat-icon aria-hidden="true">hourglass_empty</mat-icon><span><b>{{ ends.ends }}</b>@if (ends.goes) { {{ ends.goes }}}</span></p>
       }
-      @if (ch.missing()) {
-        <p class="missing" role="status"><mat-icon aria-hidden="true">block</mat-icon>{{ ch.missing() }}</p>
+      <app-weapon-line [asks]="ch.weapon.asks" [missing]="ch.missing()" [text]="ch.weapon.line()" />
+      @if (ch.blockLine()) {
+        <p class="missing" role="status"><mat-icon aria-hidden="true">block</mat-icon>{{ ch.blockLine() }}</p>
       } @else if (ch.dartsLine()) {
         <p class="missing" role="status"><mat-icon aria-hidden="true">check_circle</mat-icon>{{ ch.dartsLine() }}</p>
       }

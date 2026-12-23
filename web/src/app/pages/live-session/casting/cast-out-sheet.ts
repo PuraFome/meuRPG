@@ -50,12 +50,11 @@ import { injectSheet, openSheet } from '../../../shared/sheet/sheet-host';
 import { AbilityPicker } from '../effects/ability-picker/ability-picker';
 import { RollPicker } from '../../../shared/roll-picker/roll-picker';
 import { SlotPicker } from '../../../shared/slot-picker/slot-picker';
-import {
-  SummonSheet,
-  type SummonSheetData,
-  type SummonSheetResult,
-} from '../../../shared/summon-sheet/summon-sheet';
+import { openSummonSheet } from './cast-out-summon';
+import { CastOutWeapon } from './cast-out-weapon';
 import { ChoiceCards } from './choice-cards';
+import { WeaponLine } from './weapon-line';
+import { WeaponPicker } from './weapon-picker';
 import {
   castRequestOf,
   reachRowsOf,
@@ -121,6 +120,8 @@ export function openCastOut(dialog: MatDialog, bottomSheet: MatBottomSheet, data
     RollPicker,
     SheetFrame,
     SlotPicker,
+    WeaponLine,
+    WeaponPicker,
   ],
   templateUrl: './cast-out-sheet.html',
   styleUrl: './cast-out-sheet.scss',
@@ -225,6 +226,12 @@ export class CastOutSheet {
   private readonly targets = computed<readonly CastingTarget[]>(
     () => this.options()?.targets ?? [],
   );
+  protected readonly weapon: CastOutWeapon = new CastOutWeapon(
+    this.spell,
+    this.targets,
+    this.chosen,
+    computed(() => this.level()),
+  );
   protected readonly targetChoices = computed(() => {
     const s = this.spell();
     return s ? targetChoicesOf(targetRows(s, this.targets(), this.casterId())) : [];
@@ -262,9 +269,12 @@ export class CastOutSheet {
       chosen: this.chosen(),
       spellKey: this.spellKey(),
       ability: this.ability(),
+      weapon: this.weapon.key(),
     }),
   );
   protected readonly ready = computed(() => this.missing() === '' && !this.busy());
+  /** The "blocked" line of any other spell; a spell cast on a weapon has its own line. */
+  protected readonly blocked = computed(() => (this.weapon.asks() ? '' : this.missing()));
   protected readonly buttonLabel = computed(() => {
     const s = this.spell();
     if (!s) {
@@ -381,6 +391,7 @@ export class CastOutSheet {
       beyond: this.reachRows().length ? this.beyond() : [],
       dice: this.rollsDice() ? (dice ?? { inApp: true as const }) : null,
       ability: this.asksAbility() ? this.ability() : null,
+      weapon: this.weapon.key(),
     });
   }
 
@@ -390,21 +401,11 @@ export class CastOutSheet {
     if (!s) {
       return;
     }
-    openSheet<SummonSheet, SummonSheetData, SummonSheetResult>(
-      this.dialog,
-      this.bottomSheet,
-      SummonSheet,
-      {
-        data: {
-          campaignId: this.data.campaignId,
-          characterId: this.casterId(),
-          spellKey: this.spellKey(),
-        },
-        ariaLabel: s.spell?.namePt ?? '',
-        labelledBy: 'summon-t',
-        width: '520px',
-      },
-    ).subscribe((r) => {
+    openSummonSheet(this.dialog, this.bottomSheet, s.spell?.namePt ?? '', {
+      campaignId: this.data.campaignId,
+      characterId: this.casterId(),
+      spellKey: this.spellKey(),
+    }).subscribe((r) => {
       if (r) {
         this.summoned.set(summonedNotice(r));
       }

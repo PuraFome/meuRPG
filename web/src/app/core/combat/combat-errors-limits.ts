@@ -83,7 +83,10 @@ export const LIMITED_ACTION_BLOCKED_TEXT: ReadonlyMap<EncounterBlockedReason, st
     EncounterBlockedReason.DUPLICATE_ROLL_NEEDED,
     'O alvo tem reflexos: digite também o d20 dos reflexos. Nada foi gasto.',
   ],
-  [EncounterBlockedReason.WEAPON_NOT_ELIGIBLE, 'Esta arma não pode receber a magia.'],
+  [
+    EncounterBlockedReason.WEAPON_NOT_ELIGIBLE,
+    'Esta arma não pode receber a magia. Nada foi gasto.',
+  ],
 ]);
 
 /** The same refusal naming who changed (`labelOf` gives the name of a combatant on screen). */

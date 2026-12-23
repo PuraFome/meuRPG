@@ -191,6 +191,8 @@ export interface CastExtras {
   readonly spendFavor?: boolean;
   /** The duplicates' d20 typed with a single spell attack's (`CastSpellRequest.duplicate_d20_face`). */
   readonly duplicateD20Face?: number;
+  /** A spell cast on a weapon (Magic Weapon): the bearer's weapon that takes it. */
+  readonly weaponKey?: string;
 }
 
 /** What a summoning spell brings (`SummonChoice`): the option, a content key per creature and, optionally, a name each. */

@@ -76,7 +76,7 @@ let nextId = 0;
             </li>
           }
         } @empty {
-          <li class="note">Não há ninguém ao alcance.</li>
+          <li class="note">{{ emptyText() }}</li>
         }
       </ul>
     } @else {
@@ -122,7 +122,7 @@ let nextId = 0;
             />
           }
         } @empty {
-          <p class="note">Não há ninguém ao alcance.</p>
+          <p class="note">{{ emptyText() }}</p>
         }
       </div>
       @if (area()) {
@@ -135,6 +135,8 @@ let nextId = 0;
 export class CastTargets {
   readonly rows = input.required<readonly CastTargetRow[]>();
   readonly rule = input.required<TargetRule>();
+  /** Why the list is empty, when it is not that nobody is in reach. */
+  readonly empty = input('');
   readonly chosen = input<readonly string[]>([]);
   readonly dealt = input<Dealt>(new Map());
   /** Magic Missile: how many darts the slot makes. */
@@ -165,6 +167,7 @@ export class CastTargets {
   protected readonly reachChoices = computed(() =>
     reachChoices(this.reachAsk() ?? 'ranged', this.distant()),
   );
+  protected readonly emptyText = computed(() => this.empty() || 'Não há ninguém ao alcance.');
   protected readonly rays = computed(() => this.rule().rays === true);
   protected readonly placed = computed(() => dartsPlaced(this.dealt()));
   protected readonly full = computed(
