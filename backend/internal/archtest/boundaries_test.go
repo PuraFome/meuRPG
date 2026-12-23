@@ -366,6 +366,7 @@ func reachable(edges map[string]map[string]string, from string) map[string]bool 
 // with the other play subpackages it may import. A subpackage that is not here, and is not one of
 // playSeamPackages, fails the test, so a new one is added on purpose with its place in the order.
 var playSubpackages = map[string][]string{
+	"castrow":     {}, // what the row of a cast made outside a combat keeps: its audience, the spell's duration and rest, the dice faces
 	"against":     {}, // what a saving throw is against, from its source: a spell, an effect that lasts or a trap
 	"advantage":   {}, // the modes, the source kinds of the API and the sentence of each source
 	"consumable":  {}, // the dice, the healing, the resistance and the payload of the use of a consumable

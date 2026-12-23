@@ -12,6 +12,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/uid"
+	"github.com/PuraFome/meuRPG/backend/internal/play/castrow"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -33,7 +34,7 @@ type castLens struct {
 	// hidden are the NPCs on the stage the master hid from the players: a player reads no cast of
 	// theirs, and no cast names them (RN-10).
 	hidden map[string]bool
-	// outside says the reader is out of a scene open to only some players: they read no cast by or on an NPC, but their own.
+	// outside says the reader is out of a scene open to only some players now: it rules the casts that keep no audience (outsideOf).
 	outside bool
 }
 
@@ -95,10 +96,15 @@ func (l castLens) idOf(characterID string) string {
 	return l.stage.byChar[characterID]
 }
 
+// outsideOf says the reader is out of the cast's audience (castrow.Outside).
+func (l castLens) outsideOf(r playdb.SpellCast) bool {
+	return castrow.Outside(r.Audience, l.userID, l.outside)
+}
+
 // sees says the viewer may read the cast at all: a player never reads a secret cast, nor one by an
-// NPC the master hid on the stage, nor, out of the open scene, one with an NPC in it that is not their character's.
+// NPC the master hid on the stage, nor, out of its audience, one with an NPC in it that is not their character's.
 func (l castLens) sees(r playdb.SpellCast) bool {
-	return l.master || (!r.Secret && !l.hidden[r.CasterID] && (!l.outside || l.mine(r.CasterID) || !l.hasNPC(r)))
+	return l.master || (!r.Secret && !l.hidden[r.CasterID] && (!l.outsideOf(r) || l.mine(r.CasterID) || !l.hasNPC(r)))
 }
 
 // hasNPC says an NPC cast it or is a target of it.
@@ -106,9 +112,10 @@ func (l castLens) hasNPC(r playdb.SpellCast) bool {
 	return !l.chars[r.CasterID].Player || slices.ContainsFunc(castTargetsOf(r), func(t castTarget) bool { return !l.chars[t.ID].Player })
 }
 
-// leftOut says a target is not named to a player: an NPC the master has hidden since, or any NPC to a reader out of the scene.
-func (l castLens) leftOut(characterID string) bool {
-	return l.hidden[characterID] || (l.outside && !l.chars[characterID].Player)
+// leftOut says a target is not named to a player: an NPC the master has hidden since, or any NPC to a reader out of the
+// cast's audience.
+func (l castLens) leftOut(r playdb.SpellCast, characterID string) bool {
+	return l.hidden[characterID] || (l.outsideOf(r) && !l.chars[characterID].Player)
 }
 
 // mine says the viewer's player plays the character.
@@ -178,7 +185,7 @@ func (l castLens) view(r playdb.SpellCast) *playv1.OutsideCast {
 		out.CreatureIds = r.CreatureIds
 	}
 	for _, t := range castTargetsOf(r) {
-		if !l.master && l.leftOut(t.ID) {
+		if !l.master && l.leftOut(r, t.ID) {
 			continue
 		}
 		ch := l.chars[t.ID]
@@ -213,16 +220,20 @@ func (s *Service) publishCastsChanged(campaignID string, secret bool) {
 	s.send(campaignID, castsChangedEvent(secret))
 }
 
-// publishCastChange is the hint of one cast's change. A cast with an NPC in it is told to the master, to the players in the
-// open scene and to the caster's own player; one with none, to everyone; a secret one, to the master.
+// publishCastChange is the hint of one cast's change. A cast with an NPC in it is told to the master, to its audience (with
+// none kept, the players in the open scene) and to the caster's own player; one with none, to everyone; a secret one, to the
+// master.
 func (s *Service) publishCastChange(ctx context.Context, campaignID string, l castLens, r playdb.SpellCast) {
 	if r.Secret || !l.hasNPC(r) {
 		s.publishCastsChanged(campaignID, r.Secret)
 		return
 	}
-	in, _, err := s.sceneViewersNow(ctx, campaignID)
-	if err != nil {
-		s.logger.ErrorContext(ctx, "play: cannot read who is in the scene", "error", err)
+	in := usersViewers(r.Audience)
+	if r.Audience == nil {
+		var err error
+		if in, _, err = s.sceneViewersNow(ctx, campaignID); err != nil {
+			s.logger.ErrorContext(ctx, "play: cannot read who is in the scene", "error", err)
+		}
 	}
 	if user := l.chars[r.CasterID].PlayerUserID; user != "" {
 		in = in.union(usersViewers([]string{user}))

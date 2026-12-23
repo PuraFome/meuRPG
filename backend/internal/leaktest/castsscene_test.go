@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 
+	"google.golang.org/protobuf/proto"
+
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
@@ -45,8 +47,8 @@ func (w *world) checkNoNPCCast(t *testing.T, p *person) {
 	}
 }
 
-// While a scene is open to some players, a player out of it reads no cast by or on an NPC, in the list, the log or the stream; their own
-// character's cast stays theirs, without the NPC target. The master and the players in the scene read them.
+// A cast by or on an NPC made while a scene is open to some players is read by the ones in the scene then, and by no other
+// player: not in the list, the log or the stream. The caster's own player always reads theirs, without the NPC target.
 func TestRN10_ACastWithAnNPCFollowsTheSceneAudience(t *testing.T) {
 	w := newWorld(t)
 	ctx := t.Context()
@@ -90,15 +92,72 @@ func TestRN10_ACastWithAnNPCFollowsTheSceneAudience(t *testing.T) {
 	if w.castsOf(w.ana)[own] != nil {
 		t.Error("Ana reads Caio's cast on an NPC")
 	}
-	w.setSceneTo(w.ana) // Caio is out
-	got := w.castsOf(w.caio)[own]
+	w.setSceneTo(w.ana) // Caio is out: he was in when both casts were made, and keeps them as he read them
+	if got := w.castsOf(w.caio)[own]; len(got.GetTargets()) != 1 {
+		t.Errorf("Caio, taken out of the scene, reads targets %v of an earlier cast, want the NPC", got.GetTargets())
+	}
+	if w.castsOf(w.caio)[byNPC] == nil {
+		t.Error("Caio, taken out of the scene, no longer reads the NPC's earlier cast")
+	}
+	later := cure(w.toren.GetId(), w.healer.GetId()) // by the master, for Caio's character, while Caio is out
+	got := w.castsOf(w.caio)[later]
 	if got == nil || len(got.GetTargets()) != 0 {
-		t.Errorf("Caio, out of the scene, reads %v, want his own cast with no NPC target", got)
+		t.Errorf("Caio, out of the audience, reads %v, want his own cast with no NPC target", got)
 	}
-	if w.castsOf(w.caio)[byNPC] != nil {
-		t.Error("Caio, out of the scene, reads the NPC's cast on his character")
-	}
-	if got := w.castsOf(m)[own]; len(got.GetTargets()) != 1 {
+	if got := w.castsOf(m)[later]; len(got.GetTargets()) != 1 {
 		t.Errorf("the master reads targets %v, want the NPC", got.GetTargets())
+	}
+
+	w.checkCastOutOfAudience(t, ana, func() string { return cure(w.healer.GetId(), w.toren.GetId()) })
+}
+
+// checkCastOutOfAudience has Ana out of the audience of a cast by an NPC: her list and stream read as if it were never
+// made, whatever the scene becomes, while Caio, in the audience, and the master read it.
+func (w *world) checkCastOutOfAudience(t *testing.T, ana *streamWatcher, cast func() string) {
+	t.Helper()
+	ctx := t.Context()
+	m := w.master
+	list := func() *playv1.ListSpellCastsResponse {
+		return must(w.ana.casting.ListSpellCasts(ctx, rq(&playv1.ListSpellCastsRequest{CampaignId: w.campaign})))
+	}
+	everyone := func() {
+		must(m.play.SetSceneAudience(ctx, rq(&playv1.SetSceneAudienceRequest{CampaignId: w.campaign, Audience: &playv1.SceneAudience{Everyone: true}})))
+	}
+	same := func(when string, want *playv1.ListSpellCastsResponse) {
+		if got := list(); !proto.Equal(got, want) {
+			t.Errorf("%s: Ana reads %v, want %v", when, got, want)
+		}
+	}
+
+	everyone()
+	open := list() // before the cast, with Ana not out of any scene
+	w.setSceneTo(w.caio)
+	partial := list()
+	w.settle(ana)
+	from := ana.count()
+	id := cast()
+	w.settle(ana)
+	for _, ev := range ana.since(from) {
+		if ev.GetCurrentMapChanged() == nil && ev.GetHeartbeat() == nil {
+			t.Errorf("Ana, out of the audience, gets %v", ev)
+		}
+	}
+	same("scene open to some", partial)
+	everyone()
+	same("scene open to all", open)
+
+	w.setSceneTo(w.caio)
+	must(m.play.SetScenePlayersMayJoin(ctx, rq(&playv1.SetScenePlayersMayJoinRequest{CampaignId: w.campaign, PlayersMayJoin: true})))
+	must(w.ana.play.JoinScene(ctx, rq(&playv1.JoinSceneRequest{CampaignId: w.campaign})))
+	same("Ana joined the scene", open)
+
+	must(m.play.CloseScene(ctx, rq(&playv1.CloseSceneRequest{CampaignId: w.campaign})))
+	if w.castsOf(w.ana)[id] != nil {
+		t.Error("Ana reads the cast once the scene is closed")
+	}
+	for _, p := range []*person{m, w.caio} {
+		if w.castsOf(p)[id] == nil {
+			t.Errorf("%s does not read the cast once the scene is closed", p.name)
+		}
 	}
 }

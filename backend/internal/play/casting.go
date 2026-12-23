@@ -14,6 +14,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/uid"
+	"github.com/PuraFome/meuRPG/backend/internal/play/castrow"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
@@ -479,11 +480,15 @@ func (s *Service) checkNotAHitSpell(ctx context.Context, c *combatTx, plan castP
 
 // insertCast writes the cast's row, in the casting state.
 func (s *Service) insertCast(ctx context.Context, c *combatTx, m authz.Membership, plan castPlan, long bool) (playdb.SpellCast, error) {
+	audience, err := keptAudience(ctx, c, []string{}) // nobody yet: the players of the scene now
+	if err != nil {
+		return playdb.SpellCast{}, err
+	}
 	row, err := c.q.InsertSpellCast(ctx, playdb.InsertSpellCastParams{
 		CampaignID: m.CampaignID, GameSessionID: c.session.ID, CasterID: plan.g.caster.ID, SpellKey: plan.spell, Ritual: plan.ritual,
 		SlotLevel: castSlotLevel(plan.slot), SlotPact: plan.slot != nil && plan.slot.Pact, Status: castCasting, Concentrating: long,
 		CastingMinutes: clamp32(plan.minutes, 0, 1_000_000), Lasts: plan.osp.Lasts,
-		DurationSeconds: durationOf(plan.osp), RestEnds: restOf(plan.osp), Secret: plan.g.secret, StartedAt: c.now, GrantSource: plan.grant.SourceOf(),
+		DurationSeconds: castrow.Duration(plan.osp), RestEnds: castrow.Rest(plan.osp), Secret: plan.g.secret, StartedAt: c.now, GrantSource: plan.grant.SourceOf(), Audience: audience,
 	})
 	if err != nil {
 		return playdb.SpellCast{}, fmt.Errorf("insert the cast: %w", err)
@@ -532,20 +537,10 @@ func castSlotLevel(slot *slotRef) int32 {
 	return slot.Level
 }
 
-// durationOf is the timed duration a cast records: nil when the spell has none.
-func durationOf(osp link.OutsideSpell) *int32 {
-	if osp.DurationSeconds <= 0 {
-		return nil
-	}
-	return new(clamp32(osp.DurationSeconds, 1, 1<<30))
-}
-
-// restOf is the rest that ends the spell, nil for none.
-func restOf(osp link.OutsideSpell) *string {
-	if osp.RestEnds == "" {
-		return nil
-	}
-	return &osp.RestEnds
+// keptAudience is the audience a cast keeps after the scene as it is now (castrow.Audience).
+func keptAudience(ctx context.Context, c *combatTx, kept []string) ([]string, error) {
+	in, err := sceneViewersOf(ctx, c.q, c.session)
+	return castrow.Audience(kept, in.all, in.users), err
 }
 
 // castOutcome is what a change to a cast leaves for the handler: the cast as stored,
