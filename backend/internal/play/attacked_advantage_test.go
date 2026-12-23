@@ -104,9 +104,10 @@ func TestAnAttackOnSomeoneElseDoesNotUseTheGuidingBolt(t *testing.T) {
 func TestASpellAttackSpendsTheGuidingBolt(t *testing.T) {
 	t.Parallel()
 	a, e := boltFight(t)
-	a.passTo(t, e, "Pensantus")
-	a.h.roller.queue(3, 14)
-	res := a.mustCast(t, a.ana, e, "Pensantus", fireBolt, nil, a.at(t, bolted), func(r *playv1.CastSpellRequest) {
+	a.mustEndTurnDiscarding(t, e)
+	a.passTo(t, e, "Brisa")
+	a.h.roller.queue(3, 2) // a miss: no new effect takes the place of the one spent
+	res := a.mustCast(t, a.bia, e, "Brisa", guidingBolt, slotOfLevel(1), a.at(t, bolted), func(r *playv1.CastSpellRequest) {
 		r.Roll = &playv1.CastSpellRequest_RollInApp{RollInApp: true}
 	})
 	tg := res.GetCast().GetTargets()[0]
@@ -169,14 +170,17 @@ func TestTheTargetListsAndThePreviewShowTheGuidingBoltBeforeTheRoll(t *testing.T
 	a.passTo(t, e, "Toren")
 	opts := a.mustOptions(t, a.caio, e, "Toren")
 	wantListed(t, "the weapon's targets", []*playv1.TargetInReach{targetOf(opts, battleaxe, bolted)})
-	spells := a.mustOptions(t, a.ana, e, "Pensantus")
-	wantListed(t, "the spell's targets", spellTargetsOf(spells, fireBolt).GetTargets())
+	wantListed(t, "a cantrip's targets", []*playv1.TargetInReach{targetOf(a.mustOptions(t, a.ana, e, "Pensantus"), fireBolt, bolted)})
 	// The preview already says advantage, so asking for it is refused.
 	_, err := a.caio.combat.RequestRollMode(t.Context(), connect.NewRequest(&playv1.RequestRollModeRequest{
 		CampaignId: a.campaignID, EncounterId: e.GetId(), AttackerId: a.id(t, "Toren"), AttackKey: battleaxe, TargetId: a.id(t, bolted),
 		RollMode: advantaged, Reason: "O alvo brilha", IdempotencyKey: newKey(),
 	}))
 	wantCode(t, "asking for the advantage the attack already has", err, connect.CodeInvalidArgument)
+	// The options list a spell's targets on a turn it can be cast.
+	a.mustEndTurnDiscarding(t, e)
+	a.passTo(t, e, "Brisa")
+	wantListed(t, "a spell's targets", spellTargetsOf(a.mustOptions(t, a.bia, e, "Brisa"), guidingBolt).GetTargets())
 }
 
 func TestAHiddenGuidingBoltGivesAPlayerAdvantageFromAnotherSource(t *testing.T) {
