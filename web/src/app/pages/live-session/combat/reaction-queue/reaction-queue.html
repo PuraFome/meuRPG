@@ -377,6 +377,7 @@
             [class.row__hidden]="!!release"
             (optionsChange)="aim.setOptions(row, $event)"
             [master]="true"
+            [keep]="aim.keeps(row)"
             [campaignId]="campaignId()"
             [encounterId]="encounter().id"
             [reactorId]="row.window.reactorId"

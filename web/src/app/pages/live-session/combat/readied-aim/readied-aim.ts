@@ -23,6 +23,7 @@ import { type AimNeed, type ReadiedAim, readiedAim } from '../../../../core/comb
 import {
   NO_PICK,
   type ReleasePick,
+  releaseKept,
   releaseStart,
   releaseStatus,
   releaseToggled,
@@ -85,6 +86,8 @@ export class ReadiedAimList implements OnInit {
   readonly master = input(false);
   /** What the sentence after "Não deu para ler quem está ao alcance." says the one answering can still do. */
   readonly failedText = input('Dá para deixar passar.');
+  /** The parent already holds a pick from an earlier read: it is kept, and what can no longer be picked falls to none. */
+  readonly keep = input(false);
   readonly need = model<AimNeed>('loading');
   readonly target = model<string | null>(null);
   /** What the list of a held spell holds: the creatures ticked and the darts dealt. */
@@ -155,9 +158,18 @@ export class ReadiedAimList implements OnInit {
       this.result.set(res);
       this.options.set(res);
       const aim = this.aim();
-      this.target.set(aim.chosen);
-      if (aim.plan) {
-        this.release.set(releaseStart(aim.plan, this.readied().targetCombatantId));
+      if (this.keep()) {
+        const open = new Set(aim.rows.filter((r) => !r.blocked).map((r) => r.id));
+        const target = this.target();
+        this.target.set(target !== null && open.has(target) ? target : null);
+        if (aim.plan) {
+          this.release.set(releaseKept(aim.plan, this.release()));
+        }
+      } else {
+        this.target.set(aim.chosen);
+        if (aim.plan) {
+          this.release.set(releaseStart(aim.plan, this.readied().targetCombatantId));
+        }
       }
       this.plan.set(aim.plan);
       this.need.set(aim.need);

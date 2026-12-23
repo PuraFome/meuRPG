@@ -31,13 +31,25 @@ export interface ReleaseRequest {
 }
 
 /**
+ * What the master picked in the list of each readied window: the creature of an attack, the darts and creatures of a held spell. It
+ * is held by who outlives the queue (`MasterReleases`), so a queue drawn again shows the pick and sends it.
+ */
+export class AimPicks {
+  readonly targets = signal<Readonly<Record<string, string | null>>>({});
+  readonly picks = signal<Readonly<Record<string, ReleasePick>>>({});
+
+  /** Whether the list of the window was already picked from: a new read keeps the pick instead of setting its own. */
+  has(windowId: string): boolean {
+    return windowId in this.targets() || windowId in this.picks();
+  }
+}
+
+/**
  * What the master's list of creatures of each readied window asks, and what he picked (`app-readied-aim`): "Atacar por X" and
  * "Soltar por X" wait for a creature when the attack needs one (the server refuses an attack with none).
  */
 export class ReadiedAimState {
   private readonly needs = signal<Readonly<Record<string, AimNeed>>>({});
-  private readonly targets = signal<Readonly<Record<string, string | null>>>({});
-  private readonly picks = signal<Readonly<Record<string, ReleasePick>>>({});
   private readonly plans = signal<Readonly<Record<string, ReleasePlan | null>>>({});
   private readonly lists = signal<Readonly<Record<string, GetTurnOptionsResponse | null>>>({});
   /** The details of the held spell of a window, read when its release may roll (a pool, a spell attack). */
@@ -48,7 +60,13 @@ export class ReadiedAimState {
     /** The prefix of the ids of the queue's rows, for what a row's buttons point to. */
     private readonly uid = '',
     private readonly newDetails: () => ReadiedDetails | null = () => null,
+    private readonly picked: AimPicks = new AimPicks(),
   ) {}
+
+  /** Whether a read of the row's list keeps what was picked. */
+  keeps(row: Pick<QueueRow, 'window'>): boolean {
+    return this.picked.has(row.window.id);
+  }
 
   /** What did not load of a row whose use may roll: nothing is rolled for want of it. */
   unreadOf(row: QueueRow): ReleaseUnread | null {
@@ -143,11 +161,11 @@ export class ReadiedAimState {
   }
 
   targetOf(row: QueueRow): string | null {
-    return this.targets()[row.window.id] ?? null;
+    return this.picked.targets()[row.window.id] ?? null;
   }
 
   pickOf(row: QueueRow): ReleasePick {
-    return this.picks()[row.window.id] ?? NO_PICK;
+    return this.picked.picks()[row.window.id] ?? NO_PICK;
   }
 
   planOf(row: Pick<QueueRow, 'window'>): ReleasePlan | null {
@@ -155,7 +173,7 @@ export class ReadiedAimState {
   }
 
   setPick(row: QueueRow, pick: ReleasePick): void {
-    this.picks.update((m) => ({ ...m, [row.window.id]: pick }));
+    this.picked.picks.update((m) => ({ ...m, [row.window.id]: pick }));
   }
 
   setPlan(row: QueueRow, plan: ReleasePlan | null): void {
@@ -167,7 +185,7 @@ export class ReadiedAimState {
   }
 
   setTarget(row: QueueRow, target: string | null): void {
-    this.targets.update((m) => ({ ...m, [row.window.id]: target }));
+    this.picked.targets.update((m) => ({ ...m, [row.window.id]: target }));
   }
 
   /** A held move, or a held spell the options place on the map: its use opens the map (`plan` is `null` for a move); `null` for any other. */

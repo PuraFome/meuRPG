@@ -61,6 +61,7 @@ import { masterAnsweringText } from '../../../../core/combat/readied-wait';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { ReadiedDetails } from '../readied-window-sheet/readied-details';
 import { MasterReleaseCards } from './master-release-cards';
+import { MasterReleases } from './master-releases';
 import { QueueSteps } from './queue-steps';
 import { ReactionQueueWords } from './reaction-queue-words';
 import { ReadiedWaitLine } from './readied-wait-line';
@@ -259,6 +260,7 @@ export class ReactionQueue extends ReactionQueueWords {
     () => this.encounter(),
     this.uid,
     () => new ReadiedDetails(this.spellCatalog, this.campaignId()),
+    inject(MasterReleases).aimPicks,
   );
   private readonly aimLists = viewChildren(ReadiedAimList);
   /** The master's open roll steps (#938). */

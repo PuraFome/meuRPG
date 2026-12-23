@@ -20,6 +20,7 @@ import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { sayAnswer } from './reaction-queue-text';
 import type { MasterReleasePicked } from './master-release-picked';
 import { MasterRelease, type ReleaseUnread } from './master-release';
+import { AimPicks } from './readied-aim-state';
 
 /**
  * The roll steps the master has open (#938), by window. The combat view provides it, so a step outlives the queue that opened it
@@ -36,6 +37,8 @@ export class MasterReleases {
   private readonly warning = inject(MasterWarning);
   private readonly animator = inject(RollAnimator);
   private readonly injector = inject(Injector);
+  /** What the master picked in each row, kept across the queues that draw them. */
+  readonly aimPicks = new AimPicks();
   /** What the last answer of a step did, for the queue's live region. */
   readonly said = signal('');
 
