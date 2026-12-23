@@ -76,7 +76,7 @@
                   [type]="v.mode === 'two' ? 'checkbox' : 'radio'"
                   [name]="v.id"
                   [checked]="r.picked"
-                  [attr.aria-label]="r.name"
+                  [attr.aria-label]="r.name + ' (incremento)'"
                   [attr.aria-disabled]="r.off ? 'true' : null"
                   [attr.aria-describedby]="r.id"
                   (click)="refuse($event, r)"

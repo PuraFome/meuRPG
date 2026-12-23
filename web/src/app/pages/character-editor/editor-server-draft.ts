@@ -35,6 +35,8 @@ export interface ServerDraftHost {
   readonly views: EditorCatalog;
   readonly picks: EditorPicks;
   readonly abilityTable: Signal<AbilityTableVm | null>;
+  /** Whether nobody typed in the form yet. */
+  readonly fullForm: { readonly pristine: boolean };
   /** The full sheet the draft stands for now. */
   readonly build: () => CharacterFormValue;
   /** The same without the picked increases, which `PreviewChoices` takes apart. */
@@ -212,12 +214,10 @@ export class EditorServerDraft {
     }
     const s = this.host.state();
     if (s.status === 'ready' && s.mode === 'edit' && this.storedOpen() === null) {
+      // Only an answer about the sheet as it was opened says what it had open; after a keystroke, none did.
+      const asStored = this.host.fullForm.pristine ? splitIncreases(answer.groups).increases : [];
       this.storedOpen.set(
-        new Set(
-          splitIncreases(answer.groups)
-            .increases.filter((b) => b.choice.missing > 0)
-            .map((b) => b.choice.key),
-        ),
+        new Set(asStored.filter((b) => b.choice.missing > 0).map((b) => b.choice.key)),
       );
     }
   }

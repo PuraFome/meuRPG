@@ -15,12 +15,23 @@ import {
   warlockBuild,
   warlockSheet,
 } from './levelup-support';
-import { setTableRulesRPC } from './table-rules-support';
+import { campaignWithEmptyPlayer, setTableRulesRPC } from './table-rules-support';
 import { allowRulePickSwapRPC, doran, postureSheetRPC } from './option-swap-support';
 import { spendForRestRPC } from './rests-support';
 import { pickRadio } from './move-support';
 import { beginPowerCombatRPC, powerAttackTable, spendBreathRPC } from './power-attack-support';
-import { authStatePath, boxOf, callRPC, newSignedInContext, showAllPicks, openActionTab, viaTargetList } from './support';
+import {
+  authStatePath,
+  boxOf,
+  callRPC,
+  characterRpcBody,
+  createCharacterRPC,
+  newSignedInContext,
+  openActionTab,
+  pensantus,
+  showAllPicks,
+  viaTargetList,
+} from './support';
 import {
   folhaverde,
   folhaverdeSheet,
@@ -1918,3 +1929,50 @@ for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as c
     await scanPrepareInCombat(browser, colorScheme);
   });
 }
+
+/** "Completar escolhas pendentes" with an Ability Score Improvement open (#1704): the master raised a sheet to level 4. */
+async function scanOpenIncrease(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `${colorScheme === 'light' ? 'no tema claro' : 'no tema escuro'}, a ${width} px`;
+  const height = width === 320 ? 568 : 844;
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport: { width, height } });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport: { width, height } });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  try {
+    await Promise.all([m.goto('/'), p.goto('/')]);
+    const campaignId = await campaignWithEmptyPlayer(m, p, `Acessibilidade incremento pendente ${Date.now()}`);
+    const created = await createCharacterRPC(p, campaignId, characterRpcBody('PLAYER', pensantus));
+    expect(created.ok(), await created.text()).toBeTruthy();
+    const { character } = await created.json();
+    const sheet = character.sheet;
+    sheet.full.classes[0].level = 4;
+    const raised = await callRPC(m, 'meurpg.characters.v1.CharacterService/UpdateCharacter', {
+      campaignId,
+      characterId: character.id,
+      revision: character.revision,
+      name: character.name,
+      sheet,
+    });
+    expect(raised.ok(), await raised.text()).toBeTruthy();
+
+    await p.goto(`/campaigns/${campaignId}/characters/${character.id}/choices`);
+    const block = p.getByRole('region', { name: /^Incremento no Valor de Habilidade, .* nível 4$/ });
+    await expect(block).toContainText('Falta escolher');
+    await expectScreenPasses(p, `Completar escolhas, o incremento por escolher ${where}`);
+    await block.getByRole('radio', { name: 'Força (incremento)' }).check();
+    await expect(block.getByText(/\d+ → \d+/)).toBeVisible();
+    await expectScreenPasses(p, `Completar escolhas, o incremento escolhido ${where}`);
+    await p.getByRole('button', { name: 'Salvar escolhas' }).click();
+    await expect(p).toHaveURL(new RegExp(`/characters/${character.id}$`));
+  } finally {
+    await Promise.all([master.close(), player.close()]);
+  }
+}
+
+for (const [colorScheme, width] of [['light', 390], ['dark', 320]] as const) {
+  test(`o incremento pendente passa no axe e nas conferências de layout no tema ${colorScheme === 'light' ? 'claro' : 'escuro'}, a ${width} px`, { tag: ['@a11y', '@RN-33'] }, async ({ browser }) => {
+    test.setTimeout(180_000);
+    await scanOpenIncrease(browser, colorScheme, width);
+  });
+}
+
