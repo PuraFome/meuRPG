@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Query MeuRPG's API logs in Elasticsearch from the terminal (bash + curl + jq). One line per log entry:
-#   time  LEVEL  req=<request id>  message  <procedure | event | path>  code=  status=  <ms>  error=
+#   time  LEVEL  req=<request id>  message  <procedure | event | path | route>  class=  code=  status=  <ms>  error=
 #
 # Usage: deploy/elk/logs.sh <command> [args]
 #   errors   [since]            level error, or a 5xx response              (default since: 1h)

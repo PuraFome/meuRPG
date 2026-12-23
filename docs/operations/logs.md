@@ -113,7 +113,9 @@ A key the contract does not foresee is kept in `meurpg.*` as `keyword`; nothing 
 
 ### Reading from the terminal
 
-`deploy/elk/logs.sh` (bash, curl and jq) prints one line per record: time, level, `req=`, message, procedure or event, `code=`, `status=`, duration and `error=`. It uses the read-only `meurpg_reader` user (`READER_PASSWORD` in `.env`).
+`deploy/elk/logs.sh` (bash, curl and jq) prints one line per record: time, level, `req=`, message, then the procedure, event, path or page route (the first the record has), `class=`, `code=`, `status=`, duration and `error=`.
+`class=`, `code=`, `status=`, the duration and `error=` are left out when the record does not have them.
+It uses the read-only `meurpg_reader` user (`READER_PASSWORD` in `.env`).
 
 | Command | What it shows |
 | --- | --- |

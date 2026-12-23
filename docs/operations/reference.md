@@ -163,7 +163,7 @@ With the three `TASKS_*` variables set, every piece of detached work (an image b
 | Sweeps | A chain of named tasks, one per 10-minute slot (`sweep-<kind>-<slot>`): each delivery first enqueues the next slot, an instance starting enqueues it too, and `ALREADY_EXISTS` counts as success, so several instances never double a sweep | `tasks.CloudTasks` |
 | Client | `net/http` against `cloudtasks.googleapis.com/v2`, the token from the metadata server cached until a minute before it expires; a call is repeated twice after a network error, a `429` or a `5xx` | `platform/tasks/cloudtasks.go` |
 
-The endpoint is not under the per-IP limit: `ratelimit.Middleware` limits only the API prefixes (`/meurpg.`, `/images/`, `/uploads/`, `/session-messages/`). The load balancer forwards every path, so `/internal/tasks/*` is reachable from the internet through the domain too: the token check is its only gate.
+The endpoint is not under the per-IP limit: `ratelimit.Middleware` limits only the paths under `/meurpg.`, `/images/`, `/uploads/`, `/session-messages/` and `/browser-errors`. The load balancer forwards every path, so `/internal/tasks/*` is reachable from the internet through the domain too: the token check is its only gate.
 
 ## Generated images (the Gemini API)
 
