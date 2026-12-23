@@ -70,22 +70,29 @@ A spell with a lasting effect puts it on the steed's combatant, and any other sp
 
 **Table features.** A table feature with a `summon` goes through the same three paths, with `granted_by` (the feature's key, `feature:...@mesa`) in place of a slot.
 `CastSummon`, `CastSpell` and `CastSpellOutsideCombat` take `granted_by`; each one needs the summon choice, as a spell's summon does.
-`granted_by` refuses a ritual and a slot in the same request (`INVALID_ARGUMENT`).
+`granted_by` refuses a ritual (`INVALID_ARGUMENT`).
 A feature's summon is cast only through its feature.
-With a slot, as a ritual or with no `granted_by` it is refused.
+As a ritual or with no `granted_by` it is refused.
 A sheet that lists it as a cantrip, a known or a prepared spell, or as a pick, is refused like a key the content does not have: `Validate` says "is not a known key of the right kind" at that field, and `Derive` (a stored sheet) gives `unknown_key`, with no word of the feature in either.
 A `CastSummon` with `ritual` for its key, from a character without the feature, gets `not_found` ("spell not found"), as for an unknown key.
-The casting spends one use of the feature's resource, and is refused with `NO_USES` when none is left.
+The casting spends one use of the feature's resource, and is refused with `NO_USES` when none is left and no slot is named.
+When the entry's `slot_min_level` is above 0 and no use is left, a request with `granted_by` and a `slot` is paid with that slot, normal or pact, and no use (`play/featurepay`).
+The circle changes nothing, and `slot()` stays 0.
+It is refused when `slot_min_level` is 0 or the circle is below it (`INVALID_ARGUMENT`), while a use is left (`FAILED_PRECONDITION`, no detail) and with no free slot of the circle (`NO_SLOT` with `min_level`).
+The slot is spent where the use is: at the start of a casting that takes time.
+The event keeps the slot and no `grant_use`, so the undo gives the slot back to its own pool.
+The turn options list the slots that may pay once no use is left, so the summon stays enabled in a combat while one is free.
 The cast list shows a feature's summon as it shows any granted spell: the source, the uses left, the casting ability with its save DC and attack bonus, and the first circle of the hidden spell. The wire carries no flag that marks it, so the summon rolls no attack and asks for no save, and the numbers are those of the grant.
 The feature's `casting_time` is the time it takes; outside combat a time longer than an action is allowed, as for a spell.
 The count is the feature's formula with `slot()` 0; a formula creature resolves with `slot()` 0.
 Concentration, `max_live`, the replacement of an old casting and the dismissal are a spell's.
 A feature's summon is not a spell.
 No Counterspell window opens for it.
-It does not count as the turn's spell, and the limit of the turn's spells (a bonus action spell and another spell) does not stop it.
-The undo in a combat gives the use back, as it gives a slot back, and removes the creatures.
+It does not count as the turn's spell, and the limit of the turn's spells (a bonus action spell and another spell) does not stop it, whether a use or a slot pays.
+The undo in a combat gives back the use or the slot, and removes the creatures.
 A casting outside a combat that takes time and concentrates ends the caster's other concentration cast when it starts, before its own row is written (one concentrating cast at a time).
-`GetSummonOptions` names the feature with `granted_by`, `resource_key` and `uses_left`, and offers its one circle only while a use is left; it still lists the castings it would replace.
+`GetSummonOptions` names the feature with `granted_by`, `resource_key`, `uses_left` and `slot_min_level`.
+With a use left it offers its one circle; with none, the circles of the slots that may pay, each with the same choices; it still lists the castings it would replace.
 A rest returns the uses by the resource's `recharge`.
 `GetSpellDetails` answers the feature's hidden spell to the master and to a player whose character has the entry of the feature, live or archived.
 The entry is a class, subclass, race, subrace or background.

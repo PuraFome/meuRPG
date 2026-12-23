@@ -867,7 +867,7 @@ The spell is registered with the SRD's summoning spells, so `SummonSpells`, `Sum
 | `count_per_slot_level` | Creatures added for each circle above the spell's own | 0 to 10 |
 | `turn_mode` | `own_initiative` (the default), `owner_roll_group` or `owner_bonus_action`. In a combat, a creature of `owner_bonus_action` has no initiative and no turn: it acts on its owner's ([Creatures](play/creatures.md#a-creature-commanded-by-its-owner)) | `after_owner` is refused |
 | `command_range_ft` | The most feet between the owner and the creature for a command | 0 (none) or 5 to 600, only with `owner_bonus_action`; `bad_value` at `.summon.command_range_ft` |
-| `slot_min_level` | The lowest circle of a slot that may pay a feature's summon; the app does not spend a slot for one | Refused on a spell (`value` at `.summon.slot_min_level`); on a feature 0 (never) to 9 |
+| `slot_min_level` | The lowest circle of a slot that may pay a feature's summon once its use is gone | Refused on a spell (`value` at `.summon.slot_min_level`); on a feature 0 (never) to 9 |
 | `role` | `companion` | `mount` is refused |
 | `max_live` | The most creatures of the spell the caster keeps; a casting that would pass it is refused; 0 is no limit of its own | 0 to 40 |
 | `replaces` | `none` (the default) or `same_summon` | |
@@ -908,7 +908,7 @@ If another entry already has that key, the feature is refused at `.key`, and the
 | `duration`, `concentration` | How long the creatures last, and whether the holder concentrates | Instantaneous by default |
 | `count_per_slot_level` | No slot is spent, so nothing is added for a higher circle | Must be 0 |
 | `turn_mode`, `command_range_ft` | As in a spell's summon | |
-| `slot_min_level` | The lowest circle of a slot that may pay in place of a use; a casting spends the use | 0 (never) to 9 |
+| `slot_min_level` | The lowest circle of a slot that may pay once the use is gone ([Creatures](play/creatures.md)) | 0 (never) to 9 |
 
 `slot()` is 0 in the count of a feature's summon and in the formulas of its creatures.
 How the uses come back is the resource's `recharge` (short rest, long rest, dawn and the others the `resource` effect accepts).

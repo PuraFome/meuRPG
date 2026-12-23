@@ -3,6 +3,7 @@
 In combat a spell is `CombatService.CastSpell` (MR-014); between fights it is `CastingService` (MR-048, RN-32).
 Both spend the slot and the action in the same transaction as the effect, so a resend with the same key spends nothing and a refused cast does not either.
 Summoning spells are described in [Creatures](creatures.md#casting-summons).
+A table feature's summon is paid with a use, or with a slot once the use is gone ([Creatures](creatures.md#casting-summons)).
 
 ## Casting in combat
 

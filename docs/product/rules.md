@@ -840,9 +840,12 @@ Members read the campaign's content, except creatures (below); only the master w
   As a spell's summon, it can say that the owner's bonus action commands the creature, within a distance (5 to 600 feet) or none; in a combat it sits and acts as that one does.
   Each casting spends one use of a resource of the feature (or of its class).
   The uses come back through the resource's own recharge.
-  The entry can name the lowest circle of a spell slot that may pay; the app spends the use.
-  The feature spends no slot, so a higher slot changes nothing and `slot()` is 0 in its count.
-  The undo gives the use back.
+  The use pays first.
+  The entry can name the lowest circle of a spell slot that may pay once the use is gone.
+  Then the caster chooses a normal or pact slot of that circle or higher, and the app spends it.
+  A higher circle changes nothing, and `slot()` is 0 in the count.
+  A slot paid this way is not a spell cast, so the bonus action spell limit ignores it.
+  The undo gives back the use or the slot.
   A player reads the creatures as for any summon.
   A player who holds none does not read the creatures of the feature in the table's list or on a creature's page.
   A player who holds the feature reads the names of its creatures (no numbers) when choosing which to bring.

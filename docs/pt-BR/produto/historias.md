@@ -809,8 +809,10 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
   (`TestATableSpellSummonsThroughTheSRDChecks`, `TestATableSummonIsRefusedAtTheFieldThatIsWrong`, `TestMR578_ATableSpellSummonsItsCreaturesOutsideACombat`, `TestAFormulaCreatureThatAttacksKeepsItsNumbersFromAThirdPlayer`)
 - **Dado** que cadastro uma habilidade com invocação (uma habilidade de classe que traz o "Lobo de Prata" e um lobo, com número `1 + floor(level() / 4)` e o recurso "chamado" que volta num descanso longo), **quando** um jogador que a tem a conjura, **então** as criaturas entram no personagem, na iniciativa do combate e no mapa, e a conjuração gasta um uso.
   A habilidade passa pelas mesmas verificações de uma magia de invocação: a concentração, a substituição das próprias criaturas quando eu peço, o limite de criaturas mantidas, a dispensa e o desfazer, que devolve o uso e remove as criaturas.
-  Ela não gasta espaço de magia, então um espaço maior não muda nada, e uma criatura de fórmula tem 0 em `slot()`.
-  Sem uso restante a conjuração é recusada, e um descanso longo devolve os usos.
+  Uma criatura de fórmula tem 0 em `slot()`.
+  Sem usos, a conjuração é recusada, a não ser que a entrada diga o menor círculo de espaço que pode pagar: aí um espaço livre, normal ou de pacto, desse círculo ou maior paga, e um círculo maior não muda nada.
+  Um descanso longo devolve os usos.
+  (`TestMR874_ASlotPaysAFeatureSummonOnceTheUsesAreGone`, `TestMR874_ARefusedSlotSummonOutsideACombatChangesNothing`, `TestMR874_ARefusedSlotSummonInACombatChangesNothing`)
   O servidor recusa um recurso que a habilidade não define, um custo acima de um uso, criaturas por círculo acima, uma montaria, agir logo depois do dono e uma invocação numa opção.
   Um jogador que não tem nenhuma das criaturas lê a habilidade na lista da mesa com nada da invocação além das chaves das criaturas que tem (e as do SRD), e nenhuma outra leitura as mostra.
   A magia em que a invocação da habilidade é conjurada só é lida por mim e por um jogador cujo personagem tem a entrada da habilidade (classe, subclasse, raça, sub-raça ou antecedente), viva ou arquivada.

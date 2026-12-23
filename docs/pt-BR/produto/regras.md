@@ -840,9 +840,12 @@ Os membros leem o conteúdo da campanha, menos as criaturas; só o mestre escrev
   Como a invocação de uma magia, ela pode dizer que a ação bônus do dono comanda a criatura, dentro de uma distância (5 a 600 pés) ou sem limite; num combate, ela fica na ordem e age como aquela.
   Cada conjuração gasta um uso de um recurso da habilidade (ou da classe).
   Os usos voltam pela recarga do próprio recurso.
-  A entrada pode dizer o menor círculo de espaço de magia que pode pagar; o app gasta o uso.
-  A habilidade não gasta espaço de magia, então um espaço maior não muda nada e `slot()` vale 0 na contagem.
-  O desfazer devolve o uso.
+  O uso paga primeiro.
+  A entrada pode dizer o menor círculo de espaço de magia que pode pagar quando o uso acabou.
+  Então quem conjura escolhe um espaço normal ou de pacto desse círculo ou maior, e o app o gasta.
+  Um círculo maior não muda nada, e `slot()` vale 0 na contagem.
+  Um espaço pago assim não é uma magia conjurada, então o limite de magias com ação bônus não o conta.
+  O desfazer devolve o uso ou o espaço.
   O jogador lê as criaturas como em qualquer invocação.
   O jogador que não tem nenhuma não lê as criaturas da habilidade na lista da mesa nem na página de uma criatura.
   Quem tem a habilidade lê os nomes das criaturas (sem números) ao escolher quais trazer.

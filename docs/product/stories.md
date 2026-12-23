@@ -809,8 +809,10 @@ The data rules, limits and the server side are in [Table content: rules](../arch
   (`TestATableSpellSummonsThroughTheSRDChecks`, `TestATableSummonIsRefusedAtTheFieldThatIsWrong`, `TestMR578_ATableSpellSummonsItsCreaturesOutsideACombat`, `TestAFormulaCreatureThatAttacksKeepsItsNumbersFromAThirdPlayer`)
 - **Given** I register a feature with a summon (a class feature that brings "Lobo de Prata" and a wolf, with a count of `1 + floor(level() / 4)` and the resource "chamado" that returns on a long rest), **when** a player who holds the feature casts it, **then** the creatures join the character, the combat's initiative and the map, and the casting spends one use.
   The feature goes through the same checks as a summoning spell: concentration, the replacement of its own creatures when I ask for it, the limit of creatures kept, the dismissal and the undo, which gives the use back and removes the creatures.
-  It spends no slot, so a higher slot changes nothing, and a formula creature has 0 in `slot()`.
-  With no use left the casting is refused, and a long rest brings the uses back.
+  A formula creature has 0 in `slot()`.
+  With no use left the casting is refused, unless the entry names the lowest circle of a slot that may pay: then a free normal or pact slot of that circle or higher pays, and a higher circle changes nothing.
+  A long rest brings the uses back.
+  (`TestMR874_ASlotPaysAFeatureSummonOnceTheUsesAreGone`, `TestMR874_ARefusedSlotSummonOutsideACombatChangesNothing`, `TestMR874_ARefusedSlotSummonInACombatChangesNothing`)
   The server refuses a resource the feature does not define, a cost above one use, a count per higher circle, a mount, acting right after the owner, and a summon on an option.
   A player who holds none of the creatures reads the feature in the table's list with nothing of the summon but the keys of the creatures they hold (and the SRD's), and no other read shows them (`TestATableFeatureThatSummonsKeepsItsCreatureAndCountFromThoseWhoHoldNone`).
   The spell the feature's summon is cast as reads only to me and to a player whose character has the feature's entry (class, subclass, race, subrace or background), live or archived (`TestTheHiddenSpellOfAFeatureSummonIsReadOnlyByTheMasterAndTheHolderOfItsEntry`).
