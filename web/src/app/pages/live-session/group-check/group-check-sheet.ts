@@ -165,9 +165,12 @@ export class GroupCheckSheet {
   );
   protected readonly open = computed(() => this.check()?.open ?? false);
   private readonly checkId = computed(() => this.check()?.id ?? '');
-  /** The d4 an effect adds (Orientação, Bênção) with physical dice; another check starts with none. */
+  /** The d4 an effect adds (Orientação, Bênção) with physical dice, and what the sheet says about it: they go with the
+   * question, so another check, a closed one or the result step starts with none. */
   protected readonly extra = computed(() => {
     this.checkId();
+    this.stage();
+    this.open();
     return new ExtraDiceState();
   });
   /** The player's own option as the check has it now; while a request is out it stays as it was when it was sent. */
@@ -217,7 +220,7 @@ export class GroupCheckSheet {
     });
     effect(() => this.sheet.lock(this.busy()));
     effect(() => {
-      if (this.error()) {
+      if (this.error() || this.extra().alert()) {
         this.frame()?.scrollToTop();
       }
     });
@@ -231,12 +234,13 @@ export class GroupCheckSheet {
     }
     const dice = this.extra();
     const extra = dice.take(!('inApp' in die));
+    this.error.set('');
     if (extra === null) {
-      this.error.set(dice.missingText());
+      dice.alert.set(dice.missingText());
       return;
     }
+    dice.alert.set('');
     this.busy.set(true);
-    this.error.set('');
     const noDie = this.option()?.autoFail ?? false;
     // With no die there is nothing to add to: an Inspiração ticked on the roll form is not sent.
     const spend = !noDie && this.fav.spend();
@@ -277,7 +281,7 @@ export class GroupCheckSheet {
     }
     const more = dice.fromRefusal(err);
     if (more) {
-      this.error.set(more);
+      dice.alert.set(more);
       return;
     }
     // A save that stopped failing by itself after the sheet drew it takes only the table's kind of roll: the check read

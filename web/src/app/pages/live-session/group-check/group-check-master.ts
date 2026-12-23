@@ -107,7 +107,8 @@ export class GroupCheckMaster {
   /** The character the master is rolling for. */
   protected readonly rolling = signal('');
   private readonly rollingFor = computed(() => `${this.open()?.id}/${this.rolling()}`);
-  /** The d4 an effect adds to the roll typed for that character; another character or check starts with none. */
+  /** The d4 an effect adds to the roll typed for that character, and what the row says about it: another character or
+   * check starts with none. */
   protected readonly extra = computed(() => {
     this.rollingFor();
     return new ExtraDiceState();
@@ -161,6 +162,13 @@ export class GroupCheckMaster {
       this.tick();
       untracked(() => void this.checks.load(this.api, campaignId));
     });
+    // The form goes with its question: the check closed, or the character got the roll from somebody else.
+    effect(() => {
+      const member = this.open()?.members.find((m) => m.characterId === this.rolling());
+      if (!member || member.answered) {
+        this.rolling.set('');
+      }
+    });
   }
 
   protected bonus(m: GroupCheckMemberView): string {
@@ -177,6 +185,7 @@ export class GroupCheckMaster {
   protected toggleRolling(characterId: string): void {
     this.rolling.set(this.rolling() === characterId ? '' : characterId);
     this.error.set('');
+    this.extra().alert.set('');
   }
 
   protected pickEveryone(): void {
@@ -228,9 +237,11 @@ export class GroupCheckMaster {
     const dice = this.extra();
     const extra = dice.take(!('inApp' in die));
     if (extra === null) {
-      this.error.set(dice.missingText());
+      this.error.set('');
+      dice.alert.set(dice.missingText());
       return;
     }
+    dice.alert.set('');
     await this.run(`rolar por ${m.name}`, async () => {
       let view: GroupCheckView;
       try {
@@ -247,7 +258,7 @@ export class GroupCheckMaster {
         if (!more) {
           throw err;
         }
-        this.error.set(more);
+        dice.alert.set(more);
         return;
       }
       this.checks.apply(view);
