@@ -21,9 +21,15 @@ const emberKey = "spell:lamina-de-brasa@mesa"
 // and a dagger, next to a goblin.
 func cantripFight(t *testing.T) (*armed, *playv1.Encounter) {
 	t.Helper()
+	return cantripFightWith(t, &rulesv1.TableSpellWeaponAttack{Hit: &rulesv1.TableSpellTierDamage{DamageTypeKey: "damage-type:thunder", PerTier: "1d8"}})
+}
+
+// cantripFightWith is cantripFight with the cantrip's additions given.
+func cantripFightWith(t *testing.T, adds *rulesv1.TableSpellWeaponAttack) (*armed, *playv1.Encounter) {
+	t.Helper()
 	a := newArmedWith(t, func(a *armed) {
 		spell := tableSpell("Lâmina de Brasa", 0, "class:wizard", rulesv1.SpellRangeKind_SPELL_RANGE_KIND_TOUCH, tableTarget(rulesv1.TableSpellTargetKind_TABLE_SPELL_TARGET_KIND_CREATURE))
-		spell.WeaponAttack = &rulesv1.TableSpellWeaponAttack{Hit: &rulesv1.TableSpellTierDamage{DamageTypeKey: "damage-type:thunder", PerTier: "1d8"}}
+		spell.WeaponAttack = adds
 		if _, err := a.master.table.CreateTableEntry(t.Context(), connect.NewRequest(&rulesv1.CreateTableEntryRequest{
 			CampaignId: a.campaignID, Body: &rulesv1.CreateTableEntryRequest_TableSpell{TableSpell: spell},
 		})); err != nil {
