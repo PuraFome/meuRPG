@@ -75,9 +75,9 @@ func (s *Service) wearsMageArmor(ctx context.Context, campaignID string, spell *
 	return mage.Applies && mage.Wears, err
 }
 
-// reachOfTargets says, for each target, whether the spell reaches it from the caster.
-func (s *Service) reachOfTargets(ctx context.Context, campaignID string, spell *playv1.CastingSpell, casterID string, targets []*playv1.CastingTarget, behind map[string]bool) ([]*playv1.CastingReach, error) {
-	limit, limited, err := s.hintLimit(ctx, campaignID, spell, casterID)
+// reachOfTargets says, for each target, whether the spell reaches it. The master reads the armor first: the cast refuses it alone.
+func (s *Service) reachOfTargets(ctx context.Context, m authz.Membership, spell *playv1.CastingSpell, casterID string, targets []*playv1.CastingTarget, behind map[string]bool) ([]*playv1.CastingReach, error) {
+	limit, limited, err := s.hintLimit(ctx, m.CampaignID, spell, casterID)
 	if err != nil {
 		return nil, err
 	}
@@ -93,8 +93,8 @@ func (s *Service) reachOfTargets(ctx context.Context, campaignID string, spell *
 		case behind[t.GetCharacterId()] && spell.GetMaxTargets() > 0:
 			r.InRange, r.ReasonPt = false, reach.Behind
 		}
-		if r.InRange {
-			wears, err := s.wearsMageArmor(ctx, campaignID, spell, t)
+		if r.InRange || viewerOf(m).mayGoPast() {
+			wears, err := s.wearsMageArmor(ctx, m.CampaignID, spell, t)
 			if err != nil {
 				return nil, err
 			}
