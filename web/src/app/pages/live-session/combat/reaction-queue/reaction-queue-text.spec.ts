@@ -2,6 +2,7 @@ import { EffectPhase } from '../../../../../gen/meurpg/play/v1/lasting_effects_p
 import { reactionWindow } from '../../../../core/combat/combat-testing';
 import {
   bonusWord,
+  concentrationAsk,
   concentrationBonus,
   concentrationDc,
   concentrationDice,
@@ -203,6 +204,12 @@ describe('reaction-queue-text', () => {
         'Goblin concentra em Voo. O ataque que deu o dano espera este teste.',
       );
       expect(concentrationMasterText(conc({}, { holdsNothing: true }))).toBe(
+        'Goblin concentra em Voo.',
+      );
+      expect(concentrationMasterText(conc(), true)).toBe(
+        `Goblin concentra em Voo. O ataque que deu o dano espera o teste (${concentrationAsk(conc())}).`,
+      );
+      expect(concentrationMasterText(conc({}, { holdsNothing: true }), true)).toBe(
         'Goblin concentra em Voo.',
       );
     });
