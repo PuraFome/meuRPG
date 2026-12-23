@@ -121,31 +121,39 @@ describe('PendingDamages: the parts of a rolled damage and its resistance steps'
 
   const line =
     'Este dano também atingiu outra criatura. Para tirar um extra, desfaça o dano e role de novo.';
-  const other = {
-    id: 'p2',
-    castId: 'p1',
-    attackerId: 'cap',
-    targetId: 'x',
-    status: PendingDamageStatus.ROLLED,
-    parts: [],
-    partRolls: [],
-    steps: [],
-  } as never;
+  /** The server sends the second dice on a rolled damage whose roll also hurt a second creature, and only then. */
+  const secondDice = { diceCount: 1, diceSides: 8, bonus: 3, damageTypePt: 'fogo' };
+  const hurt = { ...(pending as object), secondDice } as never;
 
-  it('says why in place of "Tirar" when a second creature\'s damage waits for the same roll', () => {
-    const { el, plain } = setup({ pendings: [pending, other] });
+  it('says why in place of "Tirar" on a waiting damage that also hurt a second creature', () => {
+    const { el, plain } = setup({ pendings: [hurt] });
     expect(el.querySelectorAll('.take')).toHaveLength(0);
     expect(plain()).toContain(line);
   });
 
-  it('says why when the log names a second creature of the attack, also on an applied damage', () => {
-    const state = new CombatState();
-    state.seconded.set(new Set(['cap>tie']));
-    const applied = { ...(pending as object), status: PendingDamageStatus.APPLIED } as never;
-    const { el, plain } = setup({ pendings: [], applied: [applied], state });
+  it('says why on the applied damage a take-out could undo', () => {
+    const applied = { ...(hurt as object), status: PendingDamageStatus.APPLIED } as never;
+    const { el, plain } = setup({ pendings: [], applied: [applied] });
     expect(el.querySelectorAll('.take')).toHaveLength(0);
     expect(plain()).toContain(line);
   });
+
+  const plainOne = { ...(pending as object), id: 'p2' } as never;
+
+  it.each([
+    ['first', [hurt, plainOne], [true, false]],
+    ['last', [plainOne, hurt], [false, true]],
+  ])(
+    'answers each of two attacks on the same target by its own damage, the second creature %s',
+    (_, pendings, hurts) => {
+      const { el } = setup({ pendings: pendings as never[] });
+      const cards = Array.from(el.querySelectorAll('.dmg'));
+      expect(cards.map((c) => c.textContent!.replace(/\s+/g, ' ').includes(line))).toEqual(hurts);
+      expect(cards.map((c) => c.querySelectorAll('.take').length === 1)).toEqual(
+        hurts.map((h) => !h),
+      );
+    },
+  );
 
   it('keeps "Tirar", and no line, where nobody was picked', () => {
     const { el, plain } = setup();
