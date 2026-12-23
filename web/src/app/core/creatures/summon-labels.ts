@@ -1,4 +1,7 @@
-import type { ReplacedCreature } from '../../../gen/meurpg/characters/v1/characters_pb';
+import type {
+  ReplacedCreature,
+  SummonSpellOptions,
+} from '../../../gen/meurpg/characters/v1/characters_pb';
 import { tight } from '../format/text';
 
 /** Convocar Familiar's key: the one summon that makes a named companion the table talks to. */
@@ -69,4 +72,18 @@ export function castNotice(
       ? ` ${dismissed === 1 ? 'Uma criatura foi dispensada' : creaturesText(dismissed) + ' foram dispensadas'} no lugar.`
       : '';
   return tight(`${arrived} ${cost}${left}`);
+}
+
+/** What a cast from the creatures panel costs: the use of a feature, a ritual or a slot. */
+export function summonCostText(spell: SummonSpellOptions): string {
+  const where = 'Só durante uma sessão, fora de combate.';
+  // With no use left the server lists a feature's circles only when a slot may pay.
+  const paying = spell.grantedBy && spell.usesLeft === 0 ? spell.circles[0] : undefined;
+  if (spell.grantedBy && !paying) {
+    return tight(`Gasta um uso, restam ${spell.usesLeft}. ${where}`);
+  }
+  if (spell.canRitual) {
+    return tight(`Ritual de ${spell.castingTimePt}: não gasta espaço de magia. ${where}`);
+  }
+  return tight(`Gasta um espaço de ${paying?.circle ?? spell.level}º nível ou maior. ${where}`);
 }

@@ -177,7 +177,7 @@ export class SummonSheet {
     () => this.granted() !== '' || this.data.spellKey.endsWith('@mesa'),
   );
   protected readonly familiar = computed(() => this.data.spellKey === FIND_FAMILIAR);
-  /** A feature's summon spends a use of the feature's resource: no slot, and the one circle the server lists. */
+  /** A feature's summon spends a use of the feature's resource, at the spell's own circle; with none left, a slot may pay. */
   protected readonly granted = computed(() => this.spell()?.grantedBy ?? '');
 
   protected readonly subtitle = computed(() =>
@@ -210,15 +210,22 @@ export class SummonSheet {
   });
 
   /** The slots this spell can use: from its circle up, only the circles the server lists for it. */
-  protected readonly slotRows = computed<readonly SlotRow[]>(() =>
-    this.granted() ? [] : slotRowsOf(this.spell(), this.options()?.slots ?? []),
-  );
+  protected readonly slotRows = computed<readonly SlotRow[]>(() => {
+    const rows = slotRowsOf(this.spell(), this.options()?.slots ?? []);
+    // A feature's summon offers slots only when its use is gone and one of them is free to pay.
+    const offered = this.spell()?.usesLeft === 0 && rows.some((r) => r.enabled);
+    return this.granted() && !offered ? [] : rows;
+  });
+  /** A feature's summon whose use is gone, paid with a slot. */
+  protected readonly slotPays = computed(() => this.granted() !== '' && this.slotRows().length > 0);
+  /** The cast spends a use of the feature: no slot to choose. */
+  private readonly spendsUse = computed(() => this.granted() !== '' && !this.slotPays());
   protected readonly slot = computed(
     () => this.slotRows().find((r) => slotId(r) === this.slotKey()) ?? null,
   );
-  /** The circle the cast is made at: the slot's, or the spell's own for a ritual. */
+  /** The circle the cast is made at: the slot's, or the spell's own for a ritual or a use. */
   protected readonly circle = computed(() =>
-    this.ritual() || this.granted() ? (this.spell()?.level ?? 0) : (this.slot()?.level ?? 0),
+    this.ritual() || this.spendsUse() ? (this.spell()?.level ?? 0) : (this.slot()?.level ?? 0),
   );
   protected readonly circleOptions = computed<readonly SummonOption[]>(
     () => this.spell()?.circles.find((c) => c.circle === this.circle())?.options ?? [],
@@ -269,7 +276,7 @@ export class SummonSheet {
   /** What is still missing, in one sentence naming everything; empty when the cast is ready. */
   protected readonly missing = computed(() =>
     missingOf({
-      ritual: this.ritual() || this.granted() !== '',
+      ritual: this.ritual() || this.spendsUse(),
       hasSlot: this.slot() !== null,
       familiar: this.familiar(),
       name: this.name(),
@@ -288,8 +295,8 @@ export class SummonSheet {
       (!this.needsFace() || this.face() !== null),
   );
 
-  /** A feature's summon with no use left: the server offers no circle for it, and there is nothing to cast. */
-  private readonly spent = computed(() => this.granted() !== '' && this.spell()?.usesLeft === 0);
+  /** A feature's summon with no use left and no slot to pay it: there is nothing to cast. */
+  private readonly spent = computed(() => this.spendsUse() && this.spell()?.usesLeft === 0);
 
   /** "Conjurar como ritual · 1 hora · sem gastar espaço", or what the slot costs. */
   protected readonly costLine = computed(() =>
@@ -323,7 +330,8 @@ export class SummonSheet {
       if (this.familiar() && spell.replaces[0]) {
         this.name.set(spell.replaces[0].name);
       }
-      const free = this.slotRows().find((r) => r.enabled);
+      // A slot that pays a feature's summon is the player's choice: none is picked for them.
+      const free = spell.grantedBy ? undefined : this.slotRows().find((r) => r.enabled);
       this.slotKey.set(free ? slotId(free) : this.slotKey());
     } catch (err) {
       this.options.set(create(GetSummonOptionsResponseSchema, {}));

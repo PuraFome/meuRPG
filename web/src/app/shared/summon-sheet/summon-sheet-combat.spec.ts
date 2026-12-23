@@ -199,7 +199,10 @@ describe("SummonSheet in a combat: the group's initiative die", () => {
     radio().checked = true;
     radio().dispatchEvent(new Event('change'));
     await settle();
-    el.querySelector<HTMLButtonElement>('button[aria-label="Escolher Lobo"]')!.click();
+    // One creature: the list is a radio group, with no "Escolher" button.
+    const wolf = el.querySelector<HTMLInputElement>('input[type=radio][value="monster:wolf"]')!;
+    wolf.checked = true;
+    wolf.dispatchEvent(new Event('change'));
     await settle();
     const go = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
       flat(b)?.includes('Conjurar Chamado da Matilha'),
