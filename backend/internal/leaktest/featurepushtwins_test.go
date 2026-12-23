@@ -1,6 +1,7 @@
 package leaktest
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -15,9 +16,14 @@ import (
 
 // The push offer of a feature, read by two tables that differ only in what is hidden (#869): each audience reads, field by
 // field, the offers, the windows and the wait, its log, its options, the refusal of an answer, the screen and the events of the
-// streams. Only ids, times and revisions are normalised.
+// streams. Only ids, times, revisions and the two session counters (sessionSeq of an event, lastSeq of the log) are normalised.
 
 const npcPusherName = "Vulto Zorvak4321"
+
+// readCounters are sessionSeq and lastSeq, the session's counters: a write moves them whether or not a player may see it (a
+// hidden move, the save of Toren's sheet that gives him the race), and what they may tell is the matter of their own rows in
+// seq_test.go (TestAHiddenWriteMovesThePlayersNumberAndNothingElse, TestAPlayersSinceSeqAnswerIgnoresWhatTheyCannotSee).
+var readCounters = regexp.MustCompile(`"(sessionSeq|lastSeq)":\s*"?\d+"?`)
 
 // pushTwin is one of the two tables: what is built before the combat, and what happens in it.
 type pushTwin struct {
@@ -94,7 +100,8 @@ func (tw pushTwin) run(t *testing.T) (read map[string]string, rt *rollsTable) {
 		read[name] += strings.Join(lines, "\n")
 	}
 	for name, s := range read {
-		read[name] = normalizeRead(readRevision.ReplaceAllString(s, `"revision":0`))
+		s = readRevision.ReplaceAllString(s, `"revision":0`)
+		read[name] = normalizeRead(readCounters.ReplaceAllString(s, `"$1":"0"`))
 	}
 	return read, rt
 }
@@ -137,7 +144,9 @@ func (rt *rollsTable) hide(t *testing.T, label string) {
 
 func (rt *rollsTable) answerPush(t *testing.T, p *person, offer string, choice playv1.HitRiderChoice) {
 	t.Helper()
-	rt.dice.ScriptFor(t, 20, featureSaveFace)
+	if choice == playv1.HitRiderChoice_HIT_RIDER_CHOICE_PUSH { // a dismissal rolls no save
+		rt.dice.ScriptFor(t, 20, featureSaveFace)
+	}
 	must(p.combat.UseHitRider(t.Context(), rq(&playv1.UseHitRiderRequest{
 		CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), RiderId: offer, Choice: choice, IdempotencyKey: newKey(),
 	})))
@@ -185,7 +194,11 @@ func TestAHiddenCreatureThatStopsAPushReadsAsAWall(t *testing.T) {
 		creature, _ = pushTwin{toren: true, act: push, arrange: func(t *testing.T, rt *rollsTable) { t.Helper(); rt.move(t, "EscondidoB", 6, 5) }}.run(t)
 	})
 	t.Run("a wall", func(t *testing.T) {
-		wall, _ = pushTwin{toren: true, act: push, arrange: func(_ *testing.T, rt *rollsTable) {
+		wall, _ = pushTwin{toren: true, act: push, arrange: func(t *testing.T, rt *rollsTable) {
+			t.Helper()
+			// EscondidoB leaves Pensantus's side, as in the creature's table: a hidden enemy beside a shooter gives
+			// disadvantage with no source named.
+			rt.move(t, "EscondidoB", 20, 2)
 			rt.paint(rt.fogMap, mapsv1.MapLayer_MAP_LAYER_WALL, 1, [][2]int32{{6, 5}})
 		}}.run(t)
 	})

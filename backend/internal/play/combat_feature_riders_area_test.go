@@ -168,7 +168,7 @@ func vampirePush(t *testing.T, effect func() []*rulesv1.TableEffect) (*armed, *p
 	e := a.start(t, p)
 	a.h.roller.queue(1) // the vampire's initiative, after the players'
 	a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) {
-		r.CreatureKey, r.Count, r.Name, r.Hidden = "monster:vampire", 1, "Vampiro", new(false)
+		r.CreatureKey, r.Count, r.Name, r.Hidden = vampireKey, 1, "Vampiro", new(false)
 	})
 	a.begin(t, a.get(t, a.master))
 	a.put(t, "Ragna", 3, 3)
@@ -184,6 +184,7 @@ func TestAPushIntoAnAreaThatAsksTheMasterIsNotUndone(t *testing.T) {
 	a, e := vampirePush(t, func() []*rulesv1.TableEffect {
 		return []*rulesv1.TableEffect{moveEffect(rules.ForcedMovePush, 10, rules.ExtraDamageEachHit)}
 	})
+	a.put(t, "Pensantus", 6, 8)
 	a.greaseAt(t, e, 6, 3)
 	w := newUndoWatch(t, a)
 	a.hitFoe(t, e, "Vampiro")
