@@ -138,8 +138,8 @@ func castableOf(opts *rulesv1.TurnOptions, key, grantedBy string) (castable, err
 }
 
 // castError is the failed_precondition (or invalid_argument) for a reason a
-// spell option is disabled with. The master has the last word on the economy:
-// an action already used does not stop him (ignoreEconomy).
+// spell option is disabled with. Outside a combat the economy does not count
+// (ignoreEconomy); inside one, combatTx.takeEconomy asks it of who casts.
 func castError(r *rulesv1.DisabledReason, ignoreEconomy bool) error {
 	switch r.GetCode() {
 	case rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_ACTION_USED:

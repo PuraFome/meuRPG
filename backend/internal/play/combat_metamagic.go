@@ -100,7 +100,8 @@ func (s *Service) prepareMetamagic(
 	if err != nil {
 		return nil, err
 	}
-	if err := meta.checkQuickened(v, caster, sp); err != nil {
+	take := func(refusal error) error { return c.takeEconomy(v, caster.ID, refusal) }
+	if err := meta.checkQuickened(take, caster, sp); err != nil {
 		return nil, err
 	}
 	if err := s.checkSorceryPoints(ctx, c, m, caster, meta); err != nil {
@@ -138,18 +139,20 @@ func (s *Service) takeMetamagic(
 }
 
 // checkQuickened checks the casting time Quickened Spell turns into a bonus action: it must be free, and
-// a bonus action spell leaves no other spell in the turn but a cantrip of 1 action (SRD 5.1). The master
-// is not held to it.
-func (m *castMeta) checkQuickened(v combatViewer, caster playdb.Combatant, sp link.Spell) error {
-	if !m.quickened || v.master {
+// a bonus action spell leaves no other spell in the turn but a cantrip of 1 action (SRD 5.1). take asks each
+// refusal of who casts (combatTx.takeEconomy).
+func (m *castMeta) checkQuickened(take func(error) error, caster playdb.Combatant, sp link.Spell) error {
+	if !m.quickened {
 		return nil
 	}
 	if caster.BonusActionUsed {
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_BONUS_ACTION_USED, "the bonus action of this turn is used")
+		if err := take(errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_BONUS_ACTION_USED, "the bonus action of this turn is used")); err != nil {
+			return err
+		}
 	}
 	if combat.SpellLimited(combat.TurnState{SpellCast: caster.SpellCast, BonusSpellCast: caster.BonusSpellCast}, rules.EconomyBonusAction, sp.Level) {
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_BONUS_ACTION_SPELL_LIMIT,
-			"a spell cast with a bonus action leaves no other spell this turn but a cantrip of 1 action")
+		return take(errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_BONUS_ACTION_SPELL_LIMIT,
+			"a spell cast with a bonus action leaves no other spell this turn but a cantrip of 1 action"))
 	}
 	return nil
 }

@@ -628,10 +628,14 @@ func TestMR037_ConcentrationEndingDismissesTheCastingsCreatures(t *testing.T) {
 	}
 
 	// Casting another concentration spell ends it too: the master casts Conjurar
-	// Animais again (the master has the last word on the economy), and the first
+	// Animais again (past the warning that the action is used), and the first
 	// casting's wolves go, the new ones come.
 	first := byLabel(t, a.get(t, a.master), "Lobo atroz 1").GetCreatureId()
-	if _, err := a.summonWolves(t, a.master, e, 4); err != nil {
+	again := confirmingCast(func(r *playv1.CastSpellRequest) {
+		r.Roll = &playv1.CastSpellRequest_D20Face{D20Face: 4}
+		r.Summon = &playv1.SummonChoice{Option: 1, CreatureKeys: []string{direWolf, direWolf}}
+	}, []playv1.MasterRule{ruleActionUsed})
+	if _, err := a.cast(t, a.master, e, "Sálvia", conjureAnimals, slotOfLevel(3), nil, again); err != nil {
 		t.Fatalf("CastSpell() again error = %v", err)
 	}
 	list := a.mustCreatures(t, a.bia, a.bri)

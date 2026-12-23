@@ -629,11 +629,11 @@
             "ACTION_USED",
             "BONUS_ACTION_USED",
             "REACTION_USED",
-            "ATTACKS_USED"
+            "ATTACKS_USED",
+            "BONUS_ACTION_SPELL_LIMIT"
           ],
           "unsent": [
             "REACH",
-            "BONUS_ACTION_SPELL_LIMIT",
             "ACTION_RANGE",
             "GRAPPLE_SIZE"
           ]

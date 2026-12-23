@@ -2969,8 +2969,8 @@ func TestBonusActionSpellLeavesNoOtherSpellButACantrip(t *testing.T) {
 	if _, err := a.cast(t, a.bia, e, "Brisa", sacredFlame, nil, a.at(t, "Goblin"), noCastRoll); err != nil {
 		t.Errorf("Sacred Flame (a cantrip of 1 action) after Healing Word error = %v, want it allowed", err)
 	}
-	// The master has the last word on the economy.
-	if _, err := a.cast(t, a.master, e, "Brisa", cureWounds, slotOfLevel(1), a.at(t, "Toren"), noCastRoll); err != nil {
+	// The master goes past the limit once he confirms it.
+	if _, err := a.cast(t, a.master, e, "Brisa", cureWounds, slotOfLevel(1), a.at(t, "Toren"), confirmingCast(noCastRoll, []playv1.MasterRule{ruleBonusSpellLimit})); err != nil {
 		t.Errorf("the master's Cure Wounds after Healing Word error = %v, want it allowed", err)
 	}
 }

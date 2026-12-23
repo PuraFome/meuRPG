@@ -402,7 +402,7 @@ func (f *castFlow) pickSpell(ctx context.Context) error {
 	return nil
 }
 
-// checkEnabled refuses a spell the caster may not cast now. The master has the last word on the economy only.
+// checkEnabled refuses a spell the caster may not cast now. A spent economy warns the master (#1260).
 func (f *castFlow) checkEnabled(ctx context.Context) error {
 	if f.cast.enabled || f.readied != nil { // a readied spell was checked when it was cast, at Ready
 		return nil
@@ -415,7 +415,7 @@ func (f *castFlow) checkEnabled(ctx context.Context) error {
 				"this spell takes too long to cast in a fight: cast it outside the combat")
 		}
 	}
-	return castError(f.cast.reason, f.v.master)
+	return f.c.takeEconomy(f.v, f.caster.ID, castError(f.cast.reason, false))
 }
 
 // pickSlot checks the slot the caster chose and reads the spell as it is at that level, with the damage type

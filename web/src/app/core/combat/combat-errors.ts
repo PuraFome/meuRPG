@@ -146,6 +146,7 @@ export const MASTER_RULE_TEXT: ReadonlyMap<MasterRule, string> = new Map([
   [MasterRule.BONUS_ACTION_USED, 'A ação bônus deste turno já foi usada'],
   [MasterRule.REACTION_USED, 'A reação já foi usada'],
   [MasterRule.ATTACKS_USED, 'Os ataques da ação Atacar já foram feitos'],
+  [MasterRule.BONUS_ACTION_SPELL_LIMIT, 'Depois de uma magia de ação bônus, só um truque de 1 ação'],
 ]);
 
 /** What each refusal of the combat says when the words do not depend on a number: the Portuguese sentence, by reason. */

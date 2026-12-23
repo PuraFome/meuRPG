@@ -16537,8 +16537,8 @@ export enum EncounterBlockedReason {
   /**
    * CastSpell: the caster cast a spell with a bonus action this turn, or this
    * spell is cast with a bonus action and another spell was cast: the turn allows
-   * nothing more than a cantrip with a casting time of 1 action. The master may
-   * cast it anyway (they correct the economy).
+   * nothing more than a cantrip with a casting time of 1 action. The master is
+   * warned instead (MasterRuleWarning) and casts with the rule confirmed.
    *
    * @generated from enum value: ENCOUNTER_BLOCKED_REASON_BONUS_ACTION_SPELL_LIMIT = 66;
    */

@@ -501,7 +501,7 @@ func (s *Service) revivifyCaster(ctx context.Context, c *combatTx, m authz.Membe
 		return caster, nil, err
 	}
 	if !cast.enabled {
-		if err := castError(cast.reason, v.master); err != nil {
+		if err := c.takeEconomy(v, caster.ID, castError(cast.reason, false)); err != nil {
 			return caster, nil, err
 		}
 	}

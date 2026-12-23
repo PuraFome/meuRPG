@@ -844,8 +844,8 @@ const (
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ALREADY_USED_THIS_TURN EncounterBlockedReason = 65
 	// CastSpell: the caster cast a spell with a bonus action this turn, or this
 	// spell is cast with a bonus action and another spell was cast: the turn allows
-	// nothing more than a cantrip with a casting time of 1 action. The master may
-	// cast it anyway (they correct the economy).
+	// nothing more than a cantrip with a casting time of 1 action. The master is
+	// warned instead (MasterRuleWarning) and casts with the rule confirmed.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_BONUS_ACTION_SPELL_LIMIT EncounterBlockedReason = 66
 	// TakeAction (Flurry of Blows): it comes right after the Attack action, taken
 	// with a weapon or an unarmed strike, and that action has not been taken yet
