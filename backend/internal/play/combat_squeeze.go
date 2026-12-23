@@ -58,14 +58,30 @@ func (s *Service) standingNow(ctx context.Context, c *combatTx, cs []playdb.Comb
 	}) {
 		return cs, nil
 	}
+	t, err := s.spaceGround(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	return standing(cs, t), nil
+}
+
+func (s *Service) spaceGround(ctx context.Context, c *combatTx) (grid.Terrain, error) {
 	if c.spaceTerrain == nil {
 		t, err := s.terrainOf(ctx, c.tx, c.session.CampaignID, c.enc)
 		if err != nil {
-			return nil, err
+			return grid.Terrain{}, err
 		}
 		c.spaceTerrain = &t
 	}
-	return standing(cs, *c.spaceTerrain), nil
+	return *c.spaceTerrain, nil
+}
+
+// groundFor is spaceGround when one of cs takes more than a square, else the zero Terrain, which holds them all.
+func (s *Service) groundFor(ctx context.Context, c *combatTx, cs ...playdb.Combatant) (grid.Terrain, error) {
+	if !slices.ContainsFunc(cs, func(x playdb.Combatant) bool { return sizeToGrid[sizeKey(x.Size)].Side() > 1 }) {
+		return grid.Terrain{}, nil
+	}
+	return s.spaceGround(ctx, c)
 }
 
 // standing is a copy of cs with each SpaceOff worked out on t; a rider carries its mount's.
@@ -99,4 +115,11 @@ func squeezeFor(out *playv1.Combatant, c playdb.Combatant, cs []playdb.Combatant
 	for _, sq := range spaceOf(cs, c).Squares() {
 		out.SqueezedSquares = append(out.SqueezedSquares, &playv1.SunlightSquare{Col: conv.Int32(sq.Col), Row: conv.Int32(sq.Row)})
 	}
+}
+
+func (c *combatTx) readGround() grid.Terrain {
+	if c.spaceTerrain == nil {
+		return grid.Terrain{}
+	}
+	return *c.spaceTerrain
 }

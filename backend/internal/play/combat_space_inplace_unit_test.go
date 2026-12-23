@@ -23,6 +23,7 @@ func TestSpaceUnitTheMasterLiftsAnOgreInPlace(t *testing.T) {
 	g := grid.Grid{Columns: 8, Rows: 6}
 	terrain := grid.Terrain{Grid: g, Walls: grid.NewLayer(g)}
 	terrain.Walls.Set(2, 2, true)
+	terrain.Walls.Set(3, 1, true) // with it, one square east there is no room
 	a := &moveAttempt{cs: []playdb.Combatant{ogre}, target: ogre, terrain: terrain, col: 1, row: 1}
 	if err := a.mustHaveRoom(); err != nil {
 		t.Errorf("in place: %v", err)

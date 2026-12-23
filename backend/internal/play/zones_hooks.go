@@ -45,9 +45,13 @@ func (s *Service) zonesAfterSteps(ctx context.Context, c *combatTx, steps ...zon
 	if err != nil {
 		return err
 	}
+	ground, err := s.groundFor(ctx, c, cs...)
+	if err != nil {
+		return err
+	}
 	for _, st := range withRiders(cs, steps) {
 		who, _ := combatantByID(cs, st.Who) // one that is gone reads as one square
-		st.Space = spreadOf(cs, who, true)
+		st.Space, st.Ground = spreadOf(cs, who, true), ground
 		if err := s.followCaster(ctx, c, zs, st.Who, mark, c.enc.Round, followMoved); err != nil {
 			return err
 		}

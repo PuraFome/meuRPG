@@ -20,7 +20,7 @@ func TestSpaceMovesATeleportNeedsTheWholeSpace(t *testing.T) {
 		col, row int
 		master   playv1.EncounterBlockedReason
 	}{
-		{"a wall on a far square", 3, 0, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WALL_ON_SQUARE},
+		{"walls at two corners of the far square", 3, 0, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WALL_ON_SQUARE},
 		{"a creature on a far square", 5, 3, reasonOccupied},
 		{"past the edge", 9, 0, blockedUnavailable},
 	} {
@@ -60,7 +60,8 @@ func TestSpaceMovesAShoveGoesAlongTheGapWithTheWholeSpace(t *testing.T) {
 		reallyIsBlocked bool
 	}{
 		{"level with a big shover's far row", spaceFighter("a", "large", 1, 1), spaceFighter("b", "medium", 3, 2), nil, spaceFighter("o", "small", 9, 9), false, grid.Square{Col: 4, Row: 2}, none, false},
-		{"a wall on a far square", spaceFighter("a", "large", 1, 1), spaceFighter("b", "large", 3, 1), []grid.Square{{Col: 5, Row: 2}}, spaceFighter("o", "small", 9, 9), false, grid.Square{Col: 4, Row: 1}, wall, true},
+		{"a wall on a far square", spaceFighter("a", "large", 1, 1), spaceFighter("b", "large", 3, 1), []grid.Square{{Col: 4, Row: 2}, {Col: 5, Row: 1}}, spaceFighter("o", "small", 9, 9), false, grid.Square{Col: 4, Row: 1}, wall, true},
+		{"half a wall, squeezed into", spaceFighter("a", "large", 1, 1), spaceFighter("b", "large", 3, 1), []grid.Square{{Col: 5, Row: 2}}, spaceFighter("o", "small", 9, 9), false, grid.Square{Col: 4, Row: 1}, none, false},
 		{"a creature on a far square", spaceFighter("a", "large", 1, 1), spaceFighter("b", "large", 3, 1), nil, spaceFighter("o", "small", 5, 2), false, grid.Square{Col: 4, Row: 1}, creature, true},
 		{"an unseen creature on a far square", spaceFighter("a", "large", 1, 1), spaceFighter("b", "large", 3, 1), nil, spaceFighter("o", "small", 5, 2), true, grid.Square{Col: 4, Row: 1}, none, true},
 	} {

@@ -86,7 +86,7 @@ func (s *Service) reactorMeleeAttacks(ctx context.Context, campaignID string, re
 // viewer sees (RN-10): a hidden one is never named. Nothing off the mover's turn
 // (a placement offers nothing) and nothing after Disengage. Only the master's warning
 // asks who senses the mover: a player's tells nothing of senses, hides or invisibility.
-func (s *Service) markProvokes(ctx context.Context, m authz.Membership, enc playdb.Encounter, cs []playdb.Combatant, who playdb.Combatant, v combatViewer, f *fogSight, out *playv1.GetMoveOptionsResponse) error {
+func (s *Service) markProvokes(ctx context.Context, m authz.Membership, enc playdb.Encounter, cs []playdb.Combatant, who playdb.Combatant, v combatViewer, f *fogSight, ground grid.Terrain, out *playv1.GetMoveOptionsResponse) error {
 	if !actsNow(enc, who) || len(out.Reachable) == 0 {
 		return nil
 	}
@@ -102,7 +102,7 @@ func (s *Service) markProvokes(ctx context.Context, m authz.Membership, enc play
 		reactors = slices.DeleteFunc(reactors, func(r candidate) bool { return !e.seesMover(r.who, who, cs, r.sheet.Senses) })
 	}
 	for _, r := range out.Reachable {
-		for _, p := range provokedBy(grid.Terrain{}, reactors, spaceOf(cs, who), grid.Square{Col: int(r.Col), Row: int(r.Row)}) {
+		for _, p := range provokedBy(ground, reactors, spaceOf(cs, who), grid.Square{Col: int(r.Col), Row: int(r.Row)}) {
 			r.ProvokesReactorIds = append(r.ProvokesReactorIds, p.reactor.ID)
 		}
 	}

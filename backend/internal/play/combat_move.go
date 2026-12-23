@@ -1138,16 +1138,17 @@ func (s *Service) GetMoveOptions(
 	if err != nil {
 		return nil, err
 	}
-	out, halved, err := s.moveOptionsOn(ctx, m, d, v, sight, moverOption{who: asked, readied: readied}, jump)
+	o := &moverOption{who: asked, readied: readied}
+	out, halved, err := s.moveOptionsOn(ctx, m, d, v, sight, o, jump)
 	if err != nil {
 		return nil, err
 	}
-	sayWays(out, v, who, moverOption{who: asked, readied: readied}, halved)
-	if err := s.markProvokes(ctx, m, d.enc, d.cs, asked, v, sight, out); err != nil {
+	sayWays(out, v, who, *o, halved)
+	if err := s.markProvokes(ctx, m, d.enc, d.cs, asked, v, sight, o.ground, out); err != nil {
 		return nil, s.dbError(ctx, "work out the opportunity attacks", err)
 	}
 	if !v.master {
-		s.markKnownTraps(ctx, m.CampaignID, d.enc, asked, spaceOf(d.cs, asked), out, jump == playv1.JumpKind_JUMP_KIND_LONG) // the warning before stepping into a trap the character knows
+		s.markKnownTraps(ctx, m.CampaignID, d.enc, asked, o.ground, spaceOf(d.cs, asked), out, jump == playv1.JumpKind_JUMP_KIND_LONG) // the warning before stepping into a trap the character knows
 	}
 	return connect.NewResponse(out), nil
 }
@@ -1240,6 +1241,7 @@ func (s *Service) playerMovesNow(ctx context.Context, m authz.Membership, d *enc
 type moverOption struct {
 	who     playdb.Combatant
 	readied *playdb.ReadiedAction
+	ground  grid.Terrain // what the options are planned on (planOn), set by moveOptionsOn
 }
 
 // speeds are the speeds the move walks at: a readied move's own budget (readiedSpeedsOf) while its window is open,
@@ -1253,7 +1255,7 @@ func (o moverOption) speeds() grid.Speeds {
 
 // moveOptionsOn works out the squares the combatant on the map can go to, or land on with
 // a long jump.
-func (s *Service) moveOptionsOn(ctx context.Context, m authz.Membership, d *encounterData, v combatViewer, sight *fogSight, o moverOption, jump playv1.JumpKind) (*playv1.GetMoveOptionsResponse, bool, error) {
+func (s *Service) moveOptionsOn(ctx context.Context, m authz.Membership, d *encounterData, v combatViewer, sight *fogSight, o *moverOption, jump playv1.JumpKind) (*playv1.GetMoveOptionsResponse, bool, error) {
 	who := o.who
 	if !placed(who) {
 		return nil, false, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the combatant is not on the map yet")
@@ -1273,13 +1275,14 @@ func (s *Service) moveOptionsOn(ctx context.Context, m authz.Membership, d *enco
 	if err != nil {
 		return nil, false, s.dbError(ctx, "read the sheet", err)
 	}
+	o.ground = planOn(v, terrain, known)
 	switch jump {
 	case playv1.JumpKind_JUMP_KIND_UNSPECIFIED:
 	case playv1.JumpKind_JUMP_KIND_LONG:
 		if o.readied != nil && !actsNow(d.enc, who) { // a readied move is a walk: MoveCombatant takes no jump in its window
 			return nil, false, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_YOUR_TURN, "a readied move does not jump")
 		}
-		out, halves, err := s.jumpOptionsWithDrag(ctx, planOn(v, terrain, known), d.cs, who, mover, v)
+		out, halves, err := s.jumpOptionsWithDrag(ctx, o.ground, d.cs, who, mover, v)
 		if err != nil {
 			return nil, false, s.dbError(ctx, "work out the drag", err)
 		}
@@ -1287,7 +1290,7 @@ func (s *Service) moveOptionsOn(ctx context.Context, m authz.Membership, d *enco
 	default:
 		return nil, false, connect.NewError(connect.CodeInvalidArgument, errors.New("jump must be unset or LONG: a high jump moves nobody"))
 	}
-	out, halves, err := s.moveOptionsWithDrag(ctx, planOn(v, terrain, known), d.cs, o, mover, v)
+	out, halves, err := s.moveOptionsWithDrag(ctx, o.ground, d.cs, *o, mover, v)
 	if err != nil {
 		return nil, false, s.dbError(ctx, "work out the drag", err)
 	}

@@ -4,7 +4,8 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strings"
+
+	"github.com/PuraFome/meuRPG/backend/internal/play/maneuver"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -21,29 +22,10 @@ import (
 // written. The dice an effect adds and this one are listed in that order, which is the order of the physical
 // faces the player types in extra_die_faces.
 
-// maneuverFits says the maneuver goes on a roll of the kind: a check of the skill and the ability (its targets,
-// when it lists any), a save of the ability (its ability, when it names one), the initiative or a weapon attack.
-func maneuverFits(m link.Maneuver, applies, skillKey, ability string) bool {
-	if m.Applies != applies {
-		return false
-	}
-	switch applies {
-	case rules.ManeuverCheck:
-		return len(m.Targets) == 0 || slices.ContainsFunc(m.Targets, func(t string) bool {
-			return t == "check."+ability || (strings.HasPrefix(skillKey, "skill:") && t == "skill."+strings.TrimPrefix(skillKey, "skill:"))
-		})
-	case rules.ManeuverSave:
-		return m.Ability == "" || m.Ability == ability
-	case rules.ManeuverAttack:
-		return true // any weapon attack; the attack roll refuses a spell attack and an NPC attacker (checkManeuver)
-	}
-	return true
-}
-
 // maneuverForRoll finds the maneuver the player named and checks it goes on this roll.
 func maneuverForRoll(sheet link.Sheet, key, applies, skillKey, ability string) (link.Maneuver, error) {
 	i := slices.IndexFunc(sheet.Traits.Maneuvers, func(m link.Maneuver) bool { return m.Key == key })
-	if i < 0 || !maneuverFits(sheet.Traits.Maneuvers[i], applies, skillKey, ability) {
+	if i < 0 || !maneuver.Fits(sheet.Traits.Maneuvers[i], applies, skillKey, ability) {
 		return link.Maneuver{}, connect.NewError(connect.CodeInvalidArgument, errors.New("maneuver_key is not a die of the character that goes on this roll"))
 	}
 	return sheet.Traits.Maneuvers[i], nil

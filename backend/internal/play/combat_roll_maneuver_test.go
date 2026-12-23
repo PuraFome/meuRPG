@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/maneuver"
+
 	"connectrpc.com/connect"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
@@ -43,7 +45,7 @@ func TestAManeuverGoesOnTheRollsItsKindAndTargetsNameAndOnlyThose(t *testing.T) 
 		{"the initiative", link.Maneuver{Applies: rules.ManeuverInitiative}, rules.ManeuverInitiative, "", "", true},
 		{"a damage maneuver on a check", link.Maneuver{Applies: rules.ManeuverDamage}, rules.ManeuverCheck, "skill:perception", "wis", false},
 	} {
-		if got := maneuverFits(tc.m, tc.applies, tc.skill, tc.ab); got != tc.want {
+		if got := maneuver.Fits(tc.m, tc.applies, tc.skill, tc.ab); got != tc.want {
 			t.Errorf("%s: fits = %v, want %v", tc.name, got, tc.want)
 		}
 	}

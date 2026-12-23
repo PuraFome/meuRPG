@@ -2,7 +2,6 @@ package space
 
 import (
 	"slices"
-
 	"testing"
 
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -21,7 +20,7 @@ func body(col, row, side int, size grid.Size) Body {
 	return Body{Space: grid.Space{At: grid.Square{Col: col, Row: row}, Side: side}, Size: size}
 }
 
-// The master is kept out by the edge, a wall on any square and a creature it may not share with; not by a column or a
+// The master is kept out by the edge, a creature it may not share with; not by a column or a
 // shut door, and a creature of one square not by another of one square.
 func TestSpaceRoomTheMastersRefusals(t *testing.T) {
 	t.Parallel()
@@ -38,7 +37,7 @@ func TestSpaceRoomTheMastersRefusals(t *testing.T) {
 	}{
 		{"the last column, over a wall too", 9, 0, 2, large, OffMap},
 		{"the last row", 0, 7, 2, large, OffMap},
-		{"a wall on a far square, a creature on an earlier one", 0, 0, 2, large, Wall},
+		{"a creature on a square beside a wall it squeezes by", 0, 0, 2, large, Taken},
 		{"a column and a shut door", 4, 0, 2, large, Fits},
 		{"a creature on a far square", 6, 3, 2, large, Taken},
 		{"one square onto one square", 7, 4, 1, medium, Fits},
@@ -93,7 +92,7 @@ func TestSpaceRoomTheMasterSqueezesABigCreature(t *testing.T) {
 	}{
 		"half a wall":          {t: half, want: Fits},
 		"two corners":          {t: terrainWith(grid.Square{Col: 3, Row: 2}, grid.Square{Col: 2, Row: 3}), want: Wall},
-		"one square free":      {t: terrainWith(grid.Square{Col: 3, Row: 2}, grid.Square{Col: 3, Row: 3}, grid.Square{Col: 2, Row: 3}), want: Wall},
+		"one square free":      {t: terrainWith(grid.Square{Col: 3, Row: 2}, grid.Square{Col: 3, Row: 3}, grid.Square{Col: 2, Row: 3}), want: Fits},
 		"a creature":           {t: half, bodies: []Body{body(2, 3, 1, grid.SizeMedium)}, want: Taken},
 		"a creature on a wall": {t: half, bodies: []Body{body(3, 3, 1, grid.SizeMedium)}, want: Fits},
 	} {

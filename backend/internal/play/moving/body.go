@@ -71,9 +71,10 @@ func (b Body) CrawlFactor() int {
 
 // Mover says how the creature moves on the grid: one in the air is a flier (difficult terrain, water and
 // climbing cost it nothing); one with a swimming or a climbing speed swims or climbs for free (SRD 5.1: otherwise each foot costs
-// 1 extra); a prone one on foot crawls (1 extra foot per foot).
+// 1 extra); a prone one on foot crawls (1 extra foot per foot). Any creature squeezes; only one bigger than a square
+// (grid.Mover.Side) ever does.
 func (b Body) Mover() grid.Mover {
-	return grid.Mover{Flier: b.InTheAir(), Swims: b.SwimFt > 0, Climbs: b.ClimbFt > 0, Crawls: b.Crawls(), Size: b.Size}
+	return grid.Mover{Flier: b.InTheAir(), Swims: b.SwimFt > 0, Climbs: b.ClimbFt > 0, Crawls: b.Crawls(), Size: b.Size, Squeezes: true}
 }
 
 // floorFt is the floor's speed, in feet: the one of the way the creature moves now, else the other, else BestFt.

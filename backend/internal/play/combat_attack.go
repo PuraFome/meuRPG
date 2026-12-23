@@ -19,6 +19,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
+	"github.com/PuraFome/meuRPG/backend/internal/play/space"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
@@ -575,6 +576,9 @@ func (f *attackFlow) readCover(ctx context.Context) error {
 	known, err := f.c.sight.knownTerrain(ctx, f.c.tx, f.v)
 	if err != nil {
 		return err
+	}
+	if f.coverTarget.EncounterID == "" { // on the square it left, it holds what the terrain there leaves it
+		f.coverTarget.SpaceOff = space.Stored(terrain, sizeToGrid[sizeKey(f.coverTarget.Size)], squareOfCombatant(f.coverTarget), false)
 	}
 	// The real cover sets the armor class; the player is told, and refused, only by what they know of the
 	// map and see of the creatures (RN-10, MR-036).

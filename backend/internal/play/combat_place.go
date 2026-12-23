@@ -51,7 +51,7 @@ func bodiesAround(cs []playdb.Combatant, who playdb.Combatant, gone ...playdb.Co
 	for _, o := range cs {
 		leaves := slices.ContainsFunc(gone, func(g playdb.Combatant) bool { return o.ID == g.ID || samePair(o, g) })
 		if o.ID != who.ID && !samePair(o, who) && !leaves && !o.Defeated && placed(o) {
-			out = append(out, space.Body{Space: spaceOf(cs, o), Size: sizeToGrid[sizeKey(o.Size)], Hostile: o.Side != who.Side})
+			out = append(out, space.Body{ID: o.ID, Space: spaceOf(cs, o), Size: sizeToGrid[sizeKey(o.Size)], Hostile: o.Side != who.Side})
 		}
 	}
 	return out
@@ -65,13 +65,18 @@ func (a *moveAttempt) mustHaveRoom() error {
 	}
 	s := spreadOf(a.cs, a.target, true).MoveTo(grid.Square{Col: int(a.col), Row: int(a.row)})
 	side := func(b *playv1.EncounterBlocked) { b.SpaceSquares = spaceSquares(a.target.Size) }
-	switch space.ForMaster(a.terrain, s, a.roomBodies(), moverOf(a.target)) {
+	bodies := a.roomBodies()
+	switch space.ForMaster(a.terrain, s, bodies, moverOf(a.target)) {
 	case space.OffMap:
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SPACE_OFF_MAP, "the creature would pass the edge of the map", side)
 	case space.Wall:
 		return errWall(side) // nobody stands in a wall, and a creature in one is seen by no player
 	case space.Taken:
-		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SQUARE_OCCUPIED, "another combatant is on that square", side)
+		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SQUARE_OCCUPIED, "another combatant is on that square", side, func(b *playv1.EncounterBlocked) {
+			if s.Side > 1 { // the master alone comes here
+				b.CombatantIds = space.Standing(s, bodies)
+			}
+		})
 	}
 	return nil
 }

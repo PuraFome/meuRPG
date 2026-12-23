@@ -25,9 +25,12 @@ type Step struct {
 	Ground grid.Terrain
 }
 
+// at is the space the creature holds with its stored square on sq.
+func (st Step) at(sq grid.Square) grid.Space { return st.Ground.Held(st.Space.MoveTo(sq)) }
+
 // landsIn says whether the creature came down with a square of its space in has.
 func (st Step) landsIn(has func(grid.Square) bool) bool {
-	return st.Lands != nil && st.Space.MoveTo(*st.Lands).Any(has)
+	return st.Lands != nil && st.at(*st.Lands).Any(has)
 }
 
 // PathOf are the squares a creature goes through: the straight line for a walk, only the end for
@@ -52,10 +55,14 @@ func (st Step) SquaresIn(has func(grid.Square) bool) int {
 		n++
 	}
 	switch {
-	case st.Ride && len(st.Path) > 0 && st.Space.MoveTo(st.Path[len(st.Path)-1]).Any(has):
+	case st.Ride && len(st.Path) > 0 && st.at(st.Path[len(st.Path)-1]).Any(has):
 		n++
-	case st.Travels:
-		n += st.Space.Crossed(st.From, st.Path, has)
+	case st.Travels && st.From != nil && len(st.Path) > 0:
+		for _, sq := range grid.LineSquares(*st.From, st.Path[len(st.Path)-1]) {
+			if st.at(sq).Any(has) {
+				n++
+			}
+		}
 	}
 	return n
 }
@@ -67,8 +74,16 @@ func (st Step) Enters(has func(grid.Square) bool) bool {
 		return true
 	}
 	was := st.Was
-	if was == nil {
-		was = st.Space.Before(st.From)
+	if was == nil && st.From != nil {
+		start := st.at(*st.From)
+		was = &start
 	}
-	return st.Space.EntersAfter(was, st.Path, has)
+	for _, sq := range st.Path {
+		next := st.at(sq)
+		if next.Any(has) && (was == nil || !was.Any(has)) {
+			return true
+		}
+		was = &next
+	}
+	return false
 }

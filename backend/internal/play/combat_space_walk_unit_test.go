@@ -128,7 +128,7 @@ func TestSpaceUnitATrapIsEnteredByAnySquareOfALanding(t *testing.T) {
 	}
 }
 
-// The master's walk cut short before a locked door ends where the whole space is free.
+// The master's walk cut short before a locked door ends where it has room, squeezed or not.
 func TestSpaceUnitTheMastersCutShortWalkKeepsItsSpaceFree(t *testing.T) {
 	t.Parallel()
 	ogre := walker("ogre", "enemy", "large", 0, 0)
@@ -140,8 +140,8 @@ func TestSpaceUnitTheMastersCutShortWalkKeepsItsSpaceFree(t *testing.T) {
 	if err := a.planMasterWalk(); err != nil {
 		t.Fatalf("planMasterWalk: %v", err)
 	}
-	if a.to != walkSq(2, 0) || !a.made.StoppedEarly || !a.made.LockedDoor {
-		t.Errorf("the walk ends on %v, stopped %v, locked %v; want (2, 0), stopped before the lock", a.to, a.made.StoppedEarly, a.made.LockedDoor)
+	if a.to != walkSq(3, 0) || !a.made.StoppedEarly || !a.made.LockedDoor {
+		t.Errorf("the walk ends on %v, stopped %v, locked %v; want (3, 0), squeezed, stopped before the lock", a.to, a.made.StoppedEarly, a.made.LockedDoor)
 	}
 }
 
@@ -183,7 +183,7 @@ func TestSpaceUnitTheMastersCutShortWalkOfOneSquareStaysOutOfABigOne(t *testing.
 
 func TestSpaceUnitTheMastersWalkThatGoesNowhereIsRefused(t *testing.T) {
 	t.Parallel()
-	_, err := masterWalk(walker("ogre", "enemy", "large", 0, 0), nil, walkSq(3, 0), walkSq(2, 1), walkSq(6, 0))
+	_, err := masterWalk(walker("ogre", "enemy", "large", 0, 0), nil, walkSq(2, 0), walkSq(2, 1), walkSq(6, 0))
 	if err == nil {
 		t.Error("a walk that ends where it started before a locked door was not refused")
 	}

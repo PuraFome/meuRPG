@@ -3,6 +3,8 @@ package play
 import (
 	"slices"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
+
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
@@ -57,7 +59,7 @@ func (wv *windowView) effectSavePrompt(w playdb.ReactionWindow, reactor *playdb.
 		return wv.s.dbError(wv.ctx, "read the rules content", err)
 	}
 	def, _ := wv.s.effectDef(content, key)
-	p.TextPt = effectSaveText(def, t.Phase, wv.names, st)
+	p.TextPt = effecttext.SaveText(def, t.Phase, wv.names, conv.OrZero(st.EndSaveAbility), conv.OrZero(st.StartSaveAbility))
 	if reactor != nil {
 		if err := wv.reactorSave(p, w.ID, *reactor, ability, against.EffectSave(key, def), t.OnDamage); err != nil {
 			return err
@@ -99,22 +101,6 @@ func (wv *windowView) reactorSave(p *playv1.EffectSavePrompt, windowID string, r
 	}
 	p.ExtraDice = wv.v.extraDice(effectDiceFor(states, reactor.ID, rules.RollAppliesSave), wv.names)
 	return nil
-}
-
-// effectSaveText is what the sheet says of the saving throw an effect asks: no number, only the
-// ability and what a pass or a failure does.
-func effectSaveText(def *rules.EffectDef, phase string, names func(string) string, st playdb.CombatantState) string {
-	ability := names(conv.OrZero(st.EndSaveAbility))
-	if phase == combat.PhaseStart {
-		ability = names(conv.OrZero(st.StartSaveAbility))
-	}
-	switch {
-	case phase == combat.PhaseStart && def != nil && def.StartSave != nil && def.StartSave.OnFail != "":
-		return "Você começa o turno dentro do efeito. Teste de resistência de " + ability + ". Se falhar, o efeito prende você: " + names(def.StartSave.OnFail) + "."
-	case def != nil && def.EndSave != nil && def.EndSave.OnPass == "end":
-		return "Teste de resistência de " + ability + ". Se passar, o efeito acaba sobre você. Se falhar, ele continua."
-	}
-	return "Teste de resistência de " + ability + "."
 }
 
 // effectSaveWait adds a window of kind EFFECT_SAVE to the line the caller reads: "Esperando o

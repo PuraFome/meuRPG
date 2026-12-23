@@ -4,6 +4,8 @@ import (
 	"context"
 	"slices"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/maneuver"
+
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -333,7 +335,7 @@ func (s *Service) listManeuverDice(ctx context.Context, who playdb.Combatant, re
 		return nil, s.dbError(ctx, "read the character's maneuver dice", err)
 	}
 	dice := slices.DeleteFunc(slices.Clone(sheet.Traits.Maneuvers), func(m link.Maneuver) bool {
-		return !maneuverFits(m, rules.ManeuverAttack, "", "")
+		return !maneuver.Fits(m, rules.ManeuverAttack, "", "")
 	})
 	if len(dice) == 0 {
 		return nil, nil

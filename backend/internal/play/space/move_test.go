@@ -22,7 +22,7 @@ func TestSpaceMoveForgivesWhatTheMoverStandsOn(t *testing.T) {
 	}
 }
 
-// A walk of the master's that is cut short ends on the last square where the whole space is free, opening only the doors
+// A walk of the master's that is cut short ends on the last square where it has room, squeezed or not, opening only the doors
 // the way there takes.
 func TestSpaceRoomACutShortWalkEndsWhereTheSpaceIsFree(t *testing.T) {
 	t.Parallel()
@@ -30,11 +30,15 @@ func TestSpaceRoomACutShortWalkEndsWhereTheSpaceIsFree(t *testing.T) {
 	entered := []grid.Square{{Col: 1, Row: 0}, {Col: 2, Row: 0}, {Col: 3, Row: 0}}
 	st := grid.Stopped{Entered: entered, Opens: []grid.Square{{Col: 2, Row: 1}, {Col: 4, Row: 1}}}
 	m := grid.Mover{Size: grid.SizeLarge}
-	to, opens := CutShort(terrainWith(grid.Square{Col: 4, Row: 0}), from, st, nil, m)
+	to, opens := CutShort(terrainWith(grid.Square{Col: 3, Row: 1}, grid.Square{Col: 4, Row: 0}), from, st, nil, m)
 	if to != (grid.Square{Col: 2, Row: 0}) || !slices.Equal(opens, []grid.Square{{Col: 2, Row: 1}}) {
 		t.Errorf("CutShort = %v, %v; want (2, 0) and the door on (2, 1)", to, opens)
 	}
-	to, opens = CutShort(terrainWith(grid.Square{Col: 2, Row: 0}, grid.Square{Col: 3, Row: 0}), from, st, nil, m)
+	var shut []grid.Square
+	for col := 1; col <= 4; col++ {
+		shut = append(shut, grid.Square{Col: col, Row: 0}, grid.Square{Col: col, Row: 1})
+	}
+	to, opens = CutShort(terrainWith(shut...), from, st, nil, m)
 	if to != from.At || len(opens) != 0 {
 		t.Errorf("CutShort with no room = %v, %v; want the start and no door", to, opens)
 	}

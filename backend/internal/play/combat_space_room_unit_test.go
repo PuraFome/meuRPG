@@ -48,7 +48,7 @@ func TestSpaceRoomTheMastersRefusalSaysTheSideOfABigCreature(t *testing.T) {
 	t.Parallel()
 	ogre := spaceFighter("ogre", "large", 1, 1)
 	goblin := spaceFighter("goblin", "small", 6, 4)
-	a := &moveAttempt{cs: []playdb.Combatant{ogre, goblin}, terrain: floorOf(10, 8, grid.Square{Col: 4, Row: 1})}
+	a := &moveAttempt{cs: []playdb.Combatant{ogre, goblin}, terrain: floorOf(10, 8, grid.Square{Col: 4, Row: 1}, grid.Square{Col: 8, Row: 0}, grid.Square{Col: 9, Row: 1})}
 	for _, tc := range []struct {
 		name     string
 		who      playdb.Combatant
@@ -57,7 +57,7 @@ func TestSpaceRoomTheMastersRefusalSaysTheSideOfABigCreature(t *testing.T) {
 		side     int32
 	}{
 		{"past the edge", ogre, 9, 0, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SPACE_OFF_MAP, 2},
-		{"a wall", ogre, 3, 0, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WALL_ON_SQUARE, 2},
+		{"two walls at a corner", ogre, 8, 0, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WALL_ON_SQUARE, 2},
 		{"a creature", ogre, 5, 3, reasonOccupied, 2},
 		{"a wall under one square", goblin, 4, 1, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WALL_ON_SQUARE, 0},
 		{"one square onto a big creature", goblin, 2, 2, reasonOccupied, 0},

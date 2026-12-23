@@ -62,7 +62,7 @@ type provoker struct {
 func provokedBy(ground grid.Terrain, cands []candidate, mover grid.Space, to grid.Square) []provoker {
 	var out []provoker
 	for _, r := range cands {
-		if re := grid.SpaceLeavesReach(mover.At, to, mover.Side, grid.Space{At: squareOfCombatant(r.who), Side: r.side}, r.reachFt); re.Leaves {
+		if re := ground.SpaceLeavesReach(mover.At, to, mover.Side, ground.Held(grid.Space{At: squareOfCombatant(r.who), Side: r.side}), r.reachFt); re.Leaves {
 			out = append(out, provoker{reactor: r.who, left: re.LastInReach, sheet: r.sheet})
 		}
 	}
@@ -79,7 +79,11 @@ func (s *Service) offerOpportunities(ctx context.Context, c *combatTx, cs []play
 	if err != nil {
 		return "", nil, err
 	}
-	provokers := provokedBy(grid.Terrain{}, reactors, spaceOf(cs, mover).MoveTo(from), to) // the reach first: the sight is asked of the reactors a move leaves
+	ground, err := s.groundFor(ctx, c, cs...)
+	if err != nil {
+		return "", nil, err
+	}
+	provokers := provokedBy(ground, reactors, spaceOf(cs, mover).MoveTo(from), to) // the reach first: the sight is asked of the reactors a move leaves
 	if len(provokers) > 0 {
 		e, err := s.eyesOf(ctx, c)
 		if err != nil {

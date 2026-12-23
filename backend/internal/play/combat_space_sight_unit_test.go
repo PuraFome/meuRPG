@@ -121,8 +121,8 @@ func TestSpaceSightALineIsOfWhoSeesAFarSquare(t *testing.T) {
 		got  []string
 		want []string
 	}{
-		{"a line naming it", c.seenByAll(npcSquaresOf(eventAttackRolled, actionEvent{Actor: "ogre"}, cs)), []string{"far"}},
-		{"its move", c.seenByAll(npcSquaresOf(eventCombatantMoved, moved, cs)), []string{"far", "left"}},
+		{"a line naming it", c.seenByAll(npcSquaresOf(grid.Terrain{}, eventAttackRolled, actionEvent{Actor: "ogre"}, cs)), []string{"far"}},
+		{"its move", c.seenByAll(npcSquaresOf(grid.Terrain{}, eventCombatantMoved, moved, cs)), []string{"far", "left"}},
 		{"a hit on it", c.markSeen(&actionEvent{}, &fogSeen{}, cs, ogre, nil), []string{"far"}},
 	} {
 		if !slices.Equal(tc.got, tc.want) {
@@ -135,7 +135,7 @@ func TestSpaceSightALineIsOfWhoSeesAFarSquare(t *testing.T) {
 	if got := c.sight.unseenFor("none", cs); !got["ogre"] {
 		t.Error("a player who sees no square lists the ogre")
 	}
-	m := doorMoverOf(actionEvent{Actor: "ogre", From: moved.From}, cs)
+	m := doorMoverOf(grid.Terrain{}, actionEvent{Actor: "ogre", From: moved.From}, cs)
 	if !c.sight.seesAny("far", m.squares) || !c.sight.seesAny("left", m.squares) || c.sight.seesAny("none", m.squares) {
 		t.Errorf("the door's mover stands on %v", m.squares)
 	}

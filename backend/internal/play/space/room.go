@@ -67,7 +67,9 @@ const (
 )
 
 // ForMaster says whether the master may put the mover with the space there: only the edge of the map, walls and
-// creatures keep him out (columns, squares that do not let through and shut doors do not). Between two creatures of one
+// creatures keep him out (columns, squares that do not let through and shut doors do not). A bigger creature squeezes:
+// walls refuse it only with no block one square smaller free of them, a creature only on a square that is no wall.
+// Between two creatures of one
 // square it is not for this to refuse.
 func ForMaster(t grid.Terrain, s grid.Space, bodies []Body, m grid.Mover) Refusal {
 	if slices.ContainsFunc(s.Squares(), func(sq grid.Square) bool { return !t.Grid.Contains(sq) }) {
@@ -76,11 +78,11 @@ func ForMaster(t grid.Terrain, s grid.Space, bodies []Body, m grid.Mover) Refusa
 	if s.Side <= 1 {
 		bodies = slices.DeleteFunc(slices.Clone(bodies), func(b Body) bool { return b.Space.Side <= 1 })
 	}
-	if slices.ContainsFunc(s.Squares(), func(sq grid.Square) bool { return t.Walls.Has(sq) }) {
+	walls := grid.Terrain{Grid: t.Grid, Walls: t.Walls}
+	if _, room := walls.Stand(s); room == grid.RoomNone {
 		return Wall
 	}
-	open := grid.Terrain{Grid: t.Grid}
-	if _, why := open.RoomFor(s, Occupants(bodies), m); why != grid.StopNone {
+	if room, _ := walls.RoomFor(s, Occupants(bodies), m); room == grid.RoomNone {
 		return Taken
 	}
 	return Fits
@@ -88,7 +90,27 @@ func ForMaster(t grid.Terrain, s grid.Space, bodies []Body, m grid.Mover) Refusa
 
 // Standing are the ids of the bodies that hold a square of s, each once, in the order given.
 func Standing(s grid.Space, bodies []Body) []string {
-	return nil
+	var out []string
+	for _, b := range bodies {
+		if b.Space.Overlaps(s) && !slices.Contains(out, b.ID) {
+			out = append(out, b.ID)
+		}
+	}
+	return out
+}
+
+// SquaresAt are the squares s holds with its stored square on each of at, on ground (grid.Terrain.Held); with a zero
+// ground, what s itself holds there (grid.Space.MoveTo).
+func SquaresAt(ground grid.Terrain, s grid.Space, at ...grid.Square) []grid.Square {
+	var out []grid.Square
+	for _, sq := range at {
+		held := s.MoveTo(sq)
+		if ground.Grid.Valid() {
+			held = ground.Held(held)
+		}
+		out = append(out, held.Squares()...)
+	}
+	return out
 }
 
 // Near is the first square that is free, ring by ring from 1 to rings squares around from, row by row in each.

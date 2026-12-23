@@ -2,16 +2,15 @@ package play
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/digest"
+
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"google.golang.org/protobuf/proto"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
@@ -86,7 +85,7 @@ func readStartCall(ctx context.Context, req *playv1.StartEncounterRequest) (star
 	if err != nil {
 		return startCall{}, err
 	}
-	call := startCall{m: m, asked: req.GetMode(), digest: startDigest(req)}
+	call := startCall{m: m, asked: req.GetMode(), digest: digest.Start(req)}
 	if call.key, err = parseKey(req.GetIdempotencyKey()); err != nil {
 		return startCall{}, err
 	}
@@ -305,24 +304,6 @@ func (s *Service) tellCombatMap(campaignID string, mapID *string) {
 			MapChanged: &playv1.WatchGameSessionResponse_MapChanged{MapId: *mapID},
 		}})
 	}
-}
-
-// startDigest identifies what a StartEncounter asks for (every field but the idempotency key), so a
-// retry with the same key and another request is told apart from a true retry. The event of the
-// start keeps it; the monsters, their modes, the participants, the mode, the point and the name
-// are all in it.
-func startDigest(req *playv1.StartEncounterRequest) string {
-	c, ok := proto.Clone(req).(*playv1.StartEncounterRequest)
-	if !ok {
-		return "" // never: Clone returns the type it was given
-	}
-	c.IdempotencyKey = ""
-	b, err := proto.MarshalOptions{Deterministic: true}.Marshal(c)
-	if err != nil {
-		return "" // never: a message of this package
-	}
-	sum := sha256.Sum256(b)
-	return hex.EncodeToString(sum[:12])
 }
 
 // sameStart says whether the stored event of a start was made by a request with this digest. An

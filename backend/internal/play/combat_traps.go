@@ -538,6 +538,8 @@ type trapHook struct {
 	space grid.Space
 	// traps are the armed "Ao entrar na área" traps the mover is not standing in.
 	traps []maplink.Trap
+	// ground is what the squares held at each step are read from (grid.Terrain.Held); zero for one square.
+	ground grid.Terrain
 	// entered are the traps the move entered, at the first step that entered one (moving.TrapsEntered).
 	entered []maplink.Trap
 	// fired is what the move fired; set by fireAll, read after the commit.
@@ -566,6 +568,11 @@ func (s *Service) newTrapHook(ctx context.Context, tx pgx.Tx, campaignID string,
 			th.traps = append(th.traps, t)
 		}
 	}
+	if len(th.traps) > 0 && th.space.Side > 1 { // a squeezed step enters only the squares it holds
+		if th.ground, err = s.terrainOf(ctx, tx, campaignID, enc); err != nil {
+			return nil, err
+		}
+	}
 	return th, nil
 }
 
@@ -585,14 +592,14 @@ func (th *trapHook) stops() grid.Set {
 // marked records that the walk to to entered a stop square (Stopped.Marked): the step that did takes the whole space.
 func (th *trapHook) marked(st grid.Stopped, to grid.Square) {
 	if th != nil && st.Marked {
-		th.enter(moving.StepSpace(grid.Terrain{}, th.space.MoveTo(th.origin), to, st.MarkedAt))
+		th.enter(moving.StepSpace(th.ground, th.space.MoveTo(th.origin), to, st.MarkedAt))
 	}
 }
 
 // landed records where the mover ended (a jump, the master's move), with its whole space.
 func (th *trapHook) landed(at grid.Square) {
 	if th != nil {
-		th.enter(th.space.MoveTo(at))
+		th.enter(th.ground.Held(th.space.MoveTo(at)))
 	}
 }
 
@@ -736,7 +743,7 @@ func (s *Service) lookingFrom(ctx context.Context, tx pgx.Tx, campaignID string,
 // no Fosso escondido. Mover assim mesmo?" first. The master is not warned, and a
 // trap the character does not know is never marked (RN-10). For a long jump only the
 // landing square counts: the jumper clears the squares in between.
-func (s *Service) markKnownTraps(ctx context.Context, campaignID string, enc playdb.Encounter, who playdb.Combatant, from grid.Space, out *playv1.GetMoveOptionsResponse, jump bool) {
+func (s *Service) markKnownTraps(ctx context.Context, campaignID string, enc playdb.Encounter, who playdb.Combatant, ground grid.Terrain, from grid.Space, out *playv1.GetMoveOptionsResponse, jump bool) {
 	if s.traps == nil || enc.MapID == nil || who.Kind == kindNPC || len(out.GetReachable()) == 0 {
 		return
 	}
@@ -750,7 +757,7 @@ func (s *Service) markKnownTraps(ctx context.Context, campaignID string, enc pla
 		return
 	}
 	for _, r := range out.Reachable {
-		moving.MarkTrapOnRoute(r, ahead, grid.Terrain{}, from, jump)
+		moving.MarkTrapOnRoute(r, ahead, ground, from, jump)
 	}
 }
 

@@ -92,7 +92,7 @@ func TestSpaceSqueezeTheMastersDrop(t *testing.T) {
 	cs := []playdb.Combatant{imp, ogre, mount, rider}
 	g := grid.Grid{Columns: 12, Rows: 12}
 	walls := grid.NewLayer(g)
-	for _, sq := range []grid.Square{{Col: 4, Row: 3}, {Col: 4, Row: 4}, {Col: 9, Row: 3}, {Col: 9, Row: 4}, {Col: 10, Row: 3}} {
+	for _, sq := range []grid.Square{{Col: 4, Row: 3}, {Col: 4, Row: 4}, {Col: 9, Row: 3}, {Col: 9, Row: 4}, {Col: 10, Row: 3}, {Col: 10, Row: 4}} {
 		walls.Set(sq.Col, sq.Row, true)
 	}
 	drop := func(col, row int32) error {
@@ -122,7 +122,7 @@ func TestSpaceSqueezeIsNeverChosenByATeleportOrAPlacement(t *testing.T) {
 	if roomAt(terrain, []playdb.Combatant{ogre}, ogre, walkSq(5, 5)) {
 		t.Error("the corridor is room for a teleport")
 	}
-	p := newPlacement(walledRows(0, 11, 1, 3, 5, 7, 9), nil, nil)
+	p := newPlacement(walledRows(0, 11, 1, 3, 5, 7, 9, 11), nil, nil)
 	if sq, ok := p.Next(2); ok {
 		t.Errorf("placement chose %v in corridors one square wide", sq)
 	}

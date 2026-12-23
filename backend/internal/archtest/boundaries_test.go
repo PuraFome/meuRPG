@@ -393,6 +393,9 @@ var playSubpackages = map[string][]string{
 	"statblock":   {}, // the stat block action an attack of an NPC's basic sheet was made from, by its cut name and its numbers
 	"spellwords":  {}, // the sentence of a spell that a turn has disabled
 	"space":       {}, // the room a creature's space takes on the grid: who holds each square, the master's refusals and the nearest free place
+	"maneuver":    {}, // which rolls a maneuver goes on
+	"solveline":   {}, // the line the players read once a puzzle is solved
+	"digest":      {}, // the digest of what a request asks for, to tell a retry from another request
 	"settling":    {}, // what a change made outside a combat's write read before its transaction, against what the transaction found
 }
 

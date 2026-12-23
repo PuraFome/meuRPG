@@ -373,10 +373,14 @@ func (c *combatTx) stamp(ctx context.Context, kind string, ev actionEvent) (acti
 	if err != nil {
 		return ev, fmt.Errorf("list the combatants: %w", err)
 	}
+	ground, err := c.svc.groundFor(ctx, c, cs...)
+	if err != nil {
+		return ev, err
+	}
 	if kind == eventDoorOpened {
 		return c.stampDoor(ctx, ev, cs)
 	}
-	npcSquares := npcSquaresOf(kind, ev, cs)
+	npcSquares := npcSquaresOf(ground, kind, ev, cs)
 	if ev.Trap != nil { // the firing is public; what it did to an NPC is for the players who saw it
 		ev.Trap = c.stampTrap(ev.Trap, cs)
 	}
@@ -436,14 +440,14 @@ func (c *combatTx) stampLine(ctx context.Context, kind string, ev actionEvent) (
 
 // npcSquaresOf lists, for each NPC in the event, the squares where it could have
 // been seen.
-func npcSquaresOf(kind string, ev actionEvent, cs []playdb.Combatant) [][]grid.Square {
+func npcSquaresOf(ground grid.Terrain, kind string, ev actionEvent, cs []playdb.Combatant) [][]grid.Square {
 	var npcSquares [][]grid.Square
 	for _, id := range ev.combatantIDs() {
 		i := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return o.ID == id })
 		if i < 0 || cs[i].Kind != kindNPC {
 			continue
 		}
-		npcSquares = append(npcSquares, npcSightSquares(kind, ev, cs, cs[i]))
+		npcSquares = append(npcSquares, npcSightSquares(ground, kind, ev, cs, cs[i]))
 	}
 	return npcSquares
 }
@@ -451,7 +455,7 @@ func npcSquaresOf(kind string, ev actionEvent, cs []playdb.Combatant) [][]grid.S
 // npcSightSquares is where an NPC of an event could have been seen: its space
 // where it stands and, for a move, where it left; an opportunity attack is judged
 // on the square the mover left.
-func npcSightSquares(kind string, ev actionEvent, cs []playdb.Combatant, npc playdb.Combatant) []grid.Square {
+func npcSightSquares(ground grid.Terrain, kind string, ev actionEvent, cs []playdb.Combatant, npc playdb.Combatant) []grid.Square {
 	var squares []grid.Square
 	if placed(npc) {
 		squares = append(squares, squareOfCombatant(npc))
@@ -464,7 +468,7 @@ func npcSightSquares(kind string, ev actionEvent, cs []playdb.Combatant, npc pla
 		// is judged there, whatever the mover's square is now.
 		squares = []grid.Square{{Col: int(ev.Col), Row: int(ev.Row)}}
 	}
-	return spreadOf(cs, npc, false).SquaresAt(squares...)
+	return space.SquaresAt(ground, spreadOf(cs, npc, false), squares...)
 }
 
 // stampTrap fogs, in a copy of the firing, each NPC it caught with the players
@@ -611,7 +615,7 @@ func (c *combatTx) stampFeatherFall(kind string, ev actionEvent, cs []playdb.Com
 // stampTargets stamps a line that names the targets, and returns the record of each NPC among them.
 func (c *combatTx) stampTargets(kind string, ev actionEvent, targets []string, cs []playdb.Combatant) (actionEvent, []effectSeen) {
 	seen, seenSome, anyChar := c.markTargets(&ev, targets, cs)
-	actorSquares := npcSquaresOf(kind, actionEvent{Actor: ev.Actor}, cs)
+	actorSquares := npcSquaresOf(c.readGround(), kind, actionEvent{Actor: ev.Actor}, cs)
 	if len(seen) == 0 && len(actorSquares) == 0 {
 		return ev, nil
 	}
@@ -660,7 +664,7 @@ func (c *combatTx) markTargets(ev *actionEvent, targets []string, cs []playdb.Co
 func (c *combatTx) stampDoor(ctx context.Context, ev actionEvent, cs []playdb.Combatant) (actionEvent, error) {
 	door := grid.Square{Col: int(ev.Col), Row: int(ev.Row)}
 	ev.Fogged, ev.SeenBy = true, nil
-	mover := doorMoverOf(ev, cs)
+	mover := doorMoverOf(c.readGround(), ev, cs)
 	for _, u := range c.sight.sight.Users() {
 		if u == mover.own {
 			ev.SeenBy = append(ev.SeenBy, u)
@@ -691,7 +695,7 @@ type doorMover struct {
 // doorMoverOf finds who opened the door. An NPC that did is named in the line, so
 // a player who only knows the door must also have seen the NPC, on the square it
 // came from or the one it stands on, like any other line with an NPC in it.
-func doorMoverOf(ev actionEvent, cs []playdb.Combatant) doorMover {
+func doorMoverOf(ground grid.Terrain, ev actionEvent, cs []playdb.Combatant) doorMover {
 	var m doorMover
 	i := slices.IndexFunc(cs, func(o playdb.Combatant) bool { return o.ID == ev.Actor })
 	if i < 0 {
@@ -710,7 +714,7 @@ func doorMoverOf(ev actionEvent, cs []playdb.Combatant) doorMover {
 	if ev.From != nil && ev.From.Placed {
 		m.squares = append(m.squares, grid.Square{Col: int(ev.From.Col), Row: int(ev.From.Row)})
 	}
-	m.squares = spreadOf(cs, cs[i], false).SquaresAt(m.squares...)
+	m.squares = space.SquaresAt(ground, spreadOf(cs, cs[i], false), m.squares...)
 	return m
 }
 
@@ -825,11 +829,12 @@ func (s *Service) publishMovedToPlayers(ctx context.Context, campaignID string, 
 			pre = memo.pre
 		}
 		sp := s.seenSpace(ctx, e, c)
+		ground := s.groundNow(ctx, campaignID, e, sp)
 		for _, u := range f.sight.Users() {
 			switch {
-			case f.seesAny(u, sp.Squares()):
+			case f.seesAny(u, space.SquaresAt(ground, sp, sp.At)):
 				s.sayOf(ctx)(campaignID, live.Event{Audience: live.Audience{UserID: u}, Message: combatantMovedMessage(e, c)})
-			case pre != nil && from != nil && pre.seesAny(u, sp.SquaresAt(*from)):
+			case pre != nil && from != nil && pre.seesAny(u, space.SquaresAt(ground, sp, *from)):
 				s.sayOf(ctx)(campaignID, live.Event{Audience: live.Audience{UserID: u}, Message: encounterChangedMessage(playdb.Encounter{ID: e.ID, Mode: e.Mode})})
 			}
 		}
@@ -851,7 +856,7 @@ func (s *Service) positionChanged(ctx context.Context, campaignID string, e play
 	}
 	if wide, ok := s.fog.(SpreadFogSource); ok && c.Kind == kindNPC { // a player's move is told whole
 		if sp := s.seenSpace(ctx, e, c); sp.Side > 1 {
-			wide.CombatSpaceMoved(ctx, campaignID, *e.MapID, c.Kind == kindNPC, sp.SquaresAt(*from, to))
+			wide.CombatSpaceMoved(ctx, campaignID, *e.MapID, c.Kind == kindNPC, space.SquaresAt(s.groundNow(ctx, campaignID, e, sp), sp, *from, to))
 			return
 		}
 	}
@@ -865,6 +870,18 @@ func squareOfState(st *moveState) *grid.Square {
 		return nil
 	}
 	return &grid.Square{Col: int(st.Col), Row: int(st.Row)}
+}
+
+// groundNow is the terrain a moved creature of more than a square is told of by after the change (RN-10), else zero.
+func (s *Service) groundNow(ctx context.Context, campaignID string, e playdb.Encounter, sp grid.Space) grid.Terrain {
+	if sp.Side <= 1 {
+		return grid.Terrain{}
+	}
+	t, err := s.terrainOf(ctx, nil, campaignID, e)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "play: cannot read the terrain a creature stands on", "error", err)
+	}
+	return t
 }
 
 // visibleRevision is the revision a player of a fog map reads: how many events of the

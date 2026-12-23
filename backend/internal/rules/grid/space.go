@@ -278,8 +278,20 @@ func (s Space) block(i int) Space {
 // while SpaceRangeFt between the two is at most reachFt. LastInReach is the
 // mover's stored square at the last step in reach.
 func SpaceLeavesReach(from, to Square, side int, reactor Space, reachFt int) Reaction {
+	return Terrain{}.SpaceLeavesReach(from, to, side, reactor, reachFt)
+}
+
+// SpaceLeavesReach is SpaceLeavesReach over the terrain: a mover of side above 1 is measured at each step with the
+// squares it holds there (Held).
+func (t Terrain) SpaceLeavesReach(from, to Square, side int, reactor Space, reachFt int) Reaction {
 	mover := Space{Side: side}
-	inside := func(at Square) bool { return SpaceRangeFt(reactor, mover.MoveTo(at)) <= reachFt }
+	inside := func(at Square) bool {
+		held := mover.MoveTo(at)
+		if side > 1 {
+			held = t.Held(held)
+		}
+		return SpaceRangeFt(reactor, held) <= reachFt
+	}
 	if inside(to) || !nearReach(from, to, mover.side(), reactor, reachFt) {
 		return Reaction{}
 	}
