@@ -1,4 +1,5 @@
-import { SPELL_NOTES, spellNotes } from './spell-notes';
+import { SPELL_NOTES, spellNotes, ZONE_SPELL_NOTES } from './spell-notes';
+import { CALL_WORDS } from './zones';
 
 describe('the notes of a spell', () => {
   it('has the notes the master applies, for each spell that needs them', () => {
@@ -196,5 +197,53 @@ describe('the notes of a spell', () => {
     for (const n of Object.values(SPELL_NOTES).flat()) {
       expect(n).not.toMatch(/\b(ft|pés?)\b|\b(concentrad|cansad)[oa]\b/);
     }
+  });
+});
+
+describe('the notes of a spell that lays a zone', () => {
+  const words: [string, string][] = [
+    [
+      'spell:darkness',
+      'A luz de uma magia de nível 2 ou menor que toque a Escuridão é dissipada: o mestre aplica isso.',
+    ],
+    ['spell:fog-cloud', 'Um vento forte dispersa a Névoa em 1 rodada: o mestre aplica isso.'],
+    [
+      'spell:stinking-cloud',
+      'Quem não precisa respirar passa no teste de resistência sem rolar: o mestre aplica isso.',
+    ],
+    [
+      'spell:moonbeam',
+      'Um metamorfo faz o teste de resistência com desvantagem e, se falhar, volta à forma original e não muda de forma até sair da luz. O cilindro fica em penumbra: o mestre aplica isso.',
+    ],
+    [
+      'spell:web',
+      'Cada 1,5 m de teia exposto ao fogo queima em 1 rodada (2d4 de fogo a quem começa o turno nele), e a teia sem apoio desaba no início do próximo turno de quem conjurou: o mestre aplica isso.',
+    ],
+  ];
+
+  it.each(words)('says %s when the cast laid no zone', (key, note) => {
+    expect(spellNotes(key)).toEqual([note]);
+    expect(spellNotes(key, { zoneLaid: false, failed: false })).toEqual([note]);
+  });
+
+  it.each(words)('says nothing of %s when the zone card says it, or the cast failed', (key) => {
+    expect(spellNotes(key, { zoneLaid: true })).toEqual([]);
+    expect(spellNotes(key, { failed: true })).toEqual([]);
+  });
+
+  it('keeps the notes of another spell whatever the cast laid', () => {
+    expect(spellNotes('spell:heal', { zoneLaid: true })).toEqual(spellNotes('spell:heal'));
+  });
+
+  it("has the note of the spell of every call of the master's zone card, and no other", () => {
+    const spellOfCall: Record<string, string> = {
+      master_light: 'spell:darkness',
+      master_wind: 'spell:fog-cloud',
+      master_breath: 'spell:stinking-cloud',
+      master_moonlight: 'spell:moonbeam',
+      master_webs: 'spell:web',
+    };
+    expect(Object.keys(CALL_WORDS).sort()).toEqual(Object.keys(spellOfCall).sort());
+    expect(Object.keys(ZONE_SPELL_NOTES).sort()).toEqual(Object.values(spellOfCall).sort());
   });
 });

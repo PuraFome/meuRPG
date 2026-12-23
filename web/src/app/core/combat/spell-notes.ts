@@ -85,7 +85,31 @@ export const SPELL_NOTES: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
-/** The notes of a spell, empty for one that has none. */
-export function spellNotes(key: string): readonly string[] {
-  return SPELL_NOTES[key] ?? [];
+/**
+ * What a spell that keeps an area leaves to the master, for a cast that laid no zone (a fight with no map, a cast on a
+ * map that chose no point, a cast outside a fight). A cast that laid one says it on the zone's card (`CALL_WORDS`).
+ */
+export const ZONE_SPELL_NOTES: Readonly<Record<string, readonly string[]>> = {
+  'spell:darkness': [
+    'A luz de uma magia de nível 2 ou menor que toque a Escuridão é dissipada: o mestre aplica isso.',
+  ],
+  'spell:fog-cloud': ['Um vento forte dispersa a Névoa em 1 rodada: o mestre aplica isso.'],
+  'spell:stinking-cloud': [
+    'Quem não precisa respirar passa no teste de resistência sem rolar: o mestre aplica isso.',
+  ],
+  'spell:moonbeam': [
+    'Um metamorfo faz o teste de resistência com desvantagem e, se falhar, volta à forma original e não muda de forma até sair da luz. O cilindro fica em penumbra: o mestre aplica isso.',
+  ],
+  'spell:web': [
+    'Cada 1,5 m de teia exposto ao fogo queima em 1 rodada (2d4 de fogo a quem começa o turno nele), e a teia sem apoio desaba no início do próximo turno de quem conjurou: o mestre aplica isso.',
+  ],
+};
+
+/** The notes of a spell, empty for one that has none. `cast` says what became of the cast. */
+export function spellNotes(
+  key: string,
+  cast: { zoneLaid?: boolean; failed?: boolean } = {},
+): readonly string[] {
+  const zone = cast.zoneLaid || cast.failed ? [] : (ZONE_SPELL_NOTES[key] ?? []);
+  return [...(SPELL_NOTES[key] ?? []), ...zone];
 }
