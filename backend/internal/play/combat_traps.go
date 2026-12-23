@@ -636,13 +636,13 @@ func (th *trapHook) fireAll(ctx context.Context, c *combatTx, kind string, made 
 
 // fire fires a trap on everyone it catches; nil when it was fired or disarmed meanwhile (the mover's change stands).
 func (th *trapHook) fire(ctx context.Context, c *combatTx, trap maplink.Trap, cs []playdb.Combatant, moved playdb.Combatant) (*trapFireEvent, error) {
-	var err error
 	if len(th.fired) > 0 { // the firing before may have hurt the mover
-		if cs, err = listCombatants(ctx, c); err == nil {
-			moved, err = findCombatant(cs, moved.ID, combatViewer{master: true})
-		}
-		if err != nil {
+		var err error
+		if cs, err = listCombatants(ctx, c); err != nil {
 			return nil, err
+		}
+		if now, ok := combatantByID(cs, moved.ID); ok {
+			moved = now
 		}
 	}
 	// Who is caught: the mover, and, when the trap hits the area, everyone in it.

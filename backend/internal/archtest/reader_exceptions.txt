@@ -183,7 +183,6 @@ internal/play/combat_move.go (*Service).GetMoveOptions flag 1
 internal/play/combat_move.go (*Service).mayMove flag 1
 internal/play/combat_move.go (*Service).moverToPlan flag 2
 internal/play/combat_move.go (*Service).planMove flag 2
-internal/play/combat_move.go (*Service).planPlayerMove mint 1
 internal/play/combat_move.go (*Service).readTerrain flag 1
 internal/play/combat_move.go (*moveAttempt).describeMove flag 1
 internal/play/combat_move.go (*moveAttempt).mustGoSomewhere flag 1
