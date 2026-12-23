@@ -260,10 +260,15 @@ test('o mestre vê quem falta rolar no fim da ordem e digita por ela, e a mesa v
     }
     await openOrderRow(m, 'Brisa');
     await expect(row.getByRole('button', { name: 'Rolar por Brisa' })).toBeVisible();
-    await row.getByRole('button', { name: 'Digitar pelo jogador' }).click();
+    const type = row.getByRole('button', { name: 'Digitar pelo jogador' });
+    await type.click();
+    await row.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(type).toBeFocused();
+    await type.click();
     await row.getByRole('textbox').fill('10');
     await row.getByRole('button', { name: 'Salvar' }).click();
     await expect(m.locator('app-order-list').getByText('Falta a iniciativa')).toHaveCount(0);
+    await expect(m.locator('app-order-list').getByRole('button', { name: /^Brisa/, expanded: true })).toBeFocused();
     const enc = await getEncounterRPC(m, campaignId);
     const brisaNow = enc.combatants.find((c) => c.label === 'Brisa')!;
     await expect(m.locator('app-order-list')).toContainText(`Inic. ${brisaNow.initiative}`);
