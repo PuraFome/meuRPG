@@ -28460,7 +28460,7 @@ type AnswerReactionRequest struct {
 	// The rules of `MasterRuleWarning` that the master goes past: the call refused with that warning, sent again with them.
 	// It covers only the rules it names: a call that breaks another is refused with the warning again.
 	// The master's alone: a player's call that carries it is `permission_denied`.
-	// An answer that releases an attack, a spell or another action passes them to it.
+	// An answer that releases an attack or a spell passes them to it; one that releases another action takes none.
 	ConfirmedRules []MasterRule `protobuf:"varint,23,rep,packed,name=confirmed_rules,json=confirmedRules,proto3,enum=meurpg.play.v1.MasterRule" json:"confirmed_rules,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
