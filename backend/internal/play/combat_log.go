@@ -1486,16 +1486,7 @@ func (e *logEntry) fillContest(_ *logViewing, out *playv1.CombatLogEntry) bool {
 
 func (e *logEntry) fillHitRider(c *logViewing, out *playv1.CombatLogEntry) bool {
 	if r := e.ev.Rider; r != nil {
-		// The target's roll is the master's (an NPC's roll never reaches a player, RN-20), or the
-		// target's own player's when a player's character made the save.
-		target := c.byID[e.ev.Target]
-		if e.ev.Key == riders.Feature { // the roll and the bonus of a push or a pull's save reach no player
-			target = playdb.Combatant{}
-		}
-		showDC := c.v.saveDCFor(target)
-		if r.ActionKey != "" { // a creature's DC is a number of its stat block: the master's alone, even when the table shows a save's DC
-			showDC = c.v.master
-		}
+		target, showDC := e.riderSaver(c, r)
 		out.HitRider = riderLogProto(r, c.v.master || c.v.owns(target), showDC)
 		if a := c.byID[e.ev.Actor]; e.ev.Key == riders.Feature && a.UserID == nil && !c.v.mayAnswer(riders.Feature, a) {
 			out.HitRider.SourceNamePt = "" // the name of an NPC's feature is of its sheet, the master's (RN-10)
@@ -1512,6 +1503,21 @@ func (e *logEntry) fillHitRider(c *logViewing, out *playv1.CombatLogEntry) bool 
 		e.riderDamage(c, out.HitRider, r)
 	}
 	return true
+}
+
+// riderSaver is whose roll of a rider's save the line shows, and whether the viewer reads its DC. The target's roll is the
+// master's (an NPC's roll never reaches a player, RN-20), or the target's own player's when a player's character made
+// the save; the roll and the bonus of a push or a pull's save reach no player.
+func (e *logEntry) riderSaver(c *logViewing, r *riderEvent) (target playdb.Combatant, dc bool) {
+	target = c.byID[e.ev.Target]
+	if e.ev.Key == riders.Feature {
+		target = playdb.Combatant{}
+	}
+	dc = c.v.saveDCFor(target)
+	if r.ActionKey != "" { // a creature's DC is a number of its stat block: the master's alone, even when the table shows a save's DC
+		dc = c.v.master
+	}
+	return target, dc
 }
 
 // spellRiderKey names the spell of the save of a hit effect on the line: the master and the spell's owner (the player
