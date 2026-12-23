@@ -3878,7 +3878,8 @@ describe('CharacterEditor, leaving with something typed (#1641)', () => {
         .mockImplementation(
           () => new Promise((resolve, reject) => (answerCreate = { resolve, reject })),
         );
-      // The link's navigation took the place of the save's, so the save's never lands.
+      // With the real router the save's navigation, issued after the link's, wins: the person lands on the new
+      // sheet. It is mocked here, so only the question and the button are on test.
       vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(false);
       const s = await render();
       s.cmp.basicForm.controls.name.setValue('Goblin da ponte');
