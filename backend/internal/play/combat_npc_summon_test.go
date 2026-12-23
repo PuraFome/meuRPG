@@ -1,6 +1,7 @@
 package play
 
 import (
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -176,5 +177,75 @@ func TestAnNPCsAttackCantripThroughCastSpellRollsToHit(t *testing.T) {
 	}
 	if got := len(res.GetCast().GetPendingDamages()); got != 1 {
 		t.Errorf("pending damages = %d, want 1", got)
+	}
+}
+
+// A creature the master names in a recorded summon is held to the range (60 ft) and to total cover, as any target is (#1586).
+func TestAnNPCsRecordedSummonHoldsANamedTargetToRangeAndCover(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		set  func(t *testing.T, a *armed)
+		rule playv1.MasterRule
+	}{
+		"out of range": {func(t *testing.T, a *armed) { t.Helper(); a.put(t, "Toren", 19, 9) }, ruleSpellRange},
+		"total cover": {func(t *testing.T, a *armed) {
+			t.Helper()
+			a.execSQL(t, `UPDATE combatants SET cover_mark = 'total' WHERE label = 'Toren'`)
+		}, ruleTotalCover},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, e := npcDruidFight(t)
+			free := a.thirdSlotsFree(t, e, npcSummoner)
+			tc.set(t, a)
+			_, err := a.cast(t, a.master, e, npcSummoner, conjureAnimals, slotOfLevel(3), a.at(t, "Toren"), noCastRoll)
+			wantOnlyRule(t, "a recorded summon at a target "+name, err, tc.rule)
+			if got := a.thirdSlotsFree(t, e, npcSummoner); got != free {
+				t.Errorf("free 3rd-level slots = %d, want %d", got, free)
+			}
+		})
+	}
+}
+
+// Only a spell's summon is recorded: an NPC's table feature summon still says what it summons, and no combatant is made.
+func TestAnNPCsTableFeatureSummonIsNotRecorded(t *testing.T) {
+	t.Parallel()
+	const keeper = "Guardiã Cinzenta"
+	f := newFeatureSummoners(t)
+	opts := f.featureOptions(t)
+	made, err := f.master.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
+		CampaignId: f.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_BOSS, Name: keeper,
+		Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
+			BaseScores: &rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 10, Wisdom: 16, Charisma: 8},
+			RaceKey:    "race:human", Classes: []*charactersv1.ClassLevel{{ClassKey: f.class, Level: 5}},
+		}}},
+	}))
+	if err != nil {
+		t.Fatalf("CreateCharacter() error = %v", err)
+	}
+	e := f.start(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: made.Msg.GetCharacter().GetId()}, {CharacterId: f.goblin.GetId()}},
+		npcRolls: []int{20, 1}, players: map[string]int32{"Pensantus": 10, "Sálvia": 9, "Toren": 8},
+	})
+	before := len(f.get(t, f.master).GetCombatants())
+	_, err = f.cast(t, f.master, e, keeper, opts.GetSpellKey(), nil, nil, func(r *playv1.CastSpellRequest) { r.GrantedBy = opts.GetGrantedBy() })
+	wantCode(t, "CastSpell(an NPC's feature summon with no creatures)", err, connect.CodeInvalidArgument)
+	if err != nil && !strings.Contains(err.Error(), "a summoning spell needs it") {
+		t.Errorf("error = %v, want the refusal of a summon with no creatures", err)
+	}
+	if got := len(f.get(t, f.master).GetCombatants()); got != before {
+		t.Errorf("combatants = %d, want %d", got, before)
+	}
+}
+
+// An NPC cannot hold a summoning spell with the Ready action: the recorded summon is a cast on its turn alone.
+func TestAnNPCCannotReadyASummoningSpell(t *testing.T) {
+	t.Parallel()
+	a, e := npcDruidFight(t)
+	free := a.thirdSlotsFree(t, e, npcSummoner)
+	_, err := a.ready(t, a.master, a.readySpell(t, e, npcSummoner, conjureAnimals, 3, ""))
+	wantBlockedBy(t, "ReadyAction(an NPC's Conjurar Animais)", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_READY_SPELL_NOT_RELEASABLE)
+	if got := a.thirdSlotsFree(t, e, npcSummoner); got != free {
+		t.Errorf("free 3rd-level slots = %d, want %d", got, free)
 	}
 }
