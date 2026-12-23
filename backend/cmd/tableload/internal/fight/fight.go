@@ -30,8 +30,8 @@ const (
 	endHints = 2 * time.Second
 	// People roll their initiative over some seconds, and the master begins
 	// after a moment.
-	initiativeMin = 500 * time.Millisecond
-	initiativeMax = 4 * time.Second
+	minInitiativeWait = 500 * time.Millisecond
+	maxInitiativeWait = 4 * time.Second
 	// openWait is how long the fight waits for every tab to open.
 	openWait = time.Minute
 )
@@ -213,7 +213,7 @@ func (f *fight) start(ctx context.Context) error {
 	if err := f.breakTies(ctx); err != nil {
 		return err
 	}
-	wait(ctx, f.script.Pause(initiativeMin, initiativeMax))
+	wait(ctx, f.script.Pause(minInitiativeWait, maxInitiativeWait))
 	begun, err := send(ctx, f, "BeginCombat", f.master().BeginCombat, &playv1.BeginCombatRequest{
 		CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), IdempotencyKey: uuid.NewString(),
 	})
@@ -228,7 +228,7 @@ func (f *fight) start(ctx context.Context) error {
 func (f *fight) initiative(ctx context.Context, all []*playv1.Combatant) error {
 	for i, c := range all {
 		if i > 0 {
-			wait(ctx, f.script.Pause(initiativeMin, initiativeMax))
+			wait(ctx, f.script.Pause(minInitiativeWait, maxInitiativeWait))
 		}
 		res, err := send(ctx, f, "SubmitInitiative", f.clients[f.person(c)].SubmitInitiative, &playv1.SubmitInitiativeRequest{
 			CampaignId: f.t.CampaignID, EncounterId: f.enc.GetId(), CombatantId: c.GetId(), IdempotencyKey: uuid.NewString(),

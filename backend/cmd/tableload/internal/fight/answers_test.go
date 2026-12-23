@@ -349,7 +349,7 @@ func TestInitiativesAreRolledOverSomeSeconds(t *testing.T) {
 	if err := f.initiative(t.Context(), f.enc.GetCombatants()); err != nil {
 		t.Fatal(err)
 	}
-	if took := time.Since(start); took < initiativeMin {
+	if took := time.Since(start); took < minInitiativeWait {
 		t.Errorf("both rolled within %s", took)
 	}
 }
