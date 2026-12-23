@@ -414,6 +414,7 @@ Active members only (the pending member gets `not_found`), `IDEMPOTENT`, with `q
   A casting subclass (the third caster) takes the list of the class it casts from.
   A class without a list gives an empty list.
 - **"Só as que posso aprender"** (`character_id`): the list of each casting class on the sheet, up to that class's highest level, cantrips included; in a multiclass, each class's list by its level in it.
+  The expanded list of the character's own subclass (Spell Subclasses, the Fiend's) is part of that class's list, in the class filter too (`rules.LearnableLists`).
   The sheet's owner and the master may ask; another player gets `not_found` and a basic sheet `failed_precondition`.
 - **Who sees what.** The player never receives an archived or switched-off spell, nor an archived or switched-off class's key in `class_keys`; the master receives them with `archived` or `off`.
   Switching a class off does not hide its list's spells: only the class key leaves `class_keys`.

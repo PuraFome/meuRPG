@@ -9,7 +9,7 @@ import (
 func expandedCleric(slug, name string, spells ...string) TableSubclass {
 	s := TableSubclass{
 		Key: "subclass:" + slug + tableSuffix, NamePT: name, Class: "class:cleric", DescPT: []string{"Texto."},
-		Levels:         []TableSubclassLevel{{Level: 1, Features: []TableFeature{{NamePT: "Traço de " + name, DescPT: []string{"Texto."}}}}},
+		Levels:         []TableSubclassLevel{{Level: 1, Features: []TableFeature{{Key: "feature:traco-" + slug + tableSuffix, NamePT: "Traço de " + name, DescPT: []string{"Texto."}}}}},
 		SpellsExpanded: true,
 	}
 	for _, sp := range spells {

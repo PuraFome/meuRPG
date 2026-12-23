@@ -36,6 +36,29 @@ type SpellAccess struct {
 	// List is the class key whose list it is.
 	List     string
 	MaxLevel int
+	// Class is the class of the sheet that reads the list (a third caster's is the Fighter or the Rogue), and Expanded
+	// its subclass when the subclass's spells join that list (Spell Subclasses), "" otherwise.
+	Class, Expanded string
+}
+
+// LearnableLists are the spell lists the character reads, one for each casting class of the sheet, each with the
+// highest circle that class casts and the subclass that adds spells to it. It is empty, not nil, for a character
+// that casts nothing: nil would mean any spell (SpellFilter.Learnable).
+func (c *Content) LearnableLists(b Build) []SpellAccess {
+	out := []SpellAccess{}
+	for _, sc := range derive(b, c.c).Spellcasting {
+		a := SpellAccess{List: sc.SpellList, MaxLevel: sc.MaxSpellLevel, Class: sc.Class}
+		if a.List == "" {
+			a.List = sc.Class
+		}
+		for _, cl := range b.Classes {
+			if s := c.c.subclasses[cl.Subclass]; cl.Class == sc.Class && s != nil && s.ExpandedList && s.Class == cl.Class {
+				a.Expanded = s.Key
+			}
+		}
+		out = append(out, a)
+	}
+	return out
 }
 
 // SpellListOf is the class whose spell list the key names: the class itself, or
@@ -69,7 +92,8 @@ func (c *Content) ClassCouldCast(d Derived, key string) bool {
 
 // ListSpells lists the catalog's spells that pass the filter, sorted by
 // Portuguese name (as Catalog().Spells is). The entries are shared: do not modify
-// them.
+// them. The expanded list of a subclass in Learnable counts as part of its class's
+// list, in the class filter too.
 func (c *Content) ListSpells(f SpellFilter) []SpellEntry {
 	query := foldPT(strings.TrimSpace(f.Query))
 	list := ""
@@ -82,7 +106,7 @@ func (c *Content) ListSpells(f SpellFilter) []SpellEntry {
 	}
 	var out []SpellEntry
 	for _, e := range c.c.catalog.Spells {
-		if spellPasses(f, e, query, list) {
+		if c.spellPasses(f, e, query, list) {
 			out = append(out, e)
 		}
 	}
@@ -91,13 +115,13 @@ func (c *Content) ListSpells(f SpellFilter) []SpellEntry {
 
 // spellPasses says whether a spell passes every field of the filter; query
 // is the folded query, and list the class list ("" for any).
-func spellPasses(f SpellFilter, e SpellEntry, query, list string) bool {
+func (c *Content) spellPasses(f SpellFilter, e SpellEntry, query, list string) bool {
 	switch {
 	case f.Hidden != nil && f.Hidden(e.Key):
 		return false
 	case query != "" && !strings.Contains(foldPT(e.NamePT), query) && !strings.Contains(foldPT(e.Name), query):
 		return false
-	case list != "" && !slices.Contains(e.Classes, list):
+	case list != "" && !slices.Contains(e.Classes, list) && !c.expandedInClass(f, e):
 		return false
 	case len(f.Levels) > 0 && !slices.Contains(f.Levels, e.Level):
 		return false
@@ -105,6 +129,20 @@ func spellPasses(f SpellFilter, e SpellEntry, query, list string) bool {
 		return false
 	}
 	return f.Learnable == nil || slices.ContainsFunc(f.Learnable, func(a SpellAccess) bool {
-		return e.Level <= a.MaxLevel && slices.Contains(e.Classes, a.List)
+		return e.Level <= a.MaxLevel && (slices.Contains(e.Classes, a.List) || c.expands(a, e.Key))
 	})
+}
+
+// expandedInClass says the character's subclass adds the spell to the list the class filter names: a class's key, or a
+// third caster's subclass's.
+func (c *Content) expandedInClass(f SpellFilter, e SpellEntry) bool {
+	return slices.ContainsFunc(f.Learnable, func(a SpellAccess) bool {
+		return (a.Class == f.Class || a.Expanded == f.Class) && e.Level <= a.MaxLevel && c.expands(a, e.Key)
+	})
+}
+
+// expands says the access's subclass adds the spell to its class's list.
+func (c *Content) expands(a SpellAccess, spell string) bool {
+	sp := c.c.spells[spell]
+	return a.Expanded != "" && sp != nil && slices.Contains(sp.Subclasses, a.Expanded)
 }
