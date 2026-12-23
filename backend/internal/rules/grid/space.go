@@ -79,15 +79,72 @@ func SpaceRangeSquares(a, b Space) int {
 // SpaceRangeFt is SpaceRangeSquares in feet.
 func SpaceRangeFt(a, b Space) int { return SpaceRangeSquares(a, b) * FeetPerSquare }
 
-// Fits says whether a creature can stand with this space: every square of it
-// is on the grid and Standable.
-func (t Terrain) Fits(s Space) bool {
-	for _, sq := range s.Squares() {
-		if !t.Standable(sq) {
-			return false
+// Room says whether a creature has room for its space somewhere.
+type Room uint8
+
+// The answers of RoomFor.
+const (
+	// RoomNone: there is no room, not even squeezing.
+	RoomNone Room = iota
+	// RoomSqueezed: the space is not free, but a block one square smaller inside it is.
+	RoomSqueezed
+	// RoomFree: the whole space is free.
+	RoomFree
+)
+
+// RoomFor is the room the mover has with the space: it is free when every
+// square of it is on the grid and Standable and holds no creature the mover
+// may not end with. A bigger space that is not free is squeezed into when a
+// block one square smaller inside it is free by the same test (SRD 5.1,
+// "Squeezing into a Smaller Space"); whether the mover may is Mover.Squeezes,
+// which RoomFor does not read. The reason says what keeps the space from being
+// free, the first such square in reading order, and is StopNone for RoomFree.
+//
+// This is the answer to whether a creature can be put somewhere. A move ends
+// by the same test except that it opens a closed door instead of being kept
+// out by it.
+func (t Terrain) RoomFor(s Space, occ Occupants, m Mover) (Room, StopReason) {
+	by := t.blockIn(s, occ, m, false)
+	if by == StopNone {
+		return RoomFree, StopNone
+	}
+	if s.side() > 1 {
+		for i := range blocksPerSpace {
+			if t.blockIn(s.block(i), occ, m, false) == StopNone {
+				return RoomSqueezed, by
+			}
 		}
 	}
-	return true
+	return RoomNone, by
+}
+
+// blockIn says why the space is not free for the mover, or StopNone: its first
+// square in reading order that keeps the mover out, by terrain or by a
+// creature it may not end with. opens says the mover opens closed doors.
+func (t Terrain) blockIn(s Space, occ Occupants, m Mover, opens bool) StopReason {
+	n := s.side()
+	for row := s.At.Row; row < s.At.Row+n; row++ {
+		for col := s.At.Col; col < s.At.Col+n; col++ {
+			sq := Square{col, row}
+			if t.solid(sq) || (!opens && !t.Standable(sq)) {
+				return t.blockedBy(sq)
+			}
+			if o, ok := occupantAt(occ, sq); ok && !m.canEnd(o) {
+				return StopOccupied
+			}
+		}
+	}
+	return StopNone
+}
+
+// blocksPerSpace is how many blocks one square smaller a space holds: one in
+// each of its corners.
+const blocksPerSpace = 4
+
+// block is the block one square smaller in one corner of the space, counted in
+// reading order. The space has a Side above 1.
+func (s Space) block(i int) Space {
+	return Space{At: Square{s.At.Col + i%2, s.At.Row + i/2}, Side: s.side() - 1}
 }
 
 // SpaceLeavesReach is LeavesReach for a mover of the given side, whose stored
@@ -128,17 +185,15 @@ func nearReach(from, to Square, side int, reactor Space, reachFt int) bool {
 // attacker's: the LEAST cover among the lines from each square of one to each
 // square of the other, each judged as CoverBetween says. The squares of either
 // space never count as a creature in between. Spaces that overlap give no
-// cover.
+// cover, since a line from a square to itself crosses nothing.
 func (t Terrain) SpaceCover(attacker, target Space, creatures Set) Cover {
-	if attacker.Overlaps(target) {
-		return CoverNone
-	}
 	other := func(sq Square) bool { return inSet(creatures, sq) && !attacker.Has(sq) && !target.Has(sq) }
 	best := CoverTotal
-	targets := target.Squares()
-	for _, from := range attacker.Squares() {
-		for _, to := range targets {
-			best = min(best, t.lineCover(from, to, other))
+	n, k := attacker.side(), target.side()
+	for i := range n * n {
+		from := Square{attacker.At.Col + i%n, attacker.At.Row + i/n}
+		for j := range k * k {
+			best = min(best, t.lineCover(from, Square{target.At.Col + j%k, target.At.Row + j/k}, other))
 			if best == CoverNone {
 				return best
 			}

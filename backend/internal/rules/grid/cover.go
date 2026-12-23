@@ -9,7 +9,7 @@ package grid
 // one applies (SRD). creatures are the squares of the other creatures, not the
 // attacker or the target.
 func (t Terrain) CoverBetween(attacker, target Square, creatures Set) Cover {
-	return t.SpaceCover(Space{At: attacker}, Space{At: target}, creatures)
+	return t.lineCover(attacker, target, func(sq Square) bool { return inSet(creatures, sq) })
 }
 
 // lineCover is the cover along one line, from one square to another.

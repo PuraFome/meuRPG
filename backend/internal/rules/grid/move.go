@@ -182,6 +182,9 @@ type Mover struct {
 	// Side is the side, in squares, of the space the mover takes (Size.Side); 0 or 1 is one square. The squares of a move
 	// are then the mover's stored ones: the top-left square of its space.
 	Side int
+	// Squeezes says the mover may squeeze into a space one size smaller than its own (SRD 5.1, "Squeezing into a
+	// Smaller Space"), on the way and where it ends; see RoomFor. A jump never squeezes.
+	Squeezes bool
 }
 
 // Speeds are a mover's speeds, in tenths of a foot, on the surfaces a move can enter, and what it already spent this turn. Switching
@@ -253,8 +256,8 @@ type Move struct {
 	// way.
 	By StopReason
 	// CostDFt is the cost in tenths of a foot: the length of the line plus 50
-	// for each square of difficult terrain or holding another creature it
-	// enters, the destination included.
+	// for each step that enters difficult terrain or another creature's space,
+	// the destination included, and 50 for each squeezed step.
 	CostDFt int
 	// Entered are the squares the line enters, in order, the destination last: for a bigger mover, its stored square at
 	// each step.
@@ -276,6 +279,8 @@ type Move struct {
 	// the floor after the swim is held to the walking speed); 0 when every step fits. LeftAfterDFt is what the mover has left at
 	// the speed of the surface it ends on. Both are 0 without Speeds, where the caller compares CostDFt with its own left.
 	OverDFt, LeftAfterDFt int
+	// Squeezed says the mover ends squeezed.
+	Squeezed bool
 }
 
 // Move is the cost of a straight move from one square to another: the
@@ -291,10 +296,15 @@ type Move struct {
 //
 // A mover of Side above 1 takes its stored square along the line, and these
 // rules judge the squares its space newly enters at each step: any of them
-// solid blocks, a corner step is a squeeze when it is one for any square of the
-// space, and the step costs 5 ft more once when any of them is difficult or
-// occupied. Its whole final space must end clear of solid squares and of
-// creatures it may not share with.
+// solid blocks, and the step costs 5 ft more once when any of them is
+// difficult or occupied. A corner step needs no squeeze rule of its own, since
+// the space enters both squares beside its leading corner. Its whole final
+// space must end clear of solid squares and of creatures it may not share
+// with.
+//
+// A mover that Squeezes takes a step, or ends, where its space does not fit
+// but a block one square smaller inside it does, reached from such a block of
+// the step before. The step then judges that block alone and costs 5 ft more.
 func (t Terrain) Move(from, to Square, occ Occupants, m Mover) Move {
 	return t.walk(from, to, occ, m, false)
 }
@@ -305,6 +315,7 @@ func (t Terrain) Move(from, to Square, occ Occupants, m Mover) Move {
 // nor a door that is not open (a jumper cannot open one on the way), and it
 // cannot end in a square another creature holds.
 func (t Terrain) Jump(from, to Square, occ Occupants, m Mover) Move {
+	m.Squeezes = false
 	return t.walk(from, to, occ, m, true)
 }
 
@@ -315,27 +326,26 @@ func (t Terrain) walk(from, to Square, occ Occupants, m Mover, clears bool) Move
 	line := Line(from, to)
 	length := lengthDFt(from, to)
 	res := Move{CostDFt: length, Entered: make([]Square, 0, len(line))}
+	way := occ
+	if clears {
+		way = nil // a jump clears the creatures on the way; where it ends is judged apart
+	}
 	var paid surfaceCount
-	lc := lineCost{from: from}
-	at, buf := from, m.strideBuffer()
-	for _, s := range line {
-		st := m.stride(at, s, buf)
-		at = s.Square
-		if by := t.walkStep(&res, st, occ, m, clears); by != StopNone {
-			return Move{Blocked: true, By: by}
-		}
-		paid.add(t.unpaidUnder(st.after, m))
-		if m.Speeds != nil && !clears {
-			occupied, _ := m.meets(occ, st.entered)
-			res.OverDFt = max(res.OverDFt, lc.overAt(t, st, occupied, m))
-			res.LeftAfterDFt = m.Speeds.LeftAt(t.surfaceUnder(st.after)) - lc.floor
-		}
+	var stands footing
+	var by StopReason
+	if m.Side <= 1 {
+		paid, by = t.walkOne(&res, line, from, way, m, clears)
+	} else {
+		paid, stands, by = t.walkSpace(&res, line, t.pace(from, to, way, m), clears)
 	}
-	if len(line) > 0 {
-		if by := t.endBlock(m.space(to), occ, m); by != StopNone {
-			return Move{Blocked: true, By: by}
-		}
+	if by != StopNone {
+		return Move{Blocked: true, By: by}
 	}
+	squeezed, by := t.endBlock(m.space(to), stands, occ, m)
+	if by != StopNone && len(line) > 0 {
+		return Move{Blocked: true, By: by}
+	}
+	res.Squeezed = squeezed
 	if !clears { // a jump clears what is on the way: no swim, no climb, no crawl
 		res.SurfaceDFt, res.Surface = paid.extraDFt(length, len(res.Entered))
 		_, res.ClimbDFt = paid.parts(length, len(res.Entered))
@@ -346,8 +356,64 @@ func (t Terrain) walk(from, to Square, occ Occupants, m Mover, clears bool) Move
 	return res
 }
 
-// lineCost is the cost of a straight move up to each square it enters, as it grows along the line: the length to the center of the
-// square, the extras of the difficult squares and creatures entered, the swim's and the climb's share, and the crawl. Move and MoveUntil
+// walkOne takes a one-square mover along the line, adding to res, and returns
+// the surfaces it paid for and what blocks the move, or StopNone.
+func (t Terrain) walkOne(res *Move, line []Step, from Square, way Occupants, m Mover, clears bool) (surfaceCount, StopReason) {
+	var paid surfaceCount
+	lc := lineCost{from: from}
+	for _, s := range line {
+		occupied, by := t.oneStep(s, way, m)
+		if by != StopNone {
+			return paid, by
+		}
+		if t.door(s.Square) == DoorClosed {
+			if clears {
+				return paid, StopWall
+			}
+			res.Opens = append(res.Opens, s.Square)
+		}
+		res.Entered = append(res.Entered, s.Square)
+		sf := t.unpaidSurface(s.Square, m)
+		paid.add(sf)
+		if clears {
+			continue
+		}
+		var extra int
+		if occupied || t.DifficultFor(s.Square, m) {
+			extra = DFtPerSquare
+		}
+		res.CostDFt += extra
+		if m.Speeds != nil {
+			under := t.Surface.Get(s.Square.Col, s.Square.Row)
+			res.OverDFt = max(res.OverDFt, m.Speeds.over(lc.add(extra, sf, s.Square, m), under))
+			res.LeftAfterDFt = m.Speeds.LeftAt(under) - lc.floor
+		}
+	}
+	return paid, StopNone
+}
+
+// walkSpace is walkOne for a bigger mover; it also returns how the mover stands
+// at the end of the line.
+func (t Terrain) walkSpace(res *Move, line []Step, p pace, clears bool) (surfaceCount, footing, StopReason) {
+	var paid surfaceCount
+	lc := lineCost{from: p.at}
+	for _, s := range line {
+		tr := p.tread(s)
+		if by := t.walkStep(res, tr, p.m, clears); by != StopNone {
+			return paid, footing{}, by
+		}
+		p.take(tr)
+		paid.add(t.unpaidUnder(tr, p.m))
+		if p.m.Speeds != nil && !clears {
+			res.OverDFt = max(res.OverDFt, lc.overAt(t, tr, p.m))
+			res.LeftAfterDFt = p.m.Speeds.LeftAt(t.surfaceUnder(tr)) - lc.floor
+		}
+	}
+	return paid, p.footing, StopNone
+}
+
+// lineCost is the cost of a straight move up to each step, as it grows along the line: the length to the center of the stored
+// square, the extras of the steps (difficult terrain, creatures, squeezing), the swim's and the climb's share, and the crawl. Move and MoveUntil
 // both count with it, so what is planned and what really happens cannot differ. The cost never goes down along the line.
 type lineCost struct {
 	from   Square
@@ -358,22 +424,28 @@ type lineCost struct {
 }
 
 // enter counts the next step of the line and returns the cost of the move up to it.
-func (l *lineCost) enter(t Terrain, st stride, occupied bool, m Mover) int {
-	l.extras += t.extraDFt(st.entered, occupied, m)
-	l.paid.add(t.unpaidUnder(st.after, m))
+func (l *lineCost) enter(t Terrain, tr *tread, m Mover) int {
+	return l.add(t.treadExtraDFt(tr, m), t.unpaidUnder(tr, m), tr.after.At, m)
+}
+
+// add counts one step, to the stored square at, with what it costs on top of
+// the line and the surface it pays for.
+func (l *lineCost) add(extra int, sf Surface, at Square, m Mover) int {
+	l.extras += extra
+	l.paid.add(sf)
 	l.n++
-	length := lengthDFt(l.from, st.after.At)
+	length := lengthDFt(l.from, at)
 	surface, _ := l.paid.extraDFt(length, l.n)
 	l.floor = max(l.floor, length+l.extras+surface+crawlDFt(length, m))
 	return l.floor
 }
 
 // overAt enters a step and says how far the cost up to it goes past the speed of the surface the mover is on there.
-func (l *lineCost) overAt(t Terrain, st stride, occupied bool, m Mover) int {
-	return m.Speeds.over(l.enter(t, st, occupied, m), t.surfaceUnder(st.after))
+func (l *lineCost) overAt(t Terrain, tr *tread, m Mover) int {
+	return m.Speeds.over(l.enter(t, tr, m), t.surfaceUnder(tr))
 }
 
-// surfaceCount counts the squares a move enters that make the mover swim or climb without the speed for it.
+// surfaceCount counts the squares (or, for a move, the steps) that make the mover swim or climb without the speed for it.
 type surfaceCount struct{ water, climb int }
 
 func (c *surfaceCount) add(sf Surface) {
@@ -428,31 +500,24 @@ func (t Terrain) unpaidSurface(sq Square, m Mover) Surface {
 	return SurfaceFloor
 }
 
-// walkStep enters one step of a straight move or a jump into res, and says
+// walkStep enters one step of a bigger mover's move or jump into res, and says
 // what blocks the move there, or StopNone when it goes on.
-func (t Terrain) walkStep(res *Move, st stride, occ Occupants, m Mover, clears bool) StopReason {
-	if _, by := t.strideBlock(st); by != StopNone {
-		return by
+func (t Terrain) walkStep(res *Move, tr *tread, m Mover, clears bool) StopReason {
+	if tr.by != StopNone {
+		return tr.by
 	}
-	for _, sq := range st.entered {
+	for _, sq := range tr.gains {
 		if t.door(sq) != DoorClosed {
 			continue
 		}
 		if clears {
 			return StopWall
 		}
-		res.Opens = append(res.Opens, sq)
+		res.Opens = appendNew(res.Opens, sq)
 	}
-	res.Entered = append(res.Entered, st.Square)
-	// A jump clears the creatures on the way; a walk has to get through each
-	// one. Where the move ends is judged apart (endBlock).
-	if clears {
-		return StopNone
-	}
-	occupied, passable := m.meets(occ, st.entered)
-	res.CostDFt += t.extraDFt(st.entered, occupied, m)
-	if !passable {
-		return StopOccupied
+	res.Entered = append(res.Entered, tr.Square)
+	if !clears {
+		res.CostDFt += t.treadExtraDFt(tr, m)
 	}
 	return StopNone
 }
@@ -522,7 +587,8 @@ type Stopped struct {
 	CostDFt int
 	// Reason is why it ended before the destination, or StopNone.
 	Reason StopReason
-	// Entered are the squares it really entered up to Reached, Reached last.
+	// Entered are the squares it really entered up to Reached, Reached last: for a bigger mover, its stored square at each
+	// step.
 	Entered []Square
 	// Marked says the mover entered a square of the stop set (a trap's area)
 	// and MarkedAt is the first one: the trap fires there, even when the mover
@@ -530,11 +596,11 @@ type Stopped struct {
 	// Reached is an earlier square.
 	Marked   bool
 	MarkedAt Square
-	// Opens are the closed doors the mover really entered (Entered, so only up to
-	// Reached), in order: the move opens them (RN-26).
+	// Opens are the closed doors the mover really entered (up to Reached), in
+	// order: the move opens them (RN-26).
 	Opens []Square
 	// LockedAt is the locked door that stopped the move, when Reason is
-	// StopLocked: the square right after Reached on the line.
+	// StopLocked: the square the step right after Reached would enter.
 	LockedAt Square
 }
 
@@ -564,20 +630,21 @@ type Stopped struct {
 //
 // For a mover of Side above 1 (see Move), Reached and Entered are stored
 // squares, MarkedAt and LockedAt the square of its space that hit the trap or
-// the door, and it backs up to the last place its whole space may end in.
+// the door (a trap fires for any square the space newly enters, squeezed or
+// not), and it backs up to the last place it may end in: with its whole space,
+// or squeezed, if it squeezed its way in there (SqueezedAt says it ends so).
 func (t Terrain) MoveUntil(from, to Square, occ Occupants, m Mover, stopAt Set, left int) Stopped {
 	if !t.Grid.Valid() || !t.Grid.Contains(from) || !t.Grid.Contains(to) {
 		return Stopped{Reached: from, Reason: StopWall}
 	}
 	line := Line(from, to)
 	u := untilWalk{
-		t: t, from: from, to: to, occ: occ, m: m, stopAt: stopAt, left: left,
+		t: t, to: to, occ: occ, m: m, stopAt: stopAt, left: left,
 		res:     Stopped{Reached: from},
 		cost:    lineCost{from: from},
-		at:      from,
-		buf:     m.strideBuffer(),
+		pace:    t.pace(from, to, occ, m),
 		entered: make([]Square, 0, len(line)),
-		costs:   make([]int, 0, len(line)),
+		trail:   make([]footprint, 0, len(line)),
 	}
 	for _, s := range line {
 		if u.step(s) {
@@ -590,54 +657,65 @@ func (t Terrain) MoveUntil(from, to Square, occ Occupants, m Mover, stopAt Set, 
 
 // untilWalk is one MoveUntil on its way along the line.
 type untilWalk struct {
-	t        Terrain
-	from, to Square
-	occ      Occupants
-	m        Mover
-	stopAt   Set
-	left     int
-	res      Stopped
-	entered  []Square
-	costs    []int // the cost of the move up to each entered square
-	reason   StopReason
-	cost     lineCost // what the squares entered so far cost
-	at       Square   // the stored square reached on the line
-	buf      []Square // the squares the current step newly enters
+	t       Terrain
+	to      Square
+	occ     Occupants
+	m       Mover
+	stopAt  Set
+	left    int
+	res     Stopped
+	entered []Square
+	trail   []footprint // one for each entered square
+	opens   []Square
+	reason  StopReason
+	cost    lineCost // what the steps taken so far cost
+	pace    pace
 }
 
-// step enters one square of the line, or stops before it, and says whether
+// footprint is what one step taken leaves behind, in case the move ends there.
+type footprint struct {
+	cost    int // the cost of the move up to the step
+	opens   int // the doors opened up to the step
+	footing footing
+}
+
+// step takes one step along the line, or stops before it, and says whether
 // the move ends there.
 func (u *untilWalk) step(s Step) bool {
-	st := u.m.stride(u.at, s, u.buf)
-	if sq, by := u.t.strideBlock(st); by != StopNone {
-		u.reason = by
-		if by == StopLocked {
-			u.res.LockedAt = sq
+	tr := u.pace.tread(s)
+	if tr.by != StopNone {
+		u.reason = tr.by
+		if tr.by == StopLocked {
+			u.res.LockedAt = tr.hit
 		}
 		return true
 	}
-	occupied, passable := u.m.meets(u.occ, st.entered)
-	if !passable {
-		u.reason = StopOccupied
-		return true
-	}
 	next := u.cost
-	cost := next.enter(u.t, st, occupied, u.m)
-	if cost > u.left || (u.m.Speeds != nil && u.m.Speeds.over(cost, u.t.surfaceUnder(st.after)) > 0) {
+	cost := next.enter(u.t, tr, u.m)
+	if cost > u.left || (u.m.Speeds != nil && u.m.Speeds.over(cost, u.t.surfaceUnder(tr)) > 0) {
 		u.reason = StopMovement
 		return true
 	}
-	u.cost, u.at = next, s.Square
+	u.cost = next
+	u.pace.take(tr)
+	for _, sq := range tr.gains {
+		if u.t.door(sq) == DoorClosed {
+			u.opens = appendNew(u.opens, sq)
+		}
+	}
 	u.entered = append(u.entered, s.Square)
-	u.costs = append(u.costs, cost)
-	return u.mark(st)
+	u.trail = append(u.trail, footprint{cost: cost, opens: len(u.opens), footing: tr.footing})
+	return u.mark(tr.stride)
 }
 
 // mark stops the move on the first step that enters a square of the stop set
 // (the trap fires there); on the destination the move simply ends.
 func (u *untilWalk) mark(st stride) bool {
-	i := slices.IndexFunc(st.entered, func(sq Square) bool { return inSet(u.stopAt, sq) })
-	if u.res.Marked || i < 0 {
+	if u.res.Marked || u.stopAt == nil {
+		return false
+	}
+	i := slices.IndexFunc(st.entered, u.stopAt.Has)
+	if i < 0 {
 		return false
 	}
 	u.res.Marked, u.res.MarkedAt = true, st.entered[i]
@@ -648,14 +726,15 @@ func (u *untilWalk) mark(st stride) bool {
 }
 
 // backUp takes the mover back to the last square it may end in: it never
-// ends in a square it may not share, nor with part of its space in a solid one.
+// ends in a square it may not share, nor with part of its space in a solid one
+// unless it squeezed its way there.
 func (u *untilWalk) backUp() {
-	for len(u.entered) > 0 {
-		by := u.t.endBlock(u.m.space(u.entered[len(u.entered)-1]), u.occ, u.m)
+	for n := len(u.entered); n > 0; n = len(u.entered) {
+		_, by := u.t.endBlock(u.m.space(u.entered[n-1]), u.trail[n-1].footing, u.occ, u.m)
 		if by == StopNone {
 			return
 		}
-		u.entered, u.costs = u.entered[:len(u.entered)-1], u.costs[:len(u.costs)-1]
+		u.entered, u.trail = u.entered[:n-1], u.trail[:n-1]
 		if !u.res.Marked && u.reason != StopLocked { // the lock is the better answer
 			u.reason = by
 		}
@@ -668,13 +747,15 @@ func (u *untilWalk) result() Stopped {
 	if res.Marked && u.reason == StopNone {
 		u.reason = StopMarked // the destination is in the area too
 	}
-	if len(u.entered) > 0 {
-		res.Reached = u.entered[len(u.entered)-1]
-		res.CostDFt = u.costs[len(u.costs)-1]
+	if n := len(u.entered); n > 0 {
+		res.Reached = u.entered[n-1]
+		res.CostDFt = u.trail[n-1].cost
+		if opened := u.trail[n-1].opens; opened > 0 {
+			res.Opens = u.opens[:opened]
+		}
 	}
 	res.Reason = u.reason
 	res.Entered = u.entered
-	res.Opens = u.t.doorsOpened(u.from, u.entered, u.m)
 	return res
 }
 

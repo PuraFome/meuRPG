@@ -94,6 +94,8 @@ func TestSpaceLeavesReach(t *testing.T) {
 		{"away east", sq(6, 5), sq(10, 5), 2, one, grid.Reaction{Leaves: true, LastInReach: sq(6, 5)}},
 		{"past it", sq(6, 5), sq(1, 5), 2, one, grid.Reaction{Leaves: true, LastInReach: sq(3, 5)}},
 		{"passing through from outside", sq(9, 6), sq(0, 6), 2, one, grid.Reaction{Leaves: true, LastInReach: sq(3, 6)}},
+		{"past it to the west, beside it at the start", sq(3, 5), sq(0, 5), 2, one, grid.Reaction{Leaves: true, LastInReach: sq(3, 5)}},
+		{"away north, beside it at the start", sq(5, 3), sq(5, 0), 2, one, grid.Reaction{Leaves: true, LastInReach: sq(5, 3)}},
 		{"never near", sq(0, 0), sq(9, 0), 2, one, grid.Reaction{}},
 		{"from a large reactor", sq(7, 5), sq(10, 5), 1, large(5, 5), grid.Reaction{Leaves: true, LastInReach: sq(7, 5)}},
 		{"along a large reactor", sq(7, 5), sq(7, 6), 1, large(5, 5), grid.Reaction{}},
@@ -120,6 +122,20 @@ func TestSpaceCover(t *testing.T) {
 	}
 	if got := tr.SpaceCover(big, large(5, 2), grid.Squares{sq(5, 2)}); got != grid.CoverNone {
 		t.Errorf("overlapping spaces: %d, want none", got)
+	}
+	// The attacker's own squares never cover, nor do they when it is shot at.
+	walled := blank(5, 4)
+	walled.Walls = grid.NewLayer(walled.Grid)
+	for _, s := range []grid.Square{sq(1, 3), sq(1, 2), sq(4, 3)} {
+		walled.Walls.Set(s.Col, s.Row, true)
+	}
+	body, lone := large(1, 0), grid.Space{At: sq(0, 3)}
+	own := grid.Squares(body.Squares())
+	if got := walled.SpaceCover(body, lone, own); got != grid.CoverNone {
+		t.Errorf("the attacker's own squares: %d, want none", got)
+	}
+	if got := walled.SpaceCover(lone, body, own); got != grid.CoverNone {
+		t.Errorf("the target's own squares, from afar: %d, want none", got)
 	}
 	// The least cover counts: a wall hides the stored square and not the one below it.
 	corner := open(6, "..#...", "......", "......")
@@ -173,11 +189,11 @@ func TestBigMoverAtTheEdges(t *testing.T) {
 }
 
 // checkFits: a creature of the size can stand, and end a move from (1,1), on at
-// only when it fits there.
+// only when it has room there.
 func checkFits(t *testing.T, tr grid.Terrain, size grid.Size, at grid.Square, fits bool) {
 	t.Helper()
-	if got := tr.Fits(grid.SpaceOf(at, size)); got != fits {
-		t.Errorf("size %d at %v: Fits %v", size, at, got)
+	if got, _ := tr.RoomFor(grid.SpaceOf(at, size), nil, bigMover(size)); (got == grid.RoomFree) != fits {
+		t.Errorf("size %d at %v: room %d", size, at, got)
 	}
 	if mv := tr.Move(sq(1, 1), at, nil, bigMover(size)); mv.Blocked == fits || (mv.Blocked && mv.By != grid.StopWall) {
 		t.Errorf("size %d to %v: %+v", size, at, mv)
@@ -207,14 +223,21 @@ func TestBigMoverAndDoors(t *testing.T) {
 	}
 }
 
-func TestBigMoverSqueezesAtTheLeadingCorner(t *testing.T) {
+// On a corner step the space enters both squares beside its leading corner, so
+// no squeeze rule is needed: a wall there blocks and two shut doors both open.
+func TestBigMoverAtTheLeadingCorner(t *testing.T) {
 	t.Parallel()
 	tr := blank(4, 4)
 	tr.Doors = grid.NewDoorLayer(tr.Grid)
 	tr.Doors.Set(2, 1, grid.DoorClosed)
 	tr.Doors.Set(1, 2, grid.DoorClosed)
-	if mv := tr.Move(sq(0, 0), sq(1, 1), nil, bigMover(grid.SizeLarge)); !mv.Blocked || mv.By != grid.StopWall {
+	doors := []grid.Square{sq(2, 1), sq(1, 2)}
+	if mv := tr.Move(sq(0, 0), sq(1, 1), nil, bigMover(grid.SizeLarge)); mv.Blocked || !slices.Equal(mv.Opens, doors) {
 		t.Errorf("two shut doors beside the corner: %+v", mv)
+	}
+	wall := open(4, "....", "..#.", "....", "....")
+	if mv := wall.Move(sq(0, 0), sq(1, 1), nil, bigMover(grid.SizeLarge)); !mv.Blocked || mv.By != grid.StopWall {
+		t.Errorf("a wall beside the corner: %+v", mv)
 	}
 }
 
@@ -230,7 +253,7 @@ func TestBigMoverPaysOncePerStep(t *testing.T) {
 	if mv := tr.Move(sq(0, 0), sq(2, 0), occ, m); !mv.Blocked {
 		t.Errorf("ends on a creature: %+v", mv)
 	}
-	// Two steps, each with something that costs more: 100 + 50 + 50.
+	// Four squares, and two steps with something that costs more: 200 + 50 + 50.
 	if mv := tr.Move(sq(0, 0), sq(4, 0), occ, m); mv.CostDFt != 200+100 {
 		t.Errorf("cost %d, want 300", mv.CostDFt)
 	}
