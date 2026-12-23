@@ -369,6 +369,7 @@ Hiding and showing tell the players the same hint as any change of the scene, so
 "Dar a fala" to a hidden NPC shows it: the master's tap means that it speaks now.
 A line the master sends in the scene's conversation as a hidden NPC names it for the readers he chose and nothing else of it: not its portrait, not a place on the stage; only "Dar a fala" shows it.
 A cast by or on an NPC, made while a scene is open to some players, is read in the list and the log by the players who were in the scene when it was made (and, for one that takes time, when it finished), and by no one who came in later.
+One that takes time and finishes with no scene open keeps those players; one that finishes with the scene open to the whole table follows the scene open from then on, like a cast made then.
 A cast of their own character stays theirs, without the NPC target for a player who was not among them.
 
 **Who is in the scene** (["Quem está na cena"](stories.md#mr-015-rp-scene-actions), [MR-015](stories.md#mr-015-rp-scene-actions)).

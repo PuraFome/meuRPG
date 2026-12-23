@@ -369,6 +369,7 @@ Esconder e mostrar dão aos jogadores o mesmo aviso de qualquer mudança da cena
 "Dar a fala" a um NPC escondido o mostra: o toque do mestre quer dizer que ele fala agora.
 Uma fala que o mestre manda na conversa da cena como um NPC escondido o nomeia para os leitores que ele escolheu e nada mais dele: nem o retrato, nem um lugar no palco; só "Dar a fala" o mostra.
 Uma conjuração feita por um NPC ou sobre um NPC, enquanto uma cena está aberta só para alguns, é lida na lista e no registro pelos jogadores que estavam na cena quando ela foi feita (e, na que leva tempo, quando foi concluída), e por ninguém que entrou depois.
+A que leva tempo e é concluída sem cena aberta mantém esses jogadores; a concluída com a cena aberta para todos passa a seguir a cena aberta dali em diante, como uma conjuração feita nesse momento.
 A conjuração do próprio personagem continua sendo dele, sem o alvo NPC para o jogador que não estava entre eles.
 
 **Quem está na cena** (["Quem está na cena"](historias.md#mr-015-ações-da-cena-de-rp), [MR-015](historias.md#mr-015-ações-da-cena-de-rp)).

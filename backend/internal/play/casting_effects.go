@@ -134,7 +134,7 @@ func (s *Service) finishCastRow(ctx context.Context, c *combatTx, plan castPlan,
 	if err != nil {
 		return fmt.Errorf("encode the cast's targets: %w", err)
 	}
-	audience, err := keptAudience(ctx, c, plan.row.Audience) // who is in the scene when a long casting finishes, too
+	scene, err := sceneNow(ctx, c) // who is in the scene when a long casting finishes, too
 	if err != nil {
 		return err
 	}
@@ -143,7 +143,7 @@ func (s *Service) finishCastRow(ctx context.Context, c *combatTx, plan castPlan,
 		Concentrating: lasts && plan.osp.Spell.Concentration, Targets: targets,
 		DiceCount: rolled.count, DiceSides: rolled.sides, RollFaces: castrow.Faces(rolled.faces), RollTotal: rolled.total,
 		Physical: rolled.physical, CreatureIds: nonNil(out.created), CastAt: &now,
-		SlotLevel: castSlotLevel(plan.slot), SlotPact: plan.slot != nil && plan.slot.Pact, Audience: audience,
+		SlotLevel: castSlotLevel(plan.slot), SlotPact: plan.slot != nil && plan.slot.Pact, Audience: castrow.AtFinish(plan.row.Audience, scene),
 	})
 	if err != nil {
 		return fmt.Errorf("finish the cast: %w", err)

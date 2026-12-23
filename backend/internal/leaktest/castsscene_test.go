@@ -92,12 +92,12 @@ func TestRN10_ACastWithAnNPCFollowsTheSceneAudience(t *testing.T) {
 	if w.castsOf(w.ana)[own] != nil {
 		t.Error("Ana reads Caio's cast on an NPC")
 	}
-	w.setSceneTo(w.ana) // Caio is out: he was in when both casts were made, and keeps them as he read them
-	if got := w.castsOf(w.caio)[own]; len(got.GetTargets()) != 1 {
-		t.Errorf("Caio, taken out of the scene, reads targets %v of an earlier cast, want the NPC", got.GetTargets())
-	}
-	if w.castsOf(w.caio)[byNPC] == nil {
-		t.Error("Caio, taken out of the scene, no longer reads the NPC's earlier cast")
+	read := w.castsOf(w.caio)
+	w.setSceneTo(w.ana) // Caio is out: he was in when both casts were made, and keeps them, with no ID of a stage that is not his to read
+	for _, id := range []string{own, byNPC} {
+		if got, want := w.castsOf(w.caio)[id], offStage(read[id]); !proto.Equal(got, want) {
+			t.Errorf("Caio, taken out of the scene, reads %v of an earlier cast, want %v", got, want)
+		}
 	}
 	later := cure(w.toren.GetId(), w.healer.GetId()) // by the master, for Caio's character, while Caio is out
 	got := w.castsOf(w.caio)[later]
@@ -108,7 +108,108 @@ func TestRN10_ACastWithAnNPCFollowsTheSceneAudience(t *testing.T) {
 		t.Errorf("the master reads targets %v, want the NPC", got.GetTargets())
 	}
 
+	w.checkEveryReader(t, read[own].GetTargets()[0].GetCharacterId()) // Caio names the NPC by its place on the stage
 	w.checkCastOutOfAudience(t, ana, func() string { return cure(w.healer.GetId(), w.toren.GetId()) })
+}
+
+// offStage is the cast as a player in its audience reads it out of the scene: the NPCs with no stage ID.
+func offStage(c *playv1.OutsideCast) *playv1.OutsideCast {
+	out := proto.Clone(c).(*playv1.OutsideCast)
+	if out.GetCasterIsNpc() {
+		out.CasterId = ""
+	}
+	for _, target := range out.GetTargets() {
+		if target.GetNpc() {
+			target.CharacterId = ""
+		}
+	}
+	return out
+}
+
+// castHints runs the road and counts the hints of the casts each stream got of it.
+func (w *world) castHints(streams []*streamWatcher, road func()) []int {
+	w.settle(streams...)
+	from := make([]int, len(streams))
+	for i, sw := range streams {
+		from[i] = sw.count()
+	}
+	road()
+	w.settle(streams...)
+	out := make([]int, len(streams))
+	for i, sw := range streams {
+		for _, ev := range sw.since(from[i]) {
+			if ev.GetSpellCastsChanged() != nil {
+				out[i]++
+			}
+		}
+	}
+	return out
+}
+
+// checkEveryReader casts with Caio and Duda in the scene and then opens it to all. The master, Caio and Duda read the whole
+// list as before the change, and Ana, out of the audience, as with no such cast; the call, sent again with its key, answers
+// with the same cast; and the hint of each call goes to the same streams. The casts are one by the NPC on Caio's character
+// and one by Caio on the NPC.
+func (w *world) checkEveryReader(t *testing.T, npcEntry string) {
+	t.Helper()
+	ctx := t.Context()
+	duda := w.newPerson("Duda")
+	w.join(false, duda)
+	readers := []*person{w.master, w.caio, duda}
+	var streams []*streamWatcher // the readers', then Ana's
+	for _, p := range append(slices.Clone(readers), w.ana) {
+		streams = append(streams, w.watchStream(p))
+	}
+	list := func(p *person) *playv1.ListSpellCastsResponse {
+		return must(p.casting.ListSpellCasts(ctx, rq(&playv1.ListSpellCastsRequest{CampaignId: w.campaign})))
+	}
+	everyone := func() {
+		must(w.master.play.SetSceneAudience(ctx, rq(&playv1.SetSceneAudienceRequest{CampaignId: w.campaign, Audience: &playv1.SceneAudience{Everyone: true}})))
+	}
+	for _, c := range []struct {
+		by             *person
+		caster, target string
+	}{
+		{w.master, w.healer.GetId(), w.toren.GetId()},
+		{w.caio, w.toren.GetId(), npcEntry},
+	} {
+		everyone()
+		open := list(w.ana)
+		w.setSceneTo(w.caio, duda)
+		partial := list(w.ana)
+		req := &playv1.CastSpellOutsideCombatRequest{
+			CampaignId: w.campaign, CasterCharacterId: c.caster, SpellKey: "spell:cure-wounds", Slot: &playv1.SpellSlot{Level: 1},
+			TargetIds: []string{c.target}, IdempotencyKey: newKey(), Roll: &playv1.CastSpellOutsideCombatRequest_RollInApp{RollInApp: true},
+		}
+		var first, again *playv1.CastSpellOutsideCombatResponse
+		made := w.castHints(streams, func() { first = must(c.by.casting.CastSpellOutsideCombat(ctx, rq(req))) })
+		var read []*playv1.ListSpellCastsResponse
+		for _, p := range readers {
+			read = append(read, list(p))
+		}
+		check := func(when string, ana *playv1.ListSpellCastsResponse) {
+			t.Helper()
+			for i, p := range readers {
+				if got := list(p); !proto.Equal(got, read[i]) {
+					t.Errorf("%s: %s reads %v, want %v", when, p.name, got, read[i])
+				}
+			}
+			if got := list(w.ana); !proto.Equal(got, ana) {
+				t.Errorf("%s: Ana reads %v, want %v", when, got, ana)
+			}
+		}
+		check("scene open to some", partial)
+		everyone()
+		check("scene open to all", open)
+		retried := w.castHints(streams, func() { again = must(c.by.casting.CastSpellOutsideCombat(ctx, rq(req))) })
+		if !proto.Equal(again.GetCast(), first.GetCast()) {
+			t.Errorf("%s's call, sent again, answers %v, want %v", c.by.name, again.GetCast(), first.GetCast())
+		}
+		if want := []int{1, 1, 1, 0}; !slices.Equal(made, want) || !slices.Equal(retried, want) {
+			t.Errorf("hints of the cast %v and of the call sent again %v (master, Caio, Duda, Ana), want %v", made, retried, want)
+		}
+	}
+	w.setSceneTo(w.caio)
 }
 
 // checkCastOutOfAudience has Ana out of the audience of a cast by an NPC: her list and stream read as if it were never

@@ -246,8 +246,10 @@ The same correction of a character who is a combatant of the open combat, taken 
 **Who sees what (RN-10, RN-20).** The master reads every cast.
 A player names an NPC on the stage by its place on it (`StageNpc.id`), never by the character id, in the targets they send and in everything they read.
 A cast by an NPC that is not on the stage is stored with `secret = true`, read by the master only.
-Every cast keeps the audience of its scene (`spell_casts.audience`): the players in the scene when it was made and, for a long casting, also the ones in it when it finished; with the scene open to the whole table, or none open, it keeps none.
-A cast by or on an NPC is read, in the list, the log and the hint, by that audience and by the caster's own player, who reads no NPC target when out of it; one that keeps none follows the scene open now (`castrow.Audience`, `castrow.Outside`).
+Every cast keeps the audience of its scene (`spell_casts.audience`): the players in the scene when it was made and, for a long casting, also the ones in it when it finished; a scene counts only while it is open.
+A cast made with no scene open, or one open to the whole table, keeps none.
+A long casting that finishes with no scene open keeps its list as it is, and one that finishes with the scene open to the whole table keeps none (`castrow.AtCast`, `castrow.AtFinish`).
+A cast by or on an NPC is read, in the list, the log and the hint, by that audience and by the caster's own player, who reads no NPC target when out of it; one that keeps none follows the scene open now (`castrow.Outside`).
 A player who comes into the scene later does not get the earlier casts, and one taken out keeps the ones they were in the audience of.
 What a cast did to a target (`effect`, `amount`, `extra_hit_points`, HP before and after, armor class) goes only to the master and the target's player; everyone else reads the dice and the spell (`TestAHealingCastShowsItsEffectOnlyToTheTargetAndTheMaster`).
 The stream hint is `spell_casts_changed` (contentless); the caster and player targets also get `vitals_changed`.

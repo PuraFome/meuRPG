@@ -5,25 +5,45 @@ import (
 	"testing"
 )
 
-func TestAudience(t *testing.T) {
+func TestAtCast(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name     string
-		kept     []string
-		everyone bool
-		inScene  []string
-		want     []string // nil is none kept
+		name  string
+		scene Scene
+		want  []string // nil is none kept
 	}{
-		{"a cast being made", []string{}, false, []string{"b", "a"}, []string{"a", "b"}},
-		{"made with nobody in the scene", []string{}, false, nil, []string{}},
-		{"made with the scene open to all", []string{}, true, nil, nil},
-		{"finished with other players", []string{"b"}, false, []string{"a", "b"}, []string{"a", "b"}},
-		{"finished with the scene open to all", []string{"a"}, true, nil, nil},
-		{"none kept stays none", nil, false, []string{"a"}, nil},
+		{"no scene open", Scene{Players: []string{"a"}}, nil},
+		{"no scene open, marked open to all", Scene{Everyone: true}, nil},
+		{"open to some", Scene{Open: true, Players: []string{"b", "a"}}, []string{"a", "b"}},
+		{"open to some with nobody in", Scene{Open: true}, []string{}},
+		{"open to all", Scene{Open: true, Everyone: true}, nil},
 	} {
-		got := Audience(tc.kept, tc.everyone, tc.inScene)
-		if (got == nil) != (tc.want == nil) || !slices.Equal(got, tc.want) {
-			t.Errorf("%s: Audience() = %#v, want %#v", tc.name, got, tc.want)
+		if got := AtCast(tc.scene); (got == nil) != (tc.want == nil) || !slices.Equal(got, tc.want) {
+			t.Errorf("%s: AtCast() = %#v, want %#v", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestAtFinish(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		kept  []string
+		scene Scene
+		want  []string // nil is none kept
+	}{
+		{"no scene open", []string{"a"}, Scene{Players: []string{"b"}}, []string{"a"}},
+		{"no scene open, marked open to all", []string{"a"}, Scene{Everyone: true}, []string{"a"}},
+		{"no scene open, nobody kept", []string{}, Scene{}, []string{}},
+		{"no scene open, none kept", nil, Scene{}, nil},
+		{"open to some", []string{"b"}, Scene{Open: true, Players: []string{"b", "a"}}, []string{"a", "b"}},
+		{"open to some, nobody kept", []string{}, Scene{Open: true}, []string{}},
+		{"open to some, none kept", nil, Scene{Open: true, Players: []string{"a"}}, nil},
+		{"open to all", []string{"a"}, Scene{Open: true, Everyone: true}, nil},
+		{"open to all, none kept", nil, Scene{Open: true, Everyone: true}, nil},
+	} {
+		if got := AtFinish(tc.kept, tc.scene); (got == nil) != (tc.want == nil) || !slices.Equal(got, tc.want) {
+			t.Errorf("%s: AtFinish() = %#v, want %#v", tc.name, got, tc.want)
 		}
 	}
 }

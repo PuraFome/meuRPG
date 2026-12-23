@@ -10,14 +10,31 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 )
 
-// Audience is the audience a cast keeps (RN-10), from the one it has and the scene now: the players in either. A nil list
-// is none kept, and stays so; a scene open to everyone keeps none. An empty list is nobody, and is not nil. A cast being
-// made has an empty one.
-func Audience(kept []string, everyone bool, inScene []string) []string {
-	if kept == nil || everyone {
+// Scene is the scene of a session now, as the audience of a cast reads it. It counts only while it is open.
+type Scene struct {
+	Open, Everyone bool
+	Players        []string
+}
+
+// AtCast is the audience a cast keeps when it is made (RN-10): the players of a scene open to only some of them; with no
+// scene open, or one open to everyone, none (a nil list). An empty list is nobody, and is not nil.
+func AtCast(s Scene) []string {
+	if !s.Open {
 		return nil
 	}
-	out := append(append([]string{}, kept...), inScene...)
+	return AtFinish([]string{}, s)
+}
+
+// AtFinish is the audience a long casting keeps when it finishes, from the one it has and the scene then. With no scene
+// open it stays as it is. A scene open to some adds its players; one open to everyone keeps none; none kept stays so.
+func AtFinish(kept []string, s Scene) []string {
+	switch {
+	case !s.Open:
+		return kept
+	case kept == nil || s.Everyone:
+		return nil
+	}
+	out := append(append([]string{}, kept...), s.Players...)
 	slices.Sort(out)
 	return slices.Compact(out)
 }

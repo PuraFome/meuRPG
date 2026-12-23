@@ -326,8 +326,8 @@ Ids, spell keys and numbers, no personal data; cascades with the campaign, the s
 - `targets` is JSON with, per target, the character, the effect (`narrated`, `heal`, `temporary_hit_points`, `max_hit_points`, `armor_class`), the amounts and the HP before and after.
   `roll_faces` are the faces a healing spell rolled and `creature_ids` the creatures a summon made.
 - `secret` is set when an NPC that is not on stage cast it.
-- `audience` (`UUID[]`, `NULL`) is the accounts of the players of the scene when the cast was made, plus the ones in it when a long casting finishes.
-  `NULL` is none kept (the scene was open to the whole table, or none was open, or the row is older than the column): the scene open now rules.
+- `audience` (`UUID[]`, `NULL`) is the accounts of the players of the scene when the cast was made, plus the ones in it when a long casting finishes; a scene counts only while it is open, so a finish with none open keeps the list as it is.
+  `NULL` is none kept (the scene was open to the whole table, at the cast or at the finish, or none was open at the cast, or the row is older than the column): the scene open now rules.
   An empty list is nobody.
   It is never sent to a client, and erasing an account takes its ID out of it.
 - `carried_encounter_id` is the combat that carries the caster's concentration while a long cast goes on in it (`SET NULL`).

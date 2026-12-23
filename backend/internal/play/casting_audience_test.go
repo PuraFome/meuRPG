@@ -121,6 +121,58 @@ func TestRN10_ACastOutsideCombatKeepsTheAudienceOfItsScene(t *testing.T) {
 	}
 }
 
+// A long casting that finishes with no scene open keeps the audience it started with, and so does its hint, also once a
+// scene opens to others. With the point of the open scene deleted no scene is open, and a cast made then keeps none.
+func TestRN10_ACastingFinishedAfterItsSceneClosedKeepsItsAudience(t *testing.T) {
+	t.Parallel()
+	a := newCastingParty(t)
+	point, _ := a.h.newScene(a.mapID, "A torre", true, 3, sceneSpec{"skill:history", nil})
+	mage := a.npcMage(t)
+	a.openFor(t, point, a.ana)
+	a.onStage(t, mage)
+	long := a.mustCastOut(t, a.master, mage, alarmKey, nil, true, nil).GetCast().GetId()
+	a.closeScene(t)
+
+	ws := []*watcher{a.ana.watch(t, a.campaignID), a.bia.watch(t, a.campaignID), a.caio.watch(t, a.campaignID)}
+	for _, w := range ws {
+		w.ready(t)
+	}
+	onlyAna := func(when string, road func() error) {
+		t.Helper()
+		if err := road(); err != nil {
+			t.Fatalf("%s: %v", when, err)
+		}
+		a.master.markCurrentMap(t, a.campaignID, a.mapID, ws...)
+		for i, name := range []string{"Ana", "Bia", "Caio"} {
+			got := slices.ContainsFunc(ws[i].beforeMarker(t), func(ev *playv1.WatchGameSessionResponse) bool { return ev.GetSpellCastsChanged() != nil })
+			if got != (i == 0) {
+				t.Errorf("%s: %s hears of the casts: %t, want %t", when, name, got, i == 0)
+			}
+		}
+		a.wantKept(t, when, long, a.ana)
+		a.wantReaders(t, when, long, []*user{a.ana}, []*user{a.bia, a.caio})
+	}
+	onlyAna("finished with the scene closed", func() error {
+		_, err := a.finish(t, a.master, long)
+		return err
+	})
+	a.openFor(t, point, a.bia)
+	onlyAna("ended with the scene open to another player", func() error {
+		_, err := a.master.casting.EndActiveSpell(t.Context(), connect.NewRequest(&playv1.EndActiveSpellRequest{CampaignId: a.campaignID, CastId: long, IdempotencyKey: newKey()}))
+		return err
+	})
+
+	if _, err := a.h.pool.Exec(t.Context(), `DELETE FROM map_points WHERE id = $1`, point); err != nil {
+		t.Fatalf("delete the point of the open scene: %v", err)
+	}
+	a.onStage(t, mage)
+	after := a.mustCastOut(t, a.master, mage, magicMissileSpell, slotOfLevel(1), false, []*charactersv1.Character{a.toren}).GetCast().GetId()
+	if got := a.keptOf(t, after); got != nil {
+		t.Errorf("a cast made after the point of the scene was deleted keeps %v, want none", got)
+	}
+	a.wantReaders(t, "no scene open", after, []*user{a.ana, a.bia, a.caio}, nil)
+}
+
 // Erasing an account takes its ID out of the audiences of the casts (docs/privacy.md). A list that loses its last ID
 // stays, empty, and a cast with none kept stays so.
 func TestErasingAnAccountScrubsItsIDFromTheAudiencesOfTheCasts(t *testing.T) {
