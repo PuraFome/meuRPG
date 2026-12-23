@@ -526,7 +526,8 @@ message TableEffect {
   // accents), the key of a weapon of the SRD ("equipment:...") or of the table ("weapon:...@mesa"), or the key of
   // the unarmed strike ("attack:unarmed-strike"). It holds together with `weapon`: both must
   // choose the line. Refused: a name that names nothing the entry has, a name two lines of the
-  // entry share, a line of another entry, and `line` on any other effect type.
+  // entry share, a line of another entry, and `line` on any other effect type. An option of the
+  // set "table_feature" is of the same entry as the class that offers it, and shares its line names.
   string line = 99;
   // pseudo_weapon, ranged only: the long range, longer than `range_ft`, a multiple of 5, at
   // most 600. A target between the two ranges is attacked with disadvantage and one beyond it
@@ -1293,6 +1294,48 @@ message TableSpell {
   // no save and no attack, so its effect applies to ALL. Every refusal is at the effect or at a field
   // inside it ("table_spell.effect.modifiers[1].value"; see TableSpellEffect).
   TableSpellEffect effect = 20;
+  // A cantrip that is a melee weapon attack: the caster strikes with a melee weapon (or a melee
+  // pseudo_weapon of the sheet) and the spell adds to that attack. Unset: the spell is not one. Each
+  // weapon the cantrip can be made with is a line of the sheet (rules.v1.Attack.cast_spell_key).
+  // Needs a level of 0, a casting time of one action, a target of one creature and a range of touch or
+  // a distance in feet, with no attack, save, damage, heal, effect, zone or summon beside it (refused at
+  // ".weapon_attack"; the level, casting time, target and range at their own fields). It needs at
+  // least one of `hit`, `second` and `on_move` (".weapon_attack").
+  TableSpellWeaponAttack weapon_attack = 21;
+}
+
+// TableSpellTierDamage is damage of a weapon attack cantrip that grows by the cantrip tiers (character
+// levels 1, 5, 11 and 17). `dice` may be empty (nothing at level 1), and then `per_tier` is required:
+// an empty `dice` with a `per_tier` of 1d8 gives 0, 1d8, 2d8 and 3d8 at the four tiers. With
+// `adds_modifier` both may be empty.
+message TableSpellTierDamage {
+  // A damage type key ("damage-type:fire"). Refused at ".damage_type_key" when it is not one.
+  string damage_type_key = 1;
+  // Plain dice at level 1, such as "1d8"; empty for none. Refused at ".dice".
+  string dice = 2;
+  // The dice added at each tier above the first, plain and of the die of `dice`. Refused at ".per_tier".
+  string per_tier = 3;
+  // Adds the spellcasting modifier. Only the second creature's damage takes it (refused at
+  // ".adds_modifier" elsewhere); with it the damage exists at level 1 even with no dice.
+  bool adds_modifier = 4;
+}
+
+// TableSpellSecondCreature is the damage a weapon attack cantrip deals to another creature near the
+// target of a hit.
+message TableSpellSecondCreature {
+  TableSpellTierDamage damage = 1;
+  // How far from the target the other creature may be: 5 to 30 feet, in steps of 5 (".within_ft").
+  int32 within_ft = 2;
+}
+
+// TableSpellWeaponAttack is what a cantrip made with a weapon attack adds to it.
+message TableSpellWeaponAttack {
+  // Extra damage on the weapon's hit.
+  TableSpellTierDamage hit = 1;
+  // Damage to a second creature.
+  TableSpellSecondCreature second = 2;
+  // Damage the target of the hit takes if it moves afterwards.
+  TableSpellTierDamage on_move = 3;
 }
 
 // TableSummonTurnMode says how the creatures of a casting take their turns in a combat.

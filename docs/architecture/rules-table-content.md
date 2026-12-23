@@ -310,6 +310,7 @@ The value is one of:
 The content resolves a name to the line's key when it is built.
 It is refused at `.line` when it names nothing the entry has (`dangling_reference`), a line of another entry included.
 A name that two lines of the entry share is ambiguous (`bad_value`).
+An option of the set `table_feature` is of the same entry as the class that offers it, so it names that class's lines and the class names the option's.
 
 ### Power attack
 

@@ -7283,8 +7283,21 @@ type Attack struct {
 	Grip VersatileGrip `protobuf:"varint,30,opt,name=grip,proto3,enum=meurpg.rules.v1.VersatileGrip" json:"grip,omitempty"`
 	// The Portuguese name of the infusion on the weapon, empty when it has none. Read by the owner and the master only.
 	InfusionNamePt string `protobuf:"bytes,31,opt,name=infusion_name_pt,json=infusionNamePt,proto3" json:"infusion_name_pt,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Set on the line of a cantrip that is a weapon attack (TableSpell.weapon_attack) made with one weapon
+	// line: the spell's key ("spell:...@mesa"). The line is that weapon's (ability, bonuses, dice, grip and
+	// properties), with `kind` WEAPON and `key` "<cast_spell_key>@<weapon_key>". It takes the whole action, as
+	// an attack cantrip does: it is no attack of the Attack action and never a bonus action attack. Its range
+	// is the shorter of the spell's and the weapon's melee reach, with no throw and no long range. Empty on
+	// every other line.
+	CastSpellKey string `protobuf:"bytes,32,opt,name=cast_spell_key,json=castSpellKey,proto3" json:"cast_spell_key,omitempty"`
+	// The key of the weapon line the cantrip is made with ("equipment:dagger", "pseudo:...").
+	WeaponKey string `protobuf:"bytes,33,opt,name=weapon_key,json=weaponKey,proto3" json:"weapon_key,omitempty"`
+	// What the spell adds at the character's level, in Portuguese, such as "+1d8 trovejante no acerto" or
+	// "outra criatura a até 1,5 m: 1d8 + 3 de fogo", several parts separated by "; ". Empty when the spell
+	// adds nothing yet at this level.
+	CastAddsPt    string `protobuf:"bytes,34,opt,name=cast_adds_pt,json=castAddsPt,proto3" json:"cast_adds_pt,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Attack) Reset() {
@@ -7530,6 +7543,27 @@ func (x *Attack) GetGrip() VersatileGrip {
 func (x *Attack) GetInfusionNamePt() string {
 	if x != nil {
 		return x.InfusionNamePt
+	}
+	return ""
+}
+
+func (x *Attack) GetCastSpellKey() string {
+	if x != nil {
+		return x.CastSpellKey
+	}
+	return ""
+}
+
+func (x *Attack) GetWeaponKey() string {
+	if x != nil {
+		return x.WeaponKey
+	}
+	return ""
+}
+
+func (x *Attack) GetCastAddsPt() string {
+	if x != nil {
+		return x.CastAddsPt
 	}
 	return ""
 }
@@ -15247,7 +15281,7 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\x16no_material_components\x18\x0e \x01(\bR\x14noMaterialComponents\x12\x1b\n" +
 	"\tuses_cost\x18\x0f \x01(\x05R\busesCost\x12\x1d\n" +
 	"\n" +
-	"cast_level\x18\x10 \x01(\x05R\tcastLevel\"\xea\b\n" +
+	"cast_level\x18\x10 \x01(\x05R\tcastLevel\"\xd1\t\n" +
 	"\x06Attack\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x17\n" +
@@ -15287,7 +15321,12 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\x06thrown\x18\x1c \x01(\bR\x06thrown\x12%\n" +
 	"\x0eammunition_key\x18\x1d \x01(\tR\rammunitionKey\x122\n" +
 	"\x04grip\x18\x1e \x01(\x0e2\x1e.meurpg.rules.v1.VersatileGripR\x04grip\x12(\n" +
-	"\x10infusion_name_pt\x18\x1f \x01(\tR\x0einfusionNamePtB\x12\n" +
+	"\x10infusion_name_pt\x18\x1f \x01(\tR\x0einfusionNamePt\x12$\n" +
+	"\x0ecast_spell_key\x18  \x01(\tR\fcastSpellKey\x12\x1d\n" +
+	"\n" +
+	"weapon_key\x18! \x01(\tR\tweaponKey\x12 \n" +
+	"\fcast_adds_pt\x18\" \x01(\tR\n" +
+	"castAddsPtB\x12\n" +
 	"\x10_ammunition_left\"\xf9\x02\n" +
 	"\aFeature\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x12\n" +

@@ -1457,6 +1457,19 @@ message Attack {
   VersatileGrip grip = 30;
   // The Portuguese name of the infusion on the weapon, empty when it has none. Read by the owner and the master only.
   string infusion_name_pt = 31;
+  // Set on the line of a cantrip that is a weapon attack (TableSpell.weapon_attack) made with one weapon
+  // line: the spell's key ("spell:...@mesa"). The line is that weapon's (ability, bonuses, dice, grip and
+  // properties), with `kind` WEAPON and `key` "<cast_spell_key>@<weapon_key>". It takes the whole action, as
+  // an attack cantrip does: it is no attack of the Attack action and never a bonus action attack. Its range
+  // is the shorter of the spell's and the weapon's melee reach, with no throw and no long range. Empty on
+  // every other line.
+  string cast_spell_key = 32;
+  // The key of the weapon line the cantrip is made with ("equipment:dagger", "pseudo:...").
+  string weapon_key = 33;
+  // What the spell adds at the character's level, in Portuguese, such as "+1d8 trovejante no acerto" or
+  // "outra criatura a até 1,5 m: 1d8 + 3 de fogo", several parts separated by "; ". Empty when the spell
+  // adds nothing yet at this level.
+  string cast_adds_pt = 34;
 }
 
 // VersatileGrip says how a versatile weapon is held. The sheet has no hand for each piece of gear, so the
