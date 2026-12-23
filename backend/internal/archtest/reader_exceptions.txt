@@ -265,6 +265,10 @@ internal/play/combat_rollmode.go (*Service).answerRollMode mint 2
 internal/play/combat_rollmode.go (*Service).chooseMode flag 2
 internal/play/combat_rollmode.go (*Service).mustRollThisWay role 1
 internal/play/combat_save_window.go (*Service).windowToAnswer role 1
+internal/play/combat_second_creature.go (*Service).readSecondCreatures mint 1 # permanent: the list is as the attacker's player sees, whoever reads it
+internal/play/combat_second_creature.go (*damageFlow).chooseSecond mint 2 # permanent: the choice is judged by that same list
+internal/play/combat_second_creature.go secondViewerOf mint 1 # permanent: whose eyes make that list
+internal/play/combat_second_line.go (*logEntry).fillSecond flag 1 # permanent: the master has a second creature the fog of the roll hid
 internal/play/combat_setup.go (*Service).SubmitInitiative flag 1
 internal/play/combat_setup.go mayRollInitiative flag 1
 internal/play/combat_slowfall_window.go (*Service).answerSlowFall flag 4

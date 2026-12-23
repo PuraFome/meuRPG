@@ -8,6 +8,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seconddmg"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -21,13 +22,7 @@ import (
 // A typed sum has no faces, so nothing is floored.
 
 // countedDie is a die of damage that counted as another number than it showed.
-type countedDie struct {
-	Index int32 `json:"i"`
-	Face  int32 `json:"face"`
-	To    int32 `json:"to"`
-	// SourceKey is the table feature whose minimum raised the die.
-	SourceKey string `json:"source_key,omitempty"`
-}
+type countedDie = seconddmg.Die
 
 // damageFloorFor is the floor of the dice of a damage of the type: the highest of the damage minimums that cover it.
 // A minimum limited to a damage type covers only dice of that type, one without covers all of them. A tie keeps the
@@ -120,6 +115,10 @@ func (f *damageFlow) floorDamage(ctx context.Context) error {
 	}
 	if f.minimums = traits.RollMinimums; len(f.minimums) > 0 {
 		f.recountDice()
+		if two := f.second; two != nil { // a spell's dice: the minimums of its type count them too
+			sum, counted := countDamageDice(two.Faces, two.Sides, damageFloorFor(f.minimums, two.DamageType))
+			two.Total, two.Counted = max(sum+two.Bonus, 0), counted
+		}
 	}
 	return nil
 }

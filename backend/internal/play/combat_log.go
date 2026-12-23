@@ -24,6 +24,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seconddmg"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
@@ -106,7 +107,8 @@ type logEntry struct {
 	// neverRolled says the roll a Cutting Words line waits for is never written: its hold is gone with its roller or the combat.
 	neverRolled bool
 	// favor is the variant of a line about the Inspiration (combat_log_favor.go).
-	favor string
+	favor  string
+	second *seconddmg.Roll // the second creature of a weapon cantrip, its damage in pend
 }
 
 // damageLog is what became of one pending damage of a spell: where it is, the
@@ -933,6 +935,7 @@ func (b *logBuilder) partRemoved(e playdb.ListEncounterEventsRow, entry *logEntr
 		return true
 	}
 	host.hosts = append(host.hosts, e.ID)
+	b.hostSecond(host, ev)  // the second creature's damage stands when the hit's is taken back
 	if ev.AwaitsSum != "" { // the damage was taken back and awaits a new sum: its roll is no line, the part's name is the event's
 		entry.partLabel, entry.partHidden = ev.PartLabel, ev.PartHidden
 		return true
@@ -1042,6 +1045,7 @@ func (b *logBuilder) damageEvent(e playdb.ListEncounterEventsRow, entry *logEntr
 	}
 	host.hosts = append(host.hosts, e.ID)
 	host.land(e.Kind, entry.ev)
+	b.hostSecond(host, entry.ev)
 	return false
 }
 
@@ -1528,6 +1532,7 @@ func (e *logEntry) fillHitPoints(_ *logViewing, out *playv1.CombatLogEntry) bool
 
 func (e *logEntry) fillAttack(c *logViewing, out *playv1.CombatLogEntry) bool {
 	v := c.v
+	e.fillSecond(c, out)
 	out.Outcome = outcomeToProto[e.ev.Outcome]
 	out.AsReaction = e.ev.AsReaction
 	out.ReturnedToReach, out.ReturnBlocked = e.returned, v.master && e.returnBlocked

@@ -59,7 +59,9 @@ func (s *Service) takeOutOfGroup(ctx context.Context, c *combatTx, run *undoRun,
 	}); err != nil {
 		return actionEvent{}, fmt.Errorf("keep the damage that awaits the sum: %w", err)
 	}
+	two, settled := standingSecond(rolled)
 	return actionEvent{
+		Second: two, Settled: settled,
 		Round: c.enc.Round, Secret: secretOf(attacker, target), Fogged: rolled.Fogged, SeenBy: rolled.SeenBy, Actor: attacker.ID, Target: target.ID,
 		Pending: p.ID, Key: r.partKey, PartLabel: label, PartHidden: parts[pi].Hide || rolls[ri].Hide, AwaitsSum: awaited, DamageType: p.DamageType,
 		Undone: row.ID, UndoneKind: row.Kind, UndoneAlso: run.alsoUndone,
@@ -74,7 +76,7 @@ func (s *Service) takeOutOfGroup(ctx context.Context, c *combatTx, run *undoRun,
 func onlyWhatComesOut(ev actionEvent, removed partRecord) actionEvent {
 	ev.Slot, ev.ManeuverSpent = nil, nil
 	if two := ev.Second; two != nil { // the second creature's damage is no part of the hit's: it stands
-		ev.Second = nil
+		ev.Second, ev.standing = nil, two.Pending
 		ev.Settled = slices.DeleteFunc(slices.Clone(ev.Settled), func(h damageHit) bool { return h.Pending == two.Pending })
 	}
 	if ev.FeatureBefore == nil {

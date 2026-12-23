@@ -3,6 +3,8 @@
 package seconddmg
 
 import (
+	"errors"
+	"fmt"
 	"math"
 	"slices"
 
@@ -68,6 +70,16 @@ func Listed(list []*playv1.SecondCreature, id string) bool {
 	return slices.ContainsFunc(list, func(c *playv1.SecondCreature) bool { return c.GetCombatantId() == id })
 }
 
+// Die is one damage die a minimum raised: its place among the dice, what it showed and what it counts as. It is kept
+// with the roll, and read back.
+type Die struct {
+	Index int32 `json:"i"`
+	Face  int32 `json:"face"`
+	To    int32 `json:"to"`
+	// SourceKey is the table feature whose minimum raised the die.
+	SourceKey string `json:"source_key,omitempty"`
+}
+
 // Roll is the second damage of one roll: what was picked, the dice and how they came up. A held roll keeps it, and the
 // event of the roll keeps it with the pending damage it opened.
 type Roll struct {
@@ -84,6 +96,51 @@ type Roll struct {
 	// Total is never below 0.
 	Total    int32 `json:"total"`
 	Physical bool  `json:"physical,omitempty"`
+	// Fogged and SeenBy are who saw the creature when it was rolled, on a map with the fog of war: apart from who saw
+	// the hit's target.
+	// Counted are the dice a minimum raised.
+	Counted []Die    `json:"counted,omitempty"`
+	Fogged  bool     `json:"fogged,omitempty"`
+	SeenBy  []string `json:"seen_by,omitempty"`
+}
+
+// ReadBy says whether a reader has the second creature on the attack's line. The master does. A player does not one that
+// was hidden when it was rolled, is hidden now or that they did not see then: their line is one with no second creature.
+func (r Roll) ReadBy(master bool, userID string, hiddenNow bool) bool {
+	return master || (!r.Hidden && !hiddenNow && (!r.Fogged || slices.Contains(r.SeenBy, userID)))
+}
+
+// Typed checks the typed sum of a physical roll and keeps its dice as they came: it is taken with dice to roll by hand,
+// and only then. Its errors are for the caller's request.
+func (r Roll) Typed(sum int, has, inApp bool) (Roll, error) {
+	expr := r.Expr()
+	if (!inApp && expr.Count > 0) != has {
+		return r, ErrSum
+	}
+	if !has {
+		return r, nil
+	}
+	res, err := dice.Physical(expr, sum)
+	if err != nil {
+		return r, fmt.Errorf("the typed sum of %q must be %d to %d", PartKey, expr.Count, expr.Count*expr.Sides)
+	}
+	return r.With(res), nil
+}
+
+// ErrSum refuses a typed "second" sum that is missing or has no place.
+var ErrSum = errors.New(`typed_parts takes the "second" sum with a second creature and a physical roll, and only then`)
+
+// Roll is the roll with its dice rolled in the app.
+func (r Roll) Roll(roller dice.Roller) (Roll, error) {
+	expr := r.Expr()
+	res := dice.Result{Expr: expr, Modifier: expr.Modifier, Total: expr.Modifier}
+	if expr.Count > 0 {
+		var err error
+		if res, err = dice.Roll(roller, expr); err != nil {
+			return r, fmt.Errorf("roll the second damage: %w", err)
+		}
+	}
+	return r.With(res), nil
 }
 
 // Expr is the dice of the roll, with the casting modifier.

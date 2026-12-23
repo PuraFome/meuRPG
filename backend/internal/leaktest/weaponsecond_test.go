@@ -24,13 +24,16 @@ func (rt *rollsTable) secondCantrip(name string) string {
 			Components:  &rulesv1.TableSpellComponents{Verbal: true},
 			ClassKeys:   []string{"class:wizard"}, DescPt: []string{"Uma magia da mesa."},
 			Target: &rulesv1.TableSpellTarget{Kind: rulesv1.TableSpellTargetKind_TABLE_SPELL_TARGET_KIND_CREATURE},
-			WeaponAttack: &rulesv1.TableSpellWeaponAttack{Second: &rulesv1.TableSpellSecondCreature{WithinFt: 5,
-				Damage: &rulesv1.TableSpellTierDamage{DamageTypeKey: "damage-type:fire", PerTier: "1d8", AddsModifier: true}}},
+			WeaponAttack: &rulesv1.TableSpellWeaponAttack{Second: &rulesv1.TableSpellSecondCreature{
+				WithinFt: 5,
+				Damage:   &rulesv1.TableSpellTierDamage{DamageTypeKey: "damage-type:fire", PerTier: "1d8", AddsModifier: true},
+			}},
 		}},
 	}))).GetEntry().GetKey()
 }
 
 func (rt *rollsTable) move(t *testing.T, label string, col, row int32) {
+	t.Helper()
 	must(rt.master.combat.MoveCombatant(t.Context(), rq(&playv1.MoveCombatantRequest{CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), CombatantId: rt.ids[label], IdempotencyKey: newKey(), Col: col, Row: row, Forced: true})))
 }
 

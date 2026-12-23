@@ -456,6 +456,7 @@ type undoRun struct {
 	rearmed    *trapFireEvent            // the trap an undone firing armed again
 	alsoUndone []string                  // the older parts of a firing that went with it
 	gearOwner  string                    // the owner of the character whose swap was undone: his log changed
+	standing   string                    // a second damage that stays (actionEvent.standing)
 }
 
 // UndoLastAction implements playv1connect.CombatServiceHandler.
@@ -604,7 +605,12 @@ func (s *Service) takeBackCompanions(ctx context.Context, c *combatTx, run *undo
 	if err := s.takeBackTeleport(ctx, c, run, recent, last, ev); err != nil {
 		return err
 	}
+	run.standing = ev.standing
 	switch last.Kind {
+	case eventAttackRolled, eventReadiedFired:
+		if err := s.takeBackStandingSecond(ctx, c, run, recent, ev.Pending); err != nil {
+			return err
+		}
 	case eventDamageRolled, eventDamageApplied:
 		groups := []string{ev.Pending}
 		if ev.Second != nil { // a concentration its damage ended is filed under its own pending damage
@@ -641,6 +647,9 @@ func (s *Service) takeBackEndedConcentration(ctx context.Context, c *combatTx, r
 		}
 		var pe actionEvent
 		var ok bool
+		if _, kept := concentrationEndOf(older, run.standing); kept && run.standing != "" {
+			continue
+		}
 		for _, group := range groups {
 			if pe, ok = concentrationEndOf(older, group); ok {
 				break

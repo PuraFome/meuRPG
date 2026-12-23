@@ -2,18 +2,15 @@ package play
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
-	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
-	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/seconddmg"
@@ -27,7 +24,8 @@ import (
 // secondAdds is what the hit's cantrip gives a second creature at the attacker's level, nil when the pending damage is no
 // hit of such a cantrip.
 func (s *Service) secondAdds(ctx context.Context, tx pgx.Tx, campaignID string, p playdb.PendingDamage, attacker playdb.Combatant) (*rules.CantripSecond, error) {
-	if p.CastID != nil || p.Healing || p.TrapPointID != nil || !strings.Contains(p.AttackKey, "@") {
+	// A damage that waits for a group's sum was rolled once already: it has no second creature to pick again.
+	if p.CastID != nil || p.Status == pendingAwaitingGroupSum || p.Healing || p.TrapPointID != nil || !strings.Contains(p.AttackKey, "@") {
 		return nil, nil
 	}
 	sheet, err := s.sheetOf(ctx, tx, campaignID, attacker)
@@ -123,7 +121,7 @@ func (f *damageFlow) chooseSecond(ctx context.Context) error {
 	id := f.req.GetSecondTargetId()
 	if id == "" {
 		if hasTyped {
-			return errSecondSum()
+			return invalid("%w", seconddmg.ErrSum)
 		}
 		return nil
 	}
@@ -150,31 +148,12 @@ func (f *damageFlow) chooseSecond(ctx context.Context) error {
 		Target: id, Hidden: who.Hidden, DamageType: adds.DamageType,
 		Count: conv.Int32(adds.Count), Sides: conv.Int32(adds.Sides), Bonus: conv.Int32(adds.Bonus),
 	}
-	return f.checkSecondSum(typed, hasTyped)
-}
-
-// checkSecondSum checks the typed sum of the second damage and keeps its dice as they came.
-func (f *damageFlow) checkSecondSum(typed int, has bool) error {
-	expr := f.second.Expr()
-	physical := !f.call.in.inApp && expr.Count > 0
-	if physical != has {
-		return errSecondSum()
-	}
-	if !has {
-		return nil
-	}
-	res, err := dice.Physical(expr, typed)
+	rolled, err := f.second.Typed(typed, hasTyped, f.call.in.inApp)
 	if err != nil {
-		return connect.NewError(connect.CodeInvalidArgument,
-			fmt.Errorf("the typed sum of %q must be %d to %d", seconddmg.PartKey, expr.Count, expr.Count*expr.Sides))
+		return invalid("%w", err)
 	}
-	rolled := f.second.With(res)
 	f.second = &rolled
 	return nil
-}
-
-func errSecondSum() error {
-	return connect.NewError(connect.CodeInvalidArgument, errors.New(`typed_parts takes the "second" sum with a second creature and a physical roll, and only then`))
 }
 
 // rollSecond rolls the second damage in the app, once: a typed or a held roll came with its faces. It runs after the
@@ -183,17 +162,9 @@ func (f *damageFlow) rollSecond() error {
 	if f.second == nil || f.c.replay != nil || (!f.call.in.inApp && f.second.Count > 0) {
 		return nil
 	}
-	expr := f.second.Expr()
-	res := dice.Result{Expr: expr, Modifier: expr.Modifier, Total: expr.Modifier}
-	if expr.Count > 0 {
-		var err error
-		if res, err = dice.Roll(f.s.roller, expr); err != nil {
-			return fmt.Errorf("roll the second damage: %w", err)
-		}
-	}
-	rolled := f.second.With(res)
+	rolled, err := f.second.Roll(f.s.roller)
 	f.second = &rolled
-	return nil
+	return err
 }
 
 // landSecond opens the second creature's pending damage and lands its roll on it, as any damage lands.
@@ -213,7 +184,7 @@ func (f *damageFlow) landSecond(ctx context.Context) error {
 	f.second.Pending = row.ID
 	f.out.made.Second = f.second
 	// The landing reads the flow's roll: the second damage's stands in for the hit's.
-	f.total, f.faces, f.rolledTotal, f.counted = int(f.second.Total), f.second.Faces, f.second.Total, nil
+	f.total, f.faces, f.rolledTotal, f.counted = int(f.second.Total), f.second.Faces, f.second.Total, f.second.Counted
 	f.roll.Physical = f.second.Physical
 	return f.land(ctx, row)
 }

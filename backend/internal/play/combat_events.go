@@ -447,6 +447,8 @@ type actionEvent struct {
 	Settled    []damageHit `json:"settled,omitempty"`
 	// Second is the second creature of a weapon cantrip's damage roll; its hit is among Settled.
 	Second *seconddmg.Roll `json:"second,omitempty"`
+	// standing is the second damage a take-out leaves where it is (onlyWhatComesOut).
+	standing string
 	// Placed says the server worked out who an area spell hit, from the point or the
 	// direction the caster chose (AreaCol and AreaRow, Dx and Dy): the line of the
 	// cast is the players', with the hits on the hidden left out, instead of being
