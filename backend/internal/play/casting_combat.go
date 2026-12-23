@@ -12,6 +12,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/play/lingering"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -213,15 +214,15 @@ type concentrationCheck struct {
 	readers []string
 }
 
-// concentrationAfter looks at a correction of a character's hit points made outside the
-// combat's own rolls: damage asks for a Constitution saving throw, DC 10 or half the
+// concentrationAfter looks at a correction of a character's hit points, or a trap's damage, made
+// outside the combat's own rolls: damage (vitalsdiff.DamageTaken) asks for a Constitution saving throw, DC 10 or half the
 // damage, whichever is higher, and 0 hit points end the concentration (the character is
 // incapacitated, SRD 5.1, "Duration"). The app only reminds: the table rolls, and the master
 // ends the spell when the save fails (EndActiveSpell). A character in a combat has the
 // combat's own concentration, which the combat asks for.
 func (s *Service) concentrationAfter(ctx context.Context, tx pgx.Tx, q *playdb.Queries, session playdb.GameSession, m authz.Membership, before, after *playv1.CharacterVitals) (concentrationCheck, bool, error) {
 	var out concentrationCheck
-	taken := before.GetHitPointsCurrent() - after.GetHitPointsCurrent()
+	taken := vitalsdiff.DamageTaken(before, after)
 	if taken <= 0 {
 		return out, false, nil
 	}

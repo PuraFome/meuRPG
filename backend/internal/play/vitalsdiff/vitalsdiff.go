@@ -115,5 +115,19 @@ func BeastDamageRequest(now *playv1.CharacterVitals, amount int32) (req *playv1.
 	return req, left, carried
 }
 
+// DamageTaken is the damage a change of a character's vitals took (SRD 5.1, "Concentration"), the whole blow: the hit
+// points lost, the temporary hit points lost and the hit points lost by a beast form, what carried over to the druid once.
+// Nothing that went up counts, so a heal, a correction upwards and a larger grant of temporary hit points are 0. It says
+// nothing about why a number fell: temporary hit points that ended by themselves are not damage, and no caller asks it of
+// such a change.
+func DamageTaken(before, after *playv1.CharacterVitals) int32 {
+	lost := func(was, is int32) int { return max(int(was)-int(is), 0) }
+	taken := lost(before.GetHitPointsCurrent(), after.GetHitPointsCurrent()) + lost(before.GetHitPointsTemporary(), after.GetHitPointsTemporary())
+	if w := before.GetWildShape(); w != nil {
+		taken += lost(w.GetHitPointsCurrent(), after.GetWildShape().GetHitPointsCurrent()) // a form that ended lost its whole pool
+	}
+	return clamp(taken)
+}
+
 // clamp keeps a number of hit points between 0 and the largest int32.
 func clamp(n int) int32 { return conv.Int32(min(max(n, 0), math.MaxInt32)) }

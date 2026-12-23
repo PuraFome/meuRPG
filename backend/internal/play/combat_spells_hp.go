@@ -413,10 +413,7 @@ func (s *Service) giveCondition(ctx context.Context, c *combatTx, t playdb.Comba
 func (s *Service) setCondition(ctx context.Context, c *combatTx, t playdb.Combatant, conditions []string, h *castHit) error {
 	h.CondSet, h.CondBefore = true, t.Conditions
 	who := t
-	if err := s.putConditions(ctx, c, &who, conditions, nil); err != nil {
-		return err
-	}
-	return s.endFormIfAsleep(ctx, c, t, conditions) // a druid put to sleep is itself again (SRD)
+	return s.putConditions(ctx, c, &who, conditions, nil)
 }
 
 // dropToZero is Palavra de Poder Matar on a target: an NPC is defeated at 0 hit

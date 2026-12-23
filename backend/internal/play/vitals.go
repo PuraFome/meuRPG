@@ -241,13 +241,19 @@ func (s *Service) tellAdjusted(h *hints, campaignID string, run adjustRun) {
 	if run.shapeChanged || run.zonesEnded {
 		s.tellVisionAfter(h, campaignID, run.visionMap)
 	}
-	if run.check.castID != "" && run.castsEnded {
-		if run.check.readers != nil { // one a combat left
-			tellCasts(h, campaignID, castsMasterOnly, run.check.readers)
-		} else {
-			h.tell(campaignID, castsChangedEvent(run.check.secret))
-		}
+	tellCheck(h, campaignID, run.check, run.castsEnded)
+}
+
+// tellCheck tells the casts a concentration that ended at 0 hit points leaves (concentrationAfter).
+func tellCheck(h *hints, campaignID string, check concentrationCheck, ended bool) {
+	if check.castID == "" || !ended {
+		return
 	}
+	if check.readers != nil { // one a combat left
+		tellCasts(h, campaignID, castsMasterOnly, check.readers)
+		return
+	}
+	h.tell(campaignID, castsChangedEvent(check.secret))
 }
 
 // tellAdjustedAgain fills h for a correction whose key was found stored, with what the first call would have told, worked out

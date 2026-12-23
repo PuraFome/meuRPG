@@ -127,8 +127,8 @@ func (s *Service) formEnds(ctx context.Context, q *playdb.Queries, tx pgx.Tx, se
 	return after, nil
 }
 
-// endFormIfAsleep ends the form of a druid that was just given the Unconscious
-// condition (a sleep spell, the master's hand): the SRD returns it to its own shape.
+// endFormIfAsleep ends the form of a druid in a combat that has the Unconscious condition, whatever
+// gave it (loseToIncapacity): the SRD returns it to its own shape.
 func (s *Service) endFormIfAsleep(ctx context.Context, c *combatTx, who playdb.Combatant, conditions []string) error {
 	if who.Kind != kindPlayer || !slices.Contains(conditions, unconscious) {
 		return nil
@@ -154,7 +154,9 @@ func (s *Service) endFormIfAsleep(ctx context.Context, c *combatTx, who playdb.C
 	if err := applyBody(ctx, c, who, body); err != nil {
 		return err
 	}
+	was := c.characterID // the line is the druid's: the change's own event keeps its own
 	c.characterID = &who.CharacterID
+	defer func() { c.characterID = was }()
 	c.told = append(c.told, after)
 	return insertEvent(ctx, c, eventWildShapeEnded, &c.actorUserID, nil, actionEvent{
 		Round: c.enc.Round, Secret: who.Hidden, Actor: who.ID, OwnerCharacter: who.CharacterID, Beast: w.GetBeastKey(), Reason: endedAsleep, EncounterID: c.enc.ID,

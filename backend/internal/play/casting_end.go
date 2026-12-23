@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -87,10 +88,16 @@ func (s *Service) closeConcentrating(ctx context.Context, c *combatTx, r playdb.
 }
 
 // closeIncapacitated ends, outside a combat, what a character concentrates on when the conditions it is given
-// incapacitate it (SRD 5.1, Concentration). keep is the cast that gives them ("" for none).
+// incapacitate it (SRD 5.1, Concentration), and returns a druid that falls unconscious to its own shape (SRD 5.1, Wild
+// Shape). keep is the cast that gives them ("" for none).
 func (s *Service) closeIncapacitated(ctx context.Context, c *combatTx, characterID string, conditions []string, keep string) error {
 	if !(combat.Creature{Conditions: conditions}).Incapacitated() {
 		return nil
+	}
+	if slices.Contains(conditions, unconscious) {
+		if err := s.formClockRan(ctx, c, characterID, endedAsleep); err != nil {
+			return err
+		}
 	}
 	live, err := c.q.ListLiveSpellCastsOfCaster(ctx, characterID)
 	if err != nil {

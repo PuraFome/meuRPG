@@ -930,10 +930,21 @@ func (x *ApplyTrapDamageRequest) GetIdempotencyKey() string {
 // ApplyTrapDamageResponse returns the damage as it is now. The character's new
 // vitals reach the streams as `vitals_changed`.
 type ApplyTrapDamageResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Damage        *TrapDamage            `protobuf:"bytes,1,opt,name=damage,proto3" json:"damage,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Damage *TrapDamage            `protobuf:"bytes,1,opt,name=damage,proto3" json:"damage,omitempty"`
+	// Set when the damage took hit points, temporary ones and a beast form's among them,
+	// from a character that concentrates on a spell it cast outside a combat: the
+	// Constitution saving throw DC to keep concentrating, 10 or half the damage that landed,
+	// whichever is higher (SRD 5.1, "Duration"). 0 when the damage took the character to 0
+	// hit points, which ends the concentration with no save. The app only reminds; the table
+	// rolls, and the master ends the spell with CastingService.EndActiveSpell when it fails.
+	// A retry of the same key answers with no DC. Only the master calls ApplyTrapDamage.
+	ConcentrationDc int32 `protobuf:"varint,2,opt,name=concentration_dc,json=concentrationDc,proto3" json:"concentration_dc,omitempty"`
+	// The cast being concentrated on, with `concentration_dc`; also set, with no DC, when the
+	// damage ended it at 0 hit points.
+	ConcentrationCastId string `protobuf:"bytes,3,opt,name=concentration_cast_id,json=concentrationCastId,proto3" json:"concentration_cast_id,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *ApplyTrapDamageResponse) Reset() {
@@ -971,6 +982,20 @@ func (x *ApplyTrapDamageResponse) GetDamage() *TrapDamage {
 		return x.Damage
 	}
 	return nil
+}
+
+func (x *ApplyTrapDamageResponse) GetConcentrationDc() int32 {
+	if x != nil {
+		return x.ConcentrationDc
+	}
+	return 0
+}
+
+func (x *ApplyTrapDamageResponse) GetConcentrationCastId() string {
+	if x != nil {
+		return x.ConcentrationCastId
+	}
+	return ""
 }
 
 // DiscardTrapDamageRequest drops a trap damage outside a combat.
@@ -1519,9 +1544,11 @@ const file_meurpg_play_v1_traps_proto_rawDesc = "" +
 	"\x0etrap_damage_id\x18\x02 \x01(\tR\ftrapDamageId\x12\x1b\n" +
 	"\x06amount\x18\x03 \x01(\x05H\x00R\x06amount\x88\x01\x01\x12'\n" +
 	"\x0fidempotency_key\x18\x04 \x01(\tR\x0eidempotencyKeyB\t\n" +
-	"\a_amount\"M\n" +
+	"\a_amount\"\xac\x01\n" +
 	"\x17ApplyTrapDamageResponse\x122\n" +
-	"\x06damage\x18\x01 \x01(\v2\x1a.meurpg.play.v1.TrapDamageR\x06damage\"\x8a\x01\n" +
+	"\x06damage\x18\x01 \x01(\v2\x1a.meurpg.play.v1.TrapDamageR\x06damage\x12)\n" +
+	"\x10concentration_dc\x18\x02 \x01(\x05R\x0fconcentrationDc\x122\n" +
+	"\x15concentration_cast_id\x18\x03 \x01(\tR\x13concentrationCastId\"\x8a\x01\n" +
 	"\x18DiscardTrapDamageRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12$\n" +

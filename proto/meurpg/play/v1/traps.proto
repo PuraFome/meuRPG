@@ -208,6 +208,17 @@ message ApplyTrapDamageRequest {
 // vitals reach the streams as `vitals_changed`.
 message ApplyTrapDamageResponse {
   TrapDamage damage = 1;
+  // Set when the damage took hit points, temporary ones and a beast form's among them,
+  // from a character that concentrates on a spell it cast outside a combat: the
+  // Constitution saving throw DC to keep concentrating, 10 or half the damage that landed,
+  // whichever is higher (SRD 5.1, "Duration"). 0 when the damage took the character to 0
+  // hit points, which ends the concentration with no save. The app only reminds; the table
+  // rolls, and the master ends the spell with CastingService.EndActiveSpell when it fails.
+  // A retry of the same key answers with no DC. Only the master calls ApplyTrapDamage.
+  int32 concentration_dc = 2;
+  // The cast being concentrated on, with `concentration_dc`; also set, with no DC, when the
+  // damage ended it at 0 hit points.
+  string concentration_cast_id = 3;
 }
 
 // DiscardTrapDamageRequest drops a trap damage outside a combat.

@@ -194,28 +194,28 @@ func trapDamageProto(d playdb.TrapDamage, trapName, characterName string) *playv
 //
 // The damage outlives its session, so it may be settled with none open: then it is the damage's own session that is locked (its
 // row is the one the vitals' event is written in), and nothing is told, because no stream watches a session that is over.
-func (s *Service) settleTrapDamage(ctx context.Context, m authz.Membership, key, rawID string, apply bool, override *int32) (playdb.TrapDamage, *playv1.CharacterVitals, error) {
+func (s *Service) settleTrapDamage(ctx context.Context, m authz.Membership, key, rawID string, apply bool, override *int32) (playdb.TrapDamage, concentrationCheck, error) {
 	id, err := uuid.Parse(rawID)
 	if err != nil {
-		return playdb.TrapDamage{}, nil, errTrapDamageNotFound()
+		return playdb.TrapDamage{}, concentrationCheck{}, errTrapDamageNotFound()
 	}
 	st := newTrapSettle(m, key, id.String(), apply, override)
 	for try := 1; ; try++ {
 		lock, err := s.settleSessionOf(ctx, m.CampaignID, st.id)
 		if err != nil {
-			return playdb.TrapDamage{}, nil, err
+			return playdb.TrapDamage{}, concentrationCheck{}, err
 		}
 		err = s.SettlingSight(ctx, m.CampaignID, func(ctx context.Context) error {
 			return s.tx(ctx, lock, func(tx pgx.Tx, h *hints) error { return s.settleTrapDamageTx(ctx, tx, h, st, lock) })
 		})
 		if err == nil {
-			return st.row, st.after, nil
+			return st.row, st.check, nil
 		}
 		if !errors.Is(err, errSessionMoved) {
-			return playdb.TrapDamage{}, nil, err
+			return playdb.TrapDamage{}, concentrationCheck{}, err
 		}
 		if try >= maxSessionTries {
-			return playdb.TrapDamage{}, nil, connect.NewError(connect.CodeAborted, errors.New("the session keeps changing: try again"))
+			return playdb.TrapDamage{}, concentrationCheck{}, connect.NewError(connect.CodeAborted, errors.New("the session keeps changing: try again"))
 		}
 	}
 }
@@ -266,6 +266,8 @@ type trapSettle struct {
 	shapeChanged  bool
 	touched       *playdb.Encounter
 	visionMap     string
+	check         concentrationCheck // what the damage asks of a spell the character concentrates on
+	castsEnded    bool
 }
 
 // newTrapSettle describes the request. The key is kept on the damage it settled, scoped to the
@@ -288,6 +290,7 @@ func newTrapSettle(m authz.Membership, key, id string, apply bool, override *int
 // reset forgets what an attempt of the transaction left, for the next one.
 func (st *trapSettle) reset() {
 	st.before, st.after, st.repeated, st.shapeChanged, st.touched, st.visionMap = nil, nil, false, false, nil, ""
+	st.check, st.castsEnded = concentrationCheck{}, false
 }
 
 // settleTrapDamageTx is the settling inside its transaction, with the session lock held (the open session, or the damage's own when
@@ -326,16 +329,35 @@ func (s *Service) settleTrapDamageTx(ctx context.Context, tx pgx.Tx, h *hints, s
 		return fmt.Errorf("settle the trap damage: %w", err)
 	}
 	if !hasSession {
-		return nil
+		return s.askAfterTrap(ctx, tx, q, playdb.GameSession{ID: st.row.GameSessionID, CampaignID: st.m.CampaignID}, st)
 	}
 	if _, err = insertSceneEvent(ctx, c, st.kind, &st.m.UserID, &st.key, ev); err != nil {
 		return err
 	}
-	if err := s.followTrapInCombat(ctx, tx, h, q, session, st, ev.Target); err != nil {
+	return s.followSettled(ctx, tx, h, q, session, st, ev.Target)
+}
+
+// followSettled is what follows a settling of the open session once its event is written: the combat the character is in,
+// the concentration outside one and what the streams are told.
+func (s *Service) followSettled(ctx context.Context, tx pgx.Tx, h *hints, q *playdb.Queries, session playdb.GameSession, st *trapSettle, characterID string) error {
+	if err := s.followTrapInCombat(ctx, tx, h, q, session, st, characterID); err != nil {
+		return err
+	}
+	if err := s.askAfterTrap(ctx, tx, q, session, st); err != nil {
 		return err
 	}
 	s.tellSettled(h, st)
 	return nil
+}
+
+// askAfterTrap asks of an applied damage what a correction of the vitals asks (concentrationAfter). session is the open
+// one, or the damage's own with none open: what ends at 0 hit points is written there.
+func (s *Service) askAfterTrap(ctx context.Context, tx pgx.Tx, q *playdb.Queries, session playdb.GameSession, st *trapSettle) (err error) {
+	if !st.apply {
+		return nil
+	}
+	st.check, st.castsEnded, err = s.concentrationAfter(ctx, tx, q, session, st.m, st.before, st.after)
+	return err
 }
 
 // followTrapInCombat ends, when the character is in the open combat, what it can no longer take or cast (followVitalsInCombat).
@@ -545,6 +567,7 @@ func (s *Service) tellSettled(h *hints, st *trapSettle) {
 		h.tell(campaignID, vitalsHint(st.after))
 	}
 	h.tell(campaignID, masterMapChanged(""))
+	tellCheck(h, campaignID, st.check, st.castsEnded)
 	if st.touched != nil {
 		s.tellEncounterRowAfter(h, campaignID, *st.touched)
 	}
@@ -605,12 +628,12 @@ func (s *Service) ApplyTrapDamage(
 	if override != nil && (*override < 0 || *override > maxHitPointChange) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("amount must be 0 to %d", maxHitPointChange))
 	}
-	row, _, err := s.settleTrapDamage(ctx, m, key, req.Msg.GetTrapDamageId(), true, override)
+	row, check, err := s.settleTrapDamage(ctx, m, key, req.Msg.GetTrapDamageId(), true, override)
 	if err != nil {
 		return nil, s.dbError(ctx, "apply a trap damage", err)
 	}
 	trapName, name := s.trapDamageNames(ctx, m.CampaignID, row)
-	return connect.NewResponse(&playv1.ApplyTrapDamageResponse{Damage: trapDamageProto(row, trapName, name)}), nil
+	return connect.NewResponse(&playv1.ApplyTrapDamageResponse{Damage: trapDamageProto(row, trapName, name), ConcentrationDc: check.dc, ConcentrationCastId: check.castID}), nil
 }
 
 // DiscardTrapDamage implements playv1connect.PlayServiceHandler.

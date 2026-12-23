@@ -125,12 +125,16 @@ func asNow(ctx context.Context, c *combatTx, who playdb.Combatant) (playdb.Comba
 	return who, err
 }
 
-// loseToIncapacity ends the concentration of a combatant whose conditions incapacitate it (SRD 5.1, Concentration).
+// loseToIncapacity ends the concentration of a combatant whose conditions incapacitate it (SRD 5.1, Concentration), and
+// returns a druid that falls unconscious to its own shape (SRD 5.1, Wild Shape).
 func (s *Service) loseToIncapacity(ctx context.Context, c *combatTx, who *playdb.Combatant, own *actionEvent) error {
 	if !(combat.Creature{Conditions: who.Conditions}).Incapacitated() {
 		return nil
 	}
-	return s.breakConcentration(ctx, c, who, own)
+	if err := s.breakConcentration(ctx, c, who, own); err != nil {
+		return err
+	}
+	return s.endFormIfAsleep(ctx, c, *who, who.Conditions)
 }
 
 // breakConcentration ends the concentration of a combatant that can hold it no longer, if it has one.

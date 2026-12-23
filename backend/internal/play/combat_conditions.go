@@ -157,10 +157,6 @@ func (s *Service) markConditions(ctx context.Context, c *combatTx, target *playd
 	if err := s.afterConditionsSet(ctx, c, *target, conditions); err != nil {
 		return false, err
 	}
-	// A druid that falls unconscious is itself again (SRD).
-	if err := s.endFormIfAsleep(ctx, c, *target, conditions); err != nil {
-		return false, err
-	}
 	return true, nil
 }
 

@@ -114,8 +114,8 @@ rule:druid-cantrips-known	claimed
 rule:druid-druidic-focus	silent	issue=968
 rule:druid-preparing-spells	by-design	rule=RN-01,RN-12
 rule:druid-ritual-casting	wrong	issue=1153
-rule:druid-wild-shape-concentration	wrong	issue=1169
-rule:druid-wild-shape-duration	wrong	issue=1169,1255
+rule:druid-wild-shape-concentration	runs	proof=TestDamageToTheBeastOutsideACombatRemindsTheConcentration,TestATrapOutsideACombatRemindsTheConcentrationOfTheBeast
+rule:druid-wild-shape-duration	wrong	issue=1255
 rule:druid-wild-shape-equipment	silent	issue=968
 rule:druid-wild-shape-forms	part	issue=1479
 rule:druid-wild-shape-hit-points	wrong	issue=1168,1233
