@@ -86,6 +86,11 @@ function waitLead(reactor: string, onMap: boolean, dice: boolean, elsewhere: str
   return onMap ? elsewhere : `Esperando ${reactor}`;
 }
 
+/** The icon of the master's band for its line: the die while a player types the dice, else the hourglass. */
+export function waitIcon(note: string): 'casino' | 'hourglass_top' {
+  return note.includes(' rola o dado · ') ? 'casino' : 'hourglass_top';
+}
+
 /** The wait line of the master's row: where the player is and the time left; `seconds` is `undefined` for a window with no clock (it waits for another). */
 export function masterRowWait(
   reactor: string,

@@ -113,7 +113,7 @@
       >
     } @else if (r.waitNote(); as wait) {
       <span class="mr-tag mr-tag--pending"
-        ><mat-icon aria-hidden="true">hourglass_top</mat-icon>{{ wait }}</span
+        ><mat-icon aria-hidden="true">{{ waitIcon(wait) }}</mat-icon>{{ wait }}</span
       >
     } @else if (r.actCard(); as who) {
       <span class="mr-tag mr-tag--pending"
