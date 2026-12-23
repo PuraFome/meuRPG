@@ -193,11 +193,8 @@ func (s *Service) answerManeuverReduce(ctx context.Context, c *combatTx, w playd
 	if k.resourceLeft(opt.Resource) <= 0 {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NO_USES, "no uses left")
 	}
-	in, err := s.reactionRoll(ctx, c, req, opt.Sides, reactor)
+	in, err := s.askedRoll(ctx, c, req, opt.Sides, reactor)
 	if err != nil {
-		return err
-	}
-	if err := c.settleRules(ctx, reactor.ID, nil); err != nil {
 		return err
 	}
 	face, r, err := s.dieRoll(in, opt.Sides)

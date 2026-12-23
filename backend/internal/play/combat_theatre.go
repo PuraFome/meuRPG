@@ -428,10 +428,10 @@ func (s *Service) checkReactor(ctx context.Context, c *combatTx, reactor, mover 
 		return errNoOpportunity("the reactor is not hostile to the mover")
 	case slices.ContainsFunc(reactor.Conditions, func(k string) bool { return slices.Contains(cantReact, k) }), reactor.EffectNoReaction:
 		return errNoOpportunity("the reactor cannot react now")
-	case reactor.ReactionUsed: // an NPC's attack is the master's to make past it (#1260); a player's answer is theirs
-		if err := c.takeSpent(reactor.Kind == kindNPC, reactor, "the reaction is used"); err != nil {
-			return err
-		}
+	}
+	// An NPC's attack is the master's to make past a spent reaction (#1260); a player's answer is theirs.
+	if err := c.takeSpent(reactor.Kind == kindNPC, reactor, "the reaction is used"); err != nil {
+		return err
 	}
 	if err := mayAttack(reactor, true); err != nil {
 		return err

@@ -43,6 +43,15 @@ func (s *Service) dieRoll(in rollInput, sides int) (int, dice.Result, error) {
 	return in.typed, r, nil
 }
 
+// askedRoll is reactionRoll and then the question of the rules (settleRules), before the die is rolled.
+func (s *Service) askedRoll(ctx context.Context, c *combatTx, req *playv1.AnswerReactionRequest, sides int, reactor playdb.Combatant) (rollInput, error) {
+	in, err := s.reactionRoll(ctx, c, req, sides, reactor)
+	if err != nil {
+		return in, err
+	}
+	return in, c.settleRules(ctx, reactor.ID, nil)
+}
+
 // reactorKit reads the reactor's kit and refuses a reactor that cannot react now. A spent reaction is asked of the
 // master (takeSpent): the caller calls settleRules after its other checks.
 func (s *Service) reactorKit(ctx context.Context, c *combatTx, reactor playdb.Combatant) (kit, error) {
@@ -126,11 +135,8 @@ func (s *Service) answerDeflect(ctx context.Context, c *combatTx, w playdb.React
 	if err != nil {
 		return err
 	}
-	in, err := s.reactionRoll(ctx, c, req, reaction.DeflectDie, reactor)
+	in, err := s.askedRoll(ctx, c, req, reaction.DeflectDie, reactor)
 	if err != nil {
-		return err
-	}
-	if err := c.settleRules(ctx, reactor.ID, nil); err != nil {
 		return err
 	}
 	face, r, err := s.dieRoll(in, reaction.DeflectDie)
@@ -200,11 +206,8 @@ func (s *Service) answerCuttingWords(ctx context.Context, c *combatTx, w playdb.
 	}
 	t := windowTriggerOf(w)
 	sides := reaction.CuttingWordsDie(k.st.BardLevel)
-	in, err := s.reactionRoll(ctx, c, req, sides, reactor)
+	in, err := s.askedRoll(ctx, c, req, sides, reactor)
 	if err != nil {
-		return err
-	}
-	if err := c.settleRules(ctx, reactor.ID, nil); err != nil {
 		return err
 	}
 	face, r, err := s.dieRoll(in, sides)

@@ -777,7 +777,7 @@ const (
 	// an answered offer made still has its damage to roll, apply or discard
 	// ("Esperando a reação do mestre"). The master never gets it. The screen reads
 	// Encounter.opportunity_offers to say who it waits for. (RollAttack with
-	// `opportunity_offer_id` refuses a used reaction with REACTION_USED, and a
+	// `opportunity_offer_id` refuses a player's used reaction with REACTION_USED, and a
 	// defeated or down reactor with the usual reasons.)
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_OPPORTUNITY_PENDING EncounterBlockedReason = 46
 	// MoveCombatant, RollAttack, TakeAction, CastSpell, EndTurn: the turn waits for
@@ -14275,7 +14275,8 @@ type RollAttackRequest struct {
 	// reactor and mover, or an attack that is not melee; an offer that is gone
 	// (the move was undone, the turn passed, nobody can answer it any more) or
 	// answered is `aborted`; the wrong player `permission_denied`; a used reaction
-	// is `failed_precondition` (REACTION_USED). The cover is measured with the
+	// is `failed_precondition` (REACTION_USED) for a player, and warns the master (MasterRuleWarning) unless the offer
+	// was confirmed for it. The cover is measured with the
 	// mover on the square it left the reach at, not where it stands now.
 	OpportunityOfferId string `protobuf:"bytes,10,opt,name=opportunity_offer_id,json=opportunityOfferId,proto3" json:"opportunity_offer_id,omitempty"`
 	// Deflect Missiles' throw back: the reaction window (kind DEFLECT_MISSILES, at its

@@ -289,6 +289,8 @@ export const ReadyService: GenService<{
    *   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE; COMBATANT_DOWN (the readier is defeated or at 0 hit
    *     points); CANNOT_ACT (incapacitated, or an effect takes its reactions); REACTION_USED (the reaction was spent
    *     since); REACTION_PENDING (its READIED window is open already). Surprise is refused as a contest's SURPRISED.
+   * For an NPC with its reaction spent the master is warned instead (MasterRuleWarning): confirmed, the window opens,
+   * and its use keeps the rule without asking again.
    *
    * @generated from rpc meurpg.play.v1.ReadyService.FireReadied
    */

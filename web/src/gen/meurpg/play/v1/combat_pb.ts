@@ -6240,7 +6240,8 @@ export type RollAttackRequest = Message<"meurpg.play.v1.RollAttackRequest"> & {
    * reactor and mover, or an attack that is not melee; an offer that is gone
    * (the move was undone, the turn passed, nobody can answer it any more) or
    * answered is `aborted`; the wrong player `permission_denied`; a used reaction
-   * is `failed_precondition` (REACTION_USED). The cover is measured with the
+   * is `failed_precondition` (REACTION_USED) for a player, and warns the master (MasterRuleWarning) unless the offer
+   * was confirmed for it. The cover is measured with the
    * mover on the square it left the reach at, not where it stands now.
    *
    * @generated from field: string opportunity_offer_id = 10;
@@ -16520,7 +16521,7 @@ export enum EncounterBlockedReason {
    * an answered offer made still has its damage to roll, apply or discard
    * ("Esperando a reação do mestre"). The master never gets it. The screen reads
    * Encounter.opportunity_offers to say who it waits for. (RollAttack with
-   * `opportunity_offer_id` refuses a used reaction with REACTION_USED, and a
+   * `opportunity_offer_id` refuses a player's used reaction with REACTION_USED, and a
    * defeated or down reactor with the usual reasons.)
    *
    * @generated from enum value: ENCOUNTER_BLOCKED_REASON_OPPORTUNITY_PENDING = 46;
@@ -20270,6 +20271,8 @@ export const CombatService: GenService<{
    *     melee attack, or the mover is defeated, hidden or took the Disengage
    *     action, or the same offer already waits (NO_OPPORTUNITY), also when a
    *     move made it.
+   * For an NPC reactor with its reaction spent the master is warned instead (MasterRuleWarning): confirmed, the offer
+   * waits for its attack, which keeps the rule without asking again.
    *
    * @generated from rpc meurpg.play.v1.CombatService.OfferOpportunity
    */
@@ -21219,7 +21222,8 @@ export const CombatService: GenService<{
    *   - `invalid_argument`: the slot does not fit Escudo (below the 1st level, or
    *     not one of the character's).
    *   - `failed_precondition` (EncounterBlocked): ENCOUNTER_ENDED,
-   *     NOT_AWAITING_REACTION, NO_SLOT (with min_level) and REACTION_USED.
+   *     NOT_AWAITING_REACTION, NO_SLOT (with min_level) and REACTION_USED (a player;
+   *     the master is warned instead, MasterRuleWarning).
    *
    * @generated from rpc meurpg.play.v1.CombatService.UseReaction
    */
@@ -21462,6 +21466,7 @@ export const CombatService: GenService<{
    *     NOT_YOUR_TURN_TO_ANSWER (out of order, or already answered or closed),
    *     NO_SLOT (with min_level), REACTION_USED, REACTION_NEEDS_ROLL,
    *     WRONG_DICE_MODE.
+   * REACTION_USED is a player's: the master is warned instead (MasterRuleWarning).
    *
    * @generated from rpc meurpg.play.v1.CombatService.AnswerReaction
    */

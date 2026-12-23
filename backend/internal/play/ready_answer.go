@@ -63,9 +63,11 @@ func readiedUseOf(ctx context.Context, c *combatTx, windowID string, who playdb.
 	if usedAs(row) != kind {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("the readied action holds another kind of action"))
 	}
-	if who.ReactionUsed {
+	passed := windowTriggerOf(w).Passed
+	if who.ReactionUsed && !slices.Contains(passed, playv1.MasterRule_MASTER_RULE_REACTION_USED) {
 		return nil, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_USED, "the reaction is used")
 	}
+	c.warn.Inherit(who.ID, passed...)
 	return &readiedUse{w: w, row: row}, nil
 }
 

@@ -642,6 +642,8 @@ type CombatServiceClient interface {
 	//     melee attack, or the mover is defeated, hidden or took the Disengage
 	//     action, or the same offer already waits (NO_OPPORTUNITY), also when a
 	//     move made it.
+	// For an NPC reactor with its reaction spent the master is warned instead (MasterRuleWarning): confirmed, the offer
+	// waits for its attack, which keeps the rule without asking again.
 	OfferOpportunity(context.Context, *connect.Request[v1.OfferOpportunityRequest]) (*connect.Response[v1.OfferOpportunityResponse], error)
 	// WithdrawOpportunity is the master's "Retirar a oferta": he takes back an
 	// opportunity offer that nobody answered (he offered it by mistake). The offer
@@ -1367,7 +1369,8 @@ type CombatServiceClient interface {
 	//   - `invalid_argument`: the slot does not fit Escudo (below the 1st level, or
 	//     not one of the character's).
 	//   - `failed_precondition` (EncounterBlocked): ENCOUNTER_ENDED,
-	//     NOT_AWAITING_REACTION, NO_SLOT (with min_level) and REACTION_USED.
+	//     NOT_AWAITING_REACTION, NO_SLOT (with min_level) and REACTION_USED (a player;
+	//     the master is warned instead, MasterRuleWarning).
 	UseReaction(context.Context, *connect.Request[v1.UseReactionRequest]) (*connect.Response[v1.UseReactionResponse], error)
 	// DeclineReaction lets the hit go ("Não usar"): the pending damage goes on to
 	// AWAITING_ROLL. The target's player may call it for their own character, and
@@ -1538,6 +1541,7 @@ type CombatServiceClient interface {
 	//     NOT_YOUR_TURN_TO_ANSWER (out of order, or already answered or closed),
 	//     NO_SLOT (with min_level), REACTION_USED, REACTION_NEEDS_ROLL,
 	//     WRONG_DICE_MODE.
+	// REACTION_USED is a player's: the master is warned instead (MasterRuleWarning).
 	AnswerReaction(context.Context, *connect.Request[v1.AnswerReactionRequest]) (*connect.Response[v1.AnswerReactionResponse], error)
 	// MarkReactionRolling says the reactor's player is using an optional reaction and
 	// is rolling its die now (a physical die takes a while to type). It sets
@@ -2967,6 +2971,8 @@ type CombatServiceHandler interface {
 	//     melee attack, or the mover is defeated, hidden or took the Disengage
 	//     action, or the same offer already waits (NO_OPPORTUNITY), also when a
 	//     move made it.
+	// For an NPC reactor with its reaction spent the master is warned instead (MasterRuleWarning): confirmed, the offer
+	// waits for its attack, which keeps the rule without asking again.
 	OfferOpportunity(context.Context, *connect.Request[v1.OfferOpportunityRequest]) (*connect.Response[v1.OfferOpportunityResponse], error)
 	// WithdrawOpportunity is the master's "Retirar a oferta": he takes back an
 	// opportunity offer that nobody answered (he offered it by mistake). The offer
@@ -3692,7 +3698,8 @@ type CombatServiceHandler interface {
 	//   - `invalid_argument`: the slot does not fit Escudo (below the 1st level, or
 	//     not one of the character's).
 	//   - `failed_precondition` (EncounterBlocked): ENCOUNTER_ENDED,
-	//     NOT_AWAITING_REACTION, NO_SLOT (with min_level) and REACTION_USED.
+	//     NOT_AWAITING_REACTION, NO_SLOT (with min_level) and REACTION_USED (a player;
+	//     the master is warned instead, MasterRuleWarning).
 	UseReaction(context.Context, *connect.Request[v1.UseReactionRequest]) (*connect.Response[v1.UseReactionResponse], error)
 	// DeclineReaction lets the hit go ("Não usar"): the pending damage goes on to
 	// AWAITING_ROLL. The target's player may call it for their own character, and
@@ -3863,6 +3870,7 @@ type CombatServiceHandler interface {
 	//     NOT_YOUR_TURN_TO_ANSWER (out of order, or already answered or closed),
 	//     NO_SLOT (with min_level), REACTION_USED, REACTION_NEEDS_ROLL,
 	//     WRONG_DICE_MODE.
+	// REACTION_USED is a player's: the master is warned instead (MasterRuleWarning).
 	AnswerReaction(context.Context, *connect.Request[v1.AnswerReactionRequest]) (*connect.Response[v1.AnswerReactionResponse], error)
 	// MarkReactionRolling says the reactor's player is using an optional reaction and
 	// is rolling its die now (a physical die takes a while to type). It sets
