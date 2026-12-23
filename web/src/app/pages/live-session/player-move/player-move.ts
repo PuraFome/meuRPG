@@ -1,7 +1,10 @@
 import {
+  ApplicationRef,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  afterNextRender,
   booleanAttribute,
   computed,
   effect,
@@ -15,6 +18,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { NgTemplateOutlet } from '@angular/common';
 
+import { focusWithRing } from '../../../core/creatures/focus-ring';
 import type { MapState } from '../../../core/maps/map-state';
 import type { TokenMover } from '../../../core/maps/token-mover';
 import { PHONE_QUERY, mediaQuery } from '../../../shared/map-view/media-query';
@@ -30,6 +34,8 @@ export const NOTICE_MS = 8000;
  * personagens" off (the map's default) it is "O mestre move os tokens agora." and there is no control; on, it says "Arraste Brisa no mapa
  * ou use “Mover Brisa”. Os outros ficam com o mestre." with the button "Mover Brisa", only for the player's own character. The button
  * opens the master's panel (direction pad, steps, the plan, the button that sends it): in the card on a computer, in a sheet on a phone.
+ * When the sheet closes the focus goes back to "Mover Brisa"; with no button, to the card's heading (in the scene's "Mapa" tab,
+ * which has none, to the line).
  * When the master frees or locks the moving while the player looks, the line is a polite one-line notice for 8 s ("O mestre liberou:
  * agora você move Brisa." / "O mestre voltou a mover os tokens."), the focus stays where it was, and locking closes the panel without moving.
  * The server decides every move; there is no warning before sending a path across a marked square, only the result says it.
@@ -41,19 +47,21 @@ export const NOTICE_MS = 8000;
   template: `
     @if (state().map()) {
       <div class="pm" [class.pm--paired]="paired()">
-        @if (notice(); as n) {
-          <p class="pm__line pm__line--notice" [class.pm__line--free]="n.free">
+        <!-- One element for the three lines: the focus it may get when the sheet closes stays when the notice gives way. -->
+        <p
+          class="pm__line"
+          tabindex="-1"
+          [class.pm__line--notice]="notice()"
+          [class.pm__line--free]="notice()?.free"
+        >
+          @if (notice(); as n) {
             <mat-icon aria-hidden="true">{{ n.free ? 'open_with' : 'lock' }}</mat-icon>{{ n.text }}
-          </p>
-        } @else if (canMove()) {
-          <p class="pm__line">
+          } @else if (canMove()) {
             <mat-icon aria-hidden="true">open_with</mat-icon>{{ freeLine() }}
-          </p>
-        } @else {
-          <p class="pm__line">
+          } @else {
             <mat-icon aria-hidden="true">lock</mat-icon>O mestre move os tokens agora.
-          </p>
-        }
+          }
+        </p>
         @if (paired()) {
           <div class="pm__two">
             <ng-container *ngTemplateOutlet="go" />
@@ -82,6 +90,9 @@ export const NOTICE_MS = 8000;
 export class PlayerMove {
   private readonly dialog = inject(MatDialog);
   private readonly bottomSheet = inject(MatBottomSheet);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  /** Outlives this component: it is gone when the sheet closes because the token left the map. */
+  private readonly appInjector = inject(ApplicationRef).injector;
 
   readonly mover = input.required<TokenMover>();
   readonly state = input.required<MapState>();
@@ -165,12 +176,35 @@ export class PlayerMove {
       canMove: () => this.canMove(),
     };
     this.open.set(true);
+    const region = this.host.closest('section');
     openSheet<PlayerMoveSheet, PlayerMoveSheetData, undefined>(
       this.dialog,
       this.bottomSheet,
       PlayerMoveSheet,
-      { data, ariaLabel: `Mover ${this.name()}`, labelledBy: 'move-title' },
-    ).subscribe(() => this.stop());
+      // The opener leaves the DOM while the sheet is up: the focus is put back here, not by the sheet.
+      { data, ariaLabel: `Mover ${this.name()}`, labelledBy: 'move-title', restoreFocus: false },
+    ).subscribe(() => {
+      this.stop();
+      this.focusAfterSheet(region);
+    });
+  }
+
+  private focusAfterSheet(region: HTMLElement | null): void {
+    afterNextRender(
+      () => {
+        const own = this.host.isConnected ? this.host : null;
+        const target =
+          own?.querySelector<HTMLElement>('.pm__go') ??
+          region?.querySelector<HTMLElement>('h2[tabindex="-1"]') ??
+          own?.querySelector<HTMLElement>('.pm__line') ??
+          region;
+        if (region && target === region) {
+          target.tabIndex = -1;
+        }
+        focusWithRing(target);
+      },
+      { injector: this.appInjector },
+    );
   }
 
   protected stop(): void {
