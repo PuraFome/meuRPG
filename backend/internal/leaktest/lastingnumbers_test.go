@@ -50,6 +50,9 @@ func (rt *rollsTable) wantChillAndBolt(t *testing.T, seen bool) {
 		}
 	}
 	bearer := rt.readsOf(t, rt.caio)
+	if seen && (!strings.Contains(bearer, boltWords) || !strings.Contains(rt.readsOf(t, rt.ana), boltWords)) {
+		t.Errorf("the players read no %q of a seen effect on a monster", boltWords)
+	}
 	if seen != strings.Contains(bearer, noHealWords) {
 		t.Errorf("the chilled character's player reads the effect: %v, want %v", !seen, seen)
 	}
