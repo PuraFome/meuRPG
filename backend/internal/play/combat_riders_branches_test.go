@@ -121,9 +121,7 @@ func TestARiderRefusalsKeepTheirCodesAndMessages(t *testing.T) {
 	// Another player is told the same whether the offer exists or not (RN-10).
 	_, errReal := a.useRider(t, a.ana, e, open, playv1.HitRiderChoice_HIT_RIDER_CHOICE_PRONE)
 	_, errFake := a.useRider(t, a.ana, e, fake, playv1.HitRiderChoice_HIT_RIDER_CHOICE_PRONE)
-	// Finding (the refusals of useRider for an open offer and an invented one): both are permission_denied, but the words differ,
-	// so a player can tell a real offer from an invented one by the message. Frozen.
-	wantRefusal(t, "another player answering a real offer", errReal, connect.CodePermissionDenied, "only the combatant's player or the master may do this")
+	wantRiderOver(t, "another player answering a real offer", errReal)
 	wantRefusal(t, "another player answering a missing offer", errFake, connect.CodeFailedPrecondition, "the offer no longer counts")
 	// A missing offer is one that no longer counts (#869): its hit may have been undone.
 	_, err := a.useRider(t, a.master, e, fake, playv1.HitRiderChoice_HIT_RIDER_CHOICE_PRONE)

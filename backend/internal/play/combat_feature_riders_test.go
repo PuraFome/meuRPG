@@ -108,9 +108,9 @@ func TestAFeaturesOfferAndACreaturesRiderOpenOnOneHit(t *testing.T) {
 	a.oneFeatureOffer(t, a.master)
 }
 
-// An NPC with a sheet that has the feature opens the offer too, and the master alone reads and answers it.
-func TestAnNPCsFeatureOfferIsTheMastersAlone(t *testing.T) {
-	t.Parallel()
+// npcFeatureHit is a fight where Orla, an enemy whose sheet has the feature, hit Ragna and the damage landed.
+func npcFeatureHit(t *testing.T) (*armed, *playv1.Encounter) {
+	t.Helper()
 	var race string
 	a := newArmedWith(t, func(a *armed) {
 		race = riderRace(t, a, moveEffect(rules.ForcedMovePush, 10, rules.ExtraDamageEachHit))
@@ -145,6 +145,13 @@ func TestAnNPCsFeatureOfferIsTheMastersAlone(t *testing.T) {
 	if _, err := a.settle(t, a.master, e, pd.GetId(), true); err != nil {
 		t.Fatalf("ApplyPendingDamage() error = %v", err)
 	}
+	return a, e
+}
+
+// An NPC with a sheet that has the feature opens the offer too, and the master alone reads and answers it.
+func TestAnNPCsFeatureOfferIsTheMastersAlone(t *testing.T) {
+	t.Parallel()
+	a, e := npcFeatureHit(t)
 	offer := a.oneFeatureOffer(t, a.master)
 	if offer.GetAttackerId() != a.id(t, "Orla") {
 		t.Errorf("attacker = %s, want Orla", offer.GetAttackerId())
@@ -152,13 +159,62 @@ func TestAnNPCsFeatureOfferIsTheMastersAlone(t *testing.T) {
 	if got := a.featureOffers(t, a.caio); len(got) != 0 {
 		t.Errorf("the target's player reads the offers %v, want none", got)
 	}
-	_, err = a.useFeature(t, a.caio, e, offer.GetId(), featurePush, nil)
+	if got := a.featureOffers(t, a.ana); len(got) != 0 {
+		t.Errorf("another player reads the offers %v, want none", got)
+	}
+	_, err := a.useFeature(t, a.caio, e, offer.GetId(), featurePush, nil)
 	wantBlockedBy(t, "UseHitRider(the target's player)", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_HIT_RIDER_OVER)
 	if _, err := a.useFeature(t, a.master, e, offer.GetId(), featurePush, nil); err != nil {
 		t.Fatalf("UseHitRider(the master) error = %v", err)
 	}
 	if got := a.squareOfLabel(t, "Ragna"); got != [2]int32{1, 3} {
 		t.Errorf("Ragna stands at %v, want (1, 3)", got)
+	}
+	// The applied push is seen, so its line is everybody's, without the name of the NPC's feature.
+	for _, who := range []*user{a.caio, a.ana} {
+		if line := a.lastRiderLineOf(t, who); line.GetSourceNamePt() != "" || line.GetPushedFt() != 10 {
+			t.Errorf("a player's line = %v, want the move and no name", line)
+		}
+	}
+	if seen := asJSONAny(t, a.mustGetScreen(t)); strings.Contains(seen, "Investida") {
+		t.Errorf("the table screen names the feature: %s", seen)
+	}
+}
+
+// An NPC's offer the master dismisses is the master's alone: no player reads a line, a change of the log or the
+// feature, nor does the table screen (#869).
+func TestAnNPCsDismissedFeatureOfferIsTheMastersAlone(t *testing.T) {
+	t.Parallel()
+	a, e := npcFeatureHit(t)
+	id := a.oneFeatureOffer(t, a.master).GetId()
+	players := []*user{a.caio, a.ana, a.bia}
+	before := map[*user]string{}
+	seqs := map[*user]int64{}
+	for _, who := range players {
+		res := a.log(t, who, e)
+		before[who], seqs[who] = asJSONAny(t, res), res.GetLastSeq()
+	}
+	screen := asJSONAny(t, a.mustGetScreen(t))
+	if _, err := a.useFeature(t, a.master, e, id, featureDecline, nil); err != nil {
+		t.Fatalf("UseHitRider(dismiss) error = %v", err)
+	}
+	if line := a.lastRiderLine(t); line.GetResult() != playv1.HitRiderLogResult_HIT_RIDER_LOG_RESULT_DECLINED {
+		t.Fatalf("the master's line = %v, want the refusal", line)
+	}
+	for _, who := range players {
+		if got := asJSONAny(t, a.log(t, who, e)); got != before[who] {
+			t.Errorf("a player's log changed:\n%s\n%s", before[who], got)
+		}
+		res, err := who.combat.ListCombatLog(t.Context(), connect.NewRequest(&playv1.ListCombatLogRequest{CampaignId: a.campaignID, EncounterId: e.GetId(), SinceSeq: seqs[who]}))
+		if err != nil {
+			t.Fatalf("ListCombatLog(since) error = %v", err)
+		}
+		if n := len(res.Msg.GetRounds()); n != 0 {
+			t.Errorf("a player's delta has %d rounds, want none", n)
+		}
+	}
+	if got := asJSONAny(t, a.mustGetScreen(t)); got != screen {
+		t.Errorf("the table screen changed:\n%s\n%s", screen, got)
 	}
 }
 
