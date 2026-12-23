@@ -226,12 +226,20 @@ What the server applies when the spell takes effect:
 
 | Spell kind | Effect |
 | --- | --- |
+| Mending on a creature | The entry's `mending_dice`, read when the cast is finished, with no modifier; the creature's hit points go up to its maximum (below) |
 | Healing | One roll for the whole cast (server roll or typed sum, RN-18), the slot's level and casting modifier, up to each target's maximum; the Life Domain adds Disciple of Life, Blessed Healer and Supreme Healing |
 | False Life | Temporary hit points; the larger value stays |
 | Mage Armor | Base AC 13 + Dexterity for a target with no armor; a target in armor is refused (`TARGET_WEARS_ARMOR`). Ending the spell takes it back |
 | Summons | The same creatures as `CastSummon`, with the same concentration rule |
 | Aid | The maximum and the current HP of each player character it reaches rise by the spell's amount for the slot (`maxHPTargets`, through the same `raiseCharacterMaxHP` as in a combat); a character at 0 HP gets up. Casts of Aid do not add: the stronger bonus applies. Ending the cast, a long rest or an interrupted cast gives the bonus back (`takeBackMaxHP`): the maximum falls to the strongest Aid still on the target, and the current HP lose only what is above it, never the last one |
 | Anything else | Recorded in the log; the master narrates |
+
+**Mending on the caster's creatures.** `GetCastOptions` adds one `CastingTarget` with `creature_id` per living creature of the caster whose entry has `mending_dice`, when the caster has Mending, with `disabled_reason_pt` on a full one.
+`CastSpellOutsideCombatRequest.target_creature_ids` takes at most one of them, with no character: more, a character too or another spell is `invalid_argument`; an unknown creature, one that is not the caster's, not living or with no dice is the same `not_found`; a full one is `failed_precondition`.
+The casting keeps the creature's id and name in `spell_casts.targets` (`castrow.Target`); the events keep the id alone.
+`ConfirmCastTimePassed` reads the creature again: gone or full, the cast ends with no target and no dice; else the dice are asked, and the hit points are written under the session's lock (`WriteBackCreatures`), as the master's correction is.
+The cast's creature, dice, roll and amount are read by the master and the caster's player alone (`castrow.ViewCreature`); while it is being cast they also read `dice_count` and `dice_sides`.
+The creature's owner gets `creatures_changed`.
 
 An NPC has no hit points or slots outside combat, so a cast on an NPC changes nothing about it and an NPC caster spends no slot.
 Reach is measured on the session's current map, 5 ft a square.
@@ -264,7 +272,7 @@ A cast made with no scene open, or one open to the whole table, keeps none.
 A long casting that finishes with no scene open keeps its list as it is, and one that finishes with the scene open to the whole table keeps none (`castrow.AtCast`, `castrow.AtFinish`).
 A cast by or on an NPC is read, in the list, the log and the hint, by that audience and by the caster's own player, who reads no NPC target when out of it; one that keeps none follows the scene open now (`castrow.Outside`).
 A player who comes into the scene later does not get the earlier casts, and one taken out keeps the ones they were in the audience of.
-What a cast did to a target (`effect`, `amount`, `extra_hit_points`, HP before and after, armor class) goes only to the master and the target's player; everyone else reads the dice and the spell (`TestAHealingCastShowsItsEffectOnlyToTheTargetAndTheMaster`).
+What a cast did to a target (`effect`, `amount`, `extra_hit_points`, HP before and after, armor class) goes only to the master and the target's player; everyone else reads the dice and the spell, but for Mending on a creature above (`TestAHealingCastShowsItsEffectOnlyToTheTargetAndTheMaster`).
 The stream hint is `spell_casts_changed` (contentless); the caster and player targets also get `vitals_changed`.
 One function works out who hears it (`casting_hint.go`), after the commit, for every road that changes a cast: casting, finishing, interrupting and ending a spell, a new concentration, a rest, an ended effect, a correction of hit points, donning armor and a combat that starts or ends.
 The transaction notes the rows it changed, next to the query that changes them (`closeCast` for a cast that ends, and every insert, change or delete of a row of `character_effects`, but the clock of a Wild Shape form and the base armor class worked out again after a gear change, which only the vitals hint tells), and each stream gets at most one hint for a write.
