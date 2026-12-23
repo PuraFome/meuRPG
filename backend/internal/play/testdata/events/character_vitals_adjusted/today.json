@@ -28,5 +28,7 @@
     },
     "wild_shape_beast": "monster:wolf",
     "wild_shape_hp": 2
-  }
+  },
+  "concentration_dc": 1,
+  "cast_id": "1"
 }

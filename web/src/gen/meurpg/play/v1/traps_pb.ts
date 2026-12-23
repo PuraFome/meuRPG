@@ -548,7 +548,9 @@ export type ApplyTrapDamageResponse = Message<"meurpg.play.v1.ApplyTrapDamageRes
    * whichever is higher (SRD 5.1, "Duration"). 0 when the damage took the character to 0
    * hit points, which ends the concentration with no save. The app only reminds; the table
    * rolls, and the master ends the spell with CastingService.EndActiveSpell when it fails.
-   * A retry of the same key answers with no DC. Only the master calls ApplyTrapDamage.
+   * A retry of the same key answers the same DC, with the cast id only while that cast is still
+   * concentrated on; a retry after the session it was applied in ended answers none. Only the
+   * master calls ApplyTrapDamage.
    *
    * @generated from field: int32 concentration_dc = 2;
    */

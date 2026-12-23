@@ -61,8 +61,8 @@ func TestATrapOutsideACombatRemindsTheConcentrationOfTheBeast(t *testing.T) {
 	if res.GetConcentrationDc() != 10 || res.GetConcentrationCastId() != cast {
 		t.Errorf("6 damage to the wolf: DC %d on cast %q, want DC 10 on %q", res.GetConcentrationDc(), res.GetConcentrationCastId(), cast)
 	}
-	if again := applyTrap(t, a, id, key); again.GetConcentrationDc() != 0 || again.GetConcentrationCastId() != "" {
-		t.Errorf("the retry answers %v, want no DC, as the retry of a correction does", again)
+	if again := applyTrap(t, a, id, key); again.GetConcentrationDc() != 10 || again.GetConcentrationCastId() != cast {
+		t.Errorf("the retry answers %v, want the same DC 10 on %q, as the retry of a correction does", again, cast)
 	}
 }
 

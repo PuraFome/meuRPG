@@ -94,7 +94,7 @@ func (s *Service) AdjustCharacterVitals(
 		if err != nil {
 			return nil, s.dbError(ctx, "get vitals", err)
 		}
-		return connect.NewResponse(&playv1.AdjustCharacterVitalsResponse{Vitals: current}), nil
+		return connect.NewResponse(&playv1.AdjustCharacterVitalsResponse{Vitals: current, ConcentrationDc: run.check.dc, ConcentrationCastId: run.check.castID}), nil
 	}
 	return connect.NewResponse(&playv1.AdjustCharacterVitalsResponse{Vitals: run.after, ConcentrationDc: run.check.dc, ConcentrationCastId: run.check.castID}), nil
 }
@@ -142,10 +142,7 @@ func (s *Service) adjustWrite(ctx context.Context, tx pgx.Tx, h *hints, session 
 		return err
 	}
 	if again {
-		if err := retryOfCorrection(done, call, run); err != nil {
-			return err
-		}
-		return s.tellAdjustedAgain(ctx, tx, h, session, call)
+		return s.adjustAgain(ctx, tx, h, session, done, call, run)
 	}
 	if err := s.checkExpectedRevision(ctx, tx, call); err != nil {
 		return err
@@ -156,13 +153,8 @@ func (s *Service) adjustWrite(ctx context.Context, tx pgx.Tx, h *hints, session 
 	if err != nil {
 		return err
 	}
-	payload, err := vitalsPayload(before, adjusted)
+	asked, err := s.appendAdjustment(ctx, q, session.ID, call, before, adjusted)
 	if err != nil {
-		return err
-	}
-	if err := s.appendKeyedEvent(ctx, q, keyedEvent{
-		sessionID: session.ID, kind: eventCharacterVitalsAdjusted, userID: call.m.UserID, characterID: &call.charText, key: call.keyText, hash: call.hash,
-	}, json.RawMessage(payload)); err != nil {
 		return err
 	}
 	run.shapeChanged = (before.GetWildShape() == nil) != (adjusted.GetWildShape() == nil)
@@ -189,9 +181,38 @@ func (s *Service) adjustWrite(ctx context.Context, tx pgx.Tx, h *hints, session 
 	if run.check, run.castsEnded, err = s.concentrationAfter(ctx, tx, h, q, session, call.m, before, adjusted); err != nil {
 		return err
 	}
+	if run.check.dc == 0 { // a combatant of the open combat: no cast outside it holds the concentration
+		run.check.dc = asked.dc
+	}
 	run.after = adjusted
 	s.tellAdjusted(h, call.m.CampaignID, *run)
 	return nil
+}
+
+// adjustAgain answers a correction whose key is stored: the same DC, and what the first call told, told again.
+func (s *Service) adjustAgain(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, done playdb.GetSessionEventByIdempotencyKeyRow, call adjustCall, run *adjustRun) (err error) {
+	if err := retryOfCorrection(done, call, run); err != nil {
+		return err
+	}
+	if run.check, err = askedAgain(ctx, s.queries.WithTx(tx), call.charText, done.Payload); err != nil {
+		return err
+	}
+	return s.tellAdjustedAgain(ctx, tx, h, session, call)
+}
+
+// appendAdjustment writes the event of a correction, with what it asks of a concentration (concentrationAsked).
+func (s *Service) appendAdjustment(ctx context.Context, q *playdb.Queries, sessionID string, call adjustCall, before, adjusted *playv1.CharacterVitals) (concentrationCheck, error) {
+	asked, err := s.concentrationAsked(ctx, q, sessionID, before, adjusted)
+	if err != nil {
+		return asked, err
+	}
+	payload, err := vitalsPayload(before, adjusted, asked.kept())
+	if err != nil {
+		return asked, err
+	}
+	return asked, s.appendKeyedEvent(ctx, q, keyedEvent{
+		sessionID: sessionID, kind: eventCharacterVitalsAdjusted, userID: call.m.UserID, characterID: &call.charText, key: call.keyText, hash: call.hash,
+	}, json.RawMessage(payload))
 }
 
 // leaveBeastForm is what the master taking a druid out of its beast form (the beast's hit

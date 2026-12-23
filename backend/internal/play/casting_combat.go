@@ -3,7 +3,6 @@ package play
 import (
 	"context"
 	"fmt"
-	"math"
 	"slices"
 
 	"github.com/jackc/pgx/v5"
@@ -14,7 +13,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
-	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
 // Where the casts outside a combat meet a combat, and a rest (SRD 5.1, "Spellcasting",
@@ -226,30 +224,24 @@ func (s *Service) concentrationAfter(ctx context.Context, tx pgx.Tx, h *hints, q
 	if taken <= 0 {
 		return out, false, nil
 	}
-	live, err := q.ListLiveSpellCastsOfCaster(ctx, after.GetCharacterId())
+	r, found, err := concentratedCast(ctx, q, after.GetCharacterId())
+	if err != nil || !found {
+		return out, false, err
+	}
+	out.castID, out.secret = r.ID, r.Secret
+	if after.GetHitPointsCurrent() > 0 {
+		out.dc = vitalsdiff.SaveDC(taken)
+		return out, false, nil
+	}
+	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), actorUserID: m.UserID, svc: s, master: true, hints: h})
 	if err != nil {
-		return out, false, fmt.Errorf("list the caster's casts: %w", err)
+		return out, false, err
 	}
-	for _, r := range live {
-		if !r.Concentrating || r.CarriedEncounterID != nil {
-			continue
-		}
-		out.castID, out.secret = r.ID, r.Secret
-		if after.GetHitPointsCurrent() > 0 {
-			out.dc = clamp32(combat.ConcentrationDC(int(taken)), 0, math.MaxInt32)
-			return out, false, nil
-		}
-		c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, now: s.now(), actorUserID: m.UserID, svc: s, master: true, hints: h})
-		if err != nil {
-			return out, false, err
-		}
-		if err := s.closeConcentrating(ctx, c, r); err != nil {
-			return out, false, err
-		}
-		out.readers = c.castsReaders
-		return out, true, nil
+	if err := s.closeConcentrating(ctx, c, r); err != nil {
+		return out, false, err
 	}
-	return out, false, nil
+	out.readers = c.castsReaders
+	return out, true, nil
 }
 
 // roundsOfSeconds is the game time in rounds an effect enters a combat with: a partial round

@@ -3833,13 +3833,17 @@ func (x *SpellSlotsUsed) GetUsed() int32 {
 type AdjustCharacterVitalsResponse struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Vitals *CharacterVitals       `protobuf:"bytes,1,opt,name=vitals,proto3" json:"vitals,omitempty"`
-	// Set when the correction took hit points from a character that concentrates on a spell
-	// it cast outside a combat (CastingService): the Constitution saving throw DC to keep
-	// concentrating, 10 or half the damage, whichever is higher (SRD 5.1, "Duration"). The
-	// app only reminds; the table rolls, and the master ends the spell with
-	// CastingService.EndActiveSpell when it fails. Only the master calls the correction.
+	// The Constitution saving throw DC to keep concentrating, 10 or half the damage, whichever is
+	// higher (SRD 5.1, "Duration"), set when the correction took hit points (temporary ones and a
+	// beast form's among them) from a character that still concentrates: on a spell cast outside a
+	// combat (CastingService), with `concentration_cast_id`, or, when the character fights in the
+	// open combat, on its combatant's spell, with no cast id. The app only reminds: outside a combat
+	// the table rolls and the master ends the spell with CastingService.EndActiveSpell when it
+	// fails; in a combat the master may ask the save with CombatService.AskConcentrationSave. A
+	// retry of the same key answers the same DC. Only the master calls the correction.
 	ConcentrationDc int32 `protobuf:"varint,2,opt,name=concentration_dc,json=concentrationDc,proto3" json:"concentration_dc,omitempty"`
-	// The cast being concentrated on, with `concentration_dc`.
+	// The cast being concentrated on, with `concentration_dc`; on a retry, only while that cast is
+	// still concentrated on.
 	ConcentrationCastId string `protobuf:"bytes,3,opt,name=concentration_cast_id,json=concentrationCastId,proto3" json:"concentration_cast_id,omitempty"`
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache

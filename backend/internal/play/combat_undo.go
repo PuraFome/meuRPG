@@ -38,6 +38,7 @@ var undoableKinds = []string{
 	eventLegendarySpent, eventGearSwapped, eventFeatureUsed, eventCombatantMounted, eventCombatantDismounted,
 	eventActionReadied, eventReadiedFired,
 	eventFavorGranted, eventFavorPassed, eventFavorAskRefused, eventFavorPassCanceled,
+	eventConcentrationSaveAsked,
 }
 
 // leavesHPAlone are the undoable kinds whose undo never writes hit points: they keep no holds.
@@ -46,6 +47,7 @@ var leavesHPAlone = []string{
 	eventCombatantMoved, eventFamiliarSight, eventHideResolved, eventLegendarySpent, eventGearSwapped, eventCombatantMounted, eventCombatantDismounted,
 	eventActionReadied, eventReadiedFired,
 	eventFavorGranted, eventFavorPassed, eventFavorAskRefused, eventFavorPassCanceled,
+	eventConcentrationSaveAsked,
 }
 
 // recentEvents is how many of the session's latest events the search for the

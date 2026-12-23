@@ -151,6 +151,8 @@ const eventDoorOpened = "door_opened"
 const (
 	eventReactionAnswered        = "reaction_answered"
 	eventConcentrationSaveRolled = "concentration_save_rolled"
+	// The master asked a concentration save for hit points taken by hand (AskConcentrationSave, concentration_ask.go).
+	eventConcentrationSaveAsked = "concentration_save_asked"
 )
 
 // The kinds of the attack rolls (migration 00198): a player's request for a better

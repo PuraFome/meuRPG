@@ -61,12 +61,13 @@ func numbersOf(v *playv1.CharacterVitals) Numbers {
 
 // Payload is a character_vitals_adjusted event's payload: the numbers
 // before and after, so the history can tell what the master changed and,
-// later, undo it.
-func Payload(before, after *playv1.CharacterVitals) ([]byte, error) {
+// later, undo it, and what the change asked of a concentration.
+func Payload(before, after *playv1.CharacterVitals, asked Asked) ([]byte, error) {
 	b, err := json.Marshal(struct {
 		Before Numbers `json:"before"`
 		After  Numbers `json:"after"`
-	}{numbersOf(before), numbersOf(after)})
+		Asked
+	}{numbersOf(before), numbersOf(after), asked})
 	if err != nil {
 		return nil, fmt.Errorf("encode the event payload: %w", err)
 	}
@@ -131,3 +132,34 @@ func DamageTaken(before, after *playv1.CharacterVitals) int32 {
 
 // clamp keeps a number of hit points between 0 and the largest int32.
 func clamp(n int) int32 { return conv.Int32(min(max(n, 0), math.MaxInt32)) }
+
+// Pool is the hit points of a combatant that keeps them itself: the current and the temporary ones.
+type Pool struct{ HP, Temp int32 }
+
+// HandTaken is the damage the master's hand on a combatant's hit points took (SRD 5.1, Concentration). A damage counts its
+// amount, temporary hit points included. A heal counts nothing. An exact number, or a new number of temporary hit points
+// alone, counts the hit points and temporary hit points that fell; what went up counts nothing.
+func HandTaken(damage, heal bool, amount int32, before, after Pool) int32 {
+	switch {
+	case damage:
+		return amount
+	case heal:
+		return 0
+	}
+	return clamp(max(int(before.HP)-int(after.HP), 0) + max(int(before.Temp)-int(after.Temp), 0))
+}
+
+// SaveDC is the DC of the save the damage taken asks of a concentrating creature, 0 when none was taken.
+func SaveDC(taken int32) int32 {
+	if taken <= 0 {
+		return 0
+	}
+	return clamp(combat.ConcentrationDC(int(taken)))
+}
+
+// Asked is what a change of hit points asked of a concentration, as its event keeps it, so that a retry of the change
+// answers the same DC: the DC and, for a spell cast outside a combat, its cast.
+type Asked struct {
+	DC     int32  `json:"concentration_dc,omitempty"`
+	CastID string `json:"cast_id,omitempty"`
+}

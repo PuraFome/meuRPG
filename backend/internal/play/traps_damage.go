@@ -305,7 +305,7 @@ func (s *Service) settleTrapDamageTx(ctx context.Context, tx pgx.Tx, h *hints, s
 	}
 	if done, err := st.replay(ctx, q, session, hasSession); err != nil || done {
 		if done && err == nil && hasSession {
-			return s.tellSettledAgain(ctx, q, h, st, session)
+			return s.answerSettledAgain(ctx, q, h, st, session)
 		}
 		return err
 	}
@@ -330,6 +330,9 @@ func (s *Service) settleTrapDamageTx(ctx context.Context, tx pgx.Tx, h *hints, s
 	}
 	if !hasSession {
 		return s.askAfterTrap(ctx, tx, nil, q, playdb.GameSession{ID: st.row.GameSessionID, CampaignID: st.m.CampaignID}, st)
+	}
+	if err := s.keepAsked(ctx, q, st, &ev); err != nil {
+		return err
 	}
 	if _, err = insertSceneEvent(ctx, c, st.kind, &st.m.UserID, &st.key, ev); err != nil {
 		return err
@@ -452,6 +455,41 @@ func (st *trapSettle) replayByEvent(ctx context.Context, q *playdb.Queries, sess
 		return false, fmt.Errorf("find the event of this idempotency key: %w", err)
 	}
 	return false, nil
+}
+
+// keepAsked puts in the event of an applied damage the DC and the cast it asks, so that a retry answers them.
+func (s *Service) keepAsked(ctx context.Context, q *playdb.Queries, st *trapSettle, ev *actionEvent) error {
+	if !st.apply {
+		return nil
+	}
+	asked, err := s.concentrationAsked(ctx, q, "", st.before, st.after)
+	ev.ConcentrationDC, ev.CastID = asked.dc, asked.castID
+	return err
+}
+
+// answerSettledAgain answers a settling whose key is stored: the same DC, and what the first call told, told again.
+func (s *Service) answerSettledAgain(ctx context.Context, q *playdb.Queries, h *hints, st *trapSettle, session playdb.GameSession) error {
+	if err := st.askedAgain(ctx, q, session); err != nil {
+		return err
+	}
+	return s.tellSettledAgain(ctx, q, h, st, session)
+}
+
+// askedAgain fills the retry's answer with the DC the first call's event keeps (askedAgain). A retry that finds no event
+// of its key in the session has none.
+func (st *trapSettle) askedAgain(ctx context.Context, q *playdb.Queries, session playdb.GameSession) error {
+	if !st.apply {
+		return nil
+	}
+	done, err := q.GetSessionEventByIdempotencyKey(ctx, playdb.GetSessionEventByIdempotencyKeyParams{GameSessionID: session.ID, IdempotencyKey: &st.key})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("find the event of this idempotency key: %w", err)
+	}
+	st.check, err = askedAgain(ctx, q, st.row.CharacterID, done.Payload)
+	return err
 }
 
 // landTrapDamageOnVitals puts the damage on the character's vitals and tells the event what

@@ -1539,6 +1539,20 @@ service CombatService {
   // Errors: as AnswerReaction.
   rpc ResolveConcentrationSave(ResolveConcentrationSaveRequest) returns (ResolveConcentrationSaveResponse);
 
+  // AskConcentrationSave asks the Constitution saving throw of a combatant that concentrates on a
+  // spell, for damage the master took from it by hand (AdjustCombatantHitPoints,
+  // PlayService.AdjustCharacterVitals), which asks none by itself. The master only. For a player's
+  // character it opens the window a damage opens, which its owner answers
+  // (ResolveConcentrationSave). For an NPC or a creature the app rolls it at once and answers the
+  // die, except for an NPC with a use of Legendary Resistance left, whose window stays open for the
+  // master, who chooses it there. UndoLastAction closes a window nobody answered, and gives back
+  // the concentration that a save rolled by the call ended.
+  //
+  // Errors: `invalid_argument` (damage not 1 to 9,999), `not_found`, `permission_denied` (not the
+  // master), `failed_precondition` when the combatant does not concentrate, and EncounterBlocked
+  // ENCOUNTER_ENDED or CONCENTRATION_SAVE_PENDING (a save of this combatant already waits).
+  rpc AskConcentrationSave(AskConcentrationSaveRequest) returns (AskConcentrationSaveResponse);
+
   // ListCombatLog returns the combat log ("Registro do combate"), latest
   // first, grouped by round. Every entry is structured: the app writes the
   // sentence. A player only gets the entries about what they see: nothing
@@ -5429,6 +5443,34 @@ message AdjustCombatantHitPointsRequest {
 // AdjustCombatantHitPointsResponse returns the combat after the change.
 message AdjustCombatantHitPointsResponse {
   Encounter encounter = 1;
+  // The Constitution saving throw DC to keep concentrating that this change would ask of the
+  // combatant (SRD 5.1, Concentration): 10 or half the damage, whichever is higher. A damage
+  // counts its amount; an exact number counts the fall in hit points and temporary hit points.
+  // 0 when the change asks none: a heal, a number that goes up, a combatant that does not
+  // concentrate, or one the change took to 0 hit points (its concentration is over). Nothing
+  // opens by itself: AskConcentrationSave asks the save. A retry of the same key answers the
+  // same number. Only the master calls the correction.
+  int32 concentration_dc = 2;
+}
+
+// AskConcentrationSaveRequest asks a concentration save for hit points the master took by hand.
+message AskConcentrationSaveRequest {
+  string campaign_id = 1;
+  string encounter_id = 2;
+  string combatant_id = 3;
+  // The damage the DC comes from, 1 to 9,999.
+  int32 damage = 4;
+  string idempotency_key = 5;
+}
+
+// AskConcentrationSaveResponse returns the combat after the ask.
+message AskConcentrationSaveResponse {
+  Encounter encounter = 1;
+  // The die the app rolled, for an NPC or a creature whose save was answered at once.
+  // Unset when the save waits in its window.
+  DiceRoll roll = 2;
+  // Whether the concentration was kept, with `roll`. Unset when the save waits.
+  optional bool kept = 3;
 }
 
 // UndoLastActionRequest takes back the last action.

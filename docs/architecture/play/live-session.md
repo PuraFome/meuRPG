@@ -333,6 +333,7 @@ In one transaction `play` locks the session row, checks the key, asks `character
 The same key again stores nothing, tells `vitals_changed` again and answers with the HP as they are now (`TestAdjustCharacterVitalsIsIdempotent`, `TestAdjustCharacterVitalsHints`); the same key for another character is `invalid_argument`.
 Event numbers come out as 1, 2, 3 without a gap, even for simultaneous corrections (`TestSessionEventsAreOrderedPerSession`).
 A correction during a combat with that character raises the encounter's revision and publishes `encounter_changed`.
+When it takes hit points (temporary and a beast form's among them) from a character that still concentrates, the answer carries the DC of the save (`concentration_dc`): on a cast outside a combat with its `concentration_cast_id`, and in a combat on the combatant's spell with none. The event keeps it, so a retry answers the same. Nothing opens by itself: in a combat the master asks the save with `AskConcentrationSave` ([Combat](combat.md)).
 
 ## The nudge
 

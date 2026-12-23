@@ -76,12 +76,21 @@ func (s *Service) concentrationAfterDamage(ctx context.Context, c *combatTx, tar
 	if err != nil {
 		return err
 	}
-	trigger := windowTrigger{Actor: d.attacker, Target: target.ID, Key: d.key, Spell: *target.ConcentrationSpell, Taken: taken, Pending: d.pending.ID}
-	if trigger.HeldSpell, err = heldSpellOf(ctx, c, target); err != nil {
-		return err
-	}
-	_, err = s.openWindows(ctx, c, newGroup(), nil, []windowSpec{{kind: reaction.Concentration, reactor: &target, trigger: trigger}})
+	_, err = s.openConcentrationSave(ctx, c, target, windowTrigger{Actor: d.attacker, Key: d.key, Taken: taken, Pending: d.pending.ID})
 	return err
+}
+
+// openConcentrationSave opens the window of the save a concentrating combatant owes for what trigger says it took.
+func (s *Service) openConcentrationSave(ctx context.Context, c *combatTx, target playdb.Combatant, trigger windowTrigger) (w playdb.ReactionWindow, err error) {
+	trigger.Target, trigger.Spell = target.ID, *target.ConcentrationSpell
+	if trigger.HeldSpell, err = heldSpellOf(ctx, c, target); err != nil {
+		return w, err
+	}
+	opened, err := s.openWindows(ctx, c, newGroup(), nil, []windowSpec{{kind: reaction.Concentration, reactor: &target, trigger: trigger}})
+	if err != nil {
+		return w, err
+	}
+	return opened[0], nil
 }
 
 // endConcentrationAtZero ends the concentration of a target the damage took to 0 hit points: it
@@ -460,6 +469,10 @@ func (s *Service) concentrationOutcome(ctx context.Context, c *combatTx, call co
 // save: the line of the log says what stopped (written before the save's own event, as a cast's
 // creatures are).
 func (s *Service) loseConcentration(ctx context.Context, c *combatTx, reactor playdb.Combatant) error {
+	// The save the master asked and rolled at once has an undo, so its event keeps what ended (breakConcentration).
+	if c.kind == eventConcentrationSaveAsked {
+		return s.breakConcentration(ctx, c, &reactor, nil)
+	}
 	stop := actionEvent{Round: c.enc.Round, Secret: reactor.Hidden, Actor: reactor.ID}
 	if err := s.stopConcentrating(ctx, c, reactor, &stop); err != nil {
 		return err

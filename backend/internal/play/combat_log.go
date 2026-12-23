@@ -668,6 +668,7 @@ var logHandlers = map[string]logHandler{
 	eventOpportunityOffered:      (*logBuilder).opportunityOffered,
 	eventReactionAnswered:        (*logBuilder).reactionAnswered,
 	eventConcentrationSaveRolled: (*logBuilder).reactionAnswered,
+	eventConcentrationSaveAsked:  (*logBuilder).concentrationAsked,
 	eventReactionDeclined:        (*logBuilder).reactionDeclined,
 	eventMountSaveRolled:         mountSaveLine,
 	eventRiderThrown:             plainLine(playv1.CombatLogKind_COMBAT_LOG_KIND_RIDER_THROWN),
