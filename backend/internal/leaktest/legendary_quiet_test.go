@@ -100,7 +100,7 @@ func newQuietSaveTable(t *testing.T, spent bool) *quietSaveTable {
 		t.Fatal("no dragon in the combat")
 	}
 	if spent {
-		if _, err := w.pool.Exec(ctx, `UPDATE combatants SET slots_used = jsonb_set(slots_used, ARRAY['legendary_resistance'], '3', true) WHERE id = $1`, q.dragon); err != nil {
+		if _, err := w.pool.Exec(ctx, `UPDATE combatants SET creature_spent = '{"legendary_resistance": 3}' WHERE id = $1`, q.dragon); err != nil {
 			t.Fatalf("spend the uses: %v", err)
 		}
 	}

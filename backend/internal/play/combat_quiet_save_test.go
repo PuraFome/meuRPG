@@ -16,16 +16,17 @@ import (
 // the cast, and its failed one waits in a window of the master's that holds nothing. These tests need the database
 // (MEURPG_TEST_DATABASE_URL).
 
-const hypnoticPattern = "spell:hypnotic-pattern"
+const charmCloud = "spell:nuvem-de-encanto@mesa"
 
-// quietFight is resistFight with Pensantus at wizard level 5, with Fireball and Hypnotic Pattern, and the dragons the test
+// quietFight is resistFight with Pensantus at wizard level 5, with Fireball and the table's charm cloud, and the dragons the test
 // names hidden.
 func quietFight(t *testing.T, hidden []string, dragons ...string) (*armed, *playv1.Encounter) {
 	t.Helper()
 	a := newArmedWith(t, func(a *armed) {
 		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 5,
 			&rulesv1.AbilityScores{Strength: 16, Dexterity: 13, Constitution: 14, Intelligence: 10, Wisdom: 10, Charisma: 8}, []string{battleaxe}, nil)
-		spells := []string{magicMissileSpell, burningHands, fireball, hypnoticPattern}
+		createCharmCloud(t, a)
+		spells := []string{magicMissileSpell, burningHands, fireball, charmCloud}
 		a.pens = a.ana.caster(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 5,
 			&rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8}, nil, []string{fireBolt}, spells, spells)
 		a.bri = a.bia.caster(t, a.campaignID, "Brisa", "class:cleric", "race:human", 3,
@@ -38,6 +39,25 @@ func quietFight(t *testing.T, hidden []string, dragons ...string) (*armed, *play
 	}
 	combat := a.get(t, a.master)
 	return a, combat
+}
+
+// createCharmCloud makes a spell of the table: a sphere at a point, Wisdom or charmed, held by concentration for a minute.
+func createCharmCloud(t *testing.T, a *armed) {
+	t.Helper()
+	sp := tableSpell("Nuvem de Encanto", 3, "class:wizard", rulesv1.SpellRangeKind_SPELL_RANGE_KIND_RANGED,
+		&rulesv1.TableSpellTarget{Kind: rulesv1.TableSpellTargetKind_TABLE_SPELL_TARGET_KIND_AREA, Shape: rulesv1.TableAreaShape_TABLE_AREA_SHAPE_SPHERE, SizeFt: 10})
+	sp.Concentration = true
+	sp.Duration = &rulesv1.TableSpellDuration{Kind: rulesv1.SpellDurationKind_SPELL_DURATION_KIND_TIMED, Amount: 1, Unit: rulesv1.SpellDurationUnit_SPELL_DURATION_UNIT_MINUTE, UpTo: true}
+	sp.Save = &rulesv1.SpellSave{Ability: rulesv1.Ability_ABILITY_WISDOM, OnSuccess: rulesv1.SpellSaveSuccess_SPELL_SAVE_SUCCESS_NONE}
+	sp.Effect = &rulesv1.TableSpellEffect{
+		Applies: rulesv1.TableEffectApplies_TABLE_EFFECT_APPLIES_FAILED_SAVE, Conditions: []string{"condition:charmed"},
+		Visibility: rulesv1.TableEffectAudience_TABLE_EFFECT_AUDIENCE_PUBLIC,
+	}
+	if _, err := a.master.table.CreateTableEntry(t.Context(), connect.NewRequest(&rulesv1.CreateTableEntryRequest{
+		CampaignId: a.campaignID, Body: &rulesv1.CreateTableEntryRequest_TableSpell{TableSpell: sp},
+	})); err != nil {
+		t.Fatalf("CreateTableEntry() error = %v", err)
+	}
 }
 
 func (a *armed) setHidden(t *testing.T, e *playv1.Encounter, label string) {
@@ -134,11 +154,11 @@ func TestQuietSave_APassLandsTheKeptFailure(t *testing.T) {
 	}
 }
 
-// hypnoticAt casts Hypnotic Pattern as an area on the square, the saves rolling the faces, and returns the master's window.
-func hypnoticAt(t *testing.T, a *armed, col, row int32, faces ...int) *playv1.ReactionWindow {
+// cloudAt casts the charm cloud on the square, the saves rolling the faces, and returns the master's window.
+func cloudAt(t *testing.T, a *armed, col, row int32, faces ...int) *playv1.ReactionWindow {
 	t.Helper()
 	a.h.roller.queue(faces...)
-	if _, err := a.cast(t, a.ana, a.get(t, a.master), "Pensantus", hypnoticPattern, slotOfLevel(3), nil, func(r *playv1.CastSpellRequest) {
+	if _, err := a.cast(t, a.ana, a.get(t, a.master), "Pensantus", charmCloud, slotOfLevel(3), nil, func(r *playv1.CastSpellRequest) {
 		r.Area = &playv1.CastSpellRequest_Origin{Origin: at(col, row)}
 	}); err != nil {
 		t.Fatalf("CastSpell() error = %v", err)
@@ -170,7 +190,7 @@ func (a *armed) stopConcentration(t *testing.T) {
 	}
 }
 
-// Hypnotic Pattern leaves a condition and is held by concentration: the answer lands it only while the caster
+// The cloud leaves a condition and is held by concentration: the answer lands it only while the caster
 // concentrates on that cast.
 func TestQuietSave_AConditionLandsWhileTheConcentrationLasts(t *testing.T) {
 	t.Parallel()
@@ -195,13 +215,13 @@ func TestQuietSave_AConditionLandsWhileTheConcentrationLasts(t *testing.T) {
 			t.Helper()
 			a.stopConcentration(t)
 			a.endTurnsUntil(t, "Pensantus", 2)
-			hypnoticAt(t, a, 10, 5, 15)
+			cloudAt(t, a, 10, 5, 15)
 		}, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			a, _ := quietFight(t, []string{"Draco"}, "Draco")
-			w := hypnoticAt(t, a, 10, 5, 1)
+			w := cloudAt(t, a, 10, 5, 1)
 			if got := a.conditionsOf(t, "Draco"); len(got) != 0 {
 				t.Errorf("conditions before the answer = %v", got)
 			}
@@ -223,10 +243,10 @@ func TestQuietSave_TheEffectEndsWithTheOtherTargets(t *testing.T) {
 	t.Parallel()
 	a, _ := quietFight(t, []string{"Draco"}, "Draco")
 	a.put(t, "Goblin", 11, 5)
-	w := hypnoticAt(t, a, 10, 5, 1, 1)
+	w := cloudAt(t, a, 10, 5, 1, 1)
 	a.endTurnsUntil(t, "Toren", 3)
 	a.mustResist(t, w)
-	const effects = `FROM combatant_states WHERE kind = 'effect' AND source_key = 'spell:hypnotic-pattern'`
+	const effects = `FROM combatant_states WHERE kind = 'effect' AND source_key = 'spell:nuvem-de-encanto@mesa'`
 	if n := a.count(t, `SELECT count(*) `+effects); n != 2 {
 		t.Fatalf("effects = %d, want the Goblin's and Draco's", n)
 	}
@@ -251,6 +271,9 @@ func TestQuietSave_NothingLandsOnAFallenCreature(t *testing.T) {
 func TestQuietSave_TheAnswerJoinsTheLineOfItsCast(t *testing.T) {
 	t.Parallel()
 	a, e := quietFight(t, []string{"Draco"}, "Draco")
+	a.setRules(t, func(r *campaignsv1.TableRules) {
+		r.HiddenAreaHits = campaignsv1.HiddenAreaHitRule_HIDDEN_AREA_HIT_RULE_KEEP_HIDDEN
+	})
 	w := quietWindow(t, a, 1)
 	before := a.log(t, a.ana, e)
 	a.mustResist(t, w, "Draco")
