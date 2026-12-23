@@ -156,9 +156,8 @@ func (s *Service) withEffectDice(ctx context.Context, in rollInput, typed []int3
 	if len(cm.Dice) == 0 {
 		return bonus, nil
 	}
-	if a, answering := heldReplyOf(ctx); answering && a.dice != nil { // nil: a row with no record rolls as a first call
-		cm.Dice, typed = heldmsg.Matched(cm.Dice, keptDie, a.dice)
-		in.inApp = false
+	if a, answering := heldReplyOf(ctx); answering {
+		cm.Dice, typed, in.inApp = heldmsg.Counted(cm.Dice, keptDie, a.dice, typed, in.inApp)
 	}
 	rolled, delta, err := s.rollEffectDice(in, cm.Dice, typed)
 	if err != nil {
