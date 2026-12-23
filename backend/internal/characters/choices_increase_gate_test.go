@@ -8,14 +8,23 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/characters/charactersdb"
 )
 
+// wholeDruid is a Land druid's sheet with nothing open but the increases of its level.
+func wholeDruid(level int32) *charactersv1.CharacterSheet {
+	s := choiceSheet("race:human", "", "class:druid", "subclass:land", level, "feature:circle-of-the-land-forest")
+	cantrips := []string{"spell:druidcraft", "spell:guidance", "spell:shillelagh", "spell:produce-flame"}
+	if level < 4 {
+		cantrips = cantrips[:3]
+	}
+	s.GetFull().CantripKeys = cantrips
+	return s
+}
+
 // Who a missing ability score increase stops (#1704): only a player saving a new open
 // increase. The gate is refuseChoices, the one of every other open choice.
 func TestTheGateForAnOpenIncrease(t *testing.T) {
 	t.Parallel()
 	content := loadRules(t)
-	at := func(level int32) *charactersv1.FullSheet {
-		return choiceSheet("race:human", "", "class:druid", "subclass:land", level, "feature:circle-of-the-land-forest").GetFull()
-	}
+	at := func(level int32) *charactersv1.FullSheet { return wholeDruid(level).GetFull() }
 	player, master := authz.Membership{Role: authz.RolePlayer}, authz.Membership{Role: authz.RoleMaster}
 	for name, tc := range map[string]struct {
 		m             authz.Membership

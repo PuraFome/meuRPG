@@ -17,9 +17,7 @@ import (
 func TestTheRoutesThatMakeACharacterWithAnOpenIncrease(t *testing.T) {
 	t.Parallel()
 	tb := newChoiceTable(t)
-	open := func() *charactersv1.CharacterSheet {
-		return choiceSheet("race:human", "", "class:druid", "subclass:land", 4, "feature:circle-of-the-land-forest")
-	}
+	open := func() *charactersv1.CharacterSheet { return wholeDruid(4) }
 	wantMissing := func(call string, err error) {
 		t.Helper()
 		if r := choiceRefusal(t, call, err); r.GetReason() != charactersv1.ChoiceRefusalReason_CHOICE_REFUSAL_REASON_CHOICES_MISSING ||
