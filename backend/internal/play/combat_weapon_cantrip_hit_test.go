@@ -213,8 +213,8 @@ func TestAWeaponCantripPartHasItsOwnResistance(t *testing.T) {
 		e = a.passTo(t, a.begin(t, a.get(t, a.master)), "Toren")
 		p := a.mustAttack(t, a.caio, e, "Toren", row, giant, d20(15)).GetPendingDamage()
 		a.h.roller.queue(3, 6)
-		a.mustDamage(t, a.caio, e, p.GetId(), inAppDamage)
-		if got := a.pendingView(t, p.GetId()); got.GetAmountAfterSteps() != want {
+		// The master rolls: the answer has the steps, and an applied damage is no longer in the turn's options.
+		if got := a.mustDamage(t, a.master, e, p.GetId(), inAppDamage).GetPendingDamage(); got.GetAmountAfterSteps() != want {
 			t.Errorf("%s: after the resistances = %d (steps %v), want %d", row, got.GetAmountAfterSteps(), got.GetSteps(), want)
 		}
 	}
