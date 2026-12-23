@@ -1316,7 +1316,8 @@ message TableSpellTierDamage {
   // The dice added at each tier above the first, plain and of the die of `dice`. Refused at ".per_tier".
   string per_tier = 3;
   // Adds the spellcasting modifier. Only the second creature's damage takes it (refused at
-  // ".adds_modifier" elsewhere); with it the damage exists at level 1 even with no dice.
+  // ".adds_modifier" elsewhere); with it, a modifier above 0 is damage at level 1 even with no dice. With no dice and a
+  // modifier of 0 or less there is none.
   bool adds_modifier = 4;
 }
 

@@ -75,7 +75,8 @@ export type ReadyActionRequest = Message<"meurpg.play.v1.ReadyActionRequest"> & 
   targetCombatantId: string;
 
   /**
-   * SPELL: the spell and the level of the slot to cast it with (0 for a cantrip).
+   * SPELL: the spell and the level of the slot to cast it with (0 for a cantrip). For a cantrip made with a weapon,
+   * the key of the attack line (rules.v1.Attack.key of a line with `cast_spell_key`).
    *
    * @generated from field: string spell_key = 9;
    */
@@ -249,7 +250,10 @@ export const ReadyService: GenService<{
    * concentration ends); nothing of the spell happens until its release. CastSpell by the readier while its READIED
    * window is open, or AnswerReaction USE, releases it as a reaction with no slot spent again; a spell placed on the map or
    * laying a zone is released with CastSpell, which carries the point or the direction (the answer refuses it). A spell attack cantrip
-   * is readied as a SPELL too, and released with RollAttack (catch_window_id) or AnswerReaction USE. The spell is lost,
+   * is readied as a SPELL too, and released with RollAttack (catch_window_id) or AnswerReaction USE. A cantrip made with
+   * a weapon (rules.v1.Attack.cast_spell_key) is one of these: its `spell_key` is the attack line's key
+   * ("<spell>@<weapon>"), which the readied action keeps as its `action_key`, while the combatant's concentration names
+   * the spell. As an ATTACK the line is refused (READY_ACTION). The spell is lost,
    * with its slot, when its concentration ends, when it is let pass, or when the readied action is lost.
    *
    * @generated from rpc meurpg.play.v1.ReadyService.ReadyAction

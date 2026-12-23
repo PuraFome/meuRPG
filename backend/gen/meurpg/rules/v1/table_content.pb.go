@@ -6108,7 +6108,8 @@ type TableSpellTierDamage struct {
 	// The dice added at each tier above the first, plain and of the die of `dice`. Refused at ".per_tier".
 	PerTier string `protobuf:"bytes,3,opt,name=per_tier,json=perTier,proto3" json:"per_tier,omitempty"`
 	// Adds the spellcasting modifier. Only the second creature's damage takes it (refused at
-	// ".adds_modifier" elsewhere); with it the damage exists at level 1 even with no dice.
+	// ".adds_modifier" elsewhere); with it, a modifier above 0 is damage at level 1 even with no dice. With no dice and a
+	// modifier of 0 or less there is none.
 	AddsModifier  bool `protobuf:"varint,4,opt,name=adds_modifier,json=addsModifier,proto3" json:"adds_modifier,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

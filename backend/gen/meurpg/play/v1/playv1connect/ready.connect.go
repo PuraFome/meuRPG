@@ -78,7 +78,10 @@ type ReadyServiceClient interface {
 	// concentration ends); nothing of the spell happens until its release. CastSpell by the readier while its READIED
 	// window is open, or AnswerReaction USE, releases it as a reaction with no slot spent again; a spell placed on the map or
 	// laying a zone is released with CastSpell, which carries the point or the direction (the answer refuses it). A spell attack cantrip
-	// is readied as a SPELL too, and released with RollAttack (catch_window_id) or AnswerReaction USE. The spell is lost,
+	// is readied as a SPELL too, and released with RollAttack (catch_window_id) or AnswerReaction USE. A cantrip made with
+	// a weapon (rules.v1.Attack.cast_spell_key) is one of these: its `spell_key` is the attack line's key
+	// ("<spell>@<weapon>"), which the readied action keeps as its `action_key`, while the combatant's concentration names
+	// the spell. As an ATTACK the line is refused (READY_ACTION). The spell is lost,
 	// with its slot, when its concentration ends, when it is let pass, or when the readied action is lost.
 	ReadyAction(context.Context, *connect.Request[v1.ReadyActionRequest]) (*connect.Response[v1.ReadyActionResponse], error)
 	// FireReadied is the master saying the trigger happened: it opens a reaction window of kind READIED for the readier
@@ -192,7 +195,10 @@ type ReadyServiceHandler interface {
 	// concentration ends); nothing of the spell happens until its release. CastSpell by the readier while its READIED
 	// window is open, or AnswerReaction USE, releases it as a reaction with no slot spent again; a spell placed on the map or
 	// laying a zone is released with CastSpell, which carries the point or the direction (the answer refuses it). A spell attack cantrip
-	// is readied as a SPELL too, and released with RollAttack (catch_window_id) or AnswerReaction USE. The spell is lost,
+	// is readied as a SPELL too, and released with RollAttack (catch_window_id) or AnswerReaction USE. A cantrip made with
+	// a weapon (rules.v1.Attack.cast_spell_key) is one of these: its `spell_key` is the attack line's key
+	// ("<spell>@<weapon>"), which the readied action keeps as its `action_key`, while the combatant's concentration names
+	// the spell. As an ATTACK the line is refused (READY_ACTION). The spell is lost,
 	// with its slot, when its concentration ends, when it is let pass, or when the readied action is lost.
 	ReadyAction(context.Context, *connect.Request[v1.ReadyActionRequest]) (*connect.Response[v1.ReadyActionResponse], error)
 	// FireReadied is the master saying the trigger happened: it opens a reaction window of kind READIED for the readier
