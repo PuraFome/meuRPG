@@ -50,7 +50,8 @@
           [(release)]="release"
           [(plan)]="plan"
           [(options)]="options"
-          [keep]="givenBack.given()"
+          [keep]="givenBack.given() > 0"
+          [again]="givenBack.given()"
           (touched)="wait.choosing()"
         />
       }

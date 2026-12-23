@@ -31,8 +31,8 @@ export interface GiveBackScreen {
 export class ReadiedGiveBack {
   /** "Digitar o resultado" is open: a step drawn again keeps it open. */
   readonly typing = signal(false);
-  /** A roll was given back: the list of creatures reads again and keeps what was picked. */
-  readonly given = signal(false);
+  /** How many rolls were given back: each time the list of creatures reads again and keeps what was picked. */
+  readonly given = signal(0);
   /** What was typed when the roll was sent, and whether it has to be written back into the step. */
   private typed: readonly string[] = [];
   private fromStep = false;
@@ -71,7 +71,7 @@ export class ReadiedGiveBack {
   take(): void {
     const { screen } = this;
     screen.wait.reopen();
-    this.given.set(true);
+    this.given.update((n) => n + 1);
     screen.error.set('A sua jogada não aconteceu. Dá para enviar de novo.');
     if (!this.fromStep) {
       screen.stage.set('ask');

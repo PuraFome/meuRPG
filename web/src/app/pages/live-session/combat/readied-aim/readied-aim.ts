@@ -5,9 +5,11 @@ import {
   inject,
   input,
   model,
+  type OnChanges,
   type OnInit,
   output,
   signal,
+  type SimpleChanges,
 } from '@angular/core';
 
 import type {
@@ -76,7 +78,7 @@ import { ResourcePick } from '../resource-pick/resource-pick';
     }
   `,
 })
-export class ReadiedAimList implements OnInit {
+export class ReadiedAimList implements OnChanges, OnInit {
   readonly campaignId = input.required<string>();
   readonly encounterId = input.required<string>();
   readonly readied = input.required<ReadiedAction>();
@@ -88,6 +90,8 @@ export class ReadiedAimList implements OnInit {
   readonly failedText = input('Dá para deixar passar.');
   /** The parent already holds a pick from an earlier read: it is kept, and what can no longer be picked falls to none. */
   readonly keep = input(false);
+  /** Counts up when the combat may have changed under a pick while the list stays on screen: it is read again. */
+  readonly again = input(0);
   readonly need = model<AimNeed>('loading');
   readonly target = model<string | null>(null);
   /** What the list of a held spell holds: the creatures ticked and the darts dealt. */
@@ -139,22 +143,23 @@ export class ReadiedAimList implements OnInit {
   };
 
   ngOnInit(): void {
-    void this.read(this.keep());
+    void this.read();
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    // A list drawn anew reads on init.
+    if (changes['again'] && !changes['again'].firstChange) {
+      this.retry();
+    }
   }
 
   /** Reads the list again after a failed load. */
   retry(): void {
     this.need.set('loading');
-    void this.read(this.keep());
+    void this.read();
   }
 
-  /** Reads the list again where the combat may have changed under a pick: the pick is kept, and what can no longer be picked falls to none. */
-  reread(): void {
-    this.need.set('loading');
-    void this.read(true);
-  }
-
-  private async read(kept: boolean): Promise<void> {
+  private async read(): Promise<void> {
     try {
       const res = await this.api.moves.turnOptions(
         this.campaignId(),
@@ -164,7 +169,7 @@ export class ReadiedAimList implements OnInit {
       this.result.set(res);
       this.options.set(res);
       const aim = this.aim();
-      if (kept) {
+      if (this.keep()) {
         const open = new Set(aim.rows.filter((r) => !r.blocked).map((r) => r.id));
         const target = this.target();
         this.target.set(target !== null && open.has(target) ? target : null);
