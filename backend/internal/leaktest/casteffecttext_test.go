@@ -30,22 +30,8 @@ func TestTheLineOfACastsResultIsTheTargetsAndTheMastersOnly(t *testing.T) {
 		TargetIds: []string{w.toren.GetId()}, IdempotencyKey: newKey(),
 	}))).GetCast()
 	w.secrets.add(&canary{needle: line, kind: "cast-line", readers: names([]*person{w.caio})})
-	read := func(p *person) string {
-		for _, c := range must(p.casting.ListSpellCasts(ctx, rq(&playv1.ListSpellCastsRequest{CampaignId: w.campaign}))).GetLog() {
-			if c.GetId() == cast.GetId() {
-				return c.GetTargets()[0].GetEffectTextPt()
-			}
-		}
-		for _, c := range must(p.casting.ListSpellCasts(ctx, rq(&playv1.ListSpellCastsRequest{CampaignId: w.campaign}))).GetActive() {
-			if c.GetId() == cast.GetId() {
-				return c.GetTargets()[0].GetEffectTextPt()
-			}
-		}
-		t.Fatalf("%s does not read the cast", p.name)
-		return ""
-	}
 	for p, want := range map[*person]string{w.master: line, w.caio: line, w.ana: ""} {
-		if got := read(p); got != want {
+		if got := w.castLine(p, cast.GetId()); got != want {
 			t.Errorf("%s reads %q, want %q", p.name, got, want)
 		}
 		if p == w.master {
@@ -56,4 +42,17 @@ func TestTheLineOfACastsResultIsTheTargetsAndTheMastersOnly(t *testing.T) {
 			t.Errorf("%s: %s", p.name, found)
 		}
 	}
+}
+
+// castLine is the line of the first target of a cast, as p reads it in the session's casts.
+func (w *world) castLine(p *person, id string) string {
+	w.t.Helper()
+	casts := must(p.casting.ListSpellCasts(w.t.Context(), rq(&playv1.ListSpellCastsRequest{CampaignId: w.campaign})))
+	for _, c := range append(casts.GetLog(), casts.GetActive()...) {
+		if c.GetId() == id {
+			return c.GetTargets()[0].GetEffectTextPt()
+		}
+	}
+	w.t.Fatalf("%s does not read the cast", p.name)
+	return ""
 }
