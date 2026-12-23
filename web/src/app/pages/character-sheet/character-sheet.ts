@@ -10,6 +10,7 @@ import {
   inject,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Code, ConnectError } from '@connectrpc/connect';
@@ -227,6 +228,11 @@ export class CharacterSheetPage {
     });
   }
 
+  /** For the route guard: "Notas do mestre" typed and not saved ask first. */
+  confirmLeave(): boolean | Promise<boolean> {
+    return this.masterNotes()?.leave.confirm() ?? true;
+  }
+
   constructor() {
     this.destroyRef.onDestroy(this.gear.refreshWhenShown(inject(DOCUMENT)));
     // The tab's title carries the character's name once the sheet is loaded.
@@ -311,6 +317,7 @@ export class CharacterSheetPage {
   /** Whether the campaign had an open session the last time the sheet was a player's; `null` before the first one. */
   private wasLive: boolean | null = null;
   private destroyed = false;
+  private readonly masterNotes = viewChild(MasterNotes);
   private livingCheckedFor = '';
   /** Numbers every read and every answer that sets the sheet: an answer older than the latest one, or for a character the page left, is dropped. */
   private readonly reads = new NewestRead();

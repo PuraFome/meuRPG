@@ -1,4 +1,5 @@
 import { Component, OnInit, inject, input, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -7,6 +8,8 @@ import { MatInputModule } from '@angular/material/input';
 
 import { describeCharacterError } from '../../../core/characters/character-errors';
 import { FictionNotice } from '../../../shared/fiction-notice/fiction-notice';
+import { LeaveDialog } from '../../../shared/leave-question/leave-dialog';
+import { LeaveQuestion, typedIn } from '../../../shared/leave-question/leave-question';
 import { CharacterSheetSource } from '../character-sheet.types';
 
 type NotesState =
@@ -27,6 +30,7 @@ type SavingState =
   selector: 'app-master-notes',
   imports: [
     FictionNotice,
+    LeaveDialog,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
@@ -47,11 +51,26 @@ export class MasterNotes implements OnInit {
   protected readonly form = inject(FormBuilder).nonNullable.group({
     notes: ['', Validators.maxLength(20000)],
   });
+  private readonly typed = toSignal(this.form.valueChanges);
+  /** The notes as the server has them: as they loaded, then as last saved. `null` while they are not read. */
+  private readonly saved = signal<string | null>(null);
+  /** "Sair sem salvar?" while the field differs from what the server has; the sheet's page asks it. */
+  readonly leave = new LeaveQuestion(
+    () => {
+      this.typed();
+      const saved = this.saved();
+      return saved !== null && this.form.getRawValue().notes !== saved
+        ? typedIn('nas notas')
+        : null;
+    },
+    { browser: true },
+  );
 
   ngOnInit(): void {
     this.source.getMasterNotes(this.campaignId(), this.characterId()).then(
       (notes) => {
         this.form.setValue({ notes });
+        this.saved.set(notes);
         this.state.set({ status: 'ready' });
       },
       (err: unknown) => this.state.set({ status: 'error', message: describeCharacterError(err) }),
@@ -64,12 +83,10 @@ export class MasterNotes implements OnInit {
       return;
     }
     this.saveState.set({ status: 'saving' });
+    const { notes } = this.form.getRawValue();
     try {
-      await this.source.updateMasterNotes(
-        this.campaignId(),
-        this.characterId(),
-        this.form.getRawValue().notes,
-      );
+      await this.source.updateMasterNotes(this.campaignId(), this.characterId(), notes);
+      this.saved.set(notes);
       this.saveState.set({ status: 'saved' });
     } catch (err) {
       this.saveState.set({ status: 'error', message: describeCharacterError(err) });
