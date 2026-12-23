@@ -14,31 +14,31 @@ import (
 // conditionWriters are the functions of play that write a combatant's conditions. Whoever adds a condition goes
 // through putConditions (or calls loseToIncapacity after writing): a creature that is incapacitated loses its
 // concentration (SRD 5.1). The others only take conditions away, give ones that do not incapacitate, or put back what
-// an undo saved.
-var conditionWriters = []string{
-	"combat_concentration.go:putConditions", // the write that ends the concentration
-	"lasting_effects.go:refreshOne",         // calls loseToIncapacity
+// an undo saved. The number is how many writes the function makes.
+var conditionWriters = map[string]int{
+	"combat_concentration.go:putConditions": 1, // the write that ends the concentration
+	"lasting_effects.go:refreshOne":         1, // calls loseToIncapacity
 	// Grappled, prone, blinded and deafened: none incapacitates.
-	"combat_contests.go:applyGrapple",
-	"combat_contests.go:shoveKnocksProne",
-	"combat_contests_core.go:setConditionsOf",
-	"combat_mount_save_roll.go:dropRiderOf",
-	"combat_riders.go:riderKnocksProne",
-	"familiarsight.go:setConditions",
-	"familiarsight.go:sightStart",
+	"combat_contests.go:applyGrapple":         1,
+	"combat_contests.go:shoveKnocksProne":     1,
+	"combat_contests_core.go:setConditionsOf": 1,
+	"combat_mount_save_roll.go:dropRiderOf":   1,
+	"combat_riders.go:riderKnocksProne":       1,
+	"familiarsight.go:setConditions":          1,
+	"familiarsight.go:sightStart":             1,
 	// They only take conditions away.
-	"combat_contests.go:releaseHold",
-	"combat_resources.go:layOnHandsEffect",
-	"combat_standup.go:standUpWrite",
-	"combat_states.go:endConditionSources",
-	"familiarsight.go:endCombatSights",
-	"familiarsight.go:endSight",
-	"familiarsight.go:sightStop",
-	"lasting_effects_rpc.go:endLooseCondition",
+	"combat_contests.go:releaseHold":           1,
+	"combat_resources.go:layOnHandsEffect":     1,
+	"combat_standup.go:standUpWrite":           1,
+	"combat_states.go:endConditionSources":     1,
+	"familiarsight.go:endCombatSights":         1,
+	"familiarsight.go:endSight":                1,
+	"familiarsight.go:sightStop":               1,
+	"lasting_effects_rpc.go:endLooseCondition": 1,
 	// They put back what an undo saved.
-	"combat_traps.go:putBackConditions",
-	"combat_undo_kinds.go:setConditionsBack",
-	"familiarsight.go:sightUndo",
+	"combat_traps.go:putBackConditions":      1,
+	"combat_undo_kinds.go:setConditionsBack": 1,
+	"familiarsight.go:sightUndo":             1,
 }
 
 var conditionWrites = []string{"SetCombatantConditions", "SetCombatantEffectState", "setConditions", "setConditionsOf"}
@@ -51,7 +51,20 @@ func TestConditionWritesGoThroughPutConditions(t *testing.T) {
 	if err != nil || len(files) == 0 {
 		t.Fatalf("find the files of play: %d files, error = %v", len(files), err)
 	}
-	found := map[string]bool{}
+	found := conditionWritesOf(t, files)
+	names := slices.Concat(slices.Collect(maps.Keys(found)), slices.Collect(maps.Keys(conditionWriters)))
+	slices.Sort(names)
+	for _, name := range slices.Compact(names) {
+		if found[name] != conditionWriters[name] {
+			t.Errorf("%s writes conditions %d times, the list says %d", name, found[name], conditionWriters[name])
+		}
+	}
+}
+
+// conditionWritesOf counts the writes of each function of the non-test files, by "file:function".
+func conditionWritesOf(t *testing.T, files []string) map[string]int {
+	t.Helper()
+	found := map[string]int{}
 	for _, file := range files {
 		if strings.HasSuffix(file, "_test.go") {
 			continue
@@ -61,28 +74,30 @@ func TestConditionWritesGoThroughPutConditions(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, decl := range parsed.Decls {
-			if fn, ok := decl.(*ast.FuncDecl); ok && writesConditions(fn) {
-				found[filepath.Base(file)+":"+fn.Name.Name] = true
+			if fn, ok := decl.(*ast.FuncDecl); ok {
+				if n := conditionWritesIn(fn); n > 0 {
+					found[filepath.Base(file)+":"+fn.Name.Name] = n
+				}
 			}
 		}
 	}
-	got := slices.Sorted(maps.Keys(found))
-	want := slices.Sorted(slices.Values(conditionWriters))
-	if !slices.Equal(got, want) {
-		t.Errorf("the functions of play that write conditions are\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
+	return found
 }
 
-// writesConditions says whether the function calls one of conditionWrites.
-func writesConditions(fn *ast.FuncDecl) bool {
-	writes := false
+// conditionWritesIn counts the calls of the function to one of conditionWrites.
+func conditionWritesIn(fn *ast.FuncDecl) int {
+	writes := 0
 	ast.Inspect(fn, func(n ast.Node) bool {
 		if call, ok := n.(*ast.CallExpr); ok {
+			name := ""
 			switch f := call.Fun.(type) {
 			case *ast.Ident:
-				writes = writes || slices.Contains(conditionWrites, f.Name)
+				name = f.Name
 			case *ast.SelectorExpr:
-				writes = writes || slices.Contains(conditionWrites, f.Sel.Name)
+				name = f.Sel.Name
+			}
+			if slices.Contains(conditionWrites, name) {
+				writes++
 			}
 		}
 		return true
