@@ -2631,8 +2631,8 @@ async function scanNpcSpells(browser: Browser, colorScheme: 'light' | 'dark', wi
 
     const drow = await turnOfNpc(t, 'Vigia');
     await drow.getByRole('tab', { name: /^Magias/ }).click();
-    await expect(drow.getByRole('button', { name: 'À vontade, 1 magia', exact: true })).toBeVisible();
-    await drow.getByRole('button', { name: 'Por dia, 2 magias', exact: true }).click();
+    await expect(drow.getByRole('button', { name: /^À vontade, 1 magia: \S/ })).toBeVisible();
+    await drow.getByRole('button', { name: /^Por dia, 2 magias: \S/ }).click();
     await expect(drow.getByRole('button', { name: /^Conjurar Escuridão, 2º nível/ })).toContainText('1 uso');
     await expect(drow.getByRole('button', { name: /^Conjurar Fogo das Fadas, 1º nível/ })).toContainText('1 uso');
     await expectScreenPasses(m, `Magias do NPC, conjuração inata ${where}`);
