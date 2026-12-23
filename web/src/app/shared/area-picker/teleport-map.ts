@@ -4,12 +4,14 @@ import { MatIconModule } from '@angular/material/icon';
 import type { Combatant } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { Square } from '../../core/combat/combat-grid';
 import {
-  DFT_PER_FOOT,
   type TeleportScene,
   type Verdict,
   casterSpace,
+  landingSpace,
+  onMap,
   rangeFromSpace,
   pickableSquares,
+  reachRing,
   squareSpoken,
   teleportJudge,
   verdictText,
@@ -130,7 +132,7 @@ export class TeleportMap {
     return origin
       ? {
           origin,
-          leftDft: this.reachFt() * DFT_PER_FOOT,
+          ...reachRing(this.held(), this.reachFt()),
           squares: pickableSquares(this.scene()),
         }
       : null;
@@ -142,16 +144,19 @@ export class TeleportMap {
       return null;
     }
     const held = this.held();
+    const refused = !!tried && tried.verdict !== 'ok';
     return {
       square,
-      refused: !!tried && tried.verdict !== 'ok',
+      refused,
+      space: landingSpace(this.scene(), square, refused),
       ...(held.length > 0 ? { label: metersFixed(rangeFromSpace(held, square)) } : {}),
     };
   });
   protected readonly refusal = computed(() => verdictText(this.tried()?.verdict ?? 'ok'));
 
   /** A click or an arrow on a square: it is the pick if it can be used, and the words say so either way. */
-  protected choose(square: Square): void {
+  protected choose(tapped: Square): void {
+    const square = onMap(this.scene(), tapped);
     const verdict = this.judge()(square);
     this.tried.set({ square, verdict });
     this.spoken.set(squareSpoken(square, this.held(), verdict));

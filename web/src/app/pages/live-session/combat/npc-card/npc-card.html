@@ -126,9 +126,12 @@
         <mat-form-field appearance="outline" class="aim__field" subscriptSizing="dynamic">
           <mat-label>Alvo</mat-label>
           <mat-select [value]="targetId()" (valueChange)="pickTarget($event)" [disabled]="!targets().length">
+            <mat-select-trigger>
+              <app-aim-words [targets]="targets()" [who]="targetId()" [combatants]="encounter().combatants" />
+            </mat-select-trigger>
             @for (t of targets(); track t.combatantId) {
               <mat-option [value]="t.combatantId">
-                {{ t.label }}{{ distance(t.distanceFt, t.tooFar) ? ' · ' + distance(t.distanceFt, t.tooFar) : '' }}{{ coverNote(t) }}
+                <app-aim-words [targets]="targets()" [who]="t.combatantId" />
                 @if (breaksRule(t)) {
                   <mat-icon class="aim__gavel" aria-hidden="true">gavel</mat-icon>
                 }

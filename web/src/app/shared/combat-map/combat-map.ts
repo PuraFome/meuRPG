@@ -52,6 +52,7 @@ export interface CombatMapImage {
  * left, or a jump's limit) and the squares it can go to. The map only draws it. */
 export interface Reach {
   readonly origin: Square;
+  readonly centre?: Square;
   readonly leftDft: number;
   readonly squares: readonly Square[];
 }

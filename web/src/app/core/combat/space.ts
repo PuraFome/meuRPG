@@ -1,4 +1,5 @@
 import { type Combatant, EncounterBlockedReason } from '../../../gen/meurpg/play/v1/combat_pb';
+import { CreatureSize } from '../../../gen/meurpg/rules/v1/rules_pb';
 import type { MapLayers } from '../maps/layers';
 import type { Square } from './combat-grid';
 
@@ -10,6 +11,18 @@ import type { Square } from './combat-grid';
 /** The side of a creature's space in squares, as the server says it (it sends none for one square). */
 export function spaceSide(c: Pick<Combatant, 'spaceSquares'>): number {
   return Math.max(1, c.spaceSquares);
+}
+
+/** Whether a move of this combatant changes more than its square: it takes more than one square or squeezes, or it rides
+ * or carries a creature that does. The page reads the combat again for it, since the move says only the square. */
+export function moveNeedsRead(combatants: readonly Combatant[], id: string): boolean {
+  const moved = combatants.find((c) => c.id === id);
+  if (!moved) {
+    return false;
+  }
+  return combatants
+    .filter((c) => c.id === id || c.id === moved.mountedOnId || c.id === moved.riderId)
+    .some((c) => spaceSide(c) > 1 || c.squeezed);
 }
 
 /** The squares of a block of `side` from its top-left square, in reading order. */
@@ -131,9 +144,15 @@ function inTheWay(
   return { who, shared: squares.filter((s) => shared.has(keyOf(s))) };
 }
 
+/** The side of the space a creature takes when it lands alone. A rider's `spaceSquares` is its mount's, which it
+ * leaves behind: it lands with the space of its own size. */
+export function landingSide(c: Pick<Combatant, 'mountedOnId' | 'spaceSquares' | 'size'>): number {
+  return c.mountedOnId ? Math.max(1, c.size - CreatureSize.SMALL) : spaceSide(c);
+}
+
 /** A creature that lands somewhere instead of walking there: whose space has to be free, and of whom. */
 export interface LandingQuestion {
-  readonly mover: Pick<Combatant, 'id' | 'spaceSquares' | 'riderId'>;
+  readonly mover: Pick<Combatant, 'id' | 'mountedOnId' | 'spaceSquares' | 'riderId' | 'size'>;
   readonly columns: number;
   readonly rows: number;
   readonly layers: MapLayers | null;
@@ -141,26 +160,26 @@ export interface LandingQuestion {
 }
 
 /**
- * Whether the whole space from a top left square is free for a landing (a teleport), which never squeezes: on the map,
- * every square one can stand on and nobody else there. A rider lands without its mount, so the mount's squares are
- * taken for it. One square of a creature of one square is kept out by a wall alone, as the server's rule says.
+ * The squares of the space from a top left square that keep a landing (a teleport) out, which never squeezes: those nobody
+ * can stand on and those somebody else holds. A rider lands without its mount, so the mount's squares are taken for it.
+ * One square of a creature of one square is kept out by a wall alone, as the server's rule says.
  */
-export function freeForLanding(q: LandingQuestion): (at: Square) => boolean {
-  const side = spaceSide(q.mover);
+export function landingBlockers(q: LandingQuestion): (at: Square) => Square[] {
+  const side = landingSide(q.mover);
   const solid = side > 1 ? unstandable(q.layers, false) : keys(q.layers?.walls);
-  const question = {
-    ...q,
-    mover: { ...q.mover, mountedOnId: '' },
-    walks: false,
-    grapples: [],
-  };
+  const question = { ...q, mover: { ...q.mover, mountedOnId: '' }, walks: false, grapples: [] };
   return (at) => {
     const block = blockSquares(at, side);
-    const onMap = at.col + side <= q.columns && at.row + side <= q.rows;
-    return (
-      onMap && !block.some((s) => solid.has(keyOf(s))) && inTheWay(question, block).who.length === 0
-    );
+    const shared = keys(inTheWay(question, block).shared);
+    return block.filter((s) => solid.has(keyOf(s)) || shared.has(keyOf(s)));
   };
+}
+
+/** Whether the whole space from a top left square is on the map and free for a landing (see `landingBlockers`). */
+export function freeForLanding(q: LandingQuestion): (at: Square) => boolean {
+  const side = landingSide(q.mover);
+  const blockers = landingBlockers(q);
+  return (at) => at.col + side <= q.columns && at.row + side <= q.rows && blockers(at).length === 0;
 }
 
 /**

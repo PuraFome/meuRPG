@@ -45,7 +45,7 @@ const options = create(GetMoveOptionsResponseSchema, {
   ],
 });
 
-function setup(side: number) {
+function setup(side: number, dragged = false) {
   const mover = combatant({
     id: 'c',
     label: 'Cinza',
@@ -57,12 +57,13 @@ function setup(side: number) {
     movementLeftDft: 400,
     speedDft: 400,
   });
+  const goblin = combatant({ id: 'g', label: 'Goblin', col: 6, row: 3 });
   const fixture = TestBed.createComponent(MovePage);
   const ref = fixture.componentRef;
   ref.setInput(
     'encounter',
     encounter({
-      combatants: [mover],
+      combatants: dragged ? [mover, goblin] : [mover],
       currentCombatantId: 'c',
       turnGroupIds: ['c'],
       gridColumns: 12,
@@ -70,7 +71,7 @@ function setup(side: number) {
     }),
   );
   ref.setInput('image', { url: '/images/x', width: 1200, height: 800 });
-  ref.setInput('options', options);
+  ref.setInput('options', dragged ? { ...options, draggingCombatantId: 'g' } : options);
   ref.setInput('layers', layers);
   fixture.detectChanges();
   const el = fixture.nativeElement as HTMLElement;
@@ -141,6 +142,20 @@ describe('MovePage: a big mover (#973)', () => {
     const { el, choose } = setup(2);
     choose(2, 2);
     expect(el.querySelector('[data-testid="squeeze-warning"]')).toBeNull();
+  });
+
+  it('stops the space at the edge for a tap on the last column and row', () => {
+    const { choose, path } = setup(2);
+    choose(11, 7);
+    expect(path('dashed')).toContain('M10.07 6.07');
+    expect(path('dashed')).toContain('L11.93 ');
+    expect(path('dashed')).not.toMatch(/[ML]1[2-9]/);
+  });
+
+  it('divides the outline over the creature the mover drags, as if it were not there', () => {
+    const { choose, path } = setup(2, true);
+    choose(6, 3);
+    expect(path('dashed')).not.toBe('');
   });
 
   it('stops the space at the edge with the arrows', () => {

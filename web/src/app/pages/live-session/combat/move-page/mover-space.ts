@@ -1,5 +1,5 @@
 import type { Combatant, Encounter } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import { type Square, stepSquare } from '../../../../core/combat/combat-grid';
+import type { Square } from '../../../../core/combat/combat-grid';
 import type { SquareVerdict } from '../../../../core/combat/move-plan';
 import { clampCorner, spaceSide } from '../../../../core/combat/space';
 import { chosenSpace } from '../../../../core/combat/space-choice';
@@ -13,6 +13,7 @@ export function spaceFrame(
   encounter: Encounter,
   layers: MapLayers,
   verdict: SquareVerdict | null,
+  dragged: string | undefined,
 ): Chosen | null {
   if (!frame || !mover) {
     return frame;
@@ -24,19 +25,18 @@ export function spaceFrame(
     rows: encounter.gridRows,
     layers,
     combatants: encounter.combatants,
+    dragged,
     refused: frame.refused,
     squeezes: verdict?.kind === 'ok' ? verdict.square.endsSqueezed : null,
   });
   return space ? { ...frame, space } : frame;
 }
 
-/** One square from `from` with an arrow: the space of a big mover stops at the edge. */
-export function nudged(
+/** A square chosen, as the top left of the mover's space: the space of a big mover stops at the edge. */
+export function onMap(
   mover: Combatant | null | undefined,
-  from: Square,
-  key: string,
+  at: Square,
   { gridColumns, gridRows }: Encounter,
 ): Square {
-  const next = stepSquare(from, key, gridColumns, gridRows);
-  return clampCorner(next, mover ? spaceSide(mover) : 1, gridColumns, gridRows);
+  return clampCorner(at, mover ? spaceSide(mover) : 1, gridColumns, gridRows);
 }

@@ -55,6 +55,7 @@ import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { MasterSpend } from '../theatre/master-spend';
 import { RollModePicker } from '../roll-mode/roll-mode-picker';
 import { AttackAim } from './attack-aim';
+import { AimWords } from './aim-words';
 import { AttackChoice } from './attack-choice';
 import { RuleLine } from './rule-line';
 import { CreatureActions, type CreatureAreaRequest } from './creature-actions';
@@ -65,8 +66,6 @@ import {
   areaSpellsOf,
   attackShow,
   breaksRule,
-  coverNoteOf,
-  distanceText,
   pairHintOf,
   resultOf,
   rollLabelOf,
@@ -97,6 +96,7 @@ import { SqueezedMark } from '../squeezed-mark/squeezed-mark';
   selector: 'app-npc-card',
   imports: [
     SqueezedMark,
+    AimWords,
     AttackChoice,
     CombatantTags,
     CombatantToken,
@@ -380,9 +380,6 @@ export class NpcCard {
     this.aim.pick(id);
     this.restart();
   }
-
-  protected readonly coverNote = coverNoteOf;
-  protected readonly distance = distanceText;
 
   protected rollApp(): Promise<void> {
     return this.rollAttack({ inApp: true });
