@@ -1,6 +1,7 @@
 package leaktest
 
 import (
+	"bytes"
 	"slices"
 	"testing"
 
@@ -43,9 +44,16 @@ func TestAPlayersAlwaysPreparedMarkAndItemLinesAreTheOwnersAndTheMastersAlone(t 
 	checkTableScreen(t, w, newAnswers())
 }
 
-// checkSpellsAndLines is the positive control: p reads the marks, the count and the item's line.
+// checkSpellsAndLines is the positive control: p reads the marks, the count and the item's line, and each canary's
+// needle is in the bytes of that answer.
 func checkSpellsAndLines(t *testing.T, w *world, p *person, id string) {
 	t.Helper()
+	raw := p.call(charactersv1connect.CharacterServiceGetCharacterProcedure, &charactersv1.GetCharacterRequest{CampaignId: w.campaign, CharacterId: id})
+	for _, c := range w.secrets.list {
+		if c.kind == "sheet-spells-and-items" && !bytes.Contains(raw.body, []byte(c.needle)) {
+			t.Errorf("%s: the sheet's answer does not hold %s, so the canary proves nothing", p.name, c)
+		}
+	}
 	res := must(p.characters.GetCharacter(t.Context(), rq(&charactersv1.GetCharacterRequest{CampaignId: w.campaign, CharacterId: id})))
 	d := res.GetCharacter().GetDerived()
 	marked := 0
@@ -67,7 +75,8 @@ func checkSpellsAndLines(t *testing.T, w *world, p *person, id string) {
 	}
 }
 
-// checkNothingOfTheSheet inspects every read of p, the sheet's own reads among them, for the canaries.
+// checkNothingOfTheSheet looks for the canaries in what p gets from the encounter and the combat log (w.reads), the
+// sheet's two reads and the live session.
 func checkNothingOfTheSheet(t *testing.T, w *world, p *person, id string) {
 	t.Helper()
 	replies := append(w.reads(p),
