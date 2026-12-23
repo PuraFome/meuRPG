@@ -238,8 +238,7 @@ const SECOND_CREATURE_LINE =
  * The second creature's waiting damage carries this one's id as its cast; the log says it too, once applied. */
 function takeOutOf(p: PendingDamage, all: readonly PendingDamage[], seconded: ReadonlySet<string>) {
   const removable = removableKeys(p);
-  const hurt =
-    all.some((q) => q.castId === p.id) || seconded.has(`${p.attackerId}>${p.targetId}`);
+  const hurt = all.some((q) => q.castId === p.id) || seconded.has(`${p.attackerId}>${p.targetId}`);
   const offered = (p.partRolls ?? []).some((r) => r.counted && removable.has(r.partKey));
   return hurt && offered
     ? { removable: new Set<string>(), noTakeOut: SECOND_CREATURE_LINE }

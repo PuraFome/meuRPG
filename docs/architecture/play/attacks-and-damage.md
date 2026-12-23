@@ -380,12 +380,11 @@ A table's reroll rule on damage rolls its low dice again too when the app rolled
 A fighting style's reroll of weapon dice (Great Weapon Fighting) does not.
 No reaction to the hit covers it; a concentration save opens as for any damage, and a player's character waits for the master.
 With physical dice its sum is one more typed part, `second`.
-A take-out of an extra from the hit's damage leaves the second damage standing, and no second creature is picked on the awaited sum.
-The roll of that sum carries it (`Carries`, `SecondRoll` on its event), so the undo of that roll takes it back too, with its hit points and the concentration it ended.
-A second damage the master applied or discarded himself before the sum is settled and is not carried, and neither is one where a creature whose hit points only the second damage changed (its own, or one that lost temporary hit points to it) has other numbers since (`asLeft`): carried, it would refuse the undo of the sum for good.
-What the second damage did beyond its pending damage (the hit points it left, the effects it ended, the lines it wrote about them, the temporary hit points it cleared) is kept apart on the roll's event (`second_wake`): the take-out takes back the event's own fields, the roll of the sum carries the second's, and an undo takes both (`actionEvent.whole`).
-The hit points left on a creature the hit changed too stay in the event's own fields (the second creature's are then in both).
-When the second damage took temporary hit points from the hit's target, the take-out leaves them off, and the undo of the sum gives back what the target had before the hit.
+No extra comes out of a damage already rolled that has a second creature: `RemoveDamagePart` refuses it with `DAMAGE_PART_NOT_REMOVABLE`, before anything is written (`noSecondCreature`, the damage rows whose `cast_id` is the hit's).
+The master undoes the roll, which takes back both damages, and it is rolled again without the extra.
+Before the roll, and with nobody picked, an extra comes out as of any damage.
+The master's options still list such an applied damage, and the screen says why in place of the button.
+The undo of the roll also gives the second creature the temporary hit points the hit took off it before its damage landed (`temp_before_second` on the roll's event).
 The attack's line carries it (`CombatLogEntry.second_creature`): the master and the creature's own player read what landed, the other players the damage as rolled.
 The master has it while the creature is in the combat.
 A player has no second creature when it was hidden at the roll, is hidden now, or, under the fog, they did not see it then; that is kept apart from who saw the target.
