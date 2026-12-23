@@ -773,7 +773,19 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
         pending: pending('p1', PendingDamageStatus.APPLIED),
         cast: [],
       });
-      const s = await toRays();
+      // The second ray is still owed when the sheet reads the combat again.
+      const s = await toRays({
+        pendings: () => [
+          {
+            id: 'p2',
+            attackerId: 'tor',
+            targetId: 'z1',
+            status: PendingDamageStatus.AWAITING_ROLL,
+            diceCount: 2,
+            diceSides: 6,
+          },
+        ],
+      });
       await typeRays(s, ['15', '4', '18']);
       s.button('Confirmar os 3 raios').click();
       await s.settle();

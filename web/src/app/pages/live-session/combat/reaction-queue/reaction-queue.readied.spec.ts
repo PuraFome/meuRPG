@@ -450,20 +450,6 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
       expect(api.answerReaction).not.toHaveBeenCalled();
     });
 
-    const stillOpen = (revision: number, answerNow: boolean) => ({
-      revision,
-      combatants: [tor({ readied: held() }), combatant({ id: 'z1', label: 'Zumbi 1' })],
-      reactionWindows: [
-        reactionWindow({
-          id: 'w1',
-          kind: ReactionKind.READIED,
-          reactorId: 'tor',
-          reactorLabel: 'Tor',
-          reactorIsPlayer: true,
-          answerNow,
-        } as never),
-      ],
-    });
     const said = (el: HTMLElement) =>
       plain(el.querySelector('.mr-visually-hidden[aria-live=polite]')?.textContent);
 
@@ -571,7 +557,7 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
         }
         turnOptions.mockResolvedValue(owing());
         api.answerReaction.mockImplementation(async () => ({
-          encounter: encounter({ revision: 1 } as never),
+          encounter: encounter(stillOpen(1, false) as never),
           result: { used: false },
         }));
         stepButton(s.el, 'Rolar no app').click();
@@ -614,6 +600,12 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
         cast: [],
       }));
       await typeD20(s, '14');
+      // The second ray is still owed when the step reads the combat again.
+      turnOptions.mockResolvedValue(
+        create(GetTurnOptionsResponseSchema, {
+          pendingDamages: [ray('p2', PendingDamageStatus.AWAITING_ROLL)],
+        }),
+      );
       stepButton(s.el, 'Confirmar 14').click();
       await settle(s.fixture);
       stepButton(s.el, 'Digitar por Tor').click();
@@ -778,11 +770,26 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
         pendingDamages: [hit],
       });
 
+    const stillOpen = (revision: number, answerNow: boolean) => ({
+      revision,
+      combatants: [tor({ readied: held() }), combatant({ id: 'z1', label: 'Zumbi 1' })],
+      reactionWindows: [
+        reactionWindow({
+          id: 'w1',
+          kind: ReactionKind.READIED,
+          reactorId: 'tor',
+          reactorLabel: 'Tor',
+          reactorIsPlayer: true,
+          answerNow,
+        } as never),
+      ],
+    });
     /** The use is sent with a 14 and the server holds the roll: for others' reactions, or for the roller's own question. */
     async function sendHeld(kind: 'reactions' | 'question') {
       const s = await open();
+      // As the server does it: the window stays listed, taking no answer, while the roll waits.
       api.answerReaction.mockImplementation(async () => ({
-        encounter: encounter({ revision: 1 } as never),
+        encounter: encounter(stillOpen(1, false) as never),
         ...(kind === 'reactions'
           ? { result: { used: false } }
           : {
