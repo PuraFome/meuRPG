@@ -243,9 +243,8 @@ type LevelUpOffer struct {
 	// NewFeatures are the class features the level gives by name.
 	NewFeatures []NamedKey
 	// MasterAdds are the features of the level whose choice the guided level-up
-	// does not cover (Mystic Arcanum, Spell Mastery, Signature Spells,
-	// Additional Magical Secrets, favored enemies and terrains): the master
-	// adds them in the sheet editor.
+	// does not cover, which the master adds in the sheet editor. It is empty
+	// today (see masterAdds): the level-up asks for them all.
 	MasterAdds []NamedKey
 }
 
