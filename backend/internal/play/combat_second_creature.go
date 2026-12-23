@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -24,7 +23,7 @@ import (
 func (s *Service) secondAdds(ctx context.Context, tx pgx.Tx, campaignID string, p playdb.PendingDamage, attacker playdb.Combatant) (*rules.CantripSecond, error) {
 	// Only a hit's damage still to be rolled: a damage that waits for a group's sum was rolled once already, and one hit
 	// never gives two second damages.
-	if p.CastID != nil || p.Status != pendingAwaitingRoll || p.Healing || p.TrapPointID != nil || !strings.Contains(p.AttackKey, "@") {
+	if p.CastID != nil || p.Status != pendingAwaitingRoll || p.Healing || p.TrapPointID != nil || rules.CantripSpellKey(p.AttackKey) == p.AttackKey {
 		return nil, nil
 	}
 	sheet, err := s.sheetOf(ctx, tx, campaignID, attacker)
@@ -89,7 +88,7 @@ func (s *Service) addSecondCreatures(ctx context.Context, campaignID string, out
 // addTakenSecond says with the second dice that a rolled damage's roll also hurt a second creature, which the page cannot
 // tell from anything else. Not who it was: the creature may have been hidden since.
 func (s *Service) addTakenSecond(ctx context.Context, out *playv1.PendingDamage, p playdb.PendingDamage) {
-	if p.CastID != nil || !strings.Contains(p.AttackKey, "@") {
+	if p.CastID != nil || rules.CantripSpellKey(p.AttackKey) == p.AttackKey {
 		return
 	}
 	rows, err := s.queries.ListCastPendingDamages(ctx, playdb.ListCastPendingDamagesParams{EncounterID: p.EncounterID, CastID: &p.ID})
@@ -193,9 +192,8 @@ func (f *damageFlow) landSecond(ctx context.Context) error {
 	if f.second == nil || !slices.ContainsFunc(f.cs, func(c playdb.Combatant) bool { return c.ID == f.second.Target }) {
 		return nil
 	}
-	spell, _, _ := strings.Cut(f.p.AttackKey, "@")
 	row, err := f.c.q.InsertPendingDamage(ctx, playdb.InsertPendingDamageParams{
-		EncounterID: f.c.enc.ID, AttackerID: &f.attacker.ID, TargetID: f.second.Target, AttackKey: spell, Status: pendingAwaitingRoll,
+		EncounterID: f.c.enc.ID, AttackerID: &f.attacker.ID, TargetID: f.second.Target, AttackKey: rules.CantripSpellKey(f.p.AttackKey), Status: pendingAwaitingRoll,
 		DiceCount: f.second.Count, DiceSides: f.second.Sides, DiceBonus: f.second.Bonus, DamageType: f.second.DamageType,
 		CreatedAt: f.c.now, CastID: &f.p.ID,
 	})
