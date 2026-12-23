@@ -1763,10 +1763,10 @@ export type TableCreature = Message<"meurpg.rules.v1.TableCreature"> & {
    * A trait with one of these names takes effect as the SRD's does:
    *   - written exactly so: "Angelic Weapons" and "Hellish Weapons" (magical weapon attacks), "Devil's Sight" (for
    *     a base with darkvision), "Echolocation" and "Blind Senses" (for a base with blindsight);
-   *   - compared by the letters a to z and digits, ignoring case: "Pack Tactics", "Magic Resistance",
+   *   - compared word by word (the letters a to z and digits), ignoring case and what is between the words: "Pack Tactics", "Magic Resistance",
    *     "Sunlight Sensitivity", "Sunlight Weakness" and "Evasion".
    * A trait with any other name is text only, "Legendary Resistance" included (an added one has no uses). A trait
-   * may not be named as one of the base's traits or actions (compared by those letters and digits), and may not be
+   * may not be named as one of the base's traits or actions (compared word by word, the same way), and may not be
    * named "Magic Weapons", "Spellcasting" or "Innate Spellcasting" (ignoring case).
    *
    * @generated from field: repeated meurpg.rules.v1.TableCreatureTrait traits = 6;

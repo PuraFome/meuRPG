@@ -914,7 +914,7 @@ Members read the campaign's content, except creatures (below); only the master w
 - **The background "Outro"** follows the SRD 5.1 rule "Customizing a Background".
 - **Creatures.**
   A table creature is an SRD creature with other hit points (1 to 9,999), armor class (1 to 40), a damage bonus on each of its attacks (-10 to 30), up to 10 traits and up to 8 attacks of its own.
-  A trait is a name and a text, and the app does not read the text. It takes effect only by its name: "Angelic Weapons", "Hellish Weapons", "Devil's Sight" (for a base with darkvision), "Echolocation" and "Blind Senses" (for a base with blindsight), written exactly so, and "Pack Tactics", "Magic Resistance", "Sunlight Sensitivity", "Sunlight Weakness" and "Evasion", ignoring case and punctuation. Any other trait is text only, an added "Legendary Resistance" too.
+  A trait is a name and a text, and the app does not read the text. It takes effect only by its name: "Angelic Weapons", "Hellish Weapons", "Devil's Sight" (for a base with darkvision), "Echolocation" and "Blind Senses" (for a base with blindsight), written exactly so, and "Pack Tactics", "Magic Resistance", "Sunlight Sensitivity", "Sunlight Weakness" and "Evasion", ignoring case and the punctuation between the words. Any other trait is text only, an added "Legendary Resistance" too.
   It can add resistances, immunities and vulnerabilities to its base's, up to 12 entries.
   Only a resistance or an immunity to bludgeoning, piercing or slashing can take a qualifier.
   The qualifier is nonmagical, or nonmagical unless silvered, or nonmagical unless adamantine.

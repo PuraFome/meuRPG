@@ -141,7 +141,7 @@ func (b *overlayBuilder) addCreature(o *TableCreature, path string) error {
 
 // readTraitNames are the names a table trait is refused, ignoring case. A table trait takes effect as the SRD's when
 // it is named, exactly so, Angelic Weapons, Hellish Weapons, Devil's Sight, Echolocation or Blind Senses (creatures.go),
-// or when the letters and digits of its name are those of Pack Tactics, Magic Resistance, Sunlight Sensitivity,
+// or when its name has, in any case, the words of Pack Tactics, Magic Resistance, Sunlight Sensitivity,
 // Sunlight Weakness or Evasion (characters/combattraits.go). Any other table trait is text only.
 var readTraitNames = []string{magicWeaponsTrait, "Spellcasting", "Innate Spellcasting"}
 

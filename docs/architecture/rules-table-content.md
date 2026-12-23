@@ -523,7 +523,7 @@ A formula that fails when it runs keeps the static value and is named in `Resolv
 `CreatureHasFormulas` says whether an entry has any formula.
 The content's own block for a table creature (`MonsterDerived`) runs no formula: its own attacks have +0 to hit and the static damage bonus.
 
-A trait name is refused (`bad_name`) when it repeats a trait or an action of the base, compared by its letters `a` to `z` and digits, or when it is `Magic Weapons`, `Spellcasting` or `Innate Spellcasting`, ignoring case, because the engine reads those names.
+A trait name is refused (`bad_name`) when it repeats a trait or an action of the base, compared word by word (the letters `a` to `z` and digits, ignoring case and what is between the words), or when it is `Magic Weapons`, `Spellcasting` or `Innate Spellcasting`, ignoring case, because the engine reads those names.
 The app never reads a trait's text. A trait with one of these names takes effect as the SRD's does, and a trait with any other name is text only:
 
 | Name | How it is compared | Effect |
@@ -531,7 +531,7 @@ The app never reads a trait's text. A trait with one of these names takes effect
 | `Angelic Weapons`, `Hellish Weapons` | written exactly so | the weapon attacks are magical |
 | `Devil's Sight` | written exactly so | the Devil's Sight sense, when the base has darkvision |
 | `Echolocation`, `Blind Senses` | written exactly so | the base's blindsight needs hearing |
-| `Pack Tactics`, `Magic Resistance`, `Sunlight Sensitivity`, `Sunlight Weakness`, `Evasion` | by the letters `a` to `z` and digits, ignoring case | the same as the SRD trait |
+| `Pack Tactics`, `Magic Resistance`, `Sunlight Sensitivity`, `Sunlight Weakness`, `Evasion` | word by word, ignoring case and what is between the words | the same as the SRD trait |
 
 An added `Legendary Resistance` has no effect, as it carries no uses per day; the base's own keeps working.
 An adjustment out of its range is `bad_value` at its field, a trait text out of its length is `bad_text` and too many traits is `limit`.

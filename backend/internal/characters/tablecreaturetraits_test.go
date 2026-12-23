@@ -46,7 +46,8 @@ func TestWhichTraitNamesOfATableCreatureTakeEffect(t *testing.T) {
 		{dragon, "Echolocation", hearing, true},
 		{dragon, "Blind Senses", hearing, true},
 		{dragon, "Pack Tactics", pack, true},
-		{dragon, "PACK TACTICS!", pack, true}, // these are read by the letters and digits
+		{dragon, "PACK - TACTICS!", pack, true}, // these are read word by word
+		{dragon, "PackTactics", pack, false},
 		{dragon, "Magic Resistance", resistance, true},
 		{dragon, "Sunlight Sensitivity", sensitivity, true},
 		{dragon, "Sunlight Weakness", weakness, true},

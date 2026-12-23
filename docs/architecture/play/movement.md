@@ -263,6 +263,6 @@ Each target's cover comes from `TargetInReach` (`core/combat/cover.ts`).
 ## Limits
 
 Every combatant occupies one square.
-Fly is a mode of the whole turn: a creature that flies faster than it walks (`flies`) flies on every surface, and its swim and climb speeds do not apply. Switching between walking and flying in the middle of a turn is not built.
+Fly is a mode of the whole turn: a creature that flies at least as fast as it walks (`flies`) flies on every surface, and its swim and climb speeds do not apply. Switching between walking and flying in the middle of a turn is not built.
 A jump runs on the floor speed (the fly speed for a flier) and charges its length.
 A line that crosses both water and a climbable surface names one `surface_extra` (the kind on most of its squares) for the whole extra.

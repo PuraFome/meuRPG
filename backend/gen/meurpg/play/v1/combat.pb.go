@@ -832,7 +832,7 @@ const (
 	// StartEncounter: a THEATRE combat takes no map point (it needs no map).
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_THEATRE_HAS_NO_MAP EncounterBlockedReason = 63
 	// OfferOpportunity: the opportunity attack cannot be offered now: the reactor
-	// cannot make it (defeated, down, surprised, incapacitated, no melee attack), does not
+	// cannot make it (defeated, down, surprised, incapacitated, no melee attack, its reactions taken by an effect), does not
 	// sense the mover (an invisible mover, or a blinded reactor, say, with no sense that
 	// reaches it) or is on the mover's side, the mover is defeated, hidden or took the
 	// Disengage action, or the same offer already waits. (The reactor's reaction being used is

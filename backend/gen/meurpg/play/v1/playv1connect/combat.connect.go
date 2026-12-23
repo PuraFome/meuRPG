@@ -643,7 +643,7 @@ type CombatServiceClient interface {
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED) or not ACTIVE
 	//     (NOT_ACTIVE); the mover is not on turn (NOT_YOUR_TURN); the reactor used
 	//     its reaction (REACTION_USED); the reactor cannot make the attack now
-	//     (defeated, surprised, down, incapacitated), or is on the mover's side, or has
+	//     (defeated, surprised, down, incapacitated, its reactions taken by an effect), or is on the mover's side, or has
 	//     no melee attack, or does not sense the mover (an invisible mover, or a
 	//     blinded reactor, say, with no sense that reaches it), or the mover is
 	//     defeated, hidden or took the Disengage action, or the same offer already
@@ -2970,7 +2970,7 @@ type CombatServiceHandler interface {
 	//   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED) or not ACTIVE
 	//     (NOT_ACTIVE); the mover is not on turn (NOT_YOUR_TURN); the reactor used
 	//     its reaction (REACTION_USED); the reactor cannot make the attack now
-	//     (defeated, surprised, down, incapacitated), or is on the mover's side, or has
+	//     (defeated, surprised, down, incapacitated, its reactions taken by an effect), or is on the mover's side, or has
 	//     no melee attack, or does not sense the mover (an invisible mover, or a
 	//     blinded reactor, say, with no sense that reaches it), or the mover is
 	//     defeated, hidden or took the Disengage action, or the same offer already
