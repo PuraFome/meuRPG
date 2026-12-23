@@ -654,6 +654,9 @@ type SpellEntry struct {
 	// Off says the master switched the spell off for the players (see
 	// RaceEntry.Off); kept out of the sheet's JSON the same way.
 	Off bool `json:",omitempty"`
+	// WeaponAttack says the spell is a table's cantrip made with a weapon: it is rolled with the attack
+	// lines it gives the sheet, never cast on its own.
+	WeaponAttack bool `json:",omitempty"`
 }
 
 // ProficiencyLevel says how much of the proficiency bonus a roll adds.

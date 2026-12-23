@@ -1064,6 +1064,7 @@ func (c *content) spellCatalog(reuse map[string]*SpellDetails) []SpellEntry {
 			School: s.School, SchoolNamePT: c.namePT(s.School),
 			Classes: c.spellClasses(s), Ritual: s.Ritual, Concentration: s.Concentration,
 			CastingTime: parseCastingTime(s.CastingTime), Archived: c.archived[k], Off: c.off[k],
+			WeaponAttack: c.spellWeapons[k] != nil,
 		}
 		if _, hidden := c.featureSummons[k]; !hidden {
 			out = append(out, e)

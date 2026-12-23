@@ -63,6 +63,9 @@ const (
 	// ReasonBonusActionSpellLimit: a spell cast with a bonus action leaves no
 	// other spell for the turn but a cantrip of 1 action, in either order.
 	ReasonBonusActionSpellLimit = "BONUS_ACTION_SPELL_LIMIT"
+	// ReasonNoMeleeWeapon: a cantrip made with a weapon, with no melee weapon
+	// on the sheet to make it with. The API has no code for it: it carries its sentence.
+	ReasonNoMeleeWeapon = "NO_MELEE_WEAPON"
 	// ReasonReactionOnlyWhenHit: Shield, which is only cast when an attack
 	// hits the caster, never on their own turn.
 	ReasonReactionOnlyWhenHit = "REACTION_ONLY_WHEN_HIT"
@@ -208,7 +211,11 @@ func Options(d rules.Derived, turn TurnState, u Usage) TurnOptions {
 		if !cs.Prepared || cantripAttacks[cs.Spell.Key] {
 			continue
 		}
-		out.Spells = append(out.Spells, spellOption(d, turn, u, cs.Spell))
+		o := spellOption(d, turn, u, cs.Spell)
+		if cs.Spell.WeaponAttack { // no line of it on the sheet: no melee weapon to make it with
+			o.Option, o.Slots = Option{Reason: &Reason{Code: ReasonNoMeleeWeapon}}, nil
+		}
+		out.Spells = append(out.Spells, o)
 	}
 	out.Spells = append(out.Spells, grantedOptions(d, turn, u)...)
 	sortSpells(out.Spells)

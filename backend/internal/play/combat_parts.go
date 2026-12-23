@@ -289,7 +289,7 @@ func (h hitFacts) enemyNearTarget() bool {
 func (h hitFacts) buildParts() []partRecord {
 	scene := h.scene()
 	extras := combat.Offered(scene)
-	autos := automaticLines(scene)
+	autos := append(automaticLines(scene), h.attack.CantripHit()...)
 	reroll := h.sheet.Traits.GreatWeaponFighting && h.attack.Weapon && h.attack.Melee && h.attack.TwoHanded
 	maneuvers := append(append(h.maneuverParts(), h.extraDamageParts()...), h.hitEffectParts()...)
 	if len(extras) == 0 && len(autos) == 0 && !reroll && len(maneuvers) == 0 && len(h.planned) == 0 && h.power == nil {
@@ -425,7 +425,7 @@ func (h hitFacts) label(key string) string {
 	case combat.AutoImprovedDivineSmite:
 		return h.names("feature:improved-divine-smite")
 	}
-	return key
+	return cmp.Or(h.names(key), key) // the spell of a cantrip made with a weapon
 }
 
 var extraSources = map[string]string{
@@ -438,7 +438,7 @@ var extraSources = map[string]string{
 // fromExtra stores an extra. Sneak Attack, Hunter's Mark and Colossus Slayer are of the
 // weapon's damage type; the smite is radiant.
 func (h hitFacts) fromExtra(e combat.Extra, kind string) partRecord {
-	typ := h.attack.DamageType
+	typ := cmp.Or(e.DamageType, h.attack.DamageType)
 	switch e.Key {
 	case combat.ExtraDivineSmite, combat.ExtraDivineSmiteExtra, combat.AutoImprovedDivineSmite:
 		typ = "damage-type:radiant"
@@ -447,7 +447,7 @@ func (h hitFacts) fromExtra(e combat.Extra, kind string) partRecord {
 	}
 	return partRecord{
 		Key: e.Key, Label: h.label(e.Key), Kind: kind, Count: clamp32(e.Count, 0, 100), Sides: clamp32(e.Sides, 0, 100), Flat: clamp32(e.Flat, 0, 100),
-		DamageType: typ, Source: extraSources[e.Key], Choosable: !e.Auto && e.Key != combat.ExtraDivineSmiteExtra,
+		DamageType: typ, Source: cmp.Or(e.Source, extraSources[e.Key]), Choosable: !e.Auto && e.Key != combat.ExtraDivineSmiteExtra,
 		Selected: e.Selected, Available: e.Available, Reason: e.Reason, NeedsSlot: e.NeedsSlot, Conditional: e.Conditional,
 	}
 }

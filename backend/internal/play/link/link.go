@@ -19,6 +19,7 @@ import (
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
 // What a Wild Shape change refuses with (MR-037): the characters module returns
@@ -507,6 +508,19 @@ func (a Attack) WholeAction() bool { return a.Spell || a.CastSpellKey != "" }
 // IsLineOf says the line is that weapon's: the weapon's own line, or a cantrip made with it.
 func (a Attack) IsLineOf(weaponLine string) bool { return weaponLine == cmp.Or(a.WeaponKey, a.Key) }
 
+// CantripHit is the automatic line a cantrip made with a weapon adds to a hit: the spell's dice of the
+// character's level, of the spell's damage type. None for another line, or with no dice yet.
+func (a Attack) CantripHit() []combat.Extra {
+	if a.CantripAdds == nil || a.CantripAdds.Hit == nil {
+		return nil
+	}
+	h := a.CantripAdds.Hit
+	return []combat.Extra{{
+		Key: a.CastSpellKey, Source: a.CastSpellKey, DamageType: h.DamageType, Count: h.Count, Sides: h.Sides,
+		Auto: true, Selected: true, Available: true,
+	}}
+}
+
 // CantripLine says an attack line of the turn options is a cantrip's, for the action it takes and for when it
 // may be made: an attack cantrip's, or a cantrip made with a weapon (rules.Attack.WholeAction, as the API
 // says the line). Whether it is rolled as a spell or as a weapon is its Kind.
@@ -526,13 +540,14 @@ func HeldCantripAttack(opts *rulesv1.TurnOptions, key string) *rulesv1.AttackOpt
 	return nil
 }
 
-// NotRolled says why RollAttack does not roll the line, empty when it does.
-func (a Attack) NotRolled() string {
+// NotRolled says why RollAttack does not roll the line, empty when it does. released says the attack is the
+// release of a readied action, which a cantrip made with a weapon does not have yet.
+func (a Attack) NotRolled(released bool) string {
 	switch {
 	case a.Save:
 		return "this attack asks for a saving throw, not an attack roll: use CastSpell"
-	case a.CastSpellKey != "":
-		return "a cantrip made with a weapon is not rolled yet"
+	case a.CastSpellKey != "" && released:
+		return "a readied cantrip made with a weapon is not released yet"
 	}
 	return ""
 }

@@ -1,6 +1,7 @@
 package characters
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -499,6 +500,9 @@ func turnOptionsToProto(o combat.TurnOptions) *rulesv1.TurnOptions {
 	for _, sp := range o.Spells {
 		so := &rulesv1.SpellOption{
 			Spell: spellToProto(sp.Spell), Economy: economyToProto[sp.Economy], Enabled: sp.Enabled, Reason: reasonProto(sp.Reason),
+		}
+		if sp.Reason != nil && sp.Reason.Code == combat.ReasonNoMeleeWeapon {
+			so.Reason.TextPt = cmp.Or(sp.Spell.NamePT, sp.Spell.Name) + " precisa de uma arma corpo a corpo na mão."
 		}
 		for _, c := range sp.Slots {
 			so.Slots = append(so.Slots, &rulesv1.SlotChoice{Level: i32(c.Level), Pact: c.Pact, Free: i32(c.Free), Total: i32(c.Total)})

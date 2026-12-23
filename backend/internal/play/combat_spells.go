@@ -125,7 +125,7 @@ func castableOf(opts *rulesv1.TurnOptions, key, grantedBy string) (castable, err
 		return castable{}, connect.NewError(connect.CodeInvalidArgument, errors.New("granted_by is not a grant of this spell"))
 	}
 	for _, a := range opts.GetAttacks() {
-		if a.GetAttack().GetKey() != key || a.GetAttack().GetKind() != rulesv1.AttackKind_ATTACK_KIND_SPELL {
+		if cmp.Or(a.GetAttack().GetCastSpellKey(), a.GetAttack().GetKey()) != key || !link.CantripLine(a.GetAttack()) {
 			continue
 		}
 		if a.GetAttack().GetSaveDc() == 0 {

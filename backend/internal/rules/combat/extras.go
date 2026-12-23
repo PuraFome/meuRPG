@@ -49,8 +49,11 @@ const (
 
 // Extra is one line of the damage of a hit besides the weapon's own.
 type Extra struct {
-	// Key is an Extra* or Auto* constant.
+	// Key is an Extra* or Auto* constant, or the spell of a cantrip made with a weapon.
 	Key string
+	// Source is the content key the line comes from and DamageType its own damage type; both empty for the
+	// lines of the Extra* and Auto* constants, which the caller knows by their Key.
+	Source, DamageType string
 	// Count d Sides are the dice, before a critical hit doubles them; Flat is a fixed
 	// number added without rolling (Rage), never doubled.
 	Count, Sides, Flat int
