@@ -49,6 +49,17 @@
   }
 }
 
+// The confirm's words stay on one line beside "Voltar", with less room at its sides; where half a row cannot hold them it is
+// "Voltar" that gets narrower.
+.actions--pair:has(> .pick__back) {
+  grid-template-columns: minmax(0, 1fr) minmax(max-content, 1fr);
+
+  > .pick__main:not(.pick__back) {
+    --mat-button-filled-horizontal-padding: 12px;
+    white-space: nowrap;
+  }
+}
+
 .pick__main--quiet {
   --mat-button-filled-container-color: var(--mr-surface);
   --mat-button-filled-label-text-color: var(--mr-accent-text);
