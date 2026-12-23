@@ -658,15 +658,15 @@ describe('CombatMapCard: the way of the creature on turn (#1229)', () => {
   };
 
   it('names the creature, shows what is left under each way and asks for the other', () => {
-    const { fixture, el } = mount({ forcedSwitch: true, wayChoice: way });
+    const { fixture, el } = mount({ forcedSwitch: true, wayChoices: [{ ...way, id: 'g' }] });
     const group = el.querySelector('[role="radiogroup"]')!;
     expect(group.getAttribute('aria-label')).toBe('Gárgula: a pé ou voando');
     expect(plain(el.querySelector('.card__way')?.textContent)).toContain('A pé · 3,0 m');
     expect(plain(el.querySelector('.card__way')?.textContent)).toContain('Voando · 12,0 m');
-    const asked: MoveMode[] = [];
+    const asked: unknown[] = [];
     fixture.componentInstance.wayChange.subscribe((m) => asked.push(m));
     group.querySelectorAll('input')[1].click();
-    expect(asked).toEqual([MoveMode.FLY]);
+    expect(asked).toEqual([{ id: 'g', mode: MoveMode.FLY }]);
   });
 
   it('is not there without a choice', () => {

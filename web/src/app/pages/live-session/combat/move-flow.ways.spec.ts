@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { create } from '@bufbuild/protobuf';
+import { Code, ConnectError } from '@connectrpc/connect';
 import { vi } from 'vitest';
 
 import {
@@ -16,12 +17,12 @@ import { MoveFlow } from './move-flow';
 const flyer = combatant({ id: 'g', label: 'Gárgula', speedFlyFt: 60, col: 2, row: 2 });
 const other = combatant({ id: 'z', label: 'Zumbi', col: 5, row: 5 });
 
-function setup(isMaster: boolean, who = flyer) {
+function setup(isMaster: boolean, who = flyer, more: (typeof flyer)[] = [], answer: object = {}) {
   const current = isMaster ? who : { ...who, kind: CombatantKind.PLAYER, mine: true };
   const now = encounter({
-    combatants: [current, other],
+    combatants: [current, other, ...more],
     currentCombatantId: current.id,
-    turnGroupIds: [current.id],
+    turnGroupIds: [current.id, ...more.map((c) => c.id)],
   });
   const state = new CombatState();
   state.apply(now);
@@ -40,6 +41,7 @@ function setup(isMaster: boolean, who = flyer) {
         modeChoice: true,
         walkLeftDft: 100,
         flyLeftDft: 400,
+        ...answer,
       }),
   );
   const flow = TestBed.runInInjectionContext(
@@ -72,7 +74,7 @@ function setup(isMaster: boolean, who = flyer) {
     await Promise.resolve();
     TestBed.tick();
   };
-  return { flow, move, moveOptions, moving, settle };
+  return { flow, move, moveOptions, moving, settle, state, now };
 }
 
 describe('MoveFlow: the way of a creature that walks and flies (#1229)', () => {
@@ -80,13 +82,16 @@ describe('MoveFlow: the way of a creature that walks and flies (#1229)', () => {
     const { flow, moveOptions, settle } = setup(true);
     await settle();
     expect(moveOptions).toHaveBeenCalledWith('c', 'enc', 'g', undefined);
-    expect(flow.ways.ofMaster()).toEqual({
-      name: 'Gárgula',
-      selected: MoveMode.FLY,
-      walkDft: 100,
-      flyDft: 400,
-      takeOffBlocked: false,
-    });
+    expect(flow.ways.ofMaster()).toEqual([
+      {
+        id: 'g',
+        name: 'Gárgula',
+        selected: MoveMode.FLY,
+        walkDft: 100,
+        flyDft: 400,
+        takeOffBlocked: false,
+      },
+    ]);
     expect(flow.masterReach()).toBeNull();
   });
 
@@ -99,7 +104,7 @@ describe('MoveFlow: the way of a creature that walks and flies (#1229)', () => {
   it('reads and drags in the way chosen; another token and a forced move go as before', async () => {
     const { flow, move, moveOptions, settle } = setup(true);
     await settle();
-    flow.ways.setMaster(MoveMode.WALK);
+    flow.ways.setMaster('g', MoveMode.WALK);
     await settle();
     expect(move).not.toHaveBeenCalled();
     expect(moveOptions).toHaveBeenLastCalledWith('c', 'enc', 'g', undefined, MoveMode.WALK);
@@ -134,5 +139,98 @@ describe('MoveFlow: the way of a creature that walks and flies (#1229)', () => {
     await settle();
     await flow.confirmMove({ col: 2, row: 2 });
     expect(move.mock.calls[0].slice(7)).toEqual([false, '', false, MoveMode.WALK]);
+  });
+
+  const second = combatant({ id: 'g2', label: 'Gárgula 2', speedFlyFt: 60, col: 7, row: 7 });
+
+  it('has a choice for each creature whose drag is paid, a second one of a joint turn too', async () => {
+    const { flow, move, settle } = setup(true, flyer, [second]);
+    await settle();
+    await settle();
+    expect(flow.ways.ofMaster().map((w) => w.id)).toEqual(['g', 'g2']);
+    flow.ways.setMaster('g2', MoveMode.WALK);
+    await settle();
+    await flow.drop({ id: 'g2', col: 7, row: 8 });
+    expect(move.mock.calls[0].slice(7)).toEqual([false, '', false, MoveMode.WALK]);
+  });
+
+  it("has no choice for a player's creature, whose drag is free", async () => {
+    const { flow, move, settle } = setup(true, {
+      ...flyer,
+      kind: CombatantKind.CREATURE,
+      ownerCharacterId: 'char-player',
+    });
+    await settle();
+    expect(flow.ways.ofMaster()).toEqual([]);
+    await flow.drop({ id: 'g', col: 3, row: 2 });
+    expect(move.mock.calls[0]).toHaveLength(9);
+  });
+
+  it('keeps "Voando" on for the master whatever the take-off says', async () => {
+    const { flow, settle } = setup(true, flyer, [], { takeOffBlocked: true });
+    await settle();
+    expect(flow.ways.ofMaster()[0].takeOffBlocked).toBe(false);
+  });
+
+  it('forgets the way when the turn changes', async () => {
+    const { flow, settle, state, now } = setup(true);
+    await settle();
+    flow.ways.setMaster('g', MoveMode.WALK);
+    await settle();
+    expect(flow.ways.chosen('g')).toBe(MoveMode.WALK);
+    state.apply({ ...now, round: now.round + 1, revision: now.revision + 1 });
+    await settle();
+    expect(flow.ways.chosen('g')).toBe(MoveMode.UNSPECIFIED);
+  });
+
+  it('shows names only when the read of the chosen way fails', async () => {
+    const { flow, moveOptions, settle } = setup(false);
+    flow.open();
+    await settle();
+    moveOptions.mockRejectedValue(new ConnectError('down', Code.Unavailable));
+    flow.ways.setMover(MoveMode.WALK);
+    await settle();
+    await settle();
+    expect(flow.ways.ofMover()).toMatchObject({
+      selected: MoveMode.WALK,
+      walkDft: null,
+      flyDft: null,
+    });
+  });
+
+  it('drops a way the server refuses and reads again with none', async () => {
+    const { flow, moveOptions, settle } = setup(false);
+    flow.open();
+    await settle();
+    moveOptions.mockRejectedValueOnce(new ConnectError('no', Code.FailedPrecondition));
+    flow.ways.setMover(MoveMode.WALK);
+    await settle();
+    await settle();
+    expect(flow.ways.chosen('g')).toBe(MoveMode.UNSPECIFIED);
+    expect(moveOptions).toHaveBeenLastCalledWith('c', 'enc', 'g', undefined);
+  });
+
+  it('never sends "Voando" with a jump, and sends the way on foot with it', async () => {
+    const { flow, move, settle } = setup(false);
+    flow.open();
+    await settle();
+    await flow.confirmJump({ kind: 'high', heightDft: 30 });
+    expect(move.mock.calls[0]).toHaveLength(7);
+    flow.ways.setMover(MoveMode.WALK);
+    await settle();
+    await flow.confirmJump({ kind: 'long', square: { col: 3, row: 2 } });
+    expect((move.mock.calls as unknown[][])[1][6]).toBeTruthy();
+    expect(move.mock.calls[1].slice(7)).toEqual([false, '', false, MoveMode.WALK]);
+  });
+
+  it('keeps "Mover" for a creature in the air with nothing left that may choose, and not for one that may not', async () => {
+    const spent = { ...flyer, airborne: true, movementLeftDft: 0, movementLeftFt: 0 };
+    const may = setup(false, spent);
+    await may.settle();
+    expect(may.flow.landing.may('g')).toBe(true);
+    TestBed.resetTestingModule();
+    const hovers = setup(false, spent, [], { modeChoice: false });
+    await hovers.settle();
+    expect(hovers.flow.landing.may('g')).toBe(false);
   });
 });

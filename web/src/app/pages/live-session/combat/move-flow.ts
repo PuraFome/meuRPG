@@ -21,7 +21,8 @@ import { ActionKey } from '../../../core/connect/idempotency';
 import { MoveSaves } from '../../../core/maps/move-saves';
 import type { Reach, TokenDrop } from '../../../shared/combat-map/combat-map';
 import type { JumpRequest } from './move-page/move-page';
-import { moveSubject, reachSwitchOf } from './move-flow-subject';
+import { FlowLanding } from './move-flow-landing';
+import { moveSubject, paidFlyer, reachSwitchOf } from './move-flow-subject';
 import { FlowWays } from './move-flow-ways';
 import {
   OverAsk,
@@ -97,6 +98,9 @@ export class MoveFlow {
   /** Where the combatant of the move page can go (`GetMoveOptions`): the player's own, or whoever the master's reach is on for. */
   readonly options = new MoveOptionsState();
 
+  /** "Mover" for a creature in the air with nothing left, which may still land. */
+  readonly landing: FlowLanding;
+
   /** "A pé" or "Voando": the choice of the "Mover" page and of the master's map head (#1229). */
   readonly ways: FlowWays;
 
@@ -137,7 +141,8 @@ export class MoveFlow {
   readonly reachSwitch = computed(() =>
     reachSwitchOf(this.ctx.encounter(), this.ctx.isMaster(), this.reachOn()),
   );
-  /** Whose reach the server is asked for: the player's own on the "Mover" page, the master's on turn with the reach on. */
+  /** Whose reach the server is asked for: the player's own on the "Mover" page; the master's on turn with the reach on,
+   * or with a drag that is paid and a fly speed (`moveSubject`). */
   private readonly subject = computed(() =>
     moveSubject({
       encounter: this.ctx.encounter(),
@@ -158,7 +163,11 @@ export class MoveFlow {
 
   constructor(private readonly ctx: MoveFlowContext) {
     this.release = new MoveReleaseFlow(ctx, inject(Injector));
+    this.landing = new FlowLanding(ctx);
     this.ways = new FlowWays({
+      api: ctx.api,
+      campaignId: ctx.campaignId,
+      subject: () => this.subject(),
       options: this.options,
       encounter: ctx.encounter,
       isMaster: ctx.isMaster,
@@ -178,7 +187,6 @@ export class MoveFlow {
     effect(() => {
       const e = this.ctx.encounter();
       const who = this.subject();
-      const campaignId = this.ctx.campaignId();
       if (!e || !who) {
         untracked(() => this.options.clear());
         return;
@@ -187,9 +195,7 @@ export class MoveFlow {
       // Only while the "Saltar" page is the one open: the master's reach and a closed page read the walk's.
       const jump = this.ctx.state().moving() ? this.jump() : null;
       const mode = this.ways.chosen(who);
-      untracked(
-        () => void this.options.load(this.ctx.api, campaignId, e.id, who, jump ?? undefined, mode),
-      );
+      untracked(() => this.ways.load(this.options, e.id, who, mode, jump ?? undefined));
     });
   }
 
@@ -255,11 +261,9 @@ export class MoveFlow {
     this.ctx
       .state()
       .applyMove({ encounterId: e.id, combatantId: c.id, col: drop.col, row: drop.row });
-    // The drag of the creature on turn is paid in the way chosen for it; a forced move and any other token are as before.
+    // A drag that is paid goes in the way chosen for the creature; a forced move and any other token are as before.
     const way =
-      !forced && !legendary && c.id === e.currentCombatantId
-        ? this.ways.sent(c.id)
-        : MoveMode.UNSPECIFIED;
+      !forced && !legendary && paidFlyer(e, c) ? this.ways.sent(c.id) : MoveMode.UNSPECIFIED;
     // One save at a time per combatant: `MoveSaves` is about positions, and
     // here a square's column and row stand in for x and y.
     await this.saves.move(
@@ -332,7 +336,7 @@ export class MoveFlow {
       return;
     }
     this.moveError.set('');
-    const way = this.release.current() ? MoveMode.UNSPECIFIED : this.ways.sent(own.id);
+    const way = this.ways.sent(own.id);
     const ok = await this.runMove((e) =>
       walkCall(
         this.ctx.api,
@@ -360,7 +364,7 @@ export class MoveFlow {
     if (req.kind === 'long' && req.disengage && !(await this.disengage())) {
       return;
     }
-    const way = this.ways.sent(own.id);
+    const way = this.ways.onFoot(own.id);
     const ok = await this.runMove((e) =>
       jumpCall(
         this.ctx.api,

@@ -186,4 +186,19 @@ describe('MovePage: moving with a grappled creature (board W7-Xb 6)', () => {
     expect(el.querySelector('.cm__dragged')).toBeNull();
     expect(el.querySelector('.mr-swatch--dragged')).toBeNull();
   });
+
+  it('says where the creature ends after a long jump, with no limit', () => {
+    const { fixture, el, choose } = setup();
+    fixture.componentRef.setInput(
+      'jumps',
+      create(JumpLimitsSchema, { longRunningDft: 200, longStandingDft: 200 }),
+    );
+    fixture.detectChanges();
+    (fixture.componentInstance as unknown as { setMode(m: string): void }).setMode('jump');
+    fixture.detectChanges();
+    choose(6, 7);
+    expect(textOf(el.querySelector('[data-testid="drag-text"]')!)).toBe(
+      'Você salta 2 casas para o oeste; o Hobgoblin, que você agarra, vem atrás e para ao lado de onde você cai, na casa marcada.',
+    );
+  });
 });

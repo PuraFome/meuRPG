@@ -98,8 +98,10 @@ export class CombatMapCard {
   /** The master's switch for the reach of whoever is on turn: its name, and whether it is on. */
   readonly reachSwitch = input<{ readonly name: string; readonly on: boolean } | null>(null);
   /** "A pé ou voando" of the creature on turn, when the server offers it (the master's map only). */
-  readonly wayChoice = input<(WayChoice & { readonly name: string }) | null>(null);
-  readonly wayChange = output<MoveMode>();
+  readonly wayChoices = input<
+    readonly (WayChoice & { readonly id: string; readonly name: string })[]
+  >([]);
+  readonly wayChange = output<{ readonly id: string; readonly mode: MoveMode }>();
   /** The master's "Movimento forçado" box is offered (a running combat on a map): the next drag skips the opportunity attacks. */
   readonly forcedSwitch = input(false);
   /** The box is on: the next drag is forced. */

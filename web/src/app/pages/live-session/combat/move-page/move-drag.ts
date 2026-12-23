@@ -59,7 +59,9 @@ export class MoveDrag {
   readonly text = computed(() => {
     const who = this.who();
     const to = this.i.chosen();
-    return who && to && this.end() ? dragSentence(this.i.origin(), to, who, this.i.leftDft()) : '';
+    return who && to && this.end()
+      ? dragSentence(this.i.origin(), to, who, this.i.leftDft(), this.i.jumping())
+      : '';
   });
 
   constructor(private readonly i: MoveDragInputs) {}

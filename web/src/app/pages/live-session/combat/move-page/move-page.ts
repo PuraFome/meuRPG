@@ -64,7 +64,6 @@ import {
   goIconOf,
   type JumpRequest,
   jumpRequestOf,
-  leadOf,
   trapNameOf,
   reachOf,
   walkSummary,
@@ -196,9 +195,9 @@ export class MovePage {
     return own ? { col: own.col, row: own.row } : { col: 0, row: 0 };
   });
   protected readonly ways_ = new PageWays({
-    release: computed(() => !!this.release()),
+    release: this.release,
     ways: this.ways,
-    hidden: computed(() => this.readOnly() || !!this.release()),
+    hidden: computed(() => this.readOnly()),
     options: this.options,
     own: computed(() => this.own()),
   });
@@ -227,7 +226,7 @@ export class MovePage {
     return jumps ? limitFor(jumps, this.kind()) : 0;
   });
   /** What a jump can really do: the server's limit, and no more than the movement left (a jump costs its length). */
-  protected readonly cap = computed(() => Math.min(this.limit(), this.leftDft()));
+  protected readonly cap = computed(() => this.ways_.cap(this.limit(), this.leftDft()));
   protected readonly atMin = computed(
     () => this.height() <= Math.min(HEIGHT_STEP_DFT, maxHeight(this.cap())),
   );
@@ -252,7 +251,7 @@ export class MovePage {
   /** The reach the map draws: the walk's squares, or the circle of the jump. */
   protected readonly reach = computed<Reach | null>(() =>
     reachOf(
-      this.readOnly(),
+      this.readOnly() || (this.ways_.unread() && !this.jumping()),
       this.jumping(),
       this.kind(),
       this.origin(),
@@ -331,7 +330,7 @@ export class MovePage {
     () => `${this.jumping() ? 'Saltar' : 'Mover'} ${this.own()?.label ?? ''}`,
   );
   protected readonly lead = computed(() =>
-    leadOf(this.jumping(), this.kind(), this.leftDft(), this.ways_.total(), this.ways_.used()),
+    this.ways_.lead(this.jumping(), this.kind(), this.leftDft()),
   );
   protected readonly leftText = computed(() => metersFixed(this.leftDft() / 10));
   protected readonly limitText = computed(() => metersFixed(this.cap() / 10));

@@ -12,6 +12,7 @@ describe('MoveRow', () => {
       drag: boolean;
       grappled: boolean;
       left: number;
+      mayLand: boolean;
     }> = {},
   ) {
     const fixture = TestBed.createComponent(MoveRow);
@@ -74,5 +75,11 @@ describe('MoveRow', () => {
     expect(dragging.button()).toBeNull();
     expect(text(dragging.el)).toContain('Restam 9,0 m · 6 quadrados · arraste o seu token no mapa');
     expect(dragging.el.querySelector('.row__bar')).toBeNull();
+  });
+
+  it('keeps "Mover" with nothing left for a creature that may land', () => {
+    expect(setup({ left: 0 }).button()).toBeNull();
+    TestBed.resetTestingModule();
+    expect(setup({ left: 0, mayLand: true }).button()).not.toBeNull();
   });
 });

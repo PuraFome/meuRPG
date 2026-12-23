@@ -61,35 +61,20 @@ export function walkCall(
   releasing: boolean,
   mode = MoveMode.UNSPECIFIED,
 ): Promise<MoveResult> {
-  if (mode && !releasing) {
-    return api.moves.move(
-      campaignId,
-      e.id,
-      own.id,
-      to.col,
-      to.row,
-      undefined,
-      undefined,
-      false,
-      '',
-      false,
-      mode,
-    );
+  const args: Parameters<CombatClient['moves']['move']> = [
+    campaignId,
+    e.id,
+    own.id,
+    to.col,
+    to.row,
+  ];
+  if (releasing || mode) {
+    args.push(undefined, undefined, false, '', releasing);
   }
-  return releasing
-    ? api.moves.move(
-        campaignId,
-        e.id,
-        own.id,
-        to.col,
-        to.row,
-        undefined,
-        undefined,
-        false,
-        '',
-        true,
-      )
-    : api.moves.move(campaignId, e.id, own.id, to.col, to.row);
+  if (mode) {
+    args.push(mode);
+  }
+  return api.moves.move(...args);
 }
 
 /** How the master drags a token: forced, as a legendary move, or in the way chosen for the creature on turn. */

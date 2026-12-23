@@ -1,12 +1,17 @@
 import { computed, effect, signal, untracked } from '@angular/core';
 
 import { type Combatant, type Encounter, MoveMode } from '../../../../gen/meurpg/play/v1/combat_pb';
-import { currentCombatant } from '../../../core/combat/combat-view';
-import type { MoveOptionsState } from '../../../core/combat/move-options-state';
+import type { CombatClient } from '../../../core/combat/combat-client';
+import { MoveOptionsState } from '../../../core/combat/move-options-state';
 import type { WayChoice } from '../../../core/combat/move-ways';
+import { paidFlyer } from './move-flow-subject';
 
 /** What `FlowWays` reads from the move flow. */
 export interface FlowWaysContext {
+  readonly api: Pick<CombatClient, 'moves'>;
+  readonly campaignId: () => string;
+  /** Whose options `options` holds: its choice is read from there. */
+  readonly subject: () => string | null;
   readonly options: MoveOptionsState;
   readonly encounter: () => Encounter | null;
   readonly isMaster: () => boolean;
@@ -16,18 +21,28 @@ export interface FlowWaysContext {
 }
 
 /**
- * "A pé" or "Voando" of the move flow (#1229): the way chosen for one creature, which nothing sends until it moves; the choice
- * of the "Mover" page and of the master's map head. Build it in an injection context: it forgets the choice each turn.
+ * "A pé" or "Voando" of the move flow (#1229): the way chosen for each creature, which nothing sends until it moves; the choice
+ * of the "Mover" page and of the master's map head. The head has one choice for every creature whose drag is paid now, so it
+ * reads the options of those `options` does not hold. Build it in an injection context: it forgets the choices each turn.
  */
 export class FlowWays {
-  private readonly way = signal<{ readonly id: string; readonly mode: MoveMode } | null>(null);
+  private readonly picked = signal<ReadonlyMap<string, MoveMode>>(new Map());
+  /** The options of the master's other paid flyers, by combatant. */
+  private readonly extras = signal<ReadonlyMap<string, MoveOptionsState>>(new Map());
   /** The "Mover" page's choice, when the server offers one to the mover. */
   readonly ofMover = computed(() => this.choiceOf(this.ctx.mover()?.id));
-  /** The same in the head of the master's map, on the turn of a creature that has both ways; never held back. */
+  /** The same in the head of the master's map, one for each creature whose drag is paid and that has both ways; never held back. */
   readonly ofMaster = computed(() => {
-    const who = this.current();
-    const choice = this.ctx.isMaster() && who?.placed ? this.choiceOf(who.id) : null;
-    return choice && who ? { ...choice, takeOffBlocked: false, name: who.label } : null;
+    const e = this.ctx.encounter();
+    if (!e || !this.ctx.isMaster()) {
+      return [];
+    }
+    return e.combatants
+      .filter((c) => paidFlyer(e, c))
+      .flatMap((c) => {
+        const choice = this.choiceOf(c.id);
+        return choice ? [{ ...choice, takeOffBlocked: false, id: c.id, name: c.label }] : [];
+      });
   });
 
   constructor(private readonly ctx: FlowWaysContext) {
@@ -41,22 +56,58 @@ export class FlowWays {
         untracked(() => this.reset());
       }
     });
+    effect(() => {
+      const e = this.ctx.encounter();
+      const subject = this.ctx.subject();
+      const who =
+        e && this.ctx.isMaster()
+          ? e.combatants.filter((c) => c.id !== subject && paidFlyer(e, c)).map((c) => c.id)
+          : [];
+      void e?.revision;
+      const modes = who.map((id) => this.chosen(id));
+      untracked(() => this.readExtras(e?.id ?? '', who, modes));
+    });
   }
 
   reset(): void {
-    this.way.set(null);
+    this.picked.set(new Map());
   }
 
   /** The way the reads of a creature are asked in: the one chosen, or none. */
   chosen(id: string): MoveMode {
-    const way = this.way();
-    return way?.id === id ? way.mode : MoveMode.UNSPECIFIED;
+    return this.picked().get(id) ?? MoveMode.UNSPECIFIED;
+  }
+
+  /** The server refused the way chosen: forgotten, so the next read asks with none. */
+  drop(id: string): void {
+    const rest = new Map(this.picked());
+    if (rest.delete(id)) {
+      this.picked.set(rest);
+    }
   }
 
   /** The way a move of the creature is sent with: the one chosen, else the one the answer opened on. */
   sent(id: string): MoveMode {
-    const read = this.ctx.options.ways();
-    return this.chosen(id) || (read?.combatantId === id ? read.mode : MoveMode.UNSPECIFIED);
+    return this.chosen(id) || (this.read(id)?.ways()?.mode ?? MoveMode.UNSPECIFIED);
+  }
+
+  /** The way a jump is sent with: a jump is on foot, it never carries "Voando". */
+  onFoot(id: string): MoveMode {
+    const way = this.sent(id);
+    return way === MoveMode.FLY ? MoveMode.UNSPECIFIED : way;
+  }
+
+  /** Reads a creature's options in a way; one the server refuses is dropped. */
+  load(
+    state: MoveOptionsState,
+    encounterId: string,
+    id: string,
+    mode: MoveMode,
+    jump?: { readonly runningStart: boolean },
+  ): void {
+    void state
+      .load(this.ctx.api, this.ctx.campaignId(), encounterId, id, jump, mode)
+      .then((refused) => refused && this.drop(id));
   }
 
   /** "A pé ou voando" on the "Mover" page. */
@@ -64,32 +115,48 @@ export class FlowWays {
     this.choose(this.ctx.mover()?.id, mode);
   }
 
-  /** The same, in the head of the master's map: how the creature's next drags are paid. */
-  setMaster(mode: MoveMode): void {
-    this.choose(this.current()?.id, mode);
-  }
-
-  private current(): Combatant | null {
-    const e = this.ctx.encounter();
-    return e ? currentCombatant(e) : null;
+  /** The same, in the head of the master's map: how that creature's next drags are paid. */
+  setMaster(id: string, mode: MoveMode): void {
+    this.choose(id, mode);
   }
 
   private choose(id: string | undefined, mode: MoveMode): void {
     if (!id) {
       return;
     }
-    this.way.set({ id, mode });
+    this.picked.update((all) => new Map(all).set(id, mode));
     if (mode === MoveMode.FLY) {
       this.ctx.noJump();
     }
   }
 
+  private readExtras(
+    encounterId: string,
+    ids: readonly string[],
+    modes: readonly MoveMode[],
+  ): void {
+    const held = this.extras();
+    const next = new Map(ids.map((id) => [id, held.get(id) ?? new MoveOptionsState()]));
+    this.extras.set(next);
+    ids.forEach((id, i) => this.load(next.get(id)!, encounterId, id, modes[i]));
+  }
+
+  /** The state that holds what was last read for a creature, if any did. */
+  private read(id: string): MoveOptionsState | null {
+    if (this.ctx.options.ways()?.combatantId === id) {
+      return this.ctx.options;
+    }
+    const extra = this.extras().get(id);
+    return extra?.ways()?.combatantId === id ? extra : null;
+  }
+
   private choiceOf(id: string | undefined): WayChoice | null {
-    const read = this.ctx.options.ways();
-    if (!read || read.combatantId !== id) {
+    const state = id ? this.read(id) : null;
+    const read = state?.ways();
+    if (!state || !read) {
       return null;
     }
-    const known = !this.ctx.options.failed();
+    const known = !state.failed();
     return {
       selected: this.chosen(read.combatantId) || read.mode,
       walkDft: known ? read.walkDft : null,

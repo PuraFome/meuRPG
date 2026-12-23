@@ -206,4 +206,60 @@ describe('MovePage: "A pé" or "Voando"', () => {
       'Restam 1,2 m de 1,5 m (0 quadrados de 1,5 m). Você já se moveu 0,3 m.',
     );
   });
+
+  const release = (master: boolean) => ({
+    master,
+    band: { title: '', lines: [] },
+    note: '',
+    gone: null,
+  });
+
+  it('offers the choice on the release of a readied move, with names only for the master', () => {
+    const mine = setup({ release: release(false) });
+    expect(mine.labels().slice(0, 2)).toEqual(['A pé · 1,5 m', 'Voando · 18,0 m']);
+    TestBed.resetTestingModule();
+    const theirs = setup({ release: release(true) });
+    expect(theirs.labels().slice(0, 2)).toEqual(['A pé', 'Voando']);
+  });
+
+  it('states no number of the other way while the chosen one is not read', () => {
+    const { el } = setup({
+      ways: choice({ selected: MoveMode.WALK, walkDft: null, flyDft: null }),
+      options: null,
+      optionsFailed: true,
+    });
+    expect(textOf(el.querySelector('.move__lead')!)).toBe('');
+    expect(textOf(el)).not.toContain('18,0 m');
+    expect(textOf(el)).not.toContain('Alcance de');
+  });
+
+  it('adds what a crawl costs on the card (board state 4)', () => {
+    const { el, choose } = setup(
+      {
+        ways: choice({ selected: MoveMode.WALK }),
+        options: create(GetMoveOptionsResponseSchema, {
+          movementLeftDft: 300,
+          reachable: [
+            create(ReachableSquareSchema, {
+              col: 9,
+              row: 7,
+              costDft: 100,
+              crawlExtraDft: 50,
+              leftAfterDft: 200,
+            }),
+          ],
+        }),
+      },
+      owl({ airborne: false, crawling: true, movementLeftDft: 300, movementLeftFt: 30 }),
+    );
+    choose(9, 7);
+    expect(textOf(el.querySelector('.status__extra')!)).toContain('rastejando');
+  });
+
+  it("says the server's refusal of a creature that fell prone (board state 6)", () => {
+    const said =
+      'Quem está derrubado só rasteja. Levante-se antes de saltar ou voar. Nada foi mudado.';
+    const { el } = setup({ serverError: said });
+    expect(textOf(el.querySelector('[role="alert"]')!)).toContain(said);
+  });
 });
