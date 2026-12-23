@@ -1,8 +1,12 @@
 package play
 
 import (
+	"slices"
 	"testing"
 
+	"connectrpc.com/connect"
+
+	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
@@ -113,5 +117,71 @@ func TestSpaceAStepIntoTwoTrapsFiresBoth(t *testing.T) {
 	}
 	if n := len(r.trapDamages(t)); n != 2 {
 		t.Errorf("trap damages = %d, want both traps fired", n)
+	}
+}
+
+// bigToren is the trap rig with Toren Large on (6, 7), covering (6..7, 7..8).
+func bigToren(t *testing.T, r *trapRig) {
+	t.Helper()
+	r.spaceFight(t)
+	r.execSQL(t, `UPDATE combatants SET size = 'large' WHERE id = $1`, r.id(t, "Toren"))
+}
+
+// A trap under a far square of a big creature is one it stands in: walking on does not fire it.
+func TestSpaceATrapUnderAFarSquareIsStoodInAndDoesNotFire(t *testing.T) {
+	t.Parallel()
+	r := newTrapRig(t)
+	r.trap(t, "Fosso Dourado", 7, 8, pit("1d6"))
+	bigToren(t, r)
+	if _, err := r.moveResult(t, r.caio, "Toren", 8, 7); err != nil {
+		t.Fatalf("MoveCombatant() error = %v", err)
+	}
+	if n := len(r.trapDamages(t)); n != 0 {
+		t.Errorf("trap damages = %d, want none: Toren stood in it", n)
+	}
+}
+
+// The warning of a known trap reads every square of the mover's space on the way.
+func TestSpaceAKnownTrapUnderAFarSquareIsWarnedOf(t *testing.T) {
+	t.Parallel()
+	r := newTrapRig(t)
+	hole := r.trap(t, "Fosso Dourado", 9, 8, pit("1d6"))
+	bigToren(t, r)
+	if _, err := r.mc(r.master).RevealTrap(t.Context(), connect.NewRequest(&mapsv1.RevealTrapRequest{
+		CampaignId: r.campaignID, MapId: r.mapID, PointId: hole.GetId(), CharacterIds: []string{r.toren.GetId()},
+	})); err != nil {
+		t.Fatalf("RevealTrap() error = %v", err)
+	}
+	marked := map[[2]int32]bool{}
+	for _, s := range mustOptionsOf(t, r, r.caio).GetReachable() {
+		marked[[2]int32{s.GetCol(), s.GetRow()}] = s.GetKnownTrapPointId() == hole.GetId()
+	}
+	if !marked[[2]int32{8, 7}] || marked[[2]int32{7, 7}] {
+		t.Errorf("(8, 7) marked %v and (7, 7) %v, want the first alone", marked[[2]int32{8, 7}], marked[[2]int32{7, 7}])
+	}
+}
+
+// A big creature provokes when its whole space leaves a reach, and the options warn of it.
+func TestSpaceABigMoverThatLeavesAReachProvokes(t *testing.T) {
+	t.Parallel()
+	c := newCave(t)
+	c.spaceFight(t)
+	c.execSQL(t, `UPDATE combatants SET size = 'large' WHERE id = $1`, c.id(t, "Toren"))
+	c.mustMove(t, c.master, "Toren", 10, 7) // covers (10..11, 7..8)
+	c.mustMove(t, c.master, "Goblin 1", 12, 7)
+	goblin := c.id(t, "Goblin 1")
+	opts, err := c.options(t, c.caio, "Toren")
+	if err != nil {
+		t.Fatalf("GetMoveOptions() error = %v", err)
+	}
+	warned := slices.ContainsFunc(opts.GetReachable(), func(s *playv1.ReachableSquare) bool {
+		return s.GetCol() == 8 && s.GetRow() == 7 && slices.Contains(s.GetProvokesReactorIds(), goblin)
+	})
+	if !warned {
+		t.Error("the options do not warn that the walk to (8, 7) provokes the goblin")
+	}
+	res, err := c.moveResponse(t, c.caio, "Toren", 8, 7)
+	if err != nil || !res.GetProvoked() {
+		t.Errorf("the walk to (8, 7): provoked %v, error %v; want an offer to the goblin", res.GetProvoked(), err)
 	}
 }
