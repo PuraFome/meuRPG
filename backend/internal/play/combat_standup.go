@@ -20,13 +20,9 @@ import (
 // without that much movement left, for example when its speed is 0. While Prone, every foot
 // of movement costs 1 extra foot (crawling): see moving.Body.Crawls.
 
-// standUpCostDFt is what standing up costs the combatant, in tenths of a foot: half the speed of the surface it stands on, and 0
-// when it is not Prone or has no speed (the call is then refused).
+// standUpCostDFt is what standing up costs the combatant, in tenths of a foot (moving.Body.StandUpCostDFt).
 func standUpCostDFt(c playdb.Combatant, standing grid.Surface) int {
-	if !isProne(c) {
-		return 0
-	}
-	return bodyOf(c).HalfSpeedDFt(standing)
+	return bodyOf(c).StandUpCostDFt(standing)
 }
 
 // mountCostDFt is what mounting or dismounting costs the rider, in tenths of a foot: half the speed of the surface it stands on.

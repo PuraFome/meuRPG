@@ -181,3 +181,12 @@ func WithSpeeds(m grid.Mover, sp grid.Speeds, factor int) grid.Mover {
 	m.Speeds = &sp
 	return m
 }
+
+// StandUpCostDFt is what standing up costs, in tenths of a foot: half the speed of the surface it stands on, and 0 when it is not
+// Prone or has no speed (the call is then refused).
+func (b Body) StandUpCostDFt(standing grid.Surface) int {
+	if !b.Prone {
+		return 0
+	}
+	return b.HalfSpeedDFt(standing)
+}

@@ -296,7 +296,7 @@ async function scanSceneScreens(browser: Browser, colorScheme: 'light' | 'dark',
     await expect(sheet.getByRole('alert')).toBeVisible();
     await expectScreenPasses(p, `Rolar a ação, número fora de 1 a 20 ${where}`);
     await sheet.getByLabel(/Role 1d20 para Investigação/).fill('11');
-    await expect(sheet.getByRole('status')).toContainText('11 + 6 = 17');
+    await expect(sheet.getByRole('status').filter({ hasText: '11 + 6 = 17' })).toBeVisible();
     await expectScreenPasses(p, `Rolar a ação, número valido ${where}`);
     await sheet.getByRole('button', { name: 'Confirmar 11' }).click();
     await expect(sheet.getByText('Seu total em Investigação')).toBeVisible();
