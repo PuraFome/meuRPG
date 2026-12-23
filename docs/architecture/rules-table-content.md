@@ -695,6 +695,7 @@ Its dice grow by the cantrip tiers (character levels 1, 5, 11 and 17): `dice` at
 The spell is a cantrip of one action on one creature, at touch or a distance, with nothing else that resolves it.
 `Derive` gives a caster one line per melee weapon line (carried weapons and a bow's melee use apart) and melee `pseudo_weapon`, never the unarmed strike or a `natural_attack`: the weapon's line with the key `<spell>@<weapon line>`, the shorter of the two reaches and what the spell adds (`CastAddsPT`, `CantripAdds`).
 `Attack.WholeAction` answers for the economy: such a line takes the whole action, as an attack cantrip does.
+It is readied as a spell (with concentration), is no opportunity attack and no extra action of Haste, and armor without proficiency disables it.
 `RollAttack` refuses it: the engine does not roll what it adds.
 
 The spell-list question "is this spell on this class's list?" has one answer, `content.onList` (`spell.classes` plus the list the class reuses); `Derive` and level-up use it.

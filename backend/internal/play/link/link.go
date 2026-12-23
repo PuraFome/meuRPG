@@ -17,6 +17,7 @@ import (
 	"time"
 
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -505,6 +506,25 @@ func (a Attack) WholeAction() bool { return a.Spell || a.CastSpellKey != "" }
 
 // IsLineOf says the line is that weapon's: the weapon's own line, or a cantrip made with it.
 func (a Attack) IsLineOf(weaponLine string) bool { return weaponLine == cmp.Or(a.WeaponKey, a.Key) }
+
+// CantripLine says an attack line of the turn options is a cantrip's, for the action it takes and for when it
+// may be made: an attack cantrip's, or a cantrip made with a weapon (rules.Attack.WholeAction, as the API
+// says the line). Whether it is rolled as a spell or as a weapon is its Kind.
+func CantripLine(a *rulesv1.Attack) bool {
+	return a.GetKind() == rulesv1.AttackKind_ATTACK_KIND_SPELL || a.GetCastSpellKey() != ""
+}
+
+// HeldCantripAttack is the attack cantrip of the key that Ready holds as a spell, if the options have one: an
+// attack roll, not a save. A cantrip made with a weapon is one, under its line's key: its release is that
+// line's attack.
+func HeldCantripAttack(opts *rulesv1.TurnOptions, key string) *rulesv1.AttackOption {
+	for _, a := range opts.GetAttacks() {
+		if a.GetAttack().GetKey() == key && CantripLine(a.GetAttack()) && a.GetAttack().GetSaveDc() == 0 {
+			return a
+		}
+	}
+	return nil
+}
 
 // NotRolled says why RollAttack does not roll the line, empty when it does.
 func (a Attack) NotRolled() string {

@@ -41,7 +41,7 @@ func (f *readyFlow) checkSpell(ctx context.Context) error {
 	}
 	t := f.take
 	cf := f.heldCast()
-	if a := spellAttackOf(t.opts, f.call.spellKey); a != nil {
+	if a := link.HeldCantripAttack(t.opts, f.call.spellKey); a != nil {
 		return f.checkSpellAttack(ctx, cf, a)
 	}
 	for _, phase := range []func(context.Context) error{cf.findCaster, cf.pickSpell, cf.checkReadyTime, cf.checkEnabled, f.pickReadySlot(cf), cf.readSpellAtSlot, f.checkReadyReleasable(cf), cf.checkSilence} {

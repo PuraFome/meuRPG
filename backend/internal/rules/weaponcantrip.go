@@ -233,7 +233,7 @@ func (x *deriver) cantripAdds(w *weaponCantrip, casting Ability) *CantripAdds {
 		if s.addsModifier {
 			second.Bonus = x.mods[casting]
 		}
-		if second.Count > 0 || s.addsModifier {
+		if second.Count > 0 || second.Bonus > 0 { // a modifier of 0 or less alone adds nothing
 			out.Second = &second
 		}
 	}
@@ -271,10 +271,10 @@ func (x *deriver) castAddsPT(adds *CantripAdds) string {
 	return strings.Join(parts, "; ")
 }
 
-// secondAmountPT writes the second creature's damage: "1d8 + 3", "1d8 - 1", "1d8" or the modifier alone, never below 0.
+// secondAmountPT writes the second creature's damage: "1d8 + 3", "1d8 - 1", "1d8" or the modifier alone.
 func secondAmountPT(s *CantripSecond) string {
 	if s.Count == 0 {
-		return strconv.Itoa(max(s.Bonus, 0))
+		return strconv.Itoa(s.Bonus)
 	}
 	text := diceText(s.Count, s.Sides)
 	if s.Bonus != 0 {
