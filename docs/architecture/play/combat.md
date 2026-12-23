@@ -153,7 +153,7 @@ The closeness of several targets and the tools by hand (moves, conditions, effec
 Potions, equipping, a search, moving a zone, readying and ending a rage take no `confirmed_rules`; Lay on Hands, sorcery points and Bardic Inspiration used by the master are not stopped by a spent part of the turn.
 A feature's use once a turn and Flurry of Blows before the Attack action pass for the master with no warning ([feature state](feature-state.md#using-a-feature)).
 
-**What still refuses the master**, before any warning: the turn, a defeated or dead target, a question that waits, no spell slot, a spent resource, use or usage limit, and more targets than any cast takes (`maxSpellTargets`).
+**What still refuses the master**, before any warning: the turn, a defeated or dead target, a question that waits, no spell slot, a spent resource, use or usage limit, a Revivify of a character whose player has another living one (RN-03), and more targets than any cast takes (`maxSpellTargets`).
 
 **When it asks.** The question is asked once, after the call's checks and before a reaction window can hold it.
 A casting that takes time is asked when it starts, not when it finishes.

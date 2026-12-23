@@ -1,8 +1,12 @@
 package play
 
 import (
+	"errors"
 	"testing"
 
+	"connectrpc.com/connect"
+
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 )
@@ -63,4 +67,59 @@ func TestIssue1260_RevivifyPastTheActionAndTheBonusSpellLimitWarnsBoth(t *testin
 	})
 	w.breaks = append(w.breaks, brk(ruleBonusSpellLimit, 0, ""))
 	a.statesWarning(t, w)
+}
+
+// What refuses the master too is refused before the warning: a living character of the dead's player.
+func TestIssue1260_RevivifyOfAPlayerWithALivingCharacterIsRefusedBeforeTheWarning(t *testing.T) {
+	t.Parallel()
+	a, e := newMortuary(t)
+	a.dies(t, e, "Toren", a.toren)
+	a.caio.hero(t, a.campaignID, "Nuvem", "class:fighter", "race:human", 1,
+		&rulesv1.AbilityScores{Strength: 16, Dexterity: 13, Constitution: 14, Intelligence: 10, Wisdom: 10, Charisma: 8}, []string{battleaxe}, nil)
+	e = a.passTo(t, a.get(t, a.master), "Ilaria")
+	a.spendEconomyOf(t, "Ilaria", true, false)
+	for _, confirmed := range [][]playv1.MasterRule{nil, {ruleActionUsed}} {
+		_, err := a.cast(t, a.master, e, "Ilaria", revivify, slotOfLevel(3), a.deadTarget(t, "Toren"), confirmingCast(withDiamonds, confirmed))
+		wantLivingCharacter(t, err)
+	}
+	if v := a.vitals(t, a.pens); usedSlots(v, 3) != 0 {
+		t.Errorf("3rd level slots used = %d, want 0", usedSlots(v, 3))
+	}
+}
+
+// wantLivingCharacter checks the refusal of RN-03, as the master reads it, and not the master's warning.
+func wantLivingCharacter(t *testing.T, err error) {
+	t.Helper()
+	ce, ok := errors.AsType[*connect.Error](err)
+	if !ok || ce.Code() != connect.CodeFailedPrecondition {
+		t.Fatalf("Revivify error = %v, want failed_precondition", err)
+	}
+	for _, d := range ce.Details() {
+		msg, derr := d.Value()
+		if blocked, ok := msg.(*charactersv1.CharacterBlocked); ok && derr == nil && blocked.GetReason() == charactersv1.CharacterBlockedReason_CHARACTER_BLOCKED_REASON_LIVING_CHARACTER_EXISTS {
+			return
+		}
+	}
+	t.Errorf("Revivify error = %v, want LIVING_CHARACTER_EXISTS and no warning", err)
+}
+
+// A table feature that spends a spell slot, with none free and the action spent, is refused before the warning.
+func TestIssue1260_ATableFeatureWithNoFreeSlotIsRefusedBeforeTheWarning(t *testing.T) {
+	t.Parallel()
+	a := fxTableOf(t, "class:cleric", fxTrait("Chama da Mesa",
+		&rulesv1.TableEffect{Type: "grant_action", Economy: "action", SpendsSlot: true, Heal: "1d8", ValuePerPoint: "1d8", TextPt: "Cura de teste."},
+	))
+	e := fxFight(t, a)
+	key := fxActionKey(t, a, e, "Chama da Mesa")
+	a.correct(t, a.toren, func(r *playv1.AdjustCharacterVitalsRequest) {
+		r.SpellSlotsUsed = []*playv1.SpellSlotsUsed{{Level: 3, Used: 2}}
+	})
+	a.spendEconomyOf(t, "Ragna", true, false)
+	for _, confirmed := range [][]playv1.MasterRule{nil, {ruleActionUsed}} {
+		_, err := a.master.combat.TakeAction(t.Context(), connect.NewRequest(&playv1.TakeActionRequest{
+			CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Ragna"), ActionKey: key, IdempotencyKey: newKey(),
+			Spend: 3, Roll: &playv1.TakeActionRequest_RollInApp{RollInApp: true}, ConfirmedRules: confirmed,
+		}))
+		wantResourceBlocked(t, err, playv1.ResourceBlockedReason_RESOURCE_BLOCKED_REASON_NO_FREE_SLOT)
+	}
 }

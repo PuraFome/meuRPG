@@ -364,6 +364,11 @@ func (s *Service) revivifyWrite(ctx context.Context, c *combatTx, m authz.Member
 	if err != nil {
 		return nil, err
 	}
+	if target.Kind == kindPlayer && c.replay == nil && c.warn.Warning() != nil { // only the master is asked: RN-03 first
+		if err := s.roster.MayRevive(ctx, c.tx, m.CampaignID, target.CharacterID); err != nil {
+			return nil, err
+		}
+	}
 	if err := c.settleRules(ctx, caster.ID, msg.GetConfirmedRules()); err != nil {
 		return nil, err
 	}
