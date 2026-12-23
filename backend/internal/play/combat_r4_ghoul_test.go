@@ -44,6 +44,7 @@ func TestR4_AGhoulsClawsAtAWizardWithMageArmor(t *testing.T) {
 		a.mustAnswer(t, a.ana, e, w.GetId(), useAnswer(1))
 	}
 	e = a.passTo(t, a.get(t, a.master), label)
+	a.moveTo(t, e, label, 5, 4) // beside her: a new creature stands where the map has room
 	a.setConditions(t, e, label, "condition:restrained")
 
 	_, err := a.attack(t, a.master, e, label, "basic:1", "Pensantus", d20(18))

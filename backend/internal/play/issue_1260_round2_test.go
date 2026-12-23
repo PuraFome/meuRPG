@@ -116,11 +116,15 @@ func TestIssue1260_ATableFeatureWithNoFreeSlotIsRefusedBeforeTheWarning(t *testi
 	})
 	a.spendEconomyOf(t, "Ragna", true, false)
 	for _, confirmed := range [][]playv1.MasterRule{nil, {ruleActionUsed}} {
-		_, err := a.master.combat.TakeAction(t.Context(), connect.NewRequest(&playv1.TakeActionRequest{
-			CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Ragna"), ActionKey: key, IdempotencyKey: newKey(),
-			Spend: 3, Roll: &playv1.TakeActionRequest_RollInApp{RollInApp: true}, ConfirmedRules: confirmed,
-		}))
-		wantResourceBlocked(t, err, playv1.ResourceBlockedReason_RESOURCE_BLOCKED_REASON_NO_FREE_SLOT)
+		take := func(level int32) error {
+			_, err := a.master.combat.TakeAction(t.Context(), connect.NewRequest(&playv1.TakeActionRequest{
+				CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Ragna"), ActionKey: key, IdempotencyKey: newKey(),
+				Spend: level, Roll: &playv1.TakeActionRequest_RollInApp{RollInApp: true}, ConfirmedRules: confirmed,
+			}))
+			return err
+		}
+		wantResourceBlocked(t, take(3), playv1.ResourceBlockedReason_RESOURCE_BLOCKED_REASON_NO_FREE_SLOT)
+		wantCode(t, "TakeAction with no slot level", take(0), connect.CodeInvalidArgument)
 	}
 }
 

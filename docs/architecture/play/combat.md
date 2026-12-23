@@ -129,7 +129,7 @@ Nothing is written, spent, rolled or held.
 The master sends the call again with those rules in `confirmed_rules`, and it goes ahead.
 A confirmation covers only the rules it names, and a rule that the call does not break is ignored and not kept.
 It holds for whoever the master acts for: an NPC, a monster, a creature or a player's character.
-A player's call is refused as the rule says, a legal call does not warn (except for a step of a Multiattack or a bonus action of a stat block that the app cannot read), and a player's request with `confirmed_rules` is `permission_denied` before anything else in it is read.
+A player's call is refused as the rule says, a legal call does not warn (except for a step of a Multiattack or for a bonus action or an extra reaction of a stat block that the app cannot read), and a player's request with `confirmed_rules` is `permission_denied` before anything else in it is read.
 The product rule is [RN-29](../../product/rules.md#the-masters-warning).
 
 | `MasterRule` | Where it is checked | `missing_ft`, `limit` |
