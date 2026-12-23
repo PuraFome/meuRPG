@@ -13,7 +13,7 @@ import { callRPC, characterRpcBody, createCharacterRPC, newSignedInContext, open
 // The SRD creatures: a Wight (longsword, Multiattack), a Mummy (Dreadful Glare, within 60 ft) and a Frost Giant (Huge).
 
 export const brisaCaster: CharacterBuild = { ...brisa, level: 5 };
-export const brisaCasterSheet = { ...brisaSheet, preparedSpellKeys: ['spell:bane', 'spell:cure-wounds'] };
+export const brisaCasterSheet = { ...brisaSheet, preparedSpellKeys: ['spell:bane', 'spell:cure-wounds', 'spell:revivify'] };
 
 export interface WarningTable {
   m: Page;
@@ -103,7 +103,8 @@ export async function castOutTable(browser: Browser, name: string, look: Look): 
   await p.goto('/');
   const table = await tableForCombat(m, p, `${name} ${Date.now()}`);
   const body = characterRpcBody('ENEMY', { ...pensantus, name: 'Mago da Estrada' }) as { sheet: { full: object } };
-  body.sheet.full = { ...body.sheet.full, knownSpellKeys: ['spell:mage-armor'], preparedSpellKeys: ['spell:mage-armor'] };
+  const spells = ['spell:mage-armor', 'spell:longstrider'];
+  body.sheet.full = { ...body.sheet.full, knownSpellKeys: spells, preparedSpellKeys: spells };
   const made = await createCharacterRPC(m, table.campaignId, body);
   expect(made.ok(), await made.text()).toBeTruthy();
   await placeTokenRPC(m, table.campaignId, table.mapId, (await made.json()).character.id as string, 9000, 1000);
@@ -116,6 +117,11 @@ export async function castOutTable(browser: Browser, name: string, look: Look): 
       await player.close();
     },
   };
+}
+
+/** The master kills a creature of the fight: the dead one Revivificar may name. */
+export async function killCreature(t: WarningTable, label: string): Promise<Encounter> {
+  return combatRPC(t.m, 'AdjustCombatantHitPoints', { campaignId: t.campaignId, encounterId: t.encounter.id, combatantId: idOf(t, label), damage: 999 });
 }
 
 /** "Conjurar como NPC" of the wizard, up to the step where the targets of Armadura Arcana are listed. */

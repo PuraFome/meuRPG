@@ -1,7 +1,7 @@
-import { expect, type Locator } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 import { expectScreenPasses } from './a11y-support';
-import { choiceCard, pickChoice, pickTargetOf } from './casting-support';
+import { castSheet, choiceCard, pickChoice, pickSlotRadio, pickTargetOf } from './casting-support';
 import { passTurnsToAndWait } from './combat-support';
 import { test } from './diagnostics';
 import {
@@ -9,6 +9,7 @@ import {
   aimWightAtBrisa,
   brisaTable,
   castOutTable,
+  killCreature,
   logOf,
   markTotalCover,
   npcCardOf,
@@ -26,6 +27,7 @@ import {
   type WarningTable,
 } from './master-warning-support';
 import { openSessionPage } from './live-session-support';
+import { openActionTab } from './support';
 import { waitForEncounterRevision } from './revision-support';
 
 // The master's warning (MR-014): the dialog "Isso quebra uma regra", the master's lists that show a gavel on what is out of
@@ -64,6 +66,21 @@ const ruleIn = (ask: Locator, rule: string): Locator => ask.getByRole('listitem'
 async function closeSheets(t: WarningTable): Promise<void> {
   await t.m.keyboard.press('Escape');
   await expect(t.m.getByRole('dialog')).toHaveCount(0);
+}
+
+/** Passos Longos takes one creature at the 1st level: with two picked, the line at the foot says so, on screen. */
+async function expectCountAtFoot(m: Page, screen: string): Promise<void> {
+  await m.locator('app-casting-panel').getByRole('button', { name: 'Conjurar como NPC' }).click();
+  const sheet = castSheet(m);
+  await choiceCard(sheet, 'Mago da Estrada').click();
+  await choiceCard(sheet, 'Passos Longos').click();
+  await pickSlotRadio(sheet, '1º nível');
+  await pickTargetOf(sheet, 'Pensantus');
+  await pickTargetOf(sheet, 'Mago da Estrada');
+  await expect(sheet.getByRole('status').filter({ hasText: 'Alvos demais para este espaço: no máximo 1' })).toBeInViewport();
+  await expectScreenPasses(m, screen);
+  await m.keyboard.press('Escape');
+  await expect(m.getByRole('dialog')).toHaveCount(0);
 }
 
 const themes = [
@@ -126,14 +143,28 @@ for (const [colorScheme, theme] of themes) {
       for (const name of ['Goblin 1', 'Goblin 2', 'Wight', 'Gigante do gelo']) {
         await pickChoice(sheet, name);
       }
-      await expect(sheet.getByRole('status').filter({ hasText: 'Alvos demais para este espaço: no máximo 3' })).toBeVisible();
+      // The count is at the foot, so it is on screen with the list scrolled, on a laptop and on a phone.
+      const count = sheet.getByRole('status').filter({ hasText: 'Alvos demais para este espaço: no máximo 3' });
+      await expect(count).toBeInViewport();
       await expectScreenPasses(t.m, `A folha de conjurar com alvos demais ${where}`);
+      await t.m.setViewportSize(phone);
+      await expect(count).toBeInViewport();
+      await expectScreenPasses(t.m, `A folha de conjurar com alvos demais no celular ${where}`);
+      await t.m.setViewportSize(laptop);
       const before = await revisionOf(t);
       const cast = sheet.getByRole('button', { name: 'Conjurar Perdição' });
       await cast.click();
       const ask = warning(t.m);
       await expect(ruleIn(ask, 'Alvos demais para este espaço')).toContainText(/4 escolhidos\s*no máximo 3/);
       await refused(t, ask, cast, before, `O aviso de alvos demais ${where}`);
+      await closeSheets(t);
+
+      // On a laptop the card says why the tapped creature is out of the rules.
+      const asking = await tapFarOnMap(t.m);
+      const why = asking.getByText(/Capitão Goblin: fora de alcance/);
+      await expect(why).toBeInViewport();
+      await expect(asking.locator('mat-icon', { hasText: 'gavel' })).toBeVisible();
+      await expectScreenPasses(t.m, `O alvo fora da regra no cartão do mapa ${where}`);
     } finally {
       await t.done();
     }
@@ -329,11 +360,39 @@ for (const [colorScheme, theme] of themes) {
     }
   });
 
+  test(`reviver quem está longe demais: a linha com o martelo e o aviso, no celular, tema ${theme}`, { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const t = await brisaTable(browser, 'Reviver longe', phone);
+    try {
+      await actAsBrisa(t);
+      await waitForEncounterRevision(t.m, await killCreature(t, 'Capitão Goblin'));
+      await openActionTab(t.m, 'Magias');
+      await t.m.getByRole('button', { name: 'Conjurar Revivificar' }).click();
+      const sheet = t.m.getByRole('dialog', { name: 'Revivificar' });
+      const far = sheet.getByRole('radio', { name: /^Capitão Goblin/ });
+      await expect(far).toBeEnabled();
+      await expect(far).toHaveAccessibleDescription(/Longe demais: alcance de 1,5 m/);
+      await pickChoice(sheet, 'Capitão Goblin');
+      await expectScreenPasses(t.m, `Revivificar com um alvo longe demais ${where}`);
+      await sheet.getByRole('button', { name: 'Próximo' }).click();
+      await sheet.getByText('Tenho os diamantes').click();
+      const before = await revisionOf(t);
+      const cast = sheet.getByRole('button', { name: 'Conjurar Revivificar' });
+      await cast.click();
+      const ask = warning(t.m);
+      await expect(ruleIn(ask, 'Fora do alcance')).toContainText(/Capitão Goblin\s*faltam \d/);
+      await refused(t, ask, cast, before, `O aviso de reviver longe demais ${where}`);
+    } finally {
+      await t.done();
+    }
+  });
+
   test(`conjurar fora do combate marca o alvo fora do toque, avisa e guarda a linha no registro, no celular, tema ${theme}`, { tag: ['@a11y', '@MR-014', '@MR-048'] }, async ({ browser }) => {
     test.setTimeout(240_000);
     const t = await castOutTable(browser, 'Aviso fora do combate', phone);
     try {
       await openSessionPage(t.m, t.campaignId, 'grupo');
+      await expectCountAtFoot(t.m, `A folha de fora do combate com alvos demais ${where}`);
       const sheet = await openCastOutAsNpc(t.m);
       const far = sheet.getByRole('radio', { name: /^Pensantus/ }).or(sheet.getByRole('checkbox', { name: /^Pensantus/ }));
       await expect(far).toBeEnabled();
