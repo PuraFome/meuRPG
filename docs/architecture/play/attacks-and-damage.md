@@ -349,6 +349,18 @@ The caster's player and the master read it true, and so do the other players whe
   The off part is never read by another player, hidden effect or public: it is dropped from their parts, and a hit whose only extra is an off row reads to them as a hit with no parts (`partRecord.Plain` on the weapon part, `plainToOthers`), before and after the roll. A hit that also made a power attack is never plain: they read the weapon and the power attack as they would with no effect waiting.
   The row's modifier, trigger, dice and save never reach another player, in the damage, the log or the effect lists, and neither does whether the row is spent (`readsSpent`).
 
+### A cantrip made with a weapon
+
+A table's weapon attack cantrip ([Rules: table content](../rules-table-content.md#spell)) is rolled by `RollAttack` with its line's key, `<spell>@<weapon line>`.
+It is the weapon's attack: ability, bonus, dice, critical range, advantage, Sneak Attack, maneuvers, `extra_damage`, `weapon_rule`, rage and power attack.
+Its reach is the line's, the shorter of the spell's distance and the weapon's reach, with no throw.
+It takes the whole action (`Attack.WholeAction`): no attack of the Attack action follows it, so no Extra Attack, two-weapon attack, grapple, shove or Flurry of Blows.
+It is refused as an opportunity attack, with the extra action of Haste and in armor without proficiency.
+A hit adds the spell's dice of the character's level (`CantripAdds.Hit`) as an automatic part whose key is the spell's (`Attack.CantripHit`), of the spell's damage type: it takes its own resistance, doubles on a critical hit under the table's rule, and takes a typed sum of its own with physical dice.
+With no dice at the level there is no part, and a miss adds nothing.
+The table's damage rerolls and minimums read it like any other die of the roll, and the source of the whole roll for resistances is the weapon.
+`second` and `on_move` are not rolled, and a readied one is not released (`Attack.NotRolled`).
+
 ## Roll modes
 
 Every d20 the app rolls for a creature (weapon, spell and creature attacks, spell saves, traps, puzzle hints, scene checks, trap searches) goes through one rule: the server works out the sources of advantage and disadvantage (`rules/combat/advantage.go`), and the mode follows SRD 5.1 "Advantage and Disadvantage": one or more of each cancel to a normal roll, and sources of the same kind never add up.

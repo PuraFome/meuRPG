@@ -96,6 +96,9 @@ The reasons that carry it are `CASTING_TIME_TOO_LONG`, `BONUS_ACTION_SPELL_LIMIT
 `REACTION_ONLY_WHEN_HIT` and `REACTION_ONLY` have none either: the row already says that the app asks, and the screen shows "Só fora da sua vez" or "Só quando o gatilho acontecer".
 An effect or a condition writes its own sentence instead (`explainEffectReason`), and it wins when the combatant cannot act.
 
+**A cantrip made with a weapon** is never cast by `CastSpell`: with attack lines it answers as an attack cantrip does ("use RollAttack").
+With no melee weapon on the sheet it stays in the turn's spell list, disabled, with the sentence "<spell> precisa de uma arma corpo a corpo na mão." and no reason code, and the cast is refused.
+
 **Concentration.** A concentration spell puts its name in `concentration_spell`; casting another swaps it, and the log says which ended (see [Attacks and damage](attacks-and-damage.md#conditions-and-concentration)).
 The cast sheets show a damage cantrip's dice from `Attack.spell_dice`, never from the first row of the spell's table.
 
