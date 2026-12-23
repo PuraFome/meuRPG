@@ -61,7 +61,7 @@ var infusionSites = map[string]string{
 	"Service.endGivenUpOptions":   "none: it reads the sources of the resources and states a level-up's given-up options defined, and no infusion defines one",
 	"mayNeedRestState":            "none: it reads whether a rest binds a choice",
 	"withDailyPick":               "none: it reads the daily choices",
-	"Service.refreshKnownIssues":  "none: the issues of a sheet come from its keys, and no infusion raises one",
+	"knownAfter":                  "none: the issues of both sheets of a change come from their keys, and no infusion raises one",
 	"checkFullSheet":              "none: validation and the known issues read the sheet, and no infusion raises one",
 	"characterList.describeSheet": "none: it reads the class summary and the open choices",
 	"gearChangeOf":                "none: it compares the armor and shield worn",
