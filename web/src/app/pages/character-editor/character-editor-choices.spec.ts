@@ -4,12 +4,15 @@ import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/route
 import { of } from 'rxjs';
 
 import { create } from '@bufbuild/protobuf';
+import { Code, ConnectError } from '@connectrpc/connect';
 
 import {
   ChoiceGroupSchema,
   ChoiceKind,
   ChoiceOptionSchema,
   ChoiceOrigin,
+  ChoiceRefusalReason,
+  ChoiceRefusalSchema,
   ChoiceSchema,
   ChoiceSpellSourceSchema,
 } from '../../../gen/meurpg/characters/v1/characters_pb';
@@ -18,6 +21,7 @@ import { nextTurn } from '../../../test-settle';
 import { CharacterEditor } from './character-editor';
 import {
   CharacterEditorSource,
+  CharacterForEdit,
   ChoicesPreviewVm,
   CreateCharacterInput,
   PreviewCharacterInput,
@@ -76,11 +80,11 @@ function halfElfChoice(keys: readonly string[]) {
 }
 
 /** As the server: the positive manual bonuses pay points first, and picks that do not split what is owed are not laid. */
-function increaseChoice(options: readonly string[], paid: number) {
+function increaseChoice(key: string, options: readonly string[], paid: number) {
   const owed = Math.max(2 - paid, 0);
   const picked = options.length > 0 && owed % options.length === 0 ? [...options] : [];
   return create(ChoiceSchema, {
-    key: 'feature:asi-4',
+    key,
     kind: ChoiceKind.ABILITY_SCORE_IMPROVEMENT,
     level: 4,
     picks: owed,
@@ -122,7 +126,8 @@ function answer(input: PreviewCharacterInput): ChoicesPreviewVm {
     );
   }
   if (input.full.className !== '' && input.full.level >= 4) {
-    const pick = input.increasePicks?.find((x) => x.choiceKey === 'feature:asi-4');
+    const key = input.full.className === 'class:rogue' ? 'feature:rogue-asi-4' : 'feature:asi-4';
+    const pick = input.increasePicks?.find((x) => x.choiceKey === key);
     groups.push(
       create(ChoiceGroupSchema, {
         origin: ChoiceOrigin.CLASS,
@@ -131,6 +136,7 @@ function answer(input: PreviewCharacterInput): ChoicesPreviewVm {
         level: 4,
         choices: [
           increaseChoice(
+            key,
             pick?.options ?? [],
             Object.values(input.full.extraAbilityBonuses).reduce((n, v) => n + Math.max(v, 0), 0),
           ),
@@ -219,6 +225,9 @@ function catalog(): RulesCatalogVm {
   };
 }
 
+/** The character the next edit opens. */
+let storedSheet: CharacterForEdit | null = null;
+
 /** The viewer of the next render is the campaign's master. */
 let viewerIsMaster = false;
 
@@ -232,8 +241,10 @@ class FakeSource {
   loadSpellDetails() {
     return Promise.reject(new Error('unused'));
   }
-  loadCharacterForEdit() {
-    return Promise.reject(new Error('unused'));
+  loadCharacterForEdit(): Promise<CharacterForEdit> {
+    return storedSheet
+      ? Promise.resolve(storedSheet)
+      : Promise.reject(new Error('unused'));
   }
   loadAbilityTable() {
     return Promise.resolve(null);
@@ -267,7 +278,7 @@ async function settle(fixture: ComponentFixture<CharacterEditor>) {
   fixture.detectChanges();
 }
 
-async function render(reserved = false) {
+async function render(reserved = false, params: Record<string, string> = { id: 'camp-1' }) {
   // The editor's pause before asking the server is crossed by advancing this clock, not by sleeping.
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const watcher = fakeContentWatcher();
@@ -280,7 +291,7 @@ async function render(reserved = false) {
       {
         provide: ActivatedRoute,
         useValue: {
-          paramMap: of(convertToParamMap({ id: 'camp-1' })),
+          paramMap: of(convertToParamMap(params)),
           snapshot: { data: { reserved } },
         },
       },
@@ -687,6 +698,115 @@ describe('CharacterEditor, the ability score increase (#1704)', () => {
       expect(fake.previews.at(-1)?.forPlayer).toBe(true);
       expect(el.querySelector('app-ability-increases .block')).not.toBeNull();
       expect(el.querySelector('.editor__open-increase')?.textContent).toContain('ficou sem escolha');
+    } finally {
+      viewerIsMaster = false;
+    }
+  });
+
+  /** The editor over a stored fighter of level 4, whose stored sheet has these increases open. */
+  async function edit(openIncreases: readonly string[] | undefined, level = 4) {
+    const first = await render();
+    await first.draft('race:human', 'class:fighter', level);
+    const full = {
+      ...first.cmp.draft.build(),
+      featureChoiceKeys: ['feature:style-dueling'],
+    };
+    storedSheet = {
+      kind: 'player',
+      revision: 1,
+      blocked: null,
+      sheetLocked: false,
+      basic: null,
+      full,
+      openIncreases,
+    };
+    TestBed.resetTestingModule();
+    vi.useRealTimers();
+    const ctx = await render(false, { id: 'camp-1', characterId: 'ch-1' });
+    await wait(PAUSE);
+    await settle(ctx.fixture);
+    const change = async (patch: object) => {
+      ctx.cmp.fullForm.patchValue(patch);
+      await wait(PAUSE);
+      await settle(ctx.fixture);
+    };
+    return { ...ctx, change };
+  }
+
+  describe('on an edit', () => {
+    afterEach(() => (storedSheet = null));
+
+    const blocked = (ctx: Awaited<ReturnType<typeof edit>>) =>
+      ctx.create().getAttribute('aria-disabled') === 'true';
+
+    it('lets a sheet that had the increase open be renamed, whatever the preview did first', async () => {
+      const ctx = await edit(['feature:asi-4']);
+      await ctx.change({ name: 'Outro nome' });
+      expect(blocked(ctx)).toBe(false);
+    });
+
+    it('never blocks when the page does not know what the sheet had open', async () => {
+      const ctx = await edit(undefined);
+      expect(blocked(ctx)).toBe(false);
+    });
+
+    it('blocks an increase that the level it changes to opens', async () => {
+      const ctx = await edit([], 3);
+      await ctx.change({ level: 4 });
+      expect(blocked(ctx)).toBe(true);
+    });
+
+    it('counts a class change as a change', async () => {
+      const ctx = await edit(['feature:asi-4']);
+      await ctx.change({ className: 'class:rogue' });
+      expect(blocked(ctx)).toBe(true);
+    });
+  });
+
+  it('takes a refusal for a missing increase to "Habilidades" and its block', async () => {
+    const ctx = await render();
+    const { draft, create, fixture, fake, el, tab } = ctx;
+    await draft('race:human', 'class:rogue', 4);
+    await pickStrength(ctx);
+    fake.createCharacter = () =>
+      Promise.reject(
+        new ConnectError('missing', Code.FailedPrecondition, undefined, [
+          {
+            desc: ChoiceRefusalSchema,
+            value: {
+              reason: ChoiceRefusalReason.CHOICES_MISSING,
+              issues: [
+                {
+                  field: 'sheet.full.extra_ability_bonuses',
+                  labelPt: 'Incremento no Valor de Habilidade (Ladino, nível 4)',
+                },
+              ],
+            },
+          },
+        ]),
+      );
+    ctx.cmp.picks.increasePicks.set(new Map());
+    ctx.cmp.server.choices.stop();
+    ctx.cmp.submitting.submit();
+    await wait(PAUSE);
+    await settle(fixture);
+
+    expect(el.querySelector('.editor__notice[role="alert"]')?.textContent).toContain(
+      'Faça-o no passo "Habilidades".',
+    );
+    expect(tab('Habilidades')?.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement?.classList.contains('block__title')).toBe(true);
+    expect(create()).not.toBeNull();
+  });
+
+  it('gives an NPC no block and no note', async () => {
+    viewerIsMaster = true;
+    try {
+      const { draft, el } = await render(false, { id: 'camp-1', kind: 'enemy' });
+      await draft('race:human', 'class:fighter', 4);
+
+      expect(el.querySelector('app-ability-increases .block')).toBeNull();
+      expect(el.querySelector('.editor__open-increase')?.textContent?.trim()).toBe('');
     } finally {
       viewerIsMaster = false;
     }
