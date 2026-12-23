@@ -5,6 +5,7 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import {
   CastingBlockedReason,
   CastingBlockedSchema,
+  OutsideCastStatus,
 } from '../../../../gen/meurpg/play/v1/casting_pb';
 import {
   EncounterBlockedReason,
@@ -52,11 +53,21 @@ describe('castSpellName', () => {
 describe('ConcentrationLine (#1627)', () => {
   const askConcentrationSave = vi.fn();
   const end = vi.fn();
+  const abandon = vi.fn();
+  const list = vi.fn();
   let state: CombatState;
+  const cast = (status: OutsideCastStatus) => ({ active: [{ id: 'cast-1', status }] });
+  const blocked = (reason: CastingBlockedReason) =>
+    new ConnectError('no', Code.FailedPrecondition, undefined, [
+      { desc: CastingBlockedSchema, value: create(CastingBlockedSchema, { reason }) },
+    ]);
 
   beforeEach(() => {
     askConcentrationSave.mockReset();
     end.mockReset();
+    abandon.mockReset();
+    list.mockReset();
+    list.mockResolvedValue(cast(OutsideCastStatus.ACTIVE));
     state = new CombatState();
     state.apply(encounter({ id: 'e1', revision: 1, combatants: [concentrating] }));
   });
@@ -65,7 +76,7 @@ describe('ConcentrationLine (#1627)', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: CombatClient, useValue: fakeCombatClient({ askConcentrationSave }) },
-        { provide: CastingClient, useValue: { end } },
+        { provide: CastingClient, useValue: { end, abandon, list } },
       ],
     });
     const line: ConcentrationLineData = {
@@ -83,6 +94,8 @@ describe('ConcentrationLine (#1627)', () => {
     let resolved = 0;
     fixture.componentInstance.busyChange.subscribe((b) => busy.push(b));
     fixture.componentInstance.resolved.subscribe(() => resolved++);
+    let refused = '';
+    fixture.componentInstance.refused.subscribe((why) => (refused = why));
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const text = () => (el.textContent ?? '').replace(/\s+/g, ' ').trim();
@@ -92,7 +105,16 @@ describe('ConcentrationLine (#1627)', () => {
       await fixture.whenStable();
       fixture.detectChanges();
     };
-    return { fixture, el, text, button, press, busy, resolved: () => resolved };
+    return {
+      fixture,
+      el,
+      text,
+      button,
+      press,
+      busy,
+      resolved: () => resolved,
+      refused: () => refused,
+    };
   }
 
   it.each([
@@ -146,18 +168,18 @@ describe('ConcentrationLine (#1627)', () => {
 
   it('says why a request was refused, keeps the button, and tries again under the same key', async () => {
     askConcentrationSave.mockRejectedValue(new ConnectError('down', Code.Unavailable));
-    const { press, el, button } = setup('character');
+    const { press, el, button, refused } = setup('character');
     await press();
-    expect(el.querySelector('[role=alert]')?.textContent).toContain(
-      'Não deu para pedir o teste: o servidor não respondeu. Tente de novo.',
-    );
+    expect(refused()).toBe('Não deu para pedir o teste: o servidor não respondeu. Tente de novo.');
+    // The host draws the alert: the line sits in the host's status region.
+    expect(el.querySelector('[role=alert]')).toBeNull();
     expect(button()).not.toBeNull();
     await press();
     expect(askConcentrationSave.mock.calls[1][4]).toBe(askConcentrationSave.mock.calls[0][4]);
   });
 
-  it('shows the save asked when one of the combatant waits already', async () => {
-    askConcentrationSave.mockRejectedValue(
+  it('refuses a second save while one waits, and asks it once the first is rolled', async () => {
+    askConcentrationSave.mockRejectedValueOnce(
       new ConnectError('wait', Code.FailedPrecondition, undefined, [
         {
           desc: EncounterBlockedSchema,
@@ -167,9 +189,40 @@ describe('ConcentrationLine (#1627)', () => {
         },
       ]),
     );
-    const { press, text } = setup('character');
+    askConcentrationSave.mockResolvedValue({ encounter: state.encounter() });
+    const { press, text, button, refused } = setup('character');
     await press();
+    expect(refused()).toBe('Um teste de concentração ainda espera resposta.');
+    expect(text()).not.toContain('Teste pedido');
+    expect(button()).not.toBeNull();
+    await press();
+    expect(refused()).toBe('');
     expect(text()).toContain('Teste pedido a Brisa.');
+  });
+
+  it('keeps a lost answer and its retry when the concentration is gone meanwhile', async () => {
+    askConcentrationSave.mockRejectedValueOnce(new ConnectError('down', Code.Unavailable));
+    const { fixture, press, text, button, refused } = setup('creature');
+    await press();
+    // The server had applied the failed save: the stream clears the concentration.
+    state.apply(
+      encounter({
+        id: 'e1',
+        revision: 2,
+        combatants: [{ ...concentrating, concentrationSpell: '' }],
+      }),
+    );
+    fixture.detectChanges();
+    expect(refused()).toContain('o servidor não respondeu');
+    expect(button()).not.toBeNull();
+    askConcentrationSave.mockResolvedValue({
+      encounter: state.encounter(),
+      roll: { total: 7 },
+      kept: false,
+    });
+    await press();
+    expect(askConcentrationSave.mock.calls[1][4]).toBe(askConcentrationSave.mock.calls[0][4]);
+    expect(text()).toContain('Brisa rolou 7 contra CD 10: perdeu a concentração em Raio Lunar.');
   });
 
   it('leaves when the server says the combatant no longer concentrates', async () => {
@@ -197,31 +250,88 @@ describe('ConcentrationLine (#1627)', () => {
     end.mockResolvedValue({});
     const { press, text, button } = setup('outside');
     await press();
+    expect(list).toHaveBeenCalledWith('c');
     expect(end).toHaveBeenCalledWith('c', 'cast-1', expect.any(String));
+    expect(abandon).not.toHaveBeenCalled();
     expect(text()).toContain('Brisa perdeu a concentração em Raio Lunar.');
     expect(button()).toBeNull();
   });
 
-  it('outside a combat, leaves when the cast is not active any more', async () => {
-    end.mockRejectedValue(
-      new ConnectError('gone', Code.FailedPrecondition, undefined, [
-        {
-          desc: CastingBlockedSchema,
-          value: create(CastingBlockedSchema, { reason: CastingBlockedReason.CAST_NOT_ACTIVE }),
-        },
-      ]),
-    );
+  it('outside a combat, stops a spell that is still being cast', async () => {
+    list.mockResolvedValue(cast(OutsideCastStatus.CASTING));
+    abandon.mockResolvedValue({ cast: { status: OutsideCastStatus.FAILED } });
+    const { press, text } = setup('outside');
+    await press();
+    expect(abandon).toHaveBeenCalledWith('c', 'cast-1', expect.any(String));
+    expect(end).not.toHaveBeenCalled();
+    expect(text()).toContain('Brisa perdeu a concentração em Raio Lunar.');
+  });
+
+  it('outside a combat, leaves without a call when the cast is over', async () => {
+    list.mockResolvedValue({ active: [] });
+    const { press, text, resolved } = setup('outside');
+    await press();
+    expect(end).not.toHaveBeenCalled();
+    expect(abandon).not.toHaveBeenCalled();
+    expect(text()).toBe('');
+    expect(resolved()).toBe(1);
+  });
+
+  it('outside a combat, leaves when the cast is not found', async () => {
+    end.mockRejectedValue(new ConnectError('no', Code.NotFound));
     const { press, text } = setup('outside');
     await press();
     expect(text()).toBe('');
   });
 
-  it('outside a combat, says the server did not answer', async () => {
-    end.mockRejectedValue(new ConnectError('down', Code.Unavailable));
+  it('outside a combat, reads again when the cast turns out to be still going', async () => {
+    list.mockResolvedValueOnce(cast(OutsideCastStatus.ACTIVE));
+    list.mockResolvedValue(cast(OutsideCastStatus.CASTING));
+    end.mockRejectedValue(blocked(CastingBlockedReason.CAST_NOT_ACTIVE));
+    abandon.mockResolvedValue({ cast: { status: OutsideCastStatus.FAILED } });
     const { press, text } = setup('outside');
     await press();
-    expect(text()).toContain(
+    expect(abandon).toHaveBeenCalledTimes(1);
+    expect(text()).toContain('Brisa perdeu a concentração em Raio Lunar.');
+  });
+
+  it('outside a combat, ends a spell that was finished before the stop arrived', async () => {
+    list.mockResolvedValueOnce(cast(OutsideCastStatus.CASTING));
+    abandon.mockResolvedValue({ cast: { status: OutsideCastStatus.ACTIVE } });
+    end.mockResolvedValue({});
+    const { press, text } = setup('outside');
+    await press();
+    expect(end).toHaveBeenCalledTimes(1);
+    expect(text()).toContain('Brisa perdeu a concentração em Raio Lunar.');
+  });
+
+  it('outside a combat, reads again only once', async () => {
+    end.mockRejectedValue(blocked(CastingBlockedReason.CAST_NOT_ACTIVE));
+    const { press, button, refused } = setup('outside');
+    await press();
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(end).toHaveBeenCalledTimes(2);
+    expect(refused()).not.toBe('');
+    expect(button()).not.toBeNull();
+  });
+
+  it('outside a combat, says the server did not answer, and retries under the same key', async () => {
+    end.mockRejectedValue(new ConnectError('down', Code.Unavailable));
+    const { press, refused } = setup('outside');
+    await press();
+    expect(refused()).toBe(
       'Não deu para encerrar a magia: o servidor não respondeu. Tente de novo.',
     );
+    await press();
+    expect(end.mock.calls[1][2]).toBe(end.mock.calls[0][2]);
+  });
+
+  it('outside a combat, says it was lost when the lost answer had ended it', async () => {
+    end.mockRejectedValueOnce(new ConnectError('down', Code.Unavailable));
+    const { press, text } = setup('outside');
+    await press();
+    list.mockResolvedValue({ active: [] });
+    await press();
+    expect(text()).toContain('Brisa perdeu a concentração em Raio Lunar.');
   });
 });

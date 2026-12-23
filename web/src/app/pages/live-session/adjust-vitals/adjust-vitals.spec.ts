@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
 import { EncounterStatus, CombatantKind } from '../../../../gen/meurpg/play/v1/combat_pb';
+import { OutsideCastStatus } from '../../../../gen/meurpg/play/v1/casting_pb';
 import { CastingClient } from '../../../core/casting/casting-client';
 import { CombatClient } from '../../../core/combat/combat-client';
 import { CombatState } from '../../../core/combat/combat-state';
@@ -336,7 +337,9 @@ describe('AdjustVitals (RN-02, E5-05)', () => {
 
     it('outside a combat names the spell of the cast, and ends it', async () => {
       adjustVitals.mockResolvedValue(answered(damaged(), 10, 'cast-1'));
-      list.mockResolvedValue({ active: [{ id: 'cast-1', spellNamePt: 'Bênção' }] });
+      list.mockResolvedValue({
+        active: [{ id: 'cast-1', spellNamePt: 'Bênção', status: OutsideCastStatus.ACTIVE }],
+      });
       end.mockResolvedValue({});
       const { el, fixture } = setup(brisaVitals());
       await save(fixture, el);
@@ -351,16 +354,45 @@ describe('AdjustVitals (RN-02, E5-05)', () => {
 
     it('does not close under the line while its request is in the air', async () => {
       adjustVitals.mockResolvedValue(answered(damaged(), 10, 'cast-1'));
-      list.mockResolvedValue({ active: [] });
+      list.mockResolvedValue({ active: [{ id: 'cast-1', status: OutsideCastStatus.ACTIVE }] });
       end.mockReturnValue(new Promise(() => undefined));
       const { el, fixture } = setup(brisaVitals());
       await save(fixture, el);
 
       button(el, 'Perdeu a concentração').click();
-      fixture.detectChanges();
+      await settle(fixture);
       expect(button(el, 'Fechar').getAttribute('aria-disabled')).toBe('true');
       button(el, 'Fechar').click();
       expect(close).not.toHaveBeenCalled();
+    });
+
+    it('says a refusal in an alert outside the status region, there before its text', async () => {
+      adjustVitals.mockResolvedValue(answered(damaged(), 10));
+      askConcentrationSave.mockRejectedValue(new ConnectError('down', Code.Unavailable));
+      const { el, fixture } = setup(brisaVitals(), 'Ana', fighting());
+      await save(fixture, el);
+      const alert = el.querySelector('[role=alert]')!;
+      expect(alert.textContent?.trim()).toBe('');
+      expect(alert.closest('[role=status]')).toBeNull();
+
+      button(el, 'Pedir o teste').click();
+      await settle(fixture);
+      expect(el.querySelector('[role=alert]')).toBe(alert);
+      expect(alert.textContent).toContain('o servidor não respondeu');
+      expect(el.querySelector('[role=status] [role=alert]')).toBeNull();
+    });
+
+    it('asks with what each pool fell, never netting a gain against it', async () => {
+      // 10 hit points down and 10 temporary ones up: the server takes 10, not 0.
+      const vitals = brisaVitals({ hitPointsCurrent: 9, hitPointsTemporary: 10, revision: 3 });
+      adjustVitals.mockResolvedValue(answered(vitals, 10));
+      const state = fighting();
+      askConcentrationSave.mockResolvedValue({ encounter: state.encounter() });
+      const { el, fixture } = setup(brisaVitals({ hitPointsCurrent: 19 }), 'Ana', state);
+      await save(fixture, el);
+      button(el, 'Pedir o teste').click();
+      await settle(fixture);
+      expect(askConcentrationSave.mock.calls[0][3]).toBe(10);
     });
 
     it('closes as before with no DC', async () => {

@@ -11,12 +11,20 @@
     @if (line(); as said) {
       <div class="adj__saved">
         <p class="adj__done"><mat-icon aria-hidden="true">check</mat-icon><span>Ajuste salvo.</span></p>
-        <app-concentration-line [line]="said" (busyChange)="lineBusy.set($event)" (resolved)="focusTitle()" />
+        <app-concentration-line [line]="said" (busyChange)="lineBusy.set($event)" (refused)="refusal.set($event)" (resolved)="focusTitle()" />
       </div>
     }
   </div>
 
   @if (line()) {
+    <div class="adj__refused" role="alert" [class.mr-visually-hidden]="!refusal()">
+      @if (refusal()) {
+        <div class="mr-notice mr-notice--danger">
+          <mat-icon aria-hidden="true">error</mat-icon>
+          <p>{{ refusal() }}</p>
+        </div>
+      }
+    </div>
     <div class="adj__buttons adj__buttons--saved">
       <button matButton="filled" type="button" [disabled]="lineBusy()" disabledInteractive (click)="close()">Fechar</button>
     </div>

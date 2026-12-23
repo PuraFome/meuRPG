@@ -29,11 +29,5 @@
         <p class="conc__res"><mat-icon aria-hidden="true">check</mat-icon><span>Teste pedido a {{ line().name }}.</span></p>
       }
     </div>
-    @if (v.at === 'refused') {
-      <div class="mr-notice mr-notice--danger conc__refused" role="alert">
-        <mat-icon aria-hidden="true">error</mat-icon>
-        <p>{{ v.why }}</p>
-      </div>
-    }
   }
 }

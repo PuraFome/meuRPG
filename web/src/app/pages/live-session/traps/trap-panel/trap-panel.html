@@ -1,4 +1,4 @@
-@if (traps().length > 0 || (withDamages() && board().damages().length > 0)) {
+@if (traps().length > 0 || (withDamages() && (board().damages().length > 0 || holding()))) {
   <section class="tp mr-panel" aria-labelledby="tp-h">
     <div class="tp__head">
       <h2 class="mr-panel__title" id="tp-h">Armadilhas do mapa</h2>
@@ -13,7 +13,7 @@
         [campaignId]="campaignId()"
         [vitals]="vitals()"
         [combat]="combat()"
-        [panelBusy]="busy()"
+        [panelActions]="actions()"
         (settled)="board().settled($event)"
       />
     }

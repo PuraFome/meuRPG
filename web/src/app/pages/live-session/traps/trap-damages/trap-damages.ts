@@ -7,6 +7,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
   viewChild,
@@ -72,8 +73,8 @@ export class TrapDamages {
   readonly vitals = input<readonly VitalsVm[]>([]);
   /** The combat on screen, which reads the answer of an apply made in it. */
   readonly combat = input<CombatState | null>(null);
-  /** The panel is doing something else (fire, disarm): the concentration line leaves. */
-  readonly panelBusy = input(false);
+  /** How many actions the panel has started on its traps (reveal, fire, disarm): the concentration line leaves with the next. */
+  readonly panelActions = input(0);
   /** An apply or a discard went through: the board reads again. */
   readonly settled = output<string>();
 
@@ -88,6 +89,10 @@ export class TrapDamages {
   protected readonly error = signal('');
   protected readonly done = signal('');
   protected readonly line = signal<ConcentrationLineData | null>(null);
+  /** Why the line's button was refused; it goes with the line. */
+  protected readonly refusal = linkedSignal({ source: this.line, computation: () => '' });
+  /** A request is in the air or a line is on the card: the panel that holds it must stay. */
+  readonly holds = computed(() => this.busy() || this.line() !== null);
   private readonly keys = new Map<string, string>();
   private readonly safe = viewChild('safe', { read: ElementRef<HTMLButtonElement> });
 
@@ -129,9 +134,8 @@ export class TrapDamages {
 
   constructor() {
     effect(() => {
-      if (this.panelBusy()) {
-        this.line.set(null);
-      }
+      this.panelActions();
+      this.line.set(null);
     });
   }
 
@@ -191,12 +195,17 @@ export class TrapDamages {
       // A cast id with no DC is a concentration that ended at 0 hit points.
       if (asked && asked.dc > 0 && asked.castId) {
         const campaignId = this.campaignId();
-        this.line.set({
-          name: d.characterName,
-          spell: await castSpellName(this.casting, campaignId, asked.castId),
-          dc: asked.dc,
-          target: { mode: 'outside', campaignId, castId: asked.castId },
-        });
+        const actions = this.panelActions();
+        const spell = await castSpellName(this.casting, campaignId, asked.castId);
+        // An action of the panel while the name was read takes the line with it.
+        if (actions === this.panelActions()) {
+          this.line.set({
+            name: d.characterName,
+            spell,
+            dc: asked.dc,
+            target: { mode: 'outside', campaignId, castId: asked.castId },
+          });
+        }
       }
     });
   }

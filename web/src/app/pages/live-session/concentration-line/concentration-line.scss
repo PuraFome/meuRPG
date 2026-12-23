@@ -17,6 +17,13 @@
   }
 }
 
+// In the stacked notice the words' flex basis would be a height: they take only what they need.
+.conc .mr-notice__said {
+  @media (max-width: 767.98px) {
+    flex: none;
+  }
+}
+
 .conc__text {
   display: flex;
   flex-direction: column;
@@ -43,8 +50,4 @@
     margin-top: 2px;
     font-size: var(--mr-font-18);
   }
-}
-
-.conc__refused {
-  margin-top: var(--mr-space-2);
 }

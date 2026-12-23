@@ -52,7 +52,7 @@ import { aloneFlow, damageCard, expectDashed, expectFits, otherPlayerLogFlow, ro
 import { openCombatPanel, openOrderRow, openTurn } from './combat-layout';
 import { waitForEncounterRevision } from './revision-support';
 import { setConditionsRPC } from './favor-support';
-import { expectScreenPasses, open, sizeOf } from './a11y-support';
+import { expectScreenPasses, expectWordsByButton, open, sizeOf } from './a11y-support';
 import { setExhaustionRPC } from './effects-support';
 
 /** The combat (MR-013, E6-01 to E6-16): the grid page, the start dialog, the
@@ -2549,6 +2549,9 @@ async function scanConcentrationScreens(browser: Browser, colorScheme: 'light' |
     await expect(sheet.getByRole('heading', { name: 'Ajustar Pensantus' })).toBeFocused();
     const ask = sheet.getByRole('button', { name: 'Pedir o teste' });
     expect((await ask.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    if (width < 768) {
+      await expectWordsByButton(sheet.locator('app-concentration-line'));
+    }
     await expectScreenPasses(m, `Ajuste salvo, a linha da concentração ${where}`);
 
     const askRoute = '**/meurpg.play.v1.CombatService/AskConcentrationSave';

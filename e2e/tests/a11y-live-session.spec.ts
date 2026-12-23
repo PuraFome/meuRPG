@@ -103,7 +103,7 @@ import {
 import { npcShotScale, npcTable, shootNpc, type NpcOptions, type NpcTable, type NpcView } from './npc-check-support';
 import { waitForEncounterRevision } from './revision-support';
 import { chooseRow, openTvPanel, rollForTableRPC, tvRoute } from './table-screen-support';
-import { expectScreenPasses, open, sizeOf } from './a11y-support';
+import { expectScreenPasses, expectWordsByButton, open, sizeOf } from './a11y-support';
 
 /**
  * The live session's screens (Etapa 5): the session page for the master and
@@ -2395,6 +2395,9 @@ async function scanOutsideConcentrationScreens(browser: Browser, colorScheme: 'l
     await sheet.getByRole('button', { name: 'Tirar 5 PV' }).click();
     await sheet.getByRole('button', { name: 'Salvar ajuste' }).click();
     await expect(sheet.getByRole('status')).toContainText('Pensantus se concentra em Detectar Magia.');
+    if (width < 768) {
+      await expectWordsByButton(sheet.locator('app-concentration-line'));
+    }
     await expectScreenPasses(m, `Ajuste salvo fora do combate ${where}`);
     await sheet.getByRole('button', { name: 'Perdeu a concentração' }).click();
     await expect(sheet.getByRole('status')).toContainText('Pensantus perdeu a concentração em Detectar Magia.');

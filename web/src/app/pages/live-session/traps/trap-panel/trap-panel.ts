@@ -8,6 +8,7 @@ import {
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
@@ -41,7 +42,7 @@ import { openTrapReveal } from '../trap-reveal-sheet/trap-reveal-sheet';
  * number, who stands in an area and what a trap does is the server's: the panel reads them and calls
  * `RevealTrap`, `FireTrap`, `DisarmTrap`; the map and the board are read again after each. One card is
  * open at a time (the first armed one to begin with); the panel exists while the map has a trap, or
- * while a trap's damage waits.
+ * while a trap's damage waits or a line of one applied is on it.
  */
 @Component({
   selector: 'app-trap-panel',
@@ -73,6 +74,11 @@ export class TrapPanel {
   );
   protected readonly openId = signal<string | null>(null);
   protected readonly busy = signal(false);
+  /** The actions started on the traps: a concentration line under an applied damage leaves with the next one. */
+  protected readonly actions = signal(0);
+  private readonly card = viewChild(TrapDamages);
+  /** The damage card still has something to say: the panel stays, even with no trap and no damage left. */
+  protected readonly holding = computed(() => this.card()?.holds() ?? false);
   protected readonly error = signal('');
   protected readonly announcement = signal('');
   /** A firing that caught nobody, in plain sight: the master must see it, the screen reader's line alone is not enough. */
@@ -137,6 +143,7 @@ export class TrapPanel {
     if (this.busy() || trapVisibility(p).kind === 'all') {
       return;
     }
+    this.actions.update((n) => n + 1);
     const opener = this.document.activeElement as HTMLElement | null;
     openTrapReveal(this.dialog, this.bottomSheet, {
       campaignId: this.campaignId(),
@@ -184,6 +191,7 @@ export class TrapPanel {
     if (this.busy()) {
       return;
     }
+    this.actions.update((n) => n + 1);
     const firing = extend ? this.board().firingOf(p.id) : null;
     const opener = this.document.activeElement as HTMLElement | null;
     // The list follows the board: the dialog can open before the trap's "Quem notaria" arrives (a snapshot taken
@@ -231,6 +239,7 @@ export class TrapPanel {
     if (this.busy()) {
       return;
     }
+    this.actions.update((n) => n + 1);
     this.busy.set(true);
     this.error.set('');
     try {

@@ -28,6 +28,10 @@
   overflow-y: auto;
 }
 
+.adj__refused:not(.mr-visually-hidden) {
+  margin: var(--mr-space-2) 0 var(--mr-space-3);
+}
+
 .adj__saved {
   display: flex;
   flex-direction: column;

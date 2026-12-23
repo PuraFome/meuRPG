@@ -72,9 +72,19 @@
     <p #said class="td__done" tabindex="-1"><mat-icon aria-hidden="true">check</mat-icon>{{ done() }}</p>
   }
   @if (line(); as asked) {
-    <app-concentration-line [line]="asked" (resolved)="focusDone()" />
+    <app-concentration-line [line]="asked" (refused)="refusal.set($event)" (resolved)="focusDone()" />
   }
 </div>
+@if (line()) {
+  <div class="td__refused" role="alert" [class.mr-visually-hidden]="!refusal()">
+    @if (refusal()) {
+      <div class="mr-notice mr-notice--danger">
+        <mat-icon aria-hidden="true">error</mat-icon>
+        <p>{{ refusal() }}</p>
+      </div>
+    }
+  </div>
+}
 @if (error()) {
   <div class="mr-notice mr-notice--danger" role="alert">
     <mat-icon aria-hidden="true">error</mat-icon>

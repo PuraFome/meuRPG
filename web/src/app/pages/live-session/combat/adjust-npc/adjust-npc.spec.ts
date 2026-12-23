@@ -1,4 +1,5 @@
 // The adjust sheet works from the combatant as the combat has it now, not as it was at open.
+import { Code, ConnectError } from '@connectrpc/connect';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { CombatClient } from '../../../../core/combat/combat-client';
@@ -127,7 +128,11 @@ describe('AdjustNpc reads the live hit points', () => {
     });
     const after = { ...before, hitPointsCurrent: 23 };
 
-    async function saved(dc: number, askConcentrationSave = vi.fn()) {
+    async function saved(
+      dc: number,
+      askConcentrationSave = vi.fn(),
+      change: { mode?: string; amount?: number; temporary?: number; after?: typeof after } = {},
+    ) {
       const state = new CombatState();
       state.apply(encounter({ id: 'e1', revision: 1, combatants: [before] }));
       const close = vi.fn();
@@ -138,7 +143,11 @@ describe('AdjustNpc reads the live hit points', () => {
             useValue: fakeCombatClient({
               askConcentrationSave,
               adjustHitPoints: async () => ({
-                encounter: encounter({ id: 'e1', revision: 2, combatants: [after] }),
+                encounter: encounter({
+                  id: 'e1',
+                  revision: 2,
+                  combatants: [change.after ?? after],
+                }),
                 concentrationDc: dc,
               }),
             }),
@@ -154,7 +163,11 @@ describe('AdjustNpc reads the live hit points', () => {
       const fixture = TestBed.createComponent(AdjustNpc);
       fixture.detectChanges();
       const el = fixture.nativeElement as HTMLElement;
-      const cmp = fixture.componentInstance as unknown as { amount: { set(v: number): void } };
+      const cmp = fixture.componentInstance as unknown as {
+        mode: { set(v: string): void };
+        amount: { set(v: number): void };
+        temporary: { set(v: number): void };
+      };
       const settle = async () => {
         await fixture.whenStable();
         fixture.detectChanges();
@@ -165,7 +178,9 @@ describe('AdjustNpc reads the live hit points', () => {
           .click();
         await settle();
       };
-      cmp.amount.set(10);
+      cmp.mode.set(change.mode ?? 'damage');
+      cmp.amount.set(change.amount ?? 10);
+      cmp.temporary.set(change.temporary ?? 0);
       await press('Salvar ajuste');
       return { el, press, close };
     }
@@ -193,6 +208,40 @@ describe('AdjustNpc reads the live hit points', () => {
       );
       await press('Fechar');
       expect(close).toHaveBeenCalledWith(true);
+    });
+
+    it('says a refusal in an alert outside the status region, there before its text', async () => {
+      const ask = vi.fn().mockRejectedValue(new ConnectError('down', Code.Unavailable));
+      const { el, press } = await saved(10, ask);
+      const alert = el.querySelector('[role=alert]')!;
+      expect(alert.textContent?.trim()).toBe('');
+      await press('Rolar o teste');
+      expect(el.querySelector('[role=alert]')).toBe(alert);
+      expect(alert.textContent).toContain('o servidor não respondeu');
+      expect(el.querySelector('[role=status] [role=alert]')).toBeNull();
+    });
+
+    it('asks with what each pool fell, never netting a gain against it', async () => {
+      // 33 to 23 hit points and 10 temporary ones gained: the server takes 10, not 0.
+      const ask = vi.fn(async () => ({ encounter: encounter({ id: 'e1', revision: 2 }) }));
+      const { press } = await saved(10, ask, {
+        mode: 'exact',
+        amount: 23,
+        temporary: 10,
+        after: { ...after, hitPointsTemporary: 10 },
+      });
+      await press('Rolar o teste');
+      expect(ask).toHaveBeenCalledWith('c1', 'e1', 'f', 10, expect.any(String));
+    });
+
+    it('asks with the whole damage typed, past what the hit points had', async () => {
+      const ask = vi.fn(async () => ({ encounter: encounter({ id: 'e1', revision: 2 }) }));
+      const { press } = await saved(20, ask, {
+        amount: 40,
+        after: { ...after, hitPointsCurrent: 0 },
+      });
+      await press('Rolar o teste');
+      expect(ask).toHaveBeenCalledWith('c1', 'e1', 'f', 40, expect.any(String));
     });
 
     it('closes as before with no DC', async () => {

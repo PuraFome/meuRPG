@@ -57,7 +57,7 @@ type SaveState =
  * "Ajustar Brisa" (RN-02, artboard E5-05): the master's correction of a
  * character's hit points, temporary hit points, spell slots, hit dice,
  * resource uses and a beast form's hit points during the session. One component in two containers: a bottom sheet on
- * a phone, a dialog of about 440px from a tablet up (the page picks).
+ * a phone, a dialog of 480px from a tablet up (the page picks).
  *
  * Every number is absolute ("9", not "−5"), and "Salvar ajuste" sends one
  * `AdjustCharacterVitals` with only what changed, under one idempotency key
@@ -135,6 +135,8 @@ export class AdjustVitals {
   });
   /** The concentration line's button is in the air. */
   protected readonly lineBusy = signal(false);
+  /** Why the line's button was refused. */
+  protected readonly refusal = signal('');
   /** A request in the air: Esc and the backdrop do not close the sheet under it. */
   protected readonly lockWhileSaving = effect(() => {
     const saving = this.saveState().status === 'saving' || this.lineBusy();
@@ -264,8 +266,12 @@ export class AdjustVitals {
     if (!state || encounter?.status !== EncounterStatus.ACTIVE || !combatant?.concentrationSpell) {
       return null;
     }
-    const points = (v: VitalsVm) =>
-      v.hitPointsCurrent + v.hitPointsTemporary + (v.wildShape?.hitPointsCurrent ?? 0);
+    // What each pool fell, as the server counts it: a gain in one never takes from another's loss.
+    const fell = (was = 0, is = 0) => Math.max(was - is, 0);
+    const lost =
+      fell(this.v.hitPointsCurrent, vitals.hitPointsCurrent) +
+      fell(this.v.hitPointsTemporary, vitals.hitPointsTemporary) +
+      fell(this.v.wildShape?.hitPointsCurrent, vitals.wildShape?.hitPointsCurrent);
     return {
       name: vitals.name,
       spell: combatant.concentrationSpellNamePt || 'uma magia',
@@ -275,7 +281,7 @@ export class AdjustVitals {
         campaignId,
         encounterId: encounter.id,
         combatantId: combatant.id,
-        damage: askDamage(points(this.v) - points(vitals), dc),
+        damage: askDamage(lost, dc),
         state,
       },
     };

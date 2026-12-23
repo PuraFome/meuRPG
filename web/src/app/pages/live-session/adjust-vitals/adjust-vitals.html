@@ -16,12 +16,20 @@
           <mat-icon aria-hidden="true">check</mat-icon>
           <span>Ajuste salvo: {{ s.vitals.name }} com {{ s.vitals.hitPointsCurrent }} de {{ s.vitals.hitPointsMax }} PV.</span>
         </p>
-        <app-concentration-line [line]="s.line" (busyChange)="lineBusy.set($event)" (resolved)="focusTitle()" />
+        <app-concentration-line [line]="s.line" (busyChange)="lineBusy.set($event)" (refused)="refusal.set($event)" (resolved)="focusTitle()" />
       </div>
     }
   </div>
 
   @if (saved()) {
+    <div class="adjust__refused" role="alert" [class.mr-visually-hidden]="!refusal()">
+      @if (refusal()) {
+        <div class="mr-notice mr-notice--danger">
+          <mat-icon aria-hidden="true">error</mat-icon>
+          <p>{{ refusal() }}</p>
+        </div>
+      }
+    </div>
     <div class="adjust__buttons adjust__buttons--saved">
       <button matButton="filled" type="button" [disabled]="lineBusy()" disabledInteractive (click)="closeSaved()">
         Fechar

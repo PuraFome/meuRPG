@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { create } from '@bufbuild/protobuf';
 
+import { OutsideCastStatus } from '../../../../../gen/meurpg/play/v1/casting_pb';
 import { PendingDamageStatus } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { TrapDamageSchema } from '../../../../../gen/meurpg/play/v1/traps_pb';
 import { CastingClient } from '../../../../core/casting/casting-client';
@@ -58,7 +59,11 @@ describe('TrapDamages', () => {
         { provide: CombatClient, useValue: {} },
         {
           provide: CastingClient,
-          useValue: { list: async () => ({ active: [{ id: 'cast-1', spellNamePt: 'Bênção' }] }) },
+          useValue: {
+            list: async () => ({
+              active: [{ id: 'cast-1', spellNamePt: 'Bênção', status: OutsideCastStatus.ACTIVE }],
+            }),
+          },
         },
       ],
     });
@@ -156,10 +161,29 @@ describe('TrapDamages', () => {
     expect(region.textContent).toContain('Dano de 7 aplicado a Toren.');
     expect(region.textContent).toContain('Toren se concentra em Bênção.');
     expect(region.textContent).toContain('A mesa rola o teste.');
-    fixture.componentRef.setInput('panelBusy', true);
+    fixture.componentRef.setInput('panelActions', 1);
     await fixture.whenStable();
     fixture.detectChanges();
     expect(region.textContent).not.toContain('se concentra');
+  });
+
+  it('says a refusal of the line in an alert outside the status region (#1627)', async () => {
+    const { fixture, el, button } = setup(damage(), {
+      concentrationDc: 10,
+      concentrationCastId: 'cast-1',
+    });
+    button('Aplicar 7 de dano').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const alert = el.querySelector('[role=alert]')!;
+    expect(alert.textContent?.trim()).toBe('');
+    // The casting client of this setup only lists: ending fails.
+    button('Perdeu a concentração').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('[role=alert]')).toBe(alert);
+    expect(alert.textContent?.trim()).not.toBe('');
+    expect(el.querySelector('[role=status] [role=alert]')).toBeNull();
   });
 
   it('shows no line with no DC, as when the damage took the last hit points', async () => {

@@ -89,6 +89,8 @@ export class AdjustNpc {
   protected readonly busy = signal(false);
   /** The concentration line's button is in the air. */
   protected readonly lineBusy = signal(false);
+  /** Why the line's button was refused. */
+  protected readonly refusal = signal('');
   /** Set once saved with a concentration to say: the sheet stays in its saved state. */
   protected readonly line = signal<ConcentrationLineData | null>(null);
   protected readonly error = signal('');
@@ -167,7 +169,12 @@ export class AdjustNpc {
         key,
       );
       this.data.state.apply(answer.encounter);
-      const line = this.concentrationLine(before, answer.encounter, answer.concentrationDc);
+      const line = this.concentrationLine(
+        before,
+        answer.encounter,
+        answer.concentrationDc,
+        adjust.change,
+      );
       if (!line) {
         this.sheet.close(true);
         return;
@@ -185,12 +192,19 @@ export class AdjustNpc {
     before: Combatant,
     encounter: Encounter,
     dc: number,
+    change: HpAdjust['change'],
   ): ConcentrationLineData | null {
     const now = encounter.combatants.find((x) => x.id === before.id);
     if (dc <= 0 || !now?.concentrationSpell) {
       return null;
     }
-    const points = (x: Combatant) => (x.hitPointsCurrent ?? 0) + (x.hitPointsTemporary ?? 0);
+    // As the server counts the master's hand: a damage is its amount; anything else, what each pool fell.
+    const fell = (was = 0, is = 0) => Math.max(was - is, 0);
+    const lost =
+      change?.kind === 'damage'
+        ? change.value
+        : fell(before.hitPointsCurrent, now.hitPointsCurrent) +
+          fell(before.hitPointsTemporary, now.hitPointsTemporary);
     return {
       name: now.label,
       spell: now.concentrationSpellNamePt || 'uma magia',
@@ -200,7 +214,7 @@ export class AdjustNpc {
         campaignId: this.data.campaignId,
         encounterId: this.data.encounterId,
         combatantId: now.id,
-        damage: askDamage(points(before) - points(now), dc),
+        damage: askDamage(lost, dc),
         state: this.data.state,
       },
     };
