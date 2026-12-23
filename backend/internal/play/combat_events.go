@@ -314,11 +314,9 @@ type actionEvent struct {
 	// whose hit points changed), Target who it was done to.
 	Actor  string `json:"combatant_id,omitempty"`
 	Target string `json:"target_id,omitempty"`
-	// Joined says Actor came into the running fight (#1625): the line of the log. LateJoin and LateRoll are what the undo
-	// of an addition and of an initiative made there need.
-	Joined   bool            `json:"joined,omitempty"`
-	LateJoin *latejoin.Entry `json:"late_join,omitempty"`
-	LateRoll *latejoin.Roll  `json:"late_roll,omitempty"`
+	// Joined says Actor came into the running fight (#1625): the line of the log. Kept is what is kept of that fight.
+	Joined bool `json:"joined,omitempty"`
+	latejoin.Kept
 	// NowHidden is the new state of the combatant a combatant_hidden_set event
 	// is about.
 	NowHidden bool `json:"hidden,omitempty"`

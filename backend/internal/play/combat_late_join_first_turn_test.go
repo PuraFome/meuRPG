@@ -118,7 +118,7 @@ func TestLateJoinFirstTurnWhenTheRollStartsSomebodyElsesTurn(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
 		holder, starts string
-		face           int
+		face           int32
 		want           playv1.FirstTurn
 	}{
 		"its place is still to come": {"Toren", "Pensantus", 1, firstThisTurn},

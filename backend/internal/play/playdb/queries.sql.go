@@ -8067,7 +8067,8 @@ func (q *Queries) ListLastingEffects(ctx context.Context, encounterID string) ([
 
 const listLateRolls = `-- name: ListLateRolls :many
 SELECT e.payload FROM session_events e
-WHERE e.encounter_id = $1 AND e.kind = 'initiative_submitted' AND e.payload->'late_roll' IS NOT NULL
+WHERE e.encounter_id = $1 AND e.kind = 'initiative_submitted'
+  AND (e.payload->'late_roll' IS NOT NULL OR e.payload->'came' IS NOT NULL)
   AND NOT EXISTS (
     SELECT 1 FROM session_events u
     WHERE u.encounter_id = $1 AND u.kind = 'action_undone' AND u.payload->>'undone_id' = e.id::TEXT)
@@ -8076,6 +8077,7 @@ LIMIT 100
 `
 
 // The initiatives rolled in a running combat that no undo took back, newest first (session_events_encounter_id_seq_idx).
+// One that started a turn keeps only "came".
 func (q *Queries) ListLateRolls(ctx context.Context, encounterID *string) ([][]byte, error) {
 	rows, err := q.db.Query(ctx, listLateRolls, encounterID)
 	if err != nil {

@@ -133,15 +133,15 @@ func (s *Service) beforeLateRoll(ctx context.Context, c *combatTx, cs []playdb.C
 	return late, nil
 }
 
-// lateInitiative ends an initiative rolled in a running fight: it gives the turn when nobody had it, and otherwise
-// keeps in the event what the undo needs. late is nil at the setup.
+// lateInitiative ends an initiative rolled in a running fight: it gives the turn when nobody had it, and keeps in the
+// event who came and, when no turn started, what the undo needs. late is nil at the setup.
 func lateInitiative(ctx context.Context, c *combatTx, late *latejoin.Roll, ev map[string]any, started *bool) (map[string]any, error) {
 	if late == nil {
 		return ev, nil
 	}
 	var err error
-	if *started, err = startWaitingTurn(ctx, c); err != nil || *started {
-		return ev, err
+	if *started, err = startWaitingTurn(ctx, c); err != nil {
+		return nil, err
 	}
 	cs, err := listCombatants(ctx, c)
 	if err != nil {
@@ -149,11 +149,11 @@ func lateInitiative(ctx context.Context, c *combatTx, late *latejoin.Roll, ev ma
 	}
 	for _, row := range late.Rows {
 		mine, turn, o := placeInTurns(cs, row.ID)
-		if row.Initiative == nil && o.Initiative != nil {
+		if row.Initiative == nil && o.Initiative != nil && (!*started || o.TurnState == turnIdle) {
 			late.Came = append(late.Came, latejoin.Came{ID: row.ID, Ahead: turn >= 0 && mine > turn})
 		}
 	}
-	ev["round"], ev["late_roll"] = c.enc.Round, late
+	late.Store(ev, c.enc.Round, *started)
 	return ev, nil
 }
 
@@ -175,8 +175,10 @@ func placeInTurns(cs []playdb.Combatant, id string) (mine, turn int, who playdb.
 }
 
 // firstTurnMarks reads, for a running fight, what its rolls left about the first turns.
-func firstTurnMarks(ctx context.Context, q *playdb.Queries, enc playdb.Encounter) (map[string]latejoin.Mark, error) {
-	if enc.Status != statusActive {
+func firstTurnMarks(ctx context.Context, q *playdb.Queries, enc playdb.Encounter, cs []playdb.Combatant) (map[string]latejoin.Mark, error) {
+	if enc.Status != statusActive || !slices.ContainsFunc(cs, func(o playdb.Combatant) bool {
+		return o.Kind == kindPlayer && latejoin.CameLate(o.CreatedAt, enc.StartedAt)
+	}) {
 		return nil, nil
 	}
 	rows, err := q.ListLateRolls(ctx, &enc.ID)

@@ -681,8 +681,10 @@ LIMIT $2;
 
 -- name: ListLateRolls :many
 -- The initiatives rolled in a running combat that no undo took back, newest first (session_events_encounter_id_seq_idx).
+-- One that started a turn keeps only "came".
 SELECT e.payload FROM session_events e
-WHERE e.encounter_id = sqlc.arg(encounter_id) AND e.kind = 'initiative_submitted' AND e.payload->'late_roll' IS NOT NULL
+WHERE e.encounter_id = sqlc.arg(encounter_id) AND e.kind = 'initiative_submitted'
+  AND (e.payload->'late_roll' IS NOT NULL OR e.payload->'came' IS NOT NULL)
   AND NOT EXISTS (
     SELECT 1 FROM session_events u
     WHERE u.encounter_id = sqlc.arg(encounter_id) AND u.kind = 'action_undone' AND u.payload->>'undone_id' = e.id::TEXT)

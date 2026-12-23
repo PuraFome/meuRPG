@@ -5,14 +5,14 @@ import (
 	"fmt"
 )
 
-// Came is a combatant that got its initiative from a roll in a running fight that started no turn. Ahead says its
-// place was still to come in the round of the roll.
+// Came is a combatant that got its initiative from a roll in a running fight. Ahead says its place was still to come
+// in the round of the roll.
 type Came struct {
 	ID    string `json:"id"`
 	Ahead bool   `json:"ahead,omitempty"`
 }
 
-// Mark is Came with the round of the roll.
+// Mark is Came with the round of the roll. Whether the first turn has begun is judged from the places in the order.
 type Mark struct {
 	Came
 	Round int32
@@ -23,13 +23,16 @@ func Marks(events [][]byte) (map[string]Mark, error) {
 	out := map[string]Mark{}
 	for _, payload := range events {
 		var ev struct {
-			Round    int32 `json:"round"`
-			LateRoll Roll  `json:"late_roll"`
+			Round int32 `json:"round"`
+			Kept
 		}
 		if err := json.Unmarshal(payload, &ev); err != nil {
 			return nil, fmt.Errorf("read an initiative rolled in the fight: %w", err)
 		}
-		for _, c := range ev.LateRoll.Came {
+		if ev.LateRoll != nil {
+			ev.Came = ev.LateRoll.Came
+		}
+		for _, c := range ev.Came {
 			if _, newer := out[c.ID]; !newer {
 				out[c.ID] = Mark{Came: c, Round: ev.Round}
 			}

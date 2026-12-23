@@ -562,6 +562,7 @@ Numa batalha com vários NPCs iguais, cada um rola a própria iniciativa; o grup
   O jogador dele a rola, no app ou digitando o d20, com tudo o que mexe nessa rolagem na preparação, ou o mestre rola.
   Até lá ele espera em último, não recebe turno, e o combate segue.
   Depois de rolar, ele age a partir do seu lugar: nesta rodada se o lugar vem depois do turno atual, senão na próxima; com o mesmo total do grupo que está na vez, ele entra no grupo a partir da próxima rodada.
+  Até o primeiro turno começar, o jogador e o mestre leem se o personagem age nesta rodada ou na próxima.
   Uma pergunta sobre esse d20 (Sortudo, dado de Inspiração de Bardo) espera até ser respondida, em qualquer rodada.
   Quando um dado de Inspiração de Bardo acaba, a pergunta dele termina e o jogador rola de novo.
   Quando ninguém que possa agir está com o turno, a rolagem começa um, e isso não se desfaz.

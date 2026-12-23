@@ -2,7 +2,34 @@
 // it, and of the initiative rolled there. It is plain values, stored in the event's payload.
 package latejoin
 
-import "slices"
+import (
+	"slices"
+	"time"
+)
+
+// Kept is what an event keeps of a fight that was already running.
+type Kept struct {
+	LateJoin *Entry `json:"late_join,omitempty"`
+	LateRoll *Roll  `json:"late_roll,omitempty"`
+	// Came is Roll.Came of a roll that started a turn: that one is not undone, so it keeps no LateRoll.
+	Came []Came `json:"came,omitempty"`
+}
+
+// Store puts into the event of an initiative what is kept of it, with the round now running.
+func (r *Roll) Store(ev map[string]any, round int32, started bool) {
+	ev["round"] = round
+	switch {
+	case !started:
+		ev["late_roll"] = r
+	case len(r.Came) > 0:
+		ev["came"] = r.Came
+	}
+}
+
+// CameLate says a combatant was created after the fight started: the setup's are older.
+func CameLate(created time.Time, started *time.Time) bool {
+	return started != nil && created.After(*started)
+}
 
 // Entry is what the undo of an entry needs: who came in, the order as it was and the familiar's sights the entry ended.
 type Entry struct {

@@ -258,7 +258,7 @@ func loadEncounter(ctx context.Context, q *playdb.Queries, enc playdb.Encounter,
 	if err != nil {
 		return nil, fmt.Errorf("list the readied actions: %w", err)
 	}
-	marks, err := firstTurnMarks(ctx, q, enc)
+	marks, err := firstTurnMarks(ctx, q, enc, cs)
 	if err != nil {
 		return nil, err
 	}

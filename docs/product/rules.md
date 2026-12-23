@@ -562,6 +562,7 @@ In a battle with several identical NPCs, each rolls its own initiative; the grou
   Its player rolls it, in the app or typing the d20, with everything that touches that roll at the setup, or the master does.
   Until then it waits last, is given no turn, and the fight goes on.
   Once rolled it acts from its place: this round if that comes after the turn that is running, otherwise the next; with the same total as the group on turn, it joins that group from the next round.
+  Until its first turn begins, the player and the master read whether the character acts in this round or in the next.
   A question about that d20 (Lucky, a Bardic Inspiration die) waits until it is answered, in any round.
   When a Bardic Inspiration die runs out, its question ends and the player rolls again.
   When nobody who can act holds the turn, the roll starts one, and that is not undone.

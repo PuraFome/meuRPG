@@ -51,8 +51,20 @@
     "character_id": "x",
     "used": {
       "x": 1
-    }
+    },
+    "came": [
+      {
+        "id": "x",
+        "ahead": true
+      }
+    ]
   },
+  "came": [
+    {
+      "id": "x",
+      "ahead": true
+    }
+  ],
   "hidden": true,
   "pending_id": "x",
   "drain_of": "x",
