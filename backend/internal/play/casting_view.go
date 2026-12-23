@@ -556,12 +556,3 @@ func (s *Service) castTargetsFor(ctx context.Context, m authz.Membership, sessio
 	}
 	return out, behind, nil
 }
-
-var castEndToProto = map[string]playv1.OutsideCastEnd{
-	endInstant:       playv1.OutsideCastEnd_OUTSIDE_CAST_END_INSTANT,
-	endDismissed:     playv1.OutsideCastEnd_OUTSIDE_CAST_END_DISMISSED,
-	endConcentration: playv1.OutsideCastEnd_OUTSIDE_CAST_END_CONCENTRATION,
-	endRest:          playv1.OutsideCastEnd_OUTSIDE_CAST_END_REST,
-	endInterrupted:   playv1.OutsideCastEnd_OUTSIDE_CAST_END_INTERRUPTED,
-	endCasterGone:    playv1.OutsideCastEnd_OUTSIDE_CAST_END_CASTER_GONE,
-}

@@ -408,7 +408,7 @@ func (s *Service) checkMayMove(ctx context.Context, tx pgx.Tx, q *playdb.Queries
 	if !has {
 		return link.Character{}, puzzleBlocked(playv1.PuzzleBlockedReason_PUZZLE_BLOCKED_REASON_NO_CHARACTER, "you have no living character to play with")
 	}
-	if _, ok := d.kind.(puzzlekinds.Sequence); ok {
+	if d.kind.ID() == playv1.PuzzleKind_PUZZLE_KIND_SEQUENCE {
 		if err := sequenceGate(d, run, now); err != nil {
 			return link.Character{}, err
 		}

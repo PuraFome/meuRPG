@@ -259,7 +259,7 @@ func puzzleInvalid(reason playv1.PuzzleInvalidReason, field, msg string) error {
 
 // puzzleRefused is what a kind refused as puzzleInvalid; any other error, and none, as it is.
 func puzzleRefused(err error) error {
-	if r, ok := errors.AsType[*puzzlekinds.Refusal](err); ok {
+	if r, ok := errors.AsType[*puzzlekinds.RefusalError](err); ok {
 		return puzzleInvalid(r.Reason, r.Field, r.Msg)
 	}
 	return err

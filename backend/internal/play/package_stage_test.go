@@ -167,7 +167,7 @@ func TestPackageStage_Parts(t *testing.T) {
 func TestPackageStage_OnWrong(t *testing.T) {
 	t.Parallel()
 	p := &packagePart{}
-	judging, plain := puzzlekinds.Riddle{}, puzzlekinds.Lights{}
+	judging, plain := puzzlekinds.ByStored("riddle"), puzzlekinds.ByStored("lights")
 	trapOf := func(mapID, pointID string) *playv1.PuzzleTrapTarget {
 		return &playv1.PuzzleTrapTarget{MapId: mapID, PointId: pointID}
 	}

@@ -85,17 +85,17 @@ type Input struct {
 	Start    *playv1.PuzzleState
 }
 
-// Refusal is what the master or a player wrote wrong: the reason and the request field, never its value.
+// RefusalError is what the master or a player wrote wrong: the reason and the request field, never its value.
 // The service answers it as PuzzleService's invalid_argument.
-type Refusal struct {
+type RefusalError struct {
 	Reason     playv1.PuzzleInvalidReason
 	Field, Msg string
 }
 
-func (r *Refusal) Error() string { return r.Msg }
+func (r *RefusalError) Error() string { return r.Msg }
 
 func invalid(reason playv1.PuzzleInvalidReason, field, msg string) error {
-	return &Refusal{Reason: reason, Field: field, Msg: msg}
+	return &RefusalError{Reason: reason, Field: field, Msg: msg}
 }
 
 func clamp(n, lo, hi int) int32 { return conv.Int32(min(max(n, lo), hi)) }
@@ -127,23 +127,23 @@ type Built struct {
 func Of(cfg *playv1.PuzzleConfig) Kind {
 	switch cfg.GetKind().(type) {
 	case *playv1.PuzzleConfig_Lights:
-		return Lights{}
+		return lights{}
 	case *playv1.PuzzleConfig_Lock:
-		return Lock{}
+		return lock{}
 	case *playv1.PuzzleConfig_Pillars:
-		return Pillars{}
+		return pillars{}
 	case *playv1.PuzzleConfig_Riddle:
-		return Riddle{}
+		return riddle{}
 	case *playv1.PuzzleConfig_Sequence:
-		return Sequence{}
+		return sequence{}
 	case *playv1.PuzzleConfig_Cipher:
-		return Cipher{}
+		return cipher{}
 	}
 	return nil
 }
 
 // allKinds is every kind, for finding one by its stored name.
-var allKinds = []Kind{Lights{}, Lock{}, Pillars{}, Riddle{}, Sequence{}, Cipher{}}
+var allKinds = []Kind{lights{}, lock{}, pillars{}, riddle{}, sequence{}, cipher{}}
 
 // ByStored finds a kind by its stored name.
 func ByStored(stored string) Kind {
@@ -209,11 +209,11 @@ func ints(in []int32) []int {
 
 // --- "Apagar as luzes" ---
 
-type Lights struct{}
+type lights struct{}
 
-func (Lights) ID() playv1.PuzzleKind { return playv1.PuzzleKind_PUZZLE_KIND_LIGHTS }
-func (Lights) Stored() string        { return "lights" }
-func (Lights) Generates() bool       { return true }
+func (lights) ID() playv1.PuzzleKind { return playv1.PuzzleKind_PUZZLE_KIND_LIGHTS }
+func (lights) Stored() string        { return "lights" }
+func (lights) Generates() bool       { return true }
 
 func lightsSize(cfg *playv1.PuzzleConfig) int { return int(cfg.GetLights().GetSize()) }
 
@@ -233,7 +233,7 @@ func lightsBits(n int, state *playv1.PuzzleState) (uint64, error) {
 	return bitsOf, nil
 }
 
-func (k Lights) Build(in Input, seed int64) (Built, error) {
+func (k lights) Build(in Input, seed int64) (Built, error) {
 	if in.Config.GetLights() == nil {
 		return Built{}, wrongKind("config")
 	}
@@ -250,7 +250,7 @@ func (k Lights) Build(in Input, seed int64) (Built, error) {
 	}, nil
 }
 
-func (Lights) Generate(d Def, seed int64) (*playv1.PuzzleState, error) {
+func (lights) Generate(d Def, seed int64) (*playv1.PuzzleState, error) {
 	n := lightsSize(d.Config)
 	start, err := puzzle.LightsStart(n, seedOf(seed))
 	if err != nil {
@@ -259,9 +259,9 @@ func (Lights) Generate(d Def, seed int64) (*playv1.PuzzleState, error) {
 	return lightsState(n, start), nil
 }
 
-func (Lights) Judges() bool { return false }
+func (lights) Judges() bool { return false }
 
-func (Lights) Move(d Def, state *playv1.PuzzleState, mv *playv1.PuzzleMove) (Outcome, error) {
+func (lights) Move(d Def, state *playv1.PuzzleState, mv *playv1.PuzzleMove) (Outcome, error) {
 	if mv.GetLights() == nil {
 		return Outcome{}, wrongKind("move")
 	}
@@ -283,12 +283,12 @@ func (Lights) Move(d Def, state *playv1.PuzzleState, mv *playv1.PuzzleMove) (Out
 	return Outcome{State: lightsState(n, next), Changed: cells}, nil
 }
 
-func (Lights) Solved(d Def, state *playv1.PuzzleState) (bool, error) {
+func (lights) Solved(d Def, state *playv1.PuzzleState) (bool, error) {
 	cur, err := lightsBits(lightsSize(d.Config), state)
 	return puzzle.LightsSolved(cur), err
 }
 
-func (Lights) Minimum(d Def, state *playv1.PuzzleState) (*playv1.PuzzleMinimum, error) {
+func (lights) Minimum(d Def, state *playv1.PuzzleState) (*playv1.PuzzleMinimum, error) {
 	n := lightsSize(d.Config)
 	cur, err := lightsBits(n, state)
 	if err != nil {
@@ -314,22 +314,22 @@ func (Lights) Minimum(d Def, state *playv1.PuzzleState) (*playv1.PuzzleMinimum, 
 	return out, nil
 }
 
-func (Lights) PlayerConfig(cfg *playv1.PuzzleConfig) *playv1.PuzzleConfig { return cfg }
-func (Lights) Symbols(*playv1.PuzzleConfig) []*playv1.PuzzleSymbol        { return nil }
+func (lights) PlayerConfig(cfg *playv1.PuzzleConfig) *playv1.PuzzleConfig { return cfg }
+func (lights) Symbols(*playv1.PuzzleConfig) []*playv1.PuzzleSymbol        { return nil }
 
 // --- the combination lock ---
 
-type Lock struct{}
+type lock struct{}
 
-func (Lock) ID() playv1.PuzzleKind { return playv1.PuzzleKind_PUZZLE_KIND_LOCK }
-func (Lock) Stored() string        { return "lock" }
-func (Lock) Generates() bool       { return false }
+func (lock) ID() playv1.PuzzleKind { return playv1.PuzzleKind_PUZZLE_KIND_LOCK }
+func (lock) Stored() string        { return "lock" }
+func (lock) Generates() bool       { return false }
 
 func lockState(wheels []int) *playv1.PuzzleState {
 	return &playv1.PuzzleState{Kind: &playv1.PuzzleState_Lock{Lock: &playv1.LockState{Wheels: int32s(wheels)}}}
 }
 
-func (Lock) Build(in Input, _ int64) (Built, error) {
+func (lock) Build(in Input, _ int64) (Built, error) {
 	cfg := in.Config.GetLock()
 	if cfg == nil {
 		return Built{}, wrongKind("config")
@@ -358,13 +358,13 @@ func (Lock) Build(in Input, _ int64) (Built, error) {
 	}, nil
 }
 
-func (Lock) Generate(Def, int64) (*playv1.PuzzleState, error) {
+func (lock) Generate(Def, int64) (*playv1.PuzzleState, error) {
 	return nil, errors.New("play: a lock has no generated start")
 }
 
-func (Lock) Judges() bool { return false }
+func (lock) Judges() bool { return false }
 
-func (Lock) Move(d Def, state *playv1.PuzzleState, mv *playv1.PuzzleMove) (Outcome, error) {
+func (lock) Move(d Def, state *playv1.PuzzleState, mv *playv1.PuzzleMove) (Outcome, error) {
 	if mv.GetLock() == nil {
 		return Outcome{}, wrongKind("move")
 	}
@@ -378,14 +378,14 @@ func (Lock) Move(d Def, state *playv1.PuzzleState, mv *playv1.PuzzleMove) (Outco
 	return Outcome{State: lockState(next), Changed: []int32{mv.GetLock().GetWheel()}}, nil
 }
 
-func (Lock) Solved(d Def, state *playv1.PuzzleState) (bool, error) {
+func (lock) Solved(d Def, state *playv1.PuzzleState) (bool, error) {
 	if state.GetLock() == nil || d.Solution.GetLock() == nil {
 		return false, wrongKind("state")
 	}
 	return puzzle.LockSolved(ints(state.GetLock().GetWheels()), ints(d.Solution.GetLock().GetWheels())), nil
 }
 
-func (Lock) Minimum(d Def, state *playv1.PuzzleState) (*playv1.PuzzleMinimum, error) {
+func (lock) Minimum(d Def, state *playv1.PuzzleState) (*playv1.PuzzleMinimum, error) {
 	if state.GetLock() == nil || d.Solution.GetLock() == nil {
 		return nil, wrongKind("state")
 	}
@@ -397,18 +397,18 @@ func (Lock) Minimum(d Def, state *playv1.PuzzleState) (*playv1.PuzzleMinimum, er
 	return out, nil
 }
 
-func (Lock) PlayerConfig(cfg *playv1.PuzzleConfig) *playv1.PuzzleConfig { return cfg }
-func (Lock) Symbols(cfg *playv1.PuzzleConfig) []*playv1.PuzzleSymbol {
+func (lock) PlayerConfig(cfg *playv1.PuzzleConfig) *playv1.PuzzleConfig { return cfg }
+func (lock) Symbols(cfg *playv1.PuzzleConfig) []*playv1.PuzzleSymbol {
 	return apiwords.PuzzleSymbols(apiwords.LockAlphabet(cfg).Symbols())
 }
 
 // --- the turning symbols ---
 
-type Pillars struct{}
+type pillars struct{}
 
-func (Pillars) ID() playv1.PuzzleKind { return playv1.PuzzleKind_PUZZLE_KIND_PILLARS }
-func (Pillars) Stored() string        { return "pillars" }
-func (Pillars) Generates() bool       { return true }
+func (pillars) ID() playv1.PuzzleKind { return playv1.PuzzleKind_PUZZLE_KIND_PILLARS }
+func (pillars) Stored() string        { return "pillars" }
+func (pillars) Generates() bool       { return true }
 
 // pillarsRules is the rules package's view of a config.
 func pillarsRules(cfg *playv1.PuzzleConfig) puzzle.Pillars {
@@ -424,7 +424,7 @@ func pillarsState(state []int) *playv1.PuzzleState {
 	return &playv1.PuzzleState{Kind: &playv1.PuzzleState_Pillars{Pillars: &playv1.PillarsState{Pillars: int32s(state)}}}
 }
 
-func (Pillars) Build(in Input, seed int64) (Built, error) {
+func (pillars) Build(in Input, seed int64) (Built, error) {
 	cfg := in.Config.GetPillars()
 	if cfg == nil {
 		return Built{}, wrongKind("config")
@@ -463,7 +463,7 @@ func (Pillars) Build(in Input, seed int64) (Built, error) {
 	}, nil
 }
 
-func (Pillars) Generate(d Def, seed int64) (*playv1.PuzzleState, error) {
+func (pillars) Generate(d Def, seed int64) (*playv1.PuzzleState, error) {
 	start, err := pillarsRules(d.Config).Start(ints(d.Solution.GetPillars().GetPillars()), seedOf(seed))
 	if err != nil {
 		return nil, RulesError(err, "config.pillars")
@@ -471,9 +471,9 @@ func (Pillars) Generate(d Def, seed int64) (*playv1.PuzzleState, error) {
 	return pillarsState(start), nil
 }
 
-func (Pillars) Judges() bool { return false }
+func (pillars) Judges() bool { return false }
 
-func (Pillars) Move(d Def, state *playv1.PuzzleState, mv *playv1.PuzzleMove) (Outcome, error) {
+func (pillars) Move(d Def, state *playv1.PuzzleState, mv *playv1.PuzzleMove) (Outcome, error) {
 	if mv.GetPillars() == nil {
 		return Outcome{}, wrongKind("move")
 	}
@@ -487,14 +487,14 @@ func (Pillars) Move(d Def, state *playv1.PuzzleState, mv *playv1.PuzzleMove) (Ou
 	return Outcome{State: pillarsState(next), Changed: int32s(changed)}, nil
 }
 
-func (Pillars) Solved(d Def, state *playv1.PuzzleState) (bool, error) {
+func (pillars) Solved(d Def, state *playv1.PuzzleState) (bool, error) {
 	if state.GetPillars() == nil || d.Solution.GetPillars() == nil {
 		return false, wrongKind("state")
 	}
 	return puzzle.PillarsSolved(ints(state.GetPillars().GetPillars()), ints(d.Solution.GetPillars().GetPillars())), nil
 }
 
-func (Pillars) Minimum(d Def, state *playv1.PuzzleState) (*playv1.PuzzleMinimum, error) {
+func (pillars) Minimum(d Def, state *playv1.PuzzleState) (*playv1.PuzzleMinimum, error) {
 	if state.GetPillars() == nil || d.Solution.GetPillars() == nil {
 		return nil, wrongKind("state")
 	}
@@ -516,20 +516,20 @@ func (Pillars) Minimum(d Def, state *playv1.PuzzleState) (*playv1.PuzzleMinimum,
 // PlayerConfig keeps the links: the players read how the pillars turn together
 // ("Girar um pilar gira também o da esquerda e o da direita", artboard E10-06), as
 // they read the mural; the challenge is the moves, not guessing the rules.
-func (Pillars) PlayerConfig(cfg *playv1.PuzzleConfig) *playv1.PuzzleConfig { return cfg }
+func (pillars) PlayerConfig(cfg *playv1.PuzzleConfig) *playv1.PuzzleConfig { return cfg }
 
-func (Pillars) Symbols(cfg *playv1.PuzzleConfig) []*playv1.PuzzleSymbol {
+func (pillars) Symbols(cfg *playv1.PuzzleConfig) []*playv1.PuzzleSymbol {
 	return apiwords.PuzzleSymbols(puzzle.Glyphs(int(cfg.GetPillars().GetSymbols())))
 }
 
 // --- the riddle ---
 
-type Riddle struct{}
+type riddle struct{}
 
-func (Riddle) ID() playv1.PuzzleKind { return playv1.PuzzleKind_PUZZLE_KIND_RIDDLE }
-func (Riddle) Stored() string        { return "riddle" }
-func (Riddle) Generates() bool       { return false }
-func (Riddle) Judges() bool          { return true }
+func (riddle) ID() playv1.PuzzleKind { return playv1.PuzzleKind_PUZZLE_KIND_RIDDLE }
+func (riddle) Stored() string        { return "riddle" }
+func (riddle) Generates() bool       { return false }
+func (riddle) Judges() bool          { return true }
 
 // maxRiddleText is the longest riddle, in characters.
 const maxRiddleText = 500
@@ -538,7 +538,7 @@ func riddleState() *playv1.PuzzleState {
 	return &playv1.PuzzleState{Kind: &playv1.PuzzleState_Riddle{Riddle: &playv1.RiddleState{}}}
 }
 
-func (Riddle) Build(in Input, _ int64) (Built, error) {
+func (riddle) Build(in Input, _ int64) (Built, error) {
 	cfg := in.Config.GetRiddle()
 	if cfg == nil {
 		return Built{}, wrongKind("config")
@@ -565,7 +565,7 @@ func (Riddle) Build(in Input, _ int64) (Built, error) {
 	}, nil
 }
 
-func (Riddle) Generate(Def, int64) (*playv1.PuzzleState, error) {
+func (riddle) Generate(Def, int64) (*playv1.PuzzleState, error) {
 	return nil, errors.New("play: a riddle has no generated start")
 }
 
@@ -578,7 +578,7 @@ func typedText(raw, field string) error {
 	return nil
 }
 
-func (Riddle) Move(d Def, state *playv1.PuzzleState, mv *playv1.PuzzleMove) (Outcome, error) {
+func (riddle) Move(d Def, state *playv1.PuzzleState, mv *playv1.PuzzleMove) (Outcome, error) {
 	if mv.GetRiddle() == nil {
 		return Outcome{}, wrongKind("move")
 	}
@@ -594,29 +594,29 @@ func (Riddle) Move(d Def, state *playv1.PuzzleState, mv *playv1.PuzzleMove) (Out
 
 // Solved is always false: the riddle's state is empty, and a right answer says so in
 // the move's outcome.
-func (Riddle) Solved(_ Def, _ *playv1.PuzzleState) (bool, error) { return false, nil }
+func (riddle) Solved(_ Def, _ *playv1.PuzzleState) (bool, error) { return false, nil }
 
-func (Riddle) Minimum(_ Def, _ *playv1.PuzzleState) (*playv1.PuzzleMinimum, error) {
+func (riddle) Minimum(_ Def, _ *playv1.PuzzleState) (*playv1.PuzzleMinimum, error) {
 	return &playv1.PuzzleMinimum{Solvable: true, Moves: 1}, nil
 }
 
-func (Riddle) PlayerConfig(cfg *playv1.PuzzleConfig) *playv1.PuzzleConfig { return cfg }
-func (Riddle) Symbols(*playv1.PuzzleConfig) []*playv1.PuzzleSymbol        { return nil }
+func (riddle) PlayerConfig(cfg *playv1.PuzzleConfig) *playv1.PuzzleConfig { return cfg }
+func (riddle) Symbols(*playv1.PuzzleConfig) []*playv1.PuzzleSymbol        { return nil }
 
 // --- the sequence ---
 
-type Sequence struct{}
+type sequence struct{}
 
-func (Sequence) ID() playv1.PuzzleKind { return playv1.PuzzleKind_PUZZLE_KIND_SEQUENCE }
-func (Sequence) Stored() string        { return "sequence" }
-func (Sequence) Generates() bool       { return false }
-func (Sequence) Judges() bool          { return true }
+func (sequence) ID() playv1.PuzzleKind { return playv1.PuzzleKind_PUZZLE_KIND_SEQUENCE }
+func (sequence) Stored() string        { return "sequence" }
+func (sequence) Generates() bool       { return false }
+func (sequence) Judges() bool          { return true }
 
 func sequenceState(progress int) *playv1.PuzzleState {
 	return &playv1.PuzzleState{Kind: &playv1.PuzzleState_Sequence{Sequence: &playv1.SequenceState{Progress: clamp(progress, 0, puzzle.MaxSteps)}}}
 }
 
-func (Sequence) Build(in Input, _ int64) (Built, error) {
+func (sequence) Build(in Input, _ int64) (Built, error) {
 	cfg := in.Config.GetSequence()
 	if cfg == nil {
 		return Built{}, wrongKind("config")
@@ -643,11 +643,11 @@ func (Sequence) Build(in Input, _ int64) (Built, error) {
 	}, nil
 }
 
-func (Sequence) Generate(Def, int64) (*playv1.PuzzleState, error) {
+func (sequence) Generate(Def, int64) (*playv1.PuzzleState, error) {
 	return nil, errors.New("play: a sequence has no generated start")
 }
 
-func (Sequence) Move(d Def, state *playv1.PuzzleState, mv *playv1.PuzzleMove) (Outcome, error) {
+func (sequence) Move(d Def, state *playv1.PuzzleState, mv *playv1.PuzzleMove) (Outcome, error) {
 	if mv.GetSequence() == nil {
 		return Outcome{}, wrongKind("move")
 	}
@@ -666,14 +666,14 @@ func (Sequence) Move(d Def, state *playv1.PuzzleState, mv *playv1.PuzzleMove) (O
 	return Outcome{State: sequenceState(next), Wrong: wrong, Step: clamp(step, 0, puzzle.MaxSteps)}, nil
 }
 
-func (Sequence) Solved(d Def, state *playv1.PuzzleState) (bool, error) {
+func (sequence) Solved(d Def, state *playv1.PuzzleState) (bool, error) {
 	if state.GetSequence() == nil || d.Solution.GetSequence() == nil {
 		return false, wrongKind("state")
 	}
 	return int(state.GetSequence().GetProgress()) >= len(d.Solution.GetSequence().GetSteps()), nil
 }
 
-func (Sequence) Minimum(d Def, state *playv1.PuzzleState) (*playv1.PuzzleMinimum, error) {
+func (sequence) Minimum(d Def, state *playv1.PuzzleState) (*playv1.PuzzleMinimum, error) {
 	if state.GetSequence() == nil || d.Solution.GetSequence() == nil {
 		return nil, wrongKind("state")
 	}
@@ -686,19 +686,19 @@ func (Sequence) Minimum(d Def, state *playv1.PuzzleState) (*playv1.PuzzleMinimum
 	return out, nil
 }
 
-func (Sequence) PlayerConfig(cfg *playv1.PuzzleConfig) *playv1.PuzzleConfig { return cfg }
-func (Sequence) Symbols(cfg *playv1.PuzzleConfig) []*playv1.PuzzleSymbol {
+func (sequence) PlayerConfig(cfg *playv1.PuzzleConfig) *playv1.PuzzleConfig { return cfg }
+func (sequence) Symbols(cfg *playv1.PuzzleConfig) []*playv1.PuzzleSymbol {
 	return apiwords.PuzzleSymbols(puzzle.Bells(int(cfg.GetSequence().GetBells())))
 }
 
 // --- the cipher ---
 
-type Cipher struct{}
+type cipher struct{}
 
-func (Cipher) ID() playv1.PuzzleKind { return playv1.PuzzleKind_PUZZLE_KIND_CIPHER }
-func (Cipher) Stored() string        { return "cipher" }
-func (Cipher) Generates() bool       { return false }
-func (Cipher) Judges() bool          { return true }
+func (cipher) ID() playv1.PuzzleKind { return playv1.PuzzleKind_PUZZLE_KIND_CIPHER }
+func (cipher) Stored() string        { return "cipher" }
+func (cipher) Generates() bool       { return false }
+func (cipher) Judges() bool          { return true }
 
 func cipherState() *playv1.PuzzleState {
 	return &playv1.PuzzleState{Kind: &playv1.PuzzleState_Cipher{Cipher: &playv1.CipherState{}}}
@@ -709,7 +709,7 @@ func CipherKey(sol *playv1.CipherSolution) puzzle.CipherKey {
 	return puzzle.CipherKey{Shift: int(sol.GetShift()), Keyword: sol.GetKeyword()}
 }
 
-func (Cipher) Build(in Input, _ int64) (Built, error) {
+func (cipher) Build(in Input, _ int64) (Built, error) {
 	cfg := in.Config.GetCipher()
 	if cfg == nil {
 		return Built{}, wrongKind("config")
@@ -736,11 +736,11 @@ func (Cipher) Build(in Input, _ int64) (Built, error) {
 	}, nil
 }
 
-func (Cipher) Generate(Def, int64) (*playv1.PuzzleState, error) {
+func (cipher) Generate(Def, int64) (*playv1.PuzzleState, error) {
 	return nil, errors.New("play: a cipher has no generated start")
 }
 
-func (Cipher) Move(d Def, state *playv1.PuzzleState, mv *playv1.PuzzleMove) (Outcome, error) {
+func (cipher) Move(d Def, state *playv1.PuzzleState, mv *playv1.PuzzleMove) (Outcome, error) {
 	if mv.GetCipher() == nil {
 		return Outcome{}, wrongKind("move")
 	}
@@ -755,15 +755,15 @@ func (Cipher) Move(d Def, state *playv1.PuzzleState, mv *playv1.PuzzleMove) (Out
 }
 
 // Solved is always false: see Riddle.Solved.
-func (Cipher) Solved(_ Def, _ *playv1.PuzzleState) (bool, error) { return false, nil }
+func (cipher) Solved(_ Def, _ *playv1.PuzzleState) (bool, error) { return false, nil }
 
-func (Cipher) Minimum(_ Def, _ *playv1.PuzzleState) (*playv1.PuzzleMinimum, error) {
+func (cipher) Minimum(_ Def, _ *playv1.PuzzleState) (*playv1.PuzzleMinimum, error) {
 	return &playv1.PuzzleMinimum{Solvable: true, Moves: 1}, nil
 }
 
 // PlayerConfig is the ciphered message and nothing else: which clue holds the key stays
 // with the master (a player reads PuzzleRun.has_key_clue, and key_clue_id once found).
-func (Cipher) PlayerConfig(cfg *playv1.PuzzleConfig) *playv1.PuzzleConfig {
+func (cipher) PlayerConfig(cfg *playv1.PuzzleConfig) *playv1.PuzzleConfig {
 	return &playv1.PuzzleConfig{Kind: &playv1.PuzzleConfig_Cipher{Cipher: &playv1.CipherConfig{Ciphertext: cfg.GetCipher().GetCiphertext()}}}
 }
-func (Cipher) Symbols(*playv1.PuzzleConfig) []*playv1.PuzzleSymbol { return nil }
+func (cipher) Symbols(*playv1.PuzzleConfig) []*playv1.PuzzleSymbol { return nil }

@@ -701,18 +701,3 @@ func (s *Service) cancelPassesOfSession(ctx context.Context, tx pgx.Tx, m authz.
 	}
 	return told, nil
 }
-
-// passStatusProto maps the stored status.
-func passStatusProto(status string) playv1.FavorPassStatus {
-	switch status {
-	case passPending:
-		return playv1.FavorPassStatus_FAVOR_PASS_STATUS_PENDING
-	case passAccepted:
-		return playv1.FavorPassStatus_FAVOR_PASS_STATUS_ACCEPTED
-	case passRefused:
-		return playv1.FavorPassStatus_FAVOR_PASS_STATUS_REFUSED
-	case passCanceled:
-		return playv1.FavorPassStatus_FAVOR_PASS_STATUS_CANCELED
-	}
-	return playv1.FavorPassStatus_FAVOR_PASS_STATUS_UNSPECIFIED
-}

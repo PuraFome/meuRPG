@@ -38,18 +38,18 @@ func TestALockTurnsToItsSolution(t *testing.T) {
 		t.Fatalf("Build() error = %v", err)
 	}
 	def, state := Def{Config: built.Config, Solution: built.Solution}, built.Start
-	least, err := Lock{}.Minimum(def, state)
+	least, err := lock{}.Minimum(def, state)
 	if err != nil || least.GetMoves() != 3 {
 		t.Fatalf("Minimum() = %v, %v, want 3 moves", least, err)
 	}
 	for _, mv := range least.GetPath() {
-		out, err := Lock{}.Move(def, state, mv)
+		out, err := lock{}.Move(def, state, mv)
 		if err != nil || out.Wrong {
 			t.Fatalf("Move() = %+v, %v", out, err)
 		}
 		state = out.State
 	}
-	if done, err := (Lock{}).Solved(def, state); err != nil || !done {
+	if done, err := (lock{}).Solved(def, state); err != nil || !done {
 		t.Errorf("Solved() = %v, %v after the fewest moves", done, err)
 	}
 }

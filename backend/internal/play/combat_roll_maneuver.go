@@ -11,7 +11,6 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
-	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
@@ -21,9 +20,6 @@ import (
 // with the roll, as the dice an effect adds are (Bênção), and one use of its resource is spent when the roll is
 // written. The dice an effect adds and this one are listed in that order, which is the order of the physical
 // faces the player types in extra_die_faces.
-
-// maneuverFits says the maneuver goes on a roll of the kind (play/shaping).
-var maneuverFits = shaping.ManeuverFits
 
 // maneuverForRoll finds the maneuver the player named and checks it goes on this roll.
 func maneuverForRoll(sheet link.Sheet, key, applies, skillKey, ability string) (link.Maneuver, error) {
