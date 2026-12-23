@@ -1,4 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
@@ -56,6 +67,23 @@ import { SourceRows } from '../roll-mode/source-rows';
       margin: 0;
     }
 
+    /* The master's two ways, side by side over "Voltar" (card 938-06 5). */
+    .ways {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+
+      button {
+        --mat-button-outlined-container-height: 48px;
+        height: auto;
+        min-height: 48px;
+      }
+
+      .ways__back {
+        grid-column: 1 / -1;
+      }
+    }
+
     /* "Voltar" the same height as the confirm button beside it. */
     button[rayBack] {
       --mat-button-outlined-container-height: 48px;
@@ -86,6 +114,11 @@ export class ReadiedRollStep {
   readonly busy = input(false);
   /** The wait line, drawn over "Voltar" and the confirm button. */
   readonly clock = input('');
+  /**
+   * The player the master rolls for, in his queue row (board 938-05): the two ways side by side over a wide "Voltar", his words for
+   * the typed field, outlined buttons only and no box repeating the number. Empty on the player's own window.
+   */
+  readonly master = input('');
 
   /** "Rolar no app". */
   readonly app = output<void>();
@@ -135,6 +168,35 @@ export class ReadiedRollStep {
   });
 
   protected readonly typing = signal(false);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  /** "Digitar por Tor": the fields open with the focus on the first. */
+  protected typeForMaster(): void {
+    this.typing.set(true);
+    afterNextRender(() => this.host.nativeElement.querySelector('input')?.focus(), {
+      injector: this.injector,
+    });
+  }
+
+  /** What stands under the field: the player's own words, or the master's about the player's die. */
+  protected readonly hint = computed(() => {
+    const roll = this.roll();
+    const who = this.master();
+    if (roll.kind === 'rays') {
+      return '';
+    }
+    if (!who) {
+      return roll.hint;
+    }
+    if (roll.kind === 'pool') {
+      return `Digite a soma dos dados de ${who}, de ${roll.min} a ${roll.max}.`;
+    }
+    if (roll.faces === 1) {
+      return `Digite o número que saiu no d20 de ${who} (1 a 20).`;
+    }
+    return `Digite os dois números dos d20 de ${who}, na ordem em que saíram (1 a 20 cada). Conta o ${roll.combine === 'lower' ? 'menor' : 'maior'}.`;
+  });
   protected readonly d20Fields = D20_PAIR_FIELDS;
   private readonly typedExtras = computed(() =>
     typedExtrasOf(this.extra().fields(), this.extra().faces()),

@@ -59,6 +59,7 @@
         matButton="filled"
         type="submit"
         class="confirm"
+        [class.confirm--quiet]="outlined() && !reason()"
         [class.confirm--off]="reason()"
         [disabled]="!!reason() || busy()"
         disabledInteractive

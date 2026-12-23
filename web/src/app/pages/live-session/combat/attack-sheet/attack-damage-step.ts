@@ -42,6 +42,8 @@ export class AttackDamageStep {
   readonly canApp = input.required<boolean>();
   readonly canType = input.required<boolean>();
   readonly preferApp = input.required<boolean>();
+  /** The master's row (#938): outlined buttons only, and no box repeating the typed number. */
+  readonly outlined = input(false);
 
   /** The two-way bindings of the pickers write the state's own signals. */
   protected get typing() {

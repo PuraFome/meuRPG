@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
@@ -33,7 +33,13 @@ export class ReadiedReleaseView {
   readonly canApp = input(false);
   readonly canType = input(false);
   readonly preferApp = input(false);
+  /** The player the master answered for; empty for the player's own window. It also makes the pickers the master's (outlined). */
+  readonly master = input('');
   protected readonly typing = signal(false);
+  protected readonly usedText = computed(
+    () =>
+      `A reação foi usada; ela volta no começo da ${this.master() ? `vez de ${this.master()}` : 'sua vez'}.`,
+  );
 
   protected async rollTyped(sum: number): Promise<void> {
     if (await this.result().castDamage.rollTyped(sum)) {

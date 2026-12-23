@@ -14,7 +14,7 @@
     </p>
     <app-cast-result [rows]="r.castRows()" [sentence]="r.castSentence()" [pool]="r.castPool()" />
     @if (r.castMissed) {
-      <p class="mr-hint">A reação foi usada; ela volta no começo da sua vez.</p>
+      <p class="mr-hint">{{ usedText() }}</p>
     }
   }
   @if (r.fromDamages) {
@@ -55,7 +55,10 @@
         [fixedText]="n.fixedText"
         [busy]="r.state.busy()"
         [appLabel]="n.count > 1 ? 'Rolar o dano no app' : 'Rolar ' + n.name + ' no app'"
-        [sticky]="true"
+        [sticky]="!master()"
+        [outlined]="!!master()"
+        [typeOutlined]="!!master()"
+        [hideTotal]="!!master()"
         [(typing)]="typing"
         (app)="r.castDamage.rollAll()"
         (typed)="rollTyped($event)"
@@ -74,7 +77,7 @@
       [damageLine]="r.damage.line()"
     />
     @if (r.outcome() && !r.outcome()!.hit) {
-      <p class="mr-hint">A reação foi usada; ela volta no começo da sua vez.</p>
+      <p class="mr-hint">{{ usedText() }}</p>
     }
     @if (r.asksDamage()) {
       <app-attack-damage-step
@@ -84,6 +87,7 @@
         [canApp]="canApp()"
         [canType]="canType()"
         [preferApp]="preferApp()"
+        [outlined]="!!master()"
       />
     }
   }

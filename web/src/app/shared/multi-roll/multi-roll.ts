@@ -75,6 +75,8 @@ export class MultiRoll {
   /** Fields that fill the row side by side (a phone stacks them) and the buttons side by side, for fields with a hint. */
   readonly wide = input(false);
   readonly busy = input(false);
+  /** No filled button of its own (the master's cards: "Próximo turno" owns it). */
+  readonly outlined = input(false);
   /** A step that can be left (the window's roll step, #938): "Voltar", under the two buttons and before the confirm button. Empty: no way back drawn. */
   readonly backLabel = input('');
   /** The id of a line the roll buttons are described by (the master's warning), or `''`. */

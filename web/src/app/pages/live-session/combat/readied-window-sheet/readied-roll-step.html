@@ -6,7 +6,19 @@
   @if (canApp() && !typing()) {
     <p class="title">{{ title() }}</p>
   }
-  @if (rl.kind === 'attack') {
+  @if (master() && !typing()) {
+    <div class="ways">
+      <button matButton="outlined" type="button" [disabled]="busy()" (click)="app.emit()">
+        <mat-icon aria-hidden="true">casino</mat-icon>Rolar no app
+      </button>
+      <button matButton="outlined" type="button" [disabled]="busy()" (click)="typeForMaster()">
+        Digitar por {{ master() }}
+      </button>
+      <button matButton="outlined" type="button" class="ways__back" [disabled]="busy()" (click)="back.emit()">
+        <mat-icon aria-hidden="true">arrow_back</mat-icon>Voltar
+      </button>
+    </div>
+  } @else if (rl.kind === 'attack') {
     <app-source-rows [sources]="rl.sources" [label]="modeLabel()" />
     @if (modeNote()) {
       <p class="mr-hint" role="status">{{ modeNote() }}</p>
@@ -16,21 +28,23 @@
     }
     @if (rl.faces === 1) {
       <app-roll-picker
-      [actionsNote]="clockLine"
+      [actionsNote]="master() ? null : clockLine"
         [compact]="true"
         [canApp]="canApp()"
         [canType]="canType()"
         [preferApp]="preferApp()"
         [label]="rl.label"
-        [hint]="rl.hint"
+        [hint]="hint()"
         [totalNote]="rl.totalNote"
         [modifier]="rl.bonus"
         [typedFormula]="hasExtras() ? typedFormula : null"
         [confirmTotal]="hasExtras()"
         [waiting]="extrasPending()"
         [busy]="busy()"
-        [sticky]="true"
+        [sticky]="!master()"
         [typeOutlined]="true"
+        [outlined]="!!master()"
+        [hideTotal]="!!master()"
         backLabel="Voltar"
         [(typing)]="typing"
         (app)="app.emit()"
@@ -39,7 +53,7 @@
       />
     } @else {
       <app-multi-roll
-      [actionsNote]="clockLine"
+      [actionsNote]="master() ? null : clockLine"
         [title]="rl.label"
         [fields]="d20Fields"
         [canApp]="canApp()"
@@ -48,9 +62,10 @@
         [combine]="rl.combine"
         [modifier]="pairModifier()"
         [waiting]="extrasPending()"
-        [totalNote]="rl.totalNote"
-        appLabel="Rolar 2d20 no app"
-        [hint]="rl.hint"
+        [totalNote]="master() ? '' : rl.totalNote"
+        [outlined]="!!master()"
+        [appLabel]="master() ? 'Rolar no app' : 'Rolar 2d20 no app'"
+        [hint]="hint()"
         [busy]="busy()"
         backLabel="Voltar"
         [(typing)]="typing"
@@ -63,7 +78,7 @@
     <app-source-rows [sources]="rl.sources" />
     @if (canApp() && !typing()) {
       <app-roll-picker
-      [actionsNote]="clockLine"
+      [actionsNote]="master() ? null : clockLine"
         [compact]="true"
         [canType]="canType()"
         [preferApp]="preferApp()"
@@ -76,7 +91,7 @@
       />
     } @else {
       <app-ray-roll
-      [actionsNote]="clockLine"
+      [actionsNote]="master() ? null : clockLine"
         [rays]="rayRows()"
         [total]="rl.total"
         [modifier]="rl.bonus"
@@ -85,6 +100,7 @@
         [confirmLabel]="'Confirmar os ' + rl.total + ' raios'"
         [busy]="busy()"
         [asked]="refused()"
+        [outlined]="!!master()"
         (confirmed)="rays.emit($event)"
       >
         <button rayBack matButton="outlined" type="button" [disabled]="busy()" (click)="back.emit()">
@@ -99,20 +115,22 @@
     }
   } @else {
     <app-roll-picker
-      [actionsNote]="clockLine"
+      [actionsNote]="master() ? null : clockLine"
       [compact]="true"
       [canApp]="canApp()"
       [canType]="canType()"
       [preferApp]="preferApp()"
       [label]="rl.label"
-      [hint]="rl.hint"
+      [hint]="hint()"
       [totalNote]="rl.totalNote"
       [min]="rl.min"
       [max]="rl.max"
       [modifier]="0"
       [busy]="busy()"
-      [sticky]="true"
+      [sticky]="!master()"
       [typeOutlined]="true"
+      [outlined]="!!master()"
+      [hideTotal]="!!master()"
       backLabel="Voltar"
       [(typing)]="typing"
       (app)="app.emit()"

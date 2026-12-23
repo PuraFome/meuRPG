@@ -188,3 +188,10 @@
   border: 1px dashed var(--mr-control-line);
   cursor: default;
 }
+
+// The master's row has no filled button.
+.confirm--quiet {
+  --mat-button-filled-container-color: var(--mr-surface);
+  --mat-button-filled-label-text-color: var(--mr-accent-text);
+  border: 1px solid var(--mr-control-line);
+}

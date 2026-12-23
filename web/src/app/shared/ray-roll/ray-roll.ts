@@ -72,6 +72,8 @@ export class RayRoll {
   /** Why the faces cannot be sent yet for a reason outside this piece; it takes the place of the missing d20's sentence. */
   readonly blocked = input('');
   readonly busy = input(false);
+  /** No filled button of its own (the master's row, #938). */
+  readonly outlined = input(false);
   /** The first field takes the focus as the rows open. */
   readonly focusFirst = input(false);
   /** The server refused the cast for the number of d20 of a ray: the numbers to ask now, and what to say. */
