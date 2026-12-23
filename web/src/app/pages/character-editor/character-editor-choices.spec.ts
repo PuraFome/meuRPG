@@ -267,7 +267,7 @@ async function settle(fixture: ComponentFixture<CharacterEditor>) {
   fixture.detectChanges();
 }
 
-async function render() {
+async function render(reserved = false) {
   // The editor's pause before asking the server is crossed by advancing this clock, not by sleeping.
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   const watcher = fakeContentWatcher();
@@ -277,7 +277,13 @@ async function render() {
     providers: [
       provideRouter([]),
       { provide: CharacterEditorSource, useClass: FakeSource },
-      { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: 'camp-1' })) } },
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          paramMap: of(convertToParamMap({ id: 'camp-1' })),
+          snapshot: { data: { reserved } },
+        },
+      },
     ],
   });
   const fake = TestBed.inject(CharacterEditorSource) as unknown as FakeSource;
@@ -667,6 +673,20 @@ describe('CharacterEditor, the ability score increase (#1704)', () => {
       expect(el.querySelector('.editor__open-increase')?.textContent?.trim()).toBe(
         'O incremento do nível 4 ficou sem escolha: dá para criar assim e completar depois.',
       );
+    } finally {
+      viewerIsMaster = false;
+    }
+  });
+
+  it('asks as the maker of a reserved character, so the master gets the block and the note', async () => {
+    viewerIsMaster = true;
+    try {
+      const { draft, el, fake } = await render(true);
+      await draft('race:human', 'class:fighter', 4);
+
+      expect(fake.previews.at(-1)?.forPlayer).toBe(true);
+      expect(el.querySelector('app-ability-increases .block')).not.toBeNull();
+      expect(el.querySelector('.editor__open-increase')?.textContent).toContain('ficou sem escolha');
     } finally {
       viewerIsMaster = false;
     }

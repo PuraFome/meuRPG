@@ -4239,6 +4239,9 @@ message PreviewChoicesRequest {
   // kind of choice goes in the sheet's feature_choice_keys, not here. A pick that cannot be
   // laid is left out: its choice comes back as it was.
   repeated ChoicePick picks = 5;
+  // As CreateCharacterRequest.for_player: the master previews the sheet of a
+  // reserved character, which the master's rules allow. Ignored with a character_id.
+  bool for_player = 6;
 }
 
 // PreviewChoicesResponse is the choices the sheet asks.
@@ -4305,8 +4308,7 @@ enum ChoiceRefusalReason {
   CHOICE_REFUSAL_REASON_UNSPECIFIED = 0;
   // CreateCharacter or UpdateCharacter of a player's character with a choice still
   // open. The master's NPCs and the master's edits of a locked sheet are not refused.
-  // Also CompleteCharacterChoices, for a text a pick needs and lacks, or an Ability
-  // Score Improvement picked before the race's bonuses.
+  // Also CompleteCharacterChoices, for a text a pick needs and lacks.
   CHOICE_REFUSAL_REASON_CHOICES_MISSING = 1;
   // An option whose prerequisite is not met (a level, a cantrip, a Pact Boon).
   CHOICE_REFUSAL_REASON_PREREQUISITE_UNMET = 2;
@@ -4316,6 +4318,9 @@ enum ChoiceRefusalReason {
   CHOICE_REFUSAL_REASON_CHOICE_ALREADY_MADE = 4;
   // CompleteCharacterChoices on a choice the sheet does not have open.
   CHOICE_REFUSAL_REASON_CHOICE_NOT_OPEN = 5;
+  // An Ability Score Improvement saved before the bonuses the race lets the player
+  // place are chosen.
+  CHOICE_REFUSAL_REASON_RACE_FIRST = 6;
 }
 
 // ChoiceIssue is one pick the rules refuse.

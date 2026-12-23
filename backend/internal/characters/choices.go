@@ -63,7 +63,7 @@ func (s *Service) PreviewChoices(
 		if !ok {
 			return nil, invalidArgument(fieldErr("kind", "is required"))
 		}
-		if err := checkCreatorKind(m, kind); err != nil {
+		if err := checkCreatorKindFor(m, kind, req.Msg.GetForPlayer()); err != nil {
 			return nil, err
 		}
 		if sheet, err = checkNewSheetOf(content, m, pickKeysOnly, kind, req.Msg.GetSheet(), false); err != nil {
@@ -269,6 +269,7 @@ var choiceRefusalMessages = map[charactersv1.ChoiceRefusalReason]string{
 	charactersv1.ChoiceRefusalReason_CHOICE_REFUSAL_REASON_CHOICE_NOT_OFFERED:  "a pick is not one the sheet offers",
 	charactersv1.ChoiceRefusalReason_CHOICE_REFUSAL_REASON_CHOICE_ALREADY_MADE: "a choice already made does not change",
 	charactersv1.ChoiceRefusalReason_CHOICE_REFUSAL_REASON_CHOICE_NOT_OPEN:     "the sheet has no such choice open",
+	charactersv1.ChoiceRefusalReason_CHOICE_REFUSAL_REASON_RACE_FIRST:          "the race's bonuses are chosen before an ability score increase",
 }
 
 // errChoices is the failed_precondition of a pick the rules refuse, with the
@@ -292,7 +293,7 @@ var choiceProblemReasons = map[string]charactersv1.ChoiceRefusalReason{
 	rules.ChoiceProblemNotOffered:   charactersv1.ChoiceRefusalReason_CHOICE_REFUSAL_REASON_CHOICE_NOT_OFFERED,
 	rules.ChoiceProblemMissing:      charactersv1.ChoiceRefusalReason_CHOICE_REFUSAL_REASON_CHOICES_MISSING,
 	rules.ChoiceProblemNotOpen:      charactersv1.ChoiceRefusalReason_CHOICE_REFUSAL_REASON_CHOICE_NOT_OPEN,
-	rules.ChoiceProblemRaceFirst:    charactersv1.ChoiceRefusalReason_CHOICE_REFUSAL_REASON_CHOICES_MISSING,
+	rules.ChoiceProblemRaceFirst:    charactersv1.ChoiceRefusalReason_CHOICE_REFUSAL_REASON_RACE_FIRST,
 }
 
 // refuseChoices is what CreateCharacter and UpdateCharacter ask of the choices of a

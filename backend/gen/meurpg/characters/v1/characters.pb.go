@@ -2336,8 +2336,7 @@ const (
 	ChoiceRefusalReason_CHOICE_REFUSAL_REASON_UNSPECIFIED ChoiceRefusalReason = 0
 	// CreateCharacter or UpdateCharacter of a player's character with a choice still
 	// open. The master's NPCs and the master's edits of a locked sheet are not refused.
-	// Also CompleteCharacterChoices, for a text a pick needs and lacks, or an Ability
-	// Score Improvement picked before the race's bonuses.
+	// Also CompleteCharacterChoices, for a text a pick needs and lacks.
 	ChoiceRefusalReason_CHOICE_REFUSAL_REASON_CHOICES_MISSING ChoiceRefusalReason = 1
 	// An option whose prerequisite is not met (a level, a cantrip, a Pact Boon).
 	ChoiceRefusalReason_CHOICE_REFUSAL_REASON_PREREQUISITE_UNMET ChoiceRefusalReason = 2
@@ -2347,6 +2346,9 @@ const (
 	ChoiceRefusalReason_CHOICE_REFUSAL_REASON_CHOICE_ALREADY_MADE ChoiceRefusalReason = 4
 	// CompleteCharacterChoices on a choice the sheet does not have open.
 	ChoiceRefusalReason_CHOICE_REFUSAL_REASON_CHOICE_NOT_OPEN ChoiceRefusalReason = 5
+	// An Ability Score Improvement saved before the bonuses the race lets the player
+	// place are chosen.
+	ChoiceRefusalReason_CHOICE_REFUSAL_REASON_RACE_FIRST ChoiceRefusalReason = 6
 )
 
 // Enum value maps for ChoiceRefusalReason.
@@ -2358,6 +2360,7 @@ var (
 		3: "CHOICE_REFUSAL_REASON_CHOICE_NOT_OFFERED",
 		4: "CHOICE_REFUSAL_REASON_CHOICE_ALREADY_MADE",
 		5: "CHOICE_REFUSAL_REASON_CHOICE_NOT_OPEN",
+		6: "CHOICE_REFUSAL_REASON_RACE_FIRST",
 	}
 	ChoiceRefusalReason_value = map[string]int32{
 		"CHOICE_REFUSAL_REASON_UNSPECIFIED":         0,
@@ -2366,6 +2369,7 @@ var (
 		"CHOICE_REFUSAL_REASON_CHOICE_NOT_OFFERED":  3,
 		"CHOICE_REFUSAL_REASON_CHOICE_ALREADY_MADE": 4,
 		"CHOICE_REFUSAL_REASON_CHOICE_NOT_OPEN":     5,
+		"CHOICE_REFUSAL_REASON_RACE_FIRST":          6,
 	}
 )
 
@@ -14821,7 +14825,10 @@ type PreviewChoicesRequest struct {
 	// answer only (nothing is stored), as CompleteCharacterChoices lays them. A pick of another
 	// kind of choice goes in the sheet's feature_choice_keys, not here. A pick that cannot be
 	// laid is left out: its choice comes back as it was.
-	Picks         []*ChoicePick `protobuf:"bytes,5,rep,name=picks,proto3" json:"picks,omitempty"`
+	Picks []*ChoicePick `protobuf:"bytes,5,rep,name=picks,proto3" json:"picks,omitempty"`
+	// As CreateCharacterRequest.for_player: the master previews the sheet of a
+	// reserved character, which the master's rules allow. Ignored with a character_id.
+	ForPlayer     bool `protobuf:"varint,6,opt,name=for_player,json=forPlayer,proto3" json:"for_player,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -14889,6 +14896,13 @@ func (x *PreviewChoicesRequest) GetPicks() []*ChoicePick {
 		return x.Picks
 	}
 	return nil
+}
+
+func (x *PreviewChoicesRequest) GetForPlayer() bool {
+	if x != nil {
+		return x.ForPlayer
+	}
+	return false
 }
 
 // PreviewChoicesResponse is the choices the sheet asks.
@@ -16578,14 +16592,16 @@ const file_meurpg_characters_v1_characters_proto_rawDesc = "" +
 	"\x11ChoicePatronSpell\x12\x1b\n" +
 	"\tspell_key\x18\x01 \x01(\tR\bspellKey\x12\x1f\n" +
 	"\vclass_level\x18\x02 \x01(\x05R\n" +
-	"classLevel\"\x88\x02\n" +
+	"classLevel\"\xa7\x02\n" +
 	"\x15PreviewChoicesRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12!\n" +
 	"\fcharacter_id\x18\x02 \x01(\tR\vcharacterId\x127\n" +
 	"\x04kind\x18\x03 \x01(\x0e2#.meurpg.characters.v1.CharacterKindR\x04kind\x12:\n" +
 	"\x05sheet\x18\x04 \x01(\v2$.meurpg.characters.v1.CharacterSheetR\x05sheet\x126\n" +
-	"\x05picks\x18\x05 \x03(\v2 .meurpg.characters.v1.ChoicePickR\x05picks\"\x86\x03\n" +
+	"\x05picks\x18\x05 \x03(\v2 .meurpg.characters.v1.ChoicePickR\x05picks\x12\x1d\n" +
+	"\n" +
+	"for_player\x18\x06 \x01(\bR\tforPlayer\"\x86\x03\n" +
 	"\x16PreviewChoicesResponse\x129\n" +
 	"\x06groups\x18\x01 \x03(\v2!.meurpg.characters.v1.ChoiceGroupR\x06groups\x12\x12\n" +
 	"\x04done\x18\x02 \x01(\x05R\x04done\x12\x14\n" +
@@ -16896,14 +16912,15 @@ const file_meurpg_characters_v1_characters_proto_rawDesc = "" +
 	"\x1eCHOICE_PREREQUISITE_KIND_LEVEL\x10\x01\x12\"\n" +
 	"\x1eCHOICE_PREREQUISITE_KIND_SPELL\x10\x02\x12$\n" +
 	" CHOICE_PREREQUISITE_KIND_FEATURE\x10\x03\x12\"\n" +
-	"\x1eCHOICE_PREREQUISITE_KIND_TAKEN\x10\x04*\x9d\x02\n" +
+	"\x1eCHOICE_PREREQUISITE_KIND_TAKEN\x10\x04*\xc3\x02\n" +
 	"\x13ChoiceRefusalReason\x12%\n" +
 	"!CHOICE_REFUSAL_REASON_UNSPECIFIED\x10\x00\x12)\n" +
 	"%CHOICE_REFUSAL_REASON_CHOICES_MISSING\x10\x01\x12,\n" +
 	"(CHOICE_REFUSAL_REASON_PREREQUISITE_UNMET\x10\x02\x12,\n" +
 	"(CHOICE_REFUSAL_REASON_CHOICE_NOT_OFFERED\x10\x03\x12-\n" +
 	")CHOICE_REFUSAL_REASON_CHOICE_ALREADY_MADE\x10\x04\x12)\n" +
-	"%CHOICE_REFUSAL_REASON_CHOICE_NOT_OPEN\x10\x052\xe6(\n" +
+	"%CHOICE_REFUSAL_REASON_CHOICE_NOT_OPEN\x10\x05\x12$\n" +
+	" CHOICE_REFUSAL_REASON_RACE_FIRST\x10\x062\xe6(\n" +
 	"\x10CharacterService\x12n\n" +
 	"\x0fCreateCharacter\x12,.meurpg.characters.v1.CreateCharacterRequest\x1a-.meurpg.characters.v1.CreateCharacterResponse\x12s\n" +
 	"\x0fGetAbilityRolls\x12,.meurpg.characters.v1.GetAbilityRollsRequest\x1a-.meurpg.characters.v1.GetAbilityRollsResponse\"\x03\x90\x02\x02\x12t\n" +

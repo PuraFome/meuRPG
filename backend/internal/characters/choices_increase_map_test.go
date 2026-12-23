@@ -20,7 +20,7 @@ func TestTheIncreaseChoiceIsNamedInTheAPI(t *testing.T) {
 	for code, want := range map[string]charactersv1.ChoiceRefusalReason{
 		rules.ChoiceProblemNotOpen:    charactersv1.ChoiceRefusalReason_CHOICE_REFUSAL_REASON_CHOICE_NOT_OPEN,
 		rules.ChoiceProblemNotOffered: charactersv1.ChoiceRefusalReason_CHOICE_REFUSAL_REASON_CHOICE_NOT_OFFERED,
-		rules.ChoiceProblemRaceFirst:  charactersv1.ChoiceRefusalReason_CHOICE_REFUSAL_REASON_CHOICES_MISSING,
+		rules.ChoiceProblemRaceFirst:  charactersv1.ChoiceRefusalReason_CHOICE_REFUSAL_REASON_RACE_FIRST,
 	} {
 		if got := choiceProblemReasons[code]; got != want {
 			t.Errorf("%s: reason = %v, want %v", code, got, want)
