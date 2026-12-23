@@ -3,6 +3,7 @@ package archtest
 import (
 	"io/fs"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -50,12 +51,13 @@ func TestNoOtherSQLReadsSpellZonesWithTheEndedOnes(t *testing.T) {
 			return err
 		}
 		src, err := fs.ReadFile(fsys, path)
-		if err != nil || !touchesSpellZones(string(src)) {
+		uses := len(zonesInSQL.FindAll(src, -1))
+		if err != nil || uses == 0 {
 			return err
 		}
 		readers = append(readers, d.Name())
-		if !strings.Contains(string(src), liveZonesFilter) {
-			t.Errorf("%s has SQL on spell_zones and never says %q", path, liveZonesFilter)
+		if says := strings.Count(string(src), liveZonesFilter); says < uses {
+			t.Errorf("%s has %d uses of spell_zones in SQL and says %q %d times: each says it", path, uses, liveZonesFilter, says)
 		}
 		return nil
 	})
@@ -76,8 +78,5 @@ func mayHoldSQL(path string) bool {
 	return strings.HasSuffix(path, ".go") || strings.HasSuffix(path, ".sql") && !strings.HasSuffix(path, "queries_zones.sql")
 }
 
-func touchesSpellZones(src string) bool {
-	return slices.ContainsFunc([]string{"FROM spell_zones", "JOIN spell_zones", "UPDATE spell_zones"}, func(verb string) bool {
-		return strings.Contains(src, verb)
-	})
-}
+// zonesInSQL is a use of the table in SQL, in any case and across lines.
+var zonesInSQL = regexp.MustCompile(`(?i)\b(from|join|update)\s+spell_zones\b`)

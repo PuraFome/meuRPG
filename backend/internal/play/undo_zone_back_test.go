@@ -337,30 +337,55 @@ func TestAnEndedAreaDoesNothing(t *testing.T) {
 	}
 }
 
-// What a web did to a creature goes with the end of its area and comes back with it, once.
-func TestUndoOfTheEndBringsBackAWebAndItsHoldOnce(t *testing.T) {
-	t.Parallel()
-	c := newCaveOf(t, 5, []string{webSpell}, func(a *armed) *charactersv1.Character {
+// webOverTheGoblin is a fight in which Pensantus holds a web that holds the Goblin; it returns how many effects the web made.
+func webOverTheGoblin(t *testing.T) (c *cave, e *playv1.Encounter, held int) {
+	t.Helper()
+	c = newCaveOf(t, 5, []string{webSpell}, func(a *armed) *charactersv1.Character {
 		return a.caio.druidBarbarian(t, a.campaignID, []string{moonbeamKey})
 	})
-	e := c.passTo(t, c.zoneFight(t), "Pensantus")
+	e = c.passTo(t, c.zoneFight(t), "Pensantus")
 	c.h.roller.queue(1) // the goblin fails
 	c.mustCastArea(t, c.ana, "Pensantus", webSpell, slotOfLevel(2), at(20, 7), nil)
-	id, held := c.oneZone(t, c.master, webSpell).GetId(), c.heldEffects(t, webSpell)
-	if held == 0 {
+	if held = c.heldEffects(t, webSpell); held == 0 {
 		t.Fatal("the web holds nobody: the test proves nothing")
 	}
-	if _, err := c.conditions(t, c.master, e, "Pensantus", nil, false, true); err != nil {
-		t.Fatalf("SetCombatantConditions(end_concentration) error = %v", err)
-	}
+	return c, e, held
+}
+
+func (c *cave) wantNoWeb(t *testing.T) {
+	t.Helper()
 	if zs, got := zonesOf(c.get(t, c.master), webSpell), c.heldEffects(t, webSpell); len(zs) != 0 || got != 0 {
 		t.Fatalf("after the end, webs = %v and effects = %d, want none", zs, got)
 	}
+}
+
+// What a web did to a creature goes with the end of its area and comes back with it, once.
+func TestUndoOfTheEndBringsBackAWebAndItsHoldOnce(t *testing.T) {
+	t.Parallel()
+	c, e, held := webOverTheGoblin(t)
+	id := c.oneZone(t, c.master, webSpell).GetId()
+	if _, err := c.conditions(t, c.master, e, "Pensantus", nil, false, true); err != nil {
+		t.Fatalf("SetCombatantConditions(end_concentration) error = %v", err)
+	}
+	c.wantNoWeb(t)
 	c.undoLast(t)
 	if got := c.oneZone(t, c.master, webSpell).GetId(); got != id {
 		t.Errorf("the web back is %q, want %q", got, id)
 	}
 	if got := c.heldEffects(t, webSpell); got != held {
 		t.Errorf("effects of the web after the undo = %d, want %d", got, held)
+	}
+}
+
+// The master ends the whole concentration from the effect on the creature: the area goes too. It is no action to undo.
+func TestEndingAConcentrationByItsEffectTakesItsArea(t *testing.T) {
+	t.Parallel()
+	c, e, _ := webOverTheGoblin(t)
+	if _, err := c.rpcEnd(t, c.master, e, c.rpcEffectID(t, webSpell, "Goblin"), playv1.EffectEndScope_EFFECT_END_SCOPE_CONCENTRATION_GROUP); err != nil {
+		t.Fatalf("EndLastingEffect() error = %v", err)
+	}
+	c.wantNoWeb(t)
+	if got := c.log(t, c.master, e).GetUndoableEventId(); got != "" {
+		t.Errorf("the log offers the undo of %q, want none", got)
 	}
 }

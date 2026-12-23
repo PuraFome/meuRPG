@@ -825,6 +825,9 @@ func (s *Service) stopCasterOf(ctx context.Context, c *combatTx, cs []playdb.Com
 	if err := c.q.SetCombatantConcentration(ctx, playdb.SetCombatantConcentrationParams{ID: cs[i].ID}); err != nil {
 		return fmt.Errorf("end the concentration: %w", err)
 	}
+	if err := s.endZonesOf(ctx, c, cs[i], zoneEndConcentration); err != nil { // the areas it keeps on the map go with it
+		return err
+	}
 	stop := actionEvent{Round: c.enc.Round, Secret: cs[i].Hidden, Actor: cs[i].ID, ConcBefore: *cs[i].ConcentrationSpell, ConcEnded: *cs[i].ConcentrationSpell}
 	return insertEvent(ctx, c, eventConditionsSet, &c.actorUserID, nil, stop)
 }
