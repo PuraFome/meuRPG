@@ -657,7 +657,7 @@ func (s *Service) runSolveAction(ctx context.Context, tx pgx.Tx, m authz.Members
 	return playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_NOTIFIED, "", nil
 }
 
-// words.SolveOpenDoor opens the door the puzzle points to.
+// solveOpenDoor opens the door the puzzle points to.
 func (s *Service) solveOpenDoor(ctx context.Context, tx pgx.Tx, m authz.Membership, t *playv1.PuzzleDoorTarget, res *moveResult) (playv1.PuzzleSolveOutcome, string, error) {
 	maps := s.puzzles.maps
 	if maps == nil {
@@ -676,7 +676,7 @@ func (s *Service) solveOpenDoor(ctx context.Context, tx pgx.Tx, m authz.Membersh
 	return playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_DOOR_OPENED, "", nil
 }
 
-// words.SolveRevealPoint reveals the hidden point the puzzle points to, and returns its name.
+// solveRevealPoint reveals the hidden point the puzzle points to, and returns its name.
 func (s *Service) solveRevealPoint(ctx context.Context, tx pgx.Tx, m authz.Membership, t *playv1.PuzzlePointTarget, res *moveResult) (playv1.PuzzleSolveOutcome, string, error) {
 	maps := s.puzzles.maps
 	if maps == nil {
@@ -699,7 +699,7 @@ func (s *Service) solveRevealPoint(ctx context.Context, tx pgx.Tx, m authz.Membe
 	return playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_POINT_REVEALED, name, nil
 }
 
-// words.SolveRevealClue gives the clue the puzzle points to, to the solver only.
+// solveRevealClue gives the clue the puzzle points to, to the solver only.
 func (s *Service) solveRevealClue(ctx context.Context, tx pgx.Tx, m authz.Membership, t *playv1.PuzzleClueTarget, who link.Character, now time.Time, res *moveResult) (playv1.PuzzleSolveOutcome, string, error) {
 	maps := s.puzzles.maps
 	if maps == nil || who.PlayerUserID == "" {

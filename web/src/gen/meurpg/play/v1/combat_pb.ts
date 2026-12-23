@@ -5503,7 +5503,8 @@ export type PendingDamage = Message<"meurpg.play.v1.PendingDamage"> & {
   /**
    * The spell's cast, when the damage comes from one (a UUID): the pending
    * damages of one cast share it, and an area spell's damage is one roll for
-   * all of them (RollDamage).
+   * all of them (RollDamage). On the damage of a weapon cantrip's second creature, which is no
+   * cast's, it is the id of the hit's pending damage.
    *
    * @generated from field: string cast_id = 15;
    */
@@ -7630,7 +7631,8 @@ export type RollDamageResponse = Message<"meurpg.play.v1.RollDamageResponse"> & 
 
   /**
    * The other pending damages of the same cast that this roll settled too
-   * (an area spell's damage is one roll for all), as the caller may see them.
+   * (an area spell's damage is one roll for all), as the caller may see them. A hit of a weapon
+   * cantrip with a second creature brings that creature's pending damage here.
    *
    * @generated from field: repeated meurpg.play.v1.PendingDamage cast_pending_damages = 3;
    */

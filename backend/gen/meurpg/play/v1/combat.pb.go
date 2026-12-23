@@ -13177,7 +13177,8 @@ type PendingDamage struct {
 	TargetDefeated bool `protobuf:"varint,14,opt,name=target_defeated,json=targetDefeated,proto3" json:"target_defeated,omitempty"`
 	// The spell's cast, when the damage comes from one (a UUID): the pending
 	// damages of one cast share it, and an area spell's damage is one roll for
-	// all of them (RollDamage).
+	// all of them (RollDamage). On the damage of a weapon cantrip's second creature, which is no
+	// cast's, it is the id of the hit's pending damage.
 	CastId string `protobuf:"bytes,15,opt,name=cast_id,json=castId,proto3" json:"cast_id,omitempty"`
 	// A heal, not a damage: RollDamage heals the target at once. The dice already
 	// hold the caster's spellcasting modifier in `bonus`.
@@ -16691,7 +16692,8 @@ type RollDamageResponse struct {
 	// player's character.
 	PendingDamage *PendingDamage `protobuf:"bytes,2,opt,name=pending_damage,json=pendingDamage,proto3" json:"pending_damage,omitempty"`
 	// The other pending damages of the same cast that this roll settled too
-	// (an area spell's damage is one roll for all), as the caller may see them.
+	// (an area spell's damage is one roll for all), as the caller may see them. A hit of a weapon
+	// cantrip with a second creature brings that creature's pending damage here.
 	CastPendingDamages []*PendingDamage `protobuf:"bytes,3,rep,name=cast_pending_damages,json=castPendingDamages,proto3" json:"cast_pending_damages,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
