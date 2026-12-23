@@ -73,6 +73,12 @@ As marcas de uma arma (mágica, prateada, adamantina) e os bônus mágicos (+1 a
   - Fora de combate é de graça.
   - Em combate, só na vez do dono: a primeira arma sacada ou guardada no turno é grátis, a segunda arma e o escudo gastam a ação, e a armadura é recusada.
   - O mestre equipa e guarda a qualquer momento, sem custo.
+- **Preparar magias não é editar.** Uma classe que prepara magias troca a lista preparada depois de um descanso longo (SRD 5.1), e o dono faz isso com a ficha travada.
+  - Um descanso longo abre uma troca. Um salvamento a gasta, mesmo com a lista igual; um descanso curto, um nível ganho ou um segundo descanso longo não dão outra.
+  - Nunca enquanto o personagem está em um combate.
+  - O mestre muda a lista a qualquer momento, sem gastar a troca do dono.
+  - Menos magias que o limite é permitido, e os minutos que o SRD pede para preparar não são contados.
+  - A concentração numa magia que sai da lista continua, e também uma conjuração já declarada (uma magia preparada como ação, uma conjuração à espera de uma reação ou de um dado). Uma conjuração ainda não declarada é recusada.
 - **Talentos.** Só o mestre adiciona ou remove um talento no editor da ficha. Os talentos de um jogador vêm da subida de nível guiada, e um salvamento do jogador que os altere é recusado.
 - **Configurações de jogo.** As duas configurações das Palavras de Interrupção, o "Perguntar" e a chave "Também nas jogadas de aliados", não são cobertas pela trava da ficha.
   - O dono e o mestre as mudam na ficha travada e em um combate em andamento ([RN-31](#rn-31-reações-e-a-janela-de-reação)).

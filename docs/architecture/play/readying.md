@@ -227,7 +227,7 @@ The release picks only what the readier's player could pick, whoever answers, so
 The release spends no slot, the reaction instead of the action, and takes the slot level of Ready (a pact slot spent at Ready counts as a slot of its level).
 `ReadiedAction.slot_level` carries that level to the master and the readier's player, 0 for a cantrip.
 A release that names a slot of another level than the held one is `invalid_argument` (`chosenSlot`): it names no slot, or that level.
-The release is checked as a cast: a spell the caster no longer has prepared is refused, and can only be let pass.
+The release is checked as a cast, but for the preparation: a spell taken out of the prepared list after Ready is still released, as is a cast held for a reaction or a die (`link.Declaring`).
 `CastSpell` is a release only off the caster's turn, for the spell its own open READIED window holds (`findReadied`, with `heldByWindow` matching the spell's key); any other cast is an ordinary one.
 Another combatant's window of the same spell, and an open window of another kind for the caster, are not its release.
 Metamagic at the release is `invalid_argument`.

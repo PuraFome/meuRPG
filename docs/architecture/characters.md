@@ -424,6 +424,17 @@ It returns `ErrNoAmmunition` without writing when a counted kind has no piece le
 It returns `ErrAmmunitionRecovered` when it was done and `ErrNothingToRecover` when nothing was fired.
 `ContentService.ListMagicItems` lists the items the picker offers: items and families with their variants, never the +N armor and weapon families, found by name, in pages like `ListSpells`.
 
+## Preparing spells
+
+`SetPreparedSpells` (`prepared.go`) changes only `prepared_spell_keys`, on a locked sheet too, for a full sheet with a class that prepares (a `Spellcasting` with a limit).
+It runs under play's funnel (`InSession`): the session's row first, then the character's.
+The window is `character_vitals.prepare_open` (`CharacterVitals.prepare_open`): a long rest sets it for a character whose class prepares (`TakeRest`, no revision moves), and the owner's save clears it, also a save of the same list.
+The master needs no window and spends none.
+`Character.can_prepare_spells` says whether the caller may call it now.
+The checks run in this order: the request's shape, `not_found`, a stale revision (`aborted`), a basic sheet or no class that prepares, a dead character, for the owner a combat (`PREPARE_IN_COMBAT`) and the window (`PREPARE_NEEDS_LONG_REST`), then the list (the content's archived entries, then the issues of the derived sheet).
+A change moves the sheet's revision, sends `vitals_changed` to the master and the character's player, and, with a session open, writes the session event `character_spells_prepared` with the character and how many spells came in and went out, no spell name.
+No call reads that event, and it closes no undo chain.
+
 ## Class and race choices
 
 The questions and their rules are `rules`' (see [Class and race choices](rules.md#class-and-race-choices)); `choices.go` checks who may ask, turns the answer into messages and writes the picks of a sheet that is locked for the player.

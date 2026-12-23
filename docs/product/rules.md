@@ -73,6 +73,12 @@ The marks of a weapon (magical, silvered, adamantine) and the magic bonuses (+1 
   - Outside a combat it is free.
   - In a combat, only on the owner's turn: the first weapon drawn or stowed in the turn is free, the second weapon and the shield cost the action, and armour is refused.
   - The master equips and stows at any time, with no cost.
+- **Preparing spells is not an edit.** A class that prepares spells changes its prepared list after a long rest (SRD 5.1), and the owner does it on a locked sheet.
+  - A long rest opens one change. A save spends it, also a save of the same list; a short rest, a level gained or a second long rest gives no second one.
+  - Never while the character is in a combat.
+  - The master changes the list at any time, without spending the owner's change.
+  - Fewer spells than the limit are allowed, and the minutes the SRD asks for preparing are not counted.
+  - A concentration on a spell that leaves the list goes on, and so does a cast already declared (a readied spell, a cast waiting for a reaction or a die). A cast not yet declared is refused.
 - **Feats.** Only the master adds or removes a feat in the sheet editor. A player's feats come from the guided level-up, and a player's save that changes them is refused.
 - **Play settings.** The two Cutting Words settings, the "Perguntar" ask and the switch "Também nas jogadas de aliados", are not covered by the sheet lock.
   - The owner and the master change them on a locked sheet and in a running combat ([RN-31](#rn-31-reactions-and-the-reaction-window)).
