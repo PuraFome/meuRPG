@@ -805,6 +805,23 @@ describe('CastOutSheet (MR-048)', () => {
       expect(api.casts[0].req.targetIds).toEqual([]);
     });
 
+    it('shows no roll line while the minute runs', async () => {
+      const { el, api, click } = await setup(offer(mending));
+      api.cast_ = outsideCast({
+        spellKey: 'spell:mending',
+        spellNamePt: 'Consertar',
+        status: OutsideCastStatus.CASTING,
+        castingMinutes: 1,
+        diceCount: 2,
+        diceSides: 6,
+      });
+      await click('label.row', 'Consertar');
+      await click('label.row', 'Relógio');
+      await castIt(click);
+      expect(plain(el.textContent)).toContain('Conjurando (1 min).');
+      expect(el.querySelector('p.roll')).toBeNull();
+    });
+
     it('offers no creature for another spell', async () => {
       const { el, click } = await setup(offer(cure));
       await click('label.row', 'Curar Ferimentos');

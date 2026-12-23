@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 
 	campaignsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/campaigns/v1"
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
@@ -90,6 +91,31 @@ func (w *mendingWorld) target(p *person, castID string) *playv1.OutsideCastTarge
 	return nil
 }
 
+// bareCast is Mending with no creature, finished when finished says so.
+func (w *mendingWorld) bareCast(finished bool) string {
+	w.t.Helper()
+	id := must(w.ana.casting.CastSpellOutsideCombat(w.t.Context(), rq(&playv1.CastSpellOutsideCombatRequest{
+		CampaignId: w.campaign, CasterCharacterId: w.pens.GetId(), SpellKey: "spell:mending", IdempotencyKey: newKey(),
+	}))).GetCast().GetId()
+	if finished {
+		must(w.master.casting.ConfirmCastTimePassed(w.t.Context(), rq(&playv1.ConfirmCastTimePassedRequest{
+			CampaignId: w.campaign, CastId: id, IdempotencyKey: newKey(),
+		})))
+	}
+	return id
+}
+
+// timeless is the cast as p reads it, without what tells any two casts apart: its id and times.
+func (w *mendingWorld) timeless(p *person, castID string) *playv1.OutsideCast {
+	w.t.Helper()
+	c := w.castsOf(p)[castID]
+	if c == nil {
+		w.t.Fatalf("%s reads no cast %s", p.name, castID)
+	}
+	c.Id, c.StartedAt, c.CastAt, c.EndedAt = "", nil, nil, nil
+	return c
+}
+
 // wantClean fails when another player's call, or the table screen, holds any of the creature's secrets.
 func (w *mendingWorld) wantClean(calls ...reply) {
 	w.t.Helper()
@@ -134,10 +160,11 @@ func TestAMendingBeingCastNamesTheCreatureToItsOwnerAndTheMasterAlone(t *testing
 	id := w.cast()
 	w.target(w.master, id)
 	w.target(w.ana, id)
-	if c := w.castsOf(w.caio)[id]; len(c.GetTargets()) != 0 || c.GetDiceCount() != 0 {
-		t.Errorf("another player reads %v, want no target and no dice", c)
-	}
+	got := w.timeless(w.caio, id)
 	w.wantClean(w.castList(w.caio))
+	if want := w.timeless(w.caio, w.bareCast(false)); !proto.Equal(got, want) {
+		t.Errorf("another player reads %v, want what a Mending with no creature shows: %v", got, want)
+	}
 }
 
 func TestTheLogOfAMendingSaysTheHealToItsOwnerAndTheMasterAlone(t *testing.T) {
@@ -149,10 +176,11 @@ func TestTheLogOfAMendingSaysTheHealToItsOwnerAndTheMasterAlone(t *testing.T) {
 			t.Errorf("%s reads %v, want %d recovered", p.name, got, mendedRoll)
 		}
 	}
-	if c := w.castsOf(w.caio)[id]; len(c.GetTargets()) != 0 || c.GetDiceCount() != 0 || c.GetRollTotal() != 0 || len(c.GetFaces()) != 0 {
-		t.Errorf("another player reads %v, want no target and no roll", c)
-	}
+	got := w.timeless(w.caio, id)
 	w.wantClean(w.castList(w.caio))
+	if want := w.timeless(w.caio, w.bareCast(true)); !proto.Equal(got, want) {
+		t.Errorf("another player reads %v, want what a Mending with no creature shows: %v", got, want)
+	}
 }
 
 // Passes today: a guard. The events are hints with no content.

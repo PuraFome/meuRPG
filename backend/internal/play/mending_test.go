@@ -203,6 +203,26 @@ func TestMending_HealsUpToTheMaximum(t *testing.T) {
 	wantMended(t, "master", m.castByID(t, m.master, id), "Relógio", cannonHP-2, cannonHP)
 }
 
+// A creature healed to the full while the minute runs has no dice to roll: the cast says none, and ends with none sent.
+func TestMending_ACreatureFullByThenAsksForNoDice(t *testing.T) {
+	t.Parallel()
+	m := newMenders(t)
+	m.damage(t, m.clock, 20)
+	id := m.mend(t, m.ana, m.pens, m.clock).GetId()
+	m.correct(t, m.clock, &charactersv1.AdjustCreatureHitPointsRequest{Change: &charactersv1.AdjustCreatureHitPointsRequest_Heal{Heal: 100}})
+	m.forceDice(t, campaignsv1.DiceMode_DICE_MODE_PHYSICAL)
+	for who, u := range map[string]*user{"master": m.master, "owner": m.ana} {
+		if c := m.castByID(t, u, id); c.GetDiceCount() != 0 || c.GetDiceSides() != 0 {
+			t.Errorf("%s reads %dd%d, want no dice", who, c.GetDiceCount(), c.GetDiceSides())
+		}
+	}
+	done := m.mustFinish(t, id, noRoll)
+	got := done.GetTargets()
+	if done.GetDiceCount() != 0 || len(got) != 1 || got[0].GetCharacterId() != m.pens.GetId() || got[0].GetEffect() != playv1.CastEffect_CAST_EFFECT_NARRATED {
+		t.Errorf("cast = %v, want no dice and the caster alone, narrated", done)
+	}
+}
+
 // wantFinishedWith casts on the hurt Relógio, lets meanwhile happen, and finishes: the cast ends and the creature has hp.
 func (m *menders) wantFinishedWith(t *testing.T, meanwhile func(), hp int32) {
 	t.Helper()

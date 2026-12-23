@@ -273,6 +273,21 @@ describe('CastingPanel (MR-048)', () => {
     expect(api.finished[0].dice).toEqual({ typedSum: 9 });
   });
 
+  it('reads the casts again after a refused finish, so it asks for the dice of now', async () => {
+    const mendingNow = (diceCount: number, diceSides: number) =>
+      outsideCast({ ...casting, diceCount, diceSides });
+    const { el, api, press } = await setup(
+      true,
+      (a) => (a.active = [mendingNow(2, 6)]),
+      DiceMode.PHYSICAL,
+    );
+    api.failWith = new Error('refused');
+    api.active = [mendingNow(3, 4)];
+    await press('Concluir');
+    expect(plain(el.textContent)).toContain('Soma dos dados de 3d4');
+    expect(el.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
   const mended = (amount: number) =>
     outsideCast({
       spellKey: 'spell:mending',
