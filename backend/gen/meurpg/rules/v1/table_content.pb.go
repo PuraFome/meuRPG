@@ -2216,7 +2216,21 @@ type TableEffect struct {
 	// choices that offer the same options (the "two more" of a later level), and asks for `count` of
 	// them. Refused together with `from`, `set` and `filter`. The options the player may not
 	// read are not in the pool; a feature that offers another feature's options is refused.
-	FromFeature   string `protobuf:"bytes,97,opt,name=from_feature,json=fromFeature,proto3" json:"from_feature,omitempty"`
+	FromFeature string `protobuf:"bytes,97,opt,name=from_feature,json=fromFeature,proto3" json:"from_feature,omitempty"`
+	// weapon_rule and extra_damage: the effect goes with ONE attack line. The value is the
+	// `attack_name` of a pseudo_weapon or natural_attack of the same entry (ignoring case and
+	// accents), the key of a weapon of the SRD or of the table ("equipment:..."), or the key of
+	// the unarmed strike ("attack:unarmed-strike"). It holds together with `weapon`: both must
+	// choose the line. Refused: a name that names nothing the entry has, a name two lines of the
+	// entry share, a line of another entry, and `line` on any other effect type.
+	Line string `protobuf:"bytes,99,opt,name=line,proto3" json:"line,omitempty"`
+	// pseudo_weapon (ranged only) and natural_attack: the long range, beyond `range_ft`, a
+	// multiple of 5, at most 600. A target between the two ranges is attacked with disadvantage
+	// and one beyond it is out of reach, as for a weapon. A natural_attack takes an optional
+	// `range_ft` (5 to 300, in steps of 5) with an optional `long_range_ft`: melee up to its
+	// reach and thrown beyond it, as a dagger is. Refused without `range_ft`, on a melee
+	// pseudo_weapon and on any other effect type.
+	LongRangeFt   int32 `protobuf:"varint,100,opt,name=long_range_ft,json=longRangeFt,proto3" json:"long_range_ft,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2921,6 +2935,20 @@ func (x *TableEffect) GetFromFeature() string {
 		return x.FromFeature
 	}
 	return ""
+}
+
+func (x *TableEffect) GetLine() string {
+	if x != nil {
+		return x.Line
+	}
+	return ""
+}
+
+func (x *TableEffect) GetLongRangeFt() int32 {
+	if x != nil {
+		return x.LongRangeFt
+	}
+	return 0
 }
 
 // TableChoiceFilter says which entries a `choice` effect offers, by what they are rather
@@ -10032,7 +10060,7 @@ const file_meurpg_rules_v1_table_content_proto_rawDesc = "" +
 	" \x01(\x05R\vlongRangeFt\x12\x1b\n" +
 	"\tweight_oz\x18\v \x01(\x05R\bweightOz\x12\x19\n" +
 	"\bprice_cp\x18\f \x01(\x05R\apriceCp\x129\n" +
-	"\x19two_handed_since_revision\x18\r \x01(\x05R\x16twoHandedSinceRevision\"\x81\x17\n" +
+	"\x19two_handed_since_revision\x18\r \x01(\x05R\x16twoHandedSinceRevision\"\xb9\x17\n" +
 	"\vTableEffect\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x16\n" +
 	"\x06target\x18\x02 \x01(\tR\x06target\x12\x12\n" +
@@ -10146,7 +10174,9 @@ const file_meurpg_rules_v1_table_content_proto_rawDesc = "" +
 	"\n" +
 	"cast_level\x18_ \x01(\x05R\tcastLevel\x12:\n" +
 	"\x06filter\x18` \x01(\v2\".meurpg.rules.v1.TableChoiceFilterR\x06filter\x12!\n" +
-	"\ffrom_feature\x18a \x01(\tR\vfromFeatureJ\x04\bZ\x10[\"F\n" +
+	"\ffrom_feature\x18a \x01(\tR\vfromFeature\x12\x12\n" +
+	"\x04line\x18c \x01(\tR\x04line\x12\"\n" +
+	"\rlong_range_ft\x18d \x01(\x05R\vlongRangeFtJ\x04\bZ\x10[\"F\n" +
 	"\x11TableChoiceFilter\x121\n" +
 	"\x11proficiency_kinds\x18\x01 \x03(\tB\x04\x88\xb5\x18\x03R\x10proficiencyKinds\"\x94\x04\n" +
 	"\fTableFeature\x12\x10\n" +
