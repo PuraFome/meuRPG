@@ -3,6 +3,8 @@ package leaktest
 import (
 	"testing"
 
+	"google.golang.org/protobuf/proto"
+
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -17,6 +19,7 @@ const (
 	commandedHP    = 5353
 	commandedRange = 285
 	commandedStays = "Fica por até 1 hora."
+	commandedText  = "O canhão pisca Zorvak4321."
 )
 
 // commandedWorld is a world in which Ana's character, a guardian, has summoned the creature and the combat is running with it.
@@ -30,6 +33,7 @@ func commandedWorld(t *testing.T) (w *world, creatureID string) {
 	entry := must(m.table.CreateTableEntry(ctx, rq(&rulesv1.CreateTableEntryRequest{
 		CampaignId: w.campaign, Body: &rulesv1.CreateTableEntryRequest_TableCreature{TableCreature: &rulesv1.TableCreature{
 			NamePt: "Canhão", BaseKey: "monster:animated-armor", HitPoints: commandedHP,
+			TextActions: []*rulesv1.TableCreatureTextAction{{NamePt: "Clarão", TextPt: commandedText}},
 		}},
 	}))).GetEntry()
 	class := must(m.table.CreateTableEntry(ctx, rq(&rulesv1.CreateTableEntryRequest{
@@ -42,6 +46,7 @@ func commandedWorld(t *testing.T) (w *world, creatureID string) {
 			},
 		)},
 	}))).GetEntry()
+	w.notes["commandedEntry"] = entry.GetKey()
 	w.pens = must(w.ana.characters.CreateCharacter(ctx, rq(&charactersv1.CreateCharacterRequest{
 		CampaignId: w.campaign, Kind: charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, Name: "Pensantus",
 		Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
@@ -136,4 +141,65 @@ func TestACreatureCommandedByItsOwnerShowsNothingToTheOthers(t *testing.T) {
 			t.Errorf("%s: %s", w.caio.name, f)
 		}
 	}
+}
+
+// "Usar" writes a line with the action's name; its text is the owner's and the master's.
+func TestTheTextOfACommandedCreaturesActionIsItsOwnersAlone(t *testing.T) {
+	w, creatureID := commandedWorld(t)
+	w.secrets.add(&canary{needle: "Zorvak4321", kind: "commanded-creature-text", readers: names([]*person{w.ana})})
+	key := w.notes["commandedEntry"] + "#clarao"
+	must(w.ana.combat.UseCreatureAction(t.Context(), rq(&playv1.UseCreatureActionRequest{
+		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: creatureID, ActionKey: key, IdempotencyKey: newKey(),
+	})))
+	w.wantNothingLeaked()
+}
+
+// Why no order can be given is read by the owner and the master alone.
+func TestWhyACreatureTakesNoOrderIsItsOwnersAlone(t *testing.T) {
+	w, creatureID := commandedWorld(t)
+	before := w.creatureIn(w.caio, "other player")
+	must(w.master.combat.SetCombatantConditions(t.Context(), rq(&playv1.SetCombatantConditionsRequest{
+		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: w.combatantNamed("Pensantus"), IdempotencyKey: newKey(),
+		Conditions: &playv1.ConditionList{Keys: []string{"condition:incapacitated"}},
+	})))
+	want := rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_COMMAND_OWNER_CANNOT_ACT
+	for who, p := range map[string]*person{"master": w.master, "owner": w.ana} {
+		if got := w.creatureIn(p, who).GetCommandBlock(); got != want {
+			t.Errorf("%s reads command_block %v, want %v", who, got, want)
+		}
+	}
+	after := w.creatureIn(w.caio, "other player")
+	if after.GetCommandBlock() != 0 || after.GetCommanded() || !proto.Equal(before, after) {
+		t.Errorf("another player's creature %s changed with the reason:\n%v\n%v", creatureID, before, after)
+	}
+	w.wantNothingLeaked()
+}
+
+// wantNothingLeaked inspects what another player and the table screen read.
+func (w *world) wantNothingLeaked() {
+	w.t.Helper()
+	screen := w.master.call(playv1connect.TableScreenServiceGetTableScreenProcedure, &playv1.GetTableScreenRequest{CampaignId: w.campaign})
+	if !screen.ok() {
+		w.t.Fatalf("the table screen: %d %s", screen.status, screen.body)
+	}
+	for _, f := range w.inspect(w.tvReader(), screen, nil) {
+		w.t.Errorf("the table screen: %s", f)
+	}
+	for _, r := range w.reads(w.caio) {
+		for _, f := range w.inspect(w.caio, r, nil) {
+			w.t.Errorf("%s: %s", w.caio.name, f)
+		}
+	}
+}
+
+// combatantNamed is the id of the combatant of the label, as the master reads it.
+func (w *world) combatantNamed(label string) string {
+	w.t.Helper()
+	for _, c := range must(w.master.combat.GetEncounter(w.t.Context(), rq(&playv1.GetEncounterRequest{CampaignId: w.campaign}))).GetEncounter().GetCombatants() {
+		if c.GetLabel() == label {
+			return c.GetId()
+		}
+	}
+	w.t.Fatalf("no combatant %q", label)
+	return ""
 }
