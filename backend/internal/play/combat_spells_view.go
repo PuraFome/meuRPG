@@ -213,6 +213,9 @@ func (s *Service) castProto(ctx context.Context, res combatResult, ev actionEven
 		}
 		out.Targets = append(out.Targets, r)
 	}
+	if err := s.markInstantDeaths(ctx, res.session.CampaignID, cs, v, out.PendingDamages...); err != nil {
+		return nil, err
+	}
 	return out, s.nameActions(ctx, res.session.CampaignID, out.PendingDamages...)
 }
 

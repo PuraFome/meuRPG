@@ -310,6 +310,9 @@ func (s *Service) listPendingDamage(ctx context.Context, m authz.Membership, res
 	if listed {
 		res.PendingDamages = append(res.PendingDamages, s.pendingView(ctx, m.CampaignID, p, d.cs, v))
 	}
+	if err := s.markInstantDeaths(ctx, m.CampaignID, d.cs, v, res.PendingDamages...); err != nil {
+		return err
+	}
 	return s.nameActions(ctx, m.CampaignID, res.PendingDamages...)
 }
 

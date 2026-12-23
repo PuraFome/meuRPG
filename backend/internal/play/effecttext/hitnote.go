@@ -42,11 +42,11 @@ func HitNote(m rules.EffectModifier, names func(string) string) string {
 	if m.ConditionDuration == rules.ConditionDurationSpellEnd {
 		length = "enquanto a magia durar"
 	}
-	return strings.TrimSpace(note + " " + fmt.Sprintf("%s; se falhar, fica %s %s.", save, joinAnd(conds), length))
+	return strings.TrimSpace(note + " " + fmt.Sprintf("%s; se falhar, fica %s %s.", save, JoinAnd(conds), length))
 }
 
-// joinAnd lists the names in Portuguese: "Cego", "Cego e Caído", "Cego, Caído e Surdo".
-func joinAnd(items []string) string {
+// JoinAnd lists the names in Portuguese: "Cego", "Cego e Caído", "Cego, Caído e Surdo".
+func JoinAnd(items []string) string {
 	n := len(items)
 	if n == 0 {
 		return ""

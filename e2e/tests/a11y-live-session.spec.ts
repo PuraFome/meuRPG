@@ -1774,6 +1774,97 @@ test('o teste em grupo e a surpresa passam no axe e nas conferências de layout 
   await scanGroupCheckScreens(browser, 'dark', 390);
 });
 
+/**
+ * A saving throw that fails with no die (SRD 5.1): Pensantus at 0 hit points is asked for a Dexterity save by the whole table and by a
+ * scene's action. The player's card, sheet and result, the master's member row and the line of the scene roll.
+ */
+async function scanAutoFailScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = sizeOf(width);
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport, ...featShotScale });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const where = `(${colorScheme}, ${width}px)`;
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForScenes(m, p, `Acessibilidade falha automática ${Date.now()}`, false);
+    campaignId = table.campaignId;
+    await addActionRPC(m, table, table.cartId, { key: 'save:dex', name: 'Passar pelas lâminas', dc: 14 });
+    await addActionRPC(m, table, table.cartId, { key: 'save:str', name: 'Segurar a grade que cai' });
+    await adjustVitalsRPC(m, campaignId, table.characterId, { hitPointsCurrent: 0 });
+    await openSessionPage(m, campaignId);
+    await openSessionPage(p, campaignId);
+    const reason = 'A 0 pontos de vida: falha sem rolar nos testes de resistência de Força e de Destreza.';
+
+    // The check the master asks: the list, the player's sheet before and after "Continuar", and the card.
+    await m.getByRole('button', { name: 'Pedir teste em grupo' }).click();
+    const ask = m.getByTestId('group-ask');
+    await ask.getByLabel('Teste', { exact: true }).selectOption({ label: 'Teste de resistência de Destreza' });
+    await ask.getByLabel(/^CD \(/).fill('13');
+    await ask.getByRole('button', { name: 'Pedir o teste' }).click();
+    const open = m.getByTestId('group-open');
+    await expect(open).toContainText('A 0 pontos de vida · sem rolagem');
+    await expect(open).toContainText('1 de 1 responderam');
+    await expectScreenPasses(m, `Teste com falha automática, a lista do mestre ${where}`);
+    const check = p.getByRole('dialog');
+    await expect(check.getByTestId('auto-fail-reason')).toContainText(reason);
+    await p.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+    await expectScreenPasses(p, `Teste com falha automática, a folha ${where}`);
+    await closeSheet(check);
+    await expect(p.getByRole('button', { name: 'Abrir a folha' })).toBeVisible();
+    await expectScreenPasses(p, `Teste com falha automática, o cartão ${where}`);
+    await p.getByRole('button', { name: 'Abrir a folha' }).click();
+    await check.getByRole('button', { name: 'Continuar' }).click();
+    await expect(check.getByText('Sem rolagem.')).toBeVisible();
+    await expect(check.getByText(/Esperando o mestre/)).toBeVisible();
+    await expectScreenPasses(p, `Teste com falha automática, esperando o mestre ${where}`);
+    await closeSheet(check);
+    await open.getByRole('button', { name: 'Encerrar o teste' }).click();
+
+    // The scene's actions: the sheet of each save, the result and the master's line.
+    await openSceneRPC(m, campaignId, table.cartId);
+    const scene = p.getByRole('region', { name: 'Cena: A carroça tombada' });
+    await scene.getByRole('button', { name: 'Rolar Segurar a grade que cai' }).click();
+    const strength = p.getByRole('dialog', { name: 'Rolar Segurar a grade que cai' });
+    await expect(strength.getByTestId('auto-fail')).toContainText('Força');
+    await p.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+    await expectScreenPasses(p, `Ação com falha automática, Força ${where}`);
+    await strength.getByRole('button', { name: 'Fechar' }).click();
+    await scene.getByRole('button', { name: 'Rolar Passar pelas lâminas' }).click();
+    const sheet = p.getByRole('dialog', { name: 'Rolar Passar pelas lâminas' });
+    await expect(sheet.getByTestId('auto-fail-reason')).toContainText(reason);
+    await p.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'));
+    await expectScreenPasses(p, `Ação com falha automática, Destreza ${where}`);
+    await sheet.getByRole('button', { name: 'Continuar' }).click();
+    await expect(sheet.getByText('Sem rolagem.')).toBeVisible();
+    await expectScreenPasses(p, `Ação com falha automática, resultado ${where}`);
+    await sheet.getByRole('button', { name: 'Voltar à cena' }).click();
+    await expect(scene.getByText('Sem rolagem.')).toBeVisible();
+    await expectScreenPasses(p, `Cena do jogador com uma falha automática ${where}`);
+    await m.getByRole('list', { name: 'Rolagens de Passar pelas lâminas' }).getByRole('button').click();
+    await expect(m.getByText('Falha automática · A 0 pontos de vida, sem rolagem')).toBeVisible();
+    await expectScreenPasses(m, `Cena do mestre, a linha da falha automática ${where}`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+test('o teste de resistência sem dado passa no axe e nas conferências de layout no tema claro, no desktop', { tag: ['@a11y', '@RN-34'] }, async ({ browser }) => {
+  test.setTimeout(300_000);
+  await scanAutoFailScreens(browser, 'light', 1280);
+});
+
+test('o teste de resistência sem dado passa no axe e nas conferências de layout no tema escuro, no celular', { tag: ['@a11y', '@RN-34'] }, async ({ browser }) => {
+  test.setTimeout(300_000);
+  await scanAutoFailScreens(browser, 'dark', 390);
+});
+
 // The free dice roller (MR-052): the header's "Dados" button, and the sheet of a phone or the dialog of a desktop for
 // both roles: the form, the master's "Só eu" chosen and the result card. The button off while the stream reconnects is
 // covered by the header's spec: Playwright's offline mode does not end a stream that is already open.

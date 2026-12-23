@@ -851,3 +851,26 @@ func TestCreatureAction_OnlyTheMasterReadsTheActionsName(t *testing.T) {
 		t.Error("a player reads the turn options of the monster, want a refusal")
 	}
 }
+
+// A rolled damage of a monster's action on a character carries both what the master reads of it: the action's name and
+// where the damage kills outright. The answer of the roll and the master's list are two roads.
+func TestCreatureAction_ARolledDamageHasTheNameAndWhereItKills(t *testing.T) {
+	t.Parallel()
+	a, e, hound := houndFight(t, true)
+	a.h.roller.queue(3)
+	owed := a.mustUseAction(t, a.master, e, hound, fireBreath, []string{"Toren"}).GetResult().GetPendingDamages()
+	if len(owed) != 1 || owed[0].GetInstantDeath() != nil {
+		t.Fatalf("the action's pending damages = %v, want one, with no mark before the roll", owed)
+	}
+	roads := map[string]*playv1.PendingDamage{"the roll": a.mustDamage(t, a.master, e, owed[0].GetId(), inAppDamage).GetPendingDamage()}
+	listed := a.mustOptions(t, a.master, a.get(t, a.master), hound).GetPendingDamages()
+	if len(listed) != 1 {
+		t.Fatalf("the master's list = %v, want one", listed)
+	}
+	roads["the list"] = listed[0]
+	for road, p := range roads {
+		if p.GetActionNamePt() != owed[0].GetActionNamePt() || p.GetActionNamePt() == "" || p.GetInstantDeath().GetFromAmount() == 0 {
+			t.Errorf("%s: name %q and mark %v, want %q and a mark", road, p.GetActionNamePt(), p.GetInstantDeath(), owed[0].GetActionNamePt())
+		}
+	}
+}
