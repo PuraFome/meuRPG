@@ -1434,6 +1434,8 @@ async function scanTheatreMovement(browser: Browser, colorScheme: 'light' | 'dar
     await p.getByRole('button', { name: 'Gastar movimento' }).first().click();
     await expect(p.getByRole('radio', { name: 'Saltar' })).toBeDisabled();
     await expectScreenPasses(p, `Gastar movimento, derrubado ${where}`);
+    // Prone holds the master back from no jump: the card stays in "Saltar" until the master picks "Andar".
+    await pickRadio(card, 'Andar');
     await expect(card.getByText('Rastejando: o dobro · em passos de 1,5 m')).toBeVisible();
     await expectScreenPasses(m, `O cartão do mestre com um derrubado ${where}`);
   } finally {
@@ -1457,7 +1459,8 @@ async function scanSheetJumps(p: Page, where: string): Promise<void> {
   await expect(p.getByRole('button', { name: 'Saltar 1,8 m para cima' })).toBeVisible();
   await expectScreenPasses(p, `Saltar sem mapa, altura ${where}`);
   await pickRadio(p, 'Andar');
-  for (let i = 0; i < 4; i++) {
+  // "Andar" keeps the 3,0 m chosen above.
+  for (let i = 0; i < 3; i++) {
     await p.getByRole('button', { name: 'Mais 1,5 m' }).click();
   }
   await p.getByRole('button', { name: /^Gastar 7,5/ }).click();

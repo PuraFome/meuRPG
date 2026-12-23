@@ -269,7 +269,7 @@ Onde um nível da magia puder ser confundido com o nível do personagem, o texto
 | Vez do mestre | Master's turn | O que o jogador vê quando o combatente que age está escondido dele (RN-10, RN-20). |
 | Lado | Side | Grupo ou inimigos. Decide quem pode passar por quem e quem provoca. O mestre marca um NPC como "Aliado" para pô-lo do lado do grupo (MR-034). |
 | Salto | Jump | A distância pela Força, com corrida de pelo menos 3 m; custa o próprio comprimento em movimento. Vale com e sem mapa (MR-034). |
-| A pé, voando | On foot, flying | Os dois jeitos de andar de uma criatura que anda e voa: ela escolhe um para cada parte do movimento, e o que já se moveu conta contra os dois deslocamentos (MR-034). |
+| A pé, voando | On foot, flying | Os dois jeitos de andar de uma criatura que anda e voa: num mapa ela escolhe um para cada parte do movimento, e o que já se moveu conta contra os dois deslocamentos (MR-034). |
 | Rastejar | Crawl | Como se move uma criatura Derrubada: cada metro custa um a mais (MR-034). |
 | Movimento forçado | Forced movement | Um movimento que o mestre faz para um teletransporte, empurrão ou puxão; não provoca nada. A caixa "Movimento forçado" o liga para um arrasto. |
 | Teatro da mente | Theatre of the mind | Combate sem mapa nem grade, escolhido no início: o mestre julga o alcance (a magia de um jogador sem ataque, num alvo marcado como além do alcance, é recusada), o movimento é um número ("Gastar movimento") e o ataque de oportunidade é oferecido pelo mestre ("Oferecer ataque de oportunidade"). Sem névoa, armadilhas nem posição das criaturas convocadas (RN-25). |

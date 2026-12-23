@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { test } from './diagnostics';
 
+import { masterLog } from './combat-layout';
 import { getEncounterRPC, passTurnsTo } from './combat-support';
 import { toren as torenBuild, torenSheet } from './combat-support';
 import { sessionRoute } from './creatures-combat-support';
@@ -84,7 +85,7 @@ test('derrubado que só anda: Saltar desligado com o motivo, sem escolha de voo'
   }
 });
 
-test('o salto à distância arrasta a criatura agarrada: a marca, a frase e o registro do salto', { tag: ['@MR-034'] }, async ({ browser }) => {
+test('o salto à distância arrasta a criatura agarrada: a frase, onde ela para e o registro do salto', { tag: ['@MR-034'] }, async ({ browser }) => {
   test.setTimeout(300_000);
   const t = await movingTable(browser, 'Salto arrastando', { Toren: 20, 'Goblin 1': 15, 'Capitão Goblin': 10, 'Goblin 2': 4 }, {
     at: { 'Goblin 1': [6, 7] },
@@ -97,14 +98,16 @@ test('o salto à distância arrasta a criatura agarrada: a marca, a frase e o re
     await p.getByRole('button', { name: 'Mover', exact: true }).click();
     await pickRadio(p, 'Saltar');
     await tapSquare(p, 4, 7);
-    await expect(p.getByTestId('drag-text')).toBeVisible();
+    await expect(p.getByTestId('drag-text')).toHaveText(/^Você salta 1 casa para o oeste; o Goblin 1, que você agarra, vem atrás e para ao lado de onde você cai, na casa marcada\.$/);
     await p.getByRole('button', { name: /^Saltar para cá/ }).click();
     await expect(p.getByRole('heading', { name: 'Saltar Toren' })).toHaveCount(0);
     const after = (await getEncounterRPC(m, campaignId)).combatants;
     const at = (label: string) => after.find((c) => c.label === label) as unknown as { col?: number; row?: number };
     expect([at('Toren').col, at('Toren').row]).toEqual([4, 7]);
-    // The Goblin came along: it is no longer where it was.
-    expect([at('Goblin 1').col, at('Goblin 1').row]).not.toEqual([6, 7]);
+    // The Goblin came along, to the square beside the landing.
+    expect([at('Goblin 1').col, at('Goblin 1').row]).toEqual([5, 7]);
+    await openSessionPage(m, campaignId);
+    await expect(await masterLog(m)).toContainText(/Toren saltou 1,5\sm, gasta 3,0\sm de movimento \(arrastando\)/);
   } finally {
     await t.done();
   }

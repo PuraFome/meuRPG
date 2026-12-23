@@ -653,8 +653,11 @@ async function scanWaysScreens(browser: Browser, colorScheme: 'light' | 'dark', 
   const where = `(${colorScheme}, ${width}px)`;
   try {
     await m.goto(sessionRoute(campaignId));
-    await expect(m.getByRole('radiogroup', { name: 'Nanquim: a pé ou voando' })).toBeVisible();
-    await scanWhole(m, `O mapa do mestre com a escolha ${where}`);
+    // The choice is for the master's drags: a phone's cropped map has none.
+    if (width === 1280) {
+      await expect(m.getByRole('radiogroup', { name: 'Nanquim: a pé ou voando' })).toBeVisible();
+      await scanWhole(m, `O mapa do mestre com a escolha ${where}`);
+    }
     await p.goto(sessionRoute(campaignId));
     await p.getByRole('button', { name: 'Mover o Nanquim' }).click();
     const ways = p.getByRole('radiogroup', { name: 'A pé ou voando' });
@@ -664,6 +667,9 @@ async function scanWaysScreens(browser: Browser, colorScheme: 'light' | 'dark', 
     await tapNanquim(p, campaignId);
     await expect(p.getByRole('status').filter({ hasText: 'Mover 0,0 m' })).toBeVisible();
     await scanWhole(p, `Mover, a pé no próprio quadrado ${where}`);
+    // "Voando" is off for a prone creature on the ground: the raven lands first.
+    await p.getByRole('button', { name: 'Mover para cá' }).click();
+    await p.getByRole('button', { name: 'Mover o Nanquim' }).click();
     await proneRPC(m, campaignId, 'Nanquim');
     await expect(p.getByText('Levante-se antes de saltar ou voar.')).toBeVisible();
     await scanWhole(p, `Mover, derrubado com os dois deslocamentos ${where}`);

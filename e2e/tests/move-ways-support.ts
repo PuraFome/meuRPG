@@ -72,14 +72,13 @@ export async function grappleRPC(player: Page, master: Page, campaignId: string,
 }
 
 /**
- * #964 on the "Mover" page: a halfling (Pipo, Pequeno) previews a path through the Capitão (Médio), a larger hostile creature,
+ * #964 on the "Mover" page: a halfling (Pipo, Pequeno) previews a path through an orc (Médio), a larger hostile creature,
  * and is refused through a Goblin of the bestiary (Pequeno). A wall along column 6 leaves only that creature's square to pass.
  * `onScreen` is called with each of the two screens up.
  */
 export async function halflingPath(browser: Browser, name: string, look: { width?: number; colorScheme?: 'light' | 'dark' }, onScreen: (p: Page, screen: string) => Promise<void> = async () => undefined): Promise<void> {
   const wall = Array.from({ length: 14 }, (_, row): [number, number] => [6, row]).filter(([, row]) => row !== 7);
   const t = await movingTable(browser, name, { Pipo: 20, 'Goblin 1': 15, 'Capitão Goblin': 10, 'Goblin 2': 4 }, {
-    at: { 'Capitão Goblin': [6, 7] },
     character: { build: pipo },
     paint: (master, table) => paintRPC(master, table, 'MAP_LAYER_WALL', 1, wall),
     viewport: { width: look.width ?? 1280, height: 900 },
@@ -91,15 +90,25 @@ export async function halflingPath(browser: Browser, name: string, look: { width
     await p.getByRole('button', { name: 'Mover', exact: true }).click();
     await tapSquare(p, 7, 7);
   };
+  const place = async (creatureKey: string, label: string) => {
+    const now = await getEncounterRPC(m, campaignId);
+    const added = await combatRPC(m, 'AddMonsters', { campaignId, encounterId: now.id, creatureKey, count: 1, name: label, hidden: false });
+    await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: now.id, combatantId: idOf(added, label), place: true });
+    // The server picks the square of a placement: a move of the master's puts it in the gap.
+    await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: now.id, combatantId: idOf(added, label), col: 6, row: 7 });
+  };
   try {
+    await place('monster:orc', 'Bruto');
     await open();
+    // Two squares, and the orc's counts double: 4,5 m.
+    await expect(p.getByRole('status').filter({ hasText: 'Mover 4,5 m' })).toBeVisible();
     await expect(p.getByRole('button', { name: 'Mover para cá' })).toBeEnabled();
     await onScreen(p, 'Mover, halfling passa por uma criatura maior');
     const enc = await getEncounterRPC(m, campaignId);
-    await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: enc.id, combatantId: idOf(enc, 'Capitão Goblin'), col: 9, row: 9 });
-    const added = await combatRPC(m, 'AddMonsters', { campaignId, encounterId: enc.id, creatureKey: 'monster:goblin', count: 1, name: 'Batedor', hidden: false });
-    await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: enc.id, combatantId: idOf(added, 'Batedor'), col: 6, row: 7, place: true });
+    await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: enc.id, combatantId: idOf(enc, 'Bruto'), col: 9, row: 8 });
+    await place('monster:goblin', 'Batedor');
     await open();
+    await expect(p.getByRole('alert').filter({ hasText: 'Inimigo no caminho' })).toBeVisible();
     await expect(p.getByRole('button', { name: 'Mover para cá' })).toBeDisabled();
     await onScreen(p, 'Mover, halfling não passa por uma criatura do seu tamanho');
   } finally {
