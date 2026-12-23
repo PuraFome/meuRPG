@@ -389,10 +389,16 @@ func (q *quietSaveTable) layZone(t *testing.T, grease bool) {
 }
 
 // quietZoneRun lays the area over the hidden dragon and, when the master is asked, lets the save fail after the turn went on.
-func quietZoneRun(t *testing.T, spent, grease bool) quietSaveRead {
+// The other table has the dragon away from the area: a save rolled at once writes a hidden event, which takes a number.
+func quietZoneRun(t *testing.T, away, grease bool) quietSaveRead {
 	t.Helper()
-	q := newQuietTable(t, spent, !grease)
+	q := newQuietTable(t, false, !grease)
 	w, ctx := q.w, t.Context()
+	if away {
+		must(w.master.combat.MoveCombatant(ctx, rq(&playv1.MoveCombatantRequest{CampaignId: w.campaign, EncounterId: q.encounter, CombatantId: q.dragon, IdempotencyKey: newKey(), Col: 20, Row: 13})))
+	} else {
+		must(w.master.combat.MoveCombatant(ctx, rq(&playv1.MoveCombatantRequest{CampaignId: w.campaign, EncounterId: q.encounter, CombatantId: q.dragon, IdempotencyKey: newKey(), Col: 12, Row: 5})))
+	}
 	out := quietSaveRead{read: map[string]string{}}
 	got := w.hiddenOnlyEvents(func() {
 		q.layZone(t, grease)
@@ -425,19 +431,19 @@ func TestAQuietZoneSaveReadsAsNoneToThePlayers(t *testing.T) {
 	for name, grease := range map[string]bool{"Grease at the cast": true, "Moonbeam at the start of a turn": false} {
 		t.Run(name, func(t *testing.T) {
 			var with, without quietSaveRead
-			t.Run("with the trait", func(t *testing.T) { with = quietZoneRun(t, false, grease) })
-			t.Run("without it", func(t *testing.T) { without = quietZoneRun(t, true, grease) })
+			t.Run("in the area", func(t *testing.T) { with = quietZoneRun(t, false, grease) })
+			t.Run("away from it", func(t *testing.T) { without = quietZoneRun(t, true, grease) })
 			sameZoneReads(t, with, without)
 		})
 	}
 }
 
-// sameZoneReads compares the two tables, and the table with the trait around the answer.
+// sameZoneReads compares the two tables, and the table with the dragon in the area around the answer.
 func sameZoneReads(t *testing.T, with, without quietSaveRead) {
 	t.Helper()
 	for who := range with.read {
 		if with.read[who] != without.read[who] {
-			t.Errorf("%s reads the two tables differently:\n--- with the trait\n%s\n--- without\n%s", who, with.read[who], without.read[who])
+			t.Errorf("%s reads the two tables differently:\n--- in the area\n%s\n--- away from it\n%s", who, with.read[who], without.read[who])
 		}
 	}
 	for who, before := range with.beforeAnswer {

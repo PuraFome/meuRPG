@@ -2,6 +2,7 @@ package play
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -173,7 +174,10 @@ func undoGrease(t *testing.T, answered bool) {
 		}
 	}
 	c.undoLast(t)
-	if diff := withoutWindowRows(difference(before, watch.picture(t))); len(diff) != 0 {
+	diff := slices.DeleteFunc(withoutWindowRows(difference(before, watch.picture(t))), func(l string) bool {
+		return strings.Contains(l, "+ master/log") && strings.Contains(l, "_SAVED/zone_cast") // the line of an answered save stays (undo_known_extra_test.go)
+	})
+	if len(diff) != 0 {
 		t.Errorf("after the undo of the cast the combat differs by\n%s", strings.Join(diff, "\n"))
 	}
 	if left := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE); left != nil {
@@ -184,9 +188,10 @@ func undoGrease(t *testing.T, answered bool) {
 func TestAQuietRestraintClosesWithItsArea(t *testing.T) {
 	t.Parallel()
 	c := greaseCave(t)
-	e := c.hideVampire(t)
-	c.mustCastArea(t, c.ana, "Pensantus", webKey, slotOfLevel(2), at(8, 7), nil)
-	c.endTurnsUntilAsked(t, e)
+	c.hideVampire(t)
+	c.mustMove(t, c.master, "Pensantus", 17, 7)
+	c.mustCastArea(t, c.ana, "Pensantus", webKey, slotOfLevel(2), at(18, 3), nil)
+	c.mustMove(t, c.master, "Vampiro", 18, 3) // it enters: who is inside at the cast has the spell's effect instead
 	w := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
 	if w == nil || !w.GetHoldsNothing() {
 		t.Fatalf("the master's window = %v, want the vampire's save in the web, holding nothing", w)
