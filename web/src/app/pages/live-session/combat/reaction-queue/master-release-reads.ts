@@ -9,7 +9,7 @@ import type { CombatClient } from '../../../../core/combat/combat-client';
 import { readiedAim } from '../../../../core/combat/readied-aim';
 import { releaseStart } from '../../../../core/combat/readied-release';
 import type { GoneView } from '../../../../core/combat/release-text';
-import type { MasterReleasePicked } from './master-release';
+import type { MasterReleasePicked } from './master-release-picked';
 
 // What a step of the master reads from the server for itself (#938).
 

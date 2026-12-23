@@ -12,13 +12,10 @@ import {
 import {
   type Encounter,
   EncounterStatus,
-  type GetTurnOptionsResponse,
   type ReactionWindow,
-  type ReadiedAction,
   ReadiedKind,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { EffectRollKind } from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
-import type { SpellDetails } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import type { CombatClient } from '../../../../core/combat/combat-client';
 import type { AnswerResult, ReactionAnswer } from '../../../../core/combat/combat-client-types';
 import type { CombatState } from '../../../../core/combat/combat-state';
@@ -30,6 +27,7 @@ import {
 } from '../../../../core/combat/readied-release';
 import type { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { heldOfferOf } from '../../../../core/held-rolls/held-roll-offer';
+import type { MasterReleasePicked } from './master-release-picked';
 import { masterResult } from './master-release-result';
 import { heldWaitText } from './reaction-queue-text';
 import {
@@ -60,16 +58,6 @@ import { watchGroupSum } from '../attack-sheet/group-sum-follow';
 import { askDice } from '../readied-window-sheet/readied-ask-dice';
 import { readiedRays } from '../readied-window-sheet/readied-rays';
 import type { ReleaseResult, ReleaseRolled } from '../readied-window-sheet/release-result';
-
-/** What the list of creatures of the row held when the master asked to use the readied action. */
-export interface MasterReleasePicked {
-  readonly readied: ReadiedAction;
-  readonly options: GetTurnOptionsResponse | null;
-  readonly plan: ReleasePlan | null;
-  readonly pick: ReleasePick;
-  readonly target: string | null;
-  readonly details: SpellDetails | null;
-}
 
 /** What did not load when the step opened: the turn options of the readier, or the details of the held spell. */
 export type ReleaseUnread = 'options' | 'spell';

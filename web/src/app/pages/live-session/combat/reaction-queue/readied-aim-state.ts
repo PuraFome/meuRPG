@@ -12,7 +12,8 @@ import { ReadiedKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { masterRowWait, rollingDice } from '../../../../core/combat/readied-wait';
 import { releaseRollOf } from '../../../../core/combat/release-roll';
 import type { ReadiedDetails } from '../readied-window-sheet/readied-details';
-import type { MasterReleasePicked, ReleaseUnread } from './master-release';
+import type { MasterReleasePicked } from './master-release-picked';
+import type { ReleaseUnread } from './master-release';
 import { readiedOfWindow } from '../../../../core/combat/reaction-readied';
 import { readiedRefusalText } from '../../../../core/combat/readied-refusal';
 import {

@@ -4,7 +4,7 @@ import type { CombatClient } from '../../../../core/combat/combat-client';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import type { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import { ReleaseResult, type ReleaseRolled } from '../readied-window-sheet/release-result';
-import type { MasterReleasePicked } from './master-release';
+import type { MasterReleasePicked } from './master-release-picked';
 
 /** What the result of a step is made from: the window, what was picked, the combat now and what was rolled. */
 export function masterResult(of: {

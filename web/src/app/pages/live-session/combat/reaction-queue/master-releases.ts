@@ -18,7 +18,8 @@ import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { sayAnswer } from './reaction-queue-text';
-import { MasterRelease, type MasterReleasePicked, type ReleaseUnread } from './master-release';
+import type { MasterReleasePicked } from './master-release-picked';
+import { MasterRelease, type ReleaseUnread } from './master-release';
 
 /**
  * The roll steps the master has open (#938), by window. The combat view provides it, so a step outlives the queue that opened it
