@@ -231,6 +231,21 @@ describe('summon views: the lines of the sheet', () => {
       ),
     ).toBe('Habilidade · 1 ação · gasta 1 uso (restam 2)');
   });
+
+  it("says the slot, as a spell does, for a feature's summon whose use is gone (#874)", () => {
+    const feature = spell({
+      grantedBy: 'feature:chamado@mesa',
+      resourceKey: 'chamados',
+      usesLeft: 0,
+      slotMinLevel: 2,
+    });
+    expect(plain(costLineOf(feature, false, row(), 1))).toBe(
+      '1 ação · gasta um espaço de 3º nível',
+    );
+    expect(plain(costLineOf(feature, false, row({ pact: true }), 3))).toBe(
+      '3 criaturas · 1 ação · gasta um espaço de 3º nível (pacto)',
+    );
+  });
 });
 
 describe('summon views: the list, the keys and the dice', () => {

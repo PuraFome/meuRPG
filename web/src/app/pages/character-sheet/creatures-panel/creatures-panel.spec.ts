@@ -21,6 +21,7 @@ import {
   raven,
   summonAnswer,
 } from '../../../core/creatures/creatures-testing';
+import { summonCircle } from '../../../core/creatures/summon-circle-testing';
 import { OpenSessions } from '../../../core/play/open-sessions';
 import { CreaturesPanel } from './creatures-panel';
 import { nextTurn } from '../../../../test-settle';
@@ -122,6 +123,23 @@ describe('CreaturesPanel (E9-10, MR-037, RN-20)', () => {
     const { el, flat } = await setup({ access: { spells: [feature] } });
     expect(flat(el.querySelector('.cast__cost'))).toContain(
       'Gasta um uso, restam 2. Só durante uma sessão, fora de combate.',
+    );
+  });
+
+  it("a feature's summon with no use left that a slot may pay says the slot (#874)", async () => {
+    const feature = familiarSpell(undefined, {
+      spellKey: 'spell:feature-chamado@mesa',
+      namePt: 'Chamado da Matilha',
+      canRitual: false,
+      grantedBy: 'feature:chamado@mesa',
+      resourceKey: 'chamados',
+      usesLeft: 0,
+      slotMinLevel: 2,
+      circles: [summonCircle(2, [{ count: 1 }])],
+    });
+    const { el, flat } = await setup({ access: { spells: [feature] } });
+    expect(flat(el.querySelector('.cast__cost'))).toContain(
+      'Gasta um espaço de 2º nível ou maior. Só durante uma sessão, fora de combate.',
     );
   });
 

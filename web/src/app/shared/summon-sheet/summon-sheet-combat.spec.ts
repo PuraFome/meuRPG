@@ -13,6 +13,7 @@ import {
   summary,
   summonAnswer,
 } from '../../core/creatures/creatures-testing';
+import { summonCircle } from '../../core/creatures/summon-circle-testing';
 import { SummonSheet, type SummonSheetData } from './summon-sheet';
 import { nextTurn } from '../../../test-settle';
 import { fakeCombatClient } from '../../core/combat/combat-client-testing';
@@ -25,9 +26,11 @@ describe("SummonSheet in a combat: the group's initiative die", () => {
     diceMode: DiceMode,
     preference: DicePreference,
     send?: ReturnType<typeof vi.fn>,
+    spell = beastSpell(),
+    slots: [number, number, number, boolean?][] = [[3, 2, 2]],
   ) {
     const api = new FakeCreaturesClient();
-    api.options = summonAnswer([beastSpell()], [[3, 2, 2]]);
+    api.options = summonAnswer([spell], slots);
     api.catalog = [summary('monster:wolf', 'Lobo', { challengeRating: '1/4' })];
     const castSpell =
       send ??
@@ -42,7 +45,7 @@ describe("SummonSheet in a combat: the group's initiative die", () => {
     const data: SummonSheetData = {
       campaignId: 'camp',
       characterId: 'char-1',
-      spellKey: 'spell:conjure-animals',
+      spellKey: spell.spellKey,
       combat: {
         encounterId: 'enc',
         casterId: 'sal',
@@ -170,5 +173,42 @@ describe("SummonSheet in a combat: the group's initiative die", () => {
     expect(sent.slice(0, 7)).toEqual(asked.slice(0, 7));
     expect(sent.slice(8, 12)).toEqual(asked.slice(8, 12));
     expect(sent[12]).toEqual({ ...asked[12], confirmedRules: [MasterRule.ACTION_USED] });
+  });
+
+  it("a feature's summon with no use left casts with the slot chosen and the feature (#874)", async () => {
+    const feature = beastSpell({
+      spellKey: 'spell:feature-chamado@mesa',
+      namePt: 'Chamado da Matilha',
+      level: 1,
+      canCastWithSlot: false,
+      grantedBy: 'feature:chamado@mesa',
+      resourceKey: 'chamados',
+      usesLeft: 0,
+      slotMinLevel: 2,
+      circles: [summonCircle(2, [{ count: 1, type: 'beast', maxCr: '1/4' }])],
+    });
+    const { el, castSpell, settle } = await setup(
+      DiceMode.APP,
+      DicePreference.UNSPECIFIED,
+      undefined,
+      feature,
+      [[2, 2, 1, true]],
+    );
+    const radio = () => el.querySelector<HTMLInputElement>('app-slot-picker input[type=radio]')!;
+    expect(radio()).not.toBeNull();
+    radio().checked = true;
+    radio().dispatchEvent(new Event('change'));
+    await settle();
+    el.querySelector<HTMLButtonElement>('button[aria-label="Escolher Lobo"]')!.click();
+    await settle();
+    const go = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      flat(b)?.includes('Conjurar Chamado da Matilha'),
+    )!;
+    expect(isOff(go)).toBe(false);
+    go.click();
+    await settle();
+    const sent = castSpell.mock.calls[0] as unknown[];
+    expect(sent[4]).toEqual({ level: 2, pact: true });
+    expect(sent[12]).toEqual({ grantedBy: 'feature:chamado@mesa' });
   });
 });
