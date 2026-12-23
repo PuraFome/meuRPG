@@ -76,7 +76,11 @@ The master reads everything; a player reads the effects the master leaves visibl
 The label of an effect that gives conditions (`labelFor`, `labelForOthers`) and the log's `CONDITIONS_CHANGED` line (`withoutOwnerOnly`) leave out the ones the viewer may not read, and a log line whose readable conditions did not change is not sent.
 An effect the master hides turns, in the sources of a roll, into `OTHER_SOURCE` ("Outra fonte") for everyone but the master, the roller included, whether the source is a condition the effect gives or a modifier: `advantage.HideFor` is the one rule and `combatViewer.hidesSource`, `hiddenToRoller` and `checkMode.hide` put it on every road.
 The DC of an effect is the master's and the caster's player's, and the player's whose creature rolls the save when the table rule `show_save_dc` is on (`combatViewer.saveDCFor`).
-`combatViewer.readsEffect` is the one reading of whether a viewer reads an effect.
+`combatViewer.readsEffect` says whether a viewer reads an effect on a creature: the cards, the labels, the save's question and its answer use it.
+Two readings are separate from it.
+The wait for another player's save (`effectSaveWait`) names the roller only for a visible effect of audience `all`.
+The log lines go by what their event keeps: `Secret` (`effectHiddenFrom`) and `OwnerOnly` (`effectLineVisible`).
+The line of a saving throw is `OwnerOnly` unless the effect's audience is `all`.
 The saving throw of an effect its roller's player may not read reaches them as the ability and "Outra fonte".
 `effecttext.UnreadPrompt` shapes the question and `effecttext.UnreadResult` the answer: no DC, no `effect_ended`, no `text_pt`.
 The event keeps that answer (`lastingEvent.Quiet`), so a retry reads the same.

@@ -726,7 +726,8 @@ export type EffectSavePrompt = Message<"meurpg.play.v1.EffectSavePrompt"> & {
   phase: EffectPhase;
 
   /**
-   * The DC: only the master, and the caster's own player.
+   * The DC: only the master, the caster's own player and, when the table shows the DC of a
+   * save, the roller's own player.
    *
    * @generated from field: optional int32 dc = 6;
    */
@@ -953,7 +954,8 @@ export type EffectSaveResult = Message<"meurpg.play.v1.EffectSaveResult"> & {
   textPt: string;
 
   /**
-   * The DC, only for the master.
+   * The DC: only for the master and, when the table shows the DC of a save, for the roller's
+   * own player.
    *
    * @generated from field: optional int32 dc = 12;
    */

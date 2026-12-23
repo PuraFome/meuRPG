@@ -9,6 +9,7 @@ import (
 
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoregistry"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -38,29 +39,59 @@ type quietScene struct {
 	key, race string
 	dc        int32
 	visible   bool
+	audience  playv1.EffectAudience
 	showDC    bool
 }
 
-// quietFight puts the effect on Toren on his turn and ends it, which asks him to save: it returns
-// the world and the window.
+// quietFight puts the effect on Toren, cast by an NPC no player sees, and ends his turn, which asks him
+// to save: it returns the world and the window.
 func quietFight(t *testing.T, s quietScene) (*world, string) {
 	t.Helper()
 	w := newWorld(t)
-	mage := w.reactionFight()
+	w.reactionFight()
 	w.torenOfRace(s.race)
 	if s.showDC {
 		w.showSaveDC(true)
 	}
-	w.quietEffect(mage, s)
+	w.quietEffect(w.combatant(w.hiddenNPC), s)
+	window := w.nextSave()
+	return w, window
+}
+
+// nextSave ends the turns up to the end of Toren's next one, and returns the window of the save it asks.
+func (w *world) nextSave() string {
+	w.t.Helper()
 	toren := w.combatant(w.toren)
-	must(w.master.combat.EndTurn(t.Context(), rq(&playv1.EndTurnRequest{
+	w.onTurnOf(toren.GetId())
+	must(w.master.combat.EndTurn(w.t.Context(), rq(&playv1.EndTurnRequest{
 		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), IdempotencyKey: newKey(), ExpectedCombatantId: toren.GetId(), DiscardPendingDamage: true,
 	})))
 	win := windowOfKind(w.caio, w, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
 	if win == nil {
-		t.Fatal("Toren's save is not asked")
+		w.t.Fatal("Toren's save is not asked")
 	}
-	return w, win.GetId()
+	return win.GetId()
+}
+
+// quietSameConditions gives Toren and the effect on him the one condition, whatever the effect of the
+// catalog gives, so that two effects that ask the same ability differ in nothing else.
+func (w *world) quietSameConditions() {
+	w.t.Helper()
+	ctx, conditions, toren := w.t.Context(), []string{"condition:paralyzed"}, w.combatant(w.toren).GetId()
+	if _, err := w.pool.Exec(ctx, `UPDATE combatant_states SET condition_keys = $1 WHERE combatant_id = $2`, conditions, toren); err != nil {
+		w.t.Fatal(err)
+	}
+	if _, err := w.pool.Exec(ctx, `UPDATE combatants SET conditions = $1, effect_conditions = $1 WHERE id = $2`, conditions, toren); err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+// quietDC changes the DC of the effect on Toren.
+func (w *world) quietDC(dc int32) {
+	w.t.Helper()
+	if _, err := w.pool.Exec(w.t.Context(), `UPDATE combatant_states SET save_dc = $1 WHERE combatant_id = $2`, dc, w.combatant(w.toren).GetId()); err != nil {
+		w.t.Fatal(err)
+	}
 }
 
 // torenOfRace gives Toren's sheet the race.
@@ -78,7 +109,7 @@ func (w *world) quietEffect(caster *playv1.Combatant, s quietScene) {
 	toren := w.combatant(w.toren)
 	must(w.master.lasting.AddLastingEffect(w.t.Context(), rq(&playv1.AddLastingEffectRequest{
 		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), IdempotencyKey: newKey(), CatalogKey: s.key,
-		TargetIds: []string{toren.GetId()}, CasterId: caster.GetId(), SaveDc: new(s.dc), PlayerVisible: &s.visible, PlayerLabel: quietLabel,
+		TargetIds: []string{toren.GetId()}, CasterId: caster.GetId(), SaveDc: new(s.dc), PlayerVisible: &s.visible, Audience: s.audience, PlayerLabel: quietLabel,
 		Duration: &playv1.EffectDurationChoice{Kind: playv1.EffectDurationKind_EFFECT_DURATION_KIND_ROUNDS, Rounds: 10, AnchorCombatantId: toren.GetId()},
 	})))
 }
@@ -108,23 +139,10 @@ var (
 )
 
 // settled is the message with what two worlds differ in by nature fixed: the ids, named by the order they
-// first appear in, the timestamps and how long a wait has run. Of the reader's own combatant only the id
-// and the label stay: the conditions an effect gives a character are its player's to read.
+// first appear in, the timestamps and how long a wait has run.
 func settled(t *testing.T, msg proto.Message) proto.Message {
 	t.Helper()
 	cp := proto.Clone(msg)
-	var enc *playv1.Encounter
-	switch m := cp.(type) {
-	case *playv1.GetEncounterResponse:
-		enc = m.GetEncounter()
-	case *playv1.RollEffectSaveResponse:
-		enc = m.GetEncounter()
-	}
-	for i, c := range enc.GetCombatants() {
-		if c.GetMine() {
-			enc.Combatants[i] = &playv1.Combatant{Id: c.GetId(), Label: c.GetLabel()}
-		}
-	}
 	body, err := protojson.Marshal(cp)
 	if err != nil {
 		t.Fatal(err)
@@ -175,18 +193,36 @@ func (q *quietTaker) inspect(p *person, name string, r reply) {
 	for _, f := range q.w.inspect(p, r, nil) {
 		q.t.Errorf("%s: %s", name, f)
 	}
-	q.parts = append(q.parts, quietPart{name, r.msg})
+	q.parts = append(q.parts, quietPart{name, typed(q.t, r.msg)})
+}
+
+// typed is a message of the call harness, which is dynamic, as its generated type.
+func typed(t *testing.T, msg proto.Message) proto.Message {
+	t.Helper()
+	body, err := proto.Marshal(msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kind, err := protoregistry.GlobalTypes.FindMessageByName(msg.ProtoReflect().Descriptor().FullName())
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := kind.New().Interface()
+	if err := proto.Unmarshal(body, out); err != nil {
+		t.Fatal(err)
+	}
+	return out
 }
 
 // answer has Caio roll the save and retry the call, which reads the same: the dice and saved alone.
-func (q *quietTaker) answer(window string, saved bool, face int32) {
+func (q *quietTaker) answer(round, window string, saved bool, face int32) {
 	q.t.Helper()
 	key := newKey()
 	var results []*playv1.EffectSaveResult
-	for _, name := range []string{"the answer", "the retried answer"} {
+	for _, name := range []string{round + " the answer", round + " the retried answer"} {
 		r := q.w.quietRoll(q.w.caio, window, key, face, true) // the gnome has advantage
 		q.inspect(q.w.caio, name, r)
-		res := r.msg.(*playv1.RollEffectSaveResponse).GetResult()
+		res := typed(q.t, r.msg).(*playv1.RollEffectSaveResponse).GetResult()
 		if res.Dc != nil || res.GetEffectEnded() || res.GetTextPt() != "" || res.GetSaved() != saved || res.GetD20() != face {
 			q.t.Errorf("%s = %v, want the dice and saved = %v, with no DC, end nor text", name, res, saved)
 		}
@@ -197,20 +233,45 @@ func (q *quietTaker) answer(window string, saved bool, face int32) {
 	}
 }
 
-// quietParts is everything the players and the TV are told of a save: the question, the answer, the
-// retried answer and what they read after it, with the live hints.
-func quietParts(t *testing.T, s quietScene, face int32) (parts []quietPart, hints map[string]string) {
+// quietRounds are the saves of one world, in order: a failure leaves the effect on Toren, and a pass
+// ends it, so the next round puts it on him again.
+var quietRounds = []struct {
+	name     string
+	showDC   bool
+	dc, face int32
+}{
+	{"a failure", false, quietHighDC, 5},
+	{"a failure with the rule", true, quietHighDC, 5},
+	{"a pass with the rule", true, quietLowDC, 15},
+	{"a pass", false, quietLowDC, 15},
+}
+
+// quietParts is everything the players and the TV are told of the saves of the effect: each question,
+// answer, retried answer and what they read after it, with the live hints. The roller is a gnome, whose
+// advantage against magic is a reason of the roll.
+func quietParts(t *testing.T, key string) (parts []quietPart, hints map[string]string) {
 	t.Helper()
+	s := quietScene{key: key, race: "race:gnome", dc: quietHighDC}
 	w, window := quietFight(t, s)
+	w.quietSameConditions()
 	q := &quietTaker{t: t, w: w}
 	w.secrets.add(&canary{needle: quietLabel, kind: "effect-label"})
-	if s.dc == quietHighDC {
-		w.secrets.number("quiet-save-dc", quietHighDC, "dc")
-	}
+	w.secrets.number("quiet-save-dc", quietHighDC, "dc")
 	got := w.hiddenOnlyEvents(func() {
-		q.read("asked")
-		q.answer(window, s.dc == quietLowDC, face)
-		q.read("answered")
+		for i, round := range quietRounds {
+			if i > 0 {
+				if quietRounds[i-1].dc == quietLowDC {
+					w.quietEffect(w.combatant(w.hiddenNPC), s)
+					w.quietSameConditions()
+				}
+				window = w.nextSave()
+			}
+			w.showSaveDC(round.showDC)
+			w.quietDC(round.dc)
+			q.read(round.name + " asked")
+			q.answer(round.name, window, round.dc == quietLowDC, round.face)
+			q.read(round.name + " answered")
+		}
 	})
 	for _, p := range q.parts {
 		wantNoQuietWord(t, p)
@@ -237,25 +298,10 @@ func wantNoQuietWord(t *testing.T, p quietPart) {
 }
 
 func TestRN10_ASaveOfAHiddenEffectReadsTheSameWhateverTheEffectIs(t *testing.T) {
-	for name, tc := range map[string]struct {
-		dc, face int32
-	}{"a pass": {quietLowDC, 15}, "a failure": {quietHighDC, 5}} {
-		for _, showDC := range []bool{false, true} {
-			t.Run(name+"/rule "+strconv.FormatBool(showDC), func(t *testing.T) {
-				// A gnome: the advantage against magic is a reason of this roll.
-				checkSameSaves(t, quietScene{race: "race:gnome", dc: tc.dc, showDC: showDC}, tc.face)
-			})
-		}
-	}
-}
-
-func checkSameSaves(t *testing.T, s quietScene, face int32) {
-	t.Helper()
 	var runs [][]quietPart
 	var hints []map[string]string
 	for _, key := range quietEffects {
-		s.key = key
-		parts, h := quietParts(t, s, face)
+		parts, h := quietParts(t, key)
 		runs, hints = append(runs, parts), append(hints, h)
 	}
 	wantSameParts(t, runs[0], runs[1])
@@ -283,17 +329,20 @@ func wantSameParts(t *testing.T, a, b []quietPart) {
 // what a pass does; the player of an effect in the open reads them as the table lets them.
 func TestRN10_TheQuestionOfASaveFollowsWhoMayReadTheEffect(t *testing.T) {
 	for _, visible := range []bool{false, true} {
-		for _, showDC := range []bool{false, true} {
-			t.Run("visible "+strconv.FormatBool(visible)+"/rule "+strconv.FormatBool(showDC), func(t *testing.T) {
-				checkQuietQuestion(t, quietScene{key: "spell:hold-person", race: "race:gnome", dc: quietHighDC, visible: visible, showDC: showDC})
-			})
-		}
+		t.Run("visible "+strconv.FormatBool(visible), func(t *testing.T) {
+			s := quietScene{key: "spell:hold-person", race: "race:gnome", dc: quietHighDC, visible: visible}
+			w, _ := quietFight(t, s)
+			for _, showDC := range []bool{false, true} {
+				s.showDC = showDC
+				w.showSaveDC(showDC)
+				checkQuietQuestion(t, w, s)
+			}
+		})
 	}
 }
 
-func checkQuietQuestion(t *testing.T, s quietScene) {
+func checkQuietQuestion(t *testing.T, w *world, s quietScene) {
 	t.Helper()
-	w, _ := quietFight(t, s)
 	const kind = playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE
 	master := windowOfKind(w.master, w, kind).GetEffectSave()
 	wantNamedQuestion(t, "the master", master, quietHighDC)
@@ -341,20 +390,63 @@ func TestRN10_TheAnswerToASaveFollowsWhoRolledIt(t *testing.T) {
 	for name, tc := range map[string]struct {
 		visible, master bool
 	}{"the master rolls a hidden one": {false, true}, "the player rolls one in the open": {true, false}} {
-		for _, showDC := range []bool{false, true} {
-			t.Run(name+"/rule "+strconv.FormatBool(showDC), func(t *testing.T) {
-				w, window := quietFight(t, quietScene{key: "spell:hold-person", race: "race:human", dc: quietLowDC, visible: tc.visible, showDC: showDC})
-				who := w.caio
-				if tc.master {
-					who = w.master
+		t.Run(name, func(t *testing.T) {
+			s := quietScene{key: "spell:hold-person", race: "race:human", dc: quietLowDC, visible: tc.visible}
+			w, window := quietFight(t, s)
+			who := w.caio
+			if tc.master {
+				who = w.master
+			}
+			for _, showDC := range []bool{false, true} {
+				if showDC { // the pass ended the effect: it is put on Toren again
+					w.quietEffect(w.combatant(w.hiddenNPC), s)
+					window = w.nextSave()
 				}
-				res := w.quietRoll(who, window, newKey(), 15, false).msg.(*playv1.RollEffectSaveResponse).GetResult()
+				w.showSaveDC(showDC)
+				res := typed(t, w.quietRoll(who, window, newKey(), 15, false).msg).(*playv1.RollEffectSaveResponse).GetResult()
 				if !res.GetSaved() || !res.GetEffectEnded() || res.GetTextPt() != "Imobilizar Pessoa acabou." || (res.Dc != nil) != (tc.master || showDC) {
-					t.Errorf("the answer = %v, want the effect ended and named", res)
+					t.Errorf("rule %v: the answer = %v, want the effect ended and named", showDC, res)
 				}
-			})
+			}
+		})
+	}
+}
+
+// The line of a save follows the audience of its effect: of one that only the target's player reads,
+// another player and the table screen have none, and the master and that player have it (RN-10).
+func TestRN10_TheLineOfASaveFollowsTheAudienceOfItsEffect(t *testing.T) {
+	for name, audience := range map[string]playv1.EffectAudience{
+		"for its owner": playv1.EffectAudience_EFFECT_AUDIENCE_OWNER,
+		"for all":       playv1.EffectAudience_EFFECT_AUDIENCE_ALL,
+	} {
+		t.Run(name, func(t *testing.T) {
+			w, window := quietFight(t, quietScene{key: "spell:hold-person", race: "race:human", dc: quietLowDC, visible: true, audience: audience})
+			w.quietRoll(w.caio, window, newKey(), 15, false)
+			all := audience == playv1.EffectAudience_EFFECT_AUDIENCE_ALL
+			for who, want := range map[*person]bool{w.master: true, w.caio: true, w.ana: all} {
+				if got := w.readsSaveLine(who); got != want {
+					t.Errorf("%s reads the line of the save = %v, want %v", who.name, got, want)
+				}
+			}
+			if r := w.tvAnswer(); !all && contains(r.body, "Imobilizar") {
+				t.Errorf("the table screen holds the effect: %s", r.body)
+			}
+		})
+	}
+}
+
+// readsSaveLine says the person's log has the line of a passed save of an effect.
+func (w *world) readsSaveLine(p *person) bool {
+	w.t.Helper()
+	log := typed(w.t, w.ok(p.name+" ListCombatLog", w.reads(p)[1]).msg).(*playv1.ListCombatLogResponse)
+	for _, round := range log.GetRounds() {
+		for _, e := range round.GetEntries() {
+			if e.GetEffect().GetChange() == playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_SAVED {
+				return true
+			}
 		}
 	}
+	return false
 }
 
 // A held roll of the save: a halfling's 1 asks Lucky, and the answer that follows is read like any other.
@@ -363,7 +455,7 @@ func TestRN10_TheAnswerAfterAHeldRollOfAHiddenEffectsSaveSaysNoMore(t *testing.T
 		t.Run("visible "+strconv.FormatBool(visible), func(t *testing.T) {
 			w, window := quietFight(t, quietScene{key: "spell:hold-person", race: "race:halfling", dc: quietLowDC, visible: visible, showDC: true})
 			asked := w.quietRoll(w.caio, window, newKey(), 1, false)
-			hold := asked.msg.(*playv1.RollEffectSaveResponse).GetHeldRollOffer().GetHoldId()
+			hold := typed(t, asked.msg).(*playv1.RollEffectSaveResponse).GetHeldRollOffer().GetHoldId()
 			if hold == "" {
 				t.Fatalf("the 1 asks no question: %s", asked.body)
 			}
@@ -373,7 +465,7 @@ func TestRN10_TheAnswerAfterAHeldRollOfAHiddenEffectsSaveSaysNoMore(t *testing.T
 			var answers []*playv1.EffectSaveResult
 			for range 2 { // the answer, and its retry
 				r := w.ok("AnswerHeldRoll", w.caio.call(playv1connect.ResourceServiceAnswerHeldRollProcedure, req))
-				answers = append(answers, r.msg.(*playv1.AnswerHeldRollResponse).GetEffectSave().GetResult())
+				answers = append(answers, typed(t, r.msg).(*playv1.AnswerHeldRollResponse).GetEffectSave().GetResult())
 			}
 			wantHeldAnswers(t, answers, visible)
 		})

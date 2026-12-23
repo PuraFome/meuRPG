@@ -1621,7 +1621,8 @@ type EffectSavePrompt struct {
 	AbilityNamePt string `protobuf:"bytes,4,opt,name=ability_name_pt,json=abilityNamePt,proto3" json:"ability_name_pt,omitempty"`
 	// Whether it is asked at the end or at the start of the target's turn.
 	Phase EffectPhase `protobuf:"varint,5,opt,name=phase,proto3,enum=meurpg.play.v1.EffectPhase" json:"phase,omitempty"`
-	// The DC: only the master, and the caster's own player.
+	// The DC: only the master, the caster's own player and, when the table shows the DC of a
+	// save, the roller's own player.
 	Dc *int32 `protobuf:"varint,6,opt,name=dc,proto3,oneof" json:"dc,omitempty"`
 	// The bonus of the roll for who answers, and whether the app knows it (a basic-sheet
 	// NPC has none).
@@ -1924,7 +1925,8 @@ type EffectSaveResult struct {
 	EffectEnded bool `protobuf:"varint,10,opt,name=effect_ended,json=effectEnded,proto3" json:"effect_ended,omitempty"`
 	// "Imobilizar Pessoa acabou." and similar.
 	TextPt string `protobuf:"bytes,11,opt,name=text_pt,json=textPt,proto3" json:"text_pt,omitempty"`
-	// The DC, only for the master.
+	// The DC: only for the master and, when the table shows the DC of a save, for the roller's
+	// own player.
 	Dc *int32 `protobuf:"varint,12,opt,name=dc,proto3,oneof" json:"dc,omitempty"`
 	// The Bardic Inspiration die the player added after the d20, already in `total`: its size
 	// and the face rolled (both 0 when no die was added). A scalar pair, not a BonusDie,

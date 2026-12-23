@@ -372,7 +372,7 @@ func (s *Service) loadEffectSave(ctx context.Context, c *combatTx, x *effectSave
 		x.dc = defaultEffectDC
 	}
 	x.ev = actionEvent{Round: c.enc.Round, Secret: s.effectHiddenFrom(st, []playdb.Combatant{x.reactor}), Actor: x.reactor.ID, Key: conv.OrZero(st.SourceKey)}
-	x.le = &lastingEvent{Key: conv.OrZero(st.SourceKey), Change: "saved", Targets: []string{x.reactor.ID}, Caster: conv.OrZero(st.SourceID), Ability: x.ability, DC: x.dc, Effects: []string{st.ID}}
+	x.le = &lastingEvent{Key: conv.OrZero(st.SourceKey), Change: "saved", Targets: []string{x.reactor.ID}, Caster: conv.OrZero(st.SourceID), Ability: x.ability, DC: x.dc, Effects: []string{st.ID}, OwnerOnly: st.Audience != audienceAll}
 	if x.cs, err = listCombatants(ctx, c); err != nil {
 		return err
 	}

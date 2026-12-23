@@ -2,34 +2,40 @@ package play
 
 import (
 	"slices"
-	"strconv"
 	"testing"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
 // Web asks its save at the start of the turn, and a failure adds another effect (RN-22): the added one
-// keeps the visibility and the audience of the web, so the player of who is caught reads it only when
-// they read the web (RN-10).
-func TestAnEffectAFailedSaveAddsKeepsTheVisibilityOfItsSource(t *testing.T) {
+// keeps the visibility and the audience of the web, so who reads it is who reads the web (RN-10).
+func TestAnEffectAFailedSaveAddsKeepsTheVisibilityAndAudienceOfItsSource(t *testing.T) {
 	t.Parallel()
-	for _, visible := range []bool{false, true} {
-		t.Run("visible "+strconv.FormatBool(visible), func(t *testing.T) {
+	for name, tc := range map[string]struct {
+		visible  bool
+		audience playv1.EffectAudience
+	}{
+		"hidden":                {false, playv1.EffectAudience_EFFECT_AUDIENCE_OWNER},
+		"visible to its owner":  {true, playv1.EffectAudience_EFFECT_AUDIENCE_OWNER},
+		"visible to all":        {true, playv1.EffectAudience_EFFECT_AUDIENCE_ALL},
+		"hidden though for all": {false, playv1.EffectAudience_EFFECT_AUDIENCE_ALL},
+	} {
+		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			checkAddedEffectReaders(t, visible)
+			checkAddedEffectReaders(t, tc.visible, tc.audience)
 		})
 	}
 }
 
 // failedWebSave has Toren start his turn in a web and the master fail the save for him.
-func failedWebSave(t *testing.T, visible bool) (*armed, *playv1.Encounter) {
+func failedWebSave(t *testing.T, visible bool, audience playv1.EffectAudience) (*armed, *playv1.Encounter) {
 	t.Helper()
 	a := newCasters(t)
 	e := a.closeFight(t)
 	rounds := a.rounds(t, 10, "Pensantus")
 	a.mustAddEffect(t, e, webSpell, []string{"Toren"}, func(r *playv1.AddLastingEffectRequest) {
 		rounds(r)
-		r.PlayerVisible = &visible
+		r.PlayerVisible, r.Audience = &visible, audience
 	})
 	const kind = playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE
 	for range 8 { // the turns pass until Toren's starts and his save is asked
@@ -50,18 +56,87 @@ func failedWebSave(t *testing.T, visible bool) (*armed, *playv1.Encounter) {
 	return a, e
 }
 
-func checkAddedEffectReaders(t *testing.T, visible bool) {
+func checkAddedEffectReaders(t *testing.T, visible bool, audience playv1.EffectAudience) {
 	t.Helper()
 	const restrained = "effect:web-restrained"
-	a, e := failedWebSave(t, visible)
+	a, e := failedWebSave(t, visible, audience)
 	if cardOf(t, byLabel(t, a.get(t, a.master), "Toren"), restrained) == nil {
 		t.Fatal("the master reads no added effect")
 	}
-	if got := cardOf(t, byLabel(t, a.get(t, a.caio), "Toren"), restrained) != nil; got != visible {
-		t.Errorf("Toren's player reads the card of the added effect = %v, want %v", got, visible)
+	toAll := visible && audience == playv1.EffectAudience_EFFECT_AUDIENCE_ALL
+	for name, who := range map[string]struct {
+		u    *user
+		want bool
+	}{"Toren's player": {a.caio, visible}, "another player": {a.ana, toAll}} {
+		if got := cardOf(t, byLabel(t, a.get(t, who.u), "Toren"), restrained) != nil; got != who.want {
+			t.Errorf("%s reads the card of the added effect = %v, want %v", name, got, who.want)
+		}
+		read := slices.ContainsFunc(logEntries(a.log(t, who.u, e)), func(l *playv1.CombatLogEntry) bool { return l.GetEffect().GetSourceKey() == restrained })
+		if read != who.want {
+			t.Errorf("%s has a line of the added effect = %v, want %v", name, read, who.want)
+		}
 	}
-	read := slices.ContainsFunc(logEntries(a.log(t, a.caio, e)), func(l *playv1.CombatLogEntry) bool { return l.GetEffect().GetSourceKey() == restrained })
-	if read != visible {
-		t.Errorf("Toren's player's log has a line of the added effect = %v, want %v", read, visible)
+}
+
+// quietHold is a fighter table that shows the DC of a save, with a Hold Person the master hides on
+// Toren and his save asked.
+func quietHold(t *testing.T, race string) (*armed, *playv1.Encounter, *playv1.ReactionWindow) {
+	t.Helper()
+	a := fighterTable(t, race)
+	a.setRules(t, showSaveDC)
+	e := a.closeFight(t)
+	rounds := a.rounds(t, 10, "Toren")
+	a.mustAddEffect(t, e, holdPerson, []string{"Toren"}, func(r *playv1.AddLastingEffectRequest) {
+		rounds(r)
+		r.PlayerVisible = new(false)
+	})
+	a.passTo(t, e, "Toren")
+	if _, err := a.endTurnRaw(t, a.master, e, true); err != nil {
+		t.Fatalf("EndTurn() error = %v", err)
+	}
+	w := a.windowOf(t, a.caio, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
+	if w == nil {
+		t.Fatal("Toren's save is not asked")
+	}
+	return a, e, w
+}
+
+// Indomitable on the save of a hidden effect is asked after a failed roll and after a passed one, in the
+// same words, which say neither (RN-10).
+func TestRN10_IndomitableOnAHiddenEffectsSaveAsksTheSameAfterAPassAndAFailure(t *testing.T) {
+	t.Parallel()
+	for name, face := range map[string]int32{"a failure": indomitableDC - 5, "a pass": indomitableDC + 5} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, e, w := quietHold(t, "")
+			res, err := a.rollEffectSave(t, a.caio, e, w.GetId(), effectSaveFace(face))
+			question := res.GetHeldRollOffer().GetIndomitable()
+			if err != nil || res.GetResult() != nil || question == nil || question.GetFailed() {
+				t.Fatalf("RollEffectSave() = %v, %v; want Indomitable's question alone, saying no result", res, err)
+			}
+		})
+	}
+}
+
+// The table's Inspiration on the save of a hidden spell is taken from a gnome, whose advantage is against
+// what the effect is, as from a human, who has none (RN-10).
+func TestRN10_InspirationOnAHiddenSpellsSaveIsTakenWhateverTheRollersRace(t *testing.T) {
+	t.Parallel()
+	for name, race := range map[string]string{"human": "", "gnome": "race:gnome"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, e, w := quietHold(t, race)
+			a.correct(t, a.toren, func(r *playv1.AdjustCharacterVitalsRequest) { // no Indomitable left to ask about
+				r.ResourcesUsed = []*playv1.ResourceUsed{{Key: "indomitable", Used: 1}}
+			})
+			f := favorFightOf(t, a, e)
+			f.give(t, a.toren)
+			res, err := f.rollEffectSave(t, a.caio, e, w.GetId(), func(r *playv1.RollEffectSaveRequest) {
+				r.Roll, r.SpendFavor = &playv1.RollEffectSaveRequest_RollInApp{RollInApp: true}, true
+			})
+			if err != nil || len(res.GetResult().GetD20Faces()) != 2 || f.favorHolds(t) {
+				t.Errorf("RollEffectSave() = %v, %v; want the two dice and the Inspiration spent", res, err)
+			}
+		})
 	}
 }

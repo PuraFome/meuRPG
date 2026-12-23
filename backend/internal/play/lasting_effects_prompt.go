@@ -16,8 +16,8 @@ import (
 
 // The question of a reaction window of kind EFFECT_SAVE, for whoever answers it (RN-22): the
 // ability of the saving throw, the bonus, how the d20 rolls and what a pass does. The DC is
-// the master's, and the caster's own player's; the DC of an NPC's effect never reaches a
-// player (RN-10, RN-20). Of an effect the reader may not read (readsEffect) they get the ability
+// read by the master, the caster's own player and, when the table shows the DC of a save, the
+// roller's own player (RN-10, RN-20, RN-24). Of an effect the reader may not read (readsEffect) they get the ability
 // and "Outra fonte" (effecttext.UnreadPrompt).
 
 // effectOf finds the effect row an effect window is about, in the combat as the view reads it.
