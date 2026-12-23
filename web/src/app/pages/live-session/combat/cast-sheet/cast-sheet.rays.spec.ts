@@ -621,3 +621,16 @@ describe("CastSheet: the master's warning over the typed rays", () => {
     expect(sent[12]).toEqual({ ...asked[12], confirmedRules: [MasterRule.SPELL_RANGE] });
   });
 });
+
+describe('CastSheet: the master hands out rays past the number of the slot', () => {
+  it('asks a typed row for each ray dealt, and says the count only once', async () => {
+    const s = await open({ master: true });
+    await s.give('Goblin', 3);
+    await s.give('Esqueleto', 1);
+    expect(s.rows()).toHaveLength(4);
+    expect(plain(s.confirm()!.textContent)).toBe('Confirmar os 4 raios');
+    expect(s.text()).toContain('Alvos demais para este espaço: no máximo 3');
+    expect(s.text()).not.toContain('raios distribuídos');
+    expect(s.text()).not.toContain('Distribua todos os raios');
+  });
+});
