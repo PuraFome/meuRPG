@@ -141,10 +141,10 @@ test(
 async function expectTwoCritsAndANaturalOne(player: Page): Promise<void> {
   const done = player.getByRole('dialog', { name: 'Você conjurou Raio Ardente' });
   const first = done.getByRole('region', { name: 'Goblin 1', exact: true });
-  await expect(first.locator('.pill')).toHaveText([/Crítico$/, /Crítico$/]);
+  await expect(first.locator('.pill')).toHaveText([/Crítico\s*$/, /Crítico\s*$/]);
   await expect(first.getByText('20 + 6 = 26', { exact: true })).toHaveCount(2);
   const second = done.getByRole('region', { name: 'Goblin 2', exact: true });
-  await expect(second.locator('.pill')).toHaveText([/Errou · 1 natural$/]);
+  await expect(second.locator('.pill')).toHaveText([/Errou · 1 natural\s*$/]);
   await expect(second.getByText('1 + 6 = 7', { exact: true })).toHaveCount(1);
 }
 
@@ -211,13 +211,18 @@ test(
       await expect(sheet.getByText('Dois d20 para cada raio, na ordem em que saíram (1 a 20 cada).')).toBeVisible();
       const fields = sheet.getByRole('list', { name: 'O d20 de cada raio' }).getByRole('textbox');
       await expect(fields).toHaveCount(6);
+      // Tapped away and back to the suggestion: it goes as no mode, so no ray after the first is asked a reason.
+      const modes = sheet.getByRole('radiogroup', { name: 'Como rolar o d20' });
+      await modes.getByText('Normal', { exact: true }).click();
+      await modes.getByText('Desvantagem', { exact: true }).click();
+      await expect(fields).toHaveCount(6);
       for (const [i, face] of ['20', '20', '20', '20', '1', '1'].entries()) {
         await fields.nth(i).fill(face);
       }
       const confirm = sheet.getByRole('button', { name: 'Confirmar os 3 raios' });
       await confirm.click();
 
-      await expect(sheet.getByRole('alert')).toHaveText(/Os raios 2 e 3 levam só um d20: digite de novo\.$/);
+      await expect(sheet.getByRole('alert')).toHaveText(/Os raios 2 e 3 levam só um d20 cada: digite de novo\.$/);
       await expect(fields).toHaveCount(4);
       await expect(fields.nth(2)).toBeFocused();
       await sheet.getByLabel('d20 do raio 2, Goblin 1', { exact: true }).fill('20');
