@@ -106,6 +106,26 @@ describe('CombatColumn item modifiers', () => {
     expect(el.querySelector('.shield-note')).toBeNull();
     expect(el.querySelector('.modifiers__reason')!.textContent).toContain('deixa o escudo parado');
   });
+
+  it('names the weapons of a number that does not come from the weapon itself', () => {
+    const el = setup({
+      attacks: [
+        { ...attack('longbow'), namePt: 'Arco longo' },
+        { ...attack('shortbow'), namePt: 'Arco curto' },
+        { ...attack('sword'), namePt: 'Espada longa' },
+      ],
+      itemModifiers: [
+        mod('damage:longbow', 'bracers', { value: 2, sourceNamePt: 'Braçadeiras' }),
+        mod('damage:shortbow', 'bracers', { value: 2, sourceNamePt: 'Braçadeiras' }),
+        mod('attack:sword', 'sword'),
+        mod('damage:sword', 'sword'),
+      ],
+    });
+    const text = el.querySelector('.modifiers')!.textContent!.replace(/\s+/g, ' ');
+    expect(text).toContain('no dano com Arco longo e Arco curto');
+    expect(text).toContain('no ataque e no dano');
+    expect(text).not.toContain('no ataque e no dano com');
+  });
 });
 
 describe('CombatColumn "Ataques" +N chip', () => {
