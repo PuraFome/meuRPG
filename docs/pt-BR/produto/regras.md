@@ -78,7 +78,7 @@ As marcas de uma arma (mágica, prateada, adamantina) e os bônus mágicos (+1 a
   - Nunca enquanto o personagem está em um combate.
   - O mestre muda a lista a qualquer momento, sem gastar a troca do dono.
   - Menos magias que o limite é permitido, e os minutos que o SRD pede para preparar não são contados.
-  - A concentração numa magia que sai da lista continua, e também uma conjuração já declarada (uma conjuração em andamento, uma magia preparada como ação, uma conjuração à espera de uma reação ou de um dado). Uma conjuração em andamento, também um ritual, termina como começou enquanto uma classe da ficha ainda puder conjurar a magia. Uma conjuração ainda não declarada é recusada.
+  - A concentração numa magia que sai da lista continua, e também uma conjuração já declarada (uma conjuração em andamento, uma magia preparada como ação, uma conjuração à espera de uma reação ou de um dado). Uma conjuração em andamento, também um ritual, termina como começou enquanto uma classe da ficha ainda puder conjurar a magia, também quando o mestre tira a magia das magias conhecidas ou do grimório nesse meio tempo. Uma conjuração ainda não declarada é recusada.
 - **Talentos.** Só o mestre adiciona ou remove um talento no editor da ficha. Os talentos de um jogador vêm da subida de nível guiada, e um salvamento do jogador que os altere é recusado.
 - **Configurações de jogo.** As duas configurações das Palavras de Interrupção, o "Perguntar" e a chave "Também nas jogadas de aliados", não são cobertas pela trava da ficha.
   - O dono e o mestre as mudam na ficha travada e em um combate em andamento ([RN-31](#rn-31-reações-e-a-janela-de-reação)).

@@ -78,7 +78,7 @@ The marks of a weapon (magical, silvered, adamantine) and the magic bonuses (+1 
   - Never while the character is in a combat.
   - The master changes the list at any time, without spending the owner's change.
   - Fewer spells than the limit are allowed, and the minutes the SRD asks for preparing are not counted.
-  - A concentration on a spell that leaves the list goes on, and so does a cast already declared (a casting under way, a readied spell, a cast waiting for a reaction or a die). A casting under way, a ritual too, finishes as it started while a class of the sheet could still cast the spell. A cast not yet declared is refused.
+  - A concentration on a spell that leaves the list goes on, and so does a cast already declared (a casting under way, a readied spell, a cast waiting for a reaction or a die). A casting under way, a ritual too, finishes as it started while a class of the sheet could still cast the spell, also when the master takes the spell out of the known spells or the grimoire meanwhile. A cast not yet declared is refused.
 - **Feats.** Only the master adds or removes a feat in the sheet editor. A player's feats come from the guided level-up, and a player's save that changes them is refused.
 - **Play settings.** The two Cutting Words settings, the "Perguntar" ask and the switch "Também nas jogadas de aliados", are not covered by the sheet lock.
   - The owner and the master change them on a locked sheet and in a running combat ([RN-31](#rn-31-reactions-and-the-reaction-window)).
