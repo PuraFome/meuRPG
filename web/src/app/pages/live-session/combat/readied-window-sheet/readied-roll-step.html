@@ -2,6 +2,10 @@
   <app-chosen-row [icon]="c.icon" [caption]="c.caption"><b>{{ c.lead }}</b>{{ c.rest }}</app-chosen-row>
 }
 @if (roll(); as rl) {
+  <!-- Where each player chooses, the title stands over the two ways; a typed field carries its own. -->
+  @if (canApp() && !typing()) {
+    <p class="title">{{ title() }}</p>
+  }
   @if (rl.kind === 'attack') {
     <app-source-rows [sources]="rl.sources" [label]="modeLabel()" />
     @if (modeNote()) {

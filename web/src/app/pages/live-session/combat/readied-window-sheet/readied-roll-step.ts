@@ -45,6 +45,13 @@ import { SourceRows } from '../roll-mode/source-rows';
       gap: var(--mr-space-3);
     }
 
+    .title {
+      margin: 0;
+      font-size: var(--mr-font-17);
+      font-weight: 700;
+      line-height: 22px;
+    }
+
     .clock {
       margin: 0;
     }
@@ -109,6 +116,22 @@ export class ReadiedRollStep {
       of((c) => !isPlayer(c)),
       of(isCreature),
     );
+  });
+
+  /** The step's title as the typed fields write it: the attack's, the pool's, or the d20 count of the rays. */
+  protected readonly title = computed(() => {
+    const roll = this.roll();
+    if (roll.kind !== 'rays') {
+      return roll.label;
+    }
+    const each = roll.dice === 'one' ? 1 : 2;
+    const asked = this.refused()?.counts ?? [];
+    let n = 0;
+    for (let ray = 0; ray < roll.total; ray++) {
+      n += asked[ray] ?? each;
+    }
+    const sign = roll.bonus < 0 ? '−' : '+';
+    return `Role ${n}d20 para ${roll.name} (${sign}${Math.abs(roll.bonus)})`;
   });
 
   protected readonly typing = signal(false);
