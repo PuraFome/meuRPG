@@ -25,6 +25,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
+	"github.com/PuraFome/meuRPG/backend/internal/play/sourcenames"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
@@ -546,6 +547,7 @@ func buildLog(events []playdb.ListEncounterEventsRow) []*logEntry {
 		byCut:     map[string][]*logEntry{},
 		finals:    map[string]cutFinal{},
 		dropped:   map[string]string{},
+		ruled:     map[string]actionEvent{},
 	}
 	var out []*logEntry
 	for _, e := range events {
@@ -595,6 +597,8 @@ type logBuilder struct {
 	byCut   map[string][]*logEntry
 	finals  map[string]cutFinal
 	dropped map[string]string
+	// ruled are the events that started a contest past a rule and wrote no line: the line of its end shows the rules.
+	ruled map[string]actionEvent
 }
 
 // logHandler fills the entry of an event of one kind and says whether the event is a line
@@ -779,8 +783,21 @@ func effectLine(_ *logBuilder, e playdb.ListEncounterEventsRow, entry *logEntry)
 
 // contestLine is the handler of grapple, shove, escape, Hide and Help (combat_contests.go):
 // a line when the event says one.
-func contestLine(_ *logBuilder, _ playdb.ListEncounterEventsRow, entry *logEntry) bool {
+func contestLine(b *logBuilder, _ playdb.ListEncounterEventsRow, entry *logEntry) bool {
+	b.carryRules(&entry.ev)
 	return contestLogEntry(entry, entry.ev)
+}
+
+// carryRules keeps the rules of a contest that waits for its defender, from its start to the line of its end (#1257).
+func (b *logBuilder) carryRules(ev *actionEvent) {
+	if ev.Contest == nil || ev.Contest.ContestID == "" {
+		return
+	}
+	if ev.Contest.Line == "" && len(ev.RulesPassed) > 0 {
+		b.ruled[ev.Contest.ContestID] = *ev
+	} else if start, ok := b.ruled[ev.Contest.ContestID]; ok {
+		ev.RulesPassed, ev.RuleBreaker = start.RulesPassed, start.RuleBreaker
+	}
 }
 
 func (b *logBuilder) moved(_ playdb.ListEncounterEventsRow, entry *logEntry) bool {
@@ -1265,6 +1282,7 @@ func (e *logEntry) commonFields(c *logViewing, visible bool, lastID string) *pla
 		Key: shownKey(c.v, c.actor, e.ev.Key),
 	}
 	out.ByMaster = e.byMasterFor(c.actor)
+	out.RulesPassed = e.ev.rulesRead(c.v, c.byID)
 	if c.v.master {
 		out.Hidden = !visible || (e.ev.Fogged && len(e.ev.SeenBy) == 0)
 		out.Undoable = slices.Contains(e.hosts, lastID)
@@ -2035,7 +2053,7 @@ func (n *keyNames) of(ctx context.Context, c playdb.Combatant, key string) strin
 		}
 		n.byCharacter[sheetKey(c)] = sheet
 	}
-	if name, found := sheetActionName(sheet, key); found {
+	if name, found := sourcenames.SheetAction(sheet, key); found {
 		return name
 	}
 	if strings.HasPrefix(key, "spell:") && !isCreature(c) {
@@ -2060,27 +2078,6 @@ func (n *keyNames) choiceText(ctx context.Context, c playdb.Combatant, key, choi
 		}
 	}
 	return ""
-}
-
-// sheetActionName is the name of the key among the attacks, the actions and the feature
-// actions of a sheet, in that order; found says the sheet has the key.
-func sheetActionName(sheet link.Sheet, key string) (name string, found bool) {
-	for _, a := range sheet.Attacks {
-		if a.Key == key {
-			return a.Name, true
-		}
-	}
-	for _, a := range sheet.Actions {
-		if a.Key == key {
-			return a.Name, true
-		}
-	}
-	for _, a := range sheet.FeatureActions {
-		if a.Key == key {
-			return a.Name, true
-		}
-	}
-	return "", false
 }
 
 // contentName is the name of a content key in the campaign's content, "" when it

@@ -11,6 +11,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
@@ -70,7 +71,7 @@ func TestSpacePoolTargetListsAndRefusalsUseTheSeenMount(t *testing.T) {
 			}
 			checkListed(t, "attack", targetsFor(board, cs, by, v, 5, targetScope{}), at.ID, wantFt, far)
 			checkListed(t, "spell", spellTargetList(board, cs, by, v, sp, false), at.ID, wantFt, far)
-			err := (&Service{}).checkTargets(v, board, cs, sp, by, []playdb.Combatant{at}, []int{0}, 0, 0, false)
+			err := (&Service{}).checkTargets(&rulewarn.Collector{}, v, board, cs, sp, by, []playdb.Combatant{at}, []int{0}, 0, 0, false)
 			if (err != nil) != far {
 				t.Errorf("%s casts at %s (master %v): %v", by.ID, at.ID, v.master, err)
 			}

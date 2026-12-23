@@ -8,7 +8,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
-	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
+	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -38,7 +38,7 @@ func (s *Service) addStatBlockProfiles(ctx context.Context, campaignID string, n
 		n.sunTrait = effecttext.SunTrait(content, n.monsterKey)
 		if plan, ok := content.MonsterPlan(n.monsterKey); ok {
 			n.limited = limitedActionsOf(plan)
-			n.legendaryDetail = reach.LegendaryAttackDetails(n.legendary, plan)
+			n.legendaryDetail = statblock.LegendaryDetails(n.legendary, plan)
 		}
 		npcs[id] = n
 	}

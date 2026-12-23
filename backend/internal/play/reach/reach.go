@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -86,4 +87,17 @@ func ShapeProto(s grid.Shape) rulesv1.SpellAreaShape {
 		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_SPHERE
 	}
 	return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_UNSPECIFIED
+}
+
+// WhyNot is why the spell does not reach a target other than its caster, or "" when it does.
+func WhyNot(spell *playv1.CastingSpell, t *playv1.CastingTarget, limit int32, limited, behind bool) string {
+	switch {
+	case limited && spell.GetCasterOnly():
+		return "Só quem conjura."
+	case limited && t.GetDistanceKnown() && Beyond(t.GetDistanceFt(), limit, NoSlack):
+		return OutOfReach(spell.GetRangeKind(), limit)
+	case behind && spell.GetMaxTargets() > 0:
+		return Behind
+	}
+	return ""
 }

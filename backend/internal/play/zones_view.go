@@ -8,6 +8,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/play/space"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -51,7 +52,7 @@ func (z *zone) onlySeen(view *playv1.SpellZone, v combatViewer) bool {
 	seen := func(sq grid.Square) bool { return v.sight.sight.Sees(v.userID, sq) }
 	// The edge of a zone that blocks sight is read too; the squares behind it are not.
 	own := func(sq grid.Square) bool {
-		return seen(sq) || (z.def.sight != sightNone && space.Faces(sq, z.has, seen))
+		return seen(sq) || (z.def.Sight != zonedef.SightNone && space.Faces(sq, z.has, seen))
 	}
 	kept := slices.DeleteFunc(slices.Clone(z.squares), func(sq grid.Square) bool { return !own(sq) })
 	if len(kept) == 0 {
@@ -86,7 +87,7 @@ func (z *zone) occupantsFor(board grid.Grid, cs []playdb.Combatant, v combatView
 // view is the zone as the API tells it to anyone who sees its caster: the name, the shape, the squares, the
 // concentration and how it moves.
 func (z *zone) view(owner playdb.Combatant, round int32, names func(string) string) *playv1.SpellZone {
-	shape, size := z.def.shape, z.sizeFt()
+	shape, size := z.def.Shape, z.sizeFt()
 	if z.wall != nil {
 		shape, size = z.wall.Shape() // the wall the caster laid, not the spell's largest
 	}
@@ -94,7 +95,7 @@ func (z *zone) view(owner playdb.Combatant, round int32, names func(string) stri
 		Id: z.row.ID, SpellKey: z.row.SpellKey, OwnerCombatantId: owner.ID, OwnerLabel: owner.Label,
 		Shape: reach.ShapeProto(shape), SizeFt: clamp32(size, 0, math.MaxInt32),
 		Origin: originProto(z.origin()), Squares: squaresProto(z.squares),
-		Concentration: z.row.Concentration, RoundsLeft: z.roundsLeft(round), Movement: z.def.movement,
+		Concentration: z.row.Concentration, RoundsLeft: z.roundsLeft(round), Movement: z.def.Movement,
 		Visibility: playv1.SpellZoneVisibility_SPELL_ZONE_VISIBILITY_EVERYONE,
 	}
 	if z.wall != nil {
@@ -116,10 +117,10 @@ func (z *zone) addDetails(out *playv1.SpellZone, names func(string) string, mast
 		out.SaveDc = new(z.row.SaveDc)
 		out.HalfOnSave = z.row.DamageDice != ""
 	}
-	if z.def.movement == playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_DRIFTS {
-		out.MovesPerTurnFt = driftFt
+	if z.def.Movement == playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_DRIFTS {
+		out.MovesPerTurnFt = zonedef.DriftFt
 	}
-	out.Notes = z.def.notes(master)
+	out.Notes = z.def.Notes(master)
 	if names != nil {
 		if z.row.SaveAbility != "" {
 			out.SaveAbilityNamePt = names("ability:" + z.row.SaveAbility)

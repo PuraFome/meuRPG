@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -27,14 +28,14 @@ func TestSpaceZoneWhollyNeedsEverySquare(t *testing.T) {
 		{"half inside, wholly", half, true, false},
 		{"all inside, wholly", all, true, true},
 	} {
-		tc.z.def.wholly = tc.wholly
+		tc.z.def.Wholly = tc.wholly
 		if got := tc.z.holds(board, []playdb.Combatant{ogre}, ogre); got != tc.want {
 			t.Errorf("%s: holds = %v, want %v", tc.name, got, tc.want)
 		}
 	}
 	for key, want := range map[string]bool{stinkingCloudKey: true, "spell:silence": true, "spell:web": false} {
-		if def, ok := zoneDefOf(key); !ok || def.wholly != want {
-			t.Errorf("%s: wholly = %v, want %v", key, def.wholly, want)
+		if def, ok := zonedef.Of(key); !ok || def.Wholly != want {
+			t.Errorf("%s: wholly = %v, want %v", key, def.Wholly, want)
 		}
 	}
 }

@@ -6,6 +6,7 @@ import (
 
 	maplink "github.com/PuraFome/meuRPG/backend/internal/maps/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -28,7 +29,7 @@ func TestSpaceZonesAZoneHoldsABigCreatureOnceByAnySquare(t *testing.T) {
 	if !z.endsOn(spaceOf(cs, ogre)) {
 		t.Error("a turn ended with a far square in is not caught")
 	}
-	wall := &zone{def: zoneDef{kind: zoneWall}, reach: map[grid.Square]bool{{Col: 5, Row: 5}: true}}
+	wall := &zone{def: zonedef.Def{Kind: zonedef.Wall}, reach: map[grid.Square]bool{{Col: 5, Row: 5}: true}}
 	if !wall.endsOn(spaceOf(cs, ogre)) {
 		t.Error("a turn ended with a far square by the wall is not caught")
 	}
@@ -58,7 +59,7 @@ func TestSpaceZonesSilenceAsksEverySquareOnTheGrid(t *testing.T) {
 	ogre := spaceFighter("ogre", "large", 4, 4)
 	cs := []playdb.Combatant{ogre}
 	z := spaceZone(grid.Square{Col: 4, Row: 4}, grid.Square{Col: 4, Row: 5})
-	z.def.silences, z.def.wholly = true, true
+	z.def.Silences, z.def.Wholly = true, true
 	if silencedBy([]*zone{z}, grid.Grid{Columns: 20, Rows: 20}, cs, ogre) {
 		t.Error("an ogre half inside is silenced")
 	}
@@ -72,7 +73,7 @@ func TestSpaceZonesSilenceAsksEverySquareOnTheGrid(t *testing.T) {
 func TestSpaceZonesAFollowingAreaSpreadsFromTheSpace(t *testing.T) {
 	t.Parallel()
 	terrain := grid.Terrain{Grid: grid.Grid{Columns: 20, Rows: 20}}
-	z := &zone{def: zoneDef{shape: grid.ShapeSphere, sizeFt: 5}}
+	z := &zone{def: zonedef.Def{Shape: grid.ShapeSphere, SizeFt: 5}}
 	got := zoneSquares(z, terrain, grid.Space{At: grid.Square{Col: 5, Row: 5}, Side: 2})
 	if !slices.Contains(got, grid.Square{Col: 7, Row: 6}) {
 		t.Errorf("squares = %v, want (7, 6), one square past the far side", got)
@@ -97,7 +98,7 @@ func TestSpaceZonesOccupantsFollowWholly(t *testing.T) {
 		{"all inside, wholly", all, true, 1},
 	} {
 		z := spaceZone(tc.squares...)
-		z.def.wholly = tc.wholly
+		z.def.Wholly = tc.wholly
 		if got := z.occupantsFor(board, cs, combatViewer{master: true}); len(got) != tc.want {
 			t.Errorf("%s: occupants = %v, want %d", tc.name, got, tc.want)
 		}

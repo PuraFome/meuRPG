@@ -83,7 +83,7 @@ func (s *Service) answerCreatureRider(ctx context.Context, c *combatTx, m authz.
 	}
 	re.Result = riderApplied
 	if hc := plan.HitCondition; hc != nil {
-		if err := s.grapplingRider(ctx, c, cs, attacker, target, hc, re); err != nil {
+		if err := s.grapplingRider(ctx, c, cs, attacker, target, hc, conv.OrZero(row.PendingID), re); err != nil {
 			return err
 		}
 	}
@@ -96,7 +96,7 @@ func (s *Service) answerCreatureRider(ctx context.Context, c *combatTx, m authz.
 // grapplingRider gives the condition a hit gives with no save, and notes the escape DC. A grapple makes the attacker's
 // hold, as a won contest does, taking over another creature's unless the attacker cannot hold the target any more; an
 // immune target gets neither.
-func (s *Service) grapplingRider(ctx context.Context, c *combatTx, cs []playdb.Combatant, attacker, target playdb.Combatant, hc *rules.ActionHitCondition, re *riderEvent) error {
+func (s *Service) grapplingRider(ctx context.Context, c *combatTx, cs []playdb.Combatant, attacker, target playdb.Combatant, hc *rules.ActionHitCondition, pending string, re *riderEvent) error {
 	dc := conv.Int32(hc.EscapeDC)
 	re.ConditionKey, re.ConditionName, re.EscapeDC = hc.ConditionKey, hc.ConditionNamePT, dc
 	if hc.ConditionKey == condGrappled && isGrappled(target) {
@@ -117,7 +117,7 @@ func (s *Service) grapplingRider(ctx context.Context, c *combatTx, cs []playdb.C
 		return nil
 	}
 	re.Given = true // nothing was set on a target already grappled, and the hold is new all the same
-	return applyGrapple(ctx, c, attacker, target, &dc)
+	return applyGrapple(ctx, c, attacker, target, &dc, pending)
 }
 
 // savingRider has the server roll the target's save against the DC of the attack, as a spell's, opens the

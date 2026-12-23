@@ -53,13 +53,13 @@ func mountsOf(ctx context.Context, q *playdb.Queries, encounterID string, who pl
 
 // silencedBy says the combatant is entirely inside a Silence among the zones.
 func silencedBy(zs []*zone, board grid.Grid, cs []playdb.Combatant, c playdb.Combatant) bool {
-	return slices.ContainsFunc(zs, func(z *zone) bool { return z.def.silences && z.holds(board, cs, c) })
+	return slices.ContainsFunc(zs, func(z *zone) bool { return z.def.Silences && z.holds(board, cs, c) })
 }
 
-// holds says the creature is inside the zone as the zone asks it (zoneDef.wholly).
+// holds says the creature is inside the zone as the zone asks it (zonedef.Def.Wholly).
 func (z *zone) holds(board grid.Grid, cs []playdb.Combatant, c playdb.Combatant) bool {
 	sq := occupiedSquares(board, cs, c)
-	if !z.def.wholly {
+	if !z.def.Wholly {
 		return slices.ContainsFunc(sq, z.has)
 	}
 	return len(sq) > 0 && !slices.ContainsFunc(sq, func(s grid.Square) bool { return !z.has(s) })
@@ -98,7 +98,7 @@ func errMute() error {
 
 // silencing are the zones that are a Silence.
 func silencing(zs []*zone) []*zone {
-	return slices.DeleteFunc(slices.Clone(zs), func(z *zone) bool { return !z.def.silences })
+	return slices.DeleteFunc(slices.Clone(zs), func(z *zone) bool { return !z.def.Silences })
 }
 
 // mutedIn says the combatant is entirely inside a Silence of the combat. held are the combatants when the caller has
