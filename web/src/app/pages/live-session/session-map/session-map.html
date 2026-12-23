@@ -373,7 +373,7 @@
 <!-- "Procurar armadilhas", the player's: in the phone's card, and under the map with no fog. -->
 <ng-template #trapSearch>
   @if (searchable()) {
-    <button matButton="outlined" type="button" class="map__search" (click)="searchTraps.emit()">
+    <button matButton="outlined" type="button" class="map__search" [class.mr-button--ink]="sideBySide()" [class.map__search--half]="sideBySide()" (click)="searchTraps.emit()">
       <mat-icon aria-hidden="true">search</mat-icon>Procurar armadilhas
     </button>
   }

@@ -238,6 +238,11 @@ app-player-move .map__search {
   white-space: normal;
 }
 
+// Side by side the two halves look the same: the surface of "Mover <nome>" too (the ink comes from `mr-button--ink`).
+app-player-move .map__search--half {
+  background: var(--mr-surface);
+}
+
 // The player's title: the map icon, "Mapa" and, muted, the map's name (C6-08); the full-screen button is a 44px icon at the right.
 .map__title {
   display: flex;
