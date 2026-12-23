@@ -540,21 +540,21 @@ func (f *attackFlow) turnEconomy(ctx context.Context) error {
 	return nil
 }
 
-// checkReach is RN-21: the reach is a player's limit on a map, and the master's spell line past its range is noted
-// (SPELL_RANGE). The master answering the die of a request a player made is asked and refused nothing about the reach:
-// the player's request passed it when it was made, and the same holds for any rule checked here later.
+// checkReach is RN-21: on a map a player is refused past the attack's reach and the master is warned (REACH, or
+// SPELL_RANGE for a spell's line, #1252). A creature with no square is refused to a player alone. The master answering the
+// die of a request a player made is asked and refused nothing about the reach: the player's request passed it when it was
+// made, and the same holds for any rule checked here later.
 func (f *attackFlow) checkReach() error {
 	missing, refusal := f.reachRefusal()
-	if f.v.answersForPlayer() {
+	master := f.v.mayGoPast()
+	if f.v.answersForPlayer() || (master && missing == 0) {
 		return nil
 	}
-	if !f.v.mayGoPast() {
-		return refusal
+	rule := playv1.MasterRule_MASTER_RULE_REACH
+	if f.attack.Spell {
+		rule = playv1.MasterRule_MASTER_RULE_SPELL_RANGE
 	}
-	if missing > 0 && f.attack.Spell { // a weapon's reach is the master's own to judge
-		f.c.warn.Note(rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_SPELL_RANGE, Breaker: f.attacker.ID, Target: f.target.ID, MissingFt: missing})
-	}
-	return nil
+	return f.c.warn.Take(master, rulewarn.Break{Rule: rule, Breaker: f.attacker.ID, Target: f.target.ID, MissingFt: missing}, refusal)
 }
 
 // reachRefusal is what a player gets for the attack's reach, and how far it is missed (0 when the distance is not what
