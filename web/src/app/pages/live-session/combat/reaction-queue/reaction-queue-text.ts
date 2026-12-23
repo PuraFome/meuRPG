@@ -172,6 +172,13 @@ export function concentrationLead(w: ReactionWindow): string {
   return `${w.reactorLabel} concentra em ${concentrationSpell(w)}.`;
 }
 
+/** The master's card: who concentrates, and that the attack waits when the window holds. */
+export function concentrationMasterText(w: ReactionWindow): string {
+  return w.holdsNothing
+    ? concentrationLead(w)
+    : `${concentrationLead(w)} O ataque que deu o dano espera este teste.`;
+}
+
 export function concentrationRule(w: ReactionWindow): string {
   const damage = w.trigger?.damageTaken ?? 0;
   const p = concentrationPrompt(w);

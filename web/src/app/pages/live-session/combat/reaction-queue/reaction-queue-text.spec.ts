@@ -6,6 +6,7 @@ import {
   concentrationDc,
   concentrationDice,
   concentrationLead,
+  concentrationMasterText,
   concentrationMode,
   concentrationModeLine,
   concentrationRule,
@@ -197,6 +198,15 @@ describe('reaction-queue-text', () => {
   });
 
   describe('the concentration save', () => {
+    it('tells the master of an attack that waits only when the window holds', () => {
+      expect(concentrationMasterText(conc())).toBe(
+        'Goblin concentra em Voo. O ataque que deu o dano espera este teste.',
+      );
+      expect(concentrationMasterText(conc({}, { holdsNothing: true }))).toBe(
+        'Goblin concentra em Voo.',
+      );
+    });
+
     it('says who took the damage, the spell and the rule with the half of it', () => {
       expect(concentrationTitle(conc())).toBe('Goblin sofreu 9 de dano');
       expect(concentrationTitle(bare())).toBe('Goblin sofreu 0 de dano');

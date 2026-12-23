@@ -48,6 +48,7 @@ import {
   concentrationAsk,
   concentrationDice,
   concentrationLead,
+  concentrationMasterText,
   concentrationMode,
   concentrationModeLine,
   concentrationRule,
@@ -455,6 +456,7 @@ export class ReactionQueue {
   protected readonly concentrationTitle = concentrationTitle;
   protected readonly concentrationAsk = concentrationAsk;
   protected readonly concentrationLead = concentrationLead;
+  protected readonly concentrationMasterText = concentrationMasterText;
   protected readonly concentrationRule = concentrationRule;
   protected readonly concentrationMode = concentrationMode;
   protected readonly concentrationDice = concentrationDice;
