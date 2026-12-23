@@ -3,14 +3,13 @@ import { Injector, computed, effect, inject, signal, untracked } from '@angular/
 import {
   type Combatant,
   type Encounter,
-  EncounterBlockedReason,
-  EncounterStatus,
   type GetTurnOptionsResponse,
+  MoveMode,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import type { CombatCalls } from '../../../core/combat/combat-calls';
 import { type CombatClient } from '../../../core/combat/combat-client';
 import { type MoveResult } from '../../../core/combat/combat-client-types';
-import { combatErrorMessage, encounterBlocked } from '../../../core/combat/combat-errors';
+import { combatErrorMessage } from '../../../core/combat/combat-errors';
 import type { Square } from '../../../core/combat/combat-grid';
 import { masterReach } from '../../../core/combat/combat-derived';
 import type { CombatState } from '../../../core/combat/combat-state';
@@ -18,13 +17,22 @@ import { currentCombatant } from '../../../core/combat/combat-view';
 import { article } from '../../../core/combat/combat-log';
 import { acts } from '../../../core/combat/joint-turn';
 import { MoveOptionsState } from '../../../core/combat/move-options-state';
-import { ofThe } from '../../../core/combat/move-plan';
 import { ActionKey } from '../../../core/connect/idempotency';
 import { MoveSaves } from '../../../core/maps/move-saves';
-import { metersFixed } from '../../../core/units';
 import type { Reach, TokenDrop } from '../../../shared/combat-map/combat-map';
 import type { JumpRequest } from './move-page/move-page';
-import { jumpCall, stoppedText, walkCall } from './move-jump';
+import { FlowLanding } from './move-flow-landing';
+import { moveSubject, headFlyer, reachSwitchOf } from './move-flow-subject';
+import { FlowWays } from './move-flow-ways';
+import {
+  OverAsk,
+  dragCall,
+  forcedText,
+  jumpCall,
+  jumpedText,
+  stoppedText,
+  walkCall,
+} from './move-jump';
 import { MoveReleaseFlow, RELEASE_BLOCKED_TEXT } from './move-release-flow';
 
 /** What `MoveFlow` reads from the screen it serves. */
@@ -74,9 +82,9 @@ export class MoveFlow {
   readonly forcedMove = signal(false);
   /** What the last forced drag did, for the live region; cleared by the next drag. */
   readonly forcedNote = signal('');
-  /** An NPC dragged past the movement it has left: the question "Mover mesmo assim?" with how much is missing (the master decides: a dash, a push). */
-  readonly overAsk = signal<{ readonly label: string; readonly missing: string } | null>(null);
-  private overDrag: { readonly combatantId: string; readonly drop: Square } | null = null;
+  private readonly over = new OverAsk();
+  /** "Mover mesmo assim?", with how much is missing (the master decides: a dash, a push). */
+  readonly overAsk = this.over.ask.asReadonly();
   /** The "Saltar" page's "Distância" is on: the options are the long jump's (and its warning), not the walk's. */
   readonly jump = signal<{ readonly runningStart: boolean } | null>(null);
   /** A legendary move the master armed: the next drag of this creature's token on the map walks it with that option, at
@@ -89,6 +97,12 @@ export class MoveFlow {
   readonly reachOn = signal(false);
   /** Where the combatant of the move page can go (`GetMoveOptions`): the player's own, or whoever the master's reach is on for. */
   readonly options = new MoveOptionsState();
+
+  /** "Mover" for a creature in the air with nothing left, which may still land. */
+  readonly landing: FlowLanding;
+
+  /** "A pé" or "Voando": the choice of the "Mover" page and of the master's map head (#1229). */
+  readonly ways: FlowWays;
 
   /** Whoever the "Mover" page is for: one of the creatures, or the character. */
   readonly mover = computed(() => {
@@ -124,31 +138,21 @@ export class MoveFlow {
     const who = e ? currentCombatant(e) : null;
     return this.ctx.isMaster() ? masterReach(who, this.reachOn(), this.options.data()) : null;
   });
-  readonly reachSwitch = computed(() => {
-    const e = this.ctx.encounter();
-    const who = e ? currentCombatant(e) : null;
-    return this.ctx.isMaster() && who?.placed
-      ? { name: ofThe([who.label]), on: this.reachOn() }
-      : null;
-  });
-  /** Whose reach the server is asked for: the player's own on the "Mover" page, the master's on turn with the reach on. */
-  private readonly subject = computed(() => {
-    const e = this.ctx.encounter();
-    if (!e || e.status !== EncounterStatus.ACTIVE) {
-      return null;
-    }
-    if (this.ctx.isMaster()) {
-      // Acting for a character (C8-01): its "Mover" page asks where it can go, as the player's own does.
-      const mover = this.mover();
-      if (this.ctx.state().moving() && mover?.placed && this.moverActs()) {
-        return mover.id;
-      }
-      const who = currentCombatant(e);
-      return this.reachOn() && who?.placed ? who.id : null;
-    }
-    const who = this.mover();
-    return this.ctx.state().moving() && this.moverActs() && who?.placed ? who.id : null;
-  });
+  readonly reachSwitch = computed(() =>
+    reachSwitchOf(this.ctx.encounter(), this.ctx.isMaster(), this.reachOn()),
+  );
+  /** Whose reach the server is asked for: the player's own on the "Mover" page; the master's on turn with the reach on,
+   * or with a drag that is paid and a fly speed (`moveSubject`). */
+  private readonly subject = computed(() =>
+    moveSubject({
+      encounter: this.ctx.encounter(),
+      isMaster: this.ctx.isMaster(),
+      mover: this.mover(),
+      moving: this.ctx.state().moving(),
+      moverActs: this.moverActs(),
+      reachOn: this.reachOn(),
+    }),
+  );
 
   /** The name of the creature the page was opened for, to say it left. */
   private moverName = '';
@@ -159,6 +163,17 @@ export class MoveFlow {
 
   constructor(private readonly ctx: MoveFlowContext) {
     this.release = new MoveReleaseFlow(ctx, inject(Injector));
+    this.landing = new FlowLanding(ctx);
+    this.ways = new FlowWays({
+      api: ctx.api,
+      campaignId: ctx.campaignId,
+      subject: () => this.subject(),
+      options: this.options,
+      encounter: ctx.encounter,
+      isMaster: ctx.isMaster,
+      mover: () => this.mover(),
+      noJump: () => this.jump.set(null),
+    });
     // "Mover" belongs to the player's turn: when it ends, the page closes.
     effect(() => {
       if (!this.moverActs() || !this.ctx.active()) {
@@ -172,7 +187,6 @@ export class MoveFlow {
     effect(() => {
       const e = this.ctx.encounter();
       const who = this.subject();
-      const campaignId = this.ctx.campaignId();
       if (!e || !who) {
         untracked(() => this.options.clear());
         return;
@@ -180,9 +194,8 @@ export class MoveFlow {
       void e.revision;
       // Only while the "Saltar" page is the one open: the master's reach and a closed page read the walk's.
       const jump = this.ctx.state().moving() ? this.jump() : null;
-      untracked(
-        () => void this.options.load(this.ctx.api, campaignId, e.id, who, jump ?? undefined),
-      );
+      const mode = this.ways.chosen(who);
+      untracked(() => this.ways.load(this.options, e.id, who, mode, jump ?? undefined));
     });
   }
 
@@ -206,8 +219,8 @@ export class MoveFlow {
     if (!e || !c) {
       return;
     }
-    const from: Square = { col: c.col, row: c.row };
-    if (c.placed && from.col === drop.col && from.row === drop.row) {
+    const plain = !this.forcedMove() && this.legendaryMove()?.combatantId !== c.id;
+    if (this.ways.dropsInVain(e, c, drop, plain)) {
       return;
     }
     // A player's drop picks the square on the "Mover" page: the same warnings, the same
@@ -218,21 +231,20 @@ export class MoveFlow {
       this.ctx.state().moving.set(true);
       return;
     }
-    await this.dragToken(e, c, from, drop);
+    await this.dragToken(e, c, drop);
   }
 
   /** The master's drag: the token moves on the screen at once and the server decides (reach, walls, creatures). */
   private async dragToken(
     e: Encounter,
     c: Combatant,
-    from: Square,
     drop: TokenDrop,
     forceNow = false,
   ): Promise<void> {
     const { calls } = this.ctx;
+    const from: Square = { col: c.col, row: c.row };
     calls.error.set('');
-    this.overAsk.set(null);
-    this.overDrag = null;
+    this.over.take();
     // The box is for this drag only; a refusal gives it back. "Mover mesmo assim" forces this one drag too.
     // A legendary move is a walk, never a forced one: the armed option is taken now (a second drop before the answer finds
     // nothing armed and cannot charge it twice) and given back if the server refuses; the "Movimento forçado" box waits.
@@ -249,6 +261,9 @@ export class MoveFlow {
     this.ctx
       .state()
       .applyMove({ encounterId: e.id, combatantId: c.id, col: drop.col, row: drop.row });
+    // The drag of a creature the head has a choice for goes in the way chosen; a forced move and any other token are as before.
+    const way =
+      !forced && !legendary && headFlyer(e, c) ? this.ways.sent(c.id) : MoveMode.UNSPECIFIED;
     // One save at a time per combatant: `MoveSaves` is about positions, and
     // here a square's column and row stand in for x and y.
     await this.saves.move(
@@ -258,22 +273,17 @@ export class MoveFlow {
       {
         // The server decides every move (reach, walls, creatures): a refusal puts the token back.
         save: async (to) => {
-          const res = await this.ctx.api.moves.move(
+          const res = await dragCall(
+            this.ctx.api,
             this.ctx.campaignId(),
             e.id,
             c.id,
-            to.xBp,
-            to.yBp,
-            undefined,
-            undefined,
-            forced,
-            legendary,
+            { col: to.xBp, row: to.yBp },
+            { forced, legendary, way },
           );
           this.ctx.state().apply(res.encounter);
           if (forced) {
-            this.forcedNote.set(
-              `${c.label} foi mov${article(c.label) === 'a' ? 'ida' : 'ido'} à força. Ninguém recebeu oferta de ataque de oportunidade.`,
-            );
+            this.forcedNote.set(forcedText(c.label));
           }
           const said = stoppedText(res);
           if (said) {
@@ -293,7 +303,7 @@ export class MoveFlow {
             col: saved.xBp,
             row: saved.yBp,
           });
-          if (!forced && !legendary && this.askAboutDistance(c, drop, err)) {
+          if (!forced && !legendary && this.over.offer(c, drop, err)) {
             return;
           }
           calls.error.set(combatErrorMessage(err, 'mover o token'));
@@ -303,35 +313,20 @@ export class MoveFlow {
     );
   }
 
-  /** An NPC dragged beyond its movement on its turn is refused (TOO_FAR): the master is asked, not told off. */
-  private askAboutDistance(c: Combatant, drop: TokenDrop, err: unknown): boolean {
-    const blocked = encounterBlocked(err);
-    if (blocked?.reason !== EncounterBlockedReason.TOO_FAR || blocked.jumpLimitDft > 0) {
-      return false;
-    }
-    const missingDft = blocked.missingDft || blocked.missingFt * 10;
-    this.overAsk.set({ label: c.label, missing: metersFixed(missingDft / 10) });
-    this.overDrag = { combatantId: c.id, drop: { col: drop.col, row: drop.row } };
-    return true;
-  }
-
   /** "Mover mesmo assim": the same drag, forced (free, no limit, no offers of an opportunity attack). */
   async moveAnyway(): Promise<void> {
-    const pending = this.overDrag;
+    const pending = this.over.take();
     const e = this.ctx.encounter();
     const c = e?.combatants.find((x) => x.id === pending?.combatantId);
-    this.overAsk.set(null);
-    this.overDrag = null;
     if (!pending || !e || !c) {
       return;
     }
-    await this.dragToken(e, c, { col: c.col, row: c.row }, { id: c.id, ...pending.drop }, true);
+    await this.dragToken(e, c, { id: c.id, ...pending.drop }, true);
   }
 
   /** "Cancelar" on the question: the token stays where it was. */
   dropOverAsk(): void {
-    this.overAsk.set(null);
-    this.overDrag = null;
+    this.over.take();
   }
 
   /** "Mover para cá" on the "Mover" page. */
@@ -341,8 +336,17 @@ export class MoveFlow {
       return;
     }
     this.moveError.set('');
+    const way = this.ways.sent(own.id);
     const ok = await this.runMove((e) =>
-      walkCall(this.ctx.api, this.ctx.campaignId(), e, own, to, !!this.release.current()?.master),
+      walkCall(
+        this.ctx.api,
+        this.ctx.campaignId(),
+        e,
+        own,
+        to,
+        !!this.release.current()?.master,
+        way,
+      ),
     );
     this.afterMove(ok);
   }
@@ -360,6 +364,7 @@ export class MoveFlow {
     if (req.kind === 'long' && req.disengage && !(await this.disengage())) {
       return;
     }
+    const way = this.ways.onFoot(own.id);
     const ok = await this.runMove((e) =>
       jumpCall(
         this.ctx.api,
@@ -367,7 +372,8 @@ export class MoveFlow {
         e,
         own,
         req,
-        this.jumpKey.keyFor([e.id, own.id, req]),
+        this.jumpKey.keyFor([e.id, own.id, req, way]),
+        way,
       ),
     );
     if (ok) {
@@ -376,11 +382,7 @@ export class MoveFlow {
     // A jump that stopped short already said so (runMove's note): that is not "saltou".
     if (ok && !this.moveNote()) {
       const spent = (this.mover()?.movementUsedDft ?? before) - before;
-      this.moveNote.set(
-        req.kind === 'long'
-          ? `Você saltou ${metersFixed(spent / 10)}.`
-          : `Você saltou ${metersFixed(spent / 10)} para cima.`,
-      );
+      this.moveNote.set(jumpedText(req.kind, spent));
     }
     this.afterMove(ok);
   }
@@ -490,6 +492,7 @@ export class MoveFlow {
 
   /** The "Mover" page for `moverId` (`''`: the player's own), with nothing left of the last one. */
   private show(moverId: string): void {
+    this.ways.reset();
     this.lockedDoor.set(false);
     this.moverId.set(moverId);
     this.dropStart.set(null);

@@ -56,6 +56,7 @@
         <app-move-row
           mapFoot
           [own]="me"
+          [mayLand]="r.moves.landing.may(me.id)"
           [grappled]="r.contestFacts()?.grappled === true"
           [locked]="r.waiting()?.title ?? ''"
           [busy]="r.busy()"

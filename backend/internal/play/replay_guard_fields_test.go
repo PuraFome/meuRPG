@@ -27,6 +27,7 @@ var replayRestoredBy = map[string]string{
 	"stamped":             "writeAmbient puts it back; insertEventID assigns the address of a new event and nothing writes through it",
 	"lines":               "append only during a replay: the restored header hides what it added",
 	"hpBefore":            "assigned by snapshotHP in write, before the replay: a replay only reads it",
+	"endedAir":            "assigned by undoInTx before anything is taken back; no replay runs in an undo and nothing writes into it",
 	"endedConcentrations": "a replay gets an empty one (ownEnded): writeAmbient puts the old one back",
 	"endedEffects":        "a replay gets an empty one (ownEnded): writeAmbient puts the old one back",
 	"endedLines":          "a replay gets an empty one (ownEnded): writeAmbient puts the old one back",

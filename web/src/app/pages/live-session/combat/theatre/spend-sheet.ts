@@ -1,17 +1,25 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
-import { Code, ConnectError } from '@connectrpc/connect';
+import { ConnectError } from '@connectrpc/connect';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
 
 import { EncounterBlockedReason } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { STALE_CODES } from '../../../../core/combat/combat-calls';
 import { CombatClient } from '../../../../core/combat/combat-client';
-import { newKey } from '../../../../core/connect/idempotency';
 import { combatErrorMessage, encounterBlocked } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
-import { spendLabel, spendPlan, turnHas } from '../../../../core/combat/theatre';
+import { spendPlan, turnHas } from '../../../../core/combat/theatre';
+import { spendGoLabel } from '../../../../core/combat/theatre-jump';
+import { metersFixed } from '../../../../core/units';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
-import { SpendStepper, startAmount } from './spend-stepper';
+import { SpendChoice } from './spend-choice';
+import { SpendRows } from './spend-rows';
+import { SpendStepper } from './spend-stepper';
+import type { JumpLimits } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+
+let nextId = 0;
 
 /** What the page hands the movement sheet. */
 export interface SpendSheetData {
@@ -21,18 +29,21 @@ export interface SpendSheetData {
   readonly combatantId: string;
   /** The page's copy of the combat: the sheet reads what is left from it, and hands each answer back. */
   readonly state: CombatState;
+  /** The combatant's jumps as the page last read them (`GetTurnOptions`): a live read, so a creature that falls prone loses "Saltar". */
+  readonly jumps?: () => JumpLimits | null | undefined;
 }
 
 /**
  * "Gastar movimento" (RN-25, E10-04 states 5 to 8): a combat without a map has no "Mover" page, so the player says how far they went. A
- * number in meters, from 1,5 m to 1,5 m, and what is left after it. The app does not check the path or the reach (the master does): the
+ * number in meters, from 1,5 m to 1,5 m, and what is left after it. A creature with jump limits may also "Saltar" (#1170), and a prone one
+ * crawls at double cost and does not jump (#1164). The app does not check the path or the reach (the master does): the
  * server only holds the sum to the movement the turn has (`SpendMovement`, `TOO_FAR`). A bottom sheet on a phone and a dialog from a tablet
  * up (`openSheet`); the plus stops at what is left, "Depois restam" follows the amount in a live region, and "Cancelar" and the filled
  * "Gastar 6,0 m" are the same width side by side, even at 320 px. The idempotency key is made once per amount, so a double tap never spends twice.
  */
 @Component({
   selector: 'app-spend-sheet',
-  imports: [MatButtonModule, MatIconModule, SheetFrame, SpendStepper],
+  imports: [MatButtonModule, MatCheckboxModule, MatIconModule, SheetFrame, SpendRows, SpendStepper],
   template: `
     <app-sheet-frame title="Gastar movimento" [subtitle]="subtitle()" [phone]="inSheet" (closed)="cancel()">
       @if (error()) {
@@ -41,19 +52,27 @@ export interface SpendSheetData {
           <p>{{ error() }}</p>
         </div>
       }
-      @if (who(); as c) {
+      @if (who()) {
+        <app-spend-rows [choice]="choice" [busy]="busy()" />
         <div class="amount">
-          <span class="amount__cap" id="spend-cap">Em passos de 1,5 m</span>
-          <app-spend-stepper [who]="c" [ft]="ft()" [busy]="busy()" label="Quanto você gastou" (ftChange)="change($event)" />
+          <span class="amount__cap" role="status" [id]="capId">{{ view().caption }}</span>
+          <app-spend-stepper [view]="view()" [busy]="busy()" [label]="stepperLabel()" [describedBy]="capId" (step)="choice.step($event)" />
         </div>
-        <dl class="sum" aria-live="polite">
-          <div class="sum__row"><dt>Já gastou</dt><dd>{{ plan().spent }}</dd></div>
-          <div class="sum__row"><dt>Vai gastar</dt><dd>{{ plan().amount }}</dd></div>
-          <div class="sum__row sum__row--after"><dt>Depois restam</dt><dd>{{ plan().after }}</dd></div>
-          <span class="bar" aria-hidden="true"><span class="bar__fill" [style.width.%]="plan().afterPercent"></span></span>
-        </dl>
-        @if (!plan().canMore && plan().limitFt > 0) {
-          <p class="limit" id="spend-limit">Só restam {{ plan().left }}.</p>
+        <div>
+          <dl class="sum" aria-live="polite">
+            <div class="sum__row"><dt>Já gastou</dt><dd>{{ plan().spent }}</dd></div>
+            <div class="sum__row"><dt>Vai gastar</dt><dd>{{ sum().amount }}</dd></div>
+            <div class="sum__row sum__row--after"><dt>Depois restam</dt><dd>{{ sum().after }}</dd></div>
+            <span class="bar" aria-hidden="true"><span class="bar__fill" [style.width.%]="sum().percent"></span></span>
+          </dl>
+          <div role="status">
+            @if (view().stopLine) {
+              <p class="limit">{{ view().stopLine }}</p>
+            }
+          </div>
+        </div>
+        @if (view().jumping && view().kind === 'long') {
+          <mat-checkbox class="landing" [checked]="choice.landingDifficult()" [disabled]="busy()" (change)="choice.setLanding($event.checked)">Cai em terreno difícil</mat-checkbox>
         }
         <p class="note">
           <mat-icon aria-hidden="true">info</mat-icon>
@@ -64,7 +83,7 @@ export interface SpendSheetData {
       }
       <div foot class="actions">
         <button matButton="outlined" type="button" class="btn" (click)="cancel()">Cancelar</button>
-        <button matButton="filled" type="button" class="btn btn--go" [disabled]="!can() || busy()" disabledInteractive [class.btn--off]="!can()" (click)="spend()">
+        <button matButton="filled" type="button" class="btn btn--go" [disabled]="!view().can || busy()" disabledInteractive [class.btn--off]="!view().can" (click)="spend()">
           {{ label() }}
         </button>
       </div>
@@ -86,42 +105,46 @@ export class SpendSheet {
     () =>
       this.data.state.encounter()?.combatants.find((c) => c.id === this.data.combatantId) ?? null,
   );
-  protected readonly ft = signal(
-    startAmount(
-      this.data.state.encounter()?.combatants.find((c) => c.id === this.data.combatantId) ?? {
-        movementLeftFt: 5,
-      },
-    ),
+  protected readonly choice = new SpendChoice(
+    () => this.who(),
+    () => this.data.jumps?.(),
+    false,
+    () => this.error.set(''),
   );
-  protected readonly plan = computed(() => {
+  protected readonly view = this.choice.view;
+  protected readonly capId = `spend-cap-${nextId++}`;
+  protected readonly plan = computed(() =>
+    spendPlan(this.who() ?? { speedDft: 1, movementLeftDft: 0, movementUsedDft: 0 }),
+  );
+  /** The sum's rows: what this spend costs and what is left after it. */
+  protected readonly sum = computed(() => {
     const c = this.who();
-    return spendPlan(
-      c ?? { speedDft: 1, movementLeftDft: 0, movementLeftFt: 0, movementUsedDft: 0 },
-      this.ft(),
-    );
+    const after = Math.max(0, (c?.movementLeftDft ?? 0) - this.view().costDft);
+    return {
+      amount: metersFixed(this.view().costDft / 10),
+      after: metersFixed(after / 10),
+      percent: Math.min(100, (after / Math.max(1, c?.speedDft ?? 1)) * 100),
+    };
   });
   protected readonly subtitle = computed(() => turnHas(this.plan().total));
-  protected readonly can = computed(() => this.plan().ft > 0);
-  protected readonly label = computed(() => spendLabel(this.plan()));
-  /** Made again whenever the amount changes: a new spend, not a retry. */
-  private key = newKey();
-
-  protected change(ft: number): void {
-    this.ft.set(ft);
-    this.key = newKey();
-    this.error.set('');
-  }
+  protected readonly label = computed(() => spendGoLabel(this.view()));
+  protected readonly stepperLabel = computed(() => {
+    const v = this.view();
+    if (!v.jumping) {
+      return 'Quanto você gastou';
+    }
+    return v.kind === 'high' ? 'Altura do salto' : 'Distância do salto';
+  });
 
   protected cancel(): void {
     this.sheet.close(false);
   }
 
   private async reread(err: unknown): Promise<void> {
-    const code = ConnectError.from(err).code;
-    if (code === Code.Aborted || code === Code.FailedPrecondition || code === Code.NotFound) {
+    // A lost answer (Unavailable, DeadlineExceeded) too: the server may have spent it, and the next press reads first.
+    if (STALE_CODES.has(ConnectError.from(err).code)) {
       try {
         this.data.state.apply(await this.api.turn.get(this.data.campaignId));
-        this.ft.set(this.plan().ft);
       } catch {
         // The stream's next read brings it.
       }
@@ -129,18 +152,20 @@ export class SpendSheet {
   }
 
   protected async spend(): Promise<void> {
-    if (!this.can() || this.busy()) {
+    if (!this.view().can || this.busy()) {
       return;
     }
     this.busy.set(true);
     this.error.set('');
     try {
+      const { distanceFt, jump } = this.choice.request();
       const res = await this.api.moves.spendMovement(
         this.data.campaignId,
         this.data.encounterId,
         this.data.combatantId,
-        this.plan().ft,
-        this.key,
+        distanceFt,
+        this.choice.key,
+        jump,
       );
       this.data.state.apply(res.encounter);
       this.sheet.close(true);
@@ -149,7 +174,8 @@ export class SpendSheet {
       await this.reread(err);
       const blocked = encounterBlocked(err);
       this.error.set(
-        blocked?.reason === EncounterBlockedReason.TOO_FAR
+        // A jump past its limit has its own sentence, the map's; anything else that is too far is the movement.
+        blocked?.reason === EncounterBlockedReason.TOO_FAR && !blocked.jumpLimitDft
           ? `Você só tem ${this.plan().left} neste turno. Escolha menos.`
           : combatErrorMessage(err, 'gastar o movimento'),
       );

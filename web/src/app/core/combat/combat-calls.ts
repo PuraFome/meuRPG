@@ -16,7 +16,7 @@ export interface CombatCallsContext {
 }
 
 /** The codes after which what the screen shows may be stale, so the combat is read again. */
-const STALE_CODES: ReadonlySet<Code> = new Set([
+export const STALE_CODES: ReadonlySet<Code> = new Set([
   Code.Aborted,
   Code.FailedPrecondition,
   Code.NotFound,

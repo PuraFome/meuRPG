@@ -415,7 +415,9 @@ export class CombatMap {
   }
 
   protected onClick(event: MouseEvent): void {
-    if (!this.pickSquares() || (event.target as HTMLElement).closest('[data-id]')) {
+    // The mover's own token is its square (a creature in the air lands on it); another token is not a choice.
+    const token = (event.target as HTMLElement).closest<HTMLElement>('[data-id]')?.dataset['id'];
+    if (!this.pickSquares() || (token && token !== this.ownMoveId())) {
       return;
     }
     this.choose.emit(this.squareUnder(event));

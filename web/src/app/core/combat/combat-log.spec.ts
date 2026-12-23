@@ -330,6 +330,32 @@ describe('the combat log sentences (timeline.md, Rodadas 1 and 2)', () => {
     ).toBe(' anda 3,0 m');
   });
 
+  it('says a creature in the air that came down "pousou", and keeps a jump\'s line without a map', () => {
+    const plain = (t: string | undefined) => (t ?? '').replace(/\u00a0/g, ' ');
+    const moved = (over: Partial<CombatLogEntry>, theatre = false) =>
+      plain(
+        logLine(entry({ kind: CombatLogKind.MOVED, actorLabel: 'Coruja', ...over }), '', {
+          master: true,
+          players: new Set<string>(),
+          theatre,
+        })?.text,
+      );
+    expect(moved({ landed: true })).toBe(' pousou');
+    expect(moved({ distanceDft: 150 }, true)).toBe(' gastou 4,5 m de movimento');
+    expect(moved({ distanceDft: 50, spentDft: 100, moveCrawling: true }, true)).toBe(
+      ' anda 1,5 m, gasta 3,0 m de movimento (rastejando)',
+    );
+    expect(
+      moved(
+        { jump: JumpKind.LONG, distanceDft: 100, jumpRunningStart: true, landingDifficult: true },
+        true,
+      ),
+    ).toBe(
+      ' saltou 3,0 m, com corrida e caiu em terreno difícil. Acrobacia CD 10 ou cai Derrubado',
+    );
+    expect(moved({ jump: JumpKind.HIGH, jumpHeightDft: 60 }, true)).toBe(' saltou 1,8 m para cima');
+  });
+
   it('says what a walk spent when it is not the distance', () => {
     const plain = (t: string | undefined) => (t ?? '').replace(/\u00a0/g, ' ');
     const walk = (over: Partial<CombatLogEntry>) =>
@@ -355,6 +381,9 @@ describe('the combat log sentences (timeline.md, Rodadas 1 and 2)', () => {
     );
     // A jump keeps its own line.
     expect(walk({ spentDft: 207, jump: JumpKind.LONG })).toBe(' saltou 4,7 m');
+    expect(walk({ spentDft: 314, moveDragging: true, jump: JumpKind.LONG })).toBe(
+      ' saltou 4,7 m, gasta 9,4 m de movimento (arrastando)',
+    );
   });
 
   it('writes moves, standard actions, hit point changes, reveals, start and end', () => {

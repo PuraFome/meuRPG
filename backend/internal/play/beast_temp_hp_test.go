@@ -72,7 +72,8 @@ func heroismFight(t *testing.T, temp int32) (*shapers, *playv1.Encounter) {
 	t.Helper()
 	s, e := formWolfFight(t, temp)
 	s.mustAddEffect(t, e, heroismSpell, []string{"Sálvia"}, withCaster(t, s.armed, "Pensantus"))
-	return s, s.nextTurnOf(t, e, "Sálvia")
+	e = s.nextTurnOf(t, e, "Sálvia")
+	return s, e
 }
 
 func TestAGrantInABeastFormKeepsTheLargerPool(t *testing.T) {

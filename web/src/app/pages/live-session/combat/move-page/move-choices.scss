@@ -1,0 +1,25 @@
+:host {
+  display: block;
+}
+
+.move__seg {
+  margin-bottom: var(--mr-space-3);
+}
+
+// Why "Saltar" and "Voando" are off, under the choices.
+.move__why {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0 0 var(--mr-space-3);
+  font-size: var(--mr-font-15);
+  line-height: 20px;
+  color: var(--mr-ink-muted);
+
+  mat-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    font-size: var(--mr-font-18);
+  }
+}

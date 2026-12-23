@@ -87,8 +87,8 @@ func TestHitDiceWaitForTheMastersShortRest(t *testing.T) {
 func TestHitDiceAreRefusedOnceTheShortRestIsOver(t *testing.T) {
 	t.Parallel()
 	for name, over := range map[string]func(t *testing.T, a *armed){
-		"a combat began and ended": func(t *testing.T, a *armed) { a.fightAndEnd(t) },
-		"a long rest":              func(t *testing.T, a *armed) { a.takeRest(t, playv1.RestKind_REST_KIND_LONG) },
+		"a combat began and ended": func(t *testing.T, a *armed) { t.Helper(); a.fightAndEnd(t) },
+		"a long rest":              func(t *testing.T, a *armed) { t.Helper(); a.takeRest(t, playv1.RestKind_REST_KIND_LONG) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

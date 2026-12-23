@@ -2,8 +2,10 @@ package play
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -534,7 +536,13 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 			return err
 		}
 	}
+	if c.endedAir, err = airOfFormsEnded(recent, last); err != nil { // putShape reads it
+		return err
+	}
 	if run.vitals, err = s.takeBackOf(ctx, c, run, last, ev); err != nil {
+		return err
+	}
+	if err := putAirBack(ctx, c, ev.AirBefore); err != nil { // after the forms are back
 		return err
 	}
 	// What the action ended or revealed is as it was (takeBack): the lines it wrote
@@ -593,8 +601,8 @@ func (s *Service) takeBackCompanions(ctx context.Context, c *combatTx, run *undo
 	if last.Kind == eventCombatantMoved || last.Kind == eventCombatantMounted || last.Kind == eventCombatantDismounted {
 		run.undoneMove = &ev
 	}
-	if last.Kind == eventSpellCast && ev.Teleport != nil { // the caster is back where it was: the fog follows it
-		run.undoneMove = &actionEvent{Actor: ev.Actor, Col: ev.Teleport.Col, Row: ev.Teleport.Row}
+	if err := s.takeBackTeleport(ctx, c, run, recent, last, ev); err != nil {
+		return err
 	}
 	switch last.Kind {
 	case eventDamageRolled, eventDamageApplied:
@@ -953,4 +961,40 @@ func nilIfEmpty(s string) *string {
 		return nil
 	}
 	return &s
+}
+
+// airOfFormsEnded is where the combatants were whose form ended by itself inside the action taken back (the beast fell,
+// the druid dropped or fell asleep): the wild_shape_ended events of its transaction, which carry no idempotency key and
+// come before the action's own. recent is newest first.
+func airOfFormsEnded(recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow) (map[string]bool, error) {
+	air := map[string]bool{}
+	for _, row := range recent {
+		if row.Seq >= last.Seq {
+			continue
+		}
+		if row.IdempotencyKey != nil {
+			break
+		}
+		if row.Kind != eventWildShapeEnded {
+			continue
+		}
+		var ended actionEvent
+		if err := json.Unmarshal(row.Payload, &ended); err != nil {
+			return nil, fmt.Errorf("read the form's end: %w", err)
+		}
+		if endsBySelf(ended.Reason) {
+			maps.Copy(air, ended.AirBefore)
+		}
+	}
+	return air, nil
+}
+
+// putAirBack puts the combatants whose form the action changed back in the air or on the ground.
+func putAirBack(ctx context.Context, c *combatTx, air map[string]bool) error {
+	for id, airborne := range air {
+		if err := c.q.SetCombatantAirborne(ctx, playdb.SetCombatantAirborneParams{ID: id, Airborne: airborne}); err != nil {
+			return fmt.Errorf("put back where the combatant was: %w", err)
+		}
+	}
+	return nil
 }

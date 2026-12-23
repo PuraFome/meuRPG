@@ -374,6 +374,7 @@ var playSubpackages = map[string][]string{
 	"effecttext":   {},                           // the words of an effect: the title, the whole length and the time left of its card, and the note on a hit's part
 	"freeroll":     {},                           // the free dice roller's roll: what may be asked, the dice, its words, its event's payload and its proto
 	"infusion":     {},                           // the session event kinds of an Artificer's infusions, their payload and the characters a change names
+	"moving":       {},                           // the arithmetic of movement over plain values: the speeds, the cost of standing up, the jumps and the squares in reach
 	"mount":        {},                           // the turn options of a mount that carries a rider, over plain values
 	"steed":        {},                           // the rules of Find Steed over plain values: the spells that reach the steed, its notes, the Intelligence floor
 	"cutting":      {},                           // the rules of Cutting Words on an NPC check over plain values: the bards asked, their sight, the asks and the settled total

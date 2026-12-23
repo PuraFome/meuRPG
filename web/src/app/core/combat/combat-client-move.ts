@@ -5,8 +5,14 @@ import {
   type GetMoveOptionsResponse,
   type GetTurnOptionsResponse,
   JumpKind,
+  MoveMode,
 } from '../../../gen/meurpg/play/v1/combat_pb';
-import { type JoinSpec, type MoveResult, type SpendResult } from './combat-client-types';
+import {
+  type JoinSpec,
+  type MoveResult,
+  type SpendJump,
+  type SpendResult,
+} from './combat-client-types';
 import { toParticipant, need } from './combat-client-wire';
 import { type CombatClientBase } from './combat-client-base';
 
@@ -36,6 +42,7 @@ export class CombatMoveCalls {
     forced = false,
     legendaryOption = '',
     releaseReadied = false,
+    mode = MoveMode.UNSPECIFIED,
   ): Promise<MoveResult> {
     const res = await this.base.keyed(
       [
@@ -49,6 +56,7 @@ export class CombatMoveCalls {
         forced,
         legendaryOption,
         releaseReadied,
+        ...(mode ? [mode] : []),
       ],
       (sent) =>
         this.base.client.moveCombatant({
@@ -67,6 +75,7 @@ export class CombatMoveCalls {
           forced,
           legendaryOption,
           releaseReadied,
+          ...(mode ? { mode } : {}),
         }),
       key,
     );
@@ -102,6 +111,7 @@ export class CombatMoveCalls {
     encounterId: string,
     combatantId: string,
     jump?: { readonly runningStart: boolean },
+    mode = MoveMode.UNSPECIFIED,
   ): Promise<GetMoveOptionsResponse> {
     // With a jump the squares are the long jump's, and `provokes_reactor_ids` warns about its opportunity attacks as a walk's does.
     return this.base.client.getMoveOptions({
@@ -110,6 +120,7 @@ export class CombatMoveCalls {
       combatantId,
       jump: jump ? JumpKind.LONG : JumpKind.UNSPECIFIED,
       jumpRunningStart: jump?.runningStart ?? false,
+      ...(mode ? { mode } : {}),
     });
   }
 
@@ -195,13 +206,15 @@ export class CombatMoveCalls {
     return need(res.encounter, 'SkipOpportunity');
   }
 
-  /** "Gastar movimento" (a combat without a map, RN-25): whole feet, never more than what is left. The server says what is left. */
+  /** "Gastar movimento" (a combat without a map, RN-25): whole feet, never more than what is left, or a jump (`jump`, its length
+   * or height in tenths of a foot, which makes `distanceFt` unused). The server says what is left. */
   async spendMovement(
     campaignId: string,
     encounterId: string,
     combatantId: string,
     distanceFt: number,
     idempotencyKey: string,
+    jump?: SpendJump,
   ): Promise<SpendResult> {
     const res = await this.base.client.spendMovement({
       campaignId,
@@ -209,6 +222,14 @@ export class CombatMoveCalls {
       combatantId,
       distanceFt,
       idempotencyKey,
+      ...(jump
+        ? {
+            jump: jump.kind === 'long' ? JumpKind.LONG : JumpKind.HIGH,
+            jumpDft: jump.dft,
+            jumpRunningStart: jump.runningStart,
+            landingDifficult: jump.landingDifficult,
+          }
+        : {}),
     });
     return {
       encounter: need(res.encounter, 'SpendMovement'),

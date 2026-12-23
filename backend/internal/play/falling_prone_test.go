@@ -23,7 +23,8 @@ func newFallRig(t *testing.T) (*trapRig, *playv1.Encounter) {
 		a.bri = a.bia.castingHero(t, a.campaignID, "Brisa", classLevel("class:cleric", 3, "subclass:life"),
 			abilities(10, 16, 14, 16, 8), []string{sacredFlame}, nil, []string{healingWord}, "")
 	}))
-	return r, r.fallFight(t)
+	e := r.fallFight(t)
+	return r, e
 }
 
 func (r *trapRig) fallFight(t *testing.T) *playv1.Encounter {

@@ -51,6 +51,7 @@ type incapRoute struct {
 
 func incapByHand(condition string) incapRoute {
 	return incapRoute{name: "the master's " + condition, condition: condition, col: 5, apply: func(t *testing.T, r *trapRig, e *playv1.Encounter) {
+		t.Helper()
 		r.setConditions(t, e, "Brisa", condition)
 	}}
 }
