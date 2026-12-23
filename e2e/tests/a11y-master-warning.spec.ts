@@ -2,7 +2,7 @@ import { expect, type Locator } from '@playwright/test';
 
 import { expectScreenPasses } from './a11y-support';
 import { choiceCard, pickChoice, pickTargetOf } from './casting-support';
-import { combatRPC, passTurnsToAndWait } from './combat-support';
+import { passTurnsToAndWait } from './combat-support';
 import { test } from './diagnostics';
 import {
   actAsBrisa,
@@ -17,7 +17,6 @@ import {
   openCastOutAsNpc,
   openGrapple,
   openMace,
-  idOf,
   openNpcGrapple,
   revisionOf,
   spendWightAction,
@@ -193,7 +192,8 @@ for (const [colorScheme, theme] of themes) {
       const mummy = npcCardOf(t.m, 'Múmia');
       const brisa = mummy.getByRole('checkbox', { name: /^Alvo: Brisa,.*fora do alcance/ });
       await expect(brisa).not.toBeChecked();
-      await expect(mummy.getByRole('listitem').filter({ has: brisa }).locator('mat-icon', { hasText: 'gavel' })).toBeVisible();
+      const farRow = mummy.locator('.targets__row').filter({ has: t.m.getByRole('checkbox', { name: /^Alvo: Brisa,/ }) });
+      await expect(farRow.locator('mat-icon', { hasText: 'gavel' })).toBeVisible();
       await brisa.check();
       await expectScreenPasses(t.m, `Os alvos da ação do bloco, um fora da distância ${where}`);
       const before = await revisionOf(t);
@@ -299,13 +299,13 @@ for (const [colorScheme, theme] of themes) {
       await refused(t, ask, roll, before, `O aviso dos ataques já feitos ${where}`);
 
       await passTurnsToAndWait(t.m, t.campaignId, 'Múmia', t.m);
-      const spent = await combatRPC(t.m, 'TakeAction', { campaignId: t.campaignId, encounterId: t.encounter.id, combatantId: idOf(t, 'Múmia'), actionKey: 'standard:dodge' });
-      await waitForEncounterRevision(t.m, spent);
       const mummy = npcCardOf(t.m, 'Múmia');
       const use = mummy.getByRole('button', { name: 'Usar Olhar pavoroso' });
+      await mummy.getByRole('checkbox', { name: /^Alvo: Capitão Goblin/ }).check();
+      // The first use is the turn's action and asks nothing; the second one is past it.
+      await use.click();
       await expect(use).toBeEnabled();
       await expect(use).toHaveAccessibleDescription(/A ação deste turno já foi usada/);
-      await mummy.getByRole('checkbox', { name: /^Alvo: Capitão Goblin/ }).check();
       await expectScreenPasses(t.m, `O "Usar" do bloco com a ação gasta ${where}`);
       before = await revisionOf(t);
       await use.click();
