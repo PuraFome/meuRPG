@@ -175,8 +175,8 @@ func TestRN24_TheItemsLiftCountsWithTheManualBonuses(t *testing.T) {
 		{"the race's points are the character's own", &rulesv1.AbilityScores{Intelligence: 2}, &rulesv1.AbilityScores{Intelligence: 16}, false, false},
 		{"2 by hand under an item of the same score", &rulesv1.AbilityScores{Strength: 2}, &rulesv1.AbilityScores{Strength: 17}, false, false},
 		{"2 by hand and 1 of an item", &rulesv1.AbilityScores{Strength: 2}, &rulesv1.AbilityScores{Dexterity: 15}, true, false},
-		{"3 of an item", nil, &rulesv1.AbilityScores{Strength: 18}, true, false},
-		{"a manual penalty gives nothing back", &rulesv1.AbilityScores{Wisdom: -2}, &rulesv1.AbilityScores{Strength: 18}, true, false},
+		{"3 of an item", &rulesv1.AbilityScores{Constitution: 2}, &rulesv1.AbilityScores{Strength: 18}, true, false},
+		{"a manual penalty gives nothing back", &rulesv1.AbilityScores{Wisdom: -2, Constitution: 2}, &rulesv1.AbilityScores{Strength: 18}, true, false},
 		{"an item under the own score gives nothing back", &rulesv1.AbilityScores{Strength: 3}, &rulesv1.AbilityScores{Wisdom: 5}, true, false},
 	}
 	next := abilityPlayers(t)

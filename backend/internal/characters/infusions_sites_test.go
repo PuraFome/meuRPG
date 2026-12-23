@@ -69,6 +69,7 @@ var infusionSites = map[string]string{
 	"Service.AssumeWildShape":     "none: it reads which forms the character may take",
 	"Service.ListWildShapeForms":  "none: it reads which forms the character may take",
 	"extraBonusesOver":            "none: it reads the ability scores",
+	"keepAbilityOrigin":           "none: it compares the ability scores, own and of an item, and the manual bonuses of the two sheets; an infusion adds item bonuses to AC, attacks and the spell attack, never to an ability score",
 	"applyLevelUp":                "none: it reads the hit points method of the sheet it copies",
 
 	// The choices and the table's content: they read the keys the sheet holds.

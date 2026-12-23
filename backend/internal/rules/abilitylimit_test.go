@@ -1,6 +1,9 @@
 package rules
 
-import "testing"
+import (
+	"math/rand/v2"
+	"testing"
+)
 
 // RN-24 and #1704: a player's edit of a draft is refused only when it takes the sheet further over the
 // limit of placed points than the stored sheet is; an improvement that was owed and is made by hand in
@@ -54,10 +57,67 @@ func TestRN24_AnEditGoesFurtherOverTheLimit(t *testing.T) {
 		{"a feat takes the slot and 2 more are placed by hand", withFeat, limitGrappler(limitWizard(4, two, 19), true), true},
 		{"a feat takes the slot", withFeat, limitGrappler(limitWizard(4, nil, 19), true), false},
 		{"already over, a penalty", limitWizard(4, two, 19), limitWizard(4, map[Ability]int{DEX: 2, WIS: -1}, 19), false},
+		{"under an item: 1 by hand on its ability", limitWizard(4, two, 19), limitWizard(4, map[Ability]int{DEX: 2, STR: 1}, 19), true},
+		{"under an item: 4 by hand on its ability", limitWizard(4, two, 19), limitWizard(4, map[Ability]int{DEX: 2, STR: 4}, 19), true},
+		{"the item dropped and its lift placed by hand", limitWizard(4, two, 19), limitWizard(4, map[Ability]int{DEX: 2, CON: 3}, 0), true},
+		{"the item dropped alone", limitWizard(4, two, 19), limitWizard(4, two, 0), false},
+		{"after the item was dropped, its lift placed by hand", limitWizard(4, two, 0), limitWizard(4, map[Ability]int{DEX: 2, CON: 3}, 0), true},
 	}
 	for _, tc := range cases {
 		if got := c.GoesFurtherOverAbilityLimit(tc.stored, tc.next); got != tc.further {
 			t.Errorf("%s: further = %t, want %t", tc.name, got, tc.further)
+		}
+	}
+}
+
+// randomLimitSheet is a level 4 or 8 wizard with random manual bonuses and, for two abilities, random item scores.
+func randomLimitSheet(r *rand.Rand, level int) Build {
+	manual := map[Ability]int{}
+	for _, a := range AllAbilities() {
+		if r.IntN(3) == 0 {
+			manual[a] = r.IntN(6) - 1
+		}
+	}
+	b := limitWizard(level, manual, 0)
+	b.ItemAbilityScores = map[Ability]int{}
+	for _, a := range []Ability{STR, DEX} {
+		if r.IntN(2) == 0 {
+			b.ItemAbilityScores[a] = 14 + r.IntN(10)
+		}
+	}
+	return b
+}
+
+// Over a chain of accepted edits of a draft that keeps its levels, race and feats, the positive manual
+// bonuses never pass what the race and the improvements let the player place, or what the first sheet
+// already passed it by, plus the improvements made.
+func TestRN24_AChainOfEditsNeverPlacesMorePointsByHand(t *testing.T) {
+	t.Parallel()
+	c := loadForTest(t)
+	r := rand.New(rand.NewPCG(24, 1704))
+	for chain := range 300 {
+		level := 4 + 4*r.IntN(2)
+		sheet := randomLimitSheet(r, level)
+		first := PositiveManualBonus(sheet) - c.FreeAbilityPoints(sheet)
+		owedFirst, _ := c.c.increasePoints(sheet)
+		for step := range 60 {
+			next := randomLimitSheet(r, level)
+			// Most edits change one thing only: the manual bonuses or the items.
+			switch r.IntN(3) {
+			case 0:
+				next.ExtraAbilityBonuses = sheet.ExtraAbilityBonuses
+			case 1:
+				next.ItemAbilityScores = sheet.ItemAbilityScores
+			}
+			if c.GoesFurtherOverAbilityLimit(sheet, next) {
+				continue
+			}
+			sheet = next
+			owed, _ := c.c.increasePoints(sheet)
+			over := PositiveManualBonus(sheet) - c.FreeAbilityPoints(sheet)
+			if bound := max(0, first+max(0, owedFirst-owed)); over > bound {
+				t.Fatalf("chain %d, step %d: %d points past the limit by hand, want at most %d", chain, step, over, bound)
+			}
 		}
 	}
 }

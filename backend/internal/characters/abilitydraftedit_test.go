@@ -99,6 +99,12 @@ func manualBonuses(dexterity, constitution int32) func(*charactersv1.FullSheet) 
 	}
 }
 
+func handBonuses(strength, dexterity, constitution int32) func(*charactersv1.FullSheet) {
+	return func(f *charactersv1.FullSheet) {
+		f.ExtraAbilityBonuses = &rulesv1.AbilityScores{Strength: strength, Dexterity: dexterity, Constitution: constitution}
+	}
+}
+
 func both(changes ...func(*charactersv1.FullSheet)) func(*charactersv1.FullSheet) {
 	return func(f *charactersv1.FullSheet) {
 		for _, change := range changes {
@@ -172,4 +178,30 @@ func TestRN24_AFeatInTheSlotPaysNoPointByHand(t *testing.T) {
 	d.playerIsRefused(t, "the feat in the slot and 2 points by hand", both(slot, manualBonuses(2, 0)))
 	d.playerEdits(t, "the feat in the slot", slot)
 	d.wantNothingOwed(t)
+}
+
+// Strength 15 of the character's own, an item of 19 and the improvement of level 4 made on Dexterity.
+func newDraftUnderAnItem(t *testing.T) *draftTable {
+	t.Helper()
+	made := wizardDraft(4)
+	manualBonuses(2, 0)(made.GetFull())
+	d := newDraft(t, made)
+	d.masterEdits(t, itemStrength(19))
+	return d
+}
+
+func TestRN24_TheItemsLiftIsNotRoomForPointsByHand(t *testing.T) {
+	t.Parallel()
+	d := newDraftUnderAnItem(t)
+	d.playerIsRefused(t, "1 point by hand on Strength", handBonuses(1, 2, 0))
+	d.playerIsRefused(t, "4 points by hand on Strength", handBonuses(4, 2, 0))
+	d.playerIsRefused(t, "no item and its lift by hand", both(itemStrength(0), handBonuses(0, 2, 4)))
+	d.playerEdits(t, "no item", itemStrength(0))
+}
+
+func TestRN24_TheLiftOfADroppedItemIsNotPlacedByHandLater(t *testing.T) {
+	t.Parallel()
+	d := newDraftUnderAnItem(t)
+	d.playerEdits(t, "no item", itemStrength(0))
+	d.playerIsRefused(t, "its lift by hand", handBonuses(0, 2, 4))
 }
