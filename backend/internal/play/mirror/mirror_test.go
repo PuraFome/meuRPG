@@ -1,6 +1,7 @@
 package mirror
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -53,19 +54,36 @@ func TestLabelFollowsTheDuplicatesLeft(t *testing.T) {
 
 func TestViewGivesTheFaceToWhoMayReadIt(t *testing.T) {
 	t.Parallel()
-	r := &Roll{Face: 14, Needed: 6, Struck: true, Left: 2, Bearer: "ana"}
-	if got := r.View(false, "bia", false); got.GetFace() != 0 || got.GetNeeded() != 0 || !got.GetStruck() || got.GetLeft() != 2 {
-		t.Errorf("another player reads %v", got)
+	r := &Roll{Face: 14, Needed: 6, Struck: true, Left: 2, Readers: []string{"ana", "caio"}}
+	if got := r.View(false, "ana", false); got.GetFace() != 0 || got.GetNeeded() != 0 || !got.GetStruck() || got.GetLeft() != 2 {
+		t.Errorf("another reader reads %v", got)
 	}
 	if got := r.View(false, "caio", true); got.GetFace() != 14 || got.GetNeeded() != 6 {
 		t.Errorf("the attacker's player reads %v", got)
 	}
-	r.OwnerOnly = true
-	if r.View(false, "bia", false) != nil || r.View(false, "ana", false) == nil || r.View(false, "", false) != nil {
-		t.Error("an owner-only effect is read by the bearer's player alone")
+	if r.View(false, "bia", false) != nil || r.View(false, "bia", true) != nil {
+		t.Error("a player who is not a reader reads nothing")
 	}
-	r.Hidden = true
-	if r.View(false, "ana", false) != nil || r.View(true, "m", true) == nil {
-		t.Error("a hidden effect is the master's alone")
+	r.Readers = append(r.Readers, "")
+	if r.View(false, "", false) != nil {
+		t.Error("a viewer with no user reads nothing")
+	}
+	r.Readers = nil
+	if r.View(false, "ana", false) != nil || r.View(true, "m", true).GetFace() != 14 {
+		t.Error("with no reader the roll is the master's alone")
+	}
+}
+
+func TestThePinKeepsOneListOfReadersForEachFace(t *testing.T) {
+	t.Parallel()
+	pin := Pin([]string{"ana"}, 14)
+	if got := Pinned(pin, 0); got != 14 {
+		t.Errorf("Pinned = %d, want 14", got)
+	}
+	if got := PinnedReaders(pin, 0); !slices.Equal(got, []string{"ana"}) {
+		t.Errorf("PinnedReaders = %v, want ana", got)
+	}
+	if PinnedReaders(pin, 1) != nil || PinnedReaders(pin, -1) != nil || PinnedReaders(nil, 0) != nil {
+		t.Error("an attack roll the pin does not hold has no reader")
 	}
 }

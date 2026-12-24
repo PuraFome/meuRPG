@@ -1,8 +1,15 @@
 package leaktest
 
 import (
+	"bytes"
+	"encoding/json"
 	"testing"
+	"time"
 
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+
+	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
@@ -39,6 +46,123 @@ func TestTheFaceOfTheDuplicatesRollStaysWithTheAttackersSide(t *testing.T) {
 		}
 	}
 	rt.ask(t, "an attack on a duplicate")
+}
+
+// The bearer walks out of the sight of the attacker's player, and Toren answers the opportunity offer on the square it left.
+// Two worlds with the same faces, with and without the spell: his player reads the same answer, log line and stream. The
+// master's read of the world with the spell is the positive control.
+func TestAnAttackOnABearerInTheDarkReadsTheSameWithAndWithoutTheSpell(t *testing.T) {
+	var with, without darkAttackRead
+	t.Run("with the spell", func(t *testing.T) { with = darkAttackRun(t, true) })
+	t.Run("without it", func(t *testing.T) { without = darkAttackRun(t, false) })
+	if with.answer != without.answer {
+		t.Errorf("Caio's answers differ:\n with    %s\n without %s", with.answer, without.answer)
+	}
+	if with.line != without.line {
+		t.Errorf("Caio's log lines differ:\n with    %s\n without %s", with.line, without.line)
+	}
+	if with.stream != without.stream {
+		t.Errorf("Caio's streams differ:\n with    %s\n without %s", with.stream, without.stream)
+	}
+	if with.master.GetFace() != 20 || !with.master.GetStruck() {
+		t.Errorf("the master reads %v, want the face 20 on a duplicate (the positive control)", with.master)
+	}
+}
+
+// darkAttackRead is what one world gave: Caio's answer, log line and stream hints, and the master's duplicates.
+type darkAttackRead struct {
+	answer, line, stream string
+	master               *playv1.DuplicateRoll
+}
+
+func darkAttackRun(t *testing.T, spell bool) darkAttackRead {
+	t.Helper()
+	rt := newRollsTableFog(t, true, nil)
+	w, m := rt.world, rt.master
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("the table: %v", r)
+		}
+	}()
+	ctx := t.Context()
+	must(m.maps.SetMapFog(ctx, rq(&mapsv1.SetMapFogRequest{
+		CampaignId: w.campaign, MapId: w.fogMap, FogEnabled: new(true), GroupVision: new(false), BaseLight: mapsv1.LightLevel_LIGHT_LEVEL_DARK.Enum(),
+	})))
+	must(m.maps.SetCarriedLight(ctx, rq(&mapsv1.SetCarriedLightRequest{CampaignId: w.campaign, MapId: w.fogMap, CharacterId: w.toren.GetId(), LightKey: "light:torch"})))
+	skeleton := rt.ids["Esqueleto"]
+	if spell {
+		must(m.lasting.AddLastingEffect(ctx, rq(&playv1.AddLastingEffectRequest{
+			CampaignId: w.campaign, EncounterId: rt.encounter.GetId(), IdempotencyKey: newKey(), CatalogKey: "spell:mirror-image",
+			TargetIds: []string{skeleton}, CasterId: skeleton,
+			Duration: &playv1.EffectDurationChoice{Kind: playv1.EffectDurationKind_EFFECT_DURATION_KIND_ROUNDS, Rounds: 10, AnchorCombatantId: skeleton},
+		})))
+	}
+	rt.toTurn("Esqueleto")
+	must(m.combat.TakeAction(ctx, rq(&playv1.TakeActionRequest{
+		CampaignId: w.campaign, EncounterId: rt.encounter.GetId(), CombatantId: skeleton, ActionKey: "standard:dash", IdempotencyKey: newKey(),
+	})))
+	must(m.combat.MoveCombatant(ctx, rq(&playv1.MoveCombatantRequest{
+		CampaignId: w.campaign, EncounterId: rt.encounter.GetId(), CombatantId: skeleton, IdempotencyKey: newKey(), Col: 4, Row: 15,
+	})))
+	if rt.combatantOf(rt.caio, "Esqueleto") != nil {
+		t.Fatal("Toren still sees the skeleton")
+	}
+	offers := rt.encounterOf(rt.caio).GetOpportunityOffers()
+	if len(offers) != 1 {
+		t.Fatalf("Toren's offers = %v, want the one on the skeleton", offers)
+	}
+	w.hints.Settle(t)
+	sw := w.watchStream(rt.caio)
+	if spell {
+		rt.dice.ScriptFor(t, 20, 20) // the duplicates' d20: the attack's is typed
+	}
+	res := rt.mustAttack(rt.caio, labelToren, offers[0].GetAttacks()[0].GetKey(), "Esqueleto", []int32{7}, func(r *playv1.RollAttackRequest) {
+		r.OpportunityOfferId = offers[0].GetId()
+	})
+	out := darkAttackRead{answer: sameAcrossWorlds(t, res)}
+	for _, r := range rt.logOf(rt.caio).GetRounds() {
+		for _, en := range r.GetEntries() {
+			if en.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK {
+				out.line += sameAcrossWorlds(t, en)
+			}
+		}
+	}
+	if out.line == "" {
+		t.Fatal("Toren's player has no line of the attack")
+	}
+	for _, r := range rt.logOf(m).GetRounds() {
+		for _, en := range r.GetEntries() {
+			if en.GetDuplicateRoll() != nil {
+				out.master = en.GetDuplicateRoll()
+			}
+		}
+	}
+	w.hints.Settle(t)
+	must(m.play.EndGameSession(ctx, rq(&playv1.EndGameSessionRequest{CampaignId: w.campaign, GameSessionId: w.session})))
+	select {
+	case <-sw.done:
+	case <-time.After(30 * time.Second):
+		t.Fatal("Caio's stream did not end with the session")
+	}
+	for _, ev := range sw.since(0) {
+		out.stream += eventCase(ev) + " "
+	}
+	return out
+}
+
+// sameAcrossWorlds is a message as text, without what differs between two worlds by itself: ids, times and revisions.
+func sameAcrossWorlds(t *testing.T, msg proto.Message) string {
+	t.Helper()
+	body, err := protojson.Marshal(msg)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	// protojson varies its spaces on purpose: compact them.
+	var out bytes.Buffer
+	if err := json.Compact(&out, body); err != nil {
+		t.Fatalf("compact: %v", err)
+	}
+	return normalizeRead(readRevision.ReplaceAllString(out.String(), `"revision":0`))
 }
 
 // duplicatesOf is the duplicates' roll of the one attack on Toren that met them, in the log p reads.
