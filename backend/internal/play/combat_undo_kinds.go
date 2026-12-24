@@ -3,6 +3,7 @@ package play
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -264,6 +265,61 @@ func (u *undoer) trapTriggered(ctx context.Context, ev actionEvent) error {
 		return nil
 	}
 	return u.s.takeBackTrap(ctx, u.c, *ev.Trap, u.find)
+}
+
+// takeBackTrap puts back what a firing did, inside the undo's transaction: the
+// pending damages it opened are deleted, the hit points and conditions of the
+// combatants it changed are put back, and the trap is armed again. A combatant or
+// a trap that is gone is skipped.
+func (s *Service) takeBackTrap(ctx context.Context, c *combatTx, ev trapFireEvent, find func(string) (playdb.Combatant, bool)) error {
+	// The last damage of a combatant is undone first, so the hit points go back
+	// part by part to where each part found them.
+	for _, cc := range slices.Backward(ev.Caught) {
+		who, ok := find(cc.Target)
+		if err := unspend(ctx, c, cc.EffectsSpent); err != nil {
+			return err
+		}
+		if err := takeBackDamages(ctx, c, cc, who, ok); err != nil {
+			return err
+		}
+		if ok && cc.CondSet {
+			if err := putBackConditions(ctx, c, cc, who); err != nil {
+				return err
+			}
+		}
+	}
+	if s.traps == nil || ev.ExtendsID != "" {
+		return nil // an extension never changed the trap
+	}
+	return s.traps.RestoreTrap(ctx, c.tx, c.session.CampaignID, ev.MapID, ev.PointID, ev.PrevState, ev.PrevTriggeredAt, c.now)
+}
+
+// takeBackDamages deletes the pending damages one creature caught by the firing got, the last
+// first, and puts back the hit points of the ones that landed at once.
+func takeBackDamages(ctx context.Context, c *combatTx, cc trapCaughtEvent, who playdb.Combatant, ok bool) error {
+	for _, d := range slices.Backward(cc.Damages) {
+		if err := c.q.DeletePendingDamage(ctx, d.Pending); err != nil {
+			return fmt.Errorf("take back the trap's damage: %w", err)
+		}
+		if ok && d.Applied && d.Before != nil {
+			if err := c.q.SetCombatantHitPoints(ctx, playdb.SetCombatantHitPointsParams{ID: who.ID, HpCurrent: &d.Before.HP, HpTemp: &d.Before.Temp, Defeated: d.Before.Defeated}); err != nil {
+				return fmt.Errorf("put back the hit points: %w", err)
+			}
+		}
+	}
+	return nil
+}
+
+// putBackConditions gives the combatant the conditions it had before the firing.
+func putBackConditions(ctx context.Context, c *combatTx, cc trapCaughtEvent, who playdb.Combatant) error {
+	before := cc.CondBefore
+	if before == nil {
+		before = []string{} // the column is not null; an empty list is not written in the event
+	}
+	if err := c.q.SetCombatantConditions(ctx, playdb.SetCombatantConditionsParams{ID: who.ID, Conditions: before}); err != nil {
+		return fmt.Errorf("put back the conditions: %w", err)
+	}
+	return nil
 }
 
 // hitPointsAdjusted: the master's correction of a combatant's hit points.

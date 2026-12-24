@@ -292,10 +292,10 @@ internal/play/combat_teleport.go (*castFlow).requireDestination flag 1
 internal/play/combat_teleport.go (*castFlow).squareFree flag 1
 internal/play/combat_theatre.go (*Service).mustBeFreeToMove flag 1
 internal/play/combat_theatre.go (*Service).offerParties mint 1
-internal/play/combat_traps.go (trapView).attackProto flag 2
-internal/play/combat_traps.go (trapView).caughtProto flag 1
-internal/play/combat_traps.go (trapView).saveProto flag 3
-internal/play/combat_traps.go firingProto flag 1
+internal/play/combat_traps_view.go (trapView).attackProto flag 2
+internal/play/combat_traps_view.go (trapView).caughtProto flag 1
+internal/play/combat_traps_view.go (trapView).saveProto flag 3
+internal/play/combat_traps_view.go firingProto flag 1
 internal/play/combat_turn_options.go (*Service).listPendingDamage flag 1
 internal/play/combat_turn_options.go (*Service).locateTurnOptions mint 1
 internal/play/combat_turn_options.go (*Service).markUnseenTargets flag 2
