@@ -57,6 +57,9 @@ func (l Look) unsighted() Look {
 type Pair struct {
 	// AttackerPerceived says the target perceives the attacker, TargetPerceived that the attacker perceives the target.
 	AttackerPerceived, TargetPerceived bool
+	// AttackerOutOfSight and TargetOutOfSight say the light, a cloud or a magical Darkness alone keeps the other from
+	// perceiving that one. False says nothing is known against it, as in a Pair nobody read.
+	AttackerOutOfSight, TargetOutOfSight bool
 	// AttackerNeedsNoSight says the attacker reaches the target without relying on sight (Look.WithoutSight).
 	AttackerNeedsNoSight bool
 }

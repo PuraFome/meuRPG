@@ -231,7 +231,7 @@ func (f modeFacts) attackMode(attacker, target playdb.Combatant, attackerTraits 
 	seen := f.scene(attacker, target, attackerTraits, shape, ownTurn, &v)
 	known := combat.AttackMode(seen).Sources
 	// As the viewer would expect it, with nobody's senses and no creature's type known.
-	f.seen = sight.Pair{}
+	f.seen = expectedSight(f.seen, attacker, target)
 	untyped := attackerTraits
 	untyped.CreatureType = ""
 	expected := combat.AttackMode(f.scene(attacker, target, untyped, shape, ownTurn, &v)).Sources
@@ -282,8 +282,8 @@ func (f modeFacts) scene(attacker, target playdb.Combatant, traits link.Traits, 
 	s.Attacker.Perceived, s.Target.Perceived = f.seen.AttackerPerceived, f.seen.TargetPerceived
 	s.Target = advantage.Down(s.Target, slices.Contains(f.down, target.ID))
 	s.Helped = f.helperOf(attacker, target) != nil
-	s.AttackerUnseen = f.unseen(target, attacker)
-	s.TargetUnseen = f.unseen(attacker, target)
+	s.AttackerUnseen = f.unseen(target, attacker) || f.lostTo(target, attacker, f.seen.AttackerOutOfSight)
+	s.TargetUnseen = f.unseen(attacker, target) || f.lostTo(attacker, target, f.seen.TargetOutOfSight)
 	s.AllyNearTarget = (known || f.theatre) && traits.PackTactics && f.allyOf(attacker, target, view) != nil
 	s.HostileNearAttacker = (known || f.theatre) && ranged && !ignoresHostileNearby(shape, traits) && f.hostileNear(attacker, view)
 	f.ambush(&s, target, traits)
@@ -317,10 +317,9 @@ func (f modeFacts) ambush(s *combat.AttackScene, target playdb.Combatant, traits
 	s.SurprisedCritical = traits.SurprisedCritical != "" && slices.Contains(f.surprised, target.ID)
 }
 
-// unseen says the observer cannot see the subject: a fog map hides it from the
-// observer's player. The master's "hidden" mark is no in-fiction fact (it only keeps
-// a combatant from the players' screens), so it changes no roll. A player's character
-// is never unseen, and an observer that is an NPC sees every player's character.
+// unseen says the observer has not noticed its hider, or a fog map hides the NPC from the observer's player. The
+// master's "hidden" mark is no in-fiction fact (it only keeps a combatant from the players' screens), so it changes no
+// roll. What a creature does not see with its own senses is in the pair of the attack (lostTo).
 func (f modeFacts) unseen(observer, subject playdb.Combatant) bool {
 	if slices.ContainsFunc(f.hiding, func(h playdb.CombatHiding) bool {
 		return h.HiderID == subject.ID && h.ObserverID == observer.ID && !h.Noticed
@@ -558,7 +557,7 @@ func (s *Service) turnModes(ctx context.Context, campaignID string, d *encounter
 	if err != nil {
 		return turnModes{}, err
 	}
-	see := eyes{hiding: hiding, states: statesOf(d.states), zones: d.zones, theatre: isTheatre(d.enc), fog: sight, all: d.cs}
+	see := eyes{hiding: hiding, states: statesOf(d.states), zones: d.zones, theatre: isTheatre(d.enc), board: boardOf(d.enc), fog: sight, all: d.cs}
 	return turnModes{
 		pairs: s.pairsOf(ctx, campaignID, see, who, sheet.Senses), who: who, sheet: sheet, viewer: v, names: s.namesFor(ctx, campaignID), ownTurn: actsNow(d.enc, who),
 		facts: modeFacts{cs: d.cs, states: states, theatre: isTheatre(d.enc), sight: sight, hiding: hiding, helps: helps, enc: d.enc, surprised: surprised, down: down, sun: sun, beside: d.beside},
