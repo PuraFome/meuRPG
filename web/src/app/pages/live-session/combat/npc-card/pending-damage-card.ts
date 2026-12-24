@@ -141,6 +141,12 @@ export function zoneLabel(p: PendingDamage, e: Encounter): string {
   return zone ? `Zona de magia: ${zone.spellNamePt}` : '';
 }
 
+/** "Passo em Chamas: Goblin 1 se moveu" for the damage a cantrip's mark opens: the server names the spell, the target
+ * is the one the reader reads. */
+export function markLabel(p: PendingDamage, target: Combatant | undefined): string {
+  return p.moveMarkNamePt ? `${p.moveMarkNamePt}: ${target?.label ?? 'o alvo'} se moveu` : '';
+}
+
 /** Divine Smite's dice stay out of every group and keep their own key: the server refuses to take them out. */
 const NOT_REMOVABLE: ReadonlySet<string> = new Set(['divine-smite', 'divine-smite-extra']);
 
@@ -305,6 +311,7 @@ export function pendingCard(
     held: heldText(p, e, target),
     trapLabel: trapLabel(p, all),
     zoneLabel: zoneLabel(p, e),
+    markLabel: markLabel(p, target),
     attacker: attacker?.label ?? '',
     target: target?.label ?? '',
     ...names(p, attacker, target),

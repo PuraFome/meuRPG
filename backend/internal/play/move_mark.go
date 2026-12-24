@@ -108,6 +108,24 @@ func (s *Service) openMarkDamage(ctx context.Context, c *combatTx, cs []playdb.C
 	})
 }
 
+// nameMoveMark says a damage is a mark's, by the spell's name, to who reads its spell (reads): one of no cast and no
+// trap whose key is a weapon cantrip's that adds damage on a move. A quiet one keeps the key as its source.
+func (s *Service) nameMoveMark(ctx context.Context, campaignID string, out *playv1.PendingDamage, p playdb.PendingDamage, reads bool) {
+	key := p.AttackKey
+	if p.AttackerID == nil {
+		key = conv.OrZero(p.EffectSourceKey)
+	}
+	if !reads || p.CastID != nil || p.TrapPointID != nil || !isSpellKey(key) {
+		return
+	}
+	content, err := s.roster.RulesContent(ctx, nil, campaignID)
+	if err != nil {
+		s.logger.WarnContext(ctx, "play: cannot read the rules content", "error", err)
+		return
+	}
+	out.MoveMarkNamePt = content.MoveMarkName(key)
+}
+
 // fireSpendMarks is fireMoveMarks for a combat without a map: any movement spent moves the creature, a high jump does not.
 func (s *Service) fireSpendMarks(ctx context.Context, c *combatTx, cs []playdb.Combatant, who playdb.Combatant, spent actionEvent) error {
 	if spent.CostDFt <= 0 || spent.Jump == jumpKeys[playv1.JumpKind_JUMP_KIND_HIGH] {

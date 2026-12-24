@@ -1439,6 +1439,7 @@ func (s *Service) pendingView(ctx context.Context, campaignID string, p playdb.P
 		s.addSlotOptions(ctx, campaignID, out, p, cs)
 	}
 	s.addSecondCreatures(ctx, campaignID, out, p, cs, reads)
+	s.nameMoveMark(ctx, campaignID, out, p, reads)
 	return out
 }
 
