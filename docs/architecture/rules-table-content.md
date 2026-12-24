@@ -333,10 +333,11 @@ A wrong or missing value is refused at its field.
 A feature may have more than one: the first has the feature's key and the next ones `<key>#2`, `#3`, each with its own frequency.
 **The effect.** `hit_effect` has the shape of a table spell's effect: `conditions` and `modifiers`, at least one of the two, `player_label_pt` (the master's: a player does not read it in the entry) and `visibility`.
 It is checked as a feature's lasting effect is, at the fields under `hit_effect`.
-`applies` is refused, since the saving throw decides who gets it, and so are `aura` and a next-hit damage modifier.
+`applies` is refused, since the saving throw decides who gets it, and so are `aura`, a next-hit damage modifier and a `value_ability` (only an aura works it out).
+`speed_add` may be negative there, a slow of 5 to 60 ft in steps of 5, as the SRD's Ray of Frost; the speed never goes below 0.
 `except_source` on `attack_disadvantage` spares the creature that put the effect on; a table spell's effect refuses it.
-The compiled content keeps an effect for each such rider under the rider's key, of kind `feature`, with the feature's name, anchored on the caster, which `Content.CombatEffect` finds even when the entry is archived or off.
-A feature whose `use` already puts an effect takes no `hit_effect` in its first rider: both would have the feature's key.
+The compiled content keeps an effect for each such rider under a key of its own, `<feature>#hit<n>` (n is the rider's place among the feature's, from 1), of kind `feature`, with the feature's name, anchored on the caster, which `Content.CombatEffect` finds even when the entry is archived or off.
+The key is never the feature's, so a feature may also have an aura and a `use` that puts an effect.
 
 `Derive` fills `Derived.HitRiders`; they reach play as `link.Traits.HitRiders`, and `HitRider.OfferedBy` says which hit offers each.
 The combat offers them when the hit's damage lands ([Attacks and damage](play/attacks-and-damage.md#a-features-push-or-pull), RN-40); the web draws them as cards on the player's page and on the master's "Turno" ([Characters on the web](characters-web.md)).

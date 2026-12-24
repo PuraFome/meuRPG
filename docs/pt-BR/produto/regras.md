@@ -1753,13 +1753,14 @@ Depois que o dano caiu num alvo do outro lado, e o acerto não derrubou o alvo, 
 
 Como é construído: [Ataques e dano](../../architecture/play/attacks-and-damage.md#a-creatures-actions-and-riders).
 **Empurrar ou puxar de uma característica.** Uma característica de uma ficha (a Explosão Repulsiva, ou uma da mesa) pode oferecer empurrar ou puxar a criatura acertada, depois que o dano caiu, ao lado de qualquer outra oferta daquele acerto. O mestre pode desfazer a resposta: a criatura volta e a oferta fica aberta de novo. A exceção é um movimento que alcançou uma área no mapa (RN-37), que pegou a criatura, pede o teste dela ou a segue: a resposta não é desfeita, e o mestre devolve a criatura com um movimento forçado. O mestre descarta o dano da área que ainda espera. O dano já aplicado (o de uma criatura sem jogador, rolado com o teste dela) não tem um desfazer próprio depois que a linha dele fecha a sequência do desfazer: o mestre devolve os pontos de vida à mão. Uma oferta de uma criatura sem jogador que o mestre dispensa não é contada a nenhum jogador. Uma característica também pode oferecer um efeito que dura: o mestre pode desfazer a resposta, o que tira o efeito, devolve o que ele substituiu e reabre a oferta enquanto o turno continua.
-Uma regra assim no conteúdo da mesa pode, em vez disso, descrever um efeito duradouro no alvo (condições, ou uma mudança nas jogadas dele) que acaba no próximo turno de quem atacou ou depois de algumas rodadas, com ou sem teste de resistência; cada uma é uma coisa só, o movimento ou o efeito.
 O jogador de quem ataca e o mestre respondem; num NPC, só o mestre.
 Escolhe-se a distância, até a da característica em passos de 1,5 m, ou dispensa-se.
 Não há oferta num erro, num alvo derrubado, num alvo do mesmo lado de quem ataca nem num que o jogador de quem ataca não vê.
 Ela acaba com o turno e com o desfazer do acerto.
 Uma característica de uma vez por turno é gasta quando aplicada, não quando dispensada.
 Um movimento de 1,5 m na diagonal é um quadrado.
+
+Uma característica da mesa pode, em vez disso, descrever um efeito duradouro no alvo (condições, ou uma mudança nas jogadas dele) que acaba no próximo turno de quem atacou ou depois de algumas rodadas, com ou sem teste de resistência; cada uma é uma coisa só, o movimento ou o efeito. Esse efeito pode deixar o alvo mais lento (de 1,5 a 18 m a menos de deslocamento, como o Raio de Gelo); o deslocamento nunca fica abaixo de 0.
 
 Testes: `TestACreatureRiderShowsThePlayersTheirSaveNeverTheStatBlock` em `internal/leaktest`.
 

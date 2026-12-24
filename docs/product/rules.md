@@ -1753,13 +1753,14 @@ Once its damage has landed on a target from the other side, and the hit did not 
 
 How it is built: [Attacks and damage](../architecture/play/attacks-and-damage.md#a-creatures-actions-and-riders).
 **A feature's push or pull.** A feature of a sheet (Repelling Blast, or one of the table) may offer to push or pull the creature it hit, once the damage has landed, beside any other offer of that hit. The master can undo the answer: the creature is back and the offer is open again. The exception is a move that reached an area on the map (RN-37), which caught the creature, asks its save or follows it: the answer is not undone, and the master puts the creature back with a forced move. The master discards an area's damage that still waits. One already applied (a non-player creature's, rolled with its save) has no undo of its own once its line has closed the undo chain: the master gives the hit points back by hand. An offer of a non-player creature that the master dismisses is told to no player. A feature may also offer a lasting effect: the master can undo the answer, which takes the effect off, brings back the one it replaced and opens the offer again while the turn goes on.
-A rider of the table's content may instead describe a lasting effect on the target (conditions, or a change to its rolls) that ends at the attacker's next turn or after some rounds, with or without a saving throw; each rider is one thing, the move or the effect.
 The attacker's player and the master answer it; for an NPC, the master alone.
 They choose how far, up to the feature's length in steps of 5 ft, or decline.
 There is none on a miss, on a target taken down, on the attacker's own side or on one the attacker's player does not see.
 It ends with the turn and with the undo of its hit.
 A feature of once a turn is spent when applied, not when declined.
 A 5 ft move on the diagonal is one square.
+
+A rider of the table's content may instead describe a lasting effect on the target (conditions, or a change to its rolls) that ends at the attacker's next turn or after some rounds, with or without a saving throw; each rider is one thing, the move or the effect. That effect may slow the target (5 to 60 ft less speed, as Ray of Frost does); speed never goes below 0.
 
 Tests: `TestACreatureRiderShowsThePlayersTheirSaveNeverTheStatBlock` in `internal/leaktest`.
 
