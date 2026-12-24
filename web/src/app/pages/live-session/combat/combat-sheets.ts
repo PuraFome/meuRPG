@@ -209,7 +209,13 @@ export class CombatSheets {
       campaignId: this.ctx.campaignId(),
       casterName: own.label,
       classes: npc ? '' : this.ctx.casterClasses(),
-      combat: { encounterId: e.id, casterId: own.id, round: e.round, state: this.ctx.state() },
+      combat: {
+        encounterId: e.id,
+        casterId: own.id,
+        round: e.round,
+        state: this.ctx.state(),
+        endTurnWords: this.ctx.endTurnWords,
+      },
       casterCharacterId: own.characterId,
       reload: signal(0),
     }).subscribe({ complete: npc?.closed });

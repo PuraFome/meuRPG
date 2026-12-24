@@ -161,9 +161,9 @@ export class TurnPanel {
   protected readonly owed = computed(() =>
     owedDamages(this.encounter(), this.options(), this.creatureOptions()),
   );
-  /** Up on their own turn the actions say the character's damage; a creature that left the fight has only this place. */
-  protected readonly goneOwed = computed(() =>
-    this.owed().filter((n) => attackerLeft(this.encounter(), n.damage)),
+  /** Up on their own turn the actions say the character's damage; a creature's, in the fight or gone, has only this place. */
+  protected readonly onTurnOwed = computed(() =>
+    this.owed().filter((n) => n.creature || attackerLeft(this.encounter(), n.damage)),
   );
 
   readonly endTurn = output<void>();

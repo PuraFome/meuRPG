@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { type Combatant, CombatantKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { TurnPanel } from './turn-panel';
+import { wolfTurn } from './turn-panel-testing';
 
 /** The turn bar of 1024px and up (C6-07): the shapes, "Mover" and "Encerrar turno" on one row with the title. */
 describe('TurnPanel: the turn bar from 1024px', () => {
@@ -79,5 +80,14 @@ describe('TurnPanel: the turn bar from 1024px', () => {
   it('gives a form with no time readable (another reader) the name alone', () => {
     const { el } = setup({ wildShapeBeastKey: 'monster:wolf', wildShapeBeastNamePt: 'Lobo' });
     expect(el.querySelector('.banner app-form-chip')?.textContent).not.toContain('·');
+  });
+
+  it('says a creature’s damage under the band and emits it', () => {
+    const { el, emitted } = wolfTurn();
+    expect(el.querySelector('[data-testid="owed-damage"] p')?.textContent).toContain(
+      'Lobo 1: Mordida em Goblin',
+    );
+    el.querySelector<HTMLButtonElement>('[data-testid="owed-damage"] button')!.click();
+    expect(emitted().map((p) => p.id)).toEqual(['c']);
   });
 });

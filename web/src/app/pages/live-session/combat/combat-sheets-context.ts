@@ -58,6 +58,8 @@ export interface CombatSheetsContext {
   readonly subject: () => Combatant | null;
   readonly isMaster: () => boolean;
   readonly state: () => CombatState;
+  /** The words of a refused end of turn, or `''` for the usual ones. */
+  readonly endTurnWords: (err: unknown) => string;
   readonly diceMode: () => DiceMode;
   readonly preference: () => DicePreference;
   /** The player's `GetTurnOptions`. */

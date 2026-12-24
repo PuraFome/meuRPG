@@ -8,12 +8,12 @@ import {
   type PendingDamage,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { listNames } from '../../../../core/combat/joint-turn';
-import type { OwedDamage } from '../../../../core/combat/owed-damage';
+import { type OwedDamage, owedTitle } from '../../../../core/combat/owed-damage';
 import { MasterWait } from '../../../../shared/master-wait/master-wait';
 
 /**
- * "Falta rolar o dano" (or "a cura"), off the player's turn (#948, #1624): a hit of theirs or of a creature of theirs that nobody's turn
- * waits for, said in the turn card with the button that opens the sheet at it. Rolled on a character, it waits for the
+ * "Falta rolar o dano" (or "a cura") of a hit of the player's or of a creature of theirs (#948, #1624), said in the turn card
+ * (and under the turn bar) with the button that opens the sheet at it. Rolled on a character, it waits for the
  * master. The status region is in the card before anything arrives, so what arrives is read. It also says, after the damages,
  * when a character that came into the fight and rolled has its first turn (`Combatant.first_turn`, from the server).
  */
@@ -136,14 +136,7 @@ export class OwedDamages {
     return all > 1 ? `${this.verb(n)}: ${about}` : null;
   }
 
-  protected title(n: OwedDamage): string {
-    const healing = n.damage.healing;
-    if (n.kind === 'sum') {
-      // A healing has no parts for the master to take out, so it is never summed again.
-      return 'Falta digitar de novo a soma do dano';
-    }
-    return healing ? 'Falta rolar a cura' : 'Falta rolar o dano';
-  }
+  protected readonly title = owedTitle;
 
   protected verb(n: OwedDamage): string {
     if (n.kind === 'sum') {

@@ -1,5 +1,6 @@
 import { vitalsPool } from '../../../core/combat/form-pool';
 import type { RollDie } from '../../../../gen/meurpg/rules/v1/rules_pb';
+import { endTurnRefusal, owedDamages } from '../../../core/combat/owed-damage';
 import {
   ElementRef,
   Injector,
@@ -342,4 +343,11 @@ export abstract class CombatViewStateDirective {
       ? `${e.id}:${e.round}:${e.currentCombatantId}`
       : '';
   });
+  /** A refused end of turn of a player who owes a roll says which; `''` leaves the usual words. */
+  protected endTurnWords(err: unknown): string {
+    const e = this.encounter();
+    return !e || this.isMaster()
+      ? ''
+      : endTurnRefusal(err, () => owedDamages(e, this.options(), this.creatureOptions.data()));
+  }
 }
