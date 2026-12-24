@@ -65,34 +65,37 @@ func approaches(side int) []approach {
 	}
 }
 
-func TestThroughWallsANarrowDoorThatDoesNotOpenStopsTheStepThatTakesIt(t *testing.T) {
-	t.Parallel()
+// eachApproach is every way to the wall for a Huge and a Gargantuan creature, with the door on every row of its space.
+func eachApproach(check func(size grid.Size, row int, way approach)) {
 	for _, size := range []grid.Size{grid.SizeHuge, grid.SizeGargantuan} {
 		for row := 5; row < 5+size.Side(); row++ {
 			for _, way := range approaches(size.Side()) {
-				for door, reason := range unopened {
-					got := freeWalk(narrowDoor(row, door, way.turned), way.from, way.to, size)
-					if got.Reached != way.last || got.Reason != reason || len(got.Opens) != 0 {
-						t.Errorf("size %d, %s, door %d on row %d: %+v, want stopped on %v", size, way.name, door, row, got, way.last)
-					}
-				}
+				check(size, row, way)
 			}
 		}
 	}
 }
 
-func TestThroughWallsANarrowShutDoorOpens(t *testing.T) {
+func TestThroughWallsANarrowDoorThatDoesNotOpenStopsTheStepThatTakesIt(t *testing.T) {
 	t.Parallel()
-	for _, size := range []grid.Size{grid.SizeHuge, grid.SizeGargantuan} {
-		for row := 5; row < 5+size.Side(); row++ {
-			for _, way := range approaches(size.Side()) {
-				got := freeWalk(narrowDoor(row, grid.DoorClosed, way.turned), way.from, way.to, size)
-				if door := turn(sq(6, row), way.turned); got.Reached != way.to || !slices.Equal(got.Opens, []grid.Square{door}) {
-					t.Errorf("size %d, %s, row %d: %+v, want the door opened", size, way.name, row, got)
-				}
+	eachApproach(func(size grid.Size, row int, way approach) {
+		for door, reason := range unopened {
+			got := freeWalk(narrowDoor(row, door, way.turned), way.from, way.to, size)
+			if got.Reached != way.last || got.Reason != reason || len(got.Opens) != 0 {
+				t.Errorf("size %d, %s, door %d on row %d: %+v, want stopped on %v", size, way.name, door, row, got, way.last)
 			}
 		}
-	}
+	})
+}
+
+func TestThroughWallsANarrowShutDoorOpens(t *testing.T) {
+	t.Parallel()
+	eachApproach(func(size grid.Size, row int, way approach) {
+		got := freeWalk(narrowDoor(row, grid.DoorClosed, way.turned), way.from, way.to, size)
+		if door := turn(sq(6, row), way.turned); got.Reached != way.to || !slices.Equal(got.Opens, []grid.Square{door}) {
+			t.Errorf("size %d, %s, row %d: %+v, want the door opened", size, way.name, row, got)
+		}
+	})
 }
 
 // cornerDoor is a wall and a door that touch at a corner: a Huge creature on 1,1 or on 2,2 has one free block, on its own

@@ -155,7 +155,8 @@ func TestSpaceUnitTheMastersDragStopsAtANarrowLockedDoor(t *testing.T) {
 		drag := func(col int32) (*moveAttempt, error) {
 			giant := walker("gigante", "enemy", "huge", col, 5)
 			a := &moveAttempt{cs: []playdb.Combatant{giant}, target: giant, terrain: ground, to: walkSq(9, 5), mover: bigMoverOf(giant), factor: 1, v: combatViewer{master: true}}
-			return a, a.planMasterWalk()
+			err := a.planMasterWalk()
+			return a, err
 		}
 		a, err := drag(2)
 		if err != nil || a.to != walkSq(4, 5) || !a.made.StoppedEarly || !a.made.LockedDoor || len(a.opened) != 0 {
