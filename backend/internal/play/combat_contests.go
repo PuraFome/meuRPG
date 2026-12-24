@@ -139,6 +139,24 @@ func settleContest(ctx context.Context, c *combatTx, row playdb.CombatContest, w
 	return contestrule.Resolved, "", nil
 }
 
+// resolveEscape picks the grappler as the defender of an escape and spends the action; a
+// hold that came from an attack makes the contest a fixed DC.
+func (s *Service) resolveEscape(ctx context.Context, r *contestRun) error {
+	hold, ok := holdOn(holdsOf(r.holds), r.initiator)
+	if !ok {
+		return errContest(playv1.ContestBlockedReason_CONTEST_BLOCKED_REASON_NOT_GRAPPLED, "the combatant is not grappled")
+	}
+	grappler, ok := combatantByID(r.cs, hold.GrapplerID)
+	if !ok {
+		return errContest(playv1.ContestBlockedReason_CONTEST_BLOCKED_REASON_NOT_GRAPPLED, "the combatant is not grappled")
+	}
+	r.defender = grappler
+	if hold.EscapeDc != nil {
+		r.row.Kind, r.row.EscapeDc = contestrule.KindEscapeDC, hold.EscapeDc
+	}
+	return nil
+}
+
 // initiatorIsNPC says the combatant is not a player's.
 func initiatorIsNPC(c playdb.Combatant) bool { return c.UserID == nil }
 

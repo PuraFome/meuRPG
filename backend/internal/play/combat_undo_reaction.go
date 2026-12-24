@@ -10,6 +10,14 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
+func (u *undoer) setStatus(ctx context.Context, id, status string) error {
+	_, err := u.c.q.SetPendingDamageStatus(ctx, playdb.SetPendingDamageStatusParams{ID: id, Status: status})
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("put back the pending damage: %w", err)
+	}
+	return nil
+}
+
 // reactionUsed: the slot, the reaction and the armor class bonus come back, and the
 // hit waits for the reaction again.
 func (u *undoer) reactionUsed(ctx context.Context, ev actionEvent) error {

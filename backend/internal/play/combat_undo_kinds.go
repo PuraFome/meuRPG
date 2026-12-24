@@ -2,10 +2,7 @@ package play
 
 import (
 	"context"
-	"errors"
 	"fmt"
-
-	"github.com/jackc/pgx/v5"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -78,14 +75,6 @@ func (u *undoer) keep(v *playv1.CharacterVitals) {
 	if v != nil {
 		u.vitals = append(u.vitals, v)
 	}
-}
-
-func (u *undoer) setStatus(ctx context.Context, id, status string) error {
-	_, err := u.c.q.SetPendingDamageStatus(ctx, playdb.SetPendingDamageStatusParams{ID: id, Status: status})
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return fmt.Errorf("put back the pending damage: %w", err)
-	}
-	return nil
 }
 
 func (u *undoer) setEconomy(ctx context.Context, who playdb.Combatant, action, bonus, reaction, dashed bool) error {
