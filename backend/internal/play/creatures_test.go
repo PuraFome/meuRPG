@@ -1285,7 +1285,7 @@ func TestMR037_TheChainFamiliarAttacksOnlyWithItsReaction(t *testing.T) {
 		t.Error("the attack must spend the imp's reaction")
 	}
 	_, err = a.attackAs(t, a.bia, e, "Fagulha", key, "Goblin", d20(15), true)
-	wantCode(t, "a second reaction attack", err, connect.CodeFailedPrecondition)
+	wantBlockedBy(t, "a second reaction attack", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_USED)
 	// On its own turn it never takes the Attack action: the options disable its
 	// attacks (only the reaction does) and offer no Attack action, and an attack is refused.
 	e = a.passTo(t, e, "Fagulha")

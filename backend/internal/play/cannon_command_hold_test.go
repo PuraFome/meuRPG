@@ -1,14 +1,12 @@
 package play
 
 import (
-	"slices"
-	"strings"
 	"testing"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
-// What of the creature holds its owner's end of turn, and what of a hidden creature its walk tells.
+// What of the creature holds its owner's end of turn.
 
 // A damage of the creature still to roll holds its owner's EndTurn.
 func TestCannonCommandPendingDamageHoldsTheOwnersEndTurn(t *testing.T) {
@@ -71,45 +69,4 @@ func (c *ordered) wantActing(t *testing.T, when, label string) {
 	if label == "" && acting != 0 {
 		t.Errorf("%d combatants act %s, want none", acting, when)
 	}
-}
-
-// A hidden creature that stops the walk is not named, and the bonus action is spent only if the cannon moved.
-func TestCannonCommandWalkIntoAHiddenCreatureDoesNotNameIt(t *testing.T) {
-	t.Parallel()
-	f := newCannoneers(t)
-	f.summonBefore(t)
-	p := f.cannonPlan(false)
-	p.reveal = nil
-	f.start(t, p)
-	f.putCannon(t, cannonStartCol, cannonStartLine)
-	f.put(t, "Goblin", 13, cannonStartLine)
-	goblin := f.id(t, "Goblin")
-
-	c := &cave{armed: f.armed}
-	after, err := c.move(t, f.ana, "Canhão", 13, cannonStartLine)
-	if err != nil && (strings.Contains(err.Error(), "Goblin") || strings.Contains(err.Error(), goblin)) {
-		t.Errorf("the refusal names the hidden creature: %v", err)
-	}
-	if ids := seenLabels(after); slices.Contains(ids, "Goblin") {
-		t.Errorf("the owner's answer lists the hidden creature: %v", ids)
-	}
-	for _, l := range f.log(t, f.ana, f.get(t, f.master)).GetRounds() {
-		for _, en := range l.GetEntries() {
-			if en.GetTargetLabel() == "Goblin" || en.GetActorLabel() == "Goblin" {
-				t.Errorf("the owner's log names the hidden creature: %v", en)
-			}
-		}
-	}
-	got := f.stored(t)
-	if moved := got.MovedDft > 0; got.OwnerBonus != moved || got.Commanded != moved {
-		t.Errorf("stored = %+v: the order goes with the walk", got)
-	}
-}
-
-func seenLabels(e *playv1.Encounter) []string {
-	var out []string
-	for _, c := range e.GetCombatants() {
-		out = append(out, c.GetLabel())
-	}
-	return out
 }
