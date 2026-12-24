@@ -33,7 +33,7 @@ Code in `lasting_effects_clock.go`.
   The row shows the trigger with phase `END`.
   A target that went down, an effect the master ended and an undone cast leave nothing to land.
 - **Start of a turn.** `startTurn` first ends what ends at the start (`effectsBeforeTurn`), then rolls the damage of a turn trigger once for the creature (`effectsAfterTurnStart`) and opens the start saves.
-- **A save asked again on damage** (`end_save.on_damage`, Hideous Laughter). `afterDamage` calls `effectDamageSaves`, for a player's character, an NPC and a character's creature alike; a creature the damage defeated is asked nothing (`asHit`). A creature's save is rolled by the master, as at the turn's start and end (`windowToAnswer`).
+- **A save asked again on damage** (`end_save.on_damage`, Hideous Laughter). `afterDamage` calls `effectDamageSaves`, for a player's character, an NPC and a character's creature alike; a creature the damage defeated is asked nothing: its window closes with the hit. A creature's save is rolled by the master, as at the turn's start and end (`windowToAnswer`), so its player is sent no window (`ownerAnswers`).
 
 Acid Arrow's effect (`applies: hit`) is made only on a target the spell attack hit, with the catalogue's `turn_trigger` dice (2d4) plus `per_slot_level` (1d4) for each slot level above the spell's own (`effectmods.DefAtSlot`); the cast's undo takes the row back with the cast's other effects.
 

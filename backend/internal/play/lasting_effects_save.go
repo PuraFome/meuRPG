@@ -683,20 +683,11 @@ func (s *Service) effectDamageSaves(ctx context.Context, c *combatTx, target pla
 		if !ok || def.EndSave == nil || !def.EndSave.OnDamage {
 			continue
 		}
-		if _, err := s.openEffectSave(ctx, c, group, st, asHit(target, d), combat.PhaseEnd, &d.pending); err != nil {
+		if _, err := s.openEffectSave(ctx, c, group, st, target, combat.PhaseEnd, &d.pending); err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-// asHit is the target as the damage left it: the row an effect's save is asked of was read before the damage, and a
-// character's creature it defeated owes no save.
-func asHit(target playdb.Combatant, d damageLanded) playdb.Combatant {
-	if isCreature(target) && d.hit.After != nil {
-		target.Defeated = d.hit.After.Defeated
-	}
-	return target
 }
 
 // savedResultOf rebuilds the answer to a saving throw from the event it wrote, for a retry.
