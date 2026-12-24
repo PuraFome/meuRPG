@@ -59,12 +59,14 @@ export interface DistanceAttack {
   readonly reachFt?: number;
 }
 
+/** Thrown as the server reads it (play's shapeOfAttack): a melee attack whose long range passes its reach, marked or not. */
 export function distanceAttackOf(a: {
   readonly melee: boolean;
-  readonly thrown: boolean;
+  readonly longRangeFt: number;
   readonly reachFt: number;
 }): DistanceAttack {
-  return { thrownMelee: a.melee && a.thrown, ranged: !a.melee, reachFt: a.reachFt };
+  const thrownMelee = a.melee && a.longRangeFt > Math.max(BESIDE_FT, a.reachFt);
+  return { thrownMelee, ranged: !a.melee, reachFt: a.reachFt };
 }
 
 /** How far one target is, as a sheet of a combat without a map draws it (#1165): the chips, the choice and its line. */

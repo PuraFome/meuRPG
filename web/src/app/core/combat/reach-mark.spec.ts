@@ -141,9 +141,20 @@ describe('how far the target is, in a combat without a map (nm-05)', () => {
     const opens = (reachFt: number) =>
       row({
         distances: spear,
-        attack: distanceAttackOf({ melee: true, thrown: true, reachFt }),
+        attack: distanceAttackOf({ melee: true, longRangeFt: 120, reachFt }),
       }).value;
     expect([opens(0), opens(5), opens(10)]).toEqual([BESIDE, BESIDE, IN_REACH]);
+  });
+
+  it("takes an attack for thrown by its long range, as a creature's javelin has no mark of its own", () => {
+    const of = (melee: boolean, longRangeFt: number, reachFt = 0) =>
+      distanceAttackOf({ melee, longRangeFt, reachFt }).thrownMelee;
+    expect([of(true, 120), of(true, 0), of(false, 600), of(true, 10, 10)]).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
   });
 
   it('says the lines of a reach of 3 m, with no "Longe"', () => {
