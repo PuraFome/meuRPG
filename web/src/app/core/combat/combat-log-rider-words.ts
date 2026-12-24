@@ -12,7 +12,8 @@ import { pushText } from './combat-log-words';
 /**
  * The line of what a feature offered on a hit: "usou Puxão Sombrio em Goblin: puxão de 3 m", or "usou Frio nos Ossos em
  * Goblin: aplicado". The feature's name is empty for who may not read it (an NPC's); the roll and why an effect gave
- * nothing come for the master alone, and a stop never says what stopped the creature.
+ * nothing come for the master alone, and a stop never says what stopped the creature. A ward's refusal says "não teve
+ * efeito" to who reads the condition.
  */
 export function featureRiderText(
   e: CombatLogEntry,
@@ -26,13 +27,15 @@ export function featureRiderText(
   const roll = rollText(r);
   const effect = r.choice === HitRiderChoice.APPLY;
   const why = r.noEffectPt ? `, sem efeito (${r.noEffectPt})` : '';
-  const done = effect ? `aplicado${why}` : pushText(r) || 'não saiu do lugar';
+  const reason = r.noEffectReasonMaster ? ` (${r.noEffectReasonMaster})` : '';
+  const gave = r.noEffect ? `não teve efeito${reason}` : `aplicado${why}`;
+  const done = effect ? gave : pushText(r) || 'não saiu do lugar';
   let result = done;
   if (r.result === HitRiderLogResult.SAVED) {
     const stayed = effect ? '' : ' e não saiu do lugar';
     result = r.resisted
       ? resistedRiderSave(target, roll, r.resistedLeft)
-      : `${target} passou no teste${roll}${stayed}`;
+      : `${target} passou no teste${roll}${stayed}${why}`;
   } else if (r.result === HitRiderLogResult.FAILED) {
     result = `${target} falhou no teste${roll}; ${done}`;
   }

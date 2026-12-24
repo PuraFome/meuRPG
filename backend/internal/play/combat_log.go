@@ -1507,7 +1507,7 @@ func (e *logEntry) fillHitRider(c *logViewing, out *playv1.CombatLogEntry) bool 
 		if c.v.master { // the roll that failed and the use that made it a success are the master's alone (RN-20, RN-29)
 			out.HitRider.Resisted, out.HitRider.ResistedLeft = r.Resisted, r.ResistLeft
 		}
-		c.v.riderNoEffect(out.HitRider, r, target, e.ev.Key == riders.Feature)
+		c.v.riderNoEffect(out.HitRider, r, c.byID[e.ev.Target], e.ev.Key == riders.Feature)
 		if r.ActionKey != "" && !c.v.master {
 			creatureRiderForPlayer(out.HitRider, c.v.owns(target), r)
 		}
@@ -1519,14 +1519,23 @@ func (e *logEntry) fillHitRider(c *logViewing, out *playv1.CombatLogEntry) bool 
 	return true
 }
 
-// riderNoEffect puts on the line why a rider gave nothing. A feature's effect tells the reason to the master alone, and
-// every other reader reads the line as if it held (RN-20). A creature's rider kept off by a ward or an immunity says so to
-// who reads its condition.
+// riderNoEffect puts on the line why a rider gave nothing. A ward's refusal says "no effect" to who reads the
+// condition, for a creature's rider and for a feature's effect (kept_off), with the reason for the master alone.
+// An immunity differs between the two: a creature's rider says "no effect" as for a ward, because the condition of a
+// stat block's action is the subject of the line, but a feature's effect tells only the master (no_effect_pt), and
+// every other reader reads it as held, or as a passed save (RN-20): a player never learns of the immunity.
 func (v combatViewer) riderNoEffect(line *playv1.CombatLogHitRider, r *riderEvent, target playdb.Combatant, feature bool) {
-	if feature && v.readsFailureCause() {
-		line.NoEffectPt = r.NoEffectWhy
+	condition := r.ConditionKey
+	if feature {
+		if r.KeptOff == "" {
+			if v.readsFailureCause() {
+				line.NoEffectPt = r.NoEffectWhy
+			}
+			return
+		}
+		condition = r.KeptOff
 	}
-	if !feature && r.NoEffectWhy != "" && v.readsKeptOff(r.ConditionKey, target) {
+	if r.NoEffectWhy != "" && v.readsKeptOff(condition, target) {
 		line.NoEffect = true
 		line.NoEffectReasonMaster = v.noEffectReason(r.NoEffectWhy, false, target)
 	}

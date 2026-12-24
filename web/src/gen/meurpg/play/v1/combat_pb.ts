@@ -1460,8 +1460,8 @@ export type CombatLogHitRider = Message<"meurpg.play.v1.CombatLogHitRider"> & {
   sourceNamePt: string;
 
   /**
-   * Why a feature's effect with no saving throw gave its target nothing (an immunity). Only the master reads it (RN-20).
-   * The line is the same for every player. A player who does not own the target also reads its conditions, their names
+   * Why a feature's effect gave its target nothing by an immunity, after a saving throw too. Only the master reads it
+   * (RN-20). The line is the same for every player. A player who does not own the target also reads its conditions, their names
    * and chip as if the effect held it, in the answer too; the target's own player reads that nothing holds. A roll and
    * its preview are true: they count nothing that is not in force.
    *
@@ -1471,7 +1471,8 @@ export type CombatLogHitRider = Message<"meurpg.play.v1.CombatLogHitRider"> & {
 
   /**
    * A creature's rider: a ward or an immunity kept the condition off the target ("Não teve efeito."), read by who reads the
-   * condition when it is given; `condition_key` and its duration are then unset. The reason is the master's alone.
+   * condition when it is given; `condition_key` and its duration are then unset. A feature's effect says so for a ward
+   * alone (an immunity is `no_effect_pt`), and leaves nothing on the target. The reason is the master's alone.
    *
    * @generated from field: bool no_effect = 29;
    */

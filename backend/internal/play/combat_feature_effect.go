@@ -3,6 +3,7 @@ package play
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
@@ -50,8 +51,9 @@ func (s *Service) featureAgainst(ctx context.Context, c *combatTx, r link.HitRid
 	return def.Conditions, nil
 }
 
-// applyFeatureEffect puts the effect on a target that did not resist it. An immune target of a rider with a saving
-// throw reads as one that passed; with none the effect goes on and gives nothing, and only the master reads why.
+// applyFeatureEffect puts the effect on a target that did not resist it. A target a ward keeps a condition from gets no
+// row, and the line says so (kept_off). An immune target of a rider with a saving throw reads as one that passed; with
+// none the effect goes on and gives nothing. Either way only the master reads why.
 func (s *Service) applyFeatureEffect(ctx context.Context, c *combatTx, cs []playdb.Combatant, row playdb.HitRider, attacker, target playdb.Combatant, r link.HitRider, re *riderEvent) error {
 	content, def, err := s.featureEffectOf(ctx, c, r)
 	if err != nil {
@@ -67,11 +69,15 @@ func (s *Service) applyFeatureEffect(ctx context.Context, c *combatTx, cs []play
 		return err
 	}
 	if len(taken) == 0 {
+		re.NoEffectWhy = probe.Hits[0].NoEffectWhy
+		if re.NoEffectWhy == whyWarded {
+			re.KeptOff = keptOffCondition(def.Conditions) // no row: nothing is told as if it held
+			return nil
+		}
 		if r.SaveAbility != "" {
 			re.Result = riderSaved
 			return nil
 		}
-		re.NoEffectWhy = probe.Hits[0].NoEffectWhy
 		def = givingNothing(def)
 	}
 	made := report()
@@ -83,6 +89,15 @@ func (s *Service) applyFeatureEffect(ctx context.Context, c *combatTx, cs []play
 		re.Hit = &h // the temporary hit points the effect gave, for the undo
 	}
 	return nil
+}
+
+// keptOffCondition is the condition of a ward's refusal that says who reads it: one with an outward sign when the
+// effect has one. A ward refuses only an effect that names a condition.
+func keptOffCondition(conditions []string) string {
+	if seen := withoutOwnerOnly(slices.Clone(conditions)); len(seen) > 0 {
+		return seen[0]
+	}
+	return conditions[0]
 }
 
 // givingNothing is the effect on a target it takes no hold of: a row with nothing in force (feature_effect_told.go).

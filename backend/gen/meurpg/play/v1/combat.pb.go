@@ -6353,13 +6353,14 @@ type CombatLogHitRider struct {
 	Pulled bool `protobuf:"varint,26,opt,name=pulled,proto3" json:"pulled,omitempty"`
 	// The name of the feature of a feature's offer. Empty for a player when the attacker is not a player's.
 	SourceNamePt string `protobuf:"bytes,27,opt,name=source_name_pt,json=sourceNamePt,proto3" json:"source_name_pt,omitempty"`
-	// Why a feature's effect with no saving throw gave its target nothing (an immunity). Only the master reads it (RN-20).
-	// The line is the same for every player. A player who does not own the target also reads its conditions, their names
+	// Why a feature's effect gave its target nothing by an immunity, after a saving throw too. Only the master reads it
+	// (RN-20). The line is the same for every player. A player who does not own the target also reads its conditions, their names
 	// and chip as if the effect held it, in the answer too; the target's own player reads that nothing holds. A roll and
 	// its preview are true: they count nothing that is not in force.
 	NoEffectPt string `protobuf:"bytes,28,opt,name=no_effect_pt,json=noEffectPt,proto3" json:"no_effect_pt,omitempty"`
 	// A creature's rider: a ward or an immunity kept the condition off the target ("Não teve efeito."), read by who reads the
-	// condition when it is given; `condition_key` and its duration are then unset. The reason is the master's alone.
+	// condition when it is given; `condition_key` and its duration are then unset. A feature's effect says so for a ward
+	// alone (an immunity is `no_effect_pt`), and leaves nothing on the target. The reason is the master's alone.
 	NoEffect             bool   `protobuf:"varint,29,opt,name=no_effect,json=noEffect,proto3" json:"no_effect,omitempty"`
 	NoEffectReasonMaster string `protobuf:"bytes,30,opt,name=no_effect_reason_master,json=noEffectReasonMaster,proto3" json:"no_effect_reason_master,omitempty"`
 	unknownFields        protoimpl.UnknownFields

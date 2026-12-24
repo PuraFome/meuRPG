@@ -79,9 +79,11 @@ type riderEvent struct {
 	ConditionKey  string `json:"condition_key,omitempty"`
 	ConditionName string `json:"condition_name,omitempty"`
 	Given         bool   `json:"given,omitempty"`
-	// NoEffectWhy says why a ward or an immunity kept a creature's condition off, or why a feature's effect with no save
-	// gave its target nothing: the reason is the master's alone.
+	// NoEffectWhy says why a ward or an immunity kept a creature's condition off, or why a feature's effect gave its
+	// target nothing: the reason is the master's alone. KeptOff is the condition a ward kept a feature's effect from
+	// giving, empty for an immunity, which no player learns.
 	NoEffectWhy string `json:"no_effect_why,omitempty"`
+	KeptOff     string `json:"kept_off,omitempty"`
 	EscapeDC    int32  `json:"escape_dc,omitempty"`
 	Duration    string `json:"duration,omitempty"`
 	RepeatSave  bool   `json:"repeat_save,omitempty"`
