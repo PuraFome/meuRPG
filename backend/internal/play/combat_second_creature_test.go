@@ -105,3 +105,19 @@ func TestASecondTargetIsMeasuredFromItsWholeSpace(t *testing.T) {
 		t.Errorf("other damages = %v, want the second creature's", got)
 	}
 }
+
+// A character at 0 hit points is not standing (#868): the list leaves it out, and picking it is refused as a
+// combatant that does not exist.
+func TestACharacterAtZeroHitPointsIsNoSecondCreature(t *testing.T) {
+	t.Parallel()
+	a, e, p := secondFight(t)
+	a.correct(t, a.pens, hpIs(0))
+	got := a.mustOptions(t, a.caio, e, "Toren").GetPendingDamages()
+	if len(got) != 1 || len(got[0].GetSecondCreatures()) != 0 {
+		t.Fatalf("pending damages = %v, want one with no second creature", got)
+	}
+	_, err := a.damage(t, a.caio, e, p.GetId(), second(a.id(t, "Pensantus")))
+	if connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("a pick of the fallen: error = %v, want not found", err)
+	}
+}
