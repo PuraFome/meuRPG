@@ -83,6 +83,66 @@ describe('the sentences of a combat without a map', () => {
     expect(plain(said.textContent)).toContain('Orc saiu de perto de Lira.');
   });
 
+  const spend = async () => {
+    const state = new CombatState();
+    state.apply(theatre(1));
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: CombatClient,
+          useValue: fakeCombatClient({
+            spendMovement: async () => ({
+              encounter: theatre(2),
+              movementLeftDft: 250,
+              leftIds: ['l'],
+            }),
+          }),
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(MasterSpend);
+    fixture.componentRef.setInput('campaignId', 'c');
+    fixture.componentRef.setInput('encounterId', 'enc');
+    fixture.componentRef.setInput('subject', orc);
+    fixture.componentRef.setInput('state', state);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const region = () => el.querySelector<HTMLElement>('.move > [role="status"]')!;
+    const go = async () => {
+      Array.from(el.querySelectorAll('button'))
+        .find((b) => plain(b.textContent) === 'Gastar movimento')!
+        .click();
+      await settle(fixture);
+    };
+    return { fixture, el, state, region, go };
+  };
+
+  it('takes the sentence away when the mark is back, as after "Desfazer última ação"', async () => {
+    const s = await spend();
+    await s.go();
+    expect(plain(s.region().textContent)).toContain('Orc saiu de perto de Lira.');
+    s.state.apply(
+      encounter({
+        mode: EncounterMode.THEATRE,
+        currentCombatantId: 'o',
+        combatants: [{ ...orc, besideIds: ['l'] }, lira],
+        revision: 3,
+      }),
+    );
+    s.fixture.detectChanges();
+    expect(plain(s.region().textContent)).toBe('');
+    // Unmarked again afterwards, the old movement is not said again.
+    s.state.apply(theatre(4));
+    s.fixture.detectChanges();
+    expect(plain(s.region().textContent)).toBe('');
+  });
+
+  it('takes no room while there is no sentence', async () => {
+    const s = await spend();
+    expect(s.region().classList).toContain('mr-live');
+    expect(s.region().matches(':empty')).toBe(true);
+  });
+
   it('says the pair in the result of the attack, inside its live region', () => {
     const fixture = TestBed.createComponent(AttackResult);
     fixture.componentRef.setInput('targetLabel', 'Lira');

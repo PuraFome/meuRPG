@@ -232,3 +232,16 @@ describe('AttackSheet: the distance of the target without a map', () => {
     expect(s.api.requestRollMode.mock.calls[0][8]).toBe(LONG);
   });
 });
+
+describe('AttackSheet: the pair an attack marked', () => {
+  it('says it in the result, when the server says the two are now beside each other', async () => {
+    const s = setup();
+    const answer = await s.api.rollAttack();
+    s.api.rollAttack.mockResolvedValue({ ...answer, nowBeside: true });
+    s.choose();
+    await s.roll();
+    expect(flat(s.el.querySelector('[role="status"] app-beside-note'))).toContain(
+      'Ana e Goblin 1 agora estão juntos.',
+    );
+  });
+});

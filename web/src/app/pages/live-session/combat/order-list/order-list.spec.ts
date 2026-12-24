@@ -589,6 +589,20 @@ describe('OrderList under Escudo Arcano and Ajuda (PM-03a)', () => {
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   });
 
+  it('offers no "Cobertura e quem está junto" for a defeated NPC without a map: nothing would open', () => {
+    const fixture = mount([salvia(), { ...hobgoblin, defeated: true }]);
+    fixture.componentRef.setInput('theatre', true);
+    fixture.detectChanges();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('button[aria-label="Mais ações para Hobgoblin"]')!
+      .click();
+    fixture.detectChanges();
+    const items = Array.from(document.querySelectorAll('.mat-mdc-menu-item'), (i) => flat(i));
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.some((i) => i?.includes('Cobertura e quem está junto'))).toBe(false);
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  });
+
   it('puts an icon before every item of the row menu, with the labels of the board', () => {
     const fixture = mount([salvia(), hobgoblin]);
     const el = fixture.nativeElement as HTMLElement;

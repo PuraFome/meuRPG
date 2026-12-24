@@ -224,7 +224,13 @@ describe('"Onde cada um está": the editor', () => {
     await s.tap(button(s.el, 'Salvar'));
     const acts = Array.from(s.el.querySelectorAll<HTMLButtonElement>('.acts button'));
     expect(acts.map((b) => plain(b.textContent))).toEqual(['Cancelar', 'Salvando…']);
-    expect(acts.every((b) => b.disabled)).toBe(true);
+    // Held, and not natively disabled: the button pressed keeps the focus.
+    expect(acts.map((b) => b.getAttribute('aria-disabled'))).toEqual(['true', 'true']);
+    expect(acts.map((b) => b.disabled)).toEqual([false, false]);
+    await s.tap(acts[0]);
+    await s.tap(acts[1]);
+    expect(s.setCover).toHaveBeenCalledTimes(1);
+    expect(plain(s.el.querySelector('h3')?.textContent)).toBe('Dorn');
     expect(s.box('Sombra').disabled).toBe(true);
   });
 
