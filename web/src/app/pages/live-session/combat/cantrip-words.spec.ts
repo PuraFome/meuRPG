@@ -159,7 +159,8 @@ function levelUpOf(attack: ReturnType<typeof line>): string {
     spellbook: false,
     spellsMissing: 0,
   });
-  return plain(rows.find((r) => r.key.startsWith('attack-'))?.sub);
+  const row = rows.find((r) => r.key.startsWith('attack-'));
+  return plain(`${row?.after ?? ''} ${row?.sub ?? ''}`);
 }
 
 const PLACES: readonly {
@@ -202,6 +203,15 @@ describe('what a weapon cantrip adds, on every place that draws its line (#868)'
       const text = draw(dagger);
       expect(text).not.toContain('Truque');
       expect(text).not.toContain('no acerto');
+      expect(text).not.toMatch(/·\s*$|· ·/);
+    });
+  }
+
+  for (const { place, draw } of PLACES) {
+    it(`${place} says once both what the cantrip adds and the damage of another type the attack has`, () => {
+      const text = draw(line({ bonusParts: [{ amount: 3, damageTypePt: 'frio' }] }));
+      expect(text.split(ON_HIT)).toHaveLength(2);
+      expect(text.match(/\+ 3 (de )?frio/g)).toHaveLength(1);
       expect(text).not.toMatch(/·\s*$|· ·/);
     });
   }

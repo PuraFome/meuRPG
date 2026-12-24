@@ -129,4 +129,57 @@ describe("PendingDamages: the second creature of the master's own roll (#868)", 
     const labels = Array.from(el.querySelectorAll('.type__label'), (l) => plain(l.textContent));
     expect(labels.at(-1)).toBe('Golpe com Chamas em Toren: 1d8');
   });
+  it('sends the typed parts and the second creature, its sum in the last field', async () => {
+    const rollDamage = vi.fn().mockReturnValue(new Promise(() => undefined));
+    const { el, button, choose, settle } = open(rollDamage, {
+      ...(pending as object),
+      actionNamePt: 'Lâmina de Brasa com Adaga',
+      diceCount: 2,
+      parts: [
+        {
+          key: 'weapon',
+          labelPt: 'Lâmina de Brasa com Adaga',
+          diceCount: 1,
+          diceSides: 4,
+          flat: 3,
+          damageTypeKey: 'damage-type:piercing',
+          damageTypePt: 'perfurante',
+        },
+        {
+          key: 'cantrip',
+          labelPt: 'Lâmina de Brasa',
+          diceCount: 1,
+          diceSides: 8,
+          damageTypeKey: 'damage-type:fire',
+          damageTypePt: 'fogo',
+        },
+      ],
+    } as never);
+    await choose('Toren');
+    button('Digitar o resultado').click();
+    await settle();
+    const fields = el.querySelectorAll<HTMLInputElement>('app-multi-roll input');
+    expect(fields).toHaveLength(3);
+    for (const [i, sum] of ['3', '6', '4'].entries()) {
+      fields[i].value = sum;
+      fields[i].dispatchEvent(new Event('input'));
+    }
+    await settle();
+    el.querySelector('app-multi-roll form')!.dispatchEvent(new Event('submit'));
+    await settle();
+    expect(rollDamage).toHaveBeenCalledWith(
+      'camp',
+      expect.any(String),
+      'p1',
+      { parts: true },
+      expect.any(String),
+      {
+        typedParts: [
+          { damageType: 'damage-type:piercing', sum: 3 },
+          { damageType: 'damage-type:fire', sum: 6 },
+        ],
+      },
+      { targetId: 'to', sum: 4 },
+    );
+  });
 });

@@ -1546,6 +1546,9 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
       ],
     });
 
+    const cards = (s: ReturnType<typeof setup>) =>
+      flat(s.el.querySelector('app-attack-damage-step app-choice-cards'));
+
     /** The release in an app-only table: the answer comes with the hit, and the damage step is on screen. */
     async function hitInApp(hit: ReturnType<typeof cantripHit>) {
       answerReaction.mockResolvedValue(hit);
@@ -1579,6 +1582,60 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
         'O dano em Brisa espera o mestre.',
       );
     });
+
+    for (const critical of [false, true]) {
+      const hit = critical ? 'a critical hit' : 'a hit';
+
+      it(`rolls the second damage in the app with the hit's, on ${hit}`, async () => {
+        rollDamage.mockResolvedValue(rolled('z2', PendingDamageStatus.APPLIED));
+        const s = await hitInApp(cantripHit(second(false, false, 'z2', 'Zumbi 2'), critical));
+        expect(cards(s).includes('o crítico não dobra')).toBe(critical);
+        await rollInApp(s);
+        expect(rollDamage.mock.calls[0]).toContainEqual({ targetId: 'z2' });
+        expect(flat(s.el.querySelector('.body'))).toContain('Também em Zumbi 2: 7 de fogo');
+        expect(s.el.querySelector('[data-testid=hit-waiting]')).toBeNull();
+      });
+
+      it(`sends the typed parts and the second creature's sum last, on ${hit}`, async () => {
+        answerReaction.mockResolvedValue(
+          cantripHit(second(false, false, 'z2', 'Zumbi 2'), critical),
+        );
+        rollDamage.mockResolvedValue(rolled('z2', PendingDamageStatus.APPLIED));
+        const s = await toStepTwo({
+          row: { actionNamePt: 'Lâmina de Brasa com Espada longa' },
+        });
+        await s.type('14');
+        s.button('Confirmar 14').click();
+        await s.settle();
+        expect(cards(s).includes('o crítico não dobra')).toBe(critical);
+        const labels = Array.from(
+          s.el.querySelectorAll('app-attack-damage-step .type__label'),
+          (l) => flat(l),
+        );
+        expect(labels).toHaveLength(3);
+        expect(labels.at(-1)).toBe('Lâmina de Brasa em Zumbi 2: 1d8');
+        const fields = s.el.querySelectorAll<HTMLInputElement>('input.type__field');
+        for (const [i, sum] of ['5', '6', '4'].entries()) {
+          fields[i].value = sum;
+          fields[i].dispatchEvent(new Event('input'));
+        }
+        await s.settle();
+        s.el.querySelector('app-attack-damage-step form')!.dispatchEvent(new Event('submit'));
+        await s.settle();
+        expect(rollDamage).toHaveBeenCalledTimes(1);
+        expect(rollDamage.mock.calls[0]).toContainEqual({ parts: true });
+        expect(rollDamage.mock.calls[0]).toContainEqual({ targetId: 'z2', sum: 4 });
+        expect(rollDamage.mock.calls[0]).toContainEqual(
+          expect.objectContaining({
+            typedParts: [
+              { damageType: 'damage-type:slashing', sum: 5 },
+              { damageType: 'damage-type:fire', sum: 6 },
+            ],
+          }),
+        );
+        expect(flat(s.el.querySelector('.body'))).toContain('Também em Zumbi 2: 7 de fogo');
+      });
+    }
   });
 
   describe('the result', () => {
