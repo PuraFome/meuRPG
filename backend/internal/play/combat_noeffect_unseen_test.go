@@ -31,7 +31,8 @@ func unseenRoads() map[string]unseenRoad {
 			c.h.roller.queue(face)
 			c.mustUseAction(t, c.master, e, actor, visageKey, []string{victim})
 		}},
-		"a rider": {creature: "monster:ghoul", actorAt: [2]int32{18, 8}, atFog: [2]int32{18, 7}, ally: true, use: func(t *testing.T, c *cave, e *playv1.Encounter, actor, victim string, face int) {
+		// The guardian takes columns 18 and 19: the ghoul stands east of it, past every darkvision.
+		"a rider": {creature: "monster:ghoul", actorAt: [2]int32{20, 7}, atFog: [2]int32{18, 7}, ally: true, use: func(t *testing.T, c *cave, e *playv1.Encounter, actor, victim string, face int) {
 			t.Helper()
 			c.land(t, e, c.hitFor(t, c.master, e, actor, "basic:1", victim).GetId())
 			offers := ridersOfKind(c.get(t, c.master), playv1.HitRiderKind_HIT_RIDER_KIND_CREATURE)

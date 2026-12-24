@@ -16,7 +16,7 @@ type mirrorSense struct {
 func runMirrorSense(t *testing.T, tc mirrorSense) {
 	t.Helper()
 	c := newCaveFrom(t, mirrorHeroes(t))
-	b := beast{"Vigia", tc.key, 6, 8} // beside Pensantus at (5,8)
+	b := beast{"Vigia", tc.key, 5, 9} // beside Pensantus at (5,8), with room for a Large creature
 	e := c.bestiaryFight(t, tc.theatre, b)
 	e = c.passTo(t, e, "Pensantus")
 	c.mirror(t, e)

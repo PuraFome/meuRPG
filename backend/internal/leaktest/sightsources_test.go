@@ -57,7 +57,7 @@ func TestTheSensesBehindARollAreTheMastersAlone(t *testing.T) {
 	})))
 	rt.ids[bat] = added.GetCombatantIds()[0]
 	must(m.combat.MoveCombatant(t.Context(), rq(&playv1.MoveCombatantRequest{
-		CampaignId: w.campaign, EncounterId: rt.encounter.GetId(), CombatantId: rt.ids[bat], IdempotencyKey: newKey(), Col: 2, Row: 4, Forced: true,
+		CampaignId: w.campaign, EncounterId: rt.encounter.GetId(), CombatantId: rt.ids[bat], IdempotencyKey: newKey(), Col: 1, Row: 3, Forced: true, // 2 x 2 squares, the last of them beside Toren
 	})))
 	w.secrets.add(&canary{needle: "monster:giant-bat", kind: "monster-key"})
 	rt.rows = append(rt.rows, read{

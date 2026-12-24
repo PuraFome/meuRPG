@@ -553,7 +553,7 @@ func TestACreatureConditionKeptOffShowsThePlayersNoReason(t *testing.T) {
 	added := must(m.combat.AddMonsters(t.Context(), rq(&playv1.AddMonstersRequest{
 		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), IdempotencyKey: newKey(), CreatureKey: "monster:shield-guardian", Count: 1, Hidden: new(false),
 	})))
-	w.placeForced(m, w.encounter.GetId(), placement{added.GetCombatantIds()[0], 12, 13})
+	w.placeForced(m, w.encounter.GetId(), placement{added.GetCombatantIds()[0], 12, 12})
 	w.dice.ScriptFor(t, 20, 1, 1)
 	ans := m.call(playv1connect.CombatServiceUseCreatureActionProcedure, &playv1.UseCreatureActionRequest{
 		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: ghost.GetId(), ActionKey: "monster:ghost#horrifying-visage",
