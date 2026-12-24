@@ -187,6 +187,23 @@ func TestAHiddenCastersZoneMovesWithoutAHintToThePlayers(t *testing.T) {
 	if got := heard(player); got != 0 {
 		t.Errorf("a player heard %d events of a hidden caster's zone that moved, want none", got)
 	}
+	e := c.get(t, c.master)
+	if err := c.undo(t, c.master, e, c.log(t, c.master, e).GetUndoableEventId()); err != nil {
+		t.Fatalf("UndoLastAction() error = %v", err)
+	}
+	if got := heard(master); got == 0 {
+		t.Error("the master heard nothing of the undo of the move")
+	}
+	if got := heard(player); got != 0 {
+		t.Errorf("a player heard %d events of the undo of a hidden caster's move, want none", got)
+	}
+	c.endZone(t, z.GetId())
+	if got := heard(master); got == 0 {
+		t.Error("the master heard nothing of the zone that ended")
+	}
+	if got := heard(player); got != 0 {
+		t.Errorf("a player heard %d events of a hidden caster's zone that ended, want none", got)
+	}
 }
 
 // heard drains a subscription and counts the events it had.

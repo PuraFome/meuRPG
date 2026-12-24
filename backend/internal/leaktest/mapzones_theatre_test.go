@@ -20,10 +20,17 @@ type theatreTable struct {
 	enc                  *playv1.Encounter
 	druid, seen, lurker  *charactersv1.Character
 	druidC, seenC, lurkC string
+	casterC              string // the hidden druid, when the table has one
 	lurkerName           string
 }
 
 func newTheatreTable(t *testing.T) *theatreTable {
+	t.Helper()
+	return newTheatreTableOf(t, false)
+}
+
+// newTheatreTableOf is newTheatreTable with, when asked, a hidden NPC druid with Moonbeam (casterC).
+func newTheatreTableOf(t *testing.T, hiddenDruid bool) *theatreTable {
 	t.Helper()
 	w := &world{stack: newStack(t), secrets: newSecrets(), pts: map[string]*mapsv1.MapPoint{}, puzzles: map[string]*playv1.Puzzle{}, notes: map[string]string{}}
 	z := &theatreTable{world: w}
@@ -43,11 +50,27 @@ func newTheatreTable(t *testing.T) *theatreTable {
 	z.seen, _ = w.npc("theatre-seen", &charactersv1.BasicSheet{HitPointsMax: 60, ArmorClass: 12, SpeedFt: 30})
 	w.allow("theatre-seen-name", w.ana, w.caio)
 	z.lurker, z.lurkerName = w.npc("theatre-lurker", &charactersv1.BasicSheet{HitPointsMax: 60, ArmorClass: 12, SpeedFt: 30})
+	participants := []*playv1.Participant{{CharacterId: z.seen.GetId(), Hidden: new(false)}, {CharacterId: z.lurker.GetId(), Hidden: new(true)}}
+	var caster *charactersv1.Character
+	if hiddenDruid {
+		caster = must(m.characters.CreateCharacter(ctx, rq(&charactersv1.CreateCharacterRequest{
+			CampaignId: w.campaign, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: w.secrets.marker("theatre-caster-name"),
+			Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
+				BaseScores: &rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 10, Wisdom: 16, Charisma: 8},
+				RaceKey:    "race:human", Classes: []*charactersv1.ClassLevel{{ClassKey: "class:druid", Level: 3}},
+				PreparedSpellKeys: spells,
+			}}},
+		}))).GetCharacter()
+		participants = append(participants, &playv1.Participant{CharacterId: caster.GetId(), Hidden: new(true)})
+	}
 	e := must(m.combat.StartEncounter(ctx, rq(&playv1.StartEncounterRequest{
 		CampaignId: w.campaign, IdempotencyKey: newKey(), Name: w.secrets.public("theatre-encounter"), Mode: playv1.EncounterMode_ENCOUNTER_MODE_THEATRE,
-		Participants: []*playv1.Participant{{CharacterId: z.seen.GetId(), Hidden: new(false)}, {CharacterId: z.lurker.GetId(), Hidden: new(true)}},
+		Participants: participants,
 	}))).GetEncounter()
 	for _, c := range e.GetCombatants() {
+		if caster != nil && c.GetCharacterId() == caster.GetId() {
+			z.casterC = c.GetId()
+		}
 		switch c.GetCharacterId() {
 		case z.druid.GetId():
 			z.druidC = c.GetId()

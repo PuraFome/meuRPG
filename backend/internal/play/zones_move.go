@@ -55,7 +55,7 @@ func (s *Service) MoveSpellZone(
 		return nil, s.dbError(ctx, "move a spell zone", err)
 	}
 	out, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
-		s.publishZoneMoved(ctx, m.CampaignID, d.enc, moved.ownerHidden)
+		s.publishZoneHint(ctx, m.CampaignID, d.enc, moved.ownerHidden)
 	})
 	if err != nil {
 		return nil, err
@@ -409,9 +409,9 @@ func (z *zone) payMove(ctx context.Context, c *combatTx, owner playdb.Combatant)
 	return nil
 }
 
-// publishZoneMoved tells the streams a zone moved: everyone when its caster is seen, only the master
-// when the caster is hidden (a hint to the players would say that something happened).
-func (s *Service) publishZoneMoved(ctx context.Context, campaignID string, enc playdb.Encounter, ownerHidden bool) {
+// publishZoneHint tells the streams a zone moved or ended: everyone when its caster is seen, only the master
+// when the caster is hidden (the hint of a hidden caster's area).
+func (s *Service) publishZoneHint(ctx context.Context, campaignID string, enc playdb.Encounter, ownerHidden bool) {
 	if ownerHidden {
 		s.sayOf(ctx)(campaignID, live.Event{Audience: live.Audience{Master: true}, Message: encounterChangedMessage(enc)})
 		s.publishLogChanged(ctx, campaignID, enc.ID, false)
