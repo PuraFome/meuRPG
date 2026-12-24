@@ -104,6 +104,14 @@ describe('NpcCard: the damage figure of the chosen attack', () => {
     expect(effectsOf(t.rollAttack.mock.calls[0])?.figure).toBeUndefined();
   });
 
+  it('says under the list that the text says more, outside the radio row', () => {
+    const t = render([{ ...sword, textSaysMore: true }]);
+    const note = t.el.querySelector('app-attack-says-more')!;
+    expect(t.plain(note)).toContain('O texto diz algo que o app não calcula: leia o lembrete.');
+    expect(note.closest('[role="radiogroup"]')).toBeNull();
+    expect(render([sword]).el.querySelector('app-attack-says-more')).toBeNull();
+  });
+
   it('offers the grip in a strip, the first the default, and the row says its dice', async () => {
     const t = render([choosable]);
     expect(t.strip()!.getAttribute('aria-label')).toBe('Como o Wight segura a Espada longa');

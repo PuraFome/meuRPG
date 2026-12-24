@@ -20,7 +20,7 @@ import {
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { CombatState } from '../../../../core/combat/combat-state';
-import { combatant, encounter } from '../../../../core/combat/combat-testing';
+import { combatant, creaturesProvider, encounter } from '../../../../core/combat/combat-testing';
 import type { CombatSheetsContext } from '../combat-sheets-context';
 import { ReactionSheets } from '../reaction-sheets';
 import { AttackSheet, type AttackSheetData } from './attack-sheet';
@@ -68,6 +68,7 @@ function open(attack: Attack, over: Partial<AttackSheetData> = {}) {
       { provide: MAT_DIALOG_DATA, useValue: data },
       { provide: MatDialogRef, useValue: { close: () => undefined } },
       { provide: CombatClient, useValue: fakeCombatClient({ rollAttack }) },
+      creaturesProvider(),
     ],
   });
   const fixture = TestBed.createComponent(AttackSheet);
@@ -103,6 +104,13 @@ describe('AttackSheet: the damage figure', () => {
     expect(t.chips()).toHaveLength(0);
     await t.sheet.rollAttack({ inApp: true });
     expect(t.rollAttack.mock.calls[0][11]).not.toHaveProperty('figure');
+  });
+
+  it('says to the master that the text says more, and nothing to a player', () => {
+    const drain = create(AttackSchema, { key: 'monster:shadow#drain', textSaysMore: true });
+    const note = 'O texto diz algo que o app não calcula';
+    expect(open(drain, { asReaction: true }).el.textContent).toContain(note);
+    expect(open(drain, { master: false }).el.textContent).not.toContain(note);
   });
 
   it('sends nothing without a tap', async () => {

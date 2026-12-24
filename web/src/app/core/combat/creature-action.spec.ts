@@ -111,6 +111,10 @@ describe('the class of the plan', () => {
     expect(classNote(text)).toContain('O app não calcula esta ação');
     expect(showsText(other)).toBe(true);
   });
+
+  it('shows the text of an action whose text says more than the app applies', () => {
+    expect(showsText(creatureAction({ key: 'm#d', textSaysMore: true }))).toBe(true);
+  });
 });
 
 describe('the area', () => {
