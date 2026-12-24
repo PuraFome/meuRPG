@@ -1,6 +1,7 @@
 package play
 
 import (
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -80,5 +81,27 @@ func TestTheSecondCreaturesDamageIsARowOfItsOwnThatWaits(t *testing.T) {
 	a.mustUndo(t, e)
 	if got := a.mustOptions(t, a.caio, e, "Toren").GetPendingDamages(); len(got) != 1 || got[0].GetRoll() != nil {
 		t.Errorf("after the undo: %v, want only the hit's, still to roll", got)
+	}
+}
+
+// A large creature whose stored square is out of the distance and whose space is within it is listed and accepted.
+func TestASecondTargetIsMeasuredFromItsWholeSpace(t *testing.T) {
+	t.Parallel()
+	a, e, _ := secondFight(t)
+	a.moveTo(t, e, "Brisa", 4, 1)
+	if _, err := a.h.pool.Exec(t.Context(), `UPDATE combatants SET size = 'large' WHERE id = $1`, a.id(t, "Brisa")); err != nil {
+		t.Fatalf("make Brisa large: %v", err)
+	}
+	p := a.mustOptions(t, a.caio, e, "Toren").GetPendingDamages()[0]
+	var listed []string
+	for _, c := range p.GetSecondCreatures() {
+		listed = append(listed, c.GetCombatantId())
+	}
+	if !slices.Contains(listed, a.id(t, "Brisa")) {
+		t.Fatalf("second creatures = %v, want Brisa, whose space is next to the goblin", p.GetSecondCreatures())
+	}
+	a.h.roller.queue(3, 5)
+	if got := a.mustDamage(t, a.caio, e, p.GetId(), second(a.id(t, "Brisa"))).GetCastPendingDamages(); len(got) != 1 {
+		t.Errorf("other damages = %v, want the second creature's", got)
 	}
 }
