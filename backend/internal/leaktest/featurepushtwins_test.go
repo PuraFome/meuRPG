@@ -69,10 +69,12 @@ func (tw pushTwin) run(t *testing.T) (read, calls map[string]string) {
 	if tw.atHit == nil {
 		tw.damageHit(t, rt, pending)
 	}
-	events := rt.hiddenOnlyEvents(func() { calls = tw.playAndRead(t, rt, pending) })
-	if tw.npc { // nothing done to an enemy's offer takes its hit's line back
-		tw.requireHitRead(t, rt, before)
-	}
+	events := rt.hiddenOnlyEvents(func() {
+		calls = tw.playAndRead(t, rt, pending)
+		if tw.npc { // nothing done to an enemy's offer takes its hit's line back
+			tw.requireHitRead(t, rt, before)
+		}
+	})
 	return normalizedPushReads(withEvents(calls, events)), normalizedPushReads(calls)
 }
 
