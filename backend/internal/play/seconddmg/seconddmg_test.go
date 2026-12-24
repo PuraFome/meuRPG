@@ -11,7 +11,7 @@ import (
 func TestListLeavesOutWhoMayNotBePickedAndOrdersEnemiesFirst(t *testing.T) {
 	t.Parallel()
 	at := func(id string, col int, edit func(*Candidate)) Candidate {
-		c := Candidate{ID: id, Seen: true, Placed: true, Square: grid.Square{Col: col, Row: 0}}
+		c := Candidate{ID: id, Seen: true, Placed: true, Space: grid.Space{At: grid.Square{Col: col, Row: 0}}}
 		if edit != nil {
 			edit(&c)
 		}

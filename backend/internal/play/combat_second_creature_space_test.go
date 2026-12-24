@@ -16,7 +16,7 @@ func secondCombatant(id, side, size string, col, row int32) playdb.Combatant {
 	return playdb.Combatant{ID: id, Label: id, Side: side, Size: size, GridCol: &col, GridRow: &row}
 }
 
-func listedSeconds(walls []grid.Square, cs ...playdb.Combatant) []string {
+func listedSeconds(walls []grid.Square, withinFt int, cs ...playdb.Combatant) []string {
 	g := grid.Grid{Columns: 12, Rows: 12}
 	terrain := grid.Terrain{Grid: g, Walls: grid.NewLayer(g), Cover: grid.NewCoverLayer(g), Doors: grid.NewDoorLayer(g)}
 	for _, sq := range walls {
@@ -24,7 +24,7 @@ func listedSeconds(walls []grid.Square, cs ...playdb.Combatant) []string {
 	}
 	var ids []string
 	sees := func(playdb.Combatant) bool { return true }
-	for _, s := range secondListOf(playdb.Encounter{}, terrain, cs, sees, cs[0], cs[1].ID, 5) {
+	for _, s := range secondListOf(playdb.Encounter{}, terrain, cs, sees, cs[0], cs[1].ID, withinFt) {
 		ids = append(ids, s.GetCombatantId())
 	}
 	return ids
@@ -36,19 +36,20 @@ func TestTheSecondCreatureIsMeasuredBetweenTheSpaces(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		walls []grid.Square
+		ft    int
 		cs    []playdb.Combatant
 	}{
-		{"a large creature whose stored square alone is out of the distance", nil, []playdb.Combatant{
+		{"a large creature whose stored square alone is out of the distance", nil, 5, []playdb.Combatant{
 			attacker, secondCombatant("target", "foes", "medium", 5, 5), secondCombatant("near", "foes", "large", 3, 5),
 		}},
-		{"a creature at the far side of a large target", nil, []playdb.Combatant{
+		{"a creature at the far side of a large target", nil, 5, []playdb.Combatant{
 			attacker, secondCombatant("target", "foes", "large", 5, 5), secondCombatant("near", "foes", "medium", 7, 6),
 		}},
-		{"a wall between the stored squares that another square of the large creature passes by", []grid.Square{{Col: 2, Row: 1}}, []playdb.Combatant{
-			attacker, secondCombatant("target", "foes", "medium", 1, 1), secondCombatant("near", "foes", "large", 3, 1),
+		{"a wall between the stored squares that another square of the large creature passes by", []grid.Square{{Col: 1, Row: 2}}, 10, []playdb.Combatant{
+			attacker, secondCombatant("target", "foes", "medium", 2, 2), secondCombatant("near", "foes", "large", 0, 3),
 		}},
 	} {
-		if got := listedSeconds(tc.walls, tc.cs...); !slices.Equal(got, []string{"near"}) {
+		if got := listedSeconds(tc.walls, tc.ft, tc.cs...); !slices.Equal(got, []string{"near"}) {
 			t.Errorf("%s: listed = %v, want near", tc.name, got)
 		}
 	}

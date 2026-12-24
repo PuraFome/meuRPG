@@ -50,7 +50,7 @@ func (s *Service) cantripAddsOf(ctx context.Context, tx pgx.Tx, campaignID, key 
 func secondListOf(enc playdb.Encounter, terrain grid.Terrain, cs []playdb.Combatant, sees func(playdb.Combatant) bool, attacker playdb.Combatant, targetID string, within int) []*playv1.SecondCreature {
 	f := seconddmg.Field{Theatre: isTheatre(enc), Terrain: terrain, WithinFt: within}
 	if i := slices.IndexFunc(cs, func(c playdb.Combatant) bool { return c.ID == targetID }); i >= 0 && placed(cs[i]) {
-		f.Target, f.Placed = squareOfCombatant(cs[i]), true
+		f.Target, f.Placed = spaceOf(cs, cs[i]), true
 	}
 	all := make([]seconddmg.Candidate, len(cs))
 	for i, o := range cs {
@@ -59,7 +59,7 @@ func secondListOf(enc playdb.Encounter, terrain grid.Terrain, cs []playdb.Combat
 			Attacker: o.ID == attacker.ID, Target: o.ID == targetID, Defeated: o.Defeated, Seen: sees(o), Placed: placed(o),
 		}
 		if all[i].Placed {
-			all[i].Square = squareOfCombatant(o)
+			all[i].Space = spaceOf(cs, o)
 		}
 	}
 	return seconddmg.List(f, all)

@@ -34,20 +34,20 @@ type Candidate struct {
 	Ally, Player           bool
 	Attacker, Target       bool
 	Defeated, Seen, Placed bool
-	Square                 grid.Square
+	Space                  grid.Space // the squares it takes, when Placed
 }
 
 // Field is the combat the list is made on. Theatre is a combat without a map: there is no distance and no wall.
 type Field struct {
 	Theatre  bool
 	Terrain  grid.Terrain
-	Target   grid.Square
+	Target   grid.Space
 	Placed   bool // the target stands on a square
 	WithinFt int
 }
 
 // List is who may take the second damage: the standing creatures the viewer sees, other than the attacker and the target,
-// within reach of the target with no wall between. Enemies first, then allies, each in the order given (the fight's). A
+// within reach of the target with no wall between, both measured between the spaces they take. Enemies first, then allies, each in the order given (the fight's). A
 // creature left out leaves no trace.
 func List(f Field, cs []Candidate) []*playv1.SecondCreature {
 	var out []*playv1.SecondCreature
@@ -73,8 +73,8 @@ func (f Field) near(c Candidate) bool {
 	if f.Theatre {
 		return true
 	}
-	return f.Placed && c.Placed && grid.RangeFt(f.Target, c.Square) <= f.WithinFt &&
-		f.Terrain.CoverBetween(f.Target, c.Square, nil) != grid.CoverTotal
+	return f.Placed && c.Placed && grid.SpaceRangeFt(f.Target, c.Space) <= f.WithinFt &&
+		f.Terrain.SpaceCover(f.Target, c.Space, nil) != grid.CoverTotal
 }
 
 // Listed says the combatant is on the list.
