@@ -480,8 +480,9 @@ const (
 	LastingEffectOutcome_LASTING_EFFECT_OUTCOME_UNSPECIFIED LastingEffectOutcome = 0
 	// It took hold: the target has the effect now.
 	LastingEffectOutcome_LASTING_EFFECT_OUTCOME_APPLIED LastingEffectOutcome = 1
-	// The spell did nothing to this target ("A magia não teve efeito."): a player
-	// reads no reason, only the master reads why (no_effect_reason_master).
+	// The spell did nothing to this target ("A magia não teve efeito."): the master
+	// reads why (no_effect_reason_master), and a player only the Fey Ancestry words
+	// about their own character.
 	LastingEffectOutcome_LASTING_EFFECT_OUTCOME_NO_EFFECT LastingEffectOutcome = 2
 )
 
@@ -1648,12 +1649,12 @@ type EffectSavePrompt struct {
 	TextPt string `protobuf:"bytes,13,opt,name=text_pt,json=textPt,proto3" json:"text_pt,omitempty"`
 	// The owner left the roll to the master.
 	HandedToMaster bool `protobuf:"varint,14,opt,name=handed_to_master,json=handedToMaster,proto3" json:"handed_to_master,omitempty"`
-	// Whether the reader may leave the save unrolled. True for the master, always ("Pular o teste",
-	// a table option), and for the player of who saves where `skip_by_rule` is true. False for that
-	// player otherwise, and for any other reader: they may not skip it. A save handed to the master
-	// (`handed_to_master`) is false for its player and stays true for the master. While a d20 of this
-	// save waits for a question the flag stays as it is, and the player's skip is refused until the
-	// question is answered.
+	// Whether the reader may leave the save unrolled. True for the master, always (a table option,
+	// "Pular o teste", but where `skip_by_rule` is true: there it is the effect's rule), and for the
+	// player of who saves where `skip_by_rule` is true. False for that player otherwise, and for any
+	// other reader: they may not skip it. A save handed to the master (`handed_to_master`) is false for
+	// its player and stays true for the master. While a d20 of this save waits for a question the flag
+	// stays as it is, and the player's skip is refused until the question is answered.
 	Skippable bool `protobuf:"varint,15,opt,name=skippable,proto3" json:"skippable,omitempty"`
 	// The save is the one an area a spell keeps on the map asks (Moonbeam, Spirit Guardians, Cloudkill,
 	// Web, Grease, Entangle): `effect_id` is then the zone's id. `zone_reason` is "zone_enter" (the creature came
@@ -1668,10 +1669,11 @@ type EffectSavePrompt struct {
 	// Whether the effect's row says the save has a condition (who sees the caster does not repeat
 	// it), so whoever rolls it may leave it unrolled. Read by the master and by the player of who
 	// saves. False means the row gives the save no condition, or the reader may not read the effect
-	// and is not told: that prompt offers the roll and the hand-over to the master, and no more. It is
-	// false too for the player of a save already handed to the master, and stays true for the master.
-	// While a d20 of this save waits for a question the flag stays as it is, and the player's skip is
-	// refused until the question is answered.
+	// and is not told: the player's prompt then offers the roll and the hand-over to the master, and no
+	// more; the master keeps the table option (`skippable`). It is false too for the player of a save
+	// already handed to the master, and stays true for the master. While a d20 of this save waits for
+	// a question the flag stays as it is, and the player's skip is refused until the question is
+	// answered.
 	SkipByRule    bool `protobuf:"varint,20,opt,name=skip_by_rule,json=skipByRule,proto3" json:"skip_by_rule,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

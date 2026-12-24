@@ -401,8 +401,9 @@ var (
 	// extraActions are the standard actions an extra action may be: the keys of
 	// effects/standard_actions.json.
 	extraActions = []string{"attack", "dash", "disengage", "hide", "use-an-object"}
-	// riderDurations are the durations a spell's entry may give itself: the clock of a rider that
-	// outlasts an instantaneous spell, on its target's next turn (Vicious Mockery: until the end of
+	// riderDurations are the durations a spell's entry may give itself: the clock of the rider of an
+	// instantaneous spell or of a spell of 1 round, on the next turn of its target (Vicious Mockery:
+	// until the end of it) or, with `anchor: caster`, of its caster (Guiding Bolt: until the end of
 	// it). Any other spell's effect lasts as long as the spell does.
 	riderDurations = []string{EffectDurationUntilStartOfTurnOf, EffectDurationUntilEndOfTurnOf}
 )
@@ -1112,7 +1113,8 @@ func checkExtraAction(m EffectModifier) error {
 // (Bênção, Perdição, Velocidade, Imobilizar Pessoa, Teia, Zombaria Viciosa), and
 // whether it has such an effect. Its Duration is nil when the effect lasts as the
 // spell does (SpellEffectRounds, the concentration), and set for the rider of an
-// instantaneous spell, whose clock is its target's next turn (Zombaria Viciosa:
+// instantaneous spell or of a spell of 1 round, whose clock is the next turn of its
+// target (Zombaria Viciosa: until the end of it) or of its caster (Raio Guiador:
 // until the end of it). The result is shared and must not be modified.
 func (c *Content) CombatSpellEffect(spellKey string) (*EffectDef, bool) {
 	if d, ok := c.c.tableSpellEffects[spellKey]; ok {

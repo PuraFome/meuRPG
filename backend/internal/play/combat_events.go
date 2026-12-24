@@ -206,7 +206,7 @@ type castHit struct {
 
 	// A spell that lasts (RN-22): whether its effect took hold of the target
 	// (lastingApplied) or the spell did nothing to it (lastingNoEffect), and why, which
-	// only the master reads.
+	// the master reads and, with NoEffectOwn, the target's own player.
 	Lasting     string `json:"lasting,omitempty"`
 	NoEffectWhy string `json:"no_effect_why,omitempty"`
 	// NoEffectOwn says the target's own player reads NoEffectWhy too (Fey Ancestry).

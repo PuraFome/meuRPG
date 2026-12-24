@@ -174,7 +174,8 @@ function castRow(
     lines: [
       ...parts.flatMap((part) => part.lines),
       ...damage.lines,
-      // Only the master's reply carries it: the app's own words, shown as sent.
+      // The master's reply carries it, and the reply to a player for the Fey Ancestry of
+      // their own character: the app's own words, shown as sent.
       // Never on a row that reads affected: the reason would contradict the pill.
       ...(t.noEffectReasonMaster && noEffect(t) ? [t.noEffectReasonMaster] : []),
     ],

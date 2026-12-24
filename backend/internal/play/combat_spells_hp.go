@@ -27,8 +27,9 @@ import (
 // arithmetic (combat.ResolvePool and the others, pure); this file reads the
 // real hit points (an NPC's from the combat, a player's character's from its
 // vitals), applies the result in the cast's transaction and records what it did,
-// with what an undo needs, in the cast event. The conditions go through the same
-// column the master's SetCombatantConditions writes.
+// with what an undo needs, in the cast event. A Palavra de Poder's condition goes
+// through the same column the master's SetCombatantConditions writes; the condition
+// of Sono and of Leque Cromático is a lasting effect (putPoolEffects).
 
 // unconscious is the condition a pool spell skips.
 const unconscious = "condition:unconscious"

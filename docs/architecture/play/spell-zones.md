@@ -37,7 +37,7 @@ The cast's event records every creature a catch at the cast caught, whatever its
 The restraint of an NPC is in the cast's `Lasting.Effects`.
 So the hidden-creature reveal and the cast's line treat a creature that passed like one that failed.
 The answer of a player's character (`settleZoneSave`) puts the fall or the restraint on the creature after the cast's event is written.
-The undo of the cast puts it all back: the conditions from the recorded `castHit`, the restraint from the effects of the cast's group (`zoneEffectsBack`), and it closes the questions the zone opened (`closeCastZoneWindows`).
+The undo of the cast puts it all back: the conditions from the recorded `castHit`, the restraint from the effects of the cast's group (`groupEffectsBack`), and it closes the questions the zone opened (`closeCastZoneWindows`).
 The `spell_zone_triggered` lines of the cast and the `lasting_effect_saved` line of an answer to it never close the undo chain (`chainCastZoneCatch`).
 The cast's event keeps its place (`placed`, `area_col`, `area_row`).
 The cast's `cast_id` is on the zone.
