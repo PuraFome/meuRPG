@@ -118,7 +118,6 @@ pinned_tests() {
       "TestAHitEffectOfAPublicSpellKeepsItsNumbersFromThePlayers 1" \
       "TestTurnUndeadListsTheUndeadEachReaderMayRead 1" \
       "TestRN10_ASourceFromAHiddenEffectReadsAsAnotherSourceOnEveryRoad 2" \
-      "TestAMountsDismountNeverNamesAHiddenCreature 2" \
       "TestATableCreatureInTheCombatShowsThePlayersNoStatBlock 2" \
       "TestTheTargetsOfAHeldSpellAreTheOwnersAndTheMasters 2" \
       "TestAnEffectTheMasterHidesReachesNoPlayer 2" \
@@ -134,7 +133,12 @@ pinned_tests() {
       "TestTheMastersAnswerToAHeldCastReadsTheSameToThePlayersWhateverItWas 7" \
       "TestPreserveLifeResultFollowsTheCreaturesItsReaderMayRead 7" \
       "TestAPassedAndAResistedSaveReadTheSameToThePlayers 7" \
-      "TestAChoiceIsCompleteWithAsManyPicksAsAPlayerMayMakeToday 7" ;;
+      "TestAChoiceIsCompleteWithAsManyPicksAsAPlayerMayMakeToday 7" \
+      "TestAMountsDismountNeverNamesAHiddenCreature 8" \
+      "TestSqueezeABigRidersDismountBesideAHiddenCreatureTellsNothingOnEachSide 8" \
+      "TestSqueezeAPushStoppedByAHiddenCreatureTellsNothingOnEachSide 8" \
+      "TestPreserveLifeLineFollowsItsReaderWhenAnotherActs 8" \
+      "TestTheDCOfAHellishRebukeSaveReachesOnlyItsRollerWhenTheTableShowsIt 8" ;;
     migrations) echo "TestMigrationsUpDownUp 1" ;;
     *) ;;
   esac
