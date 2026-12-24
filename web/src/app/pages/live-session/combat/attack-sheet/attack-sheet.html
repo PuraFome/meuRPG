@@ -93,7 +93,7 @@
           <span class="mr-tag">Ataque de oportunidade</span>
         }
       </div>
-      <app-distance-row [row]="far.row()" [name]="targetLabel()" lineId="attack-distance" [disabled]="s.busy()" (picked)="far.pick($event)" />
+      <app-distance-row [listed]="s.far().distances.length > 0" [row]="far.row()" [name]="targetLabel()" lineId="attack-distance" [disabled]="s.busy()" (picked)="far.pick($event)" />
       <app-spell-lines [attackKey]="attack.key" />
       @if (mode.hasMode()) {
         <app-favor-spend [control]="fav" [busy]="s.busy()" />

@@ -204,14 +204,18 @@ describe('AttackSheet: the distance of the target without a map', () => {
       targets: [create(TargetInReachSchema, { combatantId: 'g1', label: 'Goblin 1' })],
     });
     bare.choose();
-    expect(bare.el.querySelector('app-distance-row')!.childElementCount).toBe(0);
+    const drawn = (el: HTMLElement) => {
+      const found = el.querySelector('app-distance-row')!;
+      return [flat(found), found.querySelectorAll('[role="radio"], mat-icon, [id]').length];
+    };
+    expect(drawn(bare.el)).toEqual(['', 0]);
     await bare.roll();
     expect(bare.api.rollAttack.mock.calls[0][11].distance).toBeUndefined();
 
     const s = setup({
       opportunity: { offerId: 'o', targetId: 'g1', targetLabel: 'Goblin 1', byMaster: false },
     });
-    expect(s.el.querySelector('app-distance-row')!.childElementCount).toBe(0);
+    expect(drawn(s.el)).toEqual(['', 0]);
     await s.roll();
     expect(s.api.rollAttack.mock.calls[0][11].distance).toBeUndefined();
   });

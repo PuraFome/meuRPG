@@ -234,8 +234,16 @@ describe('CastSheet: rays dealt without a map (nm-05 state 12)', () => {
   });
 
   it('names the list of circumstances by the suggested mode, not the one picked', async () => {
-    const { over } = rays();
-    const s = setup({ ...over, master: true });
+    // The master reads chips for the one beside too, so the list has "Junto".
+    const base = targets(false);
+    const list = create(SpellTargetsSchema, {
+      spellKey: base.spellKey,
+      maxTargets: 3,
+      darts: base.darts,
+      targets: base.targets,
+      distances: [{ distance: BESIDE, fromFt: 0, toFt: 5 }, ...base.distances],
+    });
+    const s = setup({ ...rays().over, master: true, targets: list, liveTargets: () => list });
     await s.settle();
     s.ray('Goblin 1');
     s.ray('Goblin 2');

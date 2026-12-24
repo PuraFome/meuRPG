@@ -27,6 +27,8 @@ const tail = {
   namePt: 'Cauda',
   attackBonus: 14,
   rangeFt: 15,
+  damage: '2d8 + 8',
+  damageTypePt: 'concussão',
   melee: true,
 } as unknown as Attack;
 const distances = [
@@ -48,6 +50,8 @@ const answer = (beside: boolean) =>
   });
 
 async function open(beside: boolean) {
+  // jsdom has no scrolling: the sheet scrolls to the top of each new stage.
+  Element.prototype.scrollTo ??= () => undefined;
   const dragon = combatant({ id: 'd', label: 'Dragão' });
   const ana = combatant({
     id: 'a',

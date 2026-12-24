@@ -12,6 +12,7 @@ import { type DistanceList, followDistances } from '../../../../core/combat/live
 import type { ExtraPick } from '../../../../core/combat/damage-parts';
 import { asksLucky } from '../../../../core/held-rolls/held-roll-offer';
 import type { AttackSheetData } from './attack-sheet-types';
+import { followLegendary } from './legendary-live';
 
 /** Where the sheet opens: at the held roll's question, at the damage never rolled, at the roll of an opportunity attack
  * (the target is the mover), or at the target. */
@@ -76,7 +77,7 @@ export class AttackState {
     this.pending = signal(data.resume?.pending ?? null);
     this.far = followDistances(
       { targets: data.targets, distances: data.distances ?? [] },
-      data.live,
+      followLegendary(data).live,
     );
   }
 }

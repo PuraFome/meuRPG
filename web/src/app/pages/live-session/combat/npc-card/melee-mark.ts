@@ -13,17 +13,20 @@ import type { Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
  * are not beside each other yet. `''` for no line.
  */
 export function meleeMarkLine(i: {
-  readonly theatre: boolean;
+  /** Everyone in a fight without a map; `null` on a map. */
+  readonly fight: readonly Combatant[] | null;
   readonly attack: Attack | null;
   readonly distances: readonly AttackDistanceOption[];
   readonly attacker: Combatant;
   readonly target: TargetInReach | null;
 }): string {
   const { attacker, target } = i;
-  if (!i.theatre || !i.attack?.melee || i.distances.length > 0 || !target) {
+  if (!i.fight || !i.attack?.melee || i.distances.length > 0 || !target) {
     return '';
   }
-  if (target.beside || attacker.besideIds?.includes(target.combatantId)) {
+  const side = i.fight.find((c) => c.id === target.combatantId)?.side;
+  // Two of the same side are never read as together: no line promises it.
+  if (side === attacker.side || target.beside || attacker.besideIds?.includes(target.combatantId)) {
     return '';
   }
   return `Corpo a corpo: ao rolar, o app marca ${attacker.label} e ${target.label} como juntos.`;
@@ -45,8 +48,9 @@ export function meleeMarkLine(i: {
       font-size: var(--mr-font-14);
       line-height: 20px;
     }
+    /* Empty, it takes no room; it stays a box in the accessibility tree, as \`.mr-live\` asks. */
     :host:empty {
-      display: contents;
+      position: absolute;
     }
     mat-icon {
       flex: none;

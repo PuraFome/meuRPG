@@ -10,6 +10,8 @@ export interface RayMode {
   readonly word: string;
   /** The word is the server's suggestion, not the caster's pick. */
   readonly suggested: boolean;
+  /** The mode the server suggests, whatever is picked: the circumstances are its reasons. */
+  readonly suggestedWord: string;
   /** "1d20", "2d20", or "3 pares" for several rays of two dice. */
   readonly dice: string;
   readonly sources: readonly AdvantageSource[];
@@ -34,7 +36,7 @@ export function diceText(mode: RollMode, rays: number): string {
       <span class="said"><b>{{ mode().word }}</b>{{ mode().suggested ? ' sugerido' : '' }} · {{ mode().dice }}</span>
     </div>
     @if (mode().sources.length) {
-      <app-source-rows [sources]="mode().sources" [label]="'Por que o app sugere ' + mode().word" />
+      <app-source-rows [sources]="mode().sources" [label]="'Por que o app sugere ' + mode().suggestedWord" />
     }
   `,
   styles: `

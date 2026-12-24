@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
 import type { AttackDistance } from '../../../../../gen/meurpg/play/v1/combat_pb';
@@ -14,17 +14,18 @@ import { ChoiceRow } from '../../../../shared/choice-row/choice-row';
   selector: 'app-distance-row',
   imports: [ChoiceRow, MatIconModule],
   template: `
-    @if (row(); as r) {
-      <!-- The region stays while there is a row: the sentence that takes the chips' place is said when the fight puts the two together. -->
-      <div class="live" aria-live="polite">
-        @if (r.together) {
+    @if (listed()) {
+      <!-- Both regions are in the page before their text comes, so the sentence that takes the chips' place, and the line that
+           comes back with them, are said. -->
+      <div class="mr-live" aria-live="polite">
+        @if (row()?.together) {
           <p class="near" role="note" [id]="lineId()">
             <mat-icon aria-hidden="true">join_inner</mat-icon>
             <span><b>Vocês estão juntos</b>, a até 1,5&nbsp;m. Para se afastar, use “Gastar movimento”.</span>
           </p>
         }
       </div>
-      @if (!r.together) {
+      @if (chips(); as r) {
         <app-choice-row
           [symmetric]="true"
           [label]="label(name())"
@@ -34,13 +35,15 @@ import { ChoiceRow } from '../../../../shared/choice-row/choice-row';
           [disabled]="disabled()"
           (valueChange)="picked.emit($event)"
         />
-        <p class="line" [class.line--may]="r.mark === 'gavel'" [id]="lineId()" role="status">
+      }
+      <p class="line" [class.line--may]="chips()?.mark === 'gavel'" [attr.id]="chips() ? lineId() : null" role="status">
+        @if (chips(); as r) {
           @if (r.mark) {
             <mat-icon aria-hidden="true">{{ r.mark }}</mat-icon>
           }
           <span>{{ r.line }}</span>
-        </p>
-      }
+        }
+      </p>
     }
   `,
   styleUrl: './distance-row.scss',
@@ -54,6 +57,11 @@ export class DistanceRowView {
   /** A call that sends the choice is on its way. */
   readonly disabled = input(false);
   readonly picked = output<AttackDistance>();
+  /** The attack lists distances to say: `false` draws nothing, not even the regions (a fight on a map). */
+  readonly listed = input(true);
+
+  /** The row while it has chips to pick. */
+  protected readonly chips = computed(() => (this.row()?.together ? null : this.row()));
 
   protected readonly label = reachLabel;
 }

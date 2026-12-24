@@ -295,8 +295,12 @@ export class CastChoices {
   /** The distance last drawn for each target. */
   private drawn = new Map<string, AttackDistance>();
 
-  /** The fight changed a choice under the person: another cast, and a pick whose entry went is forgotten. */
+  /** The fight changed a choice under the person: another cast, and a pick whose entry went is forgotten. What is typed
+   * stays: a roll whose number of d20 changes is drawn by another picker. Once the cast is rolled, nothing changes. */
   private follow(rows: ReadonlyMap<string, DistanceRow>): void {
+    if (this.s.done()) {
+      return;
+    }
     const moved = [...this.drawn].filter(([id, value]) => rows.get(id)?.value !== value);
     this.drawn = new Map([...rows].map(([id, row]) => [id, row.value]));
     if (moved.length === 0) {
@@ -309,7 +313,7 @@ export class CastChoices {
       ),
     );
     if (moved.some(([id]) => this.aimedAt(id))) {
-      this.hooks.changed();
+      this.hooks.newCast();
     }
   }
 
@@ -362,9 +366,12 @@ export class CastChoices {
       : this.s.chosen(),
   );
 
-  private aimedAt(id: string): boolean {
-    return this.aimed().includes(id);
-  }
+  /** Whose entries the d20's mode is read from: with distances (no map) the dealt rays too; on a map, the ticked alone. */
+  readonly modeTargets = computed(() =>
+    this.distanceRows().size > 0 ? this.aimed() : this.s.chosen(),
+  );
+
+  private readonly aimedAt = (id: string) => this.aimed().includes(id);
 
   pickDistance(m: { id: string; distance: AttackDistance }): void {
     this.s.distances.update((d) => ({ ...d, [m.id]: m.distance }));

@@ -284,7 +284,7 @@
         }
       }
       @if (ch.kind() === 'attack') {
-        @if (ch.aimed().length) {
+        @if (ch.modeTargets().length) {
           <app-favor-spend [control]="fav" [busy]="s.busy()" />
           <app-roll-mode-picker
             [suggested]="md.suggested()"

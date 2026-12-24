@@ -23,6 +23,7 @@ import { CombatClient } from '../../../../core/combat/combat-client';
 import { isPlayer } from '../../../../core/combat/combat-view';
 import { isCreature } from '../../../../core/combat/creature-names';
 import { type DistanceRow, distanceLineId } from '../../../../core/combat/reach-mark';
+import { RevisionRead } from '../../../../core/combat/revision-read';
 import {
   type AimNeed,
   type AimPicks,
@@ -125,10 +126,12 @@ export class ReadiedAimList implements OnInit {
   });
   private readonly picked = signal<AimPicks>({});
   /** The options read again since the fight changed, for who is beside whom alone. */
-  private readonly latest = signal<GetTurnOptionsResponse | null>(null);
-  private readRevision = 0;
+  private readonly again = new RevisionRead<GetTurnOptionsResponse>(
+    () => this.ask(),
+    (res) => readiedDistances(res, this.readied(), this.master(), {}).size > 0,
+  );
   private readonly rows = computed<ReadonlyMap<string, DistanceRow>>(() => {
-    const res = this.latest() ?? this.result();
+    const res = this.again.value() ?? this.result();
     return res ? readiedDistances(res, this.readied(), this.master(), this.picked()) : new Map();
   });
   protected readonly targetRow = computed(() => this.rows().get(this.target() ?? '') ?? null);
@@ -158,7 +161,7 @@ export class ReadiedAimList implements OnInit {
     });
     effect(() => {
       const revision = this.encounter()?.revision ?? 0;
-      untracked(() => void this.readAgain(revision));
+      untracked(() => this.readAgain(revision));
     });
   }
 
@@ -202,27 +205,14 @@ export class ReadiedAimList implements OnInit {
   }
 
   /** The fight moved on: without a map who is beside whom may have changed. On a map nothing is read again. */
-  private async readAgain(revision: number): Promise<void> {
-    if (this.rows().size === 0 || revision <= this.readRevision) {
-      return;
+  private readAgain(revision: number): void {
+    if (this.rows().size > 0) {
+      void this.again.at(revision);
     }
-    this.readRevision = revision;
-    try {
-      const res = await this.api.moves.turnOptions(
-        this.campaignId(),
-        this.encounterId(),
-        this.reactorId(),
-      );
-      // An older answer, or a list without this action, keeps what is on the screen.
-      if (
-        revision === this.readRevision &&
-        readiedDistances(res, this.readied(), this.master(), {}).size > 0
-      ) {
-        this.latest.set(res);
-      }
-    } catch {
-      // The next change of the fight asks again.
-    }
+  }
+
+  private ask(): Promise<GetTurnOptionsResponse> {
+    return this.api.moves.turnOptions(this.campaignId(), this.encounterId(), this.reactorId());
   }
 
   ngOnInit(): void {
@@ -230,13 +220,9 @@ export class ReadiedAimList implements OnInit {
   }
 
   private async read(): Promise<void> {
-    this.readRevision = this.encounter()?.revision ?? 0;
+    this.again.seen(this.encounter()?.revision ?? 0);
     try {
-      const res = await this.api.moves.turnOptions(
-        this.campaignId(),
-        this.encounterId(),
-        this.reactorId(),
-      );
+      const res = await this.ask();
       this.result.set(res);
       const aim = this.aim();
       this.target.set(aim.chosen);
@@ -245,6 +231,8 @@ export class ReadiedAimList implements OnInit {
       }
       this.plan.set(aim.plan);
       this.need.set(aim.need);
+      // A revision that arrived while this read was on its way is read after it.
+      this.readAgain(this.encounter()?.revision ?? 0);
     } catch {
       this.need.set('failed');
     }

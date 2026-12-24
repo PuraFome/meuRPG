@@ -23,7 +23,7 @@ export class CastMode {
   private readonly attacked = computed(() =>
     this.choices
       .far()
-      .targets.filter((t) => this.choices.aimed().includes(t.combatantId))
+      .targets.filter((t) => this.choices.modeTargets().includes(t.combatantId))
       // Without a map the circumstances are those of the distance on the screen.
       .map((t) => withDistance(t, this.choices.distanceRows().get(t.combatantId)?.value)),
   );
@@ -45,11 +45,15 @@ export class CastMode {
   readonly ready = computed(() => this.state() === 'ready');
   readonly faceCount = computed(() => d20Count(this.chosen()));
   readonly combine = computed(() => (this.chosen() === RollMode.DISADVANTAGE ? 'lower' : 'higher'));
-  /** The d20 of a spell attack may be typed only for a single target (the server). */
+  /** How many attack rolls the cast makes: a spell's rays, else one for each target. */
+  private readonly attackRolls = computed(() =>
+    this.choices.rule().kind === 'darts' ? this.choices.dartsTotal() : this.choices.aimed().length,
+  );
+  /** The d20 of a spell attack may be typed only when the cast makes a single attack roll (the server). */
   readonly canType = computed(
     () =>
       this.s.data.diceMode !== DiceMode.APP &&
-      (this.choices.kind() !== 'attack' || this.choices.aimed().length <= 1),
+      (this.choices.kind() !== 'attack' || this.attackRolls() <= 1),
   );
 
   /** A spell attack at more than one creature, without a map: each target's own mode, sources and dice, from its entry. */
@@ -67,6 +71,7 @@ export class CastMode {
       found.set(t.combatantId, {
         word: modeWord(rolled),
         suggested: rolled === suggested,
+        suggestedWord: modeWord(suggested),
         dice: diceText(rolled, rays),
         sources: t.sources,
       });

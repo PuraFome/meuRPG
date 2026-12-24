@@ -306,7 +306,7 @@ export class NpcCard {
     distances: () => this.list()?.distances ?? [],
     target: () => this.aim.target(),
     ruleLineId: () => this.ruleLineId(),
-    theatre: () => this.theatre(),
+    fight: () => (this.theatre() ? this.encounter().combatants : null),
     attacker: () => this.subject(),
   });
   protected readonly mode = this.far.mode;

@@ -4,12 +4,10 @@
   gap: 6px;
 }
 
-:host(.empty) {
-  display: none;
-}
-
-.live {
-  display: contents;
+// Empty, it takes no room and adds no gap, and its live regions stay in the accessibility tree (`.mr-live`).
+:host(.empty),
+.line:empty {
+  position: absolute;
 }
 
 .line,

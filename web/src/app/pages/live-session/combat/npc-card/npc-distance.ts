@@ -41,7 +41,8 @@ export class NpcDistance {
       readonly attack: () => Attack | null;
       readonly distances: () => readonly AttackDistanceOption[];
       readonly target: () => TargetInReach | null;
-      readonly theatre: () => boolean;
+      /** Everyone in a fight without a map; `null` on a map. */
+      readonly fight: () => readonly Combatant[] | null;
       readonly attacker: () => Combatant;
     },
   ) {
@@ -63,7 +64,7 @@ export class NpcDistance {
     });
     this.meleeMark = computed(() =>
       meleeMarkLine({
-        theatre: from.theatre(),
+        fight: from.fight(),
         attack: from.attack(),
         distances: from.distances(),
         attacker: from.attacker(),
