@@ -217,27 +217,19 @@ func (w *world) passCommandedTo(label string) {
 	w.t.Fatalf("%s never came on turn", label)
 }
 
-// sphereOverHidden hides the creature, has Toren cast a sphere and the master list the creature near it, and ends the turn
-// of its owner, whose end the sphere asks it at.
-func (w *world) sphereOverHidden(creatureID string) {
+// sphereBesideCreature has Toren cast a sphere and list the creature near it, and ends the turn of its owner, whose end the
+// sphere asks it at.
+func (w *world) sphereBesideCreature(creatureID string) {
 	w.t.Helper()
 	ctx, id := w.t.Context(), w.encounter.GetId()
-	must(w.master.combat.SetCombatantHidden(ctx, rq(&playv1.SetCombatantHiddenRequest{CampaignId: w.campaign, EncounterId: id, CombatantId: creatureID, IdempotencyKey: newKey(), Hidden: true})))
 	w.passCommandedTo("Toren")
-	pensantus := w.combatantNamed("Pensantus")
 	zones := must(w.caio.combat.CastSpell(ctx, rq(&playv1.CastSpellRequest{
 		CampaignId: w.campaign, EncounterId: id, CasterId: w.combatantNamed("Toren"), SpellKey: "spell:flaming-sphere", Slot: &playv1.SpellSlot{Level: 2},
-		Targets: []*playv1.SpellTarget{{CombatantId: pensantus}}, IdempotencyKey: newKey(),
+		Targets: []*playv1.SpellTarget{{CombatantId: creatureID}}, IdempotencyKey: newKey(),
 	}))).GetEncounter().GetZones()
 	if len(zones) != 1 {
 		w.t.Fatalf("the cast leaves the zones %v, want the sphere", zones)
 	}
-	near := func(i string) []*playv1.SpellZoneMember {
-		return []*playv1.SpellZoneMember{{CombatantId: i, Near: true}}
-	}
-	must(w.master.combat.SetSpellZoneMembers(ctx, rq(&playv1.SetSpellZoneMembersRequest{
-		CampaignId: w.campaign, EncounterId: id, ZoneId: zones[0].GetId(), Seen: near(pensantus), Members: near(creatureID), IdempotencyKey: newKey(),
-	})))
 	w.passCommandedTo("Pensantus")
 	w.endCommandedTurn()
 }
@@ -256,27 +248,24 @@ func (w *world) logNamesTheCatch(p *person) bool {
 	return false
 }
 
-// A creature the other player does not see, listed near a sphere, is asked as its owner's part ends: the combat, its log
-// and the table screen of the others hold nothing of it. The master holds it (the positive control).
-func TestAHiddenCommandedCreatureNearASphereShowsNothingToTheOthers(t *testing.T) {
+// The sphere asks the creature as its owner's part ends. Another player, here the caster, and the table screen read that it
+// was caught, and still none of what is its owner's; with the master it is the same creature, hurt.
+func TestACommandedCreatureCaughtByASphereShowsNoMoreToTheOthers(t *testing.T) {
 	w, creatureID := commandedWorld(t)
-	w.sphereOverHidden(creatureID)
+	before := commandedFieldsOf(w.creatureIn(w.caio, "other player"))
+	w.sphereBesideCreature(creatureID)
 
-	if !w.logNamesTheCatch(w.master) {
-		t.Error("the master's log has no line of the sphere catching the creature")
-	}
-	if w.logNamesTheCatch(w.caio) {
-		t.Error("another player's log names the creature the sphere caught")
-	}
-	theirs := w.commandedCombat(w.caio)
-	for _, z := range theirs.GetZones() {
-		if slices.Contains(z.GetNearIds(), creatureID) || slices.Contains(z.GetCaughtIds(), creatureID) {
-			t.Errorf("another player's zone lists the creature: %v", z)
+	for _, p := range []*person{w.master, w.ana, w.caio} {
+		if !w.logNamesTheCatch(p) {
+			t.Errorf("%s's log has no line of the sphere catching the creature", p.name)
 		}
 	}
-	requireClean(t, w.caio.name, "the combat", jsonOf(theirs), []string{creatureID})
-	screen := must(w.master.screen.GetTableScreen(t.Context(), rq(&playv1.GetTableScreenRequest{CampaignId: w.campaign})))
-	requireClean(t, "the table screen", "its read", jsonOf(screen), []string{creatureID})
+	if got := w.creatureIn(w.master, "master").GetHitPointsCurrent(); got >= commandedHP {
+		t.Errorf("the master reads %d hit points after the catch, want fewer than %d", got, commandedHP)
+	}
+	if after := commandedFieldsOf(w.creatureIn(w.caio, "other player")); after != before {
+		t.Errorf("another player reads %+v after the catch, %+v before", after, before)
+	}
 	w.wantNothingLeaked()
 }
 
