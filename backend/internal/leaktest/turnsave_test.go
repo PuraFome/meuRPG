@@ -262,7 +262,7 @@ func jointTurnRun(t *testing.T, torenEnded, asks bool) turnSaveRead {
 	return out
 }
 
-// The joint turn reads as the same turn with no save. Toren ends before the dragon in both tables, so both write the same
+// The joint turn reads as the same turn with no save. When Toren ends, he ends before the dragon in both tables, so both write the same
 // lines the players read: the end of the hidden creature's part is the master's line alone.
 func TestRN10_AJointTurnWithAnUnseenCreatureReadsAsOneWithNoSave(t *testing.T) {
 	for name, torenEnded := range map[string]bool{"the character still acts": false, "the character has ended its part": true} {

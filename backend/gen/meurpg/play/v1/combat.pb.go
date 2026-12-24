@@ -4435,15 +4435,15 @@ type Encounter struct {
 	// (in the order) that still acts, so a group of one works as it always did.
 	// Empty in SETUP, when ENDED, and when nobody acts. For a player it is also
 	// empty when every member who acts is hidden from them (then master_turn is
-	// true), while the saving throw of a creature they may not see holds the turn
-	// (master_turn is true too), and when the group on turn is NPCs alone with two
-	// or more members they see: no member is picked at random, `turn_group_ids`
-	// lists them and the app says "Vez dos Goblins".
+	// true) and when the group on turn is NPCs alone with two or more members they
+	// see: no member is picked at random, `turn_group_ids` lists them and the app
+	// says "Vez dos Goblins".
 	CurrentCombatantId string `protobuf:"bytes,9,opt,name=current_combatant_id,json=currentCombatantId,proto3" json:"current_combatant_id,omitempty"`
 	// True when everyone who acts in the turn is a combatant the caller may not
-	// see, and while the saving throw of a creature the caller may not see holds
-	// the turn: the app shows "Vez do mestre" (or "Falta o mestre" when a visible
-	// member already ended). Always false for the master.
+	// see, and when nobody acts, effect or concentration saving throws hold the
+	// combat and the caller sees none of who makes them: the app shows "Vez do
+	// mestre" (or "Falta o mestre" when a visible member already ended). Always
+	// false for the master.
 	MasterTurn bool `protobuf:"varint,10,opt,name=master_turn,json=masterTurn,proto3" json:"master_turn,omitempty"`
 	// The combatants the caller sees, in turn order: by initiative, highest
 	// first; combatants without an initiative yet come last.

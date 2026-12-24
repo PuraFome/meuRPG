@@ -2736,7 +2736,8 @@ export type WatchGameSessionResponse_TurnChanged = Message<"meurpg.play.v1.Watch
 
   /**
    * True when the one on turn is a combatant the member may not see: the
-   * app shows "Vez do mestre". Always false for the master.
+   * app shows "Vez do mestre". It follows Encounter.master_turn. Always false
+   * for the master.
    *
    * @generated from field: bool master_turn = 4;
    */
