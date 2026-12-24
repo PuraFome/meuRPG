@@ -94,7 +94,7 @@ A long rest gives the use back.
 Each flow below, except the two slot recoveries, is a `ResourceService` call and an `action_taken` event with a `resourceEvent`; the master's undo takes them back (see [Undo](undo.md)).
 Arcane Recovery and Natural Recovery are their own keyed events and have no undo.
 The pure rules are in `rules` (`rest.go`, `resources.go`, `metamagic.go`); the numbers that change are `characters`' (`rests.go`), reached through `RestKeeper`.
-The code is `rests.go`, `hit_dice.go` (with Song of Rest), `resources.go` (what those calls share), `keyed_events.go` (an event written under a key), `combat_resources.go`, `combat_metamagic.go` and `combat_inspiration.go` (flows) and `resources_slot_recovery.go`.
+The code is `rests.go`, `hit_dice.go` (with Song of Rest), `resources.go` (what those calls share), `keyed_events.go` (an event written under a key), `combat_resources.go` (what the flows share), `combat_lay_on_hands.go`, `combat_flexible_casting.go`, `combat_bardic_inspiration.go`, `combat_metamagic.go` and `combat_inspiration.go` (flows) and `resources_slot_recovery.go`.
 
 ### Flexible Casting (sorcerer 2)
 

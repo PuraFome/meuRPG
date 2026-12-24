@@ -32,6 +32,8 @@ internal/play/combat_area.go previewTarget flag 1
 internal/play/combat_attack.go (*Service).attackRollOf flag 2
 internal/play/combat_attack.go (*attackFlow).checkTiming flag 1
 internal/play/combat_attack.go (*attackFlow).closeThrow flag 1
+internal/play/combat_bardic_inspiration.go (*Service).inspirationRefusal flag 1
+internal/play/combat_bardic_inspiration.go inspirationDieView flag 1
 internal/play/combat_cast.go (*Service).castReply flag 1
 internal/play/combat_cast.go (*castFlow).checkSpellAttack flag 1
 internal/play/combat_cast.go (*castFlow).findCaster flag 1
@@ -106,6 +108,8 @@ internal/play/combat_hide.go (*Service).hider flag 1
 internal/play/combat_hide.go (*Service).recordHide flag 1
 internal/play/combat_hit_effects.go (*Service).hitTargetGone mint 1
 internal/play/combat_inspiration.go inspirationOfferView flag 1
+internal/play/combat_lay_on_hands.go (*Service).layOnHandsAnswer flag 1
+internal/play/combat_lay_on_hands.go layOnHandsLogView flag 2
 internal/play/combat_legendary.go (*Service).creatureLimits flag 2
 internal/play/combat_legendary_resist.go refuseResistance role 1
 internal/play/combat_legendary_spend.go (*Service).legendaryCheck flag 1
@@ -244,10 +248,6 @@ internal/play/combat_reactions.go (*Service).UseReaction flag 1
 internal/play/combat_reactions.go (*Service).legacyShieldPrompt flag 2
 internal/play/combat_reactions.go (*Service).passShield flag 2
 internal/play/combat_reactions.go (*Service).useShield flag 2
-internal/play/combat_resources.go (*Service).inspirationRefusal flag 1
-internal/play/combat_resources.go (*Service).layOnHandsAnswer flag 1
-internal/play/combat_resources.go inspirationDieView flag 1
-internal/play/combat_resources.go layOnHandsLogView flag 2
 internal/play/combat_resources.go resourceLogView flag 2
 internal/play/combat_resources.go startRefusal flag 1
 internal/play/combat_resources.go touchReach flag 1

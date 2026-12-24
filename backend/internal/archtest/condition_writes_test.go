@@ -28,7 +28,7 @@ var conditionWriters = map[string]int{
 	"familiarsight.go:sightStart":               1,
 	// They only take conditions away.
 	"combat_grapple_hold.go:releaseHold":       1,
-	"combat_resources.go:layOnHandsEffect":     1,
+	"combat_lay_on_hands.go:layOnHandsEffect":  1,
 	"combat_standup.go:standUpWrite":           1,
 	"combat_states.go:endConditionSources":     1,
 	"familiarsight.go:endCombatSights":         1,
