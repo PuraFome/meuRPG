@@ -41,7 +41,12 @@ func TestATrapFromBeforeTheFightAsksTheSaveOfASpellCarriedIntoIt(t *testing.T) {
 	t.Parallel()
 	a, _ := barkedDruid(t)
 	id := waitingTrapDamage(t, a, a.bri, 24)
-	e := a.closeFight(t)
+	e := a.start(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: a.goblin.GetId()}},
+		npcRolls: []int{3},
+		players:  map[string]int32{"Toren": 18, "Pensantus": 10, "Sálvia": 1},
+		at:       map[string][2]int32{"Toren": {3, 3}, "Goblin": {4, 3}, "Pensantus": {10, 3}, "Sálvia": {6, 5}},
+	})
 	if a.concentratingOn(t, "Sálvia") == "" {
 		t.Fatal("Sálvia does not concentrate in the fight, want the spell carried into it")
 	}
