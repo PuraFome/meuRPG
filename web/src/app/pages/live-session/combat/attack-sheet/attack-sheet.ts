@@ -36,7 +36,6 @@ import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
 import { ExtraDice } from '../../effects/extra-dice/extra-dice';
-import { DamageParts } from '../damage-parts/damage-parts';
 import { DistanceRowView } from '../distance-row/distance-row';
 import { AttackDamageStep } from './attack-damage-step';
 import { DuplicatesLabel } from '../duplicates/duplicates-label';
@@ -105,7 +104,6 @@ export type { AttackSheetData } from './attack-sheet-types';
     AttackSteps,
     ChosenRow,
     CombatantToken,
-    DamageParts,
     DistanceRowView,
     AttackDamageStep,
     DuplicatesLabel,

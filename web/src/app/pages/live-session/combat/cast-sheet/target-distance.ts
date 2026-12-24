@@ -20,6 +20,11 @@ import { type RayMode, RayModeView } from './ray-mode';
     :host {
       display: contents;
     }
+
+    // The gap the attack sheet keeps between the distance and the box of the d20.
+    app-ray-mode {
+      margin-top: 14px;
+    }
   `,
 })
 export class TargetDistance {
