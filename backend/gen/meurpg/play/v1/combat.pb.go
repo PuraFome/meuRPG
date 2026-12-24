@@ -23885,10 +23885,10 @@ func (x *CombatLogEntry) GetZoneMembers() *CombatLogZoneMembers {
 // CombatLogZoneMembers is the line of an edit of who is in an area, in a combat without a map. The master's alone.
 type CombatLogZoneMembers struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The combatants the edit put in the list, and the ones it took out (combatant IDs). Empty when it did not.
+	// The combatants the edit put inside, and the ones it took out of both groups (combatant IDs). Empty when it did not.
 	AddedIds   []string `protobuf:"bytes,1,rep,name=added_ids,json=addedIds,proto3" json:"added_ids,omitempty"`
 	RemovedIds []string `protobuf:"bytes,2,rep,name=removed_ids,json=removedIds,proto3" json:"removed_ids,omitempty"`
-	// Of the list after the edit, the ones in the second group. Empty when none is.
+	// The ones the edit put in the second group. Nobody is in two of the three lists.
 	NearIds       []string `protobuf:"bytes,3,rep,name=near_ids,json=nearIds,proto3" json:"near_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

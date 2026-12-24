@@ -7050,10 +7050,10 @@ message CombatLogEntry {
 
 // CombatLogZoneMembers is the line of an edit of who is in an area, in a combat without a map. The master's alone.
 message CombatLogZoneMembers {
-  // The combatants the edit put in the list, and the ones it took out (combatant IDs). Empty when it did not.
+  // The combatants the edit put inside, and the ones it took out of both groups (combatant IDs). Empty when it did not.
   repeated string added_ids = 1;
   repeated string removed_ids = 2;
-  // Of the list after the edit, the ones in the second group. Empty when none is.
+  // The ones the edit put in the second group. Nobody is in two of the three lists.
   repeated string near_ids = 3;
 }
 

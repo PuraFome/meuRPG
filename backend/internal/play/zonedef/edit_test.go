@@ -41,8 +41,12 @@ func TestEditOfAndChanged(t *testing.T) {
 	before := Members{{ID: "a"}, {ID: "b"}, {ID: "c", Near: true}}
 	after := Members{{ID: "b", Near: true}, {ID: "c"}, {ID: "d"}}
 	e := EditOf(before, after)
-	if !slices.Equal(e.Added, []string{"d"}) || !slices.Equal(e.Removed, []string{"a"}) || !slices.Equal(e.Near, []string{"b"}) {
+	if !slices.Equal(e.Added, []string{"c", "d"}) || !slices.Equal(e.Removed, []string{"a"}) || !slices.Equal(e.Near, []string{"b"}) {
 		t.Errorf("EditOf() = %+v", e)
+	}
+	still := Members{{ID: "c", Near: true}}
+	if e := EditOf(before, still); len(e.Near) > 0 || len(e.Added) > 0 || !slices.Equal(e.Removed, []string{"a", "b"}) {
+		t.Errorf("EditOf() with one that stays near = %+v", e)
 	}
 	got := Changed(before, after)
 	slices.Sort(got)

@@ -80,7 +80,7 @@ func Changed(before, after Members) []string {
 
 // Edit is what a change of the list did, as the event of the master's edit keeps it.
 type Edit struct {
-	// Added were in neither group before, Removed are in neither after, and Near is the second group after.
+	// Added came inside, Near came into the second group, and Removed are in neither group after. Nobody is in two of them.
 	Added   []string  `json:"added,omitempty"`
 	Removed []string  `json:"removed,omitempty"`
 	Near    []string  `json:"near,omitempty"`
@@ -95,21 +95,8 @@ type Brought struct {
 
 // EditOf is the change from before to after, with what it brought to nobody yet.
 func EditOf(before, after Members) *Edit {
-	e := &Edit{}
-	for _, x := range after {
-		if !before.Has(x.ID) {
-			e.Added = append(e.Added, x.ID)
-		}
-		if x.Near {
-			e.Near = append(e.Near, x.ID)
-		}
-	}
-	for _, x := range before {
-		if !after.Has(x.ID) {
-			e.Removed = append(e.Removed, x.ID)
-		}
-	}
-	return e
+	added, near, removed := Diff(before, after)
+	return &Edit{Added: added, Removed: removed, Near: near}
 }
 
 // Line is the edit as the log tells it.

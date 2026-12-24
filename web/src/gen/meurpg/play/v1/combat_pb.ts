@@ -11840,7 +11840,7 @@ export const CombatLogEntrySchema: GenMessage<CombatLogEntry> = /*@__PURE__*/
  */
 export type CombatLogZoneMembers = Message<"meurpg.play.v1.CombatLogZoneMembers"> & {
   /**
-   * The combatants the edit put in the list, and the ones it took out (combatant IDs). Empty when it did not.
+   * The combatants the edit put inside, and the ones it took out of both groups (combatant IDs). Empty when it did not.
    *
    * @generated from field: repeated string added_ids = 1;
    */
@@ -11852,7 +11852,7 @@ export type CombatLogZoneMembers = Message<"meurpg.play.v1.CombatLogZoneMembers"
   removedIds: string[];
 
   /**
-   * Of the list after the edit, the ones in the second group. Empty when none is.
+   * The ones the edit put in the second group. Nobody is in two of the three lists.
    *
    * @generated from field: repeated string near_ids = 3;
    */
