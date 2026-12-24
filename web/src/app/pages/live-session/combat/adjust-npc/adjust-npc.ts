@@ -1,14 +1,31 @@
-import { Component, computed, effect, inject, signal } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
-import type { Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import type { Combatant, Encounter } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { hitPointsAfter } from '../../../../core/combat/attack-flow';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { type HpAdjust } from '../../../../core/combat/combat-client-types';
 import { ActionKey } from '../../../../core/connect/idempotency';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
+import { isPlayer } from '../../../../core/combat/combat-view';
+import { focusWithRing } from '../../../../core/creatures/focus-ring';
+import { ConcentrationLine } from '../../concentration-line/concentration-line';
+import {
+  type ConcentrationLineData,
+  askDamage,
+} from '../../concentration-line/concentration-line.types';
 import { VitalsStepper } from '../../vitals-stepper/vitals-stepper';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
 
@@ -38,10 +55,12 @@ export const MAX_TEMPORARY = 999;
  * new temporary hit points; the line under says what the PV will be. A
  * defeated NPC healed above 0 comes back into the turn (the server does it).
  * One idempotency key per set of numbers: a retry after a failure repeats it.
+ * When the answer brings a concentration DC the sheet stays, with what was saved, the concentration line and
+ * "Fechar" (#1627).
  */
 @Component({
   selector: 'app-adjust-npc',
-  imports: [MatButtonModule, MatIconModule, VitalsStepper],
+  imports: [ConcentrationLine, MatButtonModule, MatIconModule, VitalsStepper],
   templateUrl: './adjust-npc.html',
   styleUrl: './adjust-npc.scss',
 })
@@ -51,6 +70,8 @@ export class AdjustNpc {
   protected readonly data = this.sheet.data;
   protected readonly inSheet = this.sheet.inSheet;
   protected readonly c = this.data.combatant;
+  private readonly injector = inject(Injector);
+  private readonly title = viewChild<ElementRef<HTMLElement>>('title');
   /** The combatant as the combat has it now: the numbers move while the sheet is open. */
   private readonly current = computed(
     () => this.data.state.encounter()?.combatants.find((x) => x.id === this.c.id) ?? this.c,
@@ -66,8 +87,12 @@ export class AdjustNpc {
   protected readonly amount = signal(0);
   protected readonly temporary = signal(this.c.hitPointsTemporary ?? 0);
   protected readonly busy = signal(false);
-  /** A request in the air: Esc and the backdrop do not close the sheet under it. */
-  protected readonly lockWhileBusy = effect(() => this.sheet.lock(this.busy()));
+  /** The concentration line's button is in the air. */
+  protected readonly lineBusy = signal(false);
+  /** Why the line's button was refused. */
+  protected readonly refusal = signal('');
+  /** Set once saved with a concentration to say: the sheet stays in its saved state. */
+  protected readonly line = signal<ConcentrationLineData | null>(null);
   protected readonly error = signal('');
   private readonly key = new ActionKey();
 
@@ -118,7 +143,7 @@ export class AdjustNpc {
 
   constructor() {
     // A request in the air cannot be dismissed (Esc, the backdrop, ✕, Cancelar): its answer is always shown.
-    effect(() => this.sheet.lock(this.busy()));
+    effect(() => this.sheet.lock(this.busy() || this.lineBusy()));
   }
 
   protected async save(): Promise<void> {
@@ -134,17 +159,28 @@ export class AdjustNpc {
     const key = this.key.keyFor([this.c.id, adjust]);
     this.busy.set(true);
     this.error.set('');
+    const before = this.current();
     try {
-      this.data.state.apply(
-        await this.api.combatants.adjustHitPoints(
-          this.data.campaignId,
-          this.data.encounterId,
-          this.c.id,
-          adjust,
-          key,
-        ),
+      const answer = await this.api.combatants.adjustHitPoints(
+        this.data.campaignId,
+        this.data.encounterId,
+        this.c.id,
+        adjust,
+        key,
       );
-      this.sheet.close(true);
+      this.data.state.apply(answer.encounter);
+      const line = this.concentrationLine(
+        before,
+        answer.encounter,
+        answer.concentrationDc,
+        adjust.change,
+      );
+      if (!line) {
+        this.sheet.close(true);
+        return;
+      }
+      this.line.set(line);
+      this.focusTitle();
     } catch (err) {
       this.error.set(combatErrorMessage(err, 'ajustar os PV'));
     } finally {
@@ -152,10 +188,47 @@ export class AdjustNpc {
     }
   }
 
+  private concentrationLine(
+    before: Combatant,
+    encounter: Encounter,
+    dc: number,
+    change: HpAdjust['change'],
+  ): ConcentrationLineData | null {
+    const now = encounter.combatants.find((x) => x.id === before.id);
+    if (dc <= 0 || !now?.concentrationSpell) {
+      return null;
+    }
+    // As the server counts the master's hand: a damage is its amount; anything else, what each pool fell.
+    const fell = (was = 0, is = 0) => Math.max(was - is, 0);
+    const lost =
+      change?.kind === 'damage'
+        ? change.value
+        : fell(before.hitPointsCurrent, now.hitPointsCurrent) +
+          fell(before.hitPointsTemporary, now.hitPointsTemporary);
+    return {
+      name: now.label,
+      spell: now.concentrationSpellNamePt || 'uma magia',
+      dc,
+      target: {
+        mode: isPlayer(now) ? 'character' : 'creature',
+        campaignId: this.data.campaignId,
+        encounterId: this.data.encounterId,
+        combatantId: now.id,
+        damage: askDamage(lost, dc),
+        state: this.data.state,
+      },
+    };
+  }
+
+  /** The title, never "Fechar": a stray Enter closes nothing. */
+  protected focusTitle(): void {
+    afterNextRender(() => focusWithRing(this.title()?.nativeElement), { injector: this.injector });
+  }
+
   protected close(): void {
-    if (this.busy()) {
+    if (this.busy() || this.lineBusy()) {
       return;
     }
-    this.sheet.close(false);
+    this.sheet.close(this.line() !== null);
   }
 }

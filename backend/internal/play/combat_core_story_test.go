@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // The events the core handlers write, frozen on one story: a start, the initiatives, a
@@ -123,7 +124,7 @@ func TestCoreStoryWritesTheseEvents(t *testing.T) {
 		}
 	}
 	step("prone", conditions(a.master, "Goblin 1", func(r *playv1.SetCombatantConditionsRequest) {
-		r.Conditions = &playv1.ConditionList{Keys: []string{condProne}}
+		r.Conditions = &playv1.ConditionList{Keys: []string{contestrule.CondProne}}
 	}))
 	step("poisoned instead", conditions(a.master, "Goblin 1", func(r *playv1.SetCombatantConditionsRequest) {
 		r.Conditions = &playv1.ConditionList{Keys: []string{"condition:poisoned"}}

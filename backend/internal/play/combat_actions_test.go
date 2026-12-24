@@ -18,6 +18,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dbtest"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // The actions of a turn (MR-012, MR-014): the options of a
@@ -33,7 +34,7 @@ import (
 // matrix of the encounter (combat_test.go) leaves them to this file's.
 var actionRPCs = []string{
 	"GetTurnOptions", "RollAttack", "RollDamage", "ApplyPendingDamage", "DiscardPendingDamage",
-	"TakeAction", "AdjustCombatantHitPoints", "UndoLastAction", "ListCombatLog",
+	"TakeAction", "AdjustCombatantHitPoints", "AskConcentrationSave", "UndoLastAction", "ListCombatLog",
 }
 
 // armed is a campaign ready to fight, with weapons: a master and three players
@@ -336,7 +337,7 @@ func (a *armed) settle(t *testing.T, u *user, e *playv1.Encounter, pendingID str
 // action calls TakeAction as u.
 func (a *armed) action(t *testing.T, u *user, e *playv1.Encounter, label, key string) (*playv1.Encounter, error) {
 	t.Helper()
-	if key == actionHide { // Hide has its own call (ContestService.Hide): a die of 10, typed
+	if key == contestrule.ActionHide { // Hide has its own call (ContestService.Hide): a die of 10, typed
 		res, err := u.contests.Hide(t.Context(), connect.NewRequest(&playv1.HideRequest{
 			CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, label), ActionKey: key, IdempotencyKey: newKey(), Roll: faces(10),
 		}))
@@ -537,6 +538,7 @@ var (
 	blockedTargetDefeated = playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_DEFEATED
 	blockedNotActive      = playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_ACTIVE
 	blockedDown           = playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_COMBATANT_DOWN
+	blockedCannotAct      = playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CANNOT_ACT
 )
 
 func TestMR014_TurnOptionsFollowTheEconomy(t *testing.T) {
@@ -1616,6 +1618,10 @@ func TestMR012_CombatActionsAuthorizationMatrix(t *testing.T) {
 			}))
 			return err
 		},
+		"AskConcentrationSave": func(u *user, ctx context.Context) error {
+			_, err := u.combat.AskConcentrationSave(ctx, connect.NewRequest(&playv1.AskConcentrationSaveRequest{CampaignId: campaign, EncounterId: enc, CombatantId: goblin, Damage: 1, IdempotencyKey: newKey()}))
+			return err
+		},
 		"UndoLastAction": func(u *user, ctx context.Context) error {
 			_, err := u.combat.UndoLastAction(ctx, connect.NewRequest(&playv1.UndoLastActionRequest{CampaignId: campaign, EncounterId: enc, ExpectedEventId: newKey(), IdempotencyKey: newKey()}))
 			return err
@@ -1635,7 +1641,7 @@ func TestMR012_CombatActionsAuthorizationMatrix(t *testing.T) {
 		t.Errorf("the matrix has %d methods, want %d", len(calls), len(actionRPCs))
 	}
 
-	masterOnly := map[string]bool{"ApplyPendingDamage": true, "DiscardPendingDamage": true, "AdjustCombatantHitPoints": true, "UndoLastAction": true}
+	masterOnly := map[string]bool{"ApplyPendingDamage": true, "DiscardPendingDamage": true, "AdjustCombatantHitPoints": true, "AskConcentrationSave": true, "UndoLastAction": true}
 	anyMember := map[string]bool{"ListCombatLog": true}
 	for name, call := range calls {
 		if err := call(anonymous, t.Context()); connect.CodeOf(err) != connect.CodeUnauthenticated {

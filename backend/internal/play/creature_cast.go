@@ -234,6 +234,13 @@ func creaturesChangedEvent(ownerUserID string) live.Event {
 	}
 }
 
+// tellCreaturesLeft tells, after the commit, the player whose creatures a lost concentration sent away.
+func (c *combatTx) tellCreaturesLeft(ownerUserID string) {
+	if h := c.news(); h != nil && ownerUserID != "" {
+		h.tell(c.session.CampaignID, creaturesChangedEvent(ownerUserID))
+	}
+}
+
 // publishCreaturesOfCombat tells the owners of the creatures in cs (and the
 // master) that their lists changed: a combat ended and wrote the hit points back.
 func (s *Service) publishCreaturesOfCombat(campaignID string, cs []playdb.Combatant) {
@@ -527,19 +534,14 @@ func (s *Service) EndConcentration(
 		return nil, err
 	}
 
-	var hiddenArea bool
 	res, err := s.write(ctx, combatWrite{m: m, key: key, hash: idem.Hash(req.Msg), kind: eventConditionsSet, encounterID: encID}, func(c *combatTx) (any, error) {
-		return s.endConcentrationTx(ctx, c, m, combID, &hiddenArea)
+		return s.endConcentrationTx(ctx, c, m, combID)
 	})
 	if err != nil {
 		return nil, s.dbError(ctx, "end a concentration", err)
 	}
 	out, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
-		if hiddenArea {
-			s.publishZoneHint(ctx, m.CampaignID, d.enc, true)
-			return
-		}
-		s.publishConcentrationEnded(ctx, m.CampaignID, combID, d)
+		s.publishConcentrationEnded(ctx, m.CampaignID, combID, d, res.released)
 	})
 	if err != nil {
 		return nil, err
@@ -549,9 +551,8 @@ func (s *Service) EndConcentration(
 
 // endConcentrationTx is the EndConcentration transaction: the combatant is found
 // as the caller sees it, a creature does not concentrate, and the concentration
-// it holds ends, with what it held. hiddenArea says a hidden caster's area is all that
-// ended: its hints are the master's.
-func (s *Service) endConcentrationTx(ctx context.Context, c *combatTx, m authz.Membership, combID string, hiddenArea *bool) (any, error) {
+// it holds ends, with what it held.
+func (s *Service) endConcentrationTx(ctx context.Context, c *combatTx, m authz.Membership, combID string) (any, error) {
 	if err := notEnded(c.enc); err != nil {
 		return nil, err
 	}
@@ -573,10 +574,6 @@ func (s *Service) endConcentrationTx(ctx context.Context, c *combatTx, m authz.M
 	if target.ConcentrationSpell == nil {
 		return nil, nil // nothing to end: no event
 	}
-	area, err := s.concentratesOnAreaAlone(ctx, c, target)
-	if err != nil {
-		return nil, err
-	}
 	ev := actionEvent{Round: c.enc.Round, Secret: target.Hidden, Actor: target.ID}
 	if err := s.stopConcentrating(ctx, c, target, &ev); err != nil {
 		return nil, err
@@ -586,28 +583,15 @@ func (s *Service) endConcentrationTx(ctx context.Context, c *combatTx, m authz.M
 	}
 	c.characterID = &target.CharacterID
 	ev.Round = c.enc.Round
-	*hiddenArea = target.Hidden && area && len(ev.Dismissed) == 0
 	return ev, nil
-}
-
-// concentratesOnAreaAlone says the concentration holds an area and no effect on a creature.
-func (s *Service) concentratesOnAreaAlone(ctx context.Context, c *combatTx, caster playdb.Combatant) (bool, error) {
-	zs, err := listZones(ctx, c)
-	if err != nil || !slices.ContainsFunc(zs, func(z *zone) bool { return z.row.OwnerID == caster.ID && z.row.Concentration }) {
-		return false, err
-	}
-	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
-	if err != nil {
-		return false, fmt.Errorf("list the effects: %w", err)
-	}
-	return !slices.ContainsFunc(rows, func(st playdb.CombatantState) bool { return st.Concentration && conv.OrZero(st.SourceID) == caster.ID }), nil
 }
 
 // publishConcentrationEnded tells what an ended concentration changed: the combat,
 // its log (unless the combatant is hidden) and the owner of the creatures that
 // went with it.
-func (s *Service) publishConcentrationEnded(ctx context.Context, campaignID, combID string, d *encounterData) {
-	s.publishEncounterChanged(ctx, campaignID, d.enc)
+func (s *Service) publishConcentrationEnded(ctx context.Context, campaignID, combID string, d *encounterData, released endReaders) {
+	released.see(combID)
+	s.publishReaders(ctx, campaignID, d, released)
 	i := slices.IndexFunc(d.cs, func(c playdb.Combatant) bool { return c.ID == combID })
 	s.publishLogChanged(ctx, campaignID, d.enc.ID, i >= 0 && !d.cs[i].Hidden)
 	if i >= 0 && d.cs[i].UserID != nil {
@@ -619,6 +603,10 @@ func (s *Service) publishConcentrationEnded(ctx context.Context, campaignID, com
 // lasted only while it did (RN-22, MR-037), and notes what an undo puts back in
 // the event: the concentration, the creatures and the Hunter's Mark.
 func (s *Service) stopConcentrating(ctx context.Context, c *combatTx, target playdb.Combatant, ev *actionEvent) error {
+	was, err := readEndState(ctx, c)
+	if err != nil {
+		return err
+	}
 	if err := c.q.SetCombatantConcentration(ctx, playdb.SetCombatantConcentrationParams{ID: target.ID}); err != nil {
 		return fmt.Errorf("end the concentration: %w", err)
 	}
@@ -628,10 +616,22 @@ func (s *Service) stopConcentrating(ctx context.Context, c *combatTx, target pla
 			return err
 		}
 	}
-	var err error
 	if ev.Dismissed, err = s.endSummons(ctx, c, target); err != nil {
 		return err
 	}
-	// The effects the concentration held end with it (RN-22).
-	return s.endConcentrationEffects(ctx, c, target, endConcentration)
+	// The effects and the areas the concentration held end with it (RN-22); the event names the areas, for the undo.
+	before := len(c.endedZones)
+	err = s.endConcentrationEffects(ctx, c, target, endConcentration)
+	ev.EndedZones = slices.Clone(c.endedZones[before:])
+	if err != nil {
+		return err
+	}
+	is, err := readEndState(ctx, c)
+	if err != nil {
+		return err
+	}
+	read, err := s.changedReaders(ctx, c, was, is, target.ID)
+	read.ended = true
+	c.released.add(read)
+	return err
 }

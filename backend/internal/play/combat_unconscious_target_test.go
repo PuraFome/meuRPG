@@ -51,15 +51,15 @@ func TestUnconsciousTargetWeaponHitFromWithin5FtIsCriticalAndTwoFailures(t *test
 	}
 }
 
-func TestUnconsciousTargetSpellAttackFromAfarHasAdvantageOnly(t *testing.T) {
+func TestUnconsciousTargetSpellAttackFromAfarIsAStraightRollWithNoCritical(t *testing.T) {
 	t.Parallel()
 	s := newSniperTable(t)
 	e := s.downedFight(t, "Pensantus")
 
-	s.h.roller.queue(15, 9, 3)
+	s.h.roller.queue(15, 3)
 	hit := s.mustAttack(t, s.ana, e, "Pensantus", fireBolt, "Brisa", inAppRoll)
-	if r := hit.GetRoll(); r.GetMode() != playv1.RollMode_ROLL_MODE_ADVANTAGE || r.GetCriticalOnHit() {
-		t.Fatalf("the spell attack = mode %v, critical on hit %v; want advantage and no critical from afar", r.GetMode(), r.GetCriticalOnHit())
+	if r := hit.GetRoll(); r.GetMode() != playv1.RollMode_ROLL_MODE_NORMAL || r.GetCriticalOnHit() {
+		t.Fatalf("the spell attack = mode %v, critical on hit %v; want a straight roll (Prone cancels Unconscious) and no critical from afar", r.GetMode(), r.GetCriticalOnHit())
 	}
 	id := hit.GetPendingDamage().GetId()
 	s.mustDamage(t, s.ana, e, id, inAppDamage)

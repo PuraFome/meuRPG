@@ -9,7 +9,7 @@ import { printRoute, tableForPrinting } from './print-support';
 import { movingTable, paintRPC, pickRadio, tapSquare } from './move-support';
 import { beginFogCombat, moveTo, sessionRoute, setCarriedLightRPC, tableForFog } from './fog-support';
 import { authStatePath, callRPC, newSignedInContext, openActionTab, pensantus } from './support';
-import { movePensantus, pensantusFirst, trapRPC, treasureRPC } from './trap-support';
+import { movePensantus, pensantusFirst, trapRPC, trapStopOutside, treasureRPC } from './trap-support';
 import { cavePoints, clickSquare, dragSquares, editorRoute, mapToPaint } from './editor-support';
 import { factor, masterCampaign, setTableRulesRPC, wallSquares } from './table-rules-support';
 import { featShotScale, shootFeat } from './feat-options-support';
@@ -1632,6 +1632,19 @@ for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as c
     await scanSunlightScreens(browser, colorScheme);
   });
 }
+
+/** The move outside a combat that a trap stops (#1628). */
+async function scanTrapStopScreen(browser: Browser, who: 'player' | 'master', colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  await trapStopOutside(browser, who, colorScheme, width, (page, what) => expectScreenPasses(page, `${what} (${colorScheme}, ${width}px)`));
+}
+
+test('o movimento do jogador que uma armadilha para fora do combate passa no axe e nas conferências de layout no tema escuro, no celular', { tag: ['@a11y', '@MR-035', '@RN-10'] }, async ({ browser }) => {
+  await scanTrapStopScreen(browser, 'player', 'dark', 390);
+});
+
+test('o movimento do mestre que uma armadilha para fora do combate passa no axe e nas conferências de layout no tema claro, no desktop', { tag: ['@a11y', '@MR-035', '@RN-10'] }, async ({ browser }) => {
+  await scanTrapStopScreen(browser, 'master', 'light', 1280);
+});
 
 /** "Sair sem salvar?" over the map editor (#1641, a computer only: a phone has no editor), and "Mudar a grade?" on the
  * grid page of a painted map (#1639), at 390 and 1280. */

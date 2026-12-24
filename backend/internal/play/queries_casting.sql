@@ -11,6 +11,18 @@ INSERT INTO spell_casts (
 )
 RETURNING *;
 
+-- name: InsertCombatSpellCast :one
+-- A concentration that outlives its combat (casting_outlast.go): the row of a cast made there, already in effect, with
+-- the id of the cast (the group of what it holds) and the players who read it.
+INSERT INTO spell_casts (
+    id, campaign_id, game_session_id, caster_id, spell_key, slot_level, slot_pact, status, concentrating,
+    lasts, duration_seconds, rest_ends, secret, read_by, targets, started_at, cast_at
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7, 'active', true,
+    true, $8, $9, $10, $11, $12, $13, $13
+)
+RETURNING *;
+
 -- name: GetSpellCast :one
 SELECT * FROM spell_casts
 WHERE id = $1 AND campaign_id = $2;
@@ -97,8 +109,8 @@ WHERE campaign_id = $1 AND status = 'active' AND targets @> sqlc.arg(target)::JS
 ORDER BY started_at, id;
 
 -- name: SetSpellCastDuration :exec
--- The game time a cast has left, when a combat gives back the rounds an effect had left
--- (6 seconds each).
+-- The game time a cast has left: when game time moves outside a combat, and when a combat gives
+-- back the rounds an effect had left (6 seconds each).
 UPDATE spell_casts SET duration_seconds = $2 WHERE id = $1;
 
 -- name: ListCastRuleEvents :many

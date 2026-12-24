@@ -206,9 +206,14 @@ type content struct {
 	spellTargets map[string]SpellTarget
 	// spellZones are the areas the table's spells keep on the map while they last.
 	spellZones map[string]SpellZoneRule
+	// spellWeapons are the table's cantrips that are weapon attacks.
+	spellWeapons map[string]*weaponCantrip
 	// tableSpellEffects are the lasting effects of the table's spells; the SRD's are in combatEffects, which
 	// is shared with the SRD content and never written by a table layer.
 	tableSpellEffects map[string]*EffectDef
+	// riderEffects are the effects the table's hit_riders leave, by HitEffectKey (hitrider_effect.go). They are
+	// found whether their entry is archived or off: a running effect keeps its name and clock.
+	riderEffects map[string]*EffectDef
 	// srdTargets are the hand-written targets of some SRD spells
 	// (effects/spell_targets.json), by spell key.
 	srdTargets map[string]SpellTarget
@@ -1062,6 +1067,7 @@ func (c *content) spellCatalog(reuse map[string]*SpellDetails) []SpellEntry {
 			School: s.School, SchoolNamePT: c.namePT(s.School),
 			Classes: c.spellClasses(s), Ritual: s.Ritual, Concentration: s.Concentration,
 			CastingTime: parseCastingTime(s.CastingTime), Archived: c.archived[k], Off: c.off[k],
+			WeaponAttack: c.spellWeapons[k] != nil,
 		}
 		if _, hidden := c.featureSummons[k]; !hidden {
 			out = append(out, e)

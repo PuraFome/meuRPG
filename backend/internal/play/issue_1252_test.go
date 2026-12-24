@@ -7,6 +7,7 @@ import (
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -271,11 +272,11 @@ func TestIssue1252_GrappledSetByHandAt30ftIsApplied(t *testing.T) {
 	x := reachFight(t, p)
 	if _, err := x.master.combat.SetCombatantConditions(t.Context(), connect.NewRequest(&playv1.SetCombatantConditionsRequest{
 		CampaignId: x.campaignID, EncounterId: x.e.GetId(), CombatantId: x.id(t, "Toren"), IdempotencyKey: newKey(),
-		Conditions: &playv1.ConditionList{Keys: []string{condGrappled}},
+		Conditions: &playv1.ConditionList{Keys: []string{contestrule.CondGrappled}},
 	})); err != nil {
 		t.Fatalf("SetCombatantConditions() error = %v", err)
 	}
-	if !x.hasCondition(t, "Toren", condGrappled) {
+	if !x.hasCondition(t, "Toren", contestrule.CondGrappled) {
 		t.Error("the master's Grappled was not applied")
 	}
 }

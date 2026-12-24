@@ -166,7 +166,7 @@ var leftByAMeleeHitThatOffersStunningStrike = slices.Concat(
 	deltaOf("+", "caio master", "combat.hitRiders[0].", `attackerId=# | id=# | kiLeft=5 | kind=HIT_RIDER_KIND_STUNNING_STRIKE | targetId=#`),
 	deltaOf("+", "db", "hit_riders[#].", `
 		action_key=<nil> | attacker_id=# | choice=<nil> | encounter_id=# | kind=stunning_strike | pending_id=<nil> | round=1
-		target_id=# | used=false`),
+		target_id=# | turn_key=<nil> | used=false`),
 )
 
 // A monk's melee hit offers Stunning Strike. The master undoes the attack; the offer stays, and

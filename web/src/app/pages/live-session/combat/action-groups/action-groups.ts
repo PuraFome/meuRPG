@@ -17,7 +17,6 @@ import {
   type ActionOption,
   type Attack,
   type AttackOption,
-  AttackKind,
   type SpellDetails,
   type SpellOption,
   type TurnOptions,
@@ -29,18 +28,20 @@ import {
   throwNote,
   attackName,
   attackMarksOf,
-  attackTagsOf,
   beamsLeftLine,
   bonusAttackLine,
   groupOf,
   groupState,
   isBonusAttack,
   isCantrip,
+  isExtraWeapon,
   magicBonusOf,
   reasonText,
   spellLine,
   spellTags,
 } from '../../../../core/combat/combat-options';
+import { joinDots } from '../../../../core/format/text';
+import { attackTagsOf, cantripLineOf } from '../../../../core/combat/cantrip-line';
 import { MasterRows } from '../../../../core/combat/master-warns';
 import { tradeLinesOf } from '../../../../core/combat/power-attack-trade';
 import {
@@ -435,9 +436,7 @@ export class ActionGroups {
   /** The weapon attacks the extra action may make (one weapon attack, SRD 5.1, Velocidade): no cantrip and no save. */
   protected readonly extraWeapons = computed(() =>
     this.extraAction()?.allowedActions.includes('attack')
-      ? this.options().attacks.filter(
-          (a) => a.attack?.kind === AttackKind.WEAPON && a.attack.saveDc === 0,
-        )
+      ? this.options().attacks.filter((a) => isExtraWeapon(a.attack))
       : [],
   );
   /** The standard actions the extra action may be, but the attack: "Disparada", "Desengajar", "Esconder", "Usar um objeto". */
@@ -447,13 +446,14 @@ export class ActionGroups {
       .map((k) => ({ key: `standard:${k}`, name: EXTRA_NAMES[k] })),
   );
 
-  /** The line of why under an attack: its bonus action rule, or the beams of a cast still to fire. */
+  /** The line of why under an attack: what a weapon cantrip adds, its bonus action rule, or the beams of a cast still to fire. */
   protected attackNote(o: AttackOption): string {
-    return (
+    const adds = o.attack ? cantripLineOf(o.attack).note : '';
+    const why =
       bonusAttackLine(o) ||
       beamsLeftLine(o) ||
-      (o.attack ? throwNote(o.attack) || AMMUNITION.note(o.attack, this.options().attacks) : '')
-    );
+      (o.attack ? throwNote(o.attack) || AMMUNITION.note(o.attack, this.options().attacks) : '');
+    return joinDots([adds, why].filter(Boolean));
   }
 
   /** The line of each power attack trade the server lists on a weapon ("Golpe Pesado: −5 no ataque, +10 no dano"). */

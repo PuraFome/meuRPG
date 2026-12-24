@@ -154,7 +154,7 @@ message TableWeapon {
 // TableEffect is one effect of a feature, from the closed menu: what the engine
 // computes with, never code. `type` is "modifier", "proficiency", "resource",
 // "sense", "roll_mode", "grant_action", "extra_attack", "ranged_attack", "choice", "ability_increase",
-// "superiority_die", "extra_damage", "power_attack", "ambush", "resistance", "state", "weapon_rule", "pseudo_weapon",
+// "superiority_die", "extra_damage", "hit_rider", "power_attack", "ambush", "resistance", "state", "weapon_rule", "pseudo_weapon",
 // "breathes_water", "granted_spell", "on_event" or "note"; "ability_increase" is a feat's alone.
 // "breathes_water" has no field of its own (`when` and `text_pt` only): the character breathes underwater. Only the fields of the type are
 // read, and a field the type does not use is refused. A feature with no effects is text only and always valid. Formulas ("value",
@@ -263,7 +263,7 @@ message TableEffect {
   // mark as magical counts as nonmagical.
   //
   // `while` is the state gate, shared by the effects that hold only while a state is on:
-  // resistance, roll_mode, extra_damage, weapon_rule and pseudo_weapon. On resistance it
+  // resistance, roll_mode, extra_damage, weapon_rule, pseudo_weapon and hit_rider. On resistance it
   // is empty, "rage" or the `state_name` of a state of the same entry; on the others it is
   // optional and names a state of the same entry (never "rage"): the effect applies only
   // while that state is on. A name no state effect of the entry defines is refused.
@@ -525,6 +525,42 @@ message TableEffect {
   string from_feature = 97;
   // Field 90 is not used.
   reserved 90;
+  // weapon_rule, extra_damage and hit_rider: the effect goes with ONE attack line. The value is the
+  // `attack_name` of a pseudo_weapon or natural_attack of the same entry (ignoring case and
+  // accents), the key of a weapon of the SRD ("equipment:...") or of the table ("weapon:...@mesa"), or the key of
+  // the unarmed strike ("attack:unarmed-strike"). On weapon_rule and extra_damage it holds
+  // together with `weapon`: both must choose the line (a hit_rider takes no `weapon`). Refused: a name that names nothing the entry has, a name two lines of the
+  // entry share, a line of another entry, and `line` on any other effect type. An option of the
+  // set "table_feature" is of the same entry as the class that offers it, and shares its line names.
+  string line = 99;
+  // pseudo_weapon, ranged only: the long range, longer than `range_ft`, a multiple of 5, at
+  // most 600. A target between the two ranges is attacked with disadvantage and one beyond it
+  // is out of reach, as for a weapon. Refused on a melee pseudo_weapon and on any other effect
+  // type (a natural_attack is melee).
+  int32 long_range_ft = 100;
+  // hit_rider: what a hit offers the attacker, one thing each: a push or a pull (`forced_move` with
+  // `forced_move_ft`) or a lasting effect (`hit_effect`), never both and never neither; a feature with the two has
+  // two hit_riders, each with its own offer. `line` says which hit: one attack line (as
+  // above), or the key of a spell with an attack roll and no saving throw; empty is every hit with a weapon or an
+  // unarmed strike of the character. `frequency` is the same two words as an extra_damage's.
+  string forced_move = 102; // "push" moves the target away from the attacker, "pull" toward it.
+  // hit_rider: how far, 5 to 60 ft, in steps of 5.
+  int32 forced_move_ft = 103;
+  // hit_rider, optional: the ability of the target's saving throw ("str", "dex", "con", "int",
+  // "wis" or "cha"). With it `ability` is required: the DC is 8 + proficiency bonus + that
+  // ability's modifier, and the move or the effect is for the targets that fail. Without it
+  // `ability` is refused.
+  string save_ability = 104;
+  // hit_rider: the lasting effect the hit leaves on its target, in the shapes of a table spell's effect: `conditions`
+  // and `modifiers` (at least one of the two), `player_label_pt` and `visibility`. `applies` is refused (the saving
+  // throw decides who gets it), and so are `aura`, a WEAPON_HIT_DAMAGE modifier and a `value_ability` of a ROLL_BONUS
+  // (only an aura works it out). `except_source` of an ATTACK_DISADVANTAGE is accepted, and SPEED_ADD may slow: -5 to
+  // -60 ft in steps of 5. A refusal is at the field under `hit_effect`.
+  TableSpellEffect hit_effect = 101;
+  // hit_rider with `hit_effect`: the effect ends at the holder's NEXT turn, "start_of_holder_turn" or
+  // "end_of_holder_turn"; the holder is the attacker. A `hit_effect` takes exactly one of `lasts` and
+  // `duration_rounds` (a plain whole number of rounds, 1 to 100). Refused with a move and on any other effect type.
+  string lasts = 105;
 }
 
 // TableChoiceFilter says which entries a `choice` effect offers, by what they are rather
@@ -1317,6 +1353,49 @@ message TableSpell {
   // no save and no attack, so its effect applies to ALL. Every refusal is at the effect or at a field
   // inside it ("table_spell.effect.modifiers[1].value"; see TableSpellEffect).
   TableSpellEffect effect = 20;
+  // A cantrip that is a melee weapon attack: the caster strikes with a melee weapon (or a melee
+  // pseudo_weapon of the sheet) and the spell adds to that attack. Unset: the spell is not one. Each
+  // weapon the cantrip can be made with is a line of the sheet (rules.v1.Attack.cast_spell_key).
+  // Needs a level of 0, a casting time of one action, a target of one creature and a range of touch or
+  // a distance in feet, with no attack, save, damage, heal, effect, zone or summon beside it (refused at
+  // ".weapon_attack"; the level, casting time, target and range at their own fields). It needs at
+  // least one of `hit`, `second` and `on_move` (".weapon_attack").
+  TableSpellWeaponAttack weapon_attack = 21;
+}
+
+// TableSpellTierDamage is damage of a weapon attack cantrip that grows by the cantrip tiers (character
+// levels 1, 5, 11 and 17). `dice` may be empty (nothing at level 1), and then `per_tier` is required:
+// an empty `dice` with a `per_tier` of 1d8 gives 0, 1d8, 2d8 and 3d8 at the four tiers. With
+// `adds_modifier` both may be empty.
+message TableSpellTierDamage {
+  // A damage type key ("damage-type:fire"). Refused at ".damage_type_key" when it is not one.
+  string damage_type_key = 1;
+  // Plain dice at level 1, such as "1d8"; empty for none. Refused at ".dice".
+  string dice = 2;
+  // The dice added at each tier above the first, plain and of the die of `dice`. Refused at ".per_tier".
+  string per_tier = 3;
+  // Adds the spellcasting modifier. Only the second creature's damage takes it (refused at
+  // ".adds_modifier" elsewhere); with it, a modifier above 0 is damage at level 1 even with no dice. With no dice and a
+  // modifier of 0 or less there is none.
+  bool adds_modifier = 4;
+}
+
+// TableSpellSecondCreature is the damage a weapon attack cantrip deals to another creature near the
+// target of a hit.
+message TableSpellSecondCreature {
+  TableSpellTierDamage damage = 1;
+  // How far from the target the other creature may be: 5 to 30 feet, in steps of 5 (".within_ft").
+  int32 within_ft = 2;
+}
+
+// TableSpellWeaponAttack is what a cantrip made with a weapon attack adds to it.
+message TableSpellWeaponAttack {
+  // Extra damage on the weapon's hit.
+  TableSpellTierDamage hit = 1;
+  // Damage to a second creature.
+  TableSpellSecondCreature second = 2;
+  // Damage the target of the hit takes if it moves afterwards.
+  TableSpellTierDamage on_move = 3;
 }
 
 // TableSummonTurnMode says how the creatures of a casting take their turns in a combat.
@@ -1475,7 +1554,8 @@ enum TableEffectModifierKind {
   TABLE_EFFECT_MODIFIER_KIND_ROLL_DIE = 1;
   // Adds a flat `value` to the armor class, 1 to 20.
   TABLE_EFFECT_MODIFIER_KIND_AC_BONUS = 2;
-  // Adds `value` feet to the speed, 1 to 120.
+  // Adds `value` feet to the speed, 1 to 120. In a hit_rider's `hit_effect` it may also take speed away: -5 to -60, in
+  // steps of 5.
   TABLE_EFFECT_MODIFIER_KIND_SPEED_ADD = 3;
   // Multiplies the speed by `value` percent, 0 to 400.
   TABLE_EFFECT_MODIFIER_KIND_SPEED_MULTIPLIER = 4;
@@ -1560,7 +1640,8 @@ message TableEffectModifier {
   // 1 adds the die, -1 subtracts it (ROLL_DIE).
   int32 sign = 3;
   // The number of AC_BONUS, SPEED_ADD, SPEED_MULTIPLIER, CHECK_BONUS, ROLL_BONUS and TEMP_HP;
-  // each kind has its own range (see the kinds).
+  // each kind has its own range (see the kinds). A negative SPEED_ADD (-5 to -60, in steps of 5) is a slow, and only
+  // the `hit_effect` of a hit_rider takes it.
   int32 value = 4;
   // The rolls ROLL_DIE and ROLL_BONUS reach: at least one, each once.
   repeated TableEffectRollKind applies_to = 5;
@@ -1601,6 +1682,9 @@ message TableEffectModifier {
   string value_ability = 19 [(meurpg.options.v1.max_len) = 16];
   // ROLL_BONUS with `value_ability` only: the least the bonus is, 1 to 5 (Aura of Protection: at least +1).
   int32 value_min = 20;
+  // ATTACK_DISADVANTAGE only: the disadvantage spares the creature that put the effect on (it holds against every
+  // other target). Only the `hit_effect` of a hit_rider takes it: on a table spell's effect it is refused.
+  bool except_source = 21;
 }
 
 // TableZoneTrigger is when a table spell's area catches a creature.
@@ -2292,7 +2376,7 @@ message EffectMenuField {
   // the ones it has), "state_ref" (the name of a state effect the entry defines, or one
   // of `list` when it has one: "rage" for a resistance), "yes_no" (a switch: true or false),
   // "choice_filter" (the `filter` of a choice: the kinds of `list` it names) or "feature_ref"
-  // (the key of a feature that has options).
+  // (the key of a feature that has options) or "effect" (the `hit_effect` of a hit_rider).
   string kind = 3;
   // The EffectMenuList the value comes from, when it is a closed list; empty for a
   // free value. For a `choice` effect's `from` the list depends on the kind chosen:

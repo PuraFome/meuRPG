@@ -200,6 +200,9 @@ const (
 	// CombatServiceResolveConcentrationSaveProcedure is the fully-qualified name of the CombatService's
 	// ResolveConcentrationSave RPC.
 	CombatServiceResolveConcentrationSaveProcedure = "/meurpg.play.v1.CombatService/ResolveConcentrationSave"
+	// CombatServiceAskConcentrationSaveProcedure is the fully-qualified name of the CombatService's
+	// AskConcentrationSave RPC.
+	CombatServiceAskConcentrationSaveProcedure = "/meurpg.play.v1.CombatService/AskConcentrationSave"
 	// CombatServiceListCombatLogProcedure is the fully-qualified name of the CombatService's
 	// ListCombatLog RPC.
 	CombatServiceListCombatLogProcedure = "/meurpg.play.v1.CombatService/ListCombatLog"
@@ -1765,6 +1768,22 @@ type CombatServiceClient interface {
 	//
 	// Errors: as AnswerReaction.
 	ResolveConcentrationSave(context.Context, *connect.Request[v1.ResolveConcentrationSaveRequest]) (*connect.Response[v1.ResolveConcentrationSaveResponse], error)
+	// AskConcentrationSave asks the Constitution saving throw of a combatant that concentrates on a
+	// spell, for damage the master took from it by hand (AdjustCombatantHitPoints,
+	// PlayService.AdjustCharacterVitals), which asks none by itself. The master only. For a player's
+	// character it opens the window a damage opens, which its owner answers
+	// (ResolveConcentrationSave). For an NPC or a creature the app rolls it at once and answers the
+	// die, except for an NPC with a use of Legendary Resistance left, whose window stays open for the
+	// master, who chooses it there. A save that waits holds the combat, except that of a hidden NPC, which holds
+	// nothing; answered once the NPC is no longer hidden, it is told and logged as any save's. The log has a line for the ask, the master's alone while the save
+	// waits, with `undoable` set while it is the last action: UndoLastAction closes a window nobody answered, and gives back
+	// the concentration that a save rolled by the call ended.
+	//
+	// Errors: `invalid_argument` (damage not 1 to 9,999), `not_found`, `permission_denied` (not the
+	// master), `failed_precondition` when the combatant does not concentrate, and EncounterBlocked
+	// NOT_ACTIVE (the combat has not begun), ENCOUNTER_ENDED or CONCENTRATION_SAVE_PENDING (a save of this combatant
+	// already waits).
+	AskConcentrationSave(context.Context, *connect.Request[v1.AskConcentrationSaveRequest]) (*connect.Response[v1.AskConcentrationSaveResponse], error)
 	// ListCombatLog returns the combat log ("Registro do combate"), latest
 	// first, grouped by round. Every entry is structured: the app writes the
 	// sentence. A player only gets the entries about what they see: nothing
@@ -1904,7 +1923,10 @@ type CombatServiceClient interface {
 	//   - `invalid_argument`: the reason is not 1 to 120 characters on one line.
 	//   - `failed_precondition` (EncounterBlocked): DAMAGE_NOT_ROLLED, DAMAGE_PART_NOT_REMOVABLE
 	//     (the weapon, an automatic line, a smite, a part of a spell's
-	//     damage), DAMAGE_RESOLVED, NOTHING_TO_UNDO and UNDO_TARGET_CHANGED (a group part).
+	//     damage, and any part of a damage whose roll also hurt a second creature:
+	//     PendingDamage.second_dice; the master undoes the roll and it is rolled again
+	//     without the extra), DAMAGE_RESOLVED, NOTHING_TO_UNDO and UNDO_TARGET_CHANGED (a
+	//     group part).
 	RemoveDamagePart(context.Context, *connect.Request[v1.RemoveDamagePartRequest]) (*connect.Response[v1.RemoveDamagePartResponse], error)
 	// AnswerRageEnd answers the question EndTurn asks a raging barbarian whose turn
 	// ends without an attack on a hostile creature and without damage taken (SRD 5.1,
@@ -1924,17 +1946,21 @@ type CombatServiceClient interface {
 	//   - `failed_precondition` (EncounterBlocked): NOT_YOUR_TURN, BONUS_ACTION_USED,
 	//     NOT_RAGING.
 	EndRage(context.Context, *connect.Request[v1.EndRageRequest]) (*connect.Response[v1.EndRageResponse], error)
-	// UseHitRider answers a monk's offer after a hit (Encounter.hit_riders): the Open Hand
-	// technique on a Flurry of Blows hit (knock prone, push, or no reactions) or Stunning
-	// Strike (1 ki point) on a melee hit. The server rolls the target's saving throw against
-	// the ki save DC (for an NPC and a player's character alike, as a spell's save), applies
-	// what a failure does and writes the line. The monk's player or the master.
+	// UseHitRider answers an offer after a hit (Encounter.hit_riders). A CREATURE offer (a creature's
+	// rider) is the master's; a FEATURE offer (a push, a pull or a lasting effect) is the attacker's
+	// player's and the master's: PUSH or PULL with an optional `distance_ft`, APPLY for a lasting effect,
+	// or DECLINE. A monk's offer: the Open Hand technique on a Flurry of Blows hit (knock prone, push, or
+	// no reactions) or Stunning Strike (1 ki point) on a melee hit. The server rolls the target's saving
+	// throw against the ki save DC (for an NPC and a player's character alike, as a spell's save),
+	// applies what a failure does and writes the line. The monk's player or the master.
 	//
 	// Errors:
-	//   - `not_found`, `permission_denied`: as TakeAction.
-	//   - `failed_precondition`: the offer was already answered, or its round is over; or,
-	//     for Stunning Strike, there is no ki point left.
-	//   - `invalid_argument`: the choice is not one the offer has.
+	//   - `failed_precondition` with HIT_RIDER_OVER, for every kind: there is no offer of that id, or it is not the
+	//     caller's to answer (the same refusal for both); for a FEATURE offer, also when it no longer counts.
+	//   - `failed_precondition`: a monk's or a creature's offer was already answered, or its round is
+	//     over; or, for Stunning Strike, there is no ki point left.
+	//   - `not_found`: the attacker or the target of the offer is no longer in the combat (the master).
+	//   - `invalid_argument`: the choice or the distance is not one the offer has.
 	UseHitRider(context.Context, *connect.Request[v1.UseHitRiderRequest]) (*connect.Response[v1.UseHitRiderResponse], error)
 	// UseCreatureAction has the master use one action of an NPC's stat block that is no attack roll,
 	// from the NPC's turn (SRD 5.1, Monsters): a breath weapon or any other action that asks a saving
@@ -2336,6 +2362,12 @@ func NewCombatServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(combatServiceMethods.ByName("ResolveConcentrationSave")),
 			connect.WithClientOptions(opts...),
 		),
+		askConcentrationSave: connect.NewClient[v1.AskConcentrationSaveRequest, v1.AskConcentrationSaveResponse](
+			httpClient,
+			baseURL+CombatServiceAskConcentrationSaveProcedure,
+			connect.WithSchema(combatServiceMethods.ByName("AskConcentrationSave")),
+			connect.WithClientOptions(opts...),
+		),
 		listCombatLog: connect.NewClient[v1.ListCombatLogRequest, v1.ListCombatLogResponse](
 			httpClient,
 			baseURL+CombatServiceListCombatLogProcedure,
@@ -2463,6 +2495,7 @@ type combatServiceClient struct {
 	answerReaction           *connect.Client[v1.AnswerReactionRequest, v1.AnswerReactionResponse]
 	markReactionRolling      *connect.Client[v1.MarkReactionRollingRequest, v1.MarkReactionRollingResponse]
 	resolveConcentrationSave *connect.Client[v1.ResolveConcentrationSaveRequest, v1.ResolveConcentrationSaveResponse]
+	askConcentrationSave     *connect.Client[v1.AskConcentrationSaveRequest, v1.AskConcentrationSaveResponse]
 	listCombatLog            *connect.Client[v1.ListCombatLogRequest, v1.ListCombatLogResponse]
 	getCombatHighlights      *connect.Client[v1.GetCombatHighlightsRequest, v1.GetCombatHighlightsResponse]
 	requestRollMode          *connect.Client[v1.RequestRollModeRequest, v1.RequestRollModeResponse]
@@ -2744,6 +2777,11 @@ func (c *combatServiceClient) MarkReactionRolling(ctx context.Context, req *conn
 // ResolveConcentrationSave calls meurpg.play.v1.CombatService.ResolveConcentrationSave.
 func (c *combatServiceClient) ResolveConcentrationSave(ctx context.Context, req *connect.Request[v1.ResolveConcentrationSaveRequest]) (*connect.Response[v1.ResolveConcentrationSaveResponse], error) {
 	return c.resolveConcentrationSave.CallUnary(ctx, req)
+}
+
+// AskConcentrationSave calls meurpg.play.v1.CombatService.AskConcentrationSave.
+func (c *combatServiceClient) AskConcentrationSave(ctx context.Context, req *connect.Request[v1.AskConcentrationSaveRequest]) (*connect.Response[v1.AskConcentrationSaveResponse], error) {
+	return c.askConcentrationSave.CallUnary(ctx, req)
 }
 
 // ListCombatLog calls meurpg.play.v1.CombatService.ListCombatLog.
@@ -4332,6 +4370,22 @@ type CombatServiceHandler interface {
 	//
 	// Errors: as AnswerReaction.
 	ResolveConcentrationSave(context.Context, *connect.Request[v1.ResolveConcentrationSaveRequest]) (*connect.Response[v1.ResolveConcentrationSaveResponse], error)
+	// AskConcentrationSave asks the Constitution saving throw of a combatant that concentrates on a
+	// spell, for damage the master took from it by hand (AdjustCombatantHitPoints,
+	// PlayService.AdjustCharacterVitals), which asks none by itself. The master only. For a player's
+	// character it opens the window a damage opens, which its owner answers
+	// (ResolveConcentrationSave). For an NPC or a creature the app rolls it at once and answers the
+	// die, except for an NPC with a use of Legendary Resistance left, whose window stays open for the
+	// master, who chooses it there. A save that waits holds the combat, except that of a hidden NPC, which holds
+	// nothing; answered once the NPC is no longer hidden, it is told and logged as any save's. The log has a line for the ask, the master's alone while the save
+	// waits, with `undoable` set while it is the last action: UndoLastAction closes a window nobody answered, and gives back
+	// the concentration that a save rolled by the call ended.
+	//
+	// Errors: `invalid_argument` (damage not 1 to 9,999), `not_found`, `permission_denied` (not the
+	// master), `failed_precondition` when the combatant does not concentrate, and EncounterBlocked
+	// NOT_ACTIVE (the combat has not begun), ENCOUNTER_ENDED or CONCENTRATION_SAVE_PENDING (a save of this combatant
+	// already waits).
+	AskConcentrationSave(context.Context, *connect.Request[v1.AskConcentrationSaveRequest]) (*connect.Response[v1.AskConcentrationSaveResponse], error)
 	// ListCombatLog returns the combat log ("Registro do combate"), latest
 	// first, grouped by round. Every entry is structured: the app writes the
 	// sentence. A player only gets the entries about what they see: nothing
@@ -4471,7 +4525,10 @@ type CombatServiceHandler interface {
 	//   - `invalid_argument`: the reason is not 1 to 120 characters on one line.
 	//   - `failed_precondition` (EncounterBlocked): DAMAGE_NOT_ROLLED, DAMAGE_PART_NOT_REMOVABLE
 	//     (the weapon, an automatic line, a smite, a part of a spell's
-	//     damage), DAMAGE_RESOLVED, NOTHING_TO_UNDO and UNDO_TARGET_CHANGED (a group part).
+	//     damage, and any part of a damage whose roll also hurt a second creature:
+	//     PendingDamage.second_dice; the master undoes the roll and it is rolled again
+	//     without the extra), DAMAGE_RESOLVED, NOTHING_TO_UNDO and UNDO_TARGET_CHANGED (a
+	//     group part).
 	RemoveDamagePart(context.Context, *connect.Request[v1.RemoveDamagePartRequest]) (*connect.Response[v1.RemoveDamagePartResponse], error)
 	// AnswerRageEnd answers the question EndTurn asks a raging barbarian whose turn
 	// ends without an attack on a hostile creature and without damage taken (SRD 5.1,
@@ -4491,17 +4548,21 @@ type CombatServiceHandler interface {
 	//   - `failed_precondition` (EncounterBlocked): NOT_YOUR_TURN, BONUS_ACTION_USED,
 	//     NOT_RAGING.
 	EndRage(context.Context, *connect.Request[v1.EndRageRequest]) (*connect.Response[v1.EndRageResponse], error)
-	// UseHitRider answers a monk's offer after a hit (Encounter.hit_riders): the Open Hand
-	// technique on a Flurry of Blows hit (knock prone, push, or no reactions) or Stunning
-	// Strike (1 ki point) on a melee hit. The server rolls the target's saving throw against
-	// the ki save DC (for an NPC and a player's character alike, as a spell's save), applies
-	// what a failure does and writes the line. The monk's player or the master.
+	// UseHitRider answers an offer after a hit (Encounter.hit_riders). A CREATURE offer (a creature's
+	// rider) is the master's; a FEATURE offer (a push, a pull or a lasting effect) is the attacker's
+	// player's and the master's: PUSH or PULL with an optional `distance_ft`, APPLY for a lasting effect,
+	// or DECLINE. A monk's offer: the Open Hand technique on a Flurry of Blows hit (knock prone, push, or
+	// no reactions) or Stunning Strike (1 ki point) on a melee hit. The server rolls the target's saving
+	// throw against the ki save DC (for an NPC and a player's character alike, as a spell's save),
+	// applies what a failure does and writes the line. The monk's player or the master.
 	//
 	// Errors:
-	//   - `not_found`, `permission_denied`: as TakeAction.
-	//   - `failed_precondition`: the offer was already answered, or its round is over; or,
-	//     for Stunning Strike, there is no ki point left.
-	//   - `invalid_argument`: the choice is not one the offer has.
+	//   - `failed_precondition` with HIT_RIDER_OVER, for every kind: there is no offer of that id, or it is not the
+	//     caller's to answer (the same refusal for both); for a FEATURE offer, also when it no longer counts.
+	//   - `failed_precondition`: a monk's or a creature's offer was already answered, or its round is
+	//     over; or, for Stunning Strike, there is no ki point left.
+	//   - `not_found`: the attacker or the target of the offer is no longer in the combat (the master).
+	//   - `invalid_argument`: the choice or the distance is not one the offer has.
 	UseHitRider(context.Context, *connect.Request[v1.UseHitRiderRequest]) (*connect.Response[v1.UseHitRiderResponse], error)
 	// UseCreatureAction has the master use one action of an NPC's stat block that is no attack roll,
 	// from the NPC's turn (SRD 5.1, Monsters): a breath weapon or any other action that asks a saving
@@ -4899,6 +4960,12 @@ func NewCombatServiceHandler(svc CombatServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(combatServiceMethods.ByName("ResolveConcentrationSave")),
 		connect.WithHandlerOptions(opts...),
 	)
+	combatServiceAskConcentrationSaveHandler := connect.NewUnaryHandler(
+		CombatServiceAskConcentrationSaveProcedure,
+		svc.AskConcentrationSave,
+		connect.WithSchema(combatServiceMethods.ByName("AskConcentrationSave")),
+		connect.WithHandlerOptions(opts...),
+	)
 	combatServiceListCombatLogHandler := connect.NewUnaryHandler(
 		CombatServiceListCombatLogProcedure,
 		svc.ListCombatLog,
@@ -5077,6 +5144,8 @@ func NewCombatServiceHandler(svc CombatServiceHandler, opts ...connect.HandlerOp
 			combatServiceMarkReactionRollingHandler.ServeHTTP(w, r)
 		case CombatServiceResolveConcentrationSaveProcedure:
 			combatServiceResolveConcentrationSaveHandler.ServeHTTP(w, r)
+		case CombatServiceAskConcentrationSaveProcedure:
+			combatServiceAskConcentrationSaveHandler.ServeHTTP(w, r)
 		case CombatServiceListCombatLogProcedure:
 			combatServiceListCombatLogHandler.ServeHTTP(w, r)
 		case CombatServiceGetCombatHighlightsProcedure:
@@ -5322,6 +5391,10 @@ func (UnimplementedCombatServiceHandler) MarkReactionRolling(context.Context, *c
 
 func (UnimplementedCombatServiceHandler) ResolveConcentrationSave(context.Context, *connect.Request[v1.ResolveConcentrationSaveRequest]) (*connect.Response[v1.ResolveConcentrationSaveResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("meurpg.play.v1.CombatService.ResolveConcentrationSave is not implemented"))
+}
+
+func (UnimplementedCombatServiceHandler) AskConcentrationSave(context.Context, *connect.Request[v1.AskConcentrationSaveRequest]) (*connect.Response[v1.AskConcentrationSaveResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("meurpg.play.v1.CombatService.AskConcentrationSave is not implemented"))
 }
 
 func (UnimplementedCombatServiceHandler) ListCombatLog(context.Context, *connect.Request[v1.ListCombatLogRequest]) (*connect.Response[v1.ListCombatLogResponse], error) {

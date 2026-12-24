@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
+import { createEntryRPC } from './content-support';
 import { canvasPng, createMapRPC, placeTokenRPC, revealMapRPC, setCurrentMapRPC, tableForMaps, uploadImageRPC, type MapsTable } from './maps-support';
 import { startSessionRPC } from './live-session-support';
 import { waitForEncounterRevision } from './revision-support';
@@ -256,6 +257,45 @@ export const toren: CharacterBuild = {
   scores: { for: 16, des: 12, con: 15, int: 10, sab: 13, car: 8 },
 };
 export const torenSheet = { weaponKeys: ['equipment:longsword'], armorKey: 'equipment:chain-mail' };
+
+/** A race of the table whose traits each offer something on a hit (`hit_rider`, #869), and `build` with that race. */
+function withHitRiderTraits(build: CharacterBuild, traits: { namePt: string; rider: object }[]) {
+  return async (campaignId: string, master: Page): Promise<CharacterBuild> => {
+    const raceKey = await createEntryRPC(master, campaignId, 'tableRace', {
+      namePt: 'Raça de Teste da Mesa',
+      size: 'Medium',
+      speedFt: 30,
+      languages: ['language:common'],
+      traits: traits.map(({ namePt, rider }) => ({ namePt, descPt: ['Texto de teste.'], effects: [{ type: 'hit_rider', frequency: 'each_hit', ...rider }] })),
+    });
+    return { ...build, raceKey, race: 'Raça de Teste da Mesa', subraceKey: undefined, subrace: undefined };
+  };
+}
+
+/**
+ * A `before` of `tableForCombat`: makes a table race with one trait for each name, each of which offers a push of 3 m
+ * (10 ft) on each hit, or a pull after the first (`hit_rider`, #869), and answers `build` with that race.
+ */
+export function withPushTrait(build: CharacterBuild, ...names: string[]) {
+  return withHitRiderTraits(
+    build,
+    names.map((namePt, i) => ({ namePt, rider: { forcedMove: i === 0 ? 'push' : 'pull', forcedMoveFt: 10 } })),
+  );
+}
+
+/** As `withPushTrait` with one push that the target resists with a Strength saving throw (the card says "Tentar"). */
+export function withSavePushTrait(build: CharacterBuild, namePt: string) {
+  return withHitRiderTraits(build, [{ namePt, rider: { forcedMove: 'push', forcedMoveFt: 10, saveAbility: 'str', ability: 'str' } }]);
+}
+
+/** As `withPushTrait`, with a trait that leaves a lasting effect on the target (APPLY) after the pushes of `pushes`. */
+export function withEffectTrait(build: CharacterBuild, effect: string, ...pushes: string[]) {
+  const poisoned = { conditions: ['condition:poisoned'], visibility: 'TABLE_EFFECT_AUDIENCE_PUBLIC' };
+  return withHitRiderTraits(build, [
+    ...pushes.map((namePt) => ({ namePt, rider: { forcedMove: 'push', forcedMoveFt: 10 } })),
+    { namePt: effect, rider: { hitEffect: poisoned, lasts: 'end_of_holder_turn' } },
+  ]);
+}
 
 /** The master's correction of a player's vitals (hit points, slots used, resources used). */
 export async function adjustVitalsRPC(page: Page, campaignId: string, characterId: string, change: object): Promise<void> {

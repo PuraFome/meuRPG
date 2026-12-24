@@ -29,7 +29,7 @@ Code in `lasting_effects_clock.go`.
 - **End of a turn.** `EndTurn` ends the combatant's part, opens one `EFFECT_SAVE` reaction window for each effect that asks an end-of-turn save (ordered by effect id), and returns while any is open; `settleReactions` calls `releaseHeldTurn`, which passes the turn once none is open.
   `RollEffectSave` closes its window first and then resolves the effect (a pass ends it), so the window never closes twice.
   A window whose effect ended closes with `EFFECT_ENDED` or `CASTER_LOST_CONCENTRATION`.
-- **Damage at the end of a turn.** An effect with a `turn_trigger` whose clock ends at the end of its target's turn (Acid Arrow, `until_end_of_turn_of`) lands its damage as the clock runs out: `effectsBeforeTurn` calls `dealDamageAtEnd` before it ends the row, on a target that still stands, through the target's resistance (an NPC takes it at once, a player's character's waits for the master).
+- **Damage at the end of a turn.** An effect with a `turn_trigger` whose clock ends at the end of its target's turn (Acid Arrow, `until_end_of_turn_of`) lands its damage as the clock runs out: `effectsBeforeTurn` calls `dealDamageAtEnd` before it ends the row, on a target that still stands, through the target's resistance (an NPC takes it at once, a player's character's waits for the master with the steps the master applies).
   The row shows the trigger with phase `END`.
   A target that went down, an effect the master ended and an undone cast leave nothing to land.
 - **Start of a turn.** `startTurn` first ends what ends at the start (`effectsBeforeTurn`), then rolls the damage of a turn trigger once for the creature (`effectsAfterTurnStart`) and opens the start saves.
@@ -38,6 +38,22 @@ Code in `lasting_effects_clock.go`.
 An effect with `applies: hit` is made only on a target an attack hit, once the hit stands ([The effect an attack leaves](attacks-and-damage.md#the-effect-an-attack-leaves-on-whoever-it-hits)).
 Acid Arrow's has the catalogue's `turn_trigger` dice (2d4) plus `per_slot_level` (1d4) for each slot level above the spell's own (`effectmods.DefAtSlot`); the cast's undo takes the row back with the cast's other effects.
 A duration with `anchor: caster` ends at the caster's turn (Ray of Frost, −10 ft of speed); without it, at the target's (Shocking Grasp, no reactions).
+
+## The effect a feature's hit leaves
+
+The answer to a feature's offer of APPLY ([Attacks and damage](attacks-and-damage.md#a-features-push-or-pull)) puts the effect with `putLastingOnTargets`, the path of a spell's.
+The rider names it in `EffectKey`, a key of its own that is the row's source key; the source kind is `feature`, the clock is the definition's (`lasts` or `duration_rounds`, anchored on the attacker, so "next turn" is never the one in progress), and the row's group is the offer's ID, which two riders of one hit never share.
+A second answer of the same rider on the same target ends the first row (`replaced`) and puts its own; effects of two features both hold.
+No "added" line is written: the rider's line is the act's, and the effect's end has the line any effect's end has.
+A target a ward keeps one of its conditions from ([Protection from Evil and Good](#the-spells-that-change-a-roll-or-a-number)) gets no row, with or without a saving throw: the line says "Não teve efeito." to who reads the condition (`readsKeptOff`), and only the master reads why.
+An immunity is different: no player learns of it.
+A target immune to it reads as passing the save when the rider has one, and the master reads the reason beside the roll.
+With none, the row goes on and gives nothing: no condition, one inert modifier that nothing counts (`effectmods.Inert`), and no label of its own.
+The master and the target's own player read the row as it is (the immunity is on that character's sheet), so no turn option of that character is blocked.
+Every other player and the table screen read the target as if the effect held it: conditions, their names and chip come from the conditions the inert modifier keeps from the moment the row lands (`effectmods.Told`), so that editing the rider mid-effect changes neither target; `feature_effect_told.go` is the one place, for the combat and for a row that went home with a character.
+The log's line of the conditions the master marks is told the same way: on a creature with a feature's effect, held or not, the event keeps beside the true lists the ones the other players read (`cond_told`, `cond_told_before`), in one order.
+What the app enforces is true to whoever acts with it: the movement a joint turn has left, for its partner or driver, is the creature's own, and rolls and previews stay true: no die and no advantage appears that does not hold, so a player can tell from a roll's mode that a condition is not in force.
+The rider's line for an immunity is the same for every player; only the master's says why (`CombatLogHitRider.no_effect_pt`).
 
 ## A rider spent by a roll
 
@@ -85,7 +101,7 @@ Temporary hit points, Aid's raise of the maximum, the master's correction and re
 ## Outside a combat
 
 `castCharacterEffects` writes the rows when a cast that lasts takes effect (`takeEffect`), and `closeCast` deletes the cast's rows with it (`endCharacterEffectsOfCast`).
-`AdvanceGameTime`, a finished long cast and `TakeRest` move game time on (`advanceGameTime`); an effect whose seconds run out is deleted.
+`AdvanceGameTime`, a finished long cast and `TakeRest` move game time on (`advanceGameTime`); an effect whose seconds run out is deleted, and a concentration spell whose time runs out ends (see [Casting](casting.md)).
 `checkModeOf` (scene checks, puzzle hints, trap searches, the checks and saves the master asks for) reads the character's rows when it is not a combatant (`outsideModeOf`): conditions, exhaustion, the advantage on saves, the dice (Bless, Bane) and the fixed bonuses (Pass without Trace) go in the roll, and `checkMode.shownCheck` writes the sources.
 An asked check or save keeps them as notes of the roll instead (`checkMode.effectNotes`; see [Contests](contests.md#asking-for-a-roll-the-group-check)), and `spendOnceEffects` ends a Guidance or Resistance when the roll is written.
 Aid's bonus to the maximum is not a `character_effects` row: it is `character_vitals.hit_points_max_bonus`, raised when the cast takes effect and lowered by `closeCast` (`takeBackMaxHP`), with the arithmetic of `casting_aid.go` shared with the combat's `raiseMaxHP` and `endAid`.
@@ -149,6 +165,12 @@ A charm states no duration: it takes the spell's own time, as every effect does 
 `per_target` gives each creature an effect of its own, so the master ends one alone.
 The save a damage asks again has advantage when the row says `damage_advantage` (Hideous Laughter).
 
+## The mark of a move
+
+A weapon attack cantrip may leave a mark that no definition describes: the row has the spell's key, a label and one `on_move_damage` modifier.
+The spell's other casters keep their own (`effectSpec.eachCaster`).
+It is spent by the creature's own move ([The mark of a move](attacks-and-damage.md#the-mark-of-a-move)); the move's event keeps the row, so its undo puts it back.
+
 ## What a player may read
 
 The area a spell keeps (Spirit Guardians, Moonbeam, Cloudkill, Web, Grease, Entangle, Fog Cloud, Darkness, Stinking Cloud, Silence, Spike Growth, Wall of Fire, Flaming Sphere) is not an effect on a creature; it is a zone with its own table and hooks, and the concentration, the clock and the web's effect it shares with the effects are described in [Spell zones](spell-zones.md).
@@ -196,7 +218,7 @@ A table spell writes none of `attacked_disadvantage`, `duplicates`, `weapon_bonu
   They join the other sources of `Resolve`, so advantage and disadvantage cancel as usual.
 - **`resistance`.**
   `modifiersOf` adds the resistance, immunity and vulnerability of the effect to the steps of the damage (`effectResistancesOf`).
-  Damage that is not an attack goes through `withEffectResistances`.
+  Damage that is not an attack goes through the same steps (`settleDamage`), and outside a combat a trap's does too (`outsideSteps`).
   `nonmagical_bps` covers only the damage of a nonmagical attack.
   A step of an effect the master hides reads "Outra fonte" to everyone but the master (`Modifier.Hidden`).
 - **`temp_hp`.**
@@ -292,7 +314,7 @@ How the hit uses it is in [Attacks and damage](attacks-and-damage.md#a-spells-hi
   The marked creature is named from `LastingEffect.marked_combatant_id` through the viewer's combatant list; with the id empty or the creature not in the list, the card and the line say "no alvo marcado".
   After a miss, the attack sheet adds "<efeito> continua esperando o próximo golpe com arma que acertar." (or "... corpo a corpo ...") for each of the caster's pending `next_hit` and `next_melee_hit` rows (`waitingHitLines`); an `each_hit` or `marked_target` row has no such line.
 - **When the concentration ends it.**
-  The caster's own line is the conditions line with `concentration_ended`; its `concentration_ended_key` holds the spell for the master and the caster's player.
+  The caster's own line is the conditions line with `concentration_ended`; its `concentration_ended_key` holds the spell for the master and the caster's player. Being incapacitated ends it on every road (see [Attacks and damage](attacks-and-damage.md#conditions-and-concentration)).
   The effect's line is an `EFFECT` entry with change `ENDED`, reason `concentration`, the effect's key and name and the caster as actor; it follows the effect's visibility (hidden or `owner`: no other player reads it).
   The effect's line carries `unused` (`CombatLogEffect.unused`): true when the ended casting held an on-hit effect (a `weapon_hit_damage` modifier of any trigger) that no hit used, so the line reads "acabou sem golpe". A `next_hit` and a `next_melee_hit` are used when they have a `spent_at`; an `each_hit` and a `marked_target` are never spent, so they count as used when a rolled or applied damage holds a roll of the row (`endedUnused`).
   False when a hit spent the row, or the effect is not an on-hit one.

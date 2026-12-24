@@ -18,7 +18,7 @@ import (
 // the SRD has no effect of that type (a feat from another book brings it).
 var overlayEffectTypes = []string{
 	"modifier", "proficiency", "resource", "sense", "roll_mode", "grant_action",
-	"superiority_die", "extra_attack", "extra_damage", "power_attack", "ambush", "wild_shape", "slot_recovery", "ranged_attack", "resistance", "state", "weapon_rule", "pseudo_weapon", "natural_attack",
+	"superiority_die", "extra_attack", "extra_damage", "hit_rider", "power_attack", "ambush", "wild_shape", "slot_recovery", "ranged_attack", "resistance", "state", "weapon_rule", "pseudo_weapon", "natural_attack",
 	"condition_immunity", "breathes_water", "granted_spell", "on_event", "spell_modifier", "reroll", "roll_minimum", "flag", "aura", "choice", "ability_increase", "note",
 }
 
@@ -405,6 +405,7 @@ var effectTypeChecks = map[string]func(b *overlayBuilder, site effectSite, e *Ef
 	"granted_spell":    (*overlayBuilder).checkGrantedSpell,
 	"superiority_die":  (*overlayBuilder).checkSuperiorityDie,
 	"extra_damage":     (*overlayBuilder).checkOnTarget,
+	"hit_rider":        (*overlayBuilder).checkHitRider,
 	"spell_modifier":   (*overlayBuilder).checkOnTarget,
 	"ambush":           (*overlayBuilder).checkOnTarget,
 	"power_attack":     (*overlayBuilder).checkPowerAttack,
@@ -732,7 +733,10 @@ var ownFields = map[string][]string{
 	// An ability_increase is a feat's alone (checkEffect).
 	"ability_increase": {"value", "count", "from"},
 	// An extra_damage adds its value to a weapon hit, when its applies holds, from a resource if it names one.
-	"extra_damage": {"applies", "value", "resource", "dice", "dice_sides", "damage_type", "weapon", "frequency", "no_crit_doubling", "while"},
+	"extra_damage": {"applies", "value", "resource", "dice", "dice_sides", "damage_type", "weapon", "frequency", "no_crit_doubling", "while", "line"},
+	// A hit_rider moves the target of a hit or leaves an effect on it, on one line or spell, after a saving throw
+	// when it asks one.
+	"hit_rider": {"forced_move", "forced_move_ft", "hit_effect", "lasts", "duration_rounds", "save_ability", "ability", "line", "frequency", "while"},
 	// A power_attack trades a penalty on the attack roll for flat damage, for the weapons its filters choose.
 	"power_attack": {"attack_penalty", "damage_bonus", "weapon", "weapon_properties", "only_proficient", "resource"},
 	// An ambush gives an edge against a target, by its applies alone.
@@ -755,8 +759,8 @@ var ownFields = map[string][]string{
 	// A state: its name in the entry, how long it lasts and how it ends, what starting it spends and costs.
 	"state": {"state_name", "duration_rounds", "ends_on", "resource", "economy"},
 	// A weapon rule changes the weapons its filter chooses; a pseudo-weapon is an attack line of its own.
-	"weapon_rule":   {"weapon", "weapon_name", "attack_ability", "damage_ability", "attack_bonus", "damage_bonus", "reach_ft", "magical", "silvered", "adamantine", "while"},
-	"pseudo_weapon": {"attack_name", "weapon", "damage_dice", "damage_type", "ability", "reach_ft", "range_ft", "while"},
+	"weapon_rule":   {"weapon", "weapon_name", "attack_ability", "damage_ability", "attack_bonus", "damage_bonus", "reach_ft", "magical", "silvered", "adamantine", "while", "line"},
+	"pseudo_weapon": {"attack_name", "weapon", "damage_dice", "damage_type", "ability", "reach_ft", "range_ft", "long_range_ft", "while"},
 	// A natural attack: the name, the dice, the damage type, the ability and the reach; the when that gates it.
 	"natural_attack": {"attack_name", "damage_dice", "damage_type", "ability", "reach_ft"},
 	// breathes_water has no field of its own: only the when that gates it.
@@ -858,6 +862,13 @@ var effectFields = []effectField{
 	{"no_material_components", func(e *Effect) bool { return e.NoMaterialComponents }, func(e *Effect) { e.NoMaterialComponents = false }},
 	{"uses_cost", func(e *Effect) bool { return e.UsesCost != 0 }, func(e *Effect) { e.UsesCost = 0 }},
 	{"cast_level", func(e *Effect) bool { return e.CastLevel != 0 }, func(e *Effect) { e.CastLevel = 0 }},
+	{"line", func(e *Effect) bool { return e.Line != "" }, func(e *Effect) { e.Line = "" }},
+	{"forced_move", func(e *Effect) bool { return e.ForcedMove != "" }, func(e *Effect) { e.ForcedMove = "" }},
+	{"forced_move_ft", func(e *Effect) bool { return e.ForcedMoveFt != 0 }, func(e *Effect) { e.ForcedMoveFt = 0 }},
+	{"save_ability", func(e *Effect) bool { return e.SaveAbility != "" }, func(e *Effect) { e.SaveAbility = "" }},
+	{"hit_effect", func(e *Effect) bool { return e.HitEffect != nil }, func(e *Effect) { e.HitEffect = nil }},
+	{"lasts", func(e *Effect) bool { return e.Lasts != "" }, func(e *Effect) { e.Lasts = "" }},
+	{"long_range_ft", func(e *Effect) bool { return e.LongRangeFt != 0 }, func(e *Effect) { e.LongRangeFt = 0 }},
 	{"no_fly", func(e *Effect) bool { return e.NoFly }, func(e *Effect) { e.NoFly = false }},
 	{"no_swim", func(e *Effect) bool { return e.NoSwim }, func(e *Effect) { e.NoSwim = false }},
 	{"state_name", func(e *Effect) bool { return e.StateName != "" }, func(e *Effect) { e.StateName = "" }},
@@ -1111,7 +1122,13 @@ func validResourceName(s string) bool {
 // compileEffects checks and compiles every pending effect with the SRD's own
 // compiler (compileEffect), once the entries they refer to exist. The overlay's
 // Effect values are copied, so the caller's are never written.
-func (b *overlayBuilder) compileEffects() error { return b.compileEffectsOf("") }
+func (b *overlayBuilder) compileEffects() error {
+	if err := b.compileEffectsOf(""); err != nil {
+		return err
+	}
+	b.keepHitEffects()
+	return nil
+}
 
 // compileEffectsOf compiles the pending effects of one owner (every owner when it
 // is empty). Every effect that is wrong is reported, not only the first, but only

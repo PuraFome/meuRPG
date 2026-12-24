@@ -80,6 +80,7 @@ import { restPreview, restPreviewResponse } from '../../core/resources/resources
 import { CharacterVitalsSchema } from '../../../gen/meurpg/play/v1/play_pb';
 import { CombatClient } from '../../core/combat/combat-client';
 import { TrapsClient } from '../../core/traps/traps-client';
+import { ListTrapDamagesResponseSchema } from '../../../gen/meurpg/play/v1/traps_pb';
 import { ContestClient } from '../../core/combat/contest-client';
 import { FakeContestClient, groupCheck } from '../../core/combat/contest-testing';
 import { CombatState } from '../../core/combat/combat-state';
@@ -2891,9 +2892,11 @@ describe('LiveSession', () => {
       expect(get).toHaveBeenCalledTimes(1);
     });
 
-    it('asks the master for the damages that wait on a combat with a map, and not on a theatre', async () => {
+    it('asks the master for the damages that wait on a combat with a map, and on a theatre only while one waits', async () => {
       asMaster();
-      const damages = vi.spyOn(TestBed.inject(TrapsClient), 'damages');
+      const damages = vi
+        .spyOn(TestBed.inject(TrapsClient), 'damages')
+        .mockResolvedValue(create(ListTrapDamagesResponseSchema));
       const { fixture } = await withCombat();
       damages.mockClear();
       source.push({ kind: 'encounterChanged', encounterId: 'e1', revision: 9 });
@@ -2905,6 +2908,32 @@ describe('LiveSession', () => {
         revision: 10,
         mode: EncounterMode.THEATRE,
       });
+      await settle(fixture);
+      expect(damages).toHaveBeenCalledTimes(1);
+      damages.mockResolvedValue(create(ListTrapDamagesResponseSchema, { damages: [{ id: 'd1' }] }));
+      source.push({ kind: 'mapChanged', mapId: 'other' });
+      await settle(fixture);
+      damages.mockClear();
+      source.push({
+        kind: 'encounterChanged',
+        encounterId: 'e1',
+        revision: 11,
+        mode: EncounterMode.THEATRE,
+      });
+      await settle(fixture);
+      expect(damages).toHaveBeenCalledTimes(1);
+    });
+
+    it('reads the damages that wait when the campaign tells of the master after the stream is ready', async () => {
+      asMaster();
+      const campaign = await source.getCampaign();
+      let answer: (c: CampaignInfoVm) => void = () => undefined;
+      vi.spyOn(source, 'getCampaign').mockReturnValue(new Promise((r) => (answer = r)));
+      const damages = vi.spyOn(TestBed.inject(TrapsClient), 'damages');
+      const fixture = TestBed.createComponent(LiveSession);
+      await settle(fixture);
+      expect(damages).not.toHaveBeenCalled();
+      answer(campaign);
       await settle(fixture);
       expect(damages).toHaveBeenCalledTimes(1);
     });

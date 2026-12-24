@@ -8,6 +8,7 @@ import (
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // The characterization of the handlers of the combat core (combat.go, combat_standup.go,
@@ -347,8 +348,8 @@ func TestSetCombatantConditionsRefusesABadRequestBeforeTheTransaction(t *testing
 	}
 	const invalid = connect.CodeInvalidArgument
 	wantRefusal(t, "nothing to do", send(func(*playv1.SetCombatantConditionsRequest) {}), invalid, "set conditions or end_concentration")
-	wantRefusal(t, "an unknown condition", send(keys(condProne, "nope")), invalid, "conditions.keys[1] is not one of the SRD's conditions")
-	wantRefusal(t, "a repeated condition", send(keys(condProne, condProne)), invalid, "conditions.keys[1] repeats a condition")
+	wantRefusal(t, "an unknown condition", send(keys(contestrule.CondProne, "nope")), invalid, "conditions.keys[1] is not one of the SRD's conditions")
+	wantRefusal(t, "a repeated condition", send(keys(contestrule.CondProne, contestrule.CondProne)), invalid, "conditions.keys[1] repeats a condition")
 	wantRefusal(t, "too many conditions", send(keys(make([]string, maxConditions+1)...)), invalid, "conditions must have at most 20 keys")
 }
 

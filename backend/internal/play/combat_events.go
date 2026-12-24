@@ -11,13 +11,16 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/command"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
+	"github.com/PuraFome/meuRPG/backend/internal/play/featurestate"
 	"github.com/PuraFome/meuRPG/backend/internal/play/floors"
 	"github.com/PuraFome/meuRPG/backend/internal/play/landing"
 	"github.com/PuraFome/meuRPG/backend/internal/play/latejoin"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seconddmg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -471,6 +474,11 @@ type actionEvent struct {
 	Hits       []castHit   `json:"hits,omitempty"`
 	CoverUsers []string    `json:"cover_users,omitempty"` // the players the hits' CoverSeenMask counts, bit by bit
 	Settled    []damageHit `json:"settled,omitempty"`
+	// Second is the second creature of a weapon cantrip's damage roll; its hit is among Settled.
+	Second *seconddmg.Roll `json:"second,omitempty"`
+	// TempBeforeSecond are the temporary hit points the hit took off the second creature before its damage landed
+	// (an effect the hit ended): the undo gives them back after that damage's "before".
+	TempBeforeSecond []tempCleared `json:"temp_before_second,omitempty"`
 	// Rolls is what the answer to a kept save landed with a roll its cast had already made, one for each pending damage, each
 	// as a damage roll writes it (its dice, and Settled): the log reads them on the cast's line, and an undo takes them back.
 	Rolls []actionEvent `json:"rolls,omitempty"`
@@ -570,14 +578,19 @@ type actionEvent struct {
 	DeathHidden bool `json:"death_hidden,omitempty"`
 	// The master applied another amount than the rolled one (Rolled), and the
 	// damage threatened a concentration (ConcentrationDC).
-	Overridden      bool  `json:"overridden,omitempty"`
-	Rolled          int32 `json:"rolled,omitempty"`
+	Overridden bool  `json:"overridden,omitempty"`
+	Rolled     int32 `json:"rolled,omitempty"`
+	// Sent says the master sent a number where a player who is not the target's would work out another: he reads it.
+	Sent            bool  `json:"sent,omitempty"`
 	ConcentrationDC int32 `json:"concentration_dc,omitempty"`
 	// The conditions the master set (Conditions, with CondSet true even when
 	// empty) and the ones there were.
 	CondSet    bool     `json:"cond_set,omitempty"`
 	Conditions []string `json:"conditions,omitempty"`
 	CondBefore []string `json:"cond_before,omitempty"`
+	// The same two lists as a player who does not own the creature reads them (tellConditions).
+	CondTold       []string `json:"cond_told,omitempty"`
+	CondToldBefore []string `json:"cond_told_before,omitempty"`
 
 	// An effect that lasts began, changed, ended or asked a saving throw (RN-22).
 	Lasting *lastingEvent `json:"lasting,omitempty"`
@@ -589,6 +602,15 @@ type actionEvent struct {
 	// log still says the effects ended and the lines do not stop the undo chain.
 	Restore    []playdb.CombatantState `json:"restore,omitempty"`
 	EndedLines []string                `json:"ended_lines,omitempty"`
+	// EndedConcentrations are those the action ended by incapacitating their casters (loseToIncapacity): its
+	// undo puts them back.
+	EndedConcentrations []endedConcentration `json:"ended_concentrations,omitempty"`
+	// EndedZones are the areas that ended with a concentration the action ended (endZonesOf): its undo gives them back.
+	// Sent to nobody.
+	EndedZones []string `json:"ended_zones,omitempty"`
+	// Fell are the combatants the action's falls put Prone on: its undo takes it off, and its log line names those the
+	// reader may read (fellRead).
+	Fell []string `json:"fell,omitempty"`
 	// FollowUps are the effects the ended ones left behind (Haste's lethargy), and
 	// FollowUpLines the IDs of their "added" lines, written before the action's own event:
 	// its undo, which puts the ended effects back, takes these away, rows and lines.
@@ -871,8 +893,8 @@ type actionEvent struct {
 	OnceBefore *onceMarks `json:"once_before,omitempty"`
 	// FeatureBefore are the entries of the attacker's feature state before the roll, one for each key it marked (nil: no entry
 	// that held); an undo puts them back.
-	FeatureBefore map[string]*featureEntry `json:"feature_before,omitempty"`
-	Steps         []damagesteps.Group      `json:"steps,omitempty"`
+	FeatureBefore map[string]*featurestate.Entry `json:"feature_before,omitempty"`
+	Steps         []damagesteps.Group            `json:"steps,omitempty"`
 	// Shown is the damage as rolled, before the target's modifiers and with every die the
 	// roll made: what a player who is not the target's reads.
 	Shown int32 `json:"shown,omitempty"`
@@ -925,7 +947,7 @@ type actionEvent struct {
 	MoveUsed bool `json:"mount_move_used,omitempty"`
 	// Contest is what a contest or a special action says of the event: grapple, shove,
 	// escape, Hide, Help, surprise (combat_contests_core.go).
-	Contest *contestEvent `json:"contest,omitempty"`
+	Contest *contestrule.Event `json:"contest,omitempty"`
 	// Res is what a class resource flow did (Lay on Hands, Flexible Casting,
 	// Bardic Inspiration): see combat_resources.go.
 	Res *resourceEvent `json:"res,omitempty"`
@@ -1163,4 +1185,13 @@ func grantCostOf(uses int32) int32 {
 		return uses
 	}
 	return 0
+}
+
+// forOthers is the amount of a master's apply as a player who is not the target's reads it: the number the master
+// sent, else the roll through the modifiers that player reads (RN-10).
+func (ev *actionEvent) forOthers() int32 {
+	if ev.Overridden || ev.Sent || len(ev.Steps) == 0 {
+		return ev.Amount
+	}
+	return damagesteps.ForOthers(ev.Rolled, ev.Steps, ev.Ignored)
 }

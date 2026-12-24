@@ -25,7 +25,7 @@ describe('CombatClient useHitRider', () => {
     expect(sent[0].confirmedRules).toBeUndefined();
     const confirmed = [MasterRule.ATTACK_GRAPPLE_SIZE];
     await expect(
-      client.turn.useHitRider('c', 'e', 'r', HitRiderChoice.APPLY, confirmed),
+      client.turn.useHitRider('c', 'e', 'r', HitRiderChoice.APPLY, undefined, confirmed),
     ).rejects.toThrow();
     await client.turn.useHitRider('c', 'e', 'r', HitRiderChoice.APPLY);
     expect(sent.slice(1).map((r) => r.confirmedRules)).toEqual([confirmed, confirmed]);

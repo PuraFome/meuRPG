@@ -114,9 +114,13 @@ func TestTheLastingSpellsAcrossTheEndOfACombat(t *testing.T) {
 			if err := a.h.pool.QueryRow(t.Context(), `SELECT count(*) FROM spell_casts WHERE campaign_id = $1`, a.campaignID).Scan(&casts); err != nil {
 				t.Fatalf("count the casts: %v", err)
 			}
-			// fix/concentration-and-falling changes this for the spells that concentrate: it keeps a running cast of each.
-			if casts != 0 {
-				t.Errorf("%d casts are running after the combat, want none", casts)
+			// A spell that concentrates keeps a running cast after the combat, the others none.
+			want := 0
+			if sp.concentrates {
+				want = 1
+			}
+			if casts != want {
+				t.Errorf("%d casts are running after the combat, want %d", casts, want)
 			}
 			a.wantInTheNextCombat(t, sp)
 		})
@@ -133,9 +137,13 @@ func (a *armed) wantInTheNextCombat(t *testing.T, sp spellAcross) {
 	if card.GetRoundsLeft() != sp.rounds || card.GetConcentration() != sp.concentrates {
 		t.Errorf("the next combat's card = %d rounds, concentration %v; want %d and %v", card.GetRoundsLeft(), card.GetConcentration(), sp.rounds, sp.concentrates)
 	}
-	// fix/concentration-and-falling changes this for the spells that concentrate: the caster concentrates on the spell again.
-	if got := byLabel(t, a.get(t, a.master), sp.caster).GetConcentrationSpell(); got != "" {
-		t.Errorf("%s concentrates on %q in the next combat, want nothing", sp.caster, got)
+	// The caster of a spell that concentrates still concentrates on it in the next combat.
+	concentrating := ""
+	if sp.concentrates {
+		concentrating = sp.key
+	}
+	if got := byLabel(t, a.get(t, a.master), sp.caster).GetConcentrationSpell(); got != concentrating {
+		t.Errorf("%s concentrates on %q in the next combat, want %q", sp.caster, got, concentrating)
 	}
 	switch sp.key {
 	case mirrorKey:

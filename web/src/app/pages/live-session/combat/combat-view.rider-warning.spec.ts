@@ -59,7 +59,7 @@ describe('CombatView: "Aplicar" of a grapple on a creature too big for it', () =
     expect(opened[0].rows[0].lines).toEqual([{ left: 'Ogro', right: 'só até Médio' }]);
     expect(callsOf('useHitRider').map((c) => c.args)).toEqual([
       applied,
-      [...applied, [MasterRule.ATTACK_GRAPPLE_SIZE]],
+      [...applied, undefined, [MasterRule.ATTACK_GRAPPLE_SIZE]],
     ]);
   });
 

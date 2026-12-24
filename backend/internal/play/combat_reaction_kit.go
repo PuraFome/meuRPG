@@ -3,6 +3,7 @@ package play
 import (
 	"context"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/npcslots"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
@@ -45,9 +47,7 @@ var reactionSpellLevel = map[string]int32{spellShield: 1, spellCounterspell: rea
 // incapacitating are the conditions that take a creature's reactions away (SRD,
 // Incapacitated and what includes it). Blinded does not: a blind creature reacts
 // to what it can still perceive, and the sight of a trigger is checked apart.
-var incapacitating = []string{
-	"condition:incapacitated", "condition:paralyzed", "condition:petrified", "condition:stunned", "condition:unconscious",
-}
+var incapacitating = combat.IncapacitatingConditions()
 
 // kit is what a combatant can react with.
 type kit struct {
@@ -159,7 +159,7 @@ func (k kit) innateChoices(spell string) []*rulesv1.SlotChoice {
 	var out []*rulesv1.SlotChoice
 	for _, in := range k.st.Innate {
 		if left := k.resourceLeft(in.Resource); in.Spell == spell && left > 0 {
-			out = append(out, &rulesv1.SlotChoice{Level: reactionSpellLevel[spell], Resource: in.Resource, Free: left, Total: n32(in.Max)})
+			out = append(out, &rulesv1.SlotChoice{Level: reactionSpellLevel[spell], Resource: in.Resource, Free: left, Total: clamp32(in.Max, 0, math.MaxInt32)})
 		}
 	}
 	return out

@@ -229,8 +229,8 @@ func (s *Service) hushWindowAnswer(c *combatTx, w playdb.ReactionWindow, got *an
 	}
 }
 
-// publishSaveAnswered tells the streams of an answered save. Of a window that holds nothing, only the master hears, and who
-// sees a creature it changed.
+// publishSaveAnswered tells the streams of an answered save, and of a damage rolled or discarded. Of a quiet one (a window
+// that holds nothing, a damage that is the master's alone), only the master hears, and who sees a creature it changed.
 func (s *Service) publishSaveAnswered(ctx context.Context, campaignID string, d *encounterData, quiet bool, changed []string) {
 	switch {
 	case !quiet:
@@ -351,7 +351,7 @@ func (s *Service) landQuietSaves(ctx context.Context, c *combatTx, m authz.Membe
 	f.out.made.Secret = !slices.ContainsFunc(f.out.made.Hits, func(h castHit) bool { return !h.HiddenAtCast })
 	got.ev, got.kind = f.out.made, eventLegendarySaveAnswered
 	c.pushed = append(c.pushed, pushesOf(got.ev.Hits)...)
-	got.publish = s.quietPublisher(m.CampaignID, got.ev, held, revealed, vitals)
+	got.publish = s.quietPublisher(c, got.ev, held, revealed, vitals)
 	return nil
 }
 
@@ -434,10 +434,16 @@ func (f *castFlow) revealLanded(ctx context.Context, m authz.Membership, reveal 
 }
 
 // quietPublisher tells the streams of a quiet answer: the master, who sees a creature it touched, and what a reveal changes.
-func (s *Service) quietPublisher(campaignID string, ev actionEvent, held, revealed []string, vitals []*playv1.CharacterVitals) func(context.Context, *encounterData) {
-	ids := append(hitIDs(ev.Hits), held...)
+// When a concentration ended in the answer, who reads the end and who sees a creature it hit are asked player by player.
+func (s *Service) quietPublisher(c *combatTx, ev actionEvent, held, revealed []string, vitals []*playv1.CharacterVitals) func(context.Context, *encounterData) {
+	campaignID, ids := c.session.CampaignID, append(hitIDs(ev.Hits), held...)
 	return func(ctx context.Context, d *encounterData) {
-		s.publishEncounterChangedFor(ctx, campaignID, d, ids...)
+		if read := c.releasedNow(); read.ended {
+			read.see(hitIDs(ev.Hits)...)
+			s.publishReaders(ctx, campaignID, d, read)
+		} else {
+			s.publishEncounterChangedFor(ctx, campaignID, d, ids...)
+		}
 		s.publishLogChanged(ctx, campaignID, d.enc.ID, len(revealed) > 0 || !ev.Secret)
 		s.publishPushed(ctx, campaignID, d, pushesOf(ev.Hits))
 		for _, vit := range vitals {

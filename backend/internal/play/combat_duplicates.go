@@ -8,6 +8,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -28,7 +29,7 @@ func duplicatesRow(states []playdb.CombatantState) (playdb.CombatantState, int) 
 
 // sparedDuplicates says the duplicates do nothing against the attacker: it cannot see, or does not rely on sight.
 func sparedDuplicates(attacker playdb.Combatant, pair sight.Pair) bool {
-	return pair.AttackerNeedsNoSight || slices.Contains(attacker.Conditions, condBlinded)
+	return pair.AttackerNeedsNoSight || slices.Contains(attacker.Conditions, contestrule.CondBlinded)
 }
 
 // duplicatesMet is what an attack of attacker on target would meet, before any die: nil when it meets none. It settles who

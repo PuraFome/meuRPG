@@ -1,8 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { create } from '@bufbuild/protobuf';
 
+import { OutsideCastStatus } from '../../../../../gen/meurpg/play/v1/casting_pb';
 import { PendingDamageStatus } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { DamageStepKind } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import { TrapDamageSchema } from '../../../../../gen/meurpg/play/v1/traps_pb';
+import { CastingClient } from '../../../../core/casting/casting-client';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { TrapsClient } from '../../../../core/traps/traps-client';
 import type { VitalsVm } from '../../../../core/play/live-session.types';
@@ -42,12 +45,12 @@ describe('parseAmount', () => {
 });
 
 describe('TrapDamages', () => {
-  function setup(d = damage()) {
+  function setup(d = damage(), answer: object = {}) {
     const calls: string[] = [];
     const traps = {
       applyDamage: async (_c: string, id: string, amount?: number) => (
         calls.push(`apply ${id} ${amount}`),
-        {}
+        answer
       ),
       discardDamage: async (_c: string, id: string) => (calls.push(`discard ${id}`), {}),
     };
@@ -55,6 +58,14 @@ describe('TrapDamages', () => {
       providers: [
         { provide: TrapsClient, useValue: traps },
         { provide: CombatClient, useValue: {} },
+        {
+          provide: CastingClient,
+          useValue: {
+            list: async () => ({
+              active: [{ id: 'cast-1', spellNamePt: 'Bênção', status: OutsideCastStatus.ACTIVE }],
+            }),
+          },
+        },
       ],
     });
     const fixture = TestBed.createComponent(TrapDamages);
@@ -74,7 +85,8 @@ describe('TrapDamages', () => {
     const { el } = setup();
     expect(el.textContent).toContain('Fosso escondido pegou Toren');
     expect(el.textContent).toContain('2d6 (3, 4) = 7 de concussão');
-    expect(el.textContent).toContain('Mude o número se houver resistência: o app não calcula.');
+    // Nothing changes this damage: no line of steps.
+    expect(el.querySelector('app-damage-breakdown')).toBeNull();
     expect(el.querySelector('.td__hp')?.textContent?.replace(/\s+/g, ' ')).toContain('40 de 40');
     expect(el.querySelector('.td__hp')?.textContent).toContain('33');
     expect(el.querySelector('[aria-live=polite]')?.textContent).toContain('esperando você aplicar');
@@ -111,6 +123,7 @@ describe('TrapDamages', () => {
       providers: [
         { provide: TrapsClient, useValue: {} },
         { provide: CombatClient, useValue: fakeCombatClient(combatApi) },
+        { provide: CastingClient, useValue: {} },
       ],
     });
     const fixture = TestBed.createComponent(TrapDamages);
@@ -127,6 +140,36 @@ describe('TrapDamages', () => {
     expect(applied).toHaveLength(1);
   });
 
+  it('in a combat sends no amount for the number the steps leave', async () => {
+    const calls: unknown[] = [];
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: TrapsClient, useValue: {} },
+        {
+          provide: CombatClient,
+          useValue: fakeCombatClient({
+            applyDamage: async (_c: string, _e: string, _id: string, amount?: number) => (
+              calls.push(amount),
+              { encounter: { id: 'enc' } }
+            ),
+          }),
+        },
+        { provide: CastingClient, useValue: {} },
+      ],
+    });
+    const fixture = TestBed.createComponent(TrapDamages);
+    fixture.componentRef.setInput('damages', [
+      damage({ encounterId: 'enc', amount: 9, amountAfterSteps: 4 }),
+    ]);
+    fixture.componentRef.setInput('campaignId', 'c');
+    fixture.detectChanges();
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
+      .find((b) => b.textContent?.includes('Aplicar 4 de dano'))!
+      .click();
+    await fixture.whenStable();
+    expect(calls).toEqual([undefined]);
+  });
+
   it('asks in place before discarding, with the focus on "Voltar"', async () => {
     const { fixture, el, button, calls } = setup();
     button('Não aplicar').click();
@@ -135,6 +178,215 @@ describe('TrapDamages', () => {
     button('Descartar').click();
     await fixture.whenStable();
     expect(calls).toEqual(['discard d1']);
+  });
+
+  it('puts the concentration line under what was applied, until the panel does something else (#1627)', async () => {
+    const { fixture, el, button } = setup(damage(), {
+      concentrationDc: 10,
+      concentrationCastId: 'cast-1',
+    });
+    button('Aplicar 7 de dano').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const region = el.querySelector('.td__said')!;
+    expect(region.getAttribute('role')).toBe('status');
+    expect(region.textContent).toContain('Dano de 7 aplicado a Toren.');
+    expect(region.textContent).toContain('Toren se concentra em Bênção.');
+    expect(region.textContent).toContain('A mesa rola o teste.');
+    fixture.componentRef.setInput('panelActions', 1);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(region.textContent).not.toContain('se concentra');
+  });
+
+  it('says a refusal of the line in an alert outside the status region (#1627)', async () => {
+    const { fixture, el, button } = setup(damage(), {
+      concentrationDc: 10,
+      concentrationCastId: 'cast-1',
+    });
+    button('Aplicar 7 de dano').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const alert = el.querySelector('[role=alert]')!;
+    expect(alert.textContent?.trim()).toBe('');
+    // The casting client of this setup only lists: ending fails.
+    button('Perdeu a concentração').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('[role=alert]')).toBe(alert);
+    expect(alert.textContent?.trim()).not.toBe('');
+    expect(el.querySelector('[role=status] [role=alert]')).toBeNull();
+  });
+
+  it('shows no line with no DC, as when the damage took the last hit points', async () => {
+    const { fixture, el, button } = setup(damage(), {
+      concentrationDc: 0,
+      concentrationCastId: 'cast-1',
+    });
+    button('Aplicar 7 de dano').click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('app-concentration-line')).toBeNull();
+  });
+
+  describe('a resistance counts against the trap (#1166)', () => {
+    const resisted = (extra = {}) =>
+      damage({
+        amount: 9,
+        roll: { diceCount: 2, diceSides: 6, faces: [4, 5], total: 9 },
+        damageTypePt: 'fogo',
+        amountAfterSteps: 4,
+        steps: [
+          {
+            kind: DamageStepKind.RESISTANCE,
+            labelPt: 'Resistência a fogo (tiefling)',
+            before: 9,
+            after: 4,
+          },
+        ],
+        ...extra,
+      });
+    const type = (s: ReturnType<typeof setup>, text: string) => {
+      const input = s.el.querySelector<HTMLInputElement>('.td__input')!;
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      s.fixture.detectChanges();
+    };
+
+    it("draws the combat card's line, and starts from what the steps leave", () => {
+      const { el, button } = setup(resisted());
+      const flat = el.querySelector('app-damage-breakdown')!.textContent!.replace(/\s+/g, ' ');
+      expect(flat).toContain('Resistência a fogo (tiefling): 9 → 4');
+      expect(flat).toContain('Dano depois dos ajustes: 4');
+      // The master ignores nothing here: a typed number is how they change it.
+      expect(el.querySelector('input[type=checkbox]')).toBeNull();
+      expect(el.querySelector<HTMLInputElement>('.td__input')!.value).toBe('4');
+      expect(el.querySelector('.td__hp')?.textContent).toContain('36');
+      expect(button('Aplicar 4 de dano')).toBeTruthy();
+    });
+
+    it('outside a combat sends the number it shows, so that one lands', async () => {
+      const { fixture, el, button, calls } = setup(resisted());
+      button('Aplicar 4 de dano').click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(calls).toEqual(['apply d1 4']);
+      expect(el.textContent).toContain('Dano de 4 aplicado a Toren.');
+    });
+
+    it('says what the server says landed', async () => {
+      const { fixture, el, button } = setup(resisted(), { damage: { appliedAmount: 4 } });
+      button('Aplicar 4 de dano').click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(el.textContent).toContain('Dano de 4 aplicado a Toren.');
+    });
+
+    it('says the number sent when the server names none, as for the rolled one', async () => {
+      const s = setup(resisted(), { damage: {} });
+      type(s, '9');
+      s.button('Aplicar 9 de dano').click();
+      await s.fixture.whenStable();
+      s.fixture.detectChanges();
+      expect(s.el.textContent).toContain('Dano de 9 aplicado a Toren.');
+    });
+
+    it('keeps the number the master typed when the waiting damage is read again', async () => {
+      const s = setup(resisted());
+      type(s, '6');
+      s.fixture.componentRef.setInput('damages', [resisted({ amountAfterSteps: 2 })]);
+      await s.fixture.whenStable();
+      s.fixture.detectChanges();
+      expect(s.el.querySelector<HTMLInputElement>('.td__input')!.value).toBe('6');
+    });
+
+    it('says to a screen reader the half of a passed save, with no step', () => {
+      const { el } = setup(damage({ amount: 3, half: true }));
+      expect(el.querySelector('[aria-live=polite]')!.textContent!.trim()).toBe(
+        'Fosso escondido pegou Toren: 2d6 (3, 4) = 7 de concussão. Dano depois dos ajustes: 3, esperando você aplicar.',
+      );
+    });
+
+    it('says to a screen reader what the card applies, and again when a read moves it', async () => {
+      const { fixture, el } = setup(resisted());
+      const live = () => el.querySelector('[aria-live=polite]')!.textContent!.trim();
+      expect(live()).toBe(
+        'Fosso escondido pegou Toren: 2d6 (4, 5) = 9 de fogo. Dano depois dos ajustes: 4, esperando você aplicar.',
+      );
+      fixture.componentRef.setInput('damages', [
+        resisted({ amountAfterSteps: undefined, steps: [] }),
+      ]);
+      await fixture.whenStable();
+      expect(live()).toBe(
+        'Fosso escondido pegou Toren: 2d6 (4, 5) = 9 de fogo, esperando você aplicar.',
+      );
+    });
+
+    it('sends the rolled number the master typed back', async () => {
+      const s = setup(resisted());
+      type(s, '9');
+      s.button('Aplicar 9 de dano').click();
+      await s.fixture.whenStable();
+      expect(s.calls).toEqual(['apply d1 9']);
+    });
+
+    it('asks and says the discard with what would land', async () => {
+      const { fixture, el, button } = setup(resisted());
+      button('Não aplicar').click();
+      fixture.detectChanges();
+      expect(el.querySelector('[role=alertdialog]')?.textContent).toContain(
+        'Descartar o dano de 4?',
+      );
+      button('Descartar').click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(el.textContent).toContain('Dano de 4 descartado.');
+    });
+
+    const marked = (amount: number, amountAfterSteps: number) =>
+      setup(
+        resisted({
+          amount,
+          amountAfterSteps,
+          instantDeath: { fromAmount: 80, hitPointsMax: 40 },
+        }),
+      );
+    const mark = (s: ReturnType<typeof setup>) =>
+      s.el.querySelector('app-instant-death-mark')!.textContent!.replace(/\s+/g, ' ').trim();
+
+    it('marks instant death by what would land, not by what was rolled', () => {
+      const s = marked(85, 42);
+      expect(mark(s)).toBe('');
+      type(s, '85');
+      expect(mark(s)).toContain('Morte instantânea');
+    });
+
+    it('says when the typed number loses the instant death of what would land', () => {
+      const s = marked(170, 85);
+      expect(mark(s)).toContain('Morte instantânea');
+      type(s, '40');
+      expect(mark(s)).toBe('Com 40 de dano não há morte instantânea.');
+    });
+  });
+
+  it('previews a druid in a beast form as the combat card does: temporary, the beast, then her own', () => {
+    const { fixture, el } = setup(damage({ amount: 9 }));
+    fixture.componentRef.setInput('vitals', [
+      {
+        ...VITALS[0],
+        hitPointsTemporary: 4,
+        wildShape: {
+          beastKey: 'monster:wolf',
+          beastNamePt: 'Lobo',
+          hitPointsCurrent: 3,
+          hitPointsMax: 11,
+        },
+      },
+    ]);
+    fixture.detectChanges();
+    expect(el.querySelector('.td__hp')?.textContent?.replace(/\s+/g, ' ')).toContain(
+      'Lobo: 3 de 11 PV, depois 0; o resto (2) passa para Toren: 40 de 40 PV, depois 38',
+    );
   });
 
   describe('"Morte instantânea" (RN-03)', () => {

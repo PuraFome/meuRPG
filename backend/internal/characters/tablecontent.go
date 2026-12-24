@@ -505,6 +505,9 @@ func tableEffectsOf(in []*rulesv1.TableEffect) []rules.Effect {
 			WeaponName: e.GetWeaponName(), AttackAbility: e.GetAttackAbility(), DamageAbility: e.GetDamageAbility(),
 			AttackBonus: int(e.GetAttackBonus()), DamageBonus: int(e.GetDamageBonus()), ReachFt: int(e.GetReachFt()),
 			AttackName: e.GetAttackName(), DamageDice: e.GetDamageDice(),
+			Line: e.GetLine(), LongRangeFt: int(e.GetLongRangeFt()),
+			ForcedMove: e.GetForcedMove(), ForcedMoveFt: int(e.GetForcedMoveFt()), SaveAbility: e.GetSaveAbility(),
+			HitEffect: tableSpellEffectOf(e.GetHitEffect()), Lasts: e.GetLasts(),
 			Magical: e.GetMagical(), Silvered: e.GetSilvered(), Adamantine: e.GetAdamantine(),
 			MaxCR: e.GetMaxCr(), MaxCRFrom: e.GetMaxCrFrom(), FormCost: e.GetFormCost(), MagicalAttacks: e.GetMagicalAttacks(), NoFly: e.GetNoFly(), NoSwim: e.GetNoSwim(),
 			GivesSlot: e.GetGivesSlot(), SpendsSlot: e.GetSpendsSlot(), RecoverMaxLevel: e.GetRecoverMaxLevel(), RecoverLevels: e.GetRecoverLevels(),
@@ -750,7 +753,31 @@ func tableSpellOf(te rules.TableEntry, b *rulesv1.TableSpell) rules.TableSpell {
 	}
 	s.Summon = tableSummonOf(b.GetSummon())
 	s.Effect = tableSpellEffectOf(b.GetEffect())
+	s.WeaponAttack = tableWeaponAttackOf(b.GetWeaponAttack())
 	return s
+}
+
+// tableWeaponAttackOf is the weapon attack of a table spell's body, nil for none.
+func tableWeaponAttackOf(m *rulesv1.TableSpellWeaponAttack) *rules.TableSpellWeaponAttack {
+	if m == nil {
+		return nil
+	}
+	damage := func(d *rulesv1.TableSpellTierDamage) rules.TableSpellTierDamage {
+		return rules.TableSpellTierDamage{Type: d.GetDamageTypeKey(), Dice: d.GetDice(), PerTier: d.GetPerTier(), AddsModifier: d.GetAddsModifier()}
+	}
+	w := &rules.TableSpellWeaponAttack{}
+	if h := m.GetHit(); h != nil {
+		d := damage(h)
+		w.Hit = &d
+	}
+	if s := m.GetSecond(); s != nil {
+		w.Second = &rules.TableSpellSecondCreature{Damage: damage(s.GetDamage()), WithinFt: int(s.GetWithinFt())}
+	}
+	if h := m.GetOnMove(); h != nil {
+		d := damage(h)
+		w.OnMove = &d
+	}
+	return w
 }
 
 // tableSpellEffectOf is the lasting effect of a table spell's body, nil for none. An unset enum is the rules'
@@ -776,7 +803,7 @@ func tableSpellEffectOf(m *rulesv1.TableSpellEffect) *rules.TableSpellEffect {
 			Trigger: enumOrUnknown(hitTriggerOf, x.GetTrigger()), Dice: int(x.GetDice()), PerSlotDice: int(x.GetPerSlotDice()),
 			MaxDice: int(x.GetMaxDice()), DamageType: x.GetDamageType(), Save: x.GetSave(), OnFailConditions: x.GetOnFailConditions(),
 			ConditionDuration: enumOrUnknown(hitConditionDurationOf, x.GetConditionDuration()),
-			ValueAbility:      x.GetValueAbility(), ValueMin: int(x.GetValueMin()),
+			ValueAbility:      x.GetValueAbility(), ValueMin: int(x.GetValueMin()), ExceptSource: x.GetExceptSource(),
 		}
 		for _, r := range x.GetAppliesTo() {
 			w := enumOrUnknown(effectRollOf, r)
@@ -1305,15 +1332,18 @@ func forPlayer(e entryRow, hidden func(string) bool, held map[string]bool) entry
 	}
 	body := proto.Clone(e.body).(tableBody)
 	playerView{hidden: hidden, held: held}.strip(body)
+	stripHitLabels(body.ProtoReflect())
 	e.body = body
 	return e
 }
 
-// effectKeepsItsSecrets says the body is a spell whose effect carries what a player does not read: the label of the
-// other players and the aura (the radius and the side).
+// effectKeepsItsSecrets says the body carries what a player does not read: the label of the other players and the
+// aura (the radius and the side) of a spell's effect, or the label of a hit_rider's.
 func effectKeepsItsSecrets(body tableBody) bool {
-	sp, ok := body.(*rulesv1.TableSpell)
-	return ok && (sp.GetEffect().GetPlayerLabelPt() != "" || sp.GetEffect().GetAura() != nil)
+	if sp, ok := body.(*rulesv1.TableSpell); ok {
+		return sp.GetEffect().GetPlayerLabelPt() != "" || sp.GetEffect().GetAura() != nil
+	}
+	return hasHitLabel(body.ProtoReflect())
 }
 
 // summons says the body brings creatures: a spell with a summon, or an entry with a feature that has one.
@@ -1375,6 +1405,7 @@ func (v playerView) strip(body tableBody) {
 	case *rulesv1.TableOption:
 		v.stripOption(b)
 	case *rulesv1.TableClassFeature:
+		b.Effects = v.readableLines(b.GetEffects())
 		v.dropEffects([]*rulesv1.TableFeature{{Effects: b.GetEffects(), Summon: b.GetSummon()}})
 		if v.hidden(b.GetReplacesFeatureKey()) {
 			b.ReplacesFeatureKey = "" // a feature the players do not see is not named to them
@@ -1419,6 +1450,7 @@ func (v playerView) stripOption(b *rulesv1.TableOption) {
 	if v.hidden(b.GetOfferedBy()) {
 		b.OfferedBy = "" // a feature the players do not see is not named to them
 	}
+	b.Effects = v.readableLines(b.GetEffects())
 	v.dropEffects([]*rulesv1.TableFeature{{Effects: b.GetEffects()}})
 	v.stripOptionPrerequisite(b.GetPrerequisite())
 	b.Infusion = nil // the infusion data is the master's and the sheet's, as a feature's
@@ -1477,6 +1509,7 @@ func nameLackedFeature(body tableBody, c *rules.Content) {
 
 // stripFeat takes the hidden keys out of a feat: its effects and the race it asks for.
 func (v playerView) stripFeat(b *rulesv1.TableFeat) {
+	b.Effects = v.readableLines(b.GetEffects())
 	v.dropEffects([]*rulesv1.TableFeature{{Effects: b.GetEffects(), Options: b.GetOptions()}})
 	if p := b.GetPrerequisite(); p != nil {
 		asked := len(p.Races) > 0 || p.GetRaceKey() != ""
@@ -1507,13 +1540,20 @@ func (v playerView) visible(keys []string) []string {
 	return slices.DeleteFunc(keys, func(k string) bool { return v.hidden(k) })
 }
 
+// readableLines is effects without those whose `line` names a spell or weapon the player may not read, in place. The
+// whole effect goes: without its line it would read as one of every hit.
+func (v playerView) readableLines(effects []*rulesv1.TableEffect) []*rulesv1.TableEffect {
+	return slices.DeleteFunc(effects, func(ef *rulesv1.TableEffect) bool { return ef.GetLine() != "" && v.hidden(ef.GetLine()) })
+}
+
 // dropEffects takes the hidden spells and choices out of the effects of the features and of
-// their options.
+// their options, and the effects of a hidden line.
 func (v playerView) dropEffects(fs []*rulesv1.TableFeature) {
 	for _, f := range fs {
 		v.stripSummon(f.GetSummon())
 		// The infusion data is the master's and the sheet's: a player reads the infusions through the character.
 		f.Infusion, f.InfusionRule = nil, nil
+		f.Effects = v.readableLines(f.GetEffects())
 		for _, ef := range f.GetEffects() {
 			ef.Spells = v.visible(ef.Spells)
 			ef.From = v.visible(ef.From)

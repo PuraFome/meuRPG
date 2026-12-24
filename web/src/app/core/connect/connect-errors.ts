@@ -19,7 +19,9 @@ export const OUTCOME_UNKNOWN =
 export const REFUSED_BY_A_LIMIT =
   'O servidor recusou o pedido por um limite. Reduza o conteúdo ou tente de novo mais tarde.';
 
-const GENERIC = 'Não foi possível falar com o servidor agora. Tente de novo em instantes.';
+/** The app's own "try again", for a failure with nothing better to say. */
+export const GENERIC_FAILURE =
+  'Não foi possível falar com o servidor agora. Tente de novo em instantes.';
 
 /**
  * Turns whatever a Connect call rejected with into a Portuguese message a
@@ -65,9 +67,9 @@ export function describeConnectError(
     case Code.ResourceExhausted:
       return REFUSED_BY_A_LIMIT;
     case Code.Unavailable:
-      return messages[Code.Unavailable] ?? GENERIC;
+      return messages[Code.Unavailable] ?? GENERIC_FAILURE;
     default:
-      return GENERIC;
+      return GENERIC_FAILURE;
   }
 }
 

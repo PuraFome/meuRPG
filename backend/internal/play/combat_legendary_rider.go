@@ -20,14 +20,15 @@ import (
 // The replay lands the very same d20, turns the failed save into a success when the master chose to (spending the use in
 // its own transaction) and only then closes the offer. A rider that rolls no save, a decline, a target that is not an
 // NPC with the trait and a use left are never held.
-// A hit rider is not undoable (it is not in undoableKinds): the use a replay spent is not given back, as for any
-// answered rider.
+// The answer to a monk's or a creature's rider is not undoable, so the use a replay spent on it is not given
+// back. The answer to a feature's offer is (undoableRiderAnswer), and its undo gives the use back
+// (riderAnswered).
 
 // guardRider opens the savepoint of a rider answer that may be held: the choice rolls the target's save and the target
 // is an NPC with Legendary Resistance and a use left, or the answer is the replay of a held one (which has the savepoint
 // too, so a replay that is dropped leaves nothing). Any other answer has none.
-func (s *Service) guardRider(ctx context.Context, c *combatTx, row playdb.HitRider, target playdb.Combatant, choice string) (*resistScope, error) {
-	rolls := riderSaveAbility(choice) != "" || (row.Kind == riderCreature && choice == choiceApply)
+func (s *Service) guardRider(ctx context.Context, c *combatTx, row playdb.HitRider, target playdb.Combatant, choice, ability string) (*resistScope, error) {
+	rolls := ability != "" || (row.Kind == riderCreature && choice == choiceApply)
 	if !rolls || target.Kind != kindNPC {
 		return nil, nil
 	}

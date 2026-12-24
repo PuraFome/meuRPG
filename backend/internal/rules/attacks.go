@@ -39,13 +39,18 @@ func (x *deriver) attacks() {
 		}
 		x.weaponAttack(i, key, martialArts, martialDie)
 	}
+	weapons := len(x.d.Attacks)
 	for _, key := range x.b.Cantrips {
 		x.cantripAttack(key)
 	}
+	cantrips := len(x.d.Attacks)
 	x.pseudoWeapons()
+	// The weapon and pseudo_weapon lines alone: no cantrip is made with a natural attack or the unarmed strike.
+	rows := x.weaponCantripRows(slices.Concat(x.d.Attacks[:weapons], x.d.Attacks[cantrips:]))
 	x.naturalAttacks()
 	// Last, so the weapons and cantrips stay the first lines of the sheet.
 	x.unarmedStrike(martialArts, martialDie)
+	x.d.Attacks = slices.Insert(x.d.Attacks, cantrips, rows...)
 }
 
 // weaponAttack adds the line of the i-th carried weapon, or an Issue when the

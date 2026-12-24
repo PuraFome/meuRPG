@@ -52,7 +52,7 @@ func (s *Service) SetCombatantConditions(
 		return nil, s.dbError(ctx, "set conditions", err)
 	}
 	out, err := s.finish(ctx, call.m, res, func(ctx context.Context, d *encounterData) {
-		s.publishConditionsSet(ctx, call, d)
+		s.publishConditionsSet(ctx, call, d, res.released)
 	})
 	if err != nil {
 		return nil, err
@@ -134,7 +134,11 @@ func (s *Service) conditionsWrite(ctx context.Context, c *combatTx, call conditi
 // combatant carries, and tells ev what they were. It says whether it changed anything.
 func (s *Service) markConditions(ctx context.Context, c *combatTx, cs []playdb.Combatant, target *playdb.Combatant, conditions []string, ev *actionEvent) (bool, error) {
 	condBefore := target.Conditions
-	conditions, err := s.withoutDerivedDeaf(ctx, c, cs, *target, conditions)
+	rowsBefore, err := c.q.ListLastingEffects(ctx, c.enc.ID)
+	if err != nil {
+		return false, fmt.Errorf("list the effects: %w", err)
+	}
+	conditions, err = s.withoutDerivedDeaf(ctx, c, cs, *target, conditions)
 	if err != nil {
 		return false, err
 	}
@@ -148,17 +152,19 @@ func (s *Service) markConditions(ctx context.Context, c *combatTx, cs []playdb.C
 	if slices.Equal(conditions, target.Conditions) {
 		return false, nil
 	}
-	if err := c.q.SetCombatantConditions(ctx, playdb.SetCombatantConditionsParams{ID: target.ID, Conditions: conditions}); err != nil {
-		return false, fmt.Errorf("set the conditions: %w", err)
+	if err := s.putConditions(ctx, c, target, conditions, ev); err != nil {
+		return false, err
 	}
+	conditions = target.Conditions // with the Prone an Unconscious brought
 	ev.CondSet, ev.Conditions, ev.CondBefore = true, conditions, condBefore
+	rowsAfter, err := c.q.ListLastingEffects(ctx, c.enc.ID)
+	if err != nil {
+		return false, fmt.Errorf("list the effects: %w", err)
+	}
+	ev.tellConditions(rowsBefore, rowsAfter)
 	// A rage ends when the barbarian is knocked unconscious (SRD 5.1); a condition
 	// the master takes off by hand loses its source.
 	if err := s.afterConditionsSet(ctx, c, *target, conditions); err != nil {
-		return false, err
-	}
-	// A druid that falls unconscious is itself again (SRD).
-	if err := s.endFormIfAsleep(ctx, c, *target, conditions); err != nil {
 		return false, err
 	}
 	return true, nil
@@ -185,9 +191,9 @@ func (s *Service) withoutDerivedDeaf(ctx context.Context, c *combatTx, cs []play
 
 // publishConditionsSet tells the streams the conditions or the concentration of a combatant
 // changed.
-func (s *Service) publishConditionsSet(ctx context.Context, call conditionsCall, d *encounterData) {
+func (s *Service) publishConditionsSet(ctx context.Context, call conditionsCall, d *encounterData, released endReaders) {
 	campaignID := call.m.CampaignID
-	s.publishEncounterChangedFor(ctx, campaignID, d, call.combatantID)
+	s.publishChangedWithEnd(ctx, campaignID, d, released, call.combatantID)
 	i := slices.IndexFunc(d.cs, func(c playdb.Combatant) bool { return c.ID == call.combatantID })
 	s.publishLogChanged(ctx, campaignID, d.enc.ID, i >= 0 && !d.cs[i].Hidden)
 	if i >= 0 && call.endConcentration && d.cs[i].UserID != nil {

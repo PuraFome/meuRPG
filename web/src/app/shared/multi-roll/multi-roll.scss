@@ -18,7 +18,12 @@
 @media (min-width: 640px) {
   .actions--row {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
+
+    .why {
+      flex-basis: 100%;
+    }
 
     .pick__main {
       flex: 1 1 0;
@@ -41,6 +46,24 @@
   }
 }
 
+// Why the roll waits for a choice, right above its button.
+.why {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mr-space-2);
+  margin: 0;
+  font-size: var(--mr-font-14);
+  font-weight: 500;
+  line-height: 19px;
+
+  .mat-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    font-size: var(--mr-font-18);
+  }
+}
+
 .pick__main {
   --mat-button-filled-container-height: 48px;
   --mat-button-outlined-container-height: 48px;
@@ -52,6 +75,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
 
+  .why,
   .actions__note {
     grid-column: 1 / -1;
   }

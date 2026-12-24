@@ -1,6 +1,7 @@
 package characters
 
 import (
+	"cmp"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -192,7 +193,9 @@ func traitsOf(content *rules.Content, d rules.Derived) link.Traits {
 	t.RangedWeaponNoLongRangeDisadvantage = d.RangedWeaponNoLongRangeDisadvantage
 	t.UnactedAdvantage, t.SurprisedCritical = d.UnactedAdvantage, d.SurprisedCritical
 	t.Maneuvers, t.ExtraDamages, t.SpellModifiers = tableTraitsOf(d)
+	unnameHiddenLines(content, d, t.ExtraDamages)
 	t.PowerAttacks = powerAttacksOf(d)
+	t.HitRiders = hitRidersOf(d)
 	t.RerollRules = rerollRulesOf(d)
 	t.Flags = slices.Clone(d.Flags)
 	t.Auras = featureAurasOf(d)
@@ -211,6 +214,17 @@ func armorTrainingOf(d rules.Derived, kind string, beast *string) rules.ArmorUnt
 	return d.ArmorUntrained
 }
 
+// hitRidersOf are what the character's hits offer: pushes, pulls and lasting effects.
+func hitRidersOf(d rules.Derived) (out []link.HitRider) {
+	for _, r := range d.HitRiders {
+		out = append(out, link.HitRider{
+			Source: r.Key, NamePT: r.NamePT, Table: r.Table, Line: r.Line, ForcedMove: r.ForcedMove, ForcedMoveFt: r.ForcedMoveFt, EffectKey: r.EffectKey,
+			Frequency: r.Frequency, SaveAbility: string(r.SaveAbility), SaveDC: r.SaveDC, TextPT: r.TextPT,
+		})
+	}
+	return out
+}
+
 // tableTraitsOf are the maneuvers, extra damages and cast options the character's table features give.
 func tableTraitsOf(d rules.Derived) (maneuvers []link.Maneuver, extras []link.ExtraDamage, options []link.SpellModifier) {
 	for _, m := range d.Maneuvers {
@@ -223,7 +237,7 @@ func tableTraitsOf(d rules.Derived) (maneuvers []link.Maneuver, extras []link.Ex
 		extras = append(extras, link.ExtraDamage{
 			Key: x.Key, NamePT: x.NamePT, Applies: x.Applies, Resource: x.Resource, TextPT: x.TextPT, Amount: x.Amount,
 			DiceCount: x.Dice.Count, DiceSides: x.Dice.Sides, NoCritDoubling: x.NoCritDoubling, DamageType: x.DamageType,
-			Weapon: x.Weapon, Frequency: x.Frequency,
+			Weapon: x.Weapon, Frequency: x.Frequency, Line: x.Line, LineNamePT: x.LineNamePT,
 		})
 	}
 	for _, m := range d.SpellModifiers {
@@ -233,6 +247,18 @@ func tableTraitsOf(d rules.Derived) (maneuvers []link.Maneuver, extras []link.Ex
 		})
 	}
 	return maneuvers, extras, options
+}
+
+// unnameHiddenLines takes the line's name from an extra damage of a line the players do not see and the sheet has
+// no attack with: the reason it is listed off with would name the weapon or the spell. The extra stays, since what a
+// player may read never changes what applies in the fight (a caught weapon thrown back is the thrower's line).
+func unnameHiddenLines(content *rules.Content, d rules.Derived, extras []link.ExtraDamage) {
+	for i, x := range extras {
+		held := slices.ContainsFunc(d.Attacks, func(a rules.Attack) bool { return cmp.Or(a.WeaponKey, a.Key) == x.Line })
+		if x.Line != "" && content.Hidden(x.Line) && !held {
+			extras[i].LineNamePT, extras[i].HiddenLineNamePT = "", x.LineNamePT
+		}
+	}
 }
 
 // powerAttacksOf are the attack-for-damage trades the character's table features offer.

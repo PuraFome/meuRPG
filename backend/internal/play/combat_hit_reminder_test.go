@@ -59,7 +59,7 @@ func TestHitReminder_AShadowsDrainReachesTheMasterAlone(t *testing.T) {
 		}
 	}
 	_, err := a.useRider(t, a.caio, e, got[0].GetId(), playv1.HitRiderChoice_HIT_RIDER_CHOICE_DECLINE)
-	wantCode(t, "a player closes a reminder", err, connect.CodePermissionDenied)
+	wantBlockedBy(t, "a player closes a reminder", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_HIT_RIDER_OVER)
 	_, err = a.useRider(t, a.master, e, got[0].GetId(), playv1.HitRiderChoice_HIT_RIDER_CHOICE_APPLY)
 	wantCode(t, "a reminder applied", err, connect.CodeInvalidArgument)
 }

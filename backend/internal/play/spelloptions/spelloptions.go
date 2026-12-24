@@ -137,7 +137,11 @@ func CantripDies(det *rules.SpellDetails, mods []link.SpellModifier, lineType st
 	if det == nil {
 		return nil
 	}
-	f := FactsOfDetails(det)
+	return dies(FactsOfDetails(det), mods, lineType)
+}
+
+// dies are the dice of the always-on options that fit the facts.
+func dies(f Facts, mods []link.SpellModifier, lineType string) []link.Die {
 	var out []link.Die
 	for _, m := range mods {
 		if m.Change == rules.SpellChangeBonusDamage && m.Dice > 0 && AlwaysOn(m) && f.Fits(m) {
@@ -145,4 +149,17 @@ func CantripDies(det *rules.SpellDetails, mods []link.SpellModifier, lineType st
 		}
 	}
 	return out
+}
+
+// AttackDies are CantripDies for the hit of an attack. A cantrip made with a weapon has no damage of its own in det:
+// its own is what it adds on the hit, and before it adds any there is none for a die to go with.
+func AttackDies(det *rules.SpellDetails, mods []link.SpellModifier, attack link.Attack) []link.Die {
+	if attack.CastSpellKey == "" || det == nil {
+		return CantripDies(det, mods, attack.DamageType)
+	}
+	if attack.CantripAdds == nil || attack.CantripAdds.Hit == nil {
+		return nil
+	}
+	hit := attack.CantripAdds.Hit.DamageType
+	return dies(Facts{level: det.Spell.Level, school: det.Spell.School, types: []string{hit}}, mods, hit)
 }

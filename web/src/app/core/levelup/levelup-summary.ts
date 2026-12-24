@@ -1,3 +1,4 @@
+import { cantripAddsLine } from '../combat/cantrip-line';
 import { bonusPartsText } from '../combat/combat-options';
 import { LevelUpMulticlassException } from '../../../gen/meurpg/characters/v1/characters_pb';
 import type {
@@ -139,9 +140,10 @@ function attacksChanged(before: DerivedSheet, after: DerivedSheet): ChangeRow[] 
       .join(' · ');
   return after.attacks.flatMap((a) => {
     const b = was.get(a.key);
-    const r = b
-      ? row(`attack-${a.key}`, a.namePt, text(b), text(a), bonusPartsText(a) ? '' : a.damageTypePt)
-      : null;
+    const sub = joinDots(
+      [bonusPartsText(a) ? '' : a.damageTypePt, cantripAddsLine(a)].filter(Boolean),
+    );
+    const r = b ? row(`attack-${a.key}`, a.namePt, text(b), text(a), sub) : null;
     return r ? [r] : [];
   });
 }

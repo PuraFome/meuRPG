@@ -1,3 +1,4 @@
+import type { CombatState } from '../../../core/combat/combat-state';
 import { VitalsChange, VitalsVm } from '../../../core/play/live-session.types';
 
 /** What the page hands the adjust sheet (or dialog). */
@@ -10,6 +11,10 @@ export interface AdjustVitalsData {
   readonly playerName: string | null;
   /** Reads the vitals on the page again: the correction found them changed. */
   readonly onStale?: () => void;
+  /** The combat on screen: a damage asks the concentration save of the character's combatant in it. */
+  readonly combat?: CombatState;
+  /** The correction was saved and the sheet stays open (the concentration line): the page takes the vitals now. */
+  readonly onSaved?: (vitals: VitalsVm) => void;
 }
 
 /** How the sheet closed: saved (with the new vitals), or the session

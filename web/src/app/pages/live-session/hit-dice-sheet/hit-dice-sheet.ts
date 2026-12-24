@@ -75,14 +75,15 @@ export function openHitDice(
 }
 
 /**
- * "Gastar dados de vida" (decisions batch 2, B 6; SRD 5.1, "Short Rest"): in a short rest the player spends hit dice
+ * "Gastar dados de vida" (decisions batch 2, B 6; SRD 5.1, "Short Rest"): at the end of a short rest the player spends hit dice
  * to heal, one at a time, and decides after each roll whether to spend another. The sheet lists the dice left by size
  * as radio cards, then rolls the chosen size: in the app ("Rolar d10 no app") or, when the table rolls real dice
  * (the campaign's dice setting and the player's choice, as in the attack sheet), with the face of the real die typed
  * in. The answer is one line, "Rolou 7 + 2 = 9 · recuperou 9 PV", and the sheet is ready for the next die. Each
  * die has its own idempotency key: the same request again (a second tap, or a try after a lost answer) is the same
  * key and never spends twice; once a die worked, the next one, even of the same size, is a new key. The server
- * refuses a die of a size with none left, and any die while a combat is open.
+ * refuses a die of a size with none left, any die while a combat is running, any die when the latest rest of the
+ * session is not a short one or a combat has begun since it, and any die at full hit points.
  */
 @Component({
   selector: 'app-hit-dice-sheet',

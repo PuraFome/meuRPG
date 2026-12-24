@@ -56,3 +56,18 @@ func TestATickedDieIsListedWithItsUses(t *testing.T) {
 		t.Errorf("options = %v, want the ticked die with 2 uses", got)
 	}
 }
+
+// A cantrip made with a weapon takes a die on what it adds to the hit, of that type, and none before it adds any.
+func TestAWeaponCantripTakesADieOnItsOwnHitDamage(t *testing.T) {
+	t.Parallel()
+	det := &rules.SpellDetails{Spell: rules.SpellEntry{School: "school:evocation"}}
+	mods := []link.SpellModifier{dieModifier(t, "feat:brasa@mesa", "")}
+	attack := link.Attack{CastSpellKey: "spell:lamina-de-brasa@mesa", Weapon: true, DamageType: "damage-type:piercing"}
+	if got := AttackDies(det, mods, attack); len(got) != 0 {
+		t.Errorf("dies with nothing on the hit = %+v, want none", got)
+	}
+	attack.CantripAdds = &rules.CantripAdds{Hit: &rules.CantripDice{Count: 1, Sides: 8, DamageType: "damage-type:thunder"}}
+	if got := AttackDies(det, mods, attack); len(got) != 1 || got[0].DamageType != "damage-type:thunder" || got[0].Count != 1 {
+		t.Errorf("dies = %+v, want one of thunder", got)
+	}
+}

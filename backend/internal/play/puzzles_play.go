@@ -23,6 +23,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/puzzlekinds"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 )
 
 // What the players do with a puzzle: see which are shown, read one, and move.
@@ -201,13 +202,13 @@ func (s *Service) replayRevealAfter(campaignID, userID string, res *moveResult) 
 	}
 	outcome, on := conv.OrZero(res.run.SolveOutcome), res.d.onSolve
 	switch {
-	case on.GetAction() == playv1.PuzzleSolveAction_PUZZLE_SOLVE_ACTION_OPEN_DOOR && outcome == outcomeName(playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_DOOR_OPENED):
+	case on.GetAction() == playv1.PuzzleSolveAction_PUZZLE_SOLVE_ACTION_OPEN_DOOR && outcome == words.OutcomeName(playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_DOOR_OPENED):
 		res.doorMap = on.GetDoor().GetMapId() // the door the first call opened: tell its watchers again
-	case on.GetAction() == playv1.PuzzleSolveAction_PUZZLE_SOLVE_ACTION_REVEAL_POINT && outcome == outcomeName(playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_POINT_REVEALED):
+	case on.GetAction() == playv1.PuzzleSolveAction_PUZZLE_SOLVE_ACTION_REVEAL_POINT && outcome == words.OutcomeName(playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_POINT_REVEALED):
 		res.after = append(res.after, func(ctx context.Context) {
 			s.puzzles.maps.PuzzleRevealedAgain(ctx, campaignID, on.GetPoint().GetMapId(), on.GetPoint().GetPointId())
 		})
-	case on.GetAction() == playv1.PuzzleSolveAction_PUZZLE_SOLVE_ACTION_REVEAL_CLUE && outcome == outcomeName(playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_CLUE_REVEALED):
+	case on.GetAction() == playv1.PuzzleSolveAction_PUZZLE_SOLVE_ACTION_REVEAL_CLUE && outcome == words.OutcomeName(playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_CLUE_REVEALED):
 		res.after = append(res.after, func(ctx context.Context) {
 			s.puzzles.maps.PuzzleClueGivenAgain(ctx, campaignID, on.GetClue().GetClueId(), userID)
 		})
@@ -482,7 +483,7 @@ func (s *Service) savePuzzleMove(ctx context.Context, tx pgx.Tx, q *playdb.Queri
 		if err != nil {
 			return nil, err
 		}
-		name := outcomeName(outcome)
+		name := words.OutcomeName(outcome)
 		p.SolvedAt, p.SolvedByCharacterID, p.SolveOutcome = &now, &who.ID, &name
 		if line != "" {
 			p.SolveMessage = &line
@@ -594,7 +595,7 @@ func (s *Service) fireAndRecordTrap(ctx context.Context, q *playdb.Queries, c *c
 		ev.Round = c.enc.Round
 		res.firedEnc = c.enc
 	}
-	if err := insertEvent(ctx, c, eventTrapTriggered, &m.UserID, &key, ev); err != nil {
+	if err := insertEvent(ctx, c, eventTrapTriggered, &m.UserID, &key, withEndedEffects(c, ev, 0)); err != nil {
 		return nil, err
 	}
 	return fired, nil

@@ -52,7 +52,9 @@ service ResourceService {
   // `invalid_argument` for a hit dice choice that is not the character's.
   rpc TakeRest(TakeRestRequest) returns (TakeRestResponse);
 
-  // SpendHitDice spends one hit die of the character on a short rest: the die
+  // SpendHitDice spends one hit die of the character at the end of a short rest: the latest
+  // rest of the open session is a short one the master took, and no combat has begun in the
+  // session since it (a combat still in setup does not end the rest). The die
   // is rolled and the Constitution modifier added, and the character regains
   // that many hit points (SRD 5.1, "Short Rest"). The player decides whether to
   // spend another one after each roll, so one call spends one die. The
@@ -69,7 +71,10 @@ service ResourceService {
   // the extra die too; a typed roll sends its face in `typed_song_face`.
   //
   // Errors: `permission_denied` for another player's character;
-  // `failed_precondition` with ResourceBlocked NO_HIT_DICE_LEFT, or
+  // `failed_precondition` with ResourceBlocked COMBAT_OPEN while a combat is running,
+  // NO_SHORT_REST when a short rest has not just ended (the master's call too: the
+  // correction of the vitals is the way past it), HIT_POINTS_FULL when the character is at
+  // its hit point maximum, NO_HIT_DICE_LEFT, or
   // SONG_OF_REST_FACE_NEEDED for a typed roll that lacks the song's face, or with
   // EncounterBlocked TARGET_DEAD for a character with three failed death saves;
   // `invalid_argument` for a die size the character does not have, or a typed face
@@ -339,6 +344,7 @@ enum ResourceBlockedReason {
   // die: the combatant does nothing else until it is answered.
   RESOURCE_BLOCKED_REASON_INSPIRATION_PENDING = 11;
   // UseArcaneRecovery, UseNaturalRecovery: the latest rest of the open session is not a short rest.
+  // SpendHitDice: the same, or a combat has begun in the session since that short rest.
   RESOURCE_BLOCKED_REASON_NO_SHORT_REST = 12;
   // UseArcaneRecovery, UseNaturalRecovery: fewer expended slots of a level than the call asks to recover.
   RESOURCE_BLOCKED_REASON_SLOT_NOT_EXPENDED = 13;
@@ -367,6 +373,9 @@ enum ResourceBlockedReason {
   // A roll is held, waiting for the answer to a reroll of its d20 ("Rolar de novo?", AnswerHeldRoll), which the character's
   // reroll rules give: the character rolls nothing else that could ask until it is answered.
   RESOURCE_BLOCKED_REASON_REROLL_PENDING = 20;
+  // SpendHitDice: the character is at its hit point maximum, so the die would heal nothing. In a
+  // beast form it is the character's own hit points, which a hit die heals, not the beast's.
+  RESOURCE_BLOCKED_REASON_HIT_POINTS_FULL = 21;
 }
 
 // RestKind is the kind of a rest.

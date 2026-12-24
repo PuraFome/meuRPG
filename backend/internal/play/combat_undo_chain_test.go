@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/infusion"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -90,9 +91,9 @@ func TestLastActionChain(t *testing.T) {
 		{"a trap firing of another combat is passed over", []chainRow{{id: "x", kind: eventTrapTriggered, enc: "other", ev: actionEvent{Trap: &trapFireEvent{}}}, under}, "act"},
 		{"a Revivify cast closes the chain", []chainRow{{id: "x", kind: eventSpellCast, enc: enc, ev: actionEvent{FxKind: rules.SpellKindRevive}}, under}, ""},
 		{"another cast is an action to undo", []chainRow{{id: "x", kind: eventSpellCast, enc: enc}, under}, "x"},
-		{"the decision on a hide attempt closes the chain", []chainRow{{id: "x", kind: eventHideResolved, enc: enc, ev: actionEvent{Contest: &contestEvent{Line: "hide_found"}}}, under}, ""},
+		{"the decision on a hide attempt closes the chain", []chainRow{{id: "x", kind: eventHideResolved, enc: enc, ev: actionEvent{Contest: &contestrule.Event{Line: "hide_found"}}}, under}, ""},
 		{"a hide resolved with no contest closes the chain", []chainRow{{id: "x", kind: eventHideResolved, enc: enc}, under}, ""},
-		{"the reveal of a hider is an action to undo", []chainRow{{id: "x", kind: eventHideResolved, enc: enc, ev: actionEvent{Contest: &contestEvent{Line: contestLineHideRevealed}}}, under}, "x"},
+		{"the reveal of a hider is an action to undo", []chainRow{{id: "x", kind: eventHideResolved, enc: enc, ev: actionEvent{Contest: &contestrule.Event{Line: contestLineHideRevealed}}}, under}, "x"},
 		{"a move that knows where it came from is an action to undo", []chainRow{{id: "x", kind: eventCombatantMoved, enc: enc, ev: actionEvent{From: &moveState{Placed: true}}}, under}, "x"},
 		{"a move that does not say where it came from closes the chain", []chainRow{{id: "x", kind: eventCombatantMoved, enc: enc}, under}, ""},
 		{"a move with a broken payload closes the chain", []chainRow{{id: "x", kind: eventCombatantMoved, enc: enc, raw: badJSON}, under}, ""},

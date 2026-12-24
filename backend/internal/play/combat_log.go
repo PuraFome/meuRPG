@@ -20,6 +20,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/consumable"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/critdice"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/deathsave"
@@ -30,6 +31,8 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/loglines"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/riders"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seconddmg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -89,6 +92,8 @@ type logEntry struct {
 	noMap bool
 	// masterOnly is a line only the master gets, whatever the combatants.
 	masterOnly bool
+	// askedSave is the line of a concentration save the master asked, the one reaction line he can undo.
+	askedSave bool
 	// gear is the swap of a GEAR_SWAPPED line: its payload is its own type (equip_event.go).
 	gear gearSwapEvent
 	// item is the use of an item of an ITEM_* or AMMUNITION_SPENT line: its payload is its own type (charges.go).
@@ -113,10 +118,13 @@ type logEntry struct {
 	rolls      *logRolls
 	// cut is the roll that settled the question a Cutting Words line waited for, with the line as it reads then (combat_cut_pending.go).
 	cut *cutJoin
+	// falls are the events of the line that made somebody fall prone.
+	falls []*actionEvent
 	// neverRolled says the roll a Cutting Words line waits for is never written: its hold is gone with its roller or the combat.
 	neverRolled bool
 	// favor is the variant of a line about the Inspiration (combat_log_favor.go).
-	favor string
+	favor  string
+	second *seconddmg.Roll // the second creature of a weapon cantrip, its damage in pend
 }
 
 // damageLog is what became of one pending damage of a spell: where it is, the
@@ -130,6 +138,8 @@ type damageLog struct {
 	// discarded is the master's discard, which carries the concentration reminder
 	// when it settled the cast's last damage for the target.
 	discarded *actionEvent
+	// rerolled are the dice of a second creature's roll a rule rolled again: it has no parts to list them on.
+	rerolled []*playv1.Reroll
 }
 
 // logSnapshot is what ListCombatLog reads of the database, in one transaction.
@@ -446,10 +456,12 @@ func (ev actionEvent) heardBy(v combatViewer) bool {
 	return v.master || (!ev.Secret && ev.seenByViewer(v) && !ev.Trap.addsNothingFor(v))
 }
 
-// names says the entry has the combatant as its actor, its target, the creature a Help is aimed at or one of its hits, or as a creature of a firing the viewer is given, or one a Feather Fall saved. These are the only fields the visibility rules
-// read today; a rule that reads another combatant of the line (an area's caught list, a rider's target) must extend it.
+// names says the entry has the combatant as its actor, its target, the creature a Help is aimed at or one of its hits,
+// or as a cantrip's second creature, as a creature of a firing the viewer is given, or as one a Feather Fall saved. These
+// are the only fields the visibility rules read today; a rule that reads another combatant of the line (an area's caught
+// list, a rider's target) must extend it.
 func (e *logEntry) names(id string, v combatViewer) bool {
-	if e.ev.Actor == id || e.ev.Target == id || e.ev.Aimed == id {
+	if e.ev.Actor == id || e.ev.Target == id || e.ev.Aimed == id || (e.secondWasRead(v) && e.second.Target == id) {
 		return true
 	}
 	// A creature a firing caught: its being shown or hidden changes the line, but only for a viewer the line gives it to. One hidden
@@ -537,6 +549,7 @@ func (s *Service) logViewer(ctx context.Context, m authz.Membership) (combatView
 func buildLog(events []playdb.ListEncounterEventsRow) []*logEntry {
 	undone := undoneEvents(events)
 	b := &logBuilder{
+		falls:     map[string]*actionEvent{},
 		byPending: map[string]*logEntry{},
 		byFiring:  map[string]*logEntry{},
 		byCast:    map[string]*logEntry{},
@@ -564,6 +577,7 @@ func buildLog(events []playdb.ListEncounterEventsRow) []*logEntry {
 		}
 	}
 	b.joinCuts()
+	b.joinFalls(out)
 	return out
 }
 
@@ -584,6 +598,7 @@ func undoneEvents(events []playdb.ListEncounterEventsRow) map[string]bool {
 // pending damages, the trap firings and the moves that made offers were written, so that
 // a later event lands in the entry of the one it belongs to.
 type logBuilder struct {
+	falls     map[string]*actionEvent // event id -> the event, when it made somebody fall prone
 	byPending map[string]*logEntry
 	byFiring  map[string]*logEntry
 	byCast    map[string]*logEntry
@@ -677,6 +692,7 @@ var logHandlers = map[string]logHandler{
 	eventOpportunityOffered:      (*logBuilder).opportunityOffered,
 	eventReactionAnswered:        (*logBuilder).reactionAnswered,
 	eventConcentrationSaveRolled: (*logBuilder).reactionAnswered,
+	eventConcentrationSaveAsked:  (*logBuilder).concentrationAsked,
 	eventReactionDeclined:        (*logBuilder).reactionDeclined,
 	eventMountSaveRolled:         mountSaveLine,
 	eventRiderThrown:             plainLine(playv1.CombatLogKind_COMBAT_LOG_KIND_RIDER_THROWN),
@@ -702,6 +718,9 @@ func (b *logBuilder) entry(e playdb.ListEncounterEventsRow) *logEntry {
 	}
 	entry := &logEntry{id: e.ID, at: e.CreatedAt, ev: ev, hosts: []string{e.ID}, actorUser: e.ActorUserID}
 	b.noteCut(e.ID, e.Kind, ev)
+	if len(ev.Fell) > 0 {
+		b.falls[e.ID] = &ev
+	}
 	handle, ok := logHandlers[e.Kind]
 	if !ok || !handle(b, e, entry) {
 		return nil
@@ -770,8 +789,11 @@ func itemUseKind(eventKind string, use itemUseEvent) playv1.CombatLogKind {
 }
 
 // effectLine is the handler of the events of the effects that last.
-func effectLine(_ *logBuilder, e playdb.ListEncounterEventsRow, entry *logEntry) bool {
+func effectLine(b *logBuilder, e playdb.ListEncounterEventsRow, entry *logEntry) bool {
 	entry.kind = effectLogKinds[e.Kind]
+	if entry.ev.Pending != "" { // an area's or an effect's damage that waits: the master's apply of it joins the line
+		b.byPending[entry.ev.Pending] = entry
+	}
 	return true
 }
 
@@ -1106,6 +1128,7 @@ func (b *logBuilder) damageEvent(e playdb.ListEncounterEventsRow, entry *logEntr
 	}
 	host.hosts = append(host.hosts, e.ID)
 	host.land(e.Kind, entry.ev)
+	b.hostSecond(host, entry.ev)
 	return false
 }
 
@@ -1142,6 +1165,9 @@ func (e *logEntry) landRolled(ev actionEvent) {
 		hits = []damageHit{{Pending: ev.Pending, Target: ev.Target, Amount: ev.Amount, Applied: ev.Applied, After: ev.After, ConcentrationDC: ev.ConcentrationDC}}
 	}
 	for _, h := range hits {
+		if ev.Second != nil && h.Pending == ev.Second.Pending {
+			continue // the second creature's damage is not the hit's
+		}
 		status := playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_ROLLED
 		if h.Applied {
 			status = playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_APPLIED
@@ -1168,13 +1194,30 @@ func (e *logEntry) landApplied(ev actionEvent) {
 	}
 }
 
+// reactionView is view for a reaction's line. The line of a save the master asked is the one with an undo (lastID is empty
+// for a player), and while the save waits it is the master's alone.
+func (e *logEntry) reactionView(ctx context.Context, v combatViewer, byID map[string]playdb.Combatant, names *keyNames, lastID string) (*playv1.CombatLogEntry, bool) {
+	if !v.gets(e.masterOnly) {
+		return nil, false
+	}
+	out, ok := e.reactionEntry(ctx, v, byID, names)
+	if ok {
+		out.Fell = e.fellRead(v, byID)
+	}
+	if ok && e.askedSave {
+		out.Undoable, out.Hidden = slices.Contains(e.hosts, lastID), out.Hidden || e.masterOnly
+	}
+	return out, ok
+}
+
 // view builds the entry the viewer gets, and false when they do not get it. It reads in
 // phases: who the entry is about, whether the viewer may have it at all, the fields every
 // entry has, and the fields of its kind.
 func (e *logEntry) view(ctx context.Context, v combatViewer, byID map[string]playdb.Combatant, names *keyNames, lastID string) (*playv1.CombatLogEntry, bool) {
 	if e.kind == playv1.CombatLogKind_COMBAT_LOG_KIND_REACTION_WINDOW {
-		return e.reactionEntry(ctx, v, byID, names)
+		return e.reactionView(ctx, v, byID, names, lastID)
 	}
+	all := e // the falls are judged on every creature the line holds
 	e, ok := e.forViewer(v, byID)
 	if !ok {
 		return nil, false
@@ -1189,6 +1232,7 @@ func (e *logEntry) view(ctx context.Context, v combatViewer, byID map[string]pla
 		dice: v.master || v.owns(actor), // the dice are the master's and the owner's: the master's rolls are not the players'
 	}
 	out := e.commonFields(c, visible, lastID)
+	out.Fell = all.fellRead(v, byID)
 	if !e.fill(c, out) {
 		return nil, false
 	}
@@ -1483,27 +1527,25 @@ func (e *logEntry) fillMoved(c *logViewing, out *playv1.CombatLogEntry) bool {
 }
 
 func (e *logEntry) fillContest(_ *logViewing, out *playv1.CombatLogEntry) bool {
-	out.Contest = &playv1.CombatLogContest{Line: contestLineProto[e.ev.Contest.Line]} // never a total or a DC (RN-20)
+	out.Contest = &playv1.CombatLogContest{Line: contestrule.LineProto[e.ev.Contest.Line]} // never a total or a DC (RN-20)
 	return true
 }
 
 func (e *logEntry) fillHitRider(c *logViewing, out *playv1.CombatLogEntry) bool {
 	if r := e.ev.Rider; r != nil {
-		// The target's roll is the master's (an NPC's roll never reaches a player, RN-20), or the
-		// target's own player's when a player's character made the save.
-		target := c.byID[e.ev.Target]
+		target := e.riderSaver(c)
 		showDC := c.v.saveDCFor(target)
 		if r.ActionKey != "" { // a creature's DC is a number of its stat block: the master's alone, even when the table shows a save's DC
 			showDC = c.v.master
 		}
 		out.HitRider = riderLogProto(r, c.v.master || c.v.owns(target), showDC)
+		if a := c.byID[e.ev.Actor]; e.ev.Key == riders.Feature && a.UserID == nil && !c.v.mayAnswer(riders.Feature, a) {
+			out.HitRider.SourceNamePt = "" // the name of an NPC's feature is of its sheet, the master's (RN-10)
+		}
 		if c.v.master { // the roll that failed and the use that made it a success are the master's alone (RN-20, RN-29)
 			out.HitRider.Resisted, out.HitRider.ResistedLeft = r.Resisted, r.ResistLeft
 		}
-		if r.NoEffectWhy != "" && c.v.readsKeptOff(r.ConditionKey, target) {
-			out.HitRider.NoEffect = true
-			out.HitRider.NoEffectReasonMaster = c.v.noEffectReason(r.NoEffectWhy, false, target)
-		}
+		c.v.riderNoEffect(out.HitRider, r, c.byID[e.ev.Target], e.ev.Key == riders.Feature)
 		if r.ActionKey != "" && !c.v.master {
 			creatureRiderForPlayer(out.HitRider, c.v.owns(target), r)
 		}
@@ -1515,11 +1557,46 @@ func (e *logEntry) fillHitRider(c *logViewing, out *playv1.CombatLogEntry) bool 
 	return true
 }
 
+// riderNoEffect puts on the line why a rider gave nothing. A ward's refusal says "no effect" to who reads the
+// condition, for a creature's rider and for a feature's effect (kept_off), with the reason for the master alone.
+// An immunity differs between the two: a creature's rider says "no effect" as for a ward, because the condition of a
+// stat block's action is the subject of the line, but a feature's effect tells only the master (no_effect_pt), and
+// every other reader reads it as held, or as a passed save (RN-20): a player never learns of the immunity.
+func (v combatViewer) riderNoEffect(line *playv1.CombatLogHitRider, r *riderEvent, target playdb.Combatant, feature bool) {
+	condition := r.ConditionKey
+	if feature {
+		if r.KeptOff == "" {
+			if v.readsFailureCause() {
+				line.NoEffectPt = r.NoEffectWhy
+			}
+			return
+		}
+		condition = r.KeptOff
+	}
+	if r.NoEffectWhy != "" && v.readsKeptOff(condition, target) {
+		line.NoEffect = true
+		line.NoEffectReasonMaster = v.noEffectReason(r.NoEffectWhy, false, target)
+	}
+}
+
+// riderSaver is whose roll of a rider's save the line shows. The target's roll is the master's (an NPC's roll never
+// reaches a player, RN-20), or the target's own player's when a player's character made the save; the roll and the bonus
+// of the save a feature's offer asks reach no player.
+func (e *logEntry) riderSaver(c *logViewing) playdb.Combatant {
+	if e.ev.Key == riders.Feature {
+		return playdb.Combatant{}
+	}
+	return c.byID[e.ev.Target]
+}
+
 // spellRiderKey names the spell of the save of a hit effect on the line: the master and the spell's owner (the player
 // of the character that cast it) read it, and so does every viewer of the line when the spell's audience is all the
 // players; whoever may not read the spell, the attacker's player included, reads "Outra fonte" (and no key) and no ability of
 // the save (RN-10).
 func (e *logEntry) spellRiderKey(c *logViewing, out *playv1.CombatLogEntry, r *riderEvent) {
+	if e.ev.Key == riders.Feature {
+		return // a feature's line names the feature, no spell
+	}
 	hidden := r.HiddenSource && !c.v.master && !c.v.owns(c.byID[r.SourceID])
 	names := damagesteps.HidingNames(func(k string) string { return c.names.contentName(c.ctx, k) }, []combat.Modifier{{Source: e.ev.Key, Hidden: hidden}})
 	out.KeyNamePt = names(e.ev.Key)
@@ -1568,6 +1645,7 @@ func (e *logEntry) fillHitPoints(_ *logViewing, out *playv1.CombatLogEntry) bool
 
 func (e *logEntry) fillAttack(c *logViewing, out *playv1.CombatLogEntry) bool {
 	v := c.v
+	e.fillSecond(c, out)
 	out.Outcome = outcomeToProto[e.ev.Outcome]
 	out.AsReaction = e.ev.AsReaction && e.ev.Gave == nil // a familiar's attack is no opportunity attack
 	out.DuplicateRoll = v.duplicatesRead(e.ev.Duplicate, v.owns(c.actor))
@@ -1784,12 +1862,17 @@ func (e *logEntry) fillDeathSave(c *logViewing, out *playv1.CombatLogEntry) bool
 	return true
 }
 
+// fillConditions: the creature whose conditions changed is the target of the line (parties).
 func (e *logEntry) fillConditions(c *logViewing, out *playv1.CombatLogEntry) bool {
 	out.Conditions = e.ev.Conditions
 	ended := concentrationEndedSeen(e.ev.ConcEnded, c.v, c.target) // the line's target is who concentrated (parties)
-	if !c.v.master && !c.v.owns(c.actor) {                         // a condition with no outward sign is the owner's and the master's (RN-10)
-		out.Conditions = withoutOwnerOnly(e.ev.Conditions)
-		if !ended && slices.Equal(out.Conditions, withoutOwnerOnly(e.ev.CondBefore)) {
+	if !c.v.master && !c.v.owns(c.target) {                        // a condition with no outward sign is the owner's and the master's (RN-10)
+		now, before := e.ev.Conditions, e.ev.CondBefore
+		if e.ev.CondTold != nil || e.ev.CondToldBefore != nil {
+			now, before = e.ev.CondTold, e.ev.CondToldBefore
+		}
+		out.Conditions = withoutOwnerOnly(now)
+		if !ended && slices.Equal(out.Conditions, withoutOwnerOnly(before)) {
 			return false // nothing a player may read changed
 		}
 	}
@@ -1893,6 +1976,7 @@ func (d *damageLog) view(v combatViewer, caster, target playdb.Combatant) *playv
 	if v.master || v.owns(caster) { // the caster's dice, as for an attack's damage
 		out.Roll = diceRoll(r.DiceCount, r.DiceSides, r.Faces, r.Modifier, r.Total, r.Physical)
 		out.Roll.CountedDice = floors.DiceProto(r.CountedDice) // with the faces: the roller's and the master's
+		out.Roll.Rerolled = d.rerolled
 	}
 	if d.applied != nil { // the master's apply of a character's damage
 		d.viewApplied(out, v, target)
@@ -1994,7 +2078,9 @@ func (e *logEntry) damage(dice, master, targetsOwn, showDC bool, out *playv1.Com
 // damageApplied adds the master's apply of a character's damage to an attack's damage.
 func (e *logEntry) damageApplied(d *playv1.CombatLogDamage, master, targetsOwn, showDC bool) {
 	ap := e.applied
-	d.Amount = ap.Amount
+	if d.Amount = ap.Amount; !master && !targetsOwn {
+		d.Amount = ap.forOthers()
+	}
 	d.RelentlessEndurance = ap.Relentless
 	if master || targetsOwn {
 		d.Hook = hookProto(ap.Hook, "")
@@ -2051,11 +2137,11 @@ func (e *logEntry) trapEntry(ctx context.Context, v combatViewer, byID map[strin
 			}
 			return 0, false
 		},
-		amount: func(pendingID string) (int32, bool) {
+		amount: func(pendingID string) (int32, int32, bool) {
 			if dl, ok := e.pend[pendingID]; ok && dl.applied != nil {
-				return dl.applied.Amount, true
+				return dl.applied.Amount, dl.applied.forOthers(), true
 			}
-			return 0, false
+			return 0, 0, false
 		},
 	}
 	return firingProto(e.ev.Trap, e.id, names.trapName(ctx, e.ev.Trap.PointID), tv)

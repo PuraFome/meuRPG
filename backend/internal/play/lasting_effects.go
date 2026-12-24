@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effectmods"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/enchant"
@@ -75,10 +76,12 @@ type lastingEvent struct {
 	Total   int32    `json:"total,omitempty"`
 	DC      int32    `json:"dc,omitempty"`
 	Amount  int32    `json:"amount,omitempty"`
-	DType   string   `json:"damage_type,omitempty"`
-	Level   int32    `json:"level,omitempty"`
-	Before  int32    `json:"before,omitempty"`
-	Rounds  int32    `json:"rounds,omitempty"`
+	// Shown is the damage before an NPC's or a creature's modifiers, what a player who owns no target reads.
+	Shown  int32  `json:"shown,omitempty"`
+	DType  string `json:"damage_type,omitempty"`
+	Level  int32  `json:"level,omitempty"`
+	Before int32  `json:"before,omitempty"`
+	Rounds int32  `json:"rounds,omitempty"`
 	// Effects are the ids of the rows it concerns.
 	Effects []string `json:"effects,omitempty"`
 	// Seen is, for each NPC among Targets, who saw it when the line was written on a map with fog:
@@ -121,7 +124,7 @@ func effectModifiers(st playdb.CombatantState) []rules.EffectModifier {
 func storedModifiers(st playdb.CombatantState) []rules.EffectModifier {
 	var out []rules.EffectModifier
 	_ = json.Unmarshal(st.Modifiers, &out) // a value this package wrote
-	return out
+	return effectmods.InForce(out)
 }
 
 // effectsOn are the effects on a combatant, from the states of a combat.
@@ -166,6 +169,10 @@ type effectSpec struct {
 	conditions []string
 	modifiers  []rules.EffectModifier
 	follows    string
+	// replaces ends the effect of the same key another act left, as a spell's effect always does.
+	replaces bool
+	// eachCaster keeps the effect of the same spell another caster left: only the caster's own earlier one ends.
+	eachCaster bool
 }
 
 // nextTurnRound is the round of a combatant's next turn: this round when its turn has
@@ -249,8 +256,8 @@ func (s *Service) addEffects(ctx context.Context, c *combatTx, cs []playdb.Comba
 	}
 	var rows []playdb.CombatantState
 	for _, target := range spec.targets {
-		if spec.sourceKind == "spell" {
-			if err := s.dropSameSpell(ctx, c, cs, target.ID, spec.key, spec.group, mods); err != nil {
+		if spec.sourceKind == "spell" || spec.replaces {
+			if err := s.dropSameSpell(ctx, c, cs, target.ID, spec.key, spec.group, spec.onlyCaster(), mods); err != nil {
 				return nil, err
 			}
 		}
@@ -280,6 +287,14 @@ func (spec effectSpec) conditionsAndModifiers() ([]string, []rules.EffectModifie
 		}
 	}
 	return conditions, mods
+}
+
+// onlyCaster is the caster whose earlier effect of the spell the new one ends, "" for any caster's.
+func (spec effectSpec) onlyCaster() string {
+	if spec.eachCaster && spec.caster != nil {
+		return spec.caster.ID
+	}
+	return ""
 }
 
 // visibilityOf says whether the players see the effect and, as the database keeps it, whose it is.
@@ -347,13 +362,14 @@ func setSavesAndTrigger(p *playdb.InsertLastingEffectParams, def *rules.EffectDe
 // dropSameSpell ends, on a target, the effect of the same spell another casting left
 // (SRD 5.1, "Combining Magical Effects": the effects of the same spell cast several times
 // do not combine). A spell on a weapon replaces only the casting on the same weapon: the target is the weapon.
-func (s *Service) dropSameSpell(ctx context.Context, c *combatTx, cs []playdb.Combatant, target, key, group string, mods []rules.EffectModifier) error {
+func (s *Service) dropSameSpell(ctx context.Context, c *combatTx, cs []playdb.Combatant, target, key, group, caster string, mods []rules.EffectModifier) error {
 	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
 	if err != nil {
 		return fmt.Errorf("list the effects: %w", err)
 	}
 	old := slices.DeleteFunc(rows, func(st playdb.CombatantState) bool {
-		return st.CombatantID != target || conv.OrZero(st.SourceKey) != key || conv.OrZero(st.GroupID) == group || enchant.OtherWeapon(mods, effectModifiers(st))
+		return st.CombatantID != target || conv.OrZero(st.SourceKey) != key || conv.OrZero(st.GroupID) == group || enchant.OtherWeapon(mods, effectModifiers(st)) ||
+			caster != "" && conv.OrZero(st.SourceID) != caster
 	})
 	return s.endEffectRows(ctx, c, cs, old, endReplaced)
 }
@@ -396,6 +412,20 @@ type effectState struct {
 	climb                        bool // a climbing speed equal to the walking one (Spider Climb)
 }
 
+// fallOfEffects gives the combatant an effect made unconscious the Prone, which stays when the effect ends (no undo
+// restores it: it was there then).
+func (c *combatTx) fallOfEffects(ctx context.Context, cb playdb.Combatant, st *effectState) error {
+	if c.kind == eventActionUndone {
+		return nil
+	}
+	conds, fell, err := c.fallFor(ctx, cb, st.conds)
+	if fell {
+		st.conds = conds
+		c.fell = appendOnce(c.fell, cb.ID)
+	}
+	return err
+}
+
 // refreshOne works out again the combatant cs[i] and writes what changed.
 func (s *Service) refreshOne(ctx context.Context, c *combatTx, cs []playdb.Combatant, rows []playdb.CombatantState, i int) error {
 	cb := cs[i]
@@ -405,6 +435,9 @@ func (s *Service) refreshOne(ctx context.Context, c *combatTx, cs []playdb.Comba
 	}
 	st := effectStateOf(cb, level, rows)
 	if st.conds, err = keepHeldRestraint(ctx, c, cb, st.conds); err != nil {
+		return err
+	}
+	if err := c.fallOfEffects(ctx, cb, &st); err != nil {
 		return err
 	}
 	if err := s.refreshMageArmor(ctx, c, cs, i, st.mods); err != nil {
@@ -422,10 +455,10 @@ func (s *Service) refreshOne(ctx context.Context, c *combatTx, cs []playdb.Comba
 	if err := s.dropStatesIfIncapacitated(ctx, c, cs[i]); err != nil {
 		return err
 	}
-	if err := s.dropConcentrationIfIncapacitated(ctx, c, cs[i]); err != nil {
+	if err := s.loseToIncapacity(ctx, c, &cs[i], nil); err != nil {
 		return err
 	}
-	if slices.Contains(st.conds, condProne) && !slices.Contains(cb.Conditions, condProne) {
+	if slices.Contains(st.conds, contestrule.CondProne) && !slices.Contains(cb.Conditions, contestrule.CondProne) {
 		return s.riderProne(ctx, c, cb.ID) // a rider or a mount an effect knocked prone owes its save or its dismount
 	}
 	return nil
@@ -528,15 +561,6 @@ func (s *Service) refreshMageArmor(ctx context.Context, c *combatTx, cs []playdb
 	}
 	cs[i].MageArmorAc = value
 	return nil
-}
-
-// dropConcentrationIfIncapacitated ends the concentration of a caster that cannot act (SRD,
-// Concentration: incapacitated).
-func (s *Service) dropConcentrationIfIncapacitated(ctx context.Context, c *combatTx, cb playdb.Combatant) error {
-	if cb.ConcentrationSpell == nil || !(combat.Creature{Conditions: cb.Conditions}).Incapacitated() {
-		return nil
-	}
-	return s.loseConcentration(ctx, c, cb)
 }
 
 // casting is the rows of one casting of an effect: they share a group and a source key.

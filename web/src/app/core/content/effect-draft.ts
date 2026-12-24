@@ -17,7 +17,7 @@ import { EFFECT_WRITERS, rangeFeet } from './effect-writers';
 import { rangeMeters, unreadableRange } from './effect-range';
 
 export type { EffectDraft, EffectInit, FeatureWithOptions } from './effect-draft.types';
-export { rangeMeters, unreadableRange } from './effect-range';
+export { rangeMeters, unreadableRange, UNREADABLE_RANGE, strictRangeFeet } from './effect-range';
 export { onlyProficientApplies, rangeFeet, splitTags } from './effect-writers';
 export {
   type ChoiceKind,
@@ -126,6 +126,8 @@ export function emptyEffect(type = ''): EffectDraft {
     silvered: false,
     adamantine: false,
     attackName: '',
+    line: '',
+    longRangeFt: 0,
     damageDice: '',
     rolls: [],
     atMost: 0,
@@ -217,6 +219,8 @@ export function effectToDraft(e: TableEffect): EffectDraft {
     silvered: e.silvered,
     adamantine: e.adamantine,
     attackName: e.attackName,
+    line: e.line,
+    longRangeFt: e.longRangeFt,
     damageDice: e.damageDice,
     rolls: [...e.rolls],
     atMost: e.atMost,
@@ -400,14 +404,6 @@ export function unreadableNumberPaths(
       .map((f) => `${base}[${k}].${f.name}`),
     ...(e.aura ? underAura(`${base}[${k}]`, effectUnreadable(e.aura)) : []),
   ]);
-}
-
-/** What the editor says of a range field it cannot read. */
-export const UNREADABLE_RANGE = 'Escreva só o número de metros, como 18 ou 4,5.';
-
-/** Like rangeFeet, but unreadable text is NaN instead of 0, so a field where 0 is valid cannot save it by accident. */
-export function strictRangeFeet(text: string): number {
-  return unreadableRange(text) ? Number.NaN : rangeFeet(text);
 }
 
 /** Whether a required field the switch of `missingRequired` does not name (a closed list, a text) is still empty: the table's own, else the draft's string of that name. */

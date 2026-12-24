@@ -17,12 +17,21 @@ type PushPlan struct {
 // between the two spaces (Mover.Side is the side of the pushed one), by feet: the squares of the straight line
 // (Euclidean, 5 ft a square) whose distance from the start is within the feet, up to the first one where its whole
 // space cannot go, squeezing where only a smaller space is left. occ holds the other creatures; any of them is in the way, whatever its size or side.
-func PlanPush(t grid.Terrain, occ grid.OccupantMap, mover grid.Mover, source grid.Space, from grid.Square, feet int) PushPlan {
+// With pull it goes toward the source instead and ends before the source's space. The first square is always within the
+// feet: a 5 ft diagonal is one square.
+func PlanPush(t grid.Terrain, occ grid.OccupantMap, mover grid.Mover, source grid.Space, from grid.Square, feet int, pull bool) PushPlan {
 	plan := PushPlan{To: from}
 	dc, dr := grid.Gap(source, grid.Space{At: from, Side: mover.Side})
-	for _, step := range pushLine(dc, dr, from, feet) {
-		if grid.LengthDFt(from, step.Square) > feet*10 {
+	if pull {
+		dc, dr = -dc, -dr
+	}
+	for i, step := range pushLine(dc, dr, from, feet) {
+		if i > 0 && grid.LengthDFt(from, step.Square) > feet*10 {
 			break
+		}
+		if pull && source.Overlaps(grid.Space{At: step.Square, Side: mover.Side}) {
+			plan.Short = true
+			return plan
 		}
 		mv := t.Move(plan.To, step.Square, occ, mover)
 		if Bars(mv, t.Held(grid.Space{At: plan.To, Side: mover.Side})) {
@@ -40,8 +49,8 @@ func Bars(mv grid.Move, was grid.Space) bool {
 	return mv.Blocked || slices.ContainsFunc(mv.Opens, func(sq grid.Square) bool { return !was.Has(sq) })
 }
 
-// pushLine is the straight line from the pushed creature's square outwards, in the direction (dc, dr), as far as the
-// whole squares of the push reach.
+// pushLine is the straight line from the moved creature's square in the direction (dc, dr), as far as the
+// whole squares of the move reach.
 func pushLine(dc, dr int, from grid.Square, feet int) []grid.Step {
 	norm := math.Hypot(float64(dc), float64(dr))
 	if norm == 0 {

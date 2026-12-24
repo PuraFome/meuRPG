@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -332,7 +333,7 @@ func (f *takeActionFlow) choose() error {
 	if f.action.GetViaUseFeature() {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("use UseFeature"))
 	}
-	if key == actionHide || key == actionHelp {
+	if key == contestrule.ActionHide || key == contestrule.ActionHelp {
 		return errHideOrHelp()
 	}
 	f.economy = f.action.GetAction().GetEconomy()
@@ -584,7 +585,7 @@ func (f *takeActionFlow) performFeature(ctx context.Context) (string, error) {
 	if fa.Standard != "" {
 		standard = fa.Standard
 	}
-	if standard == actionHide || standard == actionHelp {
+	if standard == contestrule.ActionHide || standard == contestrule.ActionHelp {
 		return "", errHideOrHelp()
 	}
 	spent, err := f.spendFeatureUse(ctx, fa)
@@ -681,7 +682,7 @@ func (f *takeActionFlow) cutFall(ctx context.Context, sheet link.Sheet) error {
 func (f *takeActionFlow) flurry(ctx context.Context, sheet link.Sheet) error {
 	who := f.who
 	last, hasLast := lastAttack(sheet, who)
-	if !f.v.master && (!who.ActionUsed || who.AttacksMade == 0 || !hasLast || last.Spell) {
+	if !f.v.master && (!who.ActionUsed || who.AttacksMade == 0 || !hasLast || last.WholeAction()) {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ATTACK_ACTION_FIRST, "Flurry of Blows comes after the Attack action")
 	}
 	if err := f.c.q.SetCombatantAttackState(ctx, playdb.SetCombatantAttackStateParams{ID: who.ID, ActionAttackKey: who.ActionAttackKey, BonusAttacksLeft: flurryStrikes}); err != nil {

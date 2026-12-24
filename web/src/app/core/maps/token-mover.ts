@@ -21,6 +21,7 @@ import {
   squaresBetween,
   stepsWords,
   stopLabel,
+  stoppedShort,
   targetAfter,
 } from './token-move';
 
@@ -267,7 +268,7 @@ export class TokenMover {
   private say(outcome: MoveOutcome, anchor: MapToken | undefined, to: Point): void {
     const notice = moveNotice(outcome, this.names(), !this.isMaster());
     const first: TokenMoveResult | undefined = outcome.results[0];
-    const short = outcome.results.find((r) => r.moved < r.asked);
+    const short = outcome.results.find(stoppedShort);
     const from = anchor ? { xBp: anchor.xBp, yBp: anchor.yBp } : to;
     const trail: MoveTrail | null =
       first && outcome.moved

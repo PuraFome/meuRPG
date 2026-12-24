@@ -11,6 +11,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	mountwords "github.com/PuraFome/meuRPG/backend/internal/play/mount"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -97,7 +98,7 @@ func (s *Service) carrySaveOn(ctx context.Context, c *combatTx, w playdb.Reactio
 // with no d20 and no window.
 func (s *Service) throwDownRider(ctx context.Context, c *combatTx, rider, mount playdb.Combatant, cause playv1.MountSaveCause) error {
 	ev := actionEvent{Round: c.enc.Round, Secret: c.fallSecret(rider, mount), Actor: rider.ID, Target: mount.ID}
-	ev.Reaction = &reactionEvent{Kind: string(reaction.MountSave), SaveDC: mountSaveDC, Cause: mountwords.CauseKey(cause), AutoFail: true}
+	ev.Reaction = &reactionEvent{Kind: string(reaction.MountSave), SaveDC: mountSaveDC, Cause: mountwords.CauseKey(cause), AutoFail: true, Apart: c.kind == ""}
 	return s.throwRider(ctx, c, rider, mount, &ev)
 }
 
@@ -145,7 +146,7 @@ func mountSaveGone(w playdb.ReactionWindow, t windowTrigger, byID map[string]pla
 		return true
 	}
 	if t.Cause == mountwords.CauseProne {
-		return !slices.Contains(rider.Conditions, condProne)
+		return !slices.Contains(rider.Conditions, contestrule.CondProne)
 	}
 	if !placed(mount) {
 		return true

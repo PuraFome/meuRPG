@@ -188,6 +188,10 @@ func (s *Service) settleEndedCombatants(ctx context.Context, c *combatTx, cs []p
 	if err := s.endCombatStates(ctx, c, cs); err != nil {
 		return err
 	}
+	held, err := s.concentrationHolders(ctx, c)
+	if err != nil {
+		return err
+	}
 	// The effects on the characters go back to game time with the rounds they have left.
 	if err := s.effectsToCharacters(ctx, c, cs, nil); err != nil {
 		return err
@@ -196,7 +200,10 @@ func (s *Service) settleEndedCombatants(ctx context.Context, c *combatTx, cs []p
 		return err
 	}
 	// The concentration the combatants carried goes back to the casts (casting_combat.go).
-	return s.endCarriedCasts(ctx, c, cs)
+	if err := s.endCarriedCasts(ctx, c, cs); err != nil {
+		return err
+	}
+	return s.keepConcentrations(ctx, c, cs, held) // the ones cast in the fight go on after it (casting_outlast.go)
 }
 
 // moveTokensToTheirSquares moves the tokens of the player characters, and of the creatures
@@ -237,7 +244,7 @@ func (s *Service) endOpenEncounter(ctx context.Context, tx pgx.Tx, q *playdb.Que
 	if err != nil {
 		return nil, nil, "", fmt.Errorf("list the combatants: %w", err)
 	}
-	c, err := s.openTx(ctx, combatTx{tx: tx, q: q, session: session, enc: enc, now: s.now(), svc: s, actorUserID: actorUserID, hints: &hints{}}) // never sent: the session is over, nobody is left to tell
+	c, err := s.settlingTx(ctx, combatTx{tx: tx, q: q, session: session, enc: enc, now: s.now(), actorUserID: actorUserID, hints: &hints{}}) // never sent: the session is over, nobody is left to tell
 	if err != nil {
 		return nil, nil, "", err
 	}

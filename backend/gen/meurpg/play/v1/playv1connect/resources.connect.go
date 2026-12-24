@@ -114,7 +114,9 @@ type ResourceServiceClient interface {
 	// session, or with ResourceBlocked COMBAT_OPEN while a combat is not ended;
 	// `invalid_argument` for a hit dice choice that is not the character's.
 	TakeRest(context.Context, *connect.Request[v1.TakeRestRequest]) (*connect.Response[v1.TakeRestResponse], error)
-	// SpendHitDice spends one hit die of the character on a short rest: the die
+	// SpendHitDice spends one hit die of the character at the end of a short rest: the latest
+	// rest of the open session is a short one the master took, and no combat has begun in the
+	// session since it (a combat still in setup does not end the rest). The die
 	// is rolled and the Constitution modifier added, and the character regains
 	// that many hit points (SRD 5.1, "Short Rest"). The player decides whether to
 	// spend another one after each roll, so one call spends one die. The
@@ -131,7 +133,10 @@ type ResourceServiceClient interface {
 	// the extra die too; a typed roll sends its face in `typed_song_face`.
 	//
 	// Errors: `permission_denied` for another player's character;
-	// `failed_precondition` with ResourceBlocked NO_HIT_DICE_LEFT, or
+	// `failed_precondition` with ResourceBlocked COMBAT_OPEN while a combat is running,
+	// NO_SHORT_REST when a short rest has not just ended (the master's call too: the
+	// correction of the vitals is the way past it), HIT_POINTS_FULL when the character is at
+	// its hit point maximum, NO_HIT_DICE_LEFT, or
 	// SONG_OF_REST_FACE_NEEDED for a typed roll that lacks the song's face, or with
 	// EncounterBlocked TARGET_DEAD for a character with three failed death saves;
 	// `invalid_argument` for a die size the character does not have, or a typed face
@@ -600,7 +605,9 @@ type ResourceServiceHandler interface {
 	// session, or with ResourceBlocked COMBAT_OPEN while a combat is not ended;
 	// `invalid_argument` for a hit dice choice that is not the character's.
 	TakeRest(context.Context, *connect.Request[v1.TakeRestRequest]) (*connect.Response[v1.TakeRestResponse], error)
-	// SpendHitDice spends one hit die of the character on a short rest: the die
+	// SpendHitDice spends one hit die of the character at the end of a short rest: the latest
+	// rest of the open session is a short one the master took, and no combat has begun in the
+	// session since it (a combat still in setup does not end the rest). The die
 	// is rolled and the Constitution modifier added, and the character regains
 	// that many hit points (SRD 5.1, "Short Rest"). The player decides whether to
 	// spend another one after each roll, so one call spends one die. The
@@ -617,7 +624,10 @@ type ResourceServiceHandler interface {
 	// the extra die too; a typed roll sends its face in `typed_song_face`.
 	//
 	// Errors: `permission_denied` for another player's character;
-	// `failed_precondition` with ResourceBlocked NO_HIT_DICE_LEFT, or
+	// `failed_precondition` with ResourceBlocked COMBAT_OPEN while a combat is running,
+	// NO_SHORT_REST when a short rest has not just ended (the master's call too: the
+	// correction of the vitals is the way past it), HIT_POINTS_FULL when the character is at
+	// its hit point maximum, NO_HIT_DICE_LEFT, or
 	// SONG_OF_REST_FACE_NEEDED for a typed roll that lacks the song's face, or with
 	// EncounterBlocked TARGET_DEAD for a character with three failed death saves;
 	// `invalid_argument` for a die size the character does not have, or a typed face

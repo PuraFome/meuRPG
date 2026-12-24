@@ -94,6 +94,9 @@ describe('token movement outside combat (B2)', () => {
         'Ninguém atravessa parede. Tor andou 3 m.',
       );
       expect(moveNotice(stop(MapMoveStop.LOCKED, 4), names).text).toContain('porta está trancada');
+      expect(plain(moveNotice(stop(MapMoveStop.TRAP, 2), names).text)).toBe(
+        'Parou: uma armadilha disparou. Tor andou 3 m.',
+      );
     });
 
     it('says nobody moved when a group does not fit, and who is in the way', () => {
@@ -106,6 +109,51 @@ describe('token movement outside combat (B2)', () => {
       expect(notice.lead).toBe('Ninguém se moveu.');
       expect(notice.text).toContain('Jabuti não cabe ali');
       expect(notice.text).toContain('tire Jabuti da seleção');
+    });
+
+    describe('a token stopped short of where it was sent though it walked as many squares (MR-035)', () => {
+      // Destination (+3,+5) with the trap at (+3,+4): 5 squares asked, 5 walked.
+      const reasons = [
+        ['a trap', MapMoveStop.TRAP, 'Parou: uma armadilha disparou.'],
+        ['a wall', MapMoveStop.WALL, 'Ninguém atravessa parede.'],
+      ] as const;
+      const move = (...results: TokenMoveResult[]): MoveOutcome => ({
+        moved: true,
+        blocked: '',
+        results,
+      });
+
+      for (const [what, reason, sentence] of reasons) {
+        it(`tells the player of ${what}`, () => {
+          const notice = moveNotice(move(result('Brisa', 5, 5, reason)), names, true);
+          expect([notice.tone, notice.lead, plain(notice.text)]).toEqual([
+            'stopped',
+            'O movimento parou antes.',
+            `${sentence} Brisa andou 5 (7,5 m).`,
+          ]);
+        });
+
+        it(`tells the master of ${what}, for one token`, () => {
+          const notice = moveNotice(move(result('Tor', 5, 5, reason)), names);
+          expect([notice.tone, notice.lead, plain(notice.text)]).toEqual([
+            'stopped',
+            'O movimento parou antes.',
+            `${sentence} Tor andou 7,5 m.`,
+          ]);
+        });
+
+        it(`tells the master of ${what}, in a group`, () => {
+          const notice = moveNotice(
+            move(result('Tor', 5, 5), result('Brisa', 5, 5, reason)),
+            names,
+          );
+          expect([notice.tone, notice.lead, plain(notice.text)]).toEqual([
+            'stopped',
+            'O movimento parou antes.',
+            `${sentence} Brisa andou 7,5 m.`,
+          ]);
+        });
+      }
     });
 
     describe("the player's own words (C9-02)", () => {
@@ -130,6 +178,12 @@ describe('token movement outside combat (B2)', () => {
         expect(plain(notice.text)).toBe(
           'O próximo quadrado está marcado como “Não dá para passar”. Brisa andou 2 (3 m).',
         );
+      });
+
+      it('says a trap fired when the walk was stopped by one', () => {
+        const notice = moveNotice(one(3, 2, MapMoveStop.TRAP), names, true);
+        expect(notice.lead).toBe('O movimento parou antes.');
+        expect(plain(notice.text)).toBe('Parou: uma armadilha disparou. Brisa andou 2 (3 m).');
       });
 
       it('says no reason when the server had none to give (a square she has not seen, RN-10)', () => {

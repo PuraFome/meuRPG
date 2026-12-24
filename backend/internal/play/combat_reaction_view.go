@@ -136,12 +136,17 @@ func (wv *windowView) openOne(w playdb.ReactionWindow, order []reaction.Window, 
 	return pw, nil
 }
 
-// tellsWait says the reader's wait tells of the window. A saving throw of an effect or of a concentration is told to a reader
-// who sees who makes it, and always when a player's combatant makes it.
+// tellsWait says the reader's wait tells of the window.
 func (wv *windowView) tellsWait(w playdb.ReactionWindow, reactor *playdb.Combatant) bool {
+	return waitToldToAll(w, reactor) || wv.v.sees(*reactor)
+}
+
+// waitToldToAll says every reader's wait tells of the window. Of a saving throw of an effect or of a concentration that no
+// player's combatant makes, only the wait of a reader who sees who makes it does.
+func waitToldToAll(w playdb.ReactionWindow, reactor *playdb.Combatant) bool {
 	switch reaction.Kind(w.Kind) {
 	case reaction.EffectSave, reaction.Concentration:
-		return reactor == nil || reactor.UserID != nil || reactor.Kind == kindPlayer || wv.v.sees(*reactor)
+		return reactor == nil || reactor.UserID != nil || reactor.Kind == kindPlayer
 	}
 	return true
 }

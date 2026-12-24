@@ -1,5 +1,6 @@
 import { partsFlat, splitFields, typedBonusLine } from '../../../../core/combat/typed-fields';
 import { amountIgnoring } from '../../../../core/combat/amount-ignoring';
+import { weaponAlone } from '../../../../core/combat/second-creature';
 import {
   type Combatant,
   type Encounter,
@@ -54,8 +55,25 @@ export function trapLabel(p: PendingDamage, all: readonly PendingDamage[]): stri
   return same.length > 1 ? `${word} (${same.indexOf(p) + 1} de ${same.length})` : word;
 }
 
-/** The target's hit points before and after `total` damage: the points of the form a druid in Wild Shape wears. */
-function plainLine(target: Combatant, total: number): string {
+/** What the preview of a damage reads of its target: a combatant, or a character outside a combat. */
+export type HitPointsTarget = Pick<
+  Combatant,
+  | 'label'
+  | 'hitPointsCurrent'
+  | 'hitPointsMax'
+  | 'hitPointsTemporary'
+  | 'wildShapeBeastKey'
+  | 'wildShapeBeastNamePt'
+  | 'wildShapeHitPointsCurrent'
+  | 'wildShapeHitPointsMax'
+>;
+
+/** The target's own hit points before and after `total` damage, `temporary` ones first. */
+function plainLine(
+  target: HitPointsTarget,
+  total: number,
+  temporary = target.hitPointsTemporary ?? 0,
+): string {
   if (target.hitPointsMax === undefined) {
     return '';
   }
@@ -64,13 +82,13 @@ function plainLine(target: Combatant, total: number): string {
     target.label,
     own,
     target.hitPointsMax,
-    hitPointsAfter(own, target.hitPointsTemporary ?? 0, total),
+    hitPointsAfter(own, temporary, total),
   );
 }
 
-/** The target's hit points before and after the damage. A druid in Wild Shape loses the beast's points first
- * ("Lobo: 11 de 11 PV, depois 4"); what the beast cannot take passes to the druid (SRD 5.1, "Wild Shape"). */
-export function effectLine(target: Combatant, total: number): string {
+/** The target's hit points before and after the damage. A druid in Wild Shape loses the temporary points first, then
+ * the beast's ("Lobo: 11 de 11 PV, depois 4"); what the beast cannot take passes to the druid (SRD 5.1, "Wild Shape"). */
+export function effectLine(target: HitPointsTarget, total: number): string {
   const beastCurrent = target.wildShapeHitPointsCurrent;
   const beastMax = target.wildShapeHitPointsMax;
   if (target.wildShapeBeastKey === '' || beastCurrent === undefined || beastMax === undefined) {
@@ -80,11 +98,11 @@ export function effectLine(target: Combatant, total: number): string {
     target.wildShapeBeastNamePt || 'Forma animal',
     beastCurrent,
     beastMax,
-    hitPointsAfter(beastCurrent, 0, total),
+    hitPointsAfter(beastCurrent, target.hitPointsTemporary ?? 0, total),
   );
-  const over = total - beastCurrent;
+  const over = total - (target.hitPointsTemporary ?? 0) - beastCurrent;
   if (over > 0 && target.hitPointsMax !== undefined) {
-    return `${line}; o resto (${over}) passa para ${plainLine(target, over)}`;
+    return `${line}; o resto (${over}) passa para ${plainLine(target, over, 0)}`;
   }
   return line;
 }
@@ -139,6 +157,12 @@ export function zoneLabel(p: PendingDamage, e: Encounter): string {
     (z) => z.spellKey === p.attackKey && z.ownerCombatantId === p.attackerId,
   );
   return zone ? `Zona de magia: ${zone.spellNamePt}` : '';
+}
+
+/** "Passo em Chamas: Goblin 1 se moveu" for the damage a cantrip's mark opens: the server names the spell, the target
+ * is the one the reader reads. */
+export function markLabel(p: PendingDamage, target: Combatant | undefined): string {
+  return p.moveMarkNamePt ? `${p.moveMarkNamePt}: ${target?.label ?? 'o alvo'} se moveu` : '';
 }
 
 /** Divine Smite's dice stay out of every group and keep their own key: the server refuses to take them out. */
@@ -249,10 +273,24 @@ export function totalOf(p: PendingDamage, ignored: readonly string[] = []): numb
   return amountIgnoring(p, p.status === PendingDamageStatus.ROLLED ? ignored : []);
 }
 
+const SECOND_CREATURE_LINE =
+  'Este dano também atingiu outra criatura. Para tirar um extra, desfaça o dano e role de novo.';
+
+/** The extras that may come out, or, when the roll also hurt a second creature, none and the line that says what to do.
+ * A rolled damage says so with its second dice. */
+function takeOutOf(p: PendingDamage) {
+  const removable = removableKeys(p);
+  const offered = (p.partRolls ?? []).some((r) => r.counted && removable.has(r.partKey));
+  return p.secondDice && offered
+    ? { removable: new Set<string>(), noTakeOut: SECOND_CREATURE_LINE }
+    : { removable, noTakeOut: '' };
+}
+
 /** One typed field for each part when the dice come in more than one, else none (one `typed_sum`). */
 function typedByPart(p: PendingDamage) {
-  const flat = partsFlat(p.parts ?? []);
-  return { fields: splitFields(p.parts ?? []), partsFlat: flat, partsNote: typedBonusLine(flat) };
+  const parts = weaponAlone(p.attackKey ?? '', p.parts ?? []);
+  const flat = partsFlat(parts);
+  return { fields: splitFields(parts), partsFlat: flat, partsNote: typedBonusLine(flat) };
 }
 
 /** The card's accessible name and its title; a damage may have no attacker (a lasting effect's, a spell zone's). */
@@ -262,6 +300,26 @@ function names(p: PendingDamage, attacker: Combatant | undefined, target: Combat
   return attacker
     ? { groupName: `${word} de ${attacker.label} em ${on}`, title: `${attacker.label} em ${on}` }
     : { groupName: `${word} em ${on}`, title: `${word} em ${on}` };
+}
+
+/** Where the damage comes from: the trap, the area and the mark a move spent, and the lines of those there are, in order. */
+function sourcesOf(
+  p: PendingDamage,
+  e: Encounter,
+  all: readonly PendingDamage[],
+  target: Combatant | undefined,
+) {
+  const labels = {
+    trapLabel: trapLabel(p, all),
+    zoneLabel: zoneLabel(p, e),
+    markLabel: markLabel(p, target),
+  };
+  const sources = [
+    { testId: 'trap-part', line: labels.trapLabel },
+    { testId: 'zone-part', line: labels.zoneLabel },
+    { testId: 'mark-part', line: labels.markLabel },
+  ].filter((s) => s.line);
+  return { ...labels, sources };
 }
 
 /** One pending damage as its card shows it. */
@@ -282,8 +340,9 @@ export function pendingCard(
     p,
     total,
     ...typedByPart(p),
-    /** The extras the master may take out: the ones the player could choose, while they count, and no damage-type sum covers. */
-    removable: removableKeys(p),
+    /** The extras the master may take out (the ones the player could choose, while they count and no damage-type sum
+     * covers them) and the line in their place. */
+    ...takeOutOf(p),
     plans: plansOf(p, attacker, target, saves),
     typeNames: typeNames(p),
     autoKeys: new Set((p.parts ?? []).filter((x) => x.auto).map((x) => x.key)),
@@ -292,13 +351,12 @@ export function pendingCard(
     /** A part of a typed group was taken out: the damage waits for the sum of that type alone. */
     ...groupSumCard(p, removals, target),
     weapon: weaponName(p),
-    rolls: p.partRolls ?? [],
+    rolls: weaponAlone(p.attackKey ?? '', p.partRolls ?? []),
     steps: p.steps ?? [],
     rolled,
     awaiting: p.status === PendingDamageStatus.AWAITING_REACTION,
     held: heldText(p, e, target),
-    trapLabel: trapLabel(p, all),
-    zoneLabel: zoneLabel(p, e),
+    ...sourcesOf(p, e, all, target),
     attacker: attacker?.label ?? '',
     target: target?.label ?? '',
     ...names(p, attacker, target),

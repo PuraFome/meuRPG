@@ -8,8 +8,13 @@ The code is `zones_*.go` in `backend/internal/play`; the rules are in [Rules](..
 A zone is a row of `spell_zones` ([data](../../data/combat.md#spell_zones)): the combat, the caster (`owner_id`), the spell, the squares it covers now, and what a trigger needs (the save and the damage as the cast made them).
 It is not a lasting effect (RN-22).
 A lasting effect belongs to one target and has its own clock; a zone has no single target and carries geometry.
-Its life has three points, each a single call: the cast makes it (`createZone`), the end of a concentration deletes it (`endZonesOf`, called by `endConcentrationEffects`, so every way a concentration ends reaches it, `stopConcentrating` and `endConcentrationAtZero` included), and the start of the caster's turn deletes it when its round is out (`endZonesOutOfTime`).
+Its life has three points, each a single call: the cast makes it (`createZone`), the end of a concentration ends it (`endZonesOf`, called by `endConcentrationEffects`, so every way a concentration ends reaches it, `stopConcentrating` and `endConcentrationAtZero` included), and the start of the caster's turn deletes it when its round is out (`endZonesOutOfTime`).
 The foreign keys delete it with the combat or the caster.
+
+An area that ends with its concentration is marked (`ended_at`), not deleted, and every read of the live areas (`listZones`, `GetSpellZone`, the sight of `mapseam.go`) leaves it out in its SQL: it covers nothing, catches nobody, hides nothing and answers as an area that does not exist.
+The change keeps the ids in its event (`ended_zones`, sent to nobody) and the ids of the "ended" lines (`ended_lines`).
+The undo clears the mark (`endedZonesBack`), after it has given the concentrations back and only for a caster that concentrates on the area's spell again, so the area returns with its squares, end round and hit marks, and the fog looks again (`zonesMoved`).
+The saving throws the area was asking when it ended are closed and are not opened again by the undo.
 
 `zonedef.Defs` (`play/zonedef`) is the table of the thirteen spells: kind (damage, restrain, prone, open, retch, spikes or wall), shape and size (`growsFt` is what a slot above the spell's level adds to the radius, `SizeAt`), how the cast places it (`AreaPlacement`), how it moves, how far from it a creature is near it (`NearFt`), the save, when it catches (`OnEnter`, `OnStart`, `OnCast`, `OnTurnEnd`), the effect a restraint puts on a creature (`RestrainKey`), whether it spares the caster's side, whether the cast still hits the creatures inside, and what it does to sight (`Sight`: none, cloud or dark).
 Another spell with a lingering area is another row, plus its entry in the catalogue of lasting effects if it also puts an effect on its targets.
@@ -44,7 +49,7 @@ The undo of the cast puts it all back: the conditions from the recorded `castHit
 The `spell_zone_triggered` lines of the cast and the `lasting_effect_saved` line of an answer to it never close the undo chain (`chainCastZoneCatch`).
 The cast's event keeps its place (`placed`, `area_col`, `area_row`).
 The cast's `cast_id` is on the zone.
-The undo of the cast deletes the zone with that id (`castEffectsBack`).
+The undo of the cast deletes the zone with that id (`castZonesBack`).
 
 ### The sphere
 
@@ -128,6 +133,8 @@ A catch that asks no save goes with the movement that opened it ([A damage that 
 ## A damage that waits
 
 A zone that asks no save opens a pending damage and writes its line before the roll (`catchWithoutSave`).
+The [mark of a move](attacks-and-damage.md#the-mark-of-a-move) opens its damage the same way (`openWaitingDamage`).
+The damage of a mark on a creature the caster's player does not see has no attacker: only the master lists and rolls it.
 The line is `spell_zone_triggered` with change `damage` and the pending damage in the event (`zoneDamageLine`).
 The log sets `CombatLogEffect.awaits_roll` on it until the damage is rolled.
 Whoever rolls the caster's damage may roll it on anyone's turn.
@@ -139,7 +146,7 @@ A damage discarded before it landed sets `CombatLogEffect.discarded` instead, ne
 Its `amount` is what an attack's discarded damage gives the same reader, and 0 when it was never rolled.
 The app says "12 de dano perfurante descartado" or "o dano foi descartado".
 [Discarding](#discarding-a-damage-that-waits) lists the ways it happens.
-The undo of a movement (a move, a mount, a dismount or a cast that pushes or teleports) takes these damages away (`takeBackZoneDamages`).
+The undo of a movement (a move, a mount, a dismount, a cast that pushes or teleports, or the push or pull of a feature's answer) takes these damages away (`takeBackZoneDamages`).
 It deletes the pending damage, the line and the zone's mark on the creature.
 A damage already rolled or applied is undone first, as the newer action.
 A catch at the end of a turn cannot be taken back, because a turn passing is not undoable; its roll can.
@@ -207,7 +214,7 @@ Without a map, `zone.holds` says whether the creature is listed.
   A spell with only somatic or material components is cast as usual.
 - **Thunder.** `modifiersOf` (the steps of a damage, `combat_parts.go`) adds an immunity step to thunder damage.
   The step names no source, so it tells a player nothing of a hidden caster's Silence.
-  `afterResistance` (the damage of zones, effects, traps and reactions) adds thunder to the immunities of a target inside.
+  `settleDamage` (the damage of zones, effects, traps and reactions, `combat_landing.go`) goes through the same modifiers, so a target inside is immune to thunder there too.
   Both read the zones when the damage lands, so a creature pushed in or out by the same cast counts where it stands then.
 - **Deafened.** The condition is derived, not stored: `loadEncounter` gives the combatants inside a Silence the `condition:deafened` key (`withSilenceDeaf`), so every read of the combat shows it and nothing is written.
   Vicious Mockery's check of a target that cannot hear (`cannotHear`) reads the zone too, and a stored `condition:deafened`.
@@ -339,7 +346,8 @@ Whether an NPC attacks a player it cannot see with disadvantage is not ruled, no
 A zone without a map has no squares and no origin.
 A player gets the zones of casters they `sees` (not hidden, not in the dark of a fog map); the master gets all, with `SPELL_ZONE_VISIBILITY_MASTER_ONLY` on the zones of hidden casters.
 `rounds_left` is the round the zone ends at, minus the current round, 0 for a zone with no round count.
-The hint of a hidden caster's area goes to the master alone: its move, its end by the master (`publishZoneHint`; `EndConcentration` too, when the area is all the concentration held) and the undo of its move or edit (`publishUndone`).
+The hint of a hidden caster's area goes to the master alone: its move, its end by the master (`publishZoneHint`) and the undo of its move or edit (`publishUndone`).
+When it ends with the concentration that held it, the players whose creature stood in it are told too ([Combat](combat.md#who-sees-what-rn-10-rn-20)).
 The event of a catch is `Secret` for a hidden caster or a hidden creature, and its actor is the caster and its target the creature, so the log's own rule hides it from a player who does not see either (RN-10); the DC is the master's, and the target's player's with `show_save_dc` on (`effectLogRoll`).
 The master and the caster's own player also read `catches` (when the zone catches: `enter`, `start`, `turn_end`, `travel`) and, for a zone moved by hand, `move_range_ft`, `move_offered` and `move_blocked`.
 `move_offered` is true on the caster's turn alone, and `move_blocked` says the cost is spent; no other player gets any of these.

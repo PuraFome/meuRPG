@@ -224,3 +224,186 @@ describe('the ended line of a hit effect', () => {
     );
   });
 });
+
+describe('the log lines of a push or a pull a feature offered', () => {
+  const offer = (over: object, entry: object = {}): CombatLogEntry =>
+    create(CombatLogEntrySchema, {
+      id: 'f',
+      kind: CombatLogKind.HIT_RIDER,
+      actorLabel: 'Brisa',
+      targetLabel: 'Zumbi 1',
+      key: 'feature',
+      hitRider: {
+        choice: HitRiderChoice.PUSH,
+        result: HitRiderLogResult.APPLIED,
+        sourceNamePt: 'Puxão Sombrio',
+        pushedFt: 10,
+        ...over,
+      } as never,
+      ...entry,
+    });
+  const text = (e: CombatLogEntry) => clean(logLine(e, '', ctx)!.text);
+  const stop = 'que parou antes: parede, porta, borda do mapa ou criatura';
+
+  it('says who used the feature and how far the push went', () => {
+    expect(text(offer({}))).toBe(' usou Puxão Sombrio em Zumbi 1: empurrão de 3 m · 2 quadrados');
+  });
+
+  it('says a pull toward the attacker', () => {
+    const line = offer({ choice: HitRiderChoice.PULL, pulled: true, pushedFt: 5 });
+    expect(text(line)).toBe(' usou Puxão Sombrio em Zumbi 1: puxão de 1,5 m · 1 quadrado');
+  });
+
+  it('says a stop without saying what stopped it', () => {
+    const line = offer({ pushedFt: 5, pushStopped: true });
+    expect(text(line)).toBe(
+      ` usou Puxão Sombrio em Zumbi 1: empurrão de 1,5 m · 1 quadrado, ${stop}`,
+    );
+  });
+
+  it('says how the save ended, and nothing of the roll to who reads none', () => {
+    expect(text(offer({ result: HitRiderLogResult.SAVED, pushedFt: 0 }))).toBe(
+      ' usou Puxão Sombrio em Zumbi 1: Zumbi 1 passou no teste e não saiu do lugar',
+    );
+    expect(text(offer({ result: HitRiderLogResult.FAILED }))).toBe(
+      ' usou Puxão Sombrio em Zumbi 1: Zumbi 1 falhou no teste; empurrão de 3 m · 2 quadrados',
+    );
+  });
+
+  it('leaves the move to the master without a map', () => {
+    expect(text(offer({ pushedFt: 0, pushNoMap: true }))).toBe(
+      ' usou Puxão Sombrio em Zumbi 1: o mestre posiciona a criatura, porque o combate não tem mapa',
+    );
+  });
+
+  it('says a refusal', () => {
+    const line = offer({
+      choice: HitRiderChoice.DECLINE,
+      result: HitRiderLogResult.DECLINED,
+      pushedFt: 0,
+    });
+    expect(text(line)).toBe(' dispensou Puxão Sombrio em Zumbi 1');
+  });
+
+  it('says a creature that did not move, with the same list of what stops it', () => {
+    const line = offer({ choice: HitRiderChoice.PULL, pushedFt: 0, pushStopped: true });
+    expect(text(line)).toBe(
+      ' usou Puxão Sombrio em Zumbi 1: não saiu do lugar: parede, porta, borda do mapa ou criatura',
+    );
+  });
+
+  it('says a refusal of an unnamed feature', () => {
+    const line = offer({
+      choice: HitRiderChoice.DECLINE,
+      result: HitRiderLogResult.DECLINED,
+      sourceNamePt: '',
+      pushedFt: 0,
+    });
+    expect(text(line)).toBe(' dispensou uma característica em Zumbi 1');
+  });
+
+  it('keeps an unnamed feature of an NPC apart from the monk', () => {
+    expect(text(offer({ sourceNamePt: '' }))).toBe(
+      ' usou uma característica em Zumbi 1: empurrão de 3 m · 2 quadrados',
+    );
+  });
+});
+
+describe('the parts of a weapon cantrip hit in the log (#868)', () => {
+  it('names the weapon alone, the spell having its own line', () => {
+    const line = logLine(
+      create(CombatLogEntrySchema, {
+        id: 'a',
+        kind: CombatLogKind.ATTACK,
+        actorLabel: 'Brisa',
+        targetLabel: 'Zumbi 1',
+        key: 'spell:x@mesa@equipment:dagger',
+        damage: {
+          amount: 5,
+          status: PendingDamageStatus.APPLIED,
+          parts: [
+            {
+              partKey: 'weapon',
+              labelPt: 'Lâmina de Brasa com Adaga',
+              diceCount: 1,
+              diceSides: 4,
+              faces: [2],
+              flat: 3,
+              sum: 2,
+              counted: true,
+            },
+          ],
+        },
+      }),
+      '',
+      ctx,
+    )!;
+    expect(line.notes?.map(clean)).toContain('Adaga 1d4 (2) + 3 = 5');
+  });
+});
+
+describe('the log line of the lasting effect a feature offered on a hit (#869)', () => {
+  const line = (over: object = {}, master = false) =>
+    logLine(
+      create(CombatLogEntrySchema, {
+        id: 'f',
+        kind: CombatLogKind.HIT_RIDER,
+        actorLabel: 'Brisa',
+        targetLabel: 'Goblin 2',
+        key: 'feature',
+        hitRider: {
+          choice: HitRiderChoice.APPLY,
+          result: HitRiderLogResult.APPLIED,
+          sourceNamePt: 'Frio nos Ossos',
+          ...over,
+        } as never,
+      }),
+      '',
+      { master, players: new Set(['Brisa']) },
+    )!;
+
+  it.each([
+    [{}, ' usou Frio nos Ossos em Goblin 2: aplicado'],
+    [
+      { result: HitRiderLogResult.SAVED },
+      ' usou Frio nos Ossos em Goblin 2: Goblin 2 passou no teste',
+    ],
+    [
+      { result: HitRiderLogResult.FAILED },
+      ' usou Frio nos Ossos em Goblin 2: Goblin 2 falhou no teste; aplicado',
+    ],
+    [{ sourceNamePt: '' }, ' usou uma característica em Goblin 2: aplicado'],
+    [{ choice: HitRiderChoice.DECLINE }, ' dispensou Frio nos Ossos em Goblin 2'],
+  ])('says what the effect did, with no move (%o)', (over, said) => {
+    expect(clean(line(over).text)).toBe(said);
+  });
+
+  it("adds the reason an immune target got nothing on the master's line, which alone carries it", () => {
+    expect(clean(line({ noEffectPt: 'o alvo é imune à condição' }, true).text)).toBe(
+      ' usou Frio nos Ossos em Goblin 2: aplicado, sem efeito (o alvo é imune à condição)',
+    );
+  });
+
+  it('adds the reason after a passed save too', () => {
+    const over = { result: HitRiderLogResult.SAVED, noEffectPt: 'o alvo é imune à condição' };
+    expect(clean(line(over, true).text)).toBe(
+      ' usou Frio nos Ossos em Goblin 2: Goblin 2 passou no teste, sem efeito (o alvo é imune à condição)',
+    );
+  });
+
+  it.each([
+    [{ noEffect: true }, false, ' usou Frio nos Ossos em Goblin 2: não teve efeito'],
+    [
+      { noEffect: true, result: HitRiderLogResult.FAILED },
+      false,
+      ' usou Frio nos Ossos em Goblin 2: Goblin 2 falhou no teste; não teve efeito',
+    ],
+    [
+      { noEffect: true, noEffectReasonMaster: 'o alvo está protegido' },
+      true,
+      ' usou Frio nos Ossos em Goblin 2: não teve efeito (o alvo está protegido)',
+    ],
+  ])("says a ward's effect had none (%o)", (over, master, said) => {
+    expect(clean(line(over, master).text)).toBe(said);
+  });
+});

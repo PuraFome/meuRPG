@@ -83,7 +83,7 @@ func TestFiringProtoGoldenOfEveryViewer(t *testing.T) {
 		}
 		return 0, false
 	}
-	amount := func(id string) (int32, bool) { return 2, id == "p-2" }
+	amount := func(id string) (int32, int32, bool) { return 2, 2, id == "p-2" }
 	for _, tc := range []struct {
 		viewer string
 		view   trapView

@@ -71,15 +71,16 @@ describe('PendingDamages: the parts of a rolled damage and its resistance steps'
     applyDamage: vi.fn(),
   };
 
-  function setup() {
+  function setup(more: { pendings?: never[]; state?: CombatState; applied?: never[] } = {}) {
     TestBed.configureTestingModule({
       providers: [{ provide: CombatClient, useValue: fakeCombatClient(api) }],
     });
     const fixture = TestBed.createComponent(PendingDamages);
-    fixture.componentRef.setInput('pendings', [pending]);
+    fixture.componentRef.setInput('pendings', more.pendings ?? [pending]);
+    fixture.componentRef.setInput('applied', more.applied ?? []);
     fixture.componentRef.setInput('encounter', enc);
     fixture.componentRef.setInput('campaignId', 'camp');
-    fixture.componentRef.setInput('state', new CombatState());
+    fixture.componentRef.setInput('state', more.state ?? new CombatState());
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const plain = () => el.textContent!.replace(/\s+/g, ' ');
@@ -116,6 +117,61 @@ describe('PendingDamages: the parts of a rolled damage and its resistance steps'
       'a mesa não usa',
       expect.any(String),
     );
+  });
+
+  const line =
+    'Este dano também atingiu outra criatura. Para tirar um extra, desfaça o dano e role de novo.';
+  /** The server sends the second dice on a rolled damage whose roll also hurt a second creature, and only then. */
+  const secondDice = { diceCount: 1, diceSides: 8, bonus: 3, damageTypePt: 'fogo' };
+  const hurt = { ...(pending as object), secondDice } as never;
+
+  it('says why in place of "Tirar" on a waiting damage that also hurt a second creature', () => {
+    const { el, plain } = setup({ pendings: [hurt] });
+    expect(el.querySelectorAll('.take')).toHaveLength(0);
+    expect(plain()).toContain(line);
+  });
+
+  it('says why on the applied damage a take-out could undo', () => {
+    const applied = { ...(hurt as object), status: PendingDamageStatus.APPLIED } as never;
+    const { el, plain } = setup({ pendings: [], applied: [applied] });
+    expect(el.querySelectorAll('.take')).toHaveLength(0);
+    expect(plain()).toContain(line);
+  });
+
+  const plainOne = { ...(pending as object), id: 'p2' } as never;
+
+  it.each([
+    ['first', [hurt, plainOne], [true, false]],
+    ['last', [plainOne, hurt], [false, true]],
+  ])(
+    'answers each of two attacks on the same target by its own damage, the second creature %s',
+    (_, pendings, hurts) => {
+      const { el } = setup({ pendings: pendings as never[] });
+      const cards = Array.from(el.querySelectorAll('.dmg'));
+      expect(cards.map((c) => c.textContent!.replace(/\s+/g, ' ').includes(line))).toEqual(hurts);
+      expect(cards.map((c) => c.querySelectorAll('.take').length === 1)).toEqual(
+        hurts.map((h) => !h),
+      );
+    },
+  );
+
+  it('names the weapon alone in the breakdown of a weapon cantrip', () => {
+    const rolls = (pending as unknown as { partRolls: object[] }).partRolls;
+    const cantrip = {
+      ...(pending as object),
+      attackKey: 'spell:x@mesa@equipment:dagger',
+      partRolls: [{ ...rolls[0], labelPt: 'Lâmina de Brasa com Adaga' }, rolls[1]],
+    } as never;
+    const { el } = setup({ pendings: [cantrip] });
+    const rows = el.querySelector('ul.rows')!.textContent!;
+    expect(rows).toContain('Adaga');
+    expect(rows).not.toContain('com Adaga');
+  });
+
+  it('keeps "Tirar", and no line, where nobody was picked', () => {
+    const { el, plain } = setup();
+    expect(el.querySelectorAll('.take')).toHaveLength(1);
+    expect(plain()).not.toContain(line);
   });
 
   it('sends the sources of the resistances the master chose to ignore when it applies', async () => {

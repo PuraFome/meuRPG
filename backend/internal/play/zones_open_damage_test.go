@@ -761,3 +761,31 @@ func TestUndoOfAnEntryIntoTheWallTakesItsMark(t *testing.T) {
 		t.Errorf("hits after entering again = %v, want one", got)
 	}
 }
+
+// A zone's damage is a spell's: a barbed devil, resistant to nonmagical piercing, takes all of the spikes'.
+func TestAZonesDamageIsNotHalvedByTheResistanceToNonmagicalAttacks(t *testing.T) {
+	t.Parallel()
+	c := spikeCave(t)
+	c.castSpikes(t, 14, 7)
+	e := c.get(t, c.master)
+	res := c.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) {
+		r.CreatureKey, r.Count, r.Hidden = "monster:barbed-devil", 1, new(false)
+	})
+	devil := ""
+	for _, x := range res.GetEncounter().GetCombatants() {
+		if x.GetId() == res.GetCombatantIds()[0] {
+			devil = x.GetLabel()
+		}
+	}
+	c.mustMove(t, c.master, devil, 19, 7) // one square outside; before its turn, or the placement spends its movement
+	c.passTo(t, e, devil)
+	before, _, _ := c.hp(t, devil)
+	if _, err := c.move(t, c.master, devil, 17, 7); err != nil { // two squares in: the spikes cost double
+		t.Fatalf("MoveCombatant(%s through the spikes) error = %v", devil, err)
+	}
+	p := c.openSpikes(t, c.caio, "Toren")
+	c.mustDamage(t, c.caio, e, p.GetId(), typedDamage(12))
+	if now, _, _ := c.hp(t, devil); now != before-12 {
+		t.Errorf("the devil's hit points = %d, want %d: the whole damage", now, before-12)
+	}
+}

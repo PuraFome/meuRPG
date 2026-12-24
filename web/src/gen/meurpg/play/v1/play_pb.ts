@@ -3165,18 +3165,22 @@ export type AdjustCharacterVitalsResponse = Message<"meurpg.play.v1.AdjustCharac
   vitals?: CharacterVitals | undefined;
 
   /**
-   * Set when the correction took hit points from a character that concentrates on a spell
-   * it cast outside a combat (CastingService): the Constitution saving throw DC to keep
-   * concentrating, 10 or half the damage, whichever is higher (SRD 5.1, "Duration"). The
-   * app only reminds; the table rolls, and the master ends the spell with
-   * CastingService.EndActiveSpell when it fails. Only the master calls the correction.
+   * The Constitution saving throw DC to keep concentrating, 10 or half the damage, whichever is
+   * higher (SRD 5.1, "Duration"), set when the correction took hit points (temporary ones and a
+   * beast form's among them) from a character that still concentrates: on a spell cast outside a
+   * combat (CastingService), with `concentration_cast_id`, or, when the character fights in the
+   * open combat, on its combatant's spell, with no cast id. The app only reminds: outside a combat
+   * the table rolls and the master ends the spell with CastingService.EndActiveSpell when it
+   * fails; in a combat the master may ask the save with CombatService.AskConcentrationSave. A
+   * retry of the same key answers the same DC. Only the master calls the correction.
    *
    * @generated from field: int32 concentration_dc = 2;
    */
   concentrationDc: number;
 
   /**
-   * The cast being concentrated on, with `concentration_dc`.
+   * The cast being concentrated on, with `concentration_dc`; on a retry, only while that cast is
+   * still concentrated on.
    *
    * @generated from field: string concentration_cast_id = 3;
    */
@@ -4853,7 +4857,11 @@ export const PlayService: GenService<{
    *     NO_OPEN_SESSION); EncounterBlocked: WILD_SHAPE_BEAST_NOT_ALLOWED (not one
    *     of the beasts the level allows, or no Wild Shape), ALREADY_IN_WILD_SHAPE,
    *     NO_USES, and in a combat the turn gates (NOT_ACTIVE, the turn is not
-   *     the character's, the action is used).
+   *     the character's, the action is used). In and outside a combat:
+   *     COMBATANT_DOWN (the character has 0 hit points or is Unconscious) and,
+   *     for a new form but not for `stay`, CANNOT_ACT (another condition that
+   *     incapacitates). Outside a combat a player's call counts only the
+   *     effects the player reads.
    *
    * @generated from rpc meurpg.play.v1.PlayService.AssumeWildShape
    */

@@ -63,8 +63,12 @@ func (s *Service) castCharacterEffects(ctx context.Context, c *combatTx, plan ca
 		if err != nil {
 			return err
 		}
-		if ok {
-			touched = append(touched, t.ID)
+		if !ok {
+			continue
+		}
+		touched = append(touched, t.ID)
+		if err := s.closeIncapacitated(ctx, c, t.ID, def.Conditions, plan.row.ID); err != nil {
+			return err
 		}
 	}
 	return s.syncArmorBase(ctx, c, touched...)
@@ -236,6 +240,9 @@ func (s *Service) advanceGameTime(ctx context.Context, c *combatTx, seconds int3
 		ended = append(ended, playdb.CharacterEffect(r))
 	}
 	if err := s.afterCharacterEffectsGone(ctx, c, ended, endedExpired); err != nil {
+		return err
+	}
+	if err := s.advanceConcentrations(ctx, c, seconds); err != nil {
 		return err
 	}
 	return s.syncArmorBase(ctx, c, touched...)

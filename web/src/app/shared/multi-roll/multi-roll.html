@@ -1,5 +1,6 @@
 @if (!showTyping()) {
   <div class="pick">
+    <ng-container *ngTemplateOutlet="why" />
     @if (actionsNote()) {
       <div class="actions__note"><ng-container *ngTemplateOutlet="actionsNote()" /></div>
     }
@@ -10,9 +11,10 @@
         class="pick__main"
         [attr.aria-describedby]="describedBy() || null"
         [class.pick__main--quiet]="outlined() || (!preferApp() && canType())"
-        [disabled]="busy()"
+        [class.pick__main--off]="blocked()"
+        [disabled]="busy() || blocked()"
         disabledInteractive
-        (click)="app.emit()"
+        (click)="rollApp()"
       >
         <mat-icon aria-hidden="true">casino</mat-icon>{{ appLabel() }}
       </button>
@@ -90,6 +92,7 @@
       </div>
     }
     <div class="actions" [class.actions--row]="wide()" [class.actions--pair]="!!backLabel()">
+      <ng-container *ngTemplateOutlet="why" />
       @if (actionsNote()) {
         <div class="actions__note"><ng-container *ngTemplateOutlet="actionsNote()" /></div>
       }
@@ -103,9 +106,9 @@
         type="submit"
         class="pick__main"
         [attr.aria-describedby]="describedBy() || null"
-        [class.pick__main--quiet]="outlined() && complete()"
-        [class.pick__main--off]="!complete() || waiting()"
-        [disabled]="!complete() || busy()"
+        [class.pick__main--quiet]="outlined() && complete() && !blocked()"
+        [class.pick__main--off]="!complete() || blocked() || waiting()"
+        [disabled]="!complete() || busy() || blocked()"
         disabledInteractive
       >
         {{ confirmText() }}
@@ -116,3 +119,13 @@
     </div>
   </form>
 }
+
+<ng-template #why>
+  @if (reasonId()) {
+    <p class="why" [id]="reasonId()" role="status" [class.mr-visually-hidden]="!reason()">
+      @if (reason()) {
+        <mat-icon aria-hidden="true">block</mat-icon><span>{{ reason() }}</span>
+      }
+    </p>
+  }
+</ng-template>

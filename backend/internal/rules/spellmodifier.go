@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -203,19 +204,33 @@ func SpellModifierFits(appliesTo string, level int, school string, types []strin
 	return appliesTo == school || slices.Contains(types, appliesTo)
 }
 
-// cantripBonuses is what the always-on bonus_damage options add to the attack line of a cantrip: own is the fixed
-// damage of the line's type (or of no type of its own), others the ones of another damage type.
-func (x *deriver) cantripBonuses(s *srd51.Spell) (own int, others []DamageBonus) {
-	types := make([]string, 0, len(s.Damage))
+// cantripTypes are the damage types the cantrip of an attack line deals, for an option to fit, and the type of its own
+// damage. A cantrip made with a weapon has as its own only what it adds on the hit, never the weapon's damage: before
+// it adds any, it has none and no option fits.
+func cantripTypes(a Attack, s *srd51.Spell) (types []string, line string) {
+	if a.CastSpellKey != "" {
+		if a.CantripAdds == nil || a.CantripAdds.Hit == nil {
+			return nil, ""
+		}
+		return []string{a.CantripAdds.Hit.DamageType}, a.CantripAdds.Hit.DamageType
+	}
 	for _, d := range s.Damage {
 		types = append(types, d.DamageType)
+		line = cmp.Or(line, d.DamageType)
 	}
+	return types, line
+}
+
+// cantripBonuses is what the always-on bonus_damage options add to the attack line of a cantrip: own is the fixed
+// damage of the line's type (or of no type of its own), others the ones of another damage type.
+func (x *deriver) cantripBonuses(s *srd51.Spell, a Attack) (own int, others []DamageBonus) {
+	types, line := cantripTypes(a, s)
 	for _, m := range x.d.SpellModifiers {
 		// A die is rolled with the damage, so the line keeps none of it.
 		if m.Change != SpellChangeBonusDamage || m.Dice > 0 || !SpellModifierAlwaysOn(m.Resource, m.Change) || !SpellModifierFits(m.AppliesTo, s.Level, s.School, types) {
 			continue
 		}
-		if m.BonusType == "" || m.BonusType == types[0] {
+		if m.BonusType == "" || m.BonusType == line {
 			own += m.Bonus
 			continue
 		}
@@ -249,16 +264,28 @@ func (x *deriver) cantripOptions() {
 	}
 	for i := range x.d.Attacks {
 		a := &x.d.Attacks[i]
-		s, ok := x.c.spells[a.Key]
+		s, ok := x.c.spells[cmp.Or(a.CastSpellKey, a.Key)]
 		if !ok || s.Level != 0 {
 			continue
 		}
-		own, others := x.cantripBonuses(s)
-		if own != 0 {
-			a.DamageDice.Bonus += own
-			a.Damage = withModifier(a.SpellDice, a.DamageDice.Bonus)
-		}
+		own, others := x.cantripBonuses(s, *a)
+		x.addCantripBonus(a, own)
 		a.DamageBonuses = others
+	}
+}
+
+// addCantripBonus adds the fixed damage to the cantrip's own damage: a spell's line, or, for a cantrip made with a
+// weapon, what it adds on the hit and its words (the lines of one spell share their additions, so the line gets a copy).
+func (x *deriver) addCantripBonus(a *Attack, n int) {
+	switch {
+	case n == 0:
+	case a.CastSpellKey == "":
+		a.DamageDice.Bonus += n
+		a.Damage = withModifier(a.SpellDice, a.DamageDice.Bonus)
+	default:
+		adds := *a.CantripAdds
+		adds.HitBonus = n
+		a.CantripAdds, a.CastAddsPT = &adds, x.castAddsPT(&adds)
 	}
 }
 

@@ -1,11 +1,12 @@
 import { expect, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 
+import { getMapRPC } from './editor-support';
 import { endOpenSessionRPC, openSessionPage, showMapTool } from './live-session-support';
 import { callRPC, newSignedInContext } from './support';
 import { dalila, dalilaSheet, toren } from './combat-support';
 import { sessionRoute, squareBp, tableForFog } from './fog-support';
-import { movePensantus, pensantusFirst, pointNames, sq20, thirdPlayer, trapRPC, trapTable, treasureRPC } from './trap-support';
+import { letPlayersMoveRPC, movePensantus, pensantusFirst, pointNames, sendFourRight, sq20, stopNotice, thirdPlayer, trapRPC, trapTable, treasureRPC } from './trap-support';
 import { openCombatPanel } from './combat-layout';
 
 // Traps and treasure in the session, on screen (Etapa 9, slice 9.14, MR-035, MR-041, RN-10, RN-02,
@@ -128,6 +129,36 @@ test(
 );
 
 test(
+  'o jogador anda para dentro da armadilha fora do combate: o token para nela, a tela diz por quê e o dano espera o mestre',
+  { tag: ['@MR-035', '@RN-02'] },
+  async ({ browser }) => {
+    test.setTimeout(180_000);
+    const { m, p, table, campaignId, done } = await trapTable(browser, 'Passo fora do combate');
+    try {
+      await trapRPC(m, table, 'Fosso escondido', 7, 7, { noticeDc: 30, damage: '3' });
+      await letPlayersMoveRPC(m, table);
+      await openSessionPage(p, campaignId);
+      await p.getByRole('button', { name: 'Mover Pensantus', exact: true }).click();
+      await sendFourRight(p);
+      await expect(stopNotice(p)).toContainText(/Parou: uma armadilha disparou\. Pensantus andou 2 \(3\s+m\)\./);
+
+      // The token is on the first square of the area, not on the one asked for.
+      const { tokens } = await getMapRPC(m, campaignId, table.mapId);
+      const mine = tokens.find((t) => t.characterId === table.characterId && !t.creatureId) as { xBp: number; yBp: number };
+      expect({ col: Math.floor((mine.xBp * 20) / 10000), row: Math.floor((mine.yBp * 14) / 10000) }).toEqual({ col: 7, row: 7 });
+
+      await openSessionPage(m, campaignId, 'mapa');
+      await showMapTool(m, 'Armadilhas');
+      const damage = trapPanel(m).getByRole('region', { name: /Fosso escondido pegou Pensantus/ });
+      await expect(damage).toContainText('3 de concussão');
+      await expect(damage.getByRole('button', { name: 'Aplicar 3 de dano' })).toBeVisible();
+    } finally {
+      await done();
+    }
+  },
+);
+
+test(
   'o mestre dispara na mão fora do combate e decide o dano: aplica um e descarta o outro',
   { tag: ['@MR-035', '@RN-02'] },
   async ({ browser }) => {
@@ -155,7 +186,9 @@ test(
       await fire('Fosso raso');
       const damage = trapPanel(m).getByRole('region', { name: /Fosso escondido pegou Pensantus/ });
       const other = trapPanel(m).getByRole('region', { name: /Fosso raso pegou Pensantus/ });
-      await expect(damage).toContainText('Mude o número se houver resistência: o app não calcula.');
+      // Nothing changes this damage for Pensantus: the card starts from the rolled number.
+      await expect(damage).toContainText('4 de concussão');
+      await expect(damage.getByRole('textbox')).toHaveValue('4');
       await damage.getByRole('textbox').fill('2');
       await damage.getByRole('button', { name: 'Aplicar 2 de dano' }).click();
       await expect(damage).toBeHidden();

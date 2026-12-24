@@ -216,6 +216,7 @@ func TestZeroHPGuardHitPointsBetweenFightsClearTheCounts(t *testing.T) {
 			a, e := keptStart(t)
 			torenSaves(t, a, e, 5, 5)
 			a.endCombat(t, e)
+			a.takeRest(t, playv1.RestKind_REST_KIND_SHORT) // a hit die is spent at the end of one
 			if err := give(t, a); err != nil {
 				t.Fatalf("%s error = %v", name, err)
 			}
@@ -316,6 +317,7 @@ func TestZeroHPGuardAStableCharacterThatSpendsAHitDieJoinsStanding(t *testing.T)
 	a, e := keptStart(t)
 	torenSaves(t, a, e, 12, 12, 12)
 	a.endCombat(t, e)
+	a.takeRest(t, playv1.RestKind_REST_KIND_SHORT)
 	if err := torenSpendsADie(t, a); err != nil {
 		t.Fatalf("SpendHitDice() error = %v", err)
 	}
@@ -536,6 +538,7 @@ func TestZeroHPHealingBetweenFightsRefusesThreeFailures(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			a := deadBetweenFights(t)
+			a.takeRest(t, playv1.RestKind_REST_KIND_SHORT) // a hit die is spent at the end of one
 			before, events := keptState(t, a), a.events(t)
 			wantBlockedBy(t, name, call(t, a), playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_DEAD)
 			if after := keptState(t, a); after != before || a.events(t) != events {

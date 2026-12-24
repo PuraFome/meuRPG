@@ -41,6 +41,10 @@
   color: var(--mr-ink-muted);
 }
 
+app-damage-breakdown {
+  margin-top: var(--mr-space-3);
+}
+
 .td__field {
   display: block;
   margin-top: var(--mr-space-3);
@@ -140,6 +144,12 @@ app-instant-death-mark {
 
 .td__danger {
   color: var(--mr-danger-ink);
+}
+
+.td__said {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mr-space-3);
 }
 
 .td__done {

@@ -69,6 +69,8 @@
   [combatants]="e.combatants"
   [busy]="r.busy()"
   [master]="true"
+  [noMap]="r.theatre()"
+  [feature]="r.featureRiders"
   (answer)="r.answerRider($event)"
   (answered)="r.focusOrder()"
 />

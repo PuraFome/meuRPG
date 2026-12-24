@@ -12,6 +12,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dbtest"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rollnote"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -101,8 +102,8 @@ func TestFavorAdaptersCountTheSourceOnlyWhenUsed(t *testing.T) {
 	if got3.mode != combat.CheckNormal || len(got3.notes) != 2 || got3.notes[1] != (rollnote.Note{Kind: rollnote.Favor, Label: rollnote.LabelFavor, Adv: true}) {
 		t.Errorf("preparedCheck.withFavor = %+v, want a normal check with the favor note last", got3)
 	}
-	if notesMode(got3.notes) != combat.CheckNormal {
-		t.Errorf("notesMode of the favored notes = %v, want normal", notesMode(got3.notes))
+	if contestrule.NotesMode(got3.notes) != combat.CheckNormal {
+		t.Errorf("NotesMode of the favored notes = %v, want normal", contestrule.NotesMode(got3.notes))
 	}
 	if got4 := (preparedCheck{mode: combat.CheckNormal}).withFavor(favorUse{Mode: combat.ModeAdvantage, Used: true}); got4.mode != combat.CheckAdvantage {
 		t.Errorf("preparedCheck.withFavor on a normal check = %v, want advantage", got4.mode)

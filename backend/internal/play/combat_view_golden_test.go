@@ -12,6 +12,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 )
 
 // The golden of the combat view (RN-10, RN-20): what the master, each player, a player of
@@ -47,7 +48,7 @@ func cviewStr(s string) *string { return &s }
 // cviewCombatant is a combatant with the numbers every case shares.
 func cviewCombatant(id, label, kind, turn string, init int32) playdb.Combatant {
 	return playdb.Combatant{
-		ID: id, Label: label, Kind: kind, TurnState: turn, Initiative: cviewInt(init), Side: sideEnemyKey, Size: "medium",
+		ID: id, Label: label, Kind: kind, TurnState: turn, Initiative: cviewInt(init), Side: words.SideEnemyKey, Size: "medium",
 		SpeedFt: 30, MovementUsedDft: 55, HpCurrent: cviewInt(10), HpMax: cviewInt(12), HpTemp: cviewInt(0), XpValue: 50,
 		InitiativeBonus: 2,
 	}
@@ -57,23 +58,23 @@ func cviewCombatant(id, label, kind, turn string, init int32) playdb.Combatant {
 func cviewParty() *encounterData {
 	start := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	aria := cviewCombatant("pc-aria", "Aria", kindPlayer, turnActing, 18)
-	aria.UserID, aria.CharacterID, aria.Side = cviewStr("u1"), "char-aria", sidePartyKey
+	aria.UserID, aria.CharacterID, aria.Side = cviewStr("u1"), "char-aria", words.SidePartyKey
 	aria.InitiativeFace, aria.GridCol, aria.GridRow = cviewInt(16), cviewInt(2), cviewInt(3)
 	aria.Conditions, aria.ConcentrationSpell, aria.CoverMark = []string{"condition:prone"}, cviewStr("spell:bless"), "half"
 	aria.DeathFailures, aria.AttackedHostile, aria.TookDamage, aria.RageEndPending = 3, true, true, true
 	aria.ConditionSources = []byte(`[{"condition":"condition:prone","source_id":"npc-gob1","ends_combatant_id":"pc-bruno","ends_phase":"end_of_turn"}]`)
 	bruno := cviewCombatant("pc-bruno", "Bruno", kindPlayer, turnActing, 18)
-	bruno.UserID, bruno.CharacterID, bruno.Side = cviewStr("u2"), "char-bruno", sidePartyKey
+	bruno.UserID, bruno.CharacterID, bruno.Side = cviewStr("u2"), "char-bruno", words.SidePartyKey
 	bruno.DeathSuccesses, bruno.DeathFailures, bruno.AcBonus, bruno.EffectAcBonus = 2, 1, 2, 1
 	bruno.Size, bruno.SpeedFlyFt, bruno.ActionUsed = "large", 20, true
 	cleo := cviewCombatant("pc-cleo", "Cleo", kindPlayer, turnEnded, 18)
-	cleo.UserID, cleo.CharacterID, cleo.Side, cleo.Defeated = cviewStr("u3"), "char-cleo", sidePartyKey, true
+	cleo.UserID, cleo.CharacterID, cleo.Side, cleo.Defeated = cviewStr("u3"), "char-cleo", words.SidePartyKey, true
 	dara := cviewCombatant("pc-dara", "Dara", kindPlayer, turnIdle, 9)
-	dara.UserID, dara.CharacterID, dara.Side, dara.DeathSuccesses, dara.DeathSaveRolled = cviewStr("u4"), "char-dara", sidePartyKey, 3, true
+	dara.UserID, dara.CharacterID, dara.Side, dara.DeathSuccesses, dara.DeathSaveRolled = cviewStr("u4"), "char-dara", words.SidePartyKey, 3, true
 	eli := cviewCombatant("pc-eli", "Eli", kindPlayer, turnIdle, 8)
-	eli.UserID, eli.CharacterID, eli.Side, eli.DeathSaveRolled = cviewStr("u5"), "char-eli", sidePartyKey, false
+	eli.UserID, eli.CharacterID, eli.Side, eli.DeathSaveRolled = cviewStr("u5"), "char-eli", words.SidePartyKey, false
 	wolf := cviewCombatant("cr-wolf", "Lobo de Aria", kindCreature, turnActing, 18)
-	wolf.UserID, wolf.CharacterID, wolf.Side = cviewStr("u1"), "char-aria", sidePartyKey
+	wolf.UserID, wolf.CharacterID, wolf.Side = cviewStr("u1"), "char-aria", words.SidePartyKey
 	wolf.CreatureID, wolf.MonsterKey, wolf.SummonAttack, wolf.SummonGroupID = cviewStr("creature-1"), cviewStr("wolf"), cviewStr("reaction"), cviewStr("grp-1")
 	wolf.HpMaxBonus, wolf.GridCol, wolf.GridRow = 2, cviewInt(0), cviewInt(0)
 	gob1 := cviewCombatant("npc-gob1", "Goblin 1", kindNPC, turnIdle, 12)

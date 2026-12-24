@@ -13,6 +13,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -69,7 +70,7 @@ func applyGrapple(ctx context.Context, c *combatTx, grappler, target playdb.Comb
 		}
 		restrains = !immune
 	}
-	conditions, byHold := statblock.Restraint(withCondition(target.Conditions, condGrappled), target.EffectConditions, old.Restrained, restrains)
+	conditions, byHold := statblock.Restraint(contestrule.WithCondition(target.Conditions, condGrappled), target.EffectConditions, old.Restrained, restrains)
 	if err := setConditionsOf(ctx, c, target, conditions); err != nil {
 		return err
 	}
@@ -120,7 +121,7 @@ func giveHoldsBack(ctx context.Context, c *combatTx, ended []playdb.CombatHold) 
 		if rows == 0 {
 			continue
 		}
-		conditions, _ := statblock.Restraint(withCondition(grappled.Conditions, condGrappled), grappled.EffectConditions, false, h.Restrained)
+		conditions, _ := statblock.Restraint(contestrule.WithCondition(grappled.Conditions, condGrappled), grappled.EffectConditions, false, h.Restrained)
 		if err := setConditionsOf(ctx, c, grappled, conditions); err != nil {
 			return err
 		}

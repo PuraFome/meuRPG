@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { expectAligned } from './layout';
 import { expectLoaded } from './loaded';
 
@@ -69,3 +69,10 @@ export async function open(page: Page, route: string): Promise<void> {
 
 // The viewport of a scan at a width: phone, tablet or desktop height.
 export const sizeOf = (width: number) => ({ width, height: width >= 768 ? 900 : width <= 320 ? 568 : 844 });
+
+/** The concentration line's button sits right under its words (#1627): no empty room between them on a phone. */
+export async function expectWordsByButton(line: Locator): Promise<void> {
+  const words = (await line.locator('.conc__text').boundingBox())!;
+  const button = (await line.getByRole('button').boundingBox())!;
+  expect(button.y - (words.y + words.height)).toBeLessThan(24);
+}

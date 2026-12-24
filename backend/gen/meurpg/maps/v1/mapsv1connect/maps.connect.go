@@ -557,8 +557,12 @@ type MapServiceClient interface {
 	// that token and, on a map with the fog of war on, says why it stopped only when the
 	// square in the way is one they see or remember (otherwise BLOCKED).
 	//
-	// The token walking into a trap's area fires or is noticed as in PlaceMapToken. The
-	// stream sends the move as `token_moved` (a `map_changed` for a hidden token's).
+	// A walk stops on the first square of the area of an armed "Ao entrar na área" trap
+	// that the character does not know, where a landing would fire it, and the landing
+	// there fires it (stopped_by TRAP); in a group each trap stops the first token to enter
+	// it. NPC tokens neither stop nor fire. Ending in a trap's area fires it, and traps
+	// are noticed, as in PlaceMapToken. The stream sends the move as `token_moved` (a
+	// `map_changed` for a hidden token's).
 	//
 	// Errors:
 	//   - `not_found`: the map is not in this campaign (or a player does not see it), a
@@ -1713,8 +1717,12 @@ type MapServiceHandler interface {
 	// that token and, on a map with the fog of war on, says why it stopped only when the
 	// square in the way is one they see or remember (otherwise BLOCKED).
 	//
-	// The token walking into a trap's area fires or is noticed as in PlaceMapToken. The
-	// stream sends the move as `token_moved` (a `map_changed` for a hidden token's).
+	// A walk stops on the first square of the area of an armed "Ao entrar na área" trap
+	// that the character does not know, where a landing would fire it, and the landing
+	// there fires it (stopped_by TRAP); in a group each trap stops the first token to enter
+	// it. NPC tokens neither stop nor fire. Ending in a trap's area fires it, and traps
+	// are noticed, as in PlaceMapToken. The stream sends the move as `token_moved` (a
+	// `map_changed` for a hidden token's).
 	//
 	// Errors:
 	//   - `not_found`: the map is not in this campaign (or a player does not see it), a

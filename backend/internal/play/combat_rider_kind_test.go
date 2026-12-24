@@ -5,6 +5,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/riders"
 )
 
 // What a revision does with a rider row of a kind it does not know, as a rolled back one does with "reminder"
@@ -14,16 +15,16 @@ import (
 func TestARiderKindTheRevisionDoesNotKnow(t *testing.T) {
 	t.Parallel()
 	const unknown = "from-a-newer-revision"
-	if got := riderKindProto(unknown); got != playv1.HitRiderKind_HIT_RIDER_KIND_STUNNING_STRIKE {
-		t.Errorf("riderKindProto = %v, want the Stunning Strike", got)
+	if got := riders.KindProto(unknown); got != playv1.HitRiderKind_HIT_RIDER_KIND_STUNNING_STRIKE {
+		t.Errorf("KindProto = %v, want the Stunning Strike", got)
 	}
 	for _, choice := range []playv1.HitRiderChoice{playv1.HitRiderChoice_HIT_RIDER_CHOICE_STUN, playv1.HitRiderChoice_HIT_RIDER_CHOICE_APPLY} {
-		if _, err := riderChoiceOf(unknown, choice); err == nil {
-			t.Errorf("riderChoiceOf(%v) accepted", choice)
+		if _, ok := riders.ChoiceOf(unknown, choice); ok {
+			t.Errorf("ChoiceOf(%v) accepted", choice)
 		}
 	}
-	if got, err := riderChoiceOf(unknown, playv1.HitRiderChoice_HIT_RIDER_CHOICE_DECLINE); err != nil || got != choiceDecline {
-		t.Errorf("declining = %q, %v", got, err)
+	if got, ok := riders.ChoiceOf(unknown, playv1.HitRiderChoice_HIT_RIDER_CHOICE_DECLINE); !ok || got != choiceDecline {
+		t.Errorf("declining = %q, %v", got, ok)
 	}
 	if secretOf(playdb.Combatant{Kind: kindNPC}, playdb.Combatant{Kind: kindPlayer}) {
 		t.Error("the line of a rider between two creatures the players see is secret")

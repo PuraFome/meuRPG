@@ -50,3 +50,32 @@ func TestNameActionsNamesOnlyStatBlockKeys(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// The damage a cantrip's mark opens keeps the cantrip's own key, with no weapon: it reads the table spell's name.
+// A spell of the SRD reads none, as before.
+func TestNameActionsNamesATableSpellKey(t *testing.T) {
+	t.Parallel()
+	srd, err := rules.LoadSRD()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const key = "spell:passo-em-chamas@mesa"
+	content, err := srd.With(rules.Overlay{Revision: 1, Spells: []rules.TableSpell{{
+		TableEntry: rules.TableEntry{Key: key, NamePT: "Passo em Chamas"}, School: "school:evocation",
+		CastingTime: rules.TableCastingTime{Unit: rules.CastAction}, Range: rules.TableRange{Kind: rules.RangeSelf},
+		Duration: rules.TableDuration{Kind: rules.DurationInstantaneous}, Components: rules.TableComponents{Verbal: true},
+		Classes: []string{"class:wizard"}, Target: rules.SpellTarget{Kind: rules.TargetSelf},
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := []*playv1.PendingDamage{{AttackKey: key}, {AttackKey: "spell:sacred-flame"}}
+	if err := NameActions(rows, func() (*rules.Content, error) { return content, nil }); err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []string{"Passo em Chamas", ""} {
+		if got := rows[i].GetActionNamePt(); got != want {
+			t.Errorf("row %d reads %q, want %q", i, got, want)
+		}
+	}
+}

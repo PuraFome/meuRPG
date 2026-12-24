@@ -201,10 +201,11 @@ export class CombatTurnCalls {
     encounterId: string,
     riderId: string,
     choice: HitRiderChoice,
+    distanceFt?: number,
     confirmedRules?: readonly MasterRule[],
   ): Promise<Encounter> {
     const res = await this.base.keyed(
-      ['useHitRider', campaignId, encounterId, riderId, choice],
+      ['useHitRider', campaignId, encounterId, riderId, choice, distanceFt ?? ''],
       (sent, rules) =>
         this.base.client.useHitRider({
           ...confirmedBody(rules),
@@ -212,6 +213,7 @@ export class CombatTurnCalls {
           encounterId,
           riderId,
           choice,
+          distanceFt,
           idempotencyKey: sent,
         }),
       undefined,

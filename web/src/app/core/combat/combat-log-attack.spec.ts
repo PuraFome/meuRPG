@@ -187,6 +187,20 @@ describe('a power attack in the log, as each viewer reads it', () => {
   });
 });
 
+describe('attackText of a cantrip made with a weapon (#868)', () => {
+  it('is a weapon attack up close: "ataca", never "atira"', () => {
+    const text = attackText({
+      key: 'spell:lamina-de-brasa@mesa@attack:dagger',
+      keyNamePt: 'Lâmina de Brasa com Adaga',
+      targetLabel: 'Goblin 1',
+      outcome: AttackOutcome.MISS,
+      bonusDice: [],
+    } as never);
+    expect(text).toContain('ataca o Goblin 1 com a Lâmina de Brasa com Adaga');
+    expect(text).not.toContain('atira');
+  });
+});
+
 describe('a discarded damage', () => {
   // A damage that was never rolled reaches every reader with no amount, type or dice.
   const neverRolled = create(CombatLogDamageSchema, { status: PendingDamageStatus.DISCARDED });

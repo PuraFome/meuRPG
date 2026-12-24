@@ -124,7 +124,7 @@ func (s *Service) announceTokenPlaced(ctx context.Context, m authz.Membership, m
 		before = &pl.was
 	}
 	s.publishTokenWritten(ctx, m.CampaignID, pl.mapRow, current, before, &pl.token, isPlayerCharacter(character), !pl.placed)
-	s.tokenLanded(ctx, m.CampaignID, m.UserID, mapID, pl.token, character) // a trap may fire, or be noticed (MR-035)
+	s.tokensLanded(ctx, m.CampaignID, m.UserID, mapID, []landedToken{{token: pl.token, character: character}}) // a trap may fire, or be noticed (MR-035)
 }
 
 // SetMapTokenHidden implements mapsv1connect.MapServiceHandler.

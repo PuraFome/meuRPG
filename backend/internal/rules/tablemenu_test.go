@@ -412,6 +412,19 @@ func checkMenuOptionSet(t *testing.T, set MenuOptionSet) {
 	}
 }
 
+// clearForcedMove empties a field of the hit_rider, the last ones the clearing knows.
+func clearForcedMove(t *testing.T, e *Effect, field string) {
+	t.Helper()
+	switch field {
+	case "forced_move":
+		e.ForcedMove = ""
+	case "forced_move_ft":
+		e.ForcedMoveFt = 0
+	default:
+		t.Fatalf("no way to clear %q", field)
+	}
+}
+
 // TestEffectMenuRequiredFieldsAreRequired: each field the menu marks required is
 // refused when empty, and the effect is accepted with it.
 func TestEffectMenuRequiredFieldsAreRequired(t *testing.T) {
@@ -431,6 +444,7 @@ func TestEffectMenuRequiredFieldsAreRequired(t *testing.T) {
 		"superiority_die":    {Type: "superiority_die", Applies: ManeuverDamage, Resource: "dados_de_teste", Value: "8"},
 		"ranged_attack":      {Type: "ranged_attack", Applies: RangedAttackSpell, IgnoreCover: true},
 		"extra_damage":       {Type: "extra_damage", Applies: ExtraDamageLargerTarget, Value: "2", Resource: "dados_de_teste"},
+		"hit_rider":          {Type: "hit_rider", ForcedMove: ForcedMovePush, ForcedMoveFt: 10},
 		"ambush":             {Type: "ambush", Applies: AmbushUnactedAdvantage},
 		"power_attack":       {Type: "power_attack", AttackPenalty: 5, DamageBonus: 10},
 		"reroll":             {Type: "reroll", Rolls: []string{RollAppliesAttack}, AtMost: 2},
@@ -529,7 +543,7 @@ func TestEffectMenuRequiredFieldsAreRequired(t *testing.T) {
 		case "damage_bonus":
 			e.DamageBonus = 0
 		default:
-			t.Fatalf("no way to clear %q", field)
+			clearForcedMove(t, e, field)
 		}
 	}
 	with := func(e Effect) error {

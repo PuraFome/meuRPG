@@ -19,6 +19,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/puzzlekinds"
 	"github.com/PuraFome/meuRPG/backend/internal/play/puzzlerules"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -248,14 +249,14 @@ func (p *packagePart) stageOnSolve(in *campaignpackage.Import, name string, on *
 			return "", nil, invalid
 		}
 		if message == "" {
-			return solveNotify, nil, 0
+			return words.SolveNotify, nil, 0
 		}
-		return solveNotify, out, 0
+		return words.SolveNotify, out, 0
 	}
 	if reason := puzzlerules.SolveTarget(packageFacts(in), name, on, out); reason != 0 {
 		return "", nil, reason
 	}
-	return solveActionName(action), out, 0
+	return words.SolveActionName(action), out, 0
 }
 
 // packageFacts is the import as puzzlerules reads it.

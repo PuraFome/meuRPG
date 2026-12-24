@@ -302,12 +302,31 @@ describe('what the form has no control for', () => {
     expect(sent.zone).toEqual(stored.zone);
   });
 
+  it('keeps the weapon attack of a cantrip', () => {
+    const stored = create(TableSpellSchema, {
+      namePt: 'Lâmina de Brasa',
+      level: 0,
+      schoolKey: 'school:evocation',
+      weaponAttack: {
+        hit: { damageTypeKey: 'damage-type:thunder', perTier: '1d8' },
+        second: {
+          damage: { damageTypeKey: 'damage-type:fire', addsModifier: true },
+          withinFt: 5,
+        },
+        onMove: { damageTypeKey: 'damage-type:cold', dice: '1d8' },
+      },
+    });
+    const sent = create(TableSpellSchema, draftToSpell(spellToDraft(stored)));
+    expect(sent.weaponAttack).toEqual(stored.weaponAttack);
+  });
+
   it('sends none of them for a spell that had none', () => {
     const sent = draftToSpell(
       spellToDraft(create(TableSpellSchema, { namePt: 'Simples', level: 1 })),
     );
     expect(sent.effect).toBeUndefined();
     expect(sent.zone).toBeUndefined();
+    expect(sent.weaponAttack).toBeUndefined();
     expect(sent.summon).toBeUndefined();
   });
 });

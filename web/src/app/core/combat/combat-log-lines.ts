@@ -29,12 +29,13 @@ import {
   wildShapeText,
 } from './combat-log-actions';
 import { movedText, spentText } from './combat-log-move';
+import { isWeaponCantripKey, secondNote } from './second-creature';
 import { attackSpellLines } from './attack-spell-lines';
 import { attackText, damageNotes, modeNote, pairOf } from './combat-log-attack';
 import { contestText } from './combat-log-contest';
 import { effectEndedText, effectEntryLine, exhaustionLogText } from './combat-log-effects';
 import { LogContext, LogLine, NO_CONTEXT } from './combat-log-types';
-import { gearSwapText, removedName } from './combat-log-words';
+import { gearSwapText, lineNotes, removedName } from './combat-log-words';
 import { MOUNT_LINES } from './combat-log-mount';
 import {
   followsReadiedFire,
@@ -80,14 +81,15 @@ const LINE_BUILDERS: ReadonlyMap<CombatLogKind, (args: LineArgs) => LogLine | nu
     ({ e, base, older, ctx }) => {
       return {
         ...base,
-        icon: e.key.startsWith('spell:') ? 'auto_awesome' : 'swords',
+        icon: e.key.startsWith('spell:') && !isWeaponCantripKey(e.key) ? 'auto_awesome' : 'swords',
         text: attackText(e, followsReadiedFire(e, older), ctx),
         roll: pairOf(e.attackRoll, 'd20 do ataque'),
         notes: [
           ...attackSpellLines(e.key),
           modeNote(e.modeChange),
           rerollNote(e.attackRoll),
-          ...damageNotes(e.damage),
+          ...damageNotes(e.damage, e.key),
+          secondNote(e.secondCreature),
         ].filter(Boolean),
       };
     },
@@ -423,7 +425,6 @@ export function logLine(
   // A line the players do not get is the master's alone; a reaction's always reaches the reactor's player.
   const withheld = e.hidden && e.kind !== CombatLogKind.REACTION_WINDOW;
   const past = rulesPast(e.rulesPassed, ctx.master, withheld && owner ? '' : owner);
-  // "<nome> usou a Inspiração.": the server sends it only to the master and the roller's player, so a line that has it shows it.
-  const notes = e.favorTextPt ? [...(line.notes ?? []), e.favorTextPt] : line.notes;
+  const notes = lineNotes(e, line);
   return { ...line, ...(notes ? { notes } : {}), ...(past ? { past } : {}) };
 }

@@ -923,9 +923,9 @@ func (s *Service) disarmTrapTx(ctx context.Context, tx pgx.Tx, m authz.Membershi
 type TrapFirer interface {
 	// TokenDropped fires the armed "Ao entrar na área" traps whose area holds the
 	// square the character's token now stands on, during an open session when no
-	// combat runs on the map. It takes no caller: it runs after this package's own
-	// authorization (the master), and a failure is logged, never the master's.
-	TokenDropped(ctx context.Context, campaignID, mapID, characterID, actorUserID string, at grid.Square) error
+	// combat runs on the map, and says whether any fired. It takes no caller: it runs after this package's own
+	// authorization (the master, or the player moving their own token), and a failure is logged, never the caller's.
+	TokenDropped(ctx context.Context, campaignID, mapID, characterID, actorUserID string, at grid.Square) (bool, error)
 	// CreatureDropped is the same for a creature of a player's character: its token
 	// was dropped on a square, and the traps whose area holds it fire (the creature is
 	// caught with whoever stands there). Same terms as TokenDropped.
@@ -933,42 +933,67 @@ type TrapFirer interface {
 	// TrapsToFire says, reading through tx, which traps (point ids) TokenDropped fires for a token dropped on the square, by the one rule of both: none with no
 	// open session, in theatre, or while a combat runs on the map.
 	TrapsToFire(ctx context.Context, tx pgx.Tx, campaignID, mapID string, at grid.Square) ([]string, error)
+	// TrapsReady says, reading through tx, which traps of the map a landing in their area would fire now, by that same rule:
+	// a move stops at them.
+	TrapsReady(ctx context.Context, tx pgx.Tx, campaignID, mapID string) ([]link.Trap, error)
 }
 
 // SetTrapFirer connects the module that fires traps.
 func (s *Service) SetTrapFirer(f TrapFirer) { s.firer = f }
 
-// tokenLanded is what a token dropped on a map does to traps, after the commit: a
+// tokensLanded is what tokens dropped on a map do to traps, after the commit: a
 // player's character may fire a trap in whose area it lands (NPCs never fire a trap
-// by walking). It never fails the move. What the character notices from where it stands
+// by walking). It never fails the move. What each character notices from where it stands
 // is not here: it is part of the landing's own write (noticeLanded), so the landing moves the session's number once.
-func (s *Service) tokenLanded(ctx context.Context, campaignID, actorUserID, mapID string, token mapsdb.MapToken, character *charactersv1.CharacterSummary) {
-	if !isPlayerCharacter(character) || s.firer == nil {
-		return
-	}
+// The tokens are the ones one write landed, in the order their traps fire; it says, for each, whether a trap fired.
+func (s *Service) tokensLanded(ctx context.Context, campaignID, actorUserID, mapID string, landed []landedToken) []bool {
 	ctx = withoutOut(ctx)
+	fired := make([]bool, len(landed))
+	var who []link.Observer
+	failed := false
+	for i, l := range landed {
+		at, ok := s.firingSquare(ctx, campaignID, mapID, l)
+		if !ok {
+			continue
+		}
+		who = append(who, link.Observer{CharacterID: l.character.GetId(), At: at})
+		var err error
+		if fired[i], err = s.firer.TokenDropped(ctx, campaignID, mapID, l.character.GetId(), actorUserID, at); err != nil {
+			s.logger.ErrorContext(ctx, "maps: cannot fire a trap for a token", "error", err)
+			failed = true
+		}
+	}
+	// The landing left out of its notice the traps its firings were to take; one failed, so what is still armed is noticed now, by every
+	// character that landed, as any notice.
+	if failed {
+		if err := s.Notice(ctx, campaignID, mapID, who); err != nil {
+			s.logger.ErrorContext(ctx, "maps: cannot notice a trap after a failed firing", "error", err)
+		}
+	}
+	return fired
+}
+
+// firingSquare is the square a landed token may fire a trap from: none for an NPC, with nothing to fire traps, on a map the players do
+// not see or on one without a grid.
+func (s *Service) firingSquare(ctx context.Context, campaignID, mapID string, l landedToken) (grid.Square, bool) {
+	if !isPlayerCharacter(l.character) || s.firer == nil {
+		return grid.Square{}, false
+	}
 	// Only on a map the players see (revealed, or the session's current one): a token
 	// put right on a map the master is still preparing fires nothing.
 	row, err := s.queries.GetMap(ctx, mapsdb.GetMapParams{CampaignID: campaignID, ID: mapID})
 	if err != nil {
-		return
+		return grid.Square{}, false
 	}
 	current, err := s.currentMap(ctx, campaignID)
 	if err != nil || !playersSee(mapID, row.RevealedAt, current) {
-		return
+		return grid.Square{}, false
 	}
 	g := s.gridOfMap(ctx, s.queries, campaignID, mapID)
 	if !g.Valid() {
-		return
+		return grid.Square{}, false
 	}
-	at := g.SquareOf(int(token.XBp), int(token.YBp))
-	if err := s.firer.TokenDropped(ctx, campaignID, mapID, character.GetId(), actorUserID, at); err != nil {
-		s.logger.ErrorContext(ctx, "maps: cannot fire a trap for a token", "error", err)
-		// The landing left out of its notice the traps the firing was to take; since it failed, they are noticed now, as any notice.
-		if err := s.Notice(ctx, campaignID, mapID, []link.Observer{{CharacterID: character.GetId(), At: at}}); err != nil {
-			s.logger.ErrorContext(ctx, "maps: cannot notice a trap after a failed firing", "error", err)
-		}
-	}
+	return g.SquareOf(int(l.token.XBp), int(l.token.YBp)), true
 }
 
 // landedToken is a token a landing wrote and the character it belongs to.
@@ -1021,23 +1046,23 @@ func (s *Service) noticeLanded(ctx context.Context, tx pgx.Tx, t sessiontell.Tel
 	return s.writeNotices(ctx, tx, t, campaignID, finds, s.noticesTold(campaignID, mapID, ts.row))
 }
 
-// notNowFired drops from the finds the traps the landing will fire (the firer says which, by the rule it fires by): a trap that fires is known
-// to all, so it is not also noticed. A trap the firer will not fire (no open session, theatre, a combat on the map) is noticed as any other.
+// notNowFired drops from the finds the traps any token of the landing will fire (the firer says which, by the rule it fires by): a trap that
+// fires is known to all, so it is noticed by nobody who landed in the same write. A trap the firer will not fire (no open session, theatre, a combat on the map) is noticed as any other.
 // If the firer cannot say, the landing fails with its error and the transaction rolls back: a trap noticed and also fired would be
 // told twice, and a landing that guessed would differ from the one that fires.
 func (s *Service) notNowFired(ctx context.Context, tx pgx.Tx, campaignID, mapID string, finds []noticeFind, who []link.Observer) ([]noticeFind, error) {
 	if s.firer == nil || len(finds) == 0 {
 		return finds, nil
 	}
-	fires := map[string][]string{}
+	var fires []string
 	for _, ob := range who {
 		ids, err := s.firer.TrapsToFire(ctx, tx, campaignID, mapID, ob.At)
 		if err != nil {
 			return nil, fmt.Errorf("tell which traps a landing fires: %w", err)
 		}
-		fires[ob.CharacterID] = ids
+		fires = append(fires, ids...)
 	}
-	return slices.DeleteFunc(finds, func(f noticeFind) bool { return slices.Contains(fires[f.character], f.point) }), nil
+	return slices.DeleteFunc(finds, func(f noticeFind) bool { return slices.Contains(fires, f.point) }), nil
 }
 
 // noticesTold is what a write of notices tells once it committed: the players that learned of a trap, the finders, and the master's trap
@@ -1050,7 +1075,7 @@ func (s *Service) noticesTold(campaignID, mapID string, row mapsdb.Map) func(ctx
 	}
 }
 
-// creatureLanded is tokenLanded for a creature's token: a creature of a player's
+// creatureLanded is tokensLanded for a creature's token: a creature of a player's
 // character fires the traps whose area it lands in, on a map the players see, and it
 // never fails the move. It notices nothing: noticing is a character's, and in a combat
 // the creature's moves are the combat's (play.TrapBook.Notice is called there).

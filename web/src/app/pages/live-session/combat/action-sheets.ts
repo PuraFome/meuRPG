@@ -126,7 +126,7 @@ export class ActionSheets {
       },
       ariaLabel: `Dano ou cura em ${combatant.label}`,
       labelledBy: 'adjust-npc-title',
-      width: '440px',
+      width: '480px',
     }).subscribe();
   }
 

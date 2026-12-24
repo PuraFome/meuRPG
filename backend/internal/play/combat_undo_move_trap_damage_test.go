@@ -11,6 +11,7 @@ import (
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // The undo scenarios of the move, trap, hide and damage events (see combat_undo_test.go): the master's Desfazer
@@ -69,14 +70,14 @@ func TestUndoKindCombatantMovedStandsUp(t *testing.T) {
 	t.Parallel()
 	a := newArmed(t)
 	c := a.arena(t, arenaPlan{})
-	a.setConditions(t, c.refresh(t), "Toren", condProne)
+	a.setConditions(t, c.refresh(t), "Toren", contestrule.CondProne)
 	w := newUndoWatch(t, c.armed)
 
 	w.run(t, "standing up", nil, func() {
 		if _, err := a.standUp(t, a.caio, c.e, "Toren"); err != nil {
 			t.Fatalf("StandUp() error = %v", err)
 		}
-		if c.hasCondition(t, "Toren", condProne) {
+		if c.hasCondition(t, "Toren", contestrule.CondProne) {
 			t.Fatal("Toren is still prone after standing up")
 		}
 	})
