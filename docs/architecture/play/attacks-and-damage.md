@@ -663,7 +663,7 @@ A rider with a save has the app roll the target's after the answer.
 The move uses the [forced movement](movement.md#forced-movement); a 5 ft move on the diagonal is one square and counts 5 ft.
 A rider of once a turn closes the attacker's other open offers of it when applied.
 A late answer, another player's and an id with no offer are all `HIT_RIDER_OVER`.
-A [creature's own attack](../rules-table-content.md#hit-rider) opens the same offer for its owner, with the creature as the attacker: the move is measured from the creature, and the owner's turn closes it.
+A [creature's own attack](../rules-table-content.md#hit-rider) opens the same offer for its owner, with the creature as the attacker: the move is measured from the creature, and the offer ends with the turn in which the hit landed, which for a commanded creature is its owner's.
 The log line carries the feature's name (for a player, only of a player's character) and never the target's roll or bonus to a player; the undo of the hit takes the offers back. The answer is undone on its own, with a damage of an area that asks no save, unless an area asks the creature a save or slowed it ([Undo](undo.md)).
 
 **A lasting effect.** A rider with a `hit_effect` offers APPLY in place of a move (`combat_feature_effect.go`): `choice` APPLY, `max_ft` 0 and `effect_text_pt`, the server's sentence of what the effect does and until when (`effecttext.Sentence`; "você" only for the attacker's player, everyone else reads the attacker's name).
