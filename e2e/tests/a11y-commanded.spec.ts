@@ -211,13 +211,10 @@ async function scanCreatureStates(browser: Browser, colorScheme: 'light' | 'dark
     await combatRPC(m, 'EndTurn', { campaignId, encounterId: enc.id, expectedCombatantId: id('Sálvia'), discardPendingDamage: true });
     enc = await passTurnsToAndWait(m, campaignId, 'Sálvia', p);
     await tab.click();
-    // The master's forced move reaches an open page as a square only: the owner loads the session again to read the order.
     const forced = (col: number, row: number) =>
       combatRPC(m, 'MoveCombatant', { campaignId, encounterId: enc.id, combatantId: cannonId, col, row, forced: true });
     const far = squareFarFrom(enc, 'Sálvia', 13);
     await forced(far.col, far.row);
-    await p.goto(sessionRoute(campaignId));
-    await tab.click();
     await state('O canhão longe demais', 'Longe demais', why(/Longe\s+demais:\s+ele\s+obedece\s+a\s+até\s+18\s*m\s+de\s+Sálvia\./));
     await forced(11, 8);
 
