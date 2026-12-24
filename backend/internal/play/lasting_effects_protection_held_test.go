@@ -54,3 +54,51 @@ func TestUndoOfAnAttackHeldByAQuestionOnAWardedBearer(t *testing.T) {
 	}
 	a.mustWard(t, "Pensantus")
 }
+
+// Desfazer of an attack that waited for Toren's Protection and then struck one of Pensantus's duplicates. The undo acts
+// on the attack itself: the duplicate, the goblin's attack and Toren's reaction come back. Unlike the answer to Shield
+// above, the Protection question is not open again: a new attack asks it anew.
+func TestUndoOfAnAttackHeldByAQuestionThatADuplicateTook(t *testing.T) {
+	t.Parallel()
+	a, e := newProtectedMirror(t)
+	hp := a.vitals(t, a.pens).GetHitPointsCurrent()
+	left := a.attacksLeft(t, e, "Goblin")
+	a.h.roller.queue(14, 10, 10, heldSentinel) // the duplicates' die and the attack's two
+	a.mustAttack(t, a.master, e, "Goblin", sword, "Pensantus", inAppRoll)
+	w := a.windowOf(t, a.caio, playv1.ReactionKind_REACTION_KIND_PROTECTION)
+	if w == nil {
+		t.Fatalf("Toren's windows = %v, want Protection", a.windows(t, a.caio))
+	}
+	a.mustAnswer(t, a.caio, e, w.GetId(), useAnswer(0))
+	a.wantOneFaceLeft(t)
+	a.wantDuplicates(t, "after the window", 2)
+	if !a.reactionUsedBy(t, "Toren") || !byLabel(t, a.get(t, a.master), "Goblin").GetActionUsed() {
+		t.Fatal("want Toren's reaction and the goblin's action spent by the settled attack")
+	}
+
+	if err := a.undo(t, a.master, e, a.log(t, a.master, e).GetUndoableEventId()); err != nil {
+		t.Fatalf("UndoLastAction() error = %v", err)
+	}
+	a.wantDuplicates(t, "after the undo", 3)
+	a.wantGoblinsAttackBack(t, e, left)
+	if got := a.vitals(t, a.pens).GetHitPointsCurrent(); got != hp {
+		t.Errorf("Pensantus has %d hit points after the undo, want %d", got, hp)
+	}
+	if a.reactionUsedBy(t, "Toren") {
+		t.Error("the undo did not give Toren's reaction back")
+	}
+	if got := a.windows(t, a.master); len(got) != 0 {
+		t.Errorf("the windows after the undo = %v, want none", got)
+	}
+}
+
+// wantGoblinsAttackBack checks that the goblin has its action and its attacks as before the attack.
+func (a *armed) wantGoblinsAttackBack(t *testing.T, e *playv1.Encounter, left int) {
+	t.Helper()
+	if byLabel(t, a.get(t, a.master), "Goblin").GetActionUsed() {
+		t.Error("the undo did not give the goblin's action back")
+	}
+	if got := a.attacksLeft(t, e, "Goblin"); got != left {
+		t.Errorf("the goblin has %d attacks left after the undo, want %d", got, left)
+	}
+}
