@@ -12,6 +12,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/beside"
 	"github.com/PuraFome/meuRPG/backend/internal/play/distance"
+	"github.com/PuraFome/meuRPG/backend/internal/play/landing"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
@@ -237,4 +238,57 @@ func (s *Service) publishBeside(campaignID, combatantID string, run *besideRun) 
 			s.sayOf(ctx)(campaignID, live.Event{Audience: live.Audience{UserID: user, NotMaster: true}, Message: blind})
 		}
 	}
+}
+
+// sealBeside says what the cast that happened changes of who stands beside whom in a combat without a map: a teleport
+// takes the caster away from everybody, and a touch spell attack puts it beside its targets.
+func (f *castFlow) sealBeside(ctx context.Context) (err error) {
+	if _, teleports := landing.ReachFt[f.call.spellKey]; teleports {
+		f.out.made.Beside, err = besideLeft(ctx, f.c, f.caster.ID)
+		return err
+	}
+	if f.sp.AttackType != "" {
+		f.out.made.Beside, err = besideAfterAttack(ctx, f.c, f.caster, f.out.modes.aims, f.targs...)
+	}
+	return err
+}
+
+// coverIn is the change of SetCombatantCover: the master's cover mark on a combatant and, with set_beside, his list of
+// who stands beside it in a combat without a map. Each of the two that changes writes its own event.
+func (s *Service) coverIn(ctx context.Context, c *combatTx, call masterTargetCall, mark string, req *playv1.SetCombatantCoverRequest, run *besideRun) (any, error) {
+	if err := notEnded(c.enc); err != nil {
+		return nil, err
+	}
+	target, err := s.masterTargetOf(ctx, c, call)
+	if err != nil {
+		return nil, err
+	}
+	var fact *beside.Fact
+	run.cover = true
+	if req.GetSetBeside() {
+		if fact, err = s.besideListFact(ctx, c, call, target, req.GetBesideIds(), run); err != nil {
+			return nil, err
+		}
+		if run.cover = mark != target.CoverMark; !run.cover && fact == nil {
+			return nil, nil
+		}
+	}
+	if err := c.q.SetCombatantCoverMark(ctx, playdb.SetCombatantCoverMarkParams{ID: target.ID, CoverMark: mark}); err != nil {
+		return nil, fmt.Errorf("set the cover: %w", err)
+	}
+	if err := touch(ctx, c); err != nil {
+		return nil, err
+	}
+	c.characterID = &target.CharacterID
+	list := actionEvent{Round: c.enc.Round, Secret: true, Actor: target.ID, Beside: fact}
+	if !run.cover {
+		c.kind = eventBesideSet
+		return list, nil
+	}
+	if fact != nil {
+		if err := insertEvent(ctx, c, eventBesideSet, &call.m.UserID, nil, list); err != nil {
+			return nil, err
+		}
+	}
+	return actionEvent{Round: c.enc.Round, Secret: target.Hidden, Actor: target.ID, CoverMark: mark, CoverMarkBefore: target.CoverMark}, nil
 }

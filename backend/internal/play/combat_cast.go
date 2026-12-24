@@ -9,7 +9,6 @@ import (
 	"slices"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/proto"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
@@ -719,54 +718,6 @@ func (f *castFlow) readModes(ctx context.Context) error {
 	return err
 }
 
-// takeAims takes the distance of each target of a spell that rolls to hit, without a map; a spell with no
-// attack roll takes none (its mark is beyond_reach).
-func (f *castFlow) takeAims(ctx context.Context) error {
-	stored, err := f.c.storedBeside(ctx)
-	if err != nil {
-		return err
-	}
-	f.out.modes.aims = map[string]distance.Aim{}
-	for i, t := range f.targets {
-		if f.sp.AttackType == "" {
-			if t.said != playv1.AttackDistance_ATTACK_DISTANCE_UNSPECIFIED {
-				return connect.NewError(connect.CodeInvalidArgument, errors.New("this spell makes no attack roll: leave distance out"))
-			}
-			continue
-		}
-		target := f.targs[i]
-		aim, err := distanceAim(isTheatre(f.c.enc), f.v.mayGoPast(), f.c.replaying(ctx), stored, shapeOfSpell(f.sp), t.said, f.caster, target)
-		if err != nil {
-			return err
-		}
-		f.out.modes.aims[target.ID] = aim
-		if !aim.Beyond() || f.v.answersForPlayer() {
-			continue
-		}
-		// Beyond it, a player is refused and the master warned (RN-18).
-		if err := f.c.warn.Take(f.v.mayGoPast(), rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_SPELL_RANGE, Breaker: f.caster.ID, Target: target.ID}, errBeyondReach()); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// pinnedRequest is the request a cast that waits keeps: as sent, with the distance taken for each target
-// (distance.Keep), and for a twinned one that of its second target.
-func (f *castFlow) pinnedRequest() *playv1.CastSpellRequest {
-	pinned, _ := proto.Clone(f.req).(*playv1.CastSpellRequest)
-	var twin distance.Aim
-	if n := len(pinned.GetTargets()); n < len(f.targets) {
-		twin = f.out.modes.aims[f.targets[n].id]
-	}
-	for i, t := range pinned.GetTargets() {
-		if i < len(f.targets) {
-			t.Distance = distance.Keep(t.GetDistance(), f.out.modes.aims[f.targets[i].id], twin)
-		}
-	}
-	return pinned
-}
-
 // checkRayRolls checks the physical d20s of the attack rolls (rays) of a spell attack: a single one takes d20_face or d20_faces,
 // several (one for each ray of Scorching Ray, or for each target of a spell that attacks several) take a ray_rolls entry each
 // (the in-app roll takes none). The faces of each entry are checked against the mode of its ray
@@ -1180,19 +1131,6 @@ func (f *castFlow) seal(ctx context.Context) error {
 	}
 	f.c.characterID = &f.caster.CharacterID
 	return nil
-}
-
-// sealBeside says what the cast that happened changes of who stands beside whom in a combat without a map: a teleport
-// takes the caster away from everybody, and a touch spell attack puts it beside its targets.
-func (f *castFlow) sealBeside(ctx context.Context) (err error) {
-	if _, teleports := landing.ReachFt[f.call.spellKey]; teleports {
-		f.out.made.Beside, err = besideLeft(ctx, f.c, f.caster.ID)
-		return err
-	}
-	if f.sp.AttackType != "" {
-		f.out.made.Beside, err = besideAfterAttack(ctx, f.c, f.caster, f.out.modes.aims, f.targs...)
-	}
-	return err
 }
 
 // sealPlaced marks the event of a cast with a placed area: where it landed, and what the hidden creatures it

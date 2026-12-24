@@ -14,7 +14,6 @@ import (
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
-	"github.com/PuraFome/meuRPG/backend/internal/play/beside"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -1431,46 +1430,6 @@ func (s *Service) SetCombatantCover(
 		return nil, err
 	}
 	return connect.NewResponse(&playv1.SetCombatantCoverResponse{Encounter: out}), nil
-}
-
-// coverIn is the change of SetCombatantCover: the master's cover mark on a combatant and, with set_beside, his list of
-// who stands beside it in a combat without a map. Each of the two that changes writes its own event.
-func (s *Service) coverIn(ctx context.Context, c *combatTx, call masterTargetCall, mark string, req *playv1.SetCombatantCoverRequest, run *besideRun) (any, error) {
-	if err := notEnded(c.enc); err != nil {
-		return nil, err
-	}
-	target, err := s.masterTargetOf(ctx, c, call)
-	if err != nil {
-		return nil, err
-	}
-	var fact *beside.Fact
-	run.cover = true
-	if req.GetSetBeside() {
-		if fact, err = s.besideListFact(ctx, c, call, target, req.GetBesideIds(), run); err != nil {
-			return nil, err
-		}
-		if run.cover = mark != target.CoverMark; !run.cover && fact == nil {
-			return nil, nil
-		}
-	}
-	if err := c.q.SetCombatantCoverMark(ctx, playdb.SetCombatantCoverMarkParams{ID: target.ID, CoverMark: mark}); err != nil {
-		return nil, fmt.Errorf("set the cover: %w", err)
-	}
-	if err := touch(ctx, c); err != nil {
-		return nil, err
-	}
-	c.characterID = &target.CharacterID
-	list := actionEvent{Round: c.enc.Round, Secret: true, Actor: target.ID, Beside: fact}
-	if !run.cover {
-		c.kind = eventBesideSet
-		return list, nil
-	}
-	if fact != nil {
-		if err := insertEvent(ctx, c, eventBesideSet, &call.m.UserID, nil, list); err != nil {
-			return nil, err
-		}
-	}
-	return actionEvent{Round: c.enc.Round, Secret: target.Hidden, Actor: target.ID, CoverMark: mark, CoverMarkBefore: target.CoverMark}, nil
 }
 
 // sideProto is a combatant's side as the API says it.
