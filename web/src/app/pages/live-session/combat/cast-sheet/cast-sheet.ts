@@ -60,6 +60,7 @@ import {
   withoutMaterial,
 } from '../../../../shared/spell-details/spell-details-map';
 import { SpellHelp } from '../../../../shared/spell-details/spell-help';
+import { ConditionPicker } from '../../casting/condition-picker/condition-picker';
 import { AbilityPicker } from '../../effects/ability-picker/ability-picker';
 import { ReleaseBandView } from '../release-band/release-band';
 import { CheckRow } from '../../../../shared/form-fields/check-row';
@@ -115,6 +116,7 @@ export type { CastMapData, CastRelease, CastSheetData } from './cast-sheet-types
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-cast-sheet',
   imports: [
+    ConditionPicker,
     AreaList,
     AreaNotice,
     AreaMap,

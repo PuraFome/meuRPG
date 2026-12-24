@@ -23,6 +23,7 @@ import { isCreature } from '../../../../core/combat/creature-names';
 import { withMark } from '../../../../core/combat/reach-mark';
 import { poolDice } from '../../../../core/combat/hp-effects';
 import { needsAbility } from '../../../../core/effects/ability-choice';
+import { needsCondition } from '../../../../core/effects/condition-choice';
 import {
   DISTANT_KEY,
   type MetamagicPicks,
@@ -68,6 +69,8 @@ export interface CastHooks {
  * Metamagic options and the creatures Sculpt Spells spares; and what is still missing for the button. */
 export class CastChoices {
   readonly asksAbility: boolean;
+  /** A release carries no choice: the window's answer has no field for one. */
+  readonly asksCondition: boolean;
   readonly metaOptions: NonNullable<CastState['data']['metamagic']>;
   readonly sorceryPoints: Pool | null;
   readonly sculptOffered: boolean;
@@ -228,6 +231,7 @@ export class CastChoices {
       slotChosen: !!this.s.slot() || this.viaGrant() || !!this.s.data.release,
       spellKey: this.s.data.spellKey,
       ability: this.s.ability(),
+      condition: this.asksCondition ? this.s.condition() : null,
       placedArea: !!this.area.flow,
       destinationMissing:
         this.s.teleportFt > 0 && !this.s.data.master && this.s.destination() === null,
@@ -271,6 +275,7 @@ export class CastChoices {
   ) {
     this.grant = s.data.grant ?? null;
     this.asksAbility = needsAbility(s.data.spellKey);
+    this.asksCondition = needsCondition(s.data.spellKey) && !s.data.release;
     this.metaOptions = s.data.metamagic ?? [];
     this.sorceryPoints = s.data.sorceryPoints ?? null;
     this.sculptOffered = s.data.sculptSpells ?? false;
@@ -337,6 +342,11 @@ export class CastChoices {
 
   pickAbility(key: string): void {
     this.s.ability.set(key);
+    this.chose();
+  }
+
+  pickCondition(key: string): void {
+    this.s.condition.set(key);
     this.chose();
   }
 

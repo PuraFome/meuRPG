@@ -51,6 +51,7 @@ import { attackFavor } from './attack-favor';
 import { AttackMode } from './attack-mode';
 import { BonusChip } from '../../../../shared/bonus-chip/bonus-chip';
 import { WeaponTags } from '../../../../shared/weapon-tags/weapon-tags';
+import { SpellLines } from './spell-lines';
 import { AttackResult } from './attack-result';
 import { AttackRolls } from './attack-rolls';
 import type { AttackSheetData } from './attack-sheet-types';
@@ -96,6 +97,7 @@ export type { AttackSheetData } from './attack-sheet-types';
     OutsideRuleNote,
     RowReason,
     AttackResult,
+    SpellLines,
     WeaponTags,
     BonusChip,
     AttackSteps,
@@ -273,8 +275,11 @@ export class AttackSheet {
   protected readonly waiting = computed(() => awaitsReaction(this.s.pending()));
   /** What the attack spent: the reaction, one of Extra Attack's attacks (the
    * action stays open for the rest) or the action. */
-  protected readonly spent = computed(() =>
-    this.data.legendary
+  protected readonly spent = computed(() => {
+    if (this.data.attackerGone) {
+      return '';
+    }
+    return this.data.legendary
       ? legendarySpentText(this.data.legendary)
       : spentText({
           byMaster: !!this.data.opportunity?.byMaster,
@@ -286,8 +291,8 @@ export class AttackSheet {
           beamsLeft: this.data.beamsLeft,
           attacksLeft: this.data.attacksLeft,
           attacksPerAction: this.data.attacksPerAction,
-        }),
-  );
+        });
+  });
   protected readonly again = computed(() => !!this.data.resume && !!this.dmg.awaited());
   protected readonly title = computed(() => headingTitle(this.heading()));
   protected readonly subtitle = computed(() => headingSubtitle(this.heading()));

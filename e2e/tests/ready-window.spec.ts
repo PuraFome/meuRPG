@@ -3,7 +3,7 @@ import { test } from './diagnostics';
 import { beginAttackCombatRPC, brisa, brisaSheet, getEncounterRPC, passTurnsTo, passTurnsToAndWait, pensantusCasting, tableForCombat, type Encounter } from './combat-support';
 import { openCombatPanel } from './combat-layout';
 import { endSessionOf } from './feature-use-support';
-import { adjacentSquares, fireReadiedCase, finishRelease, goblinTrigger, pensantusReadyKit, raysKit, rangedSquares, readiedOf, readyAttackRPC, readySpellRPC, typeDamage, type FiredCase } from './ready-support';
+import { adjacentSquares, chooseReleaseDie, expectReleaseDamage, fireReadiedCase, finishRelease, goblinTrigger, pensantusReadyKit, raysKit, rangedSquares, readiedOf, readyAttackRPC, readySpellRPC, releaseHits, releaseMisses, typeDamage, type FiredCase } from './ready-support';
 import { openSessionPage } from './live-session-support';
 import { fireReadied, masterQueue, pickSleepPoint, readyMapTable, releaseSheet } from './ready-map-support';
 import { setTableRulesRPC } from './table-rules-support';
@@ -51,6 +51,9 @@ test('o mestre dispara, o jogador lê o gatilho e ataca, e o mestre lê a mesma 
   test.setTimeout(240_000);
   const { master, player, m, p, campaignId } = await readiedTable(browser, 'Preparar janela');
   try {
+    // The attack misses; the hit has its own test below.
+    const die = releaseMisses;
+    await chooseReleaseDie(p, die);
     await fire(m);
 
     // The readier's prompt opens by itself: the trigger quoted, the creature named at Ready chosen, the one out of reach written in its card.
@@ -77,7 +80,7 @@ test('o mestre dispara, o jogador lê o gatilho e ataca, e o mestre lê a mesma 
     await expect(prompt.getByRole('button', { name: 'Digitar o resultado' })).toBeVisible();
     await expect(prompt.getByRole('button', { name: 'Voltar' })).toBeVisible();
     await prompt.getByRole('button', { name: 'Rolar no app' }).click();
-    await finishRelease(prompt);
+    await finishRelease(p, prompt, die);
     await expect(prompt).toHaveCount(0);
     const after = await getEncounterRPC(p, campaignId);
     expect(after.reactionWindows ?? []).toHaveLength(0);
@@ -187,6 +190,9 @@ test('um ataque de magia preparado é solto pelo jogador, na criatura que ele es
     await waitForEncounterRevision(p, await readySpellRPC(p, campaignId, begun, 'Pensantus', 'spell:fire-bolt', 0, 'Capitão Goblin'));
     await openSessionPage(m, campaignId);
     await passTurnsToAndWait(m, campaignId, 'Capitão Goblin', [m, p]);
+    // A bolt at a creature next to the caster has disadvantage: two dice.
+    const die = releaseHits;
+    await chooseReleaseDie(p, die, 2);
     await fire(m);
 
     // A cantrip that attacks is held as a spell and released as an attack: the creatures it reaches, the one named at Ready chosen.
@@ -201,7 +207,7 @@ test('um ataque de magia preparado é solto pelo jogador, na criatura que ele es
     await expect(prompt.getByRole('button', { name: 'Digitar o resultado' })).toBeVisible();
     await expect(prompt.getByRole('button', { name: 'Voltar' })).toBeVisible();
     await prompt.getByRole('button', { name: 'Rolar 2d20 no app' }).click();
-    await finishRelease(prompt);
+    await finishRelease(p, prompt, die);
     await expect(prompt).toHaveCount(0);
     const after = await getEncounterRPC(p, campaignId);
     expect(after.reactionWindows ?? []).toHaveLength(0);
@@ -262,6 +268,12 @@ test('uma magia de dardos preparada é solta com os dardos repartidos pelo jogad
     expect(after.reactionWindows ?? []).toHaveLength(0);
     expect(after.combatants.find((c) => c.label === 'Pensantus')?.reactionUsed).toBe(true);
     await waitForEncounterRevision(p, after);
+    // Darts always hit: their damage opens at once, and closing it leaves the page's notice.
+    const damage = p.getByRole('dialog');
+    await expect(damage).toContainText('Mísseis Mágicos');
+    await damage.getByRole('button', { name: 'Fechar' }).first().click();
+    await expect(damage).toHaveCount(0);
+    await expect(p.getByTestId('owed-damage')).toContainText('Falta rolar o dano');
     const log = await openCombatLog(p);
     await expect(log).toContainText('Mísseis Mágicos');
   } finally {
@@ -310,6 +322,8 @@ test('o mestre escolhe em quem o ataque preparado, sem alvo no gatilho, é feito
     await waitForEncounterRevision(p, await readyAttackRPC(p, campaignId, begun, 'Pensantus'));
     await openSessionPage(m, campaignId);
     await passTurnsToAndWait(m, campaignId, 'Capitão Goblin', [m, p]);
+    const die = releaseHits;
+    await chooseReleaseDie(m, die);
     await fire(m);
     const queue = m.locator('app-reaction-queue[part="rest"]');
     // No creature was named: the use waits for the master to pick one (the server refuses an attack with none).
@@ -326,7 +340,19 @@ test('o mestre escolhe em quem o ataque preparado, sem alvo no gatilho, é feito
     expect(after.reactionWindows ?? []).toHaveLength(0);
     expect(after.combatants.find((c) => c.label === 'Pensantus')?.reactionUsed).toBe(true);
     // The readier's prompt, still open, says the window closed (the reaction was used).
-    await expect(p.getByRole('alertdialog', { name: 'Ação preparada: atacar com Adaga' })).toContainText('A janela fechou e a sua reação foi usada.');
+    const closed = p.getByRole('alertdialog', { name: 'Ação preparada: atacar com Adaga' });
+    await expect(closed).toContainText('A janela fechou e a sua reação foi usada.');
+    await closed.getByRole('button', { name: 'Fechar' }).click();
+    await expect(closed).toHaveCount(0);
+    // The master released it, so the damage is asked in his row; on the readier's page no sheet opens and the notice says it.
+    await expectReleaseDamage(p, campaignId, after, 'Pensantus', die);
+    await expect(p.getByRole('dialog')).toHaveCount(0);
+    // Rolled once, in the row: the notice goes and nothing is left to roll.
+    const step = queue.getByTestId('master-step');
+    await step.getByRole('button', { name: 'Rolar no app' }).click();
+    await expect(p.getByTestId('owed-damage')).toHaveCount(0);
+    await step.getByRole('button', { name: 'Fechar' }).click();
+    await expect(step).toHaveCount(0);
   } finally {
     await endSessionOf(m, campaignId);
     await master.close();
@@ -785,5 +811,36 @@ test('com dados físicos, o mestre solta o Sono do jogador no mapa digitando a s
     expect(after.combatants.find((c) => c.label === 'Pensantus')?.reactionUsed).toBe(true);
   } finally {
     await done();
+  }
+});
+
+test('o ataque preparado que acerta pede o dano na mesma folha, e fechar sem rolar deixa o aviso', { tag: ['@RN-31', '@RN-02'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { master, player, m, p, campaignId } = await readiedTable(browser, 'Preparar dano');
+  try {
+    await chooseReleaseDie(p, releaseHits);
+    await fire(m);
+    const prompt = p.getByRole('alertdialog', { name: 'Ação preparada: atacar com Adaga' });
+    await prompt.getByRole('button', { name: 'Atacar o Capitão Goblin' }).click();
+    await prompt.getByRole('button', { name: 'Rolar no app' }).click();
+    await expect(prompt).toContainText('Acertou: role o dano.');
+    // One sheet asks for the damage: nothing opens over it, nor after it is closed.
+    const sheets = p.locator('[role=dialog], [role=alertdialog]');
+    await expect(sheets).toHaveCount(1);
+    await p.keyboard.press('Escape');
+    await expect(sheets).toHaveCount(0);
+
+    // Closed without a roll, the notice says the damage and opens its sheet; rolled there, nothing is left.
+    const notice = p.getByTestId('owed-damage');
+    await expect(notice).toContainText('Falta rolar o dano');
+    await notice.getByRole('button', { name: 'Rolar o dano' }).click();
+    const sheet = p.getByRole('dialog', { name: 'Atacar com Adaga' });
+    await expect(sheets).toHaveCount(1);
+    await sheet.getByRole('button', { name: /^Rolar .+ no app$/ }).click();
+    await expect(notice).toHaveCount(0);
+  } finally {
+    await endSessionOf(m, campaignId);
+    await master.close();
+    await player.close();
   }
 });

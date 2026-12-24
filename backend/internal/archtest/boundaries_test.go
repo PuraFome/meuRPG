@@ -397,13 +397,23 @@ var playSubpackages = map[string][]string{
 	"apiwords":     {},                           // the API's names and the sentences of plain values
 	"waitline":     {},                           // what the open windows a member does not answer say of the wait
 	"sunlit":       {},                           // the squares of a combat the sunlight reaches, as the master's request changes them
-	"rollnote":     {"advantage", "damagesteps"}, // the circumstances behind a roll as the roll keeps them, and what each reader reads of them
 	"statblock":    {"reach"},                    // the actions of a stat block over plain values: the one a sheet attack was made from, its texts and who it lists
 	"settling":     {},                           // what a change made outside a combat's write read before its transaction, against what the transaction found
 	"zonedef":      {"wall"},                     // the catalog of the spell zones: what each does and the form a zone row stores
 	"spellreason":  {},                           // the sentence of a disabled spell of a turn's options, with the spell's name
 	"rulewarn":     {},                           // the master's warning over plain values: the rules a call breaks, the ones confirmed and what the event keeps
+	"latejoin":     {},                           // what the undo of a running fight's entry and initiative keeps
+	"loglines":     {},                           // what the kind of a combat log line says: who reads it, when the master acted for a player, its round group
+	"puzzlerules":  {},                           // a puzzle's limits and the checks of an imported one
 	"spelloptions": {"vitalsdiff"},               // the cast options of a character's table features: which fit a spell, the sheet's list and the damage they change
+	"floors":       {},                           // the lowest number a die counts as: Reliable Talent and the table's minimum on a d20 and on the damage dice
+	"lucky":        {},                           // the die the halfling's Lucky rolls again, over plain values
+	"traprolls":    {"floors", "lucky"},          // what a fired trap rolls against the creatures it caught, over plain values
+	"critdice":     {},                           // the extra weapon dice of Brutal Critical and Savage Attacks on a critical hit
+	"favorwords":   {},                           // the words of the combat log's lines about the Inspiration, for each reader
+	"nudge":        {},                           // when each character was last nudged by the master, and the cooldown
+	"rollbonus":    {"damagesteps"},              // the fixed bonuses effects add to a roll: their sum and the sources that show them
+	"rollnote":     {"advantage", "damagesteps"}, // the circumstances behind a roll as the roll keeps them, and what each reader reads of them
 }
 
 // playSeamPackages are the subpackages of play that are not moved logic: the seam to other modules, the live hub, the
