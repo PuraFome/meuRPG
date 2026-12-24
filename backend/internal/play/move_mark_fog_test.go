@@ -79,6 +79,18 @@ func (f *fogCave) heardAt(t *testing.T, marker int32, streams []*watcher) (out [
 	return out
 }
 
+// masterSettles has the master discard the damage, or roll it with a typed sum.
+func (f *fogCave) masterSettles(t *testing.T, e *playv1.Encounter, pending string, discard bool) {
+	t.Helper()
+	if !discard {
+		f.mustDamage(t, f.master, e, pending, typedDamage(5))
+		return
+	}
+	if _, err := f.settle(t, f.master, e, pending, false); err != nil {
+		t.Fatalf("DiscardPendingDamage() error = %v", err)
+	}
+}
+
 // The master's roll and discard of such a damage tell the players' streams nothing when nothing they read changed:
 // what reaches them is what a move of Brisa alone sends.
 func TestTheMastersStepsOnAQuietDamageHintNoPlayer(t *testing.T) {
@@ -103,13 +115,7 @@ func TestTheMastersStepsOnAQuietDamageHintNoPlayer(t *testing.T) {
 			s := f.watchAll(t)
 			streams := []*watcher{s.caio, s.ana, s.bia}
 			alone := f.heardAt(t, 3, streams)
-			if tc.discard {
-				if _, err := f.settle(t, f.master, e, got[0].GetId(), false); err != nil {
-					t.Fatalf("DiscardPendingDamage() error = %v", err)
-				}
-			} else {
-				f.mustDamage(t, f.master, e, got[0].GetId(), typedDamage(5))
-			}
+			f.masterSettles(t, e, got[0].GetId(), tc.discard)
 			after := f.heardAt(t, 4, streams)
 			for i, who := range []string{"Toren's player", "Pensantus's player", "Brisa's player"} {
 				if !slices.Equal(after[i], alone[i]) {
