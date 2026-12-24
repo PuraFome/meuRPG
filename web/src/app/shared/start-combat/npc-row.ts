@@ -96,6 +96,7 @@ import { CombatantToken } from '../combatant-token/combatant-token';
       grid-area: text;
       flex-direction: column;
       min-width: 0;
+      overflow-wrap: anywhere;
     }
 
     .name {

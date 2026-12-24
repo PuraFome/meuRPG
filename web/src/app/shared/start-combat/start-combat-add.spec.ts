@@ -17,7 +17,7 @@ import { CreaturePick } from '../creature-pick/creature-pick';
 import { StartCombatDialog, type StartCombatData } from './start-combat-dialog';
 import { nextTurn } from '../../../test-settle';
 import { fakeCombatClient } from '../../core/combat/combat-client-testing';
-import { press } from './start-combat-testing';
+import { kindRows, press } from './start-combat-testing';
 
 interface AddMonstersCall {
   creatureKey: string;
@@ -190,5 +190,19 @@ describe('StartCombatDialog: monsters picked in add mode', () => {
     expect(monsterCalls).toEqual([
       expect.objectContaining({ creatureKey: 'monster:bandit', count: 1, hidden: false }),
     ]);
+  });
+
+  it('takes up to 10 of a kind, what one call adds, however many times it is picked', async () => {
+    const { el, settle, pick, go } = await setup();
+    for (let i = 0; i < 10; i++) {
+      pick().picked.emit(GOBLIN);
+    }
+    await settle();
+    await press(el, settle, 'Mais um Goblin');
+    pick().picked.emit(GOBLIN);
+    await settle();
+    expect(kindRows(el).map((r) => r.count)).toEqual(['10']);
+    await go();
+    expect(monsterCalls.map((c) => c.count)).toEqual([10]);
   });
 });
