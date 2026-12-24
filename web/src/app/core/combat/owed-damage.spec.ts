@@ -63,6 +63,15 @@ describe('owedDamages', () => {
     ]);
   });
 
+  it("says the spell of a mark's damage, which no option and no zone lists", () => {
+    const p = pending({
+      id: 'a',
+      attackKey: 'spell:passo-em-chamas@mesa',
+      actionNamePt: 'Passo em Chamas',
+    });
+    expect(owed([p])[0].lines).toEqual(['Passo em Chamas em Goblin 2: 1d8']);
+  });
+
   it('says the dice a spell has gathered', () => {
     expect(owed([spike('a', 'h', 6)])[0].lines).toEqual(['Crescer Espinhos em Goblin 2: 6d4']);
   });

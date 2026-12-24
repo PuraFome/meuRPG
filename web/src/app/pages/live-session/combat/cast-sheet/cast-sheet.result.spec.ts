@@ -192,6 +192,45 @@ describe('CastSheet: the result and the damage still to roll', () => {
     expect(bite.text()).not.toContain('Truque');
   });
 
+  // The mark's damage is named by the server with a table spell's own key: it is a cantrip, no stat block action.
+  it('titles the damage of a mark by the spell, which stays a cantrip once rolled', async () => {
+    const rollDamage = vi.fn(async (_c: string, _e: string, id: string) => ({
+      encounter: encounter({ combatants: people }),
+      pending: {
+        id,
+        status: PendingDamageStatus.ROLLED,
+        roll: { diceCount: 1, diceSides: 8, faces: [4], modifier: 0, total: 4 },
+        damageTypePt: 'trovejante',
+      },
+      cast: [],
+    }));
+    const s = open({
+      rollDamage,
+      data: {
+        name: 'Passo em Chamas',
+        level: 0,
+        resume: [
+          {
+            id: 'p1',
+            targetId: 'g1',
+            attackKey: 'spell:passo-em-chamas@mesa',
+            actionNamePt: 'Passo em Chamas',
+            status: PendingDamageStatus.AWAITING_ROLL,
+            diceCount: 1,
+            diceSides: 8,
+          },
+        ],
+      },
+    });
+    await s.settle();
+    expect(title(s.el)).toBe('Role o dano de Passo em Chamas');
+    [...s.el.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Rolar 1d8 no app'))!
+      .click();
+    await s.settle();
+    expect(s.text()).toContain('Truque');
+  });
+
   it('opens on the damage never rolled: its title, who is hit and the dice, with the critical line when typing', async () => {
     const s = open({
       data: {
