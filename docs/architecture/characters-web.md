@@ -282,6 +282,16 @@ The screens that use the table rules of the campaigns module (RN-24, `GetTableRu
   The "Mudar a grade?" question only opens when the change deletes the layers and something is painted or seen; `core/maps/calibration.ts` says the effect (`scales`, `clears` or `same`) with the server's rule.
   With a combat on the map the button is off with the reason written, and the server's `COMBAT_RUNNING` refusal says the same.
 
+## The riders' card (live session, #869)
+
+`combat/hit-rider/hit-rider-card.ts` draws the open offers of `Encounter.hit_riders` on the player's page and on the master's "Turno": the monk's and a creature's cards itself, and a feature's push or pull through `app-feature-rider-card`, one card for the offers of one hit (`hit_id`). The words are in `core/combat/feature-rider-text.ts`.
+
+- **Who answers.** `decidedBy` says it in one place: the player's name when the master looks at the offer of a player's combatant, else nothing (the card of whoever answers). With a name the card puts it in the title and in the direction, and adds that the player decides.
+- **Answers and ends.** `feature-rider-flow.ts` sends the answers of one hit one after another and keeps what became of an offer that left: the log's line when another person answered, else a notice until "Entendi". The page says nothing of why a creature did not move.
+- **The answered note** is the turn's (`groups__note`), drawn by `app-action-groups`: the master's page has it only while the master acts for a character, and otherwise reads the answer in the combat log.
+- **The attack sheet** lists on its last step the riders of the attacker still unanswered (`leftToDecide`, `attack-sheet/waiting-effects.ts`).
+- **The content editor** has no input for a `hit_rider`: it keeps a stored one as it is and shows it read-only (`core/content/effect-kept.ts`).
+
 ## Taking an extra out of a typed group (live session, #835)
 
 The combat screens read this from the pending damage the server sends and from the combat log; none of it is worked out by the app beyond wording.
