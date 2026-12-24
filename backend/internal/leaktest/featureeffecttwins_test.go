@@ -88,18 +88,23 @@ func TestAFeaturesEffectOnAnImmuneTargetReadsAsAnyOther(t *testing.T) {
 			if slices.Contains(immune.master, "condition:prone") || !slices.Contains(held.master, "condition:prone") {
 				t.Fatalf("the master reads %v and %v: the positive control", immune.master, held.master)
 			}
-			public := audience == rulesv1.TableEffectAudience_TABLE_EFFECT_AUDIENCE_PUBLIC
-			for who, got := range immune.reads {
-				if got != held.reads[who] {
-					t.Errorf("%s reads of the immune target:\n%s\nand of the other:\n%s", who, got, held.reads[who])
-				}
-				if who != "screen" && strings.Contains(got, "condition:prone") != public {
-					t.Errorf("%s reads prone = %v, want %v: the positive control", who, !public, public)
-				}
-			}
-			if immune.reads["screen"] == "" {
-				t.Error("the table screen reads nothing of the combat: the positive control")
-			}
+			wantSameReads(t, immune, held, audience == rulesv1.TableEffectAudience_TABLE_EFFECT_AUDIENCE_PUBLIC)
 		})
+	}
+}
+
+// wantSameReads checks that each reader reads the immune target as the other, and that a public condition is read.
+func wantSameReads(t *testing.T, immune, held effectRead, public bool) {
+	t.Helper()
+	for who, got := range immune.reads {
+		if got != held.reads[who] {
+			t.Errorf("%s reads of the immune target:\n%s\nand of the other:\n%s", who, got, held.reads[who])
+		}
+		if who != "screen" && strings.Contains(got, "condition:prone") != public {
+			t.Errorf("%s reads prone = %v, want %v: the positive control", who, !public, public)
+		}
+	}
+	if immune.reads["screen"] == "" {
+		t.Error("the table screen reads nothing of the combat: the positive control")
 	}
 }

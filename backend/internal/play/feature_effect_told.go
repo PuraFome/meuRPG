@@ -25,6 +25,21 @@ func toldConditions(content *rules.Content, key string, modifiers []byte, condit
 	return conditions
 }
 
+// characterConditionNames are the names of the conditions of an effect on a character, as the reader gets them:
+// others is a player who reads another's character, to whom a condition with no outward sign is not told (RN-10).
+func characterConditionNames(r playdb.CharacterEffect, names func(string) string, content *rules.Content, others bool) (out []string) {
+	conditions := r.ConditionKeys
+	if others {
+		conditions = toldConditions(content, r.SourceKey, r.Modifiers, conditions)
+	}
+	for _, k := range conditions {
+		if !others || !slices.Contains(ownerOnlyConditions, k) {
+			out = append(out, names(k))
+		}
+	}
+	return out
+}
+
 // toldRow is the row as such a player is told of it.
 func toldRow(content *rules.Content, st playdb.CombatantState) playdb.CombatantState {
 	st.ConditionKeys = toldConditions(content, conv.OrZero(st.SourceKey), st.Modifiers, st.ConditionKeys)

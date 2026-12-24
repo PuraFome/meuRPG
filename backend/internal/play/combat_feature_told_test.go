@@ -72,17 +72,22 @@ func TestAnImmuneCharacterReadsTheTruthOfItself(t *testing.T) {
 					t.Errorf("%s reads %v on an immune Ragna", who, ragna.GetConditions())
 				}
 			}
-			public := visibility == rulesv1.TableEffectAudience_TABLE_EFFECT_AUDIENCE_PUBLIC
-			for who, u := range map[string]*user{"Pensantus's player": a.ana, "Brisa's player": a.bia} {
-				ragna := byLabel(t, a.get(t, u), "Ragna")
-				if got := slices.Contains(ragna.GetConditions(), proneCond); got != public {
-					t.Errorf("%s reads prone = %v, want %v", who, got, public)
-				}
-				if len(ragna.GetEffects()) != 0 {
-					t.Errorf("%s reads the cards %v", who, ragna.GetEffects())
-				}
-			}
+			a.wantOthersRead(t, visibility == rulesv1.TableEffectAudience_TABLE_EFFECT_AUDIENCE_PUBLIC)
 		})
+	}
+}
+
+// wantOthersRead checks what the other players read of Ragna: the condition when the effect is public, and no card.
+func (a *armed) wantOthersRead(t *testing.T, public bool) {
+	t.Helper()
+	for who, u := range map[string]*user{"Pensantus's player": a.ana, "Brisa's player": a.bia} {
+		ragna := byLabel(t, a.get(t, u), "Ragna")
+		if got := slices.Contains(ragna.GetConditions(), proneCond); got != public {
+			t.Errorf("%s reads prone = %v, want %v", who, got, public)
+		}
+		if len(ragna.GetEffects()) != 0 {
+			t.Errorf("%s reads the cards %v", who, ragna.GetEffects())
+		}
 	}
 }
 

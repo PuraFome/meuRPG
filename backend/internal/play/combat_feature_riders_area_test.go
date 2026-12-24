@@ -416,6 +416,7 @@ func TestTheUndoOfAnAnswerIsToldAsTheAnswerWas(t *testing.T) {
 
 // hideOrla is the master hiding Orla.
 func hideOrla(t *testing.T) func(a *armed, e *playv1.Encounter) {
+	t.Helper()
 	return func(a *armed, e *playv1.Encounter) {
 		t.Helper()
 		if _, err := a.master.combat.SetCombatantHidden(t.Context(), connect.NewRequest(&playv1.SetCombatantHiddenRequest{
