@@ -17,7 +17,7 @@ func markedCave(t *testing.T, col, row int) (*trapRig, *playv1.Encounter) {
 	r.trap(t, "Fosso Dourado", col, row, pit("1d6"))
 	e := r.fight(t)
 	hit := r.mustAttack(t, r.caio, e, "Toren", markRow, "Pensantus", d20(15)).GetPendingDamage()
-	r.mustDamage(t, r.caio, e, hit.GetId(), inAppDamage)
+	r.mustDamage(t, r.caio, e, hit.GetId(), typedDamage(1))                      // the least: Pensantus stays up
 	if _, err := r.armed.settle(t, r.master, e, hit.GetId(), true); err != nil { // a player's character waits for the master
 		t.Fatalf("ApplyPendingDamage(the hit) error = %v", err)
 	}

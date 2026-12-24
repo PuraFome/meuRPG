@@ -775,8 +775,8 @@ func TestAZonesDamageIsNotHalvedByTheResistanceToNonmagicalAttacks(t *testing.T)
 			devil = x.GetLabel()
 		}
 	}
+	c.mustMove(t, c.master, devil, 19, 7) // one square outside; before its turn, or the placement spends its movement
 	c.passTo(t, e, devil)
-	c.mustMove(t, c.master, devil, 19, 7, func(r *playv1.MoveCombatantRequest) { r.Place = true }) // one square outside
 	before, _, _ := c.hp(t, devil)
 	if _, err := c.move(t, c.master, devil, 17, 7); err != nil { // two squares in: the spikes cost double
 		t.Fatalf("MoveCombatant(%s through the spikes) error = %v", devil, err)
