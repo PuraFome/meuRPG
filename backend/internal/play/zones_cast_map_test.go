@@ -58,6 +58,20 @@ func TestCarefulSpellReadsTheMapTheCallerKnows(t *testing.T) {
 	c.zoneFight(t)
 	f.paintWall(t, 15, 7) // past the torch: the area from (18,7) comes into being on its near side, short of the goblin
 	c.toughen(t, "Goblin")
+	careful := func(r *playv1.CastSpellRequest) {
+		r.Metamagic = []*playv1.MetamagicChoice{{Key: rules.MetamagicCareful, CarefulIds: []string{c.id(t, "Goblin")}}}
+	}
+	// A creature the caster does not see is no target of the preview: the refusal is the same wherever the area lies.
+	c.mustMove(t, c.master, "Goblin", 20, 8)
+	_, on := c.castArea(t, c.caio, "Toren", fireballSpell, slotOfLevel(3), at(18, 7), nil, careful)
+	_, off := c.castArea(t, c.caio, "Toren", fireballSpell, slotOfLevel(3), at(9, 7), nil, careful)
+	if connect.CodeOf(on) != connect.CodeInvalidArgument || on.Error() != off.Error() {
+		t.Fatalf("CastSpell() protecting an unseen creature = %v and, far from it, %v, want one refusal", on, off)
+	}
+	f.light(t, 20, 8, 5, 0) // now Toren sees the goblin, and still not the wall
+	if f.seesSquare(t, c.caio, 15, 7) {
+		t.Fatal("Toren's player sees the wall, so the test proves nothing")
+	}
 	c.h.roller.queue(5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5)
 	res, err := c.preview(t, c.caio, "Toren", fireballSpell, slotOfLevel(3), at(18, 7), nil)
 	if err != nil {
@@ -65,9 +79,6 @@ func TestCarefulSpellReadsTheMapTheCallerKnows(t *testing.T) {
 	}
 	if got := res.GetOrigin().GetCol(); got != 18 {
 		t.Fatalf("preview origin column %d, want 18: the player does not know the wall", got)
-	}
-	careful := func(r *playv1.CastSpellRequest) {
-		r.Metamagic = []*playv1.MetamagicChoice{{Key: rules.MetamagicCareful, CarefulIds: []string{c.id(t, "Goblin")}}}
 	}
 	if _, err := c.castArea(t, c.caio, "Toren", fireballSpell, slotOfLevel(3), at(18, 7), nil, careful); err != nil {
 		t.Fatalf("CastSpell() protecting a creature the preview holds: %v", err)

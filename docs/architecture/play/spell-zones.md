@@ -68,7 +68,7 @@ The row keeps `squares` `[]`, origin 0,0 and `members` (`zonedef.Members`, migra
 `affectZone` and `catchWhoIsInside` run as on a map.
 A hidden creature the master lists stays hidden (the table rule on areas that hit hidden creatures is not asked), and the players read the line of the cast without it (`sealListed`).
 
-`zone.inside` answers "is it in the area" for every hook, the view and Silence: the member list without a map, the square on one.
+`zone.inside` answers "is it in the area": the member list without a map, any square of the creature's space on one. The view, Silence and the start of a turn ask `zone.holds`, which wants the whole space in a zone with `Wholly`.
 A member that is no combatant of the fight is in no loop, so it does not count.
 The start and the end of a turn and the end of a zone work by that answer (`endsOn` takes `near` too).
 Nothing steps, follows or drifts, and a zone with sight (fog, darkness) sets no `zonesMoved`.

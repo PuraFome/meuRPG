@@ -107,9 +107,6 @@ func silencing(zs []*zone) []*zone {
 // mutedIn says the combatant is entirely inside a Silence of the combat. held are the combatants when the caller has
 // them, else nil.
 func mutedIn(ctx context.Context, q *playdb.Queries, encounterID string, who playdb.Combatant, held []playdb.Combatant) (bool, error) {
-	if !placed(who) {
-		return false, nil
-	}
 	zs, err := readZonesOf(ctx, q, encounterID)
 	if zs = silencing(zs); err != nil || len(zs) == 0 {
 		return false, err
@@ -121,7 +118,7 @@ func mutedIn(ctx context.Context, q *playdb.Queries, encounterID string, who pla
 		}
 	}
 	var board grid.Grid
-	if spaceOf(cs, who).Side > 1 { // one square is always on the grid
+	if placed(who) && spaceOf(cs, who).Side > 1 { // one square is always on the grid
 		enc, err := q.GetEncounterByID(ctx, encounterID)
 		if err != nil {
 			return false, fmt.Errorf("read the encounter: %w", err)

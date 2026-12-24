@@ -241,7 +241,7 @@ type castFlow struct {
 	terrain    grid.Terrain
 	placedArea bool
 	plan       areaPlan
-	// told are the creatures of the area on the map the caller knows: its preview lists the ones they see.
+	// told are the creatures the caller sees in the area on the map they know, as its preview lists them.
 	told   []playdb.Combatant
 	summon *summoning
 	// steed is the bonded steed the caster rides when the cast asks for it (also_steed), and steedTarget says its lasting effect reaches it.
@@ -594,7 +594,9 @@ func (f *castFlow) planPlacedArea(ctx context.Context) error {
 		f.plan.targets, told.targets = nil, nil
 	}
 	for _, t := range told.targets {
-		f.told = append(f.told, t.who)
+		if f.v.sees(t.who) {
+			f.told = append(f.told, t.who)
+		}
 	}
 	f.targs, f.targets = make([]playdb.Combatant, len(f.plan.targets)), make([]castAim, len(f.plan.targets))
 	for i, t := range f.plan.targets {
