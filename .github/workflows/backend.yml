@@ -36,6 +36,8 @@ on:
       - ".github/nolint-cap"
       - ".github/scripts/play-cap.sh"
       - ".github/play-cap"
+      - ".github/scripts/go-file-length.sh"
+      - ".github/go-long-files"
       - ".node-version"
   # The nightly run and a manual run test everything, with no path filter
   # (03:00 in São Paulo).
@@ -103,14 +105,14 @@ jobs:
         if: env.DIFF == 'true'
         uses: ./.github/actions/select
         with:
-          pattern: '^(backend/|proto/|web/|Makefile$|\.github/workflows/backend\.yml$|\.github/scripts/(go-(db-shard|coverage|complexity)|nolint-cap|play-cap|cockroach-only|start-(cockroach|postgres)|database-image|go-db-template|e2e-db-copy)\.sh$|\.github/actions/(test-database|load-database-image|go-modules|go-test-template|find-database-copy)/|\.github/((nolint|play)-cap|go-test-complexity)$|\.node-version$)'
+          pattern: '^(backend/|proto/|web/|Makefile$|\.github/workflows/backend\.yml$|\.github/scripts/(go-(db-shard|coverage|complexity|file-length)|nolint-cap|play-cap|cockroach-only|start-(cockroach|postgres)|database-image|go-db-template|e2e-db-copy)\.sh$|\.github/actions/(test-database|load-database-image|go-modules|go-test-template|find-database-copy)/|\.github/((nolint|play)-cap|go-(test-complexity|long-files))$|\.node-version$)'
 
       - name: Do the Go jobs run
         id: go
         if: env.DIFF == 'true'
         uses: ./.github/actions/select
         with:
-          pattern: '^(backend/|proto/|Makefile$|\.github/workflows/backend\.yml$|\.github/scripts/(go-(db-shard|coverage|complexity)|nolint-cap|play-cap|cockroach-only|start-(cockroach|postgres)|database-image|go-db-template|e2e-db-copy)\.sh$|\.github/actions/(test-database|load-database-image|go-modules|go-test-template|find-database-copy)/|\.github/((nolint|play)-cap|go-test-complexity)$)'
+          pattern: '^(backend/|proto/|Makefile$|\.github/workflows/backend\.yml$|\.github/scripts/(go-(db-shard|coverage|complexity|file-length)|nolint-cap|play-cap|cockroach-only|start-(cockroach|postgres)|database-image|go-db-template|e2e-db-copy)\.sh$|\.github/actions/(test-database|load-database-image|go-modules|go-test-template|find-database-copy)/|\.github/((nolint|play)-cap|go-(test-complexity|long-files))$)'
 
   # The one job that saves the Go module cache (docs/ci.md, "The Go module cache"). The other jobs only restore it
   # (.github/actions/go-modules). It runs on main only, whenever a Go job runs (`run` holds whenever `go` does): a pull
@@ -293,6 +295,12 @@ jobs:
         # edit the reviewer sees.
         if: ${{ !cancelled() }}
         run: ../.github/scripts/play-cap.sh
+
+      - name: No Go file over 800 lines, but for the listed ones
+        # A long file is cut by subject. The ones that were long before this
+        # check are in .github/go-long-files, a list that may only shrink.
+        if: ${{ !cancelled() }}
+        run: ../.github/scripts/go-file-length.sh
 
   # The known vulnerabilities that the Go code actually calls (Dependabot and
   # osv-scan flag every vulnerable module, called or not). It runs on the same
