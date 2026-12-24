@@ -156,6 +156,27 @@ describe('the log lines of spell zones', () => {
     expect(text(e)).toBe(line);
   });
 
+  // The damage a mark opens when its bearer moves ("moved") is no zone meeting: the line names the spell.
+  it.each([
+    [{ awaitsRoll: true }, 'Tor se moveu: o dano de Lâmina de Brasa ainda vai ser rolado'],
+    [{ amount: 5 }, 'Lâmina de Brasa causou 5 de dano trovejante a Tor'],
+    [{ discarded: true }, 'Tor se moveu: o dano de Lâmina de Brasa foi descartado'],
+    [
+      { discarded: true, amount: 5 },
+      'Tor se moveu: 5 de dano trovejante de Lâmina de Brasa descartado',
+    ],
+  ])('says the damage of a marked creature that moved: %o', (fields, line) => {
+    const e = effect({
+      change: CombatLogEffectChange.DAMAGE,
+      reason: 'moved',
+      sourceNamePt: 'Lâmina de Brasa',
+      targetLabels: ['Tor'],
+      damageTypePt: 'trovejante',
+      ...fields,
+    });
+    expect(text(e)).toBe(line);
+  });
+
   it.each([
     ['concentration', 'Raio Lunar acabou em Bartolo: a concentração acabou'],
     ['duration', 'Raio Lunar acabou em Bartolo: o tempo da magia passou'],
