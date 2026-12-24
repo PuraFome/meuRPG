@@ -21,6 +21,7 @@ type riderSheet struct {
 	Frequency, SaveAbility string
 	SaveDC                 int
 	TextPT                 string
+	EffectKey              string
 }
 
 func ridersOf(t *testing.T, d Derived) []riderSheet {
