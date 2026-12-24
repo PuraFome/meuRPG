@@ -206,3 +206,29 @@ func TestSqueezeATrapSaveOfARiderWhoseMountIsNotSeen(t *testing.T) {
 		t.Errorf("the rider's player reads Espremido: %s", got)
 	}
 }
+
+// The master's drag of a Huge creature at a narrow locked door ends before it, and the undo puts the creature back.
+func TestSqueezeUndoOfADragThatANarrowLockedDoorStops(t *testing.T) {
+	t.Parallel()
+	f := newFogCave(t)
+	f.spaceFight(t)
+	f.execSQL(t, `UPDATE combatants SET size = 'huge' WHERE id = $1`, f.id(t, "Ogro")) // (16..18, 2..4), in the open room
+	var wall []*mapsv1.MapSquare
+	for row := int32(2); row <= 9; row++ {
+		if row != 3 {
+			wall = append(wall, &mapsv1.MapSquare{Col: 20, Row: row})
+		}
+	}
+	f.paint(t, mapsv1.MapLayer_MAP_LAYER_WALL, 1, wall...)
+	f.paint(t, doorLayer, int32(mapsv1.DoorState_DOOR_STATE_LOCKED), &mapsv1.MapSquare{Col: 20, Row: 3})
+	drag := func() {
+		res, err := f.moveResponse(t, f.master, "Ogro", 20, 2)
+		if err != nil || !res.GetLockedDoor() {
+			t.Fatalf("the drag error = %v, locked_door = %v", err, res.GetLockedDoor())
+		}
+		if got := f.who(t, f.master, "Ogro"); got.GetCol() != 18 || got.GetRow() != 2 || f.doorAt(t, 20, 3) != grid.DoorLocked {
+			t.Fatalf("the drag ends on (%d, %d) with the door %v, want (18, 2) before the locked door", got.GetCol(), got.GetRow(), f.doorAt(t, 20, 3))
+		}
+	}
+	newUndoWatch(t, f.armed).run(t, "a drag stopped by a door", nil, drag)
+}

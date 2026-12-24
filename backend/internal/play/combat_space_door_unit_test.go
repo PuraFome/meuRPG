@@ -3,6 +3,7 @@ package play
 import (
 	"testing"
 
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -138,4 +139,29 @@ func TestSpaceUnitADoorInTheSideWallChangesNoOfferAndNoDrag(t *testing.T) {
 			}
 		}
 	})
+}
+
+// The master's free drag of a Huge creature at a locked door of one square in a wall one square thick, on the first or the
+// middle row of its space: it stops leaning on the wall and says the door is locked. From there it is refused.
+func TestSpaceUnitTheMastersDragStopsAtANarrowLockedDoor(t *testing.T) {
+	t.Parallel()
+	for _, row := range []int{5, 6} {
+		ground := walledRows(6, 6, 0, 0)
+		ground.Doors = grid.NewDoorLayer(ground.Grid)
+		for r := range ground.Grid.Rows {
+			ground.Walls.Set(6, r, r != row)
+		}
+		ground.Doors.Set(6, row, grid.DoorLocked)
+		drag := func(col int32) (*moveAttempt, error) {
+			giant := walker("gigante", "enemy", "huge", col, 5)
+			a := &moveAttempt{cs: []playdb.Combatant{giant}, target: giant, terrain: ground, to: walkSq(9, 5), mover: bigMoverOf(giant), factor: 1, v: combatViewer{master: true}}
+			return a, a.planMasterWalk()
+		}
+		a, err := drag(2)
+		if err != nil || a.to != walkSq(4, 5) || !a.made.StoppedEarly || !a.made.LockedDoor || len(a.opened) != 0 {
+			t.Errorf("the door on row %d: ends on %v, stopped %v, locked %v, opened %v, error %v", row, a.to, a.made.StoppedEarly, a.made.LockedDoor, a.opened, err)
+		}
+		_, err = drag(4)
+		wantBlockedBy(t, "beside the door", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_DOOR_LOCKED)
+	}
 }
