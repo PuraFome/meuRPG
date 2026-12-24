@@ -1517,6 +1517,9 @@ func (s *Service) pruneHolds(ctx context.Context, c *combatTx) error {
 		if err := endHold(ctx, c, by, h); err != nil {
 			return err
 		}
+		// The hold was on the one held, on who sees it and on the holder's drag.
+		c.released.see(h.GrappledID)
+		c.released.own = append(c.released.own, by[h.GrappledID], by[h.GrapplerID])
 	}
 	return nil
 }

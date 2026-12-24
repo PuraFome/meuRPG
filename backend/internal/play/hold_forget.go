@@ -257,6 +257,9 @@ func (s *Service) pruneQuestions(ctx context.Context, c *combatTx) error {
 			if err := forgetHold(ctx, combatGate(c), h.ID); err != nil {
 				return err
 			}
+			// Besides the questions' own hint, the roll was on its combatant in the combat of that one's player.
+			who, _ := combatantByID(cs, deref(h.CombatantID))
+			c.released.own = append(c.released.own, who)
 		}
 	}
 	return nil

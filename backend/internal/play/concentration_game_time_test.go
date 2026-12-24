@@ -383,7 +383,7 @@ func TestTheHintOfACombatInSetupGoesToWhoReadsIt(t *testing.T) {
 }
 
 // A combat in setup on a map with the fog of war: the NPC that concentrates is in the dark, seen by Pensantus's player alone.
-func TestTheHintOfACombatInSetupInTheDarkGoesToWhoSeesTheCreature(t *testing.T) {
+func TestTheHintOfACombatInSetupOnAFogMap(t *testing.T) {
 	t.Parallel()
 	f := newFogCave(t)
 	res, err := f.master.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{

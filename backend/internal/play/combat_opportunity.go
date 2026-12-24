@@ -238,6 +238,8 @@ func (s *Service) pruneOffers(ctx context.Context, c *combatTx) error {
 		if _, err := c.q.SetOpportunityOfferState(ctx, playdb.SetOpportunityOfferStateParams{ID: o.ID, State: offerSkipped, AnsweredAt: &c.now}); err != nil {
 			return fmt.Errorf("skip an offer nobody can answer: %w", err)
 		}
+		// The offer was in the combat of the mover's player and of the reactor's.
+		c.released.own = append(c.released.own, byID[o.MoverID], byID[o.ReactorID])
 	}
 	return nil
 }

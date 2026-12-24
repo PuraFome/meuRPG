@@ -111,8 +111,8 @@ func TestTheEndOfAHeldEffectIsToldPlayerByPlayer(t *testing.T) {
 	}
 }
 
-// On a map with the fog of war, only Pensantus's player sees the Capitão (darkvision, 11 squares away in the dark).
-func TestTheEndInTheDarkIsToldToWhoSeesTheCreature(t *testing.T) {
+// The end of a concentration on a map with the fog of war, the Capitão 11 squares away in the dark.
+func TestTheEndOnAFogMap(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct{ caster, target string }{
 		"the creature it is on":  {"Goblin 1", "Capitão Goblin"},
@@ -378,32 +378,40 @@ func TestTheEndByTheDamageOfALateAnswerIsToldPlayerByPlayer(t *testing.T) {
 	// Toren's player sees the dragon and the caster's player does not.
 	t.Run("in the dark", func(t *testing.T) {
 		t.Parallel()
-		f := newFogCaveWith(t, newCaveWith(t, 5, []string{fireball}))
-		e := f.start(t, plan{
-			npcs: []*playv1.Participant{{CharacterId: f.ogre.GetId()}}, npcRolls: []int{1},
-			players: map[string]int32{"Pensantus": 20, "Toren": 10, "Brisa": 5}, reveal: []string{"Ogro"}, setup: true,
-			at: map[string][2]int32{"Pensantus": {12, 8}, "Toren": {22, 2}, "Brisa": {1, 7}, "Ogro": {1, 8}},
-		})
-		f.h.roller.queue(1)
-		f.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) {
-			r.CreatureKey, r.Count, r.Name, r.Hidden = blueDragon, 1, "Draco", new(false)
-		})
-		f.begin(t, f.get(t, f.master))
-		f.put(t, "Draco", 19, 2) // three squares a side, none of them one the caster's player sees
-		f.put(t, "Ogro", 18, 7)  // in the area, so the area's one damage roll is made before the answer
-		f.setRules(t, func(r *campaignsv1.TableRules) {
-			r.HiddenAreaHits = campaignsv1.HiddenAreaHitRule_HIDDEN_AREA_HIT_RULE_KEEP_HIDDEN
-		})
-		held(t, f.armed)
-		wantNPCs(t, "the caster's player", f.get(t, f.ana), "Ogro")
-		f.h.roller.queue(1, 1)
-		f.mustCastArea(t, f.ana, "Pensantus", fireball, slotOfLevel(3), at(17, 7), nil)
-		pending := f.mustOptions(t, f.master, f.get(t, f.master), "Pensantus").GetPendingDamages()
-		if len(pending) != 1 {
-			t.Fatalf("pending damages = %v, want the Ogro's", pending)
-		}
-		f.h.roller.queue(3, 3, 3, 3, 3, 3, 3, 3)
-		f.mustDamage(t, f.master, f.get(t, f.master), pending[0].GetId(), inAppDamage)
+		f := lateAnswerOnAFogMap(t, held)
 		answer(t, f.armed, f.windowOf(t, f.master, resistKind))
 	})
+}
+
+// lateAnswerOnAFogMap is the cave with a blue dragon called Draco that a Fireball hit and whose kept save waits for its
+// late answer; before is what the scene sets up before the cast.
+func lateAnswerOnAFogMap(t *testing.T, before func(t *testing.T, a *armed)) *fogCave {
+	t.Helper()
+	f := newFogCaveWith(t, newCaveWith(t, 5, []string{fireball}))
+	e := f.start(t, plan{
+		npcs: []*playv1.Participant{{CharacterId: f.ogre.GetId()}}, npcRolls: []int{1},
+		players: map[string]int32{"Pensantus": 20, "Toren": 10, "Brisa": 5}, reveal: []string{"Ogro"}, setup: true,
+		at: map[string][2]int32{"Pensantus": {12, 8}, "Toren": {22, 2}, "Brisa": {1, 7}, "Ogro": {1, 8}},
+	})
+	f.h.roller.queue(1)
+	f.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) {
+		r.CreatureKey, r.Count, r.Name, r.Hidden = blueDragon, 1, "Draco", new(false)
+	})
+	f.begin(t, f.get(t, f.master))
+	f.put(t, "Draco", 19, 2) // three squares a side, none of them one the caster's player sees
+	f.put(t, "Ogro", 18, 7)  // in the area, so the area's one damage roll is made before the answer
+	f.setRules(t, func(r *campaignsv1.TableRules) {
+		r.HiddenAreaHits = campaignsv1.HiddenAreaHitRule_HIDDEN_AREA_HIT_RULE_KEEP_HIDDEN
+	})
+	before(t, f.armed)
+	wantNPCs(t, "the caster's player", f.get(t, f.ana), "Ogro")
+	f.h.roller.queue(1, 1)
+	f.mustCastArea(t, f.ana, "Pensantus", fireball, slotOfLevel(3), at(17, 7), nil)
+	pending := f.mustOptions(t, f.master, f.get(t, f.master), "Pensantus").GetPendingDamages()
+	if len(pending) != 1 {
+		t.Fatalf("pending damages = %v, want the Ogro's", pending)
+	}
+	f.h.roller.queue(3, 3, 3, 3, 3, 3, 3, 3)
+	f.mustDamage(t, f.master, f.get(t, f.master), pending[0].GetId(), inAppDamage)
+	return f
 }
