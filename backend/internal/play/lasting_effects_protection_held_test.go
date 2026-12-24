@@ -7,7 +7,8 @@ import (
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 )
 
-// Desfazer of an attack on a warded bearer that waited for the bearer's Shield.
+// Desfazer of an attack on a warded bearer that waited for the bearer's Shield: the answer is taken back, so the attack
+// waits for the question again.
 
 func TestUndoOfAnAttackHeldByAQuestionOnAWardedBearer(t *testing.T) {
 	t.Parallel()
@@ -25,7 +26,7 @@ func TestUndoOfAnAttackHeldByAQuestionOnAWardedBearer(t *testing.T) {
 		t.Fatalf("the sources = %v, want the ward", tg.GetSources())
 	}
 	a.h.roller.queue(10, 10)
-	a.mustAttack(t, a.master, e, foe, key, "Pensantus", inAppRoll)
+	hit := a.mustAttack(t, a.master, e, foe, key, "Pensantus", inAppRoll).GetPendingDamage()
 	w := a.windowOf(t, a.ana, playv1.ReactionKind_REACTION_KIND_SHIELD)
 	if w == nil {
 		t.Fatalf("Pensantus's windows = %v, want Shield", a.windows(t, a.ana))
@@ -42,11 +43,14 @@ func TestUndoOfAnAttackHeldByAQuestionOnAWardedBearer(t *testing.T) {
 	if got := usedSlots(a.vitals(t, a.pens), 1); got != 0 {
 		t.Errorf("1st level slots used = %d after the undo, want 0", got)
 	}
-	if a.reactionUsedBy(t, "Pensantus") || byLabel(t, a.get(t, a.master), foe).GetActionUsed() {
-		t.Error("the undo did not give back the reaction and the action")
+	if a.reactionUsedBy(t, "Pensantus") {
+		t.Error("the undo did not give the reaction back")
 	}
-	if a.windowOf(t, a.ana, playv1.ReactionKind_REACTION_KIND_SHIELD) != nil {
-		t.Error("the Shield question is open again")
+	if got := a.pendingStatus(t, hit.GetId()); got != pendingAwaitingReaction {
+		t.Errorf("the hit is %q after the undo, want it waiting again", got)
+	}
+	if a.windowOf(t, a.ana, playv1.ReactionKind_REACTION_KIND_SHIELD) == nil {
+		t.Error("the Shield question is not open again")
 	}
 	a.mustWard(t, "Pensantus")
 }
