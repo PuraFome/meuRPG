@@ -1947,12 +1947,12 @@ type CombatServiceClient interface {
 	//     NOT_RAGING.
 	EndRage(context.Context, *connect.Request[v1.EndRageRequest]) (*connect.Response[v1.EndRageResponse], error)
 	// UseHitRider answers an offer after a hit (Encounter.hit_riders). A CREATURE offer (a creature's
-	// rider) is the master's; a FEATURE offer (a push or a pull) is the attacker's player's and the
-	// master's: PUSH or PULL with an optional `distance_ft`, or DECLINE. A monk's offer: the Open Hand
-	// technique on a Flurry of Blows hit (knock prone, push, or no reactions) or Stunning
-	// Strike (1 ki point) on a melee hit. The server rolls the target's saving throw against
-	// the ki save DC (for an NPC and a player's character alike, as a spell's save), applies
-	// what a failure does and writes the line. The monk's player or the master.
+	// rider) is the master's; a FEATURE offer (a push, a pull or a lasting effect) is the attacker's
+	// player's and the master's: PUSH or PULL with an optional `distance_ft`, APPLY for a lasting effect,
+	// or DECLINE. A monk's offer: the Open Hand technique on a Flurry of Blows hit (knock prone, push, or
+	// no reactions) or Stunning Strike (1 ki point) on a melee hit. The server rolls the target's saving
+	// throw against the ki save DC (for an NPC and a player's character alike, as a spell's save),
+	// applies what a failure does and writes the line. The monk's player or the master.
 	//
 	// Errors:
 	//   - `failed_precondition` with HIT_RIDER_OVER, for every kind: there is no offer of that id, or it is not the
@@ -4549,12 +4549,12 @@ type CombatServiceHandler interface {
 	//     NOT_RAGING.
 	EndRage(context.Context, *connect.Request[v1.EndRageRequest]) (*connect.Response[v1.EndRageResponse], error)
 	// UseHitRider answers an offer after a hit (Encounter.hit_riders). A CREATURE offer (a creature's
-	// rider) is the master's; a FEATURE offer (a push or a pull) is the attacker's player's and the
-	// master's: PUSH or PULL with an optional `distance_ft`, or DECLINE. A monk's offer: the Open Hand
-	// technique on a Flurry of Blows hit (knock prone, push, or no reactions) or Stunning
-	// Strike (1 ki point) on a melee hit. The server rolls the target's saving throw against
-	// the ki save DC (for an NPC and a player's character alike, as a spell's save), applies
-	// what a failure does and writes the line. The monk's player or the master.
+	// rider) is the master's; a FEATURE offer (a push, a pull or a lasting effect) is the attacker's
+	// player's and the master's: PUSH or PULL with an optional `distance_ft`, APPLY for a lasting effect,
+	// or DECLINE. A monk's offer: the Open Hand technique on a Flurry of Blows hit (knock prone, push, or
+	// no reactions) or Stunning Strike (1 ki point) on a melee hit. The server rolls the target's saving
+	// throw against the ki save DC (for an NPC and a player's character alike, as a spell's save),
+	// applies what a failure does and writes the line. The monk's player or the master.
 	//
 	// Errors:
 	//   - `failed_precondition` with HIT_RIDER_OVER, for every kind: there is no offer of that id, or it is not the

@@ -13157,11 +13157,11 @@ export type CombatLogEffect = Message<"meurpg.play.v1.CombatLogEffect"> & {
   awaitsRoll: boolean;
 
   /**
-   * A DAMAGE line of a zone whose damage was discarded before it landed (by the master, by a turn
-   * that passed over it, by a creature that left the fight or by its end). `amount` is what the
-   * damage's roll gave, read as an attack's discarded damage is; 0 when it was never rolled, and
-   * then it says nothing. A roll that came to 0 and was then discarded is 0 too, and reads as
-   * never rolled. Never true together with awaits_roll.
+   * A DAMAGE line of a zone or of an effect whose damage was discarded before it landed (by the master,
+   * by a turn that passed over it, by a creature that left the fight or by its end). `amount` is what
+   * the damage's roll gave, read as an attack's discarded damage is; 0 when it was never rolled, and
+   * then it says nothing. A roll that came to 0 and was then discarded is 0 too, and reads as never
+   * rolled. Never true together with awaits_roll.
    *
    * @generated from field: bool discarded = 23;
    */
@@ -19344,8 +19344,8 @@ export enum HitRiderKind {
   CREATURE = 3,
 
   /**
-   * A feature of the table's content (or Repelling Blast) that pushes or pulls the target of a hit. It opens when the
-   * hit's damage lands. The attacker's player and the master read and answer it.
+   * A feature of the table's content (or Repelling Blast) that pushes or pulls the target of a hit, or leaves a lasting
+   * effect on it. It opens when the hit's damage lands. The attacker's player and the master read and answer it.
    *
    * @generated from enum value: HIT_RIDER_KIND_FEATURE = 4;
    */
@@ -24027,12 +24027,12 @@ export const CombatService: GenService<{
   },
   /**
    * UseHitRider answers an offer after a hit (Encounter.hit_riders). A CREATURE offer (a creature's
-   * rider) is the master's; a FEATURE offer (a push or a pull) is the attacker's player's and the
-   * master's: PUSH or PULL with an optional `distance_ft`, or DECLINE. A monk's offer: the Open Hand
-   * technique on a Flurry of Blows hit (knock prone, push, or no reactions) or Stunning
-   * Strike (1 ki point) on a melee hit. The server rolls the target's saving throw against
-   * the ki save DC (for an NPC and a player's character alike, as a spell's save), applies
-   * what a failure does and writes the line. The monk's player or the master.
+   * rider) is the master's; a FEATURE offer (a push, a pull or a lasting effect) is the attacker's
+   * player's and the master's: PUSH or PULL with an optional `distance_ft`, APPLY for a lasting effect,
+   * or DECLINE. A monk's offer: the Open Hand technique on a Flurry of Blows hit (knock prone, push, or
+   * no reactions) or Stunning Strike (1 ki point) on a melee hit. The server rolls the target's saving
+   * throw against the ki save DC (for an NPC and a player's character alike, as a spell's save),
+   * applies what a failure does and writes the line. The monk's player or the master.
    *
    * Errors:
    *   - `failed_precondition` with HIT_RIDER_OVER, for every kind: there is no offer of that id, or it is not the

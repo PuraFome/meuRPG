@@ -31,7 +31,7 @@ rule:combat-death-save-natural-20	wrong	issue=1237
 rule:combat-death-save-roll	wrong	issue=1134
 rule:combat-death-save-stable	wrong	issue=1236
 rule:combat-death-save-three-failures	by-design	rule=RN-03
-rule:combat-drop-to-zero	part	issue=1463,1464
+rule:combat-drop-to-zero	part	issue=1464
 rule:combat-free-object-interaction	silent	issue=980
 rule:combat-grapple-condition	runs	proof=TestRiderHold_EndsWithAnIncapacitatedGrapplerOrARelease
 rule:combat-grapple-contest	wrong	issue=1159,1252,1260
@@ -67,8 +67,8 @@ rule:combat-ranged-close-combat	wrong	issue=1165,1201
 rule:combat-ranged-long-range	wrong	issue=1165
 rule:combat-reaction-one-per-round	claimed
 rule:combat-ready-unheldable-actions	by-design	rule=RN-31
-rule:combat-resistance-no-stack	wrong	issue=1166
-rule:combat-resistance-order	wrong	issue=1166
+rule:combat-resistance-no-stack	claimed
+rule:combat-resistance-order	runs	proof=TestSlowFallOfARagingMonkComesBeforeTheResistanceAndUndoes
 rule:combat-shove	wrong	issue=1209,1252,1260
 rule:combat-stabilize-medicine	silent	issue=980
 rule:combat-stable-regain	silent	issue=985

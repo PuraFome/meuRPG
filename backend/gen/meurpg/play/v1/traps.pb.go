@@ -884,7 +884,7 @@ type ApplyTrapDamageRequest struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	CampaignId   string                 `protobuf:"bytes,1,opt,name=campaign_id,json=campaignId,proto3" json:"campaign_id,omitempty"`
 	TrapDamageId string                 `protobuf:"bytes,2,opt,name=trap_damage_id,json=trapDamageId,proto3" json:"trap_damage_id,omitempty"`
-	// What to apply when the master changes it (0 to 1000): it lands as sent. Unset
+	// What to apply when the master changes it (0 to 9,999): it lands as sent. Unset
 	// applies what the character's resistance, vulnerability and immunity leave of the
 	// rolled amount (TrapDamage.amount_after_steps), worked out as it is applied.
 	Amount         *int32 `protobuf:"varint,3,opt,name=amount,proto3,oneof" json:"amount,omitempty"`

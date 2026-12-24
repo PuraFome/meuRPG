@@ -2360,8 +2360,8 @@ SELECT * FROM hit_riders WHERE encounter_id = $1 ORDER BY created_at, action_key
 UPDATE hit_riders SET used = true, choice = $3 WHERE encounter_id = $1 AND id = $2;
 
 -- name: InsertFeatureHitRider :exec
--- The offer a table feature's push or pull opens on a hit (play/riders). action_key is the rider's key, pending_id the
--- hit's damage and turn_key the turn it lasts.
+-- The offer a feature's push, pull or lasting effect opens on a hit (play/riders). action_key is the rider's key,
+-- pending_id the hit's damage and turn_key the turn it lasts.
 INSERT INTO hit_riders (encounter_id, attacker_id, target_id, kind, round, created_at, action_key, pending_id, turn_key)
 VALUES ($1, $2, $3, 'feature', $4, $5, $6, $7, $8);
 

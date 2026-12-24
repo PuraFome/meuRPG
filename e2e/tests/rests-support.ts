@@ -175,11 +175,11 @@ async function refusedHitDie(p: Page, sentence: string, visit: Visit, what: stri
  * The two refusals of a hit die on the sheet (#1248): before the master took a rest, and at full hit points after a short one. The
  * accessibility rows scan each state and the screenshot spec shoots it, through these steps.
  */
-export async function hitDiceRefusals(browser: Browser, colorScheme: Scheme, width: number, visit: Visit, deviceScaleFactor = 1): Promise<void> {
+export async function hitDiceRefusals(browser: Browser, colorScheme: Scheme, width: number, visit: Visit): Promise<void> {
   test.setTimeout(180_000);
   const viewport = sizeOf(width);
   const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport });
-  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport, deviceScaleFactor });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
   const m = await master.newPage();
   const p = await player.newPage();
   let campaignId = '';

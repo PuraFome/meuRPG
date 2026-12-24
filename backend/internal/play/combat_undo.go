@@ -47,8 +47,9 @@ var undoableKinds = []string{
 	eventHitRider, // only the answer to a feature's offer (undoableRiderAnswer)
 }
 
-// leavesHPAlone are the undoable kinds whose undo never writes hit points: they keep no holds. An asked concentration save
-// is not one: a failed one can clear temporary hit points (Heroism's), which its undo gives back.
+// leavesHPAlone are the undoable kinds that keep no holds: their undo writes no hit points, but for the temporary ones the
+// effect of a feature's answer gave (featureEffectBack). An asked concentration save is not one: a failed one can clear
+// temporary hit points (Heroism's), which its undo gives back.
 var leavesHPAlone = []string{
 	eventAttackRolled, eventDamageDiscarded, eventReactionDeclined, eventConditionsSet,
 	eventCombatantMoved, eventFamiliarSight, eventHideResolved, eventLegendarySpent, eventGearSwapped, eventCombatantMounted, eventCombatantDismounted,
@@ -221,8 +222,9 @@ func chainCastZoneCatch(c chainEvent) chainVerdict {
 	return chainGoOn
 }
 
-// chainConcentrationEnd: a concentration that ended at 0 hit points is written before
-// the damage's own event, and goes with it when the damage is undone.
+// chainConcentrationEnd: a concentration that ended at 0 hit points, or because its caster was
+// incapacitated, is written before the event of what caused it, and goes with it when that is
+// undone.
 func chainConcentrationEnd(c chainEvent) chainVerdict {
 	if ev, ok := c.payload(); ok && ev.Reaction != nil && ev.Reaction.Kind == concentrationEnd {
 		return chainSkip

@@ -8,8 +8,8 @@ ALTER TABLE pending_damages
 ALTER TABLE roll_mode_requests
     DROP CONSTRAINT IF EXISTS roll_mode_requests_key_length,
     ADD CONSTRAINT roll_mode_requests_key_length CHECK (char_length(attack_key) BETWEEN 1 AND 200);
--- The offers a table feature's push or pull opens on a hit (#869): kind 'feature', and turn_key, the turn it was
--- opened in (the offer ends with it).
+-- The offers a feature's push, pull or lasting effect opens on a hit (#869): kind 'feature', and turn_key, the turn
+-- it was opened in (the offer ends with it).
 ALTER TABLE hit_riders ADD COLUMN IF NOT EXISTS turn_key TEXT NULL;
 ALTER TABLE hit_riders
     DROP CONSTRAINT IF EXISTS hit_riders_kind_valid,

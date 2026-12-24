@@ -359,7 +359,7 @@ A failed one lands nothing then, and opens one window on the master's screen alo
 The master's answer lands the kept save through the same code as a target of a cast, with the same d20 and effect dice, and writes `legendary_save_answered`.
 The answer joins the line of its cast in the combat log.
 A window that the answer opens on a creature the caster's player does not see holds nothing either, and its own answer is the master's alone (`hushAnswer`).
-A concentration save among them stays so until it is answered: the mark follows the creature only in a window that `AskConcentrationSave` opened (`asked`), and of the others' answers only the players who read something that ended are told.
+A concentration save among them stays so until it is answered: the mark follows the creature only in a window that `AskConcentrationSave` opened (`asked`), and of the others' answers only the players who read an effect it held, or whose character stands in its area, are told: the creature's own concentration, and its area on the map, are told to nobody.
 A rider keeps one window for two causes: a second push or fall whose own window would hold makes the open one hold (`holdFrom`), and its answer is then everybody's to read, unless the rider or the mount is hidden; a window that holds stays so.
 The undo of the second cause makes the window hold nothing again; the undo of a push that came after a fall closes the window.
 The master reads a rider's save as `Encounter.mount_save` alone, never as a window of the list.

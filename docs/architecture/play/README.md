@@ -155,7 +155,7 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 | `play/vitalsdiff` | What a change of a character's vitals is: the changes a heal and a damage on a beast form ask for, the states one ended, the payload of the event of a correction (the numbers before and after) and what a resource pool of the vitals reads as (uses left, name, recharge) |
 | `play/spellarea` | How a spell's area of effect is laid on a grid: where its origin may be, its shape and its size |
 | `play/words` | The words the rows and events keep for some of the API's enums, read both ways |
-| `play/riders` | What a hit offers: the monk's offers, their choices and saves, a feature's push or pull (who may answer, when it opens, how far) and the line of an answered offer |
+| `play/riders` | What a hit offers: the monk's offers, their choices and saves, a feature's push, pull or lasting effect (who may answer, when it opens, how far) and the line of an answered offer |
 | `play/seconddmg` | The second creature of a weapon cantrip: who may be picked beside a hit's target, what it takes and its roll |
 | `play/command` | When a creature does what its owner gives it, over plain values: the order to a creature its owner's bonus action commands, the attack a warlock gives up to the familiar of the Pact of the Chain, and options turned off with a reason |
 | `play/seat` | Where a creature that its owner's bonus action commands sits in the order, when it is in the turn and whose place the order passes |

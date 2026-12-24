@@ -207,7 +207,7 @@ message ListTrapDamagesResponse {
 message ApplyTrapDamageRequest {
   string campaign_id = 1;
   string trap_damage_id = 2;
-  // What to apply when the master changes it (0 to 1000): it lands as sent. Unset
+  // What to apply when the master changes it (0 to 9,999): it lands as sent. Unset
   // applies what the character's resistance, vulnerability and immunity leave of the
   // rolled amount (TrapDamage.amount_after_steps), worked out as it is applied.
   optional int32 amount = 3;

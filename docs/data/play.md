@@ -310,7 +310,7 @@ A player out of a scene open to only some players reads no row of it: the stage 
 ## `spell_casts`
 
 One casting outside a combat, from start to end (MR-048, RN-32); the rows of a session are also its log of casts.
-Ids, spell keys and numbers; the only account ids are in `read_by`. It cascades with the campaign, the session and the caster.
+Ids, spell keys and numbers; the only account ids are in `audience` and `read_by`. It cascades with the campaign, the session and the caster.
 
 - `status` is `casting` (the spell takes time and the time has not passed: no slot spent, the caster concentrates on the casting), `active` (it took effect and lasts), `ended` or `failed` (no slot spent).
   `end_reason` is `instant`, `dismissed`, `concentration`, `rest`, `interrupted` or `caster_gone`.

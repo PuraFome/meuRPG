@@ -5537,8 +5537,8 @@ type InsertFeatureHitRiderParams struct {
 	TurnKey     *string
 }
 
-// The offer a table feature's push or pull opens on a hit (play/riders). action_key is the rider's key, pending_id the
-// hit's damage and turn_key the turn it lasts.
+// The offer a feature's push, pull or lasting effect opens on a hit (play/riders). action_key is the rider's key,
+// pending_id the hit's damage and turn_key the turn it lasts.
 func (q *Queries) InsertFeatureHitRider(ctx context.Context, arg InsertFeatureHitRiderParams) error {
 	_, err := q.db.Exec(ctx, insertFeatureHitRider,
 		arg.EncounterID,

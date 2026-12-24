@@ -174,11 +174,11 @@ export const stopNotice = (page: Page) => page.locator('.mr-notice').filter({ ha
  * open scene so that a phone has the map too, or as the master's, in the "Tokens" tool. The accessibility rows scan the state and
  * the screenshot spec shoots it, through these steps.
  */
-export async function trapStopOutside(browser: Browser, who: 'player' | 'master', colorScheme: Scheme, width: number, visit: Visit, deviceScaleFactor = 1): Promise<void> {
+export async function trapStopOutside(browser: Browser, who: 'player' | 'master', colorScheme: Scheme, width: number, visit: Visit): Promise<void> {
   test.setTimeout(180_000);
   const viewport = sizeOf(width);
-  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport, deviceScaleFactor });
-  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport, deviceScaleFactor });
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
   const m = await master.newPage();
   const p = await player.newPage();
   let campaignId = '';

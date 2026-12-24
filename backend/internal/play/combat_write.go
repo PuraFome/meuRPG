@@ -241,7 +241,8 @@ type combatTx struct {
 	// told are the vitals of the characters whose Wild Shape form or familiar sight
 	// ended: write tells the streams and the fog after the commit (MR-036).
 	told []*playv1.CharacterVitals
-	// released are who reads what the concentrations that ended changed (stopConcentrating).
+	// released are who reads what the concentrations that ended changed (stopConcentrating), and
+	// everyone when an asked save waits (askConcentrationWrite).
 	released endReaders
 	// creaturesLeft are the characters whose creatures a concentration that ended sent away, and setupChanged that the
 	// combat in setup changed: a keyed event keeps them, with who was told of the change, for its retry (castrow.Told).

@@ -527,7 +527,7 @@ export type ApplyTrapDamageRequest = Message<"meurpg.play.v1.ApplyTrapDamageRequ
   trapDamageId: string;
 
   /**
-   * What to apply when the master changes it (0 to 1000): it lands as sent. Unset
+   * What to apply when the master changes it (0 to 9,999): it lands as sent. Unset
    * applies what the character's resistance, vulnerability and immunity leave of the
    * rolled amount (TrapDamage.amount_after_steps), worked out as it is applied.
    *

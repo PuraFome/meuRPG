@@ -1741,8 +1741,8 @@ const (
 	// A rider of a creature's attack: its save with a condition or extra damage, or the condition
 	// of a grapple (the attack's plan in the stat block). Offered to the master alone.
 	HitRiderKind_HIT_RIDER_KIND_CREATURE HitRiderKind = 3
-	// A feature of the table's content (or Repelling Blast) that pushes or pulls the target of a hit. It opens when the
-	// hit's damage lands. The attacker's player and the master read and answer it.
+	// A feature of the table's content (or Repelling Blast) that pushes or pulls the target of a hit, or leaves a lasting
+	// effect on it. It opens when the hit's damage lands. The attacker's player and the master read and answer it.
 	HitRiderKind_HIT_RIDER_KIND_FEATURE HitRiderKind = 4
 	// A reminder of what an attack's text says after the hit and the app does not do (#1637). Nothing is rolled and
 	// nothing changes on a sheet. The master alone gets it, and UseHitRider takes DECLINE alone, which closes it with no
@@ -25904,11 +25904,11 @@ type CombatLogEffect struct {
 	// A DAMAGE line whose damage is not rolled yet: amount is 0 and says nothing. The roll puts the
 	// amount in this same line.
 	AwaitsRoll bool `protobuf:"varint,22,opt,name=awaits_roll,json=awaitsRoll,proto3" json:"awaits_roll,omitempty"`
-	// A DAMAGE line of a zone whose damage was discarded before it landed (by the master, by a turn
-	// that passed over it, by a creature that left the fight or by its end). `amount` is what the
-	// damage's roll gave, read as an attack's discarded damage is; 0 when it was never rolled, and
-	// then it says nothing. A roll that came to 0 and was then discarded is 0 too, and reads as
-	// never rolled. Never true together with awaits_roll.
+	// A DAMAGE line of a zone or of an effect whose damage was discarded before it landed (by the master,
+	// by a turn that passed over it, by a creature that left the fight or by its end). `amount` is what
+	// the damage's roll gave, read as an attack's discarded damage is; 0 when it was never rolled, and
+	// then it says nothing. A roll that came to 0 and was then discarded is 0 too, and reads as never
+	// rolled. Never true together with awaits_roll.
 	Discarded     bool `protobuf:"varint,23,opt,name=discarded,proto3" json:"discarded,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

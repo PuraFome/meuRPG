@@ -1581,7 +1581,7 @@ func (v combatViewer) riderNoEffect(line *playv1.CombatLogHitRider, r *riderEven
 
 // riderSaver is whose roll of a rider's save the line shows. The target's roll is the master's (an NPC's roll never
 // reaches a player, RN-20), or the target's own player's when a player's character made the save; the roll and the bonus
-// of a push or a pull's save reach no player.
+// of the save a feature's offer asks reach no player.
 func (e *logEntry) riderSaver(c *logViewing) playdb.Combatant {
 	if e.ev.Key == riders.Feature {
 		return playdb.Combatant{}

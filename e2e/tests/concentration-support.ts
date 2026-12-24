@@ -15,11 +15,11 @@ export type Scheme = 'light' | 'dark';
 /** Called at each state: the page, what is on it, and the short name of its screenshot. */
 export type Visit = (page: Page, what: string, shot: string) => Promise<void>;
 
-export async function concentrationInCombat(browser: Browser, colorScheme: Scheme, width: number, visit: Visit, deviceScaleFactor = 1): Promise<void> {
+export async function concentrationInCombat(browser: Browser, colorScheme: Scheme, width: number, visit: Visit): Promise<void> {
   test.setTimeout(180_000);
   const viewport = sizeOf(width);
-  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport, deviceScaleFactor });
-  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport, deviceScaleFactor });
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
   const m = await master.newPage();
   const p = await player.newPage();
   let campaignId = '';
@@ -103,11 +103,11 @@ export async function concentrationInCombat(browser: Browser, colorScheme: Schem
   }
 }
 
-export async function concentrationOutside(browser: Browser, colorScheme: Scheme, width: number, visit: Visit, deviceScaleFactor = 1): Promise<void> {
+export async function concentrationOutside(browser: Browser, colorScheme: Scheme, width: number, visit: Visit): Promise<void> {
   test.setTimeout(180_000);
   const viewport = { width, height: width >= 768 ? 900 : 844 };
-  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport, deviceScaleFactor });
-  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport, deviceScaleFactor });
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
   const m = await master.newPage();
   const p = await player.newPage();
   let campaignId = '';
@@ -178,10 +178,10 @@ export async function concentrationOutside(browser: Browser, colorScheme: Scheme
 }
 
 /** A tiefling's trap card: 9 fire waiting, the line of the resistance, and 4 to apply (#1166). */
-export async function trapResistanceOutside(browser: Browser, colorScheme: Scheme, width: number, visit: Visit, deviceScaleFactor = 1): Promise<void> {
+export async function trapResistanceOutside(browser: Browser, colorScheme: Scheme, width: number, visit: Visit): Promise<void> {
   test.setTimeout(120_000);
   const viewport = sizeOf(width);
-  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport, deviceScaleFactor });
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport });
   const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
   const m = await master.newPage();
   const p = await player.newPage();

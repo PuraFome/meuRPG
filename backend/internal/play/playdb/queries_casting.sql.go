@@ -839,8 +839,8 @@ type SetSpellCastDurationParams struct {
 	DurationSeconds *int32
 }
 
-// The game time a cast has left, when a combat gives back the rounds an effect had left
-// (6 seconds each).
+// The game time a cast has left: when game time moves outside a combat, and when a combat gives
+// back the rounds an effect had left (6 seconds each).
 func (q *Queries) SetSpellCastDuration(ctx context.Context, arg SetSpellCastDurationParams) error {
 	_, err := q.db.Exec(ctx, setSpellCastDuration, arg.ID, arg.DurationSeconds)
 	return err
