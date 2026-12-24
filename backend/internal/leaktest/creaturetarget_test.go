@@ -100,7 +100,8 @@ func (w *world) ghoulAndCreatureFight() (ghoul, wolf *playv1.Combatant) {
 	w.giveTableCreature(w.pens, "monster:wolf")
 	e := must(m.combat.StartEncounter(ctx, rq(&playv1.StartEncounterRequest{
 		CampaignId: w.campaign, IdempotencyKey: newKey(), Name: "Cripta", Mode: playv1.EncounterMode_ENCOUNTER_MODE_THEATRE,
-		Monsters: []*playv1.MonsterGroup{{CreatureKey: "monster:ghoul", Count: 1}},
+		MonstersHidden: new(false),
+		Monsters:       []*playv1.MonsterGroup{{CreatureKey: "monster:ghoul", Count: 1}},
 	}))).GetEncounter()
 	for _, c := range e.GetCombatants() {
 		if c.Initiative == nil {

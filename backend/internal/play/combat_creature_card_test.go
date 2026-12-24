@@ -15,13 +15,35 @@ func preyFight(t *testing.T, prey, monster string) (*armed, *playv1.Encounter, s
 	t.Helper()
 	a := newCastingParty(t)
 	a.give(t, a.bri, prey, preyLabel)
-	return creatureFightOf(t, a, true, monster, false)
+	e := a.start(t, plan{
+		npcs: []*playv1.Participant{{CharacterId: a.goblin.GetId()}}, npcRolls: []int{1},
+		players: map[string]int32{"Toren": 10, "Pensantus": 5, "Brisa": 1, preyLabel: 1},
+		reveal:  []string{"Goblin"}, setup: true, theatre: true,
+	})
+	res := a.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) {
+		r.CreatureKey, r.Count, r.Hidden = monster, 1, new(false)
+	})
+	label := ""
+	for _, c := range res.GetEncounter().GetCombatants() {
+		if c.GetId() == res.GetCombatantIds()[0] {
+			label = c.GetLabel()
+		}
+	}
+	return a, a.passTo(t, a.begin(t, a.get(t, a.master)), label), label
 }
 
 // bitePrey has the monster hit "Presa" with the attack and lands the damage.
 func (a *armed) bitePrey(t *testing.T, e *playv1.Encounter, monster, attack string) {
 	t.Helper()
 	a.land(t, e, a.hitFor(t, a.master, e, monster, attack, preyLabel).GetId())
+}
+
+// bitePronePrey is bitePrey on a "Presa" that is prone, as Hideous Laughter leaves it: the attack rolls two d20.
+func (a *armed) bitePronePrey(t *testing.T, e *playv1.Encounter, monster string) {
+	t.Helper()
+	res := a.mustAttack(t, a.master, e, monster, "basic:0", preyLabel, func(r *playv1.RollAttackRequest) { r.Roll, r.D20Faces = nil, []int32{19, 19} })
+	wantHit(t, "basic:0", res, hit)
+	a.land(t, e, res.GetPendingDamage().GetId())
 }
 
 // A card whose attack says more reaches a creature as it does a character: the card, and no reminder (#1637).

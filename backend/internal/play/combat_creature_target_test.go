@@ -3,6 +3,8 @@ package play
 import (
 	"testing"
 
+	"connectrpc.com/connect"
+
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
@@ -50,7 +52,7 @@ func TestCreatureTarget_AMonstersRiderIsOfferedOnACharactersCreature(t *testing.
 	}
 }
 
-// A creature's own immunities hold: the save is rolled and nothing is given, and a grapple makes no hold.
+// A creature's own immunities hold: the save is rolled and nothing is given.
 func TestCreatureTarget_AnImmuneCreatureGetsNoCondition(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct{ monster, condition string }{
@@ -81,7 +83,7 @@ func TestCreatureTarget_ADownedCreatureIsAskedNothing(t *testing.T) {
 	t.Parallel()
 	a, e, wolf := preyFight(t, "monster:owl", wolfCreature)
 	a.mustAddEffect(t, e, laughterKey, []string{preyLabel}, a.rounds(t, 10, "Pensantus"))
-	a.bitePrey(t, e, wolf, "basic:0")
+	a.bitePronePrey(t, e, wolf)
 	a.wantNoCreatureOffer(t)
 	if w := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE); w != nil {
 		t.Errorf("a save is asked of a downed creature: %v", w)
@@ -93,18 +95,21 @@ func TestCreatureTarget_HideousLaughterAsksTheSaveAgain(t *testing.T) {
 	t.Parallel()
 	a, e, wolf := preyFight(t, wolfCreature, wolfCreature)
 	a.mustAddEffect(t, e, laughterKey, []string{preyLabel}, a.rounds(t, 10, "Pensantus"))
-	a.bitePrey(t, e, wolf, "basic:0")
+	a.bitePronePrey(t, e, wolf)
 	w := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
 	if w == nil {
 		t.Fatalf("the master's windows = %v, want the save the damage asks", a.windows(t, a.master))
 	}
-	_, err := a.rollEffectSave(t, a.bia, e, w.GetId(), effectSaveFace(20))
-	if err == nil {
-		t.Error("the creature's player rolled its save")
+	if mine := a.windowOf(t, a.bia, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE); mine != nil {
+		t.Errorf("the creature's player is asked a save the master rolls: %v", mine)
 	}
-	if _, err := a.rollEffectSave(t, a.master, e, w.GetId(), func(r *playv1.RollEffectSaveRequest) {
+	twenties := func(r *playv1.RollEffectSaveRequest) {
 		r.Roll, r.SecondD20Face = &playv1.RollEffectSaveRequest_D20Face{D20Face: 20}, new(int32(20))
-	}); err != nil {
+	}
+	if _, err := a.rollEffectSave(t, a.bia, e, w.GetId(), twenties); connect.CodeOf(err) != connect.CodePermissionDenied {
+		t.Errorf("the creature's player rolls its save: error = %v, want permission denied", err)
+	}
+	if _, err := a.rollEffectSave(t, a.master, e, w.GetId(), twenties); err != nil {
 		t.Fatalf("RollEffectSave() error = %v", err)
 	}
 	if got := byLabel(t, a.get(t, a.master), preyLabel).GetEffects(); len(got) != 0 {
@@ -118,7 +123,7 @@ func TestCreatureTarget_UndoOfAHitOnACreature(t *testing.T) {
 	a, e, wolf := preyFight(t, wolfCreature, wolfCreature)
 	a.mustAddEffect(t, e, laughterKey, []string{preyLabel}, a.rounds(t, 10, "Pensantus"))
 	before, _, _ := a.hp(t, preyLabel)
-	a.bitePrey(t, e, wolf, "basic:0")
+	a.bitePronePrey(t, e, wolf)
 	if len(a.creatureOffers(t)) != 1 || a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE) == nil {
 		t.Fatalf("the hit opened %v and %v, want the rider and the save", a.creatureOffers(t), a.windows(t, a.master))
 	}
