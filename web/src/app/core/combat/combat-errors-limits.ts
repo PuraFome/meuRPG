@@ -79,6 +79,10 @@ export const LIMITED_ACTION_BLOCKED_TEXT: ReadonlyMap<EncounterBlockedReason, st
   ],
   [EncounterBlockedReason.FEATURE_TARGET, 'O alvo saiu do alcance. Escolha outro alvo.'],
   [EncounterBlockedReason.FEATURE_CHOICE, 'Essa opção não vale mais. Escolha outra.'],
+  [
+    EncounterBlockedReason.ATTACK_ALREADY_HOLDS,
+    'Você já segura quem este ataque consegue segurar. Solte antes de atacar outra criatura.',
+  ],
 ]);
 
 /** The same refusal naming who changed (`labelOf` gives the name of a combatant on screen). */
