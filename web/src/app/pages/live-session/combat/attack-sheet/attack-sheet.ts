@@ -70,8 +70,8 @@ import {
   heldWait,
   outcomeOf,
   signedBonus,
-  spentOf,
 } from './attack-sheet-view';
+import { spentOf } from './attack-spent';
 import { AttackState } from './attack-state';
 import { AttackSteps } from './attack-steps';
 import { ModeRequests } from './mode-requests';

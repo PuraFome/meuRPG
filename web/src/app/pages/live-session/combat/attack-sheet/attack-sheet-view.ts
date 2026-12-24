@@ -12,7 +12,7 @@ import {
   type TargetInReach,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { RollModeRequest } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
-import type { Attack, BonusAttackRule } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import type { Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import {
   isHit,
   missMark,
@@ -22,7 +22,6 @@ import {
 } from '../../../../core/combat/attack-flow';
 import type { ModeChoice } from '../../../../core/combat/combat-client-types';
 import { article } from '../../../../core/combat/combat-log';
-import { beamSpentText, bonusSpentText } from '../../../../core/combat/combat-options';
 import type { AttackSheetData } from './attack-sheet-types';
 import { diceName, sumRange } from '../../../../core/combat/combat-dice';
 import {
@@ -241,62 +240,6 @@ export function heldWait(
 }
 
 /** What the master's legendary attack spent: legendary actions, and nothing of the creature's own turn. */
-export function legendarySpentText(l: { readonly cost: number; readonly label: string }): string {
-  return `Custou ${l.cost} ${l.cost === 1 ? 'ação lendária' : 'ações lendárias'}; a vez de ${l.label} não foi gasta.`;
-}
-
-/** What the attack spent: the reaction, one of Extra Attack's attacks (the action stays open for the rest) or the action. */
-export function spentText(i: {
-  readonly byMaster: boolean;
-  readonly asReaction: boolean;
-  readonly bonusRule: BonusAttackRule | undefined;
-  readonly bonusAttacksLeft: number | undefined;
-  readonly cantrip: boolean;
-  readonly name: string;
-  readonly beamsLeft: number | undefined;
-  readonly attacksLeft: number | undefined;
-  readonly attacksPerAction: number | undefined;
-}): string {
-  if (i.byMaster) {
-    return 'A reação dele foi usada.';
-  }
-  if (i.asReaction) {
-    return 'Sua reação foi usada.';
-  }
-  const bonus = bonusSpentText(i.bonusRule, i.bonusAttacksLeft);
-  if (bonus) {
-    return bonus;
-  }
-  if (i.cantrip && (i.beamsLeft ?? 0) > 1) {
-    return beamSpentText(i.name, i.beamsLeft ?? 0);
-  }
-  const left = (i.attacksLeft ?? 1) - 1;
-  if (!i.cantrip && (i.attacksPerAction ?? 1) > 1 && left > 0) {
-    return `Você ainda tem ${left} ${left === 1 ? 'ataque' : 'ataques'} desta ação.`;
-  }
-  return 'Sua ação foi usada.';
-}
-
-/** What the attack of the sheet spent; nothing to say for an attacker that left the fight. */
-export function spentOf(data: AttackSheetData, name: string, cantrip: boolean): string {
-  if (data.attackerGone) {
-    return '';
-  }
-  return data.legendary
-    ? legendarySpentText(data.legendary)
-    : spentText({
-        byMaster: !!data.opportunity?.byMaster,
-        asReaction: !!data.asReaction,
-        bonusRule: data.bonusRule,
-        bonusAttacksLeft: data.bonusAttacksLeft,
-        cantrip,
-        name,
-        beamsLeft: data.beamsLeft,
-        attacksLeft: data.attacksLeft,
-        attacksPerAction: data.attacksPerAction,
-      });
-}
-
 /** The dice of the damage still to roll: "2d6" (doubled on a critical hit). */
 export function damageDiceOf(p: PendingDamage | null) {
   return p

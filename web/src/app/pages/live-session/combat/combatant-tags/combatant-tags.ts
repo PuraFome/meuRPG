@@ -234,7 +234,14 @@ export class CombatantTags {
     return [
       ...this.states().map((s) => {
         const chip = stateChip(s, this.people());
-        return { key: `state:${s.id}`, text: chip.text, by: '', icon: '', state: chip, duplicates: false };
+        return {
+          key: `state:${s.id}`,
+          text: chip.text,
+          by: '',
+          icon: '',
+          state: chip,
+          duplicates: false,
+        };
       }),
       ...(squeezed && !names.includes(squeezed) ? [...names, squeezed] : names).map((n) => ({
         key: `tag:${n}`,
