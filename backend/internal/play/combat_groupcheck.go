@@ -361,7 +361,7 @@ func (s *Service) RollGroupCheck(
 	in.spend = req.Msg.GetSpendFavor()
 	hold := &groupHold{m: m, key: key, raw: req.Msg}
 	ctx = context.WithValue(ctx, groupHoldKey{}, hold)
-	_, _, err = s.groupWrite(ctx, m, key, idem.Hash(req.Msg), eventGroupCheckRolled, func(q *playdb.Queries, tx pgx.Tx, session playdb.GameSession) (groupCheckEvent, string, error) {
+	_, _, err = s.groupWrite(ctx, m, key, idem.Hash(withoutCheckPin(req.Msg)), eventGroupCheckRolled, func(q *playdb.Queries, tx pgx.Tx, session playdb.GameSession) (groupCheckEvent, string, error) {
 		return s.rollOwnGroupCheck(ctx, q, tx, m, session, hold, checkID, in)
 	}, tellGroupRolled(m))
 	if err != nil {
@@ -459,6 +459,9 @@ func (s *Service) rollMember(ctx context.Context, q *playdb.Queries, tx pgx.Tx, 
 		return err
 	}
 	spec.mode = spec.mode.withFavor(spec.favor)
+	if gh := groupHoldOf(ctx); gh != nil {
+		spec.mode, gh.raw = askedCheck(ctx, gh.raw, spec.mode)
+	}
 	roll, held, err := s.memberRollOf(ctx, q, tx, spec)
 	if err != nil || held {
 		return err
@@ -653,7 +656,7 @@ func (s *Service) RollForPlayer(
 	// player reads the same question, and the first answer wins (AnswerHeldRoll).
 	hold := &groupHold{m: m, key: key, raw: req.Msg}
 	ctx = context.WithValue(ctx, groupHoldKey{}, hold)
-	_, _, err = s.groupWrite(ctx, m, key, idem.Hash(req.Msg), eventGroupCheckRolled, func(q *playdb.Queries, tx pgx.Tx, session playdb.GameSession) (groupCheckEvent, string, error) {
+	_, _, err = s.groupWrite(ctx, m, key, idem.Hash(withoutCheckPin(req.Msg)), eventGroupCheckRolled, func(q *playdb.Queries, tx pgx.Tx, session playdb.GameSession) (groupCheckEvent, string, error) {
 		hold.offer, hold.lucky, hold.held = nil, nil, nil
 		if err := s.rollMember(ctx, q, tx, m.CampaignID, session, checkID, characterID, in, true, false); err != nil {
 			return groupCheckEvent{}, "", err
@@ -883,7 +886,7 @@ func (s *Service) addGroupMembers(ctx context.Context, out *playv1.GroupCheckVie
 func (s *Service) addLiveParts(ctx context.Context, out *playv1.GroupCheckView, campaignID string, check playdb.GroupCheck, view *playv1.GroupCheckMemberView, isMine bool) error {
 	switch {
 	case !isMine:
-		return s.markFailing(ctx, campaignID, check, view)
+		return s.addMastersParts(ctx, campaignID, check, view)
 	case !view.Answered:
 		return s.offerOwnRoll(ctx, out, campaignID, check, view.CharacterId)
 	}
@@ -908,7 +911,7 @@ func (s *Service) offerOwnRoll(ctx context.Context, out *playv1.GroupCheckView, 
 	}
 	var err error
 	out.YouRoll = true
-	out.YourOption, err = s.groupYourOption(ctx, campaignID, check, characterID)
+	out.YourOption, err = s.groupYourOption(ctx, campaignID, check, characterID, false)
 	return err
 }
 
@@ -990,7 +993,7 @@ func groupMemberViewOf(check playdb.GroupCheck, mb playdb.GroupCheckMember, roll
 
 // groupYourOption is what the player's own character would roll, or nil when the roster knows no
 // number for it.
-func (s *Service) groupYourOption(ctx context.Context, campaignID string, check playdb.GroupCheck, characterID string) (*playv1.CheckOption, error) {
+func (s *Service) groupYourOption(ctx context.Context, campaignID string, check playdb.GroupCheck, characterID string, master bool) (*playv1.CheckOption, error) {
 	options, err := s.roster.SceneOptions(ctx, nil, campaignID, characterID, []string{check.SkillKey})
 	if err != nil {
 		return nil, fmt.Errorf("read the number of the player's roll: %w", err)
@@ -1011,7 +1014,7 @@ func (s *Service) groupYourOption(ctx context.Context, campaignID string, check 
 	}
 	return &playv1.CheckOption{
 		Modifier: conv.Int32(options[0].Bonus), Known: options[0].Known, Mode: advantage.CheckProto(advantage.CheckOfRoll(cm.Mode)),
-		AutoFail: fail.Failed(), AutoFailReasonPt: fail.For(false),
+		AutoFail: fail.Failed(), AutoFailReasonPt: fail.For(master), Notes: masterNotes(cm, master),
 	}, nil
 }
 

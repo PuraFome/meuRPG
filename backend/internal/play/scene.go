@@ -955,7 +955,7 @@ func (s *Service) newSceneRollCall(m authz.Membership, req *playv1.RollSceneChec
 	if err != nil {
 		return nil, err
 	}
-	hash := idem.Hash(req)
+	hash := idem.Hash(withoutCheckPin(req))
 	actionID, err := uuid.Parse(req.GetActionId())
 	if err != nil {
 		return nil, errSceneActionNotFound()
@@ -1193,7 +1193,7 @@ func (c *sceneRollCall) modeAndBonus(ctx context.Context, sessionID string, acti
 	if err != nil {
 		return cm, 0, err
 	}
-	cm = cm.withFavor(c.out.favor)
+	cm, c.req = askedCheck(ctx, c.req, cm.withFavor(c.out.favor))
 	names, err := c.s.namerFor(ctx, c.tx, c.m.CampaignID)
 	if err != nil {
 		return cm, 0, err

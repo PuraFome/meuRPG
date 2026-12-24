@@ -327,7 +327,7 @@ func (h *hintTryTx) skill(ctx context.Context, plan *hintTryPlan) error {
 	if err != nil {
 		return err
 	}
-	plan.cm = plan.cm.withFavor(plan.favor)
+	plan.cm, h.raw = askedCheck(ctx, h.raw, plan.cm.withFavor(plan.favor))
 	if plan.bonus, err = h.s.withEffectDice(h.in, h.in.extraFaces, &plan.cm, plan.option.Bonus); err != nil {
 		return err
 	}
