@@ -96,7 +96,11 @@ type riderEvent struct {
 	// RiderID is the offer a feature's answer used, and Closed the others it closed: what its undo opens again.
 	RiderID string `json:"rider_id,omitempty"`
 	// Area says the move reached an area a spell keeps on the map, which the undo of the answer does not put back.
-	Area   bool     `json:"area,omitempty"`
+	Area bool `json:"area,omitempty"`
+	// NoEffectWhy is why a feature's effect with no save gave its target nothing: the master's alone.
+	NoEffectWhy string `json:"no_effect_why,omitempty"`
+	// Hit is what a feature's effect changed at once on its target, for the undo of the answer.
+	Hit    *castHit `json:"hit,omitempty"`
 	Closed []string `json:"closed_rider_ids,omitempty"`
 	// save is the target's save as it was rolled, kept for the hold of a creature with Legendary Resistance; it is
 	// never stored with the event.

@@ -165,6 +165,8 @@ type effectSpec struct {
 	conditions []string
 	modifiers  []rules.EffectModifier
 	follows    string
+	// replaces ends the effect of the same key another act left, as a spell's effect always does.
+	replaces bool
 }
 
 // nextTurnRound is the round of a combatant's next turn: this round when its turn has
@@ -248,7 +250,7 @@ func (s *Service) addEffects(ctx context.Context, c *combatTx, cs []playdb.Comba
 	}
 	var rows []playdb.CombatantState
 	for _, target := range spec.targets {
-		if spec.sourceKind == "spell" {
+		if spec.sourceKind == "spell" || spec.replaces {
 			if err := s.dropSameSpell(ctx, c, cs, target.ID, spec.key, spec.group); err != nil {
 				return nil, err
 			}

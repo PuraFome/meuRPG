@@ -604,6 +604,9 @@ func (u *undoer) riderAnswered(ctx context.Context, ev actionEvent) error {
 	if err := putPushedBack(ctx, u.c, r.Pushed); err != nil {
 		return err
 	}
+	if err := u.featureEffectBack(ctx, r); err != nil {
+		return err
+	}
 	ids := append([]string{r.RiderID}, r.Closed...)
 	if err := u.c.q.ReopenHitRiders(ctx, playdb.ReopenHitRidersParams{EncounterID: u.c.enc.ID, Ids: ids}); err != nil {
 		return fmt.Errorf("open the offer again: %w", err)

@@ -86,6 +86,7 @@ func featureLive(enc playdb.Encounter, v combatViewer, r playdb.HitRider, attack
 
 // featureRidersOf reads the riders of the attackers with an open feature's offer of the turn; an unread sheet lists none.
 func (s *Service) featureRidersOf(ctx context.Context, m authz.Membership, d *encounterData) map[string][]link.HitRider {
+	d.featureText = s.featureTexts(ctx, m)
 	out := map[string][]link.HitRider{}
 	for _, r := range d.riders {
 		a, ok := combatantByID(d.cs, r.AttackerID)
@@ -106,7 +107,8 @@ func (d *encounterData) featureOffers(v combatViewer) (out []*playv1.HitRiderOff
 		t, _ := combatantByID(d.cs, r.TargetID)
 		i := slices.IndexFunc(d.featureRiders[a.ID], func(x link.HitRider) bool { return x.Source == conv.OrZero(r.ActionKey) })
 		if r.Kind == riders.Feature && i >= 0 && v.mayAnswer(r.Kind, a) && featureLive(d.enc, v, r, a, t) {
-			out = append(out, riders.Offer(r.ID, riderRow(r), d.featureRiders[a.ID][i], riderRows(d.riders)))
+			rider := d.featureRiders[a.ID][i]
+			out = append(out, d.offerText(riders.Offer(r.ID, riderRow(r), rider, riderRows(d.riders)), v, rider, a, t))
 		}
 	}
 	return out
@@ -131,6 +133,10 @@ func (s *Service) featureCallOf(ctx context.Context, c *combatTx, m authz.Member
 // applyFeature applies the answer: nothing for a refusal; else the save the rider asks, the move and the spending.
 func (s *Service) applyFeature(ctx context.Context, c *combatTx, m authz.Membership, cs []playdb.Combatant, row playdb.HitRider, attacker, target playdb.Combatant, f *riders.Call, re *riderEvent) error {
 	re.SourceName = f.Rider.NamePT
+	against, err := s.featureAgainst(ctx, c, f.Rider, target, re)
+	if err != nil {
+		return err
+	}
 	if f.Choice == choiceDecline {
 		return nil
 	}
@@ -144,7 +150,7 @@ func (s *Service) applyFeature(ctx context.Context, c *combatTx, m authz.Members
 	re.Result = riderApplied
 	if ability := f.Ability(); ability != "" {
 		re.DC = conv.Int32(f.Rider.SaveDC)
-		saved, err := s.rollRiderSave(ctx, c, m, target, ability, nil, re.DC, re)
+		saved, err := s.rollRiderSave(ctx, c, m, target, ability, against, re.DC, re)
 		if err != nil {
 			return err
 		}
@@ -153,6 +159,9 @@ func (s *Service) applyFeature(ctx context.Context, c *combatTx, m authz.Members
 			return nil
 		}
 		re.Result = riderFailed
+	}
+	if f.Rider.EffectKey != "" {
+		return s.applyFeatureEffect(ctx, c, cs, row, attacker, target, f.Rider, re)
 	}
 	terrain, err := s.terrainOf(ctx, c.tx, c.session.CampaignID, c.enc)
 	if err != nil {

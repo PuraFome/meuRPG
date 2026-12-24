@@ -48,6 +48,12 @@ func TestAFeaturesEffectIsTheAttackersAndTheMastersAlone(t *testing.T) {
 	}))))
 	rt.ask(t, "the offer is answered")
 
+	rt.checkWhoReadsTheReason(t)
+}
+
+// checkWhoReadsTheReason checks that the reason is on the master's line alone, and that the screen names no feature.
+func (rt *rollsTable) checkWhoReadsTheReason(t *testing.T) {
+	t.Helper()
 	lines := rt.saveLines(rt.master)
 	if len(lines) != 1 || lines[0].GetHitRider().GetNoEffectPt() == "" {
 		t.Fatalf("the master reads %v, want the reason: the positive control", lines)

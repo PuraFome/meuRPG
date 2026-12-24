@@ -265,6 +265,8 @@ type encounterData struct {
 	riders      []playdb.HitRider
 	// featureRiders are the pushes and pulls of the sheets with an open feature's offer, by combatant.
 	featureRiders map[string][]link.HitRider
+	// featureText is the sentence of the effect an offer of theirs would leave, as the viewer reads it.
+	featureText func(combatViewer, link.HitRider, playdb.Combatant, playdb.Combatant) string
 	// zones are the areas spells keep on the map.
 	zones []*zone
 	// readied are the readied actions that wait (ready_turn.go).

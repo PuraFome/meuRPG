@@ -21,10 +21,10 @@ func TestSentenceSaysWhatTheEffectDoesAndUntilWhen(t *testing.T) {
 		own  bool
 		want string
 	}{
-		"slow, own":   {def(end, 0, nil, slow), true, "O deslocamento de Goblin 2 cai 3 m até o fim do seu próximo turno."},
-		"slow, other": {def(end, 0, nil, slow), false, "O deslocamento de Goblin 2 cai 3 m até o fim do próximo turno de Mirela."},
-		"goad, own":   {def(start, 0, nil, goad), true, "Até o começo do seu próximo turno, Goblin 2 tem desvantagem para atacar quem não for você."},
-		"goad, other": {def(start, 0, nil, goad), false, "Até o começo do próximo turno de Mirela, Goblin 2 tem desvantagem para atacar quem não for Mirela."},
+		"slow, own":            {def(end, 0, nil, slow), true, "O deslocamento de Goblin 2 cai 3 m até o fim do seu próximo turno."},
+		"slow, other":          {def(end, 0, nil, slow), false, "O deslocamento de Goblin 2 cai 3 m até o fim do próximo turno de Mirela."},
+		"goad, own":            {def(start, 0, nil, goad), true, "Até o começo do seu próximo turno, Goblin 2 tem desvantagem para atacar quem não for você."},
+		"goad, other":          {def(start, 0, nil, goad), false, "Até o começo do próximo turno de Mirela, Goblin 2 tem desvantagem para atacar quem não for Mirela."},
 		"condition and rounds": {def(rules.EffectDurationRounds, 2, []string{"condition:prone"}), true, "Goblin 2 fica Caído por 2 rodadas."},
 		"one round":            {def(rules.EffectDurationRounds, 1, []string{"condition:prone"}), true, "Goblin 2 fica Caído por 1 rodada."},
 		"nothing to say":       {def(end, 0, nil), true, "Goblin 2 recebe o efeito de Golpe de Teste até o fim do seu próximo turno."},

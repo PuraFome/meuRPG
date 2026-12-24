@@ -1523,7 +1523,7 @@ func (e *logEntry) fillHitRider(c *logViewing, out *playv1.CombatLogEntry) bool 
 			out.HitRider.SourceNamePt = "" // the name of an NPC's feature is of its sheet, the master's (RN-10)
 		}
 		if c.v.master { // the roll that failed and the use that made it a success are the master's alone (RN-20, RN-29)
-			out.HitRider.Resisted, out.HitRider.ResistedLeft = r.Resisted, r.ResistLeft
+			out.HitRider.Resisted, out.HitRider.ResistedLeft, out.HitRider.NoEffectPt = r.Resisted, r.ResistLeft, r.NoEffectWhy
 		}
 		if r.ActionKey != "" && !c.v.master {
 			creatureRiderForPlayer(out.HitRider, c.v.owns(target), r)
@@ -1551,6 +1551,9 @@ func (e *logEntry) riderSaver(c *logViewing) playdb.Combatant {
 // players; whoever may not read the spell, the attacker's player included, reads "Outra fonte" (and no key) and no ability of
 // the save (RN-10).
 func (e *logEntry) spellRiderKey(c *logViewing, out *playv1.CombatLogEntry, r *riderEvent) {
+	if e.ev.Key == riders.Feature {
+		return // a feature's line names the feature, no spell
+	}
 	hidden := r.HiddenSource && !c.v.master && !c.v.owns(c.byID[r.SourceID])
 	names := damagesteps.HidingNames(func(k string) string { return c.names.contentName(c.ctx, k) }, []combat.Modifier{{Source: e.ev.Key, Hidden: hidden}})
 	out.KeyNamePt = names(e.ev.Key)

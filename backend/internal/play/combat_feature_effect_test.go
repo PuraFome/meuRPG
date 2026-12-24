@@ -61,7 +61,8 @@ func (a *armed) ragnaAttacksAgain(t *testing.T) {
 func lastingFight(t *testing.T, effects ...*rulesv1.TableEffect) (*armed, *playv1.Encounter) {
 	t.Helper()
 	a := sturdyFight(t, effects...)
-	return a, a.start(t, sturdyPlan(a, 4))
+	e := a.start(t, sturdyPlan(a, 4))
+	return a, e
 }
 
 // effectMonsterFight is lastingFight with a monster of the key, "Alvo", beside Ragna.
@@ -78,7 +79,8 @@ func effectMonsterFight(t *testing.T, key string, effects ...*rulesv1.TableEffec
 	a.put(t, "Ragna", 3, 3)
 	a.put(t, "Alvo", 4, 3)
 	a.put(t, "Goblin", 3, 8)
-	return a, a.get(t, a.master)
+	e = a.get(t, a.master)
+	return a, e
 }
 
 func (a *armed) effectEntries(t *testing.T) int {
@@ -270,39 +272,44 @@ func TestAnImmuneTargetOfASavedEffectReadsAsPassed(t *testing.T) {
 	}
 }
 
+// immuneRead is what one player reads of an answer: the offer's sentence, the line and the chips of the target.
+type immuneRead struct {
+	text   string
+	line   *playv1.CombatLogHitRider
+	labels []string
+}
+
+// readImmunity has the effect answered on a monster of the key, and returns what Caio and Ana read of it.
+func readImmunity(t *testing.T, key string, immune bool) (reads []immuneRead) {
+	t.Helper()
+	a, e := effectMonsterFight(t, key, proneOnHit(rules.ExtraDamageEachHit))
+	a.hitFoe(t, e, "Alvo")
+	text := a.oneFeatureOffer(t, a.caio).GetEffectTextPt()
+	a.answerFeature(t, e, featureApply, nil)
+	for _, u := range []*user{a.caio, a.ana} {
+		var labels []string
+		for _, l := range byLabel(t, a.get(t, u), "Alvo").GetEffectLabels() {
+			labels = append(labels, l.GetTextPt())
+		}
+		reads = append(reads, immuneRead{text: text, line: a.lastRiderLineOf(t, u), labels: labels})
+	}
+	if got := slices.Contains(a.conditionsNow(t, "Alvo"), proneCond); got == immune {
+		t.Errorf("immune %v: Alvo prone = %v", immune, got)
+	}
+	if got := a.lastRiderLine(t).GetNoEffectPt(); (got != "") != immune {
+		t.Errorf("immune %v: the master's reason = %q", immune, got)
+	}
+	return reads
+}
+
 // Without a save the effect goes on an immune target and gives nothing: the players read what they read of any other
 // target, and the master alone why.
 func TestAnImmuneTargetReadsAsAnyOther(t *testing.T) {
 	t.Parallel()
-	type read struct {
-		text   string
-		line   *playv1.CombatLogHitRider
-		labels []string
-	}
-	reads := map[string][]read{}
-	for name, key := range map[string]string{"immune": gelatinousKey, "not": ogreKey} {
-		t.Run(name, func(t *testing.T) {
-			a, e := effectMonsterFight(t, key, proneOnHit(rules.ExtraDamageEachHit))
-			a.hitFoe(t, e, "Alvo")
-			text := a.oneFeatureOffer(t, a.caio).GetEffectTextPt()
-			a.answerFeature(t, e, featureApply, nil)
-			for _, u := range []*user{a.caio, a.ana} {
-				var labels []string
-				for _, l := range byLabel(t, a.get(t, u), "Alvo").GetEffectLabels() {
-					labels = append(labels, l.GetTextPt())
-				}
-				reads[name] = append(reads[name], read{text: text, line: a.lastRiderLineOf(t, u), labels: labels})
-			}
-			if got := slices.Contains(a.conditionsNow(t, "Alvo"), proneCond); got != (name == "not") {
-				t.Errorf("Alvo prone = %v", got)
-			}
-			if got := a.lastRiderLine(t).GetNoEffectPt(); (got != "") != (name == "immune") {
-				t.Errorf("the master's reason = %q", got)
-			}
-		})
-	}
-	for i := range min(len(reads["immune"]), len(reads["not"])) {
-		x, y := reads["immune"][i], reads["not"][i]
+	immune := readImmunity(t, gelatinousKey, true)
+	other := readImmunity(t, ogreKey, false)
+	for i := range immune {
+		x, y := immune[i], other[i]
 		if x.text != y.text || !proto.Equal(x.line, y.line) || !slices.Equal(x.labels, y.labels) {
 			t.Errorf("player %d reads %+v of the immune target and %+v of the other", i, x, y)
 		}
@@ -365,6 +372,21 @@ func TestWhenAFeaturesEffectEnds(t *testing.T) {
 	}
 }
 
+// undoEffectFight is the fight of a case of the undo: the once-a-turn effect, with a save or a monster of the key.
+func undoEffectFight(t *testing.T, save bool, key string) (*armed, *playv1.Encounter, string) {
+	t.Helper()
+	effect := proneOnHit(rules.ExtraDamageOncePerTurn)
+	if save {
+		riderSave(effect)
+	}
+	if key != "" {
+		a, e := effectMonsterFight(t, key, effect)
+		return a, e, "Alvo"
+	}
+	a, e := lastingFight(t, effect)
+	return a, e, "Goblin"
+}
+
 // The undo of an answer deletes the row, opens the offer again and gives the turn's use back.
 func TestUndoOfAFeaturesEffect(t *testing.T) {
 	t.Parallel()
@@ -382,19 +404,7 @@ func TestUndoOfAFeaturesEffect(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			effect := proneOnHit(rules.ExtraDamageOncePerTurn)
-			if tc.save {
-				riderSave(effect)
-			}
-			target := "Goblin"
-			var a *armed
-			var e *playv1.Encounter
-			if tc.key != "" {
-				a, e = effectMonsterFight(t, tc.key, effect)
-				target = "Alvo"
-			} else {
-				a, e = lastingFight(t, effect)
-			}
+			a, e, target := undoEffectFight(t, tc.save, tc.key)
 			w := newUndoWatch(t, a)
 			a.hitFoe(t, e, target)
 			id := a.oneFeatureOffer(t, a.caio).GetId()

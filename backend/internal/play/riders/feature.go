@@ -1,6 +1,7 @@
 package riders
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -11,7 +12,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
-// The push or the pull a feature offers on a hit (#869): a Warlock's Repelling Blast, or a feature of the table. The
+// The push, the pull or the lasting effect a feature offers on a hit (#869): a Warlock's Repelling Blast, or a feature of the table. The
 // offer opens when the hit's damage lands and ends with its turn or with the undo of its hit.
 
 // Feature is the kind of a feature's offer, Pull its second choice (Push is the first).
@@ -57,7 +58,7 @@ func OncePerTurn(r link.HitRider) bool { return r.Frequency != rules.ExtraDamage
 // Spent says the attacker applied the rider in the turn: a refusal spends nothing.
 func Spent(rows []Row, attacker, key, turn string) bool {
 	return slices.ContainsFunc(rows, func(r Row) bool {
-		return r.Attacker == attacker && r.Key == key && r.Turn == turn && (r.Choice == Push || r.Choice == Pull)
+		return r.Attacker == attacker && r.Key == key && r.Turn == turn && (r.Choice == Push || r.Choice == Pull || r.Choice == Apply)
 	})
 }
 
@@ -76,7 +77,15 @@ func HitNumber(rows []Row, of Row) int32 {
 	return n
 }
 
-// FeatureChoice reads the answer to an offer that does forced (Push or Pull): that, or a refusal.
+// does is what the rider offers beside the refusal: the move, APPLY for a lasting effect, "" for neither.
+func does(r link.HitRider) string {
+	if r.EffectKey != "" {
+		return cmp.Or(r.ForcedMove, Apply)
+	}
+	return r.ForcedMove
+}
+
+// FeatureChoice reads the answer to an offer that does forced (Push, Pull or Apply): that, or a refusal.
 func FeatureChoice(forced string, in playv1.HitRiderChoice) (string, bool) {
 	switch in {
 	case playv1.HitRiderChoice_HIT_RIDER_CHOICE_DECLINE:
@@ -105,7 +114,7 @@ func Offer(id string, row Row, r link.HitRider, rows []Row) *playv1.HitRiderOffe
 	return &playv1.HitRiderOffer{
 		Id: id, Kind: playv1.HitRiderKind_HIT_RIDER_KIND_FEATURE, AttackerId: row.Attacker, TargetId: row.Target,
 		ActionKey: r.Source, ActionNamePt: r.NamePT, HitId: row.Pending, HitNumber: HitNumber(rows, row),
-		Choice: choiceProtos[r.ForcedMove], MaxFt: conv.Int32(r.ForcedMoveFt),
+		Choice: choiceProtos[does(r)], MaxFt: conv.Int32(r.ForcedMoveFt),
 		SaveAbility: r.SaveAbility, SaveDc: conv.Int32(r.SaveDC),
 	}
 }
@@ -127,9 +136,12 @@ func (c *Call) Ability() string {
 
 // CallOf reads the answer to an offer of the rider; false for a choice or a distance the offer does not have.
 func CallOf(r link.HitRider, choice playv1.HitRiderChoice, distanceFt *int32) (*Call, bool) {
-	c, okChoice := FeatureChoice(r.ForcedMove, choice)
+	c, okChoice := FeatureChoice(does(r), choice)
 	feet, okFeet := Distance(r.ForcedMoveFt, distanceFt)
-	return &Call{Rider: r, Choice: c, Feet: feet}, okChoice && okFeet
+	if does(r) == Apply && distanceFt != nil {
+		okFeet = false
+	}
+	return &Call{Rider: r, Choice: c, Feet: feet}, does(r) != "" && okChoice && okFeet
 }
 
 // Live says an offer still counts in the turn: not answered and of it.
@@ -139,7 +151,7 @@ func (r Row) Live(turn string) bool { return !r.Used && r.Turn == turn }
 // attacker in the turn opens none.
 func Offered(rs []link.HitRider, attack link.Attack, rows []Row, attacker, turn string) (out []link.HitRider) {
 	for _, r := range rs {
-		if r.OfferedBy(attack) && (!OncePerTurn(r) || !Spent(rows, attacker, r.Source, turn)) {
+		if does(r) != "" && r.OfferedBy(attack) && (!OncePerTurn(r) || !Spent(rows, attacker, r.Source, turn)) {
 			out = append(out, r)
 		}
 	}
