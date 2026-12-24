@@ -39,6 +39,16 @@ describe('MultiRoll', () => {
     expect(el.querySelectorAll('input')).toHaveLength(0);
   });
 
+  it('keeps the app button and "Confirmar" filled unless it is asked to be outlined', () => {
+    const { fixture, el, button, type } = setup();
+    expect(button('Rolar no app').classList).not.toContain('pick__main--quiet');
+    button('Digitar o resultado').click();
+    fixture.detectChanges();
+    type(0, '14');
+    type(1, '7');
+    expect(el.querySelector('button[type="submit"]')!.classList).not.toContain('pick__main--quiet');
+  });
+
   it('opens one labelled field for each number, the first focused', async () => {
     const { fixture, el, button } = setup();
     button('Digitar o resultado').click();

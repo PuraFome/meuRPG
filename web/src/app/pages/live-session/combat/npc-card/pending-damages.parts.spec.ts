@@ -137,8 +137,7 @@ describe('PendingDamages: the parts of a rolled damage and its resistance steps'
 });
 
 describe('PendingDamages: a typed damage with more than one dice part', () => {
-  it('draws one field for each part and sends the sums as typed_parts', async () => {
-    const rollDamage = vi.fn().mockRejectedValue(new Error('lost'));
+  function setup(rollDamage = vi.fn()) {
     TestBed.configureTestingModule({
       providers: [{ provide: CombatClient, useValue: fakeCombatClient({ rollDamage }) }],
     });
@@ -192,10 +191,36 @@ describe('PendingDamages: a typed damage with more than one dice part', () => {
     fixture.componentRef.setInput('state', new CombatState());
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    (fixture.componentInstance as unknown as { typing: { set(v: boolean): void } }).typing.set(
-      true,
-    );
+    const type = () => {
+      (fixture.componentInstance as unknown as { typing: { set(v: boolean): void } }).typing.set(
+        true,
+      );
+      fixture.detectChanges();
+    };
+    return { fixture, el, type };
+  }
+
+  it('has no filled button: "Próximo turno" owns it', () => {
+    const { fixture, el, type } = setup();
+    const filled = () =>
+      [...el.querySelectorAll('app-multi-roll .mat-mdc-unelevated-button')]
+        .filter((b) => !b.matches('.pick__main--quiet, .pick__main--off'))
+        .map((b) => b.textContent?.trim());
+    expect(el.querySelectorAll('app-multi-roll button')).toHaveLength(2);
+    expect(filled()).toEqual([]);
+    type();
+    for (const field of el.querySelectorAll<HTMLInputElement>('app-multi-roll input')) {
+      field.value = '5';
+      field.dispatchEvent(new Event('input'));
+    }
     fixture.detectChanges();
+    expect(filled()).toEqual([]);
+  });
+
+  it('draws one field for each part and sends the sums as typed_parts', async () => {
+    const rollDamage = vi.fn().mockRejectedValue(new Error('lost'));
+    const { fixture, el, type } = setup(rollDamage);
+    type();
     const fields = el.querySelectorAll<HTMLInputElement>('app-multi-roll input');
     expect(fields).toHaveLength(2);
     fields[0].value = '7';

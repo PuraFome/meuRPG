@@ -68,6 +68,8 @@ export class MultiRoll {
   readonly note = input('');
   /** Fields that fill the row side by side (a phone stacks them) and the buttons side by side, for fields with a hint. */
   readonly wide = input(false);
+  /** The master's NPC card has no filled button of its own ("Próximo turno" owns it). */
+  readonly outlined = input(false);
   readonly busy = input(false);
   /** The id of a line the roll buttons are described by (the master's warning), or `''`. */
   readonly describedBy = input('');

@@ -6,7 +6,7 @@
         type="button"
         class="pick__main"
         [attr.aria-describedby]="describedBy() || null"
-        [class.pick__main--quiet]="!preferApp() && canType()"
+        [class.pick__main--quiet]="outlined() || (!preferApp() && canType())"
         [disabled]="busy()"
         disabledInteractive
         (click)="app.emit()"
@@ -84,6 +84,7 @@
         type="submit"
         class="pick__main"
         [attr.aria-describedby]="describedBy() || null"
+        [class.pick__main--quiet]="outlined() && complete()"
         [class.pick__main--off]="!complete()"
         [disabled]="!complete() || busy()"
         disabledInteractive
