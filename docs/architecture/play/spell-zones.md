@@ -90,6 +90,8 @@ The turn, the action and its warning are as on a map, and no range is measured.
 The caller lists among the creatures they see, the master acting for a player's character among the ones that player sees; another ID is `not_found`, as an unknown one.
 The list replaces the zone's (a member the caller does not see is out of it, and nothing says so) and only who was not inside is caught.
 
+A creature of more than one square is read by its whole space (`zonemove.Stander.At`, a rider's is its mount's): the sphere stops on no square of a creature the caster's player sees, rams the one whose space holds the picked square, and asks it one save. A cast of the sphere takes no square of such a space, and `near`, the catches and the preview read any square of it.
+
 ## When a zone looks
 
 | Where | What it does |

@@ -55,6 +55,13 @@ func TestSpaceZonesASphereReadsTheWholeSpace(t *testing.T) {
 	if len(out.GetTargets()) != 1 || out.GetTargets()[0].GetCombatantId() != "ogre" || out.GetTargets()[0].GetDistanceFt() != 5 {
 		t.Errorf("targets = %v, want the ogre once, 5 feet away", out.GetTargets())
 	}
+	// A creature the player does not see is still reached (it may be protected), and is not named to them.
+	unseen := combatViewer{unseen: map[string]bool{"ogre": true}}
+	hid, err := planShown(areaInput{v: unseen, cs: cs, caster: mage, sp: sp, choice: areaChoice{origin: &grid.Square{Col: 8, Row: 5}}},
+		grid.Terrain{Grid: grid.Grid{Columns: 20, Rows: 20}})
+	if err != nil || len(hid.targets) != 1 || len(previewResponse(hid, sp, mage, unseen).GetTargets()) != 0 {
+		t.Errorf("targets = %v, %v, want the unseen ogre reached and not named", hid.targets, err)
+	}
 	p = plan(7, 5)
 	if err := p.takeFreeSquare(cs, master); encounterReason(err) != playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SQUARE_OCCUPIED {
 		t.Errorf("takeFreeSquare on the ogre's far square = %v, want SQUARE_OCCUPIED", err)

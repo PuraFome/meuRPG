@@ -54,7 +54,7 @@ func sphereView(t *testing.T) *cave {
 	t.Helper()
 	c := sphereCave(t)
 	c.sphereFight(t)
-	c.mustMove(t, c.master, "Ogro", 12, 7)
+	c.mustMove(t, c.master, "Ogro", 11, 7) // columns 11 and 12: near the sphere at 13, not on it
 	c.setHidden(t, c.get(t, c.master), "Ogro")
 	c.castSphere(t, 2, 13, 7)
 	return c

@@ -77,7 +77,7 @@ func TestTheSphereStopsOnTheLastFreeSquare(t *testing.T) {
 		stop   int32
 	}{
 		"Pensantus before the goblin": {0, false, 13},
-		"two creatures before it":     {13, false, 14},
+		"two creatures before it":     {13, false, 15}, // the ogre holds columns 13 and 14
 		"a hidden creature before it": {13, true, 13},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -133,7 +133,7 @@ func TestTheSphereHitsOnlyThePickedCreature(t *testing.T) {
 	t.Run("defeated", func(t *testing.T) {
 		t.Parallel()
 		c := sphereAt(t, 16)
-		c.mustMove(t, c.master, "Ogro", 11, 7)
+		c.mustMove(t, c.master, "Ogro", 10, 7) // columns 10 and 11: it holds the square picked, and not Pensantus's
 		c.execSQL(t, `UPDATE combatants SET defeated = true, hp_current = 0 WHERE id = $1`, c.id(t, "Ogro"))
 		wantPreview(t, c.mustPreviewMove(t, c.caio, 11, 7, false), previewWant{col: 11, row: 7, distance: 25})
 		c.mustMoveSphere(t, c.caio, 11, 7)
@@ -170,6 +170,7 @@ func TestTheCardsMoveOfTheSphereRams(t *testing.T) {
 	t.Parallel()
 	c := sphereAt(t, 16)
 	c.passTo(t, c.get(t, c.master), "Pensantus")
+	c.mustMove(t, c.master, "Ogro", 18, 7) // off (8,7)
 	c.mustMove(t, c.master, "Goblin", 8, 7)
 	c.terrain.addWalls(wsq(13, 7), wsq(13, 8))
 	c.h.roller.queue(5, 2, 3)

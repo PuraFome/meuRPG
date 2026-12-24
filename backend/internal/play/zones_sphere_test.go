@@ -334,7 +334,7 @@ func TestFlamingSphereTakesAHiddenCreaturesSquareAsFree(t *testing.T) {
 			}
 			c.setHidden(t, e, "Ogro")
 			held := c.mustPreviewSphere(t, u, 7, 7)
-			c.mustMove(t, c.master, "Ogro", 11, 7)
+			c.mustMove(t, c.master, "Ogro", 15, 7)
 			free := c.mustPreviewSphere(t, u, 7, 7)
 			if !proto.Equal(held, free) {
 				t.Errorf("preview over a hidden creature = %v, over a free square = %v", held, free)

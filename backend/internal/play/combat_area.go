@@ -531,9 +531,14 @@ func (s *Service) previewPlan(
 
 // planShown places the area on the map the caller knows (shown), as its preview tells it: the cover is read on that map too.
 func planShown(in areaInput, shown grid.Terrain) (areaPlan, error) {
-	in.terrain, in.cs = shown, coverPool(in.cs, in.v)
+	in.terrain, in.cs = shown, slices.Clone(in.cs) // who is reached is not who is told: the response names the seen alone
+	for i, o := range in.cs {
+		if m := ridingOn(in.cs, o); m != nil && !in.v.sees(*m) {
+			in.cs[i].MountedOnID = nil // on a mount they do not see, a rider takes its own square (RN-10)
+		}
+	}
 	in.cover = func(origin, target playdb.Combatant) (coverPair, error) {
-		cv := coverAgainst(shown, origin, target, in.cs)
+		cv := coverAgainst(shown, origin, target, coverPool(in.cs, in.v))
 		return coverPair{real: cv, shown: cv}, nil
 	}
 	return planArea(in)
