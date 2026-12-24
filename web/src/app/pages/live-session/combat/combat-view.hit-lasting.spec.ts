@@ -92,6 +92,40 @@ describe('CombatView: the card of a lasting effect (#869)', () => {
     ]);
   });
 
+  it('says each name once when a push and an effect of one feature are dismissed', async () => {
+    const same = [offer(), chill({ actionNamePt: 'Explosão Repulsiva' })];
+    const { cards, button, tap, el } = await open(same, { use: boom });
+    const dismiss = button('Dispensar', cards()[0]);
+    expect(dismiss.getAttribute('aria-label')).toBe('Dispensar Explosão Repulsiva');
+    await tap(dismiss);
+    expect(plain(el.querySelector('[data-testid="rider-error"] p')!.textContent)).toBe(
+      'Não foi possível dispensar Explosão Repulsiva. Nada mudou: tente de novo.',
+    );
+  });
+
+  it('keeps the accepted push and says the effect was refused', async () => {
+    let lines: Line[] = [];
+    const { cards, button, tap, el } = await open([offer(), chill()], {
+      lines: () => lines,
+      use: (_c, _e, id) => {
+        if (id === 'r5') {
+          throw new ConnectError('boom', Code.Internal);
+        }
+        lines = [line('l1')];
+        return fight([chill()]);
+      },
+    });
+    await tap(button('Aplicar os dois', cards()[0]));
+    expect(plain(el.querySelector('[data-testid="rider-error"] p')!.textContent)).toBe(
+      'Não foi possível aplicar Frio nos Ossos em Goblin 2. Tente de novo.',
+    );
+    expect(cards()).toHaveLength(1);
+    expect(cards()[0].getAttribute('aria-label')).toBe('Frio nos Ossos em Goblin 2');
+    expect(plain(el.querySelector('.groups__note')!.textContent)).toContain(
+      'Goblin 2: empurrão de 3 m',
+    );
+  });
+
   it.each([
     [{}, 'Aplicar Frio nos Ossos'],
     [{ saveAbility: 'str', saveDc: 14 }, 'Tentar aplicar Frio nos Ossos'],
