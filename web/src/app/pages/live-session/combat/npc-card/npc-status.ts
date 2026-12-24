@@ -6,8 +6,13 @@ import { CombatantStateKind } from '../../../../../gen/meurpg/play/v1/combat_rol
 import { HideAttemptStatus } from '../../../../../gen/meurpg/play/v1/contest_types_pb';
 import { hiddenWord, possessive } from '../../../../core/combat/contest-view';
 import { article } from '../../../../core/format/article';
-import { listNames } from '../../../../core/combat/conditions';
+import { cannotAct, listNames } from '../../../../core/combat/conditions';
 import { MasterHides } from '../contest-master/master-hides';
+
+/** Every speed the creature has now is 0 (the server leaves them all 0 while something holds it). */
+function heldStill({ speedsNow: now }: Combatant): boolean {
+  return !!now && !(now.walkDft || now.flyDft || now.swimDft || now.climbDft || now.burrowDft);
+}
 
 /** What the NPC did with a standard action, under the chips, while it holds; after a Hide, that the players still see it. */
 @Component({
@@ -55,7 +60,8 @@ export class NpcStatus {
       .flatMap((o) => people.find((c) => c.id === o.combatantId)?.label ?? []);
   });
   protected readonly lines = computed(() => {
-    const { label, disengaged, dashed, states } = this.subject();
+    const subject = this.subject();
+    const { label, disengaged, dashed, states } = subject;
     const out: { icon: string; text: string }[] = [];
     if (!this.npc()) {
       return out;
@@ -66,7 +72,9 @@ export class NpcStatus {
         text: `${label} usou Desengajar: os movimentos ${possessive(label)} neste turno não provocam ataque de oportunidade.`,
       });
     }
-    if (states.some((s) => s.kind === CombatantStateKind.DODGING)) {
+    // SRD: a Dodge gives nothing to who is incapacitated or has speed 0; the line comes back if that ends first.
+    const dodging = states.some((s) => s.kind === CombatantStateKind.DODGING);
+    if (dodging && !cannotAct(subject) && !heldStill(subject)) {
       out.push({
         icon: 'shield',
         text: `${label} está esquivando até o começo do próximo turno ${possessive(label)}.`,
