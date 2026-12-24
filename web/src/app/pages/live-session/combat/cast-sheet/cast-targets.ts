@@ -1,6 +1,8 @@
 import { Component, computed, input, output } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
+import type { AttackDistance } from '../../../../../gen/meurpg/play/v1/combat_pb';
+
 import {
   type CastTargetRow,
   type Dealt,
@@ -10,9 +12,16 @@ import {
   pickLimit,
 } from '../../../../core/combat/cast-flow';
 import { combatantInitial } from '../../../../core/combat/combat-view';
-import { reachChoices, reachLabel, type ReachAsk } from '../../../../core/combat/reach-mark';
+import {
+  type DistanceRow,
+  type ReachAsk,
+  distanceLineId,
+  reachChoices,
+  reachLabel,
+} from '../../../../core/combat/reach-mark';
 import { ChoiceRow } from '../../../../shared/choice-row/choice-row';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
+import { DistanceRowView } from '../distance-row/distance-row';
 import { OutsideRuleNote, OverLimitLine } from '../../../../shared/rule-warning/outside-rule-note';
 
 let nextId = 0;
@@ -39,7 +48,14 @@ export function listOverLimit(
  */
 @Component({
   selector: 'app-cast-targets',
-  imports: [ChoiceRow, CombatantToken, MatIconModule, OutsideRuleNote, OverLimitLine],
+  imports: [
+    ChoiceRow,
+    CombatantToken,
+    DistanceRowView,
+    MatIconModule,
+    OutsideRuleNote,
+    OverLimitLine,
+  ],
   template: `
     <span class="cap" [id]="id + '-l'">{{ caption() }}</span>
     @if (rule().kind === 'darts') {
@@ -83,6 +99,11 @@ export function listOverLimit(
               </button>
             </span>
           </li>
+          @if ((dealt().get(t.id) ?? 0) > 0 && distances().get(t.id); as row) {
+            <li class="dart-reach">
+              <app-distance-row [row]="row" [name]="t.label" [lineId]="lineId(t.id)" (picked)="distancePick.emit({ id: t.id, distance: $event })" />
+            </li>
+          }
           @if (reachAsk() && reachRows().has(t.id) && (dealt().get(t.id) ?? 0) > 0) {
             <li class="dart-reach">
               <app-choice-row
@@ -142,6 +163,9 @@ export function listOverLimit(
               <mat-icon class="mark" [class.mark--on]="chosen().includes(t.id)" aria-hidden="true">{{ chosen().includes(t.id) ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
             }
           </label>
+          @if (chosen().includes(t.id) && distances().get(t.id); as row) {
+            <app-distance-row [row]="row" [name]="t.label" [lineId]="lineId(t.id)" (picked)="distancePick.emit({ id: t.id, distance: $event })" />
+          }
           @if (reachAsk() && reachRows().has(t.id) && chosen().includes(t.id)) {
             <app-choice-row
               class="reach"
@@ -194,6 +218,10 @@ export class CastTargets {
   /** The targets marked beyond reach. */
   readonly beyond = input<readonly string[]>([]);
 
+  /** Without a map, a spell that rolls to hit: each target's distance row, drawn under it once it is chosen. */
+  readonly distances = input<ReadonlyMap<string, DistanceRow>>(new Map());
+
+  readonly distancePick = output<{ id: string; distance: AttackDistance }>();
   readonly toggle = output<string>();
   readonly mark = output<{ id: string; beyond: boolean }>();
   readonly deal = output<{ id: string; delta: 1 | -1 }>();
@@ -221,6 +249,7 @@ export class CastTargets {
     this.rows().map((row) => ({ row, key: `${this.rule().kind}:${row.id}` })),
   );
   protected readonly reachLabel = reachLabel;
+  protected readonly lineId = distanceLineId;
   protected readonly reachChoices = computed(() =>
     reachChoices(this.reachAsk() ?? 'ranged', this.distant()),
   );

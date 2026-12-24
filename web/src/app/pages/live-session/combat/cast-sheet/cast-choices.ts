@@ -1,6 +1,8 @@
 import { computed, effect, untracked } from '@angular/core';
 
-import { SpellTargetKind } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import type { AttackDistance } from '../../../../../gen/meurpg/play/v1/combat_pb';
+
+import { SpellRangeKind, SpellTargetKind } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 
 import {
   type SlotRow,
@@ -18,7 +20,12 @@ import {
 import type { Square } from '../../../../core/combat/combat-grid';
 import { isPlayer } from '../../../../core/combat/combat-view';
 import { isCreature } from '../../../../core/combat/creature-names';
-import { withMark } from '../../../../core/combat/reach-mark';
+import {
+  type DistanceRow,
+  distanceLineId,
+  distanceRow,
+  withMark,
+} from '../../../../core/combat/reach-mark';
 import { poolDice } from '../../../../core/combat/hp-effects';
 import { needsAbility } from '../../../../core/effects/ability-choice';
 import {
@@ -115,6 +122,42 @@ export class CastChoices {
       !!this.s.data.master,
     ),
   );
+  /** Without a map, a spell that rolls to hit: how far each target is, by id. */
+  readonly distanceRows = computed(() => {
+    const rows = new Map<string, DistanceRow>();
+    const targets = this.s.data.targets;
+    if (this.kind() !== 'attack') {
+      return rows;
+    }
+    for (const t of targets?.targets ?? []) {
+      const row = distanceRow({
+        distances: targets?.distances ?? [],
+        target: t,
+        attack: {
+          ranged: this.s.details()?.range?.kind === SpellRangeKind.RANGED,
+          thrownMelee: false,
+        },
+        master: !!this.s.data.master,
+        picked: this.s.distances()[t.combatantId],
+      });
+      if (row) {
+        rows.set(t.combatantId, row);
+      }
+    }
+    return rows;
+  });
+  /** The rows of the targets the cast goes to (ticked, or given a ray). */
+  private readonly aimedRows = computed(() =>
+    [...this.distanceRows()].filter(([id]) => this.aimedAt(id)),
+  );
+  /** The line the roll buttons are described by: a choice beyond the range, the player's or the master's; `''` for none. */
+  readonly beyondLineId = computed(() => {
+    const found =
+      this.aimedRows().find(([, r]) => r.refused) ?? this.aimedRows().find(([, r]) => r.mark);
+    return found ? distanceLineId(found[0]) : '';
+  });
+  /** A player's choice does not reach: nothing is rolled. */
+  readonly refused = computed(() => this.aimedRows().some(([, r]) => r.refused));
   /** #1475: without a map the sheet asks, for a ranged or touch spell with no attack roll, whether each target is beyond reach. */
   readonly reachAsk = computed(() =>
     this.hpArea()
@@ -275,6 +318,24 @@ export class CastChoices {
     this.s.error.set('');
   }
 
+  private aimedAt(id: string): boolean {
+    return this.rule().kind === 'darts'
+      ? (this.s.dealt().get(id) ?? 0) > 0
+      : this.s.chosen().includes(id);
+  }
+
+  pickDistance(m: { id: string; distance: AttackDistance }): void {
+    this.s.distances.update((d) => ({ ...d, [m.id]: m.distance }));
+    this.chose();
+  }
+
+  /** A target left out of the cast opens its choice anew when it comes back. */
+  private forgetDistances(): void {
+    this.s.distances.update((d) =>
+      Object.fromEntries(Object.entries(d).filter(([id]) => this.aimedAt(id))),
+    );
+  }
+
   markBeyond(m: { id: string; beyond: boolean }): void {
     this.s.beyond.set(withMark(this.s.beyond(), m.id, m.beyond));
     this.chose();
@@ -344,6 +405,7 @@ export class CastChoices {
     this.s.chosen.set(toggled(this.rule(), this.s.chosen(), id));
     // A creature no longer a target cannot stay the second target or the one with disadvantage.
     this.s.picks.update((p) => picksAfterTargets(p, this.s.chosen()));
+    this.forgetDistances();
     this.chose();
   }
 
@@ -351,6 +413,7 @@ export class CastChoices {
     this.s.dealt.set(
       dealOne(this.s.dealt(), change.id, change.delta, pickLimit(this.rule(), this.dartsTotal())),
     );
+    this.forgetDistances();
     this.chose();
   }
 }

@@ -2,6 +2,7 @@ import { computed } from '@angular/core';
 
 import { DiceMode } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
+import { withDistance } from '../../../../core/combat/reach-mark';
 import { d20Count, modeStatus, orNormal } from '../../../../core/combat/roll-mode';
 import type { FavorSpend } from '../../../../core/play/favor-spend';
 import type { RollField } from '../../../../shared/multi-roll/multi-roll';
@@ -19,7 +20,10 @@ export class CastMode {
   readonly approval: 'free' | 'blocked';
   /** The targets chosen for a spell attack, with the circumstances of each. */
   private readonly attacked = computed(() =>
-    (this.s.data.targets?.targets ?? []).filter((t) => this.s.chosen().includes(t.combatantId)),
+    (this.s.data.targets?.targets ?? [])
+      .filter((t) => this.s.chosen().includes(t.combatantId))
+      // Without a map the circumstances are those of the distance on the screen.
+      .map((t) => withDistance(t, this.choices.distanceRows().get(t.combatantId)?.value)),
   );
   /** The targets suggest different modes: the pick, if any, counts for all of them. */
   readonly mixed = computed(

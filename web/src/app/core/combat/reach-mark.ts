@@ -150,6 +150,11 @@ export function distanceRow(i: {
   };
 }
 
+/** The id of a target's line in a list of several rows. */
+export function distanceLineId(targetId: string): string {
+  return `distance-line-${targetId}`;
+}
+
 /** The target as it is rolled from `distance`: the mode, the sources and the critical of that entry. */
 export function withDistance<T extends TargetInReach>(
   target: T,
