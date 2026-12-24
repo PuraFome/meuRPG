@@ -634,7 +634,9 @@
             "BONUS_ACTION_SPELL_LIMIT",
             "REACH",
             "GRAPPLE_SIZE",
-            "ACTION_RANGE"
+            "ACTION_RANGE",
+            "ATTACK_GRAPPLE_SIZE",
+            "ATTACK_ALREADY_HOLDS"
           ]
         }
       ]
