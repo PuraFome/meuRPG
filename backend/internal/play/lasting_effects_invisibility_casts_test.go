@@ -255,10 +255,11 @@ func (a *armed) confirmInAFight(t *testing.T, req *playv1.RevivifyRequest) {
 	if got := byLabel(t, a.get(t, a.master), "Brisa").GetConcentrationSpell(); got != "" {
 		t.Errorf("Brisa concentrates on %q, want nothing: the spell holds nobody", got)
 	}
-	before := a.written(t)
 	if n := a.encounterHeard(t, confirm); n != 1 {
 		t.Errorf("a retry told %d hints of the combat, want the 1 of the first call", n)
 	}
+	before := a.written(t) // with no listener: the marker that ends one is a write of its own
+	confirm()
 	if after := a.written(t); after != before {
 		t.Errorf("after a retry: %s, want %s", after, before)
 	}
