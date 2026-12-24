@@ -72,8 +72,9 @@ func TestIssue1476_ARestrainingHoldEndsWithEveryEndOfIt(t *testing.T) {
 func TestIssue1476_ARestraintFromBeforeStaysWhenTheHoldEnds(t *testing.T) {
 	t.Parallel()
 	c := newArmed(t).arena(t, arenaPlan{monster: constrictorKey})
-	c.setConditions(t, c.refresh(t), "Toren", condRestrainedKey)
-	c.riderGrapple(t, "basic:1", "Toren")
+	e := c.riderHit(t, c.hob, "basic:1", "Toren")
+	c.setConditions(t, c.refresh(t), "Toren", condRestrainedKey) // after the hit: a restrained target takes two d20
+	c.applyRider(t, e)
 	c.wantGrip(t, "the hit", "Toren", true, true)
 	c.letGo(t, "Toren")
 	c.wantGrip(t, "the release", "Toren", false, true)
