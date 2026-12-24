@@ -195,6 +195,7 @@ The number and unit travel together (non-breaking space) and a "·" never starts
 - **Releasing a readied action** (#857, #856) opens the cast sheet, the master's area dialog or the Mover page with the release band under the title.
   The band (`app-release-band`) is the alarm icon, the bold lead ("Preparada:", "Ação preparada:") with the trigger in quotes, and under it what the action costs.
   The three screens use the same band, and it is not drawn once the window is gone.
+  A held pool spell (Sono, Leque Cromático) released by the master asks the dice at step 2 of his dialog, at every dice mode: the two ways of his row step ("Rolar no app", "Digitar por Caio"), in place of "Conjurar".
   The subtitle of a release begins with "Reação" in bold after a filled marker (`SheetFrame.subtitleLead`).
   On the Mover page of a release, from 1024 px, the map is no wider than the height left under the title, the band and the budget allow (never under 320 px), so its legend stays in view.
   The two buttons of that page, the move button and "Voltar", stay stacked at full width in the side column from 1024 px.
