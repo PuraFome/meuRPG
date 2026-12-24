@@ -13448,9 +13448,10 @@ type PendingDamage struct {
 	// effect's Portuguese name ("Teia em chamas"). It has no attacker.
 	EffectSourceNamePt string `protobuf:"bytes,100,opt,name=effect_source_name_pt,json=effectSourceNamePt,proto3" json:"effect_source_name_pt,omitempty"`
 	// The Portuguese name of what `attack_key` names: a stat block action ("Mordida"; its
-	// English name when it has none), or the spell of a cantrip made with a weapon
-	// ("Lâmina de Brasa", without the weapon). Filled in only when the viewer's `attack_key`
-	// holds a "#" (a stat block action) or "@mesa@" (such a cantrip), so it is empty where the
+	// English name when it has none), a table spell ("spell:...@mesa": the damage a cantrip's
+	// mark opens), or the spell of a cantrip made with a weapon ("Lâmina de Brasa", without
+	// the weapon). Filled in only when the viewer's `attack_key` holds a "#" (a stat block
+	// action), is a table spell's or holds "@mesa@" (such a cantrip), so it is empty where the
 	// key is kept back from the viewer. The rule is this field's alone: the combat log gives a
 	// player the action's name (RN-20).
 	ActionNamePt string `protobuf:"bytes,101,opt,name=action_name_pt,json=actionNamePt,proto3" json:"action_name_pt,omitempty"`
