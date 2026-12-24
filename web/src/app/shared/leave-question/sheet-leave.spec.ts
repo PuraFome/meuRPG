@@ -73,7 +73,7 @@ const sheets = [
   },
   {
     tag: 'app-summon-sheet',
-    where: 'em “Encontrar Familiar”',
+    where: `em “${familiarSpell().namePt}”`,
     field: 'input[name=name]',
     typed: 'Nanquim',
     open: () =>
@@ -83,7 +83,7 @@ const sheets = [
         SummonSheet,
         {
           data: { campaignId: 'camp-1', characterId: 'char-1', spellKey: familiarSpell().spellKey },
-          ariaLabel: 'Encontrar Familiar',
+          ariaLabel: familiarSpell().namePt,
           labelledBy: 'summon-t',
           ...({ closeOnNavigation: false } as object),
         },
