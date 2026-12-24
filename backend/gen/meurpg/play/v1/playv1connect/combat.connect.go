@@ -1923,7 +1923,10 @@ type CombatServiceClient interface {
 	//   - `invalid_argument`: the reason is not 1 to 120 characters on one line.
 	//   - `failed_precondition` (EncounterBlocked): DAMAGE_NOT_ROLLED, DAMAGE_PART_NOT_REMOVABLE
 	//     (the weapon, an automatic line, a smite, a part of a spell's
-	//     damage), DAMAGE_RESOLVED, NOTHING_TO_UNDO and UNDO_TARGET_CHANGED (a group part).
+	//     damage, and any part of a damage whose roll also hurt a second creature:
+	//     PendingDamage.second_dice; the master undoes the roll and it is rolled again
+	//     without the extra), DAMAGE_RESOLVED, NOTHING_TO_UNDO and UNDO_TARGET_CHANGED (a
+	//     group part).
 	RemoveDamagePart(context.Context, *connect.Request[v1.RemoveDamagePartRequest]) (*connect.Response[v1.RemoveDamagePartResponse], error)
 	// AnswerRageEnd answers the question EndTurn asks a raging barbarian whose turn
 	// ends without an attack on a hostile creature and without damage taken (SRD 5.1,
@@ -1943,17 +1946,21 @@ type CombatServiceClient interface {
 	//   - `failed_precondition` (EncounterBlocked): NOT_YOUR_TURN, BONUS_ACTION_USED,
 	//     NOT_RAGING.
 	EndRage(context.Context, *connect.Request[v1.EndRageRequest]) (*connect.Response[v1.EndRageResponse], error)
-	// UseHitRider answers a monk's offer after a hit (Encounter.hit_riders): the Open Hand
+	// UseHitRider answers an offer after a hit (Encounter.hit_riders). A CREATURE offer (a creature's
+	// rider) is the master's; a FEATURE offer (a push or a pull) is the attacker's player's and the
+	// master's: PUSH or PULL with an optional `distance_ft`, or DECLINE. A monk's offer: the Open Hand
 	// technique on a Flurry of Blows hit (knock prone, push, or no reactions) or Stunning
 	// Strike (1 ki point) on a melee hit. The server rolls the target's saving throw against
 	// the ki save DC (for an NPC and a player's character alike, as a spell's save), applies
 	// what a failure does and writes the line. The monk's player or the master.
 	//
 	// Errors:
-	//   - `not_found`, `permission_denied`: as TakeAction.
-	//   - `failed_precondition`: the offer was already answered, or its round is over; or,
-	//     for Stunning Strike, there is no ki point left.
-	//   - `invalid_argument`: the choice is not one the offer has.
+	//   - `failed_precondition` with HIT_RIDER_OVER, for every kind: there is no offer of that id, or it is not the
+	//     caller's to answer (the same refusal for both); for a FEATURE offer, also when it no longer counts.
+	//   - `failed_precondition`: a monk's or a creature's offer was already answered, or its round is
+	//     over; or, for Stunning Strike, there is no ki point left.
+	//   - `not_found`: the attacker or the target of the offer is no longer in the combat (the master).
+	//   - `invalid_argument`: the choice or the distance is not one the offer has.
 	UseHitRider(context.Context, *connect.Request[v1.UseHitRiderRequest]) (*connect.Response[v1.UseHitRiderResponse], error)
 	// UseCreatureAction has the master use one action of an NPC's stat block that is no attack roll,
 	// from the NPC's turn (SRD 5.1, Monsters): a breath weapon or any other action that asks a saving
@@ -4518,7 +4525,10 @@ type CombatServiceHandler interface {
 	//   - `invalid_argument`: the reason is not 1 to 120 characters on one line.
 	//   - `failed_precondition` (EncounterBlocked): DAMAGE_NOT_ROLLED, DAMAGE_PART_NOT_REMOVABLE
 	//     (the weapon, an automatic line, a smite, a part of a spell's
-	//     damage), DAMAGE_RESOLVED, NOTHING_TO_UNDO and UNDO_TARGET_CHANGED (a group part).
+	//     damage, and any part of a damage whose roll also hurt a second creature:
+	//     PendingDamage.second_dice; the master undoes the roll and it is rolled again
+	//     without the extra), DAMAGE_RESOLVED, NOTHING_TO_UNDO and UNDO_TARGET_CHANGED (a
+	//     group part).
 	RemoveDamagePart(context.Context, *connect.Request[v1.RemoveDamagePartRequest]) (*connect.Response[v1.RemoveDamagePartResponse], error)
 	// AnswerRageEnd answers the question EndTurn asks a raging barbarian whose turn
 	// ends without an attack on a hostile creature and without damage taken (SRD 5.1,
@@ -4538,17 +4548,21 @@ type CombatServiceHandler interface {
 	//   - `failed_precondition` (EncounterBlocked): NOT_YOUR_TURN, BONUS_ACTION_USED,
 	//     NOT_RAGING.
 	EndRage(context.Context, *connect.Request[v1.EndRageRequest]) (*connect.Response[v1.EndRageResponse], error)
-	// UseHitRider answers a monk's offer after a hit (Encounter.hit_riders): the Open Hand
+	// UseHitRider answers an offer after a hit (Encounter.hit_riders). A CREATURE offer (a creature's
+	// rider) is the master's; a FEATURE offer (a push or a pull) is the attacker's player's and the
+	// master's: PUSH or PULL with an optional `distance_ft`, or DECLINE. A monk's offer: the Open Hand
 	// technique on a Flurry of Blows hit (knock prone, push, or no reactions) or Stunning
 	// Strike (1 ki point) on a melee hit. The server rolls the target's saving throw against
 	// the ki save DC (for an NPC and a player's character alike, as a spell's save), applies
 	// what a failure does and writes the line. The monk's player or the master.
 	//
 	// Errors:
-	//   - `not_found`, `permission_denied`: as TakeAction.
-	//   - `failed_precondition`: the offer was already answered, or its round is over; or,
-	//     for Stunning Strike, there is no ki point left.
-	//   - `invalid_argument`: the choice is not one the offer has.
+	//   - `failed_precondition` with HIT_RIDER_OVER, for every kind: there is no offer of that id, or it is not the
+	//     caller's to answer (the same refusal for both); for a FEATURE offer, also when it no longer counts.
+	//   - `failed_precondition`: a monk's or a creature's offer was already answered, or its round is
+	//     over; or, for Stunning Strike, there is no ki point left.
+	//   - `not_found`: the attacker or the target of the offer is no longer in the combat (the master).
+	//   - `invalid_argument`: the choice or the distance is not one the offer has.
 	UseHitRider(context.Context, *connect.Request[v1.UseHitRiderRequest]) (*connect.Response[v1.UseHitRiderResponse], error)
 	// UseCreatureAction has the master use one action of an NPC's stat block that is no attack roll,
 	// from the NPC's turn (SRD 5.1, Monsters): a breath weapon or any other action that asks a saving

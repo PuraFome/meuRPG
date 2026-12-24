@@ -44,6 +44,7 @@ var undoableKinds = []string{
 	eventLegendarySaveAnswered,
 	eventZoneMoved, // by hand only: the drift of an area keeps nothing to put back (chainAction)
 	eventZoneMembersSet,
+	eventHitRider, // only the answer to a feature's offer (undoableRiderAnswer)
 }
 
 // leavesHPAlone are the undoable kinds whose undo never writes hit points: they keep no holds. An asked concentration save
@@ -53,6 +54,7 @@ var leavesHPAlone = []string{
 	eventCombatantMoved, eventFamiliarSight, eventHideResolved, eventLegendarySpent, eventGearSwapped, eventCombatantMounted, eventCombatantDismounted,
 	eventActionReadied, eventReadiedFired,
 	eventFavorGranted, eventFavorPassed, eventFavorAskRefused, eventFavorPassCanceled,
+	eventHitRider,
 	eventCombatantsAdded, eventInitiativeSubmitted,
 }
 
@@ -365,9 +367,12 @@ func chainRevive(c chainEvent) chainVerdict {
 }
 
 // chainHideDecision: the master's decision on a hide attempt is not undone, his reveal of
-// a hider is.
+// a hider is. Of the answers to a hit's offers, only a feature's is.
 func chainHideDecision(c chainEvent) chainVerdict {
 	if c.row.Kind == eventHideResolved && !undoableHideResolved(c.row.Payload) {
+		return chainClose
+	}
+	if c.row.Kind == eventHitRider && !undoableRiderAnswer(c.row.Payload) {
 		return chainClose
 	}
 	return chainGoOn
@@ -386,7 +391,7 @@ func chainForcedFall(c chainEvent) chainVerdict {
 		return chainGoOn
 	}
 	for _, e := range c.recent[i+1:] {
-		if slices.Contains(undoableKinds, e.Kind) {
+		if startsAction(e) {
 			break // the previous action's event: what is older is not this change's
 		}
 		if e.Kind != eventRiderThrown {
@@ -504,6 +509,7 @@ type undoRun struct {
 	answer     *actionEvent              // the answer to a kept save that was taken back, for who is told
 	heldBy     []string                  // who a concentration that came back with that undo holds, and whose it is
 	asked      endReaders                // who reads what the undo of an asked save gives back
+	rider      *actionEvent              // the answer to a feature's offer that was taken back, for who is told
 }
 
 // UndoLastAction implements playv1connect.CombatServiceHandler.
@@ -579,6 +585,12 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 		return err
 	}
 	run.unpushed = pushesOf(ev.Hits)
+	if last.Kind == eventHitRider {
+		run.rider = &ev
+	}
+	if ev.Rider != nil && ev.Rider.Pushed != nil {
+		run.unpushed = append(run.unpushed, ev.Rider.Pushed)
+	}
 	if id := creatureToPutBack(ev); id != "" {
 		if err := run.noteSnapBack(ctx, c, id); err != nil {
 			return err
@@ -684,10 +696,11 @@ func (s *Service) takeBackAround(ctx context.Context, c *combatTx, run *undoRun,
 	return s.brokenReadiedBack(ctx, c, run, recent, last)
 }
 
-// takeBackZoneDamages takes back what the action's movement opened in zones that ask no save: the damages still to roll, their lines
+// takeBackZoneDamages takes back what the action's movement (a walk, or the push or pull of a feature's answer) opened in zones that ask
+// no save: the damages still to roll, their lines
 // (after it, not undone yet) and the zones' marks. One rolled or applied was taken back before, by the undo of its own events.
 func takeBackZoneDamages(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow) error {
-	if !slices.Contains([]string{eventCombatantMoved, eventCombatantMounted, eventCombatantDismounted, eventSpellCast}, last.Kind) {
+	if !slices.Contains([]string{eventCombatantMoved, eventCombatantMounted, eventCombatantDismounted, eventSpellCast, eventHitRider}, last.Kind) {
 		return nil
 	}
 	undone := map[string]bool{}
@@ -729,7 +742,7 @@ func (s *Service) takeBackCompanions(ctx context.Context, c *combatTx, run *undo
 	case eventLegendarySaveAnswered:
 		return s.takeBackAnswerCompanions(ctx, c, run, recent, last, ev)
 	case eventDamageRolled, eventDamageApplied:
-		if err := s.takeBackEndedConcentration(ctx, c, run, recent, last, ev.Pending); err != nil {
+		if err := s.takeBackEndedConcentration(ctx, c, run, recent, last, pendingsOf(ev)...); err != nil {
 			return err
 		}
 		if err := s.takeBackDrain(ctx, c, run, recent, last, ev.Pending); err != nil {
@@ -755,8 +768,9 @@ func (s *Service) takeBackCompanions(ctx context.Context, c *combatTx, run *undo
 func (s *Service) takeBackEndedConcentration(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow, groups ...string) error {
 	at := slices.IndexFunc(recent, func(e playdb.ListRecentSessionEventsRow) bool { return e.ID == last.ID })
 	for _, older := range recent[at+1:] {
-		// What else the change ended (the readied actions, a sleep) is written after it (settleChange); the lines the action names go already.
-		if older.Kind == eventReadiedLost || older.Kind == eventLastingEnded || slices.Contains(run.alsoUndone, older.ID) {
+		// What else the change ended (the readied actions, a sleep) is written after it (settleChange), the lines of the effects a
+		// second concentration ended stand between the two concentrations' events, and the lines the action names go already.
+		if older.Kind == eventReadiedLost || older.Kind == eventLastingEnded || older.Kind == eventLastingAdded || slices.Contains(run.alsoUndone, older.ID) {
 			continue
 		}
 		pe, ok := concentrationEndOf(older, groups...)
@@ -876,6 +890,9 @@ func (s *Service) publishUndoRun(ctx context.Context, campaignID string, d *enco
 		s.publishAnswerUndone(ctx, campaignID, d, *run.answer, run.heldBy)
 	case ev.UndoneKind == eventConcentrationSaveAsked:
 		s.publishReaders(ctx, campaignID, d, s.askUndone(ctx, campaignID, d, ev, run.asked))
+		s.publishLogChange(ctx, campaignID, d.enc.ID, !ev.Secret, true)
+	case run.rider != nil: // told as the answer was (publishRiderAnswered)
+		s.publishRiderAnswered(ctx, campaignID, d, run.rider)
 		s.publishLogChange(ctx, campaignID, d.enc.ID, !ev.Secret, true)
 	default:
 		s.publishUndone(ctx, campaignID, d, ev)
@@ -1047,7 +1064,7 @@ func (u *undoer) undoWithTemp(ctx context.Context, kind string, undo func(*undoe
 		return err
 	}
 	if damage {
-		return nil
+		return u.tempBack(ctx, actionEvent{TempCleared: ev.TempBeforeSecond})
 	}
 	return u.tempBack(ctx, ev)
 }

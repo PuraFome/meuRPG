@@ -644,7 +644,7 @@ func (th *trapHook) enter(s grid.Space) {
 
 // finish is fireAll over the move's event: cs are the combatants before the move, moved the mover after it.
 func (th *trapHook) finish(ctx context.Context, c *combatTx, made actionEvent, cs []playdb.Combatant, moved playdb.Combatant) (any, error) {
-	return th.fireAll(ctx, c, eventCombatantMoved, made, cs, moved)
+	return th.fireAll(ctx, c, eventCombatantMoved, c.withSpentMarks(made), cs, moved)
 }
 
 // fireAll fires the traps entered, one by one, and returns the change's own event: made when none fired, else the last

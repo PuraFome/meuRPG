@@ -20,6 +20,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seconddmg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -473,6 +474,11 @@ type actionEvent struct {
 	Hits       []castHit   `json:"hits,omitempty"`
 	CoverUsers []string    `json:"cover_users,omitempty"` // the players the hits' CoverSeenMask counts, bit by bit
 	Settled    []damageHit `json:"settled,omitempty"`
+	// Second is the second creature of a weapon cantrip's damage roll; its hit is among Settled.
+	Second *seconddmg.Roll `json:"second,omitempty"`
+	// TempBeforeSecond are the temporary hit points the hit took off the second creature before its damage landed
+	// (an effect the hit ended): the undo gives them back after that damage's "before".
+	TempBeforeSecond []tempCleared `json:"temp_before_second,omitempty"`
 	// Rolls is what the answer to a kept save landed with a roll its cast had already made, one for each pending damage, each
 	// as a damage roll writes it (its dice, and Settled): the log reads them on the cast's line, and an undo takes them back.
 	Rolls []actionEvent `json:"rolls,omitempty"`
@@ -582,6 +588,9 @@ type actionEvent struct {
 	CondSet    bool     `json:"cond_set,omitempty"`
 	Conditions []string `json:"conditions,omitempty"`
 	CondBefore []string `json:"cond_before,omitempty"`
+	// The same two lists as a player who does not own the creature reads them (tellConditions).
+	CondTold       []string `json:"cond_told,omitempty"`
+	CondToldBefore []string `json:"cond_told_before,omitempty"`
 
 	// An effect that lasts began, changed, ended or asked a saving throw (RN-22).
 	Lasting *lastingEvent `json:"lasting,omitempty"`

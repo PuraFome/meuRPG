@@ -165,7 +165,7 @@ An attacker that is blinded, or whose blindsight, truesight or tremorsense reach
 
 `pending_damages` stores a hit's damage, with the dice copied from the sheet at the time of the hit: a sheet changed later does not touch an open roll.
 A critical already comes with the table rule applied (see [Table rules in combat](table-rules.md)).
-The damage of a stat block action (its `attack_key` holds a `#`) also carries the action's Portuguese name (`PendingDamage.action_name_pt`, `statblock.NameActions`), which the sheet titles itself by when the options no longer hold the attack (a druid who left the form); where the key is kept back from the viewer, this field is empty too. The rule is this field's alone: the log gives a player the name of an NPC's action (RN-20).
+The damage of a stat block action (its `attack_key` holds a `#`) also carries the action's Portuguese name (`PendingDamage.action_name_pt`, `statblock.NameActions`), which the sheet titles itself by when the options no longer hold the attack (a druid who left the form); where the key is kept back from the viewer, this field is empty too. The pending damage of a cantrip made with a weapon carries the spell's own name in the same field, under the same rule. The rule is this field's alone: the log gives a player the name of an NPC's action (RN-20).
 The state goes `awaiting_reaction` → `awaiting_roll` → `rolled` (player characters only) → `applied` or `discarded`. A take-out of a part of a typed group sends an applied or rolled damage to `awaiting_group_sum`, which waits for the sum of one damage type and goes back to `rolled` or `applied` when it is rolled.
 
 - **An NPC or creature applies at once** (`ApplyDamage`: temporary HP first, floor at 0); at 0 HP it is `defeated` and `nextTurn` skips it.
@@ -265,7 +265,7 @@ A hit with more than the weapon opens `PendingDamage.parts[]`:
 
 - the weapon;
 - the **offered** extras (Sneak Attack, Divine Smite with the slot to spend, Hunter's Mark, Colossus Slayer); a line that cannot be chosen is disabled and says why;
-- the **automatic** lines (Rage's bonus, only on a melee Strength weapon attack; Improved Divine Smite; Dueling; Brutal Critical through `automaticLines`; the damage a spell left on the caster's hits, [below](#a-spells-hit-effect));
+- the **automatic** lines (Rage's bonus, only on a melee Strength weapon attack; Improved Divine Smite; Dueling; Brutal Critical through `automaticLines`; the damage a spell left on the caster's hits, [below](#a-spells-hit-effect); the spell's part of a [cantrip made with a weapon](#a-cantrip-made-with-a-weapon));
 - the power attack's flat damage, when the attack made the trade ([below](#a-power-attacks-damage)).
 
 A cantrip's attack has none of these; its hit has parts only when a table feature adds damage of another type (`Attack.bonus_parts`): the cantrip's dice and one fixed part for each ([Spells](casting.md#casting-in-combat)).
@@ -434,6 +434,71 @@ A Net with something to add (Sneak Attack, Hunter's Mark, a table's extra damage
 - Once no window holds it, in the same transaction, it closes as `applied` with no change of hit points and no concentration save, and the rider of the attack's plan is offered with the row as `pending_id`. A Shield that turns the hit into a miss discards it and nothing follows.
 - The undo of the attack deletes the row and the offer; the undo of the reaction that closed it takes the offer back and makes the row wait again.
 
+### A cantrip made with a weapon
+
+A table's weapon attack cantrip ([Rules: table content](../rules-table-content.md#spell)) is rolled by `RollAttack` with its line's key, `<spell>@<weapon line>`.
+It is the weapon's attack: ability, bonus, dice, critical range, advantage, Sneak Attack, maneuvers, `extra_damage`, `weapon_rule`, rage and power attack.
+Its reach is the line's, the shorter of the spell's distance and the weapon's reach, with no throw.
+It takes the whole action (`Attack.WholeAction`): no attack of the Attack action follows it, so no Extra Attack, two-weapon attack, grapple, shove or Flurry of Blows.
+It is refused as an opportunity attack, with the extra action of Haste and in armor without proficiency.
+A hit adds the spell's dice of the character's level (`CantripAdds.Hit`) as an automatic part whose key is the spell's (`Attack.CantripHit`), of the spell's damage type: it takes its own resistance, doubles on a critical hit under the table's rule, and takes a typed sum of its own with physical dice.
+With no dice at the level there is no part, and a miss adds nothing.
+A table's bonus on cantrips' damage goes with that part, never with the weapon's ([Spells](casting.md#casting-in-combat)).
+The table's damage rerolls and minimums read it like any other die of the roll, and the source of the whole roll for resistances is the weapon.
+`on_move` is not rolled with the attack: it is a mark on whoever the attack hits ([The mark of a move](#the-mark-of-a-move)).
+A readied one is released as this attack ([Readying](readying.md)).
+
+The log's attack line names the cantrip and the weapon to whoever reads it; a viewer who does not see the attacker or the target gets no line, as for a plain weapon attack.
+The dice and the parts of the damage are the master's and the attacker's player's.
+The table screen names no table spell (`tvline`).
+A reaction's prompt reads the attack's key and name (`ReactionTrigger`) for the master; a viewer who does not see the attacker is told no key and no name of the attack.
+
+### The mark of a move
+
+A hit of a cantrip with `on_move` leaves a lasting effect of the spell on the target (`landMoveMark`), once no reaction can stop the hit.
+Its modifier `on_move_damage` keeps the dice of the caster's level at that moment, and there is no mark when the level gives none.
+It lasts until the start of the caster's next turn, and its group is the hit's pending damage, so a Shield that stops the hit and the undo of the attack take it.
+Who sees the creature reads "Sofre dano se se mover" on it; the dice are on the card of the master and of the creature's own player.
+A second hit of the same caster renews the mark, and the marks of two casters both stay.
+
+The mark fires once, after the move is written, when the creature spends movement of its own to leave its square: a walk, a flight, a swim, a crawl, a long jump, a readied move, or a rider's mount or dismount on the map, and any `SpendMovement` but a high jump with no map.
+A push, a pull, a fall, a teleport, a drag, a ride, a forced move, the master's placement out of the creature's turn, standing up, a legendary move (it spends no movement) and a high jump do not fire it.
+A marked mount fires its own mark, not its rider's.
+The opportunity offers and the reaction windows of the same move are opened first, then the marks fire, then the areas catch the creature.
+The mark leaves the creature and [its damage waits](spell-zones.md#a-damage-that-waits).
+When the move also springs a trap, the mark and its damage stay with the move's event, not with the trap's firing: undoing the firing leaves the damage open, and undoing the move takes it and puts the mark back.
+
+When the caster's player does not see the creature where the move ends, the damage is the master's alone: it has no attacker, holds no turn, and no player is sent it or its line.
+The master's discard of that damage hints the master alone.
+The master's roll of it hints as any change of hit points by the master does.
+The mark goes also then: it leaves the creature when the damage is the master's alone, and no player is sent a creature they do not see.
+The pending damage says it is a mark's (`PendingDamage.move_mark_name_pt`, the spell's name) to who reads its spell, and the master's card writes it.
+The mark's damage is a spell's, as a zone's is: the resistances to nonmagical attacks do not cover it.
+
+### The second creature
+
+A hit of a cantrip with `second` lists who else may take damage (`PendingDamage.second_creatures`, `second_dice`, `second_within_ft`; `play/seconddmg`): standing creatures (not defeated, and no character at 0 hit points by its vitals) within the distance of the target with no wall between, allies included, never the attacker or the target, enemies first.
+The list is what the attacker's player sees, whoever acts; for an NPC of the master's, what the master sees; with no map, every creature that player sees.
+Nothing says that a creature was left out.
+`RollDamageRequest.second_target_id` picks one, empty for nobody; an id not on the list is refused as a combatant that does not exist, before anything is rolled.
+The damage is a pending damage of its own, rolled in the same call: `cast_id` is the hit's pending damage and `attack_key` the spell.
+It is a spell's damage: the cantrip's dice of the level plus the casting modifier when the spell says so, never below 0, with its own type and the creature's own resistances and hit point rules, never doubled on a critical hit.
+The table's minimum dice of its type count its dice.
+A table's reroll rule on damage rolls its low dice again too when the app rolled them; one use covers the hit's dice and these, and the line lists the die rolled again (`DiceRoll.rerolled`).
+A fighting style's reroll of weapon dice (Great Weapon Fighting) does not.
+No reaction to the hit covers it; a concentration save opens as for any damage, and a player's character waits for the master.
+With physical dice its sum is one more typed part, `second`.
+No extra comes out of a damage already rolled that has a second creature: `RemoveDamagePart` refuses it with `DAMAGE_PART_NOT_REMOVABLE`, before anything is written (`noSecondCreature`, the damage rows whose `cast_id` is the hit's).
+The master undoes the roll, which takes back both damages, and it is rolled again without the extra.
+Before the roll, and with nobody picked, an extra comes out as of any damage.
+The master's options still list such an applied damage, and the screen says why in place of the button.
+The undo of the roll also gives the second creature the temporary hit points the hit took off it before its damage landed (`temp_before_second` on the roll's event).
+The attack's line carries it (`CombatLogEntry.second_creature`): the master and the creature's own player read what landed, the other players the damage as rolled.
+The master has it while the creature is in the combat.
+A player has no second creature when it was hidden at the roll, is hidden now, or, under the fog, they did not see it then; that is kept apart from who saw the target.
+Hiding, showing or removing it sends an open page of the log the whole log again.
+A change to the second damage alone does not move the line for a reader with no second creature.
+
 ## Roll modes
 
 Every d20 the app rolls for a creature (weapon, spell and creature attacks, spell saves, traps, puzzle hints, scene checks, trap searches) goes through one rule: the server works out the sources of advantage and disadvantage (`rules/combat/advantage.go`), and the mode follows SRD 5.1 "Advantage and Disadvantage": one or more of each cancel to a normal roll, and sources of the same kind never add up.
@@ -583,9 +648,26 @@ The features reach play as `link.Traits.OpenHand`, `StunningStrike` and `KiSaveD
 `CombatService.UseHitRider` spends the ki, rolls the target's save in the transaction, and applies the failure: Prone as a condition, or a lasting effect from `combat_effects.json` (`effect:stunning-strike`, `effect:open-hand-no-reactions`) anchored to the monk's end of turn.
 The no-reactions effect uses the modifier `no_reaction`, which `refreshCombatants` copies to `combatants.effect_no_reaction`; the opportunity, reaction-window and `kit.canReact` gates read it.
 A failed Strength save on the push moves the target through the forced-movement mechanism (see [Movement](movement.md#forced-movement)); the answer records the move in `rider.pushed`.
-The answer is a `hit_rider` event (`CombatLogKind.HIT_RIDER`) and cannot be undone.
+The answer is a `hit_rider` event (`CombatLogKind.HIT_RIDER`). The answer to a monk's or a creature's offer cannot be undone; the answer to a feature's offer can ([Undo](undo.md)). A feature's offer is read and answered only while its attacker and its target are in the fight and not defeated (`featureLive`). A feature's offer of a creature with no player that the master dismisses is his alone: a secret line, and no player is told of a change.
 When the target is an NPC with Legendary Resistance and a use left, the answer waits for the master first, as a cast does (hold kind `hit_rider`; [Creatures](creatures.md#legendary-resistance)).
 Its log line carries the target's d20, save total and the DC only for the master, and for the target's player when a player's character made the save; the monk's player reads only the result, since an NPC's roll never reaches a player (`TestOpenHandRidersOnlyOnFlurryHits`).
+
+### A feature's push or pull
+
+A `hit_rider` of a sheet ([Hit rider](../rules-table-content.md#hit-rider)) opens a `hit_riders` row of the kind `feature` (`offerFeatureRiders`, `play/riders`) when the hit's damage lands, 0 included, beside any monk's or creature's offer of the same hit.
+None for a miss, a cast's or a trap's damage, a target the damage took down, one on the attacker's side, or one the attacker's player does not see.
+An NPC with a sheet that has the feature opens it too, and then the master alone reads and answers it; otherwise the attacker's player and the master do (`riders.May`, which also decides the monk's and a creature's offers).
+The row keeps the turn (`turn_key`) and the offer counts only in it: a view leaves an older one out before reading any sheet.
+The answer (`UseHitRider`) is PUSH or PULL with an optional `distance_ft`, or DECLINE, which moves and spends nothing.
+A rider with a save has the app roll the target's after the answer.
+The move uses the [forced movement](movement.md#forced-movement); a 5 ft move on the diagonal is one square and counts 5 ft.
+A rider of once a turn closes the attacker's other open offers of it when applied.
+A late answer, another player's and an id with no offer are all `HIT_RIDER_OVER`.
+The log line carries the feature's name (for a player, only of a player's character) and never the target's roll or bonus to a player; the undo of the hit takes the offers back. The answer is undone on its own, with a damage of an area that asks no save, unless an area asks the creature a save or slowed it ([Undo](undo.md)).
+
+**A lasting effect.** A rider with a `hit_effect` offers APPLY in place of a move (`combat_feature_effect.go`): `choice` APPLY, `max_ft` 0 and `effect_text_pt`, the server's sentence of what the effect does and until when (`effecttext.Sentence`; "você" only for the attacker's player, everyone else reads the attacker's name).
+A `distance_ft`, PUSH or PULL on it is an invalid argument, and so is APPLY on a push or a pull.
+The save is rolled and held for a Legendary Resistance as a push's, and the effect goes on the target the way a spell's does ([Lasting effects](lasting-effects.md#the-effect-a-features-hit-leaves)).
 
 ### A creature's actions and riders
 

@@ -29,6 +29,7 @@ import {
   wildShapeText,
 } from './combat-log-actions';
 import { movedText, spentText } from './combat-log-move';
+import { isWeaponCantripKey, secondNote } from './second-creature';
 import { attackSpellLines } from './attack-spell-lines';
 import { attackText, damageNotes, modeNote, pairOf } from './combat-log-attack';
 import { contestText } from './combat-log-contest';
@@ -80,14 +81,15 @@ const LINE_BUILDERS: ReadonlyMap<CombatLogKind, (args: LineArgs) => LogLine | nu
     ({ e, base, older, ctx }) => {
       return {
         ...base,
-        icon: e.key.startsWith('spell:') ? 'auto_awesome' : 'swords',
+        icon: e.key.startsWith('spell:') && !isWeaponCantripKey(e.key) ? 'auto_awesome' : 'swords',
         text: attackText(e, followsReadiedFire(e, older), ctx),
         roll: pairOf(e.attackRoll, 'd20 do ataque'),
         notes: [
           ...attackSpellLines(e.key),
           modeNote(e.modeChange),
           rerollNote(e.attackRoll),
-          ...damageNotes(e.damage),
+          ...damageNotes(e.damage, e.key),
+          secondNote(e.secondCreature),
         ].filter(Boolean),
       };
     },

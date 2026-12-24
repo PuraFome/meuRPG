@@ -20,6 +20,8 @@ import {
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import type { MineTab } from '../../../core/combat/mine';
 import { CombatItems } from './combat-items';
+import { FeatureRiderFlow } from './hit-rider/feature-rider-flow';
+import { focusAfterRider, focusLost } from './hit-rider/rider-focus';
 import { actionName } from './combat-take';
 import { creatureRefusal, creatureRefusalFor } from '../../../core/combat/commanded-words';
 import { textActionWarned, standUpWarned } from './commanded-warned';
@@ -33,6 +35,29 @@ import type { RiderPick } from './hit-rider/hit-rider-card';
  */
 @Directive()
 export abstract class CombatViewItemsDirective extends CombatViewPartsDirective {
+  /** The offers of a push, a pull or a lasting effect (#869): their answers, and the ones that left without one. */
+  protected readonly featureRiders = new FeatureRiderFlow({
+    api: this.api,
+    calls: this.calls,
+    campaignId: () => this.campaignId(),
+    encounter: () => this.encounter(),
+    state: () => this.state(),
+    note: (text) => this.actionNote.set(text),
+    onTurnPanel: () => !this.isMaster() && this.myTurn() && !this.ownDown() && !this.creatureTab(),
+  });
+  /** "Entendi" on a rider's notice: its button leaves with it, and the focus goes on. */
+  protected dismissGone(id: string): void {
+    this.featureRiders.dismiss(id);
+    afterNextRender(
+      () => {
+        if (focusLost(document)) {
+          focusAfterRider(document);
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
   /** The potions and scrolls of the character on turn: the "Itens" tab and the "Usar" sheet of the combat (`CombatItems`). */
   protected readonly items = new CombatItems({
     client: () => this.injector.get(ChargesClient),
@@ -255,6 +280,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     focusOrder: () => this.focusOrder(),
     undoMove: () => this.undoMove(),
     answerRider: (pick: RiderPick) => this.answerRider(pick),
+    featureRiders: this.featureRiders,
     endPart: (id: string) => this.endPart(id),
     settled: () => this.settled(),
     nextTurn: (discard?: boolean) => this.nextTurn(discard),

@@ -15,6 +15,7 @@ import { DamageStepKind } from '../../../gen/meurpg/play/v1/combat_rolls_pb';
 import { extraDiceOf, physicalSplitFormula, splitFormula } from './combat-dice';
 import { countedOf, countedSources, partLine, rolledLine } from './combat-log-dice';
 import { modeWord } from './roll-mode';
+import { isWeaponCantripKey, weaponAlone } from './second-creature';
 import { listNames } from './conditions';
 import { circleLabel } from './combat-options';
 import { metamagicName } from '../resources/metamagic';
@@ -27,9 +28,10 @@ import { inThe, pushText, the } from './combat-log-words';
 import { powerAttackNote } from './power-attack-text';
 import { TRADE_PART_KEY } from './power-attack-trade';
 
-/** Whether the attack is made from afar, so the sentence says "atira". */
+/** Whether the attack is made from afar, so the sentence says "atira". A cantrip made with a weapon is a blow up close,
+ * although its key is a spell's. */
 function isShot(key: string): boolean {
-  return /bow|sling|dart|blowgun|net|^spell:/.test(key);
+  return !isWeaponCantripKey(key) && /bow|sling|dart|blowgun|net|^spell:/.test(key);
 }
 
 /** The applied damage in words: ", 25 de dano", or with the extra dice of a critical (Crítico Brutal) the groups of dice,
@@ -379,7 +381,7 @@ export function modeNote(m: CombatLogModeChange | undefined): string {
 
 /** The dice of each part of a damage, "Espada curta 1d6 (4) + 2 = 6", the steps resistance took, and the dice a floor raised
  * ("2d10 (1 → 2, 7) = 9", "Chama Insistente: o 1 contou como 2."). */
-export function damageNotes(d: CombatLogDamage | undefined): string[] {
+export function damageNotes(d: CombatLogDamage | undefined, attackKey = ''): string[] {
   if (!d) {
     return [];
   }
@@ -397,7 +399,9 @@ export function damageNotes(d: CombatLogDamage | undefined): string[] {
   });
   // The +10 of a power attack is told once, in the sentence ("com ataque poderoso (−5 no ataque, +10 no dano)"), so its part with
   // numbers adds no line of its own; the part another player reads (no numbers) names the source and stays.
-  const shown = d.parts.filter((p) => !(p.partKey === TRADE_PART_KEY && p.flat !== 0));
+  const shown = weaponAlone(attackKey, d.parts).filter(
+    (p) => !(p.partKey === TRADE_PART_KEY && p.flat !== 0),
+  );
   return [
     ...shown.map((p) => partLine(p, d.parts)),
     ...rolledLine(d),

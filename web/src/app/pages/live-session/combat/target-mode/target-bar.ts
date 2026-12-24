@@ -155,7 +155,6 @@ function tappedWhy(variant: 'bar' | 'card', note: PickNote | null): string | und
       outline-offset: 2px;
     }
 
-    // Two lines at most: the bar leaves the map card its room above it.
     .head__gavel {
       width: 16px;
       height: 16px;
@@ -164,11 +163,9 @@ function tappedWhy(variant: 'bar' | 'card', note: PickNote | null): string | und
       color: var(--mr-warning-ink);
     }
 
+    // As many lines as the words take: a cantrip made with a weapon says all it adds, four or five on a phone (#868), and
+    // the server's words are read whole.
     .head__hint {
-      display: -webkit-box;
-      overflow: hidden;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
       font-size: var(--mr-font-14);
       line-height: 19px;
       color: var(--mr-ink);

@@ -254,8 +254,6 @@ internal/play/combat_resources.go touchReach flag 1
 internal/play/combat_reveal.go (*Service).hiddenRevealsView flag 1
 internal/play/combat_reveal.go (*Service).settleHidden flag 2
 internal/play/combat_reveal.go readRevealCall role 1
-internal/play/combat_riders.go (*Service).riderOffer flag 2
-internal/play/combat_riders.go (*encounterData).hitRidersView flag 1
 internal/play/combat_rollmode.go (*Service).RequestRollMode role 1
 internal/play/combat_rollmode.go (*Service).answerRollMode mint 2
 internal/play/combat_rollmode.go (*Service).chooseMode flag 2

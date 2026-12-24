@@ -434,6 +434,10 @@ var playSubpackages = map[string][]string{
 	"lingering":    {},                                                   // a concentration that outlives a combat: the cast that holds it, the time left and who may read it
 	"featurestate": {},                                                   // the document of the features' state of a combatant: entries, their marks and limits
 	"contestrule":  {"advantage", "apiwords", "damagesteps", "rollnote"}, // the plain part of the contests: values, API labels, roll notes and log lines
+	"seconddmg":    {"floors"},                                           // the second creature of a weapon cantrip: who may be picked, the dice and their roll
+	"spellarea":    {"zonedef", "apiwords"},                              // how a spell's area is laid on a grid: its placement, origin, shape and size
+	"words":        {},                                                   // the words the rows keep for some API enums, read both ways
+	"riders":       {},                                                   // the rules of what a hit offers: the monk's, the push and the pull of a feature and the line of an answer
 }
 
 // playSeamPackages are the subpackages of play that are not moved logic: the seam to other modules, the live hub, the

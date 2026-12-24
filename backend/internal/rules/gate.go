@@ -26,7 +26,7 @@ import (
 // bindGate resolves the names once the entry's states are known.
 
 // gatedEffectTypes are the effect types that read `while`.
-var gatedEffectTypes = []string{"resistance", "roll_mode", "extra_damage", "weapon_rule", "pseudo_weapon"}
+var gatedEffectTypes = []string{"resistance", "roll_mode", "extra_damage", "weapon_rule", "pseudo_weapon", "hit_rider"}
 
 // checkGate checks the `while` of an effect against the states of its entry. A
 // resistance may also name "rage", the barbarian's state; no other type may,

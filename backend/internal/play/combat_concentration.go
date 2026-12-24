@@ -63,6 +63,9 @@ func (s *Service) afterDamage(ctx context.Context, c *combatTx, target playdb.Co
 	if err := s.endEffectsOnDamage(ctx, c, &target, d.hit.Amount, dealer); err != nil {
 		return err
 	}
+	if err := s.offerFeatureRiders(ctx, c, target, d); err != nil { // a push or a pull of the attacker's features (combat_feature_riders.go)
+		return err
+	}
 	if err := s.offerCreatureRider(ctx, c, target, d); err != nil { // the rider or the reminder of a creature's or a beast form's attack that hit (combat_creature_rider.go)
 		return err
 	}

@@ -5,6 +5,7 @@ import type { AttackRoll, PendingDamage } from '../../../../../gen/meurpg/play/v
 import { article } from '../../../../core/combat/combat-log';
 import { coverBonusText, degreeWord, sourceWord } from '../../../../core/combat/cover';
 import { luckyText } from '../../../../core/combat/lucky';
+import { weaponAlone } from '../../../../core/combat/second-creature';
 import { DamageBreakdown } from '../damage-parts/damage-breakdown';
 import { D20Faces } from '../roll-mode/d20-faces';
 import { upFirst } from '../../../../core/format/text';
@@ -111,9 +112,17 @@ import {
                 <span class="part__num">{{ d.amount }}</span>
                 <span class="part__formula">{{ damageLine() }}{{ d.roll?.physical ? ' · dado físico' : '' }}</span>
               </span>
+              @if (also(); as a) {
+                <span class="part__line">
+                  <b>Também em {{ a.label }}:</b> {{ a.words }}
+                  @if (a.formula) {
+                    <span class="part__also">· {{ a.formula }}</span>
+                  }
+                </span>
+              }
               @if (breakdown()) {
                 <app-damage-breakdown
-                  [rolls]="d.partRolls"
+                  [rolls]="rolls()"
                   [steps]="d.steps"
                   [amount]="d.amount"
                   [amountAfterSteps]="d.amountAfterSteps"
@@ -159,6 +168,8 @@ export class AttackResult {
   protected readonly hitWithNone = computed(
     () => !!this.outcome()?.hit && !this.damage() && !this.waiting() && !this.duplicate()?.struck,
   );
+  /** The second creature of a weapon cantrip and what it took; `formula` is empty for a player's character. */
+  readonly also = input<{ label: string; words: string; formula: string } | null>(null);
   /** The d20 of the target's duplicates, as far as the reader may read it; `null` for an ordinary attack. */
   protected readonly duplicate = computed(() => {
     const d = this.roll()?.duplicateRoll;
@@ -180,6 +191,11 @@ export class AttackResult {
   /** The roll is held for a question (Lucky, the Bardic Inspiration die): the d20 is shown, the result is not (and there
    * is no armor class). */
   readonly asking = input(false);
+  /** The rows of the breakdown: a weapon cantrip's weapon row names the weapon alone. */
+  protected readonly rolls = computed(() => {
+    const d = this.damage();
+    return weaponAlone(d?.attackKey ?? '', d?.partRolls ?? []);
+  });
   /** "Sortudo: 1 → 14": the d20 the halfling's Lucky rolled again; the faces and the total are already the new ones. */
   protected readonly luckyLine = computed(() => luckyText(this.roll()?.d20));
   /** "+ 6 no d8 da Inspiração de Bardo": the die the player added after the d20; the total already has it. */

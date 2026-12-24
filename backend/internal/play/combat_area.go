@@ -9,11 +9,11 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
-	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/spellarea"
 	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
@@ -357,11 +357,6 @@ func markOnly(cp coverPair, target playdb.Combatant) coverPair {
 // the master's.
 func sideOf(c playdb.Combatant) bool { return c.Kind != kindNPC }
 
-// coverCounts says the spell's saving throw is one cover helps with: a Dexterity
-// save (SRD 5.1, "Cover": +2 or +5 to AC and Dexterity saving throws), and not one of
-// the spells that ignore it (Chama Sagrada).
-func coverCounts(sp link.Spell) bool { return sp.SaveAbility == "dex" && !sp.IgnoresCover }
-
 // previewTarget is a creature of the plan as the preview tells it.
 func previewTarget(t areaTarget, caster playdb.Combatant, counts bool, v combatViewer) *playv1.AreaTarget {
 	out := &playv1.AreaTarget{
@@ -378,19 +373,6 @@ func previewTarget(t areaTarget, caster playdb.Combatant, counts bool, v combatV
 		}
 	}
 	return out
-}
-
-// squaresProto lists squares for the API.
-func squaresProto(sq []grid.Square) []*playv1.SpellOrigin {
-	out := make([]*playv1.SpellOrigin, len(sq))
-	for i, s := range sq {
-		out[i] = originProto(s)
-	}
-	return out
-}
-
-func originProto(s grid.Square) *playv1.SpellOrigin {
-	return &playv1.SpellOrigin{Col: clamp32(s.Col, 0, math.MaxInt32), Row: clamp32(s.Row, 0, math.MaxInt32)}
 }
 
 // PreviewSpellArea implements playv1connect.CombatServiceHandler.
@@ -545,13 +527,13 @@ func (p *areaPlan) offTheHeld(in areaInput, eyes combatViewer) {
 // previewResponse is what the viewer is told of the plan: where it landed and who is inside, leaving
 // out a creature they cannot see.
 func previewResponse(plan areaPlan, sp link.Spell, caster playdb.Combatant, v combatViewer) *playv1.PreviewSpellAreaResponse {
-	counts := coverCounts(sp)
+	counts := spellarea.CoverCounts(sp)
 	out := &playv1.PreviewSpellAreaResponse{
-		Origin: originProto(plan.origin), Squares: squaresProto(plan.squares), CoverCounts: counts,
-		RangeFt: zonedef.PlacedRangeFt(sp), Moved: plan.origin != plan.asked, NearSquares: squaresProto(plan.near),
+		Origin: spellarea.OriginProto(plan.origin), Squares: spellarea.SquaresProto(plan.squares), CoverCounts: counts,
+		RangeFt: zonedef.PlacedRangeFt(sp), Moved: plan.origin != plan.asked, NearSquares: spellarea.SquaresProto(plan.near),
 	}
 	if w := plan.wall; w != nil {
-		out.BurningSquares, out.LengthFt = squaresProto(w.Burning(plan.origin, plan.squares)), clamp32(w.LengthFt, 0, math.MaxInt32)
+		out.BurningSquares, out.LengthFt = spellarea.SquaresProto(w.Burning(plan.origin, plan.squares)), clamp32(w.LengthFt, 0, math.MaxInt32)
 	}
 	for _, t := range plan.targets {
 		if v.sees(t.who) { // a hidden creature, or one in the dark, is not named or counted
@@ -614,7 +596,7 @@ func (s *Service) areaProto(ctx context.Context, res combatResult, ev actionEven
 	if err != nil {
 		return nil, nil //nolint:nilerr // the map changed since: the cast keeps its answer, only without a drawing
 	}
-	return &playv1.SpellArea{Origin: originProto(plan.origin), Squares: squaresProto(plan.squares)}, nil
+	return &playv1.SpellArea{Origin: spellarea.OriginProto(plan.origin), Squares: spellarea.SquaresProto(plan.squares)}, nil
 }
 
 // areaSpellOf is the spell whose area a cast event placed: the caster's spell, or the spell made from the
@@ -655,41 +637,4 @@ func (s *Service) fogKnown(ctx context.Context, campaignID string, enc playdb.En
 		return nil, s.dbError(ctx, "read the terrain the player knows", err)
 	}
 	return known, nil
-}
-
-// placementFor is the placement a combat's mode gives a spell: without a grid the
-// caster lists who the spell touches, whatever its shape.
-func placementFor(sp link.Spell, theatre bool) playv1.AreaPlacement {
-	if theatre {
-		return playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED
-	}
-	return zonedef.PlacementOf(sp)
-}
-
-func areaShapeProto(sp link.Spell, theatre bool) rulesv1.SpellAreaShape {
-	if placementFor(sp, theatre) == playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED {
-		return rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_UNSPECIFIED
-	}
-	return apiwords.Shape(zonedef.AreaOf(sp).Shape)
-}
-
-func areaSizeFor(sp link.Spell, theatre bool) int32 {
-	if placementFor(sp, theatre) == playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED {
-		return 0
-	}
-	return clamp32(zonedef.AreaOf(sp).SizeFt, 0, math.MaxInt32)
-}
-
-func areaWidthFor(sp link.Spell, theatre bool) int32 {
-	if placementFor(sp, theatre) == playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED || zonedef.AreaOf(sp).Shape != grid.ShapeLine {
-		return 0
-	}
-	return clamp32(sp.AreaWidthFt, 0, math.MaxInt32)
-}
-
-func placedRangeFor(sp link.Spell, theatre bool) int32 {
-	if theatre {
-		return 0
-	}
-	return zonedef.PlacedRangeFt(sp)
 }

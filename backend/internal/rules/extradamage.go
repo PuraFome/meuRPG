@@ -70,6 +70,8 @@ type ExtraDamage struct {
 	// Weapon is one of the ExtraDamage*Weapon constants and Frequency one of ExtraDamageOncePerTurn
 	// and ExtraDamageEachHit, both always set.
 	Weapon, Frequency string
+	// Line is the key of the one attack line the damage goes with, empty for every line, and LineNamePT its name.
+	Line, LineNamePT string
 	// Applies is one of the ExtraDamage* target constants.
 	Applies string
 	// Resource is the resource each use spends, one use each; empty when it only has the
@@ -101,7 +103,7 @@ func (x effectCompiler) extraDamage() error {
 	if e.dice, err = x.compile(e.Dice, formula.Int); err != nil {
 		return err
 	}
-	return nil
+	return x.line()
 }
 
 // extraDamageShape names the field of an extra_damage's closed values that is wrong and why
@@ -144,6 +146,7 @@ func (x *deriver) extraDamages() {
 			Key: a.owner, NamePT: x.c.namePT(a.owner), Amount: flat, Dice: dice, NoCritDoubling: e.NoCritDoubling, DamageType: e.DamageType,
 			Weapon: cmp.Or(e.Weapon, ExtraDamageAnyWeapon), Frequency: cmp.Or(e.Frequency, ExtraDamageOncePerTurn),
 			Applies: e.Applies, Resource: e.Resource, TextPT: e.TextPT,
+			Line: e.Line, LineNamePT: cmp.Or(e.lineName, x.c.namePT(e.Line)),
 		})
 	}
 }
@@ -186,7 +189,7 @@ func (b *overlayBuilder) checkExtraDamage(site effectSite, e *Effect) error {
 	if e.Resource != "" && !b.resourceDefined(site.owner, e.Resource) {
 		return site.fail(".resource", ReasonReference, "the extra damage spends %q, which no resource effect of this entry or its class defines", e.Resource)
 	}
-	return nil
+	return b.checkLine(site, e)
 }
 
 func extraDamageValues() []MenuValue {

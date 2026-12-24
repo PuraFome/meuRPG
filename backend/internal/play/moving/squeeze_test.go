@@ -34,7 +34,7 @@ func TestSpaceSqueezePush(t *testing.T) {
 		if tc.door != nil {
 			terrain.Doors.Set(tc.door.Col, tc.door.Row, grid.DoorClosed)
 		}
-		got := PlanPush(terrain, grid.OccupantMap{}, squeezing(grid.SizeLarge), grid.Space{At: at(1, 2)}, at(4, 2), 10)
+		got := PlanPush(terrain, grid.OccupantMap{}, squeezing(grid.SizeLarge), grid.Space{At: at(1, 2)}, at(4, 2), 10, false)
 		if got != tc.want {
 			t.Errorf("%s: PlanPush = %+v, want %+v", tc.name, got, tc.want)
 		}

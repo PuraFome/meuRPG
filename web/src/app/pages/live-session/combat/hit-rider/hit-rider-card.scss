@@ -6,6 +6,23 @@
   align-items: flex-start;
 }
 
+// With no note the region stays for the screen reader, out of the column's gaps.
+.rider__live:empty {
+  position: absolute;
+}
+
+.rider__note {
+  display: flex;
+  align-items: center;
+  gap: var(--mr-space-2);
+  margin: 0;
+  font-weight: 700;
+
+  mat-icon {
+    flex: none;
+  }
+}
+
 .rider--reminder {
   border-style: dashed;
   border-color: var(--mr-control-line);

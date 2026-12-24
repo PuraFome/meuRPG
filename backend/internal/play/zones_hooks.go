@@ -160,6 +160,7 @@ func (s *Service) followCaster(ctx context.Context, c *combatTx, zs []*zone, own
 			err = z.place(ctx, c, from.At, zoneSquares(z, terrain, from))
 		case why == followMoved && z.origin() == from.At:
 		default:
+			c.areaTouched = true
 			err = s.relocate(ctx, c, z, terrain, from, mark, round)
 		}
 		if err != nil {
@@ -385,7 +386,7 @@ func (s *Service) drift(ctx context.Context, c *combatTx, z *zone, cs []playdb.C
 	if !ok || !placed(owner) {
 		return nil
 	}
-	to := moving.PlanPush(terrain, grid.OccupantMap{}, grid.Mover{Flier: true}, grid.Space{At: squareOfCombatant(owner)}, z.origin(), zonedef.DriftFt).To
+	to := moving.PlanPush(terrain, grid.OccupantMap{}, grid.Mover{Flier: true}, grid.Space{At: squareOfCombatant(owner)}, z.origin(), zonedef.DriftFt, false).To
 	if to == z.origin() {
 		return nil
 	}

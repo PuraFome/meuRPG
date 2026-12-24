@@ -1861,7 +1861,10 @@ service CombatService {
   //   - `invalid_argument`: the reason is not 1 to 120 characters on one line.
   //   - `failed_precondition` (EncounterBlocked): DAMAGE_NOT_ROLLED, DAMAGE_PART_NOT_REMOVABLE
   //     (the weapon, an automatic line, a smite, a part of a spell's
-  //     damage), DAMAGE_RESOLVED, NOTHING_TO_UNDO and UNDO_TARGET_CHANGED (a group part).
+  //     damage, and any part of a damage whose roll also hurt a second creature:
+  //     PendingDamage.second_dice; the master undoes the roll and it is rolled again
+  //     without the extra), DAMAGE_RESOLVED, NOTHING_TO_UNDO and UNDO_TARGET_CHANGED (a
+  //     group part).
   rpc RemoveDamagePart(RemoveDamagePartRequest) returns (RemoveDamagePartResponse);
 
   // AnswerRageEnd answers the question EndTurn asks a raging barbarian whose turn
@@ -1884,17 +1887,21 @@ service CombatService {
   //     NOT_RAGING.
   rpc EndRage(EndRageRequest) returns (EndRageResponse);
 
-  // UseHitRider answers a monk's offer after a hit (Encounter.hit_riders): the Open Hand
+  // UseHitRider answers an offer after a hit (Encounter.hit_riders). A CREATURE offer (a creature's
+  // rider) is the master's; a FEATURE offer (a push or a pull) is the attacker's player's and the
+  // master's: PUSH or PULL with an optional `distance_ft`, or DECLINE. A monk's offer: the Open Hand
   // technique on a Flurry of Blows hit (knock prone, push, or no reactions) or Stunning
   // Strike (1 ki point) on a melee hit. The server rolls the target's saving throw against
   // the ki save DC (for an NPC and a player's character alike, as a spell's save), applies
   // what a failure does and writes the line. The monk's player or the master.
   //
   // Errors:
-  //   - `not_found`, `permission_denied`: as TakeAction.
-  //   - `failed_precondition`: the offer was already answered, or its round is over; or,
-  //     for Stunning Strike, there is no ki point left.
-  //   - `invalid_argument`: the choice is not one the offer has.
+  //   - `failed_precondition` with HIT_RIDER_OVER, for every kind: there is no offer of that id, or it is not the
+  //     caller's to answer (the same refusal for both); for a FEATURE offer, also when it no longer counts.
+  //   - `failed_precondition`: a monk's or a creature's offer was already answered, or its round is
+  //     over; or, for Stunning Strike, there is no ki point left.
+  //   - `not_found`: the attacker or the target of the offer is no longer in the combat (the master).
+  //   - `invalid_argument`: the choice or the distance is not one the offer has.
   rpc UseHitRider(UseHitRiderRequest) returns (UseHitRiderResponse);
 
   // UseCreatureAction has the master use one action of an NPC's stat block that is no attack roll,
@@ -2384,7 +2391,8 @@ enum EncounterBlockedReason {
   // free). The attack's sheet reads the reason from PendingDamage.parts.
   ENCOUNTER_BLOCKED_REASON_EXTRA_NOT_AVAILABLE = 81;
   // RemoveDamagePart: the part is the weapon's or an automatic line, which cannot be
-  // taken out, it was taken out already, or a damage-type sum typed for the roll covers it.
+  // taken out, it was taken out already, a damage-type sum typed for the roll covers it, or
+  // the damage's roll also hurt a second creature.
   ENCOUNTER_BLOCKED_REASON_DAMAGE_PART_NOT_REMOVABLE = 82;
   // TakeAction (Reckless Attack): it is declared with the first attack of the turn,
   // and an attack was made.
@@ -2571,6 +2579,11 @@ enum EncounterBlockedReason {
   // CastSpell and CastSpellOutsideCombat: the weapon cannot take the spell (Arma Mágica takes a
   // weapon that is not magical already). The refusal says nothing about why. Nothing is spent.
   ENCOUNTER_BLOCKED_REASON_WEAPON_NOT_ELIGIBLE = 156;
+
+  // UseHitRider: there is no offer of that id (of any kind), or a FEATURE offer no longer counts or is not one the caller
+  // has (the same refusal for all, so it tells nothing). A feature's offer goes with the end of its turn, with the undo of
+  // its hit, or when another of a once-a-turn rider is applied. Nothing is spent.
+  ENCOUNTER_BLOCKED_REASON_HIT_RIDER_OVER = 157;
 
   // AddCombatants: a player's character of the request is already in this combat. Nothing of the request is added.
   ENCOUNTER_BLOCKED_REASON_CHARACTER_ALREADY_IN_FIGHT = 158;
@@ -2771,8 +2784,9 @@ message Encounter {
   // character, with the round and no more; for the others the list does not exist
   // (RN-10, RN-03).
   repeated CombatDeath deaths = 26;
-  // The offers of the monk's riders after a hit (UseHitRider): the master gets all of
-  // them, a player the ones of their own character. Open until answered or the round ends.
+  // The open offers after a hit (UseHitRider): the master gets all of them, a player the ones
+  // of their own character (never a creature's rider). A monk's and a creature's are open until
+  // answered or the round ends; a feature's until answered or its turn ends.
   repeated HitRiderOffer hit_riders = 30;
   // The areas that spells keep on the map (SpellZone), as the caller may see them: the
   // master all of them (the ones of a hidden caster marked MASTER_ONLY), a player only
@@ -2956,6 +2970,9 @@ enum HitRiderKind {
   // A rider of a creature's attack: its save with a condition or extra damage, or the condition
   // of a grapple (the attack's plan in the stat block). Offered to the master alone.
   HIT_RIDER_KIND_CREATURE = 3;
+  // A feature of the table's content (or Repelling Blast) that pushes or pulls the target of a hit. It opens when the
+  // hit's damage lands. The attacker's player and the master read and answer it.
+  HIT_RIDER_KIND_FEATURE = 4;
   // A reminder of what an attack's text says after the hit and the app does not do (#1637). Nothing is rolled and
   // nothing changes on a sheet. The master alone gets it, and UseHitRider takes DECLINE alone, which closes it with no
   // line in the log and nothing to undo; the undo of the hit takes it away, open or closed.
@@ -2978,6 +2995,8 @@ enum HitRiderChoice {
   // A creature's rider: apply it (the target's save, then the condition or the extra damage; or the
   // grapple's condition). DECLINE skips it.
   HIT_RIDER_CHOICE_APPLY = 6;
+  // A feature's offer that pulls the target toward the attacker (PUSH pushes it away).
+  HIT_RIDER_CHOICE_PULL = 7;
 }
 
 // HitRiderOffer is one open offer (Encounter.hit_riders).
@@ -2998,6 +3017,19 @@ message HitRiderOffer {
   string condition_key = 9;
   string condition_name_pt = 10;
   int32 escape_dc = 11;
+  // A feature's offer (kind FEATURE; `action_key` is then the rider's key and `action_name_pt` the feature's name):
+  // the hit that opened it (its pending damage), which hit of the same rider on the same target in the turn it is (1,
+  // 2...), what it does (PUSH or PULL, or APPLY for an offer that leaves a lasting effect), the longest distance in
+  // feet (the answer of a push or a pull picks 5 to this, in steps of 5; 0 for APPLY) and the ability key of the
+  // target's saving throw, "" for none (`save_dc` is then its DC).
+  string hit_id = 12;
+  int32 hit_number = 13;
+  HitRiderChoice choice = 14;
+  int32 max_ft = 15;
+  string save_ability = 16;
+  // APPLY alone: the server's sentence of what the effect does and until when, with the target's name as the reader
+  // sees it; the attacker is "você" only to the reader who is its player, and is named to everyone else.
+  string effect_text_pt = 17;
   // The attack's text as the stat block writes it: on a REMINDER, and on a CREATURE offer whose text says more than
   // the offer applies. Empty otherwise.
   string text = 18;
@@ -3014,6 +3046,9 @@ message UseHitRiderRequest {
   string rider_id = 3;
   HitRiderChoice choice = 4;
   string idempotency_key = 5;
+  // PUSH or PULL of a feature's offer: how far, in feet, in steps of 5 up to the offer's `max_ft`; unset is the whole
+  // length. 0 is not a push.
+  optional int32 distance_ft = 6;
   // The rules the master goes past on a creature's rider (ATTACK_GRAPPLE_SIZE, ATTACK_ALREADY_HOLDS), after a
   // MasterRuleWarning. A player never sends it.
   repeated MasterRule confirmed_rules = 7;
@@ -3153,16 +3188,16 @@ message CombatLogHitRider {
   HitRiderLogResult result = 2;
   // The target's roll and the DC: the master's line, and the target's player's when the target
   // is a player's character. The monk's player reads only the result: an NPC's roll never
-  // reaches a player (RN-20).
+  // reaches a player (RN-20). On a feature's line the roll and the bonus reach no player.
   int32 d20 = 3;
   int32 save_total = 4;
   int32 dc = 5;
   bool numbers = 6;
-  // A failed Strength save pushed the target this many feet away from the monk. 0 when
-  // it was not pushed, or could not move (then `push_stopped` says a wall or a creature
+  // The push (the monk's after a failed Strength save, or a feature's) moved the target this many
+  // feet away from the attacker, or toward it when `pulled`. 0 when it was not moved, or could not move (then `push_stopped` says a wall or a creature
   // was in the way).
   int32 pushed_ft = 7;
-  // The save was failed but the combat has no map (theatre of the mind), so the push is
+  // The move was to happen (no save, or a failed one) but the combat has no map (theatre of the mind), so it is
   // the table's to imagine.
   bool push_no_map = 8;
   // A creature's rider (UseHitRider on a CREATURE offer): the attack's action key (the master's;
@@ -3208,8 +3243,19 @@ message CombatLogHitRider {
   // else, the attacker's player included, who reads the line of an effect that is not theirs to read (RN-10).
   string save_ability = 24;
   string save_ability_name_pt = 25;
+  // A feature's offer that pulled the target toward the attacker: `pushed_ft`, `push_no_map` and `push_stopped` then
+  // say the pull.
+  bool pulled = 26;
+  // The name of the feature of a feature's offer. Empty for a player when the attacker is not a player's.
+  string source_name_pt = 27;
+  // Why a feature's effect gave its target nothing by an immunity, after a saving throw too. Only the master reads it
+  // (RN-20). The line is the same for every player. A player who does not own the target also reads its conditions, their names
+  // and chip as if the effect held it, in the answer too; the target's own player reads that nothing holds. A roll and
+  // its preview are true: they count nothing that is not in force.
+  string no_effect_pt = 28;
   // A creature's rider: a ward or an immunity kept the condition off the target ("Não teve efeito."), read by who reads the
-  // condition when it is given; `condition_key` and its duration are then unset. The reason is the master's alone.
+  // condition when it is given; `condition_key` and its duration are then unset. A feature's effect says so for a ward
+  // alone (an immunity is `no_effect_pt`), and leaves nothing on the target. The reason is the master's alone.
   bool no_effect = 29;
   string no_effect_reason_master = 30;
 }
@@ -3799,7 +3845,9 @@ message ReadiedAction {
   // The trigger, in the player's own words (1 to 200 characters).
   string trigger_text = 2;
   ReadiedKind kind = 3;
-  // The attack's, the standard action's or the spell's key; empty for a move.
+  // The attack's, the standard action's or the spell's key; empty for a move. For a held cantrip made with a weapon it is the
+  // attack line's key ("<spell>@<weapon>"), and Combatant.concentration_spell names the spell while the action is
+  // held.
   string action_key = 4;
   // The name of the action in Portuguese, when the content has one.
   string action_name_pt = 5;
@@ -4824,7 +4872,8 @@ message PendingDamage {
   bool target_defeated = 14;
   // The spell's cast, when the damage comes from one (a UUID): the pending
   // damages of one cast share it, and an area spell's damage is one roll for
-  // all of them (RollDamage).
+  // all of them (RollDamage). On the damage of a weapon cantrip's second creature, which is no
+  // cast's, it is the id of the hit's pending damage.
   string cast_id = 15;
   // A heal, not a damage: RollDamage heals the target at once. The dice already
   // hold the caster's spellcasting modifier in `bonus`.
@@ -4902,10 +4951,13 @@ message PendingDamage {
   // The damage an effect dealt to who started the turn under it (the web that burns): the
   // effect's Portuguese name ("Teia em chamas"). It has no attacker.
   string effect_source_name_pt = 100;
-  // The Portuguese name of the stat block action `attack_key` names ("Mordida"), or its
-  // English name when it has none. Filled in only when the viewer's `attack_key` holds a
-  // "#" (a stat block action), so it is empty where the key is kept back from the viewer. The
-  // rule is this field's alone: the combat log gives a player the action's name (RN-20).
+  // The Portuguese name of what `attack_key` names: a stat block action ("Mordida"; its
+  // English name when it has none), a table spell ("spell:...@mesa": the damage a cantrip's
+  // mark opens), or the spell of a cantrip made with a weapon ("Lâmina de Brasa", without
+  // the weapon). Filled in only when the viewer's `attack_key` holds a "#" (a stat block
+  // action), is a table spell's or holds "@mesa@" (such a cantrip), so it is empty where the
+  // key is kept back from the viewer. The rule is this field's alone: the combat log gives a
+  // player the action's name (RN-20).
   string action_name_pt = 101;
   // Where this damage kills the target outright (SRD 5.1: the damage left after
   // reaching 0 hit points, or all of it at 0, equals or passes the hit point
@@ -4918,10 +4970,46 @@ message PendingDamage {
   // character at 0 with three death save failures and no successes, to be
   // confirmed by ConfirmDeath.
   InstantDeath instant_death = 32;
+  // A hit of a cantrip made with a weapon that also hurts another creature: who may be
+  // picked (RollDamageRequest.second_target_id), enemies first, then allies, each in the
+  // order of the fight; the dice each takes; and the distance from the target, in feet
+  // (with no map, `Encounter.mode` THEATRE, the table judges it). Empty when nobody may
+  // be picked. It goes with the pending damage waiting for its roll.
+  repeated SecondCreature second_creatures = 102;
+  // Waiting for the roll, with `second_creatures`: the dice a second creature would take.
+  // On a rolled damage (status ROLLED or APPLIED): set only when that roll also hurt a
+  // second creature, with the dice it took, and absent when nobody was picked. Such a
+  // damage gives up no part (RemoveDamagePart). It does not say who the creature was.
+  SecondDice second_dice = 103;
+  int32 second_within_ft = 104;
 
   // The figure of a stat block's attack that these dice are, when it is not the one listed first (RollAttack's
   // `figure`, or the app's pick for a swarm or a throw). The master's alone: UNSPECIFIED for anybody else.
   meurpg.rules.v1.DamageFigureKind figure = 105;
+  // The damage a weapon cantrip's mark opens when its creature moves (#868): the spell's Portuguese name. Empty for
+  // every other damage. Only for who reads the damage's spell: the attacker's player and the master, and the master
+  // alone when the damage has no attacker.
+  string move_mark_name_pt = 106;
+}
+
+// SecondCreature is a creature that may take the second damage of a cantrip.
+message SecondCreature {
+  // The combatant's ID and its name.
+  string combatant_id = 1;
+  string label = 2;
+  // On the attacker's side.
+  bool ally = 3;
+  // A player's character or creature.
+  bool player = 4;
+}
+
+// SecondDice is what the second creature takes. A critical hit does not double them.
+message SecondDice {
+  int32 dice_count = 1;
+  int32 dice_sides = 2;
+  int32 bonus = 3;
+  string damage_type_key = 4;
+  string damage_type_pt = 5;
 }
 
 // InstantDeath is the threshold from which a pending damage kills its target
@@ -5760,6 +5848,10 @@ message RollDamageRequest {
   // dice), instead of `typed_sum`, which stays for a damage of one group. The sum of
   // each is between its dice and its dice times their faces.
   repeated TypedPart typed_parts = 9;
+  // Who else takes the damage of a hit whose pending damage lists second creatures
+  // (PendingDamage.second_creatures): one of their ids, empty for nobody. An id not on
+  // the list is refused as a combatant that does not exist, and nothing is rolled.
+  string second_target_id = 10;
 }
 
 // RollDamageResponse returns the damage after the roll.
@@ -5769,7 +5861,8 @@ message RollDamageResponse {
   // player's character.
   PendingDamage pending_damage = 2;
   // The other pending damages of the same cast that this roll settled too
-  // (an area spell's damage is one roll for all), as the caller may see them.
+  // (an area spell's damage is one roll for all), as the caller may see them. A hit of a weapon
+  // cantrip with a second creature brings that creature's pending damage here.
   repeated PendingDamage cast_pending_damages = 3;
 }
 
@@ -7549,6 +7642,8 @@ message CombatLogEntry {
   // Every other reader gets the line without it.
   // Of those readers, a player gets TOTAL_COVER only when they know the cover (see `cover`).
   repeated MasterRule rules_passed = 134;
+  // ATTACK: the second creature of a cantrip made with a weapon, when the reader sees it.
+  CombatLogSecondCreature second_creature = 136;
 
   // ATTACK: the d20 of the target's illusory duplicates and what came of it, as in
   // AttackRoll.duplicate_roll. The face and the number needed are for the master and the
@@ -7673,6 +7768,7 @@ message CombatLogEffect {
   int32 exhaustion_before = 13;
   // ENDED: why ("duration", "ended_by_master", "concentration", "saved", "caster_left", "damage").
   // EXHAUSTION: "frenzy" when the level came from the end of a Berserker's frenzied rage.
+  // DAMAGE: what caught the creature; "moved" for the damage a mark fires when its bearer moves.
   string reason = 14;
   // SAVED, the master's line alone: the save failed and the master turned it into a success (`d20`,
   // `total` and `dc` are the failed roll), and the uses left after it. False and 0 for everyone else.
@@ -7817,7 +7913,9 @@ message CombatLogReadied {
   // The trigger, in the player's own words.
   string trigger_text = 2;
   ReadiedKind kind = 3;
-  // The attack's, the standard action's or the spell's key; empty for a move.
+  // The attack's, the standard action's or the spell's key; empty for a move. For a held cantrip made with a weapon it is the
+  // attack line's key ("<spell>@<weapon>"), and Combatant.concentration_spell names the spell while the action is
+  // held.
   string action_key = 4;
   // Its name in Portuguese, when the content has one.
   string action_name_pt = 5;
@@ -8042,6 +8140,15 @@ message CombatLogDamage {
   // before the rest became a death save failure (SRD 5.1). 0 for a character above 0 hit points. Only the master and the
   // target's own player.
   int32 temp_hp_absorbed = 22;
+}
+
+// CombatLogSecondCreature is the second creature of an attack's line: its damage reads as
+// a damage line on that creature does. The master and the creature's own player read what
+// landed; the other players read it as rolled, never what it resists.
+message CombatLogSecondCreature {
+  string target_id = 1;
+  string target_label = 2;
+  CombatLogDamage damage = 3;
 }
 
 // GetCombatHighlightsRequest names the combat.

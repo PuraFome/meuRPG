@@ -33,9 +33,15 @@ var undoHelpers = []struct {
 	drop func(*actionEvent) bool
 }{
 	{"reveal_lines", func(ev *actionEvent) bool { return dropList(&ev.RevealLines) }},
-	{"follow_up_lines", func(ev *actionEvent) bool { return dropList(&ev.FollowUpLines) }},
-	{"ended_lines", func(ev *actionEvent) bool { return dropList(&ev.EndedLines) }},
-	{"follow_ups", func(ev *actionEvent) bool { return dropList(&ev.FollowUps) }},
+	{"follow_up_lines", func(ev *actionEvent) bool {
+		return dropList(&ev.FollowUpLines)
+	}},
+	{"ended_lines", func(ev *actionEvent) bool {
+		return dropList(&ev.EndedLines)
+	}},
+	{"follow_ups", func(ev *actionEvent) bool {
+		return dropList(&ev.FollowUps)
+	}},
 	{"marks_before", func(ev *actionEvent) bool { return dropList(&ev.MarksBefore) }},
 	{"ended_concentrations", func(ev *actionEvent) bool { return dropList(&ev.EndedConcentrations) }},
 	{"ended_zones", func(ev *actionEvent) bool { return dropList(&ev.EndedZones) }},

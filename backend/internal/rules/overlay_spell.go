@@ -71,6 +71,7 @@ func (b *overlayBuilder) addSpell(ts *TableSpell, path string) error {
 	zone := checkSpellZone(&c, key, path, ts, target)
 	b.addSummon(&c, key, path, ts, "")
 	effect := b.checkSpellEffect(&c, key, path, ts, target)
+	weapon := b.checkSpellWeapon(&c, key, path, ts, target)
 	if err := c.err(); err != nil {
 		return err
 	}
@@ -83,6 +84,9 @@ func (b *overlayBuilder) addSpell(ts *TableSpell, path string) error {
 	}
 	if effect != nil {
 		b.n.tableSpellEffects[key] = effect
+	}
+	if weapon != nil {
+		b.n.spellWeapons[key] = weapon
 	}
 	return nil
 }
@@ -269,8 +273,8 @@ func (b *overlayBuilder) spellDamage(c *entryErrors, key, path string, i, level 
 			return out, false
 		}
 		out.AtCharacterLevel = map[string]string{}
-		for i, lvl := range []int{1, 5, 11, 17} {
-			out.AtCharacterLevel[strconv.Itoa(lvl)] = diceText(base.Count+per*i, base.Sides)
+		for _, lvl := range cantripTiers {
+			out.AtCharacterLevel[strconv.Itoa(lvl)] = diceText(tierCount(base.Count, per, lvl), base.Sides)
 		}
 		if per == 0 {
 			out.AtCharacterLevel = map[string]string{"1": diceText(base.Count, base.Sides)}

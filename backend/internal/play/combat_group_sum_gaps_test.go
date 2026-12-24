@@ -339,6 +339,32 @@ func TestTakingAPartOutOfARolledDamageIsRefusedWhenAHitRiderWasUsed(t *testing.T
 	}
 }
 
+// A feature's offer that another of the same rider closed (used, with no choice) goes with the roll; an answered one
+// blocks the take-out like any other.
+func TestTakingAPartOutOfARolledDamageReadsAFeatureRowByItsChoice(t *testing.T) {
+	t.Parallel()
+	for _, answered := range []bool{true, false} {
+		h := newSumSmiteHit(t, "Brisa", true)
+		var choice *string
+		if answered {
+			push := "push"
+			choice = &push
+		}
+		if _, err := h.a.h.pool.Exec(t.Context(), `
+			INSERT INTO hit_riders (encounter_id, attacker_id, target_id, kind, round, created_at, used, choice, pending_id)
+			VALUES ($1, $2, $3, 'feature', 1, now(), true, $4, $5)`,
+			h.e.GetId(), h.a.id(t, "Toren"), h.a.id(t, "Brisa"), choice, h.id); err != nil {
+			t.Fatalf("insert the rider: %v", err)
+		}
+		_, err := h.takeOut(t, "sneak-attack", "x")
+		if answered {
+			wantBlockedBy(t, "RemoveDamagePart(an answered offer)", err, blockedNothingToUndo)
+		} else if err != nil {
+			t.Errorf("RemoveDamagePart(a closed offer) error = %v, want the take-out", err)
+		}
+	}
+}
+
 // The master gave a player's character the damage already: the correction is of the hit points, the take-out is DAMAGE_RESOLVED.
 func TestTakingAPartOutOfADamageAppliedToACharacterIsResolved(t *testing.T) {
 	t.Parallel()

@@ -682,7 +682,7 @@ func (f *takeActionFlow) cutFall(ctx context.Context, sheet link.Sheet) error {
 func (f *takeActionFlow) flurry(ctx context.Context, sheet link.Sheet) error {
 	who := f.who
 	last, hasLast := lastAttack(sheet, who)
-	if !f.v.master && (!who.ActionUsed || who.AttacksMade == 0 || !hasLast || last.Spell) {
+	if !f.v.master && (!who.ActionUsed || who.AttacksMade == 0 || !hasLast || last.WholeAction()) {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ATTACK_ACTION_FIRST, "Flurry of Blows comes after the Attack action")
 	}
 	if err := f.c.q.SetCombatantAttackState(ctx, playdb.SetCombatantAttackStateParams{ID: who.ID, ActionAttackKey: who.ActionAttackKey, BonusAttacksLeft: flurryStrikes}); err != nil {

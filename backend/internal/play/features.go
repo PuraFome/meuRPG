@@ -19,6 +19,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/featureuse"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -381,7 +382,7 @@ func (f *featureFlow) begin(ctx context.Context) error {
 // spend writes what the use costs: the economy and the use of the feature's resource.
 func (f *featureFlow) spend(ctx context.Context) error {
 	economy := featureuse.Economy(f.row)
-	f.fe.Economy = economyWordOf(economy)
+	f.fe.Economy = words.EconomyWordOf(economy)
 	if err := spendFeatureEconomy(ctx, f.c, spentEconomy(f.who, economy), f.call.actionKey, economy); err != nil {
 		return err
 	}

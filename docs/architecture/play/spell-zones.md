@@ -133,6 +133,8 @@ A catch that asks no save goes with the movement that opened it ([A damage that 
 ## A damage that waits
 
 A zone that asks no save opens a pending damage and writes its line before the roll (`catchWithoutSave`).
+The [mark of a move](attacks-and-damage.md#the-mark-of-a-move) opens its damage the same way (`openWaitingDamage`).
+The damage of a mark on a creature the caster's player does not see has no attacker: only the master lists and rolls it.
 The line is `spell_zone_triggered` with change `damage` and the pending damage in the event (`zoneDamageLine`).
 The log sets `CombatLogEffect.awaits_roll` on it until the damage is rolled.
 Whoever rolls the caster's damage may roll it on anyone's turn.
@@ -144,7 +146,7 @@ A damage discarded before it landed sets `CombatLogEffect.discarded` instead, ne
 Its `amount` is what an attack's discarded damage gives the same reader, and 0 when it was never rolled.
 The app says "12 de dano perfurante descartado" or "o dano foi descartado".
 [Discarding](#discarding-a-damage-that-waits) lists the ways it happens.
-The undo of a movement (a move, a mount, a dismount or a cast that pushes or teleports) takes these damages away (`takeBackZoneDamages`).
+The undo of a movement (a move, a mount, a dismount, a cast that pushes or teleports, or the push or pull of a feature's answer) takes these damages away (`takeBackZoneDamages`).
 It deletes the pending damage, the line and the zone's mark on the creature.
 A damage already rolled or applied is undone first, as the newer action.
 A catch at the end of a turn cannot be taken back, because a turn passing is not undoable; its roll can.

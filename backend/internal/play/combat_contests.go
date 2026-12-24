@@ -61,7 +61,7 @@ func mustBeRunning(c *combatTx) error {
 func attackRefusal(who playdb.Combatant, sheet link.Sheet) error {
 	perAction := max(sheet.AttacksPerAction, 1)
 	last, hasLast := lastAttack(sheet, who)
-	castCantrip := hasLast && last.Spell // the action went to a cantrip: no Attack action attacks left
+	castCantrip := hasLast && last.WholeAction() // the action went to a cantrip: no Attack action attacks left
 	turn := turnOfAttacks(who, sheet.AttacksReplaced)
 	switch {
 	case !castCantrip && combat.AttacksLeft(perAction, turn) > 0:

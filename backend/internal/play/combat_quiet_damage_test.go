@@ -14,7 +14,6 @@ import (
 
 const (
 	laughter = "spell:hideous-laughter"
-	ogreKey  = "monster:ogre"
 )
 
 // askedSave is one of the two saves a damage asks.

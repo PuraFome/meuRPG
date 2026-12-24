@@ -11,6 +11,8 @@
   [campaignId]="r.campaignId()"
   [combatants]="e.combatants"
   [busy]="r.busy()"
+  [noMap]="r.theatre()"
+  [feature]="r.featureRiders"
   (answer)="r.answerRider($event)"
 />
 <!-- The turn bar (the card on a phone, the sticky bar of 1280): first in the DOM, so the keyboard reads the card, the actions, the map, the bar; the map comes first on a phone by `order`. -->

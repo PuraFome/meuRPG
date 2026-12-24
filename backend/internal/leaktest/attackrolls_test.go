@@ -41,6 +41,8 @@ type rollsTable struct {
 	ids map[string]string
 	// rows are the reads asked of everyone at each step.
 	rows []read
+	// more are the combatants a test adds to the ambush (afterHeroes).
+	more []*playv1.Participant
 }
 
 const (
@@ -144,7 +146,7 @@ func newRollsTableOf(t *testing.T, d20Rerolls, fog bool, afterHeroes func(rt *ro
 	}))).GetCharacter()
 	w.secrets.add(&canary{needle: "monster:goblin", kind: "monster-key"})
 	e := must(m.combat.StartEncounter(ctx, rq(&playv1.StartEncounterRequest{
-		CampaignId: w.campaign, IdempotencyKey: newKey(), Name: "Emboscada", Participants: []*playv1.Participant{{CharacterId: npcA.GetId()}},
+		CampaignId: w.campaign, IdempotencyKey: newKey(), Name: "Emboscada", Participants: append([]*playv1.Participant{{CharacterId: npcA.GetId()}}, rt.more...),
 	}))).GetEncounter()
 	for _, c := range e.GetCombatants() {
 		rt.ids[c.GetLabel()] = c.GetId()

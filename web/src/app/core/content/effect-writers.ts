@@ -28,6 +28,7 @@ type NumberKey =
   | 'usesCost'
   | 'castLevel'
   | 'diceSides'
+  | 'longRangeFt'
   | 'rangeMultiplier'
   | 'attackBonus'
   | 'attackPenalty'
@@ -69,6 +70,7 @@ const trimmedText =
       | 'durationRounds'
       | 'weaponName'
       | 'attackName'
+      | 'line'
       | 'damageDice'
       | 'dice',
   ): EffectWriter =>
@@ -214,6 +216,12 @@ export const EFFECT_WRITERS: ReadonlyMap<string, EffectWriter> = new Map<string,
   ['silvered', (d) => (d.silvered ? { silvered: true } : {})],
   ['adamantine', (d) => (d.adamantine ? { adamantine: true } : {})],
   ['attack_name', trimmedText('attackName')],
+  ['line', trimmedText('line')],
+  // A melee attack has no long range: with no input to clear it, a stored one is left out.
+  [
+    'long_range_ft',
+    (d) => (d.weapon !== 'melee' && d.longRangeFt > 0 ? { longRangeFt: d.longRangeFt } : {}),
+  ],
   ['damage_dice', trimmedText('damageDice')],
   ['rolls', pickedList('rolls')],
   ['at_most', positiveNumber('atMost')],

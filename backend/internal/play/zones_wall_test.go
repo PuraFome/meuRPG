@@ -13,6 +13,7 @@ import (
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/spellarea"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -776,16 +777,16 @@ func TestTheMasterCannotMoveAWall(t *testing.T) {
 func TestAWallSpellIsPlacedOnAPointInTheTurnOptions(t *testing.T) {
 	t.Parallel()
 	sp := link.Spell{Key: wallOfFireKey, AreaShape: string(grid.ShapeLine), AreaSizeFt: wall.LineFt, RangeKind: rules.RangeRanged}
-	if got := placementFor(sp, false); got != playv1.AreaPlacement_AREA_PLACEMENT_POINT {
+	if got := spellarea.PlacementFor(sp, false); got != playv1.AreaPlacement_AREA_PLACEMENT_POINT {
 		t.Errorf("placementFor(Wall of Fire) = %v, want POINT", got)
 	}
-	if got, want := areaShapeProto(sp, false), rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_LINE; got != want {
+	if got, want := spellarea.AreaShapeProto(sp, false), rulesv1.SpellAreaShape_SPELL_AREA_SHAPE_LINE; got != want {
 		t.Errorf("areaShapeProto = %v, want %v", got, want)
 	}
-	if got := areaSizeFor(sp, false); got != wall.LineFt {
+	if got := spellarea.AreaSizeFor(sp, false); got != wall.LineFt {
 		t.Errorf("areaSizeFor = %d, want %d", got, wall.LineFt)
 	}
-	if got := placementFor(sp, true); got != playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED {
+	if got := spellarea.PlacementFor(sp, true); got != playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED {
 		t.Errorf("placementFor(Wall of Fire) in a combat with no map = %v, want UNSPECIFIED", got)
 	}
 }

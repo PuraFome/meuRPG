@@ -126,6 +126,10 @@ func (s *Service) markCaught(ctx context.Context, c *combatTx, cs []playdb.Comba
 			return false, err
 		}
 	}
+	// A damage with no save is taken back with what opened it (takeBackZoneDamages); a save asked or a creature slowed is not.
+	if !k.z.asksNoSave(k.why) || k.z.def.Slows {
+		c.areaTouched = true
+	}
 	if err := k.z.markHit(ctx, c, k.who.ID, k.mark); err != nil {
 		return false, err
 	}

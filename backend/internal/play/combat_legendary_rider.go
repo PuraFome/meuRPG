@@ -26,8 +26,8 @@ import (
 // guardRider opens the savepoint of a rider answer that may be held: the choice rolls the target's save and the target
 // is an NPC with Legendary Resistance and a use left, or the answer is the replay of a held one (which has the savepoint
 // too, so a replay that is dropped leaves nothing). Any other answer has none.
-func (s *Service) guardRider(ctx context.Context, c *combatTx, row playdb.HitRider, target playdb.Combatant, choice string) (*resistScope, error) {
-	rolls := riderSaveAbility(choice) != "" || (row.Kind == riderCreature && choice == choiceApply)
+func (s *Service) guardRider(ctx context.Context, c *combatTx, row playdb.HitRider, target playdb.Combatant, choice, ability string) (*resistScope, error) {
+	rolls := ability != "" || (row.Kind == riderCreature && choice == choiceApply)
 	if !rolls || target.Kind != kindNPC {
 		return nil, nil
 	}

@@ -226,7 +226,8 @@ func (x effectCompiler) strayStateAndWeapon() error {
 		set   bool
 		names string
 	}{
-		{[]string{"state"}, e.StateName != "" || e.DurationRounds != "" || len(e.EndsOn) > 0, "state_name, duration_rounds and ends_on belong to state"},
+		{[]string{"state"}, e.StateName != "" || len(e.EndsOn) > 0, "state_name and ends_on belong to state"},
+		{[]string{"state", "hit_rider"}, e.DurationRounds != "", "duration_rounds belongs to state and hit_rider"},
 		{
 			[]string{"weapon_rule"},
 			e.WeaponName != "" || e.AttackAbility != "" || e.DamageAbility != "" || e.AttackBonus != 0,
@@ -235,6 +236,8 @@ func (x effectCompiler) strayStateAndWeapon() error {
 		{[]string{"weapon_rule", "power_attack"}, e.DamageBonus != 0, "damage_bonus belongs to weapon_rule and power_attack"},
 		{[]string{"weapon_rule"}, e.Magical || e.Silvered || e.Adamantine, "magical, silvered and adamantine belong to weapon_rule"},
 		{[]string{"pseudo_weapon", "natural_attack"}, e.AttackName != "" || e.DamageDice != "", "attack_name and damage_dice belong to pseudo_weapon and natural_attack"},
+		{[]string{"weapon_rule", "extra_damage", "hit_rider"}, e.Line != "", "line belongs to weapon_rule, extra_damage and hit_rider"},
+		{[]string{"pseudo_weapon"}, e.LongRangeFt != 0, "long_range_ft belongs to pseudo_weapon"},
 		{[]string{"weapon_rule", "pseudo_weapon", "natural_attack"}, e.ReachFt != 0, "reach_ft belongs to weapon_rule, pseudo_weapon and natural_attack"},
 	}
 	for _, g := range groups {

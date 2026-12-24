@@ -147,7 +147,7 @@ func (s *Service) contestTurnState(ctx context.Context, m authz.Membership, d *e
 func attackBudget(sheet link.Sheet, who playdb.Combatant, gate rulesv1.DisabledReasonCode) (int, *rulesv1.DisabledReason) {
 	perAction := max(sheet.AttacksPerAction, 1)
 	last, hasLast := lastAttack(sheet, who)
-	castCantrip := hasLast && last.Spell
+	castCantrip := hasLast && last.WholeAction()
 	left := combat.AttacksLeft(perAction, turnOfAttacks(who, sheet.AttacksReplaced))
 	if castCantrip {
 		left = 0

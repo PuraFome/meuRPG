@@ -5,6 +5,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -50,5 +51,15 @@ func TestMarkTooFarDistant(t *testing.T) {
 		if tc.target.GetTooFarDistant() != tc.want {
 			t.Errorf("%s: too_far_distant = %v, want %v", tc.name, tc.target.GetTooFarDistant(), tc.want)
 		}
+	}
+}
+
+func TestACantripMadeWithAWeaponIsNoOpportunityAttack(t *testing.T) {
+	t.Parallel()
+	dagger := link.Attack{Melee: true}
+	row := dagger
+	row.CastSpellKey = "spell:lamina-de-brasa@mesa"
+	if !Opportunity(dagger) || Opportunity(row) {
+		t.Errorf("opportunity: dagger %v, row %v, want true and false", Opportunity(dagger), Opportunity(row))
 	}
 }

@@ -39,6 +39,22 @@ An effect with `applies: hit` is made only on a target an attack hit, once the h
 Acid Arrow's has the catalogue's `turn_trigger` dice (2d4) plus `per_slot_level` (1d4) for each slot level above the spell's own (`effectmods.DefAtSlot`); the cast's undo takes the row back with the cast's other effects.
 A duration with `anchor: caster` ends at the caster's turn (Ray of Frost, −10 ft of speed); without it, at the target's (Shocking Grasp, no reactions).
 
+## The effect a feature's hit leaves
+
+The answer to a feature's offer of APPLY ([Attacks and damage](attacks-and-damage.md#a-features-push-or-pull)) puts the effect with `putLastingOnTargets`, the path of a spell's.
+The rider names it in `EffectKey`, a key of its own that is the row's source key; the source kind is `feature`, the clock is the definition's (`lasts` or `duration_rounds`, anchored on the attacker, so "next turn" is never the one in progress), and the row's group is the offer's ID, which two riders of one hit never share.
+A second answer of the same rider on the same target ends the first row (`replaced`) and puts its own; effects of two features both hold.
+No "added" line is written: the rider's line is the act's, and the effect's end has the line any effect's end has.
+A target a ward keeps one of its conditions from ([Protection from Evil and Good](#the-spells-that-change-a-roll-or-a-number)) gets no row, with or without a saving throw: the line says "Não teve efeito." to who reads the condition (`readsKeptOff`), and only the master reads why.
+An immunity is different: no player learns of it.
+A target immune to it reads as passing the save when the rider has one, and the master reads the reason beside the roll.
+With none, the row goes on and gives nothing: no condition, one inert modifier that nothing counts (`effectmods.Inert`), and no label of its own.
+The master and the target's own player read the row as it is (the immunity is on that character's sheet), so no turn option of that character is blocked.
+Every other player and the table screen read the target as if the effect held it: conditions, their names and chip come from the conditions the inert modifier keeps from the moment the row lands (`effectmods.Told`), so that editing the rider mid-effect changes neither target; `feature_effect_told.go` is the one place, for the combat and for a row that went home with a character.
+The log's line of the conditions the master marks is told the same way: on a creature with a feature's effect, held or not, the event keeps beside the true lists the ones the other players read (`cond_told`, `cond_told_before`), in one order.
+What the app enforces is true to whoever acts with it: the movement a joint turn has left, for its partner or driver, is the creature's own, and rolls and previews stay true: no die and no advantage appears that does not hold, so a player can tell from a roll's mode that a condition is not in force.
+The rider's line for an immunity is the same for every player; only the master's says why (`CombatLogHitRider.no_effect_pt`).
+
 ## A rider spent by a roll
 
 The rider of an instantaneous spell, or of a spell of 1 round, has a clock of its own on a turn: `EffectDef.Duration`, which the loader accepts on a spell's entry only for those two and only as `until_start_of_turn_of` or `until_end_of_turn_of` (`checkRiderDuration`).
@@ -148,6 +164,12 @@ Their entries are in `combat_effects.json`; the slot and, for Magic Weapon, the 
 A charm states no duration: it takes the spell's own time, as every effect does (rounds in a fight, seconds of game time once it goes with its character out of it).
 `per_target` gives each creature an effect of its own, so the master ends one alone.
 The save a damage asks again has advantage when the row says `damage_advantage` (Hideous Laughter).
+
+## The mark of a move
+
+A weapon attack cantrip may leave a mark that no definition describes: the row has the spell's key, a label and one `on_move_damage` modifier.
+The spell's other casters keep their own (`effectSpec.eachCaster`).
+It is spent by the creature's own move ([The mark of a move](attacks-and-damage.md#the-mark-of-a-move)); the move's event keeps the row, so its undo puts it back.
 
 ## What a player may read
 

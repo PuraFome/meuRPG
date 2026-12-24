@@ -21,6 +21,9 @@ import {
   tableForCombat,
   toren,
   torenSheet,
+  withEffectTrait,
+  withPushTrait,
+  withSavePushTrait,
 } from './combat-support';
 import { getOpenSceneRPC, openSceneRPC, rollSceneRPC, tableForScenes } from './scene-support';
 import { movingTable, paintRPC, pickRadio, tapSquare } from './move-support';
@@ -49,11 +52,12 @@ import { sq20, thirdPlayer, type TrapTable } from './trap-support';
 import { combatWithTwoDown, reviveRPC, tableWithDead } from './revivify-support';
 import { brisa, brisaAidSheet, brisaSheet, ragna, ragnaSheet } from './combat-support';
 import { featShotScale } from './feat-options-support';
-import { createEntryRPC, giveFeatRPC, rerollFeatBody } from './content-support';
+import { createEntryRPC, giveFeatRPC, rerollFeatBody, spellBody } from './content-support';
 import { setTableRulesRPC } from './table-rules-support';
 import { rerollTable } from './reroll-support';
 import { aloneFlow, damageCard, expectDashed, expectFits, otherPlayerLogFlow, rolledFlow, shootTakeOut, sneakHit, takeOutRPC, takeOutShotScale, takeOutTable, twoPartsFlow, type TakeOutOptions } from './take-out-support';
 import { openCombatPanel, openOrderRow, openTurn } from './combat-layout';
+import { emberBladeRPC, scanNoMapCantrip, scanTwoHitCards, shootRPC } from './a11y-riders-support';
 import { tvRoute } from './table-screen-support';
 import { DRAGON } from './legendary-support';
 import { waitForEncounterRevision } from './revision-support';
@@ -3560,6 +3564,349 @@ for (const [scheme, width] of [['light', 1280], ['dark', 390], ['dark', 1280], [
     await scanSpaceScreens(browser, scheme, width);
   });
 }
+/** "Digitar o resultado" on a phone, tall and short: the sheet's body alone scrolls to the fields, so the title and the
+ * close button stay on the screen. */
+async function typingKeepsTheHead(p: Page, sheet: Locator): Promise<void> {
+  const before = p.viewportSize()!;
+  for (const height of [900, 640]) {
+    await p.setViewportSize({ width: 390, height });
+    await sheet.getByRole('button', { name: 'Digitar o resultado' }).click();
+    await expect(sheet.locator('input.type__field').first()).toBeInViewport();
+    await expect(sheet.getByRole('button', { name: 'Fechar' })).toBeInViewport();
+    await expect(sheet.getByRole('heading', { level: 2 })).toBeInViewport();
+    const scrolledAround = await sheet.locator('.sheet__body').evaluate((body) => {
+      let scrolled = 0;
+      for (let e = body.parentElement; e && e !== document.body; e = e.parentElement) {
+        scrolled += e.scrollTop;
+      }
+      return scrolled;
+    });
+    expect(scrolledAround).toBe(0);
+    await sheet.getByRole('button', { name: /no app$/ }).click();
+  }
+  await p.setViewportSize(before);
+}
+
+/** "Quem mais é atingido?" (#868): a weapon cantrip's hit with two enemies beside the target asks before the roll, with
+ * nothing chosen and the roll waiting; with one chosen the result says what the second creature took. Without `hitDice`
+ * the cantrip adds nothing to the hit at this level, the normal case below level 5: the damage has no parts. */
+async function scanSecondCreature(browser: Browser, colorScheme: 'light' | 'dark', width: number, hitDice = true): Promise<void> {
+  const viewport = { width, height: 900 };
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport, ...featShotScale });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const where = `(${colorScheme}, ${width}px)`;
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const sheetFields: Record<string, unknown> = { weaponKeys: ['equipment:dagger'] };
+    const table = await tableForCombat(m, p, `Acessibilidade segunda criatura ${Date.now()}`, true, false, {
+      sheet: sheetFields,
+      before: async (id, page) => {
+        const key = await emberBladeRPC(page, id, hitDice);
+        sheetFields.cantripKeys = [key];
+        return pensantus;
+      },
+    });
+    campaignId = table.campaignId;
+    await beginAttackCombatRPC(m, table, { Pensantus: 20, 'Capitão Goblin': 15, 'Goblin 1': 5, 'Goblin 2': 4 }, {
+      'Goblin 1': [6, 7],
+      'Goblin 2': [7, 7],
+      'Capitão Goblin': [6, 8],
+    });
+    await openSessionPage(p, campaignId);
+    await p.getByRole('button', { name: 'Atacar com Lâmina de Brasa com Adaga' }).click();
+    const sheet = p.getByRole('dialog');
+    await viaTargetList(p, sheet);
+    await sheet.locator('label', { hasText: 'Goblin 1' }).click();
+    await typeD20(sheet, 19);
+
+    const question = sheet.getByRole('radiogroup', { name: /^Quem mais é atingido\?/ });
+    await expect(question).toBeVisible();
+    await expect(sheet.getByText('Escolha uma criatura ou “Ninguém”.')).toBeVisible();
+    const roll = sheet.getByRole('button', { name: /no app$/ });
+    await expect(roll).toHaveAttribute('aria-disabled', 'true');
+    await expectScreenPasses(p, `Ficha de ataque, "Quem mais é atingido?" sem escolha ${where}`);
+
+    await pickRadio(question, 'Goblin 2');
+    if (width < 600) {
+      await typingKeepsTheHead(p, sheet);
+    }
+    await roll.click();
+    await expect(sheet.getByText('Também em Goblin 2:')).toBeVisible();
+    await expectScreenPasses(p, `Ficha de ataque, o dano da segunda criatura ${where}`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+test('a segunda criatura de um truque com arma passa no axe e nas conferências de layout no tema claro, no desktop', { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await scanSecondCreature(browser, 'light', 1280);
+});
+
+test('a segunda criatura de um truque com arma passa no axe e nas conferências de layout no tema escuro, no celular', { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await scanSecondCreature(browser, 'dark', 390, false);
+});
+
+/** Where the card of a push or a pull is scanned, and the traits of the table that offer it. */
+interface PushScan {
+  readonly colorScheme: 'light' | 'dark';
+  readonly width: number;
+  readonly who: 'player' | 'master';
+  readonly traits: readonly string[];
+  /** A trait that leaves a lasting effect, beside the pushes of `traits`. */
+  readonly effect?: string;
+  /** The push of `traits[0]` allows a Strength saving throw; not read with an `effect`. */
+  readonly save?: boolean;
+}
+
+/** The fight of an offer, for the steps after the card is on the page. */
+interface PushFight {
+  readonly m: Page;
+  readonly campaignId: string;
+  readonly encounterId: string;
+  readonly torenId: string;
+}
+
+/** Toren, with traits of the table that offer a push or a pull on each hit, shoots Goblin 1 on the map and rolls the
+ * damage; `scan` gets the page of `who`, where the offer waits. */
+async function onPushOffer(browser: Browser, { who, colorScheme, width, traits, effect, save }: PushScan, scan: (page: Page, fight: PushFight) => Promise<void>): Promise<void> {
+  const viewport = sizeOf(width);
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport, ...featShotScale });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport, ...featShotScale });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const pushes = save ? withSavePushTrait(toren, traits[0]) : withPushTrait(toren, ...traits);
+    const table = await tableForCombat(m, p, `Acessibilidade empurrão ${Date.now()}`, true, false, {
+      before: effect ? withEffectTrait(toren, effect, ...traits) : pushes,
+      sheet: { weaponKeys: ['equipment:longbow'], armorKey: 'equipment:chain-mail' },
+      goblinHitPoints: 60,
+    });
+    campaignId = table.campaignId;
+    const enc = await beginAttackCombatRPC(m, table, { Toren: 20, 'Capitão Goblin': 5, 'Goblin 1': 4, 'Goblin 2': 3 });
+    const id = (label: string) => enc.combatants.find((c) => c.label === label)!.id;
+    await shootRPC(p, { campaignId, encounterId: enc.id, attackerId: id('Toren') }, id('Goblin 1'));
+
+    const page = who === 'player' ? p : m;
+    await openSessionPage(page, campaignId);
+    await scan(page, { m, campaignId, encounterId: enc.id, torenId: id('Toren') });
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+/** From 1024 px up one effect is one row (board card 15) where its column has room for the words, the distances and the
+ * buttons side by side; a narrower one, as the master's "Turno" can be, wraps them. */
+async function expectPushRow(card: Locator): Promise<void> {
+  const body = await boxOf(card.locator('.rider__body'));
+  const words = await boxOf(card.locator('.rider__said'));
+  const distances = await boxOf(card.getByRole('radiogroup'));
+  const buttons = await boxOf(card.locator('.rider__btns'));
+  const gap = await card.locator('.rider__body').evaluate((el) => parseFloat(getComputedStyle(el).columnGap) || 0);
+  const wordsBasis = 240; // 15rem
+  if (body.width >= wordsBasis + distances.width + buttons.width + 2 * gap) {
+    expect(distances.x).toBeGreaterThanOrEqual(words.x + words.width - 1);
+    expect(buttons.x).toBeGreaterThanOrEqual(distances.x + distances.width - 1);
+    expect(distances.y).toBeLessThan(words.y + words.height);
+  } else {
+    expect(buttons.y).toBeGreaterThanOrEqual(words.y + words.height - 1);
+  }
+}
+
+/** The card of the push a hit offers (#869, boards nc-01 and nc-02), on the player's page or on the master's "Turno",
+ * where it names Toren and says that he decides. */
+async function scanPushCard(browser: Browser, who: 'player' | 'master', colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  await onPushOffer(browser, { who, colorScheme, width, traits: ['Onda de Choque'] }, async (page) => {
+    const title = who === 'player' ? 'Onda de Choque em Goblin 1' : 'Toren: Onda de Choque em Goblin 1';
+    const card = page.getByTestId('hit-rider');
+    await expect(card).toHaveCount(1);
+    await expect(card).toHaveAttribute('aria-label', title);
+    await expect(card).toContainText('Da mesa');
+    await expect(card).toContainText(who === 'player' ? 'Empurra em linha reta, para longe de você.' : 'Empurra em linha reta, para longe de Toren.');
+    await expect(card.getByRole('radiogroup', { name: 'Distância do empurrão' })).toBeVisible();
+    await expect(card.locator('input[type="radio"][value="10"]')).toBeChecked();
+    const push = card.getByRole('button', { name: /^Empurrar 3\sm$/ });
+    await expect(push).toBeEnabled();
+    await expect(card.getByRole('button', { name: 'Dispensar Onda de Choque' })).toBeEnabled();
+    const decides = card.getByText('Toren decide. Você pode responder por Toren.');
+    await expect(decides).toHaveCount(who === 'player' ? 0 : 1);
+    // The sentence of a wide screen is there from 1024 px up only.
+    await expect(card.getByText('Para antes de uma parede ou de uma criatura.')).toBeVisible({ visible: width >= 1024 });
+
+    // Nothing of the card leaves it, and on a phone the words, the distances and the buttons are one column.
+    expect(await card.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    const distances = await boxOf(card.getByRole('radiogroup'));
+    const button = await boxOf(push);
+    if (width < 1024) {
+      const words = await boxOf(card.locator('.rider__said'));
+      expect(distances.y).toBeGreaterThanOrEqual(words.y + words.height - 1);
+      expect(button.y).toBeGreaterThanOrEqual(distances.y + distances.height - 1);
+    } else {
+      await expectPushRow(card);
+    }
+    await expectScreenPasses(page, `O cartão do empurrão que o acerto oferece, ${who === 'player' ? 'na página do jogador' : 'no "Turno" do mestre'} ${where}`);
+  });
+}
+
+test('o cartão do empurrão de um acerto passa no axe e nas conferências de layout no tema escuro, no celular do jogador', { tag: ['@a11y', '@MR-014', '@RN-35'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await scanPushCard(browser, 'player', 'dark', 390);
+});
+
+test('o cartão do empurrão de um acerto passa no axe e nas conferências de layout no tema claro, no "Turno" do mestre no desktop', { tag: ['@a11y', '@MR-014', '@RN-35'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await scanPushCard(browser, 'master', 'light', 1280);
+});
+
+test('o cartão de dois efeitos de um acerto passa no axe no tema claro, no celular do jogador, e aplicar um deixa o outro à espera', { tag: ['@a11y', '@MR-014', '@RN-35'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await onPushOffer(browser, { who: 'player', colorScheme: 'light', width: 390, traits: ['Onda de Choque', 'Laço do Vazio'] }, async (page) => {
+    const card = page.getByTestId('hit-rider');
+    await expect(card).toHaveCount(1);
+    await expect(card).toHaveAttribute('aria-label', 'Acerto em Goblin 1: 2 efeitos');
+    await expect(card.getByRole('checkbox')).toHaveCount(2);
+    await expect(card.getByRole('button', { name: 'Aplicar os dois' })).toBeEnabled();
+    expect(await card.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    await expectScreenPasses(page, 'O cartão de dois efeitos de um acerto, na página do jogador (light, 390px)');
+
+    await card.getByText('Laço do Vazio', { exact: true }).click();
+    await expect(card.getByRole('checkbox', { name: /Laço do Vazio/ })).not.toBeChecked();
+    await card.getByRole('button', { name: /^Empurrar 3\sm$/ }).click();
+    await expect(card).toHaveAttribute('aria-label', 'Laço do Vazio em Goblin 1');
+    await expect(page.getByTestId('turn-note')).toContainText('Goblin 1');
+    await expectScreenPasses(page, 'O cartão que sobra depois de aplicar um dos dois efeitos, na página do jogador (light, 390px)');
+  });
+});
+
+
+/** The card of a lasting effect a hit offers (#869, board nc-02 card 2) on the player's page, then its answer's note. */
+async function scanEffectCard(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  await onPushOffer(browser, { who: 'player', colorScheme, width, traits: [], effect: 'Frio nos Ossos' }, async (page) => {
+    const card = page.getByTestId('hit-rider');
+    await expect(card).toHaveCount(1);
+    await expect(card).toHaveAttribute('aria-label', 'Frio nos Ossos em Goblin 1');
+    await expect(card).toContainText('Da mesa');
+    await expect(card.locator('.rider__hint')).toContainText('Goblin 1');
+    await expect(card.getByRole('radiogroup')).toHaveCount(0);
+    const apply = card.getByRole('button', { name: 'Aplicar', exact: true });
+    await expect(apply).toBeEnabled();
+    await expect(card.getByRole('button', { name: 'Dispensar Frio nos Ossos' })).toBeEnabled();
+    expect(await card.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    await expectScreenPasses(page, `O cartão do efeito que um acerto oferece, na página do jogador ${where}`);
+
+    await apply.click();
+    await expect(card).toHaveCount(0);
+    await expect(page.getByTestId('turn-note')).toContainText('Frio nos Ossos em Goblin 1: aplicado.');
+    await expectScreenPasses(page, `A nota do efeito aplicado, na página do jogador ${where}`);
+  });
+}
+
+test('o cartão do efeito de um acerto passa no axe e nas conferências de layout no tema escuro, no celular do jogador', { tag: ['@a11y', '@MR-014', '@RN-35'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await scanEffectCard(browser, 'dark', 390);
+});
+
+test('o cartão do efeito de um acerto passa no axe e nas conferências de layout no tema claro, no desktop do jogador', { tag: ['@a11y', '@MR-014', '@RN-35'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await scanEffectCard(browser, 'light', 1280);
+});
+
+/** One hit with a push and a lasting effect (#869, board nc-02 card 6): two check rows and one button. */
+async function scanPushAndEffectCard(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  await onPushOffer(browser, { who: 'player', colorScheme, width, traits: ['Onda de Choque'], effect: 'Frio nos Ossos' }, async (page) => {
+    const card = page.getByTestId('hit-rider');
+    await expect(card).toHaveCount(1);
+    await expect(card).toHaveAttribute('aria-label', 'Acerto em Goblin 1: 2 efeitos');
+    await expect(card.getByRole('checkbox')).toHaveCount(2);
+    await expect(card.getByRole('button', { name: 'Aplicar os dois' })).toBeEnabled();
+    expect(await card.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    await expectScreenPasses(page, `O cartão de um empurrão e um efeito de um acerto, na página do jogador ${where}`);
+
+    await card.getByText('Onda de Choque', { exact: true }).click();
+    await expect(card.getByRole('button', { name: 'Aplicar Frio nos Ossos' })).toBeEnabled();
+    await expectScreenPasses(page, `O cartão com só o efeito marcado, na página do jogador ${where}`);
+  });
+}
+
+test('o cartão de um empurrão e um efeito passa no axe e nas conferências de layout no tema claro, no celular do jogador', { tag: ['@a11y', '@MR-014', '@RN-35'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await scanPushAndEffectCard(browser, 'light', 390);
+});
+
+test('o cartão de um empurrão e um efeito passa no axe e nas conferências de layout no tema escuro, no desktop do jogador', { tag: ['@a11y', '@MR-014', '@RN-35'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await scanPushAndEffectCard(browser, 'dark', 1280);
+});
+
+/** The card of a push with a saving throw (#869, board nc-02 cards 3, 11, 12 and 13): waiting for its answer, refused,
+ * and left behind by the turn. The answer is held until the busy card is scanned, then refused as a lost server would. */
+async function scanSavePushCard(page: Page, { m, campaignId, encounterId, torenId }: PushFight, where: string): Promise<void> {
+  const card = page.getByTestId('hit-rider');
+  await expect(card).toHaveAttribute('aria-label', 'Onda de Choque em Goblin 1');
+  await expect(card).toContainText(/Teste de Força CD\s\d+\.\sSe falhar, é empurrado até 3\sm\./);
+  const push = card.getByRole('button', { name: /^Tentar empurrar 3\sm$/ });
+  await expect(push).toBeEnabled();
+  await expectScreenPasses(page, `O cartão de um empurrão com teste de resistência, na página do jogador ${where}`);
+
+  const call = '**/*CombatService/UseHitRider';
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(call, async (route) => {
+    await held;
+    await route.fulfill({ status: 503, contentType: 'application/json', body: '{"code":"unavailable","message":"x"}' });
+  });
+  try {
+    await push.click();
+    await expect(card).toHaveAttribute('aria-busy', 'true');
+    await expect(push).toBeDisabled();
+    await expectScreenPasses(page, `O cartão do empurrão esperando a resposta, na página do jogador ${where}`);
+  } finally {
+    release();
+  }
+  await expect(page.getByTestId('rider-error')).toContainText('Não foi possível empurrar Goblin 1. Nada mudou: tente de novo.');
+  await expect(push).toBeEnabled();
+  await expectScreenPasses(page, `O cartão do empurrão recusado, na página do jogador ${where}`);
+  await page.unroute(call);
+
+  await combatRPC(m, 'EndTurn', { campaignId, encounterId, expectedCombatantId: torenId });
+  await expect(page.getByTestId('rider-gone')).toContainText('A vez passou: Onda de Choque em Goblin 1 ficou sem resposta.');
+  await expect(card).toHaveCount(0);
+  await expectScreenPasses(page, `O aviso do empurrão que ficou sem resposta, na página do jogador ${where}`);
+}
+
+test('o empurrão com teste de resistência, esperando, recusado e sem resposta, passa no axe no tema escuro, no celular do jogador', { tag: ['@a11y', '@MR-014', '@RN-35'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await onPushOffer(browser, { who: 'player', colorScheme: 'dark', width: 390, traits: ['Onda de Choque'], save: true }, (page, fight) => scanSavePushCard(page, fight, '(dark, 390px)'));
+});
+
+test('o "Falta decidir" da folha e os dois cartões de acertos seguidos passam no axe no tema claro, no desktop do jogador', { tag: ['@a11y', '@MR-014', '@RN-35'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await scanTwoHitCards(browser, 'light', 1280);
+});
+
+test('o crítico sem mapa, o dano digitado e o que espera o mestre passam no axe no tema claro, num celular curto do jogador', { tag: ['@a11y', '@MR-014', '@RN-35'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await scanNoMapCantrip(browser, 'light', { width: 390, height: 640 });
+});
 
 /** The master's card of a creature's damage over a player's turn (#1623): still to roll, then rolled, to apply. */
 async function scanOffTurnDamage(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
@@ -3932,5 +4279,84 @@ for (const scheme of ['light', 'dark'] as const) {
   test(`a linha de concentração do mestre e a ordem do jogador passam no axe no tema ${scheme === 'light' ? 'claro' : 'escuro'}, e o olho mostra o nome da magia`, { tag: ['@a11y', '@MR-014', '@RN-22'] }, async ({ browser }) => {
     test.setTimeout(240_000);
     await scanConcentrationLine(browser, scheme);
+  });
+}
+
+// #868: the mark a weapon cantrip leaves, then the damage it opens when its bearer walks away. Pensantus (level 5) hits
+// Goblin 1; the master reads the mark's chip in the order, moves the goblin on its turn, and the player declines the
+// opportunity attack and finds the damage to roll, its sheet and the log's line.
+async function scanMoveMark(browser: Browser, scheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = sizeOf(width);
+  const where = `(${scheme}, ${width}px)`;
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme: scheme, viewport });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme: scheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const sheet: Record<string, unknown> = { weaponKeys: ['equipment:dagger'] };
+    let key = '';
+    const table = await tableForCombat(m, p, `Acessibilidade marca ${Date.now()}`, true, false, {
+      sheet,
+      before: async (id, page) => {
+        key = await createEntryRPC(page, id, 'tableSpell', spellBody('Passo em Chamas', {
+          level: 0, range: { kind: 'SPELL_RANGE_KIND_TOUCH' }, attack: '', damage: [], descPt: ['Quem se move depois do golpe se queima.'],
+          weaponAttack: { onMove: { damageTypeKey: 'damage-type:fire', dice: '1d8', perTier: '1d8' } },
+        }));
+        sheet['cantripKeys'] = [key];
+        return pensantus;
+      },
+      goblinHitPoints: 60,
+    });
+    campaignId = table.campaignId;
+    const enc = await beginAttackCombatRPC(m, table, { Pensantus: 20, 'Goblin 1': 15, 'Capitão Goblin': 5, 'Goblin 2': 4 }, { 'Goblin 1': [6, 7], 'Goblin 2': [14, 10], 'Capitão Goblin': [14, 8] });
+    const id = (label: string) => enc.combatants.find((c) => c.label === label)!.id;
+    const ids = { campaignId, encounterId: enc.id };
+    const swing = await callRPC(p, 'meurpg.play.v1.CombatService/RollAttack', { ...ids, attackerId: id('Pensantus'), attackKey: `${key}@equipment:dagger`, targetId: id('Goblin 1'), idempotencyKey: crypto.randomUUID(), d20Face: 18 });
+    expect(swing.ok(), await swing.text()).toBeTruthy();
+    await combatRPC(p, 'RollDamage', { ...ids, pendingDamageId: ((await swing.json()).pendingDamage as { id: string }).id, rollInApp: true });
+    await passTurnsTo(m, campaignId, 'Goblin 1');
+
+    await openSessionPage(m, campaignId);
+    await openSessionPage(p, campaignId);
+    await openOrderRow(m, 'Goblin 1');
+    const chip = m.locator('app-order-list').getByText('Sofre dano se se mover').filter({ visible: true }).first();
+    await expect(chip).toBeVisible();
+    await expectScreenPasses(m, `Mestre, a marca de um truque na ordem ${where}`);
+
+    await openTurn(m);
+    await combatRPC(m, 'MoveCombatant', { ...ids, combatantId: id('Goblin 1'), col: 7, row: 7 });
+    await p.getByRole('button', { name: 'Não atacar' }).click();
+    await expect(p.getByRole('button', { name: 'Não atacar' })).toHaveCount(0);
+    const notice = p.getByTestId('owed-damage').filter({ visible: true });
+    await expect(notice).toContainText('Falta rolar o dano');
+    await expect(notice).toContainText('Passo em Chamas em Goblin 1');
+    await expectScreenPasses(p, `Jogador, o dano de uma marca a rolar ${where}`);
+
+    await notice.getByRole('button', { name: 'Rolar o dano' }).click();
+    const rolling = p.getByRole('dialog');
+    await expect(rolling).toContainText('Role o dano de Passo em Chamas');
+    await expectScreenPasses(p, `Jogador, rolar o dano de uma marca ${where}`);
+    await p.keyboard.press('Escape');
+    await expect(rolling).toHaveCount(0);
+
+    const log = await openCombatLog(p);
+    await expect(log).toContainText(/Goblin 1 se moveu: o dano de Passo em Chamas ainda vai ser rolado/i);
+    await expectScreenPasses(p, `Jogador, a linha do registro do dano que espera ${where}`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [scheme, width] of [['light', 390], ['dark', 1280]] as const) {
+  test(`a marca de um truque e o dano do movimento passam no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await scanMoveMark(browser, scheme, width);
   });
 }

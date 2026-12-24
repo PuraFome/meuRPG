@@ -206,6 +206,7 @@
         [waiting]="waiting()"
         [damageLine]="dmg.line()"
         [asking]="s.asking()"
+        [also]="s.also()"
       />
 
       <app-spell-lines [attackKey]="attack.key" />
@@ -236,6 +237,8 @@
           [canApp]="canApp"
           [canType]="canType"
           [preferApp]="preferApp"
+          [target]="targetLabel()"
+          [scrollBody]="body"
         />
       }
 
@@ -248,10 +251,10 @@
             {{ dmg.after() }}
           </p>
         }
-        @for (line of waitingEffects(); track line) {
-          <p class="sheet__note" data-testid="hit-waiting">
+        @for (line of waitingLines(); track line.text) {
+          <p class="sheet__note" [attr.data-testid]="line.testid">
             <mat-icon aria-hidden="true">hourglass_empty</mat-icon>
-            {{ line }}
+            <span><b>{{ line.lead }}</b>{{ line.text }}</span>
           </p>
         }
         <p class="sheet__note" [hidden]="!spent()">

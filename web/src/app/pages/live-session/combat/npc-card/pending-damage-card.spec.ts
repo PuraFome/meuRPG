@@ -124,4 +124,14 @@ describe('pending damage card', () => {
     const other = pending({ attackKey: 'dagger' });
     expect(pendingCard(other, e, [other]).zoneLabel).toBe('');
   });
+
+  it('labels the damage a mark opens with the spell and the creature that moved', () => {
+    const e = encounter({
+      combatants: [combatant({ id: 't', label: 'Goblin 1' })],
+    } as never);
+    const marked = pending({ moveMarkNamePt: 'Passo em Chamas', attackerId: '' });
+    expect(pendingCard(marked, e, [marked]).markLabel).toBe('Passo em Chamas: Goblin 1 se moveu');
+    const plain = pending({ moveMarkNamePt: '' });
+    expect(pendingCard(plain, e, [plain]).markLabel).toBe('');
+  });
 });

@@ -1,5 +1,6 @@
 import { partsFlat, splitFields, typedBonusLine } from '../../../../core/combat/typed-fields';
 import { amountIgnoring } from '../../../../core/combat/amount-ignoring';
+import { weaponAlone } from '../../../../core/combat/second-creature';
 import {
   type Combatant,
   type Encounter,
@@ -158,6 +159,12 @@ export function zoneLabel(p: PendingDamage, e: Encounter): string {
   return zone ? `Zona de magia: ${zone.spellNamePt}` : '';
 }
 
+/** "Passo em Chamas: Goblin 1 se moveu" for the damage a cantrip's mark opens: the server names the spell, the target
+ * is the one the reader reads. */
+export function markLabel(p: PendingDamage, target: Combatant | undefined): string {
+  return p.moveMarkNamePt ? `${p.moveMarkNamePt}: ${target?.label ?? 'o alvo'} se moveu` : '';
+}
+
 /** Divine Smite's dice stay out of every group and keep their own key: the server refuses to take them out. */
 const NOT_REMOVABLE: ReadonlySet<string> = new Set(['divine-smite', 'divine-smite-extra']);
 
@@ -266,10 +273,24 @@ export function totalOf(p: PendingDamage, ignored: readonly string[] = []): numb
   return amountIgnoring(p, p.status === PendingDamageStatus.ROLLED ? ignored : []);
 }
 
+const SECOND_CREATURE_LINE =
+  'Este dano também atingiu outra criatura. Para tirar um extra, desfaça o dano e role de novo.';
+
+/** The extras that may come out, or, when the roll also hurt a second creature, none and the line that says what to do.
+ * A rolled damage says so with its second dice. */
+function takeOutOf(p: PendingDamage) {
+  const removable = removableKeys(p);
+  const offered = (p.partRolls ?? []).some((r) => r.counted && removable.has(r.partKey));
+  return p.secondDice && offered
+    ? { removable: new Set<string>(), noTakeOut: SECOND_CREATURE_LINE }
+    : { removable, noTakeOut: '' };
+}
+
 /** One typed field for each part when the dice come in more than one, else none (one `typed_sum`). */
 function typedByPart(p: PendingDamage) {
-  const flat = partsFlat(p.parts ?? []);
-  return { fields: splitFields(p.parts ?? []), partsFlat: flat, partsNote: typedBonusLine(flat) };
+  const parts = weaponAlone(p.attackKey ?? '', p.parts ?? []);
+  const flat = partsFlat(parts);
+  return { fields: splitFields(parts), partsFlat: flat, partsNote: typedBonusLine(flat) };
 }
 
 /** The card's accessible name and its title; a damage may have no attacker (a lasting effect's, a spell zone's). */
@@ -299,8 +320,9 @@ export function pendingCard(
     p,
     total,
     ...typedByPart(p),
-    /** The extras the master may take out: the ones the player could choose, while they count, and no damage-type sum covers. */
-    removable: removableKeys(p),
+    /** The extras the master may take out (the ones the player could choose, while they count and no damage-type sum
+     * covers them) and the line in their place. */
+    ...takeOutOf(p),
     plans: plansOf(p, attacker, target, saves),
     typeNames: typeNames(p),
     autoKeys: new Set((p.parts ?? []).filter((x) => x.auto).map((x) => x.key)),
@@ -309,13 +331,14 @@ export function pendingCard(
     /** A part of a typed group was taken out: the damage waits for the sum of that type alone. */
     ...groupSumCard(p, removals, target),
     weapon: weaponName(p),
-    rolls: p.partRolls ?? [],
+    rolls: weaponAlone(p.attackKey ?? '', p.partRolls ?? []),
     steps: p.steps ?? [],
     rolled,
     awaiting: p.status === PendingDamageStatus.AWAITING_REACTION,
     held: heldText(p, e, target),
     trapLabel: trapLabel(p, all),
     zoneLabel: zoneLabel(p, e),
+    markLabel: markLabel(p, target),
     attacker: attacker?.label ?? '',
     target: target?.label ?? '',
     ...names(p, attacker, target),

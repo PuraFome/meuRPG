@@ -292,3 +292,7 @@ While it rides, a reader who sees the mount reads the rider where it would stand
 Standing up charges what the creature's own player reads.
 A way that is none of `WALK` and `FLY` is `invalid_argument` (`moving.Known`).
 A line that crosses both water and a climbable surface names one `surface_extra` (the kind on most of its squares) for the whole extra.
+
+## A mark that a move fires
+
+A creature with the [mark of a move](attacks-and-damage.md#the-mark-of-a-move) spends it with its own movement, on a map or with `SpendMovement`.

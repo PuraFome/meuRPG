@@ -10,6 +10,7 @@ import {
   removalFor,
   sumFormula,
 } from '../../../../core/combat/group-take-out';
+import { cantripNames, weaponAlone } from '../../../../core/combat/second-creature';
 import { article } from '../../../../core/format/article';
 import { typedBonusLine, typedFields } from '../../../../core/combat/typed-fields';
 import type { RollField } from '../../../../shared/multi-roll/multi-roll';
@@ -38,17 +39,32 @@ export class AttackDamage {
     return b ? { sum: criticalSum(b), sentence: criticalSentence(b, b.damageTypePt) } : null;
   });
   readonly range = computed(() => damageRangeOf(this.brutal(), this.dice()));
-  readonly parts = computed(() => this.s.pending()?.parts ?? []);
+  readonly parts = computed(() => {
+    const p = this.s.pending();
+    return weaponAlone(p?.attackKey ?? '', p?.parts ?? []);
+  });
+  /** The damage is asked field by field: it has parts, or a second creature is asked about beside it. */
+  readonly rows = computed(() => this.parts().length > 0 || this.s.second.asked());
   /** One field for each damage type of the damage that is marked, for physical dice. */
   readonly typed = computed(() => typedFields(this.parts(), this.s.picks()));
-  readonly fields = computed<readonly RollField[]>(() =>
-    this.typed().map((f) => ({
-      key: f.key,
-      label: f.label,
-      hint: f.hint,
-      min: f.min,
-      max: f.max,
-    })),
+  readonly fields = computed<readonly RollField[]>(() => {
+    // A damage with no parts is one sum, asked here only beside a second creature's.
+    const own = this.parts().length
+      ? this.typed().map((f) => ({
+          key: f.key,
+          label: f.label,
+          hint: f.hint,
+          min: f.min,
+          max: f.max,
+        }))
+      : [{ key: 'sum', label: this.label(), hint: this.hint(), ...this.range() }];
+    // The second creature's field is the last.
+    const second = this.s.second?.field(cantripNames(this.name).spell);
+    return second ? [...own, second] : own;
+  });
+  /** Under the typed fields: what the app adds, to the target and to a second creature. */
+  readonly note = computed(() =>
+    this.s.second.note(this.flat(), this.targetLabel(), this.bonusLine()),
   );
   /** "Sem o + 3: o app soma o bônus.": the fixed number the player does not type. */
   readonly bonusLine = computed(() =>
@@ -58,8 +74,12 @@ export class AttackDamage {
   readonly applyLabel = (total: number | null): string =>
     total === null ? 'Aplicar dano' : `Aplicar ${total} de dano`;
   readonly flat = computed(() =>
-    activeParts(this.parts(), this.s.picks()).reduce((sum, p) => sum + p.flat, 0),
+    this.parts().length
+      ? activeParts(this.parts(), this.s.picks()).reduce((sum, p) => sum + p.flat, 0)
+      : this.modifier(),
   );
+  /** The app's button beside the second creature's question: what it rolls of the hit. */
+  readonly rollLabel = computed(() => (this.parts().length ? this.partsLabel() : this.appLabel()));
   /** "Rolar 1d8 + 2d6 + 3 no app": the dice of every part that counts, then the fixed number; with no die marked nothing is rolled. */
   readonly partsLabel = computed(() =>
     this.typed().length > 0

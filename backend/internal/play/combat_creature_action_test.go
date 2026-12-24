@@ -453,7 +453,7 @@ func TestCreatureRider_OfferedToTheMasterAndApplied(t *testing.T) {
 		}
 	}
 	_, err := a.useRider(t, a.caio, e, offers[0].GetId(), playv1.HitRiderChoice_HIT_RIDER_CHOICE_APPLY)
-	wantCode(t, "a player answers a creature's rider", err, connect.CodePermissionDenied)
+	wantRiderOver(t, "a player answers a creature's rider", err) // the same refusal whether the offer exists or not (RN-10)
 	_, err = a.useRider(t, a.master, e, offers[0].GetId(), playv1.HitRiderChoice_HIT_RIDER_CHOICE_STUN)
 	wantCode(t, "a choice of another rider", err, connect.CodeInvalidArgument)
 

@@ -1,7 +1,6 @@
 import { type GetTurnOptionsResponse, ReadiedKind } from '../../../gen/meurpg/play/v1/combat_pb';
 import {
   ActionEconomy,
-  AttackKind,
   DisabledReasonCode,
   type ActionOption,
   type AttackOption,
@@ -18,10 +17,13 @@ import {
   attackDetail,
   attackName,
   damageText,
+  isCantrip,
   rangeText,
   reasonText,
   spellLine,
+  takesWholeAction,
 } from './combat-options';
+import { cantripLineOf } from './cantrip-line';
 
 /**
  * The words and the choices of "Preparar" (#582, boards 582-01, 582-02 and 582-09): the Ready sheet's kinds and lists, the
@@ -102,12 +104,12 @@ const KINDS: readonly Omit<ReadyKindChoice, 'blocked'>[] = [
 
 /** The weapon and natural attacks that can be held; a cantrip that attacks is held as a spell. */
 function heldAttacks(options: TurnOptions): readonly AttackOption[] {
-  return options.attacks.filter((a) => a.attack && a.attack.kind !== AttackKind.SPELL);
+  return options.attacks.filter((a) => a.attack && !takesWholeAction(a.attack));
 }
 
 /** The cantrips that attack or ask for a save: held as a spell, with no slot. */
 function cantripAttacks(options: TurnOptions): readonly AttackOption[] {
-  return options.attacks.filter((a) => a.attack && a.attack.kind === AttackKind.SPELL);
+  return options.attacks.filter((a) => a.attack && takesWholeAction(a.attack));
 }
 
 /** The standard actions the sheet offers under "Outra". */
@@ -234,12 +236,19 @@ export function readySpellRows(
     id: o.attack?.key ?? '',
     title: attackName(o.attack!),
     sub: tight(
-      joinDots([
-        circleLabel(0),
-        o.attack!.saveDc > 0 ? `CD ${o.attack!.saveDc}` : 'ataque de magia',
-        damageText(o.attack!),
-        rangeText(o.attack!),
-      ]),
+      joinDots(
+        [
+          circleLabel(0),
+          o.attack!.saveDc > 0
+            ? `CD ${o.attack!.saveDc}`
+            : isCantrip(o.attack!)
+              ? 'ataque de magia'
+              : '',
+          damageText(o.attack!),
+          rangeText(o.attack!),
+          cantripLineOf(o.attack!).note,
+        ].filter(Boolean),
+      ),
     ),
     blocked: '',
     level: 0,

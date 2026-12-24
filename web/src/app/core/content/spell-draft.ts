@@ -151,9 +151,14 @@ function damageToDraft(s: TableSpell): Partial<SpellDraft> {
   return out;
 }
 
-/** The zone of a stored spell: no control shows it, so the draft carries it through. The effect has its own block. */
+/** The zone and the weapon attack of a stored spell: no control shows them, so the draft carries them through. The effect has
+ * its own block. */
 function keptToDraft(s: TableSpell): Partial<SpellDraft> {
-  return { effect: effectToDraft(s.effect), ...(s.zone ? { kept: { zone: s.zone } } : {}) };
+  const kept = {
+    ...(s.zone ? { zone: s.zone } : {}),
+    ...(s.weaponAttack ? { weaponAttack: s.weaponAttack } : {}),
+  };
+  return { effect: effectToDraft(s.effect), ...(s.zone || s.weaponAttack ? { kept } : {}) };
 }
 
 /** A stored spell, as a form. */
@@ -317,6 +322,7 @@ export function draftToSpell(d: SpellDraft): SpellInit {
     ...(d.mechanic === 'summon' && d.summon ? { summon: draftToSpellSummon(d.summon) } : {}),
     ...effectInit(d),
     ...(d.kept?.zone ? { zone: d.kept.zone } : {}),
+    ...(d.kept?.weaponAttack ? { weaponAttack: d.kept.weaponAttack } : {}),
   };
 }
 

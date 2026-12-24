@@ -2345,21 +2345,39 @@ RETURNING *;
 DELETE FROM hit_riders WHERE pending_id = $1;
 
 -- name: CountHitRidersOfPending :one
--- Whether the damage already opened an offer (one damage offers its rider once).
-SELECT count(*) FROM hit_riders WHERE pending_id = $1;
+-- Whether the damage already opened a creature's rider or a reminder (one damage offers it once; a feature's offer of the
+-- same hit is another).
+SELECT count(*) FROM hit_riders WHERE pending_id = $1 AND kind IN ('creature', 'reminder');
 
 -- name: GetHitRider :one
 SELECT * FROM hit_riders WHERE encounter_id = $1 AND id = $2;
 
 -- name: ListHitRiders :many
-SELECT * FROM hit_riders WHERE encounter_id = $1 ORDER BY created_at, id;
+-- Two effects of one hit have one created_at: the key of each keeps them in one order, hit after hit.
+SELECT * FROM hit_riders WHERE encounter_id = $1 ORDER BY created_at, action_key, id;
 
 -- name: UseHitRider :exec
 UPDATE hit_riders SET used = true, choice = $3 WHERE encounter_id = $1 AND id = $2;
 
--- name: DeleteOpenHitRidersOf :exec
--- The offers of an attacker's earlier hits go when it attacks again.
-DELETE FROM hit_riders WHERE attacker_id = $1 AND NOT used;
+-- name: InsertFeatureHitRider :exec
+-- The offer a table feature's push or pull opens on a hit (play/riders). action_key is the rider's key, pending_id the
+-- hit's damage and turn_key the turn it lasts.
+INSERT INTO hit_riders (encounter_id, attacker_id, target_id, kind, round, created_at, action_key, pending_id, turn_key)
+VALUES ($1, $2, $3, 'feature', $4, $5, $6, $7, $8);
+
+-- name: CloseHitRidersOfTurn :many
+-- A once-a-turn rider was applied: the other offers of it that the attacker has open in the turn close. The ids are
+-- what the undo of the answer opens again.
+WITH changed AS (
+    UPDATE hit_riders SET used = true
+    WHERE encounter_id = $1 AND attacker_id = $2 AND action_key = $3 AND turn_key = $4 AND NOT used
+    RETURNING id
+)
+SELECT id FROM changed ORDER BY id;
+
+-- name: ReopenHitRiders :exec
+-- The undo of an answer: the offer and the ones it closed are open again.
+UPDATE hit_riders SET used = false, choice = NULL WHERE encounter_id = $1 AND id = ANY(sqlc.arg(ids)::uuid[]);
 
 -- name: ListFreeRollEvents :many
 -- The free dice roller's rolls of the session (MR-052), newest first. A player's list asks for

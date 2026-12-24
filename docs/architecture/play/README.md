@@ -92,6 +92,7 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 | `play/playdb` | The sqlc queries (generated) |
 | `play/voice` | The voice generator and its fake |
 | `play/castrow` | What the row of a cast made outside a combat keeps, over plain values: its audience from the scene, at the cast and at the finish of a long casting, who is out of it and who reads it, the timed duration, the rest that ends it, the dice faces and the API spellings of the row |
+| `play/sourcenames` | The messages of an answer that name a feature next to its content key, and the names filled beside them |
 | `play/damagesteps` | What a damage comes to after resistance, vulnerability, immunity and flat reductions, the steps as the store keeps them (JSON), the modifiers a sheet and an effect give (a sheet's resistance, immunity or vulnerability among them), and the Portuguese text of each step with the hiding of an effect the master does not show, and whether Relentless Endurance holds a damage |
 | `play/cutting` | Cutting Words over plain values: which bards are asked about an NPC's check and which may still cut it at the answer (the setting, the hit points, the sight, the name the bard may read), the order and the states of the asks as the rows spell them, which kinds of roll a bard's "Perguntar" asks about in a combat (`AsksRoll`, for an enemy's roll and an ally's), the settled total, the checks the picker offers, the totals each bard's line of a group of cuts reads (`Chain`) and the master's line of a held action that was dropped (`Dropped`) |
 | `play/against` | What a saving throw is against, from its source (a spell, an effect that lasts, a trap), for the advantages of a trait, a table feature or a magic item that hold against one kind of source |
@@ -152,6 +153,10 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 | `play/puzzlekinds` | The kinds of puzzle (lights, lock, pillars, riddle, sequence, cipher): how each checks what the master wrote, starts, moves, is solved, and its fewest moves |
 | `play/waitline` | What the open reaction windows a member does not answer say of the wait: who is waited for and what the first of them holds |
 | `play/vitalsdiff` | What a change of a character's vitals is: the changes a heal and a damage on a beast form ask for, the states one ended, the payload of the event of a correction (the numbers before and after) and what a resource pool of the vitals reads as (uses left, name, recharge) |
+| `play/spellarea` | How a spell's area of effect is laid on a grid: where its origin may be, its shape and its size |
+| `play/words` | The words the rows and events keep for some of the API's enums, read both ways |
+| `play/riders` | What a hit offers: the monk's offers, their choices and saves, a feature's push or pull (who may answer, when it opens, how far) and the line of an answered offer |
+| `play/seconddmg` | The second creature of a weapon cantrip: who may be picked beside a hit's target, what it takes and its roll |
 | `play/command` | When a creature does what its owner gives it, over plain values: the order to a creature its owner's bonus action commands, the attack a warlock gives up to the familiar of the Pact of the Chain, and options turned off with a reason |
 | `play/seat` | Where a creature that its owner's bonus action commands sits in the order, when it is in the turn and whose place the order passes |
 | `play/summoned` | What a casting that brings creatures records, over plain values: where a creature came from, the casting the roster keeps and the spell its concentration is on |

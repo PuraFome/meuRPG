@@ -23,6 +23,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/floors"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seconddmg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -68,7 +69,9 @@ type partRecord struct {
 	Selected  bool   `json:"selected,omitempty"`
 	Available bool   `json:"available,omitempty"`
 	Reason    string `json:"reason,omitempty"`
-	NeedsSlot bool   `json:"needs_slot,omitempty"`
+	// MasterReason is what the master reads in place of Reason, which leaves a hidden line unnamed.
+	MasterReason string `json:"master_reason,omitempty"`
+	NeedsSlot    bool   `json:"needs_slot,omitempty"`
 	// Conditional: the dice count only when a fact about the target holds, which the
 	// player is not told (the extra die of Divine Smite against an undead or a fiend).
 	Conditional bool `json:"conditional,omitempty"`
@@ -139,13 +142,7 @@ type partRoll struct {
 	GroupHidden bool   `json:"group_hidden,omitempty"`
 }
 
-type rerolled struct {
-	Index int32 `json:"i"`
-	From  int32 `json:"from"`
-	To    int32 `json:"to"`
-	// SourceKey is the feature of the table that rolled the die again; empty for Great Weapon Fighting.
-	SourceKey string `json:"source_key,omitempty"`
-}
+type rerolled = seconddmg.Reroll
 
 func readParts(raw []byte) []partRecord {
 	var out []partRecord
@@ -227,6 +224,7 @@ type hitFacts struct {
 	planned []partRecord
 	// power is the trade the attack made, when it made one: the flat part of its damage.
 	power *powerAttackEvent
+	adds  []partRecord // what a cantrip made with a weapon has beside its own damage (cantripParts)
 }
 
 // scene is the rules' ExtraScene for the hit.
@@ -295,9 +293,9 @@ func (h hitFacts) enemyNearTarget() bool {
 func (h hitFacts) buildParts() []partRecord {
 	scene := h.scene()
 	extras := combat.Offered(scene)
-	autos := automaticLines(scene)
+	autos := append(automaticLines(scene), h.attack.CantripHit()...)
 	reroll := h.sheet.Traits.GreatWeaponFighting && h.attack.Weapon && h.attack.Melee && h.attack.TwoHanded
-	maneuvers := append(append(h.maneuverParts(), h.extraDamageParts()...), h.hitEffectParts()...)
+	maneuvers := slices.Concat(h.maneuverParts(), h.extraDamageParts(), h.hitEffectParts(), h.adds)
 	if len(extras) == 0 && len(autos) == 0 && !reroll && len(maneuvers) == 0 && len(h.planned) == 0 && h.power == nil {
 		return nil
 	}
@@ -390,6 +388,7 @@ func (h hitFacts) extraDamageParts() []partRecord {
 		}
 		if sp.Available {
 			sp.Available, sp.Reason = h.extraDamageHolds(x, sp, used)
+			sp.MasterReason = damagesteps.MasterRefusal(x, sp.Reason)
 		}
 		out = append(out, sp)
 	}
@@ -398,18 +397,11 @@ func (h hitFacts) extraDamageParts() []partRecord {
 
 // extraDamageHolds says an extra_damage can be added to this hit, and why not when it cannot.
 func (h hitFacts) extraDamageHolds(x link.ExtraDamage, sp partRecord, used featurestate.State) (bool, string) {
-	ranged := !h.attack.Melee || h.thrownAtRange()
-	switch {
-	case sp.Once && used.Used(x.Key, stateNowOf(h.enc)):
+	if sp.Once && used.Used(x.Key, stateNowOf(h.enc)) {
 		return false, "Já usado neste turno"
-	case x.Weapon == rules.ExtraDamageMeleeWeapon && ranged:
-		return false, "Só vale com arma corpo a corpo"
-	case x.Weapon == rules.ExtraDamageRangedWeapon && !ranged:
-		return false, "Só vale com arma à distância"
-	case x.Applies == rules.ExtraDamageLargerTarget && combat.SizeRank(h.target.Size) <= combat.SizeRank(h.attacker.Size):
-		return false, "O alvo não é maior que você"
 	}
-	return true, ""
+	why := damagesteps.ExtraRefusal(x, h.attack, !h.attack.Melee || h.thrownAtRange(), combat.SizeRank(h.target.Size) > combat.SizeRank(h.attacker.Size))
+	return why == "", why
 }
 
 // tableExtraDamage is partRecord.Table of an extra_damage part; extraDamageMax bounds its flat damage.
@@ -438,7 +430,7 @@ func (h hitFacts) label(key string) string {
 	case combat.AutoImprovedDivineSmite:
 		return h.names("feature:improved-divine-smite")
 	}
-	return key
+	return cmp.Or(h.names(key), key) // the spell of a cantrip made with a weapon
 }
 
 var extraSources = map[string]string{
@@ -451,7 +443,7 @@ var extraSources = map[string]string{
 // fromExtra stores an extra. Sneak Attack, Hunter's Mark and Colossus Slayer are of the
 // weapon's damage type; the smite is radiant.
 func (h hitFacts) fromExtra(e combat.Extra, kind string) partRecord {
-	typ := h.attack.DamageType
+	typ := cmp.Or(e.DamageType, h.attack.DamageType)
 	switch e.Key {
 	case combat.ExtraDivineSmite, combat.ExtraDivineSmiteExtra, combat.AutoImprovedDivineSmite:
 		typ = "damage-type:radiant"
@@ -459,8 +451,8 @@ func (h hitFacts) fromExtra(e combat.Extra, kind string) partRecord {
 		typ = h.attack.DamageType // a bonus to the weapon's damage
 	}
 	return partRecord{
-		Key: e.Key, Label: h.label(e.Key), Kind: kind, Count: clamp32(e.Count, 0, 100), Sides: clamp32(e.Sides, 0, 100), Flat: clamp32(e.Flat, 0, 100),
-		DamageType: typ, Source: extraSources[e.Key], Choosable: !e.Auto && e.Key != combat.ExtraDivineSmiteExtra,
+		Key: e.Key, Label: h.label(e.Key), Kind: kind, Count: clamp32(e.Count, 0, 100), Sides: clamp32(e.Sides, 0, 100), Flat: clamp32(e.Flat, 0, extraDamageMax),
+		DamageType: typ, Source: cmp.Or(e.Source, extraSources[e.Key]), Choosable: !e.Auto && e.Key != combat.ExtraDivineSmiteExtra,
 		Selected: e.Selected, Available: e.Available, Reason: e.Reason, NeedsSlot: e.NeedsSlot, Conditional: e.Conditional,
 	}
 }
@@ -489,6 +481,17 @@ func partsProtoFor(p playdb.PendingDamage, rule combat.CriticalRule, damageTypeP
 		out = append(out, partProto(sp, p, rule, damageTypePT, reads))
 	}
 	return out
+}
+
+// nameForMaster writes the reasons the master reads in full.
+func nameForMaster(out []*playv1.DamagePart, parts []partRecord) {
+	for _, sp := range parts {
+		for _, o := range out {
+			if sp.MasterReason != "" && o.GetKey() == sp.Key {
+				o.ReasonPt = sp.MasterReason
+			}
+		}
+	}
 }
 
 // shownPart is what a viewer reads of a part's dice and words: the part's own, or, for a spell's hit part a viewer
@@ -1157,7 +1160,7 @@ func (s *Service) hitParts(ctx context.Context, c *combatTx, campaignID string, 
 	}
 	h := hitFacts{
 		attacker: attacker, target: target, sheet: sheet, attack: attack, weaponBonus: weaponBonus, mode: mode, disadvantaged: disadvantaged,
-		cs: in.cs, states: in.states, enc: c.enc, viewer: v, names: names, opportunity: opportunity, power: power,
+		cs: in.cs, states: in.states, enc: c.enc, viewer: v, names: names, opportunity: opportunity, power: power, adds: cantripParts(attack, dies),
 	}
 	if h.targetHurt, err = s.isHurt(ctx, c, campaignID, target); err != nil {
 		return nil, err
@@ -1191,21 +1194,33 @@ func (s *Service) hitParts(ctx context.Context, c *combatTx, campaignID string, 
 	return kept, c.q.SetPendingDamageParts(ctx, playdb.SetPendingDamagePartsParams{ID: pendingID, Parts: kept})
 }
 
-// storeBonusParts stores the parts of a cantrip's hit with a damage of another type: its own, and one fixed
-// part for each, then the dice of the table's options. It gives them as they are stored.
+// storeBonusParts stores the parts of a cantrip's hit with a damage of another type or a die of the table's options:
+// its own, then those. It gives them as they are stored.
 func storeBonusParts(ctx context.Context, c *combatTx, attack link.Attack, bonus int, pendingID string, dies []partRecord) ([]byte, error) {
-	if len(attack.Bonuses)+len(dies) == 0 {
+	adds := cantripParts(attack, dies)
+	if len(adds) == 0 {
 		return nil, nil
 	}
 	parts := []partRecord{hitFacts{attack: attack, weaponBonus: bonus}.weaponPart(false)}
+	kept := mustJSON(append(parts, adds...))
+	return kept, c.q.SetPendingDamageParts(ctx, playdb.SetPendingDamagePartsParams{ID: pendingID, Parts: kept})
+}
+
+// cantripParts are what a cantrip's hit has beside its own damage: one fixed part for each damage of another type, then
+// the dice of the table's options.
+func cantripParts(attack link.Attack, dies []partRecord) []partRecord {
+	var out []partRecord
 	for _, b := range attack.Bonuses {
-		parts = append(parts, partRecord{
-			Key: b.Key, Label: b.NamePT, Kind: partAuto, Flat: clamp32(b.Amount, 0, extraDamageMax), DamageType: b.DamageType,
+		key := b.Key
+		if attack.Weapon {
+			key = combat.ExtraCantripBonus + b.Key
+		}
+		out = append(out, partRecord{
+			Key: key, Label: b.NamePT, Kind: partAuto, Flat: clamp32(b.Amount, 0, extraDamageMax), DamageType: b.DamageType,
 			Source: b.Key, Selected: true, Available: true,
 		})
 	}
-	kept := mustJSON(append(parts, dies...))
-	return kept, c.q.SetPendingDamageParts(ctx, playdb.SetPendingDamagePartsParams{ID: pendingID, Parts: kept})
+	return append(out, dies...)
 }
 
 // isHurt says the combatant is below its hit point maximum.
@@ -1407,6 +1422,7 @@ func dtPT(key string) string { return damageTypePT[key] }
 // damage get the steps; a creature's or an NPC's are the master's alone (RN-20).
 func (s *Service) pendingView(ctx context.Context, campaignID string, p playdb.PendingDamage, cs []playdb.Combatant, v combatViewer) *playv1.PendingDamage {
 	out := pendingProto(p, cs)
+	nameWaiting(out, p)
 	reads := v.master // the dice of a spell's hit part are the attacker's and the master's
 	if j := slices.IndexFunc(cs, func(c playdb.Combatant) bool { return c.ID == conv.OrZero(p.AttackerID) }); j >= 0 {
 		out.AttackKey = shownKey(v, cs[j], p.AttackKey) // a stat block action's key names the creature's type (RN-20)
@@ -1416,6 +1432,9 @@ func (s *Service) pendingView(ctx context.Context, campaignID string, p playdb.P
 		out.Figure = statblock.FigureKind(conv.OrZero(p.Figure))
 	}
 	out.Parts = partsProtoFor(p, ruleOfPending(p), dtPT, reads)
+	if v.readsFailureCause() {
+		nameForMaster(out.Parts, readParts(p.Parts))
+	}
 	s.dropTakenDies(ctx, p, out)
 	i := slices.IndexFunc(cs, func(c playdb.Combatant) bool { return c.ID == p.TargetID })
 	if i >= 0 && !v.master && holdsHP(cs[i]) && !v.owns(cs[i]) {
@@ -1431,6 +1450,8 @@ func (s *Service) pendingView(ctx context.Context, campaignID string, p playdb.P
 	if p.Status == pendingAwaitingRoll && slices.ContainsFunc(out.Parts, func(d *playv1.DamagePart) bool { return d.GetNeedsSlot() }) {
 		s.addSlotOptions(ctx, campaignID, out, p, cs)
 	}
+	s.addSecondCreatures(ctx, campaignID, out, p, cs, reads)
+	s.nameMoveMark(ctx, campaignID, out, p, reads)
 	return out
 }
 

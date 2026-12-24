@@ -65,6 +65,16 @@ const (
 	// ReasonBonusActionSpellLimit: a spell cast with a bonus action leaves no
 	// other spell for the turn but a cantrip of 1 action, in either order.
 	ReasonBonusActionSpellLimit = "BONUS_ACTION_SPELL_LIMIT"
+	// ReasonNoMeleeWeapon: a cantrip made with a weapon, with no melee weapon
+	// on the sheet to make it with. The API has no code for it: it carries its sentence.
+	ReasonNoMeleeWeapon = "NO_MELEE_WEAPON"
+	// ReasonNoWeaponAttack: a cantrip made with a weapon that has no line for another cause (no class casts it,
+	// or a grant with a limit of uses). It carries its sentence, as ReasonNoMeleeWeapon does.
+	ReasonNoWeaponAttack = "NO_WEAPON_ATTACK"
+	// ReasonBeastForm: a cantrip made with a weapon, by a character in a beast form that casts no spells;
+	// ReasonBeastSpells: by one that does (Beast Spells), whose beast still has no weapon.
+	ReasonBeastForm   = "BEAST_FORM"
+	ReasonBeastSpells = "BEAST_SPELLS"
 	// ReasonReactionOnlyWhenHit: Shield, which is only cast when an attack
 	// hits the caster, never on their own turn.
 	ReasonReactionOnlyWhenHit = "REACTION_ONLY_WHEN_HIT"
@@ -203,8 +213,8 @@ func Options(d rules.Derived, turn TurnState, u Usage) TurnOptions {
 	// already, so they are left out of the spells below.
 	cantripAttacks := map[string]bool{}
 	for _, a := range d.Attacks {
-		if a.Kind == "spell" {
-			cantripAttacks[a.Key] = true
+		if a.WholeAction() {
+			cantripAttacks[cmp.Or(a.CastSpellKey, a.Key)] = true // a cantrip made with a weapon is no spell to cast either
 		}
 		out.Attacks = append(out.Attacks, sheetAttackOption(d, turn, out.Economy, castCantrip, a))
 	}
@@ -212,15 +222,53 @@ func Options(d rules.Derived, turn TurnState, u Usage) TurnOptions {
 		if !cs.Prepared || cantripAttacks[cs.Spell.Key] {
 			continue
 		}
-		out.Spells = append(out.Spells, spellOption(d, turn, u, cs.Spell))
+		o := spellOption(d, turn, u, cs.Spell)
+		if cs.Spell.WeaponAttack {
+			o = withoutWeaponLine(d, o)
+		}
+		out.Spells = append(out.Spells, o)
 	}
-	out.Spells = append(out.Spells, grantedOptions(d, turn, u)...)
+	out.Spells = append(out.Spells, grantedWithoutRows(d, turn, u, cantripAttacks)...)
 	sortSpells(out.Spells)
 	for _, a := range d.StandardActions {
 		out.StandardActions = append(out.StandardActions, actionOption(d, turn, u, a))
 	}
 	for _, a := range d.Actions {
 		out.FeatureActions = append(out.FeatureActions, flurryOption(d, turn, actionOption(d, turn, u, a)))
+	}
+	return out
+}
+
+// withoutWeaponLine is the option of a cantrip made with a weapon that has no line on the sheet: off.
+func withoutWeaponLine(d rules.Derived, o SpellOption) SpellOption {
+	code := ReasonNoWeaponAttack
+	switch {
+	case d.BeastForm && len(d.Spellcasting) == 0:
+		code = ReasonBeastForm
+	case d.BeastForm:
+		code = ReasonBeastSpells
+	case !d.HasMeleeWeapon:
+		code = ReasonNoMeleeWeapon
+	}
+	o.Option, o.Slots = Option{Reason: &Reason{Code: code}}, nil
+	return o
+}
+
+// grantedWithoutRows are the grants' options, without those of a cantrip made with a weapon that has attack lines:
+// it is rolled with them, never cast. One with no line is off.
+func grantedWithoutRows(d rules.Derived, turn TurnState, u Usage, cantripAttacks map[string]bool) []SpellOption {
+	var out []SpellOption
+	for _, o := range grantedOptions(d, turn, u) {
+		switch {
+		case !o.Spell.WeaponAttack:
+		case cantripAttacks[o.Spell.Key]:
+			continue
+		case o.Grant.AtWill || d.BeastForm:
+			o = withoutWeaponLine(d, o)
+		default: // a limit of uses, which a line would not spend
+			o.Option, o.Slots = Option{Reason: &Reason{Code: ReasonNoWeaponAttack}}, nil
+		}
+		out = append(out, o)
 	}
 	return out
 }
@@ -251,12 +299,12 @@ func sheetAttackOption(d rules.Derived, turn TurnState, e Economy, castCantrip b
 	// Extra Attack belongs to the Attack action, that is, to weapon attacks: a
 	// cantrip is cast with the whole action (SRD 5.1).
 	opt := attackOption(e.AttacksPerAction, turn)
-	if a.Kind == "spell" {
+	if a.WholeAction() {
 		opt = economyOption(rules.EconomyAction, turn)
 	}
 	ao := AttackOption{Option: opt, Attack: a}
 	switch {
-	case a.Kind == "spell":
+	case a.WholeAction():
 		// The beams of the cast that spent the action are still its own.
 		if left := beamsLeft(d, turn, a); left > 0 {
 			ao.Option, ao.BeamsLeft = Option{Enabled: true}, left
@@ -277,7 +325,7 @@ const FlurryOfBlowsKey = "feature:flurry-of-blows"
 
 // bonusTraits is what the bonus action rules read of a sheet attack.
 func bonusTraits(a rules.Attack) AttackTraits {
-	return AttackTraits{Spell: a.Kind == "spell", Melee: a.Melee, Light: a.Light, Unarmed: a.Key == rules.UnarmedStrikeKey, MartialArts: a.MartialArts}
+	return AttackTraits{Spell: a.WholeAction(), Melee: a.Melee, Light: a.Light, Unarmed: a.Key == rules.UnarmedStrikeKey, MartialArts: a.MartialArts}
 }
 
 // ContestAttackKey marks that the Attack action was taken with a grapple or a shove
@@ -312,7 +360,7 @@ func lastAttackOf(d rules.Derived, turn TurnState) (rules.Attack, bool) {
 // castWithCantrip says the action of this turn went to a cantrip.
 func castWithCantrip(d rules.Derived, turn TurnState) bool {
 	last, ok := lastAttackOf(d, turn)
-	return ok && turn.ActionUsed && last.Kind == "spell"
+	return ok && turn.ActionUsed && last.WholeAction()
 }
 
 // beamsLeft is how many beams of the cantrip such a cast still has: the cast
@@ -331,7 +379,7 @@ func beamsLeft(d rules.Derived, turn TurnState, a rules.Attack) int {
 // attack.
 func attackActionTaken(d rules.Derived, turn TurnState) bool {
 	last, ok := lastAttackOf(d, turn)
-	return ok && turn.ActionUsed && turn.AttacksMade > 0 && last.Kind != "spell"
+	return ok && turn.ActionUsed && turn.AttacksMade > 0 && !last.WholeAction()
 }
 
 // bonusAttackOption turns an attack the Attack action cannot make any more into
@@ -344,7 +392,7 @@ func bonusAttackOption(d rules.Derived, turn TurnState, ao AttackOption) AttackO
 	last, _ := lastAttackOf(d, turn)
 	kind := BonusAttack(BonusAttackTurn{
 		AttackAction: attackActionTaken(d, turn), FlurryLeft: turn.FlurryLeft, Last: bonusTraits(last), FrenzyReady: turn.FrenzyReady,
-		NoSecondLight: SecondLightWeaponMissing(countLight(d.Attacks, func(a rules.Attack) bool { return a.Melee && a.Light })),
+		NoSecondLight: SecondLightWeaponMissing(countLight(d.Attacks, func(a rules.Attack) bool { return a.Melee && a.Light && !a.WholeAction() })),
 	}, bonusTraits(ao.Attack))
 	if kind == BonusNone {
 		return ao

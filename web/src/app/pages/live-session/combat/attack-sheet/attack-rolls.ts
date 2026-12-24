@@ -53,6 +53,7 @@ import { EFFECT_DIE_FACES, attackShow, inspirationShow, rollRefusal } from './at
 import type { AttackState } from './attack-state';
 import type { PowerTrade } from './power-trade';
 import { typedFacesOf } from './typed-extras';
+import { usesByKey } from './roll-riding';
 
 /** The requests of the sheet that roll: the d20, the damage, and the follow-up of a hit that waited for a reaction.
  * Plain class the attack sheet builds. */
@@ -69,20 +70,7 @@ export class AttackRolls {
   /** The weapon-attack table dice with the uses left; read again when a roll finds none left. */
   readonly maneuverDice = signal<readonly ManeuverDieOption[]>([]);
   /** The same by key, for the offer. */
-  readonly maneuverUses = computed(() =>
-    Object.fromEntries(
-      this.maneuverDice().flatMap((o) =>
-        o.die
-          ? [
-              [
-                o.die.key,
-                { resource: o.die.resource, left: o.usesLeft, resourceNamePt: o.resourceNamePt },
-              ],
-            ]
-          : [],
-      ),
-    ),
-  );
+  readonly maneuverUses = computed(() => usesByKey(this.maneuverDice()));
   /** One key per attack roll (target and die): the same values again are a retry, others a new attack. */
   private readonly attackKeys = new ActionKey();
   /** The damage of the hit: one key for each die, so the same die again is a retry and another die (typed after an app roll was lost) is a new request. */
@@ -202,8 +190,9 @@ export class AttackRolls {
   rollDamage(
     die: DamageDie | { readonly parts: true },
     typedParts?: readonly TypedEntry[],
+    secondSum?: number,
   ): Promise<void> {
-    return this.damageRolls.rollDamage(die, typedParts);
+    return this.damageRolls.rollDamage(die, typedParts, secondSum);
   }
 
   rollDamageParts(sums: number[]): Promise<void> {
