@@ -263,14 +263,15 @@ func (s *Service) rideWrite(ctx context.Context, c *combatTx, call rideCall, don
 	*done = rideDone{rider: after, mount: mount, from: squareOfState(moveStateOf(rider)), secret: rider.Hidden || mount.Hidden}
 	made := rideEvent(c.enc, rider, mount, to, cost, done.secret)
 	made.Join = joined
-	// The rider steps onto another square of the same map as a move does: the areas spells keep on it and the traps look at it.
-	if err := s.zonesAfterSteps(ctx, c, zoneStep{Who: rider.ID, From: done.from, Path: []grid.Square{to}, Travels: true}); err != nil {
-		return nil, err
-	}
-	if call.dismount { // a marked rider leaves its square on its own: its mark fires (the mount's stays)
+	// A marked rider that spends movement to leave its square fires its mark, not the mount's, before the areas, as a walk does.
+	if cost > 0 && to != squareOfCombatant(rider) {
 		if err := s.fireMoveMarks(ctx, c, cs, after); err != nil {
 			return nil, err
 		}
+	}
+	// The rider steps onto another square of the same map as a move does: the areas spells keep on it and the traps look at it.
+	if err := s.zonesAfterSteps(ctx, c, zoneStep{Who: rider.ID, From: done.from, Path: []grid.Square{to}, Travels: true}); err != nil {
+		return nil, err
 	}
 	return s.fireTrapOnRide(ctx, c, call, cs, rider, after, to, made, done)
 }
