@@ -33,6 +33,8 @@ const e = encounter({
 const tab = mineTabs(e).find((t) => t.id === 'c')!;
 
 describe('the header and the bar of a commanded creature (#874)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   function hero(owner: typeof brasa | null, wide = true) {
     vi.stubGlobal('matchMedia', () => ({
       matches: wide,
