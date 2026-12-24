@@ -54,13 +54,16 @@ const CHIPS = new Map<AttackDistance, string>([
 export interface DistanceAttack {
   readonly ranged: boolean;
   readonly thrownMelee: boolean;
+  /** The melee reach the attack's line says (`Attack.reach_ft`, 0 for the usual 5 ft). */
+  readonly reachFt?: number;
 }
 
 export function distanceAttackOf(a: {
   readonly melee: boolean;
   readonly thrown: boolean;
+  readonly reachFt: number;
 }): DistanceAttack {
-  return { thrownMelee: a.melee && a.thrown, ranged: !a.melee };
+  return { thrownMelee: a.melee && a.thrown, ranged: !a.melee, reachFt: a.reachFt };
 }
 
 /** How far one target is, as a sheet of a combat without a map draws it (#1165): the chips, the choice and its line. */
@@ -104,7 +107,7 @@ function lineOf(option: AttackDistanceOption, attack: DistanceAttack, master: bo
 /**
  * The row of one target, or `null` when there is nothing to say: on a map, and for an attack made from beside alone. The chips are
  * the target's entries (`at_distance`) in the order of the attack's `distances`. It opens beside when the two already are, else
- * beside for a thrown melee weapon, else within reach; `picked` holds while it is one of the chips.
+ * beside for a thrown melee weapon of 1,5 m reach, else within reach; `picked` holds while it is one of the chips.
  */
 export function distanceRow(i: {
   readonly distances: readonly AttackDistanceOption[];
@@ -140,7 +143,8 @@ function chosenOption(
   options: readonly AttackDistanceOption[],
   i: Parameters<typeof distanceRow>[0],
 ): AttackDistanceOption | undefined {
-  const open = i.target?.beside || i.attack.thrownMelee ? BESIDE : IN_REACH;
+  const near = i.attack.thrownMelee && (i.attack.reachFt ?? 0) <= 5; // as play/distance's byNature
+  const open = i.target?.beside || near ? BESIDE : IN_REACH;
   const find = (d: AttackDistance | null | undefined) => options.find((o) => o.distance === d);
   return find(i.picked) ?? find(open) ?? find(IN_REACH) ?? options[0];
 }
