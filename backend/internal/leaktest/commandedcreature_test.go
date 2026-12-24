@@ -191,75 +191,91 @@ func TestWhyACreatureTakesNoOrderIsItsOwnersAlone(t *testing.T) {
 	w.wantNothingLeaked()
 }
 
-// A creature the other player does not see, listed near a sphere, is asked as its owner's part ends: the combat, its log
-// and the table screen of the others hold nothing of it. The master holds it (the positive control).
-func TestAHiddenCommandedCreatureNearASphereShowsNothingToTheOthers(t *testing.T) {
-	w, creatureID := commandedWorld(t)
-	ctx := t.Context()
-	m, id := w.master, w.encounter.GetId()
-	read := func(p *person) *playv1.Encounter {
-		return must(p.combat.GetEncounter(ctx, rq(&playv1.GetEncounterRequest{CampaignId: w.campaign}))).GetEncounter()
-	}
-	endTurn := func() {
-		e := read(m)
-		must(m.combat.EndTurn(ctx, rq(&playv1.EndTurnRequest{CampaignId: w.campaign, EncounterId: id, IdempotencyKey: newKey(), ExpectedCombatantId: e.GetCurrentCombatantId(), ExpectedRound: e.GetRound()})))
-	}
-	passTo := func(label string) {
-		who := w.combatantNamed(label)
-		for range 12 {
-			if read(m).GetCurrentCombatantId() == who {
-				return
-			}
-			endTurn()
+// commandedCombat is the combat as p reads it now.
+func (w *world) commandedCombat(p *person) *playv1.Encounter {
+	w.t.Helper()
+	return must(p.combat.GetEncounter(w.t.Context(), rq(&playv1.GetEncounterRequest{CampaignId: w.campaign}))).GetEncounter()
+}
+
+// endCommandedTurn has the master end the turn on course.
+func (w *world) endCommandedTurn() {
+	w.t.Helper()
+	e := w.commandedCombat(w.master)
+	must(w.master.combat.EndTurn(w.t.Context(), rq(&playv1.EndTurnRequest{CampaignId: w.campaign, EncounterId: e.GetId(), IdempotencyKey: newKey(), ExpectedCombatantId: e.GetCurrentCombatantId(), ExpectedRound: e.GetRound()})))
+}
+
+// passCommandedTo ends turns until the combatant of the label is on turn.
+func (w *world) passCommandedTo(label string) {
+	w.t.Helper()
+	who := w.combatantNamed(label)
+	for range 12 {
+		if w.commandedCombat(w.master).GetCurrentCombatantId() == who {
+			return
 		}
-		t.Fatalf("%s never came on turn", label)
+		w.endCommandedTurn()
 	}
-	must(m.combat.SetCombatantHidden(ctx, rq(&playv1.SetCombatantHiddenRequest{CampaignId: w.campaign, EncounterId: id, CombatantId: creatureID, IdempotencyKey: newKey(), Hidden: true})))
-	passTo("Toren")
+	w.t.Fatalf("%s never came on turn", label)
+}
+
+// sphereOverHidden hides the creature, has Toren cast a sphere and the master list the creature near it, and ends the turn
+// of its owner, whose end the sphere asks it at.
+func (w *world) sphereOverHidden(creatureID string) {
+	w.t.Helper()
+	ctx, id := w.t.Context(), w.encounter.GetId()
+	must(w.master.combat.SetCombatantHidden(ctx, rq(&playv1.SetCombatantHiddenRequest{CampaignId: w.campaign, EncounterId: id, CombatantId: creatureID, IdempotencyKey: newKey(), Hidden: true})))
+	w.passCommandedTo("Toren")
 	pensantus := w.combatantNamed("Pensantus")
 	zones := must(w.caio.combat.CastSpell(ctx, rq(&playv1.CastSpellRequest{
 		CampaignId: w.campaign, EncounterId: id, CasterId: w.combatantNamed("Toren"), SpellKey: "spell:flaming-sphere", Slot: &playv1.SpellSlot{Level: 2},
 		Targets: []*playv1.SpellTarget{{CombatantId: pensantus}}, IdempotencyKey: newKey(),
 	}))).GetEncounter().GetZones()
 	if len(zones) != 1 {
-		t.Fatalf("the cast leaves the zones %v, want the sphere", zones)
+		w.t.Fatalf("the cast leaves the zones %v, want the sphere", zones)
 	}
-	list := func(ids ...string) (out []*playv1.SpellZoneMember) {
-		for _, i := range ids {
-			out = append(out, &playv1.SpellZoneMember{CombatantId: i, Near: true})
-		}
-		return out
+	near := func(i string) []*playv1.SpellZoneMember {
+		return []*playv1.SpellZoneMember{{CombatantId: i, Near: true}}
 	}
-	must(m.combat.SetSpellZoneMembers(ctx, rq(&playv1.SetSpellZoneMembersRequest{
-		CampaignId: w.campaign, EncounterId: id, ZoneId: zones[0].GetId(), Seen: list(pensantus), Members: list(creatureID), IdempotencyKey: newKey(),
+	must(w.master.combat.SetSpellZoneMembers(ctx, rq(&playv1.SetSpellZoneMembersRequest{
+		CampaignId: w.campaign, EncounterId: id, ZoneId: zones[0].GetId(), Seen: near(pensantus), Members: near(creatureID), IdempotencyKey: newKey(),
 	})))
-	passTo("Pensantus")
-	endTurn()
+	w.passCommandedTo("Pensantus")
+	w.endCommandedTurn()
+}
 
-	caught := func(p *person) bool {
-		log := must(p.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: id})))
-		for _, r := range log.GetRounds() {
-			for _, en := range r.GetEntries() {
-				if en.GetEffect().GetSourceKey() == "spell:flaming-sphere" && slices.Contains(en.GetEffect().GetTargetLabels(), "Canhão") {
-					return true
-				}
+// logNamesTheCatch says whether p's log has a line of the sphere catching the creature.
+func (w *world) logNamesTheCatch(p *person) bool {
+	w.t.Helper()
+	log := must(p.combat.ListCombatLog(w.t.Context(), rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId()})))
+	for _, r := range log.GetRounds() {
+		for _, en := range r.GetEntries() {
+			if en.GetEffect().GetSourceKey() == "spell:flaming-sphere" && slices.Contains(en.GetEffect().GetTargetLabels(), "Canhão") {
+				return true
 			}
 		}
-		return false
 	}
-	if !caught(m) {
+	return false
+}
+
+// A creature the other player does not see, listed near a sphere, is asked as its owner's part ends: the combat, its log
+// and the table screen of the others hold nothing of it. The master holds it (the positive control).
+func TestAHiddenCommandedCreatureNearASphereShowsNothingToTheOthers(t *testing.T) {
+	w, creatureID := commandedWorld(t)
+	w.sphereOverHidden(creatureID)
+
+	if !w.logNamesTheCatch(w.master) {
 		t.Error("the master's log has no line of the sphere catching the creature")
 	}
-	if caught(w.caio) {
+	if w.logNamesTheCatch(w.caio) {
 		t.Error("another player's log names the creature the sphere caught")
 	}
-	for _, z := range read(w.caio).GetZones() {
+	theirs := w.commandedCombat(w.caio)
+	for _, z := range theirs.GetZones() {
 		if slices.Contains(z.GetNearIds(), creatureID) || slices.Contains(z.GetCaughtIds(), creatureID) {
 			t.Errorf("another player's zone lists the creature: %v", z)
 		}
 	}
-	requireClean(t, w.caio.name, "the combat", jsonOf(read(w.caio)), []string{creatureID})
-	screen := must(m.screen.GetTableScreen(ctx, rq(&playv1.GetTableScreenRequest{CampaignId: w.campaign})))
+	requireClean(t, w.caio.name, "the combat", jsonOf(theirs), []string{creatureID})
+	screen := must(w.master.screen.GetTableScreen(t.Context(), rq(&playv1.GetTableScreenRequest{CampaignId: w.campaign})))
 	requireClean(t, "the table screen", "its read", jsonOf(screen), []string{creatureID})
 	w.wantNothingLeaked()
 }

@@ -12,7 +12,6 @@ import {
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { create } from '@bufbuild/protobuf';
 import { MatIconModule } from '@angular/material/icon';
 
 import { HiddenAreaHitRule } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
@@ -20,7 +19,6 @@ import {
   AreaPlacement,
   type Combatant,
   type SpellTargets,
-  TargetInReachSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { type ActionEconomy, SpellAreaShape } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { TableRulesClient } from '../../../../core/campaigns/table-rules';
@@ -51,8 +49,6 @@ import {
 } from '../../../../core/combat/combat-client-types';
 import { circleLabel } from '../../../../core/combat/combat-grid';
 import type { CombatState } from '../../../../core/combat/combat-state';
-import { isPlayer } from '../../../../core/combat/combat-view';
-import { isCreature } from '../../../../core/combat/creature-names';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { ActionKey } from '../../../../core/connect/idempotency';
 import type { AreaShape } from '../../../../core/combat/spell-area';
@@ -80,6 +76,7 @@ import {
 import { ReleaseWatch, windowClosedRefusal } from '../../../../core/combat/release-watch';
 import { focusSafeWhenGone } from '../release-focus';
 import type { CastMapData, CastRelease } from '../cast-sheet/cast-sheet';
+import { areaCombatants } from './master-area-combatants';
 import { masterPoolStep } from './master-pool-step';
 import { masterSpellRead } from './master-spell-read';
 import { ReadiedRollStep } from '../readied-window-sheet/readied-roll-step';
@@ -256,29 +253,11 @@ export class MasterAreaCast {
   /** The window going away takes the focus to "Voltar à sessão", so it does not fall to the page behind. */
   protected readonly focusDone = focusSafeWhenGone(this.doneButton);
 
-  protected readonly combatants = computed(() => this.data.state.encounter()?.combatants ?? []);
-  /** Everyone placed on the map, hidden ones too: "Centrar em…" for the master. */
-  protected readonly seen = computed(() =>
-    this.combatants()
-      .filter((c) => c.placed && c.id !== this.data.caster.id)
-      .map((c) => create(TargetInReachSchema, { combatantId: c.id, label: c.label })),
-  );
-  protected readonly npcs = computed(
-    () =>
-      new Set(
-        this.combatants()
-          .filter((c) => !isPlayer(c) && !isCreature(c))
-          .map((c) => c.id),
-      ),
-  );
-  protected readonly creatures = computed(
-    () =>
-      new Set(
-        this.combatants()
-          .filter(isCreature)
-          .map((c) => c.id),
-      ),
-  );
+  private readonly marks = areaCombatants(this.data.state, this.data.caster.id);
+  protected readonly combatants = this.marks.combatants;
+  protected readonly seen = this.marks.seen;
+  protected readonly npcs = this.marks.npcs;
+  protected readonly creatures = this.marks.creatures;
   protected readonly subtitle = computed(() => {
     if (this.release) {
       return releaseSubtitle(this.release.reactorLabel, true);
