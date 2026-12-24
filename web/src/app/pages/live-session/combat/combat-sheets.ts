@@ -1,16 +1,11 @@
 import { signal } from '@angular/core';
-import {
-  AreaPlacement,
-  type Combatant,
-  type PendingDamage,
-  type SpellTargets,
-} from '../../../../gen/meurpg/play/v1/combat_pb';
+import { type Combatant, type PendingDamage } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { isRevivify } from '../../../core/revivify/revivify-flow';
 import { openSheet, trackOpen } from '../../../shared/sheet/sheet-host';
 import { SummonSheet, type SummonSheetData } from '../../../shared/summon-sheet/summon-sheet';
 import { AttackSheet, type AttackSheetData } from './attack-sheet/attack-sheet';
 import { attackAriaLabel, attackSheetData } from './attack-sheet/attack-sheet-data';
-import type { MasterAreaCastData } from './area-cast/master-area-cast';
+import type { MasterAreaCastData } from './area-cast/master-area-cast-data';
 import {
   type CreatureActionOutcome,
   MasterCreatureArea,
@@ -34,25 +29,15 @@ import { castRefOfKey, optionOfRef, splitCastRef } from '../../../core/combat/ca
 import type { CastPreset } from './target-mode/target-flow';
 import { openRevivifySheet } from './revivify-sheet/revivify-sheet';
 import { ActionSheets } from './action-sheets';
-import type { AttackOpen, CombatSheetsContext } from './combat-sheets-context';
+import {
+  type AttackOpen,
+  type CombatSheetsContext,
+  type NpcCaster,
+  aimsOnMap,
+  isPlaced,
+} from './combat-sheets-context';
 import { ReactionSheets } from './reaction-sheets';
 import { ReleaseSheets } from './release-sheets';
-
-/** The NPC of the card that casts from its card, and what runs when its sheet closes. */
-interface NpcCaster {
-  readonly who: Combatant;
-  readonly closed: () => void;
-}
-
-/** The spell is put on the map: an area, not creatures picked from a list. */
-function isPlaced(targets: SpellTargets | undefined): boolean {
-  return !!targets && targets.placement !== AreaPlacement.UNSPECIFIED;
-}
-
-/** The player's own attack of a turn, which has a target to tap on the map: not a creature's, a reaction, a damage or a held roll's. */
-function aimsOnMap(req: AttackOpen): boolean {
-  return !req.who && !req.asReaction && !req.resume && !req.held && !req.thrown;
-}
 
 /**
  * Every sheet and dialog the combat screen opens for the player or the master. What each is handed is built by pure

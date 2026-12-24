@@ -29,7 +29,7 @@ import { onlyEconomy } from '../../../../core/combat/master-warns';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import type { VitalsVm } from '../../../../core/play/live-session.types';
 import { SORCERY_POINTS_RESOURCE, poolOf } from '../../../../core/resources/pools';
-import type { MasterAreaCastData } from '../area-cast/master-area-cast';
+import type { MasterAreaCastData } from '../area-cast/master-area-cast-data';
 import type { CastMapData, CastSheetData } from './cast-sheet';
 
 /** A turn's options that carry the spell list: `GetTurnOptions` with its `options` present. */

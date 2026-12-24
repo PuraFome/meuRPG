@@ -15,12 +15,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
 import { HiddenAreaHitRule } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
-import {
-  AreaPlacement,
-  type Combatant,
-  type SpellTargets,
-} from '../../../../../gen/meurpg/play/v1/combat_pb';
-import { type ActionEconomy } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import { AreaPlacement } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { TableRulesClient } from '../../../../core/campaigns/table-rules';
 import { AreaFlow, ownSquareOf } from '../../../../core/combat/area-flow';
 import {
@@ -43,13 +38,8 @@ import {
   spellKind,
 } from '../../../../core/combat/cast-flow';
 import { CombatClient } from '../../../../core/combat/combat-client';
-import {
-  type AreaChoice,
-  type PoolDie,
-  type SlotRef,
-} from '../../../../core/combat/combat-client-types';
+import { type AreaChoice, type PoolDie } from '../../../../core/combat/combat-client-types';
 import { circleLabel } from '../../../../core/combat/combat-grid';
-import type { CombatState } from '../../../../core/combat/combat-state';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { ActionKey } from '../../../../core/connect/idempotency';
 import { type WallChoice, WALL_NEXT, laysWall } from '../../../../core/combat/spell-wall';
@@ -76,7 +66,7 @@ import {
 } from '../../../../core/combat/release-text';
 import { ReleaseWatch, windowClosedRefusal } from '../../../../core/combat/release-watch';
 import { focusSafeWhenGone } from '../release-focus';
-import type { CastMapData, CastRelease } from '../cast-sheet/cast-sheet';
+import type { MasterAreaCastData } from './master-area-cast-data';
 import { areaCombatants } from './master-area-combatants';
 import { SpellUnread } from './spell-unread';
 import { MasterCastSlot } from './master-cast-slot';
@@ -86,29 +76,6 @@ import { ReadiedRollStep } from '../readied-window-sheet/readied-roll-step';
 import { ReleaseBandView } from '../release-band/release-band';
 import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
-
-/** What the page hands the master's area cast. */
-export interface MasterAreaCastData {
-  readonly campaignId: string;
-  readonly encounterId: string;
-  readonly caster: Combatant;
-  readonly spellKey: string;
-  /** The source of the grant the NPC has the spell through; `''` for a spell of its classes. */
-  readonly grantedBy?: string;
-  readonly name: string;
-  /** 0 for a cantrip. */
-  readonly level: number;
-  /** The slot the NPC casts with when the dialog opens, spent from the slots counted on the combatant; `null` for a cantrip and for a leveled spell the NPC has through a grant that allows no slot. */
-  readonly slot: SlotRef | null;
-  /** The NPC's slots to pick from; empty or absent for a cantrip, a grant and a release. */
-  readonly slotRows?: readonly SlotRow[];
-  readonly economy: ActionEconomy;
-  readonly targets: SpellTargets;
-  readonly map: CastMapData;
-  readonly state: CombatState;
-  /** The master releases a readied spell for the player: the slot is the held one (`slot` is `null`), the band says what was prepared. */
-  readonly release?: CastRelease;
-}
 
 /**
  * "Zuk conjura Bola de Fogo" (PM-02d state 11): the master casts an NPC's area spell with the same picker as the player,

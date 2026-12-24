@@ -20,7 +20,8 @@ import { fakeCombatClient } from '../../../../core/combat/combat-client-testing'
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { AreaMap } from '../../../../shared/area-picker/area-map';
-import { MasterAreaCast, type MasterAreaCastData } from './master-area-cast';
+import { MasterAreaCast } from './master-area-cast';
+import type { MasterAreaCastData } from './master-area-cast-data';
 
 const plain = (t: string | null | undefined) =>
   (t ?? '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();

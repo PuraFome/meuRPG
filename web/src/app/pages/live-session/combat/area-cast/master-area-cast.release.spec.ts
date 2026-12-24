@@ -30,7 +30,8 @@ import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { AreaMap } from '../../../../shared/area-picker/area-map';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
-import { MasterAreaCast, type MasterAreaCastData } from './master-area-cast';
+import { MasterAreaCast } from './master-area-cast';
+import type { MasterAreaCastData } from './master-area-cast-data';
 import { nextTurn } from '../../../../../test-settle';
 
 const plain = (t: string | null | undefined) =>

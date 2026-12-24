@@ -186,9 +186,7 @@ export function listOverLimit(
         <p class="note">O mestre confere quem está na área. Você não vê os pontos de vida dos inimigos.</p>
       }
     }
-    @if (outside()) {
-      <app-outside-rule-note [id]="id + '-out'" />
-    }
+    <app-outside-rule-note [id]="id + '-out'" [rows]="rows()" />
     @if (noMap()) {
       <p class="nomap">
         <mat-icon aria-hidden="true">location_off</mat-icon>

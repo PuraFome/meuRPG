@@ -22,7 +22,8 @@ import { slotRows } from '../../../../core/combat/cast-flow';
 import { combatant, encounter, reactionWindow } from '../../../../core/combat/combat-testing';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { AreaMap } from '../../../../shared/area-picker/area-map';
-import { MasterAreaCast, type MasterAreaCastData } from './master-area-cast';
+import { MasterAreaCast } from './master-area-cast';
+import type { MasterAreaCastData } from './master-area-cast-data';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_pb';
 import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
@@ -165,7 +166,9 @@ describe("MasterAreaCast: the master casts an NPC's area spell", () => {
       rangeFt: 150,
       castHitsNobody: true,
     });
-    const { el } = await open(HiddenAreaHitRule.REVEAL, true, '', false, undefined, { targets: silent });
+    const { el } = await open(HiddenAreaHitRule.REVEAL, true, '', false, undefined, {
+      targets: silent,
+    });
     const text = plain(el.textContent);
     expect(text).not.toContain('é aliado');
     expect(text).not.toContain('atinge todos');
@@ -547,14 +550,9 @@ describe('MasterAreaCast: Flaming Sphere', () => {
 
   it('goes back to the map when the cast refuses the square, and names who holds it', async () => {
     const send = vi.fn().mockRejectedValue(held());
-    const { el, button, settle } = await open(
-      HiddenAreaHitRule.REVEAL,
-      false,
-      '',
-      false,
-      send,
-      { targets },
-    );
+    const { el, button, settle } = await open(HiddenAreaHitRule.REVEAL, false, '', false, send, {
+      targets,
+    });
     button('Conjurar').click();
     await settle();
     const alert = el.querySelector('[role="alert"]');
@@ -567,14 +565,9 @@ describe('MasterAreaCast: Flaming Sphere', () => {
 
   it('drops the refusal of a cast when the master goes back to the map', async () => {
     const send = vi.fn().mockRejectedValue(new ConnectError('down', Code.Unavailable));
-    const { el, button, settle } = await open(
-      HiddenAreaHitRule.REVEAL,
-      false,
-      '',
-      false,
-      send,
-      { targets },
-    );
+    const { el, button, settle } = await open(HiddenAreaHitRule.REVEAL, false, '', false, send, {
+      targets,
+    });
     button('Conjurar').click();
     await settle();
     expect(el.querySelector('[role="alert"]')).not.toBeNull();
