@@ -325,42 +325,48 @@ func TestTheHintOfACombatInSetupGoesToWhoReadsIt(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			a := newCastingParty(t)
-			res, err := a.master.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
-				CampaignId: a.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: "Orla",
-				Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
-					BaseScores: &rulesv1.AbilityScores{Strength: 10, Dexterity: 12, Constitution: 12, Intelligence: 10, Wisdom: 16, Charisma: 10}, RaceKey: "race:human",
-					Classes: []*charactersv1.ClassLevel{classLevel("class:cleric", 3, "subclass:life")}, PreparedSpellKeys: []string{blessKey},
-				}}},
-			}))
-			if err != nil {
-				t.Fatalf("CreateCharacter(NPC) error = %v", err)
-			}
-			orla := res.Msg.GetCharacter()
-			target := orla
-			if tc.onToren {
-				target = a.toren
-			}
-			a.mustCastOut(t, a.master, orla, blessKey, slotOfLevel(1), false, []*charactersv1.Character{target})
-			p := plan{
-				npcs: []*playv1.Participant{{CharacterId: orla.GetId()}}, npcRolls: []int{3},
-				players: map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 1}, setup: true,
-			}
-			if tc.revealed {
-				p.reveal = []string{"Orla"}
-			}
-			a.start(t, p)
-			g := newHintRig(t, a.h, a.campaignID, a.master, map[string]*user{"Caio": a.caio, "Ana": a.ana})
-			call, _ := a.advanceFor(t)
-			first := g.first(call, true)
-			replay := g.replay(call, first)
-			for who, want := range map[string]bool{"master": true, "Ana": tc.players, "Caio": tc.players} {
-				for when, heard := range map[string]map[string][]string{"first call": first, "repeat": replay} {
-					if got := slices.Contains(heard[who], kEncounter); got != want {
-						t.Errorf("%s heard encounter_changed in the %s = %v, want %v (heard %v)", who, when, got, want, heard[who])
-					}
-				}
-			}
+			wantSetupHint(t, tc.revealed, tc.onToren, tc.players)
 		})
+	}
+}
+
+// wantSetupHint ends by game time the concentration of a hidden or revealed NPC in a combat in setup, on itself or on Toren.
+func wantSetupHint(t *testing.T, revealed, onToren, players bool) {
+	t.Helper()
+	a := newCastingParty(t)
+	res, err := a.master.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
+		CampaignId: a.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: "Orla",
+		Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
+			BaseScores: &rulesv1.AbilityScores{Strength: 10, Dexterity: 12, Constitution: 12, Intelligence: 10, Wisdom: 16, Charisma: 10}, RaceKey: "race:human",
+			Classes: []*charactersv1.ClassLevel{classLevel("class:cleric", 3, "subclass:life")}, PreparedSpellKeys: []string{blessKey},
+		}}},
+	}))
+	if err != nil {
+		t.Fatalf("CreateCharacter(NPC) error = %v", err)
+	}
+	orla := res.Msg.GetCharacter()
+	target := orla
+	if onToren {
+		target = a.toren
+	}
+	a.mustCastOut(t, a.master, orla, blessKey, slotOfLevel(1), false, []*charactersv1.Character{target})
+	p := plan{
+		npcs: []*playv1.Participant{{CharacterId: orla.GetId()}}, npcRolls: []int{3},
+		players: map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 1}, setup: true,
+	}
+	if revealed {
+		p.reveal = []string{"Orla"}
+	}
+	a.start(t, p)
+	g := newHintRig(t, a.h, a.campaignID, a.master, map[string]*user{"Caio": a.caio, "Ana": a.ana})
+	call, _ := a.advanceFor(t)
+	first := g.first(call, true)
+	replay := g.replay(call, first)
+	for who, want := range map[string]bool{"master": true, "Ana": players, "Caio": players} {
+		for when, heard := range map[string]map[string][]string{"first call": first, "repeat": replay} {
+			if got := slices.Contains(heard[who], kEncounter); got != want {
+				t.Errorf("%s heard encounter_changed in the %s = %v, want %v (heard %v)", who, when, got, want, heard[who])
+			}
+		}
 	}
 }

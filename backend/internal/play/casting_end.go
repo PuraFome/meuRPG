@@ -48,7 +48,7 @@ func (s *Service) closeCast(ctx context.Context, c *combatTx, r playdb.SpellCast
 	if err := s.endCharacterEffectsOfCast(ctx, c, r.ID); err != nil {
 		return r, nil, nil, err
 	}
-	if err := s.freeSetupCombatants(ctx, c, was); err != nil {
+	if err := s.freeCarried(ctx, c, was); err != nil {
 		return r, nil, nil, err
 	}
 	var vitals []*playv1.CharacterVitals

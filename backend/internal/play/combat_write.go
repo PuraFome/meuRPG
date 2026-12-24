@@ -232,9 +232,10 @@ type combatTx struct {
 	// ended: write tells the streams and the fog after the commit (MR-036).
 	told []*playv1.CharacterVitals
 	// creaturesLeft are the characters whose creatures a concentration that ended sent away, and setupChanged that the
-	// combat in setup changed: a keyed event keeps both for its retry (castrow.Told).
+	// combat in setup changed, seen by the players or not: a keyed event keeps them for its retry (castrow.Told).
 	creaturesLeft []string
 	setupChanged  bool
+	setupSeen     bool
 	// endedAir is, for an undo, where the combatants were whose form ended inside the action taken back.
 	endedAir map[string]bool
 	// zonesMoved says the change put, moved or took away a spell zone that changes what is seen (a cloud, a

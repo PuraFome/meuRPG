@@ -15,9 +15,11 @@ type Told struct {
 	Everyone bool     `json:"everyone,omitempty"`
 	Hearers  []string `json:"hearers,omitempty"` // the characters whose players heard the hint
 	Vitals   []string `json:"vitals,omitempty"`  // the characters whose vitals changed
-	// Creatures are the characters whose creatures were sent away, and Setup says the combat in setup changed.
+	// Creatures are the characters whose creatures were sent away; Setup says the combat in setup changed, and SetupSeen
+	// that every player heard of it.
 	Creatures []string `json:"creatures,omitempty"`
 	Setup     bool     `json:"setup,omitempty"`
+	SetupSeen bool     `json:"setupSeen,omitempty"`
 	users     []string // the players of the first call, which are not kept: one may play no character
 }
 

@@ -10,6 +10,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -107,6 +108,9 @@ func (s *Service) endSpellsAtRest(ctx context.Context, c *combatTx, restMinutes 
 		if r.Status != castActive || r.DurationSeconds == nil || int(*r.DurationSeconds) > restMinutes*secondsPerMinute {
 			continue
 		}
+		if err := s.endCarried(ctx, c, r); err != nil {
+			return nil, nil, err
+		}
 		_, v, _, err := s.closeCast(ctx, c, r, castEnded, endRest)
 		if err != nil {
 			return nil, nil, err
@@ -135,20 +139,28 @@ func (s *Service) advanceConcentrations(ctx context.Context, c *combatTx, second
 		if r.Status != castActive || !r.Concentrating || r.DurationSeconds == nil || counted {
 			continue
 		}
-		if left := *r.DurationSeconds - seconds; left > 0 {
-			if err := c.q.SetSpellCastDuration(ctx, playdb.SetSpellCastDurationParams{ID: r.ID, DurationSeconds: &left}); err != nil {
-				return fmt.Errorf("set the time the cast has left: %w", err)
-			}
-			c.castsTold(r)
-			continue
-		}
-		_, vitals, _, err := s.closeCast(ctx, c, r, castEnded, endConcentration)
-		if err != nil {
+		if err := s.passCastTime(ctx, c, r, seconds); err != nil {
 			return err
 		}
-		c.told = append(c.told, vitals...)
 	}
 	return nil
+}
+
+// passCastTime takes the seconds off one running concentration, or ends it when they cover what it has left.
+func (s *Service) passCastTime(ctx context.Context, c *combatTx, r playdb.SpellCast, seconds int32) error {
+	if left := *r.DurationSeconds - seconds; left > 0 {
+		if err := c.q.SetSpellCastDuration(ctx, playdb.SetSpellCastDurationParams{ID: r.ID, DurationSeconds: &left}); err != nil {
+			return fmt.Errorf("set the time the cast has left: %w", err)
+		}
+		c.castsTold(r)
+		return s.shortenSetupRows(ctx, c, r, roundsOfSeconds(*r.DurationSeconds)-roundsOfSeconds(left))
+	}
+	if err := s.endCarried(ctx, c, r); err != nil {
+		return err
+	}
+	_, vitals, _, err := s.closeCast(ctx, c, r, castEnded, endConcentration)
+	c.told = append(c.told, vitals...)
+	return err
 }
 
 // setupEncounter is the session's open combat while it is still in setup, nil otherwise.
@@ -166,38 +178,115 @@ func setupEncounter(ctx context.Context, q *playdb.Queries, sessionID string) (*
 	return &enc, nil
 }
 
-// freeSetupCombatants stops the combatants of a combat in setup concentrating on a carried cast that ended.
-func (s *Service) freeSetupCombatants(ctx context.Context, c *combatTx, r playdb.SpellCast) error {
-	enc, err := setupEncounter(ctx, c.q, c.session.ID)
-	if err != nil || enc == nil || r.CarriedEncounterID == nil || enc.ID != *r.CarriedEncounterID {
+// changeCarried runs change on what the combat in setup that carries the cast holds of it, through the combatant that
+// concentrates on it. A cast no combat carries asks nothing of the database. A combat in setup has no windows, turns or
+// replays to settle: openTx with the same hints is enough (settlingTx is for the writes of SettlingSight), and so is telling
+// what changed (tellChange). The hint of the combat is for every player only when that combatant, or one it held, is seen (publishEncounterChangedFor's rule).
+func (s *Service) changeCarried(ctx context.Context, c *combatTx, r playdb.SpellCast, change func(sub *combatTx, holder playdb.Combatant) error) error {
+	sub, cs, i, err := s.setupHolder(ctx, c, r)
+	if err != nil || i < 0 {
 		return err
 	}
-	cs, err := c.q.ListCombatants(ctx, enc.ID)
+	held, err := heldBy(ctx, sub, cs[i].ID)
 	if err != nil {
-		return fmt.Errorf("list the combatants: %w", err)
+		return err
 	}
-	freed := false
-	for _, cb := range cs {
-		if cb.CharacterID != r.CasterID || isCreature(cb) || !holdsConcentration(cb, r.SpellKey) {
-			continue
-		}
-		if err := c.q.SetCombatantConcentration(ctx, playdb.SetCombatantConcentrationParams{ID: cb.ID}); err != nil {
-			return fmt.Errorf("end the concentration of the combatant: %w", err)
-		}
-		freed = true
+	if err := change(sub, cs[i]); err != nil {
+		return err
 	}
-	if !freed {
-		return nil
-	}
-	touched, err := c.q.TouchEncounter(ctx, enc.ID)
+	after, err := listCombatants(ctx, sub)
 	if err != nil {
-		return fmt.Errorf("touch the encounter: %w", err)
+		return err
 	}
-	c.setupChanged = true
-	if h := c.news(); h != nil {
-		s.tellEncounterRowAfter(h, c.session.CampaignID, touched)
+	seen := seenChange(cs, after, held)
+	if err := touch(ctx, sub); err != nil {
+		return err
+	}
+	if err := flushZoneLines(ctx, sub); err != nil {
+		return err
+	}
+	c.setupChanged, c.setupSeen = true, c.setupSeen || seen
+	if sub.hints != nil {
+		s.tellChange(sub.hints, c.session.CampaignID, sub)
+		s.tellSetup(sub.hints, c.session.CampaignID, sub.enc, seen)
 	}
 	return nil
+}
+
+// setupHolder is the combat in setup that carries the cast, its combatants and which of them concentrates on it: -1 when
+// there is none.
+func (s *Service) setupHolder(ctx context.Context, c *combatTx, r playdb.SpellCast) (*combatTx, []playdb.Combatant, int, error) {
+	if r.CarriedEncounterID == nil || !r.Concentrating || c.session.ID == "" {
+		return nil, nil, -1, nil
+	}
+	enc, err := setupEncounter(ctx, c.q, c.session.ID)
+	if err != nil || enc == nil || enc.ID != *r.CarriedEncounterID {
+		return nil, nil, -1, err
+	}
+	sub, err := s.openTx(ctx, combatTx{tx: c.tx, q: c.q, session: c.session, enc: *enc, now: c.now, actorUserID: c.actorUserID, svc: s, master: true, hints: c.news()})
+	if err != nil {
+		return nil, nil, -1, err
+	}
+	cs, err := listCombatants(ctx, sub)
+	return sub, cs, slices.IndexFunc(cs, func(o playdb.Combatant) bool {
+		return o.CharacterID == r.CasterID && !isCreature(o) && holdsConcentration(o, r.SpellKey)
+	}), err
+}
+
+// seenChange says the players see a combatant the change touched: one of held, or one that left the combat.
+func seenChange(before, after []playdb.Combatant, held []string) bool {
+	return slices.ContainsFunc(before, func(o playdb.Combatant) bool {
+		return !o.Hidden && (slices.Contains(held, o.ID) || !slices.ContainsFunc(after, func(a playdb.Combatant) bool { return a.ID == o.ID }))
+	})
+}
+
+// freeCarried stops the holder concentrating: what a cast that ended otherwise than by its time leaves in the combat.
+func (s *Service) freeCarried(ctx context.Context, c *combatTx, r playdb.SpellCast) error {
+	return s.changeCarried(ctx, c, r, func(sub *combatTx, holder playdb.Combatant) error {
+		if err := sub.q.SetCombatantConcentration(ctx, playdb.SetCombatantConcentrationParams{ID: holder.ID}); err != nil {
+			return fmt.Errorf("end the concentration of the combatant: %w", err)
+		}
+		return nil
+	})
+}
+
+// endCarried ends, for a cast whose time ran out, the concentration of the holder as the combat ends one: its effects,
+// areas and creatures go with it. closeCast cannot call it: stopConcentrating leads back to closeCast.
+func (s *Service) endCarried(ctx context.Context, c *combatTx, r playdb.SpellCast) error {
+	return s.changeCarried(ctx, c, r, func(sub *combatTx, holder playdb.Combatant) error {
+		ev := actionEvent{Round: sub.enc.Round, Actor: holder.ID}
+		if err := s.stopConcentrating(ctx, sub, holder, &ev); err != nil {
+			return err
+		}
+		if len(ev.Dismissed) > 0 {
+			c.creaturesLeft = append(c.creaturesLeft, r.CasterID)
+		}
+		return nil
+	})
+}
+
+// shortenSetupRows takes the whole rounds the cast lost off what the holder's concentration keeps in the combat, which is
+// where its end reads the time left from. An effect that is not a concentration's keeps its rounds.
+func (s *Service) shortenSetupRows(ctx context.Context, c *combatTx, r playdb.SpellCast, lost int32) error {
+	if lost <= 0 {
+		return nil
+	}
+	return s.changeCarried(ctx, c, r, func(sub *combatTx, holder playdb.Combatant) error {
+		rows, err := sub.q.ListLastingEffects(ctx, sub.enc.ID)
+		if err != nil {
+			return fmt.Errorf("list the effects in the combat: %w", err)
+		}
+		for _, st := range rows {
+			if !st.Concentration || conv.OrZero(st.SourceID) != holder.ID || st.EndsRound == nil {
+				continue
+			}
+			round := max(*st.EndsRound-lost, st.StartedRound)
+			if _, err := sub.q.SetLastingEffectEnds(ctx, playdb.SetLastingEffectEndsParams{ID: st.ID, DurationKind: st.DurationKind, EndsRound: &round, EndsCombatantID: st.EndsCombatantID, EndsPhase: st.EndsPhase}); err != nil {
+				return fmt.Errorf("take the time off the effect: %w", err)
+			}
+		}
+		return nil
+	})
 }
 
 // armorWithSpells is the armor class a character has with the effects that last on it (Mage
