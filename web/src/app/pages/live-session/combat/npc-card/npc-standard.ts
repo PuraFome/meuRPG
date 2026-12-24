@@ -79,6 +79,7 @@ const SHEETS: ReadonlySet<string> = new Set(['standard:help', 'standard:hide']);
   styleUrl: './npc-standard.scss',
   template: `
     <app-fold
+      class="mr-fold--one-line"
       appearance="row"
       icon="bolt"
       title="Ações padrão"
