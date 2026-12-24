@@ -527,3 +527,30 @@ func TestTheTargetsOfAStatBlockActionAreTheMasters(t *testing.T) {
 		t.Errorf("the table screen carries the list: %s", shorten(body))
 	}
 }
+
+// A ghost's Horrifying Visage on a warded Toren and on a shield guardian, which is immune to being frightened: the players
+// read that neither took effect, and only the master reads why.
+func TestACreatureConditionKeptOffShowsThePlayersNoReason(t *testing.T) {
+	w := newWorld(t)
+	m := w.master
+	ghost := w.monsterOnTurn("monster:ghost", w.secrets.public("ghost-name"), false)
+	warded := w.secrets.add(&canary{needle: "o alvo está protegido contra este tipo de criatura", kind: "ward-reason"})
+	immune := w.secrets.add(&canary{needle: "o alvo é imune à condição", kind: "immunity-reason"})
+	must(m.lasting.AddLastingEffect(t.Context(), rq(&playv1.AddLastingEffectRequest{
+		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), IdempotencyKey: newKey(), CatalogKey: "spell:protection-from-evil-and-good",
+		TargetIds: []string{w.combatant(w.toren).GetId()}, CasterId: w.combatant(w.toren).GetId(),
+		Duration: &playv1.EffectDurationChoice{Kind: playv1.EffectDurationKind_EFFECT_DURATION_KIND_ROUNDS, Rounds: 10, AnchorCombatantId: w.combatant(w.toren).GetId()},
+	})))
+	added := must(m.combat.AddMonsters(t.Context(), rq(&playv1.AddMonstersRequest{
+		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), IdempotencyKey: newKey(), CreatureKey: "monster:shield-guardian", Count: 1, Hidden: new(false),
+	})))
+	w.dice.ScriptFor(t, 20, 1, 1)
+	ans := m.call(playv1connect.CombatServiceUseCreatureActionProcedure, &playv1.UseCreatureActionRequest{
+		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: ghost.GetId(), ActionKey: "monster:ghost#horrifying-visage",
+		TargetIds: []string{w.combatant(w.toren).GetId(), added.GetCombatantIds()[0]}, IdempotencyKey: newKey(),
+	})
+	if !ans.ok() {
+		t.Fatalf("the visage: status %d %s", ans.status, ans.body)
+	}
+	w.checkNoStatBlock(t, []reply{ans}, nil, warded, immune)
+}

@@ -127,6 +127,42 @@ describe('the line of a creature action', () => {
   });
 });
 
+describe('the line of a creature action that had no effect', () => {
+  const keptOff = (reason: string) =>
+    breath({
+      creatureAction: {
+        actionNamePt: 'Semblante horripilante',
+        conditionKey: 'condition:frightened',
+        conditionNamePt: 'Amedrontado',
+        durationText: '1 minute',
+        repeatSave: true,
+      },
+      spell: {
+        targets: [
+          {
+            targetId: 't1',
+            targetLabel: 'Toren',
+            save: { outcome: SaveOutcome.FAILED },
+            noEffect: true,
+            noEffectReason: reason,
+          },
+        ],
+      },
+    });
+
+  it('says so after the save, with no word of the duration', () => {
+    expect(logLine(keptOff(''), '', PLAYER)?.text).toBe(
+      ' usou Semblante horripilante: o Toren falhou. Não teve efeito',
+    );
+  });
+
+  it('adds the reason the master reads', () => {
+    expect(logLine(keptOff('o alvo é imune à condição'), '', MASTER)?.text).toBe(
+      ' usou Semblante horripilante: o Toren falhou. Não teve efeito. Motivo: o alvo é imune à condição',
+    );
+  });
+});
+
 describe("the line of a creature's rider", () => {
   const rider = (over: Record<string, unknown>, ctx = MASTER) =>
     logLine(
@@ -264,5 +300,31 @@ describe("the line of a creature's rider", () => {
     // The server sends a player none of it: the line is an ordinary save that passed.
     const plain = { result: HitRiderLogResult.SAVED };
     expect(monk(plain, PLAYER)).toBe(' usou o Golpe Atordoante em Draco: Draco passou no teste');
+  });
+
+  it('says a condition kept off had no effect, and never that the target got it', () => {
+    const base = {
+      choice: HitRiderChoice.APPLY,
+      result: HitRiderLogResult.FAILED,
+      actionNamePt: 'Garras',
+      noEffect: true,
+    };
+    expect(rider(base, PLAYER)).toBe(
+      ' usou Garras em Brisa: Brisa falhou no teste. Não teve efeito',
+    );
+    expect(rider({ ...base, noEffectReasonMaster: 'o alvo é imune à condição' })).toBe(
+      ' usou Garras em Brisa: Brisa falhou no teste. Não teve efeito. Motivo: o alvo é imune à condição',
+    );
+  });
+
+  it('says a grapple with no save had no effect', () => {
+    expect(
+      rider({
+        choice: HitRiderChoice.APPLY,
+        result: HitRiderLogResult.APPLIED,
+        actionNamePt: 'Pinça',
+        noEffect: true,
+      }),
+    ).toBe(' usou Pinça em Brisa. Não teve efeito');
   });
 });
