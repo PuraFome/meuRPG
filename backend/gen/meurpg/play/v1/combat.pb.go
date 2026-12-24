@@ -13770,6 +13770,10 @@ type PendingDamage struct {
 	// damage gives up no part (RemoveDamagePart). It does not say who the creature was.
 	SecondDice     *SecondDice `protobuf:"bytes,103,opt,name=second_dice,json=secondDice,proto3" json:"second_dice,omitempty"`
 	SecondWithinFt int32       `protobuf:"varint,104,opt,name=second_within_ft,json=secondWithinFt,proto3" json:"second_within_ft,omitempty"`
+	// The damage a weapon cantrip's mark opens when its creature moves (#868): the spell's Portuguese name. Empty for
+	// every other damage. Only for who reads the damage's spell: the attacker's player and the master, and the master
+	// alone when the damage has no attacker.
+	MoveMarkNamePt string `protobuf:"bytes,105,opt,name=move_mark_name_pt,json=moveMarkNamePt,proto3" json:"move_mark_name_pt,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -14061,6 +14065,13 @@ func (x *PendingDamage) GetSecondWithinFt() int32 {
 		return x.SecondWithinFt
 	}
 	return 0
+}
+
+func (x *PendingDamage) GetMoveMarkNamePt() string {
+	if x != nil {
+		return x.MoveMarkNamePt
+	}
+	return ""
 }
 
 // SecondCreature is a creature that may take the second damage of a cantrip.
@@ -33336,7 +33347,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\fcounted_dice\x18\v \x03(\v2\x1a.meurpg.play.v1.CountedDieR\vcountedDice\x127\n" +
 	"\n" +
 	"extra_dice\x18d \x03(\v2\x18.meurpg.play.v1.ExtraDieR\textraDiceB\r\n" +
-	"\v_treated_as\"\xd9\f\n" +
+	"\v_treated_as\"\x84\r\n" +
 	"\rPendingDamage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vattacker_id\x18\x02 \x01(\tR\n" +
@@ -33381,7 +33392,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x10second_creatures\x18f \x03(\v2\x1e.meurpg.play.v1.SecondCreatureR\x0fsecondCreatures\x12;\n" +
 	"\vsecond_dice\x18g \x01(\v2\x1a.meurpg.play.v1.SecondDiceR\n" +
 	"secondDice\x12(\n" +
-	"\x10second_within_ft\x18h \x01(\x05R\x0esecondWithinFtB\x11\n" +
+	"\x10second_within_ft\x18h \x01(\x05R\x0esecondWithinFt\x12)\n" +
+	"\x11move_mark_name_pt\x18i \x01(\tR\x0emoveMarkNamePtB\x11\n" +
 	"\x0f_applied_amountB\x13\n" +
 	"\x11_concentration_dcB\x15\n" +
 	"\x13_amount_after_steps\"u\n" +

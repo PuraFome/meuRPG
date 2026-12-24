@@ -4747,6 +4747,10 @@ message PendingDamage {
   // damage gives up no part (RemoveDamagePart). It does not say who the creature was.
   SecondDice second_dice = 103;
   int32 second_within_ft = 104;
+  // The damage a weapon cantrip's mark opens when its creature moves (#868): the spell's Portuguese name. Empty for
+  // every other damage. Only for who reads the damage's spell: the attacker's player and the master, and the master
+  // alone when the damage has no attacker.
+  string move_mark_name_pt = 105;
 }
 
 // SecondCreature is a creature that may take the second damage of a cantrip.

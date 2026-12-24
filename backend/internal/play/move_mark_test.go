@@ -46,6 +46,10 @@ func TestAMarkedCreatureThatWalksOpensTheDamageOnce(t *testing.T) {
 	if len(got) != 1 || got[0].GetDiceCount() != 1 || got[0].GetDiceSides() != 8 || got[0].GetAttackKey() != emberKey {
 		t.Fatalf("the caster's waiting damages = %v, want one 1d8 of the spell", got)
 	}
+	// The damage a mark opens is named, so that a card can say the creature moved.
+	if names := a.waitingOf(t, a.master, e, "Toren"); names[0].GetMoveMarkNamePt() != "Lâmina de Brasa" {
+		t.Errorf("the master's damage names the mark %q, want the spell", names[0].GetMoveMarkNamePt())
+	}
 	a.moveTo(t, e, "Goblin", 6, 3)
 	if again := a.waitingOf(t, a.caio, e, "Toren"); len(again) != 1 {
 		t.Errorf("after a second move: %v, want the one damage", again)
@@ -86,6 +90,9 @@ func TestTheDamageOfAMarkOnAnUnseenCreatureIsTheMasters(t *testing.T) {
 	got := a.waitingOf(t, a.master, e, "Toren")
 	if len(got) != 1 || got[0].GetAttackerId() != "" || got[0].GetAttackKey() != emberKey {
 		t.Fatalf("the master's waiting damages = %v, want one of the spell with no attacker", got)
+	}
+	if name := got[0].GetMoveMarkNamePt(); name != "Lâmina de Brasa" {
+		t.Errorf("the quiet damage names the mark %q, want the spell", name)
 	}
 	a.mustDamage(t, a.master, e, got[0].GetId(), typedDamage(5))
 	if current, _, _ := a.hp(t, "Goblin"); current >= 40-5 {
