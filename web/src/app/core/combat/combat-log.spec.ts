@@ -639,7 +639,7 @@ describe('the log of spells, reactions, the fallen and conditions', () => {
           spell: {
             slot: { level: 1, pact: false },
             concentrating: false,
-            concentrationEndedKey: '',
+            concentrationEnded: false,
             targets: [
               {
                 targetId: 'g',
@@ -676,7 +676,7 @@ describe('the log of spells, reactions, the fallen and conditions', () => {
       spell: {
         slot: { level: 1, pact: false },
         concentrating: false,
-        concentrationEndedKey: '',
+        concentrationEnded: false,
         targets: [
           {
             targetId: 'c',
@@ -705,7 +705,7 @@ describe('the log of spells, reactions, the fallen and conditions', () => {
       keyNamePt: 'Mãos Flamejantes',
       spell: {
         slot: { level: 1, pact: false },
-        concentrationEndedKey: 'spell:web',
+        concentrationEnded: true,
         targets: [
           {
             targetId: 'g',
@@ -1085,7 +1085,7 @@ describe('the log of spells, reactions, the fallen and conditions', () => {
     const ended = entry({
       kind: CombatLogKind.CONDITIONS_CHANGED,
       targetLabel: 'Toren',
-      concentrationEndedKey: 'spell:bless',
+      concentrationEnded: true,
     } as never);
     expect(logLine(ended)?.text).toBe(' deixou de se concentrar');
     const cleared = entry({
