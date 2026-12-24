@@ -96,7 +96,9 @@
           (leaveForm)="r.leaveForm()"
           (stayForm)="r.stayForm()"
         >
-          <app-beside-note spend-note [text]="r.state().movedAwayText(me.id)" />
+          @if (r.state().movedAwayText(me.id); as said) {
+            <app-beside-note spend-note [text]="said" />
+          }
           @if (r.targeting.mode.active() && r.laptop()) {
             <app-target-bar pending variant="card" [mode]="r.targeting.mode" />
           }

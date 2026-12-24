@@ -344,7 +344,8 @@
                   <button mat-menu-item type="button" (click)="conditions.emit(c.id)">
                     <mat-icon aria-hidden="true">edit</mat-icon>Mudar condições
                   </button>
-                  <button mat-menu-item type="button" (click)="theatre() ? coverEdit.emit(c.id) : marking.set(c.id)">
+                  <!-- Without a map a defeated NPC has no editor to open, so it is not offered: hidden, and skipped by the arrow keys. -->
+                  <button mat-menu-item type="button" class="row__cover-item" [hidden]="theatre() && c.defeated" [disabled]="theatre() && c.defeated" (click)="theatre() ? coverEdit.emit(c.id) : marking.set(c.id)">
                     <mat-icon aria-hidden="true">shield</mat-icon>{{ theatre() ? 'Cobertura e quem está junto' : 'Marcar cobertura' }}
                   </button>
                   @if (c.parryAsk !== undefined) {

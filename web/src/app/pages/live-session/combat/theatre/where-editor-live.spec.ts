@@ -82,6 +82,7 @@ function setup() {
     el,
     state,
     setCover,
+    get,
     set,
     button,
     tap,
@@ -157,6 +158,7 @@ describe('the editor over a combat that goes on', () => {
     const s = setup();
     await s.open();
     await s.tap(s.box('Sombra'));
+    s.get.mockResolvedValue(encounter({ mode: EncounterMode.THEATRE, combatants: [dorn(), orc] }));
     s.setCover.mockImplementation(async () => {
       await s.live([dorn(), orc]);
       s.state.apply(

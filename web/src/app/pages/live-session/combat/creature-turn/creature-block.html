@@ -23,7 +23,11 @@
       }
     </li>
   </ul>
-  <div role="status"><app-beside-note [text]="leftNote()" /></div>
+  <div class="mr-live" role="status">
+    @if (leftNote(); as said) {
+      <app-beside-note [text]="said" />
+    }
+  </div>
 
   @if (why()) {
     <p class="why"><mat-icon aria-hidden="true">block</mat-icon>{{ why() }}</p>

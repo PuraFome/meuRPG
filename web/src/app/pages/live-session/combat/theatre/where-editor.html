@@ -1,15 +1,15 @@
-<section class="editor" [attr.aria-labelledby]="id">
+<section class="editor" [attr.aria-label]="'Onde está ' + who().label">
   <div class="who">
     <app-combatant-token [initial]="initial()" [npc]="npc()" [creature]="creature()" [size]="36" />
     <div>
       <p class="who__cap">Onde está</p>
-      <h3 class="who__name" [id]="id">{{ who().label }}</h3>
+      <h3 class="who__name">{{ who().label }}</h3>
     </div>
   </div>
 
   <div class="group">
     <p class="group__title" aria-hidden="true">Cobertura</p>
-    <app-choice-row label="Cobertura" variant="strip" [symmetric]="true" [choices]="covers" [value]="cover()" [disabled]="busy()" (valueChange)="cover.set($event)" />
+    <app-choice-row label="Cobertura" variant="strip" [symmetric]="true" [choices]="covers" [value]="cover()" [disabled]="busy()" (valueChange)="chooseCover($event)" />
     <p class="follow" role="status">
       @if (swatch(); as mark) {
         <span class="mr-swatch mr-swatch--sm" [class.mr-swatch--half]="mark === 'half'" [class.mr-swatch--three]="mark === 'three'" aria-hidden="true"></span>
@@ -22,7 +22,11 @@
     <p class="group__title" [id]="id + '-j'">Junto de <small>(a até 1,5&nbsp;m)</small></p>
     <div class="checks">
       @for (o of others(); track o.id) {
-        <app-check-row [label]="o.label" [checked]="ticked().has(o.id)" [disabled]="busy()" (toggled)="toggle(o.id, $event)" />
+        <app-check-row [label]="o.label" [checked]="ticked().has(o.id)" [disabled]="busy()" (toggled)="toggle(o.id, $event)">
+          @if (o.hidden) {
+            <app-hidden-tag />
+          }
+        </app-check-row>
       }
     </div>
   </div>
@@ -40,8 +44,8 @@
   }
 
   <div class="acts">
-    <button matButton="outlined" type="button" class="btn" [disabled]="busy()" (click)="dismiss.emit()">Cancelar</button>
-    <button matButton="outlined" type="button" class="btn" [disabled]="busy()" (click)="submit()">
+    <button matButton="outlined" type="button" class="btn" [disabled]="busy()" disabledInteractive (click)="cancel()">Cancelar</button>
+    <button matButton="outlined" type="button" class="btn" [disabled]="busy()" disabledInteractive (click)="submit()">
       @if (busy()) {
         <span class="spin" aria-hidden="true"></span>Salvando…
       } @else {

@@ -597,9 +597,10 @@ describe('OrderList under Escudo Arcano and Ajuda (PM-03a)', () => {
       .querySelector<HTMLButtonElement>('button[aria-label="Mais ações para Hobgoblin"]')!
       .click();
     fixture.detectChanges();
-    const items = Array.from(document.querySelectorAll('.mat-mdc-menu-item'), (i) => flat(i));
-    expect(items.length).toBeGreaterThan(0);
-    expect(items.some((i) => i?.includes('Cobertura e quem está junto'))).toBe(false);
+    const items = Array.from(document.querySelectorAll<HTMLButtonElement>('.mat-mdc-menu-item'));
+    const offered = items.filter((i) => !i.hidden && !i.disabled).map((i) => flat(i));
+    expect(offered.length).toBeGreaterThan(0);
+    expect(offered.some((i) => i?.includes('Cobertura e quem está junto'))).toBe(false);
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   });
 

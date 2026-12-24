@@ -156,27 +156,6 @@ export function everyoneStanding(e: Encounter): Combatant[] {
   return e.combatants.filter((c) => !c.defeated);
 }
 
-/** One degree the master can mark, with the line under it. */
-export interface CoverChoice {
-  readonly value: CoverDegree;
-  readonly name: string;
-  readonly sub: string;
-  readonly mark: 'half' | 'three' | null;
-}
-
-/** The four rows (E10-04 state 4). The words are the app's; the numbers are the SRD's, the server applies them. */
-export const COVER_CHOICES: readonly CoverChoice[] = [
-  { value: CoverDegree.NONE, name: 'Sem cobertura', sub: '', mark: null },
-  { value: CoverDegree.HALF, name: 'Meia cobertura', sub: '+2 na CA e em Destreza', mark: 'half' },
-  {
-    value: CoverDegree.THREE_QUARTERS,
-    name: 'Três quartos',
-    sub: '+5 na CA e em Destreza',
-    mark: 'three',
-  },
-  { value: CoverDegree.TOTAL, name: 'Total (não dá para mirar)', sub: '', mark: null },
-];
-
 /** "Sem cobertura", "Meia cobertura: +2 na CA", "Três quartos: +5 na CA", "Total: não dá para mirar". */
 export function coverLine(cover: CoverDegree): string {
   switch (cover) {

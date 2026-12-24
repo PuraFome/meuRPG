@@ -66,6 +66,7 @@ describe('NpcCard: the idempotency key follows the target', () => {
     fixture.componentRef.setInput('state', {
       apply: vi.fn(),
       removals: () => [],
+      movedAwayText: () => '',
       saves: () => [],
     } as unknown as CombatState);
     fixture.componentRef.setInput('options', opts(['t1', 't2']));
@@ -109,6 +110,7 @@ describe('NpcCard: the idempotency key follows the target', () => {
     fixture.componentRef.setInput('state', {
       apply: vi.fn(),
       removals: () => [],
+      movedAwayText: () => '',
       saves: () => [],
     } as unknown as CombatState);
     const options = opts(['toren', 'pensantus', 'brisa']);
@@ -145,6 +147,7 @@ describe('NpcCard: the idempotency key follows the target', () => {
     fixture.componentRef.setInput('state', {
       apply: vi.fn(),
       removals: () => [],
+      movedAwayText: () => '',
       saves: () => [],
     } as unknown as CombatState);
     fixture.componentRef.setInput('options', opts([]));
@@ -180,6 +183,7 @@ describe('NpcCard: the idempotency key follows the target', () => {
     fixture.componentRef.setInput('state', {
       apply: vi.fn(),
       removals: () => [],
+      movedAwayText: () => '',
       saves: () => [],
     } as unknown as CombatState);
     const open = {
@@ -220,6 +224,7 @@ describe('NpcCard: the idempotency key follows the target', () => {
     fixture.componentRef.setInput('state', {
       apply: vi.fn(),
       removals: () => [],
+      movedAwayText: () => '',
       saves: () => [],
     } as unknown as CombatState);
     const healing = {
@@ -257,6 +262,7 @@ describe('NpcCard: the idempotency key follows the target', () => {
     fixture.componentRef.setInput('state', {
       apply: vi.fn(),
       removals: () => [],
+      movedAwayText: () => '',
       saves: () => [],
     } as unknown as CombatState);
     const listed = {
@@ -308,6 +314,7 @@ describe('NpcCard: the idempotency key follows the target', () => {
     fixture.componentRef.setInput('state', {
       apply: vi.fn(),
       removals: () => [],
+      movedAwayText: () => '',
       saves: () => [],
     } as unknown as CombatState);
     fixture.componentRef.setInput('options', opts(['t1']));
@@ -345,6 +352,7 @@ describe('NpcCard: the idempotency key follows the target', () => {
     fixture.componentRef.setInput('state', {
       apply: vi.fn(),
       removals: () => [],
+      movedAwayText: () => '',
       saves: () => [],
     } as unknown as CombatState);
     fixture.componentRef.setInput('options', opts(['t1']));
@@ -376,6 +384,7 @@ describe("NpcCard: an NPC's area spell", () => {
     fixture.componentRef.setInput('state', {
       apply: vi.fn(),
       removals: () => [],
+      movedAwayText: () => '',
       saves: () => [],
       encounter: () => encounter({ combatants: [zuk] }),
     } as unknown as CombatState);
@@ -461,6 +470,7 @@ describe('NpcCard: the typed d20 follows the roll mode of the target', () => {
     fixture.componentRef.setInput('state', {
       apply: vi.fn(),
       removals: () => [],
+      movedAwayText: () => '',
       saves: () => [],
     } as unknown as CombatState);
     fixture.componentRef.setInput('options', opts(rollMode, sources));
@@ -557,6 +567,7 @@ describe('NpcCard: Levantar-se of a prone NPC', () => {
     fixture.componentRef.setInput('state', {
       apply: vi.fn(),
       removals: () => [],
+      movedAwayText: () => '',
       saves: () => [],
     } as unknown as CombatState);
     fixture.detectChanges();
@@ -591,6 +602,7 @@ describe('NpcCard: compact in the rail (C7-02)', () => {
     fixture.componentRef.setInput('state', {
       apply: vi.fn(),
       removals: () => [],
+      movedAwayText: () => '',
       saves: () => [],
     } as unknown as CombatState);
     fixture.componentRef.setInput('framed', framed);
@@ -628,6 +640,7 @@ describe('NpcCard: compact in the rail (C7-02)', () => {
     fixture.componentRef.setInput('state', {
       apply: vi.fn(),
       removals: () => [],
+      movedAwayText: () => '',
       saves: () => [],
     } as unknown as CombatState);
     fixture.componentRef.setInput('framed', false);
@@ -693,6 +706,7 @@ describe('NpcCard: the target an NPC attack starts on (G3)', () => {
     fixture.componentRef.setInput('state', {
       apply: vi.fn(),
       removals: () => [],
+      movedAwayText: () => '',
       saves: () => [],
     } as unknown as CombatState);
     fixture.componentRef.setInput('options', options);
@@ -824,6 +838,7 @@ describe('NpcCard: a roll out of the rules', () => {
     fixture.componentRef.setInput('state', {
       apply: vi.fn(),
       removals: () => [],
+      movedAwayText: () => '',
       saves: () => [],
     } as unknown as CombatState);
     fixture.componentRef.setInput('options', opts);

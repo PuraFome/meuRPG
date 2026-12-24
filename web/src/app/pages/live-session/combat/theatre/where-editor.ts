@@ -2,8 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  Injector,
-  afterNextRender,
+  afterRenderEffect,
   computed,
   inject,
   input,
@@ -21,6 +20,16 @@ import { coverMark } from '../../../../core/combat/cover';
 import { ChoiceRow, type Choice } from '../../../../shared/choice-row/choice-row';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
 import { CheckRow } from '../../../../shared/form-fields/check-row';
+import { HiddenTag } from './hidden-tag';
+import {
+  NO_CHANGES,
+  type WhereChanges,
+  coverOf,
+  keptFor,
+  tickedOf,
+  withCover,
+  withTick,
+} from './where-changes';
 
 let nextId = 0;
 
@@ -51,24 +60,25 @@ export interface SaveRefusal {
 }
 
 /**
- * "Onde está": one combatant's cover and who stands within 5 ft of it. The draft starts from what the server says when the
- * editor opens and is not touched by a later read of the combat: what the master ticked stays until he saves or cancels.
+ * "Onde está": one combatant's cover and who stands within 5 ft of it, as the server says now with the master's changes on
+ * top (`WhereChanges`), which stay until he saves or cancels.
  */
 @Component({
   selector: 'app-where-editor',
-  imports: [CheckRow, ChoiceRow, CombatantToken, MatButtonModule, MatIconModule],
+  imports: [CheckRow, ChoiceRow, CombatantToken, HiddenTag, MatButtonModule, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './where-editor.html',
   styleUrl: './where-editor.scss',
 })
 export class WhereEditor {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly injector = inject(Injector);
 
   readonly who = input.required<Combatant>();
   /** The standing combatants of the other side. */
   readonly others = input.required<readonly Combatant[]>();
   readonly busy = input(false);
+  /** Counts the times the editor was asked for: each one brings the focus to it, the same combatant included. */
+  readonly asked = input(0);
   readonly refusal = input<SaveRefusal | null>(null);
   readonly save = output<WhereDraft>();
   readonly dismiss = output<void>();
@@ -76,18 +86,14 @@ export class WhereEditor {
   protected readonly id = `where-editor-${nextId++}`;
   protected readonly covers = COVERS;
 
-  protected readonly cover = linkedSignal<string, CoverDegree>({
-    source: () => this.who().id,
-    computation: () =>
-      untracked(() => {
-        const mark = this.who().coverMark;
-        return mark === CoverDegree.UNSPECIFIED ? CoverDegree.NONE : mark;
-      }),
+  private readonly changes = linkedSignal<{ who: string; ids: string[] }, WhereChanges>({
+    source: () => ({ who: this.who().id, ids: this.others().map((o) => o.id) }),
+    computation: (now, before) =>
+      before && before.source.who === now.who ? keptFor(before.value, now.ids) : NO_CHANGES,
   });
-  protected readonly ticked = linkedSignal<string, ReadonlySet<string>>({
-    source: () => this.who().id,
-    computation: () => untracked(() => new Set(this.who().besideIds)),
-  });
+  protected readonly cover = computed(() => this.changes().cover ?? coverOf(this.who()));
+  protected readonly ticked = computed(() => tickedOf(this.who(), this.changes()));
+  private readonly whoId = computed(() => this.who().id);
   protected readonly follow = computed(() => FOLLOWS[this.cover()] ?? '');
   protected readonly swatch = computed(() => coverMark(this.cover()));
   protected readonly npc = computed(() => !isPlayer(this.who()) && !isCreature(this.who()));
@@ -96,27 +102,35 @@ export class WhereEditor {
 
   constructor() {
     // The editor opens on the chosen cover, with its head at the top of the screen.
-    afterNextRender(
-      () => {
+    afterRenderEffect(() => {
+      this.whoId();
+      this.asked();
+      untracked(() => {
         const el = this.host.nativeElement;
         el.scrollIntoView?.({ block: 'start' });
         el.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus();
-      },
-      { injector: this.injector },
-    );
+      });
+    });
+  }
+
+  protected chooseCover(cover: CoverDegree): void {
+    this.changes.set(withCover(this.changes(), this.who(), cover));
   }
 
   protected toggle(id: string, on: boolean): void {
-    const next = new Set(this.ticked());
-    if (on) {
-      next.add(id);
-    } else {
-      next.delete(id);
+    this.changes.set(withTick(this.changes(), this.who(), id, on));
+  }
+
+  protected cancel(): void {
+    if (!this.busy()) {
+      this.dismiss.emit();
     }
-    this.ticked.set(next);
   }
 
   protected submit(): void {
+    if (this.busy()) {
+      return;
+    }
     const ticked = this.ticked();
     this.save.emit({
       cover: this.cover(),

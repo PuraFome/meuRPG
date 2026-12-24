@@ -78,8 +78,7 @@
 }
 
 .target__beside mat-icon,
-.cover__foot mat-icon,
-.tag mat-icon {
+.cover__foot mat-icon {
   flex: none;
   width: 16px;
   height: 16px;
@@ -99,22 +98,14 @@
   gap: 4px;
   margin-inline-start: 6px;
   padding: 0 6px;
-  border: 1px solid var(--mr-control-line);
+  border: 1px solid var(--mr-success-ink);
   border-radius: var(--mr-radius-sm);
+  color: var(--mr-success-ink);
   vertical-align: 2px;
-  font-family: var(--mr-font-body, inherit);
+  font-family: var(--mr-font-sans);
   font-size: var(--mr-font-14);
   line-height: 18px;
   font-weight: 700;
-}
-
-.tag--hidden {
-  border-style: dashed;
-}
-
-.tag--new {
-  border-color: var(--mr-success-ink);
-  color: var(--mr-success-ink);
 }
 
 .cover__foot {

@@ -16,6 +16,11 @@ import { MatIconModule } from '@angular/material/icon';
       display: block;
     }
 
+    // With no sentence it takes no room, so that a flex parent adds no gap for it.
+    :host:empty {
+      position: absolute;
+    }
+
     .note {
       display: flex;
       align-items: flex-start;

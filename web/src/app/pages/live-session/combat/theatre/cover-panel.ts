@@ -27,6 +27,7 @@ import { combatantInitial, isPlayer } from '../../../../core/combat/combat-view'
 import { isCreature } from '../../../../core/combat/creature-names';
 import { coverMark } from '../../../../core/combat/cover';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
+import { HiddenTag } from './hidden-tag';
 import { type SaveRefusal, type WhereDraft, WhereEditor } from './where-editor';
 
 let nextId = 0;
@@ -38,7 +39,7 @@ let nextId = 0;
  */
 @Component({
   selector: 'app-cover-panel',
-  imports: [CombatantToken, MatButtonModule, MatIconModule, WhereEditor],
+  imports: [CombatantToken, HiddenTag, MatButtonModule, MatIconModule, WhereEditor],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './cover-panel.html',
   styleUrl: './cover-panel.scss',
@@ -60,9 +61,17 @@ export class CoverPanel {
   readonly state = input.required<CombatState>();
   /** The editor the menu opened closed: the focus goes back to that row's "Mais", which may be in another tab. */
   readonly backToMenu = output<string>();
+  /** The menu's request is taken: the parent drops it, so that a panel made again does not open on it. */
+  readonly requestTaken = output<void>();
 
   protected readonly id = `cover-panel-${nextId++}`;
-  protected readonly editing = signal<Combatant | null>(null);
+  private readonly opened = signal<Combatant | null>(null);
+  /** The combatant in the editor, as the combat says it now (as it was opened, once it is gone from the list). */
+  protected readonly editing = computed(() => {
+    const c = this.opened();
+    return c && (this.everyone().find((o) => o.id === c.id) ?? c);
+  });
+  protected readonly asked = signal(0);
   protected readonly saving = signal(false);
   protected readonly refusal = signal<SaveRefusal | null>(null);
   private fromMenu = false;
@@ -91,7 +100,11 @@ export class CoverPanel {
     effect(() => {
       const r = this.request();
       untracked(() => {
-        const who = r ? this.everyone().find((c) => c.id === r.id) : null;
+        if (!r) {
+          return;
+        }
+        this.requestTaken.emit();
+        const who = this.everyone().find((c) => c.id === r.id);
         if (who) {
           this.open(who, true);
         }
@@ -114,12 +127,13 @@ export class CoverPanel {
   protected open(c: Combatant, fromMenu = false): void {
     this.fromMenu = fromMenu;
     this.refusal.set(null);
-    this.editing.set(c);
+    this.asked.update((n) => n + 1);
+    this.opened.set(c);
   }
 
   protected close(): void {
     const c = this.editing();
-    this.editing.set(null);
+    this.opened.set(null);
     if (!c) {
       return;
     }
@@ -147,6 +161,8 @@ export class CoverPanel {
       this.close();
       return;
     }
+    // The names are taken now: the stream may drop one of them before the refusal arrives.
+    const names = new Map(this.others().map((o) => [o.id, o.label]));
     this.saving.set(true);
     this.refusal.set(null);
     try {
@@ -161,16 +177,19 @@ export class CoverPanel {
       );
       this.close();
     } catch (err) {
-      this.refusal.set(await this.explain(err, draft));
+      this.refusal.set(await this.explain(err, draft, names));
     } finally {
       this.saving.set(false);
     }
   }
 
   /** Reads the combat again, then says who of the ticked ones left it, or else what the app says of the error. */
-  private async explain(err: unknown, draft: WhereDraft): Promise<SaveRefusal> {
+  private async explain(
+    err: unknown,
+    draft: WhereDraft,
+    names: ReadonlyMap<string, string>,
+  ): Promise<SaveRefusal> {
     const state = this.state();
-    const names = new Map(this.others().map((o) => [o.id, o.label]));
     try {
       const ticket = state.beginRead();
       state.applyRead(ticket, await this.api.turn.get(this.campaignId()));

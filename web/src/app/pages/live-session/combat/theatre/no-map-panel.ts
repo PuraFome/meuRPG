@@ -1,4 +1,4 @@
-import { Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
 import type { Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
@@ -15,6 +15,7 @@ import { GroupState } from '../action-groups/group-state';
 @Component({
   selector: 'app-no-map-panel',
   imports: [MatIconModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="panel" aria-labelledby="nomap-t" data-testid="no-map-panel">
       <h2 class="panel__title" id="nomap-t"><mat-icon aria-hidden="true">location_off</mat-icon>Combate sem mapa</h2>
@@ -70,6 +71,7 @@ export class NoMapPanel {
 @Component({
   selector: 'app-theatre-reaction',
   imports: [GroupState],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="panel" aria-labelledby="react-t">
       <div class="panel__head">

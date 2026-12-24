@@ -148,6 +148,7 @@
                   [targets]="r.coverTargets()"
                   [everyone]="r.everyone()"
                   [request]="r.coverRequest()"
+                  (requestTaken)="r.coverRequest.set(null)"
                   [campaignId]="r.campaignId()"
                   [encounterId]="e.id"
                   [state]="r.state()"

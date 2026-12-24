@@ -1,5 +1,5 @@
 @if (editing(); as target) {
-  <app-where-editor [who]="target" [others]="others()" [busy]="saving()" [refusal]="refusal()" (save)="save($event)" (dismiss)="close()" />
+  <app-where-editor [who]="target" [others]="others()" [busy]="saving()" [asked]="asked()" [refusal]="refusal()" (save)="save($event)" (dismiss)="close()" />
 } @else {
   <section class="cover" [attr.aria-labelledby]="id + '-t'">
     <h3 class="cover__title" [id]="id + '-t'">Onde cada um está</h3>
@@ -13,10 +13,10 @@
               <b class="target__name">
                 {{ r.c.label }}
                 @if (r.c.hidden) {
-                  <span class="tag tag--hidden"><mat-icon aria-hidden="true">visibility_off</mat-icon>Escondido</span>
+                  <app-hidden-tag />
                 }
                 @if (r.fresh) {
-                  <span class="tag tag--new">agora</span>
+                  <span class="tag">agora</span>
                 }
               </b>
               <span class="target__lines">

@@ -67,7 +67,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 12px;
 
-  @container (min-width: 440px) {
+  @container (min-width: 480px) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
@@ -92,7 +92,7 @@
   min-width: 0;
   white-space: nowrap;
 
-  &:disabled {
+  &[aria-disabled='true'] {
     border-style: dashed;
   }
 

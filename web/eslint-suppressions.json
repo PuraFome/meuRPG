@@ -1393,11 +1393,6 @@
       "count": 1
     }
   },
-  "src/app/pages/live-session/combat/theatre/no-map-panel.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 2
-    }
-  },
   "src/app/pages/live-session/combat/theatre/offer-panel.ts": {
     "@angular-eslint/no-output-native": {
       "count": 1
