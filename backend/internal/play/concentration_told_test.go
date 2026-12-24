@@ -225,26 +225,32 @@ func askedOfAHiddenCreature(t *testing.T) (*armed, *playv1.Encounter) {
 	return a, e
 }
 
-// A window that held the combat is read by the players as a wait, so closing it is told whatever the save did.
+// A save that held the combat is told to everyone when it is answered, also when the creature has been marked hidden since it
+// was asked and no player reads its wait any more.
 func TestASaveThatHeldTheCombatIsToldWhenItCloses(t *testing.T) {
 	t.Parallel()
-	a, e := toldFight(t, "Dragão", toldHolding{})
-	a.execSQL(t, `UPDATE combatants SET hidden = false WHERE id = $1`, a.id(t, "Dragão"))
-	if _, err := a.askConcentration(t, a.master, e, "Dragão", 10, newKey()); err != nil {
-		t.Fatalf("AskConcentrationSave() error = %v", err)
-	}
-	a.execSQL(t, `UPDATE combatants SET hidden = true WHERE id = $1`, a.id(t, "Dragão"))
-	w := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE)
-	if a.get(t, a.ana).GetReactionWait() == nil {
-		t.Fatal("a player reads no wait")
-	}
-	a.wantPlayersHeard(t, everyPlayer, func() {
-		if _, err := a.resolveConcentration(t, a.master, e, w.GetId(), concentrationFace(20)); err != nil {
-			t.Fatalf("ResolveConcentrationSave() error = %v", err)
-		}
-	})
-	if got := a.get(t, a.ana).GetReactionWait(); got != nil {
-		t.Errorf("a player still reads the wait %v", got)
+	for name, hidden := range map[string]bool{"in sight": false, "marked hidden since": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, e := toldFight(t, "Dragão", toldHolding{})
+			a.execSQL(t, `UPDATE combatants SET hidden = false WHERE id = $1`, a.id(t, "Dragão"))
+			if _, err := a.askConcentration(t, a.master, e, "Dragão", 10, newKey()); err != nil {
+				t.Fatalf("AskConcentrationSave() error = %v", err)
+			}
+			a.execSQL(t, `UPDATE combatants SET hidden = $2 WHERE id = $1`, a.id(t, "Dragão"), hidden)
+			w := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE)
+			if reads := a.get(t, a.ana).GetReactionWait() != nil; reads == hidden {
+				t.Fatalf("a player reads a wait = %v, want %v", reads, !hidden)
+			}
+			a.wantPlayersHeard(t, everyPlayer, func() {
+				if _, err := a.resolveConcentration(t, a.master, e, w.GetId(), concentrationFace(20)); err != nil {
+					t.Fatalf("ResolveConcentrationSave() error = %v", err)
+				}
+			})
+			if got := a.get(t, a.ana).GetReactionWait(); got != nil {
+				t.Errorf("a player still reads the wait %v", got)
+			}
+		})
 	}
 }
 
@@ -310,7 +316,7 @@ func areaFight(t *testing.T, h areaHolding) (*cave, *playv1.Encounter) {
 	c := silenceCave(t)
 	c.castSilence(t, 20, 7)
 	if h.who != "" {
-		c.mustMove(t, c.master, h.who, 19, 7)
+		c.mustMove(t, c.master, h.who, 18, 7) // a big creature takes two squares a side: the goblin is at 20,7
 	}
 	goblin := c.id(t, "Goblin")
 	c.execSQL(t, `UPDATE spell_zones SET owner_id = $2, spell_key = $3 WHERE encounter_id = $1`,

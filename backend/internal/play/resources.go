@@ -23,6 +23,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/logging"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -54,8 +55,8 @@ type RestKeeper interface {
 	// character of the campaign, writing nothing.
 	PreviewRest(ctx context.Context, tx pgx.Tx, campaignID string, kind playv1.RestKind) ([]*playv1.RestPreview, error)
 	// TakeRest gives the party what the rest gives back, and returns the vitals before
-	// and after of the characters it changed.
-	TakeRest(ctx context.Context, tx pgx.Tx, campaignID string, req *playv1.TakeRestRequest) (before, after []*playv1.CharacterVitals, err error)
+	// and after of the characters it changed, and the IDs of the others whose window to prepare spells it opened.
+	TakeRest(ctx context.Context, tx pgx.Tx, campaignID string, req *playv1.TakeRestRequest) (before, after []*playv1.CharacterVitals, opened []string, err error)
 	// SpendHitDie spends one hit die of the size and heals the face plus the
 	// Constitution modifier (at least 0, up to the maximum).
 	SpendHitDie(ctx context.Context, tx pgx.Tx, campaignID, characterID string, faces, face, extra int) (before, after *playv1.CharacterVitals, conMod, healed int, err error)
@@ -147,6 +148,9 @@ type restEvent struct {
 	// DawnCharacters are the owners of the items the dawn of a long rest recharged, whom the retry tells as the first call
 	// did; absent in a rest without the dawn and in the events stored before it existed.
 	DawnCharacters []string `json:"dawn_character_ids,omitempty"`
+	// PrepareOpened are the characters the rest did not change but whose window to prepare spells it opened, whom the
+	// retry tells as the first call did; absent when there are none and in the events stored before it existed.
+	PrepareOpened []string `json:"prepare_opened_character_ids,omitempty"`
 }
 
 // hitDieEvent is the payload of a hit_dice_spent event: the die, the face
@@ -211,17 +215,6 @@ func (s *Service) mustBeHurt(ctx context.Context, tx pgx.Tx, campaignID, charact
 	return nil
 }
 
-// restKindName names the kind of rest TakeRest and GetRestPreview take.
-func restKindName(kind playv1.RestKind) (string, error) {
-	switch kind {
-	case playv1.RestKind_REST_KIND_SHORT:
-		return "short", nil
-	case playv1.RestKind_REST_KIND_LONG:
-		return "long", nil
-	}
-	return "", connect.NewError(connect.CodeInvalidArgument, errors.New("kind must be a short or a long rest"))
-}
-
 // GetRestPreview implements playv1connect.ResourceServiceHandler.
 func (s *Service) GetRestPreview(
 	ctx context.Context,
@@ -231,7 +224,7 @@ func (s *Service) GetRestPreview(
 	if err != nil {
 		return nil, err
 	}
-	if _, err := restKindName(req.Msg.GetKind()); err != nil {
+	if _, err := shaping.RestKindName(req.Msg.GetKind()); err != nil {
 		return nil, err
 	}
 	res := &playv1.GetRestPreviewResponse{}
@@ -333,6 +326,7 @@ type restRun struct {
 	repeated    []string
 	touched     []playdb.Encounter
 	spellVitals []*playv1.CharacterVitals
+	opened      []string // the unchanged characters whose window to prepare spells the rest opened, to tell their vitals
 }
 
 // readRestCall reads and checks the request. The refusals come in the order of the checks below.
@@ -341,7 +335,7 @@ func readRestCall(ctx context.Context, msg *playv1.TakeRestRequest) (restCall, e
 	if err != nil {
 		return restCall{}, err
 	}
-	kind, err := restKindName(msg.GetKind())
+	kind, err := shaping.RestKindName(msg.GetKind())
 	if err != nil {
 		return restCall{}, err
 	}
@@ -391,12 +385,12 @@ func (s *Service) takeRestTx(ctx context.Context, tx pgx.Tx, h *hints, session p
 			return fmt.Errorf("read the rest event: %w", err)
 		}
 		run.repeated = append([]string{}, ev.Characters...)
-		return s.tellRestAgain(ctx, q, h, session.ID, call.m.CampaignID, run.repeated, ev.DawnCharacters)
+		return s.tellRestAgain(ctx, q, h, session.ID, call.m.CampaignID, run.repeated, ev.DawnCharacters, ev.PrepareOpened)
 	}
 	if err := activeCombatBlocks(ctx, q, session.ID); err != nil {
 		return err
 	}
-	if _, run.after, err = s.vitals.TakeRest(ctx, tx, call.m.CampaignID, call.msg); err != nil {
+	if _, run.after, run.opened, err = s.vitals.TakeRest(ctx, tx, call.m.CampaignID, call.msg); err != nil {
 		return resourceError(err)
 	}
 	dawned, err := s.restDawn(ctx, tx, q, h, session, call)
@@ -415,7 +409,7 @@ func (s *Service) takeRestTx(ctx context.Context, tx pgx.Tx, h *hints, session p
 	}
 	if err := s.appendKeyedEvent(ctx, q, keyedEvent{
 		sessionID: session.ID, kind: eventRestTaken, userID: call.m.UserID, key: call.keyText, hash: call.hash,
-	}, restEvent{Kind: call.kind, Characters: ids, DawnCharacters: dawned}); err != nil {
+	}, restEvent{Kind: call.kind, Characters: ids, DawnCharacters: dawned, PrepareOpened: run.opened}); err != nil {
 		return err
 	}
 	s.tellRest(h, call.m.CampaignID, *run)
@@ -441,9 +435,8 @@ func (s *Service) restDawn(ctx context.Context, tx pgx.Tx, q *playdb.Queries, h 
 	return owners, nil
 }
 
-// restNPCUses gives the hand-made NPCs what the rest returns: a long rest their spell slots, uses a day and
-// Legendary Resistance, and a short or long rest the actions that recharge after a rest. A combat in setup
-// holds a copy of it, cleared first.
+// restNPCUses gives the hand-made NPCs what the rest returns: a long rest their spell slots, uses a day and Legendary
+// Resistance, and a short or long rest the actions that recharge after a rest. A combat in setup holds a copy of it, cleared first.
 func restNPCUses(ctx context.Context, q *playdb.Queries, call restCall) error {
 	if call.kind == rules.RestLong {
 		if err := q.ClearSetupCombatantsSpellUse(ctx, &call.m.CampaignID); err != nil {
@@ -466,10 +459,9 @@ func restNPCUses(ctx context.Context, q *playdb.Queries, call restCall) error {
 	return nil
 }
 
-// restEndsSpells ends the spells that last end with the rest when their whole duration fits it
-// (SRD 5.1, "Resting"): 8 hours or less at a long rest, an hour or less at a short one. The
-// same transaction, so a rest never leaves a spell running that it ended on the vitals. The
-// rest is game time passing too: what had a clock loses the hour or the eight hours.
+// restEndsSpells ends the spells that last end with the rest when their whole duration fits it (SRD 5.1, "Resting"):
+// 8 hours or less at a long rest, an hour or less at a short one. The same transaction, so a rest never leaves a spell
+// running that it ended on the vitals. The rest is game time passing too: what had a clock loses the hour or the eight hours.
 func (s *Service) restEndsSpells(ctx context.Context, tx pgx.Tx, q *playdb.Queries, h *hints, session playdb.GameSession, call restCall, run *restRun) error {
 	minutes := rules.ShortRestMinutes
 	if call.kind == rules.RestLong {
@@ -527,6 +519,7 @@ func (s *Service) repeatedRestAnswer(ctx context.Context, campaignID string, cha
 // game's clock, so the session's number moves whatever else it tells.
 func (s *Service) tellRest(h *hints, campaignID string, run restRun) {
 	h.touch()
+	s.tellVitalsAfter(h, campaignID, run.opened...)
 	for _, v := range slices.Concat(run.after, run.spellVitals) {
 		if v != nil {
 			h.tell(campaignID, vitalsHint(v))
@@ -538,12 +531,14 @@ func (s *Service) tellRest(h *hints, campaignID string, run restRun) {
 }
 
 // tellRestAgain fills h for a rest whose key was found stored, with what the first call would have told, worked out from the
-// stored event: the vitals of the characters it changed and of the owners of the items its dawn recharged as they stand, the casts to the master only (a rest ends spells; whether
-// the players were told is not kept) and the open combat when one of those characters is a player's combatant in it, which shows the vitals. Nothing was written, so h only replays.
-func (s *Service) tellRestAgain(ctx context.Context, q *playdb.Queries, h *hints, sessionID, campaignID string, characterIDs, dawned []string) error {
+// stored event: the vitals, as they stand, of the characters it changed, of the owners of the items its dawn recharged and of
+// those whose window to prepare it opened; the casts to the master only (a rest ends spells; whether the players were told is
+// not kept); and the open combat when one of the characters it changed is a player's combatant in it, which shows the vitals.
+// Nothing was written, so h only replays.
+func (s *Service) tellRestAgain(ctx context.Context, q *playdb.Queries, h *hints, sessionID, campaignID string, characterIDs, dawned, prepared []string) error {
 	h.replay()
 	told := slices.Clone(characterIDs)
-	for _, id := range dawned {
+	for _, id := range slices.Concat(dawned, prepared) {
 		if !slices.Contains(told, id) {
 			told = append(told, id)
 		}

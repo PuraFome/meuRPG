@@ -66,6 +66,12 @@ const (
 	SourceEffectSave       = "effect_save"
 	SourceEffectCheck      = "effect_check"
 	SourceEffectAttack     = "effect_attack"
+	// SourceTargetEffect is the advantage or disadvantage an effect on the target gives the attack rolls against
+	// it (Guiding Bolt; Blur); Source.Condition is its key.
+	SourceTargetEffect = "target_effect"
+	// SourceTargetWard is what a ward of the target gives against a creature of its types: disadvantage on its attack
+	// rolls, or advantage on the target's new save against a condition it gave; Source.Condition is the ward's key.
+	SourceTargetWard = "target_ward"
 	// SourceProtection is the Protection fighting style of a shield-bearer next to the target.
 	SourceProtection = "protection"
 	// Saving throws and ability checks.
@@ -86,8 +92,8 @@ const (
 	SourceSunlightAttack     = "sunlight_attack"
 	SourceSunlightPerception = "sunlight_perception"
 	SourceSunlightSave       = "sunlight_save"
-	// A racial advantage on saving throws against one kind of source (Brave, Fey Ancestry, Gnome Cunning,
-	// Dwarven Resilience); Source.Condition is the key of the trait.
+	// An advantage (or disadvantage) on saving throws against one kind of source (Brave, Fey Ancestry, a magic
+	// item...); Source.Condition is the key of the trait, feature or item that gives it.
 	SourceTaggedSave = "tagged_save"
 	// SourceTargetCreatureType is the advantage or disadvantage a spell gives a save because of the target's creature type
 	// (Blight: disadvantage for a plant); Source.Condition is the type's key.
@@ -95,13 +101,18 @@ const (
 	// SourceFightingCaster is the advantage a spell gives the save of a creature fighting the caster or its side
 	// (Charm Person).
 	SourceFightingCaster = "fighting_caster"
-	// SourceTargetEffect is what an effect on the target gives the attack rolls against it (Guiding Bolt).
-	SourceTargetEffect = "target_effect"
 	// SourceFavor is the roller's own Inspiration, spent for advantage before the d20 (RN-43).
 	SourceFavor = "favor"
+	// SourceSqueezed is on the attack rolls of a squeezed creature, SourceSqueezedSave on its Dexterity saves and
+	// SourceSqueezedTarget on the attacks against it (SRD 5.1, "Squeezing into a Smaller Space").
+	SourceSqueezed       = "squeezed"
+	SourceSqueezedSave   = "squeezed_save"
+	SourceSqueezedTarget = "squeezed_target"
+	// SourceConcentrationAdvantage is the advantage a table feature gives the save that keeps a concentration.
+	SourceConcentrationAdvantage = "concentration_advantage"
 )
 
-// What a saving throw can be against, for the racial advantages that hold only against one kind of source. A save
+// What a saving throw can be against, for the advantages that hold only against one kind of source. A save
 // lists every kind its source is: a spell's save is against magic, and against charm too when it charms.
 const (
 	AgainstMagic      = "magic"
@@ -110,10 +121,11 @@ const (
 	AgainstPoison     = "poison"
 )
 
-// TaggedSave is a racial advantage on saving throws that holds only against one kind of source (SRD 5.1: the
-// halfling's Brave, the elf's Fey Ancestry, the gnome's Gnome Cunning, the dwarf's Dwarven Resilience).
+// TaggedSave is an advantage on saving throws that holds only against one kind of source (SRD 5.1: the halfling's
+// Brave, the elf's Fey Ancestry, the gnome's Gnome Cunning, the dwarf's Dwarven Resilience; a table feature or a magic
+// item may give one too, or a disadvantage).
 type TaggedSave struct {
-	// Source is the key of the trait that gives it ("trait:brave").
+	// Source is the key of the trait, feature or item that gives it ("trait:brave").
 	Source string
 	// Against is the kind of source it holds against (an Against* constant).
 	Against string
@@ -290,6 +302,14 @@ type Creature struct {
 	// AttackAdvantage is the key of the effect that lasts that gives its own attack rolls advantage
 	// (a table spell's), "" for none.
 	AttackAdvantage string
+	// Perceived says the other creature of an attack perceives this one, so that being invisible gives and takes
+	// nothing against it (blindsight, truesight, tremorsense).
+	Perceived bool
+	// AttackedDisadvantage are the keys of the effects that give attack rolls against it disadvantage.
+	AttackedDisadvantage []string
+	// Type is its SRD creature type ("undead"), "" for none, and Wards what keeps creatures of some types off it.
+	Type  string
+	Wards []Ward
 	// SaveDisadvantage and CheckDisadvantage are the abilities an effect that lasts gives it
 	// disadvantage on the saving throws and the ability checks of.
 	SaveDisadvantage  []string
@@ -297,10 +317,15 @@ type Creature struct {
 	// ArmorUntrained says it wears armor or a shield it is not proficient with: disadvantage
 	// on the checks, saves and weapon attacks that use Strength or Dexterity (SRD 5.1, "Armor").
 	ArmorUntrained bool
+	// ConcentrationAdvantage says a feature gives it advantage on the save that keeps a concentration
+	// (SaveScene.KeepsConcentration).
+	ConcentrationAdvantage bool
 
-	// TaggedSaves are the racial advantages that hold against one kind of source: they apply to a save that
+	// TaggedSaves are the advantages that hold against one kind of source: they apply to a save that
 	// says what it is against (SaveScene.Against).
 	TaggedSaves []TaggedSave
+	// Squeezed says it is in a space smaller than its own.
+	Squeezed bool
 	// ID names the creature (its combatant), so an effect can spare one target; AttackDisadvantageSpares
 	// is the creature that AttackDisadvantage does not cover (a goad's source), "" for none.
 	ID                       string
@@ -365,6 +390,9 @@ type AttackScene struct {
 	// StrengthMelee says it is a melee weapon attack made with Strength: the only
 	// attack Reckless Attack gives advantage to.
 	StrengthMelee bool
+	// AttackerNeedsNoSight says the attacker reaches the target by a sense that does not rely on sight (blindsight,
+	// truesight, tremorsense): the target's AttackedDisadvantage does not hold, nor for a blinded attacker.
+	AttackerNeedsNoSight bool
 	// OwnTurn says the attacker acts on its own turn: Reckless Attack gives it
 	// advantage only on that turn.
 	OwnTurn bool
@@ -467,6 +495,7 @@ func AttackMode(s AttackScene) AttackModeResult {
 	out.Sources = appendRules(out.Sources, sceneRules(s))
 	out.Sources = append(out.Sources, rangedSources(s)...)
 	out.Sources = append(out.Sources, attackerEffectSources(s)...)
+	out.Sources = append(out.Sources, targetEffectSources(s)...)
 	if s.Target.AttackedAdvantage != "" {
 		out.Sources = append(out.Sources, Source{Kind: SourceTargetEffect, Effect: ModeAdvantage, Condition: s.Target.AttackedAdvantage})
 	}
@@ -513,8 +542,11 @@ func conditionSources(s AttackScene) []Source {
 	if s.Attacker.Exhaustion >= exhaustionAttackLevel {
 		out = append(out, Source{Kind: SourceExhaustionAttack, Effect: ModeDisadvantage})
 	}
-	if s.Attacker.Outlined {
+	if s.Attacker.Outlined || s.Attacker.Perceived {
 		out = slices.DeleteFunc(out, func(src Source) bool { return src.Kind == SourceInvisibleAttacker })
+	}
+	if s.Target.Perceived {
+		out = slices.DeleteFunc(out, func(src Source) bool { return src.Kind == SourceInvisibleTarget })
 	}
 	if s.Target.Outlined {
 		// Faerie Fire: the target gets nothing from being invisible, and an attacker that
@@ -540,12 +572,16 @@ func proneTargetSources(s AttackScene, within, known bool) []Source {
 	return []Source{{Kind: SourceProneTarget, Effect: effect, Condition: conditionProne}}
 }
 
+// shows says the other creature of the roll can see this one despite any invisibility.
+func (c Creature) shows() bool { return c.Outlined || c.Perceived || !c.Has(conditionInvisible) }
+
 // sceneRules are the sources of the features and the scene, in the order
 // they are listed: Reckless Attack, Dodge (the target must see the
 // attacker), Pack Tactics, Unseen Attackers and Targets (an invisible
-// creature is listed by its condition, unless Faerie Fire outlines it) and Help (SRD 5.1, "Help").
+// creature is listed by its condition, unless Faerie Fire outlines it), Help (SRD 5.1,
+// "Help"), sunlight, untrained armor and squeezing, the attacker's and the target's.
 func sceneRules(s AttackScene) []sourceRule {
-	attackerShows, targetShows := s.Attacker.Outlined || !s.Attacker.Has(conditionInvisible), s.Target.Outlined || !s.Target.Has(conditionInvisible)
+	attackerShows, targetShows := s.Attacker.shows(), s.Target.shows()
 	targetSees := !s.AttackerUnseen && attackerShows && !s.Target.Has(conditionBlinded)
 	return []sourceRule{
 		{s.Attacker.Reckless && s.StrengthMelee && s.OwnTurn, SourceRecklessAttacker, ModeAdvantage, ""},
@@ -557,6 +593,8 @@ func sceneRules(s AttackScene) []sourceRule {
 		{s.Helped, SourceHelp, ModeAdvantage, ""},
 		{s.Attacker.sunlightSpoils(), SourceSunlightAttack, ModeDisadvantage, s.Attacker.sunlightTrait()},
 		{s.Attacker.ArmorUntrained && s.StrengthOrDexterityWeapon, SourceArmorUntrained, ModeDisadvantage, ""},
+		{s.Attacker.Squeezed, SourceSqueezed, ModeDisadvantage, ""},
+		{s.Target.Squeezed, SourceSqueezedTarget, ModeAdvantage, ""},
 	}
 }
 
@@ -570,6 +608,24 @@ func attackerEffectSources(s AttackScene) []Source {
 	}
 	if s.Attacker.AttackDisadvantage != "" && (s.Attacker.AttackDisadvantageSpares == "" || s.Attacker.AttackDisadvantageSpares != s.Target.ID) {
 		out = append(out, Source{Kind: SourceEffectAttack, Effect: ModeDisadvantage, Condition: s.Attacker.AttackDisadvantage})
+	}
+	return out
+}
+
+// targetEffectSources are the disadvantage of attacking a creature that is hard to see by sight (SRD 5.1, Blur), from
+// which an attacker that does not rely on sight, a blinded one included, is spared, and that of a ward against the
+// attacker's type, which no sense spares.
+func targetEffectSources(s AttackScene) []Source {
+	var out []Source
+	if !s.AttackerNeedsNoSight && !s.Attacker.Has(conditionBlinded) {
+		for _, key := range s.Target.AttackedDisadvantage {
+			out = append(out, Source{Kind: SourceTargetEffect, Effect: ModeDisadvantage, Condition: key})
+		}
+	}
+	for _, w := range s.Target.Wards {
+		if w.Against(s.Attacker.Type) {
+			out = append(out, Source{Kind: SourceTargetWard, Effect: ModeDisadvantage, Condition: w.Key})
+		}
 	}
 	return out
 }
@@ -607,8 +663,10 @@ type SaveScene struct {
 	// Perception says the check is Wisdom (Perception): the Sunlight Sensitivity's check. The app has no
 	// per-check sense, so every Perception check counts as one that relies on sight.
 	Perception bool
+	// KeepsConcentration says the save is the Constitution save that keeps a concentration after damage.
+	KeepsConcentration bool
 	// Against lists what the saving throw is against (an Against* constant for each kind its source is), when the
-	// app knows it: the racial advantages on saves against a kind of source apply only then.
+	// app knows it: the advantages on saves against a kind of source apply only then.
 	Against []string
 	// TypeMode is the mode a spell gives the save for the creature's type (BlightSaveMode), ModeNormal when none; CreatureType
 	// is the type it reads.
@@ -630,7 +688,10 @@ func SaveMode(s SaveScene) []Source {
 	rs = append(rs, sourceRule{!s.Check && s.Creature.MagicResistance && slices.Contains(s.Against, AgainstMagic), SourceMagicResistance, ModeAdvantage, ""})
 	rs = append(rs, sourceRule{!s.Check && s.TypeMode != ModeNormal, SourceTargetCreatureType, s.TypeMode, s.CreatureType})
 	rs = append(rs, sourceRule{!s.Check && s.FightingCaster, SourceFightingCaster, ModeAdvantage, ""})
-	return append(appendRules(nil, rs), taggedSaveSources(s)...)
+	out := append(appendRules(nil, rs), taggedSaveSources(s)...)
+	return appendRules(out, []sourceRule{
+		{!s.Check && s.KeepsConcentration && s.Creature.ConcentrationAdvantage, SourceConcentrationAdvantage, ModeAdvantage, ""},
+	})
 }
 
 // ArmorSpoilsAbility says armor without proficiency spoils a roll made with the ability: only Strength
@@ -641,7 +702,7 @@ func ArmorSpoilsAbility(ability string) bool {
 }
 
 // dexSaveRules are the sources of a Dexterity saving throw: Dodge, Danger
-// Sense and Restrained. None applies to a check or to another save.
+// Sense, Restrained and squeezing. None applies to a check or to another save.
 func dexSaveRules(s SaveScene) []sourceRule {
 	if s.Check || s.Ability != dexterityAbility {
 		return nil
@@ -651,6 +712,7 @@ func dexSaveRules(s SaveScene) []sourceRule {
 		{c.dodgeHolds(), SourceDodgingSave, ModeAdvantage, ""},
 		{dangerSenseHolds(s), SourceDangerSense, ModeAdvantage, ""},
 		{c.Has(conditionRestrained), SourceRestrainedSave, ModeDisadvantage, conditionRestrained},
+		{c.Squeezed, SourceSqueezedSave, ModeDisadvantage, ""},
 	}
 }
 
@@ -669,8 +731,8 @@ func saveRules(s SaveScene) []sourceRule {
 	}
 }
 
-// taggedSaveSources are the racial advantages a saving throw gets from what it is against: one source for each
-// trait that holds, in the order of the sheet. An ability check has none.
+// taggedSaveSources are the advantages a saving throw gets from what it is against: one source for each
+// trait, feature or item that holds, in the order of the sheet. An ability check has none.
 func taggedSaveSources(s SaveScene) []Source {
 	if s.Check {
 		return nil

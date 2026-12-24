@@ -10,6 +10,7 @@ import (
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
+	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -129,7 +130,7 @@ func stateName(st playdb.CombatantState) string {
 
 // cannotMove says whether a condition takes the speed away (SRD 5.1, Conditions: Grappled,
 // Paralyzed, Petrified, Restrained, Stunned and Unconscious: speed 0 or no movement).
-func cannotMove(k string) bool { return slices.Contains(noSpeed, k) }
+func cannotMove(k string) bool { return slices.Contains(moving.NoSpeed, k) }
 
 // endEffectsOfLeaver ends the effects a combatant leaving the fight carries or holds by
 // concentration, before its row goes.
@@ -262,19 +263,6 @@ func (s *Service) restoreEffects(ctx context.Context, c *combatTx, rows []playdb
 		}
 	}
 	return s.refreshRestored(ctx, c, rows)
-}
-
-// refreshRestored works out again, once each, the combatants the effects put back are on.
-func (s *Service) refreshRestored(ctx context.Context, c *combatTx, rows []playdb.CombatantState) error {
-	if len(rows) == 0 {
-		return nil
-	}
-	ids := make([]string, len(rows))
-	for i, st := range rows {
-		ids[i] = st.CombatantID
-	}
-	slices.Sort(ids)
-	return s.refreshCombatants(ctx, c, slices.Compact(ids)...)
 }
 
 // conditionParalyzed is the SRD condition Paralyzed.

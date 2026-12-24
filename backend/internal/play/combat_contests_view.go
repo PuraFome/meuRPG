@@ -18,6 +18,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/rollnote"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -130,7 +131,7 @@ func (r *contestReader) terrains(ctx context.Context) (grid.Terrain, grid.Terrai
 }
 
 // optionOf is what a combatant's check of a skill would roll, for a view.
-func (r *contestReader) optionOf(ctx context.Context, who playdb.Combatant, skill string) (contestrule.Numbers, []contestrule.Note, error) {
+func (r *contestReader) optionOf(ctx context.Context, who playdb.Combatant, skill string) (contestrule.Numbers, []rollnote.Note, error) {
 	n, err := r.s.numbersOf(ctx, nil, r.m.CampaignID, who, skill)
 	if err != nil {
 		return n, nil, err
@@ -267,7 +268,7 @@ func (r *contestReader) answerOptions(ctx context.Context, row playdb.CombatCont
 			return nil, err
 		}
 		opt := &playv1.ContestSkillOption{
-			Skill: sk, Modifier: conv.Int32(n.Bonus), Mode: advantage.CheckProto(contestrule.NotesMode(notes)), Notes: contestrule.NotesProto(notes, r.v.master),
+			Skill: sk, Modifier: conv.Int32(n.Bonus), Mode: advantage.CheckProto(contestrule.NotesMode(notes)), Notes: rollnote.Protos(notes, r.v.master),
 			Known: n.Known || !r.v.master,
 		}
 		out = append(out, opt)
@@ -288,7 +289,13 @@ func (r *contestReader) shoveChoice(ctx context.Context, shover, target playdb.C
 	if err != nil {
 		return nil, err
 	}
-	push := r.s.pushPlanOf(terrain, plan, r.d.enc, r.d.cs, shover, target, r.v)
+	as := shover
+	as.Kind = kindPlayer // the direction is read as the shover's player reads it, a creature of theirs too (RN-10)
+	v, _, err := r.s.actorSightFor(ctx, r.m, r.d.enc, r.d.cs, r.v, r.sight, as)
+	if err != nil {
+		return nil, err
+	}
+	push := r.s.pushPlanOf(terrain, plan, r.d.enc, r.d.cs, coverPool(r.d.cs, v), shover, target, r.v)
 	if push.blocked {
 		out.PushAvailable, out.PushBlocked = false, push.why
 	}

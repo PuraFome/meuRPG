@@ -6,9 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/tablerules"
-	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
 // The table's rules inside the combat (MR-025, RN-24): the critical
@@ -29,23 +27,6 @@ func (s *Service) tableRules(ctx context.Context, tx pgx.Tx, campaignID string) 
 		return tablerules.Rules{}, fmt.Errorf("read the table's rules: %w", err)
 	}
 	return r, nil
-}
-
-// criticalRuleOf is the rules engine's critical rule for the table's.
-func criticalRuleOf(r tablerules.Rules) combat.CriticalRule {
-	if r.CriticalMaxPlusRoll {
-		return combat.CriticalMaxPlusRoll
-	}
-	return combat.CriticalDoubledDice
-}
-
-// criticalRuleProto is the table's critical rule as the API says it, for the
-// screen's hint ("role os dados duas vezes" or "o máximo mais uma rolagem").
-func criticalRuleProto(r tablerules.Rules) playv1.CriticalDamageRule {
-	if r.CriticalMaxPlusRoll {
-		return playv1.CriticalDamageRule_CRITICAL_DAMAGE_RULE_MAX_PLUS_ROLL
-	}
-	return playv1.CriticalDamageRule_CRITICAL_DAMAGE_RULE_DOUBLED_DICE
 }
 
 // openTx makes the combatTx of a change that is not a write() (the session's

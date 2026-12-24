@@ -7,6 +7,8 @@ import {
   type SlotChoice,
   type SpellDetails,
   SpellAttackType,
+  type Attack,
+  AttackKind,
 } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { metersText } from '../units';
 import { joinDots, tight } from '../format/text';
@@ -331,6 +333,7 @@ export interface CastTargetRow {
   /** The cover the target has against this caster ("Meia cobertura (do mapa)") and its pictogram. */
   readonly cover: string;
   readonly coverMark: 'half' | 'three' | null;
+  readonly duplicates?: number;
 }
 
 /** The rows of the target step. `reach` is "Longe demais: alcance de 36 m"
@@ -359,6 +362,7 @@ export function castTargetRows(
         ...(warn ? { warn } : {}),
         cover: cover.kind === 'listed' ? cover.text : '',
         coverMark: cover.kind === 'listed' ? cover.mark : null,
+        ...(t.duplicates > 0 ? { duplicates: t.duplicates } : {}),
       },
     ];
   });
@@ -437,4 +441,18 @@ export function dartTargets(dealtNow: Dealt): { combatantId: string; darts: numb
   return [...dealtNow]
     .filter(([, n]) => n > 0)
     .map(([combatantId, darts]) => ({ combatantId, darts }));
+}
+
+/** The save-DC part of a spell attack bonus: the DC is 8 + proficiency + modifier, so the bonus is the DC minus 8. */
+const SAVE_DC_BASE = 8;
+
+/** The spell attack bonus, for a typed d20: the one of a spell attack in the options, or a save cantrip's DC minus 8
+ * (the same proficiency and modifier). */
+export function spellAttackBonus(attacks: readonly Attack[]): number {
+  const spellAttack = attacks.find((a) => a.kind === AttackKind.SPELL && a.saveDc === 0);
+  if (spellAttack) {
+    return spellAttack.attackBonus;
+  }
+  const save = attacks.find((a) => a.saveDc > 0);
+  return save ? save.saveDc - SAVE_DC_BASE : 0;
 }

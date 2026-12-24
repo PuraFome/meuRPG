@@ -18,12 +18,14 @@ type endReaders struct {
 	all   bool
 	seen  []playdb.Combatant
 	own   []playdb.Combatant
-	ended bool // a concentration ended in the change
+	waits []playdb.ReactionWindow // the waits that opened or closed
+	ended bool                    // a concentration ended in the change
 }
 
 func (r *endReaders) add(o endReaders) {
 	r.all, r.ended = r.all || o.all, r.ended || o.ended
 	r.seen, r.own = append(r.seen, o.seen...), append(r.own, o.own...)
+	r.waits = append(r.waits, o.waits...)
 }
 
 // see adds those who see the combatants.
@@ -40,7 +42,15 @@ func (r endReaders) users(cs []playdb.Combatant, f *fogSight) (all bool, users [
 	if r.all {
 		return true, nil
 	}
-	for _, c := range r.seen {
+	seen := slices.Clip(r.seen)
+	for _, w := range r.waits { // who reads a wait is who is told that it opened or closed
+		reactor, ok := combatantByID(cs, conv.OrZero(w.ReactorID))
+		if !ok || waitToldToAll(w, &reactor) {
+			return true, nil
+		}
+		seen = append(seen, reactor)
+	}
+	for _, c := range seen {
 		if now, ok := combatantByID(cs, c.ID); ok {
 			c = now
 		}
@@ -49,7 +59,7 @@ func (r endReaders) users(cs []playdb.Combatant, f *fogSight) (all bool, users [
 		case c.Kind != kindNPC || f == nil:
 			return true, nil
 		default:
-			users = append(users, slices.DeleteFunc(slices.Clone(f.sight.Users()), func(u string) bool { return !f.seesNPC(u, c) })...)
+			users = append(users, slices.DeleteFunc(slices.Clone(f.sight.Users()), func(u string) bool { return !f.seesNPC(u, cs, c) })...)
 		}
 	}
 	for _, c := range r.own {
@@ -95,11 +105,20 @@ func (c *combatTx) releasedNow() endReaders {
 		return r
 	}
 	r.see(c.fell...)
-	r.all = r.all || slices.ContainsFunc(c.reactionNotes, func(n reactionNote) bool { // one the change opened and closed again held nobody
-		other := slices.ContainsFunc(c.reactionNotes, func(o reactionNote) bool { return o.opened != n.opened && o.window.ID == n.window.ID })
-		return holds(n.window) && !other
-	})
+	r.waits = append(slices.Clip(r.waits), c.changedWaits()...)
 	return r
+}
+
+// changedWaits are the windows that hold the combat which the change opened or closed; one it opened and closed again held
+// nobody.
+func (c *combatTx) changedWaits() (out []playdb.ReactionWindow) {
+	for _, n := range c.reactionNotes {
+		other := slices.ContainsFunc(c.reactionNotes, func(o reactionNote) bool { return o.opened != n.opened && o.window.ID == n.window.ID })
+		if holds(n.window) && !other {
+			out = append(out, n.window)
+		}
+	}
+	return out
 }
 
 // publishChangedWithEnd is publishEncounterChangedFor for a change of the combatant that may have ended concentrations.
@@ -117,7 +136,7 @@ type endState struct {
 	cs    []playdb.Combatant
 	rows  []playdb.CombatantState
 	zones []*zone
-	waits []string // the windows that hold the combat
+	waits []playdb.ReactionWindow // the windows that hold the combat
 }
 
 func readEndState(ctx context.Context, c *combatTx) (st endState, err error) {
@@ -131,18 +150,20 @@ func readEndState(ctx context.Context, c *combatTx) (st endState, err error) {
 		return st, err
 	}
 	open, err := openWindowsOf(ctx, c)
-	for _, w := range open {
-		if holds(w) {
-			st.waits = append(st.waits, w.ID)
-		}
-	}
-	slices.Sort(st.waits)
+	st.waits = holding(open)
 	return st, err
+}
+
+// windowsOnlyIn are the windows of a that b does not have.
+func windowsOnlyIn(a, b []playdb.ReactionWindow) []playdb.ReactionWindow {
+	return slices.DeleteFunc(slices.Clone(a), func(w playdb.ReactionWindow) bool {
+		return slices.ContainsFunc(b, func(o playdb.ReactionWindow) bool { return o.ID == w.ID })
+	})
 }
 
 // changedReaders are who reads the difference between two states of a combat, the creature skip apart.
 func (s *Service) changedReaders(ctx context.Context, c *combatTx, was, is endState, skip string) (endReaders, error) {
-	out := endReaders{all: !slices.Equal(was.waits, is.waits)}
+	out := endReaders{waits: append(windowsOnlyIn(was.waits, is.waits), windowsOnlyIn(is.waits, was.waits)...)}
 	content, err := s.contentOf(ctx, c)
 	if err != nil {
 		return out, err
@@ -161,7 +182,7 @@ func (s *Service) changedReaders(ctx context.Context, c *combatTx, was, is endSt
 	out.add(creatureReaders(was.cs, is.cs, rows, skip))
 	for _, z := range append(zonesOnlyIn(was.zones, is.zones), zonesOnlyIn(is.zones, was.zones)...) {
 		for _, who := range is.cs {
-			if who.ID != skip && z.holds(who) {
+			if who.ID != skip && z.holds(boardOf(c.enc), is.cs, who) {
 				out.own = append(out.own, who)
 			}
 		}

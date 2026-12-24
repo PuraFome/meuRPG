@@ -27,6 +27,10 @@ func (s *Service) opportunityReactors(ctx context.Context, tx pgx.Tx, campaignID
 	if (mover.Hidden && !carriesSeenRider(cs, mover)) || mover.Disengaged || !placed(mover) {
 		return nil, nil
 	}
+	known := cs // a player's warning measures a rider with a mount they do not see as its own square (RN-10)
+	if v != nil {
+		known = coverPool(cs, *v)
+	}
 	var out []candidate
 	for _, r := range cs {
 		if !couldReactTo(r, mover, v, draggedID) {
@@ -37,6 +41,7 @@ func (s *Service) opportunityReactors(ctx context.Context, tx pgx.Tx, campaignID
 			return nil, err
 		}
 		if ok {
+			cand.side = spaceOf(known, r).Side
 			out = append(out, cand)
 		}
 	}
@@ -65,10 +70,13 @@ func cannotReact(r playdb.Combatant) bool {
 // reactorCandidate turns a foe into a candidate. A player's warning (not exact)
 // takes it at the default reach; the server's own list asks what it can really do.
 func (s *Service) reactorCandidate(ctx context.Context, tx pgx.Tx, campaignID string, r playdb.Combatant, exact bool) (candidate, bool, error) {
+	if r.ActsOnOwnerBonus {
+		return candidate{}, false, nil // no reaction, which everyone who reads it knows
+	}
 	if !exact {
 		return candidate{who: r, reachFt: meleeReachFt}, true, nil
 	}
-	if r.ReactionUsed || r.EffectNoReaction || mayAttack(r, true) != nil { // no reactions: the Open Hand technique
+	if r.ReactionUsed || r.EffectNoReaction || mayAttack(r) != nil { // no reactions: the Open Hand technique
 		return candidate{}, false, nil //nolint:nilerr // a refusal to attack means this foe is left out, not an error.
 	}
 	awake, err := s.awakeToReact(ctx, tx, campaignID, r)

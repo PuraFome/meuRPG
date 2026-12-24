@@ -2,6 +2,7 @@ import {
   type Combatant,
   type GetMoveOptionsResponse,
   MoveRefusal,
+  type ReachableSquare,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { Square } from '../../../../core/combat/combat-grid';
 import type { JumpMode } from '../../../../core/combat/jump-plan';
@@ -45,6 +46,11 @@ const refused = (title: string, detail: string): MoveSummary => ({
   trap: '',
 });
 
+/** The warning of a move that ends squeezed or pays for squeezing. */
+function squeezeOf(square: ReachableSquare): Pick<MoveSummary, 'squeeze'> {
+  return square.endsSqueezed || square.squeezeExtraDft > 0 ? { squeeze: true } : {};
+}
+
 /** What the page knows about the jump that is picked. */
 export interface JumpScene {
   readonly kind: JumpMode;
@@ -65,6 +71,10 @@ export interface JumpScene {
   readonly cost: number;
   readonly combatants: readonly Combatant[];
   readonly trapName: string;
+  /** "O Canhão" when a commanded creature jumps; empty for the player's "você". */
+  readonly who?: string;
+  /** "O salto do Canhão", for the same creature. */
+  readonly jumpOf?: string;
 }
 
 function highJumpSummary(scene: JumpScene): MoveSummary {
@@ -78,7 +88,7 @@ function highJumpSummary(scene: JumpScene): MoveSummary {
   return {
     kind: 'ok',
     title: `Saltar ${metersFixed(h / DFT_PER_FT)}`,
-    detail: `Você sobe sem mudar de quadrado, para agarrar uma borda. ${afterLeftText(Math.max(scene.leftHere - h, 0))}`,
+    detail: `${scene.who || 'Você'} sobe sem mudar de quadrado, para agarrar uma borda. ${afterLeftText(Math.max(scene.leftHere - h, 0))}`,
     warning: '',
     trap: '',
   };
@@ -89,7 +99,7 @@ function highJumpSummary(scene: JumpScene): MoveSummary {
 function blockedLanding(scene: JumpScene, to: Square): MoveSummary | null {
   const read = scene.verdict;
   if (read?.kind === 'refused' && read.reason === MoveRefusal.NO_ROOM_TO_DRAG) {
-    const text = refusalText(read, scene.left);
+    const text = refusalText(read, scene.left, scene.who);
     if (text) {
       return refused(text.title, text.detail);
     }
@@ -112,8 +122,8 @@ function tooFarLanding(scene: JumpScene): MoveSummary | null {
   return refused(
     'Longe demais',
     scene.cost > scene.limit
-      ? `Seu salto vai até ${metersFixed(scene.limit / DFT_PER_FT)}. Escolha um quadrado dentro do círculo.`
-      : `Você só tem ${metersFixed(scene.left / DFT_PER_FT)} de movimento. Escolha um quadrado dentro do círculo.`,
+      ? `${scene.jumpOf || 'Seu salto'} vai até ${metersFixed(scene.limit / DFT_PER_FT)}. Escolha um quadrado dentro do círculo.`
+      : `${scene.who || 'Você'} só tem ${metersFixed(scene.left / DFT_PER_FT)} de movimento. Escolha um quadrado dentro do círculo.`,
   );
 }
 
@@ -123,7 +133,7 @@ function longJumpSummary(scene: JumpScene): MoveSummary {
     return IDLE_SUMMARY;
   }
   if (to.col === scene.origin.col && to.row === scene.origin.row) {
-    return refused('Você já está aqui', 'Toque no quadrado onde quer cair.');
+    return refused(`${scene.who || 'Você'} já está aqui`, 'Toque no quadrado onde quer cair.');
   }
   const stopped = blockedLanding(scene, to) ?? tooFarLanding(scene);
   if (stopped) {
@@ -133,13 +143,15 @@ function longJumpSummary(scene: JumpScene): MoveSummary {
   const names = read?.kind === 'ok' ? provokedBy(read.square, scene.combatants) : [];
   return {
     kind: 'ok',
+    ...(read?.kind === 'ok' ? squeezeOf(read.square) : {}),
     title: `Saltar ${metersFixed(scene.cost / DFT_PER_FT)}`,
     detail: jumpCardText(
       scene.cost,
       read?.kind === 'ok' ? read.square.leftAfterDft : null,
       scene.trapName,
+      scene.who,
     ),
-    warning: names.length > 0 ? provokeWarning(names, 'salto') : '',
+    warning: names.length > 0 ? provokeWarning(names, 'salto', scene.who) : '',
     trap: scene.trapName,
   };
 }
@@ -157,6 +169,7 @@ export function walkSummary(
   combatants: readonly Combatant[],
   /** "A pé." or "Voando." for a creature that may choose. */
   way = '',
+  who = '',
 ): MoveSummary {
   if (!to || !v || v.kind === 'unknown') {
     return IDLE_SUMMARY;
@@ -172,10 +185,11 @@ export function walkSummary(
         .join(' '),
       warning: names.length > 0 ? provokeWarning(names) : '',
       trap: v.square.knownTrapName,
+      ...squeezeOf(v.square),
       ...(extra.parts.length > 0 ? { extra } : {}),
     };
   }
-  const text = refusalText(v, left);
+  const text = refusalText(v, left, who);
   return text ? { kind: 'refused', ...text, warning: '', trap: '' } : IDLE_SUMMARY;
 }
 
@@ -219,13 +233,14 @@ export function leadOf(
   left: number,
   total: number,
   used: number,
+  who = '',
 ): string {
   let ask = 'Toque num quadrado destacado.';
   if (jumping) {
     ask = kind === 'long' ? 'Toque no quadrado onde quer cair.' : '';
   }
   const squares = jumping ? null : reachSquares(left / DFT_PER_FT);
-  return [leftLine(left, total, used, squares), ask].filter(Boolean).join(' ');
+  return [leftLine(left, total, used, squares, who), ask].filter(Boolean).join(' ');
 }
 
 /** The footer button's words. */
@@ -257,39 +272,41 @@ const HALF = 0.5;
 /** A square and a half of margin around a square kept in view, for its label. */
 const MARGIN_SQUARES = 1.5;
 
-/** Where to scroll so the square is in the middle of the visible part. */
+/** Where to scroll so the space of `side` squares whose top left is `sq` is in the middle of the visible part. */
 export function centreScroll(
   sq: Square,
   cell: number,
   box: ScrollBox,
+  side = 1,
 ): { left: number; top: number } {
   return {
-    left: Math.max(0, (sq.col + HALF) * cell - box.width / 2),
-    top: Math.max(0, (sq.row + HALF) * cell - box.height / 2),
+    left: Math.max(0, (sq.col + side * HALF) * cell - box.width / 2),
+    top: Math.max(0, (sq.row + side * HALF) * cell - box.height / 2),
   };
 }
 
-/** One axis of keeping a square in view: `from` is the square's edge, `at` where the box is scrolled to. */
-function keepAxis(from: number, cell: number, pad: number, at: number, size: number): number {
+/** One axis of keeping a space in view: `from` is its edge, `long` its length, `at` where the box is scrolled to. */
+function keepAxis(from: number, long: number, pad: number, at: number, size: number): number {
   if (from - pad < at) {
     return Math.max(0, from - pad);
   }
-  if (from + cell + pad > at + size) {
-    return from + cell + pad - size;
+  if (from + long + pad > at + size) {
+    return from + long + pad - size;
   }
   return at;
 }
 
-/** Where to scroll to bring the square into view when it is not, with a square and a half of margin for its label. */
+/** Where to scroll to bring a space (`side` squares from `sq`) into view when it is not, with a square and a half of margin for its label. */
 export function keepInViewScroll(
   sq: Square,
   cell: number,
   box: ScrollBox,
+  side = 1,
 ): { left: number; top: number } {
   const pad = cell * MARGIN_SQUARES;
   return {
-    left: keepAxis(sq.col * cell, cell, pad, box.left, box.width),
-    top: keepAxis(sq.row * cell, cell, pad, box.top, box.height),
+    left: keepAxis(sq.col * cell, side * cell, pad, box.left, box.width),
+    top: keepAxis(sq.row * cell, side * cell, pad, box.top, box.height),
   };
 }
 
@@ -427,4 +444,9 @@ export function cappedMovement(fetched: number | undefined, live: number | undef
     return live ?? 0;
   }
   return live === undefined ? fetched : Math.min(fetched, live);
+}
+
+/** A long jump whose move is fine but warns: it leaves an enemy's reach, so Desengajar may be chosen with it. */
+export function provokesOnJump(jumping: boolean, kind: JumpMode, summary: MoveSummary): boolean {
+  return jumping && kind === 'long' && summary.kind === 'ok' && !!summary.warning;
 }

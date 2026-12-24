@@ -11,6 +11,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/rollnote"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
@@ -135,14 +136,9 @@ func (s *Service) replayHeldCheck(ctx context.Context, m authz.Membership, h pla
 	return err
 }
 
-// The circumstance a cut check keeps, to be read beside the dice.
-const (
-	labelCutting = "Palavras de Interrupção"
-)
-
 // cutNote says in a roll's notes what Cutting Words took off it.
-func cutNote[N int | int32](cut N) contestrule.Note {
-	return contestrule.Note{Kind: contestrule.NoteCutting, Label: fmt.Sprintf("%s: −%d", labelCutting, cut)}
+func cutNote[N int | int32](cut N) rollnote.Note {
+	return rollnote.Note{Kind: rollnote.Cutting, Label: fmt.Sprintf("%s: −%d", rollnote.LabelCutting, cut)}
 }
 
 // cutRoll takes the die of the Cutting Words windows that were answered off the roll of a replayed

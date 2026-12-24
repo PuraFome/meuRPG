@@ -95,6 +95,9 @@ flowchart TD
 
 ## The stores
 
+An attack that waits rolls the d20 of the [duplicates](attacks-and-damage.md#mirror-images-duplicates) first, and the pinned request keeps that face and who reads it (`DuplicatePin`), so no answer rolls it again or judges it again.
+An effect that the bearer's attack ends is still on while the roll waits.
+
 A held roll is a `heldRoll`: the faces, the die that counts, the modifier and total, the request to run again, the two answer keys and the Lucky columns.
 One store, `inspirationHoldStore` behind `heldStores`, keeps every roll in `inspiration_holds`, the weapon attack included. It is scoped by the campaign and owned by the combatant in a combat and by the character out of one (see below).
 A weapon attack's question moves the combat's revision (the combat view lists it); so does the question of any roll held in a combat. `roll_holds` is empty and unused: nothing reads or writes it, and the table stays.
@@ -198,6 +201,17 @@ It:
 5. runs the pinned request again through the registry with the answer in the context (`heldReply`): the path answers with its own response, still held with the next question, or resolved and written under the roll's key. When the master answers a player's roll, the path runs **as the roller** (`heldReply.as`, read by `heldMember` and `heldRole`, which stand in for the authz lookups at the top of the paths a hold runs again): it finds the roller's character and combatant as the first time, and nobody gets a power they did not have. The answer is the roller's view of the result. A weapon attack's path takes the answerer as it is: the master may act for any combatant.
 
 **The player's first chance.** For `heldPlayerFirst` (10 seconds) after a question is asked, measured from the hold's `created_at` on the service clock, `playerFirst` refuses the master's answer with `failed_precondition` and `ResourceBlocked` `PLAYER_FIRST`, whose `wait_seconds` is the time left rounded up; it runs for every answer RPC, after the state of the roll is checked and before anything is rolled. It does not apply to the player's own answer, to the master's answer to a roll no user plays (an NPC's, a player who left: `rollerPlayer`), or to a repeated answer. The Lucky and die questions of one roll share the hold's time.
+
+**The dice of the effects.** A scene check, a group check, a hint try and a trap search keep the dice the effects added, each with its face and who gave it.
+The request the hold keeps is the request as it was sent.
+The dice go in the same column, in one record after the request (`heldmsg.Join` and `heldmsg.Split`).
+The record is one length-delimited protobuf field whose number is in the range protobuf reserves (19000 to 19999), so a revision that reads the whole column as the request reads the request and skips it.
+A row with no record is read as the request alone. Its answer rolls the dice of the effects as a first call does, except that with typed dice and no face in the request it counts none (`heldmsg.Counted`).
+The record is no field the request declares, because a caller sends the request.
+The run that answers gives each die the face kept for the same giver: the effect or the maneuver, with its key, sides and sign (`heldmsg.Matched`).
+A die with no kept face is not counted and not spent: its effect began, or was cast again, while the question waited.
+A kept face with no die is not counted: its effect ended.
+This holds for typed dice too.
 
 **The master's own rolls (E4-10).** The master's roll for a player's character asks like the player's: `saveSpec` (an effect's or a concentration save), `spellMayAsk` (a spell attack) and `mayAskMember` (`RollForPlayer`, a group check) let the roll wait whenever a user plays the combatant or the character (`playedBy`); an NPC's, a creature's or an unplayed character's never waits. The hold names the master as its user, the player reads the question by owning the combatant or the character, and either may answer; the path runs again as the user who rolled (`holdRollerRole` says whether that was the player or the master), and `rerunGroupCheck` picks `RollForPlayer` for the master's group check, whose answer rides in the group check's arm of `AnswerHeldRollResponse`.
 

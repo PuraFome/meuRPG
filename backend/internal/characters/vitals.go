@@ -56,6 +56,8 @@ type vitalsMax struct {
 	pactSlots    int
 	hitDice      []rules.HitDice
 	hitDiceTotal int
+	// prepares says a class of the sheet prepares spells: a long rest opens the window to change the list.
+	prepares bool
 	// classLevels are the levels of the character in each class, by class key (the slot
 	// recoveries count one class alone).
 	classLevels map[string]int
@@ -139,6 +141,7 @@ func maxima(content *rules.Content, characterID string, doc []byte, beast *strin
 	}
 	m.hitDieMin = d.HitDieMinimum
 	m.formSeconds = rules.WildShapeSeconds(d)
+	m.prepares = prepares(d)
 	return m, nil
 }
 
@@ -174,6 +177,9 @@ func (s *Service) liveFamiliar(ctx context.Context, q *charactersdb.Queries, cam
 	return nil
 }
 
+// prepareWindow is the stored window to prepare spells, closed for a sheet that no longer has a class that prepares.
+func (m vitalsMax) prepareWindow(open *bool) bool { return m.prepares && conv.OrZero(open) }
+
 // vitalsToProto merges the stored values with the maximums, clamping each
 // value to its maximum: a sheet that lost a level, or a class, never shows
 // more than it has now.
@@ -190,7 +196,9 @@ func vitalsToProto(row vitalsRow, m vitalsMax) *playv1.CharacterVitals {
 		HitPointsMax:             maxHP,
 		ExhaustionLevel:          level,
 		ArmorClassBase:           conv.OrZero(row.ArmorClassBase),
+		ArmorClassMin:            conv.OrZero(row.ArmorClassMin),
 		AttunementOpen:           conv.OrZero(row.AttunementOpen),
+		PrepareOpen:              m.prepareWindow(row.PrepareOpen),
 		ArcaneRecoveryAllowance:  i32(m.recoveryAllowance(rules.ArcaneRecovery)),
 		NaturalRecoveryAllowance: i32(m.recoveryAllowance(rules.NaturalRecovery)),
 		HitPointsMaxBonus:        bonus,
@@ -619,12 +627,12 @@ func (s *Service) SetExhaustion(ctx context.Context, tx pgx.Tx, campaignID, char
 	return before, after, nil
 }
 
-// SetArmorBase puts the base armor class an effect that lasts gives the character (Mage Armor,
-// SRD 5.1), 0 for none, inside tx and returns the vitals before and after. It implements
-// play.VitalsKeeper: play works the value out again in the transaction of every change to the
-// character's effects, so it never drifts from them.
-func (s *Service) SetArmorBase(ctx context.Context, tx pgx.Tx, campaignID, characterID string, armorClass int32) (before, after *playv1.CharacterVitals, err error) {
-	if armorClass < 0 || armorClass > 60 {
+// SetEffectArmor puts the numbers the effects that last give the character's armor class inside
+// tx, 0 for none, and returns the vitals before and after: the base (Mage Armor, SRD 5.1) and the
+// floor (Barkskin). It implements play.VitalsKeeper: play works them out again in the transaction
+// of every change to the character's effects, so they never drift from them.
+func (s *Service) SetEffectArmor(ctx context.Context, tx pgx.Tx, campaignID, characterID string, base, floor int32) (before, after *playv1.CharacterVitals, err error) {
+	if min(base, floor) < 0 || max(base, floor) > 60 {
 		return nil, nil, invalidArgument(errors.New("armor class must be 0 to 60"))
 	}
 	content, err := s.contentFor(ctx, tx, campaignID)
@@ -635,19 +643,23 @@ func (s *Service) SetArmorBase(ctx context.Context, tx pgx.Tx, campaignID, chara
 	if err != nil {
 		return nil, nil, err
 	}
-	if before.GetArmorClassBase() == armorClass {
+	if before.GetArmorClassBase() == base && before.GetArmorClassMin() == floor {
 		return before, before, nil
 	}
-	var value *int32
-	if armorClass > 0 {
-		value = &armorClass
-	}
-	saved, err := s.queries.WithTx(tx).SetVitalsArmorBase(ctx, charactersdb.SetVitalsArmorBaseParams{CharacterID: row.ID, ArmorClassBase: value, Now: s.now()})
+	saved, err := s.queries.WithTx(tx).SetVitalsEffectArmor(ctx, charactersdb.SetVitalsEffectArmorParams{CharacterID: row.ID, ArmorClassBase: positive(base), ArmorClassMin: positive(floor), Now: s.now()})
 	if err != nil {
 		return nil, nil, wrap("save the armor class", err)
 	}
 	after = proto.CloneOf(before)
-	after.ArmorClassBase = armorClass
+	after.ArmorClassBase, after.ArmorClassMin = base, floor
 	after.Revision, after.UpdatedAt = saved.Revision, timestamppb.New(saved.UpdatedAt)
 	return before, after, nil
+}
+
+// positive is the value to store of a number whose 0 means none.
+func positive(n int32) *int32 {
+	if n <= 0 {
+		return nil
+	}
+	return &n
 }

@@ -69,6 +69,9 @@ type reactionEvent struct {
 	// Apart marks a rider's fall written outside a combat's write (the sheet, a trap settled outside the combat): it is part
 	// of no action, so it closes no undo chain.
 	Apart bool `json:"apart,omitempty"`
+	// With is the armor class with the Parry: AC + Bonus, except under a floor (Barkskin), which nothing adds on top of; AC is
+	// then the floored one. Zero in an event written before the floor.
+	With int32 `json:"ac_with,omitempty"`
 	// Auto says the server parried on its own, with no window (combat_parry_auto.go).
 	Auto  bool `json:"auto,omitempty"`
 	Magic bool `json:"magic,omitempty"`

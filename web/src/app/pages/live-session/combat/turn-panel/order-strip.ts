@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
 
 import type { Combatant, Encounter } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { commandedOf } from '../../../../core/combat/commanded';
 import { conditionTags } from '../../../../core/combat/conditions';
 import { labelTags } from '../../../../core/effects/effects';
 import { coverMarkTags, sideTags } from '../../../../core/combat/cover';
@@ -22,7 +23,7 @@ import {
   orderItems,
 } from '../../../../core/combat/joint-turn';
 import { OrderGroup } from '../joint-turn/order-group';
-import { CombatantTags } from '../combatant-tags/combatant-tags';
+import { CombatantTags, concentrationMark } from '../combatant-tags/combatant-tags';
 import { FormTag } from '../combatant-tags/form-tag';
 
 /**
@@ -46,24 +47,42 @@ import { FormTag } from '../combatant-tags/form-tag';
           <app-order-group class="dense" [total]="item.total" [onTurn]="item.onTurn" [label]="groupLabel(item)">
             <ol class="group__chips">
               @for (c of item.members; track c.id) {
-                <ng-container *ngTemplateOutlet="chipTpl; context: { $implicit: c }" />
+                <ng-container *ngTemplateOutlet="itemTpl; context: { $implicit: c }" />
               }
             </ol>
           </app-order-group>
         </li>
       } @else {
-        <ng-container *ngTemplateOutlet="chipTpl; context: { $implicit: item.combatant }" />
+        <ng-container *ngTemplateOutlet="itemTpl; context: { $implicit: item.combatant }" />
       }
     }
   </ol>
-  <ng-template #chipTpl let-c>
-      <li class="chip" [class.chip--turn]="current(c)">
+  <ng-template #itemTpl let-c>
+    @if (commanded(c); as under) {
+      @if (under.length > 0) {
+        <li class="pair-item">
+          <ol class="pair" [attr.aria-label]="pairLabel(c, under)">
+            <ng-container *ngTemplateOutlet="chipTpl; context: { $implicit: c }" />
+            @for (m of under; track m.id) {
+              <ng-container *ngTemplateOutlet="chipTpl; context: { $implicit: m, owner: c.label }" />
+            }
+          </ol>
+        </li>
+      } @else {
+        <ng-container *ngTemplateOutlet="chipTpl; context: { $implicit: c }" />
+      }
+    }
+  </ng-template>
+  <ng-template #chipTpl let-c let-owner="owner">
+      <li class="chip" [class.chip--turn]="current(c)" [class.chip--commanded]="owner">
         <span class="chip__top">
           <app-combatant-token [initial]="initial(c)" [npc]="npc(c)" [creature]="creature(c)" [defeated]="c.defeated" [mine]="c.mine" [size]="24" />
           @if (current(c)) {
             <span class="chip__word chip__word--turn">Vez</span>
           } @else if (c.mine) {
             <span class="chip__word">Você</span>
+          } @else if (owner) {
+            <span class="chip__word">Com {{ owner }}</span>
           }
         </span>
         <span class="chip__name" [class.chip__name--out]="c.defeated">{{ c.label }}</span>
@@ -71,7 +90,7 @@ import { FormTag } from '../combatant-tags/form-tag';
         @if (c.wildShapeBeastKey) {
           <app-form-tag [beast]="c.wildShapeBeastNamePt" />
         }
-        <app-combatant-tags [names]="tags(c)" [label]="c.label" [states]="c.states" [sources]="c.conditionSources" [people]="encounter().combatants" [compact]="true" />
+        <app-combatant-tags [names]="tags(c)" [concentration]="concentration(c)" [effectLabels]="c.effectLabels" [label]="c.label" [states]="c.states" [sources]="c.conditionSources" [people]="encounter().combatants" [compact]="true" />
       </li>
   </ng-template>
   `,
@@ -95,7 +114,7 @@ import { FormTag } from '../combatant-tags/form-tag';
 
 .chip {
   display: flex;
-  // 104px, or as wide as its one tag needs ("Concentração"), up to 150px.
+  // 104px, or as wide as its one tag or its spell's name needs, up to 150px.
   flex: 0 0 auto;
   min-width: 104px;
   max-width: 150px;
@@ -108,6 +127,10 @@ import { FormTag } from '../combatant-tags/form-tag';
   border-radius: var(--mr-radius-md);
   background: var(--mr-surface);
   scroll-snap-align: start;
+}
+
+.chip--commanded {
+  border-style: dashed;
 }
 
 .chip--turn {
@@ -132,6 +155,21 @@ import { FormTag } from '../combatant-tags/form-tag';
 
 .group__chips {
   padding: 4px 6px 6px;
+}
+
+// An owner and the creatures its bonus action commands (#874): one item of the order, their chips side by side.
+.pair-item {
+  display: flex;
+  flex: none;
+  scroll-snap-align: start;
+}
+
+.pair {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .group-item .chip--turn {
@@ -193,6 +231,14 @@ export class OrderStrip {
     return isCreature(c);
   }
 
+  protected commanded(c: Combatant): Combatant[] {
+    return commandedOf(this.encounter(), c);
+  }
+
+  protected pairLabel(c: Combatant, under: readonly Combatant[]): string {
+    return listNames([c, ...under].map((m) => m.label));
+  }
+
   protected word(c: Combatant): string {
     if (!c.defeated && !isDown(c) && awaitsInitiative(this.encounter().status, c)) {
       return c.mine ? 'Falta a iniciativa' : 'Esperando a iniciativa';
@@ -201,10 +247,11 @@ export class OrderStrip {
     return sideTags(c).length > 0 ? `${word} · Aliado` : word;
   }
 
+  protected readonly concentration = concentrationMark;
+
   protected tags(c: Combatant): string[] {
     // The chip is 104 px: the cover says its degree only ("Meia cobertura"); the full words ("marcada pelo mestre") are in the lists and the cast.
     return [
-      ...(c.concentrationSpell ? ['Concentração'] : []),
       ...labelTags(conditionTags(c), c.effectLabels),
       ...coverMarkTags(c).map((t) => t.replace(' · marcada pelo mestre', '')),
     ];

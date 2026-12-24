@@ -64,7 +64,7 @@ func (x *deriver) weaponAttack(i int, key string, martialArts bool, martialDie i
 	// The weapon rules offer other abilities: the best of the options attacks, and the best hurts.
 	sheetMagical, _, _ := x.sheetMarks(key)
 	facts := weaponFacts{
-		name: foldPT(strings.TrimSpace(c.namePT(key))), melee: kind == "melee", finesse: has("finesse"),
+		key: key, name: foldPT(strings.TrimSpace(c.namePT(key))), melee: kind == "melee", finesse: has("finesse"),
 		magical: sheetMagical,
 	}
 	t := x.tuneWeapon(x.weaponAbility(kind, has("finesse") || monkWeapon), facts)
@@ -95,6 +95,7 @@ func (x *deriver) weaponAttack(i int, key string, martialArts bool, martialDie i
 		DamageNotePT: note,
 	}
 	a.Magical, a.Silvered, a.Adamantine = x.weaponMarks(key, facts)
+	x.markCarried(&a, key)
 	fillWeaponDamage(&a, w, monkWeapon, martialDie, oneHanded, dmg)
 	if a.VersatileDamage != "" {
 		a.Grip = x.versatileGrip(i)
@@ -174,6 +175,12 @@ func (x *deriver) improvisedMelee(bow Attack) Attack {
 	}
 	a.DamageDice, _ = ParseDice(a.Damage)
 	return a
+}
+
+// markCarried says the line is a weapon of the sheet, and whether it has no magic on it yet.
+func (x *deriver) markCarried(a *Attack, key string) {
+	_, gear := MagicalGear(x.b, key)
+	a.Carried, a.Mundane = true, !a.Magical && !gear
 }
 
 // sheetMarks is what the sheet's own mark (full.weapon_marks) says of the carried weapon.
@@ -354,7 +361,7 @@ func (x *deriver) unarmedStrike(martialArts bool, martialDie int) {
 	}
 	ki := HasFeature(*x.d, kiEmpoweredStrikes)
 	namePT := x.c.namePT(UnarmedStrikeKey)
-	facts := weaponFacts{name: foldPT(strings.TrimSpace(namePT)), melee: true, magical: ki}
+	facts := weaponFacts{key: UnarmedStrikeKey, name: foldPT(strings.TrimSpace(namePT)), melee: true, magical: ki}
 	t := x.tuneWeapon(ab, facts)
 	magical, silvered, adamantine := x.weaponMarks(UnarmedStrikeKey, facts)
 	mod := x.mods[t.damageAbility]

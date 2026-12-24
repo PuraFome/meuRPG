@@ -25,7 +25,8 @@ import {
   aidBar,
   aidLabel,
   aidTag,
-  armorClassWithShield,
+  armorClassNow,
+  shieldShownBonus,
   shieldEndedParts,
   shieldLabelForOwner,
   shieldSum,
@@ -39,6 +40,7 @@ import { focusWithRing } from '../../../core/creatures/focus-ring';
 import { hitDiceLeftWords, totalDiceLeft } from '../../../core/resources/hit-dice-text';
 import { slotRecoveryStates } from '../hit-dice-sheet/slot-recovery';
 import { openHitDice } from '../hit-dice-sheet/hit-dice-sheet';
+import { PrepareNotice } from '../prepare-notice/prepare-notice';
 import { WildPools } from '../../../shared/wild-shape/wild-pools';
 import { PlayerSheetVm, VitalsVm } from '../../../core/play/live-session.types';
 import type { OwnHit } from '../../../core/combat/own-hit';
@@ -78,6 +80,7 @@ interface SlotRowVm {
     EffectPill,
     MatButtonModule,
     MatIconModule,
+    PrepareNotice,
     RouterLink,
     SlotDots,
     WildPools,
@@ -107,6 +110,10 @@ export class PlayerVitals {
 
   /** Whether it is the character's own turn in the combat: the death save is rolled then (SRD 5.1), so off turn the card says so. */
   readonly onTurn = input(false);
+  /** The session combat's status, 0 without one, for the "Preparar magias" notice. */
+  readonly combatStatus = input(0);
+  /** Whether the character is among the combatants. */
+  readonly inCombat = input(false);
   /** The states that are on, each with the rounds left in words ("2 rodadas"; nothing for one that lasts until it ends). */
   protected readonly states = computed(() =>
     (this.vitals().states ?? []).map((s) => ({
@@ -157,16 +164,19 @@ export class PlayerVitals {
       ? this.beastAc()
       : betterArmorClass(this.sheet()?.armorClass ?? null, this.vitals().armorClassBase),
   );
-  /** What the shield shows: the armor class already summed with the bonuses of the combat ("18"). */
+  private readonly armorClassMin = computed(() => this.vitals().armorClassMin ?? 0);
+  /** What the shield shows: the armor class already summed with the bonuses of the combat ("18"), never under the floor. */
   protected readonly armorClass = computed(() => {
     const base = this.baseArmorClass();
-    return base === null ? null : armorClassWithShield(base, this.shieldBonus());
+    return base === null ? null : armorClassNow(base, this.shieldBonus(), this.armorClassMin());
   });
   protected readonly shieldBonus = computed(() => this.armorClassBonus() ?? 0);
-  /** The small sum under the shield: "13 + 5", "13 − 2"; empty without a bonus. */
+  /** The small sum under the shield: "13 + 5", "13 − 2"; empty without a bonus or when the floor decides. */
   protected readonly shieldSum = computed(() => {
     const base = this.baseArmorClass();
-    return base !== null && this.shieldBonus() !== 0 ? shieldSum(base, this.shieldBonus()) : '';
+    return base !== null && shieldShownBonus(base, this.shieldBonus(), this.armorClassMin()) !== 0
+      ? shieldSum(base, this.shieldBonus())
+      : '';
   });
   protected readonly shieldLabel = computed(() =>
     shieldLabelForOwner(this.shieldBonus(), this.arcaneShield() === true),

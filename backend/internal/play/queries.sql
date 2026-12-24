@@ -197,6 +197,20 @@ SELECT * FROM combatants
 WHERE encounter_id = $1
 ORDER BY order_index, created_at, id;
 
+-- name: ListSpaces :many
+-- What settling the spaces reads (combat_squeeze.go): the combatants whose space can be less than whole. A rider is
+-- listed for its mount's sake.
+SELECT id, size, grid_col, grid_row, mounted_on_id, hidden, space_off FROM combatants
+WHERE encounter_id = $1 AND NOT dismissed
+    AND (size IN ('large', 'huge', 'gargantuan') OR mounted_on_id IS NOT NULL OR space_off IS NOT NULL)
+ORDER BY id;
+
+-- name: SetCombatantSpace :exec
+-- What a combatant's space does not hold, as worked out for where it stands (play/space.Pack).
+UPDATE combatants
+SET space_off = $2
+WHERE id = $1;
+
 -- name: InsertCombatant :one
 INSERT INTO combatants (
     encounter_id, character_id, user_id, label, kind, hidden, initiative, initiative_bonus, initiative_face,
@@ -264,7 +278,7 @@ WHERE id = sqlc.arg(id);
 
 -- name: SetCombatantTurnState :exec
 -- The part a combatant takes of the running turn: 'acting' (the mount that joins its rider's turn after its own passed) or
--- 'idle' (the mount that gets off and leaves the group).
+-- 'idle' (the mount that gets off and leaves the group); 'commanded' (a commanded creature that joins while its owner's part runs).
 UPDATE combatants
 SET turn_state = $2
 WHERE id = $1;
@@ -313,10 +327,12 @@ WHERE id = $1;
 -- gets it): movement, action, bonus action, dash, reaction and the attacks
 -- made come back, the Escudo bonus ends, a death save is due again, and the
 -- combatant acts ('acting') in the turn that starts. The legendary actions it
--- spent come back (creature_spent keeps every other key).
+-- spent come back (creature_spent keeps every other key). A creature its owner's
+-- bonus action commands is 'commanded' instead, with no order given yet.
 UPDATE combatants
 SET creature_spent = creature_spent - 'legendary_actions', movement_used_ft = 0, movement_used_dft = 0, last_move_dft = 0, dashed = false, disengaged = false, jump_doubled = false, mount_move_used = false, action_surged = false, spell_cast = false, bonus_spell_cast = false, action_used = false, bonus_action_used = false, object_interaction_used = false, reaction_used = false, reaction_kind = NULL, reaction_round = NULL,
-    attacks_made = 0, action_attack_key = NULL, bonus_attacks_left = 0, ac_bonus = 0, extra_action_used = false, death_save_rolled = false, turn_state = 'acting'
+    attacks_made = 0, action_attack_key = NULL, bonus_attacks_left = 0, ac_bonus = 0, extra_action_used = false, death_save_rolled = false, commanded = false,
+    turn_state = CASE WHEN acts_on_owner_bonus THEN 'commanded' ELSE 'acting' END
 WHERE id = $1;
 
 -- name: JoinCombatantTurn :exec
@@ -331,15 +347,20 @@ WHERE id = $1;
 -- Nobody is on turn: every combatant of the combat goes back to 'idle'. A new
 -- turn starts with this and then ResetCombatantTurn for each of its members.
 UPDATE combatants
-SET turn_state = 'idle'
+SET turn_state = 'idle', commanded = false
 WHERE encounter_id = $1 AND turn_state <> 'idle';
 
 -- name: EndCombatantTurnPart :exec
 -- A member of the joint turn ended its part: it acts no more until its group's
--- next turn.
+-- next turn. So do the commanded creatures of a player's part.
 UPDATE combatants
 SET turn_state = 'ended'
-WHERE id = $1;
+WHERE combatants.id = $1 OR (combatants.turn_state = 'commanded' AND (combatants.encounter_id, combatants.character_id) IN (
+    SELECT o.encounter_id, o.character_id FROM combatants o WHERE o.id = $1 AND o.kind = 'player'));
+
+-- name: SetCombatantCommanded :exec
+-- The order to a creature its owner's bonus action commands was given in this turn (or an undo takes it back).
+UPDATE combatants SET commanded = $2 WHERE id = $1;
 
 -- name: MarkCombatantDashed :exec
 UPDATE combatants
@@ -492,6 +513,13 @@ UPDATE combatants
 SET ac_bonus = $2
 WHERE id = $1;
 
+-- name: SetCombatantConcentrationNameSeen :exec
+-- The master's choice of who reads the name of its concentration, or NULL for none: the name is read when the combatant
+-- is on the party's side and its concentration holds no effect the master hid (RN-22).
+UPDATE combatants
+SET concentration_name_seen = $2
+WHERE id = $1;
+
 -- name: SetCombatantConcentration :exec
 -- The spell the combatant concentrates on, or NULL when it stops (RN-22).
 UPDATE combatants
@@ -598,6 +626,18 @@ WHERE encounter_id = $1 AND id = $2;
 SELECT * FROM pending_damages
 WHERE encounter_id = $1 AND status IN ('awaiting_reaction', 'awaiting_roll', 'awaiting_group_sum', 'rolled')
 ORDER BY created_at, id;
+
+-- name: CastDieTaken :one
+-- Says the die of a casting is taken: another pending damage of the combat that lists it (its parts hold the mark, JSONB
+-- containment) rolled it, or a roll a reaction window holds did.
+SELECT (EXISTS (
+    SELECT 1 FROM pending_damages d
+    WHERE d.encounter_id = sqlc.arg(encounter_id) AND d.id <> sqlc.arg(pending_id)
+      AND d.parts @> sqlc.arg(mark)::JSONB AND d.part_rolls @> sqlc.arg(rolled)::JSONB
+) OR EXISTS (
+    SELECT 1 FROM reaction_holds h
+    WHERE h.encounter_id = sqlc.arg(encounter_id) AND h.state = 'held' AND h.data @> sqlc.arg(held)::JSONB
+))::BOOLEAN AS taken;
 
 -- name: ListCastPendingDamages :many
 -- The pending damages of one spell cast, oldest first.
@@ -957,13 +997,13 @@ INSERT INTO combatants (
     order_index, grid_col, grid_row, speed_ft, hp_current, hp_max, hp_temp, created_at,
     creature_id, monster_key, summon_attack, summon_group_id,
     side, size, speed_fly_ft, jump_long_dft, jump_high_dft,
-    speed_swim_ft, speed_climb_ft, speed_burrow_ft, mount_kind, hovers, airborne
+    speed_swim_ft, speed_climb_ft, speed_burrow_ft, mount_kind, hovers, airborne, acts_on_owner_bonus, command_range_ft, stays_pt
 ) VALUES (
     $1, $2, $3, $4, 'creature', false, $5, $6, $7,
     $8, $9, $10, $11, $12, $13, 0, $14,
     $15, $16, $17, $18,
     'party', $19, $20, $21, $22,
-    $23, $24, $25, $26, $27, $20 > 0 AND $20 >= $11
+    $23, $24, $25, $26, $27, $20 > 0 AND $20 >= $11, $28, $29, $30
 )
 RETURNING *;
 
@@ -1919,9 +1959,9 @@ UPDATE combatant_states SET triggers_fired = triggers_fired + 1 WHERE id = $1;
 -- name: SetCombatantEffectState :exec
 -- What the effects leave on a combatant, worked out again (combat_effects.go): the
 -- conditions (the ones set by hand and the effects'), the ones that came from effects,
--- the armor class bonus, the speed in percent and the lethargy.
+-- the armor class bonus and floor, the speed in percent, the lethargy and the climbing.
 UPDATE combatants
-SET conditions = $2, effect_conditions = $3, effect_ac_bonus = $4, effect_speed_pct = $5, effect_no_action = $6, effect_no_move = $7, effect_speed_add_ft = $8, effect_no_reaction = $9
+SET conditions = $2, effect_conditions = $3, effect_ac_bonus = $4, effect_speed_pct = $5, effect_no_action = $6, effect_no_move = $7, effect_speed_add_ft = $8, effect_no_reaction = $9, effect_ac_min = $10, effect_climb = $11
 WHERE id = $1;
 
 -- name: SetCombatantExhaustion :exec
@@ -2076,7 +2116,7 @@ ORDER BY cs.created_at, cs.id;
 -- name: ListCombatEffectsOfGroup :many
 -- The effects of one casting that a combat holds now (the cast ended while a fight ran), with
 -- the character each is on.
-SELECT cs.id, c.character_id FROM combatant_states cs
+SELECT cs.id, cs.combatant_id, cs.encounter_id, c.character_id FROM combatant_states cs
 JOIN combatants c ON c.id = cs.combatant_id
 JOIN encounters e ON e.id = cs.encounter_id
 WHERE cs.group_id = $1 AND cs.kind = 'effect' AND e.status <> 'ended'

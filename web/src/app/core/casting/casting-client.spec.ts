@@ -45,4 +45,21 @@ describe('CastingClient.cast, the mark "beyond reach"', () => {
     expect(sent[0]['beyondReachIds']).toBeUndefined();
     expect(sent[1]['beyondReachIds']).toBeUndefined();
   });
+
+  it('sends the creature of the caster as targetCreatureIds', async () => {
+    const { client, sent } = clientSending();
+    const req = { ...base, targetIds: [], creatureIds: ['cr-a'] } as OutsideCastRequest;
+    await client.cast(req, 'k');
+    expect(sent[0]['targetCreatureIds']).toEqual(['cr-a']);
+  });
+});
+
+describe('CastingClient.cast, the weapon of Magic Weapon (#971)', () => {
+  it('sends weaponKey, and none when there is none', async () => {
+    const { client, sent } = clientSending();
+    await client.cast({ ...base, weaponKey: 'longsword' }, 'k');
+    await client.cast(base, 'k2');
+    expect(sent[0]['weaponKey']).toBe('longsword');
+    expect(sent[1]['weaponKey']).toBeUndefined();
+  });
 });

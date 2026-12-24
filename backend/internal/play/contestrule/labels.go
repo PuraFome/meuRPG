@@ -39,6 +39,7 @@ const (
 	CondGrappled   = "condition:grappled"
 	CondProne      = "condition:prone"
 	CondPoisoned   = "condition:poisoned"
+	CondBlinded    = "condition:blinded"
 	SkillAthletics = "skill:athletics"
 	SkillAcrobat   = "skill:acrobatics"
 	SkillStealth   = "skill:stealth"

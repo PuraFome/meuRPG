@@ -19,6 +19,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/floors"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/rollnote"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
@@ -53,13 +54,13 @@ const maxContestsListed = 20
 // pair for advantage or disadvantage), what it added, the total, the circumstances behind
 // its mode and who rolled. A deferred answer has no faces: the master rolls it later.
 type contestRoll struct {
-	Skill    string             `json:"skill,omitempty"`
-	Faces    []int32            `json:"faces,omitempty"`
-	Modifier int32              `json:"modifier"`
-	Total    int32              `json:"total"`
-	Physical bool               `json:"physical,omitempty"`
-	Mode     string             `json:"mode,omitempty"`
-	Notes    []contestrule.Note `json:"notes,omitempty"`
+	Skill    string          `json:"skill,omitempty"`
+	Faces    []int32         `json:"faces,omitempty"`
+	Modifier int32           `json:"modifier"`
+	Total    int32           `json:"total"`
+	Physical bool            `json:"physical,omitempty"`
+	Mode     string          `json:"mode,omitempty"`
+	Notes    []rollnote.Note `json:"notes,omitempty"`
 	// Unknown says the roller has no known number for the check: the d20 plus 0.
 	Unknown  bool `json:"unknown,omitempty"`
 	ByMaster bool `json:"by_master,omitempty"`
@@ -93,7 +94,7 @@ type contestRoll struct {
 func (r contestRoll) proto(master bool) *playv1.CheckRoll {
 	out := &playv1.CheckRoll{
 		Skill: contestrule.SkillEnum(r.Skill), SkillKey: r.Skill, Faces: slices.Clone(r.Faces), Modifier: r.Modifier, Total: r.Total, Physical: r.Physical,
-		Mode: advantage.CheckProto(advantage.CheckOfKey(r.Mode)), Notes: contestrule.NotesProto(r.Notes, master), BonusKnown: !r.Unknown, RolledByMaster: r.ByMaster,
+		Mode: advantage.CheckProto(advantage.CheckOfKey(r.Mode)), Notes: rollnote.Protos(r.Notes, master), BonusKnown: !r.Unknown, RolledByMaster: r.ByMaster,
 		BonusDieSides: r.BonusSides, BonusDieFace: r.BonusFace,
 		ManeuverKey: r.ManeuverKey, ManeuverNamePt: r.ManeuverName, ManeuverDieSides: r.ManeuverSides, ManeuverDieFace: r.ManeuverFace,
 		Rerolled: strokeRerolls(r.Lucky, r.Stroke),
@@ -132,6 +133,8 @@ type checkInput struct {
 	faces []int
 	// spend is the request's spend_favor: the roller's Inspiration on this check (favor_spend.go).
 	spend bool
+	// extra is the request's extra_die_faces: the typed faces of the dice the effects add.
+	extra []int32
 }
 
 // parseCheckInput reads a request's CheckRollInput: exactly one way, the faces 1 to 20.
@@ -165,7 +168,7 @@ func (in checkInput) rollInput() rollInput { return rollInput{inApp: in.inApp} }
 // rollCheck rolls a check's d20 (or the pair the mode asks for), or checks the faces typed
 // from physical dice: the dice must match the mode the server worked out, so a stale screen
 // is told to read the options again (aborted).
-func (s *Service) rollCheck(in checkInput, mode combat.CheckMode, modifier int, skill string, notes []contestrule.Note, unknown bool, floor rollFloor) (contestRoll, error) {
+func (s *Service) rollCheck(in checkInput, mode combat.CheckMode, modifier int, skill string, notes []rollnote.Note, unknown bool, floor rollFloor) (contestRoll, error) {
 	faces := in.faces
 	physical := !in.inApp
 	if in.inApp {
@@ -232,7 +235,7 @@ func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, campaignID string, c
 
 // stateNotes are the notes of the conditions and the effects that give a combatant's ability
 // check advantage or disadvantage now (SaveMode, for an ability check).
-func (s *Service) stateNotes(ctx context.Context, tx pgx.Tx, campaignID string, q *playdb.Queries, enc playdb.Encounter, who playdb.Combatant, skill string) ([]contestrule.Note, error) {
+func (s *Service) stateNotes(ctx context.Context, tx pgx.Tx, campaignID string, q *playdb.Queries, enc playdb.Encounter, who playdb.Combatant, skill string, cs []playdb.Combatant) ([]rollnote.Note, error) {
 	// The sheet's traits: heavy armor takes the Rage's benefits away, and some armor gives
 	// disadvantage on Dexterity (Stealth) (SRD 5.1, "Armor").
 	sheet, err := s.sheetOf(ctx, tx, campaignID, who)
@@ -243,7 +246,7 @@ func (s *Service) stateNotes(ctx context.Context, tx pgx.Tx, campaignID string, 
 	if err != nil {
 		return nil, err
 	}
-	sun, err := s.sunlightOf(ctx, q, enc)
+	sun, err := s.sunlightOf(ctx, q, enc, cs)
 	if err != nil {
 		return nil, err
 	}
@@ -252,10 +255,10 @@ func (s *Service) stateNotes(ctx context.Context, tx pgx.Tx, campaignID string, 
 		StealthArmor: skill == contestrule.SkillStealth && sheet.Traits.StealthDisadvantage, Perception: skill == contestrule.SkillPercept,
 	}
 	// What the roller may not read is told by the rule the other checks use (an effect the master hides, a condition it gives, the sun).
-	hide := hiddenToRoller(states, who)
-	var out []contestrule.Note
+	hide := hiddenToRoller(states, who, nil)
+	var out []rollnote.Note
 	for _, src := range combat.SaveMode(scene) {
-		if note, ok := contestrule.CheckSourceNotes[src.Kind]; ok {
+		if note, ok := rollnote.CheckSources[src.Kind]; ok {
 			note = note.Judged(hide(src))
 			if src.Kind == combat.SourceEffectCheck {
 				note.Adv = src.Effect == combat.ModeAdvantage // a table spell's effect may give the disadvantage
@@ -270,8 +273,8 @@ func (s *Service) stateNotes(ctx context.Context, tx pgx.Tx, campaignID string, 
 // disadvantage now: the rules of advantage's SaveMode for an ability check (Poisoned and
 // Frightened, SRD 5.1 Conditions; a raging barbarian's Strength) and the Helps that hold for
 // the task (SRD 5.1, "Help").
-func (s *Service) checkSources(ctx context.Context, tx pgx.Tx, campaignID string, q *playdb.Queries, enc playdb.Encounter, who playdb.Combatant, skill string, cs []playdb.Combatant) ([]contestrule.Note, error) {
-	out, err := s.stateNotes(ctx, tx, campaignID, q, enc, who, skill)
+func (s *Service) checkSources(ctx context.Context, tx pgx.Tx, campaignID string, q *playdb.Queries, enc playdb.Encounter, who playdb.Combatant, skill string, cs []playdb.Combatant) ([]rollnote.Note, error) {
+	out, err := s.stateNotes(ctx, tx, campaignID, q, enc, who, skill, cs)
 	if err != nil {
 		return nil, err
 	}
@@ -281,14 +284,14 @@ func (s *Service) checkSources(ctx context.Context, tx pgx.Tx, campaignID string
 	}
 	for _, h := range helps {
 		if h.Kind == contestrule.HelpCheck && helpsAlly(h, who) && conv.OrZero(h.Task) == skill {
-			out = append(out, contestrule.Note{Kind: contestrule.NoteHelp, Label: "Ajuda de " + helperLabel(cs, h), Adv: true}.Judged(false))
+			out = append(out, rollnote.Note{Kind: rollnote.Help, Label: "Ajuda de " + helperLabel(cs, h), Adv: true}.Judged(false))
 		}
 	}
 	return out, nil
 }
 
 // checkSourcesRead is checkSources for a read that holds no transaction.
-func (s *Service) checkSourcesRead(ctx context.Context, campaignID string, enc playdb.Encounter, who playdb.Combatant, skill string, cs []playdb.Combatant) ([]contestrule.Note, error) {
+func (s *Service) checkSourcesRead(ctx context.Context, campaignID string, enc playdb.Encounter, who playdb.Combatant, skill string, cs []playdb.Combatant) ([]rollnote.Note, error) {
 	return s.checkSources(ctx, nil, campaignID, s.queries, enc, who, skill, cs)
 }
 
@@ -395,7 +398,7 @@ func contestLogEntry(entry *logEntry, ev actionEvent) bool {
 // withCheckBonus adds the flat bonuses the lasting effects on a combatant give to an ability check of the skill (a
 // roll_bonus of checks, a check_bonus of the skill: the reader the other checks use, checkBonusesOf) to what the check
 // rolls, with a note for each. A bonus to saves never counts in a check.
-func (s *Service) withCheckBonus(ctx context.Context, tx pgx.Tx, campaignID string, q *playdb.Queries, enc playdb.Encounter, who playdb.Combatant, skill string, n contestrule.Numbers, notes []contestrule.Note) (contestrule.Numbers, []contestrule.Note, error) {
+func (s *Service) withCheckBonus(ctx context.Context, tx pgx.Tx, campaignID string, q *playdb.Queries, enc playdb.Encounter, who playdb.Combatant, skill string, n contestrule.Numbers, notes []rollnote.Note) (contestrule.Numbers, []rollnote.Note, error) {
 	states, err := s.statesAt(ctx, tx, q, enc.ID, nil)
 	if err != nil {
 		return n, notes, err
@@ -417,7 +420,7 @@ func (s *Service) withCheckBonus(ctx context.Context, tx pgx.Tx, campaignID stri
 	notes = slices.Clone(notes)
 	for _, b := range bonuses {
 		n.Bonus += b.Value
-		notes = append(notes, contestrule.Note{Kind: contestrule.NoteEffectBonus, Label: names(b.Key), Value: b.Value}.Judged(b.Hidden))
+		notes = append(notes, rollnote.Bonus(names(b.Key), b.Value, b.Hidden))
 	}
 	return n, notes, nil
 }

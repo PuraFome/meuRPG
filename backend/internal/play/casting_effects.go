@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"time"
@@ -11,12 +12,15 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/summoned"
+
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/castrow"
+	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
-	"github.com/PuraFome/meuRPG/backend/internal/play/summon"
+	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -46,6 +50,9 @@ type castRolled struct {
 // over). The row exists already, in the casting state.
 func (s *Service) takeEffect(ctx context.Context, c *combatTx, m authz.Membership, plan castPlan) (castOutcome, error) {
 	out := castOutcome{guard: plan.g}
+	if err := s.endOnSpellCast(ctx, c, stub(plan.g.caster), plan.osp.FeatureSummon); err != nil { // before the cast puts its own effect
+		return out, err
+	}
 	if err := s.spendCastSlot(ctx, c, plan, &out); err != nil {
 		return out, err
 	}
@@ -72,9 +79,9 @@ func (s *Service) takeEffect(ctx context.Context, c *combatTx, m authz.Membershi
 }
 
 // spendCastSlot spends the slot now, not at the start of a long casting (SRD 5.1, "Longer
-// Casting Times": a casting that fails spends none). An NPC keeps no slots.
+// Casting Times": a casting that fails spends none). An NPC keeps no slots; a grant's slot was spent at the start (#874).
 func (s *Service) spendCastSlot(ctx context.Context, c *combatTx, plan castPlan, out *castOutcome) error {
-	if plan.slot == nil || !plan.g.caster.Player {
+	if plan.slot == nil || plan.grant != nil || !plan.g.caster.Player {
 		return nil
 	}
 	v, err := s.spendSlot(ctx, c, plan.g.caster.ID, *plan.slot, 1)
@@ -107,6 +114,9 @@ func (s *Service) applyCastEffect(ctx context.Context, c *combatTx, m authz.Memb
 	if err != nil {
 		return rolled, err
 	}
+	if plan.mend != nil {
+		return s.mend(ctx, c, plan, out)
+	}
 	switch plan.osp.Effect {
 	case link.EffectHeal:
 		rolled, out.targets, err = s.healTargets(ctx, c, plan, out)
@@ -127,6 +137,40 @@ func (s *Service) applyCastEffect(ctx context.Context, c *combatTx, m authz.Memb
 	return rolled, err
 }
 
+// mendable is the caster's creature of that ID that Mending mends, nil for none.
+func (s *Service) mendable(ctx context.Context, c *combatTx, casterID, id string) (*link.Creature, error) {
+	if id == "" {
+		return nil, nil
+	}
+	living, err := s.roster.CharacterCreatures(ctx, c.tx, c.session.CampaignID, []string{casterID})
+	return castrow.Mendable(living, id), err
+}
+
+// mendPicked is the creature a cast asks to mend: one that cannot be mended is not found, whatever the reason.
+func (s *Service) mendPicked(ctx context.Context, c *combatTx, casterID, id string) (*link.Creature, error) {
+	cr, err := s.mendable(ctx, c, casterID, id)
+	switch {
+	case err == nil && id != "" && cr == nil:
+		err = connect.NewError(connect.CodeNotFound, errors.New("creature not found"))
+	case err == nil && cr != nil && castrow.Full(*cr):
+		err = connect.NewError(connect.CodeFailedPrecondition, errors.New("the creature has all its hit points"))
+	}
+	return cr, err
+}
+
+// mend rolls the entry's mending dice, with no modifier, and writes the creature's hit points under the session's lock.
+func (s *Service) mend(ctx context.Context, c *combatTx, plan castPlan, out *castOutcome) (castRolled, error) {
+	d := castrow.Dice(*plan.mend)
+	r, err := s.poolRoll(d, plan.in)
+	if err != nil {
+		return castRolled{}, err
+	}
+	t := castrow.Mended(*plan.mend, r.Total)
+	out.targets = []castTarget{t}
+	err = s.roster.WriteBackCreatures(ctx, c.tx, c.session.CampaignID, []link.CreatureState{{ID: t.Creature, HP: int(t.After)}}, c.now)
+	return castRolled{count: clamp32(d.Count, 0, 100), sides: clamp32(d.Sides, 0, 100), faces: faces32(r.Faces), total: clamp32(r.Total, 0, math.MaxInt32), physical: r.Physical}, err
+}
+
 // finishCastRow closes the cast's row: it stays active when it lasts, and is over at once when not.
 func (s *Service) finishCastRow(ctx context.Context, c *combatTx, plan castPlan, rolled castRolled, lasts bool, out *castOutcome) error {
 	now := c.now
@@ -134,7 +178,7 @@ func (s *Service) finishCastRow(ctx context.Context, c *combatTx, plan castPlan,
 	if !lasts {
 		status, reason, endedAt = castEnded, new(endInstant), &now
 	}
-	targets, err := json.Marshal(nonNilTargets(out.targets))
+	targets, err := json.Marshal(castrow.NonNil(out.targets))
 	if err != nil {
 		return fmt.Errorf("encode the cast's targets: %w", err)
 	}
@@ -155,13 +199,6 @@ func (s *Service) finishCastRow(ctx context.Context, c *combatTx, plan castPlan,
 	out.row = row
 	c.castsTold(row)
 	return nil
-}
-
-func nonNilTargets(t []castTarget) []castTarget {
-	if t == nil {
-		return []castTarget{}
-	}
-	return t
 }
 
 // castOnTheDying is what a healing or stabilizing spell cast outside a combat does about the death saves: the dead are
@@ -215,10 +252,10 @@ func (s *Service) keepStable(ctx context.Context, c *combatTx, characterID strin
 func narratedTargets(plan castPlan) []castTarget {
 	var out []castTarget
 	for _, t := range plan.g.targets {
-		out = append(out, castTarget{ID: t.ID, Effect: castNarrated})
+		out = append(out, castTarget{ID: t.ID, Effect: castNarrated, Said: true, Weapon: effecttext.EnchantedOf(plan.osp.Spell.WeaponName, levelOf(plan))})
 	}
 	if len(out) == 0 && plan.osp.Spell.SelfOnly() {
-		out = append(out, castTarget{ID: plan.g.caster.ID, Effect: castNarrated})
+		out = append(out, castTarget{ID: plan.g.caster.ID, Effect: castNarrated, Said: true})
 	}
 	return out
 }
@@ -226,7 +263,7 @@ func narratedTargets(plan castPlan) []castTarget {
 // levelOf is the level the spell has in this casting: the slot's, the cast level of its grant or its own
 // (SRD 5.1, "Casting a Spell at a Higher Level").
 func levelOf(plan castPlan) int {
-	if plan.slot != nil {
+	if plan.slot != nil && plan.grant == nil {
 		return int(plan.slot.Level)
 	}
 	return plan.grant.LevelOr(plan.osp.Spell.Level)
@@ -343,7 +380,7 @@ func (s *Service) blessedHealer(ctx context.Context, c *combatTx, plan castPlan,
 		return nil, err
 	}
 	out.vitals = append(out.vitals, v)
-	if i := indexOfTarget(targets, plan.g.caster.ID); i >= 0 {
+	if i := castrow.IndexOf(targets, plan.g.caster.ID); i >= 0 {
 		targets[i].Amount += hit.Amount
 		if hit.After != nil {
 			targets[i].After = hit.After.HP
@@ -355,15 +392,6 @@ func (s *Service) blessedHealer(ctx context.Context, c *combatTx, plan castPlan,
 		ct.Before, ct.After = hit.Before.HP, hit.After.HP
 	}
 	return append(targets, ct), nil
-}
-
-func indexOfTarget(targets []castTarget, id string) int {
-	for i, t := range targets {
-		if t.ID == id {
-			return i
-		}
-	}
-	return -1
 }
 
 // tempHPTargets gives the temporary hit points of False Life: the dice plus the fixed
@@ -435,7 +463,11 @@ func (s *Service) armorTargets(ctx context.Context, c *combatTx, m authz.Members
 			targets = append(targets, castTarget{ID: t.ID, Effect: castNarrated})
 			continue
 		}
-		ac := clamp32(mage.AC, 1, 60)
+		_, floor, err := s.effectArmorOf(ctx, c.q, t.ID)
+		if err != nil {
+			return nil, err
+		}
+		ac := clamp32(combat.FinalArmorClass(int(floor), mage.AC), 1, 60)
 		targets = append(targets, castTarget{ID: t.ID, Effect: castArmor, AC: ac})
 	}
 	return targets, nil
@@ -446,10 +478,10 @@ func (s *Service) armorTargets(ctx context.Context, c *combatTx, m authz.Members
 // for the caster, and a new familiar or a new concentration sends the old ones away.
 func (s *Service) summonFor(ctx context.Context, c *combatTx, m authz.Membership, plan castPlan, out *castOutcome) error {
 	circle := 0
-	if plan.slot != nil {
+	if plan.slot != nil && plan.grant == nil {
 		circle = int(plan.slot.Level)
 	}
-	chk, err := s.checkSummonChoice(ctx, c.tx, m.CampaignID, plan.g.caster.ID, plan.spell, circle, plan.pick, plan.grant != nil && plan.slot == nil)
+	chk, err := s.checkSummonChoice(ctx, c.tx, m.CampaignID, plan.g.caster.ID, plan.spell, circle, plan.pick, plan.grant != nil)
 	if err != nil {
 		return err
 	}
@@ -460,7 +492,7 @@ func (s *Service) summonFor(ctx context.Context, c *combatTx, m authz.Membership
 	if err != nil {
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	sum, err := s.roster.SummonCreatures(ctx, c.tx, summon.Casting(m.CampaignID, plan.g.caster.ID, plan.spell, uuid.New().String(), circle, chk, summon.Specs(chk.Creatures, given)))
+	sum, err := s.roster.SummonCreatures(ctx, c.tx, summoned.Of(m.CampaignID, plan.g.caster.ID, plan.spell, uuid.New().String(), circle, chk, shaping.SummonSpecs(chk.Creatures, given)))
 	if err != nil {
 		return err
 	}

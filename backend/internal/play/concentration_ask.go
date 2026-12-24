@@ -171,12 +171,14 @@ func (s *Service) askConcentrationWrite(ctx context.Context, c *combatTx, call a
 	if err != nil {
 		return nil, err
 	}
-	// A save that waits on a hidden creature of the master's holds nothing; any other that waits is a wait everyone reads.
+	// A save that waits on a hidden creature of the master's holds nothing; any other that waits opens a wait (waitToldToAll).
 	quiet := waits && target.Hidden && target.Kind == kindNPC
-	c.released.all = waits && !quiet
 	w, err := s.openConcentrationSave(ctx, c, target, windowTrigger{Taken: call.damage, Asked: true, Quiet: quiet})
 	if err != nil {
 		return nil, err
+	}
+	if waits && !quiet {
+		c.released.waits = append(c.released.waits, w)
 	}
 	c.characterID = &target.CharacterID
 	ev := actionEvent{
@@ -258,7 +260,7 @@ func (s *Service) rollAskedSave(ctx context.Context, c *combatTx, call askCall, 
 	}
 	ev, ok := made.(actionEvent)
 	if !ok {
-		c.released.all = true // the roll stopped at a question, which holds the combat
+		c.released.waits = append(c.released.waits, c.changedWaits()...) // the roll stopped at a question, which holds the combat
 		return asked, touch(ctx, c)
 	}
 	ev.Amount, c.characterID = asked.Amount, &target.CharacterID

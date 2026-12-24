@@ -180,9 +180,11 @@ func errCharacterNotFound() error {
 type joining struct {
 	grid   link.Grid
 	tokens []link.TokenPosition
-	taken  map[string]bool
-	all    []playdb.Combatant
-	added  []playdb.Combatant
+	// terrain is read only when a creature of more than one square joins.
+	terrain grid.Terrain
+	taken   map[string]bool
+	all     []playdb.Combatant
+	added   []playdb.Combatant
 }
 
 // addParticipants inserts the combatants of the participants into the combat
@@ -198,6 +200,11 @@ func (s *Service) addParticipants(ctx context.Context, c *combatTx, grid link.Gr
 		if j.tokens, err = s.maps.MapTokens(ctx, c.tx, *c.enc.MapID); err != nil {
 			return nil, nil, fmt.Errorf("read the tokens: %w", err)
 		}
+		if slices.ContainsFunc(parts, func(p planned) bool { return sizeToGrid[sizeKey(p.char.Size)].Side() > 1 }) {
+			if j.terrain, err = s.terrainOf(ctx, c.tx, c.session.CampaignID, c.enc); err != nil {
+				return nil, nil, err
+			}
+		}
 	}
 	for _, e := range existing {
 		j.taken[e.Label] = true
@@ -209,7 +216,8 @@ func (s *Service) addParticipants(ctx context.Context, c *combatTx, grid link.Gr
 	}
 	// A player's character brings its creatures (MR-037): the ones it has when the
 	// character joins. Each has no initiative yet; its owner's player rolls one
-	// for the group, and the master can take any of them out.
+	// for the group, and the master can take any of them out. A commanded creature
+	// rolls none and takes its owner's.
 	if err := s.joinOwnCreatures(ctx, c, &j, parts); err != nil {
 		return nil, nil, err
 	}
@@ -246,7 +254,7 @@ func (s *Service) joinParticipant(ctx context.Context, c *combatTx, j *joining, 
 }
 
 // joinRow is the row of the i-th copy of a participant: copied from the sheet, rolled for an
-// NPC, and placed on its token's square when nobody stands there.
+// NPC, and placed on its token's square when it has room there (placeOnToken).
 func (s *Service) joinRow(c *combatTx, j *joining, p planned, i int, label string) (playdb.InsertCombatantParams, error) {
 	row := playdb.InsertCombatantParams{
 		EncounterID: c.enc.ID, CharacterID: p.char.ID, Label: label, Kind: kindNPC, Hidden: p.hidden,
@@ -298,16 +306,19 @@ func (s *Service) npcRow(row *playdb.InsertCombatantParams, p planned, i int) er
 	return nil
 }
 
-// placeOnToken puts the row on the square of its character's token, when it has one and nobody
-// stands there.
+// placeOnToken puts the row on the square of its character's token, when it has one and the row has room there (roomAt);
+// else the master places it. The walls count for a creature of more than one square alone.
 func placeOnToken(row *playdb.InsertCombatantParams, j *joining, characterID string) {
 	t, ok := tokenOf(j.tokens, characterID)
 	if !ok {
 		return
 	}
 	col, r := squareOf(j.grid, t.XBP, t.YBP)
-	square := grid.Square{Col: int(col), Row: int(r)}
-	if !slices.ContainsFunc(j.all, func(o playdb.Combatant) bool { return !o.Defeated && placed(o) && squareOfCombatant(o) == square }) {
+	who, ground := playdb.Combatant{Size: row.Size, Side: row.Side}, j.terrain
+	if spreadOf(j.all, who, true).Side == 1 {
+		ground = grid.Terrain{Grid: grid.Grid{Columns: int(j.grid.Columns), Rows: int(j.grid.Rows)}}
+	}
+	if roomAt(ground, j.all, who, grid.Square{Col: int(col), Row: int(r)}) {
 		row.GridCol, row.GridRow = &col, &r
 	}
 }
@@ -371,6 +382,9 @@ func (s *Service) settleJoined(ctx context.Context, c *combatTx, j *joining) (or
 	}
 	order, err = saveOrder(ctx, c.q, j.all, orderCombatants(j.all))
 	if err != nil {
+		return nil, nil, err
+	}
+	if order, err = syncMounts(ctx, c, order); err != nil { // a commanded creature takes its owner's initiative and part
 		return nil, nil, err
 	}
 	// The added combatants as they are now in the order.

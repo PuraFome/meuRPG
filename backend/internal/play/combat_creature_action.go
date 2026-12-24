@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/command"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
@@ -87,8 +88,11 @@ func (s *Service) UseCreatureAction(
 	ctx context.Context,
 	req *connect.Request[playv1.UseCreatureActionRequest],
 ) (*connect.Response[playv1.UseCreatureActionResponse], error) {
-	m, err := authz.RequireCampaignRole(ctx, req.Msg.GetCampaignId(), authz.RoleMaster)
+	m, err := authz.RequireCampaignMember(ctx, req.Msg.GetCampaignId())
 	if err != nil {
+		return nil, err
+	}
+	if err := refuseConfirmed(ctx, req.Msg); err != nil {
 		return nil, err
 	}
 	call, err := readCreatureCall(req.Msg)
@@ -129,6 +133,8 @@ type creatureFlow struct {
 	hidden     bool
 	// step says the action is a step of the Multiattack that the turn still has.
 	step bool
+	// order is what the action does to the order of a commanded creature.
+	order order
 }
 
 func newCreatureFlow(s *Service, c *combatTx, m authz.Membership, req *playv1.UseCreatureActionRequest, call creatureCall, out *creatureOut) *creatureFlow {
@@ -152,7 +158,8 @@ func unavailable(msg string) error {
 	return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CREATURE_ACTION_UNAVAILABLE, msg)
 }
 
-// findActor reads the combatants and the NPC that acts: on its turn and able to act.
+// findActor reads the combatants and who acts: the master's NPC, on its turn and able to act, or a creature its
+// owner's bonus action commands, by its owner or the master (#874).
 func (f *creatureFlow) findActor(ctx context.Context) error {
 	cs, err := listCombatants(ctx, f.c)
 	if err != nil {
@@ -163,15 +170,47 @@ func (f *creatureFlow) findActor(ctx context.Context) error {
 	if f.actor, err = findCombatant(cs, f.call.actorID, f.v); err != nil {
 		return err
 	}
+	if f.actor.ActsOnOwnerBonus {
+		return f.orderActor(ctx)
+	}
+	if !f.v.usesStatBlocks() {
+		return connect.NewError(connect.CodePermissionDenied, errors.New("only the master uses the actions of a stat block"))
+	}
 	if f.actor.Kind != kindNPC {
 		return unavailable("only an NPC uses the actions of a stat block")
 	}
 	return f.s.mustActNow(ctx, f.c, f.actor)
 }
 
+// orderActor checks the caller plays the creature, its turn and the order to it.
+func (f *creatureFlow) orderActor(ctx context.Context) error {
+	if err := f.v.mayAct(f.actor); err != nil {
+		return err
+	}
+	if err := f.s.mustBeOnTurn(ctx, f.c, f.actor); err != nil {
+		return err
+	}
+	var err error
+	f.order, err = f.s.checkOrder(ctx, f.c, f.v, f.cs, f.actor, true)
+	return err
+}
+
+// planOfCall is the action the call names: of a commanded creature, one of text alone.
+func (f *creatureFlow) planOfCall(ctx context.Context) (rules.ActionPlan, bool, error) {
+	if !f.actor.ActsOnOwnerBonus {
+		return f.s.planOfAction(ctx, f.c, f.actor, f.call.actionKey)
+	}
+	content, err := f.s.contentOf(ctx, f.c)
+	if err != nil {
+		return rules.ActionPlan{}, false, err
+	}
+	plan, ok := command.Text(content.CreatureTextPlans(conv.OrZero(f.actor.MonsterKey)), f.call.actionKey)
+	return plan, ok, nil
+}
+
 // pickAction finds the action in the stat block: one that asks a saving throw or rolls nothing.
 func (f *creatureFlow) pickAction(ctx context.Context) error {
-	plan, ok, err := f.s.planOfAction(ctx, f.c, f.actor, f.call.actionKey)
+	plan, ok, err := f.planOfCall(ctx)
 	if err != nil {
 		return err
 	}
@@ -263,7 +302,7 @@ func (f *creatureFlow) findTargets(context.Context) error {
 // measure notes ACTION_RANGE for a target past the distance the action's text gives, on a map (checkEconomy settles it).
 func (f *creatureFlow) measure(t playdb.Combatant) {
 	limit := conv.Int32(f.plan.RangeFt)
-	if dist, ok := distanceFt(f.actor, t); ok && limit > 0 && dist > limit && !isTheatre(f.c.enc) {
+	if dist, ok := distanceFt(coverPool(f.cs, f.v), f.actor, t); ok && limit > 0 && dist > limit && !isTheatre(f.c.enc) {
 		f.c.warn.Note(rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_ACTION_RANGE, Breaker: f.actor.ID, Target: t.ID, MissingFt: dist - limit})
 	}
 }
@@ -294,7 +333,7 @@ func (f *creatureFlow) checkEconomy(ctx context.Context) error {
 // stepLeft says the action is a step of the Multiattack the turn can still take: the routine is what has the action, or
 // nothing has, and some routine has room for it beside what the turn did (combat.StepAllowed).
 func (f *creatureFlow) stepLeft(ctx context.Context) (bool, error) {
-	if !combat.RoutineOpen(turnOfAttacks(f.actor, 0)) {
+	if f.actor.ActsOnOwnerBonus || !combat.RoutineOpen(turnOfAttacks(f.actor, 0)) {
 		return false, nil
 	}
 	plan, ok, err := f.s.monsterPlanOf(ctx, f.c, f.actor)
@@ -336,8 +375,10 @@ func (f *creatureFlow) spend(ctx context.Context) error {
 			return fmt.Errorf("mark the Multiattack: %w", err)
 		}
 	}
-	f.out.made.LimitKey, err = spendActionLimit(ctx, f.c, f.plan, a)
-	return err
+	if f.out.made.LimitKey, err = spendActionLimit(ctx, f.c, f.plan, a); err != nil {
+		return err
+	}
+	return giveOrder(ctx, f.c, f.cs, a, f.order, &f.out.made)
 }
 
 // affect is what the action does to each target.
@@ -383,7 +424,7 @@ func (f *creatureFlow) giveCondition(ctx context.Context, t playdb.Combatant, hi
 	if sv == nil || sv.ConditionKey == "" || hit.Save == nil || hit.Save.Saved {
 		return nil
 	}
-	return f.s.giveCondition(ctx, f.c, t, sv.ConditionKey, hit)
+	return f.s.giveConditionFrom(ctx, f.c, f.actor, t, sv.ConditionKey, hit)
 }
 
 // seal writes the last marks of the event: the cover seen, who it is secret from, the area, the hidden
@@ -446,7 +487,11 @@ func (s *Service) creatureResponse(ctx context.Context, m authz.Membership, res 
 	if err != nil {
 		return nil, err
 	}
-	resp := &playv1.UseCreatureActionResponse{Encounter: enc, Result: creatureResult(ev, cast)}
+	cs, err := s.queries.ListCombatants(ctx, res.encounterID)
+	if err != nil {
+		return nil, s.dbError(ctx, "list the combatants", err)
+	}
+	resp := &playv1.UseCreatureActionResponse{Encounter: enc, Result: creatureResult(ev, cast, out.v, combatantsByID(cs))}
 	if resp.Area, err = s.areaProto(ctx, res, ev, out.v); err != nil {
 		return nil, err
 	}
@@ -454,19 +499,25 @@ func (s *Service) creatureResponse(ctx context.Context, m authz.Membership, res 
 }
 
 // creatureResult is the answer's account of the action, from the cast the event tells.
-func creatureResult(ev actionEvent, cast *playv1.SpellCast) *playv1.CreatureActionResult {
+func creatureResult(ev actionEvent, cast *playv1.SpellCast, v combatViewer, byID map[string]playdb.Combatant) *playv1.CreatureActionResult {
 	cr := ev.CreatureAct
 	out := &playv1.CreatureActionResult{CastId: ev.CastID, ActionKey: ev.Key, PendingDamages: cast.GetPendingDamages()}
 	if cr != nil {
 		out.Reminder, out.ConditionKey, out.ConditionNamePt = cr.Reminder, cr.ConditionKey, cr.ConditionName
-		out.DurationText, out.RepeatSave = cr.Duration, cr.RepeatSave
+		if slices.ContainsFunc(ev.Hits, func(h castHit) bool { return h.CondSet }) { // the notes of a condition somebody got
+			out.DurationText, out.RepeatSave = cr.Duration, cr.RepeatSave
+		}
 	}
 	for _, t := range cast.GetTargets() {
-		given := slices.ContainsFunc(ev.Hits, func(h castHit) bool { return h.Target == t.GetCombatantId() && h.CondSet })
-		out.Targets = append(out.Targets, &playv1.CreatureActionTarget{
+		i := slices.IndexFunc(ev.Hits, func(h castHit) bool { return h.Target == t.GetCombatantId() })
+		target := &playv1.CreatureActionTarget{
 			CombatantId: t.GetCombatantId(), Save: t.GetSave(), PendingDamageId: t.GetPendingDamageId(),
-			MorePendingDamageIds: t.GetMorePendingDamageIds(), ConditionApplied: given,
-		})
+			MorePendingDamageIds: t.GetMorePendingDamageIds(), ConditionApplied: i >= 0 && ev.Hits[i].CondSet,
+		}
+		if i >= 0 && cr != nil && ev.Hits[i].NoEffectWhy != "" && v.readsKeptOff(cr.ConditionKey, byID[t.GetCombatantId()]) {
+			target.NoEffect, target.NoEffectReasonMaster = true, t.GetNoEffectReasonMaster()
+		}
+		out.Targets = append(out.Targets, target)
 	}
 	return out
 }

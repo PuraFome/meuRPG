@@ -3,6 +3,7 @@
 In combat a spell is `CombatService.CastSpell` (MR-014); between fights it is `CastingService` (MR-048, RN-32).
 Both spend the slot and the action in the same transaction as the effect, so a resend with the same key spends nothing and a refused cast does not either.
 Summoning spells are described in [Creatures](creatures.md#casting-summons).
+A table feature's summon is paid with a use, or with a slot once the use is gone ([Creatures](creatures.md#casting-summons)).
 
 ## Casting in combat
 
@@ -24,7 +25,7 @@ The spell, the level (`slot`: level or pact, none for a cantrip) and the targets
 - **Scorching Ray's rays.** The rays (3 at the spell's level, one more per level above) go to the targets as the caster shares them out, all at one creature if they want: each target's `darts` is the rays it gets (none counts as one), and the rays together are at most what the slot makes (the master's at most 10).
   `GetTurnOptions` lists the rays of each slot level in `darts` (`DartsAtSlot`), beside Magic Missile's darts; unlike Magic Missile's, the rays need not add up exactly, and a listed target with no `darts` gets one ray.
   Each ray is its own spell attack with its own d20 and its own hit, miss or critical, an entry of its own in the cast's `targets` (the same combatant can appear more than once, in the order of the request and the rays of one target together; `darts` is 0 on each), and a hit opens its own pending damage, 2d6 fire (doubled dice on a critical), with no `cast_id`: each ray's damage is rolled and lands by itself, so concentration saves and damage steps run once per ray.
-  A typed `d20_face` fits one attack roll only; at a physical-dice table several (the rays, or one for each target of a spell that attacks several) take `ray_rolls`, one entry per attack roll in the order of the targets and of the rays each target takes (one face, or the pair for advantage or disadvantage; `d20_face`, `d20_faces` and `roll_in_app` beside it are refused, and so is `ray_rolls` on a cast with a single attack roll or none), and `roll_in_app` rolls them all in the app. A cast with more than one ray is not held for a Bardic Inspiration die or Lucky (see [Held rolls](held-rolls.md)).
+  A typed `d20_face` fits one attack roll only; at a physical-dice table several (the rays, or one for each target of a spell that attacks several) take `ray_rolls`, one entry per attack roll in the order of the targets and of the rays each target takes (one face, or the pair for advantage or disadvantage; `d20_face`, `d20_faces` and `roll_in_app` beside it are refused, and so is `ray_rolls` on a cast with a single attack roll or none), and `roll_in_app` rolls them all in the app. A ray at a creature with [duplicates](attacks-and-damage.md#mirror-images-duplicates) may take its `duplicate_d20_face` in the same entry. A cast with more than one ray is not held for a Bardic Inspiration die or Lucky (see [Held rolls](held-rolls.md)).
 - **At most 10 listed targets**, the master's too: what each target suffered stays in the cast's event, and a `session_events` payload is at most 16 KiB.
   A placed area spell is not listed: it reaches who the server finds inside, up to the 40 combatants a combat holds.
   Past 10 listed is `invalid_argument`.
@@ -53,13 +54,14 @@ What the casting does depends on what the spell is:
 
 **A teleport on a map.** `CastSpellRequest.destination` is the square the caster lands on (`landing.ReachFt` has the spells and their reach: Misty Step, 30 ft).
 `checkTeleport` runs with the other checks, before anything is spent: a square outside the grid or sent for another spell or in a combat without a map is `invalid_argument`.
-`squareFree` then judges the square through the one rule of `play/landing` (`landing.Judge`), which answers free, refused or fails.
-A square farther than the reach by `grid.RangeFt` is `TELEPORT_TOO_FAR` for a player and warned for the master (`SPELL_RANGE`), after what refuses the master too.
-For a player, a square the caster does not see, a wall on the terrain the player knows (`planOn`) and a creature they see are refused with `DESTINATION_UNAVAILABLE`, nothing spent.
+`squareFree` then judges the caster's whole space from the square through the one rule of `play/landing` (`landing.Judge`), which answers free, refused or fails.
+A square farther than the reach from the nearest square the caster holds (`grid.RangeFt`) is `TELEPORT_TOO_FAR` for a player and warned for the master (`SPELL_RANGE`), after what refuses the master too.
+For a player, a space with a square the caster does not see, past the edge of the map (the master gets this one too), a wall on the terrain the player knows (`planOn`) and a creature they see are refused with `DESTINATION_UNAVAILABLE`, nothing spent.
+For a caster of two squares a side or more, a column and a shut door are a wall here.
 A wall or a creature otherwise makes the cast fail: `settleSpent`, which a countered cast also takes, spends the slot and the action and does nothing else, and a spell with a verbal component ends hiding.
 The event keeps `failed` and `failed_why`; `SpellCast` and `CombatLogSpell` give `failed` to who reads the cast and `failed_why_pt` to the master.
 The master is held to the free square, not to sight, and is refused with `WALL_ON_SQUARE` or `SQUARE_OCCUPIED`.
-A rider lands unmounted and the mount stays (`leaveMount`; see [Mounted combat](movement.md#mounted-combat)).
+A rider lands unmounted, on its own space, and the mount stays (`leaveMount`; see [Mounted combat](movement.md#mounted-combat)).
 A cast that succeeds writes the square with no movement spent, no opportunity offer and the master's cover mark cleared, keeps where the caster stood in the event (`teleport`), and publishes the move and the fog as a move does.
 A cast held by a reaction window is judged again when it replays, and then nothing refuses it: whatever keeps the caster off the square makes it fail, except the reach for a cast of the master's, which goes through as any rule of the warning does. A countered one stays countered.
 The turn options tell the screen which spell teleports (`SpellTargets.teleport_range_ft`, 0 without a map).
@@ -69,7 +71,7 @@ A cast without `wall` is refused with `WALL_PLACEMENT_REQUIRED` before anything 
 The cast sheet's "Onde fica" step sends `wall` ([Spell zones](spell-zones.md#the-web-onde-fica)), and the turn options list the spell like any other.
 On the web the cast sheet shows `app-teleport-map` (`shared/area-picker/teleport-map.ts`) when that field is above 0: the battle map in the "Mover" page's pick mode, with the reach as the dashed circle, the squares a player can use tinted, and a live region that says each square (column, row, distance, picked or why not). `core/combat/teleport-pick.ts` judges a square the way the server does (reach, wall, a creature the player sees, the fog), so the words match `TELEPORT_TOO_FAR` ("Longe demais") and `DESTINATION_UNAVAILABLE` ("Esse espaço não está disponível"); the master is not held locally and may skip. "Conjurar" stays off until a player has picked a square, and the square goes in `destination`.
 A player's character must send `destination` on a map with a grid: without it `requireDestination` refuses the cast with `DESTINATION_REQUIRED` before anything is spent. The master may leave it out (and does for an NPC): the cast then changes nothing on the map and the master moves the token with a forced move.
-A trap armed on the landing square fires through the move's own hook (`trapHook.fire`, after the teleport is written): the cast's event is written first and the firing is the change's own event, carrying the cast's fields so a retry under the same key still answers the cast. An undo takes the firing back, then the cast.
+A trap armed on the landing square fires through the move's own hook (`trapHook.fireAll`, after the teleport is written): the cast's event is written first and the firing is the change's own event, carrying the cast's fields so a retry under the same key still answers the cast. An undo takes the firing back, then the cast.
 
 **What a casting rolls at once and what stays with the master (RN-22).** A casting opens the saving throw and damage the spell asks for when it is cast.
 Saves that come later, when a creature enters the area or begins its turn in it, are automated for the spells that keep a zone on the map (Web, Spirit Guardians, Moonbeam, Cloudkill, Grease, Entangle, Stinking Cloud, Spike Growth, Wall of Fire, and a table spell with a zone), when the cast chose a point: see [Spell zones](spell-zones.md).
@@ -88,7 +90,23 @@ The cast sheet draws the pick as radio cards (`damage-type-picker`) whenever `da
 - each ticked option with a resource spends one use with the slot (`spendTableOptions`; no use left is `NO_USES` and the cast spends nothing); the uses are in the event (`actionEvent.TableUses`) and the master's undo gives them back;
 - a spell attack opens a pending damage for each part, the first as the hit's and the rest with it.
 
-Options apply to casts (`CastSpell`); the attack cantrips rolled by `RollAttack`, and the darts of Magic Missile, do not read them.
+**A bonus of dice** is taken by one damage roll of the cast, the first one made (`combat_cast_die.go`). It is a part of the damage with the key `cast-die:<feature key>` and the casting's id, stored on every pending damage that could be first:
+
+- a spell that rolls to hit has it on each hit (each ray), of its own type or of another; a critical hit doubles it, and a miss, a hit a reaction turns into a miss or a damage discarded before its roll leave it for the next;
+- a spell with a saving throw or an area has it on the damage of its type (one roll for every target, halved with the rest); of a type the spell does not deal, it is a damage of its own;
+- a cantrip cast with `RollAttack` has it on the hit (always-on options alone); the beams of one casting share an id (`cast` in the attack's event), and a second casting of the turn has its own;
+- the roll of a damage drops the die when another damage of the cast rolled it, or a reaction window holds a roll with it (`CastDieTaken`), and the damage no longer offers it; the undo of that roll gives it back;
+- no typed damage-type sum covers it: it has its own `part_key`;
+- a damage already rolled lists the die when its roll had it, also for the other targets of the one roll;
+- a healing roll, the later rolls of a lasting area and Magic Missile's darts never take it.
+
+Options apply to casts (`CastSpell`); the darts of Magic Missile do not read them, and a lasting area that damages at the cast (as Wall of Fire does) deals the area's own dice, with no bonus damage, fixed or of dice.
+A cantrip's attack line (the sheet, the turn options and `RollAttack`) carries the always-on bonus damage that fits it, by the same two tests the cast uses (`rules.SpellModifierFits`, `rules.SpellModifierAlwaysOn`).
+This is a player's character's sheet only, as the cast options are: an NPC's lines, rolls and casts stay plain (`rules.Build.NotPlayerCharacter`).
+
+- a fixed bonus with no type, or of the line's type, is in `Attack.damage` and `damage_dice` (`spell_dice` stays the plain dice), so each beam has it;
+- a bonus of another type is in `Attack.bonus_parts`, and the hit's pending damage has a fixed part of that type, which resistance reads by itself;
+- a critical hit doubles neither, and the options the caster ticks are not offered for an attack roll.
 
 **The bonus action spell limit.** `combatants.spell_cast` and `combatants.bonus_spell_cast` say which kinds of spell the combatant cast this turn (a cantrip with a casting time of 1 action counts as neither); `ResetCombatantTurn` clears both and the undo of a cast puts them back.
 A spell is refused with `BONUS_ACTION_SPELL_LIMIT` when a bonus action spell was cast and this is not that cantrip, or when this is a bonus action spell and another one was cast.
@@ -102,7 +120,7 @@ The reasons that carry it are `CASTING_TIME_TOO_LONG`, `BONUS_ACTION_SPELL_LIMIT
 `REACTION_ONLY_WHEN_HIT` and `REACTION_ONLY` have none either: the row already says that the app asks, and the screen shows "Só fora da sua vez" or "Só quando o gatilho acontecer".
 An effect or a condition writes its own sentence instead (`explainEffectReason`), and it wins when the combatant cannot act.
 
-**Concentration.** A concentration spell puts its name in `concentration_spell`; casting another swaps it, and the log says which ended (see [Attacks and damage](attacks-and-damage.md#conditions-and-concentration)).
+**Concentration.** A concentration spell puts its name in `concentration_spell`; casting another swaps it, and the log says that one ended, naming it to the master and to the caster's own player (see [Attacks and damage](attacks-and-damage.md#conditions-and-concentration)).
 The cast sheets show a damage cantrip's dice from `Attack.spell_dice`, never from the first row of the spell's table.
 
 ## Spells that read HP
@@ -141,7 +159,11 @@ Vicious Mockery is in it: no effect on a target that cannot hear.
 A spell outside the table has no type rule.
 Regenerate is outside it, and a fight refuses it for its casting time.
 
-**Who receives what (RN-20).** `SpellCast` and `CombatLogSpell` carry typed fields; the app never reads text.
+**What the result says.** For the catalog spells that change a roll or a number ([Lasting effects](lasting-effects.md#the-spells-that-change-a-roll-or-a-number)), `SpellTargetResult.effect_text_pt` and `OutsideCastTarget.effect_text_pt` hold one line of Portuguese for each target the effect took hold of (`effecttext.CastLineOf`, with the catalog's numbers at the cast's slot).
+The master, the caster's player and the target's player read it; the combat log names the spell and no number.
+A spell cast on a weapon (Magic Weapon) takes `weapon_key`, in a combat and outside one.
+
+**Who receives what (RN-20).** `SpellCast` and `CombatLogSpell` carry typed fields; the app never reads text but the line above.
 `effect_kind`, `effect_condition_key` and, per target, `SpellEffectResult.outcome` go to everyone who sees the line; `pool_roll` only to the master and the caster's player; `effect_threshold` and per target `reason`, `hit_points_before`, `pool_order` and `pool_left` only to the master; `healed` to the master and the target's player (on an NPC the amount would tell how many HP were missing).
 A heal appears in the log with the recovered amount only for the master and the target; others receive the roll.
 
@@ -180,33 +202,36 @@ The slot, targets and dice are checked by the server alone: `invalid_argument` c
 
 - **Granted spells.** A spell a `granted_spell` effect gives ([Table content](../rules-table-content.md#granted-spells)) is one more way to cast it: `GetCastOptions` lists each grant on the spell (`CastingSpell.grants`: source, uses left, ability, attack bonus and DC), and a spell the character has from a grant alone is listed too.
   `granted_by` names the grant: the cast takes no slot (a slot only when the grant has `also_with_slot`, and then no use), spends one use of the grant's resource unless it is `at_will` (`NO_USES` when none is left), and reads the spell with the grant's casting ability.
+  A table feature's summon with no use left is the exception: it takes a `slot` without `also_with_slot` when the entry's `slot_min_level` lets one pay ([Creatures](creatures.md)), and outside a combat `GetCastOptions` then gives the grant `ready` while such a slot is free.
   A cast with no slot has the grant's `cast_level` (`CastingGrant.cast_level`, `SpellGrantOption.cast_level`), the spell's own level when the grant sets none: the dice, the healing and the targets the spell scales with follow it.
-  A cast with a slot has the slot's level.
+  A cast with a slot has the slot's level, except a feature's summon paid with one, which keeps the level a use gives.
   In a combat the dice of a cast through a grant are those at its `cast_level`, rolled in the app or physically.
   Outside a combat the server rolls and heals at the `cast_level`.
   The cast sheet shows the dice of the level it casts at: the slot's, else the grant's `cast_level`, else the spell's own.
   `CastingSpell.dice_by_level` holds the dice of each level from the spell's own to 9th, a cantrip's own only, and is empty when the cast rolls none.
   The server checks a typed sum against the dice of the level cast.
   `roll_dice` is the dice at the spell's own level.
-  The undo of a cast through a grant gives back no slot.
+  The undo of a cast through a grant gives back no slot, unless the slot paid a feature's summon: then the slot goes back and no use.
   A retried cast answers with the area at the cast level.
   `SpellTargets` lists one entry per enabled cast option of a spell, in the order of the options.
   The entry of a grant is the n-th entry of its spell key, n being the place of the grant among the enabled options of that key.
   It lists `max_targets`, the darts and the area at the grant's cast level, and a client counts `targets_per_level` from that level.
-  The outside cast row has `slot_level` 0 for a cast with no slot.
+  The outside cast row has `slot_level` 0 for a cast with no slot, and the slot's level when a slot was spent.
   A ritual-only grant takes `as_ritual`.
-  The use is spent when the cast starts, also for a long casting.
+  The use is spent when the cast starts, also for a long casting; a slot that pays a feature's summon is spent then too.
   The cast keeps the source of the grant it started through (`spell_casts.grant_source`), and the end of a long casting reads that grant again from the sheet: its cast level and its numbers.
   If that grant is no longer on the sheet, the end is refused and the casting stays open; the player can abandon it.
-  Abandoning a long casting through a grant gives back nothing: the use spent at the start stays spent.
+  Abandoning a long casting through a grant gives back nothing: the use, or the slot that paid a feature's summon, stays spent.
   In a combat the same grant is a turn option (`SpellOption.grant`) and `CastSpellRequest.granted_by` picks it; the undo gives the use back.
 - **One cast, two steps when it takes time.** An action, bonus action or reaction takes effect at once.
   A spell of a minute or more, and every ritual (casting time plus 10 minutes, no slot, no higher level: SRD 5.1 "Rituals"), starts in `casting`: nothing is spent and the caster concentrates on the casting from the start.
-  The master says the time has passed and calls `ConfirmCastTimePassed`, which spends the slot and applies the effect.
+  The master says the time has passed and calls `ConfirmCastTimePassed`, which spends the slot and applies the effect (a feature's summon was paid at the start).
   The app keeps no clock.
   If the concentration breaks, the cast fails (`interrupted`) and no slot is spent.
   The unique partial indexes make it a fact of the table: one `casting` row and one concentrating row per caster.
   Casting a second concentration spell ends the first and the creatures it summoned (`ended_cast_ids`, `dismissed_creature_ids`).
+  A spell taken out of the prepared list, or by the master out of the known spells or the grimoire, meanwhile does not stop the end of the caster's own casting (a slot or a ritual, no grant): it is read with `link.Declaring`, and everything else is checked then.
+  A spell no class of the sheet could cast any more is refused.
 - **Rituals follow the class.** `rules/casting.go` allows a ritual to a bard (spells known), a cleric or druid (prepared) and a wizard (the spellbook).
   The warlock's Pact of the Chain casts Find Familiar that way without knowing it.
   The Book of Ancient Secrets adds the two spells picked in its choice.
@@ -215,6 +240,8 @@ The slot, targets and dice are checked by the server alone: `invalid_argument` c
   That is the character's warlock list, the patron's expanded list included.
   `Derived.SpellStanding` is the one place that answers it: the cast menu, the cast plan and `GetSummonOptions` read it, so a slot cast of a book spell is refused as not the caster's.
 - **A combat that starts does not cancel a long cast.** The combatant carries the concentration (`spell_casts.carried_encounter_id`, given back when the combat ends), the caster spends the action each turn, and the cast can be confirmed only outside combat (`IN_COMBAT`).
+  While carried, the cast's `concentrating` is set only for a reader who reads the name of the combatant's concentration.
+  The list asks with the combat's own viewer: a combatant the reader does not see on the fog map sets nothing.
   `combatants.mage_armor_ac` copies Mage Armor's armor class when a combat starts or the character joins.
 - **A concentration outlives its combat** (`casting_outlast.go`, after `endCarriedCasts`; the session's end does the same).
   Each character still concentrating on a spell, NPCs included, has one live `spell_casts` row; a creature, a bestiary monster (a `combat_only` NPC) and a readied spell have none.
@@ -232,12 +259,21 @@ What the server applies when the spell takes effect:
 
 | Spell kind | Effect |
 | --- | --- |
+| Mending on a creature | The entry's `mending_dice`, read when the cast is finished, with no modifier; the creature's hit points go up to its maximum (below) |
 | Healing | One roll for the whole cast (server roll or typed sum, RN-18), the slot's level and casting modifier, up to each target's maximum; the Life Domain adds Disciple of Life, Blessed Healer and Supreme Healing |
 | False Life | Temporary hit points; the larger value stays |
 | Mage Armor | Base AC 13 + Dexterity for a target with no armor; a target in armor is refused (`TARGET_WEARS_ARMOR`). Ending the spell takes it back |
 | Summons | The same creatures as `CastSummon`, with the same concentration rule |
 | Aid | The maximum and the current HP of each player character it reaches rise by the spell's amount for the slot (`maxHPTargets`, through the same `raiseCharacterMaxHP` as in a combat); a character at 0 HP gets up. Casts of Aid do not add: the stronger bonus applies. Ending the cast, a long rest or an interrupted cast gives the bonus back (`takeBackMaxHP`): the maximum falls to the strongest Aid still on the target, and the current HP lose only what is above it, never the last one |
 | Anything else | Recorded in the log; the master narrates |
+
+**Mending on the caster's creatures.** `GetCastOptions` adds one `CastingTarget` with `creature_id` per living creature of the caster whose entry has `mending_dice`, when the caster has Mending, with `disabled_reason_pt` on a full one.
+`CastSpellOutsideCombatRequest.target_creature_ids` takes at most one of them, with no character: more, a character too or another spell is `invalid_argument`; an unknown creature, one that is not the caster's, not living or with no dice is the same `not_found`; a full one is `failed_precondition`.
+The casting keeps the creature's id and name in `spell_casts.targets` (`castrow.Target`); the events keep the id alone.
+`ConfirmCastTimePassed` reads the creature again: gone or full, the cast takes no dice and ends as one with no creature, with the caster narrated, for every reader; else the dice are asked, and the hit points are written under the session's lock (`WriteBackCreatures`), as the master's correction is.
+The cast's creature, dice, roll and amount are read by the master and the caster's player alone (`castrow.ViewCreature`); while it is being cast they also read `dice_count` and `dice_sides`, unless the creature is full by then.
+Anyone else reads what a Mending with no creature shows: no dice, and after it ends the caster narrated (`castrow.Read`).
+The creature's owner gets `creatures_changed`.
 
 An NPC has no hit points or slots outside combat, so a cast on an NPC changes nothing about it and an NPC caster spends no slot.
 Reach is measured on the session's current map, 5 ft a square.
@@ -248,7 +284,7 @@ The spell's `range_extra_ft` is added to the distance.
 A spell whose other targets hang off the first, such as Chain Lightning, holds only the first to the distance.
 Without a map, grid or token, only a target the player marked is refused; otherwise the master judges (`TARGET_OUT_OF_REACH` carries `missing_ft` where the distance is known).
 Outside a combat the master's target beyond the reach on the map is warned (`SPELL_RANGE`) when the cast starts; with no distance known the master is not warned.
-A player's spell that is not an area is also refused for total cover between the two squares; the master's is warned (`TOTAL_COVER`), measured on the map's walls.
+A player's spell that is not an area is also refused for total cover between the two spaces; the master's is warned (`TOTAL_COVER`), measured on the map's walls.
 The refusal is `EncounterBlocked` `TARGET_COVER_TOTAL`, as in a combat (`casting_cover.go`, `checkCover`).
 Cover is measured with `CoverBetween` on the terrain the player knows of the map (`maps.CombatSight(...).KnownTerrain`; the whole map without the fog), so a wall the player has not seen never refuses.
 The sight is read before the transaction (`writeOutside`), as a combat does, and read again when the session's map changed meanwhile.
@@ -272,7 +308,7 @@ A cast made with no scene open, or one open to the whole table, keeps none.
 A long casting that finishes with no scene open keeps its list as it is, and one that finishes with the scene open to the whole table keeps none (`castrow.AtCast`, `castrow.AtFinish`).
 A cast by or on an NPC is read, in the list, the log and the hint, by that audience and by the caster's own player, who reads no NPC target when out of it; one that keeps none follows the scene open now (`castrow.Outside`).
 A player who comes into the scene later does not get the earlier casts, and one taken out keeps the ones they were in the audience of.
-What a cast did to a target (`effect`, `amount`, `extra_hit_points`, HP before and after, armor class) goes only to the master and the target's player; everyone else reads the dice and the spell (`TestAHealingCastShowsItsEffectOnlyToTheTargetAndTheMaster`).
+What a cast did to a target (`effect`, `amount`, `extra_hit_points`, HP before and after, armor class) goes only to the master and the target's player; everyone else reads the dice and the spell, but for Mending on a creature above (`TestAHealingCastShowsItsEffectOnlyToTheTargetAndTheMaster`).
 The stream hint is `spell_casts_changed` (contentless); the caster and player targets also get `vitals_changed`.
 One function works out who hears it (`casting_hint.go`), after the commit, for every road that changes a cast: casting, finishing, interrupting and ending a spell, a new concentration, a rest, an ended effect, a correction of hit points, donning armor and a combat that starts or ends.
 The transaction notes the rows it changed, next to the query that changes them (`closeCast` for a cast that ends, and every insert, change or delete of a row of `character_effects`, but the clock of a Wild Shape form and the base armor class worked out again after a gear change, which only the vitals hint tells), and each stream gets at most one hint for a write.

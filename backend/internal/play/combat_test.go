@@ -928,6 +928,10 @@ func TestMR013_CombatAuthorizationMatrix(t *testing.T) {
 			_, err := u.combat.SetCombatantSide(ctx, connect.NewRequest(&playv1.SetCombatantSideRequest{CampaignId: campaign, EncounterId: enc, CombatantId: gob, IdempotencyKey: newKey(), Side: playv1.CombatantSide_COMBATANT_SIDE_PARTY}))
 			return err
 		},
+		"SetConcentrationNameSeen": func(u *user, ctx context.Context) error {
+			_, err := u.combat.SetConcentrationNameSeen(ctx, connect.NewRequest(&playv1.SetConcentrationNameSeenRequest{CampaignId: campaign, EncounterId: enc, CombatantId: gob, IdempotencyKey: newKey(), Seen: true}))
+			return err
+		},
 		"SetCombatantMount": func(u *user, ctx context.Context) error {
 			_, err := u.combat.SetCombatantMount(ctx, connect.NewRequest(&playv1.SetCombatantMountRequest{CampaignId: campaign, EncounterId: enc, CombatantId: gob, IdempotencyKey: newKey(), Kind: "controlled"}))
 			return err
@@ -1034,7 +1038,8 @@ func TestMR013_CombatAuthorizationMatrix(t *testing.T) {
 	masterOnly := map[string]bool{
 		"StartEncounter": true, "GetStartRoster": true, "SetInitiativeOrder": true, "BeginCombat": true, "SetCombatantHidden": true,
 		"AddCombatants": true, "AddMonsters": true, "RemoveCombatant": true, "EndEncounter": true, "SetCombatantSide": true, "SetCombatantMount": true, "SetCombatantCover": true, "SetMonsterReactionMode": true, "SetSunlight": true,
-		"OfferOpportunity": true, "WithdrawOpportunity": true, "EndCombatEffect": true, "EndSpellZone": true, "UseCreatureAction": true, "SpendLegendaryAction": true,
+		"SetConcentrationNameSeen": true,
+		"OfferOpportunity":         true, "WithdrawOpportunity": true, "EndCombatEffect": true, "EndSpellZone": true, "UseCreatureAction": true, "SpendLegendaryAction": true,
 	}
 	for name, call := range calls {
 		if err := call(anonymous, t.Context()); connect.CodeOf(err) != connect.CodeUnauthenticated {
@@ -1169,7 +1174,7 @@ func TestSessionEventKindsMatchTheTable(t *testing.T) {
 		eventClueRevealed, eventStageChanged,
 		eventSceneAttemptGranted, eventTurnPartEnded,
 		eventTrapNoticed, eventTrapSearched, eventTrapTriggered, eventTrapDisarmed, eventTrapRevealed,
-		eventTreasureFound, eventTreasureUnfound, eventCoverSet, eventSideSet, eventMountKindSet, eventCombatantMounted, eventCombatantDismounted, eventMountSaveRolled, eventRiderThrown, eventOpportunityOffered,
+		eventTreasureFound, eventTreasureUnfound, eventCoverSet, eventSideSet, eventConcentrationNameSet, eventMountKindSet, eventCombatantMounted, eventCombatantDismounted, eventMountSaveRolled, eventRiderThrown, eventOpportunityOffered,
 		eventCreatureSummoned, eventCreatureDismissed, eventWildShapeStarted, eventWildShapeEnded,
 		eventFamiliarSight, eventDoorOpened, eventHiddenRevealAnswered, eventReactionAnswered, eventConcentrationSaveRolled,
 		eventPuzzleShown, eventPuzzleSolved, eventPuzzleReset, eventPuzzleClosed,
@@ -1177,7 +1182,7 @@ func TestSessionEventKindsMatchTheTable(t *testing.T) {
 		eventHideAttempted, eventHideResolved, eventHideEnded, eventHelpGiven, eventHelpCleared,
 		eventGroupCheckRequested, eventGroupCheckRolled, eventGroupCheckClosed, eventSurpriseSet,
 		eventCharacterRevived,
-		eventCharacterChoicesCompleted,
+		eventCharacterChoicesCompleted, eventCharacterSpellsPrepared,
 		eventRollModeRequested, eventRollModeAnswered, eventDamagePartRemoved, eventStateChanged, eventHitRider,
 		eventRestTaken, eventHitDiceSpent, eventArcaneRecovery, eventNaturalRecovery, eventInspirationGiven,
 		eventSpellCastOutside, eventSpellCastStarted, eventSpellCastFinished, eventSpellCastInterrupted, eventSpellCastEnded,

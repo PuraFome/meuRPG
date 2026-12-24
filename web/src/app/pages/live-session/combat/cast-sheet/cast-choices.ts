@@ -5,6 +5,8 @@ import { SpellTargetKind } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import {
   type SlotRow,
   dartsAt,
+  dartTargets,
+  dartsPlaced,
   dartsStatus,
   pickLimit,
   dealOne,
@@ -44,6 +46,7 @@ import {
   idsWhere,
   keptTargets,
   picksAfterTargets,
+  rayRowsOf,
   reachAskOf,
   reachFtOf,
   sculptRowsOf,
@@ -52,6 +55,7 @@ import {
   toggledSculpt,
 } from './cast-sheet-view';
 import type { CastState } from './cast-state';
+import { CastWeapon } from './cast-weapon';
 import type { SculptRow } from './sculpt-picker';
 
 /** What a change of the choices does to the cast being built. */
@@ -73,6 +77,7 @@ export class CastChoices {
   readonly sculptOffered: boolean;
   /** The grant the spell is cast through, if any. */
   readonly grant: NonNullable<CastState['data']['grant']> | null;
+  readonly weapon: CastWeapon;
   /** The slots to pick from: a granted spell has none to pick unless its grant allows one. */
   readonly rows = computed(() =>
     this.grant && !this.grant.alsoWithSlot
@@ -105,19 +110,60 @@ export class CastChoices {
   readonly dartsTotal = computed(() =>
     dartsAt(this.s.data.targets?.darts ?? [], this.s.slotLevel()),
   );
+  /** The rays' shares in the order the cast sends them: for Raio Ardente, the order of the targets listed. */
+  readonly dartShares = computed(() => {
+    const shares = dartTargets(this.s.dealt());
+    if (!this.rule().rays) {
+      return shares;
+    }
+    const at = this.targetRows().map((t) => t.id);
+    return shares.sort((a, b) => at.indexOf(a.combatantId) - at.indexOf(b.combatantId));
+  });
+  /** Who a spell attack is made at, one entry for each attack roll: Twinned Spell's second target comes last, where the server
+   * appends it. */
+  readonly attackedIds = computed(() => {
+    if (this.rule().kind === 'darts') {
+      return this.dartShares().map((s) => s.combatantId);
+    }
+    const twinned = this.s.chosenMeta().includes(TWINNED_KEY) ? this.s.picks().twinned : '';
+    return twinned ? [...this.s.chosen(), twinned] : this.s.chosen();
+  });
+  /** One row for each attack roll (ray) of a spell attack: Raio Ardente's rays, else one for each target. */
+  readonly rayRows = computed(() =>
+    rayRowsOf(
+      this.rule().rays
+        ? this.dartShares()
+        : this.attackedIds().map((combatantId) => ({ combatantId })),
+      this.targetRows(),
+      this.npcs(),
+      this.creatures(),
+    ),
+  );
+  /** How many attack rolls the cast makes: all of Raio Ardente's rays, placed or not. */
+  readonly rayCount = computed(() =>
+    this.rule().rays
+      ? // The master may hand out rays past the slot's number: each one dealt is rolled.
+        Math.max(this.dartsTotal(), dartsPlaced(this.s.dealt()))
+      : this.rayRows().length,
+  );
+  /** A spell attack of several attack rolls: physical dice take one d20 (or pair) for each. */
+  readonly severalRays = computed(() => this.kind() === 'attack' && this.rayCount() > 1);
   /** Distant Spell is chosen: the server lists who is too far with it (`tooFarDistant`). */
   readonly distant = computed(() => this.s.chosenMeta().includes(DISTANT_KEY));
   private readonly reachFt = computed(() => reachFtOf(this.s.details()));
-  readonly targetRows = computed(() =>
-    castRowsOf(
-      this.s.data.targets,
-      this.kind(),
-      this.s.data.casterId,
-      this.reachFt(),
-      this.distant(),
-      !!this.s.data.master,
+  readonly targetList = computed(() =>
+    this.weapon.list(
+      castRowsOf(
+        this.s.data.targets,
+        this.kind(),
+        this.s.data.casterId,
+        this.reachFt(),
+        this.distant(),
+        !!this.s.data.master,
+      ),
     ),
   );
+  readonly targetRows = computed(() => this.targetList().rows);
   /** #1475: without a map the sheet asks, for a ranged or touch spell with no attack roll, whether each target is beyond reach. */
   readonly reachAsk = computed(() =>
     this.hpArea()
@@ -195,12 +241,11 @@ export class CastChoices {
       destinationMissing:
         this.s.teleportFt > 0 && !this.s.data.master && this.s.destination() === null,
       targets: () =>
-        targetsMissingText(
-          this.rule(),
-          this.kind(),
-          { chosen: this.s.chosen().length, dealt: this.s.dealt(), darts: this.dartsTotal() },
-          this.canApp,
-        ),
+        targetsMissingText(this.rule(), {
+          chosen: this.s.chosen().length,
+          dealt: this.s.dealt(),
+          darts: this.dartsTotal(),
+        }) || this.weapon.missing(),
       metaOptions: this.metaOptions,
       chosenMeta: this.s.chosenMeta(),
       picks: this.s.picks(),
@@ -208,6 +253,8 @@ export class CastChoices {
     }),
   );
   readonly ready = computed(() => this.missing() === '');
+  /** The "blocked" line of any other spell; a spell cast on a weapon has its own line. */
+  readonly blockLine = computed(() => (this.weapon.asks ? '' : this.missing()));
   /** Magic Missile's count, in the footer next to the button: it states what is missing, and when all are placed. */
   readonly dartsLine = computed(() => {
     if (this.rule().kind !== 'darts' || this.dartsTotal() === 0) {
@@ -216,11 +263,21 @@ export class CastChoices {
     return dartsStatus(this.dartsTotal(), this.s.dealt(), this.rule().rays);
   });
 
+  /** The count of an attack's rays (Raio Ardente): `placed` once all have a target, else `owed`. */
+  readonly raysLine = computed(() => {
+    const line = this.kind() === 'attack' && this.rule().rays ? this.dartsLine() : '';
+    const placed = dartsPlaced(this.s.dealt());
+    // Past the slot's number the count of the master's warning says it, so this line is not said.
+    return {
+      placed: placed === this.dartsTotal() ? line : '',
+      owed: placed < this.dartsTotal() ? line : '',
+    };
+  });
+
   constructor(
     private readonly s: CastState,
     private readonly area: CastArea,
     private readonly hooks: CastHooks,
-    private readonly canApp: boolean,
     private readonly canTypeDamage: boolean,
   ) {
     this.grant = s.data.grant ?? null;
@@ -229,6 +286,7 @@ export class CastChoices {
     this.metaOptions = s.data.metamagic ?? [];
     this.sorceryPoints = s.data.sorceryPoints ?? null;
     this.sculptOffered = s.data.sculptSpells ?? false;
+    this.weapon = new CastWeapon(s);
     // The lowest free slot is chosen, as the design draws it; an only target
     // and an only reachable dart target are chosen too.
     const first = this.grant ? null : defaultSlot(this.rows());
@@ -351,9 +409,18 @@ export class CastChoices {
 
   toggle(id: string): void {
     this.s.listAsking.set(false);
+    const bearer = this.s.chosen()[0];
     this.s.chosen.set(toggled(this.rule(), this.s.chosen(), id));
+    if (this.s.chosen()[0] !== bearer) {
+      this.s.weapon.set('');
+    }
     // A creature no longer a target cannot stay the second target or the one with disadvantage.
     this.s.picks.update((p) => picksAfterTargets(p, this.s.chosen()));
+    this.chose();
+  }
+
+  pickWeapon(key: string): void {
+    this.s.weapon.set(key);
     this.chose();
   }
 

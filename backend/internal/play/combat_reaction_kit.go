@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
+
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 
@@ -85,7 +87,7 @@ func (s *Service) kitOf(ctx context.Context, tx pgx.Tx, campaignID string, who p
 		if k.vit, err = s.vitals.GetVitalsTx(ctx, tx, campaignID, who.CharacterID); err != nil {
 			return kit{}, false, err
 		}
-		k.down = isDownIn(k.vit)
+		k.down = vitalsdiff.IsDown(k.vit)
 	}
 	// A surprised combatant takes no reaction until its first turn ends (SRD 5.1, "Surprise").
 	if k.surprised, err = s.surprisedReactor(ctx, tx, campaignID, who); err != nil {
@@ -103,7 +105,7 @@ func (s *Service) mutedReactor(ctx context.Context, tx pgx.Tx, who playdb.Combat
 	if tx != nil {
 		q = q.WithTx(tx)
 	}
-	return mutedIn(ctx, q, who.EncounterID, who)
+	return mutedIn(ctx, q, who.EncounterID, who, nil)
 }
 
 // canReact says the combatant has its reaction and is able to use it: not spent,

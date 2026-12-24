@@ -1,5 +1,20 @@
 {
   "round": 1,
+  "duplicate": {
+    "face": 1,
+    "needed": 1,
+    "physical": true,
+    "struck": true,
+    "destroyed": true,
+    "left": 1,
+    "armor_class": 1,
+    "readers": [
+      "x"
+    ],
+    "everyone": true,
+    "effect_id": "x",
+    "before": "AQ=="
+  },
   "secret": true,
   "attacker_hidden": true,
   "fogged": true,
@@ -75,6 +90,11 @@
   "pending_id": "x",
   "drain_of": "x",
   "key": "x",
+  "order": {
+    "owner": "x",
+    "bonus": true,
+    "commanded": true
+  },
   "d20": 1,
   "modifier": 1,
   "total": 1,
@@ -229,11 +249,13 @@
     "max_after": 1
   },
   "cast_id": "x",
+  "cast": "x",
   "slot": {
     "level": 1,
     "pact": true,
     "resource": "x"
   },
+  "weapon": "x",
   "cast_level": 1,
   "slot_counted": true,
   "grant_use": "x",
@@ -326,6 +348,21 @@
         "index": 1,
         "from": 1,
         "to": 1
+      },
+      "duplicate": {
+        "face": 1,
+        "needed": 1,
+        "physical": true,
+        "struck": true,
+        "destroyed": true,
+        "left": 1,
+        "armor_class": 1,
+        "readers": [
+          "x"
+        ],
+        "everyone": true,
+        "effect_id": "x",
+        "before": "AQ=="
       },
       "d20_b": 1,
       "counted": 1,
@@ -495,6 +532,13 @@
   ],
   "attacks_before": 1,
   "as_reaction": true,
+  "gave": {
+    "warlock": "x",
+    "hidden": true,
+    "action": true,
+    "attacks": 1,
+    "key": "x"
+  },
   "as_bonus": true,
   "attack_key_before": "x",
   "flurry_before": 1,
@@ -765,6 +809,7 @@
   "run_before": 1,
   "side": "x",
   "side_before": "x",
+  "name_seen": true,
   "cover_mark": "x",
   "cover_mark_before": "x",
   "cover": "x",
@@ -1208,6 +1253,7 @@
     "condition_key": "x",
     "condition_name": "x",
     "given": true,
+    "no_effect_why": "x",
     "escape_dc": 1,
     "duration": "x",
     "repeat_save": true,
@@ -1423,6 +1469,7 @@
     "stopped": true,
     "bonus": 1,
     "apart": true,
+    "ac_with": 1,
     "auto": true,
     "magic": true,
     "save_d20": 1,

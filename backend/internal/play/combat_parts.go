@@ -100,7 +100,8 @@ type partRecord struct {
 	Effect string `json:"effect,omitempty"`
 	// Hide says the source is not the other players' to read: a spell's effect the master hides or that is the owner's, or the
 	// feature of a power attack the master retired or switched off (they read "Outra fonte").
-	Hide bool `json:"hide,omitempty"`
+	Hide bool   `json:"hide,omitempty"`
+	Cast string `json:"cast,omitempty"` // the casting of a die (combat_cast_die.go)
 }
 
 // partRoll is what a part rolled, in the pending damage's part_rolls column and in the
@@ -250,17 +251,17 @@ func (h hitFacts) scene() combat.ExtraScene {
 // thrownAtRange says the attack is a melee weapon with a throwing range used on a target
 // farther than melee reach (SRD 5.1, "Ranged Attacks": it is then a ranged attack).
 func (h hitFacts) thrownAtRange() bool {
-	return thrownAtRange(h.enc, h.attack, h.attacker, h.target, h.opportunity)
+	return thrownAtRange(h.cs, h.enc, h.attack, h.attacker, h.target, h.opportunity)
 }
 
 // thrownAtRange is hitFacts.thrownAtRange for any attack: an opportunity attack is a melee
 // attack whatever the distance, and theatre of the mind has no distances.
-func thrownAtRange(enc playdb.Encounter, attack link.Attack, attacker, target playdb.Combatant, opportunity bool) bool {
+func thrownAtRange(cs []playdb.Combatant, enc playdb.Encounter, attack link.Attack, attacker, target playdb.Combatant, opportunity bool) bool {
 	if opportunity || isTheatre(enc) {
 		return false
 	}
 	shape := shapeOfAttack(attack)
-	d, ok := distanceFt(attacker, target)
+	d, ok := distanceFt(cs, attacker, target)
 	return shape.Thrown && ok && shape.rangedAt(d, true)
 }
 
@@ -276,11 +277,12 @@ func (h hitFacts) targetMarked() bool {
 // counts only the creatures they see: the master's hidden one never explains why
 // the extra holds or not (RN-10, RN-20).
 func (h hitFacts) enemyNearTarget() bool {
+	pool := coverPool(h.cs, h.viewer)
 	for _, c := range h.cs {
 		if c.ID == h.attacker.ID || c.ID == h.target.ID || c.Side == h.target.Side || !fighting(c) || !h.viewer.sees(c) {
 			continue
 		}
-		if d, ok := distanceFt(c, h.target); ok && d <= meleeReachFt {
+		if d, ok := distanceFt(pool, c, h.target); ok && d <= meleeReachFt {
 			return true
 		}
 	}
@@ -506,7 +508,7 @@ func shownPartOf(sp partRecord, p playdb.PendingDamage, rule combat.CriticalRule
 	note := sp.Note
 	if sp.Key == partWeapon && count > 0 && p.ExtraDice > 0 {
 		count += int(p.ExtraDice)
-		note = joinNote(note, fmt.Sprintf("inclui %dd%d do %s", p.ExtraDice, sp.Sides, critdice.ExtraDiceName(p.ExtraDice, p.SavageDice)))
+		note = damagesteps.JoinNote(note, fmt.Sprintf("inclui %dd%d do %s", p.ExtraDice, sp.Sides, critdice.ExtraDiceName(p.ExtraDice, p.SavageDice)))
 	}
 	sh := shownPart{key: sp.Key, label: sp.Label, source: sp.Source, reason: sp.Reason, note: note, count: count, fixed: fixed, sides: sp.Sides}
 	if sp.Table == tableHitEffect && !reads { // the dice, the words and the reason of a spell are its caster's and the master's (RN-10)
@@ -1087,7 +1089,7 @@ func partIdent(sp partRecord) string {
 
 // inGroup says whether a part is one of the dice parts a typed damage type covers.
 func (r rollPartsInput) inGroup(sp partRecord, typ string, count int) bool {
-	return r.counts(sp) && sp.DamageType == typ && count > 0 && sp.Sides > 0 && sp.Key != combat.ExtraDivineSmiteExtra
+	return r.counts(sp) && sp.DamageType == typ && count > 0 && sp.Sides > 0 && sp.Key != combat.ExtraDivineSmiteExtra && sp.Cast == ""
 }
 
 // check refuses a group with no dice part and a sum outside the combined range of its parts. The roller is the owner or
@@ -1140,12 +1142,13 @@ func freeSmiteSlots(v *playv1.CharacterVitals) []*playv1.SlotOption {
 }
 
 // hitParts works out the parts of the hit of a weapon attack and stores them on the
-// pending damage the attack opened. A hit with no extra and no automatic line has none.
+// pending damage the attack opened. A hit with no extra and no automatic line has none. A cantrip's hit has
+// parts when it also deals a damage of another type.
 func (s *Service) hitParts(ctx context.Context, c *combatTx, campaignID string, v combatViewer, in attackModeInputs, attacker, target playdb.Combatant,
-	sheet link.Sheet, attack link.Attack, weaponBonus int, mode combat.RollMode, disadvantaged, opportunity bool, pendingID string, power *powerAttackEvent,
+	sheet link.Sheet, attack link.Attack, weaponBonus int, mode combat.RollMode, disadvantaged, opportunity bool, pendingID string, power *powerAttackEvent, dies []partRecord,
 ) error {
 	if !attack.Weapon {
-		return nil
+		return storeBonusParts(ctx, c, attack, weaponBonus, pendingID, dies)
 	}
 	names, err := s.namerFor(ctx, c.tx, campaignID)
 	if err != nil {
@@ -1177,7 +1180,7 @@ func (s *Service) hitParts(ctx context.Context, c *combatTx, campaignID string, 
 		if err != nil {
 			return err
 		}
-		h.usesLeft = usesLeftOf(vit)
+		h.usesLeft = link.UsesLeft(vit)
 	}
 	parts := h.buildParts()
 	if parts == nil {
@@ -1186,13 +1189,20 @@ func (s *Service) hitParts(ctx context.Context, c *combatTx, campaignID string, 
 	return c.q.SetPendingDamageParts(ctx, playdb.SetPendingDamagePartsParams{ID: pendingID, Parts: mustJSON(parts)})
 }
 
-// usesLeftOf is the uses left of each resource of a character's vitals.
-func usesLeftOf(v *playv1.CharacterVitals) map[string]int32 {
-	out := map[string]int32{}
-	for _, r := range v.GetResources() {
-		out[r.GetKey()] = r.GetTotal() - r.GetUsed()
+// storeBonusParts stores the parts of a cantrip's hit with a damage of another type: its own, and one fixed
+// part for each, then the dice of the table's options.
+func storeBonusParts(ctx context.Context, c *combatTx, attack link.Attack, bonus int, pendingID string, dies []partRecord) error {
+	if len(attack.Bonuses)+len(dies) == 0 {
+		return nil
 	}
-	return out
+	parts := []partRecord{hitFacts{attack: attack, weaponBonus: bonus}.weaponPart(false)}
+	for _, b := range attack.Bonuses {
+		parts = append(parts, partRecord{
+			Key: b.Key, Label: b.NamePT, Kind: partAuto, Flat: clamp32(b.Amount, 0, extraDamageMax), DamageType: b.DamageType,
+			Source: b.Key, Selected: true, Available: true,
+		})
+	}
+	return c.q.SetPendingDamageParts(ctx, playdb.SetPendingDamagePartsParams{ID: pendingID, Parts: mustJSON(append(parts, dies...))})
 }
 
 // isHurt says the combatant is below its hit point maximum.
@@ -1271,7 +1281,7 @@ func (s *Service) checkManeuverUses(ctx context.Context, e extraCheck, sp partRe
 	if err != nil {
 		return err
 	}
-	if usesLeftOf(vit)[sp.Resource] <= 0 {
+	if link.UsesLeft(vit)[sp.Resource] <= 0 {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NO_USES, "no uses left")
 	}
 	return nil
@@ -1306,7 +1316,7 @@ func (s *Service) modifiersOf(ctx context.Context, c *combatTx, campaignID strin
 	if err != nil {
 		return nil, err
 	}
-	muted, err := mutedIn(ctx, c.q, c.enc.ID, who)
+	muted, err := mutedIn(ctx, c.q, c.enc.ID, who, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -1400,6 +1410,7 @@ func (s *Service) pendingView(ctx context.Context, campaignID string, p playdb.P
 		reads = reads || v.owns(cs[j])
 	}
 	out.Parts = partsProtoFor(p, ruleOfPending(p), dtPT, reads)
+	s.dropTakenDies(ctx, p, out)
 	i := slices.IndexFunc(cs, func(c playdb.Combatant) bool { return c.ID == p.TargetID })
 	if i >= 0 && !v.master && holdsHP(cs[i]) && !v.owns(cs[i]) {
 		showAsRolled(out, p)
@@ -1418,13 +1429,16 @@ func (s *Service) pendingView(ctx context.Context, campaignID string, p playdb.P
 }
 
 // showAsRolled makes a player read the damage as rolled: not what the target's modifiers
-// made of it, nor whether a conditional die counted.
+// made of it, nor whether a conditional die counted. The roll's total stays whole, as for a
+// target that took it as rolled: a save halves the amount alone.
 func showAsRolled(out *playv1.PendingDamage, p playdb.PendingDamage) {
 	if shown, ok := shownOfPending(p); ok {
 		out.Amount = shown
 		if out.Roll != nil {
 			out.Roll.Total = shown
-			if p.RollTotal != nil && len(readPartRolls(p.PartRolls)) == 0 { // the roll's total stays whole, as for a target that took it as rolled: only the amount is halved
+			if rolls := readPartRolls(p.PartRolls); len(rolls) > 0 {
+				out.Roll.Total = clamp32(shownTotalOf(rolls), 0, math.MaxInt32)
+			} else if p.RollTotal != nil {
 				out.Roll.Total = *p.RollTotal
 			}
 		}
@@ -1668,7 +1682,7 @@ func shownTotalOf(rolls []partRoll) int {
 // the target's, when the target's modifiers or a conditional die made the real one differ.
 func shownOfPending(p playdb.PendingDamage) (int32, bool) {
 	if rolls := readPartRolls(p.PartRolls); len(rolls) > 0 {
-		return clamp32(shownTotalOf(rolls), 0, math.MaxInt32), true
+		return halfIf(p.Half, shownTotalOf(rolls)), true
 	}
 	if p.RollTotal == nil || p.Amount == nil {
 		return 0, false
@@ -1718,12 +1732,4 @@ func (r *partsRoll) scale(from, to int, st *replayState) {
 		}
 	}
 	r.adjust = func(shown int) int { return adjustedDamage(st, shown) }
-}
-
-// joinNote puts two notes of a part in one line.
-func joinNote(a, b string) string {
-	if a == "" {
-		return b
-	}
-	return a + "; " + b
 }

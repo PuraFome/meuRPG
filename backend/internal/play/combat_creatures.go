@@ -1,13 +1,15 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"math"
 	"slices"
+	"sync"
 
-	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
+	"github.com/PuraFome/meuRPG/backend/internal/play/summoned"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -15,11 +17,14 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/command"
 	"github.com/PuraFome/meuRPG/backend/internal/play/copies"
+	"github.com/PuraFome/meuRPG/backend/internal/play/enchant"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
-	"github.com/PuraFome/meuRPG/backend/internal/play/summon"
+	"github.com/PuraFome/meuRPG/backend/internal/play/space"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
 // The character's creatures in a combat (MR-037). A creature is a
@@ -49,6 +54,15 @@ func sheetKey(c playdb.Combatant) string {
 // sheetOf reads the sheet a combat works a combatant from: its character's, or
 // a creature's stat block with what its spell lets it attack with.
 func (s *Service) sheetOf(ctx context.Context, tx pgx.Tx, campaignID string, c playdb.Combatant) (link.Sheet, error) {
+	sheet, err := s.bareSheetOf(ctx, tx, campaignID, c)
+	if err != nil || isCreature(c) {
+		return sheet, err
+	}
+	return s.enchanted(ctx, tx, c, sheet)
+}
+
+// bareSheetOf is sheetOf without the spells on the weapons: it reads no state of the combat.
+func (s *Service) bareSheetOf(ctx context.Context, tx pgx.Tx, campaignID string, c playdb.Combatant) (link.Sheet, error) {
 	if !isCreature(c) {
 		sheet, err := s.roster.CombatSheet(ctx, tx, campaignID, c.CharacterID)
 		// Mage Armor, cast outside the combat, gives the better of the two armor classes
@@ -87,6 +101,11 @@ func (s *Service) optionsOf(ctx context.Context, tx pgx.Tx, campaignID string, c
 		if opts, err = s.roster.CombatTurnOptions(ctx, tx, campaignID, c.CharacterID, turn); err != nil {
 			return nil, err
 		}
+		bonus, err := s.weaponBonusesOf(ctx, tx, c, "")
+		if err != nil {
+			return nil, err
+		}
+		enchant.ApplyOptions(opts, bonus)
 	} else {
 		var ok bool
 		var err error
@@ -130,11 +149,22 @@ func (s *Service) saveOf(ctx context.Context, tx pgx.Tx, campaignID string, c pl
 	return s.roster.CreatureSave(ctx, tx, campaignID, conv.OrZero(c.CreatureID), conv.OrZero(c.MonsterKey), ability)
 }
 
-// mayAttack checks what the spell that brought a creature lets it do: a
-// familiar never takes the Attack action (and has no attacks), the familiar of a
-// warlock with the Pact of the Chain attacks only with its reaction. The master
+// noReaction refuses every reaction of a commanded creature: it has none (#874).
+func noReaction(c playdb.Combatant) error {
+	if c.ActsOnOwnerBonus {
+		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CREATURE_CANNOT_ATTACK, "this creature has no reaction")
+	}
+	return nil
+}
+
+// mayReact is mayAttack for a reaction.
+func mayReact(c playdb.Combatant) error { return cmp.Or(noReaction(c), mayAttack(c)) }
+
+// mayAttack checks what the spell that brought a creature lets it do on its own: a familiar never takes the Attack
+// action (and has no attacks), and the familiar of a warlock with the Pact of the Chain makes no attack but the one
+// its warlock gives up (familiarAttack), so no opportunity attack, no other reaction and no readied one. The master
 // has no say here: it is the spell's rule, not the economy's.
-func mayAttack(c playdb.Combatant, asReaction bool) error {
+func mayAttack(c playdb.Combatant) error {
 	if !isCreature(c) {
 		return nil
 	}
@@ -142,11 +172,41 @@ func mayAttack(c playdb.Combatant, asReaction bool) error {
 	case rules.SummonAttackNone:
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CREATURE_CANNOT_ATTACK, "this creature cannot attack")
 	case rules.SummonAttackReaction:
-		if !asReaction {
-			return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CREATURE_CANNOT_ATTACK, "this creature attacks only with its reaction")
-		}
+		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CREATURE_CANNOT_ATTACK, "this creature attacks only as one of the attacks its warlock gives up")
 	}
 	return nil
+}
+
+// isChainFamiliar says c is the familiar of a warlock with the Pact of the Chain.
+func isChainFamiliar(c playdb.Combatant) bool {
+	return isCreature(c) && conv.OrZero(c.SummonAttack) == rules.SummonAttackReaction
+}
+
+// familiarAttack is the one question of that familiar's attack: UNSPECIFIED when it may be made now, as one attack
+// its warlock gives up, else why not. The warlock is nil when not in the combat.
+func (s *Service) familiarAttack(ctx context.Context, tx pgx.Tx, campaignID string, e playdb.Encounter, cs []playdb.Combatant, familiar playdb.Combatant) (rulesv1.DisabledReasonCode, *playdb.Combatant, error) {
+	own, err := s.gateFor(ctx, tx, campaignID, e, familiar, true)
+	if err != nil || own != rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_UNSPECIFIED {
+		return own, nil, err
+	}
+	var turn command.Warlock
+	warlock := ownerOf(cs, link.Creature{CharacterID: familiar.CharacterID})
+	if warlock != nil {
+		code, err := s.gate(ctx, tx, campaignID, e, *warlock)
+		if err != nil {
+			return 0, nil, err
+		}
+		sheet, err := s.sheetOf(ctx, tx, campaignID, *warlock)
+		if err != nil {
+			return 0, nil, err
+		}
+		last, hasLast := lastAttack(sheet, *warlock)
+		turn = command.Warlock{
+			OnTurn: actsNow(e, *warlock), Able: code == rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_UNSPECIFIED,
+			PerAction: sheet.AttacksPerAction, Turn: turnOfAttacks(*warlock, sheet.AttacksReplaced), Cantrip: hasLast && last.Spell,
+		}
+	}
+	return command.Familiar(familiar.ReactionUsed, familiar.EffectNoReaction, turn), warlock, nil
 }
 
 // groupRoll is the initiative a group of creatures rolled once (RN-18): the
@@ -157,59 +217,48 @@ type groupRoll struct {
 	Bonus int32 `json:"bonus"`
 }
 
-// concentrationSpellOf is the spell a creature's source depends on for
-// concentration: Conjurar Animais, and the table spell (summonKey) that made a creature of the source "table".
-func concentrationSpellOf(source, summonKey string) string {
-	switch source {
-	case "conjure_animals":
-		return "spell:conjure-animals"
-	case summon.SourceTable:
-		return summonKey
-	}
-	return ""
-}
-
 // squareNearRings is how many squares around its owner a creature may appear.
 const squareNearRings = 4
 
 // squareNear finds the nearest free square to (col, row), within four squares,
-// where a creature appears next to its owner; false when there is none.
+// where a creature of one square appears next to its owner; false when there is none.
 func squareNear(e playdb.Encounter, all []playdb.Combatant, col, row int32) (int32, int32, bool) {
-	taken := func(c, r int32) bool {
-		return slices.ContainsFunc(all, func(o playdb.Combatant) bool {
-			return !o.Defeated && placed(o) && *o.GridCol == c && *o.GridRow == r
+	sq, ok := space.Near(grid.Square{Col: int(col), Row: int(row)}, squareNearRings, func(sq grid.Square) bool {
+		return inGrid(e, conv.Int32(sq.Col), conv.Int32(sq.Row)) && !slices.ContainsFunc(all, func(o playdb.Combatant) bool {
+			return !o.Defeated && placed(o) && spaceOf(all, o).Has(sq)
 		})
-	}
-	for ring := int32(1); ring <= squareNearRings; ring++ {
-		if c, r, ok := freeOnRing(e, col, row, ring, taken); ok {
-			return c, r, true
-		}
-	}
-	return 0, 0, false
+	})
+	return conv.Int32(sq.Col), conv.Int32(sq.Row), ok
 }
 
-// freeOnRing is the first free square, row by row, at exactly ring squares from
-// (col, row) and inside the grid.
-func freeOnRing(e playdb.Encounter, col, row, ring int32, taken func(c, r int32) bool) (int32, int32, bool) {
-	for dr := -ring; dr <= ring; dr++ {
-		for dc := -ring; dc <= ring; dc++ {
-			if max(dr, -dr, dc, -dc) != ring {
-				continue
-			}
-			if c, r := col+dc, row+dr; inGrid(e, c, r) && !taken(c, r) {
-				return c, r, true
-			}
+// appearBeside gives the row the nearest square around its owner where it has room, within four squares; it leaves the
+// row off the map when there is none.
+// The terrain is asked for by a big creature alone.
+func appearBeside(enc playdb.Encounter, all []playdb.Combatant, row *playdb.InsertCreatureCombatantParams, owner playdb.Combatant, ground func() (grid.Terrain, error)) error {
+	who := playdb.Combatant{Size: row.Size}
+	if spreadOf(all, who, true).Side == 1 {
+		if col, r, ok := squareNear(enc, all, *owner.GridCol, *owner.GridRow); ok {
+			row.GridCol, row.GridRow = &col, &r
 		}
+		return nil
 	}
-	return 0, 0, false
+	terrain, err := ground()
+	if err != nil {
+		return err
+	}
+	if sq, ok := space.Near(squareOfCombatant(owner), squareNearRings, func(sq grid.Square) bool { return roomAt(terrain, all, who, sq) }); ok {
+		row.GridCol, row.GridRow = new(conv.Int32(sq.Col)), new(conv.Int32(sq.Row))
+	}
+	return nil
 }
 
 // joinCreatures inserts the creatures as combatants of the combat c.enc, after
 // the combatants in all, and returns all with them and the ones it added. Each
 // appears next to its owner's combatant when that is on the map. The
 // creatures of a group in rolls take that group's initiative (a casting in a
-// running combat, an undo); without one a creature has none yet and its owner's
-// player rolls it (a combat in SETUP, or coming into a running fight).
+// running combat, an undo); without one a creature has none yet: its owner's
+// player rolls it (a combat in SETUP, or coming into a running fight), or it
+// takes its owner's (one the owner's bonus action commands).
 // A creature of Conjurar Animais seeds its owner's concentration when the owner has none.
 // The caller saves the order.
 func (s *Service) joinCreatures(ctx context.Context, c *combatTx, all []playdb.Combatant, creatures []link.Creature, rolls map[string]groupRoll) (_, added []playdb.Combatant, err error) {
@@ -219,6 +268,7 @@ func (s *Service) joinCreatures(ctx context.Context, c *combatTx, all []playdb.C
 		taken[e.Label] = true
 	}
 	groupBonus := map[string]int32{} // one bonus for the group: the first creature of the casting's
+	ground := sync.OnceValues(func() (grid.Terrain, error) { return s.terrainOf(ctx, c.tx, c.session.CampaignID, c.enc) })
 	for _, cr := range creatures {
 		if len(all) >= maxCombatants {
 			break // a combat holds 40: the master leaves one out by dismissing
@@ -226,8 +276,8 @@ func (s *Service) joinCreatures(ctx context.Context, c *combatTx, all []playdb.C
 		row := creatureRow(c, cr, len(all), taken, groupBonus, rolls)
 		owner := ownerOf(all, cr)
 		if owner != nil && placed(*owner) {
-			if col, r, ok := squareNear(c.enc, all, *owner.GridCol, *owner.GridRow); ok {
-				row.GridCol, row.GridRow = &col, &r
+			if err := appearBeside(c.enc, all, &row, *owner, ground); err != nil {
+				return nil, nil, err
 			}
 		}
 		inserted, err := c.q.InsertCreatureCombatant(ctx, row)
@@ -258,11 +308,12 @@ func creatureRow(c *combatTx, cr link.Creature, n int, taken map[string]bool, gr
 		Size: sizeKey(cr.Size), SpeedFlyFt: clamp32(cr.SpeedFlyFt, 0, 600), Hovers: cr.Hovers,
 		JumpLongDft: clamp32(cr.JumpLongDFt, 0, 6000), JumpHighDft: clamp32(cr.JumpHighDFt, 0, 6000),
 		SpeedSwimFt: clamp32(cr.SpeedSwimFt, 0, 600), SpeedClimbFt: clamp32(cr.SpeedClimbFt, 0, 600), SpeedBurrowFt: clamp32(cr.SpeedBurrowFt, 0, 600),
+		StaysPt: cr.Duration.StaysPt(),
 	}
 	if cr.OwnerUserID != "" {
 		row.UserID = &cr.OwnerUserID
 	}
-	if cr.Source == summon.SourceSteed {
+	if cr.Source == summoned.SourceSteed {
 		row.MountKind = mountKindControlled // the steed of Find Steed is a willing mount that obeys its rider
 	}
 	// Whoever rolls for the group, the bonus is the first creature's of the casting.
@@ -271,7 +322,10 @@ func creatureRow(c *combatTx, cr link.Creature, n int, taken map[string]bool, gr
 	} else {
 		groupBonus[cr.GroupID] = row.InitiativeBonus
 	}
-	if roll, ok := rolls[cr.GroupID]; ok {
+	if cr.ActsOnOwnerBonus { // it takes its owner's initiative (syncMounts), never a roll
+		row.ActsOnOwnerBonus = true
+		row.CommandRangeFt = new(clamp32(cr.CommandRangeFt, 0, 600))
+	} else if roll, ok := rolls[cr.GroupID]; ok {
 		row.Initiative, row.InitiativeFace, row.InitiativeBonus = new(roll.Total), new(roll.Face), roll.Bonus
 	}
 	return row
@@ -292,7 +346,7 @@ func ownerOf(all []playdb.Combatant, cr link.Creature) *playdb.Combatant {
 // seedConcentration makes the creature's owner concentrate on the spell the creature
 // depends on, when the owner has no concentration yet.
 func (s *Service) seedConcentration(ctx context.Context, c *combatTx, cr link.Creature, owner *playdb.Combatant) error {
-	spell := concentrationSpellOf(cr.Source, cr.SummonKey)
+	spell := summoned.ConcentrationSpell(cr.Source, cr.SummonKey)
 	if spell == "" || !cr.DependsOnConcentration || owner == nil || owner.ConcentrationSpell != nil {
 		return nil
 	}

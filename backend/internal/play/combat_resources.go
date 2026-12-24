@@ -14,7 +14,9 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/featureuse"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/resourcepool"
 	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -107,7 +109,7 @@ func (s *Service) flowActionOf(ctx context.Context, c *combatTx, m authz.Members
 
 // startRefusal is the refusal of an action the options show disabled, which a spent economy is not for the master.
 func startRefusal(v combatViewer, action *rulesv1.ActionOption) error {
-	if action.GetEnabled() || (v.mayGoPast() && masterMayOverride(action.GetReason().GetCode())) {
+	if action.GetEnabled() || (v.mayGoPast() && featureuse.MasterMayOverride(action.GetReason().GetCode())) {
 		return nil
 	}
 	return featureError(action.GetReason(), v.master)
@@ -231,14 +233,14 @@ func (s *Service) flowRequest(ctx context.Context, campaignID, encounterID, acto
 // attack does (RN-21): on a map both stand on a square and the distance is at most 5 ft;
 // without a map (the theatre of the mind) the master judges, and the master is held to
 // nothing.
-func touchReach(c *combatTx, v combatViewer, who, target playdb.Combatant, reachFt int32) error {
+func touchReach(c *combatTx, v combatViewer, cs []playdb.Combatant, who, target playdb.Combatant, reachFt int32) error {
 	if v.master || isTheatre(c.enc) {
 		return nil
 	}
 	if !placed(who) || !placed(target) {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the combatant and the target must be on the map")
 	}
-	if dist, _ := distanceFt(who, target); dist > reachFt {
+	if dist, _ := distanceFt(coverPool(cs, v), who, target); dist > reachFt {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH, "the target is beyond the reach",
 			func(b *playv1.EncounterBlocked) { b.MissingFt = dist - reachFt })
 	}
@@ -347,7 +349,7 @@ func (s *Service) layOnHandsAnswer(ctx context.Context, m authz.Membership, out 
 	resp := &playv1.UseLayOnHandsResponse{Encounter: out}
 	if ev.Res != nil {
 		resp.Spent, resp.NothingHappened = ev.Res.Spent, ev.Res.Nothing
-		if target, ok := findInEncounter(out, ev.Target); ok && (v.master || target.GetMine()) {
+		if target, ok := resourcepool.FindInEncounter(out, ev.Target); ok && (v.master || target.GetMine()) {
 			healed := ev.Res.Healed
 			resp.Healed = &healed
 		}
@@ -372,7 +374,7 @@ func (s *Service) layOnHandsIn(ctx context.Context, c *combatTx, call layCall, r
 	if err != nil {
 		return nil, err
 	}
-	if err := touchReach(c, f.v, f.who, target, meleeReachFt); err != nil {
+	if err := touchReach(c, f.v, f.cs, f.who, target, meleeReachFt); err != nil {
 		return nil, err
 	}
 	if call.cure == "" { // a heal: the dead regain nothing, and no point is taken
@@ -493,21 +495,11 @@ const (
 	conditionPoisoned = "condition:poisoned"
 )
 
-// findInEncounter finds a combatant in the combat as the caller sees it.
-func findInEncounter(e *playv1.Encounter, id string) (*playv1.Combatant, bool) {
-	for _, c := range e.GetCombatants() {
-		if c.GetId() == id {
-			return c, true
-		}
-	}
-	return nil, false
-}
-
 // characterOf is the character a combatant of the combat stands for, "" when the caller
 // does not see it (a player gets the character of a player's own combatants and the
 // party's).
 func characterOf(e *playv1.Encounter, combatantID string) string {
-	if c, ok := findInEncounter(e, combatantID); ok {
+	if c, ok := resourcepool.FindInEncounter(e, combatantID); ok {
 		return c.GetCharacterId()
 	}
 	return ""
@@ -743,18 +735,13 @@ func (s *Service) inspirationRefusal(c *combatTx, f *resourceFlow, target playdb
 		HasDie:  holdsDie(target, c.enc.Round),
 	}
 	if t.OnMap {
-		t.Distance = int(distanceOf(f.who, target))
+		d, _ := distanceFt(coverPool(f.cs, f.v), f.who, target)
+		t.Distance = int(d)
 	}
 	if !f.v.master && !isTheatre(c.enc) && (!placed(f.who) || !placed(target)) {
 		return "Sem posição no mapa"
 	}
 	return rules.BardicInspirationRefusal(t)
-}
-
-// distanceOf is the distance in feet between two combatants that stand on squares.
-func distanceOf(a, b playdb.Combatant) int32 {
-	d, _ := distanceFt(a, b)
-	return d
 }
 
 // takeBackResource puts back what a class resource flow did, for the master's undo
@@ -922,7 +909,7 @@ func resourceTargetsFor(terrain grid.Terrain, cs []playdb.Combatant, who playdb.
 
 // layOnHandsTargets lists who the paladin can touch: itself and what its reach holds.
 func layOnHandsTargets(terrain grid.Terrain, cs []playdb.Combatant, who playdb.Combatant, v combatViewer, theatre bool) *playv1.ResourceTargets {
-	touch := resourceList(layOnHandsAction)
+	touch := resourcepool.ResourceList(layOnHandsAction)
 	self := int32(0) // the paladin's distance to itself
 	touch.Targets = append(touch.Targets, &playv1.ResourceTarget{Target: &playv1.TargetInReach{CombatantId: who.ID, Label: who.Label, State: stateOf(who), DistanceFt: &self}})
 	for _, t := range targetsFor(terrain, cs, who, v, meleeReachFt, targetScope{theatre: theatre}) {
@@ -935,7 +922,7 @@ func layOnHandsTargets(terrain grid.Terrain, cs []playdb.Combatant, who playdb.C
 // get a die when it cannot.
 func bardicInspirationTargets(terrain grid.Terrain, cs []playdb.Combatant, who playdb.Combatant, v combatViewer, enc playdb.Encounter) *playv1.ResourceTargets {
 	theatre := isTheatre(enc)
-	voice := resourceList(bardicInspirationFt)
+	voice := resourcepool.ResourceList(bardicInspirationFt)
 	byID := map[string]playdb.Combatant{}
 	for _, c := range cs {
 		byID[c.ID] = c
@@ -961,8 +948,4 @@ func bardicTargetReason(t *playv1.TargetInReach, c playdb.Combatant, theatre boo
 		reason = "Além de 18 m"
 	}
 	return reason
-}
-
-func resourceList(action string) *playv1.ResourceTargets {
-	return &playv1.ResourceTargets{ActionKey: action}
 }

@@ -1,28 +1,28 @@
 import { Injector, computed, effect, inject, signal, untracked } from '@angular/core';
 
-import {
-  type Combatant,
-  type Encounter,
-  type GetTurnOptionsResponse,
-  MoveMode,
-} from '../../../../gen/meurpg/play/v1/combat_pb';
-import type { CombatCalls } from '../../../core/combat/combat-calls';
-import { type CombatClient } from '../../../core/combat/combat-client';
+import { type Combatant, type Encounter, MoveMode } from '../../../../gen/meurpg/play/v1/combat_pb';
+import { creatureRefusal, creatureSubject } from '../../../core/combat/commanded-words';
 import { type MoveResult } from '../../../core/combat/combat-client-types';
 import { combatErrorMessage } from '../../../core/combat/combat-errors';
 import type { Square } from '../../../core/combat/combat-grid';
 import { masterReach } from '../../../core/combat/combat-derived';
-import type { CombatState } from '../../../core/combat/combat-state';
 import { currentCombatant } from '../../../core/combat/combat-view';
-import { article } from '../../../core/combat/combat-log';
-import { acts } from '../../../core/combat/joint-turn';
+import { noDisengage } from '../../../core/combat/commanded';
 import { MoveOptionsState } from '../../../core/combat/move-options-state';
 import { ActionKey } from '../../../core/connect/idempotency';
 import { MoveSaves } from '../../../core/maps/move-saves';
 import type { Reach, TokenDrop } from '../../../shared/combat-map/combat-map';
 import type { JumpRequest } from './move-page/move-page';
+import type { MoveFlowContext } from './move-flow-context';
 import { FlowLanding } from './move-flow-landing';
-import { moveSubject, headFlyer, reachSwitchOf } from './move-flow-subject';
+import {
+  headFlyer,
+  jumpsOf,
+  leftText,
+  moverMayGo,
+  moveSubject,
+  reachSwitchOf,
+} from './move-flow-subject';
 import { FlowWays } from './move-flow-ways';
 import {
   OverAsk,
@@ -33,30 +33,10 @@ import {
   stoppedText,
   walkCall,
 } from './move-jump';
+import { MoveSpace } from './move-space';
 import { MoveReleaseFlow, RELEASE_BLOCKED_TEXT } from './move-release-flow';
 
-/** What `MoveFlow` reads from the screen it serves. */
-export interface MoveFlowContext {
-  readonly api: Pick<CombatClient, 'moves'> & Partial<Pick<CombatClient, 'attacks'>>;
-  readonly calls: Pick<CombatCalls, 'busy' | 'error' | 'refreshAfter'>;
-  readonly campaignId: () => string;
-  readonly encounter: () => Encounter | null;
-  readonly state: () => CombatState;
-  readonly own: () => Combatant | null;
-  readonly isMaster: () => boolean;
-  readonly active: () => boolean;
-  /** The combat is played without a map: moving is "Gastar movimento", a sheet that asks how far. */
-  readonly theatre: () => boolean;
-  /** The player's `GetTurnOptions` and each creature's, for the jumps a mover has. */
-  readonly options: () => GetTurnOptionsResponse | null;
-  readonly creatureOptions: () => ReadonlyMap<string, GetTurnOptionsResponse>;
-  /** Spends a standard action of a combatant of the player's (the "Mover" page's Disengage). */
-  readonly takeAction: (id: string, key: string) => Promise<boolean>;
-  /** "Gastar movimento": the sheet for the player's character (no id) or one of their creatures. */
-  readonly openSpend: (id?: string) => void;
-  /** Shows the readied window again (the player went back from the map of a release). */
-  readonly reopenWindow?: (windowId: string) => void;
-}
+export type { MoveFlowContext };
 
 /**
  * Moving on the combat screen: the player's "Mover" page (for the character or one of its creatures: the options the server
@@ -72,7 +52,7 @@ export class MoveFlow {
   readonly dropStart = signal<Square | null>(null);
   /** A refusal of the move on the "Mover" page (TOO_FAR, SQUARE_OCCUPIED). */
   readonly moveError = signal('');
-  /** "Você parou antes: algo bloqueou o caminho.": what the last move said when it stopped short. */
+  /** "Você (ou a criatura) parou antes: …": what the last move said when it stopped short. */
   readonly moveNote = signal('');
   /** The last move was a readied release that stopped before its first square: nothing was spent, and the release stays open. */
   private blocked = false;
@@ -83,6 +63,8 @@ export class MoveFlow {
   /** What the last forced drag did, for the live region; cleared by the next drag. */
   readonly forcedNote = signal('');
   private readonly over = new OverAsk();
+  /** What the master's last drag left to say of a big creature's space. */
+  readonly space = new MoveSpace();
   /** "Mover mesmo assim?", with how much is missing (the master decides: a dash, a push). */
   readonly overAsk = this.over.ask.asReadonly();
   /** The "Saltar" page's "Distância" is on: the options are the long jump's (and its warning), not the walk's. */
@@ -117,20 +99,17 @@ export class MoveFlow {
     const e = this.ctx.encounter();
     const who = this.mover();
     // A readied move is made off the turn: the page stays for the release, whatever the turn says.
-    return !!e && !!who && (acts(e, who) || this.release.current()?.reactorId === who.id);
+    return moverMayGo(this.ctx, e, who, this.release.current()?.reactorId);
   });
   /** "Desengajar" can still be taken here: the action is free and it was not (a readied move is a walk: no Disengage). */
   readonly canDisengage = computed(() => {
     const who = this.mover();
-    return !!who && !who.actionUsed && !who.disengaged && !this.release.current();
+    return !!who && !noDisengage(who) && !this.release.current();
   });
-  /** How far and how high the mover can jump: the creature's own options, or the character's. */
+  /** How far and how high the mover can jump. */
   readonly jumps = computed(() => {
-    const id = this.moverId();
-    // The master's page for the character he acts for reads the character's own options.
-    return id && id !== this.ctx.own()?.id
-      ? this.ctx.creatureOptions().get(id)?.options?.jumps
-      : this.ctx.options()?.options?.jumps;
+    const { own, options, creatureOptions } = this.ctx;
+    return jumpsOf(this.moverId(), own()?.id, options(), creatureOptions());
   });
   /** The reach the master's map draws, as the server said it. */
   readonly masterReach = computed<Reach | null>(() => {
@@ -202,9 +181,7 @@ export class MoveFlow {
   /** The page closes with the turn; a creature that left the combat is told. */
   private closeWithTurn(): void {
     if (this.moverId() && this.ctx.active() && !this.mover() && this.moverName) {
-      this.moveNote.set(
-        `${article(this.moverName) === 'a' ? 'A' : 'O'} ${this.moverName} saiu do combate.`,
-      );
+      this.moveNote.set(leftText(this.moverName));
     }
     this.release.end();
     this.ctx.state().moving.set(false);
@@ -258,9 +235,10 @@ export class MoveFlow {
       this.forcedMove.set(false);
     }
     this.forcedNote.set('');
-    this.ctx
-      .state()
-      .applyMove({ encounterId: e.id, combatantId: c.id, col: drop.col, row: drop.row });
+    this.space.clear();
+    const put = ({ col, row }: Square) =>
+      this.ctx.state().applyMove({ encounterId: e.id, combatantId: c.id, col, row });
+    put(drop);
     // The drag of a creature the head has a choice for goes in the way chosen; a forced move and any other token are as before.
     const way =
       !forced && !legendary && headFlyer(e, c) ? this.ways.sent(c.id) : MoveMode.UNSPECIFIED;
@@ -282,7 +260,9 @@ export class MoveFlow {
             { forced, legendary, way },
           );
           this.ctx.state().apply(res.encounter);
-          if (forced) {
+          this.space.landed(res.encounter, c.id);
+          // "Espremido" is said first and alone: the forced note is not kept for later.
+          if (forced && !this.space.squeezed()) {
             this.forcedNote.set(forcedText(c.label));
           }
           const said = stoppedText(res);
@@ -297,16 +277,13 @@ export class MoveFlow {
           if (forced && !forceNow) {
             this.forcedMove.set(true);
           }
-          this.ctx.state().applyMove({
-            encounterId: e.id,
-            combatantId: c.id,
-            col: saved.xBp,
-            row: saved.yBp,
-          });
+          put({ col: saved.xBp, row: saved.yBp });
           if (!forced && !legendary && this.over.offer(c, drop, err)) {
             return;
           }
-          calls.error.set(combatErrorMessage(err, 'mover o token'));
+          if (!this.space.refuse(e, c, drop, err)) {
+            calls.error.set(creatureRefusal(err, c) || combatErrorMessage(err, 'mover o token'));
+          }
           void calls.refreshAfter(err);
         },
       },
@@ -382,7 +359,7 @@ export class MoveFlow {
     // A jump that stopped short already said so (runMove's note): that is not "saltou".
     if (ok && !this.moveNote()) {
       const spent = (this.mover()?.movementUsedDft ?? before) - before;
-      this.moveNote.set(jumpedText(req.kind, spent));
+      this.moveNote.set(jumpedText(req.kind, spent, creatureSubject(own)));
     }
     this.afterMove(ok);
   }
@@ -429,11 +406,13 @@ export class MoveFlow {
         this.lockedDoor.set(true);
       } else if (res.stoppedEarly && !this.blocked) {
         // Never what stopped it: the player did not see it.
-        this.moveNote.set('Você parou antes: algo bloqueou o caminho.');
+        this.moveNote.set(
+          `${creatureSubject(from) || 'Você'} parou antes: algo bloqueou o caminho.`,
+        );
       }
       return true;
     } catch (err) {
-      calls.error.set(this.release.refusedAsClosed(err) ? '' : this.release.refusal(err));
+      calls.error.set(this.release.refusedAsClosed(err) ? '' : this.release.refusal(err, from));
       await calls.refreshAfter(err);
       return false;
     } finally {

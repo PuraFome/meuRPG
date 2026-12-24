@@ -34,6 +34,8 @@ export interface OutsideCastRequest {
   /** The slot; `null` for a cantrip and a ritual. */
   readonly slot: { readonly level: number; readonly pact: boolean } | null;
   readonly targetIds: readonly string[];
+  /** Mending only: the creature of the caster's it mends. */
+  readonly creatureIds?: readonly string[];
   /** The targets the player marks as beyond the spell's reach, where no map says how far they are (#1475). */
   readonly beyondIds?: readonly string[];
   /** The rules the master confirmed after a warning. */
@@ -42,6 +44,8 @@ export interface OutsideCastRequest {
   readonly summon?: CastSummon;
   /** Aprimorar Habilidade only: the ability it is cast for ("str" to "cha"). */
   readonly abilityKey?: string;
+  /** The weapon of the target a spell cast on a weapon (Magic Weapon) takes. */
+  readonly weaponKey?: string;
   /** Cegueira/Surdez only: `condition:blinded` or `condition:deafened`. */
   readonly conditionKey?: string;
   /** The trait, feat or feature whose granted spell effect casts the spell; empty for a spell of the classes. */
@@ -77,6 +81,7 @@ export class CastingClient {
       asRitual: req.asRitual,
       ...(req.slot ? { slot: { level: req.slot.level, pact: req.slot.pact } } : {}),
       targetIds: [...req.targetIds],
+      ...(req.creatureIds?.length ? { targetCreatureIds: [...req.creatureIds] } : {}),
       ...(req.beyondIds?.length ? { beyondReachIds: [...req.beyondIds] } : {}),
       idempotencyKey,
       ...confirmedBody(req.confirmedRules),
@@ -84,6 +89,7 @@ export class CastingClient {
       ...(req.abilityKey ? { abilityKey: req.abilityKey } : {}),
       ...(req.conditionKey ? { conditionKey: req.conditionKey } : {}),
       ...(req.grantedBy ? { grantedBy: req.grantedBy } : {}),
+      ...(req.weaponKey ? { weaponKey: req.weaponKey } : {}),
       ...(req.summon
         ? {
             summon: {

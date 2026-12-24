@@ -598,7 +598,7 @@ describe('the log of spells, reactions, the fallen and conditions', () => {
           spell: {
             slot: { level: 1, pact: false },
             concentrating: false,
-            concentrationEndedKey: '',
+            concentrationEnded: false,
             targets: [
               {
                 targetId: 'g',
@@ -635,7 +635,7 @@ describe('the log of spells, reactions, the fallen and conditions', () => {
       spell: {
         slot: { level: 1, pact: false },
         concentrating: false,
-        concentrationEndedKey: '',
+        concentrationEnded: false,
         targets: [
           {
             targetId: 'c',
@@ -664,7 +664,7 @@ describe('the log of spells, reactions, the fallen and conditions', () => {
       keyNamePt: 'Mãos Flamejantes',
       spell: {
         slot: { level: 1, pact: false },
-        concentrationEndedKey: 'spell:web',
+        concentrationEnded: true,
         targets: [
           {
             targetId: 'g',
@@ -832,6 +832,21 @@ describe('the log of spells, reactions, the fallen and conditions', () => {
         }),
       )?.text,
     ).toBe(' ataca o Goblin 1 com a Adaga (ataque de oportunidade): acertou, 4 de dano');
+  });
+
+  it('names the warlock who gave up the attack to the familiar, and says nothing without one', () => {
+    const sting = {
+      actorLabel: 'Diabrete',
+      targetLabel: 'Goblin',
+      key: 'monster:imp#sting',
+      keyNamePt: 'Ferrão',
+    };
+    expect(logLine(attack({ ...sting, attackGivenUpBy: 'Iara' }))?.text).toBe(
+      ' ataca o Goblin com o Ferrão (Iara cedeu um ataque): acertou',
+    );
+    expect(logLine(attack({ ...sting, attackGivenUpBy: '' }))?.text).toBe(
+      ' ataca o Goblin com o Ferrão: acertou',
+    );
   });
 
   it('says that an opportunity attack sent the mover back to the reach, or could not', () => {
@@ -1057,7 +1072,7 @@ describe('the log of spells, reactions, the fallen and conditions', () => {
     const ended = entry({
       kind: CombatLogKind.CONDITIONS_CHANGED,
       targetLabel: 'Toren',
-      concentrationEndedKey: 'spell:bless',
+      concentrationEnded: true,
     } as never);
     expect(logLine(ended)?.text).toBe(' deixou de se concentrar');
     const cleared = entry({

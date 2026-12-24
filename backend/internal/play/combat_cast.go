@@ -19,10 +19,12 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/landing"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rollbonus"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
+	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/play/spelloptions"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
@@ -149,20 +151,11 @@ func readCastRoll(req *playv1.CastSpellRequest) (in rollInput, rolled bool, err 
 	return in, rolled, nil
 }
 
-// rayRollsAlone refuses ray_rolls beside another way of rolling (others says one is set); names are the fields the
-// caller's request calls them.
-func rayRollsAlone(others bool, names string) error {
-	if others {
-		return connect.NewError(connect.CodeInvalidArgument, errors.New("ray_rolls take the place of "+names))
-	}
-	return nil
-}
-
 // readRayRolls reads the physical d20s of each attack roll (ray) of a spell with several (ray_rolls): they take the place of
 // every other way of rolling, and each entry holds one face or the pair of a mode with two dice, 1 to 20 each. Whether the
 // spell has that many attack rolls is checked with the spell (checkSpellAttack).
 func readRayRolls(req *playv1.CastSpellRequest) (in rollInput, rolled bool, err error) {
-	if refused := rayRollsAlone(req.GetRoll() != nil || len(req.GetD20Faces()) > 0, "roll_in_app, d20_face, pool_sum and d20_faces"); refused != nil {
+	if refused := shaping.RayRollsAlone(req.GetRoll() != nil || len(req.GetD20Faces()) > 0, "roll_in_app, d20_face, pool_sum and d20_faces"); refused != nil {
 		return in, false, refused
 	}
 	for i, r := range req.GetRayRolls() {
@@ -206,7 +199,7 @@ func (s *Service) castSpell(ctx context.Context, m authz.Membership, req *connec
 		return nil, err
 	}
 	out := &castOut{v: viewerOf(heldViewer(ctx, m))}
-	res, err := s.write(ctx, combatWrite{m: m, key: call.key, hash: idem.Hash(req.Msg), kind: eventSpellCast, altKind: eventTrapTriggered, encounterID: call.encounterID, sameHeld: retryOfHeld(req.Msg)}, func(c *combatTx) (any, error) {
+	res, err := s.write(ctx, combatWrite{m: m, key: call.key, hash: idem.Hash(shaping.WithoutDuplicatePin(req.Msg)), kind: eventSpellCast, altKind: eventTrapTriggered, encounterID: call.encounterID, sameHeld: retryOfHeld(req.Msg)}, func(c *combatTx) (any, error) {
 		return newCastFlow(s, c, m, req.Msg, call, out).run(ctx)
 	})
 	if err != nil {
@@ -228,6 +221,8 @@ type castFlow struct {
 	sees   combatViewer // who picks the targets: the caster's player when the master acts for it
 	cs     []playdb.Combatant
 	caster playdb.Combatant
+	// stood is where a kept save's caster stood at the cast, which its push goes away from; nil for a cast made now.
+	stood *playdb.Combatant
 	// targets and targs are who the cast touches: an area replaces the list, and a retry starts from the
 	// request's.
 	targets []castAim
@@ -322,7 +317,7 @@ func (f *castFlow) resolve(ctx context.Context) (any, error) {
 func (f *castFlow) prepare(ctx context.Context) error {
 	for _, phase := range []func(context.Context) error{
 		f.findCaster, f.findTargets, f.pickSpell, f.checkEnabled, f.pickSlot, f.checkSilence, f.applyTableOptions, f.checkTargetsAlive,
-		f.applyMetamagic, f.readMap, f.checkTeleport, f.placeArea, f.checkMembers, f.checkTargetList, f.planSummon, f.checkAlsoSteed,
+		f.applyMetamagic, f.readMap, f.checkTeleport, f.placeArea, f.checkMembers, f.checkTargetList, f.checkWeapon, f.planSummon, f.checkAlsoSteed,
 	} {
 		if err := phase(ctx); err != nil {
 			return err
@@ -330,7 +325,7 @@ func (f *castFlow) prepare(ctx context.Context) error {
 	}
 	f.aimAtCaster()
 	f.aimAtSteed()
-	for _, phase := range []func(context.Context) error{f.checkHitTargets, f.checkReleaseDice, f.checkPool, f.readModes, f.checkSpellAttack, f.checkFavor, f.heldBlocked, f.checkFavorHeld} {
+	for _, phase := range []func(context.Context) error{f.checkHitTargets, f.checkReleaseDice, f.checkPool, f.readModes, f.checkSpellAttack, f.checkDuplicates, f.checkFavor, f.heldBlocked, f.checkFavorHeld} {
 		if err := phase(ctx); err != nil {
 			return err
 		}
@@ -395,11 +390,11 @@ func (f *castFlow) findTargets(context.Context) error {
 	return nil
 }
 
-// pickSpell finds the spell among the ones the caster may cast now, as its turn options list them. Quickened
-// Spell makes the casting a bonus action: the action being spent does not stop it (the Metamagic checks the
-// bonus action).
+// pickSpell finds the spell among the ones the caster may cast now, as its turn options list them (a declared cast's is
+// listed even when since unprepared). Quickened Spell makes it a bonus action: a spent action does not stop it.
 func (f *castFlow) pickSpell(ctx context.Context) error {
-	opts, err := f.s.optionsOf(ctx, f.c.tx, f.m.CampaignID, f.caster)
+	_, answering := heldReplyOf(ctx) // readied, held for a reaction or for a die: declared already
+	opts, err := f.s.optionsOf(link.Declaring(ctx, f.call.spellKey, answering || f.readied != nil || f.c.replay != nil), f.c.tx, f.m.CampaignID, f.caster)
 	if err != nil {
 		return err
 	}
@@ -410,7 +405,7 @@ func (f *castFlow) pickSpell(ctx context.Context) error {
 	if quick && !f.cast.enabled && f.cast.reason.GetCode() == rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_ACTION_USED {
 		f.cast.enabled = true
 	}
-	return nil
+	return f.s.featureSlot(ctx, f.c.tx, f.m.CampaignID, f.caster.CharacterID, f.call.spellKey, f.call.grantedBy, &f.cast, f.req.GetSlot())
 }
 
 // checkEnabled refuses a spell the caster may not cast now. A spent economy warns the master (#1260).
@@ -431,7 +426,7 @@ func (f *castFlow) checkEnabled(ctx context.Context) error {
 
 // behindEconomy is what the options' one reason hides: the bonus action spell limit (warned too) and a spent grant.
 func (f *castFlow) behindEconomy(ctx context.Context) error {
-	if combat.SpellLimited(combat.TurnState{SpellCast: f.caster.SpellCast, BonusSpellCast: f.caster.BonusSpellCast}, economyWordOf(f.cast.economy), int(f.cast.level)) {
+	if f.cast.paid == nil && combat.SpellLimited(combat.TurnState{SpellCast: f.caster.SpellCast, BonusSpellCast: f.caster.BonusSpellCast}, economyWordOf(f.cast.economy), int(f.cast.level)) {
 		f.c.warn.Note(rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_BONUS_ACTION_SPELL_LIMIT, Breaker: f.caster.ID})
 	}
 	if g := f.cast.grant; f.req.GetSlot() == nil {
@@ -659,7 +654,7 @@ func (f *castFlow) planSummon(ctx context.Context) error {
 		return nil
 	}
 	var err error
-	f.summon, err = f.s.prepareSummon(ctx, f.c, f.m, f.v, f.caster, f.call.spellKey, f.slotLevel, f.req.GetSummon(), f.call.in, f.call.rolled, f.sp.Concentration, f.call.grantedBy != "" && f.slot == nil)
+	f.summon, err = f.s.prepareSummon(ctx, f.c, f.m, f.v, f.caster, f.call.spellKey, f.slotLevel, f.req.GetSummon(), f.call.in, f.call.rolled, f.sp.Concentration, f.call.grantedBy != "" && (f.slot == nil || f.cast.paid != nil))
 	return err
 }
 
@@ -701,7 +696,7 @@ func (f *castFlow) checkPool(ctx context.Context) error {
 	}
 	// The sum is checked against the dice the spell rolls at this slot before any window can hold the cast: a replay
 	// would meet it only after the windows were answered.
-	_, err := physicalPool(hp.Pool, f.call.in.typed)
+	_, err := shaping.PhysicalPool(hp.Pool, f.call.in.typed)
 	return err
 }
 
@@ -815,7 +810,7 @@ func (f *castFlow) holdForDie(ctx context.Context) error {
 		return nil // a countered cast rolls nothing: it is written as countered (settleSpent), and an answer would cast it again
 	}
 	var err error
-	f.out.asked, err = f.s.holdSpellAttack(ctx, f.c, f.m, f.req, f.call.key, f.caster, rayCombatants(f.sp, f.targets, f.targs), f.sp, f.call.in, f.out.modes, f.strokeArmor(ctx))
+	f.out.asked, err = f.s.holdSpellAttack(ctx, f.c, f.m, f.req, f.call.key, f.caster, rayCombatants(f.sp, f.targets, f.targs), f.sp, f.rayInput(0), f.out.modes, f.strokeArmor(ctx))
 	return err
 }
 
@@ -826,14 +821,14 @@ func (f *castFlow) spend(ctx context.Context) error {
 		return err
 	}
 	f.out.made = actionEvent{
-		RunBefore: run, Round: f.c.enc.Round, Actor: f.caster.ID, Key: f.call.spellKey, CastID: f.castID(), Slot: f.slot, CastLevel: clamp32(link.GrantCastLevel(f.slot == nil, f.slotLevel, int(f.cast.level)), 0, 9),
+		RunBefore: run, Round: f.c.enc.Round, Actor: f.caster.ID, Key: f.call.spellKey, CastID: f.castID(), Slot: f.slot, Weapon: f.sp.WeaponName, CastLevel: clamp32(link.GrantCastLevel(f.slot == nil, f.slotLevel, int(f.cast.level)), 0, 9),
 		ActionBefore: f.caster.ActionUsed, BonusBefore: f.caster.BonusActionUsed, ReactionBefore: f.caster.ReactionUsed, DashedBefore: f.caster.Dashed,
 		SpellCastBefore: f.caster.SpellCast, BonusSpellBefore: f.caster.BonusSpellCast,
 	}
 	if f.out.made.CutGroup, err = f.s.cutGroupOfAnswer(ctx, f.c); err != nil {
 		return err
 	}
-	for _, phase := range []func(context.Context) error{f.spendCastSlot, f.spendGrantUse, f.spendPoints, f.spendTableOptions, f.spendEconomy, f.noteSpellCast} {
+	for _, phase := range []func(context.Context) error{f.spendCastSlot, f.spendGrantUse, f.spendPoints, f.spendTableOptions, f.spendEconomy, f.noteSpellCast, f.endOnCast} {
 		if err := phase(ctx); err != nil {
 			return err
 		}
@@ -1023,7 +1018,10 @@ func (f *castFlow) affect(ctx context.Context) error {
 	f.c.hits.terms = hitTerms{SlotAbove: clamp32(f.slotLevel-f.sp.Level, 0, 9), CasterDC: clamp32(f.sp.CasterDC, 0, 40)}
 	defer func() { f.c.hits.terms = hitTerms{} }()
 	f.hidden = f.caster.Hidden
-	f.out.made.revealChoice = f.req.RevealHidden // an area's catch reads it (zones_save.go)
+	f.out.made.revealChoice = f.req.RevealHidden                // an area's catch reads it (zones_save.go)
+	if err := f.refreshedConditions(ctx, f.targs); err != nil { // the caster's own copy stays as read: its attack rolls with it
+		return err
+	}
 	if f.sp.HP != nil {
 		return f.affectHitPoints(ctx)
 	}
@@ -1070,10 +1068,33 @@ func (f *castFlow) affectHitPoints(ctx context.Context) error {
 // rayInput is how the d20 of the k-th ray comes: the cast's own, or, with ray_rolls, the physical d20s typed for that ray.
 func (f *castFlow) rayInput(k int) rollInput {
 	in := f.call.in
+	in.dup, in.dupPin = int(f.req.GetDuplicateD20Face()), mirror.Pinned(f.req.GetDuplicatePin(), k)
+	in.dupPinReaders = mirror.PinnedReaders(f.req.GetDuplicatePin(), k)
 	if k < len(in.rays) {
 		in.typed, in.typedFaces, in.ray = 0, in.rays[k], k+1
+		in.dup = int(f.req.GetRayRolls()[k].GetDuplicateD20Face())
 	}
 	return in
+}
+
+// checkDuplicates refuses a bad duplicates' d20, and a typed spell attack that brings none for a ray that would meet them.
+func (f *castFlow) checkDuplicates(ctx context.Context) error {
+	faces := []int32{f.req.GetDuplicateD20Face()}
+	for _, r := range f.req.GetRayRolls() {
+		faces = append(faces, r.GetDuplicateD20Face())
+	}
+	if err := mirror.CheckTyped(f.call.in.inApp, faces...); err != nil {
+		return connect.NewError(connect.CodeInvalidArgument, err)
+	}
+	if f.sp.AttackType == "" {
+		return nil
+	}
+	for k, i := range raysAt(f.sp, f.targets) {
+		if err := f.s.needDuplicatesFace(ctx, f.c, f.v, f.caster, f.targs[i], f.out.modes.senses, f.rayInput(k)); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // hitTarget is the spell on one target: its cover, and the attack or the save it asks. in is how its d20 comes.

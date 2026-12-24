@@ -1,5 +1,6 @@
 import { EncounterMode } from '../../../gen/meurpg/play/v1/combat_pb';
 import { ownHitOf } from '../../core/combat/own-hit';
+import { moveNeedsRead } from '../../core/combat/space';
 import { LiveStream, type LiveStreamHandlers } from '../../core/play/live-stream';
 import type { ShownImageVm } from '../../core/play/live-session.types';
 import { applyVitals } from '../../core/play/vitals';
@@ -8,6 +9,9 @@ import type { LiveSessionParts, LiveSessionServices } from './live-session-deps'
 import type { LiveSessionState } from './live-session-state';
 import type { LiveSessionView } from './live-session-view';
 import { changeVitals, readSavesAgain } from './zero-hit-points';
+
+const isOwn = (state: LiveSessionState, characterId: string) =>
+  state.ownVitals()?.characterId === characterId;
 
 /** How long "O mestre está chamando você." stays on the page if the player does not dismiss it, in ms. */
 export const CALLING_NOTICE_MS = 10_000;
@@ -82,7 +86,16 @@ export class LiveSessionEvents {
         const before =
           state.vitals().find((x) => x.characterId === v.characterId)?.familiarSight?.creatureId ??
           '';
+        const seen = state.vitals().find((x) => x.characterId === v.characterId);
         changeVitals(state, parts, (list) => applyVitals(list, v));
+        // The window to prepare spells closed, or the hint moves nothing on their own vitals (the master saved their list):
+        // what the sheet says of the prepared spells (Revivificar) is read again.
+        if (
+          (seen?.prepareOpen && !v.prepareOpen) ||
+          (seen && JSON.stringify(seen) === JSON.stringify(v) && isOwn(state, v.characterId))
+        ) {
+          loader.loadPlayerSheet(campaignId, generation);
+        }
         // A grant tells nothing but this hint (the vitals carry nothing of it): read who has it again.
         void services.favor.refresh();
         if ((v.familiarSight?.creatureId ?? '') !== before) {
@@ -165,7 +178,7 @@ export class LiveSessionEvents {
 
   /** The combat on screen: the news is applied in place, or the combat is read again. */
   private combatHandlers(generation: number) {
-    const { parts, loader, view } = this;
+    const { state, parts, loader, view } = this;
     return {
       onEncounterChanged: (change) => {
         // A combat without a map has no fog and no traps (RN-25): the hint says the mode, and nothing of the map is read for it.
@@ -219,7 +232,12 @@ export class LiveSessionEvents {
           this.loader.scheduleVision();
           void parts.trapBoard.tokensMoved();
         }
-        if (!parts.combat.applyMove(move)) {
+        // A move says only the square: what a big creature squeezes at its new place comes with the combat.
+        const shown = parts.combat.encounter()?.combatants ?? [];
+        if (
+          moveNeedsRead(shown, move.combatantId) ||
+          !parts.combat.applyMove(move, state.isMaster())
+        ) {
           void loader.loadCombat(generation);
         }
       },

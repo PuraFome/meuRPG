@@ -29,7 +29,9 @@ export function toVitalsVm(v: CharacterVitals): VitalsVm {
     hitPointsMaxBonus: v.hitPointsMaxBonus,
     exhaustionLevel: v.exhaustionLevel,
     attunementOpen: v.attunementOpen,
+    prepareOpen: v.prepareOpen,
     armorClassBase: v.armorClassBase,
+    armorClassMin: v.armorClassMin,
     arcaneRecoveryAllowance: v.arcaneRecoveryAllowance,
     naturalRecoveryAllowance: v.naturalRecoveryAllowance,
     spellSlots: v.spellSlots.map((s) => ({

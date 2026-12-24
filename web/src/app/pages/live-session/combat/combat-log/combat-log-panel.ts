@@ -125,6 +125,11 @@ export class CombatLogPanel {
       players: this.players(),
       theatre: isTheatre(this.encounter()),
       legendaryNames: this.legendaryNames(),
+      commanded: new Set(
+        this.encounter()
+          .combatants.filter((c) => c.actsOnOwnerBonus)
+          .map((c) => c.id),
+      ),
       owners: ruleOwners(this.encounter().combatants),
     }),
   );

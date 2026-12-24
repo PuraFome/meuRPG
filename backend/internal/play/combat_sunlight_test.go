@@ -9,6 +9,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/rollnote"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -163,7 +164,7 @@ func TestSunlight_DarknessBeatsTheSun(t *testing.T) {
 	e := c.start(t, plan{
 		npcs: []*playv1.Participant{{CharacterId: c.ogre.GetId()}}, npcRolls: []int{2},
 		players: map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 5}, reveal: []string{"Ogro"},
-		at:    map[string][2]int32{"Toren": {8, 7}, "Pensantus": {12, 7}, "Brisa": {3, 7}, "Ogro": {20, 9}},
+		at:    map[string][2]int32{"Toren": {8, 7}, "Pensantus": {12, 7}, "Brisa": {3, 7}, "Ogro": {20, 8}},
 		setup: true,
 	})
 	c.h.roller.queue(1)
@@ -363,7 +364,7 @@ func TestSunlight_AChecksNoteNamesNoSun(t *testing.T) {
 	t.Parallel()
 	a, e := drowFight(t)
 	ctx := t.Context()
-	notes := func(skill string) []contestrule.Note {
+	notes := func(skill string) []rollnote.Note {
 		t.Helper()
 		enc, err := a.h.svc.queries.GetEncounterByID(ctx, e.GetId())
 		if err != nil {

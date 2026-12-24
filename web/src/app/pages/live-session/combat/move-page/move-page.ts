@@ -64,14 +64,17 @@ import {
   goIconOf,
   type JumpRequest,
   jumpRequestOf,
+  provokesOnJump,
   trapNameOf,
   reachOf,
   walkSummary,
 } from './move-page-view';
+import { creatureJump, creatureSubject } from '../../../../core/combat/commanded-words';
 import { MoveChoices } from './move-choices';
 import { MoveDrag } from './move-drag';
 import { MapScroll } from './move-page-scroll';
 import { PageWays } from './move-page-ways';
+import { onMap, sideOf, spaceFrame } from './mover-space';
 import { MoveStatus, type MoveSummary } from './move-status';
 
 /** Sides of a square on this page, in pixels: the map is zoomed in so a thumb hits one (E9-05: 30 px). */
@@ -182,7 +185,12 @@ export class MovePage {
   /** From 1024px the map fits the left column and the controls sit beside it. */
   protected readonly wide = mediaQuery('(min-width: 1024px)');
   protected readonly cell = computed(() => ZOOMS[this.zoom()]);
-  private readonly scroll = new MapScroll(this.scroller, this.cell, this.wide);
+  private readonly scroll = new MapScroll(
+    this.scroller,
+    this.cell,
+    this.wide,
+    computed(() => sideOf(this.own())),
+  );
   protected readonly round = computed(() => tieNumbers(roundLabel(this.encounter().round)));
   protected readonly sessionLabel = computed(() => tieNumbers(`Sessão ${this.sessionNumber()}`));
   /** The height of a high jump has no map: the page is one column, with the content where the eye starts. */
@@ -192,6 +200,8 @@ export class MovePage {
     const id = this.moverId();
     return (id ? e.combatants.find((c) => c.id === id) : null) ?? ownCombatant(e);
   });
+  /** The commanded creature the page's sentences are about; empty when they say "você". */
+  protected readonly who = computed(() => creatureSubject(this.own()));
   protected readonly origin = computed<Square>(() => {
     const own = this.own();
     return own ? { col: own.col, row: own.row } : { col: 0, row: 0 };
@@ -273,6 +283,7 @@ export class MovePage {
           this.leftDft(),
           this.encounter().combatants,
           this.ways_.word(),
+          this.who(),
         ),
   );
   private readonly jumpScene = computed<JumpScene>(() => ({
@@ -288,26 +299,20 @@ export class MovePage {
     cost: this.jumpCost(),
     combatants: this.encounter().combatants,
     trapName: this.trapName(),
+    who: this.who(),
+    jumpOf: creatureJump(this.own()),
   }));
   /** The frame on the chosen square: the cost beside it when the move can be made, the
    * refusal's title ("Sem caminho") when it cannot. */
-  protected readonly frame = computed(() =>
-    frameOf(
-      this.chosen(),
-      this.summary(),
-      this.jumping(),
-      this.kind(),
-      this.verdict(),
-      this.jumpCost(),
-    ),
-  );
+  protected readonly frame = computed(() => {
+    const [at, kind, verdict] = [this.chosen(), this.kind(), this.verdict()];
+    const frame = frameOf(at, this.summary(), this.jumping(), kind, verdict, this.jumpCost());
+    const dragged = this.options()?.draggingCombatantId;
+    return spaceFrame(frame, this.own(), this.encounter(), this.layers(), verdict, dragged);
+  });
   /** A long jump that leaves an enemy's reach: Desengajar can be chosen and spent with it. */
-  protected readonly jumpProvokes = computed(
-    () =>
-      this.jumping() &&
-      this.kind() === 'long' &&
-      this.summary().kind === 'ok' &&
-      !!this.summary().warning,
+  protected readonly jumpProvokes = computed(() =>
+    provokesOnJump(this.jumping(), this.kind(), this.summary()),
   );
   protected readonly disengaging = computed(
     () => this.disengageChoice() && this.jumpProvokes() && this.canDisengage(),
@@ -355,7 +360,7 @@ export class MovePage {
     effect(() => {
       const start = this.start();
       if (start) {
-        untracked(() => this.chosen.set(start));
+        untracked(() => this.choose(start));
       }
     });
     // A refusal belongs to the square it came for.
@@ -401,12 +406,12 @@ export class MovePage {
     if (this.jumping() && this.kind() === 'high') {
       return;
     }
-    this.chosen.set(square);
+    this.chosen.set(onMap(this.own(), square, this.encounter()));
   }
 
   protected nudge(key: string): void {
-    const e = this.encounter();
-    this.choose(stepSquare(this.chosen() ?? this.origin(), key, e.gridColumns, e.gridRows));
+    const { gridColumns, gridRows } = this.encounter();
+    this.choose(stepSquare(this.chosen() ?? this.origin(), key, gridColumns, gridRows));
   }
 
   protected setMode(mode: 'walk' | 'jump'): void {

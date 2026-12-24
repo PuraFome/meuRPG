@@ -3,8 +3,11 @@ import {
   CombatantKind,
   type Encounter,
   EncounterStatus,
+  type GetTurnOptionsResponse,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
+import { article } from '../../../core/combat/combat-log';
 import { currentCombatant } from '../../../core/combat/combat-view';
+import { mayMove } from '../../../core/combat/commanded';
 import { acts } from '../../../core/combat/joint-turn';
 import { ofThe } from '../../../core/combat/move-plan';
 
@@ -55,4 +58,33 @@ export function moveSubject(i: MoveSubjectInputs): string | null {
 export function reachSwitchOf(e: Encounter | null, isMaster: boolean, on: boolean) {
   const who = e ? currentCombatant(e) : null;
   return isMaster && who?.placed ? { name: ofThe([who.label]), on } : null;
+}
+
+/** The character the master moves and orders for, by its combatant id; empty for a player and while he acts for nobody. */
+export const actingIdOf = (ctx: {
+  readonly isMaster: () => boolean;
+  readonly own: () => Combatant | null;
+}): string => (ctx.isMaster() ? (ctx.own()?.id ?? '') : '');
+
+/** The mover's page stays: it may walk now, or a readied move of its own is being released. */
+export const moverMayGo = (
+  ctx: Parameters<typeof actingIdOf>[0],
+  e: Encounter | null,
+  who: Combatant | null,
+  releasedBy: string | undefined,
+): boolean => !!e && !!who && (mayMove(e, who, actingIdOf(ctx)) || releasedBy === who.id);
+
+/** "O Canhão saiu do combate." */
+export const leftText = (name: string): string =>
+  `${article(name) === 'a' ? 'A' : 'O'} ${name} saiu do combate.`;
+
+/** How far and how high the mover can jump: the creature's own options, or the character's (which the master's page for the
+ * character he acts for reads too). */
+export function jumpsOf(
+  id: string,
+  ownId: string | undefined,
+  options: GetTurnOptionsResponse | null,
+  creatures: ReadonlyMap<string, GetTurnOptionsResponse>,
+) {
+  return id && id !== ownId ? creatures.get(id)?.options?.jumps : options?.options?.jumps;
 }

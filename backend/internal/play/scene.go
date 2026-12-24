@@ -27,6 +27,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -954,7 +955,6 @@ func (s *Service) newSceneRollCall(m authz.Membership, req *playv1.RollSceneChec
 	if err != nil {
 		return nil, err
 	}
-	hash := idem.Hash(req)
 	actionID, err := uuid.Parse(req.GetActionId())
 	if err != nil {
 		return nil, errSceneActionNotFound()
@@ -963,7 +963,7 @@ func (s *Service) newSceneRollCall(m authz.Membership, req *playv1.RollSceneChec
 	if err != nil {
 		return nil, err
 	}
-	return &sceneRollCall{s: s, m: m, req: req, key: key, hash: hash, actionID: actionID.String(), in: in}, nil
+	return &sceneRollCall{s: s, m: m, req: req, key: key, hash: idem.Hash(req), actionID: actionID.String(), in: in}, nil
 }
 
 // RollSceneCheck implements playv1connect.PlayServiceHandler.
@@ -1062,7 +1062,7 @@ func (c *sceneRollCall) settle(ctx context.Context, session playdb.GameSession, 
 		return err
 	}
 	step, err := c.s.heldGate(ctx, c.s.outsideGate(c.tx, c.q, c.h), rollSpec{
-		Kind: heldSceneCheck, Key: c.key, Request: c.req, Roller: heldRoller{CampaignID: c.m.CampaignID, CharacterID: c.out.who.ID, UserID: c.m.UserID},
+		Kind: heldSceneCheck, Key: c.key, Request: c.req, Dice: cm.kept, Roller: heldRoller{CampaignID: c.m.CampaignID, CharacterID: c.out.who.ID, UserID: c.m.UserID},
 		In: c.in, Modifier: bonus, Mode: cm.Mode, Floor: floor, Lucky: opt.Lucky, MayAsk: true, NoDie: cm.Fail.Failed(),
 		Stroke: checkStrokeRule(action.DC, !scene.ShowDC), FavorSpent: c.out.favor.Used, FavorPrompt: c.out.favor.Prompt,
 	})
@@ -1086,7 +1086,7 @@ func (c *sceneRollCall) settle(ctx context.Context, session playdb.GameSession, 
 // floorOf is the floor of the action's d20: the table's minimum of a check or of a saving throw, and Reliable Talent on a check.
 func (c *sceneRollCall) floorOf(ctx context.Context, action link.SceneAction, opt link.SceneOption) (rollFloor, error) {
 	kind := rules.RollAppliesSave
-	if _, isCheck := checkKey(action.Key); isCheck {
+	if _, isCheck := shaping.CheckKey(action.Key); isCheck {
 		kind = rules.RollAppliesCheck
 	}
 	return c.s.floorOfCharacter(ctx, c.tx, c.m.CampaignID, c.out.who.ID, kind, opt.ReliableTalent)
@@ -1174,7 +1174,7 @@ func (c *sceneRollCall) checkAttempts(ctx context.Context, sessionID string, act
 // checks, a rage advantage on Strength. Bênção and Perdição add their die to a saving
 // throw (SRD 5.1).
 func (c *sceneRollCall) modeAndBonus(ctx context.Context, sessionID string, action link.SceneAction, bonus int) (checkMode, int, error) {
-	ability, isCheck := checkKey(action.Key)
+	ability, isCheck := shaping.CheckKey(action.Key)
 	cm, err := c.s.checkModeOf(ctx, c.tx, c.m.CampaignID, sessionID, c.out.who.ID, action.Key, ability, isCheck)
 	if err != nil {
 		return cm, 0, err
@@ -1206,7 +1206,7 @@ func (c *sceneRollCall) modeAndBonus(ctx context.Context, sessionID string, acti
 		return cm, 0, err
 	}
 	cm.Dice = append(cm.Dice, own...)
-	if bonus, err = c.s.withEffectDice(c.in, c.in.extraFaces, &cm, bonus); err != nil {
+	if bonus, err = c.s.withEffectDice(ctx, c.in, c.in.extraFaces, &cm, bonus); err != nil {
 		return cm, 0, err
 	}
 	c.out.shown = cm.shownCheck(names, heldViewerIsMaster(ctx, c.m))
@@ -1240,7 +1240,7 @@ func (c *sceneRollCall) write(ctx context.Context, session playdb.GameSession, s
 		ev.Audience = in.users // the roll counts for them, and for the master, in the summary
 	}
 	c.out.ev = ev
-	tc, err := c.s.openTx(ctx, combatTx{tx: c.tx, q: c.q, session: session, now: c.s.now(), characterID: &c.out.who.ID, hash: c.hash, castHints: c.h})
+	tc, err := c.s.openTx(ctx, combatTx{tx: c.tx, q: c.q, session: session, now: c.s.now(), characterID: &c.out.who.ID, hash: c.hash, actorUserID: heldViewer(ctx, c.m).UserID, castHints: c.h})
 	if err != nil {
 		return err
 	}

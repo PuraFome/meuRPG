@@ -10,6 +10,9 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/command"
+	"github.com/PuraFome/meuRPG/backend/internal/play/coverwire"
+	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/featurestate"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -218,9 +221,11 @@ func (u *undoer) putShape(ctx context.Context, who playdb.Combatant, want *shape
 	}
 	// A form that comes back is in the air or not as it was when it ended.
 	if air, ok := u.c.endedAir[who.ID]; ok && want != nil && formChanged {
-		return restored, putAirBack(ctx, u.c, map[string]bool{who.ID: air})
+		if err := putAirBack(ctx, u.c, map[string]bool{who.ID: air}); err != nil {
+			return nil, err
+		}
 	}
-	return restored, nil
+	return restored, u.s.relayZones(ctx, u.c, who, followResize)
 }
 
 // putCreatureOrVitals puts back the hit points of a combatant: an NPC or a creature
@@ -271,6 +276,9 @@ func (u *undoer) attackRolled(ctx context.Context, ev actionEvent) error {
 		return err
 	}
 	if err := u.parryBack(ctx, ev); err != nil {
+		return err
+	}
+	if err := u.duplicatesBack(ctx, ev.Duplicate); err != nil {
 		return err
 	}
 	if who, ok := u.find(ev.Actor); ok {
@@ -326,6 +334,9 @@ func (u *undoer) dieHeldAgain(ctx context.Context, who playdb.Combatant, ev acti
 // attackerBack gives the attacker what the roll spent: the die, the extra action,
 // the action or the reaction.
 func (u *undoer) attackerBack(ctx context.Context, who playdb.Combatant, ev actionEvent) error {
+	if err := u.orderBack(ctx, ev); err != nil {
+		return err
+	}
 	if err := u.dieHeldAgain(ctx, who, ev); err != nil {
 		return err
 	}
@@ -341,6 +352,9 @@ func (u *undoer) attackerBack(ctx context.Context, who playdb.Combatant, ev acti
 		return u.legendaryBack(ctx, ev)
 	}
 	if ev.AsReaction {
+		if err := u.givenAttackBack(ctx, ev.Gave); err != nil {
+			return err
+		}
 		return u.setEconomy(ctx, who, who.ActionUsed, who.BonusActionUsed, ev.ReactionBefore, who.Dashed)
 	}
 	bonus := who.BonusActionUsed
@@ -351,6 +365,25 @@ func (u *undoer) attackerBack(ctx context.Context, who playdb.Combatant, ev acti
 		return err
 	}
 	return u.attackCounters(ctx, who, ev)
+}
+
+// givenAttackBack gives the warlock the action and the attack the familiar's attack took; a warlock who left the
+// combat has nothing to get back.
+func (u *undoer) givenAttackBack(ctx context.Context, g *command.Given) error {
+	if g == nil {
+		return nil
+	}
+	who, ok := u.find(g.Warlock)
+	if !ok {
+		return nil
+	}
+	if err := u.setEconomy(ctx, who, g.Action, who.BonusActionUsed, who.ReactionUsed, who.Dashed); err != nil {
+		return err
+	}
+	if err := u.setAttacks(ctx, who, g.Attacks); err != nil {
+		return err
+	}
+	return u.setAttackState(ctx, who, g.Key, who.BonusAttacksLeft)
 }
 
 // meleeHitBack puts back the melee hit mark the attack's hit replaced (none when the
@@ -577,7 +610,7 @@ func (u *undoer) damageApplied(ctx context.Context, ev actionEvent) error {
 	}
 	u.keep(after)
 	if ev.Relentless { // the use of Relentless Endurance comes back with the hit points
-		if err := u.spendResourceBack(ctx, who, resRelentlessEndurance); err != nil {
+		if err := u.spendResourceBack(ctx, who, damagesteps.ResRelentlessEndurance); err != nil {
 			return err
 		}
 	}
@@ -639,6 +672,9 @@ func (u *undoer) combatantMoved(ctx context.Context, ev actionEvent) error {
 	if err := u.moverBack(ctx, who, ev); err != nil {
 		return err
 	}
+	if err := u.orderBack(ctx, ev); err != nil {
+		return err
+	}
 	if err := carryRiderBack(ctx, u.c.q, who.ID, ev.From); err != nil { // a mount's rider goes back with it
 		return err
 	}
@@ -681,7 +717,7 @@ func (u *undoer) draggedBack(ctx context.Context, ev actionEvent) error {
 		return nil
 	}
 	if err := u.c.q.SetCombatantPlace(ctx, playdb.SetCombatantPlaceParams{
-		ID: ev.Dragged, GridCol: &ev.DraggedFrom.Col, GridRow: &ev.DraggedFrom.Row, CoverMark: coverOrNone(ev.DraggedFrom.Cover),
+		ID: ev.Dragged, GridCol: &ev.DraggedFrom.Col, GridRow: &ev.DraggedFrom.Row, CoverMark: coverwire.OrNone(ev.DraggedFrom.Cover),
 	}); err != nil {
 		return fmt.Errorf("put back the dragged creature: %w", err)
 	}
@@ -841,7 +877,7 @@ func (u *undoer) spellCast(ctx context.Context, ev actionEvent) error {
 		return nil
 	}
 	steps := []func(context.Context, playdb.Combatant, actionEvent) error{
-		u.castCounters, u.castDieBack, u.strokeBack, u.d20RerollBack, u.favorBack, u.castEffectsBack, u.castTeleportBack, u.castSpentBack, u.castConcentrationBack, u.castCreaturesBack, u.castRevealBack, u.castHitsBack, u.resistedBack, u.castQuietBack, u.castLimitBack,
+		u.castCounters, u.castOrderBack, u.castDieBack, u.strokeBack, u.d20RerollBack, u.favorBack, u.castEffectsBack, u.castTeleportBack, u.castSpentBack, u.castConcentrationBack, u.castCreaturesBack, u.castRevealBack, u.castHitsBack, u.resistedBack, u.castQuietBack, u.castLimitBack,
 	}
 	for _, step := range steps {
 		if err := step(ctx, who, ev); err != nil {
@@ -868,6 +904,11 @@ func (u *undoer) castCounters(ctx context.Context, who playdb.Combatant, ev acti
 		return fmt.Errorf("put back the spells cast: %w", err)
 	}
 	return nil
+}
+
+// castOrderBack is orderBack as a step of the undo of a cast.
+func (u *undoer) castOrderBack(ctx context.Context, _ playdb.Combatant, ev actionEvent) error {
+	return u.orderBack(ctx, ev)
 }
 
 // castDieBack holds again the Bardic Inspiration die the spell attack used.
@@ -1077,6 +1118,11 @@ func (u *undoer) castRevealBack(ctx context.Context, _ playdb.Combatant, ev acti
 // castHitsBack deletes the pending damages the cast opened and puts back what a
 // spell that read hit points changed at once.
 func (u *undoer) castHitsBack(ctx context.Context, _ playdb.Combatant, ev actionEvent) error {
+	for _, h := range slices.Backward(ev.Hits) { // the rays took duplicates one by one
+		if err := u.duplicatesBack(ctx, h.Duplicate); err != nil {
+			return err
+		}
+	}
 	for _, h := range ev.Hits {
 		if err := putPushedBack(ctx, u.c, h.Pushed); err != nil {
 			return err

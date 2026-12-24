@@ -15,8 +15,10 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
+	"github.com/PuraFome/meuRPG/backend/internal/play/heldmsg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rollbonus"
+	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -27,29 +29,6 @@ import (
 // combatants, so a character in a running combat has them, and one outside a combat
 // rolls a normal d20.
 
-// skillAbilities are the abilities of the SRD's skills.
-var skillAbilities = map[string]string{
-	"skill:acrobatics": "dex", "skill:animal-handling": "wis", "skill:arcana": "int", "skill:athletics": "str",
-	"skill:deception": "cha", "skill:history": "int", "skill:insight": "wis", "skill:intimidation": "cha",
-	"skill:investigation": "int", "skill:medicine": "wis", "skill:nature": "int", "skill:perception": "wis",
-	"skill:performance": "cha", "skill:persuasion": "cha", "skill:religion": "int", "skill:sleight-of-hand": "dex",
-	"skill:stealth": "dex", "skill:survival": "wis",
-}
-
-// checkKey reads the key of a scene action ("skill:investigation", "ability:str",
-// "save:wis") as an ability and whether it is an ability check (a save is not).
-func checkKey(key string) (ability string, check bool) {
-	switch {
-	case strings.HasPrefix(key, "skill:"):
-		return skillAbilities[key], true
-	case strings.HasPrefix(key, "ability:"):
-		return strings.TrimPrefix(key, "ability:"), true
-	case strings.HasPrefix(key, "save:"):
-		return strings.TrimPrefix(key, "save:"), false
-	}
-	return "", true
-}
-
 // checkMode is the mode of a check and the circumstances behind it.
 type checkMode struct {
 	Mode    combat.RollMode
@@ -59,6 +38,7 @@ type checkMode struct {
 	Dice, Rolled []effectDie
 	// Bonuses are the fixed bonuses effects add to the check (Pass without Trace).
 	Bonuses []rollbonus.Bonus
+	kept    []heldmsg.KeptDie // of Rolled, for a held roll to keep
 	// Helps are the Helps that gave the check advantage: each is used up by the roll
 	// (SRD 5.1, "Help"), see spendCheckHelps.
 	Helps []string
@@ -69,7 +49,7 @@ type checkMode struct {
 // saveFailureOf is why the character's save of a scene's or a group check's key fails with no die now. An ability or skill
 // check never does, and is not worked out. waiting and id name the save (unlessWaiting).
 func (s *Service) saveFailureOf(ctx context.Context, campaignID, sessionID, characterID, key string, waiting func() ([]string, error), id string) (advantage.Failure, error) {
-	ability, isCheck := checkKey(key)
+	ability, isCheck := shaping.CheckKey(key)
 	if isCheck {
 		return advantage.Failure{}, nil
 	}
@@ -195,7 +175,7 @@ func (s *Service) baseCheckModeOf(ctx context.Context, tx pgx.Tx, campaignID, se
 	if err != nil {
 		return checkMode{}, err
 	}
-	creature, down, err := s.saveCreature(ctx, tx, campaignID, who, s.sunOnce(ctx, q, enc), states, sheet.Traits)
+	creature, down, err := s.saveCreature(ctx, tx, campaignID, who, s.sunOnce(ctx, q, enc, cs...), states, sheet.Traits)
 	if err != nil {
 		return checkMode{}, err
 	}
@@ -220,7 +200,7 @@ func (s *Service) baseCheckModeOf(ctx context.Context, tx pgx.Tx, campaignID, se
 	for i := range diceOf {
 		diceOf[i].CharacterID = characterID
 	}
-	hide := hiddenToRoller(states, who)
+	hide := hiddenToRoller(states, who, nil)
 	return checkMode{
 		Mode: combat.Resolve(sources), Sources: sources, Dice: diceOf, Bonuses: checkBonusesOf(states, who.ID, skillKey, check), Helps: helpIDs,
 		hide: hide, Fail: advantage.AutoFail(creature, ability, check, down, s.conditionNames, hide),
@@ -272,7 +252,7 @@ func checkBonusesOf(states map[string][]playdb.CombatantState, combatantID, skil
 	var bonuses []rollbonus.Bonus
 	for _, st := range effectsOn(states, combatantID) {
 		mods := effectModifiers(st)
-		ability, _ := checkKey(skillKey)
+		ability, _ := shaping.CheckKey(skillKey)
 		n := combat.RollBonus(mods, applies, ability)
 		if check {
 			n += combat.CheckBonus(mods, skillKey)
@@ -293,15 +273,4 @@ func (s *Service) spendCheckHelps(ctx context.Context, c *combatTx, ids []string
 		}
 	}
 	return nil
-}
-
-// notesOfSources writes the circumstances behind a check's mode as the notes a roll keeps: each with its source and whether the
-// roller may read it (hide: an effect the master hides, or the sun), so that the reader decides what it says (contestrule.Note.Proto).
-func notesOfSources(sources []combat.Source, hide func(combat.Source) bool) []contestrule.Note {
-	var out []contestrule.Note
-	for _, src := range sources {
-		label := advantage.TextContext{Self: true, Names: func(k string) string { return k }}.Sentence(src)
-		out = append(out, contestrule.Note{Kind: src.Kind, Label: label, Adv: src.Effect == combat.ModeAdvantage}.Judged(hide != nil && hide(src)))
-	}
-	return out
 }

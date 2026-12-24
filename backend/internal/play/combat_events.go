@@ -10,6 +10,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/command"
 	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/featurestate"
@@ -17,6 +18,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/landing"
 	"github.com/PuraFome/meuRPG/backend/internal/play/latejoin"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
+	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -170,6 +172,8 @@ type castHit struct {
 	Lucky *luckyReroll `json:"lucky,omitempty"`
 	// Stroke is the use of Stroke of Luck on the spell attack (held_stroke.go): the miss that became a hit.
 	Stroke *strokeUse `json:"stroke,omitempty"`
+	// Duplicate is what the spell attack met of its target's Mirror Image, nil when it met none.
+	Duplicate *mirror.Roll `json:"duplicate,omitempty"`
 	// A spell attack made with advantage or disadvantage: the other d20, which die
 	// counts (D20 is the one that does), the mode and the suggestion.
 	D20B          int32  `json:"d20_b,omitempty"`
@@ -303,6 +307,8 @@ type damageHit struct {
 type actionEvent struct {
 	// Round is the combat's round when it happened.
 	Round int32 `json:"round,omitempty"`
+	// Duplicate is what a weapon attack met of its target's Mirror Image, nil when it met none.
+	Duplicate *mirror.Roll `json:"duplicate,omitempty"`
 	// Secret says a hidden combatant was in it when it happened: the players
 	// never get its line of the log, even after the master reveals the
 	// combatant (RN-10, RN-20).
@@ -335,6 +341,8 @@ type actionEvent struct {
 	DrainOf string `json:"drain_of,omitempty"`
 	// Key is the attack or the action.
 	Key string `json:"key,omitempty"`
+	// Order is what an act of a commanded creature found of its order (#874): the undo puts it back.
+	Order *command.Told `json:"order,omitempty"`
 
 	// The attack roll: the d20, the bonus, the total and the outcome.
 	D20      int32  `json:"d20,omitempty"`
@@ -440,8 +448,12 @@ type actionEvent struct {
 	// did to each target and the concentration it set or ended; a feature action:
 	// the resource a use of which was spent. For a damage roll of a cast, Settled
 	// is every pending damage the one roll settled.
-	CastID string   `json:"cast_id,omitempty"`
-	Slot   *slotRef `json:"slot,omitempty"`
+	CastID string `json:"cast_id,omitempty"`
+	// DieCast is the casting a cantrip's die belongs to: its beams share it.
+	DieCast string   `json:"cast,omitempty"`
+	Slot    *slotRef `json:"slot,omitempty"`
+	// Weapon is the name of the weapon the spell was cast on (Magic Weapon), for the line of the cast's result.
+	Weapon string `json:"weapon,omitempty"`
 	// CastLevel is the level a cast with no slot was made at when it is not the spell's own: the cast level of the
 	// grant it went through. The undo gives back no slot for it; the replay of the cast reads the spell at it.
 	CastLevel int32 `json:"cast_level,omitempty"`
@@ -527,6 +539,8 @@ type actionEvent struct {
 	// Extra Attack and the opportunity attack.
 	AttacksBefore int32 `json:"attacks_before,omitempty"`
 	AsReaction    bool  `json:"as_reaction,omitempty"`
+	// Gave is what a familiar's attack took from its warlock (Pact of the Chain).
+	Gave *command.Given `json:"gave,omitempty"`
 	// AsBonus says the attack was a bonus action attack (Two-Weapon Fighting,
 	// Martial Arts, Flurry of Blows). AttackKeyBefore and FlurryBefore are the
 	// attack of the action and the Flurry strikes left before the event.
@@ -711,7 +725,7 @@ type actionEvent struct {
 	OfferID        string     `json:"offer_id,omitempty"`
 	Skipped        bool       `json:"skipped,omitempty"`
 	ReturnedFrom   *moveState `json:"returned_from,omitempty"`
-	// ReturnBlocked says the square to go back to was taken, so the mover stayed.
+	// ReturnBlocked says there was no room on the square to go back to, so the mover stayed.
 	ReturnBlocked bool `json:"return_blocked,omitempty"`
 	// ByHand says the master made the offer (OfferOpportunity, a combat without a
 	// grid): it has no square and its undo is a withdrawal. Withdrawn says the
@@ -733,8 +747,10 @@ type actionEvent struct {
 	// The side an NPC was set to ("party", "enemy") and the one before, and the
 	// cover the master marked ("none", "half", "three_quarters", "total") and the
 	// one before.
-	Side            string `json:"side,omitempty"`
-	SideBefore      string `json:"side_before,omitempty"`
+	Side       string `json:"side,omitempty"`
+	SideBefore string `json:"side_before,omitempty"`
+	// NameSeen is what the master chose about the name of a concentration.
+	NameSeen        *bool  `json:"name_seen,omitempty"`
 	CoverMark       string `json:"cover_mark,omitempty"`
 	CoverMarkBefore string `json:"cover_mark_before,omitempty"`
 

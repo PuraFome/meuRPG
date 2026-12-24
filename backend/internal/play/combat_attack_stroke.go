@@ -3,6 +3,7 @@ package play
 import (
 	"context"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/coverwire"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -38,7 +39,8 @@ func (f *attackFlow) armorClass(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	f.targetAC, f.acRead = targetSheet.ArmorClass+int(f.target.AcBonus)+int(f.target.EffectAcBonus)+f.cp.real.bonus(), true
+	f.acSum, f.acRead = targetSheet.ArmorClass+int(f.target.AcBonus)+int(f.target.EffectAcBonus)+f.cp.real.bonus(), true
+	f.targetAC = combat.FinalArmorClass(int(f.target.EffectAcMin), f.acSum)
 	return f.targetAC, nil
 }
 
@@ -56,7 +58,12 @@ func (f *attackFlow) strokeSpec(ctx context.Context) {
 		return
 	}
 	blind := len(effectDiceFor(f.modeIn.states, f.attacker.ID, rules.RollAppliesAttack)) > 0 || f.maneuver != nil
-	f.spec.Stroke = attackStrokeRule(func() (int, error) { return f.armorClass(ctx) }, f.criticalFrom(), blind)
+	f.spec.Stroke = attackStrokeRule(func() (int, error) {
+		if d := f.dup; d != nil && duplicatesACRead(d, f.attacker, f.dupReads) {
+			return d.ArmorClass, nil // the attack goes to a duplicate: its armor class is what it misses
+		}
+		return f.armorClass(ctx)
+	}, f.criticalFrom(), blind)
 }
 
 // strokeHit turns the miss into a hit when the player used Stroke of Luck: the d20 is not changed, so the hit is an
@@ -83,12 +90,12 @@ func (f *castFlow) strokeArmor(ctx context.Context) func(playdb.Combatant) (int,
 		if err != nil {
 			return 0, err
 		}
-		cp = cp.ignoring(f.out.modes != nil && spellIgnoresCover(f.out.modes.traits, f.sp))
+		cp = cp.ignoring(f.out.modes != nil && coverwire.SpellIgnores(f.out.modes.traits, f.sp))
 		sheet, err := f.s.sheetOf(ctx, f.c.tx, f.m.CampaignID, target)
 		if err != nil {
 			return 0, err
 		}
-		return sheet.ArmorClass + int(target.AcBonus) + int(target.EffectAcBonus) + cp.real.bonus(), nil
+		return combat.FinalArmorClass(int(target.EffectAcMin), sheet.ArmorClass, int(target.AcBonus), int(target.EffectAcBonus), cp.real.bonus()), nil
 	}
 }
 

@@ -1301,6 +1301,18 @@ func (q *Queries) GetMasterNotes(ctx context.Context, arg GetMasterNotesParams) 
 	return i, err
 }
 
+const getPrepareOpen = `-- name: GetPrepareOpen :one
+SELECT COALESCE((SELECT v.prepare_open FROM character_vitals AS v WHERE v.character_id = $1), false)::BOOLEAN AS open
+`
+
+// Whether the window to change the prepared spells is open for the character. No vitals row means closed.
+func (q *Queries) GetPrepareOpen(ctx context.Context, characterID string) (bool, error) {
+	row := q.db.QueryRow(ctx, getPrepareOpen, characterID)
+	var open bool
+	err := row.Scan(&open)
+	return open, err
+}
+
 const getResourcesUsed = `-- name: GetResourcesUsed :one
 SELECT resources_used FROM character_vitals WHERE character_id = $1
 `
@@ -1319,7 +1331,7 @@ SELECT c.id, c.name, c.player_user_id, c.sheet,
        v.hit_points_current, v.hit_points_temporary, v.spell_slots_used,
        v.pact_slots_used, v.hit_dice_used, v.hit_dice_used_by_die, v.spell_slots_created, v.resources_used, v.revision, v.updated_at,
        ws.beast AS wild_shape_beast, ws.hp AS wild_shape_hp, v.familiar_sight_creature_id, v.familiar_sight_in_combat,
-       v.familiar_sight_conditions, v.hit_points_max_bonus, v.exhaustion_level, v.armor_class_base, c.active_states, v.attunement_open
+       v.familiar_sight_conditions, v.hit_points_max_bonus, v.exhaustion_level, v.armor_class_base, v.armor_class_min, c.active_states, v.attunement_open, v.prepare_open
 FROM characters AS c
 LEFT JOIN character_vitals AS v ON v.character_id = c.id
 LEFT JOIN character_wild_shapes AS ws ON ws.character_id = c.id
@@ -1355,8 +1367,10 @@ type GetVitalsRow struct {
 	HitPointsMaxBonus       *int32
 	ExhaustionLevel         *int32
 	ArmorClassBase          *int32
+	ArmorClassMin           *int32
 	ActiveStates            []byte
 	AttunementOpen          *bool
+	PrepareOpen             *bool
 }
 
 // ListVitals for one character. No row means the character is not a
@@ -1387,8 +1401,10 @@ func (q *Queries) GetVitals(ctx context.Context, arg GetVitalsParams) (GetVitals
 		&i.HitPointsMaxBonus,
 		&i.ExhaustionLevel,
 		&i.ArmorClassBase,
+		&i.ArmorClassMin,
 		&i.ActiveStates,
 		&i.AttunementOpen,
+		&i.PrepareOpen,
 	)
 	return i, err
 }
@@ -1398,7 +1414,7 @@ SELECT c.id, c.name, c.player_user_id, c.sheet,
        v.hit_points_current, v.hit_points_temporary, v.spell_slots_used,
        v.pact_slots_used, v.hit_dice_used, v.hit_dice_used_by_die, v.spell_slots_created, v.resources_used, v.revision, v.updated_at,
        ws.beast AS wild_shape_beast, ws.hp AS wild_shape_hp, v.familiar_sight_creature_id, v.familiar_sight_in_combat,
-       v.familiar_sight_conditions, v.hit_points_max_bonus, v.exhaustion_level, v.armor_class_base, c.active_states, v.attunement_open
+       v.familiar_sight_conditions, v.hit_points_max_bonus, v.exhaustion_level, v.armor_class_base, v.armor_class_min, c.active_states, v.attunement_open, v.prepare_open
 FROM characters AS c
 LEFT JOIN character_vitals AS v ON v.character_id = c.id
 LEFT JOIN character_wild_shapes AS ws ON ws.character_id = c.id
@@ -1434,8 +1450,10 @@ type GetVitalsWithDeadRow struct {
 	HitPointsMaxBonus       *int32
 	ExhaustionLevel         *int32
 	ArmorClassBase          *int32
+	ArmorClassMin           *int32
 	ActiveStates            []byte
 	AttunementOpen          *bool
+	PrepareOpen             *bool
 }
 
 // GetVitals that also answers for a player character that died: the page of a
@@ -1467,8 +1485,10 @@ func (q *Queries) GetVitalsWithDead(ctx context.Context, arg GetVitalsWithDeadPa
 		&i.HitPointsMaxBonus,
 		&i.ExhaustionLevel,
 		&i.ArmorClassBase,
+		&i.ArmorClassMin,
 		&i.ActiveStates,
 		&i.AttunementOpen,
+		&i.PrepareOpen,
 	)
 	return i, err
 }
@@ -3618,7 +3638,7 @@ SELECT c.id, c.name, c.player_user_id, c.sheet,
        v.hit_points_current, v.hit_points_temporary, v.spell_slots_used,
        v.pact_slots_used, v.hit_dice_used, v.hit_dice_used_by_die, v.spell_slots_created, v.resources_used, v.revision, v.updated_at,
        ws.beast AS wild_shape_beast, ws.hp AS wild_shape_hp, v.familiar_sight_creature_id, v.familiar_sight_in_combat,
-       v.familiar_sight_conditions, v.hit_points_max_bonus, v.exhaustion_level, v.armor_class_base, c.active_states, v.attunement_open
+       v.familiar_sight_conditions, v.hit_points_max_bonus, v.exhaustion_level, v.armor_class_base, v.armor_class_min, c.active_states, v.attunement_open, v.prepare_open
 FROM characters AS c
 LEFT JOIN character_vitals AS v ON v.character_id = c.id
 LEFT JOIN character_wild_shapes AS ws ON ws.character_id = c.id
@@ -3650,8 +3670,10 @@ type ListVitalsRow struct {
 	HitPointsMaxBonus       *int32
 	ExhaustionLevel         *int32
 	ArmorClassBase          *int32
+	ArmorClassMin           *int32
 	ActiveStates            []byte
 	AttunementOpen          *bool
+	PrepareOpen             *bool
 }
 
 // The vitals of the campaign's living, active player characters (RN-02),
@@ -3691,8 +3713,10 @@ func (q *Queries) ListVitals(ctx context.Context, campaignID string) ([]ListVita
 			&i.HitPointsMaxBonus,
 			&i.ExhaustionLevel,
 			&i.ArmorClassBase,
+			&i.ArmorClassMin,
 			&i.ActiveStates,
 			&i.AttunementOpen,
+			&i.PrepareOpen,
 		); err != nil {
 			return nil, err
 		}
@@ -4112,7 +4136,7 @@ type SetAttunementOpenParams struct {
 }
 
 // Opens or closes the window to attune a magic item: the first call creates the vitals row, as
-// SetVitalsArmorBase does. It leaves the revision of an existing row alone: the window is not a number of the vitals.
+// SetVitalsEffectArmor does. It leaves the revision of an existing row alone: the window is not a number of the vitals.
 func (q *Queries) SetAttunementOpen(ctx context.Context, arg SetAttunementOpenParams) error {
 	_, err := q.db.Exec(ctx, setAttunementOpen, arg.CharacterID, arg.Open, arg.Now)
 	return err
@@ -4383,6 +4407,25 @@ func (q *Queries) SetKeptDeathSaves(ctx context.Context, arg SetKeptDeathSavesPa
 	return err
 }
 
+const setPrepareOpen = `-- name: SetPrepareOpen :exec
+INSERT INTO character_vitals
+    (character_id, prepare_open, revision, updated_at)
+VALUES ($1, $2, 1, $3)
+ON CONFLICT (character_id) DO UPDATE SET prepare_open = excluded.prepare_open
+`
+
+type SetPrepareOpenParams struct {
+	CharacterID string
+	Open        bool
+	Now         time.Time
+}
+
+// Opens or closes the window to change the prepared spells, as SetAttunementOpen does: the revision of the row stays.
+func (q *Queries) SetPrepareOpen(ctx context.Context, arg SetPrepareOpenParams) error {
+	_, err := q.db.Exec(ctx, setPrepareOpen, arg.CharacterID, arg.Open, arg.Now)
+	return err
+}
+
 const setResourcesUsed = `-- name: SetResourcesUsed :exec
 UPDATE character_vitals
 SET resources_used = $1::JSONB, revision = revision + 1, updated_at = $2
@@ -4478,33 +4521,40 @@ func (q *Queries) SetStoryEditing(ctx context.Context, arg SetStoryEditingParams
 	return i, err
 }
 
-const setVitalsArmorBase = `-- name: SetVitalsArmorBase :one
+const setVitalsEffectArmor = `-- name: SetVitalsEffectArmor :one
 INSERT INTO character_vitals
-    (character_id, armor_class_base, revision, updated_at)
-VALUES ($1, $2, 1, $3)
+    (character_id, armor_class_base, armor_class_min, revision, updated_at)
+VALUES ($1, $2, $3, 1, $4)
 ON CONFLICT (character_id) DO UPDATE SET
     armor_class_base = excluded.armor_class_base,
+    armor_class_min = excluded.armor_class_min,
     revision = character_vitals.revision + 1,
     updated_at = excluded.updated_at
 RETURNING revision, updated_at
 `
 
-type SetVitalsArmorBaseParams struct {
+type SetVitalsEffectArmorParams struct {
 	CharacterID    string
 	ArmorClassBase *int32
+	ArmorClassMin  *int32
 	Now            time.Time
 }
 
-type SetVitalsArmorBaseRow struct {
+type SetVitalsEffectArmorRow struct {
 	Revision  int32
 	UpdatedAt time.Time
 }
 
-// Sets the base armor class an effect that lasts gives a character (NULL: none): the first
+// Sets the base armor class and the armor class floor the effects that last give a character (NULL: none): the first
 // call creates the row, as UpsertVitals does, and every change bumps the revision.
-func (q *Queries) SetVitalsArmorBase(ctx context.Context, arg SetVitalsArmorBaseParams) (SetVitalsArmorBaseRow, error) {
-	row := q.db.QueryRow(ctx, setVitalsArmorBase, arg.CharacterID, arg.ArmorClassBase, arg.Now)
-	var i SetVitalsArmorBaseRow
+func (q *Queries) SetVitalsEffectArmor(ctx context.Context, arg SetVitalsEffectArmorParams) (SetVitalsEffectArmorRow, error) {
+	row := q.db.QueryRow(ctx, setVitalsEffectArmor,
+		arg.CharacterID,
+		arg.ArmorClassBase,
+		arg.ArmorClassMin,
+		arg.Now,
+	)
+	var i SetVitalsEffectArmorRow
 	err := row.Scan(&i.Revision, &i.UpdatedAt)
 	return i, err
 }

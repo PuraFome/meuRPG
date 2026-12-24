@@ -25,15 +25,13 @@ import {
   endsConcentrationOf,
   isLong,
   minutesOf,
-  needsTarget,
+  minutesWords,
   overTargetsText,
   resultSentences,
   resultTitle,
   rollLine,
   spellLine,
-  targetHeading,
   targetRows,
-  targetRuleOf,
   toggledTarget,
 } from '../../../core/casting/cast-out-flow';
 import { defaultWayId, grantNumbers, pickOfWay } from '../../../core/casting/cast-grants';
@@ -43,12 +41,7 @@ import {
   type OutsideCastRequest,
 } from '../../../core/casting/casting-client';
 import { castingErrorText } from '../../../core/casting/casting-errors';
-import {
-  type SlotRow,
-  castLevelOf,
-  picksCreatures,
-  slotRows,
-} from '../../../core/combat/cast-flow';
+import { type SlotRow, castLevelOf, slotRows } from '../../../core/combat/cast-flow';
 import { ActionKey } from '../../../core/connect/idempotency';
 import { needsAbility } from '../../../core/effects/ability-choice';
 import { needsCondition } from '../../../core/effects/condition-choice';
@@ -57,19 +50,24 @@ import { injectSheet, openSheet } from '../../../shared/sheet/sheet-host';
 import { AbilityPicker } from '../effects/ability-picker/ability-picker';
 import { RollPicker } from '../../../shared/roll-picker/roll-picker';
 import { SlotPicker } from '../../../shared/slot-picker/slot-picker';
+import { CastOutWeapon } from './cast-out-weapon';
 import { OverLimitLine } from '../../../shared/rule-warning/outside-rule-note';
 import { ChoiceCards } from './choice-cards';
+import { WeaponLine } from './weapon-line';
+import { WeaponPicker } from './weapon-picker';
 import { ConditionPicker } from './condition-picker/condition-picker';
 import { openSummonSheet } from './cast-out-summon';
 import {
   castRequestOf,
   reachRowsOf,
   casterRowsOf,
+  targetStepOf,
   castOutSubject,
   diceOf,
   diceTextAt,
   endsConfirmText,
   missingOf,
+  onlyFreeSlot,
   spellRowsOf,
   choicesOf,
   wayCardsOf,
@@ -114,6 +112,8 @@ export function openCastOut(dialog: MatDialog, bottomSheet: MatBottomSheet, data
     RollPicker,
     SheetFrame,
     SlotPicker,
+    WeaponLine,
+    WeaponPicker,
   ],
   templateUrl: './cast-out-sheet.html',
   styleUrl: './cast-out-sheet.scss',
@@ -209,24 +209,24 @@ export class CastOutSheet {
       this.spell()?.spell?.level ?? 0,
     );
   });
-  protected readonly rule = computed(() => {
-    const s = this.spell();
-    return s ? targetRuleOf(s, this.level(), this.data.master) : { kind: 'none' as const, max: 0 };
-  });
+  private readonly step = computed(() =>
+    targetStepOf(this.spell(), this.targets(), this.level(), this.data.master),
+  );
+  protected readonly rule = computed(() => this.step().rule);
+  protected readonly minutesWords = minutesWords;
   protected readonly overLineId = 'cast-out-over';
   protected readonly overTargets = computed(() =>
     overTargetsText(this.spell(), this.level(), this.data.master, this.chosen().length),
   );
-  protected readonly showTargets = computed(() => {
-    const s = this.spell();
-    return (
-      !!s &&
-      this.rule().kind !== 'none' &&
-      (needsTarget(s) || s.maxTargets > 0 || picksCreatures(s.spell?.key))
-    );
-  });
+  protected readonly showTargets = computed(() => this.step().show);
   private readonly targets = computed<readonly CastingTarget[]>(
     () => this.options()?.targets ?? [],
+  );
+  protected readonly weapon: CastOutWeapon = new CastOutWeapon(
+    this.spell,
+    this.targets,
+    this.chosen,
+    computed(() => this.level()),
   );
   protected readonly targetChoices = computed(() => {
     const s = this.spell();
@@ -235,10 +235,8 @@ export class CastOutSheet {
   protected readonly reachRows = computed(() =>
     reachRowsOf(this.spell(), this.targets(), this.chosen(), this.casterId(), this.data.master),
   );
-  protected readonly targetTitle = computed(() => {
-    const s = this.spell();
-    return s ? targetHeading(s, this.rule()) : '';
-  });
+  protected readonly targetTitle = computed(() => this.step().title);
+  protected readonly targetMode = computed(() => this.step().mode);
   protected readonly long = computed(() => {
     const s = this.spell();
     return !!s && isLong(s, this.way());
@@ -266,10 +264,13 @@ export class CastOutSheet {
       chosen: this.chosen(),
       spellKey: this.spellKey(),
       ability: this.ability(),
+      weapon: this.weapon.key(),
       condition: this.condition(),
     }),
   );
   protected readonly ready = computed(() => this.missing() === '' && !this.busy());
+  /** The "blocked" line of any other spell; a spell cast on a weapon has its own line. */
+  protected readonly blocked = computed(() => (this.weapon.asks() ? '' : this.missing()));
   protected readonly buttonLabel = computed(() => {
     const s = this.spell();
     if (!s) {
@@ -326,26 +327,17 @@ export class CastOutSheet {
     this.spellKey.set(key);
     const s = this.spell();
     this.wayId.set(s ? defaultWayId(s) : 'slot');
-    this.slot.set(null);
     this.chosen.set([]);
     this.ability.set('');
     this.condition.set('');
     this.error.set('');
-    const rows = this.slots();
-    const free = rows.filter((r) => r.enabled);
-    if (free.length === 1) {
-      this.slot.set(free[0]);
-    }
+    this.slot.set(onlyFreeSlot(this.slots()));
   }
 
   protected pickWay(id: string): void {
     this.wayId.set(id);
-    this.slot.set(null);
     this.error.set('');
-    const free = this.slots().filter((r) => r.enabled);
-    if (free.length === 1) {
-      this.slot.set(free[0]);
-    }
+    this.slot.set(onlyFreeSlot(this.slots()));
   }
 
   protected pickSlot(r: SlotRow): void {
@@ -384,9 +376,11 @@ export class CastOutSheet {
       spell: this.spell(),
       slot: this.slot(),
       chosen: this.chosen(),
+      creature: this.step().creature,
       beyond: this.reachRows().length ? this.beyond() : [],
       dice: this.rollsDice() ? (dice ?? { inApp: true as const }) : null,
       ability: this.asksAbility() ? this.ability() : null,
+      weapon: this.weapon.key(),
       condition: this.asksCondition() ? this.condition() : null,
     });
   }
@@ -407,11 +401,7 @@ export class CastOutSheet {
     }
     const ends = this.ends();
     if (ends) {
-      const sure = await askCastConfirm(
-        this.dialog,
-        this.bottomSheet,
-        endsConfirmText(s.spell?.namePt ?? '', ends),
-      );
+      const sure = await askCastConfirm(this.dialog, endsConfirmText(s.spell?.namePt ?? '', ends));
       if (!sure) {
         return;
       }

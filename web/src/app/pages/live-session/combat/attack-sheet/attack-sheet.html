@@ -45,7 +45,8 @@
             <app-combatant-token [initial]="initial(t.label)" [npc]="npcTarget(t.id)" [creature]="creatureTarget(t.id)" [size]="30" />
             <span class="target__text">
               <b class="target__name">{{ t.label }}</b>
-              <span class="target__sub">{{ t.sub }}</span>
+              <span class="target__sub">{{ t.sub }} <app-duplicates-label [count]="t.duplicates" /></span>
+              <app-squeezed-mark [combatants]="data.state.encounter()?.combatants ?? []" [who]="t.id" />
               @if (t.cover) {
                 <span class="cover">
                   @if (t.coverMark) {
@@ -81,18 +82,15 @@
       </div>
     }
     @case ('roll') {
-      <div class="chosen">
-        <mat-icon aria-hidden="true">check</mat-icon>
-        <span class="chosen__text">
-          <span class="chosen__cap">Alvo</span>
-          <span><b>{{ target()?.label }}</b>{{ target()?.sub ? ' · ' + target()?.sub : '' }}</span>
-        </span>
+      <app-chosen-row icon="check" caption="Alvo">
+        <b>{{ target()?.label }}</b>{{ target()?.sub ? ' · ' + target()?.sub : '' }}
+        <app-duplicates-label [count]="dups.met()?.count" />
         @if (!data.opportunity) {
-          <button type="button" class="link" (click)="change()">Trocar</button>
+          <button action type="button" class="link" (click)="change()">Trocar</button>
         } @else {
-          <span class="mr-tag">Ataque de oportunidade</span>
+          <span action class="mr-tag">Ataque de oportunidade</span>
         }
-      </div>
+      </app-chosen-row>
       <app-spell-lines [attackKey]="attack.key" />
       @if (mode.hasMode()) {
         <app-favor-spend [control]="fav" [busy]="s.busy()" />
@@ -145,6 +143,7 @@
             }
           </app-power-trade-offer>
         }
+        <app-duplicate-die [state]="dups" />
         <!-- The d4 an effect adds (Bênção, Perdição) with physical dice: typed before the d20 is confirmed. -->
         @if (typedFields().length > 0 && (s.typing() || !canApp)) {
           <app-extra-dice class="sheet__extra" [fields]="typedFields()" [(faces)]="extraFaces" />
@@ -161,7 +160,9 @@
             [appLabel]="trade.rollLabel(mode.rollMode()) ?? trade.offLabel()"
             [typedFormula]="hasExtras() ? typedFormula : null"
             [confirmTotal]="hasExtras()"
-            [waiting]="extrasPending()"
+            [waiting]="dups.waits()"
+            [describedBy]="dups.describedBy()"
+            [leadIn]="dups.leadIn()"
             [busy]="s.busy()"
             [sticky]="true"
             [typeOutlined]="true"
@@ -177,7 +178,9 @@
             [preferApp]="preferApp"
             [combine]="mode.combine()"
             [modifier]="pairModifier()"
-            [waiting]="extrasPending()"
+            [waiting]="dups.waits()"
+            [describedBy]="dups.describedBy()"
+            [leadIn]="dups.leadIn()"
             totalNote="Total do ataque"
             [appLabel]="trade.rollLabel(mode.rollMode()) ?? 'Rolar 2d20 no app'"
             [hint]="'Role os dois d20 e digite os dois números, na ordem em que saíram (1 a 20 cada). Conta o ' + (mode.combine() === 'lower' ? 'menor' : 'maior') + '.'"
@@ -224,80 +227,15 @@
         </div>
       }
 
-      @if (s.stage() === 'damage' && dmg.dice(); as d) {
-        <div class="dmg">
-          @if (dmg.brutalCard(); as card) {
-            @if (!s.typing() && canApp) {
-              <div class="crit">
-                <span class="crit__cap">Dano do crítico</span>
-                <b class="crit__sum">{{ card.sum }}</b>
-                <span class="crit__text">{{ card.sentence }}</span>
-              </div>
-            }
-          } @else if (!dmg.awaited()) {
-            <p class="dmg__what">
-              {{ dmg.showCritical() ? dmg.intro() : (s.pending()?.critical ? 'Acerto crítico: o dano segue a regra da mesa.' : 'Acertou: role o dano.') }}
-            </p>
-          }
-          @if (dmg.awaited(); as a) {
-            <!-- The master took an extra out of a group (#835): only the notice, the parts and the one sum that is asked again. -->
-            <app-group-sum-parts [notice]="dmg.groupNotice()" [awaited]="a" [kept]="dmg.kept()" [removal]="dmg.removal()" />
-            <app-multi-roll
-              [fields]="[{ key: a.typeKey, label: a.label, hint: a.hint + ' ' + dmg.bonusLine(), min: a.min, max: a.max }]"
-              [canApp]="canApp"
-              [canType]="canType"
-              [preferApp]="preferApp"
-              [modifier]="dmg.groupModifier()"
-              [formula]="dmg.groupFormula()"
-              [wide]="true"
-              [confirmLabel]="dmg.applyLabel"
-              [appLabel]="'Rolar ' + a.dice + ' no app'"
-              [busy]="s.busy()"
-              [(typing)]="s.typing"
-              (app)="rollDamage({ inApp: true })"
-              (typed)="rollAwaitedSum($event, a.typeKey)"
-            />
-          } @else if (dmg.parts().length) {
-            <app-damage-parts [parts]="dmg.parts()" [(picks)]="s.picks" [disabled]="s.busy()" />
-            <app-multi-roll
-              [fields]="dmg.fields()"
-              [canApp]="canApp"
-              [canType]="canType"
-              [preferApp]="preferApp"
-              [modifier]="dmg.flat()"
-              [wide]="true"
-              [note]="dmg.bonusLine()"
-              [confirmLabel]="dmg.applyLabel"
-              [appLabel]="dmg.partsLabel()"
-              [busy]="s.busy()"
-              [(typing)]="s.typing"
-              (app)="rollDamage({ inApp: true })"
-              (typed)="rollDamageParts($event)"
-            />
-          } @else {
-            <app-roll-picker
-              [canApp]="canApp"
-              [canType]="canType"
-              [preferApp]="preferApp"
-              [label]="dmg.label()"
-              [hint]="dmg.hint()"
-              [totalNote]="dmg.totalNote()"
-              [typedFormula]="dmg.typedFormula()"
-              [min]="dmg.range().min"
-              [max]="dmg.range().max"
-              [modifier]="dmg.modifier()"
-              [confirmTotal]="true"
-              [fixedText]="dmg.fixedText()"
-              [busy]="s.busy()"
-              [appLabel]="dmg.appLabel()"
-              [sticky]="true"
-              [typeOutlined]="true"
-              [(typing)]="s.typing"
-              (app)="rollDamage({ inApp: true })"
-              (typed)="rollDamageTyped($event)"
-            />
-          }
-        </div>
+      @if (s.stage() === 'damage' && dmg.dice()) {
+        <app-attack-damage-step
+          [state]="s"
+          [damage]="dmg"
+          [actions]="rolls"
+          [canApp]="canApp"
+          [canType]="canType"
+          [preferApp]="preferApp"
+        />
       }
 
       @if (s.stage() === 'done') {

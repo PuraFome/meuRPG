@@ -12,6 +12,7 @@ import (
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
+	"github.com/PuraFome/meuRPG/backend/internal/play/rollnote"
 )
 
 // The cases of the checks that are not the table's: the master's rolls for a player, the calls that roll no d20, the reaction windows that
@@ -250,7 +251,7 @@ func (e *checkEnv) wantRolledWithoutIt(t *testing.T, path, note string, dice int
 	if err := json.Unmarshal([]byte(raw), &roll); err != nil {
 		t.Fatalf("read the roll %s: %v", raw, err)
 	}
-	if e.stored(t) || !slices.Contains(roll.Notes, contestrule.Note{Kind: contestrule.NoteFavorLost, Label: note}) {
+	if e.stored(t) || !slices.Contains(roll.Notes, rollnote.Note{Kind: rollnote.FavorLost, Label: note}) {
 		t.Errorf("the roll = %s (made with the Inspiração: %v), want it made without and a note %q of kind favor_lost", raw, e.stored(t), note)
 	}
 	if len(roll.Faces) != dice {

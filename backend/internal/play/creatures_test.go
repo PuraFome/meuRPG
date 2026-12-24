@@ -703,6 +703,7 @@ func TestMR037_ACreatureAtZeroLeavesAndTheHitPointsGoBack(t *testing.T) {
 
 	// The goblin bites a wolf: the damage lands at once, with no waiting for the
 	// master (a creature is not a character: RN-02 is for characters' hit points).
+	a.stand(t, map[string][2]int32{"Goblin": {7, 3}}) // beside the Large wolf, on (7..8, 4..5)
 	a.h.roller.queue(15)
 	hit := a.mustAttackAsReaction(t, e, "Goblin", sword, "Lobo atroz 1")
 	if hit.GetRoll().GetOutcome() == playv1.AttackOutcome_ATTACK_OUTCOME_MISS || hit.GetPendingDamage() == nil {
@@ -809,6 +810,7 @@ func TestRN20_CreatureHitPointsOnlyToOwnerAndMaster(t *testing.T) {
 	if _, err := a.summonWolves(t, a.bia, e, 11); err != nil {
 		t.Fatalf("CastSpell() error = %v", err)
 	}
+	a.stand(t, map[string][2]int32{"Goblin": {7, 3}}) // beside the Large wolf, on (7..8, 4..5)
 	a.h.roller.queue(15)
 	hit := a.mustAttackAsReaction(t, e, "Goblin", sword, "Lobo atroz 1")
 	a.mustDamage(t, a.master, e, hit.GetPendingDamage().GetId(), typedDamage(6)) // 1d6 + 2: 8 damage
@@ -1233,8 +1235,8 @@ func TestMR037_TheFamiliarHelps(t *testing.T) {
 // TestMR037_TheChainFamiliarAttacksOnlyWithItsReaction: the familiar of a warlock
 // with the Pact of the Chain may be an imp (it is not a wizard's form), and it
 // attacks only with its reaction: its attacks are disabled as an action, the
-// Attack action is not offered, and an attack on its own turn is refused; an
-// opportunity attack with the reaction works once.
+// Attack action is not offered, and an attack on its own turn is refused; the
+// reaction attack works once, on its warlock's turn.
 func TestMR037_TheChainFamiliarAttacksOnlyWithItsReaction(t *testing.T) {
 	t.Parallel()
 	a := newArmedWith(t, func(a *armed) {
@@ -1270,7 +1272,10 @@ func TestMR037_TheChainFamiliarAttacksOnlyWithItsReaction(t *testing.T) {
 	// The imp's attack is the first the sheet lists; off its turn the options say so.
 	key := a.mustOptions(t, a.bia, e, "Fagulha").GetOptions().GetAttacks()[0].GetAttack().GetKey()
 
-	// Off its turn, the reaction attack works, and only once.
+	// Off its warlock's turn the attack is refused; on it, the reaction attack works, and only once.
+	_, err := a.attackAs(t, a.bia, e, "Fagulha", key, "Goblin", d20(15), true)
+	wantBlockedBy(t, "a reaction attack on another's turn", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_FAMILIAR_NOT_OWNER_TURN)
+	e = a.passTo(t, e, "Brisa")
 	hit, err := a.attackAs(t, a.bia, e, "Fagulha", key, "Goblin", d20(15), true)
 	if err != nil {
 		t.Fatalf("RollAttack(as a reaction) error = %v", err)
@@ -1279,7 +1284,7 @@ func TestMR037_TheChainFamiliarAttacksOnlyWithItsReaction(t *testing.T) {
 		t.Errorf("attack = %v, want a hit", hit.GetRoll())
 	}
 	if !byLabel(t, a.get(t, a.bia), "Fagulha").GetReactionUsed() {
-		t.Error("the opportunity attack must spend the imp's reaction")
+		t.Error("the attack must spend the imp's reaction")
 	}
 	_, err = a.attackAs(t, a.bia, e, "Fagulha", key, "Goblin", d20(15), true)
 	wantBlockedBy(t, "a second reaction attack", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_USED)
@@ -1290,8 +1295,8 @@ func TestMR037_TheChainFamiliarAttacksOnlyWithItsReaction(t *testing.T) {
 	if standardOption(opts, "standard:attack") != nil || len(opts.GetOptions().GetAttacks()) == 0 {
 		t.Fatalf("options = %v, want its attacks and no Attack action", opts.GetOptions())
 	}
-	if sting := opts.GetOptions().GetAttacks()[0]; sting.GetEnabled() || sting.GetReason().GetCode() != rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_REACTION_ONLY {
-		t.Errorf("the imp's attack = %v, want disabled as an action (REACTION_ONLY)", sting)
+	if sting := opts.GetOptions().GetAttacks()[0]; sting.GetEnabled() || sting.GetReason().GetCode() != rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_FAMILIAR_NOT_OWNER_TURN {
+		t.Errorf("the imp's attack = %v, want disabled, not its warlock's turn", sting)
 	}
 	_, err = a.attackAs(t, a.bia, e, "Fagulha", key, "Goblin", d20(15), false)
 	wantBlockedBy(t, "RollAttack on its own turn", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CREATURE_CANNOT_ATTACK)
@@ -1501,7 +1506,7 @@ func (c *cave) wolfFight(t *testing.T) *playv1.Encounter {
 		reveal:   []string{"Capitão Goblin", "Goblin 1", "Goblin 2", "Goblin 3", "Ogro", "Escudeiro"},
 		at: map[string][2]int32{
 			"Toren": {6, 7}, "Pensantus": {5, 8}, "Brisa": {4, 7}, "Escudeiro": {3, 8}, "Presa": {7, 7},
-			"Goblin 1": {18, 5}, "Goblin 2": {20, 7}, "Goblin 3": {21, 3}, "Capitão Goblin": {12, 13}, "Ogro": {22, 9},
+			"Goblin 1": {18, 5}, "Goblin 2": {20, 7}, "Goblin 3": {21, 3}, "Capitão Goblin": {12, 13}, "Ogro": {21, 8},
 		},
 	})
 	return c.mustEndTurn(t, c.caio, e)
@@ -1625,6 +1630,7 @@ func TestMR037_ADismissedCreatureTakesNoWaitingDamageSilently(t *testing.T) {
 	if _, err := a.summonWolves(t, a.bia, e, 11); err != nil {
 		t.Fatalf("CastSpell() error = %v", err)
 	}
+	a.stand(t, map[string][2]int32{"Goblin": {7, 3}}) // beside the Large wolf, on (7..8, 4..5)
 	a.h.roller.queue(15)
 	hit := a.mustAttackAsReaction(t, e, "Goblin", sword, "Lobo atroz 1")
 	if hit.GetPendingDamage().GetId() == "" {

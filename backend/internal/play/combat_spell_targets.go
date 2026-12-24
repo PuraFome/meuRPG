@@ -7,6 +7,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/coverwire"
 	"github.com/PuraFome/meuRPG/backend/internal/play/landing"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -75,7 +76,11 @@ func (s *Service) spellTargetsFor(ctx context.Context, campaignID string, scene 
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, scene.targetsOf(e, sp))
+		st := scene.targetsOf(e, sp)
+		if err := s.fillWeaponChoices(ctx, campaignID, scene, sp.Level, st); err != nil {
+			return nil, err
+		}
+		out = append(out, st)
 	}
 	return out, nil
 }
@@ -98,9 +103,9 @@ func (sc *spellTargetScene) targetsOf(e spellTargetEntry, sp link.Spell) *playv1
 		shape := shapeOfSpell(sp)
 		sc.modes.annotateShape(&shape, st.Targets)
 	}
-	if spellIgnoresCover(sc.modes.sheet.Traits, sp) { // the caster's own feature, as CastSpell rolls it
+	if coverwire.SpellIgnores(sc.modes.sheet.Traits, sp) { // the caster's own feature, as CastSpell rolls it
 		for _, tg := range st.Targets {
-			clearPartialCover(tg)
+			coverwire.ClearPartial(tg)
 		}
 	}
 	st.Darts = dartsOfSlots(sp, e.slots)
@@ -149,7 +154,7 @@ func spellTargetList(terrain grid.Terrain, cs []playdb.Combatant, caster playdb.
 			out = append(out, target)
 			continue
 		}
-		if dist, ok := distanceFt(caster, t); ok {
+		if dist, ok := distanceFt(pool, caster, t); ok {
 			target.DistanceFt = &dist
 			target.TooFar = limited && t.ID != caster.ID && reach.Beyond(dist, limit, clamp32(sp.ListedSlackFt(), 0, math.MaxInt32))
 		} else if t.ID == caster.ID {

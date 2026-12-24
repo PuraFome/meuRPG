@@ -14,6 +14,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/rollnote"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
@@ -106,7 +107,7 @@ func favorMode(sources []combat.Source) combat.RollMode {
 // notesSources are the sources a check's notes make, for the helper: a bonus says nothing of advantage, and a note that is
 // not an advantage is a disadvantage (as contestrule.NotesMode reads them). hide says which of them the roller may not read: the ones whose note is
 // hidden (the master hides the source, RN-10), which spendFavor leaves out of its judgement and nowhere else.
-func notesSources(notes []contestrule.Note) (sources []combat.Source, hide func(combat.Source) bool) {
+func notesSources(notes []rollnote.Note) (sources []combat.Source, hide func(combat.Source) bool) {
 	var secret []combat.Source
 	for _, n := range notes {
 		if !n.GivesMode() {
@@ -347,10 +348,8 @@ func (m modeResult) withFavor(fv favorUse, names func(string) string) modeResult
 	if !fv.Used {
 		return m
 	}
-	m.Sources = append(append([]combat.Source(nil), m.Sources...), favorSource)
-	m.Shown = append(append([]*playv1.AdvantageSource(nil), m.Shown...), advantage.SourceProto(favorSource, advantage.TextContext{Self: true, Names: names}, nil))
-	m.Mode = combat.Resolve(m.Sources)
-	return m
+	m.read.Ctx.Self, m.read.Ctx.Names = true, names
+	return m.add(favorSource)
 }
 
 // withFavor is the check's mode with the Inspiration counted.
@@ -366,14 +365,14 @@ func (cm checkMode) withFavor(fv favorUse) checkMode {
 // withFavor is the combatant's check with the Inspiration counted: a note of it, and the mode their notes make.
 func (p preparedCheck) withFavor(fv favorUse) preparedCheck {
 	if fv.Lost != "" { // the replay could not spend it: a note says so, which the mode never reads
-		p.notes = append(append([]contestrule.Note(nil), p.notes...), contestrule.Note{Kind: contestrule.NoteFavorLost, Label: favorLostNote(fv.Lost)})
+		p.notes = append(append([]rollnote.Note(nil), p.notes...), rollnote.Note{Kind: rollnote.FavorLost, Label: favorLostNote(fv.Lost)})
 		p.favor = fv
 		return p
 	}
 	if !fv.Used {
 		return p
 	}
-	p.notes = append(append([]contestrule.Note(nil), p.notes...), contestrule.Note{Kind: contestrule.NoteFavor, Label: contestrule.LabelFavor, Adv: true})
+	p.notes = append(append([]rollnote.Note(nil), p.notes...), rollnote.Note{Kind: rollnote.Favor, Label: rollnote.LabelFavor, Adv: true})
 	p.mode, p.favor = contestrule.NotesMode(p.notes), fv
 	return p
 }
@@ -466,7 +465,11 @@ func (s *Service) favorOfPlayerCheck(ctx context.Context, tx pgx.Tx, q *playdb.Q
 // favorOnSave decides the Inspiration of a saving throw of a combatant: the mode to roll with, and whether it counts. rolls is false
 // for a save that fails by itself. states are the combat's, which say what the master hides from the roller.
 func (s *Service) favorOnSave(ctx context.Context, env gateEnv, m authz.Membership, reactor playdb.Combatant, kind heldKind, key string, want bool, states map[string][]playdb.CombatantState, sources []combat.Source, rolls bool, plain ...[]combat.Source) (favorUse, error) {
-	hide := hiddenToRoller(states, reactor)
+	unseen, err := env.c.unseenByRider(ctx, reactor)
+	if err != nil {
+		return favorUse{}, err
+	}
+	hide := hiddenToRoller(states, reactor, unseen)
 	for _, p := range plain {
 		hide = advantage.HideWhatItIs(hide, p)
 	}

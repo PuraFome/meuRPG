@@ -37,6 +37,8 @@ export interface VitalsVm {
   readonly exhaustionLevel?: number;
   /** The base armor class an effect that lasts gives (Armadura Arcana: 13 + Destreza); absent or 0 without one. */
   readonly armorClassBase?: number;
+  /** The floor an effect puts under the armor class (Pele de Árvore: 16); absent or 0 without one. */
+  readonly armorClassMin?: number;
   /** The combined level of slots Recuperação Arcana gives back (half the wizard level, rounded up); absent or 0 for no wizard level. */
   readonly arcaneRecoveryAllowance?: number;
   /** The combined level of slots Recuperação Natural gives back (half the druid level, rounded up); absent or 0 without the feature. */
@@ -54,6 +56,8 @@ export interface VitalsVm {
   readonly hitDiceUsed: number;
   /** The window to attune a magic item is open: a short or a long rest opened it and the owner has not used it yet; absent as closed. */
   readonly attunementOpen?: boolean;
+  /** The window to change the prepared spells is open: a long rest opened it and the owner has not saved yet (`CharacterVitals.prepare_open`); absent as closed. */
+  readonly prepareOpen?: boolean;
   /** Of two copies of the same character's vitals, the larger is newer. */
   readonly revision: number;
   /** The player looks through their familiar's eyes (MR-036); absent otherwise. */

@@ -14,6 +14,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/floors"
+	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -58,18 +59,18 @@ func recordReaction(ctx context.Context, c *combatTx, id, kind string) error {
 
 // withinReaction says whether the two are within the 60 feet of the reactions (18 m), and how far they are: no distance in
 // a theatre, or for a combatant with no square, and both are in range.
-func withinReaction(enc playdb.Encounter, reactor, actor playdb.Combatant) (dist int32, ok bool) {
+func withinReaction(cs []playdb.Combatant, enc playdb.Encounter, reactor, actor playdb.Combatant) (dist int32, ok bool) {
 	if isTheatre(enc) {
 		return 0, true
 	}
-	dist, _ = distanceFt(reactor, actor)
+	dist, _ = distanceFt(cs, reactor, actor)
 	return dist, dist <= reaction.RangeFt
 }
 
 // reactorSees says whether a reactor sees the combatant that triggered a window and
 // is within the 60 feet of the reactions (18 m), as combat_sight.go answers it.
 func (s *Service) reactorSees(ctx context.Context, c *combatTx, cs []playdb.Combatant, reactor, actor playdb.Combatant) (dist int32, ok bool, err error) {
-	dist, ok = withinReaction(c.enc, reactor, actor)
+	dist, ok = withinReaction(c.controllerPool(cs, reactor), c.enc, reactor, actor)
 	if !ok {
 		return 0, false, nil
 	}
@@ -240,6 +241,9 @@ func (s *Service) answerCounterspell(ctx context.Context, c *combatTx, w playdb.
 	if err := s.spendReaction(ctx, c, reactor, reaction.CounterspellKind); err != nil {
 		return err
 	}
+	if err := s.endOnAction(ctx, c, reactor, rules.EndsOnCast); err != nil {
+		return err
+	}
 	re.Used, re.Slot, re.Countered = true, &slot, check.countered
 	got.ev.Slot, got.ev.ReactionBefore = &slot, reactor.ReactionUsed
 	if _, err := s.closeWindow(ctx, c, w, windowAnswered, reaction.ReasonNone, windowOutcome{ByMaster: c.master, Used: true, Slot: &slot, Countered: check.countered}, ""); err != nil {
@@ -266,8 +270,9 @@ func (s *Service) counterspellSlotOf(ctx context.Context, c *combatTx, reactor p
 	if err := c.takeSpent(c.masterMakes(ctx), reactor, "the reaction is already used"); err != nil {
 		return kit{}, slotRef{}, err
 	}
-	reactor.ReactionUsed = false // asked above: the kit judges the rest
-	k, ok, err := s.kitOf(ctx, c.tx, c.session.CampaignID, reactor)
+	reactor.ReactionUsed = false     // asked above: the kit judges the rest
+	_, answering := heldReplyOf(ctx) // a use held for a die was declared already
+	k, ok, err := s.kitOf(link.Declaring(ctx, spellCounterspell, answering), c.tx, c.session.CampaignID, reactor)
 	if err != nil {
 		return kit{}, slotRef{}, err
 	}
