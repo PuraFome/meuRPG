@@ -134,6 +134,10 @@ export function attackSheetData(req: AttackSheetRequest): AttackSheetData | null
       req.thrown?.targets ??
       req.options?.attackTargets.find((t) => t.attackKey === req.key)?.targets ??
       [],
+    // The throw back has no list of its own: its targets come from other attacks, whose distances are not its.
+    distances: req.thrown
+      ? []
+      : (req.options?.attackTargets.find((t) => t.attackKey === req.key)?.distances ?? []),
     diceMode: req.diceMode,
     preference: req.preference,
     state: req.state,

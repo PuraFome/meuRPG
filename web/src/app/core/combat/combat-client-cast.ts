@@ -61,6 +61,7 @@ export class CombatCastCalls {
         combatantId: t.combatantId,
         darts: t.darts,
         ...(t.beyondReach ? { beyondReach: true } : {}),
+        ...(t.distance ? { distance: t.distance } : {}),
       })),
       idempotencyKey: key,
       damageTypeKey,

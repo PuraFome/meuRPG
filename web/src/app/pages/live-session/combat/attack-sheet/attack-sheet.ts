@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  type Signal,
   computed,
   effect,
   inject,
@@ -11,10 +12,16 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
+import type { AttackDistance } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import { effectivePreference } from '../../../../core/campaigns/dice-labels';
 import { awaitsReaction, steps } from '../../../../core/combat/attack-flow';
 import { nowBesideText } from '../../../../core/combat/beside';
+import {
+  type DistanceRow,
+  distanceAttackOf,
+  distanceRow,
+} from '../../../../core/combat/reach-mark';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import {
   type AttackDie,
@@ -47,6 +54,7 @@ import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
 import { ExtraDice } from '../../effects/extra-dice/extra-dice';
 import { DamageParts } from '../damage-parts/damage-parts';
+import { DistanceRowView } from '../distance-row/distance-row';
 import { GroupSumParts } from './group-sum-parts';
 import { watchGroupSum } from './group-sum-follow';
 import { headingSubtitle, headingTitle } from './attack-heading';
@@ -107,6 +115,7 @@ export type { AttackSheetData } from './attack-sheet-types';
     AttackSteps,
     CombatantToken,
     DamageParts,
+    DistanceRowView,
     ExtraDice,
     FavorSpendBox,
     GroupSumParts,
@@ -152,6 +161,7 @@ export class AttackSheet {
     attackKey: this.attack.key,
     state: this.data.state,
     targetId: () => this.s.targetId(),
+    distance: () => this.distance()?.value,
     chosen: () => this.mode.chosen(),
     busy: this.s.busy,
     error: this.s.error,
@@ -161,7 +171,24 @@ export class AttackSheet {
     () => this.mode,
     () => this.modes,
   );
-  protected readonly mode: AttackMode = new AttackMode(this.s, this.modes, this.fav);
+  protected readonly mode: AttackMode = new AttackMode(
+    this.s,
+    this.modes,
+    this.fav,
+    () => this.distance()?.value,
+  );
+  /** Without a map: the chips and the line of the chosen target (none on an opportunity attack). */
+  protected readonly distance: Signal<DistanceRow | null> = computed(() =>
+    this.data.opportunity
+      ? null
+      : distanceRow({
+          distances: this.data.distances ?? [],
+          target: this.data.targets.find((t) => t.combatantId === this.s.targetId()),
+          attack: distanceAttackOf(this.attack),
+          master: !!this.data.master,
+          picked: this.s.distance(),
+        }),
+  );
   protected readonly outcome = computed(() => outcomeOf(this.s.roll(), this.s.asking()));
   /** After a miss: the caster's own hit effects that still wait for a weapon hit. */
   protected readonly waitingEffects = computed(() =>
@@ -184,6 +211,7 @@ export class AttackSheet {
     attack: this.attack,
     name: this.name,
     modeChoice: () => this.mode.choice(),
+    distance: () => this.distance(),
     fav: this.fav,
   });
   protected readonly extraFields = this.rolls.extraFields;
@@ -410,6 +438,14 @@ export class AttackSheet {
 
   protected pick(id: string): void {
     this.s.targetId.set(id);
+    this.s.distance.set(null);
+    this.s.error.set('');
+    this.modes.drop();
+  }
+
+  /** Another distance, another suggestion: the mode picked and the request for the old one go. */
+  protected pickDistance(distance: AttackDistance): void {
+    this.s.distance.set(distance);
     this.s.error.set('');
     this.modes.drop();
   }

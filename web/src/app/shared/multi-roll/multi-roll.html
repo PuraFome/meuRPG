@@ -7,15 +7,16 @@
         class="pick__main"
         [attr.aria-describedby]="describedBy() || null"
         [class.pick__main--quiet]="!preferApp() && canType()"
-        [disabled]="busy()"
+        [class.pick__main--off]="blocked()"
+        [disabled]="busy() || blocked()"
         disabledInteractive
-        (click)="app.emit()"
+        (click)="blocked() || app.emit()"
       >
         <mat-icon aria-hidden="true">casino</mat-icon>{{ appLabel() }}
       </button>
     }
     @if (canType() && typeLink() && preferApp() && canApp()) {
-      <button type="button" class="type__back" (click)="startTyping()">Digitar o resultado</button>
+      <button type="button" class="type__back" [disabled]="blocked()" [attr.aria-describedby]="describedBy() || null" (click)="startTyping()">Digitar o resultado</button>
     } @else if (canType()) {
       <button
         matButton="filled"
@@ -23,14 +24,17 @@
         class="pick__main"
         [attr.aria-describedby]="describedBy() || null"
         [class.pick__main--quiet]="preferApp() && canApp()"
-        (click)="startTyping()"
+        [class.pick__main--off]="blocked()"
+        [disabled]="blocked()"
+        disabledInteractive
+        (click)="blocked() || startTyping()"
       >
         Digitar o resultado
       </button>
     }
   </div>
 } @else {
-  <form class="type" aria-label="Resultado dos dados físicos" (submit)="$event.preventDefault(); confirm()">
+  <form class="type" aria-label="Resultado dos dados físicos" (submit)="$event.preventDefault(); blocked() || confirm()">
     @if (hint()) {
       <p class="type__hint" [id]="id + '-hint'">{{ hint() }}</p>
     }
@@ -84,8 +88,8 @@
         type="submit"
         class="pick__main"
         [attr.aria-describedby]="describedBy() || null"
-        [class.pick__main--off]="!complete()"
-        [disabled]="!complete() || busy()"
+        [class.pick__main--off]="!complete() || blocked()"
+        [disabled]="!complete() || busy() || blocked()"
         disabledInteractive
       >
         {{ confirmText() }}

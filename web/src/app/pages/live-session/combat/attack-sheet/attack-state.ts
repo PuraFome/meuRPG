@@ -2,6 +2,7 @@ import { create } from '@bufbuild/protobuf';
 import { type WritableSignal, computed, signal } from '@angular/core';
 
 import {
+  type AttackDistance,
   type AttackRoll,
   AttackRollSchema,
   type PendingDamage,
@@ -29,6 +30,8 @@ export class AttackState {
   readonly reopened: AttackSheetData['held'];
   readonly stage: WritableSignal<AttackStage>;
   readonly targetId: WritableSignal<string | null>;
+  /** Without a map: the distance picked for the chosen target; `null` follows the one it opens on. */
+  readonly distance = signal<AttackDistance | null>(null);
   readonly typing = signal(false);
   /** Without a map: the attack put the two beside each other. */
   readonly nowBeside = signal(false);

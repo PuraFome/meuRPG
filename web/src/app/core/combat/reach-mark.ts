@@ -4,6 +4,13 @@
  * distance is unknown and refuses the cast for a target marked beyond (TARGET_OUT_OF_REACH).
  */
 
+import {
+  AttackDistance,
+  type AttackDistanceOption,
+  type TargetInReach,
+} from '../../../gen/meurpg/play/v1/combat_pb';
+import { metersText } from '../units';
+
 /** The spell's range, for the words of the mark: Touch says "a mais de 1,5 m"; `null` asks nothing. */
 export type ReachAsk = 'touch' | 'ranged' | null;
 
@@ -32,4 +39,129 @@ export function reachLabel(name: string): string {
 export function withMark(marks: readonly string[], id: string, beyond: boolean): string[] {
   const rest = marks.filter((m) => m !== id);
   return beyond ? [...rest, id] : rest;
+}
+
+const { BESIDE, IN_REACH, LONG, BEYOND } = AttackDistance;
+
+const CHIPS = new Map<AttackDistance, string>([
+  [BESIDE, 'Junto (1,5\u00a0m)'],
+  [IN_REACH, 'Ao alcance'],
+  [LONG, 'Longe'],
+  [BEYOND, 'Além do alcance'],
+]);
+
+/** How the lines word the attack: a ranged one, a thrown melee weapon, or neither (a reach past 5 ft, a touch). */
+export interface DistanceAttack {
+  readonly ranged: boolean;
+  readonly thrownMelee: boolean;
+}
+
+export function distanceAttackOf(a: {
+  readonly melee: boolean;
+  readonly thrown: boolean;
+}): DistanceAttack {
+  return { thrownMelee: a.melee && a.thrown, ranged: !a.melee };
+}
+
+/** How far one target is, as a sheet of a combat without a map draws it (#1165): the chips, the choice and its line. */
+export interface DistanceRow {
+  /** What the request says. */
+  readonly value: AttackDistance;
+  readonly chips: readonly { readonly value: AttackDistance; readonly label: string }[];
+  /** A player whose target is beside them: the sentence takes the chips' place. */
+  readonly together: boolean;
+  readonly line: string;
+  readonly mark: '' | 'block' | 'gavel';
+  /** A player's choice the attack does not reach: nothing is rolled. */
+  readonly refused: boolean;
+  /** From how many feet the choice is beyond the range; `null` for any other choice. */
+  readonly beyondFt: number | null;
+}
+
+function lineOf(option: AttackDistanceOption, attack: DistanceAttack, master: boolean): string {
+  const from = metersText(option.fromFt);
+  const to = metersText(option.toFt);
+  const thrown = attack.thrownMelee ? ', arremessada' : '';
+  switch (option.distance) {
+    case BESIDE:
+      if (attack.thrownMelee) {
+        return `A até ${to}: corpo a corpo, sem arremessar.`;
+      }
+      return attack.ranged
+        ? `A até ${to}: atirar com um inimigo junto tem desvantagem.`
+        : `A até ${to}.`;
+    case IN_REACH:
+      return `Até ${to}${thrown}.`;
+    case LONG:
+      return `De ${from} a ${to}${thrown}: desvantagem.`;
+    default:
+      return master
+        ? 'Além do alcance. O app avisa antes de rolar.'
+        : `Mais de ${from}: o ataque não chega.`;
+  }
+}
+
+/**
+ * The row of one target, or `null` when there is nothing to say: on a map, and for an attack made from beside alone. The chips are
+ * the target's entries (`at_distance`) in the order of the attack's `distances`. It opens beside when the two already are, else
+ * beside for a thrown melee weapon, else within reach; `picked` holds while it is one of the chips.
+ */
+export function distanceRow(i: {
+  readonly distances: readonly AttackDistanceOption[];
+  readonly target: Pick<TargetInReach, 'atDistance' | 'beside'> | null | undefined;
+  readonly attack: DistanceAttack;
+  readonly master: boolean;
+  readonly picked: AttackDistance | null | undefined;
+}): DistanceRow | null {
+  const entries = new Set((i.target?.atDistance ?? []).map((e) => e.distance));
+  if (i.distances.length === 0 || entries.size === 0) {
+    return null;
+  }
+  if (!i.master && i.target?.beside) {
+    return {
+      value: BESIDE,
+      chips: [],
+      together: true,
+      line: '',
+      mark: '',
+      refused: false,
+      beyondFt: null,
+    };
+  }
+  const options = i.distances.filter((o) => entries.has(o.distance));
+  const open = i.target?.beside || i.attack.thrownMelee ? BESIDE : IN_REACH;
+  const option =
+    options.find((o) => o.distance === i.picked) ??
+    options.find((o) => o.distance === open) ??
+    options.find((o) => o.distance === IN_REACH) ??
+    options[0];
+  if (!option) {
+    return null;
+  }
+  const beyond = option.distance === BEYOND;
+  return {
+    value: option.distance,
+    chips: options.map((o) => ({ value: o.distance, label: CHIPS.get(o.distance) ?? '' })),
+    together: false,
+    line: lineOf(option, i.attack, i.master),
+    mark: beyond ? (i.master ? 'gavel' : 'block') : '',
+    refused: beyond && !i.master,
+    beyondFt: beyond ? option.fromFt : null,
+  };
+}
+
+/** The target as it is rolled from `distance`: the mode, the sources and the critical of that entry. */
+export function withDistance<T extends TargetInReach>(
+  target: T,
+  distance: AttackDistance | null | undefined,
+): T {
+  const entry = target.atDistance?.find((e) => e.distance === distance);
+  return entry
+    ? {
+        ...target,
+        rollMode: entry.rollMode,
+        sources: entry.sources,
+        criticalOnHit: entry.criticalOnHit,
+      }
+    : target;
 }

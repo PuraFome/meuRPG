@@ -1,5 +1,6 @@
 import type { MasterRule } from '../../../gen/meurpg/play/v1/rule_warning_pb';
 import {
+  type AttackDistance,
   type AttackRoll,
   type ConcentrationSaveResult,
   type ReactionResult as GenReactionResult,
@@ -154,6 +155,8 @@ export interface CastTarget {
   readonly darts: number;
   /** The player marks the target as beyond the spell's reach, where no map says how far it is (#1475). */
   readonly beyondReach?: boolean;
+  /** A spell that rolls to hit, without a map: how far the target is. */
+  readonly distance?: AttackDistance;
 }
 
 /** What a cast answers: the combat and what the spell did. */
@@ -253,6 +256,8 @@ export interface ReactionAnswer {
   readonly die?: { readonly inApp: true } | { readonly typed: number };
   /** A maneuver reduction: the option of the prompt the player uses. */
   readonly maneuverKey?: string;
+  /** A readied attack, without a map: how far the target is. */
+  readonly distance?: AttackDistance;
   /** The rules the master confirmed after a warning. */
   readonly confirmedRules?: readonly MasterRule[];
 }
@@ -273,6 +278,8 @@ export interface AnswerResult {
 
 /** What an effect changes in an attack roll: the faces of the d4 it adds from physical dice, and the extra action it gives. */
 export interface AttackEffects {
+  /** Without a map: how far the target is (nothing on a map, or with nothing to ask). */
+  readonly distance?: AttackDistance;
   readonly confirmedRules?: readonly MasterRule[];
   readonly extraDieFaces?: readonly number[];
   readonly useExtraAction?: boolean;

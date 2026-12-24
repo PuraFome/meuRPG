@@ -1,5 +1,6 @@
 import { type WritableSignal, computed, signal } from '@angular/core';
 
+import type { AttackDistance } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import {
   type RollMode,
   type RollModeRequest,
@@ -23,6 +24,8 @@ export interface ModeRequestsContext {
   readonly targetId: () => string | null;
   /** The mode the player settled on: their pick, else the server's suggestion. */
   readonly chosen: () => RollMode;
+  /** Without a map: the distance on the screen; the mode asked for is compared from there. */
+  readonly distance?: () => AttackDistance | undefined;
   readonly busy: WritableSignal<boolean>;
   readonly error: WritableSignal<string>;
 }
@@ -79,6 +82,7 @@ export class ModeRequests {
       async () => {
         const mode = this.host.chosen();
         const reason = this.reason().trim();
+        const distance = this.host.distance?.();
         const res = await this.host.api.attacks.requestRollMode(
           this.host.campaignId,
           this.host.encounterId,
@@ -87,7 +91,8 @@ export class ModeRequests {
           id,
           mode,
           reason,
-          this.keys.keyFor({ id, mode, reason }),
+          this.keys.keyFor({ id, mode, reason, distance }),
+          ...(distance ? [distance] : []),
         );
         this.host.state.apply(res.encounter);
         this.asked.set(res.request);

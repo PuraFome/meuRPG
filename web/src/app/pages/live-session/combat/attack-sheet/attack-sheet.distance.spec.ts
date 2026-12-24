@@ -143,7 +143,7 @@ describe('AttackSheet: the distance of the target without a map', () => {
     expect(
       s.el.querySelector('app-distance-row [role="radiogroup"]')!.getAttribute('aria-label'),
     ).toBe('Distância de Goblin 1');
-    expect(s.chosen()).toBe('check Ao alcance');
+    expect(s.chosen()).toBe('checkAo alcance');
     expect(flat(s.line())).toBe('Até 24 m.');
     expect(
       s.el.querySelector('app-distance-row [role="radiogroup"]')!.getAttribute('aria-describedby'),
@@ -184,7 +184,7 @@ describe('AttackSheet: the distance of the target without a map', () => {
     s.button('Trocar').click();
     s.fixture.detectChanges();
     s.choose(1);
-    expect(s.chosen()).toBe('check Ao alcance');
+    expect(s.chosen()).toBe('checkAo alcance');
   });
 
   it('tells a player beside the target instead of the chips, and sends beside', async () => {

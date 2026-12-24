@@ -81,7 +81,7 @@ describe('NpcCard: the distance of the target without a map (nm-05 states 1 and 
 
   it('asks under "Alvo" and sends the choice with the roll, and the d20 follows it', async () => {
     const s = await setup();
-    expect(s.chosen()).toBe('check Ao alcance');
+    expect(s.chosen()).toBe('checkAo alcance');
     Array.from(s.el.querySelectorAll<HTMLElement>('app-distance-row [role="radio"]'))[2].click();
     s.fixture.detectChanges();
     expect(s.el.querySelector('app-multi-roll')).not.toBeNull();

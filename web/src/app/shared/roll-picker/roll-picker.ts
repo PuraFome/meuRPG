@@ -77,6 +77,8 @@ export class RollPicker {
   readonly busy = input(false);
   /** The id of a line the roll buttons are described by (the master's warning), or `''`. */
   readonly describedBy = input('');
+  /** Nothing can be rolled now (the line `describedBy` points at says why): every button that rolls is off, dashed. */
+  readonly blocked = input(false);
   /** The buttons stick to the bottom of the sheet that scrolls (the attack sheet). */
   readonly sticky = input(false);
   /** With `sticky`, the typed error still stands under the field instead of in the sticky

@@ -100,6 +100,8 @@ export interface RuleSubject {
   /** The character the master acts for, or whose creature acts; left out for a creature of the master's. */
   readonly actingFor?: string;
   readonly target?: (targetId: string) => RuleTarget | undefined;
+  /** A combat without a map: from how many feet the range ends, when the target was said to be beyond it. */
+  readonly beyondFt?: (targetId: string) => number | null | undefined;
   /** How many targets or rays were picked (the count's line). */
   readonly picked?: number;
 }
@@ -135,7 +137,14 @@ function breakLine(b: MasterRuleBreak, subject: RuleSubject): RuleRow['lines'][n
   const name = target?.name ?? '';
   // The three range rules are the ones drawn with the ruler.
   if (ICON.get(b.rule) === 'straighten') {
-    return { left: name, right: `faltam ${metersText(b.missingFt)}` };
+    // Without a map no square says how much is missing: the line says from where the range ends.
+    const past = subject.beyondFt?.(b.targetId);
+    const right = b.missingFt
+      ? `faltam ${metersText(b.missingFt)}`
+      : past
+        ? `mais de ${metersText(past)}`
+        : '';
+    return { left: name, right };
   }
   switch (b.rule) {
     case MasterRule.TOTAL_COVER:
@@ -176,6 +185,7 @@ export function combatSubject(
     readonly targets?: readonly TargetInReach[];
     readonly picked?: number;
     readonly size?: (targetId: string) => string | undefined;
+    readonly beyondFt?: RuleSubject['beyondFt'];
   } = {},
 ): RuleSubject {
   const find = (id: string) => encounter?.combatants.find((c) => c.id === id);
@@ -186,6 +196,7 @@ export function combatSubject(
     subtitle: actor ? `${actor.label} · ${what}` : what,
     actingFor: owner || undefined,
     picked: known.picked,
+    beyondFt: known.beyondFt,
     target: (id) => ({
       name: find(id)?.label,
       coverSource: known.targets?.find((t) => t.combatantId === id)?.coverSource,

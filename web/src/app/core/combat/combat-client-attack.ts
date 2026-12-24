@@ -1,4 +1,8 @@
-import { ReactionChoice, type Encounter } from '../../../gen/meurpg/play/v1/combat_pb';
+import {
+  type AttackDistance,
+  ReactionChoice,
+  type Encounter,
+} from '../../../gen/meurpg/play/v1/combat_pb';
 import { spendFavorOf } from '../play/favor-errors';
 import { heldOfferOf } from '../held-rolls/held-roll-offer';
 import { type RollMode, type RollModeRequest } from '../../../gen/meurpg/play/v1/combat_rolls_pb';
@@ -84,6 +88,8 @@ export class CombatAttackCalls {
       // The power attack trade ticked: the server checks it again. Its pin (`power_attack_pin`) is the server's alone, never sent.
       ...(effects.powerAttackKey ? { powerAttackKey: effects.powerAttackKey } : {}),
       legendaryOption: effects.legendaryOption ?? '',
+      // Without a map: how far the target is, as the sheet shows it.
+      ...(effects.distance ? { distance: effects.distance } : {}),
       spendFavor: effects.spendFavor ?? false,
       ...confirmedBody(effects.confirmedRules),
     });
@@ -174,6 +180,7 @@ export class CombatAttackCalls {
     rollMode: RollMode,
     reason: string,
     key: string,
+    distance?: AttackDistance,
   ): Promise<{ readonly encounter: Encounter; readonly request: RollModeRequest }> {
     const res = await this.base.client.requestRollMode({
       campaignId,
@@ -184,6 +191,7 @@ export class CombatAttackCalls {
       rollMode,
       reason,
       idempotencyKey: key,
+      ...(distance ? { distance } : {}),
     });
     return {
       encounter: need(res.encounter, 'RequestRollMode'),
@@ -289,7 +297,12 @@ export class CombatAttackCalls {
         : undefined,
       useRacial: answer.useRacial ?? false,
       creatureIds: [...(answer.creatureIds ?? [])],
-      targets: (answer.targets ?? []).map((t) => ({ combatantId: t.combatantId, darts: t.darts })),
+      targets: (answer.targets ?? []).map((t) => ({
+        combatantId: t.combatantId,
+        darts: t.darts,
+        ...(t.distance ? { distance: t.distance } : {}),
+      })),
+      ...(answer.distance ? { distance: answer.distance } : {}),
       maneuverKey: answer.maneuverKey ?? '',
       roll: !answer.die
         ? { case: undefined }

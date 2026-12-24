@@ -7,9 +7,10 @@
         class="pick__main"
         [attr.aria-describedby]="describedBy() || null"
         [class.pick__main--quiet]="outlined() || (!preferApp() && canType())"
-        [disabled]="busy()"
+        [class.pick__main--off]="blocked()"
+        [disabled]="busy() || blocked()"
         disabledInteractive
-        (click)="app.emit()"
+        (click)="blocked() || app.emit()"
       >
         <mat-icon aria-hidden="true">casino</mat-icon>{{ appLabel() }}
       </button>
@@ -22,7 +23,10 @@
         [attr.aria-describedby]="describedBy() || null"
         [class.pick__main--quiet]="preferApp() && canApp()"
         [class.pick__link]="preferApp() && canApp() && !typeOutlined()"
-        (click)="startTyping()"
+        [class.pick__main--off]="blocked()"
+        [disabled]="blocked()"
+        disabledInteractive
+        (click)="blocked() || startTyping()"
       >
         {{ typeLabel() }}
       </button>
@@ -47,7 +51,7 @@
         [attr.aria-invalid]="invalid()"
         [attr.aria-describedby]="invalid() ? id + '-err ' + id + '-sum' : id + '-sum'"
         (input)="onType($event)"
-        (keydown.enter)="confirm()"
+        (keydown.enter)="blocked() || confirm()"
       />
       @if (bonusText()) {
         <span class="type__bonus">{{ bonusText() }}</span>
@@ -83,10 +87,10 @@
       class="pick__main"
       [attr.aria-describedby]="describedBy() || null"
       [class.pick__main--quiet]="outlined() && value() !== null"
-      [class.pick__main--off]="value() === null"
-      [disabled]="value() === null || busy()"
+      [class.pick__main--off]="value() === null || blocked()"
+      [disabled]="value() === null || busy() || blocked()"
       disabledInteractive
-      (click)="confirm()"
+      (click)="blocked() || confirm()"
     >
       Confirmar{{ confirmNumber() === null ? '' : ' ' + confirmNumber() }}
     </button>

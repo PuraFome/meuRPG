@@ -21,6 +21,7 @@ import {
   stageOfAnswer,
 } from '../../../../core/combat/attack-flow';
 import type { CombatClient } from '../../../../core/combat/combat-client';
+import type { DistanceRow } from '../../../../core/combat/reach-mark';
 import { attackResult } from '../../../../core/combat/combat-client-wire';
 import type {
   AttackDie,
@@ -102,6 +103,8 @@ export class AttackRolls {
       readonly attack: Attack;
       readonly name: string;
       readonly modeChoice: () => ModeChoice | undefined;
+      /** Without a map: how far the target is, as the sheet shows it, and from where the range ends when it says beyond. */
+      readonly distance?: () => DistanceRow | null;
       /** The power attack trade ticked on this roll. */
       readonly trade: PowerTrade;
       /** The box of the master's Inspiração: ticked, the roll spends it and sends no mode of its own. */
@@ -137,8 +140,11 @@ export class AttackRolls {
       async () => {
         const spend = this.host.fav?.spend() ?? false;
         const mode = spend ? undefined : this.host.modeChoice();
+        const row = this.host.distance?.() ?? null;
+        const distance = row?.value;
         const key = this.attackKeys.keyFor({
           id,
+          distance,
           die,
           mode,
           extra,
@@ -151,6 +157,7 @@ export class AttackRolls {
           () =>
             combatSubject(data.state.encounter(), data.attackerId, this.host.name, {
               targets: data.targets,
+              beyondFt: () => row?.beyondFt,
             }),
           key,
           (confirmedRules, sendKey) =>
@@ -166,7 +173,11 @@ export class AttackRolls {
               data.opportunity?.offerId ?? '',
               mode,
               data.catchWindowId ?? '',
-              { ...this.effectsOf(extra, maneuverKey, trade, spend), confirmedRules },
+              {
+                ...this.effectsOf(extra, maneuverKey, trade, spend),
+                ...(distance ? { distance } : {}),
+                confirmedRules,
+              },
             ),
         );
         if (res === RULE_CANCELLED) {
