@@ -1,6 +1,7 @@
 package play
 
 import (
+	"fmt"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -17,17 +18,47 @@ import (
 // castsHeard counts the hints that the casts or the effects changed which the master got during do.
 func (a *armed) castsHeard(t *testing.T, do func()) int {
 	t.Helper()
-	w := a.master.watch(t, a.campaignID)
-	w.ready(t)
-	do()
-	a.master.markCurrentMap(t, a.campaignID, a.mapID, w)
 	var n int
-	for _, ev := range w.beforeMarker(t) {
+	for _, ev := range a.masterHeard(t, do) {
 		if ev.GetSpellCastsChanged() != nil {
 			n++
 		}
 	}
 	return n
+}
+
+// encounterHeard counts the hints that the combat changed which the master got during do.
+func (a *armed) encounterHeard(t *testing.T, do func()) int {
+	t.Helper()
+	var n int
+	for _, ev := range a.masterHeard(t, do) {
+		if ev.GetEncounterChanged() != nil {
+			n++
+		}
+	}
+	return n
+}
+
+// masterHeard is what the master's stream got during do.
+func (a *armed) masterHeard(t *testing.T, do func()) []*playv1.WatchGameSessionResponse {
+	t.Helper()
+	w := a.master.watch(t, a.campaignID)
+	w.ready(t)
+	do()
+	a.master.markCurrentMap(t, a.campaignID, a.mapID, w)
+	return w.beforeMarker(t)
+}
+
+// written is what a write moves: the session's hint number, its events and the combat's revision.
+func (a *armed) written(t *testing.T) string {
+	t.Helper()
+	var seq, events int64
+	if err := a.h.pool.QueryRow(t.Context(), `
+		SELECT sum(hint_seq)::BIGINT, (SELECT count(*) FROM session_events WHERE game_session_id IN (SELECT id FROM game_sessions WHERE campaign_id = $1))
+		FROM game_sessions WHERE campaign_id = $1`, a.campaignID).Scan(&seq, &events); err != nil {
+		t.Fatalf("read what was written: %v", err)
+	}
+	return fmt.Sprintf("hint %d, events %d, revision %d", seq, events, a.get(t, a.master).GetRevision())
 }
 
 // wantRows checks the rows of Invisibility on the character.
@@ -194,8 +225,46 @@ func TestAConfirmedRevivifyEndsInvisibility(t *testing.T) {
 	}
 }
 
-// The master answers when Ilaria is in a fight: the invisibility is her combatant's by then, and
-// ends there with its concentration.
+// vigilFight starts the fight of the vigil with the players named, by their initiative.
+func (a *armed) vigilFight(t *testing.T, players map[string]int32, at map[string][2]int32) *playv1.Encounter {
+	t.Helper()
+	return a.start(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: a.goblin.GetId()}},
+		npcRolls: []int{3},
+		players:  players,
+		reveal:   []string{"Goblin"},
+		at:       at,
+	})
+}
+
+// confirmInAFight confirms the request with the master's answer while Ilaria is in a fight: the invisibility is her
+// combatant's by then, and ends there with its concentration. The combat is told once, and a retry of the key tells it
+// again and writes nothing.
+func (a *armed) confirmInAFight(t *testing.T, req *playv1.RevivifyRequest) {
+	t.Helper()
+	key := newKey()
+	confirm := func() {
+		if _, err := a.answerRevivify(t, a.master, req.GetId(), true, key); err != nil {
+			t.Fatalf("ConfirmRevivifyTime(true) error = %v", err)
+		}
+	}
+	if n := a.encounterHeard(t, confirm); n != 1 {
+		t.Errorf("the master heard %d hints of the combat, want 1", n)
+	}
+	a.wantVeil(t, "Ilaria", veilKey, false)
+	if got := byLabel(t, a.get(t, a.master), "Brisa").GetConcentrationSpell(); got != "" {
+		t.Errorf("Brisa concentrates on %q, want nothing: the spell holds nobody", got)
+	}
+	before := a.written(t)
+	if n := a.encounterHeard(t, confirm); n != 1 {
+		t.Errorf("a retry told %d hints of the combat, want the 1 of the first call", n)
+	}
+	if after := a.written(t); after != before {
+		t.Errorf("after a retry: %s, want %s", after, before)
+	}
+}
+
+// The master answers when the caster and the target are in a fight.
 func TestARevivifyConfirmedInAFightEndsInvisibility(t *testing.T) {
 	t.Parallel()
 	a, _ := newVeiledVigil(t)
@@ -205,29 +274,29 @@ func TestARevivifyConfirmedInAFightEndsInvisibility(t *testing.T) {
 	})); err != nil {
 		t.Fatalf("ReviveCharacter() error = %v", err)
 	}
-	e := a.start(t, plan{
-		npcs:     []*playv1.Participant{{CharacterId: a.goblin.GetId()}},
-		npcRolls: []int{3},
-		players:  map[string]int32{"Toren": 18, "Ilaria": 12, "Brisa": 1},
-		reveal:   []string{"Goblin"},
-		at:       map[string][2]int32{"Toren": {3, 3}, "Ilaria": {3, 4}, "Goblin": {4, 3}, "Brisa": {8, 8}},
-	})
+	e := a.vigilFight(t, map[string]int32{"Toren": 18, "Ilaria": 12, "Brisa": 1},
+		map[string][2]int32{"Toren": {3, 3}, "Ilaria": {3, 4}, "Goblin": {4, 3}, "Brisa": {8, 8}})
 	a.dies(t, e, "Toren", a.toren)
 	a.mustVeil(t, "Ilaria", veilKey)
+	a.confirmInAFight(t, req)
+}
 
-	key := newKey()
-	confirm := func() {
-		if _, err := a.answerRevivify(t, a.master, req.GetId(), true, key); err != nil {
-			t.Fatalf("ConfirmRevivifyTime(true) error = %v", err)
-		}
-	}
-	confirm()
-	a.wantVeil(t, "Ilaria", veilKey, false)
-	if got := byLabel(t, a.get(t, a.master), "Brisa").GetConcentrationSpell(); got != "" {
-		t.Errorf("Brisa concentrates on %q, want nothing: the spell holds nobody", got)
-	}
-	if n := a.castsHeard(t, confirm); n != 0 {
-		t.Errorf("a retry told %d hints of the casts, want none", n)
+// The same with the target out of the fight: only the caster, standing or defeated in it, has effects there.
+func TestARevivifyConfirmedWithOnlyTheCasterInAFight(t *testing.T) {
+	t.Parallel()
+	for name, defeated := range map[string]bool{"standing": false, "defeated": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, _ := newVeiledVigil(t)
+			req := a.askRevivify(t)
+			a.vigilFight(t, map[string]int32{"Ilaria": 12, "Brisa": 1},
+				map[string][2]int32{"Ilaria": {3, 4}, "Goblin": {4, 3}, "Brisa": {8, 8}})
+			if defeated {
+				a.execSQL(t, `UPDATE combatants SET defeated = true WHERE id = $1`, a.id(t, "Ilaria"))
+			}
+			a.mustVeil(t, "Ilaria", veilKey)
+			a.confirmInAFight(t, req)
+		})
 	}
 }
 
