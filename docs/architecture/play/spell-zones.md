@@ -262,7 +262,7 @@ Whether an NPC attacks a player it cannot see with disadvantage is not ruled, no
   A restraint is held by the area, and its window closes with it.
   The undo of the cast closes every window of the cast.
   Under the rule that reveals hidden creatures hit by an area, a creature caught at the cast appears when the master answers (`revealCaught`), as an ordinary reveal, and the undo of the cast hides it again.
-  Otherwise a player reads the wait any window gives.
+  Otherwise the wait for it follows the rule of a saving throw's wait ([Reactions](reactions.md), `tellsWait`).
   The cast's own line lists no save for that creature, as for a player's character, and the line of the save follows the answer.
   An NPC without the trait, or with no use left, is rolled at once.
   A zone's save counts the spell as magic: advantages against magic apply, as for any save against a spell.

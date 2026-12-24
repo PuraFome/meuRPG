@@ -42,12 +42,13 @@ import { FavorState } from '../../../../core/play/favor-state';
 import { endAidQuestion, rowAid, rowAidBar, rowEndAidText } from './row-aid';
 import { RowFavor } from './row-favor';
 import { RowStateLine } from './row-state-line';
+import { RowConcentration, type SendNameSeen } from './row-concentration';
 import { RowCuttingWordsLine } from './row-cutting-words-line';
 import { rowCuttingWords } from './row-cutting-words';
 import { NudgeButton } from '../../nudge-button/nudge-button';
 import { joinDots, tieNumbers } from '../../../../core/format/text';
 import type { HeldQuestions } from '../../../../core/held-rolls/held-questions';
-import { dismissText, heldSuffix, loseQuestion, loseText } from './lose-words';
+import { dismissText, heldBy, heldSuffix, loseQuestion, loseText } from './lose-words';
 import { InitiativeFocus } from './initiative-focus';
 import { RowHeld, RowInitiative, RowWaiting, lacksInitiative } from './row-initiative';
 import { conditionTags } from '../../../../core/combat/conditions';
@@ -114,6 +115,7 @@ import { PartState } from '../joint-turn/part-state';
     OrderLegend,
     RowCover,
     RowStateLine,
+    RowConcentration,
     RowCuttingWordsLine,
     DeathRow,
     MatButtonModule,
@@ -137,6 +139,8 @@ export class OrderList {
   /** The time each form has left by character ("52 min restantes"): only what the viewer may read is in it. */
   readonly formTimes = input<ReadonlyMap<string, string>>(new Map());
   readonly busy = input(false);
+  /** The master's eye on a concentration's name. */
+  readonly nameSeen = input<SendNameSeen>(() => Promise.resolve());
 
   /** The master may roll in the app for a player (the campaign did not force physical dice). */
   readonly canRoll = input(false);
@@ -475,17 +479,8 @@ export class OrderList {
     this.removing.set(id);
   }
 
-  /** The creatures a player's character keeps with its concentration: its own creatures of a casting (they carry the group the combat made), whatever the spell. */
   protected heldBy(c: Combatant): readonly Combatant[] {
-    return isPlayer(c) && c.concentrationSpell
-      ? this.rows().filter(
-          (x) =>
-            isCreature(x) &&
-            x.ownerCharacterId === c.characterId &&
-            !!x.summonGroupId &&
-            !x.defeated,
-        )
-      : [];
+    return heldBy(c, this.rows());
   }
 
   protected held(c: Combatant): string {

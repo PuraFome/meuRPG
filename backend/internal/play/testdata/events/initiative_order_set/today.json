@@ -757,6 +757,7 @@
   "run_before": 1,
   "side": "x",
   "side_before": "x",
+  "name_seen": true,
   "cover_mark": "x",
   "cover_mark_before": "x",
   "cover": "x",

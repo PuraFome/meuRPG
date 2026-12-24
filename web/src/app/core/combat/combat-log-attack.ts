@@ -315,7 +315,7 @@ export function castText(e: CombatLogEntry, ctx: LogContext): { text: string; ca
       !t.noEffectReason,
   );
   const name = `${e.keyNamePt || 'uma magia'}${circle}`;
-  const ended = e.spell?.concentrationEndedKey ? '. A concentração anterior acabou' : '';
+  const ended = e.spell?.concentrationEnded ? '. A concentração anterior acabou' : '';
   const tail = `${metamagicNote(e.spell)}${ended}`;
   const struck = struckCastText(name, targets, 'conjurou', tail);
   if (struck) {

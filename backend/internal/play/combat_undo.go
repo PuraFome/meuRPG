@@ -138,8 +138,7 @@ var chainRules = []func(c chainEvent) chainVerdict{
 	chainHeld,
 	chainProtection,
 	chainResistance,
-	chainReactionMode,
-	chainSunlight,
+	chainSwitch,
 	chainHeldFall,
 	chainRevive,
 	chainHideDecision,
@@ -315,19 +314,13 @@ func chainProtection(c chainEvent) chainVerdict {
 	return chainGoOn
 }
 
-// chainReactionMode: the master's choice of how a monster's Parry is decided changes nothing an undo could put
-// back, so it never closes the chain: the undo goes on to the action before it.
-func chainReactionMode(c chainEvent) chainVerdict {
-	if c.row.Kind == eventMonsterReactionSet {
-		return chainSkip
-	}
-	return chainGoOn
-}
+// switchKinds are the master's switches: how a monster's Parry is decided, the sunlight and who reads the name of a
+// concentration. Calling the switch again changes it back, so the undo passes over them.
+var switchKinds = []string{eventMonsterReactionSet, eventSunlightSet, eventConcentrationNameSet}
 
-// chainSunlight: the master's switch of the sunlight changes nothing an undo could put back, so it never closes
-// the chain either.
-func chainSunlight(c chainEvent) chainVerdict {
-	if c.row.Kind == eventSunlightSet {
+// chainSwitch: a switch never closes the chain: the undo goes on to the action before it.
+func chainSwitch(c chainEvent) chainVerdict {
+	if slices.Contains(switchKinds, c.row.Kind) {
 		return chainSkip
 	}
 	return chainGoOn

@@ -605,6 +605,25 @@ service CombatService {
   //   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
   rpc SetCombatantSide(SetCombatantSideRequest) returns (SetCombatantSideResponse);
 
+  // SetConcentrationNameSeen says whether the players read the name of what a
+  // combatant concentrates on (`Combatant.concentration_spell` and
+  // `concentration_spell_name_pt`). It is for a combatant of any kind, and holds
+  // until the combat ends, through later concentrations. With nothing chosen,
+  // the name is read when the combatant is on the party's side and its
+  // concentration holds no effect the master hid. The master and the
+  // combatant's own player read the name in any case. A readied spell is the master's and the readier's player's
+  // whatever was chosen (RN-10). Only the master may call it. It is a session
+  // event, `concentration_name_set`, that writes no line of anybody's log. The
+  // undo passes over it, as over `sunlight_set`: it goes on to the action before
+  // it, and calling this again is what changes the choice back.
+  //
+  // Errors:
+  //   - `not_found`: the combatant is not in this combat, or an id is malformed.
+  //   - `permission_denied`: the caller is a player.
+  //   - `invalid_argument`: the idempotency key is malformed.
+  //   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED).
+  rpc SetConcentrationNameSeen(SetConcentrationNameSeenRequest) returns (SetConcentrationNameSeenResponse);
+
   // SetCombatantMount marks an NPC or a creature as a willing mount (SRD 5.1, "Mounted Combat": a willing
   // creature that is at least one size larger than its rider), or takes the mark off. `kind` is "controlled" (it
   // obeys its rider), "independent" (it keeps its own turn) or "" (not a mount). A player's character is never a mount. The mark is the
@@ -2499,13 +2518,15 @@ message Encounter {
   // (in the order) that still acts, so a group of one works as it always did.
   // Empty in SETUP, when ENDED, and when nobody acts. For a player it is also
   // empty when every member who acts is hidden from them (then master_turn is
-  // true) and when the group on turn is NPCs alone with two or more members
-  // they see: no member is picked at random, `turn_group_ids` lists them and
-  // the app says "Vez dos Goblins".
+  // true) and when the group on turn is NPCs alone with two or more members they
+  // see: no member is picked at random, `turn_group_ids` lists them and the app
+  // says "Vez dos Goblins".
   string current_combatant_id = 9;
   // True when everyone who acts in the turn is a combatant the caller may not
-  // see: the app shows "Vez do mestre" (or "Falta o mestre" when a visible
-  // member already ended). Always false for the master.
+  // see, and when nobody acts, effect or concentration saving throws hold the
+  // combat and the caller sees none of who makes them: the app shows "Vez do
+  // mestre" (or "Falta o mestre" when a visible member already ended). Always
+  // false for the master.
   bool master_turn = 10;
   // The combatants the caller sees, in turn order: by initiative, highest
   // first; combatants without an initiative yet come last.
@@ -2563,7 +2584,9 @@ message Encounter {
   // What the combat waits for, as the caller may read it (PM-04a): unset when
   // nothing waits. It says "Esperando o mestre" for a reactor that is an NPC or
   // that the caller does not see, and "Esperando a reação de Sálvia" only for a
-  // player's character the caller sees; never which NPC, and never why.
+  // player's character the caller sees; never which NPC, and never why. A saving
+  // throw of an effect or of a concentration is in the line only of a caller who
+  // sees who makes it, or when a player's combatant makes it.
   ReactionWait reaction_wait = 23;
   // True when the turn waits for the master to answer something the caller is not
   // told (the master reads `pending_hidden_reveals`): the app says "Esperando o
@@ -3184,9 +3207,11 @@ message Combatant {
   int32 death_successes = 26;
   int32 death_failures = 27;
   // The conditions the master marked ("caído", "envenenado"; RN-22), and the
-  // spell it is concentrating on, if any. A readied spell holds the
-  // concentration: the master and the owner get its key, everybody else gets
-  // nothing (RN-10).
+  // key of the spell it is concentrating on, if any. The key goes to the master,
+  // to the combatant's own player, and to the others when the players read the
+  // name of that combatant's concentration now (see `concentration_name_seen`).
+  // A readied spell holds the concentration: only the master and the owner get
+  // its key (RN-10).
   repeated string conditions = 28;
   string concentration_spell = 29;
   // The armor class from its sheet ("CA 15"). Only the master gets it: a
@@ -3215,9 +3240,9 @@ message Combatant {
   repeated AdvantageSource death_save_sources = 126;
   // The conditions' Portuguese names, in the same order as `conditions`.
   repeated string condition_names_pt = 33;
-  // The Portuguese name of `concentration_spell` ("Teia"); empty when the
-  // combatant is not concentrating. Filled for everyone who sees the combatant,
-  // like `condition_names_pt`.
+  // The Portuguese name of `concentration_spell` ("Teia"), with the same
+  // audience: empty when the combatant is not concentrating, and for a reader who
+  // does not get the key.
   string concentration_spell_name_pt = 34;
   // The XP the NPC gives when defeated (the sheet's xp_value, copied when it
   // joined the fight): the end-of-combat summary adds up the defeated ones.
@@ -3482,6 +3507,17 @@ message Combatant {
   bool squeezed = 141;
   // The squares it holds while it squeezes, in reading order, for the viewers of `squeezed`. Empty when it does not squeeze.
   repeated SunlightSquare squeezed_squares = 142;
+
+  // It is concentrating on a spell. Everyone who sees the combatant gets it. A
+  // readied spell holds a concentration that only the master and the owner get
+  // (RN-10): false for everybody else.
+  bool concentrating = 152;
+  // Whether the players read the name of the concentration now: what the master
+  // chose with SetConcentrationNameSeen, else true when the combatant is on the
+  // party's side and its concentration holds no effect the master hid. Set while
+  // it concentrates on a spell that others are told of, unset otherwise. Only the
+  // master gets it.
+  optional bool concentration_name_seen = 153;
   // Set for a combatant that rolled its initiative in a running combat and whose first turn
   // has not begun. Only the master and the combatant's own player get it.
   FirstTurn first_turn = 131;
@@ -4134,6 +4170,23 @@ message SetCombatantSideRequest {
 
 // SetCombatantSideResponse returns the combat after the change.
 message SetCombatantSideResponse {
+  Encounter encounter = 1;
+}
+
+// SetConcentrationNameSeenRequest chooses whether the players read the name of
+// what a combatant concentrates on.
+message SetConcentrationNameSeenRequest {
+  string campaign_id = 1;
+  string idempotency_key = 2;
+  string encounter_id = 3;
+  // A combatant of any kind (a UUID).
+  string combatant_id = 4;
+  // True: the players who see the combatant read the name.
+  bool seen = 5;
+}
+
+// SetConcentrationNameSeenResponse returns the combat after the change.
+message SetConcentrationNameSeenResponse {
   Encounter encounter = 1;
 }
 
@@ -6686,7 +6739,8 @@ enum CombatLogKind {
   // The master confirmed a character's death: the target.
   COMBAT_LOG_KIND_DEATH_CONFIRMED = 11;
   // The conditions or the concentration of a combatant changed: the target,
-  // `conditions` and `concentration_ended_key`.
+  // `conditions`, `concentration_ended` and, for the master and the combatant's
+  // player, `concentration_ended_key`.
   COMBAT_LOG_KIND_CONDITIONS_CHANGED = 12;
   // A member of a joint turn ended their part and the turn goes on ("Brisa
   // encerrou a parte dela"): the actor. The last part to end is not a line:
@@ -6960,7 +7014,8 @@ message CombatLogEntry {
   // DEATH_SAVE: the save.
   CombatLogDeathSave death_save = 21;
   // CONDITIONS_CHANGED: the combatant's conditions now (keys of the SRD's), and
-  // the spell it stopped concentrating on, if it did.
+  // the spell it stopped concentrating on, if it did. The key is the master's and
+  // the combatant's player's; `concentration_ended` says that it stopped.
   repeated string conditions = 22;
   string concentration_ended_key = 23;
   // ATTACK: Escudo stopped the hit; `outcome` is MISS and there is no damage.
@@ -7088,6 +7143,10 @@ message CombatLogEntry {
   // AttackRoll.duplicate_roll. The face and the number needed are for the master and the
   // attacker's player only.
   DuplicateRoll duplicate_roll = 135;
+
+  // CONDITIONS_CHANGED and ACTION_READIED: a concentration ended. Everyone who gets the entry reads it, but for one that
+  // held a readied spell, and the entry of a Ready: the master and the readier's player alone (RN-10).
+  bool concentration_ended = 140;
 }
 
 // CombatLogMountSave is the line of a rider's save to stay on its mount, or of its fall.
@@ -7379,7 +7438,8 @@ message CombatLogSpell {
   repeated CombatLogSpellTarget targets = 2;
   // The spell needs concentration.
   bool concentrating = 3;
-  // The spell the caster stopped concentrating on to cast this one.
+  // The spell the caster stopped concentrating on to cast this one. Only the master
+  // and the caster's player.
   string concentration_ended_key = 4;
   // The same four as SpellCast, with the same visibility: effect_kind and the
   // condition for everyone who gets the entry, the pool roll for the master and
@@ -7401,6 +7461,9 @@ message CombatLogSpell {
   bool failed = 32;
   // Why it failed, in Portuguese. Only the master.
   string failed_why_pt = 33;
+  // The caster stopped concentrating on a spell to cast this one. Everyone who gets the entry reads it, but for one that
+  // held a readied spell: the master and the caster's player alone (RN-10).
+  bool concentration_ended = 34;
   // The cast laid its area on the map as a zone (Encounter.zones), whose card says what the spell leaves to the master.
   // Only the master. For everybody else it is false and means "not told", NOT "no area was laid". It says what the cast
   // did: a zone that ends or is taken away later does not change it.

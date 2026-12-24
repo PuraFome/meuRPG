@@ -103,7 +103,7 @@ The reasons that carry it are `CASTING_TIME_TOO_LONG`, `BONUS_ACTION_SPELL_LIMIT
 `REACTION_ONLY_WHEN_HIT` and `REACTION_ONLY` have none either: the row already says that the app asks, and the screen shows "Só fora da sua vez" or "Só quando o gatilho acontecer".
 An effect or a condition writes its own sentence instead (`explainEffectReason`), and it wins when the combatant cannot act.
 
-**Concentration.** A concentration spell puts its name in `concentration_spell`; casting another swaps it, and the log says which ended (see [Attacks and damage](attacks-and-damage.md#conditions-and-concentration)).
+**Concentration.** A concentration spell puts its name in `concentration_spell`; casting another swaps it, and the log says that one ended, naming it to the master and to the caster's own player (see [Attacks and damage](attacks-and-damage.md#conditions-and-concentration)).
 The cast sheets show a damage cantrip's dice from `Attack.spell_dice`, never from the first row of the spell's table.
 
 ## Spells that read HP
@@ -220,6 +220,8 @@ The slot, targets and dice are checked by the server alone: `invalid_argument` c
   That is the character's warlock list, the patron's expanded list included.
   `Derived.SpellStanding` is the one place that answers it: the cast menu, the cast plan and `GetSummonOptions` read it, so a slot cast of a book spell is refused as not the caster's.
 - **A combat that starts does not cancel a long cast.** The combatant carries the concentration (`spell_casts.carried_encounter_id`, given back when the combat ends), the caster spends the action each turn, and the cast can be confirmed only outside combat (`IN_COMBAT`).
+  While carried, the cast's `concentrating` is set only for a reader who reads the name of the combatant's concentration.
+  The list asks with the combat's own viewer: a combatant the reader does not see on the fog map sets nothing.
   `combatants.mage_armor_ac` copies Mage Armor's armor class when a combat starts or the character joins.
 
 What the server applies when the spell takes effect:

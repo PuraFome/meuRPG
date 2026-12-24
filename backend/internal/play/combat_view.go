@@ -29,6 +29,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
 // Who sees what in a combat (RN-10, RN-20). The master sees everything. A
@@ -142,6 +143,12 @@ func (v combatViewer) answersForPlayer() bool { return v.master && !v.mayGoPast(
 
 // readsRulesOf says whether the viewer reads the rules the combatant broke in an action: the master, and its own player.
 func (v combatViewer) readsRulesOf(breaker playdb.Combatant) bool { return v.master || v.owns(breaker) }
+
+// readsEveryConcentrationOf says the viewer reads whatever the combatant concentrates on, and its name: the master, and its
+// own player.
+func (v combatViewer) readsEveryConcentrationOf(c playdb.Combatant) bool {
+	return v.master || v.owns(c)
+}
 
 // seesAt says whether the viewer sees the combatant standing on the square, as it
 // stood there at some moment (an opportunity offer's square, a move's old one): a
@@ -434,23 +441,41 @@ type turnView struct {
 //   - A group of NPCs alone is the master's: the player gets the members they
 //     see so the app can say "Vez dos Goblins", but no member is made the
 //     current one when there are two or more, and no flags.
+//   - The turn of a creature the player does not see lasts, for that player,
+//     until its saving throws are answered (saveMakers).
 func (d *encounterData) turnFor(v combatViewer) turnView {
 	if d.enc.Status != statusActive {
 		return turnView{}
 	}
 	members := turnMembers(d.cs)
+	if !v.master {
+		return playerTurn(v, members, d.saveMakers())
+	}
 	first, someone := firstActing(members)
 	if !someone {
 		return turnView{}
 	}
-	if v.master {
-		return turnView{currentID: first.ID, groupIDs: idsOf(members), flags: true}
-	}
-	return playerTurn(v, members)
+	return turnView{currentID: first.ID, groupIDs: idsOf(members), flags: true}
 }
 
-// playerTurn is the turn a player is told, from the members of the group on turn.
-func playerTurn(v combatViewer, members []playdb.Combatant) turnView {
+// saveMakers are who makes each saving throw of an effect or of a concentration that holds the combat.
+func (d *encounterData) saveMakers() []playdb.Combatant {
+	var out []playdb.Combatant
+	for _, w := range holding(d.openWindows) {
+		if kind := reaction.Kind(w.Kind); kind != reaction.EffectSave && kind != reaction.Concentration {
+			continue
+		}
+		if i := slices.IndexFunc(d.cs, func(c playdb.Combatant) bool { return c.ID == conv.OrZero(w.ReactorID) }); i >= 0 {
+			out = append(out, d.cs[i])
+		}
+	}
+	return out
+}
+
+// playerTurn is the turn a player is told, from the members of the group on turn and who makes the
+// saving throws that wait. With nobody acting, the turn goes on only while there are such throws and
+// the player sees none of who makes them: it is then the master's.
+func playerTurn(v combatViewer, members, saving []playdb.Combatant) turnView {
 	var seen []playdb.Combatant
 	for _, c := range members {
 		if v.sees(c) {
@@ -460,6 +485,9 @@ func playerTurn(v combatViewer, members []playdb.Combatant) turnView {
 	hasPlayer := slices.ContainsFunc(members, inParty) // a player's character or its creature: a player plays it
 	first, visibleActs := firstActing(seen)
 	if !visibleActs {
+		if _, acts := firstActing(members); !acts && (len(saving) == 0 || slices.ContainsFunc(saving, v.sees)) {
+			return turnView{}
+		}
 		return turnView{masterTurn: true, groupIDs: idsOf(seen), flags: hasPlayer} // only hidden members act
 	}
 	if !hasPlayer && len(seen) > 1 {
@@ -609,7 +637,7 @@ func (r combatantReader) read(c playdb.Combatant) *playv1.Combatant {
 	if c.Kind == kindPlayer { // a creature's character_id is its owner's: never the owner's vitals
 		vit = r.vitals[c.CharacterID]
 	}
-	p := combatantToProto(c, v, r.ties[c.ID], vit, r.armorClass[sheetKey(c)], r.npcs[sheetKey(c)].portrait, actsNow(e, c), r.names, r.standing[c.ID])
+	p := combatantToProto(c, d.states, v, r.ties[c.ID], vit, r.armorClass[sheetKey(c)], r.npcs[sheetKey(c)].portrait, actsNow(e, c), r.names, r.standing[c.ID])
 	mountFor(p, c, d.cs, v)
 	if v.master {
 		r.masterView(p, c)
@@ -652,10 +680,10 @@ func (r combatantReader) masterView(p *playv1.Combatant, c playdb.Combatant) {
 // its sheet's portrait, for the master's copy only (0 and "" when unknown).
 // onTurn says it acts now: it is in the group on turn and its part has not
 // ended, in a running combat.
-func combatantToProto(c playdb.Combatant, v combatViewer, tieUnresolved bool, vitals *playv1.CharacterVitals, armorClass int32, portrait string, onTurn bool, names func(key string) string, standing grid.Surface) *playv1.Combatant {
+func combatantToProto(c playdb.Combatant, states []playdb.CombatantState, v combatViewer, tieUnresolved bool, vitals *playv1.CharacterVitals, armorClass int32, portrait string, onTurn bool, names func(key string) string, standing grid.Surface) *playv1.Combatant {
 	controls := v.owns(c)          // the caller's player plays it: their character or its creature
 	detail := v.master || controls // the numbers of the turn: the master's and the player's
-	out := publicCombatant(c, v, controls)
+	out := publicCombatant(c, states, v, controls)
 	for _, key := range c.Conditions {
 		out.ConditionNamesPt = append(out.ConditionNamesPt, names(key))
 	}
@@ -691,31 +719,34 @@ func combatantToProto(c playdb.Combatant, v combatViewer, tieUnresolved bool, vi
 		out.HitPointsMaxBonus = c.HpMaxBonus
 	}
 	if v.master {
-		masterFields(out, c, tieUnresolved, vitals, armorClass, portrait)
+		masterFields(out, c, states, tieUnresolved, vitals, armorClass, portrait)
 	}
 	out.State = stateWordFor(out.State, c, v, vitals)
 	return out
 }
 
 // publicCombatant is the Combatant with what every viewer who sees it reads.
-func publicCombatant(c playdb.Combatant, v combatViewer, controls bool) *playv1.Combatant {
+func publicCombatant(c playdb.Combatant, states []playdb.CombatantState, v combatViewer, controls bool) *playv1.Combatant {
 	out := &playv1.Combatant{
-		Id:                 c.ID,
-		Label:              c.Label,
-		Kind:               kindToProto[c.Kind],
-		Mine:               controls && c.Kind == kindPlayer, // only their own character is "mine"; the web finds its combatant with it
-		ControlledByMe:     controls,
-		Placed:             placed(c),
-		State:              stateOf(c),
-		Defeated:           c.Defeated,
-		DeathSuccesses:     c.DeathSuccesses,
-		DeathFailures:      c.DeathFailures,
-		Conditions:         c.Conditions,
-		ConcentrationSpell: conv.OrZero(c.ConcentrationSpell),
-		Side:               sideProto(c.Side),
-		Size:               sizeProto(c.Size),
-		SpaceSquares:       spaceSquares(c.Size),
-		CoverMark:          apiwords.CoverDegree(markKeyOf(c)),
+		Id:             c.ID,
+		Label:          c.Label,
+		Kind:           kindToProto[c.Kind],
+		Mine:           controls && c.Kind == kindPlayer, // only their own character is "mine"; the web finds its combatant with it
+		ControlledByMe: controls,
+		Placed:         placed(c),
+		State:          stateOf(c),
+		Defeated:       c.Defeated,
+		DeathSuccesses: c.DeathSuccesses,
+		DeathFailures:  c.DeathFailures,
+		Conditions:     c.Conditions,
+		Concentrating:  v.readsConcentration(c),
+		Side:           sideProto(c.Side),
+		Size:           sizeProto(c.Size),
+		SpaceSquares:   spaceSquares(c.Size),
+		CoverMark:      apiwords.CoverDegree(markKeyOf(c)),
+	}
+	if v.readsConcentrationName(c, states) {
+		out.ConcentrationSpell = conv.OrZero(c.ConcentrationSpell)
 	}
 	if v.deathHiddenFrom(c) {
 		// The table keeps the death saves to the owner and the master (RN-24): the
@@ -1184,9 +1215,12 @@ func (v combatViewer) readsKeptOff(condition string, target playdb.Combatant) bo
 }
 
 // masterFields are what only the master reads of a combatant.
-func masterFields(out *playv1.Combatant, c playdb.Combatant, tieUnresolved bool, vitals *playv1.CharacterVitals, armorClass int32, portrait string) {
+func masterFields(out *playv1.Combatant, c playdb.Combatant, states []playdb.CombatantState, tieUnresolved bool, vitals *playv1.CharacterVitals, armorClass int32, portrait string) {
 	out.Hidden = c.Hidden
 	out.TieUnresolved = tieUnresolved
+	if concentrationTold(c) { // whether the players read the name now
+		out.ConcentrationNameSeen = new(nameSeenByPlayers(c, states))
+	}
 	if armorClass > 0 {
 		out.ArmorClass = new(armorClass)
 	}

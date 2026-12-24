@@ -2172,7 +2172,8 @@ type OutsideCast struct {
 	// The minutes the casting takes (the ritual's 10 included); 0 when it was cast at once.
 	CastingMinutes int32 `protobuf:"varint,11,opt,name=casting_minutes,json=castingMinutes,proto3" json:"casting_minutes,omitempty"`
 	// Whether the caster concentrates on it (while it is being cast, and while it lasts if
-	// the spell needs concentration).
+	// the spell needs concentration). While a combat carries the cast, unset for a reader
+	// who does not read the name of the caster's concentration (Combatant.concentration_spell).
 	Concentrating bool `protobuf:"varint,12,opt,name=concentrating,proto3" json:"concentrating,omitempty"`
 	// Whether the spell lasts after the cast, and for how long (0: no time to count). The
 	// app does not count the time: the spell ends by EndActiveSpell, the caster's concentration,

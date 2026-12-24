@@ -6152,7 +6152,8 @@ type WatchGameSessionResponse_TurnChanged struct {
 	// turn is hidden from them: then master_turn is true.
 	CurrentCombatantId string `protobuf:"bytes,3,opt,name=current_combatant_id,json=currentCombatantId,proto3" json:"current_combatant_id,omitempty"`
 	// True when the one on turn is a combatant the member may not see: the
-	// app shows "Vez do mestre". Always false for the master.
+	// app shows "Vez do mestre". It follows Encounter.master_turn. Always false
+	// for the master.
 	MasterTurn bool `protobuf:"varint,4,opt,name=master_turn,json=masterTurn,proto3" json:"master_turn,omitempty"`
 	// The combat's revision (Encounter.revision) with the turn changed, for the
 	// master only: a screen that already holds a newer combat ignores this event

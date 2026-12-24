@@ -39,6 +39,8 @@ type castLens struct {
 	hidden map[string]bool
 	// rules are the rules the master went past in each cast, by cast id.
 	rules map[string][]playv1.MasterRule
+	// named are the casters of the casts a combat carries whose concentration's name the reader reads.
+	named map[string]bool
 	// outside says the reader is out of a scene open to only some players now: it rules the casts that keep no audience (outsideOf).
 	outside bool
 	content *rules.Content
@@ -71,6 +73,9 @@ func (s *Service) lensFor(ctx context.Context, m authz.Membership, rows []playdb
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return l, err
 	}
+	if err := s.readCarried(ctx, &l, m, rows); err != nil {
+		return l, err
+	}
 	content, err := s.roster.RulesContent(ctx, nil, m.CampaignID)
 	if err != nil {
 		return l, err
@@ -79,6 +84,46 @@ func (s *Service) lensFor(ctx context.Context, m authz.Membership, rows []playdb
 	// Only the casts whose rules the viewer reads are asked for.
 	l.rules, err = s.rulesOfCasts(ctx, viewerOf(m), slices.DeleteFunc(slices.Clone(rows), func(r playdb.SpellCast) bool { return !l.readsRulesOf(r.CasterID) }))
 	return l, err
+}
+
+// readCarried reads, once for the answer, the combatants of the combat that carries the casts, as the combat's own answer
+// reads them: a combatant the reader does not see on the map tells nothing.
+func (s *Service) readCarried(ctx context.Context, l *castLens, m authz.Membership, rows []playdb.SpellCast) error {
+	i := slices.IndexFunc(rows, func(r playdb.SpellCast) bool {
+		return r.Concentrating && r.CarriedEncounterID != nil && !l.readsRulesOf(r.CasterID)
+	})
+	if i < 0 {
+		return nil
+	}
+	enc, err := s.queries.GetEncounterByID(ctx, *rows[i].CarriedEncounterID)
+	if err != nil {
+		return fmt.Errorf("read the combat: %w", err)
+	}
+	cs, err := s.queries.ListCombatants(ctx, enc.ID)
+	if err != nil {
+		return fmt.Errorf("list the combatants: %w", err)
+	}
+	states, err := s.queries.ListCombatantStates(ctx, enc.ID)
+	if err != nil {
+		return fmt.Errorf("list the states: %w", err)
+	}
+	v, err := s.viewerFor(ctx, m, enc, cs)
+	if err != nil {
+		return err
+	}
+	l.named = map[string]bool{}
+	for _, c := range cs {
+		if !isCreature(c) && (v.sees(c) || v.owns(c)) && v.readsConcentrationName(c, states) {
+			l.named[c.CharacterID] = true
+		}
+	}
+	return nil
+}
+
+// concentrating says the viewer reads that the caster concentrates on the cast: the master and the caster's own player
+// always, anyone else, while a combat carries it, only with the name of the combatant's concentration (RN-10, RN-22).
+func (l castLens) concentrating(r playdb.SpellCast) bool {
+	return r.Concentrating && (r.CarriedEncounterID == nil || l.readsRulesOf(r.CasterID) || l.named[r.CasterID])
 }
 
 // rulesOfCasts reads the rules each cast went past from the event that recorded it.
@@ -134,8 +179,8 @@ func (l castLens) outsideOf(r playdb.SpellCast) bool {
 	return castrow.Outside(r.Audience, l.userID, l.outside)
 }
 
-// readsRulesOf says the viewer reads the rules a cast of the character went past: the master, and the player of the
-// caster, who broke them.
+// readsRulesOf says the viewer reads the rules a cast of the character went past, and always whether it is concentrated
+// on: the master, and the player of the caster.
 func (l castLens) readsRulesOf(casterID string) bool { return l.master || l.mine(casterID) }
 
 // sees says the viewer may read the cast at all: a player never reads a secret cast, nor one by an
@@ -167,7 +212,7 @@ func (l castLens) view(r playdb.SpellCast) *playv1.OutsideCast {
 	out := &playv1.OutsideCast{
 		Id: r.ID, SpellKey: r.SpellKey, SpellNamePt: l.name(r.SpellKey), CasterId: l.idOf(r.CasterID), CasterName: caster.Name,
 		CasterIsNpc: !caster.Player, Status: castrow.StatusProto[r.Status], Ritual: r.Ritual, SlotLevel: r.SlotLevel, SlotPact: r.SlotPact,
-		CastingMinutes: r.CastingMinutes, Concentrating: r.Concentrating, Lasts: r.Lasts,
+		CastingMinutes: r.CastingMinutes, Concentrating: l.concentrating(r), Lasts: r.Lasts,
 		StartedAt: timestamppb.New(r.StartedAt), DiceCount: r.DiceCount, DiceSides: r.DiceSides, Faces: r.RollFaces,
 		RollTotal: r.RollTotal, Physical: r.Physical,
 	}

@@ -122,16 +122,18 @@ const (
 // The kinds of migration 00090. Traps and treasure are written by package maps through
 // AppendEvent, the rest by this package.
 const (
-	eventTrapNoticed        = "trap_noticed"
-	eventTrapSearched       = "trap_searched"
-	eventTrapTriggered      = "trap_triggered"
-	eventTrapDisarmed       = "trap_disarmed"
-	eventTrapRevealed       = "trap_revealed"
-	eventTreasureFound      = "treasure_found"
-	eventTreasureUnfound    = "treasure_unfound"
-	eventCoverSet           = "cover_set"
-	eventSideSet            = "side_set"
-	eventOpportunityOffered = "opportunity_offered"
+	eventTrapNoticed     = "trap_noticed"
+	eventTrapSearched    = "trap_searched"
+	eventTrapTriggered   = "trap_triggered"
+	eventTrapDisarmed    = "trap_disarmed"
+	eventTrapRevealed    = "trap_revealed"
+	eventTreasureFound   = "treasure_found"
+	eventTreasureUnfound = "treasure_unfound"
+	eventCoverSet        = "cover_set"
+	eventSideSet         = "side_set"
+	// The master chose who reads the name of a combatant's concentration (SetConcentrationNameSeen).
+	eventConcentrationNameSet = "concentration_name_set"
+	eventOpportunityOffered   = "opportunity_offered"
 	// eventHiddenRevealAnswered is the master's answer to the question an area spell
 	// of a player left (hidden_reveals): reveal the hidden creatures it hit, or keep
 	// them hidden.
@@ -221,6 +223,8 @@ type combatTx struct {
 	// that it answers a window that holds nothing (combat_quiet_save.go).
 	roller              string
 	lateAnswer, unheard bool
+	// dealer is who dealt the damage that is landing, empty for one with no attacker.
+	dealer string
 	// meta is the Metamagic of the casting in progress (nil without it).
 	meta *castMeta
 	// sculpted are the creatures the caster's Sculpt Spells spares in the casting in

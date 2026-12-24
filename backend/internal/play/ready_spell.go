@@ -324,13 +324,19 @@ func heldSpellView(out *playv1.Combatant, readied *playv1.ReadiedAction, c playd
 	}
 }
 
-// concentrationEndedFor is the concentration a line says ended, as the viewer reads it: the one that held a readied
-// spell is the master's and the readier's player's (RN-10).
+// concentrationEndedFor is the key of the concentration a line says ended, as the viewer reads it: the master's and the
+// caster's player's alone, whatever the master chose for the name (RN-10).
 func concentrationEndedFor(key string, v combatViewer, who playdb.Combatant) string {
-	if key == concentrationReadied && !v.master && !v.owns(who) {
+	if !v.master && !v.owns(who) {
 		return ""
 	}
 	return key
+}
+
+// concentrationEndedSeen says the viewer reads that a concentration ended: everyone who reads the line, but for the one
+// that held a readied spell, which is the master's and the readier's player's (RN-10).
+func concentrationEndedSeen(key string, v combatViewer, who playdb.Combatant) bool {
+	return key != "" && (key != concentrationReadied || v.readsEveryConcentrationOf(who))
 }
 
 // heldSpellOf is the spell the combatant holds readied when its concentration is the one that holds it, else "".

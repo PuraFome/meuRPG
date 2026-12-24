@@ -589,7 +589,7 @@ The master sees everything.
 
 **Combatants and the log.**
 
-- A hidden NPC does not come at all: not in the order, not on the map, and its turn shows as "Vez do mestre".
+- A hidden NPC does not come at all: not in the order, not on the map, and its turn shows as "Vez do mestre". The turn of a creature a player does not see lasts, for that player, until its saving throws are answered.
 - The combat log omits any line involving a hidden combatant, an NPC's dice and its hit points. A reaction's line follows this rule whichever side of the reaction is hidden: the reactor's own player keeps it, without the other's name. A hidden reactor that counters a player's spell leaves a line that names nobody, and Cutting Words on the roll of a creature hidden since leaves one that names only the bard.
 - A creature's resistances, vulnerabilities and immunities (the nonmagical ones too, listed as "Resistência a perfurante de ataque não mágico" or "... de ataque não mágico nem prateado") are the master's. The damage a player reads on an NPC is the damage as rolled, so neither a halved total nor a missing line tells what the target resists.
 - The same holds for damage on a character after the master applies it (a spell's, a creature action's or a rider's): the target's owner and the master read the amount taken, every other player reads the amount as rolled, so the line never tells what the target resists.
@@ -761,11 +761,18 @@ An invisible creature outlined by Faerie Fire gets nothing from being invisible,
 A hide of an outlined creature still counts.
 The racial advantages on saving throws that hold against one kind of source (the halfling's Bravura against being frightened, the elf's Ancestral Feérico against being charmed, the gnome's Esperteza Gnômica on Intelligence, Wisdom and Charisma saves against magic, the dwarf's Resiliência Anã against poison) apply by themselves when the app knows what the save is against: a spell's save (magic, and poison, charm or fear when the spell deals or imposes them), the save of an effect that lasts (magic for a spell's, plus what the effect gives) and a trap's (poison, charm, fear), and the roll card says which trait gives the advantage. A save with no known source (the concentration save, a save the master asks for) keeps the sheet's reminder, and the master decides.
 The master sets a combatant's conditions and ends concentration; a player ends only the concentration of their own character.
+Everyone who sees a combatant reads that it is concentrating.
+The master and the combatant's own player read the name of the spell.
+The others read the name of the party's and not of an enemy's, until the master chooses for that combatant.
+Until then, the others do not read the name of a concentration while it holds an effect the master hid.
+The master's choice holds until the combat ends, through later concentrations.
+A readied spell's concentration is read only by the master and the readier's player (RN-10).
 When a concentrating character takes damage, the game asks its owner for the concentration save: Constitution against DC 10 or half the damage, whichever is higher (RN-31).
 The concentration save counts the whole blow, what the temporary hit points absorbed included.
+The log line of a concentration save names the spell to the master and the saver's own player; anyone else reads that the concentration was kept, with no name, and has no line for a failed save.
 A spell that deals two damage types gives one reminder for the cast, from the sum of what landed.
 The master's card reads "Teste de Constituição, 22 de dano, CD 11", with the whole damage of the blow; nobody else reads the DC.
-Casting a second concentration spell ends the first, and the log says which one ended.
+Casting a second concentration spell ends the first, and the log says that it ended; which spell it was is read by the master and the caster's own player.
 A readied spell holds the concentration until it is released or lost (RN-31): readying a spell ends another concentration, and the end of its concentration loses the spell.
 A spell or the master that ends concentration on a summoning spell (Conjure Animals) dismisses the creatures of that casting.
 A hit one of them already made keeps its damage: the same people roll, apply or discard it after the creature left, on whoever's turn.
@@ -1381,6 +1388,8 @@ Feather Fall asks only for the distance: a player's character is asked about a c
 The fall of a creature of the master's that the player does not see (hidden, or on a square of the fog the player does not see) opens no Feather Fall window, and the creature is not named in one (RN-10).
 An opportunity offer that waits stays when its reactor is blinded and still senses the mover.
 The player of an NPC's reaction reads "Esperando o mestre".
+The concentration save, or the save an effect asks on damage, that a damage roll asks of a creature of the master's the attacker's player does not see holds nothing: the game goes on, and the master answers it when they choose.
+A saving throw of an effect or of concentration that a creature of the master's makes is in the wait only of a player who sees that creature.
 The master answers for every NPC, and may answer for a player (the prompt says so).
 There is no "Pular": every window is answered with "Usar" or "Deixar passar", or it closes by itself and says why, only to its own reactor (the reactor spent its reaction, can no longer act, or what it would react to is gone).
 What a paid reaction bought stays when the reactor can no longer act: the Hellish Rebuke still asks for the saving throw, and Deflect Missiles keeps the reduction; only the throw back is lost.
@@ -1454,7 +1463,7 @@ A player reads only their own windows, and the numbers of the trigger (an attack
   The players who are not the readier's read only that it readied an action, never which spell, its level or that it is a spell.
   Their line of the Ready names no concentration that ended.
   They still see what any ended concentration does: the creature's concentration indicator goes blank and the effects of its earlier concentration spell end.
-  The concentration save of a held spell is the readier's player's and the master's: the other players read only that the table waits for the master.
+  The concentration save of a held spell is the readier's player's and the master's: the other players read no question and no line of it, and a wait for it reads only that the table waits for the master, where a saving throw is in their wait.
   A hidden creature's readied action is the master's alone.
 - **A reaction feature with a trigger** (the feature window).
   The table writes the trigger on the feature: the moments (an enemy starts its turn within a distance, an enemy moves to within it) and the distance.

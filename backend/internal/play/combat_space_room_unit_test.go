@@ -131,7 +131,7 @@ func TestSpaceRoomACombatantSaysTheSideOfItsSpace(t *testing.T) {
 	cs, rider, _ := unseenMount()
 	mount := cs[0]
 	read := func(v combatViewer, c playdb.Combatant) int32 {
-		out := publicCombatant(c, v, false)
+		out := publicCombatant(c, nil, v, false)
 		mountFor(out, c, cs, v)
 		return out.GetSpaceSquares()
 	}

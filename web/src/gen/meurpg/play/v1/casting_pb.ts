@@ -1111,7 +1111,8 @@ export type OutsideCast = Message<"meurpg.play.v1.OutsideCast"> & {
 
   /**
    * Whether the caster concentrates on it (while it is being cast, and while it lasts if
-   * the spell needs concentration).
+   * the spell needs concentration). While a combat carries the cast, unset for a reader
+   * who does not read the name of the caster's concentration (Combatant.concentration_spell).
    *
    * @generated from field: bool concentrating = 12;
    */

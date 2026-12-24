@@ -1776,13 +1776,14 @@ func (e *logEntry) fillDeathSave(c *logViewing, out *playv1.CombatLogEntry) bool
 
 func (e *logEntry) fillConditions(c *logViewing, out *playv1.CombatLogEntry) bool {
 	out.Conditions = e.ev.Conditions
-	if !c.v.master && !c.v.owns(c.actor) { // a condition with no outward sign is the owner's and the master's (RN-10)
+	ended := concentrationEndedSeen(e.ev.ConcEnded, c.v, c.target) // the line's target is who concentrated (parties)
+	if !c.v.master && !c.v.owns(c.actor) {                         // a condition with no outward sign is the owner's and the master's (RN-10)
 		out.Conditions = withoutOwnerOnly(e.ev.Conditions)
-		if concentrationEndedFor(e.ev.ConcEnded, c.v, c.actor) == "" && slices.Equal(out.Conditions, withoutOwnerOnly(e.ev.CondBefore)) {
+		if !ended && slices.Equal(out.Conditions, withoutOwnerOnly(e.ev.CondBefore)) {
 			return false // nothing a player may read changed
 		}
 	}
-	out.ConcentrationEndedKey = concentrationEndedFor(e.ev.ConcEnded, c.v, c.actor)
+	out.ConcentrationEnded, out.ConcentrationEndedKey = ended, concentrationEndedFor(e.ev.ConcEnded, c.v, c.target)
 	return true
 }
 
@@ -1804,7 +1805,8 @@ func (e *logEntry) fillEffectEnd(c *logViewing, out *playv1.CombatLogEntry) bool
 // target's own player's; the caster's d20 the master's and the caster's.
 func (e *logEntry) spellView(v combatViewer, byID map[string]playdb.Combatant) *playv1.CombatLogSpell {
 	caster := byID[e.ev.Actor]
-	out := &playv1.CombatLogSpell{Slot: slotProto(e.ev.Slot, v, caster), Concentrating: e.ev.Concentrate, ConcentrationEndedKey: concentrationEndedFor(e.ev.ConcEnded, v, caster)}
+	out := &playv1.CombatLogSpell{Slot: slotProto(e.ev.Slot, v, caster), Concentrating: e.ev.Concentrate}
+	out.ConcentrationEnded, out.ConcentrationEndedKey = concentrationEndedSeen(e.ev.ConcEnded, v, caster), concentrationEndedFor(e.ev.ConcEnded, v, caster)
 	out.EffectKind, out.PoolRoll, out.EffectConditionKey, out.EffectThreshold = effectHeader(e.ev, v, caster)
 	out.Failed, out.FailedWhyPt = e.ev.Read(v.readsFailureCause())
 	out.MaterialSpent = e.ev.Material && (v.master || v.owns(caster)) // the diamonds are the caster's and the master's line

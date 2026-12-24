@@ -727,8 +727,10 @@ type actionEvent struct {
 	// The side an NPC was set to ("party", "enemy") and the one before, and the
 	// cover the master marked ("none", "half", "three_quarters", "total") and the
 	// one before.
-	Side            string `json:"side,omitempty"`
-	SideBefore      string `json:"side_before,omitempty"`
+	Side       string `json:"side,omitempty"`
+	SideBefore string `json:"side_before,omitempty"`
+	// NameSeen is what the master chose about the name of a concentration.
+	NameSeen        *bool  `json:"name_seen,omitempty"`
 	CoverMark       string `json:"cover_mark,omitempty"`
 	CoverMarkBefore string `json:"cover_mark_before,omitempty"`
 

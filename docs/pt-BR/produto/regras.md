@@ -589,7 +589,7 @@ O mestre vê tudo.
 
 **Combatentes e o registro.**
 
-- Um NPC escondido não vem de jeito nenhum: nem na ordem, nem no mapa, e o turno dele aparece como "Vez do mestre".
+- Um NPC escondido não vem de jeito nenhum: nem na ordem, nem no mapa, e o turno dele aparece como "Vez do mestre". O turno de uma criatura que um jogador não vê dura, para esse jogador, até os testes de resistência dela serem respondidos.
 - O registro do combate omite toda linha que envolva um combatente escondido, os dados de um NPC e os PV dele. A linha de uma reação segue a mesma regra, seja qual for o lado escondido: o jogador de quem reagiu a mantém, sem o nome do outro. Quem reage escondido e anula a magia de um jogador deixa uma linha que não nomeia ninguém, e as Palavras de Interrupção na jogada de uma criatura escondida desde então deixam uma que nomeia só o bardo.
 - As resistências, vulnerabilidades e imunidades de uma criatura (inclusive as a ataques não mágicos, listadas como "Resistência a perfurante de ataque não mágico" ou "... de ataque não mágico nem prateado") são do mestre. O dano que um jogador lê num NPC é o dano como rolado, então nem um total reduzido à metade nem uma linha faltando diz a que o alvo resiste.
 - O mesmo vale para o dano num personagem depois que o mestre o aplica (de magia, de ação de criatura ou de efeito): o dono do alvo e o mestre leem o valor sofrido, os demais jogadores leem o valor como rolado, então a linha nunca diz a que o alvo resiste.
@@ -761,11 +761,18 @@ Uma criatura invisível contornada pelo Fogo das Fadas não ganha nada por estar
 O esconderijo de uma criatura contornada continua contando.
 As vantagens raciais em testes de resistência que valem contra um tipo de fonte (a Bravura do halfling contra ficar amedrontado, o Ancestral Feérico do elfo contra ficar enfeitiçado, a Esperteza Gnômica do gnomo em testes de Inteligência, Sabedoria e Carisma contra magia, a Resiliência Anã do anão contra veneno) se aplicam sozinhas quando o app sabe contra o que é o teste: o de uma magia (magia, e veneno, encanto ou medo quando a magia causa ou impõe), o de um efeito que dura (magia, se for de uma magia, mais o que o efeito dá) e o de uma armadilha (veneno, encanto, medo), e o cartão da rolagem diz qual característica dá a vantagem. Um teste sem fonte conhecida (o de concentração, um teste que o mestre pede) mantém o lembrete da ficha, e o mestre decide.
 O mestre define as condições de um combatente e encerra a concentração; o jogador encerra só a concentração do próprio personagem.
+Quem vê um combatente lê que ele está concentrando.
+O mestre e o jogador do próprio combatente leem o nome da magia.
+Os demais leem o nome se ele é do grupo e não o leem se é inimigo, até o mestre escolher para aquele combatente.
+Até lá, os demais não leem o nome de uma concentração enquanto ela mantém um efeito que o mestre escondeu.
+A escolha do mestre vale até o fim do combate, inclusive nas concentrações seguintes.
+A concentração de uma magia preparada é lida só pelo mestre e pelo jogador de quem a preparou (RN-10).
 Quando um personagem concentrado leva dano, o jogo pede ao dono o teste de resistência de concentração: Constituição contra CD 10 ou metade do dano, o que for maior (RN-31).
 O teste de concentração conta o golpe inteiro, inclusive o que os PV temporários absorveram.
+A linha do teste de concentração no registro diz o nome da magia ao mestre e ao jogador de quem fez o teste; os demais leem que a concentração foi mantida, sem o nome, e não têm linha de um teste que falhou.
 Uma magia que causa dois tipos de dano gera um só lembrete por conjuração, a partir da soma do que acertou.
 O cartão do mestre diz "Teste de Constituição, 22 de dano, CD 11", com o dano inteiro do golpe; ninguém mais lê a CD.
-Conjurar uma segunda magia de concentração encerra a primeira, e o registro diz qual terminou.
+Conjurar uma segunda magia de concentração encerra a primeira, e o registro diz que ela terminou; qual era a magia é lido pelo mestre e pelo jogador de quem conjurou.
 Uma magia preparada mantém a concentração até ser liberada ou perdida (RN-31): preparar uma magia encerra outra concentração, e o fim da concentração faz perder a magia.
 Uma magia, ou o mestre, que encerra a concentração de uma magia de invocação (Conjurar Animais) dispensa as criaturas daquela conjuração.
 O acerto que uma delas já fez mantém o dano: as mesmas pessoas o rolam, aplicam ou descartam depois que a criatura saiu, seja de quem for a vez.
@@ -1381,6 +1388,8 @@ A Queda Suave pede só a distância: o personagem de um jogador é perguntado so
 A queda de uma criatura do mestre que o jogador não vê (escondida, ou em uma casa da névoa que o jogador não vê) não abre janela de Queda Suave, e a criatura não é citada em nenhuma (RN-10).
 Uma oferta de ataque de oportunidade que espera continua quando o reator está cego e ainda percebe quem se move.
 O jogador da reação de um NPC lê "Esperando o mestre".
+O teste de concentração, ou o teste que um efeito pede ao sofrer dano, que uma rolagem de dano pede a uma criatura do mestre que o jogador de quem atacou não vê não segura nada: o jogo segue, e o mestre responde quando quiser.
+O teste de resistência de um efeito ou de concentração que uma criatura do mestre faz só entra na espera de um jogador que vê essa criatura.
 O mestre responde por todo NPC, e pode responder por um jogador (o aviso diz isso).
 Não existe "Pular": toda janela é respondida com "Usar" ou "Deixar passar", ou se fecha sozinha e diz por quê, só para o próprio reator (o reator gastou a reação, não pode mais agir, ou aquilo a que reagiria sumiu).
 O que uma reação paga comprou fica quando o reator não pode mais agir: a Repreensão Infernal ainda pede o teste de resistência, e Defletir Projéteis mantém a redução; só o arremesso de volta se perde.
@@ -1454,7 +1463,7 @@ Um jogador lê só as próprias janelas, e os números do gatilho (um total de a
   Os jogadores que não são o de quem preparou leem só que ela preparou uma ação, nunca qual magia, o nível dela nem que é uma magia.
   A linha do Preparar deles não nomeia nenhuma concentração que acabou.
   Eles ainda veem o que qualquer concentração encerrada faz: o indicador de concentração da criatura fica em branco e os efeitos da magia de concentração anterior terminam.
-  O teste de concentração de uma magia guardada é do jogador de quem preparou e do mestre: os outros jogadores leem só que a mesa espera o mestre.
+  O teste de concentração de uma magia guardada é do jogador de quem preparou e do mestre: os outros jogadores não leem pergunta nem linha dele, e uma espera por ele diz só que a mesa espera o mestre, quando um teste de resistência entra na espera deles.
   A ação preparada de uma criatura escondida é só do mestre.
 - **Uma característica com reação e gatilho** (a janela da característica).
   A mesa escreve o gatilho na característica: os momentos (um inimigo começa o turno a até certa distância, um inimigo se move para dentro dela) e a distância.
