@@ -1263,7 +1263,8 @@ O combate guarda quais criaturas de lados opostos estão a até 1,5 m uma da out
 - **O que desmarca:**
   - um dos dois gasta movimento (andando, rastejando ou num salto em distância; levantar-se e um salto em altura mantêm o par);
   - um dos dois conjura uma magia que o teleporta (Passo Nebuloso), o que leva só os pares de quem conjura;
-  - um dos dois cai a 0 pontos de vida ou sai do combate (a cura não traz o par de volta);
+  - um personagem cai a 0 pontos de vida (a cura não traz o par de volta; desfazer o que o derrubou traz);
+  - um dos dois sai do combate (uma criatura a 0 pontos de vida fica fora da conta enquanto está caída e, se voltar a ficar de pé, está onde estava);
   - o mestre o tira da lista;
   - o mestre diz que um ataque entre os dois é feito de mais longe.
 

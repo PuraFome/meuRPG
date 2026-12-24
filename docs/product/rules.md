@@ -1263,7 +1263,8 @@ The combat keeps which creatures of opposite sides stand within 1.5 m of each ot
 - **What unmarks it:**
   - one of the two spends movement (walking, crawling or a long jump; standing up and a high jump keep the pair);
   - one of the two casts a spell that teleports them (Misty Step), which takes only the caster's pairs;
-  - one of the two drops to 0 hit points or leaves the combat (healing does not bring the pair back);
+  - a character drops to 0 hit points (healing does not bring the pair back; undoing what dropped it does);
+  - one of the two leaves the combat (a creature at 0 hit points is out of the count while it is down, and if it stands again it is where it was);
   - the master takes it off the list;
   - the master says an attack between them is made from farther.
 

@@ -56,7 +56,7 @@ Combat reads the mode from `Encounter.mode`, and the `encounter_changed` hint ca
 ## Who stands beside whom
 
 The server keeps which combatants of opposite sides stand within 5 ft of each other, in the events of the combat and in no table.
-An event's payload may carry `beside`: the pairs put on (`on`), the pairs taken off (`off`), who dropped to 0 hit points (`fell`, which takes every pair of theirs) and whether an attack or a cast made a pair that was not on (`new`).
+An event's payload may carry `beside`: the pairs put on (`on`), the pairs taken off (`off`), which characters dropped to 0 hit points (`fell`, which takes every pair of theirs) and whether an attack or a cast made a pair that was not on (`new`).
 `play/beside` folds them, oldest first, leaving out what an undo or a damage part taken out took back; a pair is "new" until the next `turn_ended`.
 The query (`ListBesideEvents`) reads those fields alone, never the whole payload.
 The reading keeps only pairs of two combatants still in the combat, not defeated and on opposite sides.
@@ -68,10 +68,11 @@ An event with no `beside` says nothing.
 | `combatant_moved` of `SpendMovement` | `off` with every pair of the mover, for a walk, a crawl and a long jump. Not a high jump, not `StandUp` |
 | `spell_cast` of a teleport (Misty Step) | `off` with every pair of the caster; a countered or waiting cast says nothing |
 | `beside_set` | The master's list (`SetCombatantCover` with `set_beside`): `on` for those listed, `off` for the rest of the other side. Secret, no log line, not undoable, and the undo's walk goes past it |
-| Any change that takes a combatant to 0 hit points | `fell`, in the change's own event, or in a `beside_set` when that kind cannot say it (the master's correction of a character's hit points included) |
+| Any change that takes a character's own hit points from above 0 to 0 (`fallOnDrop`) | `fell`, in the change's own event, or in a `beside_set` when that kind cannot say it (the master's correction and a trap's damage included). An undo says none |
 
 A push and a beast form keep the pairs.
 The undo of an action takes back what its event said.
+A creature the master runs, or one a player summoned, says no fall: at 0 it is defeated, its pairs are out of the reading while it is, and they are there when it stands again.
 
 **What the pairs do.**
 In the mode of an attack, a pair is a distance of 5 ft (`modeFacts.near`): a prone target, a paralyzed or unconscious one (the hit is critical), the enemy beside a shooter and the ally beside the target (Pack Tactics).
