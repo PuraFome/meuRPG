@@ -14,7 +14,8 @@ import (
 func bugbearFight(t *testing.T) (*armed, *playv1.Encounter, string, string) {
 	t.Helper()
 	a, e, who := creatureFight(t, true, "monster:bugbear", false)
-	return a, e, who, a.keyOfLine(t, e, who, bugbearJavelin, "Azagaia")
+	key := a.keyOfLine(t, e, who, bugbearJavelin, "Azagaia")
+	return a, e, who, key
 }
 
 // wantJavelin checks the damage opened is the one of the dice said, with the kind of its figure.

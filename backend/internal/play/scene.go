@@ -612,6 +612,9 @@ func (v *sceneViewing) hideActions() {
 	})
 }
 
+// marksNotBySight says the viewer reads the action's "Pela audição ou pelo olfato", the master's alone (RN-10).
+func (v *sceneViewing) marksNotBySight(a link.SceneAction) bool { return v.master && a.NotBySight }
+
 // viewingCharacter finds the caller's own character and what it adds to each action.
 func (s *Service) viewingCharacter(ctx context.Context, v *sceneViewing) error {
 	var err error
@@ -658,7 +661,7 @@ func (s *Service) sceneActionViews(ctx context.Context, v *sceneViewing) ([]*pla
 		view := &playv1.SceneActionView{
 			Id: a.ID, Key: a.Key, Name: a.Name, CheckName: s.roster.SceneCheckName(a.Key),
 			MaxAttempts: clamp32(a.MaxAttempts, 0, maxSceneAttempts), Hidden: a.Hidden,
-			NotBySight: v.master && a.NotBySight,
+			NotBySight: v.marksNotBySight(a),
 		}
 		if v.sees {
 			view.Dc = clamp32(a.DC, 0, maxSceneDC)
