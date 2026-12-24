@@ -5,11 +5,11 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
 
 import { EncounterBlockedReason } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import { article } from '../../../../core/format/article';
 import { STALE_CODES } from '../../../../core/combat/combat-calls';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
+import { creatureSubject } from '../../../../core/combat/commanded-words';
 import { spendWarned } from '../commanded-warned';
 import { combatErrorMessage, encounterBlocked } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
@@ -82,7 +82,7 @@ export interface SpendSheetData {
         }
         <p class="note">
           <mat-icon aria-hidden="true">info</mat-icon>
-          <span>O app não confere o caminho nem o alcance.{{ theCreature() ? '' : ' Combine com o mestre onde você ficou.' }}</span>
+          <span>O app não confere o caminho nem o alcance.{{ settleWith() }}</span>
         </p>
       } @else {
         <p class="note" role="status">Esse combatente não está mais no combate.</p>
@@ -137,12 +137,16 @@ export class SpendSheet {
     turnHas(this.plan().total, this.theCreature() || undefined),
   );
   protected readonly label = computed(() => spendGoLabel(this.view()));
-  /** "O Canhão" for the master who spends for a commanded creature (#874); empty for the player, who reads "você". */
-  protected readonly theCreature = computed(() => {
-    const c = this.who();
-    return this.data.master && c?.actsOnOwnerBonus
-      ? `${article(c.label) === 'a' ? 'A' : 'O'} ${c.label}`
-      : '';
+  /** "O Canhão" for a commanded creature (#874), whose movement is not the player's; else empty, and they read "você". */
+  protected readonly theCreature = computed(() => creatureSubject(this.who()));
+  /** Where the player ended up, for the master to hear. */
+  protected readonly settleWith = computed(() => {
+    const who = this.theCreature();
+    if (!who) {
+      return ' Combine com o mestre onde você ficou.';
+    }
+    const name = `${who.charAt(0).toLowerCase()}${who.slice(1)}`;
+    return this.data.master ? '' : ` Combine com o mestre onde ${name} ficou.`;
   });
   protected readonly stepperLabel = computed(() => {
     const v = this.view();

@@ -20,12 +20,7 @@ import {
   type DamageDie,
   type PairDie,
 } from '../../../../core/combat/combat-client-types';
-import {
-  attackDetail,
-  attackMarksOf,
-  attackName,
-  isCantrip,
-} from '../../../../core/combat/combat-options';
+import { attackMarksOf, attackName, isCantrip } from '../../../../core/combat/combat-options';
 import { combatantInitial, isPlayer } from '../../../../core/combat/combat-view';
 import { isCreature } from '../../../../core/combat/creature-names';
 import { isTheatre } from '../../../../core/combat/theatre';
@@ -48,7 +43,7 @@ import { ExtraDice } from '../../effects/extra-dice/extra-dice';
 import { DamageParts } from '../damage-parts/damage-parts';
 import { GroupSumParts } from './group-sum-parts';
 import { watchGroupSum } from './group-sum-follow';
-import { headingSubtitle, headingTitle } from './attack-heading';
+import { headingSubtitle, headingTitle, headingDetail, orderSpentOf } from './attack-heading';
 import { MultiRoll } from '../../../../shared/multi-roll/multi-roll';
 import { RollModePicker } from '../roll-mode/roll-mode-picker';
 import { AttackDamage } from './attack-damage';
@@ -227,12 +222,11 @@ export class AttackSheet {
   private readonly thrown = !!this.data.catchWindowId;
   /** A reaction that reaches 5 ft. The familiar's attack is a reaction too, with its own reach and range. */
   private readonly opportunityReach = !!this.data.asReaction && !this.data.givenUpAttack;
-  protected readonly detail =
-    this.thrown || this.data.givenUpAttack
-      ? `Reação · ${attackDetail(this.attack)}`
-      : this.opportunityReach
-        ? `Reação · ${attackDetail({ ...this.attack, rangeFt: REACTION_REACH_FT, longRangeFt: 0 })}`
-        : `${this.data.useExtraAction ? 'Ação extra' : 'Ação'} · ${attackDetail(this.attack)}`;
+  protected readonly detail = headingDetail(
+    this.data,
+    this.thrown,
+    this.opportunityReach ? REACTION_REACH_FT : 0,
+  );
   protected readonly cantrip = isCantrip(this.attack);
   protected readonly rangeText = rangeTextOf(this.attack, this.thrown, this.opportunityReach);
   /** An opportunity attack reaches 5 ft, whatever range the weapon has when thrown. */
@@ -284,7 +278,8 @@ export class AttackSheet {
   protected readonly spent = computed(() =>
     this.data.legendary
       ? legendarySpentText(this.data.legendary)
-      : spentText({
+      : (orderSpentOf(this.data) ??
+        spentText({
           byMaster: !!this.data.opportunity?.byMaster,
           asReaction: !!this.data.asReaction,
           givenUp: this.data.givenUpAttack,
@@ -295,7 +290,7 @@ export class AttackSheet {
           beamsLeft: this.data.beamsLeft,
           attacksLeft: this.data.attacksLeft,
           attacksPerAction: this.data.attacksPerAction,
-        }),
+        })),
   );
   protected readonly again = computed(() => !!this.data.resume && !!this.dmg.awaited());
   protected readonly title = computed(() => headingTitle(this.heading()));

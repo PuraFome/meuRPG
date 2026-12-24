@@ -32,8 +32,8 @@ function open() {
   ref.setInput(
     'jumps',
     create(JumpLimitsSchema, {
-      longRunningDft: 300,
-      longStandingDft: 150,
+      longRunningDft: 500,
+      longStandingDft: 400,
       highRunningDft: 60,
       highStandingDft: 30,
     }),
@@ -79,7 +79,7 @@ describe('MovePage: a commanded creature', () => {
     const t = open();
     t.jump();
     expect(t.text()).toContain('O Canhão ainda não andou');
-    t.choose(16, 7);
+    t.choose(14, 7);
     expect(t.text()).toContain('O Canhão só tem 6,0 m de movimento.');
   });
 });

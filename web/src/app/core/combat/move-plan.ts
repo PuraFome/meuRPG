@@ -74,6 +74,7 @@ export function verdictFor(index: MoveIndex, origin: Square, to: Square): Square
 export function refusalText(
   v: SquareVerdict,
   leftDft: number,
+  who = '',
 ): { readonly title: string; readonly detail: string } | null {
   switch (v.kind) {
     case 'here':
@@ -104,21 +105,25 @@ export function refusalText(
               'Não há casa livre atrás de você para quem você segura. Escolha outro quadrado, ou solte o agarrão.',
           };
         default:
-          return tooCostly(leftDft);
+          return tooCostly(leftDft, who);
       }
     case 'beyond':
-      return tooCostly(leftDft);
+      return tooCostly(leftDft, who);
     default:
       return null;
   }
 }
 
-function tooCostly(leftDft: number): { title: string; detail: string } {
+function tooCostly(leftDft: number, who: string): { title: string; detail: string } {
+  const owner = who ? inline(who) : 'você';
   return {
     title: 'Longe demais',
-    detail: `Esse caminho custa mais do que os ${metersFixed(leftDft / 10)} que você tem. Escolha um quadrado destacado.`,
+    detail: `Esse caminho custa mais do que os ${metersFixed(leftDft / 10)} que ${owner} tem. Escolha um quadrado destacado.`,
   };
 }
+
+/** A subject inside a sentence: "o Canhão". */
+const inline = (who: string): string => `${who.charAt(0).toLowerCase()}${who.slice(1)}`;
 
 /** "Mover 2,1 m": the title of a move that can be made. */
 export function costTitle(costDft: number): string {
@@ -244,12 +249,13 @@ export function leftLine(
   totalDft: number,
   usedDft: number,
   squares: number | null = null,
+  who = '',
 ): string {
   const count =
     squares === null
       ? ''
       : ` (${squares} ${squares === 1 ? 'quadrado' : 'quadrados'} de 1,5\u00a0m)`;
-  const moved = usedDft > 0 ? ` Você já se moveu ${metersFixed(usedDft / 10)}.` : '';
+  const moved = usedDft > 0 ? ` ${who || 'Você'} já se moveu ${metersFixed(usedDft / 10)}.` : '';
   // A total of 0 is one the server did not tell (the other way of a creature that may choose): it is left out.
   const total = totalDft > 0 ? ` de ${metersFixed(totalDft / 10)}` : '';
   return `Restam ${metersFixed(leftDft / 10)}${total}${count}.${moved}`;

@@ -125,7 +125,7 @@
         }
         @if (!goneView()) {
         @if (jumping() && jumps(); as limits) {
-          <app-jump-panel [limits]="limits" [kind]="kind()" [height]="height()" [atMin]="atMin()" [atMax]="atMax()" (step)="step($event)" />
+          <app-jump-panel [who]="who()" [limits]="limits" [kind]="kind()" [height]="height()" [atMin]="atMin()" [atMax]="atMax()" (step)="step($event)" />
         }
         <!-- A live region that is on the page before the text arrives, so a screen reader reads the notice when a locked door stops the move. -->
         <div role="status" aria-live="polite" class="move__live">

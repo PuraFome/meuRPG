@@ -1,3 +1,5 @@
+import { attackDetail } from '../../../../core/combat/combat-options';
+import { orderKicker, orderSpentText } from '../../../../core/combat/commanded-words';
 import type { AttackSheetData } from './attack-sheet-types';
 
 /** What the head of the attack sheet is made from. */
@@ -37,4 +39,22 @@ export function headingSubtitle(h: Heading): string {
     return who ? `${who} · gasta a sua reação` : 'Gasta a sua reação';
   }
   return h.data.legendary?.subtitle ?? h.detail;
+}
+
+/** The kicker line: what the attack costs and its numbers; `reachFt` is the reach of an opportunity attack, else 0. */
+export function headingDetail(data: AttackSheetData, thrown: boolean, reachFt: number): string {
+  const attack = data.attack;
+  if (thrown || data.givenUpAttack) {
+    return `Reação · ${attackDetail(attack)}`;
+  }
+  if (reachFt > 0) {
+    return `Reação · ${attackDetail({ ...attack, rangeFt: reachFt, longRangeFt: 0 })}`;
+  }
+  const word = data.order ? orderKicker(data.order) : data.useExtraAction ? 'Ação extra' : 'Ação';
+  return `${word} · ${attackDetail(attack)}`;
+}
+
+/** What a commanded creature's attack says it spent; `null` for any other attack. */
+export function orderSpentOf(data: AttackSheetData): string | null {
+  return data.order ? orderSpentText(data.order, data.attacksLeft, data.attacksPerAction) : null;
 }

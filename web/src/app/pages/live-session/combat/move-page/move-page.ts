@@ -68,6 +68,7 @@ import {
   reachOf,
   walkSummary,
 } from './move-page-view';
+import { creatureSubject } from '../../../../core/combat/commanded-words';
 import { MoveChoices } from './move-choices';
 import { MoveDrag } from './move-drag';
 import { MapScroll } from './move-page-scroll';
@@ -192,6 +193,8 @@ export class MovePage {
     const id = this.moverId();
     return (id ? e.combatants.find((c) => c.id === id) : null) ?? ownCombatant(e);
   });
+  /** The commanded creature the page's sentences are about; empty when they say "você". */
+  protected readonly who = computed(() => creatureSubject(this.own()));
   protected readonly origin = computed<Square>(() => {
     const own = this.own();
     return own ? { col: own.col, row: own.row } : { col: 0, row: 0 };
@@ -273,6 +276,7 @@ export class MovePage {
           this.leftDft(),
           this.encounter().combatants,
           this.ways_.word(),
+          this.who(),
         ),
   );
   private readonly jumpScene = computed<JumpScene>(() => ({
@@ -288,6 +292,7 @@ export class MovePage {
     cost: this.jumpCost(),
     combatants: this.encounter().combatants,
     trapName: this.trapName(),
+    who: this.who(),
   }));
   /** The frame on the chosen square: the cost beside it when the move can be made, the
    * refusal's title ("Sem caminho") when it cannot. */

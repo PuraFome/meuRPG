@@ -65,6 +65,8 @@ export interface JumpScene {
   readonly cost: number;
   readonly combatants: readonly Combatant[];
   readonly trapName: string;
+  /** "O Canhão" when a commanded creature jumps; empty for the player's "você". */
+  readonly who?: string;
 }
 
 function highJumpSummary(scene: JumpScene): MoveSummary {
@@ -89,7 +91,7 @@ function highJumpSummary(scene: JumpScene): MoveSummary {
 function blockedLanding(scene: JumpScene, to: Square): MoveSummary | null {
   const read = scene.verdict;
   if (read?.kind === 'refused' && read.reason === MoveRefusal.NO_ROOM_TO_DRAG) {
-    const text = refusalText(read, scene.left);
+    const text = refusalText(read, scene.left, scene.who);
     if (text) {
       return refused(text.title, text.detail);
     }
@@ -113,7 +115,7 @@ function tooFarLanding(scene: JumpScene): MoveSummary | null {
     'Longe demais',
     scene.cost > scene.limit
       ? `Seu salto vai até ${metersFixed(scene.limit / DFT_PER_FT)}. Escolha um quadrado dentro do círculo.`
-      : `Você só tem ${metersFixed(scene.left / DFT_PER_FT)} de movimento. Escolha um quadrado dentro do círculo.`,
+      : `${scene.who || 'Você'} só tem ${metersFixed(scene.left / DFT_PER_FT)} de movimento. Escolha um quadrado dentro do círculo.`,
   );
 }
 
@@ -157,6 +159,7 @@ export function walkSummary(
   combatants: readonly Combatant[],
   /** "A pé." or "Voando." for a creature that may choose. */
   way = '',
+  who = '',
 ): MoveSummary {
   if (!to || !v || v.kind === 'unknown') {
     return IDLE_SUMMARY;
@@ -175,7 +178,7 @@ export function walkSummary(
       ...(extra.parts.length > 0 ? { extra } : {}),
     };
   }
-  const text = refusalText(v, left);
+  const text = refusalText(v, left, who);
   return text ? { kind: 'refused', ...text, warning: '', trap: '' } : IDLE_SUMMARY;
 }
 
@@ -219,13 +222,14 @@ export function leadOf(
   left: number,
   total: number,
   used: number,
+  who = '',
 ): string {
   let ask = 'Toque num quadrado destacado.';
   if (jumping) {
     ask = kind === 'long' ? 'Toque no quadrado onde quer cair.' : '';
   }
   const squares = jumping ? null : reachSquares(left / DFT_PER_FT);
-  return [leftLine(left, total, used, squares), ask].filter(Boolean).join(' ');
+  return [leftLine(left, total, used, squares, who), ask].filter(Boolean).join(' ');
 }
 
 /** The footer button's words. */

@@ -20,6 +20,7 @@ import {
 import type { MineTab } from '../../../core/combat/mine';
 import { CombatItems } from './combat-items';
 import { actionName } from './combat-take';
+import { actedRefusal } from '../../../core/combat/commanded-words';
 import { textActionWarned } from './commanded-warned';
 import { CombatViewPartsDirective } from './combat-view-parts';
 import type { RevealAnswer } from './hidden-reveal/hidden-reveal-card';
@@ -79,8 +80,10 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
   /** "Usar" of a commanded creature's action that the app does not roll (#874): it only spends and logs. */
   protected useTextAction(id: string, key: string): Promise<boolean> {
     const name = actionName(this.creatureOptions.data().get(id)?.options, key);
-    return this.calls.run((e) =>
-      textActionWarned(this.warning, this.api.casts, this.campaignId(), e, id, key, name),
+    const creature = this.encounter()?.combatants.find((c) => c.id === id);
+    return this.calls.run(
+      (e) => textActionWarned(this.warning, this.api.casts, this.campaignId(), e, id, key, name),
+      (err) => actedRefusal(err, creature),
     );
   }
 
