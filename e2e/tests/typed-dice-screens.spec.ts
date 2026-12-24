@@ -128,8 +128,9 @@ async function scorchingRay(browser: Browser, width: number, scheme: Scheme): Pr
     await whenNew(async () => {
       await expect(list(sheet).getByRole('textbox')).toHaveCount(6);
     });
-    await expect(list(sheet).or(sheet.getByLabel('Primeiro d20'))).toBeVisible();
-    await shot(p, 947, 'raio-par', width, scheme, list(sheet), sheet.getByLabel('Primeiro d20'));
+    // Before the change a ray with advantage asks for one d20 too.
+    await expect(list(sheet).or(single(sheet))).toBeVisible();
+    await shot(p, 947, 'raio-par', width, scheme, list(sheet), single(sheet));
 
     await waitForEncounterRevision(p, await setConditionsRPC(m, campaignId, encounter, 'Pensantus', []));
     sheet = await raysSheet(p, campaignId);
