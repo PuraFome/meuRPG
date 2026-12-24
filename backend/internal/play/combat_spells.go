@@ -135,7 +135,17 @@ func (s *Service) featureSlot(ctx context.Context, tx pgx.Tx, campaignID, charac
 	}
 	cast.paid = &slotRef{Level: in.GetLevel(), Pact: in.GetPact()}
 	cast.enabled = cast.enabled || cast.reason.GetCode() == rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_NO_USES
-	return featurepay.Pays(sp.SlotMinLevel, in, int(cast.grant.GetUsesLeft()), int(cast.grant.GetUsesCost()))
+	return slotPays(sp.SlotMinLevel, in, int(cast.grant.GetUsesLeft()), int(cast.grant.GetUsesCost()))
+}
+
+// slotPays is featurepay.Check with the code each refusal is told with.
+func slotPays(minLevel int, in *playv1.SpellSlot, usesLeft, cost int) error {
+	useLeft, err := featurepay.Check(minLevel, in, usesLeft, cost)
+	if useLeft {
+		return connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	_, err = invalidArgument(useLeft, err)
+	return err
 }
 
 // castableOf finds the spell among the options. invalid_argument when the

@@ -16,7 +16,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/uid"
 	"github.com/PuraFome/meuRPG/backend/internal/play/castrow"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effectmods"
-	"github.com/PuraFome/meuRPG/backend/internal/play/featurepay"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
@@ -706,7 +705,7 @@ func (s *Service) planGranted(ctx context.Context, c *combatTx, m authz.Membersh
 		plan.minutes = plan.osp.RitualMinutes
 	case in != nil && sp.FeatureSummon: // the slot pays in place of the use (#874)
 		plan.slot, plan.minutes = &slotRef{Level: in.GetLevel(), Pact: in.GetPact()}, plan.osp.CastMinutes
-		return plan, featurepay.Pays(sp.SlotMinLevel, in, grant.UsesLeft, grant.Cost)
+		return plan, slotPays(sp.SlotMinLevel, in, grant.UsesLeft, grant.Cost)
 	case in != nil:
 		err = plan.planGrantedSlot(grant, level, in)
 		return plan, err

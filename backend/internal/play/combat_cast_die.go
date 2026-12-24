@@ -87,10 +87,7 @@ func castDieTaken(ctx context.Context, q *playdb.Queries, encounterID, pendingID
 // A damage already rolled lists the die when its roll had it: one with no rolls of its own shared the roll of its group.
 func (s *Service) dropTakenDies(ctx context.Context, p playdb.PendingDamage, out *playv1.PendingDamage) {
 	for _, die := range readParts(p.Parts) {
-		if die.Cast == "" {
-			continue
-		}
-		if s.dieGone(ctx, p, die) {
+		if die.Cast != "" && s.dieGone(ctx, p, die) {
 			out.Parts = slices.DeleteFunc(out.Parts, func(x *playv1.DamagePart) bool { return x.GetKey() == die.Key })
 		}
 	}

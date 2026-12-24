@@ -28,9 +28,7 @@ type attackMoment struct {
 
 // momentOfAttack is the moment of an attack that is not a reaction of the attacker's own; forfeit says it is the one
 // the chain's familiar makes with its warlock's attack.
-func (s *Service) momentOfAttack(ctx context.Context, c *combatTx, v combatViewer, cs []playdb.Combatant, attacker playdb.Combatant, forfeit bool) (attackMoment, error) {
-	var out attackMoment
-	var err error
+func (s *Service) momentOfAttack(ctx context.Context, c *combatTx, v combatViewer, cs []playdb.Combatant, attacker playdb.Combatant, forfeit bool) (out attackMoment, err error) {
 	switch {
 	case forfeit:
 		out.warlock, err = s.warlockToGiveUp(ctx, c, cs, attacker)
