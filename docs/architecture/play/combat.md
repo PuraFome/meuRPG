@@ -21,7 +21,7 @@ Attacks and damage are in [Attacks and damage](attacks-and-damage.md), movement 
 | `combat_turn_options.go`, `combat_spell_targets.go` | The options of a turn and who each one can target |
 | `combat_attack.go`, `combat_damage.go`, `combat_parts.go` | The attack roll, the damage roll and its parts |
 | `combat_cast.go`, `combat_spells.go` | Casting a spell and what each kind of spell does to its targets |
-| `combat_apply_damage.go`, `combat_hit_points.go`, `combat_take_action.go` | The master settling a hit, NPC hit points, the standard and feature actions |
+| `combat_apply_damage.go`, `combat_hit_points.go`, `combat_take_action*.go` | The master settling a hit, NPC hit points, the standard and feature actions |
 | `table_effects.go` | The table's costed, healing and temporary hit point actions, the `on_event` hooks of a death save and of a drop to 0, and the pool that recharges on initiative |
 | `combat_gate.go` | Why a combatant cannot act now |
 | `combat_landing.go`, `combat_pending_view.go` | Where a damage or heal lands, and the pending damage as the viewer reads it |

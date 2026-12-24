@@ -82,20 +82,20 @@ internal/play/combat_endturn.go (*Service).restartOrphanedTurn flag 1
 internal/play/combat_figures.go (combatViewer).readsFigures flag 1 # permanent: a reader question of the damage figures
 internal/play/combat_fog.go (*Service).actorSightFor flag 1 # permanent: builds the combat's reader
 internal/play/combat_fog.go (*Service).actorSightFor mint 1 # permanent: builds the combat's reader
-internal/play/combat_fog.go (*Service).publishTurnChangedToPlayers mint 2
 internal/play/combat_fog.go (*Service).viewerAfter flag 1
 internal/play/combat_fog.go (*Service).viewerWith flag 1 # permanent: builds the combat's reader
-internal/play/combat_fog.go (*combatTx).coverOf flag 1
-internal/play/combat_fog.go (*combatTx).coverOf mint 2
 internal/play/combat_fog.go (*combatTx).ownSight flag 1 # permanent: builds the combat's reader
 internal/play/combat_fog.go (*combatTx).playerViewer mint 1 # permanent: builds the combat's reader
-internal/play/combat_fog.go (*combatTx).stampDoor mint 1
 internal/play/combat_fog.go (*combatTx).viewer flag 3 # permanent: builds the combat's reader
 internal/play/combat_fog.go (*fogSight).knownTerrain flag 1
-internal/play/combat_fog.go (actionEvent).seenByViewer flag 1
-internal/play/combat_fog.go coverFor flag 1
-internal/play/combat_fog.go hiddenOut flag 1
 internal/play/combat_fog.go planOn flag 1
+internal/play/combat_fog_cover.go (*combatTx).coverOf flag 1
+internal/play/combat_fog_cover.go (*combatTx).coverOf mint 2
+internal/play/combat_fog_cover.go coverFor flag 1
+internal/play/combat_fog_cover.go hiddenOut flag 1
+internal/play/combat_fog_publish.go (*Service).publishTurnChangedToPlayers mint 2
+internal/play/combat_fog_stamp.go (*combatTx).stampDoor mint 1
+internal/play/combat_fog_stamp.go (actionEvent).seenByViewer flag 1
 internal/play/combat_group_sum.go takeOutMayApply mint 1
 internal/play/combat_groupcheck.go (*Service).addGroupMembers flag 2
 internal/play/combat_groupcheck.go (*Service).buildGroupCheckView flag 2
