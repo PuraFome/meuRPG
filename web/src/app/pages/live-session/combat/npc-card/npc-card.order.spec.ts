@@ -1,4 +1,5 @@
-import { TestBed } from '@angular/core/testing';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { CombatClient } from '../../../../core/combat/combat-client';
@@ -6,6 +7,7 @@ import { fakeCombatClient } from '../../../../core/combat/combat-client-testing'
 import { CombatState } from '../../../../core/combat/combat-state';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { NpcCard } from './npc-card';
+import { slot, spell, turnOptions } from './npc-spells-testing';
 
 // The order of the parts of the NPC's card: the DOM order is the reading order. Without a map the attack comes first
 // and the numbers, the chips and "Movimento" follow its result; on a map they stand above it, as they always did.
@@ -103,5 +105,123 @@ describe('NpcCard: the order of its parts', () => {
       'app-pending-damages',
     ]);
     expect(el.querySelector('.card__cap')?.textContent).toContain('Ataque');
+  });
+});
+
+/** The page's part: the offer form and the legendary note come in by their slots. */
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [NpcCard],
+  template: `<app-npc-card
+    campaignId="c"
+    [encounter]="enc"
+    [subject]="subject"
+    [state]="state"
+    [options]="options"
+    [theatre]="theatre()"
+    [wide]="wide()"
+  >
+    <p legendary-slot class="legendary">Lendárias</p>
+    <input offer-slot class="offer" aria-label="Oferta" />
+  </app-npc-card>`,
+})
+class Host {
+  readonly subject = combatant({ id: 'npc', label: 'Wight' });
+  readonly enc = encounter({ combatants: [this.subject, combatant({ id: 't1', label: 'Toren' })] });
+  readonly state = new CombatState();
+  readonly options = turnOptions([spell('spell:light', 'Luz', 0)], [], [slot(1, 2, 2)]);
+  readonly theatre = signal(true);
+  readonly wide = signal(false);
+}
+
+/** What is not the attack: on the screen once, whichever tab is open. */
+const KEPT = [
+  'app-npc-result',
+  'app-npc-numbers',
+  'app-npc-status',
+  'app-recharge-notice',
+  'app-sunlight-notice',
+  '.legendary',
+  'app-master-spend',
+  '.offer',
+];
+
+function shownOnce(el: HTMLElement, part: string): boolean {
+  const all = el.querySelectorAll(part);
+  return all.length === 1 && !all[0].closest('[hidden]');
+}
+
+async function hosted(wide: boolean) {
+  TestBed.resetTestingModule();
+  TestBed.configureTestingModule({
+    providers: [provideRouter([]), { provide: CombatClient, useValue: fakeCombatClient({}) }],
+  });
+  const fixture = TestBed.createComponent(Host);
+  fixture.componentInstance.state.apply(fixture.componentInstance.enc);
+  fixture.componentInstance.wide.set(wide);
+  fixture.detectChanges();
+  await fixture.whenStable();
+  const card = fixture.debugElement.children[0].componentInstance as unknown as {
+    last: { set(v: unknown): void };
+  };
+  card.last.set({
+    roll: { attackKey: 'a1', targetId: 't1', d20: undefined },
+    pending: null,
+    subject: 'npc',
+  });
+  await settle(fixture);
+  return { fixture, el: fixture.nativeElement as HTMLElement };
+}
+
+async function settle(f: ComponentFixture<Host>) {
+  f.detectChanges();
+  await f.whenStable();
+}
+
+async function open(f: ComponentFixture<Host>, name: string) {
+  Array.from((f.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[role="tab"]'))
+    .find((t) => t.textContent?.includes(name))!
+    .click();
+  await settle(f);
+}
+
+const panelOf = (el: HTMLElement, part: string) =>
+  el.querySelector(part)?.closest('[role="tabpanel"]')?.id ?? '';
+
+describe('NpcCard: without a map, what is not the attack stays with either tab', () => {
+  it('follows the list of spells in "Magias" and goes back after the attack, without losing what was typed', async () => {
+    const { fixture, el } = await hosted(false);
+    const typed = el.querySelector<HTMLInputElement>('.offer')!;
+    typed.value = 'Toren';
+
+    await open(fixture, 'Magias');
+    expect(KEPT.filter((p) => !shownOnce(el, p))).toEqual([]);
+    expect(panelOf(el, '.offer')).toContain('spells');
+    expect(
+      el
+        .querySelector('app-npc-spells')!
+        .compareDocumentPosition(el.querySelector('app-npc-result')!),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+
+    await open(fixture, 'Ataques');
+    expect(KEPT.filter((p) => !shownOnce(el, p))).toEqual([]);
+    expect(panelOf(el, '.offer')).toContain('actions');
+    expect(el.querySelector('.offer')).toBe(typed);
+    expect(typed.value).toBe('Toren');
+    const order = Array.from(el.querySelectorAll('.aim, app-npc-result, app-npc-standard'));
+    expect(order.map((n) => (n.matches('.aim') ? 'aim' : n.localName))).toEqual([
+      'aim',
+      'app-npc-result',
+      'app-npc-standard',
+    ]);
+    expect(el.querySelectorAll('[role="tabpanel"]')).toHaveLength(2);
+  });
+
+  it('keeps the notices and the offer form in "Magias" from 1280 px, where the rail has the numbers', async () => {
+    const { fixture, el } = await hosted(true);
+    await open(fixture, 'Magias');
+    const stays = KEPT.filter((p) => p !== 'app-npc-numbers' && p !== 'app-master-spend');
+    expect(stays.filter((p) => !shownOnce(el, p))).toEqual([]);
+    expect(el.querySelector('app-npc-numbers, app-master-spend')).toBeNull();
   });
 });
