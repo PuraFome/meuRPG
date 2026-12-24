@@ -29,7 +29,8 @@ func preyFight(t *testing.T, prey, monster string) (*armed, *playv1.Encounter, s
 			label = c.GetLabel()
 		}
 	}
-	return a, a.passTo(t, a.begin(t, a.get(t, a.master)), label), label
+	e = a.passTo(t, a.begin(t, a.get(t, a.master)), label)
+	return a, e, label
 }
 
 // bitePrey has the monster hit "Presa" with the attack and lands the damage.
