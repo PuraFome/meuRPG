@@ -45,11 +45,19 @@ func (c *cave) isProne(t *testing.T, label string) bool {
 	return slices.Contains(byLabel(t, c.get(t, c.master), label).GetConditions(), proneC)
 }
 
-// zoneReasons are the reasons of the lines the master reads for the zones of a spell, in order.
+// catchLines are the lines of a spell's zones that say it caught somebody: those of its moves are left out.
+func (c *cave) catchLines(t *testing.T, u *user, spell string) []*playv1.CombatLogEntry {
+	t.Helper()
+	return slices.DeleteFunc(c.zoneLines(t, u, spell), func(en *playv1.CombatLogEntry) bool {
+		return en.GetEffect().GetChange() == playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_ZONE_MOVED
+	})
+}
+
+// zoneReasons are the reasons of the lines the master reads of whom the zones of a spell caught, in order.
 func (c *cave) zoneReasons(t *testing.T, spell string) []string {
 	t.Helper()
 	var out []string
-	for _, en := range c.zoneLines(t, c.master, spell) {
+	for _, en := range c.catchLines(t, c.master, spell) {
 		out = append(out, en.GetEffect().GetReason())
 	}
 	slices.Reverse(out) // the log reads latest first

@@ -11,6 +11,7 @@ It can be undone if it is one of `undoableKinds`: an attack, a damage, an "Aplic
 The move of an area by hand (`spell_zone_moved` with `zone_move` in its payload) is one step: the caster's, the master's for the caster and the master's own.
 The undo puts the area back on its squares with the turns it had caught each creature on, gives back what the move spent, and takes away what its catches did and the questions they opened.
 The lines of those catches go with it (`by_zone_move`).
+The ram of a Flaming Sphere is one of those catches: undoing the move puts back the hit points, the near squares, the bonus action and the ram's hit mark, and closes its question.
 An answer to one of those questions is a later event that cannot be undone, so once it is given the move is not undone either.
 When the move dropped the area's own caster, the area stays ended.
 The drift of an area keeps no `zone_move` and cannot be undone by itself.

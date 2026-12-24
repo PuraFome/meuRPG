@@ -1,6 +1,6 @@
 # Spell zones
 
-The areas that Spirit Guardians, Moonbeam, Cloudkill, Web, Grease, Entangle, Fog Cloud, Darkness, Stinking Cloud, Silence, Spike Growth and Wall of Fire keep on the map (RN-37).
+The areas that Spirit Guardians, Moonbeam, Cloudkill, Web, Grease, Entangle, Fog Cloud, Darkness, Stinking Cloud, Silence, Spike Growth, Wall of Fire and Flaming Sphere keep on the map (RN-37).
 The code is `zones_*.go` in `backend/internal/play`; the rules are in [Rules](../../product/rules.md#rn-37-areas-that-spells-keep-on-the-map).
 
 ## The model
@@ -48,13 +48,17 @@ The undo of the cast deletes the zone with that id (`castEffectsBack`).
 
 ### The sphere
 
-Flaming Sphere (`NearFt` 5) covers one square and asks the creatures that end their turn near it (`OnTurnEnd`, reason `zone_end`); nobody is spared, the caster included.
+Flaming Sphere (`NearFt` 5) covers one square and asks the creatures that end their turn near it (`OnTurnEnd`, reason `zone_end`) and the one it is rolled into (reason `zone_ram`); nobody is spared, the caster included.
 
 - **Near on a map.** The near squares are the square of the sphere and the ones around it that no wall cuts off (`Def.NearSquares`, `Terrain.OpenArea`), worked out when the sphere is put there. The row's `squares` keeps them, since a row is read without the map: `setSquares` reads them into `zone.reach` and covers the origin alone (`Def.Covered`); `zone.laid` is what the row keeps, and what a move's undo saves. `zone.near` and `endsOn` read `reach`.
 - **The cast.** The point must be a free square (`areaPlan.takeFreeSquare`). A creature that the caster's player sees on it (the master's eyes for their own creature) refuses the cast and the preview with `SQUARE_OCCUPIED` and `combatant_ids`, for the master too. One they do not see leaves the square reading as free: the cast lands there, and the preview does not list it. A defeated creature holds nothing, and a point inside a wall the master picks is `invalid_argument`. The cast has no targets.
-- **The preview.** `near_squares` are worked out on the map the viewer knows, and `targets` are the creatures on them that the viewer sees; no cover is told (`cover_counts` is false).
+- **The preview.** `near_squares` are worked out on the map the viewer knows, and `targets` are the creatures on them that the viewer sees, one behind the master's total cover mark included (the end of its turn asks it); no cover is told (`cover_counts` is false).
 - **The view.** `near_ids` by `seenAmong`; `near_squares` whole for the master and the caster's player, cut to the squares another player sees. `SpellTargets.near_ft` says 5.
-- **Moving.** `MoveSpellZone` refuses it (`failed_precondition`).
+- **Moving on a map.** `MoveSpellZone` rolls it with a bonus action in a straight line from its square to the one picked, at most 30 feet to the picked square. The arithmetic is `play/zonemove` (`Area.Roll`): `grid.Line`, stopped on the last square before a wall or a closed door (a corner between two walls is shut). A creature on the picked square is rammed: it saves at once (`ramInto`, reason `zone_ram`, hit mark `"<round>:<leader>:ram"`, so the end of the same turn still asks), and the sphere stops on the last square of the line before it that no creature the mover sees stands on, which may be the square it is on. The squares of creatures that who moves it does not see count as free: such a creature on the picked square is hit, the sphere goes onto its square, and the question about it is the quiet one. Creatures on the way are not hit. The eyes are the caster's player's, also when the master acts for them. A mount and its rider on the picked square are both hit.
+  The master's move of the card has no range, no cost and no wall, rams the same way, and hits again one already rammed on the turn.
+  The picked square is refused only for a wall the caller knows; a wall they do not know stops the sphere.
+- **Moving without a map.** The call names the creature hit (`rammed_id`, one the mover sees, else `not_found`), or none; `combatant_ids` is `invalid_argument`. The list becomes that creature, near, or empty.
+- **The preview.** `PreviewSpellZoneMove` answers where the move would stop (`origin`, `squares`, `near_squares`, `distance_ft`, `missing_ft`, `stopped_by_wall`, `rammed_id`) from the walls the caller knows and the creatures who moves it sees; `rammed_id` is told only when the caller sees the creature. It writes nothing, and a combat without a map has none.
 
 ### Without a grid
 
@@ -105,7 +109,7 @@ The undo of a move, of a push or of a shove puts the creature back and re-evalua
 2. The turn is written first: `hit_marks[creature] = "<round>:<first combatant of the turn>"`. At a turn start the mark is built from the turn that starts; in the middle of a change it is built from the encounter's current turn.
 3. The saving throw: `zoneSave` calls `spellSave` with a `link.Spell` made of the zone's save, so it is the cast's save (modes, auto-fail, Lucky, effect dice).
 4. The effect: `dealZoneDamage` rolls the dice and halves them on a pass, applies the target's resistances, immunities and vulnerabilities through `settleDamage` (the reader of an attack's damage, `settleLanding`: the target's own, the lasting effects' and Silence's thunder), and inserts an effect pending damage (`InsertEffectPendingDamage`, `effect_source_key` the spell), with the steps kept (`pending_damages.steps`) when any applied, so the master reads them in the pending damage (a hidden effect's step shows its name to the master alone, RN-10); landed by `landDamage` (an NPC or creature takes it, a character's waits for the master); `afterDamage` then opens the concentration save as for any damage. A restraining zone instead adds its `RestrainKey` effect on a failure (`restrainInZone`: `effect:web-restrained`, `effect:entangle-restrained`; both are broken by a Strength check), and a prone zone gives `condition:prone` (`knockProne`), which lasts until the creature stands up.
-5. One event, `spell_zone_triggered`, with a `lastingEvent` (change `saved` or `failed`, reason `zone_enter`, `zone_start`, `zone_cast`, `zone_end` or `zone_move`, the roll, the DC and the damage).
+5. One event, `spell_zone_triggered`, with a `lastingEvent` (change `saved` or `failed`, reason `zone_enter`, `zone_start`, `zone_cast`, `zone_end`, `zone_move` or `zone_ram`, the roll, the DC and the damage).
 
 The events a zone leaves (`spell_zone_triggered`, `spell_zone_moved`, and the `lasting_effect_ended` of a zone that timed out) are held on the change (`combatTx.zoneOut`) and written by `record` right after the change's own event, so the log reads the move and then what it brought.
 They are registered as effect lines in `logHandlers` and `effectLogKinds`; `COMBAT_LOG_EFFECT_CHANGE_ZONE_MOVED` is the change of a zone that moved.
@@ -116,12 +120,12 @@ A move by hand is a `spell_zone_moved` that keeps what its undo puts back, and [
 
 - Spirit Guardians follows its caster (`followCaster`).
 - Cloudkill drifts at the start of its caster's turn (`driftZones`): `moving.PlanPush` from the caster's square, `zonedef.DriftFt` (10) long, so it stops at a wall; a cloud on the caster's own square stays.
-- Moonbeam is moved by hand with `MoveSpellZone` (`zones_move.go`), a keyed `write` of kind `spell_zone_moved` (without a map, [who is listed](#without-a-grid)).
+- Moonbeam and Flaming Sphere are moved by hand with `MoveSpellZone` (`zones_move.go`), a keyed `write` of kind `spell_zone_moved` (without a map, [who is listed](#without-a-grid)); the sphere rolls and rams ([The sphere](#the-sphere)). `PreviewSpellZoneMove` answers for both.
   The square must be on the map and not a wall, and the creatures the new area reaches are caught by `relocate`, the same step that follows and drifts.
   A wall is not moved (`failed_precondition`): the master ends it and the spell is cast again.
   A zone the caller does not read is `not_found`, as one that does not exist.
 - A player's move is the caster's: they must play the caster, on the caster's turn (`mustActNow`), and the cost of the zone's `Movement` (action or bonus action) is spent.
-  It reaches `MoveRangeFt` of the zone's definition (60 for Moonbeam) from the origin, else `TARGET_OUT_OF_REACH` with `missing_ft`.
+  It reaches `MoveRangeFt` of the zone's definition (60 for Moonbeam, 30 for Flaming Sphere) from the origin, else `TARGET_OUT_OF_REACH` with `missing_ft`.
 - The master's move with `by_caster` is the same move, made for the caster.
   It needs the caster's turn too (`NOT_YOUR_TURN`), and a spent cost or the range are gone past with the master's warning (`SPELL_RANGE` with `missing_ft`), one confirmation for both.
 - The master's move without `by_caster` goes to any square on any turn and spends nothing.
@@ -304,7 +308,7 @@ The caster's own player and the master read the whole zone, and a map without th
 
 ## Tests
 
-`zones_silence_test.go` (Silence: the gate, the immunity, the deafened state, the overlap and the hidden caster), `zones_grease_test.go` (Grease: the shape, the cast, entering, the end of the turn, the end of the zone and the undo; Entangle: the shape, the cast only, the end with the concentration and the undo) and `zones_test.go` (Spirit Guardians, Moonbeam, Cloudkill, Web, the push, the forced move, the undo, the player's character, the permissions and the retry) and `zones_hidden_test.go` (the viewer matrix for a hidden caster, a revealed one and a hidden creature, and the stream hint), `zones_spikes_test.go` (Spike Growth: the area, the damage for every square, what counts as movement) and `zones_wall_test.go` with `play/wall/wall_test.go` (Wall of Fire: the geometry, the request, the cast, the later hits, the fog, the placement in the turn options and the refusal of a cast without a wall); `internal/leaktest` classifies `MoveSpellZone`; `zones_sphere_test.go` and `zones_sphere_more_test.go` with `zonedef/sphere_test.go` and `leaktest/mapzones_sphere_test.go` are Flaming Sphere's.
+`zones_silence_test.go` (Silence: the gate, the immunity, the deafened state, the overlap and the hidden caster), `zones_grease_test.go` (Grease: the shape, the cast, entering, the end of the turn, the end of the zone and the undo; Entangle: the shape, the cast only, the end with the concentration and the undo) and `zones_test.go` (Spirit Guardians, Moonbeam, Cloudkill, Web, the push, the forced move, the undo, the player's character, the permissions and the retry) and `zones_hidden_test.go` (the viewer matrix for a hidden caster, a revealed one and a hidden creature, and the stream hint), `zones_spikes_test.go` (Spike Growth: the area, the damage for every square, what counts as movement) and `zones_wall_test.go` with `play/wall/wall_test.go` (Wall of Fire: the geometry, the request, the cast, the later hits, the fog, the placement in the turn options and the refusal of a cast without a wall); `internal/leaktest` classifies `MoveSpellZone`; `zones_sphere_test.go`, `zones_sphere_more_test.go`, `zones_sphere_move_test.go`, `zones_sphere_ram_test.go` and `zones_sphere_near_test.go` with `zonedef/sphere_test.go`, `zonemove/roll_test.go`, `leaktest/mapzones_sphere_test.go` and `leaktest/mapzones_sphere_move_test.go` are Flaming Sphere's.
 `internal/leaktest` reads the map as a player (`mapzones_test.go`): a Darkness takes a creature off a darkvision player's map while a Devil's Sight player and the master keep it, a hidden caster's Fog Cloud or Wall of Fire reaches no player but the unseen squares, a revealed caster's wall reaches a player only where they see (the master reads the burning side behind it), the damage a hidden caster's wall leaves names no caster to a player, a hidden caster's Silence deafens in the view of the master and the creature's own player alone, and a cloud that ends leaves nothing new in the streams.
 The grid cube is in `rules/grid/area_test.go`.
 

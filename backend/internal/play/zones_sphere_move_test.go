@@ -96,7 +96,7 @@ func TestMovingTheSphereSpendsABonusActionAndAsksNobody(t *testing.T) {
 	c.wantNearSquares(t, corridorAround(10))
 	c.wantIDs(t, "near", c.oneZone(t, c.master, flamingSphereKey).GetNearIds(), "Goblin")
 	c.wantHP(t, "Goblin", 90)
-	if lines := c.zoneLines(t, c.master, flamingSphereKey); len(lines) != 0 {
+	if lines := c.catchLines(t, c.master, flamingSphereKey); len(lines) != 0 {
 		t.Errorf("lines = %v, want none", lines)
 	}
 	for _, u := range []*user{c.master, c.ana} {
@@ -522,7 +522,7 @@ func TestTheSphereHitsAHiddenCreatureOnThePickedSquare(t *testing.T) {
 		t.Errorf("the master's reasons = %v, want one zone_ram", got)
 	}
 	for _, u := range []*user{c.caio, c.ana} {
-		if lines := c.zoneLines(t, u, flamingSphereKey); len(lines) != 0 {
+		if lines := c.catchLines(t, u, flamingSphereKey); len(lines) != 0 {
 			t.Errorf("a player reads %v of the hidden goblin", lines)
 		}
 	}

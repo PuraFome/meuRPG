@@ -229,3 +229,7 @@ func (t Terrain) ForPlayers() Terrain {
 	t.Walls, t.Doors = t.Doors.ForPlayers(t.Walls)
 	return t
 }
+
+// BlocksEffect says whether nothing passes through the square: it is off the grid, a wall or a door that hides what is
+// behind it.
+func (t Terrain) BlocksEffect(sq Square) bool { return t.wall(sq) }

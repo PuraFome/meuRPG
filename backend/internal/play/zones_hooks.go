@@ -107,8 +107,7 @@ func (s *Service) catchByID(ctx context.Context, c *combatTx, k zoneCatch, id st
 
 // zoneSquares are the squares a zone covers with its origin at the square, after the walls cut it.
 func zoneSquares(z *zone, terrain grid.Terrain, origin grid.Square) []grid.Square {
-	area := grid.Area{Shape: z.def.Shape, SizeFt: z.sizeFt()}
-	return terrain.OpenArea(origin, area.FromPoint(origin), z.def.Corners)
+	return z.area().Squares(terrain, origin)
 }
 
 // followCaster moves the zones centered on a combatant that moved to where it stands, and catches the

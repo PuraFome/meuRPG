@@ -1,0 +1,75 @@
+package zonemove_test
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonemove"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
+)
+
+// sq is a square of the one row the tests roll along.
+func sq(col int) grid.Square { return grid.Square{Col: col, Row: 1} }
+
+func floor(walls ...grid.Square) grid.Terrain {
+	g := grid.Grid{Columns: 20, Rows: 3}
+	return grid.Terrain{Grid: g, Walls: grid.LayerOf(g, walls)}
+}
+
+var sphere = zonemove.Area{Def: zonedef.Def{NearFt: 5}, SizeFt: 5}
+
+func TestRoll(t *testing.T) {
+	t.Parallel()
+	seen := func(id string, col int) zonemove.Stander {
+		return zonemove.Stander{ID: id, At: sq(col), Seen: true, Shown: true}
+	}
+	hidden := func(id string, col int) zonemove.Stander { return zonemove.Stander{ID: id, At: sq(col)} }
+	for name, tt := range map[string]struct {
+		walls    []grid.Square
+		standers []zonemove.Stander
+		free     bool
+		stop     int
+		byWall   bool
+		rammed   []string
+	}{
+		"open floor":                     {stop: 4},
+		"a creature on the way":          {standers: []zonemove.Stander{seen("a", 7)}, stop: 4},
+		"a creature picked":              {standers: []zonemove.Stander{seen("a", 4)}, stop: 5, rammed: []string{"a"}},
+		"held squares are skipped":       {standers: []zonemove.Stander{seen("a", 4), seen("b", 5), seen("c", 6)}, stop: 7, rammed: []string{"a"}},
+		"from beside it":                 {standers: []zonemove.Stander{seen("a", 4), seen("b", 5), seen("c", 6), seen("d", 7), seen("e", 8), seen("f", 9)}, stop: 10, rammed: []string{"a"}},
+		"a hidden creature before":       {standers: []zonemove.Stander{seen("a", 4), hidden("b", 5)}, stop: 5, rammed: []string{"a"}},
+		"a hidden creature picked":       {standers: []zonemove.Stander{hidden("a", 4)}, stop: 4, rammed: []string{"a"}},
+		"a wall before the picked":       {walls: []grid.Square{sq(6)}, standers: []zonemove.Stander{seen("a", 4)}, stop: 7, byWall: true},
+		"a wall beside the area":         {walls: []grid.Square{sq(9)}, stop: 10, byWall: true},
+		"a free move goes through walls": {walls: []grid.Square{sq(6)}, free: true, stop: 4},
+		"a free move stops in no wall":   {walls: []grid.Square{sq(5)}, standers: []zonemove.Stander{seen("a", 4)}, free: true, stop: 6, rammed: []string{"a"}},
+	} {
+		got := sphere.Roll(floor(tt.walls...), sq(10), sq(4), tt.standers, tt.free)
+		if got.Stop != sq(tt.stop) || got.ByWall != tt.byWall || !slices.Equal(got.Rammed, tt.rammed) {
+			t.Errorf("%s: Roll() = %+v, want stop %d, wall %v, rammed %v", name, got, tt.stop, tt.byWall, tt.rammed)
+		}
+	}
+}
+
+func TestAnAreaThatIsNotASphereIsPutOnTheSquare(t *testing.T) {
+	t.Parallel()
+	beam := zonemove.Area{Def: zonedef.Def{Shape: grid.ShapeSphere}, SizeFt: 5}
+	got := beam.Roll(floor(sq(6)), sq(10), sq(4), []zonemove.Stander{{ID: "a", At: sq(4), Seen: true}}, false)
+	if got.Stop != sq(4) || got.ByWall || len(got.Rammed) != 0 {
+		t.Errorf("Roll() = %+v, want the picked square and nobody", got)
+	}
+}
+
+func TestPreviewNamesOnlyAShownCreature(t *testing.T) {
+	t.Parallel()
+	for _, shown := range []bool{false, true} {
+		res := sphere.Preview(floor(), sq(10), sq(4), []zonemove.Stander{{ID: "a", At: sq(4), Seen: true, Shown: shown}}, 20)
+		if want := map[bool]string{true: "a"}[shown]; res.GetRammedId() != want {
+			t.Errorf("shown %v: rammed_id = %q, want %q", shown, res.GetRammedId(), want)
+		}
+		if res.GetOrigin().GetCol() != 5 || res.GetDistanceFt() != 30 || res.GetMissingFt() != 10 {
+			t.Errorf("Preview() = %v, want column 5, 30 feet, 10 missing", res)
+		}
+	}
+}

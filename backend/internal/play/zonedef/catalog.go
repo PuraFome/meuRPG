@@ -57,8 +57,10 @@ import (
 // inside.
 // A wall hits twice when a creature enters it and ends the turn there.
 // Spike Growth has no count: it hits on every move.
-// For Spirit Guardians, Moonbeam, Cloudkill, Stinking Cloud and Flaming Sphere the cast itself hits nobody: a creature standing in the area when the spell is cast is hit
-// when it begins its turn there or comes back in.
+// For Spirit Guardians, Moonbeam, Cloudkill and Stinking Cloud the cast itself hits nobody: a creature standing in the area
+// when the spell is cast is hit when it begins its turn there or comes back in.
+// The cast of Flaming Sphere hits nobody either: a creature near it is asked when it ends its turn there, and one the
+// sphere is rolled into, at once.
 
 // Kind says what a zone does to the creature it catches.
 type Kind int

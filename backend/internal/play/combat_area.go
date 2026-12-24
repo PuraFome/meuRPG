@@ -307,17 +307,28 @@ func (p *areaPlan) findTargets(in areaInput, from grid.Square) error {
 			return err
 		}
 		if cp.real.total() {
-			// A straight line that crosses a wall means nothing to a spell that spreads
-			// around corners: the creature is inside, with no cover of the map's, and only
-			// the master's mark counts (SRD does not give a cover for a corner).
-			if !p.corners || cp.real.source != playv1.CoverSource_COVER_SOURCE_MAP {
+			var reached bool
+			if cp, reached = p.throughTotal(cp, o); !reached {
 				continue
 			}
-			cp = markOnly(cp, o)
 		}
 		p.targets = append(p.targets, areaTarget{who: o, cp: cp})
 	}
 	return nil
+}
+
+// throughTotal is the cover of a creature the area reaches in spite of the total cover between it and the origin; false
+// when it does not reach it. Near a sphere the end of the turn asks the creature whatever stands between. An area that
+// spreads around corners crosses a wall, which the straight line says nothing of (the SRD gives no cover for a corner):
+// only the master's mark counts.
+func (p *areaPlan) throughTotal(cp coverPair, target playdb.Combatant) (coverPair, bool) {
+	switch {
+	case p.near != nil:
+		return coverPair{}, true
+	case p.corners && cp.real.source == playv1.CoverSource_COVER_SOURCE_MAP:
+		return markOnly(cp, target), true
+	}
+	return cp, false
 }
 
 // markOnly is the cover pair of a creature reached around a corner: no cover of the

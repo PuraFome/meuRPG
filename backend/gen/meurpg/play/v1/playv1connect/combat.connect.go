@@ -1348,12 +1348,22 @@ type CombatServiceClient interface {
 	// replaces the zone's, and who was not in it is caught as one that comes in. The master's own way there, with no
 	// cost, is SetSpellZoneMembers.
 	//
+	// Flaming Sphere costs a bonus action and rolls up to 30 feet in a straight line to the square picked (`origin`,
+	// where the range is measured to). A wall stops it on the last square before it; the master's move of the card goes
+	// through walls. A creature standing on the square picked makes its saving throw at once (`zone_ram`), and the sphere
+	// stops on the last square of the line before it that no creature who moves it sees stands on; a creature they do not
+	// see there is hit, and the sphere goes onto its square. Creatures on the way are not hit. Without a map the call
+	// names the creature hit (`rammed_id`, none when it hits nobody), which is then the one near the sphere.
+	//
 	// Errors:
 	//   - `invalid_argument`: the zone is not one that moves by an action (for a player, and
-	//     with `by_caster`), or the square is off the map or a wall. On a map, `combatant_ids`; without one, an
-	//     `origin`, more than 200 listed or one twice, a creature the zone spares, or the master without `by_caster`.
-	//   - `not_found`: the zone is not in the combat (also for one a player does not see), or a listed combatant is not
-	//     one that who moves it sees.
+	//     with `by_caster`), or the square is off the map or a wall (for the sphere, a wall the caller knows).
+	//     On a map, `combatant_ids` or `rammed_id`; without one, an `origin`, more than 200 listed or one twice, a
+	//     creature the zone spares, the master without `by_caster`, `combatant_ids` for the sphere or `rammed_id` for
+	//     any other zone.
+	//   - `not_found`: the zone is not in the combat (also for one a player does not see), or a listed or rammed
+	//     combatant is not one that who moves it sees.
+	//   - `failed_precondition` (no detail): a wall is not moved.
 	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN, ACTION_USED or
 	//     BONUS_ACTION_USED (what the move costs is spent), TARGET_OUT_OF_REACH (with
 	//     missing_ft) beyond the range.
@@ -1365,8 +1375,9 @@ type CombatServiceClient interface {
 	// caller knows it (the walls and the creatures they see). It writes nothing.
 	//
 	// Errors:
-	//   - `invalid_argument`: a combat without a map, or a square off the map or a wall.
-	//   - `not_found`, `permission_denied`, `failed_precondition` (NOT_ACTIVE): as MoveSpellZone;
+	//   - `invalid_argument`: a combat without a map, a square off the map or a wall the caller knows, or a zone
+	//     that is not moved by an action (for a player, and with `by_caster`).
+	//   - `not_found`, `permission_denied`, `failed_precondition` (NOT_ACTIVE, or a wall zone): as MoveSpellZone;
 	//     a player who does not play the caster gets MoveSpellZone's refusal.
 	PreviewSpellZoneMove(context.Context, *connect.Request[v1.PreviewSpellZoneMoveRequest]) (*connect.Response[v1.PreviewSpellZoneMoveResponse], error)
 	// EndSpellZone ends the area a spell keeps on the map, at the master's word (the caster's
@@ -3783,12 +3794,22 @@ type CombatServiceHandler interface {
 	// replaces the zone's, and who was not in it is caught as one that comes in. The master's own way there, with no
 	// cost, is SetSpellZoneMembers.
 	//
+	// Flaming Sphere costs a bonus action and rolls up to 30 feet in a straight line to the square picked (`origin`,
+	// where the range is measured to). A wall stops it on the last square before it; the master's move of the card goes
+	// through walls. A creature standing on the square picked makes its saving throw at once (`zone_ram`), and the sphere
+	// stops on the last square of the line before it that no creature who moves it sees stands on; a creature they do not
+	// see there is hit, and the sphere goes onto its square. Creatures on the way are not hit. Without a map the call
+	// names the creature hit (`rammed_id`, none when it hits nobody), which is then the one near the sphere.
+	//
 	// Errors:
 	//   - `invalid_argument`: the zone is not one that moves by an action (for a player, and
-	//     with `by_caster`), or the square is off the map or a wall. On a map, `combatant_ids`; without one, an
-	//     `origin`, more than 200 listed or one twice, a creature the zone spares, or the master without `by_caster`.
-	//   - `not_found`: the zone is not in the combat (also for one a player does not see), or a listed combatant is not
-	//     one that who moves it sees.
+	//     with `by_caster`), or the square is off the map or a wall (for the sphere, a wall the caller knows).
+	//     On a map, `combatant_ids` or `rammed_id`; without one, an `origin`, more than 200 listed or one twice, a
+	//     creature the zone spares, the master without `by_caster`, `combatant_ids` for the sphere or `rammed_id` for
+	//     any other zone.
+	//   - `not_found`: the zone is not in the combat (also for one a player does not see), or a listed or rammed
+	//     combatant is not one that who moves it sees.
+	//   - `failed_precondition` (no detail): a wall is not moved.
 	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN, ACTION_USED or
 	//     BONUS_ACTION_USED (what the move costs is spent), TARGET_OUT_OF_REACH (with
 	//     missing_ft) beyond the range.
@@ -3800,8 +3821,9 @@ type CombatServiceHandler interface {
 	// caller knows it (the walls and the creatures they see). It writes nothing.
 	//
 	// Errors:
-	//   - `invalid_argument`: a combat without a map, or a square off the map or a wall.
-	//   - `not_found`, `permission_denied`, `failed_precondition` (NOT_ACTIVE): as MoveSpellZone;
+	//   - `invalid_argument`: a combat without a map, a square off the map or a wall the caller knows, or a zone
+	//     that is not moved by an action (for a player, and with `by_caster`).
+	//   - `not_found`, `permission_denied`, `failed_precondition` (NOT_ACTIVE, or a wall zone): as MoveSpellZone;
 	//     a player who does not play the caster gets MoveSpellZone's refusal.
 	PreviewSpellZoneMove(context.Context, *connect.Request[v1.PreviewSpellZoneMoveRequest]) (*connect.Response[v1.PreviewSpellZoneMoveResponse], error)
 	// EndSpellZone ends the area a spell keeps on the map, at the master's word (the caster's

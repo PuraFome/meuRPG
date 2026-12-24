@@ -70,7 +70,7 @@ type windowTrigger struct {
 	// readier's player's to read (RN-10).
 	HeldSpell string `json:"held_spell,omitempty"`
 	// Zone is the area a spell keeps on the map that asks the saving throw of an EffectSave window
-	// (zones_save.go); Phase is then "zone_enter" or "zone_start".
+	// (zones_save.go); Phase is then why it was caught (zones_trigger.go).
 	Zone string `json:"zone,omitempty"`
 	// Roll is what Cutting Words answers: "attack", "test" or "damage".
 	Roll string `json:"roll,omitempty"`

@@ -34,6 +34,7 @@ const (
 	zoneWhyCast  = "zone_cast" // standing in the area when the spell was cast
 	zoneWhyEnd   = "zone_end"  // ended its turn inside
 	zoneWhyMove  = "zone_move" // traveled through the area (Spike Growth)
+	zoneWhyRAM   = "zone_ram"  // the sphere was rolled into it (Flaming Sphere)
 )
 
 // eventZoneTriggered is a creature caught by a spell's area, eventZoneMoved the area changing place
@@ -65,7 +66,7 @@ func (z *zone) spares(owner, who playdb.Combatant) bool {
 }
 
 // asks says the zone catches a creature for this reason: it was inside at the cast, it came in, it began
-// its turn inside, or it ended its turn inside.
+// its turn inside, it ended its turn inside, or the sphere ran into it.
 func (z *zone) asks(why string) bool {
 	switch why {
 	case zoneWhyStart:
@@ -74,6 +75,8 @@ func (z *zone) asks(why string) bool {
 		return z.def.OnCast
 	case zoneWhyEnd:
 		return z.def.OnTurnEnd
+	case zoneWhyRAM:
+		return z.def.NearFt > 0
 	}
 	return z.def.OnEnter
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -26,7 +27,8 @@ import (
 // covers and did not before are caught as if they had come in. The master moves any zone, without the
 // action and the distance (a token put right), or acts for the caster (by_caster), who then pays and is held
 // to the distance, with the master's warning to go past either. Without a map the caster's move lists who is in the new
-// area instead of picking a square.
+// area instead of picking a square. Flaming Sphere is rolled by a bonus action in a straight line and hits the creature
+// it runs into (play/zonemove); without a map the caller names that creature.
 
 // MoveSpellZone implements playv1connect.CombatServiceHandler.
 func (s *Service) MoveSpellZone(
@@ -47,7 +49,7 @@ func (s *Service) MoveSpellZone(
 	var moved zoneMoved
 	res, err := s.write(ctx, combatWrite{m: m, key: key, hash: idem.Hash(req.Msg), kind: eventZoneMoved, encounterID: encID}, func(c *combatTx) (any, error) {
 		moved = zoneMoved{}
-		return s.moveZoneIn(ctx, c, m, zoneMoveAsk{zoneID: zoneID, origin: req.Msg.GetOrigin(), listed: req.Msg.GetCombatantIds(), byCaster: req.Msg.GetByCaster(), confirmed: req.Msg.GetConfirmedRules()}, &moved)
+		return s.moveZoneIn(ctx, c, m, zoneMoveAsk{zoneID: zoneID, origin: req.Msg.GetOrigin(), listed: req.Msg.GetCombatantIds(), rammed: req.Msg.GetRammedId(), byCaster: req.Msg.GetByCaster(), confirmed: req.Msg.GetConfirmedRules()}, &moved)
 	})
 	if err != nil {
 		return nil, s.dbError(ctx, "move a spell zone", err)
@@ -61,15 +63,84 @@ func (s *Service) MoveSpellZone(
 	return connect.NewResponse(&playv1.MoveSpellZoneResponse{Encounter: out}), nil
 }
 
-// PreviewSpellZoneMove implements playv1connect.CombatServiceHandler. Not built yet.
+// PreviewSpellZoneMove implements playv1connect.CombatServiceHandler. It reads the map as the caller knows it, and the
+// creatures the area stops for with the eyes of who moves it.
 func (s *Service) PreviewSpellZoneMove(
 	ctx context.Context,
 	req *connect.Request[playv1.PreviewSpellZoneMoveRequest],
 ) (*connect.Response[playv1.PreviewSpellZoneMoveResponse], error) {
-	if _, err := authz.RequireCampaignMember(ctx, req.Msg.GetCampaignId()); err != nil {
+	m, err := authz.RequireCampaignMember(ctx, req.Msg.GetCampaignId())
+	if err != nil {
 		return nil, err
 	}
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("the preview of a zone's move is not built yet"))
+	encID, err := parseCombatID(req.Msg.GetEncounterId(), "encounter")
+	if err != nil {
+		return nil, err
+	}
+	zoneID, err := parseCombatID(req.Msg.GetZoneId(), "zone")
+	if err != nil {
+		return nil, err
+	}
+	_, d, err := s.readEncounter(ctx, m.CampaignID, encID)
+	if err != nil {
+		return nil, err
+	}
+	if err := notEnded(d.enc); err != nil {
+		return nil, err
+	}
+	v, sight, err := s.viewerWith(ctx, m, d.enc, d.cs)
+	if err != nil {
+		return nil, s.dbError(ctx, "work out what the player sees", err)
+	}
+	forCaster := !v.mayGoPast() || req.Msg.GetByCaster()
+	z, owner, err := zoneToMove(ctx, s.queries, d.enc, d.cs, v, zoneID, forCaster)
+	if err != nil {
+		return nil, s.dbError(ctx, "find the zone to move", err)
+	}
+	if isTheatre(d.enc) {
+		return nil, badArea("a combat without a map has no move to preview")
+	}
+	terrain, err := s.terrainOf(ctx, nil, m.CampaignID, d.enc)
+	if err != nil {
+		return nil, s.dbError(ctx, "read the terrain", err)
+	}
+	known, err := sight.knownTerrain(ctx, nil, v)
+	if err != nil {
+		return nil, s.dbError(ctx, "read the terrain the player knows", err)
+	}
+	shown, to := planOn(v, terrain, known), squareOfOrigin(req.Msg.GetOrigin())
+	if !z.area().Free(shown, shown, to) {
+		return nil, errMoveSquare()
+	}
+	eyes, rangeFt := v, 0
+	if forCaster {
+		rangeFt = z.def.MoveRangeFt
+		if eyes, _, err = s.actorSightFor(ctx, m, d.enc, d.cs, v, sight, owner); err != nil {
+			return nil, s.dbError(ctx, "work out what the player sees", err)
+		}
+	}
+	return connect.NewResponse(z.area().Preview(shown, z.origin(), to, standers(d.cs, eyes, v), rangeFt)), nil
+}
+
+func (z *zone) area() zonemove.Area { return zonemove.Area{Def: z.def, SizeFt: z.sizeFt()} }
+
+func squareOfOrigin(o *playv1.SpellOrigin) grid.Square {
+	return grid.Square{Col: int(o.GetCol()), Row: int(o.GetRow())}
+}
+
+func errMoveSquare() error {
+	return connect.NewError(connect.CodeInvalidArgument, errors.New("origin must be a free square of the map"))
+}
+
+// standers are the creatures standing on the map: eyes are of who moves the area and shown of the caller.
+func standers(cs []playdb.Combatant, eyes, shown combatViewer) []zonemove.Stander {
+	var out []zonemove.Stander
+	for _, o := range cs {
+		if placed(o) && !o.Defeated {
+			out = append(out, zonemove.Stander{ID: o.ID, At: squareOfCombatant(o), Seen: eyes.sees(o), Shown: shown.sees(o)})
+		}
+	}
+	return out
 }
 
 // zoneMoved is what the transaction of MoveSpellZone leaves for the streams.
@@ -81,6 +152,7 @@ type zoneMoveAsk struct {
 	// origin is the new point on a map and listed who is in the new area without one; to is the square read from origin.
 	origin    *playv1.SpellOrigin
 	listed    []string
+	rammed    string // the creature the sphere hits without a map
 	to        grid.Square
 	byCaster  bool
 	confirmed []playv1.MasterRule
@@ -94,7 +166,11 @@ func (s *Service) moveZoneIn(ctx context.Context, c *combatTx, m authz.Membershi
 	}
 	// A player's move is always the caster's; the master's is when they act for the caster.
 	forCaster := !c.by.mayGoPast() || ask.byCaster
-	z, owner, err := s.zoneToMove(ctx, c, m, ask.zoneID, forCaster)
+	cs, err := listCombatants(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	z, owner, err := zoneToMove(ctx, c.q, c.enc, cs, c.viewer(m, cs), ask.zoneID, forCaster)
 	if err != nil {
 		return nil, err
 	}
@@ -116,46 +192,49 @@ func (s *Service) moveZoneIn(ctx context.Context, c *combatTx, m authz.Membershi
 
 // moveOnMap moves the area to the square picked.
 func (s *Service) moveOnMap(ctx context.Context, c *combatTx, m authz.Membership, z *zone, owner playdb.Combatant, ask zoneMoveAsk, forCaster bool) (actionEvent, error) {
-	if ask.origin == nil || len(ask.listed) > 0 {
-		return actionEvent{}, connect.NewError(connect.CodeInvalidArgument, errors.New("on a map, a move takes the origin and no combatant_ids"))
+	if ask.origin == nil || len(ask.listed) > 0 || ask.rammed != "" {
+		return actionEvent{}, connect.NewError(connect.CodeInvalidArgument, errors.New("on a map, a move takes the origin, no combatant_ids and no rammed_id"))
 	}
-	ask.to = grid.Square{Col: int(ask.origin.GetCol()), Row: int(ask.origin.GetRow())}
+	ask.to = squareOfOrigin(ask.origin)
 	terrain, err := s.terrainOf(ctx, c.tx, m.CampaignID, c.enc)
 	if err != nil {
 		return actionEvent{}, fmt.Errorf("read the terrain: %w", err)
 	}
-	if !terrain.Grid.Contains(ask.to) || terrain.Walls.Has(ask.to) {
-		return actionEvent{}, connect.NewError(connect.CodeInvalidArgument, errors.New("origin must be a free square of the map"))
+	cs, err := listCombatants(ctx, c)
+	if err != nil {
+		return actionEvent{}, err
+	}
+	v := c.viewer(m, cs)
+	known, err := c.sight.knownTerrain(ctx, c.tx, v)
+	if err != nil {
+		return actionEvent{}, err
+	}
+	if !z.area().Free(terrain, planOn(v, terrain, known), ask.to) {
+		return actionEvent{}, errMoveSquare()
 	}
 	if forCaster {
 		if err := s.mayMoveByHand(ctx, c, z, owner, ask); err != nil {
 			return actionEvent{}, err
 		}
+		v = c.actorSight(v, cs, owner)
 	}
-	return s.moveAndKeep(ctx, c, z, owner, terrain, ask.to, forCaster)
+	roll := z.area().Roll(terrain, z.origin(), ask.to, standers(cs, v, v), !forCaster)
+	return s.moveAndKeep(ctx, c, z, owner, terrain, roll, forCaster)
 }
 
 // moveListed is the caster's move without a map: the new list replaces the old, and there is no distance to measure. The
 // caller lists the creatures they see; the master acting for a player's character, the ones that player sees.
 func (s *Service) moveListed(ctx context.Context, c *combatTx, m authz.Membership, z *zone, owner playdb.Combatant, ask zoneMoveAsk, forCaster bool) (actionEvent, error) {
-	listed := zonedef.Members{}
-	for _, id := range ask.listed {
-		listed = append(listed, zonedef.Member{ID: id})
-	}
-	switch {
-	case ask.origin != nil:
-		return actionEvent{}, connect.NewError(connect.CodeInvalidArgument, errors.New("a combat without a map has no origin: list who is in the area"))
-	case !forCaster:
-		return actionEvent{}, connect.NewError(connect.CodeInvalidArgument, errors.New("without a map the master sets who is in the area (SetSpellZoneMembers), or moves by_caster"))
-	case !listed.WellFormed():
-		return actionEvent{}, errZoneList()
+	listed, rammed, err := z.listedBy(ask, forCaster)
+	if err != nil {
+		return actionEvent{}, err
 	}
 	cs, err := listCombatants(ctx, c)
 	if err != nil {
 		return actionEvent{}, err
 	}
 	sees := c.actorSight(c.viewer(m, cs), cs, owner)
-	for _, id := range ask.listed {
+	for _, id := range slices.Concat(ask.listed, rammed) {
 		if _, err := findCombatant(cs, id, sees); err != nil {
 			return actionEvent{}, err
 		}
@@ -178,14 +257,39 @@ func (s *Service) moveListed(ctx context.Context, c *combatTx, m authz.Membershi
 	if _, err := s.relist(ctx, c, z, after); err != nil {
 		return actionEvent{}, err
 	}
+	if err := s.ramInto(ctx, c, z, rammed, false); err != nil {
+		return actionEvent{}, err
+	}
 	ev := zoneEvent(z, c.enc.Round, owner.Hidden, "zone_moved", "")
 	ev.ZoneMove, err = before.changes(ctx, c)
 	return ev, err
 }
 
-// moveAndKeep spends what the move costs the caster, puts the area on its new square and returns the move's event with
-// what its undo puts back.
-func (s *Service) moveAndKeep(ctx context.Context, c *combatTx, z *zone, owner playdb.Combatant, terrain grid.Terrain, to grid.Square, forCaster bool) (actionEvent, error) {
+// listedBy reads the list a move without a map asks, and the creature the sphere hits, which is near it.
+func (z *zone) listedBy(ask zoneMoveAsk, forCaster bool) (listed zonedef.Members, rammed []string, err error) {
+	listed = zonedef.Members{}
+	for _, id := range ask.listed {
+		listed = append(listed, zonedef.Member{ID: id})
+	}
+	bad := func(msg string) error { return connect.NewError(connect.CodeInvalidArgument, errors.New(msg)) }
+	switch {
+	case ask.origin != nil:
+		err = bad("a combat without a map has no origin: list who is in the area")
+	case !forCaster:
+		err = bad("without a map the master sets who is in the area (SetSpellZoneMembers), or moves by_caster")
+	case !listed.WellFormed():
+		err = errZoneList()
+	case z.def.NearFt > 0 && len(listed) > 0, z.def.NearFt == 0 && ask.rammed != "":
+		err = bad("the sphere takes rammed_id alone, every other area combatant_ids")
+	case ask.rammed != "":
+		rammed, listed = []string{ask.rammed}, listed.With(ask.rammed, true)
+	}
+	return listed, rammed, err
+}
+
+// moveAndKeep spends what the move costs the caster, puts the area where it stops, hits whom it runs into and returns the
+// move's event with what its undo puts back.
+func (s *Service) moveAndKeep(ctx context.Context, c *combatTx, z *zone, owner playdb.Combatant, terrain grid.Terrain, roll zonemove.Roll, forCaster bool) (actionEvent, error) {
 	before, err := shootZoneMove(ctx, c, z)
 	if err != nil {
 		return actionEvent{}, err
@@ -195,7 +299,10 @@ func (s *Service) moveAndKeep(ctx context.Context, c *combatTx, z *zone, owner p
 			return actionEvent{}, err
 		}
 	}
-	if err := s.relocate(ctx, c, z, terrain, to, currentMark(c), c.enc.Round); err != nil {
+	if err := s.relocate(ctx, c, z, terrain, roll.Stop, currentMark(c), c.enc.Round); err != nil {
+		return actionEvent{}, err
+	}
+	if err := s.ramInto(ctx, c, z, roll.Rammed, !forCaster); err != nil {
 		return actionEvent{}, err
 	}
 	ev := zoneEvent(z, c.enc.Round, owner.Hidden, "zone_moved", "")
@@ -203,37 +310,47 @@ func (s *Service) moveAndKeep(ctx context.Context, c *combatTx, z *zone, owner p
 	return ev, err
 }
 
+// ramInto makes the creatures the sphere runs into save at once. The ram has a mark of its own on the turn, so that the
+// turn's end still asks; the master's move of the card (again) hits one already hit on the turn.
+func (s *Service) ramInto(ctx context.Context, c *combatTx, z *zone, ids []string, again bool) error {
+	for i, id := range ids {
+		if gone, err := z.goneAfter(ctx, c, i); err != nil || gone {
+			return err
+		}
+		if again {
+			delete(z.marks, id)
+		}
+		if err := s.catchByID(ctx, c, zoneCatch{z: z, why: zoneWhyRAM, mark: currentMark(c) + ":ram", round: c.enc.Round}, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // zoneToMove finds the zone the caller may move and its caster: a zone the caller does not read is not
 // found, one they read and cannot move is refused, and so is a zone that stays where it is.
-func (s *Service) zoneToMove(ctx context.Context, c *combatTx, m authz.Membership, zoneID string, forCaster bool) (*zone, playdb.Combatant, error) {
+func zoneToMove(ctx context.Context, q *playdb.Queries, enc playdb.Encounter, cs []playdb.Combatant, v combatViewer, zoneID string, forCaster bool) (*zone, playdb.Combatant, error) {
 	notFound := connect.NewError(connect.CodeNotFound, errors.New("zone not found"))
-	if c.enc.Status != statusActive {
+	if enc.Status != statusActive {
 		return nil, playdb.Combatant{}, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_ACTIVE, "the combat is not running")
 	}
-	row, err := c.q.GetSpellZone(ctx, playdb.GetSpellZoneParams{ID: zoneID, EncounterID: c.enc.ID})
+	row, err := q.GetSpellZone(ctx, playdb.GetSpellZoneParams{ID: zoneID, EncounterID: enc.ID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, playdb.Combatant{}, notFound
 	}
 	if err != nil {
 		return nil, playdb.Combatant{}, fmt.Errorf("find the spell zone: %w", err)
 	}
-	cs, err := listCombatants(ctx, c)
-	if err != nil {
-		return nil, playdb.Combatant{}, err
-	}
 	z, ok := readZone(row)
 	owner, found := combatantByID(cs, row.OwnerID)
-	if !ok || !found || !c.viewer(m, cs).sees(owner) {
+	if !ok || !found || !v.sees(owner) {
 		return nil, playdb.Combatant{}, notFound
 	}
-	if err := c.viewer(m, cs).mayAct(owner); err != nil {
+	if err := v.mayAct(owner); err != nil {
 		return nil, playdb.Combatant{}, err
 	}
 	if z.def.Kind == zonedef.Wall {
 		return nil, playdb.Combatant{}, connect.NewError(connect.CodeFailedPrecondition, errors.New("a wall is not moved: end it and cast the spell again"))
-	}
-	if z.def.NearFt > 0 { // Flaming Sphere keeps its square
-		return nil, playdb.Combatant{}, connect.NewError(connect.CodeFailedPrecondition, errors.New("this area is not moved yet: end it and cast the spell again"))
 	}
 	if z.def.MoveRangeFt == 0 && forCaster {
 		return nil, playdb.Combatant{}, connect.NewError(connect.CodeInvalidArgument, errors.New("this zone is not moved by an action"))
