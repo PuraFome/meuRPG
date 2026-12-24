@@ -283,4 +283,20 @@ describe('HideSheet: the master’s warning', () => {
     await cmp.roll({ faces: [9] });
     expect((hide.mock.lastCall as unknown[])[7]).toEqual([MasterRule.ACTION_USED]);
   });
+
+  it('speaks of an NPC in the third person, and closes after the roll: the master decides on the card', async () => {
+    const state = new CombatState();
+    state.encounter.set(
+      encounter({
+        combatants: [combatant({ id: 'g', label: 'Goblin 1', kind: CombatantKind.NPC })],
+      }),
+    );
+    const { button, settle, text } = setup({ combatantId: 'g', state });
+    expect(text()).toContain('Goblin 1 não se esconde de quem o vê claramente.');
+    expect(text()).toContain('Teste de Furtividade do Goblin 1: +7.');
+    expect(text()).not.toMatch(/Você|Seu teste/);
+    button('Rolar no app')!.click();
+    await settle();
+    expect(close).toHaveBeenCalledWith({ attemptId: expect.any(String) });
+  });
 });

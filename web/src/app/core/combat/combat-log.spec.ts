@@ -404,6 +404,16 @@ describe('the combat log sentences (timeline.md, Rodadas 1 and 2)', () => {
       logLine(
         entry({
           kind: CombatLogKind.ACTION,
+          actorLabel: 'Wight',
+          key: 'standard:dodge',
+          keyNamePt: 'Esquivar',
+        }),
+      )?.text,
+    ).toBe(' está esquivando');
+    expect(
+      logLine(
+        entry({
+          kind: CombatLogKind.ACTION,
           actorLabel: 'Toren',
           key: 'standard:dash',
           keyNamePt: 'Disparada',
