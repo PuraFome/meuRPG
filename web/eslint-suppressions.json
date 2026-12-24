@@ -1260,9 +1260,6 @@
     },
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1
-    },
-    "@typescript-eslint/no-magic-numbers": {
-      "count": 1
     }
   },
   "src/app/pages/live-session/combat/initiative-side/initiative-side.ts": {
@@ -1366,16 +1363,8 @@
       "count": 1
     }
   },
-  "src/app/pages/live-session/combat/player-initiative/player-initiative.html": {
-    "@angular-eslint/template/cyclomatic-complexity": {
-      "count": 2
-    }
-  },
   "src/app/pages/live-session/combat/player-initiative/player-initiative.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    },
-    "@typescript-eslint/no-magic-numbers": {
       "count": 1
     }
   },
@@ -1475,7 +1464,7 @@
   },
   "src/app/pages/live-session/effects/effect-save-sheet/effect-save-sheet.html": {
     "@angular-eslint/template/cyclomatic-complexity": {
-      "count": 3
+      "count": 1
     }
   },
   "src/app/pages/live-session/fog-tools/familiar-row.ts": {
