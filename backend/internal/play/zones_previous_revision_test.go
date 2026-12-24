@@ -59,7 +59,7 @@ func TestAZoneWithoutSquaresIsReadByTheRevisionBefore(t *testing.T) {
 	c := druidCave(t)
 	e := c.zoneFight(t)
 	web := insertPreviousZone(t, c, e.GetId(), webKey)
-	insertPreviousZone(t, c, e.GetId(), "spell:flaming-sphere")
+	insertPreviousZone(t, c, e.GetId(), "spell:invented-orb")
 
 	rows, err := c.h.pool.Query(t.Context(), previousListZones, e.GetId())
 	if err != nil {

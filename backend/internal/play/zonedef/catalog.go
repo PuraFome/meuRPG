@@ -106,6 +106,8 @@ type Def struct {
 	MoveRangeFt int
 	// Save is the ability of the saving throw.
 	Save string
+	// NearFt is how far from the area a creature is still near it (Flaming Sphere).
+	NearFt int
 	// SparesAllies says the zone does not touch the caster or the caster's allies.
 	SparesAllies bool
 	// Dice and DType are the damage of a zone whose spell does not give it as a table the cast can read (the
