@@ -1,5 +1,6 @@
 {
   "basic sheet casting spell:sacred-flame": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:sacred-flame",
     "Name": "Chama Sagrada",
@@ -22,6 +23,7 @@
     "DamageTypes": null,
     "Area": false,
     "ExtraTargetPerLevel": false,
+    "Picked": false,
     "AreaTarget": false,
     "Evocation": true,
     "Sculpts": false,
@@ -46,6 +48,7 @@
     "ZoneLaid": false
   },
   "cleric spell:cure-wounds@1": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:cure-wounds",
     "Name": "Curar Ferimentos",
@@ -74,6 +77,7 @@
     "DamageTypes": null,
     "Area": false,
     "ExtraTargetPerLevel": false,
+    "Picked": false,
     "AreaTarget": false,
     "Evocation": true,
     "Sculpts": false,
@@ -98,6 +102,7 @@
     "ZoneLaid": false
   },
   "cleric spell:cure-wounds@3": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:cure-wounds",
     "Name": "Curar Ferimentos",
@@ -126,6 +131,7 @@
     "DamageTypes": null,
     "Area": false,
     "ExtraTargetPerLevel": false,
+    "Picked": false,
     "AreaTarget": false,
     "Evocation": true,
     "Sculpts": false,
@@ -150,6 +156,7 @@
     "ZoneLaid": false
   },
   "cleric spell:flame-strike@5": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:flame-strike",
     "Name": "Coluna de Chamas",
@@ -190,6 +197,7 @@
     ],
     "Area": true,
     "ExtraTargetPerLevel": false,
+    "Picked": false,
     "AreaTarget": true,
     "Evocation": true,
     "Sculpts": false,
@@ -214,6 +222,7 @@
     "ZoneLaid": false
   },
   "cleric spell:flame-strike@6 radiant": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:flame-strike",
     "Name": "Coluna de Chamas",
@@ -254,6 +263,7 @@
     ],
     "Area": true,
     "ExtraTargetPerLevel": false,
+    "Picked": false,
     "AreaTarget": true,
     "Evocation": true,
     "Sculpts": false,
@@ -278,6 +288,7 @@
     "ZoneLaid": false
   },
   "cleric spell:guiding-bolt@1": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:guiding-bolt",
     "Name": "Raio Guiador",
@@ -308,6 +319,7 @@
     "DamageTypes": null,
     "Area": false,
     "ExtraTargetPerLevel": false,
+    "Picked": false,
     "AreaTarget": false,
     "Evocation": true,
     "Sculpts": false,
@@ -332,6 +344,7 @@
     "ZoneLaid": false
   },
   "cleric spell:healing-word@1": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:healing-word",
     "Name": "Palavra Curativa",
@@ -360,6 +373,7 @@
     "DamageTypes": null,
     "Area": false,
     "ExtraTargetPerLevel": false,
+    "Picked": false,
     "AreaTarget": false,
     "Evocation": true,
     "Sculpts": false,
@@ -384,6 +398,7 @@
     "ZoneLaid": false
   },
   "cleric spell:hold-person@2": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:hold-person",
     "Name": "Imobilizar Pessoa",
@@ -406,6 +421,7 @@
     "DamageTypes": null,
     "Area": false,
     "ExtraTargetPerLevel": true,
+    "Picked": false,
     "AreaTarget": false,
     "Evocation": false,
     "Sculpts": false,
@@ -430,6 +446,7 @@
     "ZoneLaid": false
   },
   "cleric spell:mass-cure-wounds@5": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:mass-cure-wounds",
     "Name": "Curar Ferimentos em Massa",
@@ -458,6 +475,7 @@
     "DamageTypes": null,
     "Area": false,
     "ExtraTargetPerLevel": false,
+    "Picked": false,
     "AreaTarget": false,
     "Evocation": false,
     "Sculpts": false,
@@ -482,6 +500,7 @@
     "ZoneLaid": false
   },
   "cleric spell:sacred-flame@0": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:sacred-flame",
     "Name": "Chama Sagrada",
@@ -512,6 +531,7 @@
     "DamageTypes": null,
     "Area": false,
     "ExtraTargetPerLevel": false,
+    "Picked": false,
     "AreaTarget": false,
     "Evocation": true,
     "Sculpts": false,
@@ -536,6 +556,7 @@
     "ZoneLaid": false
   },
   "cleric spell:spirit-guardians@3": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:spirit-guardians",
     "Name": "Espíritos Guardiões",
@@ -569,6 +590,7 @@
     ],
     "Area": true,
     "ExtraTargetPerLevel": false,
+    "Picked": false,
     "AreaTarget": false,
     "Evocation": false,
     "Sculpts": false,
@@ -593,6 +615,7 @@
     "ZoneLaid": false
   },
   "cleric spell:spiritual-weapon@2": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:spiritual-weapon",
     "Name": "Arma Espiritual",
@@ -623,6 +646,7 @@
     "DamageTypes": null,
     "Area": false,
     "ExtraTargetPerLevel": false,
+    "Picked": false,
     "AreaTarget": false,
     "Evocation": true,
     "Sculpts": false,
@@ -647,6 +671,7 @@
     "ZoneLaid": false
   },
   "fighter casting spell:cure-wounds (no spellcasting)": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:cure-wounds",
     "Name": "Curar Ferimentos",
@@ -675,6 +700,7 @@
     "DamageTypes": null,
     "Area": false,
     "ExtraTargetPerLevel": false,
+    "Picked": false,
     "AreaTarget": false,
     "Evocation": true,
     "Sculpts": false,
@@ -699,6 +725,7 @@
     "ZoneLaid": false
   },
   "fighter casting spell:fire-bolt (no spellcasting)": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:fire-bolt",
     "Name": "Raio de Fogo",
@@ -729,6 +756,7 @@
     "DamageTypes": null,
     "Area": false,
     "ExtraTargetPerLevel": false,
+    "Picked": false,
     "AreaTarget": false,
     "Evocation": true,
     "Sculpts": false,
@@ -769,6 +797,7 @@
     "message": "spell not found"
   },
   "wizard spell:animate-dead@3": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:animate-dead",
     "Name": "Animar Mortos",
@@ -791,6 +820,7 @@
     "DamageTypes": null,
     "Area": true,
     "ExtraTargetPerLevel": false,
+    "Picked": false,
     "AreaTarget": false,
     "Evocation": false,
     "Sculpts": true,
@@ -815,6 +845,7 @@
     "ZoneLaid": false
   },
   "wizard spell:cone-of-cold@5": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:cone-of-cold",
     "Name": "Cone de Frio",
@@ -845,6 +876,7 @@
     "DamageTypes": null,
     "Area": true,
     "ExtraTargetPerLevel": false,
+    "Picked": false,
     "AreaTarget": true,
     "Evocation": true,
     "Sculpts": true,
@@ -869,6 +901,7 @@
     "ZoneLaid": false
   },
   "wizard spell:contact-other-plane@5": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:contact-other-plane",
     "Name": "Contato Extraplanar",
@@ -891,6 +924,7 @@
     "DamageTypes": null,
     "Area": false,
     "ExtraTargetPerLevel": false,
+    "Picked": false,
     "AreaTarget": false,
     "Evocation": false,
     "Sculpts": true,
@@ -915,6 +949,7 @@
     "ZoneLaid": false
   },
   "wizard spell:false-life@1": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:false-life",
     "Name": "Vitalidade Falsa",
@@ -937,6 +972,7 @@
     "DamageTypes": null,
     "Area": false,
     "ExtraTargetPerLevel": false,
+    "Picked": false,
     "AreaTarget": false,
     "Evocation": false,
     "Sculpts": true,
@@ -976,6 +1012,7 @@
     "ZoneLaid": false
   },
   "wizard spell:find-familiar@1": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:find-familiar",
     "Name": "Convocar Familiar",
@@ -998,6 +1035,7 @@
     "DamageTypes": null,
     "Area": false,
     "ExtraTargetPerLevel": false,
+    "Picked": false,
     "AreaTarget": false,
     "Evocation": false,
     "Sculpts": true,
@@ -1022,6 +1060,7 @@
     "ZoneLaid": false
   },
   "wizard spell:fire-bolt@0": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:fire-bolt",
     "Name": "Raio de Fogo",
@@ -1052,6 +1091,7 @@
     "DamageTypes": null,
     "Area": false,
     "ExtraTargetPerLevel": false,
+    "Picked": false,
     "AreaTarget": false,
     "Evocation": true,
     "Sculpts": true,
@@ -1076,6 +1116,7 @@
     "ZoneLaid": false
   },
   "wizard spell:fireball@3": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:fireball",
     "Name": "Bola de Fogo",
@@ -1106,6 +1147,7 @@
     "DamageTypes": null,
     "Area": true,
     "ExtraTargetPerLevel": false,
+    "Picked": false,
     "AreaTarget": true,
     "Evocation": true,
     "Sculpts": true,
@@ -1130,6 +1172,7 @@
     "ZoneLaid": false
   },
   "wizard spell:fireball@5": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:fireball",
     "Name": "Bola de Fogo",
@@ -1160,6 +1203,7 @@
     "DamageTypes": null,
     "Area": true,
     "ExtraTargetPerLevel": false,
+    "Picked": false,
     "AreaTarget": true,
     "Evocation": true,
     "Sculpts": true,
@@ -1184,6 +1228,7 @@
     "ZoneLaid": false
   },
   "wizard spell:hold-person@3": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:hold-person",
     "Name": "Imobilizar Pessoa",
@@ -1206,6 +1251,7 @@
     "DamageTypes": null,
     "Area": false,
     "ExtraTargetPerLevel": true,
+    "Picked": false,
     "AreaTarget": false,
     "Evocation": false,
     "Sculpts": true,
@@ -1230,6 +1276,7 @@
     "ZoneLaid": false
   },
   "wizard spell:magic-missile@1": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:magic-missile",
     "Name": "Mísseis Mágicos",
@@ -1260,6 +1307,7 @@
     "DamageTypes": null,
     "Area": false,
     "ExtraTargetPerLevel": true,
+    "Picked": false,
     "AreaTarget": false,
     "Evocation": true,
     "Sculpts": true,
@@ -1284,6 +1332,7 @@
     "ZoneLaid": false
   },
   "wizard spell:magic-missile@3": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:magic-missile",
     "Name": "Mísseis Mágicos",
@@ -1314,6 +1363,7 @@
     "DamageTypes": null,
     "Area": false,
     "ExtraTargetPerLevel": true,
+    "Picked": false,
     "AreaTarget": false,
     "Evocation": true,
     "Sculpts": true,
@@ -1338,6 +1388,7 @@
     "ZoneLaid": false
   },
   "wizard spell:ray-of-frost@0": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:ray-of-frost",
     "Name": "Raio de Gelo",
@@ -1368,6 +1419,7 @@
     "DamageTypes": null,
     "Area": false,
     "ExtraTargetPerLevel": false,
+    "Picked": false,
     "AreaTarget": false,
     "Evocation": true,
     "Sculpts": true,
@@ -1392,6 +1444,7 @@
     "ZoneLaid": false
   },
   "wizard spell:shield@1": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:shield",
     "Name": "Escudo Arcano",
@@ -1414,6 +1467,7 @@
     "DamageTypes": null,
     "Area": false,
     "ExtraTargetPerLevel": false,
+    "Picked": false,
     "AreaTarget": false,
     "Evocation": false,
     "Sculpts": true,
@@ -1438,6 +1492,7 @@
     "ZoneLaid": false
   },
   "wizard spell:sleep@1": {
+    "PickedCondition": "",
     "Nonmagical": false,
     "Key": "spell:sleep",
     "Name": "Sono",
@@ -1460,6 +1515,7 @@
     "DamageTypes": null,
     "Area": true,
     "ExtraTargetPerLevel": false,
+    "Picked": false,
     "AreaTarget": true,
     "Evocation": false,
     "Sculpts": true,

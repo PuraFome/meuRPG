@@ -160,7 +160,7 @@ export function castNotes(
     out.push(`${metamagicSpentLine(names, c.sorceryPointsSpent, spell.sorceryPoints)}.`);
   }
   out.push(npc ? npcSpentLine(spell.economy, npc) : spentLine(spell.economy));
-  out.push(...spellNotes(c.spellKey));
+  out.push(...spellNotes(c.spellKey, c));
   return out;
 }
 

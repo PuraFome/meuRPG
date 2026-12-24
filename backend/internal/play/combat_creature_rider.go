@@ -203,3 +203,15 @@ func decorateHitOffer(o *playv1.HitRiderOffer, plan rules.ActionPlan, reminder b
 		o.EscapeDc, o.ConditionKey, o.ConditionNamePt = conv.Int32(hc.EscapeDC), hc.ConditionKey, hc.ConditionNamePT
 	}
 }
+
+// chainReminder: closing a reminder is no action, so it never closes the chain: the undo goes on to the action before
+// it, and the undo of the hit takes the reminder away (ridersBack).
+func chainReminder(c chainEvent) chainVerdict {
+	if c.row.Kind != eventHitRider {
+		return chainGoOn
+	}
+	if ev, ok := c.payload(); ok && ev.Rider != nil && ev.Rider.Reminder {
+		return chainSkip
+	}
+	return chainGoOn
+}

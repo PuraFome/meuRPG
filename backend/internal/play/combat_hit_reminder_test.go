@@ -17,8 +17,8 @@ func (a *armed) reminders(t *testing.T) []*playv1.HitRiderOffer {
 	return ridersOfKind(a.get(t, a.master), playv1.HitRiderKind_HIT_RIDER_KIND_REMINDER)
 }
 
-// landHit hits Toren with the creature's first attack and applies 5 of damage dice.
-func (a *armed) landHit(t *testing.T, e *playv1.Encounter, who string) {
+// landCreatureHit hits Toren with the creature's first attack and applies 5 of damage dice.
+func (a *armed) landCreatureHit(t *testing.T, e *playv1.Encounter, who string) {
 	t.Helper()
 	res := a.mustAttack(t, a.master, e, who, "basic:0", "Toren", d20(19))
 	id := res.GetPendingDamage().GetId()
@@ -47,7 +47,7 @@ func TestHitReminder_AShadowsDrainReachesTheMasterAlone(t *testing.T) {
 	if len(opts) == 0 || !opts[0].GetAttack().GetTextSaysMore() {
 		t.Errorf("the master's attack line = %v, want it to say its text says more", opts)
 	}
-	a.landHit(t, e, shadow)
+	a.landCreatureHit(t, e, shadow)
 	got := a.reminders(t)
 	if len(got) != 1 || !strings.Contains(got[0].GetText(), "Strength score") || got[0].GetActionNamePt() == "" ||
 		got[0].GetTargetId() != a.id(t, "Toren") || got[0].GetTargetAtZero() || got[0].GetNoDamage() {
@@ -68,7 +68,7 @@ func TestHitReminder_AShadowsDrainReachesTheMasterAlone(t *testing.T) {
 func TestHitReminder_ClosingIsNoActionAndTheUndoOfTheHitRemovesIt(t *testing.T) {
 	t.Parallel()
 	a, e, shadow := creatureFight(t, true, "monster:shadow", false)
-	a.landHit(t, e, shadow)
+	a.landCreatureHit(t, e, shadow)
 	applied := a.log(t, a.master, a.get(t, a.master)).GetUndoableEventId()
 	lines := a.logLines(t, a.master, e)
 	offers := a.reminders(t)
@@ -97,7 +97,7 @@ func TestHitReminder_ADownedTargetHasNoCardAndTheReminderComes(t *testing.T) {
 	t.Parallel()
 	a, e, spider := creatureFight(t, true, "monster:giant-spider", false)
 	a.hurt(t, a.toren, 1)
-	a.landHit(t, e, spider)
+	a.landCreatureHit(t, e, spider)
 	if cards := a.creatureOffers(t); len(cards) != 0 {
 		t.Errorf("cards for a downed target: %v", cards)
 	}
@@ -110,7 +110,7 @@ func TestHitReminder_AShadowRemindsAlsoWhenTheTargetDrops(t *testing.T) {
 	t.Parallel()
 	a, e, shadow := creatureFight(t, true, "monster:shadow", false)
 	a.hurt(t, a.toren, 1)
-	a.landHit(t, e, shadow)
+	a.landCreatureHit(t, e, shadow)
 	if got := a.reminders(t); len(got) != 1 || !got[0].GetTargetAtZero() {
 		t.Errorf("reminders = %v, want one with the target at 0", got)
 	}

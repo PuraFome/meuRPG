@@ -2,6 +2,7 @@ package play
 
 import (
 	"context"
+	"fmt"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
@@ -38,3 +39,18 @@ func (s *Service) fillFigures(ctx context.Context, campaignID string, opts *rule
 func halfHitPoints(who playdb.Combatant) bool {
 	return who.HpCurrent != nil && who.HpMax != nil && 2**who.HpCurrent <= *who.HpMax
 }
+
+// figureBack puts back the damage figures the attack changed (#1034).
+func (u *undoer) figureBack(ctx context.Context, ev actionEvent) error {
+	if ev.FiguresBefore == nil {
+		return nil
+	}
+	if err := u.c.q.SetCombatantAttackFigures(ctx, playdb.SetCombatantAttackFiguresParams{ID: ev.Actor, AttackFigures: *ev.FiguresBefore}); err != nil {
+		return fmt.Errorf("put the damage figures back: %w", err)
+	}
+	return nil
+}
+
+// readsFigures says the viewer reads which damage figure of a stat block a damage has: it tells the size, the grip or the hit
+// points of a monster, so it is the master's alone (RN-20).
+func (v combatViewer) readsFigures() bool { return v.master }
