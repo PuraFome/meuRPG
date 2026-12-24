@@ -9,7 +9,8 @@ import (
 
 // What a revision does with a rider row of a kind it does not know, as a rolled back one does with "reminder"
 // (migration 00391): it reads it as a Stunning Strike offer, refuses every choice on it, and lets it be declined.
-// The row goes with its round.
+// The row goes with its round. Declining it there writes the line of any rider, secret only when a side is hidden: for
+// a creature the players see, they read it, the log hint included. Nothing in the new code can stop that.
 func TestARiderKindTheRevisionDoesNotKnow(t *testing.T) {
 	t.Parallel()
 	const unknown = "from-a-newer-revision"
@@ -23,6 +24,9 @@ func TestARiderKindTheRevisionDoesNotKnow(t *testing.T) {
 	}
 	if got, err := riderChoiceOf(unknown, playv1.HitRiderChoice_HIT_RIDER_CHOICE_DECLINE); err != nil || got != choiceDecline {
 		t.Errorf("declining = %q, %v", got, err)
+	}
+	if secretOf(playdb.Combatant{Kind: kindNPC}, playdb.Combatant{Kind: kindPlayer}) {
+		t.Error("the line of a rider between two creatures the players see is secret")
 	}
 }
 

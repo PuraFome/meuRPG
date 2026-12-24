@@ -20,6 +20,15 @@ func TestTheReminderOfAHitIsTheMasters(t *testing.T) {
 	}
 	w.noReminderFor(t, "open", offers, text)
 	lines := len(w.logOfPerson(w.ana))
+	players := []*person{w.ana, w.caio}
+	streams, seen := map[*person]*streamWatcher{}, map[*person]int{}
+	for _, p := range players {
+		streams[p] = w.watchStream(p)
+	}
+	w.settle(streams[w.ana], streams[w.caio]) // what the hit still had to send is out
+	for _, p := range players {
+		seen[p] = streams[p].count()
+	}
 	ans := w.master.call(playv1connect.CombatServiceUseHitRiderProcedure, &playv1.UseHitRiderRequest{
 		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), RiderId: offer.GetId(), Choice: playv1.HitRiderChoice_HIT_RIDER_CHOICE_DECLINE, IdempotencyKey: newKey(),
 	})
@@ -29,6 +38,12 @@ func TestTheReminderOfAHitIsTheMasters(t *testing.T) {
 	w.noReminderFor(t, "closed", offers, text)
 	if got := len(w.logOfPerson(w.ana)); got != lines {
 		t.Errorf("Ana's log grew from %d to %d lines", lines, got)
+	}
+	w.settle(streams[w.ana], streams[w.caio]) // the marker comes after whatever the closing sent
+	for _, p := range players {
+		if heard := eventsAfter(streams[p], seen[p]); len(heard) != 0 {
+			t.Errorf("%s's stream heard the closing: %v", p.name, heard)
+		}
 	}
 }
 
