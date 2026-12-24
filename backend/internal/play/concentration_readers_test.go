@@ -48,7 +48,7 @@ const (
 	// paralyzedByAnother is a second effect, of no concentration, that gives the same condition.
 	paralyzedByAnother = `INSERT INTO combatant_states (encounter_id, combatant_id, kind, started_round, created_at, group_id, source_key, source_kind, duration_kind, concentration, player_visible, audience, condition_keys)
 		SELECT encounter_id, id, 'effect', 1, now(), gen_random_uuid(), 'spell:hold-monster', 'spell', 'until_dismissed', false, false, 'all', '{condition:paralyzed}' FROM combatants WHERE id = $1`
-	withArmorBonus = `WITH bonus AS (UPDATE combatant_states SET modifiers = '[{"kind":"ac_bonus","value":2}]' WHERE combatant_id = $1) UPDATE combatants SET effect_ac_bonus = 2 WHERE id = $1`
+	withArmorBonus = `WITH bonus AS (UPDATE combatant_states SET modifiers = '[{"kind":"ac_bonus","value":2}]' WHERE combatant_id = $1 RETURNING combatant_id) UPDATE combatants SET effect_ac_bonus = 2 WHERE id = $1`
 )
 
 var endedCases = map[string]endedCase{
