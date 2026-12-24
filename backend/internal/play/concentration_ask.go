@@ -169,7 +169,7 @@ func (s *Service) askConcentrationWrite(ctx context.Context, c *combatTx, call a
 	if err != nil {
 		return nil, err
 	}
-	// A save that waits on a hidden creature of the master's holds nothing: a player would read the wait.
+	// A save that waits on a hidden creature of the master's holds nothing.
 	w, err := s.openConcentrationSave(ctx, c, target, windowTrigger{Taken: call.damage, Quiet: waits && target.Hidden && target.Kind == kindNPC})
 	if err != nil {
 		return nil, err

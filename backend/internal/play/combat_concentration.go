@@ -427,6 +427,7 @@ func (s *Service) writeConcentrationSave(ctx context.Context, c *combatTx, call 
 		return nil, err
 	}
 	dc := clamp32(reaction.ConcentrationDC(int(t.Taken)), 0, math.MaxInt32)
+	t.Quiet = t.Quiet && reactor.Hidden // only an ask holds nothing, and of a creature shown since, it is answered as any
 	ev := actionEvent{Round: c.enc.Round, Secret: reactor.Hidden, Actor: reactor.ID, Target: t.Actor, Key: t.Key, Pending: t.Pending}
 	c.hushAnswer(t, &ev)
 	ev.Reaction = &reactionEvent{Kind: string(reaction.Concentration), Window: w.ID, ByMaster: master, Spell: t.Spell, Held: t.HeldSpell, SaveDC: dc}

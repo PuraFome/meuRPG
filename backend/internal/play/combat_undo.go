@@ -552,11 +552,8 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 		return err
 	}
 	var answered []string // the creatures of a kept save's answer, whose concentration may come back
-	switch last.Kind {
-	case eventLegendarySaveAnswered:
+	if last.Kind == eventLegendarySaveAnswered {
 		answered = hitIDs(ev.Hits)
-	case eventConcentrationSaveAsked:
-		answered = []string{ev.Actor}
 	}
 	run.heldBy, err = whoWasHeld(ctx, c, answered, func() (err error) {
 		if run.vitals, err = s.takeBackOf(ctx, c, run, last, ev); err != nil {
@@ -573,7 +570,7 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 		}
 		return s.takeBackAround(ctx, c, run, recent, last, ev)
 	})
-	if err == nil && last.Kind == eventConcentrationSaveAsked && run.heldBy != nil { // told whom the ask told
+	if err == nil && last.Kind == eventConcentrationSaveAsked && ev.D20 != 0 && !ev.Reaction.Kept { // told whom the ask told
 		run.heldBy, err = releasedBy(ctx, c, ev.Actor)
 	}
 	return err

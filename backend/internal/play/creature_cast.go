@@ -568,18 +568,25 @@ func (s *Service) endConcentrationTx(ctx context.Context, c *combatTx, m authz.M
 	return ev, nil
 }
 
-// readsItsEnd says the players read the end of an effect a concentration holds on the combatant: one in sight that has a
-// player, or whose effect everybody reads.
+// readsItsEnd says the players read the end of an effect a concentration holds on the combatant, one in sight: it has a
+// player, the effect leaves a condition others see on it, or everybody reads the effect.
 func readsItsEnd(st playdb.CombatantState, on playdb.Combatant) bool {
-	return !on.Hidden && (on.UserID != nil || st.PlayerVisible && st.Audience == audienceAll)
+	return on.UserID != nil || len(withoutOwnerOnly(st.ConditionKeys)) > 0 || st.PlayerVisible && st.Audience == audienceAll
 }
 
-// releasedBy are the creatures other than the caster whose effects, held by its concentration, the players read (readsItsEnd).
+// releasedBy are the creatures other than the caster that the players read the end of its concentration on: those an
+// effect it holds is on (readsItsEnd), and those in an area it keeps that have a player or would no longer be deafened.
+// The hidden ones are among them: publishEncounterChangedFor leaves them out.
 func releasedBy(ctx context.Context, c *combatTx, caster string) (ids []string, err error) {
 	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
 	if err != nil {
 		return nil, fmt.Errorf("list the effects: %w", err)
 	}
+	zones, err := readZonesOf(ctx, c.q, c.enc.ID)
+	if err != nil {
+		return nil, err
+	}
+	zones = slices.DeleteFunc(zones, func(z *zone) bool { return !z.row.Concentration || z.row.OwnerID != caster })
 	cs, err := listCombatants(ctx, c)
 	if err != nil {
 		return nil, err
@@ -590,7 +597,21 @@ func releasedBy(ctx context.Context, c *combatTx, caster string) (ids []string, 
 			ids = append(ids, on.ID)
 		}
 	}
+	for _, on := range cs {
+		if on.ID != caster && readsAreaEnd(zones, on) {
+			ids = append(ids, on.ID)
+		}
+	}
 	return ids, nil
+}
+
+// readsAreaEnd says the players read the end of the areas on the combatant: it stands in one, and it has a player or a
+// Silence among them is what deafens it.
+func readsAreaEnd(zones []*zone, on playdb.Combatant) bool {
+	if !slices.ContainsFunc(zones, func(z *zone) bool { return z.holds(on) }) {
+		return false
+	}
+	return on.UserID != nil || len(withSilenceDeaf([]playdb.Combatant{on}, zones)[0].Conditions) > len(on.Conditions)
 }
 
 // publishConcentrationEnded tells what an ended concentration changed: the combat,
@@ -613,10 +634,6 @@ func (s *Service) stopConcentrating(ctx context.Context, c *combatTx, target pla
 	if err != nil {
 		return err
 	}
-	cs, err := listCombatants(ctx, c)
-	if err != nil {
-		return err
-	}
 	if err := c.q.SetCombatantConcentration(ctx, playdb.SetCombatantConcentrationParams{ID: target.ID}); err != nil {
 		return fmt.Errorf("end the concentration: %w", err)
 	}
@@ -628,11 +645,6 @@ func (s *Service) stopConcentrating(ctx context.Context, c *combatTx, target pla
 	}
 	if ev.Dismissed, err = s.endSummons(ctx, c, target); err != nil {
 		return err
-	}
-	for _, o := range cs {
-		if !o.Hidden && o.CreatureID != nil && slices.Contains(ev.Dismissed, *o.CreatureID) {
-			held = append(held, o.ID)
-		}
 	}
 	c.released = append(c.released, held...)
 	// The effects and the areas the concentration held end with it (RN-22); the event names the areas, for the undo.

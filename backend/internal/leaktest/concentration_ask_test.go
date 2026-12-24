@@ -90,7 +90,7 @@ func (w *world) wantNoAskedDC(t *testing.T, players map[*person]*streamWatcher, 
 // A failed save tells who it changes (RN-10). Of a hidden NPC that holds nothing: no player hears or reads anything. Of one
 // that holds an effect on a creature a player sees: that player is told the combat changed and reads it changed. Of a
 // visible one: they are told, and their log has it.
-func TestAFailedAskedSaveOfAnNPCTellsThePlayersWhatADamageWould(t *testing.T) {
+func TestAFailedAskedSaveOfAnNPCTellsWhoItChanges(t *testing.T) {
 	w := newWorld(t)
 	bandit := w.combatant(w.bandit)
 	if !bandit.GetHidden() {

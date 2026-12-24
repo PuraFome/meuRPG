@@ -1559,7 +1559,8 @@ service CombatService {
   // character it opens the window a damage opens, which its owner answers
   // (ResolveConcentrationSave). For an NPC or a creature the app rolls it at once and answers the
   // die, except for an NPC with a use of Legendary Resistance left, whose window stays open for the
-  // master, who chooses it there. The log has a line for the ask, the master's alone while the save
+  // master, who chooses it there. A save that waits holds the combat, except that of a hidden NPC, which holds
+  // nothing; answered once the NPC is no longer hidden, it is told and logged as any save's. The log has a line for the ask, the master's alone while the save
   // waits, with `undoable` set while it is the last action: UndoLastAction closes a window nobody answered, and gives back
   // the concentration that a save rolled by the call ended.
   //
