@@ -107,6 +107,7 @@ import { npcShotScale, npcTable, shootNpc, type NpcOptions, type NpcTable, type 
 import { waitForEncounterRevision } from './revision-support';
 import { chooseRow, openTvPanel, rollForTableRPC, tvRoute } from './table-screen-support';
 import { expectScreenPasses, open, sizeOf } from './a11y-support';
+import { scanLight } from './light-walks';
 
 /**
  * The live session's screens (Etapa 5): the session page for the master and
@@ -2572,4 +2573,16 @@ for (const [colorScheme, theme] of [
       },
     );
   }
+}
+
+for (const [colorScheme, width, place] of [
+  ['light', 1280, 'no tema claro, no desktop'],
+  ['dark', 1280, 'no tema escuro, no desktop'],
+  ['light', 390, 'no tema claro, no celular'],
+  ['dark', 390, 'no tema escuro, no celular'],
+] as const) {
+  test(`os testes de Percepção com a luz passam no axe e nas conferências de layout ${place}`, { tag: ['@a11y', '@MR-036'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await scanLight(browser, ['ask', 'scene'], colorScheme, width);
+  });
 }

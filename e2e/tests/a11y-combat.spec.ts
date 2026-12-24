@@ -62,6 +62,7 @@ import { duplicateField, goblinsAway, nextTurnOfPensantus, openDaggerSheet, spel
 import { legendaryHitRPC, rollDamageRPC } from './offturn-damage-support';
 import { addEffectRPC, setExhaustionRPC } from './effects-support';
 import { combatant, corridor, holdOver, moverAsHorse, openMasterMap, passage, plate, spaceAlert, spaceStatus, spaceTable, squeezedLegend, type Cell } from './space-support';
+import { scanLight } from './light-walks';
 
 /** The combat (MR-013, E6-01 to E6-16): the grid page, the start dialog, the
  * initiative of the master and of the player, the running combat for each, the
@@ -3219,5 +3220,17 @@ for (const scheme of ['light', 'dark'] as const) {
   test(`a linha de concentração do mestre e a ordem do jogador passam no axe no tema ${scheme === 'light' ? 'claro' : 'escuro'}, e o olho mostra o nome da magia`, { tag: ['@a11y', '@MR-014', '@RN-22'] }, async ({ browser }) => {
     test.setTimeout(240_000);
     await scanConcentrationLine(browser, scheme);
+  });
+}
+
+for (const [colorScheme, width, place] of [
+  ['light', 1280, 'no tema claro, no desktop'],
+  ['dark', 1280, 'no tema escuro, no desktop'],
+  ['light', 390, 'no tema claro, no celular'],
+  ['dark', 390, 'no tema escuro, no celular'],
+] as const) {
+  test(`os ataques com a luz passam no axe e nas conferências de layout ${place}`, { tag: ['@a11y', '@MR-036'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await scanLight(browser, ['unseen', 'nofog'], colorScheme, width);
   });
 }
