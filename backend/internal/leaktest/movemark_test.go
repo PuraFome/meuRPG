@@ -7,6 +7,8 @@ import (
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
+	"google.golang.org/protobuf/proto"
+
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 )
@@ -93,6 +95,9 @@ func (rt *rollsTable) effectDamageLines(p *person) []*playv1.CombatLogEffect {
 	return out
 }
 
+// withoutIDs is what a read says with no random id in it, which may hold the letters of the dice ("11521d84").
+func withoutIDs(m proto.Message) string { return uuidText.ReplaceAllString(jsonOf(m), "") }
+
 // waitingDamages are the damages still to roll p reads in the options of the combatant.
 func (rt *rollsTable) waitingDamages(p *person, label string) []*playv1.PendingDamage {
 	return slices.DeleteFunc(rt.optionsOf(p, label).GetPendingDamages(), func(d *playv1.PendingDamage) bool {
@@ -116,7 +121,7 @@ func (rt *rollsTable) screenSaysNothing(t *testing.T, step string) {
 	if len(stage.GetCombat().GetOrder()) == 0 {
 		t.Fatalf("%s: the table screen shows no combat, so the scan proves nothing: %v", step, stage)
 	}
-	text := jsonOf(stage.GetCombat())
+	text := withoutIDs(stage.GetCombat())
 	for _, needle := range []string{markDice, "de dano se", "se mover", "moveMarkNamePt"} {
 		if strings.Contains(text, needle) {
 			t.Errorf("%s: the table screen says %q: %s", step, needle, text)
@@ -159,7 +164,7 @@ func (rt *rollsTable) wantChips(t *testing.T, target string) {
 			t.Errorf("%s reads the chips %v, want the mark's", p.name, rt.chipsOf(p, target))
 		}
 	}
-	if target != labelPens && strings.Contains(jsonOf(rt.combatantOf(rt.ana, target)), markDice) {
+	if target != labelPens && strings.Contains(withoutIDs(rt.combatantOf(rt.ana, target)), markDice) {
 		t.Errorf("Ana reads the dice of the mark: %s", jsonOf(rt.combatantOf(rt.ana, target)))
 	}
 }
