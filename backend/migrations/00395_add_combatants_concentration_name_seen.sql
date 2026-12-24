@@ -1,7 +1,8 @@
 -- +goose NO TRANSACTION
 -- +goose Up
 -- What the master chose about who reads the name of what a combatant concentrates on (RN-22). NULL is nothing chosen:
--- the combatant's side decides. A row that exists keeps NULL. A boolean only; no personal data.
+-- the name is read when the combatant is on the party's side and its concentration holds no effect the master hid.
+-- A row that exists keeps NULL. A boolean only; no personal data.
 --
 -- The column only adds, IF NOT EXISTS, and the kind passes over itself, so running the migration twice does not fail.
 ALTER TABLE combatants ADD COLUMN IF NOT EXISTS concentration_name_seen BOOL;

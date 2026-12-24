@@ -594,10 +594,10 @@ service CombatService {
   // SetConcentrationNameSeen says whether the players read the name of what a
   // combatant concentrates on (`Combatant.concentration_spell` and
   // `concentration_spell_name_pt`). It is for a combatant of any kind, and holds
-  // until the combat ends, through later concentrations. Until it is called the
-  // side decides: the name of the party's is read, an enemy's is not, and a
-  // change of side moves it. The master and the combatant's own player read the
-  // name in any case. A readied spell is the master's and the readier's player's
+  // until the combat ends, through later concentrations. With nothing chosen,
+  // the name is read when the combatant is on the party's side and its
+  // concentration holds no effect the master hid. The master and the
+  // combatant's own player read the name in any case. A readied spell is the master's and the readier's player's
   // whatever was chosen (RN-10). Only the master may call it. It is a session
   // event, `concentration_name_set`, that writes no line of anybody's log. The
   // undo passes over it, as over `sunlight_set`: it goes on to the action before

@@ -10726,7 +10726,8 @@ type SetCombatantConcentrationNameSeenParams struct {
 	ConcentrationNameSeen *bool
 }
 
-// The master's choice of who reads the name of its concentration, or NULL for none: the side decides (RN-22).
+// The master's choice of who reads the name of its concentration, or NULL for none: the name is read when the combatant
+// is on the party's side and its concentration holds no effect the master hid (RN-22).
 func (q *Queries) SetCombatantConcentrationNameSeen(ctx context.Context, arg SetCombatantConcentrationNameSeenParams) error {
 	_, err := q.db.Exec(ctx, setCombatantConcentrationNameSeen, arg.ID, arg.ConcentrationNameSeen)
 	return err

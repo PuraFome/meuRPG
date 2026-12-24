@@ -493,7 +493,8 @@ SET ac_bonus = $2
 WHERE id = $1;
 
 -- name: SetCombatantConcentrationNameSeen :exec
--- The master's choice of who reads the name of its concentration, or NULL for none: the side decides (RN-22).
+-- The master's choice of who reads the name of its concentration, or NULL for none: the name is read when the combatant
+-- is on the party's side and its concentration holds no effect the master hid (RN-22).
 UPDATE combatants
 SET concentration_name_seen = $2
 WHERE id = $1;
