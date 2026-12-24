@@ -73,26 +73,38 @@ func TestRollModeMomentOfACommandedCreature(t *testing.T) {
 			key := c.shotKey(t)
 			before(t, c)
 			was := c.stored(t)
-			res, err := c.askFor(t, c.ana, c.e, "Canhão", key)
-			if err != nil {
-				t.Fatalf("RequestRollMode() error = %v", err)
-			}
-			if got := c.stored(t); got != was {
-				t.Errorf("stored after the request = %+v, want %+v", got, was)
-			}
-			id := res.GetRequest().GetId()
-			if err := c.answerMode(t, c.master, c.e, id, playv1.RollMode_ROLL_MODE_ADVANTAGE); err != nil {
-				t.Fatalf("AnswerRollModeRequest() error = %v", err)
-			}
-			c.h.roller.queue(12)
-			shot, err := c.shoot(t, c.ana, key, func(r *playv1.RollAttackRequest) { r.RollModeRequestId = id })
-			if err != nil {
-				t.Fatalf("the attack with the request error = %v", err)
-			}
-			if shot.GetRoll().GetMode() != playv1.RollMode_ROLL_MODE_ADVANTAGE {
-				t.Errorf("mode of the attack = %v, want advantage", shot.GetRoll().GetMode())
-			}
+			id := c.askedWithNothingStored(t, key, was)
+			c.wantCannonAdvantage(t, key, id)
 		})
+	}
+}
+
+// askedWithNothingStored asks a better mode on the cannon's attack, wants nothing stored since was, and answers the request's ID.
+func (c *ordered) askedWithNothingStored(t *testing.T, key string, was stored) string {
+	t.Helper()
+	res, err := c.askFor(t, c.ana, c.e, "Canhão", key)
+	if err != nil {
+		t.Fatalf("RequestRollMode() error = %v", err)
+	}
+	if got := c.stored(t); got != was {
+		t.Errorf("stored after the request = %+v, want %+v", got, was)
+	}
+	return res.GetRequest().GetId()
+}
+
+// wantCannonAdvantage has the master answer the request with advantage and wants the cannon's attack with it to roll so.
+func (c *ordered) wantCannonAdvantage(t *testing.T, key, id string) {
+	t.Helper()
+	if err := c.answerMode(t, c.master, c.e, id, playv1.RollMode_ROLL_MODE_ADVANTAGE); err != nil {
+		t.Fatalf("AnswerRollModeRequest() error = %v", err)
+	}
+	c.h.roller.queue(12)
+	shot, err := c.shoot(t, c.ana, key, func(r *playv1.RollAttackRequest) { r.RollModeRequestId = id })
+	if err != nil {
+		t.Fatalf("the attack with the request error = %v", err)
+	}
+	if shot.GetRoll().GetMode() != playv1.RollMode_ROLL_MODE_ADVANTAGE {
+		t.Errorf("mode of the attack = %v, want advantage", shot.GetRoll().GetMode())
 	}
 }
 
@@ -177,29 +189,47 @@ func TestRollModeMomentOfTheChainFamiliar(t *testing.T) {
 			t.Parallel()
 			c := newChainTable(t, tc.setup)
 			if tc.first {
-				if _, err := c.warlockAttacks(t); err != nil {
-					t.Fatalf("the warlock's attack error = %v", err)
-				}
+				c.mustWarlockAttack(t)
 			}
-			res, err := c.askFor(t, c.bia, c.e, "Fagulha", c.key)
-			if err != nil {
-				t.Fatalf("RequestRollMode() error = %v", err)
-			}
-			c.wantSpent(t, "after the request", tc.was)
-			id := res.GetRequest().GetId()
-			if err := c.answerMode(t, c.master, c.e, id, playv1.RollMode_ROLL_MODE_ADVANTAGE); err != nil {
-				t.Fatalf("AnswerRollModeRequest() error = %v", err)
-			}
-			shot, err := c.attackAs(t, c.bia, c.e, "Fagulha", c.key, "Goblin", func(r *playv1.RollAttackRequest) {
-				r.RollModeRequestId, r.D20Faces = id, []int32{15, 3}
-			}, true)
-			if err != nil {
-				t.Fatalf("the familiar's attack with the request error = %v", err)
-			}
-			if shot.GetRoll().GetMode() != playv1.RollMode_ROLL_MODE_ADVANTAGE {
-				t.Errorf("mode of the attack = %v, want advantage", shot.GetRoll().GetMode())
-			}
+			id := c.askedWithNothingSpent(t, tc.was)
+			c.wantAskedAdvantage(t, id)
 		})
+	}
+}
+
+// mustWarlockAttack makes one of the warlock's attacks.
+func (c *chainTable) mustWarlockAttack(t *testing.T) {
+	t.Helper()
+	if _, err := c.warlockAttacks(t); err != nil {
+		t.Fatalf("the warlock's attack error = %v", err)
+	}
+}
+
+// askedWithNothingSpent asks a better mode on the familiar's attack, wants was as what is spent, and answers the request's ID.
+func (c *chainTable) askedWithNothingSpent(t *testing.T, was spent) string {
+	t.Helper()
+	res, err := c.askFor(t, c.bia, c.e, "Fagulha", c.key)
+	if err != nil {
+		t.Fatalf("RequestRollMode() error = %v", err)
+	}
+	c.wantSpent(t, "after the request", was)
+	return res.GetRequest().GetId()
+}
+
+// wantAskedAdvantage has the master answer the request with advantage and wants the familiar's attack with it to roll so.
+func (c *chainTable) wantAskedAdvantage(t *testing.T, id string) {
+	t.Helper()
+	if err := c.answerMode(t, c.master, c.e, id, playv1.RollMode_ROLL_MODE_ADVANTAGE); err != nil {
+		t.Fatalf("AnswerRollModeRequest() error = %v", err)
+	}
+	shot, err := c.attackAs(t, c.bia, c.e, "Fagulha", c.key, "Goblin", func(r *playv1.RollAttackRequest) {
+		r.RollModeRequestId, r.D20Faces = id, []int32{15, 3}
+	}, true)
+	if err != nil {
+		t.Fatalf("the familiar's attack with the request error = %v", err)
+	}
+	if shot.GetRoll().GetMode() != playv1.RollMode_ROLL_MODE_ADVANTAGE {
+		t.Errorf("mode of the attack = %v, want advantage", shot.GetRoll().GetMode())
 	}
 }
 
