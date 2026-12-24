@@ -125,7 +125,7 @@ The fire event (`readied_fired` with `opened`) writes no log line.
 
 ### The window's second step
 
-At a table whose dice may be typed, "Usar" of a held action that rolls (a weapon or spell attack, a pool of dice) is the second step of the window's own sheet (`app-readied-roll-step`, `core/combat/release-roll.ts`).
+At a table whose dice may be typed, "Usar" of a held action that rolls (a weapon or spell attack, or a pool of dice in a combat without a map) is the second step of the window's own sheet (`app-readied-roll-step`, `core/combat/release-roll.ts`).
 Nothing is sent before its last button, and "Voltar" shows the first step again with what was picked there.
 The bonus, the mode and its reason come from the readier's turn options: a weapon or cantrip from `attack_targets`, a levelled spell from its entry in `spell_targets`.
 The step marks the window with `busy` `DICE` and begins the one wait of 120 s; a second device of the player reads "Você está rolando em outro aparelho.".
@@ -142,7 +142,7 @@ After "Voltar" that screen waits at least the 30 s of a first look before it pas
 Closing the step, the answer or the window going away ends the hold.
 When the turn options or the held spell's details do not load, the step gives the reason with "Tentar de novo" and "Rolar no app": nothing rolls without the master's tap.
 A roll the server holds (a question of the roller, other reactions) keeps the step open: it says what it waits for, then shows the damage left to roll.
-When nothing is left to read, it says the play is resolved if the action was used (the combat log has a line for a miss, a pool, a countered spell and an answer), and the window's gone sentence if it was not.
+When nothing is left to read, it says that the action was used and that the result is in the combat log (the log has a line for a miss, a pool, a countered spell and an answer), and the window's gone sentence if it was not.
 A dropped roll (the window still listed, taking an answer again, with no question of this release open) gives the step back with what was typed, and holds the automatic pass again.
 The player's window gives its step back too; the server says `answer_now` to the master only, so there the window takes an answer when the combat has no `reaction_wait`.
 `reaction_wait` carries only its two sentences, not the actor or the action it holds, so any wait the player reads keeps the step away, also one that is not about this release.
@@ -355,7 +355,7 @@ The answer carries the table's dice as the cast and the attack do.
 Every check of the cast or the attack applies: the number and range of the faces, the mode rules, the table's dice mode (`mustRollThisWay`).
 The answer refuses what the released action does not use (`releaseFieldsOf`, `castFlow.checkReleaseDice`, `diceNotUsed`) with `invalid_argument`, and the window stays open.
 `ray_rolls` (the physical d20s of each attack roll of a spell with several, the rays of Scorching Ray, one entry per attack roll in the order of the targets and of the rays each target takes) is copied too, into `CastSpellRequest.ray_rolls`, and the cast checks it (`readRayRolls`, `checkRayRolls`): a held Scorching Ray is released at a physical-dice table with one entry per ray, and `invalid_argument` on a pass, another kind of window, a non-spell row, a readied attack, a single-attack-roll spell or a roll beside it (`diceNotUsed`, `releaseFieldsOf`).
-`extra_die_faces` (the faces of the dice an effect adds to the attack roll: Bênção, Perdição, a maneuver die) is copied into `RollAttackRequest.extra_die_faces`, and the attack checks it as it checks its own.
+`extra_die_faces` (the faces of the dice an effect adds to the attack roll: Bênção, Perdição) is copied into `RollAttackRequest.extra_die_faces`, and the attack checks it as it checks its own.
 It is `invalid_argument` on a pass, another kind of window, and a readied action that is not released as an attack (a readied cast takes none: `CastSpellRequest` has no such field), in `diceNotUsed` and `releaseFieldsOf`.
 The answer carries what the release rolled, from the response of the call the release makes: `attack_roll` and `pending_damage` of `RollAttack` for a readied attack (a held spell attack too), `cast` of `CastSpell` for a readied cast.
 Those responses are built for the caller, so the answer shows what the same caller would read from them.

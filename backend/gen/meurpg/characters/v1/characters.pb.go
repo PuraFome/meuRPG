@@ -2900,7 +2900,8 @@ type CharacterSummary struct {
 	// they have none, or deleted the account).
 	ClaimedByDisplayName string `protobuf:"bytes,15,opt,name=claimed_by_display_name,json=claimedByDisplayName,proto3" json:"claimed_by_display_name,omitempty"`
 	// How many selections of the character's choices are still open (a Fighting Style,
-	// an invocation...). Set only for the master and the owning player, never 0 for
+	// an invocation...); an Ability Score Improvement counts its missing points, 2 for
+	// a whole one. Set only for the master and the owning player, never 0 for
 	// anyone else: for another player it is unset, because how many choices a
 	// character lacks is not their information (RN-10).
 	PendingChoiceCount *int32 `protobuf:"varint,16,opt,name=pending_choice_count,json=pendingChoiceCount,proto3,oneof" json:"pending_choice_count,omitempty"`
@@ -15521,7 +15522,7 @@ type OpenChoicesCharacter struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	CharacterId string                 `protobuf:"bytes,1,opt,name=character_id,json=characterId,proto3" json:"character_id,omitempty"`
 	Name        string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	// How many selections are open.
+	// How many selections are open; an Ability Score Improvement counts its missing points.
 	PendingCount int32 `protobuf:"varint,3,opt,name=pending_count,json=pendingCount,proto3" json:"pending_count,omitempty"`
 	// What is open, in Portuguese, one label for each choice ("Estilo de Luta
 	// (Patrulheiro, nível 2)").

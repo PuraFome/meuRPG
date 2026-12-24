@@ -60,8 +60,8 @@ export class CombatOffers {
   });
   /** The form asks who left the reach: there is more than one to say, or the master chose one (who may be gone since). */
   readonly asksMover = computed(() => this.movers().length > 1 || !!this.chosenMover());
-  /** The one on turn is a player whose creature may have walked: the NPC's card is not drawn, so the offer has a door
-   * of its own. */
+  /** The one on turn is a player whose creature may have walked: there is no "Mais ações" (the card is there only for a
+   * damage to apply), so the offer has a door of its own. */
   readonly onPlayerTurn = computed(() => this.movers().length > 1 && isPlayer(this.movers()[0]!));
   /** Who the mover can have left the reach of (the other side, standing): the form's rows. */
   readonly rows = computed(() => {

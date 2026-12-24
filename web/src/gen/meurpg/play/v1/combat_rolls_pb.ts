@@ -1132,9 +1132,9 @@ export enum AdvantageSourceKind {
   EFFECT_ATTACK = 108,
 
   /**
-   * A racial advantage on a saving throw against one kind of source (Brave against being frightened, Fey Ancestry
-   * against being charmed, Gnome Cunning against magic, Dwarven Resilience against poison): the sentence names the trait
-   * and what the save is against.
+   * An advantage on a saving throw against one kind of source (Brave against being frightened, Fey Ancestry
+   * against being charmed, Gnome Cunning against magic, Dwarven Resilience against poison, or a table feature's or a
+   * magic item's): the sentence names the trait, the feature or the item and what the save is against.
    *
    * @generated from enum value: ADVANTAGE_SOURCE_KIND_TAGGED_SAVE = 109;
    */

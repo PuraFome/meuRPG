@@ -310,7 +310,7 @@ const classWarlock = "class:warlock"
 
 // ChoiceProblem is a pick the rules refuse.
 type ChoiceProblem struct {
-	// Code is ChoiceProblemMissing, ChoiceProblemPrerequisite or ChoiceProblemNotOffered.
+	// Code is one of the ChoiceProblem codes below; NotOpen and RaceFirst come from LayAbilityIncreases alone.
 	Code string
 	// ChoiceKey and Field name the choice; Picked and Required count its selections.
 	ChoiceKey, Field string

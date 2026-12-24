@@ -78,7 +78,7 @@ As marcas de uma arma (mágica, prateada, adamantina) e os bônus mágicos (+1 a
   - Nunca enquanto o personagem está em um combate.
   - O mestre muda a lista a qualquer momento, sem gastar a troca do dono.
   - Menos magias que o limite é permitido, e os minutos que o SRD pede para preparar não são contados.
-  - A concentração numa magia que sai da lista continua, e também uma conjuração já declarada (uma conjuração em andamento, uma magia preparada como ação, uma conjuração à espera de uma reação ou de um dado). Uma conjuração em andamento, também um ritual, termina como começou enquanto uma classe da ficha ainda puder conjurar a magia, também quando o mestre tira a magia das magias conhecidas ou do grimório nesse meio tempo. Uma conjuração ainda não declarada é recusada.
+  - A concentração numa magia que sai da lista continua, e também uma conjuração já declarada (uma conjuração em andamento, uma magia guardada numa ação preparada, uma conjuração à espera de uma reação ou de um dado). Uma conjuração em andamento, também um ritual, termina como começou enquanto uma classe da ficha ainda puder conjurar a magia, também quando o mestre tira a magia das magias conhecidas ou do grimório nesse meio tempo. Uma conjuração ainda não declarada é recusada.
 - **Talentos.** Só o mestre adiciona ou remove um talento no editor da ficha. Os talentos de um jogador vêm da subida de nível guiada, e um salvamento do jogador que os altere é recusado.
 - **Configurações de jogo.** As duas configurações das Palavras de Interrupção, o "Perguntar" e a chave "Também nas jogadas de aliados", não são cobertas pela trava da ficha.
   - O dono e o mestre as mudam na ficha travada e em um combate em andamento ([RN-31](#rn-31-reações-e-a-janela-de-reação)).
@@ -144,7 +144,7 @@ O mestre também pode corrigir à mão, a qualquer momento da sessão, PV, PV te
   Só vale para uma peça equipada: uma peça guardada não soma nada.
   Um escudo não soma nada enquanto uma arma de duas mãos está equipada, e uma peça que pede sintonização não soma nada até o personagem se sintonizar com ela.
   A ficha lista cada bônus com a origem e diz por que um não soma nada.
-  Ela também lista o que um item mágico soma à classe de armadura, aos testes de resistência, à iniciativa ou a todas as perícias.
+  Ela também lista o que um item mágico soma à classe de armadura, aos testes de resistência, à iniciativa, a todas as perícias ou ao dano de uma arma da ficha (as Braçadeiras de arquearia num arco).
   Dois itens diferentes se somam, e duas cópias do mesmo item valem uma vez.
   Duas armas com a mesma chave são uma linha e dividem o bônus.
 - **Cargas de itens mágicos (SRD 5.1, "Magic Items": a entrada de cada varinha, cajado, anel e outro item que tem cargas).**
@@ -645,7 +645,7 @@ O "Resumo da sessão" acrescenta "Mais testes passados fora do combate", contand
 O texto de um marco planejado que foi alcançado e depois desfeito fica no histórico de XP, porque os jogadores já o tinham visto. Um marco nunca alcançado nunca chega a um jogador.
 
 **As criaturas do personagem** (MR-037).
-Os PV de uma criatura são um número só para o dono e o mestre. Os outros jogadores recebem a palavra de estado na ordem, no registro e nos eventos ao vivo, e nunca a CA, as ações ou o movimento. A iniciativa, o dono, o tipo e o nome de uma criatura são públicos. O painel de criaturas de outro jogador não existe.
+Os PV de uma criatura são um número só para o dono e o mestre. Os outros jogadores recebem a palavra de estado na ordem, no registro e nos eventos ao vivo, e nunca a CA, as ações ou o movimento. A iniciativa, o dono, o tipo e o nome de uma criatura são públicos; uma criatura comandada pela ação bônus do dono não tem iniciativa. O painel de criaturas de outro jogador não existe.
 Um druida em Forma Selvagem tem uma reserva separada de PV da fera, um número só para o mestre e o jogador do druida. Todos que veem o combatente sabem qual fera é. Os olhos do familiar são só do mestre e do dono, embora as condições que eles dão sejam rótulos públicos.
 
 **Luz do sol no combate** (RN-29). Se o mestre ligou o sol, onde ele alcança (o mapa todo ou os quadrados que ele pintou), qual criatura está nele e qual traço de luz do sol ela tem são só do mestre, num mapa que o jogador vê em parte ou não vê. O jogador lê, no máximo, "Outra fonte" como a fonte de uma rolagem que o sol mudou.
@@ -767,7 +767,7 @@ Ele aplica sozinho só a velocidade 0 das condições que a definem (agarrado, i
 Todo outro efeito de uma condição fica por conta do mestre; o diálogo "Mudar condições" avisa isso.
 Uma criatura invisível contornada pelo Fogo das Fadas não ganha nada por estar invisível, como atacante ou alvo: nem nas jogadas de ataque, nem contra uma Esquiva, nem nas reações.
 O esconderijo de uma criatura contornada continua contando.
-As vantagens raciais em testes de resistência que valem contra um tipo de fonte (a Bravura do halfling contra ficar amedrontado, o Ancestral Feérico do elfo contra ficar enfeitiçado, a Esperteza Gnômica do gnomo em testes de Inteligência, Sabedoria e Carisma contra magia, a Resiliência Anã do anão contra veneno) se aplicam sozinhas quando o app sabe contra o que é o teste: o de uma magia (magia, e veneno, encanto ou medo quando a magia causa ou impõe), o de um efeito que dura (magia, se for de uma magia, mais o que o efeito dá) e o de uma armadilha (veneno, encanto, medo), e o cartão da rolagem diz qual característica dá a vantagem. Um teste sem fonte conhecida (o de concentração, um teste que o mestre pede) mantém o lembrete da ficha, e o mestre decide.
+As vantagens em testes de resistência que valem contra um tipo de fonte (as raciais: a Bravura do halfling contra ficar amedrontado, o Ancestral Feérico do elfo contra ficar enfeitiçado, a Esperteza Gnômica do gnomo em testes de Inteligência, Sabedoria e Carisma contra magia, a Resiliência Anã do anão contra veneno; e as de uma característica da mesa ou de um item mágico, como o Manto de resistência a magia contra magia) se aplicam sozinhas quando o app sabe contra o que é o teste: o de uma magia (magia, e veneno, encanto ou medo quando a magia causa ou impõe), o de um efeito que dura (magia, se for de uma magia, mais o que o efeito dá) e o de uma armadilha (veneno, encanto, medo), e o cartão da rolagem diz qual característica ou item dá a vantagem. Um teste sem fonte conhecida (o de concentração, um teste que o mestre pede) mantém o lembrete da ficha, e o mestre decide.
 O mestre define as condições de um combatente e encerra a concentração; o jogador encerra só a concentração do próprio personagem.
 Quem vê um combatente lê que ele está concentrando.
 O mestre e o jogador do próprio combatente leem o nome da magia.
@@ -1046,7 +1046,7 @@ Os membros leem o conteúdo da campanha, menos as criaturas; só o mestre escrev
   Só uma resistência ou uma imunidade a dano contundente, perfurante ou cortante pode ter qualificador.
   O qualificador é não mágico, ou não mágico exceto prateado, ou não mágico exceto adamantino.
   Uma entrada é somada às da base e nunca as substitui nem as reduz.
-  A entrada também pode definir os valores de habilidade (1 a 30), os deslocamentos (0 a 600 pés), o tamanho, até 8 ações que são um nome e um texto, e os dados que Remendar devolve. Cada um deixado vazio mantém o da base.
+  A entrada também pode definir os valores de habilidade (1 a 30), os deslocamentos (0 a 600 pés), o tamanho, até 8 ações que são um nome e um texto, e os dados que Consertar devolve. Cada um deixado vazio mantém o da base.
   Os valores de habilidade contam para os testes, as salvaguardas e a iniciativa que a base não lista, e para os saltos; não mudam acerto, dano, salvaguarda listada nem perícia listada.
   Uma edição disso vale para as criaturas já dadas; uma que já está num combate mantém os deslocamentos, o tamanho, os saltos, o bônus de iniciativa e os pontos de vida com que entrou, enquanto as salvaguardas, os testes, a Percepção passiva, o bloco de estatísticas e as ações em texto seguem a entrada, como as resistências. O editor de criatura não tem campo para eles: vêm com um pacote de conteúdo, e editar a criatura os mantém.
   Se a base já resiste a um tipo, uma entrada com qualificador para esse tipo não tira a resistência da base.
@@ -1476,7 +1476,7 @@ Um jogador lê só as próprias janelas, e os números do gatilho (um total de a
   Liberada, a magia tem efeito como reação e não gasta espaço de novo; a Contramágica ainda pode barrá-la.
   Os alvos e a divisão dos dardos são escolhidos ao liberar a magia, não ao preparar.
   Numa mesa com dados físicos, uma ação preparada liberada pela janela usa as faces digitadas, como no turno do jogador: o d20 (o par, com vantagem ou desvantagem) de um ataque e a soma dos dados de uma magia que rola um conjunto (Sono, Leque Cromático); uma magia com vários raios (Raio Ardente) pede um d20, ou um par, para cada raio.
-  O dado que um efeito soma ao ataque (Bênção, Perdição) é digitado junto do d20.
+  O dado que um efeito soma ao ataque (Bênção, Perdição) é digitado junto do d20 de uma arma ou de um truque; numa magia de 1º nível ou maior o app o rola, também com dados físicos.
   Digitar é um segundo passo da janela, e nada é enviado antes do último botão dele; um acerto pede o dano na mesma folha, sem relógio.
   A criatura nomeada ao preparar é só uma sugestão para a liberação.
   Uma magia que pede uma habilidade, um tipo de dano, as criaturas de uma invocação ou a volta de uma criatura morta à vida não pode ser liberada, e o Preparar a recusa.
@@ -1610,10 +1610,10 @@ As escolhas cobrem as seções do SRD 5.1 Fighting Style, Draconic Ancestry e Br
 - **Opções que ainda não podem ser tomadas** (uma invocação que pede nível 5, ou uma magia que a ficha não tem) são listadas, pontilhadas, com o motivo. Duas opções que dão a mesma coisa (a mesma resistência duas vezes) são recusadas.
 - **Uma ficha travada** cuja classe ganhou uma escolha continua jogável. O dono e o mestre leem "N escolhas pendentes", e o jogador completa só as escolhas que faltam, sem mudar mais nada na ficha (RN-01). O mestre também lê "N escolhas em aberto" na página da campanha; um jogador nunca vê as de outro.
 - **Um Incremento no Valor de Habilidade que falta** também é uma escolha, uma para cada nível de classe que o dá e que nenhum talento tomou, contada em pontos (2 cada): os bônus manuais positivos o pagam. Uma habilidade com bônus manual negativo não recebe o incremento ("Tem bônus manual negativo. Tire-o antes de aumentar."), na criação, ao completar escolhas e na subida de nível; um talento pode aumentá-la. Uma penalidade vai no valor da habilidade, não no bônus manual: uma penalidade escrita depois sobre um incremento faz a ficha ler o incremento como devido.
-  A ficha nova de um jogador não é salva com um em aberto, como qualquer outra escolha; a criação pelo mestre e um NPC nunca são cobrados, e uma ficha que já o tem em aberto continua salvando e sobe de nível. A lista de escolhas abertas do mestre conta os pontos dele, e só o mestre e o jogador do personagem o leem.
+  A ficha nova de um jogador não é salva com um em aberto, como qualquer outra escolha; a criação pelo mestre a mostra e nunca é recusada por ela, um NPC nunca é cobrado, e uma ficha que já o tem em aberto continua salvando e sobe de nível. A lista de escolhas abertas do mestre conta os pontos dele, e só o mestre e o jogador do personagem o leem.
   Quando uma raça da mesa deixa o jogador distribuir bônus, eles são escolhidos antes, ou na mesma vez que o incremento ("Escolha antes os bônus da raça.").
   Um talento pego no lugar dele é lido como tendo escrito nos bônus manuais pelo menos o que precisa ter escrito: o aumento dele, menos as habilidades da sua lista no limite ou com bônus negativo, só da própria lista. Uma penalidade que o talento levou de volta a 0 não se distingue na ficha; o bônus manual é a saída.
-- **A subida de nível** também pede as escolhas deixadas para trás ("Escolhas que ficaram para trás", nunca uma escolha que só avisa, como uma ferramenta ou um idioma) e as novas do nível, e recusa uma invocação cujo pré-requisito não foi cumprido.
+- **A subida de nível** também pede as escolhas deixadas para trás ("Escolhas que ficaram para trás", nunca uma escolha que só avisa, como uma ferramenta ou um idioma, nem um Incremento no Valor de Habilidade de um nível anterior, que fica em "Completar escolhas pendentes") e as novas do nível, e recusa uma invocação cujo pré-requisito não foi cumprido.
 - **Quando uma escolha abre outra.** Uma Dádiva do Pacto ou uma invocação pode abrir uma escolha própria: os três truques do Pacto do Tomo e os dois rituais do Livro de Segredos Antigos.
   O nível que a toma pode deixar a escolha aberta.
   O nível seguinte a pede primeiro, em "Escolhas que ficaram para trás", e recusa o nível sem ela.

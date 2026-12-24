@@ -256,8 +256,9 @@ func appearBeside(enc playdb.Encounter, all []playdb.Combatant, row *playdb.Inse
 // the combatants in all, and returns all with them and the ones it added. Each
 // appears next to its owner's combatant when that is on the map. The
 // creatures of a group in rolls take that group's initiative (a casting in a
-// running combat, an undo); without one a creature has none yet and its owner's
-// player rolls it (a combat in SETUP, or coming into a running fight).
+// running combat, an undo); without one a creature has none yet: its owner's
+// player rolls it (a combat in SETUP, or coming into a running fight), or it
+// takes its owner's (one the owner's bonus action commands).
 // A creature of Conjurar Animais seeds its owner's concentration when the owner has none.
 // The caller saves the order.
 func (s *Service) joinCreatures(ctx context.Context, c *combatTx, all []playdb.Combatant, creatures []link.Creature, rolls map[string]groupRoll) (_, added []playdb.Combatant, err error) {

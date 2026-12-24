@@ -1171,7 +1171,8 @@ export type CombatLogCreatureAction = Message<"meurpg.play.v1.CombatLogCreatureA
   actionNamePt: string;
 
   /**
-   * The action rolls nothing: the table's reminder.
+   * The action rolls nothing: the table's reminder. False on the line of a
+   * commanded creature's action of text, which rolls nothing too.
    *
    * @generated from field: bool reminder = 3;
    */
@@ -2239,7 +2240,8 @@ export type Combatant = Message<"meurpg.play.v1.Combatant"> & {
 
   /**
    * The casting the creature came from (a UUID): creatures of one casting share
-   * it and share one initiative roll. Only for a creature, and only for the
+   * it and share one initiative roll, but for the ones that act with their
+   * owner's bonus action, which have none. Only for a creature, and only for the
    * master and its owner's player.
    *
    * @generated from field: string summon_group_id = 53;
@@ -8895,7 +8897,9 @@ export type CastSpellRequest = Message<"meurpg.play.v1.CastSpellRequest"> & {
    * the combat. Required for such a spell and refused for any other. The d20 of
    * `roll_in_app` or `d20_face` is then the initiative roll of the whole group
    * (RN-18, one roll for the creatures of a casting); the spell rolls nothing
-   * else. The campaign's dice setting binds a player here as on every roll.
+   * else. Creatures that act with their owner's bonus action take no roll: none
+   * is asked, and one that is sent is ignored. The campaign's dice setting binds
+   * a player here as on every roll.
    *
    * @generated from field: meurpg.play.v1.SummonChoice summon = 11;
    */
@@ -10204,7 +10208,8 @@ export type CastSpellResponse = Message<"meurpg.play.v1.CastSpellResponse"> & {
   /**
    * A summoning spell: the combatants (UUIDs) that joined the combat, in the
    * order of `summon.creature_keys`. They share one initiative total, so they
-   * take a joint turn. Empty for any other spell.
+   * take a joint turn; the ones that act with their owner's bonus action take no
+   * turn. Empty for any other spell.
    *
    * @generated from field: repeated string summoned_combatant_ids = 3;
    */
@@ -15253,9 +15258,10 @@ export type AnswerReactionRequest = Message<"meurpg.play.v1.AnswerReactionReques
 
   /**
    * READIED, a readied attack (a held spell attack too) released at a table with physical dice: the faces of the dice an
-   * effect adds to the attack roll (Bênção, Perdição, a maneuver die), as RollAttackRequest.extra_die_faces. Copied one to
-   * one into the request the release builds, which checks them as it does. `invalid_argument` on a pass, on another kind of
-   * window, and on a readied action that is not released as an attack (a readied cast takes none).
+   * effect adds to the attack roll (Bênção, Perdição), as RollAttackRequest.extra_die_faces. A release names no maneuver,
+   * so it takes no maneuver die. Copied one to one into the request the release builds, which checks them as it does.
+   * `invalid_argument` on a pass, on another kind of window, and on a readied action that is not released as an attack (a
+   * readied cast takes none).
    *
    * @generated from field: repeated int32 extra_die_faces = 22;
    */
@@ -17394,7 +17400,8 @@ export enum EncounterBlockedReason {
 
   /**
    * CastSpell: a summoning spell cast in a combat needs the group's initiative
-   * roll (roll_in_app or d20_face).
+   * roll (roll_in_app or d20_face). Not sent for creatures that act with their
+   * owner's bonus action, which roll none.
    *
    * @generated from enum value: ENCOUNTER_BLOCKED_REASON_SUMMON_NEEDS_INITIATIVE = 42;
    */
@@ -20764,7 +20771,8 @@ export const FeatureEconomySchema: GenEnum<FeatureEconomy> = /*@__PURE__*/
  *     side and are played by their owner's player. Their hit points are
  *     numbers only to that player and the master; every other player gets
  *     the state word, as for an NPC. A creature's owner, kind and initiative
- *     are public (the party knows whose it is).
+ *     are public (the party knows whose it is); one that acts with its owner's
+ *     bonus action has no initiative.
  *   - A player never gets the armor class of anyone, the d20 and the
  *     damage dice of the master's NPCs, nor the combat log entries that
  *     involve a hidden combatant (CombatLogEntry).
@@ -22787,13 +22795,14 @@ export const CombatService: GenService<{
    * the roll itself.
    *
    * The request checks that it is the moment of that attack, refusing with the reason
-   * the attack gives, and it spends nothing. A character or an NPC asks on its turn. A
+   * the attack gives, and it spends nothing. A character, or any
+   * other creature a player plays, asks on its turn. A
    * commanded creature asks on its owner's turn while it may be ordered and has an
    * attack left, and the chain's familiar on its warlock's turn while the warlock has
    * an attack to give up; for these two the request also refuses a defeated target,
    * and for the commanded creature one that may not attack. Only the attack checks the
-   * rest: reach, cover, ammunition, the limit of a stat block action, and, for a
-   * character or an NPC, the target and the attacks left. So an accepted request does
+   * rest: reach, cover, ammunition, the limit of a stat block action, and, for
+   * these, the target and the attacks left. So an accepted request does
    * not say the attack will be. It lives for the turn it was made in (the familiar's,
    * for its warlock's).
    *

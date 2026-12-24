@@ -77,7 +77,6 @@ import { PointPanel } from '../point-panel/point-panel';
 import { factorLabel } from '../../../core/maps/calibration';
 import { IN_POINT, UnsavedForms } from '../../../shared/leave-question/unsaved-forms';
 
-/** What each point panel offers the page: the shape `PointPanel` always had. */
 /**
  * The master's map editor on a computer (E5-23, E9-01, E9-02, MR-008, MR-034, MR-035, MR-036, MR-041): a bar, the map and a side
  * column, in two modes.

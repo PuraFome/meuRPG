@@ -12,7 +12,7 @@ import type { MasterWarning } from '../../../shared/rule-warning/master-warning'
 
 /**
  * The master's calls on a creature that acts with its owner's bonus action (#874): a spent bonus action or a distance
- * past the command's comes back as a warning, and "Seguir mesmo assim" sends the call again with its rules. Any other
+ * past the command's comes back as a warning, and "Fazer mesmo assim" sends the call again with its rules. Any other
  * combatant's call goes as it always did.
  */
 

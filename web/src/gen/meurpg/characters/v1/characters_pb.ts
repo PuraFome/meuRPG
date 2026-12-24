@@ -482,7 +482,8 @@ export type CharacterSummary = Message<"meurpg.characters.v1.CharacterSummary"> 
 
   /**
    * How many selections of the character's choices are still open (a Fighting Style,
-   * an invocation...). Set only for the master and the owning player, never 0 for
+   * an invocation...); an Ability Score Improvement counts its missing points, 2 for
+   * a whole one. Set only for the master and the owning player, never 0 for
    * anyone else: for another player it is unset, because how many choices a
    * character lacks is not their information (RN-10).
    *
@@ -7778,7 +7779,7 @@ export type OpenChoicesCharacter = Message<"meurpg.characters.v1.OpenChoicesChar
   name: string;
 
   /**
-   * How many selections are open.
+   * How many selections are open; an Ability Score Improvement counts its missing points.
    *
    * @generated from field: int32 pending_count = 3;
    */

@@ -38,9 +38,9 @@ let nextId = 0;
   styleUrl: './roll-picker.scss',
 })
 export class RollPicker {
-  /** "Rolar no app" is allowed (the campaign did not force physical dice). */
   /** A line drawn over the buttons (the clock of the window of a readied action). */
   readonly actionsNote = input<TemplateRef<unknown> | null>(null);
+  /** "Rolar no app" is allowed (the campaign did not force physical dice). */
   readonly canApp = input(true);
   /** "Digitar o resultado" is allowed (the campaign did not force the app). */
   readonly canType = input(true);

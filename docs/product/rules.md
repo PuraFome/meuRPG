@@ -144,7 +144,7 @@ The master can also correct hit points, temporary hit points, spell slots (and p
   It counts only for a piece that is equipped: a carried piece adds nothing.
   A shield adds nothing while a two-handed weapon is equipped, and a piece that needs attunement adds nothing until the character is attuned to it.
   The sheet lists each bonus with its source and says why one adds nothing.
-  It also lists what a magic item adds to the armor class, the saving throws, initiative or every skill.
+  It also lists what a magic item adds to the armor class, the saving throws, initiative, every skill or the damage of a weapon of the sheet (the Bracers of Archery on a bow).
   Two different items add up, and two copies of one item count once.
   Two weapons with one key are one row and share the bonus.
 - **Attunement.**
@@ -645,7 +645,7 @@ The "Resumo da sessão" adds "Mais testes passados fora do combate", counting on
 The text of a planned milestone that was reached and then undone stays in the XP history, because the players had already seen it. A milestone never reached never reaches a player.
 
 **The character's creatures** (MR-037).
-A creature's hit points are a number only for the owner and the master. Other players receive the state word in the order, the log and the live events, and never the AC, actions or movement. A creature's initiative, owner, type and name are public. Another player's creature panel does not exist.
+A creature's hit points are a number only for the owner and the master. Other players receive the state word in the order, the log and the live events, and never the AC, actions or movement. A creature's initiative, owner, type and name are public; a creature its owner's bonus action commands has no initiative. Another player's creature panel does not exist.
 A druid in Wild Shape has a separate pool of beast hit points, a number only for the master and the druid's player. Everyone who sees the combatant learns which beast it is. The familiar's eyes are the master's and the owner's only, although the conditions they give are public labels.
 
 **Sunlight in combat** (RN-29). Whether the master turned the sun on, where it reaches (the whole map, or the squares he painted), which creature stands in it and which sunlight trait that creature has are the master's alone, on a map the player sees in part or not at all. The player reads, at most, "Outra fonte" as the source of a roll the sun changed.
@@ -767,7 +767,7 @@ It applies by itself only the speed 0 of the conditions that set it (grappled, r
 Every other effect of a condition is the master's to apply; the dialog "Mudar condições" says so.
 An invisible creature outlined by Faerie Fire gets nothing from being invisible, as attacker or target: not in attack rolls, not against a Dodge and not in reactions.
 A hide of an outlined creature still counts.
-The racial advantages on saving throws that hold against one kind of source (the halfling's Bravura against being frightened, the elf's Ancestral Feérico against being charmed, the gnome's Esperteza Gnômica on Intelligence, Wisdom and Charisma saves against magic, the dwarf's Resiliência Anã against poison) apply by themselves when the app knows what the save is against: a spell's save (magic, and poison, charm or fear when the spell deals or imposes them), the save of an effect that lasts (magic for a spell's, plus what the effect gives) and a trap's (poison, charm, fear), and the roll card says which trait gives the advantage. A save with no known source (the concentration save, a save the master asks for) keeps the sheet's reminder, and the master decides.
+The advantages on saving throws that hold against one kind of source (racial ones: the halfling's Bravura against being frightened, the elf's Ancestral Feérico against being charmed, the gnome's Esperteza Gnômica on Intelligence, Wisdom and Charisma saves against magic, the dwarf's Resiliência Anã against poison; and those of a table feature or of a magic item, such as the Mantle of Spell Resistance against magic) apply by themselves when the app knows what the save is against: a spell's save (magic, and poison, charm or fear when the spell deals or imposes them), the save of an effect that lasts (magic for a spell's, plus what the effect gives) and a trap's (poison, charm, fear), and the roll card says which trait, feature or item gives the advantage. A save with no known source (the concentration save, a save the master asks for) keeps the sheet's reminder, and the master decides.
 The master sets a combatant's conditions and ends concentration; a player ends only the concentration of their own character.
 Everyone who sees a combatant reads that it is concentrating.
 The master and the combatant's own player read the name of the spell.
@@ -1476,7 +1476,7 @@ A player reads only their own windows, and the numbers of the trigger (an attack
   Released, the spell takes effect as a reaction and spends no slot again; Counterspell can still stop it.
   The targets and the split of the darts are chosen when the spell is released, not at Ready.
   At a table with physical dice, a readied action released from the window takes the faces typed, as on the player's turn: the d20 (the pair for advantage or disadvantage) of an attack, and the sum of the dice of a spell that rolls a pool (Sleep, Color Spray); a spell with several rays (Scorching Ray) takes one typed d20, or pair, for each ray.
-  A die an effect adds to the attack (Bless, Bane) is typed beside the d20.
+  A die an effect adds to the attack (Bless, Bane) is typed beside the d20 of a weapon or a cantrip; for a spell of 1st level or higher the app rolls it, with physical dice too.
   Typing is a second step of the window, and nothing is sent before its last button; a hit asks its damage in the same sheet, with no clock.
   The creature named at Ready is only a suggestion for the release.
   A spell that asks an ability, a damage type, the creatures of a summon or a revival cannot be released, and Ready refuses it.
@@ -1610,10 +1610,10 @@ The choices cover the SRD 5.1 sections Fighting Style, Draconic Ancestry and Bre
 - **Options that cannot be taken yet** (an invocation that asks level 5, or a spell the sheet lacks) are listed, dotted, with the reason. Two options that give the same thing (the same resistance twice) are refused.
 - **A locked sheet** whose class gained a choice stays playable. The owner and the master read "N escolhas pendentes", and the player completes only the missing picks, changing nothing else on the sheet (RN-01). The master also reads "N escolhas em aberto" on the campaign page; a player never sees another's.
 - **A missing Ability Score Improvement** is a choice too, one for each class level that gives one and that no feat took, counted in points (2 each): the positive manual bonuses pay it. An ability with a negative manual bonus takes no increase ("Tem bônus manual negativo. Tire-o antes de aumentar."), at creation, completion and level up; a feat may raise it. A penalty goes in the score, not in the manual bonus: a penalty written later over an increase makes the sheet read the increase as owed.
-  A new sheet of a player is not saved with one open, like any other choice; the master's creation and an NPC are never asked, and a sheet that already has one open keeps saving and levels up. The master's list of open choices counts its points, and only the master and the character's player read it.
+  A new sheet of a player is not saved with one open, like any other choice; the master's creation shows it and is never refused for it, an NPC is never asked, and a sheet that already has one open keeps saving and levels up. The master's list of open choices counts its points, and only the master and the character's player read it.
   Where a table race lets the player place bonuses, those are chosen first, or in the same completion ("Escolha antes os bônus da raça.").
   A feat taken in its place is read as having written in the manual bonuses at least what it must have: its increase, less the abilities of its list at the ceiling or with a negative bonus, from its own list only. A penalty the feat brought back to 0 cannot be told from the sheet; the manual bonus is the way out.
-- **Level up** also asks the choices left behind ("Escolhas que ficaram para trás", never a pick that only warns, such as a tool or a language) and the new ones of the level, and refuses an invocation whose prerequisite is unmet.
+- **Level up** also asks the choices left behind ("Escolhas que ficaram para trás", never a pick that only warns, such as a tool or a language, nor an Ability Score Improvement of an earlier level, which stays on "Completar escolhas pendentes") and the new ones of the level, and refuses an invocation whose prerequisite is unmet.
 - **When a pick opens a choice.** A Pact Boon or an invocation can open a choice of its own: the Pact of the Tome's three cantrips and the Book of Ancient Secrets' two rituals.
   The level that takes it may leave the choice open.
   The next level asks it first, under "Escolhas que ficaram para trás", and refuses the level without it.

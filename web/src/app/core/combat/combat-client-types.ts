@@ -270,7 +270,7 @@ export interface ReactionAnswer {
     | { readonly poolSum: number }
     /** A readied spell with several attack rolls typed from physical dice: the d20 or the pair of each ray (`ray_rolls`). */
     | RayDie;
-  /** A readied attack released with physical dice: the faces of the dice an effect adds to the roll (Bênção, Perdição, a maneuver die). */
+  /** A readied attack released with physical dice: the faces of the dice an effect adds to the roll (Bênção, Perdição). */
   readonly extraDieFaces?: readonly number[];
   /** A readied attack or spell of one attack roll, physical dice: the duplicates' d20 (`duplicate_d20_face`). */
   readonly duplicateD20Face?: number;

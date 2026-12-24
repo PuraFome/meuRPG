@@ -33,10 +33,10 @@ export interface LeaveOptions {
 }
 
 /**
- * The one way a page asks before it loses what was typed (MR: a leave by a link, a button or the browser's back). The page's
- * route guard calls `confirm()` and `app-leave-question` draws the question; with `browser`, a `beforeunload` listener
- * is there only while something is unsaved. After a sign-out or a lost session nothing asks: what was typed cannot be
- * saved any more. Build it in the page's field initializers (it injects).
+ * The one way a page asks before it loses what was typed, on a leave by a link, a button, the browser's back or "Sair".
+ * The page's route guard calls `confirm()` and `app-leave-question` draws the question; with `browser`, a `beforeunload`
+ * listener is there only while something is unsaved. Once the session ended nothing asks: what was typed cannot be saved
+ * any more. Build it in the page's field initializers (it injects).
  */
 export class LeaveQuestion {
   /** The question on screen, `null` while there is none. */

@@ -816,7 +816,8 @@ const (
 	// not have).
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SUMMON_CHOICE_INVALID EncounterBlockedReason = 41
 	// CastSpell: a summoning spell cast in a combat needs the group's initiative
-	// roll (roll_in_app or d20_face).
+	// roll (roll_in_app or d20_face). Not sent for creatures that act with their
+	// owner's bonus action, which roll none.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SUMMON_NEEDS_INITIATIVE EncounterBlockedReason = 42
 	// RollAttack: the creature may not take the Attack action (a familiar), or,
 	// for the familiar of the Pact of the Chain, attacks only as one its warlock
@@ -6170,7 +6171,8 @@ type CombatLogCreatureAction struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	ActionKey    string                 `protobuf:"bytes,1,opt,name=action_key,json=actionKey,proto3" json:"action_key,omitempty"`
 	ActionNamePt string                 `protobuf:"bytes,2,opt,name=action_name_pt,json=actionNamePt,proto3" json:"action_name_pt,omitempty"`
-	// The action rolls nothing: the table's reminder.
+	// The action rolls nothing: the table's reminder. False on the line of a
+	// commanded creature's action of text, which rolls nothing too.
 	Reminder bool `protobuf:"varint,3,opt,name=reminder,proto3" json:"reminder,omitempty"`
 	// The condition a failed save gives, and the creatures that got it (UUIDs).
 	ConditionKey       string   `protobuf:"bytes,4,opt,name=condition_key,json=conditionKey,proto3" json:"condition_key,omitempty"`
@@ -7383,7 +7385,8 @@ type Combatant struct {
 	// CharacterService.ListCharacterCreatures. Number 52 is free.
 	CreatureAttack CreatureAttack `protobuf:"varint,51,opt,name=creature_attack,json=creatureAttack,proto3,enum=meurpg.play.v1.CreatureAttack" json:"creature_attack,omitempty"`
 	// The casting the creature came from (a UUID): creatures of one casting share
-	// it and share one initiative roll. Only for a creature, and only for the
+	// it and share one initiative roll, but for the ones that act with their
+	// owner's bonus action, which have none. Only for a creature, and only for the
 	// master and its owner's player.
 	SummonGroupId string `protobuf:"bytes,53,opt,name=summon_group_id,json=summonGroupId,proto3" json:"summon_group_id,omitempty"`
 	// The beast a druid is in, for a player's character in Wild Shape (MR-037):
@@ -18898,7 +18901,9 @@ type CastSpellRequest struct {
 	// the combat. Required for such a spell and refused for any other. The d20 of
 	// `roll_in_app` or `d20_face` is then the initiative roll of the whole group
 	// (RN-18, one roll for the creatures of a casting); the spell rolls nothing
-	// else. The campaign's dice setting binds a player here as on every roll.
+	// else. Creatures that act with their owner's bonus action take no roll: none
+	// is asked, and one that is sent is ignored. The campaign's dice setting binds
+	// a player here as on every roll.
 	Summon *SummonChoice `protobuf:"bytes,11,opt,name=summon,proto3" json:"summon,omitempty"`
 	// The damage type the caster picks, for a spell whose damage types are a
 	// choice (SpellDetails.damage_choice): a content key such as
@@ -21134,7 +21139,8 @@ type CastSpellResponse struct {
 	Cast      *SpellCast             `protobuf:"bytes,2,opt,name=cast,proto3" json:"cast,omitempty"`
 	// A summoning spell: the combatants (UUIDs) that joined the combat, in the
 	// order of `summon.creature_keys`. They share one initiative total, so they
-	// take a joint turn. Empty for any other spell.
+	// take a joint turn; the ones that act with their owner's bonus action take no
+	// turn. Empty for any other spell.
 	SummonedCombatantIds []string `protobuf:"bytes,3,rep,name=summoned_combatant_ids,json=summonedCombatantIds,proto3" json:"summoned_combatant_ids,omitempty"`
 	// An area spell placed on the map: where it landed (the master's, the caster's
 	// player's: the map as the caller knows it). Unset for any other cast.
@@ -29537,9 +29543,10 @@ type AnswerReactionRequest struct {
 	// pass, on another kind of window, or on a row that is not a spell.
 	RayRolls []*RayRoll `protobuf:"bytes,21,rep,name=ray_rolls,json=rayRolls,proto3" json:"ray_rolls,omitempty"`
 	// READIED, a readied attack (a held spell attack too) released at a table with physical dice: the faces of the dice an
-	// effect adds to the attack roll (Bênção, Perdição, a maneuver die), as RollAttackRequest.extra_die_faces. Copied one to
-	// one into the request the release builds, which checks them as it does. `invalid_argument` on a pass, on another kind of
-	// window, and on a readied action that is not released as an attack (a readied cast takes none).
+	// effect adds to the attack roll (Bênção, Perdição), as RollAttackRequest.extra_die_faces. A release names no maneuver,
+	// so it takes no maneuver die. Copied one to one into the request the release builds, which checks them as it does.
+	// `invalid_argument` on a pass, on another kind of window, and on a readied action that is not released as an attack (a
+	// readied cast takes none).
 	ExtraDieFaces []int32 `protobuf:"varint,22,rep,packed,name=extra_die_faces,json=extraDieFaces,proto3" json:"extra_die_faces,omitempty"`
 	// The rules of `MasterRuleWarning` that the master goes past: the call refused with that warning, sent again with them.
 	// It covers only the rules it names: a call that breaks another is refused with the warning again.

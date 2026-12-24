@@ -1289,7 +1289,8 @@ message CharacterSummary {
   string claimed_by_display_name = 15;
 
   // How many selections of the character's choices are still open (a Fighting Style,
-  // an invocation...). Set only for the master and the owning player, never 0 for
+  // an invocation...); an Ability Score Improvement counts its missing points, 2 for
+  // a whole one. Set only for the master and the owning player, never 0 for
   // anyone else: for another player it is unset, because how many choices a
   // character lacks is not their information (RN-10).
   optional int32 pending_choice_count = 16;
@@ -4383,7 +4384,7 @@ message GetCampaignOpenChoicesResponse {
 message OpenChoicesCharacter {
   string character_id = 1;
   string name = 2;
-  // How many selections are open.
+  // How many selections are open; an Ability Score Improvement counts its missing points.
   int32 pending_count = 3;
   // What is open, in Portuguese, one label for each choice ("Estilo de Luta
   // (Patrulheiro, nível 2)").

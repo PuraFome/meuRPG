@@ -425,7 +425,7 @@ var playSubpackages = map[string][]string{
 	"command":      {},                           // when a creature does what its owner gives it: the attack a warlock gives up to the familiar of the Pact of the Chain, and options turned off with a reason
 	"seat":         {},                           // where a creature that its owner's bonus action commands sits, when it is in the turn
 	"coverwire":    {},                           // a cover as the API says it, and taking it off what an attacker ignores it for
-	"resourcepool": {},                           // a character's resource pools read from its vitals, and a combatant of the combat as the API says it
+	"resourcepool": {},                           // a combatant of the combat as the API says it, and the empty target list of a resource's action
 	"featureuse":   {},                           // a feature's use read from a sheet and from the options of a turn
 	"critrule":     {},                           // the table's critical rule as the rules read it
 	"rollnote":     {"advantage", "damagesteps"}, // the circumstances behind a roll as the roll keeps them, and what each reader reads of them

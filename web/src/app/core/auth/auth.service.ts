@@ -199,7 +199,7 @@ export class AuthService {
     if ((await this.mayLeave?.()) === false) {
       return;
     }
-    // Signed out before the page unloads, so no unsaved form stops the person with the browser's question.
+    // Signed out before the page unloads: the page's own question came before this call, so the browser does not ask a second time.
     await this.endSessionHere();
     window.location.assign('/');
   }
