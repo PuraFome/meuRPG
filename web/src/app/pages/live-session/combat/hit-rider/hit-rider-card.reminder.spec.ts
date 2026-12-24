@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { create, type MessageInitShape } from '@bufbuild/protobuf';
 import { describe, expect, it } from 'vitest';
@@ -31,10 +31,10 @@ const offer = (over: MessageInitShape<typeof HitRiderOfferSchema> = {}) =>
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [HitRiderCard],
   template: `<button id="elsewhere">fora</button>
-    <app-hit-rider-card [offers]="offers" [combatants]="[brisa]" (answer)="picks.push($event)" />`,
+    <app-hit-rider-card [offers]="offers()" [combatants]="[brisa]" (answer)="picks.push($event)" />`,
 })
 class Host {
-  offers: HitRiderOffer[] = [];
+  readonly offers = signal<HitRiderOffer[]>([]);
   brisa = brisa;
   picks: RiderPick[] = [];
 }
@@ -43,7 +43,7 @@ async function open(...offers: HitRiderOffer[]) {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({ providers: [creaturesProvider({})] });
   const fixture = TestBed.createComponent(Host);
-  fixture.componentInstance.offers = offers;
+  fixture.componentInstance.offers.set(offers);
   await settle(fixture);
   const root = fixture.nativeElement as HTMLElement;
   const plain = (n: Element | null | undefined) =>
@@ -91,8 +91,7 @@ describe('HitRiderCard: the reminder of what the text says after the hit', () =>
     const elsewhere = t.root.querySelector<HTMLButtonElement>('#elsewhere')!;
     document.body.appendChild(t.root);
     elsewhere.focus();
-    t.fixture.componentInstance.offers = [offer()];
-    t.fixture.changeDetectorRef.markForCheck();
+    t.fixture.componentInstance.offers.set([offer()]);
     await settle(t.fixture);
     expect(t.card()).not.toBeNull();
     expect(document.activeElement).toBe(elsewhere);

@@ -10,14 +10,15 @@ import {
   withFigure,
 } from '../../../../core/combat/attack-figures';
 import { ChoiceRow } from '../../../../shared/choice-row/choice-row';
+import { AttackSaysMore } from './attack-says-more';
 
-/** What the chosen attack asks (#1034): the strip of the figures the master may choose, and the line of the app's pick (a
- * swarm's half, or a throw at the chosen target). An attack that asks nothing draws nothing. */
+/** What the chosen attack asks (#1034): the strip of the figures the master may choose, the line of the app's pick (a
+ * swarm's half, or a throw at the chosen target), and for the master that the text says more (#1637). An attack that asks nothing draws nothing. */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-attack-figure',
-  imports: [ChoiceRow, MatIconModule],
-  host: { '[class.fig--none]': '!choices().length && !pick()' },
+  imports: [AttackSaysMore, ChoiceRow, MatIconModule],
+  host: { '[class.fig--none]': '!choices().length && !pick() && !saysMore()' },
   styleUrl: './attack-figure.scss',
   template: `
     @if (choices().length) {
@@ -33,6 +34,9 @@ import { ChoiceRow } from '../../../../shared/choice-row/choice-row';
     @if (pick(); as line) {
       <p class="fig__pick"><mat-icon aria-hidden="true">info</mat-icon>{{ line }}</p>
     }
+    @if (saysMore(); as said) {
+      <app-attack-says-more [attack]="said" [campaignId]="campaignId()" [creatureKey]="creatureKey()" />
+    }
   `,
 })
 export class AttackFigure {
@@ -43,6 +47,14 @@ export class AttackFigure {
   /** The chosen target is one the server marks as a throw. */
   readonly thrown = input(false);
   readonly kindChange = output<DamageFigureKind>();
+  /** The campaign, to read the text of an attack that says more: the master's alone, `''` draws nothing of it. */
+  readonly campaignId = input('');
+  readonly creatureKey = input('');
+
+  protected readonly saysMore = computed(() => {
+    const a = this.attack();
+    return this.campaignId() && a?.textSaysMore ? a : null;
+  });
 
   protected readonly choices = computed(() => {
     const a = this.attack();

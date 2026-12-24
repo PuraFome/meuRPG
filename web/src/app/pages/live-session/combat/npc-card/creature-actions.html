@@ -46,7 +46,7 @@
               class="act__doc"
               [attr.aria-expanded]="textOpen().has(c.action.key)"
               [attr.aria-controls]="'act-text-' + $index"
-              [attr.aria-label]="'Texto do SRD de ' + c.name"
+              [attr.aria-label]="(c.table ? 'Texto da ficha de ' : 'Texto do SRD de ') + c.name"
               (click)="toggleText(c.action.key)"
             >
               <mat-icon aria-hidden="true">description</mat-icon>
@@ -78,7 +78,10 @@
           <p class="act__note">{{ c.note }}</p>
         }
         @if (c.text && textOpen().has(c.action.key)) {
-          <p class="act__text" [id]="'act-text-' + $index"><span class="act__tag">Texto do SRD, em inglês</span><span lang="en">{{ c.text }}</span></p>
+          <p class="act__text" [id]="'act-text-' + $index">
+            <span class="act__tag">{{ c.table ? 'Texto da ficha' : 'Texto do SRD, em inglês' }}</span>
+            <span [attr.lang]="c.table ? null : 'en'">{{ c.text }}</span>
+          </p>
         }
         @if (c.rows) {
           <app-action-target-rows [headingId]="'act-targets-' + $index" [heading]="targetsTitle()" [rows]="c.rows" (picked)="toggle($event, c.action)" />

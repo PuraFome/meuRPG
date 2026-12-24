@@ -47,6 +47,7 @@ import {
   targetLines,
   usageText,
 } from '../../../../core/combat/creature-action';
+import { textSource } from '../../../../core/creatures/creature-format';
 import { ActionTargetRows } from './action-target-rows';
 import type { CreatureActionOutcome } from '../area-cast/master-creature-area';
 import { PendingDamages } from './pending-damages';
@@ -157,6 +158,7 @@ export class CreatureActions {
       lines: actionLines(a),
       note: classNote(a),
       text: showsText(a) ? a.text : '',
+      table: textSource(a.key) === 'table',
       usage: usageText(a.usage),
       limit: this.limitOf(a),
       why: this.whyNot(a),

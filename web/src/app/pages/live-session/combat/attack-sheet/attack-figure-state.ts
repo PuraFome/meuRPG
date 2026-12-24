@@ -39,6 +39,11 @@ export class SheetFigure {
     return this.attacker()?.label ?? '';
   }
 
+  /** The attacker's stat block, `''` when it has none. */
+  get creatureKey(): string {
+    return this.attacker()?.bestiaryCreatureKey ?? '';
+  }
+
   pick(kind: DamageFigureKind): void {
     this.tapped.set(kind);
   }

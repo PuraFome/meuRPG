@@ -23,6 +23,8 @@ import { abilityName } from '../../../../core/content/feat-text';
 import { CreaturesClient } from '../../../../core/creatures/creatures-client';
 import { CREATURE_SIZES } from '../../../../core/creatures/creature-types';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
+import { textSource } from '../../../../core/creatures/creature-format';
+import { AttackText } from '../../../../shared/attack-text/attack-text';
 import { dcLabel } from '../../../../core/format/save-dc';
 
 /** What the monk picks on an offer. */
@@ -37,12 +39,14 @@ export interface RiderPick {
  * answered once. The target's save is rolled by the app; the DC is the ki save DC.
  * A creature's rider (kind CREATURE, the master's alone) is the attack's save or grapple from the stat block: "Pedir
  * teste de resistência de Brisa (CD 10, Constituição)" or "Agarrar (CD de fuga 12)", with "Aplicar" and "Dispensar". Under it, the SRD's text of the action as a reminder ("Texto do SRD": the creature-type
- * and size exceptions the plan does not hold are the master's call) and, when the stat block sets one, the size limit.
+ * and size exceptions the plan does not hold are the master's call) and, when the stat block sets one, the size limit. A
+ * reminder (#1637, kind REMINDER) is what the text says after the hit and the app does not do: dashed, with the text and
+ * one button that closes it.
  */
 @Component({
   selector: 'app-hit-rider-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatButtonModule, MatIconModule],
+  imports: [AttackText, MatButtonModule, MatIconModule],
   template: `
     @if (error()) {
       <div class="mr-notice mr-notice--danger" role="alert" data-testid="rider-error">
@@ -51,7 +55,26 @@ export interface RiderPick {
       </div>
     }
     @for (o of offers(); track o.id) {
-      @if (isCreature(o)) {
+      @if (isReminder(o)) {
+        <div class="mr-notice rider rider--reminder" role="group" [attr.aria-label]="creatureTitle(o) + ' em ' + label(o.targetId)" data-testid="hit-reminder">
+          <mat-icon aria-hidden="true">description</mat-icon>
+          <div class="rider__body">
+            <p class="rider__text">
+              <strong>{{ creatureTitle(o) }}</strong>
+              em {{ label(o.targetId) }}
+            </p>
+            <p class="rider__hint" role="status" [id]="hintId(o, 'reminder')">{{ reminderLine(o) }}</p>
+            @if (o.text) {
+              <app-attack-text [fold]="false" [text]="o.text" [actionKey]="o.actionKey" />
+            }
+            <div class="rider__btns rider__btns--row">
+              <button matButton="outlined" type="button" [disabled]="busy()" [attr.aria-describedby]="hintId(o, 'reminder')" (click)="pick(o, choices.DECLINE)">
+                Fechar o lembrete
+              </button>
+            </div>
+          </div>
+        </div>
+      } @else if (isCreature(o)) {
         <div class="mr-notice rider" role="group" [attr.aria-label]="creatureTitle(o)" data-testid="hit-rider">
           <mat-icon aria-hidden="true">pets</mat-icon>
           <div class="rider__body">
@@ -63,10 +86,12 @@ export interface RiderPick {
             @if (sizeLimit(o); as limit) {
               <p class="rider__hint" data-testid="rider-size">{{ limit }}</p>
             }
-            @if (srdText(o); as text) {
+            @if (o.text) {
+              <app-attack-text [text]="o.text" [actionKey]="o.actionKey" [name]="creatureTitle(o)" />
+            } @else if (srdText(o); as text) {
               <div class="rider__srd" data-testid="rider-srd">
-                <strong>Texto do SRD</strong>
-                <p class="rider__hint" lang="en">{{ text }}</p>
+                <strong>{{ isTableText(o) ? 'Texto da ficha' : 'Texto do SRD' }}</strong>
+                <p class="rider__hint" [attr.lang]="isTableText(o) ? null : 'en'">{{ text }}</p>
               </div>
             }
             <div class="rider__btns rider__btns--row">
@@ -158,6 +183,11 @@ export interface RiderPick {
 
     .rider {
       align-items: flex-start;
+    }
+
+    .rider--reminder {
+      border-style: dashed;
+      border-color: var(--mr-control-line);
     }
 
     .rider__body {
@@ -263,6 +293,27 @@ export class HitRiderCard {
         );
       }
     });
+  }
+
+  protected isReminder(o: HitRiderOffer): boolean {
+    return o.kind === HitRiderKind.REMINDER;
+  }
+
+  /** What the app leaves to the table (#1637). "O ataque Teia": an article before the name alone would not fit every one. */
+  protected reminderLine(o: HitRiderOffer): string {
+    const rest = 'O app não faz o resto deste ataque: leia e resolva na mesa.';
+    if (o.targetAtZero) {
+      return `${this.label(o.targetId) || 'O alvo'} caiu a 0 PV. ${rest}`;
+    }
+    if (o.noDamage) {
+      const attack = ['O ataque', o.actionNamePt].filter(Boolean).join(' ');
+      return `${attack} acertou e não tem dano. O app não faz o resto: leia e resolva na mesa.`;
+    }
+    return rest;
+  }
+
+  protected isTableText(o: HitRiderOffer): boolean {
+    return textSource(o.actionKey) === 'table';
   }
 
   protected isCreature(o: HitRiderOffer): boolean {
