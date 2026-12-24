@@ -12,7 +12,6 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
-	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
@@ -413,19 +412,19 @@ func (f *attackFlow) checkTiming(ctx context.Context) error {
 	switch {
 	case f.call.legendary != "": // its moment is the legendary rule's, checked with the attack once it is picked (checkLegendary)
 	case isChainFamiliar(f.attacker) && f.call.asReaction && f.call.offerID == "" && f.call.catchID == "":
-		err = f.takeFromWarlock(ctx)
+		err = f.takeMoment(ctx, true)
 	case f.call.asReaction:
 		err = f.s.mustReactNow(ctx, f.c, f.attacker, f.call.offerID != "" || f.call.catchID != "")
-	case f.attacker.ActsOnOwnerBonus:
-		err = f.orderAttack(ctx)
+	case f.attacker.ActsOnOwnerBonus && f.call.useExtra:
+		err = unavailable("a creature its owner commands takes no extra action")
 	default:
-		err = f.s.mustActNow(ctx, f.c, f.attacker)
+		err = f.takeMoment(ctx, false)
 	}
 	if err != nil {
 		return err
 	}
 	if f.target.Defeated {
-		return f.onOffer(errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_DEFEATED, "the target is defeated"))
+		return f.onOffer(errTargetDefeated())
 	}
 	if !f.v.master {
 		if err := f.s.mustRollThisWay(ctx, f.c.tx, f.m, f.call.in); err != nil {
@@ -438,40 +437,15 @@ func (f *attackFlow) checkTiming(ctx context.Context) error {
 	return mayAttack(f.attacker)
 }
 
-// orderAttack is checkTiming of a commanded creature's attack (#874): its turn and the order to it.
-func (f *attackFlow) orderAttack(ctx context.Context) error {
-	if f.call.useExtra {
-		return unavailable("a creature its owner commands takes no extra action")
-	}
-	if err := f.s.mustBeOnTurn(ctx, f.c, f.attacker); err != nil {
-		return err
-	}
-	var err error
-	f.order, err = f.s.checkOrder(ctx, f.c, f.v, f.cs, f.attacker, true)
-	return err
-}
-
-// takeFromWarlock checks the familiar's attack against familiarAttack and against what holds its warlock's own
-// attack: a question for the master or a reaction window, and for a player an offer that waits (mustNotWait).
-func (f *attackFlow) takeFromWarlock(ctx context.Context) error {
-	if err := notEnded(f.c.enc); err != nil {
-		return err
-	}
-	code, warlock, err := f.s.familiarAttack(ctx, f.c.tx, f.m.CampaignID, f.c.enc, f.cs, f.attacker)
+// takeMoment is checkTiming of an attack of the attacker's own turn, or of the one its warlock gives up (forfeit):
+// momentOfAttack, and what it found.
+func (f *attackFlow) takeMoment(ctx context.Context, forfeit bool) error {
+	moment, err := f.s.momentOfAttack(ctx, f.c, f.v, f.cs, f.attacker, forfeit)
 	if err != nil {
 		return err
 	}
-	if reason, message, refused := command.Refusal(code); refused {
-		return errEncounter(reason, message)
-	}
-	if code != rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_UNSPECIFIED {
-		return gateError(code)
-	}
-	if err := f.s.mustNotHold(ctx, f.c); err != nil {
-		return err
-	}
-	f.warlock, f.call.forfeit = warlock, true
-	return f.s.mustNotWait(ctx, f.c, *warlock)
+	f.order, f.warlock, f.call.forfeit = moment.order, moment.warlock, forfeit
+	return nil
 }
 
 // pickAttack reads the attacker's sheet and the attack it makes: one of its own, or the missile a Deflect

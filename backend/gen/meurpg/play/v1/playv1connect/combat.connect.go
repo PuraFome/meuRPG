@@ -1700,6 +1700,12 @@ type CombatServiceClient interface {
 	// same combatant replaces the first. The master does not use it: he sets any mode on
 	// the roll itself.
 	//
+	// The request is accepted when that attack itself would be at this moment, and
+	// refused with its reason; it spends nothing. So a commanded creature asks on its
+	// owner's turn while it may still be ordered and has an attack left, and the chain's
+	// familiar asks on its warlock's turn while the warlock has an attack to give up. It
+	// lives for the turn it was made in (the familiar's, for its warlock's).
+	//
 	// Errors:
 	//   - `not_found`: the combat, the attacker or the target is not in this campaign's
 	//     open session, or the caller is a player and may not see it.
@@ -1708,7 +1714,8 @@ type CombatServiceClient interface {
 	//   - `invalid_argument`: the reason is not 1 to 120 characters on one line, the mode
 	//     is unspecified, the attack is not one of the attacker's, or the mode asked for
 	//     is not better than the suggestion (then no request is needed).
-	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN.
+	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN, and for
+	//     a commanded creature or the chain's familiar the reasons RollAttack gives it.
 	RequestRollMode(context.Context, *connect.Request[v1.RequestRollModeRequest]) (*connect.Response[v1.RequestRollModeResponse], error)
 	// AnswerRollModeRequest is the master's answer to a request for a better mode:
 	// he decides the mode the attack rolls with, advantage if he approves, the
@@ -4105,6 +4112,12 @@ type CombatServiceHandler interface {
 	// same combatant replaces the first. The master does not use it: he sets any mode on
 	// the roll itself.
 	//
+	// The request is accepted when that attack itself would be at this moment, and
+	// refused with its reason; it spends nothing. So a commanded creature asks on its
+	// owner's turn while it may still be ordered and has an attack left, and the chain's
+	// familiar asks on its warlock's turn while the warlock has an attack to give up. It
+	// lives for the turn it was made in (the familiar's, for its warlock's).
+	//
 	// Errors:
 	//   - `not_found`: the combat, the attacker or the target is not in this campaign's
 	//     open session, or the caller is a player and may not see it.
@@ -4113,7 +4126,8 @@ type CombatServiceHandler interface {
 	//   - `invalid_argument`: the reason is not 1 to 120 characters on one line, the mode
 	//     is unspecified, the attack is not one of the attacker's, or the mode asked for
 	//     is not better than the suggestion (then no request is needed).
-	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN.
+	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN, and for
+	//     a commanded creature or the chain's familiar the reasons RollAttack gives it.
 	RequestRollMode(context.Context, *connect.Request[v1.RequestRollModeRequest]) (*connect.Response[v1.RequestRollModeResponse], error)
 	// AnswerRollModeRequest is the master's answer to a request for a better mode:
 	// he decides the mode the attack rolls with, advantage if he approves, the
