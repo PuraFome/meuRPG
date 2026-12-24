@@ -54,7 +54,8 @@ func wardedRiderFight(t *testing.T, effect *rulesv1.TableEffect, npcAttacks bool
 		reveal:   []string{foe.GetName()},
 		at:       map[string][2]int32{"Ragna": {3, 3}, foe.GetName(): {4, 3}, "Brisa": {beside, 3}, "Pensantus": {10, 8}},
 	})
-	return a, a.ward(t, e, target)
+	e = a.ward(t, e, target)
+	return a, e
 }
 
 // hitAndApply has the fiend hit the warded creature, with the two d20 of the ward's disadvantage, and whoever plays

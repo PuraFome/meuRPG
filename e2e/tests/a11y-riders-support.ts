@@ -64,7 +64,7 @@ export async function scanTwoHitCards(browser: Browser, colorScheme: 'light' | '
     const ids = { campaignId, encounterId: enc.id, attackerId: id('Toren') };
 
     await openSessionPage(p, campaignId);
-    await p.getByRole('button', { name: 'Atacar com Arco longo' }).click();
+    await p.getByRole('button', { name: 'Atacar com Arco longo', exact: true }).click();
     const sheet = p.getByRole('dialog');
     await viaTargetList(p, sheet);
     await sheet.locator('label', { hasText: 'Goblin 1' }).click();

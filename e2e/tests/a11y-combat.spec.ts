@@ -3084,7 +3084,7 @@ test('o cartão de um empurrão e um efeito passa no axe e nas conferências de 
 async function scanSavePushCard(page: Page, { m, campaignId, encounterId, torenId }: PushFight, where: string): Promise<void> {
   const card = page.getByTestId('hit-rider');
   await expect(card).toHaveAttribute('aria-label', 'Onda de Choque em Goblin 1');
-  await expect(card).toContainText(/Teste de Força CD \d+\. Se falhar, é empurrado até 3\sm\./);
+  await expect(card).toContainText(/Teste de Força CD\s\d+\.\sSe falhar, é empurrado até 3\sm\./);
   const push = card.getByRole('button', { name: /^Tentar empurrar 3\sm$/ });
   await expect(push).toBeEnabled();
   await expectScreenPasses(page, `O cartão de um empurrão com teste de resistência, na página do jogador ${where}`);
