@@ -2,19 +2,21 @@ package effectmods
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 )
 
-func TestInert(t *testing.T) {
+// A row that gives nothing is told with the conditions it kept when it landed; any other row with its own.
+func TestTold(t *testing.T) {
 	t.Parallel()
-	body, err := json.Marshal(Inert())
+	inert, err := json.Marshal(Inert([]string{"condition:prone"}))
 	if err != nil {
 		t.Fatalf("Marshal() error = %v", err)
 	}
-	if !IsInert(body) || IsInert([]byte(`[]`)) || IsInert([]byte(`[{"kind":"speed_add"}]`)) {
-		t.Errorf("IsInert: the marker alone marks a row, got body %s", body)
+	if got := Told(inert, nil); !slices.Equal(got, []string{"condition:prone"}) || !IsInert(inert) {
+		t.Errorf("Told() of an inert row = %v, want prone", got)
 	}
-	if got := InForce(Inert()); len(got) != 0 {
-		t.Errorf("InForce() = %v, want none", got)
+	if got := Told([]byte(`[]`), []string{"condition:blinded"}); !slices.Equal(got, []string{"condition:blinded"}) {
+		t.Errorf("Told() of a row in force = %v, want its own", got)
 	}
 }

@@ -1813,8 +1813,12 @@ func (e *logEntry) fillDeathSave(c *logViewing, out *playv1.CombatLogEntry) bool
 func (e *logEntry) fillConditions(c *logViewing, out *playv1.CombatLogEntry) bool {
 	out.Conditions = e.ev.Conditions
 	if !c.v.master && !c.v.owns(c.actor) { // a condition with no outward sign is the owner's and the master's (RN-10)
-		out.Conditions = withoutOwnerOnly(e.ev.Conditions)
-		if concentrationEndedFor(e.ev.ConcEnded, c.v, c.actor) == "" && slices.Equal(out.Conditions, withoutOwnerOnly(e.ev.CondBefore)) {
+		now, before := e.ev.Conditions, e.ev.CondBefore
+		if e.ev.CondTold != nil || e.ev.CondToldBefore != nil {
+			now, before = e.ev.CondTold, e.ev.CondToldBefore
+		}
+		out.Conditions = withoutOwnerOnly(now)
+		if concentrationEndedFor(e.ev.ConcEnded, c.v, c.actor) == "" && slices.Equal(out.Conditions, withoutOwnerOnly(before)) {
 			return false // nothing a player may read changed
 		}
 	}

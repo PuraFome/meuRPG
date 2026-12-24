@@ -85,7 +85,7 @@ func (s *Service) effectViewerFor(ctx context.Context, m authz.Membership, d *en
 	if err != nil {
 		return nil, s.dbError(ctx, "read the rules content", err)
 	}
-	d = d.asTold(content, v)
+	d = d.asTold(v)
 	ev := &effectViewer{s: s, m: m, v: v, d: d, content: content, names: names, byID: combatantsByID(d.cs)}
 	return ev, nil
 }
@@ -249,7 +249,7 @@ func (ev *effectViewer) card(g effectGroup, onTarget string) *playv1.LastingEffe
 		out.PlayerVisible, out.Audience, out.PlayerLabel = f.PlayerVisible, effecttext.AudienceProto(f.Audience), conv.OrZero(f.PlayerLabel)
 		out.EndTextPt = ev.endText(f, caster)
 		if f.PlayerVisible {
-			out.PlayersSeePt = ev.labelForOthers(toldRow(ev.content, f))
+			out.PlayersSeePt = ev.labelForOthers(toldRow(f))
 		}
 	}
 	return out

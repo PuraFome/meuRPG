@@ -108,7 +108,7 @@ func characterEffectProto(r playdb.CharacterEffect, name string, names func(stri
 			e.DurationTextPt = effecttext.TimeLeft(*r.SecondsLeft)
 		}
 	}
-	e.ConditionNamesPt = characterConditionNames(r, names, content, !master && !own)
+	e.ConditionNamesPt = characterConditionNames(r, names, !master && !own)
 	if !master && !own {
 		// Another player's character: the label the master wrote and the conditions, never the numbers (RN-10).
 		label := conv.OrZero(r.PlayerLabel)

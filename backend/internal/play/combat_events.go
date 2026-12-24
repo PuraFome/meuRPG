@@ -564,6 +564,9 @@ type actionEvent struct {
 	CondSet    bool     `json:"cond_set,omitempty"`
 	Conditions []string `json:"conditions,omitempty"`
 	CondBefore []string `json:"cond_before,omitempty"`
+	// The same two lists as a player who does not own the creature reads them (tellConditions).
+	CondTold       []string `json:"cond_told,omitempty"`
+	CondToldBefore []string `json:"cond_told_before,omitempty"`
 
 	// An effect that lasts began, changed, ended or asked a saving throw (RN-22).
 	Lasting *lastingEvent `json:"lasting,omitempty"`

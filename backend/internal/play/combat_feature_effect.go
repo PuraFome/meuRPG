@@ -88,7 +88,7 @@ func (s *Service) applyFeatureEffect(ctx context.Context, c *combatTx, cs []play
 // givingNothing is the effect on a target it takes no hold of: a row with nothing in force (feature_effect_told.go).
 func givingNothing(def *rules.EffectDef) *rules.EffectDef {
 	d := *def
-	d.Conditions, d.Modifiers, d.EndSave, d.StartSave, d.Trigger = nil, effectmods.Inert(), nil, nil, nil
+	d.Conditions, d.Modifiers, d.EndSave, d.StartSave, d.Trigger = nil, effectmods.Inert(def.Conditions), nil, nil, nil
 	return &d
 }
 
