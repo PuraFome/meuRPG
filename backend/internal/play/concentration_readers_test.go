@@ -65,7 +65,7 @@ var endedCases = map[string]endedCase{
 		h: toldHolding{target: "Draco", visible: true, condition: "condition:paralyzed"}, sql: []string{paralyzedByIt},
 		told: everyPlayer, differs: everyPlayer,
 	},
-	// What the master hides on a character is told to its owner alone; on the master's creature, to who sees it.
+	// An effect of the master's own, on a character and on a creature.
 	"the master's, with an outward condition, on a character": {
 		h: toldHolding{target: "Toren", condition: "condition:paralyzed"}, sql: []string{paralyzedByIt},
 		told: "caio", differs: "caio",

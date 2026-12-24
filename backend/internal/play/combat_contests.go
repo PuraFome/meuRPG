@@ -1517,9 +1517,10 @@ func (s *Service) pruneHolds(ctx context.Context, c *combatTx) error {
 		if err := endHold(ctx, c, by, h); err != nil {
 			return err
 		}
-		// The hold was on the one held, on who sees it and on the holder's drag.
+		// The hold was on the one held, on who sees it and on the holder's drag. A player's creature is never hidden, so
+		// see reaches the player of the one held.
 		c.released.see(h.GrappledID)
-		c.released.own = append(c.released.own, by[h.GrappledID], by[h.GrapplerID])
+		c.released.own = append(c.released.own, by[h.GrapplerID])
 	}
 	return nil
 }

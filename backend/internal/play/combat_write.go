@@ -715,9 +715,9 @@ func (s *Service) settleChange(ctx context.Context, c *combatTx) error {
 	return s.settleSpaces(ctx, c)
 }
 
-// settleRest is settleChange between the two times the spaces are worked out. A step that ends something a player reads
-// notes its readers in c.released (pruneOffers, pruneHolds, pruneQuestions); the windows (a contest's, a dismount's, a
-// readied action's) and the turn that passes are told by their own notes (changedWaits, releaseHeldTurn).
+// settleRest is settleChange between the two times the spaces are worked out. pruneOffers, pruneHolds and pruneQuestions
+// note in c.released who reads what they end. A window is told by its note (changedWaits), a turn that passes by
+// releaseHeldTurn, and a rider that falls with no window by its own move.
 func (s *Service) settleRest(ctx context.Context, c *combatTx) error {
 	// A change to a combatant's hit points may defeat a creature or give one back
 	// (MR-037): the creatures follow.

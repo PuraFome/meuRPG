@@ -60,7 +60,8 @@ func capitaoConcentrates(t *testing.T) (*fogCave, *playv1.Encounter) {
 	f.fight(t)
 	f.stage(t)
 	f.concentrate(t, "Capitão Goblin", "spell:hold-person")
-	return f, f.get(t, f.master)
+	e := f.get(t, f.master)
+	return f, e
 }
 
 // capitaoEndings are the master's two ways to end the Capitão's concentration that also let go of what it holds.
@@ -106,6 +107,24 @@ func TestWhatAChangeLetsGoOfOnAFogMap(t *testing.T) {
 		f.offerFrom(t, "Capitão Goblin", "Toren", 7, 7)
 		f.wantOffers(t, f.caio, 1)
 		f.wantTold(t, "caio ana", "caio ana", func() { capitaoFalls(t, f, e) })
+		f.wantOffers(t, f.caio, 0)
+	})
+	// An offer by hand has no square: caio's page shows it only while caio sees the creature.
+	t.Run("an offer by hand on a creature in the dark", func(t *testing.T) {
+		t.Parallel()
+		f, e := capitaoConcentrates(t)
+		f.offerBy(t, "Capitão Goblin", "Toren")
+		f.wantOffers(t, f.caio, 0)
+		f.wantTold(t, "ana", "ana", func() { capitaoFalls(t, f, e) })
+		f.wantOffers(t, f.caio, 0)
+	})
+	t.Run("an offer on a creature marked hidden after it left the square", func(t *testing.T) {
+		t.Parallel()
+		f, e := capitaoConcentrates(t)
+		f.offerFrom(t, "Capitão Goblin", "Toren", 7, 7)
+		f.execSQL(t, `UPDATE combatants SET hidden = true WHERE id = $1`, f.id(t, "Capitão Goblin"))
+		f.wantOffers(t, f.caio, 0)
+		f.wantTold(t, "", "", func() { capitaoFalls(t, f, e) })
 		f.wantOffers(t, f.caio, 0)
 	})
 	// The character that holds reads the drag in its own movement.
@@ -161,26 +180,40 @@ func TestWhatALateAnswerLetsGoOfOnAFogMap(t *testing.T) {
 		check func(t *testing.T, f *fogCave, gone bool)
 	}{
 		"a hold on a character": {
-			setup: func(t *testing.T, a *armed) { a.holdBy(t, "Draco", "Brisa") }, told: everyPlayer,
-			check: func(t *testing.T, f *fogCave, gone bool) { f.wantGrappled(t, f.bia, "Brisa", !gone) },
+			setup: func(t *testing.T, a *armed) {
+				t.Helper()
+				a.holdBy(t, "Draco", "Brisa")
+			}, told: everyPlayer,
+			check: func(t *testing.T, f *fogCave, gone bool) {
+				t.Helper()
+				f.wantGrappled(t, f.bia, "Brisa", !gone)
+			},
 		},
 		"an offer to the creature": {
-			setup: func(t *testing.T, a *armed) { a.offerBy(t, "Brisa", "Draco") }, told: "caio bia",
+			setup: func(t *testing.T, a *armed) {
+				t.Helper()
+				a.offerBy(t, "Brisa", "Draco")
+			}, told: "caio bia",
 			check: func(t *testing.T, f *fogCave, gone bool) {
+				t.Helper()
 				f.wantOffers(t, f.bia, map[bool]int{false: 1, true: 0}[gone])
 			},
 		},
 		"an offer on the creature": {
-			setup: func(t *testing.T, a *armed) { a.offerFrom(t, "Draco", "Pensantus", 13, 8) }, told: "caio ana",
+			setup: func(t *testing.T, a *armed) {
+				t.Helper()
+				a.offerFrom(t, "Draco", "Pensantus", 13, 8)
+			}, told: "caio ana",
 			check: func(t *testing.T, f *fogCave, gone bool) {
+				t.Helper()
 				f.wantOffers(t, f.ana, map[bool]int{false: 1, true: 0}[gone])
 			},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			var f *fogCave
-			f = lateAnswerOnAFogMap(t, func(t *testing.T, a *armed) {
+			f := lateAnswerOnAFogMap(t, func(t *testing.T, a *armed) {
+				t.Helper()
 				a.concentrate(t, "Draco", "spell:hold-person")
 				a.execSQL(t, `UPDATE combatants SET hp_current = 1 WHERE id = $1`, a.id(t, "Draco"))
 			})
