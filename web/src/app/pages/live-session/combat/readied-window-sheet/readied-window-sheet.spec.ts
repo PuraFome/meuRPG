@@ -7,6 +7,7 @@ import { timestampFromMs } from '@bufbuild/protobuf/wkt';
 
 import {
   AreaPlacement,
+  AttackDistance,
   AttackTargetsSchema,
   CombatantState,
   GetTurnOptionsResponseSchema,
@@ -80,6 +81,8 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
       moveLeft?: number;
       window?: Record<string, unknown>;
       conditions?: string[];
+      /** A combat without a map: the options of the longsword ask how far. */
+      distances?: boolean;
     } = {},
   ) {
     const state = new State();
@@ -124,7 +127,24 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
         attackTargets: [
           create(AttackTargetsSchema, {
             attackKey: 'equipment:longsword',
-            targets: [reach('z1', 'Zumbi 1', 5), reach('z2', 'Zumbi 2', 15, true)],
+            targets: opts.distances
+              ? [
+                  create(TargetInReachSchema, {
+                    combatantId: 'z1',
+                    label: 'Zumbi 1',
+                    atDistance: [
+                      { distance: AttackDistance.IN_REACH },
+                      { distance: AttackDistance.BEYOND },
+                    ],
+                  }),
+                ]
+              : [reach('z1', 'Zumbi 1', 5), reach('z2', 'Zumbi 2', 15, true)],
+            distances: opts.distances
+              ? [
+                  { distance: AttackDistance.IN_REACH, fromFt: 0, toFt: 10 },
+                  { distance: AttackDistance.BEYOND, fromFt: 10, toFt: 0 },
+                ]
+              : [],
           }),
         ],
       });
@@ -753,5 +773,25 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
       confirmedRules: [MasterRule.REACTION_USED],
     });
     expect(close).toHaveBeenCalled();
+  });
+
+  it('without a map asks how far, sends the choice with the answer and stops a player beyond', async () => {
+    answerReaction.mockResolvedValue({ encounter: encounter({}), result: { used: true } });
+    const { el, settle, button, fixture } = setup({ distances: true });
+    await settle();
+    const radios = () =>
+      Array.from(el.querySelectorAll<HTMLElement>('app-distance-row [role="radio"]'));
+    radios()[1].click();
+    fixture.detectChanges();
+    const use = button('Atacar o Zumbi 1');
+    expect(use.getAttribute('aria-disabled')).toBe('true');
+    expect(use.getAttribute('aria-describedby')).toBe(
+      el.querySelector('app-distance-row [role="status"]')!.id,
+    );
+    radios()[0].click();
+    fixture.detectChanges();
+    button('Atacar o Zumbi 1').click();
+    await settle();
+    expect(answerReaction.mock.calls[0][3]).toMatchObject({ distance: AttackDistance.IN_REACH });
   });
 });
