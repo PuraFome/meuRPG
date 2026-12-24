@@ -283,10 +283,17 @@ func (f modeFacts) scene(attacker, target playdb.Combatant, traits link.Traits, 
 	s.Target = advantage.Down(s.Target, slices.Contains(f.down, target.ID))
 	s.Helped = f.helperOf(attacker, target) != nil
 	s.AttackerUnseen, s.TargetUnseen = f.unseenSides(attacker, target)
-	s.AllyNearTarget = (known || f.theatre) && traits.PackTactics && f.allyOf(attacker, target, view) != nil
-	s.HostileNearAttacker = (known || f.theatre) && ranged && !ignoresHostileNearby(shape, traits) && f.hostileNear(attacker, view)
+	f.standingNear(&s, attacker, target, traits, shape, view)
 	f.ambush(&s, target, traits)
 	return s
+}
+
+// standingNear fills what the scene says of who stands near: an ally of the attacker beside the target
+// (Pack Tactics), and an enemy beside an attacker who shoots. It reads s.Ranged and s.DistanceKnown.
+func (f modeFacts) standingNear(s *combat.AttackScene, attacker, target playdb.Combatant, traits link.Traits, shape attackShape, view *combatViewer) {
+	placed := s.DistanceKnown || f.theatre
+	s.AllyNearTarget = placed && traits.PackTactics && f.allyOf(attacker, target, view) != nil
+	s.HostileNearAttacker = placed && s.Ranged && !ignoresHostileNearby(shape, traits) && f.hostileNear(attacker, view)
 }
 
 // between is the distance of the scene and the facts it is read with: the squares on a map, and without
