@@ -103,7 +103,7 @@ async function open(
   const el = fixture.nativeElement as HTMLElement;
   const confirm = () => el.querySelector<HTMLButtonElement>('.foot button')!;
   const off = () => confirm().getAttribute('aria-disabled') === 'true';
-  const summary = () => plain(el.querySelector('app-sphere-summary')?.textContent);
+  const summary = () => plain(el.querySelector('app-move-summary')?.textContent);
   const status = () => plain(el.querySelector('.status[role="status"]')?.textContent);
   const alert = () => plain(el.querySelector('[role="alert"]')?.textContent);
   const pick = async (col: number) => {
@@ -144,7 +144,7 @@ async function open(
 describe('ZoneMoveSheet for the sphere on a map', () => {
   it('has the summary region in the page before the first pick, empty, with the button off', async () => {
     const s = await open();
-    expect(s.el.querySelector('app-sphere-summary [role="status"]')).not.toBeNull();
+    expect(s.el.querySelector('app-move-summary [role="status"]')).not.toBeNull();
     expect(s.summary()).toBe('');
     expect(s.off()).toBe(true);
     expect(plain(s.confirm().textContent)).toBe('Mover a zona');

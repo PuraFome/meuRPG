@@ -10,15 +10,22 @@ import {
   input,
 } from '@angular/core';
 
-import type { SphereMoveView } from '../../../../core/combat/sphere-move';
+import type { Sentence } from '../../../../core/combat/zone-move-list-spec';
 import { AreaNotice } from '../../../../shared/area-picker/area-notice';
 
+/** The words of a picked square: the headline, the lines under it and the warning about an ally. */
+export interface MoveSummaryView {
+  readonly strong: string;
+  readonly lines: readonly string[];
+  readonly warning: Sentence | null;
+}
+
 /**
- * What the pick of the sphere's move says, in a live region that is in the page before the first pick: the distance or whom it
- * hits, and the warning about an ally. A new summary is scrolled into view, past the foot of a short phone.
+ * What the pick of a zone's move says (a sphere or an area that is laid again), in a live region that is in the page before the
+ * first pick. A new summary is scrolled into view, past the foot of a short phone.
  */
 @Component({
-  selector: 'app-sphere-summary',
+  selector: 'app-move-summary',
   imports: [AreaNotice],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -59,8 +66,8 @@ import { AreaNotice } from '../../../../shared/area-picker/area-notice';
     }
   `,
 })
-export class SphereSummary {
-  readonly view = input<SphereMoveView | null>(null);
+export class MoveSummary {
+  readonly view = input<MoveSummaryView | null>(null);
 
   /** The words alone: the combat updates without changing them, and then nothing scrolls. */
   private readonly said = computed(() => {

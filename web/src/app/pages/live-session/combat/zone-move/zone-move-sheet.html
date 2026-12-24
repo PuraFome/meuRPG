@@ -20,22 +20,14 @@
           (pick)="pick($event)"
           (confirm)="move()"
         />
+        <app-move-summary [view]="sphere() ? rolled() : summary()" />
         @if (sphere()) {
-          <app-sphere-summary [view]="rolled()" />
           @if (rolls.error() || rolled()?.refusal; as why) {
             <div class="mr-notice mr-notice--danger" role="alert">
               <mat-icon aria-hidden="true">error</mat-icon>
               <p>{{ why }}</p>
             </div>
           }
-        } @else if (summary(); as s) {
-          <div class="summary">
-            <strong>{{ s.text }}</strong>
-            @if (s.range && !s.refused) {
-              <span>{{ s.range }}</span>
-            }
-            <span>Quem fica na nova área faz o teste na primeira vez que estiver ali num turno.</span>
-          </div>
         }
       } @else if (list(); as l) {
         <app-cast-targets

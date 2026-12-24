@@ -42,7 +42,7 @@ import { injectSheet } from '../../../../shared/sheet/sheet-host';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import type { CastMapData } from '../cast-sheet/cast-sheet';
 import { CastTargets } from '../cast-sheet/cast-targets';
-import { SphereSummary } from './sphere-summary';
+import { MoveSummary } from './move-summary';
 
 /** What the page hands the move picker of a zone. */
 export interface ZoneMoveSheetData {
@@ -72,7 +72,7 @@ export interface ZoneMoveSheetData {
  */
 @Component({
   selector: 'app-zone-move-sheet',
-  imports: [CastTargets, MatButtonModule, MatIconModule, SheetFrame, SphereSummary, ZoneMoveMap],
+  imports: [CastTargets, MatButtonModule, MatIconModule, SheetFrame, MoveSummary, ZoneMoveMap],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './zone-move-sheet.html',
   styleUrl: './zone-move-sheet.scss',
@@ -126,7 +126,16 @@ export class ZoneMoveSheet {
   });
   protected readonly summary = computed(() => {
     const p = this.preview();
-    return p ? { text: p.text, range: zoneRangeText(p, this.rangeFt()), refused: p.refused } : null;
+    if (!p) {
+      return null;
+    }
+    const range = zoneRangeText(p, this.rangeFt());
+    const test = 'Quem fica na nova área faz o teste na primeira vez que estiver ali num turno.';
+    return {
+      strong: p.text,
+      lines: range && !p.refused ? [range, test] : [test],
+      warning: null,
+    };
   });
   protected readonly sphere = computed(() => movesAsSphere(this.zone()));
   /** Where the sphere stops, as the server says; used only for the sphere on a map. */

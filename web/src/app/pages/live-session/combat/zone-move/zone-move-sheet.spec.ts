@@ -327,6 +327,19 @@ describe('ZoneMoveSheet', () => {
     expect(plain(el.querySelector('.summary')?.textContent)).toContain('4,5 m · 3 quadrados');
   });
 
+  it('brings a new summary into view, from a live region that was there before the pick', async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const { el, pick } = await open(async () => undefined);
+    const region = el.querySelector('app-move-summary [role="status"]');
+    expect(region).not.toBeNull();
+    expect(scroll).not.toHaveBeenCalled();
+    await pick(7, 4);
+    expect(plain(region!.textContent)).toContain('4,5 m · 3 quadrados');
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+  });
+
   it('moves the zone with its id and the square, applies the combat and closes', async () => {
     const { byText, pick, move, apply, close, next, fixture } = await open(async () => undefined);
     await pick(8, 4);

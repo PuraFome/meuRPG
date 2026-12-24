@@ -67,9 +67,7 @@ describe('what the area picker says', () => {
       plain(
         beforeHint(AreaPlacement.POINT, { shape: SpellAreaShape.CUBE, sizeFt: 20, widthFt: 0 }),
       ),
-    ).toBe(
-      'Toque no mapa ou arraste para escolher o ponto. A área tem 6 m de lado (4 quadrados).',
-    );
+    ).toBe('Toque no mapa ou arraste para escolher o ponto. A área tem 6 m de lado (4 quadrados).');
   });
 
   it('titles the first step by whether the area stays on the map', () => {

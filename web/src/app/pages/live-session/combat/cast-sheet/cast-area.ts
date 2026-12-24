@@ -185,12 +185,7 @@ export class CastArea {
       sizeFt: data.targets?.areaSizeFt ?? 0,
       widthFt: data.targets?.areaWidthFt ?? 0,
     };
-    const words = stepWords(
-      !!this.flow?.wall(),
-      this.placement,
-      near,
-      !!data.targets?.keepsArea,
-    );
+    const words = stepWords(!!this.flow?.wall(), this.placement, near, !!data.targets?.keepsArea);
     this.stepOne = words.one;
     this.stepTwo = words.two;
     this.steps = words.all;
