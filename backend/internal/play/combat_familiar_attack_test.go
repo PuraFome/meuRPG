@@ -131,15 +131,20 @@ type spent struct {
 	impAction bool
 }
 
-func (c *chainTable) wantSpent(t *testing.T, when string, want spent) {
+func (c *chainTable) spentNow(t *testing.T) spent {
 	t.Helper()
 	e := c.get(t, c.master)
 	brisa, imp := byLabel(t, e, "Brisa"), byLabel(t, e, "Fagulha")
-	got := spent{
+	return spent{
 		action: brisa.GetActionUsed(), attacks: c.attacksMade(t, "Brisa"), bonus: brisa.GetBonusActionUsed(),
 		reaction: imp.GetReactionUsed(), logged: c.attackLines(t), impAction: imp.GetActionUsed(),
 	}
-	if got != want {
+}
+
+// wantSpent fails unless the warlock and the imp have spent exactly this.
+func (c *chainTable) wantSpent(t *testing.T, when string, want spent) {
+	t.Helper()
+	if got := c.spentNow(t); got != want {
 		t.Errorf("%s: spent = %+v, want %+v", when, got, want)
 	}
 }
