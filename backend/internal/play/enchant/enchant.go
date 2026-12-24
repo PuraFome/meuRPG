@@ -3,6 +3,7 @@
 package enchant
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strconv"
@@ -90,14 +91,15 @@ func OtherWeapon(a, b []rules.EffectModifier) bool {
 }
 
 // Apply is the attack lines with the bonuses: the weapon attacks and damages with them, its damage is
-// magical and no other spell may take it. The lines given are left as they are.
+// magical and no other spell may take it. The line of a cantrip made with the weapon is the weapon's too
+// (link.Attack.IsLineOf). The lines given are left as they are.
 func Apply(attacks []link.Attack, bonus map[string]int) []link.Attack {
 	if len(bonus) == 0 {
 		return attacks
 	}
 	out := slices.Clone(attacks)
 	for i, a := range out {
-		if n := bonus[a.Key]; n > 0 && a.Carried {
+		if n := bonus[cmp.Or(a.WeaponKey, a.Key)]; n > 0 && a.Carried {
 			out[i].ToHit += n
 			out[i].DiceBonus += n
 			out[i].Magical, out[i].Enchantable = true, false
@@ -110,7 +112,7 @@ func Apply(attacks []link.Attack, bonus map[string]int) []link.Attack {
 func ApplyOptions(opts *rulesv1.TurnOptions, bonus map[string]int) {
 	for _, o := range opts.GetAttacks() {
 		a := o.GetAttack()
-		n := conv.Int32(min(max(bonus[a.GetKey()], 0), 3))
+		n := conv.Int32(min(max(bonus[cmp.Or(a.GetWeaponKey(), a.GetKey())], 0), 3))
 		if n == 0 {
 			continue
 		}
@@ -138,11 +140,11 @@ func raise(d *rulesv1.DiceFormula, n int32, text string) string {
 }
 
 // Choices are the carried weapons of a target, each saying whether the spell may take it. taken are the
-// weapons another casting is on.
+// weapons another casting is on. The line of a cantrip made with a weapon is no weapon of its own.
 func Choices(attacks []link.Attack, taken map[string]int) []*playv1.WeaponChoice {
 	var out []*playv1.WeaponChoice
 	for _, a := range attacks {
-		if !a.Carried || slices.ContainsFunc(out, func(c *playv1.WeaponChoice) bool { return c.GetKey() == a.Key }) {
+		if !a.Carried || a.WeaponKey != "" || slices.ContainsFunc(out, func(c *playv1.WeaponChoice) bool { return c.GetKey() == a.Key }) {
 			continue
 		}
 		out = append(out, &playv1.WeaponChoice{Key: a.Key, NamePt: a.Name, Eligible: a.Enchantable && taken[a.Key] == 0})
