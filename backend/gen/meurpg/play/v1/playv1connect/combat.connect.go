@@ -149,6 +149,9 @@ const (
 	// CombatServiceMoveSpellZoneProcedure is the fully-qualified name of the CombatService's
 	// MoveSpellZone RPC.
 	CombatServiceMoveSpellZoneProcedure = "/meurpg.play.v1.CombatService/MoveSpellZone"
+	// CombatServicePreviewSpellZoneMoveProcedure is the fully-qualified name of the CombatService's
+	// PreviewSpellZoneMove RPC.
+	CombatServicePreviewSpellZoneMoveProcedure = "/meurpg.play.v1.CombatService/PreviewSpellZoneMove"
 	// CombatServiceEndSpellZoneProcedure is the fully-qualified name of the CombatService's
 	// EndSpellZone RPC.
 	CombatServiceEndSpellZoneProcedure = "/meurpg.play.v1.CombatService/EndSpellZone"
@@ -1358,6 +1361,14 @@ type CombatServiceClient interface {
 	//   - `permission_denied`: the caller does not play the caster, or is a player and sent
 	//     `confirmed_rules`.
 	MoveSpellZone(context.Context, *connect.Request[v1.MoveSpellZoneRequest]) (*connect.Response[v1.MoveSpellZoneResponse], error)
+	// PreviewSpellZoneMove says where MoveSpellZone would leave the zone, reading the map as the
+	// caller knows it (the walls and the creatures they see). It writes nothing.
+	//
+	// Errors:
+	//   - `invalid_argument`: a combat without a map, or a square off the map or a wall.
+	//   - `not_found`, `permission_denied`, `failed_precondition` (NOT_ACTIVE): as MoveSpellZone;
+	//     a player who does not play the caster gets MoveSpellZone's refusal.
+	PreviewSpellZoneMove(context.Context, *connect.Request[v1.PreviewSpellZoneMoveRequest]) (*connect.Response[v1.PreviewSpellZoneMoveResponse], error)
 	// EndSpellZone ends the area a spell keeps on the map, at the master's word (the caster's
 	// concentration ended outside the app). Only the master may call it. The log tells that the
 	// zone ended and the master ended it.
@@ -2100,6 +2111,12 @@ func NewCombatServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(combatServiceMethods.ByName("MoveSpellZone")),
 			connect.WithClientOptions(opts...),
 		),
+		previewSpellZoneMove: connect.NewClient[v1.PreviewSpellZoneMoveRequest, v1.PreviewSpellZoneMoveResponse](
+			httpClient,
+			baseURL+CombatServicePreviewSpellZoneMoveProcedure,
+			connect.WithSchema(combatServiceMethods.ByName("PreviewSpellZoneMove")),
+			connect.WithClientOptions(opts...),
+		),
 		endSpellZone: connect.NewClient[v1.EndSpellZoneRequest, v1.EndSpellZoneResponse](
 			httpClient,
 			baseURL+CombatServiceEndSpellZoneProcedure,
@@ -2300,6 +2317,7 @@ type combatServiceClient struct {
 	castSpell                *connect.Client[v1.CastSpellRequest, v1.CastSpellResponse]
 	previewSpellArea         *connect.Client[v1.PreviewSpellAreaRequest, v1.PreviewSpellAreaResponse]
 	moveSpellZone            *connect.Client[v1.MoveSpellZoneRequest, v1.MoveSpellZoneResponse]
+	previewSpellZoneMove     *connect.Client[v1.PreviewSpellZoneMoveRequest, v1.PreviewSpellZoneMoveResponse]
 	endSpellZone             *connect.Client[v1.EndSpellZoneRequest, v1.EndSpellZoneResponse]
 	setSpellZoneMembers      *connect.Client[v1.SetSpellZoneMembersRequest, v1.SetSpellZoneMembersResponse]
 	resolveHiddenReveal      *connect.Client[v1.ResolveHiddenRevealRequest, v1.ResolveHiddenRevealResponse]
@@ -2511,6 +2529,11 @@ func (c *combatServiceClient) PreviewSpellArea(ctx context.Context, req *connect
 // MoveSpellZone calls meurpg.play.v1.CombatService.MoveSpellZone.
 func (c *combatServiceClient) MoveSpellZone(ctx context.Context, req *connect.Request[v1.MoveSpellZoneRequest]) (*connect.Response[v1.MoveSpellZoneResponse], error) {
 	return c.moveSpellZone.CallUnary(ctx, req)
+}
+
+// PreviewSpellZoneMove calls meurpg.play.v1.CombatService.PreviewSpellZoneMove.
+func (c *combatServiceClient) PreviewSpellZoneMove(ctx context.Context, req *connect.Request[v1.PreviewSpellZoneMoveRequest]) (*connect.Response[v1.PreviewSpellZoneMoveResponse], error) {
+	return c.previewSpellZoneMove.CallUnary(ctx, req)
 }
 
 // EndSpellZone calls meurpg.play.v1.CombatService.EndSpellZone.
@@ -3773,6 +3796,14 @@ type CombatServiceHandler interface {
 	//   - `permission_denied`: the caller does not play the caster, or is a player and sent
 	//     `confirmed_rules`.
 	MoveSpellZone(context.Context, *connect.Request[v1.MoveSpellZoneRequest]) (*connect.Response[v1.MoveSpellZoneResponse], error)
+	// PreviewSpellZoneMove says where MoveSpellZone would leave the zone, reading the map as the
+	// caller knows it (the walls and the creatures they see). It writes nothing.
+	//
+	// Errors:
+	//   - `invalid_argument`: a combat without a map, or a square off the map or a wall.
+	//   - `not_found`, `permission_denied`, `failed_precondition` (NOT_ACTIVE): as MoveSpellZone;
+	//     a player who does not play the caster gets MoveSpellZone's refusal.
+	PreviewSpellZoneMove(context.Context, *connect.Request[v1.PreviewSpellZoneMoveRequest]) (*connect.Response[v1.PreviewSpellZoneMoveResponse], error)
 	// EndSpellZone ends the area a spell keeps on the map, at the master's word (the caster's
 	// concentration ended outside the app). Only the master may call it. The log tells that the
 	// zone ended and the master ended it.
@@ -4511,6 +4542,12 @@ func NewCombatServiceHandler(svc CombatServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(combatServiceMethods.ByName("MoveSpellZone")),
 		connect.WithHandlerOptions(opts...),
 	)
+	combatServicePreviewSpellZoneMoveHandler := connect.NewUnaryHandler(
+		CombatServicePreviewSpellZoneMoveProcedure,
+		svc.PreviewSpellZoneMove,
+		connect.WithSchema(combatServiceMethods.ByName("PreviewSpellZoneMove")),
+		connect.WithHandlerOptions(opts...),
+	)
 	combatServiceEndSpellZoneHandler := connect.NewUnaryHandler(
 		CombatServiceEndSpellZoneProcedure,
 		svc.EndSpellZone,
@@ -4745,6 +4782,8 @@ func NewCombatServiceHandler(svc CombatServiceHandler, opts ...connect.HandlerOp
 			combatServicePreviewSpellAreaHandler.ServeHTTP(w, r)
 		case CombatServiceMoveSpellZoneProcedure:
 			combatServiceMoveSpellZoneHandler.ServeHTTP(w, r)
+		case CombatServicePreviewSpellZoneMoveProcedure:
+			combatServicePreviewSpellZoneMoveHandler.ServeHTTP(w, r)
 		case CombatServiceEndSpellZoneProcedure:
 			combatServiceEndSpellZoneHandler.ServeHTTP(w, r)
 		case CombatServiceSetSpellZoneMembersProcedure:
@@ -4952,6 +4991,10 @@ func (UnimplementedCombatServiceHandler) PreviewSpellArea(context.Context, *conn
 
 func (UnimplementedCombatServiceHandler) MoveSpellZone(context.Context, *connect.Request[v1.MoveSpellZoneRequest]) (*connect.Response[v1.MoveSpellZoneResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("meurpg.play.v1.CombatService.MoveSpellZone is not implemented"))
+}
+
+func (UnimplementedCombatServiceHandler) PreviewSpellZoneMove(context.Context, *connect.Request[v1.PreviewSpellZoneMoveRequest]) (*connect.Response[v1.PreviewSpellZoneMoveResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("meurpg.play.v1.CombatService.PreviewSpellZoneMove is not implemented"))
 }
 
 func (UnimplementedCombatServiceHandler) EndSpellZone(context.Context, *connect.Request[v1.EndSpellZoneRequest]) (*connect.Response[v1.EndSpellZoneResponse], error) {

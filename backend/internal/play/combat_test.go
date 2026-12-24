@@ -998,6 +998,10 @@ func TestMR013_CombatAuthorizationMatrix(t *testing.T) {
 			_, err := u.combat.MoveSpellZone(ctx, connect.NewRequest(&playv1.MoveSpellZoneRequest{CampaignId: campaign, EncounterId: enc, ZoneId: "00000000-0000-4000-8000-000000000001", Origin: &playv1.SpellOrigin{Col: 1, Row: 1}, IdempotencyKey: newKey()}))
 			return err
 		},
+		"PreviewSpellZoneMove": func(u *user, ctx context.Context) error {
+			_, err := u.combat.PreviewSpellZoneMove(ctx, connect.NewRequest(&playv1.PreviewSpellZoneMoveRequest{CampaignId: campaign, EncounterId: enc, ZoneId: "00000000-0000-4000-8000-000000000001", Origin: &playv1.SpellOrigin{Col: 1, Row: 1}}))
+			return err
+		},
 		"EndSpellZone": func(u *user, ctx context.Context) error {
 			_, err := u.combat.EndSpellZone(ctx, connect.NewRequest(&playv1.EndSpellZoneRequest{CampaignId: campaign, EncounterId: enc, ZoneId: "00000000-0000-4000-8000-000000000001", IdempotencyKey: newKey()}))
 			return err
@@ -1060,7 +1064,7 @@ func TestMR013_CombatAuthorizationMatrix(t *testing.T) {
 			if err != nil {
 				t.Errorf("%s as a player: %v, want ok", name, err)
 			}
-		case name == "MoveSpellZone": // a zone a player cannot read is not found, as one that never was (RN-10)
+		case name == "MoveSpellZone", name == "PreviewSpellZoneMove": // a zone a player cannot read is not found, as one that never was (RN-10)
 			if connect.CodeOf(err) != connect.CodeNotFound {
 				t.Errorf("%s as a player: %v, want not_found", name, err)
 			}

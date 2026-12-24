@@ -61,6 +61,17 @@ func (s *Service) MoveSpellZone(
 	return connect.NewResponse(&playv1.MoveSpellZoneResponse{Encounter: out}), nil
 }
 
+// PreviewSpellZoneMove implements playv1connect.CombatServiceHandler. Not built yet.
+func (s *Service) PreviewSpellZoneMove(
+	ctx context.Context,
+	req *connect.Request[playv1.PreviewSpellZoneMoveRequest],
+) (*connect.Response[playv1.PreviewSpellZoneMoveResponse], error) {
+	if _, err := authz.RequireCampaignMember(ctx, req.Msg.GetCampaignId()); err != nil {
+		return nil, err
+	}
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("the preview of a zone's move is not built yet"))
+}
+
 // zoneMoved is what the transaction of MoveSpellZone leaves for the streams.
 type zoneMoved struct{ ownerHidden bool }
 

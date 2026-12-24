@@ -231,6 +231,7 @@ var notReads = map[string]classified{
 	playv1connect.CombatServiceEndSpellZoneProcedure:                            {masterWrite, masterOnlyWhy},
 	playv1connect.CombatServiceSetSpellZoneMembersProcedure:                     {masterWrite, masterOnlyWhy},
 	playv1connect.CombatServiceMoveSpellZoneProcedure:                           {playerAction, "a player moves the area their own combatant's spell keeps on the map: a zone of a hidden caster is not found for them (zones_hidden_test.go in play)"},
+	playv1connect.CombatServicePreviewSpellZoneMoveProcedure:                    {playerAction, "a player previews where the area of their own combatant's spell would stop: only the walls and creatures they know (mapzones_sphere_move_test.go)"},
 	playv1connect.CombatServicePreviewSpellAreaProcedure:                        {playerAction, "a player previews the area of their own combatant's spell: only what they see (areaspell_test.go)"},
 	playv1connect.CombatServiceRemoveCombatantProcedure:                         {masterWrite, masterOnlyWhy},
 	playv1connect.CombatServiceRemoveDamagePartProcedure:                        {masterWrite, masterOnlyWhy},

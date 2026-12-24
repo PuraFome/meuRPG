@@ -1277,6 +1277,15 @@ service CombatService {
   //     `confirmed_rules`.
   rpc MoveSpellZone(MoveSpellZoneRequest) returns (MoveSpellZoneResponse);
 
+  // PreviewSpellZoneMove says where MoveSpellZone would leave the zone, reading the map as the
+  // caller knows it (the walls and the creatures they see). It writes nothing.
+  //
+  // Errors:
+  //   - `invalid_argument`: a combat without a map, or a square off the map or a wall.
+  //   - `not_found`, `permission_denied`, `failed_precondition` (NOT_ACTIVE): as MoveSpellZone;
+  //     a player who does not play the caster gets MoveSpellZone's refusal.
+  rpc PreviewSpellZoneMove(PreviewSpellZoneMoveRequest) returns (PreviewSpellZoneMoveResponse);
+
   // EndSpellZone ends the area a spell keeps on the map, at the master's word (the caster's
   // concentration ended outside the app). Only the master may call it. The log tells that the
   // zone ended and the master ended it.
