@@ -102,7 +102,8 @@ func figureLines(diff []string) []string {
 func hobgoblinTurn(t *testing.T) (*armed, *playv1.Encounter, string, string) {
 	t.Helper()
 	a, e, who := creatureFight(t, true, "monster:hobgoblin", false)
-	return a, e, who, a.keyOfLine(t, e, who, hobgoblinLongsword, "Espada longa")
+	key := a.keyOfLine(t, e, who, hobgoblinLongsword, "Espada longa")
+	return a, e, who, key
 }
 
 func TestUndoFigure_AHitUndoneBeforeItsDamage(t *testing.T) {
@@ -129,8 +130,8 @@ func TestUndoFigure_AHitUndoneAfterItsDamage(t *testing.T) {
 
 func TestUndoFigure_AnOpportunityAttack(t *testing.T) {
 	t.Parallel()
-	a, e, who, key := hobgoblinTurn(t)
-	e = a.passTo(t, a.get(t, a.master), "Toren")
+	a, _, who, key := hobgoblinTurn(t)
+	e := a.passTo(t, a.get(t, a.master), "Toren")
 	offer := a.mustOffer(t, e, "Toren", who).GetOpportunityOfferId()
 	diff := newUndoWatch(t, a).undoneFigure(t, who, func() {
 		if _, err := a.attackAs(t, a.master, e, who, key, "Toren", func(r *playv1.RollAttackRequest) {
