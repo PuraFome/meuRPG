@@ -85,6 +85,31 @@ func ownOrAnyPlayerCharacter(w *world, p *person, m protoreflect.Message) bool {
 	return own(w, p, m) || playerCharacter(w, p, m)
 }
 
+// ownFeyWords is ownTarget for the one reason the owner of a character may read: Fey Ancestry's words.
+func ownFeyWords(id, reason protoreflect.Name) func(*world, *person, protoreflect.Message) bool {
+	own := ownTarget(id)
+	return func(w *world, p *person, m protoreflect.Message) bool {
+		fd := m.Descriptor().Fields().ByName(reason)
+		return own(w, p, m) && fd != nil && m.Get(fd).String() == feyWords
+	}
+}
+
+// ownTarget is true for a spell's line or answer about the caller's own character, named by the id field.
+func ownTarget(id protoreflect.Name) func(*world, *person, protoreflect.Message) bool {
+	return func(w *world, p *person, m protoreflect.Message) bool {
+		fd := m.Descriptor().Fields().ByName(id)
+		if fd == nil || w.encounter == nil {
+			return false
+		}
+		for _, c := range w.encounter.GetCombatants() {
+			if c.GetId() == m.Get(fd).String() {
+				return c.GetCharacterId() != "" && c.GetCharacterId() == w.ownCharacter(p).GetId()
+			}
+		}
+		return false
+	}
+}
+
 var masterOnly = []masterOnlyField{
 	// --- maps
 	{"meurpg.maps.v1.Map", "base_light", "the light of an unlit square is the master's setting", nil},
@@ -156,7 +181,8 @@ var masterOnly = []masterOnlyField{
 	{"meurpg.play.v1.CombatLogEntry", "rules_passed", "the rules the master went past are the master's and the player's of the combatant that broke them (#1257)", playsTheBreaker},
 	{"meurpg.play.v1.CombatLogEffect", "resisted", "a save the master made a success reads as a save that passed to a player (RN-20, RN-29)", nil},
 	{"meurpg.play.v1.CombatLogEffect", "resisted_left", "the uses of a creature's trait left are the master's (RN-20, RN-29)", nil},
-	{"meurpg.play.v1.SpellTargetResult", "no_effect_reason_master", "why a spell did nothing to a target (a creature's type, an immunity) is the master's: a player reads only that nothing happened (RN-10, RN-20)", nil},
+	{"meurpg.play.v1.SpellTargetResult", "no_effect_reason_master", "why a spell did nothing to a target (a creature's type, an immunity) is the master's: a player reads only that nothing happened (RN-10, RN-20), but for Fey Ancestry on their own character", ownFeyWords("combatant_id", "no_effect_reason_master")},
+	{"meurpg.play.v1.CombatLogSpellTarget", "no_effect_reason", "as SpellTargetResult.no_effect_reason_master", ownFeyWords("target_id", "no_effect_reason")},
 	{"meurpg.play.v1.SpellEffectResult", "reason", "why a spell that reads hit points did not reach a target is the master's (RN-10, RN-20)", nil},
 	{"meurpg.play.v1.SaveResult", "resisted", "only the master makes a save a success, and reads that he did", nil},
 	{"meurpg.play.v1.SaveResult", "resisted_left", "the uses of a creature's trait left are the master's", nil},
@@ -179,6 +205,7 @@ var masterOnly = []masterOnlyField{
 	{"meurpg.play.v1.Combatant", "hit_points_max", "an NPC's numbers", func(w *world, p *person, m protoreflect.Message) bool { return ownOrAnyPlayerCharacter(w, p, m) }},
 	{"meurpg.play.v1.Combatant", "hit_points_temporary", "an NPC's numbers", func(w *world, p *person, m protoreflect.Message) bool { return ownOrAnyPlayerCharacter(w, p, m) }},
 	{"meurpg.play.v1.Combatant", "initiative_bonus", "only the master and the combatant's player", own},
+	{"meurpg.play.v1.Combatant", "first_turn", "only the master and the combatant's player", own},
 	{"meurpg.play.v1.Combatant", "initiative_face", "only the master and the combatant's player", own},
 	{"meurpg.play.v1.Combatant", "initiative_treated_as", "what the initiative d20 counted as goes with the face: only the master and the combatant's player", own},
 	{"meurpg.play.v1.Combatant", "initiative_treated_as_source", "the feature that raised the initiative d20 goes with the face: only the master and the combatant's player", own},

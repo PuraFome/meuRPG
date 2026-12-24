@@ -96,12 +96,3 @@ func (s *Service) passPlace(ctx context.Context, c *combatTx, id string, round i
 	}
 	return s.openEndSaves(ctx, c, who)
 }
-
-// passedIDs are the creatures of passed.
-func passedIDs(passed []seat.Passing) []string {
-	var ids []string
-	for _, p := range passed {
-		ids = append(ids, p.ID)
-	}
-	return ids
-}

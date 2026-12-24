@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import type { Combatant, Encounter } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { CombatantState } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import {
+  awaitsInitiative,
   combatantInitial,
   isDown,
   isPlayer,
@@ -173,6 +174,10 @@ export class OrderColumn {
     if (c.defeated) {
       return isPlayer(c) ? stateWord(CombatantState.DEAD, c.label) : 'Derrotado';
     }
+    const waits = !isDown(c) && awaitsInitiative(this.encounter().status, c);
+    if (waits && c.mine) {
+      return 'Você · Falta a iniciativa';
+    }
     // A character at 0 hit points says so, even the person's own ("Você, caída").
     const down = isPlayer(c) && isDown(c) ? stateWord(c.state, c.label) : '';
     if (c.mine) {
@@ -180,7 +185,8 @@ export class OrderColumn {
       const own = this.ownNumbers(c);
       return down ? `Você, ${down.toLowerCase()}${own}` : `Você${own}`;
     }
-    const word = isPlayer(c) ? playerWord(c) : stateWord(c.state);
+    const usual = isPlayer(c) ? playerWord(c) : stateWord(c.state);
+    const word = waits ? 'Esperando a iniciativa' : usual;
     if (this.line(c)) {
       // A commanded creature: its owner reads its numbers, anyone else a word (RN-20).
       const pool = c.controlledByMe ? combatPool(c) : null;

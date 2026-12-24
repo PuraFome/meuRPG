@@ -108,3 +108,12 @@ func Passed[T any](runs [][]T, of func(T) Member, current, next string) []Passin
 	}
 	return out
 }
+
+// IDs are the creatures of passed.
+func IDs(passed []Passing) []string {
+	var ids []string
+	for _, p := range passed {
+		ids = append(ids, p.ID)
+	}
+	return ids
+}

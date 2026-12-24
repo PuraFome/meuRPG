@@ -4,6 +4,7 @@ import type { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaig
 import {
   type Combatant,
   CreatureAttack,
+  CombatantSchema,
   type Encounter,
   type GetTurnOptionsResponse,
   type HeldRollOffer,
@@ -64,15 +65,41 @@ function labelOf(e: Encounter, id: string): string {
   return e.combatants.find((c) => c.id === id)?.label ?? '';
 }
 
+/** The attack of the sheet, its option if it has one, and `gone` when its attacker left the fight. */
+interface FoundAttack {
+  readonly attack: Attack;
+  readonly option: AttackOption | undefined;
+  readonly gone?: { readonly attackerGone: true };
+}
+
 /** The attack the sheet is for and the option it came from (the bonus rule, the beams left); the thrown one has no option. */
 function findAttack(
   options: GetTurnOptionsResponse | null | undefined,
   key: string,
   thrown: ThrownAttack | undefined,
-): { readonly attack: Attack; readonly option: AttackOption | undefined } | null {
+): FoundAttack | null {
   const option = options?.options?.attacks.find((a) => a.attack?.key === key);
   const attack = thrown?.attack ?? option?.attack;
   return attack ? { attack, option } : null;
+}
+
+/** The attack of a damage whose attacker left the fight: no options list it, so the damage itself names it. */
+function attackOfDamage(p: PendingDamage): Attack {
+  const name = p.actionNamePt || 'Ataque';
+  return create(AttackSchema, { key: p.attackKey, name, namePt: name });
+}
+
+/** Who the sheet is given for a damage whose attacker left the fight: its id and nothing else. */
+export function goneAttacker(id: string): Combatant {
+  return create(CombatantSchema, { id });
+}
+
+/** The attack the sheet opens with: the damage's own when its attacker left the fight (`gone`), else the options' or the thrown one. */
+function attackFor(req: AttackSheetRequest): FoundAttack | null {
+  const gone = req.resume && !req.encounter.combatants.some((c) => c.id === req.attacker.id);
+  return gone
+    ? { attack: attackOfDamage(req.resume!), option: undefined, gone: { attackerGone: true } }
+    : findAttack(req.options, req.key, req.thrown);
 }
 
 /** The Extra Attack and bonus-attack numbers: the options' own, with the defaults of a combatant that has no economy. */
@@ -134,7 +161,7 @@ function orderOf(req: AttackSheetRequest): Pick<AttackSheetData, 'order'> {
 
 /** What the attack sheet is handed, or `null` when the attack is not among the options (nothing to open). */
 export function attackSheetData(req: AttackSheetRequest): AttackSheetData | null {
-  const found = findAttack(req.options, req.key, req.thrown);
+  const found = attackFor(req);
   if (!found) {
     return null;
   }
@@ -144,6 +171,7 @@ export function attackSheetData(req: AttackSheetRequest): AttackSheetData | null
     campaignId: req.campaignId,
     encounterId: e.id,
     attackerId: req.attacker.id,
+    ...found.gone,
     round: e.round,
     attack: found.attack,
     ...(magicBonus > 0 ? { bonus: magicBonus } : {}),
@@ -191,7 +219,7 @@ export function attackAriaLabel(
   }
   return asReaction
     ? `Ataque de oportunidade com ${name}`
-    : `Atacar com ${name}${creature ? `: ${creature.label}` : ''}`;
+    : `Atacar com ${name}${creature?.label ? `: ${creature.label}` : ''}`;
 }
 
 /** The monk's targets for the throw-back: the ones any weapon attack of the options lists, once each (a spell attack lists its caster, a weapon never). */

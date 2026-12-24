@@ -4,6 +4,8 @@ package featurepay
 import (
 	"errors"
 
+	"connectrpc.com/connect"
+
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
@@ -21,4 +23,16 @@ func Check(minLevel int, slot *playv1.SpellSlot, usesLeft, cost int) (useLeft bo
 		return false, errors.New("slot must be a spell slot of at least the circle that pays this summon")
 	}
 	return false, nil
+}
+
+// Pays is Check with the code each refusal is told with.
+func Pays(minLevel int, slot *playv1.SpellSlot, usesLeft, cost int) error {
+	useLeft, err := Check(minLevel, slot, usesLeft, cost)
+	switch {
+	case err == nil:
+		return nil
+	case useLeft:
+		return connect.NewError(connect.CodeFailedPrecondition, err)
+	}
+	return connect.NewError(connect.CodeInvalidArgument, err)
 }

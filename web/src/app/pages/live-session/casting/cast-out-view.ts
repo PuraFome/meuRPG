@@ -23,8 +23,9 @@ import {
   type WayPick,
 } from '../../../core/casting/cast-grants';
 import type { CastDice, OutsideCastRequest } from '../../../core/casting/casting-client';
-import type { SlotRow } from '../../../core/combat/cast-flow';
+import { type SlotRow, picksCreatures } from '../../../core/combat/cast-flow';
 import { abilityMissing } from '../../../core/effects/ability-choice';
+import { conditionMissing } from '../../../core/effects/condition-choice';
 import { castNotice, creaturesText } from '../../../core/creatures/summon-labels';
 import type { SummonSheetResult } from '../../../shared/summon-sheet/summon-sheet';
 import type { ChoiceRow } from './choice-cards';
@@ -174,7 +175,9 @@ export function targetStepOf(
     return { creature: true, rule: one, show: true, title, mode: 'check' };
   }
   const rule = targetRuleOf(spell, level, master);
-  const show = rule.kind !== 'none' && (needsTarget(spell) || spell.maxTargets > 0);
+  const show =
+    rule.kind !== 'none' &&
+    (needsTarget(spell) || spell.maxTargets > 0 || picksCreatures(spell.spell?.key));
   const mode = rule.kind === 'one' ? 'radio' : 'check';
   return { creature: false, rule, show, title: targetHeading(spell, rule), mode };
 }
@@ -216,6 +219,7 @@ export interface CastPicks {
   readonly chosen: readonly string[];
   readonly spellKey: string;
   readonly ability: string;
+  readonly condition?: string;
   /** The grant the cast goes through, and whether it casts with a slot; the class's own when absent. */
   readonly pick?: WayPick | null;
 }
@@ -229,10 +233,17 @@ export function missingOf(s: CastingSpell | null, picks: CastPicks): string {
   if (slotWay && (s.spell?.level ?? 0) > 0 && !picks.slot) {
     return 'Escolha o espaço de magia.';
   }
-  if (picks.showTargets && needsTarget(s) && picks.chosen.length === 0) {
+  if (
+    picks.showTargets &&
+    (needsTarget(s) || picksCreatures(s.spell?.key)) &&
+    picks.chosen.length === 0
+  ) {
     return 'Escolha em quem a magia age.';
   }
-  return abilityMissing(picks.spellKey, picks.ability);
+  return (
+    abilityMissing(picks.spellKey, picks.ability) ||
+    conditionMissing(picks.spellKey, picks.condition ?? '')
+  );
 }
 
 /** Everything the cast request is made of. */
@@ -252,6 +263,8 @@ export interface CastRequestParts {
   readonly dice: CastDice | null;
   /** `null`: the spell asks for no ability. */
   readonly ability: string | null;
+  /** `null`: the spell asks for no condition. */
+  readonly condition?: string | null;
   /** The way picked, for a grant's: `grantedBy` and whether a slot goes with it. */
   readonly pick?: WayPick | null;
 }
@@ -279,6 +292,7 @@ export function castRequestOf(p: CastRequestParts): OutsideCastRequest {
     ...(p.beyond?.length ? { beyondIds: p.beyond.filter((id) => p.chosen.includes(id)) } : {}),
     dice: p.dice,
     ...(p.ability === null ? {} : { abilityKey: p.ability }),
+    ...(p.condition == null ? {} : { conditionKey: p.condition }),
     ...(grant ? { grantedBy: grant.sourceKey } : {}),
   };
 }
@@ -291,7 +305,7 @@ export function summonedNotice(r: SummonSheetResult): string {
       : r.count === 1
         ? 'A criatura chegou.'
         : `${creaturesText(r.count)} chegaram.`;
-  return castNotice(arrived, r.spellName, r.ritual, r.castingTime, r.dismissed, r.use);
+  return castNotice(arrived, r.spellName, r.ritual, r.castingTime, r.dismissed, r.spellKey, r.use);
 }
 
 /** The question asked before a cast that ends a concentration. */

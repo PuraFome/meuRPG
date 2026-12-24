@@ -50,11 +50,13 @@ func groupRuns(cs []playdb.Combatant) [][]playdb.Combatant {
 }
 
 // livingIDs are the IDs of the group's members that can take the turn: not
-// defeated, not skip (the one that is leaving) and not a commanded creature, which starts with its owner.
+// defeated, not skip (the one that is leaving), not a commanded creature, which starts
+// with its owner, and with an initiative. One that came into a running fight and has not
+// rolled waits, on every road that hands on a turn (#1625).
 func livingIDs(group []playdb.Combatant, skip string) []string {
 	var ids []string
 	for _, c := range group {
-		if !c.Defeated && c.ID != skip && !c.ActsOnOwnerBonus {
+		if !c.Defeated && c.ID != skip && !c.ActsOnOwnerBonus && c.Initiative != nil {
 			ids = append(ids, c.ID)
 		}
 	}
@@ -127,7 +129,7 @@ func startTurn(ctx context.Context, c *combatTx, ids []string, round int32) erro
 	}
 	turn := append(slices.Clone(ids), seat.Followers(cs, seatOf, ids)...)
 	passed := seat.Passed(groupRuns(cs), seatOf, conv.OrZero(c.enc.CurrentCombatantID), ids[0])
-	if err := closeOldTurn(ctx, c, append(passedIDs(passed), turn...)); err != nil {
+	if err := closeOldTurn(ctx, c, append(seat.IDs(passed), turn...)); err != nil {
 		return err
 	}
 	if err := c.svc.passPlaces(ctx, c, passed, round); err != nil {

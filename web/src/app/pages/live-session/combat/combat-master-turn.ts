@@ -23,6 +23,7 @@ import { PlayerTurnOffer } from './theatre/player-turn-offer';
 import { ActAsCard } from './master-acts/act-as-card';
 import { ActingBand } from './master-acts/acting-band';
 import type { MasterLayout } from './master-layout';
+import { PendingDamages } from './npc-card/pending-damages';
 import { OpportunityCard } from './opportunity/opportunity-card';
 import { RageQuestion } from './rage-end/rage-question';
 import { ReactionQueue } from './reaction-queue/reaction-queue';
@@ -63,6 +64,7 @@ export type CombatMasterTurnReads = Pick<
   | 'log'
   | 'moves'
   | 'offerLeft'
+  | 'offturnDamages'
   | 'offers'
   | 'options'
   | 'ownHitPoints'
@@ -121,6 +123,7 @@ export type CombatMasterTurnReads = Pick<
     OpportunityCard,
     OwnNumbers,
     PlayerTurnOffer,
+    PendingDamages,
     RageQuestion,
     ReactionQueue,
     ReadiedFold,

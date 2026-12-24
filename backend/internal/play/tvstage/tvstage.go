@@ -189,3 +189,10 @@ func ValidPin(kind playv1.TableScreenKind) bool {
 	}
 	return false
 }
+
+// AwaitsInitiative says whether the table reads of a combatant of a running combat that its initiative is missing: a
+// player's character or a creature of one, never one its owner's bonus action commands. An NPC's
+// initiative never reaches the players, and neither does the lack of it.
+func AwaitsInitiative(c *playv1.Combatant) bool {
+	return c.Initiative == nil && !c.GetActsOnOwnerBonus() && (c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_PLAYER || c.GetKind() == playv1.CombatantKind_COMBATANT_KIND_CREATURE)
+}

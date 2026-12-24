@@ -394,6 +394,7 @@ export class SummonSheet {
         idempotencyKey: this.key,
       });
       this.sheet.close({
+        spellKey: spell.spellKey,
         spellName: spell.namePt,
         ritual: this.ritual(),
         castingTime: spell.castingTimePt,

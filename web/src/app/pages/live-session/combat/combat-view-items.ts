@@ -16,13 +16,16 @@ import {
   type CombatantSide,
   CombatLogKind,
   type CoverDegree,
+  type PendingDamage,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import type { MineTab } from '../../../core/combat/mine';
 import { CombatItems } from './combat-items';
 import { actionName } from './combat-take';
 import { creatureRefusal, creatureRefusalFor } from '../../../core/combat/commanded-words';
 import { textActionWarned, standUpWarned } from './commanded-warned';
+import { ReleasedDamage } from './released-damage';
 import { CombatViewPartsDirective } from './combat-view-parts';
+import { DIALOG } from './combat-view-state';
 import type { RevealAnswer } from './hidden-reveal/hidden-reveal-card';
 import type { RiderPick } from './hit-rider/hit-rider-card';
 
@@ -63,6 +66,16 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
         { injector: this.injector },
       ),
   });
+
+  /** The damage a readied action released from its window leaves to the player's readier. */
+  protected readonly releasedDamage = new ReleasedDamage((id) =>
+    id === this.own()?.id
+      ? { options: this.options(), revision: this.turn.revision() }
+      : {
+          options: this.creatureOptions.data().get(id),
+          revision: this.creatureOptions.revision(),
+        },
+  );
 
   // Declared on the view itself (combat-view.ts, at its line cap): the entries of `childReads` call them.
   protected abstract readonly effectsCount: WritableSignal<number>;
@@ -212,6 +225,8 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     coverTargets: this.coverTargets,
     everyone: this.everyone,
     owed: this.owed,
+    otherOwed: this.otherOwed,
+    offturnDamages: this.offturnDamages,
     waitNote: this.waitNote,
     waitWhy: this.waitWhy,
     legendaryLeft: this.legendaryLeft,
@@ -273,6 +288,10 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     useRage: (key: string, frenzy: boolean) => this.useFeature(key, frenzy),
     standardAction: (key: string) => this.standardAction(key),
     rollPendingDamage: () => this.rollPendingDamage(),
+    rollOwed: (damage: PendingDamage) =>
+      damage.attackerId === this.own()?.id
+        ? this.rollPendingDamage(damage)
+        : this.rollCreatureDamage(damage.attackerId, damage),
     leaveForm: () => this.leaveForm(),
     stayForm: () => this.stayForm(),
     adjustFor: (id: string) => this.adjustFor(id),
@@ -300,6 +319,17 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     effect(() => {
       this.turnOf();
       untracked(() => this.items.forgetNotice());
+    });
+    // A readied attack that hit goes on to its damage at once (#948; the master's page opens no such window), never over another sheet: then the notice stays.
+    effect(() => {
+      const damage = this.releasedDamage.take();
+      if (damage) {
+        untracked(() => {
+          if (!this.reactionOpen() && !this.attackSheetOpen() && !document.querySelector(DIALOG)) {
+            this.childReads.rollOwed(damage);
+          }
+        });
+      }
     });
   }
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/uid"
 	"github.com/PuraFome/meuRPG/backend/internal/play/castrow"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effectmods"
+	"github.com/PuraFome/meuRPG/backend/internal/play/featurepay"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
@@ -443,6 +444,9 @@ func (s *Service) planOutside(ctx context.Context, c *combatTx, m authz.Membersh
 	if plan.mend, err = s.mendPicked(ctx, c, g.caster.ID, in.creature); err != nil {
 		return castPlan{}, err
 	}
+	if _, err = s.conditionPickOf(ctx, c, in.spell, msg.GetConditionKey()); err != nil { // nothing holds it outside a fight: the master narrates the save
+		return castPlan{}, err
+	}
 	return plan, s.checkOutsideCast(ctx, c, m, plan)
 }
 
@@ -702,7 +706,7 @@ func (s *Service) planGranted(ctx context.Context, c *combatTx, m authz.Membersh
 		plan.minutes = plan.osp.RitualMinutes
 	case in != nil && sp.FeatureSummon: // the slot pays in place of the use (#874)
 		plan.slot, plan.minutes = &slotRef{Level: in.GetLevel(), Pact: in.GetPact()}, plan.osp.CastMinutes
-		return plan, slotPays(sp.SlotMinLevel, in, grant.UsesLeft, grant.Cost)
+		return plan, featurepay.Pays(sp.SlotMinLevel, in, grant.UsesLeft, grant.Cost)
 	case in != nil:
 		err = plan.planGrantedSlot(grant, level, in)
 		return plan, err
@@ -792,7 +796,7 @@ func (s *Service) checkCastTargets(_ context.Context, c *combatTx, m authz.Membe
 			return badCast("this spell reaches the caster alone: leave the targets out")
 		}
 	default:
-		if !sp.Area && len(plan.g.targets) == 0 && plan.osp.Effect != link.EffectNarrated {
+		if !sp.Area && len(plan.g.targets) == 0 && (plan.osp.Effect != link.EffectNarrated || sp.Picked) {
 			return badCast("this spell needs a target")
 		}
 		limit := sp.MaxTargetsAt(levelOf(plan))
