@@ -321,10 +321,7 @@ func (wv *windowView) window(w playdb.ReactionWindow, reactor *playdb.Combatant,
 	mark := windowTriggerOf(w) // the master's and the reactor's player's alone: only they are given this window
 	out := &playv1.ReactionWindow{
 		Id: w.ID, Kind: apiwords.ReactionKinds[kind], Status: playv1.ReactionWindowStatus_REACTION_WINDOW_STATUS_OPEN, GroupId: w.GroupID,
-		ForYou: true, HoldsNothing: !holds(w), SecondStep: w.Step == stepSecond, Rolling: mark.Rolling, Busy: busyOf(mark), WaitBeganAt: timestampOrNil(mark.WaitBegan), WaitedMs: waitedMs(mark.WaitBegan, wv.s.now()),
-	}
-	if kind != reaction.Readied {
-		out.Busy = playv1.ReactionBusy_REACTION_BUSY_UNSPECIFIED
+		ForYou: true, HoldsNothing: !holds(w), SecondStep: w.Step == stepSecond, Rolling: mark.Rolling, WaitBeganAt: timestampOrNil(mark.WaitBegan), WaitedMs: waitedMs(mark.WaitBegan, wv.s.now()),
 	}
 	if reactor != nil {
 		out.ReactorId, out.ReactorLabel, out.ReactorIsPlayer = reactor.ID, reactor.Label, reactor.Kind == kindPlayer
@@ -360,6 +357,7 @@ func (wv *windowView) window(w playdb.ReactionWindow, reactor *playdb.Combatant,
 	case reaction.ParryKind:
 		wv.parryPrompt(w, out)
 	case reaction.Readied:
+		out.Busy = busyOf(mark) // of no other window: their mark is a die
 		// No prompt: the reactor and the master read the trigger and the action in the reactor's Combatant.readied.
 	default:
 		err = wv.morePrompt(kind, w, reactor, out)
