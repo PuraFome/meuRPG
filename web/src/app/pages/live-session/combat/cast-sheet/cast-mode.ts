@@ -86,8 +86,13 @@ export class CastMode {
   });
   readonly faceCount = computed(() => d20Count(this.chosen()));
   readonly combine = computed(() => (this.chosen() === RollMode.DISADVANTAGE ? 'lower' : 'higher'));
-  /** How many d20 each ray takes, and which counts. */
-  readonly rayDice = computed(() => (this.faceCount() === 1 ? 'one' : this.combine()));
+  /** How many d20 each ray takes, and which counts. Without a map, targets whose distances give different modes and no
+   * pick start at one a ray: the server names the rays that take two. */
+  readonly rayDice = computed(() =>
+    this.faceCount() === 1 || this.byTarget() ? 'one' : this.combine(),
+  );
+  /** Each ray is rolled by its own target's mode, without a map. */
+  readonly byTarget = computed(() => this.unpicked() && this.perTarget().size > 0);
   /** The d20 of a spell attack may be typed unless the master made everybody roll in the app. */
   readonly canType = computed(() => this.s.data.diceMode !== DiceMode.APP);
 
