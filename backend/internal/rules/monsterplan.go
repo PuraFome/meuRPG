@@ -199,6 +199,8 @@ type ActionPlan struct {
 	// RangeFt is how far a creature the action picks as its target may be, as the text gives it ("one creature it can see
 	// within 60 ft."): 0 for an action with an attack roll or an area, and for a text that gives no distance.
 	RangeFt int
+	// Figures are the damage figures of an attack's text (ReadAttackFigures).
+	Figures AttackFigures
 	// Routines are the Multiattack action's routines: the creature makes one.
 	Routines [][]MultiattackStep
 	// Text is the SRD's text of the action, in English.
