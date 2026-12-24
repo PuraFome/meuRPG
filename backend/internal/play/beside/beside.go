@@ -260,15 +260,16 @@ func (s State) Leaves(id string) *Fact {
 }
 
 // Listed is the master's list of who stands beside id, among the fighters of the other side of side: the
-// ones listed are on and the rest off. changed are those for whom it differs from now; with none the fact
+// ones listed are on and the rest off, save a defeated one, which the list says nothing of: it stands
+// again where it was. changed are those for whom it differs from now; with none the fact
 // is nil.
 func (s State) Listed(id, side string, listed []string, fighters []Fighter) (fact *Fact, changed []string) {
 	f := &Fact{}
 	for _, o := range fighters {
-		if o.Side == side {
+		on := slices.Contains(listed, o.ID)
+		if o.Side == side || (o.Defeated && !on) {
 			continue
 		}
-		on := slices.Contains(listed, o.ID)
 		if on {
 			f.On = append(f.On, Pair{id, o.ID})
 		} else {
