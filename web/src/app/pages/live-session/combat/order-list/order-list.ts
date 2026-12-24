@@ -35,7 +35,9 @@ import {
   aidTagForMaster,
   endAidText,
   shieldEndedForMaster,
-  shieldLabelForMaster,
+  shieldRowLabel,
+  shownArmorBonus,
+  shieldSum,
 } from '../../../../core/combat/combat-effects';
 import { FavorChip } from '../../../../shared/favor-chip/favor-chip';
 import { FavorState } from '../../../../core/play/favor-state';
@@ -46,6 +48,10 @@ import { RowCuttingWordsLine } from './row-cutting-words-line';
 import { rowCuttingWords } from './row-cutting-words';
 import { NudgeButton } from '../../nudge-button/nudge-button';
 import { joinDots, tieNumbers } from '../../../../core/format/text';
+import type { HeldQuestions } from '../../../../core/held-rolls/held-questions';
+import { dismissText, heldBy, heldSuffix, loseQuestion, loseText } from './lose-words';
+import { InitiativeFocus } from './initiative-focus';
+import { RowHeld, RowInitiative, RowWaiting, lacksInitiative } from './row-initiative';
 import { conditionTags } from '../../../../core/combat/conditions';
 import { holdsReadied } from '../../../../core/combat/ready-card';
 import { type Pool, combatPool } from '../../../../core/combat/form-pool';
@@ -53,12 +59,7 @@ import { labelTags } from '../../../../core/effects/effects';
 import { coverMark, coverText } from '../../../../core/combat/cover';
 import { article } from '../../../../core/combat/combat-log';
 import { combatantInitial, isPlayer } from '../../../../core/combat/combat-view';
-import {
-  groupFeminine,
-  groupName,
-  isCreature,
-  ofOwner,
-} from '../../../../core/combat/creature-names';
+import { groupName, isCreature, ofOwner } from '../../../../core/combat/creature-names';
 import {
   type OrderItem,
   jointTurn,
@@ -73,7 +74,7 @@ import { EndAidQuestion } from './end-aid-question';
 import { LoseQuestion } from './lose-question';
 import { OrderLegend } from './order-legend';
 import { RowCover } from './row-cover';
-import { concentrationOf, isDown, isDying, rowDetail, rowFacts, rowState } from './row-words';
+import { isDown, isDying, rowDetail, rowFacts, rowState, waitingDetail } from './row-words';
 import { rowsBelow } from './rows-below';
 import { ShieldWatch } from './shield-watch';
 import { DeathRow } from '../death-saves/death-marks';
@@ -95,6 +96,9 @@ import { PartState } from '../joint-turn/part-state';
   selector: 'app-order-list',
   imports: [
     FavorChip,
+    RowHeld,
+    RowInitiative,
+    RowWaiting,
     NudgeButton,
     EndAidQuestion,
     FormTag,
@@ -130,6 +134,16 @@ export class OrderList {
   readonly busy = input(false);
   /** The master's eye on a concentration's name. */
   readonly nameSeen = input<SendNameSeen>(() => Promise.resolve());
+
+  /** The master may roll in the app for a player (the campaign did not force physical dice). */
+  readonly canRoll = input(false);
+  /** The master's questions about a d20 that waits for its die, shown in the row of one without initiative. */
+  readonly heldQuestions = input<HeldQuestions | null>(null);
+  /** The master may type the face of a real die (the campaign did not force the app dice). */
+  readonly heldCanType = input(true);
+  /** "Rolar por Brisa" and "Digitar pelo jogador" of a combatant without initiative: the setup's calls. */
+  readonly rollFor = output<string>();
+  readonly typeFace = output<{ id: string; face: number }>();
 
   readonly adjust = output<string>();
   /** "Dano/Cura" on an NPC: its combatant ID (`AdjustCombatantHitPoints`). */
@@ -195,6 +209,7 @@ export class OrderList {
   private readonly shields = new ShieldWatch();
   /** The combatant whose cover mark is open. */
   protected readonly marking = signal<string | null>(null);
+  protected readonly focus = new InitiativeFocus(() => this.encounter());
   protected readonly Party = CombatantSide.PARTY;
   protected readonly Enemy = CombatantSide.ENEMY;
   private readonly back = viewChild('back', { read: ElementRef<HTMLButtonElement> });
@@ -276,13 +291,19 @@ export class OrderList {
   protected headName(c: Combatant): string {
     const pool = combatPool(c);
     const hp = pool ? `${pool.current} de ${pool.max} PV` : '';
-    return [c.label, this.current(c) ? 'é a vez' : '', rowState(c), hp].filter(Boolean).join(', ');
+    const waits = this.waits(c) ? 'Falta a iniciativa' : '';
+    return [c.label, this.current(c) ? 'é a vez' : '', rowState(c), waits, hp]
+      .filter(Boolean)
+      .join(', ');
   }
 
   /** The line under the name of a compact row: "Inic. 14 · CA 15", or the state word first ("Escondido · inic. 7"). */
   protected compactSub(c: Combatant, inGroup: boolean): string {
     const init = c.initiative !== undefined && !inGroup ? c.initiative : null;
     const state = rowState(c);
+    if (this.waits(c)) {
+      return waitingDetail(c, this.encounter(), state);
+    }
     if (state) {
       return joinDots([state, init === null ? '' : `inic. ${init}`].filter(Boolean));
     }
@@ -293,6 +314,13 @@ export class OrderList {
       ].filter(Boolean),
     );
   }
+
+  /** Something comes before "Na luz do sol" in the line. */
+  protected hasLead(c: Combatant, inGroup: boolean): boolean {
+    return !!this.compactSub(c, inGroup) || this.waits(c);
+  }
+
+  protected readonly waits = (c: Combatant) => lacksInitiative(this.encounter(), c);
 
   /** The limits of a creature's actions, one line each in the opened row (the server sends them to the master and the controller only). */
   protected limits(c: Combatant): readonly LimitLine[] | null {
@@ -347,12 +375,10 @@ export class OrderList {
     return `${groupName(item.members)}${owner ? ` ${owner}` : ''}`;
   }
 
-  /** The Escudo Arcano's bonus on the combatant: the row says "CA 13 + 5" and the label under the name. */
-  protected shield(c: Combatant): number {
-    return c.armorClass === undefined ? 0 : Math.max(0, c.armorClassBonus);
-  }
-
-  protected readonly shieldLabel = shieldLabelForMaster;
+  /** The bonus on the combatant's armor class: the row says "CA 13 + 5" ("CA 13 − 2") and the label under the name. */
+  protected readonly shield = shownArmorBonus;
+  protected readonly shieldLabel = shieldRowLabel;
+  protected readonly shieldSum = shieldSum;
 
   /** Ajuda's bonus on the combatant's maximum (0 without it). */
   protected aid(c: Combatant): number {
@@ -462,51 +488,23 @@ export class OrderList {
     this.removing.set(id);
   }
 
-  /** The creatures a player's character keeps with its concentration: its own creatures of a casting (they carry the group the combat made), whatever the spell. */
   protected heldBy(c: Combatant): readonly Combatant[] {
-    return isPlayer(c) && c.concentrationSpell
-      ? this.rows().filter(
-          (x) =>
-            isCreature(x) &&
-            x.ownerCharacterId === c.characterId &&
-            !!x.summonGroupId &&
-            !x.defeated,
-        )
-      : [];
+    return heldBy(c, this.rows());
   }
 
-  /** "· 2 Lobos atrozes" after the spell, in the line under the name. */
   protected held(c: Combatant): string {
-    const held = this.heldBy(c);
-    return held.length > 0
-      ? ` · ${held.length === 1 ? held[0].label : `${held.length} ${groupName(held)}`}`
-      : '';
+    return heldSuffix(this.heldBy(c));
   }
 
-  /** What losing it does, for the question: "Conjurar Animais acaba e os 2 Lobos atrozes somem do combate, da ordem e do mapa.". */
   protected heldText(c: Combatant): string {
-    const held = this.heldBy(c);
-    return held.length > 0
-      ? `${concentrationOf(c)} acaba e ${held.length === 1 ? held[0].label : `${groupFeminine(held) ? 'as' : 'os'} ${held.length} ${groupName(held)}`} ${held.length === 1 ? 'some' : 'somem'} do combate, da ordem e do mapa.`
-      : `${concentrationOf(c)} acaba.`;
+    return loseText(c, this.heldBy(c));
   }
 
-  /** "Dispensar os Lobos", "Dispensar o Nanquim": the button says what it sends away. */
   protected dismissLabel(c: Combatant): string {
-    const held = this.heldBy(c);
-    if (held.length === 1) {
-      return `Dispensar ${article(held[0].label) === 'a' ? 'a' : 'o'} ${held[0].label}`;
-    }
-    const kinds = new Set(held.map((x) => x.monsterKey));
-    return kinds.size === 1
-      ? `Dispensar ${groupFeminine(held) ? 'as' : 'os'} ${groupName(held).split(' ')[0]}`
-      : 'Dispensar as criaturas';
+    return dismissText(this.heldBy(c));
   }
 
-  /** "A Sálvia perdeu a concentração?". */
-  protected loseQuestion(c: Combatant): string {
-    return `${article(c.label) === 'a' ? 'A' : 'O'} ${c.label} perdeu a concentração?`;
-  }
+  protected readonly loseQuestion = loseQuestion;
 
   protected confirmLose(id: string): void {
     // The page is busy with another change: the question stays, so its answer is not lost in silence.
