@@ -183,31 +183,34 @@ func TestTheDarkOfAHiddenCreatureReachesNobody(t *testing.T) {
 	}
 }
 
+// readWithZone is what Ana reads of her spell on the creature, in the options and in the cast, in a fight on a map without
+// fog where a creature the master hides has cast the spell over it ("" for none).
+func readWithZone(t *testing.T, spell string, level int32) (*playv1.TargetInReach, []*playv1.AdvantageSource, playv1.RollMode) {
+	t.Helper()
+	z := newZoneTableOf(t, &hiddenCaster{level: 5, spells: []string{"spell:darkness", "spell:fog-cloud"}}, acidArrow)
+	must(z.master.maps.SetMapFog(t.Context(), rq(&mapsv1.SetMapFogRequest{CampaignId: z.campaign, MapId: z.fogMap, FogEnabled: new(false)})))
+	if spell != "" {
+		z.untilTurn(z.casterC)
+		z.cast(z.master, z.casterC, spell, level, foeCol+2, foeRow)
+	}
+	z.untilTurn(z.wizardC)
+	offer := z.spellOffer(z.ana, z.foeC)
+	res := must(z.ana.combat.CastSpell(t.Context(), rq(&playv1.CastSpellRequest{
+		CampaignId: z.campaign, EncounterId: z.enc.GetId(), CasterId: z.wizardC, SpellKey: acidArrow, Slot: &playv1.SpellSlot{Level: 2},
+		Targets: []*playv1.SpellTarget{{CombatantId: z.foeC}}, IdempotencyKey: newKey(), Roll: &playv1.CastSpellRequest_RollInApp{RollInApp: true},
+	})))
+	tg := res.GetCast().GetTargets()[0]
+	offer.CombatantId = "" // the fights are two campaigns
+	return offer, tg.GetAttackSources(), tg.GetAttackMode()
+}
+
 // The zone of a creature the master hides changes the mode of a player's roll on it (RN-10): beside the same fight with no
 // zone, only the mode and the one "Outra fonte" that explains it differ, on a map without fog. A cloud on the target
 // hides each from the other, which cancels, and nothing at all differs.
 func TestAHiddenCreaturesZoneShowsOnlyTheModeItGives(t *testing.T) {
-	caster := &hiddenCaster{level: 5, spells: []string{"spell:darkness", "spell:fog-cloud"}}
-	read := func(t *testing.T, spell string, level int32) (*playv1.TargetInReach, []*playv1.AdvantageSource, playv1.RollMode) {
-		z := newZoneTableOf(t, caster, acidArrow)
-		must(z.master.maps.SetMapFog(t.Context(), rq(&mapsv1.SetMapFogRequest{CampaignId: z.campaign, MapId: z.fogMap, FogEnabled: new(false)})))
-		if spell != "" {
-			z.untilTurn(z.casterC)
-			z.cast(z.master, z.casterC, spell, level, foeCol+2, foeRow)
-		}
-		z.untilTurn(z.wizardC)
-		offer := z.spellOffer(z.ana, z.foeC)
-		res := must(z.ana.combat.CastSpell(t.Context(), rq(&playv1.CastSpellRequest{
-			CampaignId: z.campaign, EncounterId: z.enc.GetId(), CasterId: z.wizardC, SpellKey: acidArrow, Slot: &playv1.SpellSlot{Level: 2},
-			Targets: []*playv1.SpellTarget{{CombatantId: z.foeC}}, IdempotencyKey: newKey(), Roll: &playv1.CastSpellRequest_RollInApp{RollInApp: true},
-		})))
-		tg := res.GetCast().GetTargets()[0]
-		offer.CombatantId = "" // the fights are two campaigns
-		return offer, tg.GetAttackSources(), tg.GetAttackMode()
-	}
-	none, noneCast, noneMode := read(t, "", 0)
-	dark, darkCast, darkMode := read(t, "spell:darkness", 2)
-	cloud, cloudCast, cloudMode := read(t, "spell:fog-cloud", 1)
+	none, noneCast, noneMode := readWithZone(t, "", 0)
+	dark, darkCast, darkMode := readWithZone(t, "spell:darkness", 2)
+	cloud, cloudCast, cloudMode := readWithZone(t, "spell:fog-cloud", 1)
 	other := playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_OTHER_SOURCE
 	normal, dis := playv1.RollMode_ROLL_MODE_NORMAL, playv1.RollMode_ROLL_MODE_DISADVANTAGE
 	if len(none.GetSources()) != 0 || len(noneCast) != 0 || noneMode != normal || none.GetRollMode() != normal {

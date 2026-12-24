@@ -24,7 +24,8 @@ func hiddenZoneFight(t *testing.T) (*cave, *playv1.Encounter) {
 		reveal:   []string{"Vigia"},
 		at:       map[string][2]int32{"Toren": {6, 7}, "Vigia": {7, 7}, "Pensantus": {12, 7}, "Brisa": {3, 8}, "Oculto": {5, 8}},
 	})
-	return c, c.passTo(t, e, "Toren")
+	e = c.passTo(t, e, "Toren")
+	return c, e
 }
 
 func TestUnseen_AZoneOfAHiddenCreatureShowsOnlyTheModeItGives(t *testing.T) {
@@ -38,12 +39,14 @@ func TestUnseen_AZoneOfAHiddenCreatureShowsOnlyTheModeItGives(t *testing.T) {
 		master, player darkRead
 	}{
 		"Darkness over the target": {
-			darknessKey, []grid.Square{vigia},
+			darknessKey,
+			[]grid.Square{vigia},
 			darkRead{darkDis, []playv1.AdvantageSourceKind{unseenTarget}},
 			darkRead{darkDis, []playv1.AdvantageSourceKind{otherSource}},
 		},
 		"Darkness over the attacker": {
-			darknessKey, []grid.Square{toren},
+			darknessKey,
+			[]grid.Square{toren},
 			darkRead{darkAdv, []playv1.AdvantageSourceKind{unseenAttacker}},
 			darkRead{darkAdv, []playv1.AdvantageSourceKind{otherSource}},
 		},
