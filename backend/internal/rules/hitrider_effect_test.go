@@ -111,8 +111,17 @@ func TestAHitRidersEffectKeyCollidesWithNone(t *testing.T) {
 	if d, ok := c.CombatEffect(stateFeature); ok && d.PlayerLabelPT == "Frio nos Ossos" {
 		t.Errorf("the feature's key answers a rider's effect: %+v", d)
 	}
-	var keys []string
-	for _, r := range ridersOf(t, d) {
+	want := []string{stateFeature + "#hit1", stateFeature + "#hit2"}
+	if keys := checkRidersEffects(t, c, ridersOf(t, d)); !slices.Equal(keys, want) {
+		t.Errorf("effect keys = %v, want %v", keys, want)
+	}
+}
+
+// checkRidersEffects checks that each rider's effect is found by its key, has the feature's name and is no spell's,
+// and returns the keys.
+func checkRidersEffects(t *testing.T, c *Content, riders []HitRider) (keys []string) {
+	t.Helper()
+	for _, r := range riders {
 		keys = append(keys, r.EffectKey)
 		if def, ok := c.CombatEffect(r.EffectKey); !ok || def.Key != r.EffectKey {
 			t.Errorf("%s: effect = %+v, %v", r.EffectKey, def, ok)
@@ -124,9 +133,7 @@ func TestAHitRidersEffectKeyCollidesWithNone(t *testing.T) {
 			t.Errorf("name of %s = %q, want the feature's", r.EffectKey, got)
 		}
 	}
-	if want := []string{stateFeature + "#hit1", stateFeature + "#hit2"}; !slices.Equal(keys, want) {
-		t.Errorf("effect keys = %v, want %v", keys, want)
-	}
+	return keys
 }
 
 // What only an aura reads is refused in a hit's effect: nothing would work the number out.

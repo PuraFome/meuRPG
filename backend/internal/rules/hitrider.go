@@ -39,7 +39,7 @@ type HitRider struct {
 	// leaves an effect.
 	ForcedMove   string
 	ForcedMoveFt int
-	// EffectKey is the key of the effect the hit leaves (Content.CombatEffect), the rider's own; "" for a move.
+	// EffectKey is the key of the effect the hit leaves (Content.CombatEffect, HitEffectKey), not Key; "" for a move.
 	EffectKey string
 	// Frequency is ExtraDamageOncePerTurn or ExtraDamageEachHit, always set.
 	Frequency string
@@ -141,7 +141,7 @@ func (x *deriver) hitRiders() {
 		}
 		key, effectKey := HitRiderKey(a.owner, nth[a.owner]), ""
 		if e.HitEffect != nil {
-			effectKey = key
+			effectKey = HitEffectKey(a.owner, nth[a.owner])
 		}
 		x.d.HitRiders = append(x.d.HitRiders, HitRider{
 			EffectKey: effectKey, Key: key, NamePT: x.c.namePT(a.owner), Table: isTableKey(a.owner),

@@ -1181,9 +1181,9 @@ export type TableEffect = Message<"meurpg.rules.v1.TableEffect"> & {
   /**
    * hit_rider: the lasting effect the hit leaves on its target, in the shapes of a table spell's effect: `conditions`
    * and `modifiers` (at least one of the two), `player_label_pt` and `visibility`. `applies` is refused (the saving
-   * throw decides who gets it), and so are `aura` and a WEAPON_HIT_DAMAGE modifier. A `value_ability` of a ROLL_BONUS
-   * and `except_source` of an ATTACK_DISADVANTAGE are accepted. A refusal is at the field under `hit_effect`.
-   * A feature whose `use` already puts an effect takes no `hit_effect` in its first hit_rider.
+   * throw decides who gets it), and so are `aura`, a WEAPON_HIT_DAMAGE modifier and a `value_ability` of a ROLL_BONUS
+   * (only an aura works it out). `except_source` of an ATTACK_DISADVANTAGE is accepted, and SPEED_ADD may slow: -5 to
+   * -60 ft in steps of 5. A refusal is at the field under `hit_effect`.
    *
    * @generated from field: meurpg.rules.v1.TableSpellEffect hit_effect = 101;
    */
@@ -3485,7 +3485,8 @@ export type TableEffectModifier = Message<"meurpg.rules.v1.TableEffectModifier">
 
   /**
    * The number of AC_BONUS, SPEED_ADD, SPEED_MULTIPLIER, CHECK_BONUS, ROLL_BONUS and TEMP_HP;
-   * each kind has its own range (see the kinds).
+   * each kind has its own range (see the kinds). A negative SPEED_ADD (-5 to -60, in steps of 5) is a slow, and only
+   * the `hit_effect` of a hit_rider takes it.
    *
    * @generated from field: int32 value = 4;
    */

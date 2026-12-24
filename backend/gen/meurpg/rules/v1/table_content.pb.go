@@ -2245,9 +2245,9 @@ type TableEffect struct {
 	SaveAbility string `protobuf:"bytes,104,opt,name=save_ability,json=saveAbility,proto3" json:"save_ability,omitempty"`
 	// hit_rider: the lasting effect the hit leaves on its target, in the shapes of a table spell's effect: `conditions`
 	// and `modifiers` (at least one of the two), `player_label_pt` and `visibility`. `applies` is refused (the saving
-	// throw decides who gets it), and so are `aura` and a WEAPON_HIT_DAMAGE modifier. A `value_ability` of a ROLL_BONUS
-	// and `except_source` of an ATTACK_DISADVANTAGE are accepted. A refusal is at the field under `hit_effect`.
-	// A feature whose `use` already puts an effect takes no `hit_effect` in its first hit_rider.
+	// throw decides who gets it), and so are `aura`, a WEAPON_HIT_DAMAGE modifier and a `value_ability` of a ROLL_BONUS
+	// (only an aura works it out). `except_source` of an ATTACK_DISADVANTAGE is accepted, and SPEED_ADD may slow: -5 to
+	// -60 ft in steps of 5. A refusal is at the field under `hit_effect`.
 	HitEffect *TableSpellEffect `protobuf:"bytes,101,opt,name=hit_effect,json=hitEffect,proto3" json:"hit_effect,omitempty"`
 	// hit_rider with `hit_effect`: the effect ends at the holder's NEXT turn, "start_of_holder_turn" or
 	// "end_of_holder_turn"; the holder is the attacker. A `hit_effect` takes exactly one of `lasts` and
@@ -6719,7 +6719,8 @@ type TableEffectModifier struct {
 	// 1 adds the die, -1 subtracts it (ROLL_DIE).
 	Sign int32 `protobuf:"varint,3,opt,name=sign,proto3" json:"sign,omitempty"`
 	// The number of AC_BONUS, SPEED_ADD, SPEED_MULTIPLIER, CHECK_BONUS, ROLL_BONUS and TEMP_HP;
-	// each kind has its own range (see the kinds).
+	// each kind has its own range (see the kinds). A negative SPEED_ADD (-5 to -60, in steps of 5) is a slow, and only
+	// the `hit_effect` of a hit_rider takes it.
 	Value int32 `protobuf:"varint,4,opt,name=value,proto3" json:"value,omitempty"`
 	// The rolls ROLL_DIE and ROLL_BONUS reach: at least one, each once.
 	AppliesTo []TableEffectRollKind `protobuf:"varint,5,rep,packed,name=applies_to,json=appliesTo,proto3,enum=meurpg.rules.v1.TableEffectRollKind" json:"applies_to,omitempty"`

@@ -9,7 +9,7 @@ import (
 
 // The lasting effect of a hit_rider (`hit_effect`): what a hit leaves on its target instead of moving it. Its
 // conditions and modifiers are checked as a feature's lasting effect is, and the compiled content keeps one EffectDef
-// for each such rider under the rider's key.
+// for each such rider under a key of its own (HitEffectKey), named as the feature.
 
 // When the effect of a hit_rider ends (its `lasts`): at the next turn of its holder, the attacker.
 const (
@@ -19,6 +19,18 @@ const (
 
 // maxHitEffectRounds is the most `duration_rounds` of a hit_rider.
 const maxHitEffectRounds = 100
+
+// The most and the least, in feet, a hit's effect takes from the target's speed: as the SRD's Ray of Frost does.
+const (
+	maxHitSlowFt = 60
+	minHitSlowFt = feetStep
+)
+
+// HitEffectKey is the key of the effect of the n-th hit_rider of a feature (from 1). It is never the feature's, which
+// its aura and the effect of its own use have.
+func HitEffectKey(owner string, n int) string {
+	return owner + "#hit" + strconv.Itoa(n)
+}
 
 var hitLastsDurations = map[string]string{
 	HitLastsStartOfHolderTurn: EffectDurationUntilStartOfTurnOf,
@@ -87,8 +99,9 @@ func hitRounds(s string) int {
 }
 
 // checkHitEffect checks the lasting effect of a table's hit_rider, at the fields under `hit_effect`. What is its own
-// is checked here: no applies (the rider's saving throw decides) and no aura; except_source is allowed on
-// attack_disadvantage. The rest goes through the checks of a feature's lasting effect.
+// is checked here: no applies (the rider's saving throw decides), no aura and no value from an ability, which only an
+// aura works out; except_source is allowed on attack_disadvantage and speed_add may slow. The rest goes through the
+// checks of a feature's lasting effect.
 func (b *overlayBuilder) checkHitEffect(site effectSite, e *Effect) error {
 	var c entryErrors
 	at := func(attr, msg string) { c.at(site.owner, site.path, ".hit_effect"+attr, ReasonValue, "%s", msg) }
@@ -99,7 +112,12 @@ func (b *overlayBuilder) checkHitEffect(site effectSite, e *Effect) error {
 	if eff.Aura != nil {
 		at(".aura", "a hit's effect is on its target: it is not an aura")
 	}
-	eff.Applies, eff.Aura, eff.Modifiers = "", nil, withoutSparedSource(eff.Modifiers)
+	for i, m := range eff.Modifiers {
+		if m.ValueAbility != "" || m.ValueMin != 0 {
+			at(fmt.Sprintf(".modifiers[%d].value_ability", i), "only an aura works out a bonus from an ability: a hit's effect takes a value")
+		}
+	}
+	eff.Applies, eff.Aura, eff.Modifiers = "", nil, forSharedCheck(eff.Modifiers)
 	ts := &TableSpell{TableEntry: TableEntry{Key: site.owner}, Effect: &eff, Duration: TableDuration{Kind: DurationTimed}}
 	var shared entryErrors
 	b.checkLastingEffect(&shared, site.owner, site.path, ts, SpellTarget{Kind: TargetCreature}, true)
@@ -110,24 +128,30 @@ func (b *overlayBuilder) checkHitEffect(site effectSite, e *Effect) error {
 	return c.err()
 }
 
-// withoutSparedSource is mods for the shared check, which refuses except_source: it is taken off the
-// attack_disadvantage, the one kind that reads it.
-func withoutSparedSource(mods []EffectModifier) []EffectModifier {
+// forSharedCheck is mods as the shared check reads them, which refuses what only a hit's effect may say: except_source
+// is taken off the attack_disadvantage, the one kind that reads it, and a slow within its bounds is read as the same
+// number of feet added.
+func forSharedCheck(mods []EffectModifier) []EffectModifier {
 	out := slices.Clone(mods)
 	for i := range out {
-		if out[i].Kind == ModifierAttackDisadvantage {
+		switch {
+		case out[i].Kind == ModifierAttackDisadvantage:
 			out[i].ExceptSource = false
+		case isHitSlow(out[i]):
+			out[i].Value = -out[i].Value
 		}
 	}
 	return out
 }
 
-// keepHitEffects registers the EffectDef of every hit_rider with a hit_effect, under the rider's key, and refuses
-// one whose key the effect of the feature's own use already has.
-func (b *overlayBuilder) keepHitEffects() error {
-	if err := b.checkHitEffectKeys(); err != nil {
-		return err
-	}
+// isHitSlow says m takes from the speed what a hit's effect may: 5 to 60 ft, in steps of 5.
+func isHitSlow(m EffectModifier) bool {
+	ft := -m.Value
+	return m.Kind == ModifierSpeedAdd && ft >= minHitSlowFt && ft <= maxHitSlowFt && ft%feetStep == 0
+}
+
+// keepHitEffects registers the EffectDef and the name of every hit_rider with a hit_effect, under its own key.
+func (b *overlayBuilder) keepHitEffects() {
 	for owner, effects := range b.n.effects {
 		nth := 0
 		for _, e := range effects {
@@ -136,33 +160,12 @@ func (b *overlayBuilder) keepHitEffects() error {
 			}
 			nth++
 			if e.HitEffect != nil {
-				key := HitRiderKey(owner, nth)
-				b.n.riderEffects[key] = hitEffectDef(key, b.n.namePT(owner), e)
+				key, name := HitEffectKey(owner, nth), b.n.namePT(owner)
+				b.n.namesPT[key] = name
+				b.n.riderEffects[key] = hitEffectDef(key, name, e)
 			}
 		}
 	}
-	return nil
-}
-
-// checkHitEffectKeys refuses a hit_effect in the first hit_rider of a feature whose use puts an effect: both would
-// be kept under the feature's key.
-func (b *overlayBuilder) checkHitEffectKeys() error {
-	var c entryErrors
-	for _, p := range b.pending {
-		if !slices.ContainsFunc(p.effects, hasUseEffect) {
-			continue
-		}
-		i := slices.IndexFunc(p.effects, func(e Effect) bool { return e.Type == "hit_rider" })
-		if i >= 0 && p.effects[i].HitEffect != nil {
-			c.at(p.owner, fmt.Sprintf("%s.effects[%d]", p.path, i), ".hit_effect", ReasonValue,
-				"the feature's use already puts an effect under this rider's key: put the hit_effect in another feature, or after a push or a pull")
-		}
-	}
-	return c.err()
-}
-
-func hasUseEffect(e Effect) bool {
-	return e.Use != nil && e.Use.Applies != nil && e.Use.Applies.Effect != nil
 }
 
 // hitEffectDef is the hit_effect of e as the combat reads an effect, with the clock anchored on the attacker.

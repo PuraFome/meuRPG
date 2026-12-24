@@ -17,8 +17,9 @@ func (b *overlayBuilder) checkSpellEffect(c *entryErrors, key, path string, ts *
 	return b.checkLastingEffect(c, key, path, ts, target, false)
 }
 
-// checkLastingEffect is checkSpellEffect for a spell or, with fromFeature, for the aura of a feature: that one may
-// take the number of a roll bonus from the bearer's ability, and carries no next-hit effect.
+// checkLastingEffect is checkSpellEffect for a spell or, with fromFeature, for an effect of a feature (its aura, its
+// use's effect, a hit_rider's): it carries no next-hit effect, and may name a bonus from the bearer's ability, which
+// only the aura works out (a hit_rider's effect refuses it itself).
 func (b *overlayBuilder) checkLastingEffect(c *entryErrors, key, path string, ts *TableSpell, target SpellTarget, fromFeature bool) *EffectDef {
 	e := ts.Effect
 	if e == nil {

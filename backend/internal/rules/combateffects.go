@@ -183,7 +183,7 @@ type EffectModifier struct {
 	Affects  string `json:"affects,omitempty"`
 	// Value is the armor class bonus, or the speed multiplier in percent.
 	Value int `json:"value,omitempty"`
-	// ValueAbility, on ModifierRollBonus of a feature's aura, is the ability key whose modifier the bonus is, read from
+	// ValueAbility, on ModifierRollBonus of a feature's aura (a hit_rider's effect refuses it), is the ability key whose modifier the bonus is, read from
 	// the bearer when the aura is put on (Value is then 0); ValueMin is the least it is (Aura of Protection).
 	ValueAbility string `json:"value_ability,omitempty"`
 	ValueMin     int    `json:"value_min,omitempty"`

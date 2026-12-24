@@ -1126,7 +1126,8 @@ func (b *overlayBuilder) compileEffects() error {
 	if err := b.compileEffectsOf(""); err != nil {
 		return err
 	}
-	return b.keepHitEffects()
+	b.keepHitEffects()
+	return nil
 }
 
 // compileEffectsOf compiles the pending effects of one owner (every owner when it

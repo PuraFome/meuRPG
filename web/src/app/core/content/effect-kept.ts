@@ -1,13 +1,19 @@
+import { create } from '@bufbuild/protobuf';
+
 import {
+  TableEffectAudience,
   TableEffectModifierKind,
   type TableEffect,
   type TableEffectModifier,
   type TableSpellEffect,
+  TableSpellEffectSchema,
 } from '../../../gen/meurpg/rules/v1/table_content_pb';
 import type { EffectDraft, EffectInit } from './effect-draft.types';
 import { signed } from '../creatures/creature-format';
 import { outsideTheBlock } from './power-attack-limits';
 import { rangeMeters } from './effect-range';
+import { effectToDraft } from './spell-effect-draft';
+import { rowTags } from './spell-effect-tags';
 
 /** The stored effect a draft carries untouched, or `undefined` when the editor's block can show it: the draft's other fields are then
  * the editor's own and the effect is written from them. A power_attack with a number outside the range of its block, a weapon kind that
@@ -78,8 +84,9 @@ function hitRiderLines(
   const move = k.forcedMove === 'pull' ? 'puxar' : 'empurrar';
   const what: [string, string][] = k.hitEffect
     ? [
-        ['Efeito no alvo', hitEffectText(k.hitEffect, nameOf)],
+        ['Efeito no alvo', hitEffectText(k.hitEffect, nameOf, contentName)],
         ['Duração', hitEndText(k)],
+        ...hitAudienceLines(k.hitEffect),
       ]
     : [['Movimento', `${move} ${rangeMeters(k.forcedMoveFt)} m`]];
   const lines: [string, string][] = [
@@ -105,20 +112,41 @@ function hitRiderLines(
 function hitEffectText(
   effect: TableSpellEffect,
   nameOf: (list: string, key: string) => string,
+  contentName: (key: string) => string,
 ): string {
   return [
     ...effect.conditions.map((c) => nameOf('conditions', c)),
-    ...effect.modifiers.map(modifierText),
+    ...effect.modifiers.map((m) => modifierText(m, contentName)),
   ].join(', ');
 }
 
-function modifierText(m: TableEffectModifier): string {
+/** One modifier in words: the card's label of the spell editor (`rowTags`), and its own wording where that has none. */
+function modifierText(m: TableEffectModifier, contentName: (key: string) => string): string {
   if (m.kind === TableEffectModifierKind.ATTACK_DISADVANTAGE) {
     return m.exceptSource
       ? 'desvantagem nos ataques contra qualquer um que não seja você'
       : 'desvantagem nos ataques';
   }
-  return 'outro modificador';
+  if (m.kind === TableEffectModifierKind.SPEED_ADD) {
+    return `deslocamento ${m.value < 0 ? '−' : '+'}${rangeMeters(Math.abs(m.value))} m`;
+  }
+  const rows = effectToDraft(create(TableSpellEffectSchema, { modifiers: [m] })).rows;
+  const tags = rows.flatMap((r) => rowTags(r, contentName));
+  // Lower case inside the line, but for a word in capitals ("CA", "PV").
+  return tags.length === 0
+    ? 'outro modificador'
+    : tags.map((t) => t.replace(/^\p{Lu}(?=\p{Ll})/u, (c) => c.toLowerCase())).join(', ');
+}
+
+/** Who reads a hit's effect on the board, and the name the players see. */
+function hitAudienceLines(effect: TableSpellEffect): [string, string][] {
+  const who =
+    effect.visibility === TableEffectAudience.PUBLIC ? 'todos' : 'quem o carrega e o mestre';
+  const lines: [string, string][] = [['Quem vê o efeito', who]];
+  if (effect.playerLabelPt !== '') {
+    lines.push(['Nome para os jogadores', effect.playerLabelPt]);
+  }
+  return lines;
 }
 
 /** When a hit's effect ends: at the attacker's next turn or after some rounds. */

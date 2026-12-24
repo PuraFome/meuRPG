@@ -73,7 +73,7 @@ func modifierTagPT(m EffectModifier) string {
 	case ModifierSpeedMultiplier:
 		return fmt.Sprintf("Deslocamento %d%%", m.Value)
 	case ModifierSpeedAdd:
-		return "Deslocamento +" + MetersPT(m.Value)
+		return speedAddTagPT(m.Value)
 	case ModifierConditionImmunity:
 		return "Imunidade a condições"
 	case ModifierCheckBonus:
@@ -82,6 +82,14 @@ func modifierTagPT(m EffectModifier) string {
 		return weaponHitTagPT(m)
 	}
 	return abilityTagPT(m)
+}
+
+// speedAddTagPT is the label of feet added to the speed, or taken from it.
+func speedAddTagPT(ft int) string {
+	if ft < 0 {
+		return "Deslocamento −" + MetersPT(-ft)
+	}
+	return "Deslocamento +" + MetersPT(ft)
 }
 
 // rollBonusTagPT is the label of a bonus on rolls: a number, or the bearer's ability modifier with its least.
