@@ -74,7 +74,7 @@ export function effectSaveTitle(w: ReactionWindow, zoneCaster = ''): string {
 export function effectSaveText(w: ReactionWindow): string {
   const p = effectSavePrompt(w);
   if (p?.zoneId) {
-    return `${zoneReasonText(p.zoneReason, w.reactorLabel)} ${p.textPt}`.trim();
+    return `${zoneReasonText(p.zoneReason, w.reactorLabel, p.sourceNamePt)} ${p.textPt}`.trim();
   }
   const when = p?.phase === EffectPhase.START ? 'no começo' : 'no fim';
   return `${p?.sourceNamePt ?? 'Um efeito'} pede este teste ${when} da vez ${ofThe([w.reactorLabel])}. ${p?.textPt ?? ''}`.trim();
@@ -177,12 +177,12 @@ export function concentrationLead(w: ReactionWindow): string {
   return `${w.reactorLabel} concentra em ${concentrationSpell(w)}.`;
 }
 
-/** The master's card: who concentrates, and that the attack waits when the window holds, for whose test when it is a player's. */
+/** The master's card: who concentrates, and that the combat waits when the window holds, for whose test when it is a player's. */
 export function concentrationMasterText(w: ReactionWindow, player = false): string {
   const test = player ? `o teste (${concentrationAsk(w)})` : 'este teste';
   return w.holdsNothing
     ? concentrationLead(w)
-    : `${concentrationLead(w)} O ataque que deu o dano espera ${test}.`;
+    : `${concentrationLead(w)} O combate espera ${test}.`;
 }
 
 export function concentrationRule(w: ReactionWindow): string {

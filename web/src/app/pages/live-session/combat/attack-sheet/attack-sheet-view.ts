@@ -56,7 +56,7 @@ import {
 export const EFFECT_DIE_FACES = 4;
 
 /** An opportunity attack, and any reaction, reaches 5 ft: whatever range the weapon has when thrown. */
-const REACTION_REACH_FT = 5;
+export const REACTION_REACH_FT = 5;
 
 /** An ally is tagged ("Aliada"), so a table of friends does not misread the list; the caster's own row (`casterId`) says "você". */
 export function withAllies(

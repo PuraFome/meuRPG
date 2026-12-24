@@ -3,11 +3,8 @@
     @if (named()) {
       <b class="dmg__title">{{ it.title }}</b>
     }
-    @if (it.trapLabel) {
-      <p class="dmg__trap" data-testid="trap-part">{{ it.trapLabel }}</p>
-    }
-    @if (it.zoneLabel) {
-      <p class="dmg__trap" data-testid="zone-part">{{ it.zoneLabel }}</p>
+    @for (s of it.sources; track s.testId) {
+      <p class="dmg__trap" [attr.data-testid]="s.testId">{{ s.line }}</p>
     }
     @if (it.awaitedSum; as sum) {
       <!-- A part of a typed group was taken out (#835): what the damage did is undone, and the sum of that type alone is awaited. -->
@@ -95,7 +92,11 @@
         (remove)="takeOut(it.p, $event)"
         (closed)="takeError.set(null)"
       />
+      @if (it.noTakeOut) {
+        <p class="dmg__effect">{{ it.noTakeOut }}</p>
+      }
     } @else if (it.rolled) {
+      <ng-container [ngTemplateOutlet]="figureLine" [ngTemplateOutletContext]="{ $implicit: it.figure }" />
       <div class="dmg__line">
         <span class="dmg__formula">{{ it.line }}</span>
         @if (it.effect) {
@@ -120,6 +121,9 @@
         (remove)="takeOut(it.p, $event)"
         (closed)="takeError.set(null)"
       />
+      @if (it.noTakeOut) {
+        <p class="dmg__effect">{{ it.noTakeOut }}</p>
+      }
       @if (other() === it.p.id) {
         <mat-form-field appearance="outline" class="other__field" subscriptSizing="dynamic">
           <mat-label>Dano a aplicar</mat-label>
@@ -184,45 +188,26 @@
       }
     } @else if (it.held) {
       <!-- A window waits for an answer (Escudo, Contramágica, the "Sem reação" check): the damage is not rolled yet. -->
+      <ng-container [ngTemplateOutlet]="figureLine" [ngTemplateOutletContext]="{ $implicit: it.figure }" />
       <button matButton="outlined" type="button" class="dmg__off" disabled disabledInteractive [attr.aria-describedby]="'wait-' + it.p.id">
         {{ it.rollWord }}
       </button>
       <p class="dmg__why" [id]="'wait-' + it.p.id"><mat-icon aria-hidden="true">block</mat-icon>{{ it.held }}</p>
     } @else {
-      @if (it.crit && typing()) {
-        <p class="dmg__crit" data-testid="critical-hint">{{ it.crit }}</p>
-      }
-      @if (it.fields.length > 0) {
-        <app-multi-roll
-          [fields]="it.fields"
-          [canType]="true"
-          [outlined]="true"
-          [modifier]="it.partsFlat"
-          [note]="it.partsNote"
-          [totalNote]="it.totalNote"
-          [appLabel]="it.rollWord"
-          [wide]="true"
-          [busy]="busy()"
-          [(typing)]="typing"
-          (app)="rollInApp(it.p)"
-          (typed)="rollParts(it.p, it.fields, $event)"
-        />
+      <ng-container [ngTemplateOutlet]="figureLine" [ngTemplateOutletContext]="{ $implicit: it.figure }" />
+      @if (it.fixed) {
+        <app-flat-damage [amount]="it.modifier" [busy]="busy()" (ask)="rollInApp(it.p)" />
       } @else {
-        <app-roll-picker
-          [canType]="true"
-          [outlined]="true"
-          [min]="it.range.min"
-          [max]="it.range.max"
-          [modifier]="it.modifier"
-          [fixedText]="it.fixedText"
+        @if (it.crit && typing()) {
+          <p class="dmg__crit" data-testid="critical-hint">{{ it.crit }}</p>
+        }
+        <app-damage-roll
+          [it]="it"
+          [second]="secondOf(it.p.id)"
           [(typing)]="typing"
-          [label]="it.label"
-          [hint]="it.typedHint"
-          [totalNote]="it.totalNote"
-          [appLabel]="it.rollWord"
           [busy]="busy()"
           (app)="rollInApp(it.p)"
-          (typed)="rollTyped(it.p, $event)"
+          (typed)="it.fields.length ? rollParts(it.p, it.fields, $event.sums, $event.secondSum) : rollTyped(it.p, $event.sums[0], $event.secondSum)"
         />
       }
     }
@@ -244,3 +229,8 @@
     <p>{{ error() }}</p>
   </div>
 }
+<ng-template #figureLine let-figure>
+  @if (figure) {
+    <p class="dmg__figure">{{ figure }}</p>
+  }
+</ng-template>

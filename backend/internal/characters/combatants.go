@@ -129,7 +129,7 @@ func (s *Service) listSessionCharacters(ctx context.Context, tx pgx.Tx, campaign
 	}
 	out := make([]link.Character, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, link.Character{ID: r.ID, Name: r.Name, Player: r.Kind == "player", PlayerUserID: conv.OrZero(r.PlayerUserID), Reserved: r.Reserved})
+		out = append(out, link.Character{ID: r.ID, Name: r.Name, Player: r.Kind == "player", PlayerUserID: conv.OrZero(r.PlayerUserID), Reserved: r.Reserved, CombatOnly: r.CombatOnly})
 	}
 	return out, nil
 }

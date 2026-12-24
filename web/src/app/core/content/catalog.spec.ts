@@ -35,6 +35,7 @@ const content = () =>
       { key: 'spell:c', namePt: 'Cura', schoolKey: '', schoolNamePt: '', archived: true },
       { key: 'spell:d', namePt: 'Dom', schoolKey: 'school:abjuration', schoolNamePt: 'Abjuração' },
     ],
+    weapons: [{ key: 'equipment:dagger', namePt: 'Adaga' }],
     languages: [{ key: 'language:common', namePt: 'Comum' }],
     proficiencies: [{ key: 'proficiency:shields', namePt: 'escudos' }],
     damageTypes: [{ key: 'damage-type:fire', namePt: 'fogo' }],
@@ -57,6 +58,8 @@ describe('the catalog the editors read', () => {
     expect(vm.nameOf('background:a')).toBe('Fundo');
     expect(vm.nameOf('skill:arcana')).toBe('Arcanismo');
     expect(vm.nameOf('spell:c')).toBe('Cura');
+    expect(vm.nameOf('equipment:dagger')).toBe('Adaga');
+    expect(vm.nameOf('attack:unarmed-strike')).toBe('golpe desarmado');
     expect(vm.nameOf('language:common')).toBe('Comum');
     expect(vm.nameOf('proficiency:shields')).toBe('escudos');
     expect(vm.nameOf('damage-type:fire')).toBe('fogo');

@@ -139,7 +139,7 @@ func TestTrapFiringRefusals(t *testing.T) { //nolint:tparallel // the subtests s
 		_, err := r.fireRaw(t, pitA, nil)
 		wantTrapRefusal(t, "FireTrap(no traps)", err, "unavailable|unavailable: traps are not available on this server")
 		// Dropping a token or a creature is the maps module's call, and with no traps it does nothing.
-		if err := r.h.svc.TokenDropped(t.Context(), r.campaignID, r.mapID, r.toren.GetId(), r.master.id, trapSquare(12, 7)); err != nil {
+		if _, err := r.h.svc.TokenDropped(t.Context(), r.campaignID, r.mapID, r.toren.GetId(), r.master.id, trapSquare(12, 7)); err != nil {
 			t.Errorf("TokenDropped(no traps) error = %v, want none", err)
 		}
 		if err := r.h.svc.CreatureDropped(t.Context(), r.campaignID, r.mapID, mapCreatureOf("c-1"), r.master.id, trapSquare(12, 7)); err != nil {
@@ -197,7 +197,7 @@ func TestTrapFiringRefusals(t *testing.T) { //nolint:tparallel // the subtests s
 		_, err = r.fireRaw(t, pitB, func(q *playv1.FireTrapRequest) { q.TargetIds = []string{uuid.New().String()} })
 		wantTrapRefusal(t, "FireTrap(a combatant that is not there)", err, "not_found|not_found: combatant not found")
 		// Dropped in the middle of a combat, a token or a creature fires nothing: the combat's moves are the combat's.
-		if err := r.h.svc.TokenDropped(t.Context(), r.campaignID, r.mapID, r.toren.GetId(), r.master.id, trapSquare(14, 7)); err != nil {
+		if _, err := r.h.svc.TokenDropped(t.Context(), r.campaignID, r.mapID, r.toren.GetId(), r.master.id, trapSquare(14, 7)); err != nil {
 			t.Errorf("TokenDropped(in a combat) error = %v, want none", err)
 		}
 		if got := r.stateOf(t, r.mapID, pitB.GetId()); got == mapsv1.TrapState_TRAP_STATE_TRIGGERED {
@@ -210,7 +210,7 @@ func TestTrapFiringRefusals(t *testing.T) { //nolint:tparallel // the subtests s
 		_, err := r.fireRaw(t, pitB, nil)
 		wantTrapRefusal(t, "FireTrap(no open session)", err, "failed_precondition|failed_precondition: the campaign has no open game session|GAME_SESSION_BLOCKED_REASON_NO_OPEN_SESSION")
 		// A token dropped with no session open fires nothing and is no error: only a session keeps the vitals and the history.
-		if err := r.h.svc.TokenDropped(t.Context(), r.campaignID, r.mapID, r.toren.GetId(), r.master.id, trapSquare(14, 7)); err != nil {
+		if _, err := r.h.svc.TokenDropped(t.Context(), r.campaignID, r.mapID, r.toren.GetId(), r.master.id, trapSquare(14, 7)); err != nil {
 			t.Errorf("TokenDropped(no session) error = %v, want none", err)
 		}
 		if err := r.h.svc.CreatureDropped(t.Context(), r.campaignID, r.mapID, mapCreatureOf("c-1"), r.master.id, trapSquare(14, 7)); err != nil {

@@ -60,41 +60,30 @@ A pull request that touches no file of a workflow still starts it, and its jobs 
 | `go (integration tests against CockroachDB)` | Waits for every group, the group check and the list check; the stable check for a branch protection rule. The name is stable for a branch protection rule; a preflight runs it on PostgreSQL |
 | `go (coverage)` | Merges the groups' profiles and enforces the [coverage floor](#coverage-floors) |
 
-**The groups** are defined in `.github/scripts/go-db-shard.sh`: `play-1` to `play-14`, `maps`, `characters`, `migrations-1` to `migrations-3`, `rules-1` to `rules-3`, `dungeon` (with `rules/puzzle` and the pure subpackages of `play`, `play/advantage`, `play/damagesteps`), `leak-1` to `leak-8`, and `rest`.
+**The groups** are defined in `.github/scripts/go-db-shard.sh`: `play-1` to `play-16`, `maps`, `characters`, `migrations-1` to `migrations-3`, `rules-1` to `rules-3`, `dungeon` (with `rules/puzzle` and the pure subpackages of `play`, `play/advantage`, `play/damagesteps`), `leak-1` to `leak-10`, and `rest`.
 The heavy packages are named by hand and `rest` holds everything else, so a new package lands in `rest` and is never skipped.
-The `play`, `leaktest`, `rules` and `migrations` packages are split by test: the tests that are not pinned are hashed (`cksum`) over the parts, so a new test lands in a part by itself and adding one never moves the others.
-`pinned_tests` in the script lists "test part" lines per split package: a pinned test is in that part and no other.
-In `play` and `migrations` a pin keeps a test that takes more than about a sixth of the 25-minute `-timeout` on CockroachDB away from the others: a part with a pin runs its pinned tests and no hashed one.
-`play-13` and `play-14` hold the slowest frozen tests of `play`, and `migrations-1` holds `TestMigrationsUpDownUp`, which migrates a database up, down and up again through every migration.
-In `leaktest` the pins even the shares: every part takes hashed tests too, and the pins move tests from the heavy parts to the light ones.
-The two longest are apart: `leak-4` holds `TestAHiddenWriteMovesThePlayersNumberAndNothingElse` and `leak-2` holds `TestRN10_ASourceFromAHiddenEffectReadsAsAnotherSourceOnEveryRoad`.
-To pin a test, add its line to `pinned_tests`; in a package whose pins reserve their part, use a pinned part with room or a new one (raise `split_parts` and add the part to the matrices of `backend.yml` and `nightly-hunt.yml`).
-`--check` fails for a pinned test that does not exist, a part outside the package's parts, and a package with every part reserved.
+The `play`, `leaktest`, `rules` and `migrations` packages are split by test. Which part a test runs in:
 
-A test's time is in the artifact `nightly-go-json-<group>` of a [nightly hunt](#the-nightly-hunt) run; this lists the slowest top-level tests, in seconds:
+- **A pinned test** (`pinned_tests` in the script, "test part" lines) is in its part, and that part runs nothing else.
+  Pin only a test that takes more than about a sixth of the 25-minute `-timeout` on CockroachDB by itself: `play-13` and `play-14` hold the slowest frozen tests of `play`, and `migrations-1` holds `TestMigrationsUpDownUp`, which migrates a database up, down and up again through every migration.
+- **A slow test of `play` or `leaktest`** has a row in `.github/go-test-seconds` ("package test seconds"). They go one by one, the slowest first, to the part with the least time so far, once the other tests have theirs.
+- **Any other test** goes to a part by a hash of its name, so a new test needs no row to run.
 
-```sh
-gh run download <run-id> -p 'nightly-go-json-play-*' -D times
-jq -r 'select(.Action == "pass" and .Test and (.Test | contains("/") | not)) | "\(.Elapsed) \(.Test)"' times/*/*.json | sort -rn | head -20
-```
+`--check` fails for a pinned test that does not exist, a part outside the package's parts, and a package with every part pinned.
+A row of `.github/go-test-seconds` whose test is gone counts for nothing.
 
-**Evening the shares of `leaktest`.**
-Its tests run one after another, so a part's time is the sum of its tests' times plus the compile.
-With the JSON of a green nightly hunt in `times/` (`gh run download <run-id> -p 'nightly-go-json-leak-*' -D times`), this prints each part's test seconds, run from `backend/` (the hunt runs each test three times).
-A test's time is the clock between its `run` and `pass` events, not its `Elapsed`, which leaves out its parallel subtests; the tests of `leaktest` run one after another, so the clock is the test's own.
+**The time of each test.**
+A [nightly hunt](#the-nightly-hunt) run keeps the time of every test in the artifact `nightly-go-json-<group>`.
+Write the file again when a part nears its timeout or a branch adds many tests, from the last green nights (several, because the runners' speed moves a part as much as its tests do):
 
 ```sh
-cat ../times/*/*.json > /tmp/leak.json
-for n in $(seq 1 8); do
-  jq -rs --arg re "$(../.github/scripts/go-db-shard.sh --run "leak-$n")" '
-    def seconds: capture("^(?<s>[^.Z]+)(?<f>[.][0-9]+)?Z$") | (.s + "Z" | fromdate) + ("0" + (.f // "") | tonumber);
-    [.[] | select((.Action == "run" or .Action == "pass") and .Test and (.Test | test($re)))
-      | (.Time | seconds) * (if .Action == "run" then -1 else 1 end)] | add / 3' /tmp/leak.json
-done
+gh run download <run-id> -p 'nightly-go-json-play-*' -p 'nightly-go-json-leak-*' -D times/<run-id>
+node .github/scripts/go-test-seconds.mjs times
 ```
 
-Pin tests from the heaviest part to the lightest, the largest that does not overshoot first, until the heaviest is within about a tenth of the mean.
-Average the runs of several nights: in one night, the runners' speed moves a part as much as its tests do.
+It lists the tests of 10 seconds or more.
+A test that shares the machine with others (`t.Parallel`, as in `play`) counts its own time and its parallel subtests'; one that runs alone, as in `leaktest`, counts the clock from its start to its end.
+When every part is long and none is much longer than the others, add a part: raise `split_parts` and add it to the matrices of `backend.yml` and `nightly-hunt.yml`.
 
 The tests of a split package are independent (each builds its own world, or reads nothing but its own input), so any split of them is sound.
 A group reads those tests from the `func` lines of the package's `_test.go` files, so it needs no compile to get its `-run`.
@@ -215,7 +204,7 @@ Each old offender is listed in a baseline: new code must meet the limit, and a l
 - Go tests skip `maintidx`, `mnd`, `goconst` and `forcetypeassert`: a table of cases is data.
 - The CI scripts' pass runs from the repository root, because ESLint lints no file outside its working directory.
 - The CI scripts are judged whenever the e2e lint runs: on every train, and on a push to `main` or a pull request that changes a path the `e2e` workflow selects (see [What runs when](#what-runs-when)).
-- On a pull request, `.github/go-test-complexity` selects the `backend` workflow's Go jobs, `go (lint)` included, like `.github/nolint-cap` and `.github/play-cap`.
+- On a pull request, `.github/go-test-complexity` selects the `backend` workflow's Go jobs, `go (lint)` included, like `.github/nolint-cap`, `.github/play-cap` and `.github/go-test-seconds`.
 - On a pull request, `e2e/complexity-baseline.json` selects the `e2e` workflow, because it is under `e2e/`.
 - On a pull request, every `.mjs` script directly under `.github/scripts/` selects the `e2e` workflow, whose lint job lints them.
   A script in a subdirectory does not.

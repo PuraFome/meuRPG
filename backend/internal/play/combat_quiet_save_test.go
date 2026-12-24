@@ -555,3 +555,38 @@ func TestQuietSave_ACreatureThatAppearsGetsTheOrdinaryWindow(t *testing.T) {
 		t.Errorf("window = %v, want a concentration save that holds", w)
 	}
 }
+
+// A creature the answer paralyzes loses its concentration. The line of it is the master's, as every line of an answer that
+// holds nothing, when the creature was shown to the players in between.
+func TestAQuietAnswerThatIncapacitatesTellsTheEndToTheMasterAlone(t *testing.T) {
+	t.Parallel()
+	a, e := quietFightWith(t, adultRedDragon, "condition:paralyzed", []string{"Draco"}, "Draco")
+	a.concentrate(t, "Draco", webSpell)
+	w := cloudAt(t, a, 10, 5, 1)
+	if _, err := a.master.combat.SetCombatantHidden(t.Context(), connect.NewRequest(&playv1.SetCombatantHiddenRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Draco"), IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("SetCombatantHidden() error = %v", err)
+	}
+	a.mustResist(t, w)
+	if got := byLabel(t, a.get(t, a.master), "Draco").GetConcentrationSpell(); got != "" {
+		t.Fatalf("Draco concentrates on %q, want nothing", got)
+	}
+	for _, tc := range []struct {
+		who  string
+		user *user
+		want int
+	}{{"the master", a.master, 1}, {"the caster's player", a.ana, 0}, {"another player", a.bia, 0}} {
+		n := 0
+		for _, r := range a.logSince(t, tc.user, e, 0).GetRounds() {
+			for _, en := range r.GetEntries() {
+				if en.GetConcentrationEndedKey() == webSpell {
+					n++
+				}
+			}
+		}
+		if n != tc.want {
+			t.Errorf("%s reads %d lines of the end, want %d", tc.who, n, tc.want)
+		}
+	}
+}

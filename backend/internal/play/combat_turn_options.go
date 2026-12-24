@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/command"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/npcslots"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/play/spellreason"
@@ -103,6 +104,12 @@ func (s *Service) fillTurnLists(ctx context.Context, m authz.Membership, res *pl
 	if err := s.listCreatureActionTargets(ctx, m, res, d, v, who, terrain); err != nil {
 		return err
 	}
+	if err := s.fillNPCCasting(ctx, m.CampaignID, res, v, who); err != nil {
+		return err
+	}
+	if err := s.fillFigures(ctx, m.CampaignID, res.GetOptions(), res.GetAttackTargets(), v, who, reads); err != nil {
+		return err
+	}
 	if err := s.listSpellTargets(ctx, m, res, d, v, sight, who, terrain, modes, reads.distant); err != nil {
 		return err
 	}
@@ -149,6 +156,16 @@ func (s *Service) listCreatureActionTargets(ctx context.Context, m authz.Members
 			})
 	}
 	return nil
+}
+
+// fillNPCCasting gives the master an NPC's slot table and spell attack bonus, from the reading a cast spends from.
+func (s *Service) fillNPCCasting(ctx context.Context, campaignID string, res *playv1.GetTurnOptionsResponse, v combatViewer, who playdb.Combatant) error {
+	if !v.mayGoPast() || who.Kind != kindNPC {
+		return nil
+	}
+	k, _, err := s.kitOf(ctx, nil, campaignID, who)
+	npcslots.Fill(res, k.st, slotsUsedOf(who))
+	return err
 }
 
 // markUnseenTargets marks, for the master reading the turn of a player's character, the targets

@@ -236,10 +236,15 @@ func (h *hintTable) checkRoadsOfAnEffect(t *testing.T) {
 	t.Helper()
 	const effect = readsMaster | readsCaio
 
-	h.blessBoth()
-	h.onlyHint(t, "game time", effect, func() {
+	// Game time takes from the cast of Ana's own concentration too, which she reads with its time left.
+	id := h.blessBoth()
+	h.onlyHint(t, "game time", effect|readsAna, func() {
 		h.advance()
 	})
+	mine := must(h.ana.casting.ListSpellCasts(t.Context(), rq(&playv1.ListSpellCastsRequest{CampaignId: h.campaign}))).GetActive()
+	if i := slices.IndexFunc(mine, func(c *playv1.OutsideCast) bool { return c.GetId() == id }); i < 0 || mine[i].GetDurationSeconds() != 54 {
+		t.Errorf("Ana reads %v, want the cast %s with 54 seconds left", mine, id)
+	}
 	h.onlyHint(t, "one ended effect", effect, func() {
 		h.endEffect(h.toren.GetId(), blessSpell, playv1.EffectEndScope_EFFECT_END_SCOPE_THIS)
 	})

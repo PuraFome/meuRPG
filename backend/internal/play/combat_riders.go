@@ -7,56 +7,55 @@ import (
 	"slices"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/floors"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/riders"
+	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
-// The monk's riders on a hit (SRD 5.1, Monk).
-//
-// Open Hand technique (Way of the Open Hand, level 3): whenever the monk hits with one of the
-// attacks Flurry of Blows grants, it may impose one effect on the target: a Dexterity save or
-// be knocked prone, a Strength save or be pushed up to 15 ft, or no reactions until the end of
-// the monk's next turn. Stunning Strike (level 5): on a melee weapon hit, 1 ki point; the
-// target makes a Constitution save or is stunned until the end of the monk's next turn. Both
-// use the ki save DC. A hit that qualifies opens one offer (hit_riders) per rider, open until
-// answered or the round ends. The server rolls the target's save, as it does for a spell.
-// The push moves the target's token away from the monk (combat_forced.go).
+// The monk's riders on a hit (play/riders); the push moves the target's token (combat_forced.go).
 
 const (
-	riderOpenHand = "open_hand"
-	riderStunning = "stunning_strike"
+	riderOpenHand = riders.OpenHand
+	riderStunning = riders.Stunning
 	// riderCreature is the rider of a creature's attack (combat_creature_rider.go).
-	riderCreature = "creature"
+	riderCreature = riders.Creature
+	// riderReminder is the reminder of what an attack's text says after the hit (statblock.AfterHit).
+	riderReminder = riders.Reminder
 
-	choiceProne       = "prone"
-	choicePush        = "push"
-	choiceNoReactions = "no_reactions"
-	choiceStun        = "stun"
-	choiceDecline     = "decline"
-	choiceApply       = "apply"
+	choiceProne       = riders.Prone
+	choicePush        = riders.Push
+	choiceNoReactions = riders.NoReactions
+	choiceStun        = riders.Stun
+	choiceDecline     = riders.Decline
+	choiceApply       = riders.Apply
 
 	effectStunningStrike = "effect:stunning-strike"
 	effectNoReactions    = "effect:open-hand-no-reactions"
 
-	riderSaved   = "saved"
-	riderFailed  = "failed"
-	riderApplied = "applied"
-	riderDecl    = "declined"
+	riderSaved   = riders.Saved
+	riderFailed  = riders.Failed
+	riderApplied = riders.Applied
+	riderDecl    = riders.Declined
 )
 
 // riderEvent is the line of an answered rider.
 type riderEvent struct {
 	Choice string `json:"choice"`
 	Result string `json:"result"`
+	// Reminder marks the closing of a reminder: no line in the log, and the undo passes over it.
+	Reminder bool `json:"reminder,omitempty"`
 	// OwnersOnly is the line of a spell's hit effect: its save tells that the effect has one, so only the master, the
 	// attacker's player and the target's player get it (RN-10).
 	OwnersOnly bool `json:"owners_only,omitempty"`
@@ -86,8 +85,11 @@ type riderEvent struct {
 	ConditionKey  string `json:"condition_key,omitempty"`
 	ConditionName string `json:"condition_name,omitempty"`
 	Given         bool   `json:"given,omitempty"`
-	// NoEffectWhy says why a ward or an immunity kept a creature's condition off; the reason is the master's alone.
+	// NoEffectWhy says why a ward or an immunity kept a creature's condition off, or why a feature's effect gave its
+	// target nothing: the reason is the master's alone. KeptOff is the condition a ward kept a feature's effect from
+	// giving, empty for an immunity, which no player learns.
 	NoEffectWhy string `json:"no_effect_why,omitempty"`
+	KeptOff     string `json:"kept_off,omitempty"`
 	EscapeDC    int32  `json:"escape_dc,omitempty"`
 	Duration    string `json:"duration,omitempty"`
 	RepeatSave  bool   `json:"repeat_save,omitempty"`
@@ -100,25 +102,19 @@ type riderEvent struct {
 	// alone (combat_legendary_hold.go).
 	Resisted   bool  `json:"resisted,omitempty"`
 	ResistLeft int32 `json:"resist_left,omitempty"`
+	// SourceName is the name of the feature of a feature's offer (combat_feature_riders.go).
+	SourceName string `json:"source_name,omitempty"`
+	// RiderID is the offer a feature's answer used, and Closed the others it closed: what its undo opens again.
+	RiderID string `json:"rider_id,omitempty"`
+	// Area says the move reached an area a spell keeps on the map in a way the undo of the answer does not put back: it asked
+	// a save or slowed the creature, or followed it as its own aura. A damage that asks no save goes with the answer.
+	Area bool `json:"area,omitempty"`
+	// Hit is what a feature's effect changed at once on its target, for the undo of the answer.
+	Hit    *castHit `json:"hit,omitempty"`
+	Closed []string `json:"closed_rider_ids,omitempty"`
 	// save is the target's save as it was rolled, kept for the hold of a creature with Legendary Resistance; it is
 	// never stored with the event.
 	save *saveRoll
-}
-
-// ridersFor says which riders a hit offers: Open Hand for a Flurry of Blows hit, Stunning
-// Strike for a melee weapon hit; only a player's character with the feature.
-func ridersFor(attacker playdb.Combatant, attack link.Attack, sheet link.Sheet, flurry bool) []string {
-	if attacker.Kind != kindPlayer || attack.Spell || !attack.Melee || attack.Save || sheet.Traits.KiSaveDC <= 0 {
-		return nil
-	}
-	var out []string
-	if flurry && sheet.Traits.OpenHand {
-		out = append(out, riderOpenHand)
-	}
-	if sheet.Traits.StunningStrike {
-		out = append(out, riderStunning)
-	}
-	return out
 }
 
 // offerRiders opens the offers of a hit.
@@ -126,7 +122,7 @@ func (s *Service) offerRiders(ctx context.Context, c *combatTx, attacker, target
 	if target.Side == attacker.Side {
 		return nil
 	}
-	for _, kind := range ridersFor(attacker, attack, sheet, flurry) {
+	for _, kind := range riders.Monk(attacker.Kind == kindPlayer, attack, sheet.Traits, flurry) {
 		if _, err := c.q.InsertHitRider(ctx, playdb.InsertHitRiderParams{
 			EncounterID: c.enc.ID, AttackerID: attacker.ID, TargetID: target.ID, Kind: kind, Round: c.enc.Round, CreatedAt: c.now,
 		}); err != nil {
@@ -136,79 +132,48 @@ func (s *Service) offerRiders(ctx context.Context, c *combatTx, attacker, target
 	return nil
 }
 
-func riderKindProto(kind string) playv1.HitRiderKind {
-	switch kind {
-	case riderOpenHand:
-		return playv1.HitRiderKind_HIT_RIDER_KIND_OPEN_HAND
-	case riderCreature:
-		return playv1.HitRiderKind_HIT_RIDER_KIND_CREATURE
-	}
-	return playv1.HitRiderKind_HIT_RIDER_KIND_STUNNING_STRIKE
-}
-
 // hitRidersView builds the open offers the viewer reads: the master's all, a player's the
 // ones of their own character, on a target they see (RN-10, RN-20).
 func (d *encounterData) hitRidersView(v combatViewer, vitals map[string]*playv1.CharacterVitals) []*playv1.HitRiderOffer {
 	var out []*playv1.HitRiderOffer
 	for _, r := range d.riders {
-		if r.Used || r.Round != d.enc.Round {
+		if r.Used || r.Round != d.enc.Round || r.Kind == riders.Feature {
 			continue
 		}
 		a, okA := combatantByID(d.cs, r.AttackerID)
 		t, okT := combatantByID(d.cs, r.TargetID)
 		// Only the master and the attacker's own player see the offer, and only on a target they see; a
-		// creature's rider is the master's alone.
-		mayRead := v.master || (v.owns(a) && r.Kind != riderCreature)
-		if !okA || !okT || a.Defeated || !mayRead || !v.sees(t) {
+		// creature's rider and a reminder are the master's alone. A reminder stays when its attacker falls: what the text
+		// says still holds.
+		if !okA || !okT || (a.Defeated && r.Kind != riderReminder) || !v.mayAnswer(r.Kind, a) || !v.sees(t) {
 			continue
 		}
-		offer := &playv1.HitRiderOffer{Id: r.ID, Kind: riderKindProto(r.Kind), AttackerId: r.AttackerID, TargetId: r.TargetID, ActionKey: conv.OrZero(r.ActionKey)}
-		for _, res := range vitals[a.CharacterID].GetResources() {
-			if res.GetKey() == resKi {
-				offer.KiLeft = max(res.GetTotal()-res.GetUsed(), 0)
-			}
-		}
-		out = append(out, offer)
+		out = append(out, offerProto(r, a, t, vitals))
 	}
 	return out
 }
 
-// riderChoiceOf checks that the choice belongs to the rider.
-func riderChoiceOf(kind string, in playv1.HitRiderChoice) (string, error) {
-	var choice string
-	switch in {
-	case playv1.HitRiderChoice_HIT_RIDER_CHOICE_PRONE:
-		choice = choiceProne
-	case playv1.HitRiderChoice_HIT_RIDER_CHOICE_PUSH:
-		choice = choicePush
-	case playv1.HitRiderChoice_HIT_RIDER_CHOICE_NO_REACTIONS:
-		choice = choiceNoReactions
-	case playv1.HitRiderChoice_HIT_RIDER_CHOICE_STUN:
-		choice = choiceStun
-	case playv1.HitRiderChoice_HIT_RIDER_CHOICE_APPLY:
-		choice = choiceApply
-	case playv1.HitRiderChoice_HIT_RIDER_CHOICE_DECLINE:
-		return choiceDecline, nil
+// offerProto is the open offer as the view writes it: the ki the attacker has left, and for a reminder whether the
+// target is at 0.
+func offerProto(r playdb.HitRider, a, t playdb.Combatant, vitals map[string]*playv1.CharacterVitals) *playv1.HitRiderOffer {
+	offer := &playv1.HitRiderOffer{Id: r.ID, Kind: riders.KindProto(r.Kind), AttackerId: r.AttackerID, TargetId: r.TargetID, ActionKey: conv.OrZero(r.ActionKey)}
+	if r.Kind == riderReminder {
+		offer.TargetAtZero = targetAtZero(t, vitals)
 	}
-	ok := (kind == riderCreature && choice == choiceApply) || (kind == riderOpenHand && slices.Contains([]string{choiceProne, choicePush, choiceNoReactions}, choice)) ||
-		(kind == riderStunning && choice == choiceStun)
-	if !ok {
-		return "", connect.NewError(connect.CodeInvalidArgument, errors.New("the choice is not one this offer has"))
+	for _, res := range vitals[a.CharacterID].GetResources() {
+		if res.GetKey() == resKi {
+			offer.KiLeft = max(res.GetTotal()-res.GetUsed(), 0)
+		}
 	}
-	return choice, nil
+	return offer
 }
 
-// riderSaveAbility is the ability of the target's save for a choice ("" for none).
-func riderSaveAbility(choice string) string {
-	switch choice {
-	case choiceProne:
-		return "dex"
-	case choicePush:
-		return "str"
-	case choiceStun:
-		return "con"
+// targetAtZero says the target is at 0 hit points: a character's vitals say it, and a combatant's own hit points otherwise.
+func targetAtZero(t playdb.Combatant, vitals map[string]*playv1.CharacterVitals) bool {
+	if backedByCharacter(t) {
+		return vitalsdiff.IsDown(vitals[t.CharacterID])
 	}
-	return ""
+	return t.Defeated || (t.HpCurrent != nil && *t.HpCurrent == 0)
 }
 
 // UseHitRider implements playv1connect.CombatServiceHandler.
@@ -218,6 +183,9 @@ func (s *Service) UseHitRider(
 ) (*connect.Response[playv1.UseHitRiderResponse], error) {
 	m, _, _, err := memberCall(ctx, req.Msg.GetCampaignId(), req.Msg.GetIdempotencyKey(), req.Msg.GetEncounterId())
 	if err != nil {
+		return nil, err
+	}
+	if err := refuseConfirmed(ctx, req.Msg); err != nil {
 		return nil, err
 	}
 	return s.useHitRider(ctx, m, req.Msg)
@@ -241,7 +209,7 @@ func (s *Service) useHitRider(ctx context.Context, m authz.Membership, msg *play
 		return nil, s.dbError(ctx, "answer a rider", err)
 	}
 	out, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
-		s.publishEncounterChanged(ctx, m.CampaignID, d.enc)
+		s.publishRiderAnswered(ctx, m.CampaignID, d, res.event)
 		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, res.event == nil || !res.event.Secret)
 		if res.event != nil && res.event.Rider != nil {
 			s.publishPushed(ctx, m.CampaignID, d, []*forcedMove{res.event.Rider.Pushed})
@@ -267,20 +235,25 @@ func (s *Service) answerRider(ctx context.Context, c *combatTx, m authz.Membersh
 	if err != nil {
 		return actionEvent{}, err
 	}
-	if err := s.riderHeld(ctx, c); err != nil {
-		return actionEvent{}, err
+	if row.Kind == riderReminder {
+		return s.closeReminder(ctx, c, row, attacker, target, msg.GetChoice())
 	}
-	choice, err := riderChoiceOf(row.Kind, msg.GetChoice())
+	choice, ability, feature, err := s.readAnswer(ctx, c, m, row, attacker, msg)
 	if err != nil {
 		return actionEvent{}, err
 	}
-	guard, err := s.guardRider(ctx, c, row, target, choice)
+	guard, err := s.guardRider(ctx, c, row, target, choice, ability)
 	if err != nil {
 		return actionEvent{}, err
 	}
 	ev := actionEvent{Round: c.enc.Round, Secret: secretOf(attacker, target), Actor: attacker.ID, Target: target.ID, Key: row.Kind}
-	re := &riderEvent{Choice: choice, Result: riderDecl}
-	if err := s.applyAnswer(ctx, c, m, cs, row, attacker, target, choice, re); err != nil {
+	re := &riderEvent{Choice: choice, Result: riderDecl, RiderID: row.ID}
+	apply := func() error { return s.applyAnswer(ctx, c, m, cs, row, attacker, target, choice, re) }
+	if feature != nil {
+		apply = func() error { return s.applyFeature(ctx, c, m, cs, row, attacker, target, feature, re) }
+	}
+	c.areaTouched = false
+	if err := apply(); err != nil {
 		guard.abort(ctx, c)
 		return actionEvent{}, err
 	}
@@ -290,7 +263,9 @@ func (s *Service) answerRider(ctx context.Context, c *combatTx, m authz.Membersh
 		}
 		return held, err
 	}
+	re.Area = c.areaTouched
 	ev.Rider = re
+	ev.Secret = ev.Secret || dismissedByMaster(row.Kind, attacker, choice)
 	ev, err = s.closeRider(ctx, c, row, attacker, choice, ev)
 	if err != nil {
 		guard.abort(ctx, c)
@@ -300,6 +275,63 @@ func (s *Service) answerRider(ctx context.Context, c *combatTx, m authz.Membersh
 		return actionEvent{}, err
 	}
 	return ev, nil
+}
+
+// closeReminder closes a reminder: it is no action, so nothing is rolled or held and the log gets no line.
+func (s *Service) closeReminder(ctx context.Context, c *combatTx, row playdb.HitRider, attacker, target playdb.Combatant, in playv1.HitRiderChoice) (actionEvent, error) {
+	choice, ok := riders.ChoiceOf(row.Kind, in)
+	if !ok {
+		return actionEvent{}, errRiderChoice()
+	}
+	return s.closeRider(ctx, c, row, attacker, choice, actionEvent{
+		Round: c.enc.Round, Secret: true, Actor: attacker.ID, Target: target.ID, Key: row.Kind,
+		Rider: &riderEvent{Choice: choice, Result: riderDecl, Reminder: true},
+	})
+}
+
+// errRiderChoice refuses a choice the offer does not take.
+func errRiderChoice() error {
+	return connect.NewError(connect.CodeInvalidArgument, errors.New("the choice is not one this offer has"))
+}
+
+// dismissedByMaster says the answer is the master's refusal of a feature's offer of a creature with no player: nobody
+// else learns that there was an offer, so the line is the master's alone and no player is told of a change (RN-10).
+func dismissedByMaster(kind string, attacker playdb.Combatant, choice string) bool {
+	return kind == riders.Feature && attacker.UserID == nil && choice == choiceDecline
+}
+
+// publishRiderAnswered tells the combat changed by an answer, the master alone for a closed reminder and for a dismissed
+// offer of his own.
+func (s *Service) publishRiderAnswered(ctx context.Context, campaignID string, d *encounterData, ev *actionEvent) {
+	if ev != nil && ev.Rider != nil {
+		if a, ok := combatantByID(d.cs, ev.Actor); ev.Rider.Reminder || (ok && dismissedByMaster(ev.Key, a, ev.Rider.Choice)) {
+			s.publishEncounterChangedToMaster(ctx, campaignID, d.enc)
+			return
+		}
+	}
+	s.publishEncounterChanged(ctx, campaignID, d.enc)
+}
+
+// readAnswer checks that the offer can be answered now, with the rules the master confirmed, and reads the choice of the
+// answer and the save it rolls; a feature's offer is read against its rider.
+func (s *Service) readAnswer(ctx context.Context, c *combatTx, m authz.Membership, row playdb.HitRider, attacker playdb.Combatant, msg *playv1.UseHitRiderRequest) (string, string, *riders.Call, error) {
+	c.warn.Confirm(msg.GetConfirmedRules()...)
+	if err := s.riderHeld(ctx, c); err != nil {
+		return "", "", nil, err
+	}
+	if row.Kind == riders.Feature {
+		f, err := s.featureCallOf(ctx, c, m, row, attacker, msg)
+		if err != nil {
+			return "", "", nil, err
+		}
+		ability := f.Ability()
+		return f.Choice, ability, f, nil
+	}
+	choice, ok := riders.ChoiceOf(row.Kind, msg.GetChoice())
+	if !ok {
+		return "", "", nil, errRiderChoice()
+	}
+	return choice, riders.SaveAbility(choice), nil, nil
 }
 
 // applyAnswer applies the choice of an offer: a creature's rider, a monk's rider, or nothing for a decline.
@@ -318,25 +350,21 @@ func (s *Service) applyAnswer(ctx context.Context, c *combatTx, m authz.Membersh
 func (s *Service) riderOffer(ctx context.Context, c *combatTx, m authz.Membership, cs []playdb.Combatant, riderID string) (playdb.HitRider, playdb.Combatant, playdb.Combatant, error) {
 	v := c.viewer(m, cs)
 	row, err := c.q.GetHitRider(ctx, playdb.GetHitRiderParams{EncounterID: c.enc.ID, ID: riderID})
-	if err != nil {
-		if !v.master {
-			return row, playdb.Combatant{}, playdb.Combatant{}, connect.NewError(connect.CodePermissionDenied, errors.New("only the monk's player or the master may answer"))
-		}
-		return row, playdb.Combatant{}, playdb.Combatant{}, connect.NewError(connect.CodeNotFound, errors.New("offer not found"))
+	if errors.Is(err, pgx.ErrNoRows) { // the same for who has no such offer: an offer gone with its hit is not there either
+		return row, playdb.Combatant{}, playdb.Combatant{}, errRiderOver()
 	}
-	if row.Kind == riderCreature && !v.master { // a creature's rider is the master's: a player is told nothing of an NPC's attack (RN-10)
-		return row, playdb.Combatant{}, playdb.Combatant{}, connect.NewError(connect.CodePermissionDenied, errors.New("only the monk's player or the master may answer"))
+	if err != nil {
+		return row, playdb.Combatant{}, playdb.Combatant{}, fmt.Errorf("find the offer: %w", err)
 	}
 	attacker, okA := combatantByID(cs, row.AttackerID)
 	target, okT := combatantByID(cs, row.TargetID)
+	// A player is told the same of an offer that is not theirs to read as of one that does not exist (RN-10).
+	_, _, live := featureLive(c.enc, v, row, cs)
+	if !v.mayAnswer(row.Kind, attacker) || (row.Kind == riders.Feature && !live) {
+		return row, playdb.Combatant{}, playdb.Combatant{}, errRiderOver()
+	}
 	if !okA || !okT {
 		return row, attacker, target, connect.NewError(connect.CodeNotFound, errors.New("offer not found"))
-	}
-	if _, err := findCombatant(cs, attacker.ID, v); err != nil {
-		return row, attacker, target, err
-	}
-	if err := v.mayAct(attacker); err != nil {
-		return row, attacker, target, err
 	}
 	if row.Used || row.Round != c.enc.Round {
 		return row, attacker, target, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_UNSPECIFIED, "the offer was answered or its round is over")
@@ -397,27 +425,15 @@ func (s *Service) spendStunKi(ctx context.Context, c *combatTx, m authz.Membersh
 	return err
 }
 
-// riderAgainst is what the saving throw of a rider's choice is against: the condition the choice puts on a
-// target that fails it.
-func riderAgainst(choice string) []string {
-	switch choice {
-	case choiceProne:
-		return []string{condProne}
-	case choiceStun:
-		return []string{conditionStunned}
-	}
-	return nil
-}
-
 // rollRiderOutcome sets what the rider's result says and tells whether the choice lands: a choice
 // with no save lands, one with a save lands only when the target fails it.
 func (s *Service) rollRiderOutcome(ctx context.Context, c *combatTx, m authz.Membership, cs []playdb.Combatant, target playdb.Combatant, choice string, dc int32, re *riderEvent) (bool, error) {
-	ability := riderSaveAbility(choice)
+	ability := riders.SaveAbility(choice)
 	if ability == "" {
 		re.Result = riderApplied
 		return true, nil
 	}
-	saved, err := s.rollRiderSave(ctx, c, m, cs, target, ability, riderAgainst(choice), dc, re)
+	saved, err := s.rollRiderSave(ctx, c, m, cs, target, ability, riders.Against(choice), dc, re)
 	if err != nil {
 		return false, err
 	}
@@ -447,13 +463,13 @@ func (s *Service) riderConsequence(ctx context.Context, c *combatTx, cs []playdb
 // riderKnocksProne gives the target the Prone condition unless it is immune or already has it; a rider knocked prone
 // owes a save (combat_mount_save.go).
 func (s *Service) riderKnocksProne(ctx context.Context, c *combatTx, target playdb.Combatant) error {
-	if immune, err := c.immuneToCondition(ctx, target, condProne); err != nil || immune {
+	if immune, err := c.immuneToCondition(ctx, target, contestrule.CondProne); err != nil || immune {
 		return err
 	}
-	if slices.Contains(target.Conditions, condProne) || len(target.Conditions) >= maxConditions {
+	if slices.Contains(target.Conditions, contestrule.CondProne) || len(target.Conditions) >= maxConditions {
 		return nil
 	}
-	if err := setConditionsOf(ctx, c, target, withCondition(target.Conditions, condProne)); err != nil {
+	if err := setConditionsOf(ctx, c, target, contestrule.WithCondition(target.Conditions, contestrule.CondProne)); err != nil {
 		return err
 	}
 	return s.riderProne(ctx, c, target.ID)
@@ -552,68 +568,14 @@ func (s *Service) rollRiderSave(ctx context.Context, c *combatTx, m authz.Member
 	return s.resistRiderSave(ctx, c, target, re, saved)
 }
 
-// riderLogProto is the line of an answered rider: the target's roll for the master and, when
-// the target is a player's character, its player (RN-20: the monk's player reads how the save
-// ended, never an NPC's roll); the DC for the master, and for that player when the table shows
-// the DC of a save (showDC).
+// riderLogProto is the line of an answered rider as a viewer reads it (riders.LogProto).
 func riderLogProto(r *riderEvent, numbers, showDC bool) *playv1.CombatLogHitRider {
-	out := &playv1.CombatLogHitRider{}
-	switch r.Choice {
-	case choiceProne:
-		out.Choice = playv1.HitRiderChoice_HIT_RIDER_CHOICE_PRONE
-	case choicePush:
-		out.Choice = playv1.HitRiderChoice_HIT_RIDER_CHOICE_PUSH
-	case choiceNoReactions:
-		out.Choice = playv1.HitRiderChoice_HIT_RIDER_CHOICE_NO_REACTIONS
-	case choiceStun:
-		out.Choice = playv1.HitRiderChoice_HIT_RIDER_CHOICE_STUN
-	case choiceApply:
-		out.Choice = playv1.HitRiderChoice_HIT_RIDER_CHOICE_APPLY
-	default:
-		out.Choice = playv1.HitRiderChoice_HIT_RIDER_CHOICE_DECLINE
-	}
-	out.Result = riderResultProto(r.Result)
-	out.PushedFt, out.PushNoMap, out.PushStopped = pushedFt(r.Pushed), pushedNoMap(r.Pushed), pushedStopped(r.Pushed)
-	if r.ActionKey != "" {
-		out.ActionKey, out.ActionNamePt = r.ActionKey, r.ActionName
-		if r.Given {
-			out.ConditionKey, out.ConditionNamePt, out.DurationText, out.RepeatSave = r.ConditionKey, r.ConditionName, r.Duration, r.RepeatSave
-		}
-		if showDC { // the stat block's numbers are the master's alone
-			out.EscapeDc = r.EscapeDC
-		}
-	}
-	if r.OwnersOnly && r.ConditionName != "" { // a spell's save: the condition a failed save gave and how long it lasts
-		out.ConditionNamePt, out.DurationText = r.ConditionName, r.Duration
-	}
-	if numbers && r.D20 > 0 {
-		riderNumbersProto(out, r, showDC)
-	}
-	return out
-}
-
-// riderResultProto is how an answered rider ended, as the line reads it.
-func riderResultProto(result string) playv1.HitRiderLogResult {
-	switch result {
-	case riderSaved:
-		return playv1.HitRiderLogResult_HIT_RIDER_LOG_RESULT_SAVED
-	case riderFailed:
-		return playv1.HitRiderLogResult_HIT_RIDER_LOG_RESULT_FAILED
-	case riderApplied:
-		return playv1.HitRiderLogResult_HIT_RIDER_LOG_RESULT_APPLIED
-	}
-	return playv1.HitRiderLogResult_HIT_RIDER_LOG_RESULT_DECLINED
-}
-
-// riderNumbersProto sets the roll of the save on the line: the d20, the total, what the die counted as and the DC.
-func riderNumbersProto(out *playv1.CombatLogHitRider, r *riderEvent, showDC bool) {
-	out.Numbers, out.D20, out.SaveTotal = true, r.D20, r.Total
-	if r.CountedAs != 0 {
-		out.TreatedAs, out.TreatedAsSource = new(r.CountedAs), floors.LegacySource(r.CountedBy)
-	}
-	if showDC { // the DC is the master's, and the target's player's when the table shows it
-		out.Dc = r.DC
-	}
+	return riders.LogProto(riders.Line{
+		Choice: r.Choice, Result: r.Result, PushedFt: pushedFt(r.Pushed), NoMap: pushedNoMap(r.Pushed), Stopped: pushedStopped(r.Pushed),
+		ActionKey: r.ActionKey, ActionName: r.ActionName, Duration: r.Duration, ConditionKey: r.ConditionKey, ConditionName: r.ConditionName,
+		RepeatSave: r.RepeatSave, Given: r.Given, EscapeDC: r.EscapeDC, OwnersOnly: r.OwnersOnly, SourceName: r.SourceName,
+		D20: r.D20, Total: r.Total, DC: r.DC, CountedAs: r.CountedAs, CountedSource: floors.LegacySource(r.CountedBy),
+	}, numbers, showDC)
 }
 
 // creatureRiderForPlayer takes from a creature rider's line what a player may not read: the stat block's key,

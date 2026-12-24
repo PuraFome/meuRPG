@@ -9,6 +9,14 @@
     ],
     "vitals": [
       "x"
+    ],
+    "creatures": [
+      "x"
+    ],
+    "setup": true,
+    "setupAll": true,
+    "setupOwners": [
+      "x"
     ]
   }
 }

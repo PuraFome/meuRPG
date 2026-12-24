@@ -10,9 +10,9 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 )
 
-// affectZone is what the cast of a spell that keeps an area does: the area goes on the map as a
-// zone. Web also keeps what it always did to the creatures inside (the effect on each), so the
-// targets are hit as for any placed area; the other three hit nobody at the cast.
+// affectZone is what the cast of a spell that keeps an area does: it lays the zone, on the map or as
+// the list of who is in it, and catches who is inside when the zone asks at the cast. Web also puts its
+// effect on each creature inside, as a cast hits its targets.
 func (f *castFlow) affectZone(ctx context.Context, def zonedef.Def) error {
 	if def.KeepsCastHits {
 		for i, t := range f.targs {
@@ -24,12 +24,27 @@ func (f *castFlow) affectZone(ctx context.Context, def zonedef.Def) error {
 			return err
 		}
 	}
-	z, err := f.s.createZone(ctx, f.c, f.caster, f.sp, f.slotLevel, f.out.made.CastID, f.plan)
+	z, err := f.s.createZone(ctx, f.c, f.caster, f.sp, f.slotLevel, f.out.made.CastID, f.plan, f.targs)
 	if err != nil || z == nil {
 		return err
 	}
 	return f.s.catchWhoIsInside(ctx, f.c, z, &f.out.made)
 }
+
+// sealListed marks the event of a cast that laid its zone without a map. As for a placed area, the line is the players'
+// without the hidden creatures listed, and only a hidden caster makes it the master's alone. They stay hidden: the
+// master listed them.
+func (f *castFlow) sealListed() {
+	made := &f.out.made
+	made.Secret, made.Listed = f.caster.Hidden, true
+	for i := range made.Hits {
+		t, _ := combatantByID(f.cs, made.Hits[i].Target)
+		made.Hits[i].HiddenAtCast = t.Hidden
+	}
+}
+
+// keptArea says the server placed the cast's area on the map, or kept who is inside without one (zonedef.Laid).
+func (ev *actionEvent) keptArea() bool { return ev.Placed || ev.Listed }
 
 // catchWhoIsInside catches each creature standing in the area of a zone that has just been cast, when the zone
 // asks for it (Grease and Entangle): the ones that come in later are the business of the other triggers.
@@ -43,7 +58,7 @@ func (s *Service) catchWhoIsInside(ctx context.Context, c *combatTx, z *zone, ma
 	}
 	mark := currentMark(c) + ":cast"
 	for _, who := range cs {
-		if !placed(who) || !spaceOf(cs, who).Any(z.has) {
+		if !z.inside(cs, who) {
 			continue
 		}
 		if err := s.catchByID(ctx, c, zoneCatch{z: z, why: zoneWhyCast, mark: mark, round: c.enc.Round, made: made}, who.ID); err != nil {
@@ -53,9 +68,9 @@ func (s *Service) catchWhoIsInside(ctx context.Context, c *combatTx, z *zone, ma
 	return nil
 }
 
-// createZone puts the area of the cast on the map. It runs after the concentration is set, so the zone
-// the caster held before has already gone with it.
-func (s *Service) createZone(ctx context.Context, c *combatTx, owner playdb.Combatant, sp link.Spell, slotLevel int, castID string, plan areaPlan) (*zone, error) {
+// createZone puts the area of the cast on the map, or, without one, keeps the listed creatures as who is in it. It runs
+// after the concentration is set, so the zone the caster held before has already gone with it.
+func (s *Service) createZone(ctx context.Context, c *combatTx, owner playdb.Combatant, sp link.Spell, slotLevel int, castID string, plan areaPlan, listed []playdb.Combatant) (*zone, error) {
 	def, ok := zonedef.OfSpell(sp)
 	if !ok {
 		return nil, nil
@@ -75,6 +90,10 @@ func (s *Service) createZone(ctx context.Context, c *combatTx, owner playdb.Comb
 	case dice == "":
 		dice, dtype = def.Dice, def.DType
 	}
+	var members []byte // NULL on a map
+	if isTheatre(c.enc) {
+		members = def.Grouped(zonedef.Listed(idsOf(listed))).JSON()
+	}
 	wall := storedWall(plan.wall)
 	dc := sp.CasterDC
 	if dc == 0 {
@@ -82,10 +101,11 @@ func (s *Service) createZone(ctx context.Context, c *combatTx, owner playdb.Comb
 	}
 	row, err := c.q.InsertSpellZone(ctx, playdb.InsertSpellZoneParams{
 		EncounterID: c.enc.ID, OwnerID: owner.ID, SpellKey: sp.Key, CastID: castID, SlotLevel: clamp32(slotLevel, 0, 9),
-		OriginCol: clamp32(plan.origin.Col, 0, 1<<30), OriginRow: clamp32(plan.origin.Row, 0, 1<<30), Squares: zonedef.SquaresToJSON(plan.squares),
+		OriginCol: clamp32(plan.origin.Col, 0, 1<<30), OriginRow: clamp32(plan.origin.Row, 0, 1<<30), Squares: zonedef.SquaresToJSON(plan.kept()),
 		SaveAbility: def.Save, SaveDc: clamp32(dc, 0, 40), DamageDice: dice, DamageType: dtype,
 		Concentration: sp.Concentration, StartedRound: c.enc.Round, EndsRound: ends, CreatedAt: c.now, Def: zonedef.Stored(sp.Key, def),
 		WallSide: wall.side, WallDx: wall.dx, WallDy: wall.dy, WallLengthFt: wall.lengthFt,
+		Members: members,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("put the spell zone on the map: %w", err)
@@ -111,22 +131,26 @@ const (
 	zoneEndReplaced      = "concentration_replaced" // the caster began another concentration spell
 )
 
-// endZonesOf ends the zones a combatant's concentration holds, with a line for each: why they ended.
+// endZonesOf ends the zones a combatant's concentration holds, with a line for each: why they ended. The rows stay,
+// marked, and the change keeps their ids and their lines, so that the undo of the end gives them back (RN-22, RN-37).
 func (s *Service) endZonesOf(ctx context.Context, c *combatTx, owner playdb.Combatant, reason string) error {
-	rows, err := c.q.DeleteConcentrationZonesOf(ctx, owner.ID)
+	rows, err := c.q.EndConcentrationZonesOf(ctx, playdb.EndConcentrationZonesOfParams{OwnerID: owner.ID, EndedAt: c.now})
 	if err != nil {
 		return fmt.Errorf("end the spell zones: %w", err)
 	}
 	for _, z := range zonesOfRows(spellZones(rows)) {
 		c.zoneChanged(z)
+		c.endedZones = append(c.endedZones, z.row.ID)
 		if err := s.closeZoneWindows(ctx, c, z.row.ID, endConcentration); err != nil {
 			return err
 		}
 		// Written now, not held for the end of the change: a concentration also ends outside the changes that
 		// flush the lines of the zones (the vitals a character is brought to 0 by).
-		if err := insertEvent(ctx, c, eventLastingEnded, &c.actorUserID, nil, zoneEvent(z, c.enc.Round, owner.Hidden, "ended", reason)); err != nil {
+		line, err := insertEventID(ctx, c, eventLastingEnded, &c.actorUserID, nil, zoneEvent(z, c.enc.Round, owner.Hidden, "ended", reason))
+		if err != nil {
 			return err
 		}
+		c.endedLines = append(c.endedLines, line)
 	}
 	return nil
 }

@@ -12,7 +12,9 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/featurestate"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/riders"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
@@ -76,7 +78,7 @@ func onlyWhatComesOut(ev actionEvent, removed partRecord) actionEvent {
 	if ev.FeatureBefore == nil {
 		return ev
 	}
-	kept := map[string]*featureEntry{}
+	kept := map[string]*featurestate.Entry{}
 	if feature := onceFeatureOf(removed); feature != "" {
 		if entry, ok := ev.FeatureBefore[feature]; ok {
 			kept[feature] = entry
@@ -91,9 +93,9 @@ func onlyWhatComesOut(ev actionEvent, removed partRecord) actionEvent {
 func onceFeatureOf(part partRecord) string {
 	switch {
 	case part.Key == combat.ExtraSneakAttack:
-		return featureSneakAttack
+		return featurestate.SneakAttack
 	case part.Key == combat.ExtraColossusSlayer:
-		return featureColossusSlayer
+		return featurestate.ColossusSlayer
 	case part.Once:
 		return part.Key
 	}
@@ -133,11 +135,14 @@ func (s *Service) rollToTakeBack(ctx context.Context, c *combatTx, recent []play
 		}
 		return row, ev, nil
 	}
-	riders, err := c.q.ListHitRiders(ctx, c.enc.ID)
+	offers, err := c.q.ListHitRiders(ctx, c.enc.ID)
 	if err != nil {
 		return row, ev, fmt.Errorf("list the riders: %w", err)
 	}
-	if slices.ContainsFunc(riders, func(h playdb.HitRider) bool { return h.Used && conv.OrZero(h.PendingID) == p.ID }) {
+	answered := func(h playdb.HitRider) bool { // a feature's row used with no choice was closed by another offer of its rider
+		return h.Used && (h.Kind != riders.Feature || h.Choice != nil) && conv.OrZero(h.PendingID) == p.ID
+	}
+	if slices.ContainsFunc(offers, answered) {
 		return row, ev, nothing
 	}
 	return row, ev, nil
@@ -156,6 +161,7 @@ func isLastAction(recent []playdb.ListRecentSessionEventsRow, encounterID string
 // attacker's, applied, not a cast's, on a target that holds hit points, its roll is the last action (rollToTakeBack) and a part
 // of it can come out (mayComeOut). The checks that need the transaction (the target's hit points as the roll left them) stay
 // with the take-out, which refuses with UNDO_TARGET_CHANGED.
+// A damage with a second creature is listed too, though its take-out is refused (noSecondCreature): the screen says why there.
 func (s *Service) takeOutListing(ctx context.Context, d *encounterData, attacker playdb.Combatant) (playdb.PendingDamage, bool, error) {
 	recent, err := s.queries.ListRecentSessionEvents(ctx, playdb.ListRecentSessionEventsParams{GameSessionID: d.enc.GameSessionID, Limit: recentEvents})
 	if err != nil {

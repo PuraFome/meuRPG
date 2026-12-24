@@ -87,6 +87,7 @@ func (s *Service) effectViewerFor(ctx context.Context, m authz.Membership, d *en
 	if err != nil {
 		return nil, s.dbError(ctx, "read the rules content", err)
 	}
+	d = d.asTold(v)
 	ev := &effectViewer{s: s, m: m, v: v, d: d, content: content, names: names, byID: combatantsByID(d.cs)}
 	return ev, nil
 }
@@ -260,7 +261,7 @@ func (ev *effectViewer) card(g effectGroup, onTarget string) *playv1.LastingEffe
 		out.PlayerVisible, out.Audience, out.PlayerLabel = f.PlayerVisible, effecttext.AudienceProto(f.Audience), conv.OrZero(f.PlayerLabel)
 		out.EndTextPt = ev.endText(f, caster)
 		if f.PlayerVisible {
-			out.PlayersSeePt = ev.labelForOthers(f)
+			out.PlayersSeePt = ev.labelForOthers(toldRow(f))
 		}
 	}
 	return out
@@ -357,8 +358,13 @@ func (ev *effectViewer) cardSaves(out *playv1.LastingEffect, f playdb.CombatantS
 // cardNotes puts the tags, how to break free and what the effect changes on its card.
 func (ev *effectViewer) cardNotes(out *playv1.LastingEffect, f playdb.CombatantState, def *rules.EffectDef) {
 	if def != nil {
-		out.TagsPt = append(append(append([]string{}, effectmods.RowTags(def, effectModifiers(f))...), effecttext.ModifierTagsPT(conv.OrZero(f.SourceKey), effectModifiers(f))...), effecttext.SpentTagsPT(f.SpentAt != nil)...)
 		out.BreakFreeAbility, out.ChangesPt = def.BreakFree, append(out.ChangesPt, def.ChangesPT...)
+	}
+	if def != nil && !effectmods.IsInert(f.Modifiers) { // a row that gives nothing has no tag to read
+		out.TagsPt = append(append(append([]string{}, effectmods.RowTags(def, effectModifiers(f))...), effecttext.ModifierTagsPT(conv.OrZero(f.SourceKey), effectModifiers(f))...), effecttext.SpentTagsPT(f.SpentAt != nil)...)
+	}
+	if mark, ok := effectmods.MoveMarkOf(effectModifiers(f)); ok { // a mark has no definition to tag it
+		out.TagsPt = rules.EffectTagsPT([]rules.EffectModifier{mark})
 	}
 	for _, k := range f.ConditionKeys {
 		if info, ok := ev.content.ConditionInfo(k); ok {

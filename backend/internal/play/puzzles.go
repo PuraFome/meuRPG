@@ -22,6 +22,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/puzzlekinds"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 )
 
 // Puzzles (MR-038, RN-27): the master makes them in the
@@ -33,6 +34,7 @@ import (
 //     hint.
 //   - puzzles_kinds.go: one puzzlekinds.Kind per kind (lights, lock, pillars, riddle,
 //     sequence, cipher), the only place that knows what a kind is.
+//   - puzzles_kinds.go: the seam to it, which turns its refusals into the API's errors.
 //   - puzzles_rules.go: what is the same for every kind and is the master's to set:
 //     "Ao errar" (a trap, the attempts, the limits), the hints won by a skill check
 //     and the split information; and the limits worked out from the run.
@@ -211,14 +213,6 @@ const (
 	maxSolveMessage = 200
 )
 
-// The stored names of the "Ao resolver" actions (puzzles.solve_action).
-const (
-	solveNotify      = "notify"
-	solveOpenDoor    = "open_door"
-	solveRevealPoint = "reveal_point"
-	solveRevealClue  = "reveal_clue"
-)
-
 // The session events of a puzzle (migration 00136): IDs only.
 const (
 	eventPuzzleShown  = "puzzle_shown"
@@ -352,7 +346,7 @@ func decodePuzzle(row playdb.Puzzle) (puzzleDef, error) {
 	if d.kind = puzzlekinds.Of(d.config); d.kind == nil {
 		return puzzleDef{}, fmt.Errorf("puzzle %s has a kind this server does not know", row.ID)
 	}
-	d.onSolve.Action = solveActionOf(row.SolveAction)
+	d.onSolve.Action = words.SolveActionOf(row.SolveAction)
 	if row.HintSkill != nil && row.HintDc != nil {
 		d.hintCheck = &playv1.PuzzleHintCheck{SkillKey: *row.HintSkill, Dc: *row.HintDc}
 	}
@@ -396,30 +390,6 @@ func (d *puzzleDef) decodeParts() error {
 		d.parts = append(d.parts, &playv1.PuzzlePart{CharacterId: p.CharacterID, Text: p.Text})
 	}
 	return nil
-}
-
-func solveActionOf(stored string) playv1.PuzzleSolveAction {
-	switch stored {
-	case solveOpenDoor:
-		return playv1.PuzzleSolveAction_PUZZLE_SOLVE_ACTION_OPEN_DOOR
-	case solveRevealPoint:
-		return playv1.PuzzleSolveAction_PUZZLE_SOLVE_ACTION_REVEAL_POINT
-	case solveRevealClue:
-		return playv1.PuzzleSolveAction_PUZZLE_SOLVE_ACTION_REVEAL_CLUE
-	}
-	return playv1.PuzzleSolveAction_PUZZLE_SOLVE_ACTION_NOTIFY
-}
-
-func solveActionName(a playv1.PuzzleSolveAction) string {
-	switch a {
-	case playv1.PuzzleSolveAction_PUZZLE_SOLVE_ACTION_OPEN_DOOR:
-		return solveOpenDoor
-	case playv1.PuzzleSolveAction_PUZZLE_SOLVE_ACTION_REVEAL_POINT:
-		return solveRevealPoint
-	case playv1.PuzzleSolveAction_PUZZLE_SOLVE_ACTION_REVEAL_CLUE:
-		return solveRevealClue
-	}
-	return solveNotify
 }
 
 // --- what the master writes ---
@@ -501,7 +471,7 @@ func (s *Service) checkOnSolve(ctx context.Context, tx pgx.Tx, campaignID string
 		}
 		return "", nil, err
 	}
-	return solveActionName(action), on, nil
+	return words.SolveActionName(action), on, nil
 }
 
 func solveTargetInvalid(field string) error {
@@ -514,9 +484,9 @@ func checkNotifyOnSolve(on *playv1.PuzzleOnSolve, message string) (string, *play
 		return "", nil, solveTargetInvalid("on_solve.target")
 	}
 	if message == "" {
-		return solveNotify, nil, nil
+		return words.SolveNotify, nil, nil
 	}
-	return solveNotify, on, nil
+	return words.SolveNotify, on, nil
 }
 
 // solveTargetChecks has, for each action that aims at something, the function that
@@ -627,29 +597,6 @@ func jsonUnmarshalStrings(b []byte, out *[]string) error {
 		return fmt.Errorf("decode the stored hints: %w", err)
 	}
 	return nil
-}
-
-// The stored names of what "Ao resolver" did (puzzle_runs.solve_outcome).
-var outcomeNames = map[playv1.PuzzleSolveOutcome]string{
-	playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_NOTIFIED:               "notified",
-	playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_DOOR_OPENED:            "door_opened",
-	playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_DOOR_NOT_CLOSED:        "door_not_closed",
-	playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_POINT_REVEALED:         "point_revealed",
-	playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_POINT_ALREADY_REVEALED: "point_already_revealed",
-	playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_CLUE_REVEALED:          "clue_revealed",
-	playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_CLUE_ALREADY_HAD:       "clue_already_had",
-	playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_TARGET_GONE:            "target_gone",
-}
-
-func outcomeName(o playv1.PuzzleSolveOutcome) string { return outcomeNames[o] }
-
-func outcomeOf(stored string) playv1.PuzzleSolveOutcome {
-	for o, name := range outcomeNames {
-		if name == stored {
-			return o
-		}
-	}
-	return playv1.PuzzleSolveOutcome_PUZZLE_SOLVE_OUTCOME_UNSPECIFIED
 }
 
 // puzzleSession is the campaign's open session (not locked: for the reads), or

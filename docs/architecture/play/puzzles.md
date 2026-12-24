@@ -38,7 +38,7 @@ flowchart LR
   Storage, rounds, the repeat-guard key, "Ao resolver", hints and who sees what never look inside a kind.
   The configuration, the answer, the state and the move are a `oneof` per kind in `puzzles.proto`.
   A new kind is an implementation of `Kind` in `play/puzzlekinds`, a case in `Of` and a line in `allKinds`.
-  `judges()` says whether a move may be wrong; `move` returns a `moveOutcome` (the state, what changed, whether it was wrong, the step and, in the riddle and cipher, whether it was right: their state is empty, the answer is the move).
+  `Judges()` says whether a move may be wrong; `Move` returns a `puzzlekinds.Outcome` (the state, what changed, whether it was wrong, the step and, in the riddle and cipher, whether it was right: their state is empty, the answer is the move).
 - **One run per (session, puzzle)** (`puzzle_runs`), created on showing.
   Every change follows the same lock order: the session row, the puzzle's and the run's.
   So a session event always gets the next number, and a move waits for a "Recomeçar" in progress.

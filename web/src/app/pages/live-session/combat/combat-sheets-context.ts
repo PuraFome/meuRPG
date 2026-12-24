@@ -3,12 +3,14 @@ import { type Signal } from '@angular/core';
 import type { MatBottomSheet } from '@angular/material/bottom-sheet';
 import type { MatDialog } from '@angular/material/dialog';
 import type { DiceMode, DicePreference } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
-import type {
-  Combatant,
-  Encounter,
-  GetTurnOptionsResponse,
-  HeldRollOffer,
-  PendingDamage,
+import {
+  AreaPlacement,
+  type Combatant,
+  type Encounter,
+  type GetTurnOptionsResponse,
+  type HeldRollOffer,
+  type PendingDamage,
+  type SpellTargets,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import type { CombatClient } from '../../../core/combat/combat-client';
 import type { CombatCalls } from '../../../core/combat/combat-calls';
@@ -51,6 +53,9 @@ export interface CombatSheetsContext {
   readonly campaignId: () => string;
   readonly encounter: () => Encounter | null;
   readonly own: () => Combatant | null;
+  /** The combatant in the spotlight, whose `options()` these are and whose card the master reads: in a joint turn the NPC
+   * that still acts, not the group's first (`currentCombatantId`). */
+  readonly subject: () => Combatant | null;
   readonly isMaster: () => boolean;
   readonly state: () => CombatState;
   readonly diceMode: () => DiceMode;
@@ -82,4 +87,36 @@ export interface CombatSheetsContext {
   /** The calls that answer with the combat (a use of a feature that asks nothing is made at once) and the note of the turn it leaves. */
   readonly calls: Pick<CombatCalls, 'run'>;
   readonly note: (text: string) => void;
+}
+
+/** The NPC of the card that casts from its card, and what runs when its sheet closes. */
+export interface NpcCaster {
+  readonly who: Combatant;
+  readonly closed: () => void;
+}
+
+/** The spell is put on the map: an area, not creatures picked from a list. */
+export function isPlaced(targets: SpellTargets | undefined): boolean {
+  return !!targets && targets.placement !== AreaPlacement.UNSPECIFIED;
+}
+
+/** The player's own attack of a turn, which has a target to tap on the map: not a creature's, a reaction, a damage or a held roll's. */
+export function aimsOnMap(req: AttackOpen): boolean {
+  return !req.who && !req.asReaction && !req.resume && !req.held && !req.thrown;
+}
+
+/** The options of one combatant as they are when read: a creature's own, else the character's while the screen acts for them,
+ * or the NPC's on turn for the master. */
+export function liveOptionsOf(
+  ctx: CombatSheetsContext,
+  id: string,
+  creature: boolean,
+): () => GetTurnOptionsResponse | null {
+  return () => {
+    if (creature) {
+      return ctx.creatureOptions().get(id) ?? null;
+    }
+    const acts = ctx.own()?.id === id || (ctx.isMaster() && ctx.subject()?.id === id);
+    return acts ? ctx.options() : null;
+  };
 }

@@ -35,27 +35,28 @@ func addCastDies(ctx context.Context, c *combatTx, pendingID, name string, dmg l
 		return nil
 	}
 	own := link.Attack{Name: cmp.Or(name, "Dano da magia"), DiceCount: dmg.Count, DiceSides: dmg.Sides, DamageType: dmg.DamageType}
-	return storeBonusParts(ctx, c, own, dmg.Bonus, pendingID, dieParts(dies, c.castID))
+	_, err := storeBonusParts(ctx, c, own, dmg.Bonus, pendingID, dieParts(dies, c.castID))
+	return err
 }
 
 // cantripDies are the dice a player's options add to the hit of the cantrip the attack casts. Their casting is the one of
 // the last attack with it when the action was already spent on it (the next beam), a new one otherwise.
 func (f *attackFlow) cantripDies(ctx context.Context) ([]partRecord, error) {
 	mods := f.sheet.Traits.SpellModifiers
-	if f.attacker.Kind != kindPlayer || f.attack.Weapon || !spelloptions.HasDie(mods) {
+	if f.attacker.Kind != kindPlayer || (f.attack.Weapon && f.attack.CastSpellKey == "") || !spelloptions.HasDie(mods) {
 		return nil, nil
 	}
 	content, err := f.s.contentOf(ctx, f.c)
 	if err != nil {
 		return nil, err
 	}
-	det, _ := content.SpellDetails(f.attack.Key)
-	dies := spelloptions.CantripDies(det, mods, f.attack.DamageType)
+	det, _ := content.SpellDetails(cmp.Or(f.attack.CastSpellKey, f.attack.Key))
+	dies := spelloptions.AttackDies(det, mods, f.attack)
 	if len(dies) == 0 {
 		return nil, nil
 	}
 	f.out.made.DieCast = uuid.New().String()
-	if f.attacker.ActionUsed && !f.call.asReaction {
+	if f.attacker.ActionUsed && !f.call.asReaction && !f.attack.Weapon { // a weapon has no next beam
 		events, err := liveEvents(ctx, f.c)
 		if err != nil {
 			return nil, err

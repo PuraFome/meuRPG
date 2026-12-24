@@ -2,7 +2,7 @@
 
 A feature that a combatant may use only so often (once per turn, once per round, once per combat) leaves a mark on the combatant.
 The marks live in ONE column, `combatants.feature_state`, not in a column for each feature.
-The code is `backend/internal/play/featurestate.go`; the column is described in [Combat data](../../data/combat.md).
+The code is `backend/internal/play/featurestate` (the document) and `backend/internal/play/featurestate.go` (its moment and its write); the column is described in [Combat data](../../data/combat.md).
 A test (`TestCombatantsGainNoColumnPerFeature`, `backend/internal/archtest`) refuses a new `combatants` column that is about one feature.
 
 ## The state
@@ -29,15 +29,15 @@ The keys in use are:
 | `use:<action key>` (`useStatePrefix`) | The scope of the action's `use`: `turn`, `round` or `combat` | `UseFeature`: the uses counted in the scope. |
 
 The `use:` prefix keeps the count of a `use` apart from a mark of the same feature key: one table entry can have a `grant_action` with `use` and a once-per-turn `extra_damage`.
-`featureState.used` (the once-per-turn question) counts only an entry of scope `turn`.
+`featurestate.State.Used` (the once-per-turn question) counts only an entry of scope `turn`.
 
 ### Expiry
 
 Nothing resets an entry.
 An entry is live only while its mark matches now: a `turn` entry while `at` is the current `turnKey`, a `round` entry while `at` is the current round, a `combat` entry always.
-`featureState.live(key, now)` returns the entry only when it is live; a stale entry reads as empty.
-A write drops every stale entry (`prune`), so the document does not grow with the turns of a long combat.
-`now` is a `stateNow` made from the encounter (`stateNowOf`): the turn key and the round.
+`featurestate.State.Live(key, now)` returns the entry only when it is live; a stale entry reads as empty.
+A write drops every stale entry (`Prune`), so the document does not grow with the turns of a long combat.
+`now` is a `featurestate.Now` made from the encounter (`stateNowOf`): the turn key and the round.
 Because the combat's own turn and round are the clock, no job runs at the start of a turn to clear marks, and a mark is gone the moment the turn passes.
 The state of a combatant goes with its row: it ends with the combat.
 
@@ -51,12 +51,12 @@ The state holds only what ends with the turn, the round or the combat.
 ### Limits
 
 At most 64 keys, a key of at most 80 characters, a document of at most 8192 bytes written compact.
-The database checks the type (an object) and the size of the text jsonb gives back, 16384 bytes, which has spaces the compact document does not (`combatants_feature_state_valid`); `featureState.validate` refuses the same limits, and the keys, with an error before the statement runs.
+The database checks the type (an object) and the size of the text jsonb gives back, 16384 bytes, which has spaces the compact document does not (`combatants_feature_state_valid`); `featurestate.State.Validate` refuses the same limits, and the keys, with an error before the statement runs.
 
 ### Reading and writing inside `combatTx`
 
-A read takes the document of the combatant row already loaded (`readFeatureState(row.FeatureState)`); a document that is empty, not JSON or not an object reads as an empty state.
-A write is done inside the combat's transaction (`combatTx`), in one step: read the document, change the entries (`set`, `del`), and store the whole document with `saveFeatureState`, which prunes, validates and runs `SetCombatantFeatureState`.
+A read takes the document of the combatant row already loaded (`featurestate.Read(row.FeatureState)`); a document that is empty, not JSON or not an object reads as an empty state.
+A write is done inside the combat's transaction (`combatTx`), in one step: read the document, change the entries (`Set`, `Del`), and store the whole document with `saveFeatureState`, which prunes, validates and runs `SetCombatantFeatureState`.
 That query replaces the document by combatant id, so a roll that marks several features changes the document once.
 
 ### Undo

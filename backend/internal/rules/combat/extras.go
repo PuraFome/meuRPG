@@ -24,7 +24,10 @@ const (
 	ExtraDivineSmiteExtra = "divine-smite-extra"
 	// ExtraCastDie starts the key of the die a table feature's option adds to one damage roll of a cast
 	// ("cast-die:<feature>"); no typed damage-type sum covers it.
-	ExtraCastDie        = "cast-die:"
+	ExtraCastDie = "cast-die:"
+	// ExtraCantripBonus starts the key of an option's fixed bonus on a cantrip made with a weapon ("cantrip-bonus:<feature>"):
+	// that hit may also have the feature's extra damage, whose part has the feature's key.
+	ExtraCantripBonus   = "cantrip-bonus:"
 	ExtraHuntersMark    = "hunters-mark"
 	ExtraColossusSlayer = "colossus-slayer"
 	// The automatic lines.
@@ -52,8 +55,11 @@ const (
 
 // Extra is one line of the damage of a hit besides the weapon's own.
 type Extra struct {
-	// Key is an Extra* or Auto* constant.
+	// Key is an Extra* or Auto* constant, or the spell of a cantrip made with a weapon.
 	Key string
+	// Source is the content key the line comes from and DamageType its own damage type; both empty for the
+	// lines of the Extra* and Auto* constants, which the caller knows by their Key.
+	Source, DamageType string
 	// Count d Sides are the dice, before a critical hit doubles them; Flat is a fixed
 	// number added without rolling (Rage), never doubled.
 	Count, Sides, Flat int

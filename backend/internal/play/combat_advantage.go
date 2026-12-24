@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/beside"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/coverwire"
 	"github.com/PuraFome/meuRPG/backend/internal/play/distance"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
@@ -105,15 +106,10 @@ func (s *Service) saveCreature(ctx context.Context, tx pgx.Tx, campaignID string
 	return advantage.Down(sun.facts(creatureFacts(c, states, traits), c), down), down, nil
 }
 
-// incapacitatedKeys are the conditions that make a creature unable to act or to
-// see (SRD 5.1, Conditions): a hostile creature with one of them gives no
-// disadvantage to a ranged attacker, and an ally with one gives no Pack Tactics.
-var incapacitatedKeys = []string{"condition:incapacitated", conditionParalyzed, "condition:petrified", "condition:stunned", "condition:unconscious"}
-
 // fighting says the combatant is in the fight (not defeated, not dismissed) and
 // can act: it is not incapacitated.
 func fighting(c playdb.Combatant) bool {
-	return !c.Defeated && !c.Dismissed && !slices.ContainsFunc(incapacitatedKeys, func(k string) bool { return slices.Contains(c.Conditions, k) })
+	return !c.Defeated && !c.Dismissed && !slices.ContainsFunc(incapacitating, func(k string) bool { return slices.Contains(c.Conditions, k) })
 }
 
 // attackShape is what an attack is, for the rules of "Ranged Attacks".
@@ -346,7 +342,7 @@ func (f modeFacts) unseen(observer, subject playdb.Combatant) bool {
 // Help of an ally aimed at that target, not used and not past its helper's next turn.
 func (f modeFacts) helperOf(attacker, target playdb.Combatant) *playdb.Combatant {
 	for _, h := range f.helps {
-		if h.Kind != helpAttack || !helpsAlly(h, attacker) || conv.OrZero(h.TargetID) != target.ID {
+		if h.Kind != contestrule.HelpAttack || !helpsAlly(h, attacker) || conv.OrZero(h.TargetID) != target.ID {
 			continue
 		}
 		if helper, ok := helpHelper(f.cs, h); ok {

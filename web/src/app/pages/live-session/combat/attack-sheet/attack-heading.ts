@@ -1,5 +1,8 @@
-import { attackDetail } from '../../../../core/combat/combat-options';
+import { cantripAddsLine } from '../../../../core/combat/cantrip-line';
+import { attackDetail, damageText } from '../../../../core/combat/combat-options';
 import { orderKicker, orderSpentText } from '../../../../core/combat/commanded-words';
+import { cantripNames } from '../../../../core/combat/second-creature';
+import { joinDots } from '../../../../core/format/text';
 import type { AttackSheetData } from './attack-sheet-types';
 
 /** What the head of the attack sheet is made from. */
@@ -23,7 +26,8 @@ export function headingTitle(h: Heading): string {
   if (h.data.opportunity) {
     return `Ataque de oportunidade\u00a0· ${h.name}`;
   }
-  return h.data.legendary?.title ?? `Atacar com ${h.name}`;
+  const name = h.data.attack.castSpellKey ? cantripNames(h.name).spell : h.name;
+  return h.data.legendary?.title ?? `Atacar com ${name}`;
 }
 
 /** An opportunity attack names who attacks and what it costs; the numbers of the weapon are on the list. */
@@ -41,20 +45,39 @@ export function headingSubtitle(h: Heading): string {
   if (h.data.attackerGone) {
     return `Em ${h.target}`;
   }
-  return h.data.legendary?.subtitle ?? h.detail;
+  if (h.data.legendary) {
+    return h.data.legendary.subtitle;
+  }
+  return h.data.attack.castSpellKey ? cantripLine(who ?? '', h) : h.detail;
 }
 
-/** The kicker line: what the attack costs and its numbers; `reachFt` is the reach of an opportunity attack, else 0. */
-export function headingDetail(data: AttackSheetData, thrown: boolean, reachFt: number): string {
+/** "Brisa · com Adaga · +6 · 1d4 + 3 perfurante · Truque · +1d8 trovejante no acerto": a cantrip made with a weapon, the spell
+ * being in the title; the end is what it adds (#868). */
+function cantripLine(who: string, h: Heading): string {
+  const a = h.data.attack;
+  const bonus = `${a.attackBonus < 0 ? '−' : '+'}${Math.abs(a.attackBonus)}`;
+  const weapon = cantripNames(h.name).weapon;
+  const damage = damageText(a);
+  const line = [who, weapon && `com ${weapon}`, bonus, damage].filter(Boolean).join(' · ');
+  return joinDots([line, cantripAddsLine(a)]);
+}
+
+/** The kicker line: what the attack costs and its numbers; `reachFt` is the reach of an opportunity attack, else 0, and `none` is said of an attack with no damage. */
+export function headingDetail(
+  data: AttackSheetData,
+  thrown: boolean,
+  reachFt: number,
+  none = '',
+): string {
   const attack = data.attack;
   if (thrown || data.givenUpAttack) {
-    return `Reação · ${attackDetail(attack)}`;
+    return `Reação · ${attackDetail(attack, false, none)}`;
   }
   if (reachFt > 0) {
-    return `Reação · ${attackDetail({ ...attack, rangeFt: reachFt, longRangeFt: 0 })}`;
+    return `Reação · ${attackDetail({ ...attack, rangeFt: reachFt, longRangeFt: 0 }, false, none)}`;
   }
   const word = data.order ? orderKicker(data.order) : data.useExtraAction ? 'Ação extra' : 'Ação';
-  return `${word} · ${attackDetail(attack)}`;
+  return `${word} · ${attackDetail(attack, false, none)}`;
 }
 
 /** What a commanded creature's attack says it spent; `null` for any other attack. */

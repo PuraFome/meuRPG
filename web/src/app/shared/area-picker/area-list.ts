@@ -17,7 +17,9 @@ import { CombatantToken } from '../combatant-token/combatant-token';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CombatantToken, MatIconModule],
   template: `
-    @if (!nobody()) {
+    @if (!nobody() && empty() && rows().length === 0) {
+      <p class="note">{{ empty() }}</p>
+    } @else if (!nobody()) {
       <div class="head">
         <h4 class="head__title">{{ heading() }}</h4>
         <span class="head__count">{{ count() }}</span>
@@ -43,7 +45,7 @@ import { CombatantToken } from '../combatant-token/combatant-token';
                 @if (r.mark) {
                   <span class="mr-swatch mr-swatch--sm" [class.mr-swatch--half]="r.mark === 'half'" [class.mr-swatch--three]="r.mark === 'three'" aria-hidden="true"></span>
                 }
-                <span>{{ r.cover }}@if (r.distance) { · {{ r.distance }}}</span>
+                <span>{{ r.cover }}@if (r.cover && r.distance) { · }{{ r.distance }}</span>
               </span>
             </span>
           </li>
@@ -67,6 +69,12 @@ export class AreaList {
   readonly nobody = input<{ strong: string; rest: string } | null>(null);
   /** The line under the list (how the cover is measured), or `''`. */
   readonly note = input('');
+  /** The cast hits nobody: the live line says the count alone, with nothing about who is an ally. */
+  readonly countOnly = input(false);
+  /** Where the listed creatures are, for the live line. */
+  readonly where = input('na área');
+  /** With nobody listed and nothing to confirm (a sphere with squares near it), this sentence stands for the list. */
+  readonly empty = input('');
   /** The ids drawn as an NPC's square and as a player's creature. */
   readonly npcs = input<ReadonlySet<string>>(new Set());
   readonly creatures = input<ReadonlySet<string>>(new Set());
@@ -77,9 +85,12 @@ export class AreaList {
       return '';
     }
     const n = this.rows().length;
+    if (n === 0 && this.empty()) {
+      return this.empty();
+    }
     const allies = this.rows().filter((r) => r.ally);
-    const base = `${n} ${n === 1 ? 'criatura' : 'criaturas'} na área`;
-    if (allies.length === 0) {
+    const base = `${n} ${n === 1 ? 'criatura' : 'criaturas'} ${this.where()}`;
+    if (allies.length === 0 || this.countOnly()) {
       return base;
     }
     const names = allies.map((r) => r.label);

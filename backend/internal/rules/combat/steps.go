@@ -54,6 +54,8 @@ type Modifier struct {
 	Qualifier string `json:",omitempty"`
 	// Hidden says the source is an effect the master keeps from the players: a player reads no name for it.
 	Hidden bool `json:"hidden,omitempty"`
+	// OwnerOnly says the source is an effect that only the target's player and the master read.
+	OwnerOnly bool `json:"owner_only,omitempty"`
 	// Amount is what a StepReduction takes off the damage; it covers every damage type of a weapon
 	// attack (and, with QualifierNonmagical, only a weapon attack that is not magical).
 	Amount int `json:",omitempty"`

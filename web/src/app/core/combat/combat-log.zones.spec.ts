@@ -6,6 +6,7 @@ import {
   type CombatLogEntry,
   CombatLogEntrySchema,
   CombatLogKind,
+  CombatLogZoneMembersSchema,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { logLine } from './combat-log';
 
@@ -25,6 +26,23 @@ const text = (e: CombatLogEntry, master = false) =>
   logLine(e, '', { master, players: new Set(['Bartolo', 'Tor']) })?.text.replace(/ /g, ' ');
 
 describe('the log lines of spell zones', () => {
+  it('says who came into and left an area, and who is near the burning side', () => {
+    const e = effect({ change: CombatLogEffectChange.ZONE_MEMBERS_SET });
+    e.zoneMembers = create(CombatLogZoneMembersSchema, {
+      addedIds: ['g3'],
+      removedIds: ['g1'],
+      nearIds: ['g2'],
+    });
+    const labels = new Map([
+      ['g1', 'Goblin 1'],
+      ['g2', 'Goblin 2'],
+      ['g3', 'Goblin 3'],
+    ]);
+    expect(logLine(e, '', { master: true, players: new Set(), labels })?.text).toBe(
+      'Raio Lunar: Goblin 3 entrou; Goblin 2 ficou perto do lado que queima; Goblin 1 saiu.',
+    );
+  });
+
   it('says a zone moved, naming its caster', () => {
     expect(text(effect({ change: CombatLogEffectChange.ZONE_MOVED }))).toBe(
       'Raio Lunar de Bartolo mudou de lugar',
@@ -156,6 +174,26 @@ describe('the log lines of spell zones', () => {
     expect(text(e)).toBe(line);
   });
 
+  // The damage a mark opens when its bearer moves ("moved") is no zone meeting: the line names the spell.
+  it.each([
+    [{ awaitsRoll: true }, 'Tor se moveu: o dano de Lâmina de Brasa ainda vai ser rolado'],
+    [{ discarded: true }, 'Tor se moveu: o dano de Lâmina de Brasa foi descartado'],
+    [
+      { discarded: true, amount: 5 },
+      'Tor se moveu: 5 de dano trovejante de Lâmina de Brasa descartado',
+    ],
+  ])('says the damage of a marked creature that moved: %o', (fields, line) => {
+    const e = effect({
+      change: CombatLogEffectChange.DAMAGE,
+      reason: 'moved',
+      sourceNamePt: 'Lâmina de Brasa',
+      targetLabels: ['Tor'],
+      damageTypePt: 'trovejante',
+      ...fields,
+    });
+    expect(text(e)).toBe(line);
+  });
+
   it.each([
     ['concentration', 'Raio Lunar acabou em Bartolo: a concentração acabou'],
     ['duration', 'Raio Lunar acabou em Bartolo: o tempo da magia passou'],
@@ -176,6 +214,31 @@ describe('the log lines of spell zones', () => {
     );
     expect(text(effect({ change: CombatLogEffectChange.SAVED, abilityNamePt: 'Destreza' }))).toBe(
       'Bartolo passou no teste de Destreza contra Raio Lunar',
+    );
+  });
+});
+
+describe('the log lines of the Flaming Sphere', () => {
+  const save = (reason: string) =>
+    effect({
+      change: CombatLogEffectChange.SAVE_FAILED,
+      sourceKey: 'spell:flaming-sphere',
+      sourceNamePt: 'Esfera Flamejante',
+      targetLabels: ['Goblin 2'],
+      ability: 'dex',
+      abilityNamePt: 'Destreza',
+      reason,
+    });
+
+  it('says a turn ended near it, never inside it', () => {
+    expect(text(save('zone_end'))).toBe(
+      'O Goblin 2 terminou o turno perto da Esfera Flamejante e falhou no teste de Destreza',
+    );
+  });
+
+  it('says who the sphere ran into', () => {
+    expect(text(save('zone_ram'))).toBe(
+      'O Goblin 2 levou a batida da Esfera Flamejante e falhou no teste de Destreza',
     );
   });
 });

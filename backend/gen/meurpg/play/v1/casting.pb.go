@@ -1320,7 +1320,7 @@ type CastSpellOutsideCombatRequest struct {
 	// True: cast as a ritual, spending no slot, 10 minutes more. Refused with a slot.
 	AsRitual bool `protobuf:"varint,4,opt,name=as_ritual,json=asRitual,proto3" json:"as_ritual,omitempty"`
 	// The slot. Unset for a cantrip and for a ritual. For an NPC caster it is only
-	// recorded (an NPC has no slots to spend), and it still names the spell's level.
+	// recorded (outside a combat no slot of an NPC is counted), and it still names the spell's level.
 	Slot *SpellSlot `protobuf:"bytes,5,opt,name=slot,proto3" json:"slot,omitempty"`
 	// The targets: characters (UUIDs; for a player, an NPC is the ID of its place on the stage), at most 10. Empty for a spell that reaches only the
 	// caster, and for one that meets nobody; a spell that reaches only the caster
@@ -2209,8 +2209,10 @@ type OutsideCast struct {
 	// who does not read the name of the caster's concentration (Combatant.concentration_spell).
 	Concentrating bool `protobuf:"varint,12,opt,name=concentrating,proto3" json:"concentrating,omitempty"`
 	// Whether the spell lasts after the cast, and for how long (0: no time to count). The
-	// app does not count the time: the spell ends by EndActiveSpell, the caster's concentration,
-	// or the rest in `rest_ends`.
+	// spell ends by EndActiveSpell, the caster's concentration or the rest in `rest_ends`.
+	// For a concentration spell the time is what it has left: game time that moves outside
+	// a combat takes from it, and the spell ends when none is left. No other cast's time
+	// counts down here: the effects of other spells run out by themselves.
 	Lasts           bool                   `protobuf:"varint,13,opt,name=lasts,proto3" json:"lasts,omitempty"`
 	DurationSeconds int32                  `protobuf:"varint,14,opt,name=duration_seconds,json=durationSeconds,proto3" json:"duration_seconds,omitempty"`
 	RestEnds        RestThatEnds           `protobuf:"varint,15,opt,name=rest_ends,json=restEnds,proto3,enum=meurpg.play.v1.RestThatEnds" json:"rest_ends,omitempty"`

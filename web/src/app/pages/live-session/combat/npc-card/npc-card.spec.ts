@@ -3,7 +3,6 @@ import { MatDialog } from '@angular/material/dialog';
 import { Subject } from 'rxjs';
 
 import {
-  AreaPlacement,
   CombatantKind,
   CombatantSide,
   CoverDegree,
@@ -326,6 +325,74 @@ describe('NpcCard: the idempotency key follows the target', () => {
     expect(said?.textContent).toContain('Goblin e Lira agora estão juntos.');
   });
 
+  it("says under the NPC's result why no extra comes out of a damage that hurt a second creature", async () => {
+    TestBed.resetTestingModule();
+    const damage = {
+      id: 'p1',
+      attackerId: 'npc',
+      targetId: 't1',
+      status: PendingDamageStatus.ROLLED,
+      amount: 9,
+      parts: [{ key: 'sneak-attack', labelPt: 'Ataque Furtivo', choosable: true }],
+      partRolls: [
+        {
+          partKey: 'sneak-attack',
+          labelPt: 'Ataque Furtivo',
+          diceCount: 1,
+          diceSides: 6,
+          faces: [4],
+          flat: 0,
+          sum: 4,
+          counted: true,
+          rerolled: [],
+        },
+      ],
+      steps: [],
+      secondDice: { diceCount: 1, diceSides: 8, bonus: 3, damageTypePt: 'fogo' },
+    };
+    const enc = encounter({
+      combatants: [
+        combatant({ id: 'npc', label: 'Goblin' }),
+        combatant({ id: 't1', label: 'Kai' }),
+      ],
+    });
+    const rollAttack = vi.fn(async () => ({
+      roll: {
+        attackerId: 'npc',
+        targetId: 't1',
+        d20: { total: 18, faces: [14], modifier: 4 },
+        outcome: 1,
+        heldForReaction: false,
+      },
+      pending: damage,
+      encounter: enc,
+    }));
+    TestBed.configureTestingModule({
+      providers: [{ provide: CombatClient, useValue: fakeCombatClient({ rollAttack }) }],
+    });
+    const fixture = TestBed.createComponent(NpcCard);
+    fixture.componentRef.setInput('campaignId', 'c');
+    fixture.componentRef.setInput('encounter', enc);
+    fixture.componentRef.setInput('subject', combatant({ id: 'npc', label: 'Goblin' }));
+    fixture.componentRef.setInput('state', new CombatState());
+    fixture.componentRef.setInput('options', opts(['t1']));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const card = fixture.componentInstance as unknown as { rollApp(): Promise<void> };
+    await card.rollApp();
+    fixture.componentRef.setInput('options', {
+      ...(opts(['t1']) as object),
+      pendingDamages: [damage],
+    });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const box = (fixture.nativeElement as HTMLElement).querySelector('app-pending-damages')!;
+    expect(box.textContent!.replace(/\s+/g, ' ')).toContain(
+      'Este dano também atingiu outra criatura. Para tirar um extra, desfaça o dano e role de novo.',
+    );
+    expect(box.querySelectorAll('.take')).toHaveLength(0);
+  });
+
   it('clears the result card of the last roll when the master undoes an action (R4)', async () => {
     TestBed.resetTestingModule();
     const rollAttack = vi.fn(async () => ({
@@ -369,63 +436,6 @@ describe('NpcCard: the idempotency key follows the target', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(card.last()).toBeNull();
-  });
-});
-
-describe("NpcCard: an NPC's area spell", () => {
-  function setup(theatre: boolean) {
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [{ provide: CombatClient, useValue: {} }] });
-    const fixture = TestBed.createComponent(NpcCard);
-    const zuk = combatant({ id: 'z', label: 'Zuk' });
-    fixture.componentRef.setInput('campaignId', 'c');
-    fixture.componentRef.setInput('encounter', encounter({ combatants: [zuk] }));
-    fixture.componentRef.setInput('subject', zuk);
-    fixture.componentRef.setInput('state', {
-      apply: vi.fn(),
-      removals: () => [],
-      movedAwayText: () => '',
-      saves: () => [],
-      encounter: () => encounter({ combatants: [zuk] }),
-    } as unknown as CombatState);
-    fixture.componentRef.setInput('theatre', theatre);
-    fixture.componentRef.setInput('options', {
-      options: {
-        attacks: [],
-        spells: [
-          {
-            spell: { key: 'spell:fireball', namePt: 'Bola de Fogo', level: 3 },
-            enabled: true,
-            slots: [],
-          },
-          { spell: { key: 'spell:bless', namePt: 'Bênção', level: 1 }, enabled: true, slots: [] },
-        ],
-      },
-      attackTargets: [],
-      spellTargets: [
-        { spellKey: 'spell:fireball', placement: AreaPlacement.POINT, targets: [] },
-        { spellKey: 'spell:bless', placement: AreaPlacement.UNSPECIFIED, targets: [] },
-      ],
-      pendingDamages: [],
-    } as never);
-    const cast: string[] = [];
-    fixture.componentInstance.castArea.subscribe((k) => cast.push(k));
-    fixture.detectChanges();
-    return { el: fixture.nativeElement as HTMLElement, cast };
-  }
-
-  it('offers "Conjurar" for a spell placed on the map only, and hands its key to the page', () => {
-    const { el, cast } = setup(false);
-    const buttons = Array.from(el.querySelectorAll<HTMLButtonElement>('.area-spell'));
-    expect(buttons.map((b) => b.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
-      'auto_awesomeConjurar Bola de Fogo',
-    ]);
-    buttons[0].click();
-    expect(cast).toEqual(['spell:fireball']);
-  });
-
-  it('offers none without a map', () => {
-    expect(setup(true).el.querySelector('.area-spell')).toBeNull();
   });
 });
 

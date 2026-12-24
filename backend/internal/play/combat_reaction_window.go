@@ -72,7 +72,7 @@ type windowTrigger struct {
 	// readier's player's to read (RN-10).
 	HeldSpell string `json:"held_spell,omitempty"`
 	// Zone is the area a spell keeps on the map that asks the saving throw of an EffectSave window
-	// (zones_save.go); Phase is then "zone_enter" or "zone_start".
+	// (zones_save.go); Phase is then why it was caught (zones_trigger.go).
 	Zone string `json:"zone,omitempty"`
 	// Roll is what Cutting Words answers: "attack", "test" or "damage".
 	Roll string `json:"roll,omitempty"`
@@ -151,6 +151,8 @@ type windowTrigger struct {
 	// Quiet says the window holds nothing (holding), and Landing is what its answer lands.
 	Quiet   bool          `json:"quiet,omitempty"`
 	Landing *quietLanding `json:"landing,omitempty"`
+	// Asked says AskConcentrationSave opened the window.
+	Asked bool `json:"asked,omitempty"`
 	// ZoneRow is the zone as it stood at the catch of a quiet zone save, whose Turn is the turn of that catch.
 	ZoneRow *playdb.SpellZone `json:"zone_row,omitempty"`
 	// Reveal says the answer of a quiet zone save asked at the cast reveals the hidden creature.

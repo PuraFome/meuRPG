@@ -5,6 +5,7 @@ import {
   GetTurnOptionsResponseSchema,
   ReadiedActionSchema,
   ReadiedKind,
+  SpellTargetsSchema,
   TargetInReachSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
@@ -76,5 +77,43 @@ describe('ReadiedAimList: the targets of a readied attack', () => {
     expect(text(el)).toContain('blockFora de alcance: até');
     expect(gavels()).toEqual([]);
     expect(text(el)).not.toContain('Fora da regra');
+  });
+});
+
+describe('ReadiedAimList: a held spell that keeps its area, without a map', () => {
+  it('heads the list "Quem está na área", and the sphere with who is near it', async () => {
+    for (const [nearFt, heading] of [
+      [0, 'Quem está na área (pode ser ninguém)'],
+      [5, 'Quem você vê perto dela'],
+    ] as const) {
+      TestBed.resetTestingModule();
+      const turnOptions = vi.fn().mockResolvedValue(
+        create(GetTurnOptionsResponseSchema, {
+          spellTargets: [
+            create(SpellTargetsSchema, {
+              spellKey: 'spell:web',
+              keepsArea: true,
+              nearFt,
+              targets: [near],
+            }),
+          ],
+        }),
+      );
+      TestBed.configureTestingModule({
+        providers: [{ provide: CombatClient, useValue: fakeCombatClient({ turnOptions }) }],
+      });
+      const fixture = TestBed.createComponent(ReadiedAimList);
+      for (const [name, value] of Object.entries({
+        campaignId: 'c',
+        encounterId: 'enc',
+        readied: create(ReadiedActionSchema, { kind: ReadiedKind.SPELL, actionKey: 'spell:web' }),
+        encounter: encounter(),
+        reactorId: 'me',
+      })) {
+        fixture.componentRef.setInput(name, value);
+      }
+      await settle(fixture);
+      expect(text((fixture.nativeElement as HTMLElement).querySelector('.cap'))).toBe(heading);
+    }
   });
 });

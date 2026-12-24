@@ -1,7 +1,8 @@
 import { computed } from '@angular/core';
 
-import type { CombatantState } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import type { CombatantState, PendingDamage } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { castRows, castSubtitle, effectSentence } from '../../../../core/combat/cast-flow';
+import { joinDots } from '../../../../core/format/text';
 import { shapeText } from '../../../../core/combat/area-text';
 import { poolRollText } from '../../../../core/combat/hp-effects';
 import { releaseSubtitle, releaseTitle } from '../../../../core/combat/release-text';
@@ -23,6 +24,11 @@ import {
   slotAfter,
 } from './cast-sheet-view';
 import type { CastState } from './cast-state';
+
+/** A stat block action's damage carries its name and a key with "#": a spell's key with a name (a mark's, a weapon cantrip's) is the spell's. */
+function isStatBlockAction(p: PendingDamage | undefined): boolean {
+  return !!p?.actionNamePt && p.attackKey.includes('#');
+}
 
 /** What the sheet says about the cast: its title and subtitle, the result as told, the damage still to roll. */
 export class CastTexts {
@@ -54,6 +60,7 @@ export class CastTexts {
           hpDone: this.hpDone(),
           placedArea: !!this.area.flow,
           typing: this.s.typing(),
+          npcName: this.s.data.npcName,
         }),
   );
   /** The release's own words: before the cast, while the held spell is placed. */
@@ -64,19 +71,21 @@ export class CastTexts {
       return releaseSubtitle(data.release.reactorLabel, !!data.master);
     }
     if (this.s.done()) {
-      return doneSubtitle({
+      const circle = doneSubtitle({
         cast: this.s.cast(),
         level: data.level,
         kind: this.choices.kind(),
         placedArea: !!this.area.flow,
+        hitsNobody: this.area.hitsNobody,
         details: this.s.details(),
-        action: !!data.resume?.[0]?.actionNamePt,
+        action: isStatBlockAction(data.resume?.[0]),
       });
+      return joinDots([data.npcName ?? '', circle].filter(Boolean));
     }
     if (this.s.typing()) {
       return `${data.name} · Rodada ${data.round}`;
     }
-    return castSubtitle(
+    const facts = castSubtitle(
       data.economy,
       this.choices.kind(),
       this.s.details(),
@@ -84,8 +93,9 @@ export class CastTexts {
       this.choices.dartsTotal(),
       data.cantripDice,
       this.choices.damageType(),
-      this.area.flow ? shapeText(this.area.shape) : '',
+      this.area.flow ? shapeText(this.area.shape, this.area.nearFt > 0) : '',
     );
+    return data.npcName ? joinDots([data.npcName, facts].filter(Boolean)) : facts;
   });
   readonly labels = computed(() => {
     const out = new Map<string, { label: string; state: CombatantState }>();
@@ -125,6 +135,7 @@ export class CastTexts {
   );
   readonly notes = computed(() =>
     castNotes(this.s.cast(), {
+      npcName: this.s.data.npcName,
       name: this.s.data.name,
       economy: this.s.data.economy,
       metaOptions: this.choices.metaOptions,

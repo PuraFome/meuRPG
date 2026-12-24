@@ -1213,14 +1213,23 @@ state unchanged
 == options of Brisa with Toren hurt ==
 options as options of Brisa to her player
 + .attackTargets[attack:unarmed-strike].targets[Toren].criticalOnHit = true
++ .attackTargets[attack:unarmed-strike].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_PRONE_TARGET].effect = "ROLL_MODE_ADVANTAGE"
++ .attackTargets[attack:unarmed-strike].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_PRONE_TARGET].kind = "ADVANTAGE_SOURCE_KIND_PRONE_TARGET"
++ .attackTargets[attack:unarmed-strike].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_PRONE_TARGET].textPt = "Alvo Derrubado a 1,5 m: vantagem"
 + .attackTargets[attack:unarmed-strike].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_UNCONSCIOUS_TARGET].effect = "ROLL_MODE_ADVANTAGE"
 + .attackTargets[attack:unarmed-strike].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_UNCONSCIOUS_TARGET].kind = "ADVANTAGE_SOURCE_KIND_UNCONSCIOUS_TARGET"
 + .attackTargets[attack:unarmed-strike].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_UNCONSCIOUS_TARGET].textPt = "Alvo Inconsciente: vantagem"
 + .attackTargets[equipment:mace].targets[Toren].criticalOnHit = true
++ .attackTargets[equipment:mace].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_PRONE_TARGET].effect = "ROLL_MODE_ADVANTAGE"
++ .attackTargets[equipment:mace].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_PRONE_TARGET].kind = "ADVANTAGE_SOURCE_KIND_PRONE_TARGET"
++ .attackTargets[equipment:mace].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_PRONE_TARGET].textPt = "Alvo Derrubado a 1,5 m: vantagem"
 + .attackTargets[equipment:mace].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_UNCONSCIOUS_TARGET].effect = "ROLL_MODE_ADVANTAGE"
 + .attackTargets[equipment:mace].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_UNCONSCIOUS_TARGET].kind = "ADVANTAGE_SOURCE_KIND_UNCONSCIOUS_TARGET"
 + .attackTargets[equipment:mace].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_UNCONSCIOUS_TARGET].textPt = "Alvo Inconsciente: vantagem"
 + .spellTargets[2].targets[Toren].criticalOnHit = true
++ .spellTargets[2].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_PRONE_TARGET].effect = "ROLL_MODE_ADVANTAGE"
++ .spellTargets[2].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_PRONE_TARGET].kind = "ADVANTAGE_SOURCE_KIND_PRONE_TARGET"
++ .spellTargets[2].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_PRONE_TARGET].textPt = "Alvo Derrubado a 1,5 m: vantagem"
 + .spellTargets[2].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_UNCONSCIOUS_TARGET].effect = "ROLL_MODE_ADVANTAGE"
 + .spellTargets[2].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_UNCONSCIOUS_TARGET].kind = "ADVANTAGE_SOURCE_KIND_UNCONSCIOUS_TARGET"
 + .spellTargets[2].targets[Toren].sources[ADVANTAGE_SOURCE_KIND_UNCONSCIOUS_TARGET].textPt = "Alvo Inconsciente: vantagem"
@@ -1520,6 +1529,11 @@ options as options of Pensantus to her player
 - .spellTargets[3].targets[Toren].cover
 - .spellTargets[3].targets[Toren].distanceFt
 - .spellTargets[3].targets[Toren].label
+- .spellTargets[4].areaShape
+- .spellTargets[4].areaSizeFt
+- .spellTargets[4].keepsArea
+- .spellTargets[4].placement
+- .spellTargets[4].rangeFt
 - .spellTargets[4].spellKey
 - .spellTargets[4].targets[Brisa].combatantId
 - .spellTargets[4].targets[Brisa].cover
@@ -1678,6 +1692,10 @@ options as options of Pensantus to her player
 - .spellTargets[3].targets[Goblin].distanceFt
 - .spellTargets[3].targets[Pensantus].distanceFt
 - .spellTargets[3].targets[Toren].distanceFt
+- .spellTargets[4].areaShape
+- .spellTargets[4].areaSizeFt
+- .spellTargets[4].placement
+- .spellTargets[4].rangeFt
 - .spellTargets[4].targets[Brisa].distanceFt
 - .spellTargets[4].targets[Capitão Goblin].distanceFt
 - .spellTargets[4].targets[Goblin].coverSource
@@ -1789,6 +1807,10 @@ options as options of Pensantus to her player
 - .spellTargets[3].targets[Goblin].distanceFt
 - .spellTargets[3].targets[Pensantus].distanceFt
 - .spellTargets[3].targets[Toren].distanceFt
+- .spellTargets[4].areaShape
+- .spellTargets[4].areaSizeFt
+- .spellTargets[4].placement
+- .spellTargets[4].rangeFt
 - .spellTargets[4].targets[Brisa].distanceFt
 - .spellTargets[4].targets[Capitão Goblin].distanceFt
 - .spellTargets[4].targets[Goblin].coverSource
@@ -1930,6 +1952,10 @@ options as options of Pensantus to the master
 - .spellTargets[3].targets[Goblin].distanceFt
 - .spellTargets[3].targets[Pensantus].distanceFt
 - .spellTargets[3].targets[Toren].distanceFt
+- .spellTargets[4].areaShape
+- .spellTargets[4].areaSizeFt
+- .spellTargets[4].placement
+- .spellTargets[4].rangeFt
 - .spellTargets[4].targets[Brisa].distanceFt
 - .spellTargets[4].targets[Capitão Goblin].distanceFt
 - .spellTargets[4].targets[Goblin].coverSource
@@ -3141,6 +3167,11 @@ options
 .spellTargets[3].targets[Toren].cover = "COVER_DEGREE_NONE"
 .spellTargets[3].targets[Toren].distanceFt = 5
 .spellTargets[3].targets[Toren].label = "Toren"
+.spellTargets[4].areaShape = "SPELL_AREA_SHAPE_CUBE"
+.spellTargets[4].areaSizeFt = 20
+.spellTargets[4].keepsArea = true
+.spellTargets[4].placement = "AREA_PLACEMENT_POINT"
+.spellTargets[4].rangeFt = 60
 .spellTargets[4].spellKey = "spell:web"
 .spellTargets[4].targets[Brisa].combatantId = "Brisa"
 .spellTargets[4].targets[Brisa].cover = "COVER_DEGREE_NONE"
@@ -3586,6 +3617,11 @@ options
 .spellTargets[3].targets[Toren].cover = "COVER_DEGREE_NONE"
 .spellTargets[3].targets[Toren].distanceFt = 5
 .spellTargets[3].targets[Toren].label = "Toren"
+.spellTargets[4].areaShape = "SPELL_AREA_SHAPE_CUBE"
+.spellTargets[4].areaSizeFt = 20
+.spellTargets[4].keepsArea = true
+.spellTargets[4].placement = "AREA_PLACEMENT_POINT"
+.spellTargets[4].rangeFt = 60
 .spellTargets[4].spellKey = "spell:web"
 .spellTargets[4].targets[Brisa].combatantId = "Brisa"
 .spellTargets[4].targets[Brisa].cover = "COVER_DEGREE_NONE"
@@ -3784,6 +3820,11 @@ options as options of Pensantus to her player
 - .spellTargets[3].targets[Toren].cover
 - .spellTargets[3].targets[Toren].distanceFt
 - .spellTargets[3].targets[Toren].label
+- .spellTargets[4].areaShape
+- .spellTargets[4].areaSizeFt
+- .spellTargets[4].keepsArea
+- .spellTargets[4].placement
+- .spellTargets[4].rangeFt
 - .spellTargets[4].spellKey
 - .spellTargets[4].targets[Brisa].combatantId
 - .spellTargets[4].targets[Brisa].cover
@@ -4221,6 +4262,24 @@ options as options of Toren on his turn to his player
 state unchanged
 == options of Toren at 0 hit points ==
 options as options of Toren on his turn to his player
++ .attackTargets[attack:unarmed-strike].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].effect = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[attack:unarmed-strike].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].kind = "ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER"
++ .attackTargets[attack:unarmed-strike].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].textPt = "Você está Derrubado: desvantagem"
++ .attackTargets[attack:unarmed-strike].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].effect = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[attack:unarmed-strike].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].kind = "ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER"
++ .attackTargets[attack:unarmed-strike].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].textPt = "Você está Derrubado: desvantagem"
++ .attackTargets[attack:unarmed-strike].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].effect = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[attack:unarmed-strike].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].kind = "ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER"
++ .attackTargets[attack:unarmed-strike].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].textPt = "Você está Derrubado: desvantagem"
++ .attackTargets[equipment:battleaxe].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].effect = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[equipment:battleaxe].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].kind = "ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER"
++ .attackTargets[equipment:battleaxe].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].textPt = "Você está Derrubado: desvantagem"
++ .attackTargets[equipment:battleaxe].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].effect = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[equipment:battleaxe].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].kind = "ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER"
++ .attackTargets[equipment:battleaxe].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].textPt = "Você está Derrubado: desvantagem"
++ .attackTargets[equipment:battleaxe].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].effect = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[equipment:battleaxe].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].kind = "ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER"
++ .attackTargets[equipment:battleaxe].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].textPt = "Você está Derrubado: desvantagem"
 + .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_GRAPPLE].reason.code = "DISABLED_REASON_CODE_COMBATANT_DOWN"
 + .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_SHOVE].reason.code = "DISABLED_REASON_CODE_COMBATANT_DOWN"
 + .contestState.helpAction.reason.code = "DISABLED_REASON_CODE_COMBATANT_DOWN"
@@ -4229,6 +4288,7 @@ options as options of Toren on his turn to his player
 + .options.attacks[equipment:battleaxe].reason.code = "DISABLED_REASON_CODE_COMBATANT_DOWN"
 + .options.featureActions[feature:action-surge-1-use].reason.code = "DISABLED_REASON_CODE_COMBATANT_DOWN"
 + .options.featureActions[feature:second-wind].reason.code = "DISABLED_REASON_CODE_COMBATANT_DOWN"
++ .options.jumps.standUpFirst = true
 + .options.standardActions[standard:attack].reason.code = "DISABLED_REASON_CODE_COMBATANT_DOWN"
 + .options.standardActions[standard:cast-a-spell].reason.code = "DISABLED_REASON_CODE_COMBATANT_DOWN"
 + .options.standardActions[standard:dash].reason.code = "DISABLED_REASON_CODE_COMBATANT_DOWN"
@@ -4257,6 +4317,12 @@ options as options of Toren on his turn to his player
 - .options.standardActions[standard:ready].enabled
 - .options.standardActions[standard:search].enabled
 - .options.standardActions[standard:use-an-object].enabled
+~ .attackTargets[attack:unarmed-strike].targets[Brisa].rollMode = "ROLL_MODE_DISADVANTAGE"
+~ .attackTargets[attack:unarmed-strike].targets[Goblin].rollMode = "ROLL_MODE_DISADVANTAGE"
+~ .attackTargets[attack:unarmed-strike].targets[Pensantus].rollMode = "ROLL_MODE_DISADVANTAGE"
+~ .attackTargets[equipment:battleaxe].targets[Brisa].rollMode = "ROLL_MODE_DISADVANTAGE"
+~ .attackTargets[equipment:battleaxe].targets[Goblin].rollMode = "ROLL_MODE_DISADVANTAGE"
+~ .attackTargets[equipment:battleaxe].targets[Pensantus].rollMode = "ROLL_MODE_DISADVANTAGE"
 state unchanged
 == options of Toren blinded ==
 options as options of Toren on his turn to his player
@@ -5172,6 +5238,24 @@ options as options of Toren on his turn to the master
 state unchanged
 == options of Toren unconscious ==
 options as options of Toren on his turn to his player
++ .attackTargets[attack:unarmed-strike].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].effect = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[attack:unarmed-strike].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].kind = "ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER"
++ .attackTargets[attack:unarmed-strike].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].textPt = "Você está Derrubado: desvantagem"
++ .attackTargets[attack:unarmed-strike].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].effect = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[attack:unarmed-strike].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].kind = "ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER"
++ .attackTargets[attack:unarmed-strike].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].textPt = "Você está Derrubado: desvantagem"
++ .attackTargets[attack:unarmed-strike].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].effect = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[attack:unarmed-strike].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].kind = "ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER"
++ .attackTargets[attack:unarmed-strike].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].textPt = "Você está Derrubado: desvantagem"
++ .attackTargets[equipment:battleaxe].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].effect = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[equipment:battleaxe].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].kind = "ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER"
++ .attackTargets[equipment:battleaxe].targets[Brisa].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].textPt = "Você está Derrubado: desvantagem"
++ .attackTargets[equipment:battleaxe].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].effect = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[equipment:battleaxe].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].kind = "ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER"
++ .attackTargets[equipment:battleaxe].targets[Goblin].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].textPt = "Você está Derrubado: desvantagem"
++ .attackTargets[equipment:battleaxe].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].effect = "ROLL_MODE_DISADVANTAGE"
++ .attackTargets[equipment:battleaxe].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].kind = "ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER"
++ .attackTargets[equipment:battleaxe].targets[Pensantus].sources[ADVANTAGE_SOURCE_KIND_PRONE_ATTACKER].textPt = "Você está Derrubado: desvantagem"
 + .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_GRAPPLE].reason.code = "DISABLED_REASON_CODE_INCAPACITATED"
 + .contestAttackOptions[CONTEST_ATTACK_OPTION_KIND_SHOVE].reason.code = "DISABLED_REASON_CODE_INCAPACITATED"
 + .contestState.helpAction.reason.code = "DISABLED_REASON_CODE_INCAPACITATED"
@@ -5187,6 +5271,7 @@ options as options of Toren on his turn to his player
 + .options.featureActions[feature:action-surge-1-use].reason.textPt = "Você não pode agir."
 + .options.featureActions[feature:second-wind].reason.code = "DISABLED_REASON_CODE_INCAPACITATED"
 + .options.featureActions[feature:second-wind].reason.textPt = "Você não pode agir."
++ .options.jumps.standUpFirst = true
 + .options.standardActions[standard:attack].reason.code = "DISABLED_REASON_CODE_INCAPACITATED"
 + .options.standardActions[standard:attack].reason.textPt = "Você não pode agir."
 + .options.standardActions[standard:cast-a-spell].reason.code = "DISABLED_REASON_CODE_INCAPACITATED"
@@ -5229,6 +5314,12 @@ options as options of Toren on his turn to his player
 - .options.standardActions[standard:ready].enabled
 - .options.standardActions[standard:search].enabled
 - .options.standardActions[standard:use-an-object].enabled
+~ .attackTargets[attack:unarmed-strike].targets[Brisa].rollMode = "ROLL_MODE_DISADVANTAGE"
+~ .attackTargets[attack:unarmed-strike].targets[Goblin].rollMode = "ROLL_MODE_DISADVANTAGE"
+~ .attackTargets[attack:unarmed-strike].targets[Pensantus].rollMode = "ROLL_MODE_DISADVANTAGE"
+~ .attackTargets[equipment:battleaxe].targets[Brisa].rollMode = "ROLL_MODE_DISADVANTAGE"
+~ .attackTargets[equipment:battleaxe].targets[Goblin].rollMode = "ROLL_MODE_DISADVANTAGE"
+~ .attackTargets[equipment:battleaxe].targets[Pensantus].rollMode = "ROLL_MODE_DISADVANTAGE"
 state unchanged
 == options of Toren while a question waits for the master ==
 options as options of Toren on his turn to his player (no difference)

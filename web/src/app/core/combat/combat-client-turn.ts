@@ -51,6 +51,7 @@ export class CombatTurnCalls {
               creatureKey: m.creatureKey,
               count: m.count,
               name: m.name ?? '',
+              ...(m.hidden === undefined ? {} : { hidden: m.hidden }),
             })),
             monsterHitPoints: toHitPoints(extras.monsterHp),
             monstersHidden: extras.monstersHidden ?? true,
@@ -200,17 +201,23 @@ export class CombatTurnCalls {
     encounterId: string,
     riderId: string,
     choice: HitRiderChoice,
+    distanceFt?: number,
+    confirmedRules?: readonly MasterRule[],
   ): Promise<Encounter> {
     const res = await this.base.keyed(
-      ['useHitRider', campaignId, encounterId, riderId, choice],
-      (sent) =>
+      ['useHitRider', campaignId, encounterId, riderId, choice, distanceFt ?? ''],
+      (sent, rules) =>
         this.base.client.useHitRider({
+          ...confirmedBody(rules),
           campaignId,
           encounterId,
           riderId,
           choice,
+          distanceFt,
           idempotencyKey: sent,
         }),
+      undefined,
+      confirmedRules,
     );
     return need(res.encounter, 'UseHitRider');
   }

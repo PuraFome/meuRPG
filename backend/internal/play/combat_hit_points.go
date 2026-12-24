@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
@@ -98,13 +99,13 @@ func (s *Service) AdjustCombatantHitPoints(
 		return nil, s.dbError(ctx, "adjust a combatant's hit points", err)
 	}
 	out, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
-		s.publishEncounterChangedFor(ctx, m.CampaignID, d, call.combatantID)
+		s.publishChangedWithEnd(ctx, m.CampaignID, d, res.released, call.combatantID)
 		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, false) // the master's correction: his line only
 	})
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&playv1.AdjustCombatantHitPointsResponse{Encounter: out}), nil
+	return connect.NewResponse(&playv1.AdjustCombatantHitPointsResponse{Encounter: out, ConcentrationDc: askedOfEvent(res)}), nil
 }
 
 // adjustHitPointsWrite is the transaction: the checks, the change and its event. It answers the event the
@@ -134,10 +135,15 @@ func (s *Service) adjustHitPointsWrite(ctx context.Context, c *combatTx, m authz
 		return nil, err
 	}
 	before := hpOf(target)
+	dc := int32(0)
+	if target.ConcentrationSpell != nil && after.HP > 0 { // at 0 hit points the concentration is over already
+		dc = vitalsdiff.SaveDC(vitalsdiff.HandTaken(call.mode == adjustDamage, call.mode == adjustHeal, call.amount,
+			vitalsdiff.Pool{HP: before.HP, Temp: before.Temp}, vitalsdiff.Pool{HP: after.HP, Temp: after.Temp}))
+	}
 	c.characterID = &target.CharacterID
 	return actionEvent{
 		Round: c.enc.Round, Secret: true, Actor: target.ID, Mode: call.mode, Amount: max(call.amount, 0),
-		Delta:  after.HP - before.HP,
+		Delta: after.HP - before.HP, ConcentrationDC: dc,
 		Before: &before, After: &after,
 	}, nil
 }

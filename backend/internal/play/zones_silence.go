@@ -15,7 +15,7 @@ import (
 
 // What Silence does (SRD 5.1) to a creature entirely inside its sphere: it is immune to thunder damage, it is
 // deafened, and it cannot cast a spell with a verbal component. "Entirely inside" is every square of
-// occupiedSquares being in the zone. The zone asks nobody and has no trigger: the three effects are read where they matter, from the
+// occupiedSquares being in the zone, or the creature listed without a map. The zone asks nobody and has no trigger: the three effects are read where they matter, from the
 // zones of the combat. The deafened condition is derived, never stored, so it ends with the zone or the step out.
 
 const (
@@ -58,6 +58,9 @@ func silencedBy(zs []*zone, board grid.Grid, cs []playdb.Combatant, c playdb.Com
 
 // holds says the creature is inside the zone as the zone asks it (zonedef.Def.Wholly).
 func (z *zone) holds(board grid.Grid, cs []playdb.Combatant, c playdb.Combatant) bool {
+	if z.members != nil { // without a map, the list says who is inside
+		return z.members.Inside(c.ID)
+	}
 	sq := occupiedSquares(board, cs, c)
 	if !z.def.Wholly {
 		return slices.ContainsFunc(sq, z.has)
@@ -104,9 +107,6 @@ func silencing(zs []*zone) []*zone {
 // mutedIn says the combatant is entirely inside a Silence of the combat. held are the combatants when the caller has
 // them, else nil.
 func mutedIn(ctx context.Context, q *playdb.Queries, encounterID string, who playdb.Combatant, held []playdb.Combatant) (bool, error) {
-	if !placed(who) {
-		return false, nil
-	}
 	zs, err := readZonesOf(ctx, q, encounterID)
 	if zs = silencing(zs); err != nil || len(zs) == 0 {
 		return false, err
@@ -118,7 +118,7 @@ func mutedIn(ctx context.Context, q *playdb.Queries, encounterID string, who pla
 		}
 	}
 	var board grid.Grid
-	if spaceOf(cs, who).Side > 1 { // one square is always on the grid
+	if placed(who) && spaceOf(cs, who).Side > 1 { // one square is always on the grid
 		enc, err := q.GetEncounterByID(ctx, encounterID)
 		if err != nil {
 			return false, fmt.Errorf("read the encounter: %w", err)

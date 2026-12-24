@@ -215,7 +215,7 @@ func (q *Queries) GetHideAttempt(ctx context.Context, arg GetHideAttemptParams) 
 }
 
 const getHold = `-- name: GetHold :one
-SELECT grappled_id, encounter_id, grappler_id, escape_dc, created_at, taken_ft FROM combat_holds
+SELECT grappled_id, encounter_id, grappler_id, escape_dc, created_at, taken_ft, action_key, restrained FROM combat_holds
 WHERE grappled_id = $1
 `
 
@@ -229,6 +229,8 @@ func (q *Queries) GetHold(ctx context.Context, grappledID string) (CombatHold, e
 		&i.EscapeDc,
 		&i.CreatedAt,
 		&i.TakenFt,
+		&i.ActionKey,
+		&i.Restrained,
 	)
 	return i, err
 }
@@ -729,7 +731,7 @@ func (q *Queries) ListHiding(ctx context.Context, encounterID string) ([]CombatH
 }
 
 const listHolds = `-- name: ListHolds :many
-SELECT grappled_id, encounter_id, grappler_id, escape_dc, created_at, taken_ft FROM combat_holds
+SELECT grappled_id, encounter_id, grappler_id, escape_dc, created_at, taken_ft, action_key, restrained FROM combat_holds
 WHERE encounter_id = $1
 ORDER BY created_at, grappled_id
 `
@@ -750,6 +752,8 @@ func (q *Queries) ListHolds(ctx context.Context, encounterID string) ([]CombatHo
 			&i.EscapeDc,
 			&i.CreatedAt,
 			&i.TakenFt,
+			&i.ActionKey,
+			&i.Restrained,
 		); err != nil {
 			return nil, err
 		}
@@ -879,6 +883,63 @@ func (q *Queries) ListUnansweredContestsOf(ctx context.Context, arg ListUnanswer
 		return nil, err
 	}
 	return items, nil
+}
+
+const restoreHold = `-- name: RestoreHold :execrows
+INSERT INTO combat_holds (grappled_id, encounter_id, grappler_id, escape_dc, created_at, taken_ft, action_key, restrained)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+ON CONFLICT (grappled_id) DO NOTHING
+`
+
+type RestoreHoldParams struct {
+	GrappledID  string
+	EncounterID string
+	GrapplerID  string
+	EscapeDc    *int32
+	CreatedAt   time.Time
+	TakenFt     int32
+	ActionKey   *string
+	Restrained  bool
+}
+
+// The undo of what ended a hold puts its row back as it was, unless the creature was taken again since.
+func (q *Queries) RestoreHold(ctx context.Context, arg RestoreHoldParams) (int64, error) {
+	result, err := q.db.Exec(ctx, restoreHold,
+		arg.GrappledID,
+		arg.EncounterID,
+		arg.GrapplerID,
+		arg.EscapeDc,
+		arg.CreatedAt,
+		arg.TakenFt,
+		arg.ActionKey,
+		arg.Restrained,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const rollPassedRule = `-- name: RollPassedRule :one
+SELECT EXISTS (
+    SELECT 1 FROM session_events e
+    WHERE e.encounter_id = $1 AND e.kind = 'attack_rolled' AND e.payload->>'pending_id' = $2::TEXT
+      AND e.payload->'rules_passed' @> jsonb_build_array($3::INT4)
+)
+`
+
+type RollPassedRuleParams struct {
+	EncounterID *string
+	Pending     string
+	Rule        int32
+}
+
+// Whether the attack roll that made the pending damage went past the rule.
+func (q *Queries) RollPassedRule(ctx context.Context, arg RollPassedRuleParams) (bool, error) {
+	row := q.db.QueryRow(ctx, rollPassedRule, arg.EncounterID, arg.Pending, arg.Rule)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const setCombatantPlace = `-- name: SetCombatantPlace :exec
@@ -1134,16 +1195,17 @@ func (q *Queries) UpsertHiding(ctx context.Context, arg UpsertHidingParams) erro
 }
 
 const upsertHold = `-- name: UpsertHold :exec
-INSERT INTO combat_holds (grappled_id, encounter_id, grappler_id, escape_dc, created_at, taken_ft)
-VALUES ($1, $2, $3, $4, $5, CASE WHEN EXISTS (
+INSERT INTO combat_holds (grappled_id, encounter_id, grappler_id, escape_dc, created_at, action_key, restrained, taken_ft)
+VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN EXISTS (
     SELECT 1 FROM session_events e
     WHERE e.encounter_id = $2
-      AND ((e.kind = 'contest_started' AND e.payload->'contest'->>'contest_id' = $6::TEXT)
-        OR (e.kind = 'attack_rolled' AND e.payload->>'pending_id' = $6::TEXT))
-      AND e.payload->'rules_passed' @> jsonb_build_array($7::INT4)
-) THEN $8::INT4 ELSE 0 END)
+      AND ((e.kind = 'contest_started' AND e.payload->'contest'->>'contest_id' = $8::TEXT)
+        OR (e.kind = 'attack_rolled' AND e.payload->>'pending_id' = $8::TEXT))
+      AND e.payload->'rules_passed' @> jsonb_build_array($9::INT4)
+) THEN $10::INT4 ELSE 0 END)
 ON CONFLICT (grappled_id) DO UPDATE
-SET grappler_id = excluded.grappler_id, escape_dc = excluded.escape_dc, taken_ft = excluded.taken_ft, created_at = excluded.created_at
+SET grappler_id = excluded.grappler_id, escape_dc = excluded.escape_dc, taken_ft = excluded.taken_ft, created_at = excluded.created_at,
+    action_key = excluded.action_key, restrained = excluded.restrained
 `
 
 type UpsertHoldParams struct {
@@ -1152,6 +1214,8 @@ type UpsertHoldParams struct {
 	GrapplerID  string
 	EscapeDc    *int32
 	CreatedAt   time.Time
+	ActionKey   *string
+	Restrained  bool
 	MadeBy      string
 	ReachRule   int32
 	Feet        int32
@@ -1159,7 +1223,8 @@ type UpsertHoldParams struct {
 
 // taken_ft is the feet between the two only when the master confirmed past the reach what gave the hold (the rule kept on
 // the `contest_started` event of its contest, or on the `attack_rolled` event of the damage its hit made, #1252), else 0.
-// made_by is that contest or that pending damage.
+// made_by is that contest or that pending damage. action_key is the stat block's action whose hit made the hold, and
+// restrained says the hold is what restrains the creature.
 func (q *Queries) UpsertHold(ctx context.Context, arg UpsertHoldParams) error {
 	_, err := q.db.Exec(ctx, upsertHold,
 		arg.GrappledID,
@@ -1167,6 +1232,8 @@ func (q *Queries) UpsertHold(ctx context.Context, arg UpsertHoldParams) error {
 		arg.GrapplerID,
 		arg.EscapeDc,
 		arg.CreatedAt,
+		arg.ActionKey,
+		arg.Restrained,
 		arg.MadeBy,
 		arg.ReachRule,
 		arg.Feet,

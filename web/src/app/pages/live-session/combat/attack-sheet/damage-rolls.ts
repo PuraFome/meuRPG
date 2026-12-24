@@ -8,12 +8,14 @@ import type { AttackDamage } from './attack-damage';
 import type { DamageActions } from './attack-damage-step';
 import { damageShow } from './attack-sheet-view';
 import type { AttackState } from './attack-state';
+import { refuseSecond } from './second-refusal';
 
 /**
  * The request of the damage of a hit (`RollDamage`) and what its answer does to the state the damage step reads: the combat goes to the
  * page's copy, the damage rolled is kept and the stage is done. One key for each way of rolling it, so a tap repeated after a lost answer
  * never rolls twice and a typed sum after a lost app roll is a new request. The attack sheet and the window of a readied attack (#938)
- * both roll their damage here; each says what a refusal reads like (`fail`).
+ * both roll their damage here; each says what a refusal reads like (`fail`). The second creature of a weapon cantrip goes in the
+ * same request (#868).
  */
 export class DamageRolls implements DamageActions {
   private readonly keys = new ActionKey();
@@ -22,7 +24,7 @@ export class DamageRolls implements DamageActions {
     private readonly s: AttackState,
     private readonly damage: AttackDamage,
     private readonly host: {
-      readonly api: Pick<CombatClient, 'attacks'>;
+      readonly api: Pick<CombatClient, 'attacks' | 'moves'>;
       readonly animator: Pick<RollAnimator, 'play'>;
       /** A refusal of the roll: the message the screen shows. */
       readonly fail: (err: unknown) => void;
@@ -32,11 +34,14 @@ export class DamageRolls implements DamageActions {
   async rollDamage(
     die: DamageDie | { readonly parts: true },
     typedParts?: readonly TypedEntry[],
+    secondSum?: number,
   ): Promise<void> {
     const p = this.s.pending();
-    if (!p || this.s.busy()) {
+    if (!p || this.s.busy() || this.s.second.missing()) {
       return;
     }
+    const who = this.s.second.creature();
+    const second = this.s.second.send(secondSum);
     const { data } = this.s;
     await runBusy(
       this.s.busy,
@@ -52,11 +57,15 @@ export class DamageRolls implements DamageActions {
           data.encounterId,
           p.id,
           die,
-          this.keys.keyFor({ die, choice }),
+          this.keys.keyFor({ die, choice, second }),
           choice,
+          // Named only when a creature was picked: without one the request is the one it always was.
+          ...(second ? ([second] as const) : []),
         );
         data.state.apply(res.encounter);
         this.s.damage.set(res.pending);
+        const taken = who && res.cast.find((c) => c.targetId === who.combatantId);
+        this.s.secondTaken.set(who && taken ? { label: who.label, pending: taken } : null);
         const show = damageShow(res.pending);
         if (show) {
           this.host.animator.play(show);
@@ -64,13 +73,30 @@ export class DamageRolls implements DamageActions {
         this.s.typing.set(false);
         this.s.stage.set('done');
       },
-      (err) => this.host.fail(err),
+      (err) =>
+        who
+          ? refuseSecond(this.s, this.host.api, who, err, () => this.host.fail(err))
+          : this.host.fail(err),
     );
   }
 
-  /** The sums typed for each damage type (or part that needs its own key), in the order of the fields. */
+  /** The sums typed for each damage type (or part that needs its own key), in the order of the fields. A Net with its extra left out has
+   * no die to type: the sum of its dice is 0, which a table of physical dice takes too. */
   rollDamageParts(sums: number[]): Promise<void> {
-    return this.rollDamage({ parts: true }, typedEntries(this.damage.typed(), sums));
+    if (this.damage.parts().length === 0) {
+      return this.rollDamage({ sum: sums[0] }, undefined, sums[1]);
+    }
+    const typed = this.damage.typed();
+    // The second creature's field, when there is one, is the last.
+    const second = sums[typed.length];
+    if (typed.length === 0) {
+      return this.rollDamage({ sum: 0 }, undefined, second);
+    }
+    return this.rollDamage(
+      { parts: true },
+      typedEntries(typed, sums.slice(0, typed.length)),
+      second,
+    );
   }
 
   /** The sum asked again after the master took an extra out of a group: that damage type alone. */

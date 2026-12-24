@@ -20,7 +20,7 @@ import (
 // stands, even another 1; with advantage or disadvantage only the first die that shows a 1 is
 // rolled again and the die that counts is picked again. An NPC is never lucky here, even with a
 // halfling's sheet. The result and the log keep the reroll for whoever reads the save's dice, and
-// for nobody else (RN-10). The trap's arithmetic needs no database; the other tests need
+// for nobody else (RN-10). The trap's arithmetic is play/traprolls's to test; these tests need
 // MEURPG_TEST_DATABASE_URL.
 
 // fullNPC creates an NPC with a full sheet of the race and class given (the master plays it).
@@ -44,8 +44,6 @@ func (u *user) halflingNPC(t *testing.T, campaignID, name string) *charactersv1.
 	t.Helper()
 	return u.fullNPC(t, campaignID, name, "race:halfling", "class:fighter", 1, abilities(10, 14, 12, 10, 8), []string{rapier})
 }
-
-// ---- a trap's save: the arithmetic (no database) ----
 
 // luckyStatue is a trap that asks every creature caught for a Dexterity saving throw (DC 12) and
 // burns the ones that fail for 2d6 fire; a pass avoids it.

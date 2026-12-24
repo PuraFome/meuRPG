@@ -208,6 +208,9 @@ const (
 	EffectModifierKind_EFFECT_MODIFIER_KIND_NO_HEALING EffectModifierKind = 33
 	// Advantage on the attack rolls against the creature (Guiding Bolt: the next one).
 	EffectModifierKind_EFFECT_MODIFIER_KIND_ATTACKED_ADVANTAGE EffectModifierKind = 34
+	// Damage the creature takes when it next moves on its own, once (a weapon cantrip's mark): die is the faces, value how
+	// many dice, damage_types the type.
+	EffectModifierKind_EFFECT_MODIFIER_KIND_ON_MOVE_DAMAGE EffectModifierKind = 35
 )
 
 // Enum value maps for EffectModifierKind.
@@ -236,6 +239,7 @@ var (
 		32: "EFFECT_MODIFIER_KIND_CLIMB_AS_WALK",
 		33: "EFFECT_MODIFIER_KIND_NO_HEALING",
 		34: "EFFECT_MODIFIER_KIND_ATTACKED_ADVANTAGE",
+		35: "EFFECT_MODIFIER_KIND_ON_MOVE_DAMAGE",
 	}
 	EffectModifierKind_value = map[string]int32{
 		"EFFECT_MODIFIER_KIND_UNSPECIFIED":           0,
@@ -261,6 +265,7 @@ var (
 		"EFFECT_MODIFIER_KIND_CLIMB_AS_WALK":         32,
 		"EFFECT_MODIFIER_KIND_NO_HEALING":            33,
 		"EFFECT_MODIFIER_KIND_ATTACKED_ADVANTAGE":    34,
+		"EFFECT_MODIFIER_KIND_ON_MOVE_DAMAGE":        35,
 	}
 )
 
@@ -562,8 +567,8 @@ type EffectModifier struct {
 	Sign      int32            `protobuf:"varint,3,opt,name=sign,proto3" json:"sign,omitempty"`
 	AppliesTo []EffectRollKind `protobuf:"varint,4,rep,packed,name=applies_to,json=appliesTo,proto3,enum=meurpg.play.v1.EffectRollKind" json:"applies_to,omitempty"`
 	// AC_BONUS: the bonus. SPEED_MULTIPLIER: the percent. ROLL_BONUS: the flat bonus, negative for a
-	// penalty. TEMP_HP: the temporary hit points. DUPLICATES: the duplicates left. MIN_AC: the minimum
-	// armor class. WEAPON_BONUS: the bonus on attack and damage. Clamped to -1000..1000.
+	// penalty. TEMP_HP: the temporary hit points. ON_MOVE_DAMAGE: how many dice. DUPLICATES: the duplicates left. MIN_AC: the
+	// minimum armor class. WEAPON_BONUS: the bonus on attack and damage. Clamped to -1000..1000.
 	Value int32 `protobuf:"varint,5,opt,name=value,proto3" json:"value,omitempty"`
 	// SAVE_ADVANTAGE, CHECK_ADVANTAGE, SAVE_DISADVANTAGE and CHECK_DISADVANTAGE: the abilities ("dex").
 	Abilities []string `protobuf:"bytes,6,rep,name=abilities,proto3" json:"abilities,omitempty"`
@@ -1700,10 +1705,10 @@ type EffectSavePrompt struct {
 	// its player and stays true for the master. While a d20 of this save waits for a question the flag
 	// stays as it is, and the player's skip is refused until the question is answered.
 	Skippable bool `protobuf:"varint,15,opt,name=skippable,proto3" json:"skippable,omitempty"`
-	// The save is the one an area a spell keeps on the map asks (Moonbeam, Spirit Guardians, Cloudkill,
-	// Web, Grease, Entangle): `effect_id` is then the zone's id. `zone_reason` is "zone_enter" (the creature came
+	// The save is the one an area a spell keeps asks (Moonbeam, Spirit Guardians, Cloudkill, Web, Grease,
+	// Entangle, Stinking Cloud, Flaming Sphere, and Wall of Fire at its cast): `effect_id` is then the zone's id. `zone_reason` is "zone_enter" (the creature came
 	// in, the first time on this turn), "zone_start" (it began its turn inside), "zone_cast" (it stood in the area
-	// when the spell was cast) or "zone_end" (it ended its turn inside).
+	// when the spell was cast), "zone_end" (it ended its turn inside) or "zone_ram" (the sphere was run into it).
 	ZoneId     string `protobuf:"bytes,16,opt,name=zone_id,json=zoneId,proto3" json:"zone_id,omitempty"`
 	ZoneReason string `protobuf:"bytes,17,opt,name=zone_reason,json=zoneReason,proto3" json:"zone_reason,omitempty"`
 	// What a failure does to who answers: the damage type's Portuguese name ("radiante"; empty
@@ -2784,7 +2789,7 @@ const file_meurpg_play_v1_lasting_effects_proto_rawDesc = "" +
 	")EFFECT_DURATION_KIND_UNTIL_END_OF_TURN_OF\x10\x03\x12&\n" +
 	"\"EFFECT_DURATION_KIND_CONCENTRATION\x10\x04\x12(\n" +
 	"$EFFECT_DURATION_KIND_UNTIL_DISMISSED\x10\x05\x12\"\n" +
-	"\x1eEFFECT_DURATION_KIND_LONG_REST\x10\x06*\x9a\a\n" +
+	"\x1eEFFECT_DURATION_KIND_LONG_REST\x10\x06*\xc3\a\n" +
 	"\x12EffectModifierKind\x12$\n" +
 	" EFFECT_MODIFIER_KIND_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dEFFECT_MODIFIER_KIND_ROLL_DIE\x10\x01\x12!\n" +
@@ -2808,7 +2813,8 @@ const file_meurpg_play_v1_lasting_effects_proto_rawDesc = "" +
 	"!EFFECT_MODIFIER_KIND_WEAPON_BONUS\x10\x1f\x12&\n" +
 	"\"EFFECT_MODIFIER_KIND_CLIMB_AS_WALK\x10 \x12#\n" +
 	"\x1fEFFECT_MODIFIER_KIND_NO_HEALING\x10!\x12+\n" +
-	"'EFFECT_MODIFIER_KIND_ATTACKED_ADVANTAGE\x10\"*\x86\x01\n" +
+	"'EFFECT_MODIFIER_KIND_ATTACKED_ADVANTAGE\x10\"\x12'\n" +
+	"#EFFECT_MODIFIER_KIND_ON_MOVE_DAMAGE\x10#*\x86\x01\n" +
 	"\x0eEffectRollKind\x12 \n" +
 	"\x1cEFFECT_ROLL_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17EFFECT_ROLL_KIND_ATTACK\x10\x01\x12\x19\n" +

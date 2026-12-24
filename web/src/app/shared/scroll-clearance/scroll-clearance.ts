@@ -13,8 +13,8 @@ function apply(side: 'top' | 'bottom'): void {
 }
 
 /**
- * Keeps a sticky bar from covering what is scrolled or focused into view (WCAG 2.2, 2.4.11): while the bar sticks to the `side`
- * of the screen, the page's `scroll-padding` on that side is the bar's height, its offset and a gap; when the bar does not stick
+ * Keeps a bar from covering what is scrolled or focused into view (WCAG 2.2, 2.4.11): while the bar sticks or is fixed to the `side`
+ * of the screen, the page's `scroll-padding` on that side is the bar's height, its offset and a gap; when it does neither
  * (a layout where it flows with the page) or is gone, the padding is cleared. Call it in a constructor (it needs an injection
  * context); the bar's size is followed with a `ResizeObserver`.
  */
@@ -28,7 +28,7 @@ export function keepClear(bar: () => HTMLElement | undefined, side: 'top' | 'bot
     const set = () => {
       const style = getComputedStyle(el);
       const offset = Number.parseFloat(side === 'top' ? style.top : style.bottom);
-      if (style.position === 'sticky') {
+      if (style.position === 'sticky' || style.position === 'fixed') {
         asked[side].set(id, el.offsetHeight + (Number.isNaN(offset) ? 0 : offset) + CLEARANCE_GAP);
       } else {
         asked[side].delete(id);

@@ -10,9 +10,10 @@ import {
   HitRiderLogResult,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { CombatantStateKind } from '../../../gen/meurpg/play/v1/combat_rolls_pb';
-import { d20TotalText, type TreatedD20 } from './combat-dice';
+import { d20TotalText } from './combat-dice';
 import { damageText } from './combat-log-attack';
 import { luckyText } from './lucky';
+import { isWeaponCantripKey } from './second-creature';
 import { modeWord } from './roll-mode';
 import { conditionName, listNames } from './conditions';
 import { circleLabel } from './combat-options';
@@ -30,6 +31,7 @@ import { inThe, pushText, subject, the } from './combat-log-words';
 import { upFirst } from '../format/text';
 import { durationPt } from './creature-action';
 import { featureCostText } from './combat-log-feature-cost';
+import { featureRiderText, resistedRiderSave, rollText, treatedOf } from './combat-log-rider-words';
 
 /** What a class resource did (Cura pelas Mãos, Conjuração Flexível, Inspiração de Bardo). The hit points a touch gave back
  * are only in the entry for the master and the target's player; why a touch did nothing is the master's alone. */
@@ -149,16 +151,27 @@ export function conditionsText(e: CombatLogEntry): string {
   return ` ${parts.join('; ')}`;
 }
 
+/** The icon of an action's line. */
+export function actionIcon(key: string, npc: boolean): string {
+  return key === 'standard:hide'
+    ? 'visibility_off'
+    : key === 'standard:dodge' && npc
+      ? 'shield'
+      : 'bolt';
+}
+
 /** What a standard action reads as in the log, by its key. */
-export function actionText(e: CombatLogEntry): string {
+export function actionText(e: CombatLogEntry, npc = false): string {
   // The heal a spell gives its caster (Toque Vampírico): the amount and the spell.
   // Only who may read the numbers gets the damage, so the others read the plain line below.
-  if (e.damage?.healing && e.key.startsWith('spell:')) {
+  if (e.damage?.healing && e.key.startsWith('spell:') && !isWeaponCantripKey(e.key)) {
     return ` recupera ${e.damage.amount} PV${e.keyNamePt ? ` (${e.keyNamePt})` : ''}`;
   }
   switch (e.key) {
     case 'standard:hide':
       return ' se esconde';
+    case 'standard:dodge':
+      return npc ? ' está esquivando' : ` usa ${e.keyNamePt || 'uma ação'}`;
     case 'standard:search':
       return ' procura ao redor';
     case 'standard:ready':
@@ -301,6 +314,7 @@ export function isSpellRider(e: CombatLogEntry): boolean {
   const r = e.hitRider;
   return (
     !!r &&
+    e.key !== 'feature' &&
     r.choice === HitRiderChoice.APPLY &&
     !r.actionNamePt &&
     (r.result === HitRiderLogResult.SAVED || r.result === HitRiderLogResult.FAILED)
@@ -315,9 +329,7 @@ export function isSpellRider(e: CombatLogEntry): boolean {
 export function spellRiderText(e: CombatLogEntry, ctx: LogContext): string {
   const r = e.hitRider!;
   const who = upFirst(subject(e.targetLabel || 'alguém', ctx));
-  const roll = r.numbers
-    ? ` (${d20TotalText(r.d20, r.saveTotal, treatedOf(r))}${r.dc > 0 ? ` contra ${dcLabel(r.dc)}` : ''})`
-    : '';
+  const roll = rollText(r);
   const verb = r.result === HitRiderLogResult.SAVED ? 'passou' : 'falhou';
   const given = r.conditionNamePt
     ? `: fica ${r.conditionNamePt}${r.durationText ? ` ${r.durationText}` : ''}`
@@ -330,6 +342,9 @@ export function spellRiderText(e: CombatLogEntry, ctx: LogContext): string {
 export function hitRiderText(e: CombatLogEntry): string {
   const r = e.hitRider;
   const target = e.targetLabel || 'alguém';
+  if (r && e.key === 'feature') {
+    return featureRiderText(e, r);
+  }
   if (r && (r.choice === HitRiderChoice.APPLY || r.actionNamePt)) {
     return creatureRiderText(e, r);
   }
@@ -343,9 +358,7 @@ export function hitRiderText(e: CombatLogEntry): string {
       'a Técnica da Mão Aberta (sem reações até o fim do próximo turno)',
     [HitRiderChoice.STUN]: 'o Golpe Atordoante',
   };
-  const roll = r.numbers
-    ? ` (${d20TotalText(r.d20, r.saveTotal, treatedOf(r))}${r.dc > 0 ? ` contra ${dcLabel(r.dc)}` : ''})`
-    : '';
+  const roll = rollText(r);
   let result = '';
   if (r.result === HitRiderLogResult.SAVED) {
     result = r.resisted
@@ -358,22 +371,6 @@ export function hitRiderText(e: CombatLogEntry): string {
     }
   }
   return ` usou ${names[r.choice] ?? 'a técnica'} em ${target}${result}`;
-}
-
-/** The master's words for a rider's save he made a success (the server sends `resisted` to nobody else): "Dragão falhou no teste (d20 1, total 14 contra CD 16) e usou Resistência Lendária: sucesso (restam 2)". */
-function resistedRiderSave(target: string, roll: string, left: number): string {
-  return `${target} falhou no teste${roll} e usou Resistência Lendária: sucesso (restam ${left})`;
-}
-
-/** The d20 a table feature's floor raised, from the fields the server sets beside the d20: `undefined` when it counted as it came up. */
-function treatedOf(r: {
-  treatedAs?: number;
-  treatedAsSource: string;
-  treatedAsSourceName: string;
-}): TreatedD20 | undefined {
-  return r.treatedAs === undefined
-    ? undefined
-    : { as: r.treatedAs, source: r.treatedAsSource, name: r.treatedAsSourceName };
 }
 
 /** What follows a rider's line when a ward or an immunity kept the condition off: with damage, it was the condition. */
@@ -396,9 +393,7 @@ function creatureRiderText(e: CombatLogEntry, r: NonNullable<CombatLogEntry['hit
   if (r.choice === HitRiderChoice.DECLINE) {
     return ` dispensou o efeito de ${name} em ${target}`;
   }
-  const roll = r.numbers
-    ? ` (${d20TotalText(r.d20, r.saveTotal, treatedOf(r))}${r.dc > 0 ? ` contra ${dcLabel(r.dc)}` : ''})`
-    : '';
+  const roll = rollText(r);
   // The damage the save governs (a spider's poison), rolled and applied after the rider: its words follow the save's.
   const damage = r.damage ? [r.damage, ...r.moreDamages].map(damageText).join('') : '';
   const duration = r.durationText ? ` por ${durationPt(r.durationText)}` : '';

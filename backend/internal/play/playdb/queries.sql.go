@@ -639,7 +639,7 @@ const clearPendingDamageApplied = `-- name: ClearPendingDamageApplied :one
 UPDATE pending_damages
 SET status = 'rolled', resolved_at = NULL, applied_amount = NULL, taken = NULL
 WHERE id = $1
-RETURNING id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key
+RETURNING id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key, figure
 `
 
 // An undo of an applied damage: back to waiting for the master.
@@ -684,6 +684,7 @@ func (q *Queries) ClearPendingDamageApplied(ctx context.Context, id string) (Pen
 		&i.SavageDice,
 		&i.CountedDice,
 		&i.AwaitedDamageTypeKey,
+		&i.Figure,
 	)
 	return i, err
 }
@@ -695,7 +696,7 @@ SET status = 'awaiting_roll', faces = '{}', physical = false, amount = NULL, res
     awaited_damage_type_key = '',
     parts = COALESCE(NULLIF(parts, 'null'::JSONB), '[]'::JSONB)
 WHERE id = $1
-RETURNING id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key
+RETURNING id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key, figure
 `
 
 // An undo of the damage roll: it waits to be rolled again. A roll with no parts of its
@@ -742,6 +743,7 @@ func (q *Queries) ClearPendingDamageRoll(ctx context.Context, id string) (Pendin
 		&i.SavageDice,
 		&i.CountedDice,
 		&i.AwaitedDamageTypeKey,
+		&i.Figure,
 	)
 	return i, err
 }
@@ -961,6 +963,49 @@ func (q *Queries) CloseFavorRefundPromptsOfSession(ctx context.Context, gameSess
 	return items, nil
 }
 
+const closeHitRidersOfTurn = `-- name: CloseHitRidersOfTurn :many
+WITH changed AS (
+    UPDATE hit_riders SET used = true
+    WHERE encounter_id = $1 AND attacker_id = $2 AND action_key = $3 AND turn_key = $4 AND NOT used
+    RETURNING id
+)
+SELECT id FROM changed ORDER BY id
+`
+
+type CloseHitRidersOfTurnParams struct {
+	EncounterID string
+	AttackerID  string
+	ActionKey   *string
+	TurnKey     *string
+}
+
+// A once-a-turn rider was applied: the other offers of it that the attacker has open in the turn close. The ids are
+// what the undo of the answer opens again.
+func (q *Queries) CloseHitRidersOfTurn(ctx context.Context, arg CloseHitRidersOfTurnParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, closeHitRidersOfTurn,
+		arg.EncounterID,
+		arg.AttackerID,
+		arg.ActionKey,
+		arg.TurnKey,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const closeOpenReactionWindowsOfPending = `-- name: CloseOpenReactionWindowsOfPending :exec
 UPDATE reaction_windows
 SET status = 'closed', closed_reason = 'trigger_gone', answered_at = $2::TIMESTAMPTZ
@@ -1108,10 +1153,11 @@ func (q *Queries) CopyDeathSavesToCombatant(ctx context.Context, arg CopyDeathSa
 }
 
 const countHitRidersOfPending = `-- name: CountHitRidersOfPending :one
-SELECT count(*) FROM hit_riders WHERE pending_id = $1
+SELECT count(*) FROM hit_riders WHERE pending_id = $1 AND kind IN ('creature', 'reminder')
 `
 
-// Whether the damage already opened an offer (one damage offers its rider once).
+// Whether the damage already opened a creature's rider or a reminder (one damage offers it once; a feature's offer of the
+// same hit is another).
 func (q *Queries) CountHitRidersOfPending(ctx context.Context, pendingID *string) (int64, error) {
 	row := q.db.QueryRow(ctx, countHitRidersOfPending, pendingID)
 	var count int64
@@ -2253,16 +2299,6 @@ func (q *Queries) DeleteLongRestEffectsOfCampaign(ctx context.Context, campaignI
 	return items, nil
 }
 
-const deleteOpenHitRidersOf = `-- name: DeleteOpenHitRidersOf :exec
-DELETE FROM hit_riders WHERE attacker_id = $1 AND NOT used
-`
-
-// The offers of an attacker's earlier hits go when it attacks again.
-func (q *Queries) DeleteOpenHitRidersOf(ctx context.Context, attackerID string) error {
-	_, err := q.db.Exec(ctx, deleteOpenHitRidersOf, attackerID)
-	return err
-}
-
 const deleteOpportunityOffersOfMove = `-- name: DeleteOpportunityOffersOfMove :exec
 DELETE FROM opportunity_offers
 WHERE move_id = $1
@@ -3189,7 +3225,7 @@ func (q *Queries) GetHintSeq(ctx context.Context, id string) (int64, error) {
 }
 
 const getHitRider = `-- name: GetHitRider :one
-SELECT id, encounter_id, attacker_id, target_id, kind, round, choice, used, created_at, action_key, pending_id FROM hit_riders WHERE encounter_id = $1 AND id = $2
+SELECT id, encounter_id, attacker_id, target_id, kind, round, choice, used, created_at, action_key, pending_id, turn_key FROM hit_riders WHERE encounter_id = $1 AND id = $2
 `
 
 type GetHitRiderParams struct {
@@ -3212,6 +3248,7 @@ func (q *Queries) GetHitRider(ctx context.Context, arg GetHitRiderParams) (HitRi
 		&i.CreatedAt,
 		&i.ActionKey,
 		&i.PendingID,
+		&i.TurnKey,
 	)
 	return i, err
 }
@@ -3767,7 +3804,7 @@ func (q *Queries) GetOpportunityOfferByAttack(ctx context.Context, arg GetOpport
 }
 
 const getPendingDamage = `-- name: GetPendingDamage :one
-SELECT id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key FROM pending_damages
+SELECT id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key, figure FROM pending_damages
 WHERE encounter_id = $1 AND id = $2
 `
 
@@ -3818,6 +3855,7 @@ func (q *Queries) GetPendingDamage(ctx context.Context, arg GetPendingDamagePara
 		&i.SavageDice,
 		&i.CountedDice,
 		&i.AwaitedDamageTypeKey,
+		&i.Figure,
 	)
 	return i, err
 }
@@ -4807,7 +4845,7 @@ INSERT INTO combatants (
     $19, $20, $21, $22, $23, $24,
     $25, $26, $27, $28, $21 > 0 AND $21 >= $13
 )
-RETURNING id, encounter_id, character_id, user_id, label, kind, hidden, initiative, initiative_bonus, initiative_face, tie_ordered, order_index, grid_col, grid_row, speed_ft, movement_used_ft, dashed, action_used, bonus_action_used, reaction_used, hp_current, hp_max, hp_temp, defeated, death_successes, death_failures, conditions, concentration_spell, created_at, attacks_made, ac_bonus, death_save_rolled, xp_value, turn_state, movement_used_dft, last_move_dft, side, size, speed_fly_ft, jump_long_dft, jump_high_dft, cover_mark, disengaged, creature_id, monster_key, summon_attack, summon_group_id, dismissed, action_surged, spell_cast, bonus_spell_cast, action_attack_key, bonus_attacks_left, hp_max_bonus, mage_armor_ac, attacked_hostile, took_damage, rage_end_pending, condition_sources, sneak_attack_turn, colossus_slayer_turn, inspiration_sides, inspiration_from, inspiration_expires_round, slots_used, death_round, death_order_index, revivify_blocked, effect_conditions, effect_ac_bonus, effect_speed_pct, effect_speed_add_ft, effect_no_action, effect_no_move, extra_action_used, exhaustion_level, hp_max_base, melee_hit_turn, effect_no_reaction, jump_long_bonus_dft, jump_doubled, table_once_turns, creature_spent, reaction_kind, reaction_round, initiative_counted_as, initiative_counted_by, object_interaction_used, speed_swim_ft, speed_climb_ft, speed_burrow_ft, feature_state, mounted_on_id, mount_kind, mount_prior_init, mount_move_used, airborne, hovers, concentration_name_seen, effect_ac_min, effect_climb, space_off, acts_on_owner_bonus, command_range_ft, commanded, stays_pt
+RETURNING id, encounter_id, character_id, user_id, label, kind, hidden, initiative, initiative_bonus, initiative_face, tie_ordered, order_index, grid_col, grid_row, speed_ft, movement_used_ft, dashed, action_used, bonus_action_used, reaction_used, hp_current, hp_max, hp_temp, defeated, death_successes, death_failures, conditions, concentration_spell, created_at, attacks_made, ac_bonus, death_save_rolled, xp_value, turn_state, movement_used_dft, last_move_dft, side, size, speed_fly_ft, jump_long_dft, jump_high_dft, cover_mark, disengaged, creature_id, monster_key, summon_attack, summon_group_id, dismissed, action_surged, spell_cast, bonus_spell_cast, action_attack_key, bonus_attacks_left, hp_max_bonus, mage_armor_ac, attacked_hostile, took_damage, rage_end_pending, condition_sources, sneak_attack_turn, colossus_slayer_turn, inspiration_sides, inspiration_from, inspiration_expires_round, slots_used, death_round, death_order_index, revivify_blocked, effect_conditions, effect_ac_bonus, effect_speed_pct, effect_speed_add_ft, effect_no_action, effect_no_move, extra_action_used, exhaustion_level, hp_max_base, melee_hit_turn, effect_no_reaction, jump_long_bonus_dft, jump_doubled, table_once_turns, creature_spent, reaction_kind, reaction_round, initiative_counted_as, initiative_counted_by, object_interaction_used, speed_swim_ft, speed_climb_ft, speed_burrow_ft, feature_state, mounted_on_id, mount_kind, mount_prior_init, mount_move_used, airborne, hovers, concentration_name_seen, effect_ac_min, effect_climb, space_off, acts_on_owner_bonus, command_range_ft, commanded, stays_pt, attack_figures
 `
 
 type InsertCombatantParams struct {
@@ -4980,6 +5018,7 @@ func (q *Queries) InsertCombatant(ctx context.Context, arg InsertCombatantParams
 		&i.CommandRangeFt,
 		&i.Commanded,
 		&i.StaysPt,
+		&i.AttackFigures,
 	)
 	return i, err
 }
@@ -5069,7 +5108,7 @@ INSERT INTO combatants (
     'party', $19, $20, $21, $22,
     $23, $24, $25, $26, $27, $20 > 0 AND $20 >= $11, $28, $29, $30
 )
-RETURNING id, encounter_id, character_id, user_id, label, kind, hidden, initiative, initiative_bonus, initiative_face, tie_ordered, order_index, grid_col, grid_row, speed_ft, movement_used_ft, dashed, action_used, bonus_action_used, reaction_used, hp_current, hp_max, hp_temp, defeated, death_successes, death_failures, conditions, concentration_spell, created_at, attacks_made, ac_bonus, death_save_rolled, xp_value, turn_state, movement_used_dft, last_move_dft, side, size, speed_fly_ft, jump_long_dft, jump_high_dft, cover_mark, disengaged, creature_id, monster_key, summon_attack, summon_group_id, dismissed, action_surged, spell_cast, bonus_spell_cast, action_attack_key, bonus_attacks_left, hp_max_bonus, mage_armor_ac, attacked_hostile, took_damage, rage_end_pending, condition_sources, sneak_attack_turn, colossus_slayer_turn, inspiration_sides, inspiration_from, inspiration_expires_round, slots_used, death_round, death_order_index, revivify_blocked, effect_conditions, effect_ac_bonus, effect_speed_pct, effect_speed_add_ft, effect_no_action, effect_no_move, extra_action_used, exhaustion_level, hp_max_base, melee_hit_turn, effect_no_reaction, jump_long_bonus_dft, jump_doubled, table_once_turns, creature_spent, reaction_kind, reaction_round, initiative_counted_as, initiative_counted_by, object_interaction_used, speed_swim_ft, speed_climb_ft, speed_burrow_ft, feature_state, mounted_on_id, mount_kind, mount_prior_init, mount_move_used, airborne, hovers, concentration_name_seen, effect_ac_min, effect_climb, space_off, acts_on_owner_bonus, command_range_ft, commanded, stays_pt
+RETURNING id, encounter_id, character_id, user_id, label, kind, hidden, initiative, initiative_bonus, initiative_face, tie_ordered, order_index, grid_col, grid_row, speed_ft, movement_used_ft, dashed, action_used, bonus_action_used, reaction_used, hp_current, hp_max, hp_temp, defeated, death_successes, death_failures, conditions, concentration_spell, created_at, attacks_made, ac_bonus, death_save_rolled, xp_value, turn_state, movement_used_dft, last_move_dft, side, size, speed_fly_ft, jump_long_dft, jump_high_dft, cover_mark, disengaged, creature_id, monster_key, summon_attack, summon_group_id, dismissed, action_surged, spell_cast, bonus_spell_cast, action_attack_key, bonus_attacks_left, hp_max_bonus, mage_armor_ac, attacked_hostile, took_damage, rage_end_pending, condition_sources, sneak_attack_turn, colossus_slayer_turn, inspiration_sides, inspiration_from, inspiration_expires_round, slots_used, death_round, death_order_index, revivify_blocked, effect_conditions, effect_ac_bonus, effect_speed_pct, effect_speed_add_ft, effect_no_action, effect_no_move, extra_action_used, exhaustion_level, hp_max_base, melee_hit_turn, effect_no_reaction, jump_long_bonus_dft, jump_doubled, table_once_turns, creature_spent, reaction_kind, reaction_round, initiative_counted_as, initiative_counted_by, object_interaction_used, speed_swim_ft, speed_climb_ft, speed_burrow_ft, feature_state, mounted_on_id, mount_kind, mount_prior_init, mount_move_used, airborne, hovers, concentration_name_seen, effect_ac_min, effect_climb, space_off, acts_on_owner_bonus, command_range_ft, commanded, stays_pt, attack_figures
 `
 
 type InsertCreatureCombatantParams struct {
@@ -5251,6 +5290,7 @@ func (q *Queries) InsertCreatureCombatant(ctx context.Context, arg InsertCreatur
 		&i.CommandRangeFt,
 		&i.Commanded,
 		&i.StaysPt,
+		&i.AttackFigures,
 	)
 	return i, err
 }
@@ -5263,7 +5303,7 @@ INSERT INTO pending_damages (
 ) VALUES (
     $1, NULL, $2, 'effect', $3, false, $4, $5, $6, $7, $8, $9, $10, false, $11, $13, $12
 )
-RETURNING id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key
+RETURNING id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key, figure
 `
 
 type InsertEffectPendingDamageParams struct {
@@ -5340,6 +5380,7 @@ func (q *Queries) InsertEffectPendingDamage(ctx context.Context, arg InsertEffec
 		&i.SavageDice,
 		&i.CountedDice,
 		&i.AwaitedDamageTypeKey,
+		&i.Figure,
 	)
 	return i, err
 }
@@ -5480,6 +5521,38 @@ func (q *Queries) InsertFavorRefundPrompt(ctx context.Context, arg InsertFavorRe
 	return i, err
 }
 
+const insertFeatureHitRider = `-- name: InsertFeatureHitRider :exec
+INSERT INTO hit_riders (encounter_id, attacker_id, target_id, kind, round, created_at, action_key, pending_id, turn_key)
+VALUES ($1, $2, $3, 'feature', $4, $5, $6, $7, $8)
+`
+
+type InsertFeatureHitRiderParams struct {
+	EncounterID string
+	AttackerID  string
+	TargetID    string
+	Round       int32
+	CreatedAt   time.Time
+	ActionKey   *string
+	PendingID   *string
+	TurnKey     *string
+}
+
+// The offer a feature's push, pull or lasting effect opens on a hit (play/riders). action_key is the rider's key,
+// pending_id the hit's damage and turn_key the turn it lasts.
+func (q *Queries) InsertFeatureHitRider(ctx context.Context, arg InsertFeatureHitRiderParams) error {
+	_, err := q.db.Exec(ctx, insertFeatureHitRider,
+		arg.EncounterID,
+		arg.AttackerID,
+		arg.TargetID,
+		arg.Round,
+		arg.CreatedAt,
+		arg.ActionKey,
+		arg.PendingID,
+		arg.TurnKey,
+	)
+	return err
+}
+
 const insertGameSession = `-- name: InsertGameSession :one
 INSERT INTO game_sessions (campaign_id, session_number, started_at, create_key, create_hash)
 VALUES ($1, $2, $3, $4, $5)
@@ -5586,7 +5659,7 @@ func (q *Queries) InsertHiddenReveal(ctx context.Context, arg InsertHiddenReveal
 const insertHitRider = `-- name: InsertHitRider :one
 INSERT INTO hit_riders (encounter_id, attacker_id, target_id, kind, round, created_at, action_key, pending_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-RETURNING id, encounter_id, attacker_id, target_id, kind, round, choice, used, created_at, action_key, pending_id
+RETURNING id, encounter_id, attacker_id, target_id, kind, round, choice, used, created_at, action_key, pending_id, turn_key
 `
 
 type InsertHitRiderParams struct {
@@ -5625,6 +5698,7 @@ func (q *Queries) InsertHitRider(ctx context.Context, arg InsertHitRiderParams) 
 		&i.CreatedAt,
 		&i.ActionKey,
 		&i.PendingID,
+		&i.TurnKey,
 	)
 	return i, err
 }
@@ -5944,9 +6018,9 @@ const insertPendingDamage = `-- name: InsertPendingDamage :one
 INSERT INTO pending_damages (
     encounter_id, attacker_id, target_id, attack_key, status, critical,
     dice_count, dice_sides, dice_bonus, damage_type, created_at,
-    cast_id, healing, half, attack_total, attack_armor_class, critical_max, critical_max_rule, extra_dice, savage_dice
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
-RETURNING id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key
+    cast_id, healing, half, attack_total, attack_armor_class, critical_max, critical_max_rule, extra_dice, savage_dice, figure
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+RETURNING id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key, figure
 `
 
 type InsertPendingDamageParams struct {
@@ -5970,6 +6044,7 @@ type InsertPendingDamageParams struct {
 	CriticalMaxRule  bool
 	ExtraDice        int32
 	SavageDice       int32
+	Figure           *string
 }
 
 // Pending damage (MR-012, MR-014): the damage of an attack that hit. Every write
@@ -6003,6 +6078,7 @@ func (q *Queries) InsertPendingDamage(ctx context.Context, arg InsertPendingDama
 		arg.CriticalMaxRule,
 		arg.ExtraDice,
 		arg.SavageDice,
+		arg.Figure,
 	)
 	var i PendingDamage
 	err := row.Scan(
@@ -6043,6 +6119,7 @@ func (q *Queries) InsertPendingDamage(ctx context.Context, arg InsertPendingDama
 		&i.SavageDice,
 		&i.CountedDice,
 		&i.AwaitedDamageTypeKey,
+		&i.Figure,
 	)
 	return i, err
 }
@@ -6716,7 +6793,7 @@ INSERT INTO pending_damages (
 ) VALUES (
     $1, NULL, $2, 'trap', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $17, $14, $15, $16
 )
-RETURNING id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key
+RETURNING id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key, figure
 `
 
 type InsertTrapPendingDamageParams struct {
@@ -6803,8 +6880,48 @@ func (q *Queries) InsertTrapPendingDamage(ctx context.Context, arg InsertTrapPen
 		&i.SavageDice,
 		&i.CountedDice,
 		&i.AwaitedDamageTypeKey,
+		&i.Figure,
 	)
 	return i, err
+}
+
+const isAtEndOfShortRest = `-- name: IsAtEndOfShortRest :one
+SELECT COALESCE((
+    SELECT r.payload ->> 'kind' = 'short' AND NOT EXISTS (
+        SELECT 1 FROM session_events AS b
+        WHERE b.game_session_id = r.game_session_id AND b.kind = 'combat_begun' AND b.seq > r.seq
+    )
+    FROM session_events AS r
+    WHERE r.game_session_id = $1 AND r.kind = 'rest_taken'
+    ORDER BY r.seq DESC
+    LIMIT 1
+), FALSE)::BOOL AS at_end
+`
+
+// Whether a short rest has just ended in the session: its latest rest is a short one and no
+// combat has begun since it (a combat still in setup has no combat_begun event).
+func (q *Queries) IsAtEndOfShortRest(ctx context.Context, gameSessionID string) (bool, error) {
+	row := q.db.QueryRow(ctx, isAtEndOfShortRest, gameSessionID)
+	var at_end bool
+	err := row.Scan(&at_end)
+	return at_end, err
+}
+
+const isCharacterRaging = `-- name: IsCharacterRaging :one
+SELECT EXISTS (
+    SELECT 1 FROM combatant_states cs
+    JOIN combatants c ON c.id = cs.combatant_id
+    JOIN encounters e ON e.id = c.encounter_id
+    WHERE c.character_id = $1 AND cs.kind = 'rage' AND e.status <> 'ended'
+)
+`
+
+// Says one of the character's combatants, in a combat that is not ended, is in a rage.
+func (q *Queries) IsCharacterRaging(ctx context.Context, characterID string) (bool, error) {
+	row := q.db.QueryRow(ctx, isCharacterRaging, characterID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const joinCombatantTurn = `-- name: JoinCombatantTurn :exec
@@ -7171,7 +7288,7 @@ func (q *Queries) ListCampaignTrapDamages(ctx context.Context, campaignID string
 }
 
 const listCastPendingDamages = `-- name: ListCastPendingDamages :many
-SELECT id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key FROM pending_damages
+SELECT id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key, figure FROM pending_damages
 WHERE encounter_id = $1 AND cast_id = $2
 ORDER BY created_at, id
 `
@@ -7229,6 +7346,7 @@ func (q *Queries) ListCastPendingDamages(ctx context.Context, arg ListCastPendin
 			&i.SavageDice,
 			&i.CountedDice,
 			&i.AwaitedDamageTypeKey,
+			&i.Figure,
 		); err != nil {
 			return nil, err
 		}
@@ -7571,7 +7689,7 @@ func (q *Queries) ListCombatantStates(ctx context.Context, encounterID string) (
 }
 
 const listCombatants = `-- name: ListCombatants :many
-SELECT id, encounter_id, character_id, user_id, label, kind, hidden, initiative, initiative_bonus, initiative_face, tie_ordered, order_index, grid_col, grid_row, speed_ft, movement_used_ft, dashed, action_used, bonus_action_used, reaction_used, hp_current, hp_max, hp_temp, defeated, death_successes, death_failures, conditions, concentration_spell, created_at, attacks_made, ac_bonus, death_save_rolled, xp_value, turn_state, movement_used_dft, last_move_dft, side, size, speed_fly_ft, jump_long_dft, jump_high_dft, cover_mark, disengaged, creature_id, monster_key, summon_attack, summon_group_id, dismissed, action_surged, spell_cast, bonus_spell_cast, action_attack_key, bonus_attacks_left, hp_max_bonus, mage_armor_ac, attacked_hostile, took_damage, rage_end_pending, condition_sources, sneak_attack_turn, colossus_slayer_turn, inspiration_sides, inspiration_from, inspiration_expires_round, slots_used, death_round, death_order_index, revivify_blocked, effect_conditions, effect_ac_bonus, effect_speed_pct, effect_speed_add_ft, effect_no_action, effect_no_move, extra_action_used, exhaustion_level, hp_max_base, melee_hit_turn, effect_no_reaction, jump_long_bonus_dft, jump_doubled, table_once_turns, creature_spent, reaction_kind, reaction_round, initiative_counted_as, initiative_counted_by, object_interaction_used, speed_swim_ft, speed_climb_ft, speed_burrow_ft, feature_state, mounted_on_id, mount_kind, mount_prior_init, mount_move_used, airborne, hovers, concentration_name_seen, effect_ac_min, effect_climb, space_off, acts_on_owner_bonus, command_range_ft, commanded, stays_pt FROM combatants
+SELECT id, encounter_id, character_id, user_id, label, kind, hidden, initiative, initiative_bonus, initiative_face, tie_ordered, order_index, grid_col, grid_row, speed_ft, movement_used_ft, dashed, action_used, bonus_action_used, reaction_used, hp_current, hp_max, hp_temp, defeated, death_successes, death_failures, conditions, concentration_spell, created_at, attacks_made, ac_bonus, death_save_rolled, xp_value, turn_state, movement_used_dft, last_move_dft, side, size, speed_fly_ft, jump_long_dft, jump_high_dft, cover_mark, disengaged, creature_id, monster_key, summon_attack, summon_group_id, dismissed, action_surged, spell_cast, bonus_spell_cast, action_attack_key, bonus_attacks_left, hp_max_bonus, mage_armor_ac, attacked_hostile, took_damage, rage_end_pending, condition_sources, sneak_attack_turn, colossus_slayer_turn, inspiration_sides, inspiration_from, inspiration_expires_round, slots_used, death_round, death_order_index, revivify_blocked, effect_conditions, effect_ac_bonus, effect_speed_pct, effect_speed_add_ft, effect_no_action, effect_no_move, extra_action_used, exhaustion_level, hp_max_base, melee_hit_turn, effect_no_reaction, jump_long_bonus_dft, jump_doubled, table_once_turns, creature_spent, reaction_kind, reaction_round, initiative_counted_as, initiative_counted_by, object_interaction_used, speed_swim_ft, speed_climb_ft, speed_burrow_ft, feature_state, mounted_on_id, mount_kind, mount_prior_init, mount_move_used, airborne, hovers, concentration_name_seen, effect_ac_min, effect_climb, space_off, acts_on_owner_bonus, command_range_ft, commanded, stays_pt, attack_figures FROM combatants
 WHERE encounter_id = $1 AND NOT dismissed
 ORDER BY order_index, created_at, id
 `
@@ -7694,6 +7812,7 @@ func (q *Queries) ListCombatants(ctx context.Context, encounterID string) ([]Com
 			&i.CommandRangeFt,
 			&i.Commanded,
 			&i.StaysPt,
+			&i.AttackFigures,
 		); err != nil {
 			return nil, err
 		}
@@ -7706,7 +7825,7 @@ func (q *Queries) ListCombatants(ctx context.Context, encounterID string) ([]Com
 }
 
 const listCombatantsWithDismissed = `-- name: ListCombatantsWithDismissed :many
-SELECT id, encounter_id, character_id, user_id, label, kind, hidden, initiative, initiative_bonus, initiative_face, tie_ordered, order_index, grid_col, grid_row, speed_ft, movement_used_ft, dashed, action_used, bonus_action_used, reaction_used, hp_current, hp_max, hp_temp, defeated, death_successes, death_failures, conditions, concentration_spell, created_at, attacks_made, ac_bonus, death_save_rolled, xp_value, turn_state, movement_used_dft, last_move_dft, side, size, speed_fly_ft, jump_long_dft, jump_high_dft, cover_mark, disengaged, creature_id, monster_key, summon_attack, summon_group_id, dismissed, action_surged, spell_cast, bonus_spell_cast, action_attack_key, bonus_attacks_left, hp_max_bonus, mage_armor_ac, attacked_hostile, took_damage, rage_end_pending, condition_sources, sneak_attack_turn, colossus_slayer_turn, inspiration_sides, inspiration_from, inspiration_expires_round, slots_used, death_round, death_order_index, revivify_blocked, effect_conditions, effect_ac_bonus, effect_speed_pct, effect_speed_add_ft, effect_no_action, effect_no_move, extra_action_used, exhaustion_level, hp_max_base, melee_hit_turn, effect_no_reaction, jump_long_bonus_dft, jump_doubled, table_once_turns, creature_spent, reaction_kind, reaction_round, initiative_counted_as, initiative_counted_by, object_interaction_used, speed_swim_ft, speed_climb_ft, speed_burrow_ft, feature_state, mounted_on_id, mount_kind, mount_prior_init, mount_move_used, airborne, hovers, concentration_name_seen, effect_ac_min, effect_climb, space_off, acts_on_owner_bonus, command_range_ft, commanded, stays_pt FROM combatants
+SELECT id, encounter_id, character_id, user_id, label, kind, hidden, initiative, initiative_bonus, initiative_face, tie_ordered, order_index, grid_col, grid_row, speed_ft, movement_used_ft, dashed, action_used, bonus_action_used, reaction_used, hp_current, hp_max, hp_temp, defeated, death_successes, death_failures, conditions, concentration_spell, created_at, attacks_made, ac_bonus, death_save_rolled, xp_value, turn_state, movement_used_dft, last_move_dft, side, size, speed_fly_ft, jump_long_dft, jump_high_dft, cover_mark, disengaged, creature_id, monster_key, summon_attack, summon_group_id, dismissed, action_surged, spell_cast, bonus_spell_cast, action_attack_key, bonus_attacks_left, hp_max_bonus, mage_armor_ac, attacked_hostile, took_damage, rage_end_pending, condition_sources, sneak_attack_turn, colossus_slayer_turn, inspiration_sides, inspiration_from, inspiration_expires_round, slots_used, death_round, death_order_index, revivify_blocked, effect_conditions, effect_ac_bonus, effect_speed_pct, effect_speed_add_ft, effect_no_action, effect_no_move, extra_action_used, exhaustion_level, hp_max_base, melee_hit_turn, effect_no_reaction, jump_long_bonus_dft, jump_doubled, table_once_turns, creature_spent, reaction_kind, reaction_round, initiative_counted_as, initiative_counted_by, object_interaction_used, speed_swim_ft, speed_climb_ft, speed_burrow_ft, feature_state, mounted_on_id, mount_kind, mount_prior_init, mount_move_used, airborne, hovers, concentration_name_seen, effect_ac_min, effect_climb, space_off, acts_on_owner_bonus, command_range_ft, commanded, stays_pt, attack_figures FROM combatants
 WHERE encounter_id = $1
 ORDER BY order_index, created_at, id
 `
@@ -7828,6 +7947,7 @@ func (q *Queries) ListCombatantsWithDismissed(ctx context.Context, encounterID s
 			&i.CommandRangeFt,
 			&i.Commanded,
 			&i.StaysPt,
+			&i.AttackFigures,
 		); err != nil {
 			return nil, err
 		}
@@ -7840,7 +7960,7 @@ func (q *Queries) ListCombatantsWithDismissed(ctx context.Context, encounterID s
 }
 
 const listCreatureCombatants = `-- name: ListCreatureCombatants :many
-SELECT id, encounter_id, character_id, user_id, label, kind, hidden, initiative, initiative_bonus, initiative_face, tie_ordered, order_index, grid_col, grid_row, speed_ft, movement_used_ft, dashed, action_used, bonus_action_used, reaction_used, hp_current, hp_max, hp_temp, defeated, death_successes, death_failures, conditions, concentration_spell, created_at, attacks_made, ac_bonus, death_save_rolled, xp_value, turn_state, movement_used_dft, last_move_dft, side, size, speed_fly_ft, jump_long_dft, jump_high_dft, cover_mark, disengaged, creature_id, monster_key, summon_attack, summon_group_id, dismissed, action_surged, spell_cast, bonus_spell_cast, action_attack_key, bonus_attacks_left, hp_max_bonus, mage_armor_ac, attacked_hostile, took_damage, rage_end_pending, condition_sources, sneak_attack_turn, colossus_slayer_turn, inspiration_sides, inspiration_from, inspiration_expires_round, slots_used, death_round, death_order_index, revivify_blocked, effect_conditions, effect_ac_bonus, effect_speed_pct, effect_speed_add_ft, effect_no_action, effect_no_move, extra_action_used, exhaustion_level, hp_max_base, melee_hit_turn, effect_no_reaction, jump_long_bonus_dft, jump_doubled, table_once_turns, creature_spent, reaction_kind, reaction_round, initiative_counted_as, initiative_counted_by, object_interaction_used, speed_swim_ft, speed_climb_ft, speed_burrow_ft, feature_state, mounted_on_id, mount_kind, mount_prior_init, mount_move_used, airborne, hovers, concentration_name_seen, effect_ac_min, effect_climb, space_off, acts_on_owner_bonus, command_range_ft, commanded, stays_pt FROM combatants
+SELECT id, encounter_id, character_id, user_id, label, kind, hidden, initiative, initiative_bonus, initiative_face, tie_ordered, order_index, grid_col, grid_row, speed_ft, movement_used_ft, dashed, action_used, bonus_action_used, reaction_used, hp_current, hp_max, hp_temp, defeated, death_successes, death_failures, conditions, concentration_spell, created_at, attacks_made, ac_bonus, death_save_rolled, xp_value, turn_state, movement_used_dft, last_move_dft, side, size, speed_fly_ft, jump_long_dft, jump_high_dft, cover_mark, disengaged, creature_id, monster_key, summon_attack, summon_group_id, dismissed, action_surged, spell_cast, bonus_spell_cast, action_attack_key, bonus_attacks_left, hp_max_bonus, mage_armor_ac, attacked_hostile, took_damage, rage_end_pending, condition_sources, sneak_attack_turn, colossus_slayer_turn, inspiration_sides, inspiration_from, inspiration_expires_round, slots_used, death_round, death_order_index, revivify_blocked, effect_conditions, effect_ac_bonus, effect_speed_pct, effect_speed_add_ft, effect_no_action, effect_no_move, extra_action_used, exhaustion_level, hp_max_base, melee_hit_turn, effect_no_reaction, jump_long_bonus_dft, jump_doubled, table_once_turns, creature_spent, reaction_kind, reaction_round, initiative_counted_as, initiative_counted_by, object_interaction_used, speed_swim_ft, speed_climb_ft, speed_burrow_ft, feature_state, mounted_on_id, mount_kind, mount_prior_init, mount_move_used, airborne, hovers, concentration_name_seen, effect_ac_min, effect_climb, space_off, acts_on_owner_bonus, command_range_ft, commanded, stays_pt, attack_figures FROM combatants
 WHERE encounter_id = $1 AND kind = 'creature' AND NOT dismissed
 ORDER BY order_index, created_at, id
 `
@@ -7963,6 +8083,7 @@ func (q *Queries) ListCreatureCombatants(ctx context.Context, encounterID string
 			&i.CommandRangeFt,
 			&i.Commanded,
 			&i.StaysPt,
+			&i.AttackFigures,
 		); err != nil {
 			return nil, err
 		}
@@ -8317,9 +8438,10 @@ func (q *Queries) ListHeldReactionHolds(ctx context.Context, encounterID string)
 }
 
 const listHitRiders = `-- name: ListHitRiders :many
-SELECT id, encounter_id, attacker_id, target_id, kind, round, choice, used, created_at, action_key, pending_id FROM hit_riders WHERE encounter_id = $1 ORDER BY created_at, id
+SELECT id, encounter_id, attacker_id, target_id, kind, round, choice, used, created_at, action_key, pending_id, turn_key FROM hit_riders WHERE encounter_id = $1 ORDER BY created_at, action_key, id
 `
 
+// Two effects of one hit have one created_at: the key of each keeps them in one order, hit after hit.
 func (q *Queries) ListHitRiders(ctx context.Context, encounterID string) ([]HitRider, error) {
 	rows, err := q.db.Query(ctx, listHitRiders, encounterID)
 	if err != nil {
@@ -8341,6 +8463,7 @@ func (q *Queries) ListHitRiders(ctx context.Context, encounterID string) ([]HitR
 			&i.CreatedAt,
 			&i.ActionKey,
 			&i.PendingID,
+			&i.TurnKey,
 		); err != nil {
 			return nil, err
 		}
@@ -8574,7 +8697,7 @@ func (q *Queries) ListOpenAttackHolds(ctx context.Context, encounterID *string) 
 }
 
 const listOpenCombatantsOfCreatures = `-- name: ListOpenCombatantsOfCreatures :many
-SELECT cb.id, cb.encounter_id, cb.character_id, cb.user_id, cb.label, cb.kind, cb.hidden, cb.initiative, cb.initiative_bonus, cb.initiative_face, cb.tie_ordered, cb.order_index, cb.grid_col, cb.grid_row, cb.speed_ft, cb.movement_used_ft, cb.dashed, cb.action_used, cb.bonus_action_used, cb.reaction_used, cb.hp_current, cb.hp_max, cb.hp_temp, cb.defeated, cb.death_successes, cb.death_failures, cb.conditions, cb.concentration_spell, cb.created_at, cb.attacks_made, cb.ac_bonus, cb.death_save_rolled, cb.xp_value, cb.turn_state, cb.movement_used_dft, cb.last_move_dft, cb.side, cb.size, cb.speed_fly_ft, cb.jump_long_dft, cb.jump_high_dft, cb.cover_mark, cb.disengaged, cb.creature_id, cb.monster_key, cb.summon_attack, cb.summon_group_id, cb.dismissed, cb.action_surged, cb.spell_cast, cb.bonus_spell_cast, cb.action_attack_key, cb.bonus_attacks_left, cb.hp_max_bonus, cb.mage_armor_ac, cb.attacked_hostile, cb.took_damage, cb.rage_end_pending, cb.condition_sources, cb.sneak_attack_turn, cb.colossus_slayer_turn, cb.inspiration_sides, cb.inspiration_from, cb.inspiration_expires_round, cb.slots_used, cb.death_round, cb.death_order_index, cb.revivify_blocked, cb.effect_conditions, cb.effect_ac_bonus, cb.effect_speed_pct, cb.effect_speed_add_ft, cb.effect_no_action, cb.effect_no_move, cb.extra_action_used, cb.exhaustion_level, cb.hp_max_base, cb.melee_hit_turn, cb.effect_no_reaction, cb.jump_long_bonus_dft, cb.jump_doubled, cb.table_once_turns, cb.creature_spent, cb.reaction_kind, cb.reaction_round, cb.initiative_counted_as, cb.initiative_counted_by, cb.object_interaction_used, cb.speed_swim_ft, cb.speed_climb_ft, cb.speed_burrow_ft, cb.feature_state, cb.mounted_on_id, cb.mount_kind, cb.mount_prior_init, cb.mount_move_used, cb.airborne, cb.hovers, cb.concentration_name_seen, cb.effect_ac_min, cb.effect_climb, cb.space_off, cb.acts_on_owner_bonus, cb.command_range_ft, cb.commanded, cb.stays_pt FROM combatants AS cb
+SELECT cb.id, cb.encounter_id, cb.character_id, cb.user_id, cb.label, cb.kind, cb.hidden, cb.initiative, cb.initiative_bonus, cb.initiative_face, cb.tie_ordered, cb.order_index, cb.grid_col, cb.grid_row, cb.speed_ft, cb.movement_used_ft, cb.dashed, cb.action_used, cb.bonus_action_used, cb.reaction_used, cb.hp_current, cb.hp_max, cb.hp_temp, cb.defeated, cb.death_successes, cb.death_failures, cb.conditions, cb.concentration_spell, cb.created_at, cb.attacks_made, cb.ac_bonus, cb.death_save_rolled, cb.xp_value, cb.turn_state, cb.movement_used_dft, cb.last_move_dft, cb.side, cb.size, cb.speed_fly_ft, cb.jump_long_dft, cb.jump_high_dft, cb.cover_mark, cb.disengaged, cb.creature_id, cb.monster_key, cb.summon_attack, cb.summon_group_id, cb.dismissed, cb.action_surged, cb.spell_cast, cb.bonus_spell_cast, cb.action_attack_key, cb.bonus_attacks_left, cb.hp_max_bonus, cb.mage_armor_ac, cb.attacked_hostile, cb.took_damage, cb.rage_end_pending, cb.condition_sources, cb.sneak_attack_turn, cb.colossus_slayer_turn, cb.inspiration_sides, cb.inspiration_from, cb.inspiration_expires_round, cb.slots_used, cb.death_round, cb.death_order_index, cb.revivify_blocked, cb.effect_conditions, cb.effect_ac_bonus, cb.effect_speed_pct, cb.effect_speed_add_ft, cb.effect_no_action, cb.effect_no_move, cb.extra_action_used, cb.exhaustion_level, cb.hp_max_base, cb.melee_hit_turn, cb.effect_no_reaction, cb.jump_long_bonus_dft, cb.jump_doubled, cb.table_once_turns, cb.creature_spent, cb.reaction_kind, cb.reaction_round, cb.initiative_counted_as, cb.initiative_counted_by, cb.object_interaction_used, cb.speed_swim_ft, cb.speed_climb_ft, cb.speed_burrow_ft, cb.feature_state, cb.mounted_on_id, cb.mount_kind, cb.mount_prior_init, cb.mount_move_used, cb.airborne, cb.hovers, cb.concentration_name_seen, cb.effect_ac_min, cb.effect_climb, cb.space_off, cb.acts_on_owner_bonus, cb.command_range_ft, cb.commanded, cb.stays_pt, cb.attack_figures FROM combatants AS cb
 JOIN encounters AS e ON e.id = cb.encounter_id
 JOIN game_sessions AS gs ON gs.id = e.game_session_id
 WHERE gs.campaign_id = $1::UUID
@@ -8707,6 +8830,7 @@ func (q *Queries) ListOpenCombatantsOfCreatures(ctx context.Context, arg ListOpe
 			&i.CommandRangeFt,
 			&i.Commanded,
 			&i.StaysPt,
+			&i.AttackFigures,
 		); err != nil {
 			return nil, err
 		}
@@ -9028,7 +9152,7 @@ func (q *Queries) ListOpenInspirationHoldsOfEncounter(ctx context.Context, encou
 }
 
 const listOpenPendingDamages = `-- name: ListOpenPendingDamages :many
-SELECT id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key FROM pending_damages
+SELECT id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key, figure FROM pending_damages
 WHERE encounter_id = $1 AND status IN ('awaiting_reaction', 'awaiting_roll', 'awaiting_group_sum', 'rolled')
 ORDER BY created_at, id
 `
@@ -9082,6 +9206,7 @@ func (q *Queries) ListOpenPendingDamages(ctx context.Context, encounterID string
 			&i.SavageDice,
 			&i.CountedDice,
 			&i.AwaitedDamageTypeKey,
+			&i.Figure,
 		); err != nil {
 			return nil, err
 		}
@@ -9134,7 +9259,7 @@ func (q *Queries) ListOpenReactionWindows(ctx context.Context, encounterID strin
 }
 
 const listOpenTrapPendingDamages = `-- name: ListOpenTrapPendingDamages :many
-SELECT p.id, p.encounter_id, p.attacker_id, p.target_id, p.attack_key, p.status, p.critical, p.dice_count, p.dice_sides, p.dice_bonus, p.damage_type, p.faces, p.physical, p.amount, p.created_at, p.resolved_at, p.cast_id, p.healing, p.half, p.applied_amount, p.attack_total, p.roll_total, p.attack_armor_class, p.trap_point_id, p.critical_max, p.critical_max_rule, p.taken, p.extra_dice, p.parts, p.part_rolls, p.steps, p.landed_before, p.after_steps, p.effect_source_key, p.savage_dice, p.counted_dice, p.awaited_damage_type_key FROM pending_damages AS p
+SELECT p.id, p.encounter_id, p.attacker_id, p.target_id, p.attack_key, p.status, p.critical, p.dice_count, p.dice_sides, p.dice_bonus, p.damage_type, p.faces, p.physical, p.amount, p.created_at, p.resolved_at, p.cast_id, p.healing, p.half, p.applied_amount, p.attack_total, p.roll_total, p.attack_armor_class, p.trap_point_id, p.critical_max, p.critical_max_rule, p.taken, p.extra_dice, p.parts, p.part_rolls, p.steps, p.landed_before, p.after_steps, p.effect_source_key, p.savage_dice, p.counted_dice, p.awaited_damage_type_key, p.figure FROM pending_damages AS p
 JOIN encounters AS e ON e.id = p.encounter_id
 WHERE e.game_session_id = $1 AND e.status <> 'ended' AND p.trap_point_id IS NOT NULL AND p.status = 'rolled'
 ORDER BY p.created_at, p.id
@@ -9190,6 +9315,7 @@ func (q *Queries) ListOpenTrapPendingDamages(ctx context.Context, gameSessionID 
 			&i.SavageDice,
 			&i.CountedDice,
 			&i.AwaitedDamageTypeKey,
+			&i.Figure,
 		); err != nil {
 			return nil, err
 		}
@@ -9202,7 +9328,7 @@ func (q *Queries) ListOpenTrapPendingDamages(ctx context.Context, gameSessionID 
 }
 
 const listOpenTrapPendingDamagesOfEncounter = `-- name: ListOpenTrapPendingDamagesOfEncounter :many
-SELECT id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key FROM pending_damages
+SELECT id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key, figure FROM pending_damages
 WHERE encounter_id = $1 AND trap_point_id IS NOT NULL AND status = 'rolled'
 ORDER BY created_at, id
 `
@@ -9256,6 +9382,7 @@ func (q *Queries) ListOpenTrapPendingDamagesOfEncounter(ctx context.Context, enc
 			&i.SavageDice,
 			&i.CountedDice,
 			&i.AwaitedDamageTypeKey,
+			&i.Figure,
 		); err != nil {
 			return nil, err
 		}
@@ -10503,6 +10630,21 @@ func (q *Queries) PlayerReadsScene(ctx context.Context, arg PlayerReadsScenePara
 	return reads, err
 }
 
+const reopenHitRiders = `-- name: ReopenHitRiders :exec
+UPDATE hit_riders SET used = false, choice = NULL WHERE encounter_id = $1 AND id = ANY($2::uuid[])
+`
+
+type ReopenHitRidersParams struct {
+	EncounterID string
+	Ids         []string
+}
+
+// The undo of an answer: the offer and the ones it closed are open again.
+func (q *Queries) ReopenHitRiders(ctx context.Context, arg ReopenHitRidersParams) error {
+	_, err := q.db.Exec(ctx, reopenHitRiders, arg.EncounterID, arg.Ids)
+	return err
+}
+
 const reopenReactionWindow = `-- name: ReopenReactionWindow :exec
 UPDATE reaction_windows
 SET status = 'open', closed_reason = NULL, outcome = NULL, answered_at = NULL
@@ -10892,6 +11034,23 @@ type SetCombatantAirborneParams struct {
 // with no fly speed, which it may have lost since.
 func (q *Queries) SetCombatantAirborne(ctx context.Context, arg SetCombatantAirborneParams) error {
 	_, err := q.db.Exec(ctx, setCombatantAirborne, arg.ID, arg.Airborne)
+	return err
+}
+
+const setCombatantAttackFigures = `-- name: SetCombatantAttackFigures :exec
+UPDATE combatants
+SET attack_figures = $2
+WHERE id = $1
+`
+
+type SetCombatantAttackFiguresParams struct {
+	ID            string
+	AttackFigures []string
+}
+
+// The damage figures the master chose for the combatant's attacks (#1034), or their undo.
+func (q *Queries) SetCombatantAttackFigures(ctx context.Context, arg SetCombatantAttackFiguresParams) error {
+	_, err := q.db.Exec(ctx, setCombatantAttackFigures, arg.ID, arg.AttackFigures)
 	return err
 }
 
@@ -12363,7 +12522,7 @@ const setPendingDamageApplied = `-- name: SetPendingDamageApplied :one
 UPDATE pending_damages
 SET status = 'applied', resolved_at = $2, applied_amount = $3
 WHERE id = $1
-RETURNING id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key
+RETURNING id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key, figure
 `
 
 type SetPendingDamageAppliedParams struct {
@@ -12414,6 +12573,7 @@ func (q *Queries) SetPendingDamageApplied(ctx context.Context, arg SetPendingDam
 		&i.SavageDice,
 		&i.CountedDice,
 		&i.AwaitedDamageTypeKey,
+		&i.Figure,
 	)
 	return i, err
 }
@@ -12455,7 +12615,7 @@ const setPendingDamageGroupSum = `-- name: SetPendingDamageGroupSum :one
 UPDATE pending_damages
 SET status = 'awaiting_group_sum', awaited_damage_type_key = $2, parts = $3, part_rolls = $4
 WHERE id = $1
-RETURNING id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key
+RETURNING id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key, figure
 `
 
 type SetPendingDamageGroupSumParams struct {
@@ -12514,14 +12674,16 @@ func (q *Queries) SetPendingDamageGroupSum(ctx context.Context, arg SetPendingDa
 		&i.SavageDice,
 		&i.CountedDice,
 		&i.AwaitedDamageTypeKey,
+		&i.Figure,
 	)
 	return i, err
 }
 
-const setPendingDamageLanding = `-- name: SetPendingDamageLanding :exec
+const setPendingDamageLanding = `-- name: SetPendingDamageLanding :one
 UPDATE pending_damages
 SET amount = $2
 WHERE id = $1
+RETURNING id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key, figure
 `
 
 type SetPendingDamageLandingParams struct {
@@ -12531,9 +12693,50 @@ type SetPendingDamageLandingParams struct {
 
 // The damage that lands, changed on its own: a monk's Slow Fall took points off a
 // fall (and an undo of it puts them back).
-func (q *Queries) SetPendingDamageLanding(ctx context.Context, arg SetPendingDamageLandingParams) error {
-	_, err := q.db.Exec(ctx, setPendingDamageLanding, arg.ID, arg.Amount)
-	return err
+func (q *Queries) SetPendingDamageLanding(ctx context.Context, arg SetPendingDamageLandingParams) (PendingDamage, error) {
+	row := q.db.QueryRow(ctx, setPendingDamageLanding, arg.ID, arg.Amount)
+	var i PendingDamage
+	err := row.Scan(
+		&i.ID,
+		&i.EncounterID,
+		&i.AttackerID,
+		&i.TargetID,
+		&i.AttackKey,
+		&i.Status,
+		&i.Critical,
+		&i.DiceCount,
+		&i.DiceSides,
+		&i.DiceBonus,
+		&i.DamageType,
+		&i.Faces,
+		&i.Physical,
+		&i.Amount,
+		&i.CreatedAt,
+		&i.ResolvedAt,
+		&i.CastID,
+		&i.Healing,
+		&i.Half,
+		&i.AppliedAmount,
+		&i.AttackTotal,
+		&i.RollTotal,
+		&i.AttackArmorClass,
+		&i.TrapPointID,
+		&i.CriticalMax,
+		&i.CriticalMaxRule,
+		&i.Taken,
+		&i.ExtraDice,
+		&i.Parts,
+		&i.PartRolls,
+		&i.Steps,
+		&i.LandedBefore,
+		&i.AfterSteps,
+		&i.EffectSourceKey,
+		&i.SavageDice,
+		&i.CountedDice,
+		&i.AwaitedDamageTypeKey,
+		&i.Figure,
+	)
+	return i, err
 }
 
 const setPendingDamageParts = `-- name: SetPendingDamageParts :exec
@@ -12558,7 +12761,7 @@ UPDATE pending_damages
 SET status = $2, faces = $3, physical = $4, amount = $5, resolved_at = $6, roll_total = $7, counted_dice = $8,
     awaited_damage_type_key = ''
 WHERE id = $1
-RETURNING id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key
+RETURNING id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key, figure
 `
 
 type SetPendingDamageRolledParams struct {
@@ -12625,6 +12828,7 @@ func (q *Queries) SetPendingDamageRolled(ctx context.Context, arg SetPendingDama
 		&i.SavageDice,
 		&i.CountedDice,
 		&i.AwaitedDamageTypeKey,
+		&i.Figure,
 	)
 	return i, err
 }
@@ -12633,7 +12837,7 @@ const setPendingDamageStatus = `-- name: SetPendingDamageStatus :one
 UPDATE pending_damages
 SET status = $2, resolved_at = $3
 WHERE id = $1
-RETURNING id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key
+RETURNING id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key, figure
 `
 
 type SetPendingDamageStatusParams struct {
@@ -12685,6 +12889,7 @@ func (q *Queries) SetPendingDamageStatus(ctx context.Context, arg SetPendingDama
 		&i.SavageDice,
 		&i.CountedDice,
 		&i.AwaitedDamageTypeKey,
+		&i.Figure,
 	)
 	return i, err
 }

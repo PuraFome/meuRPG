@@ -2125,7 +2125,8 @@ export enum ContestLogLine {
   RELEASED = 10,
 
   /**
-   * The actor tried to hide, and what the master decided. Only the master.
+   * The actor tried to hide, and what the master decided. An NPC's HIDE_TRIED is
+   * also the players' who see it; a character's, and both decisions, only the master's.
    *
    * @generated from enum value: CONTEST_LOG_LINE_HIDE_TRIED = 11;
    */

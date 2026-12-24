@@ -64,14 +64,15 @@ A table feature has effects of these types only; anything else is `forbidden_eff
 | `ranged_attack` | Checked at its fields: `applies` is `spell` or `weapon`; `range_multiplier` is 2 or 3 and only on `spell`; `no_long_range_disadvantage` only on `weapon`; an effect that sets none of the three switches is refused at `.type`; `tags` at `.tags`; the switches on any other type are stray fields. |
 | `resistance` | Resistance, immunity or vulnerability (`kind`: `resist`, the default, `immune` or `vulnerable`) to the `damage_types` it lists: `damage-type:` keys of the content, `all` (alone) or `nonmagical_bps` (bludgeoning, piercing and slashing from attacks that are not magical); or to every type but `except`. `except` and `damage_types` exclude each other and one is required. `while` is empty (always), `rage` or the `state_name` of a `state` effect of the same entry (`.while`: `bad_reference` for a state nothing defines). Refusals name the field: `.damage_types` (unknown type, empty, a type twice, `all` mixed with others, both `except` and `damage_types`), `.except` (`bad_reference`), `.kind`, `.while`, and `.when` or `.tags` (`bad_value`): `while` is the condition. See [Effects](rules.md#effects). |
 | `state` | A temporary state the character turns on and off: a stance, a form. `state_name` (1 to 40 of `a-z`, `0-9`, `_`; the name the entry's other effects read it by; unique in the entry), `duration_rounds` (an Int formula in rounds, 0 to 14,400; empty or 0 lasts until it ends), `ends_on` (any of `dismiss`, `incapacitated`, `short_rest`, `long_rest`), `economy` (`action`, `bonus_action` or `free`, what turning it on costs) and optionally `resource` (as in `grant_action`). At most 8 states for an entry (`limit`). See [States](#states). |
-| `weapon_rule` | Changes the weapon lines its filter picks. `weapon` is `any`, `melee`, `ranged`, `finesse`, `magic` or `named` (then `weapon_name` is the Portuguese name of the weapon); `attack_ability` and `damage_ability` name another ability (the better of it and the weapon's counts); `attack_bonus` and `damage_bonus` are -5 to 10; `reach_ft` (5 to 60, in steps of 5) is a longer melee reach. `magical`, `silvered` and `adamantine` mark the lines the filter picks for the resistances to nonmagical attacks (weapon_rule only; the `magic` filter reads only the sheet's own marks, `full.weapon_marks`, never a rule's nor the magic bonus of `full.item_bonuses`; the carried weapons and the unarmed strike are marked, a `pseudo_weapon` line is never marked by a rule). At least one ability, bonus, reach or mark must be set (refused at `.type`); `weapon_name` is required with `named` and refused otherwise; a reach is refused on `ranged`; no `tags`. Gated by `while` and `when`. |
-| `pseudo_weapon` | An attack line of its own on the sheet: `attack_name`, `weapon` (`melee` or `ranged`), `damage_dice` (`NdS`, N up to 10, S a weapon die), `damage_type`, `ability`, `reach_ft` (melee, 5 to 60, optional) or `range_ft` (ranged, 5 to 300, required; each kind refuses the other's field). It is never an item, counts as a weapon the character is proficient with, and the weapon rules change it too. Gated by `while` and `when`. |
-| `natural_attack` | An attack line of its own that is the creature's unarmed strike by another name (a bite, claws, horns): `attack_name` (1 to the pseudo-weapon's name limit), `damage_dice` (as a `pseudo_weapon`'s), `damage_type`, `ability` (`str`, `dex` or `best`, the better of the two modifiers) and `reach_ft` (5 to 60 in steps of 5, optional, 5 when empty). Melee only, always proficient, no `tags`. The line has the key `natural:<feature key>` (`natural:<feature key>#2`, `#3` for a feature's further ones; the count takes every natural attack of the feature, gated off or not, so a line keeps its key while another switches). It is not the Unarmed Strike line, so what names that line (Martial Arts, Flurry of Blows, Ki-Empowered Strikes) does not read it. `weapon_rule` filters and `reach.melee` change it like any melee weapon line, and Savage Attacks and Brutal Critical apply to it. Gated by `when`. Refusals name the field (`.attack_name`, `.damage_dice`, `.damage_type`, `.ability`, `.tags`, `.reach_ft`). `rules/naturalattack.go`. |
+| `weapon_rule` | Changes the weapon lines its filter picks. `line`, when set, narrows it to [one attack line](#one-attack-line). `weapon` is `any`, `melee`, `ranged`, `finesse`, `magic` or `named` (then `weapon_name` is the Portuguese name of the weapon); `attack_ability` and `damage_ability` name another ability (the better of it and the weapon's counts); `attack_bonus` and `damage_bonus` are -5 to 10; `reach_ft` (5 to 60, in steps of 5) is a longer melee reach. `magical`, `silvered` and `adamantine` mark the lines the filter picks for the resistances to nonmagical attacks (weapon_rule only; the `magic` filter reads only the sheet's own marks, `full.weapon_marks`, never a rule's nor the magic bonus of `full.item_bonuses`; the carried weapons and the unarmed strike are marked, a `pseudo_weapon` line is never marked by a rule). At least one ability, bonus, reach or mark must be set (refused at `.type`); `weapon_name` is required with `named` and refused otherwise; a reach is refused on `ranged`; no `tags`. Gated by `while` and `when`. |
+| `pseudo_weapon` | An attack line of its own on the sheet: `attack_name`, `weapon` (`melee` or `ranged`), `damage_dice` (`NdS`, N up to 10, S a weapon die), `damage_type`, `ability`, `reach_ft` (melee, 5 to 60, optional) or `range_ft` (ranged, 5 to 300, required; each kind refuses the other's field). A ranged one may have `long_range_ft` (longer than `range_ft`, steps of 5, at most 600): a target between the two is attacked with disadvantage and one beyond it is out of reach, as for a weapon. It is never an item, counts as a weapon the character is proficient with, and the weapon rules change it too. Gated by `while` and `when`. |
+| `natural_attack` | An attack line of its own that is the creature's unarmed strike by another name (a bite, claws, horns): `attack_name` (1 to the pseudo-weapon's name limit), `damage_dice` (as a `pseudo_weapon`'s), `damage_type`, `ability` (`str`, `dex` or `best`, the better of the two modifiers) and `reach_ft` (5 to 60 in steps of 5, optional, 5 when empty). Melee only (no `range_ft` or `long_range_ft`), always proficient, no `tags`. The line has the key `natural:<feature key>` (`natural:<feature key>#2`, `#3` for a feature's further ones; the count takes every natural attack of the feature, gated off or not, so a line keeps its key while another switches). It is not the Unarmed Strike line, so what names that line (Martial Arts, Flurry of Blows, Ki-Empowered Strikes) does not read it. `weapon_rule` filters and `reach.melee` change it like any melee weapon line, and Savage Attacks and Brutal Critical apply to it. Gated by `when`. Refusals name the field (`.attack_name`, `.damage_dice`, `.damage_type`, `.ability`, `.tags`, `.reach_ft`). `rules/naturalattack.go`. |
 | `flag` | Switches on one rule of the game for the owner, named by `flag` from a closed list (`effectFlags`, `rules/effectflags.go`; the menu list `effect_flags`): `never_surprised` (the master cannot mark the character surprised, and a mark made earlier counts for nothing), `ignore_hostile_nearby` (a ranged weapon attack with a hostile creature within 5 ft gets no disadvantage for it; a spell attack still does), `ignore_difficult_terrain` (the difficult terrain painted on the map costs no extra movement; the difficult terrain a spell zone makes still costs), `move_through_larger` (the character passes through the space of a hostile creature larger than itself and cannot end its move there; Halfling Nimbleness gives it), `concentration_advantage` (advantage on the Constitution save that keeps a concentration after damage, no other save; `combat.SaveMode` gives it to a save marked `KeepsConcentration`, and no combat path marks one yet) and `medium_armor_mastery` (with medium armor the AC takes up to 3 of Dexterity instead of 2 and the armor gives no Stealth disadvantage; `wornArmor`, `rules/armor.go`). Only `when` and `text_pt` are allowed besides `flag`; a bad flag is refused at `.flag` and a `flag` field on another type is a stray field. `Derived.Flags` lists the flags of the effects that hold, sorted and without repeats; play reads them only through `link.Traits.HasFlag`, and the sheet reads `medium_armor_mastery` itself. |
 | `condition_immunity` | `conditions`: the keys of the conditions (`condition:poisoned`, one of the 15 of `combat_effects.json`), listed once each, at least one; refused at `.conditions`. The character takes none of them (see [Effects](rules.md#effects)). |
 | `breathes_water` | The character breathes underwater (`Derived.BreathesWater`). No field of its own: a stray one is refused, `when` and `text_pt` are allowed. |
 | `granted_spell` | See [Granted spells](#granted-spells). |
 | `extra_damage` | See [Extra damage](#extra-damage). May carry `while`. |
+| `hit_rider` | See [Hit rider](#hit-rider). May carry `while`. |
 | `power_attack` | See [Power attack](#power-attack). |
 | `choice` | Picks among SRD options (a key the SRD has) or, for kind `feature`, among the option list of a table feature. Kinds: `skill`, `expertise`, `cantrip`, `spell`, `language`, `tool`, `feature`, `feat`, and, in a feat only, `ability` and `damage_type` (see [Feat options and picks](#feat-options-and-picks)). A `feature` choice never asks for more than the options it lists. A `tool` choice with no `from` and no `filter` offers every catalog proficiency of the kinds `tool` and `other` (vehicles and kits), never a weapon (a daily choice does not: see the row above). A `tool` choice may carry `filter.proficiency_kinds` (`weapon`, `tool`, `other`, each once, at most 3) in place of `from`, and offers every catalog proficiency of those kinds, computed at read time; its `from` may name proficiencies of those kinds too, and a write, an import or a package that names a key of another kind there is refused (at `.from`, `bad_value`; a package reports an invalid entry), while an entry stored with one loads: the pool leaves the key out and the master reads an issue on the entry (`loaded_with_issues`). A `feature` choice may carry `from_feature`, the key of a class or subclass feature with options (never an option, itself, the invocations or a feature that offers another's options), and offers that feature's options; at read time the pool of that choice leaves out the options of an entry the table switched off (for a player; the master reads them) or archived (for everyone) unless the sheet holds the entry, and asks for no more than it lists; a sheet that already holds such a pick keeps it, and a new pick naming one is refused as an unknown key. `filter` and `from_feature` are refused together with `from`, `set` and each other. |
 | `choice` (skill, expertise or tool) `from` | A choice's `from` is enforced per effect: each effect is a source with its own count and list, and an empty list allows any key. See [Sources of skill, expertise and tool picks](#sources-of-skill-expertise-and-tool-picks). |
@@ -280,7 +281,7 @@ How combat spends the die (damage, grapple, reduction) is in the [play module](p
 
 ### Extra damage
 
-`extra_damage` (menu name "Dano extra"; fields `applies`, `value`, `dice`, `dice_sides`, `damage_type`, `weapon`, `frequency`, `no_crit_doubling`, `resource`, `while`, `when`, `text_pt`; `rules/extradamage.go`) is damage a feature adds to a weapon hit when the target is what `applies` asks: a fixed number, dice, or both.
+`extra_damage` (menu name "Dano extra"; fields `applies`, `value`, `dice`, `dice_sides`, `damage_type`, `weapon`, `frequency`, `no_crit_doubling`, `resource`, `while`, `line`, `when`, `text_pt`; `rules/extradamage.go`) is damage a feature adds to a weapon hit when the target is what `applies` asks: a fixed number, dice, or both.
 Checked at its fields:
 
 - `applies` is `any_target` or `larger_target` (`.applies`, `bad_value`);
@@ -288,12 +289,59 @@ Checked at its fields:
 - `dice` and `dice_sides` (4, 6, 8, 10 or 12) go together (`.dice`, `.dice_sides`, `bad_value`);
 - `damage_type` is a `damage-type:` key of the content; empty is the weapon's own type (`.damage_type`, `bad_reference`);
 - `weapon` is `any` (empty), `melee` or `ranged`; `frequency` is `once_per_turn` (empty) or `each_hit` (`.weapon`, `.frequency`, `bad_value`);
+- `line`, when set, names [one attack line](#one-attack-line);
 - `no_crit_doubling` keeps a critical hit from doubling the dice, and needs dice (`.no_crit_doubling`, `bad_value`);
 - `resource`, when set, is one the entry or its class defines (`.resource`, `bad_reference`);
 - any field the type does not read is refused for the entry being written (`economy`, `ability`, or these fields on another type), and a feature has at most one (`.type`, `forbidden_effect`).
 
 `Derive` fills `Derived.ExtraDamages` with the fixed amount and the dice worked out (`Amount`, `Dice`), the damage type, the weapon and the frequency with their defaults; a resource the character does not have at that level leaves the effect out, and so does a formula that gives no damage.
 The attack card offers it after a hit as a choosable part ([Attacks and damage](play/attacks-and-damage.md)).
+On a hit with a line other than its `line`, the part is listed off with "Só vale com <nome da linha>".
+
+### One attack line
+
+`line` (`extra_damage`, `weapon_rule` and `hit_rider`; `rules/line.go`) is the one attack line the effect goes with.
+On `extra_damage` and `weapon_rule` it holds together with `weapon`: both must choose the line.
+The value is one of:
+
+- the `attack_name` of a `pseudo_weapon` or `natural_attack` of the same entry, ignoring case and accents;
+- the key of a weapon of the SRD or of the table (`equipment:...`, `weapon:...@mesa`);
+- the unarmed strike's key (`attack:unarmed-strike`).
+
+The content resolves a name to the line's key when it is built.
+It is refused at `.line` when it names nothing the entry has (`dangling_reference`), a line of another entry included.
+A name that two lines of the entry share is ambiguous (`bad_value`).
+An option of the set `table_feature` is of the same entry as the class that offers it, so it names that class's lines and the class names the option's.
+
+### Hit rider
+
+`hit_rider` (menu name "Empurrar, puxar ou marcar ao acertar"; `rules/hitrider.go`) is what a hit offers, one thing each: a push or a pull, or a lasting effect (`rules/hitrider_effect.go`).
+A rider with both, or with neither, is refused, so a feature with a push and an effect has two riders.
+Its fields are:
+
+- `forced_move`: `push` (away from the attacker) or `pull` (toward it);
+- `forced_move_ft`: 5 to 60 ft, in steps of 5;
+- `hit_effect`: the effect the hit leaves on its target (below);
+- `lasts` or `duration_rounds`, exactly one, with `hit_effect` and refused with a move: `lasts` is `start_of_holder_turn` or `end_of_holder_turn` (the next turn of the holder, the attacker), `duration_rounds` a plain whole number from 1 to 100;
+- `frequency`: `once_per_turn` (default) or `each_hit`;
+- `save_ability`: optional, the ability of the target's saving throw;
+- `ability`: the ability of the DC (8 + proficiency bonus + modifier), required with `save_ability` and refused without it;
+- `line`: a [line](#one-attack-line), or the key of a spell with an attack roll and no saving throw (any other spell is refused at `.line`); empty is every hit with a weapon or an unarmed strike, a cantrip made with a weapon included;
+- `while`, `when` and `text_pt`.
+
+A wrong or missing value is refused at its field.
+A feature may have more than one: the first has the feature's key and the next ones `<key>#2`, `#3`, each with its own frequency.
+**The effect.** `hit_effect` has the shape of a table spell's effect: `conditions` and `modifiers`, at least one of the two, `player_label_pt` (the master's: a player does not read it in the entry) and `visibility`.
+It is checked as a feature's lasting effect is, at the fields under `hit_effect`.
+`applies` is refused, since the saving throw decides who gets it, and so are `aura`, a next-hit damage modifier and a `value_ability` (only an aura works it out).
+`speed_add` may be negative there, a slow of 5 to 60 ft in steps of 5, as the SRD's Ray of Frost; the speed never goes below 0.
+`except_source` on `attack_disadvantage` spares the creature that put the effect on; a table spell's effect refuses it.
+The compiled content keeps an effect for each such rider under a key of its own, `<feature>#hit<n>` (n is the rider's place among the feature's, from 1), of kind `feature`, with the feature's name, anchored on the caster, which `Content.CombatEffect` finds even when the entry is archived or off.
+The key is never the feature's, so a feature may also have an aura and a `use` that puts an effect.
+
+`Derive` fills `Derived.HitRiders`; they reach play as `link.Traits.HitRiders`, and `HitRider.OfferedBy` says which hit offers each.
+The combat offers them when the hit's damage lands ([Attacks and damage](play/attacks-and-damage.md#a-features-push-or-pull), RN-40); the web draws them as cards on the player's page and on the master's "Turno" ([Characters on the web](characters-web.md)).
+Repelling Blast (SRD) is one: `spell:eldritch-blast`, push, 10 ft, each hit.
 
 ### Power attack
 
@@ -370,6 +418,7 @@ A feature has at most one (`.type`, `forbidden_effect`).
 Checked at its fields: `.applies_to` and `.spell_change` (`bad_value`; `bad_reference` for a key the content does not have), `.from`, `.value` and `.dice` (`bad_formula`), `.dice_sides`, `.damage_type` and `.count`; the fields of the other changes, and these fields on any other type, are refused for the entry being written.
 `Derive` fills `Derived.SpellModifiers` with the amounts worked out; a resource the character does not have at that level leaves the effect out.
 An always-on fixed `bonus_damage` that fits a cantrip is also on the cantrip's attack line (`Derived.Attacks`) of a player's character; an NPC's lines stay plain (`Build.NotPlayerCharacter`).
+On a [cantrip made with a weapon](play/casting.md#casting-in-combat) it goes on what the cantrip adds on the hit, not on the weapon's line.
 Dice are never on the line or in `Attack.damage` (the line has no field for them): they show in the damage step.
 How a cast and an attack roll apply it is in [Spells](play/casting.md#casting-in-combat).
 
@@ -575,7 +624,7 @@ Mage Armor's armor class (`MageArmorAC`), worked out outside the combat, counts 
 A `duration_rounds` formula that fails when it runs leaves the state listed with no duration, so it lasts until it ends, and records an issue that says so.
 The state stays listed because one that is on must stay on the sheet to be ended.
 
-**The gate.** `while` is on `resistance`, `roll_mode`, `extra_damage`, `weapon_rule` and `pseudo_weapon` (`natural_attack` and `flag` take `when` only) (`gatedEffectTypes` in `rules/gate.go`), and `when` of any type may read `active("name")`, a Bool that is true while the state of that name in the same entry is on.
+**The gate.** `while` is on `resistance`, `roll_mode`, `extra_damage`, `weapon_rule`, `pseudo_weapon` and `hit_rider` (`natural_attack` and `flag` take `when` only) (`gatedEffectTypes` in `rules/gate.go`), and `when` of any type may read `active("name")`, a Bool that is true while the state of that name in the same entry is on.
 A name belongs to the entry of the effect, as a resource name does: `.while` and `active("x")` name a `state` effect of the same class, subclass, race, subrace, background or feat (refused `bad_reference`).
 `active()` is refused in a formula that is not a condition (`bad_formula`).
 A gated effect whose state is off does nothing and is not listed (a resistance is listed only while its state is on).
@@ -684,6 +733,14 @@ Optionally it has an attack, a saving throw (half or nothing), damage (extra dic
 The target is `SpellDetails.Target` (`IsArea()`, `AnyNumber()`, `MaxTargets(level, spellLevel)`); the engine stores the size in feet and writes the label (`LabelPT`, "Cone de 4,5 m").
 How an SRD spell's target is decided is in [Characters](characters-table-content.md#spell-targets-and-the-magias-page).
 A spell never crosses between cantrip and leveled spell on an edit (the sheet stores them in different lists); the server refuses that change.
+
+A cantrip may be a melee weapon attack (`weapon_attack`, `rules/weaponcantrip.go`): damage on the hit (`hit`), on a second creature within 5 to 30 feet (`second`) and when the target moves (`on_move`), at least one.
+Its dice grow by the cantrip tiers (character levels 1, 5, 11 and 17): `dice` at level 1, which may be empty, plus `per_tier` for each tier; only `second` may add the spellcasting modifier.
+The spell is a cantrip of one action on one creature, at touch or a distance, with nothing else that resolves it.
+`Derive` gives a caster one line per melee weapon line (carried weapons and a bow's melee use apart) and melee `pseudo_weapon`, never the unarmed strike or a `natural_attack`: the weapon's line with the key `<spell>@<weapon line>`, the shorter of the two reaches and what the spell adds (`CastAddsPT`, `CantripAdds`).
+`Attack.WholeAction` answers for the economy: such a line takes the whole action, as an attack cantrip does.
+It is readied as a spell (with concentration), is no opportunity attack and no extra action of Haste, and armor without proficiency disables it.
+`RollAttack` rolls it as the weapon's attack and adds the `hit` dice ([Attacks and damage](play/attacks-and-damage.md#a-cantrip-made-with-a-weapon)); `RollDamage` rolls `second` on the creature picked ([The second creature](play/attacks-and-damage.md#the-second-creature)); `on_move` is not rolled with the attack: it is rolled when the marked creature moves ([The mark of a move](play/attacks-and-damage.md#the-mark-of-a-move)).
 
 The spell-list question "is this spell on this class's list?" has one answer, `content.onList` (`spell.classes` plus the list the class reuses); `Derive` and level-up use it.
 The catalogue answers from the other side, `spellClasses`.

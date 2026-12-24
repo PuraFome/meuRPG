@@ -14,6 +14,7 @@ import { TurnPanel } from './turn-panel/turn-panel';
 export type CombatPlayerTurnReads = Pick<
   CombatViewReads,
   | 'answerRider'
+  | 'featureRiders'
   | 'armorClass'
   | 'attacksLeft'
   | 'attacksPerAction'

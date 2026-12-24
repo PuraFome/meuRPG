@@ -114,6 +114,14 @@
   }
 }
 
+// `fit`: a chip is never narrower than its words, so two that do not fit take a line each.
+@media (max-width: 479.98px) {
+  .row--strip.row--fit .row__item {
+    flex: 1 1 auto;
+    min-width: max-content;
+  }
+}
+
 // `symmetric`: the room of the check is kept on the right too, so the words sit in the middle of every chip.
 .row--sym:not(.row--strip) .row__item::after {
   content: '';

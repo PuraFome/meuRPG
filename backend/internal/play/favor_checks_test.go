@@ -9,6 +9,7 @@ import (
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // The spend of the Inspiration on the rolls that are no combat attack or save (favor_spend.go): the check of a scene, a group check, a
@@ -456,7 +457,7 @@ func newHideEnv(t *testing.T) *checkEnv {
 	roll := func(t *testing.T, key string, spend bool, in *playv1.CheckRollInput) (checkRolled, error) {
 		t.Helper()
 		res, err := f.caio.contests.Hide(t.Context(), connect.NewRequest(&playv1.HideRequest{
-			CampaignId: c.campaignID, EncounterId: c.e.GetId(), IdempotencyKey: key, CombatantId: c.id(t, "Toren"), ActionKey: actionHide, Roll: in, SpendFavor: spend,
+			CampaignId: c.campaignID, EncounterId: c.e.GetId(), IdempotencyKey: key, CombatantId: c.id(t, "Toren"), ActionKey: contestrule.ActionHide, Roll: in, SpendFavor: spend,
 		}))
 		if err != nil {
 			return checkRolled{}, err

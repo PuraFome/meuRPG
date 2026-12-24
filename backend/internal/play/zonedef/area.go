@@ -1,7 +1,10 @@
 package zonedef
 
 import (
+	"math"
+
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -48,4 +51,13 @@ func AreaOf(sp link.Spell) grid.Area {
 		return a
 	}
 	return grid.Area{Shape: grid.Shape(sp.AreaShape), SizeFt: sp.AreaSizeFt, WidthFt: sp.AreaWidthFt}
+}
+
+// PlacedRangeFt is how far the point of origin may be from the caster: the spell's
+// range for a point, 0 for the rest.
+func PlacedRangeFt(sp link.Spell) int32 {
+	if PlacementOf(sp) != playv1.AreaPlacement_AREA_PLACEMENT_POINT {
+		return 0
+	}
+	return conv.Int32(min(max(sp.RangeFt, 0), math.MaxInt32))
 }

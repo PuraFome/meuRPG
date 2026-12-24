@@ -126,6 +126,8 @@ type CombatHold struct {
 	EscapeDc    *int32
 	CreatedAt   time.Time
 	TakenFt     int32
+	ActionKey   *string
+	Restrained  bool
 }
 
 type CombatReason struct {
@@ -249,6 +251,7 @@ type Combatant struct {
 	CommandRangeFt          *int32
 	Commanded               bool
 	StaysPt                 string
+	AttackFigures           []string
 }
 
 type CombatantState struct {
@@ -403,6 +406,7 @@ type HitRider struct {
 	CreatedAt   time.Time
 	ActionKey   *string
 	PendingID   *string
+	TurnKey     *string
 }
 
 type InspirationHold struct {
@@ -522,6 +526,7 @@ type PendingDamage struct {
 	SavageDice           int32
 	CountedDice          []byte
 	AwaitedDamageTypeKey string
+	Figure               *string
 }
 
 type Puzzle struct {
@@ -762,6 +767,7 @@ type SpellCast struct {
 	EndedAt            *time.Time
 	GrantSource        string
 	Audience           []string
+	ReadBy             []string
 }
 
 type SpellZone struct {
@@ -788,6 +794,8 @@ type SpellZone struct {
 	WallDx        int16
 	WallDy        int16
 	WallLengthFt  int32
+	Members       []byte
+	EndedAt       *time.Time
 }
 
 type StageNpc struct {

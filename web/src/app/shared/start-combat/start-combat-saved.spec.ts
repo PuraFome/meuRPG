@@ -13,6 +13,9 @@ import { flat, isOff } from '../../core/creatures/creatures-testing';
 import { RosterClient } from '../../core/maps/roster-client';
 import { StartCombatDialog, type StartCombatData } from './start-combat-dialog';
 import { fakeCombatClient } from '../../core/combat/combat-client-testing';
+import { kindRows, press } from './start-combat-testing';
+
+const groups = (extras: Record<string, unknown>) => extras['monsters'] as { hidden: boolean }[];
 
 /** "Começar este combate" (MR-043, E10-09 state 7): "Iniciar combate" filled from the saved encounter of a battle point. */
 describe('StartCombatDialog with a saved encounter', () => {
@@ -146,21 +149,20 @@ describe('StartCombatDialog with a saved encounter', () => {
     return { el, settle };
   }
 
-  it("opens filled: the point's name, the party checked, the monsters as read-only lines with what they become, hidden on and the average", async () => {
+  it("opens filled: the point's name, the party checked, a row for each kind with its number and hidden on, and the average", async () => {
     const { el } = await setup();
     expect(flat(el.querySelector('#start-title'))).toBe('Iniciar combate');
     expect(el.querySelector<HTMLInputElement>('input[matInput], .dlg__name input')!.value).toBe(
       'Emboscada na ponte',
     );
     expect(flat(el.querySelector('#mon-title'))).toBe('Monstros do encontro');
-    expect(Array.from(el.querySelectorAll('.mon__row')).map((r) => flat(r))).toEqual([
-      'O Ogro Vira Ogro × 1 monstros',
-      'B Bugbear Vira Bugbear 1 e 2 × 2 monstros',
-      'H Hobgoblin Vira Hobgoblin 1 a 4 × 4 monstros',
-      'G Goblin Vira Goblin 1 a 6 × 6 monstros',
+    expect(kindRows(el).map((r) => [r.name, r.sub, r.count, r.hidden])).toEqual([
+      ['Ogro', 'Vira Ogro', '1', 'true'],
+      ['Bugbear', 'Vira Bugbear 1 e 2', '2', 'true'],
+      ['Hobgoblin', 'Vira Hobgoblin 1 a 4', '4', 'true'],
+      ['Goblin', 'Vira Goblin 1 a 6', '6', 'true'],
     ]);
     expect(flat(el.querySelector('.mon .seg__item--on'))).toBe('Média');
-    expect(el.querySelector('[role=switch]')?.getAttribute('aria-checked')).toBe('true');
     expect(flat(el.querySelector('#mon-title')?.parentElement?.querySelector('.sec__count')!)).toBe(
       '13 NPCs',
     );
@@ -171,7 +173,7 @@ describe('StartCombatDialog with a saved encounter', () => {
 
   it("a campaign NPC (a boss) joins the saved encounter: it goes with the party, the monsters stay the encounter's", async () => {
     const { el, settle } = await setup();
-    const orin = el.querySelector('app-npc-row');
+    const orin = el.querySelector('[aria-labelledby=npcs-title] app-npc-row');
     expect(flat(orin)).toContain('Orin');
     Array.from(orin!.querySelectorAll<HTMLButtonElement>('button'))
       .find((b) => (b.getAttribute('aria-label') ?? '').startsWith('Mais'))!
@@ -204,14 +206,13 @@ describe('StartCombatDialog with a saved encounter', () => {
     ]);
     expect(starts[0].extras).toEqual({
       monsters: [
-        { creatureKey: 'monster:ogre', count: 1 },
-        { creatureKey: 'monster:bugbear', count: 2 },
-        { creatureKey: 'monster:hobgoblin', count: 4 },
-        { creatureKey: 'monster:goblin', count: 6 },
+        { creatureKey: 'monster:ogre', count: 1, name: '', hidden: true },
+        { creatureKey: 'monster:bugbear', count: 2, name: '', hidden: true },
+        { creatureKey: 'monster:hobgoblin', count: 4, name: '', hidden: true },
+        { creatureKey: 'monster:goblin', count: 6, name: '', hidden: true },
       ],
       mode: EncounterMode.GRID,
       monsterHp: 'average',
-      monstersHidden: true,
       mapPointId: 'pt-1',
     });
     expect(starts[0].key).toMatch(/^[0-9a-f-]{36}$/);
@@ -224,7 +225,11 @@ describe('StartCombatDialog with a saved encounter', () => {
       .find((l) => flat(l) === 'Rolar')!
       .querySelector('input')!;
     rolar.click();
-    el.querySelector<HTMLButtonElement>('[role=switch]')!.click();
+    for (const s of el.querySelectorAll<HTMLButtonElement>(
+      '[aria-labelledby=mon-title] [role=switch]',
+    )) {
+      s.click();
+    }
     const name = el.querySelector<HTMLInputElement>('.dlg__name input')!;
     name.value = 'A ponte cai';
     name.dispatchEvent(new Event('input'));
@@ -236,9 +241,52 @@ describe('StartCombatDialog with a saved encounter', () => {
     expect(starts[0].name).toBe('A ponte cai');
     expect(starts[0].extras).toMatchObject({
       monsterHp: 'rolled',
-      monstersHidden: false,
       mapPointId: 'pt-1',
     });
+    expect(groups(starts[0].extras).map((g) => g.hidden)).toEqual([false, false, false, false]);
+  });
+
+  it('each kind has its own number and switch: another number says the kept one, 0 is out and is not sent', async () => {
+    const { el, settle } = await setup();
+    await press(el, settle, 'Menos um Goblin');
+    await press(el, settle, 'Menos um Goblin');
+    await press(el, settle, 'Menos um Ogro');
+    el.querySelector<HTMLButtonElement>('[aria-label="Escondido no início: Bugbear"]')!.click();
+    await settle();
+    const [ogre, bugbear, , goblin] = kindRows(el);
+    expect([goblin.count, goblin.sub]).toEqual(['4', 'Vira Goblin 1 a 4 · No encontro: 6']);
+    expect([ogre.count, ogre.sub, ogre.word]).toEqual(['0', 'No encontro: 1', 'Fora do combate']);
+    expect(bugbear.word).toBe('À vista no início');
+    expect(flat(el.querySelector('#mon-title')?.parentElement?.querySelector('.sec__count'))).toBe(
+      '10 NPCs',
+    );
+    await press(el, settle, 'Iniciar combate');
+    expect(groups(starts[0].extras)).toEqual([
+      expect.objectContaining({ creatureKey: 'monster:bugbear', count: 2, hidden: false }),
+      expect.objectContaining({ creatureKey: 'monster:hobgoblin', count: 4, hidden: true }),
+      expect.objectContaining({ creatureKey: 'monster:goblin', count: 4, hidden: true }),
+    ]);
+  });
+
+  it('a kind goes past 10, up to 40, and keeps the name the point kept', async () => {
+    const { el, settle } = await setup({
+      hidden: false,
+      groups: [{ key: 'monster:goblin', namePt: 'Goblin', name: 'Capanga', count: 39 }],
+    });
+    await press(el, settle, 'Mais um Goblin');
+    await press(el, settle, 'Mais um Goblin');
+    expect(kindRows(el).map((r) => [r.count, r.sub, r.hidden])).toEqual([
+      ['40', 'Vira Capanga 1 a 40 · No encontro: 39', 'false'],
+    ]);
+  });
+
+  it('every kind at 0 starts with the party alone', async () => {
+    const { el, settle } = await setup({
+      groups: [{ key: 'monster:ogre', namePt: 'Ogro', count: 1 }],
+    });
+    await press(el, settle, 'Menos um Ogro');
+    await press(el, settle, 'Iniciar combate');
+    expect(starts[0].extras['monsters']).toBeUndefined();
   });
 
   it('a retry after a failure sends the same key, so a lost answer starts one combat', async () => {

@@ -218,6 +218,9 @@ func deleteCombatant(ctx context.Context, c *combatTx, who playdb.Combatant) err
 	if err := landRiders(ctx, c.q, who.ID); err != nil { // the foreign key is about to take a mount's rider off it
 		return err
 	}
+	if err := c.svc.pruneHolds(ctx, c, who.ID); err != nil {
+		return err
+	}
 	if err := c.q.DeleteCombatant(ctx, who.ID); err != nil {
 		return fmt.Errorf("delete the combatant: %w", err)
 	}
@@ -257,6 +260,9 @@ func (s *Service) pruneQuestions(ctx context.Context, c *combatTx) error {
 			if err := forgetHold(ctx, combatGate(c), h.ID); err != nil {
 				return err
 			}
+			// Besides the questions' own hint, the roll was on its combatant in the combat of that one's player.
+			who, _ := combatantByID(cs, deref(h.CombatantID))
+			c.released.own = append(c.released.own, who)
 		}
 	}
 	return nil

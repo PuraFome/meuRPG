@@ -1,0 +1,70 @@
+:host {
+  display: contents;
+}
+
+.rider {
+  align-items: flex-start;
+}
+
+// With no note the region stays for the screen reader, out of the column's gaps.
+.rider__live:empty {
+  position: absolute;
+}
+
+.rider__note {
+  display: flex;
+  align-items: center;
+  gap: var(--mr-space-2);
+  margin: 0;
+  font-weight: 700;
+
+  mat-icon {
+    flex: none;
+  }
+}
+
+.rider--reminder {
+  border-style: dashed;
+  border-color: var(--mr-control-line);
+}
+
+.rider__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.rider__text {
+  margin: 0;
+}
+
+.rider__srd {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rider__opt {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rider__hint {
+  color: var(--mr-ink-muted);
+  font-size: 0.875rem;
+  margin: 0;
+}
+
+.rider__btns {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rider__btns--row {
+  flex-direction: row;
+  flex-wrap: wrap;
+}

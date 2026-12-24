@@ -950,7 +950,8 @@ const (
 	ContestLogLine_CONTEST_LOG_LINE_CLOSED ContestLogLine = 9
 	// The actor let the target go ("Toren soltou o Hobgoblin").
 	ContestLogLine_CONTEST_LOG_LINE_RELEASED ContestLogLine = 10
-	// The actor tried to hide, and what the master decided. Only the master.
+	// The actor tried to hide, and what the master decided. An NPC's HIDE_TRIED is
+	// also the players' who see it; a character's, and both decisions, only the master's.
 	ContestLogLine_CONTEST_LOG_LINE_HIDE_TRIED   ContestLogLine = 11
 	ContestLogLine_CONTEST_LOG_LINE_HIDE_APPLIED ContestLogLine = 12
 	ContestLogLine_CONTEST_LOG_LINE_HIDE_REFUSED ContestLogLine = 13

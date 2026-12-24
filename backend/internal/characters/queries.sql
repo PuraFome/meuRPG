@@ -511,8 +511,8 @@ ORDER BY c.created_at, c.id;
 -- Those of the given characters of the campaign, whatever their status: the
 -- session summary names a character that died or left during the session
 -- (package play). reserved says the master gave the character back to the reserve
--- since: a player's reads leave it out (RN-10).
-SELECT id, kind, name, player_user_id, reserved FROM characters
+-- since: a player's reads leave it out (RN-10). combat_only marks the NPC the app keeps for a creature's monsters (RN-29).
+SELECT id, kind, name, player_user_id, reserved, COALESCE(sheet->'basic'->>'combat_only', 'false') = 'true' AS combat_only FROM characters
 WHERE campaign_id = sqlc.arg(campaign_id)::UUID
   AND id = ANY(sqlc.arg(ids)::UUID[])
 ORDER BY id;

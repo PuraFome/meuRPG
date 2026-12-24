@@ -1,8 +1,13 @@
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
+import { sizeOf } from './a11y-support';
 import { type CombatTable, combatRPC, getEncounterRPC, tableForCombat, beginAttackCombatRPC, type Encounter } from './combat-support';
-import { endOpenSessionRPC } from './live-session-support';
-import { callRPC, characterRpcBody, createCharacterRPC, newSignedInContext, type CharacterBuild } from './support';
+import type { Scheme, Visit } from './concentration-support';
+import { test } from './diagnostics';
+import { endOpenSessionRPC, openSessionPage, showMapTool } from './live-session-support';
+import { createPointRPC } from './maps-support';
+import { openSceneRPC } from './scene-support';
+import { authStatePath, callRPC, characterRpcBody, createCharacterRPC, newSignedInContext, type CharacterBuild } from './support';
 
 // Setup for the trap and treasure specs (Etapa 9, slice 9.14, MR-035, MR-041, RN-10, RN-02): a table
 // with the map on a 20 x 14 grid (squares of 100 px of the 2000 x 1400 image), Pensantus's token on
@@ -49,6 +54,8 @@ export interface TrapSpecBody {
   manual?: boolean;
   /** A flat damage, so the number is known ("3" is 3 de concussão). */
   damage?: string;
+  /** Its damage type, as a content key; bludgeoning without one. */
+  damageTypeKey?: string;
   /** The skills besides Percepção and Investigação that find it ("Também acham com"), as content keys. */
   alsoFind?: string[];
 }
@@ -68,7 +75,7 @@ export async function trapRPC(m: Page, table: CombatTable, name: string, col: nu
       alsoFindSkillKeys: spec.alsoFind ?? [],
       areaSize: spec.areaSize ?? 1,
       trigger: spec.manual ? 'TRAP_TRIGGER_MANUAL' : 'TRAP_TRIGGER_ENTER',
-      effect: { damage: [{ dice: spec.damage ?? '3', damageTypeKey: 'damage-type:bludgeoning' }] },
+      effect: { damage: [{ dice: spec.damage ?? '3', damageTypeKey: spec.damageTypeKey ?? 'damage-type:bludgeoning' }] },
     },
   });
   expect(res.ok(), await res.text()).toBeTruthy();
@@ -141,4 +148,71 @@ export async function thirdPlayer(
   const made = await createCharacterRPC(page, t.campaignId, body);
   expect(made.ok(), await made.text()).toBeTruthy();
   return { page, characterId: (await made.json()).character.id as string, close: () => context.close() };
+}
+
+/** The master frees the players to move their own characters on the table's map, outside a combat (MR-012). */
+export async function letPlayersMoveRPC(m: Page, table: CombatTable): Promise<void> {
+  const res = await callRPC(m, 'meurpg.maps.v1.MapService/SetMapPlayersMove', { campaignId: table.campaignId, mapId: table.mapId, enabled: true });
+  expect(res.ok(), await res.text()).toBeTruthy();
+}
+
+/** With "Mover Pensantus" open: 4 squares to the right, sent. From (5, 7) the way goes through (7, 7). */
+export async function sendFourRight(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Ir para a direita' }).click();
+  for (let i = 0; i < 3; i++) {
+    await page.getByRole('button', { name: 'Mais um quadrado' }).click();
+  }
+  await expect(page.getByText('Pensantus vai 4 quadrados para a direita')).toBeVisible();
+  await page.getByRole('button', { name: 'Mover Pensantus', exact: true }).click();
+}
+
+/** The notice of a move that stopped short, under the pad. */
+export const stopNotice = (page: Page) => page.locator('.mr-notice').filter({ hasText: 'O movimento parou antes.' });
+
+/**
+ * Outside a combat, Pensantus walks into a trap's area and the move says why it stopped (#1628): as the player's own move, in an
+ * open scene so that a phone has the map too, or as the master's, in the "Tokens" tool. The accessibility rows scan the state and
+ * the screenshot spec shoots it, through these steps.
+ */
+export async function trapStopOutside(browser: Browser, who: 'player' | 'master', colorScheme: Scheme, width: number, visit: Visit): Promise<void> {
+  test.setTimeout(180_000);
+  const viewport = sizeOf(width);
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForCombat(m, p, `Armadilha fora do combate ${Date.now()}`, true, true);
+    campaignId = table.campaignId;
+    await trapRPC(m, table, 'Fosso escondido', 7, 7, { noticeDc: 30, damage: '3' });
+    if (who === 'player') {
+      const scene = await createPointRPC(m, campaignId, table.mapId, { kind: 'SCENE', name: 'A carroça tombada', xBp: 4500, yBp: 1500, revealed: true });
+      await openSceneRPC(m, campaignId, scene);
+      await letPlayersMoveRPC(m, table);
+      await openSessionPage(p, campaignId);
+      if (width < 768) {
+        await p.getByRole('tab', { name: /^Mapa/ }).click();
+      }
+      await p.getByRole('button', { name: 'Mover Pensantus', exact: true }).click();
+      await sendFourRight(p);
+      await expect(stopNotice(p)).toContainText(/Parou: uma armadilha disparou\. Pensantus andou 2 \(3\s+m\)\./);
+      await visit(p, 'O jogador anda e uma armadilha dispara', 'parou-jogador');
+    } else {
+      await openSessionPage(m, campaignId);
+      await showMapTool(m, 'Tokens');
+      await m.getByRole('checkbox', { name: 'Escolher Pensantus para mover' }).check();
+      await sendFourRight(m);
+      await expect(stopNotice(m)).toContainText(/Parou: uma armadilha disparou\. Pensantus andou 3\s+m\./);
+      await visit(m, 'O mestre move o token e uma armadilha dispara', 'parou-mestre');
+    }
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
 }

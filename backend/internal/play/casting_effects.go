@@ -79,7 +79,7 @@ func (s *Service) takeEffect(ctx context.Context, c *combatTx, m authz.Membershi
 }
 
 // spendCastSlot spends the slot now, not at the start of a long casting (SRD 5.1, "Longer
-// Casting Times": a casting that fails spends none). An NPC keeps no slots; a grant's slot was spent at the start (#874).
+// Casting Times": a casting that fails spends none). Outside a combat an NPC spends none; a grant's slot was spent at the start (#874).
 func (s *Service) spendCastSlot(ctx context.Context, c *combatTx, plan castPlan, out *castOutcome) error {
 	if plan.slot == nil || plan.grant != nil || !plan.g.caster.Player {
 		return nil

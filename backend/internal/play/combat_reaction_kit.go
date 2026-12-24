@@ -2,8 +2,8 @@ package play
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 
@@ -15,7 +15,9 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/npcslots"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
@@ -35,7 +37,7 @@ const (
 	resKi     = "ki"
 
 	// usedPact and usedResource name the keys of slots_used besides the slot levels.
-	usedPact     = "pact"
+	usedPact     = npcslots.PactKey
 	usedResource = "res:"
 )
 
@@ -45,9 +47,7 @@ var reactionSpellLevel = map[string]int32{spellShield: 1, spellCounterspell: rea
 // incapacitating are the conditions that take a creature's reactions away (SRD,
 // Incapacitated and what includes it). Blinded does not: a blind creature reacts
 // to what it can still perceive, and the sight of a trigger is checked apart.
-var incapacitating = []string{
-	"condition:incapacitated", "condition:paralyzed", "condition:petrified", "condition:stunned", "condition:unconscious",
-}
+var incapacitating = combat.IncapacitatingConditions()
 
 // kit is what a combatant can react with.
 type kit struct {
@@ -115,13 +115,7 @@ func (k kit) canReact() bool {
 }
 
 // slotsUsedOf reads what an NPC's fight spent.
-func slotsUsedOf(who playdb.Combatant) map[string]int {
-	out := map[string]int{}
-	if len(who.SlotsUsed) > 0 {
-		_ = json.Unmarshal(who.SlotsUsed, &out) // a value this package wrote
-	}
-	return out
-}
+func slotsUsedOf(who playdb.Combatant) map[string]int { return npcslots.Used(who.SlotsUsed) }
 
 // mutedFor says the combatant cannot cast the reaction spell: it stands in a Silence and the spell has a verbal component.
 func (k kit) mutedFor(spell string) bool {
@@ -151,14 +145,10 @@ func (k kit) slotsFor(spell string) []*rulesv1.SlotChoice {
 	if !slices.Contains(k.st.Spells, spell) {
 		return out
 	}
-	used := slotsUsedOf(k.who)
-	for l := int(level); l <= 9; l++ {
-		if free := k.st.SlotsTotal[l-1] - used[strconv.Itoa(l)]; free > 0 {
-			out = append(out, &rulesv1.SlotChoice{Level: int32(l), Free: int32(free), Total: n32(k.st.SlotsTotal[l-1])}) //nolint:gosec // 1 to 9, a count of slots
+	for _, c := range npcslots.Table(k.st, slotsUsedOf(k.who)) {
+		if c.GetFree() > 0 && c.GetLevel() >= level {
+			out = append(out, c)
 		}
-	}
-	if free := k.st.PactSlots - used[usedPact]; free > 0 && int32(k.st.PactLevel) >= level { //nolint:gosec // a pact slot level
-		out = append(out, &rulesv1.SlotChoice{Level: int32(k.st.PactLevel), Pact: true, Free: int32(free), Total: n32(k.st.PactSlots)}) //nolint:gosec // a count of slots
 	}
 	return out
 }
@@ -169,7 +159,7 @@ func (k kit) innateChoices(spell string) []*rulesv1.SlotChoice {
 	var out []*rulesv1.SlotChoice
 	for _, in := range k.st.Innate {
 		if left := k.resourceLeft(in.Resource); in.Spell == spell && left > 0 {
-			out = append(out, &rulesv1.SlotChoice{Level: reactionSpellLevel[spell], Resource: in.Resource, Free: left, Total: n32(in.Max)})
+			out = append(out, &rulesv1.SlotChoice{Level: reactionSpellLevel[spell], Resource: in.Resource, Free: left, Total: clamp32(in.Max, 0, math.MaxInt32)})
 		}
 	}
 	return out
@@ -218,11 +208,7 @@ func (s *Service) spendSlotOf(ctx context.Context, c *combatTx, who playdb.Comba
 	if slot.Pact {
 		key = usedPact
 	}
-	free := k.st.SlotsTotal[max(min(int(slot.Level), 9), 1)-1] - slotsUsedOf(who)[key]
-	if slot.Pact {
-		free = k.st.PactSlots - slotsUsedOf(who)[usedPact]
-	}
-	if !ok || free <= 0 {
+	if !ok || npcslots.Free(k.st, slotsUsedOf(who), slot.Level, slot.Pact) == 0 {
 		return nil, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NO_SLOT, "there is no free spell slot of that level",
 			func(b *playv1.EncounterBlocked) { b.MinLevel = slot.Level })
 	}

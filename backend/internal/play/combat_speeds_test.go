@@ -5,6 +5,7 @@ import (
 
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -227,7 +228,7 @@ func TestAPronSwimmerInWaterStandsUpOnHalfItsSwimSpeed(t *testing.T) {
 	c.terrain.paintSurface(grid.SurfaceWater, grid.Square{Col: 6, Row: 7})
 	e := c.fight(t)
 	withSpeed("Toren", "speed_swim_ft", 40)(t, c)
-	c.setConditions(t, e, "Toren", condProne)
+	c.setConditions(t, e, "Toren", contestrule.CondProne)
 	if got := c.who(t, c.caio, "Toren").GetStandUpCostDft(); got != 200 {
 		t.Fatalf("stand_up_cost_dft = %d, want 200 (half of the 40 ft swim speed)", got)
 	}
@@ -248,7 +249,7 @@ func TestAPronSwimmerWithTooLittleSwimSpeedLeftCannotStandUp(t *testing.T) {
 	e := c.fight(t)
 	withSpeed("Toren", "speed_swim_ft", 40)(t, c)
 	c.execSQL(t, `UPDATE combatants SET movement_used_dft = 250, movement_used_ft = 25 WHERE id = $1`, c.id(t, "Toren"))
-	c.setConditions(t, e, "Toren", condProne)
+	c.setConditions(t, e, "Toren", contestrule.CondProne)
 	_, err := c.standUp(t, c.caio, e, "Toren")
 	b := wantEncounterBlocked(t, err, reasonTooFar)
 	if b.GetMissingDft() != 50 {

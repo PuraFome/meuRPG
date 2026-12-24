@@ -91,7 +91,8 @@ func TestTokenDroppedFiresWithHints(t *testing.T) {
 	g := trapRigHints(t, r)
 	r.h.roller.queue(3)
 	g.first(func() error {
-		return r.h.svc.TokenDropped(t.Context(), r.campaignID, r.mapID, r.toren.GetId(), r.master.id, trapSquare(12, 7))
+		_, err := r.h.svc.TokenDropped(t.Context(), r.campaignID, r.mapID, r.toren.GetId(), r.master.id, trapSquare(12, 7))
+		return err
 	}, true)
 	if got := r.stateOf(t, r.mapID, armed.GetId()); got != mapsv1.TrapState_TRAP_STATE_TRIGGERED {
 		t.Errorf("the pit = %v after the drop, want triggered", got)

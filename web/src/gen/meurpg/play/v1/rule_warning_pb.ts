@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file meurpg/play/v1/rule_warning.proto.
  */
 export const file_meurpg_play_v1_rule_warning: GenFile = /*@__PURE__*/
-  fileDesc("CiFtZXVycGcvcGxheS92MS9ydWxlX3dhcm5pbmcucHJvdG8SDm1ldXJwZy5wbGF5LnYxIm8KEU1hc3RlclJ1bGVXYXJuaW5nEikKBXJ1bGVzGAEgAygOMhoubWV1cnBnLnBsYXkudjEuTWFzdGVyUnVsZRIvCgZicmVha3MYAiADKAsyHy5tZXVycGcucGxheS52MS5NYXN0ZXJSdWxlQnJlYWsicQoPTWFzdGVyUnVsZUJyZWFrEigKBHJ1bGUYASABKA4yGi5tZXVycGcucGxheS52MS5NYXN0ZXJSdWxlEhIKCm1pc3NpbmdfZnQYAiABKAUSEQoJdGFyZ2V0X2lkGAMgASgJEg0KBWxpbWl0GAQgASgFKpoDCgpNYXN0ZXJSdWxlEhsKF01BU1RFUl9SVUxFX1VOU1BFQ0lGSUVEEAASGwoXTUFTVEVSX1JVTEVfU1BFTExfUkFOR0UQARIVChFNQVNURVJfUlVMRV9SRUFDSBACEhsKF01BU1RFUl9SVUxFX1RPVEFMX0NPVkVSEAMSGwoXTUFTVEVSX1JVTEVfQUNUSU9OX1VTRUQQBBIhCh1NQVNURVJfUlVMRV9CT05VU19BQ1RJT05fVVNFRBAFEh0KGU1BU1RFUl9SVUxFX1JFQUNUSU9OX1VTRUQQBhIcChhNQVNURVJfUlVMRV9BVFRBQ0tTX1VTRUQQBxIoCiRNQVNURVJfUlVMRV9CT05VU19BQ1RJT05fU1BFTExfTElNSVQQCBIcChhNQVNURVJfUlVMRV9BQ1RJT05fUkFOR0UQCRIcChhNQVNURVJfUlVMRV9HUkFQUExFX1NJWkUQChIcChhNQVNURVJfUlVMRV9UQVJHRVRfQ09VTlQQCxIdChlNQVNURVJfUlVMRV9DT01NQU5EX1JBTkdFEAxCvgEKEmNvbS5tZXVycGcucGxheS52MUIQUnVsZVdhcm5pbmdQcm90b1ABWjxnaXRodWIuY29tL1B1cmFGb21lL21ldVJQRy9iYWNrZW5kL2dlbi9tZXVycGcvcGxheS92MTtwbGF5djGiAgNNUFiqAg5NZXVycGcuUGxheS5WMcoCDk1ldXJwZ1xQbGF5XFYx4gIaTWV1cnBnXFBsYXlcVjFcR1BCTWV0YWRhdGHqAhBNZXVycGc6OlBsYXk6OlYxYgZwcm90bzM");
+  fileDesc("CiFtZXVycGcvcGxheS92MS9ydWxlX3dhcm5pbmcucHJvdG8SDm1ldXJwZy5wbGF5LnYxIm8KEU1hc3RlclJ1bGVXYXJuaW5nEikKBXJ1bGVzGAEgAygOMhoubWV1cnBnLnBsYXkudjEuTWFzdGVyUnVsZRIvCgZicmVha3MYAiADKAsyHy5tZXVycGcucGxheS52MS5NYXN0ZXJSdWxlQnJlYWsilQEKD01hc3RlclJ1bGVCcmVhaxIoCgRydWxlGAEgASgOMhoubWV1cnBnLnBsYXkudjEuTWFzdGVyUnVsZRISCgptaXNzaW5nX2Z0GAIgASgFEhEKCXRhcmdldF9pZBgDIAEoCRINCgVsaW1pdBgEIAEoBRIQCghtYXhfc2l6ZRgFIAEoCRIQCghoZWxkX2lkcxgGIAMoCSrlAwoKTWFzdGVyUnVsZRIbChdNQVNURVJfUlVMRV9VTlNQRUNJRklFRBAAEhsKF01BU1RFUl9SVUxFX1NQRUxMX1JBTkdFEAESFQoRTUFTVEVSX1JVTEVfUkVBQ0gQAhIbChdNQVNURVJfUlVMRV9UT1RBTF9DT1ZFUhADEhsKF01BU1RFUl9SVUxFX0FDVElPTl9VU0VEEAQSIQodTUFTVEVSX1JVTEVfQk9OVVNfQUNUSU9OX1VTRUQQBRIdChlNQVNURVJfUlVMRV9SRUFDVElPTl9VU0VEEAYSHAoYTUFTVEVSX1JVTEVfQVRUQUNLU19VU0VEEAcSKAokTUFTVEVSX1JVTEVfQk9OVVNfQUNUSU9OX1NQRUxMX0xJTUlUEAgSHAoYTUFTVEVSX1JVTEVfQUNUSU9OX1JBTkdFEAkSHAoYTUFTVEVSX1JVTEVfR1JBUFBMRV9TSVpFEAoSHAoYTUFTVEVSX1JVTEVfVEFSR0VUX0NPVU5UEAsSHQoZTUFTVEVSX1JVTEVfQ09NTUFORF9SQU5HRRAMEiMKH01BU1RFUl9SVUxFX0FUVEFDS19HUkFQUExFX1NJWkUQDRIkCiBNQVNURVJfUlVMRV9BVFRBQ0tfQUxSRUFEWV9IT0xEUxAOQr4BChJjb20ubWV1cnBnLnBsYXkudjFCEFJ1bGVXYXJuaW5nUHJvdG9QAVo8Z2l0aHViLmNvbS9QdXJhRm9tZS9tZXVSUEcvYmFja2VuZC9nZW4vbWV1cnBnL3BsYXkvdjE7cGxheXYxogIDTVBYqgIOTWV1cnBnLlBsYXkuVjHKAg5NZXVycGdcUGxheVxWMeICGk1ldXJwZ1xQbGF5XFYxXEdQQk1ldGFkYXRh6gIQTWV1cnBnOjpQbGF5OjpWMWIGcHJvdG8z");
 
 /**
  * MasterRuleWarning is the error detail of a `failed_precondition` of a master's call that breaks rules the request does
@@ -86,6 +86,20 @@ export type MasterRuleBreak = Message<"meurpg.play.v1.MasterRuleBreak"> & {
    * @generated from field: int32 limit = 4;
    */
   limit: number;
+
+  /**
+   * ATTACK_GRAPPLE_SIZE: the biggest size the attack grapples, as the SRD's word ("Medium"). Empty for the other rules.
+   *
+   * @generated from field: string max_size = 5;
+   */
+  maxSize: string;
+
+  /**
+   * ATTACK_ALREADY_HOLDS: who the creature holds with this attack now, combatant ids. Empty for the other rules.
+   *
+   * @generated from field: repeated string held_ids = 6;
+   */
+  heldIds: string[];
 };
 
 /**
@@ -195,6 +209,22 @@ export enum MasterRule {
    * @generated from enum value: MASTER_RULE_COMMAND_RANGE = 12;
    */
   COMMAND_RANGE = 12,
+
+  /**
+   * The target of the grapple of a creature's hit is bigger than the attack's text takes (SRD 5.1, "Monsters").
+   *
+   * @generated from enum value: MASTER_RULE_ATTACK_GRAPPLE_SIZE = 13;
+   */
+  ATTACK_GRAPPLE_SIZE = 13,
+
+  /**
+   * The creature already holds as many as the attack takes, so it cannot use it on another target (SRD 5.1,
+   * "Monsters"). Asked at the attack roll, and again when the grapple is applied (UseHitRider) if another hold of
+   * the attack was made after that roll.
+   *
+   * @generated from enum value: MASTER_RULE_ATTACK_ALREADY_HOLDS = 14;
+   */
+  ATTACK_ALREADY_HOLDS = 14,
 }
 
 /**

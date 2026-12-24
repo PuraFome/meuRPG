@@ -29,6 +29,8 @@ export interface RollField {
   readonly hint?: string;
   readonly min: number;
   readonly max: number;
+  /** Typed with the others but not part of the live total (the damage of another creature). */
+  readonly apart?: boolean;
 }
 
 /**
@@ -77,14 +79,19 @@ export class MultiRoll {
   /** Fields that fill the row side by side (a phone stacks them) and the buttons side by side, for fields with a hint. */
   readonly wide = input(false);
   readonly busy = input(false);
-  /** No filled button of its own (the master's cards: "Próximo turno" owns it). */
+  /** No filled button of its own (the master's cards, his NPC card too: "Próximo turno" owns it). */
   readonly outlined = input(false);
+  /** A choice is still to be made: the roll buttons are dashed, keep the focus and do nothing. */
+  readonly blocked = input(false);
   /** A step that can be left (the window's roll step, #938): "Voltar", under the two buttons and before the confirm button. Empty: no way back drawn. */
   readonly backLabel = input('');
   /** The ids of the lines the roll buttons are described by (the master's warning, the duplicates' notice), or `''`. */
   readonly describedBy = input('');
-  /** Nothing can be rolled now (the line `describedBy` points at says why): every button that rolls is off, dashed. */
-  readonly blocked = input(false);
+  /** Why the roll waits, said right above its button, in the live line `reasonId`; no line without an id. */
+  readonly reason = input('');
+  readonly reasonId = input('');
+  /** The sheet's scrolling body: "Digitar o resultado" scrolls it, and it alone, until the fields are in view. */
+  readonly scrollBody = input<HTMLElement | null>(null);
   readonly typing = model(false);
   /** The answer's buttons stay at the bottom of the sheet that scrolls, and typing opens on them; on a short phone the
    * fields and the total share one row (the attack sheet of a combat without a map). */
@@ -98,8 +105,8 @@ export class MultiRoll {
   readonly back = output<void>();
 
   private readonly injector = inject(Injector);
-  private readonly inputs = viewChildren<ElementRef<HTMLInputElement>>('field');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly inputs = viewChildren<ElementRef<HTMLInputElement>>('field');
   protected readonly id = `multi-roll-${nextId++}`;
   protected readonly texts = signal<Partial<Record<string, string>>>({});
   protected readonly showTyping = computed(() => this.typing() || !this.canApp());
@@ -117,7 +124,7 @@ export class MultiRoll {
     if (!this.complete() || this.waiting()) {
       return null;
     }
-    const v = this.values() as number[];
+    const v = (this.values() as number[]).filter((_, i) => !this.fields()[i].apart);
     const base =
       this.combine() === 'higher'
         ? Math.max(...v)
@@ -144,6 +151,12 @@ export class MultiRoll {
     this.texts.set({});
   }
 
+  protected rollApp(): void {
+    if (!this.blocked()) {
+      this.app.emit();
+    }
+  }
+
   protected startTyping(): void {
     this.typing.set(true);
     afterNextRender(
@@ -156,7 +169,13 @@ export class MultiRoll {
           lead();
           return;
         }
-        this.inputs()[0]?.nativeElement.focus({ preventScroll: this.sticky() });
+        const body = this.scrollBody();
+        const fields = this.host.nativeElement.querySelector('.type__fields');
+        if (body && fields) {
+          // `scrollIntoView` would also scroll the ancestors that hide their overflow: the head would leave the screen.
+          body.scrollTop += fields.getBoundingClientRect().top - body.getBoundingClientRect().top;
+        }
+        this.inputs()[0]?.nativeElement.focus({ preventScroll: this.sticky() || !!body });
       },
       { injector: this.injector },
     );
@@ -177,7 +196,7 @@ export class MultiRoll {
   }
 
   protected confirm(): void {
-    if (this.complete() && !this.busy()) {
+    if (this.complete() && !this.busy() && !this.blocked()) {
       this.typed.emit(this.values() as number[]);
     }
   }

@@ -3,6 +3,8 @@ package play
 import (
 	"testing"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
+
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
@@ -22,18 +24,18 @@ func TestRN22_WhatTheNameFollowsWhenNothingIsChosen(t *testing.T) {
 		states []playdb.CombatantState
 		want   bool
 	}{
-		"an ally":                             {side: sidePartyKey, want: true},
+		"an ally":                             {side: words.SidePartyKey, want: true},
 		"an enemy":                            {side: "enemy"},
-		"a hidden effect it holds":            {side: sidePartyKey, states: effect(caster, true, false, audienceAll)},
-		"a hidden effect of its bearer's own": {side: sidePartyKey, states: effect(caster, true, false, audienceOwner)},
-		"a shown effect of its bearer's own":  {side: sidePartyKey, states: effect(caster, true, true, audienceOwner), want: true},
-		"a hidden effect of another caster":   {side: sidePartyKey, states: effect(other, true, false, audienceAll), want: true},
-		"a hidden effect it does not hold":    {side: sidePartyKey, states: effect(caster, false, false, audienceAll), want: true},
-		"chosen seen over a hidden effect":    {side: sidePartyKey, chosen: new(true), states: effect(caster, true, false, audienceAll), want: true},
-		"chosen not seen":                     {side: sidePartyKey, chosen: new(false)},
-		"a hidden effect with no caster kept": {side: sidePartyKey, states: noCaster(bless, false)},
-		"no caster kept, another spell":       {side: sidePartyKey, states: noCaster(web, false), want: true},
-		"no caster kept, shown":               {side: sidePartyKey, states: noCaster(bless, true), want: true},
+		"a hidden effect it holds":            {side: words.SidePartyKey, states: effect(caster, true, false, audienceAll)},
+		"a hidden effect of its bearer's own": {side: words.SidePartyKey, states: effect(caster, true, false, audienceOwner)},
+		"a shown effect of its bearer's own":  {side: words.SidePartyKey, states: effect(caster, true, true, audienceOwner), want: true},
+		"a hidden effect of another caster":   {side: words.SidePartyKey, states: effect(other, true, false, audienceAll), want: true},
+		"a hidden effect it does not hold":    {side: words.SidePartyKey, states: effect(caster, false, false, audienceAll), want: true},
+		"chosen seen over a hidden effect":    {side: words.SidePartyKey, chosen: new(true), states: effect(caster, true, false, audienceAll), want: true},
+		"chosen not seen":                     {side: words.SidePartyKey, chosen: new(false)},
+		"a hidden effect with no caster kept": {side: words.SidePartyKey, states: noCaster(bless, false)},
+		"no caster kept, another spell":       {side: words.SidePartyKey, states: noCaster(web, false), want: true},
+		"no caster kept, shown":               {side: words.SidePartyKey, states: noCaster(bless, true), want: true},
 	}
 	for name, tc := range tests {
 		c := playdb.Combatant{ID: caster, Side: tc.side, ConcentrationSpell: &bless, ConcentrationNameSeen: tc.chosen}

@@ -51,5 +51,9 @@ func NarratedNotesPT(key string, mods []rules.EffectModifier) []string {
 	return out
 }
 
-// isTableKey says the key is a spell, option or other entry the table wrote ("...@mesa").
-func isTableKey(key string) bool { return strings.HasSuffix(key, "@mesa") }
+// isTableKey says the key is a spell, option or other entry the table wrote ("...@mesa"), or one made of it
+// ("...@mesa#2").
+func isTableKey(key string) bool {
+	_, rest, ok := strings.Cut(key, "@mesa")
+	return ok && (rest == "" || rest[0] == '#')
+}

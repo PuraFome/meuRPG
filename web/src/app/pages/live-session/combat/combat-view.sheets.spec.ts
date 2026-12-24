@@ -1815,11 +1815,11 @@ describe('CombatView sheets: the door, the spell details and the small dialogs',
     expect(data(m)['state']).toBe(m.state);
   });
 
-  it('labels it by its title and makes it 440 px wide on a dialog', async () => {
+  it('labels it by its title and makes it 480 px wide on a dialog', async () => {
     const m = await setup({ master: true });
     m.view.sheets.actions.adjustNpc('g');
     expect(m.opened[0].config.ariaLabelledBy).toBe('adjust-npc-title');
-    expect(m.opened[0].config.width).toBe('440px');
+    expect(m.opened[0].config.width).toBe('480px');
   });
 
   it('opens Dano ou cura for nobody who is not in the combat', async () => {
@@ -2654,6 +2654,21 @@ describe('CombatView sheets: the edges (an answer that is nothing, a combat that
 });
 
 describe('CombatView sheets: moving a spell zone', () => {
+  it('without a map opens the list for the caster move, and nothing for the free one', async () => {
+    const m = await setup({
+      enc: theatre({ zones: [spellZone({ id: 'z1', moveOffered: true })] }),
+    });
+    expect(m.view.sheets.moveZone('z1', () => undefined)).toBe(false);
+    expect(m.view.sheets.moveZone('z1', () => undefined, true)).toBe(true);
+    const data = (m.opened[0].config as { data: { map: unknown } }).data;
+    expect(data.map).toBeNull();
+  });
+
+  it('with a grid and no map picture refuses, as before', async () => {
+    const m = await setup({ enc: onMap({ zones: [spellZone({ id: 'z1' })] }) });
+    expect(m.view.sheets.moveZone('z1', () => undefined, true)).toBe(false);
+  });
+
   it('opens the move sheet with its own panel class, so its header and footer stay inside the screen', async () => {
     const m = await setup({
       matches: PHONE,
@@ -2695,5 +2710,67 @@ describe('CombatView sheets: moving a spell zone', () => {
     });
     expect(m.view.sheets.moveZone('z1', () => undefined)).toBe(true);
     expect(m.opened[0].config.autoFocus).toBe('.cm__surface[tabindex]');
+  });
+});
+
+describe('CombatView sheets: "Ajudar" and "Esconder-se" of the NPC card', () => {
+  const npc = (id: string, label: string) => goblin({ id, label, kind: CombatantKind.NPC });
+  const standard = (key: string, namePt: string) => ({
+    enabled: true,
+    action: { key, namePt, economy: ActionEconomy.ACTION },
+  });
+  const cardOptions = {
+    options: {
+      standardActions: [standard('standard:help', 'Ajudar'), standard('standard:hide', 'Esconder')],
+    },
+  };
+  const press = async (m: Mounted, name: string) => {
+    const button = Array.from(m.el.querySelectorAll<HTMLButtonElement>('.std button')).find((b) =>
+      b.textContent?.includes(name),
+    )!;
+    button.click();
+    await settle(m.fixture, 2);
+  };
+
+  it.each([
+    ['its own turn', 'g', {}],
+    ['a joint turn', 'g2', { currentCombatantId: 'g2', turnGroupIds: ['g2', 'g'] }],
+  ])('opens both with the card’s combatant, on %s', async (_name, who, over) => {
+    const m = await setup({
+      master: true,
+      enc: theatre({ currentCombatantId: 'g', ...over }, [
+        toren({ mine: false }),
+        npc('g', 'Goblin 1'),
+        npc('g2', 'Goblin 2'),
+      ]),
+      turnOptions: turns({ [who]: cardOptions }),
+    });
+    await press(m, 'Ajudar');
+    expect(m.opened[0].component).toBe(HelpSheet);
+    expect(data(m)['helperId']).toBe(who);
+    m.opened[0].close();
+    await press(m, 'Esconder-se');
+    expect(m.opened[1].component).toBe(HideSheet);
+    expect(data(m, 1)['combatantId']).toBe(who);
+    expect(data(m, 1)['actionKey']).toBe('standard:hide');
+  });
+
+  it('names an NPC’s Help on a phone by its visible title', async () => {
+    const m = await setup({
+      master: true,
+      matches: PHONE,
+      enc: theatre({ currentCombatantId: 'g' }, [toren({ mine: false }), npc('g', 'Goblin 1')]),
+      turnOptions: turns({ g: cardOptions }),
+    });
+    await press(m, 'Ajudar');
+    expect(m.opened[0].config.ariaLabelledBy).toBe('help-t');
+    expect(m.opened[0].config.ariaLabel).toBeUndefined();
+  });
+
+  it('keeps a player’s Help on a phone named "Ajudar"', async () => {
+    const m = await setup({ matches: PHONE });
+    m.view.contest.openHelpFor('t', null);
+    expect(m.opened[0].config.ariaLabel).toBe('Ajudar');
+    expect(m.opened[0].config.ariaLabelledBy).toBeUndefined();
   });
 });

@@ -163,4 +163,18 @@ describe("HideMasterCard, the master's decision on a Hide", () => {
     await settle();
     expect(el.querySelector('[role="alert"]')).toBeTruthy();
   });
+
+  it('has no reason field for an NPC: "Recusar" closes at once', async () => {
+    const { api, fixture, el, button, settle, state } = setup();
+    const e = encounter({
+      combatants: [combatant({ id: 'b', label: 'Goblin 1', kind: CombatantKind.NPC })],
+    });
+    fixture.componentRef.setInput('encounter', e);
+    state.encounter.set(e);
+    fixture.detectChanges();
+    button('Recusar: não há onde se esconder')!.click();
+    await settle();
+    expect(el.querySelector('input[type="text"]')).toBeNull();
+    expect(api.hideDecisions.at(-1)?.decision).toMatchObject({ refuse: true, refusal: '' });
+  });
 });

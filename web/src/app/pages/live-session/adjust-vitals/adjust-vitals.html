@@ -3,13 +3,39 @@
     <span class="adjust__handle" aria-hidden="true"></span>
   }
   <div class="adjust__head">
-    <h2 class="adjust__title" id="adjust-title">Ajustar {{ v.name }}</h2>
+    <h2 class="adjust__title" id="adjust-title" tabindex="-1" #title>Ajustar {{ v.name }}</h2>
     @if (data.sub) {
       <span class="adjust__sub">{{ data.sub }}</span>
     }
   </div>
 
-  @if (saveState().status === 'ended') {
+  <div class="adjust__after" role="status">
+    @if (saved(); as s) {
+      <div class="adjust__saved">
+        <p class="adjust__done">
+          <mat-icon aria-hidden="true">check</mat-icon>
+          <span>Ajuste salvo: {{ s.vitals.name }} com {{ s.vitals.hitPointsCurrent }} de {{ s.vitals.hitPointsMax }} PV.</span>
+        </p>
+        <app-concentration-line [line]="s.line" (busyChange)="lineBusy.set($event)" (refused)="refusal.set($event)" (resolved)="focusTitle()" />
+      </div>
+    }
+  </div>
+
+  @if (saved()) {
+    <div class="adjust__refused" role="alert" [class.mr-visually-hidden]="!refusal()">
+      @if (refusal()) {
+        <div class="mr-notice mr-notice--danger">
+          <mat-icon aria-hidden="true">error</mat-icon>
+          <p>{{ refusal() }}</p>
+        </div>
+      }
+    </div>
+    <div class="adjust__buttons adjust__buttons--saved">
+      <button matButton="filled" type="button" [disabled]="lineBusy()" disabledInteractive (click)="closeSaved()">
+        Fechar
+      </button>
+    </div>
+  } @else if (saveState().status === 'ended') {
     <div class="mr-notice mr-notice--neutral adjust__ended" role="alert">
       <mat-icon aria-hidden="true">flag</mat-icon>
       <p>

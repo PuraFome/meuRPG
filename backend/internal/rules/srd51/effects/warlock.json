@@ -54,7 +54,7 @@
       {"type": "note"}
     ],
     "feature:eldritch-invocation-repelling-blast": [
-      {"type": "note"}
+      {"type": "hit_rider", "line": "spell:eldritch-blast", "forced_move": "push", "forced_move_ft": 10, "frequency": "each_hit"}
     ],
     "feature:eldritch-invocation-thief-of-five-fates": [
       {"type": "note"}

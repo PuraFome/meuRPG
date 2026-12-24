@@ -27,15 +27,17 @@ func (s *Service) EndSpellZone(
 	if err != nil {
 		return nil, err
 	}
+	var done actionEvent
 	res, err := s.write(ctx, combatWrite{m: m, key: key, hash: idem.Hash(req.Msg), kind: eventLastingEnded, encounterID: encID}, func(c *combatTx) (any, error) {
-		return s.endZoneIn(ctx, c, zoneID)
+		var err error
+		done, err = s.endZoneIn(ctx, c, zoneID)
+		return done, err
 	})
 	if err != nil {
 		return nil, s.dbError(ctx, "end a spell zone", err)
 	}
 	out, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
-		s.publishEncounterChanged(ctx, m.CampaignID, d.enc)
-		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, true)
+		s.publishZoneHint(ctx, m.CampaignID, d.enc, done.Secret)
 	})
 	if err != nil {
 		return nil, err
@@ -44,31 +46,31 @@ func (s *Service) EndSpellZone(
 }
 
 // endZoneIn is the transaction of EndSpellZone.
-func (s *Service) endZoneIn(ctx context.Context, c *combatTx, zoneID string) (any, error) {
+func (s *Service) endZoneIn(ctx context.Context, c *combatTx, zoneID string) (actionEvent, error) {
 	if err := notEnded(c.enc); err != nil {
-		return nil, err
+		return actionEvent{}, err
 	}
 	row, err := c.q.GetSpellZone(ctx, playdb.GetSpellZoneParams{ID: zoneID, EncounterID: c.enc.ID})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, connect.NewError(connect.CodeNotFound, errors.New("zone not found"))
+		return actionEvent{}, connect.NewError(connect.CodeNotFound, errors.New("zone not found"))
 	}
 	if err != nil {
-		return nil, fmt.Errorf("find the spell zone: %w", err)
+		return actionEvent{}, fmt.Errorf("find the spell zone: %w", err)
 	}
 	z, _ := readZone(row)
 	cs, err := listCombatants(ctx, c)
 	if err != nil {
-		return nil, err
+		return actionEvent{}, err
 	}
 	if err := c.q.DeleteSpellZone(ctx, zoneID); err != nil {
-		return nil, fmt.Errorf("end the spell zone: %w", err)
+		return actionEvent{}, fmt.Errorf("end the spell zone: %w", err)
 	}
 	c.zoneChanged(z)
 	if err := s.closeZoneWindows(ctx, c, zoneID, endByMaster); err != nil {
-		return nil, err
+		return actionEvent{}, err
 	}
 	if err := touch(ctx, c); err != nil {
-		return nil, err
+		return actionEvent{}, err
 	}
 	if z == nil { // a zone of a spell the catalog no longer knows: gone, with no line to name it
 		z = &zone{row: row}

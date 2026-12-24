@@ -12,6 +12,7 @@ import { rerollNote } from './combat-log-dice';
 import { rulesPast } from './rules-past';
 import { legendaryOptionName } from './legendary-card';
 import {
+  actionIcon,
   actionText,
   channelNotes,
   conditionsText,
@@ -28,12 +29,13 @@ import {
   wildShapeText,
 } from './combat-log-actions';
 import { movedText, spentText } from './combat-log-move';
+import { isWeaponCantripKey, secondNote } from './second-creature';
 import { attackSpellLines } from './attack-spell-lines';
 import { attackText, damageNotes, modeNote, pairOf } from './combat-log-attack';
 import { contestText } from './combat-log-contest';
-import { effectEndedText, effectLine, exhaustionLogText } from './combat-log-effects';
+import { effectEndedText, effectEntryLine, exhaustionLogText } from './combat-log-effects';
 import { LogContext, LogLine, NO_CONTEXT } from './combat-log-types';
-import { gearSwapText, removedName } from './combat-log-words';
+import { gearSwapText, lineNotes, removedName } from './combat-log-words';
 import { MOUNT_LINES } from './combat-log-mount';
 import {
   followsReadiedFire,
@@ -79,25 +81,27 @@ const LINE_BUILDERS: ReadonlyMap<CombatLogKind, (args: LineArgs) => LogLine | nu
     ({ e, base, older, ctx }) => {
       return {
         ...base,
-        icon: e.key.startsWith('spell:') ? 'auto_awesome' : 'swords',
+        icon: e.key.startsWith('spell:') && !isWeaponCantripKey(e.key) ? 'auto_awesome' : 'swords',
         text: attackText(e, followsReadiedFire(e, older), ctx),
         roll: pairOf(e.attackRoll, 'd20 do ataque'),
         notes: [
           ...attackSpellLines(e.key),
           modeNote(e.modeChange),
           rerollNote(e.attackRoll),
-          ...damageNotes(e.damage),
+          ...damageNotes(e.damage, e.key),
+          secondNote(e.secondCreature),
         ].filter(Boolean),
       };
     },
   ],
   [
     CombatLogKind.ACTION,
-    ({ e, base }) => {
+    ({ e, base, ctx }) => {
+      const npc = ctx.npcs?.has(e.actorId) ?? false;
       return {
         ...base,
-        icon: e.key === 'standard:hide' ? 'visibility_off' : 'bolt',
-        text: actionText(e),
+        icon: actionIcon(e.key, npc),
+        text: actionText(e, npc),
         ...(e.channelDivinity ? { notes: channelNotes(e) } : {}),
       };
     },
@@ -261,7 +265,7 @@ const LINE_BUILDERS: ReadonlyMap<CombatLogKind, (args: LineArgs) => LogLine | nu
   [
     CombatLogKind.EFFECT,
     ({ e, base, ctx }) => {
-      return e.effect ? effectLine(base, e.effect, ctx) : null;
+      return e.effect ? effectEntryLine(base, e, ctx) : null;
     },
   ],
   [
@@ -421,7 +425,6 @@ export function logLine(
   // A line the players do not get is the master's alone; a reaction's always reaches the reactor's player.
   const withheld = e.hidden && e.kind !== CombatLogKind.REACTION_WINDOW;
   const past = rulesPast(e.rulesPassed, ctx.master, withheld && owner ? '' : owner);
-  // "<nome> usou a Inspiração.": the server sends it only to the master and the roller's player, so a line that has it shows it.
-  const notes = e.favorTextPt ? [...(line.notes ?? []), e.favorTextPt] : line.notes;
+  const notes = lineNotes(e, line);
   return { ...line, ...(notes ? { notes } : {}), ...(past ? { past } : {}) };
 }

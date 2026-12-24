@@ -1,7 +1,8 @@
 import { expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
-import { combatRPC, getEncounterRPC, passTurnsTo, pensantusCasting, startEncounterRPC, tableForCombat, type CombatTable, type Encounter } from './combat-support';
-import { endOpenSessionRPC } from './live-session-support';
+import { combatRPC, getEncounterRPC, passTurnsTo, passTurnsToAndWait, pensantusCasting, startEncounterRPC, tableForCombat, type CombatTable, type Encounter } from './combat-support';
+import { endOpenSessionRPC, openSessionPage } from './live-session-support';
+import { beginTheatreRPC, startTheatreRPC, theatreTable, type TheatreTable } from './theatre-support';
 import { callRPC, characterRpcBody, createCharacterRPC, newSignedInContext, openActionTab, pensantus, type CharacterBuild } from './support';
 
 // Setup for the spell zone specs (RN-37), through the API: a combat of Pensantus (the player's, who casts Teia) and two NPC
@@ -16,6 +17,7 @@ export interface ZoneJson {
   origin?: { col?: number; row?: number };
   squares?: { col?: number; row?: number }[];
   burningSquares?: { col?: number; row?: number }[];
+  nearSquares?: { col?: number; row?: number }[];
   wallSide?: string;
   detailsHidden?: boolean;
   visibility?: string;
@@ -33,7 +35,7 @@ export interface ZoneTable {
 }
 
 /** A level 5 druid for the NPCs that cast Raio Lunar (Wisdom 16: the same build the creature specs use for a druid). */
-const druid = (name: string): CharacterBuild => ({
+export const druid = (name: string): CharacterBuild => ({
   name,
   raceKey: 'race:human',
   race: 'Humano',
@@ -268,7 +270,7 @@ export interface MoreCaster {
  * casters first. Nobody has cast yet: the spec casts with `cast` on the caster's turn (`passTurnsTo` moves the combat).
  * `fog` turns the fog of the map on with a bright base light, so Darkness is what hides a square.
  */
-export async function moreZonesTable(browser: Browser, name: string, casters: MoreCaster[], options: { width?: number; colorScheme?: 'light' | 'dark'; fog?: boolean; player?: { build?: CharacterBuild; sheet?: Record<string, unknown> }; playerFace?: number } = {}): Promise<ZoneTable> {
+export async function moreZonesTable(browser: Browser, name: string, casters: MoreCaster[], options: { width?: number; colorScheme?: 'light' | 'dark'; fog?: boolean; player?: { build?: CharacterBuild; sheet?: Record<string, unknown> }; playerFace?: number; join?: (master: Page, campaignId: string) => Promise<void>; faces?: Record<string, number> } = {}): Promise<ZoneTable> {
   const width = options.width ?? 1280;
   const viewport = { width, height: width >= 768 ? 900 : 844 };
   const master: BrowserContext = await newSignedInContext(browser, 'Mestre Teste', { viewport, colorScheme: options.colorScheme ?? 'light' });
@@ -283,6 +285,7 @@ export async function moreZonesTable(browser: Browser, name: string, casters: Mo
     const fog = await callRPC(m, 'meurpg.maps.v1.MapService/SetMapFog', { campaignId, mapId: table.mapId, fogEnabled: true, baseLight: 'LIGHT_LEVEL_BRIGHT' });
     expect(fog.ok(), await fog.text()).toBeTruthy();
   }
+  await options.join?.(m, campaignId);
   const ids = new Map<string, string>();
   for (const c of casters) {
     ids.set(c.label, c.wizard ? await createWizardRPC(m, campaignId, c.label, c.wizard) : await createDruidRPC(m, campaignId, c.label, MORE_ZONE_SPELLS));
@@ -292,7 +295,7 @@ export async function moreZonesTable(browser: Browser, name: string, casters: Mo
     table,
     casters.map((c) => ({ characterId: ids.get(c.label)!, count: 1, hidden: c.hidden ?? false })),
   );
-  const faces: Record<string, number> = { Pensantus: options.playerFace ?? 1, ...Object.fromEntries(casters.map((c) => [c.label, c.face])) };
+  const faces: Record<string, number> = { Pensantus: options.playerFace ?? 1, ...Object.fromEntries(casters.map((c) => [c.label, c.face])), ...options.faces };
   for (const c of enc.combatants) {
     enc = await combatRPC(m, 'SubmitInitiative', { campaignId, encounterId: enc.id, combatantId: c.id, d20Face: faces[c.label] ?? 1 });
   }
@@ -315,6 +318,61 @@ export async function moreZonesTable(browser: Browser, name: string, casters: Mo
       await player.close();
     },
   };
+}
+
+/** Where `beamCasterTable` lays Folha's Raio Lunar: open floor, two squares right of where a spec may put a target. */
+export const BEAM_AT = { col: 12, row: 3 };
+
+/**
+ * A table where the player's druid, Folha, laid Raio Lunar on an earlier turn and is on turn again, so the beam may be moved:
+ * the NPC Druida stands far from it. Both pages are on the session page.
+ */
+export async function beamCasterTable(browser: Browser, name: string, options: Parameters<typeof moreZonesTable>[3] = {}): Promise<ZoneTable> {
+  const t = await moreZonesTable(browser, name, [{ label: 'Druida', at: [3, 12], face: 20 }], {
+    ...options,
+    player: { build: druid('Folha'), sheet: { preparedSpellKeys: ['spell:moonbeam'] } },
+    faces: { Folha: 10, ...options.faces },
+  });
+  await openSessionPage(t.m, t.campaignId);
+  await openSessionPage(t.p, t.campaignId);
+  await passTurnsTo(t.m, t.campaignId, 'Folha');
+  await castZoneRPC(t.p, t, t.id('Folha'), 'spell:moonbeam', BEAM_AT);
+  await passTurnsTo(t.m, t.campaignId, 'Druida');
+  await passTurnsToAndWait(t.m, t.campaignId, 'Folha', [t.m, t.p]);
+  return t;
+}
+
+/** The spell the sphere specs cast, and where `sphereTable` lays it. */
+export const SPHERE_SPELL = 'spell:flaming-sphere';
+export const SPHERE_AT = { col: 12, row: 3 };
+
+/**
+ * The table of the Flaming Sphere specs: Folha, the player's druid at (7, 3), is on her first turn; Batedor stands beside
+ * where the sphere goes, Vigia four squares past it on the same row and Espreita, hidden from the players, right below
+ * him. `cast` lays the sphere at `SPHERE_AT`, whose bonus action is still free. Neither page navigates.
+ */
+export async function sphereTable(browser: Browser, name: string, options: Parameters<typeof moreZonesTable>[3] & { cast?: boolean } = {}): Promise<ZoneTable> {
+  const { cast = true, ...rest } = options;
+  const casters: MoreCaster[] = [
+    { label: 'Batedor', at: [13, 4], face: 12 },
+    { label: 'Vigia', at: [16, 3], face: 10 },
+    { label: 'Espreita', at: [16, 4], face: 8, hidden: true },
+  ];
+  const t = await moreZonesTable(browser, name, casters, {
+    ...rest,
+    player: { build: druid('Folha'), sheet: { preparedSpellKeys: [SPHERE_SPELL] } },
+    faces: { Folha: 20, ...rest.faces },
+  });
+  await combatRPC(t.m, 'MoveCombatant', { campaignId: t.campaignId, encounterId: t.encounterId, combatantId: t.id('Folha'), col: 7, row: 3, forced: true });
+  if (cast) {
+    await castZoneRPC(t.p, t, t.id('Folha'), SPHERE_SPELL, SPHERE_AT);
+  }
+  return t;
+}
+
+/** The turn's row that moves the caster's area (RN-37). */
+export function beamRow(page: Page): Locator {
+  return page.locator('app-action-row.groups__zone');
 }
 
 /** Wall of Fire, the spell the wall specs cast. */
@@ -359,4 +417,77 @@ export async function expectWallCalculated(sheet: Locator): Promise<void> {
 /** The "Próximo: quem está nela" button of the step. */
 export function nextStep(sheet: Locator): Locator {
   return sheet.getByRole('button', { name: 'Próximo: quem está nela' });
+}
+
+/** The two pages of `zoneListTable`, with the ids of its combatants by label. */
+export interface ZoneListTable extends TheatreTable {
+  encounterId: string;
+  id: (label: string) => string;
+}
+
+/**
+ * A combat without a map (RN-37): Druida, an NPC, laid Raio Lunar over Batedor and Vigia; Espreita stands hidden from the
+ * players, and the player's Toren is outside. It is Druida's turn. The four NPCs have hit points for more than one beam.
+ */
+export async function zoneListTable(browser: Browser, name: string, options: { width?: number; height?: number; colorScheme?: 'light' | 'dark' } = {}): Promise<ZoneListTable> {
+  const { width = 1280, height = width >= 768 ? 900 : 844, colorScheme = 'light' } = options;
+  const t = await theatreTable(browser, name, {}, false);
+  for (const page of [t.m, t.p]) {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme });
+  }
+  const npcs = [];
+  for (const label of ['Druida', 'Batedor', 'Vigia', 'Espreita']) {
+    npcs.push({ characterId: await createDruidRPC(t.m, t.campaignId, label), count: 1, hidden: label === 'Espreita' });
+  }
+  const started = await startTheatreRPC(t.m, t.table, npcs);
+  const begun = await beginTheatreRPC(t.m, t.table, started, { Druida: 20, Batedor: 15, Vigia: 12, Espreita: 10, Toren: 5 });
+  const ids = new Map(begun.combatants.map((c) => [c.label, c.id]));
+  const id = (label: string) => ids.get(label)!;
+  await combatRPC(t.m, 'CastSpell', {
+    campaignId: t.campaignId,
+    encounterId: begun.id,
+    casterId: id('Druida'),
+    spellKey: 'spell:moonbeam',
+    slot: { level: 2 },
+    targets: ['Batedor', 'Vigia'].map((label) => ({ combatantId: id(label) })),
+  });
+  await openSessionPage(t.m, t.campaignId);
+  await openSessionPage(t.p, t.campaignId);
+  return { ...t, encounterId: begun.id, id };
+}
+
+/**
+ * A combat without a map (RN-37) where the player's druid, Folha, laid Raio Lunar over Batedor on an earlier turn and is on
+ * turn again, so the beam may be moved: Vigia stands outside, and Espreita stands hidden from the players. With `sphere` she
+ * laid Esfera Flamejante instead, which hits nobody when it is cast.
+ */
+export async function beamListTable(browser: Browser, name: string, options: { width?: number; height?: number; colorScheme?: 'light' | 'dark'; sphere?: boolean } = {}): Promise<ZoneListTable> {
+  const { width = 1280, height = width >= 768 ? 900 : 844, colorScheme = 'light', sphere = false } = options;
+  const spellKey = sphere ? SPHERE_SPELL : 'spell:moonbeam';
+  const t = await theatreTable(browser, name, { build: druid('Folha'), sheet: { preparedSpellKeys: [spellKey] } }, false);
+  for (const page of [t.m, t.p]) {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme });
+  }
+  const npcs = [];
+  for (const label of ['Batedor', 'Vigia', 'Espreita']) {
+    npcs.push({ characterId: await createDruidRPC(t.m, t.campaignId, label), count: 1, hidden: label === 'Espreita' });
+  }
+  const started = await startTheatreRPC(t.m, t.table, npcs);
+  const begun = await beginTheatreRPC(t.m, t.table, started, { Folha: 20, Vigia: 12, Espreita: 10, Batedor: 5 });
+  const id = (label: string) => begun.combatants.find((c) => c.label === label)!.id;
+  await combatRPC(t.p, 'CastSpell', {
+    campaignId: t.campaignId,
+    encounterId: begun.id,
+    casterId: id('Folha'),
+    spellKey,
+    slot: { level: 2 },
+    targets: sphere ? [] : [{ combatantId: id('Batedor') }],
+  });
+  await openSessionPage(t.m, t.campaignId);
+  await openSessionPage(t.p, t.campaignId);
+  await passTurnsTo(t.m, t.campaignId, 'Vigia');
+  await passTurnsToAndWait(t.m, t.campaignId, 'Folha', [t.m, t.p]);
+  return { ...t, encounterId: begun.id, id };
 }

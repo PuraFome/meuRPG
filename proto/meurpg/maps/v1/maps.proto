@@ -528,8 +528,12 @@ service MapService {
   // that token and, on a map with the fog of war on, says why it stopped only when the
   // square in the way is one they see or remember (otherwise BLOCKED).
   //
-  // The token walking into a trap's area fires or is noticed as in PlaceMapToken. The
-  // stream sends the move as `token_moved` (a `map_changed` for a hidden token's).
+  // A walk stops on the first square of the area of an armed "Ao entrar na área" trap
+  // that the character does not know, where a landing would fire it, and the landing
+  // there fires it (stopped_by TRAP); in a group each trap stops the first token to enter
+  // it. NPC tokens neither stop nor fire. Ending in a trap's area fires it, and traps
+  // are noticed, as in PlaceMapToken. The stream sends the move as `token_moved` (a
+  // `map_changed` for a hidden token's).
   //
   // Errors:
   //   - `not_found`: the map is not in this campaign (or a player does not see it), a
@@ -1632,8 +1636,15 @@ enum MapMoveStop {
   MAP_MOVE_STOP_LOCKED = 3;
   // It stopped early and the caller may not know why: a player's move that ran into
   // something the player has not seen (on a map with the fog of war on, a marked
-  // square they neither see nor remember). The master always gets the real reason.
+  // square they neither see nor remember). The master always gets the real reason,
+  // except when a trap stopped the token and did not fire (disarmed or fired
+  // meanwhile): then the master gets this too.
   MAP_MOVE_STOP_BLOCKED = 4;
+  // It walked into the area of a trap, which fired. Outside combat a move stops on the
+  // first square of the area of an armed "Ao entrar na área" trap that the character
+  // does not know (MR-035); this is said to the caller (the master, or the player who
+  // moved their own token), and only when this move did fire the trap.
+  MAP_MOVE_STOP_TRAP = 5;
 }
 
 // MoveMapTokensRequest moves the tokens of living characters on a map, outside combat: the
@@ -1656,9 +1667,9 @@ message MoveMapTokensRequest {
 message MapTokenMove {
   // The token as it is now.
   MapToken token = 1;
-  // How many squares it was asked to move (the larger of the column and row distance, as
-  // the grid counts) and how many it really moved. Both 0 on a map without a grid, which
-  // has no squares and no layers to stop a token.
+  // How many squares it was asked to move and how many it really moved, each the
+  // straight distance from where it started, in squares, rounded down. Both 0 on a map
+  // without a grid, which has no squares and no layers to stop a token.
   int32 squares_asked = 2;
   int32 squares_moved = 3;
   // Why it stopped early; unspecified when it got there.

@@ -1,9 +1,9 @@
 trait:artificers-lore	said	issue=1299
 trait:brave	part	issue=1038
 trait:breath-weapon	part	issue=1443
-trait:damage-resistance	wrong	issue=1166
+trait:damage-resistance	claimed
 trait:darkvision	wrong	issue=983
-trait:draconic-ancestry	wrong	issue=1166
+trait:draconic-ancestry	claimed
 trait:draconic-ancestry-black	part	issue=1443
 trait:draconic-ancestry-blue	part	issue=1443
 trait:draconic-ancestry-brass	part	issue=1443
@@ -22,7 +22,7 @@ trait:extra-language	runs	proof=TestSheetScenarios
 trait:fey-ancestry	wrong	issue=956
 trait:gnome-cunning	part	issue=990,1038
 trait:halfling-nimbleness	runs	proof=TestAHalflingMovesThroughAHostileMediumCreature
-trait:hellish-resistance	wrong	issue=1166
+trait:hellish-resistance	runs	proof=TestAResistantCharacterTakesHalfOfATrapsFireInCombat,TestOutsideACombatTheTrapDamageRowCarriesItsSteps
 trait:high-elf-cantrip	wrong	issue=965
 trait:infernal-legacy	silent	issue=966
 trait:keen-senses	wrong	issue=1243

@@ -51,7 +51,8 @@ func TestSpendHitDiceRequestRefusalsFrozen(t *testing.T) {
 	// Another player's character is not theirs.
 	_, err = r.spend(t, r.bia, r.fighter, 10)
 	wantRefusal(t, "stranger", err, connect.CodePermissionDenied, "only the character's player or the master may do this")
-	// A die size the character does not have is the keeper's refusal.
+	// A die size the character does not have is the keeper's refusal, once the character can spend.
+	r.hurtAfterShortRest(t, r.fighter, 1)
 	_, err = r.spend(t, r.ana, r.fighter, 6)
 	wantCode(t, "SpendHitDice(d6 of a fighter)", err, connect.CodeInvalidArgument)
 }

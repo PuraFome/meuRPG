@@ -20,6 +20,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -237,7 +238,7 @@ func (s *Service) parseGroupAsk(msg *playv1.RequestGroupCheckRequest) (groupAsk,
 	if dc < 0 || dc > maxGroupCheckDC {
 		return groupAsk{}, connect.NewError(connect.CodeInvalidArgument, errors.New("dc must be 1 to 40, or 0 for none"))
 	}
-	if msg.GetNotBySight() && skill != skillPercept {
+	if msg.GetNotBySight() && skill != contestrule.SkillPercept {
 		return groupAsk{}, connect.NewError(connect.CodeInvalidArgument, errors.New("only a skill:perception check can be marked as not relying on sight"))
 	}
 	return groupAsk{skill: skill, characterIDs: askedIDs, dc: dc, showDC: msg.GetShowDc(), group: msg.Group, notBySight: msg.GetNotBySight()}, nil

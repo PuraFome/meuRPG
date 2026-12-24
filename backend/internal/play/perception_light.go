@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/vision"
 )
@@ -32,7 +33,7 @@ var ownLightSources = map[vision.Obscurity]string{
 // fog has disadvantage where the character is obscured, unless the master marked it as not relying on sight.
 func (s *Service) checkModeInLight(ctx context.Context, tx pgx.Tx, campaignID, sessionID, characterID, skillKey, ability string, check, notBySight bool) (checkMode, error) {
 	cm, err := s.checkModeOf(ctx, tx, campaignID, sessionID, characterID, skillKey, ability, check)
-	if err != nil || !check || notBySight || skillKey != skillPercept {
+	if err != nil || !check || notBySight || skillKey != contestrule.SkillPercept {
 		return cm, err
 	}
 	obscurity, err := s.obscurityOf(ctx, tx, campaignID, sessionID, characterID)

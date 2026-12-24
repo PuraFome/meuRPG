@@ -165,7 +165,7 @@ An attacker that is blinded, or whose blindsight, truesight or tremorsense reach
 
 `pending_damages` stores a hit's damage, with the dice copied from the sheet at the time of the hit: a sheet changed later does not touch an open roll.
 A critical already comes with the table rule applied (see [Table rules in combat](table-rules.md)).
-The damage of a stat block action (its `attack_key` holds a `#`) also carries the action's Portuguese name (`PendingDamage.action_name_pt`, `statblock.NameActions`), which the sheet titles itself by when the options no longer hold the attack (a druid who left the form); where the key is kept back from the viewer, this field is empty too. The rule is this field's alone: the log gives a player the name of an NPC's action (RN-20).
+The damage of a stat block action (its `attack_key` holds a `#`) also carries the action's Portuguese name (`PendingDamage.action_name_pt`, `statblock.NameActions`), which the sheet titles itself by when the options no longer hold the attack (a druid who left the form); where the key is kept back from the viewer, this field is empty too. The pending damage of a cantrip made with a weapon carries the spell's own name in the same field, under the same rule. The rule is this field's alone: the log gives a player the name of an NPC's action (RN-20).
 The state goes `awaiting_reaction` → `awaiting_roll` → `rolled` (player characters only) → `applied` or `discarded`. A take-out of a part of a typed group sends an applied or rolled damage to `awaiting_group_sum`, which waits for the sum of one damage type and goes back to `rolled` or `applied` when it is rolled.
 
 - **An NPC or creature applies at once** (`ApplyDamage`: temporary HP first, floor at 0); at 0 HP it is `defeated` and `nextTurn` skips it.
@@ -254,7 +254,10 @@ The master may leave a source out when applying (`ignore_modifiers`, at most `ma
 An NPC's resistances reach the master alone (RN-20).
 `leaktest.TestAMaterialResistanceIsTheMastersAlone` proves it for a wight hit by a plain and a silvered weapon: the step, its label and the amounts are the master's, and no player reads the qualifier words in the roll, the combat, the log or the stream.
 The conditions a stat block is immune to do not go through these modifiers: they ride on the traits and `immuneToCondition` reads them when a condition is given (see [Creatures](creatures.md#what-the-combat-does-with-a-creature)).
-A trap's damage on an NPC or creature goes through the same adjustment.
+A damage that is no attack goes through the same modifiers (`settleDamage`): a zone's, a trap's, an effect's at the start or the end of a turn and a Hellish Rebuke's fire.
+An NPC or a creature takes the adjusted amount at once; a player's character's pending damage keeps the amount as rolled with the steps (`landSettled`), which `ApplyPendingDamage` takes.
+A player who does not own the target reads what they would read if what is hidden from them did not exist. An NPC's or a creature's damage that its modifiers changed is read as rolled, in the combat log too (`damageHit.Shown`, `lastingEvent.Shown`). A player's character's is read as rolled until the master applies it; a zone's and an effect's line stays at the roll, and an attack's line and a trap's then give the number the master sent, else the roll through the modifiers that player reads, leaving out those of an effect that is hidden or for its owner alone (`damagesteps.ForOthers`).
+Slow Fall takes its points off a fall before the resistance: the steps are worked out again from the reduced amount (`damagesteps.Rebase`).
 
 ### Damage by parts
 
@@ -262,7 +265,7 @@ A hit with more than the weapon opens `PendingDamage.parts[]`:
 
 - the weapon;
 - the **offered** extras (Sneak Attack, Divine Smite with the slot to spend, Hunter's Mark, Colossus Slayer); a line that cannot be chosen is disabled and says why;
-- the **automatic** lines (Rage's bonus, only on a melee Strength weapon attack; Improved Divine Smite; Dueling; Brutal Critical through `automaticLines`; the damage a spell left on the caster's hits, [below](#a-spells-hit-effect));
+- the **automatic** lines (Rage's bonus, only on a melee Strength weapon attack; Improved Divine Smite; Dueling; Brutal Critical through `automaticLines`; the damage a spell left on the caster's hits, [below](#a-spells-hit-effect); the spell's part of a [cantrip made with a weapon](#a-cantrip-made-with-a-weapon));
 - the power attack's flat damage, when the attack made the trade ([below](#a-power-attacks-damage)).
 
 A cantrip's attack has none of these; its hit has parts only when a table feature adds damage of another type (`Attack.bonus_parts`): the cantrip's dice and one fixed part for each ([Spells](casting.md#casting-in-combat)).
@@ -402,6 +405,100 @@ The caster's player and the master read it true, and so do the other players whe
   The off part is never read by another player, hidden effect or public: it is dropped from their parts, and a hit whose only extra is an off row reads to them as a hit with no parts (`partRecord.Plain` on the weapon part, `plainToOthers`), before and after the roll. A hit that also made a power attack is never plain: they read the weapon and the power attack as they would with no effect waiting.
   The row's modifier, trigger, dice and save never reach another player, in the damage, the log or the effect lists, and neither does whether the row is spent (`readsSpent`).
 
+## Damage figures of a stat block's attack
+
+Some attacks give a second figure for the first damage in their text: a weapon in both hands, an enlarged or smaller form, a swarm at half of its hit points, a throw.
+`rules.ReadAttackFigures` reads it, and says when a hit deals a flat damage or none (`ActionPlan.Figures`).
+The master alone reads them (RN-20): `GetCreature` on the action, and the turn options of an NPC or a creature on the attack line (`statblock.Figures`).
+`Attack.figures` are those the master chooses from, `app_figure` the one the app picks (for a swarm, the one in force; for an attack that is also a throw, the dice the throw rolls), and `figure_in_force` the one the line has now.
+A line whose dice are no longer the stat block's has none.
+On a map, `TargetInReach.thrown_figure` marks the targets past the melee reach, for which the attack is a throw and rolls the dice of `app_figure`: a thrown figure, or the one-hand dice of a weapon with a two hands figure, a kept grip included.
+
+The figure in force (`statblock.InForce`) is the master's choice, else the app's pick, else the first listed.
+- The choice (`RollAttackRequest.figure`, the master's alone) is the grip of one attack, or the enlarged size or the form of the creature.
+  The roll that uses it keeps it in `combatants.attack_figures`, hit or miss, until the fight ends, and its undo puts the old one back, on a hit and on a miss (the attack's event keeps the list it changed, `figures_before`; a held roll's list is in the event of the roll that runs after its windows).
+  Each copy of a creature has its own.
+- The app picks a swarm's half at current hit points of half the maximum or less, temporary ones left out, and a thrown figure past the melee reach on a map.
+  Without a map the melee figure is used; past the reach the two-hand grip does not hold.
+- It goes with every roll of the attack: on the turn, an opportunity, a readied one, a reaction, a legendary one. A readied attack names no figure, so it rolls the one already chosen.
+- The pending damage keeps which figure its dice are (`pending_damages.figure`, `PendingDamage.figure`, the master's alone).
+
+A flat damage is a damage with no die: nothing is asked or doubled on a critical hit.
+A hit with nothing to roll is a hit (`combat_attack_empty.go`), whether a stat block or a weapon with no damage (the Net) gave it. One test of the row, `emptyHit`, decides the mark of the event, the closing and the hiding: not rolled, no dice, no flat damage, no type and no part the attacker can add.
+A damage rolled to 0, with its extra left out or gone, is a damage like any other.
+A Net with something to add (Sneak Attack, Hunter's Mark, a table's extra damage, one the player may leave out included) waits for it, and closes as any other damage; a part listed off adds nothing.
+
+- It opens a `pending_damages` row with no dice, so the reactions to being hit (Shield, Parry, the master's check) hang on it as on any hit, and a grapple's hold is tied to the attack's event.
+- Nobody reads it as a damage: it is in no `PendingDamage` of any answer, it holds no turn by itself and it writes no line.
+  The attack's event says `no_damage`, so the attack's line in the log carries the outcome alone, with no damage, for every reader, while a reaction to the hit is asked and after.
+- Once no window holds it, in the same transaction, it closes as `applied` with no change of hit points and no concentration save, and the rider of the attack's plan is offered with the row as `pending_id`. A Shield that turns the hit into a miss discards it and nothing follows.
+- The undo of the attack deletes the row and the offer; the undo of the reaction that closed it takes the offer back and makes the row wait again.
+
+### A cantrip made with a weapon
+
+A table's weapon attack cantrip ([Rules: table content](../rules-table-content.md#spell)) is rolled by `RollAttack` with its line's key, `<spell>@<weapon line>`.
+It is the weapon's attack: ability, bonus, dice, critical range, advantage, Sneak Attack, maneuvers, `extra_damage`, `weapon_rule`, rage and power attack.
+Its reach is the line's, the shorter of the spell's distance and the weapon's reach, with no throw.
+It takes the whole action (`Attack.WholeAction`): no attack of the Attack action follows it, so no Extra Attack, two-weapon attack, grapple, shove or Flurry of Blows.
+It is refused as an opportunity attack, with the extra action of Haste and in armor without proficiency.
+A hit adds the spell's dice of the character's level (`CantripAdds.Hit`) as an automatic part whose key is the spell's (`Attack.CantripHit`), of the spell's damage type: it takes its own resistance, doubles on a critical hit under the table's rule, and takes a typed sum of its own with physical dice.
+With no dice at the level there is no part, and a miss adds nothing.
+A table's bonus on cantrips' damage goes with that part, never with the weapon's ([Spells](casting.md#casting-in-combat)).
+The table's damage rerolls and minimums read it like any other die of the roll, and the source of the whole roll for resistances is the weapon.
+`on_move` is not rolled with the attack: it is a mark on whoever the attack hits ([The mark of a move](#the-mark-of-a-move)).
+A readied one is released as this attack ([Readying](readying.md)).
+
+The log's attack line names the cantrip and the weapon to whoever reads it; a viewer who does not see the attacker or the target gets no line, as for a plain weapon attack.
+The dice and the parts of the damage are the master's and the attacker's player's.
+The table screen names no table spell (`tvline`).
+A reaction's prompt reads the attack's key and name (`ReactionTrigger`) for the master; a viewer who does not see the attacker is told no key and no name of the attack.
+
+### The mark of a move
+
+A hit of a cantrip with `on_move` leaves a lasting effect of the spell on the target (`landMoveMark`), once no reaction can stop the hit.
+Its modifier `on_move_damage` keeps the dice of the caster's level at that moment, and there is no mark when the level gives none.
+It lasts until the start of the caster's next turn, and its group is the hit's pending damage, so a Shield that stops the hit and the undo of the attack take it.
+Who sees the creature reads "Sofre dano se se mover" on it; the dice are on the card of the master and of the creature's own player.
+A second hit of the same caster renews the mark, and the marks of two casters both stay.
+
+The mark fires once, after the move is written, when the creature spends movement of its own to leave its square: a walk, a flight, a swim, a crawl, a long jump, a readied move, or a rider's mount or dismount on the map, and any `SpendMovement` but a high jump with no map.
+A push, a pull, a fall, a teleport, a drag, a ride, a forced move, the master's placement out of the creature's turn, standing up, a legendary move (it spends no movement) and a high jump do not fire it.
+A marked mount fires its own mark, not its rider's.
+The opportunity offers and the reaction windows of the same move are opened first, then the marks fire, then the areas catch the creature.
+The mark leaves the creature and [its damage waits](spell-zones.md#a-damage-that-waits).
+When the move also springs a trap, the mark and its damage stay with the move's event, not with the trap's firing: undoing the firing leaves the damage open, and undoing the move takes it and puts the mark back.
+
+When the caster's player does not see the creature where the move ends, the damage is the master's alone: it has no attacker, holds no turn, and no player is sent it or its line.
+The master's discard of that damage hints the master alone.
+The master's roll of it hints as any change of hit points by the master does.
+The mark goes also then: it leaves the creature when the damage is the master's alone, and no player is sent a creature they do not see.
+The pending damage says it is a mark's (`PendingDamage.move_mark_name_pt`, the spell's name) to who reads its spell, and the master's card writes it.
+The mark's damage is a spell's, as a zone's is: the resistances to nonmagical attacks do not cover it.
+
+### The second creature
+
+A hit of a cantrip with `second` lists who else may take damage (`PendingDamage.second_creatures`, `second_dice`, `second_within_ft`; `play/seconddmg`): standing creatures (not defeated, and no character at 0 hit points by its vitals) within the distance of the target with no wall between, allies included, never the attacker or the target, enemies first.
+The list is what the attacker's player sees, whoever acts; for an NPC of the master's, what the master sees; with no map, every creature that player sees.
+Nothing says that a creature was left out.
+`RollDamageRequest.second_target_id` picks one, empty for nobody; an id not on the list is refused as a combatant that does not exist, before anything is rolled.
+The damage is a pending damage of its own, rolled in the same call: `cast_id` is the hit's pending damage and `attack_key` the spell.
+It is a spell's damage: the cantrip's dice of the level plus the casting modifier when the spell says so, never below 0, with its own type and the creature's own resistances and hit point rules, never doubled on a critical hit.
+The table's minimum dice of its type count its dice.
+A table's reroll rule on damage rolls its low dice again too when the app rolled them; one use covers the hit's dice and these, and the line lists the die rolled again (`DiceRoll.rerolled`).
+A fighting style's reroll of weapon dice (Great Weapon Fighting) does not.
+No reaction to the hit covers it; a concentration save opens as for any damage, and a player's character waits for the master.
+With physical dice its sum is one more typed part, `second`.
+No extra comes out of a damage already rolled that has a second creature: `RemoveDamagePart` refuses it with `DAMAGE_PART_NOT_REMOVABLE`, before anything is written (`noSecondCreature`, the damage rows whose `cast_id` is the hit's).
+The master undoes the roll, which takes back both damages, and it is rolled again without the extra.
+Before the roll, and with nobody picked, an extra comes out as of any damage.
+The master's options still list such an applied damage, and the screen says why in place of the button.
+The undo of the roll also gives the second creature the temporary hit points the hit took off it before its damage landed (`temp_before_second` on the roll's event).
+The attack's line carries it (`CombatLogEntry.second_creature`): the master and the creature's own player read what landed, the other players the damage as rolled.
+The master has it while the creature is in the combat.
+A player has no second creature when it was hidden at the roll, is hidden now, or, under the fog, they did not see it then; that is kept apart from who saw the target.
+Hiding, showing or removing it sends an open page of the log the whole log again.
+A change to the second damage alone does not move the line for a reader with no second creature.
+
 ## Roll modes
 
 Every d20 the app rolls for a creature (weapon, spell and creature attacks, spell saves, traps, puzzle hints, scene checks, trap searches) goes through one rule: the server works out the sources of advantage and disadvantage (`rules/combat/advantage.go`), and the mode follows SRD 5.1 "Advantage and Disadvantage": one or more of each cancel to a normal roll, and sources of the same kind never add up.
@@ -445,7 +542,7 @@ Initiative is untouched.
   The unarmed strike and a `pseudo_weapon` keep `RangeFt` equal to their reach.
   The proto attack (`range_ft`) is at least the reach of a melee attack, so the screens that read `range_ft` as a reach and the list of targets keep working.
   `thrownAtRange` and the roll mode both ask the shape (`shapeOfAttack`, `rangedAt`).
-  An opportunity attack is a melee attack at the line's melee reach.
+  An opportunity attack is a melee attack at the line's melee reach. The offer comes when one leaves the creature's reach (SRD 5.1), so it is made at the longest melee reach among the creature's attacks, the ones added from its stat block included: an NPC tarrasque offers it on leaving 20 ft, its Tail's.
   Cover, Rage and the other rules for a ranged attack follow the same reach.
   Without a map the [distance said](theatre.md#how-far-the-target-is) stands for the squares; nothing said of a thrown weapon with the usual 5 ft reach is a melee attack within 5 ft.
   A weapon with a longer reach is within 5 ft there only when the two are [beside each other](theatre.md#who-stands-beside-whom) or the distance says so.
@@ -487,6 +584,9 @@ Conditions that come from lasting effects are managed there (see [Lasting effect
 The browser keeps a list of the 15 condition names in `core/combat/conditions.ts`; it must match `names_pt.json`.
 
 A concentration spell puts its name in the caster's `concentration_spell`; a second swaps it, and the log says that one ended, naming it to the master and to the caster's own player (RN-22).
+A combatant whose conditions incapacitate it (`combat.IncapacitatingConditions`) stops concentrating (`loseToIncapacity`).
+`putConditions` is the write of the master's list, of a spell's or a creature's condition and of a trap's; the effects' refresh (`refreshOne`) asks the same check after its own write.
+The master's list says the end on its own event (`conc_ended`); every other road writes its own conditions line, hidden for a hidden combatant (see [Undo](undo.md) for what comes back).
 When damage is applied to someone concentrating, the response and log carry `concentration_dc` (`combat.ConcentrationDC` of the whole blow, what temporary HP absorbed included), only for the master and the target's player.
 A spell is one source of damage however many types it deals: the reminder comes once per target and cast, on the damage that settles the cast's last pending damage for that target in any way (applied, or discarded: the DC then comes with the discard, from what landed before it, and there is none when nothing landed), with the DC from the sum of the cast's damage on the target (`pending_damages.taken`, set when damage lands and cleared by the undo).
 The save itself is `ResolveConcentrationSave` (see [Reactions](reactions.md)).
@@ -548,9 +648,26 @@ The features reach play as `link.Traits.OpenHand`, `StunningStrike` and `KiSaveD
 `CombatService.UseHitRider` spends the ki, rolls the target's save in the transaction, and applies the failure: Prone as a condition, or a lasting effect from `combat_effects.json` (`effect:stunning-strike`, `effect:open-hand-no-reactions`) anchored to the monk's end of turn.
 The no-reactions effect uses the modifier `no_reaction`, which `refreshCombatants` copies to `combatants.effect_no_reaction`; the opportunity, reaction-window and `kit.canReact` gates read it.
 A failed Strength save on the push moves the target through the forced-movement mechanism (see [Movement](movement.md#forced-movement)); the answer records the move in `rider.pushed`.
-The answer is a `hit_rider` event (`CombatLogKind.HIT_RIDER`) and cannot be undone.
+The answer is a `hit_rider` event (`CombatLogKind.HIT_RIDER`). The answer to a monk's or a creature's offer cannot be undone; the answer to a feature's offer can ([Undo](undo.md)). A feature's offer is read and answered only while its attacker and its target are in the fight and not defeated (`featureLive`). A feature's offer of a creature with no player that the master dismisses is his alone: a secret line, and no player is told of a change.
 When the target is an NPC with Legendary Resistance and a use left, the answer waits for the master first, as a cast does (hold kind `hit_rider`; [Creatures](creatures.md#legendary-resistance)).
 Its log line carries the target's d20, save total and the DC only for the master, and for the target's player when a player's character made the save; the monk's player reads only the result, since an NPC's roll never reaches a player (`TestOpenHandRidersOnlyOnFlurryHits`).
+
+### A feature's push or pull
+
+A `hit_rider` of a sheet ([Hit rider](../rules-table-content.md#hit-rider)) opens a `hit_riders` row of the kind `feature` (`offerFeatureRiders`, `play/riders`) when the hit's damage lands, 0 included, beside any monk's or creature's offer of the same hit.
+None for a miss, a cast's or a trap's damage, a target the damage took down, one on the attacker's side, or one the attacker's player does not see.
+An NPC with a sheet that has the feature opens it too, and then the master alone reads and answers it; otherwise the attacker's player and the master do (`riders.May`, which also decides the monk's and a creature's offers).
+The row keeps the turn (`turn_key`) and the offer counts only in it: a view leaves an older one out before reading any sheet.
+The answer (`UseHitRider`) is PUSH or PULL with an optional `distance_ft`, or DECLINE, which moves and spends nothing.
+A rider with a save has the app roll the target's after the answer.
+The move uses the [forced movement](movement.md#forced-movement); a 5 ft move on the diagonal is one square and counts 5 ft.
+A rider of once a turn closes the attacker's other open offers of it when applied.
+A late answer, another player's and an id with no offer are all `HIT_RIDER_OVER`.
+The log line carries the feature's name (for a player, only of a player's character) and never the target's roll or bonus to a player; the undo of the hit takes the offers back. The answer is undone on its own, with a damage of an area that asks no save, unless an area asks the creature a save or slowed it ([Undo](undo.md)).
+
+**A lasting effect.** A rider with a `hit_effect` offers APPLY in place of a move (`combat_feature_effect.go`): `choice` APPLY, `max_ft` 0 and `effect_text_pt`, the server's sentence of what the effect does and until when (`effecttext.Sentence`; "você" only for the attacker's player, everyone else reads the attacker's name).
+A `distance_ft`, PUSH or PULL on it is an invalid argument, and so is APPLY on a push or a pull.
+The save is rolled and held for a Legendary Resistance as a push's, and the effect goes on the target the way a spell's does ([Lasting effects](lasting-effects.md#the-effect-a-features-hit-leaves)).
 
 ### A creature's actions and riders
 
@@ -559,10 +676,11 @@ Actions that share the cut name are told apart by the attack's numbers: the atta
 When the numbers do not tell them apart and one of the actions is limited, the attack is refused with `CREATURE_ACTION_UNAVAILABLE`; when none is limited, the attack has no plan.
 
 - **`CombatService.UseCreatureAction`** (master only, but for the actions of text of a [commanded creature](creatures.md#a-creature-commanded-by-its-owner)). An action that asks a save (a breath weapon, a gaze) or rolls nothing (a reminder). It is the cast flow with the plan as the spell: `statblock.Spell` turns the plan into a `link.Spell`, and the targets, the area (`SpellOrigin` or `SpellDirection`, through `planArea`), the save roll (`rollSpellSave`), the pending damage the save governs (`openSavePendings`, half on a save when the plan says so) and the condition on a failure (`giveCondition`) are the ones of `CastSpell`. It spends the actor's action, and the actor must be the combatant on turn. A step of the actor's Multiattack that is no attack (`rules.MultiattackStep.ActionKey`) is part of that one action: it goes before, between or after the routine's attacks, as many times a turn as its count (once with no count), and the steps and attacks of a turn fit one routine (`combat.StepAllowed`, what the turn took read from its events, `play/statblock.TakenInTurn`). Past that, and with the action spent, the master is warned (`ACTION_USED`). On a map, a target farther than the distance the action's text gives (`ActionPlan.RangeFt`) warns (`ACTION_RANGE`), measured from the actor in feet; a creature with no square and a combat without a map are not measured, and `GetTurnOptions.creature_action_targets` lists the candidates with their distance to the master alone. The event is a `spell_cast` whose `creature_action` field holds the action's name, its reminder and its condition, so the log (`CombatLogEntry.creature_action`), the undo and the fog work as for a cast. An attack made with a roll is refused (`CREATURE_ACTION_UNAVAILABLE`): it is made from the sheet.
-- **Attack riders.** A hit by an attack of an NPC, of a character's creature or of a druid's beast form whose plan has a save on hit (a ghoul's claws, a spider's bite) or a condition on hit (a constrictor's grapple) opens a `hit_riders` row of the kind `creature` with the action's key once its damage has landed (`offerCreatureRider`, from `afterDamage`). The answer finds the action by the offer's key alone, so it works after the druid left the form. The master answers with `UseHitRider`: apply rolls the target's save as a spell save is rolled, opens the damage the save governs as pending damage and gives the condition on a failure, or gives the grapple's condition, makes the attacker's hold with the escape DC (`applyGrapple`; an immune target gets neither) and notes the DC in the line; decline skips it. Like the monk's riders the answer is a `hit_rider` event and cannot be undone; the offer is tied to the damage that opened it (`hit_riders.pending_id`), is offered once per damage and not to a target the hit downed, and the undo of that damage takes it back. The damage a rider opens is hosted by the rider's own `hit_rider` event (`riderEvent.Pending` and `More`, the ids `spellSave` opened), as a cast hosts its targets' damage, so the roll and the apply that follow land on the rider's log line (`CombatLogHitRider.damage`, `more_damages`), read by a player as a cast target's damage is (`TestCreatureRider_TheDamageItOpensIsInTheLog`).
+- **Attack riders.** A hit by an attack of an NPC, of a character's creature or of a druid's beast form whose plan has a save on hit (a ghoul's claws, a spider's bite) or a condition on hit (a constrictor's grapple) opens a `hit_riders` row of the kind `creature` with the action's key once its damage has landed (`offerCreatureRider`, from `afterDamage`), or, for a hit with no damage, once the hit stands (`closeEmptyHit`). The answer finds the action by the offer's key alone, so it works after the druid left the form. The master answers with `UseHitRider`: apply rolls the target's save as a spell save is rolled, opens the damage the save governs as pending damage and gives the condition on a failure, or gives the grapple's condition, makes the attacker's hold with the escape DC (`applyGrapple`; a target immune to Grappled gets neither) and notes the DC in the line; decline skips it. The grapple's size, restraint and limit are `ActionHitCondition.MaxSize`, `Restrained` and `MaxHeld` (`rules/monstergrapple.go`): `answerCreatureRider` warns a target too big (`ATTACK_GRAPPLE_SIZE`, `UseHitRiderRequest.confirmed_rules`), `attackFlow.checkGrip` warns a creature past the limit at the roll (`ATTACK_ALREADY_HOLDS`; a player is refused), and `AttackTargets.held_ids` tells the master alone who the attack holds when it takes no other (see [Contests](contests.md)). Like the monk's riders the answer is a `hit_rider` event and cannot be undone; the offer is tied to the damage that opened it (`hit_riders.pending_id`), is offered once per damage and not to a target the hit downed, and the undo of that damage takes it back. The damage a rider opens is hosted by the rider's own `hit_rider` event (`riderEvent.Pending` and `More`, the ids `spellSave` opened), as a cast hosts its targets' damage, so the roll and the apply that follow land on the rider's log line (`CombatLogHitRider.damage`, `more_damages`), read by a player as a cast target's damage is (`TestCreatureRider_TheDamageItOpensIsInTheLog`).
+- **The reminder.** `rules.ReadHitText` reads what the text after "Hit:" says once the plan's parts are out (the damage and its figures, the save with its condition, duration and repeat, the grapple with its size, restraint and limit) into `ActionPlan.Hit`: `More` (the screen offers "Texto do SRD": `Attack.text_says_more`, `CreatureAction.text_says_more`, `HitRiderOffer.text` on a card, all the master's; such an attack's class is partial) and `After` (something happens after the hit that the app does not resolve). `TestHitTextOfEverySRDAttack` pins both lists by name. The same `offerCreatureRider` chooses with `statblock.AfterHit` between the card and a `hit_riders` row of the kind `reminder`, never both: a downed target has no card, and gets the reminder when `After`. A character's creature is a target like the character: the card and the reminder follow the same rules, the save is rolled with its stat block's bonus and immunities (`spellSave`, `giveCondition`), and `effectDamageSaves` asks it too unless the damage defeated it (its window closes with the hit). `afterDamage` returns for a creature only before what needs a character's sheet (concentration; `rebukeOwed` refuses it Hellish Rebuke). The reminder also stays when its attacker falls; the card and the monk's offers do not (`hitRidersView`). `UseHitRider` takes only decline on it and writes a `hit_rider` event marked `reminder`: no log line, no hint to the players, and the undo passes over it (`chainReminder`), while the undo of the hit deletes the row by its `pending_id` (`ridersBack`). An older revision reads the row as a Stunning Strike offer and can only decline it; declining there writes an ordinary rider line, which the players read when neither side is hidden, and nothing in this revision can stop it (`TestARiderKindTheRevisionDoesNotKnow`).
 - **Damage parts.** The parts of an NPC's, a creature's or a beast form's attack after the first come from the plan (`plannedParts`) as automatic parts of the same pending damage, so one apply, one concentration check, and each part takes the resistance of its own type. Any other attack of a character is unchanged. A beast form's attack is not held to the action's limit and spends nothing (`checkLimit`).
 
-Who sees what: the creature's numbers (the DC, the escape DC, the plan's text) are the master's. A player reads the save his own character makes and the damage he takes; a creature rider is never in a player's `hit_riders`, and a player who answers one gets `permission_denied` whether it exists or not. The stat block's key (`monster:ghoul#claws`) names an NPC's type, so a player never reads it (`shownKey`): the log, the damage lines and the rider lines give the action's name only; the condition, its duration and its repeating are told only with a target the viewer may read it on. A creature's action is no spell: its save is not against magic and its damage is not magical unless the stat block's attack is a spell attack. A hidden creature's action is masked as a hidden NPC's attack is (`TestACreatureActionShowsThePlayersTheirSaveNeverTheStatBlock`, `TestACreatureRiderShowsThePlayersTheirSaveNeverTheStatBlock`).
+Who sees what: the creature's numbers (the DC, the escape DC, the plan's text) are the master's. A player reads the save his own character or creature makes and the damage it takes; a creature rider is never in a player's `hit_riders`, and a player who answers one gets `permission_denied` whether it exists or not. The stat block's key (`monster:ghoul#claws`) names an NPC's type, so a player never reads it (`shownKey`): the log, the damage lines and the rider lines give the action's name only; the condition, its duration and its repeating are told only with a target the viewer may read it on. A creature's action is no spell: its save is not against magic and its damage is not magical unless the stat block's attack is a spell attack. A hidden creature's action is masked as a hidden NPC's attack is (`TestACreatureActionShowsThePlayersTheirSaveNeverTheStatBlock`, `TestACreatureRiderShowsThePlayersTheirSaveNeverTheStatBlock`).
 
 ## Not modeled
 

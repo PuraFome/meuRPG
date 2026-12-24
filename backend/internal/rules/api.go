@@ -657,6 +657,9 @@ type SpellEntry struct {
 	// Off says the master switched the spell off for the players (see
 	// RaceEntry.Off); kept out of the sheet's JSON the same way.
 	Off bool `json:",omitempty"`
+	// WeaponAttack says the spell is a table's cantrip made with a weapon: it is rolled with the attack
+	// lines it gives the sheet, never cast on its own.
+	WeaponAttack bool `json:",omitempty"`
 }
 
 // ProficiencyLevel says how much of the proficiency bonus a roll adds.
@@ -787,6 +790,10 @@ type Derived struct {
 	// plus the subclass's always-prepared spells), cantrips first, then by
 	// level and NamePT.
 	Spells []CharacterSpell
+	// HasMeleeWeapon says the sheet has a melee weapon line a cantrip can be made with.
+	HasMeleeWeapon bool `json:"-"`
+	// BeastForm says these are a Wild Shape's numbers: the attacks are the beast's.
+	BeastForm bool `json:"-"`
 	// PreparedSpellsCounted is how many of the picked prepared spells count against the number the
 	// classes prepare.
 	PreparedSpellsCounted int `json:",omitempty"`
@@ -816,6 +823,9 @@ type Derived struct {
 	// ExtraDamages are the damage the character's table features add to a weapon hit
 	// once per turn (extra_damage effects), with the amount worked out.
 	ExtraDamages []ExtraDamage
+	// HitRiders are what a hit of the character offers: pushes, pulls and lasting effects
+	// (hit_rider effects).
+	HitRiders []HitRider `json:",omitempty"`
 	// PowerAttacks are the trades of a penalty on the attack roll for flat damage that the character's table
 	// features offer (power_attack effects).
 	PowerAttacks []PowerAttack `json:",omitempty"`
@@ -1170,6 +1180,13 @@ type Attack struct {
 	// Kind is "weapon" or "spell".
 	Kind    string
 	Ability Ability
+	// CastSpellKey and WeaponKey are set on the line of a cantrip made with a weapon: the spell's key and the
+	// weapon line's. The line is the weapon's (Kind "weapon") with the key "<spell>@<weapon>"; CastAddsPT says
+	// in Portuguese what the spell adds at the character's level and CantripAdds holds the same for the combat.
+	CastSpellKey string       `json:",omitempty"`
+	WeaponKey    string       `json:",omitempty"`
+	CastAddsPT   string       `json:",omitempty"`
+	CantripAdds  *CantripAdds `json:",omitempty"`
 	// AttackBonus is added to the d20. For a spell that asks for a saving
 	// throw instead, it is 0 and SaveDC and SaveAbility are set.
 	AttackBonus int
@@ -1215,7 +1232,7 @@ type Attack struct {
 	// without the damage modifier; empty for a weapon and for a creature's attack.
 	SpellDice string
 	// DamageBonuses are the fixed damages of other types a cantrip's hit also deals; the one of the line's own
-	// type is in Damage and DamageDice.
+	// type is in Damage and DamageDice, and on a cantrip made with a weapon in what the cantrip adds on the hit.
 	DamageBonuses []DamageBonus `json:",omitempty"`
 	// Light is a melee weapon with the light property: the only kind of
 	// Two-Weapon Fighting (the attack and the bonus action attack).

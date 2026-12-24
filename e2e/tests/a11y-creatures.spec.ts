@@ -14,6 +14,7 @@ import { createEntryRPC, creatureBody } from './content-support';
 import { openOrderRow, openTurn } from './combat-layout';
 import { WIDTHS, beginVrockFight, pagesFor, shoot, useCreatureActionRPC, viewportOf } from './recharge-support';
 import { expectScreenPasses } from './a11y-support';
+import { keepTwoKinds, scanStartKindStates } from './start-kinds-support';
 
 // Etapa 9, MR-037: the character's creatures. The sheet's "Criaturas" panel (empty, outside a
 // session, with a creature), the cast sheet, the questions in place, the stat block, and the
@@ -633,7 +634,7 @@ async function scanMonsterScreens(browser: Browser, colorScheme: 'light' | 'dark
     const table = await tableForCombat(m, p, `Acessibilidade monstros ${Date.now()}`);
     const campaignId = table.campaignId;
     const battle = await createPointRPC(m, campaignId, table.mapId, { kind: 'BATTLE', name: 'Emboscada na ponte', xBp: 3000, yBp: 3000, revealed: true });
-    await createPointRPC(m, campaignId, table.mapId, { kind: 'BATTLE', name: 'Ruínas do forte', xBp: 7000, yBp: 3000, revealed: true });
+    const ruins = await createPointRPC(m, campaignId, table.mapId, { kind: 'BATTLE', name: 'Ruínas do forte', xBp: 7000, yBp: 3000, revealed: true });
     const orin = await createCharacterRPC(m, campaignId, {
       kind: 'CHARACTER_KIND_STORY',
       name: 'Orin, o guia',
@@ -774,6 +775,7 @@ async function scanMonsterScreens(browser: Browser, colorScheme: 'light' | 'dark
     await m.unroute('**/meurpg.play.v1.EncounterService/EvaluateEncounter');
 
     // The session: the card of the point and "Iniciar combate" filled from it.
+    await keepTwoKinds(m, campaignId, ruins);
     await openSessionPage(m, campaignId, 'mapa');
     // The ended combat is still on the page: back to the session, where the launch and the saved encounter are.
     await m.getByRole('button', { name: 'Voltar à sessão' }).click();
@@ -783,9 +785,11 @@ async function scanMonsterScreens(browser: Browser, colorScheme: 'light' | 'dark
     await expectScreenPasses(m, `Sessão, o encontro guardado ${where}`);
     await card.getByRole('button', { name: 'Começar este combate' }).click();
     const start = m.getByRole('dialog', { name: 'Iniciar combate' });
-    await expect(start.locator('.mon__row').first()).toBeVisible();
+    await expect(start.getByTestId('monster-kind').first()).toBeVisible();
+    await expect(start.getByRole('button', { name: 'Iniciar combate' })).toBeEnabled();
     await expectScreenPasses(m, `Começar este combate, o Iniciar combate preenchido ${where}`);
     await start.getByRole('button', { name: 'Cancelar' }).click();
+    await scanStartKindStates(m, 'Ruínas do forte', where);
     expect(battle).not.toBe('');
 
     // A player: the builder is the master's.

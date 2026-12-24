@@ -567,8 +567,15 @@ const (
 	MapMoveStop_MAP_MOVE_STOP_LOCKED MapMoveStop = 3
 	// It stopped early and the caller may not know why: a player's move that ran into
 	// something the player has not seen (on a map with the fog of war on, a marked
-	// square they neither see nor remember). The master always gets the real reason.
+	// square they neither see nor remember). The master always gets the real reason,
+	// except when a trap stopped the token and did not fire (disarmed or fired
+	// meanwhile): then the master gets this too.
 	MapMoveStop_MAP_MOVE_STOP_BLOCKED MapMoveStop = 4
+	// It walked into the area of a trap, which fired. Outside combat a move stops on the
+	// first square of the area of an armed "Ao entrar na área" trap that the character
+	// does not know (MR-035); this is said to the caller (the master, or the player who
+	// moved their own token), and only when this move did fire the trap.
+	MapMoveStop_MAP_MOVE_STOP_TRAP MapMoveStop = 5
 )
 
 // Enum value maps for MapMoveStop.
@@ -579,6 +586,7 @@ var (
 		2: "MAP_MOVE_STOP_NO_PASS",
 		3: "MAP_MOVE_STOP_LOCKED",
 		4: "MAP_MOVE_STOP_BLOCKED",
+		5: "MAP_MOVE_STOP_TRAP",
 	}
 	MapMoveStop_value = map[string]int32{
 		"MAP_MOVE_STOP_UNSPECIFIED": 0,
@@ -586,6 +594,7 @@ var (
 		"MAP_MOVE_STOP_NO_PASS":     2,
 		"MAP_MOVE_STOP_LOCKED":      3,
 		"MAP_MOVE_STOP_BLOCKED":     4,
+		"MAP_MOVE_STOP_TRAP":        5,
 	}
 )
 
@@ -4237,9 +4246,9 @@ type MapTokenMove struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The token as it is now.
 	Token *MapToken `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
-	// How many squares it was asked to move (the larger of the column and row distance, as
-	// the grid counts) and how many it really moved. Both 0 on a map without a grid, which
-	// has no squares and no layers to stop a token.
+	// How many squares it was asked to move and how many it really moved, each the
+	// straight distance from where it started, in squares, rounded down. Both 0 on a map
+	// without a grid, which has no squares and no layers to stop a token.
 	SquaresAsked int32 `protobuf:"varint,2,opt,name=squares_asked,json=squaresAsked,proto3" json:"squares_asked,omitempty"`
 	SquaresMoved int32 `protobuf:"varint,3,opt,name=squares_moved,json=squaresMoved,proto3" json:"squares_moved,omitempty"`
 	// Why it stopped early; unspecified when it got there.
@@ -8525,13 +8534,14 @@ const file_meurpg_maps_v1_maps_proto_rawDesc = "" +
 	"\x0eStairDirection\x12\x1f\n" +
 	"\x1bSTAIR_DIRECTION_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12STAIR_DIRECTION_UP\x10\x01\x12\x18\n" +
-	"\x14STAIR_DIRECTION_DOWN\x10\x02*\x94\x01\n" +
+	"\x14STAIR_DIRECTION_DOWN\x10\x02*\xac\x01\n" +
 	"\vMapMoveStop\x12\x1d\n" +
 	"\x19MAP_MOVE_STOP_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12MAP_MOVE_STOP_WALL\x10\x01\x12\x19\n" +
 	"\x15MAP_MOVE_STOP_NO_PASS\x10\x02\x12\x18\n" +
 	"\x14MAP_MOVE_STOP_LOCKED\x10\x03\x12\x19\n" +
-	"\x15MAP_MOVE_STOP_BLOCKED\x10\x04*u\n" +
+	"\x15MAP_MOVE_STOP_BLOCKED\x10\x04\x12\x16\n" +
+	"\x12MAP_MOVE_STOP_TRAP\x10\x05*u\n" +
 	"\fMapFormation\x12\x1d\n" +
 	"\x19MAP_FORMATION_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12MAP_FORMATION_LINE\x10\x01\x12\x17\n" +

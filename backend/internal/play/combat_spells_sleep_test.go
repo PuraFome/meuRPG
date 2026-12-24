@@ -288,7 +288,8 @@ func TestDamageReducedToZeroWakesNobody(t *testing.T) {
 	hp, _, _ := a.hp(t, "Mefit")
 	a.mustEndTurn(t, a.ana, a.get(t, a.master))
 	a.passTo(t, e, "Pensantus")
-	hit := a.mustAttack(t, a.ana, a.get(t, a.master), "Pensantus", fireBolt, "Mefit", withAdvantage)
+	// The sleeper is prone as well as unconscious, and Pensantus is not next to it: advantage and disadvantage, one d20.
+	hit := a.mustAttack(t, a.ana, a.get(t, a.master), "Pensantus", fireBolt, "Mefit", d20(15))
 	a.h.roller.queue(1, 1, 1, 1)
 	a.landHit(t, a.ana, e, hit, nil)
 	if now, _, _ := a.hp(t, "Mefit"); now != hp {

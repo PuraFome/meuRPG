@@ -36,6 +36,7 @@ export {
   slotAfter,
   shieldLostText,
   castNotes,
+  plainTextOf,
   isPlainCast,
   resultRowsOf,
   nextRollOf,

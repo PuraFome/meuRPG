@@ -8,7 +8,7 @@ A table feature's summon is paid with a use, or with a slot once the use is gone
 ## Casting in combat
 
 `CastSpell` spends the slot and the action (or bonus action) on casting.
-Who casts: the player on their own character on their turn (a prepared spell or a save cantrip from the options list); the master on any combatant on turn (an NPC casts from its full sheet or its stat block; an NPC's slots and daily uses are counted on its combatant, and a hand-made NPC's also in `npc_spell_use` until the table's long rest; a player's character's in its vitals). The options the master gets for an NPC show the slots and uses left; a player's never do (RN-20, RN-29).
+Who casts: the player on their own character on their turn (a prepared spell or a save cantrip from the options list); the master on any combatant on turn (an NPC casts from its full sheet or its stat block; an NPC's slots and daily uses are counted on its combatant, and a hand-made NPC's also in `npc_spell_use` until the table's long rest; a player's character's in its vitals). The options the master gets for an NPC show the slots and uses left, with a row for each slot level it has, the spent ones too (`npc_spell_slots`), and its spell attack bonus (`npc_spell_attack_bonus`). The slots are read as the cast spends them (`play/npcslots`). The bonus is one number: that of the first casting class, else of the first granted spell with an ability, else of the stat block; a spell of another class or grant may roll another, and a granted spell whose ability is not chosen yet gives none. And a player's options never carry any of this (RN-20, RN-29).
 The spell, the level (`slot`: level or pact, none for a cantrip) and the targets are checked against the character's `TurnOptions`; the targets against what they see, the range and how many targets the spell accepts:
 
 - **Range.** Self only the caster (except Vampiric Touch, Produce Flame and Eyebite, which pick a creature within their `reach_ft`: 5, 30 and 60 ft), Touch 5 ft, otherwise the spell's range plus its `range_extra_ft` (Mass Cure Wounds, 30 ft); multiplied for a spell attack when the caster's table feat has a `ranged_attack` with `range_multiplier`.
@@ -49,7 +49,7 @@ What the casting does depends on what the spell is:
 | Reads HP (Sleep, Colour Spray, Power Word, Spare the Dying, Heal, False Life, Aid) | The server reads each target's HP and applies the effect at once, in the same transaction | None |
 | Revivify | See [Death and revival](death-and-revival.md) | None |
 | Teleport (Misty Step, with `destination`) | Spends the slot and the bonus action, then puts the caster on the chosen square, or fails; see below | None |
-| Zone spell (Web, Spirit Guardians, Moonbeam, Cloudkill, Grease, Entangle, Fog Cloud, Darkness, Stinking Cloud, Silence, Spike Growth, Wall of Fire, or a table spell with a zone), cast at a point on the map | Spends and logs, lays the zone, and Web puts its effect on the creatures inside; Grease and Entangle make the creatures inside save at once (prone, restrained); the zone then makes the later saves and damage ([Spell zones](spell-zones.md)) | None at the cast, except the damage of Wall of Fire to the creatures inside it; the zone's later damage is pending damage of its own |
+| Zone spell (Web, Spirit Guardians, Moonbeam, Cloudkill, Grease, Entangle, Fog Cloud, Darkness, Stinking Cloud, Silence, Spike Growth, Wall of Fire, or a table spell with a zone), cast at a point on the map, or without a map | Spends and logs, lays the zone, and Web puts its effect on the creatures inside; Grease and Entangle make the creatures inside save at once (prone, restrained); the zone then makes the later saves and damage ([Spell zones](spell-zones.md)) | None at the cast, except the damage of Wall of Fire to the creatures inside it; the zone's later damage is pending damage of its own |
 | The rest (Misty Step without a square, which only the master may send) | Spends and logs; the effect is the table's, and the master marks conditions afterwards | None |
 
 **A teleport on a map.** `CastSpellRequest.destination` is the square the caster lands on (`landing.ReachFt` has the spells and their reach: Misty Step, 30 ft).
@@ -74,8 +74,8 @@ A player's character must send `destination` on a map with a grid: without it `r
 A trap armed on the landing square fires through the move's own hook (`trapHook.fireAll`, after the teleport is written): the cast's event is written first and the firing is the change's own event, carrying the cast's fields so a retry under the same key still answers the cast. An undo takes the firing back, then the cast.
 
 **What a casting rolls at once and what stays with the master (RN-22).** A casting opens the saving throw and damage the spell asks for when it is cast.
-Saves that come later, when a creature enters the area or begins its turn in it, are automated for the spells that keep a zone on the map (Web, Spirit Guardians, Moonbeam, Cloudkill, Grease, Entangle, Stinking Cloud, Spike Growth, Wall of Fire, and a table spell with a zone), when the cast chose a point: see [Spell zones](spell-zones.md).
-For the others (Flaming Sphere, Sleet Storm, Earthquake) they are not: the data records their dice without a saving throw, so a casting spends the slot, logs and rolls nothing, and the master calls for each save as creatures move.
+Saves that come later, when a creature enters the area, begins its turn in it or ends its turn there, are automated for the spells that keep a zone (Web, Spirit Guardians, Moonbeam, Cloudkill, Grease, Entangle, Stinking Cloud, Spike Growth, Wall of Fire, Flaming Sphere, and a table spell with a zone), when the cast chose a point on a map, and for every such cast without one: see [Spell zones](spell-zones.md).
+For the others (Sleet Storm, Earthquake) they are not: the data records their dice without a saving throw, so a casting spends the slot, logs and rolls nothing, and the master calls for each save as creatures move.
 A lasting effect with an end-of-turn save uses the reaction window (see [Lasting effects](lasting-effects.md)).
 
 **Damage types a spell lets the caster pick.** A spell that lists more than one damage type either deals them all (Ice Storm, Meteor Swarm, Flame Strike) or lets the caster pick: `damage_type_key` of `CastSpellRequest` names the type, and `SpellDetails.damage_choice` says how.
@@ -108,6 +108,15 @@ This is a player's character's sheet only, as the cast options are: an NPC's lin
 - a bonus of another type is in `Attack.bonus_parts`, and the hit's pending damage has a fixed part of that type, which resistance reads by itself;
 - a critical hit doubles neither, and the options the caster ticks are not offered for an attack roll.
 
+On a [cantrip made with a weapon](attacks-and-damage.md#a-cantrip-made-with-a-weapon) the cantrip's own damage is only what it adds on the hit; the weapon's damage (`Attack.damage`) takes nothing.
+An option fits by the type of that hit damage (and by the school and "cantrip"):
+
+- a fixed bonus with no type, or of the hit's type, is on the cantrip's hit part (`CantripAdds.HitBonus`) and in its words (`cast_adds_pt`);
+- a bonus of another type, the weapon's included, is in `Attack.bonus_parts` and a part of its own, with the key `cantrip-bonus:<feature key>`;
+- a die is a part of the damage step, of the hit's type when it has none, and a critical hit doubles it as it does the cantrip's dice, never a fixed bonus;
+- the second creature's damage and the move's take neither;
+- a cantrip that adds nothing to the hit at the character's level takes no bonus and no die.
+
 **The bonus action spell limit.** `combatants.spell_cast` and `combatants.bonus_spell_cast` say which kinds of spell the combatant cast this turn (a cantrip with a casting time of 1 action counts as neither); `ResetCombatantTurn` clears both and the undo of a cast puts them back.
 A spell is refused with `BONUS_ACTION_SPELL_LIMIT` when a bonus action spell was cast and this is not that cantrip, or when this is a bonus action spell and another one was cast.
 Reactions (Shield) do not count.
@@ -120,8 +129,26 @@ The reasons that carry it are `CASTING_TIME_TOO_LONG`, `BONUS_ACTION_SPELL_LIMIT
 `REACTION_ONLY_WHEN_HIT` and `REACTION_ONLY` have none either: the row already says that the app asks, and the screen shows "Só fora da sua vez" or "Só quando o gatilho acontecer".
 An effect or a condition writes its own sentence instead (`explainEffectReason`), and it wins when the combatant cannot act.
 
+**A cantrip made with a weapon** has attack lines however the character has it: typed on the sheet or picked through a feature (the casting ability of a class), or granted at will by a race, a feat or a feature (the grant's ability); from two sources it has one set of lines: a cantrip picked through a class's feature (Pact of the Tome) is made with that class's ability, whatever the order of the classes, and any other source comes after the class's.
+A pick whose source names no ability, of a character with no casting class, gets no lines, as an attack cantrip gets none.
+In a beast form the grant's entry says the form is the reason.
+With lines, the spell is in neither the turn's spell list nor its grants, and `CastSpell`, naming a grant or not, answers as for an attack cantrip ("use RollAttack").
+A grant with a limit of uses gives no line, since a line would spend no use.
+An entry with no line stays in the turn's list, disabled and with no reason code, and the cast is refused.
+Its sentence is "<spell> precisa de uma arma corpo a corpo na mão." when the sheet has no melee weapon line, "O app ainda não faz o ataque de <spell> com usos limitados." for a grant with a limit, and "<spell> não tem ataque nesta ficha: nenhuma classe sua a conjura." otherwise.
+
+The second damage of such a cantrip is rolled with the hit's damage, not by `CastSpell` ([The second creature](attacks-and-damage.md#the-second-creature)).
+
 **Concentration.** A concentration spell puts its name in `concentration_spell`; casting another swaps it, and the log says that one ended, naming it to the master and to the caster's own player (see [Attacks and damage](attacks-and-damage.md#conditions-and-concentration)).
 The cast sheets show a damage cantrip's dice from `Attack.spell_dice`, never from the first row of the spell's table.
+
+## An NPC's spells
+
+The master casts for the NPC on turn with the same `CastSpell`; the NPC's card (`npc-card`) reads `GetTurnOptions` and its rows end in `CombatSheets.npcCast`, which opens the Revivify sheet, the master's area dialog (an area spell placed on a map) or the cast sheet.
+
+- **Slots and numbers.** An NPC's slots are counted on the combatant: `GetTurnOptions.npc_spell_slots` lists them for the card, the cast sheet and the area dialog's slot picker, and `npc_spell_attack_bonus` is the bonus of a spell attack.
+- **Attack cantrips.** A stat block's are spells of the options, cast with `CastSpell`, which rolls to hit. A full sheet's are attacks of the options and stay on `RollAttack`.
+- **Summoning.** An NPC's summoning spell that the app would make creatures for, of a spell it knows (not a table feature's), is only recorded ([Creatures](creatures.md#casting-summons)): in a fight, Conjure Animals and a table's own summoning spell of an action or a bonus action. The web drops the target list for the SRD ones by key (`RECORDED_SUMMONS`, `cast-sheet-data.ts`). A table's own targets the caster alone, so the server lists only the caster and the sheet draws no list. The other SRD conjure spells still name a target.
 
 ## Spells that read HP
 
@@ -243,6 +270,17 @@ The slot, targets and dice are checked by the server alone: `invalid_argument` c
   While carried, the cast's `concentrating` is set only for a reader who reads the name of the combatant's concentration.
   The list asks with the combat's own viewer: a combatant the reader does not see on the fog map sets nothing.
   `combatants.mage_armor_ac` copies Mage Armor's armor class when a combat starts or the character joins.
+- **A concentration outlives its combat** (`casting_outlast.go`, after `endCarriedCasts`; the session's end does the same).
+  Each character still concentrating on a spell, NPCs included, has one live `spell_casts` row; a creature, a bestiary monster (a `combat_only` NPC) and a readied spell have none.
+  The copies of one NPC share a character, so the copy whose spell has the most time left has the row, and what the other copies' concentrations held ends with the combat.
+  A row carried in and not cast again is given back, with the time its effects have left or, with nothing timed, its own time less 6 seconds for each round since the caster came into the combat (all its rounds, for one there from the start); with none left it ends.
+  A cast made in the fight gets a new row whose id is the combat cast's (the group of its effects and areas, from the combat's events when it holds nothing), so ending it ends what it left.
+  `duration_seconds` is 6 times the rounds left of its effect or area, else the spell's time less the rounds since the cast, else `NULL`; with none left there is no row and the effects and creatures go.
+  `targets` are only the characters that hold its effects and that the combat kept from no player, never a `combat_only` one.
+  `secret` is set for a hidden caster. `read_by` holds the players who could read the caster when the combat ended: active members only, none for a hidden caster, and on a fog map only who saw it, plus the caster's own player.
+  Only they, the caster's current player and the master read the row (`castLens.sees`, which still applies the stage and private-scene rules); a player who joins or is approved later is not in it.
+  A change is told, by the function every cast uses (`castHearersOf`), to the master, to those of `read_by` who may read it by the usual rule and to the caster's current player (never for a secret cast), with whoever could read an effect that goes with it (`effectHearersOf`).
+  The areas stay with the combat.
 
 What the server applies when the spell takes effect:
 
@@ -285,7 +323,9 @@ The options' reach hint reads the spell's data (`link.Spell`) for a Self or rang
 **How a lasting spell ends.** The master or the caster ends it (`EndActiveSpell`, `dismissed`), the caster's concentration moves on or stops (`concentration`), the caster is gone (`caster_gone`), or a rest covers the whole duration: a short rest is 1 hour, a long rest 8 hours.
 Durations are game time, never the wall clock.
 `endSpellsAtRest` is the seam the master's rest calls.
-After damage outside combat, the master's HP correction returns the DC (10 or half the damage) in `AdjustCharacterVitalsResponse.concentration_dc` and `concentration_cast_id`; 0 HP ends the concentration.
+Game time that moves outside a combat also takes its seconds off the time each live concentration has left (`advanceConcentrations`, called by `advanceGameTime`), and one with none left ends as `concentration`, with its effects and creatures; a spell with no time keeps none. A combat in setup counts no rounds, so the casts it carries lose the time too, and what their concentration holds there loses the whole rounds. One whose time is over ends as a combat ends a concentration (effects, areas, creatures). The hint of that combat goes to the master and to the players who read what the change touched, player by player (who sees the combatant and what it held, and the owner of a character for what only that player reads); a retry tells the players of the same characters, so one who plays no character is not told again.
+After damage outside combat, the master's HP correction returns the DC (10 or half the damage) in `AdjustCharacterVitalsResponse.concentration_dc` and `concentration_cast_id`, and `ApplyTrapDamage` does the same in `ApplyTrapDamageResponse` (`concentrationAfter`, both); 0 HP ends the concentration. The damage is the whole blow (`vitalsdiff.DamageTaken`): hit points, temporary hit points and a beast form's hit points lost, what carried over counted once; nothing that went up counts. No stream event or log line carries the DC. A retry of either call answers the same DC, read from the event of the first, with the cast id only while that cast is still concentrated on. A trap's retry with no session open, or a later one, has no event to read: it works the DC out from the amount the damage keeps as applied, and answers it only while the character concentrates on a cast that had begun when the damage was applied. That DC can differ from the first one when a feature kept the character up (Relentless Endurance, a drop to 0 HP hook).
+A character that an effect incapacitates outside a combat (`AddCharacterEffect`, or a spell cast there) concentrates no more either (`closeIncapacitated`): the cast closes with its effects and creatures, a long casting fails as `interrupted`, the creatures of a `CastSummon` leave (their owner hears `creatures_changed`), and taking the effect off brings nothing back. A trap outside a combat only records its conditions, so it closes nothing.
 The same correction of a character who is a combatant of the open combat, taken to 0 HP, ends the combatant's concentration with the end a damage to 0 HP has (`stopConcentrating`: the spell's effects and creatures, and the log line); it writes no pending damage and no save, and it is nothing for an undo to take back. The same end follows an NPC the master takes to 0 HP with `AdjustCombatantHitPoints`, and that adjustment's undo gives the concentration back.
 
 **Who sees what (RN-10, RN-20).** The master reads every cast.

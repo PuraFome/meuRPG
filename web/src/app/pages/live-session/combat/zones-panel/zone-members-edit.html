@@ -1,0 +1,92 @@
+@let m = model();
+<div class="ed" role="group" [attr.aria-labelledby]="id + '-t'">
+  <h4 class="ed__title" [id]="id + '-t'">{{ words().title }}</h4>
+  <p class="ed__text">{{ words().intro }}</p>
+  <ul class="who" [attr.aria-label]="words().listLabel">
+    @for (r of m.rows; track r.id) {
+      <li class="who__item" [class.who__item--off]="r.spared">
+        @if (m.choices) {
+          <div class="who__row who__row--plain">
+            <ng-container [ngTemplateOutlet]="who" [ngTemplateOutletContext]="{ r, choices: true }" />
+          </div>
+        } @else {
+          <label class="who__row">
+            <input
+              type="checkbox"
+              class="mr-visually-hidden"
+              [checked]="r.place !== 'out'"
+              [disabled]="busy() || r.spared"
+              (change)="put(r.id, $any($event.target).checked ? m.markedAs : 'out')"
+            />
+            <ng-container [ngTemplateOutlet]="who" [ngTemplateOutletContext]="{ r, choices: false }" />
+          </label>
+        }
+        @if (m.choices && !r.spared) {
+          <app-choice-row
+            class="who__choices"
+            variant="strip"
+            [label]="m.groupLabel(r.label)"
+            [choices]="m.choices"
+            [value]="r.place"
+            [disabled]="busy()"
+            (valueChange)="put(r.id, $event)"
+          />
+        }
+      </li>
+    }
+  </ul>
+  <div class="ed__foot" #foot>
+    <p class="ed__live" [class.ed__live--none]="!m.dirty" role="status" aria-live="polite" aria-atomic="true" [attr.tabindex]="m.sentences.length > 2 ? 0 : null">
+      <mat-icon aria-hidden="true">{{ m.asks ? 'casino' : 'info' }}</mat-icon>
+      <span>
+        @for (s of m.sentences; track $index) {
+          <b>{{ s.strong }}</b> {{ s.rest }}
+        } @empty {
+          Nada mudou.
+        }
+      </span>
+    </p>
+    @if (error()) {
+      <p class="mr-notice mr-notice--danger ed__error" role="alert">{{ error() }}</p>
+    }
+    <div class="ed__actions">
+      <button matButton="outlined" type="button" class="ed__btn" [disabled]="busy()" (click)="dismiss.emit()">Cancelar</button>
+      <button matButton="outlined" type="button" class="ed__btn ed__save" [disabled]="busy() || !m.dirty" (click)="submit()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<ng-template #who let-r="r" let-choices="choices">
+          <app-combatant-token
+            [initial]="r.initial"
+            [npc]="r.npc"
+            [creature]="r.creature"
+            [hidden]="r.hidden"
+            [size]="30"
+          />
+          <span class="who__text">
+            <b class="who__name">{{ r.label }}</b>
+            @if (r.spared) {
+              <span class="who__sub"><mat-icon aria-hidden="true">block</mat-icon>A magia poupa este lado.</span>
+            } @else {
+              <span class="who__sub">
+                {{ r.state }}
+                @if (r.hidden) {
+                  <span class="who__hidden">· <mat-icon aria-hidden="true">visibility_off</mat-icon>Escondido</span>
+                }
+              </span>
+            }
+          </span>
+          <span class="who__end">
+            @if (r.change) {
+              <span class="who__change">
+                <mat-icon aria-hidden="true">{{ r.change === 'sai' ? 'remove' : 'add' }}</mat-icon>{{ r.change }}
+              </span>
+            }
+            @if (!choices) {
+              <mat-icon class="who__mark" [class.who__mark--on]="r.place !== 'out'" aria-hidden="true">{{
+                r.place !== 'out' ? 'check_circle' : 'radio_button_unchecked'
+              }}</mat-icon>
+            }
+          </span>
+</ng-template>

@@ -367,6 +367,22 @@ describe('HitDiceSheet (decisions batch 2 B 6)', () => {
       expect(flat(el.querySelector('[role="alert"] p'))).toBe('Há um combate em andamento.');
     });
 
+    it.each([
+      [
+        ResourceBlockedReason.NO_SHORT_REST,
+        'Os dados de vida se gastam ao fim de um descanso curto que o mestre fizer.',
+      ],
+      [ResourceBlockedReason.HIT_POINTS_FULL, 'Os pontos de vida já estão no máximo.'],
+    ])('shows the refusal %s as its alert, and spends nothing', async (reason, sentence) => {
+      spendHitDice.mockRejectedValue(blocked(reason));
+      const { el, settle, button } = render();
+      button('Rolar d10 no app').click();
+      await settle();
+      expect(flat(el.querySelector('[role="alert"] p'))).toBe(sentence);
+      expect(el.querySelector('[aria-label="Dados gastos agora"]')).toBeNull();
+      expect(apply).not.toHaveBeenCalled();
+    });
+
     it('words the wrong way of rolling as the combat does', async () => {
       spendHitDice.mockRejectedValue(
         new ConnectError('wrong', Code.FailedPrecondition, undefined, [

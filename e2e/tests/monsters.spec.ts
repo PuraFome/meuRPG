@@ -6,6 +6,7 @@ import { createPointRPC } from './maps-support';
 import { callRPC, createCharacterRPC, newSignedInContext } from './support';
 import { openSessionPage, clickStartCombat, showMapTool } from './live-session-support';
 import { openOrderRow } from './combat-layout';
+import { keepTwoKinds, kindRow, kindSwitch } from './start-kinds-support';
 
 // MR-042 (monsters in the combat, "Pôr no combate"), MR-043 (the encounter builder: "Gerar encontro", "Trocar", the battle point,
 // "Começar este combate"), RN-29 (the monsters of the bestiary), RN-20 (what a player never receives of a monster) and RN-10 (the builder
@@ -405,8 +406,9 @@ test(
       await card.getByRole('button', { name: 'Começar este combate' }).click();
       const start = master.getByRole('dialog', { name: 'Iniciar combate' });
       await expect(start.getByLabel('Nome do combate')).toHaveValue('Emboscada na ponte');
-      await expect(start.locator('.mon__row')).toHaveCount(2);
-      await expect(start.getByRole('switch', { name: 'Escondidos no início' })).toHaveAttribute('aria-checked', 'true');
+      await expect(start.getByTestId('monster-kind')).toHaveCount(2);
+      await expect(kindSwitch(start, 'Goblin')).toHaveAttribute('aria-checked', 'true');
+      await expect(kindSwitch(start, 'Bandido')).toHaveAttribute('aria-checked', 'true');
       // From a battle point on a map with a grid the dialog opens on "Com mapa".
       await expect(start.getByRole('radio', { name: /^Com mapa/ })).toBeChecked();
       await start.getByRole('button', { name: 'Iniciar combate' }).click();
@@ -441,6 +443,83 @@ test(
       // The page tells a player it is the master's.
       await player.goto(`/campaigns/${campaignId}/encounters`);
       await expect(player.getByText('Só o mestre monta encontros.')).toBeVisible();
+    } finally {
+      await masterContext.close();
+      await playerContext.close();
+    }
+  },
+);
+
+test(
+  'o encontro guardado começa com outro número de um tipo à vista e o outro escondido: a ordem tem as cópias, o jogador não recebe nada do escondido, e o encontro guardado não muda',
+  { tag: ['@MR-043', '@RN-29', '@RN-20', '@RN-10'] },
+  async ({ browser }) => {
+    test.setTimeout(300_000);
+    const masterContext = await newSignedInContext(browser, 'Mestre Teste');
+    const playerContext = await newSignedInContext(browser, 'Jogador Teste');
+    try {
+      const master = await masterContext.newPage();
+      const player = await playerContext.newPage();
+      await master.goto('/');
+      await player.goto('/');
+      const table = await tableForCombat(master, player, `Mirathel ${Date.now()}`);
+      const campaignId = table.campaignId;
+      const mapPointId = await createPointRPC(master, campaignId, table.mapId, { kind: 'BATTLE', name: 'Emboscada na ponte', xBp: 3000, yBp: 3000, revealed: true });
+      await keepTwoKinds(master, campaignId, mapPointId);
+      const kept = async () => (await callRPC(master, 'meurpg.play.v1.EncounterService/GetBattleEncounter', { campaignId, mapPointId })).json();
+      const before = await kept();
+
+      // Three Goblins where the encounter keeps two, shown; the Bandido stays hidden.
+      await openSessionPage(master, campaignId, 'mapa');
+      await showMapTool(master, 'Encontros');
+      await master.locator('.enc', { hasText: 'Emboscada na ponte' }).getByRole('button', { name: 'Começar este combate' }).click();
+      const start = master.getByRole('dialog', { name: 'Iniciar combate' });
+      await expect(start.getByTestId('monster-kind')).toHaveCount(2);
+      await kindRow(start, 'Goblin').getByRole('button', { name: 'Mais um Goblin', exact: true }).click();
+      await expect(kindRow(start, 'Goblin').getByRole('status', { name: '3 de Goblin' })).toBeVisible();
+      await expect(kindRow(start, 'Goblin')).toContainText('No encontro: 2');
+      await kindSwitch(start, 'Goblin').click();
+      await expect(kindSwitch(start, 'Goblin')).toHaveAttribute('aria-checked', 'false');
+      await expect(kindSwitch(start, 'Bandido')).toHaveAttribute('aria-checked', 'true');
+      await start.getByRole('button', { name: 'Iniciar combate' }).click();
+      await expect(start).toBeHidden();
+
+      let enc = await getEncounterRPC(master, campaignId);
+      const monsters = (enc.combatants as MonsterRow[]).filter((c) => c.bestiaryCreatureKey);
+      expect(monsters.map((c) => `${c.label} ${c.hidden ? 'escondido' : 'à vista'}`).sort()).toEqual([
+        'Bandido escondido',
+        'Goblin 1 à vista',
+        'Goblin 2 à vista',
+        'Goblin 3 à vista',
+      ]);
+      expect(await kept()).toEqual(before);
+
+      // The same is done to a shown copy and to the hidden one, so the log has a line of each.
+      enc = await beginCombat(master, table, enc);
+      for (const name of ['Goblin 1', 'Bandido']) {
+        const combatantId = enc.combatants.find((c) => c.label === name)!.id;
+        enc = await combatRPC(master, 'SetCombatantConditions', { campaignId, encounterId: enc.id, combatantId, conditions: { keys: ['condition:prone'] } });
+      }
+
+      // The player's answers: Pensantus and the three Goblins, and not a word of the Bandido.
+      await openSessionPage(player, campaignId);
+      const seen = await getEncounterRPC(player, campaignId);
+      expect(seen.combatants.map(label).sort()).toEqual(['Goblin 1', 'Goblin 2', 'Goblin 3', 'Pensantus']);
+      expect(JSON.stringify(seen)).not.toContain('bandit');
+      const log = await callRPC(player, 'meurpg.play.v1.CombatService/ListCombatLog', { campaignId, encounterId: enc.id });
+      const logText = await log.text();
+      expect(logText).not.toContain('Bandido');
+      expect(logText).not.toContain('MONSTERS_ADDED');
+
+      // The player's screen: the order's rows and their number, the log, and the whole page's text.
+      const rows = player.getByRole('region', { name: 'Ordem', exact: true }).locator('.row');
+      await expect(rows).toHaveCount(4);
+      for (const name of ['Pensantus', 'Goblin 1', 'Goblin 2', 'Goblin 3']) {
+        await expect(rows.filter({ hasText: name })).toHaveCount(1);
+      }
+      await player.getByRole('region', { name: 'Registro do combate' }).getByRole('button', { name: /^Registro do combate/ }).click();
+      await expect(player.getByRole('log', { name: 'Registro do combate' })).toContainText('Goblin 1 ficou Derrubado');
+      await expect(player.locator('body')).not.toContainText('Bandido');
     } finally {
       await masterContext.close();
       await playerContext.close();
@@ -550,7 +629,7 @@ test(
       await pickBox.pressSequentially('bandit');
       await dialog.getByRole('option', { name: /Bandido/ }).first().click();
       await dialog.getByRole('button', { name: 'Mais um Bandido' }).click();
-      await expect(dialog.locator('.pick__row')).toContainText('Bandido');
+      await expect(kindRow(dialog, 'Bandido').getByRole('status', { name: '2 de Bandido' })).toBeVisible();
       await expect(dialog).toBeVisible();
       await dialog.getByText('Sem mapa (teatro da mente)', { exact: true }).click();
       await dialog.getByRole('button', { name: 'Iniciar combate' }).click();

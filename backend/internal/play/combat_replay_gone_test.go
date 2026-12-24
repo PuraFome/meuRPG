@@ -15,6 +15,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/rpcerr"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -396,7 +397,7 @@ func heldHideCheck(t *testing.T) heldCheck {
 	c := cuttingArena(t, charactersv1.CuttingWordsAsk_CUTTING_WORDS_ASK_ALL)
 	c.advance(t, "Goblin")
 	if _, err := c.master.contests.Hide(t.Context(), connect.NewRequest(&playv1.HideRequest{
-		CampaignId: c.campaignID, EncounterId: c.e.GetId(), IdempotencyKey: newKey(), CombatantId: c.id(t, "Goblin"), ActionKey: actionHide, Roll: faces(14),
+		CampaignId: c.campaignID, EncounterId: c.e.GetId(), IdempotencyKey: newKey(), CombatantId: c.id(t, "Goblin"), ActionKey: contestrule.ActionHide, Roll: faces(14),
 	})); err != nil {
 		t.Fatalf("Hide() error = %v", err)
 	}

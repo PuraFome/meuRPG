@@ -6,6 +6,7 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // The two d20 of a contest are ability checks (SRD 5.1): a Bardic Inspiration die the combatant holds may be added to
@@ -70,7 +71,7 @@ func TestADefendersRollWithADieIsHeldAndTheDieAddsToIt(t *testing.T) {
 	if offer := held.GetHeldRollOffer(); offer.GetKind() != playv1.HeldRollKind_HELD_ROLL_KIND_CONTEST {
 		t.Errorf("the offer kind = %v, want the contest answer's", offer.GetKind())
 	}
-	if c.hasCondition(t, "Toren", condGrappled) {
+	if c.hasCondition(t, "Toren", contestrule.CondGrappled) {
 		t.Fatal("Toren is Grappled while his d20 waits")
 	}
 	c.h.roller.queue(4)
@@ -82,7 +83,7 @@ func TestADefendersRollWithADieIsHeldAndTheDieAddsToIt(t *testing.T) {
 	if answered.GetDefenderRoll().GetTotal() != 12 || answered.GetWinner() != playv1.ContestWinner_CONTEST_WINNER_DEFENDER {
 		t.Errorf("answer = %v, want Toren to win with 5 + 3 + the die 4 = 12 against 11", answered)
 	}
-	if c.hasCondition(t, "Toren", condGrappled) {
+	if c.hasCondition(t, "Toren", contestrule.CondGrappled) {
 		t.Error("Toren is Grappled after winning")
 	}
 }

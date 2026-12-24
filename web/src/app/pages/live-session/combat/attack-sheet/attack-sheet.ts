@@ -16,7 +16,11 @@ import { effectivePreference } from '../../../../core/campaigns/dice-labels';
 import { awaitsReaction, steps } from '../../../../core/combat/attack-flow';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { type AttackDie, type PairDie } from '../../../../core/combat/combat-client-types';
-import { attackMarksOf, attackName, isCantrip } from '../../../../core/combat/combat-options';
+import {
+  attackMarksOf,
+  attackName,
+  takesWholeAction,
+} from '../../../../core/combat/combat-options';
 import { combatantInitial, isPlayer } from '../../../../core/combat/combat-view';
 import { isCreature } from '../../../../core/combat/creature-names';
 import { isTheatre } from '../../../../core/combat/theatre';
@@ -42,7 +46,7 @@ import { DuplicatesLabel } from '../duplicates/duplicates-label';
 import { DuplicateDie } from '../duplicates/duplicate-die';
 import { DuplicatesState } from '../duplicates/duplicates-state';
 import { watchGroupSum } from './group-sum-follow';
-import { headingSubtitle, headingTitle, headingDetail } from './attack-heading';
+import { headingSubtitle, headingTitle } from './attack-heading';
 import { MultiRoll, type RollField } from '../../../../shared/multi-roll/multi-roll';
 import { RollModePicker } from '../roll-mode/roll-mode-picker';
 import { AttackDamage } from './attack-damage';
@@ -53,6 +57,9 @@ import { BonusChip } from '../../../../shared/bonus-chip/bonus-chip';
 import { WeaponTags } from '../../../../shared/weapon-tags/weapon-tags';
 import { SpellLines } from './spell-lines';
 import { AttackResult } from './attack-result';
+import { AttackFigure } from '../attack-figure/attack-figure';
+import { SheetFigure } from './attack-figure-state';
+import { watchLostFocus } from './second-refusal';
 import { AttackRolls } from './attack-rolls';
 import type { AttackSheetData } from './attack-sheet-types';
 import {
@@ -71,11 +78,8 @@ import { ModeRequests } from './mode-requests';
 import { PowerTrade, dieLegend } from './power-trade';
 import { PowerTradeOffer } from './power-trade-offer';
 import { type TypedExtra, extrasSum, typedExtrasOf, typedFormulaOf } from './typed-extras';
-import { waitingEffectsOf } from './waiting-effects';
+import { waitingLinesOf } from './waiting-effects';
 import { SqueezedMark } from '../squeezed-mark/squeezed-mark';
-
-/** An opportunity attack is a melee attack: it reaches 5 ft, whatever range the weapon has when thrown. */
-const REACTION_REACH_FT = 5;
 
 export type { AttackSheetData } from './attack-sheet-types';
 
@@ -94,6 +98,7 @@ export type { AttackSheetData } from './attack-sheet-types';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-attack-sheet',
   imports: [
+    AttackFigure,
     SqueezedMark,
     OutsideRuleNote,
     RowReason,
@@ -131,6 +136,7 @@ export class AttackSheet {
   protected readonly inSheet = this.sheet.inSheet;
   protected readonly attack = this.data.attack;
   protected readonly s = new AttackState(this.data);
+  protected readonly figure = new SheetFigure(this.s);
   protected readonly name = attackName(this.attack);
 
   /** The question of a held roll, Lucky's about a 1 and then the Bardic Inspiration die's (`HeldRollController`). */
@@ -173,9 +179,8 @@ export class AttackSheet {
     this.modes.drop(),
   );
   protected readonly outcome = computed(() => outcomeOf(this.s.roll(), this.s.asking()));
-  /** After a miss: the caster's own hit effects that still wait for a weapon hit. */
-  protected readonly waitingEffects = computed(() =>
-    waitingEffectsOf(this.data.state.encounter(), this.data.attackerId, this.outcome()?.hit),
+  protected readonly waitingLines = computed(() =>
+    waitingLinesOf(this.s.secondWaits(), this.data, this.outcome()?.hit),
   );
   protected readonly dmg = new AttackDamage(
     this.s,
@@ -203,6 +208,7 @@ export class AttackSheet {
     name: this.name,
     modeChoice: () => this.mode.choice(),
     distance: () => this.far.row(),
+    figure: () => this.figure.sent(),
     fav: this.fav,
     duplicates: this.dups,
   });
@@ -242,18 +248,14 @@ export class AttackSheet {
   private readonly body = viewChild<ElementRef<HTMLElement>>('body');
   private readonly back = viewChild('back', { read: ElementRef<HTMLButtonElement> });
 
-  // An opportunity attack is a melee attack: a thrown dagger reads "corpo a corpo"
-  // here, not its thrown range.
   // The Deflect Missiles throw back is a ranged attack of its own (20 ft, long range 60 ft).
   private readonly thrown = !!this.data.catchWindowId;
   /** A reaction that reaches 5 ft. The familiar's attack is a reaction too, with its own reach and range. */
   private readonly opportunityReach = !!this.data.asReaction && !this.data.givenUpAttack;
-  protected readonly detail = headingDetail(
-    this.data,
-    this.thrown,
-    this.opportunityReach ? REACTION_REACH_FT : 0,
-  );
-  protected readonly cantrip = isCantrip(this.attack);
+  protected get detail(): string {
+    return this.figure.detail(this.opportunityReach);
+  }
+  protected readonly cantrip = takesWholeAction(this.attack);
   protected readonly rangeText = rangeTextOf(this.attack, this.thrown, this.opportunityReach);
   /** An opportunity attack reaches 5 ft, whatever range the weapon has when thrown. */
   protected readonly rows = computed(() => sheetTargetRows(this.data, this.thrown, this.attack));
@@ -322,6 +324,7 @@ export class AttackSheet {
     const { s } = this;
     this.question.ask(this.data.held?.offer);
     watchGroupSum(s, this.api);
+    watchLostFocus(s);
     // The master answers the question for the roller: the sheet drops it (or shows the next one), so it never offers an answer that is no longer open.
     effect(() => {
       const me = this.data.state.encounter()?.combatants.find((c) => c.id === this.data.attackerId);
@@ -340,7 +343,7 @@ export class AttackSheet {
     effect(() => this.back()?.nativeElement.focus());
     // The extras that come marked are the starting choice of each damage.
     effect(() => {
-      const parts = s.pending()?.parts ?? [];
+      const parts = s.offered();
       untracked(() => s.picks.set(initialPicks(parts)));
     });
     // The answer of a request in the air has to be shown: the sheet can't be dismissed meanwhile.

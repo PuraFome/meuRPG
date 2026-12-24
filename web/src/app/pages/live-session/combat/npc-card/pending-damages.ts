@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -28,14 +29,20 @@ import { CombatClient } from '../../../../core/combat/combat-client';
 import { newKey } from '../../../../core/connect/idempotency';
 import { RollAnimator, showOfDice } from '../../../../shared/roll-overlay/roll-animator';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
+import { GENERIC_FAILURE } from '../../../../core/connect/connect-errors';
 import { takeOutErrorMessage } from '../../../../core/combat/take-out-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import { article } from '../../../../core/combat/combat-log';
 import { InstantDeathNotice } from '../../../../shared/instant-death-mark/instant-death-mark';
 import { DamageBreakdown } from '../damage-parts/damage-breakdown';
+import { FlatDamage } from '../attack-figure/flat-damage';
+import { figureLine, isFlatDamage } from '../../../../core/combat/attack-figures';
+import type { Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { pendingCard, landedAmount, totalOf } from './pending-damage-card';
+import { SecondChoice, type SecondPick } from '../../../../core/combat/second-creature';
+import { secondGone, secondLeftText } from '../attack-sheet/second-refusal';
+import { DamageRoll } from './damage-roll';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
-import { MultiRoll } from '../../../../shared/multi-roll/multi-roll';
 import type { DamageChoice } from '../../../../core/combat/combat-client-types';
 import { type TypedField, typedEntries } from '../../../../core/combat/typed-fields';
 import { runBusy } from '../../../../shared/sheet/run-busy';
@@ -68,13 +75,15 @@ function blowOf(e: Encounter, p: PendingDamage, applied: PendingDamage): number 
   selector: 'app-pending-damages',
   host: { '[style.display]': "silent() ? 'none' : null" },
   imports: [
+    FlatDamage,
     DamageBreakdown,
     InstantDeathNotice,
     MatButtonModule,
+    NgTemplateOutlet,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
-    MultiRoll,
+    DamageRoll,
     RollPicker,
   ],
   templateUrl: './pending-damages.html',
@@ -94,6 +103,11 @@ export class PendingDamages {
   readonly state = input.required<CombatState>();
   /** Inside the attack's own result box: no box of its own. */
   readonly flat = input(false);
+  /** The attacks of the one on turn, for the figure its damage says. */
+  readonly figureAttacks = input<{
+    readonly attackerId: string;
+    readonly attacks: readonly Attack[];
+  } | null>(null);
   /** Each card says who attacks whom: for damages drawn away from their attacker's card. With nothing to say it takes no room. */
   readonly named = input(false);
   /** A damage was applied or discarded: the card stays on screen for its note. */
@@ -153,27 +167,48 @@ export class PendingDamages {
           p.status === PendingDamageStatus.AWAITING_GROUP_SUM,
       ),
       ...this.applied().filter((p) => p.status === PendingDamageStatus.APPLIED),
-    ].map((p) =>
-      pendingCard(
-        p,
-        this.encounter(),
-        this.pendings(),
-        this.state().removals(),
-        this.state().saves(),
-        this.ignored()[p.id],
-      ),
-    ),
+    ].map((p) => this.card(p)),
   );
   /** A `named` place with no card and no note left to read. */
   protected readonly silent = computed(
     () =>
       this.named() && !this.items().length && !this.settled() && !this.reminder() && !this.error(),
   );
+
+  private card(p: PendingDamage) {
+    const card = pendingCard(
+      p,
+      this.encounter(),
+      this.pendings(),
+      this.state().removals(),
+      this.state().saves(),
+      this.ignored()[p.id],
+    );
+    const own = this.figureAttacks();
+    const attack =
+      own?.attackerId === p.attackerId ? own.attacks.find((a) => a.key === p.attackKey) : undefined;
+    return { ...card, figure: figureLine(p, attack, card.weapon), fixed: isFlatDamage(p) };
+  }
   /** The take-out on its way (the damage's id), and what the server refused. */
   protected readonly taking = signal<string | null>(null);
   protected readonly takeError = signal<{ readonly id: string; readonly text: string } | null>(
     null,
   );
+
+  private readonly seconds = new Map<string, SecondChoice>();
+
+  /** "Quem mais é atingido?" of one damage waiting for its roll: the same question the attacker's sheet asks (#868). */
+  protected secondOf(id: string): SecondChoice {
+    let second = this.seconds.get(id);
+    if (!second) {
+      second = new SecondChoice(
+        computed(() => this.pendings().find((p) => p.id === id)),
+        this.encounter,
+      );
+      this.seconds.set(id, second);
+    }
+    return second;
+  }
 
   private keyFor(id: string): string {
     let key = this.keys.get(id);
@@ -205,8 +240,8 @@ export class PendingDamages {
     return this.rolled(p, { inApp: true });
   }
 
-  protected rollTyped(p: PendingDamage, sum: number): Promise<void> {
-    return this.rolled(p, { sum });
+  protected rollTyped(p: PendingDamage, sum: number, secondSum?: number): Promise<void> {
+    return this.rolled(p, { sum }, secondSum);
   }
 
   /** The sums typed for each part, in the order of the fields. */
@@ -214,25 +249,49 @@ export class PendingDamages {
     p: PendingDamage,
     fields: readonly TypedField[],
     sums: number[],
+    secondSum?: number,
   ): Promise<void> {
-    return this.rolled(p, { parts: true }, { typedParts: typedEntries(fields, sums) });
+    return this.rolled(p, { parts: true }, secondSum, { typedParts: typedEntries(fields, sums) });
   }
 
   private rolled(
     p: PendingDamage,
     die: { inApp: true } | { sum: number } | { parts: true },
-    choice?: DamageChoice,
+    secondSum?: number,
+    typed?: DamageChoice,
   ): Promise<void> {
+    const choice = this.secondOf(p.id);
+    if (choice.missing()) {
+      return Promise.resolve();
+    }
+    const second = choice.send(secondSum);
+    const label = choice.creature()?.label ?? '';
     return this.run(p, async () => {
-      const name = `roll:${p.id}:${JSON.stringify(choice ? { die, choice } : die)}`;
-      const res = await this.api.attacks.rollDamage(
-        this.campaignId(),
-        this.encounter().id,
-        p.id,
-        die,
-        this.keyFor(name),
-        ...(choice ? [choice] : []),
-      );
+      const name = `roll:${p.id}:${JSON.stringify([die, typed, second])}`;
+      // Named only when a creature was picked or parts were typed: without them the request is the one it always was.
+      const more: [choice?: DamageChoice, second?: SecondPick] = second
+        ? [typed, second]
+        : typed
+          ? [typed]
+          : [];
+      const res = await this.api.attacks
+        .rollDamage(this.campaignId(), this.encounter().id, p.id, die, this.keyFor(name), ...more)
+        .catch(async (err: unknown) => {
+          const where = {
+            campaignId: this.campaignId(),
+            encounterId: this.encounter().id,
+            attackerId: p.attackerId,
+          };
+          const now = second && (await secondGone(this.api, where, p.id, second.targetId, err));
+          if (now) {
+            this.error.set(now === 'unsure' ? GENERIC_FAILURE : secondLeftText(now, label));
+            return null;
+          }
+          throw err;
+        });
+      if (!res) {
+        return;
+      }
       this.renewKey(name);
       this.state().apply(res.encounter);
       // The master's own dice roll for the NPC, as the damage line on this card shows it (never for a typed sum).

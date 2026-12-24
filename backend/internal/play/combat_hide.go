@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -49,18 +50,18 @@ type observerView struct {
 // Perception advantage or disadvantage counted), and whether the total does not beat it.
 // q and tx are the change's own (nil for a read).
 func (s *Service) observerOf(ctx context.Context, tx pgx.Tx, campaignID string, enc playdb.Encounter, o playdb.Combatant, stealth int, cs []playdb.Combatant, q *playdb.Queries) (observerView, error) {
-	n, err := s.numbersOf(ctx, tx, campaignID, o, skillPercept)
+	n, err := s.numbersOf(ctx, tx, campaignID, o, contestrule.SkillPercept)
 	if err != nil {
 		return observerView{}, err
 	}
 	if q == nil {
 		q = s.queries
 	}
-	notes, err := s.checkSources(ctx, tx, campaignID, q, enc, o, skillPercept, cs)
+	notes, err := s.checkSources(ctx, tx, campaignID, q, enc, o, contestrule.SkillPercept, cs)
 	if err != nil {
 		return observerView{}, err
 	}
-	passive := passivePerceptionOf(n, notesMode(notes))
+	passive := contestrule.PassivePerceptionOf(n, contestrule.NotesMode(notes))
 	return observerView{passive: passive, known: n.Known, noticed: combat.NoticesHider(stealth, passive)}, nil
 }
 
@@ -132,10 +133,10 @@ func (s *Service) hide(ctx context.Context, m authz.Membership, msg *playv1.Hide
 		return nil, s.dbError(ctx, "read the hide", err)
 	}
 	out, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
-		// The master decides the result: only he is told it waits for him. The hider's player
-		// reads their own pending attempt.
+		// The master decides the result. The hider's player reads their own pending attempt; the
+		// players read the line of an NPC's, which the fog scopes.
 		s.publishEncounterChangedFor(ctx, m.CampaignID, d, ev.Actor)
-		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, false)
+		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, ev.playersReadTheHide())
 		s.publishVitals(ctx, m.CampaignID, vitals)
 	})
 	if err != nil {
@@ -151,6 +152,10 @@ func (s *Service) hide(ctx context.Context, m authz.Membership, msg *playv1.Hide
 	return connect.NewResponse(&playv1.HideResponse{Encounter: out, Attempt: attempt}), nil
 }
 
+func (ev actionEvent) playersReadTheHide() bool {
+	return ev.Contest != nil && ev.Contest.Line == contestrule.LineHideTriedNPC && !ev.Secret
+}
+
 // parseHidePlan reads the combatant, the action (the standard Hide unless a feature gives it) and
 // the roll of a Hide.
 func parseHidePlan(msg *playv1.HideRequest) (hidePlan, error) {
@@ -160,7 +165,7 @@ func parseHidePlan(msg *playv1.HideRequest) (hidePlan, error) {
 	}
 	actionKey := msg.GetActionKey()
 	if actionKey == "" {
-		actionKey = actionHide
+		actionKey = contestrule.ActionHide
 	}
 	in, err := parseCheckInput(msg.GetRoll())
 	if err != nil {
@@ -198,7 +203,7 @@ func (s *Service) attemptHide(ctx context.Context, c *combatTx, m authz.Membersh
 		return held, nil, err
 	}
 	// The d20 comes before anything is spent: it may wait for a question, with nothing written.
-	prep, err := s.prepareCheck(ctx, c, who, skillStealth, cs)
+	prep, err := s.prepareCheck(ctx, c, who, contestrule.SkillStealth, cs)
 	if err != nil {
 		return actionEvent{}, nil, err
 	}
@@ -233,7 +238,7 @@ func (s *Service) recordHide(ctx context.Context, c *combatTx, v combatViewer, w
 		return actionEvent{}, err
 	}
 	attempt, err := c.q.InsertHideAttempt(ctx, playdb.InsertHideAttemptParams{
-		EncounterID: c.enc.ID, HiderID: who.ID, Status: hidePending, Roll: stored, Round: c.enc.Round, CreatedAt: c.now,
+		EncounterID: c.enc.ID, HiderID: who.ID, Status: contestrule.HidePending, Roll: stored, Round: c.enc.Round, CreatedAt: c.now,
 	})
 	if err != nil {
 		return actionEvent{}, fmt.Errorf("keep the hide attempt: %w", err)
@@ -242,9 +247,15 @@ func (s *Service) recordHide(ctx context.Context, c *combatTx, v combatViewer, w
 		return actionEvent{}, err
 	}
 	c.characterID = &who.CharacterID
+	// The players read the line of an NPC's Hide only. The kind says which it is: a character or a
+	// creature may have no player.
+	line := contestrule.LineHideTried
+	if who.Kind == kindNPC {
+		line = contestrule.LineHideTriedNPC
+	}
 	return actionEvent{
 		Round: c.enc.Round, Secret: who.Hidden, Actor: who.ID, Key: p.actionKey,
-		Contest: &contestEvent{ContestID: attempt.ID, Line: contestLineHideTried},
+		Contest: &contestrule.Event{ContestID: attempt.ID, Line: line},
 	}, nil
 }
 
@@ -260,7 +271,7 @@ func (s *Service) holdHide(ctx context.Context, c *combatTx, m authz.Membership,
 	if err != nil || !held {
 		return ev, held, err
 	}
-	return ev, true, s.checkFavorOfCheck(ctx, c, who, skillStealth, cs, p.favorAsk(v, who))
+	return ev, true, s.checkFavorOfCheck(ctx, c, who, contestrule.SkillStealth, cs, p.favorAsk(v, who))
 }
 
 // hider finds the combatant that hides, who may act now and, for a player, roll this way.
@@ -289,7 +300,7 @@ func (s *Service) checkHide(ctx context.Context, c *combatTx, m authz.Membership
 	if err != nil {
 		return nil, fa, err
 	}
-	feature := actionKey != actionHide
+	feature := actionKey != contestrule.ActionHide
 	list := opts.GetStandardActions()
 	if feature {
 		list = opts.GetFeatureActions()
@@ -332,7 +343,7 @@ func (s *Service) hideFeature(ctx context.Context, c *combatTx, m authz.Membersh
 		return link.FeatureAction{}, err
 	}
 	fi := slices.IndexFunc(sheet.FeatureActions, func(a link.FeatureAction) bool { return a.Key == actionKey })
-	if fi < 0 || sheet.FeatureActions[fi].Standard != actionHide {
+	if fi < 0 || sheet.FeatureActions[fi].Standard != contestrule.ActionHide {
 		return link.FeatureAction{}, errContest(playv1.ContestBlockedReason_CONTEST_BLOCKED_REASON_NOT_AVAILABLE, "the action is not a Hide")
 	}
 	if sheet.FeatureActions[fi].Use != nil {
@@ -480,12 +491,12 @@ func (s *Service) decideHide(ctx context.Context, c *combatTx, m authz.Membershi
 	if err != nil || roll == nil {
 		return actionEvent{}, fmt.Errorf("read the roll of hide attempt %s: %w", attempt.ID, err)
 	}
-	status, line := hideRefused, contestLineHideRefused
+	status, line := contestrule.HideRefused, contestrule.LineHideRefused
 	var reason *string
 	if p.refuse {
 		reason = nilIfEmpty(p.refusal)
 	} else {
-		status, line = hideApplied, contestLineHideApplied
+		status, line = contestrule.HideApplied, contestrule.LineHideApplied
 		if err := s.noteObservers(ctx, c, m, hider, roll, p.clearly, cs); err != nil {
 			return actionEvent{}, err
 		}
@@ -501,7 +512,7 @@ func (s *Service) decideHide(ctx context.Context, c *combatTx, m authz.Membershi
 	c.characterID = &hider.CharacterID
 	return actionEvent{
 		Round: c.enc.Round, Secret: true, Actor: hider.ID,
-		Contest: &contestEvent{ContestID: attempt.ID, Line: line},
+		Contest: &contestrule.Event{ContestID: attempt.ID, Line: line},
 	}, nil
 }
 
@@ -514,7 +525,7 @@ func pendingHideAttempt(ctx context.Context, c *combatTx, attemptID string) (pla
 	if err != nil {
 		return attempt, fmt.Errorf("find the hide attempt: %w", err)
 	}
-	if attempt.Status != hidePending {
+	if attempt.Status != contestrule.HidePending {
 		return attempt, errContest(playv1.ContestBlockedReason_CONTEST_BLOCKED_REASON_HIDE_NOT_PENDING, "the hide attempt is answered already")
 	}
 	return attempt, nil
@@ -657,7 +668,7 @@ func (s *Service) consumeHelps(ctx context.Context, c *combatTx, attacker, targe
 	}
 	var used []string
 	for _, h := range helps {
-		if h.Kind == helpAttack && helpsAlly(h, attacker) && conv.OrZero(h.TargetID) == target.ID {
+		if h.Kind == contestrule.HelpAttack && helpsAlly(h, attacker) && conv.OrZero(h.TargetID) == target.ID {
 			if err := c.q.SetHelpConsumed(ctx, playdb.SetHelpConsumedParams{ID: h.ID, ConsumedAt: &c.now}); err != nil {
 				return nil, fmt.Errorf("use the help: %w", err)
 			}

@@ -60,6 +60,7 @@ const (
 	// die: the combatant does nothing else until it is answered.
 	ResourceBlockedReason_RESOURCE_BLOCKED_REASON_INSPIRATION_PENDING ResourceBlockedReason = 11
 	// UseArcaneRecovery, UseNaturalRecovery: the latest rest of the open session is not a short rest.
+	// SpendHitDice: the same, or a combat has begun in the session since that short rest.
 	ResourceBlockedReason_RESOURCE_BLOCKED_REASON_NO_SHORT_REST ResourceBlockedReason = 12
 	// UseArcaneRecovery, UseNaturalRecovery: fewer expended slots of a level than the call asks to recover.
 	ResourceBlockedReason_RESOURCE_BLOCKED_REASON_SLOT_NOT_EXPENDED ResourceBlockedReason = 13
@@ -88,6 +89,9 @@ const (
 	// A roll is held, waiting for the answer to a reroll of its d20 ("Rolar de novo?", AnswerHeldRoll), which the character's
 	// reroll rules give: the character rolls nothing else that could ask until it is answered.
 	ResourceBlockedReason_RESOURCE_BLOCKED_REASON_REROLL_PENDING ResourceBlockedReason = 20
+	// SpendHitDice: the character is at its hit point maximum, so the die would heal nothing. In a
+	// beast form it is the character's own hit points, which a hit die heals, not the beast's.
+	ResourceBlockedReason_RESOURCE_BLOCKED_REASON_HIT_POINTS_FULL ResourceBlockedReason = 21
 )
 
 // Enum value maps for ResourceBlockedReason.
@@ -114,6 +118,7 @@ var (
 		18: "RESOURCE_BLOCKED_REASON_INDOMITABLE_PENDING",
 		19: "RESOURCE_BLOCKED_REASON_STROKE_OF_LUCK_PENDING",
 		20: "RESOURCE_BLOCKED_REASON_REROLL_PENDING",
+		21: "RESOURCE_BLOCKED_REASON_HIT_POINTS_FULL",
 	}
 	ResourceBlockedReason_value = map[string]int32{
 		"RESOURCE_BLOCKED_REASON_UNSPECIFIED":              0,
@@ -137,6 +142,7 @@ var (
 		"RESOURCE_BLOCKED_REASON_INDOMITABLE_PENDING":      18,
 		"RESOURCE_BLOCKED_REASON_STROKE_OF_LUCK_PENDING":   19,
 		"RESOURCE_BLOCKED_REASON_REROLL_PENDING":           20,
+		"RESOURCE_BLOCKED_REASON_HIT_POINTS_FULL":          21,
 	}
 )
 
@@ -4915,7 +4921,7 @@ const file_meurpg_play_v1_resources_proto_rawDesc = "" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\"N\n" +
 	"\x15ListHeldRollsResponse\x125\n" +
-	"\x06offers\x18\x01 \x03(\v2\x1d.meurpg.play.v1.HeldRollOfferR\x06offers*\xd7\a\n" +
+	"\x06offers\x18\x01 \x03(\v2\x1d.meurpg.play.v1.HeldRollOfferR\x06offers*\x84\b\n" +
 	"\x15ResourceBlockedReason\x12'\n" +
 	"#RESOURCE_BLOCKED_REASON_UNSPECIFIED\x10\x00\x12'\n" +
 	"#RESOURCE_BLOCKED_REASON_COMBAT_OPEN\x10\x01\x12,\n" +
@@ -4938,7 +4944,8 @@ const file_meurpg_play_v1_resources_proto_rawDesc = "" +
 	"$RESOURCE_BLOCKED_REASON_PLAYER_FIRST\x10\x11\x12/\n" +
 	"+RESOURCE_BLOCKED_REASON_INDOMITABLE_PENDING\x10\x12\x122\n" +
 	".RESOURCE_BLOCKED_REASON_STROKE_OF_LUCK_PENDING\x10\x13\x12*\n" +
-	"&RESOURCE_BLOCKED_REASON_REROLL_PENDING\x10\x14*N\n" +
+	"&RESOURCE_BLOCKED_REASON_REROLL_PENDING\x10\x14\x12+\n" +
+	"'RESOURCE_BLOCKED_REASON_HIT_POINTS_FULL\x10\x15*N\n" +
 	"\bRestKind\x12\x19\n" +
 	"\x15REST_KIND_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fREST_KIND_SHORT\x10\x01\x12\x12\n" +

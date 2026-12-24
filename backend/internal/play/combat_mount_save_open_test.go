@@ -8,6 +8,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // The DC 10 Dexterity saving throw of a rider (SRD 5.1, "Mounted Combat"): a rider whose mount is moved against its will, or that is
@@ -124,7 +125,7 @@ func TestMountedCombat_WhatDoesNotAskTheSave(t *testing.T) {
 	}
 	// The master's manual edit of the conditions is a correction: it asks nothing, and the positive control is the same edit by the
 	// effect that knocks prone (the shove below).
-	if _, err := c.conditions(t, c.master, c.get(t, c.master), "Toren", []string{condProne}, true, false); err != nil {
+	if _, err := c.conditions(t, c.master, c.get(t, c.master), "Toren", []string{contestrule.CondProne}, true, false); err != nil {
 		t.Fatalf("SetCombatantConditions() error = %v", err)
 	}
 	if got := c.mountSaveOf(t, c.master); got != nil {

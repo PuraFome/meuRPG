@@ -1479,6 +1479,165 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
     });
   });
 
+  describe('a held weapon cantrip with a second creature (#868)', () => {
+    const second = (ally: boolean, player: boolean, id: string, label: string) => ({
+      combatantId: id,
+      label,
+      ally,
+      player,
+    });
+    const cantripHit = (creature = second(true, true, 'br', 'Brisa'), critical = false) => ({
+      encounter: encounter({ revision: 5 } as never),
+      attackRoll: create(AttackRollSchema, {
+        outcome: critical ? AttackOutcome.CRITICAL_HIT : AttackOutcome.HIT,
+        d20: { total: 17 },
+      } as never),
+      pendingDamage: create(PendingDamageSchema, {
+        id: 'p1',
+        attackerId: 'caio',
+        targetId: 'z1',
+        attackKey: 'equipment:longsword',
+        status: PendingDamageStatus.AWAITING_ROLL,
+        critical,
+        diceCount: 2,
+        diceSides: 8,
+        bonus: 3,
+        damageTypePt: 'cortante',
+        parts: [
+          {
+            key: 'weapon',
+            labelPt: 'Lâmina de Brasa com Espada longa',
+            diceCount: 1,
+            diceSides: 8,
+            flat: 3,
+            damageTypeKey: 'damage-type:slashing',
+            damageTypePt: 'cortante',
+          },
+          {
+            key: 'cantrip',
+            labelPt: 'Lâmina de Brasa',
+            diceCount: 1,
+            diceSides: 8,
+            damageTypeKey: 'damage-type:fire',
+            damageTypePt: 'fogo',
+          },
+        ],
+        secondCreatures: [creature],
+        secondDice: { diceCount: 1, diceSides: 8, bonus: 3, damageTypePt: 'fogo' },
+        secondWithinFt: 5,
+      } as never),
+    });
+    const rolled = (targetId: string, status: PendingDamageStatus) => ({
+      encounter: encounter({ revision: 6 } as never),
+      pending: create(PendingDamageSchema, {
+        id: 'p1',
+        status: PendingDamageStatus.APPLIED,
+        amount: 12,
+      } as never),
+      cast: [
+        create(PendingDamageSchema, {
+          id: 'p2',
+          targetId,
+          status,
+          amount: 7,
+          damageTypePt: 'fogo',
+          roll: { diceCount: 1, diceSides: 8, faces: [4], modifier: 3, total: 7 },
+        } as never),
+      ],
+    });
+
+    const cards = (s: ReturnType<typeof setup>) =>
+      flat(s.el.querySelector('app-attack-damage-step app-choice-cards'));
+
+    /** The release in an app-only table: the answer comes with the hit, and the damage step is on screen. */
+    async function hitInApp(hit: ReturnType<typeof cantripHit>) {
+      answerReaction.mockResolvedValue(hit);
+      const s = setup({ mode: DiceMode.APP, preference: DicePreference.APP });
+      await s.settle();
+      s.button('Atacar o Zumbi 1').click();
+      await s.settle();
+      return s;
+    }
+    const choose = async (s: ReturnType<typeof setup>, name: string) => {
+      Array.from(s.el.querySelectorAll('app-choice-cards label'))
+        .find((l) => flat(l).startsWith(name))!
+        .querySelector('input')!
+        .click();
+      await s.settle();
+    };
+    const rollInApp = async (s: ReturnType<typeof setup>) => {
+      Array.from(s.el.querySelectorAll('app-attack-damage-step button'))
+        .find((b) => flat(b).includes('no app'))!
+        .dispatchEvent(new Event('click'));
+      await s.settle();
+    };
+
+    it('says that the second damage waits for the master', async () => {
+      rollDamage.mockResolvedValue(rolled('br', PendingDamageStatus.ROLLED));
+      const s = await hitInApp(cantripHit());
+      await choose(s, 'Brisa');
+      await rollInApp(s);
+      expect(flat(s.el.querySelector('.body'))).toContain('Também em Brisa: 7 de fogo');
+      expect(flat(s.el.querySelector('[data-testid=hit-waiting]'))).toBe(
+        'O dano em Brisa espera o mestre.',
+      );
+    });
+
+    for (const critical of [false, true]) {
+      const hit = critical ? 'a critical hit' : 'a hit';
+
+      it(`rolls the second damage in the app with the hit's, on ${hit}`, async () => {
+        rollDamage.mockResolvedValue(rolled('z2', PendingDamageStatus.APPLIED));
+        const s = await hitInApp(cantripHit(second(false, false, 'z2', 'Zumbi 2'), critical));
+        expect(cards(s).includes('o crítico não dobra')).toBe(critical);
+        await rollInApp(s);
+        expect(rollDamage.mock.calls[0]).toContainEqual({ targetId: 'z2' });
+        expect(flat(s.el.querySelector('.body'))).toContain('Também em Zumbi 2: 7 de fogo');
+        expect(s.el.querySelector('[data-testid=hit-waiting]')).toBeNull();
+      });
+
+      it(`sends the typed parts and the second creature's sum last, on ${hit}`, async () => {
+        answerReaction.mockResolvedValue(
+          cantripHit(second(false, false, 'z2', 'Zumbi 2'), critical),
+        );
+        rollDamage.mockResolvedValue(rolled('z2', PendingDamageStatus.APPLIED));
+        const s = await toStepTwo({
+          row: { actionNamePt: 'Lâmina de Brasa com Espada longa' },
+        });
+        await s.type('14');
+        s.button('Confirmar 14').click();
+        await s.settle();
+        expect(cards(s).includes('o crítico não dobra')).toBe(critical);
+        const labels = Array.from(
+          s.el.querySelectorAll('app-attack-damage-step .type__label'),
+          (l) => flat(l),
+        );
+        expect(labels).toHaveLength(3);
+        expect(labels.at(-1)).toBe('Lâmina de Brasa em Zumbi 2: 1d8');
+        const fields = s.el.querySelectorAll<HTMLInputElement>('input.type__field');
+        for (const [i, sum] of ['5', '6', '4'].entries()) {
+          fields[i].value = sum;
+          fields[i].dispatchEvent(new Event('input'));
+        }
+        await s.settle();
+        s.el.querySelector('app-attack-damage-step form')!.dispatchEvent(new Event('submit'));
+        await s.settle();
+        expect(rollDamage).toHaveBeenCalledTimes(1);
+        expect(rollDamage.mock.calls[0]).toContainEqual({ parts: true });
+        expect(rollDamage.mock.calls[0]).toContainEqual({ targetId: 'z2', sum: 4 });
+        expect(rollDamage.mock.calls[0]).toContainEqual(
+          expect.objectContaining({
+            typedParts: [
+              { damageType: 'damage-type:slashing', sum: 5 },
+              { damageType: 'damage-type:fire', sum: 6 },
+            ],
+          }),
+        );
+        expect(flat(s.el.querySelector('.body'))).toContain('Também em Zumbi 2: 7 de fogo');
+      });
+    }
+  });
+
   describe('the result', () => {
     const hitWith = (status = PendingDamageStatus.AWAITING_ROLL) =>
       answered({

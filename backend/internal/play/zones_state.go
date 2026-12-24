@@ -22,15 +22,39 @@ import (
 
 // zone is a spell_zones row with its parts read.
 type zone struct {
-	row     playdb.SpellZone
-	def     zonedef.Def
+	row playdb.SpellZone
+	def zonedef.Def
+	// squares are what the area covers, and laid what the row keeps: the same, except for an area that asks who is near
+	// it, whose row keeps the near squares (zonedef/near.go).
 	squares []grid.Square
+	laid    []grid.Square
 	in      map[grid.Square]bool
 	marks   map[string]string
 	// wall is how a wall zone was laid, nil for any other zone.
-	// reach is the squares within 10 ft of its damaging side, and the wall itself (play/wall, zones_wall.go).
+	// reach is the squares within 10 ft of its damaging side, and the wall itself (play/wall, zones_wall.go), or the squares
+	// near an area that asks who is near it.
 	wall  *wall.Spec
 	reach map[grid.Square]bool
+	// members is who is in the area of a combat without a map, which has no square; nil on a map.
+	members *zonedef.Members
+}
+
+// inside says whether the creature is inside the area: listed without a map, any square of its space on one of the
+// area's on a map. cs are for a rider's mount.
+func (z *zone) inside(cs []playdb.Combatant, who playdb.Combatant) bool {
+	if z.members != nil {
+		return z.members.Inside(who.ID)
+	}
+	return placed(who) && spaceOf(cs, who).Any(z.has)
+}
+
+// near says whether the creature is near the area: listed in its second group without a map, any square of its space
+// on one of the near squares on a map. A wall's damaging side is hurtsAtEnd's.
+func (z *zone) near(cs []playdb.Combatant, who playdb.Combatant) bool {
+	if z.members != nil {
+		return z.members.Near(who.ID)
+	}
+	return z.def.NearFt > 0 && placed(who) && spaceOf(cs, who).Any(func(sq grid.Square) bool { return z.reach[sq] })
 }
 
 func (z *zone) origin() grid.Square {
@@ -49,7 +73,10 @@ func readZone(row playdb.SpellZone) (*zone, bool) {
 	if !ok {
 		return nil, false
 	}
-	z := &zone{row: row, def: def, marks: map[string]string{}, wall: wall.OfRow(row.WallSide, row.WallDx, row.WallDy, row.WallLengthFt)}
+	z := &zone{
+		row: row, def: def, marks: map[string]string{}, wall: wall.OfRow(row.WallSide, row.WallDx, row.WallDy, row.WallLengthFt),
+		members: zonedef.ReadMembers(row.Members),
+	}
 	z.setSquares(zonedef.SquaresOfJSON(row.Squares))
 	_ = json.Unmarshal(row.HitMarks, &z.marks) // a value this package wrote
 	return z, true
@@ -58,7 +85,7 @@ func readZone(row playdb.SpellZone) (*zone, bool) {
 // zoneChanged notes that the change put, moved or took away the zone: when it changes what is seen, write tells the
 // fog after the commit.
 func (c *combatTx) zoneChanged(z *zone) {
-	if z != nil && z.def.Sight != zonedef.SightNone {
+	if z != nil && z.def.Sight != zonedef.SightNone && z.members == nil { // without a map nothing is seen: the master judges
 		c.zonesMoved = true
 	}
 }
@@ -79,8 +106,10 @@ func (c *combatTx) ownerGone(ctx context.Context, ownerID string) error {
 }
 
 func (z *zone) setSquares(sq []grid.Square) {
-	z.squares, z.in = sq, make(map[grid.Square]bool, len(sq))
-	for _, s := range sq {
+	z.laid = sq
+	z.squares, z.reach = z.def.Covered(z.origin(), sq)
+	z.in = make(map[grid.Square]bool, len(z.squares))
+	for _, s := range z.squares {
 		z.in[s] = true
 	}
 	if z.wall != nil {
@@ -137,6 +166,11 @@ func (z *zone) hitOn(who, mark string) bool { return z.marks[who] == mark }
 // markHit writes that the zone caught the creature on the turn.
 func (z *zone) markHit(ctx context.Context, c *combatTx, who, mark string) error {
 	z.marks[who] = mark
+	return z.writeMarks(ctx, c)
+}
+
+// writeMarks writes the turns the zone last caught each creature on.
+func (z *zone) writeMarks(ctx context.Context, c *combatTx) error {
 	body, _ := json.Marshal(z.marks) // strings cannot fail to encode
 	if err := c.q.SetSpellZoneHitMarks(ctx, playdb.SetSpellZoneHitMarksParams{ID: z.row.ID, HitMarks: body}); err != nil {
 		return fmt.Errorf("mark the creature the zone hit: %w", err)

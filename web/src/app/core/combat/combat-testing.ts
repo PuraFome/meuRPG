@@ -145,10 +145,11 @@ export function reactionWindow(over: Partial<ReactionWindow> & { id: string }): 
 
 /** A spell zone for specs: Moonbeam as its caster's player (or the master) reads it, a 5 ft cylinder moved by an action; `over` changes any field. */
 export function spellZone(
-  over: Partial<Omit<SpellZone, 'squares' | 'origin' | 'burningSquares'>> & {
+  over: Partial<Omit<SpellZone, 'squares' | 'origin' | 'burningSquares' | 'nearSquares'>> & {
     id: string;
     squares?: { col: number; row: number }[];
     burningSquares?: { col: number; row: number }[];
+    nearSquares?: { col: number; row: number }[];
     origin?: { col: number; row: number };
   },
 ): SpellZone {
@@ -162,6 +163,7 @@ export function spellZone(
     origin: { col: 8, row: 6 },
     squares: [],
     burningSquares: [],
+    nearSquares: [],
     wallSide: 0,
     concentration: true,
     roundsLeft: 9,
@@ -178,6 +180,9 @@ export function spellZone(
     movesPerTurnFt: 0,
     notes: [],
     occupantIds: [],
+    moveRangeFt: 60,
+    moveOffered: false,
+    moveBlocked: 0,
     ...over,
   } as unknown as SpellZone;
 }

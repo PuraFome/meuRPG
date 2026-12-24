@@ -147,6 +147,7 @@
             }
           </app-power-trade-offer>
         }
+        <app-attack-figure [attack]="attack" [kind]="figure.kind()" [who]="figure.who" [thrown]="figure.thrown()" [hidden]="s.typing()" (kindChange)="figure.pick($event)" [campaignId]="data.master ? data.campaignId : ''" [creatureKey]="figure.creatureKey" />
         <app-duplicate-die [state]="dups" />
         <!-- The d4 an effect adds (Bênção, Perdição) with physical dice: typed before the d20 is confirmed. -->
         @if (typedFields().length > 0 && (s.typing() || !canApp)) {
@@ -214,6 +215,7 @@
         [waiting]="waiting()"
         [damageLine]="dmg.line()"
         [asking]="s.asking()"
+        [also]="s.also()"
       />
 
       <app-spell-lines [attackKey]="attack.key" />
@@ -244,6 +246,8 @@
           [canApp]="canApp"
           [canType]="canType"
           [preferApp]="preferApp"
+          [target]="targetLabel()"
+          [scrollBody]="body"
         />
       }
 
@@ -256,10 +260,10 @@
             {{ dmg.after() }}
           </p>
         }
-        @for (line of waitingEffects(); track line) {
-          <p class="sheet__note" data-testid="hit-waiting">
+        @for (line of waitingLines(); track line.text) {
+          <p class="sheet__note" [attr.data-testid]="line.testid">
             <mat-icon aria-hidden="true">hourglass_empty</mat-icon>
-            {{ line }}
+            <span><b>{{ line.lead }}</b>{{ line.text }}</span>
           </p>
         }
         <p class="sheet__note" [hidden]="!spent()">

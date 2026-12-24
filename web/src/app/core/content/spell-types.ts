@@ -3,6 +3,7 @@ import type { MessageInitShape } from '@bufbuild/protobuf';
 
 import type {
   TableSpellSchema,
+  TableSpellWeaponAttack,
   TableSpellZone,
 } from '../../../gen/meurpg/rules/v1/table_content_pb';
 import { emptyEffect, type SpellEffectDraft } from './spell-effect-draft';
@@ -78,13 +79,14 @@ export interface SpellDraft {
   effect: SpellEffectDraft;
   /** "Efeito no próximo golpe" (#577): the weapon-hit modifier of the spell's effect, kept apart from `effect`. */
   hit: HitDraft;
-  /** What the form has no control for: the stored zone goes back as it was loaded. */
+  /** What the form has no control for: the stored zone and weapon attack go back as they were loaded. */
   kept?: KeptSpellFields;
 }
 
 /** The parts of a spell the editor cannot show yet; saving sends them untouched. */
 export interface KeptSpellFields {
   readonly zone?: TableSpellZone;
+  readonly weaponAttack?: TableSpellWeaponAttack;
 }
 
 export interface OtherDamage {

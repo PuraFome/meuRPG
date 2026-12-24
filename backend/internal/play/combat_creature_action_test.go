@@ -105,7 +105,9 @@ func creatureFightOf(t *testing.T, a *armed, theatre bool, key string, hidden bo
 	}
 	e = a.begin(t, a.get(t, a.master))
 	if !theatre {
-		a.castStand(t, map[string][2]int32{hound: {10, 5}, "Toren": {8, 5}, "Goblin": {7, 5}, "Pensantus": {10, 9}, "Brisa": {1, 1}})
+		a.put(t, hound, 16, 0) // out of the way: a big creature's starting space may cover the others' squares, and theirs its own
+		a.castStand(t, map[string][2]int32{"Toren": {8, 5}, "Goblin": {7, 5}, "Pensantus": {10, 9}, "Brisa": {1, 1}})
+		a.put(t, hound, 10, 5)
 	}
 	e = a.passTo(t, e, hound)
 	return a, e, hound
@@ -451,7 +453,7 @@ func TestCreatureRider_OfferedToTheMasterAndApplied(t *testing.T) {
 		}
 	}
 	_, err := a.useRider(t, a.caio, e, offers[0].GetId(), playv1.HitRiderChoice_HIT_RIDER_CHOICE_APPLY)
-	wantCode(t, "a player answers a creature's rider", err, connect.CodePermissionDenied)
+	wantRiderOver(t, "a player answers a creature's rider", err) // the same refusal whether the offer exists or not (RN-10)
 	_, err = a.useRider(t, a.master, e, offers[0].GetId(), playv1.HitRiderChoice_HIT_RIDER_CHOICE_STUN)
 	wantCode(t, "a choice of another rider", err, connect.CodeInvalidArgument)
 

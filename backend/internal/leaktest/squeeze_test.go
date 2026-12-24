@@ -171,6 +171,11 @@ func TestSqueezeOfAHiddenMountReadsAsAnyHiddenSource(t *testing.T) {
 		noSqueeze(t, p, "the rider's card", w.squeezeRead(t, p, rider.GetId()))
 	}
 
+	// The world's Pensantus fell and was healed, so they are prone: they stand, and the squeezed mount alone sets the roll.
+	must(w.master.combat.SetCombatantConditions(ctx, rq(&playv1.SetCombatantConditionsRequest{
+		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: w.combatant(w.pens).GetId(), IdempotencyKey: newKey(),
+		Conditions: &playv1.ConditionList{},
+	})))
 	w.toTurnOf(w.toren.GetId())
 	options := func(p *person) *playv1.GetTurnOptionsResponse {
 		return must(p.combat.GetTurnOptions(ctx, rq(&playv1.GetTurnOptionsRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: rider.GetId()})))
@@ -189,9 +194,13 @@ func TestSqueezeOfAHiddenMountReadsAsAnyHiddenSource(t *testing.T) {
 
 	attacked := false
 	pensID := w.combatant(w.pens).GetId()
+	masters := options(w.master)
 	for _, g := range mine.GetAttackTargets() {
 		if attacked || !slices.ContainsFunc(g.GetTargets(), func(tg *playv1.TargetInReach) bool { return tg.GetCombatantId() == pensID }) {
 			continue
+		}
+		if got := rollModeAt(masters, g.GetAttackKey(), pensID); got != playv1.RollMode_ROLL_MODE_DISADVANTAGE {
+			t.Fatalf("the master reads the attack on Pensantus with %v, want disadvantage", got)
 		}
 		w.dice.ScriptFor(t, 20, 1, 1) // two d20, for the disadvantage: a miss leaves no damage waiting
 		res := must(w.caio.combat.RollAttack(ctx, rq(&playv1.RollAttackRequest{
@@ -223,6 +232,18 @@ func TestSqueezeOfAHiddenMountReadsAsAnyHiddenSource(t *testing.T) {
 		t.Fatalf("the positive control failed: the TV reads nothing of the combat: %s", got)
 	}
 	noSqueeze(t, tv, "the screen", got)
+}
+
+// rollModeAt is the roll mode of the attack on the target in the options; unspecified when they have no such row.
+func rollModeAt(options *playv1.GetTurnOptionsResponse, attackKey, targetID string) playv1.RollMode {
+	for _, g := range options.GetAttackTargets() {
+		for _, tg := range g.GetTargets() {
+			if g.GetAttackKey() == attackKey && tg.GetCombatantId() == targetID {
+				return tg.GetRollMode()
+			}
+		}
+	}
+	return playv1.RollMode_ROLL_MODE_UNSPECIFIED
 }
 
 // A creature squeezing where the fog hides it from a player is not listed to them, and so reads of nothing of it.

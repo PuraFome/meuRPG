@@ -28,7 +28,8 @@ import (
 // (MR-035; RN-02). In a combat it is a pending_damages row, which the
 // master applies with CombatService.ApplyPendingDamage like any other; outside a
 // combat it is a trap_damages row, applied here to the character's vitals. The
-// master may change the amount before applying: resistances are not modeled.
+// character's resistance, vulnerability and immunity are steps the master reads
+// (outsideSteps); the amount he sends, when he sends one, lands as it is.
 
 // ListTrapDamages implements playv1connect.PlayServiceHandler.
 func (s *Service) ListTrapDamages(
@@ -48,6 +49,9 @@ func (s *Service) ListTrapDamages(
 		return nil, err
 	}
 	damages := waiting.protos(trapNames, names)
+	if err := s.readTrapSteps(ctx, m.CampaignID, waiting, damages); err != nil {
+		return nil, s.dbError(ctx, "read the trap damages' steps", err)
+	}
 	marks := map[string][]**playv1.InstantDeath{}
 	for _, d := range damages { // the master's list: the mark of a damage in a combat still to be applied
 		if d.CombatantId != "" && d.Status == playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_ROLLED {
@@ -167,6 +171,78 @@ func (w *waitingTrapDamages) protos(trapNames, names map[string]string) []*playv
 	return out
 }
 
+// readTrapSteps puts on the waiting damages the steps their characters take them through, the master's to
+// read: in a combat the ones the pending damage keeps, outside one worked out from the character as it is now.
+// damages is in the order protos gave.
+func (s *Service) readTrapSteps(ctx context.Context, campaignID string, w *waitingTrapDamages, damages []*playv1.TrapDamage) error {
+	names := s.namesFor(ctx, campaignID)
+	put := func(d *playv1.TrapDamage, groups []damagesteps.Group, after *int32) {
+		if len(groups) > 0 {
+			d.Steps, d.AmountAfterSteps = damagesteps.Proto(groups, nil, names, dtPT, true), after
+		}
+	}
+	for i, p := range w.inCombat {
+		put(damages[i], damagesteps.Read(p.Steps), p.AfterSteps)
+	}
+	for i, d := range w.outside {
+		steps, err := s.outsideSteps(ctx, nil, campaignID, d.CharacterID, d.DamageType, d.Amount)
+		if err != nil {
+			return err
+		}
+		if steps.Changed {
+			put(damages[len(w.inCombat)+i], steps.Groups, &steps.Amount)
+		}
+	}
+	return nil
+}
+
+// outsideSteps is what a damage comes to on a character outside a combat: its sheet's resistances,
+// immunities and vulnerabilities (with those of a rage, while it rages in a running combat) and its effects'.
+// A flat reduction is a weapon attack's and takes nothing off here. A character with no sheet to read takes the
+// damage as it is.
+func (s *Service) outsideSteps(ctx context.Context, tx pgx.Tx, campaignID, characterID, damageType string, amount int32) (land damagesteps.Landing, err error) {
+	if damageType == "" || amount <= 0 {
+		return land, nil
+	}
+	sheet, err := s.roster.CombatSheet(ctx, tx, campaignID, characterID)
+	if connect.CodeOf(err) == connect.CodeNotFound {
+		return land, nil
+	}
+	if err != nil {
+		return land, err
+	}
+	q := s.queriesIn(tx)
+	raging, err := q.IsCharacterRaging(ctx, characterID)
+	if err != nil {
+		return land, fmt.Errorf("read the character's rage: %w", err)
+	}
+	ofEffects, err := outsideModifiers(ctx, q, characterID)
+	if err != nil {
+		return land, err
+	}
+	mods := append(damagesteps.SheetModifiers(sheet.Traits, raging), ofEffects...)
+	return damagesteps.Settle(map[string]int{damageType: int(amount)}, mods, nil, combat.Origin{}), nil
+}
+
+// outsideModifiers are the modifiers of a character's effects.
+func outsideModifiers(ctx context.Context, q *playdb.Queries, characterID string) (mods []combat.Modifier, err error) {
+	rows, err := q.ListCharacterEffects(ctx, []string{characterID})
+	if err != nil {
+		return nil, fmt.Errorf("list the character's effects: %w", err)
+	}
+	for _, r := range rows {
+		mods = append(mods, damagesteps.EffectModifiers(r.SourceKey, modifiersOf(r.Modifiers), r.PlayerVisible, r.Audience == audienceOwner)...)
+	}
+	inCombat, err := q.ListCombatEffectsOfCharacter(ctx, characterID) // in a running combat its effects are its combatant's
+	if err != nil {
+		return nil, fmt.Errorf("list the effects in the combats: %w", err)
+	}
+	for _, st := range inCombat {
+		mods = append(mods, damagesteps.EffectModifiers(conv.OrZero(st.SourceKey), effectModifiers(st), st.PlayerVisible, st.Audience == audienceOwner)...)
+	}
+	return mods, nil
+}
+
 // trapDamageOf is the row of a listing as the trap_damages row it is.
 func trapDamageOf(d playdb.ListCampaignTrapDamagesRow) playdb.TrapDamage {
 	return playdb.TrapDamage{
@@ -191,32 +267,32 @@ func trapDamageProto(d playdb.TrapDamage, trapName, characterName string) *playv
 }
 
 // settleTrapDamage applies or discards a trap damage outside a combat. apply says
-// which; override is the master's amount, nil to apply the rolled one.
+// which; override is the master's amount, nil to apply what the character's steps leave of the roll.
 //
 // The damage outlives its session, so it may be settled with none open: then it is the damage's own session that is locked (its
 // row is the one the vitals' event is written in), and nothing is told, because no stream watches a session that is over.
-func (s *Service) settleTrapDamage(ctx context.Context, m authz.Membership, key, rawID string, apply bool, override *int32) (playdb.TrapDamage, *playv1.CharacterVitals, error) {
+func (s *Service) settleTrapDamage(ctx context.Context, m authz.Membership, key, rawID string, apply bool, override *int32) (playdb.TrapDamage, concentrationCheck, error) {
 	id, err := uuid.Parse(rawID)
 	if err != nil {
-		return playdb.TrapDamage{}, nil, errTrapDamageNotFound()
+		return playdb.TrapDamage{}, concentrationCheck{}, errTrapDamageNotFound()
 	}
 	st := newTrapSettle(m, key, id.String(), apply, override)
 	for try := 1; ; try++ {
 		lock, err := s.settleSessionOf(ctx, m.CampaignID, st.id)
 		if err != nil {
-			return playdb.TrapDamage{}, nil, err
+			return playdb.TrapDamage{}, concentrationCheck{}, err
 		}
 		err = s.SettlingSight(ctx, m.CampaignID, func(ctx context.Context) error {
 			return s.tx(ctx, lock, func(tx pgx.Tx, h *hints) error { return s.settleTrapDamageTx(ctx, tx, h, st, lock) })
 		})
 		if err == nil {
-			return st.row, st.after, nil
+			return st.row, st.check, nil
 		}
 		if !errors.Is(err, errSessionMoved) {
-			return playdb.TrapDamage{}, nil, err
+			return playdb.TrapDamage{}, concentrationCheck{}, err
 		}
 		if try >= maxSessionTries {
-			return playdb.TrapDamage{}, nil, connect.NewError(connect.CodeAborted, errors.New("the session keeps changing: try again"))
+			return playdb.TrapDamage{}, concentrationCheck{}, connect.NewError(connect.CodeAborted, errors.New("the session keeps changing: try again"))
 		}
 	}
 }
@@ -268,6 +344,7 @@ type trapSettle struct {
 	damage        int32 // what the damage took, when it was applied
 	touched       *playdb.Encounter
 	visionMap     string
+	check         concentrationCheck // what the damage asks of a spell the character concentrates on
 }
 
 // newTrapSettle describes the request. The key is kept on the damage it settled, scoped to the
@@ -290,6 +367,7 @@ func newTrapSettle(m authz.Membership, key, id string, apply bool, override *int
 // reset forgets what an attempt of the transaction left, for the next one.
 func (st *trapSettle) reset() {
 	st.before, st.after, st.repeated, st.shapeChanged, st.touched, st.visionMap = nil, nil, false, false, nil, ""
+	st.check = concentrationCheck{}
 	st.damage = 0
 }
 
@@ -304,8 +382,8 @@ func (s *Service) settleTrapDamageTx(ctx context.Context, tx pgx.Tx, h *hints, s
 		return err
 	}
 	if done, err := st.replay(ctx, q, session, hasSession); err != nil || done {
-		if done && err == nil && hasSession {
-			return s.tellSettledAgain(ctx, q, h, st, session)
+		if done && err == nil {
+			return s.answerSettledAgain(ctx, q, h, st, session, hasSession)
 		}
 		return err
 	}
@@ -330,16 +408,38 @@ func (s *Service) settleTrapDamageTx(ctx context.Context, tx pgx.Tx, h *hints, s
 		return fmt.Errorf("settle the trap damage: %w", err)
 	}
 	if !hasSession {
-		return nil
+		return s.askAfterTrap(ctx, tx, nil, q, playdb.GameSession{ID: st.row.GameSessionID, CampaignID: st.m.CampaignID}, st)
+	}
+	if err := s.keepAsked(ctx, q, st, &ev); err != nil {
+		return err
 	}
 	if _, err = insertSceneEvent(ctx, c, st.kind, &st.m.UserID, &st.key, ev); err != nil {
 		return err
 	}
-	if err := s.followTrapInCombat(ctx, tx, h, q, session, st, ev.Target); err != nil {
+	return s.followSettled(ctx, tx, h, q, session, st, ev.Target)
+}
+
+// followSettled is what follows a settling of the open session once its event is written: the combat the character is in,
+// the concentration outside one and what the streams are told.
+func (s *Service) followSettled(ctx context.Context, tx pgx.Tx, h *hints, q *playdb.Queries, session playdb.GameSession, st *trapSettle, characterID string) error {
+	if err := s.followTrapInCombat(ctx, tx, h, q, session, st, characterID); err != nil {
+		return err
+	}
+	if err := s.askAfterTrap(ctx, tx, h, q, session, st); err != nil {
 		return err
 	}
 	s.tellSettled(h, st)
 	return nil
+}
+
+// askAfterTrap asks of an applied damage what a correction of the vitals asks (concentrationAfter). session is the open
+// one, or the damage's own with none open: what ends at 0 hit points is written there.
+func (s *Service) askAfterTrap(ctx context.Context, tx pgx.Tx, h *hints, q *playdb.Queries, session playdb.GameSession, st *trapSettle) (err error) {
+	if !st.apply {
+		return nil
+	}
+	st.check, err = s.concentrationAfter(ctx, tx, q, session, h, st.m, st.before, st.after)
+	return err
 }
 
 // followTrapInCombat ends, when the character is in the open combat, what it can no longer take or cast (followVitalsInCombat).
@@ -436,19 +536,90 @@ func (st *trapSettle) replayByEvent(ctx context.Context, q *playdb.Queries, sess
 	return false, nil
 }
 
+// keepAsked puts in the event of an applied damage the DC and the cast it asks, so that a retry answers them.
+func (s *Service) keepAsked(ctx context.Context, q *playdb.Queries, st *trapSettle, ev *actionEvent) error {
+	if !st.apply {
+		return nil
+	}
+	asked, err := s.concentrationAsked(ctx, q, "", st.before, st.after)
+	ev.ConcentrationDC, ev.CastID = asked.dc, asked.castID
+	return err
+}
+
+// answerSettledAgain answers a settling whose key is stored: the same DC, and what the first call told, told again when
+// a session is open.
+func (s *Service) answerSettledAgain(ctx context.Context, q *playdb.Queries, h *hints, st *trapSettle, session playdb.GameSession, hasSession bool) error {
+	if !hasSession {
+		return st.askedFromRow(ctx, q)
+	}
+	if err := st.askedAgain(ctx, q, session); err != nil {
+		return err
+	}
+	return s.tellSettledAgain(ctx, q, h, st, session)
+}
+
+// askedAgain fills the retry's answer with the DC the first call's event keeps (askedAgain). A retry that finds no event
+// of its key in the session works it out from the damage (askedFromRow).
+func (st *trapSettle) askedAgain(ctx context.Context, q *playdb.Queries, session playdb.GameSession) error {
+	if !st.apply {
+		return nil
+	}
+	done, err := q.GetSessionEventByIdempotencyKey(ctx, playdb.GetSessionEventByIdempotencyKeyParams{GameSessionID: session.ID, IdempotencyKey: &st.key})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return st.askedFromRow(ctx, q)
+	}
+	if err != nil {
+		return fmt.Errorf("find the event of this idempotency key: %w", err)
+	}
+	st.check, err = askedAgain(ctx, q, st.row.CharacterID, done.Payload)
+	return err
+}
+
+// askedFromRow is the DC of a retry with no event to read (no session is open, or a later one is): worked out from the
+// amount the damage keeps as applied, with the cast, only while the character still concentrates on one that had begun
+// when the damage was applied. It can differ from the first answer when the character's feature kept them up (Relentless
+// Endurance, a drop to 0 hit points hook), which the amount alone does not tell.
+func (st *trapSettle) askedFromRow(ctx context.Context, q *playdb.Queries) error {
+	if !st.apply {
+		return nil
+	}
+	amount := st.row.Amount
+	if st.row.AppliedAmount != nil {
+		amount = *st.row.AppliedAmount
+	}
+	cast, found, err := concentratedCast(ctx, q, st.row.CharacterID)
+	began := found && st.row.ResolvedAt != nil && !cast.StartedAt.After(*st.row.ResolvedAt)
+	if dc := vitalsdiff.SaveDC(amount); began && dc > 0 {
+		st.check = concentrationCheck{castID: cast.ID, dc: dc}
+	}
+	return err
+}
+
 // landTrapDamageOnVitals puts the damage on the character's vitals and tells the event what
-// changed. It returns the master's amount when he changed it, nil when the rolled one was applied.
+// changed. It returns what landed when that is not the rolled amount, nil when it is.
 // RN-02: the damage goes through the character's vitals, temporary hit points first, never below
-// 0; a druid in a beast form takes it on the beast, and what is left goes to the druid when the
+// 0; a druid in a beast form takes the rest on the beast, and what is left goes to the druid when the
 // beast falls (MR-037). What changes is the open session's, even when the trap fired in an
 // earlier one.
 func (s *Service) landTrapDamageOnVitals(ctx context.Context, tx pgx.Tx, q *playdb.Queries, st *trapSettle, session playdb.GameSession, hasSession bool, ev *actionEvent) (*int32, error) {
-	amount, applied := st.row.Amount, (*int32)(nil)
-	if st.override != nil && *st.override != st.row.Amount {
-		amount, applied = *st.override, st.override
-	}
-	ev.Amount, ev.Overridden, ev.Rolled = amount, applied != nil, st.row.Amount
 	campaignID, characterID := st.m.CampaignID, st.row.CharacterID
+	steps, err := s.outsideSteps(ctx, tx, campaignID, characterID, st.row.DamageType, st.row.Amount)
+	if err != nil {
+		return nil, err
+	}
+	amount, applied := st.row.Amount, (*int32)(nil)
+	if steps.Changed {
+		amount = steps.Amount
+	}
+	expected := amount
+	if st.override != nil {
+		amount = *st.override
+	}
+	if amount != st.row.Amount {
+		applied = &amount
+	}
+	ev.Amount, ev.Overridden, ev.Rolled = amount, amount != expected, st.row.Amount
+	ev.Steps = steps.Groups
 	now, err := s.vitals.GetVitalsTx(ctx, tx, campaignID, characterID)
 	if err != nil {
 		return nil, err
@@ -500,9 +671,8 @@ func (s *Service) trapDropHook(ctx context.Context, tx pgx.Tx, campaignID, chara
 	return nil
 }
 
-// trapDamageVitalsRequest is the change of the vitals a damage makes: on the beast for a druid in a
-// beast form (with what is left and what is carried over to the druid), else on the temporary hit
-// points first. The half-orc who would fall stays on its feet with 1 hit point (SRD 5.1), and the
+// trapDamageVitalsRequest is the change of the vitals a damage makes: on the temporary hit points first, then, for a
+// druid in a beast form, on the beast (with what is left and what is carried over to the druid). The half-orc who would fall stays on its feet with 1 hit point (SRD 5.1), and the
 // event says so.
 func trapDamageVitalsRequest(now *playv1.CharacterVitals, amount int32, ev *actionEvent) (req *playv1.AdjustCharacterVitalsRequest, left, carried int32) {
 	if now.GetWildShape() != nil {
@@ -559,7 +729,7 @@ func (s *Service) tellSettled(h *hints, st *trapSettle) {
 }
 
 // tellSettledAgain fills h for a settling whose key was found stored, with what the first call would have told, worked out from the
-// stored damage: the character's vitals as they stand when the damage was applied, the trap card, and the combat in progress when
+// stored damage: the character's vitals as they stand when the damage was applied (and creatures_changed at 0 hit points), the trap card, and the combat in progress when
 // the character is a player's combatant in it. Whether the beast form ended is not kept, so the fog is not told again. Nothing was
 // written, so h only replays.
 func (s *Service) tellSettledAgain(ctx context.Context, q *playdb.Queries, h *hints, st *trapSettle, session playdb.GameSession) error {
@@ -567,6 +737,7 @@ func (s *Service) tellSettledAgain(ctx context.Context, q *playdb.Queries, h *hi
 	h.replay()
 	if st.row.Status == "applied" {
 		s.tellVitalsAfter(h, campaignID, st.row.CharacterID)
+		s.tellCreaturesOfCharacterAfter(h, campaignID, st.row.CharacterID)
 	}
 	h.tell(campaignID, masterMapChanged(""))
 	enc, cs, found, err := openCombatants(ctx, q, session.ID)
@@ -577,6 +748,21 @@ func (s *Service) tellSettledAgain(ctx context.Context, q *playdb.Queries, h *hi
 		s.tellEncounterRowAfter(h, campaignID, enc)
 	}
 	return nil
+}
+
+// tellCreaturesOfCharacterAfter tells creatures_changed to the master and the character's player once the transaction
+// committed, when the character stands at 0 hit points: the first settling may have sent creatures away with a concentration lost at 0 hit points.
+func (s *Service) tellCreaturesOfCharacterAfter(h *hints, campaignID, characterID string) {
+	h.after(func(ctx context.Context, say func(string, live.Event)) {
+		v, err := s.vitals.GetVitals(ctx, campaignID, characterID)
+		if err != nil {
+			s.logger.WarnContext(ctx, "play: cannot read the vitals to tell a repeated trap damage", "error", err)
+			return
+		}
+		if v.GetHitPointsCurrent() == 0 {
+			say(campaignID, creaturesChangedEvent(v.GetPlayerUserId()))
+		}
+	})
 }
 
 // trapDamageNames reads the names a trap damage's answer shows.
@@ -609,12 +795,12 @@ func (s *Service) ApplyTrapDamage(
 	if override != nil && (*override < 0 || *override > maxHitPointChange) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("amount must be 0 to %d", maxHitPointChange))
 	}
-	row, _, err := s.settleTrapDamage(ctx, m, key, req.Msg.GetTrapDamageId(), true, override)
+	row, check, err := s.settleTrapDamage(ctx, m, key, req.Msg.GetTrapDamageId(), true, override)
 	if err != nil {
 		return nil, s.dbError(ctx, "apply a trap damage", err)
 	}
 	trapName, name := s.trapDamageNames(ctx, m.CampaignID, row)
-	return connect.NewResponse(&playv1.ApplyTrapDamageResponse{Damage: trapDamageProto(row, trapName, name)}), nil
+	return connect.NewResponse(&playv1.ApplyTrapDamageResponse{Damage: trapDamageProto(row, trapName, name), ConcentrationDc: check.dc, ConcentrationCastId: check.castID}), nil
 }
 
 // DiscardTrapDamage implements playv1connect.PlayServiceHandler.

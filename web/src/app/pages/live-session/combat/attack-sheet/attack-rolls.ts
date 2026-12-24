@@ -11,6 +11,7 @@ import type { AnswerHeldRollResponse } from '../../../../../gen/meurpg/play/v1/r
 import { EffectRollKind } from '../../../../../gen/meurpg/play/v1/lasting_effects_pb';
 import type {
   Attack,
+  DamageFigureKind,
   PowerAttackOption,
   RollDie,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
@@ -49,15 +50,11 @@ import { type DuplicatesState, targetsNow } from '../duplicates/duplicates-state
 import type { AttackDamage } from './attack-damage';
 import { attackEffects } from './attack-effects';
 import { DamageRolls } from './damage-rolls';
-import {
-  EFFECT_DIE_FACES,
-  attackShow,
-  extraDiceProblem,
-  inspirationShow,
-  rollRefusal,
-} from './attack-sheet-view';
+import { EFFECT_DIE_FACES, attackShow, inspirationShow, rollRefusal } from './attack-sheet-view';
 import type { AttackState } from './attack-state';
 import type { PowerTrade } from './power-trade';
+import { typedFacesOf } from './typed-extras';
+import { usesByKey } from './roll-riding';
 
 /** The requests of the sheet that roll: the d20, the damage, and the follow-up of a hit that waited for a reaction.
  * Plain class the attack sheet builds. */
@@ -74,20 +71,7 @@ export class AttackRolls {
   /** The weapon-attack table dice with the uses left; read again when a roll finds none left. */
   readonly maneuverDice = signal<readonly ManeuverDieOption[]>([]);
   /** The same by key, for the offer. */
-  readonly maneuverUses = computed(() =>
-    Object.fromEntries(
-      this.maneuverDice().flatMap((o) =>
-        o.die
-          ? [
-              [
-                o.die.key,
-                { resource: o.die.resource, left: o.usesLeft, resourceNamePt: o.resourceNamePt },
-              ],
-            ]
-          : [],
-      ),
-    ),
-  );
+  readonly maneuverUses = computed(() => usesByKey(this.maneuverDice()));
   /** One key per attack roll (target and die): the same values again are a retry, others a new attack. */
   private readonly attackKeys = new ActionKey();
   /** The damage of the hit: one key for each die, so the same die again is a retry and another die (typed after an app roll was lost) is a new request. */
@@ -107,6 +91,8 @@ export class AttackRolls {
       readonly modeChoice: () => ModeChoice | undefined;
       /** Without a map: how far the target is, as the sheet shows it, and from where the range ends when it says beyond. */
       readonly distance?: () => DistanceRow | null;
+      /** The damage figure chosen; `undefined` for an attack with none to choose. */
+      readonly figure?: () => DamageFigureKind | undefined;
       /** The power attack trade ticked on this roll. */
       readonly trade: PowerTrade;
       /** The box of the master's Inspiração: ticked, the roll spends it and sends no mode of its own. */
@@ -136,7 +122,7 @@ export class AttackRolls {
     if (id === null || this.s.busy()) {
       return;
     }
-    const extra = this.typedExtra(die);
+    const extra = typedFacesOf(die, this.typedFields(), this.extraFaces(), this.s.error);
     const maneuverKey = this.extra.maneuverKey();
     const trade = this.host.trade.picked();
     const dup = this.typedDuplicate(die);
@@ -162,6 +148,7 @@ export class AttackRolls {
           maneuver: maneuverKey,
           power: trade?.key ?? '',
           favor: spend,
+          figure: this.host.figure?.(),
           dup,
         });
         const res = await this.host.warning.send(
@@ -185,7 +172,7 @@ export class AttackRolls {
               mode,
               data.catchWindowId ?? '',
               {
-                ...attackEffects(data, extra, maneuverKey, trade, spend),
+                ...attackEffects(data, extra, maneuverKey, trade, spend, this.host.figure?.()),
                 ...(distance ? { distance } : {}),
                 ...(dup ? { duplicateD20Face: dup } : {}),
                 confirmedRules,
@@ -212,8 +199,9 @@ export class AttackRolls {
   rollDamage(
     die: DamageDie | { readonly parts: true },
     typedParts?: readonly TypedEntry[],
+    secondSum?: number,
   ): Promise<void> {
-    return this.damageRolls.rollDamage(die, typedParts);
+    return this.damageRolls.rollDamage(die, typedParts, secondSum);
   }
 
   rollDamageParts(sums: number[]): Promise<void> {
@@ -384,19 +372,5 @@ export class AttackRolls {
     } catch {
       // The offer keeps what it shows; the roll without the die still works.
     }
-  }
-
-  /** The faces of the d4 typed for a roll from physical dice; none for the app's dice, `null` while one is missing (the sheet says so). */
-  private typedExtra(die: AttackDie | PairDie): readonly number[] | null {
-    const fields = this.typedFields();
-    if ('inApp' in die || fields.length === 0) {
-      return [];
-    }
-    const problem = extraDiceProblem(fields, this.extraFaces());
-    if (problem) {
-      this.s.error.set(problem);
-      return null;
-    }
-    return this.extraFaces() as readonly number[];
   }
 }

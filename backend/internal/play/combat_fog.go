@@ -16,6 +16,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seconddmg"
 	"github.com/PuraFome/meuRPG/backend/internal/play/space"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -400,6 +401,7 @@ func (c *combatTx) stamp(ctx context.Context, kind string, ev actionEvent) (acti
 	if err != nil {
 		return ev, err
 	}
+	ev.Second = c.stampSecond(ground, kind, ev.Second, cs) // who saw the second creature is kept apart from who saw the target
 	if kind == eventDoorOpened {
 		return c.stampDoor(ctx, ev, cs)
 	}
@@ -426,6 +428,18 @@ func (c *combatTx) stamp(ctx context.Context, kind string, ev actionEvent) (acti
 	ev.Fogged = true
 	ev.SeenBy = c.seenByAll(npcSquares)
 	return ev, nil
+}
+
+// stampSecond is the second creature of a damage with who saw it, a copy; nil for none.
+func (c *combatTx) stampSecond(ground grid.Terrain, kind string, second *seconddmg.Roll, cs []playdb.Combatant) *seconddmg.Roll {
+	if second == nil {
+		return nil
+	}
+	two := *second
+	if sq := npcSquaresOf(ground, kind, actionEvent{Target: two.Target}, cs); len(sq) > 0 {
+		two.Fogged, two.SeenBy = true, c.seenByAll(sq)
+	}
+	return &two
 }
 
 // stampChannel is stamp for the entries of a Channel Divinity action: each NPC a save or a heal names keeps who saw it
@@ -742,7 +756,7 @@ func doorMoverOf(ground grid.Terrain, ev actionEvent, cs []playdb.Combatant) doo
 }
 
 // combatantIDs lists the combatants an event is about: who did it, who it was done
-// to, every target of a spell or of a damage that settled several, and every creature a Feather Fall saved.
+// to, the creature a Help is aimed at, every target of a spell or of a damage that settled several, and every creature a Feather Fall saved.
 func (ev actionEvent) combatantIDs() []string {
 	var ids []string
 	add := func(id string) {
@@ -752,13 +766,16 @@ func (ev actionEvent) combatantIDs() []string {
 	}
 	add(ev.Actor)
 	add(ev.Target)
+	add(ev.Aimed)
 	for _, h := range ev.Hits {
 		if !h.HiddenAtCast { // the players' line never lists it: who sees it is no question of the line
 			add(h.Target)
 		}
 	}
 	for _, h := range ev.Settled {
-		add(h.Target)
+		if !ev.Second.Is(h.Pending) { // a reader who does not see the second creature reads the line without it
+			add(h.Target)
+		}
 	}
 	if re := ev.Reaction; re != nil {
 		for _, id := range re.Saved2 {

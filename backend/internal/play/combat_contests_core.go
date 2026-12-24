@@ -8,8 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
-
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 
@@ -17,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/floors"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -48,54 +47,8 @@ const (
 	eventSurpriseSet         = "surprise_set"
 )
 
-// The values of combat_contests' columns.
-const (
-	contestKindContest  = "contest"
-	contestKindEscapeDC = "escape_dc"
-
-	purposeGrapple = "grapple"
-	purposeShove   = "shove"
-	purposeEscape  = "escape"
-
-	contestAwaitingDefender = apiwords.ContestAwaitingDefender
-	contestAwaitingOutcome  = apiwords.ContestAwaitingOutcome
-	contestResolved         = apiwords.ContestResolved
-	contestClosed           = apiwords.ContestClosed
-
-	winnerInitiator = "initiator"
-	winnerDefender  = "defender"
-	winnerTie       = "tie"
-
-	shoveProne  = "prone"
-	shovePush   = "push"
-	shoveStays  = "stays"
-	hidePending = "pending"
-	hideApplied = "applied"
-	hideRefused = "refused"
-
-	helpCheck  = "check"
-	helpAttack = "attack"
-)
-
-// The condition keys and the skills the contests read.
-const (
-	condGrappled   = "condition:grappled"
-	condProne      = "condition:prone"
-	condPoisoned   = "condition:poisoned"
-	condBlinded    = "condition:blinded"
-	skillAthletics = "skill:athletics"
-	skillAcrobat   = "skill:acrobatics"
-	skillStealth   = "skill:stealth"
-	skillPercept   = "skill:perception"
-	actionHide     = "standard:hide"
-	actionHelp     = "standard:help"
-)
-
 // maxContestsListed is how many of a combat's latest contests the state returns.
 const maxContestsListed = 20
-
-// defaultHideRefus is what an attempt to hide says when the master refuses it with no sentence of their own.
-const defaultHideRefus = "Alguém vê você claramente: não dá para se esconder agora."
 
 // contestRoll is a d20 check as the tables keep it (JSON): the skill, the faces rolled (the
 // pair for advantage or disadvantage), what it added, the total, the circumstances behind
@@ -140,7 +93,7 @@ type contestRoll struct {
 // proto is the roll as a view reads it, with the skill's enum for a contest roll.
 func (r contestRoll) proto(master bool) *playv1.CheckRoll {
 	out := &playv1.CheckRoll{
-		Skill: skillEnum(r.Skill), SkillKey: r.Skill, Faces: slices.Clone(r.Faces), Modifier: r.Modifier, Total: r.Total, Physical: r.Physical,
+		Skill: contestrule.SkillEnum(r.Skill), SkillKey: r.Skill, Faces: slices.Clone(r.Faces), Modifier: r.Modifier, Total: r.Total, Physical: r.Physical,
 		Mode: advantage.CheckProto(advantage.CheckOfKey(r.Mode)), Notes: rollnote.Protos(r.Notes, master), BonusKnown: !r.Unknown, RolledByMaster: r.ByMaster,
 		BonusDieSides: r.BonusSides, BonusDieFace: r.BonusFace,
 		ManeuverKey: r.ManeuverKey, ManeuverNamePt: r.ManeuverName, ManeuverDieSides: r.ManeuverSides, ManeuverDieFace: r.ManeuverFace,
@@ -153,27 +106,6 @@ func (r contestRoll) proto(master bool) *playv1.CheckRoll {
 		out.AutoFailed, out.AutoFailReasonPt = true, r.Fail.For(master)
 	}
 	return out
-}
-
-func skillEnum(key string) playv1.ContestSkill {
-	switch key {
-	case skillAthletics:
-		return playv1.ContestSkill_CONTEST_SKILL_ATHLETICS
-	case skillAcrobat:
-		return playv1.ContestSkill_CONTEST_SKILL_ACROBATICS
-	}
-	return playv1.ContestSkill_CONTEST_SKILL_UNSPECIFIED
-}
-
-func skillKeyOf(s playv1.ContestSkill) string {
-	switch s {
-	case playv1.ContestSkill_CONTEST_SKILL_ATHLETICS:
-		return skillAthletics
-	case playv1.ContestSkill_CONTEST_SKILL_ACROBATICS:
-		return skillAcrobat
-	case playv1.ContestSkill_CONTEST_SKILL_UNSPECIFIED:
-	}
-	return ""
 }
 
 // errContest is the failed_precondition of the contest calls, with the ContestBlocked
@@ -282,24 +214,9 @@ func decodeRoll(b []byte) (*contestRoll, error) {
 	return &r, nil
 }
 
-// checkNumbers is what a combatant adds to a check, and its passive score for the skills
-// that have one.
-type checkNumbers struct {
-	Bonus int
-	// Known is false for a combatant with no number for the check (a basic-sheet NPC made
-	// by hand): it rolls the d20 plus 0 and the master's log says so.
-	Known bool
-	// Reliable says Reliable Talent counts a low d20 of this check as 10 (the check adds the proficiency bonus).
-	Reliable bool
-	Passive  int
-	// HasPassive says Passive is the sheet's or the stat block's; without one a passive
-	// Perception is 10 plus the bonus.
-	HasPassive bool
-}
-
 // numbersOf reads a combatant's bonus in a skill or ability check (a character's sheet,
 // an NPC made from a creature's stat block, a creature's stat block).
-func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, campaignID string, c playdb.Combatant, key string) (checkNumbers, error) {
+func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, campaignID string, c playdb.Combatant, key string) (contestrule.Numbers, error) {
 	var o link.SceneOption
 	var err error
 	if isCreature(c) {
@@ -311,34 +228,9 @@ func (s *Service) numbersOf(ctx context.Context, tx pgx.Tx, campaignID string, c
 		}
 	}
 	if err != nil {
-		return checkNumbers{}, err
+		return contestrule.Numbers{}, err
 	}
-	return checkNumbers{Bonus: o.Bonus, Known: o.Known, Passive: o.Passive, HasPassive: o.HasPassive, Reliable: o.ReliableTalent}, nil
-}
-
-// passivePerceptionOf is a combatant's passive Wisdom (Perception) with the circumstances
-// that give its Perception advantage or disadvantage counted (SRD 5.1, "Passive Checks").
-func passivePerceptionOf(n checkNumbers, mode combat.CheckMode) int {
-	if n.HasPassive {
-		return n.Passive + modeShift(mode)
-	}
-	return combat.PassivePerceptionOf(n.Bonus, mode)
-}
-
-func modeShift(m combat.CheckMode) int {
-	return combat.PassivePerceptionOf(0, m) - combat.PassivePerceptionOf(0, combat.CheckNormal)
-}
-
-// checkAbilityOf is the ability a skill's check rolls: Strength for Athletics, Wisdom for
-// Perception, Dexterity for the rest the contests use.
-func checkAbilityOf(skill string) string {
-	switch skill {
-	case skillAthletics:
-		return "str"
-	case skillPercept:
-		return "wis"
-	}
-	return "dex"
+	return contestrule.Numbers{Bonus: o.Bonus, Known: o.Known, Passive: o.Passive, HasPassive: o.HasPassive, Reliable: o.ReliableTalent}, nil
 }
 
 // stateNotes are the notes of the conditions and the effects that give a combatant's ability
@@ -359,8 +251,8 @@ func (s *Service) stateNotes(ctx context.Context, tx pgx.Tx, campaignID string, 
 		return nil, err
 	}
 	scene := combat.SaveScene{
-		Creature: sun.facts(creatureFacts(who, states, sheet.Traits), who), Ability: checkAbilityOf(skill), Check: true,
-		StealthArmor: skill == skillStealth && sheet.Traits.StealthDisadvantage, Perception: skill == skillPercept,
+		Creature: sun.facts(creatureFacts(who, states, sheet.Traits), who), Ability: contestrule.CheckAbilityOf(skill), Check: true,
+		StealthArmor: skill == contestrule.SkillStealth && sheet.Traits.StealthDisadvantage, Perception: skill == contestrule.SkillPercept,
 	}
 	// What the roller may not read is told by the rule the other checks use (an effect the master hides, a condition it gives, the sun).
 	hide := hiddenToRoller(states, who, nil)
@@ -391,7 +283,7 @@ func (s *Service) checkSources(ctx context.Context, tx pgx.Tx, campaignID string
 		return nil, err
 	}
 	for _, h := range helps {
-		if h.Kind == helpCheck && helpsAlly(h, who) && conv.OrZero(h.Task) == skill {
+		if h.Kind == contestrule.HelpCheck && helpsAlly(h, who) && conv.OrZero(h.Task) == skill {
 			out = append(out, rollnote.Note{Kind: rollnote.Help, Label: "Ajuda de " + helperLabel(cs, h), Adv: true}.Judged(false))
 		}
 	}
@@ -401,17 +293,6 @@ func (s *Service) checkSources(ctx context.Context, tx pgx.Tx, campaignID string
 // checkSourcesRead is checkSources for a read that holds no transaction.
 func (s *Service) checkSourcesRead(ctx context.Context, campaignID string, enc playdb.Encounter, who playdb.Combatant, skill string, cs []playdb.Combatant) ([]rollnote.Note, error) {
 	return s.checkSources(ctx, nil, campaignID, s.queries, enc, who, skill, cs)
-}
-
-func notesMode(notes []rollnote.Note) combat.CheckMode {
-	sources := make([]combat.CheckSource, 0, len(notes))
-	for _, n := range notes {
-		if !n.GivesMode() {
-			continue // a bonus says nothing of advantage, nor does the note of an Inspiração that was not spent
-		}
-		sources = append(sources, combat.CheckSource{Kind: n.Kind, Advantage: n.Adv})
-	}
-	return combat.ResolveCheckMode(sources)
 }
 
 // helperLabel is the name of the combatant that gave a Help.
@@ -430,77 +311,13 @@ func (s *Service) consumeCheckHelp(ctx context.Context, c *combatTx, who playdb.
 		return err
 	}
 	for _, h := range helps {
-		if h.Kind == helpCheck && helpsAlly(h, who) && conv.OrZero(h.Task) == skill {
+		if h.Kind == contestrule.HelpCheck && helpsAlly(h, who) && conv.OrZero(h.Task) == skill {
 			if err := c.q.SetHelpConsumed(ctx, playdb.SetHelpConsumedParams{ID: h.ID, ConsumedAt: &c.now}); err != nil {
 				return fmt.Errorf("use the help: %w", err)
 			}
 		}
 	}
 	return nil
-}
-
-// contestEvent is what a contest or a special action adds to the event it writes: the
-// contest or attempt, and what the log says. IDs and keys only.
-type contestEvent struct {
-	// ContestID is the contest, the hide attempt or the group check the event is about.
-	ContestID string `json:"contest_id,omitempty"`
-	Purpose   string `json:"purpose,omitempty"`
-	// Line is the log line the event is, a contestLine* value; empty when it is none.
-	Line string `json:"line,omitempty"`
-	// Waiting says the contest waits for its defender after this event.
-	Waiting bool `json:"waiting,omitempty"`
-	// HelpID is the Help the event made or cleared.
-	HelpID string `json:"help_id,omitempty"`
-	// Surprised is the state a surprise_set event set.
-	Surprised bool `json:"surprised,omitempty"`
-}
-
-// The log lines of a contest (ContestLogLine), as an event keeps them.
-const (
-	contestLineGrappled        = "grappled"
-	contestLineGrappleFailed   = "grapple_failed"
-	contestLineShoveProne      = "shove_prone"
-	contestLineShovePushed     = "shove_pushed"
-	contestLineShoveStays      = "shove_stays"
-	contestLineShoveFailed     = "shove_failed"
-	contestLineEscaped         = "escaped"
-	contestLineEscapeFailed    = "escape_failed"
-	contestLineClosed          = "closed"
-	contestLineReleased        = "released"
-	contestLineHideTried       = "hide_tried"
-	contestLineHideApplied     = "hide_applied"
-	contestLineHideRefused     = "hide_refused"
-	contestLineHelped          = "helped"
-	contestLineSurprised       = "surprised"
-	contestLineSurpriseCleared = "surprise_cleared"
-)
-
-var contestLineProto = map[string]playv1.ContestLogLine{
-	contestLineGrappled: playv1.ContestLogLine_CONTEST_LOG_LINE_GRAPPLED, contestLineGrappleFailed: playv1.ContestLogLine_CONTEST_LOG_LINE_GRAPPLE_FAILED,
-	contestLineShoveProne: playv1.ContestLogLine_CONTEST_LOG_LINE_SHOVE_PRONE, contestLineShovePushed: playv1.ContestLogLine_CONTEST_LOG_LINE_SHOVE_PUSHED,
-	contestLineShoveStays: playv1.ContestLogLine_CONTEST_LOG_LINE_SHOVE_STAYS, contestLineShoveFailed: playv1.ContestLogLine_CONTEST_LOG_LINE_SHOVE_FAILED,
-	contestLineEscaped: playv1.ContestLogLine_CONTEST_LOG_LINE_ESCAPED, contestLineEscapeFailed: playv1.ContestLogLine_CONTEST_LOG_LINE_ESCAPE_FAILED,
-	contestLineClosed: playv1.ContestLogLine_CONTEST_LOG_LINE_CLOSED, contestLineReleased: playv1.ContestLogLine_CONTEST_LOG_LINE_RELEASED,
-	contestLineHideTried: playv1.ContestLogLine_CONTEST_LOG_LINE_HIDE_TRIED, contestLineHideApplied: playv1.ContestLogLine_CONTEST_LOG_LINE_HIDE_APPLIED,
-	contestLineHideRefused: playv1.ContestLogLine_CONTEST_LOG_LINE_HIDE_REFUSED, contestLineHelped: playv1.ContestLogLine_CONTEST_LOG_LINE_HELPED,
-	contestLineSurprised: playv1.ContestLogLine_CONTEST_LOG_LINE_SURPRISED, contestLineSurpriseCleared: playv1.ContestLogLine_CONTEST_LOG_LINE_SURPRISE_CLEARED,
-}
-
-// masterOnlyLines are the log lines only the master reads: what the master decided of a
-// hide, and the surprise (RN-10, RN-20).
-var masterOnlyLines = []string{contestLineHideTried, contestLineHideApplied, contestLineHideRefused, contestLineSurprised, contestLineSurpriseCleared, contestLineClosed}
-
-// withCondition is the conditions with one more, or the same list when it is there already.
-func withCondition(conditions []string, key string) []string {
-	if slices.Contains(conditions, key) {
-		return conditions
-	}
-	return append(slices.Clone(conditions), key)
-}
-
-// withoutCondition is the conditions without one.
-func withoutCondition(conditions []string, key string) []string {
-	return slices.DeleteFunc(slices.Clone(conditions), func(k string) bool { return k == key })
 }
 
 // setConditionsOf writes a combatant's conditions in the change's transaction.
@@ -532,7 +349,9 @@ func combatantsByID(cs []playdb.Combatant) map[string]playdb.Combatant {
 }
 
 // isGrappled says whether a combatant carries the Grappled condition.
-func isGrappled(c playdb.Combatant) bool { return slices.Contains(c.Conditions, condGrappled) }
+func isGrappled(c playdb.Combatant) bool {
+	return slices.Contains(c.Conditions, contestrule.CondGrappled)
+}
 
 // holdsOf maps the encounter's holds by the grappled combatant.
 func holdsOf(holds []playdb.CombatHold) map[string]playdb.CombatHold {
@@ -572,14 +391,14 @@ func contestLogEntry(entry *logEntry, ev actionEvent) bool {
 		return false
 	}
 	entry.kind = playv1.CombatLogKind_COMBAT_LOG_KIND_CONTEST
-	entry.masterOnly = slices.Contains(masterOnlyLines, ev.Contest.Line)
+	entry.masterOnly = slices.Contains(contestrule.MasterOnlyLines, ev.Contest.Line)
 	return true
 }
 
 // withCheckBonus adds the flat bonuses the lasting effects on a combatant give to an ability check of the skill (a
 // roll_bonus of checks, a check_bonus of the skill: the reader the other checks use, checkBonusesOf) to what the check
 // rolls, with a note for each. A bonus to saves never counts in a check.
-func (s *Service) withCheckBonus(ctx context.Context, tx pgx.Tx, campaignID string, q *playdb.Queries, enc playdb.Encounter, who playdb.Combatant, skill string, n checkNumbers, notes []rollnote.Note) (checkNumbers, []rollnote.Note, error) {
+func (s *Service) withCheckBonus(ctx context.Context, tx pgx.Tx, campaignID string, q *playdb.Queries, enc playdb.Encounter, who playdb.Combatant, skill string, n contestrule.Numbers, notes []rollnote.Note) (contestrule.Numbers, []rollnote.Note, error) {
 	states, err := s.statesAt(ctx, tx, q, enc.ID, nil)
 	if err != nil {
 		return n, notes, err

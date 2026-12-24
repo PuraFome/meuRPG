@@ -1,4 +1,4 @@
-<app-sheet-frame [title]="tx.title()" [subtitle]="tx.subtitle()" [subtitleLead]="release && !s.done() ? releaseLead : ''" [icon]="release && !s.done() ? 'alarm' : ''" [phone]="inSheet" [closable]="!release" (closed)="close()">
+<app-sheet-frame [title]="tx.title()" [subtitle]="tx.subtitle()" [subtitleLead]="release && !s.done() ? releaseLead : caster.lead" [leadMark]="!!release" [icon]="release && !s.done() ? 'alarm' : ''" [phone]="inSheet" [closable]="!release" (closed)="close()">
   @if (!s.done() && !gone()) {
     <app-spell-help head-action [name]="data.name" (press)="describe()" />
   }
@@ -98,6 +98,8 @@
               [placed]="f.placed()"
               [preview]="f.preview()"
               [seen]="data.targets?.targets ?? []"
+              [nearFt]="ar.nearFt"
+              [refused]="f.refused()"
               [wall]="f.wall()"
               [autofocus]="true"
               (place)="f.place($event)"
@@ -141,14 +143,19 @@
               [placed]="f.placed()"
               [preview]="f.preview()"
               [wall]="f.wall()"
+              [nearFt]="ar.nearFt"
               [readOnly]="true"
             />
           }
           <app-area-list
             [rows]="ar.rows()"
+            [heading]="ar.words.heading"
+            [empty]="ar.words.empty"
+            [where]="ar.words.where"
             [count]="ar.count()"
             [nobody]="ar.asks() ? ar.nobodyLine() : null"
             [note]="ar.coverNote()"
+            [countOnly]="ar.hitsNobody"
             [npcs]="ch.npcs()"
             [creatures]="ch.creatures()"
           />
@@ -168,17 +175,16 @@
             <app-area-notice [notice]="areaNotice" />
           }
         </div>
+        <app-area-cast-note [shown]="ar.noted()" [more]="ar.words.note" />
         @if (f.error()) {
-          <div class="mr-notice mr-notice--danger" role="alert">
-            <mat-icon aria-hidden="true">error</mat-icon>
-            <p>{{ f.error() }}</p>
-          </div>
+          <app-area-refusal [text]="f.error()" [held]="!!f.refused()" />
         }
       } @else if (ch.rule().kind !== 'none') {
         <app-cast-targets
           [rows]="ch.targetRows()"
           [empty]="ch.targetList().empty"
           [rule]="ch.rule()"
+          [heading]="ar.words.targetsHeading"
           [chosen]="s.chosen()"
           [dealt]="s.dealt()"
           [total]="ch.dartsTotal()"
@@ -195,6 +201,9 @@
           [modes]="md.perTarget()"
           [busy]="s.busy()"
           (distancePick)="ch.pickDistance($event)"
+          [seesAll]="!!data.npcName"
+          [hidden]="caster.hiddenIds()"
+          [noMap]="caster.noMap"
           (mark)="ch.markBeyond($event)"
           (toggle)="ch.toggle($event)"
           (deal)="ch.deal($event)"
@@ -224,6 +233,7 @@
           }
         </div>
       }
+      <app-area-cast-note [shown]="ar.listNoted()" [more]="ar.words.note" />
       @if (s.teleportFt > 0 && data.map; as m) {
         <!-- A teleport spell on the map (Passo Nebuloso): the player picks the square they land on. -->
         <app-teleport-map
@@ -373,7 +383,7 @@
         />
       }
     } @else {
-      <app-cast-result [rows]="tx.resultRows()" [plain]="tx.plain()" [sentence]="tx.sentence()" [pool]="tx.poolText()" />
+      <app-cast-result [rows]="tx.resultRows()" [plain]="tx.plain() && !ar.hitsNobody" [sentence]="tx.sentence()" [pool]="tx.poolText()" [plainText]="caster.plainText" />
       @if (tx.nextRoll(); as r) {
         <app-cast-damage-roll
           [roll]="r"
@@ -395,7 +405,7 @@
 
   @if (gone()) {
     <div foot>
-      <button #back matButton="filled" type="button" class="cast" data-testid="release-done" (click)="close()">{{ doneLabel }}</button>
+      <button #back matButton="filled" type="button" class="cast" data-testid="release-done" (click)="close()">{{ caster.doneLabel }}</button>
     </div>
   }
   @if (!s.done() && !gone() && ar.flow; as f) {
@@ -511,7 +521,7 @@
   }
   @if (s.done() && !damage.owed()) {
     <div foot>
-      <button #back matButton="filled" type="button" class="cast" (click)="close()">{{ doneLabel }}</button>
+      <button #back matButton="filled" type="button" class="cast" (click)="close()">{{ caster.doneLabel }}</button>
     </div>
   } @else if (ft.shown() === 'count') {
     <!-- An attack spell's buttons are in its roll; its foot holds only the count of the rays past the slot. -->

@@ -26,7 +26,7 @@
 
   <div class="mr-live" role="status">
     @if (note()) {
-      <p class="groups__note"><mat-icon aria-hidden="true">check_circle</mat-icon>{{ note() }}</p>
+      <p class="groups__note" data-testid="turn-note" tabindex="-1"><mat-icon aria-hidden="true">check_circle</mat-icon>{{ note() }}</p>
     }
 
     @if (own().disengaged) {
@@ -87,6 +87,9 @@
         <div class="mr-live" role="status"><ng-content select="[spend-note]" /></div>
       </section>
     }
+
+    <!-- An area the caster moves (RN-37, `app-zone-move-rows`): above the tabs and outside every panel, so a beast form, which has no "Magias", keeps it. -->
+    <ng-content select="[areas]" />
 
     <!-- The action tabs (C4-03, C4-04, C6-07): built from what the turn's options hold; every panel stays mounted, hidden while another tab is shown. -->
     <app-tab-list class="tabs" label="Tipos de ação" [collapseInactive]="true" [tabs]="tabItems()" [idPrefix]="prefix" [selected]="current()" (selectedChange)="tab.set($event)" />

@@ -113,6 +113,8 @@ export class LiveSessionEvents {
       onSpellCastsChanged: () => {
         state.castsTick.update((n) => n + 1);
         loader.loadMageArmor(campaignId, generation);
+        // An effect that ended or started moves what a waiting trap damage lands.
+        void parts.trapBoard.refreshDamages();
         // Outside a combat this is the hint of a condition put on or taken off.
         readSavesAgain(state, parts);
       },
@@ -202,10 +204,9 @@ export class LiveSessionEvents {
         ) {
           void loader.loadCombat(generation);
         }
-        // A trap that fired in the combat leaves damage that waits for the master.
-        if (!noMap) {
-          void parts.trapBoard.refreshDamages();
-        }
+        // A trap that fired in the combat leaves damage that waits for the master. Without a map none fires in it, but a
+        // change of the combat (a rage that starts or ends) moves what a damage that waits lands.
+        void (noMap ? parts.trapBoard.refreshWaitingDamages() : parts.trapBoard.refreshDamages());
       },
       // A window opened for this person: its prompt comes with the combat, read again like `encounter_changed`.
       onReactionWindowOpened: (opened) => {

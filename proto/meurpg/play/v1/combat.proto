@@ -1147,12 +1147,13 @@ service CombatService {
 
   // CastSpell casts a spell (MR-014, RN-02): the caster's player may cast for
   // their own character on its turn, and the master for any combatant on turn
-  // (an NPC with a full sheet casts from its sheet; an NPC's spell slots are
-  // not counted, only a player's character's are).
+  // (an NPC casts from its sheet or its stat block; its spell slots are counted
+  // on the combatant, a player's character's in its vitals).
   //
   // spell_key is one of the spells GetTurnOptions lists (options.spells), or a
   // cantrip of options.attacks that asks for a saving throw (Chama Sagrada);
-  // an attack-roll cantrip such as Raio de Fogo stays on RollAttack. slot is
+  // an attack-roll cantrip of options.attacks stays on RollAttack, and one of
+  // options.spells (a stat block's) is cast here and rolls to hit. slot is
   // the slot it is cast with: unset for a cantrip, and for a spell at least the
   // spell's level, with a free slot (a SlotChoice of the spell's options).
   //
@@ -1160,6 +1161,14 @@ service CombatService {
   // transaction (MR-014): a retry with the same idempotency_key spends nothing,
   // and a spell that does nothing the table cannot see is still spent. A
   // reaction spell (Escudo) is not cast here: UseReaction.
+  //
+  // An NPC's summoning spell that the app would make creatures for, of a spell
+  // it knows (not a table feature's), is only recorded: of the SRD, only
+  // Conjurar Animais can be cast in a combat, and a table's own summoning spell
+  // of an action or a bonus action is recorded too. The slot or the use, the
+  // action or bonus action and the concentration are spent, no creature is made
+  // and the master adds them (AddMonsters). It takes no `summon`, and may name
+  // no target. The other SRD conjure spells still ask for a target.
   //
   // An area spell placed on the map (a spell whose area comes out of the caster
   // or is centered on a point, in a combat with a grid: SpellTargets.placement is
@@ -1323,23 +1332,61 @@ service CombatService {
   //     reads the request's slot as any other preview does.
   //   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_PLACED (the
   //     caster has no square), and, for a player, TARGET_OUT_OF_REACH (with
-  //     missing_ft) for an origin beyond the spell's range.
+  //     missing_ft) for an origin beyond the spell's range. For a sphere that takes a free square (Flaming Sphere),
+  //     SQUARE_OCCUPIED (`combatant_ids`), for the master too, when a creature the caster's player sees holds it (the
+  //     master's eyes for a creature of their own); one they do not see leaves the square reading as free.
   rpc PreviewSpellArea(PreviewSpellAreaRequest) returns (PreviewSpellAreaResponse);
 
   // MoveSpellZone moves the area a spell keeps on the map, for the spells that allow it
   // (Moonbeam: its caster uses an action on a later turn to move the beam up to 60 feet).
   // It costs the caster's action, and the creatures the zone now covers and had not
   // reached before are hit as the spell says. The master moves any zone without the
-  // action or the distance.
+  // action or the distance, or with `by_caster` acts for the caster: the caster's turn,
+  // action and distance then count, and the master goes past the last two by sending the
+  // rules of `MasterRuleWarning` in `confirmed_rules`. The master may undo the move.
+  // Without a map the call lists who is in the new area (`combatant_ids`) and no distance is measured: the list
+  // replaces the zone's, and who was not in it is caught as one that comes in. The master's own way there, with no
+  // cost, is SetSpellZoneMembers.
+  //
+  // On a map, the picked square of any area is refused only where the caller's map says so (as in the preview): off the
+  // map, or drawn to them as a wall (a secret door is drawn as one). The master's map is the real one. Where the picked
+  // square turns out to be blocked, for the caster's move (`by_caster` too), the move is taken, its cost is spent, and
+  // the area stands on the last square of the straight line to it that nothing blocks (its own square, if there is
+  // none). A wall the line only crosses stops no area but the sphere.
+  //
+  // Flaming Sphere costs a bonus action and rolls up to 30 feet in a straight line to the square picked (`origin`,
+  // where the range is measured to). A wall stops it on the last square before it; the master's move of the card goes
+  // through walls. A creature standing on the square picked makes its saving throw at once (`zone_ram`), and the sphere
+  // stops on the last square of the line before it that no creature who moves it sees stands on; a creature they do not
+  // see there is hit, and the sphere goes onto its square. Creatures on the way are not hit. Without a map the call
+  // names the creature hit (`rammed_id`, none when it hits nobody), which is then the one near the sphere.
   //
   // Errors:
-  //   - `invalid_argument`: the zone is not one that moves by an action, or the square
-  //     is off the map or a wall.
-  //   - `not_found`: the zone is not in the combat (also for one a player does not see).
-  //   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN, ACTION_USED
-  //     (the action is spent), TARGET_OUT_OF_REACH (with missing_ft) beyond the 60 feet.
-  //   - `permission_denied`: the caller does not play the caster.
+  //   - `invalid_argument`: the zone is not one that moves by an action (for a player, and
+  //     with `by_caster`), or the square is off the map or a wall the caller knows.
+  //     On a map, `combatant_ids` or `rammed_id`; without one, an `origin`, more than 200 listed or one twice, a
+  //     creature the zone spares, the master without `by_caster`, `combatant_ids` for the sphere or `rammed_id` for
+  //     any other zone.
+  //   - `not_found`: the zone is not in the combat (also for one a player does not see), or a listed or rammed
+  //     combatant is not one that who moves it sees.
+  //   - `failed_precondition` (no detail): a wall is not moved.
+  //   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN, ACTION_USED or
+  //     BONUS_ACTION_USED (what the move costs is spent), TARGET_OUT_OF_REACH (with
+  //     missing_ft) beyond the range.
+  //   - `failed_precondition` (MasterRuleWarning): `by_caster` goes past a rule not confirmed.
+  //   - `permission_denied`: the caller does not play the caster, or is a player and sent
+  //     `confirmed_rules`.
   rpc MoveSpellZone(MoveSpellZoneRequest) returns (MoveSpellZoneResponse);
+
+  // PreviewSpellZoneMove says where MoveSpellZone would leave the zone, reading the map as the
+  // caller knows it (the walls and the creatures they see). It writes nothing.
+  //
+  // Errors:
+  //   - `invalid_argument`: a combat without a map, a square off the map or a wall the caller knows, or a zone
+  //     that is not moved by an action (for a player, and with `by_caster`).
+  //   - `not_found`, `permission_denied`, `failed_precondition` (NOT_ACTIVE, or a wall zone): as MoveSpellZone;
+  //     a player who does not play the caster gets MoveSpellZone's refusal.
+  rpc PreviewSpellZoneMove(PreviewSpellZoneMoveRequest) returns (PreviewSpellZoneMoveResponse);
 
   // EndSpellZone ends the area a spell keeps on the map, at the master's word (the caster's
   // concentration ended outside the app). Only the master may call it. The log tells that the
@@ -1349,6 +1396,26 @@ service CombatService {
   //   - `permission_denied`: the caller is not the master.
   //   - `not_found`: the zone is not in the combat.
   rpc EndSpellZone(EndSpellZoneRequest) returns (EndSpellZoneResponse);
+
+  // SetSpellZoneMembers says who is in the area a spell keeps in a combat without a map: the master's whole new list,
+  // inside the area or near it (the second group of a zone that has one: a wall's burning side, or who is near Flaming
+  // Sphere, which has that group alone, so a creature listed as inside it is kept as near). Only the master may
+  // call it. A creature that enters the area (it was in no group, or only near it) is caught as one that comes in on a
+  // map, once for each turn; `added` says what that brought: SAVE_ASKED, ASKED_ALREADY (this turn), NOT_ASKED or
+  // DAMAGE_DUE. One that goes near is asked nothing now. One that leaves gets nothing and keeps what holds it. A hidden
+  // creature the caster's player does not see is asked without holding the turn, and no player is told of it. The log
+  // line is the master's alone. The master may undo the edit.
+  //
+  // Errors:
+  //   - `permission_denied`: the caller is not the master, checked before anything is looked up.
+  //   - `invalid_argument`: more than 200 in `members` or `seen`, a repeated combatant, `near` on a zone with no second
+  //     group, or a creature the zone spares that the edit adds (one already listed and spared since leaves the list
+  //     with the edit, with no error).
+  //   - `not_found`: the zone is not in the combat.
+  //   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE (the combat is not running), THEATRE_ONLY (it has a map), or
+  //     ZONE_MEMBERS_CHANGED: `seen` is not the zone's list now, or `members` names a combatant that is not in the fight
+  //     (`combatant_ids` has those). Nothing is written.
+  rpc SetSpellZoneMembers(SetSpellZoneMembersRequest) returns (SetSpellZoneMembersResponse);
 
   // ResolveHiddenReveal answers the question a player's area spell opened when it
   // hit hidden creatures and the table rule is "Perguntar a cada vez" (Encounter.
@@ -1629,6 +1696,23 @@ service CombatService {
   // Errors: as AnswerReaction.
   rpc ResolveConcentrationSave(ResolveConcentrationSaveRequest) returns (ResolveConcentrationSaveResponse);
 
+  // AskConcentrationSave asks the Constitution saving throw of a combatant that concentrates on a
+  // spell, for damage the master took from it by hand (AdjustCombatantHitPoints,
+  // PlayService.AdjustCharacterVitals), which asks none by itself. The master only. For a player's
+  // character it opens the window a damage opens, which its owner answers
+  // (ResolveConcentrationSave). For an NPC or a creature the app rolls it at once and answers the
+  // die, except for an NPC with a use of Legendary Resistance left, whose window stays open for the
+  // master, who chooses it there. A save that waits holds the combat, except that of a hidden NPC, which holds
+  // nothing; answered once the NPC is no longer hidden, it is told and logged as any save's. The log has a line for the ask, the master's alone while the save
+  // waits, with `undoable` set while it is the last action: UndoLastAction closes a window nobody answered, and gives back
+  // the concentration that a save rolled by the call ended.
+  //
+  // Errors: `invalid_argument` (damage not 1 to 9,999), `not_found`, `permission_denied` (not the
+  // master), `failed_precondition` when the combatant does not concentrate, and EncounterBlocked
+  // NOT_ACTIVE (the combat has not begun), ENCOUNTER_ENDED or CONCENTRATION_SAVE_PENDING (a save of this combatant
+  // already waits).
+  rpc AskConcentrationSave(AskConcentrationSaveRequest) returns (AskConcentrationSaveResponse);
+
   // ListCombatLog returns the combat log ("Registro do combate"), latest
   // first, grouped by round. Every entry is structured: the app writes the
   // sentence. A player only gets the entries about what they see: nothing
@@ -1777,7 +1861,10 @@ service CombatService {
   //   - `invalid_argument`: the reason is not 1 to 120 characters on one line.
   //   - `failed_precondition` (EncounterBlocked): DAMAGE_NOT_ROLLED, DAMAGE_PART_NOT_REMOVABLE
   //     (the weapon, an automatic line, a smite, a part of a spell's
-  //     damage), DAMAGE_RESOLVED, NOTHING_TO_UNDO and UNDO_TARGET_CHANGED (a group part).
+  //     damage, and any part of a damage whose roll also hurt a second creature:
+  //     PendingDamage.second_dice; the master undoes the roll and it is rolled again
+  //     without the extra), DAMAGE_RESOLVED, NOTHING_TO_UNDO and UNDO_TARGET_CHANGED (a
+  //     group part).
   rpc RemoveDamagePart(RemoveDamagePartRequest) returns (RemoveDamagePartResponse);
 
   // AnswerRageEnd answers the question EndTurn asks a raging barbarian whose turn
@@ -1800,17 +1887,21 @@ service CombatService {
   //     NOT_RAGING.
   rpc EndRage(EndRageRequest) returns (EndRageResponse);
 
-  // UseHitRider answers a monk's offer after a hit (Encounter.hit_riders): the Open Hand
-  // technique on a Flurry of Blows hit (knock prone, push, or no reactions) or Stunning
-  // Strike (1 ki point) on a melee hit. The server rolls the target's saving throw against
-  // the ki save DC (for an NPC and a player's character alike, as a spell's save), applies
-  // what a failure does and writes the line. The monk's player or the master.
+  // UseHitRider answers an offer after a hit (Encounter.hit_riders). A CREATURE offer (a creature's
+  // rider) is the master's; a FEATURE offer (a push, a pull or a lasting effect) is the attacker's
+  // player's and the master's: PUSH or PULL with an optional `distance_ft`, APPLY for a lasting effect,
+  // or DECLINE. A monk's offer: the Open Hand technique on a Flurry of Blows hit (knock prone, push, or
+  // no reactions) or Stunning Strike (1 ki point) on a melee hit. The server rolls the target's saving
+  // throw against the ki save DC (for an NPC and a player's character alike, as a spell's save),
+  // applies what a failure does and writes the line. The monk's player or the master.
   //
   // Errors:
-  //   - `not_found`, `permission_denied`: as TakeAction.
-  //   - `failed_precondition`: the offer was already answered, or its round is over; or,
-  //     for Stunning Strike, there is no ki point left.
-  //   - `invalid_argument`: the choice is not one the offer has.
+  //   - `failed_precondition` with HIT_RIDER_OVER, for every kind: there is no offer of that id, or it is not the
+  //     caller's to answer (the same refusal for both); for a FEATURE offer, also when it no longer counts.
+  //   - `failed_precondition`: a monk's or a creature's offer was already answered, or its round is
+  //     over; or, for Stunning Strike, there is no ki point left.
+  //   - `not_found`: the attacker or the target of the offer is no longer in the combat (the master).
+  //   - `invalid_argument`: the choice or the distance is not one the offer has.
   rpc UseHitRider(UseHitRiderRequest) returns (UseHitRiderResponse);
 
   // UseCreatureAction has the master use one action of an NPC's stat block that is no attack roll,
@@ -2030,8 +2121,8 @@ enum CombatantState {
   COMBATANT_STATE_DEFEATED = 4;
   // A player's character at 0 hit points that is still making death saves:
   // "Caído". It is not the prone condition ("condition:prone"),
-  // which the master marks as a label. The word is for everyone who sees the
-  // combatant, never its numbers.
+  // which the fall also gives the character and which stays after a heal until it
+  // stands up. The word is for everyone who sees the combatant, never its numbers.
   COMBATANT_STATE_DOWN = 5;
   // A player's character at 0 hit points with three death save failures, waiting
   // for the master to confirm the death: "Morrendo". Only the master gets it; a
@@ -2081,7 +2172,8 @@ enum EncounterBlockedReason {
   // MoveCombatant: the square is farther than the movement left. missing_ft
   // says by how much.
   ENCOUNTER_BLOCKED_REASON_TOO_FAR = 12;
-  // MoveCombatant: another combatant stands on the square.
+  // MoveCombatant: another combatant stands on the square. CastSpell and PreviewSpellArea of a sphere that takes a free
+  // square (Flaming Sphere): a creature the caster's player sees holds it (`combatant_ids`).
   ENCOUNTER_BLOCKED_REASON_SQUARE_OCCUPIED = 13;
   // RemoveCombatant: a player's combatant cannot leave an ACTIVE combat.
   ENCOUNTER_BLOCKED_REASON_PLAYER_IN_COMBAT = 14;
@@ -2299,7 +2391,8 @@ enum EncounterBlockedReason {
   // free). The attack's sheet reads the reason from PendingDamage.parts.
   ENCOUNTER_BLOCKED_REASON_EXTRA_NOT_AVAILABLE = 81;
   // RemoveDamagePart: the part is the weapon's or an automatic line, which cannot be
-  // taken out, it was taken out already, or a damage-type sum typed for the roll covers it.
+  // taken out, it was taken out already, a damage-type sum typed for the roll covers it, or
+  // the damage's roll also hurt a second creature.
   ENCOUNTER_BLOCKED_REASON_DAMAGE_PART_NOT_REMOVABLE = 82;
   // TakeAction (Reckless Attack): it is declared with the first attack of the turn,
   // and an attack was made.
@@ -2487,6 +2580,11 @@ enum EncounterBlockedReason {
   // weapon that is not magical already). The refusal says nothing about why. Nothing is spent.
   ENCOUNTER_BLOCKED_REASON_WEAPON_NOT_ELIGIBLE = 156;
 
+  // UseHitRider: there is no offer of that id (of any kind), or a FEATURE offer no longer counts or is not one the caller
+  // has (the same refusal for all, so it tells nothing). A feature's offer goes with the end of its turn, with the undo of
+  // its hit, or when another of a once-a-turn rider is applied. Nothing is spent.
+  ENCOUNTER_BLOCKED_REASON_HIT_RIDER_OVER = 157;
+
   // AddCombatants: a player's character of the request is already in this combat. Nothing of the request is added.
   ENCOUNTER_BLOCKED_REASON_CHARACTER_ALREADY_IN_FIGHT = 158;
   // An order to a creature commanded with its owner's bonus action: it is beyond the distance its summon states.
@@ -2494,6 +2592,13 @@ enum EncounterBlockedReason {
   ENCOUNTER_BLOCKED_REASON_COMMAND_OUT_OF_RANGE = 159;
   // An order to such a creature: its owner cannot act or is down. Only the owner and the master read it.
   ENCOUNTER_BLOCKED_REASON_COMMAND_OWNER_CANNOT_ACT = 160;
+  // SetSpellZoneMembers: the zone's list is another than the one the sheet opened on (`seen`), or names a combatant no
+  // longer in the fight (`combatant_ids` has them). Nothing is written.
+  ENCOUNTER_BLOCKED_REASON_ZONE_MEMBERS_CHANGED = 161;
+  // RollAttack, and AnswerReaction when it releases a readied attack: a player's creature or form already holds as
+  // many as the attack takes, and this attack is on another creature. It names nobody, and nothing is spent. The
+  // master is warned instead.
+  ENCOUNTER_BLOCKED_REASON_ATTACK_ALREADY_HOLDS = 165;
 }
 
 // FamiliarSightBlockedReason says why "Ver pelos olhos do familiar" was refused
@@ -2679,12 +2784,14 @@ message Encounter {
   // character, with the round and no more; for the others the list does not exist
   // (RN-10, RN-03).
   repeated CombatDeath deaths = 26;
-  // The offers of the monk's riders after a hit (UseHitRider): the master gets all of
-  // them, a player the ones of their own character. Open until answered or the round ends.
+  // The open offers after a hit (UseHitRider): the master gets all of them, a player the ones
+  // of their own character (never a creature's rider). A monk's and a creature's are open until
+  // answered or the round ends; a feature's until answered or its turn ends.
   repeated HitRiderOffer hit_riders = 30;
   // The areas that spells keep on the map (SpellZone), as the caller may see them: the
   // master all of them (the ones of a hidden caster marked MASTER_ONLY), a player only
-  // the ones whose caster they see. Empty in THEATRE mode and when no spell keeps one.
+  // the ones whose caster they see. In THEATRE mode a zone has no squares and says who is
+  // in it. Empty when no spell keeps one.
   repeated SpellZone zones = 31;
   // Whether the combat is in sunlight (SetSunlight). Master only (RN-20, RN-29): a player reads none of
   // sunlight_on, sunlight_scope and sunlight_squares, only the roll's result.
@@ -2731,10 +2838,12 @@ enum MountSaveCause {
   MOUNT_SAVE_CAUSE_PRONE = 2;
 }
 
-// SpellZone is a lingering area a spell keeps on the map for a while (Moonbeam, Spirit
-// Guardians, Cloudkill, Web): a creature that enters it for the first time on a turn,
-// or starts its turn in it, is hit by what the spell says. The server decides who is
-// hit and when; the map only draws the squares.
+// SpellZone is a lingering area a spell keeps for a while (Moonbeam, Spirit Guardians,
+// Flaming Sphere, Web): it catches a creature at the moments `catches` names, as the
+// spell says. The server decides who is caught and when. On a map it covers `squares`,
+// which the map only draws; in a combat without one it has no origin and no squares,
+// and is the list of who is in it (`occupant_ids`, `near_ids`), which the master edits
+// (SetSpellZoneMembers).
 message SpellZone {
   // Stable ID of the zone (a UUID); MoveSpellZone takes it.
   string id = 1;
@@ -2748,9 +2857,10 @@ message SpellZone {
   meurpg.rules.v1.SpellAreaShape shape = 5;
   // The radius of a sphere or a cylinder, the side of a cube, in feet.
   int32 size_ft = 6;
-  // The point of origin, a square of the grid.
+  // The point of origin, a square of the grid. Not set in a combat without a map.
   SpellOrigin origin = 7;
   // The squares it covers now, after the walls cut it, from the top left of the grid.
+  // Empty in a combat without a map.
   repeated SpellOrigin squares = 8;
   // True when the spell lasts while its caster concentrates.
   bool concentration = 9;
@@ -2786,9 +2896,12 @@ message SpellZone {
   // (Cloudkill 10); 0 for one that stays or is moved by hand.
   int32 moves_per_turn_ft = 22;
   // What else the zone does, as keys: "speed_halved" (a creature that starts its turn in
-  // it or comes in moves at half speed that turn), "difficult_terrain" and "restrains".
+  // it or comes in moves at half speed that turn; without a map, one listed in it does
+  // while it is listed), "difficult_terrain" and "restrains".
   repeated string notes = 23;
-  // The combatants standing in the area now that the caller sees ("Aqui: Tor, Jabuti").
+  // The combatants the caller sees that are in the area now: standing on its squares, or
+  // listed in it in a combat without a map. Without a map a sphere has none: who is
+  // listed is near it (`near_ids`).
   repeated string occupant_ids = 24;
   // The squares of a wall's burning side (Wall of Fire): the ones within 10 feet of the wall on the side
   // that deals damage, the wall's own squares not among them (those are `squares`). Empty for a zone that
@@ -2797,6 +2910,29 @@ message SpellZone {
   repeated SpellOrigin burning_squares = 25;
   // The side of the wall that burns; UNSPECIFIED for a zone that is no wall.
   WallSide wall_side = 26;
+  // How far one move by hand takes the zone, in feet. Read by whoever reads the zone's numbers; 0 for a zone that is
+  // not moved by hand, and with `details_hidden`.
+  int32 move_range_ft = 27;
+  // True when the caster is on turn and this reader acts for it (its player, or the master). False for every other
+  // reader and for a zone that is not moved by hand.
+  bool move_offered = 28;
+  // Why the offered move cannot be made now: ACTION_USED or BONUS_ACTION_USED. UNSPECIFIED when it can, and when
+  // `move_offered` is false; what the caster waits for is read where the turn's other waits are.
+  EncounterBlockedReason move_blocked = 29;
+  // The combatants near the burning side or the sphere that the caller sees. Empty when the zone has no such group or
+  // nobody the caller sees is in it.
+  repeated string near_ids = 30;
+  // The squares near a sphere, cut to what a player sees, as `squares`. Empty for any other zone, and in a combat
+  // without a map.
+  repeated SpellOrigin near_squares = 31;
+  // The combatants the zone spares. The master's alone: empty for a player, and for a zone that spares nobody.
+  repeated string spared_ids = 32;
+  // The combatants this zone already asked on this turn, for the sentence before "Salvar". The master's alone: empty
+  // for a player, and when it asked nobody on the turn.
+  repeated string caught_ids = 33;
+  // When the zone catches a creature, as keys: "enter", "start", "turn_end" and "travel". The master's and the
+  // caster's player's: empty for any other reader.
+  repeated string catches = 34;
 }
 
 // SpellZoneMovement says how a zone changes place while it lasts.
@@ -2810,6 +2946,8 @@ enum SpellZoneMovement {
   SPELL_ZONE_MOVEMENT_FOLLOWS_CASTER = 3;
   // It moves by itself at the start of each of the caster's turns (Cloudkill).
   SPELL_ZONE_MOVEMENT_DRIFTS = 4;
+  // The caster moves it with a bonus action on later turns (MoveSpellZone; Flaming Sphere).
+  SPELL_ZONE_MOVEMENT_BONUS_ACTION = 5;
 }
 
 // SpellZoneVisibility says who reads a zone (RN-10).
@@ -2832,6 +2970,13 @@ enum HitRiderKind {
   // A rider of a creature's attack: its save with a condition or extra damage, or the condition
   // of a grapple (the attack's plan in the stat block). Offered to the master alone.
   HIT_RIDER_KIND_CREATURE = 3;
+  // A feature of the table's content (or Repelling Blast) that pushes or pulls the target of a hit, or leaves a lasting
+  // effect on it. It opens when the hit's damage lands. The attacker's player and the master read and answer it.
+  HIT_RIDER_KIND_FEATURE = 4;
+  // A reminder of what an attack's text says after the hit and the app does not do (#1637). Nothing is rolled and
+  // nothing changes on a sheet. The master alone gets it, and UseHitRider takes DECLINE alone, which closes it with no
+  // line in the log and nothing to undo; the undo of the hit takes it away, open or closed.
+  HIT_RIDER_KIND_REMINDER = 5;
 }
 
 // HitRiderChoice is what the monk picks.
@@ -2850,6 +2995,8 @@ enum HitRiderChoice {
   // A creature's rider: apply it (the target's save, then the condition or the extra damage; or the
   // grapple's condition). DECLINE skips it.
   HIT_RIDER_CHOICE_APPLY = 6;
+  // A feature's offer that pulls the target toward the attacker (PUSH pushes it away).
+  HIT_RIDER_CHOICE_PULL = 7;
 }
 
 // HitRiderOffer is one open offer (Encounter.hit_riders).
@@ -2870,6 +3017,26 @@ message HitRiderOffer {
   string condition_key = 9;
   string condition_name_pt = 10;
   int32 escape_dc = 11;
+  // A feature's offer (kind FEATURE; `action_key` is then the rider's key and `action_name_pt` the feature's name):
+  // the hit that opened it (its pending damage), which hit of the same rider on the same target in the turn it is (1,
+  // 2...), what it does (PUSH or PULL, or APPLY for an offer that leaves a lasting effect), the longest distance in
+  // feet (the answer of a push or a pull picks 5 to this, in steps of 5; 0 for APPLY) and the ability key of the
+  // target's saving throw, "" for none (`save_dc` is then its DC).
+  string hit_id = 12;
+  int32 hit_number = 13;
+  HitRiderChoice choice = 14;
+  int32 max_ft = 15;
+  string save_ability = 16;
+  // APPLY alone: the server's sentence of what the effect does and until when, with the target's name as the reader
+  // sees it; the attacker is "você" only to the reader who is its player, and is named to everyone else.
+  string effect_text_pt = 17;
+  // The attack's text as the stat block writes it: on a REMINDER, and on a CREATURE offer whose text says more than
+  // the offer applies. Empty otherwise.
+  string text = 18;
+  // REMINDER: the target is at 0 hit points.
+  bool target_at_zero = 19;
+  // REMINDER: the attack deals no damage.
+  bool no_damage = 20;
 }
 
 // UseHitRiderRequest answers an offer.
@@ -2879,6 +3046,12 @@ message UseHitRiderRequest {
   string rider_id = 3;
   HitRiderChoice choice = 4;
   string idempotency_key = 5;
+  // PUSH or PULL of a feature's offer: how far, in feet, in steps of 5 up to the offer's `max_ft`; unset is the whole
+  // length. 0 is not a push.
+  optional int32 distance_ft = 6;
+  // The rules the master goes past on a creature's rider (ATTACK_GRAPPLE_SIZE, ATTACK_ALREADY_HOLDS), after a
+  // MasterRuleWarning. A player never sends it.
+  repeated MasterRule confirmed_rules = 7;
 }
 
 // UseHitRiderResponse returns the combat.
@@ -3015,16 +3188,16 @@ message CombatLogHitRider {
   HitRiderLogResult result = 2;
   // The target's roll and the DC: the master's line, and the target's player's when the target
   // is a player's character. The monk's player reads only the result: an NPC's roll never
-  // reaches a player (RN-20).
+  // reaches a player (RN-20). On a feature's line the roll and the bonus reach no player.
   int32 d20 = 3;
   int32 save_total = 4;
   int32 dc = 5;
   bool numbers = 6;
-  // A failed Strength save pushed the target this many feet away from the monk. 0 when
-  // it was not pushed, or could not move (then `push_stopped` says a wall or a creature
+  // The push (the monk's after a failed Strength save, or a feature's) moved the target this many
+  // feet away from the attacker, or toward it when `pulled`. 0 when it was not moved, or could not move (then `push_stopped` says a wall or a creature
   // was in the way).
   int32 pushed_ft = 7;
-  // The save was failed but the combat has no map (theatre of the mind), so the push is
+  // The move was to happen (no save, or a failed one) but the combat has no map (theatre of the mind), so it is
   // the table's to imagine.
   bool push_no_map = 8;
   // A creature's rider (UseHitRider on a CREATURE offer): the attack's action key (the master's;
@@ -3070,8 +3243,19 @@ message CombatLogHitRider {
   // else, the attacker's player included, who reads the line of an effect that is not theirs to read (RN-10).
   string save_ability = 24;
   string save_ability_name_pt = 25;
+  // A feature's offer that pulled the target toward the attacker: `pushed_ft`, `push_no_map` and `push_stopped` then
+  // say the pull.
+  bool pulled = 26;
+  // The name of the feature of a feature's offer. Empty for a player when the attacker is not a player's.
+  string source_name_pt = 27;
+  // Why a feature's effect gave its target nothing by an immunity, after a saving throw too. Only the master reads it
+  // (RN-20). The line is the same for every player. A player who does not own the target also reads its conditions, their names
+  // and chip as if the effect held it, in the answer too; the target's own player reads that nothing holds. A roll and
+  // its preview are true: they count nothing that is not in force.
+  string no_effect_pt = 28;
   // A creature's rider: a ward or an immunity kept the condition off the target ("Não teve efeito."), read by who reads the
-  // condition when it is given; `condition_key` and its duration are then unset. The reason is the master's alone.
+  // condition when it is given; `condition_key` and its duration are then unset. A feature's effect says so for a ward
+  // alone (an immunity is `no_effect_pt`), and leaves nothing on the target. The reason is the master's alone.
   bool no_effect = 29;
   string no_effect_reason_master = 30;
 }
@@ -3668,7 +3852,9 @@ message ReadiedAction {
   // The trigger, in the player's own words (1 to 200 characters).
   string trigger_text = 2;
   ReadiedKind kind = 3;
-  // The attack's, the standard action's or the spell's key; empty for a move.
+  // The attack's, the standard action's or the spell's key; empty for a move. For a held cantrip made with a weapon it is the
+  // attack line's key ("<spell>@<weapon>"), and Combatant.concentration_spell names the spell while the action is
+  // held.
   string action_key = 4;
   // The name of the action in Portuguese, when the content has one.
   string action_name_pt = 5;
@@ -3804,12 +3990,14 @@ message StartEncounterRequest {
   repeated MonsterGroup monsters = 7;
   // How the monsters' hit points are chosen; unset is the average. Applies to every group.
   MonsterHitPoints monster_hit_points = 8;
-  // Whether the monsters start hidden from the players; unset: hidden.
+  // Whether the monsters of a group with no `hidden` of its own start hidden from the players;
+  // unset: hidden. It is what a page that does not say it for each kind sends.
   optional bool monsters_hidden = 9;
 }
 
 // MonsterGroup is the monsters of one creature, as a start of a combat or a saved encounter lists
-// them: the same fields as AddMonstersRequest's.
+// them: the same fields as AddMonstersRequest's. A kind the master wants none of is left out of the list
+// (a count of 0 means 1).
 message MonsterGroup {
   // The SRD creature, such as "monster:bandit".
   string creature_key = 1;
@@ -3817,6 +4005,10 @@ message MonsterGroup {
   int32 count = 2;
   // The base name, 1 to 30 characters on one line; empty takes the creature's Portuguese name.
   string name = 3;
+  // Whether this kind starts hidden from the players. Only StartEncounter reads it; unset takes
+  // StartEncounterRequest.monsters_hidden. A saved encounter, an evaluation and a generation ignore it:
+  // a saved encounter keeps one `hidden` for all its kinds.
+  optional bool hidden = 4;
 }
 
 // GetStartRosterRequest names the campaign and, optionally, the battle point to start from.
@@ -4667,7 +4859,9 @@ enum PendingDamageStatus {
 }
 
 // PendingDamage is the damage of an attack that hit: stored, so a retry or a
-// reload finds it. Only the master and the attacker's player get it.
+// reload finds it. Only the master and the attacker's player get it. A hit with no
+// damage is stored the same way, for the reactions to the hit, and is sent to nobody
+// as a PendingDamage: its id only names it to UseReaction and DeclineReaction.
 message PendingDamage {
   // Stable ID (a UUID).
   string id = 1;
@@ -4697,7 +4891,8 @@ message PendingDamage {
   bool target_defeated = 14;
   // The spell's cast, when the damage comes from one (a UUID): the pending
   // damages of one cast share it, and an area spell's damage is one roll for
-  // all of them (RollDamage).
+  // all of them (RollDamage). On the damage of a weapon cantrip's second creature, which is no
+  // cast's, it is the id of the hit's pending damage.
   string cast_id = 15;
   // A heal, not a damage: RollDamage heals the target at once. The dice already
   // hold the caster's spellcasting modifier in `bonus`.
@@ -4775,10 +4970,13 @@ message PendingDamage {
   // The damage an effect dealt to who started the turn under it (the web that burns): the
   // effect's Portuguese name ("Teia em chamas"). It has no attacker.
   string effect_source_name_pt = 100;
-  // The Portuguese name of the stat block action `attack_key` names ("Mordida"), or its
-  // English name when it has none. Filled in only when the viewer's `attack_key` holds a
-  // "#" (a stat block action), so it is empty where the key is kept back from the viewer. The
-  // rule is this field's alone: the combat log gives a player the action's name (RN-20).
+  // The Portuguese name of what `attack_key` names: a stat block action ("Mordida"; its
+  // English name when it has none), a table spell ("spell:...@mesa": the damage a cantrip's
+  // mark opens), or the spell of a cantrip made with a weapon ("Lâmina de Brasa", without
+  // the weapon). Filled in only when the viewer's `attack_key` holds a "#" (a stat block
+  // action), is a table spell's or holds "@mesa@" (such a cantrip), so it is empty where the
+  // key is kept back from the viewer. The rule is this field's alone: the combat log gives a
+  // player the action's name (RN-20).
   string action_name_pt = 101;
   // Where this damage kills the target outright (SRD 5.1: the damage left after
   // reaching 0 hit points, or all of it at 0, equals or passes the hit point
@@ -4791,6 +4989,46 @@ message PendingDamage {
   // character at 0 with three death save failures and no successes, to be
   // confirmed by ConfirmDeath.
   InstantDeath instant_death = 32;
+  // A hit of a cantrip made with a weapon that also hurts another creature: who may be
+  // picked (RollDamageRequest.second_target_id), enemies first, then allies, each in the
+  // order of the fight; the dice each takes; and the distance from the target, in feet
+  // (with no map, `Encounter.mode` THEATRE, the table judges it). Empty when nobody may
+  // be picked. It goes with the pending damage waiting for its roll.
+  repeated SecondCreature second_creatures = 102;
+  // Waiting for the roll, with `second_creatures`: the dice a second creature would take.
+  // On a rolled damage (status ROLLED or APPLIED): set only when that roll also hurt a
+  // second creature, with the dice it took, and absent when nobody was picked. Such a
+  // damage gives up no part (RemoveDamagePart). It does not say who the creature was.
+  SecondDice second_dice = 103;
+  int32 second_within_ft = 104;
+
+  // The figure of a stat block's attack that these dice are, when it is not the one listed first (RollAttack's
+  // `figure`, or the app's pick for a swarm or a throw). The master's alone: UNSPECIFIED for anybody else.
+  meurpg.rules.v1.DamageFigureKind figure = 105;
+  // The damage a weapon cantrip's mark opens when its creature moves (#868): the spell's Portuguese name. Empty for
+  // every other damage. Only for who reads the damage's spell: the attacker's player and the master, and the master
+  // alone when the damage has no attacker.
+  string move_mark_name_pt = 106;
+}
+
+// SecondCreature is a creature that may take the second damage of a cantrip.
+message SecondCreature {
+  // The combatant's ID and its name.
+  string combatant_id = 1;
+  string label = 2;
+  // On the attacker's side.
+  bool ally = 3;
+  // A player's character or creature.
+  bool player = 4;
+}
+
+// SecondDice is what the second creature takes. A critical hit does not double them.
+message SecondDice {
+  int32 dice_count = 1;
+  int32 dice_sides = 2;
+  int32 bonus = 3;
+  string damage_type_key = 4;
+  string damage_type_pt = 5;
 }
 
 // InstantDeath is the threshold from which a pending damage kills its target
@@ -4879,6 +5117,17 @@ message GetTurnOptionsResponse {
   // `untargetable` is never set: total cover stops an attack and a spell, not such an action.
   // The master's alone: empty for a player.
   repeated CreatureActionTargets creature_action_targets = 104;
+
+  // The NPC's spell slots: a row for each slot level it has, by level and then the pact slots, each with the slots
+  // free and in all (`resource` is never set). A level with none free is listed. Empty for an NPC with no slots.
+  // The master's alone, of an NPC: empty for a player, the table screen, and a player's character or creature.
+  repeated meurpg.rules.v1.SlotChoice npc_spell_slots = 105;
+
+  // The NPC's spell attack bonus: that of its first casting class, else of its first granted spell with an ability,
+  // else of its stat block. A spell of another class or grant may roll another one. Unset when it casts nothing, and
+  // while no granted spell it relies on has its ability chosen (never 0 for that).
+  // The master's alone, of an NPC, like npc_spell_slots.
+  optional int32 npc_spell_attack_bonus = 106;
 }
 
 // ManeuverDieOption is a weapon-attack table die the combatant can add to an attack roll.
@@ -4964,6 +5213,16 @@ message SpellTargets {
   // target with none it may take is no target of it. Empty for any other spell.
   repeated WeaponBonusAtSlot weapon_bonuses = 13;
 
+  // True when the cast lays an area that stays (a zone), on a map or without one. For a CASTER placement the screen
+  // then sends the caster's own square. Read by whoever reads the option; false for a spell that keeps no area.
+  bool keeps_area = 14;
+  // True when the cast itself hits no one: the screen words the note and the step after the cast by it. Sent with
+  // and without a map, to whoever reads the option; false for a spell that hits at the cast.
+  bool cast_hits_nobody = 15;
+  // How near the area a creature counts as near it, in feet (5 for Flaming Sphere). Read by whoever reads the
+  // option; 0 for a spell with no such distance.
+  int32 near_ft = 16;
+
   // The distances the caller may say for each target of a spell that rolls to hit, in a combat without a map
   // (SpellTarget.distance). Empty on a map, for a spell with no attack roll and when there is nothing to ask.
   repeated AttackDistanceOption distances = 20;
@@ -5031,6 +5290,9 @@ message AttackTargets {
   // The distances the caller may say for the target, in a combat without a map (RollAttackRequest.distance), in the order the
   // sheet shows them. Empty on a map and when there is nothing to ask: a melee attack with a reach of 5 ft that is not thrown is always from beside.
   repeated AttackDistanceOption distances = 3;
+  // A creature's grapple that takes no other target: who it holds now with this attack, as many as it takes. Another
+  // target is warned at the roll (ATTACK_ALREADY_HOLDS). The master alone reads it.
+  repeated string held_ids = 4;
 }
 
 // CreatureActionTargets lists who one action of a stat block can pick.
@@ -5112,6 +5374,10 @@ message TargetInReach {
   // SpellTargets entry of such a spell. A player reads the weapons of the player characters in
   // touch reach; an NPC's weapons are the master's alone (RN-20).
   repeated WeaponChoice weapon_choices = 16;
+
+  // The master's alone: for this target the attack is a throw (past its melee reach, on a map) and rolls the thrown
+  // dice, the attack's `Attack.app_figure`. Set for an attack that has a second figure.
+  bool thrown_figure = 17;
 }
 
 // WeaponChoice is one weapon of a target that a spell may be cast on.
@@ -5247,6 +5513,14 @@ message RollAttackRequest {
   // duplicates' d20 as it was rolled, so the answer settles on the same face and it is never
   // rolled again. A request from a client has it cleared.
   DuplicatePin duplicate_pin = 109;
+
+  // The master's alone (`permission_denied` for a player): the damage figure of a stat block's attack to roll, one of
+  // the attack's `Attack.figures` (the grip, the enlarged size or the form), UNSPECIFIED for the one listed first.
+  // It is kept for the combatant until the fight ends by the roll that uses it, hit or miss, and goes with every
+  // later roll of the attack (the enlarged size and the form, of the creature's other attacks too); the undo of that
+  // roll takes it back. Unset keeps what was chosen. `invalid_argument` for a figure the attack has not.
+  optional meurpg.rules.v1.DamageFigureKind figure = 110;
+
   // How far the target is, in a combat without a map: one of the `distances` of the attack. UNSPECIFIED takes BESIDE when the
   // two stand beside each other, else IN_REACH; a melee attack with a reach of 5 ft, thrown or not, is then from beside (a thrown weapon that reaches farther is not).
   // Only the master's choice takes the two apart: a player's IN_REACH or LONG on a target beside them is rolled from beside.
@@ -5651,6 +5925,10 @@ message RollDamageRequest {
   // dice), instead of `typed_sum`, which stays for a damage of one group. The sum of
   // each is between its dice and its dice times their faces.
   repeated TypedPart typed_parts = 9;
+  // Who else takes the damage of a hit whose pending damage lists second creatures
+  // (PendingDamage.second_creatures): one of their ids, empty for nobody. An id not on
+  // the list is refused as a combatant that does not exist, and nothing is rolled.
+  string second_target_id = 10;
 }
 
 // RollDamageResponse returns the damage after the roll.
@@ -5660,7 +5938,8 @@ message RollDamageResponse {
   // player's character.
   PendingDamage pending_damage = 2;
   // The other pending damages of the same cast that this roll settled too
-  // (an area spell's damage is one roll for all), as the caller may see them.
+  // (an area spell's damage is one roll for all), as the caller may see them. A hit of a weapon
+  // cantrip with a second creature brings that creature's pending damage here.
   repeated PendingDamage cast_pending_damages = 3;
 }
 
@@ -5884,6 +6163,34 @@ message AdjustCombatantHitPointsRequest {
 // AdjustCombatantHitPointsResponse returns the combat after the change.
 message AdjustCombatantHitPointsResponse {
   Encounter encounter = 1;
+  // The Constitution saving throw DC to keep concentrating that this change would ask of the
+  // combatant (SRD 5.1, Concentration): 10 or half the damage, whichever is higher. A damage
+  // counts its amount; an exact number counts the fall in hit points and temporary hit points.
+  // 0 when the change asks none: a heal, a number that goes up, a combatant that does not
+  // concentrate, or one the change took to 0 hit points (its concentration is over). Nothing
+  // opens by itself: AskConcentrationSave asks the save. A retry of the same key answers the
+  // same number. Only the master calls the correction.
+  int32 concentration_dc = 2;
+}
+
+// AskConcentrationSaveRequest asks a concentration save for hit points the master took by hand.
+message AskConcentrationSaveRequest {
+  string campaign_id = 1;
+  string encounter_id = 2;
+  string combatant_id = 3;
+  // The damage the DC comes from, 1 to 9,999.
+  int32 damage = 4;
+  string idempotency_key = 5;
+}
+
+// AskConcentrationSaveResponse returns the combat after the ask.
+message AskConcentrationSaveResponse {
+  Encounter encounter = 1;
+  // The die the app rolled, for an NPC or a creature whose save was answered at once.
+  // Unset when the save waits in its window.
+  DiceRoll roll = 2;
+  // Whether the concentration was kept, with `roll`. Unset when the save waits.
+  optional bool kept = 3;
 }
 
 // UndoLastActionRequest takes back the last action.
@@ -5976,7 +6283,8 @@ message CastSpellRequest {
     int32 pool_sum = 10;
   }
   // What a summoning spell (Conjurar Animais) brings, the creatures that join
-  // the combat. Required for such a spell and refused for any other. The d20 of
+  // the combat. Required for such a spell of a player's character and refused for
+  // any other spell and for an NPC, whose summon is only recorded. The d20 of
   // `roll_in_app` or `d20_face` is then the initiative roll of the whole group
   // (RN-18, one roll for the creatures of a casting); the spell rolls nothing
   // else. Creatures that act with their owner's bonus action take no roll: none
@@ -6029,7 +6337,7 @@ message CastSpellRequest {
   // can see. Each one succeeds on its saving throw by itself (no roll; its save result
   // has `sculpted`) and takes no damage when the spell would deal half on a success.
   // At most 1 + the level the spell is cast at (0 for a cantrip, so 1); each must be a
-  // creature the spell reaches and the caller sees, never the caster. Refused with
+  // creature the spell reaches, on a map as its preview tells the caller, and the caller sees, never the caster. Refused with
   // `invalid_argument` for a caster without the feature (SpellOption.sculpt_spells is
   // false), a spell that is not of evocation, a creature that is not among the targets
   // or is the caster, a repeated one and too many. Empty is a cast without it.
@@ -6210,10 +6518,100 @@ message MoveSpellZoneRequest {
   string encounter_id = 2;
   // The zone (Encounter.zones.id).
   string zone_id = 3;
-  // The new point of origin.
+  // The new point of origin. Not set without a map.
   SpellOrigin origin = 4;
   // Makes a retry harmless.
   string idempotency_key = 5;
+  // The master acts for the caster ("Agir por"): the move spends the caster's economy and holds it to the range.
+  // False for the master's move of the card. A player's move is always the caster's.
+  bool by_caster = 6;
+  // Without a map: who is in the new area, at most 200 combatant IDs. Empty on a map, and when nobody is.
+  repeated string combatant_ids = 7;
+  // Without a map: the combatant the sphere hits. Empty on a map, and when it hits nobody.
+  string rammed_id = 8;
+  // The rules of `MasterRuleWarning` that the master goes past: the call refused with that warning, sent again with
+  // them. It covers only the rules it names. The master's alone: a player's call that carries it is `permission_denied`.
+  repeated MasterRule confirmed_rules = 9;
+}
+
+// SpellZoneMember is one combatant listed in an area a spell keeps in a combat without a map.
+message SpellZoneMember {
+  // The combatant (a UUID).
+  string combatant_id = 1;
+  // True for the second group: near the sphere, or on the wall's burning side. False for the ones inside.
+  bool near = 2;
+}
+
+// SetSpellZoneMembersRequest says who is in an area, in a combat without a map. The master's alone: a player's call
+// is `permission_denied` whatever the zone, before it is looked up.
+message SetSpellZoneMembersRequest {
+  string campaign_id = 1;
+  string encounter_id = 2;
+  // The zone (Encounter.zones.id).
+  string zone_id = 3;
+  // The whole new list, at most 200; empty takes everyone out.
+  repeated SpellZoneMember members = 4;
+  // Makes a retry harmless.
+  string idempotency_key = 5;
+  // The list the sheet opened on, at most 200; empty when the zone listed nobody. When the zone's list is another by
+  // then, nothing is written (ZONE_MEMBERS_CHANGED).
+  repeated SpellZoneMember seen = 6;
+}
+
+// SetSpellZoneMembersResponse returns the combat after the edit. The master reads it.
+message SetSpellZoneMembersResponse {
+  Encounter encounter = 1;
+  // What the zone did to each combatant the edit added, to a group it was not in. Empty when the edit added none.
+  repeated SpellZoneMemberAdded added = 2;
+}
+
+// SpellZoneMemberAdded is what the zone did to a combatant an edit put in it. The master reads it.
+message SpellZoneMemberAdded {
+  string combatant_id = 1;
+  SpellZoneMemberOutcome outcome = 2;
+}
+
+// SpellZoneMemberOutcome is what entering the list brought.
+enum SpellZoneMemberOutcome {
+  SPELL_ZONE_MEMBER_OUTCOME_UNSPECIFIED = 0;
+  // A saving throw is asked.
+  SPELL_ZONE_MEMBER_OUTCOME_SAVE_ASKED = 1;
+  // The zone already asked it on this turn.
+  SPELL_ZONE_MEMBER_OUTCOME_ASKED_ALREADY = 2;
+  // Entering asks nothing.
+  SPELL_ZONE_MEMBER_OUTCOME_NOT_ASKED = 3;
+  // Damage with no saving throw waits (Wall of Fire).
+  SPELL_ZONE_MEMBER_OUTCOME_DAMAGE_DUE = 4;
+}
+
+// PreviewSpellZoneMoveRequest asks where a zone would stop, on a map. It writes nothing.
+message PreviewSpellZoneMoveRequest {
+  string campaign_id = 1;
+  string encounter_id = 2;
+  // The zone (Encounter.zones.id).
+  string zone_id = 3;
+  // The square picked.
+  SpellOrigin origin = 4;
+  // As MoveSpellZoneRequest.by_caster.
+  bool by_caster = 5;
+}
+
+// PreviewSpellZoneMoveResponse is where the zone would stop, reading the map as the caller knows it.
+message PreviewSpellZoneMoveResponse {
+  // The point of origin where the zone stops.
+  SpellOrigin origin = 1;
+  // The squares it would cover there.
+  repeated SpellOrigin squares = 2;
+  // The squares near it there, as SpellZone.near_squares; empty for a zone that is no sphere.
+  repeated SpellOrigin near_squares = 3;
+  // The combatant the sphere would hit; empty when none, or one the caller does not see.
+  string rammed_id = 4;
+  // The distance to the square picked, in feet.
+  int32 distance_ft = 5;
+  // How far past the range the square picked is, in feet; 0 when it is within it.
+  int32 missing_ft = 6;
+  // True when a wall the caller knows stops the zone before the square picked.
+  bool stopped_by_wall = 7;
 }
 
 // EndSpellZoneRequest ends a zone.
@@ -6285,6 +6683,9 @@ message PreviewSpellAreaResponse {
   // The length of the wall the server laid, in feet: `wall.length_ft` with 0 taken as the full size.
   // 0 for any other spell.
   int32 length_ft = 8;
+  // The squares near the sphere, for a spell that asks who is near its area; `targets` are then the creatures near.
+  // Empty for any other spell.
+  repeated SpellOrigin near_squares = 9;
 }
 
 // AreaTarget is a creature inside a placed area.
@@ -6631,7 +7032,7 @@ message SpellCast {
   bool failed = 33;
   // Why it failed, in Portuguese. Only the master.
   string failed_why_pt = 34;
-  // The cast laid its area on the map as a zone (Encounter.zones), whose card says what the spell leaves to the master.
+  // The cast laid its area as a zone (Encounter.zones), on the map or without one, whose card says what the spell leaves to the master.
   bool zone_laid = 35;
 }
 
@@ -7323,6 +7724,8 @@ message CombatLogEntry {
   // Every other reader gets the line without it.
   // Of those readers, a player gets TOTAL_COVER only when they know the cover (see `cover`).
   repeated MasterRule rules_passed = 134;
+  // ATTACK: the second creature of a cantrip made with a weapon, when the reader sees it.
+  CombatLogSecondCreature second_creature = 136;
 
   // ATTACK: the d20 of the target's illusory duplicates and what came of it, as in
   // AttackRoll.duplicate_roll. The face and the number needed are for the master and the
@@ -7332,6 +7735,24 @@ message CombatLogEntry {
   // CONDITIONS_CHANGED and ACTION_READIED: a concentration ended. Everyone who gets the entry reads it, but for one that
   // held a readied spell, and the entry of a Ready: the master and the readier's player alone (RN-10).
   bool concentration_ended = 140;
+
+  // ZONE_MEMBERS_SET: who came into and left an area's list. The master's alone; unset on every other line and for a
+  // player.
+  CombatLogZoneMembers zone_members = 137;
+
+  // The labels of the creatures the action of the line made fall prone, in the order they fell. A reader gets the creatures
+  // whose conditions they may read; a hidden one is in the master's copy alone. A creature the line already calls prone is
+  // not in it.
+  repeated string fell = 141;
+}
+
+// CombatLogZoneMembers is the line of an edit of who is in an area, in a combat without a map. The master's alone.
+message CombatLogZoneMembers {
+  // The combatants the edit put inside, and the ones it took out of both groups (combatant IDs). Empty when it did not.
+  repeated string added_ids = 1;
+  repeated string removed_ids = 2;
+  // The ones the edit put in the second group. Nobody is in two of the three lists.
+  repeated string near_ids = 3;
 }
 
 // CombatLogMountSave is the line of a rider's save to stay on its mount, or of its fall.
@@ -7429,6 +7850,7 @@ message CombatLogEffect {
   int32 exhaustion_before = 13;
   // ENDED: why ("duration", "ended_by_master", "concentration", "saved", "caster_left", "damage").
   // EXHAUSTION: "frenzy" when the level came from the end of a Berserker's frenzied rage.
+  // DAMAGE: what caught the creature; "moved" for the damage a mark fires when its bearer moves.
   string reason = 14;
   // SAVED, the master's line alone: the save failed and the master turned it into a success (`d20`,
   // `total` and `dc` are the failed roll), and the uses left after it. False and 0 for everyone else.
@@ -7447,11 +7869,11 @@ message CombatLogEffect {
   // A DAMAGE line whose damage is not rolled yet: amount is 0 and says nothing. The roll puts the
   // amount in this same line.
   bool awaits_roll = 22;
-  // A DAMAGE line of a zone whose damage was discarded before it landed (by the master, by a turn
-  // that passed over it, by a creature that left the fight or by its end). `amount` is what the
-  // damage's roll gave, read as an attack's discarded damage is; 0 when it was never rolled, and
-  // then it says nothing. A roll that came to 0 and was then discarded is 0 too, and reads as
-  // never rolled. Never true together with awaits_roll.
+  // A DAMAGE line of a zone or of an effect whose damage was discarded before it landed (by the master,
+  // by a turn that passed over it, by a creature that left the fight or by its end). `amount` is what
+  // the damage's roll gave, read as an attack's discarded damage is; 0 when it was never rolled, and
+  // then it says nothing. A roll that came to 0 and was then discarded is 0 too, and reads as never
+  // rolled. Never true together with awaits_roll.
   bool discarded = 23;
 }
 
@@ -7469,8 +7891,11 @@ enum CombatLogEffectChange {
   COMBAT_LOG_EFFECT_CHANGE_TEMP_HP = 8;
   // A spell's area moved (Moonbeam moved by its caster, Cloudkill drifting). A creature the
   // area catches (it came in, or began its turn there) is a SAVED or SAVE_FAILED line with
-  // `reason` zone_enter, zone_start, zone_cast, zone_end or zone_move, the roll, and the damage in `amount`.
+  // `reason` zone_enter, zone_start, zone_cast, zone_end, zone_move or zone_ram (a sphere run into it), the roll, and
+  // the damage in `amount`.
   COMBAT_LOG_EFFECT_CHANGE_ZONE_MOVED = 9;
+  // The master edited who is in an area (CombatLogEntry.zone_members). The master's line alone.
+  COMBAT_LOG_EFFECT_CHANGE_ZONE_MEMBERS_SET = 10;
 }
 
 // CombatLogLegendarySpent is the master's line of a spend of legendary actions.
@@ -7570,7 +7995,9 @@ message CombatLogReadied {
   // The trigger, in the player's own words.
   string trigger_text = 2;
   ReadiedKind kind = 3;
-  // The attack's, the standard action's or the spell's key; empty for a move.
+  // The attack's, the standard action's or the spell's key; empty for a move. For a held cantrip made with a weapon it is the
+  // attack line's key ("<spell>@<weapon>"), and Combatant.concentration_spell names the spell while the action is
+  // held.
   string action_key = 4;
   // Its name in Portuguese, when the content has one.
   string action_name_pt = 5;
@@ -7649,7 +8076,7 @@ message CombatLogSpell {
   // The caster stopped concentrating on a spell to cast this one. Everyone who gets the entry reads it, but for one that
   // held a readied spell: the master and the caster's player alone (RN-10).
   bool concentration_ended = 34;
-  // The cast laid its area on the map as a zone (Encounter.zones), whose card says what the spell leaves to the master.
+  // The cast laid its area as a zone (Encounter.zones), on the map or without one, whose card says what the spell leaves to the master.
   // Only the master. For everybody else it is false and means "not told", NOT "no area was laid". It says what the cast
   // did: a zone that ends or is taken away later does not change it.
   bool zone_laid = 35;
@@ -7738,7 +8165,9 @@ message CombatLogDamage {
   // The dice. Only the master and the actor's player get them.
   DiceRoll roll = 2;
   // The damage (for the target's player, the damage they take). Zero until
-  // rolled.
+  // rolled. Once the master applied it, a player who does not own a character target
+  // reads, on an attack's line, what TrapDamageDone.amount says, and on the line of a
+  // spell or of a creature's action the amount as rolled.
   int32 amount = 3;
   string damage_type_key = 4;
   string damage_type_pt = 5;
@@ -7793,6 +8222,15 @@ message CombatLogDamage {
   // before the rest became a death save failure (SRD 5.1). 0 for a character above 0 hit points. Only the master and the
   // target's own player.
   int32 temp_hp_absorbed = 22;
+}
+
+// CombatLogSecondCreature is the second creature of an attack's line: its damage reads as
+// a damage line on that creature does. The master and the creature's own player read what
+// landed; the other players read it as rolled, never what it resists.
+message CombatLogSecondCreature {
+  string target_id = 1;
+  string target_label = 2;
+  CombatLogDamage damage = 3;
 }
 
 // GetCombatHighlightsRequest names the combat.
@@ -7957,7 +8395,13 @@ message TrapDamageDone {
   // creature took it at once.
   PendingDamageStatus status = 2;
   DiceRoll roll = 3;
-  // What lands: half the roll for a creature that passed a save that halves.
+  // The damage: half the roll for a creature that passed a save that halves. Once
+  // applied, what the master applied (the steps of the target's resistance,
+  // vulnerability or immunity, or the master's own number). A player who does not own
+  // the target reads an NPC's or a creature's damage that its modifiers changed as
+  // rolled, applied or not; and a character's applied one as the number the master
+  // sent, if he sent one, else the roll through the modifiers that player reads, none
+  // of an effect hidden from them or for its owner alone (RN-10, RN-20).
   int32 amount = 4;
   string damage_type_key = 5;
   string damage_type_pt = 6;

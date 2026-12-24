@@ -234,6 +234,13 @@ func creaturesChangedEvent(ownerUserID string) live.Event {
 	}
 }
 
+// tellCreaturesLeft tells, after the commit, the player whose creatures a lost concentration sent away.
+func (c *combatTx) tellCreaturesLeft(ownerUserID string) {
+	if h := c.news(); h != nil && ownerUserID != "" {
+		h.tell(c.session.CampaignID, creaturesChangedEvent(ownerUserID))
+	}
+}
+
 // publishCreaturesOfCombat tells the owners of the creatures in cs (and the
 // master) that their lists changed: a combat ended and wrote the hit points back.
 func (s *Service) publishCreaturesOfCombat(campaignID string, cs []playdb.Combatant) {
@@ -534,7 +541,7 @@ func (s *Service) EndConcentration(
 		return nil, s.dbError(ctx, "end a concentration", err)
 	}
 	out, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
-		s.publishConcentrationEnded(ctx, m.CampaignID, combID, d)
+		s.publishConcentrationEnded(ctx, m.CampaignID, combID, d, res.released)
 	})
 	if err != nil {
 		return nil, err
@@ -582,8 +589,9 @@ func (s *Service) endConcentrationTx(ctx context.Context, c *combatTx, m authz.M
 // publishConcentrationEnded tells what an ended concentration changed: the combat,
 // its log (unless the combatant is hidden) and the owner of the creatures that
 // went with it.
-func (s *Service) publishConcentrationEnded(ctx context.Context, campaignID, combID string, d *encounterData) {
-	s.publishEncounterChanged(ctx, campaignID, d.enc)
+func (s *Service) publishConcentrationEnded(ctx context.Context, campaignID, combID string, d *encounterData, released endReaders) {
+	released.see(combID)
+	s.publishReaders(ctx, campaignID, d, released)
 	i := slices.IndexFunc(d.cs, func(c playdb.Combatant) bool { return c.ID == combID })
 	s.publishLogChanged(ctx, campaignID, d.enc.ID, i >= 0 && !d.cs[i].Hidden)
 	if i >= 0 && d.cs[i].UserID != nil {
@@ -595,6 +603,10 @@ func (s *Service) publishConcentrationEnded(ctx context.Context, campaignID, com
 // lasted only while it did (RN-22, MR-037), and notes what an undo puts back in
 // the event: the concentration, the creatures and the Hunter's Mark.
 func (s *Service) stopConcentrating(ctx context.Context, c *combatTx, target playdb.Combatant, ev *actionEvent) error {
+	was, err := readEndState(ctx, c)
+	if err != nil {
+		return err
+	}
 	if err := c.q.SetCombatantConcentration(ctx, playdb.SetCombatantConcentrationParams{ID: target.ID}); err != nil {
 		return fmt.Errorf("end the concentration: %w", err)
 	}
@@ -604,10 +616,22 @@ func (s *Service) stopConcentrating(ctx context.Context, c *combatTx, target pla
 			return err
 		}
 	}
-	var err error
 	if ev.Dismissed, err = s.endSummons(ctx, c, target); err != nil {
 		return err
 	}
-	// The effects the concentration held end with it (RN-22).
-	return s.endConcentrationEffects(ctx, c, target, endConcentration)
+	// The effects and the areas the concentration held end with it (RN-22); the event names the areas, for the undo.
+	before := len(c.endedZones)
+	err = s.endConcentrationEffects(ctx, c, target, endConcentration)
+	ev.EndedZones = slices.Clone(c.endedZones[before:])
+	if err != nil {
+		return err
+	}
+	is, err := readEndState(ctx, c)
+	if err != nil {
+		return err
+	}
+	read, err := s.changedReaders(ctx, c, was, is, target.ID)
+	read.ended = true
+	c.released.add(read)
+	return err
 }

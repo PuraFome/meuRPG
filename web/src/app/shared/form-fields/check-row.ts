@@ -3,8 +3,8 @@ import { MatIconModule } from '@angular/material/icon';
 
 /**
  * A checkbox with its words beside it, the whole row a 44 px target: a real checkbox under a 24 px box that shows a check
- * (the accent only when it is checked, and the check itself says so). `<ng-content>` is anything after the words, such as the
- * "Da mesa" tag.
+ * (the accent only when it is checked, and the check itself says so). `<ng-content>` is anything after the words; an element with
+ * `appRowTag`, such as the "Da mesa" tag, goes right after the label.
  */
 @Component({
   selector: 'app-check-row',
@@ -14,7 +14,10 @@ import { MatIconModule } from '@angular/material/icon';
       <input type="checkbox" class="mr-visually-hidden" [checked]="checked()" [disabled]="disabled()" [attr.aria-invalid]="ariaInvalid() || null" [attr.aria-describedby]="describedby() || null" [attr.data-field]="path() || null" (change)="toggled.emit(!checked())" />
       <span class="box" aria-hidden="true"><mat-icon>check</mat-icon></span>
       <span class="text">
-        <span class="label" [class.label--strong]="sub() !== ''">{{ label() }}</span>
+        <span class="line">
+          <span class="label" [class.label--strong]="sub() !== ''">{{ label() }}</span>
+          <ng-content select="[appRowTag]" />
+        </span>
         @if (sub() !== '') {
           <span class="sub">{{ sub() }}</span>
         }
@@ -71,6 +74,13 @@ import { MatIconModule } from '@angular/material/icon';
       flex-direction: column;
       min-width: 0;
       padding: var(--mr-space-1) 0;
+    }
+
+    .line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      column-gap: var(--mr-space-2);
     }
 
     .label {

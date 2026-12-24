@@ -9,6 +9,9 @@ The code is `combat_events.go`, `combat_log.go`, `combat_log_rolls.go` and `comb
 `ListCombatLog` builds the log from the combat's `session_events` (the `encounter_id` column), from the latest round to the first.
 Each line is structured (kind, round, who did it and to whom, the attack or action and its Portuguese name, the rolls, the result, the damage and type); the Portuguese sentence is the app's (`logLine` in `combat-log.ts`, one builder per kind).
 An attack's events (the roll, the damage, the "Aplicar") become one line, the attack's.
+A [hit with no damage](attacks-and-damage.md#damage-figures-of-a-stat-blocks-attack) has no damage events: its line says it hit and has no `damage`.
+The master's "Aplicar" or "Descartar" of an area's or an effect's damage that waited joins the line that opened it.
+A line also names who its action made fall prone (`CombatLogEntry.fell`, "Toren ficou Derrubado."), for every kind of line; a creature the line already calls prone is not in it.
 
 The log contains: the start and end of the combat; attacks (with the damage, the amount the master applied in place of the rolled one, and the concentration reminder); spells cast (one line with the result on each target); reactions; death saves and the confirmed death; conditions and the end of concentration; standard and feature actions; the movement on turn; a rider's mount and dismount; and, for the master only, an NPC's HP adjustment, the show/hide, the monsters added (`COMBAT_LOG_KIND_MONSTERS_ADDED`, also before round 1), the legendary actions spent on a text option (`COMBAT_LOG_KIND_LEGENDARY_SPENT`) and the offers made by hand.
 The line of a legendary spend reads "Draco gastou 2 ações lendárias: Wing Attack", the option as the SRD names it.
@@ -57,6 +60,7 @@ A readied spell's pass and the end of its concentration write `READIED_LOST` (st
 The fire itself writes no line: the window tells it.
 Initiative, turn order and NPC reinforcements are not log lines.
 A player's character that comes into a running fight is one (`COMBAT_LOG_KIND_COMBATANT_JOINED`), a `combatants_added` event of its own, read by whoever sees the combatant.
+The answer to a feature's offer is a `HIT_RIDER` line with the feature's name (`source_name_pt`); one that leaves a lasting effect has `choice` APPLY, and when that effect is not every player's to read, the line is the master's, the attacker's player's and, unless the effect's lines are hidden, the target's player's.
 
 | What | The master | The player |
 | --- | --- | --- |
@@ -73,10 +77,13 @@ A player's character that comes into a running fight is one (`COMBAT_LOG_KIND_CO
 | A Parry that changed nothing | No line | No line |
 | A Cutting Words line while the replayed roll waits for its roller | The die and "(aguardando a rolagem)", with no total, armor class or outcome | "diminuiu", the same text whatever the question; completed only when that player hears the final event |
 | Conditions | All | Those of the combatants they see |
+| Who fell prone (`fell`) | All | Their own characters and the creatures they see; never one hidden now, or hidden or unseen by them when it happened |
 | "Morrendo" | Yes | Never: "Caído", with the counts (public unless the table hides them); "Estável" and "Morto" are for all |
 | HP after the damage (`hit_points_after`) | Yes | Never (RN-20) |
 | Anyone's AC | Not part of the log | Never |
 | An NPC's HP adjustment, show/hide | Yes | None |
+| An NPC's Hide attempt | The line, and what was decided | "Tentou se esconder" of an NPC they see, with no total; never the decision (see [Contests](contests.md)) |
+| A Help with an attack | The line | None when they do not see the helper, the ally or the creature aimed at |
 | `undoable_event_id`, `undoable` | The last action | Never |
 
 On a fogged map, each event is also stamped with the users who saw its NPCs (see [Combat under fog](fog.md)).
@@ -169,13 +176,14 @@ An `EFFECT` line with change `ENDED` carries `unused` when the effect was an on-
 It is stored in the line's event and read by the same readers as the line.
 The event of a call that went past a rule keeps `rules_passed` and the combatant that broke it; `CombatLogEntry.rules_passed` carries them only to the master and that combatant's player ([the master's warning](combat.md#the-masters-warning)).
 
-The kinds include `encounter_started`, `initiative_submitted`, `initiative_order_set`, `combat_begun`, `turn_ended`, `turn_part_ended`, `combatant_moved`, `combatant_hidden_set`, `combatants_added`, `combatant_removed`, `encounter_ended`, `attack_rolled`, `damage_rolled`, `damage_applied`, `damage_discarded`, `action_taken`, `hit_points_adjusted`, `action_undone`, `spell_cast`, `reaction_used`, `reaction_declined`, `death_save_rolled`, `death_confirmed`, `conditions_set`, `legendary_action_spent` (the master's text spend of a legendary action), `gear_swapped` (a weapon, shield or armor drawn or stowed in the combat; see [Undo](undo.md)), `mount_kind_set` (the master's mark of a willing mount; it writes no line of the log, see [Mounted combat](movement.md#mounted-combat)), `combatant_mounted` and `combatant_dismounted` (`COMBAT_LOG_KIND_MOUNTED` and `COMBAT_LOG_KIND_DISMOUNTED`, the master's alone when either row is hidden), `feature_used` (a use of a feature, `COMBAT_LOG_KIND_FEATURE_USED`: the audience of an action, the numbers for the master and the user's player; see [Feature state](feature-state.md#using-a-feature)), and the kinds of the features around combat (reactions, contests, traps, wild shape, effects, exhaustion, and `spell_zone_triggered` and `spell_zone_moved` for the areas spells keep on the map, which read as effect lines; see [Spell zones](spell-zones.md)).
+The kinds include `encounter_started`, `initiative_submitted`, `initiative_order_set`, `combat_begun`, `turn_ended`, `turn_part_ended`, `combatant_moved`, `combatant_hidden_set`, `combatants_added`, `combatant_removed`, `encounter_ended`, `attack_rolled`, `damage_rolled`, `damage_applied`, `damage_discarded`, `action_taken`, `hit_points_adjusted`, `action_undone`, `spell_cast`, `reaction_used`, `reaction_declined`, `death_save_rolled`, `death_confirmed`, `conditions_set`, `legendary_action_spent` (the master's text spend of a legendary action), `gear_swapped` (a weapon, shield or armor drawn or stowed in the combat; see [Undo](undo.md)), `mount_kind_set` (the master's mark of a willing mount; it writes no line of the log, see [Mounted combat](movement.md#mounted-combat)), `combatant_mounted` and `combatant_dismounted` (`COMBAT_LOG_KIND_MOUNTED` and `COMBAT_LOG_KIND_DISMOUNTED`, the master's alone when either row is hidden), `feature_used` (a use of a feature, `COMBAT_LOG_KIND_FEATURE_USED`: the audience of an action, the numbers for the master and the user's player; see [Feature state](feature-state.md#using-a-feature)), and the kinds of the features around combat (reactions, contests, traps, wild shape, effects, exhaustion, `spell_zone_triggered` and `spell_zone_moved` for the areas spells keep on the map, which read as effect lines, and `spell_zone_members_set`, the edit of who is in an area without a map; see [Spell zones](spell-zones.md)).
 `mount_save_rolled` and `rider_thrown` are the events of a rider's save (`COMBAT_LOG_KIND_MOUNT_SAVE`, `COMBAT_LOG_KIND_RIDER_THROWN`): a save that holds is one line, and a fall is the line of `rider_thrown` alone.
 The master and the rider's player read the d20, the total and the DC; another player reads only the outcome.
 The master's line says when no square next to the mount was free.
 The lines are the master's alone when the rider or the mount is hidden (RN-10).
 A rider that lands on its feet through the dismount window has the reaction line "usou a reação para desmontar de pé", and a rider that falls from it has the line of `rider_thrown` with no cause (`MOUNT_SAVE_CAUSE_UNSPECIFIED`) and no DC.
 The dismount's own answer writes `reaction_answered`, and a pass is no line of its own.
+`concentration_save_asked` is the save the master asked (`AskConcentrationSave`): the line of a save when the call rolled it, and, while it waits, "Teste de concentração pedido a <nome>.", the master's alone. It is the one reaction line that has `undoable`, while it is the last action; once the owner answers, the answer has its own line and the ask's stays.
 The infusion events are `infusion_infused`, `infusion_moved` and `infusion_ended`.
 They are session events with no combat of their own.
 `Service.InfusionChanged` writes one for each change of an Artificer's records when the campaign has an open session, and none when it has none.

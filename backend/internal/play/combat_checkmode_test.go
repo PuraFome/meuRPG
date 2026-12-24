@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
@@ -71,7 +72,7 @@ func TestCheckMode_InACombat(t *testing.T) {
 	e := c.refresh(t)
 
 	wantCheckMode(t, "plain check", a.checkModeFor(t, toren, "skill:perception", "wis", true), combat.ModeNormal, nil, nil, 0, 0)
-	wantCheckMode(t, "plain stealth check", a.checkModeFor(t, toren, skillStealth, "dex", true), combat.ModeNormal, nil, nil, 0, 0)
+	wantCheckMode(t, "plain stealth check", a.checkModeFor(t, toren, contestrule.SkillStealth, "dex", true), combat.ModeNormal, nil, nil, 0, 0)
 	wantCheckMode(t, "plain save", a.checkModeFor(t, toren, "", "wis", false), combat.ModeNormal, nil, nil, 0, 0)
 
 	// A condition that gives disadvantage on checks, but not on every save.
@@ -120,9 +121,9 @@ func TestCheckMode_BonusesAndDiceOfEffects(t *testing.T) {
 	wantCheckMode(t, "guidance on a save", a.checkModeFor(t, toren, "", "wis", false), combat.ModeNormal, nil, nil, 0, 0)
 	a.mustAddEffect(t, e, "spell:pass-without-trace", []string{"Toren"}, withCaster(t, a, "Pensantus"))
 	// The second spell of the same caster ends the first (one concentration): guidance is gone.
-	wantCheckMode(t, "pass without trace on stealth", a.checkModeFor(t, toren, skillStealth, "dex", true), combat.ModeNormal, nil, nil, 10, 0)
+	wantCheckMode(t, "pass without trace on stealth", a.checkModeFor(t, toren, contestrule.SkillStealth, "dex", true), combat.ModeNormal, nil, nil, 10, 0)
 	wantCheckMode(t, "pass without trace on another skill", a.checkModeFor(t, toren, "skill:perception", "wis", true), combat.ModeNormal, nil, nil, 0, 0)
-	wantCheckMode(t, "pass without trace on a save", a.checkModeFor(t, toren, skillStealth, "dex", false), combat.ModeNormal, nil, nil, 0, 0)
+	wantCheckMode(t, "pass without trace on a save", a.checkModeFor(t, toren, contestrule.SkillStealth, "dex", false), combat.ModeNormal, nil, nil, 0, 0)
 }
 
 func TestCheckMode_OutsideACombat(t *testing.T) {

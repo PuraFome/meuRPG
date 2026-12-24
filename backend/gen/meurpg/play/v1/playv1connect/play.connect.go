@@ -1131,7 +1131,11 @@ type PlayServiceClient interface {
 	//     NO_OPEN_SESSION); EncounterBlocked: WILD_SHAPE_BEAST_NOT_ALLOWED (not one
 	//     of the beasts the level allows, or no Wild Shape), ALREADY_IN_WILD_SHAPE,
 	//     NO_USES, and in a combat the turn gates (NOT_ACTIVE, the turn is not
-	//     the character's, the action is used).
+	//     the character's, the action is used). In and outside a combat:
+	//     COMBATANT_DOWN (the character has 0 hit points or is Unconscious) and,
+	//     for a new form but not for `stay`, CANNOT_ACT (another condition that
+	//     incapacitates). Outside a combat a player's call counts only the
+	//     effects the player reads.
 	AssumeWildShape(context.Context, *connect.Request[v1.AssumeWildShapeRequest]) (*connect.Response[v1.AssumeWildShapeResponse], error)
 	// LeaveWildShape takes the druid back to its own shape ("Voltar à forma
 	// normal"): a bonus action in a combat, on its turn (the master's costs
@@ -2718,7 +2722,11 @@ type PlayServiceHandler interface {
 	//     NO_OPEN_SESSION); EncounterBlocked: WILD_SHAPE_BEAST_NOT_ALLOWED (not one
 	//     of the beasts the level allows, or no Wild Shape), ALREADY_IN_WILD_SHAPE,
 	//     NO_USES, and in a combat the turn gates (NOT_ACTIVE, the turn is not
-	//     the character's, the action is used).
+	//     the character's, the action is used). In and outside a combat:
+	//     COMBATANT_DOWN (the character has 0 hit points or is Unconscious) and,
+	//     for a new form but not for `stay`, CANNOT_ACT (another condition that
+	//     incapacitates). Outside a combat a player's call counts only the
+	//     effects the player reads.
 	AssumeWildShape(context.Context, *connect.Request[v1.AssumeWildShapeRequest]) (*connect.Response[v1.AssumeWildShapeResponse], error)
 	// LeaveWildShape takes the druid back to its own shape ("Voltar à forma
 	// normal"): a bonus action in a combat, on its turn (the master's costs

@@ -7,6 +7,7 @@ import (
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // Cutting Words on an ability check and on an NPC's spell attack roll (SRD, College of Lore):
@@ -129,7 +130,7 @@ func TestCuttingWordsTakesTheDieOffAnNPCsHide(t *testing.T) {
 	t.Parallel()
 	c := cuttingArena(t, charactersv1.CuttingWordsAsk_CUTTING_WORDS_ASK_ALL)
 	c.advance(t, "Goblin")
-	if _, err := c.hide(t, c.master, "Goblin", actionHide, 14); err != nil {
+	if _, err := c.hide(t, c.master, "Goblin", contestrule.ActionHide, 14); err != nil {
 		t.Fatalf("Hide() error = %v", err)
 	}
 	if n := len(c.state(t, c.master).GetHideAttempts()); n != 0 {

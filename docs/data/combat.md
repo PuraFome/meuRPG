@@ -89,6 +89,8 @@ erDiagram
         uuid encounter_id FK
         uuid grappler_id FK
         int4 taken_ft
+        text action_key
+        boolean restrained
     }
     combat_hide_attempts {
         uuid id PK
@@ -227,6 +229,7 @@ For a `creature`, `character_id` and `user_id` are the **owner's**, and `creatur
 | Mount | `mounted_on_id` (`UUID NULL`) is on the rider: the combatant it sits on, `NULL` when it rides nothing. A foreign key to `combatants` sets it back to `NULL` when the mount's row goes, `combatants_mounted_on_not_self` refuses a row that rides itself, and the partial unique index `combatants_mounted_on_id_idx` lets a mount carry one rider. `mount_kind` (`TEXT NOT NULL DEFAULT ''`, `combatants_mount_kind_valid`) is on the mount: `''` is not a willing mount, `controlled` obeys its rider and `independent` keeps its own turn; the master sets it. `mount_prior_init` (`JSONB NULL`, a JSON object) is `NULL` or the object `{"initiative": <total or null>, "face": <d20 or null>, "tie": <bool>, "bonus": <number>, "after": <id of the combatant before it in the order>}` (the initiative, the d20, the master's order and the bonus of a mount). Mounting a `controlled` mount writes it, and a dismount, or anything that unseats the rider, reads it and sets the column back to `NULL`. `mount_move_used` (`BOOL NOT NULL DEFAULT false`) says the rider already mounted or dismounted in this move; the start of its turn clears it, and `MountCombatant` and `DismountCombatant` set it. The rider's `grid_col` and `grid_row` always equal its mount's while it rides. See [Movement](../architecture/play/movement.md#mounted-combat). |
 | Columns nothing reads | `sneak_attack_turn`, `colossus_slayer_turn` and `table_once_turns` (JSON `{"<feature key>": "<turn>"}`) stay in the table, but nothing reads or writes them: `feature_state` holds their marks. The migration copied the marks of every row into `feature_state`, and a deploy waits for no open game session, so no combat is live across it and the old columns are not read again. |
 | Conditions | `conditions` (SRD keys, at most 20) and `condition_sources` (JSON), `concentration_spell`, `exhaustion_level` (0 to 6). `concentration_name_seen` (`BOOL NULL`) is the master's choice of whether the players read the spell's name; `NULL` is nothing chosen: the party's name is read, unless its concentration holds an effect the master hid. |
+| Damage figures | `attack_figures` (`TEXT[]`): the figures of stat block attacks the master chose, until the fight ends: `enlarged`, `small_or_medium_form` (the creature's) and `two_hands:<attack key>` (one attack's). |
 | What lasting effects leave | `effect_conditions`, `effect_ac_bonus`, `effect_ac_min` (the floor under the armor class, 0 to 60), `effect_climb` (a climbing speed equal to the walking one), `effect_speed_pct` (0 to 400), `effect_speed_add_ft`, `effect_no_action`, `effect_no_move`, `effect_no_reaction` (the Open Hand technique), `hp_max_base`: worked out again after every change to the effects. |
 | Bardic Inspiration | `inspiration_sides`, `inspiration_from`, `inspiration_expires_round`: all `NULL` together or a valid die (6, 8, 10, 12; round at least 1). Ends with the combat. |
 | Spent resources of an NPC | `slots_used` (JSON: slots, pact slots and resource uses an NPC spent in this combat; a persistent NPC joins with the count of `npc_spell_use`, see [below](#npc_spell_use)). |
@@ -253,6 +256,7 @@ The damage of a strike that hit, from the d20 to the end (MR-012, MR-014).
 `status` is `awaiting_reaction` (the strike hit a character who can cast Shield), `awaiting_roll` (damage to roll), `awaiting_group_sum` (the master took a part out of a typed group: the sum of the type in `awaited_damage_type_key` is to be rolled; the column is empty otherwise), `rolled` (rolled on a player character, waiting for the master), `applied` or `discarded`.
 
 - Dice: `dice_count` (already doubled on a critical, or the usual dice under "max plus roll"), `dice_sides`, `dice_bonus`; `critical_max` is what a critical adds without rolling (the maximum of the dice, only under that rule), `critical_max_rule` records the rule at the hit; `extra_dice` and `savage_dice` are the weapon dice a feature adds to a melee critical (Brutal Critical, Savage Attacks), always rolled.
+- `figure` (`NULL` for the figure listed first) is which figure of a stat block's attack these dice are (`two_hands`, `thrown`). A row with no dice, no bonus, no damage type and no part in `parts` that adds damage, from an attack, is a hit with nothing to roll: no one rolls or applies it (see [Attacks and damage](../architecture/play/attacks-and-damage.md#damage-figures-of-a-stat-blocks-attack)).
   All are **copied from the sheet** when the strike hits, so changing the sheet later does not touch an open roll.
   Zero dice is a fixed number.
 - Result: `faces`, `physical` and `amount` are what was rolled (or the typed sum), `NULL` until rolled; `amount` counts a table's roll minimum on the dice, and `faces` keep what came up; `damage_type` is the content key (`damage-type:fire`); `parts`, `part_rolls`, `steps` (the resistance, vulnerability and immunity steps per damage type) and `after_steps` hold the breakdown; `landed_before` is an NPC's HP before the damage, to give back what a removed extra took; `taken` is what landed after temporary HP absorbed its share (a cast's rows for one target add up to the concentration save's damage, RN-22; an undo clears it); `applied_amount` is what the master applied when it was not `amount`.
@@ -262,7 +266,7 @@ The damage of a strike that hit, from the d20 to the end (MR-012, MR-014).
 - Counted dice: `counted_dice` (`JSONB NOT NULL DEFAULT '[]'`) lists the dice of a damage with no parts of its own that a table's `roll_minimum` raised, as `{i, face, to, source_key}`: the index in `faces`, what the die showed, what it counts as and the content key of the feature.
   It is `[]` when no die was raised.
   The damage of a hit with parts keeps the same in each part of `part_rolls`.
-- Spells: rows of one cast share `cast_id` (a label, no foreign key; an area rolls the damage once for all); `healing` marks a heal, `half` a target that passed the save (`amount` is half, rounded down, `roll_total` the whole roll); `attack_total` is the strike total while waiting for Shield; `attack_armor_class` is the AC the strike was compared with (sheet, `ac_bonus` and cover, MR-034), `NULL` on damage opened before the column existed; `effect_source_key` is the key of the lasting effect that dealt the damage when a turn starts under it (the web that burns).
+- Spells: rows of one cast share `cast_id` (a label, no foreign key; an area rolls the damage once for all); the row of a weapon cantrip's second creature has the hit's pending damage id as `cast_id` and the spell as `attack_key`; `healing` marks a heal, `half` a target that passed the save (`amount` is half, rounded down, `roll_total` the whole roll); `attack_total` is the strike total while waiting for Shield; `attack_armor_class` is the AC the strike was compared with (sheet, `ac_bonus` and cover, MR-034), `NULL` on damage opened before the column existed; `effect_source_key` is the key of the lasting effect that dealt the damage when a turn starts under it (the web that burns).
 - **Trap damage in a combat:** `attacker_id` is `NULL`, `trap_point_id` names the trap, `attack_key` is `trap`, and the row is born already rolled: `rolled` for a player character and `applied` for an NPC or creature.
   A `CHECK` requires an attacker, a trap or an effect source (`effect_source_key`).
 - Never sent to a player: `attack_armor_class` and the NPC-side numbers (RN-20).
@@ -319,7 +323,7 @@ Columns: `source_id` (a Berserker's frenzy has its own combatant as source), `en
 An on-hit effect (`weapon_hit_damage`) that ends with `spent_at` still `NULL` writes `unused: true` in the payload of its `lasting_effect_ended` event, so the log line says it ended with no hit.
 `combatant_states_effect_valid` requires the effect columns on an `effect`.
 
-`hit_riders` are the offers a hit makes: the monk's (RN-35) and the master's, for an attack with a rider of an NPC, a character's creature or a beast form (RN-40). Columns: the attacker, the target, `kind` (`open_hand`, `stunning_strike`, `creature`; `hit_riders_kind_valid`), the `round` of the hit, and `used` with `choice` once answered. A `creature` offer also has `action_key`, the stat block action it comes from ("monster:ghoul#claws"), and `pending_id`, the damage whose landing opened it, so that undoing that damage takes the offer back and an attack offers once for each damage.
+`hit_riders` are the offers a hit makes: the monk's (RN-35) and the master's, for an attack with a rider of an NPC, a character's creature or a beast form (RN-40). Columns: the attacker, the target, `kind` (`open_hand`, `stunning_strike`, `creature`, `reminder`, `feature`; `hit_riders_kind_valid`), the `round` of the hit, and `used` with `choice` once answered. A `creature` offer also has `action_key`, the stat block action it comes from ("monster:ghoul#claws"), and `pending_id`, the `pending_damages` row whose landing opened it (for a hit with no damage, the hit's own row once it closes), so that undoing that damage takes the offer back and an attack offers once for each damage. A `reminder` (RN-40, the master's alone) has the same two columns; closing it sets `used` with `choice` `decline`. A `feature` offer is a feature's push, pull or lasting effect (`pending_id` too) and has `turn_key`, the turn it was opened in: it counts until that turn ends.
 
 ## `npc_spell_use`
 
@@ -333,16 +337,22 @@ The master alone reads what the row holds, as it reads the combatant's (RN-20, R
 
 ## `spell_zones`
 
-`spell_zones` are the areas spells keep on the map while they last (RN-37): Spirit Guardians, Moonbeam, Cloudkill, Web, Grease, Entangle, Fog Cloud, Darkness, Stinking Cloud, Silence, Spike Growth and Wall of Fire.
+`spell_zones` are the areas spells keep on the map while they last (RN-37): Spirit Guardians, Moonbeam, Cloudkill, Web, Grease, Entangle, Fog Cloud, Darkness, Stinking Cloud, Silence, Spike Growth, Wall of Fire and Flaming Sphere.
 A row belongs to the combat (`encounter_id`) and to its caster (`owner_id`), and goes away with either.
-`spell_key` and `cast_id` (the id of the cast that made it, which the undo of the cast finds it by); `slot_level`; `origin_col`, `origin_row` and `squares` (JSON, `[[col,row],...]`, at most 4,096: where it stands now, after the walls cut it).
+`ended_at` (migration 00396) is when the area ended with its caster's concentration; `NULL` while it is on the map.
+A row with `ended_at` is kept for the master's undo of that end: no read or write of the live areas sees it (every such query says `ended_at IS NULL`, held by a test of `archtest`), and only the undo clears it.
+An area ended by its time or by the master's "Encerrar zona" is deleted, and so is one whose cast is undone.
+`spell_key` and `cast_id` (the id of the cast that made it, which the undo of the cast finds it by); `slot_level`; `origin_col`, `origin_row` and `squares` (JSON, `[[col,row],...]`, at most 4,096: where it stands now, after the walls cut it; for Flaming Sphere, which covers its origin square alone, `squares` keeps the squares near it, that one and the ones around it that no wall cuts off).
 The limit is 4,096 because Fog Cloud cast with a 9th-level slot is a sphere of 180 feet of radius, 4,053 squares (migration 00296).
 The cast keeps what a trigger needs, so none reads the caster's sheet: `save_ability`, `save_dc`, `damage_dice` (at the slot level, such as `3d8`) and `damage_type` (the one the caster picked).
 A wall (Wall of Fire) keeps how it was laid: `wall_side` (`left`, `right`, `inner`, `outer`, or empty for a zone that is no wall), `wall_dx` and `wall_dy` (the way a straight wall runs, each -1, 0 or 1; 0 for a ring) and `wall_length_ft` (the length or the ring's diameter, a multiple of 5 up to 60; 0 for a zone that is no wall), so the squares the damage reaches are worked out again from them (migration 00311).
 `concentration` says the owner's concentration holds the zone; `started_round` and `ends_round` (the round whose start of the owner's turn ends it; `NULL` for one with no time).
 `hit_marks` is JSON, `{combatant id: "<round>:<first combatant of the turn>"}`: the turn each creature was last caught on, so that a zone catches a creature once on a turn.
-A catch at the cast adds `:cast` to the mark and one at the end of a turn adds `:end`, so each kind of catch asks once.
-`def` is JSON, `{shape, size_ft, placement, movement, save, on_enter, on_start, corners}`: the definition of a zone the table's own spell keeps, kept at cast time (migration 00268); `NULL` for the SRD's twelve, whose definition is the code's.
+A catch at the cast adds `:cast` to the mark, one at the end of a turn adds `:end` and a ram adds `:ram`, so each kind of catch asks once.
+`def` is JSON, `{shape, size_ft, placement, movement, save, on_enter, on_start, corners}`: the definition of a zone the table's own spell keeps, kept at cast time (migration 00268); `NULL` for the SRD's thirteen, whose definition is the code's.
+`members` (migration 00392) is for a combat without a map, where an area has no squares: `NULL` is a zone on a map, and an array, `[{"id": "<combatant>", "near": <bool>}]` of at most 200, is who is in the zone, `near` being the second group (the creatures near a sphere, or on a wall's burning side).
+Such a row keeps `squares` `[]` and origin 0,0, so the revision before the column reads it as a zone that covers no square; the Down of the migration deletes these rows.
+The event kind `spell_zone_members_set` (migration 00393) is the edit of that list.
 A zone is not a lasting effect: it has no single target, it carries squares, and its clock and its end are three places in the code ([Spell zones](../architecture/play/spell-zones.md)).
 
 ## `readied_actions`
@@ -353,6 +363,7 @@ The end of the combat deletes the rows.
 `round` is when it was readied, and `trigger_text` the player's own words, 1 to 200 characters.
 `kind` is `attack`, `spell`, `move` or `other`.
 `action_key` is the attack's, the standard action's or the spell's key, and `action_name_pt` its name when it was readied.
+For a held cantrip made with a weapon it is the attack line's key, `<spell>@<weapon>`, and the combatant's `concentration_spell` is `readied` while the row waits; the API names the spell only then.
 `move_ft` is the most speed of a move on any surface at Ready, as at the start of a turn.
 `spell_cast_id` is the held cast of a spell, `NULL` for a spell attack cantrip (released as an attack).
 `slot_level` is the level of the slot a readied spell spent at Ready, 0 for a cantrip and for every other kind (`readied_actions_slot_valid`).
@@ -370,7 +381,7 @@ No other player does (RN-10).
 
 - **`combat_contests`**: a grapple, shove or escape.
   `kind` is `contest` (both roll) or `escape_dc` (against a fixed `escape_dc`: the master's, or the stat block's of a rider); `purpose` is `grapple`, `shove` or `escape`; `status` is `awaiting_defender`, `awaiting_outcome`, `resolved` or `closed`; `initiator_roll` and `defender_roll` are JSON; `winner` is `initiator`, `defender` or `tie`; `shove_outcome` is `prone`, `push` or `stays`; `round` is the combat round.
-- **`combat_holds`**: who holds whom, one row per grappled creature (`grappled_id` is the primary key), with the `grappler_id`, `escape_dc` and `taken_ft`.
+- **`combat_holds`**: who holds whom, one row per grappled creature (`grappled_id` is the primary key), with the `grappler_id`, `escape_dc`, `taken_ft`, `action_key` (which attack made the hold, `NULL` for a won contest or a grapple by hand) and `restrained` (the hold itself gave Restrained).
   A won contest, a master's grapple by DC and a creature's grapple rider write it; `escape_dc` is the DC of the latter two, `NULL` for a contest.
   `taken_ft` is how far apart the two were when the master confirmed from past the reach the contested grapple, or the attack whose hit gave the hold, else 0: past the reach the hold ends only when they are farther apart than that.
 - **`combat_hide_attempts`**: a Stealth attempt: `hider_id`, `status` (`pending`, `applied`, `refused`), the `roll` (JSON), `refusal` text of 1 to 120 characters, `round`.

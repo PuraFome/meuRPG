@@ -1,0 +1,27 @@
+@let z = zone();
+@if ((!z.detailsHidden && (z.roundsLeft || z.concentration)) || z.occupants || z.near || z.noMap) {
+  <p class="zp__chips">
+    @if (!z.detailsHidden && z.roundsLeft) {
+      <span class="zp__chip"><mat-icon aria-hidden="true">schedule</mat-icon>{{ z.roundsLeft }}</span>
+    }
+    @if (!z.detailsHidden && z.concentration) {
+      <span class="zp__chip">{{ z.concentration }}</span>
+    }
+    @if (z.noMap; as nm) {
+      @for (g of nm.groups; track g.prefix) {
+        <span class="zp__chip zp__chip--here">
+          <span>{{ g.prefix }}:
+            @for (n of g.names; track n.id; let last = $last) {
+              {{ n.label }}@if (n.hidden) {<mat-icon aria-hidden="true">visibility_off</mat-icon><span class="mr-visually-hidden">, escondido</span>}@if (!last) {, }
+            }
+          </span>
+        </span>
+      }
+      @if (nm.empty) {
+        <span class="zp__chip">{{ nm.empty }}</span>
+      }
+    } @else if (z.occupants || z.near) {
+      <span class="zp__chip zp__chip--here">{{ z.occupants || z.near }}</span>
+    }
+  </p>
+}

@@ -19,6 +19,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/freeroll"
 	"github.com/PuraFome/meuRPG/backend/internal/play/infusion"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
 )
 
 // Stored events must keep decoding as the code changes. A session event is written once and read for
@@ -59,8 +60,8 @@ var actionEventKinds = []string{
 	"trap_triggered", "cover_set", "side_set", "mount_kind_set", "combatant_mounted", "combatant_dismounted", "opportunity_offered", "creature_summoned", "creature_dismissed",
 	"feature_used", "wild_shape_started", "wild_shape_ended", "familiar_sight", "door_opened", "hidden_reveal_answered", "combat_effect_ended",
 	"roll_mode_requested", "roll_mode_answered", "damage_part_removed", "state_changed", "reaction_answered",
-	"concentration_save_rolled", "mount_save_rolled", "rider_thrown", "character_revived", "lasting_effect_added", "lasting_effect_changed", "lasting_effect_ended",
-	"lasting_effect_visibility_changed", "lasting_effect_saved", "lasting_effect_triggered", "spell_zone_triggered", "spell_zone_moved", "exhaustion_changed",
+	"concentration_save_rolled", "concentration_save_asked", "mount_save_rolled", "rider_thrown", "character_revived", "lasting_effect_added", "lasting_effect_changed", "lasting_effect_ended",
+	"lasting_effect_visibility_changed", "lasting_effect_saved", "lasting_effect_triggered", "spell_zone_triggered", "spell_zone_moved", "spell_zone_members_set", "exhaustion_changed",
 	"contest_started", "contest_resolved", "contest_deferred", "contest_closed", "shove_resolved", "grapple_released",
 	"hide_attempted", "hide_resolved", "hide_ended", "help_given", "help_cleared", "surprise_set", "hit_rider", "legendary_action_spent", "recharge_rolled", "monster_reaction_mode_set", "sunlight_set", "beside_set", "concentration_name_set",
 	"action_readied", "readied_fired", "readied_lost", "held_roll_dropped",
@@ -122,6 +123,7 @@ var otherWriters = map[string][]storedShape{
 type vitalsEvent struct {
 	Before vitalsNumbers `json:"before"`
 	After  vitalsNumbers `json:"after"`
+	vitalsdiff.Asked
 }
 
 // extraShapes are the files of a kind that the same writer type writes in a second way.
@@ -259,7 +261,7 @@ func todaysPayload(kind string, s storedShape) ([]byte, error) {
 	var raw []byte
 	var err error
 	if kind == "character_vitals_adjusted" {
-		raw, err = vitalsPayload(storedVitals(1), storedVitals(2)) // the real writer's function
+		raw, err = vitalsPayload(storedVitals(1), storedVitals(2), vitalsdiff.Asked{DC: 1, CastID: "1"}) // the real writer's function
 	} else {
 		raw, err = json.Marshal(populatedPayload(s.typ))
 	}

@@ -145,7 +145,7 @@ test(
 // The DC is the master's unless the table's rule "Os jogadores veem a CD dos testes de resistência" is on (RN-24, RN-10).
 for (const showDC of [false, true]) {
   test(
-    `o dano em quem se concentra pede o teste ao dono: ele rola no app, e o ataque que deu o dano espera (${showDC ? 'com' : 'sem'} a CD)`,
+    `o dano em quem se concentra pede o teste ao dono: ele rola no app, e o combate espera (${showDC ? 'com' : 'sem'} a CD)`,
     { tag: ['@PM-04', '@RN-22'] },
     async ({ browser }) => {
       test.setTimeout(240_000);

@@ -17,8 +17,9 @@ func (b *overlayBuilder) checkSpellEffect(c *entryErrors, key, path string, ts *
 	return b.checkLastingEffect(c, key, path, ts, target, false)
 }
 
-// checkLastingEffect is checkSpellEffect for a spell or, with fromFeature, for the aura of a feature: that one may
-// take the number of a roll bonus from the bearer's ability, and carries no next-hit effect.
+// checkLastingEffect is checkSpellEffect for a spell or, with fromFeature, for an effect of a feature (its aura, its
+// use's effect, a hit_rider's): it carries no next-hit effect, and may name a bonus from the bearer's ability, which
+// only the aura works out (a hit_rider's effect refuses it itself).
 func (b *overlayBuilder) checkLastingEffect(c *entryErrors, key, path string, ts *TableSpell, target SpellTarget, fromFeature bool) *EffectDef {
 	e := ts.Effect
 	if e == nil {
@@ -157,11 +158,11 @@ func spellModifierRefusal(m EffectModifier, fromFeature bool) error {
 	case !fromFeature && (m.ValueAbility != "" || m.ValueMin != 0):
 		return modifierField("value_ability", "only a feature's aura takes a bonus from an ability")
 	case fromFeature && m.Kind == ModifierWeaponHitDamage:
-		return modifierField("kind", "a feature's aura gives no next-hit effect")
+		return modifierField("kind", "a feature's effect gives no next-hit effect")
 	case m.Kind == ModifierACBonus && m.Value < 0: // only the SRD's own effects take armor class away
 		return modifierField("value", "ac_bonus needs a value")
 	case m.Kind == ModifierSpeedAdd && m.Value < 0: // only the SRD's own effects take speed away
-		return modifierField("value", "speed_add needs a value in feet")
+		return modifierField("value", "speed_add takes speed away only in a hit_effect: 5 to 60 feet, in steps of 5")
 	case slices.Contains(refusedForTableSpell, m.Kind):
 		return modifierField("kind", "%s is not for a table spell", m.Kind)
 	case len(m.SaveAbilities) > 0:
@@ -179,8 +180,8 @@ func tableDisadvantageRefusal(m EffectModifier) error {
 	switch {
 	case m.Kind == ModifierAttackDisadvantage && m.Once:
 		return modifierField("once", "attack_disadvantage of a table spell lasts as the effect does, not for one roll")
-	case m.Kind == ModifierAttackDisadvantage && m.ExceptSource:
-		return modifierField("except_source", "attack_disadvantage of a table spell has no source to spare")
+	case m.ExceptSource:
+		return modifierField("except_source", "except_source is of the attack_disadvantage a hit leaves")
 	}
 	return nil
 }

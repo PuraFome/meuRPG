@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 
 	"connectrpc.com/connect"
 
@@ -29,8 +30,8 @@ import (
 // opened it stays applied, and the turn waits for the owner's answer (the app's die,
 // a typed d20 or "Deixar o mestre rolar por mim") or the master's.
 
-// concentrationEnd marks the event of a concentration that ended at 0 hit points, which
-// the undo of the damage takes back with it.
+// concentrationEnd marks the event of a concentration that ended at 0 hit points or because its
+// caster was incapacitated, which the undo of what caused it takes back with it.
 const concentrationEnd = "concentration_end"
 
 // damageLanded is what a damage did to its target, for what follows it.
@@ -62,10 +63,10 @@ func (s *Service) afterDamage(ctx context.Context, c *combatTx, target playdb.Co
 	if err := s.endEffectsOnDamage(ctx, c, &target, d.hit.Amount, dealer); err != nil {
 		return err
 	}
-	if isCreature(target) {
-		return nil
+	if err := s.offerFeatureRiders(ctx, c, target, d); err != nil { // a push, a pull or a lasting effect of the attacker's features (combat_feature_riders.go)
+		return err
 	}
-	if err := s.offerCreatureRider(ctx, c, target, d); err != nil { // the rider of a creature's or a beast form's attack that hit (combat_creature_rider.go)
+	if err := s.offerCreatureRider(ctx, c, target, d); err != nil { // the rider or the reminder of a creature's or a beast form's attack that hit (combat_creature_rider.go)
 		return err
 	}
 	if err := s.hellishWindow(ctx, c, target, d); err != nil {
@@ -73,6 +74,9 @@ func (s *Service) afterDamage(ctx context.Context, c *combatTx, target playdb.Co
 	}
 	if err := s.effectDamageSaves(ctx, c, target, d); err != nil {
 		return err
+	}
+	if isCreature(target) {
+		return nil
 	}
 	if target.ConcentrationSpell == nil {
 		return nil
@@ -93,12 +97,21 @@ func (s *Service) concentrationAfterDamage(ctx context.Context, c *combatTx, tar
 	if err != nil {
 		return err
 	}
-	trigger := windowTrigger{Actor: d.attacker, Target: target.ID, Key: d.key, Spell: *target.ConcentrationSpell, Taken: taken, Pending: d.pending.ID}
-	if trigger.HeldSpell, err = heldSpellOf(ctx, c, target); err != nil {
-		return err
-	}
-	_, err = s.openWindows(ctx, c, newGroup(), nil, []windowSpec{{kind: reaction.Concentration, reactor: &target, trigger: trigger}})
+	_, err = s.openConcentrationSave(ctx, c, target, windowTrigger{Actor: d.attacker, Key: d.key, Taken: taken, Pending: d.pending.ID})
 	return err
+}
+
+// openConcentrationSave opens the window of the save a concentrating combatant owes for what trigger says it took.
+func (s *Service) openConcentrationSave(ctx context.Context, c *combatTx, target playdb.Combatant, trigger windowTrigger) (w playdb.ReactionWindow, err error) {
+	trigger.Target, trigger.Spell = target.ID, *target.ConcentrationSpell
+	if trigger.HeldSpell, err = heldSpellOf(ctx, c, target); err != nil {
+		return w, err
+	}
+	opened, err := s.openWindows(ctx, c, newGroup(), nil, []windowSpec{{kind: reaction.Concentration, reactor: &target, trigger: trigger}})
+	if err != nil {
+		return w, err
+	}
+	return opened[0], nil
 }
 
 // endConcentrationAtZero ends the concentration of a target the damage took to 0 hit points: it
@@ -111,6 +124,92 @@ func (s *Service) endConcentrationAtZero(ctx context.Context, c *combatTx, targe
 		return err
 	}
 	return insertEvent(ctx, c, eventConditionsSet, &c.actorUserID, nil, ev)
+}
+
+// endedConcentration is a concentration an action ended by incapacitating its caster, with what went with it.
+type endedConcentration struct {
+	Combatant string      `json:"combatant"`
+	Spell     string      `json:"spell"`
+	Dismissed []string    `json:"dismissed,omitempty"`
+	Unseated  []unseat    `json:"unseated,omitempty"`
+	Marks     []markState `json:"marks,omitempty"`
+}
+
+// putConditions is the write of a combatant's conditions wherever one may be added: whoever they incapacitate stops
+// concentrating (loseToIncapacity), and Unconscious brings Prone (withFall).
+func (s *Service) putConditions(ctx context.Context, c *combatTx, who *playdb.Combatant, list []string, own *actionEvent) (err error) {
+	fell := false
+	if own != nil { // the master's list: no immunity is asked, and no mount save, as for a Prone he marks
+		list = withFall(who.Conditions, list)
+	} else if list, fell, err = c.fallFor(ctx, *who, list); err != nil {
+		return err
+	}
+	if fell {
+		c.fell = appendOnce(c.fell, who.ID)
+	}
+	if err := setConditions(ctx, c, *who, list); err != nil {
+		return err
+	}
+	who.Conditions = list
+	if err := s.loseToIncapacity(ctx, c, who, own); err != nil || !fell {
+		return err
+	}
+	return s.riderProne(ctx, c, who.ID)
+}
+
+// asNow reads the combatant again: a change to several can, with the concentration of an earlier one, take effects off
+// a later one, and a list read before that would write them back.
+func asNow(ctx context.Context, c *combatTx, who playdb.Combatant) (playdb.Combatant, error) {
+	cs, err := listCombatants(ctx, c)
+	if now, ok := combatantByID(cs, who.ID); ok {
+		return now, err
+	}
+	return who, err
+}
+
+// loseToIncapacity ends the concentration of a combatant whose conditions incapacitate it (SRD 5.1, Concentration), and
+// returns a druid that falls unconscious to its own shape (SRD 5.1, Wild Shape).
+func (s *Service) loseToIncapacity(ctx context.Context, c *combatTx, who *playdb.Combatant, own *actionEvent) error {
+	if !(combat.Creature{Conditions: who.Conditions}).Incapacitated() {
+		return nil
+	}
+	c.holdFall++
+	defer func() { c.holdFall-- }()
+	if err := s.breakConcentration(ctx, c, who, own); err != nil {
+		return err
+	}
+	return s.endFormIfAsleep(ctx, c, *who, who.Conditions)
+}
+
+// breakConcentration ends the concentration of a combatant that can hold it no longer, if it has one.
+// own is the event of an action that says the end itself (the master's conditions). With none, the end has its own
+// line, and an action with an undo keeps in its event what ended, for the undo to put back.
+func (s *Service) breakConcentration(ctx context.Context, c *combatTx, who *playdb.Combatant, own *actionEvent) error {
+	if who.ConcentrationSpell == nil {
+		return nil
+	}
+	was := *who
+	who.ConcentrationSpell = nil
+	if own != nil {
+		return s.stopConcentrating(ctx, c, was, own)
+	}
+	ev := actionEvent{Round: c.enc.Round, Secret: was.Hidden || c.unheard, Actor: was.ID}
+	undoable := slices.Contains(undoableKinds, c.kind)
+	if undoable { // the undo walks past the line, as past the one of 0 hit points
+		ev.Reaction = &reactionEvent{Kind: concentrationEnd}
+	}
+	if err := s.stopConcentrating(ctx, c, was, &ev); err != nil {
+		return err
+	}
+	line, err := insertEventID(ctx, c, eventConditionsSet, &c.actorUserID, nil, ev)
+	if err != nil || !undoable {
+		return err
+	}
+	c.endedLines = append(c.endedLines, line)
+	c.endedConcentrations = append(c.endedConcentrations, endedConcentration{
+		Combatant: was.ID, Spell: ev.ConcEnded, Dismissed: ev.Dismissed, Unseated: c.stamped.Unseated, Marks: ev.MarksBefore,
+	})
+	return nil
 }
 
 // concentrationDamageTaken is the damage the save's DC comes from: the whole blow, what temporary hit
@@ -220,9 +319,8 @@ type concentrationRun struct {
 	offer  *playv1.OutsideInspirationOffer // the d20 was rolled and kept for the Bardic Inspiration question
 	lucky  *playv1.LuckyOffer              // or for the halfling's Lucky question, which comes first
 	held   *playv1.HeldRollOffer           // the same question, in the one shape every held roll has
-	// quiet says the window held nothing, and changed are the creatures its answer changed.
-	quiet   bool
-	changed []string
+	quiet  bool                            // the window held nothing
+	shown  string                          // the creature of an asked save that held nothing and is shown since
 }
 
 // ResolveConcentrationSave implements playv1connect.CombatServiceHandler.
@@ -256,7 +354,17 @@ func (s *Service) concentrationAnswer(ctx context.Context, m authz.Membership, r
 		return connect.NewResponse(&playv1.ResolveConcentrationSaveResponse{Encounter: out, InspirationOffer: run.offer, LuckyOffer: run.lucky, HeldRollOffer: run.held}), nil
 	}
 	out, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
-		s.publishSaveAnswered(ctx, m.CampaignID, d, run.quiet, run.changed)
+		// A window that held the combat is told to everyone. Of one that held nothing, the readers of what ended hear, and, for
+		// an asked save of a creature shown since, those who see it.
+		switch read := res.released; {
+		case run.shown != "":
+			read.see(run.shown)
+			s.publishReaders(ctx, m.CampaignID, d, read)
+		case run.quiet:
+			s.publishReaders(ctx, m.CampaignID, d, read)
+		default:
+			s.publishEncounterChanged(ctx, m.CampaignID, d.enc)
+		}
 		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, !run.made.Secret && !run.made.AttackerHidden)
 	})
 	if err != nil {
@@ -333,7 +441,7 @@ func (s *Service) writeConcentrationSave(ctx context.Context, c *combatTx, call 
 		return nil, err
 	}
 	master := call.m.Role == authz.RoleMaster
-	t, err := concentrationTriggerOf(w, call, master)
+	t, err := concentrationTriggerOf(w, call, master, reactor)
 	if err != nil {
 		return nil, err
 	}
@@ -358,8 +466,7 @@ func (s *Service) writeConcentrationSave(ctx context.Context, c *combatTx, call 
 	if kept, err = legendary.resistConcentration(ctx, c, reactor, kept, &ev, run); err != nil {
 		return nil, err
 	}
-	changed, err := s.endIfFailed(ctx, c, reactor, kept)
-	if err != nil {
+	if err := s.endIfFailed(ctx, c, reactor, kept); err != nil {
 		return nil, err
 	}
 	if _, err := s.closeWindow(ctx, c, w, windowAnswered, reaction.ReasonNone, windowOutcome{ByMaster: master, Used: true}, ""); err != nil {
@@ -369,17 +476,27 @@ func (s *Service) writeConcentrationSave(ctx context.Context, c *combatTx, call 
 		return nil, err
 	}
 	c.characterID = &reactor.CharacterID
-	run.made, run.quiet, run.changed = ev, t.Quiet, changed
+	run.made, run.quiet, run.shown = ev, t.Quiet, shownSince(w, t, reactor.ID)
 	return ev, nil
+}
+
+// shownSince is the creature of a window that held nothing when it was opened and is answered as one that did not, "" for
+// any other window.
+func shownSince(w playdb.ReactionWindow, t windowTrigger, reactor string) string {
+	if windowTriggerOf(w).Quiet && !t.Quiet {
+		return reactor
+	}
+	return ""
 }
 
 // concentrationTriggerOf is the trigger of a concentration window, refused when the window is of another
 // kind or the answer is not the answering member's to give.
-func concentrationTriggerOf(w playdb.ReactionWindow, call concentrationCall, master bool) (windowTrigger, error) {
+func concentrationTriggerOf(w playdb.ReactionWindow, call concentrationCall, master bool, reactor playdb.Combatant) (windowTrigger, error) {
 	if w.Kind != string(reaction.Concentration) {
 		return windowTrigger{}, connect.NewError(connect.CodeInvalidArgument, errors.New("this window is not a concentration save: use AnswerReaction"))
 	}
 	t := windowTriggerOf(w)
+	t.Quiet = t.Quiet && (call.handOver || !t.Asked || reactor.Hidden) // an ask's mark follows the creature as it is now
 	return t, refuseSaveAnswer(t, master, call.keep, call.handOver)
 }
 
@@ -404,22 +521,22 @@ func (s *Service) concentrationOutcome(ctx context.Context, c *combatTx, call co
 	return kept, nil
 }
 
-// endIfFailed ends the concentration of a save that was not kept, and returns the creatures that changed with it.
-func (s *Service) endIfFailed(ctx context.Context, c *combatTx, reactor playdb.Combatant, kept bool) ([]string, error) {
+// endIfFailed ends the concentration of a save that was not kept.
+func (s *Service) endIfFailed(ctx context.Context, c *combatTx, reactor playdb.Combatant, kept bool) error {
 	if kept {
-		return nil, nil
+		return nil
 	}
-	changed, err := heldBy(ctx, c, reactor.ID)
-	if err != nil {
-		return nil, err
-	}
-	return changed, s.loseConcentration(ctx, c, reactor)
+	return s.loseConcentration(ctx, c, reactor)
 }
 
 // loseConcentration ends the concentration, and the spell with it, of a creature that failed its
 // save: the line of the log says what stopped (written before the save's own event, as a cast's
 // creatures are).
 func (s *Service) loseConcentration(ctx context.Context, c *combatTx, reactor playdb.Combatant) error {
+	// The save the master asked and rolled at once has an undo, so its event keeps what ended (breakConcentration).
+	if c.kind == eventConcentrationSaveAsked {
+		return s.breakConcentration(ctx, c, &reactor, nil)
+	}
 	stop := actionEvent{Round: c.enc.Round, Secret: reactor.Hidden || c.unheard, Actor: reactor.ID}
 	if err := s.stopConcentrating(ctx, c, reactor, &stop); err != nil {
 		return err

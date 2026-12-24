@@ -58,9 +58,10 @@ WHERE grappled_id = $1;
 -- name: UpsertHold :exec
 -- taken_ft is the feet between the two only when the master confirmed past the reach what gave the hold (the rule kept on
 -- the `contest_started` event of its contest, or on the `attack_rolled` event of the damage its hit made, #1252), else 0.
--- made_by is that contest or that pending damage.
-INSERT INTO combat_holds (grappled_id, encounter_id, grappler_id, escape_dc, created_at, taken_ft)
-VALUES ($1, $2, $3, $4, $5, CASE WHEN EXISTS (
+-- made_by is that contest or that pending damage. action_key is the stat block's action whose hit made the hold, and
+-- restrained says the hold is what restrains the creature.
+INSERT INTO combat_holds (grappled_id, encounter_id, grappler_id, escape_dc, created_at, action_key, restrained, taken_ft)
+VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN EXISTS (
     SELECT 1 FROM session_events e
     WHERE e.encounter_id = $2
       AND ((e.kind = 'contest_started' AND e.payload->'contest'->>'contest_id' = sqlc.arg(made_by)::TEXT)
@@ -68,7 +69,22 @@ VALUES ($1, $2, $3, $4, $5, CASE WHEN EXISTS (
       AND e.payload->'rules_passed' @> jsonb_build_array(sqlc.arg(reach_rule)::INT4)
 ) THEN sqlc.arg(feet)::INT4 ELSE 0 END)
 ON CONFLICT (grappled_id) DO UPDATE
-SET grappler_id = excluded.grappler_id, escape_dc = excluded.escape_dc, taken_ft = excluded.taken_ft, created_at = excluded.created_at;
+SET grappler_id = excluded.grappler_id, escape_dc = excluded.escape_dc, taken_ft = excluded.taken_ft, created_at = excluded.created_at,
+    action_key = excluded.action_key, restrained = excluded.restrained;
+
+-- name: RestoreHold :execrows
+-- The undo of what ended a hold puts its row back as it was, unless the creature was taken again since.
+INSERT INTO combat_holds (grappled_id, encounter_id, grappler_id, escape_dc, created_at, taken_ft, action_key, restrained)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+ON CONFLICT (grappled_id) DO NOTHING;
+
+-- name: RollPassedRule :one
+-- Whether the attack roll that made the pending damage went past the rule.
+SELECT EXISTS (
+    SELECT 1 FROM session_events e
+    WHERE e.encounter_id = $1 AND e.kind = 'attack_rolled' AND e.payload->>'pending_id' = sqlc.arg(pending)::TEXT
+      AND e.payload->'rules_passed' @> jsonb_build_array(sqlc.arg(rule)::INT4)
+);
 
 -- name: DeleteHold :exec
 DELETE FROM combat_holds

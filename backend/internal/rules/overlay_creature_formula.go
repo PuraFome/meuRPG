@@ -330,7 +330,7 @@ var toHitTextRe = regexp.MustCompile(`[+-]\d+ to hit`)
 // points (the roll is cleared); armor class (its kind and notes are cleared); the damage bonus added once
 // to the first damage part of each attack action of the base; the attack bonus in place of the base's; the
 // extra traits after the base's; the creature's own attacks after its actions, each an action with an
-// attack roll; and the entry's scores, speeds, size and text actions (applyOwnNumbers). The text of an action is the base's, except for the to-hit it states. base is not changed.
+// attack roll; and the entry's scores, speeds, size and text actions (applyOwnNumbers). The text of an action is the base's, except for the to-hit and the damage figures it states. base is not changed.
 // With the static values, it is the stat block the content keeps.
 // ok is false when an attack of r has dice that cannot be read.
 // The to-hit rewrite matches "+N to hit"; other wordings keep the base's text.
@@ -383,6 +383,7 @@ func applyToAction(a *srd51.MonsterAction, r ResolvedCreature) {
 		if r.DamageBonus != 0 && len(a.Damage) > 0 {
 			a.Damage = slices.Clone(a.Damage)
 			a.Damage[0].Dice = addDiceBonus(a.Damage[0].Dice, r.DamageBonus)
+			a.Desc = writeDamageBonus(a.Desc, a.Damage[0].Dice, r.DamageBonus)
 		}
 	}
 }
@@ -457,7 +458,7 @@ func (b *overlayBuilder) checkCreatureFormulas(c *entryErrors, o *TableCreature,
 func (b *overlayBuilder) checkCreatureAttack(c *entryErrors, key string, a *TableCreatureAttack, used map[string]bool, path, at string) {
 	switch err := checkEntryName(key, a.NamePT); {
 	case err != nil:
-		c.at(key, path, at+".name_pt", ReasonName, "the name must be 1 to %d characters on one line, without spaces at the ends", maxNameRunes)
+		c.at(key, path, at+".name_pt", ReasonName, "the name must be 1 to %d characters on one line, without spaces at the ends", MaxNameRunes)
 	case slugOf(a.NamePT) == "":
 		c.at(key, path, at+".name_pt", ReasonName, "the name must have a letter or a digit from a to z")
 	case used[slugOf(a.NamePT)]:

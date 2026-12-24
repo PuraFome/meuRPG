@@ -108,10 +108,12 @@ func (s *Service) putLastingOnTargets(
 	}
 	var rows []playdb.CombatantState
 	for i, g := range groups {
-		made1, err := s.addEffects(ctx, c, cs, effectSpec{
+		spec := effectSpec{
 			key: sp.Key, sourceKind: "spell", def: def, caster: &caster, group: groupOf(def, made.CastID), targets: g, dur: dur,
 			concentration: def.Concentration, dc: dc, modifiers: mods[i],
-		})
+		}
+		spec.asFeature()
+		made1, err := s.addEffects(ctx, c, cs, spec)
 		if err != nil {
 			return nil, err
 		}
@@ -378,7 +380,7 @@ func spellEffectDuration(content *rules.Content, def *rules.EffectDef, spellKey 
 		// The rider of an instantaneous spell keeps its own clock (Zombaria Viciosa: until the end
 		// of the target's next turn). With no anchor (Ray of Frost anchors on the caster), endsOf
 		// anchors it on each target, at the target's next turn: this round when it has not acted yet, the next when it has.
-		d := durationSpec{Kind: def.Duration.Kind}
+		d := durationSpec{Kind: def.Duration.Kind, Rounds: conv.Int32(def.Duration.Rounds)}
 		if def.Duration.Anchor == rules.EffectAnchorCaster {
 			d.Anchor = caster.ID
 		}

@@ -25,10 +25,11 @@ import {
   targetsOfOption,
   targetsOfRef,
 } from '../../../../core/combat/cast-ref';
+import { onlyEconomy } from '../../../../core/combat/master-warns';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import type { VitalsVm } from '../../../../core/play/live-session.types';
 import { SORCERY_POINTS_RESOURCE, poolOf } from '../../../../core/resources/pools';
-import type { MasterAreaCastData } from '../area-cast/master-area-cast';
+import type { MasterAreaCastData } from '../area-cast/master-area-cast-data';
 import type { CastMapData, CastSheetData } from './cast-sheet';
 
 /** A turn's options that carry the spell list: `GetTurnOptions` with its `options` present. */
@@ -45,6 +46,8 @@ export interface CastSheetRequest {
   /** The caster's vitals row (slots used, the pact slots, the resources); absent for a combatant with no row. */
   readonly vitals: VitalsVm | undefined;
   readonly master: boolean;
+  /** `caster` is the NPC on turn: the slots and the attack bonus come from the turn (`npcSpellSlots`, `npcSpellAttackBonus`). */
+  readonly npc?: boolean;
   readonly diceMode: DiceMode;
   readonly preference: DicePreference;
   readonly state: CombatState;
@@ -109,13 +112,52 @@ function casterFacts(vitals: VitalsVm | undefined) {
   };
 }
 
-/** Who a spell of the options can target, a save cantrip's under its attack's key. */
-function spellTargetsOf(turn: GetTurnOptionsResponse, ref: string): SpellTargets | undefined {
-  const spells = turn.options?.spells ?? [];
-  const spell = optionOfRef(spells, ref);
-  const { key } = splitCastRef(ref);
+/** Which options of an NPC have targets listed: the server also lists, to the master, what only the turn's economy turns off. */
+const npcListed = (s: SpellOption): boolean => s.enabled || onlyEconomy(s);
+
+/** An NPC's slots from the turn's table (every level it has, the empty ones too), and its choices where the option lists none. */
+function npcSlots(turn: GetTurnOptionsResponse, spell: SpellOption | undefined) {
+  const level = spell?.spell?.level ?? 0;
+  const table = turn.npcSpellSlots;
+  const pact = table.find((c) => c.pact);
+  const usage = table
+    .filter((c) => !c.pact)
+    .map((c) => ({ level: c.level, total: c.total, used: c.total - c.free }));
+  const free = table.filter((c) => c.level >= level && c.free > 0);
+  return {
+    slots: spell?.slots.length ? spell.slots : free,
+    usage,
+    pact: pact ? { slotLevel: pact.level, total: pact.total, used: pact.total - pact.free } : null,
+  };
+}
+
+/** The SRD spells that summon creatures and that the server only records for an NPC, with no target (#1586). The other
+ * summoning spells (Conjure Elemental, Conjure Woodland Beings, Create Undead and the rest) have no such record: the server
+ * still asks them for a target. A table's own summoning spell, recorded too, needs no key
+ * here: it targets the caster alone, so the server lists only the caster and the sheet draws no list. */
+const RECORDED_SUMMONS: ReadonlySet<string> = new Set(
+  ['animate-dead', 'conjure-animals', 'find-familiar', 'find-steed'].map((k) => `spell:${k}`),
+);
+
+/** The spell attack bonus of a cast: the grant's, the NPC's own (an NPC's turn says it), else what the options' attacks show. */
+function attackBonusOf(req: CastSheetRequest, spell: SpellOption | undefined): number {
+  return (
+    spell?.grant?.attackBonus ??
+    (req.npc ? req.turn.npcSpellAttackBonus : undefined) ??
+    spellAttackBonus(req.turn.options.attacks.flatMap((a) => (a.attack ? [a.attack] : [])))
+  );
+}
+
+/** Who a spell of the options can target in `turn`, a save cantrip's under its attack's key. */
+function spellTargetsOf(req: CastSheetRequest, turn: SpellTurnOptions): SpellTargets | undefined {
+  const { spells } = turn.options;
+  const spell = optionOfRef(spells, req.key);
+  const { key } = splitCastRef(req.key);
+  if (req.npc && RECORDED_SUMMONS.has(key)) {
+    return undefined;
+  }
   return spell
-    ? targetsOfOption(spells, turn.spellTargets, spell)
+    ? targetsOfOption(spells, turn.spellTargets, spell, req.npc ? npcListed : undefined)
     : turn.spellTargets.find((t) => t.spellKey === key);
 }
 
@@ -124,14 +166,14 @@ function liveOf(
   req: CastSheetRequest,
   targets: SpellTargets | undefined,
 ): Pick<CastSheetData, 'liveTargets'> {
-  const { live, key } = req;
+  const { live } = req;
   if (!live || !targets?.distances?.length) {
     return {};
   }
   return {
     liveTargets: () => {
       const turn = live();
-      return turn ? spellTargetsOf(turn, key) : undefined;
+      return turn?.options ? spellTargetsOf(req, { ...turn, options: turn.options }) : undefined;
     },
   };
 }
@@ -143,7 +185,7 @@ export function castSheetData(req: CastSheetRequest): CastSheetData {
   const { key } = splitCastRef(req.key);
   const spell = optionOfRef(options.spells, req.key);
   const cantrip = options.attacks.find((a) => a.attack?.key === key)?.attack;
-  const targets = spellTargetsOf(req.turn, req.key);
+  const targets = spellTargetsOf(req, req.turn);
   return {
     campaignId: req.campaignId,
     encounterId: e.id,
@@ -158,9 +200,10 @@ export function castSheetData(req: CastSheetRequest): CastSheetData {
     targets,
     ...liveOf(req, targets),
     ...shieldOf(options.spells),
-    attackBonus:
-      spell?.grant?.attackBonus ??
-      spellAttackBonus(options.attacks.flatMap((a) => (a.attack ? [a.attack] : []))),
+    ...(req.npc
+      ? { ...npcSlots(req.turn, spell), npcName: req.caster.label, shieldFree: null }
+      : {}),
+    attackBonus: attackBonusOf(req, spell),
     master: req.master,
     diceMode: req.diceMode,
     preference: req.preference,
@@ -187,23 +230,25 @@ export function castAriaLabel(name: string, resume: boolean): string {
   return resume ? `Rolar o dano de ${name}` : `Conjurar ${name}`;
 }
 
-/** A spell of the options with its targets, its level and its Portuguese name; `null` when the options lack it. */
+/** An NPC's spell of the options with its targets, its level and its Portuguese name; `null` when the options lack it. */
 export function areaSpellOf(turn: GetTurnOptionsResponse | null | undefined, key: string) {
   const spell = optionOfRef(turn?.options?.spells ?? [], key);
-  const targets = targetsOfRef(turn?.options?.spells ?? [], turn?.spellTargets ?? [], key);
+  const spells = turn?.options?.spells ?? [];
+  const targets = targetsOfRef(spells, turn?.spellTargets ?? [], key, npcListed);
   if (!spell?.spell || !targets) {
     return null;
   }
   return {
     spell,
     targets,
+    npc: npcSlots(turn!, spell),
     level: spell.spell.level,
     name: spell.spell.namePt || spell.spell.name,
   };
 }
 
-/** The data of the master's area-spell picker for an NPC; the NPC's slots are not counted, so it casts with the lowest slot
- * the options offer, or the spell's own level. */
+/** The data of the master's area-spell picker for an NPC: it picks among the NPC's slots from the spell's level up (the
+ * lowest free one first). A spell cast through a grant, or a cantrip, has no picker. */
 export function masterAreaCastData(req: {
   readonly campaignId: string;
   readonly encounter: Encounter;
@@ -214,9 +259,10 @@ export function masterAreaCastData(req: {
   readonly map: CastMapData;
   readonly state: CombatState;
 }): MasterAreaCastData {
-  const { spell, targets, level, name } = req.found;
+  const { spell, targets, level, name, npc } = req.found;
   const { key, grantedBy } = splitCastRef(req.key);
-  const row = defaultSlot(slotRows(level, spell.slots, [], null));
+  const rows = spell.grant ? [] : slotRows(level, npc.slots, npc.usage, npc.pact);
+  const row = defaultSlot(spell.grant ? slotRows(level, spell.slots, [], null) : rows);
   // A leveled spell the NPC has through a grant that allows no slot is cast with none, at the grant's cast level.
   const free = level > 0 && !!spell.grant && !spell.grant.alsoWithSlot;
   return {
@@ -228,6 +274,7 @@ export function masterAreaCastData(req: {
     name,
     level: free ? castLevelOf(null, spell.grant, level) : level,
     slot: level > 0 && !free ? { level: row?.level ?? level, pact: row?.pact ?? false } : null,
+    slotRows: rows,
     economy: spell.economy,
     targets,
     map: req.map,

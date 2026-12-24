@@ -16,6 +16,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/space"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -52,7 +53,7 @@ func willingMount(v combatViewer, mount playdb.Combatant) bool {
 	case v.master:
 		return true
 	}
-	return v.owns(mount) || (mount.MountKind != mountKindNone && mount.Side == sidePartyKey)
+	return v.owns(mount) || (mount.MountKind != mountKindNone && mount.Side == words.SidePartyKey)
 }
 
 // mountVerdict says why the rider cannot get on the mount now, or nil. standing is the surface the rider stands on. The order is the
@@ -277,6 +278,12 @@ func (s *Service) rideWrite(ctx context.Context, c *combatTx, call rideCall, don
 	*done = rideDone{rider: after, mount: mount, from: squareOfState(moveStateOf(rider)), secret: rider.Hidden || mount.Hidden}
 	made := rideEvent(c.enc, rider, mount, to, cost, done.secret)
 	made.Join = joined
+	// A marked rider that spends movement to leave its square fires its mark, not the mount's, before the areas, as a walk does.
+	if cost > 0 && to != squareOfCombatant(rider) {
+		if err := s.fireMoveMarks(ctx, c, cs, after); err != nil {
+			return nil, err
+		}
+	}
 	// The rider steps onto another square of the same map as a move does: the areas spells keep on it and the traps look at it.
 	if err := s.zonesAfterSteps(ctx, c, zoneStep{Who: rider.ID, From: done.from, Path: []grid.Square{to}, Ride: true, Was: new(spaceOf(cs, rider))}); err != nil {
 		return nil, err
@@ -301,7 +308,7 @@ func (s *Service) fireTrapOnRide(ctx context.Context, c *combatTx, call rideCall
 	if call.dismount {
 		kind = eventCombatantDismounted
 	}
-	return th.fireAll(ctx, c, kind, made, cs, after)
+	return th.fireAll(ctx, c, kind, c.withSpentMarks(made), cs, after)
 }
 
 // rideMountOf is the mount of the ride: the one the rider sits on for a dismount, the one the request names for a mount.

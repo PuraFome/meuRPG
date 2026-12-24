@@ -8,16 +8,19 @@
   gap: var(--mr-space-3);
 }
 
-.summary {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mr-space-1);
+.note,
+.status {
   margin: 0;
-  padding: var(--mr-space-3);
-  border: 1px solid var(--mr-rule);
-  border-radius: var(--mr-radius-md, 8px);
-  font-size: var(--mr-font-15);
-  line-height: 20px;
+  font-size: var(--mr-font-14);
+  line-height: 19px;
+}
+
+.note {
+  color: var(--mr-ink-muted);
+}
+
+.status {
+  color: var(--mr-ink);
 }
 
 .gone {
@@ -34,6 +37,13 @@
   @media (min-width: 768px) {
     flex-direction: row-reverse;
     justify-content: flex-start;
+  }
+}
+
+// The list's sheet is narrow: the status line and the two buttons stay stacked.
+.foot--list {
+  @media (min-width: 768px) {
+    flex-direction: column;
   }
 }
 

@@ -442,7 +442,7 @@ export function activeChip(cast: OutsideCast): string {
  * 8 hours of game time, so the effects of 8 hours or less end there (SRD 5.1, "Resting").
  */
 export const ACTIVE_NOTE =
-  'As magias de até 8 horas terminam no descanso longo do mestre (8 horas de jogo); a concentração termina quando um dano a quebra ou quando o mestre a encerra. Nada aqui usa o relógio da parede.';
+  'As magias de até 8 horas terminam no descanso longo do mestre (8 horas de jogo); a concentração termina quando um dano a quebra, o tempo de jogo dela acaba ou o mestre a encerra. Nada aqui usa o relógio da parede.';
 
 /** "Falhou: a concentração se perdeu" and the other reasons a cast is over, for the log. */
 export function endWords(cast: OutsideCast): string {

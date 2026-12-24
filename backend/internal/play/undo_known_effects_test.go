@@ -29,36 +29,8 @@ func wantChainClosed(t *testing.T, a *armed, earlier string) {
 	wantEncounterBlocked(t, a.undo(t, a.master, e, earlier), blockedNothingToUndo)
 }
 
-// leftByEndingAConcentrationThatTakesItsZoneAway is what the undo of TestUndoOfEndingAConcentrationThatTakesItsZoneAway leaves.
-var leftByEndingAConcentrationThatTakesItsZoneAway = slices.Concat(
-	deltaOf("+", "ana bia caio master", "", `log R1 EFFECT id=# Toren> key=spell:moonbeam effect=COMBAT_LOG_EFFECT_CHANGE_ENDED/concentration`),
-	deltaOf("+", "master", "", `log R1 ATTACK id=# Pensantus>Ogro key=spell:fire-bolt outcome=ATTACK_OUTCOME_MISS | log.undoable=`),
-	deltaOf("-", "ana bia", "combat.zones[0].", `detailsHidden=true`),
-	deltaOf("-", "ana bia caio master", "combat.zones[0].", `
-		concentration=true | id=# | movement=SPELL_ZONE_MOVEMENT_ACTION | origin.col=18 | origin.row=7 | ownerCombatantId=#
-		ownerLabel=Toren | shape=SPELL_AREA_SHAPE_CYLINDER | sizeFt=5 | spellKey=spell:moonbeam | spellNamePt=Raio Lunar
-		visibility=SPELL_ZONE_VISIBILITY_EVERYONE`),
-	deltaOf("-", "ana bia caio master", "combat.zones[0].squares[0].", `col=18 | row=6`),
-	deltaOf("-", "ana bia caio master", "combat.zones[0].squares[1].", `col=17 | row=7`),
-	deltaOf("-", "ana bia caio master", "combat.zones[0].squares[2].", `col=18 | row=7`),
-	deltaOf("-", "ana bia caio master", "combat.zones[0].squares[3].", `col=19 | row=7`),
-	deltaOf("-", "ana bia caio master", "combat.zones[0].squares[4].", `col=18 | row=8`),
-	deltaOf("-", "caio master", "combat.zones[0].", `
-		damageDice=2d10 | damageTypeKey=damage-type:radiant | damageTypeNamePt=radiante | halfOnSave=true | roundsLeft=10
-		saveAbility=con | saveDc=13`),
-	deltaOf("-", "db", "spell_zones[#].", `
-		cast_id=# | concentration=true | damage_dice=2d10 | damage_type=damage-type:radiant | def=<nil> | encounter_id=#
-		ends_round=11 | hit_marks={} | origin_col=18 | origin_row=7 | owner_id=# | save_ability=con | save_dc=13 | slot_level=2
-		spell_key=spell:moonbeam | squares[0][0]=18 | squares[0][1]=6 | squares[1][0]=17 | squares[1][1]=7 | squares[2][0]=18
-		squares[2][1]=7 | squares[3][0]=19 | squares[3][1]=7 | squares[4][0]=18 | squares[4][1]=8 | started_round=1 | wall_dx=0
-		wall_dy=0 | wall_length_ft=0 | wall_side=`),
-	deltaOf("-", "master", "combat.zones[0].", `notes[0]=master_moonlight`),
-	deltaOf("-", "master", "", `log R1 ATTACK id=# Pensantus>Ogro key=spell:fire-bolt outcome=ATTACK_OUTCOME_MISS undoable | log.undoable=#`),
-)
-
 // A druid holds a Moonbeam on the map and the last action was Pensantus's attack. The master ends
-// the concentration: its undo gives the concentration back without the zone, and the line of the
-// zone's end closes the chain, so the attack cannot be undone.
+// the concentration: its undo leaves no difference, area included, and the attack can be undone next.
 func TestUndoOfEndingAConcentrationThatTakesItsZoneAway(t *testing.T) {
 	t.Parallel()
 	c := druidCave(t)
@@ -70,7 +42,7 @@ func TestUndoOfEndingAConcentrationThatTakesItsZoneAway(t *testing.T) {
 	attack := lastUndoable(t, c.armed)
 	c.oneZone(t, c.master, moonbeamKey)
 
-	w.run(t, "ending the concentration of a Moonbeam", leftByEndingAConcentrationThatTakesItsZoneAway, func() {
+	w.run(t, "ending the concentration of a Moonbeam", nil, func() {
 		if _, err := c.conditions(t, c.master, e, "Toren", nil, false, true); err != nil {
 			t.Fatalf("SetCombatantConditions() error = %v", err)
 		}
@@ -78,7 +50,9 @@ func TestUndoOfEndingAConcentrationThatTakesItsZoneAway(t *testing.T) {
 			t.Fatalf("Moonbeam zones after ending the concentration = %v, want none", zs)
 		}
 	})
-	wantChainClosed(t, c.armed, attack)
+	if got := lastUndoable(t, c.armed); got != attack {
+		t.Errorf("the log offers the undo of %q, want the attack, %q", got, attack)
+	}
 }
 
 // leftByACastWhoseSaveSpendsResistance is what the undo of TestUndoOfACastWhoseSaveSpendsResistance leaves.
@@ -267,11 +241,25 @@ var leftByUnconsciousThatEndsABeastForm = slices.Concat(
 		Sálvia.wildShape.armorClass=13 | Sálvia.wildShape.beastKey=monster:wolf | Sálvia.wildShape.beastNamePt=Lobo
 		Sálvia.wildShape.hitPointsCurrent=6 | Sálvia.wildShape.hitPointsMax=11 | Sálvia.wildShape.secondsLeft=7200
 		Sálvia.wildShape.secondsTotal=7200 | Sálvia.wildShape.timeLeftPt=2 h restantes`),
+	// The form's clock went with the form.
+	deltaOf("-", "bia master", "combat.combatants[0].effects[0].", `
+		casterId=# | clockTextPt=2 h restantes | durationKind=EFFECT_DURATION_KIND_ROUNDS | encounterId=# | endsAt=set
+		groupId=# | id=# | originPt=De Sálvia | roundsLeft=1200 | sourceKey=effect:wild-shape
+		sourceKind=EFFECT_SOURCE_KIND_FEATURE | sourceNamePt=Forma Selvagem
+		tagsPt[0]=Volta à forma normal quando o tempo acaba, a menos que você gaste outro uso de Forma Selvagem
+		targetIds[0]=# | targetLabels[0]=Sálvia`),
+	deltaOf("-", "master", "combat.combatants[0].effects[0].", `
+		audience=EFFECT_AUDIENCE_OWNER | endTextPt=2 h restantes | playerVisible=true | playersSeePt=Forma Selvagem`),
+	deltaOf("-", "db", "combatant_states[#].", `
+		amount=0 | audience=owner | combatant_id=# | concentration=false | condition_keys=[] | duration_kind=rounds | encounter_id=#
+		end_save_ability=<nil> | ends_combatant_id=# | ends_phase=start_of_turn | ends_round=1201 | follows_key=<nil> | group_id=#
+		kind=effect | modifiers=[] | on_fail_effect=<nil> | player_label=<nil> | player_visible=true | save_dc=<nil> | source_id=#
+		source_key=effect:wild-shape | source_kind=feature | start_save_ability=<nil> | started_round=1 | trigger_damage_type=<nil>
+		trigger_dice=<nil> | trigger_max_triggers=<nil> | triggers_fired=0`),
 )
 
 // A druid in a beast form, with hurt beast hit points, is made unconscious by the master. The undo
-// gives back neither the form nor its hit points, and the form's clock runs again on a druid with no
-// form (an accepted limit).
+// gives back neither the form, nor its hit points, nor the form's clock.
 func TestUndoOfUnconsciousThatEndsABeastForm(t *testing.T) {
 	t.Parallel()
 	s := newShapers(t)
@@ -289,8 +277,8 @@ func TestUndoOfUnconsciousThatEndsABeastForm(t *testing.T) {
 			t.Fatalf("the form's clock runs to round %d after the form ended, want none", round)
 		}
 	})
-	if round, _ := s.formClocks(t); round == -1 {
-		t.Error("the form has no clock after the undo, want its row back")
+	if round, _ := s.formClocks(t); round != -1 {
+		t.Errorf("the form's clock runs to round %d after the undo, want no clock left", round)
 	}
 }
 

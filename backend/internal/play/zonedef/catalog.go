@@ -14,7 +14,7 @@ import (
 
 // The spells that keep an area on the map while they last (SRD 5.1):
 // Spirit Guardians, Moonbeam, Cloudkill, Web, Grease, Entangle, Fog Cloud, Darkness, Stinking Cloud, Silence,
-// Spike Growth and Wall of Fire.
+// Spike Growth, Wall of Fire and Flaming Sphere.
 // The cast puts a zone on the map (the spell_zones table).
 // What the zone does, where it stands and how it moves is written here, one row for each spell, in our own words:
 //
@@ -49,13 +49,18 @@ import (
 //     at the cast for the creatures inside it, fire damage, half on a pass.
 //     Later hits ask no save: a creature that enters the wall, or ends its turn inside it or within 10 feet of its
 //     damaging side, takes the damage dice.
+//   - Flaming Sphere: a sphere of 5 feet of diameter, one square, on a free square. A creature that ends its turn
+//     within 5 feet of it makes a Dexterity save for fire damage, half on a pass. The cast hits nobody, nobody is
+//     spared, and the caster moves it with a bonus action.
 //
 // A creature is hit at most once on a turn by the same zone, whether it came in or began the turn
 // inside.
 // A wall hits twice when a creature enters it and ends the turn there.
 // Spike Growth has no count: it hits on every move.
-// For Spirit Guardians, Moonbeam, Cloudkill and Stinking Cloud the cast itself hits nobody: a creature standing in the area when the spell is cast is hit
-// when it begins its turn there or comes back in.
+// For Spirit Guardians, Moonbeam, Cloudkill and Stinking Cloud the cast itself hits nobody: a creature standing in the area
+// when the spell is cast is hit when it begins its turn there or comes back in.
+// The cast of Flaming Sphere hits nobody either: a creature near it is asked when it ends its turn there, and one the
+// sphere is rolled into, at once.
 
 // Kind says what a zone does to the creature it catches.
 type Kind int
@@ -100,10 +105,14 @@ type Def struct {
 	SizeFt int
 	// Placement is how the cast puts the area on the map.
 	Placement playv1.AreaPlacement
-	// Movement is how the zone changes place, if it does.
-	Movement playv1.SpellZoneMovement
+	// Movement is how the zone changes place, if it does, and MoveRangeFt how far one move by hand takes it: 0 for one
+	// that is not moved by hand.
+	Movement    playv1.SpellZoneMovement
+	MoveRangeFt int
 	// Save is the ability of the saving throw.
 	Save string
+	// NearFt is how far from the area a creature is still near it (Flaming Sphere).
+	NearFt int
 	// SparesAllies says the zone does not touch the caster or the caster's allies.
 	SparesAllies bool
 	// Dice and DType are the damage of a zone whose spell does not give it as a table the cast can read (the
@@ -138,8 +147,8 @@ type Def struct {
 	// Wholly says a creature is inside only with every square of its space that is on the grid (the SRD's "completely"
 	// and "entirely": Stinking Cloud, Silence); else with any square.
 	Wholly bool
-	// call is the key of the master's call the spell leaves to the table (a line on the master's zone card).
-	call string
+	// calls are the keys of the master's calls the spell leaves to the table (lines on the master's zone card).
+	calls [2]string
 }
 
 // The sizes the spells give their areas, in feet.
@@ -155,6 +164,7 @@ const (
 	stinkingCloudFt   = 20
 	silenceFt         = 20
 	spikeGrowthFt     = 20
+	flamingSphereFt   = 5
 )
 
 // The damage Spike Growth deals for each square a creature enters in its area.
@@ -163,11 +173,12 @@ const (
 	spikeDamage = "damage-type:piercing"
 )
 
-// MoveRangeFt is how far the caster moves an area with an action (Moonbeam), and DriftFt how far a
-// drifting area goes at the start of each of the caster's turns (Cloudkill).
+// moveRangeFt is how far the caster moves an area with an action (Moonbeam), sphereRangeFt how far the bonus action
+// rolls Flaming Sphere, and DriftFt how far a drifting area goes at the start of each of the caster's turns (Cloudkill).
 const (
-	MoveRangeFt = 60
-	DriftFt     = 10
+	moveRangeFt   = 60
+	sphereRangeFt = 30
+	DriftFt       = 10
 )
 
 // The effects the restraining zones put on a creature (combat_effects.json).
@@ -179,15 +190,15 @@ const (
 // Defs is the table of the SRD zones, by the spell's key.
 var Defs = map[string]Def{
 	"spell:fog-cloud": {
-		Kind: open, Shape: grid.ShapeSphere, SizeFt: fogCloudFt, growsFt: fogCloudFt, Level: 1, Corners: true, Sight: sightCloud, call: "master_wind",
+		Kind: open, Shape: grid.ShapeSphere, SizeFt: fogCloudFt, growsFt: fogCloudFt, Level: 1, Corners: true, Sight: sightCloud, calls: [2]string{"master_wind"},
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},
 	"spell:darkness": {
-		Kind: open, Shape: grid.ShapeSphere, SizeFt: darknessFt, Corners: true, Sight: SightDark, call: "master_light",
+		Kind: open, Shape: grid.ShapeSphere, SizeFt: darknessFt, Corners: true, Sight: SightDark, calls: [2]string{"master_light"},
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},
 	"spell:stinking-cloud": {
-		Kind: Retch, OnStart: true, Wholly: true, Shape: grid.ShapeSphere, SizeFt: stinkingCloudFt, Save: "con", Corners: true, Sight: sightCloud, call: "master_breath",
+		Kind: Retch, OnStart: true, Wholly: true, Shape: grid.ShapeSphere, SizeFt: stinkingCloudFt, Save: "con", Corners: true, Sight: sightCloud, calls: [2]string{"master_breath"},
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},
 	"spell:spike-growth": {
@@ -202,13 +213,19 @@ var Defs = map[string]Def{
 		Kind: Wall, OnCast: true, OnEnter: true, OnTurnEnd: true, Shape: grid.ShapeLine, SizeFt: wall.LineFt, Save: "dex", Sight: sightCloud,
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},
+	"spell:flaming-sphere": {
+		Kind: Damage, OnTurnEnd: true, Shape: grid.ShapeSphere, SizeFt: flamingSphereFt, NearFt: grid.FeetPerSquare, Save: "dex",
+		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_BONUS_ACTION, MoveRangeFt: sphereRangeFt,
+		calls: [2]string{"master_ignites", "master_sphere_light"},
+	},
 	"spell:spirit-guardians": {
 		Kind: Damage, OnEnter: true, OnStart: true, Shape: grid.ShapeSphere, SizeFt: spiritGuardiansFt, Save: "wis", SparesAllies: true, Slows: true,
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_CASTER, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FOLLOWS_CASTER,
 	},
 	"spell:moonbeam": {
 		Kind: Damage, OnEnter: true, OnStart: true, Shape: grid.ShapeCylinder, SizeFt: moonbeamFt, Save: "con",
-		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_ACTION, call: "master_moonlight",
+		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_ACTION, MoveRangeFt: moveRangeFt,
+		calls: [2]string{"master_moonlight"},
 	},
 	"spell:cloudkill": {
 		Kind: Damage, OnEnter: true, OnStart: true, Shape: grid.ShapeSphere, SizeFt: cloudkillFt, Save: "con", Corners: true,
@@ -216,7 +233,7 @@ var Defs = map[string]Def{
 	},
 	"spell:web": {
 		Kind: Restrain, OnEnter: true, OnStart: true, Shape: grid.ShapeCube, SizeFt: webFt, Save: "dex", KeepsCastHits: true, Difficult: true, FillsAir: true,
-		RestrainKey: webRestrainedKey, call: "master_webs",
+		RestrainKey: webRestrainedKey, calls: [2]string{"master_webs"},
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},
 	"spell:grease": {
@@ -229,13 +246,13 @@ var Defs = map[string]Def{
 	},
 }
 
-// Of is the zone one of the twelve SRD spells keeps.
+// Of is the zone one of the thirteen SRD spells keeps.
 func Of(spellKey string) (Def, bool) {
 	d, ok := Defs[spellKey]
 	return d, ok
 }
 
-// OfSpell is the zone a spell keeps, if it keeps one: the row of the twelve SRD spells, or the table spell's own
+// OfSpell is the zone a spell keeps, if it keeps one: the row of the thirteen SRD spells, or the table spell's own
 // area, which the master wrote as the model says. Both are the same value, so the zone is made and worked the
 // same way from either.
 func OfSpell(sp link.Spell) (Def, bool) {
@@ -246,6 +263,13 @@ func OfSpell(sp link.Spell) (Def, bool) {
 		return Def{}, false
 	}
 	return ofRule(sp), true
+}
+
+// CastOf says, of the zone a spell keeps, whether it keeps one at all and whether its cast hits nobody: a zone that
+// neither keeps the cast's hits (Web) nor catches who is inside at the cast (Grease, Entangle, Wall of Fire).
+func CastOf(sp link.Spell) (keeps, hitsNobody bool) {
+	d, ok := OfSpell(sp)
+	return ok, ok && !d.KeepsCastHits && !d.OnCast
 }
 
 // ofRule is the definition of a table spell's zone: the spell's area, saving throw and damage, and the
@@ -274,7 +298,7 @@ type storedJSON struct {
 	Corners   bool   `json:"corners,omitempty"`
 }
 
-// Stored is the definition as the zone row keeps it, nil for one of the twelve SRD spells (the code's table is its truth).
+// Stored is the definition as the zone row keeps it, nil for one of the thirteen SRD spells (the code's table is its truth).
 func Stored(spellKey string, d Def) []byte {
 	if _, srd := Of(spellKey); srd {
 		return nil
@@ -292,10 +316,28 @@ func FromStored(raw []byte) (Def, bool) {
 	if json.Unmarshal(raw, &j) != nil || j.Shape == "" {
 		return Def{}, false
 	}
-	return Def{
+	d := Def{
 		Kind: Damage, Shape: grid.Shape(j.Shape), SizeFt: j.SizeFt, Placement: playv1.AreaPlacement(j.Placement),
 		Movement: playv1.SpellZoneMovement(j.Movement), Save: j.Save, OnEnter: j.OnEnter, OnStart: j.OnStart, Corners: j.Corners,
-	}, true
+	}
+	if d.Movement == playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_ACTION || d.Movement == playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_BONUS_ACTION {
+		d.MoveRangeFt = moveRangeFt
+	}
+	return d, true
+}
+
+// CatchKeys says when the zone catches a creature, as the keys the screens read.
+func (d Def) CatchKeys() []string {
+	var out []string
+	for _, k := range []struct {
+		key string
+		on  bool
+	}{{"enter", d.OnEnter}, {"start", d.OnStart}, {"turn_end", d.OnTurnEnd}, {"travel", d.Kind == Spikes}} {
+		if k.on {
+			out = append(out, k.key)
+		}
+	}
+	return out
 }
 
 // Burns says the zone deals the damage of its spell to a creature it catches, half of it on a passed save.
@@ -321,6 +363,16 @@ func WithSize(sp link.Spell, slotLevel int) link.Spell {
 	return sp
 }
 
+// AsZone is the spell laid out as its zone at the slot of a cast: ZoneLaid, so the placement and the area are the zone's,
+// and the size the zone has there. A spell that keeps no zone is returned unchanged.
+func AsZone(sp link.Spell, slotLevel int) link.Spell {
+	if _, ok := OfSpell(sp); !ok {
+		return sp
+	}
+	sp.ZoneLaid = true
+	return WithSize(sp, slotLevel)
+}
+
 // Notes are the keys of what else the zone does, for the screens. The master's calls are the master's alone: the caster's
 // player gets the other notes and no call.
 func (d Def) Notes(master bool) []string {
@@ -334,8 +386,10 @@ func (d Def) Notes(master bool) []string {
 	if d.Kind == Restrain {
 		out = append(out, "restrains")
 	}
-	if d.call != "" && master {
-		out = append(out, d.call)
+	for _, call := range d.calls {
+		if call != "" && master {
+			out = append(out, call)
+		}
 	}
 	return out
 }

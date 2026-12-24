@@ -149,15 +149,17 @@ func (s *Service) EndGameSession(
 		return nil, errSessionNotFound()
 	}
 	var out sessionEnd
-	err = s.tx(ctx, id.String(), func(tx pgx.Tx, h *hints) error {
-		out = sessionEnd{}
-		if err := s.endSessionIn(ctx, tx, m, id.String(), &out); err != nil {
-			return err
-		}
-		if out.ended {
-			s.tellSessionEnd(h, m.CampaignID, out)
-		}
-		return nil
+	err = s.SettlingSight(ctx, m.CampaignID, func(ctx context.Context) error { // the end of a combat keeps what each player saw
+		return s.tx(ctx, id.String(), func(tx pgx.Tx, h *hints) error {
+			out = sessionEnd{}
+			if err := s.endSessionIn(ctx, tx, m, id.String(), &out); err != nil {
+				return err
+			}
+			if out.ended {
+				s.tellSessionEnd(h, m.CampaignID, out)
+			}
+			return nil
+		})
 	})
 	if err != nil {
 		return nil, s.dbError(ctx, "end a game session", err)

@@ -4,7 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { combatantInitial } from '../../core/combat/combat-view';
 import { CombatantToken } from '../combatant-token/combatant-token';
 
-/** An NPC's row in "Iniciar combate": how many copies fight (0 is "Fora do
+/** An NPC's row in "Iniciar combate", and a kind of monster's: how many copies fight (0 is "Fora do
  * combate") and whether they start hidden (question 31: yes, by default). */
 @Component({
   selector: 'app-npc-row',
@@ -39,10 +39,10 @@ import { CombatantToken } from '../combatant-token/combatant-token';
       <button
         type="button"
         class="btn"
-        [class.btn--off]="count() >= 10"
-        [attr.aria-disabled]="count() >= 10"
+        [class.btn--off]="count() >= max()"
+        [attr.aria-disabled]="count() >= max()"
         [attr.aria-label]="'Mais um ' + name()"
-        (click)="count() < 10 && countChange.emit(count() + 1)"
+        (click)="count() < max() && countChange.emit(count() + 1)"
       >
         <mat-icon aria-hidden="true">add</mat-icon>
       </button>
@@ -96,6 +96,7 @@ import { CombatantToken } from '../combatant-token/combatant-token';
       grid-area: text;
       flex-direction: column;
       min-width: 0;
+      overflow-wrap: anywhere;
     }
 
     .name {
@@ -228,6 +229,8 @@ export class NpcRow {
   readonly name = input.required<string>();
   readonly sub = input('');
   readonly count = input(0);
+  /** The most copies: an NPC's 10, or what the caller says. */
+  readonly max = input(10);
   readonly hidden = input(true);
 
   readonly countChange = output<number>();

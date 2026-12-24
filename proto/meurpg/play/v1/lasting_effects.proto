@@ -88,6 +88,9 @@ enum EffectModifierKind {
   EFFECT_MODIFIER_KIND_NO_HEALING = 33;
   // Advantage on the attack rolls against the creature (Guiding Bolt: the next one).
   EFFECT_MODIFIER_KIND_ATTACKED_ADVANTAGE = 34;
+  // Damage the creature takes when it next moves on its own, once (a weapon cantrip's mark): die is the faces, value how
+  // many dice, damage_types the type.
+  EFFECT_MODIFIER_KIND_ON_MOVE_DAMAGE = 35;
 }
 
 // EffectRollKind is a roll an effect's die or flat bonus (ROLL_DIE, ROLL_BONUS) touches.
@@ -132,8 +135,8 @@ message EffectModifier {
   int32 sign = 3;
   repeated EffectRollKind applies_to = 4;
   // AC_BONUS: the bonus. SPEED_MULTIPLIER: the percent. ROLL_BONUS: the flat bonus, negative for a
-  // penalty. TEMP_HP: the temporary hit points. DUPLICATES: the duplicates left. MIN_AC: the minimum
-  // armor class. WEAPON_BONUS: the bonus on attack and damage. Clamped to -1000..1000.
+  // penalty. TEMP_HP: the temporary hit points. ON_MOVE_DAMAGE: how many dice. DUPLICATES: the duplicates left. MIN_AC: the
+  // minimum armor class. WEAPON_BONUS: the bonus on attack and damage. Clamped to -1000..1000.
   int32 value = 5;
   // SAVE_ADVANTAGE, CHECK_ADVANTAGE, SAVE_DISADVANTAGE and CHECK_DISADVANTAGE: the abilities ("dex").
   repeated string abilities = 6;
@@ -357,10 +360,10 @@ message EffectSavePrompt {
   // its player and stays true for the master. While a d20 of this save waits for a question the flag
   // stays as it is, and the player's skip is refused until the question is answered.
   bool skippable = 15;
-  // The save is the one an area a spell keeps on the map asks (Moonbeam, Spirit Guardians, Cloudkill,
-  // Web, Grease, Entangle): `effect_id` is then the zone's id. `zone_reason` is "zone_enter" (the creature came
+  // The save is the one an area a spell keeps asks (Moonbeam, Spirit Guardians, Cloudkill, Web, Grease,
+  // Entangle, Stinking Cloud, Flaming Sphere, and Wall of Fire at its cast): `effect_id` is then the zone's id. `zone_reason` is "zone_enter" (the creature came
   // in, the first time on this turn), "zone_start" (it began its turn inside), "zone_cast" (it stood in the area
-  // when the spell was cast) or "zone_end" (it ended its turn inside).
+  // when the spell was cast), "zone_end" (it ended its turn inside) or "zone_ram" (the sphere was run into it).
   string zone_id = 16;
   string zone_reason = 17;
   // What a failure does to who answers: the damage type's Portuguese name ("radiante"; empty

@@ -21,6 +21,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/floors"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seconddmg"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
@@ -79,6 +80,7 @@ type damageOut struct {
 	// vitals are the characters a heal or a death save touched.
 	vitals []*playv1.CharacterVitals
 	v      combatViewer
+	quiet  bool // the damage was the master's alone (mastersAlone)
 }
 
 // RollDamage implements playv1connect.CombatServiceHandler.
@@ -141,6 +143,8 @@ type damageFlow struct {
 	total       int
 	faces       []int32
 	rolledTotal int32
+	// second is the second damage of a weapon cantrip, when one was picked (combat_second_creature.go).
+	second *seconddmg.Roll
 }
 
 func newDamageFlow(s *Service, c *combatTx, m authz.Membership, req *playv1.RollDamageRequest, call damageCall, out *damageOut) *damageFlow {
@@ -181,7 +185,8 @@ func (f *damageFlow) run(ctx context.Context) (any, error) {
 	if err := touch(ctx, f.c); err != nil {
 		return nil, err
 	}
-	f.c.characterID = &f.attacker.CharacterID
+	rolledFor := cmp.Or(f.attacker.CharacterID, f.target.CharacterID) // no attacker: the target's
+	f.c.characterID = &rolledFor
 	return f.out.made, nil
 }
 
@@ -192,6 +197,9 @@ func (f *damageFlow) landAll(ctx context.Context) error {
 		if err := f.land(ctx, g); err != nil {
 			return err
 		}
+	}
+	if err := f.landSecond(ctx); err != nil {
+		return err
 	}
 	return f.s.useHitEffects(ctx, f.c, hitUse{m: f.m, cs: f.cs, attacker: f.attacker, target: f.target}, f.pr, &f.out.made)
 }
@@ -215,6 +223,9 @@ func (f *damageFlow) prepare(ctx context.Context) error {
 		return err
 	}
 	if err := f.openGroup(ctx); err != nil {
+		return err
+	}
+	if err := f.chooseSecond(ctx); err != nil {
 		return err
 	}
 	// The damage: the dice (doubled on a critical hit under the SRD's rule, as the pending damage kept them),
@@ -329,7 +340,7 @@ func (f *damageFlow) rollDice(ctx context.Context) error {
 		f.roll = replayedRoll(f.expr, f.c.replay.rolled)
 		f.counted = f.c.replay.rolled.Counted
 	}
-	return nil
+	return f.rollSecond()
 }
 
 // rollParts rolls the parts of a hit with parts (the weapon and its extras), each of them.
@@ -375,7 +386,7 @@ func (f *damageFlow) rollPlainDamage(ctx context.Context) error {
 // hold holds the roll for the reactions that can change the damage (Uncanny Dodge, Deflect Missiles,
 // Cutting Words): it waits for the windows, and lands when they are answered (PM-04). It says whether it did.
 func (f *damageFlow) hold(ctx context.Context) (bool, error) {
-	held, ok, err := f.s.holdDamage(ctx, f.c, f.m, f.req, f.cs, f.p, f.attacker, f.target, f.roll, f.counted, f.pr)
+	held, ok, err := f.s.holdDamage(ctx, f.c, f.m, f.req, f.cs, f.p, f.attacker, f.target, f.roll, f.counted, f.pr, f.second)
 	if err != nil || !ok {
 		return false, err
 	}
@@ -401,8 +412,9 @@ func (f *damageFlow) adjustRoll() {
 // startEvent makes the event of the roll, before the targets change it.
 func (f *damageFlow) startEvent() {
 	p := f.p
+	f.out.quiet = mastersAlone(p)
 	f.out.made = actionEvent{
-		Round: f.c.enc.Round, Secret: secretOf(f.attacker, f.target), Actor: f.attacker.ID, Target: p.TargetID, Pending: p.ID, Key: p.AttackKey,
+		Round: f.c.enc.Round, Secret: secretOf(f.attacker, f.target) || mastersAlone(p), Actor: cmp.Or(f.attacker.ID, p.TargetID), Target: p.TargetID, Pending: p.ID, Key: p.AttackKey,
 		DiceCount: p.DiceCount + p.ExtraDice, ExtraDice: p.ExtraDice, SavageDice: p.SavageDice, DiceSides: p.DiceSides, Modifier: conv.Int32(int(p.DiceBonus) + int(p.CriticalMax)), CriticalMax: p.CriticalMax, CriticalMaxRule: p.CriticalMaxRule, Faces: f.faces,
 		DamageType: p.DamageType, Critical: p.Critical, Physical: f.roll.Physical, Heal: p.Healing, Total: f.rolledTotal, DamageReroll: f.reroll, CountedDice: f.counted,
 		AwaitsSum: awaitedOf(p), // the undo of the roll of a group's sum puts the wait for it back
@@ -440,7 +452,7 @@ func (f *damageFlow) land(ctx context.Context, g playdb.PendingDamage) error {
 	// A hidden creature in the one roll of a cast that settles several makes the roll the master's alone,
 	// unless the cast lists its targets for each viewer: an area's line leaves out the hidden ones itself
 	// (spellView).
-	f.out.made.Secret = f.out.made.Secret || (tgt.Hidden && f.p.CastID == nil)
+	f.out.made.Secret = f.out.made.Secret || (tgt.Hidden && g.CastID == nil)
 	amount, shown, own, err := f.amounts(ctx, g, tgt)
 	if err != nil {
 		return err
@@ -467,7 +479,7 @@ func (f *damageFlow) land(ctx context.Context, g playdb.PendingDamage) error {
 			return err
 		}
 	}
-	if f.p.CastID != nil || f.p.Healing {
+	if f.p.CastID != nil || f.p.Healing || f.second != nil {
 		f.out.made.Settled = append(f.out.made.Settled, hit)
 	}
 	return nil
@@ -564,7 +576,8 @@ func (f *damageFlow) settleSteps(ctx context.Context, g playdb.PendingDamage, tg
 // magical attack. An attack of the sheet or the stat block is magical when the sheet says so (a cantrip, a weapon the sheet or a
 // weapon_rule marks, a creature with a magic weapons trait) and silvered or
 // adamantine by the same marks. A damage with no attack of the attacker behind it (a
-// trap, a hazard, an ongoing effect) is no attack, and those resistances do not cover it.
+// trap, a hazard, an ongoing effect) is no attack, and those resistances do not cover it. A damage under a spell's
+// own key (a zone's, a cantrip's mark's) is magical and no attack.
 // The action of a stat block is a weapon only when the plan has an attack that is no spell: a save action (a
 // breath, a tail swipe) or one the plan does not know stays an attack for the resistances but takes no reduction.
 func (f *damageFlow) originOf(ctx context.Context, g playdb.PendingDamage) (combat.Origin, error) {
@@ -577,13 +590,16 @@ func (f *damageFlow) originOf(ctx context.Context, g playdb.PendingDamage) (comb
 	case g.CastID != nil:
 		return combat.Origin{Attack: true, Magical: true}, nil
 	case g.AttackerID == nil || g.AttackKey == "":
-		return combat.Origin{}, nil
+		return combat.Origin{Magical: isSpellKey(conv.OrZero(g.EffectSourceKey))}, nil
 	}
 	sheet, err := f.s.sheetOf(ctx, f.c.tx, f.c.session.CampaignID, f.attacker)
 	if err != nil {
 		return combat.Origin{}, err
 	}
 	i := slices.IndexFunc(sheet.Attacks, func(a link.Attack) bool { return a.Key == g.AttackKey })
+	if i < 0 && isSpellKey(g.AttackKey) { // a zone's or a mark's: a spell's damage, no attack
+		return combat.Origin{Magical: true}, nil
+	}
 	if i < 0 {
 		// The attack is gone from the sheet (the weapon was removed after the hit): the damage
 		// is still an attack, with no mark, so the resistances to nonmagical attacks apply.
@@ -628,7 +644,7 @@ func (f *damageFlow) keepRoll(ctx context.Context, g playdb.PendingDamage, tgt p
 	if f.pr != nil && g.ID == f.p.ID && rewritesParts(f.p.Parts, f.pr.parts) {
 		f.out.made.PartsBefore = f.p.Parts // the roll rewrote the list: its undo puts this one back
 	}
-	if f.p.CastID == nil || !hit.Applied || g.Healing {
+	if g.CastID == nil || !hit.Applied || g.Healing {
 		return nil
 	}
 	// A spell asks one concentration save of a target, not one per damage type.
@@ -664,7 +680,7 @@ func (s *Service) damageResponse(ctx context.Context, m authz.Membership, res co
 		return nil, s.dbError(ctx, "read the damage", err)
 	}
 	enc, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
-		s.publishEncounterChanged(ctx, m.CampaignID, d.enc)
+		s.publishSaveAnswered(ctx, m.CampaignID, d, out.quiet, []string{ev.Target})
 		s.publishReturned(ctx, m.CampaignID, d, ev)
 		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, !ev.Secret)
 		for _, vit := range out.vitals {

@@ -1,15 +1,6 @@
 import { CharacterKind } from '../../../gen/meurpg/characters/v1/characters_pb';
-import type { CreatureSummary } from '../../../gen/meurpg/rules/v1/rules_pb';
 import type { RosterEntry } from '../../core/maps/roster-client';
-import {
-  type BlockInput,
-  PICK_MAX,
-  blockedReason,
-  copiesText,
-  joinSpecs,
-  startMonsters,
-  withPicked,
-} from './start-combat-plan';
+import { type BlockInput, blockedReason, copiesText, joinSpecs } from './start-combat-plan';
 
 const ready: BlockInput = {
   ready: true,
@@ -22,7 +13,6 @@ const ready: BlockInput = {
   included: 2,
   npcTotal: 0,
   monsterTotal: 0,
-  picked: 0,
   total: 2,
 };
 
@@ -62,7 +52,7 @@ describe('blockedReason', () => {
   it('adding asks who enters (a character, an NPC or a picked monster), and never for a name', () => {
     const adding = { ...ready, adding: true, nameOk: false, included: 0 };
     expect(blockedReason(adding)).toBe('Escolha quem entra.');
-    expect(blockedReason({ ...adding, picked: 1 })).toBeNull();
+    expect(blockedReason({ ...adding, monsterTotal: 1 })).toBeNull();
     expect(blockedReason({ ...adding, included: 1 })).toBeNull();
   });
 
@@ -72,38 +62,11 @@ describe('blockedReason', () => {
   });
 });
 
-describe('withPicked', () => {
-  const bandit = { key: 'monster:bandit', namePt: 'Bandido' } as CreatureSummary;
-
-  it('lists a new creature with one, and counts it up to the most one add takes', () => {
-    let list = withPicked([], bandit);
-    expect(list).toEqual([{ key: 'monster:bandit', namePt: 'Bandido', count: 1 }]);
-    for (let i = 0; i < PICK_MAX + 3; i++) {
-      list = withPicked(list, bandit);
-    }
-    expect(list[0].count).toBe(PICK_MAX);
-  });
-});
-
 describe('copiesText', () => {
   it('numbers the copies', () => {
     expect(copiesText('Goblin', 1)).toBe('Goblin 1');
     expect(copiesText('Goblin', 2)).toBe('Goblin 1 e 2');
     expect(copiesText('Goblin', 4)).toBe('Goblin 1, 2, 3 e 4');
-  });
-});
-
-describe('startMonsters', () => {
-  it("sends the saved encounter's groups with their names, then the picked ones with none", () => {
-    expect(
-      startMonsters(
-        [{ key: 'a', namePt: 'A', count: 2, name: 'Capanga' }],
-        [{ key: 'b', namePt: 'B', count: 1 }],
-      ),
-    ).toEqual([
-      { creatureKey: 'a', count: 2, name: 'Capanga' },
-      { creatureKey: 'b', count: 1, name: '' },
-    ]);
   });
 });
 

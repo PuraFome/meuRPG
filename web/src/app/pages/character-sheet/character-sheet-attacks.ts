@@ -3,6 +3,7 @@ import {
   AttackKind as GenAttackKind,
 } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { ABILITY_FROM_GEN } from '../../core/characters/ability-gen';
+import { cantripAddsLine } from '../../core/combat/cantrip-line';
 import {
   bonusPartsText,
   gripDice,
@@ -24,6 +25,7 @@ export function toAttackVm(attack: GenAttack): AttackVm {
     bonusText: bonusPartsText(attack),
     versatileLine: versatileLine(attack),
     throwText: throwLine(attack),
+    cantripText: cantripAddsLine(attack),
     damageNotePt: attack.damageNotePt,
     saveDc: attack.saveDc,
     saveAbility: attack.saveDc > 0 ? ABILITY_FROM_GEN[attack.saveAbility] : null,

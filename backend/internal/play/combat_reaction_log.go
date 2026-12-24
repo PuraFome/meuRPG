@@ -335,6 +335,9 @@ func (f *reactionFacts) featherFall() (string, bool) {
 // alone (RN-10), shown or not; anybody else reads only that the concentration was kept.
 func (f *reactionFacts) concentration() (string, bool) {
 	re := f.re
+	if f.e.askedSave && f.e.ev.D20 == 0 { // the master asked it and it waited: no result yet; view gives the line to him alone
+		return fmt.Sprintf("Teste de concentração pedido a %s.", f.who), true
+	}
 	named := f.v.master || f.v.owns(f.reactor)
 	if !f.seesReactor || (re.Spell == concentrationReadied && !named) { // a held spell is the readier's secret
 		return "", false

@@ -8,6 +8,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // A rider's one window that holds nothing, opened by the master's late answer to a kept save, takes a second cause. A cause that holds
@@ -166,7 +167,7 @@ func TestMountedCombat_ACauseThatHoldsMakesTheRidersQuietDismountHold(t *testing
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			a, _ := quietRiderFight(t, condProne)
+			a, _ := quietRiderFight(t, contestrule.CondProne)
 			a.seatGoblinOnDraco(t)
 			asked := cloudAt(t, a, 10, 5, 1, riderSaves)
 			a.hideGoblin(t)
@@ -249,7 +250,7 @@ func (a *armed) defeatByLateAnswer(t *testing.T, mount, caster string) {
 // defeat is a new cause.
 func TestMountedCombat_AQuietDefeatIsCountedUntilTheMountStandsAgain(t *testing.T) {
 	t.Parallel()
-	a, _ := quietRiderFight(t, condProne)
+	a, _ := quietRiderFight(t, contestrule.CondProne)
 	a.seatGoblinOnDraco(t)
 	asked := cloudAt(t, a, 10, 5, 1, riderSaves)
 	a.hideGoblin(t)

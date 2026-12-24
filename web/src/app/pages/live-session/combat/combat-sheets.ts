@@ -1,15 +1,11 @@
 import { signal } from '@angular/core';
-import type {
-  GetTurnOptionsResponse,
-  PendingDamage,
-} from '../../../../gen/meurpg/play/v1/combat_pb';
-import { currentCombatant } from '../../../core/combat/combat-view';
+import { type Combatant, type PendingDamage } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { isRevivify } from '../../../core/revivify/revivify-flow';
 import { openSheet, trackOpen } from '../../../shared/sheet/sheet-host';
 import { SummonSheet, type SummonSheetData } from '../../../shared/summon-sheet/summon-sheet';
 import { AttackSheet, type AttackSheetData } from './attack-sheet/attack-sheet';
 import { attackAriaLabel, attackSheetData } from './attack-sheet/attack-sheet-data';
-import type { MasterAreaCastData } from './area-cast/master-area-cast';
+import type { MasterAreaCastData } from './area-cast/master-area-cast-data';
 import {
   type CreatureActionOutcome,
   MasterCreatureArea,
@@ -26,20 +22,23 @@ import {
   masterAreaFocus,
   opensOnMap,
 } from './cast-sheet/cast-sheet-data';
-import { ZoneMoveSheet, zoneMoveTitle, type ZoneMoveSheetData } from './zone-move/zone-move-sheet';
+import { ZoneMoveSheet, type ZoneMoveSheetData } from './zone-move/zone-move-sheet';
+import { zoneMoveTitle } from '../../../core/combat/zone-move';
 import { spellKind } from '../../../core/combat/cast-flow';
 import { castRefOfKey, optionOfRef, splitCastRef } from '../../../core/combat/cast-ref';
 import type { CastPreset } from './target-mode/target-flow';
 import { openRevivifySheet } from './revivify-sheet/revivify-sheet';
 import { ActionSheets } from './action-sheets';
-import type { AttackOpen, CombatSheetsContext } from './combat-sheets-context';
+import {
+  type AttackOpen,
+  type CombatSheetsContext,
+  type NpcCaster,
+  aimsOnMap,
+  isPlaced,
+  liveOptionsOf,
+} from './combat-sheets-context';
 import { ReactionSheets } from './reaction-sheets';
 import { ReleaseSheets } from './release-sheets';
-
-/** The player's own attack of a turn, which has a target to tap on the map: not a creature's, a reaction, a damage or a held roll's. */
-function aimsOnMap(req: AttackOpen): boolean {
-  return !req.who && !req.asReaction && !req.resume && !req.held && !req.thrown;
-}
 
 /**
  * Every sheet and dialog the combat screen opens for the player or the master. What each is handed is built by pure
@@ -100,7 +99,7 @@ export class CombatSheets {
       catchWindowId: req.catchWindowId ?? '',
       resume: req.resume,
       held: req.held,
-      live: this.liveOptions(attacker.id, !!req.who),
+      live: liveOptionsOf(this.ctx, attacker.id, !!req.who),
       thrown: req.thrown,
       legendary: req.legendary,
       onHeld: (holdId) => this.inspirationHandled.add(holdId),
@@ -116,16 +115,6 @@ export class CombatSheets {
       return;
     }
     this.openAttack(req, data, null);
-  }
-
-  /** The options of one combatant as they are when read: a creature's own, else the character's while the screen acts for them. */
-  private liveOptions(id: string, creature: boolean): () => GetTurnOptionsResponse | null {
-    return () =>
-      creature
-        ? (this.ctx.creatureOptions().get(id) ?? null)
-        : this.ctx.own()?.id === id
-          ? this.ctx.options()
-          : null;
   }
 
   /** The attack sheet, at the roll when the target is already named. */
@@ -175,6 +164,26 @@ export class CombatSheets {
     }
   }
 
+  /**
+   * A row of the NPC card's spells: the card's NPC (`subject`) casts, with the cast sheet, the area picker for an area spell on a map,
+   * or Revivificar. A summoning spell takes the common sheet too. `card` gets the focus back when it closes.
+   */
+  npcCast(ref: string, card: { focusSpell(ref: string): void }): void {
+    const who = this.ctx.subject();
+    if (!who) {
+      return;
+    }
+    const closed = () => card.focusSpell(ref);
+    const { key, grantedBy } = splitCastRef(ref);
+    if (grantedBy === '' && isRevivify(key)) {
+      this.revivify({ who, closed });
+    } else if (this.castMap() && isPlaced(areaSpellOf(this.ctx.options(), ref)?.targets)) {
+      this.masterArea(ref, closed);
+    } else {
+      this.castSheet(ref, undefined, undefined, { who, closed });
+    }
+  }
+
   /** The player's spell with creatures to aim at: they are tapped on the map first (C7-04). `false` when the sheet opens as it
    * always did (the master, no map, an area, a spell on the caster). */
   private async castOnMap(ref: string): Promise<boolean> {
@@ -192,26 +201,31 @@ export class CombatSheets {
   }
 
   /** Revivificar has its own sheet (who died nearby, the diamonds, the result), not the target picker. */
-  private revivify(): void {
+  private revivify(npc?: NpcCaster): void {
     const e = this.ctx.encounter();
-    const own = this.ctx.own();
+    const own = npc?.who ?? this.ctx.own();
     if (!e || !own) {
       return;
     }
     openRevivifySheet(this.ctx.dialog, this.ctx.bottomSheet, {
       campaignId: this.ctx.campaignId(),
       casterName: own.label,
-      classes: this.ctx.casterClasses(),
+      classes: npc ? '' : this.ctx.casterClasses(),
       combat: { encounterId: e.id, casterId: own.id, round: e.round, state: this.ctx.state() },
       casterCharacterId: own.characterId,
       reload: signal(0),
-    }).subscribe();
+    }).subscribe({ complete: npc?.closed });
   }
 
   /** The cast sheet for a spell of the options, or a cantrip that asks for a saving throw; with `resume` it opens at the
    * damage the player never rolled. */
-  castSheet(ref: string, resume?: readonly PendingDamage[], preset?: CastPreset): void {
-    const built = this.castData(ref, resume);
+  castSheet(
+    ref: string,
+    resume?: readonly PendingDamage[],
+    preset?: CastPreset,
+    npc?: NpcCaster,
+  ): void {
+    const built = this.castData(ref, resume, npc?.who);
     if (!built) {
       return;
     }
@@ -221,13 +235,17 @@ export class CombatSheets {
       ariaLabel: castAriaLabel(data.name, !!resume),
       labelledBy: 'sheet-t',
       ...(opensOnMap(data) ? { focus: '[role="application"]' } : {}),
-    }).subscribe();
+    }).subscribe({ complete: npc?.closed });
   }
 
   /** What the cast sheet is handed for a spell of the options, or `null` when the combat or the options are not there. */
-  private castData(ref: string, resume?: readonly PendingDamage[]): CastSheetData | null {
+  private castData(
+    ref: string,
+    resume?: readonly PendingDamage[],
+    npc?: Combatant,
+  ): CastSheetData | null {
     const e = this.ctx.encounter();
-    const caster = this.ctx.own();
+    const caster = npc ?? this.ctx.own();
     const turn = this.ctx.options();
     if (!e || !caster || !turn?.options) {
       return null;
@@ -238,15 +256,16 @@ export class CombatSheets {
       encounter: e,
       caster,
       turn: { ...turn, options: turn.options },
-      vitals: this.ctx.vitals().find((v) => v.characterId === caster.characterId),
+      vitals: npc ? undefined : this.ctx.vitals().find((v) => v.characterId === caster.characterId),
       master: this.ctx.isMaster(),
+      npc: !!npc,
       diceMode: this.ctx.diceMode(),
       preference: this.ctx.preference(),
       state: this.ctx.state(),
       resume,
       map: this.castMap(),
       theatre: this.ctx.theatre(),
-      live: this.liveOptions(caster.id, false),
+      live: liveOptionsOf(this.ctx, caster.id, false),
     });
   }
 
@@ -269,9 +288,9 @@ export class CombatSheets {
   }
 
   /** "Conjurar" on an NPC's area spell: the master's picker in a dialog (PM-02d state 11), the same steps as the player's. */
-  masterArea(key: string): void {
+  masterArea(key: string, closed?: () => void): void {
     const e = this.ctx.encounter();
-    const who = e ? currentCombatant(e) : null;
+    const who = this.ctx.subject();
     const found = areaSpellOf(this.ctx.options(), key);
     const map = this.castMap();
     if (!e || !who || !found || !map) {
@@ -298,14 +317,14 @@ export class CombatSheets {
         tall: true,
         ...masterAreaFocus(found.targets),
       },
-    ).subscribe();
+    ).subscribe({ complete: closed });
   }
 
   /** "Usar" on a creature's action with a shape, on a map: the master's picker of the area, the same map as the spells'. The
    * action is sent from the dialog; `done` gets what it did, or `null` when the master gave up or there is no map. */
   creatureArea(req: CreatureAreaRequest): void {
     const e = this.ctx.encounter();
-    const who = e ? currentCombatant(e) : null;
+    const who = this.ctx.subject();
     const map = this.castMap();
     if (!e || !who || !map) {
       req.done(null);
@@ -336,19 +355,22 @@ export class CombatSheets {
     ).subscribe((outcome) => req.done(outcome ?? null));
   }
 
-  /** "Mover" on a zone: the picker of its new place (a sheet on a phone, a dialog from a tablet up). `false` without a battle map. */
-  moveZone(zoneId: string, onClosed: () => void): boolean {
+  /** "Mover" on a zone: the picker of its new place (a sheet on a phone, a dialog from a tablet up). In a combat without a
+   * map the caster's move lists who is in the new area; `false` for a grid with no map picture, where there is nothing to
+   * pick on. `byCaster` is the turn's row: the move spends the caster's economy, also when the master makes it. */
+  moveZone(zoneId: string, onClosed: () => void, byCaster = false): boolean {
     const e = this.ctx.encounter();
     const map = this.castMap();
     const zone = e?.zones.find((z) => z.id === zoneId);
-    if (!e || !map || !zone) {
+    const listed = !map && byCaster && this.ctx.theatre();
+    if (!e || !zone || (!map && !listed)) {
       return false;
     }
     const data: ZoneMoveSheetData = {
       campaignId: this.ctx.campaignId(),
       encounterId: e.id,
       zoneId,
-      master: this.ctx.isMaster(),
+      mover: this.mover(byCaster),
       map,
       state: this.ctx.state(),
     };
@@ -361,12 +383,19 @@ export class CombatSheets {
         // The phone's bottom sheet is named by this label, a dialog by its title ("Mover o Raio Lunar"): one name for both.
         ariaLabel: zoneMoveTitle(zone.spellNamePt),
         labelledBy: 'sheet-t',
-        width: '760px',
+        width: map ? '760px' : '440px',
         panelClass: 'mr-sheet-zone',
-        focus: '.cm__surface[tabindex]',
+        focus: map ? '.cm__surface[tabindex]' : 'app-cast-targets input:not(:disabled)',
       },
     ).subscribe({ complete: onClosed });
     return true;
+  }
+
+  private mover(byCaster: boolean): ZoneMoveSheetData['mover'] {
+    if (!this.ctx.isMaster()) {
+      return 'player';
+    }
+    return byCaster ? 'actFor' : 'master';
   }
 
   private isSummon(key: string, grantedBy = ''): Promise<boolean> {

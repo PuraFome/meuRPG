@@ -1,3 +1,6 @@
+@if (fixed() !== null) {
+  <app-flat-damage [amount]="fixed()" [busy]="state().busy()" (ask)="actions().rollDamage({ inApp: true })" />
+} @else {
   <div class="dmg">
     @if (damage().brutalCard(); as card) {
       @if (!typing() && canApp()) {
@@ -32,8 +35,9 @@
         (app)="actions().rollDamage({ inApp: true })"
         (typed)="actions().rollAwaitedSum($event, a.typeKey)"
       />
-    } @else if (damage().parts().length) {
-      <app-damage-parts [parts]="damage().parts()" [(picks)]="picks" [disabled]="state().busy()" />
+    } @else if (damage().rows()) {
+      <app-second-question [second]="state().second" [target]="target()" />
+      <app-damage-parts [parts]="damage().parts()" [(picks)]="picks" [disabled]="state().busy()" [hidden]="!damage().parts().length" />
       <app-multi-roll
         [compact]="compact()"
         [fields]="damage().fields()"
@@ -43,9 +47,14 @@
         [modifier]="damage().flat()"
         [wide]="true"
         [outlined]="outlined()"
-        [note]="damage().bonusLine()"
+        [note]="damage().note()"
         [confirmLabel]="damage().applyLabel"
-        [appLabel]="damage().partsLabel()"
+        [appLabel]="damage().rollLabel()"
+        [reason]="state().second.reason()"
+        [reasonId]="state().second.lineId('second-why')"
+        [scrollBody]="scrollBody()"
+        [blocked]="state().second.missing()"
+        [describedBy]="state().second.describedBy('second-why')"
         [busy]="state().busy()"
         [(typing)]="typing"
         (app)="actions().rollDamage({ inApp: true })"
@@ -79,3 +88,4 @@
       />
     }
   </div>
+}

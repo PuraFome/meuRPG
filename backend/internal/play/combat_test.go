@@ -1002,8 +1002,16 @@ func TestMR013_CombatAuthorizationMatrix(t *testing.T) {
 			_, err := u.combat.MoveSpellZone(ctx, connect.NewRequest(&playv1.MoveSpellZoneRequest{CampaignId: campaign, EncounterId: enc, ZoneId: "00000000-0000-4000-8000-000000000001", Origin: &playv1.SpellOrigin{Col: 1, Row: 1}, IdempotencyKey: newKey()}))
 			return err
 		},
+		"PreviewSpellZoneMove": func(u *user, ctx context.Context) error {
+			_, err := u.combat.PreviewSpellZoneMove(ctx, connect.NewRequest(&playv1.PreviewSpellZoneMoveRequest{CampaignId: campaign, EncounterId: enc, ZoneId: "00000000-0000-4000-8000-000000000001", Origin: &playv1.SpellOrigin{Col: 1, Row: 1}}))
+			return err
+		},
 		"EndSpellZone": func(u *user, ctx context.Context) error {
 			_, err := u.combat.EndSpellZone(ctx, connect.NewRequest(&playv1.EndSpellZoneRequest{CampaignId: campaign, EncounterId: enc, ZoneId: "00000000-0000-4000-8000-000000000001", IdempotencyKey: newKey()}))
+			return err
+		},
+		"SetSpellZoneMembers": func(u *user, ctx context.Context) error {
+			_, err := u.combat.SetSpellZoneMembers(ctx, connect.NewRequest(&playv1.SetSpellZoneMembersRequest{CampaignId: campaign, EncounterId: enc, ZoneId: "00000000-0000-4000-8000-000000000001", IdempotencyKey: newKey()}))
 			return err
 		},
 		"UseHitRider": func(u *user, ctx context.Context) error {
@@ -1038,8 +1046,8 @@ func TestMR013_CombatAuthorizationMatrix(t *testing.T) {
 	masterOnly := map[string]bool{
 		"StartEncounter": true, "GetStartRoster": true, "SetInitiativeOrder": true, "BeginCombat": true, "SetCombatantHidden": true,
 		"AddCombatants": true, "AddMonsters": true, "RemoveCombatant": true, "EndEncounter": true, "SetCombatantSide": true, "SetCombatantMount": true, "SetCombatantCover": true, "SetMonsterReactionMode": true, "SetSunlight": true,
-		"SetConcentrationNameSeen": true,
-		"OfferOpportunity":         true, "WithdrawOpportunity": true, "EndCombatEffect": true, "EndSpellZone": true, "UseCreatureAction": true, "SpendLegendaryAction": true,
+		"SetConcentrationNameSeen": true, "SetSpellZoneMembers": true,
+		"OfferOpportunity": true, "WithdrawOpportunity": true, "EndCombatEffect": true, "EndSpellZone": true, "UseCreatureAction": true, "SpendLegendaryAction": true,
 	}
 	for name, call := range calls {
 		if err := call(anonymous, t.Context()); connect.CodeOf(err) != connect.CodeUnauthenticated {
@@ -1061,8 +1069,8 @@ func TestMR013_CombatAuthorizationMatrix(t *testing.T) {
 			if err != nil {
 				t.Errorf("%s as a player: %v, want ok", name, err)
 			}
-		case name == "MoveSpellZone": // a zone a player cannot read is not found, as one that never was (RN-10)
-			if connect.CodeOf(err) != connect.CodeNotFound {
+		case name == "MoveSpellZone", name == "PreviewSpellZoneMove", name == "UseHitRider": // refused without telling of what a player cannot read (RN-10)
+			if !refusedTellingNothing(t, name, err) {
 				t.Errorf("%s as a player: %v, want not_found", name, err)
 			}
 		default: // another player's combatant
@@ -1085,6 +1093,18 @@ func TestMR013_CombatAuthorizationMatrix(t *testing.T) {
 			t.Errorf("%s as the master: %v, want it past authorization", name, err)
 		}
 	}
+}
+
+// refusedTellingNothing says whether another player's call got the refusal that tells nothing: a zone they cannot read is
+// not found, as one that never was, and a hit rider's offer "no longer counts", as one that does not exist, which this
+// checks itself.
+func refusedTellingNothing(t *testing.T, name string, err error) bool {
+	t.Helper()
+	if name == "UseHitRider" {
+		wantBlockedBy(t, name+" as another player", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_HIT_RIDER_OVER)
+		return true
+	}
+	return connect.CodeOf(err) == connect.CodeNotFound
 }
 
 // TestMR013_CombatEventsPerAudience: the stream tells each audience only what
@@ -1187,11 +1207,11 @@ func TestSessionEventKindsMatchTheTable(t *testing.T) {
 		eventRestTaken, eventHitDiceSpent, eventArcaneRecovery, eventNaturalRecovery, eventInspirationGiven,
 		eventSpellCastOutside, eventSpellCastStarted, eventSpellCastFinished, eventSpellCastInterrupted, eventSpellCastEnded,
 		eventLastingAdded, eventLastingChanged, eventLastingEnded, eventLastingVisibility, eventLastingSaved, eventLastingTriggered, eventExhaustion, eventGameTimeAdvanced, eventFreeRoll,
-		eventZoneTriggered, eventZoneMoved, eventLegendarySpent, eventRechargeRolled, eventMonsterReactionSet, eventSunlightSet, eventBesideSet, eventGearSwapped, eventFeatureUsed, eventFavorGranted, eventFavorSpent, eventFavorPassed,
+		eventZoneTriggered, eventZoneMoved, eventZoneMembersSet, eventLegendarySpent, eventRechargeRolled, eventMonsterReactionSet, eventSunlightSet, eventBesideSet, eventGearSwapped, eventFeatureUsed, eventFavorGranted, eventFavorSpent, eventFavorPassed,
 		eventFavorPassAsked, eventFavorAskRefused, eventFavorPassCanceled, eventFavorRefundPrompted, eventFavorRefunded, eventFavorRefundKept,
 		eventItemChargeSpent, eventItemChargesRestored, eventItemDestroyed, eventDawnTaken, eventAmmunitionSpent, eventAmmunitionRecovered, eventConsumableUsed,
 		eventActionReadied, eventReadiedFired, eventReadiedLost,
-		eventNpcCheckHeld, eventNpcCheckResolved,
+		eventNpcCheckHeld, eventNpcCheckResolved, eventConcentrationSaveAsked,
 		infusion.KindInfused, infusion.KindMoved, infusion.KindEnded,
 		heldRollDroppedKind, eventLegendarySaveAnswered,
 	}

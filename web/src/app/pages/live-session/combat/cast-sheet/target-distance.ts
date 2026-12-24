@@ -11,9 +11,11 @@ import { type RayMode, RayModeView } from './ray-mode';
   selector: 'app-target-distance',
   imports: [DistanceRowView, RayModeView],
   template: `
-    <app-distance-row [row]="row()" [name]="name()" [lineId]="lineId()" [disabled]="disabled()" (picked)="picked.emit($event)" />
-    @if (mode(); as m) {
-      <app-ray-mode [mode]="m" />
+    @if (row(); as r) {
+      <app-distance-row [row]="r" [name]="name()" [lineId]="lineId()" [disabled]="disabled()" (picked)="picked.emit($event)" />
+      @if (mode(); as m) {
+        <app-ray-mode [mode]="m" />
+      }
     }
   `,
   styles: `
@@ -28,7 +30,7 @@ import { type RayMode, RayModeView } from './ray-mode';
   `,
 })
 export class TargetDistance {
-  readonly row = input.required<DistanceRow>();
+  readonly row = input.required<DistanceRow | undefined>();
   readonly name = input.required<string>();
   readonly lineId = input.required<string>();
   readonly mode = input<RayMode>();

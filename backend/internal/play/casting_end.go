@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -14,8 +15,10 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/uid"
 	"github.com/PuraFome/meuRPG/backend/internal/play/castrow"
+	"github.com/PuraFome/meuRPG/backend/internal/play/lingering"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
 // Finishing, interrupting and ending the casts outside a combat (casting.go), and what
@@ -46,6 +49,9 @@ func (s *Service) closeCast(ctx context.Context, c *combatTx, r playdb.SpellCast
 	if err := s.endCharacterEffectsOfCast(ctx, c, r.ID); err != nil {
 		return r, nil, nil, err
 	}
+	if err := s.freeCarried(ctx, c, was); err != nil {
+		return r, nil, nil, err
+	}
 	var vitals []*playv1.CharacterVitals
 	if was.Status == castActive {
 		v, err := s.takeBackCast(ctx, c, row)
@@ -71,6 +77,50 @@ func (s *Service) takeBackCast(ctx context.Context, c *combatTx, r playdb.SpellC
 	return s.takeBackMaxHP(ctx, c, r)
 }
 
+// closeConcentrating ends a cast its caster concentrates on no more: a casting that takes time fails.
+func (s *Service) closeConcentrating(ctx context.Context, c *combatTx, r playdb.SpellCast) error {
+	status, reason := castEnded, endConcentration
+	if r.Status == castCasting {
+		status, reason = castFailed, endInterrupted
+	}
+	_, _, _, err := s.closeCast(ctx, c, r, status, reason)
+	return err
+}
+
+// closeIncapacitated ends, outside a combat, what a character concentrates on when the conditions it is given
+// incapacitate it (SRD 5.1, Concentration), and returns a druid that falls unconscious to its own shape (SRD 5.1, Wild
+// Shape). keep is the cast that gives them ("" for none).
+func (s *Service) closeIncapacitated(ctx context.Context, c *combatTx, characterID string, conditions []string, keep string) error {
+	if !(combat.Creature{Conditions: conditions}).Incapacitated() {
+		return nil
+	}
+	if slices.Contains(conditions, unconscious) {
+		if err := s.formClockRan(ctx, c, characterID, endedAsleep); err != nil {
+			return err
+		}
+	}
+	live, err := c.q.ListLiveSpellCastsOfCaster(ctx, characterID)
+	if err != nil {
+		return fmt.Errorf("list the caster's casts: %w", err)
+	}
+	kept := false // the concentration stays: it is on the cast that gives the conditions, or a combat holds it
+	for _, r := range live {
+		if !r.Concentrating || r.ID == keep || r.CarriedEncounterID != nil {
+			kept = kept || r.Concentrating
+			continue
+		}
+		if err := s.closeConcentrating(ctx, c, r); err != nil {
+			return err
+		}
+	}
+	if kept {
+		return nil
+	}
+	// CastSummon keeps no cast for the creatures it makes: they are sent away by their caster.
+	_, err = s.dismissConcentrationCreatures(ctx, c, characterID)
+	return err
+}
+
 // dismissConcentrationCreatures sends away the creatures that lasted only while the
 // caster concentrated, and writes the line of each (MR-037, RN-22).
 func (s *Service) dismissConcentrationCreatures(ctx context.Context, c *combatTx, characterID string) ([]string, error) {
@@ -85,6 +135,14 @@ func (s *Service) dismissConcentrationCreatures(ctx context.Context, c *combatTx
 	dismissed, err := s.roster.DismissCreatures(ctx, c.tx, c.session.CampaignID, ids, "concentration", c.now)
 	if err != nil {
 		return nil, err
+	}
+	owners, err := s.roster.SessionCharacters(ctx, c.tx, c.session.CampaignID, []string{characterID})
+	if err != nil {
+		return nil, err
+	}
+	for _, o := range owners {
+		c.tellCreaturesLeft(o.PlayerUserID)
+		c.creaturesLeft = append(c.creaturesLeft, o.ID)
 	}
 	was := c.characterID
 	c.characterID = &characterID
@@ -150,6 +208,9 @@ func (s *Service) castRowFor(ctx context.Context, c *combatTx, m authz.Membershi
 	}
 	caster := chars[0]
 	if !master && (!caster.Player || caster.PlayerUserID != m.UserID) {
+		if !lingering.MayRead(row.ReadBy, m.UserID) {
+			return row, caster, errCastNotFound()
+		}
 		return row, caster, connect.NewError(connect.CodePermissionDenied, errors.New("only the character's player or the master may do this"))
 	}
 	return row, caster, nil

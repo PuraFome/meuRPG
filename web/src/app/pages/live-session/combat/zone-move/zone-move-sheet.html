@@ -1,28 +1,45 @@
 <app-sheet-frame [title]="title()" [subtitle]="subtitle()" [phone]="inSheet" (closed)="close()">
   @if (zone(); as z) {
     <div class="body">
-      <app-zone-move-map
-        [image]="data.map.image"
-        [mapName]="data.map.mapName"
-        [columns]="data.map.columns"
-        [rows]="data.map.rows"
-        [layers]="data.map.layers"
-        [fog]="data.map.fog"
-        [combatants]="combatants()"
-        [zone]="z"
-        [master]="data.master"
-        [picked]="picked()"
-        (pick)="picked.set($event)"
-        (confirm)="move()"
-      />
-      @if (summary(); as s) {
-        <div class="summary">
-          <strong>{{ s.text }}</strong>
-          @if (s.range && !s.refused) {
-            <span>{{ s.range }}</span>
+      @if (data.map; as m) {
+        <app-zone-move-map
+          [image]="m.image"
+          [mapName]="m.mapName"
+          [columns]="m.columns"
+          [rows]="m.rows"
+          [layers]="m.layers"
+          [fog]="m.fog"
+          [combatants]="combatants()"
+          [zone]="z"
+          [master]="master"
+          [rangeFt]="rangeFt()"
+          [warnsBeyond]="warnsBeyond"
+          [picked]="picked()"
+          [sphere]="sphere()"
+          [answer]="rolled()?.refusal ? null : rolls.answer()"
+          (pick)="pick($event)"
+          (confirm)="move()"
+        />
+        <app-move-summary [view]="sphere() ? rolled() : summary()" />
+        @if (sphere()) {
+          @if (rolls.error() || rolled()?.refusal; as why) {
+            <div class="mr-notice mr-notice--danger" role="alert">
+              <mat-icon aria-hidden="true">error</mat-icon>
+              <p>{{ why }}</p>
+            </div>
           }
-          <span>Quem fica na nova área faz o teste na primeira vez que estiver ali num turno.</span>
-        </div>
+        }
+      } @else if (list(); as l) {
+        <app-cast-targets
+          [rows]="l.rows"
+          [rule]="l.rule"
+          [chosen]="chosen()"
+          [heading]="spec().caption"
+          [npcs]="npcs()"
+          [creatures]="creatures()"
+          (toggle)="toggle($event)"
+        />
+        <p class="note">{{ spec().note }}</p>
       }
       @if (error()) {
         <div class="mr-notice mr-notice--danger" role="alert">
@@ -32,13 +49,23 @@
       }
     </div>
   } @else {
-    <p class="gone">Essa zona não existe mais. A tela foi atualizada.</p>
+    <p #gone class="gone" role="alert" tabindex="-1">Essa zona não existe mais. A tela foi atualizada.</p>
   }
 
-  <div foot class="foot">
-    <button matButton="filled" type="button" class="btn" [class.mr-button--off]="!ready() || busy()" [disabled]="!ready() || busy()" disabledInteractive (click)="move()">
-      Mover a zona
-    </button>
+  <div foot class="foot" [class.foot--list]="!data.map">
+    @if (!data.map) {
+      <!-- In the page from the start, so a change of the count is announced. -->
+      <p class="status" role="status">
+        @if (list()) {
+          <strong>{{ status().strong }}</strong> {{ status().rest }}
+        }
+      </p>
+    }
+    @if (data.map || zone()) {
+      <button matButton="filled" type="button" class="btn" [class.mr-button--off]="off()" [disabled]="off()" disabledInteractive (click)="move()">
+        {{ confirmText() }}
+      </button>
+    }
     <button matButton="outlined" type="button" class="btn" [disabled]="busy()" (click)="close()">Cancelar</button>
   </div>
 </app-sheet-frame>

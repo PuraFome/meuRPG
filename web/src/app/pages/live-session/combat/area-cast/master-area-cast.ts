@@ -12,20 +12,15 @@ import {
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { create } from '@bufbuild/protobuf';
 import { MatIconModule } from '@angular/material/icon';
 
 import { HiddenAreaHitRule } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
-import {
-  AreaPlacement,
-  type Combatant,
-  type SpellTargets,
-  TargetInReachSchema,
-} from '../../../../../gen/meurpg/play/v1/combat_pb';
-import { type ActionEconomy, SpellAreaShape } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import { AreaPlacement } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { TableRulesClient } from '../../../../core/campaigns/table-rules';
-import { AreaFlow } from '../../../../core/combat/area-flow';
+import { AreaFlow, ownSquareOf } from '../../../../core/combat/area-flow';
 import {
+  INSIDE_WORDS,
+  nearWords,
   areaRows,
   confirmLabel,
   countText,
@@ -36,31 +31,27 @@ import {
   stepOneTitle,
 } from '../../../../core/combat/area-text';
 import {
+  type SlotRow,
   castSubtitle,
   damageDice,
   saveAbility,
   spellKind,
 } from '../../../../core/combat/cast-flow';
 import { CombatClient } from '../../../../core/combat/combat-client';
-import {
-  type AreaChoice,
-  type PoolDie,
-  type SlotRef,
-} from '../../../../core/combat/combat-client-types';
+import { type AreaChoice, type PoolDie } from '../../../../core/combat/combat-client-types';
 import { circleLabel } from '../../../../core/combat/combat-grid';
-import type { CombatState } from '../../../../core/combat/combat-state';
-import { isPlayer } from '../../../../core/combat/combat-view';
-import { isCreature } from '../../../../core/combat/creature-names';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { ActionKey } from '../../../../core/connect/idempotency';
-import type { AreaShape } from '../../../../core/combat/spell-area';
 import { type WallChoice, WALL_NEXT, laysWall } from '../../../../core/combat/spell-wall';
 import { AreaList } from '../../../../shared/area-picker/area-list';
+import { AreaCastNote } from '../../../../shared/area-picker/area-cast-note';
 import { AreaNotice } from '../../../../shared/area-picker/area-notice';
+import { AreaRefusal } from '../../../../shared/area-picker/area-refusal';
 import { AreaMap } from '../../../../shared/area-picker/area-map';
 import { AreaStep } from '../../../../shared/area-picker/area-step';
 import { WallControls } from '../../../../shared/area-picker/wall-controls';
 import { HiddenSwitch } from '../../../../shared/hidden-switch/hidden-switch';
+import { SlotPicker } from '../../../../shared/slot-picker/slot-picker';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import {
@@ -75,34 +66,16 @@ import {
 } from '../../../../core/combat/release-text';
 import { ReleaseWatch, windowClosedRefusal } from '../../../../core/combat/release-watch';
 import { focusSafeWhenGone } from '../release-focus';
-import type { CastMapData, CastRelease } from '../cast-sheet/cast-sheet';
+import type { MasterAreaCastData } from './master-area-cast-data';
+import { areaCombatants } from './master-area-combatants';
+import { SpellUnread } from './spell-unread';
+import { MasterCastSlot } from './master-cast-slot';
 import { masterPoolStep } from './master-pool-step';
 import { masterSpellRead } from './master-spell-read';
 import { ReadiedRollStep } from '../readied-window-sheet/readied-roll-step';
 import { ReleaseBandView } from '../release-band/release-band';
 import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
-
-/** What the page hands the master's area cast. */
-export interface MasterAreaCastData {
-  readonly campaignId: string;
-  readonly encounterId: string;
-  readonly caster: Combatant;
-  readonly spellKey: string;
-  /** The source of the grant the NPC has the spell through; `''` for a spell of its classes. */
-  readonly grantedBy?: string;
-  readonly name: string;
-  /** 0 for a cantrip. */
-  readonly level: number;
-  /** The slot the NPC casts with (its spell slots are not counted); `null` for a cantrip. */
-  readonly slot: SlotRef | null;
-  readonly economy: ActionEconomy;
-  readonly targets: SpellTargets;
-  readonly map: CastMapData;
-  readonly state: CombatState;
-  /** The master releases a readied spell for the player: the slot is the held one (`slot` is `null`), the band says what was prepared. */
-  readonly release?: CastRelease;
-}
 
 /**
  * "Zuk conjura Bola de Fogo" (PM-02d state 11): the master casts an NPC's area spell with the same picker as the player,
@@ -115,8 +88,10 @@ export interface MasterAreaCastData {
 @Component({
   selector: 'app-master-area-cast',
   imports: [
+    AreaCastNote,
     AreaList,
     AreaNotice,
+    AreaRefusal,
     AreaMap,
     AreaStep,
     HiddenSwitch,
@@ -125,6 +100,8 @@ export interface MasterAreaCastData {
     ReadiedRollStep,
     ReleaseBandView,
     SheetFrame,
+    SlotPicker,
+    SpellUnread,
     WallControls,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -140,6 +117,9 @@ export class MasterAreaCast {
   private readonly sheet = injectSheet<MasterAreaCastData, boolean>();
   protected readonly data = this.sheet.data;
   protected readonly inSheet = this.sheet.inSheet;
+  /** The slot of the cast, which the master may change, and the area at its level. */
+  protected readonly slots = new MasterCastSlot(this.data);
+  private readonly slot = this.slots.chosen;
 
   /** A readied spell released for the player (#857): its words, its band and the footer that says the player may still answer. */
   protected readonly release = this.data.release;
@@ -174,19 +154,26 @@ export class MasterAreaCast {
 
   protected readonly placement = this.data.targets.placement;
   protected readonly Placement = AreaPlacement;
-  protected readonly area: AreaShape = {
-    shape: this.data.targets.areaShape ?? SpellAreaShape.UNSPECIFIED,
-    sizeFt: this.data.targets.areaSizeFt,
-    widthFt: this.data.targets.areaWidthFt,
-  };
   protected readonly flow = new AreaFlow(
     this.placement,
     (area, wall) => this.preview(area, wall),
     laysWall(this.data.spellKey),
+    ownSquareOf(this.data.targets, this.data.caster),
+    (id) => this.combatants().find((c) => c.id === id)?.label,
   );
+  /** How far from the area a creature is near it (Flaming Sphere): its own words, and nothing hit by the cast. */
+  protected readonly nearFt = this.data.targets.nearFt;
+  private readonly near = nearWords(this.nearFt);
+  protected readonly words = this.near ?? {
+    ...INSIDE_WORDS,
+    stepTwo: 'Quem está na área (você vê todos)',
+    heading: 'Na área',
+  };
   /** The spell lays a wall (Muralha de Fogo): "Onde fica", with its shape, length and burning side. */
   protected readonly lays = !!this.flow.wall();
-  protected readonly stepOne = this.lays ? 'Onde fica' : stepOneTitle(this.placement);
+  protected readonly stepOne = this.lays
+    ? 'Onde fica'
+    : stepOneTitle(this.placement, this.data.targets.keepsArea);
   protected readonly confirmText = this.lays ? WALL_NEXT : confirmLabel(this.placement);
 
   /** `PreviewSpellArea` for the placed area; a wall (Muralha de Fogo) goes as the last argument. */
@@ -197,7 +184,7 @@ export class MasterAreaCast {
       data.encounterId,
       data.caster.id,
       data.spellKey,
-      data.slot,
+      this.slot(),
     ] as const;
     return wall
       ? this.api.casts.previewSpellArea(...args, area, data.grantedBy ?? '', wall)
@@ -221,7 +208,7 @@ export class MasterAreaCast {
   });
   /** The dice of the wall's burning side at the NPC's slot ("5d8"). */
   protected readonly dice = computed(() =>
-    damageDice(this.details(), this.data.slot?.level ?? this.data.level),
+    damageDice(this.details(), this.slot()?.level ?? this.data.level),
   );
   /** The table's rule on hidden creatures an area hits, read when the dialog opens (it may change mid-session). */
   protected readonly rule = signal<HiddenAreaHitRule | null>(null);
@@ -229,6 +216,10 @@ export class MasterAreaCast {
   private readonly chosen = signal<boolean | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
+  /** Nothing is cast before the answer for the slot and the point in use, and the spell's page, are on the screen. */
+  protected readonly sendOff = computed(
+    () => this.busy() || this.spell.waits() || !this.flow.preview(),
+  );
   private readonly key = new ActionKey();
   private readonly listTitle = viewChild<AreaStep>('listTitle');
   private readonly frame = viewChild(SheetFrame);
@@ -238,29 +229,11 @@ export class MasterAreaCast {
   /** The window going away takes the focus to "Voltar à sessão", so it does not fall to the page behind. */
   protected readonly focusDone = focusSafeWhenGone(this.doneButton);
 
-  protected readonly combatants = computed(() => this.data.state.encounter()?.combatants ?? []);
-  /** Everyone placed on the map, hidden ones too: "Centrar em…" for the master. */
-  protected readonly seen = computed(() =>
-    this.combatants()
-      .filter((c) => c.placed && c.id !== this.data.caster.id)
-      .map((c) => create(TargetInReachSchema, { combatantId: c.id, label: c.label })),
-  );
-  protected readonly npcs = computed(
-    () =>
-      new Set(
-        this.combatants()
-          .filter((c) => !isPlayer(c) && !isCreature(c))
-          .map((c) => c.id),
-      ),
-  );
-  protected readonly creatures = computed(
-    () =>
-      new Set(
-        this.combatants()
-          .filter(isCreature)
-          .map((c) => c.id),
-      ),
-  );
+  private readonly marks = areaCombatants(this.data.state, this.data.caster.id);
+  protected readonly combatants = this.marks.combatants;
+  protected readonly seen = this.marks.seen;
+  protected readonly npcs = this.marks.npcs;
+  protected readonly creatures = this.marks.creatures;
   protected readonly subtitle = computed(() => {
     if (this.release) {
       return releaseSubtitle(this.release.reactorLabel, true);
@@ -271,33 +244,47 @@ export class MasterAreaCast {
         this.data.economy,
         spellKind(this.data.spellKey, this.details()),
         this.details(),
-        this.data.slot?.level ?? this.data.level,
+        this.slot()?.level ?? this.data.level,
         0,
         '',
         '',
-        shapeText(this.area),
+        shapeText(this.slots.area(), !!this.near),
       ),
     ];
-    if (this.data.slot) {
-      parts.push(`espaço de ${circleLabel(this.data.slot.level)}`);
+    const slot = this.slot();
+    if (slot) {
+      parts.push(`espaço de ${circleLabel(slot.level)}`);
     }
     return parts.join(' · ');
   });
+  /** The cast lays a zone and hits nobody: a neutral note, and no warning or cover. */
+  protected readonly hitsNobody = this.data.targets.castHitsNobody;
   protected readonly rows = computed(() => {
     const p = this.flow.preview();
-    return p ? areaRows(p.targets, p.coverCounts, saveAbility(this.details()), this.placement) : [];
+    return p
+      ? areaRows(
+          p.targets,
+          p.coverCounts,
+          saveAbility(this.details()),
+          this.placement,
+          this.hitsNobody,
+          this.nearFt,
+        )
+      : [];
   });
   protected readonly count = computed(() => countText(this.flow.preview()?.targets ?? []));
   protected readonly warning = computed(() => {
     const p = this.flow.preview();
-    return p ? masterAllyWarning(p.targets, this.data.caster.label) : null;
+    return p && !this.hitsNobody ? masterAllyWarning(p.targets, this.data.caster.label) : null;
   });
-  protected readonly hidden = computed(
-    () =>
-      this.flow
-        .preview()
-        ?.targets.filter((t) => t.hidden)
-        .map((t) => t.label) ?? [],
+  /** The hidden creatures the cast hits: none for a sphere, whose cast hits nobody and only lists who is near. */
+  protected readonly hidden = computed(() =>
+    this.near
+      ? []
+      : (this.flow
+          .preview()
+          ?.targets.filter((t) => t.hidden)
+          .map((t) => t.label) ?? []),
   );
   /** The switch's value: the master's choice, else the table's rule (on unless it keeps them hidden). */
   protected readonly reveal = computed(
@@ -307,11 +294,10 @@ export class MasterAreaCast {
     revealHint(this.hidden(), this.rule(), this.reveal()),
   );
   protected readonly nobody = computed(() =>
-    this.flow.nobody() && !this.flow.nobodyAccepted()
-      ? nobodyText(true, this.data.slot?.level ?? 0, false, !!this.release)
+    !this.near && this.flow.nobody() && !this.flow.nobodyAccepted()
+      ? nobodyText(true, this.slot()?.level ?? 0, false, !!this.release)
       : null,
   );
-
   constructor() {
     void this.spell.read();
     void this.rules.get(this.data.campaignId).then(
@@ -336,6 +322,16 @@ export class MasterAreaCast {
     });
   }
 
+  /** The area may grow with the slot: the server is asked again who is inside. */
+  protected pickSlot(row: SlotRow): void {
+    if (this.busy()) {
+      return;
+    }
+    this.slots.pick(row);
+    this.error.set('');
+    this.flow.refresh();
+  }
+
   protected toggle(on: boolean): void {
     this.chosen.set(on);
   }
@@ -345,6 +341,7 @@ export class MasterAreaCast {
   }
 
   protected back(): void {
+    this.error.set('');
     this.flow.back();
   }
 
@@ -366,7 +363,7 @@ export class MasterAreaCast {
 
   /** `die` is the master's: the sum he typed or the app's roll; without one the app rolls a pool. */
   protected async cast(die?: PoolDie): Promise<void> {
-    if (this.busy() || this.flow.step() !== 'list' || this.spell.waits()) {
+    if (this.flow.step() !== 'list' || this.sendOff()) {
       return;
     }
     if (this.nobody()) {
@@ -375,6 +372,7 @@ export class MasterAreaCast {
     this.busy.set(true);
     this.error.set('');
     try {
+      const slot = this.slot();
       const area = this.flow.choice();
       // The choice goes with the cast only when there is someone hidden to decide on; otherwise the rule stands.
       const revealHidden = this.hidden().length > 0 ? this.reveal() : undefined;
@@ -385,14 +383,14 @@ export class MasterAreaCast {
           : null);
       const res = await this.masterWarning.send(
         () => combatSubject(this.data.state.encounter(), this.data.caster.id, this.data.name),
-        this.key.keyFor([this.data.slot, area, this.flow.wall(), revealHidden, roll]),
+        this.key.keyFor([slot, area, this.flow.wall(), revealHidden, roll]),
         (confirmedRules, key) =>
           this.api.casts.castSpell(
             this.data.campaignId,
             this.data.encounterId,
             this.data.caster.id,
             this.data.spellKey,
-            this.data.slot,
+            slot,
             [],
             roll,
             key,
@@ -417,7 +415,7 @@ export class MasterAreaCast {
     } catch (err) {
       if (this.watch && windowClosedRefusal(err)) {
         this.watch.closedByServer();
-      } else {
+      } else if (!this.flow.refuseCast(err)) {
         this.error.set(releaseRefusal(err, 'conjurar a magia', this.release?.reactorLabel));
       }
     } finally {

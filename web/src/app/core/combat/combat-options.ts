@@ -101,7 +101,7 @@ export function isReactionHint(reason: DisabledReason | undefined): boolean {
 }
 
 /** "1d8 + 3": the dice as the sheet writes them, with the sign spaced and a real minus. */
-function spacedDice(dice: string): string {
+export function spacedDice(dice: string): string {
   return dice.replace(/\s*([+-])\s*/g, (_, sign: string) => ` ${sign === '-' ? '−' : '+'} `);
 }
 
@@ -269,13 +269,13 @@ export function isMelee(attack: Attack): boolean {
 }
 
 /** "+6 para acertar · 1d10 de fogo · alcance 36 m". */
-export function attackDetail(attack: Attack, reach = false): string {
+export function attackDetail(attack: Attack, reach = false, noDamage = ''): string {
   // A cantrip that asks for a saving throw has no roll to hit: it has a DC.
   const bonus =
     attack.saveDc > 0
       ? `CD ${attack.saveDc}`
       : `${attack.attackBonus < 0 ? '−' : '+'}${Math.abs(attack.attackBonus)} para acertar`;
-  return tight(joinDots([bonus, damageText(attack), rangeText(attack, reach)]));
+  return tight(joinDots([bonus, damageText(attack) || noDamage, rangeText(attack, reach)]));
 }
 
 /**
@@ -314,6 +314,16 @@ export function attackName(attack: Attack): string {
 
 export function isCantrip(attack: Attack): boolean {
   return attack.kind === AttackKind.SPELL;
+}
+
+/** Whether the line is a cantrip's for the action it takes and for when it may be made: an attack cantrip, or a cantrip made with a weapon (only its roll and damage are a weapon's). */
+export function takesWholeAction(attack: Attack): boolean {
+  return isCantrip(attack) || !!attack.castSpellKey;
+}
+
+/** An attack an extra action may make: a weapon's, with no saving throw and not the whole action. */
+export function isExtraWeapon(attack: Attack | undefined): boolean {
+  return attack?.kind === AttackKind.WEAPON && !takesWholeAction(attack) && attack.saveDc === 0;
 }
 
 /**
@@ -406,11 +416,6 @@ export function groupState(used: boolean): string {
  * shared decision 2). */
 export function endTurnIsPrimary(own: { actionUsed: boolean; bonusActionUsed: boolean }): boolean {
   return own.actionUsed && own.bonusActionUsed;
-}
-
-/** The tags under an attack's name: "Truque" for a cantrip (its economy has its own mark). */
-export function attackTagsOf(o: AttackOption): string[] {
-  return o.attack && isCantrip(o.attack) ? ['Truque'] : [];
 }
 
 /** The counting magic bonus (0 to 3) the server says is inside an attack option's numbers; 0 when it says none. */

@@ -28,7 +28,7 @@ import { setTableRulesRPC } from './table-rules-support';
 import { secondPlayer } from './theatre-support';
 import { brisa, brisaSheet } from './combat-support';
 import { featShotScale } from './feat-options-support';
-import { castZoneRPC, enterZoneRPC, expectOnMap, expectWallCalculated, moreZonesTable, nextStep, openWallSheet, openZoneMenu, tapWallSquare, WALL_SPELL, wallTable, zoneAction, zoneBadges, zoneCard, zoneLayer, zoneOf, zoneTable, zonesPanel } from './zones-support';
+import { beamCasterTable, beamListTable, beamRow, castZoneRPC, enterZoneRPC, expectOnMap, expectWallCalculated, moreZonesTable, nextStep, openWallSheet, openZoneMenu, sphereTable, tapWallSquare, WALL_SPELL, wallTable, zoneAction, zoneBadges, zoneCard, zoneLayer, zoneListTable, zoneOf, zoneTable, zonesPanel } from './zones-support';
 import { bardTable, cuttingBardDies, passWindow, setCuttingWords, type BardTable } from './cutting-words-support';
 import { openCombatPanel, openOrderRow, openTurn } from './combat-layout';
 import { waitForEncounterRevision } from './revision-support';
@@ -858,6 +858,249 @@ for (const [theme, colorScheme, width] of [
   test(`o resultado e o cartão de Pele de Árvore passam no axe e nas conferências de layout no tema ${theme}`, { tag: ['@a11y', '@MR-048'] }, async ({ browser }) => {
     test.setTimeout(300_000);
     await scanSpellEffectScreens(browser, colorScheme, width, scanDruidEffect);
+  });
+}
+
+/**
+ * The caster's move of the Raio Lunar (RN-37) on the player's own turn: the row free, the sheet, the row spent; and the cast
+ * of Espíritos Guardiões, whose step says in a note that the cast hits nobody.
+ */
+async function scanBeamMoveScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await beamCasterTable(browser, `Acessibilidade mover o raio ${Date.now()}`, { width, colorScheme });
+  const { p } = t;
+  try {
+    const button = p.getByRole('button', { name: 'Mover o Raio Lunar' });
+    await expect(beamRow(p)).toContainText('Até 18 m do ponto atual.');
+    await expect(button).not.toHaveAttribute('aria-disabled', 'true');
+    await expectScreenPasses(p, `A linha de mover o raio, livre ${where}`);
+
+    await button.click();
+    const sheet = p.getByRole('dialog', { name: 'Mover o Raio Lunar' });
+    const map = sheet.getByRole('group', { name: /Mapa de batalha/ });
+    await map.focus();
+    await map.press('ArrowRight');
+    await map.press('ArrowRight');
+    await expect(sheet.getByRole('button', { name: 'Mover a zona' })).not.toHaveAttribute('aria-disabled', 'true');
+    await expectScreenPasses(p, `Mover o raio, a folha do jogador com o quadrado escolhido ${where}`);
+    await sheet.getByRole('button', { name: 'Mover a zona' }).click();
+    await expect(sheet).toHaveCount(0);
+
+    await expect(beamRow(p)).toContainText('Você já usou a sua ação neste turno.');
+    await expectScreenPasses(p, `A linha de mover o raio, gasta ${where}`);
+  } finally {
+    await t.done();
+  }
+}
+
+/** The master in "Agir por Folha" (RN-37): the same row, a square past the beam's 18 m, the one warning, and the row spent. */
+async function scanBeamActForScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await beamCasterTable(browser, `Acessibilidade agir por Folha ${Date.now()}`, { width, colorScheme });
+  const { m } = t;
+  try {
+    // The master's own move takes the beam where a square more than 18 m away is still on the map.
+    const { id: zoneId } = await zoneOf(m, t.campaignId, 'spell:moonbeam', 'Folha');
+    const moved = await combatRPC(m, 'MoveSpellZone', { campaignId: t.campaignId, encounterId: t.encounterId, zoneId, origin: { col: 16, row: 3 } });
+    await waitForEncounterRevision(m, moved);
+    await m.getByRole('button', { name: 'Agir por Folha' }).click();
+    await expect(beamRow(m)).toContainText('Até 18 m do ponto atual.');
+    await expectScreenPasses(m, `Agir por Folha, a linha de mover o raio ${where}`);
+
+    await m.getByRole('button', { name: 'Mover o Raio Lunar' }).click();
+    const sheet = m.getByRole('dialog', { name: 'Mover o Raio Lunar' });
+    await expect(sheet).toContainText('Gasta a ação de Folha.');
+    const map = sheet.getByRole('group', { name: /Mapa de batalha/ });
+    await map.focus();
+    for (let column = 16; column >= 3; column--) {
+      await map.press('ArrowLeft');
+      await expect(sheet).toContainText(`Coluna ${column}, linha 4`);
+    }
+    await expect(sheet).toContainText('21 m · 14 quadrados');
+    await expectScreenPasses(m, `Agir por Folha, um quadrado além do alcance ${where}`);
+    await sheet.getByRole('button', { name: 'Mover a zona' }).click();
+    const anyway = m.getByRole('button', { name: 'Fazer mesmo assim' });
+    await expect(anyway).toBeVisible();
+    await expectScreenPasses(m, `Agir por Folha, o aviso do alcance ${where}`);
+    await anyway.click();
+    await expect(sheet).toHaveCount(0);
+    await expect(beamRow(m)).toContainText('Você já usou a sua ação neste turno.');
+    expect((await zoneOf(m, t.campaignId, 'spell:moonbeam', 'Folha')).origin?.col).toBe(2);
+  } finally {
+    await t.done();
+  }
+}
+
+async function scanGuardiansNote(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await moreZonesTable(browser, `Acessibilidade guardiões ${Date.now()}`, [{ label: 'Druida', at: [18, 1], face: 20 }], {
+    width,
+    colorScheme,
+    player: { build: { ...brisa, level: 5 }, sheet: { preparedSpellKeys: ['spell:spirit-guardians'] } },
+  });
+  try {
+    await openSessionPage(t.p, t.campaignId);
+    await passTurnsToAndWait(t.m, t.campaignId, 'Brisa', t.p);
+    await openActionTab(t.p, 'Magias');
+    await t.p.getByRole('button', { name: 'Conjurar Espíritos Guardiões' }).click();
+    const sheet = t.p.getByRole('dialog', { name: 'Conjurar Espíritos Guardiões' });
+    await expect(sheet.getByRole('note').filter({ hasText: 'A conjuração não atinge ninguém.' })).toBeVisible();
+    await expectScreenPasses(t.p, `Espíritos Guardiões, a nota de que a conjuração não atinge ninguém ${where}`);
+  } finally {
+    await t.done();
+  }
+}
+
+for (const [scheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
+  test(`a linha de mover o Raio Lunar, a sua folha e a nota dos Espíritos Guardiões passam no axe e nas conferências de layout no tema ${theme}`, { tag: ['@a11y', '@RN-37'] }, async ({ browser }) => {
+    test.setTimeout(500_000);
+    await scanBeamMoveScreens(browser, scheme, 390);
+    await scanGuardiansNote(browser, scheme, 390);
+  });
+
+  test(`o mestre que age por quem conjurou move o Raio Lunar além do alcance com um aviso só, no tema ${theme}`, { tag: ['@a11y', '@RN-37'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await scanBeamActForScreens(browser, scheme, 1280);
+  });
+}
+
+/**
+ * An area without a map (RN-37): the card of the master and of a player, and the master's edit of who is inside, as it opens
+ * and with one who comes in and one who goes out.
+ */
+async function scanZoneListScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await zoneListTable(browser, `Acessibilidade área sem mapa ${Date.now()}`, { width, colorScheme });
+  const { m, p } = t;
+  try {
+    const card = zoneCard(m, 'Raio Lunar · Druida');
+    await expect(card).toContainText('Aqui: Batedor, Vigia');
+    await expectScreenPasses(m, `A área sem mapa, o cartão do mestre ${where}`);
+    await expect(zoneCard(p, 'Raio Lunar · Druida')).toContainText('Aqui: Batedor, Vigia');
+    await expectScreenPasses(p, `A área sem mapa, o cartão do jogador ${where}`);
+
+    await card.getByRole('button', { name: 'Quem está na área' }).click();
+    const edit = card.getByRole('group', { name: 'Quem está na área do Raio Lunar?' });
+    await expect(edit.getByRole('checkbox').first()).toBeFocused();
+    await expect(edit.getByRole('status')).toContainText('Nada mudou.');
+    await expectScreenPasses(m, `Quem está na área, sem mudança ${where}`);
+    await edit.getByRole('checkbox', { name: 'Batedor' }).press('Space');
+    await edit.getByRole('checkbox', { name: 'Espreita' }).press('Space');
+    await expect(edit.getByRole('status')).toContainText('Espreita entra: faz o teste agora. Batedor sai.');
+    await expect(edit.getByRole('button', { name: 'Salvar' })).toBeEnabled();
+    await expectScreenPasses(m, `Quem está na área, um que entra e um que sai ${where}`);
+  } finally {
+    await t.done();
+  }
+}
+
+/** The caster's move of an area without a map (RN-37): the turn's row, and the sheet with who is inside marked and with nobody. */
+async function scanBeamListScreens(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await beamListTable(browser, `Acessibilidade mover sem mapa ${Date.now()}`, { width, colorScheme });
+  const { p } = t;
+  try {
+    await expect(beamRow(p)).toBeVisible();
+    await expectScreenPasses(p, `A linha de mover o raio sem mapa ${where}`);
+    await p.getByRole('button', { name: 'Mover o Raio Lunar' }).click();
+    const sheet = p.getByRole('dialog', { name: 'Mover o Raio Lunar' });
+    await expect(sheet.getByRole('status')).toContainText('1 criatura na nova área.');
+    await expectScreenPasses(p, `Mover o raio sem mapa, quem está na área marcado ${where}`);
+    await sheet.getByRole('checkbox', { name: /Batedor/ }).press('Space');
+    await expect(sheet.getByRole('status')).toContainText('Ninguém na nova área.');
+    await expectScreenPasses(p, `Mover o raio sem mapa, ninguém marcado ${where}`);
+  } finally {
+    await t.done();
+  }
+}
+
+for (const [scheme, width] of [['light', 1280], ['dark', 1280], ['light', 390], ['dark', 390]] as const) {
+  test(`a área sem mapa, a edição de quem está nela e a folha de quem a move passam no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@RN-37'] }, async ({ browser }) => {
+    test.setTimeout(180_000);
+    await scanZoneListScreens(browser, scheme, width);
+    await scanBeamListScreens(browser, scheme, width);
+  });
+}
+
+/**
+ * Flaming Sphere (RN-37): the sphere and the squares near it on the map, with its card; the cast that refuses a held square,
+ * the free square and the list of who is near; the move that rams a creature; and the same move without a map.
+ */
+async function scanSphereCast(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await sphereTable(browser, `Acessibilidade conjurar esfera ${Date.now()}`, { width, colorScheme, cast: false });
+  const { p } = t;
+  try {
+    await openSessionPage(p, t.campaignId);
+    await openActionTab(p, 'Magias');
+    await p.getByRole('button', { name: 'Conjurar Esfera Flamejante' }).click();
+    const sheet = p.getByRole('dialog', { name: 'Conjurar Esfera Flamejante' });
+    const map = sheet.getByRole('application', { name: /^Mapa: escolha/ });
+    await tapWallSquare(map, 13, 4);
+    await expect(sheet.getByRole('alert')).toContainText('Batedor está nesse espaço.');
+    await expectScreenPasses(p, `Conjurar a esfera, um espaço ocupado ${where}`);
+    await tapWallSquare(map, 12, 3);
+    await expect(sheet.getByRole('button', { name: 'Confirmar local' })).toBeEnabled();
+    await expectScreenPasses(p, `Conjurar a esfera, um espaço livre ${where}`);
+    await sheet.getByRole('button', { name: 'Confirmar local' }).click();
+    await expect(sheet.getByText('a 1,5 m da esfera')).toHaveCount(1);
+    await expectScreenPasses(p, `Conjurar a esfera, quem está perto dela ${where}`);
+  } finally {
+    await t.done();
+  }
+}
+
+async function scanSphereMove(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await sphereTable(browser, `Acessibilidade mover esfera ${Date.now()}`, { width, colorScheme });
+  const { m, p } = t;
+  try {
+    await openSessionPage(m, t.campaignId);
+    await openSessionPage(p, t.campaignId);
+    await expect(zoneCard(m, 'Esfera Flamejante · Folha')).toContainText('Perto: Batedor');
+    await expectScreenPasses(m, `A esfera no mapa e o cartão, o mestre ${where}`);
+    await expect(beamRow(p)).toBeVisible();
+    await expectScreenPasses(p, `A esfera no mapa e a linha de mover, quem conjurou ${where}`);
+    await p.getByRole('button', { name: 'Mover a Esfera Flamejante' }).click();
+    const sheet = p.getByRole('dialog', { name: 'Mover a Esfera Flamejante' });
+    const map = sheet.getByRole('group', { name: /Mapa de batalha/ });
+    await map.focus();
+    await map.press('ArrowRight');
+    await expect(sheet.getByRole('status').filter({ hasText: '1,5 m · 1 quadrado' })).toBeVisible();
+    await expectScreenPasses(p, `Mover a esfera, um espaço livre ${where}`);
+    for (const text of ['3 m · 2 quadrados', '4,5 m · 3 quadrados', 'A esfera bate em Vigia e para ao lado.']) {
+      await map.press('ArrowRight');
+      await expect(sheet.getByRole('status').filter({ hasText: text })).toBeVisible();
+    }
+    await expectScreenPasses(p, `Mover a esfera, ela bate em alguém ${where}`);
+  } finally {
+    await t.done();
+  }
+}
+
+async function scanSphereList(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await beamListTable(browser, `Acessibilidade esfera sem mapa ${Date.now()}`, { width, colorScheme, sphere: true });
+  const { p } = t;
+  try {
+    await p.getByRole('button', { name: 'Mover a Esfera Flamejante' }).click();
+    const sheet = p.getByRole('dialog', { name: 'Mover a Esfera Flamejante' });
+    await expect(sheet.getByRole('radio', { name: /^Em ninguém/ })).toBeChecked();
+    await expectScreenPasses(p, `Mover a esfera sem mapa, em ninguém ${where}`);
+    await sheet.getByRole('radio', { name: /Vigia/ }).press('Space');
+    await expect(sheet.getByRole('button', { name: 'Mover e bater' })).toBeEnabled();
+    await expectScreenPasses(p, `Mover a esfera sem mapa, ela bate em alguém ${where}`);
+  } finally {
+    await t.done();
+  }
+}
+
+for (const [scheme, width] of [['light', 1280], ['dark', 1280], ['light', 390], ['dark', 390]] as const) {
+  test(`a Esfera Flamejante, no mapa, conjurada, movida e sem mapa, passa no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@RN-37'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await scanSphereCast(browser, scheme, width);
+    await scanSphereMove(browser, scheme, width);
+    await scanSphereList(browser, scheme, width);
   });
 }
 

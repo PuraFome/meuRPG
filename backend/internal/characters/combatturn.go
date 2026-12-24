@@ -1,6 +1,7 @@
 package characters
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
@@ -121,7 +122,8 @@ const basicAttackPrefix = "basic:"
 
 // basicDerived is the little of rules.Derived that a combat reads, for a
 // basic sheet: the numbers as written, its attacks with a key of their own
-// ("basic:0", "basic:1"...), and the standard actions.
+// ("basic:0", "basic:1"...), then the stat block's attacks that never fit on the
+// sheet (neverFit), and the standard actions.
 func basicDerived(content *rules.Content, b *charactersv1.BasicSheet) rules.Derived {
 	d := rules.Derived{
 		ArmorClass:      int(b.GetArmorClass()),
@@ -175,6 +177,7 @@ func basicDerived(content *rules.Content, b *charactersv1.BasicSheet) rules.Deri
 		}
 		d.Attacks = append(d.Attacks, attack)
 	}
+	d.Attacks = withNeverFit(content, creature, d.Attacks)
 	return d
 }
 
@@ -183,7 +186,7 @@ func basicDerived(content *rules.Content, b *charactersv1.BasicSheet) rules.Deri
 // limit).
 func creatureAttackNamed(creature rules.Derived, name string) (rules.Attack, bool) {
 	for _, a := range creature.Attacks {
-		if n := a.NamePT; n == name || (len([]rune(n)) > maxAttackNameLength && string([]rune(n)[:maxAttackNameLength]) == name) {
+		if a.NamePT == name || cutAttackName(a.NamePT) == name {
 			return a, true
 		}
 	}
@@ -327,7 +330,8 @@ func combatAttack(a rules.Attack) link.Attack {
 		Beams: a.Beams, Light: a.Light, Unarmed: a.Key == rules.UnarmedStrikeKey, MartialArts: a.MartialArts, AbilityMod: a.AbilityMod,
 		Ability: string(a.Ability), Finesse: a.Finesse, TwoHanded: a.InBothHands(), Weapon: a.Kind == "weapon",
 		Magical: a.Magical, Silvered: a.Silvered, Adamantine: a.Adamantine, Properties: slices.Clone(a.Properties), Proficient: a.Proficient,
-		Ammunition: a.AmmunitionKey, Bonuses: a.DamageBonuses, Carried: a.Carried, Enchantable: a.Mundane,
+		Ammunition: a.AmmunitionKey, CastSpellKey: a.CastSpellKey, WeaponKey: a.WeaponKey, CantripAdds: a.CantripAdds,
+		Bonuses: a.DamageBonuses, Carried: a.Carried, Enchantable: a.Mundane,
 	}
 }
 
@@ -521,6 +525,9 @@ func turnOptionsToProto(o combat.TurnOptions) *rulesv1.TurnOptions {
 		so := &rulesv1.SpellOption{
 			Spell: spellToProto(sp.Spell), Economy: economyToProto[sp.Economy], Enabled: sp.Enabled, Reason: reasonProto(sp.Reason),
 		}
+		if text := weaponCantripReasonPT(sp); text != "" {
+			so.Reason.TextPt = text
+		}
 		for _, c := range sp.Slots {
 			so.Slots = append(so.Slots, &rulesv1.SlotChoice{Level: i32(c.Level), Pact: c.Pact, Free: i32(c.Free), Total: i32(c.Total)})
 		}
@@ -582,4 +589,24 @@ func reasonProto(r *combat.Reason) *rulesv1.DisabledReason {
 		return nil
 	}
 	return &rulesv1.DisabledReason{Code: reasonToProto[r.Code], MinLevel: i32(r.MinLevel), Recharge: rechargeToProto[r.Recharge]}
+}
+
+// weaponCantripReasonPT is the sentence of a cantrip made with a weapon that has no attack line, "" for any other
+// option: the API has no code for these reasons.
+func weaponCantripReasonPT(sp combat.SpellOption) string {
+	if sp.Reason == nil {
+		return ""
+	}
+	name := cmp.Or(sp.Spell.NamePT, sp.Spell.Name)
+	switch {
+	case sp.Reason.Code == combat.ReasonBeastForm:
+		return "Sem magias na forma de fera. Volte à forma normal para conjurar."
+	case sp.Reason.Code == combat.ReasonNoMeleeWeapon:
+		return name + " precisa de uma arma corpo a corpo na mão."
+	case sp.Reason.Code != combat.ReasonNoWeaponAttack:
+		return ""
+	case sp.Grant != nil && !sp.Grant.AtWill:
+		return "O app ainda não faz o ataque de " + name + " com usos limitados."
+	}
+	return name + " não tem ataque nesta ficha: nenhuma classe sua a conjura."
 }

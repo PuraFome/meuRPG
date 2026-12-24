@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"errors"
 
@@ -23,16 +24,6 @@ func (f *readyFlow) heldCast() *castFlow {
 	return newCastFlow(t.s, t.c, t.m, req, castCall{encounterID: t.c.enc.ID, casterID: t.who.ID, spellKey: f.call.spellKey}, &castOut{})
 }
 
-// spellAttackOf is the caster's spell attack cantrip of the key, if it is one: an attack roll, not a save.
-func spellAttackOf(opts *rulesv1.TurnOptions, key string) *rulesv1.AttackOption {
-	for _, a := range opts.GetAttacks() {
-		if a.GetAttack().GetKey() == key && a.GetAttack().GetKind() == rulesv1.AttackKind_ATTACK_KIND_SPELL && a.GetAttack().GetSaveDc() == 0 {
-			return a
-		}
-	}
-	return nil
-}
-
 // checkSpellAttack checks a spell attack cantrip at Ready: no slot, an attack the caster may make. Its reach, its target
 // and its roll are RollAttack's at the release.
 func (f *readyFlow) checkSpellAttack(ctx context.Context, cf *castFlow, a *rulesv1.AttackOption) error {
@@ -48,7 +39,7 @@ func (f *readyFlow) checkSpellAttack(ctx context.Context, cf *castFlow, a *rules
 	if err := cf.findCaster(ctx); err != nil {
 		return err
 	}
-	cf.sp.Key, cf.sp.Economy = f.call.spellKey, rules.EconomyAction
+	cf.sp.Key, cf.sp.Economy = cmp.Or(a.GetAttack().GetCastSpellKey(), f.call.spellKey), rules.EconomyAction
 	f.spell, f.spellAttack, f.name = cf, true, a.GetAttack().GetNamePt()
 	return nil
 }

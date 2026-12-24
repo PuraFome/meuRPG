@@ -29,7 +29,9 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/riders"
 	"github.com/PuraFome/meuRPG/backend/internal/play/space"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -204,7 +206,7 @@ func (v combatViewer) missesGone(c playdb.Combatant) bool {
 
 // mayRollFor refuses who may not roll the damage of the attacker.
 func (v combatViewer) mayRollFor(attacker playdb.Combatant) error {
-	if attacker.ID == "" || !v.sees(attacker) || v.missesGone(attacker) {
+	if attacker.ID == "" && !v.answersQuietWindows() || !v.sees(attacker) || v.missesGone(attacker) { // no attacker: the master's
 		return errCombatantNotFound()
 	}
 	return v.mayAct(attacker)
@@ -234,10 +236,13 @@ func (v combatViewer) readsHitPointsOf(c playdb.Combatant) bool {
 // readsRoomRefused says the viewer is told the size of the space a refused move had no room for: the master alone.
 func (v combatViewer) readsRoomRefused() bool { return v.master }
 
-// answersQuietWindows says the viewer reads and answers a window that holds nothing: the master alone.
+// answersQuietWindows says the viewer reads and answers a window that holds nothing (a hit's offer of the master's too,
+// and a damage that has no attacker):
+// the master alone.
 func (v combatViewer) answersQuietWindows() bool { return v.master }
 
-// readsFailureCause says the viewer reads why a cast failed: the master alone.
+// readsFailureCause says the viewer reads why a cast failed, or why an extra damage of a line the players do not see does
+// not hold: the master alone.
 func (v combatViewer) readsFailureCause() bool { return v.master }
 
 // readsZoneLaid says the viewer reads on the line of a cast that it laid a zone: the master alone.
@@ -252,11 +257,19 @@ func (v combatViewer) seesAtAction(c playdb.Combatant, hiddenAtAction bool) bool
 // readsBesideOfAll says the viewer reads who stands beside every creature, and what is new of it: the master.
 func (v combatViewer) readsBesideOfAll() bool { return v.master }
 
+// gets says whether the viewer gets a line: a line of the master's alone is his.
+func (v combatViewer) gets(masterOnly bool) bool { return v.master || !masterOnly }
+
 // owns says whether the viewer's player plays the combatant: their own
 // character, or one of its creatures (which carry the owner's user_id). Only a
 // player's character is "mine" (Combatant.mine); controlled_by_me is this.
 func (v combatViewer) owns(c playdb.Combatant) bool {
 	return !v.master && c.UserID != nil && v.userID != "" && *c.UserID == v.userID
+}
+
+// mayAnswer says the viewer reads and answers the offer of a kind made to the attacker (riders.May).
+func (v combatViewer) mayAnswer(kind string, attacker playdb.Combatant) bool {
+	return riders.May(kind, v.answersQuietWindows(), v.owns(attacker))
 }
 
 // noEffectReason is why a spell or a creature's action did nothing to the target, as the viewer may read it: the
@@ -295,6 +308,10 @@ type encounterData struct {
 	// fight), by the character that rolls: their hold names no combatant.
 	setupOffers map[string]heldOffer
 	riders      []playdb.HitRider
+	// featureRiders are the hit riders of the sheets with an open feature's offer, by combatant.
+	featureRiders map[string][]link.HitRider
+	// featureText is the sentence of the effect an offer of theirs would leave, as the viewer reads it.
+	featureText func(combatViewer, link.HitRider, playdb.Combatant, playdb.Combatant) string
 	// zones are the areas spells keep on the map.
 	zones []*zone
 	// readied are the readied actions that wait (ready_turn.go).
@@ -356,7 +373,7 @@ func loadEncounter(ctx context.Context, q *playdb.Queries, enc playdb.Encounter,
 	if err != nil {
 		return nil, err
 	}
-	cs = withSilenceDeaf(boardOf(enc), cs, zones)
+	cs = withZoneSlow(withSilenceDeaf(boardOf(enc), cs, zones), zones)
 	stored, err := besideStored(ctx, q, enc)
 	if err != nil {
 		return nil, err
@@ -591,7 +608,7 @@ func (d *encounterData) viewOn(v combatViewer, vitals map[string]*playv1.Charact
 	turn := d.turnFor(v)
 	out.CurrentCombatantId, out.MasterTurn, out.TurnGroupIds = turn.currentID, turn.masterTurn, turn.groupIDs
 	out.NpcOnlyGroups = d.npcOnlyGroups(v)
-	out.HitRiders = d.hitRidersView(v, vitals)
+	out.HitRiders = append(d.hitRidersView(v, vitals), d.featureOffers(v)...)
 	out.Zones = d.zonesView(v, names)
 	d.sunlightView(v, out)
 	rd := combatantReader{
@@ -687,7 +704,7 @@ func (r combatantReader) read(c playdb.Combatant) *playv1.Combatant {
 		p.Readied = readiedView(d.readied, c, r.names)
 		p.FirstTurn = d.firstTurn(c.ID)
 	}
-	heldSpellView(p, p.GetReadied(), c)
+	heldSpellView(p, p.GetReadied(), c, r.names)
 	return p
 }
 
@@ -765,7 +782,7 @@ func publicCombatant(c playdb.Combatant, states []playdb.CombatantState, v comba
 		DeathFailures:    c.DeathFailures,
 		Conditions:       c.Conditions,
 		Concentrating:    v.readsConcentration(c),
-		Side:             sideProto(c.Side),
+		Side:             words.SideProto(c.Side),
 		ActsOnOwnerBonus: c.ActsOnOwnerBonus,
 		Size:             sizeProto(c.Size),
 		SpaceSquares:     spaceSquares(c.Size),
@@ -1001,6 +1018,7 @@ func (s *Service) viewWithSurfaces(ctx context.Context, m authz.Membership, d *e
 	if err != nil {
 		return nil, s.dbError(ctx, "read the surfaces combatants stand on", err)
 	}
+	d.featureRiders = s.featureRidersOf(ctx, m, d)
 	return d.viewOn(v, byCharacter, s.armorClasses(ctx, m, d), s.npcDetails(ctx, m, d), names, standing), nil
 }
 

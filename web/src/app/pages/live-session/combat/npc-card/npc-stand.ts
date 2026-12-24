@@ -6,6 +6,7 @@ import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import { cannotAct } from '../../../../core/combat/conditions';
 import { standUpRow } from '../../../../core/combat/stand-up';
+import { runBusy } from '../../../../shared/sheet/run-busy';
 
 /** "Levantar-se" of a prone card (half the speed; the master may for anyone on turn). An incapacitated one is not offered it: Riso
  * Histérico keeps it prone. */
@@ -32,22 +33,8 @@ export class NpcStandUp {
     if (busy() || this.from.turnBusy()) {
       return;
     }
-    busy.set(true);
-    error.set('');
-    try {
-      this.from
-        .state()
-        .apply(
-          await this.from.api.moves.standUp(
-            this.from.campaignId(),
-            this.from.encounter().id,
-            this.from.subject().id,
-          ),
-        );
-    } catch (err) {
-      error.set(combatErrorMessage(err, 'levantar'));
-    } finally {
-      busy.set(false);
-    }
+    const ids = [this.from.campaignId(), this.from.encounter().id, this.from.subject().id] as const;
+    const stand = async () => this.from.state().apply(await this.from.api.moves.standUp(...ids));
+    await runBusy(busy, error, stand, (err) => error.set(combatErrorMessage(err, 'levantar')));
   }
 }

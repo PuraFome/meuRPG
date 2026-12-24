@@ -21,7 +21,7 @@ const zone = spellZone({
 const plain = (t: string | null | undefined) =>
   (t ?? '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
 
-async function setup(over: { master?: boolean; picked?: Square | null } = {}) {
+async function setup(over: { master?: boolean; warns?: boolean; picked?: Square | null } = {}) {
   const fixture = TestBed.createComponent(ZoneMoveMap);
   const ref = fixture.componentRef;
   ref.setInput('image', { url: 'map.png', width: 1200, height: 800 });
@@ -30,6 +30,8 @@ async function setup(over: { master?: boolean; picked?: Square | null } = {}) {
   ref.setInput('combatants', [combatant({ id: 'g', label: 'Goblin', col: 1, row: 1 })]);
   ref.setInput('zone', zone);
   ref.setInput('master', over.master ?? false);
+  ref.setInput('rangeFt', over.master ? 0 : 60);
+  ref.setInput('warnsBeyond', over.warns ?? false);
   ref.setInput('picked', over.picked ?? null);
   const picks: Square[] = [];
   const confirms: number[] = [];
@@ -82,6 +84,13 @@ describe('ZoneMoveMap', () => {
     const master = await setup({ master: true, picked: { col: 28, row: 4 } });
     await master.choose({ col: 28, row: 4 });
     expect(master.el.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('picks past the range without refusing for the master acting for the caster', async () => {
+    const acting = await setup({ warns: true, picked: { col: 28, row: 4 } });
+    await acting.choose({ col: 28, row: 4 });
+    expect(acting.el.querySelector('[role="alert"]')).toBeNull();
+    expect(acting.live()).toContain('Escolhido.');
   });
 
   it('confirms with Enter on the map, as the other pickers do', async () => {

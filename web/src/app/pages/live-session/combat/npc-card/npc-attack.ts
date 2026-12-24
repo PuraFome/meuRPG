@@ -1,5 +1,5 @@
 import type { Encounter, TargetInReach } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import type { Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import type { Attack, DamageFigureKind } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import type { CombatClient } from '../../../../core/combat/combat-client';
 import type { AttackDie, ModeChoice, PairDie } from '../../../../core/combat/combat-client-types';
 import type { ActionKey } from '../../../../core/connect/idempotency';
@@ -26,6 +26,8 @@ export interface NpcAttack {
   /** Without a map: how far the target is, as the card shows it. */
   readonly distance?: DistanceRow | null;
   readonly keys: ActionKey;
+  /** The damage figure the master chose; unset for an attack that has none to choose. */
+  readonly figure?: DamageFigureKind;
   /** The typed d20 of the target's duplicates (Reflexos); 0 without one. */
   readonly duplicateFace: number;
 }
@@ -40,6 +42,7 @@ export function sendNpcAttack(warning: MasterWarning, api: CombatClient, a: NpcA
     die: a.die,
     mode: a.mode,
     distance: a.distance?.value,
+    figure: a.figure,
     duplicateFace: a.duplicateFace,
   });
   return warning.send(
@@ -64,6 +67,7 @@ export function sendNpcAttack(warning: MasterWarning, api: CombatClient, a: NpcA
       ] as const;
       const extras = {
         ...(a.distance ? { distance: a.distance.value } : {}),
+        ...(a.figure === undefined ? {} : { figure: a.figure }),
         ...(confirmedRules ? { confirmedRules } : {}),
         ...(a.duplicateFace ? { duplicateD20Face: a.duplicateFace } : {}),
       };

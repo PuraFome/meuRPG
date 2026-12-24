@@ -77,9 +77,13 @@
       [outcome]="r.outcome()"
       [showDamage]="r.state.stage() === 'done' && !r.gone() && !r.unsettled()"
       [damage]="r.state.damage()"
+      [also]="r.state.also()"
       [waiting]="r.waiting()"
       [damageLine]="r.damage.line()"
     />
+    @for (line of r.state.secondWaits(); track line) {
+      <p class="mr-hint" role="status" data-testid="hit-waiting">{{ line }}</p>
+    }
     @if (r.outcome() && !r.outcome()!.hit) {
       <p class="mr-hint">{{ usedText() }}</p>
     }
@@ -88,6 +92,7 @@
         [compact]="true"
         [state]="r.state"
         [damage]="r.damage"
+        [target]="r.targetLabel()"
         [actions]="r.rolls"
         [canApp]="canApp()"
         [canType]="canType()"

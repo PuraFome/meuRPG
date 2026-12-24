@@ -14,6 +14,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/cutting"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seconddmg"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
@@ -130,7 +131,7 @@ func isAttackHit(p playdb.PendingDamage) bool {
 
 // damageWindows lists the windows a rolled damage opens before it lands.
 func (s *Service) damageWindows(ctx context.Context, c *combatTx, cs []playdb.Combatant, p playdb.PendingDamage, attacker, target playdb.Combatant, total int32) ([]windowSpec, error) {
-	if p.Healing || attacker.Dismissed { // a window goes with the creature that opened it (actorGone)
+	if p.Healing || p.AttackerID == nil || attacker.Dismissed { // a window goes with the creature that opened it (actorGone)
 		return nil, nil
 	}
 	base := windowTrigger{Actor: attacker.ID, Target: target.ID, Key: p.AttackKey, Damage: total, Pending: p.ID}
@@ -241,7 +242,7 @@ func (s *Service) rangedWeaponAttack(ctx context.Context, c *combatTx, attacker 
 // already (roll, total): the roll is kept with the hold and the windows are opened with
 // the damage they would take; the replay lands that roll. It returns the event that
 // stands for the held roll, or false when nothing waits.
-func (s *Service) holdDamage(ctx context.Context, c *combatTx, m authz.Membership, req *playv1.RollDamageRequest, cs []playdb.Combatant, p playdb.PendingDamage, attacker, target playdb.Combatant, roll dice.Result, counted []countedDie, pr *partsRoll) (actionEvent, bool, error) {
+func (s *Service) holdDamage(ctx context.Context, c *combatTx, m authz.Membership, req *playv1.RollDamageRequest, cs []playdb.Combatant, p playdb.PendingDamage, attacker, target playdb.Combatant, roll dice.Result, counted []countedDie, pr *partsRoll, extra *seconddmg.Roll) (actionEvent, bool, error) {
 	if c.replay != nil {
 		return actionEvent{}, false, nil
 	}
@@ -252,7 +253,7 @@ func (s *Service) holdDamage(ctx context.Context, c *combatTx, m authz.Membershi
 	}
 	faces := faces32(roll.Faces)
 	ev := actionEvent{Round: c.enc.Round, Secret: secretOf(attacker, target), Actor: attacker.ID, Target: target.ID, Pending: p.ID, Key: p.AttackKey}
-	ev, err = s.holdAction(ctx, c, m, "damage", attacker, req, holdDataOf(roll, faces, counted, pr), specs, ev)
+	ev, err = s.holdAction(ctx, c, m, "damage", attacker, req, holdDataOf(roll, faces, counted, pr, extra), specs, ev)
 	if err != nil {
 		return ev, false, err
 	}
@@ -330,8 +331,8 @@ func rebukeOwed(target playdb.Combatant, d damageLanded) bool {
 
 // holdDataOf is what a held damage keeps: the roll, and for a damage with extras every part
 // as it rolled (the replay lands those very dice and spends the slot only then).
-func holdDataOf(roll dice.Result, faces []int32, counted []countedDie, pr *partsRoll) holdData {
-	data := holdData{Rolled: &rolledDamage{Faces: faces, Total: conv.Int32(roll.Total), Physical: roll.Physical, Counted: counted}}
+func holdDataOf(roll dice.Result, faces []int32, counted []countedDie, pr *partsRoll, extra *seconddmg.Roll) holdData {
+	data := holdData{Rolled: &rolledDamage{Faces: faces, Total: conv.Int32(roll.Total), Physical: roll.Physical, Counted: counted}, Second: extra}
 	if pr != nil {
 		data.Parts, data.PartRolls = pr.parts, pr.rolls
 	}

@@ -253,6 +253,12 @@ UPDATE combatants
 SET last_move_dft = $2
 WHERE id = $1;
 
+-- name: SetCombatantAttackFigures :exec
+-- The damage figures the master chose for the combatant's attacks (#1034), or their undo.
+UPDATE combatants
+SET attack_figures = $2
+WHERE id = $1;
+
 -- name: SetCombatantMountKind :exec
 -- Whether the combatant is a willing mount and how it obeys ('', 'controlled' or 'independent'),
 -- the master's mark (SetCombatantMount).
@@ -611,8 +617,8 @@ WHERE character_id = sqlc.arg(character_id)
 INSERT INTO pending_damages (
     encounter_id, attacker_id, target_id, attack_key, status, critical,
     dice_count, dice_sides, dice_bonus, damage_type, created_at,
-    cast_id, healing, half, attack_total, attack_armor_class, critical_max, critical_max_rule, extra_dice, savage_dice
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+    cast_id, healing, half, attack_total, attack_armor_class, critical_max, critical_max_rule, extra_dice, savage_dice, figure
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
 RETURNING *;
 
 -- name: GetPendingDamage :one
@@ -1586,12 +1592,13 @@ SET parts = COALESCE(sqlc.narg(parts)::JSONB, parts), part_rolls = sqlc.arg(part
     after_steps = sqlc.narg(after_steps), landed_before = sqlc.narg(landed_before)
 WHERE id = sqlc.arg(id);
 
--- name: SetPendingDamageLanding :exec
+-- name: SetPendingDamageLanding :one
 -- The damage that lands, changed on its own: a monk's Slow Fall took points off a
 -- fall (and an undo of it puts them back).
 UPDATE pending_damages
 SET amount = $2
-WHERE id = $1;
+WHERE id = $1
+RETURNING *;
 
 -- name: SetPendingDamageAmount :exec
 -- The master took an extra out: the new total and what lands.
@@ -2105,6 +2112,15 @@ JOIN encounters e ON e.id = c.encounter_id
 WHERE c.character_id = $1 AND cs.kind = 'effect' AND e.status <> 'ended'
 ORDER BY cs.created_at, cs.id;
 
+-- name: IsCharacterRaging :one
+-- Says one of the character's combatants, in a combat that is not ended, is in a rage.
+SELECT EXISTS (
+    SELECT 1 FROM combatant_states cs
+    JOIN combatants c ON c.id = cs.combatant_id
+    JOIN encounters e ON e.id = c.encounter_id
+    WHERE c.character_id = $1 AND cs.kind = 'rage' AND e.status <> 'ended'
+);
+
 -- name: ListOwnCombatEffectsOfCharacter :many
 -- The effects on a character's own combatants in the combats that are not ended: not those of its creatures, whose
 -- combatants carry their owner's character_id.
@@ -2138,6 +2154,20 @@ SELECT (payload ->> 'kind')::TEXT AS kind FROM session_events
 WHERE game_session_id = $1 AND kind = 'rest_taken'
 ORDER BY seq DESC
 LIMIT 1;
+
+-- name: IsAtEndOfShortRest :one
+-- Whether a short rest has just ended in the session: its latest rest is a short one and no
+-- combat has begun since it (a combat still in setup has no combat_begun event).
+SELECT COALESCE((
+    SELECT r.payload ->> 'kind' = 'short' AND NOT EXISTS (
+        SELECT 1 FROM session_events AS b
+        WHERE b.game_session_id = r.game_session_id AND b.kind = 'combat_begun' AND b.seq > r.seq
+    )
+    FROM session_events AS r
+    WHERE r.game_session_id = $1 AND r.kind = 'rest_taken'
+    ORDER BY r.seq DESC
+    LIMIT 1
+), FALSE)::BOOL AS at_end;
 
 -- name: HasSongOfRestSinceLatestRest :one
 -- Whether the character already regained the extra die of a bard's Song of Rest since
@@ -2326,21 +2356,39 @@ RETURNING *;
 DELETE FROM hit_riders WHERE pending_id = $1;
 
 -- name: CountHitRidersOfPending :one
--- Whether the damage already opened an offer (one damage offers its rider once).
-SELECT count(*) FROM hit_riders WHERE pending_id = $1;
+-- Whether the damage already opened a creature's rider or a reminder (one damage offers it once; a feature's offer of the
+-- same hit is another).
+SELECT count(*) FROM hit_riders WHERE pending_id = $1 AND kind IN ('creature', 'reminder');
 
 -- name: GetHitRider :one
 SELECT * FROM hit_riders WHERE encounter_id = $1 AND id = $2;
 
 -- name: ListHitRiders :many
-SELECT * FROM hit_riders WHERE encounter_id = $1 ORDER BY created_at, id;
+-- Two effects of one hit have one created_at: the key of each keeps them in one order, hit after hit.
+SELECT * FROM hit_riders WHERE encounter_id = $1 ORDER BY created_at, action_key, id;
 
 -- name: UseHitRider :exec
 UPDATE hit_riders SET used = true, choice = $3 WHERE encounter_id = $1 AND id = $2;
 
--- name: DeleteOpenHitRidersOf :exec
--- The offers of an attacker's earlier hits go when it attacks again.
-DELETE FROM hit_riders WHERE attacker_id = $1 AND NOT used;
+-- name: InsertFeatureHitRider :exec
+-- The offer a feature's push, pull or lasting effect opens on a hit (play/riders). action_key is the rider's key,
+-- pending_id the hit's damage and turn_key the turn it lasts.
+INSERT INTO hit_riders (encounter_id, attacker_id, target_id, kind, round, created_at, action_key, pending_id, turn_key)
+VALUES ($1, $2, $3, 'feature', $4, $5, $6, $7, $8);
+
+-- name: CloseHitRidersOfTurn :many
+-- A once-a-turn rider was applied: the other offers of it that the attacker has open in the turn close. The ids are
+-- what the undo of the answer opens again.
+WITH changed AS (
+    UPDATE hit_riders SET used = true
+    WHERE encounter_id = $1 AND attacker_id = $2 AND action_key = $3 AND turn_key = $4 AND NOT used
+    RETURNING id
+)
+SELECT id FROM changed ORDER BY id;
+
+-- name: ReopenHitRiders :exec
+-- The undo of an answer: the offer and the ones it closed are open again.
+UPDATE hit_riders SET used = false, choice = NULL WHERE encounter_id = $1 AND id = ANY(sqlc.arg(ids)::uuid[]);
 
 -- name: ListFreeRollEvents :many
 -- The free dice roller's rolls of the session (MR-052), newest first. A player's list asks for

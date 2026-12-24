@@ -10,7 +10,7 @@ import {
   signal,
 } from '@angular/core';
 
-import { cellsPath, outlinePath } from '../../../core/combat/spell-area';
+import { cellsPath, outlinePath, sameSquare } from '../../../core/combat/spell-area';
 import {
   badgeSpots,
   FALLBACK_CELL_PX,
@@ -22,11 +22,13 @@ import { overlapPaths, withoutShared } from '../../../core/combat/zone-overlap';
 import {
   arrowTurn,
   BURNING_PATTERN,
+  NEAR_LOOK,
   ZONE_PATTERNS,
   ZONE_TILE,
   zonePattern,
 } from '../../../core/combat/zone-pattern';
 import type { ZoneView } from '../../../core/combat/zones';
+import type { Square } from '../../../core/combat/combat-grid';
 
 let nextId = 0;
 
@@ -37,6 +39,11 @@ interface Burning {
   readonly turn: number | null;
 }
 
+interface Near {
+  /** One outline around the near squares and the zone's own. */
+  readonly edge: string;
+}
+
 interface Drawn {
   readonly id: string;
   readonly fill: string;
@@ -44,16 +51,23 @@ interface Drawn {
   readonly pattern: number;
   readonly dashed: boolean;
   readonly burning: Burning | null;
+  readonly near: Near | null;
   readonly letter: string;
   /** The badge's corner of the footprint, in percent of the map. */
   readonly x: number;
   readonly y: number;
 }
 
+/** The zone's squares followed by the near ones that are not among them. */
+function withNear(own: readonly Square[], near: readonly Square[]): readonly Square[] {
+  return [...own, ...near.filter((n) => !own.some((o) => sameSquare(o, n)))];
+}
+
 /**
  * The spell zones on the battle map (RN-37): each footprint drawn from the squares the server sent (already cut by walls),
  * with a veil (what the zone does to sight), a pattern of its own per spell, an outline with a white halo and, for a wall, the
- * burning side as its own layer drawn from `burningSquares`. No name floats on the map: a letter in a white corner diamond ties
+ * burning side as its own layer drawn from `burningSquares`. The squares near a sphere are a layer under every fill (a light veil,
+ * no pattern), its dashed edge drawn with the outlines. No name floats on the map: a letter in a white corner diamond ties
  * each zone to the legend and the list, which carry the name, the caster and the concentration. The badge is kept inside the map.
  * Where zones lie over each other each shared square is cut on its diagonal (older pattern upper left, newer lower right) and both outlines stay. A zone of a hidden caster has a dashed outline. It sits among the map's
  * own marks, under the tokens, and takes no pointer. The drawing is decorative (`aria-hidden`): the zones list in the combat panel
@@ -82,6 +96,7 @@ export class ZoneLayer {
   protected readonly patterns = ZONE_PATTERNS;
   protected readonly tile = ZONE_TILE;
   protected readonly burningLook = ZONE_PATTERNS[BURNING_PATTERN];
+  protected readonly nearLook = NEAR_LOOK;
   protected readonly badgePx = ZONE_BADGE_PX;
   protected readonly badgeInsetPx = ZONE_BADGE_INSET_PX;
   protected readonly badgeBorderPx = ZONE_BADGE_BORDER_PX;
@@ -113,14 +128,24 @@ export class ZoneLayer {
       newerPattern: zonePattern(this.shown()[o.newer].spellKey),
     })),
   );
+  /** The veil of the squares near every sphere, as one path: a square near two of them is veiled once. */
+  protected readonly nearFill = computed(() =>
+    cellsPath(
+      this.shown().reduce<readonly Square[]>(
+        (all, z) =>
+          withNear(
+            all,
+            z.nearSquares.filter((n) => !z.squares.some((o) => sameSquare(o, n))),
+          ),
+        [],
+      ),
+    ),
+  );
   protected readonly drawn = computed<Drawn[]>(() => {
     const shown = this.shown();
-    const spots = badgeSpots(
-      shown.map((z) => z.squares),
-      this.columns(),
-      this.rows(),
-      this.badgeSquares(),
-    );
+    // A zone with near squares is boxed and lettered as one set with them.
+    const whole = shown.map((z) => withNear(z.squares, z.nearSquares));
+    const spots = badgeSpots(whole, this.columns(), this.rows(), this.badgeSquares());
     const own = withoutShared(shown.map((z) => z.squares));
     return shown.map((z, i) => {
       const pattern = zonePattern(z.spellKey);
@@ -136,6 +161,12 @@ export class ZoneLayer {
                 fill: cellsPath(z.burningSquares),
                 edge: outlinePath(z.burningSquares),
                 turn: arrowTurn(z.wallSide, z.squares, z.origin),
+              }
+            : null,
+        near:
+          z.nearSquares.length > 0
+            ? {
+                edge: outlinePath(whole[i]),
               }
             : null,
         letter: z.letter,

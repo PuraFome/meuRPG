@@ -384,14 +384,14 @@ func (a *armed) saveSheet(t *testing.T, owner *user, c *charactersv1.Character, 
 	}
 }
 
-// cameUp checks Toren is above 0, his question ended and he may attack.
+// cameUp checks Toren is above 0, his question ended and he may attack. He is still prone, so the attack has disadvantage.
 func cameUp(t *testing.T, a *armed, e *playv1.Encounter, id, road string) {
 	t.Helper()
 	if got := a.vitals(t, a.toren).GetHitPointsCurrent(); got == 0 {
 		t.Fatalf("%s: Toren is still at 0 hit points", road)
 	}
 	mustHaveEnded(t, favorPartyOf(t, a), id, road, false)
-	if _, err := a.attack(t, a.caio, e, "Toren", battleaxe, "Goblin", d20(2)); err != nil {
+	if _, err := a.attack(t, a.caio, e, "Toren", battleaxe, "Goblin", twoD20(2)); err != nil {
 		t.Errorf("%s: Toren's attack error = %v, want it accepted", road, err)
 	}
 }

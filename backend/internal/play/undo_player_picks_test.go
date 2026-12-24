@@ -14,6 +14,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/undotest"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -571,7 +572,7 @@ func (p *undoPlayer) actionPicksOf(c *playv1.Combatant, o *playv1.GetTurnOptions
 		return []undoPick{p.inspirationPick(c, o, key)}
 	case strings.Contains(key, "flexible-casting"):
 		return p.slotPicks(c, key)
-	case slices.Contains([]string{actionHide, "standard:attack", "standard:cast-a-spell", "standard:help"}, key), strings.Contains(key, "wild-shape"):
+	case slices.Contains([]string{contestrule.ActionHide, "standard:attack", "standard:cast-a-spell", "standard:help"}, key), strings.Contains(key, "wild-shape"):
 		return nil // each has a source of its own
 	}
 	return []undoPick{p.takeActionPick(c, a)}
@@ -1889,12 +1890,48 @@ func (p *undoPlayer) zonePicks(z *playv1.SpellZone) []undoPick {
 		u = p.userOf(owner)
 	}
 	campaign, enc, id := p.a.campaignID, p.e.GetId(), z.GetId()
-	col, row := p.square()
 	name := z.GetSpellKey() + " of " + p.label(z.GetOwnerCombatantId())
+	if p.theatre {
+		return p.theatreZonePicks(z, u, name)
+	}
+	col, row := p.square()
 	return []undoPick{
 		p.pick("zone", fmt.Sprintf("MoveSpellZone %s %d,%d", name, col, row), func() error {
 			return undoCall(p, u.combat.MoveSpellZone, &playv1.MoveSpellZoneRequest{
 				CampaignId: campaign, EncounterId: enc, ZoneId: id, Origin: &playv1.SpellOrigin{Col: col, Row: row}, IdempotencyKey: newKey(),
+			})
+		}),
+		p.pick("zone", "EndSpellZone "+name, func() error {
+			return undoCall(p, u.combat.EndSpellZone, &playv1.EndSpellZoneRequest{CampaignId: campaign, EncounterId: enc, ZoneId: id, IdempotencyKey: newKey()})
+		}),
+	}
+}
+
+// theatreZonePicks are the picks of an area of a combat without a map: the move that lists who is in the new area, the
+// master's edit of the list and the end.
+func (p *undoPlayer) theatreZonePicks(z *playv1.SpellZone, u *user, name string) []undoPick {
+	campaign, enc, id := p.a.campaignID, p.e.GetId(), z.GetId()
+	var seen, members []*playv1.SpellZoneMember
+	for _, o := range z.GetOccupantIds() {
+		seen = append(seen, &playv1.SpellZoneMember{CombatantId: o})
+	}
+	for _, o := range z.GetNearIds() {
+		seen = append(seen, &playv1.SpellZoneMember{CombatantId: o, Near: true})
+	}
+	var ids []string
+	for _, c := range sample(p, p.combatants(), p.rng.IntN(4)) {
+		ids = append(ids, c.GetId())
+		members = append(members, &playv1.SpellZoneMember{CombatantId: c.GetId()})
+	}
+	return []undoPick{
+		p.pick("zone", fmt.Sprintf("MoveSpellZone %s with %d", name, len(ids)), func() error {
+			return undoCall(p, u.combat.MoveSpellZone, &playv1.MoveSpellZoneRequest{
+				CampaignId: campaign, EncounterId: enc, ZoneId: id, CombatantIds: ids, IdempotencyKey: newKey(),
+			})
+		}),
+		p.pick("zone", fmt.Sprintf("SetSpellZoneMembers %s to %d", name, len(members)), func() error {
+			return undoCall(p, p.a.master.combat.SetSpellZoneMembers, &playv1.SetSpellZoneMembersRequest{
+				CampaignId: campaign, EncounterId: enc, ZoneId: id, Members: members, Seen: seen, IdempotencyKey: newKey(),
 			})
 		}),
 		p.pick("zone", "EndSpellZone "+name, func() error {

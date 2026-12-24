@@ -11,12 +11,15 @@
 package link
 
 import (
+	"cmp"
 	"errors"
 	"slices"
 	"time"
 
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
 // What a Wild Shape change refuses with (MR-037): the characters module returns
@@ -244,12 +247,16 @@ type RollMinimum struct {
 // spends ("" for none), Amount the fixed damage (never doubled by a critical hit) and DiceCount d
 // DiceSides the dice (0 for none; a critical hit doubles them unless NoCritDoubling). DamageType is
 // the damage's own type, empty for the weapon's. Weapon ("any", "melee" or "ranged") says which weapon
-// attacks it goes with and Frequency ("once_per_turn" or "each_hit") how often.
+// attacks it goes with and Frequency ("once_per_turn" or "each_hit") how often. Line is the key of the one
+// attack line it goes with ("" for every line) and LineNamePT that line's name, "" when the sheet's player may not read it.
 type ExtraDamage struct {
 	Key, NamePT, Applies, Resource, TextPT string
-	DamageType, Weapon, Frequency          string
-	Amount, DiceCount, DiceSides           int
-	NoCritDoubling                         bool
+	Line, LineNamePT                       string
+	// HiddenLineNamePT is the name taken from LineNamePT, for the master alone.
+	HiddenLineNamePT              string
+	DamageType, Weapon, Frequency string
+	Amount, DiceCount, DiceSides  int
+	NoCritDoubling                bool
 }
 
 // PowerAttack is a trade a table feature offers on a weapon attack (the engine's power_attack effect):
@@ -351,6 +358,8 @@ type Traits struct {
 	Maneuvers []Maneuver
 	// ExtraDamages are the damage the table's features add to a weapon hit (extra_damage effects).
 	ExtraDamages []ExtraDamage
+	// HitRiders are what a hit offers: a push, a pull or a lasting effect (hit_rider effects).
+	HitRiders []HitRider `json:",omitempty"`
 	// PowerAttacks are the trades of attack roll for damage the table's features offer (power_attack effects).
 	PowerAttacks []PowerAttack `json:",omitempty"`
 	// RerollRules are the rerolls of a die the table's features give (reroll effects).
@@ -385,6 +394,32 @@ type Traits struct {
 	// that give advantage against a creature that has not had its turn yet and make a hit on a
 	// surprised creature critical; empty for none.
 	UnactedAdvantage, SurprisedCritical string
+}
+
+// HitRider is a hit_rider effect of the table's content or the SRD: the move a hit offers, with the longest
+// distance in feet. A rider that leaves a lasting effect has no ForcedMove and names the effect in EffectKey.
+// Frequency is "once_per_turn" or "each_hit"; SaveAbility and SaveDC are the target's saving
+// throw, empty and 0 without one. Table says the feature is the table's.
+type HitRider struct {
+	Source, NamePT         string
+	Table                  bool
+	Line                   string
+	ForcedMove             string
+	ForcedMoveFt           int
+	EffectKey              string
+	Frequency, SaveAbility string
+	SaveDC                 int
+	TextPT                 string
+}
+
+// OfferedBy says a hit with the attack line offers the rider: the line it names (a weapon's also as the cantrip
+// made with it) or, when it names none, any line that is not a spell's. A hit of a spell with no attack line is
+// {Key: the spell's, Spell: true}.
+func (r HitRider) OfferedBy(a Attack) bool {
+	if r.Line == "" {
+		return !a.Spell
+	}
+	return a.IsLineOf(r.Line)
 }
 
 // FeatureAura is an aura a feature carries: the feature's key, the modifiers of the aura (the mark of its radius and
@@ -503,6 +538,62 @@ type Attack struct {
 	// weapon, a melee one, the improvised melee line of a bow, a spell, a creature's attack). Each attack roll made with
 	// a line that has it takes one piece.
 	Ammunition string `json:",omitempty"`
+	// CastSpellKey and WeaponKey are set on the line of a cantrip made with a weapon (rules.Attack), and
+	// CantripAdds is what the spell adds to it at the character's level.
+	CastSpellKey string             `json:",omitempty"`
+	WeaponKey    string             `json:",omitempty"`
+	CantripAdds  *rules.CantripAdds `json:",omitempty"`
+}
+
+// WholeAction says the line takes the whole action, as rules.Attack.WholeAction does.
+func (a Attack) WholeAction() bool { return a.Spell || a.CastSpellKey != "" }
+
+// IsLineOf says the line is that weapon's: the weapon's own line, or a cantrip made with it.
+func (a Attack) IsLineOf(weaponLine string) bool { return weaponLine == cmp.Or(a.WeaponKey, a.Key) }
+
+// CantripHit is the automatic line a cantrip made with a weapon adds to a hit: the spell's dice of the
+// character's level with the options' fixed damage, of the spell's damage type. None for another line, or with no dice yet.
+func (a Attack) CantripHit() []combat.Extra {
+	if a.CantripAdds == nil || a.CantripAdds.Hit == nil {
+		return nil
+	}
+	h := a.CantripAdds.Hit
+	return []combat.Extra{{
+		Key: a.CastSpellKey, Source: a.CastSpellKey, DamageType: h.DamageType, Count: h.Count, Sides: h.Sides, Flat: a.CantripAdds.HitBonus,
+		Auto: true, Selected: true, Available: true,
+	}}
+}
+
+// CantripLine says an attack line of the turn options is a cantrip's, for the action it takes and for when it
+// may be made: an attack cantrip's, or a cantrip made with a weapon (rules.Attack.WholeAction, as the API
+// says the line). Whether it is rolled as a spell or as a weapon is its Kind.
+func CantripLine(a *rulesv1.Attack) bool {
+	return a.GetKind() == rulesv1.AttackKind_ATTACK_KIND_SPELL || a.GetCastSpellKey() != ""
+}
+
+// MadeWithWeapon says the options have attack lines of the cantrip made with a weapon.
+func MadeWithWeapon(opts *rulesv1.TurnOptions, spell string) bool {
+	return slices.ContainsFunc(opts.GetAttacks(), func(a *rulesv1.AttackOption) bool { return a.GetAttack().GetCastSpellKey() == spell })
+}
+
+// HeldCantripAttack is the attack cantrip of the key that Ready holds as a spell, if the options have one: an
+// attack roll, not a save. A cantrip made with a weapon is one, under its line's key: its release is that
+// line's attack.
+func HeldCantripAttack(opts *rulesv1.TurnOptions, key string) *rulesv1.AttackOption {
+	for _, a := range opts.GetAttacks() {
+		if a.GetAttack().GetKey() == key && CantripLine(a.GetAttack()) && a.GetAttack().GetSaveDc() == 0 {
+			return a
+		}
+	}
+	return nil
+}
+
+// NotRolled says why RollAttack does not roll the line, empty when it does.
+func (a Attack) NotRolled() string {
+	if a.Save {
+		return "this attack asks for a saving throw, not an attack roll: use CastSpell"
+	}
+	return ""
 }
 
 // Action is a standard action: its key ("standard:dash") and Portuguese name.
@@ -598,6 +689,8 @@ type Dice struct {
 	Count, Sides, Bonus int
 	// DamageType is a key such as "damage-type:fire"; empty for a heal.
 	DamageType string
+	// Figure is the kind of the stat block's figure the dice are, "" for the first one (#1034).
+	Figure string
 }
 
 // Die is the dice a table feature's option adds to one damage roll of a cast: Key is the feature, NamePT its name.
@@ -719,8 +812,8 @@ type Spell struct {
 	// Zone is the area a table spell keeps on the map while it lasts: nil for an SRD spell (the combat knows
 	// the SRD's four) and for a table spell that keeps none.
 	Zone *ZoneRule
-	// ZoneLaid says this cast lays the area of the spell on the map as a zone (the request chose a point): the
-	// area is then laid out as the zone says. Set by the cast, never by the roster.
+	// ZoneLaid says the spell is read as the cast that lays its area on the map as a zone: the area is then laid
+	// out as the zone says. Set by play (zonedef.AsZone), never by the roster.
 	ZoneLaid bool
 }
 
@@ -771,6 +864,8 @@ type ReactionStats struct {
 	// PactSlots the warlock's pact slots.
 	SlotsTotal           [9]int
 	PactLevel, PactSlots int
+	// SpellAttackBonus is the spell attack bonus of the sheet or stat block, nil when there is none to show.
+	SpellAttackBonus *int32
 	// CastingMod is the spellcasting ability modifier, SaveDC the spell save DC.
 	CastingMod, SaveDC int
 	// CheckMod is the sheet's ability check bonus for the spellcasting ability, Jack of

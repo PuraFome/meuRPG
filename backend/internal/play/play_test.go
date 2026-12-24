@@ -874,6 +874,10 @@ func (noCampaigns) CampaignName(context.Context, pgx.Tx, string) (string, error)
 	return "", errors.New("not in this test")
 }
 
+func (noCampaigns) PlayerIDs(context.Context, pgx.Tx, string) ([]string, error) {
+	return nil, errors.New("not in this test")
+}
+
 func (noCampaigns) ActiveCampaigns(context.Context, string) ([]*campaignsv1.Campaign, error) {
 	return nil, errors.New("not in this test")
 }
@@ -1045,6 +1049,7 @@ func TestEveryMethodNeedsASession(t *testing.T) {
 	_, combat["ConfirmDeath"] = cc.ConfirmDeath(ctx, connect.NewRequest(&playv1.ConfirmDeathRequest{CampaignId: id}))
 	_, combat["SetCombatantConditions"] = cc.SetCombatantConditions(ctx, connect.NewRequest(&playv1.SetCombatantConditionsRequest{CampaignId: id}))
 	_, combat["EndConcentration"] = cc.EndConcentration(ctx, connect.NewRequest(&playv1.EndConcentrationRequest{CampaignId: id}))
+	_, combat["AskConcentrationSave"] = cc.AskConcentrationSave(ctx, connect.NewRequest(&playv1.AskConcentrationSaveRequest{CampaignId: id}))
 	_, combat["EndCombatEffect"] = cc.EndCombatEffect(ctx, connect.NewRequest(&playv1.EndCombatEffectRequest{CampaignId: id}))
 	_, combat["ListCombatLog"] = cc.ListCombatLog(ctx, connect.NewRequest(&playv1.ListCombatLogRequest{CampaignId: id}))
 	_, combat["GetCombatHighlights"] = cc.GetCombatHighlights(ctx, connect.NewRequest(&playv1.GetCombatHighlightsRequest{CampaignId: id}))
@@ -1055,7 +1060,9 @@ func TestEveryMethodNeedsASession(t *testing.T) {
 	_, combat["AnswerRageEnd"] = cc.AnswerRageEnd(ctx, connect.NewRequest(&playv1.AnswerRageEndRequest{CampaignId: id}))
 	_, combat["EndRage"] = cc.EndRage(ctx, connect.NewRequest(&playv1.EndRageRequest{CampaignId: id}))
 	_, combat["MoveSpellZone"] = cc.MoveSpellZone(ctx, connect.NewRequest(&playv1.MoveSpellZoneRequest{CampaignId: id}))
+	_, combat["PreviewSpellZoneMove"] = cc.PreviewSpellZoneMove(ctx, connect.NewRequest(&playv1.PreviewSpellZoneMoveRequest{CampaignId: id}))
 	_, combat["EndSpellZone"] = cc.EndSpellZone(ctx, connect.NewRequest(&playv1.EndSpellZoneRequest{CampaignId: id}))
+	_, combat["SetSpellZoneMembers"] = cc.SetSpellZoneMembers(ctx, connect.NewRequest(&playv1.SetSpellZoneMembersRequest{CampaignId: id}))
 	_, combat["UseHitRider"] = cc.UseHitRider(ctx, connect.NewRequest(&playv1.UseHitRiderRequest{CampaignId: id}))
 	_, combat["UseCreatureAction"] = cc.UseCreatureAction(ctx, connect.NewRequest(&playv1.UseCreatureActionRequest{CampaignId: id}))
 	_, combat["SpendLegendaryAction"] = cc.SpendLegendaryAction(ctx, connect.NewRequest(&playv1.SpendLegendaryActionRequest{CampaignId: id}))

@@ -152,9 +152,15 @@ const (
 	// CombatServiceMoveSpellZoneProcedure is the fully-qualified name of the CombatService's
 	// MoveSpellZone RPC.
 	CombatServiceMoveSpellZoneProcedure = "/meurpg.play.v1.CombatService/MoveSpellZone"
+	// CombatServicePreviewSpellZoneMoveProcedure is the fully-qualified name of the CombatService's
+	// PreviewSpellZoneMove RPC.
+	CombatServicePreviewSpellZoneMoveProcedure = "/meurpg.play.v1.CombatService/PreviewSpellZoneMove"
 	// CombatServiceEndSpellZoneProcedure is the fully-qualified name of the CombatService's
 	// EndSpellZone RPC.
 	CombatServiceEndSpellZoneProcedure = "/meurpg.play.v1.CombatService/EndSpellZone"
+	// CombatServiceSetSpellZoneMembersProcedure is the fully-qualified name of the CombatService's
+	// SetSpellZoneMembers RPC.
+	CombatServiceSetSpellZoneMembersProcedure = "/meurpg.play.v1.CombatService/SetSpellZoneMembers"
 	// CombatServiceResolveHiddenRevealProcedure is the fully-qualified name of the CombatService's
 	// ResolveHiddenReveal RPC.
 	CombatServiceResolveHiddenRevealProcedure = "/meurpg.play.v1.CombatService/ResolveHiddenReveal"
@@ -194,6 +200,9 @@ const (
 	// CombatServiceResolveConcentrationSaveProcedure is the fully-qualified name of the CombatService's
 	// ResolveConcentrationSave RPC.
 	CombatServiceResolveConcentrationSaveProcedure = "/meurpg.play.v1.CombatService/ResolveConcentrationSave"
+	// CombatServiceAskConcentrationSaveProcedure is the fully-qualified name of the CombatService's
+	// AskConcentrationSave RPC.
+	CombatServiceAskConcentrationSaveProcedure = "/meurpg.play.v1.CombatService/AskConcentrationSave"
 	// CombatServiceListCombatLogProcedure is the fully-qualified name of the CombatService's
 	// ListCombatLog RPC.
 	CombatServiceListCombatLogProcedure = "/meurpg.play.v1.CombatService/ListCombatLog"
@@ -1229,12 +1238,13 @@ type CombatServiceClient interface {
 	UndoLastAction(context.Context, *connect.Request[v1.UndoLastActionRequest]) (*connect.Response[v1.UndoLastActionResponse], error)
 	// CastSpell casts a spell (MR-014, RN-02): the caster's player may cast for
 	// their own character on its turn, and the master for any combatant on turn
-	// (an NPC with a full sheet casts from its sheet; an NPC's spell slots are
-	// not counted, only a player's character's are).
+	// (an NPC casts from its sheet or its stat block; its spell slots are counted
+	// on the combatant, a player's character's in its vitals).
 	//
 	// spell_key is one of the spells GetTurnOptions lists (options.spells), or a
 	// cantrip of options.attacks that asks for a saving throw (Chama Sagrada);
-	// an attack-roll cantrip such as Raio de Fogo stays on RollAttack. slot is
+	// an attack-roll cantrip of options.attacks stays on RollAttack, and one of
+	// options.spells (a stat block's) is cast here and rolls to hit. slot is
 	// the slot it is cast with: unset for a cantrip, and for a spell at least the
 	// spell's level, with a free slot (a SlotChoice of the spell's options).
 	//
@@ -1242,6 +1252,14 @@ type CombatServiceClient interface {
 	// transaction (MR-014): a retry with the same idempotency_key spends nothing,
 	// and a spell that does nothing the table cannot see is still spent. A
 	// reaction spell (Escudo) is not cast here: UseReaction.
+	//
+	// An NPC's summoning spell that the app would make creatures for, of a spell
+	// it knows (not a table feature's), is only recorded: of the SRD, only
+	// Conjurar Animais can be cast in a combat, and a table's own summoning spell
+	// of an action or a bonus action is recorded too. The slot or the use, the
+	// action or bonus action and the concentration are spent, no creature is made
+	// and the master adds them (AddMonsters). It takes no `summon`, and may name
+	// no target. The other SRD conjure spells still ask for a target.
 	//
 	// An area spell placed on the map (a spell whose area comes out of the caster
 	// or is centered on a point, in a combat with a grid: SpellTargets.placement is
@@ -1404,22 +1422,59 @@ type CombatServiceClient interface {
 	//     reads the request's slot as any other preview does.
 	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_PLACED (the
 	//     caster has no square), and, for a player, TARGET_OUT_OF_REACH (with
-	//     missing_ft) for an origin beyond the spell's range.
+	//     missing_ft) for an origin beyond the spell's range. For a sphere that takes a free square (Flaming Sphere),
+	//     SQUARE_OCCUPIED (`combatant_ids`), for the master too, when a creature the caster's player sees holds it (the
+	//     master's eyes for a creature of their own); one they do not see leaves the square reading as free.
 	PreviewSpellArea(context.Context, *connect.Request[v1.PreviewSpellAreaRequest]) (*connect.Response[v1.PreviewSpellAreaResponse], error)
 	// MoveSpellZone moves the area a spell keeps on the map, for the spells that allow it
 	// (Moonbeam: its caster uses an action on a later turn to move the beam up to 60 feet).
 	// It costs the caster's action, and the creatures the zone now covers and had not
 	// reached before are hit as the spell says. The master moves any zone without the
-	// action or the distance.
+	// action or the distance, or with `by_caster` acts for the caster: the caster's turn,
+	// action and distance then count, and the master goes past the last two by sending the
+	// rules of `MasterRuleWarning` in `confirmed_rules`. The master may undo the move.
+	// Without a map the call lists who is in the new area (`combatant_ids`) and no distance is measured: the list
+	// replaces the zone's, and who was not in it is caught as one that comes in. The master's own way there, with no
+	// cost, is SetSpellZoneMembers.
+	//
+	// On a map, the picked square of any area is refused only where the caller's map says so (as in the preview): off the
+	// map, or drawn to them as a wall (a secret door is drawn as one). The master's map is the real one. Where the picked
+	// square turns out to be blocked, for the caster's move (`by_caster` too), the move is taken, its cost is spent, and
+	// the area stands on the last square of the straight line to it that nothing blocks (its own square, if there is
+	// none). A wall the line only crosses stops no area but the sphere.
+	//
+	// Flaming Sphere costs a bonus action and rolls up to 30 feet in a straight line to the square picked (`origin`,
+	// where the range is measured to). A wall stops it on the last square before it; the master's move of the card goes
+	// through walls. A creature standing on the square picked makes its saving throw at once (`zone_ram`), and the sphere
+	// stops on the last square of the line before it that no creature who moves it sees stands on; a creature they do not
+	// see there is hit, and the sphere goes onto its square. Creatures on the way are not hit. Without a map the call
+	// names the creature hit (`rammed_id`, none when it hits nobody), which is then the one near the sphere.
 	//
 	// Errors:
-	//   - `invalid_argument`: the zone is not one that moves by an action, or the square
-	//     is off the map or a wall.
-	//   - `not_found`: the zone is not in the combat (also for one a player does not see).
-	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN, ACTION_USED
-	//     (the action is spent), TARGET_OUT_OF_REACH (with missing_ft) beyond the 60 feet.
-	//   - `permission_denied`: the caller does not play the caster.
+	//   - `invalid_argument`: the zone is not one that moves by an action (for a player, and
+	//     with `by_caster`), or the square is off the map or a wall the caller knows.
+	//     On a map, `combatant_ids` or `rammed_id`; without one, an `origin`, more than 200 listed or one twice, a
+	//     creature the zone spares, the master without `by_caster`, `combatant_ids` for the sphere or `rammed_id` for
+	//     any other zone.
+	//   - `not_found`: the zone is not in the combat (also for one a player does not see), or a listed or rammed
+	//     combatant is not one that who moves it sees.
+	//   - `failed_precondition` (no detail): a wall is not moved.
+	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN, ACTION_USED or
+	//     BONUS_ACTION_USED (what the move costs is spent), TARGET_OUT_OF_REACH (with
+	//     missing_ft) beyond the range.
+	//   - `failed_precondition` (MasterRuleWarning): `by_caster` goes past a rule not confirmed.
+	//   - `permission_denied`: the caller does not play the caster, or is a player and sent
+	//     `confirmed_rules`.
 	MoveSpellZone(context.Context, *connect.Request[v1.MoveSpellZoneRequest]) (*connect.Response[v1.MoveSpellZoneResponse], error)
+	// PreviewSpellZoneMove says where MoveSpellZone would leave the zone, reading the map as the
+	// caller knows it (the walls and the creatures they see). It writes nothing.
+	//
+	// Errors:
+	//   - `invalid_argument`: a combat without a map, a square off the map or a wall the caller knows, or a zone
+	//     that is not moved by an action (for a player, and with `by_caster`).
+	//   - `not_found`, `permission_denied`, `failed_precondition` (NOT_ACTIVE, or a wall zone): as MoveSpellZone;
+	//     a player who does not play the caster gets MoveSpellZone's refusal.
+	PreviewSpellZoneMove(context.Context, *connect.Request[v1.PreviewSpellZoneMoveRequest]) (*connect.Response[v1.PreviewSpellZoneMoveResponse], error)
 	// EndSpellZone ends the area a spell keeps on the map, at the master's word (the caster's
 	// concentration ended outside the app). Only the master may call it. The log tells that the
 	// zone ended and the master ended it.
@@ -1428,6 +1483,25 @@ type CombatServiceClient interface {
 	//   - `permission_denied`: the caller is not the master.
 	//   - `not_found`: the zone is not in the combat.
 	EndSpellZone(context.Context, *connect.Request[v1.EndSpellZoneRequest]) (*connect.Response[v1.EndSpellZoneResponse], error)
+	// SetSpellZoneMembers says who is in the area a spell keeps in a combat without a map: the master's whole new list,
+	// inside the area or near it (the second group of a zone that has one: a wall's burning side, or who is near Flaming
+	// Sphere, which has that group alone, so a creature listed as inside it is kept as near). Only the master may
+	// call it. A creature that enters the area (it was in no group, or only near it) is caught as one that comes in on a
+	// map, once for each turn; `added` says what that brought: SAVE_ASKED, ASKED_ALREADY (this turn), NOT_ASKED or
+	// DAMAGE_DUE. One that goes near is asked nothing now. One that leaves gets nothing and keeps what holds it. A hidden
+	// creature the caster's player does not see is asked without holding the turn, and no player is told of it. The log
+	// line is the master's alone. The master may undo the edit.
+	//
+	// Errors:
+	//   - `permission_denied`: the caller is not the master, checked before anything is looked up.
+	//   - `invalid_argument`: more than 200 in `members` or `seen`, a repeated combatant, `near` on a zone with no second
+	//     group, or a creature the zone spares that the edit adds (one already listed and spared since leaves the list
+	//     with the edit, with no error).
+	//   - `not_found`: the zone is not in the combat.
+	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE (the combat is not running), THEATRE_ONLY (it has a map), or
+	//     ZONE_MEMBERS_CHANGED: `seen` is not the zone's list now, or `members` names a combatant that is not in the fight
+	//     (`combatant_ids` has those). Nothing is written.
+	SetSpellZoneMembers(context.Context, *connect.Request[v1.SetSpellZoneMembersRequest]) (*connect.Response[v1.SetSpellZoneMembersResponse], error)
 	// ResolveHiddenReveal answers the question a player's area spell opened when it
 	// hit hidden creatures and the table rule is "Perguntar a cada vez" (Encounter.
 	// pending_hidden_reveals): `reveal` true makes them appear to the players, as
@@ -1694,6 +1768,22 @@ type CombatServiceClient interface {
 	//
 	// Errors: as AnswerReaction.
 	ResolveConcentrationSave(context.Context, *connect.Request[v1.ResolveConcentrationSaveRequest]) (*connect.Response[v1.ResolveConcentrationSaveResponse], error)
+	// AskConcentrationSave asks the Constitution saving throw of a combatant that concentrates on a
+	// spell, for damage the master took from it by hand (AdjustCombatantHitPoints,
+	// PlayService.AdjustCharacterVitals), which asks none by itself. The master only. For a player's
+	// character it opens the window a damage opens, which its owner answers
+	// (ResolveConcentrationSave). For an NPC or a creature the app rolls it at once and answers the
+	// die, except for an NPC with a use of Legendary Resistance left, whose window stays open for the
+	// master, who chooses it there. A save that waits holds the combat, except that of a hidden NPC, which holds
+	// nothing; answered once the NPC is no longer hidden, it is told and logged as any save's. The log has a line for the ask, the master's alone while the save
+	// waits, with `undoable` set while it is the last action: UndoLastAction closes a window nobody answered, and gives back
+	// the concentration that a save rolled by the call ended.
+	//
+	// Errors: `invalid_argument` (damage not 1 to 9,999), `not_found`, `permission_denied` (not the
+	// master), `failed_precondition` when the combatant does not concentrate, and EncounterBlocked
+	// NOT_ACTIVE (the combat has not begun), ENCOUNTER_ENDED or CONCENTRATION_SAVE_PENDING (a save of this combatant
+	// already waits).
+	AskConcentrationSave(context.Context, *connect.Request[v1.AskConcentrationSaveRequest]) (*connect.Response[v1.AskConcentrationSaveResponse], error)
 	// ListCombatLog returns the combat log ("Registro do combate"), latest
 	// first, grouped by round. Every entry is structured: the app writes the
 	// sentence. A player only gets the entries about what they see: nothing
@@ -1833,7 +1923,10 @@ type CombatServiceClient interface {
 	//   - `invalid_argument`: the reason is not 1 to 120 characters on one line.
 	//   - `failed_precondition` (EncounterBlocked): DAMAGE_NOT_ROLLED, DAMAGE_PART_NOT_REMOVABLE
 	//     (the weapon, an automatic line, a smite, a part of a spell's
-	//     damage), DAMAGE_RESOLVED, NOTHING_TO_UNDO and UNDO_TARGET_CHANGED (a group part).
+	//     damage, and any part of a damage whose roll also hurt a second creature:
+	//     PendingDamage.second_dice; the master undoes the roll and it is rolled again
+	//     without the extra), DAMAGE_RESOLVED, NOTHING_TO_UNDO and UNDO_TARGET_CHANGED (a
+	//     group part).
 	RemoveDamagePart(context.Context, *connect.Request[v1.RemoveDamagePartRequest]) (*connect.Response[v1.RemoveDamagePartResponse], error)
 	// AnswerRageEnd answers the question EndTurn asks a raging barbarian whose turn
 	// ends without an attack on a hostile creature and without damage taken (SRD 5.1,
@@ -1853,17 +1946,21 @@ type CombatServiceClient interface {
 	//   - `failed_precondition` (EncounterBlocked): NOT_YOUR_TURN, BONUS_ACTION_USED,
 	//     NOT_RAGING.
 	EndRage(context.Context, *connect.Request[v1.EndRageRequest]) (*connect.Response[v1.EndRageResponse], error)
-	// UseHitRider answers a monk's offer after a hit (Encounter.hit_riders): the Open Hand
-	// technique on a Flurry of Blows hit (knock prone, push, or no reactions) or Stunning
-	// Strike (1 ki point) on a melee hit. The server rolls the target's saving throw against
-	// the ki save DC (for an NPC and a player's character alike, as a spell's save), applies
-	// what a failure does and writes the line. The monk's player or the master.
+	// UseHitRider answers an offer after a hit (Encounter.hit_riders). A CREATURE offer (a creature's
+	// rider) is the master's; a FEATURE offer (a push, a pull or a lasting effect) is the attacker's
+	// player's and the master's: PUSH or PULL with an optional `distance_ft`, APPLY for a lasting effect,
+	// or DECLINE. A monk's offer: the Open Hand technique on a Flurry of Blows hit (knock prone, push, or
+	// no reactions) or Stunning Strike (1 ki point) on a melee hit. The server rolls the target's saving
+	// throw against the ki save DC (for an NPC and a player's character alike, as a spell's save),
+	// applies what a failure does and writes the line. The monk's player or the master.
 	//
 	// Errors:
-	//   - `not_found`, `permission_denied`: as TakeAction.
-	//   - `failed_precondition`: the offer was already answered, or its round is over; or,
-	//     for Stunning Strike, there is no ki point left.
-	//   - `invalid_argument`: the choice is not one the offer has.
+	//   - `failed_precondition` with HIT_RIDER_OVER, for every kind: there is no offer of that id, or it is not the
+	//     caller's to answer (the same refusal for both); for a FEATURE offer, also when it no longer counts.
+	//   - `failed_precondition`: a monk's or a creature's offer was already answered, or its round is
+	//     over; or, for Stunning Strike, there is no ki point left.
+	//   - `not_found`: the attacker or the target of the offer is no longer in the combat (the master).
+	//   - `invalid_argument`: the choice or the distance is not one the offer has.
 	UseHitRider(context.Context, *connect.Request[v1.UseHitRiderRequest]) (*connect.Response[v1.UseHitRiderResponse], error)
 	// UseCreatureAction has the master use one action of an NPC's stat block that is no attack roll,
 	// from the NPC's turn (SRD 5.1, Monsters): a breath weapon or any other action that asks a saving
@@ -2169,10 +2266,22 @@ func NewCombatServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(combatServiceMethods.ByName("MoveSpellZone")),
 			connect.WithClientOptions(opts...),
 		),
+		previewSpellZoneMove: connect.NewClient[v1.PreviewSpellZoneMoveRequest, v1.PreviewSpellZoneMoveResponse](
+			httpClient,
+			baseURL+CombatServicePreviewSpellZoneMoveProcedure,
+			connect.WithSchema(combatServiceMethods.ByName("PreviewSpellZoneMove")),
+			connect.WithClientOptions(opts...),
+		),
 		endSpellZone: connect.NewClient[v1.EndSpellZoneRequest, v1.EndSpellZoneResponse](
 			httpClient,
 			baseURL+CombatServiceEndSpellZoneProcedure,
 			connect.WithSchema(combatServiceMethods.ByName("EndSpellZone")),
+			connect.WithClientOptions(opts...),
+		),
+		setSpellZoneMembers: connect.NewClient[v1.SetSpellZoneMembersRequest, v1.SetSpellZoneMembersResponse](
+			httpClient,
+			baseURL+CombatServiceSetSpellZoneMembersProcedure,
+			connect.WithSchema(combatServiceMethods.ByName("SetSpellZoneMembers")),
 			connect.WithClientOptions(opts...),
 		),
 		resolveHiddenReveal: connect.NewClient[v1.ResolveHiddenRevealRequest, v1.ResolveHiddenRevealResponse](
@@ -2251,6 +2360,12 @@ func NewCombatServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			httpClient,
 			baseURL+CombatServiceResolveConcentrationSaveProcedure,
 			connect.WithSchema(combatServiceMethods.ByName("ResolveConcentrationSave")),
+			connect.WithClientOptions(opts...),
+		),
+		askConcentrationSave: connect.NewClient[v1.AskConcentrationSaveRequest, v1.AskConcentrationSaveResponse](
+			httpClient,
+			baseURL+CombatServiceAskConcentrationSaveProcedure,
+			connect.WithSchema(combatServiceMethods.ByName("AskConcentrationSave")),
 			connect.WithClientOptions(opts...),
 		),
 		listCombatLog: connect.NewClient[v1.ListCombatLogRequest, v1.ListCombatLogResponse](
@@ -2364,7 +2479,9 @@ type combatServiceClient struct {
 	castSpell                *connect.Client[v1.CastSpellRequest, v1.CastSpellResponse]
 	previewSpellArea         *connect.Client[v1.PreviewSpellAreaRequest, v1.PreviewSpellAreaResponse]
 	moveSpellZone            *connect.Client[v1.MoveSpellZoneRequest, v1.MoveSpellZoneResponse]
+	previewSpellZoneMove     *connect.Client[v1.PreviewSpellZoneMoveRequest, v1.PreviewSpellZoneMoveResponse]
 	endSpellZone             *connect.Client[v1.EndSpellZoneRequest, v1.EndSpellZoneResponse]
+	setSpellZoneMembers      *connect.Client[v1.SetSpellZoneMembersRequest, v1.SetSpellZoneMembersResponse]
 	resolveHiddenReveal      *connect.Client[v1.ResolveHiddenRevealRequest, v1.ResolveHiddenRevealResponse]
 	useReaction              *connect.Client[v1.UseReactionRequest, v1.UseReactionResponse]
 	declineReaction          *connect.Client[v1.DeclineReactionRequest, v1.DeclineReactionResponse]
@@ -2378,6 +2495,7 @@ type combatServiceClient struct {
 	answerReaction           *connect.Client[v1.AnswerReactionRequest, v1.AnswerReactionResponse]
 	markReactionRolling      *connect.Client[v1.MarkReactionRollingRequest, v1.MarkReactionRollingResponse]
 	resolveConcentrationSave *connect.Client[v1.ResolveConcentrationSaveRequest, v1.ResolveConcentrationSaveResponse]
+	askConcentrationSave     *connect.Client[v1.AskConcentrationSaveRequest, v1.AskConcentrationSaveResponse]
 	listCombatLog            *connect.Client[v1.ListCombatLogRequest, v1.ListCombatLogResponse]
 	getCombatHighlights      *connect.Client[v1.GetCombatHighlightsRequest, v1.GetCombatHighlightsResponse]
 	requestRollMode          *connect.Client[v1.RequestRollModeRequest, v1.RequestRollModeResponse]
@@ -2581,9 +2699,19 @@ func (c *combatServiceClient) MoveSpellZone(ctx context.Context, req *connect.Re
 	return c.moveSpellZone.CallUnary(ctx, req)
 }
 
+// PreviewSpellZoneMove calls meurpg.play.v1.CombatService.PreviewSpellZoneMove.
+func (c *combatServiceClient) PreviewSpellZoneMove(ctx context.Context, req *connect.Request[v1.PreviewSpellZoneMoveRequest]) (*connect.Response[v1.PreviewSpellZoneMoveResponse], error) {
+	return c.previewSpellZoneMove.CallUnary(ctx, req)
+}
+
 // EndSpellZone calls meurpg.play.v1.CombatService.EndSpellZone.
 func (c *combatServiceClient) EndSpellZone(ctx context.Context, req *connect.Request[v1.EndSpellZoneRequest]) (*connect.Response[v1.EndSpellZoneResponse], error) {
 	return c.endSpellZone.CallUnary(ctx, req)
+}
+
+// SetSpellZoneMembers calls meurpg.play.v1.CombatService.SetSpellZoneMembers.
+func (c *combatServiceClient) SetSpellZoneMembers(ctx context.Context, req *connect.Request[v1.SetSpellZoneMembersRequest]) (*connect.Response[v1.SetSpellZoneMembersResponse], error) {
+	return c.setSpellZoneMembers.CallUnary(ctx, req)
 }
 
 // ResolveHiddenReveal calls meurpg.play.v1.CombatService.ResolveHiddenReveal.
@@ -2649,6 +2777,11 @@ func (c *combatServiceClient) MarkReactionRolling(ctx context.Context, req *conn
 // ResolveConcentrationSave calls meurpg.play.v1.CombatService.ResolveConcentrationSave.
 func (c *combatServiceClient) ResolveConcentrationSave(ctx context.Context, req *connect.Request[v1.ResolveConcentrationSaveRequest]) (*connect.Response[v1.ResolveConcentrationSaveResponse], error) {
 	return c.resolveConcentrationSave.CallUnary(ctx, req)
+}
+
+// AskConcentrationSave calls meurpg.play.v1.CombatService.AskConcentrationSave.
+func (c *combatServiceClient) AskConcentrationSave(ctx context.Context, req *connect.Request[v1.AskConcentrationSaveRequest]) (*connect.Response[v1.AskConcentrationSaveResponse], error) {
+	return c.askConcentrationSave.CallUnary(ctx, req)
 }
 
 // ListCombatLog calls meurpg.play.v1.CombatService.ListCombatLog.
@@ -3707,12 +3840,13 @@ type CombatServiceHandler interface {
 	UndoLastAction(context.Context, *connect.Request[v1.UndoLastActionRequest]) (*connect.Response[v1.UndoLastActionResponse], error)
 	// CastSpell casts a spell (MR-014, RN-02): the caster's player may cast for
 	// their own character on its turn, and the master for any combatant on turn
-	// (an NPC with a full sheet casts from its sheet; an NPC's spell slots are
-	// not counted, only a player's character's are).
+	// (an NPC casts from its sheet or its stat block; its spell slots are counted
+	// on the combatant, a player's character's in its vitals).
 	//
 	// spell_key is one of the spells GetTurnOptions lists (options.spells), or a
 	// cantrip of options.attacks that asks for a saving throw (Chama Sagrada);
-	// an attack-roll cantrip such as Raio de Fogo stays on RollAttack. slot is
+	// an attack-roll cantrip of options.attacks stays on RollAttack, and one of
+	// options.spells (a stat block's) is cast here and rolls to hit. slot is
 	// the slot it is cast with: unset for a cantrip, and for a spell at least the
 	// spell's level, with a free slot (a SlotChoice of the spell's options).
 	//
@@ -3720,6 +3854,14 @@ type CombatServiceHandler interface {
 	// transaction (MR-014): a retry with the same idempotency_key spends nothing,
 	// and a spell that does nothing the table cannot see is still spent. A
 	// reaction spell (Escudo) is not cast here: UseReaction.
+	//
+	// An NPC's summoning spell that the app would make creatures for, of a spell
+	// it knows (not a table feature's), is only recorded: of the SRD, only
+	// Conjurar Animais can be cast in a combat, and a table's own summoning spell
+	// of an action or a bonus action is recorded too. The slot or the use, the
+	// action or bonus action and the concentration are spent, no creature is made
+	// and the master adds them (AddMonsters). It takes no `summon`, and may name
+	// no target. The other SRD conjure spells still ask for a target.
 	//
 	// An area spell placed on the map (a spell whose area comes out of the caster
 	// or is centered on a point, in a combat with a grid: SpellTargets.placement is
@@ -3882,22 +4024,59 @@ type CombatServiceHandler interface {
 	//     reads the request's slot as any other preview does.
 	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_PLACED (the
 	//     caster has no square), and, for a player, TARGET_OUT_OF_REACH (with
-	//     missing_ft) for an origin beyond the spell's range.
+	//     missing_ft) for an origin beyond the spell's range. For a sphere that takes a free square (Flaming Sphere),
+	//     SQUARE_OCCUPIED (`combatant_ids`), for the master too, when a creature the caster's player sees holds it (the
+	//     master's eyes for a creature of their own); one they do not see leaves the square reading as free.
 	PreviewSpellArea(context.Context, *connect.Request[v1.PreviewSpellAreaRequest]) (*connect.Response[v1.PreviewSpellAreaResponse], error)
 	// MoveSpellZone moves the area a spell keeps on the map, for the spells that allow it
 	// (Moonbeam: its caster uses an action on a later turn to move the beam up to 60 feet).
 	// It costs the caster's action, and the creatures the zone now covers and had not
 	// reached before are hit as the spell says. The master moves any zone without the
-	// action or the distance.
+	// action or the distance, or with `by_caster` acts for the caster: the caster's turn,
+	// action and distance then count, and the master goes past the last two by sending the
+	// rules of `MasterRuleWarning` in `confirmed_rules`. The master may undo the move.
+	// Without a map the call lists who is in the new area (`combatant_ids`) and no distance is measured: the list
+	// replaces the zone's, and who was not in it is caught as one that comes in. The master's own way there, with no
+	// cost, is SetSpellZoneMembers.
+	//
+	// On a map, the picked square of any area is refused only where the caller's map says so (as in the preview): off the
+	// map, or drawn to them as a wall (a secret door is drawn as one). The master's map is the real one. Where the picked
+	// square turns out to be blocked, for the caster's move (`by_caster` too), the move is taken, its cost is spent, and
+	// the area stands on the last square of the straight line to it that nothing blocks (its own square, if there is
+	// none). A wall the line only crosses stops no area but the sphere.
+	//
+	// Flaming Sphere costs a bonus action and rolls up to 30 feet in a straight line to the square picked (`origin`,
+	// where the range is measured to). A wall stops it on the last square before it; the master's move of the card goes
+	// through walls. A creature standing on the square picked makes its saving throw at once (`zone_ram`), and the sphere
+	// stops on the last square of the line before it that no creature who moves it sees stands on; a creature they do not
+	// see there is hit, and the sphere goes onto its square. Creatures on the way are not hit. Without a map the call
+	// names the creature hit (`rammed_id`, none when it hits nobody), which is then the one near the sphere.
 	//
 	// Errors:
-	//   - `invalid_argument`: the zone is not one that moves by an action, or the square
-	//     is off the map or a wall.
-	//   - `not_found`: the zone is not in the combat (also for one a player does not see).
-	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN, ACTION_USED
-	//     (the action is spent), TARGET_OUT_OF_REACH (with missing_ft) beyond the 60 feet.
-	//   - `permission_denied`: the caller does not play the caster.
+	//   - `invalid_argument`: the zone is not one that moves by an action (for a player, and
+	//     with `by_caster`), or the square is off the map or a wall the caller knows.
+	//     On a map, `combatant_ids` or `rammed_id`; without one, an `origin`, more than 200 listed or one twice, a
+	//     creature the zone spares, the master without `by_caster`, `combatant_ids` for the sphere or `rammed_id` for
+	//     any other zone.
+	//   - `not_found`: the zone is not in the combat (also for one a player does not see), or a listed or rammed
+	//     combatant is not one that who moves it sees.
+	//   - `failed_precondition` (no detail): a wall is not moved.
+	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE, NOT_YOUR_TURN, ACTION_USED or
+	//     BONUS_ACTION_USED (what the move costs is spent), TARGET_OUT_OF_REACH (with
+	//     missing_ft) beyond the range.
+	//   - `failed_precondition` (MasterRuleWarning): `by_caster` goes past a rule not confirmed.
+	//   - `permission_denied`: the caller does not play the caster, or is a player and sent
+	//     `confirmed_rules`.
 	MoveSpellZone(context.Context, *connect.Request[v1.MoveSpellZoneRequest]) (*connect.Response[v1.MoveSpellZoneResponse], error)
+	// PreviewSpellZoneMove says where MoveSpellZone would leave the zone, reading the map as the
+	// caller knows it (the walls and the creatures they see). It writes nothing.
+	//
+	// Errors:
+	//   - `invalid_argument`: a combat without a map, a square off the map or a wall the caller knows, or a zone
+	//     that is not moved by an action (for a player, and with `by_caster`).
+	//   - `not_found`, `permission_denied`, `failed_precondition` (NOT_ACTIVE, or a wall zone): as MoveSpellZone;
+	//     a player who does not play the caster gets MoveSpellZone's refusal.
+	PreviewSpellZoneMove(context.Context, *connect.Request[v1.PreviewSpellZoneMoveRequest]) (*connect.Response[v1.PreviewSpellZoneMoveResponse], error)
 	// EndSpellZone ends the area a spell keeps on the map, at the master's word (the caster's
 	// concentration ended outside the app). Only the master may call it. The log tells that the
 	// zone ended and the master ended it.
@@ -3906,6 +4085,25 @@ type CombatServiceHandler interface {
 	//   - `permission_denied`: the caller is not the master.
 	//   - `not_found`: the zone is not in the combat.
 	EndSpellZone(context.Context, *connect.Request[v1.EndSpellZoneRequest]) (*connect.Response[v1.EndSpellZoneResponse], error)
+	// SetSpellZoneMembers says who is in the area a spell keeps in a combat without a map: the master's whole new list,
+	// inside the area or near it (the second group of a zone that has one: a wall's burning side, or who is near Flaming
+	// Sphere, which has that group alone, so a creature listed as inside it is kept as near). Only the master may
+	// call it. A creature that enters the area (it was in no group, or only near it) is caught as one that comes in on a
+	// map, once for each turn; `added` says what that brought: SAVE_ASKED, ASKED_ALREADY (this turn), NOT_ASKED or
+	// DAMAGE_DUE. One that goes near is asked nothing now. One that leaves gets nothing and keeps what holds it. A hidden
+	// creature the caster's player does not see is asked without holding the turn, and no player is told of it. The log
+	// line is the master's alone. The master may undo the edit.
+	//
+	// Errors:
+	//   - `permission_denied`: the caller is not the master, checked before anything is looked up.
+	//   - `invalid_argument`: more than 200 in `members` or `seen`, a repeated combatant, `near` on a zone with no second
+	//     group, or a creature the zone spares that the edit adds (one already listed and spared since leaves the list
+	//     with the edit, with no error).
+	//   - `not_found`: the zone is not in the combat.
+	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE (the combat is not running), THEATRE_ONLY (it has a map), or
+	//     ZONE_MEMBERS_CHANGED: `seen` is not the zone's list now, or `members` names a combatant that is not in the fight
+	//     (`combatant_ids` has those). Nothing is written.
+	SetSpellZoneMembers(context.Context, *connect.Request[v1.SetSpellZoneMembersRequest]) (*connect.Response[v1.SetSpellZoneMembersResponse], error)
 	// ResolveHiddenReveal answers the question a player's area spell opened when it
 	// hit hidden creatures and the table rule is "Perguntar a cada vez" (Encounter.
 	// pending_hidden_reveals): `reveal` true makes them appear to the players, as
@@ -4172,6 +4370,22 @@ type CombatServiceHandler interface {
 	//
 	// Errors: as AnswerReaction.
 	ResolveConcentrationSave(context.Context, *connect.Request[v1.ResolveConcentrationSaveRequest]) (*connect.Response[v1.ResolveConcentrationSaveResponse], error)
+	// AskConcentrationSave asks the Constitution saving throw of a combatant that concentrates on a
+	// spell, for damage the master took from it by hand (AdjustCombatantHitPoints,
+	// PlayService.AdjustCharacterVitals), which asks none by itself. The master only. For a player's
+	// character it opens the window a damage opens, which its owner answers
+	// (ResolveConcentrationSave). For an NPC or a creature the app rolls it at once and answers the
+	// die, except for an NPC with a use of Legendary Resistance left, whose window stays open for the
+	// master, who chooses it there. A save that waits holds the combat, except that of a hidden NPC, which holds
+	// nothing; answered once the NPC is no longer hidden, it is told and logged as any save's. The log has a line for the ask, the master's alone while the save
+	// waits, with `undoable` set while it is the last action: UndoLastAction closes a window nobody answered, and gives back
+	// the concentration that a save rolled by the call ended.
+	//
+	// Errors: `invalid_argument` (damage not 1 to 9,999), `not_found`, `permission_denied` (not the
+	// master), `failed_precondition` when the combatant does not concentrate, and EncounterBlocked
+	// NOT_ACTIVE (the combat has not begun), ENCOUNTER_ENDED or CONCENTRATION_SAVE_PENDING (a save of this combatant
+	// already waits).
+	AskConcentrationSave(context.Context, *connect.Request[v1.AskConcentrationSaveRequest]) (*connect.Response[v1.AskConcentrationSaveResponse], error)
 	// ListCombatLog returns the combat log ("Registro do combate"), latest
 	// first, grouped by round. Every entry is structured: the app writes the
 	// sentence. A player only gets the entries about what they see: nothing
@@ -4311,7 +4525,10 @@ type CombatServiceHandler interface {
 	//   - `invalid_argument`: the reason is not 1 to 120 characters on one line.
 	//   - `failed_precondition` (EncounterBlocked): DAMAGE_NOT_ROLLED, DAMAGE_PART_NOT_REMOVABLE
 	//     (the weapon, an automatic line, a smite, a part of a spell's
-	//     damage), DAMAGE_RESOLVED, NOTHING_TO_UNDO and UNDO_TARGET_CHANGED (a group part).
+	//     damage, and any part of a damage whose roll also hurt a second creature:
+	//     PendingDamage.second_dice; the master undoes the roll and it is rolled again
+	//     without the extra), DAMAGE_RESOLVED, NOTHING_TO_UNDO and UNDO_TARGET_CHANGED (a
+	//     group part).
 	RemoveDamagePart(context.Context, *connect.Request[v1.RemoveDamagePartRequest]) (*connect.Response[v1.RemoveDamagePartResponse], error)
 	// AnswerRageEnd answers the question EndTurn asks a raging barbarian whose turn
 	// ends without an attack on a hostile creature and without damage taken (SRD 5.1,
@@ -4331,17 +4548,21 @@ type CombatServiceHandler interface {
 	//   - `failed_precondition` (EncounterBlocked): NOT_YOUR_TURN, BONUS_ACTION_USED,
 	//     NOT_RAGING.
 	EndRage(context.Context, *connect.Request[v1.EndRageRequest]) (*connect.Response[v1.EndRageResponse], error)
-	// UseHitRider answers a monk's offer after a hit (Encounter.hit_riders): the Open Hand
-	// technique on a Flurry of Blows hit (knock prone, push, or no reactions) or Stunning
-	// Strike (1 ki point) on a melee hit. The server rolls the target's saving throw against
-	// the ki save DC (for an NPC and a player's character alike, as a spell's save), applies
-	// what a failure does and writes the line. The monk's player or the master.
+	// UseHitRider answers an offer after a hit (Encounter.hit_riders). A CREATURE offer (a creature's
+	// rider) is the master's; a FEATURE offer (a push, a pull or a lasting effect) is the attacker's
+	// player's and the master's: PUSH or PULL with an optional `distance_ft`, APPLY for a lasting effect,
+	// or DECLINE. A monk's offer: the Open Hand technique on a Flurry of Blows hit (knock prone, push, or
+	// no reactions) or Stunning Strike (1 ki point) on a melee hit. The server rolls the target's saving
+	// throw against the ki save DC (for an NPC and a player's character alike, as a spell's save),
+	// applies what a failure does and writes the line. The monk's player or the master.
 	//
 	// Errors:
-	//   - `not_found`, `permission_denied`: as TakeAction.
-	//   - `failed_precondition`: the offer was already answered, or its round is over; or,
-	//     for Stunning Strike, there is no ki point left.
-	//   - `invalid_argument`: the choice is not one the offer has.
+	//   - `failed_precondition` with HIT_RIDER_OVER, for every kind: there is no offer of that id, or it is not the
+	//     caller's to answer (the same refusal for both); for a FEATURE offer, also when it no longer counts.
+	//   - `failed_precondition`: a monk's or a creature's offer was already answered, or its round is
+	//     over; or, for Stunning Strike, there is no ki point left.
+	//   - `not_found`: the attacker or the target of the offer is no longer in the combat (the master).
+	//   - `invalid_argument`: the choice or the distance is not one the offer has.
 	UseHitRider(context.Context, *connect.Request[v1.UseHitRiderRequest]) (*connect.Response[v1.UseHitRiderResponse], error)
 	// UseCreatureAction has the master use one action of an NPC's stat block that is no attack roll,
 	// from the NPC's turn (SRD 5.1, Monsters): a breath weapon or any other action that asks a saving
@@ -4643,10 +4864,22 @@ func NewCombatServiceHandler(svc CombatServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(combatServiceMethods.ByName("MoveSpellZone")),
 		connect.WithHandlerOptions(opts...),
 	)
+	combatServicePreviewSpellZoneMoveHandler := connect.NewUnaryHandler(
+		CombatServicePreviewSpellZoneMoveProcedure,
+		svc.PreviewSpellZoneMove,
+		connect.WithSchema(combatServiceMethods.ByName("PreviewSpellZoneMove")),
+		connect.WithHandlerOptions(opts...),
+	)
 	combatServiceEndSpellZoneHandler := connect.NewUnaryHandler(
 		CombatServiceEndSpellZoneProcedure,
 		svc.EndSpellZone,
 		connect.WithSchema(combatServiceMethods.ByName("EndSpellZone")),
+		connect.WithHandlerOptions(opts...),
+	)
+	combatServiceSetSpellZoneMembersHandler := connect.NewUnaryHandler(
+		CombatServiceSetSpellZoneMembersProcedure,
+		svc.SetSpellZoneMembers,
+		connect.WithSchema(combatServiceMethods.ByName("SetSpellZoneMembers")),
 		connect.WithHandlerOptions(opts...),
 	)
 	combatServiceResolveHiddenRevealHandler := connect.NewUnaryHandler(
@@ -4725,6 +4958,12 @@ func NewCombatServiceHandler(svc CombatServiceHandler, opts ...connect.HandlerOp
 		CombatServiceResolveConcentrationSaveProcedure,
 		svc.ResolveConcentrationSave,
 		connect.WithSchema(combatServiceMethods.ByName("ResolveConcentrationSave")),
+		connect.WithHandlerOptions(opts...),
+	)
+	combatServiceAskConcentrationSaveHandler := connect.NewUnaryHandler(
+		CombatServiceAskConcentrationSaveProcedure,
+		svc.AskConcentrationSave,
+		connect.WithSchema(combatServiceMethods.ByName("AskConcentrationSave")),
 		connect.WithHandlerOptions(opts...),
 	)
 	combatServiceListCombatLogHandler := connect.NewUnaryHandler(
@@ -4873,8 +5112,12 @@ func NewCombatServiceHandler(svc CombatServiceHandler, opts ...connect.HandlerOp
 			combatServicePreviewSpellAreaHandler.ServeHTTP(w, r)
 		case CombatServiceMoveSpellZoneProcedure:
 			combatServiceMoveSpellZoneHandler.ServeHTTP(w, r)
+		case CombatServicePreviewSpellZoneMoveProcedure:
+			combatServicePreviewSpellZoneMoveHandler.ServeHTTP(w, r)
 		case CombatServiceEndSpellZoneProcedure:
 			combatServiceEndSpellZoneHandler.ServeHTTP(w, r)
+		case CombatServiceSetSpellZoneMembersProcedure:
+			combatServiceSetSpellZoneMembersHandler.ServeHTTP(w, r)
 		case CombatServiceResolveHiddenRevealProcedure:
 			combatServiceResolveHiddenRevealHandler.ServeHTTP(w, r)
 		case CombatServiceUseReactionProcedure:
@@ -4901,6 +5144,8 @@ func NewCombatServiceHandler(svc CombatServiceHandler, opts ...connect.HandlerOp
 			combatServiceMarkReactionRollingHandler.ServeHTTP(w, r)
 		case CombatServiceResolveConcentrationSaveProcedure:
 			combatServiceResolveConcentrationSaveHandler.ServeHTTP(w, r)
+		case CombatServiceAskConcentrationSaveProcedure:
+			combatServiceAskConcentrationSaveHandler.ServeHTTP(w, r)
 		case CombatServiceListCombatLogProcedure:
 			combatServiceListCombatLogHandler.ServeHTTP(w, r)
 		case CombatServiceGetCombatHighlightsProcedure:
@@ -5084,8 +5329,16 @@ func (UnimplementedCombatServiceHandler) MoveSpellZone(context.Context, *connect
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("meurpg.play.v1.CombatService.MoveSpellZone is not implemented"))
 }
 
+func (UnimplementedCombatServiceHandler) PreviewSpellZoneMove(context.Context, *connect.Request[v1.PreviewSpellZoneMoveRequest]) (*connect.Response[v1.PreviewSpellZoneMoveResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("meurpg.play.v1.CombatService.PreviewSpellZoneMove is not implemented"))
+}
+
 func (UnimplementedCombatServiceHandler) EndSpellZone(context.Context, *connect.Request[v1.EndSpellZoneRequest]) (*connect.Response[v1.EndSpellZoneResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("meurpg.play.v1.CombatService.EndSpellZone is not implemented"))
+}
+
+func (UnimplementedCombatServiceHandler) SetSpellZoneMembers(context.Context, *connect.Request[v1.SetSpellZoneMembersRequest]) (*connect.Response[v1.SetSpellZoneMembersResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("meurpg.play.v1.CombatService.SetSpellZoneMembers is not implemented"))
 }
 
 func (UnimplementedCombatServiceHandler) ResolveHiddenReveal(context.Context, *connect.Request[v1.ResolveHiddenRevealRequest]) (*connect.Response[v1.ResolveHiddenRevealResponse], error) {
@@ -5138,6 +5391,10 @@ func (UnimplementedCombatServiceHandler) MarkReactionRolling(context.Context, *c
 
 func (UnimplementedCombatServiceHandler) ResolveConcentrationSave(context.Context, *connect.Request[v1.ResolveConcentrationSaveRequest]) (*connect.Response[v1.ResolveConcentrationSaveResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("meurpg.play.v1.CombatService.ResolveConcentrationSave is not implemented"))
+}
+
+func (UnimplementedCombatServiceHandler) AskConcentrationSave(context.Context, *connect.Request[v1.AskConcentrationSaveRequest]) (*connect.Response[v1.AskConcentrationSaveResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("meurpg.play.v1.CombatService.AskConcentrationSave is not implemented"))
 }
 
 func (UnimplementedCombatServiceHandler) ListCombatLog(context.Context, *connect.Request[v1.ListCombatLogRequest]) (*connect.Response[v1.ListCombatLogResponse], error) {

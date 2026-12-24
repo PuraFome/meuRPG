@@ -19,6 +19,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/play/space"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -109,12 +110,6 @@ var (
 	coverToGrid = map[string]grid.Cover{
 		"none": grid.CoverNone, "half": grid.CoverHalf, "three_quarters": grid.CoverThreeQuarters, "total": grid.CoverTotal,
 	}
-)
-
-// The two sides of a combat (combatants_side_valid).
-const (
-	sidePartyKey = "party"
-	sideEnemyKey = "enemy"
 )
 
 // sizeKey is the size a link.Character carries, as the table stores it: a name
@@ -416,6 +411,9 @@ func (s *Service) moveInTx(ctx context.Context, a *moveAttempt) (any, error) {
 	}
 	a.describeMove()
 	if err := s.spendReadiedMove(ctx, a); err != nil {
+		return nil, err
+	}
+	if err := s.fireOnMove(ctx, a); err != nil { // the marks its own move fires (move_mark.go)
 		return nil, err
 	}
 	if err := s.zonesAfterMove(ctx, a); err != nil { // the areas spells keep on the map (zones_hooks.go)
@@ -1334,17 +1332,6 @@ func readMasterTargetCall(ctx context.Context, campaignID, rawKey, encounterID, 
 	return masterTargetCall{m: m, key: key, encID: encID, combID: combID}, nil
 }
 
-// sideKeyOf is the side as the table stores it, and false for UNSPECIFIED (not a side).
-func sideKeyOf(side playv1.CombatantSide) (string, bool) {
-	switch side {
-	case playv1.CombatantSide_COMBATANT_SIDE_PARTY:
-		return sidePartyKey, true
-	case playv1.CombatantSide_COMBATANT_SIDE_ENEMY:
-		return sideEnemyKey, true
-	}
-	return "", false
-}
-
 // SetCombatantSide implements playv1connect.CombatServiceHandler.
 func (s *Service) SetCombatantSide(
 	ctx context.Context,
@@ -1354,7 +1341,7 @@ func (s *Service) SetCombatantSide(
 	if err != nil {
 		return nil, err
 	}
-	side, ok := sideKeyOf(req.Msg.GetSide())
+	side, ok := words.SideKeyOf(req.Msg.GetSide())
 	if !ok {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("side must be PARTY or ENEMY"))
 	}
@@ -1448,7 +1435,7 @@ func (s *Service) SetCombatantCover(
 
 // sideProto is a combatant's side as the API says it.
 func sideProto(side string) playv1.CombatantSide {
-	if side == sidePartyKey {
+	if side == words.SidePartyKey {
 		return playv1.CombatantSide_COMBATANT_SIDE_PARTY
 	}
 	return playv1.CombatantSide_COMBATANT_SIDE_ENEMY
@@ -1458,9 +1445,9 @@ func sideProto(side string) playv1.CombatantSide {
 // party, the NPCs the enemy (the master marks one "Aliado" later).
 func sideOfKind(kind string) string {
 	if kind == kindPlayer {
-		return sidePartyKey
+		return words.SidePartyKey
 	}
-	return sideEnemyKey
+	return words.SideEnemyKey
 }
 
 // sizeProto is a combatant's size as the API says it.

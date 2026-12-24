@@ -93,7 +93,7 @@ func (s *Service) AdjustCharacterVitals(
 		if err != nil {
 			return nil, s.dbError(ctx, "get vitals", err)
 		}
-		return connect.NewResponse(&playv1.AdjustCharacterVitalsResponse{Vitals: current}), nil
+		return connect.NewResponse(&playv1.AdjustCharacterVitalsResponse{Vitals: current, ConcentrationDc: run.check.dc, ConcentrationCastId: run.check.castID}), nil
 	}
 	return connect.NewResponse(&playv1.AdjustCharacterVitalsResponse{Vitals: run.after, ConcentrationDc: run.check.dc, ConcentrationCastId: run.check.castID}), nil
 }
@@ -141,10 +141,7 @@ func (s *Service) adjustWrite(ctx context.Context, tx pgx.Tx, h *hints, session 
 		return err
 	}
 	if again {
-		if err := retryOfCorrection(done, call, run); err != nil {
-			return err
-		}
-		return s.tellAdjustedAgain(ctx, tx, h, session, call)
+		return s.adjustAgain(ctx, tx, h, session, done, call, run)
 	}
 	if err := s.checkExpectedRevision(ctx, tx, call); err != nil {
 		return err
@@ -155,13 +152,8 @@ func (s *Service) adjustWrite(ctx context.Context, tx pgx.Tx, h *hints, session 
 	if err != nil {
 		return err
 	}
-	payload, err := vitalsPayload(before, adjusted)
+	asked, err := s.appendAdjustment(ctx, q, session.ID, call, before, adjusted)
 	if err != nil {
-		return err
-	}
-	if err := s.appendKeyedEvent(ctx, q, keyedEvent{
-		sessionID: session.ID, kind: eventCharacterVitalsAdjusted, userID: call.m.UserID, characterID: &call.charText, key: call.keyText, hash: call.hash,
-	}, json.RawMessage(payload)); err != nil {
 		return err
 	}
 	run.shapeChanged = (before.GetWildShape() == nil) != (adjusted.GetWildShape() == nil)
@@ -188,9 +180,38 @@ func (s *Service) adjustWrite(ctx context.Context, tx pgx.Tx, h *hints, session 
 	if run.check, err = s.concentrationAfter(ctx, tx, q, session, h, call.m, before, adjusted); err != nil {
 		return err
 	}
+	if run.check.dc == 0 { // a combatant of the open combat: no cast outside it holds the concentration
+		run.check.dc = asked.dc
+	}
 	run.after = adjusted
 	s.tellAdjusted(h, call.m.CampaignID, *run)
 	return nil
+}
+
+// adjustAgain answers a correction whose key is stored: the same DC, and what the first call told, told again.
+func (s *Service) adjustAgain(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, done playdb.GetSessionEventByIdempotencyKeyRow, call adjustCall, run *adjustRun) (err error) {
+	if err := retryOfCorrection(done, call, run); err != nil {
+		return err
+	}
+	if run.check, err = askedAgain(ctx, s.queries.WithTx(tx), call.charText, done.Payload); err != nil {
+		return err
+	}
+	return s.tellAdjustedAgain(ctx, tx, h, session, call)
+}
+
+// appendAdjustment writes the event of a correction, with what it asks of a concentration (concentrationAsked).
+func (s *Service) appendAdjustment(ctx context.Context, q *playdb.Queries, sessionID string, call adjustCall, before, adjusted *playv1.CharacterVitals) (concentrationCheck, error) {
+	asked, err := s.concentrationAsked(ctx, q, sessionID, before, adjusted)
+	if err != nil {
+		return asked, err
+	}
+	payload, err := vitalsPayload(before, adjusted, asked.kept())
+	if err != nil {
+		return asked, err
+	}
+	return asked, s.appendKeyedEvent(ctx, q, keyedEvent{
+		sessionID: sessionID, kind: eventCharacterVitalsAdjusted, userID: call.m.UserID, characterID: &call.charText, key: call.keyText, hash: call.hash,
+	}, json.RawMessage(payload))
 }
 
 // touchOwnBody is touchCombatOf for the master's correction, which may give the combatant its own body back: the zones
@@ -262,7 +283,7 @@ func (s *Service) tellAdjusted(h *hints, campaignID string, run adjustRun) {
 // tellAdjustedAgain fills h for a correction whose key was found stored, with what the first call would have told, worked out
 // from the stored event: the first call may have died between its commit and its sending. Nothing was written, so h only
 // replays. What the first call told is not kept, so this tells a superset to the audiences it reached at most: the character's
-// vitals as they stand (to the master and its player), the casts to the master only (a concentration that ended told the
+// vitals as they stand and, at 0 hit points, creatures_changed (to the master and its player), the casts to the master only (a concentration that ended told the
 // players when its cast was public: that is not recovered), the combat that has the character as a player's combatant and the
 // fog of the map the correction touched.
 func (s *Service) tellAdjustedAgain(ctx context.Context, tx pgx.Tx, h *hints, session playdb.GameSession, call adjustCall) error {
@@ -274,6 +295,9 @@ func (s *Service) tellAdjustedAgain(ctx context.Context, tx pgx.Tx, h *hints, se
 		return err
 	}
 	h.tell(campaignID, vitalsHint(v))
+	if v.GetHitPointsCurrent() == 0 { // a concentration lost at 0 hit points sends creatures away
+		h.tell(campaignID, creaturesChangedEvent(v.GetPlayerUserId()))
+	}
 	h.tell(campaignID, castsChangedEvent(true))
 	visionMap := conv.OrZero(session.CurrentMapID)
 	enc, cs, found, err := openCombatants(ctx, q, session.ID)
@@ -361,7 +385,7 @@ type vitalsChange struct {
 }
 
 // followVitalsInCombat is what such a change leaves in the combat the character is in: the concentration a character at 0 hit
-// points loses, the line of each state that ended (with the master's reason for the ones he named and the incapacitated one for
+// points loses, its fall, the line of each state that ended (with the master's reason for the ones he named and the incapacitated one for
 // the rest), and then settleAndTell. enc becomes the row as it is left. It says whether a cloud went away (MR-036).
 func (s *Service) followVitalsInCombat(ctx context.Context, tx pgx.Tx, h *hints, q *playdb.Queries, session playdb.GameSession, change vitalsChange, enc *playdb.Encounter) (zonesEnded bool, err error) {
 	c, err := s.settlingTx(ctx, combatTx{tx: tx, q: q, session: session, enc: *enc, now: s.now(), actorUserID: change.actorUserID, master: true, hints: h})
@@ -372,6 +396,9 @@ func (s *Service) followVitalsInCombat(ctx context.Context, tx pgx.Tx, h *hints,
 		return false, err
 	}
 	if err := s.endConcentrationOfDownCharacter(ctx, c, change.characterID, change.after); err != nil {
+		return false, err
+	}
+	if err := s.fallOnDrop(ctx, c, change.characterID, change.before, change.after); err != nil {
 		return false, err
 	}
 	if err := s.followEndedStates(ctx, c, change.characterID, vitalsdiff.EndedBetween(change.before, change.after), func(key string) string {

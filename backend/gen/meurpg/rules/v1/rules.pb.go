@@ -815,6 +815,71 @@ func (DailyChoiceKind) EnumDescriptor() ([]byte, []int) {
 	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{12}
 }
 
+// DamageFigureKind says when a damage figure of a stat block's attack holds (DamageFigure.kind): what its text gives after "or".
+type DamageFigureKind int32
+
+const (
+	// The figure the SRD lists first, which the attack rolls when none of the others holds.
+	DamageFigureKind_DAMAGE_FIGURE_KIND_UNSPECIFIED DamageFigureKind = 0
+	// A melee attack made with the weapon in both hands.
+	DamageFigureKind_DAMAGE_FIGURE_KIND_TWO_HANDS DamageFigureKind = 1
+	// The creature is enlarged.
+	DamageFigureKind_DAMAGE_FIGURE_KIND_ENLARGED DamageFigureKind = 2
+	// The creature is in its Small or Medium form.
+	DamageFigureKind_DAMAGE_FIGURE_KIND_SMALL_OR_MEDIUM_FORM DamageFigureKind = 3
+	// The swarm has half of its hit points or fewer.
+	DamageFigureKind_DAMAGE_FIGURE_KIND_HALF_HIT_POINTS DamageFigureKind = 4
+	// The weapon is thrown past the melee reach.
+	DamageFigureKind_DAMAGE_FIGURE_KIND_THROWN DamageFigureKind = 5
+)
+
+// Enum value maps for DamageFigureKind.
+var (
+	DamageFigureKind_name = map[int32]string{
+		0: "DAMAGE_FIGURE_KIND_UNSPECIFIED",
+		1: "DAMAGE_FIGURE_KIND_TWO_HANDS",
+		2: "DAMAGE_FIGURE_KIND_ENLARGED",
+		3: "DAMAGE_FIGURE_KIND_SMALL_OR_MEDIUM_FORM",
+		4: "DAMAGE_FIGURE_KIND_HALF_HIT_POINTS",
+		5: "DAMAGE_FIGURE_KIND_THROWN",
+	}
+	DamageFigureKind_value = map[string]int32{
+		"DAMAGE_FIGURE_KIND_UNSPECIFIED":          0,
+		"DAMAGE_FIGURE_KIND_TWO_HANDS":            1,
+		"DAMAGE_FIGURE_KIND_ENLARGED":             2,
+		"DAMAGE_FIGURE_KIND_SMALL_OR_MEDIUM_FORM": 3,
+		"DAMAGE_FIGURE_KIND_HALF_HIT_POINTS":      4,
+		"DAMAGE_FIGURE_KIND_THROWN":               5,
+	}
+)
+
+func (x DamageFigureKind) Enum() *DamageFigureKind {
+	p := new(DamageFigureKind)
+	*p = x
+	return p
+}
+
+func (x DamageFigureKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DamageFigureKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_meurpg_rules_v1_rules_proto_enumTypes[13].Descriptor()
+}
+
+func (DamageFigureKind) Type() protoreflect.EnumType {
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[13]
+}
+
+func (x DamageFigureKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DamageFigureKind.Descriptor instead.
+func (DamageFigureKind) EnumDescriptor() ([]byte, []int) {
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{13}
+}
+
 // VersatileGrip says how a versatile weapon is held. The sheet has no hand for each piece of gear, so the
 // gear and the Dueling style decide: both hands when no shield and no other weapon is equipped and the
 // character has no Dueling, one hand otherwise.
@@ -862,11 +927,11 @@ func (x VersatileGrip) String() string {
 }
 
 func (VersatileGrip) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[13].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[14].Descriptor()
 }
 
 func (VersatileGrip) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[13]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[14]
 }
 
 func (x VersatileGrip) Number() protoreflect.EnumNumber {
@@ -875,7 +940,7 @@ func (x VersatileGrip) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use VersatileGrip.Descriptor instead.
 func (VersatileGrip) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{13}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{14}
 }
 
 // AttackKind says whether an attack is a weapon or a spell.
@@ -914,11 +979,11 @@ func (x AttackKind) String() string {
 }
 
 func (AttackKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[14].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[15].Descriptor()
 }
 
 func (AttackKind) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[14]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[15]
 }
 
 func (x AttackKind) Number() protoreflect.EnumNumber {
@@ -927,7 +992,7 @@ func (x AttackKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AttackKind.Descriptor instead.
 func (AttackKind) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{14}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{15}
 }
 
 // NamedKeyKind is what a NamedKey names.
@@ -982,11 +1047,11 @@ func (x NamedKeyKind) String() string {
 }
 
 func (NamedKeyKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[15].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[16].Descriptor()
 }
 
 func (NamedKeyKind) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[15]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[16]
 }
 
 func (x NamedKeyKind) Number() protoreflect.EnumNumber {
@@ -995,7 +1060,7 @@ func (x NamedKeyKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use NamedKeyKind.Descriptor instead.
 func (NamedKeyKind) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{15}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{16}
 }
 
 // SpellPreparation is how a class decides which spells it can cast.
@@ -1042,11 +1107,11 @@ func (x SpellPreparation) String() string {
 }
 
 func (SpellPreparation) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[16].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[17].Descriptor()
 }
 
 func (SpellPreparation) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[16]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[17]
 }
 
 func (x SpellPreparation) Number() protoreflect.EnumNumber {
@@ -1055,7 +1120,7 @@ func (x SpellPreparation) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SpellPreparation.Descriptor instead.
 func (SpellPreparation) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{16}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{17}
 }
 
 // ArmorCategory is the weight class of body armor.
@@ -1095,11 +1160,11 @@ func (x ArmorCategory) String() string {
 }
 
 func (ArmorCategory) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[17].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[18].Descriptor()
 }
 
 func (ArmorCategory) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[17]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[18]
 }
 
 func (x ArmorCategory) Number() protoreflect.EnumNumber {
@@ -1108,7 +1173,7 @@ func (x ArmorCategory) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ArmorCategory.Descriptor instead.
 func (ArmorCategory) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{17}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{18}
 }
 
 // WeaponCategory says whether a weapon is simple or martial.
@@ -1145,11 +1210,11 @@ func (x WeaponCategory) String() string {
 }
 
 func (WeaponCategory) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[18].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[19].Descriptor()
 }
 
 func (WeaponCategory) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[18]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[19]
 }
 
 func (x WeaponCategory) Number() protoreflect.EnumNumber {
@@ -1158,7 +1223,7 @@ func (x WeaponCategory) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use WeaponCategory.Descriptor instead.
 func (WeaponCategory) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{18}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{19}
 }
 
 // SpellTargetKind says whom a spell reaches.
@@ -1215,11 +1280,11 @@ func (x SpellTargetKind) String() string {
 }
 
 func (SpellTargetKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[19].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[20].Descriptor()
 }
 
 func (SpellTargetKind) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[19]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[20]
 }
 
 func (x SpellTargetKind) Number() protoreflect.EnumNumber {
@@ -1228,7 +1293,7 @@ func (x SpellTargetKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SpellTargetKind.Descriptor instead.
 func (SpellTargetKind) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{19}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{20}
 }
 
 // SpellAreaShape is the shape of a spell's area.
@@ -1279,11 +1344,11 @@ func (x SpellAreaShape) String() string {
 }
 
 func (SpellAreaShape) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[20].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[21].Descriptor()
 }
 
 func (SpellAreaShape) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[20]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[21]
 }
 
 func (x SpellAreaShape) Number() protoreflect.EnumNumber {
@@ -1292,7 +1357,7 @@ func (x SpellAreaShape) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SpellAreaShape.Descriptor instead.
 func (SpellAreaShape) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{20}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{21}
 }
 
 // SpellHitPointEffectKind is how a spell that reads hit points works.
@@ -1350,11 +1415,11 @@ func (x SpellHitPointEffectKind) String() string {
 }
 
 func (SpellHitPointEffectKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[21].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[22].Descriptor()
 }
 
 func (SpellHitPointEffectKind) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[21]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[22]
 }
 
 func (x SpellHitPointEffectKind) Number() protoreflect.EnumNumber {
@@ -1363,7 +1428,7 @@ func (x SpellHitPointEffectKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SpellHitPointEffectKind.Descriptor instead.
 func (SpellHitPointEffectKind) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{21}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{22}
 }
 
 type CastingTimeUnit int32
@@ -1408,11 +1473,11 @@ func (x CastingTimeUnit) String() string {
 }
 
 func (CastingTimeUnit) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[22].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[23].Descriptor()
 }
 
 func (CastingTimeUnit) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[22]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[23]
 }
 
 func (x CastingTimeUnit) Number() protoreflect.EnumNumber {
@@ -1421,7 +1486,7 @@ func (x CastingTimeUnit) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CastingTimeUnit.Descriptor instead.
 func (CastingTimeUnit) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{22}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{23}
 }
 
 type SpellRangeKind int32
@@ -1471,11 +1536,11 @@ func (x SpellRangeKind) String() string {
 }
 
 func (SpellRangeKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[23].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[24].Descriptor()
 }
 
 func (SpellRangeKind) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[23]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[24]
 }
 
 func (x SpellRangeKind) Number() protoreflect.EnumNumber {
@@ -1484,7 +1549,7 @@ func (x SpellRangeKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SpellRangeKind.Descriptor instead.
 func (SpellRangeKind) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{23}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{24}
 }
 
 type SpellDurationKind int32
@@ -1528,11 +1593,11 @@ func (x SpellDurationKind) String() string {
 }
 
 func (SpellDurationKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[24].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[25].Descriptor()
 }
 
 func (SpellDurationKind) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[24]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[25]
 }
 
 func (x SpellDurationKind) Number() protoreflect.EnumNumber {
@@ -1541,7 +1606,7 @@ func (x SpellDurationKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SpellDurationKind.Descriptor instead.
 func (SpellDurationKind) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{24}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{25}
 }
 
 type SpellDurationUnit int32
@@ -1583,11 +1648,11 @@ func (x SpellDurationUnit) String() string {
 }
 
 func (SpellDurationUnit) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[25].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[26].Descriptor()
 }
 
 func (SpellDurationUnit) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[25]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[26]
 }
 
 func (x SpellDurationUnit) Number() protoreflect.EnumNumber {
@@ -1596,7 +1661,7 @@ func (x SpellDurationUnit) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SpellDurationUnit.Descriptor instead.
 func (SpellDurationUnit) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{25}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{26}
 }
 
 // SpellAttackType says whether a spell needs an attack roll.
@@ -1636,11 +1701,11 @@ func (x SpellAttackType) String() string {
 }
 
 func (SpellAttackType) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[26].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[27].Descriptor()
 }
 
 func (SpellAttackType) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[26]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[27]
 }
 
 func (x SpellAttackType) Number() protoreflect.EnumNumber {
@@ -1649,7 +1714,7 @@ func (x SpellAttackType) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SpellAttackType.Descriptor instead.
 func (SpellAttackType) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{26}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{27}
 }
 
 // SpellSaveSuccess says what a successful saving throw does.
@@ -1692,11 +1757,11 @@ func (x SpellSaveSuccess) String() string {
 }
 
 func (SpellSaveSuccess) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[27].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[28].Descriptor()
 }
 
 func (SpellSaveSuccess) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[27]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[28]
 }
 
 func (x SpellSaveSuccess) Number() protoreflect.EnumNumber {
@@ -1705,7 +1770,7 @@ func (x SpellSaveSuccess) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SpellSaveSuccess.Descriptor instead.
 func (SpellSaveSuccess) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{27}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{28}
 }
 
 // SpellDamageChoice says what the caster picks among the damage types of a
@@ -1748,11 +1813,11 @@ func (x SpellDamageChoice) String() string {
 }
 
 func (SpellDamageChoice) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[28].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[29].Descriptor()
 }
 
 func (SpellDamageChoice) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[28]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[29]
 }
 
 func (x SpellDamageChoice) Number() protoreflect.EnumNumber {
@@ -1761,7 +1826,7 @@ func (x SpellDamageChoice) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SpellDamageChoice.Descriptor instead.
 func (SpellDamageChoice) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{28}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{29}
 }
 
 // MountRefusal says why a mount or a dismount cannot be made now.
@@ -1820,11 +1885,11 @@ func (x MountRefusal) String() string {
 }
 
 func (MountRefusal) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[29].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[30].Descriptor()
 }
 
 func (MountRefusal) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[29]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[30]
 }
 
 func (x MountRefusal) Number() protoreflect.EnumNumber {
@@ -1833,7 +1898,7 @@ func (x MountRefusal) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use MountRefusal.Descriptor instead.
 func (MountRefusal) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{29}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{30}
 }
 
 // CreatureSize is a creature's size in the SRD's order. It decides whether a
@@ -1886,11 +1951,11 @@ func (x CreatureSize) String() string {
 }
 
 func (CreatureSize) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[30].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[31].Descriptor()
 }
 
 func (CreatureSize) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[30]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[31]
 }
 
 func (x CreatureSize) Number() protoreflect.EnumNumber {
@@ -1899,7 +1964,7 @@ func (x CreatureSize) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CreatureSize.Descriptor instead.
 func (CreatureSize) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{30}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{31}
 }
 
 type DisabledReasonCode int32
@@ -2060,11 +2125,11 @@ func (x DisabledReasonCode) String() string {
 }
 
 func (DisabledReasonCode) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[31].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[32].Descriptor()
 }
 
 func (DisabledReasonCode) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[31]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[32]
 }
 
 func (x DisabledReasonCode) Number() protoreflect.EnumNumber {
@@ -2073,7 +2138,7 @@ func (x DisabledReasonCode) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use DisabledReasonCode.Descriptor instead.
 func (DisabledReasonCode) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{31}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{32}
 }
 
 // BonusAttackRule is the rule that makes an attack a bonus action attack right
@@ -2131,11 +2196,11 @@ func (x BonusAttackRule) String() string {
 }
 
 func (BonusAttackRule) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[32].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[33].Descriptor()
 }
 
 func (BonusAttackRule) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[32]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[33]
 }
 
 func (x BonusAttackRule) Number() protoreflect.EnumNumber {
@@ -2144,7 +2209,7 @@ func (x BonusAttackRule) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use BonusAttackRule.Descriptor instead.
 func (BonusAttackRule) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{32}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{33}
 }
 
 // UseScope is how long a use of a feature counts against its limit.
@@ -2187,11 +2252,11 @@ func (x UseScope) String() string {
 }
 
 func (UseScope) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[33].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[34].Descriptor()
 }
 
 func (UseScope) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[33]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[34]
 }
 
 func (x UseScope) Number() protoreflect.EnumNumber {
@@ -2200,7 +2265,7 @@ func (x UseScope) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use UseScope.Descriptor instead.
 func (UseScope) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{33}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{34}
 }
 
 // FeatureTriggerKind is what a reaction feature waits for to ask its player (FeatureTrigger).
@@ -2239,11 +2304,11 @@ func (x FeatureTriggerKind) String() string {
 }
 
 func (FeatureTriggerKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[34].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[35].Descriptor()
 }
 
 func (FeatureTriggerKind) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[34]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[35]
 }
 
 func (x FeatureTriggerKind) Number() protoreflect.EnumNumber {
@@ -2252,7 +2317,7 @@ func (x FeatureTriggerKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FeatureTriggerKind.Descriptor instead.
 func (FeatureTriggerKind) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{34}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{35}
 }
 
 // FeatureTargetWho says whom a feature's use may be aimed at.
@@ -2299,11 +2364,11 @@ func (x FeatureTargetWho) String() string {
 }
 
 func (FeatureTargetWho) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[35].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[36].Descriptor()
 }
 
 func (FeatureTargetWho) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[35]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[36]
 }
 
 func (x FeatureTargetWho) Number() protoreflect.EnumNumber {
@@ -2312,7 +2377,7 @@ func (x FeatureTargetWho) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FeatureTargetWho.Descriptor instead.
 func (FeatureTargetWho) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{35}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{36}
 }
 
 // CreatureActionKind is what an action does (CreatureAction.kind).
@@ -2361,11 +2426,11 @@ func (x CreatureActionKind) String() string {
 }
 
 func (CreatureActionKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[36].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[37].Descriptor()
 }
 
 func (CreatureActionKind) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[36]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[37]
 }
 
 func (x CreatureActionKind) Number() protoreflect.EnumNumber {
@@ -2374,7 +2439,7 @@ func (x CreatureActionKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CreatureActionKind.Descriptor instead.
 func (CreatureActionKind) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{36}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{37}
 }
 
 // CreatureActionClass is how far the server reads an action's text
@@ -2420,11 +2485,11 @@ func (x CreatureActionClass) String() string {
 }
 
 func (CreatureActionClass) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[37].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[38].Descriptor()
 }
 
 func (CreatureActionClass) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[37]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[38]
 }
 
 func (x CreatureActionClass) Number() protoreflect.EnumNumber {
@@ -2433,7 +2498,7 @@ func (x CreatureActionClass) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CreatureActionClass.Descriptor instead.
 func (CreatureActionClass) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{37}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{38}
 }
 
 // CreatureAreaShape is the shape of a CreatureArea.
@@ -2483,11 +2548,11 @@ func (x CreatureAreaShape) String() string {
 }
 
 func (CreatureAreaShape) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_rules_v1_rules_proto_enumTypes[38].Descriptor()
+	return file_meurpg_rules_v1_rules_proto_enumTypes[39].Descriptor()
 }
 
 func (CreatureAreaShape) Type() protoreflect.EnumType {
-	return &file_meurpg_rules_v1_rules_proto_enumTypes[38]
+	return &file_meurpg_rules_v1_rules_proto_enumTypes[39]
 }
 
 func (x CreatureAreaShape) Number() protoreflect.EnumNumber {
@@ -2496,7 +2561,7 @@ func (x CreatureAreaShape) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CreatureAreaShape.Descriptor instead.
 func (CreatureAreaShape) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{38}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{39}
 }
 
 // ListTrapPresetsRequest names a campaign.
@@ -7342,9 +7407,43 @@ type Attack struct {
 	Grip VersatileGrip `protobuf:"varint,30,opt,name=grip,proto3,enum=meurpg.rules.v1.VersatileGrip" json:"grip,omitempty"`
 	// The Portuguese name of the infusion on the weapon, empty when it has none. Read by the owner and the master only.
 	InfusionNamePt string `protobuf:"bytes,31,opt,name=infusion_name_pt,json=infusionNamePt,proto3" json:"infusion_name_pt,omitempty"`
+	// Set on the line of a cantrip that is a weapon attack (TableSpell.weapon_attack) made with one weapon
+	// line: the spell's key ("spell:...@mesa"). The line is that weapon's (ability, bonuses, dice, grip and
+	// properties), with `kind` WEAPON and `key` "<cast_spell_key>@<weapon_key>". It takes the whole action, as
+	// an attack cantrip does: it is no attack of the Attack action and never a bonus action attack. Its range
+	// is the shorter of the spell's and the weapon's melee reach, with no throw and no long range. Empty on
+	// every other line.
+	CastSpellKey string `protobuf:"bytes,32,opt,name=cast_spell_key,json=castSpellKey,proto3" json:"cast_spell_key,omitempty"`
+	// The key of the weapon line the cantrip is made with ("equipment:dagger", "pseudo:...").
+	WeaponKey string `protobuf:"bytes,33,opt,name=weapon_key,json=weaponKey,proto3" json:"weapon_key,omitempty"`
+	// What the spell adds at the character's level, in Portuguese, such as "+1d8 trovejante no acerto" or
+	// "outra criatura a até 1,5 m: 1d8 + 3 de fogo", several parts separated by "; ". Empty when the spell
+	// adds nothing yet at this level.
+	CastAddsPt string `protobuf:"bytes,34,opt,name=cast_adds_pt,json=castAddsPt,proto3" json:"cast_adds_pt,omitempty"`
+	// The three fields below are of a stat block's attack that has a second damage figure. They are filled only in the
+	// master's turn options (PlayService GetTurnOptions) of an NPC or a creature, and only while the line still has the
+	// damage dice the stat block gives: one the master changed has none.
+	// The figures the master may choose from, the first listed first: the grip, the enlarged size or the form. Empty when
+	// the app picks the figure (a swarm, a throw) and for every other attack.
+	Figures []*DamageFigure `protobuf:"bytes,35,rep,name=figures,proto3" json:"figures,omitempty"`
+	// The figure the attack rolls now: the master's choice, else the app's pick, else the first listed. Unset for an
+	// attack with one figure. The dice of a throw never are here: for which targets the attack is a throw is in
+	// play.v1.TargetInReach.thrown_figure.
+	FigureInForce *DamageFigure `protobuf:"bytes,36,opt,name=figure_in_force,json=figureInForce,proto3" json:"figure_in_force,omitempty"`
+	// The figure the app picks. For a swarm, the one in force: its kind says why, HALF_HIT_POINTS at half of its hit
+	// points or fewer (temporary ones left out), UNSPECIFIED above that. For an attack that is a throw past its melee
+	// reach and has a second figure, the dice the throw rolls (kind THROWN), in force for the targets
+	// play.v1.TargetInReach.thrown_figure marks: the thrown figure, or the one-hand dice of a weapon with a two hands
+	// figure. Unset for any other attack.
+	AppFigure *DamageFigure `protobuf:"bytes,37,opt,name=app_figure,json=appFigure,proto3" json:"app_figure,omitempty"`
+	// The hit's text says more than the app applies (#1637): the screen offers the text. Filled only in the master's turn
+	// options of an NPC or a creature with a stat block.
+	TextSaysMore bool `protobuf:"varint,38,opt,name=text_says_more,json=textSaysMore,proto3" json:"text_says_more,omitempty"`
 	// For a cantrip (kind SPELL): the fixed damages of other types than damage_type_key that each hit of it
 	// also deals, from the character's always-on table options (spell_modifier). The bonus of the line's own
 	// type, or of no type, is in `damage` and `damage_dice` instead. A critical hit does not double them.
+	// On a cantrip made with a weapon (weapon_key) they are the bonuses of another type than what the cantrip
+	// adds on the hit, the weapon's own type included; the others are in the words of cast_adds_pt.
 	// Empty for every other line.
 	BonusParts    []*AttackBonusPart `protobuf:"bytes,39,rep,name=bonus_parts,json=bonusParts,proto3" json:"bonus_parts,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -7598,6 +7697,55 @@ func (x *Attack) GetInfusionNamePt() string {
 	return ""
 }
 
+func (x *Attack) GetCastSpellKey() string {
+	if x != nil {
+		return x.CastSpellKey
+	}
+	return ""
+}
+
+func (x *Attack) GetWeaponKey() string {
+	if x != nil {
+		return x.WeaponKey
+	}
+	return ""
+}
+
+func (x *Attack) GetCastAddsPt() string {
+	if x != nil {
+		return x.CastAddsPt
+	}
+	return ""
+}
+
+func (x *Attack) GetFigures() []*DamageFigure {
+	if x != nil {
+		return x.Figures
+	}
+	return nil
+}
+
+func (x *Attack) GetFigureInForce() *DamageFigure {
+	if x != nil {
+		return x.FigureInForce
+	}
+	return nil
+}
+
+func (x *Attack) GetAppFigure() *DamageFigure {
+	if x != nil {
+		return x.AppFigure
+	}
+	return nil
+}
+
+func (x *Attack) GetTextSaysMore() bool {
+	if x != nil {
+		return x.TextSaysMore
+	}
+	return false
+}
+
 func (x *Attack) GetBonusParts() []*AttackBonusPart {
 	if x != nil {
 		return x.BonusParts
@@ -7668,6 +7816,70 @@ func (x *AttackBonusPart) GetDamageTypePt() string {
 	return ""
 }
 
+// DamageFigure is one of the damage figures of the first part of a stat block's attack.
+type DamageFigure struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// When it holds; UNSPECIFIED for the figure the SRD lists first.
+	Kind DamageFigureKind `protobuf:"varint,1,opt,name=kind,proto3,enum=meurpg.rules.v1.DamageFigureKind" json:"kind,omitempty"`
+	// The dice with the modifier, such as "1d10+3".
+	Damage string `protobuf:"bytes,2,opt,name=damage,proto3" json:"damage,omitempty"`
+	// `damage` as numbers.
+	DamageDice    *DiceFormula `protobuf:"bytes,3,opt,name=damage_dice,json=damageDice,proto3" json:"damage_dice,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DamageFigure) Reset() {
+	*x = DamageFigure{}
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DamageFigure) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DamageFigure) ProtoMessage() {}
+
+func (x *DamageFigure) ProtoReflect() protoreflect.Message {
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DamageFigure.ProtoReflect.Descriptor instead.
+func (*DamageFigure) Descriptor() ([]byte, []int) {
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *DamageFigure) GetKind() DamageFigureKind {
+	if x != nil {
+		return x.Kind
+	}
+	return DamageFigureKind_DAMAGE_FIGURE_KIND_UNSPECIFIED
+}
+
+func (x *DamageFigure) GetDamage() string {
+	if x != nil {
+		return x.Damage
+	}
+	return ""
+}
+
+func (x *DamageFigure) GetDamageDice() *DiceFormula {
+	if x != nil {
+		return x.DamageDice
+	}
+	return nil
+}
+
 // Feature is a class feature, racial trait or background feature.
 type Feature struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -7708,7 +7920,7 @@ type Feature struct {
 
 func (x *Feature) Reset() {
 	*x = Feature{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[48]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7720,7 +7932,7 @@ func (x *Feature) String() string {
 func (*Feature) ProtoMessage() {}
 
 func (x *Feature) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[48]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7733,7 +7945,7 @@ func (x *Feature) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Feature.ProtoReflect.Descriptor instead.
 func (*Feature) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{48}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *Feature) GetKey() string {
@@ -7826,7 +8038,7 @@ type Proficiencies struct {
 
 func (x *Proficiencies) Reset() {
 	*x = Proficiencies{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[49]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7838,7 +8050,7 @@ func (x *Proficiencies) String() string {
 func (*Proficiencies) ProtoMessage() {}
 
 func (x *Proficiencies) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[49]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7851,7 +8063,7 @@ func (x *Proficiencies) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Proficiencies.ProtoReflect.Descriptor instead.
 func (*Proficiencies) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{49}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *Proficiencies) GetArmor() []string {
@@ -7891,7 +8103,7 @@ type Hint struct {
 
 func (x *Hint) Reset() {
 	*x = Hint{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[50]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7903,7 +8115,7 @@ func (x *Hint) String() string {
 func (*Hint) ProtoMessage() {}
 
 func (x *Hint) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[50]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7916,7 +8128,7 @@ func (x *Hint) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Hint.ProtoReflect.Descriptor instead.
 func (*Hint) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{50}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *Hint) GetSourceKey() string {
@@ -7957,7 +8169,7 @@ type Issue struct {
 
 func (x *Issue) Reset() {
 	*x = Issue{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[51]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7969,7 +8181,7 @@ func (x *Issue) String() string {
 func (*Issue) ProtoMessage() {}
 
 func (x *Issue) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[51]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7982,7 +8194,7 @@ func (x *Issue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Issue.ProtoReflect.Descriptor instead.
 func (*Issue) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{51}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *Issue) GetCode() string {
@@ -8051,7 +8263,7 @@ type Content struct {
 
 func (x *Content) Reset() {
 	*x = Content{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[52]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8063,7 +8275,7 @@ func (x *Content) String() string {
 func (*Content) ProtoMessage() {}
 
 func (x *Content) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[52]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8076,7 +8288,7 @@ func (x *Content) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Content.ProtoReflect.Descriptor instead.
 func (*Content) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{52}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *Content) GetContentVersion() string {
@@ -8213,7 +8425,7 @@ type NamedKey struct {
 
 func (x *NamedKey) Reset() {
 	*x = NamedKey{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[53]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8225,7 +8437,7 @@ func (x *NamedKey) String() string {
 func (*NamedKey) ProtoMessage() {}
 
 func (x *NamedKey) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[53]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8238,7 +8450,7 @@ func (x *NamedKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NamedKey.ProtoReflect.Descriptor instead.
 func (*NamedKey) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{53}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *NamedKey) GetKey() string {
@@ -8277,7 +8489,7 @@ type ChallengeRating struct {
 
 func (x *ChallengeRating) Reset() {
 	*x = ChallengeRating{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[54]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8289,7 +8501,7 @@ func (x *ChallengeRating) String() string {
 func (*ChallengeRating) ProtoMessage() {}
 
 func (x *ChallengeRating) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[54]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8302,7 +8514,7 @@ func (x *ChallengeRating) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChallengeRating.ProtoReflect.Descriptor instead.
 func (*ChallengeRating) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{54}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ChallengeRating) GetRating() string {
@@ -8335,7 +8547,7 @@ type AbilityInfo struct {
 
 func (x *AbilityInfo) Reset() {
 	*x = AbilityInfo{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[55]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8347,7 +8559,7 @@ func (x *AbilityInfo) String() string {
 func (*AbilityInfo) ProtoMessage() {}
 
 func (x *AbilityInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[55]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8360,7 +8572,7 @@ func (x *AbilityInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AbilityInfo.ProtoReflect.Descriptor instead.
 func (*AbilityInfo) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{55}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *AbilityInfo) GetAbility() Ability {
@@ -8402,7 +8614,7 @@ type BonusSet struct {
 
 func (x *BonusSet) Reset() {
 	*x = BonusSet{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[56]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8414,7 +8626,7 @@ func (x *BonusSet) String() string {
 func (*BonusSet) ProtoMessage() {}
 
 func (x *BonusSet) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[56]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8427,7 +8639,7 @@ func (x *BonusSet) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BonusSet.ProtoReflect.Descriptor instead.
 func (*BonusSet) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{56}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *BonusSet) GetBonuses() []int32 {
@@ -8476,7 +8688,7 @@ type Race struct {
 
 func (x *Race) Reset() {
 	*x = Race{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[57]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8488,7 +8700,7 @@ func (x *Race) String() string {
 func (*Race) ProtoMessage() {}
 
 func (x *Race) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[57]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8501,7 +8713,7 @@ func (x *Race) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Race.ProtoReflect.Descriptor instead.
 func (*Race) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{57}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *Race) GetKey() string {
@@ -8626,7 +8838,7 @@ type Subrace struct {
 
 func (x *Subrace) Reset() {
 	*x = Subrace{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[58]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8638,7 +8850,7 @@ func (x *Subrace) String() string {
 func (*Subrace) ProtoMessage() {}
 
 func (x *Subrace) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[58]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8651,7 +8863,7 @@ func (x *Subrace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Subrace.ProtoReflect.Descriptor instead.
 func (*Subrace) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{58}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *Subrace) GetKey() string {
@@ -8759,7 +8971,7 @@ type CharacterClass struct {
 
 func (x *CharacterClass) Reset() {
 	*x = CharacterClass{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[59]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8771,7 +8983,7 @@ func (x *CharacterClass) String() string {
 func (*CharacterClass) ProtoMessage() {}
 
 func (x *CharacterClass) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[59]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8784,7 +8996,7 @@ func (x *CharacterClass) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CharacterClass.ProtoReflect.Descriptor instead.
 func (*CharacterClass) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{59}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *CharacterClass) GetKey() string {
@@ -8870,7 +9082,7 @@ type SkillChoice struct {
 
 func (x *SkillChoice) Reset() {
 	*x = SkillChoice{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[60]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8882,7 +9094,7 @@ func (x *SkillChoice) String() string {
 func (*SkillChoice) ProtoMessage() {}
 
 func (x *SkillChoice) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[60]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8895,7 +9107,7 @@ func (x *SkillChoice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SkillChoice.ProtoReflect.Descriptor instead.
 func (*SkillChoice) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{60}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *SkillChoice) GetCount() int32 {
@@ -8937,7 +9149,7 @@ type ClassSpellcasting struct {
 
 func (x *ClassSpellcasting) Reset() {
 	*x = ClassSpellcasting{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[61]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8949,7 +9161,7 @@ func (x *ClassSpellcasting) String() string {
 func (*ClassSpellcasting) ProtoMessage() {}
 
 func (x *ClassSpellcasting) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[61]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8962,7 +9174,7 @@ func (x *ClassSpellcasting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClassSpellcasting.ProtoReflect.Descriptor instead.
 func (*ClassSpellcasting) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{61}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *ClassSpellcasting) GetAbility() Ability {
@@ -9026,7 +9238,7 @@ type Subclass struct {
 
 func (x *Subclass) Reset() {
 	*x = Subclass{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[62]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9038,7 +9250,7 @@ func (x *Subclass) String() string {
 func (*Subclass) ProtoMessage() {}
 
 func (x *Subclass) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[62]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9051,7 +9263,7 @@ func (x *Subclass) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Subclass.ProtoReflect.Descriptor instead.
 func (*Subclass) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{62}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *Subclass) GetKey() string {
@@ -9123,7 +9335,7 @@ type SubclassAlwaysPrepared struct {
 
 func (x *SubclassAlwaysPrepared) Reset() {
 	*x = SubclassAlwaysPrepared{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[63]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9135,7 +9347,7 @@ func (x *SubclassAlwaysPrepared) String() string {
 func (*SubclassAlwaysPrepared) ProtoMessage() {}
 
 func (x *SubclassAlwaysPrepared) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[63]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9148,7 +9360,7 @@ func (x *SubclassAlwaysPrepared) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubclassAlwaysPrepared.ProtoReflect.Descriptor instead.
 func (*SubclassAlwaysPrepared) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{63}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *SubclassAlwaysPrepared) GetSpellKey() string {
@@ -9183,7 +9395,7 @@ type SubclassSpellcasting struct {
 
 func (x *SubclassSpellcasting) Reset() {
 	*x = SubclassSpellcasting{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[64]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9195,7 +9407,7 @@ func (x *SubclassSpellcasting) String() string {
 func (*SubclassSpellcasting) ProtoMessage() {}
 
 func (x *SubclassSpellcasting) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[64]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9208,7 +9420,7 @@ func (x *SubclassSpellcasting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubclassSpellcasting.ProtoReflect.Descriptor instead.
 func (*SubclassSpellcasting) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{64}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *SubclassSpellcasting) GetAbility() Ability {
@@ -9270,7 +9482,7 @@ type Background struct {
 
 func (x *Background) Reset() {
 	*x = Background{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[65]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9282,7 +9494,7 @@ func (x *Background) String() string {
 func (*Background) ProtoMessage() {}
 
 func (x *Background) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[65]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9295,7 +9507,7 @@ func (x *Background) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Background.ProtoReflect.Descriptor instead.
 func (*Background) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{65}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *Background) GetKey() string {
@@ -9362,7 +9574,7 @@ type Skill struct {
 
 func (x *Skill) Reset() {
 	*x = Skill{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[66]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9374,7 +9586,7 @@ func (x *Skill) String() string {
 func (*Skill) ProtoMessage() {}
 
 func (x *Skill) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[66]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9387,7 +9599,7 @@ func (x *Skill) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Skill.ProtoReflect.Descriptor instead.
 func (*Skill) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{66}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *Skill) GetKey() string {
@@ -9432,7 +9644,7 @@ type Armor struct {
 
 func (x *Armor) Reset() {
 	*x = Armor{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[67]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9444,7 +9656,7 @@ func (x *Armor) String() string {
 func (*Armor) ProtoMessage() {}
 
 func (x *Armor) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[67]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9457,7 +9669,7 @@ func (x *Armor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Armor.ProtoReflect.Descriptor instead.
 func (*Armor) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{67}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *Armor) GetKey() string {
@@ -9510,7 +9722,7 @@ type Weapon struct {
 
 func (x *Weapon) Reset() {
 	*x = Weapon{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[68]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9522,7 +9734,7 @@ func (x *Weapon) String() string {
 func (*Weapon) ProtoMessage() {}
 
 func (x *Weapon) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[68]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9535,7 +9747,7 @@ func (x *Weapon) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Weapon.ProtoReflect.Descriptor instead.
 func (*Weapon) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{68}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *Weapon) GetKey() string {
@@ -9626,7 +9838,7 @@ type Spell struct {
 
 func (x *Spell) Reset() {
 	*x = Spell{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[69]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9638,7 +9850,7 @@ func (x *Spell) String() string {
 func (*Spell) ProtoMessage() {}
 
 func (x *Spell) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[69]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9651,7 +9863,7 @@ func (x *Spell) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Spell.ProtoReflect.Descriptor instead.
 func (*Spell) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{69}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *Spell) GetKey() string {
@@ -9752,7 +9964,7 @@ type ListContentRequest struct {
 
 func (x *ListContentRequest) Reset() {
 	*x = ListContentRequest{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[70]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9764,7 +9976,7 @@ func (x *ListContentRequest) String() string {
 func (*ListContentRequest) ProtoMessage() {}
 
 func (x *ListContentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[70]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9777,7 +9989,7 @@ func (x *ListContentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListContentRequest.ProtoReflect.Descriptor instead.
 func (*ListContentRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{70}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *ListContentRequest) GetCampaignId() string {
@@ -9812,7 +10024,7 @@ type ListContentResponse struct {
 
 func (x *ListContentResponse) Reset() {
 	*x = ListContentResponse{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[71]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9824,7 +10036,7 @@ func (x *ListContentResponse) String() string {
 func (*ListContentResponse) ProtoMessage() {}
 
 func (x *ListContentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[71]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9837,7 +10049,7 @@ func (x *ListContentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListContentResponse.ProtoReflect.Descriptor instead.
 func (*ListContentResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{71}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *ListContentResponse) GetContent() *Content {
@@ -9871,7 +10083,7 @@ type ListMagicItemsRequest struct {
 
 func (x *ListMagicItemsRequest) Reset() {
 	*x = ListMagicItemsRequest{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[72]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9883,7 +10095,7 @@ func (x *ListMagicItemsRequest) String() string {
 func (*ListMagicItemsRequest) ProtoMessage() {}
 
 func (x *ListMagicItemsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[72]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9896,7 +10108,7 @@ func (x *ListMagicItemsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMagicItemsRequest.ProtoReflect.Descriptor instead.
 func (*ListMagicItemsRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{72}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *ListMagicItemsRequest) GetCampaignId() string {
@@ -9943,7 +10155,7 @@ type ListMagicItemsResponse struct {
 
 func (x *ListMagicItemsResponse) Reset() {
 	*x = ListMagicItemsResponse{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[73]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -9955,7 +10167,7 @@ func (x *ListMagicItemsResponse) String() string {
 func (*ListMagicItemsResponse) ProtoMessage() {}
 
 func (x *ListMagicItemsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[73]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -9968,7 +10180,7 @@ func (x *ListMagicItemsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMagicItemsResponse.ProtoReflect.Descriptor instead.
 func (*ListMagicItemsResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{73}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *ListMagicItemsResponse) GetItems() []*MagicItemOption {
@@ -10028,7 +10240,7 @@ type MagicItemOption struct {
 
 func (x *MagicItemOption) Reset() {
 	*x = MagicItemOption{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[74]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10040,7 +10252,7 @@ func (x *MagicItemOption) String() string {
 func (*MagicItemOption) ProtoMessage() {}
 
 func (x *MagicItemOption) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[74]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10053,7 +10265,7 @@ func (x *MagicItemOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MagicItemOption.ProtoReflect.Descriptor instead.
 func (*MagicItemOption) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{74}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *MagicItemOption) GetKey() string {
@@ -10126,7 +10338,7 @@ type MagicItemVariant struct {
 
 func (x *MagicItemVariant) Reset() {
 	*x = MagicItemVariant{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[75]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10138,7 +10350,7 @@ func (x *MagicItemVariant) String() string {
 func (*MagicItemVariant) ProtoMessage() {}
 
 func (x *MagicItemVariant) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[75]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10151,7 +10363,7 @@ func (x *MagicItemVariant) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MagicItemVariant.ProtoReflect.Descriptor instead.
 func (*MagicItemVariant) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{75}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *MagicItemVariant) GetKey() string {
@@ -10202,7 +10414,7 @@ type GetSpellDetailsRequest struct {
 
 func (x *GetSpellDetailsRequest) Reset() {
 	*x = GetSpellDetailsRequest{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[76]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10214,7 +10426,7 @@ func (x *GetSpellDetailsRequest) String() string {
 func (*GetSpellDetailsRequest) ProtoMessage() {}
 
 func (x *GetSpellDetailsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[76]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10227,7 +10439,7 @@ func (x *GetSpellDetailsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSpellDetailsRequest.ProtoReflect.Descriptor instead.
 func (*GetSpellDetailsRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{76}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *GetSpellDetailsRequest) GetCampaignId() string {
@@ -10274,7 +10486,7 @@ type ListSpellsRequest struct {
 
 func (x *ListSpellsRequest) Reset() {
 	*x = ListSpellsRequest{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[77]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10286,7 +10498,7 @@ func (x *ListSpellsRequest) String() string {
 func (*ListSpellsRequest) ProtoMessage() {}
 
 func (x *ListSpellsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[77]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10299,7 +10511,7 @@ func (x *ListSpellsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSpellsRequest.ProtoReflect.Descriptor instead.
 func (*ListSpellsRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{77}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *ListSpellsRequest) GetCampaignId() string {
@@ -10374,7 +10586,7 @@ type ListSpellsResponse struct {
 
 func (x *ListSpellsResponse) Reset() {
 	*x = ListSpellsResponse{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[78]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10386,7 +10598,7 @@ func (x *ListSpellsResponse) String() string {
 func (*ListSpellsResponse) ProtoMessage() {}
 
 func (x *ListSpellsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[78]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10399,7 +10611,7 @@ func (x *ListSpellsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSpellsResponse.ProtoReflect.Descriptor instead.
 func (*ListSpellsResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{78}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *ListSpellsResponse) GetSpells() []*Spell {
@@ -10440,7 +10652,7 @@ type GetSpellDetailsResponse struct {
 
 func (x *GetSpellDetailsResponse) Reset() {
 	*x = GetSpellDetailsResponse{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[79]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10452,7 +10664,7 @@ func (x *GetSpellDetailsResponse) String() string {
 func (*GetSpellDetailsResponse) ProtoMessage() {}
 
 func (x *GetSpellDetailsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[79]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10465,7 +10677,7 @@ func (x *GetSpellDetailsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSpellDetailsResponse.ProtoReflect.Descriptor instead.
 func (*GetSpellDetailsResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{79}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *GetSpellDetailsResponse) GetSpell() *SpellDetails {
@@ -10536,7 +10748,7 @@ type SpellDetails struct {
 
 func (x *SpellDetails) Reset() {
 	*x = SpellDetails{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[80]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10548,7 +10760,7 @@ func (x *SpellDetails) String() string {
 func (*SpellDetails) ProtoMessage() {}
 
 func (x *SpellDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[80]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10561,7 +10773,7 @@ func (x *SpellDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpellDetails.ProtoReflect.Descriptor instead.
 func (*SpellDetails) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{80}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *SpellDetails) GetSpell() *Spell {
@@ -10712,7 +10924,7 @@ type SpellTarget struct {
 
 func (x *SpellTarget) Reset() {
 	*x = SpellTarget{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[81]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10724,7 +10936,7 @@ func (x *SpellTarget) String() string {
 func (*SpellTarget) ProtoMessage() {}
 
 func (x *SpellTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[81]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10737,7 +10949,7 @@ func (x *SpellTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpellTarget.ProtoReflect.Descriptor instead.
 func (*SpellTarget) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{81}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *SpellTarget) GetKind() SpellTargetKind {
@@ -10813,7 +11025,7 @@ type SpellHitPointEffect struct {
 
 func (x *SpellHitPointEffect) Reset() {
 	*x = SpellHitPointEffect{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[82]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10825,7 +11037,7 @@ func (x *SpellHitPointEffect) String() string {
 func (*SpellHitPointEffect) ProtoMessage() {}
 
 func (x *SpellHitPointEffect) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[82]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10838,7 +11050,7 @@ func (x *SpellHitPointEffect) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpellHitPointEffect.ProtoReflect.Descriptor instead.
 func (*SpellHitPointEffect) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{82}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *SpellHitPointEffect) GetKind() SpellHitPointEffectKind {
@@ -10935,7 +11147,7 @@ type SpellCastingTime struct {
 
 func (x *SpellCastingTime) Reset() {
 	*x = SpellCastingTime{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[83]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -10947,7 +11159,7 @@ func (x *SpellCastingTime) String() string {
 func (*SpellCastingTime) ProtoMessage() {}
 
 func (x *SpellCastingTime) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[83]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -10960,7 +11172,7 @@ func (x *SpellCastingTime) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpellCastingTime.ProtoReflect.Descriptor instead.
 func (*SpellCastingTime) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{83}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *SpellCastingTime) GetAmount() int32 {
@@ -11005,7 +11217,7 @@ type SpellRange struct {
 
 func (x *SpellRange) Reset() {
 	*x = SpellRange{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[84]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11017,7 +11229,7 @@ func (x *SpellRange) String() string {
 func (*SpellRange) ProtoMessage() {}
 
 func (x *SpellRange) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[84]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11030,7 +11242,7 @@ func (x *SpellRange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpellRange.ProtoReflect.Descriptor instead.
 func (*SpellRange) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{84}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *SpellRange) GetKind() SpellRangeKind {
@@ -11072,7 +11284,7 @@ type SpellComponents struct {
 
 func (x *SpellComponents) Reset() {
 	*x = SpellComponents{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[85]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11084,7 +11296,7 @@ func (x *SpellComponents) String() string {
 func (*SpellComponents) ProtoMessage() {}
 
 func (x *SpellComponents) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[85]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11097,7 +11309,7 @@ func (x *SpellComponents) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpellComponents.ProtoReflect.Descriptor instead.
 func (*SpellComponents) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{85}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *SpellComponents) GetVerbal() bool {
@@ -11154,7 +11366,7 @@ type SpellDuration struct {
 
 func (x *SpellDuration) Reset() {
 	*x = SpellDuration{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[86]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11166,7 +11378,7 @@ func (x *SpellDuration) String() string {
 func (*SpellDuration) ProtoMessage() {}
 
 func (x *SpellDuration) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[86]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11179,7 +11391,7 @@ func (x *SpellDuration) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpellDuration.ProtoReflect.Descriptor instead.
 func (*SpellDuration) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{86}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *SpellDuration) GetKind() SpellDurationKind {
@@ -11236,7 +11448,7 @@ type SpellSave struct {
 
 func (x *SpellSave) Reset() {
 	*x = SpellSave{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[87]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11248,7 +11460,7 @@ func (x *SpellSave) String() string {
 func (*SpellSave) ProtoMessage() {}
 
 func (x *SpellSave) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[87]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11261,7 +11473,7 @@ func (x *SpellSave) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpellSave.ProtoReflect.Descriptor instead.
 func (*SpellSave) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{87}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *SpellSave) GetAbility() Ability {
@@ -11299,7 +11511,7 @@ type SpellDamage struct {
 
 func (x *SpellDamage) Reset() {
 	*x = SpellDamage{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[88]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11311,7 +11523,7 @@ func (x *SpellDamage) String() string {
 func (*SpellDamage) ProtoMessage() {}
 
 func (x *SpellDamage) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[88]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11324,7 +11536,7 @@ func (x *SpellDamage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpellDamage.ProtoReflect.Descriptor instead.
 func (*SpellDamage) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{88}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *SpellDamage) GetDamageTypeKey() string {
@@ -11384,7 +11596,7 @@ type TurnOptions struct {
 
 func (x *TurnOptions) Reset() {
 	*x = TurnOptions{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[89]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11396,7 +11608,7 @@ func (x *TurnOptions) String() string {
 func (*TurnOptions) ProtoMessage() {}
 
 func (x *TurnOptions) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[89]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11409,7 +11621,7 @@ func (x *TurnOptions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TurnOptions.ProtoReflect.Descriptor instead.
 func (*TurnOptions) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{89}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *TurnOptions) GetEconomy() *TurnEconomy {
@@ -11483,7 +11695,7 @@ type MountOptions struct {
 
 func (x *MountOptions) Reset() {
 	*x = MountOptions{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[90]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11495,7 +11707,7 @@ func (x *MountOptions) String() string {
 func (*MountOptions) ProtoMessage() {}
 
 func (x *MountOptions) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[90]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11508,7 +11720,7 @@ func (x *MountOptions) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MountOptions.ProtoReflect.Descriptor instead.
 func (*MountOptions) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{90}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{91}
 }
 
 func (x *MountOptions) GetMounts() []*MountChoice {
@@ -11569,7 +11781,7 @@ type MountChoice struct {
 
 func (x *MountChoice) Reset() {
 	*x = MountChoice{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[91]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11581,7 +11793,7 @@ func (x *MountChoice) String() string {
 func (*MountChoice) ProtoMessage() {}
 
 func (x *MountChoice) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[91]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11594,7 +11806,7 @@ func (x *MountChoice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MountChoice.ProtoReflect.Descriptor instead.
 func (*MountChoice) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{91}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *MountChoice) GetCombatantId() string {
@@ -11636,7 +11848,7 @@ type MountSquare struct {
 
 func (x *MountSquare) Reset() {
 	*x = MountSquare{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[92]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11648,7 +11860,7 @@ func (x *MountSquare) String() string {
 func (*MountSquare) ProtoMessage() {}
 
 func (x *MountSquare) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[92]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11661,7 +11873,7 @@ func (x *MountSquare) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MountSquare.ProtoReflect.Descriptor instead.
 func (*MountSquare) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{92}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *MountSquare) GetCol() int32 {
@@ -11701,7 +11913,7 @@ type TurnEconomy struct {
 
 func (x *TurnEconomy) Reset() {
 	*x = TurnEconomy{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[93]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11713,7 +11925,7 @@ func (x *TurnEconomy) String() string {
 func (*TurnEconomy) ProtoMessage() {}
 
 func (x *TurnEconomy) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[93]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11726,7 +11938,7 @@ func (x *TurnEconomy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TurnEconomy.ProtoReflect.Descriptor instead.
 func (*TurnEconomy) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{93}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *TurnEconomy) GetAction() *EconomyState {
@@ -11789,7 +12001,7 @@ type EconomyState struct {
 
 func (x *EconomyState) Reset() {
 	*x = EconomyState{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[94]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11801,7 +12013,7 @@ func (x *EconomyState) String() string {
 func (*EconomyState) ProtoMessage() {}
 
 func (x *EconomyState) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[94]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11814,7 +12026,7 @@ func (x *EconomyState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EconomyState.ProtoReflect.Descriptor instead.
 func (*EconomyState) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{94}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{95}
 }
 
 func (x *EconomyState) GetUsed() bool {
@@ -11852,7 +12064,7 @@ type MovementLeft struct {
 
 func (x *MovementLeft) Reset() {
 	*x = MovementLeft{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[95]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11864,7 +12076,7 @@ func (x *MovementLeft) String() string {
 func (*MovementLeft) ProtoMessage() {}
 
 func (x *MovementLeft) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[95]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11877,7 +12089,7 @@ func (x *MovementLeft) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MovementLeft.ProtoReflect.Descriptor instead.
 func (*MovementLeft) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{95}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *MovementLeft) GetSpeedFt() int32 {
@@ -11948,7 +12160,7 @@ type JumpLimits struct {
 
 func (x *JumpLimits) Reset() {
 	*x = JumpLimits{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[96]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -11960,7 +12172,7 @@ func (x *JumpLimits) String() string {
 func (*JumpLimits) ProtoMessage() {}
 
 func (x *JumpLimits) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[96]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -11973,7 +12185,7 @@ func (x *JumpLimits) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JumpLimits.ProtoReflect.Descriptor instead.
 func (*JumpLimits) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{96}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *JumpLimits) GetLongRunningDft() int32 {
@@ -12039,7 +12251,7 @@ type DisabledReason struct {
 
 func (x *DisabledReason) Reset() {
 	*x = DisabledReason{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[97]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12051,7 +12263,7 @@ func (x *DisabledReason) String() string {
 func (*DisabledReason) ProtoMessage() {}
 
 func (x *DisabledReason) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[97]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12064,7 +12276,7 @@ func (x *DisabledReason) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisabledReason.ProtoReflect.Descriptor instead.
 func (*DisabledReason) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{97}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *DisabledReason) GetCode() DisabledReasonCode {
@@ -12144,7 +12356,7 @@ type AttackOption struct {
 
 func (x *AttackOption) Reset() {
 	*x = AttackOption{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[98]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12156,7 +12368,7 @@ func (x *AttackOption) String() string {
 func (*AttackOption) ProtoMessage() {}
 
 func (x *AttackOption) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[98]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12169,7 +12381,7 @@ func (x *AttackOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttackOption.ProtoReflect.Descriptor instead.
 func (*AttackOption) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{98}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *AttackOption) GetAttack() *Attack {
@@ -12268,7 +12480,7 @@ type PowerAttackOption struct {
 
 func (x *PowerAttackOption) Reset() {
 	*x = PowerAttackOption{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[99]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12280,7 +12492,7 @@ func (x *PowerAttackOption) String() string {
 func (*PowerAttackOption) ProtoMessage() {}
 
 func (x *PowerAttackOption) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[99]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12293,7 +12505,7 @@ func (x *PowerAttackOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PowerAttackOption.ProtoReflect.Descriptor instead.
 func (*PowerAttackOption) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{99}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *PowerAttackOption) GetKey() string {
@@ -12397,7 +12609,7 @@ type SpellOption struct {
 
 func (x *SpellOption) Reset() {
 	*x = SpellOption{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[100]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12409,7 +12621,7 @@ func (x *SpellOption) String() string {
 func (*SpellOption) ProtoMessage() {}
 
 func (x *SpellOption) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[100]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12422,7 +12634,7 @@ func (x *SpellOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpellOption.ProtoReflect.Descriptor instead.
 func (*SpellOption) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{100}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *SpellOption) GetSpell() *Spell {
@@ -12524,7 +12736,7 @@ type SpellGrantOption struct {
 
 func (x *SpellGrantOption) Reset() {
 	*x = SpellGrantOption{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[101]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12536,7 +12748,7 @@ func (x *SpellGrantOption) String() string {
 func (*SpellGrantOption) ProtoMessage() {}
 
 func (x *SpellGrantOption) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[101]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12549,7 +12761,7 @@ func (x *SpellGrantOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpellGrantOption.ProtoReflect.Descriptor instead.
 func (*SpellGrantOption) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{101}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *SpellGrantOption) GetSourceKey() string {
@@ -12665,7 +12877,7 @@ type SpellTableOption struct {
 
 func (x *SpellTableOption) Reset() {
 	*x = SpellTableOption{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[102]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12677,7 +12889,7 @@ func (x *SpellTableOption) String() string {
 func (*SpellTableOption) ProtoMessage() {}
 
 func (x *SpellTableOption) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[102]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12690,7 +12902,7 @@ func (x *SpellTableOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpellTableOption.ProtoReflect.Descriptor instead.
 func (*SpellTableOption) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{102}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *SpellTableOption) GetKey() string {
@@ -12791,7 +13003,7 @@ type MetamagicOption struct {
 
 func (x *MetamagicOption) Reset() {
 	*x = MetamagicOption{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[103]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12803,7 +13015,7 @@ func (x *MetamagicOption) String() string {
 func (*MetamagicOption) ProtoMessage() {}
 
 func (x *MetamagicOption) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[103]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12816,7 +13028,7 @@ func (x *MetamagicOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MetamagicOption.ProtoReflect.Descriptor instead.
 func (*MetamagicOption) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{103}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{104}
 }
 
 func (x *MetamagicOption) GetKey() string {
@@ -12884,7 +13096,7 @@ type SlotChoice struct {
 
 func (x *SlotChoice) Reset() {
 	*x = SlotChoice{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[104]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -12896,7 +13108,7 @@ func (x *SlotChoice) String() string {
 func (*SlotChoice) ProtoMessage() {}
 
 func (x *SlotChoice) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[104]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -12909,7 +13121,7 @@ func (x *SlotChoice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SlotChoice.ProtoReflect.Descriptor instead.
 func (*SlotChoice) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{104}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *SlotChoice) GetLevel() int32 {
@@ -12997,7 +13209,7 @@ type ActionOption struct {
 
 func (x *ActionOption) Reset() {
 	*x = ActionOption{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[105]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13009,7 +13221,7 @@ func (x *ActionOption) String() string {
 func (*ActionOption) ProtoMessage() {}
 
 func (x *ActionOption) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[105]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13022,7 +13234,7 @@ func (x *ActionOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActionOption.ProtoReflect.Descriptor instead.
 func (*ActionOption) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{105}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *ActionOption) GetAction() *Action {
@@ -13170,7 +13382,7 @@ type FeatureChoice struct {
 
 func (x *FeatureChoice) Reset() {
 	*x = FeatureChoice{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[106]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13182,7 +13394,7 @@ func (x *FeatureChoice) String() string {
 func (*FeatureChoice) ProtoMessage() {}
 
 func (x *FeatureChoice) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[106]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13195,7 +13407,7 @@ func (x *FeatureChoice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FeatureChoice.ProtoReflect.Descriptor instead.
 func (*FeatureChoice) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{106}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *FeatureChoice) GetKey() string {
@@ -13248,7 +13460,7 @@ type ListCreaturesRequest struct {
 
 func (x *ListCreaturesRequest) Reset() {
 	*x = ListCreaturesRequest{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[107]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13260,7 +13472,7 @@ func (x *ListCreaturesRequest) String() string {
 func (*ListCreaturesRequest) ProtoMessage() {}
 
 func (x *ListCreaturesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[107]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13273,7 +13485,7 @@ func (x *ListCreaturesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCreaturesRequest.ProtoReflect.Descriptor instead.
 func (*ListCreaturesRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{107}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{108}
 }
 
 func (x *ListCreaturesRequest) GetCampaignId() string {
@@ -13361,7 +13573,7 @@ type ListCreaturesResponse struct {
 
 func (x *ListCreaturesResponse) Reset() {
 	*x = ListCreaturesResponse{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[108]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13373,7 +13585,7 @@ func (x *ListCreaturesResponse) String() string {
 func (*ListCreaturesResponse) ProtoMessage() {}
 
 func (x *ListCreaturesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[108]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13386,7 +13598,7 @@ func (x *ListCreaturesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCreaturesResponse.ProtoReflect.Descriptor instead.
 func (*ListCreaturesResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{108}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{109}
 }
 
 func (x *ListCreaturesResponse) GetCreatures() []*CreatureSummary {
@@ -13444,7 +13656,7 @@ type CreatureSummary struct {
 
 func (x *CreatureSummary) Reset() {
 	*x = CreatureSummary{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[109]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[110]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13456,7 +13668,7 @@ func (x *CreatureSummary) String() string {
 func (*CreatureSummary) ProtoMessage() {}
 
 func (x *CreatureSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[109]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[110]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13469,7 +13681,7 @@ func (x *CreatureSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatureSummary.ProtoReflect.Descriptor instead.
 func (*CreatureSummary) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{109}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{110}
 }
 
 func (x *CreatureSummary) GetKey() string {
@@ -13587,7 +13799,7 @@ type GetCreatureRequest struct {
 
 func (x *GetCreatureRequest) Reset() {
 	*x = GetCreatureRequest{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[110]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[111]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13599,7 +13811,7 @@ func (x *GetCreatureRequest) String() string {
 func (*GetCreatureRequest) ProtoMessage() {}
 
 func (x *GetCreatureRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[110]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[111]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13612,7 +13824,7 @@ func (x *GetCreatureRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCreatureRequest.ProtoReflect.Descriptor instead.
 func (*GetCreatureRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{110}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{111}
 }
 
 func (x *GetCreatureRequest) GetCampaignId() string {
@@ -13647,7 +13859,7 @@ type GetCreatureResponse struct {
 
 func (x *GetCreatureResponse) Reset() {
 	*x = GetCreatureResponse{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[111]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13659,7 +13871,7 @@ func (x *GetCreatureResponse) String() string {
 func (*GetCreatureResponse) ProtoMessage() {}
 
 func (x *GetCreatureResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[111]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13672,7 +13884,7 @@ func (x *GetCreatureResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCreatureResponse.ProtoReflect.Descriptor instead.
 func (*GetCreatureResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{111}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{112}
 }
 
 func (x *GetCreatureResponse) GetCreature() *Creature {
@@ -13748,7 +13960,7 @@ type Creature struct {
 
 func (x *Creature) Reset() {
 	*x = Creature{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[112]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[113]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -13760,7 +13972,7 @@ func (x *Creature) String() string {
 func (*Creature) ProtoMessage() {}
 
 func (x *Creature) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[112]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[113]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -13773,7 +13985,7 @@ func (x *Creature) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Creature.ProtoReflect.Descriptor instead.
 func (*Creature) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{112}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{113}
 }
 
 func (x *Creature) GetSummary() *CreatureSummary {
@@ -14003,7 +14215,7 @@ type CreatureAbilityScore struct {
 
 func (x *CreatureAbilityScore) Reset() {
 	*x = CreatureAbilityScore{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[113]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[114]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14015,7 +14227,7 @@ func (x *CreatureAbilityScore) String() string {
 func (*CreatureAbilityScore) ProtoMessage() {}
 
 func (x *CreatureAbilityScore) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[113]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[114]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14028,7 +14240,7 @@ func (x *CreatureAbilityScore) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatureAbilityScore.ProtoReflect.Descriptor instead.
 func (*CreatureAbilityScore) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{113}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{114}
 }
 
 func (x *CreatureAbilityScore) GetAbility() Ability {
@@ -14077,7 +14289,7 @@ type CreatureBonus struct {
 
 func (x *CreatureBonus) Reset() {
 	*x = CreatureBonus{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[114]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[115]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14089,7 +14301,7 @@ func (x *CreatureBonus) String() string {
 func (*CreatureBonus) ProtoMessage() {}
 
 func (x *CreatureBonus) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[114]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[115]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14102,7 +14314,7 @@ func (x *CreatureBonus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatureBonus.ProtoReflect.Descriptor instead.
 func (*CreatureBonus) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{114}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{115}
 }
 
 func (x *CreatureBonus) GetAbility() Ability {
@@ -14146,7 +14358,7 @@ type CreatureNamedKey struct {
 
 func (x *CreatureNamedKey) Reset() {
 	*x = CreatureNamedKey{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[115]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[116]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14158,7 +14370,7 @@ func (x *CreatureNamedKey) String() string {
 func (*CreatureNamedKey) ProtoMessage() {}
 
 func (x *CreatureNamedKey) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[115]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[116]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14171,7 +14383,7 @@ func (x *CreatureNamedKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatureNamedKey.ProtoReflect.Descriptor instead.
 func (*CreatureNamedKey) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{115}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{116}
 }
 
 func (x *CreatureNamedKey) GetKey() string {
@@ -14204,7 +14416,7 @@ type CreatureDamageModifier struct {
 
 func (x *CreatureDamageModifier) Reset() {
 	*x = CreatureDamageModifier{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[116]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[117]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14216,7 +14428,7 @@ func (x *CreatureDamageModifier) String() string {
 func (*CreatureDamageModifier) ProtoMessage() {}
 
 func (x *CreatureDamageModifier) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[116]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[117]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14229,7 +14441,7 @@ func (x *CreatureDamageModifier) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatureDamageModifier.ProtoReflect.Descriptor instead.
 func (*CreatureDamageModifier) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{116}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{117}
 }
 
 func (x *CreatureDamageModifier) GetTypes() []*CreatureNamedKey {
@@ -14261,7 +14473,7 @@ type CreatureTrait struct {
 
 func (x *CreatureTrait) Reset() {
 	*x = CreatureTrait{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[117]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[118]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14273,7 +14485,7 @@ func (x *CreatureTrait) String() string {
 func (*CreatureTrait) ProtoMessage() {}
 
 func (x *CreatureTrait) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[117]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[118]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14286,7 +14498,7 @@ func (x *CreatureTrait) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatureTrait.ProtoReflect.Descriptor instead.
 func (*CreatureTrait) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{117}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{118}
 }
 
 func (x *CreatureTrait) GetName() string {
@@ -14359,14 +14571,19 @@ type CreatureAction struct {
 	HitCondition *CreatureHitCondition `protobuf:"bytes,18,opt,name=hit_condition,json=hitCondition,proto3" json:"hit_condition,omitempty"`
 	// The area of an action that affects every creature in it (a breath weapon).
 	// Unset for an action that picks its targets.
-	Area          *CreatureArea `protobuf:"bytes,19,opt,name=area,proto3" json:"area,omitempty"`
+	Area *CreatureArea `protobuf:"bytes,19,opt,name=area,proto3" json:"area,omitempty"`
+	// For an attack whose first damage has a second figure: both, the first listed first. Filled only for the master
+	// (the figures are also in `text`). Empty otherwise.
+	Figures []*DamageFigure `protobuf:"bytes,21,rep,name=figures,proto3" json:"figures,omitempty"`
+	// For an attack: the hit's text says more than the app applies (#1637). Filled only for the master.
+	TextSaysMore  bool `protobuf:"varint,20,opt,name=text_says_more,json=textSaysMore,proto3" json:"text_says_more,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreatureAction) Reset() {
 	*x = CreatureAction{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[118]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[119]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14378,7 +14595,7 @@ func (x *CreatureAction) String() string {
 func (*CreatureAction) ProtoMessage() {}
 
 func (x *CreatureAction) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[118]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[119]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14391,7 +14608,7 @@ func (x *CreatureAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatureAction.ProtoReflect.Descriptor instead.
 func (*CreatureAction) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{118}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{119}
 }
 
 func (x *CreatureAction) GetName() string {
@@ -14527,6 +14744,20 @@ func (x *CreatureAction) GetArea() *CreatureArea {
 	return nil
 }
 
+func (x *CreatureAction) GetFigures() []*DamageFigure {
+	if x != nil {
+		return x.Figures
+	}
+	return nil
+}
+
+func (x *CreatureAction) GetTextSaysMore() bool {
+	if x != nil {
+		return x.TextSaysMore
+	}
+	return false
+}
+
 // CreatureHitCondition is a condition an attack gives its target when it hits,
 // with no saving throw: a grapple, which the target ends with an escape check.
 type CreatureHitCondition struct {
@@ -14538,14 +14769,18 @@ type CreatureHitCondition struct {
 	EscapeDc int32 `protobuf:"varint,3,opt,name=escape_dc,json=escapeDc,proto3" json:"escape_dc,omitempty"`
 	// The biggest size the target may have, as the SRD's word ("Large"); empty when
 	// any size is grappled.
-	MaxSize       string `protobuf:"bytes,4,opt,name=max_size,json=maxSize,proto3" json:"max_size,omitempty"`
+	MaxSize string `protobuf:"bytes,4,opt,name=max_size,json=maxSize,proto3" json:"max_size,omitempty"`
+	// The target is restrained until the grapple ends.
+	Restrained bool `protobuf:"varint,5,opt,name=restrained,proto3" json:"restrained,omitempty"`
+	// How many creatures the attack holds at once; 0 when the text sets no limit.
+	MaxHeld       int32 `protobuf:"varint,6,opt,name=max_held,json=maxHeld,proto3" json:"max_held,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreatureHitCondition) Reset() {
 	*x = CreatureHitCondition{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[119]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14557,7 +14792,7 @@ func (x *CreatureHitCondition) String() string {
 func (*CreatureHitCondition) ProtoMessage() {}
 
 func (x *CreatureHitCondition) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[119]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14570,7 +14805,7 @@ func (x *CreatureHitCondition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatureHitCondition.ProtoReflect.Descriptor instead.
 func (*CreatureHitCondition) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{119}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{120}
 }
 
 func (x *CreatureHitCondition) GetConditionKey() string {
@@ -14601,6 +14836,20 @@ func (x *CreatureHitCondition) GetMaxSize() string {
 	return ""
 }
 
+func (x *CreatureHitCondition) GetRestrained() bool {
+	if x != nil {
+		return x.Restrained
+	}
+	return false
+}
+
+func (x *CreatureHitCondition) GetMaxHeld() int32 {
+	if x != nil {
+		return x.MaxHeld
+	}
+	return 0
+}
+
 // CreatureArea is the area an action affects, as the SRD words it.
 type CreatureArea struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -14616,7 +14865,7 @@ type CreatureArea struct {
 
 func (x *CreatureArea) Reset() {
 	*x = CreatureArea{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[120]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[121]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14628,7 +14877,7 @@ func (x *CreatureArea) String() string {
 func (*CreatureArea) ProtoMessage() {}
 
 func (x *CreatureArea) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[120]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[121]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14641,7 +14890,7 @@ func (x *CreatureArea) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatureArea.ProtoReflect.Descriptor instead.
 func (*CreatureArea) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{120}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{121}
 }
 
 func (x *CreatureArea) GetShape() CreatureAreaShape {
@@ -14679,7 +14928,7 @@ type CreatureDamagePart struct {
 
 func (x *CreatureDamagePart) Reset() {
 	*x = CreatureDamagePart{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[121]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[122]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14691,7 +14940,7 @@ func (x *CreatureDamagePart) String() string {
 func (*CreatureDamagePart) ProtoMessage() {}
 
 func (x *CreatureDamagePart) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[121]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[122]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14704,7 +14953,7 @@ func (x *CreatureDamagePart) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatureDamagePart.ProtoReflect.Descriptor instead.
 func (*CreatureDamagePart) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{121}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{122}
 }
 
 func (x *CreatureDamagePart) GetDice() string {
@@ -14765,7 +15014,7 @@ type CreatureSave struct {
 
 func (x *CreatureSave) Reset() {
 	*x = CreatureSave{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[122]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[123]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14777,7 +15026,7 @@ func (x *CreatureSave) String() string {
 func (*CreatureSave) ProtoMessage() {}
 
 func (x *CreatureSave) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[122]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[123]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14790,7 +15039,7 @@ func (x *CreatureSave) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatureSave.ProtoReflect.Descriptor instead.
 func (*CreatureSave) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{122}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{123}
 }
 
 func (x *CreatureSave) GetAbility() Ability {
@@ -14867,7 +15116,7 @@ type CreatureMultiattackRoutine struct {
 
 func (x *CreatureMultiattackRoutine) Reset() {
 	*x = CreatureMultiattackRoutine{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[123]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[124]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14879,7 +15128,7 @@ func (x *CreatureMultiattackRoutine) String() string {
 func (*CreatureMultiattackRoutine) ProtoMessage() {}
 
 func (x *CreatureMultiattackRoutine) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[123]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[124]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14892,7 +15141,7 @@ func (x *CreatureMultiattackRoutine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatureMultiattackRoutine.ProtoReflect.Descriptor instead.
 func (*CreatureMultiattackRoutine) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{123}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{124}
 }
 
 func (x *CreatureMultiattackRoutine) GetAttacks() []*CreatureAttackCount {
@@ -14920,7 +15169,7 @@ type CreatureAttackCount struct {
 
 func (x *CreatureAttackCount) Reset() {
 	*x = CreatureAttackCount{}
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[124]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[125]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -14932,7 +15181,7 @@ func (x *CreatureAttackCount) String() string {
 func (*CreatureAttackCount) ProtoMessage() {}
 
 func (x *CreatureAttackCount) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[124]
+	mi := &file_meurpg_rules_v1_rules_proto_msgTypes[125]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -14945,7 +15194,7 @@ func (x *CreatureAttackCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreatureAttackCount.ProtoReflect.Descriptor instead.
 func (*CreatureAttackCount) Descriptor() ([]byte, []int) {
-	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{124}
+	return file_meurpg_rules_v1_rules_proto_rawDescGZIP(), []int{125}
 }
 
 func (x *CreatureAttackCount) GetName() string {
@@ -15406,7 +15655,7 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\x16no_material_components\x18\x0e \x01(\bR\x14noMaterialComponents\x12\x1b\n" +
 	"\tuses_cost\x18\x0f \x01(\x05R\busesCost\x12\x1d\n" +
 	"\n" +
-	"cast_level\x18\x10 \x01(\x05R\tcastLevel\"\xad\t\n" +
+	"cast_level\x18\x10 \x01(\x05R\tcastLevel\"\xf8\v\n" +
 	"\x06Attack\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x17\n" +
@@ -15446,14 +15695,29 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\x06thrown\x18\x1c \x01(\bR\x06thrown\x12%\n" +
 	"\x0eammunition_key\x18\x1d \x01(\tR\rammunitionKey\x122\n" +
 	"\x04grip\x18\x1e \x01(\x0e2\x1e.meurpg.rules.v1.VersatileGripR\x04grip\x12(\n" +
-	"\x10infusion_name_pt\x18\x1f \x01(\tR\x0einfusionNamePt\x12A\n" +
+	"\x10infusion_name_pt\x18\x1f \x01(\tR\x0einfusionNamePt\x12$\n" +
+	"\x0ecast_spell_key\x18  \x01(\tR\fcastSpellKey\x12\x1d\n" +
+	"\n" +
+	"weapon_key\x18! \x01(\tR\tweaponKey\x12 \n" +
+	"\fcast_adds_pt\x18\" \x01(\tR\n" +
+	"castAddsPt\x127\n" +
+	"\afigures\x18# \x03(\v2\x1d.meurpg.rules.v1.DamageFigureR\afigures\x12E\n" +
+	"\x0ffigure_in_force\x18$ \x01(\v2\x1d.meurpg.rules.v1.DamageFigureR\rfigureInForce\x12<\n" +
+	"\n" +
+	"app_figure\x18% \x01(\v2\x1d.meurpg.rules.v1.DamageFigureR\tappFigure\x12$\n" +
+	"\x0etext_says_more\x18& \x01(\bR\ftextSaysMore\x12A\n" +
 	"\vbonus_parts\x18' \x03(\v2 .meurpg.rules.v1.AttackBonusPartR\n" +
 	"bonusPartsB\x12\n" +
 	"\x10_ammunition_left\"w\n" +
 	"\x0fAttackBonusPart\x12\x16\n" +
 	"\x06amount\x18\x01 \x01(\x05R\x06amount\x12&\n" +
 	"\x0fdamage_type_key\x18\x02 \x01(\tR\rdamageTypeKey\x12$\n" +
-	"\x0edamage_type_pt\x18\x03 \x01(\tR\fdamageTypePt\"\xf9\x02\n" +
+	"\x0edamage_type_pt\x18\x03 \x01(\tR\fdamageTypePt\"\x9c\x01\n" +
+	"\fDamageFigure\x125\n" +
+	"\x04kind\x18\x01 \x01(\x0e2!.meurpg.rules.v1.DamageFigureKindR\x04kind\x12\x16\n" +
+	"\x06damage\x18\x02 \x01(\tR\x06damage\x12=\n" +
+	"\vdamage_dice\x18\x03 \x01(\v2\x1c.meurpg.rules.v1.DiceFormulaR\n" +
+	"damageDice\"\xf9\x02\n" +
 	"\aFeature\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x17\n" +
@@ -16043,7 +16307,7 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\rCreatureTrait\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x14\n" +
-	"\x05usage\x18\x03 \x01(\tR\x05usage\"\x8a\x06\n" +
+	"\x05usage\x18\x03 \x01(\tR\x05usage\"\xe9\x06\n" +
 	"\x0eCreatureAction\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x14\n" +
@@ -16066,12 +16330,18 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\brange_ft\x18\x10 \x01(\x05R\arangeFt\x12\"\n" +
 	"\rlong_range_ft\x18\x11 \x01(\x05R\vlongRangeFt\x12J\n" +
 	"\rhit_condition\x18\x12 \x01(\v2%.meurpg.rules.v1.CreatureHitConditionR\fhitCondition\x121\n" +
-	"\x04area\x18\x13 \x01(\v2\x1d.meurpg.rules.v1.CreatureAreaR\x04area\"\x96\x01\n" +
+	"\x04area\x18\x13 \x01(\v2\x1d.meurpg.rules.v1.CreatureAreaR\x04area\x127\n" +
+	"\afigures\x18\x15 \x03(\v2\x1d.meurpg.rules.v1.DamageFigureR\afigures\x12$\n" +
+	"\x0etext_says_more\x18\x14 \x01(\bR\ftextSaysMore\"\xd1\x01\n" +
 	"\x14CreatureHitCondition\x12#\n" +
 	"\rcondition_key\x18\x01 \x01(\tR\fconditionKey\x12!\n" +
 	"\fcondition_pt\x18\x02 \x01(\tR\vconditionPt\x12\x1b\n" +
 	"\tescape_dc\x18\x03 \x01(\x05R\bescapeDc\x12\x19\n" +
-	"\bmax_size\x18\x04 \x01(\tR\amaxSize\"|\n" +
+	"\bmax_size\x18\x04 \x01(\tR\amaxSize\x12\x1e\n" +
+	"\n" +
+	"restrained\x18\x05 \x01(\bR\n" +
+	"restrained\x12\x19\n" +
+	"\bmax_held\x18\x06 \x01(\x05R\amaxHeld\"|\n" +
 	"\fCreatureArea\x128\n" +
 	"\x05shape\x18\x01 \x01(\x0e2\".meurpg.rules.v1.CreatureAreaShapeR\x05shape\x12\x17\n" +
 	"\asize_ft\x18\x02 \x01(\x05R\x06sizeFt\x12\x19\n" +
@@ -16177,7 +16447,14 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\x0fDailyChoiceKind\x12!\n" +
 	"\x1dDAILY_CHOICE_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17DAILY_CHOICE_KIND_SKILL\x10\x01\x12\x1a\n" +
-	"\x16DAILY_CHOICE_KIND_TOOL\x10\x02*\xba\x01\n" +
+	"\x16DAILY_CHOICE_KIND_TOOL\x10\x02*\xed\x01\n" +
+	"\x10DamageFigureKind\x12\"\n" +
+	"\x1eDAMAGE_FIGURE_KIND_UNSPECIFIED\x10\x00\x12 \n" +
+	"\x1cDAMAGE_FIGURE_KIND_TWO_HANDS\x10\x01\x12\x1f\n" +
+	"\x1bDAMAGE_FIGURE_KIND_ENLARGED\x10\x02\x12+\n" +
+	"'DAMAGE_FIGURE_KIND_SMALL_OR_MEDIUM_FORM\x10\x03\x12&\n" +
+	"\"DAMAGE_FIGURE_KIND_HALF_HIT_POINTS\x10\x04\x12\x1d\n" +
+	"\x19DAMAGE_FIGURE_KIND_THROWN\x10\x05*\xba\x01\n" +
 	"\rVersatileGrip\x12\x1e\n" +
 	"\x1aVERSATILE_GRIP_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eVERSATILE_GRIP_ONE_HAND_SHIELD\x10\x01\x12\"\n" +
@@ -16390,8 +16667,8 @@ func file_meurpg_rules_v1_rules_proto_rawDescGZIP() []byte {
 	return file_meurpg_rules_v1_rules_proto_rawDescData
 }
 
-var file_meurpg_rules_v1_rules_proto_enumTypes = make([]protoimpl.EnumInfo, 39)
-var file_meurpg_rules_v1_rules_proto_msgTypes = make([]protoimpl.MessageInfo, 128)
+var file_meurpg_rules_v1_rules_proto_enumTypes = make([]protoimpl.EnumInfo, 40)
+var file_meurpg_rules_v1_rules_proto_msgTypes = make([]protoimpl.MessageInfo, 129)
 var file_meurpg_rules_v1_rules_proto_goTypes = []any{
 	(TrapTrigger)(0),                   // 0: meurpg.rules.v1.TrapTrigger
 	(TrapTargets)(0),                   // 1: meurpg.rules.v1.TrapTargets
@@ -16406,232 +16683,234 @@ var file_meurpg_rules_v1_rules_proto_goTypes = []any{
 	(ActionEconomy)(0),                 // 10: meurpg.rules.v1.ActionEconomy
 	(RestBound)(0),                     // 11: meurpg.rules.v1.RestBound
 	(DailyChoiceKind)(0),               // 12: meurpg.rules.v1.DailyChoiceKind
-	(VersatileGrip)(0),                 // 13: meurpg.rules.v1.VersatileGrip
-	(AttackKind)(0),                    // 14: meurpg.rules.v1.AttackKind
-	(NamedKeyKind)(0),                  // 15: meurpg.rules.v1.NamedKeyKind
-	(SpellPreparation)(0),              // 16: meurpg.rules.v1.SpellPreparation
-	(ArmorCategory)(0),                 // 17: meurpg.rules.v1.ArmorCategory
-	(WeaponCategory)(0),                // 18: meurpg.rules.v1.WeaponCategory
-	(SpellTargetKind)(0),               // 19: meurpg.rules.v1.SpellTargetKind
-	(SpellAreaShape)(0),                // 20: meurpg.rules.v1.SpellAreaShape
-	(SpellHitPointEffectKind)(0),       // 21: meurpg.rules.v1.SpellHitPointEffectKind
-	(CastingTimeUnit)(0),               // 22: meurpg.rules.v1.CastingTimeUnit
-	(SpellRangeKind)(0),                // 23: meurpg.rules.v1.SpellRangeKind
-	(SpellDurationKind)(0),             // 24: meurpg.rules.v1.SpellDurationKind
-	(SpellDurationUnit)(0),             // 25: meurpg.rules.v1.SpellDurationUnit
-	(SpellAttackType)(0),               // 26: meurpg.rules.v1.SpellAttackType
-	(SpellSaveSuccess)(0),              // 27: meurpg.rules.v1.SpellSaveSuccess
-	(SpellDamageChoice)(0),             // 28: meurpg.rules.v1.SpellDamageChoice
-	(MountRefusal)(0),                  // 29: meurpg.rules.v1.MountRefusal
-	(CreatureSize)(0),                  // 30: meurpg.rules.v1.CreatureSize
-	(DisabledReasonCode)(0),            // 31: meurpg.rules.v1.DisabledReasonCode
-	(BonusAttackRule)(0),               // 32: meurpg.rules.v1.BonusAttackRule
-	(UseScope)(0),                      // 33: meurpg.rules.v1.UseScope
-	(FeatureTriggerKind)(0),            // 34: meurpg.rules.v1.FeatureTriggerKind
-	(FeatureTargetWho)(0),              // 35: meurpg.rules.v1.FeatureTargetWho
-	(CreatureActionKind)(0),            // 36: meurpg.rules.v1.CreatureActionKind
-	(CreatureActionClass)(0),           // 37: meurpg.rules.v1.CreatureActionClass
-	(CreatureAreaShape)(0),             // 38: meurpg.rules.v1.CreatureAreaShape
-	(*ListTrapPresetsRequest)(nil),     // 39: meurpg.rules.v1.ListTrapPresetsRequest
-	(*ListTrapPresetsResponse)(nil),    // 40: meurpg.rules.v1.ListTrapPresetsResponse
-	(*ListLightPresetsRequest)(nil),    // 41: meurpg.rules.v1.ListLightPresetsRequest
-	(*ListLightPresetsResponse)(nil),   // 42: meurpg.rules.v1.ListLightPresetsResponse
-	(*LightPreset)(nil),                // 43: meurpg.rules.v1.LightPreset
-	(*TrapDamage)(nil),                 // 44: meurpg.rules.v1.TrapDamage
-	(*TrapCondition)(nil),              // 45: meurpg.rules.v1.TrapCondition
-	(*TrapAttack)(nil),                 // 46: meurpg.rules.v1.TrapAttack
-	(*TrapOnFail)(nil),                 // 47: meurpg.rules.v1.TrapOnFail
-	(*TrapSaveEffect)(nil),             // 48: meurpg.rules.v1.TrapSaveEffect
-	(*TrapEffect)(nil),                 // 49: meurpg.rules.v1.TrapEffect
-	(*TrapPreset)(nil),                 // 50: meurpg.rules.v1.TrapPreset
-	(*TrapSeverity)(nil),               // 51: meurpg.rules.v1.TrapSeverity
-	(*TrapDamageRow)(nil),              // 52: meurpg.rules.v1.TrapDamageRow
-	(*AbilityScores)(nil),              // 53: meurpg.rules.v1.AbilityScores
-	(*FeatPrerequisite)(nil),           // 54: meurpg.rules.v1.FeatPrerequisite
-	(*FeatClassLevel)(nil),             // 55: meurpg.rules.v1.FeatClassLevel
-	(*FeatIncrease)(nil),               // 56: meurpg.rules.v1.FeatIncrease
-	(*AbilityMinimum)(nil),             // 57: meurpg.rules.v1.AbilityMinimum
-	(*FeatUnmet)(nil),                  // 58: meurpg.rules.v1.FeatUnmet
-	(*FeatOption)(nil),                 // 59: meurpg.rules.v1.FeatOption
-	(*DerivedSheet)(nil),               // 60: meurpg.rules.v1.DerivedSheet
-	(*RollMinimum)(nil),                // 61: meurpg.rules.v1.RollMinimum
-	(*ItemModifier)(nil),               // 62: meurpg.rules.v1.ItemModifier
-	(*DerivedState)(nil),               // 63: meurpg.rules.v1.DerivedState
-	(*BreathWeapon)(nil),               // 64: meurpg.rules.v1.BreathWeapon
-	(*GearEntry)(nil),                  // 65: meurpg.rules.v1.GearEntry
-	(*Resistance)(nil),                 // 66: meurpg.rules.v1.Resistance
-	(*ChangedContent)(nil),             // 67: meurpg.rules.v1.ChangedContent
-	(*SaveAction)(nil),                 // 68: meurpg.rules.v1.SaveAction
-	(*Resource)(nil),                   // 69: meurpg.rules.v1.Resource
-	(*Action)(nil),                     // 70: meurpg.rules.v1.Action
-	(*DiceFormula)(nil),                // 71: meurpg.rules.v1.DiceFormula
-	(*RollDie)(nil),                    // 72: meurpg.rules.v1.RollDie
-	(*DerivedClass)(nil),               // 73: meurpg.rules.v1.DerivedClass
-	(*DerivedAbility)(nil),             // 74: meurpg.rules.v1.DerivedAbility
-	(*SavingThrow)(nil),                // 75: meurpg.rules.v1.SavingThrow
-	(*DerivedSkill)(nil),               // 76: meurpg.rules.v1.DerivedSkill
-	(*DailyChoice)(nil),                // 77: meurpg.rules.v1.DailyChoice
-	(*HitDice)(nil),                    // 78: meurpg.rules.v1.HitDice
-	(*Sense)(nil),                      // 79: meurpg.rules.v1.Sense
-	(*Spellcasting)(nil),               // 80: meurpg.rules.v1.Spellcasting
-	(*SpellSlots)(nil),                 // 81: meurpg.rules.v1.SpellSlots
-	(*PactMagic)(nil),                  // 82: meurpg.rules.v1.PactMagic
-	(*CharacterSpell)(nil),             // 83: meurpg.rules.v1.CharacterSpell
-	(*GrantedSpell)(nil),               // 84: meurpg.rules.v1.GrantedSpell
-	(*Attack)(nil),                     // 85: meurpg.rules.v1.Attack
-	(*AttackBonusPart)(nil),            // 86: meurpg.rules.v1.AttackBonusPart
-	(*Feature)(nil),                    // 87: meurpg.rules.v1.Feature
-	(*Proficiencies)(nil),              // 88: meurpg.rules.v1.Proficiencies
-	(*Hint)(nil),                       // 89: meurpg.rules.v1.Hint
-	(*Issue)(nil),                      // 90: meurpg.rules.v1.Issue
-	(*Content)(nil),                    // 91: meurpg.rules.v1.Content
-	(*NamedKey)(nil),                   // 92: meurpg.rules.v1.NamedKey
-	(*ChallengeRating)(nil),            // 93: meurpg.rules.v1.ChallengeRating
-	(*AbilityInfo)(nil),                // 94: meurpg.rules.v1.AbilityInfo
-	(*BonusSet)(nil),                   // 95: meurpg.rules.v1.BonusSet
-	(*Race)(nil),                       // 96: meurpg.rules.v1.Race
-	(*Subrace)(nil),                    // 97: meurpg.rules.v1.Subrace
-	(*CharacterClass)(nil),             // 98: meurpg.rules.v1.CharacterClass
-	(*SkillChoice)(nil),                // 99: meurpg.rules.v1.SkillChoice
-	(*ClassSpellcasting)(nil),          // 100: meurpg.rules.v1.ClassSpellcasting
-	(*Subclass)(nil),                   // 101: meurpg.rules.v1.Subclass
-	(*SubclassAlwaysPrepared)(nil),     // 102: meurpg.rules.v1.SubclassAlwaysPrepared
-	(*SubclassSpellcasting)(nil),       // 103: meurpg.rules.v1.SubclassSpellcasting
-	(*Background)(nil),                 // 104: meurpg.rules.v1.Background
-	(*Skill)(nil),                      // 105: meurpg.rules.v1.Skill
-	(*Armor)(nil),                      // 106: meurpg.rules.v1.Armor
-	(*Weapon)(nil),                     // 107: meurpg.rules.v1.Weapon
-	(*Spell)(nil),                      // 108: meurpg.rules.v1.Spell
-	(*ListContentRequest)(nil),         // 109: meurpg.rules.v1.ListContentRequest
-	(*ListContentResponse)(nil),        // 110: meurpg.rules.v1.ListContentResponse
-	(*ListMagicItemsRequest)(nil),      // 111: meurpg.rules.v1.ListMagicItemsRequest
-	(*ListMagicItemsResponse)(nil),     // 112: meurpg.rules.v1.ListMagicItemsResponse
-	(*MagicItemOption)(nil),            // 113: meurpg.rules.v1.MagicItemOption
-	(*MagicItemVariant)(nil),           // 114: meurpg.rules.v1.MagicItemVariant
-	(*GetSpellDetailsRequest)(nil),     // 115: meurpg.rules.v1.GetSpellDetailsRequest
-	(*ListSpellsRequest)(nil),          // 116: meurpg.rules.v1.ListSpellsRequest
-	(*ListSpellsResponse)(nil),         // 117: meurpg.rules.v1.ListSpellsResponse
-	(*GetSpellDetailsResponse)(nil),    // 118: meurpg.rules.v1.GetSpellDetailsResponse
-	(*SpellDetails)(nil),               // 119: meurpg.rules.v1.SpellDetails
-	(*SpellTarget)(nil),                // 120: meurpg.rules.v1.SpellTarget
-	(*SpellHitPointEffect)(nil),        // 121: meurpg.rules.v1.SpellHitPointEffect
-	(*SpellCastingTime)(nil),           // 122: meurpg.rules.v1.SpellCastingTime
-	(*SpellRange)(nil),                 // 123: meurpg.rules.v1.SpellRange
-	(*SpellComponents)(nil),            // 124: meurpg.rules.v1.SpellComponents
-	(*SpellDuration)(nil),              // 125: meurpg.rules.v1.SpellDuration
-	(*SpellSave)(nil),                  // 126: meurpg.rules.v1.SpellSave
-	(*SpellDamage)(nil),                // 127: meurpg.rules.v1.SpellDamage
-	(*TurnOptions)(nil),                // 128: meurpg.rules.v1.TurnOptions
-	(*MountOptions)(nil),               // 129: meurpg.rules.v1.MountOptions
-	(*MountChoice)(nil),                // 130: meurpg.rules.v1.MountChoice
-	(*MountSquare)(nil),                // 131: meurpg.rules.v1.MountSquare
-	(*TurnEconomy)(nil),                // 132: meurpg.rules.v1.TurnEconomy
-	(*EconomyState)(nil),               // 133: meurpg.rules.v1.EconomyState
-	(*MovementLeft)(nil),               // 134: meurpg.rules.v1.MovementLeft
-	(*JumpLimits)(nil),                 // 135: meurpg.rules.v1.JumpLimits
-	(*DisabledReason)(nil),             // 136: meurpg.rules.v1.DisabledReason
-	(*AttackOption)(nil),               // 137: meurpg.rules.v1.AttackOption
-	(*PowerAttackOption)(nil),          // 138: meurpg.rules.v1.PowerAttackOption
-	(*SpellOption)(nil),                // 139: meurpg.rules.v1.SpellOption
-	(*SpellGrantOption)(nil),           // 140: meurpg.rules.v1.SpellGrantOption
-	(*SpellTableOption)(nil),           // 141: meurpg.rules.v1.SpellTableOption
-	(*MetamagicOption)(nil),            // 142: meurpg.rules.v1.MetamagicOption
-	(*SlotChoice)(nil),                 // 143: meurpg.rules.v1.SlotChoice
-	(*ActionOption)(nil),               // 144: meurpg.rules.v1.ActionOption
-	(*FeatureChoice)(nil),              // 145: meurpg.rules.v1.FeatureChoice
-	(*ListCreaturesRequest)(nil),       // 146: meurpg.rules.v1.ListCreaturesRequest
-	(*ListCreaturesResponse)(nil),      // 147: meurpg.rules.v1.ListCreaturesResponse
-	(*CreatureSummary)(nil),            // 148: meurpg.rules.v1.CreatureSummary
-	(*GetCreatureRequest)(nil),         // 149: meurpg.rules.v1.GetCreatureRequest
-	(*GetCreatureResponse)(nil),        // 150: meurpg.rules.v1.GetCreatureResponse
-	(*Creature)(nil),                   // 151: meurpg.rules.v1.Creature
-	(*CreatureAbilityScore)(nil),       // 152: meurpg.rules.v1.CreatureAbilityScore
-	(*CreatureBonus)(nil),              // 153: meurpg.rules.v1.CreatureBonus
-	(*CreatureNamedKey)(nil),           // 154: meurpg.rules.v1.CreatureNamedKey
-	(*CreatureDamageModifier)(nil),     // 155: meurpg.rules.v1.CreatureDamageModifier
-	(*CreatureTrait)(nil),              // 156: meurpg.rules.v1.CreatureTrait
-	(*CreatureAction)(nil),             // 157: meurpg.rules.v1.CreatureAction
-	(*CreatureHitCondition)(nil),       // 158: meurpg.rules.v1.CreatureHitCondition
-	(*CreatureArea)(nil),               // 159: meurpg.rules.v1.CreatureArea
-	(*CreatureDamagePart)(nil),         // 160: meurpg.rules.v1.CreatureDamagePart
-	(*CreatureSave)(nil),               // 161: meurpg.rules.v1.CreatureSave
-	(*CreatureMultiattackRoutine)(nil), // 162: meurpg.rules.v1.CreatureMultiattackRoutine
-	(*CreatureAttackCount)(nil),        // 163: meurpg.rules.v1.CreatureAttackCount
-	nil,                                // 164: meurpg.rules.v1.SpellDetails.HealBySlotLevelEntry
-	nil,                                // 165: meurpg.rules.v1.SpellDamage.BySlotLevelEntry
-	nil,                                // 166: meurpg.rules.v1.SpellDamage.ByCharacterLevelEntry
-	(*timestamppb.Timestamp)(nil),      // 167: google.protobuf.Timestamp
+	(DamageFigureKind)(0),              // 13: meurpg.rules.v1.DamageFigureKind
+	(VersatileGrip)(0),                 // 14: meurpg.rules.v1.VersatileGrip
+	(AttackKind)(0),                    // 15: meurpg.rules.v1.AttackKind
+	(NamedKeyKind)(0),                  // 16: meurpg.rules.v1.NamedKeyKind
+	(SpellPreparation)(0),              // 17: meurpg.rules.v1.SpellPreparation
+	(ArmorCategory)(0),                 // 18: meurpg.rules.v1.ArmorCategory
+	(WeaponCategory)(0),                // 19: meurpg.rules.v1.WeaponCategory
+	(SpellTargetKind)(0),               // 20: meurpg.rules.v1.SpellTargetKind
+	(SpellAreaShape)(0),                // 21: meurpg.rules.v1.SpellAreaShape
+	(SpellHitPointEffectKind)(0),       // 22: meurpg.rules.v1.SpellHitPointEffectKind
+	(CastingTimeUnit)(0),               // 23: meurpg.rules.v1.CastingTimeUnit
+	(SpellRangeKind)(0),                // 24: meurpg.rules.v1.SpellRangeKind
+	(SpellDurationKind)(0),             // 25: meurpg.rules.v1.SpellDurationKind
+	(SpellDurationUnit)(0),             // 26: meurpg.rules.v1.SpellDurationUnit
+	(SpellAttackType)(0),               // 27: meurpg.rules.v1.SpellAttackType
+	(SpellSaveSuccess)(0),              // 28: meurpg.rules.v1.SpellSaveSuccess
+	(SpellDamageChoice)(0),             // 29: meurpg.rules.v1.SpellDamageChoice
+	(MountRefusal)(0),                  // 30: meurpg.rules.v1.MountRefusal
+	(CreatureSize)(0),                  // 31: meurpg.rules.v1.CreatureSize
+	(DisabledReasonCode)(0),            // 32: meurpg.rules.v1.DisabledReasonCode
+	(BonusAttackRule)(0),               // 33: meurpg.rules.v1.BonusAttackRule
+	(UseScope)(0),                      // 34: meurpg.rules.v1.UseScope
+	(FeatureTriggerKind)(0),            // 35: meurpg.rules.v1.FeatureTriggerKind
+	(FeatureTargetWho)(0),              // 36: meurpg.rules.v1.FeatureTargetWho
+	(CreatureActionKind)(0),            // 37: meurpg.rules.v1.CreatureActionKind
+	(CreatureActionClass)(0),           // 38: meurpg.rules.v1.CreatureActionClass
+	(CreatureAreaShape)(0),             // 39: meurpg.rules.v1.CreatureAreaShape
+	(*ListTrapPresetsRequest)(nil),     // 40: meurpg.rules.v1.ListTrapPresetsRequest
+	(*ListTrapPresetsResponse)(nil),    // 41: meurpg.rules.v1.ListTrapPresetsResponse
+	(*ListLightPresetsRequest)(nil),    // 42: meurpg.rules.v1.ListLightPresetsRequest
+	(*ListLightPresetsResponse)(nil),   // 43: meurpg.rules.v1.ListLightPresetsResponse
+	(*LightPreset)(nil),                // 44: meurpg.rules.v1.LightPreset
+	(*TrapDamage)(nil),                 // 45: meurpg.rules.v1.TrapDamage
+	(*TrapCondition)(nil),              // 46: meurpg.rules.v1.TrapCondition
+	(*TrapAttack)(nil),                 // 47: meurpg.rules.v1.TrapAttack
+	(*TrapOnFail)(nil),                 // 48: meurpg.rules.v1.TrapOnFail
+	(*TrapSaveEffect)(nil),             // 49: meurpg.rules.v1.TrapSaveEffect
+	(*TrapEffect)(nil),                 // 50: meurpg.rules.v1.TrapEffect
+	(*TrapPreset)(nil),                 // 51: meurpg.rules.v1.TrapPreset
+	(*TrapSeverity)(nil),               // 52: meurpg.rules.v1.TrapSeverity
+	(*TrapDamageRow)(nil),              // 53: meurpg.rules.v1.TrapDamageRow
+	(*AbilityScores)(nil),              // 54: meurpg.rules.v1.AbilityScores
+	(*FeatPrerequisite)(nil),           // 55: meurpg.rules.v1.FeatPrerequisite
+	(*FeatClassLevel)(nil),             // 56: meurpg.rules.v1.FeatClassLevel
+	(*FeatIncrease)(nil),               // 57: meurpg.rules.v1.FeatIncrease
+	(*AbilityMinimum)(nil),             // 58: meurpg.rules.v1.AbilityMinimum
+	(*FeatUnmet)(nil),                  // 59: meurpg.rules.v1.FeatUnmet
+	(*FeatOption)(nil),                 // 60: meurpg.rules.v1.FeatOption
+	(*DerivedSheet)(nil),               // 61: meurpg.rules.v1.DerivedSheet
+	(*RollMinimum)(nil),                // 62: meurpg.rules.v1.RollMinimum
+	(*ItemModifier)(nil),               // 63: meurpg.rules.v1.ItemModifier
+	(*DerivedState)(nil),               // 64: meurpg.rules.v1.DerivedState
+	(*BreathWeapon)(nil),               // 65: meurpg.rules.v1.BreathWeapon
+	(*GearEntry)(nil),                  // 66: meurpg.rules.v1.GearEntry
+	(*Resistance)(nil),                 // 67: meurpg.rules.v1.Resistance
+	(*ChangedContent)(nil),             // 68: meurpg.rules.v1.ChangedContent
+	(*SaveAction)(nil),                 // 69: meurpg.rules.v1.SaveAction
+	(*Resource)(nil),                   // 70: meurpg.rules.v1.Resource
+	(*Action)(nil),                     // 71: meurpg.rules.v1.Action
+	(*DiceFormula)(nil),                // 72: meurpg.rules.v1.DiceFormula
+	(*RollDie)(nil),                    // 73: meurpg.rules.v1.RollDie
+	(*DerivedClass)(nil),               // 74: meurpg.rules.v1.DerivedClass
+	(*DerivedAbility)(nil),             // 75: meurpg.rules.v1.DerivedAbility
+	(*SavingThrow)(nil),                // 76: meurpg.rules.v1.SavingThrow
+	(*DerivedSkill)(nil),               // 77: meurpg.rules.v1.DerivedSkill
+	(*DailyChoice)(nil),                // 78: meurpg.rules.v1.DailyChoice
+	(*HitDice)(nil),                    // 79: meurpg.rules.v1.HitDice
+	(*Sense)(nil),                      // 80: meurpg.rules.v1.Sense
+	(*Spellcasting)(nil),               // 81: meurpg.rules.v1.Spellcasting
+	(*SpellSlots)(nil),                 // 82: meurpg.rules.v1.SpellSlots
+	(*PactMagic)(nil),                  // 83: meurpg.rules.v1.PactMagic
+	(*CharacterSpell)(nil),             // 84: meurpg.rules.v1.CharacterSpell
+	(*GrantedSpell)(nil),               // 85: meurpg.rules.v1.GrantedSpell
+	(*Attack)(nil),                     // 86: meurpg.rules.v1.Attack
+	(*AttackBonusPart)(nil),            // 87: meurpg.rules.v1.AttackBonusPart
+	(*DamageFigure)(nil),               // 88: meurpg.rules.v1.DamageFigure
+	(*Feature)(nil),                    // 89: meurpg.rules.v1.Feature
+	(*Proficiencies)(nil),              // 90: meurpg.rules.v1.Proficiencies
+	(*Hint)(nil),                       // 91: meurpg.rules.v1.Hint
+	(*Issue)(nil),                      // 92: meurpg.rules.v1.Issue
+	(*Content)(nil),                    // 93: meurpg.rules.v1.Content
+	(*NamedKey)(nil),                   // 94: meurpg.rules.v1.NamedKey
+	(*ChallengeRating)(nil),            // 95: meurpg.rules.v1.ChallengeRating
+	(*AbilityInfo)(nil),                // 96: meurpg.rules.v1.AbilityInfo
+	(*BonusSet)(nil),                   // 97: meurpg.rules.v1.BonusSet
+	(*Race)(nil),                       // 98: meurpg.rules.v1.Race
+	(*Subrace)(nil),                    // 99: meurpg.rules.v1.Subrace
+	(*CharacterClass)(nil),             // 100: meurpg.rules.v1.CharacterClass
+	(*SkillChoice)(nil),                // 101: meurpg.rules.v1.SkillChoice
+	(*ClassSpellcasting)(nil),          // 102: meurpg.rules.v1.ClassSpellcasting
+	(*Subclass)(nil),                   // 103: meurpg.rules.v1.Subclass
+	(*SubclassAlwaysPrepared)(nil),     // 104: meurpg.rules.v1.SubclassAlwaysPrepared
+	(*SubclassSpellcasting)(nil),       // 105: meurpg.rules.v1.SubclassSpellcasting
+	(*Background)(nil),                 // 106: meurpg.rules.v1.Background
+	(*Skill)(nil),                      // 107: meurpg.rules.v1.Skill
+	(*Armor)(nil),                      // 108: meurpg.rules.v1.Armor
+	(*Weapon)(nil),                     // 109: meurpg.rules.v1.Weapon
+	(*Spell)(nil),                      // 110: meurpg.rules.v1.Spell
+	(*ListContentRequest)(nil),         // 111: meurpg.rules.v1.ListContentRequest
+	(*ListContentResponse)(nil),        // 112: meurpg.rules.v1.ListContentResponse
+	(*ListMagicItemsRequest)(nil),      // 113: meurpg.rules.v1.ListMagicItemsRequest
+	(*ListMagicItemsResponse)(nil),     // 114: meurpg.rules.v1.ListMagicItemsResponse
+	(*MagicItemOption)(nil),            // 115: meurpg.rules.v1.MagicItemOption
+	(*MagicItemVariant)(nil),           // 116: meurpg.rules.v1.MagicItemVariant
+	(*GetSpellDetailsRequest)(nil),     // 117: meurpg.rules.v1.GetSpellDetailsRequest
+	(*ListSpellsRequest)(nil),          // 118: meurpg.rules.v1.ListSpellsRequest
+	(*ListSpellsResponse)(nil),         // 119: meurpg.rules.v1.ListSpellsResponse
+	(*GetSpellDetailsResponse)(nil),    // 120: meurpg.rules.v1.GetSpellDetailsResponse
+	(*SpellDetails)(nil),               // 121: meurpg.rules.v1.SpellDetails
+	(*SpellTarget)(nil),                // 122: meurpg.rules.v1.SpellTarget
+	(*SpellHitPointEffect)(nil),        // 123: meurpg.rules.v1.SpellHitPointEffect
+	(*SpellCastingTime)(nil),           // 124: meurpg.rules.v1.SpellCastingTime
+	(*SpellRange)(nil),                 // 125: meurpg.rules.v1.SpellRange
+	(*SpellComponents)(nil),            // 126: meurpg.rules.v1.SpellComponents
+	(*SpellDuration)(nil),              // 127: meurpg.rules.v1.SpellDuration
+	(*SpellSave)(nil),                  // 128: meurpg.rules.v1.SpellSave
+	(*SpellDamage)(nil),                // 129: meurpg.rules.v1.SpellDamage
+	(*TurnOptions)(nil),                // 130: meurpg.rules.v1.TurnOptions
+	(*MountOptions)(nil),               // 131: meurpg.rules.v1.MountOptions
+	(*MountChoice)(nil),                // 132: meurpg.rules.v1.MountChoice
+	(*MountSquare)(nil),                // 133: meurpg.rules.v1.MountSquare
+	(*TurnEconomy)(nil),                // 134: meurpg.rules.v1.TurnEconomy
+	(*EconomyState)(nil),               // 135: meurpg.rules.v1.EconomyState
+	(*MovementLeft)(nil),               // 136: meurpg.rules.v1.MovementLeft
+	(*JumpLimits)(nil),                 // 137: meurpg.rules.v1.JumpLimits
+	(*DisabledReason)(nil),             // 138: meurpg.rules.v1.DisabledReason
+	(*AttackOption)(nil),               // 139: meurpg.rules.v1.AttackOption
+	(*PowerAttackOption)(nil),          // 140: meurpg.rules.v1.PowerAttackOption
+	(*SpellOption)(nil),                // 141: meurpg.rules.v1.SpellOption
+	(*SpellGrantOption)(nil),           // 142: meurpg.rules.v1.SpellGrantOption
+	(*SpellTableOption)(nil),           // 143: meurpg.rules.v1.SpellTableOption
+	(*MetamagicOption)(nil),            // 144: meurpg.rules.v1.MetamagicOption
+	(*SlotChoice)(nil),                 // 145: meurpg.rules.v1.SlotChoice
+	(*ActionOption)(nil),               // 146: meurpg.rules.v1.ActionOption
+	(*FeatureChoice)(nil),              // 147: meurpg.rules.v1.FeatureChoice
+	(*ListCreaturesRequest)(nil),       // 148: meurpg.rules.v1.ListCreaturesRequest
+	(*ListCreaturesResponse)(nil),      // 149: meurpg.rules.v1.ListCreaturesResponse
+	(*CreatureSummary)(nil),            // 150: meurpg.rules.v1.CreatureSummary
+	(*GetCreatureRequest)(nil),         // 151: meurpg.rules.v1.GetCreatureRequest
+	(*GetCreatureResponse)(nil),        // 152: meurpg.rules.v1.GetCreatureResponse
+	(*Creature)(nil),                   // 153: meurpg.rules.v1.Creature
+	(*CreatureAbilityScore)(nil),       // 154: meurpg.rules.v1.CreatureAbilityScore
+	(*CreatureBonus)(nil),              // 155: meurpg.rules.v1.CreatureBonus
+	(*CreatureNamedKey)(nil),           // 156: meurpg.rules.v1.CreatureNamedKey
+	(*CreatureDamageModifier)(nil),     // 157: meurpg.rules.v1.CreatureDamageModifier
+	(*CreatureTrait)(nil),              // 158: meurpg.rules.v1.CreatureTrait
+	(*CreatureAction)(nil),             // 159: meurpg.rules.v1.CreatureAction
+	(*CreatureHitCondition)(nil),       // 160: meurpg.rules.v1.CreatureHitCondition
+	(*CreatureArea)(nil),               // 161: meurpg.rules.v1.CreatureArea
+	(*CreatureDamagePart)(nil),         // 162: meurpg.rules.v1.CreatureDamagePart
+	(*CreatureSave)(nil),               // 163: meurpg.rules.v1.CreatureSave
+	(*CreatureMultiattackRoutine)(nil), // 164: meurpg.rules.v1.CreatureMultiattackRoutine
+	(*CreatureAttackCount)(nil),        // 165: meurpg.rules.v1.CreatureAttackCount
+	nil,                                // 166: meurpg.rules.v1.SpellDetails.HealBySlotLevelEntry
+	nil,                                // 167: meurpg.rules.v1.SpellDamage.BySlotLevelEntry
+	nil,                                // 168: meurpg.rules.v1.SpellDamage.ByCharacterLevelEntry
+	(*timestamppb.Timestamp)(nil),      // 169: google.protobuf.Timestamp
 }
 var file_meurpg_rules_v1_rules_proto_depIdxs = []int32{
-	50,  // 0: meurpg.rules.v1.ListTrapPresetsResponse.presets:type_name -> meurpg.rules.v1.TrapPreset
-	51,  // 1: meurpg.rules.v1.ListTrapPresetsResponse.severities:type_name -> meurpg.rules.v1.TrapSeverity
-	52,  // 2: meurpg.rules.v1.ListTrapPresetsResponse.damage_by_level:type_name -> meurpg.rules.v1.TrapDamageRow
-	43,  // 3: meurpg.rules.v1.ListLightPresetsResponse.presets:type_name -> meurpg.rules.v1.LightPreset
-	44,  // 4: meurpg.rules.v1.TrapAttack.damage:type_name -> meurpg.rules.v1.TrapDamage
-	44,  // 5: meurpg.rules.v1.TrapOnFail.damage:type_name -> meurpg.rules.v1.TrapDamage
-	45,  // 6: meurpg.rules.v1.TrapOnFail.condition:type_name -> meurpg.rules.v1.TrapCondition
+	51,  // 0: meurpg.rules.v1.ListTrapPresetsResponse.presets:type_name -> meurpg.rules.v1.TrapPreset
+	52,  // 1: meurpg.rules.v1.ListTrapPresetsResponse.severities:type_name -> meurpg.rules.v1.TrapSeverity
+	53,  // 2: meurpg.rules.v1.ListTrapPresetsResponse.damage_by_level:type_name -> meurpg.rules.v1.TrapDamageRow
+	44,  // 3: meurpg.rules.v1.ListLightPresetsResponse.presets:type_name -> meurpg.rules.v1.LightPreset
+	45,  // 4: meurpg.rules.v1.TrapAttack.damage:type_name -> meurpg.rules.v1.TrapDamage
+	45,  // 5: meurpg.rules.v1.TrapOnFail.damage:type_name -> meurpg.rules.v1.TrapDamage
+	46,  // 6: meurpg.rules.v1.TrapOnFail.condition:type_name -> meurpg.rules.v1.TrapCondition
 	4,   // 7: meurpg.rules.v1.TrapSaveEffect.ability:type_name -> meurpg.rules.v1.Ability
 	2,   // 8: meurpg.rules.v1.TrapSaveEffect.applies_to:type_name -> meurpg.rules.v1.TrapSaveApplies
-	47,  // 9: meurpg.rules.v1.TrapSaveEffect.on_fail:type_name -> meurpg.rules.v1.TrapOnFail
+	48,  // 9: meurpg.rules.v1.TrapSaveEffect.on_fail:type_name -> meurpg.rules.v1.TrapOnFail
 	3,   // 10: meurpg.rules.v1.TrapSaveEffect.on_pass:type_name -> meurpg.rules.v1.TrapPassOutcome
-	46,  // 11: meurpg.rules.v1.TrapEffect.attack:type_name -> meurpg.rules.v1.TrapAttack
-	44,  // 12: meurpg.rules.v1.TrapEffect.damage:type_name -> meurpg.rules.v1.TrapDamage
-	45,  // 13: meurpg.rules.v1.TrapEffect.conditions:type_name -> meurpg.rules.v1.TrapCondition
-	48,  // 14: meurpg.rules.v1.TrapEffect.save:type_name -> meurpg.rules.v1.TrapSaveEffect
+	47,  // 11: meurpg.rules.v1.TrapEffect.attack:type_name -> meurpg.rules.v1.TrapAttack
+	45,  // 12: meurpg.rules.v1.TrapEffect.damage:type_name -> meurpg.rules.v1.TrapDamage
+	46,  // 13: meurpg.rules.v1.TrapEffect.conditions:type_name -> meurpg.rules.v1.TrapCondition
+	49,  // 14: meurpg.rules.v1.TrapEffect.save:type_name -> meurpg.rules.v1.TrapSaveEffect
 	1,   // 15: meurpg.rules.v1.TrapEffect.targets:type_name -> meurpg.rules.v1.TrapTargets
 	0,   // 16: meurpg.rules.v1.TrapPreset.trigger:type_name -> meurpg.rules.v1.TrapTrigger
-	49,  // 17: meurpg.rules.v1.TrapPreset.effect:type_name -> meurpg.rules.v1.TrapEffect
-	53,  // 18: meurpg.rules.v1.FeatPrerequisite.minimums:type_name -> meurpg.rules.v1.AbilityScores
-	53,  // 19: meurpg.rules.v1.FeatPrerequisite.any_of:type_name -> meurpg.rules.v1.AbilityScores
-	55,  // 20: meurpg.rules.v1.FeatPrerequisite.class_level:type_name -> meurpg.rules.v1.FeatClassLevel
+	50,  // 17: meurpg.rules.v1.TrapPreset.effect:type_name -> meurpg.rules.v1.TrapEffect
+	54,  // 18: meurpg.rules.v1.FeatPrerequisite.minimums:type_name -> meurpg.rules.v1.AbilityScores
+	54,  // 19: meurpg.rules.v1.FeatPrerequisite.any_of:type_name -> meurpg.rules.v1.AbilityScores
+	56,  // 20: meurpg.rules.v1.FeatPrerequisite.class_level:type_name -> meurpg.rules.v1.FeatClassLevel
 	4,   // 21: meurpg.rules.v1.FeatIncrease.from:type_name -> meurpg.rules.v1.Ability
 	4,   // 22: meurpg.rules.v1.AbilityMinimum.ability:type_name -> meurpg.rules.v1.Ability
 	5,   // 23: meurpg.rules.v1.FeatUnmet.kind:type_name -> meurpg.rules.v1.FeatUnmetKind
-	57,  // 24: meurpg.rules.v1.FeatUnmet.abilities:type_name -> meurpg.rules.v1.AbilityMinimum
-	54,  // 25: meurpg.rules.v1.FeatOption.prerequisite:type_name -> meurpg.rules.v1.FeatPrerequisite
-	56,  // 26: meurpg.rules.v1.FeatOption.increase:type_name -> meurpg.rules.v1.FeatIncrease
-	58,  // 27: meurpg.rules.v1.FeatOption.unmet:type_name -> meurpg.rules.v1.FeatUnmet
+	58,  // 24: meurpg.rules.v1.FeatUnmet.abilities:type_name -> meurpg.rules.v1.AbilityMinimum
+	55,  // 25: meurpg.rules.v1.FeatOption.prerequisite:type_name -> meurpg.rules.v1.FeatPrerequisite
+	57,  // 26: meurpg.rules.v1.FeatOption.increase:type_name -> meurpg.rules.v1.FeatIncrease
+	59,  // 27: meurpg.rules.v1.FeatOption.unmet:type_name -> meurpg.rules.v1.FeatUnmet
 	4,   // 28: meurpg.rules.v1.FeatOption.capped_abilities:type_name -> meurpg.rules.v1.Ability
-	73,  // 29: meurpg.rules.v1.DerivedSheet.classes:type_name -> meurpg.rules.v1.DerivedClass
-	74,  // 30: meurpg.rules.v1.DerivedSheet.abilities:type_name -> meurpg.rules.v1.DerivedAbility
-	75,  // 31: meurpg.rules.v1.DerivedSheet.saving_throws:type_name -> meurpg.rules.v1.SavingThrow
-	76,  // 32: meurpg.rules.v1.DerivedSheet.skills:type_name -> meurpg.rules.v1.DerivedSkill
-	78,  // 33: meurpg.rules.v1.DerivedSheet.hit_dice:type_name -> meurpg.rules.v1.HitDice
-	79,  // 34: meurpg.rules.v1.DerivedSheet.senses:type_name -> meurpg.rules.v1.Sense
-	80,  // 35: meurpg.rules.v1.DerivedSheet.spellcasting:type_name -> meurpg.rules.v1.Spellcasting
-	81,  // 36: meurpg.rules.v1.DerivedSheet.spell_slots:type_name -> meurpg.rules.v1.SpellSlots
-	82,  // 37: meurpg.rules.v1.DerivedSheet.pact_magic:type_name -> meurpg.rules.v1.PactMagic
-	83,  // 38: meurpg.rules.v1.DerivedSheet.spells:type_name -> meurpg.rules.v1.CharacterSpell
-	85,  // 39: meurpg.rules.v1.DerivedSheet.attacks:type_name -> meurpg.rules.v1.Attack
-	87,  // 40: meurpg.rules.v1.DerivedSheet.features:type_name -> meurpg.rules.v1.Feature
-	88,  // 41: meurpg.rules.v1.DerivedSheet.proficiencies:type_name -> meurpg.rules.v1.Proficiencies
-	89,  // 42: meurpg.rules.v1.DerivedSheet.hints:type_name -> meurpg.rules.v1.Hint
-	90,  // 43: meurpg.rules.v1.DerivedSheet.issues:type_name -> meurpg.rules.v1.Issue
-	69,  // 44: meurpg.rules.v1.DerivedSheet.resources:type_name -> meurpg.rules.v1.Resource
-	70,  // 45: meurpg.rules.v1.DerivedSheet.actions:type_name -> meurpg.rules.v1.Action
-	70,  // 46: meurpg.rules.v1.DerivedSheet.standard_actions:type_name -> meurpg.rules.v1.Action
-	68,  // 47: meurpg.rules.v1.DerivedSheet.save_actions:type_name -> meurpg.rules.v1.SaveAction
-	67,  // 48: meurpg.rules.v1.DerivedSheet.changed_content:type_name -> meurpg.rules.v1.ChangedContent
-	64,  // 49: meurpg.rules.v1.DerivedSheet.breath_weapon:type_name -> meurpg.rules.v1.BreathWeapon
-	66,  // 50: meurpg.rules.v1.DerivedSheet.resistances:type_name -> meurpg.rules.v1.Resistance
-	84,  // 51: meurpg.rules.v1.DerivedSheet.granted_spells:type_name -> meurpg.rules.v1.GrantedSpell
-	72,  // 52: meurpg.rules.v1.DerivedSheet.roll_dice:type_name -> meurpg.rules.v1.RollDie
-	63,  // 53: meurpg.rules.v1.DerivedSheet.states:type_name -> meurpg.rules.v1.DerivedState
-	65,  // 54: meurpg.rules.v1.DerivedSheet.gear:type_name -> meurpg.rules.v1.GearEntry
-	61,  // 55: meurpg.rules.v1.DerivedSheet.roll_minimums:type_name -> meurpg.rules.v1.RollMinimum
-	62,  // 56: meurpg.rules.v1.DerivedSheet.item_modifiers:type_name -> meurpg.rules.v1.ItemModifier
-	77,  // 57: meurpg.rules.v1.DerivedSheet.daily_choices:type_name -> meurpg.rules.v1.DailyChoice
+	74,  // 29: meurpg.rules.v1.DerivedSheet.classes:type_name -> meurpg.rules.v1.DerivedClass
+	75,  // 30: meurpg.rules.v1.DerivedSheet.abilities:type_name -> meurpg.rules.v1.DerivedAbility
+	76,  // 31: meurpg.rules.v1.DerivedSheet.saving_throws:type_name -> meurpg.rules.v1.SavingThrow
+	77,  // 32: meurpg.rules.v1.DerivedSheet.skills:type_name -> meurpg.rules.v1.DerivedSkill
+	79,  // 33: meurpg.rules.v1.DerivedSheet.hit_dice:type_name -> meurpg.rules.v1.HitDice
+	80,  // 34: meurpg.rules.v1.DerivedSheet.senses:type_name -> meurpg.rules.v1.Sense
+	81,  // 35: meurpg.rules.v1.DerivedSheet.spellcasting:type_name -> meurpg.rules.v1.Spellcasting
+	82,  // 36: meurpg.rules.v1.DerivedSheet.spell_slots:type_name -> meurpg.rules.v1.SpellSlots
+	83,  // 37: meurpg.rules.v1.DerivedSheet.pact_magic:type_name -> meurpg.rules.v1.PactMagic
+	84,  // 38: meurpg.rules.v1.DerivedSheet.spells:type_name -> meurpg.rules.v1.CharacterSpell
+	86,  // 39: meurpg.rules.v1.DerivedSheet.attacks:type_name -> meurpg.rules.v1.Attack
+	89,  // 40: meurpg.rules.v1.DerivedSheet.features:type_name -> meurpg.rules.v1.Feature
+	90,  // 41: meurpg.rules.v1.DerivedSheet.proficiencies:type_name -> meurpg.rules.v1.Proficiencies
+	91,  // 42: meurpg.rules.v1.DerivedSheet.hints:type_name -> meurpg.rules.v1.Hint
+	92,  // 43: meurpg.rules.v1.DerivedSheet.issues:type_name -> meurpg.rules.v1.Issue
+	70,  // 44: meurpg.rules.v1.DerivedSheet.resources:type_name -> meurpg.rules.v1.Resource
+	71,  // 45: meurpg.rules.v1.DerivedSheet.actions:type_name -> meurpg.rules.v1.Action
+	71,  // 46: meurpg.rules.v1.DerivedSheet.standard_actions:type_name -> meurpg.rules.v1.Action
+	69,  // 47: meurpg.rules.v1.DerivedSheet.save_actions:type_name -> meurpg.rules.v1.SaveAction
+	68,  // 48: meurpg.rules.v1.DerivedSheet.changed_content:type_name -> meurpg.rules.v1.ChangedContent
+	65,  // 49: meurpg.rules.v1.DerivedSheet.breath_weapon:type_name -> meurpg.rules.v1.BreathWeapon
+	67,  // 50: meurpg.rules.v1.DerivedSheet.resistances:type_name -> meurpg.rules.v1.Resistance
+	85,  // 51: meurpg.rules.v1.DerivedSheet.granted_spells:type_name -> meurpg.rules.v1.GrantedSpell
+	73,  // 52: meurpg.rules.v1.DerivedSheet.roll_dice:type_name -> meurpg.rules.v1.RollDie
+	64,  // 53: meurpg.rules.v1.DerivedSheet.states:type_name -> meurpg.rules.v1.DerivedState
+	66,  // 54: meurpg.rules.v1.DerivedSheet.gear:type_name -> meurpg.rules.v1.GearEntry
+	62,  // 55: meurpg.rules.v1.DerivedSheet.roll_minimums:type_name -> meurpg.rules.v1.RollMinimum
+	63,  // 56: meurpg.rules.v1.DerivedSheet.item_modifiers:type_name -> meurpg.rules.v1.ItemModifier
+	78,  // 57: meurpg.rules.v1.DerivedSheet.daily_choices:type_name -> meurpg.rules.v1.DailyChoice
 	10,  // 58: meurpg.rules.v1.DerivedState.economy:type_name -> meurpg.rules.v1.ActionEconomy
 	7,   // 59: meurpg.rules.v1.BreathWeapon.shape:type_name -> meurpg.rules.v1.BreathShape
 	4,   // 60: meurpg.rules.v1.BreathWeapon.save_ability:type_name -> meurpg.rules.v1.Ability
 	8,   // 61: meurpg.rules.v1.GearEntry.kind:type_name -> meurpg.rules.v1.GearKind
-	167, // 62: meurpg.rules.v1.ChangedContent.changed_at:type_name -> google.protobuf.Timestamp
+	169, // 62: meurpg.rules.v1.ChangedContent.changed_at:type_name -> google.protobuf.Timestamp
 	4,   // 63: meurpg.rules.v1.SaveAction.ability:type_name -> meurpg.rules.v1.Ability
-	27,  // 64: meurpg.rules.v1.SaveAction.on_success:type_name -> meurpg.rules.v1.SpellSaveSuccess
+	28,  // 64: meurpg.rules.v1.SaveAction.on_success:type_name -> meurpg.rules.v1.SpellSaveSuccess
 	9,   // 65: meurpg.rules.v1.Resource.recharge:type_name -> meurpg.rules.v1.Recharge
 	10,  // 66: meurpg.rules.v1.Action.economy:type_name -> meurpg.rules.v1.ActionEconomy
-	71,  // 67: meurpg.rules.v1.Action.heal:type_name -> meurpg.rules.v1.DiceFormula
-	71,  // 68: meurpg.rules.v1.Action.heal_per_point:type_name -> meurpg.rules.v1.DiceFormula
+	72,  // 67: meurpg.rules.v1.Action.heal:type_name -> meurpg.rules.v1.DiceFormula
+	72,  // 68: meurpg.rules.v1.Action.heal_per_point:type_name -> meurpg.rules.v1.DiceFormula
 	4,   // 69: meurpg.rules.v1.DerivedAbility.ability:type_name -> meurpg.rules.v1.Ability
 	4,   // 70: meurpg.rules.v1.SavingThrow.ability:type_name -> meurpg.rules.v1.Ability
 	4,   // 71: meurpg.rules.v1.DerivedSkill.ability:type_name -> meurpg.rules.v1.Ability
@@ -16640,159 +16919,165 @@ var file_meurpg_rules_v1_rules_proto_depIdxs = []int32{
 	12,  // 74: meurpg.rules.v1.DailyChoice.kind:type_name -> meurpg.rules.v1.DailyChoiceKind
 	11,  // 75: meurpg.rules.v1.DailyChoice.until_rest:type_name -> meurpg.rules.v1.RestBound
 	4,   // 76: meurpg.rules.v1.Spellcasting.ability:type_name -> meurpg.rules.v1.Ability
-	108, // 77: meurpg.rules.v1.CharacterSpell.spell:type_name -> meurpg.rules.v1.Spell
-	108, // 78: meurpg.rules.v1.GrantedSpell.spell:type_name -> meurpg.rules.v1.Spell
-	14,  // 79: meurpg.rules.v1.Attack.kind:type_name -> meurpg.rules.v1.AttackKind
+	110, // 77: meurpg.rules.v1.CharacterSpell.spell:type_name -> meurpg.rules.v1.Spell
+	110, // 78: meurpg.rules.v1.GrantedSpell.spell:type_name -> meurpg.rules.v1.Spell
+	15,  // 79: meurpg.rules.v1.Attack.kind:type_name -> meurpg.rules.v1.AttackKind
 	4,   // 80: meurpg.rules.v1.Attack.save_ability:type_name -> meurpg.rules.v1.Ability
-	71,  // 81: meurpg.rules.v1.Attack.damage_dice:type_name -> meurpg.rules.v1.DiceFormula
-	71,  // 82: meurpg.rules.v1.Attack.versatile_damage_dice:type_name -> meurpg.rules.v1.DiceFormula
-	13,  // 83: meurpg.rules.v1.Attack.grip:type_name -> meurpg.rules.v1.VersatileGrip
-	86,  // 84: meurpg.rules.v1.Attack.bonus_parts:type_name -> meurpg.rules.v1.AttackBonusPart
-	94,  // 85: meurpg.rules.v1.Content.abilities:type_name -> meurpg.rules.v1.AbilityInfo
-	96,  // 86: meurpg.rules.v1.Content.races:type_name -> meurpg.rules.v1.Race
-	97,  // 87: meurpg.rules.v1.Content.subraces:type_name -> meurpg.rules.v1.Subrace
-	98,  // 88: meurpg.rules.v1.Content.classes:type_name -> meurpg.rules.v1.CharacterClass
-	101, // 89: meurpg.rules.v1.Content.subclasses:type_name -> meurpg.rules.v1.Subclass
-	104, // 90: meurpg.rules.v1.Content.backgrounds:type_name -> meurpg.rules.v1.Background
-	105, // 91: meurpg.rules.v1.Content.skills:type_name -> meurpg.rules.v1.Skill
-	106, // 92: meurpg.rules.v1.Content.armor:type_name -> meurpg.rules.v1.Armor
-	107, // 93: meurpg.rules.v1.Content.weapons:type_name -> meurpg.rules.v1.Weapon
-	108, // 94: meurpg.rules.v1.Content.spells:type_name -> meurpg.rules.v1.Spell
-	93,  // 95: meurpg.rules.v1.Content.challenge_ratings:type_name -> meurpg.rules.v1.ChallengeRating
-	92,  // 96: meurpg.rules.v1.Content.languages:type_name -> meurpg.rules.v1.NamedKey
-	92,  // 97: meurpg.rules.v1.Content.proficiencies:type_name -> meurpg.rules.v1.NamedKey
-	92,  // 98: meurpg.rules.v1.Content.damage_types:type_name -> meurpg.rules.v1.NamedKey
-	15,  // 99: meurpg.rules.v1.NamedKey.kind:type_name -> meurpg.rules.v1.NamedKeyKind
-	4,   // 100: meurpg.rules.v1.AbilityInfo.ability:type_name -> meurpg.rules.v1.Ability
-	53,  // 101: meurpg.rules.v1.Race.ability_bonuses:type_name -> meurpg.rules.v1.AbilityScores
-	95,  // 102: meurpg.rules.v1.Race.choice_bonus_sets:type_name -> meurpg.rules.v1.BonusSet
-	53,  // 103: meurpg.rules.v1.Subrace.ability_bonuses:type_name -> meurpg.rules.v1.AbilityScores
-	4,   // 104: meurpg.rules.v1.CharacterClass.saving_throws:type_name -> meurpg.rules.v1.Ability
-	99,  // 105: meurpg.rules.v1.CharacterClass.skill_choice:type_name -> meurpg.rules.v1.SkillChoice
-	100, // 106: meurpg.rules.v1.CharacterClass.spellcasting:type_name -> meurpg.rules.v1.ClassSpellcasting
-	4,   // 107: meurpg.rules.v1.ClassSpellcasting.ability:type_name -> meurpg.rules.v1.Ability
-	16,  // 108: meurpg.rules.v1.ClassSpellcasting.preparation:type_name -> meurpg.rules.v1.SpellPreparation
-	103, // 109: meurpg.rules.v1.Subclass.spellcasting:type_name -> meurpg.rules.v1.SubclassSpellcasting
-	102, // 110: meurpg.rules.v1.Subclass.always_prepared:type_name -> meurpg.rules.v1.SubclassAlwaysPrepared
-	4,   // 111: meurpg.rules.v1.SubclassSpellcasting.ability:type_name -> meurpg.rules.v1.Ability
-	16,  // 112: meurpg.rules.v1.SubclassSpellcasting.preparation:type_name -> meurpg.rules.v1.SpellPreparation
-	4,   // 113: meurpg.rules.v1.Skill.ability:type_name -> meurpg.rules.v1.Ability
-	17,  // 114: meurpg.rules.v1.Armor.category:type_name -> meurpg.rules.v1.ArmorCategory
-	18,  // 115: meurpg.rules.v1.Weapon.category:type_name -> meurpg.rules.v1.WeaponCategory
-	91,  // 116: meurpg.rules.v1.ListContentResponse.content:type_name -> meurpg.rules.v1.Content
-	113, // 117: meurpg.rules.v1.ListMagicItemsResponse.items:type_name -> meurpg.rules.v1.MagicItemOption
-	114, // 118: meurpg.rules.v1.MagicItemOption.variants:type_name -> meurpg.rules.v1.MagicItemVariant
-	108, // 119: meurpg.rules.v1.ListSpellsResponse.spells:type_name -> meurpg.rules.v1.Spell
-	119, // 120: meurpg.rules.v1.GetSpellDetailsResponse.spell:type_name -> meurpg.rules.v1.SpellDetails
-	108, // 121: meurpg.rules.v1.SpellDetails.spell:type_name -> meurpg.rules.v1.Spell
-	122, // 122: meurpg.rules.v1.SpellDetails.casting_time:type_name -> meurpg.rules.v1.SpellCastingTime
-	123, // 123: meurpg.rules.v1.SpellDetails.range:type_name -> meurpg.rules.v1.SpellRange
-	124, // 124: meurpg.rules.v1.SpellDetails.components:type_name -> meurpg.rules.v1.SpellComponents
-	125, // 125: meurpg.rules.v1.SpellDetails.duration:type_name -> meurpg.rules.v1.SpellDuration
-	26,  // 126: meurpg.rules.v1.SpellDetails.attack_type:type_name -> meurpg.rules.v1.SpellAttackType
-	126, // 127: meurpg.rules.v1.SpellDetails.save:type_name -> meurpg.rules.v1.SpellSave
-	127, // 128: meurpg.rules.v1.SpellDetails.damage:type_name -> meurpg.rules.v1.SpellDamage
-	164, // 129: meurpg.rules.v1.SpellDetails.heal_by_slot_level:type_name -> meurpg.rules.v1.SpellDetails.HealBySlotLevelEntry
-	121, // 130: meurpg.rules.v1.SpellDetails.hit_point_effect:type_name -> meurpg.rules.v1.SpellHitPointEffect
-	120, // 131: meurpg.rules.v1.SpellDetails.target:type_name -> meurpg.rules.v1.SpellTarget
-	28,  // 132: meurpg.rules.v1.SpellDetails.damage_choice:type_name -> meurpg.rules.v1.SpellDamageChoice
-	19,  // 133: meurpg.rules.v1.SpellTarget.kind:type_name -> meurpg.rules.v1.SpellTargetKind
-	20,  // 134: meurpg.rules.v1.SpellTarget.shape:type_name -> meurpg.rules.v1.SpellAreaShape
-	21,  // 135: meurpg.rules.v1.SpellHitPointEffect.kind:type_name -> meurpg.rules.v1.SpellHitPointEffectKind
-	22,  // 136: meurpg.rules.v1.SpellCastingTime.unit:type_name -> meurpg.rules.v1.CastingTimeUnit
-	23,  // 137: meurpg.rules.v1.SpellRange.kind:type_name -> meurpg.rules.v1.SpellRangeKind
-	24,  // 138: meurpg.rules.v1.SpellDuration.kind:type_name -> meurpg.rules.v1.SpellDurationKind
-	25,  // 139: meurpg.rules.v1.SpellDuration.unit:type_name -> meurpg.rules.v1.SpellDurationUnit
-	4,   // 140: meurpg.rules.v1.SpellSave.ability:type_name -> meurpg.rules.v1.Ability
-	27,  // 141: meurpg.rules.v1.SpellSave.on_success:type_name -> meurpg.rules.v1.SpellSaveSuccess
-	165, // 142: meurpg.rules.v1.SpellDamage.by_slot_level:type_name -> meurpg.rules.v1.SpellDamage.BySlotLevelEntry
-	166, // 143: meurpg.rules.v1.SpellDamage.by_character_level:type_name -> meurpg.rules.v1.SpellDamage.ByCharacterLevelEntry
-	132, // 144: meurpg.rules.v1.TurnOptions.economy:type_name -> meurpg.rules.v1.TurnEconomy
-	137, // 145: meurpg.rules.v1.TurnOptions.attacks:type_name -> meurpg.rules.v1.AttackOption
-	139, // 146: meurpg.rules.v1.TurnOptions.spells:type_name -> meurpg.rules.v1.SpellOption
-	144, // 147: meurpg.rules.v1.TurnOptions.standard_actions:type_name -> meurpg.rules.v1.ActionOption
-	144, // 148: meurpg.rules.v1.TurnOptions.feature_actions:type_name -> meurpg.rules.v1.ActionOption
-	135, // 149: meurpg.rules.v1.TurnOptions.jumps:type_name -> meurpg.rules.v1.JumpLimits
-	129, // 150: meurpg.rules.v1.TurnOptions.mount:type_name -> meurpg.rules.v1.MountOptions
-	130, // 151: meurpg.rules.v1.MountOptions.mounts:type_name -> meurpg.rules.v1.MountChoice
-	29,  // 152: meurpg.rules.v1.MountOptions.dismount_refusal:type_name -> meurpg.rules.v1.MountRefusal
-	131, // 153: meurpg.rules.v1.MountOptions.landing:type_name -> meurpg.rules.v1.MountSquare
-	29,  // 154: meurpg.rules.v1.MountChoice.refusal:type_name -> meurpg.rules.v1.MountRefusal
-	133, // 155: meurpg.rules.v1.TurnEconomy.action:type_name -> meurpg.rules.v1.EconomyState
-	133, // 156: meurpg.rules.v1.TurnEconomy.bonus_action:type_name -> meurpg.rules.v1.EconomyState
-	133, // 157: meurpg.rules.v1.TurnEconomy.reaction:type_name -> meurpg.rules.v1.EconomyState
-	134, // 158: meurpg.rules.v1.TurnEconomy.movement:type_name -> meurpg.rules.v1.MovementLeft
-	31,  // 159: meurpg.rules.v1.DisabledReason.code:type_name -> meurpg.rules.v1.DisabledReasonCode
-	9,   // 160: meurpg.rules.v1.DisabledReason.recharge:type_name -> meurpg.rules.v1.Recharge
-	85,  // 161: meurpg.rules.v1.AttackOption.attack:type_name -> meurpg.rules.v1.Attack
-	136, // 162: meurpg.rules.v1.AttackOption.reason:type_name -> meurpg.rules.v1.DisabledReason
-	32,  // 163: meurpg.rules.v1.AttackOption.bonus_rule:type_name -> meurpg.rules.v1.BonusAttackRule
-	138, // 164: meurpg.rules.v1.AttackOption.power_attacks:type_name -> meurpg.rules.v1.PowerAttackOption
-	9,   // 165: meurpg.rules.v1.PowerAttackOption.recharge:type_name -> meurpg.rules.v1.Recharge
-	108, // 166: meurpg.rules.v1.SpellOption.spell:type_name -> meurpg.rules.v1.Spell
-	10,  // 167: meurpg.rules.v1.SpellOption.economy:type_name -> meurpg.rules.v1.ActionEconomy
-	136, // 168: meurpg.rules.v1.SpellOption.reason:type_name -> meurpg.rules.v1.DisabledReason
-	143, // 169: meurpg.rules.v1.SpellOption.slots:type_name -> meurpg.rules.v1.SlotChoice
-	142, // 170: meurpg.rules.v1.SpellOption.metamagic_options:type_name -> meurpg.rules.v1.MetamagicOption
-	140, // 171: meurpg.rules.v1.SpellOption.grant:type_name -> meurpg.rules.v1.SpellGrantOption
-	141, // 172: meurpg.rules.v1.SpellOption.table_options:type_name -> meurpg.rules.v1.SpellTableOption
-	70,  // 173: meurpg.rules.v1.ActionOption.action:type_name -> meurpg.rules.v1.Action
-	136, // 174: meurpg.rules.v1.ActionOption.reason:type_name -> meurpg.rules.v1.DisabledReason
-	33,  // 175: meurpg.rules.v1.ActionOption.use_scope:type_name -> meurpg.rules.v1.UseScope
-	35,  // 176: meurpg.rules.v1.ActionOption.target_who:type_name -> meurpg.rules.v1.FeatureTargetWho
-	145, // 177: meurpg.rules.v1.ActionOption.choices:type_name -> meurpg.rules.v1.FeatureChoice
-	30,  // 178: meurpg.rules.v1.ListCreaturesRequest.size:type_name -> meurpg.rules.v1.CreatureSize
-	148, // 179: meurpg.rules.v1.ListCreaturesResponse.creatures:type_name -> meurpg.rules.v1.CreatureSummary
-	151, // 180: meurpg.rules.v1.GetCreatureResponse.creature:type_name -> meurpg.rules.v1.Creature
-	148, // 181: meurpg.rules.v1.Creature.summary:type_name -> meurpg.rules.v1.CreatureSummary
-	152, // 182: meurpg.rules.v1.Creature.abilities:type_name -> meurpg.rules.v1.CreatureAbilityScore
-	153, // 183: meurpg.rules.v1.Creature.saving_throws:type_name -> meurpg.rules.v1.CreatureBonus
-	153, // 184: meurpg.rules.v1.Creature.skills:type_name -> meurpg.rules.v1.CreatureBonus
-	155, // 185: meurpg.rules.v1.Creature.vulnerabilities:type_name -> meurpg.rules.v1.CreatureDamageModifier
-	155, // 186: meurpg.rules.v1.Creature.resistances:type_name -> meurpg.rules.v1.CreatureDamageModifier
-	155, // 187: meurpg.rules.v1.Creature.immunities:type_name -> meurpg.rules.v1.CreatureDamageModifier
-	154, // 188: meurpg.rules.v1.Creature.condition_immunities:type_name -> meurpg.rules.v1.CreatureNamedKey
-	79,  // 189: meurpg.rules.v1.Creature.senses:type_name -> meurpg.rules.v1.Sense
-	156, // 190: meurpg.rules.v1.Creature.traits:type_name -> meurpg.rules.v1.CreatureTrait
-	157, // 191: meurpg.rules.v1.Creature.actions:type_name -> meurpg.rules.v1.CreatureAction
-	156, // 192: meurpg.rules.v1.Creature.reactions:type_name -> meurpg.rules.v1.CreatureTrait
-	156, // 193: meurpg.rules.v1.Creature.legendary_actions:type_name -> meurpg.rules.v1.CreatureTrait
-	4,   // 194: meurpg.rules.v1.CreatureAbilityScore.ability:type_name -> meurpg.rules.v1.Ability
-	4,   // 195: meurpg.rules.v1.CreatureBonus.ability:type_name -> meurpg.rules.v1.Ability
-	154, // 196: meurpg.rules.v1.CreatureDamageModifier.types:type_name -> meurpg.rules.v1.CreatureNamedKey
-	160, // 197: meurpg.rules.v1.CreatureAction.damage:type_name -> meurpg.rules.v1.CreatureDamagePart
-	161, // 198: meurpg.rules.v1.CreatureAction.save:type_name -> meurpg.rules.v1.CreatureSave
-	162, // 199: meurpg.rules.v1.CreatureAction.multiattack:type_name -> meurpg.rules.v1.CreatureMultiattackRoutine
-	36,  // 200: meurpg.rules.v1.CreatureAction.kind:type_name -> meurpg.rules.v1.CreatureActionKind
-	37,  // 201: meurpg.rules.v1.CreatureAction.plan_class:type_name -> meurpg.rules.v1.CreatureActionClass
-	158, // 202: meurpg.rules.v1.CreatureAction.hit_condition:type_name -> meurpg.rules.v1.CreatureHitCondition
-	159, // 203: meurpg.rules.v1.CreatureAction.area:type_name -> meurpg.rules.v1.CreatureArea
-	38,  // 204: meurpg.rules.v1.CreatureArea.shape:type_name -> meurpg.rules.v1.CreatureAreaShape
-	4,   // 205: meurpg.rules.v1.CreatureSave.ability:type_name -> meurpg.rules.v1.Ability
-	27,  // 206: meurpg.rules.v1.CreatureSave.on_success:type_name -> meurpg.rules.v1.SpellSaveSuccess
-	160, // 207: meurpg.rules.v1.CreatureSave.damage:type_name -> meurpg.rules.v1.CreatureDamagePart
-	163, // 208: meurpg.rules.v1.CreatureMultiattackRoutine.attacks:type_name -> meurpg.rules.v1.CreatureAttackCount
-	109, // 209: meurpg.rules.v1.ContentService.ListContent:input_type -> meurpg.rules.v1.ListContentRequest
-	115, // 210: meurpg.rules.v1.ContentService.GetSpellDetails:input_type -> meurpg.rules.v1.GetSpellDetailsRequest
-	116, // 211: meurpg.rules.v1.ContentService.ListSpells:input_type -> meurpg.rules.v1.ListSpellsRequest
-	111, // 212: meurpg.rules.v1.ContentService.ListMagicItems:input_type -> meurpg.rules.v1.ListMagicItemsRequest
-	146, // 213: meurpg.rules.v1.ContentService.ListCreatures:input_type -> meurpg.rules.v1.ListCreaturesRequest
-	149, // 214: meurpg.rules.v1.ContentService.GetCreature:input_type -> meurpg.rules.v1.GetCreatureRequest
-	39,  // 215: meurpg.rules.v1.ContentService.ListTrapPresets:input_type -> meurpg.rules.v1.ListTrapPresetsRequest
-	41,  // 216: meurpg.rules.v1.ContentService.ListLightPresets:input_type -> meurpg.rules.v1.ListLightPresetsRequest
-	110, // 217: meurpg.rules.v1.ContentService.ListContent:output_type -> meurpg.rules.v1.ListContentResponse
-	118, // 218: meurpg.rules.v1.ContentService.GetSpellDetails:output_type -> meurpg.rules.v1.GetSpellDetailsResponse
-	117, // 219: meurpg.rules.v1.ContentService.ListSpells:output_type -> meurpg.rules.v1.ListSpellsResponse
-	112, // 220: meurpg.rules.v1.ContentService.ListMagicItems:output_type -> meurpg.rules.v1.ListMagicItemsResponse
-	147, // 221: meurpg.rules.v1.ContentService.ListCreatures:output_type -> meurpg.rules.v1.ListCreaturesResponse
-	150, // 222: meurpg.rules.v1.ContentService.GetCreature:output_type -> meurpg.rules.v1.GetCreatureResponse
-	40,  // 223: meurpg.rules.v1.ContentService.ListTrapPresets:output_type -> meurpg.rules.v1.ListTrapPresetsResponse
-	42,  // 224: meurpg.rules.v1.ContentService.ListLightPresets:output_type -> meurpg.rules.v1.ListLightPresetsResponse
-	217, // [217:225] is the sub-list for method output_type
-	209, // [209:217] is the sub-list for method input_type
-	209, // [209:209] is the sub-list for extension type_name
-	209, // [209:209] is the sub-list for extension extendee
-	0,   // [0:209] is the sub-list for field type_name
+	72,  // 81: meurpg.rules.v1.Attack.damage_dice:type_name -> meurpg.rules.v1.DiceFormula
+	72,  // 82: meurpg.rules.v1.Attack.versatile_damage_dice:type_name -> meurpg.rules.v1.DiceFormula
+	14,  // 83: meurpg.rules.v1.Attack.grip:type_name -> meurpg.rules.v1.VersatileGrip
+	88,  // 84: meurpg.rules.v1.Attack.figures:type_name -> meurpg.rules.v1.DamageFigure
+	88,  // 85: meurpg.rules.v1.Attack.figure_in_force:type_name -> meurpg.rules.v1.DamageFigure
+	88,  // 86: meurpg.rules.v1.Attack.app_figure:type_name -> meurpg.rules.v1.DamageFigure
+	87,  // 87: meurpg.rules.v1.Attack.bonus_parts:type_name -> meurpg.rules.v1.AttackBonusPart
+	13,  // 88: meurpg.rules.v1.DamageFigure.kind:type_name -> meurpg.rules.v1.DamageFigureKind
+	72,  // 89: meurpg.rules.v1.DamageFigure.damage_dice:type_name -> meurpg.rules.v1.DiceFormula
+	96,  // 90: meurpg.rules.v1.Content.abilities:type_name -> meurpg.rules.v1.AbilityInfo
+	98,  // 91: meurpg.rules.v1.Content.races:type_name -> meurpg.rules.v1.Race
+	99,  // 92: meurpg.rules.v1.Content.subraces:type_name -> meurpg.rules.v1.Subrace
+	100, // 93: meurpg.rules.v1.Content.classes:type_name -> meurpg.rules.v1.CharacterClass
+	103, // 94: meurpg.rules.v1.Content.subclasses:type_name -> meurpg.rules.v1.Subclass
+	106, // 95: meurpg.rules.v1.Content.backgrounds:type_name -> meurpg.rules.v1.Background
+	107, // 96: meurpg.rules.v1.Content.skills:type_name -> meurpg.rules.v1.Skill
+	108, // 97: meurpg.rules.v1.Content.armor:type_name -> meurpg.rules.v1.Armor
+	109, // 98: meurpg.rules.v1.Content.weapons:type_name -> meurpg.rules.v1.Weapon
+	110, // 99: meurpg.rules.v1.Content.spells:type_name -> meurpg.rules.v1.Spell
+	95,  // 100: meurpg.rules.v1.Content.challenge_ratings:type_name -> meurpg.rules.v1.ChallengeRating
+	94,  // 101: meurpg.rules.v1.Content.languages:type_name -> meurpg.rules.v1.NamedKey
+	94,  // 102: meurpg.rules.v1.Content.proficiencies:type_name -> meurpg.rules.v1.NamedKey
+	94,  // 103: meurpg.rules.v1.Content.damage_types:type_name -> meurpg.rules.v1.NamedKey
+	16,  // 104: meurpg.rules.v1.NamedKey.kind:type_name -> meurpg.rules.v1.NamedKeyKind
+	4,   // 105: meurpg.rules.v1.AbilityInfo.ability:type_name -> meurpg.rules.v1.Ability
+	54,  // 106: meurpg.rules.v1.Race.ability_bonuses:type_name -> meurpg.rules.v1.AbilityScores
+	97,  // 107: meurpg.rules.v1.Race.choice_bonus_sets:type_name -> meurpg.rules.v1.BonusSet
+	54,  // 108: meurpg.rules.v1.Subrace.ability_bonuses:type_name -> meurpg.rules.v1.AbilityScores
+	4,   // 109: meurpg.rules.v1.CharacterClass.saving_throws:type_name -> meurpg.rules.v1.Ability
+	101, // 110: meurpg.rules.v1.CharacterClass.skill_choice:type_name -> meurpg.rules.v1.SkillChoice
+	102, // 111: meurpg.rules.v1.CharacterClass.spellcasting:type_name -> meurpg.rules.v1.ClassSpellcasting
+	4,   // 112: meurpg.rules.v1.ClassSpellcasting.ability:type_name -> meurpg.rules.v1.Ability
+	17,  // 113: meurpg.rules.v1.ClassSpellcasting.preparation:type_name -> meurpg.rules.v1.SpellPreparation
+	105, // 114: meurpg.rules.v1.Subclass.spellcasting:type_name -> meurpg.rules.v1.SubclassSpellcasting
+	104, // 115: meurpg.rules.v1.Subclass.always_prepared:type_name -> meurpg.rules.v1.SubclassAlwaysPrepared
+	4,   // 116: meurpg.rules.v1.SubclassSpellcasting.ability:type_name -> meurpg.rules.v1.Ability
+	17,  // 117: meurpg.rules.v1.SubclassSpellcasting.preparation:type_name -> meurpg.rules.v1.SpellPreparation
+	4,   // 118: meurpg.rules.v1.Skill.ability:type_name -> meurpg.rules.v1.Ability
+	18,  // 119: meurpg.rules.v1.Armor.category:type_name -> meurpg.rules.v1.ArmorCategory
+	19,  // 120: meurpg.rules.v1.Weapon.category:type_name -> meurpg.rules.v1.WeaponCategory
+	93,  // 121: meurpg.rules.v1.ListContentResponse.content:type_name -> meurpg.rules.v1.Content
+	115, // 122: meurpg.rules.v1.ListMagicItemsResponse.items:type_name -> meurpg.rules.v1.MagicItemOption
+	116, // 123: meurpg.rules.v1.MagicItemOption.variants:type_name -> meurpg.rules.v1.MagicItemVariant
+	110, // 124: meurpg.rules.v1.ListSpellsResponse.spells:type_name -> meurpg.rules.v1.Spell
+	121, // 125: meurpg.rules.v1.GetSpellDetailsResponse.spell:type_name -> meurpg.rules.v1.SpellDetails
+	110, // 126: meurpg.rules.v1.SpellDetails.spell:type_name -> meurpg.rules.v1.Spell
+	124, // 127: meurpg.rules.v1.SpellDetails.casting_time:type_name -> meurpg.rules.v1.SpellCastingTime
+	125, // 128: meurpg.rules.v1.SpellDetails.range:type_name -> meurpg.rules.v1.SpellRange
+	126, // 129: meurpg.rules.v1.SpellDetails.components:type_name -> meurpg.rules.v1.SpellComponents
+	127, // 130: meurpg.rules.v1.SpellDetails.duration:type_name -> meurpg.rules.v1.SpellDuration
+	27,  // 131: meurpg.rules.v1.SpellDetails.attack_type:type_name -> meurpg.rules.v1.SpellAttackType
+	128, // 132: meurpg.rules.v1.SpellDetails.save:type_name -> meurpg.rules.v1.SpellSave
+	129, // 133: meurpg.rules.v1.SpellDetails.damage:type_name -> meurpg.rules.v1.SpellDamage
+	166, // 134: meurpg.rules.v1.SpellDetails.heal_by_slot_level:type_name -> meurpg.rules.v1.SpellDetails.HealBySlotLevelEntry
+	123, // 135: meurpg.rules.v1.SpellDetails.hit_point_effect:type_name -> meurpg.rules.v1.SpellHitPointEffect
+	122, // 136: meurpg.rules.v1.SpellDetails.target:type_name -> meurpg.rules.v1.SpellTarget
+	29,  // 137: meurpg.rules.v1.SpellDetails.damage_choice:type_name -> meurpg.rules.v1.SpellDamageChoice
+	20,  // 138: meurpg.rules.v1.SpellTarget.kind:type_name -> meurpg.rules.v1.SpellTargetKind
+	21,  // 139: meurpg.rules.v1.SpellTarget.shape:type_name -> meurpg.rules.v1.SpellAreaShape
+	22,  // 140: meurpg.rules.v1.SpellHitPointEffect.kind:type_name -> meurpg.rules.v1.SpellHitPointEffectKind
+	23,  // 141: meurpg.rules.v1.SpellCastingTime.unit:type_name -> meurpg.rules.v1.CastingTimeUnit
+	24,  // 142: meurpg.rules.v1.SpellRange.kind:type_name -> meurpg.rules.v1.SpellRangeKind
+	25,  // 143: meurpg.rules.v1.SpellDuration.kind:type_name -> meurpg.rules.v1.SpellDurationKind
+	26,  // 144: meurpg.rules.v1.SpellDuration.unit:type_name -> meurpg.rules.v1.SpellDurationUnit
+	4,   // 145: meurpg.rules.v1.SpellSave.ability:type_name -> meurpg.rules.v1.Ability
+	28,  // 146: meurpg.rules.v1.SpellSave.on_success:type_name -> meurpg.rules.v1.SpellSaveSuccess
+	167, // 147: meurpg.rules.v1.SpellDamage.by_slot_level:type_name -> meurpg.rules.v1.SpellDamage.BySlotLevelEntry
+	168, // 148: meurpg.rules.v1.SpellDamage.by_character_level:type_name -> meurpg.rules.v1.SpellDamage.ByCharacterLevelEntry
+	134, // 149: meurpg.rules.v1.TurnOptions.economy:type_name -> meurpg.rules.v1.TurnEconomy
+	139, // 150: meurpg.rules.v1.TurnOptions.attacks:type_name -> meurpg.rules.v1.AttackOption
+	141, // 151: meurpg.rules.v1.TurnOptions.spells:type_name -> meurpg.rules.v1.SpellOption
+	146, // 152: meurpg.rules.v1.TurnOptions.standard_actions:type_name -> meurpg.rules.v1.ActionOption
+	146, // 153: meurpg.rules.v1.TurnOptions.feature_actions:type_name -> meurpg.rules.v1.ActionOption
+	137, // 154: meurpg.rules.v1.TurnOptions.jumps:type_name -> meurpg.rules.v1.JumpLimits
+	131, // 155: meurpg.rules.v1.TurnOptions.mount:type_name -> meurpg.rules.v1.MountOptions
+	132, // 156: meurpg.rules.v1.MountOptions.mounts:type_name -> meurpg.rules.v1.MountChoice
+	30,  // 157: meurpg.rules.v1.MountOptions.dismount_refusal:type_name -> meurpg.rules.v1.MountRefusal
+	133, // 158: meurpg.rules.v1.MountOptions.landing:type_name -> meurpg.rules.v1.MountSquare
+	30,  // 159: meurpg.rules.v1.MountChoice.refusal:type_name -> meurpg.rules.v1.MountRefusal
+	135, // 160: meurpg.rules.v1.TurnEconomy.action:type_name -> meurpg.rules.v1.EconomyState
+	135, // 161: meurpg.rules.v1.TurnEconomy.bonus_action:type_name -> meurpg.rules.v1.EconomyState
+	135, // 162: meurpg.rules.v1.TurnEconomy.reaction:type_name -> meurpg.rules.v1.EconomyState
+	136, // 163: meurpg.rules.v1.TurnEconomy.movement:type_name -> meurpg.rules.v1.MovementLeft
+	32,  // 164: meurpg.rules.v1.DisabledReason.code:type_name -> meurpg.rules.v1.DisabledReasonCode
+	9,   // 165: meurpg.rules.v1.DisabledReason.recharge:type_name -> meurpg.rules.v1.Recharge
+	86,  // 166: meurpg.rules.v1.AttackOption.attack:type_name -> meurpg.rules.v1.Attack
+	138, // 167: meurpg.rules.v1.AttackOption.reason:type_name -> meurpg.rules.v1.DisabledReason
+	33,  // 168: meurpg.rules.v1.AttackOption.bonus_rule:type_name -> meurpg.rules.v1.BonusAttackRule
+	140, // 169: meurpg.rules.v1.AttackOption.power_attacks:type_name -> meurpg.rules.v1.PowerAttackOption
+	9,   // 170: meurpg.rules.v1.PowerAttackOption.recharge:type_name -> meurpg.rules.v1.Recharge
+	110, // 171: meurpg.rules.v1.SpellOption.spell:type_name -> meurpg.rules.v1.Spell
+	10,  // 172: meurpg.rules.v1.SpellOption.economy:type_name -> meurpg.rules.v1.ActionEconomy
+	138, // 173: meurpg.rules.v1.SpellOption.reason:type_name -> meurpg.rules.v1.DisabledReason
+	145, // 174: meurpg.rules.v1.SpellOption.slots:type_name -> meurpg.rules.v1.SlotChoice
+	144, // 175: meurpg.rules.v1.SpellOption.metamagic_options:type_name -> meurpg.rules.v1.MetamagicOption
+	142, // 176: meurpg.rules.v1.SpellOption.grant:type_name -> meurpg.rules.v1.SpellGrantOption
+	143, // 177: meurpg.rules.v1.SpellOption.table_options:type_name -> meurpg.rules.v1.SpellTableOption
+	71,  // 178: meurpg.rules.v1.ActionOption.action:type_name -> meurpg.rules.v1.Action
+	138, // 179: meurpg.rules.v1.ActionOption.reason:type_name -> meurpg.rules.v1.DisabledReason
+	34,  // 180: meurpg.rules.v1.ActionOption.use_scope:type_name -> meurpg.rules.v1.UseScope
+	36,  // 181: meurpg.rules.v1.ActionOption.target_who:type_name -> meurpg.rules.v1.FeatureTargetWho
+	147, // 182: meurpg.rules.v1.ActionOption.choices:type_name -> meurpg.rules.v1.FeatureChoice
+	31,  // 183: meurpg.rules.v1.ListCreaturesRequest.size:type_name -> meurpg.rules.v1.CreatureSize
+	150, // 184: meurpg.rules.v1.ListCreaturesResponse.creatures:type_name -> meurpg.rules.v1.CreatureSummary
+	153, // 185: meurpg.rules.v1.GetCreatureResponse.creature:type_name -> meurpg.rules.v1.Creature
+	150, // 186: meurpg.rules.v1.Creature.summary:type_name -> meurpg.rules.v1.CreatureSummary
+	154, // 187: meurpg.rules.v1.Creature.abilities:type_name -> meurpg.rules.v1.CreatureAbilityScore
+	155, // 188: meurpg.rules.v1.Creature.saving_throws:type_name -> meurpg.rules.v1.CreatureBonus
+	155, // 189: meurpg.rules.v1.Creature.skills:type_name -> meurpg.rules.v1.CreatureBonus
+	157, // 190: meurpg.rules.v1.Creature.vulnerabilities:type_name -> meurpg.rules.v1.CreatureDamageModifier
+	157, // 191: meurpg.rules.v1.Creature.resistances:type_name -> meurpg.rules.v1.CreatureDamageModifier
+	157, // 192: meurpg.rules.v1.Creature.immunities:type_name -> meurpg.rules.v1.CreatureDamageModifier
+	156, // 193: meurpg.rules.v1.Creature.condition_immunities:type_name -> meurpg.rules.v1.CreatureNamedKey
+	80,  // 194: meurpg.rules.v1.Creature.senses:type_name -> meurpg.rules.v1.Sense
+	158, // 195: meurpg.rules.v1.Creature.traits:type_name -> meurpg.rules.v1.CreatureTrait
+	159, // 196: meurpg.rules.v1.Creature.actions:type_name -> meurpg.rules.v1.CreatureAction
+	158, // 197: meurpg.rules.v1.Creature.reactions:type_name -> meurpg.rules.v1.CreatureTrait
+	158, // 198: meurpg.rules.v1.Creature.legendary_actions:type_name -> meurpg.rules.v1.CreatureTrait
+	4,   // 199: meurpg.rules.v1.CreatureAbilityScore.ability:type_name -> meurpg.rules.v1.Ability
+	4,   // 200: meurpg.rules.v1.CreatureBonus.ability:type_name -> meurpg.rules.v1.Ability
+	156, // 201: meurpg.rules.v1.CreatureDamageModifier.types:type_name -> meurpg.rules.v1.CreatureNamedKey
+	162, // 202: meurpg.rules.v1.CreatureAction.damage:type_name -> meurpg.rules.v1.CreatureDamagePart
+	163, // 203: meurpg.rules.v1.CreatureAction.save:type_name -> meurpg.rules.v1.CreatureSave
+	164, // 204: meurpg.rules.v1.CreatureAction.multiattack:type_name -> meurpg.rules.v1.CreatureMultiattackRoutine
+	37,  // 205: meurpg.rules.v1.CreatureAction.kind:type_name -> meurpg.rules.v1.CreatureActionKind
+	38,  // 206: meurpg.rules.v1.CreatureAction.plan_class:type_name -> meurpg.rules.v1.CreatureActionClass
+	160, // 207: meurpg.rules.v1.CreatureAction.hit_condition:type_name -> meurpg.rules.v1.CreatureHitCondition
+	161, // 208: meurpg.rules.v1.CreatureAction.area:type_name -> meurpg.rules.v1.CreatureArea
+	88,  // 209: meurpg.rules.v1.CreatureAction.figures:type_name -> meurpg.rules.v1.DamageFigure
+	39,  // 210: meurpg.rules.v1.CreatureArea.shape:type_name -> meurpg.rules.v1.CreatureAreaShape
+	4,   // 211: meurpg.rules.v1.CreatureSave.ability:type_name -> meurpg.rules.v1.Ability
+	28,  // 212: meurpg.rules.v1.CreatureSave.on_success:type_name -> meurpg.rules.v1.SpellSaveSuccess
+	162, // 213: meurpg.rules.v1.CreatureSave.damage:type_name -> meurpg.rules.v1.CreatureDamagePart
+	165, // 214: meurpg.rules.v1.CreatureMultiattackRoutine.attacks:type_name -> meurpg.rules.v1.CreatureAttackCount
+	111, // 215: meurpg.rules.v1.ContentService.ListContent:input_type -> meurpg.rules.v1.ListContentRequest
+	117, // 216: meurpg.rules.v1.ContentService.GetSpellDetails:input_type -> meurpg.rules.v1.GetSpellDetailsRequest
+	118, // 217: meurpg.rules.v1.ContentService.ListSpells:input_type -> meurpg.rules.v1.ListSpellsRequest
+	113, // 218: meurpg.rules.v1.ContentService.ListMagicItems:input_type -> meurpg.rules.v1.ListMagicItemsRequest
+	148, // 219: meurpg.rules.v1.ContentService.ListCreatures:input_type -> meurpg.rules.v1.ListCreaturesRequest
+	151, // 220: meurpg.rules.v1.ContentService.GetCreature:input_type -> meurpg.rules.v1.GetCreatureRequest
+	40,  // 221: meurpg.rules.v1.ContentService.ListTrapPresets:input_type -> meurpg.rules.v1.ListTrapPresetsRequest
+	42,  // 222: meurpg.rules.v1.ContentService.ListLightPresets:input_type -> meurpg.rules.v1.ListLightPresetsRequest
+	112, // 223: meurpg.rules.v1.ContentService.ListContent:output_type -> meurpg.rules.v1.ListContentResponse
+	120, // 224: meurpg.rules.v1.ContentService.GetSpellDetails:output_type -> meurpg.rules.v1.GetSpellDetailsResponse
+	119, // 225: meurpg.rules.v1.ContentService.ListSpells:output_type -> meurpg.rules.v1.ListSpellsResponse
+	114, // 226: meurpg.rules.v1.ContentService.ListMagicItems:output_type -> meurpg.rules.v1.ListMagicItemsResponse
+	149, // 227: meurpg.rules.v1.ContentService.ListCreatures:output_type -> meurpg.rules.v1.ListCreaturesResponse
+	152, // 228: meurpg.rules.v1.ContentService.GetCreature:output_type -> meurpg.rules.v1.GetCreatureResponse
+	41,  // 229: meurpg.rules.v1.ContentService.ListTrapPresets:output_type -> meurpg.rules.v1.ListTrapPresetsResponse
+	43,  // 230: meurpg.rules.v1.ContentService.ListLightPresets:output_type -> meurpg.rules.v1.ListLightPresetsResponse
+	223, // [223:231] is the sub-list for method output_type
+	215, // [215:223] is the sub-list for method input_type
+	215, // [215:215] is the sub-list for extension type_name
+	215, // [215:215] is the sub-list for extension extendee
+	0,   // [0:215] is the sub-list for field type_name
 }
 
 func init() { file_meurpg_rules_v1_rules_proto_init() }
@@ -16806,8 +17091,8 @@ func file_meurpg_rules_v1_rules_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_meurpg_rules_v1_rules_proto_rawDesc), len(file_meurpg_rules_v1_rules_proto_rawDesc)),
-			NumEnums:      39,
-			NumMessages:   128,
+			NumEnums:      40,
+			NumMessages:   129,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

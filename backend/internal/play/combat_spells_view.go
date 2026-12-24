@@ -190,7 +190,7 @@ func (s *Service) castProto(ctx context.Context, res combatResult, ev actionEven
 	byID := combatantsByID(cs)
 	caster := byID[ev.Actor]
 	out := castHeaderProto(ev, v, caster)
-	out.ZoneLaid = zonedef.Laid(ctx, ev.Key, ev.Placed, ev.Failed, (&keyNames{s: s, campaignID: res.session.CampaignID}).rulesContent)
+	out.ZoneLaid = zonedef.Laid(ctx, ev.Key, ev.keptArea(), ev.Failed, (&keyNames{s: s, campaignID: res.session.CampaignID}).rulesContent)
 	content, err := s.roster.RulesContent(ctx, nil, res.session.CampaignID)
 	if err != nil {
 		return nil, s.dbError(ctx, "read the content for the cast's result", err)
