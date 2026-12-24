@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	campaignsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/campaigns/v1"
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
@@ -21,24 +22,27 @@ import (
 
 const keptSentence = "Manter a concentração: vantagem"
 
+// vigilSubclass makes a table subclass of the class that gives the flag, and returns its key.
+func (a *armed) vigilSubclass(t *testing.T, class string) string {
+	t.Helper()
+	res, err := a.master.table.CreateTableEntry(t.Context(), connect.NewRequest(&rulesv1.CreateTableEntryRequest{
+		CampaignId: a.campaignID,
+		Body:       &rulesv1.CreateTableEntryRequest_TableSubclass{TableSubclass: flagSubclass(class, flagEffect(rules.FlagConcentrationAdvantage), "")},
+	}))
+	if err != nil {
+		t.Fatalf("CreateTableEntry() error = %v", err)
+	}
+	return res.Msg.GetEntry().GetKey()
+}
+
 // newVigilParty is the party of the flag tests with Toren at level 9 (he has Indomitable) and Pensantus with a cantrip that
 // asks a Constitution save.
 func newVigilParty(t *testing.T) *armed {
 	t.Helper()
 	return newArmedWith(t, func(a *armed) {
-		entry := func(class string) string {
-			res, err := a.master.table.CreateTableEntry(t.Context(), connect.NewRequest(&rulesv1.CreateTableEntryRequest{
-				CampaignId: a.campaignID,
-				Body:       &rulesv1.CreateTableEntryRequest_TableSubclass{TableSubclass: flagSubclass(class, flagEffect(rules.FlagConcentrationAdvantage), "")},
-			}))
-			if err != nil {
-				t.Fatalf("CreateTableEntry() error = %v", err)
-			}
-			return res.Msg.GetEntry().GetKey()
-		}
-		a.toren = a.caio.heroWith(t, a.campaignID, "Toren", classLevel("class:fighter", 9, entry("class:fighter")),
+		a.toren = a.caio.heroWith(t, a.campaignID, "Toren", classLevel("class:fighter", 9, a.vigilSubclass(t, "class:fighter")),
 			abilities(16, 13, 14, 10, 10), []string{longsword}, nil, []string{"feature:fighter-fighting-style-defense"})
-		a.pens = a.ana.heroWith(t, a.campaignID, "Pensantus", classLevel("class:wizard", 3, entry("class:wizard")),
+		a.pens = a.ana.heroWith(t, a.campaignID, "Pensantus", classLevel("class:wizard", 3, a.vigilSubclass(t, "class:wizard")),
 			&rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8}, nil, []string{fireBolt, poisonSpray}, nil)
 		a.bri = a.bia.hero(t, a.campaignID, "Brisa", "class:fighter", "race:human", 2, scores16(), []string{rapier}, nil)
 	})
@@ -134,6 +138,39 @@ func TestTheConcentrationSaveOfAFlagHolderTakesTwoTypedFaces(t *testing.T) {
 	res, err := a.resolveConcentration(t, a.ana, e, w.GetId(), typedTwoFaces(2, 18))
 	if err != nil || !res.GetResult().GetKept() || res.GetResult().GetSave().GetCountedIndex() != 1 {
 		t.Errorf("ResolveConcentrationSave(2, 18) = %v, %v; want the 18 to keep it", res.GetResult(), err)
+	}
+}
+
+// The master's ask rolls the save of an NPC at once, with no window.
+func TestTheConcentrationSaveOfAnNPCFlagHolderIsRolledAtOnceWithTwoD20(t *testing.T) {
+	t.Parallel()
+	a := newVigilParty(t)
+	made, err := a.master.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
+		CampaignId: a.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_BOSS, Name: "Acolyte",
+		Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
+			BaseScores: scores16(), RaceKey: "race:human", Classes: []*charactersv1.ClassLevel{classLevel("class:wizard", 3, a.vigilSubclass(t, "class:wizard"))},
+		}}},
+	}))
+	if err != nil {
+		t.Fatalf("CreateCharacter(Acolyte) error = %v", err)
+	}
+	e := a.start(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: made.Msg.GetCharacter().GetId(), Hidden: new(false)}},
+		npcRolls: []int{3},
+		players:  map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 1},
+		at:       map[string][2]int32{"Toren": {3, 3}, "Acolyte": {4, 3}, "Pensantus": {10, 3}, "Brisa": {4, 4}},
+	})
+	a.concentrate(t, "Acolyte", webSpell)
+	a.h.roller.queue(3, 18)
+	if _, err := a.askConcentration(t, a.master, e, "Acolyte", 10, newKey()); err != nil {
+		t.Fatalf("AskConcentrationSave() error = %v", err)
+	}
+	if got := a.concentratingOn(t, "Acolyte"); got != webSpell {
+		t.Errorf("the Acolyte concentrates on %q after 3 and 18, want %q", got, webSpell)
+	}
+	entries := a.reactionEntries(t, e)
+	if !slices.ContainsFunc(entries, func(en *playv1.CombatLogEntry) bool { return strings.Contains(en.GetReactionTextPt(), "1d20 (18)") }) {
+		t.Errorf("the lines = %v, want one that counts the 18", entries)
 	}
 }
 
