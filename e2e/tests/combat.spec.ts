@@ -467,7 +467,48 @@ test('o goblin do mestre ataca: ele vê a CA, aplica o dano (os PV do jogador mu
   }
 });
 
-test('o mestre ajusta os PV de um NPC em "Dano/Cura", e o jogador não vê um goblin escondido no registro', { tag: ['@MR-012', '@RN-02', '@RN-20'] }, async ({ browser }) => {
+/** The player's "Ver mapa" opens the whole map, which follows the master's move, and the way back brings the fight again. */
+async function playerWatchesMapMove(m: Page, p: Page, campaignId: string, goblinId: string) {
+  await p.getByRole('button', { name: 'Ver mapa' }).click();
+  await expect(p.getByRole('heading', { level: 1, name: 'Emboscada na estrada' })).toBeVisible();
+  const open = p.locator('app-move-page');
+  await expect(open.getByText(/Goblin 2, coluna 15, linha 11/)).toHaveCount(1);
+  const now = await getEncounterRPC(m, campaignId);
+  const moved = await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: now.id, combatantId: goblinId, col: 13, row: 10 });
+  await waitForEncounterRevision([m, p], moved);
+  await expect(open.getByText(/Goblin 2, coluna 14, linha 11/)).toHaveCount(1);
+  await p.getByRole('button', { name: 'Voltar à sessão' }).click();
+  await expect(p.getByRole('heading', { name: 'Vez do mestre' })).toBeVisible();
+}
+
+/** Revealing names the hidden goblin to the player, and hiding him takes the name away again. */
+async function revealsAndHides(m: Page, p: Page, goblinId: string) {
+  const order = p.getByRole('list', { name: 'Ordem de iniciativa' });
+  const row = m.locator(`app-order-list li.row[data-combatant="${goblinId}"]`);
+  await openOrderRow(m, 'Goblin 1');
+  await expect(order).toContainText('Goblin 2');
+  await expect(order).not.toContainText('Goblin 1');
+  await row.getByRole('button', { name: 'Revelar aos jogadores' }).click();
+  await expect(row.getByText('Só você vê este combatente.')).toHaveCount(0);
+  await expect(order).toContainText('Goblin 1');
+
+  await m.getByRole('button', { name: 'Mais ações para Goblin 1' }).click();
+  await m.getByRole('menuitem', { name: 'Esconder' }).click();
+  await expect(row.getByText('Só você vê este combatente.')).toBeVisible();
+  await expect(order).not.toContainText('Goblin 1');
+}
+
+/** A removed NPC leaves the master's order and the player's. */
+async function removesNpc(m: Page, p: Page) {
+  await openOrderRow(m, 'Goblin 2');
+  await m.getByRole('button', { name: 'Mais ações para Goblin 2' }).click();
+  await m.getByRole('menuitem', { name: 'Remover do combate' }).click();
+  await m.getByRole('alertdialog', { name: 'Remover Goblin 2' }).getByRole('button', { name: 'Remover', exact: true }).click();
+  await expect(m.locator('app-order-list').getByRole('button', { name: /^Goblin 2/ })).toHaveCount(0);
+  await expect(p.getByRole('list', { name: 'Ordem de iniciativa' })).not.toContainText('Goblin 2');
+}
+
+test('o mestre ajusta PV, mostra, esconde e remove um NPC; o jogador vê o mapa e não lê o goblin escondido', { tag: ['@MR-012', '@RN-02', '@RN-20'] }, async ({ browser }) => {
   test.setTimeout(180_000);
   const { m, p, campaignId, table, done } = await actingTable(browser, 'Dano e cura', { Pensantus: 15, 'Capitão Goblin': 12, 'Goblin 1': 20, 'Goblin 2': 4 }, ['Goblin 1'], undefined, {}, {
     'Capitão Goblin': [11, 5],
@@ -522,6 +563,10 @@ test('o mestre ajusta os PV de um NPC em "Dano/Cura", e o jogador não vê um go
     await m.getByRole('button', { name: 'Salvar ajuste' }).click();
     await expect.poll(async () => (await getEncounterRPC(m, campaignId)).combatants.find((c) => c.id === goblin2.id)?.hitPointsCurrent).toBe(7);
     expect(table.campaignId).toBe(campaignId);
+
+    await playerWatchesMapMove(m, p, campaignId, goblin2.id);
+    await revealsAndHides(m, p, enc.combatants.find((c) => c.label === 'Goblin 1')!.id);
+    await removesNpc(m, p);
   } finally {
     await done();
   }
