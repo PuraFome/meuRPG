@@ -135,8 +135,23 @@ async function walkFoglessPicker({ table, mp }: LightScene, look: Look): Promise
   await look(mp, 'npc-sem-nevoa');
 }
 
+/** The mark on the master's live list of the open scene's actions. */
+async function walkLiveList({ table, mp }: LightScene, look: Look): Promise<void> {
+  await openListeningSceneRPC(mp, table);
+  await mp.goto(sessionRoute(table.campaignId));
+  // On a wide screen the master's session opens on the map; the scene's tab holds the list.
+  if (mp.viewportSize()!.width >= 768) {
+    await mp.getByRole('tab', { name: 'Cena' }).click();
+  }
+  const row = mp.getByRole('region', { name: 'Ações e rolagens' }).locator('.sa__item').filter({ hasText: HEARD });
+  await expect(row).toContainText('Pela audição ou pelo olfato');
+  await row.scrollIntoViewIfNeeded();
+  await look(mp, 'lista-ao-vivo');
+}
+
 export const lightWalks = {
   form: { walk: walkActionForm, options: {} },
+  list: { walk: walkLiveList, options: {} },
   ask: { walk: walkAskAndRoll, options: {} },
   scene: { walk: walkSceneReason, options: {} },
   unseen: { walk: walkUnseenAttack, options: {} },

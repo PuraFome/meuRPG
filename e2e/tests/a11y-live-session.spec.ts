@@ -2584,7 +2584,7 @@ for (const [colorScheme, width, place] of [
 ] as const) {
   test(`os testes de Percepção com a luz passam no axe e nas conferências de layout ${place}`, { tag: ['@a11y', '@MR-036'] }, async ({ browser }) => {
     test.setTimeout(240_000);
-    await scanLight(browser, ['ask', 'scene'], colorScheme, width);
+    await scanLight(browser, ['list', 'ask', 'scene'], colorScheme, width);
   });
 }
 
