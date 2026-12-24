@@ -47,8 +47,9 @@ No "added" line is written: the rider's line is the act's, and the effect's end 
 A target immune to it reads as passing the save when the rider has one.
 With none, the row goes on and gives nothing: no condition, one inert modifier that nothing counts (`effectmods.Inert`), and no label of its own.
 The master and the target's own player read the row as it is (the immunity is on that character's sheet), so no turn option of that character is blocked.
-Every other player and the table screen read the target as if the effect held it: conditions, their names and chip come from the effect's definition, by the row's key, in one place (`feature_effect_told.go`, and `toldConditions` for a row that went home with a character).
-Rolls and previews stay true: no die and no advantage appears that does not hold, so a player can tell from a roll's mode that a condition is not in force.
+Every other player and the table screen read the target as if the effect held it: conditions, their names and chip come from the conditions the inert modifier keeps from the moment the row lands (`effectmods.Told`), so that editing the rider mid-effect changes neither target; `feature_effect_told.go` is the one place, for the combat and for a row that went home with a character.
+The log's line of the conditions the master marks is told the same way: on a creature with a feature's effect, held or not, the event keeps beside the true lists the ones the other players read (`cond_told`, `cond_told_before`), in one order.
+What the app enforces is true to whoever acts with it: the movement a joint turn has left, for its partner or driver, is the creature's own, and rolls and previews stay true: no die and no advantage appears that does not hold, so a player can tell from a roll's mode that a condition is not in force.
 The rider's line is the same for every player; only the master's says why (`CombatLogHitRider.no_effect_pt`).
 
 ## A rider spent by a roll
