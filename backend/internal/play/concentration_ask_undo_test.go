@@ -39,7 +39,7 @@ func TestUndoKindConcentrationSaveAskedWaiting(t *testing.T) {
 	e := a.closeFight(t)
 	a.concentrate(t, "Pensantus", webSpell)
 	w := newUndoWatch(t, a)
-	a.askRun(t, w, e, "an ask that waits", "Pensantus", closedWindow("concentration_save", "spell=spell:web", "taken=10", "target=#"))
+	a.askRun(t, w, e, "an ask that waits", "Pensantus", closedWindow("concentration_save", "spell=spell:web", "asked=true", "taken=10", "target=#"))
 }
 
 func TestUndoKindConcentrationSaveAskedKept(t *testing.T) {
@@ -49,7 +49,7 @@ func TestUndoKindConcentrationSaveAskedKept(t *testing.T) {
 	a.concentrate(t, "Goblin", webSpell)
 	w := newUndoWatch(t, a)
 	a.h.roller.queue(20)
-	a.askRun(t, w, e, "an ask rolled and kept", "Goblin", answeredWindow("spell=spell:web", "taken=10", "target=#"))
+	a.askRun(t, w, e, "an ask rolled and kept", "Goblin", answeredWindow("spell=spell:web", "asked=true", "taken=10", "target=#"))
 }
 
 // The Goblin concentrates on a Heroism that is on Toren, with the temporary hit points it gave: the failed save ends both.
@@ -75,7 +75,7 @@ func TestUndoKindConcentrationSaveAskedFailedWithAnEffectAndTemporaryHitPoints(t
 	a.concentrate(t, "Goblin", heroismSpell)
 	w := newUndoWatch(t, a)
 	a.h.roller.queue(1)
-	a.askRun(t, w, e, "an ask that fails and ends an effect", "Goblin", answeredWindow("spell=spell:heroism", "taken=10", "target=#"))
+	a.askRun(t, w, e, "an ask that fails and ends an effect", "Goblin", answeredWindow("spell=spell:heroism", "asked=true", "taken=10", "target=#"))
 }
 
 func TestUndoKindConcentrationSaveAskedOfACreature(t *testing.T) {
@@ -84,5 +84,5 @@ func TestUndoKindConcentrationSaveAskedOfACreature(t *testing.T) {
 	a.concentrate(t, "Lobo", webSpell)
 	w := newUndoWatch(t, a)
 	a.h.roller.queue(1)
-	a.askRun(t, w, e, "an ask that a creature fails", "Lobo", answeredWindow("spell=spell:web", "taken=10", "target=#"))
+	a.askRun(t, w, e, "an ask that a creature fails", "Lobo", answeredWindow("spell=spell:web", "asked=true", "taken=10", "target=#"))
 }

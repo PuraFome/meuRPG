@@ -350,11 +350,8 @@ func (s *Service) concentrationAnswer(ctx context.Context, m authz.Membership, r
 		return connect.NewResponse(&playv1.ResolveConcentrationSaveResponse{Encounter: out, InspirationOffer: run.offer, LuckyOffer: run.lucky, HeldRollOffer: run.held}), nil
 	}
 	out, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
-		changed := res.released                             // a kept save releases nothing: of a window that held nothing, only the master hears of it
-		if re := run.made.Reaction; re != nil && !re.Kept { // none when the save was only handed to the master
-			changed = append(changed, run.made.Actor)
-		}
-		s.publishSaveAnswered(ctx, m.CampaignID, d, run.quiet, changed)
+		// A kept save releases nothing: of a window that holds nothing, only the master hears of it.
+		s.publishSaveAnswered(ctx, m.CampaignID, d, run.quiet, res.released)
 		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, !run.made.Secret && !run.made.AttackerHidden)
 	})
 	if err != nil {
@@ -431,7 +428,7 @@ func (s *Service) writeConcentrationSave(ctx context.Context, c *combatTx, call 
 		return nil, err
 	}
 	master := call.m.Role == authz.RoleMaster
-	t, err := concentrationTriggerOf(w, call, master)
+	t, err := concentrationTriggerOf(w, call, master, reactor)
 	if err != nil {
 		return nil, err
 	}
@@ -443,7 +440,6 @@ func (s *Service) writeConcentrationSave(ctx context.Context, c *combatTx, call 
 		return nil, err
 	}
 	dc := clamp32(reaction.ConcentrationDC(int(t.Taken)), 0, math.MaxInt32)
-	t.Quiet = t.Quiet && reactor.Hidden // only an ask holds nothing, and of a creature shown since, it is answered as any
 	ev := actionEvent{Round: c.enc.Round, Secret: reactor.Hidden, Actor: reactor.ID, Target: t.Actor, Key: t.Key, Pending: t.Pending}
 	c.hushAnswer(t, &ev)
 	ev.Reaction = &reactionEvent{Kind: string(reaction.Concentration), Window: w.ID, ByMaster: master, Spell: t.Spell, Held: t.HeldSpell, SaveDC: dc}
@@ -473,11 +469,12 @@ func (s *Service) writeConcentrationSave(ctx context.Context, c *combatTx, call 
 
 // concentrationTriggerOf is the trigger of a concentration window, refused when the window is of another
 // kind or the answer is not the answering member's to give.
-func concentrationTriggerOf(w playdb.ReactionWindow, call concentrationCall, master bool) (windowTrigger, error) {
+func concentrationTriggerOf(w playdb.ReactionWindow, call concentrationCall, master bool, reactor playdb.Combatant) (windowTrigger, error) {
 	if w.Kind != string(reaction.Concentration) {
 		return windowTrigger{}, connect.NewError(connect.CodeInvalidArgument, errors.New("this window is not a concentration save: use AnswerReaction"))
 	}
 	t := windowTriggerOf(w)
+	t.Quiet = t.Quiet && (call.handOver || !t.Asked || reactor.Hidden) // an ask's mark follows the creature as it is now
 	return t, refuseSaveAnswer(t, master, call.keep, call.handOver)
 }
 
