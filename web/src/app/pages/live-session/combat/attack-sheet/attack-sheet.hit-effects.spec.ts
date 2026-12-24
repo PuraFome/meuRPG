@@ -10,6 +10,8 @@ import {
   CombatantSide,
   DiceRollSchema,
   EncounterMode,
+  HitRiderKind,
+  HitRiderOfferSchema,
   TargetInReachSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
@@ -64,7 +66,10 @@ const pending = (
 describe('AttackSheet: the hit effect that keeps waiting after a miss (#577)', () => {
   const rollAttack = vi.fn();
 
-  function open(effects: LastingEffect[]) {
+  function open(
+    effects: LastingEffect[],
+    hitRiders: MessageInitShape<typeof HitRiderOfferSchema>[] = [],
+  ) {
     const toren = combatant({
       id: 't',
       label: 'Toren',
@@ -79,6 +84,7 @@ describe('AttackSheet: the hit effect that keeps waiting after a miss (#577)', (
         mode: EncounterMode.THEATRE,
         currentCombatantId: 't',
         combatants: [toren, combatant({ id: 'cap', label: 'Capitão Goblin' })],
+        hitRiders: hitRiders.map((o) => create(HitRiderOfferSchema, o)),
       }),
     );
     const data: AttackSheetData = {
@@ -183,5 +189,40 @@ describe('AttackSheet: the hit effect that keeps waiting after a miss (#577)', (
     const { el, attack } = open([pending('a', 'Golpe Marcante', 'next_hit', { casterId: 'x' })]);
     await attack(AttackOutcome.MISS);
     expect(plain(el.textContent)).not.toContain('continua esperando');
+  });
+
+  const rider = (id: string, actionNamePt: string, over: object = {}) => ({
+    id,
+    kind: HitRiderKind.FEATURE,
+    attackerId: 't',
+    targetId: 'cap',
+    actionNamePt,
+    ...over,
+  });
+  const left = (el: HTMLElement) =>
+    [...el.querySelectorAll('.sheet__note')].map((n) => plain(n.textContent));
+
+  it('says on the last step what is left to decide, above what was spent (#869)', async () => {
+    const { el, attack } = open([], [rider('r1', 'Explosão Repulsiva')]);
+    await attack(AttackOutcome.MISS);
+    const notes = left(el);
+    const i = notes.indexOf('hourglass_emptyFalta decidir: Explosão Repulsiva.');
+    expect(i).toBeGreaterThanOrEqual(0);
+    expect(notes[i + 1]).toMatch(/^info/);
+  });
+
+  it('joins the names by "e", each once, and leaves out another attacker (#869)', async () => {
+    const { el, attack } = open(
+      [],
+      [
+        rider('r1', 'Explosão Repulsiva'),
+        rider('r2', 'Puxão Sombrio'),
+        rider('r3', 'Explosão Repulsiva', { targetId: 't' }),
+        rider('r4', 'Onda de Choque', { attackerId: 'cap' }),
+      ],
+    );
+    await attack(AttackOutcome.MISS);
+    expect(left(el).join('|')).toContain('Falta decidir: Explosão Repulsiva e Puxão Sombrio.');
+    expect(plain(el.textContent)).not.toContain('Onda de Choque');
   });
 });

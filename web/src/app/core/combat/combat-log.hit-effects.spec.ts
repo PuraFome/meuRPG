@@ -285,6 +285,23 @@ describe('the log lines of a push or a pull a feature offered', () => {
     expect(text(line)).toBe(' dispensou Puxão Sombrio em Zumbi 1');
   });
 
+  it('says a creature that did not move, with the same list of what stops it', () => {
+    const line = offer({ choice: HitRiderChoice.PULL, pushedFt: 0, pushStopped: true });
+    expect(text(line)).toBe(
+      ' usou Puxão Sombrio em Zumbi 1: não saiu do lugar: parede, porta, borda do mapa ou criatura',
+    );
+  });
+
+  it('says a refusal of an unnamed feature', () => {
+    const line = offer({
+      choice: HitRiderChoice.DECLINE,
+      result: HitRiderLogResult.DECLINED,
+      sourceNamePt: '',
+      pushedFt: 0,
+    });
+    expect(text(line)).toBe(' dispensou uma característica em Zumbi 1');
+  });
+
   it('keeps an unnamed feature of an NPC apart from the monk', () => {
     expect(text(offer({ sourceNamePt: '' }))).toBe(
       ' usou uma característica em Zumbi 1: empurrão de 3 m · 2 quadrados',

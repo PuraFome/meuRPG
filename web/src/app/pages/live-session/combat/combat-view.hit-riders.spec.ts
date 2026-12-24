@@ -95,9 +95,11 @@ async function open(
     over?: object;
     lines?: () => Line[];
     use?: (...args: unknown[]) => unknown;
+    master?: boolean;
   } = {},
 ) {
   const view = mountCombatView({
+    master: opts.master,
     enc: fight(hitRiders, opts.over),
     api: {
       log: () => ({ rounds: [{ round: 2, entries: opts.lines?.() ?? [] }], undoableEventId: '' }),
@@ -392,5 +394,46 @@ describe('CombatView: the card of a push or a pull (#869)', () => {
     expect(el.querySelector('[data-testid="rider-error"]')).toBeNull();
     expect(cards()).toHaveLength(0);
     expect(text()).toContain('Explosão Repulsiva em Goblin 2 não vale mais.');
+  });
+});
+
+describe("CombatView: the master's card of a push or a pull (#869)", () => {
+  const brute = combatant({ id: 'n', label: 'Ogro', kind: CombatantKind.NPC });
+  const others = { combatants: [{ ...mirela, mine: false }, g1, g2, brute] };
+  const master = (riders: Offer[]) => open(riders, { master: true, over: others });
+
+  it('names the player in the title and the sentence, and says she decides', async () => {
+    const { cards, button, tap, sent } = await master([offer()]);
+    const [card] = cards();
+    expect(card.getAttribute('aria-label')).toBe('Mirela: Explosão Repulsiva em Goblin 2');
+    expect(plain(card.querySelector('.rider__text strong')!.textContent)).toBe(
+      'Mirela: Explosão Repulsiva',
+    );
+    expect(plain(card.textContent)).toContain('Empurra em linha reta, para longe de Mirela.');
+    expect(plain(card.textContent)).toContain('Mirela decide. Você pode responder por Mirela.');
+    await tap(button('Empurrar 3 m', card));
+    expect(sent()).toEqual([['r1', HitRiderChoice.PUSH, 10]]);
+  });
+
+  it('pulls toward the player', async () => {
+    const { cards } = await master([pull()]);
+    expect(plain(cards()[0].textContent)).toContain('Puxa em linha reta, na direção de Mirela.');
+  });
+
+  it('names the player once over the effects of one hit', async () => {
+    const { cards } = await master([offer(), pull()]);
+    const [card] = cards();
+    expect(card.getAttribute('aria-label')).toBe('Mirela: acerto em Goblin 2: 2 efeitos');
+    expect(plain(card.textContent)).toContain('Mirela: Acerto em Goblin 2 · 2 efeitos');
+    expect(plain(card.textContent)).toContain('para longe de Mirela.');
+    expect(plain(card.textContent)).toContain('Mirela decide. Você pode responder por Mirela.');
+  });
+
+  it("is the card of whoever answers for an NPC of the master's own", async () => {
+    const { cards } = await master([offer({ attackerId: 'n' })]);
+    const [card] = cards();
+    expect(card.getAttribute('aria-label')).toBe('Explosão Repulsiva em Goblin 2');
+    expect(plain(card.textContent)).toContain('para longe de você.');
+    expect(plain(card.textContent)).not.toContain('decide');
   });
 });
