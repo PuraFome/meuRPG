@@ -66,7 +66,10 @@ func (a *armed) moveKindCount(t *testing.T, kind string) int {
 	return n
 }
 
-var offerIDs = regexp.MustCompile(`"move_id": "[0-9a-f-]{36}"`)
+var (
+	offerIDs = regexp.MustCompile(`"move_id": "[0-9a-f-]{36}"`)
+	holdRuns = regexp.MustCompile(`"CreatedAt": "[^"]+", "EncounterID": "[0-9a-f-]{36}"`)
+)
 
 // lastMovePayload is the payload of the newest event of a kind, as the database
 // prints it, with the ids of the combat's combatants and users replaced by their
@@ -82,6 +85,7 @@ func (a *armed) lastMovePayload(t *testing.T, kind string) string {
 		payload = strings.ReplaceAll(payload, c.GetId(), "<"+c.GetLabel()+">")
 	}
 	payload = offerIDs.ReplaceAllString(payload, `"move_id": "<offers>"`) // a new UUID in every run
+	payload = holdRuns.ReplaceAllString(payload, `"CreatedAt": "<then>", "EncounterID": "<fight>"`)
 	for name, u := range map[string]*user{"master": a.master, "caio": a.caio, "ana": a.ana, "bia": a.bia} {
 		payload = strings.ReplaceAll(payload, u.id, "<user:"+name+">")
 	}
