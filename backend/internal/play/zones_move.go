@@ -231,7 +231,7 @@ func (s *Service) moveOnMap(ctx context.Context, c *combatTx, m authz.Membership
 // moveListed is the caster's move without a map: the new list replaces the old, and there is no distance to measure. The
 // caller lists the creatures they see; the master acting for a player's character, the ones that player sees.
 func (s *Service) moveListed(ctx context.Context, c *combatTx, m authz.Membership, z *zone, owner playdb.Combatant, ask zoneMoveAsk, forCaster bool) (actionEvent, error) {
-	listed, rammed, err := z.listedBy(ask, forCaster)
+	listed, rammed, err := zonemove.Listed{IDs: ask.listed, Rammed: ask.rammed, HasOrigin: ask.origin != nil, ByCaster: forCaster}.Read(z.def)
 	if err != nil {
 		return actionEvent{}, err
 	}
@@ -271,28 +271,6 @@ func (s *Service) moveListed(ctx context.Context, c *combatTx, m authz.Membershi
 	return ev, err
 }
 
-// listedBy reads the list a move without a map asks, and the creature the sphere hits, which is near it.
-func (z *zone) listedBy(ask zoneMoveAsk, forCaster bool) (listed zonedef.Members, rammed []string, err error) {
-	listed = zonedef.Members{}
-	for _, id := range ask.listed {
-		listed = append(listed, zonedef.Member{ID: id})
-	}
-	bad := func(msg string) error { return connect.NewError(connect.CodeInvalidArgument, errors.New(msg)) }
-	switch {
-	case ask.origin != nil:
-		err = bad("a combat without a map has no origin: list who is in the area")
-	case !forCaster:
-		err = bad("without a map the master sets who is in the area (SetSpellZoneMembers), or moves by_caster")
-	case !listed.WellFormed():
-		err = errZoneList()
-	case z.def.NearFt > 0 && len(listed) > 0, z.def.NearFt == 0 && ask.rammed != "":
-		err = bad("the sphere takes rammed_id alone, every other area combatant_ids")
-	case ask.rammed != "":
-		rammed, listed = []string{ask.rammed}, listed.With(ask.rammed, true)
-	}
-	return listed, rammed, err
-}
-
 // moveAndKeep spends what the move costs the caster, puts the area where it stops, hits whom it runs into and returns the
 // move's event with what its undo puts back.
 func (s *Service) moveAndKeep(ctx context.Context, c *combatTx, z *zone, owner playdb.Combatant, terrain grid.Terrain, roll zonemove.Roll, forCaster bool) (actionEvent, error) {
@@ -305,7 +283,7 @@ func (s *Service) moveAndKeep(ctx context.Context, c *combatTx, z *zone, owner p
 			return actionEvent{}, err
 		}
 	}
-	if err := s.relocate(ctx, c, z, terrain, roll.Stop, currentMark(c), c.enc.Round); err != nil {
+	if err := s.relocate(ctx, c, z, terrain, grid.Space{At: roll.Stop}, currentMark(c), c.enc.Round); err != nil {
 		return actionEvent{}, err
 	}
 	if err := s.ramInto(ctx, c, z, roll.Rammed); err != nil {
@@ -362,21 +340,13 @@ func zoneToMove(ctx context.Context, q *playdb.Queries, enc playdb.Encounter, cs
 	return z, owner, nil
 }
 
-// moveCost says whether the caster already spent what a move of the zone costs, and the reason that refuses it.
-func (z *zone) moveCost(owner playdb.Combatant) (bool, playv1.EncounterBlockedReason) {
-	if z.def.Movement == playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_BONUS_ACTION {
-		return owner.BonusActionUsed, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_BONUS_ACTION_USED
-	}
-	return owner.ActionUsed, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ACTION_USED
-}
-
 // mayMoveByHand checks what a move for the caster needs: the caster's turn, its cost still free and a square within the
 // distance. The master goes past a spent cost or the distance by confirming the warning; a player goes past neither.
 func (s *Service) mayMoveByHand(ctx context.Context, c *combatTx, z *zone, owner playdb.Combatant, ask zoneMoveAsk) error {
 	if err := s.mustActNow(ctx, c, owner); err != nil {
 		return err
 	}
-	if used, reason := z.moveCost(owner); used {
+	if used, reason := zonemove.Cost(z.def, owner.ActionUsed, owner.BonusActionUsed); used {
 		if err := c.takeEconomy(c.by, owner.ID, errEncounter(reason, "what moving the area costs is used this turn")); err != nil {
 			return err
 		}

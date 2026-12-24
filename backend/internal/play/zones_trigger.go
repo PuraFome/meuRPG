@@ -440,7 +440,7 @@ func carrierOf(cs []playdb.Combatant, who playdb.Combatant) playdb.Combatant {
 	return who
 }
 
-// spikeCatch hurts a creature for each square it crossed in a Spike Growth.
+// spikeCatch hurts a creature for each step on which it had a square in a Spike Growth.
 // Nobody is spared, and the same creature is hurt again on every move.
 // A flier is not: it moves over the ground, as the ground's difficult terrain costs it nothing.
 func (s *Service) spikeCatch(ctx context.Context, c *combatTx, z *zone, st zoneStep) error {
@@ -481,7 +481,7 @@ func (s *Service) spikesOnSpend(ctx context.Context, c *combatTx, cs []playdb.Co
 		if !ok {
 			continue
 		}
-		for _, who := range slices.DeleteFunc(slices.Clone(movers), func(o playdb.Combatant) bool { return !z.inside(o) }) {
+		for _, who := range slices.DeleteFunc(slices.Clone(movers), func(o playdb.Combatant) bool { return !z.inside(cs, o) }) {
 			k := zoneCatch{z: z, who: who, why: zoneWhyMove, round: c.enc.Round, times: times}
 			if err := s.catchWithoutSave(ctx, c, k, owner); err != nil {
 				return err
@@ -498,7 +498,7 @@ func withZoneSlow(cs []playdb.Combatant, zs []*zone) []playdb.Combatant {
 	for i, c := range cs {
 		slows := func(z *zone) bool {
 			owner, ok := combatantByID(cs, z.row.OwnerID)
-			return ok && z.members != nil && z.def.Slows && z.inside(c) && !z.spares(owner, c)
+			return ok && z.members != nil && z.def.Slows && z.inside(cs, c) && !z.spares(owner, c)
 		}
 		if !slices.ContainsFunc(zs, slows) {
 			continue

@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonemove"
 )
 
 // Who is in the area of a combat without a map: the master edits the list, and the caster's own move replaces it.
@@ -32,7 +33,7 @@ func (s *Service) SetSpellZoneMembers(
 	}
 	asked, seen := zonedef.OfAPI(req.Msg.GetMembers()), zonedef.OfAPI(req.Msg.GetSeen())
 	if !asked.WellFormed() || !seen.WellFormed() {
-		return nil, errZoneList()
+		return nil, zonemove.ErrList()
 	}
 	var done actionEvent // what the first call did; a repeated one reads its event
 	res, err := s.write(ctx, combatWrite{m: m, key: key, hash: idem.Hash(req.Msg), kind: eventZoneMembersSet, encounterID: encID}, func(c *combatTx) (any, error) {
@@ -59,10 +60,6 @@ func (s *Service) SetSpellZoneMembers(
 		}
 	}
 	return connect.NewResponse(&playv1.SetSpellZoneMembersResponse{Encounter: out, Added: done.ZoneMembers.Answer()}), nil
-}
-
-func errZoneList() error {
-	return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("list at most %d creatures, each once", zonedef.MaxListed))
 }
 
 // setMembersIn is the transaction of SetSpellZoneMembers. The event it returns is secret when no player reads a change.

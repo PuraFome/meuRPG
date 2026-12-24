@@ -1,6 +1,9 @@
 package grid
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // Door is the state of a square of the doors layer (MR-010, RN-26). The values
 // are what the four bits of a DoorLayer hold, and what the API's DoorState
@@ -233,3 +236,18 @@ func (t Terrain) ForPlayers() Terrain {
 // BlocksEffect says whether nothing passes through the square: it is off the grid, a wall or a door that hides what is
 // behind it.
 func (t Terrain) BlocksEffect(sq Square) bool { return t.wall(sq) }
+
+// WithOpened is the terrain with the doors on the squares open; t is left as it was.
+func (t Terrain) WithOpened(squares []Square) Terrain {
+	if len(squares) == 0 || t.Doors == nil {
+		return t
+	}
+	doors := DoorLayer{g: t.Doors.g, bits: slices.Clone(t.Doors.bits)}
+	for _, sq := range squares {
+		if doors.At(sq) != DoorNone {
+			doors.Set(sq.Col, sq.Row, DoorOpen)
+		}
+	}
+	t.Doors = &doors
+	return t
+}
