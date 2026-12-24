@@ -25,7 +25,12 @@ func cantripEntry(key, name string, rng TableRange, w *TableSpellWeaponAttack) T
 
 func cantripOverlay(t *testing.T, subclasses ...TableSubclass) *Content {
 	t.Helper()
-	return withOverlay(t, Overlay{Revision: 1, Subclasses: subclasses, Spells: []TableSpell{
+	return withOverlay(t, Overlay{Revision: 1, Subclasses: subclasses, Spells: cantripSpells()})
+}
+
+// cantripSpells are the two weapon attack cantrips of these tests.
+func cantripSpells() []TableSpell {
+	return []TableSpell{
 		cantripEntry(emberSpell, "Lâmina de Brasa", TableRange{Kind: RangeTouch}, &TableSpellWeaponAttack{
 			Hit: &TableSpellTierDamage{Type: "damage-type:thunder", PerTier: "1d8"},
 			Second: &TableSpellSecondCreature{WithinFt: 5, Damage: TableSpellTierDamage{
@@ -36,7 +41,7 @@ func cantripOverlay(t *testing.T, subclasses ...TableSubclass) *Content {
 			Hit:    &TableSpellTierDamage{Type: "damage-type:cold", Dice: "1d6", PerTier: "1d6"},
 			OnMove: &TableSpellTierDamage{Type: "damage-type:cold", PerTier: "1d8"},
 		}),
-	}})
+	}
 }
 
 func cantripBuild(class string, level int) Build {

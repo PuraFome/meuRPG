@@ -98,3 +98,82 @@ func TestAnAlwaysOnBonusOfAnotherTypeIsABonusPartOfTheCantripsLine(t *testing.T)
 		t.Errorf("DamageBonuses = %+v, want 3 of cold", a.DamageBonuses)
 	}
 }
+
+// weaponLinesWith derives a wizard of the level with the two weapon cantrips and one table feat of the effect.
+func weaponLinesWith(t *testing.T, level int, effect Effect) Derived {
+	t.Helper()
+	const feat = "feat:foco-ardente" + tableSuffix
+	o := Overlay{Revision: 1, Spells: cantripSpells(), Feats: []TableFeat{{
+		TableEntry: TableEntry{Key: feat, NamePT: "Foco Ardente"}, DescPT: []string{"Uma opção de magia."}, Effects: []Effect{effect},
+	}}}
+	b := cantripBuild("class:wizard", level)
+	b.Weapons = append(b.Weapons, "equipment:longsword")
+	b.Feats = []string{feat}
+	d := Derive(b, withOverlay(t, o))
+	if len(d.SpellModifiers) != 1 {
+		t.Fatalf("spell modifiers = %+v, want one: issues %+v", d.SpellModifiers, d.Issues)
+	}
+	return d
+}
+
+// checkCantripAdded checks the cantrip's line with the weapon has n more fixed damage than the weapon's own line, on
+// one and two hands.
+func checkCantripAdded(t *testing.T, d Derived, weapon string, n int) {
+	t.Helper()
+	line, ok := attackOf(d, emberSpell+"@"+weapon)
+	plain, plainOK := attackOf(d, weapon)
+	if !ok || !plainOK {
+		t.Fatalf("no lines of %s: %+v", weapon, d.Attacks)
+	}
+	want, two := plain.DamageDice, plain.VersatileDice
+	want.Bonus += n
+	if two.Count > 0 {
+		two.Bonus += n
+	}
+	if line.DamageDice != want || line.Damage != want.Text() || line.VersatileDice != two || line.VersatileDamage != two.Text() {
+		t.Errorf("%s: %q and %q (%+v), want %q and %q", line.Key, line.Damage, line.VersatileDamage, line.DamageDice, want.Text(), two.Text())
+	}
+}
+
+func TestAnAlwaysOnBonusDamageIsOnTheWeaponCantripsLineOnce(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name          string
+		level, n      int
+		appliesTo, of string
+	}{
+		{"cantrips", 5, 3, SpellAppliesCantrip, ""},
+		{"spells that deal damage", 5, 3, SpellAppliesDamageSpell, ""},
+		{"its school", 5, 3, "school:evocation", ""},
+		{"the type its hit adds", 5, 3, "damage-type:thunder", ""},
+		{"a bonus of the weapon's type", 5, 3, SpellAppliesCantrip, "damage-type:piercing"},
+		{"before the hit adds dice", 1, 3, SpellAppliesCantrip, ""},
+		{"the second creature's type is not the hit's", 5, 0, "damage-type:fire", ""},
+		{"another school", 5, 0, "school:necromancy", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			d := weaponLinesWith(t, tc.level, focusBonus(tc.appliesTo, "3", tc.of))
+			checkCantripAdded(t, d, "equipment:dagger", tc.n)
+		})
+	}
+}
+
+func TestABonusOfAnotherTypeIsABonusPartOfTheWeaponCantripsLine(t *testing.T) {
+	t.Parallel()
+	d := weaponLinesWith(t, 5, focusBonus(SpellAppliesCantrip, "3", "damage-type:cold"))
+	checkCantripAdded(t, d, "equipment:longsword", 0)
+	line, _ := attackOf(d, emberSpell+"@equipment:longsword")
+	if len(line.DamageBonuses) != 1 || line.DamageBonuses[0].Amount != 3 || line.DamageBonuses[0].DamageType != "damage-type:cold" {
+		t.Errorf("DamageBonuses = %+v, want 3 of cold", line.DamageBonuses)
+	}
+	if plain, _ := attackOf(d, "equipment:longsword"); len(plain.DamageBonuses) != 0 {
+		t.Errorf("the plain weapon line has bonuses: %+v", plain.DamageBonuses)
+	}
+}
+
+func TestAnOptionReachesAVersatileWeaponCantripOnBothGrips(t *testing.T) {
+	t.Parallel()
+	d := weaponLinesWith(t, 5, focusBonus(SpellAppliesCantrip, "3", ""))
+	checkCantripAdded(t, d, "equipment:longsword", 3)
+}

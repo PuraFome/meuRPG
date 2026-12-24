@@ -16,8 +16,9 @@ import (
 // effect. When Caio does not see the creature, the players read after its move what they read before it.
 
 const (
-	markChip = "Sofre dano se se mover"
-	markDice = "1d8"
+	markChip  = "Sofre dano se se mover"
+	markDice  = "1d8"
+	markSpell = "Lâmina de Brasa"
 )
 
 // markedTable is a table where Toren's cantrip has hit the target, whose turn it is.
@@ -28,7 +29,7 @@ func markedTable(t *testing.T, target string) *rollsTable {
 		w, ctx := rt.world, rt.t.Context()
 		key = must(w.master.table.CreateTableEntry(ctx, rq(&rulesv1.CreateTableEntryRequest{
 			CampaignId: w.campaign, Body: &rulesv1.CreateTableEntryRequest_TableSpell{TableSpell: &rulesv1.TableSpell{
-				NamePt: "Lâmina de Brasa", Level: 0, SchoolKey: "school:evocation",
+				NamePt: markSpell, Level: 0, SchoolKey: "school:evocation",
 				CastingTime: &rulesv1.TableSpellCastingTime{Unit: rulesv1.CastingTimeUnit_CASTING_TIME_UNIT_ACTION, Amount: 1},
 				Range:       &rulesv1.TableSpellRange{Kind: rulesv1.SpellRangeKind_SPELL_RANGE_KIND_TOUCH},
 				Duration:    &rulesv1.TableSpellDuration{Kind: rulesv1.SpellDurationKind_SPELL_DURATION_KIND_INSTANTANEOUS},
@@ -116,7 +117,7 @@ func (rt *rollsTable) screenSaysNothing(t *testing.T, step string) {
 		t.Fatalf("%s: the table screen shows no combat, so the scan proves nothing: %v", step, stage)
 	}
 	text := jsonOf(stage.GetCombat())
-	for _, needle := range []string{markDice, "de dano se", "se mover"} {
+	for _, needle := range []string{markDice, "de dano se", "se mover", "moveMarkNamePt"} {
 		if strings.Contains(text, needle) {
 			t.Errorf("%s: the table screen says %q: %s", step, needle, text)
 		}
@@ -141,6 +142,7 @@ func TestTheMarkOfAMoveAndItsDamageReachWhoReadsThem(t *testing.T) {
 			rt.screenSaysNothing(t, "marked")
 			rt.moveMarked(mover, target, col, row)
 			open := rt.wantWaitingMark(t, target)
+			rt.wantMarkNamed(t)
 			rt.screenSaysNothing(t, "waiting")
 			rt.damage(rt.caio, open, func(r *playv1.RollDamageRequest) { r.Roll = &playv1.RollDamageRequest_TypedSum{TypedSum: 5} })
 			rt.wantMarkLines(t, false, 5)
@@ -179,6 +181,21 @@ func (rt *rollsTable) wantWaitingMark(t *testing.T, target string) string {
 		t.Errorf("Ana reads the damages %v, want none of the caster's", got)
 	}
 	return open[0].GetId()
+}
+
+// wantMarkNamed checks the waiting damage names the mark's spell (move_mark_name_pt) to the caster's player and the
+// master, and that no read of another player carries the field.
+func (rt *rollsTable) wantMarkNamed(t *testing.T) {
+	t.Helper()
+	for _, p := range []*person{rt.master, rt.caio} {
+		if open := rt.waitingDamages(p, labelToren); len(open) != 1 || open[0].GetMoveMarkNamePt() != markSpell {
+			t.Errorf("%s reads the damages %v, want one that names %s", p.name, open, markSpell)
+		}
+	}
+	reads := jsonOf(rt.optionsOf(rt.ana, labelPens)) + jsonOf(rt.encounterOf(rt.ana)) + jsonOf(rt.logOf(rt.ana))
+	if strings.Contains(reads, "moveMarkNamePt") {
+		t.Errorf("Ana reads the name of the mark: %s", reads)
+	}
 }
 
 // wantMarkLines checks the one damage line of the master, Caio and Ana.
