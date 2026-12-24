@@ -189,9 +189,12 @@ export function pairOf(
   });
 }
 
+/** A sentence that names its side ("Você está na penumbra: desvantagem na Percepção"), rather than a bare label. */
+const NAMES_A_SIDE = /\b(des)?vantagem\b/i;
+
 /**
- * The circumstances behind the mode, one sentence each: "Vantagem: Ajuda de Orla", "Desvantagem: Envenenado". A bonus an
- * effect adds (`effect_bonus`, "Marca de Nanquim +3") says nothing of the mode: its label alone.
+ * The circumstances behind the mode, one sentence each: "Vantagem: Ajuda de Orla", "Desvantagem: Envenenado". A sentence that
+ * already names its side reads as it is. A bonus an effect adds (`effect_bonus`, "Marca de Nanquim +3") says nothing of the mode: its label alone.
  */
 export function noteLines(roll: Pick<CheckRoll, 'notes'>): readonly string[] {
   // A roll made with the Inspiração reads "Vantagem: Inspiração, Outra fonte": the notes that are only a label (the Inspiração
@@ -202,6 +205,8 @@ export function noteLines(roll: Pick<CheckRoll, 'notes'>): readonly string[] {
   const done = new Set<boolean>();
   for (const n of roll.notes) {
     if (n.kind === 'effect_bonus') {
+      out.push(n.labelPt);
+    } else if (NAMES_A_SIDE.test(n.labelPt)) {
       out.push(n.labelPt);
     } else if (!merged || !labelOnly(n)) {
       out.push(`${n.advantage ? 'Vantagem' : 'Desvantagem'}: ${n.labelPt}`);
