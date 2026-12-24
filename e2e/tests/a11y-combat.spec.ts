@@ -2636,10 +2636,13 @@ async function scanConcentrationLine(browser: Browser, colorScheme: 'light' | 'd
       await r.continue();
     });
     const eye = order.getByRole('button', { name: 'Mostrar Bênção aos jogadores' });
-    await eye.click();
-    await expect(eye).toHaveAttribute('aria-disabled', 'true');
-    await expectScreenPasses(m, `Linha de concentração, o olho esperando a resposta ${where}`);
-    release();
+    try {
+      await eye.click();
+      await expect(eye).toHaveAttribute('aria-disabled', 'true');
+      await expectScreenPasses(m, `Linha de concentração, o olho esperando a resposta ${where}`);
+    } finally {
+      release();
+    }
     await expect(order.getByRole('button', { name: 'Esconder Bênção dos jogadores' })).toBeFocused();
     await m.unroute(call);
     await expect(column.getByText('Concentração: Bênção', { exact: true })).toBeVisible();

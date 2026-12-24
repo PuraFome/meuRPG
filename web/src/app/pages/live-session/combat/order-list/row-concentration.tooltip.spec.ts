@@ -59,6 +59,7 @@ describe('the tooltip of the eye of a concentration', () => {
   it('opens nothing on touch', async () => {
     vi.useFakeTimers();
     const { fixture, eye, tooltip } = await setup(true);
+    eye.dispatchEvent(new MouseEvent('mouseenter')); // a touch platform has no hover: the stub took effect
     eye.dispatchEvent(new TouchEvent('touchstart', { targetTouches: [] }));
     await vi.advanceTimersByTimeAsync(PAST_LONG_PRESS_MS);
     await settle(fixture);
