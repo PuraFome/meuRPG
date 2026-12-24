@@ -257,17 +257,21 @@ export const toren: CharacterBuild = {
 export const torenSheet = { weaponKeys: ['equipment:longsword'], armorKey: 'equipment:chain-mail' };
 
 /**
- * A `before` of `tableForCombat`: makes a table race whose one trait offers a push of 3 m (10 ft) on each hit
- * (`hit_rider`, #869) and answers `build` with that race.
+ * A `before` of `tableForCombat`: makes a table race with one trait for each name, each of which offers a push of 3 m
+ * (10 ft) on each hit, or a pull after the first (`hit_rider`, #869), and answers `build` with that race.
  */
-export function withPushTrait(build: CharacterBuild, trait: string) {
+export function withPushTrait(build: CharacterBuild, ...names: string[]) {
   return async (campaignId: string, master: Page): Promise<CharacterBuild> => {
     const raceKey = await createEntryRPC(master, campaignId, 'tableRace', {
       namePt: 'Raça de Teste da Mesa',
       size: 'Medium',
       speedFt: 30,
       languages: ['language:common'],
-      traits: [{ namePt: trait, descPt: ['Texto de teste.'], effects: [{ type: 'hit_rider', forcedMove: 'push', forcedMoveFt: 10, frequency: 'each_hit' }] }],
+      traits: names.map((namePt, i) => ({
+        namePt,
+        descPt: ['Texto de teste.'],
+        effects: [{ type: 'hit_rider', forcedMove: i === 0 ? 'push' : 'pull', forcedMoveFt: 10, frequency: 'each_hit' }],
+      })),
     });
     return { ...build, raceKey, race: 'Raça de Teste da Mesa', subraceKey: undefined, subrace: undefined };
   };

@@ -2662,22 +2662,28 @@ test('a segunda criatura de um truque com arma passa no axe e nas conferências 
   await scanSecondCreature(browser, 'dark', 390, false);
 });
 
-/** The card of the push a hit offers (#869, boards nc-01 and nc-02): Toren has a trait of the table that pushes 3 m on each
- * hit, shoots Goblin 1 on the map and rolls the damage. The offer is scanned on the player's page or on the master's "Turno",
- * where it names Toren and says that he decides. */
-async function scanPushCard(browser: Browser, who: 'player' | 'master', colorScheme: 'light' | 'dark', width: number): Promise<void> {
+/** Where the card of a push or a pull is scanned, and the traits of the table that offer it. */
+interface PushScan {
+  readonly colorScheme: 'light' | 'dark';
+  readonly width: number;
+  readonly who: 'player' | 'master';
+  readonly traits: readonly string[];
+}
+
+/** Toren, with traits of the table that offer a push or a pull on each hit, shoots Goblin 1 on the map and rolls the
+ * damage; `scan` gets the page of `who`, where the offer waits. */
+async function onPushOffer(browser: Browser, { who, colorScheme, width, traits }: PushScan, scan: (page: Page) => Promise<void>): Promise<void> {
   const viewport = sizeOf(width);
   const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport, ...featShotScale });
   const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport, ...featShotScale });
   const m = await master.newPage();
   const p = await player.newPage();
-  const where = `(${colorScheme}, ${width}px)`;
   let campaignId = '';
   try {
     await m.goto('/');
     await p.goto('/');
     const table = await tableForCombat(m, p, `Acessibilidade empurrão ${Date.now()}`, true, false, {
-      before: withPushTrait(toren, 'Onda de Choque'),
+      before: withPushTrait(toren, ...traits),
       sheet: { weaponKeys: ['equipment:longbow'], armorKey: 'equipment:chain-mail' },
       goblinHitPoints: 60,
     });
@@ -2696,6 +2702,39 @@ async function scanPushCard(browser: Browser, who: 'player' | 'master', colorSch
 
     const page = who === 'player' ? p : m;
     await openSessionPage(page, campaignId);
+    await scan(page);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+/** From 1024 px up one effect is one row (board card 15) where its column has room for the words, the distances and the
+ * buttons side by side; a narrower one, as the master's "Turno" can be, wraps them. */
+async function expectPushRow(card: Locator): Promise<void> {
+  const body = await boxOf(card.locator('.rider__body'));
+  const words = await boxOf(card.locator('.rider__said'));
+  const distances = await boxOf(card.getByRole('radiogroup'));
+  const buttons = await boxOf(card.locator('.rider__btns'));
+  const gap = await card.locator('.rider__body').evaluate((el) => parseFloat(getComputedStyle(el).columnGap) || 0);
+  const wordsBasis = 240; // 15rem
+  if (body.width >= wordsBasis + distances.width + buttons.width + 2 * gap) {
+    expect(distances.x).toBeGreaterThanOrEqual(words.x + words.width - 1);
+    expect(buttons.x).toBeGreaterThanOrEqual(distances.x + distances.width - 1);
+    expect(distances.y).toBeLessThan(words.y + words.height);
+  } else {
+    expect(buttons.y).toBeGreaterThanOrEqual(words.y + words.height - 1);
+  }
+}
+
+/** The card of the push a hit offers (#869, boards nc-01 and nc-02), on the player's page or on the master's "Turno",
+ * where it names Toren and says that he decides. */
+async function scanPushCard(browser: Browser, who: 'player' | 'master', colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  await onPushOffer(browser, { who, colorScheme, width, traits: ['Onda de Choque'] }, async (page) => {
     const title = who === 'player' ? 'Onda de Choque em Goblin 1' : 'Toren: Onda de Choque em Goblin 1';
     const card = page.getByTestId('hit-rider');
     await expect(card).toHaveCount(1);
@@ -2720,15 +2759,11 @@ async function scanPushCard(browser: Browser, who: 'player' | 'master', colorSch
       const words = await boxOf(card.locator('.rider__said'));
       expect(distances.y).toBeGreaterThanOrEqual(words.y + words.height - 1);
       expect(button.y).toBeGreaterThanOrEqual(distances.y + distances.height - 1);
+    } else {
+      await expectPushRow(card);
     }
     await expectScreenPasses(page, `O cartão do empurrão que o acerto oferece, ${who === 'player' ? 'na página do jogador' : 'no "Turno" do mestre'} ${where}`);
-  } finally {
-    if (campaignId) {
-      await endOpenSessionRPC(m, campaignId);
-    }
-    await master.close();
-    await player.close();
-  }
+  });
 }
 
 test('o cartão do empurrão de um acerto passa no axe e nas conferências de layout no tema escuro, no celular do jogador', { tag: ['@a11y', '@MR-014', '@RN-35'] }, async ({ browser }) => {
@@ -2739,4 +2774,24 @@ test('o cartão do empurrão de um acerto passa no axe e nas conferências de la
 test('o cartão do empurrão de um acerto passa no axe e nas conferências de layout no tema claro, no "Turno" do mestre no desktop', { tag: ['@a11y', '@MR-014', '@RN-35'] }, async ({ browser }) => {
   test.setTimeout(240_000);
   await scanPushCard(browser, 'master', 'light', 1280);
+});
+
+test('o cartão de dois efeitos de um acerto passa no axe no tema claro, no celular do jogador, e aplicar um deixa o outro à espera', { tag: ['@a11y', '@MR-014', '@RN-35'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await onPushOffer(browser, { who: 'player', colorScheme: 'light', width: 390, traits: ['Onda de Choque', 'Laço do Vazio'] }, async (page) => {
+    const card = page.getByTestId('hit-rider');
+    await expect(card).toHaveCount(1);
+    await expect(card).toHaveAttribute('aria-label', 'Acerto em Goblin 1: 2 efeitos');
+    await expect(card.getByRole('checkbox')).toHaveCount(2);
+    await expect(card.getByRole('button', { name: 'Aplicar os dois' })).toBeEnabled();
+    expect(await card.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    await expectScreenPasses(page, 'O cartão de dois efeitos de um acerto, na página do jogador (light, 390px)');
+
+    await card.getByText('Laço do Vazio', { exact: true }).click();
+    await expect(card.getByRole('checkbox', { name: /Laço do Vazio/ })).not.toBeChecked();
+    await card.getByRole('button', { name: /^Empurrar 3\sm$/ }).click();
+    await expect(card).toHaveAttribute('aria-label', 'Laço do Vazio em Goblin 1');
+    await expect(page.getByTestId('turn-note')).toContainText('Goblin 1');
+    await expectScreenPasses(page, 'O cartão que sobra depois de aplicar um dos dois efeitos, na página do jogador (light, 390px)');
+  });
 });
