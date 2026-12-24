@@ -111,6 +111,11 @@ import { NearOverlay } from './near-overlay';
       vertical-align: middle;
     }
 
+    /* Under the frame of the picked square, which holds the distance's label. */
+    app-area-overlay {
+      --ao-layer: 1;
+    }
+
     .zm__now {
       opacity: 0.5;
     }
