@@ -165,7 +165,12 @@ describe('PreparedLine: "Mudar"', () => {
   });
 
   it('keeps "Mudar" on a draft of a player that the master reads', () => {
-    const t = line(sheet, { canPrepareSpells: true, canEdit: true, state: 'draft', isMaster: true });
+    const t = line(sheet, {
+      canPrepareSpells: true,
+      canEdit: true,
+      state: 'draft',
+      isMaster: true,
+    });
     expect(t.button()!.getAttribute('aria-label')).toBe('Mudar as magias preparadas');
   });
 

@@ -4035,6 +4035,8 @@ describe('CharacterSheetPage: "Mudar" of the prepared spells', () => {
   const preparer = (overrides: Partial<CharacterSheetVm> = {}) =>
     vm({
       state: 'locked',
+      // A player cannot edit a locked sheet.
+      canEdit: false,
       canPrepareSpells: true,
       sheet: fullSheet({
         preparedSpellsCounted: 4,
