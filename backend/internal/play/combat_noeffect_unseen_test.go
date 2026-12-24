@@ -19,6 +19,7 @@ import (
 type unseenRoad struct {
 	creature       string
 	actorAt, atFog [2]int32
+	ally           bool // the victim is of the party: a rider is for a creature of the other side
 	use            func(t *testing.T, c *cave, e *playv1.Encounter, actor, victim string, face int)
 }
 
@@ -30,7 +31,7 @@ func unseenRoads() map[string]unseenRoad {
 			c.h.roller.queue(face)
 			c.mustUseAction(t, c.master, e, actor, visageKey, []string{victim})
 		}},
-		"a rider": {creature: "monster:ghoul", actorAt: [2]int32{18, 8}, atFog: [2]int32{18, 7}, use: func(t *testing.T, c *cave, e *playv1.Encounter, actor, victim string, face int) {
+		"a rider": {creature: "monster:ghoul", actorAt: [2]int32{18, 8}, atFog: [2]int32{18, 7}, ally: true, use: func(t *testing.T, c *cave, e *playv1.Encounter, actor, victim string, face int) {
 			t.Helper()
 			c.land(t, e, c.hitFor(t, c.master, e, actor, "basic:1", victim).GetId())
 			offers := ridersOfKind(c.get(t, c.master), playv1.HitRiderKind_HIT_RIDER_KIND_CREATURE)
@@ -68,6 +69,9 @@ func unseenLogs(t *testing.T, road unseenRoad, fog bool, face int) (master strin
 	actor, victim := add(road.creature, false), add(guardKey, !fog)
 	e = c.begin(t, c.get(t, c.master))
 	c.castStand(t, map[string][2]int32{actor: road.actorAt, victim: road.atFog})
+	if road.ally {
+		c.side(t, victim, playv1.CombatantSide_COMBATANT_SIDE_PARTY)
+	}
 	e = c.passTo(t, e, actor)
 	road.use(t, c, e, actor, victim, face)
 
