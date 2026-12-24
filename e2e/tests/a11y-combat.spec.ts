@@ -60,7 +60,7 @@ import { expectScreenPasses, open, sizeOf } from './a11y-support';
 import { legendaryHitRPC, rollDamageRPC } from './offturn-damage-support';
 import { setExhaustionRPC } from './effects-support';
 import { beginPlacedCombatRPC, createCreatureNpcRPC, damageCombatantRPC } from './rests-support';
-import { npcCardOf } from './master-warning-support';
+import { npcCardOf, warning as ruleWarning } from './master-warning-support';
 import { archmageFight, fanaticCastsRPC, mapFight, openNpcCard, standardFight, theatreFight, turnOfNpc, type SpellsTable } from './npc-spells-support';
 
 /** The combat (MR-013, E6-01 to E6-16): the grid page, the start dialog, the
@@ -2834,7 +2834,7 @@ async function scanStandardActions(browser: Browser, colorScheme: 'light' | 'dar
     }
     await expectScreenPasses(m, `Ações padrão, a dobra aberta ${where}`);
 
-    // "Ajudar": the Bruto is the ally; Pensantus, 7.5 m away, is listed with the reason.
+    // "Ajudar": the Bruto is the ally; Pensantus, 7.5 m away, can be picked, with the reason and the gavel (the distance warns).
     await button('Ajudar').click();
     const help = m.getByRole('dialog', { name: 'Batedor ajuda' });
     await expect(help.getByRole('heading', { name: 'Batedor ajuda' })).toBeVisible();
@@ -2843,7 +2843,12 @@ async function scanStandardActions(browser: Browser, colorScheme: 'light' | 'dar
     await expectScreenPasses(m, `Ajudar pelo NPC, o aliado ${where}`);
     await pickRadio(help, 'Um ataque');
     await help.getByRole('button', { name: 'Continuar' }).click();
-    await expect(help.getByRole('radiogroup', { name: 'Alvo' }).getByRole('radio', { name: /Pensantus/ })).toBeDisabled();
+    const farTarget = help.getByRole('radiogroup', { name: 'Alvo' }).getByRole('radio', { name: /Pensantus/ });
+    await expect(farTarget).toBeEnabled();
+    await expect(farTarget).toHaveAccessibleDescription(/Longe demais: no máximo 1,5 m\./);
+    await expect(help).toContainText('Fora da regra:');
+    await pickRadio(help, /Pensantus/);
+    await expect(help.getByRole('button', { name: 'Ajudar Bruto' })).toBeEnabled();
     await expectScreenPasses(m, `Ajudar pelo NPC, o alvo longe demais ${where}`);
     await help.getByRole('button', { name: 'Voltar' }).click();
     await help.getByRole('button', { name: 'Voltar' }).click();
@@ -2920,6 +2925,22 @@ async function scanStandardActions(browser: Browser, colorScheme: 'light' | 'dar
     await decision.getByRole('button', { name: 'Recusar: não há onde se esconder' }).click();
     await expect(decision).toHaveCount(0);
     await expectPlayerReadsOnlyTheTry(log, 'Bruto');
+
+    // The far Help, confirmed: the Bruto's action is spent too, so one warning says both and one yes sends it.
+    await orcGroup.getByRole('button', { name: 'Ajudar', exact: true }).click();
+    const orcHelp = m.getByRole('dialog', { name: 'Bruto ajuda' });
+    await pickRadio(orcHelp, 'Um ataque');
+    await orcHelp.getByRole('button', { name: 'Continuar' }).click();
+    await pickRadio(orcHelp, /Pensantus/);
+    await orcHelp.getByRole('button', { name: 'Ajudar Batedor' }).click();
+    await expect(ruleWarning(m)).toContainText('Fora do alcance');
+    await expectScreenPasses(m, `Ajudar pelo NPC, o aviso do alvo longe ${where}`);
+    await ruleWarning(m).getByRole('button', { name: 'Fazer mesmo assim' }).click();
+    await expect(ruleWarning(m)).toHaveCount(0);
+    await expect(orcHelp).toContainText('Bruto ajudou Batedor.');
+    await expectScreenPasses(m, `Ajudar pelo NPC, feito ${where}`);
+    await orcHelp.getByRole('button', { name: 'Fechar', exact: true }).click();
+    await expect(orcHelp).toHaveCount(0);
 
     // A creature that cannot act: the server's reason, the buttons off and still in the tab order.
     await waitForEncounterRevision(m, await setConditionsRPC(m, campaignId, await getEncounterRPC(m, campaignId), 'Bruto', ['condition:stunned']));

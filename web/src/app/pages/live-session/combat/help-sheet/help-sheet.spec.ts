@@ -215,7 +215,7 @@ describe('HelpSheet (board W7-Xc 9)', () => {
       expect(radio.closest('label')!.classList).not.toContain('card--off');
       const reason = t.el.querySelector(`#${radio.getAttribute('aria-describedby')}`)!;
       expect(textOf(reason)).toContain('Longe demais: no máximo 1,5 m.');
-      expect(textOf(reason.querySelector('mat-icon')!)).toBe('gavel');
+      expect(reason.querySelector('mat-icon')!.textContent?.trim()).toBe('gavel');
       expect(t.text()).toContain('Fora da regra:');
       expect(t.text()).toContain(`O alvo precisa estar a até 1,5 m ${of}.`);
       expect(t.text()).not.toContain('de você');
