@@ -2,6 +2,7 @@ package rules
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -116,64 +117,75 @@ func weaponLinesWith(t *testing.T, level int, effect Effect) Derived {
 	return d
 }
 
-// checkCantripAdded checks the cantrip's line with the weapon has n more fixed damage than the weapon's own line, on
-// one and two hands.
-func checkCantripAdded(t *testing.T, d Derived, weapon string, n int) {
+// checkHitWords checks the lines of the cantrip made with the weapons: the weapon's own numbers stay, and the words say
+// the fixed damage on the cantrip's own part, once.
+func checkHitWords(t *testing.T, d Derived, weapon, words string) {
 	t.Helper()
 	line, ok := attackOf(d, emberSpell+"@"+weapon)
 	plain, plainOK := attackOf(d, weapon)
 	if !ok || !plainOK {
 		t.Fatalf("no lines of %s: %+v", weapon, d.Attacks)
 	}
-	want, two := plain.DamageDice, plain.VersatileDice
-	want.Bonus += n
-	if two.Count > 0 {
-		two.Bonus += n
+	if line.DamageDice != plain.DamageDice || line.Damage != plain.Damage || line.VersatileDice != plain.VersatileDice || line.VersatileDamage != plain.VersatileDamage {
+		t.Errorf("%s: %q and %q, want the weapon's %q and %q", line.Key, line.Damage, line.VersatileDamage, plain.Damage, plain.VersatileDamage)
 	}
-	if line.DamageDice != want || line.Damage != want.Text() || line.VersatileDice != two || line.VersatileDamage != two.Text() {
-		t.Errorf("%s: %q and %q (%+v), want %q and %q", line.Key, line.Damage, line.VersatileDamage, line.DamageDice, want.Text(), two.Text())
+	if got, _, _ := strings.Cut(line.CastAddsPT, ";"); got != words {
+		t.Errorf("%s: the words are %q, want %q on the hit", line.Key, line.CastAddsPT, words)
+	}
+	if len(plain.DamageBonuses) != 0 {
+		t.Errorf("the plain weapon line has bonuses: %+v", plain.DamageBonuses)
 	}
 }
 
-func TestAnAlwaysOnBonusDamageIsOnTheWeaponCantripsLineOnce(t *testing.T) {
+const hitAlone, hitWithThree = "+1d8 trovejante no acerto", "+1d8 + 3 trovejante no acerto"
+
+func TestAnAlwaysOnBonusDamageIsOnTheWeaponCantripsOwnHitOnce(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name          string
-		level, n      int
-		appliesTo, of string
+		name, appliesTo, of, words string
 	}{
-		{"cantrips", 5, 3, SpellAppliesCantrip, ""},
-		{"spells that deal damage", 5, 3, SpellAppliesDamageSpell, ""},
-		{"its school", 5, 3, "school:evocation", ""},
-		{"the type its hit adds", 5, 3, "damage-type:thunder", ""},
-		{"a bonus of the weapon's type", 5, 3, SpellAppliesCantrip, "damage-type:piercing"},
-		{"before the hit adds dice", 1, 3, SpellAppliesCantrip, ""},
-		{"the second creature's type is not the hit's", 5, 0, "damage-type:fire", ""},
-		{"another school", 5, 0, "school:necromancy", ""},
+		{"cantrips", SpellAppliesCantrip, "", hitWithThree},
+		{"spells that deal damage", SpellAppliesDamageSpell, "", hitWithThree},
+		{"its school", "school:evocation", "", hitWithThree},
+		{"the type its hit adds", "damage-type:thunder", "", hitWithThree},
+		{"a bonus of the hit's type", SpellAppliesCantrip, "damage-type:thunder", hitWithThree},
+		{"the weapon's type is not the cantrip's", "damage-type:piercing", "", hitAlone},
+		{"the second creature's type is not the hit's", "damage-type:fire", "", hitAlone},
+		{"another school", "school:necromancy", "", hitAlone},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			d := weaponLinesWith(t, tc.level, focusBonus(tc.appliesTo, "3", tc.of))
-			checkCantripAdded(t, d, "equipment:dagger", tc.n)
+			d := weaponLinesWith(t, 5, focusBonus(tc.appliesTo, "3", tc.of))
+			checkHitWords(t, d, "equipment:dagger", tc.words)
+			checkHitWords(t, d, "equipment:longsword", tc.words)
+			if line, _ := attackOf(d, emberSpell+"@equipment:dagger"); len(line.DamageBonuses) != 0 {
+				t.Errorf("DamageBonuses = %+v, want none", line.DamageBonuses)
+			}
 		})
 	}
 }
 
 func TestABonusOfAnotherTypeIsABonusPartOfTheWeaponCantripsLine(t *testing.T) {
 	t.Parallel()
-	d := weaponLinesWith(t, 5, focusBonus(SpellAppliesCantrip, "3", "damage-type:cold"))
-	checkCantripAdded(t, d, "equipment:longsword", 0)
-	line, _ := attackOf(d, emberSpell+"@equipment:longsword")
-	if len(line.DamageBonuses) != 1 || line.DamageBonuses[0].Amount != 3 || line.DamageBonuses[0].DamageType != "damage-type:cold" {
-		t.Errorf("DamageBonuses = %+v, want 3 of cold", line.DamageBonuses)
-	}
-	if plain, _ := attackOf(d, "equipment:longsword"); len(plain.DamageBonuses) != 0 {
-		t.Errorf("the plain weapon line has bonuses: %+v", plain.DamageBonuses)
+	// The weapon's type is a type of its own too: the cantrip's hit is thunder.
+	for _, of := range []string{"damage-type:cold", "damage-type:piercing"} {
+		d := weaponLinesWith(t, 5, focusBonus(SpellAppliesCantrip, "3", of))
+		checkHitWords(t, d, "equipment:dagger", hitAlone)
+		line, _ := attackOf(d, emberSpell+"@equipment:dagger")
+		if len(line.DamageBonuses) != 1 || line.DamageBonuses[0].Amount != 3 || line.DamageBonuses[0].DamageType != of {
+			t.Errorf("DamageBonuses = %+v, want 3 of %s", line.DamageBonuses, of)
+		}
 	}
 }
 
-func TestAnOptionReachesAVersatileWeaponCantripOnBothGrips(t *testing.T) {
+func TestACantripThatAddsNothingToTheHitTakesNoBonus(t *testing.T) {
 	t.Parallel()
-	d := weaponLinesWith(t, 5, focusBonus(SpellAppliesCantrip, "3", ""))
-	checkCantripAdded(t, d, "equipment:longsword", 3)
+	for _, of := range []string{"", "damage-type:cold"} {
+		d := weaponLinesWith(t, 1, focusBonus(SpellAppliesCantrip, "3", of))
+		line, ok := attackOf(d, emberSpell+"@equipment:dagger")
+		plain, _ := attackOf(d, "equipment:dagger")
+		if !ok || line.Damage != plain.Damage || len(line.DamageBonuses) != 0 || strings.Contains(line.CastAddsPT, "no acerto") {
+			t.Errorf("at level 1 the line is %+v, want the weapon's with nothing on the hit", line)
+		}
+	}
 }

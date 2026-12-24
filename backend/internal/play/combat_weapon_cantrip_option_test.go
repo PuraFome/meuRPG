@@ -1,6 +1,8 @@
 package play
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -9,10 +11,11 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
-// A table's bonus on cantrips' damage on a cantrip made with a weapon: the fixed damage and the die each count once
-// in the hit. These tests need the database. The names are invented.
+// A table's bonus on cantrips' damage on a cantrip made with a weapon: the fixed damage and the die each count once,
+// on the cantrip's own part of the hit and never on the weapon's. These tests need the database. The names are invented.
 
 // emberOptionFight is the cantrip's fight where Toren has a feat of each effect.
 func emberOptionFight(t *testing.T, effects ...*rulesv1.TableEffect) (*armed, *playv1.Encounter) {
@@ -61,7 +64,7 @@ func (a *armed) giveFeats(t *testing.T, effects []*rulesv1.TableEffect) {
 	a.toren = res.Msg.GetCharacter()
 }
 
-// The dagger's 1d4+3, the cantrip's 1d8, 3 of the fixed option and 1d8 of the die: every die is a 2, and a critical
+// The dagger's 1d4+3, the cantrip's 1d8 with 3 of the fixed option on it and 1d8 of the die: every die is a 2, and a critical
 // hit doubles the dice and not the fixed damage.
 func TestAnOptionsBonusIsOnceOnTheHitOfAWeaponCantrip(t *testing.T) {
 	t.Parallel()
@@ -76,13 +79,24 @@ func TestAnOptionsBonusIsOnceOnTheHitOfAWeaponCantrip(t *testing.T) {
 			a, e := emberOptionFight(t, fixed, dieEffect(""))
 			a.mustAttack(t, a.caio, e, "Toren", emberKey+"@equipment:dagger", "Goblin", d20(tc.face))
 			pending := a.mustOptions(t, a.caio, e, "Toren").GetPendingDamages()
-			if len(pending) != 1 || pending[0].GetBonus() != 6 {
-				t.Fatalf("pending damages = %v, want one with a bonus of 6", pending)
+			if len(pending) != 1 || pending[0].GetBonus() != 3 {
+				t.Fatalf("pending damages = %v, want one with the dagger's bonus of 3 alone", pending)
 			}
+			wantEmberParts(t, pending[0].GetParts())
 			a.h.roller.queue(2, 2, 2, 2, 2, 2)
 			if got := a.mustDamage(t, a.caio, e, pending[0].GetId(), inAppDamage).GetPendingDamage(); got.GetAmount() != tc.amount {
 				t.Errorf("amount = %d (parts %v, rolls %v), want %d", got.GetAmount(), got.GetParts(), got.GetPartRolls(), tc.amount)
 			}
 		})
+	}
+}
+
+// wantEmberParts checks the cantrip's own part has the fixed damage and the die is of its type.
+func wantEmberParts(t *testing.T, parts []*playv1.DamagePart) {
+	t.Helper()
+	own := slices.IndexFunc(parts, func(p *playv1.DamagePart) bool { return p.GetKey() == emberKey })
+	die := slices.IndexFunc(parts, func(p *playv1.DamagePart) bool { return strings.HasPrefix(p.GetKey(), combat.ExtraCastDie) })
+	if own < 0 || die < 0 || parts[own].GetFlat() != 3 || parts[die].GetDamageTypeKey() != "damage-type:thunder" {
+		t.Errorf("parts = %v, want 3 fixed on the cantrip's part and a die of its type", parts)
 	}
 }
