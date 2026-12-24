@@ -59,7 +59,8 @@ func tendrilOnPensantus(t *testing.T) (*armed, *playv1.Encounter, string, string
 	if res.GetPendingDamage() != nil {
 		t.Errorf("the attack answers a damage: %v", res.GetPendingDamage())
 	}
-	return a, e, who, a.shieldWaits(t)
+	pending := a.shieldWaits(t)
+	return a, e, who, pending
 }
 
 func TestEmptyHit_ShieldThatStopsItLeavesNothing(t *testing.T) {
