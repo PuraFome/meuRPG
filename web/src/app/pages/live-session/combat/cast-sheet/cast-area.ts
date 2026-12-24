@@ -31,9 +31,9 @@ function stepWords(
   wall: boolean,
   placement: AreaPlacement,
   near: AreaListWords | null,
-  keepsArea: boolean,
+  targets: { readonly keepsArea: boolean } | undefined,
 ) {
-  const title = stepOneTitle(placement, keepsArea);
+  const title = stepOneTitle(placement, !!targets?.keepsArea);
   if (near && placement === AreaPlacement.POINT) {
     return {
       one: title,
@@ -186,7 +186,7 @@ export class CastArea {
       sizeFt: data.targets?.areaSizeFt ?? 0,
       widthFt: data.targets?.areaWidthFt ?? 0,
     };
-    const words = stepWords(!!this.flow?.wall(), this.placement, near, !!data.targets?.keepsArea);
+    const words = stepWords(!!this.flow?.wall(), this.placement, near, data.targets);
     this.stepOne = words.one;
     this.stepTwo = words.two;
     this.steps = words.all;
