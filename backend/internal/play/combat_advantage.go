@@ -230,7 +230,7 @@ func (f modeFacts) attackMode(attacker, target playdb.Combatant, attackerTraits 
 	// of a paralyzed or unconscious target is a condition they see on a target they
 	// picked.
 	self := v.master || v.owns(attacker)
-	ctx := advantage.TextContext{Self: self, Names: names, Attacker: attacker.Label, Target: target.Label, AllyLabel: f.allyLabelNear(attacker, target)}
+	ctx := advantage.TextContext{Self: self, Names: names, Attacker: attacker.Label, Target: target.Label, AllyLabel: f.allyLabelNear(attacker, target, v)}
 	if h := f.helperOf(attacker, target); h != nil && (self || v.sees(*h)) {
 		ctx.Helper = h.Label
 	}
@@ -345,8 +345,8 @@ func (f modeFacts) allyOf(attacker, target playdb.Combatant, view *combatViewer)
 	return nil
 }
 
-func (f modeFacts) allyLabelNear(attacker, target playdb.Combatant) string {
-	if c := f.allyOf(attacker, target, nil); c != nil {
+func (f modeFacts) allyLabelNear(attacker, target playdb.Combatant, v combatViewer) string {
+	if c := f.allyOf(attacker, target, &v); c != nil {
 		return c.Label
 	}
 	return ""
