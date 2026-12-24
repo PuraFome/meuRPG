@@ -1,6 +1,6 @@
 import { Location } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MatBottomSheet } from '@angular/material/bottom-sheet';
 import { MatDialog } from '@angular/material/dialog';
@@ -23,12 +23,16 @@ import { ShownImageClient } from '../../core/images/shown-client';
 import { MapsClient } from '../../core/maps/maps-client';
 import { RosterClient } from '../../core/maps/roster-client';
 import { OpenSessionLookup } from '../../core/play/open-session';
+import type { ConsumableVm } from '../../core/characters/consumable-vm';
 import { openLastCharge } from '../../pages/character-sheet/charges/last-charge-sheet';
 import { ImageGenerationKind } from '../../../gen/meurpg/maps/v1/imagegen_pb';
 import { openImageGenerate } from '../image-generate/open-image-generate';
 import { openSheet } from '../sheet/sheet-host';
+import { openUseConsumable } from '../consumable-use/use-consumable-sheet';
 import { SummonSheet, type SummonSheetData } from '../summon-sheet/summon-sheet';
 import { askBeforeLeaving } from './leave-guard';
+import { LeaveDialog } from './leave-dialog';
+import { LeaveQuestion, typedIn } from './leave-question';
 
 @Component({
   selector: 'app-probe-page',
@@ -38,6 +42,25 @@ import { askBeforeLeaving } from './leave-guard';
 class Page {
   confirmLeave(): boolean {
     return true;
+  }
+}
+
+/** A page with a form of its own, under a sheet: it holds typed text too. */
+@Component({
+  selector: 'app-typed-page',
+  imports: [LeaveDialog],
+  template: `<input class="diary" [value]="diary()" (input)="type($event)" />
+    <app-leave-question [leave]="leave" />`,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class TypedPage {
+  readonly diary = signal('');
+  readonly leave = new LeaveQuestion(() => (this.diary() ? typedIn('nas notas') : null));
+  type(event: Event): void {
+    this.diary.set((event.target as HTMLInputElement).value);
+  }
+  confirmLeave(): boolean | Promise<boolean> {
+    return this.leave.confirm();
   }
 }
 
@@ -89,6 +112,33 @@ const sheets = [
         },
       ),
   },
+  {
+    tag: 'app-use-consumable-sheet',
+    where: 'em “Usar · Poção de cura”',
+    field: 'input[id=use-consumable-face-0]',
+    typed: '3',
+    open: () =>
+      openUseConsumable(TestBed.inject(MatDialog), TestBed.inject(MatBottomSheet), {
+        itemName: 'Poção de cura',
+        kind: 'potion',
+        consumable: {
+          kind: 'potion',
+          costsAction: true,
+          heal: { count: 2, sides: 4, modifier: 2, text: '2d4 + 2' },
+        } satisfies ConsumableVm,
+        effectPt: 'Cura 2d4 + 2',
+        left: 2,
+        actingFor: null,
+        inCombat: null,
+        blockedBy: null,
+        canApp: true,
+        canType: true,
+        preferApp: false,
+        loadTargets: async () => ({ targets: [], inCombat: false, error: null }),
+        reread: async () => ({}),
+        use: () => new Promise(() => undefined),
+      }),
+  },
 ];
 
 describe('a sheet over a page that holds something typed asks before a navigation (#1641)', () => {
@@ -104,6 +154,7 @@ describe('a sheet over a page that holds something typed asks before a navigatio
       providers: [
         provideRouter([
           { path: 'antes', component: Page },
+          { path: 'escrita', component: TypedPage, canDeactivate: [askBeforeLeaving] },
           { path: 'pagina', component: Page, canDeactivate: [askBeforeLeaving] },
         ]),
         provideLocationMocks(),
@@ -131,13 +182,13 @@ describe('a sheet over a page that holds something typed asks before a navigatio
     TestBed.tick();
   };
 
-  async function onPage(open: () => unknown) {
+  async function onPage(open: () => unknown, url = '/pagina') {
     const router = TestBed.inject(Router);
     // With an outlet, so the route's guard is handed the page.
     const harness = await RouterTestingHarness.create();
     router.initialNavigation();
     await harness.navigateByUrl('/antes');
-    await harness.navigateByUrl('/pagina');
+    await harness.navigateByUrl(url);
     let closed = false;
     void firstValueFrom(open() as ReturnType<typeof openImageGenerate>, {
       defaultValue: undefined,
@@ -205,6 +256,51 @@ describe('a sheet over a page that holds something typed asks before a navigatio
       });
     });
   }
+
+  describe('the sheet and the page both hold typed text', () => {
+    const lastCharge = sheets[1];
+    const diary = () => document.querySelector<HTMLInputElement>('input.diary')!;
+
+    /** The page's text written, then the sheet opened over it. */
+    const both = () =>
+      onPage(() => {
+        diary().value = 'A ponte caiu';
+        diary().dispatchEvent(new Event('input'));
+        return lastCharge.open();
+      }, '/escrita');
+
+    it('closes the sheet before the page asks, and "Continuar editando" keeps the page', async () => {
+      const s = await both();
+      await type(lastCharge.field, '7');
+      await back();
+      expect(question()?.closest(lastCharge.tag)).toBeTruthy();
+      await press('Sair e descartar');
+      expect(document.querySelector(lastCharge.tag)).toBeNull();
+      expect(s.closed()).toBe(true);
+      expect(plain(question()?.textContent)).toContain('O que você escreveu nas notas');
+      expect(question()!.closest('[aria-hidden="true"]')).toBeNull();
+      await press('Continuar editando');
+      expect(question()).toBeNull();
+      expect(s.router.url).toBe('/escrita');
+      expect(diary().value).toBe('A ponte caiu');
+    });
+
+    it('leaves once both are discarded', async () => {
+      const s = await both();
+      await type(lastCharge.field, '7');
+      await back();
+      await press('Sair e descartar');
+      await press('Sair e descartar');
+      expect(s.router.url).toBe('/antes');
+    });
+
+    it('closes a sheet with nothing typed before the page asks', async () => {
+      await both();
+      await back();
+      expect(document.querySelector(lastCharge.tag)).toBeNull();
+      expect(plain(question()?.textContent)).toContain('O que você escreveu nas notas');
+    });
+  });
 
   it('keeps the sheet under the question when Esc answers it', async () => {
     const s = await onPage(sheets[1].open);
