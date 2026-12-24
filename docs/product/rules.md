@@ -1716,12 +1716,15 @@ Tests: `combat_creature_action_test.go` in `internal/play`, `creatureaction_test
 When the save of a creature's action (RN-38) names a condition, a target that fails it gets the condition, like any other condition (RN-22), unless it is immune to it or already has it.
 The SRD words the duration ("for 1 minute") and sometimes a new save at the end of each of the target's turns; the app writes both in the log line and in a note under the result and counts no time, so the master ends the condition.
 The log line says which targets got it. A player reads the condition for a target they own and for one that wears a sign everyone sees; for any other target, only the pass or fail.
+When a ward or an immunity keeps the condition off a target that failed, the result and the log line say "Não teve efeito." to whoever would have read the condition; the master alone reads why, and a player reads the same words for a ward and for an immunity.
+A target that saved, or had the condition already, reads nothing of this, and the duration and the new save are written only when some target got the condition.
 
 ## RN-40: A rider on a creature's hit
 
 Some attacks of a stat block add to a hit: the ghoul's claws and the giant spider's bite ask a save of the target (a condition, or extra damage with half on a success), and a constrictor's attack grapples with no save (the SRD gives an escape DC).
 The attack itself is made as before, with the attack card.
 The rider is the stat block's, so a monster of the master's, a character's creature (a conjured wolf) and a druid in Wild Shape as that beast offer it alike.
+A rider's condition that a ward or an immunity keeps off says "Não teve efeito." in the log, as a save action's does (RN-39).
 The offer goes to the master alone: the creature's player and the druid's player neither read nor answer it.
 The extra damage it opens is the attacker's, so that player rolls it like the rest of the attack's damage (RN-20).
 The DC is the stat block's, never the druid's spell save DC.

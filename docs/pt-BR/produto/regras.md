@@ -1716,12 +1716,15 @@ Testes: `combat_creature_action_test.go` em `internal/play`, `creatureaction_tes
 Quando o teste de uma ação de criatura (RN-38) nomeia uma condição, o alvo que falha recebe a condição, como qualquer outra (RN-22), a menos que seja imune a ela ou já a tenha.
 O SRD diz a duração ("por 1 minuto") e às vezes um novo teste no fim de cada turno do alvo; o app escreve as duas coisas na linha do registro e numa nota sob o resultado e não conta o tempo, então o mestre encerra a condição.
 A linha do registro diz quais alvos a receberam. Um jogador lê a condição de um alvo que é dele e de um que tem um sinal que todos veem; de qualquer outro alvo, só se passou ou falhou.
+Quando uma proteção ou uma imunidade impede a condição num alvo que falhou, o resultado e a linha do registro dizem "Não teve efeito." a quem leria a condição; só o mestre lê o motivo, e um jogador lê as mesmas palavras para a proteção e para a imunidade.
+De um alvo que passou, ou que já tinha a condição, nada disso é escrito, e a duração e o novo teste só aparecem quando algum alvo recebeu a condição.
 
 ## RN-40: Efeito extra no acerto de uma criatura
 
 Alguns ataques da ficha somam algo ao acerto: as garras do carniçal e a mordida da aranha gigante pedem um teste do alvo (uma condição, ou dano extra com metade se passar), e o ataque de uma serpente constritora agarra sem teste (o SRD dá uma CD de fuga).
 O ataque em si é feito como antes, com o cartão de ataque.
 O efeito é da ficha, então um monstro do mestre, a criatura de um personagem (um lobo conjurado) e um druida em Forma Selvagem como essa fera o oferecem do mesmo jeito.
+A condição de um efeito extra que uma proteção ou uma imunidade impede diz "Não teve efeito." no registro, como a de uma ação com teste (RN-39).
 A oferta vai só para o mestre: o jogador da criatura e o do druida não a leem nem respondem.
 O dano extra que ela abre é do atacante, então esse jogador o rola como o resto do dano do ataque (RN-20).
 A CD é a da ficha, nunca a CD das magias do druida.
