@@ -90,6 +90,20 @@ export async function theatreFight(browser: Browser, name: string, look: Look): 
 }
 
 /**
+ * A fight with a map for the standard actions of an NPC: the Batedor (a hobgoblin, on turn) and the Bruto (an orc) side by
+ * side, two creatures with attacks, and Pensantus 7.5 m from the Batedor. The player's page is on a phone at every width.
+ */
+export async function standardFight(browser: Browser, name: string, look: Look): Promise<SpellsTable> {
+  const t = await openTable(browser, name, look, true);
+  const npcs = [
+    await createCreatureNpcRPC(t.m, t.campaignId, 'monster:hobgoblin', 'Batedor'),
+    await createCreatureNpcRPC(t.m, t.campaignId, 'monster:orc', 'Bruto'),
+  ];
+  const encounter = await beginPlacedCombatRPC(t.m, t.table, npcs, { Batedor: 20, Bruto: 15, Pensantus: 1 }, { Batedor: [2, 7], Bruto: [3, 7], Pensantus: [7, 7] });
+  return { ...t, encounter };
+}
+
+/**
  * A fight with a map of the Fanático (on turn) and Pensantus beside it, whose Wisdom save cannot pass: the table's own
  * feat takes 30 off it, against the Fanático's DC of 11.
  */

@@ -54,7 +54,7 @@ import { waitForEncounterRevision } from './revision-support';
 import { setConditionsRPC } from './favor-support';
 import { expectScreenPasses, open, sizeOf } from './a11y-support';
 import { setExhaustionRPC } from './effects-support';
-import { archmageFight, fanaticCastsRPC, mapFight, openNpcCard, theatreFight, turnOfNpc, type SpellsTable } from './npc-spells-support';
+import { archmageFight, fanaticCastsRPC, mapFight, openNpcCard, standardFight, theatreFight, turnOfNpc, type SpellsTable } from './npc-spells-support';
 
 /** The combat (MR-013, E6-01 to E6-16): the grid page, the start dialog, the
  * initiative of the master and of the player, the running combat for each, the
@@ -2757,3 +2757,179 @@ test('as magias do NPC no cartão com vinte magias cabem num celular de 640 px',
   test.setTimeout(240_000);
   await scanNpcLongList(browser);
 });
+
+/** A button of the fold holds its icon and name on one line, inside its own box. */
+async function expectOneLine(button: Locator): Promise<void> {
+  const fits = await button.evaluate((b) => {
+    const box = b.getBoundingClientRect();
+    const name = b.querySelector('.std__name')!;
+    const icon = b.querySelector('mat-icon')!.getBoundingClientRect();
+    const lines = name.getClientRects();
+    const text = lines[0];
+    return {
+      lines: lines.length,
+      height: text.height <= 24,
+      iconBeside: icon.top < text.bottom && icon.bottom > text.top && icon.right <= text.left,
+      inside: icon.left >= box.left && text.right <= box.right,
+    };
+  });
+  expect(fits, '"Esconder-se" em uma linha, com o ícone, dentro do botão').toEqual({ lines: 1, height: true, iconBeside: true, inside: true });
+}
+
+/** A side of the Batedor and the Bruto, and the master's page reading it. */
+async function sidesOfNpcs(t: SpellsTable, side: 'COMBATANT_SIDE_PARTY' | 'COMBATANT_SIDE_ENEMY'): Promise<void> {
+  for (const label of ['Batedor', 'Bruto']) {
+    const enc = await getEncounterRPC(t.m, t.campaignId);
+    const combatantId = enc.combatants.find((c) => c.label === label)!.id;
+    const after = await combatRPC(t.m, 'SetCombatantSide', { campaignId: t.campaignId, encounterId: enc.id, combatantId, side });
+    await waitForEncounterRevision(t.m, after);
+  }
+}
+
+/** The player reads that the NPC tried to hide, and nothing of the result. */
+async function expectPlayerReadsOnlyTheTry(log: Locator, label: string): Promise<void> {
+  await expect(log).toContainText(`${label} tentou se esconder`);
+  await expect(log).not.toContainText(/escondid|Furtividade|Percepção|não nota/i);
+}
+
+/** "Ações padrão" on the NPC's card, in one fight: the fold, the two sheets, the master's decision, what is said after, the spent action and a creature that cannot act. */
+async function scanStandardActions(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await standardFight(browser, 'Acessibilidade ações padrão do NPC', { width, colorScheme });
+  const { m, p, campaignId } = t;
+  try {
+    await openSessionPage(p, campaignId);
+    const card = await openNpcCard(m, campaignId, 'Batedor');
+    const fold = card.getByRole('button', { name: /^Ações padrão/ });
+    await expect(card.getByRole('heading', { name: /^Ações padrão/ })).toBeVisible();
+    await expect(fold).toHaveAccessibleName(/Disparada, Desengajar, Esquivar…/);
+    await expect(fold).toHaveAttribute('aria-expanded', 'false');
+    await expectScreenPasses(m, `Ações padrão, a dobra fechada ${where}`);
+
+    await fold.click();
+    await expect(fold).toHaveAttribute('aria-expanded', 'true');
+    const group = card.getByRole('group', { name: 'Ações padrão' });
+    const button = (name: string) => group.getByRole('button', { name, exact: true });
+    await expect(button('Disparada')).toHaveAccessibleDescription('dobra o movimento do turno');
+    await expect(button('Desengajar')).toHaveAccessibleDescription('sai de perto sem provocar ataque');
+    await expect(button('Esquivar')).toHaveAccessibleDescription('atacá-lo tem desvantagem');
+    await expect(button('Ajudar')).toHaveAccessibleDescription('vantagem para um aliado');
+    await expect(button('Esconder-se')).toHaveAccessibleDescription('Furtividade contra Percepção passiva');
+    await expectOneLine(button('Esconder-se'));
+    if (width < 768) {
+      await m.setViewportSize({ width: 360, height: 844 });
+      await expectOneLine(button('Esconder-se'));
+      await expectScreenPasses(m, `Ações padrão, a dobra aberta (${colorScheme}, 360px)`);
+      await m.setViewportSize({ width, height: 844 });
+    }
+    await expectScreenPasses(m, `Ações padrão, a dobra aberta ${where}`);
+
+    // "Ajudar": the Bruto is the ally; Pensantus, 7.5 m away, is listed with the reason.
+    await button('Ajudar').click();
+    const help = m.getByRole('dialog', { name: 'Batedor ajuda' });
+    await expect(help.getByRole('heading', { name: 'Batedor ajuda' })).toBeVisible();
+    await expect(help.getByRole('radiogroup', { name: 'O que ajudar' })).toBeVisible();
+    await expect(help.getByRole('radiogroup', { name: 'Aliado' }).getByRole('radio', { name: 'Bruto' })).toBeChecked();
+    await expectScreenPasses(m, `Ajudar pelo NPC, o aliado ${where}`);
+    await pickRadio(help, 'Um ataque');
+    await help.getByRole('button', { name: 'Continuar' }).click();
+    await expect(help.getByRole('radiogroup', { name: 'Alvo' }).getByRole('radio', { name: /Pensantus/ })).toBeDisabled();
+    await expectScreenPasses(m, `Ajudar pelo NPC, o alvo longe demais ${where}`);
+    await help.getByRole('button', { name: 'Voltar' }).click();
+    await help.getByRole('button', { name: 'Voltar' }).click();
+    await expect(help).toHaveCount(0);
+
+    // With both NPCs on the party's side there is nobody on the other one.
+    await sidesOfNpcs(t, 'COMBATANT_SIDE_PARTY');
+    await button('Ajudar').click();
+    await pickRadio(help, 'Um ataque');
+    await help.getByRole('button', { name: 'Continuar' }).click();
+    await expect(help.getByText('Não há ninguém ao alcance do Batedor.')).toBeVisible();
+    await expectScreenPasses(m, `Ajudar pelo NPC, ninguém ao alcance ${where}`);
+    await help.getByRole('button', { name: 'Voltar' }).click();
+    await help.getByRole('button', { name: 'Voltar' }).click();
+    await expect(help).toHaveCount(0);
+    await sidesOfNpcs(t, 'COMBATANT_SIDE_ENEMY');
+
+    // "Esconder-se": the d20 is typed, so the result is the same on every run.
+    await button('Esconder-se').click();
+    const hide = m.getByRole('dialog', { name: 'Esconder-se' });
+    await expect(hide.getByText(/Batedor não se esconde de quem o vê claramente\./)).toBeVisible();
+    await expect(hide).toContainText(/Teste de Furtividade do Batedor: [+−]?\d+\./);
+    await expectScreenPasses(m, `Esconder-se pelo NPC ${where}`);
+    await typeD20(hide, 20);
+    await expect(hide).toHaveCount(0);
+
+    const decision = m.getByTestId('hide-card');
+    await expect(decision.getByRole('heading', { name: /^Batedor tenta se esconder: Furtividade \d+$/ })).toBeVisible();
+    const apply = decision.getByRole('button', { name: /^Aplicar: escondido \(1 não nota\)$/ });
+    await expect(apply).toHaveClass(/mat-mdc-outlined-button/);
+    await expect(decision.getByRole('button', { name: 'Recusar: não há onde se esconder' })).toBeVisible();
+    await expect(decision.getByRole('textbox')).toHaveCount(0);
+    await expectScreenPasses(m, `O mestre decide o Esconder-se do NPC ${where}`);
+    const log = await openCombatLog(p);
+    await expectPlayerReadsOnlyTheTry(log, 'Batedor');
+    await expectScreenPasses(p, `Registro do jogador, o NPC tentou se esconder ${where}`);
+
+    await apply.click();
+    await expect(decision).toHaveCount(0);
+    const status = card.locator('app-npc-status').getByRole('status');
+    await expect(status).toContainText('Batedor está escondido de Pensantus.');
+    await expect(status).toContainText('Os jogadores ainda veem o Batedor. Para tirá-lo da tela deles, use “Esconder” na ordem.');
+    await expectScreenPasses(m, `Ações padrão, depois de aplicar o esconderijo ${where}`);
+    await expectPlayerReadsOnlyTheTry(log, 'Batedor');
+
+    // The Hide used the action: the buttons stay whole, and the app warns first.
+    const why = card.locator('.std__why');
+    await expect(why).toContainText('Ação já usada. O app avisa antes de usar.');
+    await expect(button('Esquivar')).toBeEnabled();
+    await expect(button('Esquivar')).toHaveAccessibleDescription(/Ação já usada\. O app avisa antes de usar\./);
+    await expectScreenPasses(m, `Ações padrão, a ação usada ${where}`);
+    await button('Esquivar').click();
+    const warning = m.getByRole('alertdialog', { name: 'Isso quebra uma regra' });
+    await expect(warning).toBeVisible();
+    await expectScreenPasses(m, `Ações padrão, o aviso da ação usada ${where}`);
+    await warning.getByRole('button', { name: 'Fazer mesmo assim' }).click();
+    await expect(warning).toHaveCount(0);
+    await expect(status).toContainText('Batedor está esquivando até o começo do próximo turno dele.');
+    await expectScreenPasses(m, `Ações padrão, depois de Esquivar ${where}`);
+
+    // The Bruto's try with a 1: everybody notices it, so there is nothing to apply as hidden.
+    const orc = await turnOfNpc(t, 'Bruto');
+    const orcFold = orc.getByRole('button', { name: /^Ações padrão/ });
+    await orcFold.click();
+    const orcGroup = orc.getByRole('group', { name: 'Ações padrão' });
+    await orcGroup.getByRole('button', { name: 'Esconder-se', exact: true }).click();
+    await typeD20(hide, 1);
+    await expect(hide).toHaveCount(0);
+    await expect(decision.getByRole('heading', { name: /^Bruto tenta se esconder: Furtividade \d+$/ })).toBeVisible();
+    await expect(decision.getByRole('button', { name: 'Aplicar: ninguém é enganado' })).toBeVisible();
+    await expect(decision.getByRole('button', { name: /^Aplicar: escondido/ })).toHaveCount(0);
+    await expectScreenPasses(m, `O mestre decide, todos notam ${where}`);
+    await expectPlayerReadsOnlyTheTry(log, 'Bruto');
+    await decision.getByRole('button', { name: 'Recusar: não há onde se esconder' }).click();
+    await expect(decision).toHaveCount(0);
+    await expectPlayerReadsOnlyTheTry(log, 'Bruto');
+
+    // A creature that cannot act: the server's reason, the buttons off and still in the tab order.
+    await waitForEncounterRevision(m, await setConditionsRPC(m, campaignId, await getEncounterRPC(m, campaignId), 'Bruto', ['condition:stunned']));
+    await expect(orc.locator('.std__why')).toContainText('Não pode agir: Atordoado');
+    for (const name of ['Disparada', 'Desengajar', 'Esquivar', 'Ajudar', 'Esconder-se']) {
+      const off = orcGroup.getByRole('button', { name, exact: true });
+      await expect(off).toHaveAttribute('aria-disabled', 'true');
+      await expect(off).toHaveAccessibleDescription(/Não pode agir: Atordoado/);
+      await off.focus();
+      await expect(off).toBeFocused();
+    }
+    await expectScreenPasses(m, `Ações padrão, a criatura não pode agir ${where}`);
+  } finally {
+    await t.done();
+  }
+}
+
+for (const [scheme, theme, width] of [['light', 'claro', 1280], ['dark', 'escuro', 390]] as const) {
+  test(`as ações padrão no cartão do NPC passam no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@MR-014', '@RN-10', '@RN-34'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await scanStandardActions(browser, scheme, width);
+  });
+}
