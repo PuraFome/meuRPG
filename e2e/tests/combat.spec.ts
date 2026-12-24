@@ -1421,6 +1421,7 @@ test('"Perguntar a cada vez": a Bola de Fogo segura o turno, o mestre vê a áre
     const map = sheet.getByRole('application', { name: 'Mapa: escolha o ponto da Bola de Fogo' });
     await map.press('c');
     await sheet.getByRole('listbox', { name: 'Centrar em…' }).getByRole('option', { name: /Goblin 1/ }).click();
+    await expect(sheet.getByText(/Ponto a\s+10,5\s+m de você/)).toBeVisible();
     await map.press('Enter');
     // The hidden Goblin 2 is in the area, and the player is told neither its name nor a count that includes it.
     await expect(sheet.getByRole('heading', { name: 'Quem está na área' })).toBeFocused();
