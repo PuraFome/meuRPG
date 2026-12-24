@@ -89,11 +89,11 @@ func TestTheAreaOriginsTheWebReadsAreTheRules(t *testing.T) {
 		originCaseOf("Large, squeezed into its east column", g, grid.Space{At: at, Side: 2}.WithOff(0b0101)),
 		originCaseOf("Huge, squeezed into its south-east block", g, grid.Space{At: at, Side: 3}.WithOff(0b001001111)),
 	}}
-	text, err := json.MarshalIndent(want, "", " ")
+	text, err := json.Marshal(want)
 	if err != nil {
 		t.Fatal(err)
 	}
-	text = append(text, '\n')
+	text = append(bytes.ReplaceAll(text, []byte("},{"), []byte("},\n{")), '\n') // one area a line
 	file := filepath.Join("testdata", "area_origins.json")
 	if *updateSweep {
 		if err := os.WriteFile(file, text, 0o600); err != nil {
