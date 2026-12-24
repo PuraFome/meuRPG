@@ -506,3 +506,71 @@ describe('CombatState, the reaction windows that closed (PM-04)', () => {
     expect(state.removals().map((r) => r.key)).toEqual(['sneak-attack', 'rage']);
   });
 });
+
+describe("CombatState: a turn of a commanded creature's owner is read again (#874)", () => {
+  const owner = combatant({
+    id: 'n',
+    label: 'Nádia',
+    kind: CombatantKind.PLAYER,
+    characterId: 'char-n',
+    initiative: 12,
+  });
+  const creature = (over = {}) =>
+    combatant({
+      id: 'c',
+      label: 'Canhão',
+      kind: CombatantKind.CREATURE,
+      ownerCharacterId: 'char-n',
+      actsOnOwnerBonus: true,
+      ...over,
+    });
+  const foe = combatant({ id: 'g', label: 'Goblin 1', initiative: 5 });
+  const turnTo = (current: string, over: Parameters<typeof encounter>[0]) => {
+    const state = new CombatState();
+    state.apply(encounter(over));
+    return state.applyTurn({
+      encounterId: 'enc',
+      round: 2,
+      currentCombatantId: current,
+      masterTurn: false,
+    });
+  };
+
+  it('reads it again when the turn of the owner begins', () => {
+    expect(turnTo('n', { currentCombatantId: 'g', combatants: [owner, creature(), foe] })).toBe(
+      false,
+    );
+  });
+
+  it('reads it again when the turn of the owner ends', () => {
+    expect(turnTo('g', { currentCombatantId: 'n', combatants: [owner, creature(), foe] })).toBe(
+      false,
+    );
+  });
+
+  it('reads it again when the owner is any member of the joint turn that ends', () => {
+    const mate = combatant({
+      id: 'm',
+      label: 'Iara',
+      kind: CombatantKind.PLAYER,
+      initiative: 12,
+    });
+    expect(
+      turnTo('g', {
+        currentCombatantId: 'm',
+        turnGroupIds: ['m', 'n'],
+        combatants: [mate, owner, creature(), foe],
+      }),
+    ).toBe(false);
+  });
+
+  it('makes no extra read in a fight without such a creature, or with a defeated one', () => {
+    for (const list of [
+      [owner, foe],
+      [owner, creature({ defeated: true }), foe],
+      [owner, creature({ actsOnOwnerBonus: false }), foe],
+    ]) {
+      expect(turnTo('n', { currentCombatantId: 'g', combatants: list })).toBe(true);
+    }
+  });
+});

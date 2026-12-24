@@ -108,6 +108,26 @@ describe('opportunity attacks in words', () => {
     expect(offersHolding(e, 'toren').map((o) => o.id)).toEqual(['o1', 'o4']);
   });
 
+  it('holds the owner for the offers on their commanded creature, which is in no turn (#874)', () => {
+    const owner = { ...toren, characterId: 'char-t' };
+    const creature = combatant({
+      id: 'c',
+      label: 'Canhão',
+      kind: CombatantKind.CREATURE,
+      ownerCharacterId: 'char-t',
+      controlledByMe: true,
+      actsOnOwnerBonus: true,
+    });
+    const onCreature = create(OpportunityOfferSchema, { ...toGoblin, id: 'o7', moverId: 'c' });
+    const e = encounter({
+      combatants: [owner, creature, g2],
+      currentCombatantId: 'toren',
+      opportunityOffers: [onCreature],
+    });
+    expect(offersHolding(e, 'toren').map((o) => o.id)).toEqual(['o7']);
+    expect(offersHolding(e, 'g2')).toEqual([]);
+  });
+
   it("counts a reactor the caller cannot see among the master's", () => {
     const e = encounter({ combatants: [toren, g2] });
     expect(reactorIsMasters(e, create(OpportunityOfferSchema, { reactorId: 'ghost' }))).toBe(true);

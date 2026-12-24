@@ -161,6 +161,17 @@ describe('who cast it and where the revived one returns', () => {
     });
   });
 
+  it('does not name a commanded creature, which has no turn, as a neighbour in the order', () => {
+    const e = order('i');
+    e.combatants[0] = { ...e.combatants[0], characterId: 'char-b' };
+    e.combatants.splice(
+      1,
+      0,
+      combatant({ id: 'c', label: 'Canhão', actsOnOwnerBonus: true, ownerCharacterId: 'char-b' }),
+    );
+    expect(returnPlace(e, 'toren')?.between).toBe('entre Brisa e Pensantus');
+  });
+
   it('acts this round when the turn on screen is before its place', () => {
     expect(returnPlace(order('b'), 'toren')?.round).toBe(8);
   });

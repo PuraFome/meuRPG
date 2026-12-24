@@ -7,6 +7,7 @@ import {
   CombatantSide,
   EncounterBlockedReason,
   EncounterBlockedSchema,
+  OpportunityOfferSchema,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { combatant, encounter } from '../../../core/combat/combat-testing';
 import { flat } from '../../../core/creatures/creatures-testing';
@@ -43,6 +44,25 @@ const settle = async (f: { detectChanges(): void; whenStable(): Promise<unknown>
 };
 
 describe('CombatView: the owner of a commanded creature (#874)', () => {
+  it("says it waits when the creature walked out of a reach: the owner's turn is held", async () => {
+    const enc = {
+      ...at(),
+      combatants: [brasa, canhao(), combatant({ id: 'g', label: 'Goblin 1' })],
+      opportunityOffers: [
+        create(OpportunityOfferSchema, {
+          id: 'o1',
+          moverId: 'c',
+          moverLabel: 'Canhão',
+          reactorId: 'g',
+          reactorLabel: 'Goblin 1',
+        }),
+      ],
+    };
+    const { fixture } = mountCombatView({ enc, creatures });
+    await settle(fixture);
+    expect(flat(fixture.nativeElement as HTMLElement)).toContain('Esperando a reação do mestre');
+  });
+
   it('sends UseCreatureAction for a text action', async () => {
     const { view, callsOf } = mountCombatView({ enc: at(), creatures });
     await view.useTextAction('c', 'x#sinal');
