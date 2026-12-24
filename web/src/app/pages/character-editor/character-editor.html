@@ -52,6 +52,8 @@
             <p>{{ note }}</p>
           </div>
         }
+        <!-- What the person types in: `inert` while the save is in the air (`SaveFlow.sending`). -->
+        <div [attr.inert]="saving.sending() ? '' : null">
         @if (isFullSheetKind(s.kind)) {
           <form [formGroup]="fullForm">
             <app-editor-stepper #editorStepper [eager]="server.eagerSteps()" [pending]="server.pendingSteps()">
@@ -458,6 +460,8 @@
                     [(incomplete)]="draft.abilitiesIncomplete"
                     [(problem)]="draft.abilitiesProblem"
                     (staleTable)="rereadAbilityTable()"
+                    (seeded)="draft.absorbAbilities()"
+                    [(diceTyped)]="draft.diceTyped"
                   />
                 } @else {
                   <p class="step-lead">
@@ -905,6 +909,7 @@
             />
           </form>
         }
+        </div>
 
         @if (draft.invalidSummary(); as summary) {
           <div class="mr-notice mr-notice--danger editor__notice" role="alert">
@@ -938,17 +943,21 @@
             matButton="filled"
             type="button"
             class="editor__primary"
-            [disabled]="saving.state().status === 'saving'"
-            [aria-disabled]="server.choicesBlocked()"
+            [disabled]="saving.sending() || saving.created()"
+            [disabledInteractive]="saving.sending()"
+            [aria-disabled]="saving.sending() || server.choicesBlocked()"
             [attr.aria-describedby]="server.choicesBlocked() ? 'choices-missing' : null"
             (click)="submitting.submit()"
           >
-            @if (saving.state().status === 'saving') {
+            @if (saving.sending()) {
               {{ s.mode === 'create' ? 'Criando…' : 'Salvando…' }}
             } @else {
               {{ s.mode === 'create' ? views.createLabel() : 'Salvar ficha' }}
             }
           </button>
+          <p class="mr-visually-hidden" role="status">
+            {{ saving.sending() ? (s.mode === 'create' ? 'Criando…' : 'Salvando…') : '' }}
+          </p>
           <a matButton class="editor__cancel" [routerLink]="views.cancelLink()">Cancelar</a>
           @if (server.choicesBlocked()) {
             <p class="editor__note editor__missing" id="choices-missing">
@@ -965,3 +974,5 @@
     }
   }
 </div>
+
+<app-leave-question [leave]="leave" />

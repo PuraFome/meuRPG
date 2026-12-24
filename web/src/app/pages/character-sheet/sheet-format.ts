@@ -8,13 +8,13 @@ import { circleLabel } from '../../core/combat/combat-grid';
 import {
   AbilityScoreVm,
   CoinsVm,
+  FullSheetVm,
   GrantedSpellVm,
   IssueVm,
   PactSlotsVm,
   ReviewVm,
   SheetSpellVm,
   SpellcastingVm,
-  FullSheetVm,
 } from './character-sheet.types';
 
 /**

@@ -28,6 +28,7 @@ import {
   masterSetsAbilityPartsRPC,
 } from './table-sheet-support';
 import { expectScreenPasses, open, sizeOf } from './a11y-support';
+import { leaveAnyway } from './leave-support';
 
 /**
  * "Magias" (MR-045, E10-11): the list with the filters on, a spell open (a table spell and an SRD one), a search with no
@@ -295,7 +296,7 @@ async function scanTableSheetScreens(browser: Browser, colorScheme: 'light' | 'd
     await expectScreenPasses(page, `Editor, a perícias da classe ${where}`);
 
     // Several classes.
-    await open(page, `/campaigns/${campaignId}/characters/new`);
+    await leaveAnyway(page, () => open(page, `/campaigns/${campaignId}/characters/new`));
     await page.getByLabel('Nome do personagem', { exact: true }).fill('Corvina');
     await pick('Classe', 'Mago');
     await page.getByLabel('Nível', { exact: true }).fill('3');

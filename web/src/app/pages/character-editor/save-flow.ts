@@ -77,6 +77,8 @@ export interface SaveFlowContext {
   readonly showChoices?: () => void;
   /** Opens "Habilidades" at the increase the server refused for. */
   readonly showIncrease?: () => void;
+  /** The server took the sheet: what the page holds is saved, so the navigation that follows asks nothing. */
+  readonly saved?: () => void;
 }
 
 /**
@@ -85,6 +87,11 @@ export interface SaveFlowContext {
  */
 export class SaveFlow {
   readonly state = signal<SavingState>(IDLE_SAVING);
+  /**
+   * The save is in the air: the form takes no typing (`inert`), so nothing can differ from what was sent when the
+   * server takes it, and "Sair sem salvar?" may close by itself. The buttons and links under it stay live.
+   */
+  readonly sending = computed(() => this.state().status === 'saving');
   /** The class block a refusal points at (`full.classes[i]`), so the block says so. */
   readonly classProblem = signal<number | null>(null);
   /**
@@ -106,6 +113,8 @@ export class SaveFlow {
       ),
   );
   private readonly createKey = new ActionKey();
+  /** The server made this form's character: whatever happens to the navigation, the form does not make another. */
+  readonly created = signal(false);
 
   constructor(private readonly host: SaveFlowContext) {}
 
@@ -123,10 +132,14 @@ export class SaveFlow {
     this.classProblem.set(null);
     this.pickProblems.set(new Map());
     this.state.set({ status: 'idle' });
+    this.created.set(false);
   }
 
   /** Saves; the person may have left meanwhile, and then the save still ends on the server but nothing else happens. */
   async run(s: ReadyState, isBasic: boolean): Promise<void> {
+    if (s.mode === 'create' && this.created()) {
+      return;
+    }
     this.state.set({ status: 'saving' });
     this.pickProblems.set(new Map());
     // The save finishes on the server whatever the person does meanwhile; only the navigation depends on still being here.
@@ -168,12 +181,15 @@ export class SaveFlow {
       if (!stillHere()) {
         return false;
       }
+      this.created.set(true);
+      this.host.saved?.();
       await this.host.navigate(afterCreateTarget(s, res.characterId));
     } else if (s.characterId) {
       await this.host.source.updateCharacter(this.updateInputOf(s, s.characterId, isBasic, full));
       if (!stillHere()) {
         return false;
       }
+      this.host.saved?.();
       await this.host.navigate(['/campaigns', s.campaignId, 'characters', s.characterId]);
     }
     return true;

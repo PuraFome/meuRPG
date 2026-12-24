@@ -19,6 +19,7 @@ import { MatIconModule } from '@angular/material/icon';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import { AreaPlacement } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import type { SpellGrantOption } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { effectivePreference } from '../../../../core/campaigns/dice-labels';
 import type { SlotRow } from '../../../../core/combat/cast-flow';
@@ -80,11 +81,15 @@ import { CastDuplicates } from './cast-duplicates';
 import { DuplicateDie } from '../duplicates/duplicate-die';
 import { D20_FIELDS, CastMode } from './cast-mode';
 import { CastQuestions } from './cast-questions';
+import { CastRays } from './cast-rays';
+import { CastFoot } from './cast-foot';
+import { CastRayView } from './cast-ray-view';
+import { RayCountLine } from './ray-count-line';
 import { CastResult, CastSlots } from './cast-result';
 import type { CastSheetData } from './cast-sheet-types';
 import { CastState } from './cast-state';
 import { OverLimitLine } from '../../../../shared/rule-warning/outside-rule-note';
-import { CastTargets, listOverLimit } from './cast-targets';
+import { CastTargets } from './cast-targets';
 import { CastTexts } from './cast-texts';
 import { DamageTypePicker } from './damage-type-picker';
 import { MetamagicPicker } from './metamagic-picker';
@@ -92,8 +97,6 @@ import { SculptPicker } from './sculpt-picker';
 import { TableOptionPicker } from './table-option-picker';
 
 export type { CastMapData, CastRelease, CastSheetData } from './cast-sheet-types';
-
-let nextId = 0;
 
 /**
  * "Conjurar Mísseis Mágicos" (MR-014, E6-09): the player's cast in a bottom
@@ -135,6 +138,8 @@ let nextId = 0;
     MatIconModule,
     CastDamageRoll,
     MultiRoll,
+    CastRays,
+    RayCountLine,
     RollModePicker,
     ReleaseBandView,
     RollPicker,
@@ -169,6 +174,7 @@ export class CastSheet {
   protected readonly preferApp =
     effectivePreference(this.data.diceMode, this.data.preference) === DicePreference.APP;
   protected readonly Placement = AreaPlacement;
+  protected readonly Mode = RollMode;
   protected readonly grantLine = (g: SpellGrantOption) => grantLine(g, this.data.level);
   protected readonly d20Fields = D20_FIELDS;
   /** A readied spell released on the map (#857): its band, its words and what became of its window. */
@@ -224,30 +230,8 @@ export class CastSheet {
     },
     newCast: () => this.caller.newCast(),
   };
-  protected readonly ch = new CastChoices(
-    this.s,
-    this.ar,
-    this.hooks,
-    this.canApp,
-    this.canTypeDamage,
-  );
-  /** The count past the slot, said at the foot, over the buttons; the target list points to this id. */
-  protected readonly overLineId = `cast-over-${nextId++}`;
-  /** The sheet's foot: `plain` has the buttons; an attack spell's are in its roll, so its foot is only the count,
-   * when there is one. An area draws its own; a typed pool has its button in its roll. */
-  protected readonly foot = computed(() => {
-    if (this.s.done() || this.gone()) {
-      return '';
-    }
-    if (this.ch.kind() === 'attack') {
-      return this.overLimit() ? 'count' : '';
-    }
-    return this.ar.flow || (this.ch.kind() === 'pool' && this.ch.usesPicker()) ? '' : 'plain';
-  });
-  protected readonly footLine = computed(() => (this.foot() ? this.overLineId : ''));
-  protected readonly overLimit = computed(() =>
-    listOverLimit(this.ch.rule(), this.s.chosen(), this.s.dealt(), this.ch.dartsTotal()),
-  );
+  protected readonly ch = new CastChoices(this.s, this.ar, this.hooks, this.canTypeDamage);
+  protected readonly ft = new CastFoot(this.s, this.ch, this.ar, () => this.gone());
   /** The master's Inspiração (RN-43): one spell attack at one target, by a player's character; the master's own cast reads
    * "O mestre agindo por …". */
   protected readonly fav: FavorSpend = new FavorSpend({
@@ -264,6 +248,7 @@ export class CastSheet {
     changed: () => this.hooks.newCast(),
   });
   protected readonly md: CastMode = new CastMode(this.s, this.ch, this.hooks, this.fav);
+  protected readonly rv = new CastRayView(this.s, this.ch, this.md, this.canApp);
   /** The targets' duplicates (Reflexos): the notices, and the d20 typed for a single spell attack. */
   protected readonly dups = new CastDuplicates(this.s, this.ch, () => this.md, this.canApp);
   /** The cast of a spell attack held for a question (Lucky's, then the Bardic Inspiration die's): the sheet asks it before
@@ -300,8 +285,9 @@ export class CastSheet {
     {
       api: this.api,
       animator: this.animator,
+      md: this.md,
+      raysRefused: (err) => this.rv.dice.fromRefusal(err, this.ch.rayCount(), this.md.faceCount()),
       warning: inject(MasterWarning),
-      fav: this.fav,
       duplicates: this.dups,
       // Only a release has a window to lose: an ordinary cast shows every refusal's sentence.
       windowClosed: this.release ? () => this.watch?.closedByServer() : undefined,

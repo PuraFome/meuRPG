@@ -48,6 +48,8 @@ export interface ServerDraftHost {
   readonly personInput: () => string;
   /** A read took a pick back: the page says the table's content changed. */
   readonly noteContentChanged: () => void;
+  /** Runs a write of the server's answer: a page that was as loaded stays so (`EditorDraft.keepClean`). */
+  readonly keepClean?: (write: () => void) => void;
 }
 
 /**
@@ -238,12 +240,14 @@ export class EditorServerDraft {
     const { featureChoiceKeys, featureChoiceText } = this.host.picks;
     this.keepIncreases(answer);
     const next = choicesAfterAnswer(answer, featureChoiceKeys(), featureChoiceText());
-    if (next.keys) {
-      featureChoiceKeys.set(next.keys);
-    }
-    if (next.texts) {
-      featureChoiceText.set(next.texts);
-    }
+    this.host.keepClean?.(() => {
+      if (next.keys) {
+        featureChoiceKeys.set(next.keys);
+      }
+      if (next.texts) {
+        featureChoiceText.set(next.texts);
+      }
+    });
     // A pick taken back by a read asked for the input of the answer before it: the table changed under it.
     if ((next.keys || next.texts) && this.choices.sameInput) {
       this.host.noteContentChanged();

@@ -48,6 +48,7 @@ import {
 } from '../../../core/combat/combat-view';
 import { acts, jointTurn, masterActor } from '../../../core/combat/joint-turn';
 import { MasterAutoPass } from '../../../core/combat/auto-pass';
+import { MasterAnswering } from '../../../core/combat/master-answering';
 import { CombatCalls } from '../../../core/combat/combat-calls';
 import { removalsOf, spellSavesOf } from '../../../core/combat/group-take-out';
 import { CombatReads } from './combat-reads';
@@ -149,7 +150,9 @@ export abstract class CombatViewStateDirective {
   protected readonly deathsHidden = this.reads.deathsHidden;
 
   /** The master's screen passes by itself the reactions a player leaves unanswered (`MasterAutoPass`). */
+  protected readonly answering = inject(MasterAnswering);
   protected readonly autoPass = new MasterAutoPass({
+    held: () => this.answering.ids(),
     api: this.api,
     campaignId: () => this.campaignId(),
     encounter: () => this.encounter(),

@@ -428,6 +428,7 @@ var playSubpackages = map[string][]string{
 	"resourcepool": {},                           // a character's resource pools read from its vitals, and a combatant of the combat as the API says it
 	"featureuse":   {},                           // a feature's use read from a sheet and from the options of a turn
 	"critrule":     {},                           // the table's critical rule as the rules read it
+	"rollnote":     {"advantage", "damagesteps"}, // the circumstances behind a roll as the roll keeps them, and what each reader reads of them
 }
 
 // playSeamPackages are the subpackages of play that are not moved logic: the seam to other modules, the live hub, the

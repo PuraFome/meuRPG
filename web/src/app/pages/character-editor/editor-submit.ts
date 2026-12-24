@@ -85,8 +85,8 @@ export class EditorSubmit {
   async submit(): Promise<void> {
     const h = this.host;
     const s = h.state();
-    // A second tap while a save is under way does nothing.
-    if (s.status !== 'ready' || h.saving.state().status === 'saving') {
+    // The button stays focusable while it saves, so a second press reaches here.
+    if (s.status !== 'ready' || h.saving.sending()) {
       return;
     }
     const isBasic = !isFullSheetKind(s.kind);

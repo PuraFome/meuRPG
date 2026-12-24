@@ -1,7 +1,7 @@
+import { followReaction } from './follow-reaction';
 import { computed, signal } from '@angular/core';
 
 import {
-  AttackOutcome,
   type AttackRoll,
   type HeldRollOffer,
   type ManeuverDieOption,
@@ -15,12 +15,7 @@ import type {
   RollDie,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { creatureRefusal } from '../../../../core/combat/commanded-words';
-import {
-  awaitsReaction,
-  openPendingDamages,
-  stageAfterRoll,
-  stageOfAnswer,
-} from '../../../../core/combat/attack-flow';
+import { stageOfAnswer } from '../../../../core/combat/attack-flow';
 import type { CombatClient } from '../../../../core/combat/combat-client';
 import { attackResult } from '../../../../core/combat/combat-client-wire';
 import type {
@@ -29,7 +24,7 @@ import type {
   ModeChoice,
   PairDie,
 } from '../../../../core/combat/combat-client-types';
-import { type TypedEntry, typedEntries } from '../../../../core/combat/typed-fields';
+import type { TypedEntry } from '../../../../core/combat/typed-fields';
 import { ExtraDiceState } from '../../../../core/effects/extra-dice-state';
 import { ActionKey } from '../../../../core/connect/idempotency';
 import type { FavorSpend } from '../../../../core/play/favor-spend';
@@ -52,10 +47,10 @@ import { DUPLICATE_REFUSAL, isDuplicateRefusal } from '../../../../core/combat/d
 import { type DuplicatesState, targetsNow } from '../duplicates/duplicates-state';
 import type { AttackDamage } from './attack-damage';
 import { attackEffects } from './attack-effects';
+import { DamageRolls } from './damage-rolls';
 import {
   EFFECT_DIE_FACES,
   attackShow,
-  damageShow,
   extraDiceProblem,
   inspirationShow,
   rollRefusal,
@@ -94,12 +89,12 @@ export class AttackRolls {
   );
   /** One key per attack roll (target and die): the same values again are a retry, others a new attack. */
   private readonly attackKeys = new ActionKey();
-  /** One key per damage roll: the same die again is a retry, another die (typed after an app roll was lost) is a new request. */
-  private readonly damageKeys = new ActionKey();
+  /** The damage of the hit: one key for each die, so the same die again is a retry and another die (typed after an app roll was lost) is a new request. */
+  private readonly damageRolls: DamageRolls;
 
   constructor(
     private readonly s: AttackState,
-    private readonly damage: AttackDamage,
+    damage: AttackDamage,
     private readonly question: HeldRollController,
     private readonly host: {
       readonly api: CombatClient;
@@ -117,6 +112,11 @@ export class AttackRolls {
       readonly duplicates?: DuplicatesState;
     },
   ) {
+    this.damageRolls = new DamageRolls(s, damage, {
+      api: host.api,
+      animator: host.animator,
+      fail: (err) => this.fail(err),
+    });
     this.maneuverDice.set(s.data.maneuverDice ?? []);
     this.extraFields.set(
       dieFields(
@@ -199,45 +199,21 @@ export class AttackRolls {
     );
   }
 
-  async rollDamage(
+  /** The damage of the hit and the sums typed for it: `DamageRolls`, which the window of a readied attack rolls with too. */
+  rollDamage(
     die: DamageDie | { readonly parts: true },
     typedParts?: readonly TypedEntry[],
   ): Promise<void> {
-    const p = this.s.pending();
-    if (!p || this.s.busy()) {
-      return;
-    }
-    const { data } = this.s;
-    await runBusy(
-      this.s.busy,
-      this.s.error,
-      async () => {
-        // With parts the answer is the whole choice, the extras marked (even none) and the sums typed.
-        const choice =
-          this.damage.parts().length > 0
-            ? { extras: this.s.picks(), ...(typedParts ? { typedParts } : {}) }
-            : undefined;
-        const res = await this.host.api.attacks.rollDamage(
-          data.campaignId,
-          data.encounterId,
-          p.id,
-          die,
-          this.damageKeys.keyFor({ die, choice }),
-          choice,
-        );
-        data.state.apply(res.encounter);
-        this.s.damage.set(res.pending);
-        this.play(damageShow(res.pending));
-        this.s.typing.set(false);
-        this.s.stage.set('done');
-      },
-      (err) => this.fail(err),
-    );
+    return this.damageRolls.rollDamage(die, typedParts);
   }
 
-  /** The sums typed for each damage type (or part that needs its own key), in the order of the fields. */
   rollDamageParts(sums: number[]): Promise<void> {
-    return this.rollDamage({ parts: true }, typedEntries(this.damage.typed(), sums));
+    return this.damageRolls.rollDamageParts(sums);
+  }
+
+  /** The sum asked again after the master took an extra out of a group: that damage type alone. */
+  rollAwaitedSum(sums: number[], typeKey: string): Promise<void> {
+    return this.damageRolls.rollAwaitedSum(sums, typeKey);
   }
 
   /** What a roll answered: the result and, for a hit, the damage; or, for a held roll, the d20 and its question (Lucky
@@ -285,39 +261,9 @@ export class AttackRolls {
     this.s.stage.set(asksLucky(held) ? 'lucky' : 'inspire');
   }
 
-  /** Reads the attacker's pending damages again: the hit that waited for a reaction is now a damage to roll, or gone
-   * (the reaction stopped it: a miss). The player learns only that: never the armor class or the NPC's numbers (RN-10). */
-  async followReaction(): Promise<void> {
-    const s = this.s;
-    const waiting = s.pending();
-    if (!waiting) {
-      return;
-    }
-    try {
-      const res = await this.host.api.moves.turnOptions(
-        s.data.campaignId,
-        s.data.encounterId,
-        s.data.attackerId,
-      );
-      const now = openPendingDamages(res.pendingDamages).find((p) => p.id === waiting.id);
-      if (s.pending()?.id !== waiting.id || awaitsReaction(now)) {
-        return;
-      }
-      if (now) {
-        s.pending.set(now);
-        s.stage.set(stageAfterRoll(s.roll()?.outcome ?? AttackOutcome.HIT, now));
-        return;
-      }
-      const r = s.roll();
-      if (r) {
-        // A protobuf-es message is a plain object: the same roll, now a miss.
-        s.roll.set({ ...r, outcome: AttackOutcome.MISS });
-      }
-      s.pending.set(null);
-      s.stage.set('done');
-    } catch {
-      // The sheet keeps what it shows; the next change of the combat asks again.
-    }
+  /** Reads the attacker's pending damages again (`followReaction`). */
+  followReaction(): Promise<void> {
+    return followReaction(this.s, this.host.api);
   }
 
   private play(show: RollShow | null): void {

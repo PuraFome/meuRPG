@@ -45,6 +45,8 @@ import { ATT_WIDTHS, attViewport, attunementScale } from './attunement-support';
 import { armorClassOf, bonusCombatSheet, bonusSheet, cropBonus, masterSetsBonuses, masterSetsShieldBonus, readDaggerTwice, shootBonus } from './bonus-support';
 import { createPrerequisiteFeatsRPC } from './feat-prerequisites-support';
 import { lostPrerequisiteTable, type LostKind, type LostTable } from './lost-prerequisite-support';
+import { createCapitaoRPC } from './stage-support';
+import { featShotScale, shootFeat } from './feat-options-support';
 import { expectScreenPasses, open, sizeOf } from './a11y-support';
 import { createSheetRPC, emptyTable, icaroSheetBody, masterSetsAbilityPartsRPC } from './table-sheet-support';
 
@@ -2017,3 +2019,32 @@ for (const [colorScheme, width] of [['light', 390], ['dark', 320]] as const) {
   });
 }
 
+/** "Sair sem salvar?" on a sheet page with "Notas do mestre" typed (#1641), at 390 and 1280. */
+for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
+  test(`a pergunta antes de sair com as notas não salvas passa no axe e nas conferências de layout no tema ${theme}`, { tag: ['@a11y', '@MR-004'] }, async ({ browser }) => {
+    test.setTimeout(180_000);
+    const masterContext = await newSignedInContext(browser, 'Mestre Teste', { colorScheme, ...featShotScale });
+    const playerContext = await newSignedInContext(browser, 'Jogador Teste');
+    try {
+      const m = await masterContext.newPage();
+      await m.goto('/');
+      const table = await tableForMaps(m, await playerContext.newPage(), `Acessibilidade notas ${Date.now()}`);
+      const captain = await createCapitaoRPC(m, table.campaignId);
+      for (const width of [390, 1280]) {
+        await m.setViewportSize(sizeOf(width));
+        await open(m, `/campaigns/${table.campaignId}/characters/${captain}`);
+        await m.getByRole('textbox', { name: 'Notas' }).fill('Foge quando o bando cai.');
+        await m.getByRole('link', { name: 'Voltar para a campanha' }).click();
+        const ask = m.getByRole('dialog', { name: 'Sair sem salvar?' });
+        await expect(ask.getByRole('button', { name: 'Sair e descartar' })).toBeEnabled();
+        await expectScreenPasses(m, `Sair sem salvar? na ficha (${colorScheme}, ${width}px)`);
+        await shootFeat(m, '1641-notas-da-ficha', width, colorScheme);
+        await ask.getByRole('button', { name: 'Sair e descartar' }).click();
+        await expect(ask).toBeHidden();
+      }
+    } finally {
+      await masterContext.close();
+      await playerContext.close();
+    }
+  });
+}
