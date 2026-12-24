@@ -256,19 +256,7 @@ func TestTheWaitAnEndClosesIsToldToWhoReadIt(t *testing.T) {
 		for name, hidden := range map[string]bool{"in sight": false, "marked hidden": true} {
 			t.Run(road+", "+name, func(t *testing.T) {
 				t.Parallel()
-				a, e := toldFight(t, "Dragão", toldHolding{})
-				a.execSQL(t, `UPDATE combatants SET hidden = false WHERE id = $1`, a.id(t, "Dragão"))
-				a.wantPlayersHeard(t, everyPlayer, func() {
-					if _, err := a.askConcentration(t, a.master, e, "Dragão", 10, newKey()); err != nil {
-						t.Fatalf("AskConcentrationSave() error = %v", err)
-					}
-				})
-				a.execSQL(t, `UPDATE combatants SET hidden = $2 WHERE id = $1`, a.id(t, "Dragão"), hidden)
-				readers := everyPlayer
-				if hidden {
-					readers = ""
-				}
-				a.wantTheWaitToClose(t, readers, func() { end(t, a, e) })
+				wantTheNPCsWaitToClose(t, hidden, end)
 			})
 		}
 		t.Run(road+", in the dark", func(t *testing.T) {
@@ -283,6 +271,25 @@ func TestTheWaitAnEndClosesIsToldToWhoReadIt(t *testing.T) {
 			f.wantTheWaitToClose(t, "", func() { end(t, f.armed, e) })
 		})
 	}
+}
+
+// wantTheNPCsWaitToClose asks the save of an NPC in sight, then marks it hidden or not, ends its concentration by the road
+// and checks the wait closes, read and told as the mark says.
+func wantTheNPCsWaitToClose(t *testing.T, hidden bool, end func(t *testing.T, a *armed, e *playv1.Encounter)) {
+	t.Helper()
+	a, e := toldFight(t, "Dragão", toldHolding{})
+	a.execSQL(t, `UPDATE combatants SET hidden = false WHERE id = $1`, a.id(t, "Dragão"))
+	a.wantPlayersHeard(t, everyPlayer, func() {
+		if _, err := a.askConcentration(t, a.master, e, "Dragão", 10, newKey()); err != nil {
+			t.Fatalf("AskConcentrationSave() error = %v", err)
+		}
+	})
+	a.execSQL(t, `UPDATE combatants SET hidden = $2 WHERE id = $1`, a.id(t, "Dragão"), hidden)
+	readers := everyPlayer
+	if hidden {
+		readers = ""
+	}
+	a.wantTheWaitToClose(t, readers, func() { end(t, a, e) })
 }
 
 // lichInTheDark is the cave with a concentrating creature of Legendary Resistance, called Dragão, where the first goblin

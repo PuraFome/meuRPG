@@ -65,53 +65,13 @@ func TestAnAskedConcentrationSaveCountsBlessAndBaneOnce(t *testing.T) {
 			e := a.closeFight(t)
 			a.concentrate(t, "Goblin", webSpell)
 			a.concentrate(t, "Pensantus", webSpell)
-			atOnce := func() int32 {
-				a.h.roller.queue(20)
-				if tc.delta != 0 {
-					if len(a.effectsOf(t, a.get(t, a.master), "Goblin", tc.effect)) > 0 {
-						a.h.roller.queue(3)
-					}
-				}
-				res, err := a.askConcentration(t, a.master, e, "Goblin", 10, newKey())
-				if err != nil || res.GetRoll() == nil {
-					t.Fatalf("AskConcentrationSave(Goblin) = %v, %v; want a roll", res, err)
-				}
-				return res.GetRoll().GetTotal()
-			}
-			window := func(typed bool) int32 {
-				if _, err := a.askConcentration(t, a.master, e, "Pensantus", 10, newKey()); err != nil {
-					t.Fatalf("AskConcentrationSave(Pensantus) error = %v", err)
-				}
-				w := a.windowOf(t, a.ana, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE)
-				if w == nil {
-					t.Fatalf("Pensantus's windows = %v, want a concentration save", a.windows(t, a.ana))
-				}
-				die := tc.delta != 0 && len(a.effectsOf(t, a.get(t, a.master), "Pensantus", tc.effect)) > 0
-				res, err := a.resolveConcentration(t, a.ana, e, w.GetId(), func(r *playv1.ResolveConcentrationSaveRequest) {
-					if typed {
-						r.Roll = &playv1.ResolveConcentrationSaveRequest_D20Face{D20Face: 20}
-						if die {
-							r.ExtraDieFaces = []int32{3}
-						}
-						return
-					}
-					a.h.roller.queue(20)
-					if die {
-						a.h.roller.queue(3)
-					}
-					r.Roll = &playv1.ResolveConcentrationSaveRequest_RollInApp{RollInApp: true}
-				})
-				if err != nil {
-					t.Fatalf("ResolveConcentrationSave() error = %v", err)
-				}
-				return res.GetResult().GetSave().GetTotal()
-			}
-			npc, typed, app := atOnce(), window(true), window(false)
+			s := blessedSaves{armed: a, e: e, effect: tc.effect, delta: tc.delta}
+			npc, typed, app := s.atOnce(t), s.window(t, true), s.window(t, false)
 			a.mustAddEffect(t, e, tc.effect, []string{"Goblin", "Pensantus"}, func(r *playv1.AddLastingEffectRequest) {
 				withCaster(t, a, "Brisa")(r)
 				a.rounds(t, 10, "Brisa")(r)
 			})
-			for road, got := range map[string][2]int32{"rolled at once": {npc, atOnce()}, "typed": {typed, window(true)}, "the app's die": {app, window(false)}} {
+			for road, got := range map[string][2]int32{"rolled at once": {npc, s.atOnce(t)}, "typed": {typed, s.window(t, true)}, "the app's die": {app, s.window(t, false)}} {
 				if got[1]-got[0] != tc.delta {
 					t.Errorf("%s: the total went from %d to %d, want %+d", road, got[0], got[1], tc.delta)
 				}
@@ -120,6 +80,69 @@ func TestAnAskedConcentrationSaveCountsBlessAndBaneOnce(t *testing.T) {
 				t.Errorf("the save spent %s", tc.effect)
 			}
 		})
+	}
+}
+
+// blessedSaves is a fight whose concentration saves the master asks for, with an effect that may move their total by delta.
+type blessedSaves struct {
+	*armed
+	e      *playv1.Encounter
+	effect string
+	delta  int32
+}
+
+// rollsADie says the save of the combatant rolls the effect's die.
+func (s blessedSaves) rollsADie(t *testing.T, label string) bool {
+	t.Helper()
+	return s.delta != 0 && len(s.effectsOf(t, s.get(t, s.master), label, s.effect)) > 0
+}
+
+// atOnce is the total of the Goblin's save, rolled when asked.
+func (s blessedSaves) atOnce(t *testing.T) int32 {
+	t.Helper()
+	s.h.roller.queue(20)
+	if s.rollsADie(t, "Goblin") {
+		s.h.roller.queue(3)
+	}
+	res, err := s.askConcentration(t, s.master, s.e, "Goblin", 10, newKey())
+	if err != nil || res.GetRoll() == nil {
+		t.Fatalf("AskConcentrationSave(Goblin) = %v, %v; want a roll", res, err)
+	}
+	return res.GetRoll().GetTotal()
+}
+
+// window is the total of Pensantus's save, answered through its owner's window with the faces typed or rolled by the app.
+func (s blessedSaves) window(t *testing.T, typed bool) int32 {
+	t.Helper()
+	if _, err := s.askConcentration(t, s.master, s.e, "Pensantus", 10, newKey()); err != nil {
+		t.Fatalf("AskConcentrationSave(Pensantus) error = %v", err)
+	}
+	w := s.windowOf(t, s.ana, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE)
+	if w == nil {
+		t.Fatalf("Pensantus's windows = %v, want a concentration save", s.windows(t, s.ana))
+	}
+	res, err := s.resolveConcentration(t, s.ana, s.e, w.GetId(), s.faces(s.rollsADie(t, "Pensantus"), typed))
+	if err != nil {
+		t.Fatalf("ResolveConcentrationSave() error = %v", err)
+	}
+	return res.GetResult().GetSave().GetTotal()
+}
+
+// faces answers a save with a 20, and a 3 on the effect's die when it rolls one.
+func (s blessedSaves) faces(die, typed bool) func(*playv1.ResolveConcentrationSaveRequest) {
+	return func(r *playv1.ResolveConcentrationSaveRequest) {
+		if typed {
+			r.Roll = &playv1.ResolveConcentrationSaveRequest_D20Face{D20Face: 20}
+			if die {
+				r.ExtraDieFaces = []int32{3}
+			}
+			return
+		}
+		s.h.roller.queue(20)
+		if die {
+			s.h.roller.queue(3)
+		}
+		r.Roll = &playv1.ResolveConcentrationSaveRequest_RollInApp{RollInApp: true}
 	}
 }
 
