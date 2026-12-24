@@ -24,7 +24,7 @@ type effectRead struct {
 
 func readFeatureEffect(t *testing.T, conditions []string, audience rulesv1.TableEffectAudience) effectRead {
 	t.Helper()
-	rt := newRollsTableWith(t, func(rt *rollsTable) {
+	rt := newRollsTableFog(t, false, func(rt *rollsTable) { // no fog: the table screen sees the skeleton
 		key := rt.tableRaceOf(torenRaceName, featureVenomName, []*rulesv1.TableEffect{{
 			Type: "hit_rider", Frequency: "each_hit", Lasts: "end_of_holder_turn",
 			HitEffect: &rulesv1.TableSpellEffect{Conditions: conditions, Visibility: audience},
@@ -64,6 +64,10 @@ func readFeatureEffect(t *testing.T, conditions []string, audience rulesv1.Table
 	screen := must(rt.master.screen.GetTableScreen(t.Context(), rq(&playv1.GetTableScreenRequest{CampaignId: rt.campaign})))
 	if len(screen.GetStage().GetCombat().GetLog()) == 0 {
 		t.Fatal("the table screen reads no line of the combat: the positive control")
+	}
+	name := skeleton(rt.master).GetLabel()
+	if !slices.ContainsFunc(screen.GetStage().GetCombat().GetOrder(), func(c *playv1.TvCombatant) bool { return strings.HasPrefix(c.GetName(), name) }) {
+		t.Fatalf("the table screen's order has no %q, so its comparison proves nothing", name)
 	}
 	out.reads["screen"] = screen.GetStage().GetCombat().String()
 	return out
