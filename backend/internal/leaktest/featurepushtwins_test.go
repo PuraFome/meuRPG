@@ -36,7 +36,7 @@ var readCounters = regexp.MustCompile(`"(sessionSeq|lastSeq)":\s*"?\d+"?`)
 type pushTwin struct {
 	toren, npc bool // Toren has the feature; the master's enemy next to him is the one that attacks
 	plain      bool // the enemy that attacks is a human, with no feature
-	npcHidden  bool // the enemy that attacks is hidden before its hit
+	npcHidden  bool // the enemy that attacks is hidden before its hit, and no player reads it
 	pusher     string
 	feature    string // the name of the enemy's feature
 	// twice gives Toren two attacks an action and frequency to his rider: arrange makes the first hit.
@@ -57,15 +57,57 @@ func (tw pushTwin) run(t *testing.T) (read, calls map[string]string) {
 	rt := newRollsTableWith(t, func(rt *rollsTable) { *npc = tw.build(rt) })
 	rt.nameCombatant(*npc, tw.pusherName())
 	rt.move(t, tw.pusherName(), 4, 4)
+	if tw.npc && !tw.npcHidden { // an NPC joins the combat hidden
+		rt.setHidden(t, tw.pusherName(), false)
+	}
 	if tw.arrange != nil {
 		tw.arrange(t, rt)
 	}
+	before := tw.hitLines(rt)
 	pending := tw.hit(t, rt)
+	tw.requireHitRead(t, rt, before)
 	if tw.atHit == nil {
 		tw.damageHit(t, rt, pending)
 	}
 	events := rt.hiddenOnlyEvents(func() { calls = tw.playAndRead(t, rt, pending) })
+	if tw.npc { // nothing done to an enemy's offer takes its hit's line back
+		tw.requireHitRead(t, rt, before)
+	}
 	return normalizedPushReads(withEvents(calls, events)), normalizedPushReads(calls)
+}
+
+// hitLines counts, for each reader of the twin, the lines of an attack like the hit's: by its attacker on its target.
+func (tw pushTwin) hitLines(rt *rollsTable) map[*person]int {
+	attacker, target := labelToren, "Esqueleto"
+	if tw.npc {
+		attacker, target = tw.pusherName(), labelToren
+	}
+	out := map[*person]int{}
+	for p := range tw.readers(rt) {
+		out[p] = 0
+		for _, r := range rt.logOf(p).GetRounds() {
+			for _, en := range r.GetEntries() {
+				if en.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK && en.GetActorId() == rt.ids[attacker] && en.GetTargetId() == rt.ids[target] {
+					out[p]++
+				}
+			}
+		}
+	}
+	return out
+}
+
+// requireHitRead is the positive control of the reads: each player reads the hit's line, one more than before the hit.
+// Without it two tables may compare equal because neither shows anything. A hidden enemy's hit is no player's to read.
+func (tw pushTwin) requireHitRead(t *testing.T, rt *rollsTable, before map[*person]int) {
+	t.Helper()
+	if tw.npcHidden {
+		return
+	}
+	for p, got := range tw.hitLines(rt) {
+		if got != before[p]+1 {
+			t.Errorf("%s reads %d lines of the hit, want %d: the positive control", p.name, got, before[p]+1)
+		}
+	}
 }
 
 // nameCombatant keeps the combatant of the character under the label.
@@ -244,8 +286,13 @@ func (rt *rollsTable) enemyRace(pushes bool, feature string) string {
 
 func (rt *rollsTable) hide(t *testing.T, label string) {
 	t.Helper()
+	rt.setHidden(t, label, true)
+}
+
+func (rt *rollsTable) setHidden(t *testing.T, label string, hidden bool) {
+	t.Helper()
 	must(rt.master.combat.SetCombatantHidden(t.Context(), rq(&playv1.SetCombatantHiddenRequest{
-		CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), CombatantId: rt.ids[label], Hidden: true, IdempotencyKey: newKey(),
+		CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), CombatantId: rt.ids[label], Hidden: hidden, IdempotencyKey: newKey(),
 	})))
 }
 
