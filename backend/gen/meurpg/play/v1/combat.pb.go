@@ -6296,8 +6296,10 @@ type CombatLogHitRider struct {
 	Pulled bool `protobuf:"varint,26,opt,name=pulled,proto3" json:"pulled,omitempty"`
 	// The name of the feature of a feature's offer. Empty for a player when the attacker is not a player's.
 	SourceNamePt string `protobuf:"bytes,27,opt,name=source_name_pt,json=sourceNamePt,proto3" json:"source_name_pt,omitempty"`
-	// Why a feature's effect with no saving throw gave its target nothing (an immunity): the line, the chip and the
-	// answer read the same as for any other target, and only the master reads this (RN-20).
+	// Why a feature's effect with no saving throw gave its target nothing (an immunity). Only the master reads it (RN-20).
+	// The line is the same for every player. A player who does not own the target also reads its conditions, their names
+	// and chip as if the effect held it, in the answer too; the target's own player reads that nothing holds. A roll and
+	// its preview are true: they count nothing that is not in force.
 	NoEffectPt    string `protobuf:"bytes,28,opt,name=no_effect_pt,json=noEffectPt,proto3" json:"no_effect_pt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

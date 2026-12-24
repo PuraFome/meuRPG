@@ -44,7 +44,12 @@ The answer to a feature's offer of APPLY ([Attacks and damage](attacks-and-damag
 The rider names it in `EffectKey`, a key of its own that is the row's source key; the source kind is `feature`, the clock is the definition's (`lasts` or `duration_rounds`, anchored on the attacker, so "next turn" is never the one in progress), and the row's group is the offer's ID, which two riders of one hit never share.
 A second answer of the same rider on the same target ends the first row (`replaced`) and puts its own; effects of two features both hold.
 No "added" line is written: the rider's line is the act's, and the effect's end has the line any effect's end has.
-A target immune to it reads as passing the save when the rider has one. With none, the row goes on with no condition and no modifier and keeps the chip the other players read of any target; only the master's line says why (`CombatLogHitRider.no_effect_pt`).
+A target immune to it reads as passing the save when the rider has one.
+With none, the row goes on and gives nothing: no condition, one inert modifier that nothing counts (`effectmods.Inert`), and no label of its own.
+The master and the target's own player read the row as it is (the immunity is on that character's sheet), so no turn option of that character is blocked.
+Every other player and the table screen read the target as if the effect held it: conditions, their names and chip come from the effect's definition, by the row's key, in one place (`feature_effect_told.go`, and `toldConditions` for a row that went home with a character).
+Rolls and previews stay true: no die and no advantage appears that does not hold, so a player can tell from a roll's mode that a condition is not in force.
+The rider's line is the same for every player; only the master's says why (`CombatLogHitRider.no_effect_pt`).
 
 ## A rider spent by a roll
 
