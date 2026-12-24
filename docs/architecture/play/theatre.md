@@ -63,7 +63,7 @@ An event with no `beside` says nothing.
 
 | What writes it | What it says |
 | --- | --- |
-| `attack_rolled`, `spell_cast` | `on` for each target of the other side taken from beside; `off` for one the master says is farther. Not for an opportunity attack, a reaction by hand or a Deflect Missiles throw back; a readied attack and a legendary one do |
+| `attack_rolled`, `spell_cast` | `on` for each target of the other side taken from beside; `off` for one the master says is farther. Not for an opportunity attack, a reaction by hand or a Deflect Missiles throw back; a readied attack, a legendary one and the familiar's (Pact of the Chain) do |
 | `combatant_moved` of `SpendMovement` | `off` with every pair of the mover, for a walk, a crawl and a long jump. Not a high jump, not `StandUp` |
 | `spell_cast` of a teleport (Misty Step) | `off` with every pair of the caster; a countered or waiting cast says nothing |
 | `beside_set` | The master's list (`SetCombatantCover` with `set_beside`): `on` for those listed, `off` for the rest of the other side. Secret, no log line, not undoable, and the undo's walk goes past it |
@@ -97,9 +97,11 @@ A value the attack does not take, one on a map and one on an opportunity attack 
 | `RollAttack`: attack sheet, attack cantrip, NPC card, legendary action | `distance` of the request | as above |
 | `CastSpell` of a spell that rolls to hit | `SpellTarget.distance`, one per target, for all its rays; the caster as its own target is asked nothing | as above |
 | Twinned Spell's second target | nothing | as above |
+| The attack a warlock gives up to its familiar (`as_reaction`) | `distance` of the request | as above |
 | Readied attack | `AnswerReactionRequest.distance` | as above |
 | Readied spell | `SpellTarget.distance` on each target | as above |
 | Opportunity attack | nothing | `BESIDE` with a reach of 5 ft, else `IN_REACH` unless the two are beside |
+| An attack as a reaction by hand | nothing | as above |
 | Deflect Missiles' throw back | nothing | as above |
 | `RequestRollMode` | `distance` of the request | as above |
 | A held roll or a reaction window | nothing: the answer repeats no distance | the one the held request was taken at |

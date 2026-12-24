@@ -1234,7 +1234,7 @@ The combat keeps which creatures of opposite sides stand within 1.5 m of each ot
   - the master's own list.
 
   A readied attack and a legendary attack mark too.
-  An opportunity attack, another attack made as a reaction and a missile thrown back do not.
+  An opportunity attack, an attack the master makes as a reaction by hand and a missile thrown back do not; the attack a warlock gives up to its familiar (Pact of the Chain) does.
 - **What unmarks it:**
   - one of the two spends movement (walking, crawling or a long jump; standing up and a high jump keep the pair);
   - one of the two casts a spell that teleports them (Misty Step), which takes only the caster's pairs;
@@ -1285,7 +1285,7 @@ Each attack roll says how far its target is, and the choice is of that attack on
   A weapon, creature or legendary attack, an attack cantrip, each target of a spell that rolls to hit (for all its rays), and a readied attack or spell at the moment it is used.
   A better mode asked with "Pedir ao mestre" is asked for one distance, and the master's approval counts only for a roll from it.
   A roll that waits for a die or a reaction keeps the distance it was made from.
-  An opportunity attack and a missile thrown back ask nothing, and the second target of Twinned Spell has no choice: it counts as when nothing is said.
+  The attack a warlock gives up to its familiar asks as any other. An opportunity attack, an attack as a reaction by hand and a missile thrown back ask nothing, and the second target of Twinned Spell has no choice: it counts as when nothing is said.
 
 **What each side sees.** A creature that the other cannot see attacks it with advantage and is attacked with disadvantage, for both sides. Without a grid there are no areas, so no cloud or Darkness is read: the master picks the mode, and the mode the master sets wins over every source. On a map without fog the areas count in the attack and the light does not, and the master's mode picker says so ([RN-37](#rn-37-areas-that-spells-keep-on-the-map)).
 

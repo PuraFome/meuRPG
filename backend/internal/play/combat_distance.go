@@ -67,11 +67,11 @@ func askedFromOtherDistance(ctx context.Context, c *combatTx, requestID string) 
 	return other, nil
 }
 
-// takeAim takes the distance of the attack, without a map. Only an attack made on the attacker's turn and a
+// takeAim takes the distance of the attack, without a map. An attack of a turn (the familiar's given up one too) and a
 // readied one may say it: an opportunity attack, a reaction by hand and a throw back ask nothing.
 func (f *attackFlow) takeAim(ctx context.Context) error {
 	said := f.req.GetDistance()
-	if distance.Sent(said) != playv1.AttackDistance_ATTACK_DISTANCE_UNSPECIFIED && f.call.asReaction && f.readied == nil {
+	if distance.Sent(said) != playv1.AttackDistance_ATTACK_DISTANCE_UNSPECIFIED && f.call.asReaction && !f.call.forfeit && f.readied == nil {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("an attack as a reaction takes no distance"))
 	}
 	stored, err := f.c.storedBeside(ctx)

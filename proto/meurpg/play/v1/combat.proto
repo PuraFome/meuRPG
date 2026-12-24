@@ -5253,7 +5253,7 @@ message RollAttackRequest {
   // A player's BESIDE on a target that is not beside them is `permission_denied`, but for a melee weapon with a reach of 5 ft, thrown or not. BEYOND is refused to a player
   // with TARGET_OUT_OF_REACH and warns the master (MASTER_RULE_REACH, with no missing_ft); nothing is rolled or spent.
   // `invalid_argument` on a map, for LONG with an attack that has no long range, and for IN_REACH or LONG with a melee attack
-  // that reaches 5 ft and is not thrown. An opportunity attack takes none.
+  // that reaches 5 ft and is not thrown. An opportunity attack, an attack as a reaction by hand and the throw back of Deflect Missiles take none (`invalid_argument`); the attack a warlock gives up to its familiar takes one.
   // A roll that waits for an answer keeps the distance it was taken at: the answer rolls from there and judges it no more.
   AttackDistance distance = 111;
 }

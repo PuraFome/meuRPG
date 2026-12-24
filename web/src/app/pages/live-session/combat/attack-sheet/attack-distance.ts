@@ -8,7 +8,7 @@ import {
 } from '../../../../core/combat/reach-mark';
 import type { AttackState } from './attack-state';
 
-/** Without a map: the distance of the chosen target on the attack sheet (nm-04). None on an opportunity attack. */
+/** Without a map: the distance of the chosen target on the attack sheet (nm-04). None on a reaction, the familiar's apart. */
 export class AttackDistanceChoice {
   readonly row: Signal<DistanceRow | null>;
   /** The player's choice does not reach: neither button rolls. */
@@ -29,7 +29,7 @@ export class AttackDistanceChoice {
     const { data } = s;
     this.row = computed(() => {
       const { targets, distances } = s.far();
-      return data.opportunity
+      return data.opportunity || (data.asReaction && !data.givenUpAttack)
         ? null
         : distanceRow({
             distances,

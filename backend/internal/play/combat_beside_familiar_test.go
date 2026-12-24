@@ -165,16 +165,12 @@ func TestBeside_AHeldRollOfTheFamiliarKeepsItsDistance(t *testing.T) {
 		t.Fatalf("RollAttack() error = %v", err)
 	}
 	c.heldFamiliar(t)
-	res, err := c.bia.combat.RollAttack(t.Context(), connect.NewRequest(req))
-	if err != nil {
-		t.Fatalf("RollAttack() again error = %v", err)
-	}
-	if got := res.Msg.GetRoll().GetMode(); got != rolledDisadvantage {
-		t.Errorf("mode = %v, want the long range of the distance it was held with", got)
-	}
 	line := c.lineOf(t, c.master)
 	if got := line.GetAttackGivenUpBy(); got != "Brisa" {
 		t.Errorf("attack given up by %q, want the warlock", got)
+	}
+	if got := line.GetAttackRoll().GetDiceCount(); got != 2 {
+		t.Errorf("dice = %d, want the two of the long range it was held with", got)
 	}
 	c.wantBeside(t, "after the replay", map[string][]string{"Fagulha": {}})
 	c.wantSpent(t, "after the replay", spent{action: true, attacks: 1, reaction: true, logged: 1})

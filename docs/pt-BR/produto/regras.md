@@ -1234,7 +1234,7 @@ O combate guarda quais criaturas de lados opostos estão a até 1,5 m uma da out
   - a lista do próprio mestre.
 
   Um ataque preparado e um ataque lendário também marcam.
-  Um ataque de oportunidade, outro ataque feito como reação e um projétil arremessado de volta não marcam.
+  Um ataque de oportunidade, um ataque que o mestre faz como reação à mão e um projétil arremessado de volta não marcam; o ataque que o bruxo cede ao familiar (Pacto da Corrente) marca.
 - **O que desmarca:**
   - um dos dois gasta movimento (andando, rastejando ou num salto em distância; levantar-se e um salto em altura mantêm o par);
   - um dos dois conjura uma magia que o teleporta (Passo Nebuloso), o que leva só os pares de quem conjura;
@@ -1285,7 +1285,7 @@ Cada jogada de ataque diz a que distância está o alvo, e a escolha vale só pa
   Um ataque com arma, de criatura ou lendário, um truque de ataque, cada alvo de uma magia que rola para acertar (para todos os raios), e um ataque ou uma magia preparada na hora do uso.
   Um modo melhor pedido com "Pedir ao mestre" é pedido para uma distância, e a aprovação do mestre vale só para uma jogada feita dela.
   Uma jogada que espera um dado ou uma reação guarda a distância de onde foi feita.
-  Um ataque de oportunidade e um projétil arremessado de volta não perguntam nada, e o segundo alvo da Magia Duplicada não tem escolha: vale o que vale quando nada é dito.
+  O ataque que o bruxo cede ao familiar pergunta como qualquer outro. Um ataque de oportunidade, um ataque como reação à mão e um projétil arremessado de volta não perguntam nada, e o segundo alvo da Magia Duplicada não tem escolha: vale o que vale quando nada é dito.
 
 **O que cada lado vê.** Uma criatura que a outra não vê a ataca com vantagem e é atacada por ela com desvantagem, para os dois lados. Sem grade não há áreas, então nenhuma nuvem nem Escuridão é lida: o mestre escolhe o modo, e o modo que o mestre escolhe vale sobre qualquer fonte. Num mapa sem névoa as áreas contam no ataque e a luz não, e o seletor de modo do mestre diz isso ([RN-37](#rn-37-áreas-que-as-magias-mantêm-no-mapa)).
 
