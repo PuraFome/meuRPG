@@ -5,6 +5,7 @@ import { endSessionOf } from './feature-use-support';
 import { goblinTrigger, readiedOf, readyAttackRPC } from './ready-support';
 import { readyMapTable } from './ready-map-support';
 import { openSessionPage } from './live-session-support';
+import { waitForEncounterRevision } from './revision-support';
 import { newSignedInContext } from './support';
 
 /**
@@ -86,22 +87,19 @@ for (const width of [390, 1280]) {
       });
 
       // The next creature's turn, with no options yet: its card is short.
-      await combatRPC(m, 'EndTurn', { campaignId, encounterId: encounter.id, expectedCombatantId: encounter.currentCombatantId });
+      await waitForEncounterRevision(m, await combatRPC(m, 'EndTurn', { campaignId, encounterId: encounter.id, expectedCombatantId: encounter.currentCombatantId }));
       await expect(m.getByRole('heading', { name: /(Ações|Vez) do Goblin 1/ })).toBeAttached();
       await expect(cardAttacks).toHaveCount(0);
       await fire.scrollIntoViewIfNeeded();
-      const on = await fire.isEnabled();
+      const off = await fire.getAttribute('aria-disabled');
       const box = (await fire.boundingBox())!;
       await m.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await m.mouse.down();
       release();
       await expect(cardAttacks).toBeVisible();
       await m.mouse.up();
-      if (on) {
-        await expect.poll(() => fired.length, { message: 'a press on a button that was on is sent' }).toBe(1);
-      }
-      expect(on, 'the button waits while the options are on the way').toBe(false);
-      expect(fired).toHaveLength(0);
+      // Off when it was pressed, and nothing sent. A button that was on with nothing sent (`off: null, sent: 0`) is a press that was lost.
+      expect({ off, sent: fired.length }).toEqual({ off: 'true', sent: 0 });
 
       // With the options in, it is on and the press goes through.
       await expect(fire).toBeEnabled();
