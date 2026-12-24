@@ -11,6 +11,8 @@ import {
   overLimitText,
   pickLimit,
 } from '../../../../core/combat/cast-flow';
+import type { Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { SqueezedMark } from '../squeezed-mark/squeezed-mark';
 import { combatantInitial } from '../../../../core/combat/combat-view';
 import {
   type DistanceRow,
@@ -21,8 +23,9 @@ import {
 } from '../../../../core/combat/reach-mark';
 import { ChoiceRow } from '../../../../shared/choice-row/choice-row';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
-import { DistanceRowView } from '../distance-row/distance-row';
-import { type RayMode, RayModeView } from './ray-mode';
+import type { RayMode } from './ray-mode';
+import { TargetDistance } from './target-distance';
+import { DuplicatesLabel } from '../duplicates/duplicates-label';
 import { OutsideRuleNote, OverLimitLine } from '../../../../shared/rule-warning/outside-rule-note';
 
 let nextId = 0;
@@ -52,11 +55,12 @@ export function listOverLimit(
   imports: [
     ChoiceRow,
     CombatantToken,
-    DistanceRowView,
+    DuplicatesLabel,
     MatIconModule,
-    RayModeView,
+    TargetDistance,
     OutsideRuleNote,
     OverLimitLine,
+    SqueezedMark,
   ],
   template: `
     <span class="cap" [id]="id + '-l'">{{ caption() }}</span>
@@ -67,7 +71,8 @@ export function listOverLimit(
             <app-combatant-token [initial]="initial(t.label)" [npc]="isNpc(t.id) && !isCreature(t.id)" [creature]="isCreature(t.id)" [size]="30" />
             <span class="dart__text">
               <b class="dart__name">{{ t.label }}</b>
-              <span class="dart__sub">{{ t.sub }}</span>
+              <span class="dart__sub">{{ t.sub }}@if (t.duplicates) { <app-duplicates-label [count]="t.duplicates" />}</span>
+              <app-squeezed-mark [combatants]="combatants()" [who]="t.id" />
               @if (t.blocked) {
                 <span class="why"><mat-icon aria-hidden="true">block</mat-icon>{{ t.blocked }}</span>
               }
@@ -103,10 +108,7 @@ export function listOverLimit(
           </li>
           @if ((dealt().get(t.id) ?? 0) > 0 && distances().get(t.id); as row) {
             <li class="dart-reach">
-              <app-distance-row [row]="row" [name]="t.label" [lineId]="lineId(t.id, linePrefix())" [disabled]="busy()" (picked)="distancePick.emit({ id: t.id, distance: $event })" />
-              @if (modes().get(t.id); as mode) {
-                <app-ray-mode [mode]="mode" />
-              }
+              <app-target-distance [row]="row" [name]="t.label" [lineId]="lineId(t.id, linePrefix())" [mode]="modes().get(t.id)" [disabled]="busy()" (picked)="distancePick.emit({ id: t.id, distance: $event })" />
             </li>
           }
           @if (reachAsk() && reachRows().has(t.id) && (dealt().get(t.id) ?? 0) > 0) {
@@ -121,7 +123,7 @@ export function listOverLimit(
             </li>
           }
         } @empty {
-          <li class="note">Não há ninguém ao alcance.</li>
+          <li class="note">{{ emptyText() }}</li>
         }
       </ul>
     } @else {
@@ -147,7 +149,8 @@ export function listOverLimit(
             <app-combatant-token [initial]="initial(t.label)" [npc]="isNpc(t.id) && !isCreature(t.id)" [creature]="isCreature(t.id)" [size]="30" />
             <span class="target__text">
               <b class="target__name">{{ t.label }}</b>
-              <span class="target__sub">{{ t.sub }}</span>
+              <span class="target__sub">{{ t.sub }}@if (t.duplicates) { <app-duplicates-label [count]="t.duplicates" />}</span>
+              <app-squeezed-mark [combatants]="combatants()" [who]="t.id" />
               @if (t.cover) {
                 <span class="cover">
                   @if (t.coverMark) {
@@ -169,10 +172,7 @@ export function listOverLimit(
             }
           </label>
           @if (chosen().includes(t.id) && distances().get(t.id); as row) {
-            <app-distance-row [row]="row" [name]="t.label" [lineId]="lineId(t.id, linePrefix())" [disabled]="busy()" (picked)="distancePick.emit({ id: t.id, distance: $event })" />
-            @if (modes().get(t.id); as mode) {
-              <app-ray-mode [mode]="mode" />
-            }
+            <app-target-distance [row]="row" [name]="t.label" [lineId]="lineId(t.id, linePrefix())" [mode]="modes().get(t.id)" [disabled]="busy()" (picked)="distancePick.emit({ id: t.id, distance: $event })" />
           }
           @if (reachAsk() && reachRows().has(t.id) && chosen().includes(t.id)) {
             <app-choice-row
@@ -184,7 +184,7 @@ export function listOverLimit(
             />
           }
         } @empty {
-          <p class="note">Não há ninguém ao alcance.</p>
+          <p class="note">{{ emptyText() }}</p>
         }
       </div>
       @if (area()) {
@@ -203,6 +203,8 @@ export function listOverLimit(
 export class CastTargets {
   readonly rows = input.required<readonly CastTargetRow[]>();
   readonly rule = input.required<TargetRule>();
+  /** Why the list is empty, when it is not that nobody is in reach. */
+  readonly empty = input('');
   readonly chosen = input<readonly string[]>([]);
   readonly dealt = input<Dealt>(new Map());
   /** Magic Missile: how many darts the slot makes. */
@@ -213,6 +215,8 @@ export class CastTargets {
   readonly npcs = input<ReadonlySet<string>>(new Set());
   /** The targets that are a player's creatures: the round dashed token, not the NPC's rounded square. */
   readonly creatures = input<ReadonlySet<string>>(new Set());
+  /** The creatures of the combat, to say which target squeezes. */
+  readonly combatants = input<readonly Combatant[]>([]);
   /** A spell that reads hit points over an area (Sono): the caster says who is in it, by name, and
    * is told why there is no hit point on the list. */
   readonly area = input(false);
@@ -268,6 +272,7 @@ export class CastTargets {
   protected readonly reachChoices = computed(() =>
     reachChoices(this.reachAsk() ?? 'ranged', this.distant()),
   );
+  protected readonly emptyText = computed(() => this.empty() || 'Não há ninguém ao alcance.');
   protected readonly rays = computed(() => this.rule().rays === true);
   protected readonly placed = computed(() => dartsPlaced(this.dealt()));
   protected readonly full = computed(

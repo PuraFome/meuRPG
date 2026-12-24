@@ -40,6 +40,13 @@ function attackRollOf(die: AttackDie | PairDie) {
   return { case: undefined } as const;
 }
 
+/** The roll mode the caller says, with why and the request it answers; nothing when it says none. */
+function modeBody(mode: ModeChoice | undefined) {
+  return mode
+    ? { rollMode: mode.mode, modeReason: mode.reason, rollModeRequestId: mode.requestId ?? '' }
+    : {};
+}
+
 /** The calls of attacks, damage, roll modes, reactions and concentration. */
 export class CombatAttackCalls {
   constructor(private readonly base: CombatClientBase) {}
@@ -71,18 +78,13 @@ export class CombatAttackCalls {
       d20Faces: 'faces' in die ? [...die.faces] : [],
       asReaction,
       opportunityOfferId,
-      ...(mode
-        ? {
-            rollMode: mode.mode,
-            modeReason: mode.reason,
-            rollModeRequestId: mode.requestId ?? '',
-          }
-        : {}),
+      ...modeBody(mode),
       catchWindowId,
       // The dice effects add to the roll (Bênção, Perdição) typed from a physical die, and the weapon attack of
       // the extra action an effect gives (Velocidade).
       extraDieFaces: [...(effects.extraDieFaces ?? [])],
       useExtraAction: effects.useExtraAction ?? false,
+      ...(effects.duplicateD20Face ? { duplicateD20Face: effects.duplicateD20Face } : {}),
       // The table die ticked on a weapon attack (Golpe Certeiro): its face is the last of `extraDieFaces`.
       ...(effects.maneuverKey ? { maneuverKey: effects.maneuverKey } : {}),
       // The power attack trade ticked: the server checks it again. Its pin (`power_attack_pin`) is the server's alone, never sent.

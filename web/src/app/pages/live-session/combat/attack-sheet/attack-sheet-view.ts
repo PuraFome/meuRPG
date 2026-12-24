@@ -12,7 +12,7 @@ import {
   type TargetInReach,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { RollModeRequest } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
-import type { Attack, BonusAttackRule } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import type { Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import {
   isHit,
   missMark,
@@ -23,7 +23,6 @@ import {
 import { nowBesideText } from '../../../../core/combat/beside';
 import type { ModeChoice } from '../../../../core/combat/combat-client-types';
 import { article } from '../../../../core/combat/combat-log';
-import { beamSpentText, bonusSpentText } from '../../../../core/combat/combat-options';
 import { diceName, sumRange } from '../../../../core/combat/combat-dice';
 import {
   brutalLabel,
@@ -47,6 +46,7 @@ import {
   type RollShow,
   showOfDice,
   showOfDie,
+  withDuplicates,
 } from '../../../../shared/roll-overlay/roll-animator';
 
 /** What the attack sheet shows and asks, as pure functions of the attack, the combat and the roll. */
@@ -78,6 +78,32 @@ export function withAllies(
   });
 }
 
+function duplicatesOf(targets: readonly TargetInReach[], id: string): { duplicates?: number } {
+  const n = targets.find((t) => t.combatantId === id)?.duplicates ?? 0;
+  return n > 0 ? { duplicates: n } : {};
+}
+
+/** The rows of the sheet's target list: the attack's targets with the allies tagged. */
+export function sheetTargetRows(
+  data: AttackSheetData,
+  thrown: boolean,
+  attack: Pick<Attack, 'rangeFt' | 'longRangeFt'>,
+): ReturnType<typeof targetRows> {
+  return withAllies(
+    attackTargetRows({
+      opportunity: data.opportunity,
+      thrown,
+      asReaction: data.asReaction ?? false,
+      targets: data.targets,
+      attack,
+      casterId: data.attackerId,
+      master: data.master,
+    }),
+    data.state.encounter()?.combatants ?? [],
+    data.attackerId,
+  );
+}
+
 /** The targets of the sheet before the allies are tagged: an opportunity attack has only the mover; the throw back
  * reaches the long range; a reaction reaches 5 ft; anything else the attack's range. */
 export function attackTargetRows(i: {
@@ -100,6 +126,7 @@ export function attackTargetRows(i: {
         blocked: '',
         cover: '',
         coverMark: null,
+        ...duplicatesOf(i.targets, i.opportunity.targetId),
       },
     ];
   }
@@ -214,42 +241,6 @@ export function heldWait(
 }
 
 /** What the master's legendary attack spent: legendary actions, and nothing of the creature's own turn. */
-export function legendarySpentText(l: { readonly cost: number; readonly label: string }): string {
-  return `Custou ${l.cost} ${l.cost === 1 ? 'ação lendária' : 'ações lendárias'}; a vez de ${l.label} não foi gasta.`;
-}
-
-/** What the attack spent: the reaction, one of Extra Attack's attacks (the action stays open for the rest) or the action. */
-export function spentText(i: {
-  readonly byMaster: boolean;
-  readonly asReaction: boolean;
-  readonly bonusRule: BonusAttackRule | undefined;
-  readonly bonusAttacksLeft: number | undefined;
-  readonly cantrip: boolean;
-  readonly name: string;
-  readonly beamsLeft: number | undefined;
-  readonly attacksLeft: number | undefined;
-  readonly attacksPerAction: number | undefined;
-}): string {
-  if (i.byMaster) {
-    return 'A reação dele foi usada.';
-  }
-  if (i.asReaction) {
-    return 'Sua reação foi usada.';
-  }
-  const bonus = bonusSpentText(i.bonusRule, i.bonusAttacksLeft);
-  if (bonus) {
-    return bonus;
-  }
-  if (i.cantrip && (i.beamsLeft ?? 0) > 1) {
-    return beamSpentText(i.name, i.beamsLeft ?? 0);
-  }
-  const left = (i.attacksLeft ?? 1) - 1;
-  if (!i.cantrip && (i.attacksPerAction ?? 1) > 1 && left > 0) {
-    return `Você ainda tem ${left} ${left === 1 ? 'ataque' : 'ataques'} desta ação.`;
-  }
-  return 'Sua ação foi usada.';
-}
-
 /** The dice of the damage still to roll: "2d6" (doubled on a critical hit). */
 export function damageDiceOf(p: PendingDamage | null) {
   return p
@@ -365,12 +356,15 @@ export function attackShow(
   const r = res.roll;
   const told = !res.held && !r.heldForReaction && r.outcome !== AttackOutcome.UNSPECIFIED;
   const hit = isHit(r.outcome);
-  return showOfDice(`Ataque com ${name}`, r.d20, {
-    withTotal: !r.heldForReaction,
-    outcome: told ? { word: outcomeWord(r.outcome), good: hit } : undefined,
-    critical: told && r.outcome === AttackOutcome.CRITICAL_HIT,
-    fumble: told && !hit,
-  });
+  return withDuplicates(
+    showOfDice(`Ataque com ${name}`, r.d20, {
+      withTotal: !r.heldForReaction,
+      outcome: told ? { word: outcomeWord(r.outcome), good: hit } : undefined,
+      critical: told && r.outcome === AttackOutcome.CRITICAL_HIT,
+      fumble: told && !hit,
+    }),
+    [r.duplicateRoll],
+  );
 }
 
 /** The damage dice the app just rolled, as the result step shows them: the faces, the roll's total and the damage type. */
@@ -424,26 +418,6 @@ export function extraDiceProblem(
 /** The signed attack bonus, "+6" or "−1". */
 export function signedBonus(b: number): string {
   return `${b < 0 ? '−' : '+'}${Math.abs(b)}`;
-}
-
-/** The line of what the attack spent, from what the sheet was handed. */
-export function spentLine(data: AttackSheetData, name: string, cantrip: boolean): string {
-  if (data.attackerGone) {
-    return '';
-  }
-  return data.legendary
-    ? legendarySpentText(data.legendary)
-    : spentText({
-        byMaster: !!data.opportunity?.byMaster,
-        asReaction: !!data.asReaction,
-        bonusRule: data.bonusRule,
-        bonusAttacksLeft: data.bonusAttacksLeft,
-        cantrip,
-        name,
-        beamsLeft: data.beamsLeft,
-        attacksLeft: data.attacksLeft,
-        attacksPerAction: data.attacksPerAction,
-      });
 }
 
 /** After an attack that left the two beside each other: the line that says so, empty otherwise. */

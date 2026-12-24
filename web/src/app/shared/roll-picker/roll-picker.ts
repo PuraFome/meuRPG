@@ -75,7 +75,7 @@ export class RollPicker {
   /** "Digitar o resultado" is the outlined button beside the filled one, never the underlined link (the attack sheet). */
   readonly typeOutlined = input(false);
   readonly busy = input(false);
-  /** The id of a line the roll buttons are described by (the master's warning), or `''`. */
+  /** The ids of the lines the roll buttons are described by (the master's warning, the duplicates' notice), or `''`. */
   readonly describedBy = input('');
   /** Nothing can be rolled now (the line `describedBy` points at says why): every button that rolls is off, dashed. */
   readonly blocked = input(false);
@@ -95,6 +95,8 @@ export class RollPicker {
   readonly hideTotal = input(false);
   /** No empty result box while the number is not typed: only the status text for a screen reader. */
   readonly hideWait = input(false);
+  /** What "Digitar o resultado" brings into view and focuses instead of the picker, when another die comes first. */
+  readonly leadIn = input<(() => void) | null>(null);
   /** Typing mode, two-way: the sheet reads it to change its title. */
   readonly typing = model(false);
 
@@ -166,6 +168,11 @@ export class RollPicker {
     this.typing.set(true);
     afterNextRender(
       () => {
+        const lead = this.leadIn();
+        if (lead) {
+          lead();
+          return;
+        }
         // The whole typed form (label, field, error, "Confirmar") comes into view: at
         // the top of a sheet that scrolls, in the middle of the page otherwise.
         const block = this.typedAtEnd() ? 'end' : this.sticky() ? 'start' : 'center';

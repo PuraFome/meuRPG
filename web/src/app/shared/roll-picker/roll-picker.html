@@ -87,7 +87,7 @@
       class="pick__main"
       [attr.aria-describedby]="describedBy() || null"
       [class.pick__main--quiet]="outlined() && value() !== null"
-      [class.pick__main--off]="value() === null || blocked()"
+      [class.pick__main--off]="value() === null || blocked() || waiting()"
       [disabled]="value() === null || busy() || blocked()"
       disabledInteractive
       (click)="blocked() || confirm()"

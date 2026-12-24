@@ -18,6 +18,8 @@ export class CastState {
   readonly freeCast = signal(true);
   readonly chosen = signal<string[]>([]);
   readonly dealt = signal<Dealt>(new Map());
+  /** The weapon picked for a spell cast on one (Magic Weapon); cleared when the bearer changes. */
+  readonly weapon = signal('');
   /** The targets the player marked as beyond the spell's reach, where no map says how far they are (#1475). */
   readonly beyond = signal<string[]>([]);
   /** A spell that rolls to hit, without a map: the distance picked for each chosen target; a target left out follows the one it opens on. */

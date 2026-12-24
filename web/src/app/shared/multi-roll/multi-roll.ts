@@ -69,7 +69,7 @@ export class MultiRoll {
   /** Fields that fill the row side by side (a phone stacks them) and the buttons side by side, for fields with a hint. */
   readonly wide = input(false);
   readonly busy = input(false);
-  /** The id of a line the roll buttons are described by (the master's warning), or `''`. */
+  /** The ids of the lines the roll buttons are described by (the master's warning, the duplicates' notice), or `''`. */
   readonly describedBy = input('');
   /** Nothing can be rolled now (the line `describedBy` points at says why): every button that rolls is off, dashed. */
   readonly blocked = input(false);
@@ -77,6 +77,8 @@ export class MultiRoll {
   /** The answer's buttons stay at the bottom of the sheet that scrolls, and typing opens on them; on a short phone the
    * fields and the total share one row (the attack sheet of a combat without a map). */
   readonly sticky = input(false);
+  /** What "Digitar o resultado" brings into view and focuses instead of the first field. */
+  readonly leadIn = input<(() => void) | null>(null);
 
   readonly app = output<void>();
   readonly typed = output<number[]>();
@@ -134,6 +136,11 @@ export class MultiRoll {
       () => {
         if (this.sticky()) {
           this.host.nativeElement.scrollIntoView({ block: 'end' });
+        }
+        const lead = this.leadIn();
+        if (lead) {
+          lead();
+          return;
         }
         this.inputs()[0]?.nativeElement.focus({ preventScroll: this.sticky() });
       },
