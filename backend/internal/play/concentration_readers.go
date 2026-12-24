@@ -8,7 +8,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
-	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
 // Who the end of a concentration is told to, player by player: each effect, condition, number and area it changes is asked
@@ -16,39 +15,17 @@ import (
 
 // endReaders are the players who read a change: all of them, those who see one of seen, and the players of own.
 type endReaders struct {
-	all    bool
-	seen   []playdb.Combatant
-	own    []playdb.Combatant
-	waits  []playdb.ReactionWindow // the waits that opened or closed
-	ended  bool                    // a concentration ended in the change
-	offers []endedOffer            // the opportunity offers that ended
-}
-
-// endedOffer is an opportunity offer that ended, with the ground its mover's space is read on.
-type endedOffer struct {
-	offer  playdb.OpportunityOffer
-	ground grid.Terrain
-}
-
-// reader is the reactor's player when their page showed the offer (offerForViewer), the creatures judged as they are now
-// and the mover on the square it left.
-func (e endedOffer) reader(cs []playdb.Combatant, f *fogSight) (userID string, ok bool) {
-	mover, ok1 := combatantByID(cs, e.offer.MoverID)
-	reactor, ok2 := combatantByID(cs, e.offer.ReactorID)
-	if !ok1 || !ok2 || reactor.UserID == nil {
-		return "", false
-	}
-	v := combatViewer{userID: *reactor.UserID, sight: f}
-	if f != nil {
-		v.unseen = f.unseenFor(v.userID, cs)
-	}
-	return v.userID, v.seesAtOffer(e.ground, offerMoverFor(e.ground, cs, v, mover, e.offer), e.offer)
+	all   bool
+	seen  []playdb.Combatant
+	own   []playdb.Combatant
+	waits []playdb.ReactionWindow // the waits that opened or closed
+	ended bool                    // a concentration ended in the change
 }
 
 func (r *endReaders) add(o endReaders) {
 	r.all, r.ended = r.all || o.all, r.ended || o.ended
 	r.seen, r.own = append(r.seen, o.seen...), append(r.own, o.own...)
-	r.waits, r.offers = append(r.waits, o.waits...), append(r.offers, o.offers...)
+	r.waits = append(r.waits, o.waits...)
 }
 
 // see adds those who see the combatants.
@@ -85,24 +62,13 @@ func (r endReaders) users(cs []playdb.Combatant, f *fogSight) (all bool, users [
 			users = append(users, slices.DeleteFunc(slices.Clone(f.sight.Users()), func(u string) bool { return !f.seesNPC(u, cs, c) })...)
 		}
 	}
-	users = append(users, r.named(cs, f)...)
-	slices.Sort(users)
-	return false, slices.Compact(users)
-}
-
-// named are the players of r who are told for themselves: those of own, and the reactors' who read an offer.
-func (r endReaders) named(cs []playdb.Combatant, f *fogSight) (users []string) {
 	for _, c := range r.own {
 		if c.UserID != nil {
 			users = append(users, *c.UserID)
 		}
 	}
-	for _, e := range r.offers {
-		if u, ok := e.reader(cs, f); ok {
-			users = append(users, u)
-		}
-	}
-	return users
+	slices.Sort(users)
+	return false, slices.Compact(users)
 }
 
 // publishReaders tells the combat changed to the master and, once each, to the players of r.

@@ -350,7 +350,6 @@ internal/play/combat_view.go viewerOf mint 1 # permanent: builds the combat's re
 internal/play/combat_view.go viewerOf role 1 # permanent: builds the combat's reader from the membership
 internal/play/combat_write.go (*Service).openChange role 1
 internal/play/combat_write.go (combatViewer).mayAct flag 1
-internal/play/concentration_readers.go (endedOffer).reader mint 1 # permanent: builds the combat's reader
 internal/play/consumables.go (*Service).mayUseConsumable role 1
 internal/play/consumables.go (*Service).receiverVitals role 1
 internal/play/consumables_combat.go (*Service).ListConsumableTargets role 1
