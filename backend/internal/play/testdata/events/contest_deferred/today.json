@@ -1247,6 +1247,7 @@
     "condition_name": "x",
     "given": true,
     "no_effect_why": "x",
+    "kept_off": "x",
     "escape_dc": 1,
     "duration": "x",
     "repeat_save": true,
