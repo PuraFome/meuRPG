@@ -173,7 +173,7 @@ export class ReadiedRollStep {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
 
-  /** "Digitar por Tor": the fields open with the focus on the first. */
+  /** "Digitar por Caio": the fields open with the focus on the first. */
   protected typeForMaster(): void {
     this.typing.set(true);
     afterNextRender(() => this.host.nativeElement.querySelector('input')?.focus(), {
