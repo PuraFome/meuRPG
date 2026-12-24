@@ -2,12 +2,14 @@ package play
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 )
 
 // Game time that moves outside a combat takes the time of a live concentration with it (SRD 5.1, "Duration"). These
@@ -218,6 +220,146 @@ func TestGameTimeOutsideDismissesTheSummonAndTellsItsOwner(t *testing.T) {
 			}
 			if all := a.activeCasts(t, a.master); len(all) != 0 {
 				t.Errorf("running casts = %v, want none", all)
+			}
+		})
+	}
+}
+
+// A cast no combat carries asks nothing about the open session: ending it with none open works.
+func TestArmorEndsMageArmorWithNoSessionOpen(t *testing.T) {
+	t.Parallel()
+	a := newCastingParty(t)
+	id := a.mustCastOut(t, a.ana, a.pens, mageArmorKey, slotOfLevel(1), false, []*charactersv1.Character{a.pens}).GetCast().GetId()
+	open, err := a.h.svc.queries.GetOpenGameSession(t.Context(), a.campaignID)
+	if err != nil {
+		t.Fatalf("GetOpenGameSession() error = %v", err)
+	}
+	if _, err := a.master.play.EndGameSession(t.Context(), connect.NewRequest(&playv1.EndGameSessionRequest{CampaignId: a.campaignID, GameSessionId: open.ID})); err != nil {
+		t.Fatalf("EndGameSession() error = %v", err)
+	}
+	got, err := a.master.characters.GetCharacter(t.Context(), connect.NewRequest(&charactersv1.GetCharacterRequest{CampaignId: a.campaignID, CharacterId: a.pens.GetId()}))
+	if err != nil {
+		t.Fatalf("GetCharacter() error = %v", err)
+	}
+	now := got.Msg.GetCharacter()
+	now.GetSheet().GetFull().ArmorKey = leatherArmorKey
+	if _, err := a.master.characters.UpdateCharacter(t.Context(), connect.NewRequest(&charactersv1.UpdateCharacterRequest{
+		CampaignId: a.campaignID, CharacterId: now.GetId(), Revision: now.GetRevision(), Name: now.GetName(), Sheet: now.GetSheet(),
+	})); err != nil {
+		t.Fatalf("UpdateCharacter(armor on) error = %v", err)
+	}
+	var status string
+	if err := a.h.pool.QueryRow(t.Context(), `SELECT status FROM spell_casts WHERE id = $1`, id).Scan(&status); err != nil || status != castEnded {
+		t.Errorf("Mage Armor = %q (err %v), want ended", status, err)
+	}
+}
+
+// Time that passes while a combat is set up is not given back when that combat ends.
+func TestGameTimeInACombatSetupStaysPassed(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		seconds, want int32
+		move          func(t *testing.T, a *armed)
+	}{
+		"the master's time": {60, 36, func(t *testing.T, a *armed) {
+			t.Helper()
+			a.advanceGameTime(t, 24)
+		}},
+		"a short rest": {5400, 1800, func(t *testing.T, a *armed) {
+			t.Helper()
+			if _, err := a.master.resource.TakeRest(t.Context(), connect.NewRequest(&playv1.TakeRestRequest{CampaignId: a.campaignID, Kind: playv1.RestKind_REST_KIND_SHORT, IdempotencyKey: newKey()})); err != nil {
+				t.Fatalf("TakeRest(short) error = %v", err)
+			}
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newCastingParty(t)
+			id := a.mustCastOut(t, a.bia, a.bri, blessKey, slotOfLevel(1), false, []*charactersv1.Character{a.toren}).GetCast().GetId()
+			a.execSQL(t, `UPDATE spell_casts SET duration_seconds = $2 WHERE id = $1`, id, tc.seconds)
+			a.execSQL(t, `UPDATE character_effects SET seconds_left = $2 WHERE character_id = $1`, a.toren.GetId(), tc.seconds)
+			e := a.start(t, plan{
+				npcs: []*playv1.Participant{{CharacterId: a.goblin.GetId()}}, npcRolls: []int{3},
+				players: map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 1}, setup: true,
+			})
+			tc.move(t, a)
+			a.endCombat(t, a.begin(t, e))
+			if got := a.oneActive(t, a.master, blessKey).GetDurationSeconds(); got > tc.want || got <= 0 {
+				t.Errorf("Bless has %d seconds left after the combat, want at most %d", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestGameTimeInACombatSetupTakesTheSummonOutOfTheCombat(t *testing.T) {
+	t.Parallel()
+	a := keptWolves(t)
+	a.start(t, plan{
+		npcs: []*playv1.Participant{{CharacterId: a.goblin.GetId()}}, npcRolls: []int{2, 3, 4},
+		players: map[string]int32{"Pensantus": 20, "Sálvia": 15, "Toren": 12}, setup: true,
+	})
+	a.advanceGameTime(t, 3600)
+	if n := len(a.mustCreatures(t, a.bia, a.bri)); n != 0 {
+		t.Errorf("Sálvia still has %d creatures, want none", n)
+	}
+	e := a.get(t, a.master)
+	for _, c := range e.GetCombatants() {
+		if strings.HasPrefix(c.GetLabel(), "Lobo") {
+			t.Errorf("%s is still in the combat", c.GetLabel())
+		}
+	}
+	if got := byLabel(t, e, "Sálvia").GetConcentrationSpell(); got != "" {
+		t.Errorf("Sálvia concentrates on %q in the combat, want nothing", got)
+	}
+}
+
+// The hint of a combat in setup goes to who reads it, the same on the repeat of the key.
+func TestTheHintOfACombatInSetupGoesToWhoReadsIt(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		revealed, onToren, players bool
+	}{
+		"nothing of it seen":  {},
+		"the caster seen":     {revealed: true, players: true},
+		"the one it holds on": {onToren: true, players: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newCastingParty(t)
+			res, err := a.master.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
+				CampaignId: a.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: "Orla",
+				Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
+					BaseScores: &rulesv1.AbilityScores{Strength: 10, Dexterity: 12, Constitution: 12, Intelligence: 10, Wisdom: 16, Charisma: 10}, RaceKey: "race:human",
+					Classes: []*charactersv1.ClassLevel{classLevel("class:cleric", 3, "subclass:life")}, PreparedSpellKeys: []string{blessKey},
+				}}},
+			}))
+			if err != nil {
+				t.Fatalf("CreateCharacter(NPC) error = %v", err)
+			}
+			orla := res.Msg.GetCharacter()
+			target := orla
+			if tc.onToren {
+				target = a.toren
+			}
+			a.mustCastOut(t, a.master, orla, blessKey, slotOfLevel(1), false, []*charactersv1.Character{target})
+			p := plan{
+				npcs: []*playv1.Participant{{CharacterId: orla.GetId()}}, npcRolls: []int{3},
+				players: map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 1}, setup: true,
+			}
+			if tc.revealed {
+				p.reveal = []string{"Orla"}
+			}
+			a.start(t, p)
+			g := newHintRig(t, a.h, a.campaignID, a.master, map[string]*user{"Caio": a.caio, "Ana": a.ana})
+			call, _ := a.advanceFor(t)
+			first := g.first(call, true)
+			replay := g.replay(call, first)
+			for who, want := range map[string]bool{"master": true, "Ana": tc.players, "Caio": tc.players} {
+				for when, heard := range map[string]map[string][]string{"first call": first, "repeat": replay} {
+					if got := slices.Contains(heard[who], kEncounter); got != want {
+						t.Errorf("%s heard encounter_changed in the %s = %v, want %v (heard %v)", who, when, got, want, heard[who])
+					}
+				}
 			}
 		})
 	}
