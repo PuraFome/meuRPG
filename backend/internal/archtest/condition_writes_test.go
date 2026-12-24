@@ -19,13 +19,13 @@ var conditionWriters = map[string]int{
 	"combat_concentration.go:putConditions": 1, // the write that ends the concentration
 	"lasting_effects.go:refreshOne":         1, // calls loseToIncapacity
 	// Grappled, prone, blinded and deafened: none incapacitates.
-	"combat_grapple_hold.go:applyGrapple":     1,
-	"combat_contests.go:shoveKnocksProne":     1,
-	"combat_contests_core.go:setConditionsOf": 1,
-	"combat_mount_save_roll.go:dropRiderOf":   1,
-	"combat_riders.go:riderKnocksProne":       1,
-	"familiarsight.go:setConditions":          1,
-	"familiarsight.go:sightStart":             1,
+	"combat_grapple_hold.go:applyGrapple":       1,
+	"combat_contests_shove.go:shoveKnocksProne": 1,
+	"combat_contests_core.go:setConditionsOf":   1,
+	"combat_mount_save_roll.go:dropRiderOf":     1,
+	"combat_riders.go:riderKnocksProne":         1,
+	"familiarsight.go:setConditions":            1,
+	"familiarsight.go:sightStart":               1,
 	// They only take conditions away.
 	"combat_grapple_hold.go:releaseHold":       1,
 	"combat_resources.go:layOnHandsEffect":     1,
