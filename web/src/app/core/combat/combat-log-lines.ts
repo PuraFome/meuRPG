@@ -32,7 +32,7 @@ import { attackText, damageNotes, modeNote, pairOf } from './combat-log-attack';
 import { contestText } from './combat-log-contest';
 import { effectEndedText, effectLine, exhaustionLogText } from './combat-log-effects';
 import { LogContext, LogLine, NO_CONTEXT } from './combat-log-types';
-import { removedName } from './combat-log-words';
+import { lineNotes, removedName } from './combat-log-words';
 import { MOUNT_LINES } from './combat-log-mount';
 import {
   followsReadiedFire,
@@ -418,7 +418,6 @@ export function logLine(
   // A line the players do not get is the master's alone; a reaction's always reaches the reactor's player.
   const withheld = e.hidden && e.kind !== CombatLogKind.REACTION_WINDOW;
   const past = rulesPast(e.rulesPassed, ctx.master, withheld && owner ? '' : owner);
-  // "<nome> usou a Inspiração.": the server sends it only to the master and the roller's player, so a line that has it shows it.
-  const notes = e.favorTextPt ? [...(line.notes ?? []), e.favorTextPt] : line.notes;
+  const notes = lineNotes(e, line);
   return { ...line, ...(notes ? { notes } : {}), ...(past ? { past } : {}) };
 }

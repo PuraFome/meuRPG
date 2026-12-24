@@ -852,6 +852,19 @@ describe('the log of spells, reactions, the fallen and conditions', () => {
     expect(logLine(attack(opportunity))?.text).not.toContain('voltou');
   });
 
+  it('says under a line, a sentence for each creature, who its action made fall prone', () => {
+    const blow = { actorLabel: 'Goblin 1', targetLabel: 'Toren', fell: ['Toren'] };
+    expect(logLine(attack(blow))?.notes).toEqual(['Toren ficou Derrubado.']);
+    const sleep = entry({
+      kind: CombatLogKind.SPELL_CAST,
+      actorLabel: 'Pensantus',
+      keyNamePt: 'Sono',
+      fell: ['Brisa', 'Toren'],
+    });
+    expect(logLine(sleep)?.notes).toEqual(['Brisa ficou Derrubado. Toren ficou Derrubado.']);
+    expect(logLine(attack({ ...blow, fell: [] }))?.notes?.join() ?? '').not.toContain('Derrubado');
+  });
+
   it('tells every damage type of a spell on a target, and the master the armor class of its attack', () => {
     const storm = (target: object) =>
       entry({

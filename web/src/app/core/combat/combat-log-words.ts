@@ -1,6 +1,8 @@
 import { article } from '../format/article';
 import { distanceText } from '../units';
-import { LogContext } from './combat-log-types';
+import { type CombatLogEntry } from '../../../gen/meurpg/play/v1/combat_pb';
+import { conditionName } from './conditions';
+import { LogContext, LogLine } from './combat-log-types';
 
 /** "no Toren", "na Brisa". */
 export function inThe(name: string): string {
@@ -50,4 +52,16 @@ export function pushText(push: {
     return `empurrão de ${distanceText(push.pushedFt)}${push.pushStopped ? `, que parou antes: ${blockers}` : ''}`;
   }
   return push.pushStopped ? `não saiu do lugar: ${blockers}` : '';
+}
+
+/** The rows under the line's sentence, with those every kind may have. */
+export function lineNotes(e: CombatLogEntry, line: LogLine): LogLine['notes'] {
+  // "<nome> usou a Inspiração.": the server sends it only to the master and the roller's player, so a line that has it shows it.
+  const notes = e.favorTextPt ? [...(line.notes ?? []), e.favorTextPt] : line.notes;
+  if (e.fell.length === 0) {
+    return notes;
+  }
+  // Who the action of the line made fall prone, a sentence each; the server names only those the reader may read.
+  const fallen = e.fell.map((who) => `${who} ficou ${conditionName('condition:prone')}.`);
+  return [...(notes ?? []), fallen.join(' ')];
 }
