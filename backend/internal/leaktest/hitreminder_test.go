@@ -1,0 +1,47 @@
+package leaktest
+
+import (
+	"bytes"
+	"testing"
+
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1/playv1connect"
+)
+
+// The reminder of what a shadow's drain does after the hit (#1637) is the master's alone, open and closed: the two
+// players and the table screen read no offer, none of its text and no line of the closing.
+func TestTheReminderOfAHitIsTheMasters(t *testing.T) {
+	w := newWorld(t)
+	shadow := w.monsterOnTurn("monster:shadow", w.secrets.public("shadow-name"), false)
+	offer := w.hitTorenFor(shadow, w.firstAttack(shadow), playv1.HitRiderKind_HIT_RIDER_KIND_REMINDER)
+	offers, text := []byte(`"hitRiders"`), []byte("Strength score")
+	if !bytes.Contains([]byte(offer.GetText()), text) {
+		t.Fatalf("the master's reminder = %v: the rest proves nothing", offer)
+	}
+	check := func(when string, held ...reply) {
+		t.Helper()
+		for _, p := range []*person{w.ana, w.caio} {
+			for _, r := range w.readsOf(p) {
+				if bytes.Contains(r.body, offers) || bytes.Contains(r.body, text) {
+					t.Errorf("%s, %s reads the reminder: %s", when, p.name, shorten(r.body))
+				}
+			}
+		}
+		screen := []byte(jsonOf(must(w.master.screen.GetTableScreen(t.Context(), rq(&playv1.GetTableScreenRequest{CampaignId: w.campaign})))))
+		if bytes.Contains(screen, offers) || bytes.Contains(screen, text) {
+			t.Errorf("%s, the table screen carries the reminder: %s", when, shorten(screen))
+		}
+	}
+	check("open")
+	lines := len(w.logOfPerson(w.ana))
+	ans := w.master.call(playv1connect.CombatServiceUseHitRiderProcedure, &playv1.UseHitRiderRequest{
+		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), RiderId: offer.GetId(), Choice: playv1.HitRiderChoice_HIT_RIDER_CHOICE_DECLINE, IdempotencyKey: newKey(),
+	})
+	if !ans.ok() {
+		t.Fatalf("close the reminder: status %d %s", ans.status, ans.body)
+	}
+	check("closed")
+	if got := len(w.logOfPerson(w.ana)); got != lines {
+		t.Errorf("Ana's log grew from %d to %d lines", lines, got)
+	}
+}

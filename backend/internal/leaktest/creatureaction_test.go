@@ -225,9 +225,15 @@ func (w *world) firstAttack(who *playv1.Combatant) string {
 	return ""
 }
 
-// hitToren makes the creature hit Toren (a natural 20 typed by the master), rolls and applies the damage, and
-// returns the rider the hit offered.
+// hitToren is hitTorenFor the rider of the creature's attack.
 func (w *world) hitToren(who *playv1.Combatant, attackKey string) string {
+	w.t.Helper()
+	return w.hitTorenFor(who, attackKey, playv1.HitRiderKind_HIT_RIDER_KIND_CREATURE).GetId()
+}
+
+// hitTorenFor makes the creature hit Toren (a natural 20 typed by the master), rolls and applies the damage, and
+// returns what the hit offered of the kind.
+func (w *world) hitTorenFor(who *playv1.Combatant, attackKey string, kind playv1.HitRiderKind) *playv1.HitRiderOffer {
 	w.t.Helper()
 	ctx := w.t.Context()
 	// Temporary hit points, so that the hit does not down Toren: a downed target is offered no rider.
@@ -250,12 +256,12 @@ func (w *world) hitToren(who *playv1.Combatant, attackKey string) string {
 	})))
 	enc := must(w.master.combat.GetEncounter(ctx, rq(&playv1.GetEncounterRequest{CampaignId: w.campaign}))).GetEncounter()
 	for _, o := range enc.GetHitRiders() {
-		if o.GetKind() == playv1.HitRiderKind_HIT_RIDER_KIND_CREATURE {
-			return o.GetId()
+		if o.GetKind() == kind {
+			return o
 		}
 	}
-	w.t.Fatal("the hit offered no rider to the master")
-	return ""
+	w.t.Fatalf("the hit offered no %v to the master", kind)
+	return nil
 }
 
 // answerRider applies a rider as the master.
