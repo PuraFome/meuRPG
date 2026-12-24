@@ -23,7 +23,7 @@ import { article } from '../format/article';
 import { dcLabel } from '../format/save-dc';
 import { inThe, pushText, subject, the } from './combat-log-words';
 import { upFirst } from '../format/text';
-import { durationPt, noEffectWords } from './creature-action';
+import { durationPt } from './creature-action';
 import { featureCostText } from './combat-log-feature-cost';
 
 /** What a class resource did (Cura pelas Mãos, Conjuração Flexível, Inspiração de Bardo). The hit points a touch gave back
@@ -364,9 +364,13 @@ function treatedOf(r: {
     : { as: r.treatedAs, source: r.treatedAsSource, name: r.treatedAsSourceName };
 }
 
-/** What follows a rider's line when a ward or an immunity kept the condition off. */
+/** What follows a rider's line when a ward or an immunity kept the condition off: with damage, it was the condition. */
 function keptOffText(r: NonNullable<CombatLogEntry['hitRider']>): string {
-  return r.noEffect ? `. ${noEffectWords(r.noEffectReasonMaster)}` : '';
+  if (!r.noEffect) {
+    return '';
+  }
+  const what = r.damage ? 'a condição não teve efeito' : 'não teve efeito';
+  return `; ${what}${r.noEffectReasonMaster ? ` (${r.noEffectReasonMaster})` : ''}`;
 }
 
 /**

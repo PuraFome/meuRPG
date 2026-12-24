@@ -1011,7 +1011,8 @@ export type CreatureActionResult = Message<"meurpg.play.v1.CreatureActionResult"
 
   /**
    * The stat block's words for how long it lasts ("1 minute"), and whether the target repeats
-   * the save at the end of its turns: notes for the master, nothing counts the time.
+   * the save at the end of its turns: notes for the master, nothing counts the time. Both empty when no target got
+   * the condition.
    *
    * @generated from field: string duration_text = 6;
    */
@@ -1178,7 +1179,7 @@ export type CombatLogCreatureAction = Message<"meurpg.play.v1.CombatLogCreatureA
   conditionTargetIds: string[];
 
   /**
-   * How long the stat block says it lasts, and whether the save repeats.
+   * How long the stat block says it lasts, and whether the save repeats. Both empty when no target got the condition.
    *
    * @generated from field: string duration_text = 7;
    */
@@ -1266,7 +1267,8 @@ export type CombatLogHitRider = Message<"meurpg.play.v1.CombatLogHitRider"> & {
    * a player reads the name), the name, the condition given (set when it was: a grapple, or a
    * failed save; a player reads it only for a target they own or a condition with an outward
    * sign), the grapple's escape DC (the master's), the duration the stat block words ("1
-   * minute", or empty) and whether the target repeats the save at the end of its turns. For a
+   * minute", or empty) and whether the target repeats the save at the end of its turns (both empty when the target did not
+   * get the condition). For a
    * creature's rider the DC is the master's alone; the d20 and the save total are the master's and
    * the target's player's, as for a spell's save: the save is the one that player's character makes.
    *
@@ -12679,8 +12681,8 @@ export type CombatLogSpellTarget = Message<"meurpg.play.v1.CombatLogSpellTarget"
   duplicateRoll?: DuplicateRoll | undefined;
 
   /**
-   * Why the spell did nothing to this target, as SpellTargetResult.no_effect_reason_master says it. Only the master; empty for
-   * everybody else, and in a line written before.
+   * Why the spell did nothing to this target, as SpellTargetResult.no_effect_reason_master says it. The master reads it for every
+   * target the cast did nothing to. Empty for everybody else, and in a line written before.
    *
    * @generated from field: string no_effect_reason = 19;
    */

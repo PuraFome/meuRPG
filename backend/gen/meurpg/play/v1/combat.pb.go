@@ -5709,7 +5709,8 @@ type CreatureActionResult struct {
 	ConditionKey    string `protobuf:"bytes,4,opt,name=condition_key,json=conditionKey,proto3" json:"condition_key,omitempty"`
 	ConditionNamePt string `protobuf:"bytes,5,opt,name=condition_name_pt,json=conditionNamePt,proto3" json:"condition_name_pt,omitempty"`
 	// The stat block's words for how long it lasts ("1 minute"), and whether the target repeats
-	// the save at the end of its turns: notes for the master, nothing counts the time.
+	// the save at the end of its turns: notes for the master, nothing counts the time. Both empty when no target got
+	// the condition.
 	DurationText string                  `protobuf:"bytes,6,opt,name=duration_text,json=durationText,proto3" json:"duration_text,omitempty"`
 	RepeatSave   bool                    `protobuf:"varint,7,opt,name=repeat_save,json=repeatSave,proto3" json:"repeat_save,omitempty"`
 	Targets      []*CreatureActionTarget `protobuf:"bytes,8,rep,name=targets,proto3" json:"targets,omitempty"`
@@ -6011,7 +6012,7 @@ type CombatLogCreatureAction struct {
 	ConditionKey       string   `protobuf:"bytes,4,opt,name=condition_key,json=conditionKey,proto3" json:"condition_key,omitempty"`
 	ConditionNamePt    string   `protobuf:"bytes,5,opt,name=condition_name_pt,json=conditionNamePt,proto3" json:"condition_name_pt,omitempty"`
 	ConditionTargetIds []string `protobuf:"bytes,6,rep,name=condition_target_ids,json=conditionTargetIds,proto3" json:"condition_target_ids,omitempty"`
-	// How long the stat block says it lasts, and whether the save repeats.
+	// How long the stat block says it lasts, and whether the save repeats. Both empty when no target got the condition.
 	DurationText string `protobuf:"bytes,7,opt,name=duration_text,json=durationText,proto3" json:"duration_text,omitempty"`
 	RepeatSave   bool   `protobuf:"varint,8,opt,name=repeat_save,json=repeatSave,proto3" json:"repeat_save,omitempty"`
 	// The SRD's text of the action, in English. Only the master.
@@ -6136,7 +6137,8 @@ type CombatLogHitRider struct {
 	// a player reads the name), the name, the condition given (set when it was: a grapple, or a
 	// failed save; a player reads it only for a target they own or a condition with an outward
 	// sign), the grapple's escape DC (the master's), the duration the stat block words ("1
-	// minute", or empty) and whether the target repeats the save at the end of its turns. For a
+	// minute", or empty) and whether the target repeats the save at the end of its turns (both empty when the target did not
+	// get the condition). For a
 	// creature's rider the DC is the master's alone; the d20 and the save total are the master's and
 	// the target's player's, as for a spell's save: the save is the one that player's character makes.
 	ActionKey       string `protobuf:"bytes,9,opt,name=action_key,json=actionKey,proto3" json:"action_key,omitempty"`
@@ -25018,8 +25020,8 @@ type CombatLogSpellTarget struct {
 	// A spell attack: the d20 of the target's illusory duplicates and what came of it. The face and
 	// the number needed are for the master and the caster's player only.
 	DuplicateRoll *DuplicateRoll `protobuf:"bytes,18,opt,name=duplicate_roll,json=duplicateRoll,proto3" json:"duplicate_roll,omitempty"`
-	// Why the spell did nothing to this target, as SpellTargetResult.no_effect_reason_master says it. Only the master; empty for
-	// everybody else, and in a line written before.
+	// Why the spell did nothing to this target, as SpellTargetResult.no_effect_reason_master says it. The master reads it for every
+	// target the cast did nothing to. Empty for everybody else, and in a line written before.
 	NoEffectReason string `protobuf:"bytes,19,opt,name=no_effect_reason,json=noEffectReason,proto3" json:"no_effect_reason,omitempty"`
 	// A creature's action only (a spell's cast never sets it): a ward or an immunity kept the condition off a target that
 	// failed its save, with the same visibility as CreatureActionTarget.no_effect.

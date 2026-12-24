@@ -1777,11 +1777,11 @@ func (e *logEntry) spellTargetView(v combatViewer, h castHit, caster, target pla
 	coverKey, coverSource := h.coverFor(v, e.ev.CoverUsers)
 	t.Cover, t.CoverSource = apiwords.CoverDegree(coverKey), apiwords.CoverSource(coverSource)
 	t.Hidden = v.master && h.HiddenAtCast
+	if v.master {
+		t.NoEffectReason = h.NoEffectWhy // of any cast, a spell's too
+	}
 	if cr := e.ev.CreatureAct; cr != nil && h.NoEffectWhy != "" && v.readsKeptOff(cr.ConditionKey, target) {
 		t.NoEffect = true
-		if v.master {
-			t.NoEffectReason = h.NoEffectWhy
-		}
 	}
 	t.PushedFt, t.PushNoMap, t.PushStopped = pushedFt(h.Pushed), pushedNoMap(h.Pushed), pushedStopped(h.Pushed)
 	if v.master && h.TargetAC > 0 {

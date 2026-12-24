@@ -2815,7 +2815,8 @@ message CreatureActionResult {
   string condition_key = 4;
   string condition_name_pt = 5;
   // The stat block's words for how long it lasts ("1 minute"), and whether the target repeats
-  // the save at the end of its turns: notes for the master, nothing counts the time.
+  // the save at the end of its turns: notes for the master, nothing counts the time. Both empty when no target got
+  // the condition.
   string duration_text = 6;
   bool repeat_save = 7;
   repeated CreatureActionTarget targets = 8;
@@ -2859,7 +2860,7 @@ message CombatLogCreatureAction {
   string condition_key = 4;
   string condition_name_pt = 5;
   repeated string condition_target_ids = 6;
-  // How long the stat block says it lasts, and whether the save repeats.
+  // How long the stat block says it lasts, and whether the save repeats. Both empty when no target got the condition.
   string duration_text = 7;
   bool repeat_save = 8;
   // The SRD's text of the action, in English. Only the master.
@@ -2898,7 +2899,8 @@ message CombatLogHitRider {
   // a player reads the name), the name, the condition given (set when it was: a grapple, or a
   // failed save; a player reads it only for a target they own or a condition with an outward
   // sign), the grapple's escape DC (the master's), the duration the stat block words ("1
-  // minute", or empty) and whether the target repeats the save at the end of its turns. For a
+  // minute", or empty) and whether the target repeats the save at the end of its turns (both empty when the target did not
+  // get the condition). For a
   // creature's rider the DC is the master's alone; the d20 and the save total are the master's and
   // the target's player's, as for a spell's save: the save is the one that player's character makes.
   string action_key = 9;
@@ -7330,8 +7332,8 @@ message CombatLogSpellTarget {
   // A spell attack: the d20 of the target's illusory duplicates and what came of it. The face and
   // the number needed are for the master and the caster's player only.
   DuplicateRoll duplicate_roll = 18;
-  // Why the spell did nothing to this target, as SpellTargetResult.no_effect_reason_master says it. Only the master; empty for
-  // everybody else, and in a line written before.
+  // Why the spell did nothing to this target, as SpellTargetResult.no_effect_reason_master says it. The master reads it for every
+  // target the cast did nothing to. Empty for everybody else, and in a line written before.
   string no_effect_reason = 19;
   // A creature's action only (a spell's cast never sets it): a ward or an immunity kept the condition off a target that
   // failed its save, with the same visibility as CreatureActionTarget.no_effect.
