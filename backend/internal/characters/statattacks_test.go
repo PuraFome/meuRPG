@@ -88,7 +88,7 @@ func TestBasicDerivedAddsTheAttacksThatNeverFit(t *testing.T) {
 
 	// One the master typed under the same name wins.
 	typed := sheetOf("monster:lizardfolk")
-	name := neverFitName(content, t, shield)
+	name := neverFitName(t, content, shield)
 	typed.Attacks[2] = &charactersv1.BasicAttack{Name: name, AttackBonus: 9, DamageDiceCount: 1, DamageDiceSides: 4, DamageType: charactersv1.DamageType_DAMAGE_TYPE_PIERCING}
 	want("typed by the master", typed, "basic:0 basic:1 basic:2")
 
@@ -96,7 +96,7 @@ func TestBasicDerivedAddsTheAttacksThatNeverFit(t *testing.T) {
 	want("no creature", &charactersv1.BasicSheet{HitPointsMax: 5, ArmorClass: 10}, "")
 }
 
-func neverFitName(content *rules.Content, t *testing.T, key string) string {
+func neverFitName(t *testing.T, content *rules.Content, key string) string {
 	t.Helper()
 	plan, ok := content.MonsterActionPlan(key)
 	if !ok {

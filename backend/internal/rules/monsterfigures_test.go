@@ -2,8 +2,8 @@ package rules
 
 import (
 	"maps"
+	"reflect"
 	"slices"
-	"strings"
 	"testing"
 )
 
@@ -55,47 +55,49 @@ var noDamageAttacks = []string{
 	"monster:lamia#intoxicating-touch", "monster:roper#tendril", "monster:rug-of-smothering#smother",
 }
 
+// figuresRead is what ReadAttackFigures reads over the whole data.
+type figuresRead struct {
+	second     map[string]string // the action's key -> "kind dice"
+	flat, none []string
+}
+
+func (r *figuresRead) add(t *testing.T, c *Content, actionKey, desc string) {
+	t.Helper()
+	f := ReadAttackFigures(desc)
+	if o := f.Other; o != nil {
+		r.second[actionKey] = o.Kind + " " + o.DiceText
+		if d, ok := ParseDice(o.DiceText); !ok || d != o.Dice {
+			t.Errorf("%s: dice = %+v of %q", actionKey, o.Dice, o.DiceText)
+		}
+	}
+	if f.Flat {
+		r.flat = append(r.flat, actionKey)
+	}
+	if f.None {
+		r.none = append(r.none, actionKey)
+	}
+	// The plan of an attack holds what was read.
+	if plan, ok := c.MonsterActionPlan(actionKey); ok && plan.Attack != nil && !reflect.DeepEqual(plan.Figures, f) {
+		t.Errorf("%s: the plan's figures = %+v, want %+v", actionKey, plan.Figures, f)
+	}
+}
+
 func TestAttackFiguresOfEverySRDMonster(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)
-	second := map[string]string{}
-	var flat, none []string
+	read := figuresRead{second: map[string]string{}}
 	for _, key := range sortedKeys(c.c.monsters) {
 		for _, a := range c.c.monsters[key].Actions {
-			f := ReadAttackFigures(a.Desc)
-			actionKey := key + "#" + slugOf(a.Name)
-			if f.Other != nil {
-				second[actionKey] = strings.TrimSpace(f.Other.Kind + " " + f.Other.DiceText)
-				if d, ok := ParseDice(f.Other.DiceText); !ok || d != f.Other.Dice {
-					t.Errorf("%s: dice = %+v of %q", actionKey, f.Other.Dice, f.Other.DiceText)
-				}
-			}
-			if f.Flat {
-				flat = append(flat, actionKey)
-			}
-			if f.None {
-				none = append(none, actionKey)
-			}
-			if plan, ok := c.MonsterActionPlan(actionKey); ok && plan.Attack != nil {
-				if got := plan.Figures; got.Flat != f.Flat || got.None != f.None || (got.Other == nil) != (f.Other == nil) {
-					t.Errorf("%s: the plan's figures = %+v, want %+v", actionKey, got, f)
-				}
-			}
+			read.add(t, c, key+"#"+slugOf(a.Name), a.Desc)
 		}
 	}
-	for _, key := range slices.Sorted(maps.Keys(secondFigures)) {
-		if second[key] != secondFigures[key] {
-			t.Errorf("%s: second figure = %q, want %q", key, second[key], secondFigures[key])
-		}
-		delete(second, key)
-	}
-	if len(second) > 0 {
-		t.Errorf("second figures the list does not have: %v", second)
+	if !maps.Equal(read.second, secondFigures) {
+		t.Errorf("second figures = %v, want %v", read.second, secondFigures)
 	}
 	for _, x := range []struct {
 		name      string
 		got, want []string
-	}{{"flat", flat, flatAttacks}, {"no damage", none, noDamageAttacks}} {
+	}{{"flat", read.flat, flatAttacks}, {"no damage", read.none, noDamageAttacks}} {
 		slices.Sort(x.got)
 		slices.Sort(x.want)
 		if !slices.Equal(x.got, x.want) {
