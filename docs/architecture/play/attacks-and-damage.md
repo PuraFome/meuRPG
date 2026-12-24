@@ -356,7 +356,20 @@ Some attacks give a second figure for the first damage in their text: a weapon i
 The master alone reads them (RN-20): `GetCreature` on the action, and the turn options of an NPC or a creature on the attack line (`statblock.Figures`).
 `Attack.figures` are those the master chooses from, `app_figure` the one the app picks for a swarm, and `figure_in_force` the one the line has now.
 A line whose dice are no longer the stat block's has none.
-The attack roll and its damage use the first figure.
+On a map, `TargetInReach.thrown_figure` marks the targets past the melee reach, for which a thrown figure is rolled.
+
+The figure in force (`statblock.InForce`) is the master's choice, else the app's pick, else the first listed.
+- The choice (`RollAttackRequest.figure`, the master's alone) is the grip of one attack, or the enlarged size or the form of the creature.
+  The roll that uses it keeps it in `combatants.attack_figures`, hit or miss, until the fight ends, and its undo puts the old one back.
+  Each copy of a creature has its own.
+- The app picks a swarm's half at current hit points of half the maximum or less, temporary ones left out, and a thrown figure past the melee reach on a map.
+  Without a map the melee figure is used; past the reach the two-hand grip does not hold.
+- It goes with every roll of the attack: on the turn, an opportunity, a readied one, a reaction, a legendary one.
+- The pending damage keeps which figure its dice are (`pending_damages.figure`, `PendingDamage.figure`, the master's alone).
+
+A flat damage is a damage with no die: nothing is asked or doubled on a critical hit.
+An attack with no damage opens no pending damage when it hits: the save or the grapple of its plan is offered on the hit itself (`hit_riders` with no `pending_id`), and the undo of the attack takes the offer away.
+No reaction window that waits on a pending damage (Shield) opens for such a hit.
 
 ## Roll modes
 

@@ -72,13 +72,10 @@ func TestFigure_AReadiedAttackRollsTheGrip(t *testing.T) {
 	})
 	e = a.mustEndTurn(t, a.master, e)
 	a.mustAnswer(t, a.master, e, a.mustFire(t, e, who).GetId(), useTyped(20))
-	for _, p := range a.mustOptions(t, a.master, a.get(t, a.master), who).GetPendingDamages() {
-		if p.GetDiceSides() != 10 || p.GetFigure() != figureTwo {
-			t.Errorf("the readied damage = d%d %v, want the d10", p.GetDiceSides(), p.GetFigure())
-		}
-		return
+	open := a.mustOptions(t, a.master, a.get(t, a.master), who).GetPendingDamages()
+	if len(open) != 1 || open[0].GetDiceSides() != 10 || open[0].GetFigure() != figureTwo {
+		t.Errorf("the readied damage = %v, want one of a d10", open)
 	}
-	t.Error("the readied attack opened no damage")
 }
 
 // A figure is the master's to choose, and one the attack has; the players read none.
