@@ -1,9 +1,11 @@
 package leaktest
 
 import (
+	"slices"
 	"testing"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
 // The ward against a creature's type (SRD 5.1, Protection from Evil and Good, RN-10): that the attacker is of one of its
@@ -14,12 +16,17 @@ func TestTheWardBehindARollIsTheMastersAlone(t *testing.T) {
 	rt := newRollsTable(t)
 	w, m := rt.world, rt.master
 	rt.buildRows()
+	srd, err := rules.LoadSRD()
+	if err != nil {
+		t.Fatalf("rules.LoadSRD() error = %v", err)
+	}
+	sentence := srd.NamePT("spell:protection-from-evil-and-good") + ": desvantagem"
 	defer func() {
 		if r := recover(); r != nil {
 			t.Fatalf("the table: %v", r)
 		}
 	}()
-	for _, n := range []string{"ADVANTAGE_SOURCE_KIND_TARGET_WARD", "Proteção contra o Bem e o Mal: desvantagem"} {
+	for _, n := range []string{"ADVANTAGE_SOURCE_KIND_TARGET_WARD", sentence} {
 		w.secrets.add(&canary{needle: n, kind: "ward-source"})
 	}
 	must(m.lasting.AddLastingEffect(t.Context(), rq(&playv1.AddLastingEffectRequest{
@@ -29,8 +36,10 @@ func TestTheWardBehindARollIsTheMastersAlone(t *testing.T) {
 	})))
 	rt.toTurn("Esqueleto")
 	key := rt.optionsOf(m, "Esqueleto").GetAttackTargets()[0].GetAttackKey()
-	if got := rt.targetOf(m, "Esqueleto", key, labelToren).GetSources(); !hasSource(got, playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_TARGET_WARD) {
-		t.Fatalf("the master reads %v, want the ward (the positive control)", got)
+	got := rt.targetOf(m, "Esqueleto", key, labelToren).GetSources()
+	if !hasSource(got, playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_TARGET_WARD) ||
+		!slices.ContainsFunc(got, func(src *playv1.AdvantageSource) bool { return src.GetTextPt() == sentence }) {
+		t.Fatalf("the master reads %v, want the ward as %q (the positive control)", got, sentence)
 	}
 	rt.mustAttack(m, "Esqueleto", key, labelToren, []int32{5, 6}, nil)
 	rt.ask(t, "an attack on a warded creature")
