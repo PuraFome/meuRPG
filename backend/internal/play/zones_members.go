@@ -33,7 +33,7 @@ func (s *Service) SetSpellZoneMembers(
 	}
 	asked, seen := zonedef.OfAPI(req.Msg.GetMembers()), zonedef.OfAPI(req.Msg.GetSeen())
 	if !asked.WellFormed() || !seen.WellFormed() {
-		return nil, zonemove.ErrList()
+		return nil, connect.NewError(connect.CodeInvalidArgument, zonemove.ErrList())
 	}
 	var done actionEvent // what the first call did; a repeated one reads its event
 	res, err := s.write(ctx, combatWrite{m: m, key: key, hash: idem.Hash(req.Msg), kind: eventZoneMembersSet, encounterID: encID}, func(c *combatTx) (any, error) {

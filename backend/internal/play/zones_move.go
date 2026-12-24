@@ -237,7 +237,7 @@ func (s *Service) moveOnMap(ctx context.Context, c *combatTx, m authz.Membership
 func (s *Service) moveListed(ctx context.Context, c *combatTx, m authz.Membership, z *zone, owner playdb.Combatant, ask zoneMoveAsk, forCaster bool) (actionEvent, error) {
 	listed, rammed, err := zonemove.Listed{IDs: ask.listed, Rammed: ask.rammed, HasOrigin: ask.origin != nil, ByCaster: forCaster}.Read(z.def)
 	if err != nil {
-		return actionEvent{}, err
+		return actionEvent{}, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	cs, err := listCombatants(ctx, c)
 	if err != nil {

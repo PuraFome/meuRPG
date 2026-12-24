@@ -576,11 +576,9 @@ func (f *castFlow) planPlacedArea(ctx context.Context) error {
 	if f.plan, err = planArea(in); err != nil {
 		return err
 	}
-	told := f.plan // what is refused is asked of the map the caller knows; the master knows the real one
-	if !f.v.master {
-		if told, err = planShown(in, planOn(f.v, f.terrain, f.known)); err != nil {
-			return err
-		}
+	told, err := planShown(in, planOn(f.v, f.terrain, f.known)) // what is refused is asked of the map the caller knows, as the preview
+	if err != nil {
+		return err
 	}
 	if f.plan.missingFt > 0 {
 		f.c.warn.Note(rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_SPELL_RANGE, Breaker: f.caster.ID, MissingFt: f.plan.missingFt})

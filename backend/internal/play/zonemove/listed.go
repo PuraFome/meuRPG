@@ -4,15 +4,13 @@ import (
 	"errors"
 	"fmt"
 
-	"connectrpc.com/connect"
-
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 )
 
 // ErrList is the refusal of a list of who is in an area that is too long or names a creature twice.
 func ErrList() error {
-	return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("list at most %d creatures, each once", zonedef.MaxListed))
+	return fmt.Errorf("list at most %d creatures, each once", zonedef.MaxListed)
 }
 
 // Listed is what a move without a map asks: who is in the new area, or the creature the sphere hits (Rammed).
@@ -29,16 +27,15 @@ func (l Listed) Read(def zonedef.Def) (listed zonedef.Members, rammed []string, 
 	for _, id := range l.IDs {
 		listed = append(listed, zonedef.Member{ID: id})
 	}
-	bad := func(msg string) error { return connect.NewError(connect.CodeInvalidArgument, errors.New(msg)) }
 	switch {
 	case l.HasOrigin:
-		err = bad("a combat without a map has no origin: list who is in the area")
+		err = errors.New("a combat without a map has no origin: list who is in the area")
 	case !l.ByCaster:
-		err = bad("without a map the master sets who is in the area (SetSpellZoneMembers), or moves by_caster")
+		err = errors.New("without a map the master sets who is in the area (SetSpellZoneMembers), or moves by_caster")
 	case !listed.WellFormed():
 		err = ErrList()
 	case def.NearFt > 0 && len(listed) > 0, def.NearFt == 0 && l.Rammed != "":
-		err = bad("the sphere takes rammed_id alone, every other area combatant_ids")
+		err = errors.New("the sphere takes rammed_id alone, every other area combatant_ids")
 	case l.Rammed != "":
 		rammed, listed = []string{l.Rammed}, listed.With(l.Rammed, true)
 	}
