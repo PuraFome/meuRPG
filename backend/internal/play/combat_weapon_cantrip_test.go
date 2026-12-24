@@ -34,27 +34,8 @@ func cantripFightWith(t *testing.T, adds *rulesv1.TableSpellWeaponAttack) (*arme
 func cantripFightAgainst(t *testing.T, adds *rulesv1.TableSpellWeaponAttack, goblinHP int32) (*armed, *playv1.Encounter) {
 	t.Helper()
 	a := newArmedWith(t, func(a *armed) {
-		spell := tableSpell("Lâmina de Brasa", 0, "class:wizard", rulesv1.SpellRangeKind_SPELL_RANGE_KIND_TOUCH, tableTarget(rulesv1.TableSpellTargetKind_TABLE_SPELL_TARGET_KIND_CREATURE))
-		spell.WeaponAttack = adds
-		if _, err := a.master.table.CreateTableEntry(t.Context(), connect.NewRequest(&rulesv1.CreateTableEntryRequest{
-			CampaignId: a.campaignID, Body: &rulesv1.CreateTableEntryRequest_TableSpell{TableSpell: spell},
-		})); err != nil {
-			t.Fatalf("CreateTableEntry() error = %v", err)
-		}
-		res, err := a.caio.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
-			CampaignId: a.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, Name: "Toren",
-			Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
-				BaseScores: &rulesv1.AbilityScores{Strength: 16, Dexterity: 13, Constitution: 14, Intelligence: 16, Wisdom: 10, Charisma: 8},
-				RaceKey:    "race:human",
-				Classes:    []*charactersv1.ClassLevel{{ClassKey: "class:fighter", Level: 5}, {ClassKey: "class:wizard", Level: 1}},
-				WeaponKeys: []string{longsword, "equipment:dagger"}, CantripKeys: []string{emberKey},
-				FeatureChoiceKeys: []string{"feature:fighter-fighting-style-defense"},
-			}}},
-		}))
-		if err != nil {
-			t.Fatalf("CreateCharacter() error = %v", err)
-		}
-		a.toren = res.Msg.GetCharacter()
+		a.createEmber(t, adds)
+		a.toren = a.emberHero(t, a.caio, "Toren", 5)
 		a.pens = a.ana.hero(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 1,
 			&rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8}, nil, []string{fireBolt})
 		a.bri = a.bia.hero(t, a.campaignID, "Brisa", "class:fighter", "race:human", 2,
@@ -71,6 +52,37 @@ func cantripFightAgainst(t *testing.T, adds *rulesv1.TableSpellWeaponAttack, gob
 		at:       map[string][2]int32{"Toren": {3, 3}, "Goblin": {4, 3}, "Pensantus": {10, 3}, "Brisa": {8, 8}},
 	})
 	return a, e
+}
+
+// createEmber makes the table's cantrip.
+func (a *armed) createEmber(t *testing.T, adds *rulesv1.TableSpellWeaponAttack) {
+	t.Helper()
+	spell := tableSpell("Lâmina de Brasa", 0, "class:wizard", rulesv1.SpellRangeKind_SPELL_RANGE_KIND_TOUCH, tableTarget(rulesv1.TableSpellTargetKind_TABLE_SPELL_TARGET_KIND_CREATURE))
+	spell.WeaponAttack = adds
+	if _, err := a.master.table.CreateTableEntry(t.Context(), connect.NewRequest(&rulesv1.CreateTableEntryRequest{
+		CampaignId: a.campaignID, Body: &rulesv1.CreateTableEntryRequest_TableSpell{TableSpell: spell},
+	})); err != nil {
+		t.Fatalf("CreateTableEntry() error = %v", err)
+	}
+}
+
+// emberHero is a fighter of the level and wizard 1 with the cantrip, a longsword and a dagger.
+func (a *armed) emberHero(t *testing.T, u *user, name string, fighter int32) *charactersv1.Character {
+	t.Helper()
+	res, err := u.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
+		CampaignId: a.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, Name: name,
+		Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
+			BaseScores: &rulesv1.AbilityScores{Strength: 16, Dexterity: 13, Constitution: 14, Intelligence: 16, Wisdom: 10, Charisma: 8},
+			RaceKey:    "race:human",
+			Classes:    []*charactersv1.ClassLevel{{ClassKey: "class:fighter", Level: fighter}, {ClassKey: "class:wizard", Level: 1}},
+			WeaponKeys: []string{longsword, "equipment:dagger"}, CantripKeys: []string{emberKey},
+			FeatureChoiceKeys: []string{"feature:fighter-fighting-style-defense"},
+		}}},
+	}))
+	if err != nil {
+		t.Fatalf("CreateCharacter() error = %v", err)
+	}
+	return res.Msg.GetCharacter()
 }
 
 // The cantrip made with a weapon is offered while the action is free, and not once a weapon attack of the Attack
