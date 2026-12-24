@@ -238,9 +238,8 @@ export class NpcCard {
   protected readonly owedWord = computed(() => (onlyHealing(this.pendings()) ? 'Cura' : 'Dano'));
   /** A hit whose damage is still to roll or to apply holds the attacker's next attack: the server refuses it too. */
   protected readonly rollWhy = computed(() => rollWhyOf(this.options(), this.pendings()));
-  // Every condition `rollAttack` checks, in one place: the picker's buttons are off exactly when a roll would be refused, so
-  // a "Confirmar" that looks enabled is never dropped (the attack, the target and the reason can change under the card when
-  // the turn's options are read again, e.g. right after the turn passes).
+  // Every condition `rollAttack` checks, in one place, so a "Confirmar" that looks enabled is never dropped: the attack, the
+  // target and the reason can change under the card when the turn's options are read again, e.g. after the turn passes.
   protected readonly canRoll = computed(
     () =>
       !!this.attack() && !!this.targetId() && !this.busy() && !this.rollWhy() && this.mode.ready(),
