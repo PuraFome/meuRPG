@@ -1509,6 +1509,9 @@ async function scanDistanceNpc(browser: Browser, colorScheme: 'light' | 'dark', 
     await waitForEncounterRevision([m], await beginTheatreRPC(m, table, (await started.json()).encounter, { Goblin: 20, Toren: 5 }));
     await m.locator('label', { hasText: 'Arco curto' }).click();
     await expect(m.getByRole('radiogroup', { name: 'Distância de Toren' })).toBeVisible();
+    // From 1280 px the numbers and "Movimento" are in the rail; below, in the card.
+    await expect(m.getByRole('group', { name: 'O Goblin neste turno' })).toHaveCount(width >= 1280 ? 1 : 0);
+    await expect(m.getByRole('heading', { name: 'Movimento', exact: true })).toBeVisible();
     await expectScreenPasses(m, `A distância do alvo, no cartão do NPC ${where}`);
   } finally {
     await master.done();
@@ -1519,10 +1522,18 @@ for (const [scheme, width, label] of [['light', 1280, 'claro, no desktop'], ['da
   for (const [road, scan] of [
     ['na conjuração', scanDistanceCast],
     ['na ação preparada', scanDistanceReadied],
-    ['no cartão do NPC', scanDistanceNpc],
   ] as const) {
     test(`a distância do alvo ${road} passa no axe no tema ${label}`, { tag: ['@a11y', '@MR-025', '@RN-25'] }, async ({ browser }) => {
       await scan(browser, scheme, width);
+    });
+  }
+}
+
+// The NPC's card without a map begins with the attack: the three layouts (one column of tabs, two and three), in both themes.
+for (const [scheme, label] of [['light', 'claro'], ['dark', 'escuro']] as const) {
+  for (const width of [390, 768, 1280]) {
+    test(`o cartão do NPC sem mapa, com a distância do alvo, passa no axe no tema ${label}, em ${width}px`, { tag: ['@a11y', '@MR-025', '@RN-25'] }, async ({ browser }) => {
+      await scanDistanceNpc(browser, scheme, width);
     });
   }
 }
