@@ -18,7 +18,7 @@ import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { combatant, encounter, spellZone } from '../../../../core/combat/combat-testing';
 import { CombatMap } from '../../../../shared/combat-map/combat-map';
-import { settle } from '../../../../../test-settle';
+import { settle, stubScrollIntoView } from '../../../../../test-settle';
 import { ZoneMoveSheet, type ZoneMoveSheetData } from './zone-move-sheet';
 
 const plain = (t: string | null | undefined) =>
@@ -190,14 +190,12 @@ describe('ZoneMoveSheet for the sphere on a map', () => {
   });
 
   it('scrolls to a new summary, not at every update of the combat', async () => {
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
+    const scroll = stubScrollIntoView();
     const s = await open();
     await s.pick(8);
     expect(scroll).toHaveBeenCalledTimes(1);
     await s.update({});
     expect(scroll).toHaveBeenCalledTimes(1);
-    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
   });
 
   it("says the server's refusal of the move with the sphere's words and keeps the pick", async () => {
