@@ -21,7 +21,6 @@ import {
   type PairDie,
 } from '../../../../core/combat/combat-client-types';
 import {
-  attackDetail,
   attackMarksOf,
   attackName,
   takesWholeAction,
@@ -64,6 +63,7 @@ import { AttackRolls } from './attack-rolls';
 import type { AttackSheetData } from './attack-sheet-types';
 import {
   attackTargetRows,
+  detailTextOf,
   D20_PAIR,
   rangeTextOf,
   heldWait,
@@ -80,9 +80,6 @@ import { PowerTrade, dieLegend } from './power-trade';
 import { PowerTradeOffer } from './power-trade-offer';
 import { type TypedExtra, extrasSum, typedExtrasOf, typedFormulaOf } from './typed-extras';
 import { waitingLinesOf } from './waiting-effects';
-
-/** An opportunity attack is a melee attack: it reaches 5 ft, whatever range the weapon has when thrown. */
-const REACTION_REACH_FT = 5;
 
 export type { AttackSheetData } from './attack-sheet-types';
 
@@ -225,15 +222,9 @@ export class AttackSheet {
   private readonly body = viewChild<ElementRef<HTMLElement>>('body');
   private readonly back = viewChild('back', { read: ElementRef<HTMLButtonElement> });
 
-  // An opportunity attack is a melee attack: a thrown dagger reads "corpo a corpo"
-  // here, not its thrown range.
   // The Deflect Missiles throw back is a ranged attack of its own (20 ft, long range 60 ft).
   private readonly thrown = !!this.data.catchWindowId;
-  protected readonly detail = this.thrown
-    ? `Reação · ${attackDetail(this.attack)}`
-    : this.data.asReaction
-      ? `Reação · ${attackDetail({ ...this.attack, rangeFt: REACTION_REACH_FT, longRangeFt: 0 })}`
-      : `${this.data.useExtraAction ? 'Ação extra' : 'Ação'} · ${attackDetail(this.attack)}`;
+  protected readonly detail = detailTextOf(this.data, this.thrown);
   protected readonly cantrip = takesWholeAction(this.attack);
   protected readonly rangeText = rangeTextOf(this.attack, this.thrown, !!this.data.asReaction);
   /** An opportunity attack reaches 5 ft, whatever range the weapon has when thrown. */

@@ -20,9 +20,14 @@ import {
   targetAfter,
   targetRows,
 } from '../../../../core/combat/attack-flow';
+import type { AttackSheetData } from './attack-sheet-types';
 import type { ModeChoice } from '../../../../core/combat/combat-client-types';
 import { article } from '../../../../core/combat/combat-log';
-import { beamSpentText, bonusSpentText } from '../../../../core/combat/combat-options';
+import {
+  attackDetail,
+  beamSpentText,
+  bonusSpentText,
+} from '../../../../core/combat/combat-options';
 import { diceName, sumRange } from '../../../../core/combat/combat-dice';
 import {
   brutalLabel,
@@ -148,6 +153,21 @@ export function rangeTextOf(
   asReaction: boolean,
 ): string {
   return metersText(thrown ? attack.longRangeFt : asReaction ? REACTION_REACH_FT : attack.rangeFt);
+}
+
+/** What the sheet says under its title: what the attack spends, then its reach and damage. An opportunity attack is a
+ * melee attack: a thrown dagger reads "corpo a corpo" there, not its thrown range. */
+export function detailTextOf(
+  data: Pick<AttackSheetData, 'attack' | 'asReaction' | 'useExtraAction'>,
+  thrown: boolean,
+): string {
+  if (thrown) {
+    return `Reação · ${attackDetail(data.attack)}`;
+  }
+  if (data.asReaction) {
+    return `Reação · ${attackDetail({ ...data.attack, rangeFt: REACTION_REACH_FT, longRangeFt: 0 })}`;
+  }
+  return `${data.useExtraAction ? 'Ação extra' : 'Ação'} · ${attackDetail(data.attack)}`;
 }
 
 /** The request of this attack as the combat shows it now (waiting, answered), or none. */
