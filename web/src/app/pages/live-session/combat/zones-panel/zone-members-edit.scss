@@ -1,0 +1,192 @@
+:host {
+  display: block;
+}
+
+.ed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mr-space-2);
+}
+
+.ed__title {
+  margin: 0;
+  font-family: var(--mr-font-display);
+  font-size: var(--mr-font-19);
+  font-weight: 700;
+  scroll-margin-top: var(--mr-space-3);
+
+  // The page's own header is over the top of the tabbed layout.
+  @media (max-width: 1023.98px) {
+    scroll-margin-top: 72px;
+  }
+}
+
+.ed__text {
+  margin: 0;
+  color: var(--mr-ink-muted);
+  font-size: var(--mr-font-15);
+}
+
+.who {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.who__item {
+  border-top: 1px solid var(--mr-rule);
+
+  &:first-child {
+    border-top: 0;
+  }
+
+  &--off {
+    border-top-style: dashed;
+    color: var(--mr-ink-muted);
+
+    app-combatant-token {
+      opacity: 0.6;
+    }
+  }
+}
+
+.who__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+
+  &:has(:focus-visible) {
+    outline: 2px solid var(--mr-focus);
+    outline-offset: 2px;
+  }
+
+  &--plain,
+  .who__item--off & {
+    cursor: default;
+  }
+}
+
+.who__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.who__name {
+  font-family: var(--mr-font-display);
+  font-size: var(--mr-font-17);
+  line-height: 20px;
+}
+
+.who__sub,
+.who__hidden,
+.who__change {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--mr-font-13);
+
+  .mat-icon {
+    width: 14px;
+    height: 14px;
+    font-size: var(--mr-font-14);
+  }
+}
+
+.who__sub {
+  color: var(--mr-ink-muted);
+  line-height: 17px;
+}
+
+.who__end {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--mr-space-2);
+}
+
+.who__change {
+  font-weight: 700;
+}
+
+.who__mark {
+  color: var(--mr-control-line);
+
+  &--on {
+    color: var(--mr-accent-text);
+  }
+}
+
+.who__choices {
+  display: block;
+  padding-bottom: var(--mr-space-2);
+}
+
+.ed__foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mr-space-2);
+}
+
+.ed__live {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mr-space-2);
+  margin: 0;
+  padding: var(--mr-space-2) var(--mr-space-3);
+  border: 1px solid var(--mr-line);
+  border-radius: var(--mr-radius-md);
+  background: var(--mr-ground);
+  font-size: var(--mr-font-15);
+
+  .mat-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    font-size: var(--mr-font-18);
+  }
+
+  &--none {
+    color: var(--mr-ink-muted);
+  }
+}
+
+.ed__error {
+  margin: 0;
+}
+
+.ed__actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--mr-space-3);
+}
+
+.ed__btn {
+  --mat-button-outlined-container-height: 44px;
+  --mat-button-outlined-label-text-color: var(--mr-ink);
+  min-width: 0;
+}
+
+// On the tabbed layout the sentence and the buttons take the place of the turn's bar, above the nav.
+@media (max-width: 1023.98px) {
+  .ed__foot {
+    position: fixed;
+    inset: auto 0 var(--mr-session-nav, 0px);
+    z-index: 6;
+    padding: var(--mr-space-2) var(--mr-gutter) var(--mr-space-3);
+    border-top: 1px solid var(--mr-line);
+    background: var(--mr-surface);
+  }
+
+  // Many changes at once scroll in their box, which the keyboard reaches then: the foot never takes the list's room.
+  .ed__live {
+    max-height: 96px;
+    overflow-y: auto;
+  }
+}

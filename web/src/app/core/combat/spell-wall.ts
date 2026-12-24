@@ -235,16 +235,21 @@ export function wallZoneView(
     roundsLeft: '',
     concentration: '',
     occupants: '',
+    near: '',
+    when: '',
     masterOnly: '',
-    reminder: '',
+    calls: [],
+    moveHint: '',
     dashed: false,
     detailsHidden: false,
     canMove: false,
     canEnd: false,
     origin: answer.origin ? { col: answer.origin.col, row: answer.origin.row } : null,
     squares: squares(answer.squares),
+    nearSquares: [],
     // Until the side is picked the preview's burning squares belong to a provisional side: nothing burns on the map yet.
     burningSquares: side === WallSide.UNSPECIFIED ? [] : squares(answer.burningSquares),
     wallSide: side,
+    noMap: null,
   };
 }

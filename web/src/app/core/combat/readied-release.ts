@@ -17,6 +17,7 @@ import {
   targetRule,
   toggled,
 } from './cast-flow';
+import { targetsHeadingOf } from './area-text';
 import type { CastTarget, ReactionAnswer } from './combat-client-types';
 import { laysWall } from './spell-wall';
 
@@ -31,6 +32,8 @@ import { laysWall } from './spell-wall';
 export interface ReleasePlan {
   readonly rule: TargetRule;
   readonly rows: readonly CastTargetRow[];
+  /** The heading of the list; `''` for the rule's own. */
+  readonly heading: string;
   /** The darts (or rays) to hand out; 0 for a spell that is not shared out. */
   readonly total: number;
   /** How the spell is placed on the map; `UNSPECIFIED` for a spell with no area. */
@@ -84,6 +87,7 @@ export function releasePlan(
   return {
     rule,
     rows: castTargetRows(st.targets, reactorId, reach, false, master),
+    heading: targetsHeadingOf(st),
     total,
     placement: st.placement,
     onMap: mapOn && st.placement !== AreaPlacement.UNSPECIFIED,

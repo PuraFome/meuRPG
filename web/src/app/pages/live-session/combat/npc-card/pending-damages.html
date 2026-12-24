@@ -96,6 +96,7 @@
         (closed)="takeError.set(null)"
       />
     } @else if (it.rolled) {
+      <ng-container [ngTemplateOutlet]="figureLine" [ngTemplateOutletContext]="{ $implicit: it.figure }" />
       <div class="dmg__line">
         <span class="dmg__formula">{{ it.line }}</span>
         @if (it.effect) {
@@ -184,46 +185,52 @@
       }
     } @else if (it.held) {
       <!-- A window waits for an answer (Escudo, Contramágica, the "Sem reação" check): the damage is not rolled yet. -->
+      <ng-container [ngTemplateOutlet]="figureLine" [ngTemplateOutletContext]="{ $implicit: it.figure }" />
       <button matButton="outlined" type="button" class="dmg__off" disabled disabledInteractive [attr.aria-describedby]="'wait-' + it.p.id">
         {{ it.rollWord }}
       </button>
       <p class="dmg__why" [id]="'wait-' + it.p.id"><mat-icon aria-hidden="true">block</mat-icon>{{ it.held }}</p>
     } @else {
-      @if (it.crit && typing()) {
-        <p class="dmg__crit" data-testid="critical-hint">{{ it.crit }}</p>
-      }
-      @if (it.fields.length > 0) {
-        <app-multi-roll
-          [fields]="it.fields"
-          [canType]="true"
-          [outlined]="true"
-          [modifier]="it.partsFlat"
-          [note]="it.partsNote"
-          [totalNote]="it.totalNote"
-          [appLabel]="it.rollWord"
-          [wide]="true"
-          [busy]="busy()"
-          [(typing)]="typing"
-          (app)="rollInApp(it.p)"
-          (typed)="rollParts(it.p, it.fields, $event)"
-        />
+      <ng-container [ngTemplateOutlet]="figureLine" [ngTemplateOutletContext]="{ $implicit: it.figure }" />
+      @if (it.fixed) {
+        <app-flat-damage [amount]="it.modifier" [busy]="busy()" (ask)="rollInApp(it.p)" />
       } @else {
-        <app-roll-picker
-          [canType]="true"
-          [outlined]="true"
-          [min]="it.range.min"
-          [max]="it.range.max"
-          [modifier]="it.modifier"
-          [fixedText]="it.fixedText"
-          [(typing)]="typing"
-          [label]="it.label"
-          [hint]="it.typedHint"
-          [totalNote]="it.totalNote"
-          [appLabel]="it.rollWord"
-          [busy]="busy()"
-          (app)="rollInApp(it.p)"
-          (typed)="rollTyped(it.p, $event)"
-        />
+        @if (it.crit && typing()) {
+          <p class="dmg__crit" data-testid="critical-hint">{{ it.crit }}</p>
+        }
+        @if (it.fields.length > 0) {
+          <app-multi-roll
+            [fields]="it.fields"
+            [canType]="true"
+            [outlined]="true"
+            [modifier]="it.partsFlat"
+            [note]="it.partsNote"
+            [totalNote]="it.totalNote"
+            [appLabel]="it.rollWord"
+            [wide]="true"
+            [busy]="busy()"
+            [(typing)]="typing"
+            (app)="rollInApp(it.p)"
+            (typed)="rollParts(it.p, it.fields, $event)"
+          />
+        } @else {
+          <app-roll-picker
+            [canType]="true"
+            [outlined]="true"
+            [min]="it.range.min"
+            [max]="it.range.max"
+            [modifier]="it.modifier"
+            [fixedText]="it.fixedText"
+            [(typing)]="typing"
+            [label]="it.label"
+            [hint]="it.typedHint"
+            [totalNote]="it.totalNote"
+            [appLabel]="it.rollWord"
+            [busy]="busy()"
+            (app)="rollInApp(it.p)"
+            (typed)="rollTyped(it.p, $event)"
+          />
+        }
       }
     }
   </div>
@@ -244,3 +251,8 @@
     <p>{{ error() }}</p>
   </div>
 }
+<ng-template #figureLine let-figure>
+  @if (figure) {
+    <p class="dmg__figure">{{ figure }}</p>
+  }
+</ng-template>

@@ -27,37 +27,6 @@
   max-height: 320px;
 }
 
-// The zoom stays at the corner of the visible map while it scrolls under it.
-.zoom {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 8;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-
-  button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 1px solid var(--mr-control-line);
-    border-radius: var(--mr-radius-sm);
-    background: var(--mr-surface);
-    color: var(--mr-ink);
-    cursor: pointer;
-  }
-
-  button[aria-disabled='true'] {
-    border-style: dashed;
-    color: var(--mr-ink-muted);
-    cursor: default;
-  }
-}
-
 // The picker's layer over the battle map: no stacking context of its own, so each mark takes its place among the map's (the
 // area under the tokens, the diamond and the length over them, the layer that takes the taps over all).
 .am {
@@ -94,6 +63,11 @@
 
 .am__fill--on {
   fill: color-mix(in srgb, var(--mr-map-accent) 38%, transparent);
+}
+
+// The squares near a sphere: the veil and dashed edge the map's zones draw for them, with no pattern.
+.am__near {
+  fill: color-mix(in srgb, var(--mr-map-token-surface) 38%, transparent);
 }
 
 // The outline with a light halo under it (3:1 over the floor and over the dark walls alike).
@@ -255,29 +229,9 @@
   background: color-mix(in srgb, var(--mr-map-fog) 45%, var(--mr-map-sample));
 }
 
-// "Ajustar o ponto": four 44 px buttons in a row, the whole width.
-.nudge {
-  display: flex;
-  flex-direction: column;
-  gap: var(--mr-space-2);
-}
-
-.nudge__cap {
-  font-size: var(--mr-font-14);
-  color: var(--mr-ink-muted);
-}
-
-.nudge__row {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--mr-space-2);
-}
-
-.nudge__btn,
 .center__btn {
   display: flex;
   align-items: center;
-  justify-content: center;
   box-sizing: border-box;
   min-height: 44px;
   border: 1px solid var(--mr-control-line);

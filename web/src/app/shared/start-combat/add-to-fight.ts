@@ -6,7 +6,7 @@ import type { JoinSpec, MonsterHp } from '../../core/combat/combat-client-types'
 import { encounterBlocked } from '../../core/combat/combat-errors';
 import { newKey } from '../../core/connect/idempotency';
 import { namesList } from '../../core/effects/effects-text';
-import type { PickedMonster } from './start-combat.types';
+import type { MonsterKind } from './monster-kinds';
 
 /** No answer from the server: the call may have been made, so it is repeated as it was. */
 const NO_ANSWER: readonly Code[] = [
@@ -56,13 +56,16 @@ export function countsLeft(
 
 /** The picked creatures, less the ones that entered. */
 export function pickedLeft(
-  picked: readonly PickedMonster[],
+  picked: readonly MonsterKind[],
   key: string,
   count: number,
-): readonly PickedMonster[] {
-  return picked
-    .map((m) => (m.key === key ? { ...m, count: m.count - count } : m))
-    .filter((m) => m.count > 0);
+): readonly MonsterKind[] {
+  return picked.flatMap((m) => {
+    if (m.key !== key) {
+      return [m];
+    }
+    return m.count > count ? [{ ...m, count: m.count - count }] : [];
+  });
 }
 
 /** "Tamsin já está no combate. Nada foi mudado.", or `null` when the refusal is another or nobody can be named. */
@@ -84,9 +87,8 @@ export interface Entrances {
 /** What "Adicionar" sends. */
 export interface Addition {
   readonly specs: readonly JoinSpec[];
-  readonly monsters: readonly PickedMonster[];
+  readonly monsters: readonly MonsterKind[];
   readonly hp: MonsterHp;
-  readonly hidden: boolean;
 }
 
 /** One call, with its arguments and key fixed; it tells the dialog what it brought in. */
@@ -130,8 +132,8 @@ export class FightAdder {
     };
   }
 
-  private monsterCall(m: PickedMonster, a: Addition): Call {
-    const add = { creatureKey: m.key, count: m.count, name: '', hp: a.hp, hidden: a.hidden };
+  private monsterCall(m: MonsterKind, a: Addition): Call {
+    const add = { creatureKey: m.key, count: m.count, name: '', hp: a.hp, hidden: m.hidden };
     const key = newKey();
     return async (on) => {
       const made = await this.combat.turn.addMonsters(this.campaignId, this.encounterId, add, key);

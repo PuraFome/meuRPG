@@ -7,9 +7,11 @@ import {
   EncounterBlockedReason,
   EncounterBlockedSchema,
   PreviewSpellAreaResponseSchema,
+  SpellTargetsSchema,
 } from '../../../gen/meurpg/play/v1/combat_pb';
-import { AreaFlow, samePick } from './area-flow';
+import { AreaFlow, ownSquareOf, samePick } from './area-flow';
 import type { AreaChoice } from './combat-client-types';
+import { combatant } from './combat-testing';
 import { nextTurn } from '../../../test-settle';
 
 const answer = (
@@ -108,6 +110,91 @@ describe('AreaFlow', () => {
     expect(flow.step()).toBe('place');
   });
 
+  const held = (ids: string[] = ['g1']) =>
+    new ConnectError('held', Code.FailedPrecondition, undefined, [
+      {
+        desc: EncounterBlockedSchema,
+        value: create(EncounterBlockedSchema, {
+          reason: EncounterBlockedReason.SQUARE_OCCUPIED,
+          combatantIds: ids,
+        }),
+      },
+    ]);
+  const plain = (t: string) => t.replace(/\u00a0/g, ' ');
+  const names = (id: string) => ({ g1: 'Goblin 1' })[id];
+
+  it('keeps the map step usable when a creature holds the square, naming who the viewer has', async () => {
+    const asked: (AreaChoice | null)[] = [];
+    const flow = new AreaFlow(
+      AreaPlacement.POINT,
+      (area) => {
+        asked.push(area);
+        return asked.length === 1 ? Promise.reject(held()) : Promise.resolve(answer());
+      },
+      false,
+      null,
+      names,
+    );
+    flow.place({ kind: 'point', square: { col: 8, row: 3 } });
+    expect(await flow.confirm()).toBe(false);
+    expect(flow.refused()).toEqual({ col: 8, row: 3 });
+    expect(flow.placed()).toBeNull();
+    expect(flow.ready()).toBe(false);
+    expect(plain(flow.error())).toBe('Goblin 1 está nesse espaço. Escolha um espaço livre.');
+    flow.place({ kind: 'point', square: { col: 6, row: 4 } });
+    expect(flow.refused()).toBeNull();
+    expect(flow.error()).toBe('');
+    expect(await flow.confirm()).toBe(true);
+    expect(asked).toHaveLength(2);
+  });
+
+  it('forgets the refused square, with its message, when what the area is asked with changes', async () => {
+    const flow = new AreaFlow(AreaPlacement.POINT, () => Promise.reject(held()));
+    flow.place({ kind: 'point', square: { col: 8, row: 3 } });
+    await nextTurn();
+    expect(flow.refused()).toEqual({ col: 8, row: 3 });
+    flow.refresh();
+    expect(flow.refused()).toBeNull();
+    expect(flow.error()).toBe('');
+  });
+
+  it('says only that the square is held when the detail names nobody the viewer has', async () => {
+    const flow = new AreaFlow(AreaPlacement.POINT, () => Promise.reject(held([])));
+    flow.place({ kind: 'point', square: { col: 8, row: 3 } });
+    await nextTurn();
+    expect(flow.error()).toBe('Esse espaço está ocupado. Escolha um espaço livre.');
+  });
+
+  it('ignores a late refusal for a square already left', async () => {
+    const first = deferred<ReturnType<typeof answer>>();
+    const queue = [first.promise, Promise.resolve(answer())];
+    const flow = new AreaFlow(AreaPlacement.POINT, () => queue.shift()!);
+    flow.place({ kind: 'point', square: { col: 1, row: 1 } });
+    flow.place({ kind: 'point', square: { col: 2, row: 2 } });
+    first.reject(held());
+    await nextTurn();
+    expect(flow.refused()).toBeNull();
+    expect(flow.placed()).toEqual({ kind: 'point', square: { col: 2, row: 2 } });
+  });
+
+  it('goes back to the map when the cast itself refuses the square, and only then', async () => {
+    const flow = new AreaFlow(
+      AreaPlacement.POINT,
+      () => Promise.resolve(answer()),
+      false,
+      null,
+      names,
+    );
+    flow.place({ kind: 'point', square: { col: 6, row: 4 } });
+    await flow.confirm();
+    expect(flow.refuseCast(new ConnectError('x', Code.Unavailable))).toBe(false);
+    expect(flow.step()).toBe('list');
+    expect(flow.refuseCast(held())).toBe(true);
+    expect(flow.step()).toBe('place');
+    expect(flow.refused()).toEqual({ col: 6, row: 4 });
+    expect(flow.ready()).toBe(false);
+  });
+
   it('starts at the list for a sphere around the caster, with no point', async () => {
     const asked: (AreaChoice | null)[] = [];
     const flow = new AreaFlow(AreaPlacement.CASTER, (area) => {
@@ -117,6 +204,32 @@ describe('AreaFlow', () => {
     await flow.start();
     expect(asked).toEqual([null]);
     expect(flow.step()).toBe('list');
+  });
+
+  it('sends the own square as the point of an area kept around its caster, to the preview and the cast', async () => {
+    const asked: (AreaChoice | null)[] = [];
+    const flow = new AreaFlow(
+      AreaPlacement.CASTER,
+      (area) => {
+        asked.push(area);
+        return Promise.resolve(answer());
+      },
+      false,
+      { col: 2, row: 4 },
+    );
+    await flow.start();
+    expect(asked).toEqual([{ origin: { col: 2, row: 4 } }]);
+    expect(flow.choice()).toEqual({ origin: { col: 2, row: 4 } });
+  });
+
+  it('has an own square only for a spell that keeps an area around a caster who has a square', () => {
+    const keeps = create(SpellTargetsSchema, { placement: AreaPlacement.CASTER, keepsArea: true });
+    const caster = combatant({ id: 'p', label: 'Toren', col: 2, row: 4 });
+    expect(ownSquareOf(keeps, caster)).toEqual({ col: 2, row: 4 });
+    expect(ownSquareOf({ ...keeps, keepsArea: false }, caster)).toBeNull();
+    expect(ownSquareOf({ ...keeps, placement: AreaPlacement.POINT }, caster)).toBeNull();
+    expect(ownSquareOf(keeps, { ...caster, placed: false })).toBeNull();
+    expect(ownSquareOf(keeps, undefined)).toBeNull();
   });
 
   it('tells a second tap on the same place from a new one', () => {

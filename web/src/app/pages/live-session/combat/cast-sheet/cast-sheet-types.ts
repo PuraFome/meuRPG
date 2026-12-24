@@ -78,8 +78,10 @@ export interface CastSheetData {
   readonly preference: DicePreference;
   /** Where each answer's combat goes (the page's copy of the combat). */
   readonly state: CombatState;
-  /** The master casts it for an NPC: any roll mode, with no need to ask. */
+  /** The master casts it (for an NPC or a character): any roll mode, with no need to ask. */
   readonly master?: boolean;
+  /** The NPC that casts: the sheet names it and speaks to the master about it; absent for a character, the master acting for one included. */
+  readonly npcName?: string;
   /** The damage of a cast whose sheet was closed before it was rolled: the
    * sheet opens at the damage with it. */
   readonly resume?: readonly PendingDamage[];

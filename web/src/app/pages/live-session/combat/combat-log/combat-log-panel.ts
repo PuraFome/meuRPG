@@ -20,6 +20,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { Code, ConnectError } from '@connectrpc/connect';
 
 import {
+  CombatantKind,
   EncounterBlockedReason,
   type Encounter,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
@@ -119,12 +120,22 @@ export class CombatLogPanel {
           .map((c) => c.label),
       ),
   );
+  private readonly npcs = computed(
+    () =>
+      new Set(
+        this.encounter()
+          .combatants.filter((c) => c.kind === CombatantKind.NPC)
+          .map((c) => c.id),
+      ),
+  );
   protected readonly groups = computed(() =>
     logGroups(this.log().rounds(), this.encounter().round, this.encounter().name, {
       master: this.master(),
       players: this.players(),
+      npcs: this.npcs(),
       theatre: isTheatre(this.encounter()),
       legendaryNames: this.legendaryNames(),
+      labels: new Map(this.encounter().combatants.map((c) => [c.id, c.label])),
       commanded: new Set(
         this.encounter()
           .combatants.filter((c) => c.actsOnOwnerBonus)

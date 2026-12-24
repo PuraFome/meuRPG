@@ -1475,6 +1475,25 @@ message Attack {
   VersatileGrip grip = 30;
   // The Portuguese name of the infusion on the weapon, empty when it has none. Read by the owner and the master only.
   string infusion_name_pt = 31;
+  // The three fields below are of a stat block's attack that has a second damage figure. They are filled only in the
+  // master's turn options (PlayService GetTurnOptions) of an NPC or a creature, and only while the line still has the
+  // damage dice the stat block gives: one the master changed has none.
+  // The figures the master may choose from, the first listed first: the grip, the enlarged size or the form. Empty when
+  // the app picks the figure (a swarm, a throw) and for every other attack.
+  repeated DamageFigure figures = 35;
+  // The figure the attack rolls now: the master's choice, else the app's pick, else the first listed. Unset for an
+  // attack with one figure. The dice of a throw never are here: for which targets the attack is a throw is in
+  // play.v1.TargetInReach.thrown_figure.
+  DamageFigure figure_in_force = 36;
+  // The figure the app picks. For a swarm, the one in force: its kind says why, HALF_HIT_POINTS at half of its hit
+  // points or fewer (temporary ones left out), UNSPECIFIED above that. For an attack that is a throw past its melee
+  // reach and has a second figure, the dice the throw rolls (kind THROWN), in force for the targets
+  // play.v1.TargetInReach.thrown_figure marks: the thrown figure, or the one-hand dice of a weapon with a two hands
+  // figure. Unset for any other attack.
+  DamageFigure app_figure = 37;
+  // The hit's text says more than the app applies (#1637): the screen offers the text. Filled only in the master's turn
+  // options of an NPC or a creature with a stat block.
+  bool text_says_more = 38;
   // For a cantrip (kind SPELL): the fixed damages of other types than damage_type_key that each hit of it
   // also deals, from the character's always-on table options (spell_modifier). The bonus of the line's own
   // type, or of no type, is in `damage` and `damage_dice` instead. A critical hit does not double them.
@@ -1489,6 +1508,32 @@ message AttackBonusPart {
   string damage_type_key = 2;
   // The damage type in Portuguese, such as "frio".
   string damage_type_pt = 3;
+}
+
+// DamageFigureKind says when a damage figure of a stat block's attack holds (DamageFigure.kind): what its text gives after "or".
+enum DamageFigureKind {
+  // The figure the SRD lists first, which the attack rolls when none of the others holds.
+  DAMAGE_FIGURE_KIND_UNSPECIFIED = 0;
+  // A melee attack made with the weapon in both hands.
+  DAMAGE_FIGURE_KIND_TWO_HANDS = 1;
+  // The creature is enlarged.
+  DAMAGE_FIGURE_KIND_ENLARGED = 2;
+  // The creature is in its Small or Medium form.
+  DAMAGE_FIGURE_KIND_SMALL_OR_MEDIUM_FORM = 3;
+  // The swarm has half of its hit points or fewer.
+  DAMAGE_FIGURE_KIND_HALF_HIT_POINTS = 4;
+  // The weapon is thrown past the melee reach.
+  DAMAGE_FIGURE_KIND_THROWN = 5;
+}
+
+// DamageFigure is one of the damage figures of the first part of a stat block's attack.
+message DamageFigure {
+  // When it holds; UNSPECIFIED for the figure the SRD lists first.
+  DamageFigureKind kind = 1;
+  // The dice with the modifier, such as "1d10+3".
+  string damage = 2;
+  // `damage` as numbers.
+  DiceFormula damage_dice = 3;
 }
 
 // VersatileGrip says how a versatile weapon is held. The sheet has no hand for each piece of gear, so the
@@ -3164,6 +3209,11 @@ message CreatureAction {
   // The area of an action that affects every creature in it (a breath weapon).
   // Unset for an action that picks its targets.
   CreatureArea area = 19;
+  // For an attack whose first damage has a second figure: both, the first listed first. Filled only for the master
+  // (the figures are also in `text`). Empty otherwise.
+  repeated DamageFigure figures = 21;
+  // For an attack: the hit's text says more than the app applies (#1637). Filled only for the master.
+  bool text_says_more = 20;
 }
 
 // CreatureActionKind is what an action does (CreatureAction.kind).
@@ -3206,6 +3256,10 @@ message CreatureHitCondition {
   // The biggest size the target may have, as the SRD's word ("Large"); empty when
   // any size is grappled.
   string max_size = 4;
+  // The target is restrained until the grapple ends.
+  bool restrained = 5;
+  // How many creatures the attack holds at once; 0 when the text sets no limit.
+  int32 max_held = 6;
 }
 
 // CreatureAreaShape is the shape of a CreatureArea.

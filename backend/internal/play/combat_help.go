@@ -248,7 +248,7 @@ func (s *Service) giveHelp(ctx context.Context, c *combatTx, m authz.Membership,
 	}
 	c.characterID = &helper.CharacterID
 	return actionEvent{
-		Round: c.enc.Round, Secret: secretOf(helper, ally), Actor: helper.ID, Target: ally.ID,
+		Round: c.enc.Round, Secret: secretOf(helper, ally) || allHidden(cs, []string{conv.OrZero(row.TargetID)}), Actor: helper.ID, Target: ally.ID, Aimed: conv.OrZero(row.TargetID),
 		Contest: &contestEvent{HelpID: inserted.ID, Line: contestLineHelped},
 	}, nil
 }

@@ -33,6 +33,7 @@ var effectLogKinds = map[string]playv1.CombatLogKind{
 	eventLastingTriggered:  playv1.CombatLogKind_COMBAT_LOG_KIND_EFFECT,
 	eventZoneTriggered:     playv1.CombatLogKind_COMBAT_LOG_KIND_EFFECT,
 	eventZoneMoved:         playv1.CombatLogKind_COMBAT_LOG_KIND_EFFECT,
+	eventZoneMembersSet:    playv1.CombatLogKind_COMBAT_LOG_KIND_EFFECT,
 	eventLastingVisibility: playv1.CombatLogKind_COMBAT_LOG_KIND_EFFECT,
 	eventExhaustion:        playv1.CombatLogKind_COMBAT_LOG_KIND_EXHAUSTION,
 }

@@ -3,7 +3,9 @@ import { TestBed } from '@angular/core/testing';
 import { SpellZoneVisibility, WallSide } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { spellZone } from '../../../core/combat/combat-testing';
 import { zoneView, type ZoneView } from '../../../core/combat/zones';
+import { outlinePath } from '../../../core/combat/spell-area';
 import { ZoneLayer } from './zone-layer';
+import { ZoneSwatch } from './zone-swatch';
 
 const square = (col: number, row: number) => ({ col, row });
 function view(over: Parameters<typeof spellZone>[0]): ZoneView {
@@ -227,6 +229,80 @@ describe('ZoneLayer', () => {
 
   it('draws no overlap layer for zones that do not touch', () => {
     expect(mount([view({ id: 'a' })]).querySelector('g.zl__overlap')).toBeNull();
+  });
+
+  const sphere = () =>
+    view({
+      id: 's',
+      spellKey: 'spell:flaming-sphere',
+      squares: [square(9, 3)],
+      nearSquares: [8, 9, 10].flatMap((col) =>
+        [2, 3, 4].filter((row) => col !== 9 || row !== 3).map((row) => square(col, row)),
+      ),
+    });
+
+  it('draws the squares near a sphere as a veil under every fill, with a dashed edge and no pattern', () => {
+    const el = mount([view({ id: 'w', spellKey: 'spell:web' }), sphere()]);
+    const marks = [...el.querySelectorAll('svg > path, svg > g')];
+    const veil = el.querySelector('path.zl__near')!;
+    expect(veil.getAttribute('fill-opacity')).toBe('0.38');
+    expect(veil.classList.contains('zl__veil--surface')).toBe(true);
+    // the sphere's own square is left to its look
+    expect(veil.getAttribute('d')?.match(/M/g)).toHaveLength(8);
+    expect(marks.indexOf(veil)).toBeLessThan(marks.indexOf(el.querySelector('g.zl__zone')!));
+    const edge = el.querySelector('g.zl__near-outline')!;
+    expect(edge.querySelector('.zl__edge--dashed.zl__accent')).not.toBeNull();
+    expect(edge.querySelector('.zl__halo')).not.toBeNull();
+    expect(edge.querySelector('.zl__pat')).toBeNull();
+    expect(marks.indexOf(edge)).toBeGreaterThan(
+      marks.indexOf([...el.querySelectorAll('g.zl__zone')].at(-1)!),
+    );
+  });
+
+  it("boxes the near squares with the sphere's own square in one outline", () => {
+    const el = mount([sphere()]);
+    const whole = outlinePath(
+      [8, 9, 10].flatMap((col) => [2, 3, 4].map((row) => square(col, row))),
+    );
+    const d = el.querySelector('g.zl__near-outline .zl__edge')!.getAttribute('d')!;
+    const sides = (path: string) => path.split('M').sort();
+    expect(sides(d)).toEqual(sides(whole));
+  });
+
+  it('veils a square near two spheres once', () => {
+    const el = mount([
+      sphere(),
+      {
+        ...sphere(),
+        id: 's2',
+        squares: [square(11, 3)],
+        nearSquares: [square(10, 3), square(12, 3)],
+      },
+    ]);
+    const veils = el.querySelectorAll('path.zl__near');
+    expect(veils.length).toBe(1);
+    expect(veils[0].getAttribute('d')!.split('M10 3h1').length).toBe(2);
+    expect(veils[0].getAttribute('d')).toContain('M12 3h1');
+  });
+
+  it("puts a sphere's letter at the corner of the near squares, not over the sphere", () => {
+    const badge = mount([sphere()]).querySelector<HTMLElement>('.zl__badge')!;
+    const alone = mount([{ ...sphere(), nearSquares: [] }]).querySelector<HTMLElement>(
+      '.zl__badge',
+    )!;
+    expect(badge.style.top).not.toBe(alone.style.top);
+    expect(badge.style.left).not.toBe(alone.style.left);
+  });
+
+  it('draws the near swatch with the veil and the dashed edge, and no pattern', () => {
+    TestBed.resetTestingModule();
+    const fixture = TestBed.createComponent(ZoneSwatch);
+    fixture.componentRef.setInput('pattern', 13);
+    fixture.componentRef.setInput('near', true);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.zs__edge--dashed.zs__edge--accent')).not.toBeNull();
+    expect(el.querySelector('rect[fill^="url"]')).toBeNull();
   });
 
   it('draws no burning layer for a zone that is no wall', () => {

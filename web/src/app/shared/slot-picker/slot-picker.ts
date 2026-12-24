@@ -27,7 +27,7 @@ let nextId = 0;
             class="mr-visually-hidden"
             [name]="id"
             [checked]="isChosen(r)"
-            [disabled]="!r.enabled"
+            [disabled]="disabled() || !r.enabled"
             (change)="pick.emit(r)"
           />
           <span class="row__text">
@@ -57,6 +57,8 @@ export class SlotPicker {
   readonly rows = input.required<readonly SlotRow[]>();
   readonly chosen = input<SlotRow | null>(null);
   readonly label = input('Espaço de magia a gastar');
+  /** No slot can be picked for now (the cast is on its way). */
+  readonly disabled = input(false);
   readonly pick = output<SlotRow>();
 
   protected readonly id = `slot-picker-${nextId++}`;

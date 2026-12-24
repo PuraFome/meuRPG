@@ -23,6 +23,9 @@ type Break struct {
 	Breaker, Target string
 	// MissingFt is how far a distance is missed, and Limit the count the rule allows; 0 when the rule has none.
 	MissingFt, Limit int32
+	// MaxSize is the biggest size an attack's grapple takes, and Held who the breaker holds with the attack already.
+	MaxSize string
+	Held    []string
 }
 
 // Collector holds the breaks of one change. The zero value is ready.
@@ -139,7 +142,7 @@ func (c *Collector) Warning() *playv1.MasterRuleWarning {
 	w := &playv1.MasterRuleWarning{}
 	for _, b := range c.asked() {
 		w.Rules = append(w.Rules, b.Rule)
-		w.Breaks = append(w.Breaks, &playv1.MasterRuleBreak{Rule: b.Rule, TargetId: b.Target, MissingFt: b.MissingFt, Limit: b.Limit})
+		w.Breaks = append(w.Breaks, &playv1.MasterRuleBreak{Rule: b.Rule, TargetId: b.Target, MissingFt: b.MissingFt, Limit: b.Limit, MaxSize: b.MaxSize, HeldIds: b.Held})
 	}
 	w.Rules = slices.Compact(w.Rules)
 	return w

@@ -4,9 +4,12 @@ import { type Square, arrowStep, squareAt, squareCenter } from '../../core/comba
 import {
   type AreaShape,
   areaSquares,
+  beyondRange,
+  cellsPath,
   rangeFromSpace,
   rangeFt,
   rotate,
+  toward,
 } from '../../core/combat/spell-area';
 import { type Body, edgeSquare } from '../../core/combat/space';
 import type { MapLayers } from '../../core/maps/layers';
@@ -22,6 +25,18 @@ const CELL_PX_CLOSEST = 40;
 export const ZOOM_CELLS = [null, CELL_PX_NEAR, CELL_PX_CLOSE, CELL_PX_CLOSEST] as const;
 /** A map wider than this many squares gets the zoom: its squares are too small to tap at the screen's width. */
 export const BIG_MAP_COLUMNS = 30;
+
+/** The effective point of origin of a pick: the server's when it answered for it, else its own square; none for a direction. */
+export function originOf(
+  pick: AreaPick | null,
+  answer: PreviewSpellAreaResponse | null,
+): Square | null {
+  if (pick?.kind !== 'point') {
+    return null;
+  }
+  const o = answer?.origin;
+  return o ? { col: o.col, row: o.row } : pick.square;
+}
 
 /** The square kept on the map. */
 export function clampSquare(s: Square, columns: number, rows: number): Square {
@@ -202,4 +217,39 @@ export function arrowPick(
 /** A point farther from the nearest square the caster holds than the spell's range (0: no range). */
 export function beyondReach(pick: AreaPick, held: readonly Square[], range: number): boolean {
   return pick.kind === 'point' && range > 0 && rangeFromSpace(held, pick.square) > range;
+}
+
+/** The pick a square makes: the square itself for a point, the direction toward it for a shape out of the caster. */
+export function pickOf(square: Square, isPoint: boolean, caster: Square | null): AreaPick | null {
+  if (isPoint) {
+    return { kind: 'point', square };
+  }
+  const direction = caster ? toward(caster, square) : null;
+  return direction ? { kind: 'direction', direction } : null;
+}
+
+/** The path over the squares beyond a point spell's range from the squares the caster holds; `''` with no range or no
+ * caster on the map. */
+export function beyondPath(
+  held: readonly Square[],
+  range: number,
+  columns: number,
+  rows: number,
+): string {
+  return held.length && range > 0 ? cellsPath(beyondRange(held, range, columns, rows)) : '';
+}
+
+/** The squares the picker draws for a pick before or without the server's answer. With `ownSquare` (a sphere that has squares
+ * near it) a point covers its own square alone. */
+export function templateOf(
+  pick: AreaPick | null,
+  caster: Square | null,
+  area: AreaShape,
+  columns: number,
+  rows: number,
+  ownSquare: boolean,
+): readonly Square[] {
+  return ownSquare && pick?.kind === 'point'
+    ? [pick.square]
+    : outlineOf(pick, caster, area, columns, rows);
 }

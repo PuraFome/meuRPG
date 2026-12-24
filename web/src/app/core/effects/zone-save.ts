@@ -1,5 +1,6 @@
 import type { Encounter } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { EffectSavePrompt } from '../../../gen/meurpg/play/v1/lasting_effects_pb';
+import { article } from '../format/article';
 
 /**
  * The words of the saving throw a spell zone asks (Moonbeam, Web, Spirit Guardians): pure, built from the prompt the server sent.
@@ -10,8 +11,31 @@ import type { EffectSavePrompt } from '../../../gen/meurpg/play/v1/lasting_effec
 /** The HEADER of the sheet: what kind of save this is, before the reason. */
 export const ZONE_SAVE_HEADER = 'Magia que ficou no mapa';
 
-/** Why the creature is asked, for who answers (`who` empty: "você") or for the master reading about `who`. Empty for a reason the client does not know. */
-export function zoneReasonText(reason: string, who: string): string {
+/** The sphere's name in the catalog: the prompt names its spell only by it, and nobody is inside a sphere. */
+const SPHERE_NAME = 'Esfera Flamejante';
+
+/** The two reasons the sphere words for itself: it ran into the creature, or the turn ended near it. Else empty. */
+function sphereReasonText(reason: string, who: string, spell: string): string {
+  const name = spell || SPHERE_NAME;
+  const feminine = article(name) === 'a';
+  if (reason === 'zone_ram') {
+    return `${feminine ? 'A' : 'O'} ${name} bateu em ${who || 'você'}.`;
+  }
+  if (reason === 'zone_end' && spell === SPHERE_NAME) {
+    return `${who || 'Você'} terminou o turno perto ${feminine ? 'da' : 'do'} ${name}.`;
+  }
+  return '';
+}
+
+/**
+ * Why the creature is asked, for who answers (`who` empty: "você") or for the master reading about `who`. `spell` is the
+ * name the prompt carries, which the sphere's words need. Empty for a reason the client does not know.
+ */
+export function zoneReasonText(reason: string, who: string, spell = ''): string {
+  const sphere = sphereReasonText(reason, who, spell);
+  if (sphere) {
+    return sphere;
+  }
   if (reason === 'zone_enter') {
     return who ? `${who} entrou na zona.` : 'Você entrou na zona.';
   }
@@ -57,7 +81,8 @@ export function zoneConsequence(prompt: EffectSavePrompt, textAfterAbility: stri
 export function zoneSheetWords(prompt: EffectSavePrompt, caster: string, textAfterAbility: string) {
   return {
     title: zoneSaveTitle(prompt, caster),
-    subtitle: `${ZONE_SAVE_HEADER}. ${zoneReasonText(prompt.zoneReason, '')}`.trim(),
+    subtitle:
+      `${ZONE_SAVE_HEADER}. ${zoneReasonText(prompt.zoneReason, '', prompt.sourceNamePt)}`.trim(),
     consequence: zoneConsequence(prompt, textAfterAbility),
     source: caster ? `${prompt.sourceNamePt}, de ${caster}` : '',
   };

@@ -312,6 +312,9 @@ describe('the master queue for a zone save', () => {
 
   it('says why the zone asks, not an end or start of the turn', () => {
     expect(effectSaveText(zoneSave())).toContain('Tor entrou na zona.');
+    expect(
+      effectSaveText(zoneSave({ zoneReason: 'zone_end', sourceNamePt: 'Esfera Flamejante' })),
+    ).toContain('Tor terminou o turno perto da Esfera Flamejante.');
     expect(effectSaveText(zoneSave({ zoneReason: 'zone_start' }))).toContain(
       'A zona atingiu Tor no começo do turno.',
     );

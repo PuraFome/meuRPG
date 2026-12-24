@@ -1,0 +1,28 @@
+:host {
+  display: block;
+}
+
+.after {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  p {
+    margin: 0;
+  }
+}
+
+.after__line {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: var(--mr-font-14);
+  line-height: 19px;
+
+  .mat-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    font-size: var(--mr-font-16);
+  }
+}

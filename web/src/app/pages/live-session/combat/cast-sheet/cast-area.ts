@@ -3,8 +3,11 @@ import { computed } from '@angular/core';
 import { AreaPlacement, type Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { ActionEconomy, SpellAreaShape } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { damageDice, saveAbility } from '../../../../core/combat/cast-flow';
-import { AreaFlow } from '../../../../core/combat/area-flow';
+import { AreaFlow, ownSquareOf } from '../../../../core/combat/area-flow';
 import {
+  type AreaListWords,
+  INSIDE_WORDS,
+  nearWords,
   allyWarning,
   areaRows,
   confirmLabel,
@@ -12,6 +15,7 @@ import {
   nobodyText,
   notPlacedReason,
   stepOneTitle,
+  targetsHeadingOf,
 } from '../../../../core/combat/area-text';
 import type { CombatClient } from '../../../../core/combat/combat-client';
 import type { CastExtras } from '../../../../core/combat/combat-client-types';
@@ -23,7 +27,22 @@ import type { CastState } from './cast-state';
 import { coverNoteOf } from './cast-sheet-view';
 
 /** What the two steps say: a wall has its own words and a strip of both steps; any other area keeps one heading at a time. */
-function stepWords(wall: boolean, placement: AreaPlacement) {
+function stepWords(
+  wall: boolean,
+  placement: AreaPlacement,
+  near: AreaListWords | null,
+  targets: { readonly keepsArea: boolean } | undefined,
+) {
+  const title = stepOneTitle(placement, !!targets?.keepsArea);
+  if (near && placement === AreaPlacement.POINT) {
+    return {
+      one: title,
+      two: near.stepTwo,
+      all: [title, near.stepTwo] as readonly string[],
+      next: confirmLabel(placement),
+      notPlaced: notPlacedReason(placement),
+    };
+  }
   if (wall) {
     return {
       one: WALL_STEPS[0],
@@ -34,7 +53,7 @@ function stepWords(wall: boolean, placement: AreaPlacement) {
     };
   }
   return {
-    one: stepOneTitle(placement),
+    one: title,
     two: 'Quem está na área',
     all: [] as readonly string[],
     next: placement === AreaPlacement.CASTER ? 'Ver quem está na área' : confirmLabel(placement),
@@ -78,16 +97,35 @@ export class CastArea {
   private readonly casterLabel = computed(
     () => this.combatants().find((c) => c.id === this.s.data.casterId)?.label ?? '',
   );
+  /** The cast lays a zone and hits nobody (Spirit Guardians): a neutral note, and no warning or cover. */
+  readonly hitsNobody: boolean;
+  /** How far from the area a creature is near it (Flaming Sphere); 0 for any other spell. */
+  readonly nearFt: number;
+  /** The words of the list, the sphere's own when it has squares near it. */
+  readonly words: AreaListWords;
+  /** The note is drawn at step 2 alone. */
+  readonly noted = computed(() => this.hitsNobody && this.flow?.step() === 'list');
+  /** Where nothing is placed (no map) there are no steps: the note goes with the list. */
+  readonly listNoted = computed(() => this.hitsNobody && !this.flow);
   readonly rows = computed(() => {
     const p = this.flow?.preview();
     return p
-      ? areaRows(p.targets, p.coverCounts, saveAbility(this.s.details()), this.placement)
+      ? areaRows(
+          p.targets,
+          p.coverCounts,
+          saveAbility(this.s.details()),
+          this.placement,
+          this.hitsNobody,
+          this.nearFt,
+        )
       : [];
   });
   readonly count = computed(() => countText(this.flow?.preview()?.targets ?? []));
   readonly warning = computed(() => {
     const p = this.flow?.preview();
-    return p ? allyWarning(p.targets, this.s.data.name, this.casterLabel()) : null;
+    return p && !this.hitsNobody
+      ? allyWarning(p.targets, this.s.data.name, this.casterLabel())
+      : null;
   });
   /** "Ninguém que você vê está na área." (on the map) or "Ninguém está marcado." (the list), with what it spends. */
   readonly nobodyLine = computed(() =>
@@ -102,15 +140,23 @@ export class CastArea {
   readonly dice = computed(() =>
     damageDice(this.s.details(), this.s.data.level > 0 ? this.s.slotLevel() : 0),
   );
-  readonly coverNote = computed(() => coverNoteOf(this.flow?.preview(), this.s.data.name));
+  readonly coverNote = computed(() =>
+    this.hitsNobody ? '' : coverNoteOf(this.flow?.preview(), this.s.data.name),
+  );
   /** The area waits for the caster's "Conjurar mesmo assim" (nobody in it) before the cast can be sent. */
-  readonly asks = computed(() => !!this.flow && this.flow.nobody() && !this.flow.nobodyAccepted());
+  readonly asks = computed(
+    () => !!this.flow && !this.nearFt && this.flow.nobody() && !this.flow.nobodyAccepted(),
+  );
 
   constructor(
     private readonly s: CastState,
     api: CombatClient,
   ) {
     const { data } = s;
+    this.hitsNobody = !!data.targets?.castHitsNobody;
+    this.nearFt = data.targets?.nearFt ?? 0;
+    const near = nearWords(this.nearFt);
+    this.words = near ?? { ...INSIDE_WORDS, targetsHeading: targetsHeadingOf(data.targets) };
     this.placement = data.map && data.targets ? data.targets.placement : AreaPlacement.UNSPECIFIED;
     this.flow =
       this.placement === AreaPlacement.UNSPECIFIED
@@ -129,13 +175,18 @@ export class CastArea {
                 ...(wall ? [wall] : []),
               ),
             laysWall(data.spellKey),
+            ownSquareOf(
+              data.targets,
+              this.combatants().find((c) => c.id === data.casterId),
+            ),
+            (id) => this.combatants().find((c) => c.id === id)?.label,
           );
     this.shape = {
       shape: data.targets?.areaShape ?? SpellAreaShape.UNSPECIFIED,
       sizeFt: data.targets?.areaSizeFt ?? 0,
       widthFt: data.targets?.areaWidthFt ?? 0,
     };
-    const words = stepWords(!!this.flow?.wall(), this.placement);
+    const words = stepWords(!!this.flow?.wall(), this.placement, near, data.targets);
     this.stepOne = words.one;
     this.stepTwo = words.two;
     this.steps = words.all;

@@ -41,6 +41,7 @@ export type CombatMasterTabbedReads = Pick<
   | 'turnKey'
   | 'waitNote'
   | 'waitWhy'
+  | 'zoneFlow'
 > &
   CombatMasterTurnReads &
   CombatOrderBlockReads &

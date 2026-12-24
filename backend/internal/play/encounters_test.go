@@ -849,6 +849,7 @@ func TestMR043_AStartRetryIsCheckedAgainstTheRequest(t *testing.T) {
 			r.MonsterHitPoints = playv1.MonsterHitPoints_MONSTER_HIT_POINTS_ROLLED
 		},
 		"revealed monsters": func(r *playv1.StartEncounterRequest) { r.MonstersHidden = new(false) },
+		"a kind revealed":   func(r *playv1.StartEncounterRequest) { r.Monsters[0].Hidden = new(false) },
 		"other participants": func(r *playv1.StartEncounterRequest) {
 			r.Participants = []*playv1.Participant{{CharacterId: m.goblin.GetId()}}
 		},

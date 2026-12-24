@@ -233,6 +233,10 @@ func (t Terrain) ForPlayers() Terrain {
 	return t
 }
 
+// BlocksEffect says whether nothing passes through the square: it is off the grid, a wall or a door that hides what is
+// behind it.
+func (t Terrain) BlocksEffect(sq Square) bool { return t.wall(sq) }
+
 // WithOpened is the terrain with the doors on the squares open; t is left as it was.
 func (t Terrain) WithOpened(squares []Square) Terrain {
 	if len(squares) == 0 || t.Doors == nil {

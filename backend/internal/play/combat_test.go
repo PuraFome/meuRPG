@@ -1002,8 +1002,16 @@ func TestMR013_CombatAuthorizationMatrix(t *testing.T) {
 			_, err := u.combat.MoveSpellZone(ctx, connect.NewRequest(&playv1.MoveSpellZoneRequest{CampaignId: campaign, EncounterId: enc, ZoneId: "00000000-0000-4000-8000-000000000001", Origin: &playv1.SpellOrigin{Col: 1, Row: 1}, IdempotencyKey: newKey()}))
 			return err
 		},
+		"PreviewSpellZoneMove": func(u *user, ctx context.Context) error {
+			_, err := u.combat.PreviewSpellZoneMove(ctx, connect.NewRequest(&playv1.PreviewSpellZoneMoveRequest{CampaignId: campaign, EncounterId: enc, ZoneId: "00000000-0000-4000-8000-000000000001", Origin: &playv1.SpellOrigin{Col: 1, Row: 1}}))
+			return err
+		},
 		"EndSpellZone": func(u *user, ctx context.Context) error {
 			_, err := u.combat.EndSpellZone(ctx, connect.NewRequest(&playv1.EndSpellZoneRequest{CampaignId: campaign, EncounterId: enc, ZoneId: "00000000-0000-4000-8000-000000000001", IdempotencyKey: newKey()}))
+			return err
+		},
+		"SetSpellZoneMembers": func(u *user, ctx context.Context) error {
+			_, err := u.combat.SetSpellZoneMembers(ctx, connect.NewRequest(&playv1.SetSpellZoneMembersRequest{CampaignId: campaign, EncounterId: enc, ZoneId: "00000000-0000-4000-8000-000000000001", IdempotencyKey: newKey()}))
 			return err
 		},
 		"UseHitRider": func(u *user, ctx context.Context) error {
@@ -1038,8 +1046,8 @@ func TestMR013_CombatAuthorizationMatrix(t *testing.T) {
 	masterOnly := map[string]bool{
 		"StartEncounter": true, "GetStartRoster": true, "SetInitiativeOrder": true, "BeginCombat": true, "SetCombatantHidden": true,
 		"AddCombatants": true, "AddMonsters": true, "RemoveCombatant": true, "EndEncounter": true, "SetCombatantSide": true, "SetCombatantMount": true, "SetCombatantCover": true, "SetMonsterReactionMode": true, "SetSunlight": true,
-		"SetConcentrationNameSeen": true,
-		"OfferOpportunity":         true, "WithdrawOpportunity": true, "EndCombatEffect": true, "EndSpellZone": true, "UseCreatureAction": true, "SpendLegendaryAction": true,
+		"SetConcentrationNameSeen": true, "SetSpellZoneMembers": true,
+		"OfferOpportunity": true, "WithdrawOpportunity": true, "EndCombatEffect": true, "EndSpellZone": true, "UseCreatureAction": true, "SpendLegendaryAction": true,
 	}
 	for name, call := range calls {
 		if err := call(anonymous, t.Context()); connect.CodeOf(err) != connect.CodeUnauthenticated {
@@ -1061,7 +1069,7 @@ func TestMR013_CombatAuthorizationMatrix(t *testing.T) {
 			if err != nil {
 				t.Errorf("%s as a player: %v, want ok", name, err)
 			}
-		case name == "MoveSpellZone": // a zone a player cannot read is not found, as one that never was (RN-10)
+		case name == "MoveSpellZone", name == "PreviewSpellZoneMove": // a zone a player cannot read is not found, as one that never was (RN-10)
 			if connect.CodeOf(err) != connect.CodeNotFound {
 				t.Errorf("%s as a player: %v, want not_found", name, err)
 			}
@@ -1187,7 +1195,7 @@ func TestSessionEventKindsMatchTheTable(t *testing.T) {
 		eventRestTaken, eventHitDiceSpent, eventArcaneRecovery, eventNaturalRecovery, eventInspirationGiven,
 		eventSpellCastOutside, eventSpellCastStarted, eventSpellCastFinished, eventSpellCastInterrupted, eventSpellCastEnded,
 		eventLastingAdded, eventLastingChanged, eventLastingEnded, eventLastingVisibility, eventLastingSaved, eventLastingTriggered, eventExhaustion, eventGameTimeAdvanced, eventFreeRoll,
-		eventZoneTriggered, eventZoneMoved, eventLegendarySpent, eventRechargeRolled, eventMonsterReactionSet, eventSunlightSet, eventGearSwapped, eventFeatureUsed, eventFavorGranted, eventFavorSpent, eventFavorPassed,
+		eventZoneTriggered, eventZoneMoved, eventZoneMembersSet, eventLegendarySpent, eventRechargeRolled, eventMonsterReactionSet, eventSunlightSet, eventGearSwapped, eventFeatureUsed, eventFavorGranted, eventFavorSpent, eventFavorPassed,
 		eventFavorPassAsked, eventFavorAskRefused, eventFavorPassCanceled, eventFavorRefundPrompted, eventFavorRefunded, eventFavorRefundKept,
 		eventItemChargeSpent, eventItemChargesRestored, eventItemDestroyed, eventDawnTaken, eventAmmunitionSpent, eventAmmunitionRecovered, eventConsumableUsed,
 		eventActionReadied, eventReadiedFired, eventReadiedLost,

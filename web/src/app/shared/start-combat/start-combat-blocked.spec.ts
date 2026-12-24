@@ -30,7 +30,18 @@ interface Peek {
   state(): string;
   name: { set(v: string): void };
   included: { set(v: ReadonlySet<string>): void };
-  picked: { set(v: readonly { key: string; namePt: string; count: number }[]): void };
+  kinds: {
+    set(
+      v: readonly {
+        key: string;
+        namePt: string;
+        name: string;
+        count: number;
+        hidden: boolean;
+        kept: null;
+      }[],
+    ): void;
+  };
   chooseMode(mode: EncounterMode): void;
   setCount(id: string, count: number): void;
   npcSub(n: { id: string; name: string; kind: CharacterKind }): string;
@@ -113,7 +124,7 @@ describe('StartCombatDialog: why the main button waits', () => {
     const d = await setup(start(gridMap));
     d.included.set(new Set());
     expect(d.blocked()).toBe('Escolha quem do grupo entra.');
-    d.picked.set([{ key: 'k', namePt: 'Bandido', count: 1 }]);
+    d.kinds.set([{ key: 'k', namePt: 'Bandido', name: '', count: 1, hidden: true, kept: null }]);
     expect(d.blocked()).toBeNull();
   });
 
@@ -126,7 +137,7 @@ describe('StartCombatDialog: why the main button waits', () => {
       existing: 2,
     });
     expect(d.blocked()).toBe('Escolha quem entra.');
-    d.picked.set([{ key: 'k', namePt: 'Bandido', count: 1 }]);
+    d.kinds.set([{ key: 'k', namePt: 'Bandido', name: '', count: 1, hidden: true, kept: null }]);
     expect(d.blocked()).toBeNull();
   });
 

@@ -29,6 +29,18 @@ export function isTableCreature(monsterKey: string): boolean {
   return monsterKey.endsWith('@mesa');
 }
 
+/** Whose the text of a stat block's action is, by the action's key: the SRD's, a table creature's, or not known. */
+export function textSource(actionKey: string): 'srd' | 'table' | 'unknown' {
+  const [creature, action] = actionKey.split('#');
+  if (!action) {
+    return 'unknown';
+  }
+  if (isTableCreature(creature)) {
+    return 'table';
+  }
+  return creature.startsWith('monster:') ? 'srd' : 'unknown';
+}
+
 /** The creature's page says whose numbers a table creature has: the owner's sheet, read when it arrived; "do dono" while the name is not known. */
 export function tableCreatureNote(ownerName: string): string {
   const owner = ownerName.trim();

@@ -6,14 +6,21 @@ import { encounter, spellZone } from '../../../core/combat/combat-testing';
 import { fakeCombatClient } from '../../../core/combat/combat-client-testing';
 import { ZoneFlow } from './zone-flow';
 
-function setup(endSpellZone: () => Promise<unknown>, master = true) {
+function setup(
+  endSpellZone: () => Promise<unknown>,
+  master = true,
+  setSpellZoneMembers: () => Promise<unknown> = endSpellZone,
+) {
   const openMove = vi.fn(() => true);
   const state = new CombatState();
   state.apply(encounter({ id: 'e1', zones: [spellZone({ id: 'z1' })] }));
   const busy = signal(false);
   const refreshAfter = vi.fn(async () => undefined);
   const flow = new ZoneFlow({
-    api: fakeCombatClient({ endSpellZone: vi.fn(endSpellZone) }),
+    api: fakeCombatClient({
+      endSpellZone: vi.fn(endSpellZone),
+      setSpellZoneMembers: vi.fn(setSpellZoneMembers),
+    }),
     calls: { busy, refreshAfter },
     campaignId: () => 'c1',
     encounter: () => state.shown(),
@@ -71,7 +78,7 @@ describe('ZoneFlow', () => {
     const { flow, openMove } = setup(async () => encounter({}));
     expect(flow.moving()).toBeNull();
     flow.move('z1');
-    expect(openMove).toHaveBeenCalledWith('z1', expect.any(Function));
+    expect(openMove).toHaveBeenCalledWith('z1', expect.any(Function), false);
     expect(flow.moving()).toBe('z1');
     (openMove.mock.calls[0] as unknown as [string, () => void])[1]();
     expect(flow.moving()).toBeNull();
@@ -93,5 +100,52 @@ describe('ZoneFlow', () => {
     flow.move('z1');
     expect(flow.moving()).toBeNull();
     expect(flow.error()).toContain('mapa');
+  });
+
+  it('opens the turn row move as the caster, only for a zone the server offers', () => {
+    const { flow, state, openMove } = setup(async () => encounter({}));
+    flow.moveAsCaster('z1');
+    expect(openMove).not.toHaveBeenCalled();
+    state.apply(
+      encounter({ id: 'e1', revision: 8, zones: [spellZone({ id: 'z1', moveOffered: true })] }),
+    );
+    flow.moveAsCaster('z1');
+    expect(openMove).toHaveBeenCalledWith('z1', expect.any(Function), true);
+  });
+});
+
+describe('ZoneFlow: who is in an area', () => {
+  const end = async () => encounter({});
+
+  it('closes the edit when the save worked', async () => {
+    const { flow } = setup(end, true, async () => encounter({ id: 'e1', revision: 9 }));
+    flow.edit('z1');
+    await flow.save('z1', [], []);
+    expect(flow.editing()).toBeNull();
+    expect(flow.editError()).toBe('');
+  });
+
+  it('keeps the edit open on a refusal and reads the combat again', async () => {
+    const { flow, refreshAfter } = setup(end, true, async () => {
+      throw new ConnectError('no', Code.PermissionDenied);
+    });
+    flow.edit('z1');
+    await flow.save('z1', [], []);
+    expect(flow.editing()).toBe('z1');
+    expect(flow.editError()).toBe('Só o mestre diz quem está na área.');
+    expect(refreshAfter).toHaveBeenCalled();
+  });
+
+  it('closes the edit and says so when the zone is gone', async () => {
+    const { flow, state } = setup(end, true, async () => {
+      throw new ConnectError('gone', Code.NotFound);
+    });
+    flow.edit('z1');
+    await flow.save('z1', [], []);
+    expect(flow.editing()).toBeNull();
+    expect(flow.gone()).toBe('Essa zona não existe mais. A tela foi atualizada.');
+    // The notice goes with the turn.
+    state.apply(encounter({ id: 'e1', revision: 12, round: 7, zones: [] }));
+    expect(flow.gone()).toBe('');
   });
 });

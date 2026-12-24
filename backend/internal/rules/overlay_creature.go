@@ -194,7 +194,7 @@ func checkCreatureTraits(c *entryErrors, o *TableCreature, used map[string]bool,
 		at := fmt.Sprintf(".traits[%d]", i)
 		switch err := checkEntryName(o.Key, t.NamePT); {
 		case err != nil:
-			c.at(o.Key, path, at+".name_pt", ReasonName, "the name must be 1 to %d characters on one line, without spaces at the ends", maxNameRunes)
+			c.at(o.Key, path, at+".name_pt", ReasonName, "the name must be 1 to %d characters on one line, without spaces at the ends", MaxNameRunes)
 		case slugOf(t.NamePT) == "":
 			c.at(o.Key, path, at+".name_pt", ReasonName, "the name must have a letter or a digit from a to z")
 		case slices.ContainsFunc(readTraitNames, func(n string) bool { return strings.EqualFold(n, t.NamePT) }):

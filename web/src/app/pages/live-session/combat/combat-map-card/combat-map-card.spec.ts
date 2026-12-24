@@ -341,6 +341,24 @@ describe('CombatMapCard: the zones the spells keep', () => {
     expect(hidden).toEqual([', ', ': ']);
   });
 
+  it("lists the squares near a sphere under the sphere's letter, with a swatch of their own", () => {
+    const { el } = withZones([
+      zone({
+        id: 's',
+        spellKey: 'spell:flaming-sphere',
+        spellNamePt: 'Esfera Flamejante',
+        nearSquares: [{ col: 1, row: 0 }],
+      }),
+    ]);
+    const items = [...el.querySelectorAll('.legend__zone')];
+    expect(items.map((li) => plain(li.querySelector('.legend__name')?.textContent))).toEqual([
+      'Esfera Flamejante',
+      'A até 1,5 m da esfera',
+    ]);
+    // The sphere's swatch has its pattern, the near one only the dashed edge.
+    expect(items.map((li) => li.querySelectorAll('.zs__edge--dashed').length)).toEqual([0, 1]);
+  });
+
   it("lists the burning side of a wall in the legend under the wall's letter", () => {
     const { el } = withZones([
       zone({

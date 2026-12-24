@@ -1,3 +1,4 @@
+import type { DamageFigureKind } from '../../../gen/meurpg/rules/v1/rules_pb';
 import type { MasterRule } from '../../../gen/meurpg/play/v1/rule_warning_pb';
 import {
   type AttackRoll,
@@ -28,13 +29,15 @@ export interface MonsterGroupSpec {
   readonly creatureKey: string;
   readonly count: number;
   readonly name?: string;
+  /** Whether this kind starts hidden; left out, it takes `monstersHidden`. Only a start reads it. */
+  readonly hidden?: boolean;
 }
 
 /** The hit points of monsters: the creature's average, or each one rolls its dice (RN-29). */
 export type MonsterHp = 'average' | 'rolled';
 
 /** What a start brings besides the party: the monsters of a saved encounter ("Começar este combate", MR-043) and the
- * battle point it was started from. Hit points and hidden apply to every group. */
+ * battle point it was started from. Hit points apply to every group; `monstersHidden` to the groups that say nothing. */
 export interface StartExtras {
   readonly monsters?: readonly MonsterGroupSpec[];
   readonly monsterHp?: MonsterHp;
@@ -300,6 +303,8 @@ export interface AnswerResult {
 
 /** What an effect changes in an attack roll: the faces of the d4 it adds from physical dice, and the extra action it gives. */
 export interface AttackEffects {
+  /** The master's damage figure of a stat block's attack (#1034). */
+  readonly figure?: DamageFigureKind;
   readonly confirmedRules?: readonly MasterRule[];
   readonly extraDieFaces?: readonly number[];
   /** The duplicates' d20 typed from a physical die (`RollAttackRequest.duplicate_d20_face`). */

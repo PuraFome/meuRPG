@@ -514,7 +514,7 @@ func (s *Service) discardDamageOf(ctx context.Context, c *combatTx, cs, leaving 
 		return slices.ContainsFunc(leaving, func(o playdb.Combatant) bool { return o.ID == id })
 	}
 	for _, p := range open {
-		if !named(p.TargetID) && !named(conv.OrZero(p.AttackerID)) {
+		if emptyHit(p) || (!named(p.TargetID) && !named(conv.OrZero(p.AttackerID))) { // a hit with no damage goes with no line
 			continue
 		}
 		if _, err := c.q.SetPendingDamageStatus(ctx, playdb.SetPendingDamageStatusParams{ID: p.ID, Status: pendingDiscarded, ResolvedAt: &c.now}); err != nil {

@@ -404,6 +404,9 @@ func (s *Service) refreshOne(ctx context.Context, c *combatTx, cs []playdb.Comba
 		return err
 	}
 	st := effectStateOf(cb, level, rows)
+	if st.conds, err = keepHeldRestraint(ctx, c, cb, st.conds); err != nil {
+		return err
+	}
 	if err := s.refreshMageArmor(ctx, c, cs, i, st.mods); err != nil {
 		return err
 	}

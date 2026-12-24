@@ -482,7 +482,8 @@ export type BattleEncounter = Message<"meurpg.play.v1.BattleEncounter"> & {
   hitPoints: MonsterHitPoints;
 
   /**
-   * Whether the monsters start hidden; unset: hidden.
+   * Whether the monsters start hidden; unset: hidden. The `hidden` of each MonsterGroup above is
+   * ignored here and not kept: the master chooses kind by kind when the combat starts.
    *
    * @generated from field: optional bool hidden = 3;
    */

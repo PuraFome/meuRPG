@@ -12,6 +12,7 @@
 
 .zp__card {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--mr-space-3);
   padding: var(--mr-space-3) 0;
   border-top: 1px solid var(--mr-rule);
@@ -32,6 +33,11 @@
 
 .zp__body {
   flex: 1;
+  min-width: 0;
+}
+
+.zp__edit {
+  flex: 0 0 100%;
   min-width: 0;
 }
 
@@ -57,13 +63,6 @@
   font-size: var(--mr-font-15);
 }
 
-.zp__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: var(--mr-space-2) 0 0;
-}
-
 .zp__chip {
   display: inline-flex;
   align-items: center;
@@ -83,12 +82,6 @@
   font-size: var(--mr-font-16);
 }
 
-.zp__chip--here {
-  border-color: var(--mr-warning-line);
-  background: var(--mr-warning-surface);
-  color: var(--mr-warning-ink);
-}
-
 .zp__actions {
   display: flex;
   flex-wrap: wrap;
@@ -99,6 +92,23 @@
 .zp__btn {
   min-height: 44px;
   min-width: 44px;
+}
+
+// Without a map: the edit's button takes the row and "Mais ações" is its three dots alone.
+.zp__who {
+  --mat-button-outlined-label-text-color: var(--mr-ink);
+  flex: 1;
+}
+
+.zp__kebab {
+  --mat-icon-button-state-layer-size: 44px;
+  flex: none;
+  border: 1px solid var(--mr-control-line);
+  border-radius: var(--mr-radius-md);
+}
+
+.zp__gone {
+  margin: 0 0 var(--mr-space-2);
 }
 
 // The question to end a zone, in place under its card: danger colours with words, never colour alone.

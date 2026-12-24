@@ -65,6 +65,8 @@ var undoers = map[string]func(*undoer, context.Context, actionEvent) error{
 	eventCombatantsAdded:       (*undoer).entryBack,
 	eventInitiativeSubmitted:   (*undoer).rollBack,
 	eventLegendarySaveAnswered: (*undoer).savesAnswered,
+	eventZoneMoved:             (*undoer).zoneMoveBack,
+	eventZoneMembersSet:        (*undoer).zoneMoveBack,
 
 	eventCombatantMounted:    (*undoer).mountBack,
 	eventCombatantDismounted: (*undoer).dismountBack,
@@ -267,7 +269,8 @@ func (u *undoer) spendResourcesBack(ctx context.Context, who playdb.Combatant, k
 
 // attackRolled: the action (or the reaction) comes back and the damage the hit
 // opened goes away. A Bardic Inspiration die the roll used is held again, and the
-// turn's melee hit mark is the one before the hit.
+// turn's melee hit mark is the one before the hit. The damage figures the attacker
+// had chosen come back.
 func (u *undoer) attackRolled(ctx context.Context, ev actionEvent) error {
 	if err := u.protectionBack(ctx, ev); err != nil {
 		return err
@@ -283,12 +286,18 @@ func (u *undoer) attackRolled(ctx context.Context, ev actionEvent) error {
 			return err
 		}
 	}
+	if err := u.figureBack(ctx, ev); err != nil { // a miss and a hit alike
+		return err
+	}
 	if ev.OfferID != "" { // an opportunity attack: its offer waits again
 		if err := offerWaits(ctx, u.c, ev.OfferID); err != nil {
 			return err
 		}
 	}
 	if ev.Pending != "" {
+		if err := u.ridersBack(ctx, ev.Pending); err != nil { // the offer of a hit with no damage
+			return err
+		}
 		if err := u.c.q.DeletePendingDamage(ctx, ev.Pending); err != nil {
 			return fmt.Errorf("delete the pending damage: %w", err)
 		}
@@ -1287,6 +1296,9 @@ func (u *undoer) reactionSpentBack(ctx context.Context, who playdb.Combatant, ev
 // hitsWaitAgain makes the hit the reaction answered, and the others it stopped, wait
 // for the reaction again.
 func (u *undoer) hitsWaitAgain(ctx context.Context, ev actionEvent) error {
+	if err := u.emptyHitBack(ctx, ev.Pending); err != nil {
+		return err
+	}
 	if ev.Pending != "" { // a reaction to a fall holds no hit
 		if _, err := u.c.q.SetPendingDamageStatus(ctx, playdb.SetPendingDamageStatusParams{ID: ev.Pending, Status: pendingAwaitingReaction}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("put back the pending damage: %w", err)
@@ -1313,6 +1325,9 @@ func (u *undoer) reactionDeclined(ctx context.Context, ev actionEvent) error {
 	}
 	if ev.Pending == "" { // a window that holds no damage (a FEATURE window passed): nothing waits for a reaction
 		return nil
+	}
+	if err := u.emptyHitBack(ctx, ev.Pending); err != nil {
+		return err
 	}
 	if err := u.setStatus(ctx, ev.Pending, pendingAwaitingReaction); err != nil {
 		return err

@@ -5,6 +5,7 @@ import { warlockOf } from '../../../core/combat/mine';
 import { BeastTraits } from '../../../shared/wild-shape/beast-traits';
 import { EconomyMark } from '../../../shared/economy-shapes/economy-shapes';
 import { ActionGroups } from './action-groups/action-groups';
+import { ZoneMoveRows } from './action-groups/zone-move-rows';
 import type { CombatViewReads } from './combat-view-reads';
 import { CommandedRows } from './action-groups/commanded-rows';
 import { CreatureBlock } from './creature-turn/creature-block';
@@ -78,6 +79,7 @@ export type CombatActionsReads = Pick<
   | 'useRage'
   | 'waiting'
   | 'wild'
+  | 'zoneFlow'
 >;
 
 /** What the actions rail holds: a creature's blocks, the death saves, the action tabs, or off turn the reaction. */
@@ -92,6 +94,7 @@ export type CombatActionsReads = Pick<
     DeathSaves,
     EconomyMark,
     TargetBar,
+    ZoneMoveRows,
   ],
   templateUrl: './combat-actions.html',
   styleUrl: './combat-actions.scss',

@@ -35,7 +35,8 @@ func addCastDies(ctx context.Context, c *combatTx, pendingID, name string, dmg l
 		return nil
 	}
 	own := link.Attack{Name: cmp.Or(name, "Dano da magia"), DiceCount: dmg.Count, DiceSides: dmg.Sides, DamageType: dmg.DamageType}
-	return storeBonusParts(ctx, c, own, dmg.Bonus, pendingID, dieParts(dies, c.castID))
+	_, err := storeBonusParts(ctx, c, own, dmg.Bonus, pendingID, dieParts(dies, c.castID))
+	return err
 }
 
 // cantripDies are the dice a player's options add to the hit of the cantrip the attack casts. Their casting is the one of

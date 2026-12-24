@@ -57,24 +57,29 @@ export function areaResultLine(
   return parts.filter((p) => p !== '').join(' · ');
 }
 
-/** The circle line of a cast sheet that is done: "3º nível", or "Truque"; a pool spell counts the creatures too. The damage
+/** The circle line of a cast sheet that is done: "3º nível", or "Truque"; a pool spell counts the creatures too, and an area
+ * whose cast hits nobody counts none. The damage
  * of a stat block action (`action`) is no spell's, and has none. */
 export function doneSubtitle(i: {
   readonly cast: SpellCast | null;
   readonly level: number;
   readonly kind: SpellKind;
   readonly placedArea: boolean;
+  readonly hitsNobody?: boolean;
   readonly details: SpellDetails | null;
   readonly action?: boolean;
 }): string {
   const s = i.cast?.slot;
   const circle = s ? circleLabel(s.level) : i.level === 0 && !i.action ? 'Truque' : '';
   const n = i.cast?.targets.length ?? 0;
-  if (i.placedArea) {
+  if (i.placedArea && !i.hitsNobody) {
     return areaResultLine(circle, i.cast, i.details);
   }
   return i.kind === 'pool' && n > 0 ? `${circle} · ${creaturesText(n)} na área` : circle;
 }
+
+/** "Imobilizar Pessoa": the first word is a verb (-ar, -er, -ir). */
+const VERB_FIRST = /^\S+[aei]r(?=\s|$)/i;
 
 /** The title of the sheet in each stage. */
 export function castTitle(i: {
@@ -84,9 +89,16 @@ export function castTitle(i: {
   readonly hpDone: boolean;
   readonly placedArea: boolean;
   readonly typing: boolean;
+  /** The NPC that cast: the done title speaks of it, not of "você". */
+  readonly npcName?: string;
 }): string {
   if (i.resume) {
     return `Role o dano de ${i.name}`;
+  }
+  if (i.npcName && i.done) {
+    // A name that starts with a verb agrees with "magia", as the board writes it; any other would need the spell's gender
+    // and number, so the NPC is named instead.
+    return VERB_FIRST.test(i.name) ? `${i.name} conjurada` : `${i.npcName} conjurou ${i.name}`;
   }
   if (i.hpDone || (i.placedArea && i.done)) {
     return `${i.name} conjurad${article(i.name) === 'a' ? 'a' : 'o'}`;
@@ -129,6 +141,8 @@ export function shieldLostText(
 export function castNotes(
   c: SpellCast | null,
   spell: {
+    /** The NPC that cast; the notes speak of it by name, a character's of "você". */
+    readonly npcName?: string;
     readonly name: string;
     readonly economy: ActionEconomy;
     readonly metaOptions: readonly MetamagicOption[];
@@ -139,11 +153,12 @@ export function castNotes(
     return [];
   }
   const out: string[] = [];
+  const npc = spell.npcName;
   if (c.concentrating) {
-    out.push(`Você está concentrado em ${spell.name}.`);
+    out.push(concentratingLine(spell.name, npc));
   }
   if (c.concentrationEndedSpellKey) {
-    out.push('A sua concentração anterior acabou.');
+    out.push(npc ? 'A concentração anterior acabou.' : 'A sua concentração anterior acabou.');
   }
   if (c.metamagicKeys.length > 0) {
     const names = c.metamagicKeys.map(
@@ -151,9 +166,52 @@ export function castNotes(
     );
     out.push(`${metamagicSpentLine(names, c.sorceryPointsSpent, spell.sorceryPoints)}.`);
   }
-  out.push(spentLine(spell.economy));
+  out.push(npc ? npcSpentLine(spell.economy, npc) : spentLine(spell.economy));
   out.push(...spellNotes(c.spellKey, c));
   return out;
+}
+
+function concentratingLine(name: string, npc: string | undefined): string {
+  if (!npc) {
+    return `Você está concentrado em ${name}.`;
+  }
+  return `${npc} está concentrad${article(npc) === 'a' ? 'a' : 'o'} em ${name}.`;
+}
+
+/** "A ação do Fanático do culto foi usada." */
+function npcSpentLine(economy: ActionEconomy, npc: string): string {
+  const part = economy === ActionEconomy.BONUS_ACTION ? 'A ação bônus' : 'A ação';
+  return `${part} ${article(npc) === 'a' ? 'da' : 'do'} ${npc} foi usada.`;
+}
+
+/** The SRD spells that bring creatures into the fight: the app adds none for an NPC, the master does. */
+const SUMMONING_SPELLS: ReadonlySet<string> = new Set(
+  [
+    'animate-dead',
+    'conjure-animals',
+    'conjure-celestial',
+    'conjure-elemental',
+    'conjure-fey',
+    'conjure-minor-elementals',
+    'conjure-woodland-beings',
+    'create-undead',
+    'find-familiar',
+    'find-steed',
+  ].map((k) => `spell:${k}`),
+);
+
+/** What the result says of a spell the app only records: the player's words, or the master's about an NPC's. */
+export function plainTextOf(data: {
+  readonly npcName?: string;
+  readonly spellKey: string;
+}): string {
+  if (!data.npcName) {
+    return 'A magia foi conjurada: o mestre resolve o efeito.';
+  }
+  const own = 'A magia foi conjurada: você resolve o efeito.';
+  return SUMMONING_SPELLS.has(data.spellKey)
+    ? `${own} As criaturas entram por “Adicionar combatentes”.`
+    : own;
 }
 
 /** The rows the result lists: a plain spell with no creature to target (Gate, Demiplane) lists none, the caster the server

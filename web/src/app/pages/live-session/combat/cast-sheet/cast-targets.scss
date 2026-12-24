@@ -224,3 +224,41 @@
 .why--warn .mat-icon {
   color: var(--mr-warning-ink);
 }
+
+// The name and the master's "Escondido" tag on one line.
+.target__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+// An NPC's cast without a map: the master decides who is in reach.
+.nomap {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--mr-font-14);
+  line-height: 19px;
+
+  .mat-icon {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    font-size: 16px;
+  }
+}
+
+// The row for nobody has no creature to draw: a dashed ring in the place of a token.
+.nobody {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  border: 2px dashed var(--mr-control-line);
+  border-radius: 50%;
+  color: var(--mr-ink-muted);
+}

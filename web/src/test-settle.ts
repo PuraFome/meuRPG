@@ -1,4 +1,4 @@
-import { vi } from 'vitest';
+import { type Mock, onTestFinished, vi } from 'vitest';
 
 /** What a component fixture needs to be settled: `ComponentFixture` has both. */
 interface Settleable {
@@ -40,4 +40,22 @@ export async function settle(fixture: Settleable, turns = 1): Promise<void> {
     await fixture.whenStable();
   }
   fixture.detectChanges();
+}
+
+/**
+ * A mock of `Element.prototype.scrollIntoView` for one test, with what was there put back when the test ends, passed or
+ * failed: the specs share a worker (`isolate: false`), and a spec leaves a global as it found it (`test-setup.ts`).
+ */
+export function stubScrollIntoView(): Mock<Element['scrollIntoView']> {
+  const before = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollIntoView');
+  onTestFinished(() => {
+    if (before) {
+      Object.defineProperty(Element.prototype, 'scrollIntoView', before);
+    } else {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    }
+  });
+  const scroll = vi.fn<Element['scrollIntoView']>();
+  Element.prototype.scrollIntoView = scroll;
+  return scroll;
 }

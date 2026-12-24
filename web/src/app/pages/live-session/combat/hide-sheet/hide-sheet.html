@@ -49,9 +49,9 @@
   } @else {
     <div class="mr-notice mr-notice--neutral note">
       <mat-icon aria-hidden="true">info</mat-icon>
-      <p>O mestre confirma se há onde se esconder. Você não se esconde de quem {{ seen() }} vê claramente.</p>
+      <p>O mestre confirma se há onde se esconder. {{ who }} não se esconde de quem {{ seen() }} vê claramente.</p>
     </div>
-    <p class="line">Seu teste de <b>{{ checkName }}</b>: <b>{{ modifierText }}</b>.</p>
+    <p class="line">{{ checkOf }}: <b>{{ modifierText }}</b>.</p>
     @if (held.offer(); as o) {
       <!-- The d20 is rolled and kept (a halfling's 1, a Bardic Inspiration die): the question comes before the attempt is made (SRD 5.1). -->
       <app-held-roll-prompt

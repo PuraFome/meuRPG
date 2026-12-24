@@ -14,9 +14,9 @@ const deleteConcentrationZonesOf = `-- name: DeleteConcentrationZonesOf :many
 WITH changed AS (
     DELETE FROM spell_zones
     WHERE owner_id = $1 AND concentration
-    RETURNING id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft
+    RETURNING id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, members
 )
-SELECT id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft FROM changed
+SELECT id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, members FROM changed
 ORDER BY created_at, id
 `
 
@@ -44,6 +44,7 @@ type DeleteConcentrationZonesOfRow struct {
 	WallDx        int16
 	WallDy        int16
 	WallLengthFt  int32
+	Members       []byte
 }
 
 // The zones a caster's concentration holds end with it; the rows that went, oldest first.
@@ -80,6 +81,7 @@ func (q *Queries) DeleteConcentrationZonesOf(ctx context.Context, ownerID string
 			&i.WallDx,
 			&i.WallDy,
 			&i.WallLengthFt,
+			&i.Members,
 		); err != nil {
 			return nil, err
 		}
@@ -115,8 +117,24 @@ func (q *Queries) DeleteSpellZonesOfCast(ctx context.Context, arg DeleteSpellZon
 	return err
 }
 
+const deleteUnansweredZoneMoveWindow = `-- name: DeleteUnansweredZoneMoveWindow :exec
+DELETE FROM reaction_windows
+WHERE id = $1 AND encounter_id = $2 AND status <> 'answered'
+`
+
+type DeleteUnansweredZoneMoveWindowParams struct {
+	ID          string
+	EncounterID string
+}
+
+// The undo of a move of an area by hand: a window its catches opened goes, unless it was answered.
+func (q *Queries) DeleteUnansweredZoneMoveWindow(ctx context.Context, arg DeleteUnansweredZoneMoveWindowParams) error {
+	_, err := q.db.Exec(ctx, deleteUnansweredZoneMoveWindow, arg.ID, arg.EncounterID)
+	return err
+}
+
 const getSpellZone = `-- name: GetSpellZone :one
-SELECT id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft FROM spell_zones
+SELECT id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, members FROM spell_zones
 WHERE id = $1 AND encounter_id = $2
 `
 
@@ -152,6 +170,7 @@ func (q *Queries) GetSpellZone(ctx context.Context, arg GetSpellZoneParams) (Spe
 		&i.WallDx,
 		&i.WallDy,
 		&i.WallLengthFt,
+		&i.Members,
 	)
 	return i, err
 }
@@ -161,9 +180,9 @@ const insertSpellZone = `-- name: InsertSpellZone :one
 INSERT INTO spell_zones (
     encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares,
     save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, created_at, def,
-    wall_side, wall_dx, wall_dy, wall_length_ft
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
-RETURNING id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft
+    wall_side, wall_dx, wall_dy, wall_length_ft, members
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
+RETURNING id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, members
 `
 
 type InsertSpellZoneParams struct {
@@ -188,6 +207,7 @@ type InsertSpellZoneParams struct {
 	WallDx        int16
 	WallDy        int16
 	WallLengthFt  int32
+	Members       []byte
 }
 
 // The areas spells keep on the map (migration 00267).
@@ -214,6 +234,7 @@ func (q *Queries) InsertSpellZone(ctx context.Context, arg InsertSpellZoneParams
 		arg.WallDx,
 		arg.WallDy,
 		arg.WallLengthFt,
+		arg.Members,
 	)
 	var i SpellZone
 	err := row.Scan(
@@ -240,12 +261,13 @@ func (q *Queries) InsertSpellZone(ctx context.Context, arg InsertSpellZoneParams
 		&i.WallDx,
 		&i.WallDy,
 		&i.WallLengthFt,
+		&i.Members,
 	)
 	return i, err
 }
 
 const listSpellZones = `-- name: ListSpellZones :many
-SELECT id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft FROM spell_zones
+SELECT id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, members FROM spell_zones
 WHERE encounter_id = $1
 ORDER BY created_at, id
 `
@@ -284,6 +306,7 @@ func (q *Queries) ListSpellZones(ctx context.Context, encounterID string) ([]Spe
 			&i.WallDx,
 			&i.WallDy,
 			&i.WallLengthFt,
+			&i.Members,
 		); err != nil {
 			return nil, err
 		}
@@ -308,6 +331,23 @@ type SetSpellZoneHitMarksParams struct {
 
 func (q *Queries) SetSpellZoneHitMarks(ctx context.Context, arg SetSpellZoneHitMarksParams) error {
 	_, err := q.db.Exec(ctx, setSpellZoneHitMarks, arg.ID, arg.HitMarks)
+	return err
+}
+
+const setSpellZoneMembers = `-- name: SetSpellZoneMembers :exec
+UPDATE spell_zones
+SET members = $2
+WHERE id = $1
+`
+
+type SetSpellZoneMembersParams struct {
+	ID      string
+	Members []byte
+}
+
+// Who is in an area of a combat without a map.
+func (q *Queries) SetSpellZoneMembers(ctx context.Context, arg SetSpellZoneMembersParams) error {
+	_, err := q.db.Exec(ctx, setSpellZoneMembers, arg.ID, arg.Members)
 	return err
 }
 

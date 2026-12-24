@@ -24,6 +24,7 @@ import {
   textOf,
 } from '../../../../core/combat/contest-testing';
 import { ContestMaster } from './contest-master';
+import { MasterHides } from './master-hides';
 
 const combatants = [
   combatant({ id: 't', label: 'Toren', kind: CombatantKind.PLAYER }),
@@ -80,6 +81,15 @@ function setup(over: Record<string, unknown> = {}, facts = contestState()) {
 }
 
 describe('ContestMaster, the master side of the contests of a combat', () => {
+  it('hands the NPC’s card the contest facts while it lives', async () => {
+    const { settle, fixture } = setup({}, contestState({ hiddenIds: ['h'] }));
+    await settle();
+    const hides = TestBed.inject(MasterHides);
+    expect(hides.current()?.hidden()).toEqual(['h']);
+    fixture.destroy();
+    expect(hides.current()).toBeNull();
+  });
+
   it('reads the contest facts of the combat as the master', async () => {
     const { api, settle } = setup();
     await settle();

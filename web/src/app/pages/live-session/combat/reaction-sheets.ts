@@ -11,7 +11,7 @@ import {
 import { ReleaseAsking } from '../../../core/combat/release-question';
 import { reactorAttacks } from '../../../core/combat/opportunity';
 import { tradesOf } from '../../../core/combat/power-attack-trade';
-import { playerLabels } from '../../../core/combat/combat-view';
+import { isPlayer, playerLabels } from '../../../core/combat/combat-view';
 import { openWindows, promptView, sheetWindow } from '../../../core/combat/reactions';
 import { featureWindowView, isFeatureWindow } from '../../../core/combat/reaction-feature';
 import {
@@ -397,10 +397,12 @@ export class ReactionSheets {
     if (!e || !attack) {
       return;
     }
+    const reactor = e.combatants.find((c) => c.id === offer.reactorId);
     const data: AttackSheetData = {
       campaignId: this.ctx.campaignId(),
       encounterId: e.id,
       attackerId: offer.reactorId,
+      master: byMaster && !!reactor && !isPlayer(reactor),
       round: e.round,
       attack,
       // The mover's own row of this attack: its duplicates (Reflexos) are known from the start.

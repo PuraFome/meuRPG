@@ -11,12 +11,13 @@ import { TableRulesClient } from '../../core/campaigns/table-rules';
 import { CombatClient } from '../../core/combat/combat-client';
 import { encounter } from '../../core/combat/combat-testing';
 import { CreaturesClient } from '../../core/creatures/creatures-client';
-import { FakeCreaturesClient, flat } from '../../core/creatures/creatures-testing';
+import { FakeCreaturesClient } from '../../core/creatures/creatures-testing';
 import { BANDIT } from '../../core/encounters/encounters-testing';
 import { RosterClient } from '../../core/maps/roster-client';
 import { CreaturePick } from '../creature-pick/creature-pick';
 import { StartCombatDialog, type StartCombatData } from './start-combat-dialog';
 import { fakeCombatClient } from '../../core/combat/combat-client-testing';
+import { kindRows, press } from './start-combat-testing';
 
 /** R4: a bestiary monster is picked inside "Iniciar combate", so the dialog is never left. */
 describe('StartCombatDialog: monsters picked from the bestiary in place', () => {
@@ -117,7 +118,9 @@ describe('StartCombatDialog: monsters picked from the bestiary in place', () => 
     const { el, settle, pick } = await setup();
     pick().picked.emit(BANDIT);
     await settle();
-    expect(flat(el.querySelector('.pick__name'))).toBe('Bandido');
+    expect(kindRows(el).map((r) => [r.name, r.sub, r.count, r.hidden])).toEqual([
+      ['Bandido', 'Vira Bandido', '1', 'true'],
+    ]);
     expect(el.querySelector('.mon')).not.toBeNull();
     el.querySelector<HTMLInputElement>('input[type=radio]')!; // the mode choice is still there
     const theatre = Array.from(el.querySelectorAll<HTMLInputElement>('app-dice-choice input')).at(
@@ -130,13 +133,12 @@ describe('StartCombatDialog: monsters picked from the bestiary in place', () => 
     expect(starts).toHaveLength(1);
     expect(starts[0].extras).toMatchObject({
       mode: EncounterMode.THEATRE,
-      monsters: [{ creatureKey: 'monster:bandit', count: 1, name: '' }],
+      monsters: [{ creatureKey: 'monster:bandit', count: 1, name: '', hidden: true }],
       monsterHp: 'average',
-      monstersHidden: true,
     });
   });
 
-  it('a monster alone is enough to start, even with the whole party unchecked, and "Tirar" takes it out', async () => {
+  it('a monster alone is enough to start, even with the whole party unchecked; at 0 it is out', async () => {
     const { el, settle, pick } = await setup();
     el.querySelector<HTMLInputElement>('app-player-row input')!.click();
     await settle();
@@ -144,9 +146,8 @@ describe('StartCombatDialog: monsters picked from the bestiary in place', () => 
     pick().picked.emit(BANDIT);
     await settle();
     expect(el.querySelector('.dlg__go--off')).toBeNull();
-    el.querySelector<HTMLButtonElement>('.pick__row button[aria-label^="Tirar"]')!.click();
-    await settle();
-    expect(el.querySelector('.pick__row')).toBeNull();
+    await press(el, settle, 'Menos um Bandido');
+    expect(kindRows(el)[0].word).toBe('Fora do combate');
     expect(el.querySelector('.dlg__why')).not.toBeNull();
   });
 });
