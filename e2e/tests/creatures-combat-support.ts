@@ -193,6 +193,8 @@ export async function beginCreatureCombat(
   players: Record<string, Page>,
   faces: Record<string, number>,
   at: Record<string, [number, number]> = { 'Capitão Goblin': [21, 3], 'Goblin 1': [18, 5], 'Goblin 2': [20, 7] },
+  // Runs with every initiative in and every token placed, while the master's order is still open to change.
+  beforeBegin: () => Promise<void> = () => Promise.resolve(),
 ): Promise<Encounter> {
   const combatTable = { campaignId: table.campaignId, captainId: table.captainId, goblinId: table.goblin1Id } as unknown as CombatTable;
   let enc = await startEncounterRPC(master, combatTable, [
@@ -216,6 +218,7 @@ export async function beginCreatureCombat(
     const id = enc.combatants.find((c) => c.label === label)!.id;
     enc = await combatRPC(master, 'MoveCombatant', { campaignId: table.campaignId, encounterId: enc.id, combatantId: id, col, row });
   }
+  await beforeBegin();
   return combatRPC(master, 'BeginCombat', { campaignId: table.campaignId, encounterId: enc.id });
 }
 
