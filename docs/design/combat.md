@@ -260,7 +260,7 @@ The save a zone asks of a player is the effect-save sheet: the title "Raio Lunar
 ## Gridless combat ("teatro da mente")
 
 What depends on place does not exist without a map: no button is disabled "for lack of a map", and the mode's reason is written once ("Sem mapa, o app não sabe onde ninguém está.").
-The master has a "Teatro da mente" tag, "Gastar movimento", the offer of an opportunity attack and the panel "Onde cada um está"; target lists show no distance in metres. No coordinate appears on any screen.
+The master has a "Teatro da mente" tag, "Gastar movimento", the offer of an opportunity attack and the panel "Onde cada um está"; target lists show no distance in metres and say "O mestre decide quem está ao alcance." No coordinate appears on any screen.
 What the app knows of where people stand is [who stands beside whom](#who-stands-beside-whom) and the [distance said](#distance-to-the-target) for each attack (RN-25).
 
 - **"Gastar movimento"** (the player's sheet) has "Andar \| Saltar" over it. "Saltar" asks "Distância \| Altura" and "Parado \| Com corrida", opens on "Parado" and reads the limit and what is left after ("Até 2,6 m parado · em passos de 1,5 m", "Depois restam"). A long jump has the box "Cai em terreno difícil"; a high jump starts at its maximum.
