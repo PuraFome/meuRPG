@@ -5,7 +5,7 @@ import { MasterRows } from '../../../../core/combat/master-warns';
 import { zoneMoveRows } from '../../../../core/combat/zone-move-row';
 import { ActionRow } from './action-row';
 
-/** The rows that move the areas a combatant keeps on the map (RN-37), one for each the server offers now. */
+/** The rows that move the areas a combatant's spells keep (RN-37), one for each the server offers now. */
 @Component({
   selector: 'app-zone-move-rows',
   imports: [ActionRow],

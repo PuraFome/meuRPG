@@ -184,7 +184,7 @@
     background: var(--mr-surface);
   }
 
-  // Many changes at once scroll in their box: the foot never takes the list's room.
+  // Many changes at once scroll in their box, which the keyboard reaches then: the foot never takes the list's room.
   .ed__live {
     max-height: 96px;
     overflow-y: auto;

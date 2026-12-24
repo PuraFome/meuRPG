@@ -26,6 +26,13 @@ export function zoneMoveError(err: unknown, rangeFt: number): string {
   return combatErrorMessage(err, 'mover a zona');
 }
 
+/** The words of a refused `MoveSpellZone` that sent a list: what is gone may be the zone or somebody in the list. */
+export function zoneMoveListError(err: unknown, rangeFt: number): string {
+  return !encounterBlocked(err) && code(err) === Code.NotFound
+    ? 'A zona ou alguém da lista não está mais no combate, ou você não vê mais. Confira a lista.'
+    : zoneMoveError(err, rangeFt);
+}
+
 /** The words of a refused `EndSpellZone`. */
 export function zoneEndError(err: unknown): string {
   if (code(err) === Code.NotFound) {

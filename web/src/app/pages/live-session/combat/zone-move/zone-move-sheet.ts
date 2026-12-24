@@ -1,10 +1,14 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
@@ -14,7 +18,7 @@ import type { Square } from '../../../../core/combat/combat-grid';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import { isPlayer } from '../../../../core/combat/combat-view';
 import { isCreature } from '../../../../core/combat/creature-names';
-import { zoneMoveError } from '../../../../core/combat/zone-errors';
+import { zoneMoveError, zoneMoveListError } from '../../../../core/combat/zone-errors';
 import {
   zoneMoveList,
   zoneMoveListSpec,
@@ -70,9 +74,12 @@ export class ZoneMoveSheet {
   private readonly sheet = injectSheet<ZoneMoveSheetData, boolean>();
   private readonly warning = inject(MasterWarning);
   protected readonly data = this.sheet.data;
-  /** The master sees the hidden creatures, as in every sheet he acts for a character with. */
+  /** The master's map shows the hidden creatures, as in every sheet he acts for a character with; the list has its own rule. */
   protected readonly master = this.data.mover !== 'player';
   protected readonly inSheet = this.sheet.inSheet;
+
+  private readonly injector = inject(Injector);
+  private readonly gone = viewChild<ElementRef<HTMLElement>>('gone');
 
   protected readonly picked = signal<Square | null>(null);
   protected readonly busy = signal(false);
@@ -151,6 +158,12 @@ export class ZoneMoveSheet {
 
   constructor() {
     effect(() => this.sheet.lock(this.busy()));
+    // The zone ended under the sheet, and what had the focus went with it.
+    effect(() => {
+      if (!this.zone()) {
+        afterNextRender(() => this.gone()?.nativeElement.focus(), { injector: this.injector });
+      }
+    });
   }
 
   protected toggle(id: string): void {
@@ -176,7 +189,8 @@ export class ZoneMoveSheet {
         this.sheet.close(true);
       }
     } catch (err) {
-      this.error.set(zoneMoveError(err, this.zone()?.moveRangeFt ?? 0));
+      const words = this.data.map ? zoneMoveError : zoneMoveListError;
+      this.error.set(words(err, this.zone()?.moveRangeFt ?? 0));
     } finally {
       this.busy.set(false);
     }

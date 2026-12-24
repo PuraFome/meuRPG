@@ -36,7 +36,7 @@
     }
   </ul>
   <div class="ed__foot" #foot>
-    <p class="ed__live" [class.ed__live--none]="!m.dirty" role="status" aria-live="polite" aria-atomic="true">
+    <p class="ed__live" [class.ed__live--none]="!m.dirty" role="status" aria-live="polite" aria-atomic="true" [attr.tabindex]="m.sentences.length > 2 ? 0 : null">
       <mat-icon aria-hidden="true">{{ m.asks ? 'casino' : 'info' }}</mat-icon>
       <span>
         @for (s of m.sentences; track $index) {

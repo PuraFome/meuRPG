@@ -114,6 +114,7 @@ async function openList(
   const fixture = TestBed.createComponent(ZoneMoveSheet);
   await settle(fixture);
   const el = fixture.nativeElement as HTMLElement;
+  document.body.replaceChildren(el);
   const names = () => [...el.querySelectorAll('.target__name')].map((n) => plain(n.textContent));
   const boxes = () => [...el.querySelectorAll<HTMLInputElement>('.target input')];
   const status = () => plain(el.querySelector('.status[role="status"]')?.textContent);
@@ -197,6 +198,66 @@ describe('ZoneMoveSheet without a map', () => {
     expect(plain(s.confirm().textContent)).toBe('Mover a zona');
   });
 
+  it('drops from the pick who leaves the combat meanwhile', async () => {
+    const s = await openList();
+    await s.tap(1);
+    s.state.set(
+      encounter({
+        combatants: [combatant({ id: 'g2', label: 'Goblin 2', kind: CombatantKind.NPC })],
+        zones: [spellZone({ id: 'z1', occupantIds: [] })],
+      }),
+    );
+    await settle(s.fixture);
+    expect(s.status()).toContain('1 criatura na nova área.');
+    s.confirm().click();
+    await settle(s.fixture);
+    expect(s.move.mock.calls[0]).toEqual(['c', 'enc', 'z1', ['g2']]);
+  });
+
+  it('counts no hidden creature inside for the master acting for a player character', async () => {
+    const s = await openList({ mover: 'actFor', zone: { id: 'z1', occupantIds: ['g1', 'g3'] } });
+    expect(s.status()).toContain('1 criatura na nova área.');
+    expect(plain(s.el.textContent)).not.toContain('Goblin 3');
+  });
+
+  it('asks the master once and sends the same list with the rules he confirmed', async () => {
+    let refused = false;
+    const s = await openList({
+      mover: 'actFor',
+      answer: async () => {
+        if (!refused) {
+          refused = true;
+          throw warningError([MasterRule.ACTION_USED], [{}]);
+        }
+      },
+    });
+    answerWarnings(true);
+    s.confirm().click();
+    await settle(s.fixture);
+    expect(s.move.mock.calls[1]).toEqual([
+      'c',
+      'enc',
+      'z1',
+      ['g1'],
+      true,
+      [MasterRule.ACTION_USED],
+    ]);
+  });
+
+  it('says that the zone or somebody in the list is gone, and keeps the pick', async () => {
+    const s = await openList({
+      answer: async () => {
+        throw new ConnectError('gone', Code.NotFound);
+      },
+    });
+    s.confirm().click();
+    await settle(s.fixture);
+    expect(plain(s.el.querySelector('[role="alert"]')?.textContent)).toContain(
+      'A zona ou alguém da lista não está mais no combate',
+    );
+    expect(s.status()).toContain('1 criatura');
+  });
+
   it('keeps the pick under a refusal', async () => {
     const s = await openList({
       answer: async () => {
@@ -219,6 +280,7 @@ describe('ZoneMoveSheet without a map', () => {
     expect([...s.el.querySelectorAll('.foot button')].map((b) => plain(b.textContent))).toEqual([
       'Cancelar',
     ]);
+    expect(document.activeElement).toBe(s.el.querySelector('.gone[role="alert"]'));
   });
 });
 

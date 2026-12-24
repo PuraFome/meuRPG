@@ -68,6 +68,21 @@ describe('ZonesPanel without a map', () => {
     boxes[0].click();
     fixture.detectChanges();
     expect(plain(el.querySelector('.ed__live')?.textContent)).toContain('Goblin 1 sai.');
+    // Put back, the row follows the list again, also when it changes meanwhile.
+    boxes[0].click();
+    fixture.componentRef.setInput(
+      'zones',
+      noMap([spellZone({ id: 'z', occupantIds: ['g3'], catches: ['enter', 'start'] })], true),
+    );
+    fixture.detectChanges();
+    expect(button(el, 'Salvar').disabled).toBe(true);
+    fixture.componentRef.setInput(
+      'zones',
+      noMap([spellZone({ id: 'z', occupantIds: ['g1', 'g3'], catches: ['enter', 'start'] })], true),
+    );
+    fixture.detectChanges();
+    boxes[0].click();
+    fixture.detectChanges();
     button(el, 'Salvar').click();
     expect(saved).toEqual([
       {
