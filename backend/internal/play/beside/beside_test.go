@@ -107,3 +107,15 @@ func TestWatchersAreThoseWhoSeeTheOtherEnd(t *testing.T) {
 		}
 	}
 }
+
+func TestListedLeavesADefeatedOneAlone(t *testing.T) {
+	t.Parallel()
+	fighters := []Fighter{{ID: "a", Side: "party"}, {ID: "down", Side: "enemy", Defeated: true}, {ID: "up", Side: "enemy"}}
+	fact, changed := State{}.Listed("a", "party", []string{"up"}, fighters)
+	if want := (&Fact{On: []Pair{{"a", "up"}}}); !reflect.DeepEqual(fact, want) {
+		t.Errorf("fact = %+v, want %+v: a defeated one not listed is left out", fact, want)
+	}
+	if want := []string{"up"}; !reflect.DeepEqual(changed, want) {
+		t.Errorf("changed = %v, want %v", changed, want)
+	}
+}

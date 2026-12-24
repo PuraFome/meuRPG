@@ -142,3 +142,19 @@ func TestBeside_APairOfOneSideIsNotBesideForTheRoll(t *testing.T) {
 	_, err := a.attack(t, a.ana, e, "Pensantus", fireBolt, "Goblin", far(farBeside, d20(10)))
 	wantCode(t, "a player's beside of an ally", err, connect.CodePermissionDenied)
 }
+
+func TestBeside_TheListOfAnotherLeavesADefeatedCreatureWhereItWas(t *testing.T) {
+	t.Parallel()
+	a := newBesideParty(t)
+	e := a.start(t, plan{
+		npcs: []*playv1.Participant{{CharacterId: a.goblin.GetId()}, {CharacterId: a.capitao.GetId()}}, npcRolls: []int{3, 2},
+		players: map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 1}, reveal: []string{"Goblin", "Capitão Goblin"}, theatre: true,
+	})
+	a.mustBeside(t, e, "Toren", "Goblin")
+	if _, err := a.adjustHP(t, e, "Goblin", damageHP(999)); err != nil {
+		t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
+	}
+	a.mustBeside(t, e, "Toren", "Capitão Goblin")
+	a.heal(t, e, "Goblin")
+	a.wantBeside(t, "after the Goblin stands again", map[string][]string{"Goblin": {"Toren"}, "Capitão Goblin": {"Toren"}})
+}
