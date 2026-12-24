@@ -82,18 +82,24 @@ func TestRN10_TheWaitForASaveOfACreatureOnePlayerDoesNotSee(t *testing.T) {
 // wantSaveRefusal checks the whole refusal of an action while a concentration save waits: its words and its reason.
 func wantSaveRefusal(t *testing.T, err error) {
 	t.Helper()
+	wantRefusal(t, err, "a concentration save waits for its answer", playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CONCENTRATION_SAVE_PENDING)
+}
+
+// wantRefusal checks a refusal of the combat: its words and its reason.
+func wantRefusal(t *testing.T, err error, words string, reason playv1.EncounterBlockedReason) {
+	t.Helper()
 	var refused *connect.Error
-	if !errors.As(err, &refused) || refused.Message() != "a concentration save waits for its answer" {
-		t.Fatalf("the refusal = %v, want the words of a waiting save", err)
+	if !errors.As(err, &refused) || refused.Message() != words {
+		t.Fatalf("the refusal = %v, want %q", err, words)
 	}
 	for _, d := range refused.Details() {
 		v, err := d.Value()
 		if err != nil {
 			t.Fatal(err)
 		}
-		if b, ok := v.(*playv1.EncounterBlocked); ok && b.GetReason() == playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CONCENTRATION_SAVE_PENDING {
+		if b, ok := v.(*playv1.EncounterBlocked); ok && b.GetReason() == reason {
 			return
 		}
 	}
-	t.Errorf("the refusal = %v, want the reason of a waiting save", err)
+	t.Errorf("the refusal = %v, want the reason %v", err, reason)
 }

@@ -278,6 +278,7 @@ stateDiagram-v2
   The order row of the rider does not change when the mount hides.
   The part of a hidden mount is the master's to end.
   The player sees `master_turn` while it waits (the rule of a hidden member above).
+- **A save that holds the turn.** The turn of a creature a player does not see lasts, for that player, until its saving throws are answered (`playerTurn`, `saveMakers`).
 - **Who still acts.** `othersActing` counts members whose part has not ended and who are not defeated; a member that dies or is taken to 0 HP (an NPC) never holds the group, and the current member is the first living one (`turnFor`).
 - **Start of the turn.** `startTurn` ends what ends at the start of effects, resets for each living member the movement, action, bonus action, Dash, reaction, Shield bonus and the death save due (`ResetCombatantTurn`), and points `current_combatant_id` at the first.
 - **"Is it their turn"** is always `actsNow` (in the turn and the part not ended): `MoveCombatant`, `RollAttack`, `RollDamage`, `TakeAction`, `CastSpell`, the death saves, the reactions and `GetTurnOptions`.
@@ -300,7 +301,7 @@ The filter runs on the server (`combat_view.go`).
 | What | The master sees | The player sees |
 | --- | --- | --- |
 | A hidden combatant (a new NPC is born hidden) | All | None: not the id, name or position |
-| A hidden one's turn | The combatant | "Vez do mestre": empty `current_combatant_id`, `master_turn` true |
+| A hidden one's turn | The combatant | "Vez do mestre": empty `current_combatant_id`, `master_turn` true; the turn of a creature a player does not see lasts, for that player, until its saving throws are answered |
 | An NPC's HP and temporary HP | The numbers | One word: Ileso, Ferido, Muito ferido (half or less) or Derrotado |
 | Any combatant's AC | `Combatant.armor_class` and `AttackRoll.target_armor_class` | Never: only Acertou or Errou |
 | An NPC's initiative | Total, d20 and bonus | Only the order |

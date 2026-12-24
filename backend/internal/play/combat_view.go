@@ -27,6 +27,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
 // Who sees what in a combat (RN-10, RN-20). The master sees everything. A
@@ -381,23 +382,41 @@ type turnView struct {
 //   - A group of NPCs alone is the master's: the player gets the members they
 //     see so the app can say "Vez dos Goblins", but no member is made the
 //     current one when there are two or more, and no flags.
+//   - The turn of a creature the player does not see lasts, for that player,
+//     until its saving throws are answered (saveMakers).
 func (d *encounterData) turnFor(v combatViewer) turnView {
 	if d.enc.Status != statusActive {
 		return turnView{}
 	}
 	members := turnMembers(d.cs)
+	if !v.master {
+		return playerTurn(v, members, d.saveMakers())
+	}
 	first, someone := firstActing(members)
 	if !someone {
 		return turnView{}
 	}
-	if v.master {
-		return turnView{currentID: first.ID, groupIDs: idsOf(members), flags: true}
-	}
-	return playerTurn(v, members)
+	return turnView{currentID: first.ID, groupIDs: idsOf(members), flags: true}
 }
 
-// playerTurn is the turn a player is told, from the members of the group on turn.
-func playerTurn(v combatViewer, members []playdb.Combatant) turnView {
+// saveMakers are who makes each saving throw that holds the combat.
+func (d *encounterData) saveMakers() []playdb.Combatant {
+	var out []playdb.Combatant
+	for _, w := range holding(d.openWindows) {
+		if kind := reaction.Kind(w.Kind); kind != reaction.EffectSave && kind != reaction.Concentration {
+			continue
+		}
+		if i := slices.IndexFunc(d.cs, func(c playdb.Combatant) bool { return c.ID == conv.OrZero(w.ReactorID) }); i >= 0 {
+			out = append(out, d.cs[i])
+		}
+	}
+	return out
+}
+
+// playerTurn is the turn a player is told, from the members of the group on turn and who makes the
+// saving throws that wait. With nobody acting, the turn goes on only while there are such throws and
+// the player sees none of who makes them: it is then the master's.
+func playerTurn(v combatViewer, members, saving []playdb.Combatant) turnView {
 	var seen []playdb.Combatant
 	for _, c := range members {
 		if v.sees(c) {
@@ -407,6 +426,9 @@ func playerTurn(v combatViewer, members []playdb.Combatant) turnView {
 	hasPlayer := slices.ContainsFunc(members, inParty) // a player's character or its creature: a player plays it
 	first, visibleActs := firstActing(seen)
 	if !visibleActs {
+		if _, acts := firstActing(members); !acts && (len(saving) == 0 || slices.ContainsFunc(saving, v.sees)) {
+			return turnView{}
+		}
 		return turnView{masterTurn: true, groupIDs: idsOf(seen), flags: hasPlayer} // only hidden members act
 	}
 	if !hasPlayer && len(seen) > 1 {
