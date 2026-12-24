@@ -1700,11 +1700,16 @@ type CombatServiceClient interface {
 	// same combatant replaces the first. The master does not use it: he sets any mode on
 	// the roll itself.
 	//
-	// The request is accepted when that attack itself would be at this moment, and
-	// refused with its reason; it spends nothing. So a commanded creature asks on its
-	// owner's turn while it may still be ordered and has an attack left, and the chain's
-	// familiar asks on its warlock's turn while the warlock has an attack to give up. It
-	// lives for the turn it was made in (the familiar's, for its warlock's).
+	// The request checks that it is the moment of that attack, refusing with the reason
+	// the attack gives, and it spends nothing. A character or an NPC asks on its turn. A
+	// commanded creature asks on its owner's turn while it may be ordered and has an
+	// attack left, and the chain's familiar on its warlock's turn while the warlock has
+	// an attack to give up; for these two the request also refuses a defeated target,
+	// and for the commanded creature one that may not attack. Only the attack checks the
+	// rest: reach, cover, ammunition, the limit of a stat block action, and, for a
+	// character or an NPC, the target and the attacks left. So an accepted request does
+	// not say the attack will be. It lives for the turn it was made in (the familiar's,
+	// for its warlock's).
 	//
 	// Errors:
 	//   - `not_found`: the combat, the attacker or the target is not in this campaign's
@@ -4112,11 +4117,16 @@ type CombatServiceHandler interface {
 	// same combatant replaces the first. The master does not use it: he sets any mode on
 	// the roll itself.
 	//
-	// The request is accepted when that attack itself would be at this moment, and
-	// refused with its reason; it spends nothing. So a commanded creature asks on its
-	// owner's turn while it may still be ordered and has an attack left, and the chain's
-	// familiar asks on its warlock's turn while the warlock has an attack to give up. It
-	// lives for the turn it was made in (the familiar's, for its warlock's).
+	// The request checks that it is the moment of that attack, refusing with the reason
+	// the attack gives, and it spends nothing. A character or an NPC asks on its turn. A
+	// commanded creature asks on its owner's turn while it may be ordered and has an
+	// attack left, and the chain's familiar on its warlock's turn while the warlock has
+	// an attack to give up; for these two the request also refuses a defeated target,
+	// and for the commanded creature one that may not attack. Only the attack checks the
+	// rest: reach, cover, ammunition, the limit of a stat block action, and, for a
+	// character or an NPC, the target and the attacks left. So an accepted request does
+	// not say the attack will be. It lives for the turn it was made in (the familiar's,
+	// for its warlock's).
 	//
 	// Errors:
 	//   - `not_found`: the combat, the attacker or the target is not in this campaign's

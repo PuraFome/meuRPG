@@ -363,7 +363,8 @@ Initiative is untouched.
 
 - **Who sets the mode.** The player rolls the suggestion, or disadvantage with a reason of 1 to 120 characters.
   Advantage the server did not suggest, and "normal" where it suggested disadvantage, is the master's to give: the player sends `RequestRollMode` with the reason and the master answers (`AnswerRollModeRequest`: approve, refuse or any mode), and the attack names `roll_mode_request_id`.
-  `RequestRollMode` is accepted when the attack it names would be at that moment and refused with its reason (`momentOfAttack`, the question `RollAttack` asks too), and it spends nothing: a commanded creature on its owner's turn, the chain's familiar on its warlock's.
+  `RequestRollMode` checks that it is the moment of the attack (`momentOfAttack`, the question `RollAttack` asks too), refuses with the attack's reason and spends nothing: a commanded creature asks on its owner's turn while it has an attack left, the chain's familiar on its warlock's while there is an attack to give up, and for these two a defeated target is refused too, as is a commanded creature that may not attack.
+  Only `RollAttack` checks reach, cover, ammunition, the limit of a stat block action and, for a character or an NPC, the target and the attacks left, so an accepted request does not say the attack will be.
   The master sets any mode on his own rolls with a reason.
   A request closes when the attack uses it, when the player takes it back (`CancelRollModeRequest`), or when the turn or combat ends.
   Every change is a log line.

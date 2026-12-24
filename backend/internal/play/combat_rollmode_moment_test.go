@@ -122,12 +122,20 @@ func TestRollModeMomentRefusesAsTheCreaturesAttack(t *testing.T) {
 	}
 }
 
-func TestRollModeMomentRefusesTheCreatureOffItsTurnAndAfterItsAction(t *testing.T) {
+func TestRollModeMomentRefusesMoreOfTheCreaturesAttack(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
 		setup  func(t *testing.T, c *ordered)
 		reason playv1.EncounterBlockedReason
 	}{
+		"the target defeated": {reason: blockedTargetDefeated, setup: func(t *testing.T, c *ordered) {
+			t.Helper()
+			c.execSQL(t, `UPDATE combatants SET defeated = TRUE WHERE id = $1`, c.id(t, "Goblin"))
+		}},
+		"the creature may not attack": {reason: playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CREATURE_CANNOT_ATTACK, setup: func(t *testing.T, c *ordered) {
+			t.Helper()
+			c.execSQL(t, `UPDATE combatants SET summon_attack = 'none' WHERE id = $1`, c.id(t, "Canhão"))
+		}},
 		"off the owner's turn": {reason: blockedNotTurn, setup: func(t *testing.T, c *ordered) {
 			t.Helper()
 			c.turnOf(t, "Sálvia")
@@ -201,6 +209,10 @@ func TestRollModeMomentRefusesAsTheFamiliarsAttack(t *testing.T) {
 		setup  func(t *testing.T, c *chainTable)
 		reason playv1.EncounterBlockedReason
 	}{
+		"the target defeated": {reason: blockedTargetDefeated, setup: func(t *testing.T, c *chainTable) {
+			t.Helper()
+			c.execSQL(t, `UPDATE combatants SET defeated = TRUE WHERE id = $1`, c.id(t, "Goblin"))
+		}},
 		"off the warlock's turn": {reason: playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_FAMILIAR_NOT_OWNER_TURN, setup: func(t *testing.T, c *chainTable) {
 			t.Helper()
 			c.e = c.passTo(t, c.e, "Toren")
