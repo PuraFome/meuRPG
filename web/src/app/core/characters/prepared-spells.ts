@@ -72,6 +72,48 @@ const STALE =
   'A ficha mudou enquanto você escolhia. Nada foi salvo: confira a lista e salve de novo.';
 const USED = 'Você já trocou as magias depois deste descanso longo. Nada foi salvo.';
 
+/** The answer to a save did not come: the list may or may not be stored. */
+const LOST = 'A resposta não chegou. Toque em “Salvar magias” para conferir.';
+const UNKNOWN = 'Não deu para saber se a lista foi salva. Toque em “Salvar magias” para conferir.';
+const HALF = 'A lista que você salvou antes foi guardada; a mudança de agora, não.';
+
+export const PREPARED_LOST: PreparedRefusal = { kind: 'other', text: LOST };
+export const PREPARED_UNKNOWN: PreparedRefusal = { kind: 'other', text: UNKNOWN };
+
+/** The codes of a failure that says nothing of what the server did, unless it carries the server's reason. */
+const NO_ANSWER: ReadonlySet<Code> = new Set([
+  Code.Unavailable,
+  Code.DeadlineExceeded,
+  Code.Unknown,
+  Code.Internal,
+  Code.Canceled,
+]);
+
+export function unansweredSave(err: unknown): boolean {
+  const e = ConnectError.from(err, Code.Unavailable);
+  return NO_ANSWER.has(e.code) && e.findDetails(CharacterBlockedSchema).length === 0;
+}
+
+/**
+ * What the sheet read again says of the lists sent with no answer: `'saved'` when the stored one is the one sent now, a
+ * refusal when it is an earlier one, `null` when it is none of them. Compared as sets, the always-prepared spells aside.
+ */
+export function lostListVerdict(
+  now: PreparedSheetVm,
+  before: PreparedSheetVm,
+  sent: readonly string[],
+  unanswered: readonly (readonly string[])[],
+): PreparedRefusal | 'saved' | null {
+  const locked = new Set([...before.always, ...now.always].map((a) => a.key));
+  const list = (keys: readonly string[]) =>
+    [...new Set(keys.filter((k) => !locked.has(k)))].sort().join(' ');
+  const stored = list(now.stored);
+  if (!unanswered.some((keys) => list(keys) === stored)) {
+    return null;
+  }
+  return stored === list(sent) ? 'saved' : { kind: 'stale', text: HALF };
+}
+
 /** What a refused `SetPreparedSpells` says; the sheet stays open with its marks. */
 export function preparedRefusal(
   err: unknown,

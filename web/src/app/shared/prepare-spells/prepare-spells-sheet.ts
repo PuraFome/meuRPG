@@ -16,11 +16,15 @@ import { MatIconModule } from '@angular/material/icon';
 
 import {
   type AlwaysPreparedVm,
+  PREPARED_LOST,
+  PREPARED_UNKNOWN,
   type PreparedOptionVm,
   type PreparedRefusal,
   type PreparedSheetVm,
   PreparedSpellsClient,
+  lostListVerdict,
   preparedRefusal,
+  unansweredSave,
 } from '../../core/characters/prepared-spells';
 import type { PickItem } from '../../core/levelup/levelup-flow';
 import { slotLevelLabel } from '../../core/play/vitals';
@@ -125,6 +129,8 @@ export class PrepareSpellsSheet {
   protected readonly vm = signal<PreparedSheetVm | null>(null);
   protected readonly loadFailure = signal('');
   protected readonly saving = signal(false);
+  /** The lists sent whose answer did not come: any of them may be the stored one. */
+  private unanswered: (readonly string[])[] = [];
   protected readonly refusal = signal<PreparedRefusal | null>(null);
   /** The marked spells, never the always-prepared ones; in the order they were marked. */
   protected readonly marked = signal<ReadonlySet<string>>(new Set());
@@ -379,19 +385,53 @@ export class PrepareSpellsSheet {
       this.sheet.lock(false);
       this.sheet.close('saved');
     } catch (err) {
-      const refusal = preparedRefusal(err, (key) => vm.options.find((o) => o.key === key)?.namePt);
-      if (refusal.kind === 'stale') {
-        await this.reread(vm);
-      }
+      const answer = await this.afterFailure(err, vm, keys);
       this.sheet.lock(false);
+      if (answer === 'saved') {
+        this.sheet.close('saved');
+        return;
+      }
       this.saving.set(false);
-      this.refusal.set(refusal);
+      this.refusal.set(answer);
       this.frame().scrollToTop();
     }
   }
 
-  /** Nothing was saved on a stale revision: the sheet is read again and the marks stay, to check and save once more. */
-  private async reread(before: PreparedSheetVm): Promise<void> {
+  /** What a failed save says, or `'saved'` when the sheet read again shows that this very list was stored. */
+  private async afterFailure(
+    err: unknown,
+    before: PreparedSheetVm,
+    sent: readonly string[],
+  ): Promise<PreparedRefusal | 'saved'> {
+    if (unansweredSave(err)) {
+      this.unanswered.push(sent);
+      return PREPARED_LOST;
+    }
+    const refusal = preparedRefusal(
+      err,
+      (key) => before.options.find((o) => o.key === key)?.namePt,
+    );
+    const pending = this.unanswered.length > 0;
+    // A window already used may be the lost save's own: the stored list tells.
+    if (refusal.kind !== 'stale' && !(refusal.kind === 'used' && pending)) {
+      return refusal;
+    }
+    const now = await this.reread(before);
+    if (!pending) {
+      return refusal;
+    }
+    if (!now) {
+      return PREPARED_UNKNOWN;
+    }
+    const verdict = lostListVerdict(now, before, sent, this.unanswered);
+    if (verdict) {
+      this.unanswered = [];
+    }
+    return verdict ?? refusal;
+  }
+
+  /** The sheet is read again and the marks stay, to check and save once more; `null` when it cannot be read. */
+  private async reread(before: PreparedSheetVm): Promise<PreparedSheetVm | null> {
     try {
       const vm = await this.client.load(this.data.campaignId, this.data.characterId);
       const offered = new Set(vm.options.map((o) => o.key));
@@ -405,8 +445,10 @@ export class PrepareSpellsSheet {
         this.roomy.set(true);
       }
       this.vm.set(vm);
+      return vm;
     } catch {
       // The sheet keeps what it had; saving again answers the same and tries again.
+      return null;
     }
   }
 }
