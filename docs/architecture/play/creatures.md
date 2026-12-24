@@ -349,7 +349,7 @@ A turned failure is a save that succeeded: the zone does what a pass does (half 
 The roll that failed stays in the event for the master alone.
 The catch at a cast, on entering, at the start of the turn and at its end all ask the same way.
 A creature without the trait, or with no use left, is rolled by the server at once.
-A player reads the wait any window gives ("Esperando o mestre") and, after, a save that passed or failed.
+A player who sees the creature reads the wait ("Esperando o mestre"), as for any saving throw ([Reactions](reactions.md), `tellsWait`), and, after, a save that passed or failed.
 That the creature is asked at all shows that it has the trait and a use left, as the wait of a cast does.
 The undo of a cast gives back the uses its zone's catches spent.
 The answers to a catch on entering, at a turn start or at a turn end cannot be undone, so their use stays spent.

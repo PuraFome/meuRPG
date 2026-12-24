@@ -66,7 +66,7 @@ const (
 	SourceEffectSave       = "effect_save"
 	SourceEffectCheck      = "effect_check"
 	SourceEffectAttack     = "effect_attack"
-	// SourceTargetEffect is the advantage or disadvantage an effect or a feature of the target gives the attack rolls against
+	// SourceTargetEffect is the advantage or disadvantage an effect on the target gives the attack rolls against
 	// it (Guiding Bolt; Blur); Source.Condition is its key.
 	SourceTargetEffect = "target_effect"
 	// SourceTargetWard is what a ward of the target gives against a creature of its types: disadvantage on its attack

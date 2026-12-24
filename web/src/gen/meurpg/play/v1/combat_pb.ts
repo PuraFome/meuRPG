@@ -6529,7 +6529,9 @@ export type TargetInReach = Message<"meurpg.play.v1.TargetInReach"> & {
 
   /**
    * The illusory duplicates it has left (Reflexos), and the lowest face of their d20 that sends an
-   * attack to one. 0 and 0 when it has none, or when the caller may not read the effect (RN-10).
+   * attack to one. 0 and 0 when it has none, when the attacker does not rely on sight to reach it
+   * (the duplicates do nothing against that attacker), or when the caller may not read the effect
+   * (RN-10).
    *
    * @generated from field: int32 duplicates = 14;
    */
@@ -7080,8 +7082,10 @@ export type AttackRoll = Message<"meurpg.play.v1.AttackRoll"> & {
   criticalOnHit: boolean;
 
   /**
-   * The d20 of the target's illusory duplicates and what came of it. Everyone who gets the roll
-   * gets it, with the face and the number needed for the master and the attacker's player only.
+   * The d20 of the target's illusory duplicates and what came of it, for whoever may read
+   * the effect, with the face and the number needed for the master and the attacker's
+   * player only. Absent for a reader who may not read the effect: they read an ordinary
+   * miss (RN-10).
    *
    * @generated from field: meurpg.play.v1.DuplicateRoll duplicate_roll = 16;
    */
@@ -10012,9 +10016,9 @@ export type SpellTargetResult = Message<"meurpg.play.v1.SpellTargetResult"> & {
 
   /**
    * What a spell that leaves an effect did to this target, one line in Portuguese written by the
-   * server ("CA mínima 16 por até 1 hora."); empty for the other spells. A number that is the
-   * target's own (its minimum armor class) is written only for the master, the caster's player
-   * and the target's player (RN-20).
+   * server ("CA mínima 16 por até 1 hora."); empty for the other spells. The whole line
+   * goes only to the master, the caster's player and the target's player (RN-20); empty
+   * for anyone else.
    *
    * @generated from field: string effect_text_pt = 102;
    */
@@ -18036,8 +18040,9 @@ export enum EncounterBlockedReason {
   SPACE_OFF_MAP = 154,
 
   /**
-   * RollAttack and CastSpell with physical dice: the target has duplicates the caller may read,
-   * and the face of their d20 (`duplicate_d20_face`) is missing. Nothing is spent.
+   * RollAttack, CastSpell, and AnswerReaction when it releases a readied attack or spell, with
+   * physical dice: the target has duplicates the caller may read, and the face of their d20
+   * (`duplicate_d20_face`) is missing. Nothing is spent.
    *
    * @generated from enum value: ENCOUNTER_BLOCKED_REASON_DUPLICATE_ROLL_NEEDED = 155;
    */
@@ -20676,10 +20681,9 @@ export const CombatService: GenService<{
    *
    * Each combatant starts on the square of its character's token on the
    * map, if it has one (snapped to a square) and nobody is on it, and unplaced
-   * otherwise: the master places it (MoveCombatant). A creature of more than one
-   * square needs its whole space free, and with no room on its token goes to the
-   * nearest square within four where it has it. Every NPC's initiative is rolled at
-   * once by the app, one roll for each copy (RN-19). The players roll
+   * otherwise: the master places it (MoveCombatant). A creature of more than
+   * one square needs its whole space free there. Every NPC's initiative is
+   * rolled at once by the app, one roll for each copy (RN-19). The players roll
    * theirs (SubmitInitiative).
    *
    * With `monsters` ("Começar este combate", MR-043), the monsters of those SRD
@@ -20989,9 +20993,12 @@ export const CombatService: GenService<{
    * walls, creatures and squares marked "Não dá para passar"), and one past the movement left is
    * refused (TOO_FAR) unless `forced`. Out of its turn, and for a player's character, it stays free.
    *
-   * The master's move and placement, forced too, need the whole space of the creature (Combatant.space_squares): a
-   * space past the edge of the map is SPACE_OFF_MAP, a wall on any square of it WALL_ON_SQUARE, and a creature it may
-   * not share with SQUARE_OCCUPIED, each with EncounterBlocked.space_squares when the creature takes more than one square. Columns, squares marked "Não dá para
+   * The master's move and placement, forced too, need room for the creature's space
+   * (Combatant.space_squares): a space past the edge of the map is SPACE_OFF_MAP; one whose walls
+   * leave no free block one size smaller is WALL_ON_SQUARE (for a creature of one square, a wall on
+   * its square); and a creature it may not share with, on a square it would hold, is
+   * SQUARE_OCCUPIED, each with EncounterBlocked.space_squares when the creature takes more than one
+   * square. Columns, squares marked "Não dá para
    * passar" and shut doors do not keep the master out. A creature of one square dropped on creatures of one square
    * only is not refused for them.
    *

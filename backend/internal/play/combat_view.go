@@ -442,7 +442,9 @@ type turnView struct {
 //     see so the app can say "Vez dos Goblins", but no member is made the
 //     current one when there are two or more, and no flags.
 //   - The turn of a creature the player does not see lasts, for that player,
-//     until its saving throws are answered (saveMakers).
+//     until the saving throws that hold it are answered (saveMakers). A save
+//     that holds nothing, as the one a player's damage asks of a creature they
+//     do not see, may still be open when the turn passes.
 func (d *encounterData) turnFor(v combatViewer) turnView {
 	if d.enc.Status != statusActive {
 		return turnView{}

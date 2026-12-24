@@ -111,8 +111,8 @@ func (s *Service) concentrationNameIn(ctx context.Context, c *combatTx, call mas
 	return actionEvent{Round: c.enc.Round, Secret: true, Actor: target.ID, NameSeen: &seen}, nil
 }
 
-// publishConcentrationName tells of the choice: the hint goes to those who see the combatant when it
-// concentrates on a spell they are told of, and to the master alone otherwise.
+// publishConcentrationName tells of the choice: when the combatant concentrates on a spell its viewers
+// are told of, as any change of it is told (publishEncounterChangedFor); otherwise to the master alone.
 func (s *Service) publishConcentrationName(ctx context.Context, campaignID string, d *encounterData, combatantID string) {
 	i := slices.IndexFunc(d.cs, func(c playdb.Combatant) bool { return c.ID == combatantID })
 	if i < 0 || !concentrationTold(d.cs[i]) {

@@ -1123,8 +1123,9 @@ const (
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_STAND_UP_FIRST EncounterBlockedReason = 153
 	// MoveCombatant, the master's: the creature's space would pass the edge of the map. space_squares says its side.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SPACE_OFF_MAP EncounterBlockedReason = 154
-	// RollAttack and CastSpell with physical dice: the target has duplicates the caller may read,
-	// and the face of their d20 (`duplicate_d20_face`) is missing. Nothing is spent.
+	// RollAttack, CastSpell, and AnswerReaction when it releases a readied attack or spell, with
+	// physical dice: the target has duplicates the caller may read, and the face of their d20
+	// (`duplicate_d20_face`) is missing. Nothing is spent.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_DUPLICATE_ROLL_NEEDED EncounterBlockedReason = 155
 	// CastSpell and CastSpellOutsideCombat: the weapon cannot take the spell (Arma Mágica takes a
 	// weapon that is not magical already). The refusal says nothing about why. Nothing is spent.
@@ -14806,7 +14807,9 @@ type TargetInReach struct {
 	// refuses it in RollAttack and CastSpell with `not_found`. Never set for a player.
 	NotSeen bool `protobuf:"varint,12,opt,name=not_seen,json=notSeen,proto3" json:"not_seen,omitempty"`
 	// The illusory duplicates it has left (Reflexos), and the lowest face of their d20 that sends an
-	// attack to one. 0 and 0 when it has none, or when the caller may not read the effect (RN-10).
+	// attack to one. 0 and 0 when it has none, when the attacker does not rely on sight to reach it
+	// (the duplicates do nothing against that attacker), or when the caller may not read the effect
+	// (RN-10).
 	Duplicates    int32 `protobuf:"varint,14,opt,name=duplicates,proto3" json:"duplicates,omitempty"`
 	DuplicateFrom int32 `protobuf:"varint,15,opt,name=duplicate_from,json=duplicateFrom,proto3" json:"duplicate_from,omitempty"`
 	// The weapons of this target, for a spell that is cast on a weapon (Arma Mágica). Set only in a
@@ -15650,8 +15653,10 @@ type AttackRoll struct {
 	Sources []*AdvantageSource `protobuf:"bytes,14,rep,name=sources,proto3" json:"sources,omitempty"`
 	// A hit is a critical hit by the condition of the target, not by the die.
 	CriticalOnHit bool `protobuf:"varint,15,opt,name=critical_on_hit,json=criticalOnHit,proto3" json:"critical_on_hit,omitempty"`
-	// The d20 of the target's illusory duplicates and what came of it. Everyone who gets the roll
-	// gets it, with the face and the number needed for the master and the attacker's player only.
+	// The d20 of the target's illusory duplicates and what came of it, for whoever may read
+	// the effect, with the face and the number needed for the master and the attacker's
+	// player only. Absent for a reader who may not read the effect: they read an ordinary
+	// miss (RN-10).
 	DuplicateRoll *DuplicateRoll `protobuf:"bytes,16,opt,name=duplicate_roll,json=duplicateRoll,proto3" json:"duplicate_roll,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -20680,9 +20685,9 @@ type SpellTargetResult struct {
 	// player only.
 	DuplicateRoll *DuplicateRoll `protobuf:"bytes,14,opt,name=duplicate_roll,json=duplicateRoll,proto3" json:"duplicate_roll,omitempty"`
 	// What a spell that leaves an effect did to this target, one line in Portuguese written by the
-	// server ("CA mínima 16 por até 1 hora."); empty for the other spells. A number that is the
-	// target's own (its minimum armor class) is written only for the master, the caster's player
-	// and the target's player (RN-20).
+	// server ("CA mínima 16 por até 1 hora."); empty for the other spells. The whole line
+	// goes only to the master, the caster's player and the target's player (RN-20); empty
+	// for anyone else.
 	EffectTextPt  string `protobuf:"bytes,102,opt,name=effect_text_pt,json=effectTextPt,proto3" json:"effect_text_pt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

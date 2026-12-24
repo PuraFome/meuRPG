@@ -358,7 +358,7 @@ func TestMR025_SeveralCreaturesConcentrationAndOnlyTheCaster(t *testing.T) {
 	}
 	entry := spellEntry(t, a.log(t, a.caio, e))
 	if entry.GetKey() != tableWatch || !castEndedUnnamed(entry) || !entry.GetSpell().GetConcentrating() {
-		t.Errorf("the log's entry = %v, want the Vigia and the Eco ended", entry)
+		t.Errorf("the log's entry = %v, want the Vigia and a concentration ended, with no name", entry)
 	}
 }
 

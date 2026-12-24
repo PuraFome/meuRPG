@@ -57,8 +57,9 @@ func bodiesAround(cs []playdb.Combatant, who playdb.Combatant, gone ...playdb.Co
 	return out
 }
 
-// mustHaveRoom refuses the master a square where the space of the one moved passes the edge of the map, has no block free
-// of walls or covers, off the walls, a creature it may not share with. One that stays where it stands is never refused.
+// mustHaveRoom refuses the master a square where the space of the one moved passes the edge of the map, has no block
+// one size smaller free of walls, or covers, on a square that is no wall, a creature it may not share with. One that
+// stays where it stands is never refused.
 func (a *moveAttempt) mustHaveRoom() error {
 	if placed(a.target) && (grid.Square{Col: int(a.col), Row: int(a.row)}) == squareOfCombatant(a.target) {
 		return nil

@@ -36,7 +36,9 @@ func turnPC(turn string) playdb.Combatant {
 	return c
 }
 
-// The turn of a creature a player does not see lasts, for that player, until its saving throws are answered.
+// The turn of a creature a player does not see lasts, for that player, until the saving throws that hold it are answered.
+// (A save that holds nothing, as the one a player's damage asks of a creature they do not see, may still be open when
+// the turn passes.)
 func TestTheTurnAPlayerIsToldWhileASaveHoldsIt(t *testing.T) {
 	player := combatViewer{userID: "u1"}
 	fogged := combatViewer{userID: "u1", unseen: map[string]bool{"a": true}}

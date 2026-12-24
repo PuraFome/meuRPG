@@ -1435,7 +1435,7 @@ func TestRN22_ConditionsAndTheConcentrationReminder(t *testing.T) {
 		}
 	}
 	if ended == nil || !castEndedUnnamed(ended) || !ended.GetSpell().GetConcentrating() {
-		t.Errorf("the log's entry for Teia = %v, want it to say Hold Person ended", ended)
+		t.Errorf("the log's entry for Teia = %v, want it to say that a concentration ended, with no name", ended)
 	}
 
 	// The reminder: the Capitão's hit on Pensantus. The master applies the rolled 8: DC 10 (the
@@ -1470,7 +1470,7 @@ func TestRN22_ConditionsAndTheConcentrationReminder(t *testing.T) {
 		}
 	}
 	if line == nil || !endedUnnamed(line) || line.GetTargetLabel() != "Pensantus" {
-		t.Errorf("the log's line = %v, want Teia ended on Pensantus", line)
+		t.Errorf("the log's line = %v, want a concentration ended on Pensantus, with no name", line)
 	}
 	if err := a.undo(t, a.master, e, a.log(t, a.master, e).GetUndoableEventId()); err != nil {
 		t.Fatalf("UndoLastAction() error = %v", err)

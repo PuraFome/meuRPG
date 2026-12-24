@@ -792,9 +792,9 @@ export const ConditionSourceSchema: GenMessage<ConditionSource> = /*@__PURE__*/
 
 /**
  * DuplicateRoll is the d20 rolled before an attack roll against a creature with illusory
- * duplicates (Reflexos), and what came of it. It is absent when no such d20 was rolled, and for
- * the attacker's player when they may not read the effect: that player reads an ordinary miss
- * (RN-10).
+ * duplicates (Reflexos), and what came of it. It is absent when no such d20 was rolled,
+ * and for every reader who may not read the effect, the attacker's player included: they
+ * read an ordinary miss (RN-10).
  *
  * @generated from message meurpg.play.v1.DuplicateRoll
  */
@@ -1229,8 +1229,9 @@ export enum AdvantageSourceKind {
   TARGET_EFFECT = 119,
 
   /**
-   * A ward on the target against attackers of certain creature types (Proteção contra o Bem e o
-   * Mal: disadvantage). Only the master reads it: a player reads "Outra fonte" and never the type
+   * A ward on the target against attackers of certain creature types (Proteção contra o Bem e Mal:
+   * disadvantage on its attack rolls, or advantage on the target's new save against a condition it
+   * gave). Only the master reads it: a player reads "Outra fonte" and never the type
    * (RN-10).
    *
    * @generated from enum value: ADVANTAGE_SOURCE_KIND_TARGET_WARD = 120;

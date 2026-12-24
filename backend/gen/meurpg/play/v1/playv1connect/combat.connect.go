@@ -259,10 +259,9 @@ type CombatServiceClient interface {
 	//
 	// Each combatant starts on the square of its character's token on the
 	// map, if it has one (snapped to a square) and nobody is on it, and unplaced
-	// otherwise: the master places it (MoveCombatant). A creature of more than one
-	// square needs its whole space free, and with no room on its token goes to the
-	// nearest square within four where it has it. Every NPC's initiative is rolled at
-	// once by the app, one roll for each copy (RN-19). The players roll
+	// otherwise: the master places it (MoveCombatant). A creature of more than
+	// one square needs its whole space free there. Every NPC's initiative is
+	// rolled at once by the app, one roll for each copy (RN-19). The players roll
 	// theirs (SubmitInitiative).
 	//
 	// With `monsters` ("Começar este combate", MR-043), the monsters of those SRD
@@ -516,9 +515,12 @@ type CombatServiceClient interface {
 	// walls, creatures and squares marked "Não dá para passar"), and one past the movement left is
 	// refused (TOO_FAR) unless `forced`. Out of its turn, and for a player's character, it stays free.
 	//
-	// The master's move and placement, forced too, need the whole space of the creature (Combatant.space_squares): a
-	// space past the edge of the map is SPACE_OFF_MAP, a wall on any square of it WALL_ON_SQUARE, and a creature it may
-	// not share with SQUARE_OCCUPIED, each with EncounterBlocked.space_squares when the creature takes more than one square. Columns, squares marked "Não dá para
+	// The master's move and placement, forced too, need room for the creature's space
+	// (Combatant.space_squares): a space past the edge of the map is SPACE_OFF_MAP; one whose walls
+	// leave no free block one size smaller is WALL_ON_SQUARE (for a creature of one square, a wall on
+	// its square); and a creature it may not share with, on a square it would hold, is
+	// SQUARE_OCCUPIED, each with EncounterBlocked.space_squares when the creature takes more than one
+	// square. Columns, squares marked "Não dá para
 	// passar" and shut doors do not keep the master out. A creature of one square dropped on creatures of one square
 	// only is not refused for them.
 	//
@@ -2689,10 +2691,9 @@ type CombatServiceHandler interface {
 	//
 	// Each combatant starts on the square of its character's token on the
 	// map, if it has one (snapped to a square) and nobody is on it, and unplaced
-	// otherwise: the master places it (MoveCombatant). A creature of more than one
-	// square needs its whole space free, and with no room on its token goes to the
-	// nearest square within four where it has it. Every NPC's initiative is rolled at
-	// once by the app, one roll for each copy (RN-19). The players roll
+	// otherwise: the master places it (MoveCombatant). A creature of more than
+	// one square needs its whole space free there. Every NPC's initiative is
+	// rolled at once by the app, one roll for each copy (RN-19). The players roll
 	// theirs (SubmitInitiative).
 	//
 	// With `monsters` ("Começar este combate", MR-043), the monsters of those SRD
@@ -2946,9 +2947,12 @@ type CombatServiceHandler interface {
 	// walls, creatures and squares marked "Não dá para passar"), and one past the movement left is
 	// refused (TOO_FAR) unless `forced`. Out of its turn, and for a player's character, it stays free.
 	//
-	// The master's move and placement, forced too, need the whole space of the creature (Combatant.space_squares): a
-	// space past the edge of the map is SPACE_OFF_MAP, a wall on any square of it WALL_ON_SQUARE, and a creature it may
-	// not share with SQUARE_OCCUPIED, each with EncounterBlocked.space_squares when the creature takes more than one square. Columns, squares marked "Não dá para
+	// The master's move and placement, forced too, need room for the creature's space
+	// (Combatant.space_squares): a space past the edge of the map is SPACE_OFF_MAP; one whose walls
+	// leave no free block one size smaller is WALL_ON_SQUARE (for a creature of one square, a wall on
+	// its square); and a creature it may not share with, on a square it would hold, is
+	// SQUARE_OCCUPIED, each with EncounterBlocked.space_squares when the creature takes more than one
+	// square. Columns, squares marked "Não dá para
 	// passar" and shut doors do not keep the master out. A creature of one square dropped on creatures of one square
 	// only is not refused for them.
 	//

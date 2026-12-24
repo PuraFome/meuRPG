@@ -123,8 +123,9 @@ enum AdvantageSourceKind {
   // An effect on the target that changes the attack rolls against it (Nublar: disadvantage). The
   // text names the effect; a player reads "Outra fonte" when the master hides it.
   ADVANTAGE_SOURCE_KIND_TARGET_EFFECT = 119;
-  // A ward on the target against attackers of certain creature types (Proteção contra o Bem e o
-  // Mal: disadvantage). Only the master reads it: a player reads "Outra fonte" and never the type
+  // A ward on the target against attackers of certain creature types (Proteção contra o Bem e Mal:
+  // disadvantage on its attack rolls, or advantage on the target's new save against a condition it
+  // gave). Only the master reads it: a player reads "Outra fonte" and never the type
   // (RN-10).
   ADVANTAGE_SOURCE_KIND_TARGET_WARD = 120;
   // A sense takes a circumstance away: a creature perceives the invisible one, so the invisibility
@@ -419,9 +420,9 @@ message ConditionSource {
 }
 
 // DuplicateRoll is the d20 rolled before an attack roll against a creature with illusory
-// duplicates (Reflexos), and what came of it. It is absent when no such d20 was rolled, and for
-// the attacker's player when they may not read the effect: that player reads an ordinary miss
-// (RN-10).
+// duplicates (Reflexos), and what came of it. It is absent when no such d20 was rolled,
+// and for every reader who may not read the effect, the attacker's player included: they
+// read an ordinary miss (RN-10).
 message DuplicateRoll {
   // The face of the d20, and the lowest face that sends the attack to a duplicate (6, 8 or 11 by
   // the duplicates left). Only the master and the attacker's player; 0 for anyone else.

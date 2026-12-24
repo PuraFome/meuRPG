@@ -1053,8 +1053,10 @@ type CastingTarget struct {
 	// it (5 ft a square); distance_known is false without a map, a grid or a token.
 	DistanceFt    int32 `protobuf:"varint,4,opt,name=distance_ft,json=distanceFt,proto3" json:"distance_ft,omitempty"`
 	DistanceKnown bool  `protobuf:"varint,5,opt,name=distance_known,json=distanceKnown,proto3" json:"distance_known,omitempty"`
-	// The weapons of this target, for a spell that is cast on a weapon (Arma Mágica); empty for any
-	// other spell. A player reads the weapons of the player characters in touch reach; an NPC's
+	// The weapons of this target, for the spells of the caster that are cast on a weapon
+	// (Arma Mágica); empty when the caster has no such spell. The list belongs to the
+	// target and is the same whatever spell is picked. A player reads the weapons of the
+	// player characters in touch reach; an NPC's
 	// weapons are the master's alone (RN-20).
 	WeaponChoices []*WeaponChoice `protobuf:"bytes,6,rep,name=weapon_choices,json=weaponChoices,proto3" json:"weapon_choices,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -2458,8 +2460,8 @@ type OutsideCastTarget struct {
 	// gave (13 + Dexterity), which is the one in use when it is better than the sheet's.
 	ArmorClass int32 `protobuf:"varint,8,opt,name=armor_class,json=armorClass,proto3" json:"armor_class,omitempty"`
 	// What a spell that leaves an effect did to this target, one line in Portuguese written by the
-	// server, as SpellTargetResult.effect_text_pt. A number that is the target's own is written only
-	// for the master, the caster's player and the target's player (RN-20).
+	// server, as SpellTargetResult.effect_text_pt. The whole line goes only to the master,
+	// the caster's player and the target's player (RN-20); empty for anyone else.
 	EffectTextPt  string `protobuf:"bytes,10,opt,name=effect_text_pt,json=effectTextPt,proto3" json:"effect_text_pt,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

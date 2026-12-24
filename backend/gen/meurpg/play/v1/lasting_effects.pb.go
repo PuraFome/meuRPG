@@ -190,7 +190,7 @@ const (
 	// Weapon damage added to the caster's hits (hit has the details): a card of the caster's.
 	EffectModifierKind_EFFECT_MODIFIER_KIND_WEAPON_HIT_DAMAGE EffectModifierKind = 27
 	// Attack rolls against the creature have disadvantage: from every attacker that relies on sight
-	// (Nublar), or from the kinds of creature that the effect wards off (Proteção contra o Bem e o Mal).
+	// (Nublar), or from the kinds of creature that the effect wards off (Proteção contra o Bem e Mal).
 	EffectModifierKind_EFFECT_MODIFIER_KIND_ATTACKED_DISADVANTAGE EffectModifierKind = 28
 	// Illusory duplicates of the creature (Reflexos): value is how many are left. An attack roll
 	// may go on one of them instead of the creature (DuplicateRoll).

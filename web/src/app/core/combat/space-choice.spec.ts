@@ -56,12 +56,12 @@ describe('chosenSpace: the space of the square chosen on "Mover"', () => {
   });
 
   it('is dashed on the whole space of a refused square, the creature in the way hatched', () => {
-    const tor = combatant({ id: 't', label: 'Tor', col: 4, row: 3 });
+    const ubaldo = combatant({ id: 't', label: 'Ubaldo', col: 4, row: 3 });
     const space = ask({
       at: { col: 3, row: 2 },
       refused: true,
       squeezes: null,
-      combatants: [bear, tor],
+      combatants: [bear, ubaldo],
     })!;
     expect(space.solid).toEqual([]);
     expect(keys(space.dashed)).toHaveLength(4);
@@ -69,8 +69,8 @@ describe('chosenSpace: the space of the square chosen on "Mover"', () => {
   });
 
   it('does not count the creature the mover drags as in the way', () => {
-    const tor = combatant({ id: 't', label: 'Tor', col: 6, row: 3 });
-    const space = ask({ combatants: [bear, tor], dragged: 't' })!;
+    const ubaldo = combatant({ id: 't', label: 'Ubaldo', col: 6, row: 3 });
+    const space = ask({ combatants: [bear, ubaldo], dragged: 't' })!;
     expect(keys(space.solid)).toEqual(['6,3', '7,3']);
     expect(keys(space.dashed)).toEqual(['6,4', '7,4']);
   });

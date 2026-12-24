@@ -235,7 +235,7 @@ describe("the master's line of a concentration", () => {
   it('puts what the spell keeps after the eye, then the hint, then the way to lose it', () => {
     const druid = acolyte({
       id: 's',
-      label: 'Sálvia',
+      label: 'Dandara',
       kind: CombatantKind.PLAYER,
       side: CombatantSide.PARTY,
       characterId: 'sc',

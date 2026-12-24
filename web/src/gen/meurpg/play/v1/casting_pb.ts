@@ -453,8 +453,10 @@ export type CastingTarget = Message<"meurpg.play.v1.CastingTarget"> & {
   distanceKnown: boolean;
 
   /**
-   * The weapons of this target, for a spell that is cast on a weapon (Arma Mágica); empty for any
-   * other spell. A player reads the weapons of the player characters in touch reach; an NPC's
+   * The weapons of this target, for the spells of the caster that are cast on a weapon
+   * (Arma Mágica); empty when the caster has no such spell. The list belongs to the
+   * target and is the same whatever spell is picked. A player reads the weapons of the
+   * player characters in touch reach; an NPC's
    * weapons are the master's alone (RN-20).
    *
    * @generated from field: repeated meurpg.play.v1.WeaponChoice weapon_choices = 6;
@@ -1293,8 +1295,8 @@ export type OutsideCastTarget = Message<"meurpg.play.v1.OutsideCastTarget"> & {
 
   /**
    * What a spell that leaves an effect did to this target, one line in Portuguese written by the
-   * server, as SpellTargetResult.effect_text_pt. A number that is the target's own is written only
-   * for the master, the caster's player and the target's player (RN-20).
+   * server, as SpellTargetResult.effect_text_pt. The whole line goes only to the master,
+   * the caster's player and the target's player (RN-20); empty for anyone else.
    *
    * @generated from field: string effect_text_pt = 10;
    */

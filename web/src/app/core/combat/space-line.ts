@@ -15,7 +15,7 @@ function sizeText(side: number): string {
   return `${metres} por ${metres}`;
 }
 
-/** "Tor está", "A e B estão", "A, B e C estão". */
+/** "Ubaldo está", "A e B estão", "A, B e C estão". */
 function areThere(who: readonly string[]): string {
   if (who.length === 1) {
     return `${who[0]} está`;

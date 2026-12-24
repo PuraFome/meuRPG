@@ -8,7 +8,9 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
-// The turn of a creature a player does not see lasts, for that player, until its saving throws are answered (RN-20).
+// The turn of a creature a player does not see lasts, for that player, until the saving throws that hold it are answered (RN-20).
+// (A save that holds nothing, as the one a player's damage asks of a creature they do not see, may still be open when
+// the turn passes.)
 
 // orderTurns gives each combatant its initiative and its place in the order, so the turns come in a known order, and
 // ends the turn that was shared before it.

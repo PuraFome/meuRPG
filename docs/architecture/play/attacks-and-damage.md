@@ -150,7 +150,7 @@ An attacker that is blinded, or whose blindsight, truesight or tremorsense reach
 - **When that is judged.** Once, when the duplicates' d20 is rolled.
   A public effect, one a viewer with no account would read (a character's public effect, or an NPC's with no fog), is read by every member, a player with no living character included: the roll keeps `everyone` (`mirror.Roll.Everyone`) and no list.
   Otherwise each player is judged with their own view of the combat (the combatants', the living party's and the fog sight's players), and the roll keeps their user IDs (`mirror.Roll.Readers`).
-  The answer, a retry, the log and Stroke of Luck follow that judgement, whatever a player sees later; the attacker's player is judged also when the master rolls for them, and the typed face and `DUPLICATE_ROLL_NEEDED` follow it.
+  The answer, a retry, the log and Stroke of Luck follow that judgement, whatever a player sees later; the attacker's player is judged also when the master rolls for them. The typed face and `DUPLICATE_ROLL_NEEDED` follow the caller's own reading: the master who rolls for a player always reads, so the master is asked for the face and may type it.
   Without `everyone`, the table screen and a player who is not in the list read an ordinary miss; the master needs no place in it.
   A held roll keeps the list or `everyone` with the face (`DuplicatePin.readers`, written by the server alone).
   The options of an attack say `duplicates` and `duplicate_from` on a target whose effect the viewer reads.

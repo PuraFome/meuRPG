@@ -103,7 +103,7 @@ An outlined creature gets nothing from being invisible, as attacker or target; a
 
 ## The spells that change a roll or a number
 
-Their entries are in `combat_effects.json`; the slot and, for Magic Weapon, the chosen weapon are worked into the effect at the cast (`shaping.DefAtCast`).
+Their entries are in `combat_effects.json`; the slot and, for Magic Weapon, the chosen weapon are worked into the effect at the cast (`effectmods.DefAtCast`).
 
 | Spell | What the effect holds | How it is read |
 | --- | --- | --- |
