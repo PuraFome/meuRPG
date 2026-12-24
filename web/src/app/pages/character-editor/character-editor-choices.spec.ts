@@ -992,6 +992,21 @@ describe('CharacterEditor, the ability score increase (#1704)', () => {
       await ctx.change({ className: 'class:rogue' });
       expect(blocked(ctx)).toBe(true);
     });
+
+    it('counts a picked increase as not saved, until the pick is taken back', async () => {
+      const ctx = await edit(['feature:asi-4']);
+      expect(ctx.cmp.draft.unsaved()).toBe(false);
+
+      await pickStrength(ctx);
+      expect(ctx.cmp.draft.unsaved()).toBe(true);
+
+      // "+1 em duas" asks for two abilities, so the pick of one is taken back.
+      ctx.el.querySelectorAll<HTMLInputElement>('app-ability-increases .mode__input')[1].click();
+      await wait(PAUSE);
+      await settle(ctx.fixture);
+      expect(ctx.cmp.picks.increasePicks().size).toBe(0);
+      expect(ctx.cmp.draft.unsaved()).toBe(false);
+    });
   });
 
   it('takes a refusal for a missing increase to "Habilidades" and its block', async () => {
