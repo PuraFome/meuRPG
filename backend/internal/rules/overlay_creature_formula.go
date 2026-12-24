@@ -321,7 +321,7 @@ var toHitTextRe = regexp.MustCompile(`[+-]\d+ to hit`)
 // points (the roll is cleared); armor class (its kind and notes are cleared); the damage bonus added once
 // to the first damage part of each attack action of the base; the attack bonus in place of the base's; the
 // extra traits after the base's; and the creature's own attacks after its actions, each an action with an
-// attack roll. The text of an action is the base's, except for the to-hit it states. base is not changed.
+// attack roll. The text of an action is the base's, except for the to-hit and the damage figures it states. base is not changed.
 // With the static values, it is the stat block the content keeps.
 // ok is false when an attack of r has dice that cannot be read.
 // The to-hit rewrite matches "+N to hit"; other wordings keep the base's text.
@@ -373,8 +373,7 @@ func applyToAction(a *srd51.MonsterAction, r ResolvedCreature) {
 		if r.DamageBonus != 0 && len(a.Damage) > 0 {
 			a.Damage = slices.Clone(a.Damage)
 			a.Damage[0].Dice = addDiceBonus(a.Damage[0].Dice, r.DamageBonus)
-			// The second figure is read from the text (ReadAttackFigures), so it takes the bonus there.
-			a.Desc = addFigureBonus(a.Desc, r.DamageBonus)
+			a.Desc = writeDamageBonus(a.Desc, a.Damage[0].Dice, r.DamageBonus)
 		}
 	}
 }

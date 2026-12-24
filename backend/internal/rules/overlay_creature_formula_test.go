@@ -529,6 +529,7 @@ func TestANoFormulaCreatureWithASaveKeepsItsBaseDC(t *testing.T) {
 	m.Actions = append([]srd51.MonsterAction(nil), m.Actions...)
 	m.Actions[0].Damage = append([]srd51.MonsterDamage(nil), m.Actions[0].Damage...)
 	m.Actions[0].Damage[0].Dice = "1d8+5"
+	m.Actions[0].Desc = strings.Replace(m.Actions[0].Desc, "7 (1d8 + 3) piercing", "9 (1d8 + 5) piercing", 1)
 	m.SpecialAbilities = append(append([]srd51.MonsterAbility(nil), m.SpecialAbilities...), srd51.MonsterAbility{Name: "Teia Densa", Desc: "Um texto."})
 	want := c.c.monsterDerived(&m)
 	wantPlan, err := c.c.planOf(&m)

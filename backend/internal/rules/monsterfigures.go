@@ -3,6 +3,7 @@ package rules
 import (
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -61,18 +62,36 @@ func ReadAttackFigures(desc string) AttackFigures {
 	return f
 }
 
-// addFigureBonus writes a damage bonus into the second figure of an attack's text, with its average, as the first
-// figure of the same hit gets it: the text is where the figure is read from.
-func addFigureBonus(desc string, bonus int) string {
-	m := figureRe.FindStringSubmatchIndex(desc)
-	if m == nil {
-		return desc
+// firstDamageRe is the first damage a hit's text states: its number, with its dice when it has them.
+var firstDamageRe = regexp.MustCompile(`Hit: (\d+(?: \([0-9d +\-]+\))?)`)
+
+// writeDamageBonus writes a damage bonus into an attack's text: the first figure reads dice, which are the first damage
+// part with the bonus in, and the second figure gets the same bonus, each with its average. The second figure is read
+// from the text (ReadAttackFigures), and no line of the text may be at odds with the dice the attack rolls.
+func writeDamageBonus(desc, dice string, bonus int) string {
+	if m := figureRe.FindStringSubmatchIndex(desc); m != nil {
+		second := addDiceBonus(strings.ReplaceAll(desc[m[2]:m[3]], " ", ""), bonus)
+		if text, ok := damageText(second); ok {
+			desc = desc[:m[0]] + strings.TrimSuffix(text, ")") + desc[m[3]:]
+		}
 	}
-	dice := addDiceBonus(strings.ReplaceAll(desc[m[2]:m[3]], " ", ""), bonus)
+	if m := firstDamageRe.FindStringSubmatchIndex(desc); m != nil {
+		if text, ok := damageText(dice); ok {
+			desc = desc[:m[2]] + text + desc[m[3]:]
+		}
+	}
+	return desc
+}
+
+// damageText is a damage as the SRD writes it, "7 (1d8 + 3)", or the number alone for a flat one.
+func damageText(dice string) (string, bool) {
 	f, ok := ParseDice(dice)
 	if !ok {
-		return desc
+		return "", false
 	}
-	average := f.Count*(f.Sides+1)/2 + f.Bonus
-	return desc[:m[0]] + fmt.Sprintf("%d (%s", average, dice) + desc[m[3]:]
+	if f.Count == 0 {
+		return strconv.Itoa(f.Bonus), true
+	}
+	spaced := strings.NewReplacer("+", " + ", "-", " - ").Replace(dice)
+	return fmt.Sprintf("%d (%s)", max(f.Count*(f.Sides+1)/2+f.Bonus, 0), spaced), true
 }
