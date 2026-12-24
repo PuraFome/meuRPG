@@ -286,6 +286,24 @@ describe('NpcCard, "Ações padrão"', () => {
     expect(t.header()).toBeUndefined();
   });
 
+  it('takes the Dodge line away while the creature cannot use it, and brings it back', () => {
+    const states = [create(CombatantEffectSchema, { kind: CombatantStateKind.DODGING })];
+    const t = render({ states, conditions: ['condition:stunned'] });
+    const line = 'está esquivando';
+    expect(t.said()).not.toContain(line);
+    t.fixture.componentRef.setInput('subject', { ...t.subject, conditions: [] });
+    t.fixture.detectChanges();
+    expect(t.said()).toContain(line);
+    const held = { walkDft: 0, flyDft: 0, swimDft: 0, climbDft: 0, burrowDft: 0 };
+    t.fixture.componentRef.setInput('subject', { ...t.subject, conditions: [], speedsNow: held });
+    t.fixture.detectChanges();
+    expect(t.said()).not.toContain(line);
+    const flying = { ...held, flyDft: 400 };
+    t.fixture.componentRef.setInput('subject', { ...t.subject, conditions: [], speedsNow: flying });
+    t.fixture.detectChanges();
+    expect(t.said()).toContain(line);
+  });
+
   it('says what was done, in a status that stays mounted', () => {
     expect(render().said()).toBe('');
     expect(render().el.querySelector('app-npc-status [role="status"]')).toBeTruthy();
