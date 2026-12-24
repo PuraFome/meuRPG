@@ -285,7 +285,7 @@ func (s *Service) endLongRestEffects(ctx context.Context, c *combatTx) error {
 // effectsToCombat runs when characters join a combat: their effects come into it with the
 // time they have left, in whole rounds (a partial round does not count: 59 seconds are 9
 // rounds), counted from the start of the first round. The record is the same: it only moves.
-func (s *Service) effectsToCombat(ctx context.Context, c *combatTx, all, added []playdb.Combatant) error {
+func (s *Service) effectsToCombat(ctx context.Context, c *combatTx, fight fightCasts, all, added []playdb.Combatant) error {
 	if err := s.carriedToCombat(ctx, c, all, added); err != nil {
 		return err
 	}
@@ -308,7 +308,7 @@ func (s *Service) effectsToCombat(ctx context.Context, c *combatTx, all, added [
 		if i < 0 {
 			continue
 		}
-		if err := s.bringEffectIn(ctx, c, all, added[i], r); err != nil {
+		if err := s.bringEffectIn(ctx, c, fight, all, added[i], r); err != nil {
 			return err
 		}
 		touched = append(touched, added[i].ID)
@@ -324,11 +324,8 @@ func (s *Service) effectsToCombat(ctx context.Context, c *combatTx, all, added [
 }
 
 // bringEffectIn moves the record of an effect on a character into the combat, on its combatant.
-func (s *Service) bringEffectIn(ctx context.Context, c *combatTx, all []playdb.Combatant, target playdb.Combatant, r playdb.CharacterEffect) error {
-	casterCombatant, err := casterOfEffect(ctx, c, all, r)
-	if err != nil {
-		return err
-	}
+func (s *Service) bringEffectIn(ctx context.Context, c *combatTx, fight fightCasts, all []playdb.Combatant, target playdb.Combatant, r playdb.CharacterEffect) error {
+	casterCombatant := fight.sourceOf(all, r)
 	p := combatEffectParamsOf(c, r, target, endsInCombat(c, all, r, casterCombatant, target))
 	if casterCombatant != nil {
 		p.SourceID = &casterCombatant.ID

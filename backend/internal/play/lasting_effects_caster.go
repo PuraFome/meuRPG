@@ -13,12 +13,17 @@ import (
 // on every target, so an effect of an active cast names the combatant of its caster as its source while it is in the
 // fight. The clock of the effect is its own.
 
-// linkCasters runs when combatants join a combat: the effects with no source of the active casts of a character in the
-// fight get its combatant as their source.
-func linkCasters(ctx context.Context, c *combatTx) error {
+// fightCasts is one read of a fight for the casters of its effects: the combatants, with what they concentrate on, and the
+// live casts of their characters.
+type fightCasts struct {
+	cs    []playdb.Combatant
+	casts []playdb.SpellCast
+}
+
+func castsOfFight(ctx context.Context, c *combatTx) (fightCasts, error) {
 	cs, err := listCombatants(ctx, c)
 	if err != nil {
-		return err
+		return fightCasts{}, err
 	}
 	var ids []string
 	for _, a := range cs {
@@ -26,15 +31,18 @@ func linkCasters(ctx context.Context, c *combatTx) error {
 			ids = append(ids, a.CharacterID)
 		}
 	}
-	if len(ids) == 0 {
-		return nil
-	}
 	casts, err := c.q.ListLiveSpellCastsOfCasters(ctx, ids)
 	if err != nil {
-		return fmt.Errorf("list the casters' casts: %w", err)
+		return fightCasts{}, fmt.Errorf("list the casters' casts: %w", err)
 	}
-	for _, r := range casts {
-		who, ok := casterCombatantOf(cs, r.CasterID, r.SpellKey, r.Concentrating)
+	return fightCasts{cs, casts}, nil
+}
+
+// linkCasters runs when combatants join a combat: the effects with no source of the active casts of a character in the
+// fight get its combatant as their source.
+func linkCasters(ctx context.Context, c *combatTx, f fightCasts) error {
+	for _, r := range f.casts {
+		who, ok := casterCombatantOf(f.cs, r.CasterID, r.SpellKey, r.Concentrating)
 		if r.Status != castActive || !ok {
 			continue
 		}
@@ -62,32 +70,21 @@ func casterCombatantOf(cs []playdb.Combatant, characterID, spellKey string, conc
 	return cs[i], true
 }
 
-// casterOfEffect is the combatant, among all of the fight, that is the source of an effect a character brings into it; nil
-// with none. The combatants are read again for what they concentrate on (carryCasts).
-func casterOfEffect(ctx context.Context, c *combatTx, all []playdb.Combatant, r playdb.CharacterEffect) (*playdb.Combatant, error) {
+// sourceOf is the combatant, among all of the fight, that is the source of an effect a character brings into it; nil with
+// none. An effect whose group is no cast is read by its own source key.
+func (f fightCasts) sourceOf(all []playdb.Combatant, r playdb.CharacterEffect) *playdb.Combatant {
 	if r.SourceCharacterID == nil {
-		return nil, nil
-	}
-	casts, err := c.q.ListLiveSpellCastsOfCaster(ctx, *r.SourceCharacterID)
-	if err != nil {
-		return nil, fmt.Errorf("list the caster's casts: %w", err)
+		return nil
 	}
 	spell, concentrating := r.SourceKey, false
-	if i := slices.IndexFunc(casts, func(cast playdb.SpellCast) bool { return cast.ID == r.GroupID }); i >= 0 {
-		spell, concentrating = casts[i].SpellKey, casts[i].Concentrating
+	if i := slices.IndexFunc(f.casts, func(cast playdb.SpellCast) bool { return cast.ID == r.GroupID && cast.CasterID == *r.SourceCharacterID }); i >= 0 {
+		spell, concentrating = f.casts[i].SpellKey, f.casts[i].Concentrating
 	}
-	now, err := listCombatants(ctx, c)
-	if err != nil {
-		return nil, err
+	who, ok := casterCombatantOf(f.cs, *r.SourceCharacterID, spell, concentrating)
+	if i := slices.IndexFunc(all, func(o playdb.Combatant) bool { return o.ID == who.ID }); ok && i >= 0 {
+		return &all[i]
 	}
-	who, ok := casterCombatantOf(now, *r.SourceCharacterID, spell, concentrating)
-	if !ok {
-		return nil, nil
-	}
-	if i := slices.IndexFunc(all, func(o playdb.Combatant) bool { return o.ID == who.ID }); i >= 0 {
-		return &all[i], nil
-	}
-	return nil, nil
+	return nil
 }
 
 // castGroupsOf says which effects with no source come from a cast, by their group: a player reads them as from a caster

@@ -377,10 +377,14 @@ func (s *Service) joinOwnCreatures(ctx context.Context, c *combatTx, j *joining,
 // settleJoined puts everybody in the turn order and returns it with the combatants added, as
 // they are now in the order.
 func (s *Service) settleJoined(ctx context.Context, c *combatTx, j *joining) (order, added []playdb.Combatant, err error) {
-	if err := s.effectsToCombat(ctx, c, j.all, j.added); err != nil {
+	fight, err := castsOfFight(ctx, c)
+	if err != nil {
 		return nil, nil, err
 	}
-	if err := linkCasters(ctx, c); err != nil {
+	if err := s.effectsToCombat(ctx, c, fight, j.all, j.added); err != nil {
+		return nil, nil, err
+	}
+	if err := linkCasters(ctx, c, fight); err != nil {
 		return nil, nil, err
 	}
 	order, err = saveOrder(ctx, c.q, j.all, orderCombatants(j.all))
