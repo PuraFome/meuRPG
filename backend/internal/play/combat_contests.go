@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
+	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -97,23 +98,40 @@ func spendAction(ctx context.Context, c *combatTx, who playdb.Combatant) error {
 	return nil
 }
 
-// applyGrapple makes the target Grappled by the grappler and keeps who holds it; UpsertHold says when taken_ft is not 0.
-func applyGrapple(ctx context.Context, c *combatTx, grappler, target playdb.Combatant, escapeDC *int32, madeBy string) error {
-	if err := setConditionsOf(ctx, c, target, withCondition(target.Conditions, condGrappled)); err != nil {
+// applyGrapple makes the target Grappled by the grappler, restrained too when the grip says so and the target is not
+// immune, and keeps who holds it; UpsertHold says when taken_ft is not 0.
+func applyGrapple(ctx context.Context, c *combatTx, grappler, target playdb.Combatant, escapeDC *int32, madeBy string, action *string, restrains bool) error {
+	old, err := holdOfGrappled(ctx, c, target.ID)
+	if err != nil {
+		return err
+	}
+	if restrains {
+		immune, err := c.immuneToCondition(ctx, target, condRestrained)
+		if err != nil {
+			return err
+		}
+		restrains = !immune
+	}
+	conditions, byHold := statblock.Restraint(withCondition(target.Conditions, condGrappled), target.EffectConditions, old.Restrained, restrains)
+	if err := setConditionsOf(ctx, c, target, conditions); err != nil {
 		return err
 	}
 	ft, _ := distanceFt(grappler, target)
 	if err := c.q.UpsertHold(ctx, playdb.UpsertHoldParams{
-		GrappledID: target.ID, EncounterID: c.enc.ID, GrapplerID: grappler.ID, EscapeDc: escapeDC, CreatedAt: c.now, MadeBy: madeBy, ReachRule: int32(playv1.MasterRule_MASTER_RULE_REACH), Feet: ft,
+		GrappledID: target.ID, EncounterID: c.enc.ID, GrapplerID: grappler.ID, EscapeDc: escapeDC, CreatedAt: c.now, ActionKey: action, Restrained: byHold, MadeBy: madeBy, ReachRule: int32(playv1.MasterRule_MASTER_RULE_REACH), Feet: ft,
 	}); err != nil {
 		return fmt.Errorf("keep the hold: %w", err)
 	}
 	return nil
 }
 
-// releaseHold ends a grapple: the condition and the hold go.
+// releaseHold ends a grapple: the condition, the restraint the hold gave and the hold go.
 func releaseHold(ctx context.Context, c *combatTx, grappled playdb.Combatant) error {
-	if err := setConditionsOf(ctx, c, grappled, withoutCondition(grappled.Conditions, condGrappled)); err != nil {
+	h, err := holdOfGrappled(ctx, c, grappled.ID)
+	if err != nil {
+		return err
+	}
+	if err := setConditionsOf(ctx, c, grappled, statblock.LetGo(grappled.Conditions, grappled.EffectConditions, h.Restrained)); err != nil {
 		return err
 	}
 	if err := c.q.DeleteHold(ctx, grappled.ID); err != nil {
@@ -147,7 +165,7 @@ func settleContest(ctx context.Context, c *combatTx, row playdb.CombatContest, w
 		if immune, err := c.immuneToCondition(ctx, defender, "condition:grappled"); err != nil || immune {
 			return contestResolved, contestLineGrappleFailed, err
 		}
-		return contestResolved, contestLineGrappled, applyGrapple(ctx, c, initiator, defender, row.EscapeDc, row.ID)
+		return contestResolved, contestLineGrappled, applyGrapple(ctx, c, initiator, defender, row.EscapeDc, row.ID, nil, false)
 	case purposeEscape:
 		if !won {
 			return contestResolved, contestLineEscapeFailed, nil
@@ -1485,7 +1503,8 @@ func (s *Service) holdEnds(ctx context.Context, c *combatTx, by map[string]playd
 // Conditions, Grappled): the condition ends when the grappler is incapacitated (or out of the
 // fight), or when an effect removes the grappled creature from the grappler's reach (a push, a
 // forced move, a teleport); and when the master took the condition off, the hold goes with it.
-func (s *Service) pruneHolds(ctx context.Context, c *combatTx) error {
+// gone is a combatant about to be deleted, "" for none: its holds end as if it were out of the fight.
+func (s *Service) pruneHolds(ctx context.Context, c *combatTx, gone string) error {
 	if c.enc.ID == "" {
 		return nil
 	}
@@ -1498,6 +1517,7 @@ func (s *Service) pruneHolds(ctx context.Context, c *combatTx) error {
 		return err
 	}
 	by := combatantsByID(cs)
+	delete(by, gone)
 	for _, h := range holds {
 		ends, err := s.holdEnds(ctx, c, by, h)
 		if err != nil {
@@ -1513,10 +1533,10 @@ func (s *Service) pruneHolds(ctx context.Context, c *combatTx) error {
 	return nil
 }
 
-// endHold lets go of a hold that ended: the condition goes when the creature still carries
-// it, and the row goes either way.
+// endHold lets go of a hold that ended: the conditions it gave go from a creature still in
+// the fight, and the row goes either way.
 func endHold(ctx context.Context, c *combatTx, by map[string]playdb.Combatant, h playdb.CombatHold) error {
-	if grappled, ok := by[h.GrappledID]; ok && isGrappled(grappled) {
+	if grappled, ok := by[h.GrappledID]; ok {
 		return releaseHold(ctx, c, grappled)
 	}
 	if err := c.q.DeleteHold(ctx, h.GrappledID); err != nil {

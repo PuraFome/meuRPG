@@ -60,6 +60,11 @@ const (
 	MasterRule_MASTER_RULE_GRAPPLE_SIZE MasterRule = 10
 	// More targets, or rays, than the spell takes with this slot (SRD 5.1, "Spellcasting", "Targets").
 	MasterRule_MASTER_RULE_TARGET_COUNT MasterRule = 11
+	// The target of the grapple of a creature's hit is bigger than the attack's text takes (SRD 5.1, "Monsters").
+	MasterRule_MASTER_RULE_ATTACK_GRAPPLE_SIZE MasterRule = 13
+	// The creature already holds as many as the attack takes, so it cannot use it on another target (SRD 5.1,
+	// "Monsters"). Asked at the attack roll.
+	MasterRule_MASTER_RULE_ATTACK_ALREADY_HOLDS MasterRule = 14
 )
 
 // Enum value maps for MasterRule.
@@ -77,6 +82,8 @@ var (
 		9:  "MASTER_RULE_ACTION_RANGE",
 		10: "MASTER_RULE_GRAPPLE_SIZE",
 		11: "MASTER_RULE_TARGET_COUNT",
+		13: "MASTER_RULE_ATTACK_GRAPPLE_SIZE",
+		14: "MASTER_RULE_ATTACK_ALREADY_HOLDS",
 	}
 	MasterRule_value = map[string]int32{
 		"MASTER_RULE_UNSPECIFIED":              0,
@@ -91,6 +98,8 @@ var (
 		"MASTER_RULE_ACTION_RANGE":             9,
 		"MASTER_RULE_GRAPPLE_SIZE":             10,
 		"MASTER_RULE_TARGET_COUNT":             11,
+		"MASTER_RULE_ATTACK_GRAPPLE_SIZE":      13,
+		"MASTER_RULE_ATTACK_ALREADY_HOLDS":     14,
 	}
 )
 
@@ -194,7 +203,11 @@ type MasterRuleBreak struct {
 	// destination of a teleport).
 	TargetId string `protobuf:"bytes,3,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
 	// TARGET_COUNT: the most targets, or rays, the spell takes. 0 for the other rules.
-	Limit         int32 `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
+	Limit int32 `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
+	// ATTACK_GRAPPLE_SIZE: the biggest size the attack grapples, as the SRD's word ("Medium"). Empty for the other rules.
+	MaxSize string `protobuf:"bytes,5,opt,name=max_size,json=maxSize,proto3" json:"max_size,omitempty"`
+	// ATTACK_ALREADY_HOLDS: who the creature holds with this attack now, combatant ids. Empty for the other rules.
+	HeldIds       []string `protobuf:"bytes,6,rep,name=held_ids,json=heldIds,proto3" json:"held_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -257,6 +270,20 @@ func (x *MasterRuleBreak) GetLimit() int32 {
 	return 0
 }
 
+func (x *MasterRuleBreak) GetMaxSize() string {
+	if x != nil {
+		return x.MaxSize
+	}
+	return ""
+}
+
+func (x *MasterRuleBreak) GetHeldIds() []string {
+	if x != nil {
+		return x.HeldIds
+	}
+	return nil
+}
+
 var File_meurpg_play_v1_rule_warning_proto protoreflect.FileDescriptor
 
 const file_meurpg_play_v1_rule_warning_proto_rawDesc = "" +
@@ -264,13 +291,15 @@ const file_meurpg_play_v1_rule_warning_proto_rawDesc = "" +
 	"!meurpg/play/v1/rule_warning.proto\x12\x0emeurpg.play.v1\"~\n" +
 	"\x11MasterRuleWarning\x120\n" +
 	"\x05rules\x18\x01 \x03(\x0e2\x1a.meurpg.play.v1.MasterRuleR\x05rules\x127\n" +
-	"\x06breaks\x18\x02 \x03(\v2\x1f.meurpg.play.v1.MasterRuleBreakR\x06breaks\"\x93\x01\n" +
+	"\x06breaks\x18\x02 \x03(\v2\x1f.meurpg.play.v1.MasterRuleBreakR\x06breaks\"\xc9\x01\n" +
 	"\x0fMasterRuleBreak\x12.\n" +
 	"\x04rule\x18\x01 \x01(\x0e2\x1a.meurpg.play.v1.MasterRuleR\x04rule\x12\x1d\n" +
 	"\n" +
 	"missing_ft\x18\x02 \x01(\x05R\tmissingFt\x12\x1b\n" +
 	"\ttarget_id\x18\x03 \x01(\tR\btargetId\x12\x14\n" +
-	"\x05limit\x18\x04 \x01(\x05R\x05limit*\xfb\x02\n" +
+	"\x05limit\x18\x04 \x01(\x05R\x05limit\x12\x19\n" +
+	"\bmax_size\x18\x05 \x01(\tR\amaxSize\x12\x19\n" +
+	"\bheld_ids\x18\x06 \x03(\tR\aheldIds*\xc6\x03\n" +
 	"\n" +
 	"MasterRule\x12\x1b\n" +
 	"\x17MASTER_RULE_UNSPECIFIED\x10\x00\x12\x1b\n" +
@@ -285,7 +314,9 @@ const file_meurpg_play_v1_rule_warning_proto_rawDesc = "" +
 	"\x18MASTER_RULE_ACTION_RANGE\x10\t\x12\x1c\n" +
 	"\x18MASTER_RULE_GRAPPLE_SIZE\x10\n" +
 	"\x12\x1c\n" +
-	"\x18MASTER_RULE_TARGET_COUNT\x10\vB\xbe\x01\n" +
+	"\x18MASTER_RULE_TARGET_COUNT\x10\v\x12#\n" +
+	"\x1fMASTER_RULE_ATTACK_GRAPPLE_SIZE\x10\r\x12$\n" +
+	" MASTER_RULE_ATTACK_ALREADY_HOLDS\x10\x0eB\xbe\x01\n" +
 	"\x12com.meurpg.play.v1B\x10RuleWarningProtoP\x01Z<github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1;playv1\xa2\x02\x03MPX\xaa\x02\x0eMeurpg.Play.V1\xca\x02\x0eMeurpg\\Play\\V1\xe2\x02\x1aMeurpg\\Play\\V1\\GPBMetadata\xea\x02\x10Meurpg::Play::V1b\x06proto3"
 
 var (

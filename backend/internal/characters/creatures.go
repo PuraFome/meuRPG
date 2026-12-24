@@ -440,7 +440,7 @@ func creatureActionToProto(a rules.CreatureAction) *rulesv1.CreatureAction {
 			act.ReachFt, act.RangeFt, act.LongRangeFt = i32(at.ReachFt), i32(at.RangeFt), i32(at.LongRangeFt)
 		}
 		if h := p.HitCondition; h != nil {
-			act.HitCondition = &rulesv1.CreatureHitCondition{ConditionKey: h.ConditionKey, ConditionPt: h.ConditionNamePT, EscapeDc: i32(h.EscapeDC), MaxSize: h.MaxSize}
+			act.HitCondition = &rulesv1.CreatureHitCondition{ConditionKey: h.ConditionKey, ConditionPt: h.ConditionNamePT, EscapeDc: i32(h.EscapeDC), MaxSize: h.MaxSize, Restrained: h.Restrained, MaxHeld: i32(h.MaxHeld)}
 		}
 		if ar := p.Area; ar != nil {
 			act.Area = &rulesv1.CreatureArea{Shape: creatureAreaShapeToProto[ar.Shape], SizeFt: i32(ar.SizeFt), WidthFt: i32(ar.WidthFt)}

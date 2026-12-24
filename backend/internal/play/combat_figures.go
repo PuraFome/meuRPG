@@ -32,6 +32,11 @@ func (s *Service) fillFigures(ctx context.Context, campaignID string, opts *rule
 		return err
 	}
 	statblock.Figures(opts, targets, plan, sheet.Attacks, statblock.State{Chosen: who.AttackFigures, HalfHP: halfHitPoints(who)})
+	holds, err := s.queries.ListHolds(ctx, who.EncounterID)
+	if err != nil {
+		return err
+	}
+	statblock.Held(targets, plan, sheet.Attacks, holdsAs(holds), who.ID)
 	return nil
 }
 

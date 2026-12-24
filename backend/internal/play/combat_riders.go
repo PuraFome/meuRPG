@@ -245,6 +245,9 @@ func (s *Service) UseHitRider(
 	if err != nil {
 		return nil, err
 	}
+	if err := refuseConfirmed(ctx, req.Msg); err != nil {
+		return nil, err
+	}
 	return s.useHitRider(ctx, m, req.Msg)
 }
 
@@ -306,6 +309,7 @@ func (s *Service) answerRider(ctx context.Context, c *combatTx, m authz.Membersh
 			Rider: &riderEvent{Choice: choice, Result: riderDecl, Reminder: true},
 		})
 	}
+	c.warn.Confirm(msg.GetConfirmedRules()...)
 	if err := s.riderHeld(ctx, c); err != nil {
 		return actionEvent{}, err
 	}

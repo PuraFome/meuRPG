@@ -11,6 +11,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
 	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
@@ -83,8 +84,14 @@ func (s *Service) answerCreatureRider(ctx context.Context, c *combatTx, m authz.
 		return nil
 	}
 	re.Result = riderApplied
+	if statblock.TooBig(plan.HitCondition, target.Size) {
+		c.warn.Note(rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_ATTACK_GRAPPLE_SIZE, Breaker: attacker.ID, Target: target.ID, MaxSize: plan.HitCondition.MaxSize})
+	}
+	if err := c.settleRules(ctx, attacker.ID, nil); err != nil { // what the request confirmed is on c.warn already
+		return err
+	}
 	if hc := plan.HitCondition; hc != nil {
-		if err := s.grapplingRider(ctx, c, attacker, target, hc, conv.OrZero(row.PendingID), re); err != nil {
+		if err := s.grapplingRider(ctx, c, attacker, target, plan, conv.OrZero(row.PendingID), re); err != nil {
 			return err
 		}
 	}
@@ -97,7 +104,8 @@ func (s *Service) answerCreatureRider(ctx context.Context, c *combatTx, m authz.
 // grapplingRider gives the condition a hit gives with no save, and notes the escape DC. A grapple makes the attacker's
 // hold, as a won contest does, taking over another creature's unless the attacker cannot hold the target any more; an
 // immune target gets neither.
-func (s *Service) grapplingRider(ctx context.Context, c *combatTx, attacker, target playdb.Combatant, hc *rules.ActionHitCondition, pending string, re *riderEvent) error {
+func (s *Service) grapplingRider(ctx context.Context, c *combatTx, attacker, target playdb.Combatant, plan rules.ActionPlan, pending string, re *riderEvent) error {
+	hc := plan.HitCondition
 	dc := conv.Int32(hc.EscapeDC)
 	re.ConditionKey, re.ConditionName, re.EscapeDC = hc.ConditionKey, hc.ConditionNamePT, dc
 	if hc.ConditionKey == condGrappled && isGrappled(target) {
@@ -117,7 +125,7 @@ func (s *Service) grapplingRider(ctx context.Context, c *combatTx, attacker, tar
 		return nil
 	}
 	re.Given = true // nothing was set on a target already grappled, and the hold is new all the same
-	return applyGrapple(ctx, c, attacker, target, &dc, pending)
+	return applyGrapple(ctx, c, attacker, target, &dc, pending, &plan.Key, hc.Restrained)
 }
 
 // savingRider has the server roll the target's save against the DC of the attack, as a spell's, opens the

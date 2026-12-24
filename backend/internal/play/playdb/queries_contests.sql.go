@@ -1130,16 +1130,17 @@ func (q *Queries) UpsertHiding(ctx context.Context, arg UpsertHidingParams) erro
 }
 
 const upsertHold = `-- name: UpsertHold :exec
-INSERT INTO combat_holds (grappled_id, encounter_id, grappler_id, escape_dc, created_at, taken_ft)
-VALUES ($1, $2, $3, $4, $5, CASE WHEN EXISTS (
+INSERT INTO combat_holds (grappled_id, encounter_id, grappler_id, escape_dc, created_at, action_key, restrained, taken_ft)
+VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN EXISTS (
     SELECT 1 FROM session_events e
     WHERE e.encounter_id = $2
-      AND ((e.kind = 'contest_started' AND e.payload->'contest'->>'contest_id' = $6::TEXT)
-        OR (e.kind = 'attack_rolled' AND e.payload->>'pending_id' = $6::TEXT))
-      AND e.payload->'rules_passed' @> jsonb_build_array($7::INT4)
-) THEN $8::INT4 ELSE 0 END)
+      AND ((e.kind = 'contest_started' AND e.payload->'contest'->>'contest_id' = $8::TEXT)
+        OR (e.kind = 'attack_rolled' AND e.payload->>'pending_id' = $8::TEXT))
+      AND e.payload->'rules_passed' @> jsonb_build_array($9::INT4)
+) THEN $10::INT4 ELSE 0 END)
 ON CONFLICT (grappled_id) DO UPDATE
-SET grappler_id = excluded.grappler_id, escape_dc = excluded.escape_dc, taken_ft = excluded.taken_ft, created_at = excluded.created_at
+SET grappler_id = excluded.grappler_id, escape_dc = excluded.escape_dc, taken_ft = excluded.taken_ft, created_at = excluded.created_at,
+    action_key = excluded.action_key, restrained = excluded.restrained
 `
 
 type UpsertHoldParams struct {
@@ -1148,6 +1149,8 @@ type UpsertHoldParams struct {
 	GrapplerID  string
 	EscapeDc    *int32
 	CreatedAt   time.Time
+	ActionKey   *string
+	Restrained  bool
 	MadeBy      string
 	ReachRule   int32
 	Feet        int32
@@ -1155,7 +1158,8 @@ type UpsertHoldParams struct {
 
 // taken_ft is the feet between the two only when the master confirmed past the reach what gave the hold (the rule kept on
 // the `contest_started` event of its contest, or on the `attack_rolled` event of the damage its hit made, #1252), else 0.
-// made_by is that contest or that pending damage.
+// made_by is that contest or that pending damage. action_key is the stat block's action whose hit made the hold, and
+// restrained says the hold is what restrains the creature.
 func (q *Queries) UpsertHold(ctx context.Context, arg UpsertHoldParams) error {
 	_, err := q.db.Exec(ctx, upsertHold,
 		arg.GrappledID,
@@ -1163,6 +1167,8 @@ func (q *Queries) UpsertHold(ctx context.Context, arg UpsertHoldParams) error {
 		arg.GrapplerID,
 		arg.EscapeDc,
 		arg.CreatedAt,
+		arg.ActionKey,
+		arg.Restrained,
 		arg.MadeBy,
 		arg.ReachRule,
 		arg.Feet,

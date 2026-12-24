@@ -692,7 +692,7 @@ func (s *Service) settleChange(ctx context.Context, c *combatTx) error {
 		return err
 	}
 	// A grapple ends when its grappler is incapacitated or the grappled creature leaves its reach.
-	if err := s.pruneHolds(ctx, c); err != nil {
+	if err := s.pruneHolds(ctx, c, ""); err != nil {
 		return err
 	}
 	// The reaction windows that stopped being valid close, what the ones that are all answered held goes on, and the

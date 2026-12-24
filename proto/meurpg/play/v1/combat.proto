@@ -2782,6 +2782,9 @@ message UseHitRiderRequest {
   string rider_id = 3;
   HitRiderChoice choice = 4;
   string idempotency_key = 5;
+  // The rules the master goes past on a creature's rider (ATTACK_GRAPPLE_SIZE), after a MasterRuleWarning. A player
+  // never sends it.
+  repeated MasterRule confirmed_rules = 7;
 }
 
 // UseHitRiderResponse returns the combat.
@@ -4797,6 +4800,9 @@ message AttackTargets {
   // attacker is left out of a weapon attack's list and listed in a spell
   // attack's (any spell attack): a caster may target itself.
   repeated TargetInReach targets = 2;
+  // A creature's grapple that takes no other target: who it holds now with this attack, as many as it takes. Another
+  // target is warned at the roll (ATTACK_ALREADY_HOLDS). The master alone reads it.
+  repeated string held_ids = 4;
 }
 
 // CreatureActionTargets lists who one action of a stat block can pick.

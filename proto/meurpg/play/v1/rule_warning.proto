@@ -38,6 +38,11 @@ enum MasterRule {
   MASTER_RULE_GRAPPLE_SIZE = 10;
   // More targets, or rays, than the spell takes with this slot (SRD 5.1, "Spellcasting", "Targets").
   MASTER_RULE_TARGET_COUNT = 11;
+  // The target of the grapple of a creature's hit is bigger than the attack's text takes (SRD 5.1, "Monsters").
+  MASTER_RULE_ATTACK_GRAPPLE_SIZE = 13;
+  // The creature already holds as many as the attack takes, so it cannot use it on another target (SRD 5.1,
+  // "Monsters"). Asked at the attack roll.
+  MASTER_RULE_ATTACK_ALREADY_HOLDS = 14;
 }
 
 // MasterRuleWarning is the error detail of a `failed_precondition` of a master's call that breaks rules the request does
@@ -66,4 +71,8 @@ message MasterRuleBreak {
   string target_id = 3;
   // TARGET_COUNT: the most targets, or rays, the spell takes. 0 for the other rules.
   int32 limit = 4;
+  // ATTACK_GRAPPLE_SIZE: the biggest size the attack grapples, as the SRD's word ("Medium"). Empty for the other rules.
+  string max_size = 5;
+  // ATTACK_ALREADY_HOLDS: who the creature holds with this attack now, combatant ids. Empty for the other rules.
+  repeated string held_ids = 6;
 }

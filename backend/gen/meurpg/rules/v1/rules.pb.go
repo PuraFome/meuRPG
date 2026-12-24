@@ -14588,7 +14588,11 @@ type CreatureHitCondition struct {
 	EscapeDc int32 `protobuf:"varint,3,opt,name=escape_dc,json=escapeDc,proto3" json:"escape_dc,omitempty"`
 	// The biggest size the target may have, as the SRD's word ("Large"); empty when
 	// any size is grappled.
-	MaxSize       string `protobuf:"bytes,4,opt,name=max_size,json=maxSize,proto3" json:"max_size,omitempty"`
+	MaxSize string `protobuf:"bytes,4,opt,name=max_size,json=maxSize,proto3" json:"max_size,omitempty"`
+	// The target is restrained until the grapple ends.
+	Restrained bool `protobuf:"varint,5,opt,name=restrained,proto3" json:"restrained,omitempty"`
+	// How many creatures the attack holds at once; 0 when the text sets no limit.
+	MaxHeld       int32 `protobuf:"varint,6,opt,name=max_held,json=maxHeld,proto3" json:"max_held,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -14649,6 +14653,20 @@ func (x *CreatureHitCondition) GetMaxSize() string {
 		return x.MaxSize
 	}
 	return ""
+}
+
+func (x *CreatureHitCondition) GetRestrained() bool {
+	if x != nil {
+		return x.Restrained
+	}
+	return false
+}
+
+func (x *CreatureHitCondition) GetMaxHeld() int32 {
+	if x != nil {
+		return x.MaxHeld
+	}
+	return 0
 }
 
 // CreatureArea is the area an action affects, as the SRD words it.
@@ -16119,12 +16137,16 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\rhit_condition\x18\x12 \x01(\v2%.meurpg.rules.v1.CreatureHitConditionR\fhitCondition\x121\n" +
 	"\x04area\x18\x13 \x01(\v2\x1d.meurpg.rules.v1.CreatureAreaR\x04area\x127\n" +
 	"\afigures\x18\x15 \x03(\v2\x1d.meurpg.rules.v1.DamageFigureR\afigures\x12$\n" +
-	"\x0etext_says_more\x18\x14 \x01(\bR\ftextSaysMore\"\x96\x01\n" +
+	"\x0etext_says_more\x18\x14 \x01(\bR\ftextSaysMore\"\xd1\x01\n" +
 	"\x14CreatureHitCondition\x12#\n" +
 	"\rcondition_key\x18\x01 \x01(\tR\fconditionKey\x12!\n" +
 	"\fcondition_pt\x18\x02 \x01(\tR\vconditionPt\x12\x1b\n" +
 	"\tescape_dc\x18\x03 \x01(\x05R\bescapeDc\x12\x19\n" +
-	"\bmax_size\x18\x04 \x01(\tR\amaxSize\"|\n" +
+	"\bmax_size\x18\x04 \x01(\tR\amaxSize\x12\x1e\n" +
+	"\n" +
+	"restrained\x18\x05 \x01(\bR\n" +
+	"restrained\x12\x19\n" +
+	"\bmax_held\x18\x06 \x01(\x05R\amaxHeld\"|\n" +
 	"\fCreatureArea\x128\n" +
 	"\x05shape\x18\x01 \x01(\x0e2\".meurpg.rules.v1.CreatureAreaShapeR\x05shape\x12\x17\n" +
 	"\asize_ft\x18\x02 \x01(\x05R\x06sizeFt\x12\x19\n" +

@@ -290,7 +290,7 @@ func (f *attackFlow) prepare(ctx context.Context) error {
 	}
 	// What is found on the map and in the economy: the master can still answer an offer's question (cover does not refuse him),
 	// so only a readied attack's refusal is final.
-	for _, phase := range []func(context.Context) error{f.checkEconomy, f.readCover, f.checkAmmunition} {
+	for _, phase := range []func(context.Context) error{f.checkEconomy, f.checkGrip, f.readCover, f.checkAmmunition} {
 		if err := phase(ctx); err != nil {
 			return rpcerr.FinalIf(f.readied != nil, err)
 		}

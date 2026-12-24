@@ -3208,6 +3208,10 @@ message CreatureHitCondition {
   // The biggest size the target may have, as the SRD's word ("Large"); empty when
   // any size is grappled.
   string max_size = 4;
+  // The target is restrained until the grapple ends.
+  bool restrained = 5;
+  // How many creatures the attack holds at once; 0 when the text sets no limit.
+  int32 max_held = 6;
 }
 
 // CreatureAreaShape is the shape of a CreatureArea.
