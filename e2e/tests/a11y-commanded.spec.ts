@@ -42,7 +42,7 @@ async function expectBarAboveTabs(page: Page): Promise<void> {
 
 // A creature that acts with its owner's bonus action (#874): the master's "Ordem de iniciativa" with the creature under its
 // owner, the owner's tab with the row that opens the creature, the creature's page free and commanded, the master's "Ordem"
-// with its row open, another player's order (the strip below 1280 px), the master acting for the owner with the warning on
+// with its row open, the master's offer that asks who left a reach, another player's order (the strip below 1280 px), the master acting for the owner with the warning on
 // screen and the notice of the creature at 0 PV, at a phone, a tablet and a computer.
 async function scanCommandedScreens(browser: Browser, colorScheme: 'light' | 'dark'): Promise<void> {
   const contexts = await Promise.all(
@@ -89,6 +89,12 @@ async function scanCommandedScreens(browser: Browser, colorScheme: 'light' | 'da
     await expect(tab).toContainText('Age agora');
     await expect(p.getByText('O Canhão já agiu neste turno.').first()).toBeVisible();
     await scanWidths(p, 'O canhão comandado', () => p.getByRole('heading', { name: 'O Canhão age com a sua ação bônus' }));
+
+    // The cannon took its order: on its owner's turn the master says who left a reach, the owner or the cannon.
+    await m.goto(sessionRoute(campaignId));
+    await m.getByRole('button', { name: 'Oferecer ataque de oportunidade' }).click();
+    await scanWidths(m, 'O mestre diz quem saiu do alcance', () => m.getByRole('radiogroup', { name: 'Quem saiu do alcance?' }));
+    await m.getByRole('button', { name: 'Não oferecer' }).click();
 
     await m.goto(sessionRoute(campaignId));
     const line = () => m.locator('app-order-list').getByRole('listitem').filter({ hasText: 'Age com a ação bônus de Sálvia' });
