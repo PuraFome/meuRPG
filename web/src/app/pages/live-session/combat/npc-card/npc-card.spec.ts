@@ -233,9 +233,7 @@ describe('NpcCard: the idempotency key follows the target', () => {
       fixture.detectChanges();
       await fixture.whenStable();
       fixture.detectChanges();
-      return (fixture.nativeElement as HTMLElement)
-        .querySelector('#roll-why')
-        ?.textContent?.trim();
+      return (fixture.nativeElement as HTMLElement).querySelector('#roll-why')?.textContent?.trim();
     };
     expect(await why([healing])).toContain('Role a cura anterior antes de rolar outro ataque.');
     expect(await why([healing, { ...healing, id: 'p2', healing: false }])).toContain(
