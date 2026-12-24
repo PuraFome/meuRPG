@@ -571,7 +571,8 @@ func (s *Service) summonStanding(d rules.Derived, spellKey string, ritualSpell b
 // creatureDerived is the stat block of a creature as the combat reads it: the
 // SRD creature's numbers, and what the spell lets it attack with. A creature
 // that may not attack (a familiar) has no attacks and no Attack action; one that
-// attacks only with its reaction keeps its attacks for the opportunity attack.
+// attacks as a reaction (the Pact of the Chain's) keeps its attacks listed, which
+// play enables when its warlock can give one up.
 // No creature casts a spell here.
 func creatureDerived(content *rules.Content, key, attack string) (rules.Derived, bool) {
 	return creatureDerivedFrom(content, key, attack, nil)
@@ -644,10 +645,10 @@ func (s *Service) CreatureSheet(ctx context.Context, tx pgx.Tx, campaignID, crea
 }
 
 // CreatureTurnOptions implements play.CombatRoster: what the creature can do
-// now, from its stat block and what it used this turn. A creature that attacks
-// only with its reaction shows its attacks disabled (REACTION_ONLY): the app
-// offers them when a move leaves its reach. False for a key that is not a
-// creature of the content (SRD or the table's).
+// now, from its stat block and what it used this turn. The familiar of the Pact
+// of the Chain (attack "reaction") comes with its attacks disabled: play sets
+// them by whether its warlock can give up an attack. False for a key that is not
+// a creature of the content (SRD or the table's).
 func (s *Service) CreatureTurnOptions(ctx context.Context, tx pgx.Tx, campaignID, creatureID, monsterKey, attack string, turn link.Turn) (*rulesv1.TurnOptions, bool, error) {
 	content, err := s.contentFor(ctx, tx, campaignID)
 	if err != nil {

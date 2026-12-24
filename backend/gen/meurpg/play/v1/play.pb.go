@@ -660,14 +660,19 @@ type CastSummonRequest struct {
 	// True: cast as a ritual, spending no slot (Convocar Familiar, by a
 	// character that casts rituals). False: cast with `slot`.
 	Ritual bool `protobuf:"varint,4,opt,name=ritual,proto3" json:"ritual,omitempty"`
-	// The slot, for a cast that is not a ritual.
+	// The slot, for a cast that is not a ritual. With `granted_by`, it is the slot that pays the feature's summon
+	// (see `granted_by`).
 	Slot *SpellSlot `protobuf:"bytes,5,opt,name=slot,proto3" json:"slot,omitempty"`
 	// What it brings.
 	Summon *SummonChoice `protobuf:"bytes,6,opt,name=summon,proto3" json:"summon,omitempty"`
 	// A UUID the app generates once for this casting and sends again on a retry.
 	IdempotencyKey string `protobuf:"bytes,7,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// The feature that gives the summon (its key, SummonSpellOptions.granted_by): the casting spends a use of
-	// the feature's resource, and is neither a ritual nor cast with a slot. Empty for the character's own spells.
+	// the feature's resource and is never a ritual. When the summon's `slot_min_level` is above 0 and no use is
+	// left, `slot` (normal or pact, of at least that circle) pays instead: the slot is spent, the circle changes
+	// nothing and it is not a spell cast. Refused: a slot when `slot_min_level` is 0 or the circle is below it
+	// (invalid_argument), a slot while a use is left (failed_precondition, no detail), no free slot of the circle
+	// (NO_SLOT) and no use with no slot (NO_USES). Empty for the character's own spells.
 	GrantedBy     string `protobuf:"bytes,8,opt,name=granted_by,json=grantedBy,proto3" json:"granted_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

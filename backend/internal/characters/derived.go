@@ -327,7 +327,16 @@ func attackToProto(a rules.Attack) *rulesv1.Attack {
 		Magical:             a.Magical,
 		MagicBonus:          i32(a.MagicBonus),
 		InfusionNamePt:      a.InfusionNamePT,
+		BonusParts:          bonusPartsToProto(a.DamageBonuses),
 	}
+}
+
+func bonusPartsToProto(bonuses []rules.DamageBonus) []*rulesv1.AttackBonusPart {
+	var out []*rulesv1.AttackBonusPart
+	for _, b := range bonuses {
+		out = append(out, &rulesv1.AttackBonusPart{Amount: i32(b.Amount), DamageTypeKey: b.DamageType, DamageTypePt: b.DamageTypeNamePT})
+	}
+	return out
 }
 
 func actionToProto(a rules.Action) *rulesv1.Action {

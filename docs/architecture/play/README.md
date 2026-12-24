@@ -143,6 +143,13 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 | `play/puzzlekinds` | The kinds of puzzle (lights, lock, pillars, riddle, sequence, cipher): how each checks what the master wrote, starts, moves, is solved, and its fewest moves |
 | `play/waitline` | What the open reaction windows a member does not answer say of the wait: who is waited for and what the first of them holds |
 | `play/vitalsdiff` | What a change of a character's vitals is: the changes a heal and a damage on a beast form ask for, the states one ended, the payload of the event of a correction (the numbers before and after) and what a resource pool of the vitals reads as (uses left, name, recharge) |
+| `play/command` | When a creature does what its owner gives it, over plain values: the attack a warlock gives up to the familiar of the Pact of the Chain, and options turned off with a reason |
+| `play/seat` | Where a creature that its owner's bonus action commands sits in the order, when it is in the turn and until when it stays |
+| `play/summoned` | What a casting that brings creatures records, over plain values: where a creature came from, the casting the roster keeps and the spell its concentration is on |
+| `play/coverwire` | Taking a cover off what an attacker ignores it for, in a target list's entry and for a spell |
+| `play/resourcepool` | A combatant found in the combat as the API says it, and the empty target list of a resource's action |
+| `play/featureuse` | A feature's use read from a sheet and from the options of a turn |
+| `play/critrule` | The table's critical rule as the rules read it |
 
 A function of `play` that takes no `context.Context`, reads no query and is no `Service` method (a rule, a text builder, a calculation over plain values) moves with its tests when a change edits it, or the PR says why it cannot. The candidates are advantage, the log's text, the contests' calculations and the pure part of the undo kinds. A move lowers the cap by the lines that left `play`.
 

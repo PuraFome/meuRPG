@@ -65,6 +65,7 @@ Nothing here is drawn for a player, and no panel is rebuilt for it: the existing
   A failed read says "Não foi possível ler as cargas do grupo.", and an empty party says "Nenhum personagem do grupo tem itens com cargas nem munição."
   "Descanso" is two equal outlined buttons under "Você vê o que volta para cada um e confirma antes.". "Efeitos em jogo" has one row per effect ("Armadura Arcana · Pensantus", the duration and "Os jogadores veem: o dono") with "Encerrar" as a text action, "Adicionar efeito" and "Exaustão" in the header, and "Passar o tempo" as four equal outlined buttons (1 min, 10 min, 1 hora, 8 horas) that pass the time at once; "Outro tempo" opens the seconds field.
   "Magias" counts the casts that wait in amber; a waiting cast is a line on the warning surface ("Pensantus conjura Identificar como ritual. 10 minutos, desde 20:31.") with an outlined "Concluir", and "O que foi conjurado nesta sessão · 4" is a fold.
+  Mending on the caster's creatures: the cast sheet lists them as target cards ("Sua criatura"), one or none, a full one off with its reason; the waiting line of such a cast asks "Soma dos dados de 2d6", and the log says "Relógio recuperou 9 PV." to the master and the caster's player.
 - **Conversa** is a rail (`shared/session-rail`) from 1024 px, its top level with the tab row, with the heading row (the icon, "Conversa", "4 na mesa" with its icon): a sticky `complementary` column beside the board as tall as the screen, with its own scroll. From 768 to 1023 px it is the board's fourth tab, "Conversa" (with the unread count in words), so it is never only at the bottom of a long page; on a phone it is the pinned nav's "Conversa". The composer keeps its draft across tab changes because the conversation is one component, not one per tab.
 - **Phone:** there is no "Mapa" tab; the map is a fold of "Cena" ("Mapa · <nome do mapa>"), and the scene's actions, clues and hooks fold too. The page uses the pinned nav (above) instead of the tab list.
 
@@ -102,7 +103,7 @@ It is made to be read from a sofa, so its type is large: from 1600 px every size
 - **The map** (`app-tv-map`) is the player's map component with its zoom, fit and full-screen buttons off, as tall as its card allows: the picture never pushes the legend out of the card.
   A map with the fog on is drawn from the group's tiles, black where the group does not see.
 - **"Ordem"** has one row per combatant the table sees: the token, the name and one word (RN-20), "Vez" for whoever has the turn (a larger token), and "Vez do mestre" with an eye-off icon when the turn is one the table does not see; the round is in the title.
-  A player's character or creature with no initiative reads "Esperando a iniciativa".
+  A player's character or creature with no initiative reads "Esperando a iniciativa", except a commanded creature, which never waits for one.
   One that is down or out keeps its word.
   When the list is longer than the room, the last rows are replaced by "+N".
 - **The fog card** (`app-tv-fog-card`): a map icon, "O mapa fica na tela de cada um." and "A névoa está ligada e cada jogador vê só o que o próprio personagem vê.", in a panel in the place of the map, only in a combat whose map the fog hides (the order, the rolls and the log stay).

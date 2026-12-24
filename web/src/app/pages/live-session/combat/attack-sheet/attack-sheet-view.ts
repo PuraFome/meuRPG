@@ -92,7 +92,8 @@ export function sheetTargetRows(
     attackTargetRows({
       opportunity: data.opportunity,
       thrown,
-      asReaction: data.asReaction ?? false,
+      // The familiar's attack is a reaction too, with its own reach and range: not an opportunity attack's 5 ft.
+      asReaction: !!data.asReaction && !data.givenUpAttack,
       targets: data.targets,
       attack,
       casterId: data.attackerId,

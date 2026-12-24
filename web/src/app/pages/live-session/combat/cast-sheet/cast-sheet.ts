@@ -53,11 +53,6 @@ import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import { injectSheet } from '../../../../shared/sheet/sheet-host';
 import { SlotPicker } from '../../../../shared/slot-picker/slot-picker';
-import { openSpellDetails } from '../../../../shared/spell-details/open-spell-details';
-import {
-  spellDetailsFromGen,
-  withoutMaterial,
-} from '../../../../shared/spell-details/spell-details-map';
 import { SpellHelp } from '../../../../shared/spell-details/spell-help';
 import { ConditionPicker } from '../../casting/condition-picker/condition-picker';
 import { AbilityPicker } from '../../effects/ability-picker/ability-picker';
@@ -79,6 +74,8 @@ import { CastArea } from './cast-area';
 import { CastCaller } from './cast-caller';
 import { CastChoices } from './cast-choices';
 import { CastDamage } from './cast-damage';
+import { CastDamageRoll } from './cast-damage-roll';
+import { describeSpell } from './cast-describe';
 import { CastDuplicates } from './cast-duplicates';
 import { DuplicateDie } from '../duplicates/duplicate-die';
 import { D20_FIELDS, CastMode } from './cast-mode';
@@ -136,6 +133,7 @@ let nextId = 0;
     MatButtonModule,
     MetamagicPicker,
     MatIconModule,
+    CastDamageRoll,
     MultiRoll,
     RollModePicker,
     ReleaseBandView,
@@ -426,28 +424,15 @@ export class CastSheet {
     }
   }
 
-  /** The "?" in the header: the spell's description over this sheet, so the slot and the targets chosen stay. */
+  protected async rollParts(sums: number[]): Promise<void> {
+    if (await this.damage.rollParts(sums)) {
+      this.s.typing.set(false);
+    }
+  }
+
+  /** The "?" in the header: the spell's description over this sheet. */
   protected describe(): void {
-    const { campaignId, spellKey, name } = this.data;
-    openSpellDetails(
-      this.dialog,
-      this.bottomSheet,
-      {
-        namePt: name,
-        load: async () => {
-          const details = await this.catalog.details(campaignId, spellKey);
-          if (!details) {
-            throw new Error('spell details unavailable');
-          }
-          const vm = spellDetailsFromGen(details);
-          // A grant that waives the material takes the "M" off the component line (the text goes with it).
-          return this.ch.viaGrant() && this.ch.grant?.noMaterialComponents
-            ? withoutMaterial(vm, this.ch.grant.sourceNamePt)
-            : vm;
-        },
-      },
-      true,
-    );
+    describeSpell(this.dialog, this.bottomSheet, this.catalog, this.data, this.ch);
   }
 
   protected async close(): Promise<void> {

@@ -176,7 +176,7 @@ export class LiveSessionEvents {
 
   /** The combat on screen: the news is applied in place, or the combat is read again. */
   private combatHandlers(generation: number) {
-    const { parts, loader, view } = this;
+    const { state, parts, loader, view } = this;
     return {
       onEncounterChanged: (change) => {
         // A combat without a map has no fog and no traps (RN-25): the hint says the mode, and nothing of the map is read for it.
@@ -233,7 +233,10 @@ export class LiveSessionEvents {
         }
         // A move says only the square: what a big creature squeezes at its new place comes with the combat.
         const shown = parts.combat.encounter()?.combatants ?? [];
-        if (moveNeedsRead(shown, move.combatantId) || !parts.combat.applyMove(move)) {
+        if (
+          moveNeedsRead(shown, move.combatantId) ||
+          !parts.combat.applyMove(move, state.isMaster())
+        ) {
           void loader.loadCombat(generation);
         }
       },

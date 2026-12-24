@@ -179,6 +179,9 @@ type Build struct {
 	// Infusions are the live infusion records of the character as holder (infusion.go). The loader sets them; the sheet
 	// never stores them.
 	Infusions []InfusionRecord `json:",omitempty"`
+	// NotPlayerCharacter says the sheet is an NPC's: the cast options of table features (SpellModifiers) are a
+	// player's character's, so nothing adds them to its attack lines. The zero value is a player's sheet.
+	NotPlayerCharacter bool `json:",omitempty"`
 	// Cantrips are level-0 spells. SpellsKnown is the list of spells the
 	// character knows (the wizard's spellbook, the sorcerer's known
 	// spells). SpellsPrepared are the prepared ones, for classes that
@@ -1150,6 +1153,13 @@ func (a Attack) InBothHands() bool {
 	return a.TwoHanded || a.Grip == GripTwoHands
 }
 
+// DamageBonus is a fixed damage of a type other than the attack line's, which a table feature (Key, named NamePT)
+// adds to each hit of it. A critical hit does not double it.
+type DamageBonus struct {
+	Key, NamePT, DamageType, DamageTypeNamePT string
+	Amount                                    int
+}
+
 // Attack is one line of the sheet's attacks: a weapon or an attack cantrip.
 type Attack struct {
 	// Grip is how a versatile weapon is held; the attack rolls the dice of its grip.
@@ -1204,6 +1214,9 @@ type Attack struct {
 	// SpellDice is the plain dice a cantrip rolls at the character's level ("3d8"),
 	// without the damage modifier; empty for a weapon and for a creature's attack.
 	SpellDice string
+	// DamageBonuses are the fixed damages of other types a cantrip's hit also deals; the one of the line's own
+	// type is in Damage and DamageDice.
+	DamageBonuses []DamageBonus `json:",omitempty"`
 	// Light is a melee weapon with the light property: the only kind of
 	// Two-Weapon Fighting (the attack and the bonus action attack).
 	Light bool

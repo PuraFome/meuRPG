@@ -110,7 +110,7 @@ export class CombatAttackCalls {
           : 'sum' in die
             ? { case: 'typedSum', value: die.sum }
             : { case: undefined },
-      ...(choice
+      ...(choice?.extras
         ? {
             selectedExtras: choice.extras.map((x) => ({
               key: x.key,
@@ -118,6 +118,10 @@ export class CombatAttackCalls {
               pact: x.pact,
             })),
             extrasChosen: true,
+          }
+        : {}),
+      ...(choice
+        ? {
             // One of the two keys on each entry: the server refuses both, and an empty one reads as no key.
             typedParts: (choice.typedParts ?? []).map((t) =>
               'damageType' in t

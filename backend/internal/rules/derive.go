@@ -234,6 +234,7 @@ func deriverOf(b Build, c *content, lost map[string]*LostPrerequisite) *deriver 
 	x.itemModifiers()
 	x.infusionStatuses()
 	x.resourcesAndActions()
+	x.cantripOptions() // after the options are worked out: they need the resources
 	x.effectHints()
 	x.choiceEffects()
 	x.checkChoices()

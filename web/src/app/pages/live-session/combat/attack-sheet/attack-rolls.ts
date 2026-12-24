@@ -14,6 +14,7 @@ import type {
   PowerAttackOption,
   RollDie,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import { creatureRefusal } from '../../../../core/combat/commanded-words';
 import {
   awaitsReaction,
   openPendingDamages,
@@ -24,7 +25,6 @@ import type { CombatClient } from '../../../../core/combat/combat-client';
 import { attackResult } from '../../../../core/combat/combat-client-wire';
 import type {
   AttackDie,
-  AttackEffects,
   DamageDie,
   ModeChoice,
   PairDie,
@@ -51,6 +51,7 @@ import { runBusy } from '../../../../shared/sheet/run-busy';
 import { DUPLICATE_REFUSAL, isDuplicateRefusal } from '../../../../core/combat/duplicates';
 import { type DuplicatesState, targetsNow } from '../duplicates/duplicates-state';
 import type { AttackDamage } from './attack-damage';
+import { attackEffects } from './attack-effects';
 import {
   EFFECT_DIE_FACES,
   attackShow,
@@ -177,7 +178,7 @@ export class AttackRolls {
               mode,
               data.catchWindowId ?? '',
               {
-                ...this.effectsOf(extra, maneuverKey, trade, spend),
+                ...attackEffects(data, extra, maneuverKey, trade, spend),
                 ...(dup ? { duplicateD20Face: dup } : {}),
                 confirmedRules,
               },
@@ -196,24 +197,6 @@ export class AttackRolls {
       },
       (err) => this.fail(err),
     );
-  }
-
-  /** What rides on the attack besides the d20: the effects' dice, the table die, the power attack trade and the Inspiração. */
-  private effectsOf(
-    extra: readonly number[],
-    maneuverKey: string,
-    trade: ReturnType<PowerTrade['picked']>,
-    spend: boolean,
-  ): AttackEffects {
-    const { data } = this.s;
-    return {
-      extraDieFaces: extra,
-      useExtraAction: data.useExtraAction ?? false,
-      ...(maneuverKey ? { maneuverKey } : {}),
-      ...(trade ? { powerAttackKey: trade.key } : {}),
-      legendaryOption: data.legendary?.option ?? '',
-      ...(spend ? { spendFavor: true } : {}),
-    };
   }
 
   async rollDamage(
@@ -379,7 +362,7 @@ export class AttackRolls {
     if (refusal.more > 0) {
       this.extraFields.set(genericDieFields(refusal.more, EFFECT_DIE_FACES));
     }
-    this.s.error.set(refusal.message);
+    this.s.error.set(creatureRefusal(err, this.s.data.order?.creature) || refusal.message);
   }
 
   /** The screen was older than the combat: the target has duplicates. Nothing was spent; the field appears, the number

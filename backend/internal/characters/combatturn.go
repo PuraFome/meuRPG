@@ -100,7 +100,7 @@ func (s *Service) fullFighter(ctx context.Context, q *charactersdb.Queries, cont
 	if err != nil {
 		return rules.Derived{}, err
 	}
-	d := derive(content, full, beast, active, id, infusions)
+	d := derive(content, full, beast, active, id, infusions, kind != kindPlayer)
 	d.ArmorUntrained = armorTrainingOf(d, kind, beast)
 	if kind != kindPlayer {
 		d = withoutStates(d)
@@ -327,7 +327,7 @@ func combatAttack(a rules.Attack) link.Attack {
 		Beams: a.Beams, Light: a.Light, Unarmed: a.Key == rules.UnarmedStrikeKey, MartialArts: a.MartialArts, AbilityMod: a.AbilityMod,
 		Ability: string(a.Ability), Finesse: a.Finesse, TwoHanded: a.InBothHands(), Weapon: a.Kind == "weapon",
 		Magical: a.Magical, Silvered: a.Silvered, Adamantine: a.Adamantine, Properties: slices.Clone(a.Properties), Proficient: a.Proficient,
-		Ammunition: a.AmmunitionKey, Carried: a.Carried, Enchantable: a.Mundane,
+		Ammunition: a.AmmunitionKey, Bonuses: a.DamageBonuses, Carried: a.Carried, Enchantable: a.Mundane,
 	}
 }
 

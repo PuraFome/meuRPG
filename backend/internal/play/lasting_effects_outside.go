@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/vitalsdiff"
+
 	"github.com/jackc/pgx/v5"
 
 	"connectrpc.com/connect"
@@ -56,7 +58,7 @@ func (s *Service) outsideVitals(ctx context.Context, tx pgx.Tx, campaignID, char
 	if err != nil {
 		return 0, false, err
 	}
-	return int(v.GetExhaustionLevel()), isDownIn(v), nil
+	return int(v.GetExhaustionLevel()), vitalsdiff.IsDown(v), nil
 }
 
 // outsideTrapCreature is what a trap reads about a character out of a combat: its effects' conditions

@@ -567,12 +567,12 @@ If it does not, everyone uses the type the master picks.
 
 In a battle with several identical NPCs, each rolls its own initiative; the group does not roll together.
 
-- The app rolls every NPC copy at once, one roll each (d20 plus the sheet's bonus). The player rolls their own, in the app or typing the physical d20 (RN-18). The one exception is the creatures of a single summon of a player character, which share one roll.
+- The app rolls every NPC copy at once, one roll each (d20 plus the sheet's bonus). The player rolls their own, in the app or typing the physical d20 (RN-18). The exceptions are the creatures of a single summon of a player character, which share one roll, and a creature its owner's bonus action commands, which rolls none.
 - The order is the highest total, then the highest bonus, and when both tie the master decides. Combat starts only with all initiatives in.
 - **Coming into a running fight.** The master may bring a player's character into a fight that is running, with its hit points, effects, form, concentration and creatures, and no initiative.
   Its player rolls it, in the app or typing the d20, with everything that touches that roll at the setup, or the master does.
   Until then it waits last, is given no turn, and the fight goes on.
-  The whole table and the table screen read that it, or a creature of its, still waits for its initiative; of an NPC, never.
+  The whole table and the table screen read that it, or a creature of its, still waits for its initiative; of an NPC, never, nor of a commanded creature, which has none to roll.
   Once rolled it acts from its place: this round if that comes after the turn that is running, otherwise the next; with the same total as the group on turn, it joins that group from the next round.
   Until its first turn begins, the player and the master read whether the character acts in this round or in the next.
   A question about that d20 (Lucky, a Bardic Inspiration die) waits until it is answered, in any round.
@@ -892,16 +892,40 @@ Members read the campaign's content, except creatures (below); only the master w
 - **A table spell can summon creatures.** They are the table's or the SRD's.
   They follow the rules of the SRD's summoning spells: the slot, concentration, replacement, dismissal and undo.
   The number of creatures may depend on the caster and on the slot used.
+  A summon can say that the owner's bonus action commands the creature, within a distance (5 to 600 feet) or none.
+  In a combat such a creature has no initiative and no turn: it sits right after its owner and acts on its owner's turn, the turn it is made included.
+  Its economy, its effects and the areas on it count with its owner's turn; with the owner dead, when the order passes the owner's place.
+  It has no reaction.
+  A summon cast in a fight asks no initiative roll for it.
+  The first thing it does on its owner's turn, a walk or an action, spends the owner's bonus action.
+  After that it walks as its speed allows and takes one action until the owner's turn ends.
+  It walks, stands up, attacks and uses the actions of text of its entry (the "Canhão" has its "Disparo" and, say, a flash of light).
+  "Usar" spends the action as an attack does and writes one line with the action's name; it rolls nothing.
+  The owner and the master read the text of the action.
+  It has no Dash, Dodge, Disengage, Hide, Help, readied action, grapple, shove or extra action.
+  No order can be given when the creature cannot act, the owner cannot act or is down, the bonus action is used or the creature is past the distance, and each has its own reason.
+  The distance is measured when the bonus action is spent and not again; without a map nothing is measured.
+  The master who uses the creature's own controls spends as the owner does, with a warning for a used bonus action and for the distance.
+  Putting its token elsewhere is free.
+  When the owner has no player, the master's drag on the turn is a paid walk and is refused like a player's; "Mover mesmo assim" puts the token there and spends nothing.
+  Undoing what the creature did gives back the bonus action only when that was the first thing.
+  Another player reads that the creature is there, never its hit points, its movement, its distance or why an order is refused.
   Players read the creatures as for any summon.
   The caster is offered the names of the creatures (no numbers) when choosing which to bring.
 - **A table feature can summon creatures.** A class, subclass, race trait or background feature, or a feature the master adds to a class as its own entry, may bring creatures of the table or of the SRD.
   They follow the same rules as a summoning spell: concentration, replacement, dismissal and undo.
   The feature says how many creatures come, how many at a time, the turn and what a new casting does to the old ones.
   It also says how fast it casts and how long it lasts.
+  A character's creature whose table summon states a time says until when it stays ("Fica por até 1 hora.") on its card, on its page and in a combat, to the master and its owner's player.
+  As a spell's summon, it can say that the owner's bonus action commands the creature, within a distance (5 to 600 feet) or none; in a combat it sits and acts as that one does.
   Each casting spends one use of a resource of the feature (or of its class).
   The uses come back through the resource's own recharge.
-  The feature spends no slot, so a higher slot changes nothing and `slot()` is 0 in its count.
-  The undo gives the use back.
+  The use pays first.
+  The entry can name the lowest circle of a spell slot that may pay once the use is gone.
+  Then the caster chooses a normal or pact slot of that circle or higher, and the app spends it.
+  A higher circle changes nothing, and `slot()` is 0 in the count.
+  A slot paid this way is not a spell cast, so the bonus action spell limit ignores it.
+  The undo gives back the use or the slot.
   A player reads the creatures as for any summon.
   A player who holds none does not read the creatures of the feature in the table's list or on a creature's page.
   A player who holds the feature reads the names of its creatures (no numbers) when choosing which to bring.
@@ -1022,6 +1046,9 @@ Members read the campaign's content, except creatures (below); only the master w
   Only a resistance or an immunity to bludgeoning, piercing or slashing can take a qualifier.
   The qualifier is nonmagical, or nonmagical unless silvered, or nonmagical unless adamantine.
   An entry is added to the base's and never replaces or narrows them.
+  An entry can also set its ability scores (1 to 30), its speeds (0 to 600 feet), its size, up to 8 actions that are a name and a text, and the dice Mending gives back. Each one left empty keeps the base's.
+  The scores count for the checks, saving throws and initiative the base does not list, and for the jumps; they change no to-hit, damage, listed saving throw or listed skill.
+  An edit of these applies to the creatures already given; one in a fight keeps the speeds, size, jumps, initiative bonus and hit points it joined with, while its saves, checks, passive Perception, stat block and text actions follow the entry, as the resistances do. The creature editor has no field for them: they come with a content pack, and editing the creature keeps them.
   If the base already resists a type, a qualified entry for that type does not remove the base's resistance.
   An edit of these entries applies to the creatures already given: the entry holds them, and a creature reads them from it.
   Its numbers can be formulas of its owner: hit points, armor class, the damage bonus, the attack bonus, and the to-hit and damage bonus of each own attack.
@@ -1337,6 +1364,7 @@ Legal play does not warn, except for a step of a Multiattack or for a bonus acti
 | A spell's range | A listed target, the point of an area, a spell rolled as an attack, the square of a teleport or a touch (Revivify included) past the range, in a combat or outside one |
 | Reach | An attack past the weapon's reach or a ranged attack's long range; a grapple or a shove past the creature's natural reach; Help past 1.5 m |
 | A stat block action's distance | A creature the action picks, farther than the distance the action's text gives, in feet (RN-38) |
+| A command's distance | A walk, stand up, attack or action of a creature its owner's bonus action commands, farther from the owner than its entry states |
 | Total cover | An attack or a spell aimed at a target in total cover |
 | The action, the bonus action, the reaction | A part of the turn that is already used |
 | The attacks | An attack after the last one the Attack action or the Multiattack gives |
@@ -1503,6 +1531,10 @@ In a combat the spells are cast there.
   A class with Ritual Casting does it: the bard from the spells known, the cleric and the druid from the prepared ones, the wizard from the spellbook.
   Two warlock features are the exceptions.
   The Pact of the Chain casts Find Familiar as a ritual without knowing it.
+  Its familiar attacks only as one attack its warlock gives up (SRD 5.1, "Pact of the Chain").
+  The warlock is on turn, able to act, and has the action free or an attack of the Attack action left; a cantrip or another action leaves none.
+  The attack spends the familiar's reaction and that attack of the warlock, for the master too.
+  That familiar has no opportunity attack, no other reaction attack and no readied attack.
   The Book of Ancient Secrets invocation (Livro de Segredos Antigos) keeps two 1st-level rituals of any class in the warlock's Book of Shadows.
   They are known and not prepared, do not count against the spells known, and are cast only as rituals, never with a slot.
   The invocation also lets the warlock cast as a ritual a spell it knows that has the ritual tag and is on the character's warlock list, the patron's expanded list included.
@@ -1512,10 +1544,18 @@ In a combat the spells are cast there.
 - **A cast that takes time has two steps.** Starting it spends nothing, and the caster concentrates on the casting from the start. When the master concludes it, the slot is spent and the spell takes effect. If the concentration breaks, the cast fails. A combat that starts does not cancel it: the caster spends the action each turn, and the cast can be concluded only outside the combat. The app keeps no clock.
 - **Duration** is game time, never the wall clock. A lasting spell ends when the master ends it, when the caster stops concentrating or casts another concentration spell, or when a rest covers the whole duration (a short rest is 1 hour, a long rest 8). After damage outside a combat, the master's hit point correction returns the concentration DC (RN-22), and 0 hit points ends the concentration.
 - **What the app applies:** healing with one roll for the whole cast (app dice or the typed sum, RN-18), plus the Life Domain features; the temporary hit points of False Life, which do not stack; Mage Armor; Aid, which raises the maximum and current hit points of each player character it reaches and takes the bonus back when it ends; and summons, as in a combat. Every other effect is recorded and the master narrates it.
+- **Mending on creatures.** A character who casts Mending may aim it at one of their own living creatures whose entry states the dice it gets back, or at none (the cast as above).
+  A creature with all its hit points is listed with that reason and cannot be picked.
+  When the master concludes the cast, the dice of the entry as it is then are rolled, with no modifier, in the app or typed (RN-18), and the creature gets those hit points back up to its maximum.
+  No class feature adds to it and no slot is spent.
+  A creature full or gone by then takes nothing, no dice are asked and the cast still ends, read by everyone as a Mending with no creature; an interrupted cast gives nothing.
+  Only the caster's own creatures: the master heals anyone else's by hand ("Corrigir PV").
+  The master and the caster's player read the creature, the dice and what it recovered; anyone else reads exactly what a Mending with no creature shows.
+  A cast outside a combat has no undo.
 - **NPCs** have no hit points or slots outside a combat, so a cast on an NPC changes nothing about it and an NPC caster spends no slot.
 - **Reach** is measured on the session's current map: touch is 5 ft, ranged is the spell's distance. Where the map does not give the distance (no map, no grid or a token off the map), the player marks each target of a ranged or touch spell with no attack roll as "ao alcance" (the default) or "além do alcance", and a cast with a target marked beyond is refused. An area spell is not held by the mark (its range is measured to its origin): outside a combat the sheet still offers the mark for an area and the server ignores it. A spell whose other targets are measured from the first, such as Chain Lightning, is held only by the first target's mark. The mark is read only where the distance is unknown. The master past the reach the map gives is [warned](#the-masters-warning).
 - **Cover.** A player cannot target a creature behind total cover with a spell that is not an area, as in a combat (SRD 5.1, "A Clear Path to the Target"); the cast is refused and the cast sheet marks the target as out of reach. Only the walls the player knows of the map count (RN-10). The master's cast behind total cover, measured on the map's walls, is [warned](#the-masters-warning).
-- **What each person sees (RN-10, RN-20).** A player names an NPC on the stage by its place on the stage. A cast by an NPC that is not on the stage, and any target that is not shown, never reaches a player. What a cast did to a target (the effect, the healing, hit points, armor class) goes only to the master and the target's player; everyone else reads the spell, who cast it, on whom, and the dice.
+- **What each person sees (RN-10, RN-20).** A player names an NPC on the stage by its place on the stage. A cast by an NPC that is not on the stage, and any target that is not shown, never reaches a player. What a cast did to a target (the effect, the healing, hit points, armor class) goes only to the master and the target's player; everyone else reads the spell, who cast it, on whom, and the dice. Mending on a creature is the exception above.
 - **Refusals** say why: in combat, a cast already in progress, no slot, a target in armor (Mage Armor), out of reach (how many metres are missing where the map measured it), a player's target behind total cover ("O alvo está atrás de cobertura total.", the words the combat uses), a class that cannot cast rituals.
 
 See [MR-048](stories.md#mr-048-cast-spells-outside-combat) and [Architecture](../architecture/play/casting.md#casting-outside-combat).

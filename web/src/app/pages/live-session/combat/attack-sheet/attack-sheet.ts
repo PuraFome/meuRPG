@@ -20,12 +20,7 @@ import {
   type DamageDie,
   type PairDie,
 } from '../../../../core/combat/combat-client-types';
-import {
-  attackDetail,
-  attackMarksOf,
-  attackName,
-  isCantrip,
-} from '../../../../core/combat/combat-options';
+import { attackMarksOf, attackName, isCantrip } from '../../../../core/combat/combat-options';
 import { combatantInitial, isPlayer } from '../../../../core/combat/combat-view';
 import { isCreature } from '../../../../core/combat/creature-names';
 import { isTheatre } from '../../../../core/combat/theatre';
@@ -51,7 +46,7 @@ import { DuplicateDie } from '../duplicates/duplicate-die';
 import { DuplicatesState } from '../duplicates/duplicates-state';
 import { GroupSumParts } from './group-sum-parts';
 import { watchGroupSum } from './group-sum-follow';
-import { headingSubtitle, headingTitle } from './attack-heading';
+import { headingSubtitle, headingTitle, headingDetail } from './attack-heading';
 import { MultiRoll } from '../../../../shared/multi-roll/multi-roll';
 import { RollModePicker } from '../roll-mode/roll-mode-picker';
 import { AttackDamage } from './attack-damage';
@@ -241,13 +236,15 @@ export class AttackSheet {
   // here, not its thrown range.
   // The Deflect Missiles throw back is a ranged attack of its own (20 ft, long range 60 ft).
   private readonly thrown = !!this.data.catchWindowId;
-  protected readonly detail = this.thrown
-    ? `Reação · ${attackDetail(this.attack)}`
-    : this.data.asReaction
-      ? `Reação · ${attackDetail({ ...this.attack, rangeFt: REACTION_REACH_FT, longRangeFt: 0 })}`
-      : `${this.data.useExtraAction ? 'Ação extra' : 'Ação'} · ${attackDetail(this.attack)}`;
+  /** A reaction that reaches 5 ft. The familiar's attack is a reaction too, with its own reach and range. */
+  private readonly opportunityReach = !!this.data.asReaction && !this.data.givenUpAttack;
+  protected readonly detail = headingDetail(
+    this.data,
+    this.thrown,
+    this.opportunityReach ? REACTION_REACH_FT : 0,
+  );
   protected readonly cantrip = isCantrip(this.attack);
-  protected readonly rangeText = rangeTextOf(this.attack, this.thrown, !!this.data.asReaction);
+  protected readonly rangeText = rangeTextOf(this.attack, this.thrown, this.opportunityReach);
   /** An opportunity attack reaches 5 ft, whatever range the weapon has when thrown. */
   protected readonly rows = computed(() => sheetTargetRows(this.data, this.thrown, this.attack));
   protected readonly d20Fields = D20_PAIR;

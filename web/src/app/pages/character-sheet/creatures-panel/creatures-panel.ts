@@ -23,7 +23,7 @@ import {
 import { CreaturesClient } from '../../../core/creatures/creatures-client';
 import { focusWithRing } from '../../../core/creatures/focus-ring';
 import { creaturesHidden } from '../../../core/creatures/creature-errors';
-import { castNotice, creaturesText } from '../../../core/creatures/summon-labels';
+import { castNotice, creaturesText, summonCostText } from '../../../core/creatures/summon-labels';
 import { tight } from '../../../core/format/text';
 import { OpenSessions } from '../../../core/play/open-sessions';
 import { openSheet } from '../../../shared/sheet/sheet-host';
@@ -367,16 +367,7 @@ export class CreaturesPanel {
     );
   }
 
-  protected costText(spell: SummonSpellOptions): string {
-    const where = 'Só durante uma sessão, fora de combate.';
-    if (spell.grantedBy) {
-      return tight(`Gasta um uso, restam ${spell.usesLeft}. ${where}`);
-    }
-    if (spell.canRitual) {
-      return tight(`Ritual de ${spell.castingTimePt}: não gasta espaço de magia. ${where}`);
-    }
-    return tight(`Gasta um espaço de ${spell.level}º nível ou maior. ${where}`);
-  }
+  protected readonly costText = summonCostText;
 
   protected cast(spell: SummonSpellOptions): void {
     if (!this.live()) {
@@ -423,7 +414,15 @@ export class CreaturesPanel {
         : r.count === 1
           ? 'A criatura chegou.'
           : `${creaturesText(r.count)} chegaram.`;
-    return castNotice(arrived, r.spellName, r.ritual, r.castingTime, r.dismissed, r.spellKey);
+    return castNotice(
+      arrived,
+      r.spellName,
+      r.ritual,
+      r.castingTime,
+      r.dismissed,
+      r.spellKey,
+      r.use,
+    );
   }
 
   /** A card's rename, dismissal or correction went through: read the list again and put the focus somewhere that exists. */

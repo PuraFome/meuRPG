@@ -567,12 +567,12 @@ Se não deixa, todos usam o tipo que o mestre define.
 
 Numa batalha com vários NPCs iguais, cada um rola a própria iniciativa; o grupo não rola junto.
 
-- O app rola todas as cópias de NPC de uma vez, uma rolagem cada (d20 mais o bônus da ficha). O jogador rola a própria, no app ou digitando o d20 físico (RN-18). A única exceção são as criaturas de uma mesma invocação de um personagem de jogador, que dividem uma rolagem.
+- O app rola todas as cópias de NPC de uma vez, uma rolagem cada (d20 mais o bônus da ficha). O jogador rola a própria, no app ou digitando o d20 físico (RN-18). As exceções são as criaturas de uma mesma invocação de um personagem de jogador, que dividem uma rolagem, e uma criatura comandada pela ação bônus do dono, que não rola nenhuma.
 - A ordem é o maior total, depois o maior bônus, e quando os dois empatam o mestre decide. O combate só começa com todas as iniciativas lançadas.
 - **Entrar num combate em andamento.** O mestre pode pôr o personagem de um jogador num combate em andamento, com os pontos de vida, os efeitos, a forma, a concentração e as criaturas, e sem iniciativa.
   O jogador dele a rola, no app ou digitando o d20, com tudo o que mexe nessa rolagem na preparação, ou o mestre rola.
   Até lá ele espera em último, não recebe turno, e o combate segue.
-  A mesa inteira e a tela da mesa leem que ele, ou uma criatura dele, ainda espera a iniciativa; de um NPC, nunca leem.
+  A mesa inteira e a tela da mesa leem que ele, ou uma criatura dele, ainda espera a iniciativa; de um NPC, nunca leem, nem de uma criatura comandada, que não tem iniciativa para jogar.
   Depois de rolar, ele age a partir do seu lugar: nesta rodada se o lugar vem depois do turno atual, senão na próxima; com o mesmo total do grupo que está na vez, ele entra no grupo a partir da próxima rodada.
   Até o primeiro turno começar, o jogador e o mestre leem se o personagem age nesta rodada ou na próxima.
   Uma pergunta sobre esse d20 (Sortudo, dado de Inspiração de Bardo) espera até ser respondida, em qualquer rodada.
@@ -892,16 +892,40 @@ Os membros leem o conteúdo da campanha, menos as criaturas; só o mestre escrev
 - **Uma magia da mesa pode invocar criaturas.** Elas são da mesa ou do SRD.
   Seguem as regras das magias de invocação do SRD: o espaço de magia, a concentração, a substituição, a dispensa e o desfazer.
   O número de criaturas pode depender de quem conjura e do espaço usado.
+  Uma invocação pode dizer que a ação bônus do dono comanda a criatura, dentro de uma distância (5 a 600 pés) ou sem limite.
+  Num combate, essa criatura não tem iniciativa nem turno: fica logo depois do dono e age no turno dele, inclusive no turno em que é criada.
+  A economia, os efeitos e as áreas sobre ela contam com o turno do dono; com o dono morto, quando a ordem passa pelo lugar dele.
+  Ela não tem reação.
+  Uma invocação feita num combate não pede rolagem de iniciativa para ela.
+  A primeira coisa que ela faz no turno do dono, andar ou agir, gasta a ação bônus do dono.
+  Depois disso ela anda o que o deslocamento permitir e faz uma ação até o turno do dono acabar.
+  Ela anda, levanta, ataca e usa as ações em texto da entrada (o "Canhão" tem o "Disparo" e, por exemplo, um clarão de luz).
+  "Usar" gasta a ação como um ataque e escreve uma linha com o nome da ação; não rola nada.
+  O dono e o mestre leem o texto da ação.
+  Ela não tem Disparada, Esquiva, Desengajar, Esconder-se, Ajudar, ação preparada, agarrar, empurrar nem ação extra.
+  Nenhuma ordem pode ser dada quando a criatura não pode agir, o dono não pode agir ou está caído, a ação bônus já foi usada ou a criatura passou da distância, e cada caso tem o seu motivo.
+  A distância é medida quando a ação bônus é gasta e não de novo; sem mapa nada é medido.
+  O mestre que usa os controles da própria criatura gasta como o dono, com um aviso para a ação bônus usada e para a distância.
+  Colocar a ficha dela em outro lugar é de graça.
+  Quando o dono não tem jogador, o arrasto do mestre no turno é um andar pago e é recusado como o de um jogador; "Mover mesmo assim" coloca a ficha lá e não gasta nada.
+  Desfazer o que a criatura fez devolve a ação bônus só quando aquilo foi a primeira coisa.
+  Outro jogador lê que a criatura está ali, nunca os pontos de vida, o movimento, a distância nem por que uma ordem é recusada.
   Os jogadores leem as criaturas como em qualquer invocação.
   Quem conjura recebe os nomes das criaturas (sem números) ao escolher quais trazer.
 - **Uma habilidade da mesa pode invocar criaturas.** Uma habilidade de classe, subclasse, traço de raça ou antecedente, ou uma habilidade que o mestre adiciona a uma classe como entrada própria, pode trazer criaturas da mesa ou do SRD.
   Elas seguem as mesmas regras de uma magia de invocação: concentração, substituição, dispensa e desfazer.
   A habilidade diz quantas criaturas vêm, quantas ao mesmo tempo, o turno e o que uma nova conjuração faz com as antigas.
   Diz também em quanto tempo conjura e quanto dura.
+  A criatura de um personagem cuja invocação da mesa diz um tempo mostra até quando fica ("Fica por até 1 hora.") no cartão, na página e no combate, ao mestre e ao jogador do dono.
+  Como a invocação de uma magia, ela pode dizer que a ação bônus do dono comanda a criatura, dentro de uma distância (5 a 600 pés) ou sem limite; num combate, ela fica na ordem e age como aquela.
   Cada conjuração gasta um uso de um recurso da habilidade (ou da classe).
   Os usos voltam pela recarga do próprio recurso.
-  A habilidade não gasta espaço de magia, então um espaço maior não muda nada e `slot()` vale 0 na contagem.
-  O desfazer devolve o uso.
+  O uso paga primeiro.
+  A entrada pode dizer o menor círculo de espaço de magia que pode pagar quando o uso acabou.
+  Então quem conjura escolhe um espaço normal ou de pacto desse círculo ou maior, e o app o gasta.
+  Um círculo maior não muda nada, e `slot()` vale 0 na contagem.
+  Um espaço pago assim não é uma magia conjurada, então o limite de magias com ação bônus não o conta.
+  O desfazer devolve o uso ou o espaço.
   O jogador lê as criaturas como em qualquer invocação.
   O jogador que não tem nenhuma não lê as criaturas da habilidade na lista da mesa nem na página de uma criatura.
   Quem tem a habilidade lê os nomes das criaturas (sem números) ao escolher quais trazer.
@@ -1022,6 +1046,9 @@ Os membros leem o conteúdo da campanha, menos as criaturas; só o mestre escrev
   Só uma resistência ou uma imunidade a dano contundente, perfurante ou cortante pode ter qualificador.
   O qualificador é não mágico, ou não mágico exceto prateado, ou não mágico exceto adamantino.
   Uma entrada é somada às da base e nunca as substitui nem as reduz.
+  A entrada também pode definir os valores de habilidade (1 a 30), os deslocamentos (0 a 600 pés), o tamanho, até 8 ações que são um nome e um texto, e os dados que Remendar devolve. Cada um deixado vazio mantém o da base.
+  Os valores de habilidade contam para os testes, as salvaguardas e a iniciativa que a base não lista, e para os saltos; não mudam acerto, dano, salvaguarda listada nem perícia listada.
+  Uma edição disso vale para as criaturas já dadas; uma que já está num combate mantém os deslocamentos, o tamanho, os saltos, o bônus de iniciativa e os pontos de vida com que entrou, enquanto as salvaguardas, os testes, a Percepção passiva, o bloco de estatísticas e as ações em texto seguem a entrada, como as resistências. O editor de criatura não tem campo para eles: vêm com um pacote de conteúdo, e editar a criatura os mantém.
   Se a base já resiste a um tipo, uma entrada com qualificador para esse tipo não tira a resistência da base.
   Editar essas entradas vale para as criaturas já dadas: a entrada as guarda, e a criatura as lê dela.
   Os números dela podem ser fórmulas do dono: pontos de vida, classe de armadura, o bônus de dano, o bônus de ataque, e o acerto e o bônus de dano de cada ataque próprio.
@@ -1337,6 +1364,7 @@ Uma jogada dentro das regras não avisa, salvo o passo de um Ataque Múltiplo ou
 | Alcance da magia | Um alvo listado, o ponto de uma área, uma magia rolada como ataque, o quadrado de um teletransporte ou um toque (Revivificar incluído) além do alcance, num combate ou fora dele |
 | Alcance | Um ataque além do alcance da arma ou do alcance longo de um ataque à distância; agarrar ou empurrar além do alcance natural da criatura; Ajudar além de 1,5 m |
 | A distância de uma ação da ficha | Uma criatura que a ação escolhe, mais longe que a distância que o texto da ação dá, em pés (RN-38) |
+| A distância do comando | Andar, levantar, atacar ou agir com uma criatura que a ação bônus do dono comanda, mais longe do dono do que a entrada diz |
 | Cobertura total | Um ataque ou uma magia contra um alvo em cobertura total |
 | A ação, a ação bônus, a reação | Uma parte do turno que já foi usada |
 | Os ataques | Um ataque depois do último que a ação Atacar ou o Ataque Múltiplo dá |
@@ -1503,6 +1531,10 @@ Num combate as magias são conjuradas lá.
   Uma classe com Conjuração Ritual faz isso: o bardo a partir das magias conhecidas, o clérigo e o druida das preparadas, o mago do grimório.
   Duas características do bruxo são as exceções.
   O Pacto da Corrente conjura Convocar Familiar como ritual sem conhecê-la.
+  O familiar dele só ataca no lugar de um ataque que o bruxo cede (SRD 5.1, "Pacto da Corrente").
+  O bruxo está na vez dele, pode agir e tem a ação livre ou ainda um ataque da ação Atacar; um truque ou outra ação não deixa nenhum.
+  O ataque gasta a reação do familiar e aquele ataque do bruxo, também para o mestre.
+  Esse familiar não tem ataque de oportunidade, outro ataque com a reação nem ataque preparado.
   A invocação Livro de Segredos Antigos guarda duas magias rituais de 1º nível de qualquer classe no Livro das Sombras do bruxo.
   Elas são conhecidas e não preparadas, não contam nas magias conhecidas e só se conjuram como ritual, nunca com espaço de magia.
   A invocação também deixa o bruxo conjurar como ritual uma magia que ele conheça, tenha a etiqueta de ritual e esteja na lista de bruxo do personagem, a lista expandida do patrono incluída.
@@ -1512,10 +1544,18 @@ Num combate as magias são conjuradas lá.
 - **Uma conjuração que leva tempo tem dois passos.** Começá-la não gasta nada, e quem conjura se concentra na conjuração desde o início. Quando o mestre a conclui, o espaço é gasto e a magia tem efeito. Se a concentração se quebra, a conjuração falha. Um combate que começa não a cancela: quem conjura gasta a ação a cada turno, e a conjuração só pode ser concluída fora do combate. O app não guarda relógio.
 - **Duração** é tempo de jogo, nunca o relógio da parede. Uma magia duradoura termina quando o mestre a encerra, quando quem conjura deixa de se concentrar ou conjura outra magia de concentração, ou quando um descanso cobre a duração inteira (um descanso curto é 1 hora, um longo 8). Depois de dano fora de um combate, a correção de pontos de vida do mestre devolve a CD de concentração (RN-22), e 0 pontos de vida encerra a concentração.
 - **O que o app aplica:** a cura com uma só rolagem para a conjuração inteira (dados do app ou a soma digitada, RN-18), mais as características do Domínio da Vida; os pontos de vida temporários de Vitalidade Falsa, que não se acumulam; Armadura Arcana; Ajuda, que aumenta o máximo e os pontos de vida atuais de cada personagem de jogador que alcança e tira o bônus quando termina; e invocações, como num combate. Todo outro efeito é registrado e o mestre o narra.
+- **Consertar em criaturas.** Um personagem que conjura Consertar pode mirar uma das próprias criaturas vivas cuja entrada diz os dados que ela recupera, ou nenhuma (a conjuração de sempre).
+  Uma criatura com todos os pontos de vida aparece com esse motivo e não pode ser escolhida.
+  Quando o mestre conclui a conjuração, são rolados os dados da entrada como ela está então, sem modificador, no app ou digitados (RN-18), e a criatura recupera esses pontos de vida até o máximo.
+  Nenhuma característica de classe soma nada e nenhum espaço de magia é gasto.
+  Uma criatura cheia ou que já se foi não recebe nada, nenhum dado é pedido e a conjuração termina assim mesmo, lida por todos como um Consertar sem criatura; uma conjuração interrompida não dá nada.
+  Só as criaturas de quem conjura: a de outro personagem o mestre cura à mão ("Corrigir PV").
+  O mestre e o jogador de quem conjura leem a criatura, os dados e o quanto ela recuperou; os demais leem exatamente o que um Consertar sem criatura mostra.
+  Uma conjuração fora de combate não tem desfazer.
 - **NPCs** não têm pontos de vida nem espaços fora de um combate, então uma conjuração sobre um NPC não muda nada nele e um NPC que conjura não gasta espaço.
 - **Alcance** é medido no mapa atual da sessão: toque é 1,5 m, à distância é o alcance da magia. Onde o mapa não dá a distância (sem mapa, sem grade ou token fora do mapa), o jogador marca cada alvo de uma magia à distância ou de toque, sem jogada de ataque, como "ao alcance" (o padrão) ou "além do alcance", e uma conjuração com um alvo marcado além é recusada. Uma magia de área não é contida pela marca (o alcance de uma área é medido até a origem): fora de um combate a ficha ainda oferece a marca para uma área e o servidor a ignora. Uma magia cujos outros alvos são medidos a partir do primeiro, como Relâmpago em Cadeia, só é contida pela marca do primeiro alvo. A marca só vale onde a distância é desconhecida. Além do alcance que o mapa dá, o mestre é [avisado](#o-aviso-do-mestre).
 - **Cobertura.** Um jogador não pode mirar numa criatura atrás de cobertura total com uma magia que não é de área, como num combate (SRD 5.1, "Um caminho livre até o alvo"); a conjuração é recusada e a ficha de conjuração marca o alvo como fora de alcance. Só contam as paredes que o jogador conhece do mapa (RN-10). A conjuração do mestre atrás de cobertura total, medida pelas paredes do mapa, gera o [aviso do mestre](#o-aviso-do-mestre).
-- **O que cada pessoa vê (RN-10, RN-20).** Um jogador nomeia um NPC no palco pelo lugar dele no palco. Uma conjuração de um NPC que não está no palco, e qualquer alvo que não é mostrado, nunca chega a um jogador. O que uma conjuração fez a um alvo (o efeito, a cura, pontos de vida, classe de armadura) vai só ao mestre e ao jogador do alvo; todos os outros leem a magia, quem a conjurou, sobre quem, e os dados.
+- **O que cada pessoa vê (RN-10, RN-20).** Um jogador nomeia um NPC no palco pelo lugar dele no palco. Uma conjuração de um NPC que não está no palco, e qualquer alvo que não é mostrado, nunca chega a um jogador. O que uma conjuração fez a um alvo (o efeito, a cura, pontos de vida, classe de armadura) vai só ao mestre e ao jogador do alvo; todos os outros leem a magia, quem a conjurou, sobre quem, e os dados. Consertar numa criatura é a exceção acima.
 - **Recusas** dizem por quê: em combate, uma conjuração já em andamento, sem espaço, um alvo de armadura (Armadura Arcana), fora de alcance (quantos metros faltam, onde o mapa mediu), um alvo de jogador atrás de cobertura total ("O alvo está atrás de cobertura total.", as palavras do combate), uma classe que não conjura rituais.
 
 Veja [MR-048](historias.md#mr-048-conjurar-magias-fora-do-combate) e a [Arquitetura](../../architecture/play/casting.md#casting-outside-combat).

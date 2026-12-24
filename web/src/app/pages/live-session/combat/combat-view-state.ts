@@ -39,7 +39,13 @@ import { offersToAnswer } from '../../../core/combat/opportunity';
 import { LayersState } from '../../../core/maps/layers-state';
 import { CombatLogState } from '../../../core/combat/combat-log-state';
 import { TurnOptionsState } from '../../../core/combat/turn-options-state';
-import { currentCombatant, isDown, isPlayer, ownCombatant } from '../../../core/combat/combat-view';
+import {
+  currentCombatant,
+  isDown,
+  isPlayer,
+  ownCombatant,
+  missingInitiative,
+} from '../../../core/combat/combat-view';
 import { acts, jointTurn, masterActor } from '../../../core/combat/joint-turn';
 import { MasterAutoPass } from '../../../core/combat/auto-pass';
 import { CombatCalls } from '../../../core/combat/combat-calls';
@@ -185,6 +191,8 @@ export abstract class CombatViewStateDirective {
     const c = e.combatants.find((x) => x.id === id);
     return c && isPlayer(c) && acts(e, c) && !isDown(c) ? c : null;
   });
+  /** The combatant id of the character the master acts for; empty for a player and while he is only the master. */
+  protected readonly actingId = computed(() => this.acting()?.id ?? '');
   /** The character the screen acts for: the player's own, or, for the master, the one he acts for. */
   protected readonly own = computed(() => {
     const e = this.encounter();
@@ -205,7 +213,7 @@ export abstract class CombatViewStateDirective {
     if (this.isMaster() || !own || e?.status !== EncounterStatus.ACTIVE) {
       return false;
     }
-    return [own, ...ownCreatures(e)].some((c) => c.initiative === undefined);
+    return missingInitiative([own, ...ownCreatures(e)]).length > 0;
   });
   /** The character's own card is among them. */
   private readonly lateCard = computed(
@@ -234,7 +242,9 @@ export abstract class CombatViewStateDirective {
   /** The tabs of the turn bar: the character, then each group of creatures (a casting's, in a joint turn, or one alone). */
   protected readonly tabs = computed<readonly MineTab[]>(() => {
     const e = this.encounter();
-    return !this.isMaster() && e && e.status === EncounterStatus.ACTIVE ? mineTabs(e) : [];
+    const actingId = this.actingId();
+    const plays = !this.isMaster() || !!actingId;
+    return plays && e && e.status === EncounterStatus.ACTIVE ? mineTabs(e, actingId) : [];
   });
   /** The tabs show only when the player plays more than one combatant. */
   protected readonly showTabs = computed(() => this.tabs().length > 1);

@@ -11,6 +11,7 @@ import {
   type Combatant,
   CombatantKind,
   CombatantSide,
+  CreatureAttack,
   type Encounter,
   EncounterMode,
   GetTurnOptionsResponseSchema,
@@ -1132,11 +1133,28 @@ describe('CombatView sheets: the attacks of a creature', () => {
     expect(data(m)).toMatchObject({ attacksLeft: 0, attacksPerAction: 1 });
   });
 
-  it('labels the creature that attacks as a reaction (the pact chain familiar)', async () => {
-    const m = await mount();
+  it('labels the attack the warlock gives up to the familiar as no opportunity attack', async () => {
+    const m = await mount(wolfTurn(), {
+      enc: theatre({}, [toren(), wolf({ creatureAttack: CreatureAttack.REACTION }), goblin()]),
+    });
     m.view.openCreatureAttack('w', 'attack:bite', true);
-    expect(m.opened[0].config.ariaLabel).toBe('Ataque de oportunidade com Mordida');
-    expect(data(m)['asReaction']).toBe(true);
+    expect(m.opened[0].config.ariaLabel).toBe('Atacar com Mordida como reação: Lobo');
+    expect(data(m)).toMatchObject({ asReaction: true, givenUpAttack: true });
+  });
+
+  it("gives the familiar's block the warlock's name and turn", async () => {
+    const m = await mount(wolfTurn(), {
+      creatures: { statBlock: async () => ({ armorClass: 13 }) },
+      enc: theatre({}, [
+        toren(),
+        wolf({ creatureAttack: CreatureAttack.REACTION, monsterKey: 'monster:imp' }),
+        goblin(),
+      ]),
+    });
+    m.view.tabId.set('w');
+    await settle(m.fixture, 2);
+    const block = m.fixture.nativeElement.querySelector('app-creature-block') as HTMLElement;
+    expect(block.textContent).toContain('Na vez de Toren, o familiar só ataca, com a reação.');
   });
 
   it('opens nothing for a creature that is not in the combat or has no such attack', async () => {
