@@ -123,7 +123,7 @@ This is the one rule of which refusals close a question and which keep it.
 
 A refusal says the roll has nothing left to happen to (`heldClosed`) when it is one of these:
 
-- a final refusal (`rpcerr.IsFinal`): an opportunity attack or a readied use that its own facts refuse (out of range, a weapon or spell no longer on the sheet, total cover), or that does not find its target, as a Deflect Missiles throw back that does not find its own;
+- a final refusal (`rpcerr.IsFinal`): an opportunity attack or a readied use that its own facts refuse (out of range, a weapon or spell no longer on the sheet, total cover), or a readied use or a Deflect Missiles throw back that does not find its target;
 - a `not_found`;
 - a `failed_precondition` whose detail says it is closed (`heldmsg.ClosedBy`): the session ended; no scene is open or it has no attempt left; the group check closed, was answered already or does not ask the character; the puzzle was solved, stopped, archived or not shown, has no hint check, or has no hint left to try or was tried already.
 

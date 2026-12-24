@@ -285,7 +285,7 @@ func (s *Service) endLongRestEffects(ctx context.Context, c *combatTx) error {
 // effectsToCombat runs when characters join a combat: their effects come into it with the
 // time they have left, in whole rounds (a partial round does not count: 59 seconds are 9
 // rounds), counted from the start of the first round. The record is the same: it only moves.
-func (s *Service) effectsToCombat(ctx context.Context, c *combatTx, fight fightCasts, all, added []playdb.Combatant) error {
+func (s *Service) effectsToCombat(ctx context.Context, c *combatTx, all, added []playdb.Combatant) error {
 	if err := s.carriedToCombat(ctx, c, all, added); err != nil {
 		return err
 	}
@@ -301,6 +301,10 @@ func (s *Service) effectsToCombat(ctx context.Context, c *combatTx, fight fightC
 	rows, err := c.q.ListCharacterEffects(ctx, ids)
 	if err != nil {
 		return fmt.Errorf("list the characters' effects: %w", err)
+	}
+	fight, err := castsOfFight(ctx, c)
+	if err != nil {
+		return err
 	}
 	var touched []string
 	for _, r := range rows {

@@ -39,8 +39,12 @@ func castsOfFight(ctx context.Context, c *combatTx) (fightCasts, error) {
 }
 
 // linkCasters runs when combatants join a combat: the effects with no source of the active casts of a character in the
-// fight get its combatant as their source.
-func linkCasters(ctx context.Context, c *combatTx, f fightCasts) error {
+// fight get its combatant as their source. It reads the fight itself: an effect that came in may have ended a concentration.
+func linkCasters(ctx context.Context, c *combatTx) error {
+	f, err := castsOfFight(ctx, c)
+	if err != nil {
+		return err
+	}
 	for _, r := range f.casts {
 		who, ok := casterCombatantOf(f.cs, r.CasterID, r.SpellKey, r.Concentrating)
 		if r.Status != castActive || !ok {
