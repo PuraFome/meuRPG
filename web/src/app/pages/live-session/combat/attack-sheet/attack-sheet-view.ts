@@ -20,6 +20,7 @@ import {
   targetAfter,
   targetRows,
 } from '../../../../core/combat/attack-flow';
+import { nowBesideText } from '../../../../core/combat/beside';
 import type { ModeChoice } from '../../../../core/combat/combat-client-types';
 import { article } from '../../../../core/combat/combat-log';
 import { beamSpentText, bonusSpentText } from '../../../../core/combat/combat-options';
@@ -427,6 +428,9 @@ export function signedBonus(b: number): string {
 
 /** The line of what the attack spent, from what the sheet was handed. */
 export function spentLine(data: AttackSheetData, name: string, cantrip: boolean): string {
+  if (data.attackerGone) {
+    return '';
+  }
   return data.legendary
     ? legendarySpentText(data.legendary)
     : spentText({
@@ -440,4 +444,10 @@ export function spentLine(data: AttackSheetData, name: string, cantrip: boolean)
         attacksLeft: data.attacksLeft,
         attacksPerAction: data.attacksPerAction,
       });
+}
+
+/** After an attack that left the two beside each other: the line that says so, empty otherwise. */
+export function besideLine(data: AttackSheetData, nowBeside: boolean, targetLabel: string): string {
+  const who = data.state.encounter()?.combatants.find((c) => c.id === data.attackerId);
+  return nowBeside && who ? nowBesideText(who.label, targetLabel) : '';
 }

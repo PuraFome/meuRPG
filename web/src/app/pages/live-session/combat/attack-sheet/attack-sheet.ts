@@ -14,7 +14,6 @@ import { MatIconModule } from '@angular/material/icon';
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import { effectivePreference } from '../../../../core/campaigns/dice-labels';
 import { awaitsReaction, steps } from '../../../../core/combat/attack-flow';
-import { nowBesideText } from '../../../../core/combat/beside';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import {
   type AttackDie,
@@ -59,6 +58,7 @@ import { attackFavor } from './attack-favor';
 import { AttackMode } from './attack-mode';
 import { BonusChip } from '../../../../shared/bonus-chip/bonus-chip';
 import { WeaponTags } from '../../../../shared/weapon-tags/weapon-tags';
+import { SpellLines } from './spell-lines';
 import { AttackResult } from './attack-result';
 import { AttackRolls } from './attack-rolls';
 import type { AttackSheetData } from './attack-sheet-types';
@@ -69,6 +69,7 @@ import {
   heldWait,
   outcomeOf,
   signedBonus,
+  besideLine,
   spentLine,
   withAllies,
 } from './attack-sheet-view';
@@ -103,6 +104,7 @@ export type { AttackSheetData } from './attack-sheet-types';
     OutsideRuleNote,
     RowReason,
     AttackResult,
+    SpellLines,
     WeaponTags,
     BonusChip,
     AttackSteps,
@@ -277,10 +279,9 @@ export class AttackSheet {
   protected readonly canType = this.data.diceMode !== DiceMode.APP;
   protected readonly preferApp =
     effectivePreference(this.data.diceMode, this.data.preference) === DicePreference.APP;
-  protected readonly besideText = computed(() => {
-    const who = this.data.state.encounter()?.combatants.find((c) => c.id === this.data.attackerId);
-    return this.s.nowBeside() && who ? nowBesideText(who.label, this.targetLabel()) : '';
-  });
+  protected readonly besideText = computed(() =>
+    besideLine(this.data, this.s.nowBeside(), this.targetLabel()),
+  );
   protected readonly d20Formula = computed(() => {
     const r = this.s.roll()?.d20;
     return r ? this.trade.formula(r, this.targetLabel()) : '';

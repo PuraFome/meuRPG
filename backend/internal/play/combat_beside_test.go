@@ -17,7 +17,6 @@ import (
 
 const (
 	longbowKey         = "equipment:longbow"
-	shockingGrasp      = "spell:shocking-grasp"
 	inflictWounds      = "spell:inflict-wounds"
 	coverNone          = playv1.CoverDegree_COVER_DEGREE_NONE
 	rolledNormal       = playv1.RollMode_ROLL_MODE_NORMAL

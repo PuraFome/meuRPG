@@ -62,6 +62,11 @@ export function lastRollOf(
 /** Tenths of a foot in a foot: the combat counts distances in decifeet. */
 const DFT_PER_FT = 10;
 
+/** The targets of one attack in the turn's options, with the distances a combat without a map offers. */
+export function targetListOf(options: GetTurnOptionsResponse | null, attackKey: string) {
+  return options?.attackTargets.find((t) => t.attackKey === attackKey);
+}
+
 /** The attacks the card lists: those that roll to hit (a save-based one is not rolled here). */
 export function rollableAttacks(options: GetTurnOptionsResponse | null): Attack[] {
   return (options?.options?.attacks ?? []).flatMap((a) =>
@@ -93,11 +98,21 @@ export function areaSpellsOf(
   });
 }
 
+/** Whether all the damages that wait are healing: the card names them "Cura". */
+export function onlyHealing(pendings: readonly Pick<PendingDamage, 'healing'>[]): boolean {
+  return pendings.length > 0 && pendings.every((p) => p.healing);
+}
+
 /** Why a roll is not offered: a hit whose damage is still to roll or to apply holds the attacker's next attack (the
  * server refuses it too), and so does a combatant that cannot act (incapacitated, lethargy). */
-export function rollWhyOf(options: GetTurnOptionsResponse | null, owed: number): string {
-  if (owed > 0) {
-    return 'Role ou aplique o dano do ataque anterior antes de rolar outro.';
+export function rollWhyOf(
+  options: GetTurnOptionsResponse | null,
+  pendings: readonly Pick<PendingDamage, 'healing'>[],
+): string {
+  if (pendings.length > 0) {
+    return onlyHealing(pendings)
+      ? 'Role a cura anterior antes de rolar outro ataque.'
+      : 'Role ou aplique o dano do ataque anterior antes de rolar outro.';
   }
   const off = (options?.options?.attacks ?? []).find(
     (a) =>
