@@ -3,30 +3,14 @@ import type { CastTargetRow, TargetRule } from './cast-flow';
 import { isPlayer } from './combat-view';
 import { isCreature } from './creature-names';
 import { sphereListSpec } from './sphere-move';
-import { healthWord, SPHERE_SPELL_KEY } from './zone-members';
+import { SPHERE_SPELL_KEY } from './sphere-spell';
+import { healthWord } from './zone-members';
+import type { Sentence, ZoneMoveListSpec } from './zone-move-list-spec';
 
 /**
  * The caster's move of an area in a combat without a map (RN-37): there is no square to pick, so the sheet lists
  * combatants. What each spell asks and says is data here; a spell with no entry reads the general words.
  */
-
-interface Sentence {
-  readonly strong: string;
-  readonly rest: string;
-}
-
-export interface ZoneMoveListSpec {
-  /** Check boxes, or a choice of one. */
-  readonly pick: 'several' | 'one';
-  readonly caption: string;
-  /** The row that means nobody, first in a choice of one and chosen at the start. */
-  readonly none?: { readonly label: string; readonly sub: string };
-  readonly note: string;
-  /** The filled button's words for this pick. */
-  readonly button: (names: readonly string[]) => string;
-  /** What moving with this pick does; `names` are the marked combatants. */
-  readonly status: (names: readonly string[]) => Sentence;
-}
 
 function newArea(names: readonly string[]): Sentence {
   const n = names.length;

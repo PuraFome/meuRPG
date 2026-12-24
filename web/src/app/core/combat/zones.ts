@@ -14,12 +14,12 @@ import { isPlayer } from './combat-view';
 import { isTheatre } from './theatre';
 import {
   type MemberToken,
-  SPHERE_SPELL_KEY,
   type ZoneMembersSource,
   cardWords,
   catchesLine,
   memberToken,
 } from './zone-members';
+import { SPHERE_SPELL_KEY } from './sphere-spell';
 import { zoneMoveCost } from './zone-move';
 
 /**

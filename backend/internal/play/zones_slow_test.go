@@ -16,8 +16,10 @@ func TestTwoAurasWithoutAMapHalveASpeedOnce(t *testing.T) {
 		return &zone{row: playdb.SpellZone{OwnerID: owner}, def: zonedef.Def{Slows: true, SparesAllies: true}, members: &members}
 	}
 	cs := []playdb.Combatant{
-		{ID: "one", Side: "party"}, {ID: "two", Side: "party"},
-		{ID: "ally", Side: "party", EffectSpeedPct: 100}, {ID: "enemy", Side: "enemies", EffectSpeedPct: 100},
+		{ID: "one", Side: "party"},
+		{ID: "two", Side: "party"},
+		{ID: "ally", Side: "party", EffectSpeedPct: 100},
+		{ID: "enemy", Side: "enemies", EffectSpeedPct: 100},
 	}
 	got := withZoneSlow(cs, []*zone{aura("one"), aura("two")})
 	if got[3].EffectSpeedPct != 50 || got[2].EffectSpeedPct != 100 {

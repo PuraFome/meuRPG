@@ -48,7 +48,7 @@ func TestSpikeGrowthWithoutAMapHurtsAMemberByTheDistanceOfASpend(t *testing.T) {
 	}
 }
 
-// A jump takes nothing from the spikes. It guards a behaviour that holds with no zone too.
+// A jump takes nothing from the spikes. It guards a behavior that holds with no zone too.
 func TestGuardSpikeGrowthWithoutAMapLeavesAJumpAlone(t *testing.T) {
 	t.Parallel()
 	c := spikeCave(t)

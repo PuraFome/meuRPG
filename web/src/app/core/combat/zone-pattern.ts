@@ -1,7 +1,7 @@
 import { WallSide } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { Square } from './combat-grid';
 import { metersText } from '../units';
-import { SPHERE_SPELL_KEY } from './zone-members';
+import { SPHERE_SPELL_KEY } from './sphere-spell';
 import type { ZoneView } from './zones';
 
 /**

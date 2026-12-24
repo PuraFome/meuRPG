@@ -4,6 +4,7 @@ import { metersText } from '../units';
 import { combatantInitial, isPlayer } from './combat-view';
 import { isCreature } from './creature-names';
 import { conditionName } from './conditions';
+import { SPHERE_SPELL_KEY } from './sphere-spell';
 import { stateWord } from './state-word';
 
 /**
@@ -13,9 +14,6 @@ import { stateWord } from './state-word';
 
 /** A square's side, in feet: the near ring of the sphere and the step Spike Growth hurts by. */
 const SQUARE_FT = 5;
-
-/** The sphere asks who is near it, not who is in it: its own words on the card, the map and the log. */
-export const SPHERE_SPELL_KEY = 'spell:flaming-sphere';
 
 /** Where a combatant is: out of the area, inside it, or in the second group (near the sphere or the burning side). */
 export type Place = 'out' | 'in' | 'near';

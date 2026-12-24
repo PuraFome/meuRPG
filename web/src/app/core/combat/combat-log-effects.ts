@@ -14,7 +14,7 @@ import { LogContext, LogLine } from './combat-log-types';
 import { ofSubject, subject, the } from './combat-log-words';
 import { upFirst } from '../format/text';
 import { abilityName } from '../effects/ability-choice';
-import { SPHERE_SPELL_KEY } from './zone-members';
+import { SPHERE_SPELL_KEY } from './sphere-spell';
 
 /** Who an effect line is about, after the preposition ("em"/"a") or alone: "em Brisa e no Goblin 2", "Brisa e o Goblin 2". */
 function effectTargets(fx: CombatLogEffect, ctx: LogContext, prep: '' | 'em' | 'a' = ''): string {

@@ -73,8 +73,10 @@ func readZone(row playdb.SpellZone) (*zone, bool) {
 	if !ok {
 		return nil, false
 	}
-	z := &zone{row: row, def: def, marks: map[string]string{}, wall: wall.OfRow(row.WallSide, row.WallDx, row.WallDy, row.WallLengthFt),
-		members: zonedef.ReadMembers(row.Members)}
+	z := &zone{
+		row: row, def: def, marks: map[string]string{}, wall: wall.OfRow(row.WallSide, row.WallDx, row.WallDy, row.WallLengthFt),
+		members: zonedef.ReadMembers(row.Members),
+	}
 	z.setSquares(zonedef.SquaresOfJSON(row.Squares))
 	_ = json.Unmarshal(row.HitMarks, &z.marks) // a value this package wrote
 	return z, true

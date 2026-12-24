@@ -23,7 +23,8 @@ func casterBeam(t *testing.T) (*cave, *playv1.SpellZone) {
 	c := druidCave(t)
 	c.zoneFight(t)
 	c.mustCastArea(t, c.caio, "Toren", moonbeamKey, slotOfLevel(2), at(18, 7), nil)
-	return c, c.oneZone(t, c.master, moonbeamKey)
+	z := c.oneZone(t, c.master, moonbeamKey)
+	return c, z
 }
 
 // nextBeam is casterBeam on Toren's next turn, with the action free.

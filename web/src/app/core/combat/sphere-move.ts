@@ -9,8 +9,8 @@ import type { Square } from './combat-grid';
 import { sameSquare, rangeFt as distanceFtOf } from './spell-area';
 import { opposed } from './theatre';
 import { zoneOutOfReach } from './zone-move';
-import type { ZoneMoveListSpec } from './zone-move-list';
-import { SPHERE_SPELL_KEY } from './zone-members';
+import type { Sentence, ZoneMoveListSpec } from './zone-move-list-spec';
+import { SPHERE_SPELL_KEY } from './sphere-spell';
 import { NEAR_FT } from './zone-pattern';
 
 /**
@@ -21,11 +21,6 @@ import { NEAR_FT } from './zone-pattern';
 
 export function movesAsSphere(zone: Pick<SpellZone, 'spellKey'> | null): boolean {
   return zone?.spellKey === SPHERE_SPELL_KEY;
-}
-
-export interface Sentence {
-  readonly strong: string;
-  readonly rest: string;
 }
 
 /** "A esfera bate em Goblin 2 e para ao lado." and the save it asks. */
