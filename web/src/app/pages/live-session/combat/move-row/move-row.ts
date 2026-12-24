@@ -26,7 +26,7 @@ import { moveLine } from '../../../../core/combat/move-line';
         <span class="row__bar" aria-hidden="true"><span class="row__fill" [style.width.%]="line().percent"></span></span>
       }
       @if (locked() && !masterWait()) {
-        <span class="row__why" [id]="whyId"><mat-icon aria-hidden="true">block</mat-icon>{{ locked() }}</span>
+        <span class="row__why"><mat-icon aria-hidden="true">block</mat-icon>{{ locked() }}</span>
       }
     </div>
   `,
@@ -41,7 +41,6 @@ export class MoveRow {
   readonly drag = input(false);
 
   protected readonly line = computed(() => moveLine(this.own(), this.grappled()));
-  protected readonly whyId = 'move-why';
   /** The wait is the master's: the turn card says it once, so the row does not. */
   protected readonly masterWait = computed(() => isMasterWait(this.locked()));
 }
