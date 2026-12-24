@@ -133,4 +133,61 @@ describe('CombatView: the owner of a commanded creature (#874)', () => {
     await settle(fixture);
     expect(view.tabId()).toBe('c');
   });
+
+  const refusal = (reason: EncounterBlockedReason, over = {}) =>
+    new ConnectError('refused', Code.FailedPrecondition, undefined, [
+      {
+        desc: EncounterBlockedSchema,
+        value: create(EncounterBlockedSchema, { reason, ...over }),
+      },
+    ]);
+  const moved = async (move: () => Promise<unknown>) => {
+    const { view, fixture } = mountCombatView({ enc: at(), creatures, api: { move } });
+    view.moves.openCreature('c');
+    await settle(fixture);
+    return view;
+  };
+  const ok = (over = {}) => ({ encounter: at({ movementUsedDft: 100 }, 2), ...over });
+
+  it('says the creature jumped, not the player', async () => {
+    const view = await moved(async () => ok());
+    await view.moves.confirmJump({ kind: 'long', square: { col: 2, row: 1 } });
+    expect(view.moves.moveNote()).toBe('O Canhão saltou 3,0\u00a0m.');
+  });
+
+  it('says the creature stopped short', async () => {
+    const view = await moved(async () => ok({ stoppedEarly: true }));
+    await view.moves.confirmMove({ col: 2, row: 1 });
+    expect(view.moves.moveNote()).toBe('O Canhão parou antes: algo bloqueou o caminho.');
+  });
+
+  it("says the jump past its limit is the creature's", async () => {
+    const view = await moved(async () => {
+      throw refusal(EncounterBlockedReason.TOO_FAR, { jumpLimitDft: 100, missingDft: 50 });
+    });
+    await view.moves.confirmJump({ kind: 'long', square: { col: 9, row: 1 } });
+    expect(view.moves.moveError()).toContain('Longe demais para o salto do Canhão: ele vai até');
+  });
+
+  it('says the creature did not leave its place at a locked door', async () => {
+    const view = await moved(async () => {
+      throw refusal(EncounterBlockedReason.DOOR_LOCKED);
+    });
+    await view.moves.confirmMove({ col: 2, row: 1 });
+    expect(view.moves.moveError()).toContain('o Canhão não saiu do lugar');
+  });
+
+  it('says the creature already stands', async () => {
+    const { view } = mountCombatView({
+      enc: at(),
+      creatures,
+      api: {
+        standUp: async () => {
+          throw refusal(EncounterBlockedReason.NOT_PRONE);
+        },
+      },
+    });
+    await view.standUp('c');
+    expect(view.calls.error()).toBe('O Canhão já está de pé. A tela foi atualizada.');
+  });
 });

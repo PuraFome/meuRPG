@@ -3,11 +3,15 @@
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { create } from '@bufbuild/protobuf';
+import { Code, ConnectError } from '@connectrpc/connect';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
-import type {
-  GetTurnOptionsResponse,
-  PendingDamage,
+import {
+  EncounterBlockedReason,
+  EncounterBlockedSchema,
+  type GetTurnOptionsResponse,
+  type HeldRollOffer,
+  type PendingDamage,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { TurnOptionsSchema } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
@@ -25,6 +29,8 @@ interface Situation {
   readonly bonusUsed?: boolean;
   readonly attacks?: number;
   readonly resumed?: boolean;
+  /** The server's refusal of the roll. */
+  readonly refusal?: EncounterBlockedReason;
 }
 
 function open(s: Situation = {}) {
@@ -45,7 +51,12 @@ function open(s: Situation = {}) {
         attacks: [{ attack: { key: 'x#tiro', namePt: 'Tiro' } }],
         economy: { attacksLeft: attacks, attacksPerAction: attacks },
       }),
-      attackTargets: [],
+      attackTargets: [
+        {
+          attackKey: 'x#tiro',
+          targets: [{ combatantId: 'g', label: 'Goblin 1', reachable: true }],
+        },
+      ],
       pendingDamages: [],
     } as unknown as GetTurnOptionsResponse,
     diceMode: DiceMode.PLAYERS_CHOOSE,
@@ -63,7 +74,19 @@ function open(s: Situation = {}) {
     providers: [
       { provide: MAT_DIALOG_DATA, useValue: attackSheetData(request) },
       { provide: MatDialogRef, useValue: { close: () => undefined } },
-      { provide: CombatClient, useValue: fakeCombatClient({}) },
+      {
+        provide: CombatClient,
+        useValue: fakeCombatClient({
+          rollAttack: async () => {
+            throw new ConnectError('refused', Code.FailedPrecondition, undefined, [
+              {
+                desc: EncounterBlockedSchema,
+                value: create(EncounterBlockedSchema, { reason: s.refusal }),
+              },
+            ]);
+          },
+        }),
+      },
     ],
   });
   const fixture = TestBed.createComponent(AttackSheet);
@@ -84,10 +107,28 @@ function open(s: Situation = {}) {
     );
     fixture.detectChanges();
   };
-  return { fixture, text, finish, reread };
+  const roll = async () => {
+    const el = fixture.nativeElement as HTMLElement;
+    el.querySelector<HTMLInputElement>('.target input')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter' }),
+    );
+    fixture.detectChanges();
+    Array.from(el.querySelectorAll('button'))
+      .find((b) => flat(b)?.includes('Rolar no app'))!
+      .click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return text();
+  };
+  return { fixture, text, finish, reread, roll, request };
 }
 
 describe('AttackSheet: what a commanded creature spent', () => {
+  // jsdom has no scrollTo: the sheet scrolls a refusal into view.
+  const scrollTo = Element.prototype.scrollTo;
+  beforeEach(() => (Element.prototype.scrollTo = () => undefined));
+  afterEach(() => (Element.prototype.scrollTo = scrollTo));
+
   it("says the first attack spent the owner's bonus action", () => {
     const t = open();
     expect(t.text()).toContain('Ação bônus · ');
@@ -106,9 +147,15 @@ describe('AttackSheet: what a commanded creature spent', () => {
     expect(t.finish()).toContain('O Canhão já tinha recebido a ordem: nada mais foi gasto.');
   });
 
-  it('spends nothing more over a bonus action the owner had already used', () => {
-    expect(open({ bonusUsed: true, master: true }).finish()).toContain(
-      'O Canhão já tinha recebido a ordem: nada mais foi gasto.',
+  it('says so when the master confirmed over a bonus action spent elsewhere', () => {
+    const t = open({ bonusUsed: true, master: true });
+    expect(t.text()).toContain('Sem novo custo · ');
+    expect(t.finish()).toContain('A ação bônus de Nádia já tinha sido gasta: nada mais foi gasto.');
+  });
+
+  it("says the same of the reader's own bonus action", () => {
+    expect(open({ bonusUsed: true }).finish()).toContain(
+      'Sua ação bônus já tinha sido gasta: nada mais foi gasto.',
     );
   });
 
@@ -127,8 +174,24 @@ describe('AttackSheet: what a commanded creature spent', () => {
     expect(t.finish()).toContain('Sua ação bônus foi gasta no Canhão.');
   });
 
-  it('says where the bonus action went on a sheet reopened for the damage', () => {
-    const t = open({ commanded: true, resumed: true });
-    expect(t.finish()).toContain('Sua ação bônus foi gasta no Canhão.');
+  it.each([false, true])(
+    'says an attack reopened for the damage is part of the order (commanded %s)',
+    (commanded) => {
+      const done = open({ commanded, resumed: true }).finish();
+      expect(done).toContain('Este ataque já faz parte da ordem ao Canhão: nada mais foi gasto.');
+      expect(done).not.toContain('foi gasta no Canhão');
+    },
+  );
+
+  it('takes a held roll, which spent nothing yet, as the combat stands', () => {
+    const { request } = open();
+    const held = { holdId: 'h', targetId: 'g', attackKey: 'x#tiro' } as unknown as HeldRollOffer;
+    expect(attackSheetData({ ...request, held })!.order!.kind).toBe('first');
+  });
+
+  it('says the creature, not the player, already acted when the roll is refused', async () => {
+    const said = await open({ refusal: EncounterBlockedReason.ACTION_USED }).roll();
+    expect(said).toContain('O Canhão já agiu neste turno.');
+    expect(said).not.toContain('Sua ação já foi usada');
   });
 });
