@@ -6,6 +6,7 @@ import { combatRPC, type Encounter, getEncounterRPC } from './combat-support';
 import { beginCreatureCombat, floorAt, passTurnsTo, tableForCreatureCombat } from './creatures-combat-support';
 import { sessionRoute } from './fog-support';
 import { endOpenSessionRPC } from './live-session-support';
+import { waitForEncounterRevision } from './revision-support';
 import { authStatePath } from './support';
 import { expectScreenPasses } from './a11y-support';
 
@@ -23,9 +24,10 @@ function squareFarFrom(enc: Encounter, label: string, squares: number): { col: n
   throw new Error(`no floor square ${squares} away from ${label}`);
 }
 
-// A creature that acts with its owner's bonus action (#874): its owner's page free and commanded, the master's "Ordem"
-// with its row open, another player's order (the strip below 1280 px) and the master acting for the owner with the
-// warning on screen, at a phone, a tablet and a computer.
+// A creature that acts with its owner's bonus action (#874): the master's "Ordem de iniciativa" with the creature under its
+// owner, the owner's tab with the row that opens the creature, the creature's page free and commanded, the master's "Ordem"
+// with its row open, another player's order (the strip below 1280 px), the master acting for the owner with the warning on
+// screen and the notice of the creature at 0 PV, at a phone, a tablet and a computer.
 async function scanCommandedScreens(browser: Browser, colorScheme: 'light' | 'dark'): Promise<void> {
   const contexts = await Promise.all(
     (['Mestre Teste', 'Jogador Teste', 'E-mail Não Verificado'] as const).map((user) =>
@@ -53,11 +55,17 @@ async function scanCommandedScreens(browser: Browser, colorScheme: 'light' | 'da
       'Capitão Goblin': [21, 3],
       'Goblin 1': [18, 5],
       'Goblin 2': [20, 7],
+    }, async () => {
+      await m.goto(sessionRoute(campaignId));
+      await scanWidths(m, 'A iniciativa do mestre, o canhão com a dona', () => m.locator('app-initiative-setup').getByText(/ação bônus de Sálvia/));
     });
     await passTurnsTo(m, campaignId, 'Sálvia');
 
     await p.goto(sessionRoute(campaignId));
     const tab = p.getByRole('tablist', { name: 'O que você joga' }).getByRole('tab', { name: /Canhão/ });
+    await scanWidths(p, 'A aba da dona, a linha que abre o canhão', () => p.getByRole('button', { name: 'Abrir a aba do Canhão' }), async () => {
+      await p.getByRole('tab', { name: /^Druida/ }).click();
+    });
     await tab.click();
     await scanWidths(p, 'O canhão livre, na vez do dono', () => p.getByText('Andar ou atacar gasta a sua ação bônus.'));
     await p.getByRole('button', { name: 'Usar Sinal Luminoso: Canhão' }).click();
@@ -89,6 +97,13 @@ async function scanCommandedScreens(browser: Browser, colorScheme: 'light' | 'da
     await m.getByRole('tablist', { name: 'O que Sálvia joga' }).getByRole('tab', { name: /Canhão/ }).click();
     await m.getByRole('button', { name: 'Usar Sinal Luminoso: Canhão' }).click();
     await scanWidths(m, 'O mestre age pela dona, com o aviso do canhão', () => m.getByRole('button', { name: 'Fazer mesmo assim' }));
+
+    // The master's hand takes the cannon to 0 PV: its owner, with the page open, is told it left the combat.
+    const fallen = await combatRPC(m, 'AdjustCombatantHitPoints', { campaignId, encounterId: enc.id, combatantId: cannonId, idempotencyKey: crypto.randomUUID(), damage: 25 });
+    await waitForEncounterRevision(p, fallen);
+    await scanWidths(p, 'O canhão a 0 PV, o aviso da dona', () => p.getByText('O Canhão chegou a 0 PV e saiu do combate.'));
+    await p.getByRole('button', { name: 'Entendi' }).click();
+    await expect(p.getByText('O Canhão chegou a 0 PV e saiu do combate.')).toHaveCount(0);
   } finally {
     if (campaignId) {
       await endOpenSessionRPC(m, campaignId);

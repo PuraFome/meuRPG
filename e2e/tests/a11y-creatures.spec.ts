@@ -8,6 +8,7 @@ import { beginCreatureCombat, hitAndApply, tableForCreatureCombat } from './crea
 import { authStatePath, createCharacterRPC, newSignedInContext, openActionTab, viaTargetList } from './support';
 import { tableForCaster, tableForCreatures } from './creatures-support';
 import { beginLegendaryFight, legendaryScreens, shotScale } from './legendary-support';
+import { summonCannon } from './cannon-support';
 import { createEntryRPC, creatureBody } from './content-support';
 import { openOrderRow, openTurn } from './combat-layout';
 import { WIDTHS, beginVrockFight, pagesFor, shoot, useCreatureActionRPC, viewportOf } from './recharge-support';
@@ -1015,5 +1016,48 @@ for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as c
       await everyWidth(m, 'descanso-longo-npcs', 'Recarga: o descanso longo devolve os usos dos NPCs', () => question, 'stay');
       await m.unroute('**/meurpg.play.v1.ResourceService/GetRestPreview');
     });
+  });
+}
+
+// The character's page with a creature commanded by its owner's bonus action (#874): its card says how long it stays, and
+// with no use of the feature left the summon sheet offers the circle of the spell slot that pays, at a phone, a tablet and
+// a computer.
+async function scanSlotPaidSummonScreens(browser: Browser, colorScheme: 'light' | 'dark'): Promise<void> {
+  const master = await newSignedInContext(browser, 'Mestre Teste', { colorScheme, viewport: { width: 390, height: 844 } });
+  const player = await newSignedInContext(browser, 'Jogador Teste', { colorScheme, viewport: { width: 390, height: 844 } });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  let campaignId = '';
+  try {
+    await Promise.all([m.goto('/'), p.goto('/')]);
+    const table = await tableForCaster(m, p, `Criaturas espaço que paga ${Date.now()}`, 'druid');
+    campaignId = table.campaignId;
+    await summonCannon(m, p, campaignId, table.characterId, { uses: '1', summon: { slotMinLevel: 2, maxLive: 2 } });
+    const panel = p.locator('app-creatures-panel');
+    const scanWidths = async (screen: string, shown: Locator) => {
+      for (const width of [390, 768, 1280]) {
+        await p.setViewportSize({ width, height: width < 768 ? 844 : 800 });
+        await expect(shown).toBeVisible();
+        await expectScreenPasses(p, `${screen} (${colorScheme}, ${width}px)`);
+      }
+      await p.setViewportSize({ width: 390, height: 844 });
+    };
+    await scanWidths('Criaturas, o canhão e quanto tempo ele fica', panel.locator('app-creature-card .stays'));
+    await panel.getByRole('button', { name: 'Canhão de Guarda' }).click();
+    const sheet = p.getByRole('dialog', { name: 'Canhão de Guarda' }).or(p.locator('mat-bottom-sheet-container'));
+    await expect(sheet.locator('app-slot-picker')).toBeVisible();
+    await scanWidths('Invocar sem usos, o círculo do espaço que paga', sheet.getByText('Um espaço de magia pode pagar.'));
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await Promise.all([master.close(), player.close()]);
+  }
+}
+
+for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
+  test(`o cartão da criatura e a invocação paga por um espaço passam no axe e nas conferências de layout no tema ${theme}`, { tag: ['@a11y', '@MR-037'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await scanSlotPaidSummonScreens(browser, colorScheme);
   });
 }

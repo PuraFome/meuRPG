@@ -805,6 +805,12 @@ describe('CastOutSheet (MR-048)', () => {
       expect(api.casts[0].req.targetIds).toEqual([]);
     });
 
+    it('says the one minute it takes', async () => {
+      const { el, click } = await setup(offer(mending));
+      await click('label.row', 'Consertar');
+      expect(plain(el.textContent)).toContain('Leva 1 minuto.');
+    });
+
     it('shows no roll line while the minute runs', async () => {
       const { el, api, click } = await setup(offer(mending));
       api.cast_ = outsideCast({

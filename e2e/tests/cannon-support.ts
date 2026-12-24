@@ -6,7 +6,14 @@ import { createEntryRPC } from './content-support';
  * with one attack ("Disparo") and one action of text ("Sinal Luminoso"). Every name is invented. `player` is on the
  * character's page with the session open, and casts the feature there: the creature is theirs when this returns.
  */
-export async function summonCannon(master: Page, player: Page, campaignId: string, characterId: string): Promise<void> {
+export async function summonCannon(
+  master: Page,
+  player: Page,
+  campaignId: string,
+  characterId: string,
+  // The feature's uses and the summon's own fields, for a spec that needs other numbers.
+  { uses = '2', summon = {} }: { uses?: string; summon?: Record<string, unknown> } = {},
+): Promise<void> {
   const cannon = await createEntryRPC(master, campaignId, 'tableCreature', {
     namePt: 'Canhão',
     baseKey: 'monster:animated-armor',
@@ -19,7 +26,7 @@ export async function summonCannon(master: Page, player: Page, campaignId: strin
     descPt: ['Um canhão atende ao seu chamado.'],
     classKey: 'class:druid',
     level: 1,
-    effects: [{ type: 'resource', resource: 'cargas', max: '2', recharge: 'long_rest' }],
+    effects: [{ type: 'resource', resource: 'cargas', max: uses, recharge: 'long_rest' }],
     summon: {
       creatureKeys: [cannon],
       count: '1',
@@ -29,6 +36,7 @@ export async function summonCannon(master: Page, player: Page, campaignId: strin
       turnMode: 'TABLE_SUMMON_TURN_MODE_OWNER_BONUS_ACTION',
       replaces: 'TABLE_SUMMON_REPLACES_NONE',
       duration: { kind: 'SPELL_DURATION_KIND_TIMED', amount: 1, unit: 'SPELL_DURATION_UNIT_HOUR' },
+      ...summon,
     },
   });
   await player.goto(`/campaigns/${campaignId}/characters/${characterId}`);

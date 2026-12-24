@@ -25,6 +25,7 @@ import {
   endsConcentrationOf,
   isLong,
   minutesOf,
+  minutesWords,
   overTargetsText,
   resultSentences,
   resultTitle,
@@ -203,6 +204,7 @@ export class CastOutSheet {
     targetStepOf(this.spell(), this.targets(), this.level(), this.data.master),
   );
   protected readonly rule = computed(() => this.step().rule);
+  protected readonly minutesWords = minutesWords;
   protected readonly overLineId = 'cast-out-over';
   protected readonly overTargets = computed(() =>
     overTargetsText(this.spell(), this.level(), this.data.master, this.chosen().length),
