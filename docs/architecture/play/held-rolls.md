@@ -123,14 +123,16 @@ This is the one rule of which refusals close a question and which keep it.
 
 A refusal says the roll has nothing left to happen to (`heldClosed`) when it is one of these:
 
-- a final refusal (`rpcerr.IsFinal`): an opportunity attack or a readied use that its own facts refuse (out of range, a weapon or spell no longer on the sheet, total cover), or a readied use or a Deflect Missiles throw back that does not find its target;
+- a final refusal (`rpcerr.IsFinal`): an opportunity attack or a readied use that its own facts refuse (out of range, a weapon or spell no longer on the sheet, total cover), or an opportunity attack, a readied use or a Deflect Missiles throw back that does not find its target;
 - a `not_found`;
 - a `failed_precondition` whose detail says it is closed (`heldmsg.ClosedBy`): the session ended; no scene is open or it has no attempt left; the group check closed, was answered already or does not ask the character; the puzzle was solved, stopped, archived or not shown, has no hint check, or has no hint left to try or was tried already.
 
 Out of a combat each of the three closes the question.
 In a combat (the hold has a `round`) a `not_found` that is not final keeps it, since what the roll was for may only be hidden.
-The `not_found` of a readied use or a throw back is final: while it is held nobody can end the turn.
+The `not_found` of an opportunity attack, a readied use or a throw back is final: while it is held nobody can end the turn.
+A mover the player saw leave is found on the square it left, so that attack is made.
 Every other failure (the roll's own rules, a bad answer, a database error) keeps it, in a combat and out of one.
+An opportunity attack that is refused for good leaves its offer waiting with nothing held, to be tried again or passed.
 A readied use that is refused for good ends its question and leaves its window open, to be tried again or passed.
 A throw back leaves its window open too, where the arrow may be kept.
 

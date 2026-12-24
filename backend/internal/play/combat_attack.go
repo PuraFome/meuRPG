@@ -315,8 +315,8 @@ func (f *attackFlow) prepare(ctx context.Context) error {
 
 // onOffer marks a refusal of an attack on an opportunity offer, or of a readied attack, as one no later try can pass, so that
 // the question of the held attack ends with it (rpcerr.Final), also when the fact may change back (a dismounted rider may ride
-// again): a new try rolls a new d20. A readied attack is known as one from pickAttack on. Before it, findTarget marks a use made
-// through a window by its catch_window_id, and what checkTiming refuses ends by pruneQuestions.
+// again): a new try rolls a new d20. A readied attack is known as one from pickAttack on. Before it, findTarget marks an attack made
+// on an offer or through a window by the id of either, and what checkTiming refuses ends by pruneQuestions.
 // A common attack keeps its refusal and its question: the end of the turn closes it.
 func (f *attackFlow) onOffer(err error) error {
 	return rpcerr.FinalIf(f.call.offerID != "" || f.readied != nil, err)
@@ -367,11 +367,8 @@ func (f *attackFlow) findTarget(ctx context.Context) error {
 		}
 	}
 	if err != nil {
-		if !slices.ContainsFunc(f.cs, func(x playdb.Combatant) bool { return x.ID == f.call.targetID }) {
-			err = f.onOffer(err) // left the combat, not only out of sight
-		}
-		// A use made through a window ends its question: while it is held, nobody ends the turn.
-		return rpcerr.FinalIf(f.call.catchID != "", err)
+		// An attack made on an offer or through a window ends its question: while it is held, nobody passes the offer or ends the turn.
+		return rpcerr.FinalIf(f.call.offerID != "" || f.call.catchID != "", err)
 	}
 	f.target = target
 	return nil
