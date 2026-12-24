@@ -162,7 +162,12 @@ func TestUnseen_TheDodgeOfOneThatCannotSeeGivesNothing(t *testing.T) {
 // darkness is a fight on a map without fog, with a Darkness at the column, on row 7, and the creature beside Toren.
 func darkness(t *testing.T, key string, origin int32) (*cave, *playv1.Encounter) {
 	t.Helper()
-	c := obscureCave(t)
+	return darknessOn(t, obscureCave(t), key, origin)
+}
+
+// darknessOn is darkness on the map of the cave.
+func darknessOn(t *testing.T, c *cave, key string, origin int32) (*cave, *playv1.Encounter) {
+	t.Helper()
 	e := c.start(t, plan{
 		npcs:     []*playv1.Participant{{CharacterId: c.bestiaryNPC(t, key, "Vigia").GetId()}},
 		npcRolls: []int{2},

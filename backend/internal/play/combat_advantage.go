@@ -563,7 +563,7 @@ func (s *Service) turnModes(ctx context.Context, campaignID string, d *encounter
 	if err != nil {
 		return turnModes{}, err
 	}
-	see := eyes{hiding: hiding, states: statesOf(d.states), zones: d.zones, theatre: isTheatre(d.enc), board: boardOf(d.enc), fog: sight, all: d.cs}
+	see := eyes{hiding: hiding, states: statesOf(d.states), zones: d.zones, theatre: isTheatre(d.enc), board: boardOf(d.enc), fog: sight, all: d.cs}.hazed()
 	return turnModes{
 		pairs: s.pairsOf(ctx, campaignID, see, who, sheet.Senses), who: who, sheet: sheet, viewer: v, names: s.namesFor(ctx, campaignID), ownTurn: actsNow(d.enc, who),
 		facts: modeFacts{cs: d.cs, states: states, theatre: isTheatre(d.enc), sight: sight, hiding: hiding, helps: helps, enc: d.enc, surprised: surprised, down: down, sun: sun, beside: d.beside},

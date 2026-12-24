@@ -1,0 +1,66 @@
+package play
+
+import (
+	"testing"
+
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
+)
+
+// What a player expects of a roll rests only on the zones they read: those of a creature they see. A zone of one the
+// master hides still counts in the mode, and the player reads "Outra fonte" for it, or nothing when it cancels (RN-10).
+
+// hiddenZoneFight is a fight on a map without fog: Toren beside Vigia, and Oculto, whom the players do not see, far off.
+func hiddenZoneFight(t *testing.T) (*cave, *playv1.Encounter) {
+	t.Helper()
+	c := obscureCave(t)
+	e := c.start(t, plan{
+		npcs: []*playv1.Participant{
+			{CharacterId: c.bestiaryNPC(t, "monster:bandit", "Vigia").GetId()},
+			{CharacterId: c.bestiaryNPC(t, "monster:bandit", "Oculto").GetId()},
+		},
+		npcRolls: []int{2, 1},
+		players:  map[string]int32{"Pensantus": 20, "Toren": 15, "Brisa": 10},
+		reveal:   []string{"Vigia"},
+		at:       map[string][2]int32{"Toren": {6, 7}, "Vigia": {7, 7}, "Pensantus": {12, 7}, "Brisa": {3, 8}, "Oculto": {5, 8}},
+	})
+	return c, c.passTo(t, e, "Toren")
+}
+
+func TestUnseen_AZoneOfAHiddenCreatureShowsOnlyTheModeItGives(t *testing.T) {
+	t.Parallel()
+	toren, vigia := grid.Square{Col: 6, Row: 7}, grid.Square{Col: 7, Row: 7}
+	nothing := darkRead{mode: darkNormal}
+	both := darkRead{darkNormal, []playv1.AdvantageSourceKind{unseenAttacker, unseenTarget}}
+	for name, tc := range map[string]struct {
+		spell          string
+		squares        []grid.Square
+		master, player darkRead
+	}{
+		"Darkness over the target": {
+			darknessKey, []grid.Square{vigia},
+			darkRead{darkDis, []playv1.AdvantageSourceKind{unseenTarget}},
+			darkRead{darkDis, []playv1.AdvantageSourceKind{otherSource}},
+		},
+		"Darkness over the attacker": {
+			darknessKey, []grid.Square{toren},
+			darkRead{darkAdv, []playv1.AdvantageSourceKind{unseenAttacker}},
+			darkRead{darkAdv, []playv1.AdvantageSourceKind{otherSource}},
+		},
+		"Darkness over both": {darknessKey, []grid.Square{toren, vigia}, both, nothing},
+		"a cloud over both":  {fogCloudKey, []grid.Square{toren, vigia}, both, nothing},
+		"no zone":            {"", nil, nothing, nothing},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c, e := hiddenZoneFight(t)
+			if tc.spell != "" {
+				c.zoneAt(t, tc.spell, "Oculto", tc.squares...)
+			}
+			tg, _ := c.firstTarget(t, c.master, e, "Toren", "Vigia")
+			wantSources(t, "the master", tg.GetRollMode(), tg.GetSources(), tc.master)
+			c.wantOptionsAndRoll(t, c.caio, e, "Toren", "Vigia", tc.player)
+		})
+	}
+}
+

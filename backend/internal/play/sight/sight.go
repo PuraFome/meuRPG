@@ -57,9 +57,12 @@ func (l Look) unsighted() Look {
 type Pair struct {
 	// AttackerPerceived says the target perceives the attacker, TargetPerceived that the attacker perceives the target.
 	AttackerPerceived, TargetPerceived bool
-	// AttackerOutOfSight and TargetOutOfSight say the light, a cloud or a magical Darkness alone keeps the other from
-	// perceiving that one. False says nothing is known against it, as in a Pair nobody read.
+	// AttackerOutOfSight and TargetOutOfSight say the map alone keeps the other from perceiving that one: its light,
+	// walls, clouds and magical Darkness where there is fog, clouds and Darkness where there is none. False says nothing
+	// is known against it, as in a Pair nobody read.
 	AttackerOutOfSight, TargetOutOfSight bool
+	// AttackerOutOfShownSight and TargetOutOfShownSight say the same by the zones a player reads only.
+	AttackerOutOfShownSight, TargetOutOfShownSight bool
 	// AttackerNeedsNoSight says the attacker reaches the target without relying on sight (Look.WithoutSight).
 	AttackerNeedsNoSight bool
 }

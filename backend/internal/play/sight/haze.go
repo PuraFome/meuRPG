@@ -6,8 +6,9 @@ import (
 )
 
 // Haze says whether the senses of a creature that stands on from see any square of to, on a map without fog: there
-// painted light, the base light and walls count for nothing, and a cloud and a magical Darkness between or over the two
-// do. It is nil for a map with neither, where nothing is in the way.
+// painted light, the base light and walls count for nothing. A cloud between or over the two is in the way; a magical
+// Darkness covers who stands in it and hides nothing beyond it, as on a fog map. It is nil for a map with neither, where
+// nothing is in the way.
 type Haze func(from, to grid.Space, senses vision.Senses) bool
 
 // NewHaze is the Haze of the squares of the clouds and of the magical darkness on the map of the grid g.

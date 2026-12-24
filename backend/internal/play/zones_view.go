@@ -23,8 +23,8 @@ func (d *encounterData) zonesView(v combatViewer, names func(string) string) []*
 	}
 	var out []*playv1.SpellZone
 	for _, z := range d.zones {
-		owner, ok := combatantByID(d.cs, z.row.OwnerID)
-		if !ok || !v.sees(owner) {
+		owner, ok := readsZone(z, d.cs, v)
+		if !ok {
 			continue
 		}
 		view := z.view(owner, d.enc.Round, names)
@@ -40,6 +40,12 @@ func (d *encounterData) zonesView(v combatViewer, names func(string) string) []*
 		out = append(out, view)
 	}
 	return out
+}
+
+// readsZone is the one rule of who reads a zone: a viewer who sees its caster, which it also answers.
+func readsZone(z *zone, cs []playdb.Combatant, v combatViewer) (playdb.Combatant, bool) {
+	owner, ok := combatantByID(cs, z.row.OwnerID)
+	return owner, ok && v.sees(owner)
 }
 
 // onlySeen cuts the squares of a zone the viewer reads to the ones they see now, never the ones they remember
