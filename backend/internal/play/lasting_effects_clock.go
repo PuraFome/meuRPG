@@ -137,12 +137,13 @@ func (s *Service) effectsAfterTurnStart(ctx context.Context, c *combatTx, ids []
 }
 
 // effectsEndingAtStart are the effects that end now: at the start of its anchor's turn, or a
-// round past its end with an anchor that never had its turn (it left, or it is defeated).
+// round past its end with an anchor that never had its turn (it left, it is defeated, or it
+// came into the fight and has no initiative).
 func effectsEndingAtStart(cs []playdb.Combatant, rows []playdb.CombatantState, ids []string, round int32) []playdb.CombatantState {
 	var ending []playdb.CombatantState
 	for _, st := range rows {
 		e := endsAtOf(st)
-		anchorGone := !e.Timed() || e.CombatantID == "" || !slices.ContainsFunc(cs, func(o playdb.Combatant) bool { return o.ID == e.CombatantID && !o.Defeated })
+		anchorGone := !e.Timed() || e.CombatantID == "" || !slices.ContainsFunc(cs, func(o playdb.Combatant) bool { return o.ID == e.CombatantID && !o.Defeated && o.Initiative != nil })
 		if e.ExpiresAtStart(ids, int(round)) || (e.Timed() && int(round) > e.Round && anchorGone) {
 			ending = append(ending, st)
 		}

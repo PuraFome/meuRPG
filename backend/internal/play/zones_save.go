@@ -80,7 +80,7 @@ func (s *Service) catchWithoutSave(ctx context.Context, c *combatTx, k zoneCatch
 	}
 	ev := actionEvent{
 		Round: k.round, Secret: owner.Hidden || k.who.Hidden, Actor: owner.ID, Target: k.who.ID, Key: k.z.row.SpellKey, Pending: p.ID,
-		Lasting: &lastingEvent{Key: k.z.row.SpellKey, Change: "damage", Targets: []string{k.who.ID}, Caster: owner.ID, Reason: k.why, DType: k.z.row.DamageType},
+		Lasting: &lastingEvent{Key: k.z.row.SpellKey, Change: "damage", Targets: []string{k.who.ID}, Caster: owner.ID, Reason: k.why, DType: k.z.row.DamageType, Zone: k.z.row.ID, Mark: k.mark},
 	}
 	c.queueZone(eventZoneTriggered, ev)
 	return nil

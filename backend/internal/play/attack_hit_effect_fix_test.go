@@ -45,8 +45,8 @@ func (a *armed) castOn(t *testing.T, e *playv1.Encounter, spell string, slot int
 	return a.mustCast(t, a.ana, e, "Pensantus", spell, slotOfLevel(slot), a.at(t, target), d20Face(19))
 }
 
-// pass lets the hit of the cast go on without its Shield.
-func (a *armed) pass(t *testing.T, e *playv1.Encounter, res *playv1.CastSpellResponse, target string) {
+// declineHit lets the hit of the cast go on without its Shield.
+func (a *armed) declineHit(t *testing.T, e *playv1.Encounter, res *playv1.CastSpellResponse, target string) {
 	t.Helper()
 	id := a.targetOf(t, e, res, target).GetPendingDamageId()
 	if _, err := a.declineReaction(t, a.master, e, id); err != nil {
@@ -92,7 +92,7 @@ func TestTheUndoChainOfAPassedShieldTakesBackTheTemporaryHitPoints(t *testing.T)
 	e := a.hitFight(t)
 	temp := func() int32 { return a.vitals(t, a.bri).GetHitPointsTemporary() }
 	res := a.castOn(t, e, tableMark, 1, "Brisa")
-	a.pass(t, e, res, "Brisa")
+	a.declineHit(t, e, res, "Brisa")
 	a.wantTemp(t, "after Shield is passed", temp(), 5)
 	a.undoLast(t, e)
 	a.wantTemp(t, "after the undo of the pass", temp(), 0)
@@ -164,7 +164,7 @@ func TestAnAcidArrowOfAHigherSlotKeepsItsDiceAndDCThroughAPassedShield(t *testin
 	if got := a.targetOf(t, e, res, "Brisa").GetLastingEffect(); got != playv1.LastingEffectOutcome_LASTING_EFFECT_OUTCOME_UNSPECIFIED {
 		t.Errorf("lasting effect while the hit waits = %v, want none", got)
 	}
-	a.pass(t, e, res, "Brisa")
+	a.declineHit(t, e, res, "Brisa")
 	var dice string
 	var dc int32
 	if err := a.h.pool.QueryRow(t.Context(), `SELECT trigger_dice, save_dc FROM combatant_states WHERE source_key = $1`, acidArrow).Scan(&dice, &dc); err != nil {

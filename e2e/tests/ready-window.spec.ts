@@ -246,6 +246,12 @@ test('uma magia de dardos preparada é solta com os dardos repartidos pelo jogad
     expect(after.reactionWindows ?? []).toHaveLength(0);
     expect(after.combatants.find((c) => c.label === 'Pensantus')?.reactionUsed).toBe(true);
     await waitForEncounterRevision(p, after);
+    // Darts always hit: their damage opens at once, and closing it leaves the page's notice.
+    const damage = p.getByRole('dialog');
+    await expect(damage).toContainText('Mísseis Mágicos');
+    await damage.getByRole('button', { name: 'Fechar' }).first().click();
+    await expect(damage).toHaveCount(0);
+    await expect(p.getByTestId('owed-damage')).toContainText('Falta rolar o dano');
     const log = await openCombatLog(p);
     await expect(log).toContainText('Mísseis Mágicos');
   } finally {
@@ -396,6 +402,37 @@ test('uma magia de uma criatura preparada é solta na criatura que o jogador esc
     await expect(p.getByTestId('readied-lost')).toHaveCount(0);
     const log = await openCombatLog(p);
     await expect(log).toContainText('Enfeitiçar Pessoa');
+  } finally {
+    await endSessionOf(m, campaignId);
+    await master.close();
+    await player.close();
+  }
+});
+
+test('o ataque preparado que acerta abre na hora a folha do dano, e fechar deixa o aviso', { tag: ['@RN-31', '@RN-02'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { master, player, m, p, campaignId } = await readiedTable(browser, 'Preparar dano');
+  try {
+    // A hit for sure: the roll goes as a die typed at the table, through the same call.
+    await p.route('**/meurpg.play.v1.CombatService/AnswerReaction', async (route) => {
+      const body = route.request().postDataJSON() as Record<string, unknown>;
+      delete body['rollInApp'];
+      await route.continue({ postData: JSON.stringify({ ...body, typed: 19 }) });
+    });
+    await fire(m);
+    await p.getByRole('alertdialog', { name: 'Ação preparada: atacar com Adaga' }).getByRole('button', { name: 'Atacar o Capitão Goblin' }).click();
+    const sheet = p.getByRole('dialog', { name: 'Atacar com Adaga' });
+    await expect(sheet).toContainText('Acertou: role o dano.');
+    await expect(p.getByRole('alertdialog')).toHaveCount(0);
+    await sheet.getByRole('button', { name: 'Fechar' }).first().click();
+    await expect(sheet).toHaveCount(0);
+
+    // Closed without a roll, the notice says the damage and opens the same sheet.
+    const notice = p.getByTestId('owed-damage');
+    await expect(notice).toContainText('Falta rolar o dano');
+    await notice.getByRole('button', { name: 'Rolar o dano' }).click();
+    await sheet.getByRole('button', { name: /^Rolar .+ no app$/ }).click();
+    await expect(notice).toHaveCount(0);
   } finally {
     await endSessionOf(m, campaignId);
     await master.close();

@@ -92,7 +92,10 @@ function baseDamageText(d: CombatLogDamage): string {
     case PendingDamageStatus.ROLLED:
       return `, ${d.amount} de dano, esperando o mestre aplicar`;
     case PendingDamageStatus.DISCARDED:
-      return `, ${d.amount} de dano descartado`;
+      // A damage nobody rolled reaches every reader with no amount, type or dice; a rolled one may come to 0.
+      return d.amount === 0 && !d.damageTypeKey && !d.roll
+        ? ', o dano foi descartado'
+        : `, ${d.amount} de dano descartado`;
     default: {
       // The master may apply another number than the dice made: only he is told both.
       const other =

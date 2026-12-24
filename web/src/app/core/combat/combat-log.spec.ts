@@ -1316,6 +1316,16 @@ describe("the swaps of gear in the combat: the master's and the owner's line, wi
   });
 });
 
+describe('a character that came into the running fight', () => {
+  it('reads "<Nome> entrou no combate"', () => {
+    const line = logLine(
+      entry({ kind: CombatLogKind.COMBATANT_JOINED, actorLabel: 'Brisa', targetLabel: '' }),
+    );
+    expect(line?.actor).toBe('Brisa');
+    expect(line?.text).toBe(' entrou no combate');
+  });
+});
+
 describe('the monsters the master put in (MR-042, RN-29): a line for the master alone, with the hit points and the dice', () => {
   it("writes the rolled hit points with their dice, and flags the line as the master's alone", () => {
     const line = logLine(

@@ -335,27 +335,35 @@ func (s *Service) reactionGate(ctx context.Context, c *combatTx, ignoring ...str
 func (s *Service) factsOf(ctx context.Context, c *combatTx, w playdb.ReactionWindow, byID map[string]playdb.Combatant) (reaction.Facts, error) {
 	var f reaction.Facts
 	if w.ReactorID != nil {
-		r, ok := byID[*w.ReactorID]
-		if !ok {
-			f.Incapacitated = true // gone from the combat
-		} else {
-			f.SecondStep = w.Step == stepSecond
-			f.ReactionUsed = r.ReactionUsed && !f.SecondStep // a second step comes after the reaction was spent
-			if slices.Contains(windowTriggerOf(w).Passed, playv1.MasterRule_MASTER_RULE_REACTION_USED) {
-				f.ReactionUsed = false // the master fired it knowing the reaction was spent
-			}
-			f.Incapacitated = r.Defeated || r.EffectNoReaction || slices.ContainsFunc(r.Conditions, func(k string) bool { return slices.Contains(incapacitating, k) })
-			if !f.Incapacitated && r.Kind == kindPlayer {
-				down, err := s.isDown(ctx, c.tx, c.session.CampaignID, r)
-				if err != nil {
-					return f, err
-				}
-				f.Incapacitated = down
-			}
+		var err error
+		if f, err = s.reactorFacts(ctx, c, w, byID); err != nil {
+			return f, err
 		}
 	}
 	gone, err := s.triggerGone(ctx, c, w, byID)
 	f.TriggerGone = gone
+	return f, err
+}
+
+// reactorFacts is what factsOf reads of the one who reacts.
+func (s *Service) reactorFacts(ctx context.Context, c *combatTx, w playdb.ReactionWindow, byID map[string]playdb.Combatant) (f reaction.Facts, err error) {
+	r, ok := byID[*w.ReactorID]
+	if !ok {
+		f.Incapacitated = true // gone from the combat
+		return f, nil
+	}
+	f.SecondStep = w.Step == stepSecond
+	// A second step comes after the reaction was spent, and the master may have fired it knowing it was.
+	f.ReactionUsed = r.ReactionUsed && !f.SecondStep && !slices.Contains(windowTriggerOf(w).Passed, playv1.MasterRule_MASTER_RULE_REACTION_USED)
+	f.Incapacitated = r.Defeated || r.EffectNoReaction || slices.ContainsFunc(r.Conditions, func(k string) bool { return slices.Contains(incapacitating, k) })
+	if r.Kind != kindPlayer {
+		return f, nil
+	}
+	down, err := s.isDown(ctx, c.tx, c.session.CampaignID, r)
+	if err == nil && down {
+		f.Incapacitated = true
+		f.Dead, err = s.isDead(ctx, c.tx, c.session.CampaignID, r)
+	}
 	return f, err
 }
 

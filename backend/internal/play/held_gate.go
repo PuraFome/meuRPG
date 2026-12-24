@@ -501,7 +501,7 @@ func (ae answering) newRoll(body []byte, roll d20Roll, luckyAt *int32) heldRoll 
 	h.IndomAsk, h.IndomFailed = ae.asksAtOnce(roll, luckyAt)
 	h.StrokeAsk, h.StrokeFailed = ae.asksStrokeAtOnce(roll, luckyAt)
 	ae.rerollAt(roll, luckyAt).keep(&h)
-	if r.Combatant != nil {
+	if r.Combatant != nil && spec.Kind != heldInitiative { // it names no combatant and no round: it never goes stale with one
 		h.CombatantID, h.EncounterID, h.Round = r.Combatant.ID, r.Combatant.EncounterID, &r.Round
 		if h.CharacterID == "" {
 			// A creature or the copy of an NPC is not backed by its character, but carries one, and the row needs it.

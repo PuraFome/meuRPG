@@ -8,7 +8,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/floors"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
-	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
 // audienceOwner is the audience of an effect only its target's player reads, audienceAll the one
@@ -20,18 +19,6 @@ const (
 	audienceAll    = "all"
 	audienceMaster = "master"
 )
-
-// storedAudience says how the table keeps an audience: whether the effect is the master's alone
-// and the audience column. Only a known audience is read by anyone else; the rest fails closed.
-func storedAudience(a string) (masterOnly bool, stored string) {
-	switch a {
-	case rules.EffectVisibilityPublic, audienceAll:
-		return false, audienceAll
-	case rules.EffectVisibilityOwner:
-		return false, audienceOwner
-	}
-	return true, audienceOwner
-}
 
 // The lines of the log for effects that last (RN-22). A line the master hides is the master's
 // alone (the event is Secret); one for the owner alone is the owner's and the master's; the roll

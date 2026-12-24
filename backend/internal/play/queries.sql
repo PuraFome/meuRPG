@@ -679,6 +679,18 @@ WHERE encounter_id = $1
 ORDER BY seq DESC
 LIMIT $2;
 
+-- name: ListLateRolls :many
+-- The initiatives rolled in a running combat that no undo took back, newest first (session_events_encounter_id_seq_idx).
+-- One that started a turn keeps only "came".
+SELECT e.payload FROM session_events e
+WHERE e.encounter_id = sqlc.arg(encounter_id) AND e.kind = 'initiative_submitted'
+  AND (e.payload->'late_roll' IS NOT NULL OR e.payload->'came' IS NOT NULL)
+  AND NOT EXISTS (
+    SELECT 1 FROM session_events u
+    WHERE u.encounter_id = sqlc.arg(encounter_id) AND u.kind = 'action_undone' AND u.payload->>'undone_id' = e.id::TEXT)
+ORDER BY e.seq DESC
+LIMIT 100;
+
 -- name: GetOfferRulesEvent :one
 -- The event of an offer by hand that went past a rule (`rules_passed`), for the attack that answers it.
 SELECT payload FROM session_events
@@ -2235,7 +2247,8 @@ UPDATE inspiration_holds SET faces = $2, counted = $3, total = $4, stroke_answer
 -- A roll held in a combat (round set) has its die on the combatant and is forgotten by the
 -- round it was held in (outsideRoll) or when the combat ends (dieToCharacters). A roll whose
 -- Lucky question, whose reroll question or whose Stroke of Luck question still waits stays: those questions need no die. A check of
--- the master's side (npc_check) waits for the bards' dice, never for the NPC's: it stays.
+-- the master's side (npc_check) waits for the bards' dice, never for the NPC's: it stays. An initiative in a running
+-- fight names no round, and its die is on the combatant.
 -- Only hold_forget.go calls it.
 WITH changed AS (
 DELETE FROM inspiration_holds h
@@ -2245,6 +2258,8 @@ WHERE h.campaign_id = $1 AND h.answer_key IS NULL AND h.round IS NULL
   AND NOT h.reroll_ask
   AND h.kind <> 'npc_check'
   AND NOT EXISTS (SELECT 1 FROM character_inspiration d WHERE d.character_id = h.character_id)
+  AND NOT (h.kind = 'initiative' AND EXISTS (SELECT 1 FROM combatants c JOIN encounters e ON e.id = c.encounter_id
+    WHERE c.character_id = h.character_id AND c.kind = 'player' AND c.inspiration_sides IS NOT NULL AND e.status = 'active'))
 RETURNING h.id, h.campaign_id, h.character_id, h.user_id, h.combatant_id, h.encounter_id, h.window_hold, h.idempotency_key, h.favor_spent, h.favor_prompt_id, h.answer_key
 )
 SELECT campaign_id, character_id, user_id, combatant_id, encounter_id, window_hold, idempotency_key, (answer_key IS NULL)::boolean AS unanswered, (favor_spent AND answer_key IS NULL)::boolean AS unsettled_favor, favor_prompt_id FROM changed ORDER BY id;

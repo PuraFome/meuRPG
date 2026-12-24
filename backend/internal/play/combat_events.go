@@ -13,6 +13,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/floors"
 	"github.com/PuraFome/meuRPG/backend/internal/play/landing"
+	"github.com/PuraFome/meuRPG/backend/internal/play/latejoin"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
@@ -319,6 +320,9 @@ type actionEvent struct {
 	// whose hit points changed), Target who it was done to.
 	Actor  string `json:"combatant_id,omitempty"`
 	Target string `json:"target_id,omitempty"`
+	// Joined says Actor came into the running fight (#1625): the line of the log. Kept is what is kept of that fight.
+	Joined bool `json:"joined,omitempty"`
+	latejoin.Kept
 	// NowHidden is the new state of the combatant a combatant_hidden_set event
 	// is about.
 	NowHidden bool `json:"hidden,omitempty"`

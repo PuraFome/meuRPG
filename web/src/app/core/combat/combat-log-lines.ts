@@ -230,6 +230,13 @@ const LINE_BUILDERS: ReadonlyMap<CombatLogKind, (args: LineArgs) => LogLine | nu
       return { ...base, icon: 'sports_martial_arts', text: hitRiderText(e) };
     },
   ],
+  // A player's character came into the running fight (RN-19): everyone who sees it reads the line.
+  [
+    CombatLogKind.COMBATANT_JOINED,
+    ({ base }) => {
+      return { ...base, icon: 'person_add', text: ' entrou no combate' };
+    },
+  ],
   // A move opened a closed door (RN-26): "Toren abriu a porta." The server sends the line only to who saw or remembers the door.
   [
     CombatLogKind.DOOR_OPENED,
