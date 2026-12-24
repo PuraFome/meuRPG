@@ -118,12 +118,12 @@ export const squeezedLegend = (page: Page): Locator =>
   page.locator('app-map-layers-legend li').filter({ hasText: 'Espremido' });
 
 /**
- * The master's session page with his map in reach: on a phone, the tab "Mapa". There the map is a cropped preview
- * that takes no drag, and its "Ver mapa" is a read-only page.
+ * The master's session page with his map in reach: below 1024px, the tab "Mapa". On a phone the map there is a cropped
+ * preview that takes no drag, and its "Ver mapa" is a read-only page.
  */
 export async function openMasterMap(page: Page, campaignId: string, width = 1280): Promise<void> {
   await openSessionPage(page, campaignId);
-  if (width < 700) {
+  if (width < 1024) {
     await page.getByRole('tab', { name: /^Mapa/ }).click();
   }
   await expect(battleMap(page)).toBeVisible();
