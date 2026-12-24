@@ -100,8 +100,11 @@ export function riderNote(entry: CombatLogEntry, name: string): string {
   }
   const target = entry.targetLabel || 'alguém';
   const feature = r.sourceNamePt || name;
-  // Never says why a target got nothing: an immunity is the master's alone, on the log.
+  // Never says why a target got nothing: the reason is the master's alone, on the log.
   if (r.choice === HitRiderChoice.APPLY) {
+    if (r.noEffect) {
+      return `${feature}: não teve efeito em ${target}.`;
+    }
     if (r.result === HitRiderLogResult.SAVED) {
       return `${feature}: ${target} passou no teste.`;
     }
