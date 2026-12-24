@@ -49,6 +49,9 @@ type TableCreatureAttack struct {
 	ReachFt, RangeFt, LongRangeFt  int
 	DiceCount, DiceSides           int
 	DamageBonus, DamageType, ToHit string
+	// HitRider is the push or the pull a hit of this attack offers the creature's owner, nil for none. It is a
+	// hit_rider effect of the feature's shape, without line, while, when and hit_effect.
+	HitRider *Effect `json:",omitempty"`
 }
 
 // creatureSpec is a table creature as the content keeps it: the static adjustments and the compiled
@@ -475,6 +478,9 @@ func (b *overlayBuilder) checkCreatureAttack(c *entryErrors, key string, a *Tabl
 	}
 	if dt, found := b.base.named[a.DamageType]; !found || dt == nil || !strings.HasPrefix(a.DamageType, "damage-type:") {
 		c.at(key, path, at+".damage_type", ReasonReference, "damage type %q is not in the SRD", truncateRunes(a.DamageType, 40))
+	}
+	if a.HitRider != nil {
+		b.checkCreatureHitRider(c, key, a.HitRider, path, at)
 	}
 }
 

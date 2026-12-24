@@ -789,6 +789,7 @@ func (c *content) monsterDerived(m *srd51.Monster) Derived {
 	d.Initiative = mods[DEX]
 	c.monsterSkills(m, mods, &d)
 	c.monsterActions(m, c.attackMods(m, mods), &d)
+	d.HitRiders = c.creatureHitRiders(m.Key, &d)
 	// The snapshot's count, where the SRD's own text says another (corrections.json).
 	if n, ok := c.attacksPerAction[m.Key]; ok {
 		d.AttacksPerAction = n

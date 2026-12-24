@@ -147,19 +147,20 @@ func (x *deriver) hitRiders() {
 			EffectKey: effectKey, Key: key, NamePT: x.c.namePT(a.owner), Table: isTableKey(a.owner),
 			Line: e.Line, ForcedMove: e.ForcedMove, ForcedMoveFt: e.ForcedMoveFt,
 			Frequency:   cmp.Or(e.Frequency, ExtraDamageOncePerTurn),
-			SaveAbility: Ability(e.SaveAbility), SaveDC: x.hitRiderDC(e), TextPT: e.TextPT,
+			SaveAbility: Ability(e.SaveAbility), SaveDC: hitRiderDC(x.d, e), TextPT: e.TextPT,
 		})
 	}
 }
 
-// hitRiderDC is 8 + proficiency + the modifier of the rider's ability, 0 without a saving throw.
-func (x *deriver) hitRiderDC(e *Effect) int {
+// hitRiderDC is 8 + the proficiency bonus of d + the modifier of the rider's ability in d's scores, 0 without a
+// saving throw.
+func hitRiderDC(d *Derived, e *Effect) int {
 	if e.SaveAbility == "" {
 		return 0
 	}
-	for _, a := range x.d.Abilities {
+	for _, a := range d.Abilities {
 		if string(a.Ability) == e.Ability {
-			return goadBaseDC + x.d.ProficiencyBonus + a.Modifier
+			return goadBaseDC + d.ProficiencyBonus + a.Modifier
 		}
 	}
 	return 0
