@@ -31,8 +31,7 @@ import { CombatClient } from '../../../../core/combat/combat-client';
 import { newKey } from '../../../../core/connect/idempotency';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import { ofThe } from '../../../../core/combat/move-plan';
-import { standUpRow } from '../../../../core/combat/stand-up';
-import { cannotAct, conditionTags } from '../../../../core/combat/conditions';
+import { conditionTags } from '../../../../core/combat/conditions';
 import { CombatantTags } from '../combatant-tags/combatant-tags';
 import { RageStatus } from '../rage-end/rage-status';
 import type { CombatState } from '../../../../core/combat/combat-state';
@@ -59,7 +58,9 @@ import { AttackAim } from './attack-aim';
 import { AttackChoice } from './attack-choice';
 import { RuleLine } from './rule-line';
 import { CreatureActions, type CreatureAreaRequest } from './creature-actions';
-import { NpcRollMode } from './npc-mode';
+import { NpcDistance } from './npc-distance';
+import { DistanceRowView } from '../distance-row/distance-row';
+import { NpcStandUp } from './npc-stand';
 import {
   D20_FIELDS,
   type LastRoll,
@@ -115,6 +116,7 @@ import { PendingDamages } from './pending-damages';
     SunlightNotice,
     MultiRoll,
     RollModePicker,
+    DistanceRowView,
     RollPicker,
     RuleLine,
   ],
@@ -206,10 +208,10 @@ export class NpcCard {
   protected readonly attack = computed(
     () => this.attacks().find((a) => a.key === this.attackKey()) ?? null,
   );
-  protected readonly targets = computed(
-    () =>
-      this.options()?.attackTargets.find((t) => t.attackKey === this.attackKey())?.targets ?? [],
+  private readonly list = computed(() =>
+    this.options()?.attackTargets.find((t) => t.attackKey === this.attackKey()),
   );
+  protected readonly targets = computed(() => this.list()?.targets ?? []);
   /** The damages that wait: the master's options also list the applied one a take-out could undo, which holds nothing back. */
   protected readonly pendings = computed(() =>
     openPendingDamages(this.options()?.pendingDamages ?? []),
@@ -293,13 +295,30 @@ export class NpcCard {
   );
   protected readonly ruleLineId = computed(() => (this.ruleLine() ? 'rule-warn' : ''));
   protected readonly breaksRule = breaksRule;
-  /** How the d20 rolls: the server's suggestion for the target and the master's choice (the player's dialog has the same). */
-  protected readonly mode = new NpcRollMode(() => this.aim.target());
+  /** Without a map: the chips and the line under "Alvo", and the roll as that distance has it. */
+  protected readonly far: NpcDistance = new NpcDistance({
+    attack: () => this.attack(),
+    distances: () => this.list()?.distances ?? [],
+    target: () => this.aim.target(),
+    ruleLineId: () => this.ruleLineId(),
+    changed: () => (this.key = newKey()),
+  });
+  protected readonly mode = this.far.mode;
   protected readonly faceCount = this.mode.faceCount;
   protected readonly d20Fields = D20_FIELDS;
-  protected readonly combine = this.mode.combine;
-  protected readonly pairHint = computed(() => pairHintOf(this.combine()));
+  protected readonly pairHint = computed(() => pairHintOf(this.mode.combine()));
   protected readonly rollLabel = computed(() => rollLabelOf(this.attack()));
+
+  protected readonly stand = new NpcStandUp({
+    api: this.api,
+    campaignId: () => this.campaignId(),
+    encounter: () => this.encounter(),
+    subject: () => this.subject(),
+    state: () => this.state(),
+    busy: this.busy,
+    turnBusy: () => this.turnBusy(),
+    error: this.error,
+  });
 
   constructor() {
     // Each new turn starts clean, with the first attack and the first target.
@@ -359,7 +378,7 @@ export class NpcCard {
 
   /** Another target or attack: the roll mode and the request key are its own. */
   private restart(): void {
-    this.mode.reset();
+    this.far.reset();
     this.key = newKey();
   }
 
@@ -398,28 +417,6 @@ export class NpcCard {
     return this.rollAttack({ faces });
   }
 
-  /** "Levantar-se" of a prone card (half the speed; the master may for anyone on turn). An incapacitated one is not offered it: Riso Histérico keeps it prone. */
-  protected readonly standRow = computed(() =>
-    cannotAct(this.subject()) ? null : standUpRow(this.subject()),
-  );
-
-  protected async standUp(): Promise<void> {
-    if (this.busy() || this.turnBusy()) {
-      return;
-    }
-    this.busy.set(true);
-    this.error.set('');
-    try {
-      this.state().apply(
-        await this.api.moves.standUp(this.campaignId(), this.encounter().id, this.subject().id),
-      );
-    } catch (err) {
-      this.error.set(combatErrorMessage(err, 'levantar'));
-    } finally {
-      this.busy.set(false);
-    }
-  }
-
   private async rollAttack(
     die: { inApp: true } | { face: number } | { faces: number[] },
   ): Promise<void> {
@@ -452,6 +449,7 @@ export class NpcCard {
         target,
         die,
         mode: this.mode.choice(),
+        distance: this.far.row(),
         key: this.key,
       });
       if (res === RULE_CANCELLED) {

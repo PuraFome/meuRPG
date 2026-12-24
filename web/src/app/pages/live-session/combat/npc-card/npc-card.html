@@ -67,7 +67,7 @@
     <!-- On a legendary creature's own turn the card tells what came back and that its legendary actions wait for another's turn. -->
     <ng-content select="[legendary-slot]" />
 
-    @if (standRow(); as su) {
+    @if (stand.row(); as su) {
       <button
         matButton="outlined"
         type="button"
@@ -76,7 +76,7 @@
         [attr.aria-describedby]="su.off ? 'stand-why' : null"
         [disabled]="busy() || turnBusy()"
         disabledInteractive
-        (click)="!su.off && standUp()"
+        (click)="!su.off && stand.stand()"
       >
         <mat-icon aria-hidden="true">accessibility_new</mat-icon>Levantar-se
       </button>
@@ -137,6 +137,7 @@
           </mat-select>
         </mat-form-field>
         <app-rule-line lineId="rule-warn" [text]="ruleLine()" />
+        <app-distance-row [row]="far.row()" [name]="far.target()?.label ?? ''" lineId="npc-distance" (picked)="far.pick($event)" />
         @if (targetId()) {
           <app-roll-mode-picker
             class="aim__mode"
@@ -163,7 +164,7 @@
             [modifier]="attack()?.attackBonus ?? 0"
             appLabel="Rolar ataque"
             [busy]="!canRoll()"
-            [describedBy]="ruleLineId()"
+            [describedBy]="far.describedBy()"
             (app)="rollApp()"
             (typed)="rollTyped($event)"
           />
@@ -172,13 +173,13 @@
             class="aim__roll"
             [fields]="d20Fields"
             [canType]="true"
-            [combine]="combine()"
+            [combine]="mode.combine()"
             [modifier]="attack()?.attackBonus ?? 0"
             totalNote="Total do ataque"
             appLabel="Rolar 2d20 no app"
             [hint]="pairHint()"
             [busy]="!canRoll()"
-            [describedBy]="ruleLineId()"
+            [describedBy]="far.describedBy()"
             (app)="rollApp()"
             (typed)="rollTypedPair($event)"
           />
