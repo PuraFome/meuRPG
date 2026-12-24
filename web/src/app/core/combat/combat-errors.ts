@@ -25,6 +25,7 @@ import { CONTEST_BLOCKED_TEXT } from './combat-errors-contest';
 import { LEGENDARY_BLOCKED_TEXT } from './combat-errors-legendary';
 import { SUMMON_BLOCKED_TEXT } from './combat-errors-summon';
 import { LIMITED_ACTION_BLOCKED_TEXT } from './combat-errors-limits';
+import { ZONE_BLOCKED_TEXT } from './combat-errors-zone';
 import { circleLabel } from './combat-grid';
 import { metersFixed, metersText } from '../units';
 
@@ -185,10 +186,6 @@ const BLOCKED_TEXT: ReadonlyMap<EncounterBlockedReason, string> = new Map([
   [EncounterBlockedReason.TARGET_DEAD, 'Não dá para curar quem já morreu.'],
   [EncounterBlockedReason.ENEMY_IN_THE_WAY, 'Um inimigo está no caminho.'],
   [EncounterBlockedReason.TARGET_COVER_TOTAL, 'O alvo está atrás de cobertura total.'],
-  [
-    EncounterBlockedReason.ZONE_MEMBERS_CHANGED,
-    'Quem está na área mudou. A lista foi atualizada: confira e salve de novo.',
-  ],
   [EncounterBlockedReason.SQUARE_OCCUPIED, 'Ocupado: escolha outro quadrado.'],
   [EncounterBlockedReason.TELEPORT_TOO_FAR, 'Longe demais'],
   [EncounterBlockedReason.DESTINATION_UNAVAILABLE, 'Esse espaço não está disponível'],
@@ -424,6 +421,7 @@ export function blockedMessage(blocked: EncounterBlocked): string {
     CLASS_BLOCKED_TEXT.get(blocked.reason) ??
     LEGENDARY_BLOCKED_TEXT.get(blocked.reason) ??
     SUMMON_BLOCKED_TEXT.get(blocked.reason) ??
+    ZONE_BLOCKED_TEXT.get(blocked.reason) ??
     LIMITED_ACTION_BLOCKED_TEXT.get(blocked.reason) ??
     BLOCKED_TEXT_WITH_NUMBERS.get(blocked.reason)?.(blocked) ??
     'O combate não está num estado que aceite isso. A tela foi atualizada.'
