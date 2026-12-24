@@ -58,6 +58,12 @@
     --mat-button-filled-horizontal-padding: 12px;
     white-space: nowrap;
   }
+
+  // What spans the two columns wraps in them: its words must not widen the confirm's column.
+  > .actions__note,
+  > .type__err {
+    contain: inline-size;
+  }
 }
 
 .pick__main--quiet {
