@@ -89,7 +89,7 @@ func sunlightFrom(enc playdb.Encounter, zones []*zone, cs []playdb.Combatant) su
 	}
 	out.board, out.cs = grid.Grid{Columns: int(enc.GridColumns), Rows: int(enc.GridRows)}, cs
 	if enc.SunlightScope == sunScopeSquares {
-		out.squaresOnly, out.squares = true, squareSet(squaresOfJSON(enc.SunlightSquares))
+		out.squaresOnly, out.squares = true, squareSet(zonedef.SquaresOfJSON(enc.SunlightSquares))
 	}
 	for _, z := range zones {
 		if z.def.Sight != zonedef.SightDark {

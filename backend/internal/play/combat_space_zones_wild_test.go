@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -15,7 +16,7 @@ func (a *armed) zoneSquaresNow(t *testing.T) []grid.Square {
 	if err := a.h.pool.QueryRow(t.Context(), `SELECT squares FROM spell_zones`).Scan(&raw); err != nil {
 		t.Fatalf("read the zone: %v", err)
 	}
-	return squaresOfJSON(raw)
+	return zonedef.SquaresOfJSON(raw)
 }
 
 func TestSpaceZonesAWildShapeLaysTheFollowingAreaAgain(t *testing.T) {

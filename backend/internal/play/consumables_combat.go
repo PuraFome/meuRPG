@@ -95,13 +95,10 @@ func (s *Service) gateConsumable(ctx context.Context, m authz.Membership, f *con
 			return err
 		}
 	}
-	if err := s.refuseTheDeadReceiver(ctx, f.c, f.recv); err != nil {
+	if err := s.refuseTheDeadReceiver(ctx, f.c, f.recv); err != nil || !acts {
 		return err
 	}
-	if acts {
-		return s.payConsumableAction(ctx, f.c, *f.giver)
-	}
-	return nil
+	return s.payConsumableAction(ctx, f.c, *f.giver)
 }
 
 func (f *consumableFight) mustReach(m authz.Membership) error {
@@ -147,9 +144,12 @@ func (f *consumableFight) name(ev *consumableUsedEvent) {
 	}
 }
 
-// finish bumps the combat's revision and tells the streams of the combat and of its log once the transaction commits.
+// finish bumps the combat's revision, settles what the use changed and tells the streams of the combat and of its log once the transaction commits.
 func (f *consumableFight) finish(ctx context.Context, s *Service, h *hints) error {
 	if err := touch(ctx, f.c); err != nil {
+		return err
+	}
+	if err := s.settleAndTell(ctx, f.c); err != nil {
 		return err
 	}
 	campaignID, enc := f.c.session.CampaignID, f.c.enc

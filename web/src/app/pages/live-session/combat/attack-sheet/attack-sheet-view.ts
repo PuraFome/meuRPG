@@ -23,6 +23,7 @@ import {
 import type { ModeChoice } from '../../../../core/combat/combat-client-types';
 import { article } from '../../../../core/combat/combat-log';
 import { beamSpentText, bonusSpentText } from '../../../../core/combat/combat-options';
+import type { AttackSheetData } from './attack-sheet-types';
 import { diceName, sumRange } from '../../../../core/combat/combat-dice';
 import {
   brutalLabel,
@@ -246,6 +247,26 @@ export function spentText(i: {
     return `Você ainda tem ${left} ${left === 1 ? 'ataque' : 'ataques'} desta ação.`;
   }
   return 'Sua ação foi usada.';
+}
+
+/** What the attack of the sheet spent; nothing to say for an attacker that left the fight. */
+export function spentOf(data: AttackSheetData, name: string, cantrip: boolean): string {
+  if (data.attackerGone) {
+    return '';
+  }
+  return data.legendary
+    ? legendarySpentText(data.legendary)
+    : spentText({
+        byMaster: !!data.opportunity?.byMaster,
+        asReaction: !!data.asReaction,
+        bonusRule: data.bonusRule,
+        bonusAttacksLeft: data.bonusAttacksLeft,
+        cantrip,
+        name,
+        beamsLeft: data.beamsLeft,
+        attacksLeft: data.attacksLeft,
+        attacksPerAction: data.attacksPerAction,
+      });
 }
 
 /** The dice of the damage still to roll: "2d6" (doubled on a critical hit). */

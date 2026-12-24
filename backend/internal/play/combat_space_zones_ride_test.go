@@ -6,6 +6,7 @@ import (
 
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -17,7 +18,7 @@ func (a *armed) zoneAt(t *testing.T, spell, owner string, squares ...grid.Square
 	a.execSQL(t, `INSERT INTO spell_zones (encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row,
 		squares, save_ability, save_dc, concentration, started_round, created_at)
 		SELECT encounter_id, id, $2, gen_random_uuid(), 1, $3, $4, $5::jsonb, 'dex', 14, false, 1, now() FROM combatants WHERE id = $1`,
-		a.id(t, owner), spell, squares[0].Col, squares[0].Row, string(squaresToJSON(squares)))
+		a.id(t, owner), spell, squares[0].Col, squares[0].Row, string(zonedef.SquaresToJSON(squares)))
 }
 
 func TestSpaceZonesADismountIsNoNewEntry(t *testing.T) {

@@ -216,7 +216,7 @@ func (s *Service) addParticipants(ctx context.Context, c *combatTx, grid link.Gr
 		}
 	}
 	// A player's character brings its creatures (MR-037): the ones it has when the
-	// combat is set up. Each has no initiative yet; its owner's player rolls one
+	// character joins. Each has no initiative yet; its owner's player rolls one
 	// for the group, and the master can take any of them out.
 	if err := s.joinOwnCreatures(ctx, c, &j, parts); err != nil {
 		return nil, nil, err
@@ -320,7 +320,7 @@ func placeOnToken(row *playdb.InsertCombatantParams, j *joining, characterID str
 	free := func(sq grid.Square) bool { return roomAt(j.terrain, j.all, who, sq) }
 	switch {
 	case spreadOf(j.all, who, true).Side == 1:
-		ok = !slices.ContainsFunc(j.all, func(o playdb.Combatant) bool { return placed(o) && spaceOf(j.all, o).Has(at) })
+		ok = !slices.ContainsFunc(j.all, func(o playdb.Combatant) bool { return !o.Defeated && placed(o) && spaceOf(j.all, o).Has(at) })
 	case !free(at):
 		at, ok = space.Near(at, squareNearRings, free)
 	}
