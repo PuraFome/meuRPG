@@ -143,7 +143,11 @@ func standers(cs []playdb.Combatant, eyes, shown combatViewer) []zonemove.Stande
 	var out []zonemove.Stander
 	for _, o := range cs {
 		if placed(o) && !o.Defeated {
-			out = append(out, zonemove.Stander{ID: o.ID, At: squareOfCombatant(o), Seen: eyes.sees(o), Shown: shown.sees(o)})
+			at := spaceOf(cs, o)
+			if eyes.sees(o) {
+				at = spaceOf(coverPool(cs, eyes), o) // a rider on a mount they do not see takes its own square (RN-10)
+			}
+			out = append(out, zonemove.Stander{ID: o.ID, At: at, Seen: eyes.sees(o), Shown: shown.sees(o)})
 		}
 	}
 	return out

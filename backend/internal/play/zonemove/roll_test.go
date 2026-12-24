@@ -12,6 +12,9 @@ import (
 // sq is a square of the one row the tests roll along.
 func sq(col int) grid.Square { return grid.Square{Col: col, Row: 1} }
 
+// one is the space of a creature of one square.
+func one(col int) grid.Space { return grid.Space{At: sq(col)} }
+
 func floor(walls ...grid.Square) grid.Terrain {
 	g := grid.Grid{Columns: 20, Rows: 3}
 	return grid.Terrain{Grid: g, Walls: grid.LayerOf(g, walls)}
@@ -22,9 +25,9 @@ var sphere = zonemove.Area{Def: zonedef.Def{NearFt: 5}, SizeFt: 5}
 func TestRoll(t *testing.T) {
 	t.Parallel()
 	seen := func(id string, col int) zonemove.Stander {
-		return zonemove.Stander{ID: id, At: sq(col), Seen: true, Shown: true}
+		return zonemove.Stander{ID: id, At: one(col), Seen: true, Shown: true}
 	}
-	hidden := func(id string, col int) zonemove.Stander { return zonemove.Stander{ID: id, At: sq(col)} }
+	hidden := func(id string, col int) zonemove.Stander { return zonemove.Stander{ID: id, At: one(col)} }
 	for name, tt := range map[string]struct {
 		walls    []grid.Square
 		standers []zonemove.Stander
@@ -68,7 +71,7 @@ func TestAnAreaThatIsNotASphereIsPutOnTheSquare(t *testing.T) {
 		"walls all the way":                     {walls: []grid.Square{sq(4), sq(5), sq(6), sq(7), sq(8), sq(9)}, stop: 10},
 		"a free move goes onto the square":      {walls: []grid.Square{sq(4)}, free: true, stop: 4},
 	} {
-		got := beam.Roll(floor(tt.walls...), sq(10), sq(4), []zonemove.Stander{{ID: "a", At: sq(tt.stop), Seen: true}}, tt.free)
+		got := beam.Roll(floor(tt.walls...), sq(10), sq(4), []zonemove.Stander{{ID: "a", At: one(tt.stop), Seen: true}}, tt.free)
 		if got.Stop != sq(tt.stop) || got.ByWall || len(got.Rammed) != 0 {
 			t.Errorf("%s: Roll() = %+v, want column %d and nobody", name, got, tt.stop)
 		}
@@ -88,12 +91,33 @@ func TestFreeAsksTheShownMapAlone(t *testing.T) {
 func TestPreviewNamesOnlyAShownCreature(t *testing.T) {
 	t.Parallel()
 	for _, shown := range []bool{false, true} {
-		res := sphere.Preview(floor(), sq(10), sq(4), []zonemove.Stander{{ID: "a", At: sq(4), Seen: true, Shown: shown}}, 20)
+		res := sphere.Preview(floor(), sq(10), sq(4), []zonemove.Stander{{ID: "a", At: one(4), Seen: true, Shown: shown}}, 20)
 		if want := map[bool]string{true: "a"}[shown]; res.GetRammedId() != want {
 			t.Errorf("shown %v: rammed_id = %q, want %q", shown, res.GetRammedId(), want)
 		}
 		if res.GetOrigin().GetCol() != 5 || res.GetDistanceFt() != 30 || res.GetMissingFt() != 10 {
 			t.Errorf("Preview() = %v, want column 5, 30 feet, 10 missing", res)
+		}
+	}
+}
+
+// A creature of more than one square is run into on any square of it, and the sphere stops before its space.
+func TestASphereRunsIntoTheWholeSpaceOfABigCreature(t *testing.T) {
+	t.Parallel()
+	ogre := []zonemove.Stander{{ID: "ogre", At: grid.Space{At: grid.Square{Col: 4, Row: 0}, Side: 2}, Seen: true, Shown: true}}
+	for name, tt := range map[string]struct{ from, to, stop int }{
+		"its far square picked":  {from: 10, to: 4, stop: 6},
+		"its near square picked": {from: 10, to: 5, stop: 6},
+		"from beside it":         {from: 6, to: 4, stop: 6},
+		"from inside it":         {from: 5, to: 4, stop: 5},
+	} {
+		got := sphere.Roll(floor(), sq(tt.from), sq(tt.to), ogre, false)
+		if got.Stop != sq(tt.stop) || !slices.Equal(got.Rammed, []string{"ogre"}) {
+			t.Errorf("%s: Roll() = %+v, want column %d and the ogre once", name, got, tt.stop)
+		}
+		res := sphere.Preview(floor(), sq(tt.from), sq(tt.to), ogre, 60)
+		if res.GetRammedId() != "ogre" || int(res.GetOrigin().GetCol()) != tt.stop {
+			t.Errorf("%s: Preview() = %v, want the ogre named and column %d", name, res, tt.stop)
 		}
 	}
 }

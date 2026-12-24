@@ -177,10 +177,16 @@ func (p *areaPlan) kept() []grid.Square {
 	return p.squares
 }
 
+// holding says a creature the eyes see, or one they do not, has the sphere's square in its space.
+func (p *areaPlan) holding(cs []playdb.Combatant, eyes combatViewer) func(playdb.Combatant) bool {
+	pool := coverPool(cs, eyes)
+	return func(o playdb.Combatant) bool { return placed(o) && spaceOf(pool, o).Has(p.origin) }
+}
+
 // takeFreeSquare refuses a sphere on a square held by a creature the eyes see. One they do not see there holds nothing
 // for them, so the plan does not list it either: the square reads as free.
 func (p *areaPlan) takeFreeSquare(cs []playdb.Combatant, eyes combatViewer) error {
-	on := func(o playdb.Combatant) bool { return placed(o) && squareOfCombatant(o) == p.origin }
+	on := p.holding(cs, eyes)
 	if ids := seenAmong(cs, eyes, on); len(ids) > 0 {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SQUARE_OCCUPIED, "a creature holds that square",
 			func(b *playv1.EncounterBlocked) { b.CombatantIds = ids })
@@ -313,7 +319,7 @@ func (p *areaPlan) originStandIn(in areaInput, from grid.Space) playdb.Combatant
 // leastCover is the creature's cover from the origin, real and shown each the least over its squares in the area (false: none).
 func (p *areaPlan) leastCover(in areaInput, origin, o playdb.Combatant, space grid.Space) (best coverPair, inside bool, err error) {
 	for _, sq := range space.Squares() {
-		if !slices.Contains(p.squares, sq) {
+		if !slices.Contains(p.kept(), sq) {
 			continue
 		}
 		part := o // one square of the body, a stand-in (spaceOf)
@@ -536,12 +542,11 @@ func planShown(in areaInput, shown grid.Terrain) (areaPlan, error) {
 // offTheHeld moves a sphere off a square of the real map that a creature the eyes see holds, to the last free one before
 // it on the line from the caster (the caster's own, if there is none): the cast was taken on the map the caller knows.
 func (p *areaPlan) offTheHeld(in areaInput, eyes combatViewer) {
-	on := func(o playdb.Combatant) bool { return placed(o) && squareOfCombatant(o) == p.origin }
-	if len(seenAmong(in.cs, eyes, on)) == 0 {
+	if len(seenAmong(in.cs, eyes, p.holding(in.cs, eyes))) == 0 {
 		return
 	}
 	z, _ := zonedef.OfSpell(in.sp)
-	p.origin = zonemove.Area{Def: z}.Roll(in.terrain, squareOfCombatant(in.caster), p.origin, standers(in.cs, eyes, in.v), false).Stop
+	p.origin = zonemove.Area{Def: z}.Roll(in.terrain, spaceOf(in.cs, in.caster).Nearest(p.origin), p.origin, standers(in.cs, eyes, in.v), false).Stop
 	p.near, p.squares = z.NearSquares(in.terrain, p.origin), []grid.Square{p.origin}
 }
 

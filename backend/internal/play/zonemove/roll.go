@@ -10,7 +10,7 @@ import (
 )
 
 // The move of an area on a map. An area that asks who is near it (Flaming Sphere) rolls in a straight line to the square
-// picked, stops before a wall and runs into the creature that stands on that square; any other area is put on the square.
+// picked, stops before a wall and runs into the creature whose space holds that square; any other area is put on the square.
 // The picked square is refused by the map the caller knows alone (Free); where the area stops is worked out on the map
 // the move or the preview runs on: the real walls, or the ones the caller knows.
 
@@ -20,11 +20,12 @@ type Area struct {
 	SizeFt int
 }
 
-// Stander is a creature standing on the map. Seen says the eyes that move the area see it: the area does not stop on its
-// square. Shown says the caller sees it: it may be named to them.
+// Stander is a creature standing on the map. Seen says the eyes that move the area see it: the area stops on no square of
+// its space. Shown says the caller sees it: it may be named to them.
 type Stander struct {
-	ID          string
-	At          grid.Square
+	ID string
+	// At is the space the creature takes, a rider's its mount's.
+	At          grid.Space
 	Seen, Shown bool
 }
 
@@ -63,7 +64,7 @@ func (a Area) Roll(t grid.Terrain, from, to grid.Square, standers []Stander, fre
 	path, byWall := line(from, to, stops)
 	out := Roll{Stop: from, ByWall: byWall}
 	for _, sq := range slices.Backward(path) {
-		held := t.BlocksEffect(sq) || slices.ContainsFunc(standers, func(s Stander) bool { return s.Seen && s.At == sq })
+		held := t.BlocksEffect(sq) || slices.ContainsFunc(standers, func(s Stander) bool { return s.Seen && s.At.Has(sq) })
 		if !held {
 			out.Stop = sq
 			break
@@ -101,12 +102,12 @@ func line(from, to grid.Square, wall func(grid.Square) bool) (path []grid.Square
 	return path, false
 }
 
-// on are the creatures on the square, the shown ones first.
+// on are the creatures that hold the square, each once, the shown ones first.
 func on(standers []Stander, sq grid.Square) []string {
 	var shown, other []string
 	for _, s := range standers {
 		switch {
-		case s.At != sq:
+		case !s.At.Has(sq):
 		case s.Shown:
 			shown = append(shown, s.ID)
 		default:
