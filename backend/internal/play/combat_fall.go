@@ -84,7 +84,7 @@ func (b *logBuilder) joinFalls(lines []*logEntry) {
 }
 
 // fellRead are the labels of the creatures of the line's falls that the viewer reads: the master all of them; a player those
-// whose conditions they read, never one the line's cast or firing kept from them when it happened.
+// whose conditions they read, never one the line kept from them (keptFrom). e is the line before forViewer narrows it.
 func (e *logEntry) fellRead(v combatViewer, byID map[string]playdb.Combatant) (out []string) {
 	for _, ev := range e.falls {
 		if !ev.heardBy(v) {
@@ -92,7 +92,7 @@ func (e *logEntry) fellRead(v combatViewer, byID map[string]playdb.Combatant) (o
 		}
 		for _, id := range ev.Fell {
 			cb, ok := byID[id]
-			if ok && (v.master || v.owns(cb) || (!cb.Hidden && !e.keptFrom(v, cb))) {
+			if ok && (v.master || v.owns(cb) || (!cb.Hidden && !e.keptFrom(v, ev, cb, byID))) {
 				out = append(out, cb.Label)
 			}
 		}
@@ -100,12 +100,35 @@ func (e *logEntry) fellRead(v combatViewer, byID map[string]playdb.Combatant) (o
 	return out
 }
 
-// keptFrom says the line's own hits or firing say the viewer did not see the creature when it happened.
-func (e *logEntry) keptFrom(v combatViewer, cb playdb.Combatant) bool {
-	if e.ev.Trap != nil && slices.ContainsFunc(e.ev.Trap.Caught, func(cc trapCaughtEvent) bool { return cc.Target == cb.ID && cc.hiddenFrom(v) }) {
-		return true
+// keptFrom says the line kept the creature from the viewer: one its hits, its firing or its effect's targets hold that the
+// viewer does not read. One that none of them holds, nor the line's actor or target, is on a fog map kept unless fall, the
+// event that made it fall, says the viewer saw it.
+func (e *logEntry) keptFrom(v combatViewer, fall *actionEvent, cb playdb.Combatant, byID map[string]playdb.Combatant) bool {
+	listed, unseen := e.struck(v, cb)
+	if l := e.ev.Lasting; !unseen && l != nil && slices.Contains(l.Targets, cb.ID) {
+		return !slices.Contains(readableTargets(e.ev, v, byID), cb.ID)
 	}
-	return slices.ContainsFunc(e.ev.Hits, func(h castHit) bool { return h.Target == cb.ID && e.spellTargetUnseen(v, h, cb) })
+	if listed || cb.ID == e.ev.Actor || cb.ID == e.ev.Target || v.sight == nil || cb.Kind != kindNPC {
+		return unseen
+	}
+	return !fall.Fogged || !slices.Contains(fall.combatantIDs(), cb.ID) || !slices.Contains(fall.SeenBy, v.userID)
+}
+
+// struck says the line's firing or hits hold the creature, and whether one of them kept it from the viewer.
+func (e *logEntry) struck(v combatViewer, cb playdb.Combatant) (listed, unseen bool) {
+	if t := e.ev.Trap; t != nil {
+		for _, cc := range t.Caught {
+			if cc.Target == cb.ID {
+				listed, unseen = true, unseen || cc.hiddenFrom(v)
+			}
+		}
+	}
+	for _, h := range e.ev.Hits {
+		if h.Target == cb.ID {
+			listed, unseen = true, unseen || e.spellTargetUnseen(v, h, cb)
+		}
+	}
+	return listed, unseen
 }
 
 // fallBack takes Prone off those a fall of the undone action put it on.

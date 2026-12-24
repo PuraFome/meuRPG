@@ -1151,6 +1151,9 @@ func (e *logEntry) reactionView(ctx context.Context, v combatViewer, byID map[st
 		return nil, false
 	}
 	out, ok := e.reactionEntry(ctx, v, byID, names)
+	if ok {
+		out.Fell = e.fellRead(v, byID)
+	}
 	if ok && e.askedSave {
 		out.Undoable, out.Hidden = slices.Contains(e.hosts, lastID), out.Hidden || e.masterOnly
 	}
@@ -1164,6 +1167,7 @@ func (e *logEntry) view(ctx context.Context, v combatViewer, byID map[string]pla
 	if e.kind == playv1.CombatLogKind_COMBAT_LOG_KIND_REACTION_WINDOW {
 		return e.reactionView(ctx, v, byID, names, lastID)
 	}
+	all := e // the falls are judged on every creature the line holds
 	e, ok := e.forViewer(v, byID)
 	if !ok {
 		return nil, false
@@ -1178,6 +1182,7 @@ func (e *logEntry) view(ctx context.Context, v combatViewer, byID map[string]pla
 		dice: v.master || v.owns(actor), // the dice are the master's and the owner's: the master's rolls are not the players'
 	}
 	out := e.commonFields(c, visible, lastID)
+	out.Fell = all.fellRead(v, byID)
 	if !e.fill(c, out) {
 		return nil, false
 	}
@@ -1333,7 +1338,6 @@ func (e *logEntry) commonFields(c *logViewing, visible bool, lastID string) *pla
 		Key: shownKey(c.v, c.actor, e.ev.Key),
 	}
 	out.ByMaster = e.byMasterFor(c.actor)
-	out.Fell = e.fellRead(c.v, c.byID)
 	out.RulesPassed = e.ev.rulesRead(c.v, c.byID)
 	if c.v.master {
 		out.Hidden = !visible || (e.ev.Fogged && len(e.ev.SeenBy) == 0)

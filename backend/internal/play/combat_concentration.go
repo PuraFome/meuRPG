@@ -154,6 +154,8 @@ func (s *Service) loseToIncapacity(ctx context.Context, c *combatTx, who *playdb
 	if !(combat.Creature{Conditions: who.Conditions}).Incapacitated() {
 		return nil
 	}
+	c.holdFall++
+	defer func() { c.holdFall-- }()
 	if err := s.breakConcentration(ctx, c, who, own); err != nil {
 		return err
 	}

@@ -282,8 +282,9 @@ type combatTx struct {
 	// endedZones are the areas that ended with a concentration in the change (endZonesOf), kept in its event.
 	endedZones []string
 	// fell are those a fall of the change put Prone on (putConditions, fallOfEffects), kept in its event for the undo and
-	// the log (takeFall).
-	fell []string
+	// the log (takeFall). holdFall is above 0 while a concentration ends (loseToIncapacity): no line takes them then.
+	fell     []string
+	holdFall int
 	// tempCleared are the temporary hit points the ended effects took off, kept in the event
 	// with the ended effects.
 	tempCleared []tempCleared
@@ -750,8 +751,14 @@ func (r *changeRun) record(ctx context.Context, c *combatTx, w combatWrite, payl
 // it made hold from held on.
 func withEndedEffects(c *combatTx, payload any, held int) any {
 	ev, ok := payload.(actionEvent)
-	if !ok || !slices.Contains(undoableKinds, c.kind) {
+	if !ok {
 		return payload
+	}
+	if !slices.Contains(undoableKinds, c.kind) {
+		if ownLine(c.kind) || (ev.Reaction != nil && ev.Reaction.Used) {
+			ev.Fell = c.fell
+		}
+		return ev
 	}
 	ev.MadeHold = c.madeHold[held:]
 	if len(c.endedEffects)+len(c.endedConcentrations)+len(c.endedZones)+len(c.fell) == 0 {
@@ -854,11 +861,20 @@ func (c *combatTx) keepUnseated(ev actionEvent) actionEvent {
 	return ev
 }
 
-// takeFall puts the falls of a change whose own event keeps none (its kind has no undo) on the first line written after them
-// that says them: the change's own or an effect's. The log reads them there.
+// causeKinds are the lines that say what made a creature fall, for a change whose own event is no line.
+var causeKinds = []string{eventLastingAdded, eventLastingChanged, eventLastingSaved, eventLastingTriggered, eventZoneTriggered, eventHitRider}
+
+// ownLine says the change's own event is a line of the log, which then says whom the change made fall. An answered window
+// is one only when the reaction was used.
+func ownLine(kind string) bool {
+	_, ok := logHandlers[kind]
+	return ok && kind != eventReactionAnswered
+}
+
+// takeFall puts the falls of a change whose own event is no line on the line of their cause. A line written while a
+// concentration ends (holdFall) is what the fall ended or left behind.
 func (c *combatTx) takeFall(kind string, ev actionEvent) actionEvent {
-	_, effect := effectLogKinds[kind]
-	if (effect || kind == c.kind) && ev.Fell == nil && c.kind != eventActionUndone && !slices.Contains(undoableKinds, c.kind) {
+	if slices.Contains(causeKinds, kind) && !ownLine(c.kind) && c.holdFall == 0 && ev.Fell == nil && c.kind != eventActionUndone {
 		ev.Fell, c.fell = c.fell, nil
 	}
 	return ev
