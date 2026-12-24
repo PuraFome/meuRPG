@@ -349,6 +349,15 @@ The caster's player and the master read it true, and so do the other players whe
   The off part is never read by another player, hidden effect or public: it is dropped from their parts, and a hit whose only extra is an off row reads to them as a hit with no parts (`partRecord.Plain` on the weapon part, `plainToOthers`), before and after the roll. A hit that also made a power attack is never plain: they read the weapon and the power attack as they would with no effect waiting.
   The row's modifier, trigger, dice and save never reach another player, in the damage, the log or the effect lists, and neither does whether the row is spent (`readsSpent`).
 
+## Damage figures of a stat block's attack
+
+Some attacks give a second figure for the first damage in their text: a weapon in both hands, an enlarged or smaller form, a swarm at half of its hit points, a throw.
+`rules.ReadAttackFigures` reads it, and says when a hit deals a flat damage or none (`ActionPlan.Figures`).
+The master alone reads them (RN-20): `GetCreature` on the action, and the turn options of an NPC or a creature on the attack line (`statblock.Figures`).
+`Attack.figures` are those the master chooses from, `app_figure` the one the app picks for a swarm, and `figure_in_force` the one the line has now.
+A line whose dice are no longer the stat block's has none.
+The attack roll and its damage use the first figure.
+
 ## Roll modes
 
 Every d20 the app rolls for a creature (weapon, spell and creature attacks, spell saves, traps, puzzle hints, scene checks, trap searches) goes through one rule: the server works out the sources of advantage and disadvantage (`rules/combat/advantage.go`), and the mode follows SRD 5.1 "Advantage and Disadvantage": one or more of each cancel to a normal roll, and sources of the same kind never add up.

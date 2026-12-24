@@ -222,6 +222,9 @@ Legendary Resistance is a trait of the same stat block: see [Legendary Resistanc
 | `CombatDefaults` | `campaigns.Service` adapter | The table rules (`StoredTableRules`, `CombatWithoutMap`) |
 
 A basic sheet becomes a minimal `rules.Derived` (structured attacks as `basic:0`, `basic:1`, and the ten standard actions), so the engine serves the Goblin as it serves a full sheet.
+An NPC made from a stat block also has, after those, the block's attacks that a basic sheet never held (`neverFit`, `characters/statattacks.go`): a flat damage, no damage, or one past the third that fits.
+Each is keyed by its action ("monster:pit-fiend#tail"), so the Multiattack, the limits, the extra damage parts, the rider, a reaction and the readied action know it as any creature's attack.
+One of the three that the master took off stays off, and one the master typed under the same name wins.
 
 ## The grid and the order
 
