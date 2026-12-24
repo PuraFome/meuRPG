@@ -23,7 +23,7 @@ import { article } from '../format/article';
 import { dcLabel } from '../format/save-dc';
 import { inThe, pushText, subject, the } from './combat-log-words';
 import { upFirst } from '../format/text';
-import { durationPt } from './creature-action';
+import { durationPt, noEffectWords } from './creature-action';
 import { featureCostText } from './combat-log-feature-cost';
 
 /** What a class resource did (Cura pelas Mãos, Conjuração Flexível, Inspiração de Bardo). The hit points a touch gave back
@@ -364,6 +364,11 @@ function treatedOf(r: {
     : { as: r.treatedAs, source: r.treatedAsSource, name: r.treatedAsSourceName };
 }
 
+/** What follows a rider's line when a ward or an immunity kept the condition off. */
+function keptOffText(r: NonNullable<CombatLogEntry['hitRider']>): string {
+  return r.noEffect ? `. ${noEffectWords(r.noEffectReasonMaster)}` : '';
+}
+
 /**
  * The line of a creature's rider the master answered (the extra save or the grapple of an attack): "usou Garras em Brisa: Brisa
  * falhou no teste (1d20 (8) + 2 = 10 contra CD 10); ficou Paralisado por 1 minuto". Only what the entry carries is written: a player
@@ -394,7 +399,7 @@ function creatureRiderText(e: CombatLogEntry, r: NonNullable<CombatLogEntry['hit
   } else if (r.conditionNamePt) {
     result = `: ${target} ficou ${r.conditionNamePt}${escape}${duration}${repeat}`;
   }
-  return ` usou ${name} em ${target}${result}`;
+  return ` usou ${name} em ${target}${result}${keptOffText(r)}`;
 }
 
 /**

@@ -70,8 +70,18 @@ func (s *Service) wardKeeps(ctx context.Context, c *combatTx, source, target pla
 	return kept, err
 }
 
-// giveConditionFrom is giveCondition for a condition the source gives: a ward of the target may keep it off.
+// readsKeptOff says whether the viewer reads that a condition was kept off the target ("Não teve efeito."): whoever would
+// read the condition had it been given, and nothing of a target they do not see (RN-10, RN-39).
+func (v combatViewer) readsKeptOff(condition string, target playdb.Combatant) bool {
+	return v.master || v.owns(target) || (v.sees(target) && len(withoutOwnerOnly([]string{condition})) > 0)
+}
+
+// giveConditionFrom is giveCondition for a condition the source gives: a ward of the target may keep it off. A target that
+// has the condition already keeps nothing off.
 func (s *Service) giveConditionFrom(ctx context.Context, c *combatTx, source, t playdb.Combatant, key string, h *castHit) error {
+	if slices.Contains(t.Conditions, key) {
+		return nil
+	}
 	kept, err := s.wardKeeps(ctx, c, source, t, key)
 	if err != nil {
 		return err

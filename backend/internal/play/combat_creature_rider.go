@@ -111,7 +111,7 @@ func (s *Service) grapplingRider(ctx context.Context, c *combatTx, attacker, tar
 	if err := s.giveConditionFrom(ctx, c, attacker, target, hc.ConditionKey, &given); err != nil {
 		return err
 	}
-	re.Given = given.CondSet
+	re.Given, re.NoEffectWhy = given.CondSet, given.NoEffectWhy
 	if hc.ConditionKey != condGrappled || given.NoEffectWhy != "" {
 		return nil
 	}
@@ -154,6 +154,7 @@ func (s *Service) savingRider(ctx context.Context, c *combatTx, m authz.Membersh
 			return err
 		}
 		re.ConditionKey, re.ConditionName, re.Given = sv.ConditionKey, sv.ConditionNamePT, hit.CondSet
+		re.NoEffectWhy = cmp.Or(hit.NoEffectWhy, re.NoEffectWhy) // a grapple of the same hit may have been kept off
 	}
 	return nil
 }

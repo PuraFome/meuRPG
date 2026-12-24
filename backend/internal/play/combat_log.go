@@ -1437,6 +1437,12 @@ func (e *logEntry) fillHitRider(c *logViewing, out *playv1.CombatLogEntry) bool 
 		if c.v.master { // the roll that failed and the use that made it a success are the master's alone (RN-20, RN-29)
 			out.HitRider.Resisted, out.HitRider.ResistedLeft = r.Resisted, r.ResistLeft
 		}
+		if r.NoEffectWhy != "" && c.v.readsKeptOff(r.ConditionKey, target) {
+			out.HitRider.NoEffect = true
+			if c.v.master {
+				out.HitRider.NoEffectReasonMaster = r.NoEffectWhy
+			}
+		}
 		if r.ActionKey != "" && !c.v.master {
 			creatureRiderForPlayer(out.HitRider, c.v.owns(target), r)
 		}
@@ -1644,7 +1650,10 @@ func (e *logEntry) creatureActionView(v combatViewer, byID map[string]playdb.Com
 	// The condition and how long it lasts are told with who got it: a viewer who sees no target given it
 	// (every target saved, or none that the viewer sees) reads nothing of them.
 	if v.master || len(out.ConditionTargetIds) > 0 {
-		out.ConditionKey, out.ConditionNamePt, out.DurationText, out.RepeatSave = cr.ConditionKey, cr.ConditionName, cr.Duration, cr.RepeatSave
+		out.ConditionKey, out.ConditionNamePt = cr.ConditionKey, cr.ConditionName
+	}
+	if len(out.ConditionTargetIds) > 0 { // nothing to count or repeat when nobody got it
+		out.DurationText, out.RepeatSave = cr.Duration, cr.RepeatSave
 	}
 	return out
 }
@@ -1768,6 +1777,12 @@ func (e *logEntry) spellTargetView(v combatViewer, h castHit, caster, target pla
 	coverKey, coverSource := h.coverFor(v, e.ev.CoverUsers)
 	t.Cover, t.CoverSource = apiwords.CoverDegree(coverKey), apiwords.CoverSource(coverSource)
 	t.Hidden = v.master && h.HiddenAtCast
+	if cr := e.ev.CreatureAct; cr != nil && h.NoEffectWhy != "" && v.readsKeptOff(cr.ConditionKey, target) {
+		t.NoEffect = true
+		if v.master {
+			t.NoEffectReason = h.NoEffectWhy
+		}
+	}
 	t.PushedFt, t.PushNoMap, t.PushStopped = pushedFt(h.Pushed), pushedNoMap(h.Pushed), pushedStopped(h.Pushed)
 	if v.master && h.TargetAC > 0 {
 		t.TargetArmorClass, t.CoverBonus = &h.TargetAC, h.CoverBonus

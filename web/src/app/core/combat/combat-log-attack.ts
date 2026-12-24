@@ -17,6 +17,7 @@ import { countedOf, countedSources, partLine, rolledLine } from './combat-log-di
 import { modeWord } from './roll-mode';
 import { listNames } from './conditions';
 import { circleLabel } from './combat-options';
+import { noEffectWords } from './creature-action';
 import { metamagicName } from '../resources/metamagic';
 import { pointsText } from '../resources/pools';
 import { degreeWord, sourceWord } from './cover';
@@ -279,7 +280,7 @@ export function castTargetText(t: CombatLogSpellTarget, ctx: LogContext): string
   } else {
     out = inThe(who);
   }
-  return out;
+  return t.noEffect ? `${out}. ${noEffectWords(t.noEffectReason)}` : out;
 }
 
 /** "conjura Mísseis Mágicos (1º nível): 2 dardos no Capitão Goblin, 7 de
