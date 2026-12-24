@@ -320,3 +320,33 @@ test('"Sair" pergunta antes de encerrar a sessão, no mapa, na ficha, no editor 
     await playerContext.close();
   }
 });
+
+test('o texto de "Gerar imagem" sobre o mapa pergunta no voltar do navegador', { tag: ['@MR-008', '@MR-039'] }, async ({ browser }) => {
+  const masterContext = await newSignedInContext(browser, 'Mestre Teste');
+  const playerContext = await newSignedInContext(browser, 'Jogador Teste');
+  try {
+    const master = await masterContext.newPage();
+    const s = await withMap(master, await playerContext.newPage(), 'Sair do pedido de imagem');
+    await master.goto(`${s.campaign}/prep`);
+    await master.getByRole('link', { name: /^Vale Seco/ }).click();
+    await master.getByRole('button', { name: 'Gerar imagem com IA' }).click();
+    const sheet = master.getByRole('dialog', { name: 'Gerar imagem' });
+    const prompt = sheet.getByRole('textbox', { name: /^Descreva (o lugar|a cena)$/ });
+    await prompt.fill('Uma ponte de corda sobre o poço');
+    const ask = question(master);
+
+    await master.goBack();
+    await expect(ask).toContainText('O que você escreveu no pedido de imagem ainda não foi salvo.');
+    await ask.getByRole('button', { name: 'Continuar editando' }).click();
+    await expect(master).toHaveURL(new RegExp(`/maps/${s.mapId}$`));
+    await expect(prompt).toHaveValue('Uma ponte de corda sobre o poço');
+
+    await master.goBack();
+    await ask.getByRole('button', { name: 'Sair e descartar' }).click();
+    await expect(master).toHaveURL(new RegExp(`${s.campaign}/prep$`));
+    await expect(sheet).toBeHidden();
+  } finally {
+    await masterContext.close();
+    await playerContext.close();
+  }
+});
