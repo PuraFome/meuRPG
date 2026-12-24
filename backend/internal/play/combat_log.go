@@ -1810,19 +1810,20 @@ func (e *logEntry) fillDeathSave(c *logViewing, out *playv1.CombatLogEntry) bool
 	return true
 }
 
+// fillConditions: the creature whose conditions changed is the target of the line (parties).
 func (e *logEntry) fillConditions(c *logViewing, out *playv1.CombatLogEntry) bool {
 	out.Conditions = e.ev.Conditions
-	if !c.v.master && !c.v.owns(c.actor) { // a condition with no outward sign is the owner's and the master's (RN-10)
+	if !c.v.master && !c.v.owns(c.target) { // a condition with no outward sign is the owner's and the master's (RN-10)
 		now, before := e.ev.Conditions, e.ev.CondBefore
 		if e.ev.CondTold != nil || e.ev.CondToldBefore != nil {
 			now, before = e.ev.CondTold, e.ev.CondToldBefore
 		}
 		out.Conditions = withoutOwnerOnly(now)
-		if concentrationEndedFor(e.ev.ConcEnded, c.v, c.actor) == "" && slices.Equal(out.Conditions, withoutOwnerOnly(before)) {
+		if concentrationEndedFor(e.ev.ConcEnded, c.v, c.target) == "" && slices.Equal(out.Conditions, withoutOwnerOnly(before)) {
 			return false // nothing a player may read changed
 		}
 	}
-	out.ConcentrationEndedKey = concentrationEndedFor(e.ev.ConcEnded, c.v, c.actor)
+	out.ConcentrationEndedKey = concentrationEndedFor(e.ev.ConcEnded, c.v, c.target)
 	return true
 }
 
