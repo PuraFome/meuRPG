@@ -18,6 +18,7 @@ type darkRun struct {
 	offer  *playv1.TargetInReach // the wizard's spell on the creature, as its player reads the options
 	cast   []*playv1.AdvantageSource
 	master *playv1.TargetInReach
+	weapon *playv1.RollAttackResponse // the wizard's weapon attack on the creature, as its player reads the answer
 }
 
 const acidArrow = "spell:acid-arrow"
@@ -88,6 +89,25 @@ func (z *zoneTable) masterStrikes(creature string) {
 	})))
 }
 
+// quietStrike checks that the attacked player reads, of the creature's attack, no mode and no circumstance of it.
+func (z *zoneTable) quietStrike(t *testing.T, creature string) {
+	t.Helper()
+	log := must(z.ana.combat.ListCombatLog(t.Context(), rq(&playv1.ListCombatLogRequest{CampaignId: z.campaign, EncounterId: z.enc.GetId()})))
+	lines := 0
+	for _, round := range log.GetRounds() {
+		for _, e := range round.GetEntries() {
+			if e.GetKind() != playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK || e.GetActorId() != creature {
+				continue
+			}
+			lines++
+			requireClean(t, "the attacked player", "the creature's attack", jsonOf(e), []string{"ADVANTAGE_SOURCE_KIND", "ROLL_MODE", "não vê"})
+		}
+	}
+	if lines != 1 {
+		t.Fatalf("the attacked player reads %d lines of the creature's attack, want 1", lines)
+	}
+}
+
 func playDark(t *testing.T, key string) darkRun {
 	t.Helper()
 	z, id := darkCreature(t, key, false)
@@ -100,6 +120,14 @@ func playDark(t *testing.T, key string) darkRun {
 	out.cast = res.GetCast().GetTargets()[0].GetAttackSources()
 	z.masterStrikes(id)
 	z.quietDark(t, key, z.caio)
+	z.quietStrike(t, id)
+	z.passTo(z.wizardC)
+	z.forceMove(id, wizardCol+1, wizardRow) // within reach of his weapon
+	opts := must(z.ana.combat.GetTurnOptions(t.Context(), rq(&playv1.GetTurnOptionsRequest{CampaignId: z.campaign, EncounterId: z.enc.GetId(), CombatantId: z.wizardC})))
+	out.weapon = must(z.ana.combat.RollAttack(t.Context(), rq(&playv1.RollAttackRequest{
+		CampaignId: z.campaign, EncounterId: z.enc.GetId(), AttackerId: z.wizardC, AttackKey: opts.GetAttackTargets()[0].GetAttackKey(), TargetId: id,
+		IdempotencyKey: newKey(), Roll: &playv1.RollAttackRequest_RollInApp{RollInApp: true},
+	})))
 	return out
 }
 
@@ -122,6 +150,26 @@ func TestWhatACreatureSeesInTheDarkIsTheMasters(t *testing.T) {
 	if !proto.Equal(a, b) {
 		t.Errorf("the options differ beyond the mode and its source: %v and %v", a, b)
 	}
+	sameButTheDark(t, seeing.weapon, blind.weapon)
+}
+
+// sameButTheDark compares the answers of the two weapon attacks field by field: the roll differs only in its mode, its
+// circumstance and its dice, and the rest in the ids of two fights and in what the dice gave.
+func sameButTheDark(t *testing.T, seeing, blind *playv1.RollAttackResponse) {
+	t.Helper()
+	if got := blind.GetRoll().GetSources(); len(got) != 1 || got[0].GetKind() != playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_OTHER_SOURCE || len(seeing.GetRoll().GetSources()) != 0 {
+		t.Errorf("the weapon attacks read %v and %v, want nothing and one other source", seeing.GetRoll().GetSources(), got)
+	}
+	a, b := proto.CloneOf(seeing), proto.CloneOf(blind)
+	for _, r := range []*playv1.RollAttackResponse{a, b} {
+		r.Encounter, r.PendingDamage = nil, nil
+		if roll := r.GetRoll(); roll != nil {
+			roll.AttackerId, roll.TargetId, roll.Mode, roll.SuggestedMode, roll.Sources, roll.D20, roll.Outcome = "", "", 0, 0, nil, nil, 0
+		}
+	}
+	if !proto.Equal(a, b) {
+		t.Errorf("the weapon attacks differ beyond the mode, its source and the dice: %v and %v", a, b)
+	}
 }
 
 // A creature the master hides attacks in the dark: whether it sees or not reaches nobody else.
@@ -132,5 +180,47 @@ func TestTheDarkOfAHiddenCreatureReachesNobody(t *testing.T) {
 			z.masterStrikes(id)
 			z.quietDark(t, key, z.ana, z.caio)
 		})
+	}
+}
+
+// The zone of a creature the master hides changes the mode of a player's roll on it (RN-10): beside the same fight with no
+// zone, only the mode and the one "Outra fonte" that explains it differ, on a map without fog. A cloud on the target
+// hides each from the other, which cancels, and nothing at all differs.
+func TestAHiddenCreaturesZoneShowsOnlyTheModeItGives(t *testing.T) {
+	caster := &hiddenCaster{level: 5, spells: []string{"spell:darkness", "spell:fog-cloud"}}
+	read := func(t *testing.T, spell string, level int32) (*playv1.TargetInReach, []*playv1.AdvantageSource, playv1.RollMode) {
+		z := newZoneTableOf(t, caster, acidArrow)
+		must(z.master.maps.SetMapFog(t.Context(), rq(&mapsv1.SetMapFogRequest{CampaignId: z.campaign, MapId: z.fogMap, FogEnabled: new(false)})))
+		if spell != "" {
+			z.untilTurn(z.casterC)
+			z.cast(z.master, z.casterC, spell, level, foeCol+2, foeRow)
+		}
+		z.untilTurn(z.wizardC)
+		offer := z.spellOffer(z.ana, z.foeC)
+		res := must(z.ana.combat.CastSpell(t.Context(), rq(&playv1.CastSpellRequest{
+			CampaignId: z.campaign, EncounterId: z.enc.GetId(), CasterId: z.wizardC, SpellKey: acidArrow, Slot: &playv1.SpellSlot{Level: 2},
+			Targets: []*playv1.SpellTarget{{CombatantId: z.foeC}}, IdempotencyKey: newKey(), Roll: &playv1.CastSpellRequest_RollInApp{RollInApp: true},
+		})))
+		tg := res.GetCast().GetTargets()[0]
+		offer.CombatantId = "" // the fights are two campaigns
+		return offer, tg.GetAttackSources(), tg.GetAttackMode()
+	}
+	none, noneCast, noneMode := read(t, "", 0)
+	dark, darkCast, darkMode := read(t, "spell:darkness", 2)
+	cloud, cloudCast, cloudMode := read(t, "spell:fog-cloud", 1)
+	other := playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_OTHER_SOURCE
+	normal, dis := playv1.RollMode_ROLL_MODE_NORMAL, playv1.RollMode_ROLL_MODE_DISADVANTAGE
+	if len(none.GetSources()) != 0 || len(noneCast) != 0 || noneMode != normal || none.GetRollMode() != normal {
+		t.Errorf("with no zone the player reads %v and %v (%v)", none, noneCast, noneMode)
+	}
+	if len(cloud.GetSources()) != 0 || len(cloudCast) != 0 || cloudMode != normal || !proto.Equal(cloud, none) {
+		t.Errorf("with the cloud the player reads %v and %v (%v), want what they read with none", cloud, cloudCast, cloudMode)
+	}
+	if got := dark.GetSources(); len(got) != 1 || got[0].GetKind() != other || len(darkCast) != 1 || darkCast[0].GetKind() != other || darkMode != dis {
+		t.Errorf("with the Darkness the player reads %v and %v (%v), want one other source in each", got, darkCast, darkMode)
+	}
+	dark.RollMode, dark.Sources = none.GetRollMode(), nil
+	if !proto.Equal(dark, none) {
+		t.Errorf("the options differ beyond the mode and its source: %v and %v", dark, none)
 	}
 }
