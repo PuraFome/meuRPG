@@ -146,7 +146,8 @@ func (s *Service) changedReaders(ctx context.Context, c *combatTx, was, is endSt
 	if err != nil {
 		return out, err
 	}
-	for _, st := range append(rowsOnlyIn(was.rows, is.rows), rowsOnlyIn(is.rows, was.rows)...) {
+	rows := append(rowsOnlyIn(was.rows, is.rows), rowsOnlyIn(is.rows, was.rows)...)
+	for _, st := range rows {
 		now, ok := combatantByID(is.cs, st.CombatantID)
 		who := now
 		if !ok {
@@ -156,7 +157,7 @@ func (s *Service) changedReaders(ctx context.Context, c *combatTx, was, is endSt
 			out.add(s.rowReaders(content, st, who, now.Conditions))
 		}
 	}
-	out.add(creatureReaders(was.cs, is.cs, skip))
+	out.add(creatureReaders(was.cs, is.cs, rows, skip))
 	for _, z := range append(zonesOnlyIn(was.zones, is.zones), zonesOnlyIn(is.zones, was.zones)...) {
 		for _, who := range is.cs {
 			if who.ID != skip && z.holds(who) {
@@ -169,7 +170,8 @@ func (s *Service) changedReaders(ctx context.Context, c *combatTx, was, is endSt
 
 // rowReaders are who reads that the effect row on who came or went; kept are the conditions who carries now.
 func (s *Service) rowReaders(content *rules.Content, st playdb.CombatantState, who playdb.Combatant, kept []string) (out endReaders) {
-	outwardGone := slices.ContainsFunc(withoutOwnerOnly(st.ConditionKeys), func(k string) bool { return !slices.Contains(kept, k) })
+	outwardGone := !ownersAlone(st, who) &&
+		slices.ContainsFunc(withoutOwnerOnly(st.ConditionKeys), func(k string) bool { return !slices.Contains(kept, k) })
 	if s.othersReadEffect(content, st) || outwardGone {
 		out.seen = []playdb.Combatant{who}
 	}
@@ -179,9 +181,25 @@ func (s *Service) rowReaders(content *rules.Content, st playdb.CombatantState, w
 	return out
 }
 
+// ownersAlone says the effect is one the master hides on a player's character: what it does there is its owner's to read.
+func ownersAlone(st playdb.CombatantState, who playdb.Combatant) bool {
+	return !st.PlayerVisible && who.Kind == kindPlayer
+}
+
+// othersConditions are the conditions of the combatant that the others read, apart from those that of the rows that came
+// or went only ones of ownersAlone give.
+func othersConditions(c playdb.Combatant, rows []playdb.CombatantState) []string {
+	given := func(key string, alone bool) bool {
+		return slices.ContainsFunc(rows, func(st playdb.CombatantState) bool {
+			return st.CombatantID == c.ID && ownersAlone(st, c) == alone && slices.Contains(st.ConditionKeys, key)
+		})
+	}
+	return slices.DeleteFunc(withoutOwnerOnly(c.Conditions), func(k string) bool { return given(k, true) && !given(k, false) })
+}
+
 // creatureReaders are who reads what changed on the combatants themselves: the ones that left or came back, the conditions
-// with an outward sign and the numbers their own player reads.
-func creatureReaders(was, is []playdb.Combatant, skip string) (out endReaders) {
+// with an outward sign and the numbers their own player reads. rows are the effect rows that came or went.
+func creatureReaders(was, is []playdb.Combatant, rows []playdb.CombatantState, skip string) (out endReaders) {
 	for _, old := range was {
 		now, ok := combatantByID(is, old.ID)
 		switch {
@@ -189,7 +207,7 @@ func creatureReaders(was, is []playdb.Combatant, skip string) (out endReaders) {
 		case !ok:
 			out.seen = append(out.seen, old)
 		default:
-			if !slices.Equal(withoutOwnerOnly(old.Conditions), withoutOwnerOnly(now.Conditions)) {
+			if !slices.Equal(othersConditions(old, rows), othersConditions(now, rows)) {
 				out.seen = append(out.seen, now)
 			}
 			if ownNumbersChanged(old, now) {

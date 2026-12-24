@@ -4,8 +4,10 @@ import (
 	"strings"
 	"testing"
 
+	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
+	campaignsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/campaigns/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
@@ -59,10 +61,10 @@ var endedCases = map[string]endedCase{
 		h: toldHolding{target: "Draco", visible: true, condition: "condition:paralyzed"}, sql: []string{paralyzedByIt},
 		told: everyPlayer, differs: everyPlayer,
 	},
-	// A condition with an outward sign: the rolls of everyone who sees the creature change, its card is the owner's.
+	// What the master hides on a character is told to its owner alone; on the master's creature, to who sees it.
 	"the master's, with an outward condition, on a character": {
 		h: toldHolding{target: "Toren", condition: "condition:paralyzed"}, sql: []string{paralyzedByIt},
-		told: everyPlayer, differs: "caio",
+		told: "caio", differs: "caio",
 	},
 	"the master's, with an outward condition, on a creature": {
 		h: toldHolding{target: "Draco", condition: "condition:paralyzed"}, sql: []string{paralyzedByIt},
@@ -150,6 +152,72 @@ func TestTheEndInTheDarkIsToldToWhoSeesTheCreature(t *testing.T) {
 			t.Parallel()
 			f, e := fight(t)
 			f.wantTold(t, "ana", "ana", func() { f.setConditions(t, e, tc.caster, "condition:incapacitated") })
+		})
+		t.Run("the master ends it, "+name, func(t *testing.T) {
+			t.Parallel()
+			f, e := fight(t)
+			f.wantTold(t, "ana", "ana", func() { f.endConcentrationOf(t, e, tc.caster) })
+		})
+	}
+}
+
+func (a *armed) endConcentrationOf(t *testing.T, e *playv1.Encounter, label string) {
+	t.Helper()
+	if _, err := a.master.combat.EndConcentration(t.Context(), connect.NewRequest(&playv1.EndConcentrationRequest{
+		CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, label), IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("EndConcentration(%s) error = %v", label, err)
+	}
+}
+
+// The answer of the save that the late answer of a kept save opens ends a concentration that holds an effect on a
+// character, read by its owner alone.
+func TestTheEndByTheSaveOfALateAnswerOfAnOwnersEffectIsToldToItsOwner(t *testing.T) {
+	t.Parallel()
+	a, e := quietFightAgainst(t, blueDragon, []string{"Draco"}, "Draco")
+	a.put(t, "Goblin", 11, 5)
+	a.setRules(t, func(r *campaignsv1.TableRules) {
+		r.HiddenAreaHits = campaignsv1.HiddenAreaHitRule_HIDDEN_AREA_HIT_RULE_KEEP_HIDDEN
+	})
+	a.concentrate(t, "Draco", "spell:hold-person")
+	a.execSQL(t, `INSERT INTO combatant_states (encounter_id, combatant_id, kind, started_round, created_at, group_id, source_key, source_kind, duration_kind, concentration, source_id, audience)
+		SELECT encounter_id, id, 'effect', 1, now(), gen_random_uuid(), 'spell:hold-person', 'spell', 'concentration', true, $2, 'owner' FROM combatants WHERE id = $1`,
+		a.id(t, "Toren"), a.id(t, "Draco"))
+	a.mustResist(t, fireballWithItsRoll(t, a))
+	w := a.windowOf(t, a.master, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE)
+	// A difficulty the creature's 1 does not reach.
+	a.execSQL(t, `UPDATE reaction_windows SET trigger = jsonb_set(trigger::jsonb, '{taken}', '100') WHERE id = $1`, w.GetId())
+	a.wantPlayersHeard(t, "caio", func() {
+		if _, err := a.resolveConcentration(t, a.master, e, w.GetId(), concentrationFace(1)); err != nil {
+			t.Fatalf("ResolveConcentrationSave() error = %v", err)
+		}
+	})
+	if n := a.count(t, `SELECT count(*) FROM combatant_states WHERE source_id = $1 AND concentration`, a.id(t, "Draco")); n != 0 {
+		t.Errorf("effects held after the answer = %d, want 0", n)
+	}
+}
+
+// The creatures a concentration kept leave the combat with its end: who saw one is told, and nobody of a hidden one.
+func TestTheEndOfASummonIsToldToWhoSawTheCreatures(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct{ sql, told string }{
+		"seen":             {sql: `kind = 'player' AND label = 'Sálvia'`, told: everyPlayer},
+		"marked as hidden": {sql: `kind = 'creature' OR label = 'Sálvia'`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newBarkSummoners(t)
+			e := a.toSalvia(t, a.summonersFight(t))
+			if _, err := a.summonWolves(t, a.bia, e, 11); err != nil {
+				t.Fatalf("CastSpell(Conjure Animals) error = %v", err)
+			}
+			a.execSQL(t, `UPDATE combatants SET hidden = true WHERE `+tc.sql)
+			a.wantPlayersHeard(t, tc.told, func() { a.endConcentrationOf(t, e, "Sálvia") })
+			for _, c := range a.get(t, a.master).GetCombatants() {
+				if strings.HasPrefix(c.GetLabel(), "Lobo") {
+					t.Errorf("%s is still in the combat", c.GetLabel())
+				}
+			}
 		})
 	}
 }
