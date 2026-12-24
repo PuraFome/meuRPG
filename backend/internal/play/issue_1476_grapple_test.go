@@ -37,11 +37,16 @@ func (c *cx) letGo(t *testing.T, victim string) {
 func TestIssue1476_ARestrainingHoldEndsWithEveryEndOfIt(t *testing.T) {
 	t.Parallel()
 	for name, end := range map[string]func(t *testing.T, c *cx){
-		"a release": func(t *testing.T, c *cx) { c.letGo(t, "Toren") },
+		"a release": func(t *testing.T, c *cx) {
+			t.Helper()
+			c.letGo(t, "Toren")
+		},
 		"the grappled taken off by hand": func(t *testing.T, c *cx) {
+			t.Helper()
 			c.setConditions(t, c.refresh(t), "Toren", condRestrainedKey)
 		},
 		"the grappler removed": func(t *testing.T, c *cx) {
+			t.Helper()
 			e := c.refresh(t)
 			if _, err := c.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
 				CampaignId: c.campaignID, EncounterId: e.GetId(), CombatantId: c.id(t, c.hob), IdempotencyKey: newKey(),
@@ -50,6 +55,7 @@ func TestIssue1476_ARestrainingHoldEndsWithEveryEndOfIt(t *testing.T) {
 			}
 		},
 		"the grappler incapacitated": func(t *testing.T, c *cx) {
+			t.Helper()
 			c.setConditions(t, c.refresh(t), c.hob, "condition:incapacitated")
 		},
 	} {
@@ -77,9 +83,9 @@ func TestIssue1476_ASecondCreatureIsWarnedBeforeTheAttackRoll(t *testing.T) {
 	t.Parallel()
 	c := newArmed(t).arena(t, arenaPlan{monster: constrictorKey, at: map[string][2]int32{"Brisa": {5, 3}}})
 	c.riderGrapple(t, "basic:1", "Toren")
+	c.advance(t, c.hob)
+	c.advance(t, "Brisa")
 	e := c.advance(t, c.hob)
-	e = c.advance(t, "Brisa")
-	e = c.advance(t, c.hob)
 	toren, brisa := c.id(t, "Toren"), c.id(t, "Brisa")
 	for _, at := range c.mustOptions(t, c.master, e, c.hob).GetAttackTargets() {
 		want := 0
