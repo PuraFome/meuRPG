@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"google.golang.org/protobuf/proto"
+
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
@@ -69,7 +71,9 @@ func readFeatureEffect(t *testing.T, conditions []string, audience rulesv1.Table
 	if !slices.ContainsFunc(screen.GetStage().GetCombat().GetOrder(), func(c *playv1.TvCombatant) bool { return strings.HasPrefix(c.GetName(), name) }) {
 		t.Fatalf("the table screen's order has no %q, so its comparison proves nothing", name)
 	}
-	out.reads["screen"] = screen.GetStage().GetCombat().String()
+	combat := proto.CloneOf(screen.GetStage().GetCombat())
+	combat.Map = nil // its ids are each table's own
+	out.reads["screen"] = combat.String()
 	return out
 }
 

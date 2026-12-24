@@ -20,7 +20,10 @@ func TestTheUndoOfAMarkedMoveThatSpringsATrapTakesTheDamageWithTheMove(t *testin
 			e = r.passTo(t, e, "Capitão Goblin")
 
 			r.h.roller.queue(4)
-			r.mustMove(t, r.master, "Capitão Goblin", 12, 7)
+			// Its own walk, not a forced move: 15 ft along row 7, over the pit on (11,7).
+			if _, err := r.move(t, r.master, "Capitão Goblin", 12, 7); err != nil {
+				t.Fatalf("the walk into the pit: %v", err)
+			}
 			if n := r.eventCount(t, eventTrapTriggered); n != 1 {
 				t.Fatalf("trap firings = %d, want the pit to have fired", n)
 			}

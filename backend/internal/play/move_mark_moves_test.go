@@ -45,7 +45,10 @@ func TestAReadiedMoveFiresTheMark(t *testing.T) {
 	e = a.mustEndTurn(t, a.master, e)
 	a.wantEffects(t, e, "after readying", "Goblin", emberKey, 1) // Brisa's turn now, before the caster's next
 	a.mustFire(t, e, "Goblin")
-	a.moveTo(t, e, "Goblin", 5, 3)
+	// The walk that releases the readied move: the master's plain one would only place the token.
+	if _, err := a.frozenMove(t, a.master, "Goblin", 5, 3, release); err != nil {
+		t.Fatalf("the readied move: %v", err)
+	}
 	a.wantEffects(t, e, "after the readied move", "Goblin", emberKey, 0)
 	a.wantWaiting(t, a.caio, e, "Toren", "after the readied move", 1)
 }

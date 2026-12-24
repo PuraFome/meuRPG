@@ -36,10 +36,18 @@ func markCave(t *testing.T) (*fogCave, *playv1.Encounter) {
 	return f, e
 }
 
+// walkVigia is the Vigia's own walk, on its turn: a forced move would fire nothing.
+func (f *fogCave) walkVigia(t *testing.T) {
+	t.Helper()
+	if _, err := f.move(t, f.master, "Vigia", 8, 7); err != nil {
+		t.Fatalf("the Vigia's walk: %v", err)
+	}
+}
+
 func TestTheDamageOfAMarkInTheDarkToTheCasterIsTheMastersThoughAnotherPlayerSeesIt(t *testing.T) {
 	t.Parallel()
 	f, e := markCave(t)
-	f.mustMove(t, f.master, "Vigia", 8, 7)
+	f.walkVigia(t)
 
 	f.wantEffects(t, e, "after the move", "Vigia", emberKey, 0)
 	if got := byLabel(t, f.get(t, f.ana), "Vigia").GetEffectLabels(); len(got) != 0 {
@@ -77,7 +85,7 @@ func TestTheMastersStepsOnAQuietDamageHintNoPlayer(t *testing.T) {
 			if tc.hidden {
 				f.setHidden(t, e, "Vigia")
 			}
-			f.mustMove(t, f.master, "Vigia", 8, 7)
+			f.walkVigia(t)
 			got := f.wantWaiting(t, f.master, e, "Toren", "after the move", 1)
 
 			s := f.watchAll(t)
