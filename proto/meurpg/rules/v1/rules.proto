@@ -1457,6 +1457,18 @@ message Attack {
   VersatileGrip grip = 30;
   // The Portuguese name of the infusion on the weapon, empty when it has none. Read by the owner and the master only.
   string infusion_name_pt = 31;
+  // The three fields below are of a stat block's attack that has a second damage figure. They are filled only in the
+  // master's turn options (PlayService GetTurnOptions) of an NPC or a creature, and only while the line still has the
+  // damage dice the stat block gives: one the master changed has none.
+  // The figures the master may choose from, the first listed first: the grip, the enlarged size or the form. Empty when
+  // the app picks the figure (a swarm, a throw) and for every other attack.
+  repeated DamageFigure figures = 35;
+  // The figure the attack rolls now. Unset for an attack with one figure.
+  DamageFigure figure_in_force = 36;
+  // The figure the app picks, when it can tell from the creature alone; its kind says why: HALF_HIT_POINTS for a swarm
+  // at half of its hit points or fewer (temporary ones left out), UNSPECIFIED above that. Unset for any other attack,
+  // and for a thrown figure, which depends on the target.
+  DamageFigure app_figure = 37;
 }
 
 // DamageFigureKind says when a damage figure of a stat block's attack holds (DamageFigure.kind): what its text gives after "or".
@@ -1473,6 +1485,16 @@ enum DamageFigureKind {
   DAMAGE_FIGURE_KIND_HALF_HIT_POINTS = 4;
   // The weapon is thrown past the melee reach.
   DAMAGE_FIGURE_KIND_THROWN = 5;
+}
+
+// DamageFigure is one of the damage figures of the first part of a stat block's attack.
+message DamageFigure {
+  // When it holds; UNSPECIFIED for the figure the SRD lists first.
+  DamageFigureKind kind = 1;
+  // The dice with the modifier, such as "1d10+3".
+  string damage = 2;
+  // `damage` as numbers.
+  DiceFormula damage_dice = 3;
 }
 
 // VersatileGrip says how a versatile weapon is held. The sheet has no hand for each piece of gear, so the
@@ -3132,6 +3154,9 @@ message CreatureAction {
   // The area of an action that affects every creature in it (a breath weapon).
   // Unset for an action that picks its targets.
   CreatureArea area = 19;
+  // For an attack whose first damage has a second figure: both, the first listed first. Filled only for the master
+  // (the figures are also in `text`). Empty otherwise.
+  repeated DamageFigure figures = 21;
 }
 
 // CreatureActionKind is what an action does (CreatureAction.kind).
