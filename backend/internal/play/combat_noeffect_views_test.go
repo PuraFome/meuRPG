@@ -13,14 +13,13 @@ import (
 
 // The lines of a condition kept off, as each reader gets them (RN-39, RN-10): no database.
 
-// noEffectReader is a reader of the lines: the master, the target's player, another player and a player who does not see
-// the target.
+// noEffectReaders are the readers of the lines: the master, the target's player and another player. A target a player does
+// not see is checked through the real log (combat_noeffect_unseen_test.go).
 func noEffectReaders() map[string]combatViewer {
 	return map[string]combatViewer{
 		"master": {master: true},
 		"owner":  {userID: "u1"},
 		"other":  {userID: "u2"},
-		"unseen": {userID: "u2", unseen: map[string]bool{"npc": true}},
 	}
 }
 
@@ -64,7 +63,7 @@ func TestRN39_TheActionsLineSaysNoEffectToWhoReadsTheCondition(t *testing.T) {
 				if who == "master" {
 					why = whyWarded
 				}
-				wantKeptOff(t, who, got, tc.reads[who] || (who == "unseen" && tc.owned && tc.reads["other"]), why)
+				wantKeptOff(t, who, got, tc.reads[who], why)
 				if action.GetDurationText() != "" || action.GetRepeatSave() {
 					t.Errorf("the line keeps the duration of a condition nobody got: %v", action)
 				}
@@ -110,8 +109,8 @@ func TestRN40_TheRidersLineSaysNoEffectWithoutTheCondition(t *testing.T) {
 			if who == "master" {
 				want = whyWarded
 			}
-			if line.GetNoEffect() != (who != "unseen") || line.GetNoEffectReasonMaster() != want {
-				t.Errorf("the line = %v; want no effect %v, reason %q", line, who != "unseen", want)
+			if !line.GetNoEffect() || line.GetNoEffectReasonMaster() != want {
+				t.Errorf("the line = %v; want no effect, reason %q", line, want)
 			}
 			if line.GetConditionKey() != "" || line.GetDurationText() != "" || line.GetRepeatSave() {
 				t.Errorf("the line = %v, of a condition that was not given", line)
@@ -120,5 +119,25 @@ func TestRN40_TheRidersLineSaysNoEffectWithoutTheCondition(t *testing.T) {
 				t.Errorf("a player tells a ward from an immunity: %v", line)
 			}
 		})
+	}
+}
+
+// A spell's cast that did nothing to a target: the master reads why in the log, a player nothing, and no_effect stays a
+// creature action's alone.
+func TestRN20_ASpellsNoEffectReasonIsTheMastersInTheLog(t *testing.T) {
+	t.Parallel()
+	target := noEffectTarget(false)
+	byID := map[string]playdb.Combatant{target.ID: target}
+	view := func(v combatViewer, why string) *playv1.CombatLogSpell {
+		e := &logEntry{ev: actionEvent{Hits: []castHit{{Target: target.ID, NoEffectWhy: why}}}}
+		return e.spellView(v, byID)
+	}
+	for who, v := range noEffectReaders() {
+		got := view(v, whyImmune)
+		if who == "master" {
+			wantKeptOff(t, who, got.GetTargets()[0], false, whyImmune)
+		} else if !proto.Equal(got, view(v, "")) {
+			t.Errorf("%s reads %v, want the same as a hit nothing refused", who, got)
+		}
 	}
 }
