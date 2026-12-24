@@ -10,9 +10,9 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/srd51"
 )
 
-// The hit_rider effect: a push or a pull that a hit offers the attacker, on one attack line, on the rays of a
-// spell with an attack roll and no saving throw, or on every hit with a weapon or an unarmed strike. Deriving only lists the riders;
-// the combat offers and applies them.
+// The hit_rider effect: what a hit offers the attacker, a push, a pull or a lasting effect (hitrider_effect.go), on
+// one attack line, on the rays of a spell with an attack roll and no saving throw, or on every hit with a weapon or
+// an unarmed strike. Deriving only lists the riders; the combat offers and applies them.
 
 // Which way a hit_rider moves the target (its `forced_move`).
 const (
@@ -35,9 +35,12 @@ type HitRider struct {
 	// Line is the attack line, or the spell, whose hits offer it; empty is every hit with a weapon or an unarmed
 	// strike.
 	Line string
-	// ForcedMove is one of the ForcedMove* constants and ForcedMoveFt the longest distance.
+	// ForcedMove is one of the ForcedMove* constants and ForcedMoveFt the longest distance; empty and 0 when the hit
+	// leaves an effect.
 	ForcedMove   string
 	ForcedMoveFt int
+	// EffectKey is the key of the effect the hit leaves (Content.CombatEffect), the rider's own; "" for a move.
+	EffectKey string
 	// Frequency is ExtraDamageOncePerTurn or ExtraDamageEachHit, always set.
 	Frequency string
 	// SaveAbility is the ability of the target's saving throw and SaveDC its DC; empty and 0 without one.
@@ -58,11 +61,10 @@ func HitRiderKey(owner string, n int) string {
 // right). The line is checked apart, against the content.
 func hitRiderShape(e *Effect) (field, msg string) {
 	isAbility := func(k string) bool { _, ok := abilityIndex[Ability(k)]; return ok }
+	if field, msg = hitRiderWhat(e); field != "" {
+		return field, msg
+	}
 	switch {
-	case !slices.Contains(forcedMoves, e.ForcedMove):
-		return "forced_move", fmt.Sprintf("forced_move %q is not push or pull", e.ForcedMove)
-	case e.ForcedMoveFt < feetStep || e.ForcedMoveFt > MaxForcedMoveFt || e.ForcedMoveFt%feetStep != 0:
-		return "forced_move_ft", fmt.Sprintf("forced_move_ft %d is not %d to %d in steps of %d", e.ForcedMoveFt, feetStep, MaxForcedMoveFt, feetStep)
 	case e.Frequency != "" && !slices.Contains(extraDamageFrequencies, e.Frequency):
 		return "frequency", fmt.Sprintf("unknown frequency %q", e.Frequency)
 	case e.SaveAbility != "" && !isAbility(e.SaveAbility):
@@ -93,6 +95,11 @@ func (x effectCompiler) hitRider() error {
 func (b *overlayBuilder) checkHitRider(site effectSite, e *Effect) error {
 	if field, msg := hitRiderShape(e); field != "" {
 		return site.fail("."+field, ReasonValue, "%s", msg)
+	}
+	if e.HitEffect != nil {
+		if err := b.checkHitEffect(site, e); err != nil {
+			return err
+		}
 	}
 	if !strings.HasPrefix(e.Line, "spell:") {
 		return b.checkLine(site, e)
@@ -132,8 +139,12 @@ func (x *deriver) hitRiders() {
 		if !x.applies(a) {
 			continue
 		}
+		key, effectKey := HitRiderKey(a.owner, nth[a.owner]), ""
+		if e.HitEffect != nil {
+			effectKey = key
+		}
 		x.d.HitRiders = append(x.d.HitRiders, HitRider{
-			Key: HitRiderKey(a.owner, nth[a.owner]), NamePT: x.c.namePT(a.owner), Table: isTableKey(a.owner),
+			EffectKey: effectKey, Key: key, NamePT: x.c.namePT(a.owner), Table: isTableKey(a.owner),
 			Line: e.Line, ForcedMove: e.ForcedMove, ForcedMoveFt: e.ForcedMoveFt,
 			Frequency:   cmp.Or(e.Frequency, ExtraDamageOncePerTurn),
 			SaveAbility: Ability(e.SaveAbility), SaveDC: x.hitRiderDC(e), TextPT: e.TextPT,

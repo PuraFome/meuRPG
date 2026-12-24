@@ -157,7 +157,7 @@ func spellModifierRefusal(m EffectModifier, fromFeature bool) error {
 	case !fromFeature && (m.ValueAbility != "" || m.ValueMin != 0):
 		return modifierField("value_ability", "only a feature's aura takes a bonus from an ability")
 	case fromFeature && m.Kind == ModifierWeaponHitDamage:
-		return modifierField("kind", "a feature's aura gives no next-hit effect")
+		return modifierField("kind", "a feature's effect gives no next-hit effect")
 	case m.Kind == ModifierACBonus && m.Value < 0: // only the SRD's own effects take armor class away
 		return modifierField("value", "ac_bonus needs a value")
 	case m.Kind == ModifierSpeedAdd && m.Value < 0: // only the SRD's own effects take speed away
@@ -179,8 +179,8 @@ func tableDisadvantageRefusal(m EffectModifier) error {
 	switch {
 	case m.Kind == ModifierAttackDisadvantage && m.Once:
 		return modifierField("once", "attack_disadvantage of a table spell lasts as the effect does, not for one roll")
-	case m.Kind == ModifierAttackDisadvantage && m.ExceptSource:
-		return modifierField("except_source", "attack_disadvantage of a table spell has no source to spare")
+	case m.ExceptSource:
+		return modifierField("except_source", "except_source is of the attack_disadvantage a hit leaves")
 	}
 	return nil
 }

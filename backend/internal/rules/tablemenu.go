@@ -37,7 +37,7 @@ type MenuField struct {
 	// Kind is how the editor asks: "formula" (an Int formula), "condition" (a Bool
 	// formula), "text", "number", "choice" (one of a closed list, named by List),
 	// "choices" (several of it), "cards" (one of a short list, as radio cards with
-	// their hints), "tags", "resource_ref" or "yes_no" (a switch).
+	// their hints), "tags", "resource_ref", "yes_no" (a switch) or "effect" (the hit_effect of a hit_rider).
 	Kind string
 	// List names the closed list of the menu the value comes from (a MenuList's
 	// Name), empty when the value is free.
@@ -142,6 +142,8 @@ const (
 	ListExtraDamageFrequencies = "extra_damage_frequencies"
 	// ListForcedMoves are the two ways of a hit_rider's forced_move.
 	ListForcedMoves = "forced_moves"
+	// ListHitLasts are the two ends of a hit_rider's lasts.
+	ListHitLasts = "hit_lasts"
 	// ListSpellModifierTargets and ListSpellChanges are the spells a spell_modifier fits and what it changes.
 	ListSpellModifierTargets = "spell_modifier_targets"
 	// ListRollDieTargets are the skills and abilities a superiority die on ability checks may be limited to.
@@ -276,9 +278,12 @@ var menuTypes = []MenuType{
 		{Name: "line", Kind: "text"},
 		{Name: "text_pt", Kind: "text"},
 	}},
-	{Type: "hit_rider", NamePT: "Empurrar ou puxar ao acertar", HintPT: "Um acerto oferece ao atacante mover o alvo em linha reta, para longe ou para perto, de 1,5 a 18 m, de 1,5 em 1,5 m. Vale em um só ataque ou em todo acerto com arma ou golpe desarmado, uma vez por turno ou em todo acerto. Pode pedir um teste de resistência do alvo, contra CD 8 + proficiência + o modificador da habilidade.", Fields: []MenuField{
-		{Name: "forced_move", Required: true, Kind: "choice", List: ListForcedMoves},
-		{Name: "forced_move_ft", Required: true, Kind: "number", Min: feetStep, Max: MaxForcedMoveFt},
+	{Type: "hit_rider", NamePT: "Empurrar, puxar ou marcar ao acertar", HintPT: "Um acerto oferece ao atacante uma coisa: mover o alvo em linha reta, para longe ou para perto, de 1,5 a 18 m, de 1,5 em 1,5 m, ou deixar nele um efeito que dura até o seu próximo turno ou por algumas rodadas. Vale em um só ataque ou em todo acerto com arma ou golpe desarmado, uma vez por turno ou em todo acerto. Pode pedir um teste de resistência do alvo, contra CD 8 + proficiência + o modificador da habilidade.", Fields: []MenuField{
+		{Name: "forced_move", Kind: "choice", List: ListForcedMoves, AlwaysShown: true},
+		{Name: "forced_move_ft", Kind: "number", Min: feetStep, Max: MaxForcedMoveFt, AlwaysShown: true},
+		{Name: "hit_effect", Kind: "effect", AlwaysShown: true},
+		{Name: "lasts", Kind: "choice", List: ListHitLasts, AlwaysShown: true},
+		{Name: "duration_rounds", Kind: "number", Min: 1, Max: maxHitEffectRounds, AlwaysShown: true},
 		{Name: "frequency", Kind: "choice", List: ListExtraDamageFrequencies, AlwaysShown: true},
 		{Name: "save_ability", Kind: "choice", List: ListAbilities, AlwaysShown: true},
 		{Name: "ability", Kind: "choice", List: ListAbilities, AlwaysShown: true},
@@ -793,6 +798,7 @@ func (c *content) menuLists() []MenuList {
 		{Name: ListExtraDamageWeapons, Values: extraDamageWeaponValues()},
 		{Name: ListExtraDamageFrequencies, Values: extraDamageFrequencyValues()},
 		{Name: ListForcedMoves, Values: forcedMoveValues()},
+		{Name: ListHitLasts, Values: hitLastsValues()},
 		{Name: ListSpellModifierTargets, Values: c.menuSpellTargets()},
 		{Name: ListRollDieTargets, Values: c.menuRollDieTargets()},
 		{Name: ListSpellChanges, Values: spellChangeValues()},

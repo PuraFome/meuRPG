@@ -395,7 +395,8 @@ type Traits struct {
 }
 
 // HitRider is a hit_rider effect of the table's content or the SRD: the move a hit offers, with the longest
-// distance in feet. Frequency is "once_per_turn" or "each_hit"; SaveAbility and SaveDC are the target's saving
+// distance in feet. A rider that leaves a lasting effect has no ForcedMove and names the effect in EffectKey.
+// Frequency is "once_per_turn" or "each_hit"; SaveAbility and SaveDC are the target's saving
 // throw, empty and 0 without one. Table says the feature is the table's.
 type HitRider struct {
 	Source, NamePT         string
@@ -403,6 +404,7 @@ type HitRider struct {
 	Line                   string
 	ForcedMove             string
 	ForcedMoveFt           int
+	EffectKey              string
 	Frequency, SaveAbility string
 	SaveDC                 int
 	TextPT                 string

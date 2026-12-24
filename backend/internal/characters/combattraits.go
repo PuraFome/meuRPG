@@ -214,11 +214,11 @@ func armorTrainingOf(d rules.Derived, kind string, beast *string) rules.ArmorUnt
 	return d.ArmorUntrained
 }
 
-// hitRidersOf are the pushes and pulls the character's hits offer.
+// hitRidersOf are what the character's hits offer: pushes, pulls and lasting effects.
 func hitRidersOf(d rules.Derived) (out []link.HitRider) {
 	for _, r := range d.HitRiders {
 		out = append(out, link.HitRider{
-			Source: r.Key, NamePT: r.NamePT, Table: r.Table, Line: r.Line, ForcedMove: r.ForcedMove, ForcedMoveFt: r.ForcedMoveFt,
+			Source: r.Key, NamePT: r.NamePT, Table: r.Table, Line: r.Line, ForcedMove: r.ForcedMove, ForcedMoveFt: r.ForcedMoveFt, EffectKey: r.EffectKey,
 			Frequency: r.Frequency, SaveAbility: string(r.SaveAbility), SaveDC: r.SaveDC, TextPT: r.TextPT,
 		})
 	}

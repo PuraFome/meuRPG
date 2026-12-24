@@ -1554,6 +1554,7 @@ func (c *content) cloneForOverlay() *content {
 	n.spellZones = map[string]SpellZoneRule{}
 	n.spellWeapons = map[string]*weaponCantrip{}
 	n.tableSpellEffects = map[string]*EffectDef{}
+	n.riderEffects = map[string]*EffectDef{}
 	n.summons = maps.Clone(c.summons)
 	if n.summons == nil {
 		n.summons = map[string]*summonDef{}

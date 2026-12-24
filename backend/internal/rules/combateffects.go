@@ -1130,8 +1130,12 @@ func (c *Content) CombatSpellEffect(spellKey string) (*EffectDef, bool) {
 }
 
 // CombatEffect returns an effect of the catalog that is not a spell ("effect:dodging",
-// "effect:lethargy"...). The result is shared and must not be modified.
+// "effect:lethargy"...), or the one a hit_rider leaves, by the rider's key. The result is shared and must not be
+// modified.
 func (c *Content) CombatEffect(key string) (*EffectDef, bool) {
+	if d, ok := c.c.riderEffects[key]; ok {
+		return d, true
+	}
 	if c.c.combatEffects == nil {
 		return nil, false
 	}

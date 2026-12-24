@@ -11,7 +11,7 @@ import (
 // The lasting effect of a hit_rider. The names are invented. The effects are read through JSON, as the content stores them.
 
 const (
-	chill  = `"type":"hit_rider","hit_effect":{"modifiers":[{"kind":"attack_disadvantage","except_source":true}],"player_label_pt":"Frio nos Ossos"}`
+	chill  = `"type":"hit_rider","hit_effect":{"modifiers":[{"kind":"attack_disadvantage","except_source":true}],"PlayerLabelPT":"Frio nos Ossos"}`
 	daring = `"type":"hit_rider","hit_effect":{"conditions":["condition:frightened"],"visibility":"public"}`
 )
 
@@ -50,12 +50,20 @@ func TestAHitRiderLeavesALastingEffect(t *testing.T) {
 			t.Errorf("%s: effect = %+v, duration %+v, want %+v", n, d, *d.Duration, dur)
 		}
 	}
-	first, _ := c.CombatEffect(stateFeature + "#2")
+}
+
+func TestAHitRidersEffectHoldsWhatItsRiderGave(t *testing.T) {
+	t.Parallel()
+	c := withOverlay(t, stateOverlay(effectsFromJSON(t,
+		`{`+chill+`,"lasts":"start_of_holder_turn"}`,
+		`{`+daring+`,"lasts":"end_of_holder_turn"}`,
+	)))
+	first, _ := c.CombatEffect(stateFeature)
 	want2 := []EffectModifier{{Kind: ModifierAttackDisadvantage, ExceptSource: true}}
 	if !reflect.DeepEqual(first.Modifiers, want2) || first.PlayerLabelPT != "Frio nos Ossos" || first.Visibility != EffectVisibilityOwner {
 		t.Errorf("effect = %+v", first)
 	}
-	second, _ := c.CombatEffect(stateFeature + "#3")
+	second, _ := c.CombatEffect(stateFeature + "#2")
 	if !slices.Equal(second.Conditions, []string{"condition:frightened"}) || second.Visibility != EffectVisibilityPublic {
 		t.Errorf("effect = %+v", second)
 	}
@@ -82,7 +90,7 @@ func TestAHitRidersEffectKeyCollidesWithNone(t *testing.T) {
 	t.Parallel()
 	for _, k := range loadForTest(t).CombatEffectKeys() {
 		if !strings.HasPrefix(k, "effect:") {
-			t.Errorf("catalogue effect %q could be a rider's key", k)
+			t.Errorf("catalog effect %q could be a rider's key", k)
 		}
 	}
 	use := Effect{Type: "grant_action", Economy: "action", Use: &FeatureUse{Applies: &FeatureApplies{
@@ -139,7 +147,7 @@ func TestAHitEffectRefusalNamesItsField(t *testing.T) {
 		{"an unknown condition", effect(`{"conditions":["condition:bored"]}`), ".hit_effect.conditions[0]"},
 		{"next-hit damage", effect(`{"modifiers":[{"kind":"weapon_hit_damage","trigger":"next_hit","die":6,"dice":1}]}`), ".hit_effect.modifiers[0].kind"},
 		{"except_source on another kind", effect(`{"modifiers":[{"kind":"ac_bonus","value":1,"except_source":true}]}`), ".hit_effect.modifiers[0].except_source"},
-		{"a long label", effect(`{"conditions":["condition:prone"],"player_label_pt":"` + strings.Repeat("a", 31) + `"}`), ".hit_effect.player_label_pt"},
+		{"a long label", effect(`{"conditions":["condition:prone"],"PlayerLabelPT":"` + strings.Repeat("a", 31) + `"}`), ".hit_effect.player_label_pt"},
 		{"an unknown audience", effect(`{"conditions":["condition:prone"],"visibility":"all"}`), ".hit_effect.visibility"},
 	}
 	for _, tc := range cases {

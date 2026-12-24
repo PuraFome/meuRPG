@@ -479,6 +479,7 @@ func tableEffectsOf(in []*rulesv1.TableEffect) []rules.Effect {
 			AttackName: e.GetAttackName(), DamageDice: e.GetDamageDice(),
 			Line: e.GetLine(), LongRangeFt: int(e.GetLongRangeFt()),
 			ForcedMove: e.GetForcedMove(), ForcedMoveFt: int(e.GetForcedMoveFt()), SaveAbility: e.GetSaveAbility(),
+			HitEffect: tableSpellEffectOf(e.GetHitEffect()), Lasts: e.GetLasts(),
 			Magical: e.GetMagical(), Silvered: e.GetSilvered(), Adamantine: e.GetAdamantine(),
 			MaxCR: e.GetMaxCr(), MaxCRFrom: e.GetMaxCrFrom(), FormCost: e.GetFormCost(), MagicalAttacks: e.GetMagicalAttacks(), NoFly: e.GetNoFly(), NoSwim: e.GetNoSwim(),
 			GivesSlot: e.GetGivesSlot(), SpendsSlot: e.GetSpendsSlot(), RecoverMaxLevel: e.GetRecoverMaxLevel(), RecoverLevels: e.GetRecoverLevels(),
@@ -773,7 +774,7 @@ func tableSpellEffectOf(m *rulesv1.TableSpellEffect) *rules.TableSpellEffect {
 			Trigger: enumOrUnknown(hitTriggerOf, x.GetTrigger()), Dice: int(x.GetDice()), PerSlotDice: int(x.GetPerSlotDice()),
 			MaxDice: int(x.GetMaxDice()), DamageType: x.GetDamageType(), Save: x.GetSave(), OnFailConditions: x.GetOnFailConditions(),
 			ConditionDuration: enumOrUnknown(hitConditionDurationOf, x.GetConditionDuration()),
-			ValueAbility:      x.GetValueAbility(), ValueMin: int(x.GetValueMin()),
+			ValueAbility:      x.GetValueAbility(), ValueMin: int(x.GetValueMin()), ExceptSource: x.GetExceptSource(),
 		}
 		for _, r := range x.GetAppliesTo() {
 			w := enumOrUnknown(effectRollOf, r)
@@ -1301,15 +1302,18 @@ func forPlayer(e entryRow, hidden func(string) bool, held map[string]bool) entry
 	}
 	body := proto.Clone(e.body).(tableBody)
 	playerView{hidden: hidden, held: held}.strip(body)
+	stripHitLabels(body.ProtoReflect())
 	e.body = body
 	return e
 }
 
-// effectKeepsItsSecrets says the body is a spell whose effect carries what a player does not read: the label of the
-// other players and the aura (the radius and the side).
+// effectKeepsItsSecrets says the body carries what a player does not read: the label of the other players and the
+// aura (the radius and the side) of a spell's effect, or the label of a hit_rider's.
 func effectKeepsItsSecrets(body tableBody) bool {
-	sp, ok := body.(*rulesv1.TableSpell)
-	return ok && (sp.GetEffect().GetPlayerLabelPt() != "" || sp.GetEffect().GetAura() != nil)
+	if sp, ok := body.(*rulesv1.TableSpell); ok {
+		return sp.GetEffect().GetPlayerLabelPt() != "" || sp.GetEffect().GetAura() != nil
+	}
+	return hasHitLabel(body.ProtoReflect())
 }
 
 // summons says the body brings creatures: a spell with a summon, or an entry with a feature that has one.

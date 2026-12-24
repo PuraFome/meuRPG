@@ -222,12 +222,14 @@ type Effect struct {
 	// effect it is the line's key. LongRangeFt is the long range of a ranged pseudo_weapon, 0 for none.
 	Line        string `json:"line,omitempty"`
 	LongRangeFt int    `json:"long_range_ft,omitempty"`
-	// hit_rider (hitrider.go): ForcedMove is ForcedMovePush or ForcedMovePull and ForcedMoveFt its longest
-	// distance; SaveAbility, when set, is the ability of the target's saving throw, with Ability the one of the DC.
+	// hit_rider (hitrider.go): either ForcedMove, ForcedMovePush or ForcedMovePull with ForcedMoveFt its longest
+	// distance, or HitEffect, the lasting effect the hit leaves, with one of Lasts and DurationRounds; SaveAbility, when set, is the ability of the target's saving throw, with Ability the one of the DC.
 	// Its Line may also be a spell with an attack roll and no saving throw, and its Frequency is extra_damage's.
-	ForcedMove   string `json:"forced_move,omitempty"`
-	ForcedMoveFt int    `json:"forced_move_ft,omitempty"`
-	SaveAbility  string `json:"save_ability,omitempty"`
+	ForcedMove   string            `json:"forced_move,omitempty"`
+	ForcedMoveFt int               `json:"forced_move_ft,omitempty"`
+	SaveAbility  string            `json:"save_ability,omitempty"`
+	HitEffect    *TableSpellEffect `json:"hit_effect,omitempty"`
+	Lasts        string            `json:"lasts,omitempty"`
 	// Magical, Silvered and Adamantine (weapon_rule only) mark the weapon lines the rule
 	// chooses as magical, silvered or adamantine, for the resistances and immunities to
 	// nonmagical attacks. The "magic" filter reads the sheet's own marks, never these.
@@ -621,8 +623,8 @@ func (x effectCompiler) straySidesReplacesChoice() error {
 	if e.Type != "choice" && (e.Name != "" || e.Set != "") {
 		return x.fail("name and set belong to choice")
 	}
-	if e.Type != "hit_rider" && (e.ForcedMove != "" || e.ForcedMoveFt != 0 || e.SaveAbility != "") {
-		return x.fail("forced_move, forced_move_ft and save_ability belong to hit_rider")
+	if e.Type != "hit_rider" && (e.ForcedMove != "" || e.ForcedMoveFt != 0 || e.SaveAbility != "" || e.HitEffect != nil || e.Lasts != "") {
+		return x.fail("forced_move, forced_move_ft, save_ability, hit_effect and lasts belong to hit_rider")
 	}
 	return nil
 }

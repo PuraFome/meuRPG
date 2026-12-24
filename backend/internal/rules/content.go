@@ -211,6 +211,9 @@ type content struct {
 	// tableSpellEffects are the lasting effects of the table's spells; the SRD's are in combatEffects, which
 	// is shared with the SRD content and never written by a table layer.
 	tableSpellEffects map[string]*EffectDef
+	// riderEffects are the effects the table's hit_riders leave, by the rider's key (hitrider_effect.go). They are
+	// found whether their entry is archived or off: a running effect keeps its name and clock.
+	riderEffects map[string]*EffectDef
 	// srdTargets are the hand-written targets of some SRD spells
 	// (effects/spell_targets.json), by spell key.
 	srdTargets map[string]SpellTarget
