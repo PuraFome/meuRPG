@@ -442,7 +442,7 @@ describe('LevelUpPage', () => {
         expect(why?.textContent?.trim()).toBe(WHY);
         await click(f, input);
         expect(input.checked).toBe(false);
-        expect(text(f)).toContain('Falta escolher');
+        expect(text(f)).toMatch(/Faltam? escolher/);
         // The others stay as they are.
         await click(f, inputOf(f, 'Inteligência'));
         expect(inputOf(f, 'Inteligência').checked).toBe(true);
