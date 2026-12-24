@@ -1,8 +1,9 @@
 package play
 
 import (
-	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"testing"
+
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 
 	"connectrpc.com/connect"
 
