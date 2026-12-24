@@ -4,8 +4,9 @@ import { endOpenSessionRPC, openSessionPage, showMapTool } from './live-session-
 import { createPointRPC, tableForMaps } from './maps-support';
 import { combatRPC, getEncounterRPC, startEncounterRPC, endTurnOf, passTurnsTo, passTurnsToAndWait, tableForCombat } from './combat-support';
 import { sessionRoute } from './fog-support';
+import { waitForEncounterRevision } from './revision-support';
 import { beginCreatureCombat, hitAndApply, tableForCreatureCombat } from './creatures-combat-support';
-import { authStatePath, createCharacterRPC, newSignedInContext, openActionTab, viaTargetList } from './support';
+import { authStatePath, callRPC, createCharacterRPC, newSignedInContext, openActionTab, viaTargetList } from './support';
 import { tableForCaster, tableForCreatures } from './creatures-support';
 import { beginLegendaryFight, legendaryScreens, shotScale } from './legendary-support';
 import { summonCannon } from './cannon-support';
@@ -408,10 +409,26 @@ async function scanChainFamiliarScreens(browser: Browser, colorScheme: 'light' |
     await scanWidths('O ataque do familiar, feito', done);
     await sheet.getByRole('button', { name: 'Voltar à sua vez' }).click();
     await expect(sheet).toBeHidden();
+    await expect(attack).toHaveAttribute('aria-disabled', 'true');
+    await scanWidths('O familiar na vez da bruxa, a reação já usada', p.getByText('Reação já usada').first());
     await passTurnsToAndWait(m, campaignId, 'Diabrete', p);
     await expect(p.getByText('Só na vez de Selene').first()).toBeVisible();
     await expect(attack).toHaveAttribute('aria-disabled', 'true');
     await scanWidths('O familiar na própria vez, a linha Reação apagada');
+
+    // The next round: the familiar has its reaction back, and Selene's action goes on an attack of her own.
+    const enc = await passTurnsToAndWait(m, campaignId, 'Selene', p);
+    const id = (label: string) => enc.combatants.find((c) => c.label === label)!.id;
+    const options = await callRPC(p, 'meurpg.play.v1.CombatService/GetTurnOptions', { campaignId, encounterId: enc.id, combatantId: id('Selene') });
+    expect(options.ok(), await options.text()).toBeTruthy();
+    const dagger = ((await options.json()) as { options: { attacks: { attack: { key: string } }[] } }).options.attacks[0].attack.key;
+    await waitForEncounterRevision(
+      p,
+      await combatRPC(p, 'RollAttack', { campaignId, encounterId: enc.id, attackerId: id('Selene'), attackKey: dagger, targetId: id('Goblin 1'), idempotencyKey: crypto.randomUUID(), d20Face: 1 }),
+    );
+    await p.getByRole('tablist', { name: 'O que você joga' }).getByRole('tab', { name: /Diabrete/ }).click();
+    await expect(attack).toHaveAttribute('aria-disabled', 'true');
+    await scanWidths('O familiar sem ataque da bruxa nesta ação', p.getByText('Selene não tem mais ataques nesta ação').first());
   } finally {
     if (campaignId) {
       await endOpenSessionRPC(m, campaignId);
