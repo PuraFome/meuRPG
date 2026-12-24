@@ -243,6 +243,38 @@ describe('NpcCard: the idempotency key follows the target', () => {
     expect(rollAttack).toHaveBeenCalledTimes(1);
   });
 
+  it('says in the result that the attack put the two beside each other (now_beside)', async () => {
+    TestBed.resetTestingModule();
+    const fight = encounter({
+      combatants: [combatant({ id: 'npc', label: 'Goblin' }), combatant({ id: 't1', label: 'Lira' })],
+    });
+    const rollAttack = vi.fn(async () => ({
+      roll: { d20: { total: 12, modifier: 4 }, outcome: 2 },
+      pending: undefined,
+      encounter: fight,
+      nowBeside: true,
+    }));
+    TestBed.configureTestingModule({
+      providers: [{ provide: CombatClient, useValue: fakeCombatClient({ rollAttack }) }],
+    });
+    const fixture = TestBed.createComponent(NpcCard);
+    fixture.componentRef.setInput('campaignId', 'c');
+    fixture.componentRef.setInput('encounter', fight);
+    fixture.componentRef.setInput('subject', combatant({ id: 'npc', label: 'Goblin' }));
+    fixture.componentRef.setInput('state', {
+      apply: vi.fn(),
+      removals: () => [],
+      saves: () => [],
+    } as unknown as CombatState);
+    fixture.componentRef.setInput('options', opts(['t1']));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await (fixture.componentInstance as unknown as { rollApp(): Promise<void> }).rollApp();
+    fixture.detectChanges();
+    const said = (fixture.nativeElement as HTMLElement).querySelector('.res__said[role="status"]');
+    expect(said?.textContent).toContain('Goblin e Lira agora estão juntos.');
+  });
+
   it('clears the result card of the last roll when the master undoes an action (R4)', async () => {
     TestBed.resetTestingModule();
     const rollAttack = vi.fn(async () => ({

@@ -553,6 +553,21 @@ describe('OrderList under Escudo Arcano and Ajuda (PM-03a)', () => {
     expect(items().some((i) => i?.includes('Encerrar Ajuda'))).toBe(false);
   });
 
+  it('names the menu item for who is beside whom in a combat without a map, and marks the "Mais" the focus returns to', () => {
+    const fixture = mount([salvia(), hobgoblin]);
+    fixture.componentRef.setInput('theatre', true);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const more = el.querySelector<HTMLButtonElement>('button[aria-label="Mais ações para Sálvia"]')!;
+    expect(more.getAttribute('data-more')).toBe(salvia().id);
+    more.click();
+    fixture.detectChanges();
+    const items = Array.from(document.querySelectorAll('.mat-mdc-menu-item'), (i) => flat(i));
+    expect(items).toContain('shieldCobertura e quem está junto');
+    expect(items).not.toContain('shieldMarcar cobertura');
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  });
+
   it('puts an icon before every item of the row menu, with the labels of the board', () => {
     const fixture = mount([salvia(), hobgoblin]);
     const el = fixture.nativeElement as HTMLElement;
