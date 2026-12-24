@@ -261,3 +261,62 @@ test('"Mudar a grade", pelo link de "Iniciar combate", pergunta antes de apagar 
     await playerContext.close();
   }
 });
+
+test('"Sair" pergunta antes de encerrar a sessão, no mapa, na ficha, no editor e no documento', { tag: ['@MR-001', '@MR-008'] }, async ({ browser }) => {
+  const playerContext = await newSignedInContext(browser, 'Jogador Teste');
+  const setupContext = await newSignedInContext(browser, 'Mestre Teste');
+  try {
+    const setup = await setupContext.newPage();
+    const s = await withMap(setup, await playerContext.newPage(), 'Sair da conta');
+    await createPointRPC(setup, s.table.campaignId, s.mapId, { kind: 'BATTLE', name: 'Fosso escondido', xBp: 4000, yBp: 6000 });
+    const captain = await createCapitaoRPC(setup, s.table.campaignId);
+
+    const pages: { address: string; type: (page: Page) => Promise<Locator> }[] = [
+      {
+        address: s.map,
+        type: async (page) => {
+          await page.getByRole('button', { name: /^Fosso escondido, Batalha/ }).click();
+          return page.getByRole('textbox', { name: 'Nome', exact: true });
+        },
+      },
+      { address: `${s.campaign}/characters/${captain}`, type: async (page) => page.getByRole('textbox', { name: 'Notas' }) },
+      { address: `${s.campaign}/npcs/new/minion`, type: async (page) => page.getByLabel('Nome do personagem') },
+      {
+        address: `${s.campaign}/document`,
+        type: async (page) => {
+          await page.getByRole('button', { name: 'Editar documento' }).click();
+          return page.getByRole('textbox').first();
+        },
+      },
+    ];
+
+    for (const target of pages) {
+      // A session of its own for each page: "Sair e descartar" ends it.
+      const context = await newSignedInContext(browser, 'Mestre Teste');
+      try {
+        const page = await context.newPage();
+        await page.goto(target.address);
+        const field = await target.type(page);
+        await field.fill('Texto ainda não salvo');
+        const ask = question(page);
+
+        await page.getByRole('button', { name: 'Sair', exact: true }).click();
+        await ask.getByRole('button', { name: 'Continuar editando' }).click();
+        await expect(field).toHaveValue('Texto ainda não salvo');
+        await expect(page).toHaveURL(new RegExp(`${target.address}$`));
+        await expect(page.getByRole('button', { name: 'Sair', exact: true })).toBeVisible();
+
+        // A second question, the browser's included, would hold the page where it is.
+        await page.getByRole('button', { name: 'Sair', exact: true }).click();
+        await ask.getByRole('button', { name: 'Sair e descartar' }).click();
+        await expect(page.getByRole('button', { name: 'Entrar', exact: true }).first()).toBeVisible();
+        await expect(page).toHaveURL(/\/$/);
+      } finally {
+        await context.close();
+      }
+    }
+  } finally {
+    await setupContext.close();
+    await playerContext.close();
+  }
+});
