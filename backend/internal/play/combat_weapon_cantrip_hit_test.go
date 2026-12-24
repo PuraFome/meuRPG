@@ -35,6 +35,8 @@ type weaponHero struct {
 	// traits are the effects of a table race the hero is of, and enchanter makes Pensantus cast Magic Weapon.
 	traits    []*rulesv1.TableEffect
 	enchanter bool
+	// mirrorer makes Pensantus cast Mirror Image, and onMove marks the target hit (1d8 of thunder when it moves).
+	mirrorer, onMove bool
 }
 
 // swordMage is a fighter 5 (Extra Attack) and wizard 1: character level 6, one die of each cantrip.
@@ -64,6 +66,9 @@ func weaponCantripParty(t *testing.T, h weaponHero) *armed {
 			spell.WeaponAttack = &rulesv1.TableSpellWeaponAttack{Hit: &rulesv1.TableSpellTierDamage{DamageTypeKey: s.typ, PerTier: "1d8"}}
 			if h.second {
 				spell.WeaponAttack.Second = &rulesv1.TableSpellSecondCreature{WithinFt: 5, Damage: &rulesv1.TableSpellTierDamage{DamageTypeKey: "damage-type:fire", PerTier: "1d8", AddsModifier: true}}
+			}
+			if h.onMove {
+				spell.WeaponAttack.OnMove = &rulesv1.TableSpellTierDamage{DamageTypeKey: s.typ, PerTier: "1d8"}
 			}
 			if _, err := a.master.table.CreateTableEntry(t.Context(), connect.NewRequest(&rulesv1.CreateTableEntryRequest{
 				CampaignId: a.campaignID, Body: &rulesv1.CreateTableEntryRequest_TableSpell{TableSpell: spell},
@@ -95,7 +100,9 @@ func weaponCantripParty(t *testing.T, h weaponHero) *armed {
 			t.Fatalf("CreateCharacter() error = %v", err)
 		}
 		a.toren = res.Msg.GetCharacter()
-		if h.enchanter {
+		if h.mirrorer {
+			a.pens = a.mirrorWizard(t)
+		} else if h.enchanter {
 			a.pens = weaponCaster(t, a)
 		} else {
 			a.pens = a.ana.hero(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 1, abilities(10, 14, 12, 10, 8), nil, []string{fireBolt})
