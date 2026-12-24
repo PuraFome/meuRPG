@@ -80,7 +80,7 @@ func (s *Service) offerFeatureRiders(ctx context.Context, c *combatTx, target pl
 }
 
 // featureLive is the attacker and the target of a feature's offer that still counts: open, of this turn, on two
-// creatures still in the fight and up (one dismissed is in neither cs), the target one the viewer sees. The reading and
+// creatures still in the fight and not defeated (cs holds none that was dismissed), the target one the viewer sees. The reading and
 // the answer both ask here.
 func featureLive(enc playdb.Encounter, v combatViewer, r playdb.HitRider, cs []playdb.Combatant) (attacker, target playdb.Combatant, live bool) {
 	attacker, okA := combatantByID(cs, r.AttackerID)

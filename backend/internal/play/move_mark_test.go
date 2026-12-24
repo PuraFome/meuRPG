@@ -47,8 +47,8 @@ func TestAMarkedCreatureThatWalksOpensTheDamageOnce(t *testing.T) {
 		t.Fatalf("the caster's waiting damages = %v, want one 1d8 of the spell", got)
 	}
 	// The damage a mark opens is named, so that a card can say the creature moved.
-	if names := a.waitingOf(t, a.master, e, "Toren"); names[0].GetMoveMarkNamePt() != "Lâmina de Brasa" {
-		t.Errorf("the master's damage names the mark %q, want the spell", names[0].GetMoveMarkNamePt())
+	if named := a.waitingOf(t, a.master, e, "Toren"); len(named) != 1 || named[0].GetMoveMarkNamePt() != "Lâmina de Brasa" {
+		t.Errorf("the master's damages = %v, want one that names the spell of the mark", named)
 	}
 	a.moveTo(t, e, "Goblin", 6, 3)
 	if again := a.waitingOf(t, a.caio, e, "Toren"); len(again) != 1 {
