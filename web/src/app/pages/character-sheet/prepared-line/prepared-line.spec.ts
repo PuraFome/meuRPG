@@ -156,6 +156,19 @@ describe('PreparedLine: "Mudar"', () => {
     expect(t.el.textContent).toContain('Muda num descanso longo');
   });
 
+  it('says the count alone to who can edit the sheet, a draft of their own', () => {
+    const t = line(sheet, { canPrepareSpells: false, canEdit: true, state: 'draft' }, false);
+    expect(t.button()).toBeNull();
+    expect(t.el.querySelector('.att-head__later')).toBeNull();
+    expect(t.el.textContent).not.toContain('descanso');
+    expect(t.el.textContent).toContain('4 de 8 preparadas');
+  });
+
+  it('keeps "Mudar" on a draft of a player that the master reads', () => {
+    const t = line(sheet, { canPrepareSpells: true, canEdit: true, state: 'draft', isMaster: true });
+    expect(t.button()!.getAttribute('aria-label')).toBe('Mudar as magias preparadas');
+  });
+
   it("keeps the master's with the window closed", () => {
     const t = line(sheet, { canPrepareSpells: true, isMaster: true }, false);
     expect(t.button()!.getAttribute('aria-disabled')).not.toBe('true');

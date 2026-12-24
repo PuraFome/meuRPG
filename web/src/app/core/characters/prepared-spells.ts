@@ -40,6 +40,8 @@ export interface AlwaysPreparedVm extends PreparedOptionVm {
 /** What the sheet "Preparar magias" reads of the character. */
 export interface PreparedSheetVm {
   readonly characterName: string;
+  /** `Character.can_edit`: who may edit the sheet changes the list there too, at any time. */
+  readonly canEdit: boolean;
   /** "Druida 5 / Mago 2", the names from the content. */
   readonly classLine: string;
   readonly revision: number;
@@ -163,6 +165,7 @@ export class PreparedSpellsClient {
     const onlyBooks = preparing.length > 0 && preparing.every((c) => c.spellbook);
     return {
       characterName: character.name,
+      canEdit: character.canEdit,
       classLine: derived.classes.map((c) => `${c.namePt} ${c.level}`).join(' / '),
       revision: character.revision,
       limit: preparing.reduce((n, c) => n + c.preparedMax, 0),

@@ -35,6 +35,7 @@ function vm(over: Partial<PreparedSheetVm> = {}): PreparedSheetVm {
     characterName: 'Bruna',
     classLine: 'Druida 5',
     revision: 7,
+    canEdit: false,
     limit: 3,
     counted: 3,
     stored: ['spell:a', 'spell:c', 'spell:m'],
@@ -216,6 +217,13 @@ describe('PrepareSpellsSheet', () => {
   it('says the wizard’s book', async () => {
     const t = await setup({ classLine: 'Mago 5', book: 14 });
     expect(t.text()).toContain('Só as magias do grimório: 14.');
+  });
+
+  it('says nothing about a rest to who can edit the sheet, whose list changes at any time', async () => {
+    const t = await setup({ canEdit: true });
+    expect(t.el.querySelector('h2')).not.toBeNull();
+    expect(t.text()).toContain('Bruna · Druida 5');
+    expect(t.text()).not.toContain('descanso longo');
   });
 
   it('gives the master their own title and foot', async () => {
