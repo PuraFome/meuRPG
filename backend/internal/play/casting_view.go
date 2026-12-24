@@ -70,7 +70,7 @@ func (s *Service) lensFor(ctx context.Context, m authz.Membership, rows []playdb
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return l, err
 	}
-	if err := l.readCarried(ctx, s.queries, m, rows); err != nil {
+	if err := s.readCarried(ctx, &l, m, rows); err != nil {
 		return l, err
 	}
 	names, err := s.roster.ContentNames(ctx, nil, m.CampaignID)
@@ -83,23 +83,31 @@ func (s *Service) lensFor(ctx context.Context, m authz.Membership, rows []playdb
 	return l, err
 }
 
-// readCarried reads, once for the answer, the combatants of the combat that carries the casts.
-func (l *castLens) readCarried(ctx context.Context, q *playdb.Queries, m authz.Membership, rows []playdb.SpellCast) error {
+// readCarried reads, once for the answer, the combatants of the combat that carries the casts, as the combat's own answer
+// reads them: a combatant the reader does not see on the map tells nothing.
+func (s *Service) readCarried(ctx context.Context, l *castLens, m authz.Membership, rows []playdb.SpellCast) error {
 	i := slices.IndexFunc(rows, func(r playdb.SpellCast) bool {
 		return r.Concentrating && r.CarriedEncounterID != nil && !l.readsRulesOf(r.CasterID)
 	})
 	if i < 0 {
 		return nil
 	}
-	cs, err := q.ListCombatants(ctx, *rows[i].CarriedEncounterID)
+	enc, err := s.queries.GetEncounterByID(ctx, *rows[i].CarriedEncounterID)
+	if err != nil {
+		return fmt.Errorf("read the combat: %w", err)
+	}
+	cs, err := s.queries.ListCombatants(ctx, enc.ID)
 	if err != nil {
 		return fmt.Errorf("list the combatants: %w", err)
 	}
-	states, err := q.ListCombatantStates(ctx, *rows[i].CarriedEncounterID)
+	states, err := s.queries.ListCombatantStates(ctx, enc.ID)
 	if err != nil {
 		return fmt.Errorf("list the states: %w", err)
 	}
-	v := viewerOf(m)
+	v, err := s.viewerFor(ctx, m, enc, cs)
+	if err != nil {
+		return err
+	}
 	l.named = map[string]bool{}
 	for _, c := range cs {
 		if !isCreature(c) && (v.sees(c) || v.owns(c)) && v.readsConcentrationName(c, states) {
