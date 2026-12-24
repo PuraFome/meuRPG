@@ -66,8 +66,19 @@ func passedRead(t *testing.T, lose func(rt *rollsTable, target string)) map[stri
 	}
 	out := passAndRead(t, rt, cur, window)
 	out["refusal"] = normalizeRead(string(refused.body))
+	// The turn after, which is where the fight stands when the target leaves on its own turn.
+	now := rt.encounterOf(rt.master)
+	must(rt.master.combat.EndTurn(t.Context(), rq(&playv1.EndTurnRequest{
+		CampaignId: w.campaign, EncounterId: now.GetId(), IdempotencyKey: newKey(), ExpectedCombatantId: now.GetCurrentCombatantId(), ExpectedRound: now.GetRound(),
+	})))
+	for what, got := range rt.playersRead(t, now.GetId()) {
+		out[nextTurn+what] = got
+	}
 	return out
 }
+
+// nextTurn begins the keys of what is read once the turn after the pass began.
+const nextTurn = "next turn, "
 
 // passAndRead has the master let the readied attack pass and reads the fight as the others do.
 func passAndRead(t *testing.T, rt *rollsTable, cur *playv1.Encounter, window string) map[string]string {
@@ -149,12 +160,13 @@ func TestARefusedReadiedAnswerReadsTheSameWhateverTookTheTarget(t *testing.T) {
 		}
 	}
 	// A target that leaves the fight ends the question as it leaves, so the refusal is of a question that is gone: it is not compared.
+	// It leaves on its own turn, so the fight reads as one turn later.
 	t.Run("the target leaves the fight", func(t *testing.T) {
 		left = passedReadAfterLeaving(t)
 	})
 	for what, got := range left {
-		if got != hidden[what] {
-			t.Errorf("%s: left the fight %s\nhidden by the master %s", what, got, hidden[what])
+		if got != hidden[nextTurn+what] {
+			t.Errorf("%s: left the fight %s\nhidden by the master %s", what, got, hidden[nextTurn+what])
 		}
 	}
 }

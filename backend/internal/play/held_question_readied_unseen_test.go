@@ -1,6 +1,7 @@
 package play
 
 import (
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -45,8 +46,8 @@ func (q *readiedAsk) goblinBehindWalls(t *testing.T) {
 		}
 	}
 	f.paint(t, mapsv1.MapLayer_MAP_LAYER_WALL, 1, walls...)
-	if f.seesSquare(t, q.caster.player(q.armed), 12, 5) {
-		t.Fatal("the roller's player sees the Goblin's square: the walls hide nothing")
+	if seen := npcLabels(q.get(t, q.caster.player(q.armed))); slices.Contains(seen, "Goblin") {
+		t.Fatalf("the roller's player sees %v: the walls hide nothing", seen)
 	}
 }
 
@@ -130,7 +131,11 @@ func TestThePassAfterAReadiedQuestionEndedForTheTargetIsUndone(t *testing.T) {
 // The master's answer ends the question too, also when he had given the Inspiration back; then the window is the player's own.
 func TestTheMastersAnswerEndsAReadiedQuestionWhoseInspirationWasRefunded(t *testing.T) {
 	t.Parallel()
-	q := askReadied(t, readiedAxe)
+	// A hidden source gave the roll advantage already: the spend asks the master whether to give the Inspiration back.
+	q := askReadied(t, readiedAxe, func(a *armed) {
+		a.execSQL(t, `INSERT INTO combatant_states (encounter_id, combatant_id, kind, started_round, created_at, group_id, source_key, source_kind, duration_kind, modifiers, player_visible)
+			SELECT encounter_id, id, 'effect', 1, now(), gen_random_uuid(), 'spell:bless', 'master', 'until_dismissed', $1::jsonb, false FROM combatants WHERE label = 'Toren'`, "["+attackAdv+"]")
+	})
 	if _, err := q.master.favor.AnswerFavorRefund(t.Context(), connect.NewRequest(&playv1.AnswerFavorRefundRequest{
 		CampaignId: q.campaignID, PromptId: q.party.onlyPromptID(t), GiveBack: true, IdempotencyKey: newKey(),
 	})); err != nil {
