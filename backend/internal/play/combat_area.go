@@ -18,6 +18,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonemove"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -502,14 +503,7 @@ func (s *Service) previewPlan(
 	}
 	// The player is shown the map as they know it: a wall they have not seen is no
 	// edge of an area they are told about (RN-10).
-	terrain = planOn(v, terrain, known)
-	plan, err := planArea(areaInput{
-		v: v, terrain: terrain, cs: cs, caster: caster, sp: sp, choice: choice, wall: wall,
-		cover: func(origin, target playdb.Combatant) (coverPair, error) {
-			cv := coverAgainst(terrain, origin, target, coverPool(cs, v))
-			return coverPair{real: cv, shown: cv}, nil
-		},
-	})
+	plan, err := planShown(areaInput{v: v, cs: cs, caster: caster, sp: sp, choice: choice, wall: wall}, planOn(v, terrain, known))
 	if err != nil || plan.near == nil {
 		return plan, err
 	}
@@ -519,6 +513,28 @@ func (s *Service) previewPlan(
 	}
 	err = plan.takeFreeSquare(cs, eyes)
 	return plan, err
+}
+
+// planShown places the area on the map the caller knows (shown), as its preview tells it: the cover is read on that map too.
+func planShown(in areaInput, shown grid.Terrain) (areaPlan, error) {
+	in.terrain = shown
+	in.cover = func(origin, target playdb.Combatant) (coverPair, error) {
+		cv := coverAgainst(shown, origin, target, coverPool(in.cs, in.v))
+		return coverPair{real: cv, shown: cv}, nil
+	}
+	return planArea(in)
+}
+
+// offTheHeld moves a sphere off a square of the real map that a creature the eyes see holds, to the last free one before
+// it on the line from the caster (the caster's own, if there is none): the cast was taken on the map the caller knows.
+func (p *areaPlan) offTheHeld(in areaInput, eyes combatViewer) {
+	on := func(o playdb.Combatant) bool { return placed(o) && squareOfCombatant(o) == p.origin }
+	if len(seenAmong(in.cs, eyes, on)) == 0 {
+		return
+	}
+	z, _ := zonedef.OfSpell(in.sp)
+	p.origin = zonemove.Area{Def: z}.Roll(in.terrain, squareOfCombatant(in.caster), p.origin, standers(in.cs, eyes, in.v), false).Stop
+	p.near, p.squares = z.NearSquares(in.terrain, p.origin), []grid.Square{p.origin}
 }
 
 // previewResponse is what the viewer is told of the plan: where it landed and who is inside, leaving

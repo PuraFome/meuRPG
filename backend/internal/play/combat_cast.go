@@ -246,7 +246,9 @@ type castFlow struct {
 	terrain    grid.Terrain
 	placedArea bool
 	plan       areaPlan
-	summon     *summoning
+	// told are the creatures of the area on the map the caller knows: the ones its preview lists.
+	told   []playdb.Combatant
+	summon *summoning
 	// steed is the bonded steed the caster rides when the cast asks for it (also_steed), and steedTarget says its lasting effect reaches it.
 	steed       *playdb.Combatant
 	steedTarget bool
@@ -567,22 +569,34 @@ func (f *castFlow) planPlacedArea(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if f.plan, err = planArea(areaInput{
+	in := areaInput{
 		v: f.v, terrain: f.terrain, cs: f.cs, caster: f.caster, sp: f.sp, choice: choice, wall: f.wall,
 		cover: func(origin, target playdb.Combatant) (coverPair, error) {
 			return f.c.coverOf(ctx, f.v, f.terrain, f.known, origin, target, f.cs)
 		},
-	}); err != nil {
+	}
+	if f.plan, err = planArea(in); err != nil {
 		return err
+	}
+	told := f.plan // what is refused is asked of the map the caller knows; the master knows the real one
+	if !f.v.master {
+		if told, err = planShown(in, planOn(f.v, f.terrain, f.known)); err != nil {
+			return err
+		}
 	}
 	if f.plan.missingFt > 0 {
 		f.c.warn.Note(rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_SPELL_RANGE, Breaker: f.caster.ID, MissingFt: f.plan.missingFt})
 	}
 	if f.plan.near != nil { // the cast of the sphere takes a free square and reaches nobody
-		if err := f.plan.takeFreeSquare(f.cs, f.c.actorSight(f.v, f.cs, f.caster)); err != nil {
+		eyes := f.c.actorSight(f.v, f.cs, f.caster)
+		if err := told.takeFreeSquare(f.cs, eyes); err != nil {
 			return err
 		}
-		f.plan.targets = nil
+		f.plan.offTheHeld(in, eyes)
+		f.plan.targets, told.targets = nil, nil
+	}
+	for _, t := range told.targets {
+		f.told = append(f.told, t.who)
 	}
 	f.targs, f.targets = make([]playdb.Combatant, len(f.plan.targets)), make([]castAim, len(f.plan.targets))
 	for i, t := range f.plan.targets {
@@ -594,11 +608,15 @@ func (f *castFlow) planPlacedArea(ctx context.Context) error {
 // checkMembers checks the creatures Careful Spell protects and Sculpt Spells spares are among the targets:
 // an area spell on a map only knows its targets once the area is placed.
 func (f *castFlow) checkMembers(context.Context) error {
-	if err := f.meta.membersIn(f.targs); err != nil {
+	among := f.targs
+	if f.placedArea { // the creatures the preview told: the real area decides who is reached
+		among = f.told
+	}
+	if err := f.meta.membersIn(among); err != nil {
 		return err
 	}
 	var err error
-	f.c.sculpted, err = sculptedOf(f.req.GetSculptedIds(), f.sp, f.slotLevel, f.caster, f.targs, f.v)
+	f.c.sculpted, err = sculptedOf(f.req.GetSculptedIds(), f.sp, f.slotLevel, f.caster, among, f.v)
 	return err
 }
 

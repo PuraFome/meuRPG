@@ -51,19 +51,10 @@ func (a Area) Free(shown grid.Terrain, to grid.Square) bool {
 }
 
 // Roll moves the area from its square to the one picked. A free move (the master's of the card) goes through walls,
-// and stops in none. An area that is not a sphere is put on the square, past any wall the line crosses; when nothing
-// can be on that square, on the last one of the line before it that nothing blocks, else it stays.
+// and stops in none. An area that is not a sphere is put on the square (put).
 func (a Area) Roll(t grid.Terrain, from, to grid.Square, standers []Stander, free bool) Roll {
 	if a.Def.NearFt == 0 {
-		if free || !t.BlocksEffect(to) {
-			return Roll{Stop: to}
-		}
-		for _, step := range slices.Backward(grid.Line(from, to)) {
-			if !t.BlocksEffect(step.Square) {
-				return Roll{Stop: step.Square}
-			}
-		}
-		return Roll{Stop: from}
+		return Roll{Stop: put(t, from, to, free)}
 	}
 	stops := t.BlocksEffect
 	if free {
@@ -82,6 +73,20 @@ func (a Area) Roll(t grid.Terrain, from, to grid.Square, standers []Stander, fre
 		out.Rammed = on(standers, to)
 	}
 	return out
+}
+
+// put is where an area that does not roll lands: the picked square, past any wall the line crosses; when nothing can be
+// on that square, the last one of the line before it that nothing blocks, else the one it is on.
+func put(t grid.Terrain, from, to grid.Square, free bool) grid.Square {
+	if free || !t.BlocksEffect(to) {
+		return to
+	}
+	for _, step := range slices.Backward(grid.Line(from, to)) {
+		if !t.BlocksEffect(step.Square) {
+			return step.Square
+		}
+	}
+	return from
 }
 
 // line are the squares of the straight line between the two up to the first wall, and whether one cut it. A corner
