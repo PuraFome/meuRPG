@@ -209,12 +209,31 @@ func (s *Service) changeCarried(ctx context.Context, c *combatTx, r playdb.Spell
 	if err := flushZoneLines(ctx, sub); err != nil {
 		return err
 	}
-	c.setupChanged = true
-	c.setupReaders.add(read)
+	if err := s.keepSetupTold(ctx, c, sub.enc, is.cs, read); err != nil {
+		return err
+	}
 	if sub.hints != nil {
 		s.tellChange(sub.hints, c.session.CampaignID, sub)
 		s.tellSetup(sub.hints, c.session.CampaignID, sub.enc, read)
 	}
+	return nil
+}
+
+// keepSetupTold notes, for the keyed event, that the combat in setup changed and who of r is told, as the players see the
+// combat now: its retry tells them.
+func (s *Service) keepSetupTold(ctx context.Context, c *combatTx, enc playdb.Encounter, cs []playdb.Combatant, r endReaders) error {
+	var f *fogSight
+	if s.fog != nil && enc.MapID != nil {
+		sight, err := s.fog.CombatSight(ctx, c.tx, c.session.CampaignID, *enc.MapID)
+		if err != nil {
+			return fmt.Errorf("read what the players see: %w", err)
+		}
+		if sight != nil {
+			f = &fogSight{sight: sight}
+		}
+	}
+	all, users := r.users(cs, f)
+	c.setupChanged, c.setupAll, c.setupUsers = true, c.setupAll || all, append(c.setupUsers, users...)
 	return nil
 }
 

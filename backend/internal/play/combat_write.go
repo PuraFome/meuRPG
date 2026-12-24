@@ -236,10 +236,11 @@ type combatTx struct {
 	// released are who reads what the concentrations that ended changed (stopConcentrating).
 	released endReaders
 	// creaturesLeft are the characters whose creatures a concentration that ended sent away, and setupChanged that the
-	// combat in setup changed: a keyed event keeps them, with who reads the change, for its retry (castrow.Told).
+	// combat in setup changed: a keyed event keeps them, with who was told of the change, for its retry (castrow.Told).
 	creaturesLeft []string
 	setupChanged  bool
-	setupReaders  endReaders
+	setupAll      bool     // every player was told of it
+	setupUsers    []string // else who was
 	// endedAir is, for an undo, where the combatants were whose form ended inside the action taken back.
 	endedAir map[string]bool
 	// zonesMoved says the change put, moved or took away a spell zone that changes what is seen (a cloud, a

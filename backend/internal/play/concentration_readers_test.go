@@ -53,6 +53,10 @@ const (
 
 var endedCases = map[string]endedCase{
 	"its owner's alone, on a character": {h: toldHolding{target: "Toren", visible: true, audience: "owner"}, told: "caio", differs: "caio"},
+	"its owner's alone, with an outward condition, on a character": {
+		h: toldHolding{target: "Toren", visible: true, audience: "owner", condition: "condition:paralyzed"}, sql: []string{paralyzedByIt},
+		told: "caio", differs: "caio",
+	},
 	"everybody's, on a character": {
 		h: toldHolding{target: "Toren", visible: true, condition: "condition:paralyzed"}, sql: []string{paralyzedByIt},
 		told: everyPlayer, differs: everyPlayer,
@@ -220,4 +224,140 @@ func TestTheEndOfASummonIsToldToWhoSawTheCreatures(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A save that waits is read by every player as a wait, and the end that closes it is told to all of them, on a creature
+// marked hidden and on one in the dark of a fog map.
+func TestAWaitClosedByTheEndIsToldToEveryPlayer(t *testing.T) {
+	t.Parallel()
+	for road, end := range map[string]func(t *testing.T, a *armed, e *playv1.Encounter){
+		"a condition": func(t *testing.T, a *armed, e *playv1.Encounter) {
+			t.Helper()
+			a.setConditions(t, e, "Dragão", "condition:incapacitated")
+		},
+		"hit points at zero": func(t *testing.T, a *armed, e *playv1.Encounter) {
+			t.Helper()
+			a.adjustForDC(t, e, "Dragão", newKey(), damageHP(500))
+		},
+		"the master ends it": func(t *testing.T, a *armed, e *playv1.Encounter) {
+			t.Helper()
+			a.endConcentrationOf(t, e, "Dragão")
+		},
+		"the master ends it with the conditions": func(t *testing.T, a *armed, e *playv1.Encounter) {
+			t.Helper()
+			if _, err := a.conditions(t, a.master, e, "Dragão", nil, false, true); err != nil {
+				t.Fatalf("SetCombatantConditions() error = %v", err)
+			}
+		},
+	} {
+		t.Run(road+", marked hidden", func(t *testing.T) {
+			t.Parallel()
+			a, e := toldFight(t, "Dragão", toldHolding{})
+			a.execSQL(t, `UPDATE combatants SET hidden = false WHERE id = $1`, a.id(t, "Dragão"))
+			if _, err := a.askConcentration(t, a.master, e, "Dragão", 10, newKey()); err != nil {
+				t.Fatalf("AskConcentrationSave() error = %v", err)
+			}
+			a.execSQL(t, `UPDATE combatants SET hidden = true WHERE id = $1`, a.id(t, "Dragão"))
+			a.wantTheWaitToClose(t, func() { end(t, a, e) })
+		})
+		t.Run(road+", in the dark", func(t *testing.T) {
+			t.Parallel()
+			f := newFogCave(t)
+			f.fight(t)
+			f.stage(t)
+			f.h.roller.queue(1)
+			f.mustAddMonsters(t, f.get(t, f.master), func(r *playv1.AddMonstersRequest) {
+				r.CreatureKey, r.Count, r.Name, r.Hidden = adultRedDragon, 1, "Dragão", new(false)
+			})
+			f.mustMove(t, f.master, "Dragão", 18, 9)
+			f.concentrate(t, "Dragão", "spell:hold-person")
+			if f.seesSquare(t, f.caio, 18, 9) {
+				t.Fatal("Toren's player sees the dragon")
+			}
+			e := f.get(t, f.master)
+			if _, err := f.askConcentration(t, f.master, e, "Dragão", 10, newKey()); err != nil {
+				t.Fatalf("AskConcentrationSave() error = %v", err)
+			}
+			f.wantTheWaitToClose(t, func() { end(t, f.armed, e) })
+		})
+	}
+}
+
+// wantTheWaitToClose runs the step and checks that the three players read a wait before it, are told, and read none after.
+func (a *armed) wantTheWaitToClose(t *testing.T, step func()) {
+	t.Helper()
+	players := []*user{a.caio, a.ana, a.bia}
+	for _, u := range players {
+		if a.get(t, u).GetReactionWait() == nil {
+			t.Fatal("a player reads no wait")
+		}
+	}
+	a.wantPlayersHeard(t, everyPlayer, step)
+	for _, u := range players {
+		if got := a.get(t, u).GetReactionWait(); got != nil {
+			t.Errorf("a player still reads the wait %v", got)
+		}
+	}
+}
+
+// The damage of a kept save's late answer ends a concentration that holds an effect on a character, read by its owner
+// alone: who is told is who reads the end and who sees the creature the answer hit.
+func TestTheEndByTheDamageOfALateAnswerIsToldPlayerByPlayer(t *testing.T) {
+	t.Parallel()
+	const ownersEffect = `INSERT INTO combatant_states (encounter_id, combatant_id, kind, started_round, created_at, group_id, source_key, source_kind, duration_kind, concentration, source_id, audience)
+		SELECT encounter_id, id, 'effect', 1, now(), gen_random_uuid(), 'spell:hold-person', 'spell', 'concentration', true, $2, 'owner' FROM combatants WHERE id = $1`
+	held := func(t *testing.T, a *armed) {
+		t.Helper()
+		a.concentrate(t, "Draco", "spell:hold-person")
+		a.execSQL(t, ownersEffect, a.id(t, "Toren"), a.id(t, "Draco"))
+		a.execSQL(t, `UPDATE combatants SET hp_current = 1 WHERE id = $1`, a.id(t, "Draco"))
+	}
+	answer := func(t *testing.T, a *armed, w *playv1.ReactionWindow) {
+		t.Helper()
+		a.wantPlayersHeard(t, "caio", func() { a.mustResist(t, w) })
+		if n := a.count(t, `SELECT count(*) FROM combatant_states WHERE source_id = $1 AND concentration`, a.id(t, "Draco")); n != 0 {
+			t.Errorf("effects held after the answer = %d, want 0", n)
+		}
+	}
+	t.Run("marked hidden", func(t *testing.T) {
+		t.Parallel()
+		a, _ := quietFightAgainst(t, blueDragon, []string{"Draco"}, "Draco")
+		a.put(t, "Goblin", 11, 5)
+		a.setRules(t, func(r *campaignsv1.TableRules) {
+			r.HiddenAreaHits = campaignsv1.HiddenAreaHitRule_HIDDEN_AREA_HIT_RULE_KEEP_HIDDEN
+		})
+		held(t, a)
+		answer(t, a, fireballWithItsRoll(t, a))
+	})
+	// Toren's player sees the dragon and the caster's player does not.
+	t.Run("in the dark", func(t *testing.T) {
+		t.Parallel()
+		f := newFogCaveWith(t, newCaveWith(t, 5, []string{fireball}))
+		e := f.start(t, plan{
+			npcs: []*playv1.Participant{{CharacterId: f.ogre.GetId()}}, npcRolls: []int{1},
+			players: map[string]int32{"Pensantus": 20, "Toren": 10, "Brisa": 5}, reveal: []string{"Ogro"}, setup: true,
+			at: map[string][2]int32{"Pensantus": {12, 8}, "Toren": {22, 2}, "Brisa": {1, 7}, "Ogro": {1, 8}},
+		})
+		f.h.roller.queue(1)
+		f.mustAddMonsters(t, e, func(r *playv1.AddMonstersRequest) {
+			r.CreatureKey, r.Count, r.Name, r.Hidden = blueDragon, 1, "Draco", new(false)
+		})
+		f.begin(t, f.get(t, f.master))
+		f.put(t, "Draco", 17, 3)
+		f.put(t, "Ogro", 18, 7) // in the area, so the area's one damage roll is made before the answer
+		f.setRules(t, func(r *campaignsv1.TableRules) {
+			r.HiddenAreaHits = campaignsv1.HiddenAreaHitRule_HIDDEN_AREA_HIT_RULE_KEEP_HIDDEN
+		})
+		held(t, f.armed)
+		wantNPCs(t, "the caster's player", f.get(t, f.ana), "Ogro")
+		f.h.roller.queue(1, 1)
+		f.mustCastArea(t, f.ana, "Pensantus", fireball, slotOfLevel(3), at(17, 7), nil)
+		pending := f.mustOptions(t, f.master, f.get(t, f.master), "Pensantus").GetPendingDamages()
+		if len(pending) != 1 {
+			t.Fatalf("pending damages = %v, want the Ogro's", pending)
+		}
+		f.h.roller.queue(3, 3, 3, 3, 3, 3, 3, 3)
+		f.mustDamage(t, f.master, f.get(t, f.master), pending[0].GetId(), inAppDamage)
+		answer(t, f.armed, f.windowOf(t, f.master, resistKind))
+	})
 }

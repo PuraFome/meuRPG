@@ -88,7 +88,7 @@ func (s *Service) tellReaders(ctx context.Context, say sayFn, campaignID string,
 	}
 }
 
-// releasedNow is c.released with what the change did beyond the end itself: a creature that fell, a wait that opened.
+// releasedNow is c.released with what the change did beyond the end itself: a creature that fell, a wait that opened or closed.
 func (c *combatTx) releasedNow() endReaders {
 	r := c.released
 	if !r.ended {
@@ -96,7 +96,8 @@ func (c *combatTx) releasedNow() endReaders {
 	}
 	r.see(c.fell...)
 	r.all = r.all || slices.ContainsFunc(c.reactionNotes, func(n reactionNote) bool { // one the change opened and closed again held nobody
-		return n.opened && holds(n.window) && !slices.ContainsFunc(c.reactionNotes, func(o reactionNote) bool { return !o.opened && o.window.ID == n.window.ID })
+		other := slices.ContainsFunc(c.reactionNotes, func(o reactionNote) bool { return o.opened != n.opened && o.window.ID == n.window.ID })
+		return holds(n.window) && !other
 	})
 	return r
 }
@@ -181,9 +182,10 @@ func (s *Service) rowReaders(content *rules.Content, st playdb.CombatantState, w
 	return out
 }
 
-// ownersAlone says the effect is one the master hides on a player's character: what it does there is its owner's to read.
+// ownersAlone says the effect is one on a player's character that the master hides or that its owner alone reads: what it does
+// there is its owner's to read.
 func ownersAlone(st playdb.CombatantState, who playdb.Combatant) bool {
-	return !st.PlayerVisible && who.Kind == kindPlayer
+	return who.Kind == kindPlayer && (!st.PlayerVisible || st.Audience != audienceAll)
 }
 
 // othersConditions are the conditions of the combatant that the others read, apart from those that of the rows that came

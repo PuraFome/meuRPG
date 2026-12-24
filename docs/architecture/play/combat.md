@@ -323,7 +323,7 @@ The filter runs on the server (`combat_view.go`).
 The hint of an ended concentration is told player by player (`concentration_readers.go`): the master, and each player who reads something the end changed.
 An effect everybody reads, or a condition with an outward sign that goes, is told to who sees the creature (nobody for a hidden one; on a fog map, who sees an NPC's square).
 An effect its owner alone reads, one that changes a number or a roll its owner reads, and an area a character stands in are told to that player.
-What an effect the master hides does to a player's character, a condition with an outward sign included, is told to that character's player, unless something the others read takes the same condition away.
+What an effect does to a player's character when the master hides it or its owner alone reads it, a condition with an outward sign included, is told to that character's player, unless something the others read takes the same condition away.
 A wait that opens or closes is told to everyone, and the caster itself is told to who sees it.
 
 ## Idempotency and concurrency

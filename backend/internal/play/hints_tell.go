@@ -153,18 +153,25 @@ func (s *Service) toldBy(ctx context.Context, c *combatTx) (*castrow.Told, error
 	c.hints.news = castNews{}
 	var to viewers
 	var party []link.Character
+	var err error
 	if n.campaignID != "" {
-		var err error
 		if to, err = s.castHearers(ctx, c.tx, n); err != nil {
 			return nil, err
 		}
-		if party, err = s.roster.CombatParty(ctx, c.tx, n.campaignID); err != nil {
+	}
+	if n.campaignID != "" || c.setupChanged {
+		if party, err = s.roster.CombatParty(ctx, c.tx, c.session.CampaignID); err != nil {
 			return nil, err
 		}
 	}
 	t := castrow.ToldOf(n.campaignID != "", to.all, to.users, party, c.told)
 	t.Creatures, t.Setup = c.creaturesLeft, c.setupChanged
-	t.SetupAll, t.SetupSeers, t.SetupOwners = setupTold(c.setupReaders)
+	t.SetupAll = c.setupAll
+	for _, ch := range party {
+		if slices.Contains(c.setupUsers, ch.PlayerUserID) {
+			t.SetupOwners = append(t.SetupOwners, ch.ID)
+		}
+	}
 	return t, nil
 }
 
@@ -197,21 +204,6 @@ func (s *Service) tellEffects(ctx context.Context, tx pgx.Tx, h *hints, campaign
 	return nil
 }
 
-// setupTold is r as a keyed event keeps it: the combatants read by who sees them, and the characters whose players read.
-func setupTold(r endReaders) (all bool, seers, owners []string) {
-	for _, c := range r.seen {
-		seers = append(seers, c.ID)
-	}
-	for _, c := range r.own {
-		if c.UserID != nil {
-			owners = append(owners, c.CharacterID)
-		}
-	}
-	slices.Sort(seers)
-	slices.Sort(owners)
-	return r.all, slices.Compact(seers), slices.Compact(owners)
-}
-
 // tellSetupAgain tells the combat in setup changed, on a retry, while it is still in setup.
 func (s *Service) tellSetupAgain(ctx context.Context, tx pgx.Tx, h *hints, campaignID string, t *castrow.Told) error {
 	q := s.queries.WithTx(tx)
@@ -228,7 +220,6 @@ func (s *Service) tellSetupAgain(ctx context.Context, tx pgx.Tx, h *hints, campa
 		return err
 	}
 	r := endReaders{all: t.SetupAll}
-	r.see(t.SetupSeers...)
 	for _, ch := range party {
 		if ch.PlayerUserID != "" && slices.Contains(t.SetupOwners, ch.ID) {
 			r.own = append(r.own, playdb.Combatant{UserID: &ch.PlayerUserID})
@@ -244,6 +235,7 @@ func (s *Service) tellSetup(h *hints, campaignID string, enc playdb.Encounter, r
 		cs, err := s.queries.ListCombatants(ctx, enc.ID)
 		if err != nil {
 			s.logger.ErrorContext(ctx, "play: cannot read the combatants of a combat in setup", "error", err)
+			r.all = true // the hint only says "read it again"
 		}
 		s.tellReaders(ctx, say, campaignID, enc, cs, r)
 	})

@@ -313,6 +313,49 @@ func TestGameTimeInACombatSetupTakesTheSummonOutOfTheCombat(t *testing.T) {
 	}
 }
 
+// The creatures that leave a combat in setup are told to who saw them, and the repeat of the key tells the same players.
+func TestTheHintOfASummonLeavingACombatInSetupIsTheSameOnTheRepeat(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		hidden string // who is marked hidden, as a condition on combatants
+		told   bool
+	}{
+		"all in sight":      {told: true},
+		"the caster hidden": {hidden: `label = 'Sálvia'`, told: true},
+		"all hidden":        {hidden: `kind = 'creature' OR label = 'Sálvia'`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := keptWolves(t)
+			a.start(t, plan{
+				npcs: []*playv1.Participant{{CharacterId: a.goblin.GetId()}}, npcRolls: []int{2, 3, 4},
+				players: map[string]int32{"Pensantus": 20, "Sálvia": 15, "Toren": 12}, setup: true,
+			})
+			if tc.hidden != "" {
+				a.execSQL(t, `UPDATE combatants SET hidden = true WHERE `+tc.hidden)
+			}
+			a.wantSameOnTheRepeat(t, tc.told)
+		})
+	}
+}
+
+// wantSameOnTheRepeat moves game time and repeats its key, and checks each time that the three players are all told the
+// combat changed, or none of them.
+func (a *armed) wantSameOnTheRepeat(t *testing.T, told bool) {
+	t.Helper()
+	g := newHintRig(t, a.h, a.campaignID, a.master, map[string]*user{"Caio": a.caio, "Ana": a.ana, "Bia": a.bia})
+	call, _ := a.advanceFor(t)
+	first := g.first(call, true)
+	replay := g.replay(call, first)
+	for when, heard := range map[string]map[string][]string{"first call": first, "repeat": replay} {
+		for _, who := range []string{"Caio", "Ana", "Bia"} {
+			if got := slices.Contains(heard[who], kEncounter); got != told {
+				t.Errorf("%s heard encounter_changed in the %s = %v, want %v (heard %v)", who, when, got, told, heard[who])
+			}
+		}
+	}
+}
+
 // The hint of a combat in setup goes to who reads it, the same on the repeat of the key.
 func TestTheHintOfACombatInSetupGoesToWhoReadsIt(t *testing.T) {
 	t.Parallel()
@@ -321,10 +364,12 @@ func TestTheHintOfACombatInSetupGoesToWhoReadsIt(t *testing.T) {
 		sql               string // what else holds of the effect
 		caio, ana         bool
 	}{
-		"nothing of it seen":                         {},
-		"the caster seen":                            {revealed: true, caio: true, ana: true},
-		"the one it holds on":                        {onToren: true, caio: true},
-		"its owner's alone":                          {onToren: true, sql: `UPDATE combatant_states SET audience = 'owner'`, caio: true},
+		"nothing of it seen":  {},
+		"the caster seen":     {revealed: true, caio: true, ana: true},
+		"the one it holds on": {onToren: true, caio: true},
+		"its owner's alone":   {onToren: true, sql: `UPDATE combatant_states SET audience = 'owner'`, caio: true},
+		"its owner's alone, with an outward condition": {onToren: true, caio: true, sql: `WITH held AS (UPDATE combatant_states SET audience = 'owner', condition_keys = '{condition:paralyzed}' RETURNING combatant_id)
+			UPDATE combatants SET conditions = '{condition:paralyzed}', effect_conditions = '{condition:paralyzed}' WHERE id IN (SELECT combatant_id FROM held)`},
 		"the master's, with a bonus to the rolls":    {onToren: true, sql: `UPDATE combatant_states SET player_visible = false`, caio: true},
 		"the master's, with nothing its owner reads": {onToren: true, sql: `UPDATE combatant_states SET player_visible = false, modifiers = '[]'`},
 		"the master's, with an outward condition": {onToren: true, caio: true, sql: `WITH held AS (UPDATE combatant_states SET player_visible = false, condition_keys = '{condition:paralyzed}' RETURNING combatant_id)

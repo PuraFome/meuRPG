@@ -20,9 +20,6 @@
     ],
     "setup": true,
     "setupAll": true,
-    "setupSeers": [
-      "x"
-    ],
     "setupOwners": [
       "x"
     ]
