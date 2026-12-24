@@ -97,6 +97,8 @@
   }
 </div>
 <!-- Fixed above the pinned nav: what the turn still owes, and the page's one filled button (the card has none of its own). -->
+<!-- While "Quem está na área" is open, its own foot takes this bar's place (the edit is on the "Turno" tab). -->
+@if (!(r.zoneFlow.editing() && layout().shownPhoneTab() === 'turn')) {
 <div class="phone__bar">
   @if (r.targeting.mode.active() && r.acting()) {
     <!-- Choosing a target on the map for the character (C7-04): the bar takes the place of the turn's bar. -->
@@ -136,3 +138,4 @@
     />
   }
 </div>
+}

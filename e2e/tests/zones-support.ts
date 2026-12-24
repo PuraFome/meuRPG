@@ -2,6 +2,7 @@ import { expect, type Browser, type BrowserContext, type Locator, type Page } fr
 
 import { combatRPC, getEncounterRPC, passTurnsTo, passTurnsToAndWait, pensantusCasting, startEncounterRPC, tableForCombat, type CombatTable, type Encounter } from './combat-support';
 import { endOpenSessionRPC, openSessionPage } from './live-session-support';
+import { beginTheatreRPC, startTheatreRPC, theatreTable, type TheatreTable } from './theatre-support';
 import { callRPC, characterRpcBody, createCharacterRPC, newSignedInContext, openActionTab, pensantus, type CharacterBuild } from './support';
 
 // Setup for the spell zone specs (RN-37), through the API: a combat of Pensantus (the player's, who casts Teia) and two NPC
@@ -387,4 +388,42 @@ export async function expectWallCalculated(sheet: Locator): Promise<void> {
 /** The "Próximo: quem está nela" button of the step. */
 export function nextStep(sheet: Locator): Locator {
   return sheet.getByRole('button', { name: 'Próximo: quem está nela' });
+}
+
+/** The two pages of `zoneListTable`, with the ids of its combatants by label. */
+export interface ZoneListTable extends TheatreTable {
+  encounterId: string;
+  id: (label: string) => string;
+}
+
+/**
+ * A combat without a map (RN-37): Druida, an NPC, laid Raio Lunar over Batedor and Vigia; Espreita stands hidden from the
+ * players, and the player's Toren is outside. It is Druida's turn. The four NPCs have hit points for more than one beam.
+ */
+export async function zoneListTable(browser: Browser, name: string, options: { width?: number; height?: number; colorScheme?: 'light' | 'dark' } = {}): Promise<ZoneListTable> {
+  const { width = 1280, height = width >= 768 ? 900 : 844, colorScheme = 'light' } = options;
+  const t = await theatreTable(browser, name, {}, false);
+  for (const page of [t.m, t.p]) {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ colorScheme });
+  }
+  const npcs = [];
+  for (const label of ['Druida', 'Batedor', 'Vigia', 'Espreita']) {
+    npcs.push({ characterId: await createDruidRPC(t.m, t.campaignId, label), count: 1, hidden: label === 'Espreita' });
+  }
+  const started = await startTheatreRPC(t.m, t.table, npcs);
+  const begun = await beginTheatreRPC(t.m, t.table, started, { Druida: 20, Batedor: 15, Vigia: 12, Espreita: 10, Toren: 5 });
+  const ids = new Map(begun.combatants.map((c) => [c.label, c.id]));
+  const id = (label: string) => ids.get(label)!;
+  await combatRPC(t.m, 'CastSpell', {
+    campaignId: t.campaignId,
+    encounterId: begun.id,
+    casterId: id('Druida'),
+    spellKey: 'spell:moonbeam',
+    slot: { level: 2 },
+    targets: ['Batedor', 'Vigia'].map((label) => ({ combatantId: id(label) })),
+  });
+  await openSessionPage(t.m, t.campaignId);
+  await openSessionPage(t.p, t.campaignId);
+  return { ...t, encounterId: begun.id, id };
 }

@@ -6,6 +6,7 @@ import {
   type CombatLogEntry,
   CombatLogEntrySchema,
   CombatLogKind,
+  CombatLogZoneMembersSchema,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { logLine } from './combat-log';
 
@@ -25,6 +26,23 @@ const text = (e: CombatLogEntry, master = false) =>
   logLine(e, '', { master, players: new Set(['Bartolo', 'Tor']) })?.text.replace(/ /g, ' ');
 
 describe('the log lines of spell zones', () => {
+  it('says who came into and left an area, and who is near the burning side', () => {
+    const e = effect({ change: CombatLogEffectChange.ZONE_MEMBERS_SET });
+    e.zoneMembers = create(CombatLogZoneMembersSchema, {
+      addedIds: ['g3', 'g2'],
+      removedIds: ['g1'],
+      nearIds: ['g2'],
+    });
+    const labels = new Map([
+      ['g1', 'Goblin 1'],
+      ['g2', 'Goblin 2'],
+      ['g3', 'Goblin 3'],
+    ]);
+    expect(logLine(e, '', { master: true, players: new Set(), labels })?.text).toBe(
+      'Raio Lunar: Goblin 3 entrou; Goblin 2 ficou perto do lado que queima; Goblin 1 saiu.',
+    );
+  });
+
   it('says a zone moved, naming its caster', () => {
     expect(text(effect({ change: CombatLogEffectChange.ZONE_MOVED }))).toBe(
       'Raio Lunar de Bartolo mudou de lugar',

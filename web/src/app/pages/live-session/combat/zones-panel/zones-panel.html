@@ -1,4 +1,7 @@
 <p class="mr-visually-hidden" role="status" aria-live="polite" aria-atomic="true">{{ notice() }}</p>
+@if (gone()) {
+  <p class="mr-notice mr-notice--danger zp__gone" role="alert">{{ gone() }}</p>
+}
 @if (zones().length) {
   <section class="zp mr-panel" aria-labelledby="zp-title">
     <h2 class="mr-panel__title" id="zp-title">Zonas ativas ({{ zones().length }})</h2>
@@ -6,8 +9,18 @@
       @for (z of zones(); track z.id) {
         <li class="zp__card" [attr.data-zone]="z.id">
           <span class="zp__mark">
-            <app-zone-letter class="zp__letter" [letter]="z.letter" />
-            <app-zone-swatch class="zp__swatch" [pattern]="pattern(z.spellKey)" [dashed]="z.dashed" />
+            @if (z.noMap; as nm) {
+              <app-combatant-token
+                [initial]="nm.caster.initial"
+                [npc]="nm.caster.npc"
+                [creature]="nm.caster.creature"
+                [hidden]="nm.caster.hidden"
+                [size]="28"
+              />
+            } @else {
+              <app-zone-letter class="zp__letter" [letter]="z.letter" />
+              <app-zone-swatch class="zp__swatch" [pattern]="pattern(z.spellKey)" [dashed]="z.dashed" />
+            }
           </span>
           <div class="zp__body">
             <h3 class="zp__name">
@@ -17,45 +30,61 @@
               }
             </h3>
             <p class="zp__detail">{{ z.detail }}</p>
-            @if (z.moveHint) {
-              <p class="zp__call">{{ z.moveHint }}</p>
-            }
-            @if (z.reminder) {
-              <p class="zp__call">{{ z.reminder }}</p>
-            }
-            @if (!z.detailsHidden) {
-              <p class="zp__chips">
-                @if (z.roundsLeft) {
-                  <span class="zp__chip"><mat-icon aria-hidden="true">schedule</mat-icon>{{ z.roundsLeft }}</span>
-                }
-                @if (z.concentration) {
-                  <span class="zp__chip">{{ z.concentration }}</span>
-                }
-                @if (z.occupants) {
-                  <span class="zp__chip zp__chip--here">{{ z.occupants }}</span>
-                }
-              </p>
-            }
-            @if (z.canMove || z.canEnd) {
-              <div class="zp__actions">
-                <button
-                  matButton="outlined"
-                  type="button"
-                  class="zp__btn zp__more"
-                  [attr.aria-label]="'Mais ações de ' + z.label"
-                  [disabled]="busy()"
-                  [matMenuTriggerFor]="menu"
-                  [matMenuTriggerData]="{ id: z.id, canMove: z.canMove, canEnd: z.canEnd }"
-                >
-                  <mat-icon aria-hidden="true">more_vert</mat-icon>Mais ações
-                </button>
-              </div>
+            @if (!z.noMap || editing() !== z.id) {
+              @if (z.noMap?.when) {
+                <p class="zp__detail">{{ z.noMap?.when }}</p>
+              }
+              @if (z.moveHint) {
+                <p class="zp__call">{{ z.moveHint }}</p>
+              }
+              @if (z.reminder) {
+                <p class="zp__call">{{ z.reminder }}</p>
+              }
+              <app-zone-chips [zone]="z" />
+              @if (z.canMove || z.canEnd) {
+                <div class="zp__actions">
+                  @if (z.noMap && z.canEnd) {
+                    <button
+                      matButton="outlined"
+                      type="button"
+                      class="zp__btn zp__who"
+                      [disabled]="busy()"
+                      (click)="edit.emit(z.id)"
+                    >
+                      <mat-icon aria-hidden="true">group</mat-icon>{{ z.noMap.button }}
+                    </button>
+                    <button
+                      matIconButton
+                      type="button"
+                      class="zp__btn zp__more zp__kebab"
+                      [attr.aria-label]="'Mais ações de ' + z.label"
+                      [disabled]="busy()"
+                      [matMenuTriggerFor]="menu"
+                      [matMenuTriggerData]="{ id: z.id, canMove: z.canMove, canEnd: z.canEnd }"
+                    >
+                      <mat-icon aria-hidden="true">more_vert</mat-icon>
+                    </button>
+                  } @else {
+                    <button
+                      matButton="outlined"
+                      type="button"
+                      class="zp__btn zp__more"
+                      [attr.aria-label]="'Mais ações de ' + z.label"
+                      [disabled]="busy()"
+                      [matMenuTriggerFor]="menu"
+                      [matMenuTriggerData]="{ id: z.id, canMove: z.canMove, canEnd: z.canEnd }"
+                    >
+                      <mat-icon aria-hidden="true">more_vert</mat-icon>Mais ações
+                    </button>
+                  }
+                </div>
+              }
             }
             @if (confirming() === z.id) {
               <div class="zp__confirm" role="group" aria-label="Encerrar a zona?">
                 <p>
                   <strong>Encerrar a zona?</strong>
-                  {{ z.label }} some do mapa e da lista de todo mundo.
+                  {{ z.label }} some {{ z.noMap ? 'da' : 'do mapa e da' }} lista de todo mundo.
                   @if (z.concentration) {
                     Só use se a concentração acabou fora do app.
                   }
@@ -72,6 +101,18 @@
               </div>
             }
           </div>
+          @if (z.noMap && editing() === z.id) {
+            <!-- The chips and the actions give way to the edit, as wide as the card. -->
+            <app-zone-members-edit
+              class="zp__edit"
+              [zone]="z.noMap.source"
+              [combatants]="combatants()"
+              [busy]="busy()"
+              [error]="editError()"
+              (dismiss)="edit.emit(null)"
+              (save)="save.emit({ zoneId: z.id, members: $event.members, seen: $event.seen })"
+            />
+          }
         </li>
       }
     </ul>
@@ -87,7 +128,7 @@
 <mat-menu #menu="matMenu" xPosition="before">
   <ng-template matMenuContent let-id="id" let-canMove="canMove" let-canEnd="canEnd">
     @if (canMove) {
-      <button mat-menu-item type="button" (click)="move.emit(id)">
+      <button mat-menu-item type="button" (click)="moveOrEdit(id)">
         <mat-icon aria-hidden="true">open_with</mat-icon>Mover
       </button>
     }

@@ -100,3 +100,28 @@ describe('CombatClient spell zones', () => {
     expect(ends[2].idempotencyKey).not.toBe(ends[1].idempotencyKey);
   });
 });
+
+describe('CombatClient who is in a zone', () => {
+  it('sends the new list and the one read, and keeps the key only for the same pair', async () => {
+    TestBed.configureTestingModule({
+      providers: [CombatClient, { provide: CONNECT_TRANSPORT, useValue: {} }],
+    });
+    const client = TestBed.inject(CombatClient);
+    const sent: { idempotencyKey: string; members: unknown[]; seen: unknown[] }[] = [];
+    (client as unknown as { base: { client: unknown } }).base.client = {
+      setSpellZoneMembers: (req: (typeof sent)[number]) => {
+        sent.push(req);
+        return Promise.reject(new ConnectError('lost', Code.Unavailable));
+      },
+    };
+    const members = [{ combatantId: 'a', near: true }];
+    const call = (seen: typeof members) =>
+      client.casts.setSpellZoneMembers('c', 'e', 'z1', members, seen).catch(() => undefined);
+    await call([]);
+    await call([]);
+    await call(members);
+    expect(sent[0]).toMatchObject({ zoneId: 'z1', members, seen: [] });
+    expect(sent[1].idempotencyKey).toBe(sent[0].idempotencyKey);
+    expect(sent[2].idempotencyKey).not.toBe(sent[0].idempotencyKey);
+  });
+});

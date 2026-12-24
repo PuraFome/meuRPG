@@ -185,6 +185,10 @@ const BLOCKED_TEXT: ReadonlyMap<EncounterBlockedReason, string> = new Map([
   [EncounterBlockedReason.TARGET_DEAD, 'Não dá para curar quem já morreu.'],
   [EncounterBlockedReason.ENEMY_IN_THE_WAY, 'Um inimigo está no caminho.'],
   [EncounterBlockedReason.TARGET_COVER_TOTAL, 'O alvo está atrás de cobertura total.'],
+  [
+    EncounterBlockedReason.ZONE_MEMBERS_CHANGED,
+    'Quem está na área mudou. A lista foi atualizada: confira e salve de novo.',
+  ],
   [EncounterBlockedReason.SQUARE_OCCUPIED, 'Ocupado: escolha outro quadrado.'],
   [EncounterBlockedReason.TELEPORT_TOO_FAR, 'Longe demais'],
   [EncounterBlockedReason.DESTINATION_UNAVAILABLE, 'Esse espaço não está disponível'],

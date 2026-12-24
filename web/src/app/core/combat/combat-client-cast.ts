@@ -211,6 +211,32 @@ export class CombatCastCalls {
     return need(res.encounter, 'MoveSpellZone');
   }
 
+  /** `SetSpellZoneMembers` (master only, a combat without a map): the whole new list of who is in the area, and the
+   * list the edit read. The same zone and lists again is a retry and keeps its key. */
+  async setSpellZoneMembers(
+    campaignId: string,
+    encounterId: string,
+    zoneId: string,
+    members: readonly { combatantId: string; near: boolean }[],
+    seen: readonly { combatantId: string; near: boolean }[],
+  ): Promise<Encounter> {
+    const print = (list: readonly { combatantId: string; near: boolean }[]) =>
+      list.map((m) => `${m.combatantId}${m.near ? '~' : ''}`).join(',');
+    const res = await this.base.keyed(
+      ['setSpellZoneMembers', campaignId, encounterId, zoneId, print(members), print(seen)],
+      (sent) =>
+        this.base.client.setSpellZoneMembers({
+          campaignId,
+          encounterId,
+          zoneId,
+          members: members.map((m) => ({ ...m })),
+          seen: seen.map((m) => ({ ...m })),
+          idempotencyKey: sent,
+        }),
+    );
+    return need(res.encounter, 'SetSpellZoneMembers');
+  }
+
   /** `EndSpellZone`: the master ends a zone (a concentration that ended outside the app). */
   async endSpellZone(campaignId: string, encounterId: string, zoneId: string): Promise<Encounter> {
     const res = await this.base.keyed(['endSpellZone', campaignId, encounterId, zoneId], (sent) =>

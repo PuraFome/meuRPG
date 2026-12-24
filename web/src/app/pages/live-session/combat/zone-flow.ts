@@ -4,7 +4,12 @@ import type { Encounter } from '../../../../gen/meurpg/play/v1/combat_pb';
 import type { CombatCalls } from '../../../core/combat/combat-calls';
 import type { CombatClient } from '../../../core/combat/combat-client';
 import type { CombatState } from '../../../core/combat/combat-state';
-import { zoneEndError } from '../../../core/combat/zone-errors';
+import {
+  ZONE_ENDED_UNDER_EDIT,
+  zoneEndError,
+  zoneIsGone,
+  zoneMembersError,
+} from '../../../core/combat/zone-errors';
 import { zoneViews } from '../../../core/combat/zones';
 
 /** What `ZoneFlow` reads from the screen it serves. */
@@ -29,6 +34,13 @@ export class ZoneFlow {
   /** A refusal of the last end, said in the panel. */
   readonly error = signal('');
 
+  /** The zone whose "Quem está na área" edit is open (a combat without a map); `null` when none is. */
+  readonly editing = signal<string | null>(null);
+  /** A refusal of the last save of that edit. */
+  readonly editError = signal('');
+  /** Said in the panel when the zone ended under its edit. */
+  readonly gone = signal('');
+
   readonly views = computed(() => zoneViews(this.ctx.encounter(), this.ctx.isMaster()));
 
   constructor(private readonly ctx: ZoneFlowContext) {}
@@ -44,6 +56,61 @@ export class ZoneFlow {
   moveAsCaster(zoneId: string): void {
     if (this.ctx.encounter()?.zones.find((z) => z.id === zoneId)?.moveOffered) {
       this.open(zoneId, true);
+    }
+  }
+
+  /** Opens or closes the edit of who is in a zone. */
+  edit(zoneId: string | null): void {
+    this.editError.set('');
+    this.gone.set('');
+    this.editing.set(zoneId);
+  }
+
+  /** The zone under the edit is no longer in the list. */
+  editGone(): void {
+    this.edit(null);
+    this.gone.set(ZONE_ENDED_UNDER_EDIT);
+  }
+
+  /** `SetSpellZoneMembers`: the edit closes when it worked; a refusal keeps it open over the list as it is now. */
+  async save(
+    zoneId: string,
+    members: readonly { combatantId: string; near: boolean }[],
+    seen: readonly { combatantId: string; near: boolean }[],
+  ): Promise<void> {
+    const e = this.ctx.encounter();
+    if (!e || this.ctx.calls.busy()) {
+      return;
+    }
+    this.ctx.calls.busy.set(true);
+    this.editError.set('');
+    try {
+      this.ctx
+        .state()
+        .apply(
+          await this.ctx.api.casts.setSpellZoneMembers(
+            this.ctx.campaignId(),
+            e.id,
+            zoneId,
+            members,
+            seen,
+          ),
+        );
+      this.edit(null);
+    } catch (err) {
+      if (zoneIsGone(err)) {
+        this.editGone();
+      } else {
+        // The labels are read before the refresh, which may drop the ones who left.
+        this.editError.set(
+          zoneMembersError(err, (ids) =>
+            ids.flatMap((id) => e.combatants.find((c) => c.id === id)?.label ?? []),
+          ),
+        );
+      }
+      await this.ctx.calls.refreshAfter(err);
+    } finally {
+      this.ctx.calls.busy.set(false);
     }
   }
 

@@ -125,6 +125,7 @@ export class CombatLogPanel {
       players: this.players(),
       theatre: isTheatre(this.encounter()),
       legendaryNames: this.legendaryNames(),
+      labels: new Map(this.encounter().combatants.map((c) => [c.id, c.label])),
       owners: ruleOwners(this.encounter().combatants),
     }),
   );

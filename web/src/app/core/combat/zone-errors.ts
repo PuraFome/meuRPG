@@ -2,6 +2,7 @@ import { Code, ConnectError } from '@connectrpc/connect';
 
 import { EncounterBlockedReason } from '../../../gen/meurpg/play/v1/combat_pb';
 import { combatErrorMessage, encounterBlocked } from './combat-errors';
+import { listNames } from './conditions';
 import { zoneOutOfReach } from './zone-move';
 
 const ZONE_GONE = 'Essa zona não existe mais, ou você não a vê. A tela foi atualizada.';
@@ -34,4 +35,32 @@ export function zoneEndError(err: unknown): string {
     return 'Só o mestre encerra uma zona.';
   }
   return combatErrorMessage(err, 'encerrar a zona');
+}
+
+/** The words of a refused `SetSpellZoneMembers`. `names` reads the labels of the combatants the server says left. */
+export function zoneMembersError(
+  err: unknown,
+  names: (ids: readonly string[]) => string[],
+): string {
+  const blocked = encounterBlocked(err);
+  if (blocked?.reason === EncounterBlockedReason.ZONE_MEMBERS_CHANGED) {
+    const left = names(blocked.combatantIds);
+    const what =
+      left.length === 0
+        ? 'Quem está na área mudou.'
+        : `${listNames(left)} ${left.length === 1 ? 'saiu' : 'saíram'} do combate.`;
+    return `${what} A lista foi atualizada: confira e salve de novo.`;
+  }
+  if (code(err) === Code.PermissionDenied) {
+    return 'Só o mestre diz quem está na área.';
+  }
+  return combatErrorMessage(err, 'salvar quem está na área');
+}
+
+/** The zone ended while its edit was open. */
+export const ZONE_ENDED_UNDER_EDIT = 'Essa zona não existe mais. A tela foi atualizada.';
+
+/** True for the answer to an edit of a zone that is gone. */
+export function zoneIsGone(err: unknown): boolean {
+  return !encounterBlocked(err) && code(err) === Code.NotFound;
 }

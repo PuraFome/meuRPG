@@ -10,6 +10,15 @@ import { abilityName } from '../effects/ability-choice';
 import { metersText } from '../units';
 import { shapeText } from './area-text';
 import type { Square } from './combat-grid';
+import { isPlayer } from './combat-view';
+import { isTheatre } from './theatre';
+import {
+  type MemberToken,
+  type ZoneMembersSource,
+  cardWords,
+  catchesLine,
+  memberToken,
+} from './zone-members';
 import { zoneMoveCost } from './zone-move';
 
 /**
@@ -22,6 +31,35 @@ import { zoneMoveCost } from './zone-move';
 export interface ZoneViewer {
   readonly master: boolean;
   readonly combatants: readonly Combatant[];
+  /** The combat has no map (RN-25): a zone without squares reads who is listed in it. */
+  readonly theatre?: boolean;
+}
+
+/** A name on a chip of a zone's card; the master's carries the eye for a hidden combatant. */
+export interface ZoneName {
+  readonly id: string;
+  readonly label: string;
+  readonly hidden: boolean;
+}
+
+export interface ZoneNameGroup {
+  /** "Aqui", "Perto". */
+  readonly prefix: string;
+  readonly names: readonly ZoneName[];
+}
+
+/** A zone of a combat without a map: the card shows its caster's token, when the app asks and who is listed. */
+export interface ZoneNoMap {
+  readonly caster: MemberToken;
+  /** "Pega quem entra e quem começa o turno ali."; empty for a reader the server tells no moment. */
+  readonly when: string;
+  readonly groups: readonly ZoneNameGroup[];
+  /** "Ninguém na área."; empty when somebody is listed. */
+  readonly empty: string;
+  /** The master's button: "Quem está na área". */
+  readonly button: string;
+  /** What the master's edit reads. */
+  readonly source: ZoneMembersSource;
 }
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -68,6 +106,8 @@ export interface ZoneView {
   readonly burningSquares: readonly Square[];
   /** The side of the wall that burns; UNSPECIFIED for a zone that is no wall. */
   readonly wallSide: WallSide;
+  /** Set for a zone of a combat without a map, whose card has no letter and no swatch; else `null`. */
+  readonly noMap: ZoneNoMap | null;
 }
 
 /** The master's calls the spells leave to the table: one line each, for the master's card only. */
@@ -154,13 +194,55 @@ function moveHint(zone: SpellZone, viewer: ZoneViewer): string {
   return `No seu turno, mova com ${word}, até ${metersText(zone.moveRangeFt)}.`;
 }
 
+function namesOf(ids: readonly string[], viewer: ZoneViewer): ZoneName[] {
+  return viewer.combatants.flatMap((c) =>
+    ids.includes(c.id) && (viewer.master || !c.hidden)
+      ? [{ id: c.id, label: c.label, hidden: viewer.master && c.hidden }]
+      : [],
+  );
+}
+
+function noMapView(zone: SpellZone, viewer: ZoneViewer): ZoneNoMap {
+  const owner = viewer.combatants.find((c) => c.id === zone.ownerCombatantId);
+  const word = cardWords(zone.spellKey);
+  const groups = [
+    { prefix: word.here, names: namesOf(zone.occupantIds, viewer) },
+    { prefix: word.nearHere, names: namesOf(zone.nearIds ?? [], viewer) },
+  ].filter((g) => g.names.length > 0);
+  return {
+    caster: memberToken(owner, zone.ownerLabel),
+    when: catchesLine(zone.catches ?? []),
+    groups,
+    empty: groups.length > 0 ? '' : word.nobody,
+    button: word.button,
+    source: {
+      zoneId: zone.id,
+      spellKey: zone.spellKey,
+      spellName: zone.spellNamePt,
+      ownerId: zone.ownerCombatantId,
+      ownerLabel: zone.ownerLabel,
+      ownerPlayer: !!owner && isPlayer(owner),
+      sizeFt: zone.sizeFt,
+      damageDice: zone.damageDice,
+      saveAbility: zone.saveAbility,
+      restrains: zone.notes.includes('restrains'),
+      inside: zone.occupantIds,
+      near: zone.nearIds ?? [],
+      spared: zone.sparedIds ?? [],
+      caught: zone.caughtIds ?? [],
+      catches: zone.catches ?? [],
+    },
+  };
+}
+
 /** The view of a zone for `viewer`. */
 export function zoneView(zone: SpellZone, viewer: ZoneViewer, index = 0): ZoneView {
   const parts = pieces(zone);
   const masterOnly = zone.visibility === SpellZoneVisibility.MASTER_ONLY;
+  const noMap = viewer.theatre && zone.squares.length === 0 ? noMapView(zone, viewer) : null;
   return {
     id: zone.id,
-    letter: zoneLetter(index),
+    letter: noMap ? '' : zoneLetter(index),
     spellKey: zone.spellKey,
     spellName: zone.spellNamePt,
     label: joinDots([zone.spellNamePt, zone.ownerLabel]),
@@ -184,6 +266,7 @@ export function zoneView(zone: SpellZone, viewer: ZoneViewer, index = 0): ZoneVi
     squares: zone.squares.map((s) => ({ col: s.col, row: s.row })),
     burningSquares: zone.burningSquares.map((s) => ({ col: s.col, row: s.row })),
     wallSide: zone.wallSide,
+    noMap,
   };
 }
 
@@ -192,6 +275,10 @@ export function zoneViews(encounter: Encounter | null, master: boolean): ZoneVie
   if (!encounter) {
     return [];
   }
-  const viewer: ZoneViewer = { master, combatants: encounter.combatants };
+  const viewer: ZoneViewer = {
+    master,
+    combatants: encounter.combatants,
+    theatre: isTheatre(encounter),
+  };
   return encounter.zones.map((z, i) => zoneView(z, viewer, i));
 }
