@@ -383,4 +383,27 @@ describe('the log line of the lasting effect a feature offered on a hit (#869)',
       ' usou Frio nos Ossos em Goblin 2: aplicado, sem efeito (o alvo é imune à condição)',
     );
   });
+
+  it('adds the reason after a passed save too', () => {
+    const over = { result: HitRiderLogResult.SAVED, noEffectPt: 'o alvo é imune à condição' };
+    expect(clean(line(over, true).text)).toBe(
+      ' usou Frio nos Ossos em Goblin 2: Goblin 2 passou no teste, sem efeito (o alvo é imune à condição)',
+    );
+  });
+
+  it.each([
+    [{ noEffect: true }, false, ' usou Frio nos Ossos em Goblin 2: não teve efeito'],
+    [
+      { noEffect: true, result: HitRiderLogResult.FAILED },
+      false,
+      ' usou Frio nos Ossos em Goblin 2: Goblin 2 falhou no teste; não teve efeito',
+    ],
+    [
+      { noEffect: true, noEffectReasonMaster: 'o alvo está protegido' },
+      true,
+      ' usou Frio nos Ossos em Goblin 2: não teve efeito (o alvo está protegido)',
+    ],
+  ])("says a ward's effect had none (%o)", (over, master, said) => {
+    expect(clean(line(over, master).text)).toBe(said);
+  });
 });
