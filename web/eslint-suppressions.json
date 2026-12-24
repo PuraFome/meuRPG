@@ -1399,11 +1399,6 @@
       "count": 16
     }
   },
-  "src/app/pages/live-session/combat/theatre/cover-panel.ts": {
-    "@angular-eslint/prefer-on-push-component-change-detection": {
-      "count": 1
-    }
-  },
   "src/app/pages/live-session/combat/theatre/master-spend.ts": {
     "@angular-eslint/prefer-on-push-component-change-detection": {
       "count": 1

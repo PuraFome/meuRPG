@@ -558,7 +558,9 @@ describe('OrderList under Escudo Arcano and Ajuda (PM-03a)', () => {
     fixture.componentRef.setInput('theatre', true);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    const more = el.querySelector<HTMLButtonElement>('button[aria-label="Mais ações para Sálvia"]')!;
+    const more = el.querySelector<HTMLButtonElement>(
+      'button[aria-label="Mais ações para Sálvia"]',
+    )!;
     expect(more.getAttribute('data-more')).toBe(salvia().id);
     more.click();
     fixture.detectChanges();
