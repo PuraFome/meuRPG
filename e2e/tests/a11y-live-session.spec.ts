@@ -1316,10 +1316,14 @@ async function scanTheatreScreens(browser: Browser, colorScheme: 'light' | 'dark
     // The master's screen, Toren on turn, and the cover's four rows.
     await expect(m.getByRole('heading', { name: /^(Ações do|Vez do) Toren$/ })).toBeVisible();
     await expectScreenPasses(m, `Combate sem mapa, mestre, vez de um jogador ${where}`);
-    await m.getByRole('button', { name: 'Mudar a cobertura de Capitão Goblin' }).click();
-    await expect(m.getByRole('heading', { name: 'Cobertura do Capitão Goblin' })).toBeVisible();
-    await expectScreenPasses(m, `Cobertura do alvo ${where}`);
-    await m.getByRole('button', { name: 'Cancelar' }).click();
+    await m.getByRole('button', { name: 'Mudar onde Capitão Goblin está' }).click();
+    await expect(m.getByRole('heading', { name: 'Capitão Goblin', exact: true })).toBeVisible();
+    await expectScreenPasses(m, `Onde cada um está, o editor ${where}`);
+    await m.locator('app-where-editor label', { hasText: 'Toren' }).click();
+    await m.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await expect(m.locator('app-cover-panel').getByText('Junto de Toren', { exact: true })).toBeVisible();
+    await expectScreenPasses(m, `Onde cada um está, alguém junto ${where}`);
+    await expect(p.getByText('Junto de você: Capitão Goblin.')).toBeVisible();
 
     // The player's turn, the sheet and the target list.
     await expect(p.getByRole('heading', { name: 'Combate sem mapa' })).toBeVisible();
@@ -1331,6 +1335,8 @@ async function scanTheatreScreens(browser: Browser, colorScheme: 'light' | 'dark
       await p.getByRole('button', { name: 'Mais 1,5 m' }).click();
     }
     await p.getByRole('button', { name: /^Gastar 6,0/ }).click();
+    await expect(p.getByText('Toren saiu de perto de Capitão Goblin.')).toBeVisible();
+    await expect(p.getByText('Ninguém junto de você.')).toBeVisible();
     await expect(p.getByRole('listitem', { name: /^Movimento: 3,0\sm$/ }).first()).toBeVisible();
     await expectScreenPasses(p, `Depois de gastar o movimento ${where}`);
     await p.getByRole('button', { name: 'Atacar com Espada longa' }).click();
@@ -1353,6 +1359,15 @@ async function scanTheatreScreens(browser: Browser, colorScheme: 'light' | 'dark
     await passTurnsToAndWait(m, campaignId, 'Goblin', [m, p]);
     await expect(m.getByRole('heading', { name: /^(Ações do|Vez do) Goblin$/ })).toBeVisible();
     await expectScreenPasses(m, `Combate sem mapa, mestre, vez de um NPC ${where}`);
+    // The order's menu opens the same editor (on the tabbed layouts it is in another tab than the order).
+    if (width >= 1024) {
+      await m.getByRole('button', { name: 'Mais ações para Goblin', exact: true }).click();
+      await m.getByRole('menuitem', { name: 'Cobertura e quem está junto' }).click();
+      await expect(m.getByRole('heading', { name: 'Goblin', exact: true })).toBeVisible();
+      await expectScreenPasses(m, `Onde cada um está, pelo menu da ordem ${where}`);
+      await m.getByRole('button', { name: 'Cancelar' }).click();
+      await expect(m.getByRole('button', { name: 'Mais ações para Goblin', exact: true })).toBeFocused();
+    }
     await m.getByRole('button', { name: 'Mais ações de Goblin', exact: true }).click();
     await m.getByRole('menuitem', { name: /Oferecer ataque de oportunidade/ }).click();
     await expect(m.getByRole('heading', { name: 'Oferecer ataque de oportunidade' })).toBeVisible();
