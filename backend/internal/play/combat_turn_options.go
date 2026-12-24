@@ -103,7 +103,7 @@ func (s *Service) fillTurnLists(ctx context.Context, m authz.Membership, res *pl
 	if err := s.fillNPCCasting(ctx, m.CampaignID, res, v, who); err != nil {
 		return err
 	}
-	if err := s.fillFigures(ctx, m.CampaignID, res.GetOptions(), v, who, reads); err != nil {
+	if err := s.fillFigures(ctx, m.CampaignID, res.GetOptions(), res.GetAttackTargets(), v, who, reads); err != nil {
 		return err
 	}
 	if err := s.listSpellTargets(ctx, m, res, d, v, sight, who, terrain, modes, reads.distant); err != nil {

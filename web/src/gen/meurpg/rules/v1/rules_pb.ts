@@ -3266,7 +3266,8 @@ export type Attack = Message<"meurpg.rules.v1.Attack"> & {
   figures: DamageFigure[];
 
   /**
-   * The figure the attack rolls now. Unset for an attack with one figure.
+   * The figure the attack rolls now: the master's choice, else the app's pick, else the first listed. Unset for an
+   * attack with one figure. A thrown figure is told for each target (play.v1.TargetInReach.thrown_figure).
    *
    * @generated from field: meurpg.rules.v1.DamageFigure figure_in_force = 36;
    */

@@ -17,7 +17,7 @@ ALTER TABLE roll_mode_requests
 -- "small_or_medium_form" (both of the creature) and "two_hands:<attack key>" (of one attack).
 ALTER TABLE combatants ADD COLUMN IF NOT EXISTS attack_figures TEXT[] NOT NULL DEFAULT '{}';
 
--- The figure the damage of a hit rolls, when it is not the first one.
+-- The kind of the figure the damage of a hit rolls, when it is not the first one ("two_hands", "thrown").
 ALTER TABLE pending_damages ADD COLUMN IF NOT EXISTS figure TEXT NULL;
 -- The check is a statement of its own: CockroachDB refuses a named check of a column that is there already.
 ALTER TABLE pending_damages

@@ -213,7 +213,7 @@ func (q *Queries) GetHideAttempt(ctx context.Context, arg GetHideAttemptParams) 
 }
 
 const getHold = `-- name: GetHold :one
-SELECT grappled_id, encounter_id, grappler_id, escape_dc, created_at, taken_ft FROM combat_holds
+SELECT grappled_id, encounter_id, grappler_id, escape_dc, created_at, taken_ft, action_key, restrained FROM combat_holds
 WHERE grappled_id = $1
 `
 
@@ -227,6 +227,8 @@ func (q *Queries) GetHold(ctx context.Context, grappledID string) (CombatHold, e
 		&i.EscapeDc,
 		&i.CreatedAt,
 		&i.TakenFt,
+		&i.ActionKey,
+		&i.Restrained,
 	)
 	return i, err
 }
@@ -721,7 +723,7 @@ func (q *Queries) ListHiding(ctx context.Context, encounterID string) ([]CombatH
 }
 
 const listHolds = `-- name: ListHolds :many
-SELECT grappled_id, encounter_id, grappler_id, escape_dc, created_at, taken_ft FROM combat_holds
+SELECT grappled_id, encounter_id, grappler_id, escape_dc, created_at, taken_ft, action_key, restrained FROM combat_holds
 WHERE encounter_id = $1
 ORDER BY created_at, grappled_id
 `
@@ -742,6 +744,8 @@ func (q *Queries) ListHolds(ctx context.Context, encounterID string) ([]CombatHo
 			&i.EscapeDc,
 			&i.CreatedAt,
 			&i.TakenFt,
+			&i.ActionKey,
+			&i.Restrained,
 		); err != nil {
 			return nil, err
 		}

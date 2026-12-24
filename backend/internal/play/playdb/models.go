@@ -126,6 +126,8 @@ type CombatHold struct {
 	EscapeDc    *int32
 	CreatedAt   time.Time
 	TakenFt     int32
+	ActionKey   *string
+	Restrained  bool
 }
 
 type CombatReason struct {
@@ -241,6 +243,7 @@ type Combatant struct {
 	MountMoveUsed           bool
 	Airborne                bool
 	Hovers                  bool
+	AttackFigures           []string
 }
 
 type CombatantState struct {
@@ -513,6 +516,7 @@ type PendingDamage struct {
 	SavageDice           int32
 	CountedDice          []byte
 	AwaitedDamageTypeKey string
+	Figure               *string
 }
 
 type Puzzle struct {

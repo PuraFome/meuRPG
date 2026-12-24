@@ -7354,7 +7354,8 @@ type Attack struct {
 	// The figures the master may choose from, the first listed first: the grip, the enlarged size or the form. Empty when
 	// the app picks the figure (a swarm, a throw) and for every other attack.
 	Figures []*DamageFigure `protobuf:"bytes,35,rep,name=figures,proto3" json:"figures,omitempty"`
-	// The figure the attack rolls now. Unset for an attack with one figure.
+	// The figure the attack rolls now: the master's choice, else the app's pick, else the first listed. Unset for an
+	// attack with one figure. A thrown figure is told for each target (play.v1.TargetInReach.thrown_figure).
 	FigureInForce *DamageFigure `protobuf:"bytes,36,opt,name=figure_in_force,json=figureInForce,proto3" json:"figure_in_force,omitempty"`
 	// The figure the app picks, when it can tell from the creature alone; its kind says why: HALF_HIT_POINTS for a swarm
 	// at half of its hit points or fewer (temporary ones left out), UNSPECIFIED above that. Unset for any other attack,

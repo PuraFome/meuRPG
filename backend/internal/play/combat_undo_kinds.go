@@ -281,7 +281,7 @@ func (u *undoer) attackRolled(ctx context.Context, ev actionEvent) error {
 			return fmt.Errorf("delete the pending damage: %w", err)
 		}
 	}
-	return nil
+	return u.figureAndRiderBack(ctx, ev)
 }
 
 // attackSpentBack gives the attacker back what the attack spent: its economy and die, the d20's uses and Inspiration, the
@@ -1344,4 +1344,20 @@ func (u *undoer) wildShapeEnded(ctx context.Context, ev actionEvent) error {
 
 func (u *undoer) familiarSight(ctx context.Context, ev actionEvent) error {
 	return u.s.sightUndo(ctx, u.c, ev, u.find, u.keep)
+}
+
+// figureAndRiderBack puts back the damage figures the attack changed and takes away the offer a hit with no damage
+// opened (#1034).
+func (u *undoer) figureAndRiderBack(ctx context.Context, ev actionEvent) error {
+	if ev.FiguresBefore != nil {
+		if err := u.c.q.SetCombatantAttackFigures(ctx, playdb.SetCombatantAttackFiguresParams{ID: ev.Actor, AttackFigures: *ev.FiguresBefore}); err != nil {
+			return fmt.Errorf("put the damage figures back: %w", err)
+		}
+	}
+	if ev.RiderID != "" {
+		if err := u.c.q.DeleteHitRider(ctx, ev.RiderID); err != nil {
+			return fmt.Errorf("take the offer back: %w", err)
+		}
+	}
+	return nil
 }

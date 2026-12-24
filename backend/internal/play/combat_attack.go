@@ -22,6 +22,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
+	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
@@ -195,7 +196,11 @@ type attackFlow struct {
 	// legendary is the option of a legendary attack, as checkLegendary found it.
 	legendary rules.LegendaryOption
 	// plan is the action of the attacker's stat block that the attack is, when it has one.
-	plan      rules.ActionPlan
+	plan rules.ActionPlan
+	// chosen are the damage figures the attacker has after this attack, figure the kind of the one it rolls ("" for
+	// the first; combat_attack_figure.go).
+	chosen    []string
+	figure    string
 	bonusKind combat.BonusKind
 	// coverTarget is the target on the square the mode and the cover are read at: where an opportunity
 	// attack's mover left the reach.
@@ -273,7 +278,7 @@ func (f *attackFlow) prepare(ctx context.Context) error {
 	}
 	// What the request chose of the attacker's sheet: on an offer, one that does not pass would leave the offer waiting for an
 	// answer nobody can give.
-	for _, phase := range []func(context.Context) error{f.pickAttack, f.checkLegendary, f.checkLimit, f.checkAttack, f.checkManeuver, f.checkPowerAttack} {
+	for _, phase := range []func(context.Context) error{f.pickAttack, f.checkLegendary, f.checkLimit, f.checkFigure, f.checkAttack, f.checkManeuver, f.checkPowerAttack} {
 		if err := phase(ctx); err != nil {
 			return f.onOffer(err)
 		}
@@ -284,6 +289,7 @@ func (f *attackFlow) prepare(ctx context.Context) error {
 	if err := f.readCover(ctx); err != nil {
 		return err
 	}
+	f.applyFigure() // after the cover: the square the target is read at
 	return f.checkAmmunition(ctx)
 }
 
@@ -302,7 +308,7 @@ func (f *attackFlow) writeAttack(ctx context.Context) error {
 	// spendPowerAttack stays after resolve: rollExtraDice (in resolve) assigns maneuverSpent, and the power attack's
 	// resource is appended to what it left.
 	for _, phase := range []func(context.Context) error{
-		f.resolve, f.spendAmmunition, f.spendPowerAttack, f.readPowerHidden, f.autoParry, f.record, f.spendEconomy, f.spendLimit, f.closeThrow, f.openHitDamage, f.answerOffer, f.settle,
+		f.resolve, f.spendAmmunition, f.spendPowerAttack, f.readPowerHidden, f.autoParry, f.record, f.keepFigure, f.spendEconomy, f.spendLimit, f.closeThrow, f.openHitDamage, f.answerOffer, f.settle,
 	} {
 		if err := phase(ctx); err != nil {
 			return err
@@ -964,7 +970,7 @@ func (f *attackFlow) closeThrow(ctx context.Context) error {
 }
 
 // openHitDamage opens the damage of a hit: the dice of the weapon, what a critical hit adds, the parts of the
-// damage and the riders the hit offers.
+// damage and the riders the hit offers. An attack with no damage opens none, and what follows it comes on the hit.
 func (f *attackFlow) openHitDamage(ctx context.Context) error {
 	if !f.result.Hit {
 		return nil
@@ -973,10 +979,13 @@ func (f *attackFlow) openHitDamage(ctx context.Context) error {
 	if f.result.Critical {
 		f.out.made.Outcome = outcomeCrit
 	}
+	if statblock.NoDamage(f.plan, f.attack) {
+		return f.followHit(ctx)
+	}
 	bonus := f.damageBonus()
 	savage := savageAttacksDice(f.attacker, f.attack, f.sheet, f.result.Critical)
 	p, err := f.s.openHit(ctx, f.c, f.attacker, f.target, f.attackKey,
-		link.Dice{Count: f.attack.DiceCount, Sides: f.attack.DiceSides, Bonus: bonus, DamageType: f.attack.DamageType}, f.result.Critical,
+		link.Dice{Count: f.attack.DiceCount, Sides: f.attack.DiceSides, Bonus: bonus, DamageType: f.attack.DamageType, Figure: f.figure}, f.result.Critical,
 		brutalCriticalDice(f.attacker, f.attack, f.sheet, f.result.Critical)+savage, savage, f.result.Total, f.targetAC)
 	if err != nil {
 		return err

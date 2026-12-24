@@ -39,7 +39,7 @@ func TestFigures_ATableCreaturesBonusIsOnBoth(t *testing.T) {
 			t.Fatalf("%s: no plan", tc.base)
 		}
 		o := optionOf(t, c, action, action)
-		Figures(&rulesv1.TurnOptions{Attacks: []*rulesv1.AttackOption{o}}, p, nil, true)
+		Figures(&rulesv1.TurnOptions{Attacks: []*rulesv1.AttackOption{o}}, nil, p, nil, State{HalfHP: true})
 		at := o.GetAttack()
 		got := at.GetAppFigure()
 		if len(at.GetFigures()) == 2 {

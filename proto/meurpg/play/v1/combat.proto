@@ -4537,6 +4537,10 @@ message PendingDamage {
   // character at 0 with three death save failures and no successes, to be
   // confirmed by ConfirmDeath.
   InstantDeath instant_death = 32;
+
+  // The figure of a stat block's attack that these dice are, when it is not the one listed first (RollAttack's
+  // `figure`, or the app's pick for a swarm or a throw). The master's alone: UNSPECIFIED for anybody else.
+  meurpg.rules.v1.DamageFigureKind figure = 105;
 }
 
 // InstantDeath is the threshold from which a pending damage kills its target
@@ -4807,6 +4811,10 @@ message TargetInReach {
   // it. It is listed so the screen can dim it ("Pensantus não vê este alvo"); `untargetable` is true too. The server
   // refuses it in RollAttack and CastSpell with `not_found`. Never set for a player.
   bool not_seen = 12;
+
+  // The master's alone: the attack has a thrown figure and it is the one for this target, past the melee reach on a
+  // map.
+  bool thrown_figure = 17;
 }
 
 // RollAttackRequest rolls an attack.
@@ -4914,6 +4922,13 @@ message RollAttackRequest {
   // It covers only the rules it names: a call that breaks another is refused with the warning again.
   // The master's alone: a player's call that carries it is `permission_denied`.
   repeated MasterRule confirmed_rules = 107;
+
+  // The master's alone (`permission_denied` for a player): the damage figure of a stat block's attack to roll, one of
+  // the attack's `Attack.figures` (the grip, the enlarged size or the form), UNSPECIFIED for the one listed first.
+  // It is kept for the combatant until the fight ends by the roll that uses it, hit or miss, and goes with every
+  // later roll of the attack (the enlarged size and the form, of the creature's other attacks too); the undo of that
+  // roll takes it back. Unset keeps what was chosen. `invalid_argument` for a figure the attack has not.
+  optional meurpg.rules.v1.DamageFigureKind figure = 110;
 }
 
 // PowerAttackPin is the numbers of a power attack trade when its roll was held.

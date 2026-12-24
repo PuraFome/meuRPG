@@ -591,6 +591,10 @@ type actionEvent struct {
 	// LimitKey is the key in the actor's creature_spent that the use of a limited action of its stat block
 	// spent one of: the undo gives the use back.
 	LimitKey string `json:"limit_key,omitempty"`
+	// FiguresBefore is the list of damage figures the actor had before the attack changed it (its undo puts it back),
+	// nil when the attack changed none. RiderID is the offer a hit with no damage opened (its undo takes it away).
+	FiguresBefore *[]string `json:"figures_before,omitempty"`
+	RiderID       string    `json:"rider_id,omitempty"`
 	// RechargeFace is the d6 the server rolled for the Recharge action Key at the start of its creature's
 	// turn, Recharged whether it made the action available again, and RechargeName the action's name. The
 	// master reads the event alone.

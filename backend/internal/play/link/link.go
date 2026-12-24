@@ -586,6 +586,8 @@ type Dice struct {
 	Count, Sides, Bonus int
 	// DamageType is a key such as "damage-type:fire"; empty for a heal.
 	DamageType string
+	// Figure is the kind of the stat block's figure the dice are, "" for the first one (#1034).
+	Figure string
 }
 
 // Spell is what a cast needs from a spell and the caster's sheet, resolved at

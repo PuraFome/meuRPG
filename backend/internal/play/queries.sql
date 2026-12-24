@@ -239,6 +239,12 @@ UPDATE combatants
 SET last_move_dft = $2
 WHERE id = $1;
 
+-- name: SetCombatantAttackFigures :exec
+-- The damage figures the master chose for the combatant's attacks (#1034), or their undo.
+UPDATE combatants
+SET attack_figures = $2
+WHERE id = $1;
+
 -- name: SetCombatantMountKind :exec
 -- Whether the combatant is a willing mount and how it obeys ('', 'controlled' or 'independent'),
 -- the master's mark (SetCombatantMount).
@@ -583,8 +589,8 @@ WHERE character_id = sqlc.arg(character_id)
 INSERT INTO pending_damages (
     encounter_id, attacker_id, target_id, attack_key, status, critical,
     dice_count, dice_sides, dice_bonus, damage_type, created_at,
-    cast_id, healing, half, attack_total, attack_armor_class, critical_max, critical_max_rule, extra_dice, savage_dice
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+    cast_id, healing, half, attack_total, attack_armor_class, critical_max, critical_max_rule, extra_dice, savage_dice, figure
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
 RETURNING *;
 
 -- name: GetPendingDamage :one
@@ -2248,6 +2254,10 @@ RETURNING *;
 -- name: DeleteHitRidersOfPending :exec
 -- The offers the landing of a damage opened go when that damage is undone.
 DELETE FROM hit_riders WHERE pending_id = $1;
+
+-- name: DeleteHitRider :exec
+-- The offer a hit with no damage opened goes with the undo of the hit (#1034).
+DELETE FROM hit_riders WHERE id = $1;
 
 -- name: CountHitRidersOfPending :one
 -- Whether the damage already opened an offer (one damage offers its rider once).

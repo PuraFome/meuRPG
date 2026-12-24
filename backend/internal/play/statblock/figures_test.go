@@ -49,7 +49,7 @@ func (f figured) line(t *testing.T) *rulesv1.Attack {
 	if f.edit != nil {
 		f.edit(o.Attack)
 	}
-	Figures(&rulesv1.TurnOptions{Attacks: []*rulesv1.AttackOption{o}}, p, f.sheet, f.halfHP)
+	Figures(&rulesv1.TurnOptions{Attacks: []*rulesv1.AttackOption{o}}, nil, p, f.sheet, State{HalfHP: f.halfHP})
 	return o.GetAttack()
 }
 

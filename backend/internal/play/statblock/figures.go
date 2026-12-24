@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
@@ -12,14 +13,16 @@ import (
 
 // Figures writes on the attack lines of the master's turn options the damage figures of their actions (#1034). p is
 // the stat block of the combatant and sheet the attacks of its sheet; halfHP says its hit points are at or below half
-// of the maximum, temporary ones left out. A line whose damage is no longer the stat block's gets nothing: the master
-// changed it.
-func Figures(opts *rulesv1.TurnOptions, p *rules.MonsterPlan, sheet []link.Attack, halfHP bool) {
+// of the maximum, temporary ones left out; chosen the figures the master kept; targets the lists of the attacks, whose
+// rows past the melee reach are marked for a thrown figure. A line whose damage is no longer the stat block's gets
+// nothing: the master changed it.
+func Figures(opts *rulesv1.TurnOptions, targets []*playv1.AttackTargets, p *rules.MonsterPlan, sheet []link.Attack, st State) {
 	for _, o := range opts.GetAttacks() {
 		at := o.GetAttack()
 		plan, ok := planOfLine(p, sheet, at.GetKey())
 		if ok && plan.Figures.Other != nil && hasDamageOf(at, plan.Damage[0]) {
-			writeFigures(at, plan, halfHP)
+			writeFigures(at, plan, st)
+			markThrown(targets, plan, sheet, at.GetKey())
 		}
 	}
 }
@@ -53,8 +56,8 @@ var figureKinds = map[string]rulesv1.DamageFigureKind{
 }
 
 // writeFigures writes the two figures of the action on the line: a swarm's is the app's pick, a throw's waits for the
-// target, and the others are the master's choice, the first listed being in force.
-func writeFigures(at *rulesv1.Attack, plan rules.ActionPlan, halfHP bool) {
+// target, and the others are the master's choice. The one in force is the choice kept, else the first listed.
+func writeFigures(at *rulesv1.Attack, plan rules.ActionPlan, st State) {
 	other := plan.Figures.Other
 	first := figure(rulesv1.DamageFigureKind_DAMAGE_FIGURE_KIND_UNSPECIFIED, plan.Damage[0].DiceText, plan.Damage[0].Dice)
 	second := figure(figureKinds[other.Kind], other.DiceText, other.Dice)
@@ -62,12 +65,15 @@ func writeFigures(at *rulesv1.Attack, plan rules.ActionPlan, halfHP bool) {
 	switch other.Kind {
 	case rules.FigureHalfHitPoints:
 		at.AppFigure = first
-		if halfHP {
+		if st.HalfHP {
 			at.AppFigure, at.FigureInForce = second, second
 		}
 	case rules.FigureThrown:
 	default:
 		at.Figures = []*rulesv1.DamageFigure{first, second}
+		if inForce(plan, st) {
+			at.FigureInForce = second
+		}
 	}
 }
 
@@ -75,4 +81,21 @@ func figure(kind rulesv1.DamageFigureKind, text string, d rules.DiceFormula) *ru
 	return &rulesv1.DamageFigure{Kind: kind, Damage: text, DamageDice: &rulesv1.DiceFormula{
 		Count: conv.Int32(d.Count), Sides: conv.Int32(d.Sides), Bonus: conv.Int32(d.Bonus),
 	}}
+}
+
+// markThrown marks, on the targets of the attack with the key, the ones the thrown figure is for: past the melee reach,
+// which only a map tells.
+func markThrown(targets []*playv1.AttackTargets, plan rules.ActionPlan, sheet []link.Attack, key string) {
+	i := slices.IndexFunc(sheet, func(a link.Attack) bool { return a.Key == key })
+	if i < 0 || plan.Figures.Other.Kind != rules.FigureThrown {
+		return
+	}
+	for _, list := range targets {
+		if list.GetAttackKey() != key {
+			continue
+		}
+		for _, t := range list.GetTargets() {
+			t.ThrownFigure = t.DistanceFt != nil && AtRange(sheet[i], int(t.GetDistanceFt()))
+		}
+	}
 }

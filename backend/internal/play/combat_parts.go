@@ -20,6 +20,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -1413,6 +1414,9 @@ func (s *Service) pendingView(ctx context.Context, campaignID string, p playdb.P
 	if j := slices.IndexFunc(cs, func(c playdb.Combatant) bool { return c.ID == conv.OrZero(p.AttackerID) }); j >= 0 {
 		out.AttackKey = shownKey(v, cs[j], p.AttackKey) // a stat block action's key names the creature's type (RN-20)
 		reads = reads || v.owns(cs[j])
+	}
+	if v.master { // which figure of the stat block these dice are is the master's alone (RN-20)
+		out.Figure = statblock.FigureKind(conv.OrZero(p.Figure))
 	}
 	out.Parts = partsProtoFor(p, ruleOfPending(p), dtPT, reads)
 	i := slices.IndexFunc(cs, func(c playdb.Combatant) bool { return c.ID == p.TargetID })
