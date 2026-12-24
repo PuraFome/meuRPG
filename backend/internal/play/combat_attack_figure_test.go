@@ -168,6 +168,34 @@ func TestFigure_AThrowPastTheReach(t *testing.T) {
 	}
 }
 
+// A spear kept in two hands and thrown past its melee reach rolls the one-hand dice, and the options say the same.
+func TestFigure_AGripIsThrownWithOneHand(t *testing.T) {
+	t.Parallel()
+	a, e, who := creatureFight(t, false, "monster:guard", false) // Toren two squares away
+	key := a.keyOfLine(t, e, who, "monster:guard#spear", "Lança")
+	a.mustAttack(t, a.master, e, who, key, "Toren", withFigure(1, figureTwo))
+	e = a.ownTurnAgain(t, a.get(t, a.master), who)
+	opts := a.mustOptions(t, a.master, e, who)
+	line := figureLine(opts, key, "")
+	if line.GetFigureInForce().GetKind() != figureTwo || line.GetAppFigure().GetKind() != figureThrown {
+		t.Fatalf("the spear = %v, want two hands kept and a throw of its own", line)
+	}
+	marked := false
+	for _, l := range opts.GetAttackTargets() {
+		for _, target := range l.GetTargets() {
+			marked = marked || l.GetAttackKey() == key && target.GetCombatantId() == a.id(t, "Toren") && target.GetThrownFigure()
+		}
+	}
+	if !marked {
+		t.Error("Toren 10 ft away is not marked as a throw")
+	}
+	pending := a.hitFor(t, a.master, e, who, key, "Toren")
+	want := line.GetAppFigure().GetDamageDice()
+	if pending.GetDiceCount() != want.GetCount() || pending.GetDiceSides() != want.GetSides() || pending.GetBonus() != want.GetBonus() {
+		t.Errorf("the thrown spear = %v, want %v", pending, want)
+	}
+}
+
 // A flat damage asks no die, and a critical hit doubles nothing of it.
 func TestFigure_AFlatBiteIsNotDoubled(t *testing.T) {
 	t.Parallel()

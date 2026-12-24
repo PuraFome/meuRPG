@@ -4,6 +4,9 @@ import (
 	"slices"
 	"testing"
 
+	"google.golang.org/protobuf/proto"
+
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
@@ -51,6 +54,28 @@ func (f figured) line(t *testing.T) *rulesv1.Attack {
 	}
 	Figures(&rulesv1.TurnOptions{Attacks: []*rulesv1.AttackOption{o}}, nil, p, f.sheet, State{HalfHP: f.halfHP})
 	return o.GetAttack()
+}
+
+// A spear with a grip of two hands kept is thrown with the dice of one: the line says them and the targets past its
+// melee reach are marked, as for a thrown figure.
+func TestFigures_AThrowOfAWeaponWithAGrip(t *testing.T) {
+	t.Parallel()
+	const spear = "monster:guard#spear"
+	c := srd(t)
+	p, _ := c.MonsterPlan("monster:guard")
+	sheet := []link.Attack{{Key: spear, Melee: true, ReachFt: 5, RangeFt: 20, LongRangeFt: 60}}
+	o := optionOf(t, c, spear, spear)
+	near, far := &playv1.TargetInReach{DistanceFt: proto.Int32(5)}, &playv1.TargetInReach{DistanceFt: proto.Int32(10)}
+	targets := []*playv1.AttackTargets{{AttackKey: spear, Targets: []*playv1.TargetInReach{near, far}}}
+	Figures(&rulesv1.TurnOptions{Attacks: []*rulesv1.AttackOption{o}}, targets, p, sheet, State{Chosen: []string{"two_hands:" + spear}})
+	at := o.GetAttack()
+	thrown := at.GetAppFigure()
+	if thrown.GetKind() != rulesv1.DamageFigureKind_DAMAGE_FIGURE_KIND_THROWN || thrown.GetDamage() != "1d6+1" || at.GetFigureInForce().GetKind() != two {
+		t.Errorf("a spear kept in two hands: %v", at)
+	}
+	if near.GetThrownFigure() || !far.GetThrownFigure() {
+		t.Errorf("thrown marks = %v at 5 ft and %v at 10 ft", near.GetThrownFigure(), far.GetThrownFigure())
+	}
 }
 
 func srd(t *testing.T) *rules.Content {
