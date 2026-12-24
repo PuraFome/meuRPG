@@ -2603,9 +2603,7 @@ async function scanBonusDieDamageScreens(browser: Browser, colorScheme: 'light' 
     await sheet.getByRole('button', { name: 'Confirmar direção' }).click();
     await sheet.getByRole('button', { name: 'Conjurar Mãos Flamejantes' }).click();
     await expect(sheet.getByRole('heading', { name: /Mãos Flamejantes conjurad/ })).toBeVisible();
-    // The damage step opened from "Rolar o dano" has the damage's parts: the spell's dice and the feat's die.
-    await p.reload();
-    await p.getByRole('button', { name: 'Rolar o dano' }).click();
+    // The damage step, right after the cast, asks for the damage's parts: the spell's dice and the feat's die.
     const fields = () => p.locator('app-cast-sheet app-multi-roll input');
     await expect(fields()).toHaveCount(2);
     await scanWidths(p, 'Os dois campos do dano da magia', () => fields().first());
