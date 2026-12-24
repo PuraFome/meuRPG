@@ -69,7 +69,7 @@ export async function scanTwoHitCards(browser: Browser, colorScheme: 'light' | '
     await viaTargetList(p, sheet);
     await sheet.locator('label', { hasText: 'Goblin 1' }).click();
     await typeD20(sheet, 20);
-    await sheet.getByRole('button', { name: /no app$/ }).click();
+    await sheet.getByRole('button', { name: /^Rolar \d+d\d+ no app$/ }).click();
     await expect(sheet.getByTestId('rider-left')).toContainText('Falta decidir: Onda de Choque.');
     await expectScreenPasses(p, `Ficha de ataque, o efeito que falta decidir ${where}`);
     await sheet.getByRole('button', { name: 'Voltar à sua vez' }).click();
