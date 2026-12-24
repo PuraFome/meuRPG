@@ -315,11 +315,14 @@ An option of the set `table_feature` is of the same entry as the class that offe
 
 ### Hit rider
 
-`hit_rider` (menu name "Empurrar ou puxar ao acertar"; `rules/hitrider.go`) is a push or a pull that a hit offers.
+`hit_rider` (menu name "Empurrar, puxar ou marcar ao acertar"; `rules/hitrider.go`) is what a hit offers, one thing each: a push or a pull, or a lasting effect (`rules/hitrider_effect.go`).
+A rider with both, or with neither, is refused, so a feature with a push and an effect has two riders.
 Its fields are:
 
-- `forced_move`: `push` (away from the attacker) or `pull` (toward it), required;
-- `forced_move_ft`: 5 to 60 ft, in steps of 5, required;
+- `forced_move`: `push` (away from the attacker) or `pull` (toward it);
+- `forced_move_ft`: 5 to 60 ft, in steps of 5;
+- `hit_effect`: the effect the hit leaves on its target (below);
+- `lasts` or `duration_rounds`, exactly one, with `hit_effect` and refused with a move: `lasts` is `start_of_holder_turn` or `end_of_holder_turn` (the next turn of the holder, the attacker), `duration_rounds` a plain whole number from 1 to 100;
 - `frequency`: `once_per_turn` (default) or `each_hit`;
 - `save_ability`: optional, the ability of the target's saving throw;
 - `ability`: the ability of the DC (8 + proficiency bonus + modifier), required with `save_ability` and refused without it;
@@ -328,6 +331,13 @@ Its fields are:
 
 A wrong or missing value is refused at its field.
 A feature may have more than one: the first has the feature's key and the next ones `<key>#2`, `#3`, each with its own frequency.
+**The effect.** `hit_effect` has the shape of a table spell's effect: `conditions` and `modifiers`, at least one of the two, `player_label_pt` (the master's: a player does not read it in the entry) and `visibility`.
+It is checked as a feature's lasting effect is, at the fields under `hit_effect`.
+`applies` is refused, since the saving throw decides who gets it, and so are `aura` and a next-hit damage modifier.
+`except_source` on `attack_disadvantage` spares the creature that put the effect on; a table spell's effect refuses it.
+The compiled content keeps an effect for each such rider under the rider's key, of kind `feature`, with the feature's name, anchored on the caster, which `Content.CombatEffect` finds even when the entry is archived or off.
+A feature whose `use` already puts an effect takes no `hit_effect` in its first rider: both would have the feature's key.
+
 `Derive` fills `Derived.HitRiders`; they reach play as `link.Traits.HitRiders`, and `HitRider.OfferedBy` says which hit offers each.
 The combat offers them when the hit's damage lands ([Attacks and damage](play/attacks-and-damage.md#a-features-push-or-pull), RN-40); the web draws them as cards on the player's page and on the master's "Turno" ([Characters on the web](characters-web.md)).
 Repelling Blast (SRD) is one: `spell:eldritch-blast`, push, 10 ft, each hit.
