@@ -301,7 +301,7 @@ export class MapsClient {
     campaignId: string,
     mapId: string,
     pointId: string,
-    action: { key: string; name: string; dc: number },
+    action: { key: string; name: string; dc: number; notBySight?: boolean },
     idempotencyKey: string,
   ): Promise<readonly SceneAction[]> {
     const res = await this.client.addSceneAction({
@@ -340,7 +340,7 @@ export class MapsClient {
     mapId: string,
     pointId: string,
     actionId: string,
-    changes: { key?: string; name?: string; dc?: number; hidden?: boolean },
+    changes: { key?: string; name?: string; dc?: number; hidden?: boolean; notBySight?: boolean },
   ): Promise<readonly SceneAction[]> {
     const res = await this.client.updateSceneAction({
       campaignId,
