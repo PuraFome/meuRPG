@@ -148,7 +148,7 @@ func TestTheConcentrationSaveOfAnNPCFlagHolderIsRolledAtOnceWithTwoD20(t *testin
 	made, err := a.master.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
 		CampaignId: a.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_BOSS, Name: "Acolyte",
 		Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
-			BaseScores: scores16(), RaceKey: "race:human", Classes: []*charactersv1.ClassLevel{classLevel("class:wizard", 3, a.vigilSubclass(t, "class:wizard"))},
+			BaseScores: scores16(), RaceKey: "race:human", Classes: []*charactersv1.ClassLevel{classLevel("class:druid", 3, a.vigilSubclass(t, "class:druid"))},
 		}}},
 	}))
 	if err != nil {
