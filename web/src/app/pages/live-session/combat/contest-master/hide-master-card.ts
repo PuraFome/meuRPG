@@ -15,6 +15,8 @@ import type { HideAttemptView } from '../../../../../gen/meurpg/play/v1/contest_
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
 import { ContestClient } from '../../../../core/combat/contest-client';
+import { isPlayer } from '../../../../core/combat/combat-view';
+import { isCreature } from '../../../../core/combat/creature-names';
 import {
   REFUSAL_MAX,
   applyLabel,
@@ -96,10 +98,10 @@ let nextId = 0;
             Voltar
           </button>
         } @else {
-          <button matButton="filled" type="button" class="btn" data-initial [disabled]="busy()" (click)="decide(false)">
+          <button [matButton]="npc() ? 'outlined' : 'filled'" type="button" class="btn" data-initial [disabled]="busy()" (click)="decide(false)">
             {{ applyText() }}
           </button>
-          <button matButton="outlined" type="button" class="btn" [disabled]="busy()" (click)="refusing.set(true)">
+          <button matButton="outlined" type="button" class="btn" [disabled]="busy()" (click)="refuse()">
             Recusar: não há onde se esconder
           </button>
         }
@@ -129,9 +131,15 @@ export class HideMasterCard {
   /** The creatures the master marked "Vê claramente". */
   protected readonly clearly = signal<ReadonlySet<string>>(new Set());
 
-  private readonly hiderLabel = computed(
-    () => this.encounter()?.combatants.find((c) => c.id === this.attempt().hiderId)?.label ?? '',
+  private readonly hider = computed(() =>
+    this.encounter()?.combatants.find((c) => c.id === this.attempt().hiderId),
   );
+  private readonly hiderLabel = computed(() => this.hider()?.label ?? '');
+  /** Nobody reads the refusal of an NPC's Hide: no reason field, and "Recusar" closes at once. */
+  protected readonly npc = computed(() => {
+    const c = this.hider();
+    return !!c && !isPlayer(c) && !isCreature(c);
+  });
   protected readonly title = computed(
     () => `${this.hiderLabel()} tenta se esconder: Furtividade ${this.attempt().roll?.total ?? 0}`,
   );
@@ -143,6 +151,14 @@ export class HideMasterCard {
   protected readonly applyText = computed(() =>
     applyLabel(hiddenWord(this.hiderLabel()), notNoticing(this.rows(), this.clearly())),
   );
+
+  protected refuse(): void {
+    if (this.npc()) {
+      void this.decide(true);
+    } else {
+      this.refusing.set(true);
+    }
+  }
 
   protected noticed(r: { readonly id: string; readonly noticed: boolean }): boolean {
     return r.noticed || this.clearly().has(r.id);

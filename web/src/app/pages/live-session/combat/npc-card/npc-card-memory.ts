@@ -5,11 +5,13 @@ export interface NpcCardPlace {
   readonly tab: string;
   /** The open levels; `null` until the master opens or folds one. */
   readonly open: ReadonlySet<string> | null;
+  /** "Ações padrão"; `null` until the master opens or folds it. */
+  readonly std: boolean | null;
 }
 
-const START: NpcCardPlace = { tab: 'actions', open: null };
+const START: NpcCardPlace = { tab: 'actions', open: null, std: null };
 
-/** The card's tab and open levels, for each combatant and combat. In the page's memory only, never on the device. */
+/** The card's tab, open levels and "Ações padrão", for each combatant and combat. In the page's memory only, never on the device. */
 @Injectable({ providedIn: 'root' })
 export class NpcCardMemory {
   private readonly places = signal<ReadonlyMap<string, NpcCardPlace>>(new Map());

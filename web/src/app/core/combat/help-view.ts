@@ -6,6 +6,7 @@ import {
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { type Who, named, possessive, pronoun, whoIs } from './contest-view';
 import { metersText } from '../units';
+import { ofThe } from './move-plan';
 import { tight, upFirst } from '../format/text';
 
 /**
@@ -139,9 +140,11 @@ export function taskRow(ally: HelpAlly, task: string): { name: string; sub: stri
 export function attackRow(
   ally: HelpAlly,
   target: HelpTarget,
+  actor = '',
 ): { name: string; sub: string; blocked: string } {
   const the = named(target.who);
-  const far = target.distanceFt === undefined ? '' : `a ${metersText(target.distanceFt)} de você`;
+  const from = actor ? ofThe([actor]) : 'de você';
+  const far = target.distanceFt === undefined ? '' : `a ${metersText(target.distanceFt)} ${from}`;
   return {
     name: `${ally.label} ataca ${the}`,
     sub: tight(far ? (target.reachable ? `${upFirst(the)} está ${far}.` : `${upFirst(far)}.`) : ''),
@@ -150,9 +153,9 @@ export function attackRow(
 }
 
 /** The line over the attack rows: "O alvo precisa estar a até 1,5 m de você. O primeiro ataque de Toren contra ele terá vantagem." */
-export function attackIntro(ally: HelpAlly): string {
+export function attackIntro(ally: HelpAlly, actor = ''): string {
   return tight(
-    `O alvo precisa estar a até ${metersText(HELP_REACH_FT)} de você. O primeiro ataque de ${ally.label} contra ele terá vantagem.`,
+    `O alvo precisa estar a até ${metersText(HELP_REACH_FT)} ${actor ? ofThe([actor]) : 'de você'}. O primeiro ataque de ${ally.label} contra ele terá vantagem.`,
   );
 }
 
@@ -161,16 +164,18 @@ export function helpedText(
   ally: HelpAlly,
   task: string | null,
   target: HelpTarget | null,
+  actor = '',
 ): { lead: string; rest: string } {
   const who = pronoun(ally.label);
+  const lead = `${actor || 'Você'} ajudou ${ally.label}.`;
   if (task) {
     return {
-      lead: `Você ajudou ${ally.label}.`,
+      lead,
       rest: `${upFirst(who)} terá vantagem no próximo teste de ${task}.`,
     };
   }
   return {
-    lead: `Você ajudou ${ally.label}.`,
+    lead,
     rest: target
       ? `O primeiro ataque ${possessive(ally.label)} contra ${named(target.who)} terá vantagem.`
       : '',

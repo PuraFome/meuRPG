@@ -29,6 +29,8 @@ import {
   helpedText,
   taskRow,
 } from '../../../../core/combat/help-view';
+import { ofThe } from '../../../../core/combat/move-plan';
+import { npcActorName } from '../../../../core/combat/npc-actor';
 import { Segmented, type Segment } from '../../../../shared/segmented/segmented';
 import { AttackSteps } from '../attack-sheet/attack-steps';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
@@ -93,6 +95,9 @@ export class HelpSheet {
   protected readonly data = this.sheet.data;
   protected readonly inSheet = this.sheet.inSheet;
   protected readonly kinds = KINDS;
+  /** The NPC that helps (the master's, spoken of in the third person); `''` for a player's own. */
+  protected readonly actor = npcActorName(this.data.state.encounter(), this.data.helperId);
+  protected readonly empty = this.actor ? ofThe([this.actor]) : 'de você';
 
   protected readonly kind = signal<Kind>('check');
   protected readonly stage = signal<Stage>('ally');
@@ -109,9 +114,10 @@ export class HelpSheet {
   protected readonly ally = computed(
     () => this.data.allies.find((a) => a.id === this.allyId()) ?? null,
   );
-  protected readonly title = computed(() =>
+  private readonly what = computed(() =>
     this.kind() === 'check' ? 'Ajudar em um teste' : 'Ajudar um ataque',
   );
+  protected readonly title = computed(() => (this.actor ? `${this.actor} ajuda` : this.what()));
   protected readonly stepList = computed(() => contestSteps(STEPS[this.kind()], AT[this.stage()]));
   protected readonly tasks = computed(() => {
     const ally = this.ally();
@@ -120,12 +126,12 @@ export class HelpSheet {
   protected readonly targets = computed(() => {
     const ally = this.ally();
     return ally
-      ? this.data.targets.map((t) => ({ id: t.id, target: t, ...attackRow(ally, t) }))
+      ? this.data.targets.map((t) => ({ id: t.id, target: t, ...attackRow(ally, t, this.actor) }))
       : [];
   });
   protected readonly intro = computed(() => {
     const ally = this.ally();
-    return ally ? attackIntro(ally) : '';
+    return ally ? attackIntro(ally, this.actor) : '';
   });
   protected readonly chosenTask = computed(
     () => HELP_TASKS.find((t) => t.key === this.taskKey()) ?? null,
@@ -138,13 +144,14 @@ export class HelpSheet {
   );
   protected readonly helped = computed(() => {
     const ally = this.ally();
-    return ally ? helpedText(ally, this.chosenTask()?.name ?? null, this.chosenTarget()) : null;
+    return ally
+      ? helpedText(ally, this.chosenTask()?.name ?? null, this.chosenTarget(), this.actor)
+      : null;
   });
-  protected readonly durationText =
-    'Vale até o próximo teste de {ally} para essa tarefa, ou até o início do seu próximo turno.';
-  protected readonly duration = computed(() =>
-    this.durationText.replace('{ally}', this.ally()?.label ?? ''),
-  );
+  protected readonly duration = computed(() => {
+    const until = this.actor ? `próximo turno ${ofThe([this.actor])}` : 'seu próximo turno';
+    return `Vale até o próximo teste de ${this.ally()?.label ?? ''} para essa tarefa, ou até o início do ${until}.`;
+  });
   protected readonly button = computed(() => `Ajudar ${this.ally()?.label ?? ''}`.trim());
 
   constructor() {
@@ -204,7 +211,7 @@ export class HelpSheet {
         targetId: this.kind() === 'attack' ? (this.targetId() ?? '') : '',
       };
       const res = await this.warning.send(
-        () => combatSubject(this.data.state.encounter(), this.data.helperId, this.title()),
+        () => combatSubject(this.data.state.encounter(), this.data.helperId, this.what()),
         this.keys.keyFor(input),
         (confirmedRules, key) => this.api.help({ ...input, confirmedRules }, key),
       );

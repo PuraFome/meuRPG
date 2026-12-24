@@ -90,6 +90,16 @@ The master casts any spell of the NPC on turn from its card (`npc-card`, `npc-sp
 - **What a row opens.** On a map, an area spell placed on it opens the master's area dialog (`area-cast/master-area-cast`), with the slot picker above the steps: the lowest free slot is chosen, and another slot asks the preview again, with "Conjurar" waiting for it. A cantrip or a spell cast through a grant has no picker. Revivificar opens its own sheet. Every other spell opens the cast sheet of the players, with the NPC's slots and spell attack bonus.
 - **The cast sheet for an NPC** has the NPC's name at the start of the subtitle, and its target list says "você vê todos", tags the hidden combatants and, without a map, says that the master decides who is in reach. The SRD summoning spells that the app records ask for no target, and a table's own summoning spell draws no list either, since it targets the caster alone. The other SRD conjure spells keep naming a target. The result speaks of the NPC by name ("A ação do Fanático do culto foi usada."), says "A magia foi conjurada: você resolve o efeito." for an effect the app does not apply, adds "As criaturas entram por “Adicionar combatentes”." for an SRD summoning spell (not for a table's own), and closes with "Fechar". The focus goes back to the spell's row, or to its level.
 
+### An NPC's standard actions
+
+The master takes Dash, Disengage, Dodge, Help and Hide for the NPC on turn from its card (`npc-card/npc-standard.ts`, `npc-status.ts`).
+
+- **"Ações padrão"** is a row fold, the last in the body (in "Ataques e ações" when the card has tabs). It starts folded, opens by itself for an NPC with no attack, and keeps what the master chose for that creature in the fight, in memory only. It holds two columns of buttons (44 px, 48 px on a phone), each with one small line.
+- **A tap.** Disparada, Desengajar and Esquivar spend the action at once. "Ajudar" and "Esconder-se" open the players' sheets with the NPC as the actor, which speak of it by name ("Wight ajuda"). The Hide sheet closes once it has rolled: the master decides on his card.
+- **A spent action** keeps the buttons whole, with the `gavel` line "Ação já usada. O app avisa antes de usar." and the warning's confirmation. **A creature that cannot act** has them dashed, still in the tab order, with the server's reason and `block`.
+- **After.** Under the chips, a `status` says what the NPC did while it holds ("… está esquivando até o começo do próximo turno dele."). After an applied Hide it also says who does not notice it and, while the players still see it, where to hide it from their screens ("Esconder" in the order).
+- **The Hide's decision** for an NPC has no reason field: "Recusar: não há onde se esconder" closes at once. The log says "está esquivando" and "tentou se esconder".
+
 ### The master's warning
 
 When a call of the master breaks rules of the game, the server answers with the list and the screen asks (`shared/rule-warning`, mw-01 to mw-04; the rule is [RN-29](../product/rules.md#the-masters-warning)). A legal call does not open it (except for a step of a Multiattack or for a bonus action or an extra reaction of a stat block that the app cannot read), and a player never gets it.

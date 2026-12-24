@@ -10,6 +10,7 @@ export type CombatMasterNpcReads = Pick<
   CombatViewReads,
   | 'busy'
   | 'campaignId'
+  | 'contest'
   | 'laptop'
   | 'npcCardOn'
   | 'offers'
@@ -34,4 +35,14 @@ export type CombatMasterNpcReads = Pick<
 export class CombatMasterNpc {
   readonly reads = input.required<CombatMasterNpcReads>();
   readonly encounter = input.required<Encounter>();
+
+  /** "Ajudar" and "Esconder-se" of the card: the players' sheets, with the NPC (`id`) as the actor. */
+  protected standardSheet(key: string, id: string): void {
+    const { contest, options } = this.reads();
+    if (key === 'standard:help') {
+      contest.openHelpFor(id, options());
+    } else {
+      contest.openHideFor(id, key, options());
+    }
+  }
 }

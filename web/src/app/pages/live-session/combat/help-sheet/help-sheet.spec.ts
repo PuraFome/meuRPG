@@ -215,6 +215,27 @@ describe('HelpSheet (board W7-Xc 9)', () => {
     const { text } = setup({ allies: [] });
     expect(text()).toContain('Não há nenhum aliado para ajudar.');
   });
+
+  it('speaks of an NPC in the third person', async () => {
+    const state = new CombatState();
+    state.encounter.set(
+      encounter({ combatants: [combatant({ id: 'w', label: 'Wight', kind: CombatantKind.NPC })] }),
+    );
+    const { el, button, settle, text } = setup({ helperId: 'w', state, targets: [] });
+    expect(textOf(el.querySelector('h2')!)).toBe('Wight ajuda');
+    button('Continuar')!.click();
+    await settle();
+    expect(text()).toContain('ou até o início do próximo turno do Wight.');
+    button('Voltar')!.click();
+    await settle();
+    el.querySelector<HTMLInputElement>('input[value="attack"]')!.click();
+    await settle();
+    button('Continuar')!.click();
+    await settle();
+    expect(text()).toContain('O alvo precisa estar a até 1,5 m do Wight.');
+    expect(text()).toContain('Não há ninguém ao alcance do Wight.');
+    expect(text()).not.toContain('você');
+  });
 });
 
 describe('HelpSheet: the master’s warning', () => {
@@ -261,25 +282,5 @@ describe('HelpSheet: the master’s warning', () => {
 
     await cmp.help();
     expect(help.mock.lastCall?.[0].confirmedRules).toEqual([MasterRule.ACTION_USED]);
-  });
-
-  it('speaks of an NPC in the third person', async () => {
-    const state = new CombatState();
-    state.encounter.set(
-      encounter({ combatants: [combatant({ id: 'w', label: 'Wight', kind: CombatantKind.NPC })] }),
-    );
-    const { el, button, settle, text } = setup({ helperId: 'w', state, targets: [] });
-    expect(textOf(el.querySelector('h2')!)).toBe('Wight ajuda');
-    button('Continuar')!.click();
-    await settle();
-    expect(text()).toContain('ou até o início do próximo turno do Wight.');
-    button('Voltar')!.click();
-    await settle();
-    button('Um ataque')!.click();
-    button('Continuar')!.click();
-    await settle();
-    expect(text()).toContain('O alvo precisa estar a até 1,5 m do Wight.');
-    expect(text()).toContain('Não há ninguém ao alcance do Wight.');
-    expect(text()).not.toContain('você');
   });
 });

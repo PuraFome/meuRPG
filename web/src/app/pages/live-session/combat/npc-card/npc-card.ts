@@ -58,6 +58,8 @@ import { RollModePicker } from '../roll-mode/roll-mode-picker';
 import { TabList } from '../../../../shared/tab-list/tab-list';
 import { NpcCardMemory } from './npc-card-memory';
 import { NpcSpells } from './npc-spells';
+import { NpcStandard } from './npc-standard';
+import { NpcStatus } from './npc-status';
 import { NpcNumbers } from './npc-numbers';
 import { NpcResult } from './npc-result';
 import { NpcTabs } from './npc-tabs';
@@ -113,6 +115,8 @@ import { PendingDamages } from './pending-damages';
     NpcNumbers,
     NpcResult,
     NpcSpells,
+    NpcStandard,
+    NpcStatus,
     PendingDamages,
     Portrait,
     RageStatus,
@@ -160,6 +164,8 @@ export class NpcCard {
   readonly offer = output<void>();
   /** A row of the NPC's spells was tapped: the cast reference (`castRefOf`). */
   readonly castSpell = output<string>();
+  /** "Ajudar" or "Esconder-se" of "Ações padrão": the page opens the sheet for the NPC. */
+  readonly standardSheet = output<string>();
   /** "Usar" on a creature's action with a shape, on a map: the page opens the picker of the area and answers with what the action did. */
   readonly creatureArea = output<CreatureAreaRequest>();
   /** A damage was applied or discarded (`PendingDamages`): the page keeps the card for its note. */

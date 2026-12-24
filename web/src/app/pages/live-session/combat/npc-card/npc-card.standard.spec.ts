@@ -95,12 +95,10 @@ function render(over: Partial<Combatant> = {}, turn = options(), takeAction = vi
     Array.from(el.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')).find((b) =>
       plain(b.textContent).includes('Ações padrão'),
     )!;
-  const grid = () =>
-    el.querySelector<HTMLElement>('[role="group"][aria-label="Ações padrão"] .std');
   const buttons = () => Array.from(el.querySelectorAll<HTMLButtonElement>('.std button'));
   const button = (name: string) => buttons().find((b) => plain(b.textContent).includes(name))!;
   const said = () => plain(el.querySelector('app-npc-status')?.textContent);
-  return { fixture, el, header, grid, buttons, button, said, sheets, takeAction, subject };
+  return { fixture, el, header, buttons, button, said, sheets, takeAction, subject };
 }
 
 describe('NpcCard, "Ações padrão"', () => {

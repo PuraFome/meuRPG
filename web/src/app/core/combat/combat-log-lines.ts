@@ -43,6 +43,11 @@ import {
 import { CONSUMABLE_LINES } from './combat-log-consumable';
 import { ITEM_USE_LINES } from './combat-log-item-use';
 
+/** The icon of an action's line. */
+function actionIcon(key: string): string {
+  return key === 'standard:hide' ? 'visibility_off' : key === 'standard:dodge' ? 'shield' : 'bolt';
+}
+
 /** What a line builder is given: the entry, the fields every line shares, the combat's name and who is reading. */
 interface LineArgs {
   readonly e: CombatLogEntry;
@@ -92,7 +97,7 @@ const LINE_BUILDERS: ReadonlyMap<CombatLogKind, (args: LineArgs) => LogLine | nu
     ({ e, base }) => {
       return {
         ...base,
-        icon: e.key === 'standard:hide' ? 'visibility_off' : 'bolt',
+        icon: actionIcon(e.key),
         text: actionText(e),
         ...(e.channelDivinity ? { notes: channelNotes(e) } : {}),
       };

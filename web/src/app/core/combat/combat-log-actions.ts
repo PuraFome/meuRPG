@@ -147,6 +147,8 @@ export function actionText(e: CombatLogEntry): string {
   switch (e.key) {
     case 'standard:hide':
       return ' se esconde';
+    case 'standard:dodge':
+      return ' está esquivando';
     case 'standard:search':
       return ' procura ao redor';
     case 'standard:ready':

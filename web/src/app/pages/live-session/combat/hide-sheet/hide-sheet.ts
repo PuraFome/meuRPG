@@ -47,6 +47,8 @@ import { injectSheet, openSheet } from '../../../../shared/sheet/sheet-host';
 import { FavorSpend, circumstancesOfNotes } from '../../../../core/play/favor-spend';
 import { FavorState } from '../../../../core/play/favor-state';
 import { isPlayer } from '../../../../core/combat/combat-view';
+import { ofThe } from '../../../../core/combat/move-plan';
+import { npcActorName } from '../../../../core/combat/npc-actor';
 import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 
@@ -147,6 +149,12 @@ export class HideSheet {
   private readonly done = viewChild('done', { read: ElementRef<HTMLButtonElement> });
 
   protected readonly checkName = CHECK;
+  /** The NPC that hides (the master's, spoken of in the third person); `''` for a player's own. */
+  protected readonly actor = npcActorName(this.data.state.encounter(), this.data.combatantId);
+  protected readonly who = this.actor || 'Você';
+  protected readonly checkOf = this.actor
+    ? `Teste de ${CHECK} ${ofThe([this.actor])}`
+    : `Seu teste de ${CHECK}`;
   protected readonly steps = computed(() => contestSteps(STEPS, this.attempt() ? 1 : 0));
   protected readonly own = computed(() =>
     this.data.state.encounter()?.combatants.find((c) => c.id === this.data.combatantId),
@@ -241,6 +249,10 @@ export class HideSheet {
       this.animator.play(show);
     }
     this.started.set(attempt.id);
+    // The master decides an NPC's Hide on his own card: the sheet is done once it rolled.
+    if (this.actor) {
+      this.sheet.close({ attemptId: attempt.id });
+    }
   }
 
   protected close(): void {
