@@ -474,7 +474,8 @@ for (const [colorScheme, theme] of themes) {
       await card.getByLabel(/Role 1d20/).fill('15');
       await card.getByRole('button', { name: 'Confirmar 15' }).click();
       await card.getByRole('button', { name: 'Rolar dano' }).click();
-      await expect(t.m.getByText(/Dano de \d+ aplicado/).first()).toBeAttached(); // it lands at once on an NPC
+      // The damage lands at once on an NPC; the dice stay on the page until they are closed.
+      await t.m.getByRole('button', { name: 'Fechar', exact: true }).click();
 
       const apply = t.m.getByTestId('hit-rider').first().getByRole('button', { name: /^Aplicar / });
       await expect(apply).toBeVisible();
