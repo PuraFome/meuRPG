@@ -474,7 +474,7 @@ func (a *armed) hitAndMoveTheGoblin(t *testing.T, e *playv1.Encounter, move stri
 }
 
 // A creature in the way stops the push; a hidden one does too and no player reads its name; a rider of a mount is not
-// moved; with no map nobody moves and the line says so.
+// moved (the next test); with no map nobody moves and the line says so.
 func TestAFeaturesPushThatCannotGoThrough(t *testing.T) {
 	t.Parallel()
 	push := moveEffect(rules.ForcedMovePush, 10, rules.ExtraDamageEachHit)
@@ -511,22 +511,6 @@ func TestAFeaturesPushThatCannotGoThrough(t *testing.T) {
 			t.Errorf("a player reads the hidden creature: %s", seen)
 		}
 	})
-	t.Run("a rider", func(t *testing.T) {
-		t.Parallel()
-		a := sturdyFight(t, push)
-		p := sturdyPlan(a, 4)
-		e := a.start(t, p)
-		if _, err := a.h.pool.Exec(t.Context(), `UPDATE combatants SET mounted_on_id = $1 WHERE id = $2`, a.id(t, "Brisa"), a.id(t, "Goblin")); err != nil {
-			t.Fatalf("mount the Goblin: %v", err)
-		}
-		if _, err := a.h.pool.Exec(t.Context(), `UPDATE combatants SET grid_col = 4, grid_row = 3 WHERE id = $1`, a.id(t, "Brisa")); err != nil {
-			t.Fatalf("put the mount under the Goblin: %v", err)
-		}
-		line := hit(t, a, e)
-		if got := a.squareOfLabel(t, "Goblin"); got != [2]int32{4, 3} || line.GetPushedFt() != 0 {
-			t.Errorf("the Goblin stands at %v, line %v; want it not moved", got, line)
-		}
-	})
 	t.Run("no map", func(t *testing.T) {
 		t.Parallel()
 		a := sturdyFight(t, push)
@@ -537,6 +521,26 @@ func TestAFeaturesPushThatCannotGoThrough(t *testing.T) {
 			t.Errorf("line = %v, want the move left to the table", line)
 		}
 	})
+}
+
+// A rider of a mount is not moved by the push.
+func TestAFeaturesPushDoesNotMoveARider(t *testing.T) {
+	t.Parallel()
+	a := sturdyFight(t, moveEffect(rules.ForcedMovePush, 10, rules.ExtraDamageEachHit))
+	p := sturdyPlan(a, 4)
+	e := a.start(t, p)
+	if _, err := a.h.pool.Exec(t.Context(), `UPDATE combatants SET mounted_on_id = $1 WHERE id = $2`, a.id(t, "Brisa"), a.id(t, "Goblin")); err != nil {
+		t.Fatalf("mount the Goblin: %v", err)
+	}
+	if _, err := a.h.pool.Exec(t.Context(), `UPDATE combatants SET grid_col = 4, grid_row = 3 WHERE id = $1`, a.id(t, "Brisa")); err != nil {
+		t.Fatalf("put the mount under the Goblin: %v", err)
+	}
+	a.hitFoe(t, e, "Goblin")
+	a.answerFeature(t, e, featurePush, nil)
+	line := a.lastRiderLine(t)
+	if got := a.squareOfLabel(t, "Goblin"); got != [2]int32{4, 3} || line.GetPushedFt() != 0 {
+		t.Errorf("the Goblin stands at %v, line %v; want it not moved", got, line)
+	}
 }
 
 // A wall stops the push: the cave's east wall is at column 23.
