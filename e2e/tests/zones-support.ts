@@ -17,6 +17,7 @@ export interface ZoneJson {
   origin?: { col?: number; row?: number };
   squares?: { col?: number; row?: number }[];
   burningSquares?: { col?: number; row?: number }[];
+  nearSquares?: { col?: number; row?: number }[];
   wallSide?: string;
   detailsHidden?: boolean;
   visibility?: string;
@@ -341,6 +342,34 @@ export async function beamCasterTable(browser: Browser, name: string, options: P
   return t;
 }
 
+/** The spell the sphere specs cast, and where `sphereTable` lays it. */
+export const SPHERE_SPELL = 'spell:flaming-sphere';
+export const SPHERE_AT = { col: 12, row: 3 };
+
+/**
+ * The table of the Flaming Sphere specs: Folha, the player's druid at (7, 3), is on her first turn; Batedor stands beside
+ * where the sphere goes, Vigia four squares past it on the same row and Espreita, hidden from the players, right below
+ * him. `cast` lays the sphere at `SPHERE_AT`, whose bonus action is still free. Neither page navigates.
+ */
+export async function sphereTable(browser: Browser, name: string, options: Parameters<typeof moreZonesTable>[3] & { cast?: boolean } = {}): Promise<ZoneTable> {
+  const { cast = true, ...rest } = options;
+  const casters: MoreCaster[] = [
+    { label: 'Batedor', at: [13, 4], face: 12 },
+    { label: 'Vigia', at: [16, 3], face: 10 },
+    { label: 'Espreita', at: [16, 4], face: 8, hidden: true },
+  ];
+  const t = await moreZonesTable(browser, name, casters, {
+    ...rest,
+    player: { build: druid('Folha'), sheet: { preparedSpellKeys: [SPHERE_SPELL] } },
+    faces: { Folha: 20, ...rest.faces },
+  });
+  await combatRPC(t.m, 'MoveCombatant', { campaignId: t.campaignId, encounterId: t.encounterId, combatantId: t.id('Folha'), col: 7, row: 3, forced: true });
+  if (cast) {
+    await castZoneRPC(t.p, t, t.id('Folha'), SPHERE_SPELL, SPHERE_AT);
+  }
+  return t;
+}
+
 /** The turn's row that moves the caster's area (RN-37). */
 export function beamRow(page: Page): Locator {
   return page.locator('app-action-row.groups__zone');
@@ -430,11 +459,13 @@ export async function zoneListTable(browser: Browser, name: string, options: { w
 
 /**
  * A combat without a map (RN-37) where the player's druid, Folha, laid Raio Lunar over Batedor on an earlier turn and is on
- * turn again, so the beam may be moved: Vigia stands outside, and Espreita stands hidden from the players.
+ * turn again, so the beam may be moved: Vigia stands outside, and Espreita stands hidden from the players. With `sphere` she
+ * laid Esfera Flamejante instead, which hits nobody when it is cast.
  */
-export async function beamListTable(browser: Browser, name: string, options: { width?: number; height?: number; colorScheme?: 'light' | 'dark' } = {}): Promise<ZoneListTable> {
-  const { width = 1280, height = width >= 768 ? 900 : 844, colorScheme = 'light' } = options;
-  const t = await theatreTable(browser, name, { build: druid('Folha'), sheet: { preparedSpellKeys: ['spell:moonbeam'] } }, false);
+export async function beamListTable(browser: Browser, name: string, options: { width?: number; height?: number; colorScheme?: 'light' | 'dark'; sphere?: boolean } = {}): Promise<ZoneListTable> {
+  const { width = 1280, height = width >= 768 ? 900 : 844, colorScheme = 'light', sphere = false } = options;
+  const spellKey = sphere ? SPHERE_SPELL : 'spell:moonbeam';
+  const t = await theatreTable(browser, name, { build: druid('Folha'), sheet: { preparedSpellKeys: [spellKey] } }, false);
   for (const page of [t.m, t.p]) {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ colorScheme });
@@ -450,9 +481,9 @@ export async function beamListTable(browser: Browser, name: string, options: { w
     campaignId: t.campaignId,
     encounterId: begun.id,
     casterId: id('Folha'),
-    spellKey: 'spell:moonbeam',
+    spellKey,
     slot: { level: 2 },
-    targets: [{ combatantId: id('Batedor') }],
+    targets: sphere ? [] : [{ combatantId: id('Batedor') }],
   });
   await openSessionPage(t.m, t.campaignId);
   await openSessionPage(t.p, t.campaignId);

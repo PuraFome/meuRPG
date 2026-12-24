@@ -26,7 +26,7 @@ import { setTableRulesRPC } from './table-rules-support';
 import { secondPlayer } from './theatre-support';
 import { brisa, brisaSheet } from './combat-support';
 import { featShotScale } from './feat-options-support';
-import { beamCasterTable, beamListTable, beamRow, castZoneRPC, enterZoneRPC, expectOnMap, expectWallCalculated, moreZonesTable, nextStep, openWallSheet, openZoneMenu, tapWallSquare, WALL_SPELL, wallTable, zoneAction, zoneBadges, zoneCard, zoneLayer, zoneListTable, zoneOf, zoneTable, zonesPanel } from './zones-support';
+import { beamCasterTable, beamListTable, beamRow, castZoneRPC, enterZoneRPC, expectOnMap, expectWallCalculated, moreZonesTable, nextStep, openWallSheet, openZoneMenu, sphereTable, tapWallSquare, WALL_SPELL, wallTable, zoneAction, zoneBadges, zoneCard, zoneLayer, zoneListTable, zoneOf, zoneTable, zonesPanel } from './zones-support';
 import { bardTable, cuttingBardDies, passWindow, setCuttingWords, type BardTable } from './cutting-words-support';
 import { openCombatPanel, openOrderRow, openTurn } from './combat-layout';
 import { waitForEncounterRevision } from './revision-support';
@@ -832,6 +832,88 @@ for (const [scheme, width] of [['light', 1280], ['dark', 1280], ['light', 390], 
     test.setTimeout(180_000);
     await scanZoneListScreens(browser, scheme, width);
     await scanBeamListScreens(browser, scheme, width);
+  });
+}
+
+/**
+ * Flaming Sphere (RN-37): the sphere and the squares near it on the map, with its card; the cast that refuses a held square,
+ * the free square and the list of who is near; the move that rams a creature; and the same move without a map.
+ */
+async function scanSphereCast(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await sphereTable(browser, `Acessibilidade conjurar esfera ${Date.now()}`, { width, colorScheme, cast: false });
+  const { p } = t;
+  try {
+    await openSessionPage(p, t.campaignId);
+    await openActionTab(p, 'Magias');
+    await p.getByRole('button', { name: 'Conjurar Esfera Flamejante' }).click();
+    const sheet = p.getByRole('dialog', { name: 'Conjurar Esfera Flamejante' });
+    const map = sheet.getByRole('application', { name: /^Mapa: escolha/ });
+    await tapWallSquare(map, 13, 4);
+    await expect(sheet.getByRole('alert')).toContainText('Batedor está nesse espaço.');
+    await expectScreenPasses(p, `Conjurar a esfera, um espaço ocupado ${where}`);
+    await tapWallSquare(map, 12, 3);
+    await expect(sheet.getByRole('button', { name: 'Confirmar local' })).toBeEnabled();
+    await expectScreenPasses(p, `Conjurar a esfera, um espaço livre ${where}`);
+    await sheet.getByRole('button', { name: 'Confirmar local' }).click();
+    await expect(sheet.getByText('a 1,5 m da esfera')).toHaveCount(1);
+    await expectScreenPasses(p, `Conjurar a esfera, quem está perto dela ${where}`);
+  } finally {
+    await t.done();
+  }
+}
+
+async function scanSphereMove(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await sphereTable(browser, `Acessibilidade mover esfera ${Date.now()}`, { width, colorScheme });
+  const { m, p } = t;
+  try {
+    await openSessionPage(m, t.campaignId);
+    await openSessionPage(p, t.campaignId);
+    await expect(zoneCard(m, 'Esfera Flamejante · Folha')).toContainText('Perto: Batedor');
+    await expectScreenPasses(m, `A esfera no mapa e o cartão, o mestre ${where}`);
+    await expect(beamRow(p)).toBeVisible();
+    await expectScreenPasses(p, `A esfera no mapa e a linha de mover, quem conjurou ${where}`);
+    await p.getByRole('button', { name: 'Mover a Esfera Flamejante' }).click();
+    const sheet = p.getByRole('dialog', { name: 'Mover a Esfera Flamejante' });
+    const map = sheet.getByRole('group', { name: /Mapa de batalha/ });
+    await map.focus();
+    await map.press('ArrowRight');
+    await expect(sheet.getByRole('status').filter({ hasText: '1,5 m · 1 quadrado' })).toBeVisible();
+    await expectScreenPasses(p, `Mover a esfera, um espaço livre ${where}`);
+    for (const text of ['3 m · 2 quadrados', '4,5 m · 3 quadrados', 'A esfera bate em Vigia e para ao lado.']) {
+      await map.press('ArrowRight');
+      await expect(sheet.getByRole('status').filter({ hasText: text })).toBeVisible();
+    }
+    await expectScreenPasses(p, `Mover a esfera, ela bate em alguém ${where}`);
+  } finally {
+    await t.done();
+  }
+}
+
+async function scanSphereList(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await beamListTable(browser, `Acessibilidade esfera sem mapa ${Date.now()}`, { width, colorScheme, sphere: true });
+  const { p } = t;
+  try {
+    await p.getByRole('button', { name: 'Mover a Esfera Flamejante' }).click();
+    const sheet = p.getByRole('dialog', { name: 'Mover a Esfera Flamejante' });
+    await expect(sheet.getByRole('radio', { name: /^Em ninguém/ })).toBeChecked();
+    await expectScreenPasses(p, `Mover a esfera sem mapa, em ninguém ${where}`);
+    await sheet.getByRole('radio', { name: /Vigia/ }).press('Space');
+    await expect(sheet.getByRole('button', { name: 'Mover e bater' })).toBeEnabled();
+    await expectScreenPasses(p, `Mover a esfera sem mapa, ela bate em alguém ${where}`);
+  } finally {
+    await t.done();
+  }
+}
+
+for (const [scheme, width] of [['light', 1280], ['dark', 1280], ['light', 390], ['dark', 390]] as const) {
+  test(`a Esfera Flamejante, no mapa, conjurada, movida e sem mapa, passa no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@RN-37'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await scanSphereCast(browser, scheme, width);
+    await scanSphereMove(browser, scheme, width);
+    await scanSphereList(browser, scheme, width);
   });
 }
 
