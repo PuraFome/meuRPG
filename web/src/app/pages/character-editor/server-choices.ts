@@ -33,6 +33,9 @@ export class ServerChoices<T = ChoicesPreviewVm> {
   /** The newest answer, `null` while the draft has none to show. */
   readonly answer = signal<T | null>(null);
 
+  /** The call for the draft as it is failed: the answer on screen is about an older one. */
+  readonly failed = signal(false);
+
   /** Whether the newest answer was asked for the input of the answer before it (`true` for the first). */
   sameInput = true;
 
@@ -44,6 +47,8 @@ export class ServerChoices<T = ChoicesPreviewVm> {
   private stamp: unknown;
   private landedVersion = -1;
   private landedKey: string | null = null;
+  /** What the newest answer was asked with. */
+  private landedRequest: { readonly key: string | null; readonly stamp: unknown } | null = null;
   private travelling: { readonly version: number; readonly promise: Promise<T> } | null = null;
   private stops = 0;
 
@@ -81,6 +86,17 @@ export class ServerChoices<T = ChoicesPreviewVm> {
       // A call that fails keeps the last answer: a blip must not take the step away from under the person.
       this.send().catch(() => undefined);
     }, PAUSE_MS);
+  }
+
+  /** Whether the answer on screen was asked with what would be asked now, whatever is on its way. */
+  isCurrent(): boolean {
+    const key = this.hooks.requestKey?.();
+    if (this.answer() === null) {
+      return false;
+    }
+    return key === undefined
+      ? this.landedVersion === this.version
+      : this.landedRequest?.key === key && this.landedRequest.stamp === this.stamp;
   }
 
   /**
@@ -129,6 +145,7 @@ export class ServerChoices<T = ChoicesPreviewVm> {
   private raise(key: string | null): void {
     this.version++;
     this.versionKey = key;
+    this.failed.set(false);
     this.clearTimer();
   }
 
@@ -159,6 +176,8 @@ export class ServerChoices<T = ChoicesPreviewVm> {
       },
       (err: unknown) => {
         this.arrived(mine);
+        this.sync();
+        this.failed.set(mine === this.version && !this.isCurrent());
         throw err;
       },
     );
@@ -174,6 +193,7 @@ export class ServerChoices<T = ChoicesPreviewVm> {
 
   private land(res: T, key: string): void {
     this.landedVersion = this.version;
+    this.landedRequest = { key: this.versionKey, stamp: this.stamp };
     this.sameInput = this.landedKey === null || this.landedKey === key;
     this.landedKey = key;
     if (!sameAnswer(this.answer(), res)) {

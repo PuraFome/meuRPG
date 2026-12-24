@@ -256,6 +256,8 @@ export class CharacterEditor {
     choiceGroups: () => this.choiceGroups,
     increasesBlocked: this.server.increasesBlocked,
     freshIncreases: () => this.server.freshIncreases(),
+    answerIsCurrent: () => this.server.answerIsCurrent(),
+    answerGroups: () => this.server.choices.answer()?.groups ?? [],
     shownPoints: () => this.server.shownPoints(),
     stillHere: () => this.loader.stillHere(),
     increaseBlocks: () => this.increaseBlocks,

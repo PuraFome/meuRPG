@@ -156,7 +156,9 @@ export class EditorServerDraft {
   );
   /** "Falta uma escolha: Estilo de Luta.", the description of the blocked button. */
   readonly missingText = computed(() =>
-    [this.increaseSentence(), missingSentence(this.choiceGroups())].filter((t) => t).join(' '),
+    this.choices.failed()
+      ? 'Não deu para conferir o que falta. Toque para tentar de novo.'
+      : [this.increaseSentence(), missingSentence(this.choiceGroups())].filter((t) => t).join(' '),
   );
   /** What the master reads under the button: the sheet saves with the increase open. */
   readonly openIncreaseNote = computed(() => {
@@ -288,6 +290,11 @@ export class EditorServerDraft {
   /** The points each pick adds, as the blocks show them now. */
   shownPoints(): ReturnType<typeof increasePoints> {
     return increasePoints(this.host.picks.increasePicks(), this.choicesAnswer()?.groups ?? []);
+  }
+
+  /** Whether the choices and increases on screen are about the form as it is. */
+  answerIsCurrent(): boolean {
+    return this.choices.isCurrent();
   }
 
   /** The answer about the form as it is, asked for when the page does not have it. */

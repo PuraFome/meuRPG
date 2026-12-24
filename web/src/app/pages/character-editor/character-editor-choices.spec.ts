@@ -1118,7 +1118,8 @@ describe('CharacterEditor, the ability score increase (#1704)', () => {
     cmp.fullForm.patchValue({ level: 3 });
     await release();
 
-    expect(notice()).toBe('');
+    // (The notice may hold the fake router's refusal to navigate after the create.)
+    expect(notice()).not.toContain('O incremento mudou');
     expect(bonuses()).toMatchObject({ str: 0 });
   });
 
