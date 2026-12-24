@@ -1121,6 +1121,9 @@ const (
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_STAND_UP_FIRST EncounterBlockedReason = 153
 	// AddCombatants: a player's character of the request is already in this combat. Nothing of the request is added.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CHARACTER_ALREADY_IN_FIGHT EncounterBlockedReason = 158
+	// RollAttack: a player's creature or form already holds as many as the attack takes, and this attack is on another
+	// creature. It names nobody, and nothing is spent. The master is warned instead.
+	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ATTACK_ALREADY_HOLDS EncounterBlockedReason = 165
 )
 
 // Enum value maps for EncounterBlockedReason.
@@ -1257,6 +1260,7 @@ var (
 		148: "ENCOUNTER_BLOCKED_REASON_READY_SPELL_NOT_RELEASABLE",
 		153: "ENCOUNTER_BLOCKED_REASON_STAND_UP_FIRST",
 		158: "ENCOUNTER_BLOCKED_REASON_CHARACTER_ALREADY_IN_FIGHT",
+		165: "ENCOUNTER_BLOCKED_REASON_ATTACK_ALREADY_HOLDS",
 	}
 	EncounterBlockedReason_value = map[string]int32{
 		"ENCOUNTER_BLOCKED_REASON_UNSPECIFIED":                      0,
@@ -1390,6 +1394,7 @@ var (
 		"ENCOUNTER_BLOCKED_REASON_READY_SPELL_NOT_RELEASABLE":       148,
 		"ENCOUNTER_BLOCKED_REASON_STAND_UP_FIRST":                   153,
 		"ENCOUNTER_BLOCKED_REASON_CHARACTER_ALREADY_IN_FIGHT":       158,
+		"ENCOUNTER_BLOCKED_REASON_ATTACK_ALREADY_HOLDS":             165,
 	}
 )
 
@@ -33979,7 +33984,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x14COMBATANT_STATE_DOWN\x10\x05\x12\x19\n" +
 	"\x15COMBATANT_STATE_DYING\x10\x06\x12\x1a\n" +
 	"\x16COMBATANT_STATE_STABLE\x10\a\x12\x18\n" +
-	"\x14COMBATANT_STATE_DEAD\x10\b*\xe11\n" +
+	"\x14COMBATANT_STATE_DEAD\x10\b*\x952\n" +
 	"\x16EncounterBlockedReason\x12(\n" +
 	"$ENCOUNTER_BLOCKED_REASON_UNSPECIFIED\x10\x00\x123\n" +
 	"/ENCOUNTER_BLOCKED_REASON_ENCOUNTER_ALREADY_OPEN\x10\x01\x12+\n" +
@@ -34112,7 +34117,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\"ENCOUNTER_BLOCKED_REASON_ITEM_GONE\x10\x93\x01\x128\n" +
 	"3ENCOUNTER_BLOCKED_REASON_READY_SPELL_NOT_RELEASABLE\x10\x94\x01\x12,\n" +
 	"'ENCOUNTER_BLOCKED_REASON_STAND_UP_FIRST\x10\x99\x01\x128\n" +
-	"3ENCOUNTER_BLOCKED_REASON_CHARACTER_ALREADY_IN_FIGHT\x10\x9e\x01*\x91\x03\n" +
+	"3ENCOUNTER_BLOCKED_REASON_CHARACTER_ALREADY_IN_FIGHT\x10\x9e\x01\x122\n" +
+	"-ENCOUNTER_BLOCKED_REASON_ATTACK_ALREADY_HOLDS\x10\xa5\x01*\x91\x03\n" +
 	"\x1aFamiliarSightBlockedReason\x12-\n" +
 	")FAMILIAR_SIGHT_BLOCKED_REASON_UNSPECIFIED\x10\x00\x12-\n" +
 	")FAMILIAR_SIGHT_BLOCKED_REASON_NO_FAMILIAR\x10\x01\x12,\n" +
