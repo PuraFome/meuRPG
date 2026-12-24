@@ -15,6 +15,7 @@ import {
 } from '../../../gen/meurpg/play/v1/casting_pb';
 import { SpellSchema } from '../../../gen/meurpg/rules/v1/rules_pb';
 import {
+  ACTIVE_NOTE,
   activeChip,
   castButton,
   defaultWay,
@@ -53,6 +54,10 @@ const spell = (over: MessageInitShape<typeof CastingSpellSchema> = {}, level = 1
   });
 
 describe('game time in words', () => {
+  it('says under the running spells that game time ends a concentration', () => {
+    expect(ACTIVE_NOTE).toContain('o tempo de jogo dela acaba');
+  });
+
   it('says a duration in the largest whole unit, never as a clock time', () => {
     expect(durationWords(8 * 3600)).toBe('8 horas');
     expect(durationWords(3600)).toBe('1 hora');

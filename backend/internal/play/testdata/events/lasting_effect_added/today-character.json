@@ -14,6 +14,11 @@
     ],
     "vitals": [
       "x"
-    ]
+    ],
+    "creatures": [
+      "x"
+    ],
+    "setup": true,
+    "setupSeen": true
   }
 }

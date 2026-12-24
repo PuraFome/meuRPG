@@ -1086,7 +1086,8 @@ export type OutsideCast = Message<"meurpg.play.v1.OutsideCast"> & {
    * Whether the spell lasts after the cast, and for how long (0: no time to count). The
    * spell ends by EndActiveSpell, the caster's concentration or the rest in `rest_ends`.
    * For a concentration spell the time is what it has left: game time that moves outside
-   * a combat takes from it, and the spell ends when none is left.
+   * a combat takes from it, and the spell ends when none is left. No other cast's time
+   * counts down here: the effects of other spells run out by themselves.
    *
    * @generated from field: bool lasts = 13;
    */
@@ -1628,9 +1629,10 @@ export const CastingEffectKindSchema: GenEnum<CastingEffectKind> = /*@__PURE__*/
  * A spell that lasts is kept until the master ends it (EndActiveSpell), the caster stops
  * concentrating, another concentration spell replaces it, or a rest long enough
  * for its whole duration (an hour for a short rest, 8 hours for a long one) ends
- * it. Durations are game time, never the wall clock. The app counts only a
- * concentration's time: game time that moves outside a combat takes from it, and
- * the spell ends when none is left.
+ * it. Durations are game time, never the wall clock. Of a cast, the app counts only
+ * a concentration's time: game time that moves outside a combat takes from it, and
+ * the spell ends when none is left. The effects of other spells run out by
+ * themselves.
  *
  * A player never gets an NPC's character ID (RN-20): they name an NPC on the stage by its place
  * on it (meurpg.play.v1.StageNpc.id), in the targets they send and in everything they read.
