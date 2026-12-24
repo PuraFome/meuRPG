@@ -20991,8 +20991,9 @@ export const CombatService: GenService<{
    *   - `failed_precondition`: the combat is ended (ENCOUNTER_ENDED), or
    *     the combatant is a player's and the combat is ACTIVE
    *     (PLAYER_IN_COMBAT), or a damage the combatant attacked with, or
-   *     took, is still to roll or to apply (PENDING_DAMAGE): the master
-   *     settles it first.
+   *     took, is still to roll or to apply (PENDING_DAMAGE), unless its
+   *     target is a creature that the end of a concentration took out: the
+   *     master settles it first.
    *
    * @generated from rpc meurpg.play.v1.CombatService.RemoveCombatant
    */

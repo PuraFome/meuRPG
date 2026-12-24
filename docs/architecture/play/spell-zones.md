@@ -89,7 +89,7 @@ The undo of a movement (a move, a mount, a dismount or a cast that pushes or tel
 It deletes the pending damage, the line and the zone's mark on the creature.
 A damage already rolled or applied is undone first, as the newer action.
 A catch at the end of a turn cannot be taken back, because a turn passing is not undoable; its roll can.
-No zone asks a damage with no save at the start of a turn.
+None of the SRD's zones deals a damage with no save at the start of a turn; a table spell's may (`zonedef.OfSpell`), and that catch cannot be taken back either.
 
 ### Discarding a damage that waits
 
