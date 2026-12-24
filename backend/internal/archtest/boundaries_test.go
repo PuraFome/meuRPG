@@ -369,6 +369,7 @@ var playSubpackages = map[string][]string{
 	"battleplan":   {},             // what a request of the encounter builder may hold, how a saved encounter is written and read, its refusals
 	"beside":       {},             // who stands beside whom in a combat without a map: the fact an event keeps and what the facts add up to
 	"castrow":      {},             // the row of a cast made outside a combat: its audience and who reads it, the spell's duration and rest, the dice faces, the API names
+	"distance":     {"beside"},     // how far a target is in a combat without a map: the choices, the distance taken and what it does to who is beside
 	"contestopts":  {},             // the grapple, shove, Hide and Help of a combatant's turn options
 	"against":      {},             // what a saving throw is against, from its source: a spell, an effect that lasts or a trap
 	"advantage":    {},             // the modes, the source kinds of the API and the sentence of each source

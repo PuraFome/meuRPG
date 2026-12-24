@@ -18,6 +18,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/rpcerr"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/tablerules"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/distance"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
@@ -192,6 +193,8 @@ type attackFlow struct {
 	caught           playdb.ReactionWindow
 	attack           link.Attack
 	attackKey        string
+	// aim is the distance the attack was taken at, without a map (takeAim keeps it on the change too).
+	aim distance.Aim
 	// legendary is the option of a legendary attack, as checkLegendary found it.
 	legendary rules.LegendaryOption
 	// plan is the action of the attacker's stat block that the attack is, when it has one.
@@ -273,7 +276,7 @@ func (f *attackFlow) prepare(ctx context.Context) error {
 	}
 	// What the request chose of the attacker's sheet: on an offer, one that does not pass would leave the offer waiting for an
 	// answer nobody can give.
-	for _, phase := range []func(context.Context) error{f.pickAttack, f.checkLegendary, f.checkLimit, f.checkAttack, f.checkManeuver, f.checkPowerAttack} {
+	for _, phase := range []func(context.Context) error{f.pickAttack, f.checkLegendary, f.checkLimit, f.checkAttack, f.takeAim, f.checkManeuver, f.checkPowerAttack} {
 		if err := phase(ctx); err != nil {
 			return f.onOffer(err)
 		}
@@ -479,6 +482,22 @@ func (f *attackFlow) checkAttack(context.Context) error {
 	return nil
 }
 
+// takeAim takes the distance of the attack, without a map. Only an attack made on the attacker's turn and a
+// readied one may say it: an opportunity attack, a reaction by hand and a throw back ask nothing.
+func (f *attackFlow) takeAim(ctx context.Context) error {
+	said := f.req.GetDistance()
+	if said != playv1.AttackDistance_ATTACK_DISTANCE_UNSPECIFIED && f.call.asReaction && f.readied == nil {
+		return connect.NewError(connect.CodeInvalidArgument, errors.New("an attack as a reaction takes no distance"))
+	}
+	stored, err := f.c.storedBeside(ctx)
+	if err != nil {
+		return err
+	}
+	f.aim, err = distanceAim(isTheatre(f.c.enc), f.v.mayGoPast(), stored, f.modeShape(), said, f.attacker, f.target)
+	f.c.far = f.aim
+	return err
+}
+
 // checkEconomy is RN-18, then the economy, and the reach: a turn has one action (the Attack action's attacks, with Extra
 // Attack or a Multiattack), or the reaction. A player is refused past it and the master is warned (#1260). A legendary
 // attack has a count of its own (checkLegendary).
@@ -550,7 +569,7 @@ func (f *attackFlow) turnEconomy(ctx context.Context) error {
 func (f *attackFlow) checkReach() error {
 	missing, refusal := f.reachRefusal()
 	master := f.v.mayGoPast()
-	if f.v.answersForPlayer() || (master && missing == 0) {
+	if f.v.answersForPlayer() || (master && missing == 0 && !f.c.far.Beyond()) {
 		return nil
 	}
 	rule := playv1.MasterRule_MASTER_RULE_REACH
@@ -561,10 +580,13 @@ func (f *attackFlow) checkReach() error {
 }
 
 // reachRefusal is what a player gets for the attack's reach, and how far it is missed (0 when the distance is not what
-// refuses). Without a map (RN-25) nobody has a square and the master judges the reach, so nothing is checked. An
+// refuses). Without a map (RN-25) nobody has a square: the attack is beyond only when the distance taken says so. An
 // opportunity attack comes right before the mover leaves the reach, so it asks no distance (the mover has moved already).
 func (f *attackFlow) reachRefusal() (int32, error) {
-	if isTheatre(f.c.enc) {
+	switch {
+	case f.c.far.Beyond():
+		return 0, errBeyondReach()
+	case isTheatre(f.c.enc):
 		return 0, nil
 	}
 	if !placed(f.attacker) || !placed(f.target) {
@@ -605,9 +627,9 @@ func (f *attackFlow) readCover(ctx context.Context) error {
 	// A table feat's ranged_attack effect: half and three-quarters cover give nothing against the attacker's
 	// ranged attack of its kind (an opportunity attack is melee).
 	if !f.call.opportunity() {
-		shape := shapeOfAttack(f.attack)
+		shape := f.modeShape()
 		dist, placedBoth := distanceFt(f.attacker, f.coverTarget)
-		cp = cp.ignoring(ignoresCover(f.sheet.Traits, shape, shape.rangedAt(dist, placedBoth && !isTheatre(f.c.enc))))
+		cp = cp.ignoring(ignoresCover(f.sheet.Traits, shape, shape.rangedAt(shape.measured(dist, placedBoth && !isTheatre(f.c.enc)))))
 	}
 	f.cp = cp
 	return f.checkTotalCover()
@@ -679,6 +701,7 @@ func (f *attackFlow) modeShape() attackShape {
 	if f.call.opportunity() {
 		shape.Thrown, shape.RangeFt, shape.LongRangeFt = false, shape.MeleeReachFt, 0
 	}
+	shape.farFt = f.aim.Ft
 	return shape
 }
 
@@ -853,7 +876,7 @@ func (f *attackFlow) record(ctx context.Context) error {
 	}
 	// An attack from beside puts the two together; a reaction does not, unless it is a readied attack.
 	if !f.call.asReaction || f.readied != nil {
-		if f.out.made.Beside, err = besideAfterMelee(ctx, f.c, f.modeShape(), f.attacker, f.target); err != nil {
+		if f.out.made.Beside, err = besideAfterAttack(ctx, f.c, f.attacker, map[string]distance.Aim{f.target.ID: f.c.far}, f.target); err != nil {
 			return err
 		}
 	}
@@ -865,7 +888,7 @@ func (f *attackFlow) record(ctx context.Context) error {
 func (f *attackFlow) attackEvent(run int32) actionEvent {
 	a, d20, choice, cover := f.attacker, f.rolled.D20, f.rolled.Choice, f.cp.real
 	made := actionEvent{
-		RunBefore: run, Round: f.c.enc.Round, Secret: secretOf(a, f.target), Actor: a.ID, Target: f.target.ID, Key: f.attackKey,
+		RunBefore: run, Distance: f.c.far.Key(), Round: f.c.enc.Round, Secret: secretOf(a, f.target), Actor: a.ID, Target: f.target.ID, Key: f.attackKey,
 		Extra: f.extra, ExtraUsed: f.call.useExtra, ManeuverSpent: f.maneuverSpent, PowerAttack: f.powerEvent(),
 		D20: clamp32(d20.Face(), 1, 20), Modifier: conv.Int32(f.attack.ToHit + f.bonusFace), Total: conv.Int32(f.result.Total),
 		Physical: d20.Physical, Outcome: outcomeMiss, AsReaction: f.call.asReaction, CriticalMaxRule: f.c.rules.CriticalMaxPlusRoll,

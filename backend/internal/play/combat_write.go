@@ -23,6 +23,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/logging"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/tablerules"
 	"github.com/PuraFome/meuRPG/backend/internal/play/beside"
+	"github.com/PuraFome/meuRPG/backend/internal/play/distance"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
@@ -219,6 +220,8 @@ type combatTx struct {
 	// that it answers a window that holds nothing (combat_quiet_save.go).
 	roller              string
 	lateAnswer, unheard bool
+	// far is the distance the attack in progress was taken at, in a combat without a map (combat_distance.go).
+	far distance.Aim
 	// meta is the Metamagic of the casting in progress (nil without it).
 	meta *castMeta
 	// sculpted are the creatures the caster's Sculpt Spells spares in the casting in

@@ -2427,3 +2427,8 @@ SELECT * FROM changed ORDER BY created_at, id;
 -- name: EncounterHasRiders :one
 -- Whether any combatant of the combat sits on a mount: the cheap check before the scans that look for a mount's rider.
 SELECT EXISTS (SELECT 1 FROM combatants WHERE encounter_id = $1 AND mounted_on_id IS NOT NULL);
+
+-- name: GetRollModeAskedDistance :one
+-- The distance a request for a roll mode was asked from, in a combat without a map (useModeRequest).
+SELECT COALESCE(payload->>'distance', '')::TEXT FROM session_events
+WHERE encounter_id = $1 AND kind = 'roll_mode_requested' AND payload->>'request_id' = sqlc.arg(request_id)::TEXT;

@@ -107,7 +107,12 @@ func useModeRequest(ctx context.Context, c *combatTx, attacker, target playdb.Co
 		return out, err
 	}
 	if req.CombatantID != attacker.ID || req.TargetID != target.ID || req.AttackKey != attackKey {
-		return out, connect.NewError(connect.CodeInvalidArgument, errors.New("roll_mode_request_id is for another attack"))
+		return out, errRequestForAnotherAttack()
+	}
+	if other, err := askedFromOtherDistance(ctx, c, req.ID); err != nil {
+		return out, err
+	} else if other {
+		return out, errRequestForAnotherAttack()
 	}
 	switch req.Status {
 	case "pending":
@@ -119,6 +124,10 @@ func useModeRequest(ctx context.Context, c *combatTx, attacker, target playdb.Co
 	// The master decided: the mode may differ from today's suggestion (a condition
 	// changed meanwhile), and the player rolls what he answered.
 	return out, nil
+}
+
+func errRequestForAnotherAttack() error {
+	return connect.NewError(connect.CodeInvalidArgument, errors.New("roll_mode_request_id is for another attack"))
 }
 
 // keepReason writes the reason of a free change of mode (one nobody had to approve) in
@@ -191,6 +200,7 @@ func (in attackModeInputs) facts(enc playdb.Encounter, sight *fogSight) modeFact
 type rollModeAsk struct {
 	key, encID, attackerID, targetID, attackKey, reason string
 	want                                                combat.RollMode
+	said                                                playv1.AttackDistance
 }
 
 // maxAttackKeyLength is the longest attack key a request may name.
@@ -213,6 +223,7 @@ func parseRollModeAsk(msg *playv1.RequestRollModeRequest) (rollModeAsk, error) {
 	if in.attackKey == "" || len(in.attackKey) > maxAttackKeyLength {
 		return in, connect.NewError(connect.CodeInvalidArgument, errors.New("attack_key must name one of the attacker's attacks"))
 	}
+	in.said = msg.GetDistance()
 	var ok bool
 	if in.want, ok = advantage.ModeFromProto(msg.GetRollMode()); !ok {
 		return in, connect.NewError(connect.CodeInvalidArgument, errors.New("roll_mode must be set"))
@@ -328,7 +339,15 @@ func (s *Service) storeRollModeRequest(ctx context.Context, c *combatTx, m authz
 	if err != nil {
 		return zero, err
 	}
-	truth := modeInputs.facts(c.enc, c.sight).attackMode(ask.attacker, ask.target, ask.sheet.Traits, shapeOfAttack(ask.attack), actsNow(c.enc, ask.attacker), ask.viewer, names)
+	shape := shapeOfAttack(ask.attack)
+	if c.far, err = distanceAim(isTheatre(c.enc), viewer.mayGoPast(), modeInputs.beside, shape, in.said, ask.attacker, ask.target); err != nil {
+		return zero, err
+	}
+	if c.far.Beyond() {
+		return zero, errBeyondReach()
+	}
+	shape.farFt = c.far.Ft
+	truth := modeInputs.facts(c.enc, c.sight).attackMode(ask.attacker, ask.target, ask.sheet.Traits, shape, actsNow(c.enc, ask.attacker), ask.viewer, names)
 	if !in.want.Better(truth.Mode) {
 		return zero, connect.NewError(connect.CodeInvalidArgument, errors.New("roll_mode must be better than the suggestion: roll the suggested mode, or disadvantage, without asking"))
 	}
@@ -347,7 +366,7 @@ func (s *Service) storeRollModeRequest(ctx context.Context, c *combatTx, m authz
 	}
 	c.characterID = &ask.attacker.CharacterID
 	return actionEvent{
-		Round: c.enc.Round, Secret: secretOf(ask.attacker, ask.target), Actor: ask.attacker.ID, Target: ask.target.ID, Key: in.attackKey,
+		Round: c.enc.Round, Secret: secretOf(ask.attacker, ask.target), Actor: ask.attacker.ID, Target: ask.target.ID, Key: in.attackKey, Distance: c.far.Key(),
 		RequestID: row.ID, RollMode: advantage.ModeKey(in.want), SuggestedMode: advantage.ModeKey(truth.Mode),
 	}, nil
 }

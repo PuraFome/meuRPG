@@ -4287,6 +4287,24 @@ func (q *Queries) GetRevivifyRequestForUpdate(ctx context.Context, arg GetRevivi
 	return i, err
 }
 
+const getRollModeAskedDistance = `-- name: GetRollModeAskedDistance :one
+SELECT COALESCE(payload->>'distance', '')::TEXT FROM session_events
+WHERE encounter_id = $1 AND kind = 'roll_mode_requested' AND payload->>'request_id' = $2::TEXT
+`
+
+type GetRollModeAskedDistanceParams struct {
+	EncounterID *string
+	RequestID   string
+}
+
+// The distance a request for a roll mode was asked from, in a combat without a map (useModeRequest).
+func (q *Queries) GetRollModeAskedDistance(ctx context.Context, arg GetRollModeAskedDistanceParams) (string, error) {
+	row := q.db.QueryRow(ctx, getRollModeAskedDistance, arg.EncounterID, arg.RequestID)
+	var column_1 string
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const getRollModeRequest = `-- name: GetRollModeRequest :one
 SELECT id, encounter_id, combatant_id, target_id, attack_key, suggested_mode, requested_mode, decided_mode, status, reason, created_at, answered_at FROM roll_mode_requests
 WHERE encounter_id = $1 AND id = $2

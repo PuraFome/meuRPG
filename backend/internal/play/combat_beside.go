@@ -11,6 +11,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/beside"
+	"github.com/PuraFome/meuRPG/backend/internal/play/distance"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
@@ -59,24 +60,23 @@ func fightersOf(cs []playdb.Combatant) []beside.Fighter {
 	return out
 }
 
-// besideAfterMelee is what an attack from within 5 ft says, hit or miss: the attacker stands beside each
-// target of the other side. Nil on a map, for an attack that is not such a one, and for a target of its side.
-func besideAfterMelee(ctx context.Context, c *combatTx, shape attackShape, attacker playdb.Combatant, targets ...playdb.Combatant) (*beside.Fact, error) {
-	near := shape.Melee && shape.MeleeReachFt <= meleeReachFt && (shape.Thrown || shape.RangeFt <= meleeReachFt)
-	if !near || !isTheatre(c.enc) {
+// besideAfterAttack is what an attack says by the distance it was taken at, hit or miss, of the targets of the
+// other side (distance.Marks). Nil on a map, where no distance is taken.
+func besideAfterAttack(ctx context.Context, c *combatTx, attacker playdb.Combatant, aims map[string]distance.Aim, targets ...playdb.Combatant) (*beside.Fact, error) {
+	if !isTheatre(c.enc) {
 		return nil, nil
 	}
 	stored, err := c.storedBeside(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var other []string
+	var other []distance.Target
 	for _, t := range targets {
 		if t.Side != attacker.Side {
-			other = append(other, t.ID)
+			other = append(other, distance.Target{ID: t.ID, Aim: aims[t.ID]})
 		}
 	}
-	return stored.Melee(attacker.ID, other), nil
+	return distance.Marks(stored, attacker.ID, other), nil
 }
 
 // besideLeft is what a creature that goes away from where it stood says: it is beside nobody. Nil on a

@@ -17,6 +17,7 @@
     ],
     "new": true
   },
+  "distance": "x",
   "round": 1,
   "secret": true,
   "attacker_hidden": true,

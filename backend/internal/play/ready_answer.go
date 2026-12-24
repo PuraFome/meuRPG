@@ -186,8 +186,8 @@ func fieldsNotUsed(msg *playv1.AnswerReactionRequest) error {
 // diceNotUsed refuses the table's dice (pool_sum, d20_faces, a mode) where the answer rolls nothing of its own: a pass,
 // another kind of window, a readied action that is not an attack or a spell. An answer never drops what it carries.
 func diceNotUsed(msg *playv1.AnswerReactionRequest) error {
-	if _, pool := msg.GetRoll().(*playv1.AnswerReactionRequest_PoolSum); pool || len(msg.GetD20Faces()) > 0 || len(msg.GetRayRolls()) > 0 || msg.GetRollMode() != playv1.RollMode_ROLL_MODE_UNSPECIFIED || msg.GetModeReason() != "" {
-		return connect.NewError(connect.CodeInvalidArgument, errors.New("pool_sum, d20_faces, ray_rolls and the roll mode are for the release of a readied attack or spell"))
+	if _, pool := msg.GetRoll().(*playv1.AnswerReactionRequest_PoolSum); pool || len(msg.GetD20Faces()) > 0 || len(msg.GetRayRolls()) > 0 || msg.GetRollMode() != playv1.RollMode_ROLL_MODE_UNSPECIFIED || msg.GetModeReason() != "" || msg.GetDistance() != playv1.AttackDistance_ATTACK_DISTANCE_UNSPECIFIED {
+		return connect.NewError(connect.CodeInvalidArgument, errors.New("pool_sum, d20_faces, ray_rolls, the roll mode and the distance are for the release of a readied attack or spell"))
 	}
 	return nil
 }
@@ -199,6 +199,9 @@ func releaseFieldsOf(msg *playv1.AnswerReactionRequest, row playdb.ReadiedAction
 	kind := usedAs(row)
 	if kind != readiedSpell && len(msg.GetTargets()) > 0 { // not released as a cast
 		return badTargets(targetsNotUsed)
+	}
+	if kind == readiedSpell && msg.GetDistance() != playv1.AttackDistance_ATTACK_DISTANCE_UNSPECIFIED {
+		return connect.NewError(connect.CodeInvalidArgument, errors.New("a readied spell says the distance on each target"))
 	}
 	if kind != readiedAttack && kind != readiedSpell {
 		return diceNotUsed(msg)
@@ -303,7 +306,7 @@ func (s *Service) useReadiedAttack(ctx context.Context, m authz.Membership, in a
 	if len(msg.GetD20Faces()) > 0 { // the table's dice instead of the app's: the attack reads them as it reads its own
 		req.Roll, req.D20Faces = nil, msg.GetD20Faces()
 	}
-	req.RollMode, req.ModeReason = msg.GetRollMode(), msg.GetModeReason()
+	req.RollMode, req.ModeReason, req.Distance = msg.GetRollMode(), msg.GetModeReason(), msg.GetDistance()
 	res, err := s.rollAttack(ctx, m, connect.NewRequest(req))
 	if err != nil {
 		return nil, err

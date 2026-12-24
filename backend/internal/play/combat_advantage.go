@@ -16,6 +16,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/beside"
+	"github.com/PuraFome/meuRPG/backend/internal/play/distance"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
@@ -131,6 +132,8 @@ type attackShape struct {
 	// MeleeReachFt is how far it is a melee attack: up to there a thrown weapon is not
 	// thrown (5 ft, or the longer reach a weapon rule gives it).
 	MeleeReachFt int
+	// farFt is the distance taken for this target in a combat without a map, 0 for none.
+	farFt int32
 }
 
 // rangedAt says the attack is made at range: a ranged one, or a thrown weapon used on
@@ -239,11 +242,7 @@ func (f modeFacts) attackMode(attacker, target playdb.Combatant, attackerTraits 
 // facts that rest on other creatures (an enemy near the attacker, an ally near the
 // target); nil is the whole truth.
 func (f modeFacts) scene(attacker, target playdb.Combatant, traits link.Traits, shape attackShape, ownTurn bool, view *combatViewer) combat.AttackScene {
-	dist, known := distanceFt(attacker, target)
-	known = known && !f.theatre
-	if f.theatre && f.beside.Has(attacker.ID, target.ID) {
-		dist, known = meleeReachFt, true
-	}
+	f, dist, known := f.between(attacker, target, shape)
 	ranged := shape.rangedAt(dist, known)
 	reach, long := shape.RangeFt, shape.LongRangeFt
 	if shape.Thrown && !ranged {
@@ -265,6 +264,22 @@ func (f modeFacts) scene(attacker, target playdb.Combatant, traits link.Traits, 
 	s.HostileNearAttacker = (known || f.theatre) && ranged && !ignoresHostileNearby(shape, traits) && f.hostileNear(attacker, view)
 	f.ambush(&s, target, traits)
 	return s
+}
+
+// between is the distance of the scene and the facts it is read with: the squares on a map, and without
+// one the distance taken, which also says whether the two are beside each other for this roll.
+func (f modeFacts) between(attacker, target playdb.Combatant, shape attackShape) (modeFacts, int32, bool) {
+	switch {
+	case !f.theatre:
+		dist, known := distanceFt(attacker, target)
+		return f, dist, known
+	case shape.farFt > 0:
+		f.beside = f.beside.With(attacker.ID, target.ID, shape.farFt <= meleeReachFt)
+		return f, shape.farFt, true
+	case f.beside.Has(attacker.ID, target.ID):
+		return f, meleeReachFt, true
+	}
+	return f, 0, false
 }
 
 // ignoresHostileNearby says a table feature's ignore_hostile_nearby flag lifts the disadvantage of
@@ -522,14 +537,13 @@ func (s *Service) turnModes(ctx context.Context, campaignID string, d *encounter
 // annotate fills the mode, the sources and the critical hit of each target of an
 // attack. The mode is the server's suggestion: the one RollAttack takes unless the
 // caller changes it.
-func (t turnModes) annotate(attackKey string, targets []*playv1.TargetInReach) {
+func (t turnModes) annotate(attackKey string, targets []*playv1.TargetInReach) []*playv1.AttackDistanceOption {
 	i := slices.IndexFunc(t.sheet.Attacks, func(a link.Attack) bool { return a.Key == attackKey })
 	if i < 0 {
-		t.annotateShape(nil, targets)
-		return
+		return t.annotateShape(nil, targets)
 	}
 	shape := shapeOfAttack(t.sheet.Attacks[i])
-	t.annotateShape(&shape, targets)
+	return t.annotateShape(&shape, targets)
 }
 
 // dropIgnoredCover takes off an attack's targets the half and three-quarters cover the
@@ -542,8 +556,8 @@ func (t turnModes) dropIgnoredCover(attackKey string, targets []*playv1.TargetIn
 	}
 	shape := shapeOfAttack(t.sheet.Attacks[i])
 	for _, tg := range targets {
-		known := tg.DistanceFt != nil && !t.facts.theatre
-		if ignoresCover(t.sheet.Traits, shape, shape.rangedAt(tg.GetDistanceFt(), known)) {
+		aimed := t.aimed(shape, tg.GetCombatantId())
+		if ignoresCover(t.sheet.Traits, aimed, aimed.rangedAt(aimed.measured(tg.GetDistanceFt(), tg.DistanceFt != nil && !t.facts.theatre))) {
 			clearPartialCover(tg)
 		}
 	}
@@ -551,8 +565,9 @@ func (t turnModes) dropIgnoredCover(attackKey string, targets []*playv1.TargetIn
 
 // annotateShape is annotate for an attack of a known shape; a nil shape leaves the
 // targets at the normal mode. A spell attack uses it with the shape CastSpell rolls
-// with (shapeOfSpell), so the cast sheet's suggestion is the mode the cast takes.
-func (t turnModes) annotateShape(shape *attackShape, targets []*playv1.TargetInReach) {
+// with (shapeOfSpell), so the cast sheet's suggestion is the mode the cast takes. Without a map the mode is
+// the one of nothing said, each target also has its entries, and the distances that may be said are returned.
+func (t turnModes) annotateShape(shape *attackShape, targets []*playv1.TargetInReach) []*playv1.AttackDistanceOption {
 	for _, tg := range targets {
 		tg.RollMode = playv1.RollMode_ROLL_MODE_NORMAL
 		tg.Beside = t.facts.beside.Has(t.who.ID, tg.GetCombatantId())
@@ -563,9 +578,42 @@ func (t turnModes) annotateShape(shape *attackShape, targets []*playv1.TargetInR
 		if j < 0 {
 			continue
 		}
-		r := t.facts.attackMode(t.who, t.facts.cs[j], t.sheet.Traits, *shape, t.ownTurn, t.viewer, t.names)
-		tg.RollMode, tg.Sources, tg.CriticalOnHit = advantage.ModeToProto[r.Mode], r.Shown, r.CriticalOnHit
+		r := t.read(t.facts.cs[j], t.aimed(*shape, tg.GetCombatantId()))
+		tg.RollMode, tg.Sources, tg.CriticalOnHit = r.Mode, r.Sources, r.CriticalOnHit
+		tg.AtDistance = t.entries(t.facts.cs[j], *shape)
 	}
+	if shape == nil || !t.facts.theatre {
+		return nil
+	}
+	return shape.far().Options(t.viewer.mayGoPast())
+}
+
+// read is how the attack rolls against the target, as the viewer may read it.
+func (t turnModes) read(target playdb.Combatant, shape attackShape) distance.Reading {
+	r := t.facts.attackMode(t.who, target, t.sheet.Traits, shape, t.ownTurn, t.viewer, t.names)
+	return distance.Reading{Mode: advantage.ModeToProto[r.Mode], Sources: r.Shown, CriticalOnHit: r.CriticalOnHit}
+}
+
+// aimed is the attack on the target with nothing said of the distance.
+func (t turnModes) aimed(shape attackShape, target string) attackShape {
+	if t.facts.theatre && target != t.who.ID {
+		aim, err := shape.far().Take(distance.Ask{Beside: t.facts.beside.Has(t.who.ID, target)})
+		if err == nil { // nothing said is never refused
+			shape.farFt = aim.Ft
+		}
+	}
+	return shape
+}
+
+// entries are the target's at_distance, nil on a map and for the combatant itself.
+func (t turnModes) entries(target playdb.Combatant, shape attackShape) []*playv1.TargetAtDistance {
+	if !t.facts.theatre || target.ID == t.who.ID {
+		return nil
+	}
+	return shape.far().Entries(t.viewer.mayGoPast(), t.facts.beside.Has(t.who.ID, target.ID), func(ft int32) distance.Reading {
+		shape.farFt = ft
+		return t.read(target, shape)
+	})
 }
 
 // spellModes is what the d20 rolls of a cast need, and keeps the circumstances of each
@@ -588,6 +636,8 @@ type spellModes struct {
 	spend bool
 	key   string
 	favor favorUse
+	// aims are the distances taken by target in a combat without a map (takeAims).
+	aims map[string]distance.Aim
 }
 
 // spellModes reads the combat for the d20 rolls of a cast.

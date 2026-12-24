@@ -217,6 +217,8 @@ type hitFacts struct {
 	usesLeft map[string]int32
 	// opportunity says an opportunity attack: a melee attack made from the square the mover left.
 	opportunity bool
+	// farFt is the distance taken for the attack in a combat without a map, 0 for none.
+	farFt int32
 	// planned are the damage parts of a creature's attack after its first, from the stat block's plan
 	// (plannedParts): each rolls with its own type.
 	planned []partRecord
@@ -247,6 +249,10 @@ func (h hitFacts) scene() combat.ExtraScene {
 // thrownAtRange says the attack is a melee weapon with a throwing range used on a target
 // farther than melee reach (SRD 5.1, "Ranged Attacks": it is then a ranged attack).
 func (h hitFacts) thrownAtRange() bool {
+	if h.farFt > 0 { // without a map, the distance taken says it
+		shape := shapeOfAttack(h.attack)
+		return !h.opportunity && shape.Thrown && shape.rangedAt(h.farFt, true)
+	}
 	return thrownAtRange(h.enc, h.attack, h.attacker, h.target, h.opportunity)
 }
 
@@ -1150,7 +1156,7 @@ func (s *Service) hitParts(ctx context.Context, c *combatTx, campaignID string, 
 	}
 	h := hitFacts{
 		attacker: attacker, target: target, sheet: sheet, attack: attack, weaponBonus: weaponBonus, mode: mode, disadvantaged: disadvantaged,
-		cs: in.cs, states: in.states, enc: c.enc, viewer: v, names: names, opportunity: opportunity, power: power,
+		cs: in.cs, states: in.states, enc: c.enc, viewer: v, names: names, opportunity: opportunity, power: power, farFt: c.far.Ft,
 	}
 	if h.targetHurt, err = s.isHurt(ctx, c, campaignID, target); err != nil {
 		return err

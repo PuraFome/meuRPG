@@ -5,6 +5,7 @@ package beside
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 )
 
@@ -260,4 +261,18 @@ func (s State) Listed(id, side string, listed []string, fighters []Fighter) (fac
 		return nil, nil
 	}
 	return f, changed
+}
+
+// With is the state with a and b beside each other, or not; s itself is left as it is.
+func (s State) With(a, b string, on bool) State {
+	out := maps.Clone(s)
+	if out == nil {
+		out = State{}
+	}
+	if !on {
+		delete(out, PairOf(a, b))
+	} else if _, had := out[PairOf(a, b)]; !had {
+		out[PairOf(a, b)] = false
+	}
+	return out
 }

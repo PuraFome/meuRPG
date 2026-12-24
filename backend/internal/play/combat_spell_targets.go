@@ -96,7 +96,7 @@ func (sc *spellTargetScene) targetsOf(e spellTargetEntry, sp link.Spell) *playv1
 	}
 	if sp.AttackType != "" { // a spell attack roll: the target's mode, as CastSpell settles it (SRD 5.1)
 		shape := shapeOfSpell(sp)
-		sc.modes.annotateShape(&shape, st.Targets)
+		st.Distances = sc.modes.annotateShape(&shape, st.Targets)
 	}
 	if spellIgnoresCover(sc.modes.sheet.Traits, sp) { // the caster's own feature, as CastSpell rolls it
 		for _, tg := range st.Targets {

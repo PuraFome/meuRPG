@@ -16,6 +16,8 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
+	"github.com/PuraFome/meuRPG/backend/internal/play/beside"
+	"github.com/PuraFome/meuRPG/backend/internal/play/distance"
 	"github.com/PuraFome/meuRPG/backend/internal/play/landing"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -50,6 +52,7 @@ type castAim struct {
 	id     string
 	darts  int
 	beyond bool // the player's mark "beyond reach" (#1475)
+	said   playv1.AttackDistance
 }
 
 // castCall is what CastSpell reads from its request, checked.
@@ -112,7 +115,7 @@ func (call *castCall) readTargets(req *playv1.CastSpellRequest) error {
 		if t.GetDarts() < 0 || t.GetDarts() > maxDartsPerTarget {
 			return connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("targets[%d].darts must be 0 to %d", i, maxDartsPerTarget))
 		}
-		call.targets = append(call.targets, castAim{id: id, darts: int(t.GetDarts()), beyond: t.GetBeyondReach()})
+		call.targets = append(call.targets, castAim{id: id, darts: int(t.GetDarts()), beyond: t.GetBeyondReach(), said: t.GetDistance()})
 	}
 	return nil
 }
@@ -328,7 +331,7 @@ func (f *castFlow) prepare(ctx context.Context) error {
 	}
 	f.aimAtCaster()
 	f.aimAtSteed()
-	for _, phase := range []func(context.Context) error{f.checkHitTargets, f.checkReleaseDice, f.checkPool, f.readModes, f.checkSpellAttack, f.checkFavor, f.heldBlocked, f.checkFavorHeld} {
+	for _, phase := range []func(context.Context) error{f.checkHitTargets, f.checkReleaseDice, f.checkPool, f.readModes, f.takeAims, f.checkSpellAttack, f.checkFavor, f.heldBlocked, f.checkFavorHeld} {
 		if err := phase(ctx); err != nil {
 			return err
 		}
@@ -708,6 +711,40 @@ func (f *castFlow) readModes(ctx context.Context) error {
 		f.sp.ToHit += bonusTotal(rollBonusesOf(f.out.modes.in.states, f.caster.ID, rules.RollAppliesAttack))
 	}
 	return err
+}
+
+// takeAims takes the distance of each target of a spell that rolls to hit, without a map; a spell with no
+// attack roll takes none (its mark is beyond_reach).
+func (f *castFlow) takeAims(ctx context.Context) error {
+	stored, err := f.c.storedBeside(ctx)
+	if err != nil {
+		return err
+	}
+	f.out.modes.aims = map[string]distance.Aim{}
+	for i, t := range f.targets {
+		switch {
+		case f.sp.AttackType != "":
+			if err := f.takeAimAt(stored, t.said, f.targs[i]); err != nil {
+				return err
+			}
+		case t.said != playv1.AttackDistance_ATTACK_DISTANCE_UNSPECIFIED:
+			return connect.NewError(connect.CodeInvalidArgument, errors.New("this spell makes no attack roll: leave distance out"))
+		}
+	}
+	return nil
+}
+
+// takeAimAt takes the distance to one target: beyond it, a player is refused and the master warned (RN-18).
+func (f *castFlow) takeAimAt(stored beside.State, said playv1.AttackDistance, target playdb.Combatant) error {
+	aim, err := distanceAim(isTheatre(f.c.enc), f.v.mayGoPast(), stored, shapeOfSpell(f.sp), said, f.caster, target)
+	if err != nil {
+		return err
+	}
+	f.out.modes.aims[target.ID] = aim
+	if !aim.Beyond() || f.v.answersForPlayer() {
+		return nil
+	}
+	return f.c.warn.Take(f.v.mayGoPast(), rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_SPELL_RANGE, Breaker: f.caster.ID, Target: target.ID}, errBeyondReach())
 }
 
 // checkRayRolls checks the physical d20s of the attack rolls (rays) of a spell attack: a single one takes d20_face or d20_faces,
@@ -1126,7 +1163,7 @@ func (f *castFlow) sealBeside(ctx context.Context) (err error) {
 		return err
 	}
 	if f.sp.AttackType != "" {
-		f.out.made.Beside, err = besideAfterMelee(ctx, f.c, shapeOfSpell(f.sp), f.caster, f.targs...)
+		f.out.made.Beside, err = besideAfterAttack(ctx, f.c, f.caster, f.out.modes.aims, f.targs...)
 	}
 	return err
 }

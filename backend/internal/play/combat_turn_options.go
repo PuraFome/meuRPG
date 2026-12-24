@@ -280,9 +280,9 @@ func listAttackTargets(res *playv1.GetTurnOptionsResponse, d *encounterData, v c
 		}
 		targets := targetsFor(terrain, d.cs, who, v, reachFt(a.GetAttack().GetRangeFt(), a.GetAttack().GetLongRangeFt()),
 			targetScope{theatre: isTheatre(d.enc), ownCaster: a.GetAttack().GetKind() == rulesv1.AttackKind_ATTACK_KIND_SPELL})
-		modes.annotate(a.GetAttack().GetKey(), targets)
+		distances := modes.annotate(a.GetAttack().GetKey(), targets)
 		modes.dropIgnoredCover(a.GetAttack().GetKey(), targets)
-		res.AttackTargets = append(res.AttackTargets, &playv1.AttackTargets{AttackKey: a.GetAttack().GetKey(), Targets: targets})
+		res.AttackTargets = append(res.AttackTargets, &playv1.AttackTargets{AttackKey: a.GetAttack().GetKey(), Targets: targets, Distances: distances})
 	}
 }
 
