@@ -152,7 +152,7 @@ export class CastCaller {
           this.host.fav?.spent();
         } else if (this.host.windowClosed && windowClosedRefusal(err)) {
           this.host.windowClosed();
-        } else {
+        } else if (!this.area.flow?.refuseCast(err)) {
           this.s.error.set(
             this.host.fav?.refused(err) ??
               releaseRefusal(err, 'conjurar a magia', this.host.reactor),

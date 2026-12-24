@@ -3,9 +3,11 @@ import { computed, signal } from '@angular/core';
 import {
   AreaPlacement,
   type Combatant,
+  EncounterBlockedReason,
   type PreviewSpellAreaResponse,
   type SpellTargets,
 } from '../../../gen/meurpg/play/v1/combat_pb';
+import { occupiedText } from './area-text';
 import type { AreaChoice } from './combat-client-types';
 import { combatErrorMessage, encounterBlocked } from './combat-errors';
 import type { Square } from './combat-grid';
@@ -63,6 +65,9 @@ export function ownSquareOf(
  *   wall), and the warnings come from its list. Only the answer for the latest place counts.
  * - Confirming opens step 2 ("Quem está na área") with that answer; "Mudar o local" goes back with the point where it was.
  *
+ * A sphere that takes a free square (Flaming Sphere) refuses a held one: the point is taken away, `refused` keeps the square
+ * for the map to draw and the server's answer says who holds it.
+ *
  * Nothing is spent until the cast itself, and the server works the area out again then. A sphere centered on the caster has
  * nothing to place: `start()` goes straight to its list. When it keeps a zone, the caster's `own` square goes as the point.
  */
@@ -77,6 +82,8 @@ export class AreaFlow {
   /** "Confirmar local" waits for the preview. */
   readonly busy = signal(false);
   readonly error = signal('');
+  /** The square the server refused because a creature holds it, until another is placed; `error` says so. */
+  readonly refused = signal<Square | null>(null);
   /** The wall being laid (Wall of Fire: shape, direction, length, side), sent with every preview and with the cast; `null`
    * for any other area. It changes only while the map step is open. */
   readonly wall = signal<WallChoice | null>(null);
@@ -128,6 +135,8 @@ export class AreaFlow {
     ) => Promise<PreviewSpellAreaResponse>,
     laysWall = false,
     private readonly own: Square | null = null,
+    /** The name of a combatant the viewer has, for the refusal of a held square. */
+    private readonly nameOf: (id: string) => string | undefined = () => undefined,
   ) {
     if (laysWall) {
       this.wall.set(newWall(false));
@@ -153,6 +162,7 @@ export class AreaFlow {
     this.placed.set(pick);
     this.preview.set(null);
     this.error.set('');
+    this.refused.set(null);
     if (pick) {
       void this.load();
     } else {
@@ -200,7 +210,7 @@ export class AreaFlow {
         return seq === this.seq ? res : null;
       },
       (err: unknown) => {
-        if (seq === this.seq) {
+        if (seq === this.seq && !this.refuseHeld(err)) {
           // A point the server refuses (out of range) is placed again by the caster, as a tap outside the range is.
           if (encounterBlocked(err)) {
             this.placed.set(null);
@@ -216,6 +226,33 @@ export class AreaFlow {
       }
     });
     return this.pending;
+  }
+
+  /** A square a creature holds, as the preview or the cast refused it: the point goes away and the map step stays usable. */
+  private refuseHeld(err: unknown): boolean {
+    const blocked = encounterBlocked(err);
+    const area = this.choice();
+    const square = area && 'origin' in area ? area.origin : null;
+    if (blocked?.reason !== EncounterBlockedReason.SQUARE_OCCUPIED || !square) {
+      return false;
+    }
+    this.placed.set(null);
+    this.preview.set(null);
+    this.refused.set(square);
+    this.error.set(occupiedText(blocked.combatantIds.flatMap((id) => this.nameOf(id) ?? [])));
+    return true;
+  }
+
+  /** The cast itself refused the square (a creature came to it since the preview): back to the map step. `false` for any other
+   * refusal. */
+  refuseCast(err: unknown): boolean {
+    if (!this.refuseHeld(err)) {
+      return false;
+    }
+    this.seq++;
+    this.loading.set(false);
+    this.step.set('place');
+    return true;
   }
 
   /** "Confirmar local" (or the second tap): the list of who is inside, once the server answered for this place. */

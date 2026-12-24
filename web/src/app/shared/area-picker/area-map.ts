@@ -24,42 +24,39 @@ import {
   type TargetInReach,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { type AreaPick, samePick } from '../../core/combat/area-flow';
-import {
-  announcement,
-  beforeHint,
-  centerLabel,
-  mapLabelOf,
-  outOfRangeText,
-  placedHint,
-} from '../../core/combat/area-text';
+import { announcement, centerLabel, mapLabelOf, outOfRangeText } from '../../core/combat/area-text';
 import type { Square } from '../../core/combat/combat-grid';
 import { BURNING_PATTERN, zonePattern } from '../../core/combat/zone-pattern';
 import {
   type AreaShape,
   type Direction,
-  beyondRange,
   directionWord,
   cellsPath,
   outlinePath,
   rangeFt,
-  toward,
 } from '../../core/combat/spell-area';
 import type { MapLayers } from '../../core/maps/layers';
 import type { Vision } from '../../core/maps/vision';
-import { type WallChoice, wallHint, wallZoneView } from '../../core/combat/spell-wall';
+import { type WallChoice, wallZoneView } from '../../core/combat/spell-wall';
 import { metersText } from '../../core/units';
-import { CombatMap, type CombatMapImage } from '../combat-map/combat-map';
+import { CombatMap, type Chosen, type CombatMapImage } from '../combat-map/combat-map';
 import { ZoneLayer } from '../combat-map/zone-layer/zone-layer';
 import { ZoneSwatch } from '../combat-map/zone-layer/zone-swatch';
 import { CombatantToken } from '../combatant-token/combatant-token';
 import { MapLayersLegend } from '../map-layers/map-layers-legend';
 import { AreaAnnouncer } from './area-announcer';
+import { mapHint } from './area-hint';
+import { nearPaths } from './area-near';
+import { AreaNudge } from './area-nudge';
+import { AreaZoom } from './area-zoom';
 import {
   BIG_MAP_COLUMNS,
   ZOOM_CELLS,
   areaLine,
+  beyondPath,
+  pickOf,
   clampSquare,
-  outlineOf,
+  templateOf,
   edgeMarkOf,
   squareUnder,
   arrowPick,
@@ -94,6 +91,8 @@ let nextId = 0;
   selector: 'app-area-map',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    AreaNudge,
+    AreaZoom,
     CombatMap,
     CombatantToken,
     MapLayersLegend,
@@ -126,6 +125,11 @@ export class AreaMap {
   readonly rangeFt = input(0);
   readonly placed = input<AreaPick | null>(null);
   readonly preview = input<PreviewSpellAreaResponse | null>(null);
+  /** How far from the area a creature is near it (Flaming Sphere, 5); 0 for any other area. The squares near the placed one
+   * are drawn as the server answered them. */
+  readonly nearFt = input(0);
+  /** The square refused because a creature holds it: framed as refused until another is picked. */
+  readonly refused = input<Square | null>(null);
   /** Step 2: the map only shows the area, and takes no tap. */
   readonly readOnly = input(false);
   /** The creatures the caster sees, with their distances (`SpellTargets.targets`): the list of "Centrar em…". */
@@ -154,7 +158,6 @@ export class AreaMap {
   protected readonly hover = signal<AreaPick | null>(null);
   /** The zoom step of a big map (0 fits it to the screen). */
   protected readonly zoom = signal(0);
-  protected readonly lastZoom = ZOOM_CELLS.length - 1;
   protected readonly zoomable = computed(
     () => !this.readOnly() && this.columns() > BIG_MAP_COLUMNS,
   );
@@ -227,7 +230,22 @@ export class AreaMap {
     }
     return p && this.filled()
       ? p.squares.map((q) => ({ col: q.col, row: q.row }))
-      : outlineOf(this.shown(), this.caster(), this.area(), this.columns(), this.rows());
+      : templateOf(
+          this.shown(),
+          this.caster(),
+          this.area(),
+          this.columns(),
+          this.rows(),
+          this.nearFt() > 0,
+        );
+  });
+  /** The squares near the placed sphere, as the server answered them. */
+  protected readonly near = computed(() =>
+    nearPaths(this.filled() ? this.preview() : null, this.squares(), this.nearFt()),
+  );
+  protected readonly refusedFrame = computed<Chosen | null>(() => {
+    const square = this.refused();
+    return square && !this.placed() ? { square, refused: true } : null;
   });
   /** The wall the server laid for the placed start, as the zone the map draws (bricks and the burning side's arrows). */
   protected readonly wallZones = computed(() => {
@@ -268,13 +286,9 @@ export class AreaMap {
     areaLine(this.caster(), this.origin(), this.columns(), this.rows()),
   );
   /** The squares beyond the range, dimmed (a point spell with a range). */
-  protected readonly dimPath = computed(() => {
-    const caster = this.caster();
-    const range = this.rangeFt();
-    return caster && this.isPoint() && range > 0
-      ? cellsPath(beyondRange(caster, range, this.columns(), this.rows()))
-      : '';
-  });
+  protected readonly dimPath = computed(() =>
+    this.isPoint() ? beyondPath(this.caster(), this.rangeFt(), this.columns(), this.rows()) : '',
+  );
   protected readonly rangeText = computed(() => metersText(this.rangeFt()));
   protected readonly hasHidden = computed(
     () => this.master() && this.combatants().some((c) => c.placed && c.hidden),
@@ -282,18 +296,14 @@ export class AreaMap {
 
   protected readonly hint = computed(() => {
     const pick = (this.hoverByKey() ? this.hover() : null) ?? this.placed();
-    const wall = this.wall();
-    if (wall) {
-      return wallHint(wall, !!pick);
-    }
-    if (!pick) {
-      return beforeHint(this.placement(), this.area());
-    }
-    return placedHint(
-      this.placement(),
-      this.distanceOf(pick),
-      pick.kind === 'direction' ? pick.direction : null,
-    );
+    return mapHint(pick, {
+      placement: this.placement(),
+      area: this.area(),
+      wall: this.wall(),
+      nearFt: this.nearFt(),
+      rangeFt: this.rangeFt(),
+      distanceFt: pick ? this.distanceOf(pick) : 0,
+    });
   });
   protected readonly mapLabel = computed(() =>
     mapLabelOf(this.spell(), this.placement(), this.wall()),
@@ -331,14 +341,14 @@ export class AreaMap {
     return pick.kind === 'point' && caster ? rangeFt(caster, pick.square) : 0;
   }
 
-  /** The pick a square makes: the square itself for a point, the direction toward it for a shape out of the caster. */
+  /** The refused square as a pick: where the arrows and the step buttons start from. */
+  private pickAtRefused(): AreaPick | null {
+    return this.refused() && this.pickAt(this.refused()!);
+  }
+
+  /** The pick a square makes on this map. */
   private pickAt(square: Square): AreaPick | null {
-    if (this.isPoint()) {
-      return { kind: 'point', square };
-    }
-    const caster = this.caster();
-    const direction = caster ? toward(caster, square) : null;
-    return direction ? { kind: 'direction', direction } : null;
+    return pickOf(square, this.isPoint(), this.caster());
   }
 
   /** A tap (or Enter, or a pick in the list) on a place: places it, confirms it when it is the placed one, or refuses it. */
@@ -429,7 +439,7 @@ export class AreaMap {
     }
     const next = arrowPick(
       event,
-      this.hover() ?? this.placed(),
+      this.hover() ?? this.placed() ?? this.pickAtRefused(),
       this.caster(),
       this.isPoint(),
       this.columns(),
@@ -442,10 +452,6 @@ export class AreaMap {
     }
   }
 
-  protected zoomBy(delta: 1 | -1): void {
-    this.zoom.update((z) => Math.min(this.lastZoom, Math.max(0, z + delta)));
-  }
-
   private setHover(pick: AreaPick | null, byKey: boolean): void {
     this.hoverByKey.set(byKey);
     this.hover.set(pick);
@@ -453,7 +459,7 @@ export class AreaMap {
 
   /** "Ajustar o ponto, um quadrado por toque": moves the placed point one square, as a tap there. */
   protected nudge(dc: number, dr: number): void {
-    const pick = this.placed();
+    const pick = this.placed() ?? this.pickAtRefused();
     if (pick?.kind !== 'point') {
       return;
     }
@@ -479,6 +485,7 @@ export class AreaMap {
         this.distanceOf(pick),
         pick.kind === 'direction' ? pick.direction : null,
         seen,
+        this.nearFt() > 0,
       ),
     );
   }

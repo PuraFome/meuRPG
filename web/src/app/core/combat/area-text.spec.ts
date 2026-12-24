@@ -18,6 +18,9 @@ import {
   nobodyText,
   outOfRangeText,
   shapeText,
+  nearBeforeHint,
+  nearWords,
+  occupiedText,
 } from './area-text';
 
 const plain = (t: string) => t.replace(/ /g, ' ');
@@ -151,5 +154,38 @@ describe('what the area picker says', () => {
 
   it('says a released readied spell spends only the reaction: its slot went at Ready (#857)', () => {
     expect(nobodyText(true, 3, false, true).rest).toBe('A magia gasta a sua reação mesmo assim.');
+  });
+});
+
+describe('the words of a sphere with squares near it', () => {
+  const plainText = (t: string) => t.replace(/\u00a0/g, ' ');
+
+  it('says it across, asks for a free square and says when the save comes', () => {
+    const ball = { shape: SpellAreaShape.SPHERE, sizeFt: 5, widthFt: 0 };
+    expect(plainText(shapeText(ball, true))).toBe('esfera de 1,5 m');
+    expect(plainText(shapeText(ball))).toBe('esfera de 1,5 m de raio');
+    expect(plainText(nearBeforeHint(60))).toBe('Toque num espaço livre a até 18 m de você.');
+    expect(plainText(nearWords(5)!.note)).toBe(
+      'Quem terminar o turno a até 1,5 m da esfera faz o teste.',
+    );
+    expect(nearWords(0)).toBeNull();
+  });
+
+  it('names who holds a square, one or more', () => {
+    expect(plainText(occupiedText(['Goblin 1', 'Tor']))).toBe(
+      'Goblin 1 e Tor estão nesse espaço. Escolha um espaço livre.',
+    );
+  });
+
+  it('says on each row that the creature is near the sphere, the caster too', () => {
+    const targets = [
+      create(AreaTargetSchema, { combatantId: 'g2', label: 'Goblin 2', distanceFt: 30 }),
+      create(AreaTargetSchema, { combatantId: 'b', label: 'Brisa', self: true }),
+    ];
+    const rows = areaRows(targets, true, 'Destreza', AreaPlacement.POINT, true, 5);
+    expect(rows.map((r) => [plainText(r.distance), r.cover])).toEqual([
+      ['a 1,5 m da esfera', ''],
+      ['a 1,5 m da esfera', ''],
+    ]);
   });
 });

@@ -30,6 +30,9 @@ import {
 import { TableRulesClient } from '../../../../core/campaigns/table-rules';
 import { AreaFlow, ownSquareOf } from '../../../../core/combat/area-flow';
 import {
+  INSIDE_WORDS,
+  NEAR_STEP_ONE,
+  nearWords,
   areaRows,
   confirmLabel,
   countText,
@@ -180,10 +183,23 @@ export class MasterAreaCast {
     (area, wall) => this.preview(area, wall),
     laysWall(this.data.spellKey),
     ownSquareOf(this.data.targets, this.data.caster),
+    (id) => this.combatants().find((c) => c.id === id)?.label,
   );
+  /** How far from the area a creature is near it (Flaming Sphere): its own words, and nothing hit by the cast. */
+  protected readonly nearFt = this.data.targets.nearFt;
+  private readonly near = nearWords(this.nearFt);
+  protected readonly words = this.near ?? {
+    ...INSIDE_WORDS,
+    stepTwo: 'Quem está na área (você vê todos)',
+    heading: 'Na área',
+  };
   /** The spell lays a wall (Muralha de Fogo): "Onde fica", with its shape, length and burning side. */
   protected readonly lays = !!this.flow.wall();
-  protected readonly stepOne = this.lays ? 'Onde fica' : stepOneTitle(this.placement);
+  protected readonly stepOne = this.lays
+    ? 'Onde fica'
+    : this.data.targets.nearFt > 0
+      ? NEAR_STEP_ONE
+      : stepOneTitle(this.placement);
   protected readonly confirmText = this.lays ? WALL_NEXT : confirmLabel(this.placement);
 
   /** `PreviewSpellArea` for the placed area; a wall (Muralha de Fogo) goes as the last argument. */
@@ -256,7 +272,7 @@ export class MasterAreaCast {
         0,
         '',
         '',
-        shapeText(this.area),
+        shapeText(this.area, !!this.near),
       ),
     ];
     if (this.data.slot) {
@@ -275,6 +291,7 @@ export class MasterAreaCast {
           saveAbility(this.details()),
           this.placement,
           this.hitsNobody,
+          this.nearFt,
         )
       : [];
   });
@@ -283,12 +300,14 @@ export class MasterAreaCast {
     const p = this.flow.preview();
     return p && !this.hitsNobody ? masterAllyWarning(p.targets, this.data.caster.label) : null;
   });
-  protected readonly hidden = computed(
-    () =>
-      this.flow
-        .preview()
-        ?.targets.filter((t) => t.hidden)
-        .map((t) => t.label) ?? [],
+  /** The hidden creatures the cast hits: none for a sphere, whose cast hits nobody and only lists who is near. */
+  protected readonly hidden = computed(() =>
+    this.near
+      ? []
+      : (this.flow
+          .preview()
+          ?.targets.filter((t) => t.hidden)
+          .map((t) => t.label) ?? []),
   );
   /** The switch's value: the master's choice, else the table's rule (on unless it keeps them hidden). */
   protected readonly reveal = computed(
@@ -311,7 +330,7 @@ export class MasterAreaCast {
       : `Continua${names.length === 1 ? '' : 'm'} escondida${names.length === 1 ? '' : 's'} para os jogadores. Começa na regra da mesa (${rule}).`;
   });
   protected readonly nobody = computed(() =>
-    this.flow.nobody() && !this.flow.nobodyAccepted()
+    !this.near && this.flow.nobody() && !this.flow.nobodyAccepted()
       ? nobodyText(true, this.data.slot?.level ?? 0, false, !!this.release)
       : null,
   );
@@ -403,7 +422,7 @@ export class MasterAreaCast {
     } catch (err) {
       if (this.watch && windowClosedRefusal(err)) {
         this.watch.closedByServer();
-      } else {
+      } else if (!this.flow.refuseCast(err)) {
         this.error.set(releaseRefusal(err, 'conjurar a magia', this.release?.reactorLabel));
       }
     } finally {

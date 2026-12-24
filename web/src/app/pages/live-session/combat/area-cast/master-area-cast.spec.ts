@@ -280,3 +280,26 @@ describe("MasterAreaCast: the master casts an NPC's area spell", () => {
     expect(close).toHaveBeenCalledWith(true);
   });
 });
+
+describe('MasterAreaCast: Flaming Sphere', () => {
+  it("has the sphere's words, no ally warning and no switch for the hidden one near it", async () => {
+    const targets = create(SpellTargetsSchema, {
+      placement: AreaPlacement.POINT,
+      areaShape: SpellAreaShape.SPHERE,
+      areaSizeFt: 5,
+      rangeFt: 60,
+      castHitsNobody: true,
+      nearFt: 5,
+    });
+    const { el } = await open(HiddenAreaHitRule.REVEAL, true, '', false, undefined, targets);
+    const text = plain(el.textContent);
+    expect(text).toContain('Onde ela aparece');
+    expect(text).toContain('Quem está perto dela');
+    expect(text).toContain('Quem você vê perto dela');
+    expect(text).toContain('a 1,5 m da esfera');
+    expect(text).toContain('Quem terminar o turno a até 1,5 m da esfera faz o teste.');
+    expect(text).not.toContain('na área');
+    expect(el.querySelector('[role="switch"]')).toBeNull();
+    expect(el.querySelector('app-area-notice')).toBeNull();
+  });
+});

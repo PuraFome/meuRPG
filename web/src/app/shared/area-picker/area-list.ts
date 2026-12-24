@@ -17,7 +17,9 @@ import { CombatantToken } from '../combatant-token/combatant-token';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CombatantToken, MatIconModule],
   template: `
-    @if (!nobody()) {
+    @if (!nobody() && empty() && rows().length === 0) {
+      <p class="note">{{ empty() }}</p>
+    } @else if (!nobody()) {
       <div class="head">
         <h4 class="head__title">{{ heading() }}</h4>
         <span class="head__count">{{ count() }}</span>
@@ -69,6 +71,10 @@ export class AreaList {
   readonly note = input('');
   /** The cast hits nobody: the live line says the count alone, with nothing about who is an ally. */
   readonly countOnly = input(false);
+  /** Where the listed creatures are, for the live line. */
+  readonly where = input('na área');
+  /** With nobody listed and nothing to confirm (a sphere with squares near it), this sentence stands for the list. */
+  readonly empty = input('');
   /** The ids drawn as an NPC's square and as a player's creature. */
   readonly npcs = input<ReadonlySet<string>>(new Set());
   readonly creatures = input<ReadonlySet<string>>(new Set());
@@ -79,8 +85,11 @@ export class AreaList {
       return '';
     }
     const n = this.rows().length;
+    if (n === 0 && this.empty()) {
+      return this.empty();
+    }
     const allies = this.rows().filter((r) => r.ally);
-    const base = `${n} ${n === 1 ? 'criatura' : 'criaturas'} na área`;
+    const base = `${n} ${n === 1 ? 'criatura' : 'criaturas'} ${this.where()}`;
     if (allies.length === 0 || this.countOnly()) {
       return base;
     }

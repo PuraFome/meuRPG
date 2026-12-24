@@ -9,8 +9,11 @@ import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1
 import {
   AreaPlacement,
   CombatantKind,
+  EncounterBlockedReason,
+  EncounterBlockedSchema,
   PreviewSpellAreaResponseSchema,
   SpellTargetsSchema,
+  TargetInReachSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import {
   Ability,
@@ -425,5 +428,93 @@ describe('CastSheet: an area spell without a map', () => {
     await settle();
     expect(castSpell).toHaveBeenCalledTimes(1);
     expect((castSpell.mock.calls[0] as unknown[])[5]).toEqual([]);
+  });
+});
+
+describe('CastSheet: Flaming Sphere', () => {
+  const sphereTargets = create(SpellTargetsSchema, {
+    spellKey: 'spell:flaming-sphere',
+    placement: AreaPlacement.POINT,
+    areaShape: SpellAreaShape.SPHERE,
+    areaSizeFt: 5,
+    rangeFt: 60,
+    keepsArea: true,
+    castHitsNobody: true,
+    nearFt: 5,
+  });
+
+  it('says where it appears, lists who is near with no ally warning and asks no confirmation of nobody', async () => {
+    const { el, button, placeAt, settle } = await open({
+      targets: sphereTargets,
+      answer: preview([{ id: 't', label: 'Toren', ally: true }]),
+    });
+    expect(plain(el.textContent)).toContain('Onde ela aparece');
+    expect(plain(el.textContent)).toContain('Toque num espaço livre a até 18 m de você.');
+    await placeAt(6, 4);
+    button('Confirmar local')!.click();
+    await settle();
+    const text = plain(el.textContent);
+    expect(text).toContain('Quem está perto dela');
+    expect(plain(el.querySelector('app-area-list')?.textContent)).toContain(
+      'Quem você vê perto dela',
+    );
+    expect(text).toContain('a 1,5 m da esfera');
+    expect(text).toContain('Aliado');
+    expect(el.querySelector('app-area-notice')).toBeNull();
+    expect(plain(el.querySelector('[role="note"]')?.textContent)).toContain(
+      'A conjuração não atinge ninguém. Quem terminar o turno a até 1,5 m da esfera faz o teste.',
+    );
+  });
+
+  it('with nobody near, says so and casts without "mesmo assim"', async () => {
+    const { el, button, placeAt, settle } = await open({ targets: sphereTargets });
+    await placeAt(6, 4);
+    button('Confirmar local')!.click();
+    await settle();
+    expect(plain(el.querySelector('app-area-list')?.textContent)).toContain(
+      'Ninguém que você vê está perto dela.',
+    );
+    expect(plain(el.textContent)).not.toContain('na área');
+    expect(button('Conjurar mesmo assim')).toBeUndefined();
+    expect(button('Conjurar Bola de Fogo')).toBeDefined();
+  });
+
+  it('goes back to the map when the cast refuses the square', async () => {
+    const castSpell = vi.fn().mockRejectedValue(
+      new ConnectError('held', Code.FailedPrecondition, undefined, [
+        {
+          desc: EncounterBlockedSchema,
+          value: create(EncounterBlockedSchema, {
+            reason: EncounterBlockedReason.SQUARE_OCCUPIED,
+            combatantIds: ['g1'],
+          }),
+        },
+      ]),
+    );
+    const { el, button, placeAt, settle } = await open({ targets: sphereTargets, castSpell });
+    await placeAt(6, 4);
+    button('Confirmar local')!.click();
+    await settle();
+    button('Conjurar Bola de Fogo')!.click();
+    await settle();
+    expect(plain(el.querySelector('[role="alert"]')?.textContent)).toContain(
+      'Goblin 1 está nesse espaço. Escolha um espaço livre.',
+    );
+    expect(button('Confirmar local')!.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('words the list as near, not inside, without a map', async () => {
+    const { el } = await open({
+      map: false,
+      targets: create(SpellTargetsSchema, {
+        ...sphereTargets,
+        placement: AreaPlacement.UNSPECIFIED,
+        targets: [create(TargetInReachSchema, { combatantId: 'g1', label: 'Goblin 1' })],
+      }),
+    });
+    const text = plain(el.textContent);
+    expect(text).toContain('Quem você vê perto dela');
+    expect(text).toContain('Quem terminar o turno a até 1,5 m da esfera faz o teste.');
+    expect(text).not.toContain('na área');
   });
 });

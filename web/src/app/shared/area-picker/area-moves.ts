@@ -1,6 +1,14 @@
 import type { AreaPick } from '../../core/combat/area-flow';
 import { type Square, arrowStep, squareAt, squareCenter } from '../../core/combat/combat-grid';
-import { type AreaShape, areaSquares, rangeFt, rotate } from '../../core/combat/spell-area';
+import {
+  type AreaShape,
+  areaSquares,
+  beyondRange,
+  cellsPath,
+  rangeFt,
+  rotate,
+  toward,
+} from '../../core/combat/spell-area';
 import { metersFixed } from '../../core/units';
 
 /** Half a square: from a square's corner to its center, or to its side. */
@@ -179,4 +187,38 @@ export function arrowPick(
 /** A point farther from the caster than the spell's range (0: no range). */
 export function beyondReach(pick: AreaPick, caster: Square, range: number): boolean {
   return pick.kind === 'point' && range > 0 && rangeFt(caster, pick.square) > range;
+}
+
+/** The pick a square makes: the square itself for a point, the direction toward it for a shape out of the caster. */
+export function pickOf(square: Square, isPoint: boolean, caster: Square | null): AreaPick | null {
+  if (isPoint) {
+    return { kind: 'point', square };
+  }
+  const direction = caster ? toward(caster, square) : null;
+  return direction ? { kind: 'direction', direction } : null;
+}
+
+/** The path over the squares beyond a point spell's range; `''` with no range or no caster on the map. */
+export function beyondPath(
+  caster: Square | null,
+  range: number,
+  columns: number,
+  rows: number,
+): string {
+  return caster && range > 0 ? cellsPath(beyondRange(caster, range, columns, rows)) : '';
+}
+
+/** The squares the picker draws for a pick before or without the server's answer. With `ownSquare` (a sphere that has squares
+ * near it) a point covers its own square alone. */
+export function templateOf(
+  pick: AreaPick | null,
+  caster: Square | null,
+  area: AreaShape,
+  columns: number,
+  rows: number,
+  ownSquare: boolean,
+): readonly Square[] {
+  return ownSquare && pick?.kind === 'point'
+    ? [pick.square]
+    : outlineOf(pick, caster, area, columns, rows);
 }

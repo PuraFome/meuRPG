@@ -97,6 +97,8 @@
               [placed]="f.placed()"
               [preview]="f.preview()"
               [seen]="data.targets?.targets ?? []"
+              [nearFt]="ar.nearFt"
+              [refused]="f.refused()"
               [wall]="f.wall()"
               [autofocus]="true"
               (place)="f.place($event)"
@@ -140,11 +142,15 @@
               [placed]="f.placed()"
               [preview]="f.preview()"
               [wall]="f.wall()"
+              [nearFt]="ar.nearFt"
               [readOnly]="true"
             />
           }
           <app-area-list
             [rows]="ar.rows()"
+            [heading]="ar.words.heading"
+            [empty]="ar.words.empty"
+            [where]="ar.words.where"
             [count]="ar.count()"
             [nobody]="ar.asks() ? ar.nobodyLine() : null"
             [note]="ar.coverNote()"
@@ -168,10 +174,10 @@
             <app-area-notice [notice]="areaNotice" />
           }
         </div>
-        <app-area-cast-note [shown]="ar.noted()" />
+        <app-area-cast-note [shown]="ar.noted()" [more]="ar.words.note" />
         @if (f.error()) {
           <div class="mr-notice mr-notice--danger" role="alert">
-            <mat-icon aria-hidden="true">error</mat-icon>
+            <mat-icon aria-hidden="true">{{ f.refused() ? 'block' : 'error' }}</mat-icon>
             <p>{{ f.error() }}</p>
           </div>
         }
@@ -179,6 +185,7 @@
         <app-cast-targets
           [rows]="ch.targetRows()"
           [rule]="ch.rule()"
+          [heading]="ar.words.targetsHeading"
           [chosen]="s.chosen()"
           [dealt]="s.dealt()"
           [total]="ch.dartsTotal()"
@@ -212,7 +219,7 @@
           }
         </div>
       }
-      <app-area-cast-note [shown]="ar.listNoted()" />
+      <app-area-cast-note [shown]="ar.listNoted()" [more]="ar.words.note" />
       @if (s.teleportFt > 0 && data.map; as m) {
         <!-- A teleport spell on the map (Passo Nebuloso): the player picks the square they land on. -->
         <app-teleport-map

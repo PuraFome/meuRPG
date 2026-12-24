@@ -5,6 +5,10 @@ import { ActionEconomy, SpellAreaShape } from '../../../../../gen/meurpg/rules/v
 import { damageDice, saveAbility } from '../../../../core/combat/cast-flow';
 import { AreaFlow, ownSquareOf } from '../../../../core/combat/area-flow';
 import {
+  type AreaListWords,
+  INSIDE_WORDS,
+  NEAR_STEP_ONE,
+  nearWords,
   allyWarning,
   areaRows,
   confirmLabel,
@@ -23,7 +27,16 @@ import type { CastState } from './cast-state';
 import { coverNoteOf } from './cast-sheet-view';
 
 /** What the two steps say: a wall has its own words and a strip of both steps; any other area keeps one heading at a time. */
-function stepWords(wall: boolean, placement: AreaPlacement) {
+function stepWords(wall: boolean, placement: AreaPlacement, near: AreaListWords | null) {
+  if (near && placement === AreaPlacement.POINT) {
+    return {
+      one: NEAR_STEP_ONE,
+      two: near.stepTwo,
+      all: [NEAR_STEP_ONE, near.stepTwo] as readonly string[],
+      next: confirmLabel(placement),
+      notPlaced: notPlacedReason(placement),
+    };
+  }
   if (wall) {
     return {
       one: WALL_STEPS[0],
@@ -80,6 +93,10 @@ export class CastArea {
   );
   /** The cast lays a zone and hits nobody (Spirit Guardians): a neutral note, and no warning or cover. */
   readonly hitsNobody: boolean;
+  /** How far from the area a creature is near it (Flaming Sphere); 0 for any other spell. */
+  readonly nearFt: number;
+  /** The words of the list, the sphere's own when it has squares near it. */
+  readonly words: AreaListWords;
   /** The note is drawn at step 2 alone. */
   readonly noted = computed(() => this.hitsNobody && this.flow?.step() === 'list');
   /** Where nothing is placed (no map) there are no steps: the note goes with the list. */
@@ -93,6 +110,7 @@ export class CastArea {
           saveAbility(this.s.details()),
           this.placement,
           this.hitsNobody,
+          this.nearFt,
         )
       : [];
   });
@@ -120,7 +138,9 @@ export class CastArea {
     this.hitsNobody ? '' : coverNoteOf(this.flow?.preview(), this.s.data.name),
   );
   /** The area waits for the caster's "Conjurar mesmo assim" (nobody in it) before the cast can be sent. */
-  readonly asks = computed(() => !!this.flow && this.flow.nobody() && !this.flow.nobodyAccepted());
+  readonly asks = computed(
+    () => !!this.flow && !this.nearFt && this.flow.nobody() && !this.flow.nobodyAccepted(),
+  );
 
   constructor(
     private readonly s: CastState,
@@ -128,6 +148,9 @@ export class CastArea {
   ) {
     const { data } = s;
     this.hitsNobody = !!data.targets?.castHitsNobody;
+    this.nearFt = data.targets?.nearFt ?? 0;
+    const near = nearWords(this.nearFt);
+    this.words = near ?? INSIDE_WORDS;
     this.placement = data.map && data.targets ? data.targets.placement : AreaPlacement.UNSPECIFIED;
     this.flow =
       this.placement === AreaPlacement.UNSPECIFIED
@@ -150,13 +173,14 @@ export class CastArea {
               data.targets,
               this.combatants().find((c) => c.id === data.casterId),
             ),
+            (id) => this.combatants().find((c) => c.id === id)?.label,
           );
     this.shape = {
       shape: data.targets?.areaShape ?? SpellAreaShape.UNSPECIFIED,
       sizeFt: data.targets?.areaSizeFt ?? 0,
       widthFt: data.targets?.areaWidthFt ?? 0,
     };
-    const words = stepWords(!!this.flow?.wall(), this.placement);
+    const words = stepWords(!!this.flow?.wall(), this.placement, near);
     this.stepOne = words.one;
     this.stepTwo = words.two;
     this.steps = words.all;

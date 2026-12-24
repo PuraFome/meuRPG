@@ -34,7 +34,7 @@ export class AreaNotice {
     @if (shown()) {
       <div class="mr-notice mr-notice--neutral" role="note">
         <mat-icon aria-hidden="true">info</mat-icon>
-        <p><strong>A conjuração não atinge ninguém.</strong></p>
+        <p><strong>A conjuração não atinge ninguém.</strong> {{ more() }}</p>
       </div>
     }
   `,
@@ -46,4 +46,6 @@ export class AreaNotice {
 })
 export class AreaCastNote {
   readonly shown = input(false);
+  /** When the area's save comes, if the spell has words for it. */
+  readonly more = input('');
 }

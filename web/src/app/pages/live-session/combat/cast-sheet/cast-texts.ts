@@ -84,7 +84,7 @@ export class CastTexts {
       this.choices.dartsTotal(),
       data.cantripDice,
       this.choices.damageType(),
-      this.area.flow ? shapeText(this.area.shape) : '',
+      this.area.flow ? shapeText(this.area.shape, this.area.nearFt > 0) : '',
     );
   });
   readonly labels = computed(() => {
