@@ -20,7 +20,7 @@ import (
 // database.
 
 const (
-	walkToCol = 14 // the walk passes wallCol
+	walkToCol = 14 // the walk passes walkStop
 	walkStop  = 13 // the square the goblin or the wall holds
 )
 
@@ -107,6 +107,9 @@ func TestCannonCommandWalkIntoAHiddenCreatureDoesNotNameIt(t *testing.T) {
 	for name, got := range map[string]hiddenWalk{"the hidden creature": creature, "the unknown wall": walled} {
 		if !got.stoppedEarly || got.col != walkStop-1 {
 			t.Errorf("with %s the cannon ends on col %d, stopped early %v; want col %d and true", name, got.col, got.stoppedEarly, walkStop-1)
+		}
+		if s := got.stored; !s.OwnerBonus || !s.Commanded || s.MovedDft <= 0 {
+			t.Errorf("with %s the order goes with the walk: stored = %+v, want the owner's bonus spent, commanded and MovedDft above 0", name, s)
 		}
 	}
 	if creature.stored != walled.stored {
