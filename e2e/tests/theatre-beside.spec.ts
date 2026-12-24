@@ -59,6 +59,17 @@ test(
       const mine = p.locator('app-no-map-panel');
       await expect(mine.getByText('Ninguém junto de você.')).toBeVisible();
 
+      // On a short phone the editor opens whole, its head under the app bar and not behind it.
+      await m.setViewportSize({ width: 390, height: 640 });
+      await m.getByRole('button', { name: 'Mudar onde Toren está' }).click();
+      const bar = m.getByRole('banner');
+      await expect(m.locator('app-where-editor').getByRole('button', { name: 'Salvar', exact: true })).toBeInViewport({ ratio: 1 });
+      await expect
+        .poll(async () => (await m.locator('app-where-editor').boundingBox())!.y - (await bar.boundingBox())!.height)
+        .toBeGreaterThanOrEqual(0);
+      await m.getByRole('button', { name: 'Cancelar' }).click();
+      await m.setViewportSize({ width: 1280, height: 1000 });
+
       // The master's melee attack marks the two, and the card and the panel say so.
       await m.locator('label', { hasText: 'Cimitarra' }).click();
       await pickTarget(m, 'Toren');

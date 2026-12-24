@@ -1,6 +1,8 @@
 :host {
   display: block;
   container-type: inline-size;
+  // The page scrolls the open editor to the top (nm-03, state 4): it stops under the sticky app bar.
+  scroll-margin-top: 72px;
 }
 
 .editor {
