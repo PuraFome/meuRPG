@@ -66,7 +66,7 @@ The `play`, `leaktest`, `rules` and `migrations` packages are split by test. Whi
 
 - **A pinned test** (`pinned_tests` in the script, "test part" lines) is in its part, and that part runs nothing else.
   Pin only a test that takes more than about a sixth of the 25-minute `-timeout` on CockroachDB by itself: `play-13` and `play-14` hold the slowest frozen tests of `play`, and `migrations-1` holds `TestMigrationsUpDownUp`, which migrates a database up, down and up again through every migration.
-- **A slow test of `play` or `leaktest`** has a row in `.github/go-test-seconds` ("package test seconds"). They go one by one, the slowest first, to the part with the least time so far.
+- **A slow test of `play` or `leaktest`** has a row in `.github/go-test-seconds` ("package test seconds"). They go one by one, the slowest first, to the part with the least time so far, once the other tests have theirs.
 - **Any other test** goes to a part by a hash of its name, so a new test needs no row to run.
 
 `--check` fails for a pinned test that does not exist, a part outside the package's parts, and a package with every part pinned.

@@ -36,7 +36,7 @@
 # Which part a test runs in (assign_parts): the few tests that fill a part by themselves are pinned (pinned_tests), and a
 # part with a pin runs nothing else; the slow tests, listed with their seconds in .github/go-test-seconds
 # (go-test-seconds.mjs writes it), go one by one, the slowest first, to the part with the least time so far; any other
-# test goes to a part by a hash of its name, so a NEW test lands in a part by itself.
+# test goes to a part by a hash of its name, before them, so a NEW test lands in a part by itself.
 # The tests are read from the source, so a group needs no compile to
 # get its `-run`; --check proves each test is in
 # exactly one part, and --verify-scan that the source reading finds exactly the
@@ -130,20 +130,26 @@ assign_parts() {
     }
     function hashed(name,    i, h) {
       for (i = 1; i <= length(name); i++) h = (h * 31 + code[substr(name, i, 1)]) % 1000003
-      return part[h % parts + 1]
+      return h % parts + 1
     }
     FILENAME == ARGV[1] { if (NF) home[$1] = $2; next }
-    FILENAME == ARGV[2] { if ($1 == prefix) { slow[++timed] = $2; seconds[timed] = $3 } next }
+    FILENAME == ARGV[2] { if ($1 == prefix) { slow[++timed] = $2; seconds[$2] = $3 } next }
     { test[++tests] = $1; here[$1] = 1 }
     END {
+      for (i = 1; i <= tests; i++) {
+        if (test[i] in home || test[i] in seconds) continue
+        k = hashed(test[i])
+        home[test[i]] = part[k]
+        load[k] += 5 # about what a test that is not listed takes
+      }
       for (i = 1; i <= timed; i++) {
         if (!(slow[i] in here) || (slow[i] in home)) continue
         least = 1
         for (k = 2; k <= parts; k++) if (load[k] + 0 < load[least] + 0) least = k
         home[slow[i]] = part[least]
-        load[least] += seconds[i]
+        load[least] += seconds[slow[i]]
       }
-      for (i = 1; i <= tests; i++) print (test[i] in home ? home[test[i]] : hashed(test[i])), test[i]
+      for (i = 1; i <= tests; i++) print home[test[i]], test[i]
     }' <(pinned_tests "$1") "$seconds_file" -
 }
 

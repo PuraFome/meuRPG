@@ -77,11 +77,16 @@ function partsOf(tests, rows) {
   return parts;
 }
 
-test('the slow tests go one by one to the part with the least time, and every test is in one part', () => {
+test('every test is in one part, and the slow ones even the parts out', () => {
   const quick = Array.from({ length: 60 }, (_, i) => `TestQuick${i}`);
-  const slow = Array.from({ length: 11 }, (_, i) => `TestSlow${i}`);
-  const parts = partsOf([...quick, ...slow], [...slow.map((t, i) => `leak ${t} ${100 - i}`), 'leak TestGone 500', 'play TestQuick0 900']);
-  assert.equal(parts.size, 71);
+  const slow = Array.from({ length: 40 }, (_, i) => `TestSlow${i}`);
+  const parts = partsOf([...quick, ...slow], [...slow.map((t, i) => `leak ${t} ${60 - i}`), 'leak TestGone 500', 'play TestQuick0 900']);
+  assert.equal(parts.size, 100);
   assert.ok([...parts.values()].every((p) => p.length === 1));
-  assert.deepEqual(slow.map((t) => parts.get(t)[0]), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10]);
+  const load = Array.from({ length: 10 }, (_, n) => {
+    const here = [...parts].filter(([, [p]]) => p === n + 1).map(([t]) => t);
+    return here.reduce((sum, t) => sum + (slow.includes(t) ? 60 - slow.indexOf(t) : 5), 0);
+  });
+  // The rows add up to 1620 and the others to 300: 192 a part.
+  assert.ok(Math.max(...load) - Math.min(...load) <= 30, `the parts hold ${load.join(', ')}`);
 });
