@@ -86,15 +86,6 @@ func besideLeft(ctx context.Context, c *combatTx, who string) (*beside.Fact, err
 	return stored.Leaves(who), err
 }
 
-// leftBeside are the combatants the mover was beside, among those the caller reads (RN-10).
-func leftBeside(f *beside.Fact, mover string, read []*playv1.Combatant) []string {
-	fighters := make([]beside.Fighter, len(read))
-	for i, c := range read {
-		fighters[i] = beside.Fighter{ID: c.GetId(), Side: c.GetSide().String(), Defeated: c.GetDefeated()}
-	}
-	return f.Left(mover, fighters)
-}
-
 // besideView puts on a combatant who stands beside it: every one for the master, with what an attack or a
 // cast put there this turn; for a player, those they see beside a creature they play (RN-10).
 func (d *encounterData) besideView(p *playv1.Combatant, c playdb.Combatant, v combatViewer) {
@@ -147,24 +138,15 @@ func (s *Service) keepFallen(ctx context.Context, c *combatTx, kind string, payl
 			return nil, nil, err
 		}
 	}
-	for id, was := range c.standing {
-		if hp, ok := now[id]; ok && was.HP > 0 && hp.HP == 0 {
-			fell = append(fell, id)
-		}
-	}
+	fell = beside.Fallen(c.standing, now, func(h hpState) int32 { return h.HP })
 	if len(fell) == 0 {
 		return payload, nil, nil
 	}
-	slices.Sort(fell)
 	ev, ok := payload.(actionEvent)
 	if !ok || !slices.Contains(besideKinds, kind) {
 		return payload, fell, sayFell(ctx, c, fell)
 	}
-	f := beside.Fact{}
-	if ev.Beside != nil {
-		f = *ev.Beside
-	}
-	f.Fell, ev.Beside = fell, &f
+	ev.Beside = ev.Beside.WithFell(fell)
 	return ev, fell, nil
 }
 

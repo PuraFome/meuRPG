@@ -106,13 +106,12 @@ func useModeRequest(ctx context.Context, c *combatTx, attacker, target playdb.Co
 	if err != nil {
 		return out, err
 	}
-	if req.CombatantID != attacker.ID || req.TargetID != target.ID || req.AttackKey != attackKey {
-		return out, errRequestForAnotherAttack()
-	}
-	if other, err := askedFromOtherDistance(ctx, c, req.ID); err != nil {
+	other, err := askedFromOtherDistance(ctx, c, req.ID)
+	if err != nil {
 		return out, err
-	} else if other {
-		return out, errRequestForAnotherAttack()
+	}
+	if other || req.CombatantID != attacker.ID || req.TargetID != target.ID || req.AttackKey != attackKey {
+		return out, connect.NewError(connect.CodeInvalidArgument, errors.New("roll_mode_request_id is for another attack"))
 	}
 	switch req.Status {
 	case "pending":
@@ -124,10 +123,6 @@ func useModeRequest(ctx context.Context, c *combatTx, attacker, target playdb.Co
 	// The master decided: the mode may differ from today's suggestion (a condition
 	// changed meanwhile), and the player rolls what he answered.
 	return out, nil
-}
-
-func errRequestForAnotherAttack() error {
-	return connect.NewError(connect.CodeInvalidArgument, errors.New("roll_mode_request_id is for another attack"))
 }
 
 // keepReason writes the reason of a free change of mode (one nobody had to approve) in

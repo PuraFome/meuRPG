@@ -116,9 +116,8 @@ func startTurn(ctx context.Context, c *combatTx, ids []string, round int32) erro
 		return errors.New("start a turn: the transaction has no service")
 	}
 	// The start of a turn can drop somebody, whatever change passed it (combat_beside.go).
-	if isTheatre(c.enc) && c.standing == nil {
-		var err error
-		if c.standing, _, err = c.svc.hpSnapshot(ctx, c); err != nil {
+	if c.standing == nil {
+		if err := c.svc.standingOf(ctx, c, "", nil); err != nil {
 			return err
 		}
 	}

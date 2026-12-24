@@ -175,7 +175,7 @@ func (s *Service) SpendMovement(
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&playv1.SpendMovementResponse{Encounter: out, MovementLeftDft: movementLeftFromEncounter(out, call.combID), LeftIds: leftBeside(ev.Beside, call.combID, out.GetCombatants())}), nil
+	return connect.NewResponse(&playv1.SpendMovementResponse{Encounter: out, MovementLeftDft: movementLeftFromEncounter(out, call.combID), LeftIds: ev.Beside.LeftAmong(call.combID, out.GetCombatants())}), nil
 }
 
 // movementLeftFromEncounter is what is left, from the combatant as the caller reads it: a replay answers

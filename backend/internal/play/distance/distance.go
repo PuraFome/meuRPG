@@ -31,6 +31,7 @@ const (
 var (
 	ErrNotBeside = errors.New("only the master says a target is beside for this attack")
 	ErrNotFor    = errors.New("distance is not one this attack takes")
+	ErrOnMap     = errors.New("distance is for a combat without a map")
 )
 
 // Attack is an attack as its distance reads it.
@@ -108,6 +109,10 @@ type Ask struct {
 	Said playv1.AttackDistance
 	// Master says the master's rules hold for the call; Beside that the two are beside each other now.
 	Master, Beside bool
+	// OnMap says the squares say the distance, and Self that the target is the attacker, who is asked nothing.
+	OnMap, Self bool
+	// Replay says the request is one the server kept: a distance it holds is judged no more.
+	Replay bool
 }
 
 // A held action keeps the distance it was taken at in the request's own field, as a number below zero,
@@ -152,8 +157,18 @@ func (a Attack) Held(v playv1.AttackDistance) (Aim, bool) {
 	return Aim{Is: is, Ft: a.Feet(is), Said: -v&saidBit != 0}, true
 }
 
-// Take is the distance an attack is taken at, or the refusal of what was said.
+// Take is the distance an attack is taken at, or the refusal of what was said. The zero Aim on a map and on
+// the attacker itself.
 func (a Attack) Take(ask Ask) (Aim, error) {
+	switch {
+	case ask.OnMap && ask.Said != unsaid && (!ask.Replay || ask.Said > 0):
+		return Aim{}, ErrOnMap
+	case ask.OnMap || ask.Self:
+		return Aim{}, nil
+	}
+	if aim, kept := a.Held(ask.Said); kept && ask.Replay {
+		return aim, nil
+	}
 	is, err := a.taken(ask)
 	if err != nil {
 		return Aim{}, err
@@ -211,6 +226,24 @@ func (a Attack) Entries(master, isBeside bool, read func(ft int32) Reading) []*p
 		out = append(out, &playv1.TargetAtDistance{Distance: d, RollMode: r.Mode, Sources: r.Sources, CriticalOnHit: r.CriticalOnHit})
 	}
 	return out
+}
+
+// Between is who stands beside whom for one roll and the feet it is read at: the distance taken, which also
+// says whether the two are beside each other, and with none the pair as it stands.
+func Between(stored beside.State, a, b string, takenFt int32) (state beside.State, ft int32, known bool) {
+	switch {
+	case takenFt > 0:
+		return stored.With(a, b, takenFt <= besideFt), takenFt, true
+	case stored.Has(a, b):
+		return stored, besideFt, true
+	}
+	return stored, 0, false
+}
+
+// Unsaid is the feet the attack is read at when nothing is said of the distance.
+func (a Attack) Unsaid(isBeside bool) int32 {
+	aim, _ := a.Take(Ask{Beside: isBeside}) // nothing said is never refused
+	return aim.Ft
 }
 
 // Target is one target of an attack and the distance it was taken at.

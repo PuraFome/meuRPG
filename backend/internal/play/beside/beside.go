@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 )
 
 // Pair is two combatants within 5 ft of each other. An event keeps them as they came (the one that did it
@@ -210,6 +212,37 @@ func (f *Fact) Left(mover string, fighters []Fighter) []string {
 		}
 	}
 	return out
+}
+
+// LeftAmong is Left among the combatants a caller reads (RN-10).
+func (f *Fact) LeftAmong(mover string, read []*playv1.Combatant) []string {
+	fighters := make([]Fighter, len(read))
+	for i, c := range read {
+		fighters[i] = Fighter{ID: c.GetId(), Side: c.GetSide().String(), Defeated: c.GetDefeated()}
+	}
+	return f.Left(mover, fighters)
+}
+
+// Fallen are those who had hit points before and have none now, in the order of the IDs.
+func Fallen[T any](before, now map[string]T, hp func(T) int32) []string {
+	var out []string
+	for id, was := range before {
+		if is, ok := now[id]; ok && hp(was) > 0 && hp(is) == 0 {
+			out = append(out, id)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// WithFell is the fact, which may be nil, saying also who fell.
+func (f *Fact) WithFell(fell []string) *Fact {
+	out := Fact{}
+	if f != nil {
+		out = *f
+	}
+	out.Fell = fell
+	return &out
 }
 
 // Melee is what an attack from within 5 ft says: the attacker stands beside each target, New when one of

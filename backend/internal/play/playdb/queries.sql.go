@@ -4287,24 +4287,6 @@ func (q *Queries) GetRevivifyRequestForUpdate(ctx context.Context, arg GetRevivi
 	return i, err
 }
 
-const getRollModeAskedDistance = `-- name: GetRollModeAskedDistance :one
-SELECT COALESCE(payload->>'distance', '')::TEXT FROM session_events
-WHERE encounter_id = $1 AND kind = 'roll_mode_requested' AND payload->>'request_id' = $2::TEXT
-`
-
-type GetRollModeAskedDistanceParams struct {
-	EncounterID *string
-	RequestID   string
-}
-
-// The distance a request for a roll mode was asked from, in a combat without a map (useModeRequest).
-func (q *Queries) GetRollModeAskedDistance(ctx context.Context, arg GetRollModeAskedDistanceParams) (string, error) {
-	row := q.db.QueryRow(ctx, getRollModeAskedDistance, arg.EncounterID, arg.RequestID)
-	var column_1 string
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const getRollModeRequest = `-- name: GetRollModeRequest :one
 SELECT id, encounter_id, combatant_id, target_id, attack_key, suggested_mode, requested_mode, decided_mode, status, reason, created_at, answered_at FROM roll_mode_requests
 WHERE encounter_id = $1 AND id = $2
@@ -10432,6 +10414,29 @@ WHERE id = $1
 func (q *Queries) ReviveCombatant(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, reviveCombatant, id)
 	return err
+}
+
+const rollModeAskedFromOtherDistance = `-- name: RollModeAskedFromOtherDistance :one
+SELECT EXISTS (
+  SELECT 1 FROM session_events
+  WHERE encounter_id = $1 AND kind = 'roll_mode_requested' AND payload->>'request_id' = $2::TEXT
+    AND payload->>'distance' <> $3::TEXT
+)
+`
+
+type RollModeAskedFromOtherDistanceParams struct {
+	EncounterID *string
+	RequestID   string
+	Distance    string
+}
+
+// Whether a request for a roll mode was asked from another distance than this one, in a combat without a map
+// (useModeRequest). A request whose event says no distance accepts any.
+func (q *Queries) RollModeAskedFromOtherDistance(ctx context.Context, arg RollModeAskedFromOtherDistanceParams) (bool, error) {
+	row := q.db.QueryRow(ctx, rollModeAskedFromOtherDistance, arg.EncounterID, arg.RequestID, arg.Distance)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const savePuzzleRun = `-- name: SavePuzzleRun :one

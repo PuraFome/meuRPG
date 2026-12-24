@@ -17,7 +17,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
-	"github.com/PuraFome/meuRPG/backend/internal/play/beside"
 	"github.com/PuraFome/meuRPG/backend/internal/play/distance"
 	"github.com/PuraFome/meuRPG/backend/internal/play/landing"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
@@ -724,29 +723,27 @@ func (f *castFlow) takeAims(ctx context.Context) error {
 	}
 	f.out.modes.aims = map[string]distance.Aim{}
 	for i, t := range f.targets {
-		switch {
-		case f.sp.AttackType != "":
-			if err := f.takeAimAt(ctx, stored, t.said, f.targs[i]); err != nil {
-				return err
+		if f.sp.AttackType == "" {
+			if t.said != playv1.AttackDistance_ATTACK_DISTANCE_UNSPECIFIED {
+				return connect.NewError(connect.CodeInvalidArgument, errors.New("this spell makes no attack roll: leave distance out"))
 			}
-		case t.said != playv1.AttackDistance_ATTACK_DISTANCE_UNSPECIFIED:
-			return connect.NewError(connect.CodeInvalidArgument, errors.New("this spell makes no attack roll: leave distance out"))
+			continue
+		}
+		target := f.targs[i]
+		aim, err := distanceAim(isTheatre(f.c.enc), f.v.mayGoPast(), f.c.replaying(ctx), stored, shapeOfSpell(f.sp), t.said, f.caster, target)
+		if err != nil {
+			return err
+		}
+		f.out.modes.aims[target.ID] = aim
+		if !aim.Beyond() || f.v.answersForPlayer() {
+			continue
+		}
+		// Beyond it, a player is refused and the master warned (RN-18).
+		if err := f.c.warn.Take(f.v.mayGoPast(), rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_SPELL_RANGE, Breaker: f.caster.ID, Target: target.ID}, errBeyondReach()); err != nil {
+			return err
 		}
 	}
 	return nil
-}
-
-// takeAimAt takes the distance to one target: beyond it, a player is refused and the master warned (RN-18).
-func (f *castFlow) takeAimAt(ctx context.Context, stored beside.State, said playv1.AttackDistance, target playdb.Combatant) error {
-	aim, err := distanceAim(isTheatre(f.c.enc), f.v.mayGoPast(), f.c.replaying(ctx), stored, shapeOfSpell(f.sp), said, f.caster, target)
-	if err != nil {
-		return err
-	}
-	f.out.modes.aims[target.ID] = aim
-	if !aim.Beyond() || f.v.answersForPlayer() {
-		return nil
-	}
-	return f.c.warn.Take(f.v.mayGoPast(), rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_SPELL_RANGE, Breaker: f.caster.ID, Target: target.ID}, errBeyondReach())
 }
 
 // pinnedRequest is the request a cast that waits keeps: as sent, with the distance taken for each target

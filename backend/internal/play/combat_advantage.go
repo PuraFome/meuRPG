@@ -269,17 +269,13 @@ func (f modeFacts) scene(attacker, target playdb.Combatant, traits link.Traits, 
 // between is the distance of the scene and the facts it is read with: the squares on a map, and without
 // one the distance taken, which also says whether the two are beside each other for this roll.
 func (f modeFacts) between(attacker, target playdb.Combatant, shape attackShape) (modeFacts, int32, bool) {
-	switch {
-	case !f.theatre:
+	if !f.theatre {
 		dist, known := distanceFt(attacker, target)
 		return f, dist, known
-	case shape.farFt > 0:
-		f.beside = f.beside.With(attacker.ID, target.ID, shape.farFt <= meleeReachFt)
-		return f, shape.farFt, true
-	case f.beside.Has(attacker.ID, target.ID):
-		return f, meleeReachFt, true
 	}
-	return f, 0, false
+	stored, ft, known := distance.Between(f.beside, attacker.ID, target.ID, shape.farFt)
+	f.beside = stored
+	return f, ft, known
 }
 
 // ignoresHostileNearby says a table feature's ignore_hostile_nearby flag lifts the disadvantage of
@@ -597,10 +593,7 @@ func (t turnModes) read(target playdb.Combatant, shape attackShape) distance.Rea
 // aimed is the attack on the target with nothing said of the distance.
 func (t turnModes) aimed(shape attackShape, target string) attackShape {
 	if t.facts.theatre && target != t.who.ID {
-		aim, err := shape.far().Take(distance.Ask{Beside: t.facts.beside.Has(t.who.ID, target)})
-		if err == nil { // nothing said is never refused
-			shape.farFt = aim.Ft
-		}
+		shape.farFt = shape.far().Unsaid(t.facts.beside.Has(t.who.ID, target))
 	}
 	return shape
 }

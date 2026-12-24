@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"connectrpc.com/connect"
-	"github.com/jackc/pgx/v5"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/beside"
@@ -36,20 +35,9 @@ func (c *combatTx) replaying(ctx context.Context) bool {
 	return answering || c.replay != nil
 }
 
-// distanceAim takes the distance of an attack on a target in a combat without a map; the zero Aim on a map,
-// where none may be said, and for a caster as its own target, who is asked nothing. A request the server
-// kept has the distance it was taken at, and nothing judges it again.
+// distanceAim takes the distance of an attack on a target (distance.Attack.Take), and words its refusal.
 func distanceAim(theatre, master, replay bool, stored beside.State, shape attackShape, said playv1.AttackDistance, attacker, target playdb.Combatant) (distance.Aim, error) {
-	if aim, ok := shape.far().Held(said); ok && replay && theatre {
-		return aim, nil
-	}
-	switch {
-	case !theatre && said != playv1.AttackDistance_ATTACK_DISTANCE_UNSPECIFIED:
-		return distance.Aim{}, connect.NewError(connect.CodeInvalidArgument, errors.New("distance is for a combat without a map"))
-	case !theatre || attacker.ID == target.ID:
-		return distance.Aim{}, nil
-	}
-	aim, err := shape.far().Take(distance.Ask{Said: said, Master: master, Beside: stored.Has(attacker.ID, target.ID)})
+	aim, err := shape.far().Take(distance.Ask{Said: said, Master: master, Beside: stored.Has(attacker.ID, target.ID), OnMap: !theatre, Self: attacker.ID == target.ID, Replay: replay})
 	switch {
 	case errors.Is(err, distance.ErrNotBeside):
 		return aim, connect.NewError(connect.CodePermissionDenied, err)
@@ -66,14 +54,13 @@ func errBeyondReach() error {
 }
 
 // askedFromOtherDistance says the request a roll uses was asked from another distance than the roll's.
-// A request of before the distance was kept says none, and accepts any.
 func askedFromOtherDistance(ctx context.Context, c *combatTx, requestID string) (bool, error) {
 	if c.far.Key() == "" {
 		return false, nil
 	}
-	asked, err := c.q.GetRollModeAskedDistance(ctx, playdb.GetRollModeAskedDistanceParams{EncounterID: &c.enc.ID, RequestID: requestID})
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	other, err := c.q.RollModeAskedFromOtherDistance(ctx, playdb.RollModeAskedFromOtherDistanceParams{EncounterID: &c.enc.ID, RequestID: requestID, Distance: c.far.Key()})
+	if err != nil {
 		return false, fmt.Errorf("read the distance of the roll mode request: %w", err)
 	}
-	return asked != "" && asked != c.far.Key(), nil
+	return other, nil
 }
