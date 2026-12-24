@@ -9,6 +9,7 @@ function setup(
   readSnapshot: () => Promise<boolean>,
   openCombat: boolean,
   combatState?: CombatState,
+  master = false,
 ) {
   const touchLog = vi.fn();
   const calls: string[] = [];
@@ -36,7 +37,7 @@ function setup(
     heldRollsTick: { update: () => (ticks.held += 100) },
     heldRollsRecheck: { update: (f: (n: number) => number) => (ticks.recheck = f(ticks.recheck)) },
     currentMapId: () => 'm1',
-    isMaster: () => false,
+    isMaster: () => master,
     vitals: Object.assign(() => [], { update: () => undefined }),
   };
   const loader = {
@@ -210,7 +211,7 @@ describe('LiveSessionEvents: a save that starts or stops failing with no die', (
 
 describe('LiveSessionEvents: a move that changes an order to a creature', () => {
   /** An owner, the creature they command and a third combatant, with the command facts as the server serves them. */
-  function moved(combatantId: string, facts: Partial<Combatant>) {
+  function moved(combatantId: string, facts: Partial<Combatant>, master = false) {
     const combat = new CombatState();
     combat.apply(
       encounter({
@@ -228,7 +229,7 @@ describe('LiveSessionEvents: a move that changes an order to a creature', () => 
         ],
       }),
     );
-    const { priv, loader } = setup(() => Promise.resolve(true), true, combat);
+    const { priv, loader } = setup(() => Promise.resolve(true), true, combat, master);
     priv.combatHandlers(1).onCombatantMoved({ encounterId: 'e1', combatantId, col: 7, row: 8 });
     const square = combat.encounter()?.combatants.find((c) => c.id === combatantId);
     expect(square).toMatchObject({ col: 7, row: 8 });
@@ -247,6 +248,18 @@ describe('LiveSessionEvents: a move that changes an order to a creature', () => 
 
   it.each(told)('reads the combat again when its owner moves (%o)', (facts) => {
     expect(moved('owner', facts)).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['pet', 'owner'])(
+    'reads the combat again on the page of the master, with no distance and no block, when %s moves',
+    (id) => {
+      expect(moved(id, {}, true)).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it.each(['pet', 'owner'])('only patches the square when the creature is defeated (%s)', (id) => {
+    expect(moved(id, { defeated: true, controlledByMe: true })).not.toHaveBeenCalled();
+    expect(moved(id, { defeated: true }, true)).not.toHaveBeenCalled();
   });
 
   it('only patches the square of a third combatant', () => {

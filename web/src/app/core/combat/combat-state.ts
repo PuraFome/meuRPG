@@ -82,14 +82,16 @@ function isDown(c: Combatant): boolean {
 
 /**
  * Whether a move of `movedId` changes what the server says of an order to a commanded creature (#874), its
- * `command_block` and movement left: it is that creature or its owner, and this reader is one told those facts (the
- * owner and the master: the server serves them to no one else).
+ * `command_block` and movement left: it is that creature or its owner, the creature is not defeated, and this reader is
+ * one told those facts. The server serves them to the owner and the master alone; the master is told of a creature even
+ * while it has no command distance and no block, so `master` says who reads.
  */
-function changesOrder(e: Encounter, movedId: string): boolean {
+function changesOrder(e: Encounter, movedId: string, master: boolean): boolean {
   return e.combatants.some(
     (c) =>
       c.actsOnOwnerBonus &&
-      (c.controlledByMe || c.commandRangeFt > 0 || !!c.commandBlock) &&
+      !c.defeated &&
+      (master || c.controlledByMe || c.commandRangeFt > 0 || !!c.commandBlock) &&
       (c.id === movedId || ownerOf(e, c)?.id === movedId),
   );
 }
@@ -333,8 +335,8 @@ export class CombatState {
 
   /** `combatant_moved`. `false` when the page must read the combat again: the combatant is not known (a missed
    * `encounter_changed`), the combat has no map, or the move changes an order to a commanded creature (`changesOrder`;
-   * the square is patched all the same). */
-  applyMove(move: CombatantMove): boolean {
+   * the square is patched all the same). `master`: the reader is the table's master. */
+  applyMove(move: CombatantMove, master = false): boolean {
     const e = this.encounter();
     if (!e || e.id !== move.encounterId) {
       return false;
@@ -353,6 +355,6 @@ export class CombatState {
         c.id === move.combatantId ? { ...c, placed: true, col: move.col, row: move.row } : c,
       ),
     });
-    return !changesOrder(e, move.combatantId);
+    return !changesOrder(e, move.combatantId, master);
   }
 }
