@@ -879,10 +879,9 @@ type CharacterServiceClient interface {
 	//     with nothing left to pick, CHOICE_NOT_OFFERED for an option the choice does not
 	//     list or more picks than it has left, PREREQUISITE_UNMET for an option that
 	//     asks for what the sheet lacks, CHOICES_MISSING for a text a pick needs and
-	//     lacks (the humanoid favored enemy's two races) and for an Ability Score
-	//     Improvement while the race's bonuses are still to place and are not in the
-	//     same call; or with a CharacterBlocked
-	//     detail: CHARACTER_DEAD.
+	//     lacks (the humanoid favored enemy's two races), RACE_FIRST for an Ability
+	//     Score Improvement while the race's bonuses are still to place and are not in
+	//     the same call; or with a CharacterBlocked detail: CHARACTER_DEAD.
 	CompleteCharacterChoices(context.Context, *connect.Request[v1.CompleteCharacterChoicesRequest]) (*connect.Response[v1.CompleteCharacterChoicesResponse], error)
 	// GetCampaignOpenChoices lists the player characters of the campaign that have
 	// choices still open, with a label for each, for the master's warning before a
@@ -2345,10 +2344,9 @@ type CharacterServiceHandler interface {
 	//     with nothing left to pick, CHOICE_NOT_OFFERED for an option the choice does not
 	//     list or more picks than it has left, PREREQUISITE_UNMET for an option that
 	//     asks for what the sheet lacks, CHOICES_MISSING for a text a pick needs and
-	//     lacks (the humanoid favored enemy's two races) and for an Ability Score
-	//     Improvement while the race's bonuses are still to place and are not in the
-	//     same call; or with a CharacterBlocked
-	//     detail: CHARACTER_DEAD.
+	//     lacks (the humanoid favored enemy's two races), RACE_FIRST for an Ability
+	//     Score Improvement while the race's bonuses are still to place and are not in
+	//     the same call; or with a CharacterBlocked detail: CHARACTER_DEAD.
 	CompleteCharacterChoices(context.Context, *connect.Request[v1.CompleteCharacterChoicesRequest]) (*connect.Response[v1.CompleteCharacterChoicesResponse], error)
 	// GetCampaignOpenChoices lists the player characters of the campaign that have
 	// choices still open, with a label for each, for the master's warning before a
