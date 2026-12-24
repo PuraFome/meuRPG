@@ -467,6 +467,9 @@ func (s *Service) summonWrite(ctx context.Context, c *combatTx, r *summonRun, co
 	if err != nil {
 		return grantUseError(err)
 	}
+	if err := s.endOnSpellCast(ctx, c, stub(link.Character{ID: characterID}), chk.Feature); err != nil { // before the creatures are made
+		return err
+	}
 	made := 0
 	if !chk.Feature {
 		made = int(castSlotLevel(slot))

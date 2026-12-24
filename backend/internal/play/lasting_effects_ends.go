@@ -54,6 +54,16 @@ func (s *Service) endOnAction(ctx context.Context, c *combatTx, who playdb.Comba
 	return nil
 }
 
+// endOnSpellCast ends what casting a spell ends on who, on a road where the cast may be a feature's summon
+// (featureSummon): that one spends a use of its own, is no spell and ends nothing. The reactions and Revivify in a
+// combat are always spells and call endOnAction.
+func (s *Service) endOnSpellCast(ctx context.Context, c *combatTx, who playdb.Combatant, featureSummon bool) error {
+	if featureSummon {
+		return nil
+	}
+	return s.endOnAction(ctx, c, who, rules.EndsOnCast)
+}
+
 // releaseEmptyConcentration has the caster of an ended row stop concentrating on it when its casting holds nobody
 // any more. The casting's other targets keep it (loseConcentration would end them too).
 func (s *Service) releaseEmptyConcentration(ctx context.Context, c *combatTx, cs []playdb.Combatant, st playdb.CombatantState) error {
@@ -183,5 +193,5 @@ func (f *castFlow) endOnCast(ctx context.Context) error {
 	if f.readied != nil {
 		return nil
 	}
-	return f.s.endOnAction(ctx, f.c, f.caster, rules.EndsOnCast)
+	return f.s.endOnSpellCast(ctx, f.c, f.caster, f.sp.FeatureSummon)
 }

@@ -785,6 +785,8 @@ Os efeitos de um monstro terminam com o combate.
   Um NPC fora de um combate não guarda efeito, e a linha dele diz que o mestre o aplica.
   - **Invisibilidade**: os alvos ficam invisíveis, um alvo a mais para cada nível de espaço acima do 2º.
     Ela acaba para o alvo que atacar (qualquer jogada de ataque, acertando ou errando, Agarrar ou Empurrar) ou conjurar uma magia, só para ele, e o ataque que a encerra mantém a vantagem.
+    A magia a encerra de qualquer jeito que seja conjurada no app, em combate ou fora dele, inclusive a invocação feita pela ficha; a invocação de uma característica não é magia e não encerra nada.
+    Um Revivificar que espera o mestre a encerra quando o mestre confirma, não quando é pedido; uma recusa não encerra nada.
     A concentração acaba com o último alvo.
     Uma ação que só pede um teste de resistência não a encerra.
     A Invisibilidade Maior nunca acaba assim, e a condição invisível que o mestre marcou à mão é o mestre quem encerra.
