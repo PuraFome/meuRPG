@@ -34,6 +34,12 @@ func (f modeFacts) lostTo(observer, subject playdb.Combatant, lost bool) bool {
 	return lost && observer.Side != subject.Side && (f.sight == nil || observer.Kind != kindPlayer)
 }
 
+// unseenSides says of the attacker and of the target whether the other cannot see it.
+func (f modeFacts) unseenSides(attacker, target playdb.Combatant) (attackerUnseen, targetUnseen bool) {
+	return f.unseen(target, attacker) || f.lostTo(target, attacker, f.seen.AttackerOutOfSight),
+		f.unseen(attacker, target) || f.lostTo(attacker, target, f.seen.TargetOutOfSight)
+}
+
 // expectedSight is what of the pair a reader expects with nobody's senses read: what a player's own character does not
 // see. What a creature does not see rests on its senses, and a player reads it as "Outra fonte" (RN-10).
 func expectedSight(seen sight.Pair, attacker, target playdb.Combatant) sight.Pair {

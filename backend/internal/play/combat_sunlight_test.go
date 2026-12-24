@@ -191,7 +191,7 @@ func TestSunlight_DarknessBeatsTheSun(t *testing.T) {
 
 	c.passTo(t, e, "Pensantus")
 	c.nextTurnOf(t, "Pensantus")
-	c.mustCastArea(t, c.ana, "Pensantus", fogCloudKey, slotOfLevel(1), at(7, 7), nil) // another concentration spell: the Darkness ends
+	c.mustCastArea(t, c.ana, "Pensantus", fogCloudKey, slotOfLevel(1), at(12, 13), nil) // another concentration spell, away from the Drow: the Darkness ends
 	c.passTo(t, e, drow)
 	c.wantDrowRolls(t, e, "the Darkness ended", playv1.RollMode_ROLL_MODE_DISADVANTAGE)
 }

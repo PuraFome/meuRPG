@@ -282,8 +282,7 @@ func (f modeFacts) scene(attacker, target playdb.Combatant, traits link.Traits, 
 	s.Attacker.Perceived, s.Target.Perceived = f.seen.AttackerPerceived, f.seen.TargetPerceived
 	s.Target = advantage.Down(s.Target, slices.Contains(f.down, target.ID))
 	s.Helped = f.helperOf(attacker, target) != nil
-	s.AttackerUnseen = f.unseen(target, attacker) || f.lostTo(target, attacker, f.seen.AttackerOutOfSight)
-	s.TargetUnseen = f.unseen(attacker, target) || f.lostTo(attacker, target, f.seen.TargetOutOfSight)
+	s.AttackerUnseen, s.TargetUnseen = f.unseenSides(attacker, target)
 	s.AllyNearTarget = (known || f.theatre) && traits.PackTactics && f.allyOf(attacker, target, view) != nil
 	s.HostileNearAttacker = (known || f.theatre) && ranged && !ignoresHostileNearby(shape, traits) && f.hostileNear(attacker, view)
 	f.ambush(&s, target, traits)

@@ -211,3 +211,23 @@ func TestUnseen_DarknessCountsOnAMapWithoutFog(t *testing.T) {
 		})
 	}
 }
+
+// An opportunity attack takes a creature that sees the mover, on a map without fog too.
+func TestUnseen_NoOpportunityAttackIntoADarknessWithoutFog(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		key  string
+		want []string
+	}{
+		"darkvision":    {key: "monster:orc"},
+		"devil's sight": {key: "monster:imp", want: []string{"Vigia"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c, e := darkness(t, tc.key, 3)
+			c.passTo(t, e, "Toren")
+			c.walkAway(t)
+			c.wantOffered(t, name, tc.want...)
+		})
+	}
+}
