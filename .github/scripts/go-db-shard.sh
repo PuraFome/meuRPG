@@ -25,20 +25,18 @@
 # everything not named here, so a NEW package lands in "rest" on its own and
 # is never skipped. If a group gets too slow, move a package up.
 #
-# The play package is split by test: play-1 to play-14,
-# each with `-run '^(TestA|TestB)$'`; play-13 and play-14 hold the pinned heavy
-# tests and the others the tests whose name hashes (cksum) to them. The leaktest package is split the same way, in
-# leak-1 to leak-8, except that its pinned tests even the parts' times and share them with hashed tests: every test
-# builds its own world, so no test needs another to run first. The rules package (pure, CPU-bound under -race and coverage)
-# is split in rules-1 to rules-3: whole, it reached the 25-minute -timeout. The
-# migrations package is split in migrations-1 to migrations-3: every test
-# migrates its own fresh database, and whole it neared the -timeout too. A
-# package is split by adding its prefix to split_prefixes, its directory under
-# backend/ to split_path, its number of parts to split_parts, and its parts to
-# the split-group patterns of case_packages and --run. The hash is stable:
-# adding a test never moves the others, and a NEW test lands in a part by
-# itself. A test too heavy to be hashed is pinned (pinned_tests) to a part that, except in
-# leaktest (reserves_pinned_parts), only pinned tests run in; a part may hold several.
+# The play package is split by test: play-1 to play-16, each with `-run '^(TestA|TestB)$'`, and the leaktest package the
+# same way, in leak-1 to leak-10: every test builds its own world, so no test needs another to run first. The rules
+# package (pure, CPU-bound under -race and coverage) is split in rules-1 to rules-3: whole, it reached the 25-minute
+# -timeout. The migrations package is split in migrations-1 to migrations-3: every test migrates its own fresh database,
+# and whole it neared the -timeout too. A package is split by adding its prefix to split_prefixes, its directory under
+# backend/ to split_path, its number of parts to split_parts, and its parts to the split-group patterns of case_packages
+# and --run.
+#
+# Which part a test runs in (assign_parts): the few tests that fill a part by themselves are pinned (pinned_tests), and a
+# part with a pin runs nothing else; the slow tests, listed with their seconds in .github/go-test-seconds
+# (go-test-seconds.mjs writes it), go one by one, the slowest first, to the part with the least time so far; any other
+# test goes to a part by a hash of its name, so a NEW test lands in a part by itself.
 # The tests are read from the source, so a group needs no compile to
 # get its `-run`; --check proves each test is in
 # exactly one part, and --verify-scan that the source reading finds exactly the
@@ -49,7 +47,7 @@ module=github.com/PuraFome/meuRPG/backend
 
 case_packages() {
   case "$1" in
-    play-[1-9]|play-[1-9][0-9]|leak-[1-9]|rules-[1-9]|migrations-[1-9]) echo "$module/$(split_path "${1%-*}")" ;;
+    play-[1-9]|play-[1-9][0-9]|leak-[1-9]|leak-[1-9][0-9]|rules-[1-9]|migrations-[1-9]) echo "$module/$(split_path "${1%-*}")" ;;
     maps) echo "$module/internal/maps" ;;
     characters) echo "$module/internal/characters $module/internal/progression" ;;
     # The CPU-bound pure packages, kept off the runners of the database ones: rules (split
@@ -61,7 +59,7 @@ case_packages() {
   esac
 }
 
-# play-2 to play-14 name the same package as play-1, leak-2 to leak-8 the same as leak-1,
+# play-2 to play-16 name the same package as play-1, leak-2 to leak-10 the same as leak-1,
 # rules-2 and rules-3 the same as rules-1, and migrations-2 and migrations-3 the same as
 # migrations-1: only the first part of a split package counts here.
 named_groups="play-1 maps characters rules-1 dungeon leak-1 migrations-1"
@@ -79,8 +77,8 @@ split_path() {
 }
 split_parts() {
   case "$1" in
-    play) echo 14 ;;
-    leak) echo 8 ;;
+    play) echo 16 ;;
+    leak) echo 10 ;;
     rules) echo 3 ;;
     migrations) echo 3 ;;
     *) echo "not a split package: $1" >&2; return 1 ;;
@@ -104,84 +102,49 @@ split_tests_compiled() {
   go test -list '.*' "$module/$(split_path "$1")" | grep -E '^(Test|Fuzz|Example)[A-Za-z0-9_]*$' | sort
 }
 
-# The tests of a split package that are pinned to a part: "<test> <part>" lines. A pinned part runs its pinned tests and no hashed
-# one (leaktest's pins aside, see reserves_pinned_parts), and may hold several. Pin a test that takes over about a sixth of the 25-minute -timeout on CockroachDB (hashed with the
-# package's other tests, two or three such tests can meet in one part and fill its budget); any other test is hashed over the parts
-# hashed_parts gives. A test's time is in the nightly hunt's JSON (docs/ci.md, "Backend").
+# The tests of a split package that are pinned to a part: "<test> <part>" lines. A pinned part runs its pinned tests and no
+# other, and may hold several. Pin only a test that takes over about a sixth of the 25-minute -timeout on CockroachDB by
+# itself; a slow one is spread by its time in .github/go-test-seconds.
 pinned_tests() {
   case "$1" in
     play) printf '%s\n' "TestRollDamageIsFrozen 13" "TestRollAttackIsFrozen 13" "TestActionsRestIsFrozen 13" "TestCastSpellIsFrozen 14" "TestTurnOptionsAreFrozen 14" "TestTakeActionIsFrozen 14" "TestCastEndProtoIsFrozen 14" ;;
-    leak) printf '%s\n' \
-      "TestTheControllerOfACreatureReadsItsLimitsAndNoOtherPlayerDoes 1" \
-      "TestACreatureGrappleShowsThePlayersNeitherTheEscapeDCNorTheStatBlock 1" \
-      "TestTurnUndeadStoredWithoutRecordsListsWhatItsMarkSays 1" \
-      "TestAHitEffectOfAPublicSpellKeepsItsNumbersFromThePlayers 1" \
-      "TestTurnUndeadListsTheUndeadEachReaderMayRead 1" \
-      "TestRN10_ASourceFromAHiddenEffectReadsAsAnotherSourceOnEveryRoad 2" \
-      "TestATableCreatureInTheCombatShowsThePlayersNoStatBlock 2" \
-      "TestTheTargetsOfAHeldSpellAreTheOwnersAndTheMasters 2" \
-      "TestAnEffectTheMasterHidesReachesNoPlayer 2" \
-      "TestAHiddenWriteMovesThePlayersNumberAndNothingElse 4" \
-      "TestHeldRollsReachOnlyWhoMayReadThem 5" \
-      "TestFavorPassAndRefundReachOnlyWhoTheyAreFor 5" \
-      "TestAHiddenNPCsReadiedActionIsTheMastersAlone 5" \
-      "TestAGearChangeMovesAThirdPlayersNumberOnceWhoseGearItIs 6" \
-      "TestAZonesLegendaryResistanceIsTheMastersAlone 6" \
-      "TestAPlayersSinceSeqAnswerIgnoresWhatTheyCannotSee 6" \
-      "TestAHeldSearchMovesAThirdPlayersNumberLikeOneThatIsNot 7" \
-      "TestAnEffectLineOfTargetsAReaderMayNotReadIsNeitherHeardNorCounted 7" \
-      "TestTheMastersAnswerToAHeldCastReadsTheSameToThePlayersWhateverItWas 7" \
-      "TestPreserveLifeResultFollowsTheCreaturesItsReaderMayRead 7" \
-      "TestAPassedAndAResistedSaveReadTheSameToThePlayers 7" \
-      "TestAChoiceIsCompleteWithAsManyPicksAsAPlayerMayMakeToday 7" \
-      "TestAMountsDismountNeverNamesAHiddenCreature 8" \
-      "TestSqueezeABigRidersDismountBesideAHiddenCreatureTellsNothingOnEachSide 8" \
-      "TestSqueezeAPushStoppedByAHiddenCreatureTellsNothingOnEachSide 8" \
-      "TestPreserveLifeLineFollowsItsReaderWhenAnotherActs 8" \
-      "TestTheDCOfAHellishRebukeSaveReachesOnlyItsRollerWhenTheTableShowsIt 8" ;;
     migrations) echo "TestMigrationsUpDownUp 1" ;;
     *) ;;
   esac
 }
 
-# Whether a part of package $1 that holds a pinned test runs its pinned tests only. leaktest's pins do not reserve a part:
-# they move tests from the heavy parts to the light ones, and every part also takes its share of the hashed tests.
-reserves_pinned_parts() { [ "$1" != leak ]; }
-
-# The parts of package $1 that tests are hashed over (those no test is pinned to, or all of them when
-# pins reserve none), one number per line.
-hashed_parts() {
-  local prefix=$1 n pname ppart
-  local -A taken=()
-  if reserves_pinned_parts "$prefix"; then
-    while read -r pname ppart; do
-      if [ -n "$pname" ]; then taken[$ppart]=1; fi
-    done < <(pinned_tests "$prefix")
-  fi
-  for n in $(seq 1 "$(split_parts "$prefix")"); do
-    if [ -z "${taken[$n]:-}" ]; then echo "$n"; fi
-  done
+# The parts of package $1 that no test is pinned to, one number per line.
+free_parts() {
+  comm -23 <(seq 1 "$(split_parts "$1")" | sort) <(pinned_tests "$1" | awk 'NF { print $2 }' | sort -u) | sort -n
 }
 
-# The part of each test on stdin, for the split package $1: one "<part> <test>" line per test, in the order read. A pinned test is
-# in its part and in no other; any other test is in the (cksum mod number of hashed parts)-th of the parts hashed_parts gives.
-# Each test starts a process, so a caller that needs every part reads this list once.
+seconds_file=$(cd "$(dirname "$0")/.." && pwd)/go-test-seconds
+
+# The part of each test on stdin, for the split package $1: one "<part> <test>" line per test, in the order read (the header
+# says how). A row of go-test-seconds whose test is gone counts for nothing.
 assign_parts() {
-  local prefix=$1 name sum pname ppart
-  local -A pin=()
-  local -a hashed
-  while read -r pname ppart; do
-    if [ -n "$pname" ]; then pin[$pname]=$ppart; fi
-  done < <(pinned_tests "$prefix")
-  mapfile -t hashed < <(hashed_parts "$prefix")
-  while IFS= read -r name; do
-    if [ -n "${pin[$name]:-}" ]; then
-      echo "${pin[$name]} $name"
-      continue
-    fi
-    read -r sum _ < <(printf '%s' "$name" | cksum)
-    echo "${hashed[$((sum % ${#hashed[@]}))]} $name"
-  done
+  awk -v prefix="$1" -v free="$(free_parts "$1" | paste -sd' ' -)" '
+    BEGIN {
+      parts = split(free, part, " ")
+      for (i = 32; i < 127; i++) code[sprintf("%c", i)] = i
+    }
+    function hashed(name,    i, h) {
+      for (i = 1; i <= length(name); i++) h = (h * 31 + code[substr(name, i, 1)]) % 1000003
+      return part[h % parts + 1]
+    }
+    FILENAME == ARGV[1] { if (NF) home[$1] = $2; next }
+    FILENAME == ARGV[2] { if ($1 == prefix) { slow[++timed] = $2; seconds[timed] = $3 } next }
+    { test[++tests] = $1; here[$1] = 1 }
+    END {
+      for (i = 1; i <= timed; i++) {
+        if (!(slow[i] in here) || (slow[i] in home)) continue
+        least = 1
+        for (k = 2; k <= parts; k++) if (load[k] + 0 < load[least] + 0) least = k
+        home[slow[i]] = part[least]
+        load[least] += seconds[i]
+      }
+      for (i = 1; i <= tests; i++) print (test[i] in home ? home[test[i]] : hashed(test[i])), test[i]
+    }' <(pinned_tests "$1") "$seconds_file" -
 }
 
 # The tests of part $1, from the lines of assign_parts on stdin.
@@ -239,7 +202,7 @@ fi
 if [ "${1:-}" = "--run" ]; then
   group=${2:?usage: go-db-shard.sh --run <group>}
   case "$group" in
-    play-[1-9]|play-[1-9][0-9]|leak-[1-9]|rules-[1-9]|migrations-[1-9])
+    play-[1-9]|play-[1-9][0-9]|leak-[1-9]|leak-[1-9][0-9]|rules-[1-9]|migrations-[1-9])
       # A part number past the package's parts has no tests: fail, do not run nothing.
       if [ "${group#*-}" -gt "$(split_parts "${group%-*}")" ]; then
         echo "::error::unknown group: $group" >&2
@@ -302,7 +265,7 @@ if [ "${1:-}" = "--check" ]; then
     # The parts together are exactly the package's tests, each once.
     tests=$(split_tests "$prefix")
     # A pinned test exists (a renamed or deleted one would silently fall back to a hash), is pinned once, and to a part of the package;
-    # the tests that are not pinned have a part left to be hashed over.
+    # the tests that are not pinned have a part left.
     pinned=$(pinned_tests "$prefix")
     while read -r pinned_test pinned_part; do
       [ -z "$pinned_test" ] && continue
@@ -320,7 +283,7 @@ if [ "${1:-}" = "--check" ]; then
       echo "::error::$prefix pins a test twice" >&2
       exit 1
     fi
-    if [ -z "$(hashed_parts "$prefix")" ]; then
+    if [ -z "$(free_parts "$prefix")" ]; then
       echo "::error::every part of $prefix is pinned: no part is left for the other tests" >&2
       exit 1
     fi
