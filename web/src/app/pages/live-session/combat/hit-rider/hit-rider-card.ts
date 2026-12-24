@@ -24,6 +24,7 @@ import { CreaturesClient } from '../../../../core/creatures/creatures-client';
 import { CREATURE_SIZES } from '../../../../core/creatures/creature-types';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import { dcLabel } from '../../../../core/format/save-dc';
+import { decidedBy } from '../../../../core/combat/feature-rider-text';
 import { FeatureRiderCard } from './feature-rider-card';
 import type { FeatureRiderFlow } from './feature-rider-flow';
 
@@ -37,7 +38,11 @@ export interface RiderPick {
 interface DrawnCard {
   readonly key: string;
   readonly offer: HitRiderOffer;
-  readonly hit: { readonly offers: readonly HitRiderOffer[]; readonly suffix: string } | null;
+  readonly hit: {
+    readonly offers: readonly HitRiderOffer[];
+    readonly suffix: string;
+    readonly decider: string;
+  } | null;
 }
 
 /**
@@ -66,6 +71,7 @@ interface DrawnCard {
           [offers]="hit.offers"
           [target]="label(o.targetId)"
           [suffix]="hit.suffix"
+          [decider]="hit.decider"
           [noMap]="noMap()"
           [busy]="busy()"
           [sending]="feature()?.sending() === card.key"
@@ -230,6 +236,8 @@ export class HitRiderCard {
   /** The campaign, to read the attacker's stat block for a creature's rider (the save's ability); the master's alone. */
   readonly campaignId = input('');
 
+  /** The viewer is the master. */
+  readonly master = input(false);
   /** A combat without a map. */
   readonly noMap = input(false);
   /** The answers of a feature's offers (a push or a pull), which the page keeps. */
@@ -260,7 +268,9 @@ export class HitRiderCard {
       }
       const repeated = offers.find(twice);
       const suffix = repeated ? `${repeated.hitNumber}º acerto` : '';
-      return [{ key: offer.hitId, offer, hit: { offers, suffix } }];
+      const attacker = this.combatants().find((c) => c.id === offer.attackerId);
+      const decider = decidedBy(attacker, this.master());
+      return [{ key: offer.hitId, offer, hit: { offers, suffix, decider } }];
     });
   });
 

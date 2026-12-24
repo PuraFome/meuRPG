@@ -423,7 +423,7 @@ describe("CombatView: the master's card of a push or a pull (#869)", () => {
   it('names the player once over the effects of one hit', async () => {
     const { cards } = await master([offer(), pull()]);
     const [card] = cards();
-    expect(card.getAttribute('aria-label')).toBe('Mirela: acerto em Goblin 2: 2 efeitos');
+    expect(card.getAttribute('aria-label')).toBe('Mirela: Acerto em Goblin 2: 2 efeitos');
     expect(plain(card.textContent)).toContain('Mirela: Acerto em Goblin 2 · 2 efeitos');
     expect(plain(card.textContent)).toContain('para longe de Mirela.');
     expect(plain(card.textContent)).toContain('Mirela decide. Você pode responder por Mirela.');

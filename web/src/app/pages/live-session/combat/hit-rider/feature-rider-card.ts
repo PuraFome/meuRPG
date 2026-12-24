@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { NgTemplateOutlet } from '@angular/common';
 
 import { HitRiderChoice, type HitRiderOffer } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { isPull, riderButton, riderSentence } from '../../../../core/combat/feature-rider-text';
@@ -19,7 +20,7 @@ import type { FeaturePick } from './feature-rider-flow';
 @Component({
   selector: 'app-feature-rider-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CheckRow, MatButtonModule, MatIconModule, Segmented, TableMark],
+  imports: [CheckRow, MatButtonModule, MatIconModule, NgTemplateOutlet, Segmented, TableMark],
   template: `
     @if (error()) {
       <div class="mr-notice mr-notice--danger" role="alert" data-testid="rider-error">
@@ -39,7 +40,7 @@ import type { FeaturePick } from './feature-rider-flow';
       <div class="rider__body">
         @if (several()) {
           <p class="rider__text">
-            <strong>Acerto em {{ target() }}</strong> · {{ offers().length }} efeitos{{ suffix() ? ' · ' + suffix() : '' }}
+            <strong>{{ lead() }}Acerto em {{ target() }}</strong> · {{ offers().length }} efeitos{{ suffix() ? ' · ' + suffix() : '' }}
           </p>
           @for (o of offers(); track o.id) {
             <div class="rider__fx">
@@ -62,11 +63,14 @@ import type { FeaturePick } from './feature-rider-flow';
               }
             </div>
           }
+          @if (decider()) {
+            <ng-container *ngTemplateOutlet="who" />
+          }
         } @else {
           @for (o of offers(); track o.id) {
             <div class="rider__said">
               <p class="rider__text">
-                <strong>{{ o.actionNamePt }}</strong>
+                <strong>{{ lead() }}{{ o.actionNamePt }}</strong>
                 <app-table-mark [fromTable]="table(o)" />
                 em {{ target() }}{{ suffix() ? ' · ' + suffix() : '' }}
               </p>
@@ -76,6 +80,9 @@ import type { FeaturePick } from './feature-rider-flow';
                   <span class="rider__wide">Para antes de uma parede ou de uma criatura.</span>
                 }
               </p>
+              @if (decider()) {
+                <ng-container *ngTemplateOutlet="who" />
+              }
             </div>
             @if (chooses(o)) {
               <app-segmented
@@ -114,6 +121,12 @@ import type { FeaturePick } from './feature-rider-flow';
         }
       </div>
     </div>
+    <ng-template #who>
+      <p class="rider__hint rider__who">
+        <mat-icon aria-hidden="true">person</mat-icon>
+        <span>{{ decider() }} decide. Você pode responder por {{ decider() }}.</span>
+      </p>
+    </ng-template>
   `,
   styles: `
     :host {
@@ -148,6 +161,19 @@ import type { FeaturePick } from './feature-rider-flow';
       font-size: var(--mr-font-14);
     }
 
+    .rider__who {
+      display: flex;
+      align-items: center;
+      gap: var(--mr-space-2);
+
+      mat-icon {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        font-size: 16px;
+      }
+    }
+
     .rider__wide {
       display: none;
     }
@@ -164,13 +190,15 @@ import type { FeaturePick } from './feature-rider-flow';
         display: inline;
       }
 
+      // It wraps where the column is narrow, as the master's "Turno" is.
       .rider--one .rider__body {
         flex-direction: row;
+        flex-wrap: wrap;
         align-items: center;
       }
 
       .rider--one .rider__said {
-        flex: 1;
+        flex: 1 1 15rem;
       }
     }
   `,
@@ -181,6 +209,8 @@ export class FeatureRiderCard {
   readonly target = input.required<string>();
   /** "1º acerto" when the same effect and target are open twice, else `''`. */
   readonly suffix = input('');
+  /** The player who decides, when the master looks at their offer (`decidedBy`); `''` on the card of whoever answers. */
+  readonly decider = input('');
   /** A combat without a map: no distance. */
   readonly noMap = input(false);
   readonly busy = input(false);
@@ -201,12 +231,14 @@ export class FeatureRiderCard {
       .map((o) => o.actionNamePt)
       .join(' e '),
   );
+  /** "Mirela: " before the title of the master's card. */
+  protected readonly lead = computed(() => (this.decider() ? `${this.decider()}: ` : ''));
   protected readonly name = computed(() => {
     if (this.several()) {
-      return `Acerto em ${this.target()}: ${this.offers().length} efeitos`;
+      return `${this.lead()}Acerto em ${this.target()}: ${this.offers().length} efeitos`;
     }
     const suffix = this.suffix() ? `, ${this.suffix()}` : '';
-    return `${this.offers()[0].actionNamePt} em ${this.target()}${suffix}`;
+    return `${this.lead()}${this.offers()[0].actionNamePt} em ${this.target()}${suffix}`;
   });
   protected readonly icon = computed(() => {
     if (this.several()) {
@@ -234,7 +266,7 @@ export class FeatureRiderCard {
   }
 
   protected sentence(o: HitRiderOffer): string {
-    return riderSentence(o, this.noMap());
+    return riderSentence(o, this.noMap(), this.decider());
   }
 
   protected chooses(o: HitRiderOffer): boolean {

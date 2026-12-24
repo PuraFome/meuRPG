@@ -78,7 +78,7 @@ import { ModeRequests } from './mode-requests';
 import { PowerTrade, dieLegend } from './power-trade';
 import { PowerTradeOffer } from './power-trade-offer';
 import { type TypedExtra, extrasSum, typedExtrasOf, typedFormulaOf } from './typed-extras';
-import { waitingEffectsOf } from './waiting-effects';
+import { waitingLinesOf } from './waiting-effects';
 
 /** An opportunity attack is a melee attack: it reaches 5 ft, whatever range the weapon has when thrown. */
 const REACTION_REACH_FT = 5;
@@ -165,11 +165,9 @@ export class AttackSheet {
   );
   protected readonly mode: AttackMode = new AttackMode(this.s, this.modes, this.fav);
   protected readonly outcome = computed(() => outcomeOf(this.s.roll(), this.s.asking()));
-  /** What still waits: the second creature's damage for the master, and, after a miss, the caster's own hit effects. */
-  protected readonly waitingLines = computed(() => [
-    ...this.s.secondWaits(),
-    ...waitingEffectsOf(this.data.state.encounter(), this.data.attackerId, this.outcome()?.hit),
-  ]);
+  protected readonly waitingLines = computed(() =>
+    waitingLinesOf(this.s.secondWaits(), this.data, this.outcome()?.hit),
+  );
   protected readonly dmg = new AttackDamage(
     this.s,
     this.name,

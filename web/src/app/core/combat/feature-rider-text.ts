@@ -1,9 +1,14 @@
 import {
+  type Combatant,
+  CombatantKind,
   type CombatLogEntry,
+  type Encounter,
+  HitRiderKind,
   HitRiderChoice,
   HitRiderLogResult,
   type HitRiderOffer,
 } from '../../../gen/meurpg/play/v1/combat_pb';
+import { listWithE } from '../creatures/bestiary-format';
 import { abilityName } from '../effects/ability-choice';
 import { dcLabel } from '../format/save-dc';
 import { metersText } from '../units';
@@ -15,8 +20,24 @@ export function isPull(o: HitRiderOffer): boolean {
   return o.choice === HitRiderChoice.PULL;
 }
 
+/**
+ * Who answers an offer, as the card says it: the player's name when the master looks at the offer of a player's hit, or `''`
+ * on the card of whoever answers (the attacker's own player, and the master for an NPC).
+ */
+export function decidedBy(attacker: Combatant | undefined, master: boolean): string {
+  return master && attacker?.kind === CombatantKind.PLAYER ? attacker.label : '';
+}
+
+/** The riders an attacker still has to decide on, each name once: "Explosão Repulsiva e Puxão Sombrio", or `''`. */
+export function leftToDecide(e: Encounter | null | undefined, attackerId: string): string {
+  const names = (e?.hitRiders ?? [])
+    .filter((o) => o.kind === HitRiderKind.FEATURE && o.attackerId === attackerId)
+    .map((o) => o.actionNamePt);
+  return listWithE([...new Set(names)]);
+}
+
 /** What the card says it does. With no map the master places the creature; with a save, the DC is said only when sent. */
-export function riderSentence(o: HitRiderOffer, noMap: boolean): string {
+export function riderSentence(o: HitRiderOffer, noMap: boolean, decider = ''): string {
   if (noMap) {
     return 'O combate não tem mapa: o mestre posiciona a criatura.';
   }
@@ -26,8 +47,8 @@ export function riderSentence(o: HitRiderOffer, noMap: boolean): string {
     return `Teste de ${abilityName(o.saveAbility, '')}${dc}. Se falhar, é ${moved} até ${metersText(o.maxFt)}.`;
   }
   return isPull(o)
-    ? 'Puxa em linha reta, na sua direção.'
-    : 'Empurra em linha reta, para longe de você.';
+    ? `Puxa em linha reta, na ${decider ? `direção de ${decider}` : 'sua direção'}.`
+    : `Empurra em linha reta, para longe de ${decider || 'você'}.`;
 }
 
 /** "Empurrar 3 m", "Tentar puxar 1,5 m", or the verb alone with no map. */
