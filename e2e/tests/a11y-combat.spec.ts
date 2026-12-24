@@ -20,6 +20,7 @@ import {
   tableForCombat,
   toren,
   torenSheet,
+  withEffectTrait,
   withPushTrait,
 } from './combat-support';
 import { getOpenSceneRPC, openSceneRPC, rollSceneRPC, tableForScenes } from './scene-support';
@@ -2673,11 +2674,13 @@ interface PushScan {
   readonly width: number;
   readonly who: 'player' | 'master';
   readonly traits: readonly string[];
+  /** A trait that leaves a lasting effect, beside the pushes of `traits`. */
+  readonly effect?: string;
 }
 
 /** Toren, with traits of the table that offer a push or a pull on each hit, shoots Goblin 1 on the map and rolls the
  * damage; `scan` gets the page of `who`, where the offer waits. */
-async function onPushOffer(browser: Browser, { who, colorScheme, width, traits }: PushScan, scan: (page: Page) => Promise<void>): Promise<void> {
+async function onPushOffer(browser: Browser, { who, colorScheme, width, traits, effect }: PushScan, scan: (page: Page) => Promise<void>): Promise<void> {
   const viewport = sizeOf(width);
   const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport, ...featShotScale });
   const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport, ...featShotScale });
@@ -2688,7 +2691,7 @@ async function onPushOffer(browser: Browser, { who, colorScheme, width, traits }
     await m.goto('/');
     await p.goto('/');
     const table = await tableForCombat(m, p, `Acessibilidade empurrão ${Date.now()}`, true, false, {
-      before: withPushTrait(toren, ...traits),
+      before: effect ? withEffectTrait(toren, effect, ...traits) : withPushTrait(toren, ...traits),
       sheet: { weaponKeys: ['equipment:longbow'], armorKey: 'equipment:chain-mail' },
       goblinHitPoints: 60,
     });
@@ -2801,6 +2804,67 @@ test('o cartão de dois efeitos de um acerto passa no axe no tema claro, no celu
   });
 });
 
+
+/** The card of a lasting effect a hit offers (#869, board nc-02 card 2) on the player's page, then its answer's note. */
+async function scanEffectCard(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  await onPushOffer(browser, { who: 'player', colorScheme, width, traits: [], effect: 'Frio nos Ossos' }, async (page) => {
+    const card = page.getByTestId('hit-rider');
+    await expect(card).toHaveCount(1);
+    await expect(card).toHaveAttribute('aria-label', 'Frio nos Ossos em Goblin 1');
+    await expect(card).toContainText('Da mesa');
+    await expect(card.locator('.rider__hint')).toContainText('Goblin 1');
+    await expect(card.getByRole('radiogroup')).toHaveCount(0);
+    const apply = card.getByRole('button', { name: 'Aplicar', exact: true });
+    await expect(apply).toBeEnabled();
+    await expect(card.getByRole('button', { name: 'Dispensar Frio nos Ossos' })).toBeEnabled();
+    expect(await card.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    await expectScreenPasses(page, `O cartão do efeito que um acerto oferece, na página do jogador ${where}`);
+
+    await apply.click();
+    await expect(card).toHaveCount(0);
+    await expect(page.getByTestId('turn-note')).toContainText('Frio nos Ossos em Goblin 1: aplicado.');
+    await expectScreenPasses(page, `A nota do efeito aplicado, na página do jogador ${where}`);
+  });
+}
+
+test('o cartão do efeito de um acerto passa no axe e nas conferências de layout no tema escuro, no celular do jogador', { tag: ['@a11y', '@MR-014', '@RN-35'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await scanEffectCard(browser, 'dark', 390);
+});
+
+test('o cartão do efeito de um acerto passa no axe e nas conferências de layout no tema claro, no desktop do jogador', { tag: ['@a11y', '@MR-014', '@RN-35'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await scanEffectCard(browser, 'light', 1280);
+});
+
+/** One hit with a push and a lasting effect (#869, board nc-02 card 6): two check rows and one button. */
+async function scanPushAndEffectCard(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  await onPushOffer(browser, { who: 'player', colorScheme, width, traits: ['Onda de Choque'], effect: 'Frio nos Ossos' }, async (page) => {
+    const card = page.getByTestId('hit-rider');
+    await expect(card).toHaveCount(1);
+    await expect(card).toHaveAttribute('aria-label', 'Acerto em Goblin 1: 2 efeitos');
+    await expect(card.getByRole('checkbox')).toHaveCount(2);
+    await expect(card.getByRole('button', { name: 'Aplicar os dois' })).toBeEnabled();
+    expect(await card.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    await expectScreenPasses(page, `O cartão de um empurrão e um efeito de um acerto, na página do jogador ${where}`);
+
+    await card.getByText('Onda de Choque', { exact: true }).click();
+    await expect(card.getByRole('button', { name: 'Aplicar Frio nos Ossos' })).toBeEnabled();
+    await expectScreenPasses(page, `O cartão com só o efeito marcado, na página do jogador ${where}`);
+  });
+}
+
+test('o cartão de um empurrão e um efeito passa no axe e nas conferências de layout no tema claro, no celular do jogador', { tag: ['@a11y', '@MR-014', '@RN-35'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await scanPushAndEffectCard(browser, 'light', 390);
+});
+
+test('o cartão de um empurrão e um efeito passa no axe e nas conferências de layout no tema escuro, no desktop do jogador', { tag: ['@a11y', '@MR-014', '@RN-35'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await scanPushAndEffectCard(browser, 'dark', 1280);
+});
 
 /** The master's card of a creature's damage over a player's turn (#1623): still to roll, then rolled, to apply. */
 async function scanOffTurnDamage(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {

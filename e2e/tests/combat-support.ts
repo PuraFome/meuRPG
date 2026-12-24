@@ -256,25 +256,38 @@ export const toren: CharacterBuild = {
 };
 export const torenSheet = { weaponKeys: ['equipment:longsword'], armorKey: 'equipment:chain-mail' };
 
-/**
- * A `before` of `tableForCombat`: makes a table race with one trait for each name, each of which offers a push of 3 m
- * (10 ft) on each hit, or a pull after the first (`hit_rider`, #869), and answers `build` with that race.
- */
-export function withPushTrait(build: CharacterBuild, ...names: string[]) {
+/** A race of the table whose traits each offer something on a hit (`hit_rider`, #869), and `build` with that race. */
+function withHitRiderTraits(build: CharacterBuild, traits: { namePt: string; rider: object }[]) {
   return async (campaignId: string, master: Page): Promise<CharacterBuild> => {
     const raceKey = await createEntryRPC(master, campaignId, 'tableRace', {
       namePt: 'Raça de Teste da Mesa',
       size: 'Medium',
       speedFt: 30,
       languages: ['language:common'],
-      traits: names.map((namePt, i) => ({
-        namePt,
-        descPt: ['Texto de teste.'],
-        effects: [{ type: 'hit_rider', forcedMove: i === 0 ? 'push' : 'pull', forcedMoveFt: 10, frequency: 'each_hit' }],
-      })),
+      traits: traits.map(({ namePt, rider }) => ({ namePt, descPt: ['Texto de teste.'], effects: [{ type: 'hit_rider', frequency: 'each_hit', ...rider }] })),
     });
     return { ...build, raceKey, race: 'Raça de Teste da Mesa', subraceKey: undefined, subrace: undefined };
   };
+}
+
+/**
+ * A `before` of `tableForCombat`: makes a table race with one trait for each name, each of which offers a push of 3 m
+ * (10 ft) on each hit, or a pull after the first (`hit_rider`, #869), and answers `build` with that race.
+ */
+export function withPushTrait(build: CharacterBuild, ...names: string[]) {
+  return withHitRiderTraits(
+    build,
+    names.map((namePt, i) => ({ namePt, rider: { forcedMove: i === 0 ? 'push' : 'pull', forcedMoveFt: 10 } })),
+  );
+}
+
+/** As `withPushTrait`, with a trait that leaves a lasting effect on the target (APPLY) after the pushes of `pushes`. */
+export function withEffectTrait(build: CharacterBuild, effect: string, ...pushes: string[]) {
+  const poisoned = { conditions: ['condition:poisoned'], visibility: 'TABLE_EFFECT_AUDIENCE_PUBLIC' };
+  return withHitRiderTraits(build, [
+    ...pushes.map((namePt) => ({ namePt, rider: { forcedMove: 'push', forcedMoveFt: 10 } })),
+    { namePt: effect, rider: { hitEffect: poisoned, lasts: 'end_of_holder_turn' } },
+  ]);
 }
 
 /** The master's correction of a player's vitals (hit points, slots used, resources used). */
