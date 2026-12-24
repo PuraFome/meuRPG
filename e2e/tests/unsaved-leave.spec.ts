@@ -6,7 +6,7 @@ import { reloadAndStay } from './leave-support';
 import { clickStartCombat, endOpenSessionRPC, openSessionPage, startSessionRPC } from './live-session-support';
 import { canvasPng, createMapRPC, createPointRPC, setCurrentMapRPC, tableForMaps, uploadImageRPC } from './maps-support';
 import { createCapitaoRPC } from './stage-support';
-import { callRPC, newSignedInContext } from './support';
+import { callRPC, newSignedInContext, signIn } from './support';
 
 // "Sair sem salvar?" (#1641) and "Mudar a grade?" on the grid page (#1639): what was typed, or painted, is not thrown
 // away without a question.
@@ -291,10 +291,11 @@ test('"Sair" pergunta antes de encerrar a sessão, no mapa, na ficha, no editor 
     ];
 
     for (const target of pages) {
-      // A session of its own for each page: "Sair e descartar" ends it.
-      const context = await newSignedInContext(browser, 'Mestre Teste');
+      // A real sign-in for each page, never the saved state: "Sair e descartar" ends the session on the server.
+      const context = await browser.newContext();
       try {
         const page = await context.newPage();
+        await signIn(page, 'Mestre Teste');
         await page.goto(target.address);
         const field = await target.type(page);
         await field.fill('Texto ainda não salvo');
