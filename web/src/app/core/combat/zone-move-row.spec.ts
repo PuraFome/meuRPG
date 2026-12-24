@@ -25,6 +25,30 @@ describe('the rows that move an area', () => {
     expect(plain(short.detail)).toContain('Até 9 m');
   });
 
+  it('reads the Flaming Sphere row, which says what a ram does', () => {
+    const [row] = zoneMoveRows(
+      [
+        spellZone({
+          id: 'z',
+          spellKey: 'spell:flaming-sphere',
+          spellNamePt: 'Esfera Flamejante',
+          moveOffered: true,
+          moveRangeFt: 30,
+          movement: SpellZoneMovement.BONUS_ACTION,
+        }),
+      ],
+      'bartolo',
+    );
+    expect(row).toMatchObject({
+      name: 'Mover a Esfera Flamejante',
+      button: 'Mover a esfera',
+      economy: 'bonus',
+    });
+    expect(plain(row.detail)).toBe(
+      'Até 9 m. Se bater numa criatura, ela faz o teste e a esfera para.',
+    );
+  });
+
   it.each([
     [
       EncounterBlockedReason.ACTION_USED,

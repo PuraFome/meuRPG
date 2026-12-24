@@ -34,6 +34,10 @@ const WORDS: Readonly<Record<string, Words>> = {
     button: 'Mover o raio',
     detail: (range) => `Até ${range} do ponto atual. Quem ficar na nova área faz o teste.`,
   },
+  'spell:flaming-sphere': {
+    button: 'Mover a esfera',
+    detail: (range) => `Até ${range}. Se bater numa criatura, ela faz o teste e a esfera para.`,
+  },
 };
 /** The button is the row's own name, so what is read and what is spoken agree. */
 const generalWords = (name: string): Words => ({

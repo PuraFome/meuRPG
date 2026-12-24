@@ -51,7 +51,7 @@ export const NEAR_LOOK: { readonly veil: ZoneVeil; readonly edge: 'accent' } = {
   edge: 'accent',
 };
 /** The near squares are those within this many feet of the sphere. */
-const NEAR_FT = 5;
+export const NEAR_FT = 5;
 
 function tile(
   name: string,

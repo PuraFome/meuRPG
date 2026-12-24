@@ -12,10 +12,10 @@ function code(err: unknown): Code {
 }
 
 /** The words of a refused `MoveSpellZone`: the range in meters and how far past it, else the other combat refusals. */
-export function zoneMoveError(err: unknown, rangeFt: number): string {
+export function zoneMoveError(err: unknown, rangeFt: number, subject?: string): string {
   const blocked = encounterBlocked(err);
   if (blocked?.reason === EncounterBlockedReason.TARGET_OUT_OF_REACH) {
-    return zoneOutOfReach(blocked.missingFt, rangeFt);
+    return zoneOutOfReach(blocked.missingFt, rangeFt, subject);
   }
   if (!blocked && code(err) === Code.NotFound) {
     return ZONE_GONE;
@@ -27,10 +27,10 @@ export function zoneMoveError(err: unknown, rangeFt: number): string {
 }
 
 /** The words of a refused `MoveSpellZone` that sent a list: what is gone may be the zone or somebody in the list. */
-export function zoneMoveListError(err: unknown, rangeFt: number): string {
+export function zoneMoveListError(err: unknown, rangeFt: number, subject?: string): string {
   return !encounterBlocked(err) && code(err) === Code.NotFound
     ? 'A zona ou alguém da lista não está mais no combate, ou você não vê mais. Confira a lista.'
-    : zoneMoveError(err, rangeFt);
+    : zoneMoveError(err, rangeFt, subject);
 }
 
 /** The words of a refused `EndSpellZone`. */

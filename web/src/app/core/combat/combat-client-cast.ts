@@ -3,6 +3,7 @@ import {
   type CreatureActionResult,
   type Encounter,
   type PreviewSpellAreaResponse,
+  type PreviewSpellZoneMoveResponse,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { type CombatClientBase } from './combat-client-base';
 import {
@@ -28,6 +29,7 @@ import {
 import type { Square } from './combat-grid';
 import { wallBody, type WallChoice } from './spell-wall';
 import { HeldRollAsked, heldOfferOf } from '../held-rolls/held-roll-offer';
+import { type ZoneMoveTarget, zoneMoveTarget } from './zone-move-target';
 
 /** The calls of spells: casting, previewing an area, the hidden creatures an area reached, and the zones a spell keeps. */
 export class CombatCastCalls {
@@ -190,21 +192,19 @@ export class CombatCastCalls {
     campaignId: string,
     encounterId: string,
     zoneId: string,
-    to: { col: number; row: number } | readonly string[],
+    to: ZoneMoveTarget,
     byCaster = false,
     confirmedRules?: readonly MasterRule[],
   ): Promise<Encounter> {
-    const square = 'col' in to ? { col: to.col, row: to.row } : null;
-    const ids = 'col' in to ? [] : [...to];
-    const where = square ? [square.col, square.row] : ['list', [...ids].sort().join(',')];
+    const { body, print } = zoneMoveTarget(to);
     const res = await this.base.keyed(
-      ['moveSpellZone', campaignId, encounterId, zoneId, ...where, byCaster],
+      ['moveSpellZone', campaignId, encounterId, zoneId, ...print, byCaster],
       (sent, rules) =>
         this.base.client.moveSpellZone({
           campaignId,
           encounterId,
           zoneId,
-          ...(square ? { origin: square } : { combatantIds: ids }),
+          ...body,
           idempotencyKey: sent,
           ...(byCaster ? { byCaster } : {}),
           ...confirmedBody(rules),
@@ -213,6 +213,23 @@ export class CombatCastCalls {
       confirmedRules,
     );
     return need(res.encounter, 'MoveSpellZone');
+  }
+
+  /** `PreviewSpellZoneMove`: where `MoveSpellZone` would leave the sphere and whom it would hit, writing nothing. */
+  async previewSpellZoneMove(
+    campaignId: string,
+    encounterId: string,
+    zoneId: string,
+    to: { col: number; row: number },
+    byCaster = false,
+  ): Promise<PreviewSpellZoneMoveResponse> {
+    return this.base.client.previewSpellZoneMove({
+      campaignId,
+      encounterId,
+      zoneId,
+      origin: { col: to.col, row: to.row },
+      ...(byCaster ? { byCaster } : {}),
+    });
   }
 
   /** `SetSpellZoneMembers` (master only, a combat without a map): the whole new list of who is in the area, and the

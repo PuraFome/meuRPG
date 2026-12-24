@@ -24,6 +24,8 @@ import {
   zoneMoveListSpec,
   type ZoneMover,
 } from '../../../../core/combat/zone-move-list';
+import { movesAsSphere, sphereAbility, sphereMoveView } from '../../../../core/combat/sphere-move';
+import { SphereMovePreview } from '../../../../core/combat/sphere-move-preview';
 import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import {
   zoneMoveCost,
@@ -31,6 +33,7 @@ import {
   zoneMoveTitle,
   zoneRangeText,
 } from '../../../../core/combat/zone-move';
+import type { ZoneMoveTarget } from '../../../../core/combat/zone-move-target';
 import { metersText } from '../../../../core/units';
 import { ZoneMoveMap } from '../../../../shared/area-picker/zone-move-map';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
@@ -38,6 +41,7 @@ import { injectSheet } from '../../../../shared/sheet/sheet-host';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
 import type { CastMapData } from '../cast-sheet/cast-sheet';
 import { CastTargets } from '../cast-sheet/cast-targets';
+import { SphereSummary } from './sphere-summary';
 
 /** What the page hands the move picker of a zone. */
 export interface ZoneMoveSheetData {
@@ -59,12 +63,15 @@ export interface ZoneMoveSheetData {
  * the server's warning asks him once. The call carries one idempotency key per attempt (the client's keyed helper
  * renews it after a move worked); the sheet closes on success and says the server's refusal in place.
  *
+ * Flaming Sphere asks the server where it stops and whom it hits at each pick (`SphereMovePreview`, `sphere-move.ts`); without
+ * a map its list names the one creature hit, or nobody.
+ *
  * In a combat without a map (`data.map` null) a list of combatants stands in the map's place (`zone-move-list.ts`): those
  * inside now come marked, a line at the foot says what the move does, and the filled button is off only while busy.
  */
 @Component({
   selector: 'app-zone-move-sheet',
-  imports: [CastTargets, MatButtonModule, MatIconModule, SheetFrame, ZoneMoveMap],
+  imports: [CastTargets, MatButtonModule, MatIconModule, SheetFrame, SphereSummary, ZoneMoveMap],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './zone-move-sheet.html',
   styleUrl: './zone-move-sheet.scss',
@@ -119,13 +126,46 @@ export class ZoneMoveSheet {
     const p = this.preview();
     return p ? { text: p.text, range: zoneRangeText(p, this.rangeFt()), refused: p.refused } : null;
   });
-  /** A square other than where the zone already is, and one the range allows. */
+  protected readonly sphere = computed(() => movesAsSphere(this.zone()));
+  /** Where the sphere stops, as the server says; used only for the sphere on a map. */
+  protected readonly rolls = new SphereMovePreview(
+    (to) =>
+      this.api.casts.previewSpellZoneMove(
+        this.data.campaignId,
+        this.data.encounterId,
+        this.data.zoneId,
+        to,
+        this.data.mover === 'actFor',
+      ),
+    () => this.zone()?.moveRangeFt ?? 0,
+  );
+  protected readonly rolled = computed(() => {
+    const zone = this.zone();
+    return zone && this.sphere()
+      ? sphereMoveView({
+          zone,
+          picked: this.picked(),
+          answer: this.rolls.answer(),
+          combatants: this.combatants(),
+          rangeFt: this.rangeFt(),
+          warnsBeyond: this.warnsBeyond,
+        })
+      : null;
+  });
+  /** A square other than where the zone already is, and one the range allows; for the sphere, one it moves to or hits. */
   protected readonly ready = computed(() => {
+    const rolled = this.rolled();
+    if (rolled) {
+      return rolled.ready && !this.preview()?.refused;
+    }
     const p = this.preview();
     return !!p && !p.refused && p.distanceFt > 0;
   });
 
-  protected readonly spec = computed(() => zoneMoveListSpec(this.zone()?.spellKey ?? ''));
+  protected readonly spec = computed(() => {
+    const zone = this.zone();
+    return zoneMoveListSpec(zone?.spellKey ?? '', zone ? sphereAbility(zone) : '');
+  });
   /** The list in the map's place; `null` with a map or once the zone is gone. */
   protected readonly list = computed(() => {
     const zone = this.zone();
@@ -136,14 +176,15 @@ export class ZoneMoveSheet {
   protected readonly chosen = computed(() => {
     const list = this.list();
     const ids = this.marked() ?? list?.start ?? [];
-    return ids.filter((id) => list?.rows.some((r) => r.id === id && !r.blocked));
+    const marked = ids.filter((id) => list?.rows.some((r) => r.id === id && !r.blocked));
+    // A choice of one with a row for nobody goes back to it when the one chosen leaves.
+    return marked.length === 0 && this.spec().none ? [''] : marked;
   });
-  protected readonly status = computed(() => {
-    const rows = this.list()?.rows ?? [];
-    return this.spec().status(
-      this.chosen().flatMap((id) => rows.find((r) => r.id === id && id)?.label ?? []),
-    );
-  });
+  /** The names of the combatants marked. */
+  private readonly chosenNames = computed(() =>
+    this.chosen().flatMap((id) => this.combatants().find((c) => c.id === id)?.label ?? []),
+  );
+  protected readonly status = computed(() => this.spec().status(this.chosenNames()));
   protected readonly npcs = computed(
     () => new Set(this.combatants().flatMap((c) => (isPlayer(c) ? [] : [c.id]))),
   );
@@ -152,9 +193,12 @@ export class ZoneMoveSheet {
   );
   /** A map waits for a square; a list may always be sent, with nobody too. */
   protected readonly off = computed(() => this.busy() || (!!this.data.map && !this.ready()));
-  protected readonly confirmText = computed(() =>
-    this.data.map ? 'Mover a zona' : this.spec().button,
-  );
+  protected readonly confirmText = computed(() => {
+    if (!this.data.map) {
+      return this.spec().button(this.chosenNames());
+    }
+    return this.rolled()?.rammed ? 'Mover e bater' : 'Mover a zona';
+  });
 
   constructor() {
     effect(() => this.sheet.lock(this.busy()));
@@ -164,6 +208,17 @@ export class ZoneMoveSheet {
         afterNextRender(() => this.gone()?.nativeElement.focus(), { injector: this.injector });
       }
     });
+  }
+
+  /** A square picked on the map. The sphere asks the server, unless there is nothing to ask about. */
+  protected pick(square: Square): void {
+    this.picked.set(square);
+    if (!this.sphere()) {
+      return;
+    }
+    this.error.set('');
+    const p = this.preview();
+    void this.rolls.ask(p && !p.refused && p.distanceFt > 0 ? square : null);
   }
 
   protected toggle(id: string): void {
@@ -176,7 +231,7 @@ export class ZoneMoveSheet {
   }
 
   protected async move(): Promise<void> {
-    const at = this.data.map ? (this.ready() ? this.picked() : null) : this.list() && this.chosen();
+    const at = this.data.map ? (this.ready() ? this.picked() : null) : this.listed();
     if (this.busy() || !at) {
       return;
     }
@@ -190,14 +245,23 @@ export class ZoneMoveSheet {
       }
     } catch (err) {
       const words = this.data.map ? zoneMoveError : zoneMoveListError;
-      this.error.set(words(err, this.zone()?.moveRangeFt ?? 0));
+      const subject = this.sphere() ? 'a esfera' : undefined;
+      this.error.set(words(err, this.zone()?.moveRangeFt ?? 0, subject));
     } finally {
       this.busy.set(false);
     }
   }
 
+  /** What the list sends: the creature the sphere hits, or who is in the new area. */
+  private listed(): ZoneMoveTarget | null {
+    if (!this.list()) {
+      return null;
+    }
+    return this.sphere() ? { rammedId: this.chosen()[0] ?? '' } : this.chosen();
+  }
+
   /** Acting for the caster spends the caster's economy and may get the master's warning; the other moves go as they are. */
-  private send(at: Square | readonly string[]) {
+  private send(at: ZoneMoveTarget) {
     const { campaignId, encounterId, zoneId } = this.data;
     if (this.data.mover !== 'actFor') {
       return this.api.casts.moveSpellZone(campaignId, encounterId, zoneId, at);

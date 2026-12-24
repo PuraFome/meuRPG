@@ -66,19 +66,19 @@ export function zoneMovePreview(
 }
 
 /** The refusal of a square past the range, in the words of the server's `TARGET_OUT_OF_REACH`. */
-export function zoneOutOfReach(missingFt: number, limitFt: number): string {
-  return `Longe demais: a área anda até ${metersText(limitFt)} do ponto atual. Faltam ${metersText(missingFt)}.`;
+export function zoneOutOfReach(missingFt: number, limitFt: number, subject = 'a área'): string {
+  return `Longe demais: ${subject} anda até ${metersText(limitFt)} do ponto atual. Faltam ${metersText(missingFt)}.`;
 }
 
 /** What a chosen square says about the range: nothing where no range holds, else "Dentro do alcance" or the refusal. */
-export function zoneRangeText(preview: ZoneMovePreview, limitFt: number): string {
+export function zoneRangeText(preview: ZoneMovePreview, limitFt: number, subject?: string): string {
   if (limitFt <= 0) {
     return '';
   }
   if (preview.inRange) {
     return `Dentro do alcance, até ${metersText(limitFt)}.`;
   }
-  return preview.refused ? zoneOutOfReach(preview.missingFt, limitFt) : '';
+  return preview.refused ? zoneOutOfReach(preview.missingFt, limitFt, subject) : '';
 }
 
 /** What the live region says of a chosen square: where it is, how far and whether it can be used. */

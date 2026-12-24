@@ -15,10 +15,20 @@
           [rangeFt]="rangeFt()"
           [warnsBeyond]="warnsBeyond"
           [picked]="picked()"
-          (pick)="picked.set($event)"
+          [sphere]="sphere()"
+          [answer]="rolled()?.refusal ? null : rolls.answer()"
+          (pick)="pick($event)"
           (confirm)="move()"
         />
-        @if (summary(); as s) {
+        @if (sphere()) {
+          <app-sphere-summary [view]="rolled()" />
+          @if (rolls.error() || rolled()?.refusal; as why) {
+            <div class="mr-notice mr-notice--danger" role="alert">
+              <mat-icon aria-hidden="true">error</mat-icon>
+              <p>{{ why }}</p>
+            </div>
+          }
+        } @else if (summary(); as s) {
           <div class="summary">
             <strong>{{ s.text }}</strong>
             @if (s.range && !s.refused) {

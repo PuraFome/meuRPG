@@ -15,7 +15,7 @@ export interface NearPaths {
 
 /** `preview` is the server's answer for the place on the map (`null` while the map shows another one), `own` the area's squares. */
 export function nearPaths(
-  preview: PreviewSpellAreaResponse | null,
+  preview: Pick<PreviewSpellAreaResponse, 'nearSquares'> | null,
   own: readonly Square[],
   nearFt: number,
 ): NearPaths {

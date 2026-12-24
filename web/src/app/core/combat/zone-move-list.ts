@@ -2,7 +2,8 @@ import type { Combatant, SpellZone } from '../../../gen/meurpg/play/v1/combat_pb
 import type { CastTargetRow, TargetRule } from './cast-flow';
 import { isPlayer } from './combat-view';
 import { isCreature } from './creature-names';
-import { healthWord } from './zone-members';
+import { sphereListSpec } from './sphere-move';
+import { healthWord, SPHERE_SPELL_KEY } from './zone-members';
 
 /**
  * The caster's move of an area in a combat without a map (RN-37): there is no square to pick, so the sheet lists
@@ -21,7 +22,8 @@ export interface ZoneMoveListSpec {
   /** The row that means nobody, first in a choice of one and chosen at the start. */
   readonly none?: { readonly label: string; readonly sub: string };
   readonly note: string;
-  readonly button: string;
+  /** The filled button's words for this pick. */
+  readonly button: (names: readonly string[]) => string;
   /** What moving with this pick does; `names` are the marked combatants. */
   readonly status: (names: readonly string[]) => Sentence;
 }
@@ -46,16 +48,17 @@ const GENERAL: ZoneMoveListSpec = {
   pick: 'several',
   caption: 'Quem fica na nova área? Marque todos.',
   note: 'O mestre confere quem está na área.',
-  button: 'Mover a zona',
+  button: () => 'Mover a zona',
   status: newArea,
 };
 
 const SPECS: Readonly<Record<string, ZoneMoveListSpec>> = {
-  'spell:moonbeam': { ...GENERAL, button: 'Mover o raio' },
+  'spell:moonbeam': { ...GENERAL, button: () => 'Mover o raio' },
 };
 
-export function zoneMoveListSpec(spellKey: string): ZoneMoveListSpec {
-  return SPECS[spellKey] ?? GENERAL;
+/** `ability` is the save's name in Portuguese, which the sphere's words carry. */
+export function zoneMoveListSpec(spellKey: string, ability = ''): ZoneMoveListSpec {
+  return spellKey === SPHERE_SPELL_KEY ? sphereListSpec(ability) : (SPECS[spellKey] ?? GENERAL);
 }
 
 export interface ZoneMoveList {
