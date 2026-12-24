@@ -1808,6 +1808,8 @@ test('o cartão do mapa do jogador mantém as duas metades iguais com um nome lo
       await p.setViewportSize(sizeOf(width));
       await expect(move).toBeVisible();
       await expectEqualHalves(move, search);
+      const icon = (await move.locator('mat-icon').boundingBox())!;
+      expect([Math.round(icon.width), Math.round(icon.height)], `o ícone de "Mover" inteiro a ${width}px`).toEqual([18, 18]);
       expect(await p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `rolagem lateral a ${width}px`).toBeLessThanOrEqual(0);
     }
   } finally {

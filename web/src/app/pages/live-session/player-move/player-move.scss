@@ -70,7 +70,9 @@
     outline-offset: 2px;
   }
 
+  // A label that breaks takes the room left over, never the icon's.
   .mat-icon {
+    flex: none;
     width: 18px;
     height: 18px;
     font-size: var(--mr-font-18);
