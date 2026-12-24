@@ -91,7 +91,7 @@ func TestCreatureActionPlanToProto(t *testing.T) {
 	claws := protoAction(t, "monster:ghoul", "Claws")
 	s := claws.GetSave()
 	if claws.GetKey() != "monster:ghoul#claws" || claws.GetKind() != rulesv1.CreatureActionKind_CREATURE_ACTION_KIND_ATTACK ||
-		claws.GetPlanClass() != rulesv1.CreatureActionClass_CREATURE_ACTION_CLASS_STRUCTURED || !claws.GetMelee() || claws.GetSpellAttack() || claws.GetReachFt() != 5 {
+		claws.GetPlanClass() != rulesv1.CreatureActionClass_CREATURE_ACTION_CLASS_PARTIAL || !claws.GetMelee() || claws.GetSpellAttack() || claws.GetReachFt() != 5 {
 		t.Errorf("claws = %v", claws)
 	}
 	if !s.GetOnHit() || s.GetConditionKey() != "condition:paralyzed" || s.GetConditionPt() == "" || s.GetDuration() != "1 minute" || !s.GetRepeatSave() || len(s.GetDamage()) != 0 {
