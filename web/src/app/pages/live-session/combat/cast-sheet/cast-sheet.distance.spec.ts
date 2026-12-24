@@ -195,7 +195,7 @@ describe('CastSheet: rays dealt without a map (nm-05 state 12)', () => {
   const box = (s: ReturnType<typeof setup>) =>
     Array.from(s.el.querySelectorAll('app-ray-mode')).map(flat);
 
-  it('shows the mode with no typed die for several rays at one target', async () => {
+  it('shows the mode and a typed die for several rays at one target', async () => {
     const s = setup(rays().over);
     await s.settle();
     s.ray('Goblin 2');
@@ -204,12 +204,10 @@ describe('CastSheet: rays dealt without a map (nm-05 state 12)', () => {
     expect(flat(s.el.querySelector('app-roll-mode-picker'))).toContain(
       'Um inimigo a 1,5 m: desvantagem',
     );
-    expect(s.el.querySelector('app-multi-roll')).toBeNull();
-    expect(s.button('Digitar o resultado')).toBeUndefined();
-    expect(s.button('Conjurar e rolar no app')).toBeDefined();
+    expect(s.button('Digitar o resultado')).toBeDefined();
   });
 
-  it('has no typed die for several rays on a map either, and no new boxes', async () => {
+  it('has a typed die for several rays on a map too, and no new boxes', async () => {
     const { over } = rays();
     const s = setup({
       ...over,
@@ -226,11 +224,8 @@ describe('CastSheet: rays dealt without a map (nm-05 state 12)', () => {
     s.ray('Goblin 1');
     s.ray('Goblin 2');
     s.ray('Goblin 2');
-    expect(s.el.querySelector('app-roll-mode-picker')).toBeNull();
     expect(s.el.querySelector('app-ray-mode')).toBeNull();
-    expect(s.el.querySelector('app-multi-roll')).toBeNull();
-    expect(s.button('Digitar o resultado')).toBeUndefined();
-    expect(s.button('Conjurar e rolar no app')).toBeDefined();
+    expect(s.button('Digitar o resultado')).toBeDefined();
   });
 
   it('names the list of circumstances by the suggested mode, not the one picked', async () => {
@@ -257,7 +252,7 @@ describe('CastSheet: rays dealt without a map (nm-05 state 12)', () => {
     ).toBe('Por que o app sugere Desvantagem');
   });
 
-  it('says each target its own mode, sources and dice, with no typed die', async () => {
+  it('says each target its own mode, sources and dice', async () => {
     const s = setup(rays().over);
     await s.settle();
     s.ray('Goblin 1');
@@ -267,7 +262,7 @@ describe('CastSheet: rays dealt without a map (nm-05 state 12)', () => {
     expect(box(s)[0]).toContain('Normal sugerido · 1d20');
     expect(box(s)[1]).toContain('Desvantagem sugerido · 2 pares');
     expect(box(s)[1]).toContain('Um inimigo a 1,5 m: desvantagem');
-    expect(s.button('Digitar o resultado')).toBeUndefined();
+    expect(s.button('Digitar o resultado')).toBeDefined();
   });
 
   it('follows a mark made while it is open', async () => {

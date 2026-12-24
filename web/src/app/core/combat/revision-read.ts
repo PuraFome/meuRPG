@@ -23,6 +23,11 @@ export class RevisionRead<T> {
     this.done = Math.max(this.done, revision);
   }
 
+  /** A newer read took over: what was kept is older than it. */
+  forget(): void {
+    this.last.set(null);
+  }
+
   async at(revision: number): Promise<void> {
     this.wanted = Math.max(this.wanted, revision);
     if (this.reading) {

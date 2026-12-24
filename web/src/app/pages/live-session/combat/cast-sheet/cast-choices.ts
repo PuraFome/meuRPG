@@ -7,6 +7,8 @@ import { SpellTargetKind } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import {
   type SlotRow,
   dartsAt,
+  dartTargets,
+  dartsPlaced,
   dartsStatus,
   pickLimit,
   dealOne,
@@ -47,6 +49,7 @@ import {
   idsWhere,
   keptTargets,
   picksAfterTargets,
+  rayRowsOf,
   reachAskOf,
   reachFtOf,
   sculptRowsOf,
@@ -111,6 +114,44 @@ export class CastChoices {
   readonly dartsTotal = computed(() =>
     dartsAt(this.s.data.targets?.darts ?? [], this.s.slotLevel()),
   );
+  /** The rays' shares in the order the cast sends them: for Raio Ardente, the order of the targets listed. */
+  readonly dartShares = computed(() => {
+    const shares = dartTargets(this.s.dealt());
+    if (!this.rule().rays) {
+      return shares;
+    }
+    const at = this.targetRows().map((t) => t.id);
+    return shares.sort((a, b) => at.indexOf(a.combatantId) - at.indexOf(b.combatantId));
+  });
+  /** Who a spell attack is made at, one entry for each attack roll: Twinned Spell's second target comes last, where the server
+   * appends it. */
+  readonly attackedIds = computed(() => {
+    if (this.rule().kind === 'darts') {
+      return this.dartShares().map((s) => s.combatantId);
+    }
+    const twinned = this.s.chosenMeta().includes(TWINNED_KEY) ? this.s.picks().twinned : '';
+    return twinned ? [...this.s.chosen(), twinned] : this.s.chosen();
+  });
+  /** One row for each attack roll (ray) of a spell attack: Raio Ardente's rays, else one for each target. */
+  readonly rayRows = computed(() =>
+    rayRowsOf(
+      this.rule().rays
+        ? this.dartShares()
+        : this.attackedIds().map((combatantId) => ({ combatantId })),
+      this.targetRows(),
+      this.npcs(),
+      this.creatures(),
+    ),
+  );
+  /** How many attack rolls the cast makes: all of Raio Ardente's rays, placed or not. */
+  readonly rayCount = computed(() =>
+    this.rule().rays
+      ? // The master may hand out rays past the slot's number: each one dealt is rolled.
+        Math.max(this.dartsTotal(), dartsPlaced(this.s.dealt()))
+      : this.rayRows().length,
+  );
+  /** A spell attack of several attack rolls: physical dice take one d20 (or pair) for each. */
+  readonly severalRays = computed(() => this.kind() === 'attack' && this.rayCount() > 1);
   /** Distant Spell is chosen: the server lists who is too far with it (`tooFarDistant`). */
   readonly distant = computed(() => this.s.chosenMeta().includes(DISTANT_KEY));
   private readonly reachFt = computed(() => reachFtOf(this.s.details()));
@@ -213,12 +254,11 @@ export class CastChoices {
       destinationMissing:
         this.s.teleportFt > 0 && !this.s.data.master && this.s.destination() === null,
       targets: () =>
-        targetsMissingText(
-          this.rule(),
-          this.kind(),
-          { chosen: this.s.chosen().length, dealt: this.s.dealt(), darts: this.dartsTotal() },
-          this.canApp,
-        ) || this.weapon.missing(),
+        targetsMissingText(this.rule(), {
+          chosen: this.s.chosen().length,
+          dealt: this.s.dealt(),
+          darts: this.dartsTotal(),
+        }) || this.weapon.missing(),
       metaOptions: this.metaOptions,
       chosenMeta: this.s.chosenMeta(),
       picks: this.s.picks(),
@@ -236,11 +276,21 @@ export class CastChoices {
     return dartsStatus(this.dartsTotal(), this.s.dealt(), this.rule().rays);
   });
 
+  /** The count of an attack's rays (Raio Ardente): `placed` once all have a target, else `owed`. */
+  readonly raysLine = computed(() => {
+    const line = this.kind() === 'attack' && this.rule().rays ? this.dartsLine() : '';
+    const placed = dartsPlaced(this.s.dealt());
+    // Past the slot's number the count of the master's warning says it, so this line is not said.
+    return {
+      placed: placed === this.dartsTotal() ? line : '',
+      owed: placed < this.dartsTotal() ? line : '',
+    };
+  });
+
   constructor(
     private readonly s: CastState,
     private readonly area: CastArea,
     private readonly hooks: CastHooks,
-    private readonly canApp: boolean,
     private readonly canTypeDamage: boolean,
   ) {
     this.grant = s.data.grant ?? null;
@@ -315,11 +365,6 @@ export class CastChoices {
     this.rule().kind === 'darts'
       ? [...this.s.dealt()].filter(([, n]) => n > 0).map(([id]) => id)
       : this.s.chosen(),
-  );
-
-  /** Whose entries the d20's mode is read from: with distances (no map) the dealt rays too; on a map, the ticked alone. */
-  readonly modeTargets = computed(() =>
-    this.distanceRows().size > 0 ? this.aimed() : this.s.chosen(),
   );
 
   pickDistance(m: { id: string; distance: AttackDistance }): void {

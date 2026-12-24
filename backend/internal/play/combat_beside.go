@@ -87,6 +87,14 @@ func besideLeft(ctx context.Context, c *combatTx, who string) (*beside.Fact, err
 	return stored.Leaves(who), err
 }
 
+// besideAfterSpend is who the spent movement left: nobody after a high jump, which comes down where it left.
+func besideAfterSpend(ctx context.Context, c *combatTx, who, jump string) (*beside.Fact, error) {
+	if jump == jumpHigh {
+		return nil, nil
+	}
+	return besideLeft(ctx, c, who)
+}
+
 // besideView puts on a combatant who stands beside it: every one for the master, with what an attack or a
 // cast put there this turn; for a player, those they see beside a creature they play (RN-10).
 func (d *encounterData) besideView(p *playv1.Combatant, c playdb.Combatant, v combatViewer) {

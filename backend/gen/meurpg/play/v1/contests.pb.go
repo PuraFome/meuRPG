@@ -2297,8 +2297,12 @@ type RollGroupCheckRequest struct {
 	// It is refused with NOT_THE_HOLDER, HAS_NONE, ADDS_NOTHING, NOTHING_TO_ROLL, or AFTER_THE_ROLL (a retry that adds the spend after the d20 was rolled).
 	// A refusal spends nothing: the Inspiration is spent only when the roll is made, in the same transaction as its write.
 	SpendFavor bool `protobuf:"varint,5,opt,name=spend_favor,json=spendFavor,proto3" json:"spend_favor,omitempty"`
+	// The faces of the dice the character's effects add to this check or saving throw (Guidance's d4, Bless's, Bane's), in
+	// the order the roll lists them, when the d20 is typed; as RollSceneCheckRequest.extra_die_faces. The app rolls them
+	// otherwise. `invalid_argument` when the roll takes dice and their number or a face does not fit them.
+	ExtraDieFaces []int32 `protobuf:"varint,6,rep,packed,name=extra_die_faces,json=extraDieFaces,proto3" json:"extra_die_faces,omitempty"`
 	// Set by the server on the request a held roll keeps (CheckPin); a value sent by a client is ignored.
-	CheckPin      *CheckPin `protobuf:"bytes,6,opt,name=check_pin,json=checkPin,proto3" json:"check_pin,omitempty"`
+	CheckPin      *CheckPin `protobuf:"bytes,7,opt,name=check_pin,json=checkPin,proto3" json:"check_pin,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2366,6 +2370,13 @@ func (x *RollGroupCheckRequest) GetSpendFavor() bool {
 		return x.SpendFavor
 	}
 	return false
+}
+
+func (x *RollGroupCheckRequest) GetExtraDieFaces() []int32 {
+	if x != nil {
+		return x.ExtraDieFaces
+	}
+	return nil
 }
 
 func (x *RollGroupCheckRequest) GetCheckPin() *CheckPin {
@@ -2470,8 +2481,12 @@ type RollForPlayerRequest struct {
 	GroupCheckId   string                 `protobuf:"bytes,3,opt,name=group_check_id,json=groupCheckId,proto3" json:"group_check_id,omitempty"`
 	CharacterId    string                 `protobuf:"bytes,4,opt,name=character_id,json=characterId,proto3" json:"character_id,omitempty"`
 	Roll           *CheckRollInput        `protobuf:"bytes,5,opt,name=roll,proto3" json:"roll,omitempty"`
+	// The faces of the dice the character's effects add to this check or saving throw (Guidance's d4, Bless's, Bane's), in
+	// the order the roll lists them, when the d20 is typed; as RollSceneCheckRequest.extra_die_faces. The app rolls them
+	// otherwise. `invalid_argument` when the roll takes dice and their number or a face does not fit them.
+	ExtraDieFaces []int32 `protobuf:"varint,6,rep,packed,name=extra_die_faces,json=extraDieFaces,proto3" json:"extra_die_faces,omitempty"`
 	// Set by the server on the request a held roll keeps (CheckPin); a value sent by a client is ignored.
-	CheckPin      *CheckPin `protobuf:"bytes,6,opt,name=check_pin,json=checkPin,proto3" json:"check_pin,omitempty"`
+	CheckPin      *CheckPin `protobuf:"bytes,7,opt,name=check_pin,json=checkPin,proto3" json:"check_pin,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2537,6 +2552,13 @@ func (x *RollForPlayerRequest) GetCharacterId() string {
 func (x *RollForPlayerRequest) GetRoll() *CheckRollInput {
 	if x != nil {
 		return x.Roll
+	}
+	return nil
+}
+
+func (x *RollForPlayerRequest) GetExtraDieFaces() []int32 {
+	if x != nil {
+		return x.ExtraDieFaces
 	}
 	return nil
 }
@@ -2922,7 +2944,7 @@ const file_meurpg_play_v1_contests_proto_rawDesc = "" +
 	"\x06_group\"\\\n" +
 	"\x19RequestGroupCheckResponse\x12?\n" +
 	"\vgroup_check\x18\x01 \x01(\v2\x1e.meurpg.play.v1.GroupCheckViewR\n" +
-	"groupCheck\"\x93\x02\n" +
+	"groupCheck\"\xbb\x02\n" +
 	"\x15RollGroupCheckRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12'\n" +
@@ -2930,23 +2952,25 @@ const file_meurpg_play_v1_contests_proto_rawDesc = "" +
 	"\x0egroup_check_id\x18\x03 \x01(\tR\fgroupCheckId\x122\n" +
 	"\x04roll\x18\x04 \x01(\v2\x1e.meurpg.play.v1.CheckRollInputR\x04roll\x12\x1f\n" +
 	"\vspend_favor\x18\x05 \x01(\bR\n" +
-	"spendFavor\x125\n" +
-	"\tcheck_pin\x18\x06 \x01(\v2\x18.meurpg.play.v1.CheckPinR\bcheckPin\"\xbb\x02\n" +
+	"spendFavor\x12&\n" +
+	"\x0fextra_die_faces\x18\x06 \x03(\x05R\rextraDieFaces\x125\n" +
+	"\tcheck_pin\x18\a \x01(\v2\x18.meurpg.play.v1.CheckPinR\bcheckPin\"\xbb\x02\n" +
 	"\x16RollGroupCheckResponse\x12?\n" +
 	"\vgroup_check\x18\x01 \x01(\v2\x1e.meurpg.play.v1.GroupCheckViewR\n" +
 	"groupCheck\x12X\n" +
 	"\x11inspiration_offer\x18\x02 \x01(\v2'.meurpg.play.v1.OutsideInspirationOfferB\x02\x18\x01R\x10inspirationOffer\x12?\n" +
 	"\vlucky_offer\x18\x03 \x01(\v2\x1a.meurpg.play.v1.LuckyOfferB\x02\x18\x01R\n" +
 	"luckyOffer\x12E\n" +
-	"\x0fheld_roll_offer\x18\x04 \x01(\v2\x1d.meurpg.play.v1.HeldRollOfferR\rheldRollOffer\"\x94\x02\n" +
+	"\x0fheld_roll_offer\x18\x04 \x01(\v2\x1d.meurpg.play.v1.HeldRollOfferR\rheldRollOffer\"\xbc\x02\n" +
 	"\x14RollForPlayerRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12'\n" +
 	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\x12$\n" +
 	"\x0egroup_check_id\x18\x03 \x01(\tR\fgroupCheckId\x12!\n" +
 	"\fcharacter_id\x18\x04 \x01(\tR\vcharacterId\x122\n" +
-	"\x04roll\x18\x05 \x01(\v2\x1e.meurpg.play.v1.CheckRollInputR\x04roll\x125\n" +
-	"\tcheck_pin\x18\x06 \x01(\v2\x18.meurpg.play.v1.CheckPinR\bcheckPin\"\xba\x02\n" +
+	"\x04roll\x18\x05 \x01(\v2\x1e.meurpg.play.v1.CheckRollInputR\x04roll\x12&\n" +
+	"\x0fextra_die_faces\x18\x06 \x03(\x05R\rextraDieFaces\x125\n" +
+	"\tcheck_pin\x18\a \x01(\v2\x18.meurpg.play.v1.CheckPinR\bcheckPin\"\xba\x02\n" +
 	"\x15RollForPlayerResponse\x12?\n" +
 	"\vgroup_check\x18\x01 \x01(\v2\x1e.meurpg.play.v1.GroupCheckViewR\n" +
 	"groupCheck\x12X\n" +

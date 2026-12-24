@@ -5,6 +5,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/rollnote"
 )
 
 // What the master alone reads on the row of a member who has not answered: whether the roll would fail with no die, and
@@ -27,5 +28,5 @@ func masterNotes(cm checkMode, master bool) []*playv1.RollNote {
 	if !master {
 		return nil
 	}
-	return notesProto(notesOfSources(cm.Sources, cm.hide), true)
+	return rollnote.Protos(rollnote.OfSources(cm.Sources, cm.hide), true)
 }
