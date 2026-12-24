@@ -78,6 +78,20 @@ func (s *Service) fireMoveMarks(ctx context.Context, c *combatTx, cs []playdb.Co
 	return s.refreshCombatants(ctx, c, who.ID)
 }
 
+// withSpentMarks takes the marks a move spent off the change's ended effects and keeps them on the move's event, when
+// a trap it sprang is the change's own event: the undo of the move puts them back and takes their damage, the undo of the
+// firing does not.
+func (c *combatTx) withSpentMarks(made actionEvent) actionEvent {
+	c.endedEffects = slices.DeleteFunc(c.endedEffects, func(st playdb.CombatantState) bool {
+		_, mark := effectmods.MoveMarkOf(effectModifiers(st))
+		if mark {
+			made.Restore = append(made.Restore, st)
+		}
+		return mark
+	})
+	return made
+}
+
 // openMarkDamage opens the damage of a spent mark. When the caster's player does not see the creature, the damage is
 // the master's alone: it has no attacker, holds nothing, and no player reads its line.
 func (s *Service) openMarkDamage(ctx context.Context, c *combatTx, cs []playdb.Combatant, caster, who playdb.Combatant, spell string, mark rules.EffectModifier) error {

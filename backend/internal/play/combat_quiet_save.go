@@ -191,8 +191,8 @@ func (s *Service) hushWindowAnswer(c *combatTx, w playdb.ReactionWindow, got *an
 	}
 }
 
-// publishSaveAnswered tells the streams of an answered save. Of a window that holds nothing, only the master hears, and who
-// sees a creature it changed.
+// publishSaveAnswered tells the streams of an answered save, and of a damage rolled or discarded. Of a quiet one (a window
+// that holds nothing, a damage that is the master's alone), only the master hears, and who sees a creature it changed.
 func (s *Service) publishSaveAnswered(ctx context.Context, campaignID string, d *encounterData, quiet bool, changed []string) {
 	switch {
 	case !quiet:

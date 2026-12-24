@@ -267,6 +267,11 @@ func (s *Service) rideWrite(ctx context.Context, c *combatTx, call rideCall, don
 	if err := s.zonesAfterSteps(ctx, c, zoneStep{Who: rider.ID, From: done.from, Path: []grid.Square{to}, Travels: true}); err != nil {
 		return nil, err
 	}
+	if call.dismount { // a marked rider leaves its square on its own: its mark fires (the mount's stays)
+		if err := s.fireMoveMarks(ctx, c, cs, after); err != nil {
+			return nil, err
+		}
+	}
 	return s.fireTrapOnRide(ctx, c, call, cs, rider, after, to, made, done)
 }
 
@@ -287,7 +292,7 @@ func (s *Service) fireTrapOnRide(ctx context.Context, c *combatTx, call rideCall
 	if call.dismount {
 		kind = eventCombatantDismounted
 	}
-	if err := insertEvent(ctx, c, kind, &c.actorUserID, nil, made); err != nil {
+	if err := insertEvent(ctx, c, kind, &c.actorUserID, nil, c.withSpentMarks(made)); err != nil {
 		return nil, err
 	}
 	th.fired, done.hook = ev, th

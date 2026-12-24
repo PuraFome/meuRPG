@@ -630,7 +630,7 @@ func (th *trapHook) finish(ctx context.Context, c *combatTx, made actionEvent, c
 		return made, nil
 	}
 	// The move comes first in the history, the firing after it (the change's own event).
-	if err := insertEvent(ctx, c, eventCombatantMoved, &c.actorUserID, nil, made); err != nil {
+	if err := insertEvent(ctx, c, eventCombatantMoved, &c.actorUserID, nil, c.withSpentMarks(made)); err != nil {
 		return nil, err
 	}
 	th.fired = ev

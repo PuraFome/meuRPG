@@ -80,6 +80,7 @@ type damageOut struct {
 	// vitals are the characters a heal or a death save touched.
 	vitals []*playv1.CharacterVitals
 	v      combatViewer
+	quiet  bool // the damage was the master's alone (mastersAlone)
 }
 
 // RollDamage implements playv1connect.CombatServiceHandler.
@@ -411,6 +412,7 @@ func (f *damageFlow) adjustRoll() {
 // startEvent makes the event of the roll, before the targets change it.
 func (f *damageFlow) startEvent() {
 	p := f.p
+	f.out.quiet = mastersAlone(p)
 	f.out.made = actionEvent{
 		Round: f.c.enc.Round, Secret: secretOf(f.attacker, f.target) || mastersAlone(p), Actor: cmp.Or(f.attacker.ID, p.TargetID), Target: p.TargetID, Pending: p.ID, Key: p.AttackKey,
 		DiceCount: p.DiceCount + p.ExtraDice, ExtraDice: p.ExtraDice, SavageDice: p.SavageDice, DiceSides: p.DiceSides, Modifier: conv.Int32(int(p.DiceBonus) + int(p.CriticalMax)), CriticalMax: p.CriticalMax, CriticalMaxRule: p.CriticalMaxRule, Faces: f.faces,
@@ -675,7 +677,7 @@ func (s *Service) damageResponse(ctx context.Context, m authz.Membership, res co
 		return nil, s.dbError(ctx, "read the damage", err)
 	}
 	enc, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
-		s.publishEncounterChanged(ctx, m.CampaignID, d.enc)
+		s.publishSaveAnswered(ctx, m.CampaignID, d, out.quiet, []string{ev.Target})
 		s.publishReturned(ctx, m.CampaignID, d, ev)
 		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, !ev.Secret)
 		for _, vit := range out.vitals {

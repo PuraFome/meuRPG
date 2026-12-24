@@ -436,7 +436,8 @@ func readDiscardDamageCall(req *playv1.DiscardPendingDamageRequest) (discardDama
 
 // discardDamageOut is what the transaction of a discard leaves for its answer.
 type discardDamageOut struct {
-	made actionEvent
+	made  actionEvent
+	quiet bool // the damage was the master's alone (mastersAlone)
 }
 
 // DiscardPendingDamage implements playv1connect.CombatServiceHandler.
@@ -470,7 +471,7 @@ func (s *Service) discardDamageResponse(ctx context.Context, m authz.Membership,
 		return nil, s.dbError(ctx, "read the discarded damage", err)
 	}
 	enc, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
-		s.publishEncounterChanged(ctx, m.CampaignID, d.enc)
+		s.publishSaveAnswered(ctx, m.CampaignID, d, out.quiet, nil) // no hit points changed
 		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, !ev.Secret)
 	})
 	if err != nil {
@@ -538,6 +539,7 @@ func (f *discardDamageFlow) locate(ctx context.Context) error {
 
 // describe starts the event of the discard.
 func (f *discardDamageFlow) describe(windows []string) {
+	f.out.quiet = mastersAlone(f.p)
 	f.made = actionEvent{
 		Round: f.c.enc.Round, Secret: secretOf(f.attacker, f.target) || mastersAlone(f.p), Actor: f.attacker.ID, Target: f.target.ID, Pending: f.p.ID, Key: f.p.AttackKey,
 		Amount: conv.OrZero(f.p.Amount), PrevStatus: f.p.Status, ClosedWindows: windows,
