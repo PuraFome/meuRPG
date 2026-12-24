@@ -8,9 +8,10 @@
     "destroyed": true,
     "left": 1,
     "armor_class": 1,
-    "hidden": true,
-    "owner_only": true,
-    "bearer": "x",
+    "readers": [
+      "x"
+    ],
+    "everyone": true,
     "effect_id": "x",
     "before": "AQ=="
   },
@@ -287,9 +288,10 @@
         "destroyed": true,
         "left": 1,
         "armor_class": 1,
-        "hidden": true,
-        "owner_only": true,
-        "bearer": "x",
+        "readers": [
+          "x"
+        ],
+        "everyone": true,
         "effect_id": "x",
         "before": "AQ=="
       },
@@ -1133,6 +1135,7 @@
     "condition_key": "x",
     "condition_name": "x",
     "given": true,
+    "no_effect_why": "x",
     "escape_dc": 1,
     "duration": "x",
     "repeat_save": true,
