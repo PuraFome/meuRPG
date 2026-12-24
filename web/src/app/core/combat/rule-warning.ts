@@ -132,19 +132,21 @@ const ECONOMY: ReadonlyMap<MasterRule, 'action' | 'bonus' | 'reaction'> = new Ma
   [MasterRule.REACTION_USED, 'reaction'],
 ]);
 
+/** How far past the range: what the squares say is missing; without a map no square says it, so from where the range ends. */
+function shortBy(b: MasterRuleBreak, subject: RuleSubject): string {
+  if (b.missingFt) {
+    return `faltam ${metersText(b.missingFt)}`;
+  }
+  const past = subject.beyondFt?.(b.targetId);
+  return past ? `mais de ${metersText(past)}` : '';
+}
+
 function breakLine(b: MasterRuleBreak, subject: RuleSubject): RuleRow['lines'][number] | null {
   const target = b.targetId ? subject.target?.(b.targetId) : undefined;
   const name = target?.name ?? '';
   // The three range rules are the ones drawn with the ruler.
   if (ICON.get(b.rule) === 'straighten') {
-    // Without a map no square says how much is missing: the line says from where the range ends.
-    const past = subject.beyondFt?.(b.targetId);
-    const right = b.missingFt
-      ? `faltam ${metersText(b.missingFt)}`
-      : past
-        ? `mais de ${metersText(past)}`
-        : '';
-    return { left: name, right };
+    return { left: name, right: shortBy(b, subject) };
   }
   switch (b.rule) {
     case MasterRule.TOTAL_COVER:

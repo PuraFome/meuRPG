@@ -93,9 +93,7 @@
           <span class="mr-tag">Ataque de oportunidade</span>
         }
       </div>
-      @if (distance(); as row) {
-        <app-distance-row [row]="row" [name]="targetLabel()" lineId="attack-distance" (picked)="pickDistance($event)" />
-      }
+      <app-distance-row [row]="far.row()" [name]="targetLabel()" lineId="attack-distance" (picked)="far.pick($event)" />
       @if (mode.hasMode()) {
         <app-favor-spend [control]="fav" [busy]="s.busy()" />
         <app-roll-mode-picker
@@ -165,8 +163,8 @@
             [confirmTotal]="hasExtras()"
             [waiting]="extrasPending()"
             [busy]="s.busy()"
-            [blocked]="!!distance()?.refused"
-            [describedBy]="distance()?.mark ? 'attack-distance' : ''"
+            [blocked]="far.blocked()"
+            [describedBy]="far.describedBy()"
             [sticky]="true"
             [typeOutlined]="true"
             [(typing)]="s.typing"
@@ -186,8 +184,8 @@
             [appLabel]="trade.rollLabel(mode.rollMode()) ?? 'Rolar 2d20 no app'"
             [hint]="'Role os dois d20 e digite os dois números, na ordem em que saíram (1 a 20 cada). Conta o ' + (mode.combine() === 'lower' ? 'menor' : 'maior') + '.'"
             [busy]="s.busy()"
-            [blocked]="!!distance()?.refused"
-            [describedBy]="distance()?.mark ? 'attack-distance' : ''"
+            [blocked]="far.blocked()"
+            [describedBy]="far.describedBy()"
             [(typing)]="s.typing"
             (app)="rollAttack({ inApp: true })"
             (typed)="rollAttackPair($event)"

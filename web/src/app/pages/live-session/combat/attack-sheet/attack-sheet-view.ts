@@ -33,6 +33,7 @@ import {
   hasExtraDice,
   typedRange,
 } from '../../../../core/combat/critical';
+import type { AttackSheetData } from './attack-sheet-types';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import { isPlayer, stateWord } from '../../../../core/combat/combat-view';
 import { reactionWait } from '../../../../core/combat/reactions';
@@ -422,4 +423,21 @@ export function extraDiceProblem(
 /** The signed attack bonus, "+6" or "−1". */
 export function signedBonus(b: number): string {
   return `${b < 0 ? '−' : '+'}${Math.abs(b)}`;
+}
+
+/** The line of what the attack spent, from what the sheet was handed. */
+export function spentLine(data: AttackSheetData, name: string, cantrip: boolean): string {
+  return data.legendary
+    ? legendarySpentText(data.legendary)
+    : spentText({
+        byMaster: !!data.opportunity?.byMaster,
+        asReaction: !!data.asReaction,
+        bonusRule: data.bonusRule,
+        bonusAttacksLeft: data.bonusAttacksLeft,
+        cantrip,
+        name,
+        beamsLeft: data.beamsLeft,
+        attacksLeft: data.attacksLeft,
+        attacksPerAction: data.attacksPerAction,
+      });
 }

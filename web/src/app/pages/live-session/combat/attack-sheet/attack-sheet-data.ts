@@ -115,6 +115,14 @@ function sheetMagicBonus(req: AttackSheetRequest, option: AttackOption | undefin
   return req.master || req.thrown ? 0 : magicBonusOf(option);
 }
 
+/** The distances of the attack's list. The throw back has none of its own: its targets come from other attacks, whose distances are
+ * not its. */
+function distancesOf(req: AttackSheetRequest): NonNullable<AttackSheetData['distances']> {
+  return req.thrown
+    ? []
+    : (req.options?.attackTargets.find((t) => t.attackKey === req.key)?.distances ?? []);
+}
+
 /** What the attack sheet is handed, or `null` when the attack is not among the options (nothing to open). */
 export function attackSheetData(req: AttackSheetRequest): AttackSheetData | null {
   const found = findAttack(req.options, req.key, req.thrown);
@@ -134,10 +142,7 @@ export function attackSheetData(req: AttackSheetRequest): AttackSheetData | null
       req.thrown?.targets ??
       req.options?.attackTargets.find((t) => t.attackKey === req.key)?.targets ??
       [],
-    // The throw back has no list of its own: its targets come from other attacks, whose distances are not its.
-    distances: req.thrown
-      ? []
-      : (req.options?.attackTargets.find((t) => t.attackKey === req.key)?.distances ?? []),
+    distances: distancesOf(req),
     diceMode: req.diceMode,
     preference: req.preference,
     state: req.state,

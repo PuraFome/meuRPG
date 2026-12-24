@@ -4,6 +4,10 @@
   gap: 6px;
 }
 
+:host(.empty) {
+  display: none;
+}
+
 .line,
 .near {
   display: flex;

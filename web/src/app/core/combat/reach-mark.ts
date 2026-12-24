@@ -118,26 +118,38 @@ export function distanceRow(i: {
     return null;
   }
   if (!i.master && i.target?.beside) {
-    return {
-      value: BESIDE,
-      chips: [],
-      together: true,
-      line: '',
-      mark: '',
-      refused: false,
-      beyondFt: null,
-    };
+    return TOGETHER;
   }
   const options = i.distances.filter((o) => entries.has(o.distance));
+  const option = chosenOption(options, i);
+  return option ? rowOf(options, option, i) : null;
+}
+
+const TOGETHER: DistanceRow = {
+  value: BESIDE,
+  chips: [],
+  together: true,
+  line: '',
+  mark: '',
+  refused: false,
+  beyondFt: null,
+};
+
+/** The one picked while it is a chip, else the one the row opens on. */
+function chosenOption(
+  options: readonly AttackDistanceOption[],
+  i: Parameters<typeof distanceRow>[0],
+): AttackDistanceOption | undefined {
   const open = i.target?.beside || i.attack.thrownMelee ? BESIDE : IN_REACH;
-  const option =
-    options.find((o) => o.distance === i.picked) ??
-    options.find((o) => o.distance === open) ??
-    options.find((o) => o.distance === IN_REACH) ??
-    options[0];
-  if (!option) {
-    return null;
-  }
+  const find = (d: AttackDistance | null | undefined) => options.find((o) => o.distance === d);
+  return find(i.picked) ?? find(open) ?? find(IN_REACH) ?? options[0];
+}
+
+function rowOf(
+  options: readonly AttackDistanceOption[],
+  option: AttackDistanceOption,
+  i: Parameters<typeof distanceRow>[0],
+): DistanceRow {
   const beyond = option.distance === BEYOND;
   return {
     value: option.distance,

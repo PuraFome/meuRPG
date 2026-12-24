@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  type Signal,
   computed,
   effect,
   inject,
@@ -12,16 +11,10 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
-import type { AttackDistance } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import { effectivePreference } from '../../../../core/campaigns/dice-labels';
 import { awaitsReaction, steps } from '../../../../core/combat/attack-flow';
 import { nowBesideText } from '../../../../core/combat/beside';
-import {
-  type DistanceRow,
-  distanceAttackOf,
-  distanceRow,
-} from '../../../../core/combat/reach-mark';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import {
   type AttackDie,
@@ -61,6 +54,7 @@ import { headingSubtitle, headingTitle } from './attack-heading';
 import { MultiRoll } from '../../../../shared/multi-roll/multi-roll';
 import { RollModePicker } from '../roll-mode/roll-mode-picker';
 import { AttackDamage } from './attack-damage';
+import { AttackDistanceChoice } from './attack-distance';
 import { attackFavor } from './attack-favor';
 import { AttackMode } from './attack-mode';
 import { BonusChip } from '../../../../shared/bonus-chip/bonus-chip';
@@ -75,8 +69,7 @@ import {
   heldWait,
   outcomeOf,
   signedBonus,
-  legendarySpentText,
-  spentText,
+  spentLine,
   withAllies,
 } from './attack-sheet-view';
 import { AttackState } from './attack-state';
@@ -161,7 +154,7 @@ export class AttackSheet {
     attackKey: this.attack.key,
     state: this.data.state,
     targetId: () => this.s.targetId(),
-    distance: () => this.distance()?.value,
+    distance: () => this.far.row()?.value,
     chosen: () => this.mode.chosen(),
     busy: this.s.busy,
     error: this.s.error,
@@ -175,19 +168,11 @@ export class AttackSheet {
     this.s,
     this.modes,
     this.fav,
-    () => this.distance()?.value,
+    () => this.far.row()?.value,
   );
-  /** Without a map: the chips and the line of the chosen target (none on an opportunity attack). */
-  protected readonly distance: Signal<DistanceRow | null> = computed(() =>
-    this.data.opportunity
-      ? null
-      : distanceRow({
-          distances: this.data.distances ?? [],
-          target: this.data.targets.find((t) => t.combatantId === this.s.targetId()),
-          attack: distanceAttackOf(this.attack),
-          master: !!this.data.master,
-          picked: this.s.distance(),
-        }),
+  /** Without a map: the chips and the line of the chosen target. */
+  protected readonly far: AttackDistanceChoice = new AttackDistanceChoice(this.s, () =>
+    this.modes.drop(),
   );
   protected readonly outcome = computed(() => outcomeOf(this.s.roll(), this.s.asking()));
   /** After a miss: the caster's own hit effects that still wait for a weapon hit. */
@@ -211,7 +196,7 @@ export class AttackSheet {
     attack: this.attack,
     name: this.name,
     modeChoice: () => this.mode.choice(),
-    distance: () => this.distance(),
+    distance: () => this.far.row(),
     fav: this.fav,
   });
   protected readonly extraFields = this.rolls.extraFields;
@@ -311,21 +296,7 @@ export class AttackSheet {
   protected readonly waiting = computed(() => awaitsReaction(this.s.pending()));
   /** What the attack spent: the reaction, one of Extra Attack's attacks (the
    * action stays open for the rest) or the action. */
-  protected readonly spent = computed(() =>
-    this.data.legendary
-      ? legendarySpentText(this.data.legendary)
-      : spentText({
-          byMaster: !!this.data.opportunity?.byMaster,
-          asReaction: !!this.data.asReaction,
-          bonusRule: this.data.bonusRule,
-          bonusAttacksLeft: this.data.bonusAttacksLeft,
-          cantrip: this.cantrip,
-          name: this.name,
-          beamsLeft: this.data.beamsLeft,
-          attacksLeft: this.data.attacksLeft,
-          attacksPerAction: this.data.attacksPerAction,
-        }),
-  );
+  protected readonly spent = computed(() => spentLine(this.data, this.name, this.cantrip));
   protected readonly again = computed(() => !!this.data.resume && !!this.dmg.awaited());
   protected readonly title = computed(() => headingTitle(this.heading()));
   protected readonly subtitle = computed(() => headingSubtitle(this.heading()));
@@ -439,13 +410,6 @@ export class AttackSheet {
   protected pick(id: string): void {
     this.s.targetId.set(id);
     this.s.distance.set(null);
-    this.s.error.set('');
-    this.modes.drop();
-  }
-
-  /** Another distance, another suggestion: the mode picked and the request for the old one go. */
-  protected pickDistance(distance: AttackDistance): void {
-    this.s.distance.set(distance);
     this.s.error.set('');
     this.modes.drop();
   }

@@ -159,6 +159,6 @@ describe('CastSheet: the distance of the target without a map', () => {
     expect(flat(s.el.querySelector('app-roll-mode-picker'))).toContain(
       'Um inimigo a 1,5 m: desvantagem',
     );
-    s.button('Rolar 2d20 no app') ?? s.button('Conjurar e rolar no app');
+    expect(s.el.querySelector('app-multi-roll')).not.toBeNull();
   });
 });

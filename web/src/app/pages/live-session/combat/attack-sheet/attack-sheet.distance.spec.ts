@@ -85,7 +85,7 @@ function setup(over: Partial<AttackSheetData> = {}) {
         d20: { diceCount: 1, diceSides: 20, faces: [3], modifier: 6, total: 9, countedIndex: 0 },
       },
     }),
-    requestRollMode: vi.fn().mockRejectedValue(new Error('down')),
+    requestRollMode: vi.fn().mockResolvedValue({ encounter: enc(), request: { id: 'r' } }),
     cancelRollModeRequest: vi.fn(),
   };
   TestBed.resetTestingModule();
@@ -203,14 +203,14 @@ describe('AttackSheet: the distance of the target without a map', () => {
       targets: [create(TargetInReachSchema, { combatantId: 'g1', label: 'Goblin 1' })],
     });
     bare.choose();
-    expect(bare.el.querySelector('app-distance-row')).toBeNull();
+    expect(bare.el.querySelector('app-distance-row')!.childElementCount).toBe(0);
     await bare.roll();
     expect(bare.api.rollAttack.mock.calls[0][11].distance).toBeUndefined();
 
     const s = setup({
       opportunity: { offerId: 'o', targetId: 'g1', targetLabel: 'Goblin 1', byMaster: false },
     });
-    expect(s.el.querySelector('app-distance-row')).toBeNull();
+    expect(s.el.querySelector('app-distance-row')!.childElementCount).toBe(0);
     await s.roll();
     expect(s.api.rollAttack.mock.calls[0][11].distance).toBeUndefined();
   });

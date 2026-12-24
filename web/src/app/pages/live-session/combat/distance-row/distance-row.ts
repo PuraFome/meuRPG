@@ -7,39 +7,42 @@ import { ChoiceRow } from '../../../../shared/choice-row/choice-row';
 
 /**
  * How far the target is, in a combat without a map (nm-04, nm-05): the chips and the line that follows the choice, or, for a
- * player already beside the target, the sentence in their place. `lineId` is the line's id: the roll buttons are described by it.
+ * player already beside the target, the sentence in their place. Nothing without a row. `lineId` is the line's id: the roll buttons are described by it.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-distance-row',
   imports: [ChoiceRow, MatIconModule],
   template: `
-    @if (row().together) {
-      <p class="near" role="note" [id]="lineId()">
-        <mat-icon aria-hidden="true">join_inner</mat-icon>
-        <span><b>Vocês estão juntos</b>, a até 1,5&nbsp;m. Para se afastar, use “Gastar movimento”.</span>
-      </p>
-    } @else {
-      <app-choice-row
-        [symmetric]="true"
-        [label]="label(name())"
-        [choices]="row().chips"
-        [value]="row().value"
-        [describedBy]="lineId()"
-        (valueChange)="picked.emit($event)"
-      />
-      <p class="line" [class.line--may]="row().mark === 'gavel'" [id]="lineId()" role="status">
-        @if (row().mark) {
-          <mat-icon aria-hidden="true">{{ row().mark }}</mat-icon>
-        }
-        <span>{{ row().line }}</span>
-      </p>
+    @if (row(); as r) {
+      @if (r.together) {
+        <p class="near" role="note" [id]="lineId()">
+          <mat-icon aria-hidden="true">join_inner</mat-icon>
+          <span><b>Vocês estão juntos</b>, a até 1,5&nbsp;m. Para se afastar, use “Gastar movimento”.</span>
+        </p>
+      } @else {
+        <app-choice-row
+          [symmetric]="true"
+          [label]="label(name())"
+          [choices]="r.chips"
+          [value]="r.value"
+          [describedBy]="lineId()"
+          (valueChange)="picked.emit($event)"
+        />
+        <p class="line" [class.line--may]="r.mark === 'gavel'" [id]="lineId()" role="status">
+          @if (r.mark) {
+            <mat-icon aria-hidden="true">{{ r.mark }}</mat-icon>
+          }
+          <span>{{ r.line }}</span>
+        </p>
+      }
     }
   `,
   styleUrl: './distance-row.scss',
+  host: { '[class.empty]': '!row()' },
 })
 export class DistanceRowView {
-  readonly row = input.required<DistanceRow>();
+  readonly row = input.required<DistanceRow | null>();
   /** The target's name, for the group's. */
   readonly name = input.required<string>();
   readonly lineId = input.required<string>();
