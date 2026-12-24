@@ -74,6 +74,8 @@ export interface PairDie {
  * disadvantage, for each ray, in the order of the targets and of the rays each takes. */
 export interface RayDie {
   readonly rays: readonly (readonly number[])[];
+  /** The duplicates' d20 of each ray (`RayRoll.duplicate_d20_face`), aligned with `rays`, 0 for one that meets none. */
+  readonly duplicates?: readonly number[];
 }
 
 /** How the d20 of a death save comes: as an attack's, or the two faces typed with advantage or disadvantage. */
@@ -200,6 +202,10 @@ export interface CastExtras {
   readonly grantedBy?: string;
   /** The caster spends the master's Inspiração on the spell attack's d20 (`CastSpellRequest.spend_favor`); no `rollMode` goes with it. */
   readonly spendFavor?: boolean;
+  /** The duplicates' d20 typed with a single spell attack's (`CastSpellRequest.duplicate_d20_face`). */
+  readonly duplicateD20Face?: number;
+  /** A spell cast on a weapon (Magic Weapon): the bearer's weapon that takes it. */
+  readonly weaponKey?: string;
 }
 
 /** What a summoning spell brings (`SummonChoice`): the option, a content key per creature and, optionally, a name each. */
@@ -265,6 +271,8 @@ export interface ReactionAnswer {
     | RayDie;
   /** A readied attack released with physical dice: the faces of the dice an effect adds to the roll (Bênção, Perdição, a maneuver die). */
   readonly extraDieFaces?: readonly number[];
+  /** A readied attack or spell of one attack roll, physical dice: the duplicates' d20 (`duplicate_d20_face`). */
+  readonly duplicateD20Face?: number;
   /** A maneuver reduction: the option of the prompt the player uses. */
   readonly maneuverKey?: string;
   /** The rules the master confirmed after a warning. */
@@ -293,6 +301,8 @@ export interface AnswerResult {
 export interface AttackEffects {
   readonly confirmedRules?: readonly MasterRule[];
   readonly extraDieFaces?: readonly number[];
+  /** The duplicates' d20 typed from a physical die (`RollAttackRequest.duplicate_d20_face`). */
+  readonly duplicateD20Face?: number;
   readonly useExtraAction?: boolean;
   /** The weapon-attack table die ticked (`RollAttackRequest.maneuver_key`); empty for none. */
   readonly maneuverKey?: string;
