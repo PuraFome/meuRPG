@@ -1,5 +1,6 @@
 import { create } from '@bufbuild/protobuf';
 import type { Transport } from '@connectrpc/connect';
+import { vi } from 'vitest';
 
 import { GetMeResponseSchema } from '../../../gen/meurpg/identity/v1/identity_pb';
 import { CONNECT_TRANSPORT } from '../../core/connect/transport';

@@ -3658,7 +3658,7 @@ describe('CharacterEditor, leaving with something typed (#1641)', () => {
         { provide: ActivatedRoute, useValue: routeParams(params) },
         {
           provide: AuthService,
-          useValue: { state: () => auth, askBeforeSignOut: () => () => undefined },
+          useValue: { state: () => auth },
         },
       ],
     });

@@ -1,3 +1,8 @@
+import {
+  EnvironmentInjector,
+  createEnvironmentInjector,
+  runInInjectionContext,
+} from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { create } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
@@ -9,6 +14,7 @@ import {
   UpdateProfileResponseSchema,
 } from '../../../gen/meurpg/identity/v1/identity_pb';
 import { CONNECT_TRANSPORT } from '../connect/transport';
+import { askOnSignOut } from '../../shared/leave-question/ask-on-sign-out';
 import { fakeSession, stubAssign } from '../../shared/leave-question/sign-out-testing';
 import { AuthService } from './auth.service';
 
@@ -317,6 +323,11 @@ describe('AuthService, "Sair" from a page with something typed (#1641)', () => {
   let session: ReturnType<typeof fakeSession>;
   let location: ReturnType<typeof stubAssign>;
   let auth: AuthService;
+  const page = (ask: () => boolean | Promise<boolean>) => {
+    const injector = createEnvironmentInjector([], TestBed.inject(EnvironmentInjector));
+    runInInjectionContext(injector, () => askOnSignOut(ask));
+    return () => injector.destroy();
+  };
 
   beforeEach(async () => {
     session = fakeSession();
@@ -328,7 +339,7 @@ describe('AuthService, "Sair" from a page with something typed (#1641)', () => {
   afterEach(() => location.restore());
 
   it('does nothing when the page refuses', async () => {
-    auth.askBeforeSignOut(() => Promise.resolve(false));
+    page(() => Promise.resolve(false));
     await auth.signOut();
     expect(session.calls).not.toContain('SignOut');
     expect(auth.state().status).toBe('signed-in');
@@ -337,7 +348,7 @@ describe('AuthService, "Sair" from a page with something typed (#1641)', () => {
 
   it('asks once and then ends the session', async () => {
     const ask = vi.fn(() => Promise.resolve(true));
-    auth.askBeforeSignOut(ask);
+    page(ask);
     await auth.signOut();
     expect(ask).toHaveBeenCalledTimes(1);
     expect(session.calls).toContain('SignOut');
@@ -347,7 +358,7 @@ describe('AuthService, "Sair" from a page with something typed (#1641)', () => {
   it('asks the same question on a second press and never signs out twice', async () => {
     let answer!: (leave: boolean) => void;
     const ask = vi.fn(() => new Promise<boolean>((resolve) => (answer = resolve)));
-    auth.askBeforeSignOut(ask);
+    page(ask);
     const first = auth.signOut();
     const second = auth.signOut();
     answer(true);
@@ -358,7 +369,7 @@ describe('AuthService, "Sair" from a page with something typed (#1641)', () => {
 
   it('can be refused and asked again, and asks nothing once the page took its question off', async () => {
     const ask = vi.fn(() => false);
-    const off = auth.askBeforeSignOut(ask);
+    const off = page(ask);
     await auth.signOut();
     await auth.signOut();
     expect(ask).toHaveBeenCalledTimes(2);

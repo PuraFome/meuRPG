@@ -1329,6 +1329,8 @@ describe('MapEditor', () => {
 
     it('asks about "Mudar a grade", only once the columns differ', async () => {
       await setup();
+      radio('Pintar').click();
+      await settle();
       button('Mudar a grade').click();
       await settle();
       await quiet();
