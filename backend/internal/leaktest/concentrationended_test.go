@@ -8,7 +8,8 @@ import (
 )
 
 // The concentration that being put to sleep ends (RN-10): a creature hidden from the players, and one a player does not see
-// in the fog, leaves that player no line, no field and no hint of it. The master and whoever sees it read the line.
+// in the fog, leaves that player no line, no field and no hint of it. Whoever sees it reads that a concentration ended;
+// which spell it was goes to the master and to the creature's owner alone, and no player owns this creature.
 
 // sleepingSpell is the spell the creature concentrates on: nothing else in the world names it.
 const sleepingSpell = "spell:enlarge-reduce"
@@ -57,7 +58,7 @@ func checkSleepingConcentrator(t *testing.T, hidden bool, sleep func(w *world, i
 	if _, err := w.pool.Exec(t.Context(), `UPDATE combatants SET concentration_spell = $2 WHERE id = $1`, npc.GetId(), sleepingSpell); err != nil {
 		t.Fatalf("make the creature concentrate: %v", err)
 	}
-	w.secrets.add(&canary{needle: sleepingSpell, kind: "ended-concentration", readers: names(readers)})
+	w.secrets.add(&canary{needle: sleepingSpell, kind: "ended-concentration"})
 
 	ana := w.watchStream(w.ana)
 	w.settle(ana)
@@ -69,10 +70,7 @@ func checkSleepingConcentrator(t *testing.T, hidden bool, sleep func(w *world, i
 	}
 	checkProneReadings(w, npc.GetId(), players, readers)
 	for _, p := range append([]*person{w.master}, players...) {
-		reads := slices.ContainsFunc(w.logOfPerson(p), func(e *playv1.CombatLogEntry) bool { return e.GetConcentrationEndedKey() == sleepingSpell })
-		if want := p == w.master || slices.Contains(readers, p); reads != want {
-			t.Errorf("%s reads that the concentration ended = %v, want %v", p.name, reads, want)
-		}
+		checkEndedReading(w, p, p == w.master || slices.Contains(readers, p))
 		if p == w.master {
 			continue
 		}
@@ -81,6 +79,32 @@ func checkSleepingConcentrator(t *testing.T, hidden bool, sleep func(w *world, i
 				t.Errorf("%s: %s", p.name, f)
 			}
 		}
+	}
+}
+
+// checkEndedReading has the person read one line that says a concentration ended when told, and none otherwise. The
+// spell's key comes with that line to the master alone, and with no other line to anyone.
+func checkEndedReading(w *world, p *person, told bool) {
+	w.t.Helper()
+	wantLines, wantKey := 0, ""
+	if told {
+		wantLines = 1
+	}
+	if p == w.master {
+		wantKey = sleepingSpell
+	}
+	lines := 0
+	for _, e := range w.logOfPerson(p) {
+		key := ""
+		if e.GetConcentrationEnded() {
+			lines, key = lines+1, wantKey
+		}
+		if got := e.GetConcentrationEndedKey(); got != key {
+			w.t.Errorf("%s reads the ended spell %q, want %q", p.name, got, key)
+		}
+	}
+	if lines != wantLines {
+		w.t.Errorf("%s reads %d lines that a concentration ended, want %d", p.name, lines, wantLines)
 	}
 }
 
