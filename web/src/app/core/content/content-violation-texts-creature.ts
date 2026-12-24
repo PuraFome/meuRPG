@@ -82,7 +82,7 @@ export const CREATURE_FIELD_TEXTS: readonly { shape: RegExp; reason?: string; te
   },
   {
     shape: /^table_creature\.mending_dice$/,
-    text: 'Remendar devolve de 1 a 20 dados (d4, d6, d8, d10, d12, d20 ou d100), sem bônus, como 2d6.',
+    text: 'Consertar devolve de 1 a 20 dados (d4, d6, d8, d10, d12, d20 ou d100), sem bônus, como 2d6.',
   },
   {
     shape: /^table_creature\.damage_mods$/,

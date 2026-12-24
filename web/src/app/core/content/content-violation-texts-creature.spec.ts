@@ -27,7 +27,7 @@ const CASES: [field: string, reason: string, text: string][] = [
   [
     'table_creature.mending_dice',
     'bad_value',
-    'Remendar devolve de 1 a 20 dados (d4, d6, d8, d10, d12, d20 ou d100), sem bônus, como 2d6.',
+    'Consertar devolve de 1 a 20 dados (d4, d6, d8, d10, d12, d20 ou d100), sem bônus, como 2d6.',
   ],
 ];
 
