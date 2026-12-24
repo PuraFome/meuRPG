@@ -28,6 +28,9 @@ func TestCubeAtAPointMatchesTheSquaresTheBrowserDraws(t *testing.T) {
 	if err := json.Unmarshal(raw, &f); err != nil {
 		t.Fatal(err)
 	}
+	if len(f.Cases) == 0 {
+		t.Fatal("the fixture has no case")
+	}
 	for _, c := range f.Cases {
 		var got [][2]int
 		a := grid.Area{Shape: grid.ShapeCube, SizeFt: c.SideFt}
