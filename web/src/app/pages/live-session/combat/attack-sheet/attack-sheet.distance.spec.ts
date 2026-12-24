@@ -220,6 +220,22 @@ describe('AttackSheet: the distance of the target without a map', () => {
     expect(s.api.rollAttack.mock.calls[0][11].distance).toBeUndefined();
   });
 
+  it('sends the distance picked for the attack a warlock gave up to the familiar', async () => {
+    const s = setup({ asReaction: true, givenUpAttack: true });
+    s.choose();
+    s.chip('Longe');
+    await s.roll('Rolar 2d20 no app');
+    expect(s.api.rollAttack.mock.calls[0][11]).toMatchObject({ distance: LONG });
+  });
+
+  it('has no row and sends nothing on a reaction made by hand', async () => {
+    const s = setup({ asReaction: true });
+    s.choose();
+    expect(s.el.querySelector('app-distance-row [role="radio"]')).toBeNull();
+    await s.roll();
+    expect(s.api.rollAttack.mock.calls[0][11].distance).toBeUndefined();
+  });
+
   it('asks the master for a mode from the distance chosen', async () => {
     const s = setup();
     s.choose();

@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 	"sync"
@@ -27,7 +28,9 @@ type chainSetup struct {
 	weapons []string
 	warlock [2]int32
 	theatre bool
-	joint   bool // the warlock and the familiar share a turn
+	joint   bool   // the warlock and the familiar share a turn
+	monster string // the familiar, the imp when empty
+	bard    bool   // an enemy bard too, whose Cutting Words makes a roll wait
 }
 
 // loneWarlock has one attack in the Attack action, and stands next to the goblin.
@@ -63,7 +66,7 @@ func newChainTable(t *testing.T, s chainSetup) *chainTable {
 			CantripKeys: []string{eldritchBlast}, FeatureChoiceKeys: append([]string{"feature:pact-of-the-chain"}, s.choices...),
 		})
 	})
-	a.mustCastSummon(t, a.bia, a.bri, findFamiliar, nil, 0, []string{"monster:imp"}, "Fagulha")
+	a.mustCastSummon(t, a.bia, a.bri, findFamiliar, nil, 0, []string{cmp.Or(s.monster, "monster:imp")}, "Fagulha")
 	faces := map[string]int32{"Brisa": 20, "Toren": 12, "Fagulha": 2}
 	if s.joint { // with Dexterity +2 and +3, both total 17
 		faces["Brisa"], faces["Fagulha"] = 15, 14
@@ -74,6 +77,10 @@ func newChainTable(t *testing.T, s chainSetup) *chainTable {
 		players:  faces,
 		reveal:   []string{"Goblin"},
 		theatre:  s.theatre,
+	}
+	if s.bard {
+		p.npcs = append(p.npcs, &playv1.Participant{CharacterId: enemyBard(t, a, "Bardo").GetId()})
+		p.npcRolls, p.reveal = append(p.npcRolls, 1), append(p.reveal, "Bardo")
 	}
 	if !s.theatre {
 		p.at = map[string][2]int32{"Toren": {3, 3}, "Goblin": {4, 3}, "Brisa": s.warlock, "Fagulha": {5, 3}}

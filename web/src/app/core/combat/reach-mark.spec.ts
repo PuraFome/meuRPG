@@ -6,7 +6,14 @@ import {
   TargetInReachSchema,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { RollMode } from '../../../gen/meurpg/play/v1/combat_rolls_pb';
-import { distanceRow, reachChoices, reachLabel, withDistance, withMark } from './reach-mark';
+import {
+  distanceAttackOf,
+  distanceRow,
+  reachChoices,
+  reachLabel,
+  withDistance,
+  withMark,
+} from './reach-mark';
 
 describe('the mark "beyond reach" of a cast without a map (#1475)', () => {
   it('defaults to "ao alcance" and offers "além do alcance", or "a mais de 1,5 m" for Touch', () => {
@@ -128,6 +135,15 @@ describe('how far the target is, in a combat without a map (nm-05)', () => {
     expect(words(thrown(null).line)).toBe('A até 1,5 m: corpo a corpo, sem arremessar.');
     expect(words(thrown(IN_REACH).line)).toBe('Até 9 m, arremessada.');
     expect(words(thrown(LONG).line)).toBe('De 9 m a 36 m, arremessada: desvantagem.');
+  });
+
+  it('opens a thrown weapon beside only with a reach of 1,5 m', () => {
+    const opens = (reachFt: number) =>
+      row({
+        distances: spear,
+        attack: distanceAttackOf({ melee: true, thrown: true, reachFt }),
+      }).value;
+    expect([opens(0), opens(5), opens(10)]).toEqual([BESIDE, BESIDE, IN_REACH]);
   });
 
   it('says the lines of a reach of 3 m, with no "Longe"', () => {
