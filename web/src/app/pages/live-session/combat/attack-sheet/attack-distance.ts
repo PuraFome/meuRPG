@@ -6,6 +6,7 @@ import {
   distanceAttackOf,
   distanceRow,
 } from '../../../../core/combat/reach-mark';
+import type { Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import type { AttackState } from './attack-state';
 
 /** Without a map: the distance of the chosen target on the attack sheet (nm-04). None on a reaction, the familiar's apart. */
@@ -21,11 +22,15 @@ export class AttackDistanceChoice {
     target: null,
   };
 
+  private readonly s: AttackState;
+
   constructor(
-    private readonly s: AttackState,
+    /** The sheet's figure: its attack with the figure chosen says the dice of the line. */
+    figure: { readonly s: AttackState; readonly chosen: () => Attack },
     /** Another distance, another suggestion: what was picked or asked for the old one goes. */
     private readonly changed: () => void,
   ) {
+    const s = (this.s = figure.s);
     const { data } = s;
     this.row = computed(() => {
       const { targets, distances } = s.far();
@@ -37,6 +42,7 @@ export class AttackDistanceChoice {
             attack: distanceAttackOf(data.attack),
             master: !!data.master,
             picked: s.distance(),
+            figured: figure.chosen(),
           });
     });
     effect(() => {

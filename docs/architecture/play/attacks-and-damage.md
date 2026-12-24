@@ -412,14 +412,15 @@ Some attacks give a second figure for the first damage in their text: a weapon i
 The master alone reads them (RN-20): `GetCreature` on the action, and the turn options of an NPC or a creature on the attack line (`statblock.Figures`).
 `Attack.figures` are those the master chooses from, `app_figure` the one the app picks (for a swarm, the one in force; for an attack that is also a throw, the dice the throw rolls), and `figure_in_force` the one the line has now.
 A line whose dice are no longer the stat block's has none.
-On a map, `TargetInReach.thrown_figure` marks the targets past the melee reach, for which the attack is a throw and rolls the dice of `app_figure`: a thrown figure, or the one-hand dice of a weapon with a two hands figure, a kept grip included.
+`TargetInReach.thrown_figure` marks the targets for which the attack is a throw and rolls the dice of `app_figure`: a thrown figure, or the one-hand dice of a weapon with a two hands figure, a kept grip included.
+On a map they are the targets past the melee reach. Without one, `TargetAtDistance.thrown_figure` marks every distance but beside (the master's alone), and `TargetInReach.thrown_figure` is that of the distance taken when nothing is said.
 
 The figure in force (`statblock.InForce`) is the master's choice, else the app's pick, else the first listed.
 - The choice (`RollAttackRequest.figure`, the master's alone) is the grip of one attack, or the enlarged size or the form of the creature.
   The roll that uses it keeps it in `combatants.attack_figures`, hit or miss, until the fight ends, and its undo puts the old one back, on a hit and on a miss (the attack's event keeps the list it changed, `figures_before`; a held roll's list is in the event of the roll that runs after its windows).
   Each copy of a creature has its own.
-- The app picks a swarm's half at current hit points of half the maximum or less, temporary ones left out, and a thrown figure past the melee reach on a map.
-  Without a map the melee figure is used; past the reach the two-hand grip does not hold.
+- The app picks a swarm's half at current hit points of half the maximum or less, temporary ones left out, and a thrown figure past the melee reach: by the squares on a map, else at any distance taken but beside. An opportunity attack is a melee one.
+  Thrown, the two-hand grip does not hold.
 - It goes with every roll of the attack: on the turn, an opportunity, a readied one, a reaction, a legendary one. A readied attack names no figure, so it rolls the one already chosen.
 - The pending damage keeps which figure its dice are (`pending_damages.figure`, `PendingDamage.figure`, the master's alone).
 

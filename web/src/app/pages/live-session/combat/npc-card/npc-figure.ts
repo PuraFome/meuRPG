@@ -48,6 +48,12 @@ export class NpcFigure {
     return a ? this.kindOf(a) : DamageFigureKind.UNSPECIFIED;
   });
 
+  /** The chosen attack with the dice of the figure chosen for it. */
+  readonly chosen = computed(() => {
+    const a = this.card.attack();
+    return a && withFigure(a, this.kindOf(a));
+  });
+
   /** The chosen target is past the melee reach of a thrown attack. */
   readonly thrown = computed(() => this.card.target()?.thrownFigure ?? false);
 

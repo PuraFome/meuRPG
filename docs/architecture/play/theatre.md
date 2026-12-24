@@ -67,7 +67,7 @@ An event with no `beside` says nothing.
 | `attack_rolled`, `spell_cast` | `on` for each target of the other side taken from beside; `off` for one the master says is farther. Not for an opportunity attack, a reaction by hand or a Deflect Missiles throw back; a readied attack, a legendary one and the familiar's (Pact of the Chain) do |
 | `combatant_moved` of `SpendMovement` | `off` with every pair of the mover, for a walk, a crawl and a long jump. Not a high jump, not `StandUp` |
 | `spell_cast` of a teleport (Misty Step) | `off` with every pair of the caster; a countered or waiting cast says nothing |
-| `beside_set` | The master's list (`SetCombatantCover` with `set_beside`): `on` for those listed, `off` for the rest of the other side. Secret, no log line, not undoable, and the undo's walk goes past it |
+| `beside_set` | The master's list (`SetCombatantCover` with `set_beside`): `on` for those listed, `off` for the rest of the other side, save a defeated one, which it says nothing of. Secret, no log line, not undoable, and the undo's walk goes past it |
 | Any change that takes a character's own hit points from above 0 to 0 (`fallOnDrop`) | `fell`, in the change's own event, or in a `beside_set` when that kind cannot say it (the master's correction and a trap's damage included). An undo says none |
 
 A push and a beast form keep the pairs.

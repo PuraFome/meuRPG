@@ -32,6 +32,7 @@ export class NpcDistance {
   readonly mode = new NpcRollMode(() => this.target());
 
   constructor(from: {
+    /** With the damage figure chosen for it. */
     readonly attack: () => Attack | null;
     readonly distances: () => readonly AttackDistanceOption[];
     readonly target: () => TargetInReach | null;
@@ -48,6 +49,7 @@ export class NpcDistance {
             attack: distanceAttackOf(attack),
             master: true,
             picked: this.picked(),
+            figured: attack,
           })
         : null;
     });

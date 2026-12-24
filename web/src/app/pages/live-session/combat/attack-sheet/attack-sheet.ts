@@ -136,7 +136,7 @@ export class AttackSheet {
   protected readonly inSheet = this.sheet.inSheet;
   protected readonly attack = this.data.attack;
   protected readonly s = new AttackState(this.data);
-  protected readonly figure = new SheetFigure(this.s);
+  protected readonly figure = new SheetFigure(this.s, () => this.far.row()?.value);
   protected readonly name = attackName(this.attack);
 
   /** The question of a held roll, Lucky's about a 1 and then the Bardic Inspiration die's (`HeldRollController`). */
@@ -175,7 +175,7 @@ export class AttackSheet {
     () => this.far.row()?.value,
   );
   /** Without a map: the chips and the line of the chosen target. */
-  protected readonly far: AttackDistanceChoice = new AttackDistanceChoice(this.s, () =>
+  protected readonly far: AttackDistanceChoice = new AttackDistanceChoice(this.figure, () =>
     this.modes.drop(),
   );
   protected readonly outcome = computed(() => outcomeOf(this.s.roll(), this.s.asking()));

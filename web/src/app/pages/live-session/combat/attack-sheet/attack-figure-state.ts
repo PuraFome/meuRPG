@@ -1,5 +1,6 @@
 import { computed, signal } from '@angular/core';
 
+import type { AttackDistance } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { DamageFigureKind } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import {
   asThrown,
@@ -9,6 +10,7 @@ import {
   withFigure,
 } from '../../../../core/combat/attack-figures';
 import { isPlayer } from '../../../../core/combat/combat-view';
+import { withDistance } from '../../../../core/combat/reach-mark';
 import { headingDetail } from './attack-heading';
 import { REACTION_REACH_FT } from './attack-sheet-view';
 import type { AttackState } from './attack-state';
@@ -18,12 +20,18 @@ export class SheetFigure {
   private readonly tapped = signal<DamageFigureKind | null>(null);
   readonly kind = computed(() => this.tapped() ?? inForce(this.s.data.attack));
   /** The chosen target is past the melee reach of a thrown attack. */
-  readonly thrown = computed(
-    () =>
-      this.s.data.targets.find((t) => t.combatantId === this.s.targetId())?.thrownFigure ?? false,
-  );
+  readonly thrown = computed(() => {
+    const target = this.s.data.targets.find((t) => t.combatantId === this.s.targetId());
+    return !!target && withDistance(target, this.distance()).thrownFigure;
+  });
+  /** The attack with the dice of the figure chosen for it. */
+  readonly chosen = computed(() => withFigure(this.s.data.attack, this.kind()));
 
-  constructor(private readonly s: AttackState) {}
+  constructor(
+    readonly s: AttackState,
+    /** Without a map: the distance on the screen, whose entry says whether it is a throw. */
+    private readonly distance: () => AttackDistance | undefined,
+  ) {}
 
   /** The attacker's label, for the strip's name. */
   get who(): string {
@@ -47,7 +55,7 @@ export class SheetFigure {
   /** "Ação · +4 para acertar · 1d10 + 2 cortante · corpo a corpo", with the dice the roll will have. */
   detail(opportunityReach: boolean): string {
     const { data } = this.s;
-    const attack = asThrown(withFigure(data.attack, this.kind()), this.thrown());
+    const attack = asThrown(this.chosen(), this.thrown());
     return headingDetail(
       { ...data, attack },
       !!data.catchWindowId,

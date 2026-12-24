@@ -109,7 +109,7 @@
         }
         <p class="card__cap">Ataque</p>
         <app-attack-choice [attacks]="figure.shown()" [selected]="attackKey()" (pick)="pickAttack($event)" />
-        <app-attack-figure [attack]="attack()" [kind]="figure.kind()" [who]="subject().label" [thrown]="figure.thrown()" (kindChange)="figure.pick($event)" [campaignId]="campaignId()" [creatureKey]="subject().bestiaryCreatureKey" />
+        <app-attack-figure [attack]="attack()" [kind]="figure.kind()" [who]="subject().label" [thrown]="figure.thrown() && !far.row()?.saysThrow" (kindChange)="figure.pick($event)" [campaignId]="campaignId()" [creatureKey]="subject().bestiaryCreatureKey" />
 
         <div class="aim">
           <mat-form-field appearance="outline" class="aim__field" subscriptSizing="dynamic">

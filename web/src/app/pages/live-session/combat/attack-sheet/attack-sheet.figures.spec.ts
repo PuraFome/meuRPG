@@ -5,6 +5,7 @@ import { of } from 'rxjs';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import {
+  AttackDistance,
   CombatantKind,
   GetTurnOptionsResponseSchema,
   OpportunityOfferSchema,
@@ -132,6 +133,39 @@ describe('AttackSheet: the damage figure', () => {
     expect(t.el.textContent!.replace(/\u00a0/g, ' ')).toContain(
       'Arremessada: 1d6 + 2 no lugar de 1d8 + 2.',
     );
+  });
+
+  it('says the dice of a throw once, whatever the distance, without a map', () => {
+    const javelin = create(AttackSchema, {
+      key: 'javelin',
+      namePt: 'Azagaia',
+      melee: true,
+      longRangeFt: 120,
+      damage: '2d6+2',
+      damageTypePt: 'cortante',
+      appFigure: { kind: DamageFigureKind.THROWN, damage: '1d6+2' },
+    });
+    const distances = [AttackDistance.BESIDE, AttackDistance.IN_REACH, AttackDistance.LONG].map(
+      (distance) => ({ distance, fromFt: 30, toFt: 30 }),
+    );
+    const atDistance = distances.map(({ distance }) => ({
+      distance,
+      thrownFigure: distance !== AttackDistance.BESIDE,
+    }));
+    const t = open(javelin, {
+      targets: [{ combatantId: 't', label: 'Vex', atDistance }],
+      distances,
+    } as unknown as Partial<AttackSheetData>);
+    const text = () => t.el.textContent!.replace(/\u00a0/g, ' ');
+    const said = () => text().split('1d6 + 2 no lugar de 2d6 + 2').length - 1;
+    expect(said()).toBe(0);
+    expect(text()).toContain('sem arremessar. 2d6 + 2.');
+    for (const chip of [1, 2]) {
+      t.el.querySelectorAll<HTMLButtonElement>('app-distance-row [role="radio"]')[chip].click();
+      t.fixture.detectChanges();
+      expect(said()).toBe(1);
+      expect(text()).toContain('1d6 + 2 cortante');
+    }
   });
 
   it('asks no die of the flat damage of an opportunity attack of the master', () => {

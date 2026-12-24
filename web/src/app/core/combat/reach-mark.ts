@@ -9,7 +9,9 @@ import {
   type AttackDistanceOption,
   type TargetInReach,
 } from '../../../gen/meurpg/play/v1/combat_pb';
+import { type Attack, DamageFigureKind } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { metersText } from '../units';
+import { asThrown, figureDice } from './attack-figures';
 
 /** The spell's range, for the words of the mark: Touch says "a mais de 1,5 m"; `null` asks nothing. */
 export type ReachAsk = 'touch' | 'ranged' | null;
@@ -82,22 +84,54 @@ export interface DistanceRow {
   readonly refused: boolean;
   /** From how many feet the choice is beyond the range; `null` for any other choice. */
   readonly beyondFt: number | null;
+  /** The line says the dice of the throw, so the line of the figure under the attack must not say them again. */
+  readonly saysThrow: boolean;
 }
 
-function lineOf(option: AttackDistanceOption, attack: DistanceAttack, master: boolean): string {
+/** The dice an attack with a thrown figure says on its line (#1034): the melee ones beside, both of a throw within reach. */
+interface LineDice {
+  readonly melee: string;
+  readonly thrown: string;
+}
+
+/** `null` for an attack with no thrown figure. `thrown` is `''` when this distance is no throw or changes no dice. */
+function lineDice(figured: Attack | null | undefined, thrown: boolean): LineDice | null {
+  if (figured?.appFigure?.kind !== DamageFigureKind.THROWN) {
+    return null;
+  }
+  const dice = asThrown(figured, thrown).damage;
+  return {
+    melee: figureDice(figured.damage),
+    thrown: dice === figured.damage ? '' : figureDice(dice),
+  };
+}
+
+function inReachLine(to: string, thrown: string, dice: LineDice | null): string {
+  return dice?.thrown
+    ? `Até ${to}${thrown}: ${dice.thrown} no lugar de ${dice.melee}.`
+    : `Até ${to}${thrown}.`;
+}
+
+function lineOf(
+  option: AttackDistanceOption,
+  attack: DistanceAttack,
+  master: boolean,
+  dice: LineDice | null,
+): string {
   const from = metersText(option.fromFt);
   const to = metersText(option.toFt);
   const thrown = attack.thrownMelee ? ', arremessada' : '';
   switch (option.distance) {
     case BESIDE:
       if (attack.thrownMelee) {
-        return `A até ${to}: corpo a corpo, sem arremessar.`;
+        const said = dice ? ` ${dice.melee}.` : '';
+        return `A até ${to}: corpo a corpo, sem arremessar.${said}`;
       }
       return attack.ranged
         ? `A até ${to}: atirar com um inimigo junto tem desvantagem.`
         : `A até ${to}.`;
     case IN_REACH:
-      return `Até ${to}${thrown}.`;
+      return inReachLine(to, thrown, dice);
     case LONG:
       return `De ${from} a ${to}${thrown}: desvantagem.`;
     default:
@@ -118,6 +152,8 @@ export function distanceRow(i: {
   readonly attack: DistanceAttack;
   readonly master: boolean;
   readonly picked: AttackDistance | null | undefined;
+  /** The attack with the figure chosen, for the dice the line says; left out by the screens that show none. */
+  readonly figured?: Attack | null;
 }): DistanceRow | null {
   const entries = new Set((i.target?.atDistance ?? []).map((e) => e.distance));
   if (i.distances.length === 0 || entries.size === 0) {
@@ -139,6 +175,7 @@ const TOGETHER: DistanceRow = {
   mark: '',
   refused: false,
   beyondFt: null,
+  saysThrow: false,
 };
 
 /** The one picked while it is a chip, else the one the row opens on. */
@@ -158,14 +195,17 @@ function rowOf(
   i: Parameters<typeof distanceRow>[0],
 ): DistanceRow {
   const beyond = option.distance === BEYOND;
+  const entry = i.target?.atDistance.find((e) => e.distance === option.distance);
+  const dice = lineDice(i.figured, !!entry?.thrownFigure);
   return {
     value: option.distance,
     chips: options.map((o) => ({ value: o.distance, label: CHIPS.get(o.distance) ?? '' })),
     together: false,
-    line: lineOf(option, i.attack, i.master),
+    line: lineOf(option, i.attack, i.master, dice),
     mark: beyond ? (i.master ? 'gavel' : 'block') : '',
     refused: beyond && !i.master,
     beyondFt: beyond ? option.fromFt : null,
+    saysThrow: option.distance === IN_REACH && !!dice?.thrown,
   };
 }
 
@@ -186,6 +226,7 @@ export function withDistance<T extends TargetInReach>(
         rollMode: entry.rollMode,
         sources: entry.sources,
         criticalOnHit: entry.criticalOnHit,
+        thrownFigure: entry.thrownFigure,
       }
     : target;
 }

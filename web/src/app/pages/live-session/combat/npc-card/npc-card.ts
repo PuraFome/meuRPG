@@ -239,7 +239,7 @@ export class NpcCard {
     subjectId: () => this.subject().id,
     attacks: () => this.attacks(),
     attack: () => this.attack(),
-    target: () => this.aim.target(),
+    target: () => this.far.target(),
   });
   /** The subject's own damages: the master's options list the whole fight's, and the others' are drawn over the turn. */
   protected readonly own = computed(() => ownDamages(this.options(), this.subject().id));
@@ -302,7 +302,7 @@ export class NpcCard {
   protected readonly breaksRule = breaksRule;
   /** Without a map: the chips and the line under "Alvo", and the roll as that distance has it. */
   protected readonly far: NpcDistance = new NpcDistance({
-    attack: () => this.attack(),
+    attack: () => this.figure.chosen(),
     distances: () => this.list()?.distances ?? [],
     target: () => this.aim.target(),
     fight: () => (this.theatre() ? this.encounter().combatants : null),
