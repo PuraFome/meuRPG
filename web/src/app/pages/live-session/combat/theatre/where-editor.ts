@@ -99,7 +99,7 @@ export class WhereEditor {
     afterNextRender(
       () => {
         const el = this.host.nativeElement;
-        el.scrollIntoView?.({ block: 'nearest' });
+        el.scrollIntoView?.({ block: 'start' });
         el.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus();
       },
       { injector: this.injector },
