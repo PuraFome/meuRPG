@@ -309,7 +309,8 @@ func (s *Service) riderOffer(ctx context.Context, c *combatTx, m authz.Membershi
 	attacker, okA := combatantByID(cs, row.AttackerID)
 	target, okT := combatantByID(cs, row.TargetID)
 	// A player is told the same of an offer that is not theirs to read as of one that does not exist (RN-10).
-	if !v.mayAnswer(row.Kind, attacker) || (row.Kind == riders.Feature && (!okA || !okT || !featureLive(c.enc, v, row, attacker, target))) {
+	_, _, live := featureLive(c.enc, v, row, cs)
+	if !v.mayAnswer(row.Kind, attacker) || (row.Kind == riders.Feature && !live) {
 		return row, playdb.Combatant{}, playdb.Combatant{}, errRiderOver()
 	}
 	if !okA || !okT {

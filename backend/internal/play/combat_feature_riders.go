@@ -79,9 +79,13 @@ func (s *Service) offerFeatureRiders(ctx context.Context, c *combatTx, target pl
 	return nil
 }
 
-// featureLive says a feature's offer still counts: open, of this turn, on a creature still up that the viewer sees.
-func featureLive(enc playdb.Encounter, v combatViewer, r playdb.HitRider, attacker, target playdb.Combatant) bool {
-	return riderRow(r).Live(turnKey(enc)) && !attacker.Defeated && !target.Defeated && v.sees(target)
+// featureLive is the attacker and the target of a feature's offer that still counts: open, of this turn, on two
+// creatures still in the fight and up (one dismissed is in neither cs), the target one the viewer sees. The reading and
+// the answer both ask here.
+func featureLive(enc playdb.Encounter, v combatViewer, r playdb.HitRider, cs []playdb.Combatant) (attacker, target playdb.Combatant, live bool) {
+	attacker, okA := combatantByID(cs, r.AttackerID)
+	target, okT := combatantByID(cs, r.TargetID)
+	return attacker, target, okA && okT && riderRow(r).Live(turnKey(enc)) && !attacker.Defeated && !target.Defeated && v.sees(target)
 }
 
 // featureRidersOf reads the riders of the attackers with an open feature's offer of the turn; an unread sheet lists none.
@@ -103,10 +107,9 @@ func (s *Service) featureRidersOf(ctx context.Context, m authz.Membership, d *en
 // featureOffers are the features' offers the viewer reads.
 func (d *encounterData) featureOffers(v combatViewer) (out []*playv1.HitRiderOffer) {
 	for _, r := range d.riders {
-		a, _ := combatantByID(d.cs, r.AttackerID)
-		t, _ := combatantByID(d.cs, r.TargetID)
+		a, t, live := featureLive(d.enc, v, r, d.cs)
 		i := slices.IndexFunc(d.featureRiders[a.ID], func(x link.HitRider) bool { return x.Source == conv.OrZero(r.ActionKey) })
-		if r.Kind == riders.Feature && i >= 0 && v.mayAnswer(r.Kind, a) && featureLive(d.enc, v, r, a, t) {
+		if r.Kind == riders.Feature && i >= 0 && v.mayAnswer(r.Kind, a) && live {
 			rider := d.featureRiders[a.ID][i]
 			out = append(out, d.offerText(riders.Offer(r.ID, riderRow(r), rider, riderRows(d.riders)), v, rider, a, t))
 		}
