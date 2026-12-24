@@ -74,24 +74,30 @@ func TestTheConditionsLineOfAnImmuneTargetReadsAsAnyOther(t *testing.T) {
 	}
 }
 
+// effectConditionNames are the condition names of the one effect on a character, as each player reads them.
+func (a *armed) effectConditionNames(t *testing.T) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	for who, u := range map[string]*user{"master": a.master, "Ragna's": a.caio, "Pensantus's": a.ana, "Brisa's": a.bia} {
+		res, err := u.lasting.ListCharacterEffects(t.Context(), connect.NewRequest(&playv1.ListCharacterEffectsRequest{CampaignId: a.campaignID}))
+		if err != nil {
+			t.Fatalf("ListCharacterEffects() error = %v", err)
+		}
+		if len(res.Msg.GetEffects()) != 1 {
+			t.Fatalf("%s reads %d effects, want one", who, len(res.Msg.GetEffects()))
+		}
+		out[who] = strings.Join(res.Msg.GetEffects()[0].GetConditionNamesPt(), ",")
+	}
+	return out
+}
+
 // An effect of rounds goes home with a character: outside the combat another player reads its conditions alike.
 func TestTheEffectOnAnImmuneCharacterReadsAsAnyOtherOutsideTheCombat(t *testing.T) {
 	t.Parallel()
 	read := func(immune bool) map[string]string {
 		a, e := toldTwin(t, immune, func(x *rulesv1.TableEffect) { x.Lasts, x.DurationRounds = "", "2" })
 		a.endCombat(t, e)
-		out := map[string]string{}
-		for who, u := range map[string]*user{"master": a.master, "Ragna's": a.caio, "Pensantus's": a.ana, "Brisa's": a.bia} {
-			res, err := u.lasting.ListCharacterEffects(t.Context(), connect.NewRequest(&playv1.ListCharacterEffectsRequest{CampaignId: a.campaignID}))
-			if err != nil {
-				t.Fatalf("ListCharacterEffects() error = %v", err)
-			}
-			if len(res.Msg.GetEffects()) != 1 {
-				t.Fatalf("%s reads %d effects, want one", who, len(res.Msg.GetEffects()))
-			}
-			out[who] = strings.Join(res.Msg.GetEffects()[0].GetConditionNamesPt(), ",")
-		}
-		return out
+		return a.effectConditionNames(t)
 	}
 	immune, held := read(true), read(false)
 	for _, who := range []string{"Pensantus's", "Brisa's"} {
