@@ -163,13 +163,9 @@ function tappedWhy(variant: 'bar' | 'card', note: PickNote | null): string | und
       color: var(--mr-warning-ink);
     }
 
-    // Four lines at most, which only a cantrip made with a weapon takes on a phone, with all it adds (#868): the bar leaves
-    // the map card its room above it.
+    // As many lines as the words take: a cantrip made with a weapon says all it adds, four or five on a phone (#868), and
+    // the server's words are read whole.
     .head__hint {
-      display: -webkit-box;
-      overflow: hidden;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 4;
       font-size: var(--mr-font-14);
       line-height: 19px;
       color: var(--mr-ink);
