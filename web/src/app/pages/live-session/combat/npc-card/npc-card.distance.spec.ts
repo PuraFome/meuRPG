@@ -13,7 +13,7 @@ const { BESIDE, IN_REACH, LONG } = AttackDistance;
 const flat = (n: Element | null | undefined) => n?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 
 describe('NpcCard: the distance of the target without a map (nm-05 states 1 and 3)', () => {
-  async function setup(beside = false, opts: { melee?: boolean } = {}) {
+  async function setup(beside = false, opts: { melee?: boolean; ally?: boolean } = {}) {
     TestBed.resetTestingModule();
     const rollAttack = vi.fn().mockRejectedValue(new Error('lost'));
     TestBed.configureTestingModule({
@@ -35,7 +35,8 @@ describe('NpcCard: the distance of the target without a map (nm-05 states 1 and 
             ],
       });
     fixture.componentRef.setInput('campaignId', 'c');
-    fixture.componentRef.setInput('encounter', encounter({ combatants: [subject] }));
+    const others = opts.ally ? [combatant({ id: 't1', label: 't1', side: subject.side })] : [];
+    fixture.componentRef.setInput('encounter', encounter({ combatants: [subject, ...others] }));
     fixture.componentRef.setInput('subject', subject);
     fixture.componentRef.setInput('state', {
       apply: vi.fn(),
@@ -157,6 +158,11 @@ describe('NpcCard: the distance of the target without a map (nm-05 states 1 and 
     s.fixture.componentRef.setInput('options', s.options(true));
     await s.redraw();
     expect(line()).toBe('');
+  });
+
+  it('says no such line for a target of the same side: those two are never read as together', async () => {
+    const s = await setup(false, { melee: true, ally: true });
+    expect(flat(s.el.querySelector('.melee[role="status"]'))).toBe('');
   });
 
   it('says no such line for an attack with a distance to pick', async () => {

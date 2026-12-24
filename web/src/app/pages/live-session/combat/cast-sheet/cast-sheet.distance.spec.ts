@@ -6,6 +6,7 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import {
   AttackDistance,
+  PendingDamageStatus,
   SpellCastSchema,
   SpellTargetsSchema,
   TargetInReachSchema,
@@ -194,16 +195,58 @@ describe('CastSheet: rays dealt without a map (nm-05 state 12)', () => {
   const box = (s: ReturnType<typeof setup>) =>
     Array.from(s.el.querySelectorAll('app-ray-mode')).map(flat);
 
-  it('shows the mode and offers two d20 for a ray beside', async () => {
+  it('shows the mode with no typed die for several rays at one target', async () => {
     const s = setup(rays().over);
     await s.settle();
+    s.ray('Goblin 2');
     s.ray('Goblin 2');
     s.ray('Goblin 2');
     expect(flat(s.el.querySelector('app-roll-mode-picker'))).toContain(
       'Um inimigo a 1,5 m: desvantagem',
     );
-    expect(s.el.querySelector('app-multi-roll')).not.toBeNull();
-    expect(s.el.querySelector('app-roll-picker')).toBeNull();
+    expect(s.el.querySelector('app-multi-roll')).toBeNull();
+    expect(s.button('Digitar o resultado')).toBeUndefined();
+    expect(s.button('Conjurar e rolar no app')).toBeDefined();
+  });
+
+  it('has no typed die for several rays on a map either, and no new boxes', async () => {
+    const { over } = rays();
+    const s = setup({
+      ...over,
+      theatre: false,
+      targets: create(SpellTargetsSchema, {
+        spellKey: 'spell:scorching-ray',
+        maxTargets: 3,
+        darts: [{ slotLevel: 2, darts: 3 }],
+        targets: [open, { ...beside, beside: false, atDistance: [] }],
+      }),
+      liveTargets: undefined,
+    });
+    await s.settle();
+    s.ray('Goblin 1');
+    s.ray('Goblin 2');
+    s.ray('Goblin 2');
+    expect(s.el.querySelector('app-roll-mode-picker')).toBeNull();
+    expect(s.el.querySelector('app-ray-mode')).toBeNull();
+    expect(s.el.querySelector('app-multi-roll')).toBeNull();
+    expect(s.button('Digitar o resultado')).toBeUndefined();
+    expect(s.button('Conjurar e rolar no app')).toBeDefined();
+  });
+
+  it('names the list of circumstances by the suggested mode, not the one picked', async () => {
+    const { over } = rays();
+    const s = setup({ ...over, master: true });
+    await s.settle();
+    s.ray('Goblin 1');
+    s.ray('Goblin 2');
+    Array.from(s.el.querySelectorAll<HTMLInputElement>('app-roll-mode-picker .radio input'))
+      .find((i) => flat(i.closest('label')).includes('Vantagem'))!
+      .click();
+    s.fixture.detectChanges();
+    expect(box(s)[1]).toContain('Vantagem · ');
+    expect(
+      s.el.querySelectorAll('app-ray-mode')[1].querySelector('ul')!.getAttribute('aria-label'),
+    ).toBe('Por que o app sugere Desvantagem');
   });
 
   it('says each target its own mode, sources and dice, with no typed die', async () => {
@@ -228,6 +271,96 @@ describe('CastSheet: rays dealt without a map (nm-05 state 12)', () => {
     live.set(targets(true));
     await s.settle();
     expect(flat(s.el.querySelector('app-distance-row'))).toContain('Vocês estão juntos');
+    expect(box(s)).toHaveLength(0);
+    expect(flat(s.el.querySelector('app-roll-mode-picker'))).toContain(
+      'Um inimigo a 1,5 m: desvantagem',
+    );
+  });
+});
+
+describe('CastSheet: what a mark leaves typed', () => {
+  const list = (marked: boolean, mode = RollMode.NORMAL) =>
+    create(SpellTargetsSchema, {
+      spellKey: 'spell:fire-bolt',
+      maxTargets: 1,
+      targets: [
+        marked
+          ? create(TargetInReachSchema, {
+              combatantId: 'g1',
+              label: 'Goblin 1',
+              beside: true,
+              rollMode: mode,
+              atDistance: [{ distance: BESIDE, rollMode: mode }],
+            })
+          : open,
+      ],
+      distances: [{ distance: IN_REACH, fromFt: 0, toFt: 120 }],
+    });
+  function live() {
+    const targets = signal(list(false));
+    const s = setup({ targets: targets(), liveTargets: () => targets() });
+    const type = (value: string) => {
+      s.button('Digitar o resultado').click();
+      s.fixture.detectChanges();
+      const field = s.el.querySelector<HTMLInputElement>('app-roll-picker input')!;
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+      s.fixture.detectChanges();
+    };
+    const typed = () => s.el.querySelector<HTMLInputElement>('app-roll-picker input')?.value;
+    const mark = async (mode?: RollMode) => {
+      targets.set(list(true, mode));
+      await s.settle();
+    };
+    return { ...s, type, typed, mark };
+  }
+
+  it('keeps the typed d20 when the number of d20 stays', async () => {
+    const s = live();
+    await s.settle();
+    s.choose('Goblin 1');
+    s.type('12');
+    await s.mark();
+    expect(flat(s.el.querySelector('app-distance-row'))).toContain('Vocês estão juntos');
+    expect(s.typed()).toBe('12');
+  });
+
+  it('drops the typed d20 when the roll becomes two', async () => {
+    const s = live();
+    await s.settle();
+    s.choose('Goblin 1');
+    s.type('12');
+    await s.mark(RollMode.DISADVANTAGE);
     expect(s.el.querySelector('app-multi-roll')).not.toBeNull();
+    expect(s.el.querySelector('app-roll-picker')).toBeNull();
+  });
+
+  it('changes nothing of the sheet once the cast is rolled: the typed damage stays', async () => {
+    const s = live();
+    s.castSpell.mockResolvedValue({
+      encounter: encounter(),
+      cast: create(SpellCastSchema, {
+        spellKey: 'spell:fire-bolt',
+        targets: [],
+        pendingDamages: [
+          {
+            id: 'p1',
+            targetId: 'g1',
+            status: PendingDamageStatus.AWAITING_ROLL,
+            diceCount: 1,
+            diceSides: 10,
+            castId: 'x',
+          },
+        ],
+      }),
+      summoned: [],
+    });
+    await s.settle();
+    s.choose('Goblin 1');
+    s.button('Conjurar e rolar no app').click();
+    await s.settle();
+    s.type('7');
+    await s.mark(RollMode.DISADVANTAGE);
+    expect(s.typed()).toBe('7');
   });
 });
