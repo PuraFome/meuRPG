@@ -42,6 +42,7 @@ export function withMark(marks: readonly string[], id: string, beyond: boolean):
 }
 
 const { BESIDE, IN_REACH, LONG, BEYOND } = AttackDistance;
+const BESIDE_FT = 5; // as play/distance's besideFt
 
 const CHIPS = new Map<AttackDistance, string>([
   [BESIDE, 'Junto (1,5\u00a0m)'],
@@ -143,7 +144,7 @@ function chosenOption(
   options: readonly AttackDistanceOption[],
   i: Parameters<typeof distanceRow>[0],
 ): AttackDistanceOption | undefined {
-  const near = i.attack.thrownMelee && (i.attack.reachFt ?? 0) <= 5; // as play/distance's byNature
+  const near = i.attack.thrownMelee && (i.attack.reachFt ?? 0) <= BESIDE_FT; // play/distance's byNature
   const open = i.target?.beside || near ? BESIDE : IN_REACH;
   const find = (d: AttackDistance | null | undefined) => options.find((o) => o.distance === d);
   return find(i.picked) ?? find(open) ?? find(IN_REACH) ?? options[0];

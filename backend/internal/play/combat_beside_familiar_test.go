@@ -56,31 +56,37 @@ func TestBeside_TheFamiliarShootsFromEachDistanceItsOptionsList(t *testing.T) {
 	for _, d := range []playv1.AttackDistance{farInReach, farLong, farBeyond} {
 		t.Run(distanceName(d), func(t *testing.T) {
 			t.Parallel()
-			c, key := shooterFamiliar(t)
-			choices, goblin := c.offered(t, key)
-			if !slices.ContainsFunc(choices, func(o *playv1.AttackDistanceOption) bool { return o.GetDistance() == d }) || len(choices) != 3 {
-				t.Fatalf("distances = %v, want in reach, long and beyond", optionsText(choices))
-			}
-			if d == farBeyond {
-				_, err := c.shoot(t, key, d)
-				wantBlockedBy(t, "a shot from beyond", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH)
-				return
-			}
-			c.h.roller.queue(12, 9)
-			res, err := c.shoot(t, key, d)
-			if err != nil {
-				t.Fatalf("RollAttack() error = %v", err)
-			}
-			want := rolledNormal
-			if d == farLong {
-				want = rolledDisadvantage
-			}
-			if at := atDistance(goblin, d); at.GetRollMode() != want || res.GetRoll().GetMode() != want {
-				t.Errorf("mode offered %v, rolled %v; want %v", at.GetRollMode(), res.GetRoll().GetMode(), want)
-			}
-			c.wantBeside(t, "after a shot", map[string][]string{"Fagulha": {}})
+			familiarShootsFrom(t, d)
 		})
 	}
+}
+
+// familiarShootsFrom is one shot of the familiar from a distance its options list.
+func familiarShootsFrom(t *testing.T, d playv1.AttackDistance) {
+	t.Helper()
+	c, key := shooterFamiliar(t)
+	choices, goblin := c.offered(t, key)
+	if !slices.ContainsFunc(choices, func(o *playv1.AttackDistanceOption) bool { return o.GetDistance() == d }) || len(choices) != 3 {
+		t.Fatalf("distances = %v, want in reach, long and beyond", optionsText(choices))
+	}
+	if d == farBeyond {
+		_, err := c.shoot(t, key, d)
+		wantBlockedBy(t, "a shot from beyond", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH)
+		return
+	}
+	c.h.roller.queue(12, 9)
+	res, err := c.shoot(t, key, d)
+	if err != nil {
+		t.Fatalf("RollAttack() error = %v", err)
+	}
+	want := rolledNormal
+	if d == farLong {
+		want = rolledDisadvantage
+	}
+	if at := atDistance(goblin, d); at.GetRollMode() != want || res.GetRoll().GetMode() != want {
+		t.Errorf("mode offered %v, rolled %v; want %v", at.GetRollMode(), res.GetRoll().GetMode(), want)
+	}
+	c.wantBeside(t, "after a shot", map[string][]string{"Fagulha": {}})
 }
 
 func TestBeside_TheFamiliarsBitePutsThePairOnAndTheUndoTakesItOff(t *testing.T) {
