@@ -113,7 +113,11 @@ func TestBeside_AProneOrParalyzedTargetOfABow(t *testing.T) {
 			beside: true, conditions: []string{"condition:prone", "condition:incapacitated"},
 			mode: rolledAdvantage, kinds: []playv1.AdvantageSourceKind{sourceProne},
 		},
-		"prone, not beside": {conditions: []string{"condition:prone", "condition:incapacitated"}, mode: rolledNormal},
+		// A bow with nothing said is in reach, which is past 5 ft for the prone rule.
+		"prone, not beside": {
+			conditions: []string{"condition:prone", "condition:incapacitated"},
+			mode:       rolledDisadvantage, kinds: []playv1.AdvantageSourceKind{sourceProne},
+		},
 		"paralyzed, beside": {
 			beside: true, conditions: []string{"condition:paralyzed"},
 			mode: rolledAdvantage, kinds: []playv1.AdvantageSourceKind{sourcePalsy}, critical: true,
