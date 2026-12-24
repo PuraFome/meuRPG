@@ -13,7 +13,18 @@
     <p class="note">O app sugere {{ word(suggested()) }}.</p>
   }
 
-  <div class="radios" role="radiogroup" [attr.aria-labelledby]="id + '-t'">
+  @if (noFogNote()) {
+    <p class="note" data-testid="no-fog-note" [id]="id + '-fog'">
+      Este mapa não tem névoa: a luz não conta. Se alguém não vê o outro, escolha o modo.
+    </p>
+  }
+
+  <div
+    class="radios"
+    role="radiogroup"
+    [attr.aria-labelledby]="id + '-t'"
+    [attr.aria-describedby]="noFogNote() ? id + '-fog' : null"
+  >
     @for (m of modes; track m) {
       <label class="radio" [class.radio--on]="checked(m)" [class.radio--off]="isOff(m)">
         <input

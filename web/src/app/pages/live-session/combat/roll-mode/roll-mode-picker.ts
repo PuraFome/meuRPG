@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  model,
+  output,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
@@ -16,6 +24,7 @@ import {
   modeWord,
   orNormal,
 } from '../../../../core/combat/roll-mode';
+import { CombatFog } from '../../../../core/combat/combat-fog';
 import { SourceRows } from './source-rows';
 
 let nextId = 0;
@@ -66,6 +75,9 @@ export class RollModePicker {
   readonly cancelAsk = output<void>();
 
   protected readonly id = `roll-mode-${nextId++}`;
+  private readonly fog = inject(CombatFog);
+  /** The master's alone: the map of the fight has no fog, so nothing of the light is in the suggestion. */
+  protected readonly noFogNote = computed(() => this.fog.off() && this.approval() === 'free');
   protected readonly modes = ROLL_MODES;
   protected readonly status = computed(() =>
     modeStatus(this.approval(), this.suggested(), this.mode(), this.reason(), this.request()),
