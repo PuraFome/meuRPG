@@ -103,28 +103,34 @@ var (
 	}
 )
 
-// TestMR043_APlayerReadsNothingOfAKindStartedHidden: with a hidden kind beside a shown one, what
-// a player reads of the fight and of its log is what they read without the hidden kind at all.
+// TestMR043_APlayerReadsNothingOfAKindStartedHidden: with a hidden kind before a shown one of the same name, amid the
+// order, what each player reads of the fight and of its log is what they read without the hidden kind at all.
 func TestMR043_APlayerReadsNothingOfAKindStartedHidden(t *testing.T) {
 	t.Parallel()
-	read := func(monsters ...*playv1.MonsterGroup) (fight, log string) {
+	named := func(g *playv1.MonsterGroup) *playv1.MonsterGroup {
+		g.Name = "Capanga"
+		return g
+	}
+	read := func(monsters ...*playv1.MonsterGroup) []string {
 		m := newMirathel(t)
-		m.h.roller.queue(15, 14, 3) // the two goblins, then the bugbear
+		m.h.roller.queue(18, 17, 10) // the two goblins, then the bugbear, amid the party
 		e := m.startKinds(t, new(false), monsters...)
 		for label, face := range map[string]int32{"Toren": 12, "Pensantus": 11, "Brisa": 9, "Sálvia": 7} {
 			m.submitFaceKeepingTheD20(t, e, label, face)
 		}
 		m.begin(t, e)
-		seen := m.get(t, m.caio)
-		return plainJSON(t, seen), plainJSON(t, m.log(t, m.caio, seen))
+		var out []string
+		for _, u := range []*user{m.caio, m.dani} {
+			seen := m.get(t, u)
+			out = append(out, plainJSON(t, seen), plainJSON(t, m.log(t, u, seen)))
+		}
+		return out
 	}
-	shown := kind(goblin, 2, nil)
-	wantFight, wantLog := read(shown)
-	gotFight, gotLog := read(shown, kind(bugbear, 1, new(true)))
-	if gotFight != wantFight {
-		t.Errorf("the player's fight with a hidden kind =\n%s\nwant\n%s", gotFight, wantFight)
-	}
-	if gotLog != wantLog {
-		t.Errorf("the player's log with a hidden kind =\n%s\nwant\n%s", gotLog, wantLog)
+	want := read(named(kind(goblin, 2, nil)))
+	got := read(named(kind(bugbear, 1, new(true))), named(kind(goblin, 2, nil)))
+	for i, what := range []string{"Caio's fight", "Caio's log", "Dani's fight", "Dani's log"} {
+		if got[i] != want[i] {
+			t.Errorf("%s with a hidden kind =\n%s\nwant\n%s", what, got[i], want[i])
+		}
 	}
 }

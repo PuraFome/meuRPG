@@ -327,7 +327,21 @@ func (s *Service) startMonsters(ctx context.Context, campaignID string, req *pla
 		b.hidden = battleplan.StartsHidden(g, req.MonstersHidden)
 		out.batches = append(out.batches, b)
 	}
+	// Two kinds may share a name, and so its numbers: the shown one is numbered first, for no gap to tell of a hidden one.
+	slices.SortStableFunc(out.batches, shownFirst)
 	return out, nil
+}
+
+// shownFirst orders the batches of a start: those the players see before those that start hidden.
+func shownFirst(a, b monsterBatch) int {
+	switch {
+	case a.hidden == b.hidden:
+		return 0
+	case b.hidden:
+		return -1
+	default:
+		return 1
+	}
 }
 
 // startGroup checks the i-th group of monsters of a start: its count, that its creature is
