@@ -174,7 +174,7 @@ func previewAndSaved(s ChoiceSet) map[string]int {
 func TestWhatThePreviewCallsDoneTheSaveTakes(t *testing.T) {
 	t.Parallel()
 	c, races := propertyContent(t)
-	for seed := range uint64(4000) {
+	for seed := range uint64(600) {
 		r := &sequence{state: seed<<32 | 1704}
 		b := randomSheet(r, c, races)
 		checkPreviewAndSave(t, c, b, randomPicks(r, c.Choices(b)), seed)

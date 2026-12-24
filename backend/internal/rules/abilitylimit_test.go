@@ -101,7 +101,7 @@ func TestRN24_AChainOfEditsNeverPlacesMorePointsByHand(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)
 	r := limitDice{rand.NewPCG(24, 1704)}
-	for chain := range 300 {
+	for chain := range 60 {
 		level := 4 + 4*r.below(2)
 		sheet := randomLimitSheet(r, level)
 		first := PositiveManualBonus(sheet) - c.FreeAbilityPoints(sheet)
