@@ -196,6 +196,16 @@ describe("the master's line of a concentration", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it('dims the eye while the screen is busy with another change, and not otherwise', () => {
+    const { fixture, eye } = setup(acolyte());
+    expect(eye()?.getAttribute('aria-disabled')).toBe('false');
+    expect(eye()?.classList).not.toContain('eye--busy');
+    fixture.componentRef.setInput('busy', true);
+    fixture.detectChanges();
+    expect(eye()?.getAttribute('aria-disabled')).toBe('true');
+    expect(eye()?.classList).toContain('eye--busy');
+  });
+
   it('drops the warning on the next press', async () => {
     const send = vi
       .fn<SendNameSeen>()

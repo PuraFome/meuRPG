@@ -37,9 +37,9 @@ const NO_ANSWER = 'O que os jogadores veem não mudou. O servidor não respondeu
         >@if (eye()) {<button
             type="button"
             class="eye"
-            [class.eye--busy]="pending()"
+            [class.eye--busy]="waits()"
             [attr.aria-label]="label()"
-            [attr.aria-disabled]="pending() || busy()"
+            [attr.aria-disabled]="waits()"
             [matTooltip]="label()"
             matTooltipPosition="above"
             matTooltipTouchGestures="off"
@@ -66,6 +66,8 @@ export class RowConcentration {
   readonly send = input.required<SendNameSeen>();
 
   protected readonly pending = signal(false);
+  /** Its own call, or another change of the screen: the eye is dimmed and a press does nothing. */
+  protected readonly waits = computed(() => this.pending() || this.busy());
 
   protected readonly eye = computed(
     () => !this.c().hidden && this.c().readied?.kind !== ReadiedKind.SPELL,
@@ -90,7 +92,7 @@ export class RowConcentration {
   });
 
   protected async press(): Promise<void> {
-    if (this.pending() || this.busy()) {
+    if (this.waits()) {
       return;
     }
     this.pending.set(true);
