@@ -1,5 +1,8 @@
 import { signal } from '@angular/core';
-import type { PendingDamage } from '../../../../gen/meurpg/play/v1/combat_pb';
+import type {
+  GetTurnOptionsResponse,
+  PendingDamage,
+} from '../../../../gen/meurpg/play/v1/combat_pb';
 import { currentCombatant } from '../../../core/combat/combat-view';
 import { isRevivify } from '../../../core/revivify/revivify-flow';
 import { openSheet, trackOpen } from '../../../shared/sheet/sheet-host';
@@ -96,6 +99,7 @@ export class CombatSheets {
       catchWindowId: req.catchWindowId ?? '',
       resume: req.resume,
       held: req.held,
+      live: this.liveOptions(attacker.id, !!req.who),
       thrown: req.thrown,
       legendary: req.legendary,
       onHeld: (holdId) => this.inspirationHandled.add(holdId),
@@ -111,6 +115,16 @@ export class CombatSheets {
       return;
     }
     this.openAttack(req, data, null);
+  }
+
+  /** The options of one combatant as they are when read: a creature's own, else the character's while the screen acts for them. */
+  private liveOptions(id: string, creature: boolean): () => GetTurnOptionsResponse | null {
+    return () =>
+      creature
+        ? (this.ctx.creatureOptions().get(id) ?? null)
+        : this.ctx.own()?.id === id
+          ? this.ctx.options()
+          : null;
   }
 
   /** The attack sheet, at the roll when the target is already named. */
@@ -226,6 +240,7 @@ export class CombatSheets {
       resume,
       map: this.castMap(),
       theatre: this.ctx.theatre(),
+      live: this.liveOptions(caster.id, false),
     });
   }
 

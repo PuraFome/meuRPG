@@ -81,8 +81,9 @@
         matButton="outlined"
         type="button"
         class="ask"
-        [disabled]="busy() || status() !== 'needs-request'"
+        [disabled]="busy() || blocked() || status() !== 'needs-request'"
         disabledInteractive
+        [attr.aria-describedby]="blocked() ? describedBy() : null"
         (click)="ask.emit()"
       >
         <mat-icon aria-hidden="true">front_hand</mat-icon>Pedir ao mestre

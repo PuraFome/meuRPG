@@ -137,7 +137,8 @@
           </mat-select>
         </mat-form-field>
         <app-rule-line lineId="rule-warn" [text]="ruleLine()" />
-        <app-distance-row [row]="far.row()" [name]="far.target()?.label ?? ''" lineId="npc-distance" (picked)="far.pick($event)" />
+        <app-melee-mark [text]="far.meleeMark()" />
+        <app-distance-row [row]="far.row()" [name]="far.target()?.label ?? ''" lineId="npc-distance" [disabled]="busy()" (picked)="far.pick($event)" />
         @if (targetId()) {
           <app-roll-mode-picker
             class="aim__mode"

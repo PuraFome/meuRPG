@@ -1,6 +1,5 @@
 import { type WritableSignal, computed, signal } from '@angular/core';
 
-import type { AttackDistance } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import {
   type RollMode,
   type RollModeRequest,
@@ -9,6 +8,7 @@ import {
 import type { CombatClient } from '../../../../core/combat/combat-client';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
+import type { DistanceRow } from '../../../../core/combat/reach-mark';
 import { ActionKey } from '../../../../core/connect/idempotency';
 import { runBusy } from '../../../../shared/sheet/run-busy';
 import { currentRequest } from './attack-sheet-view';
@@ -24,8 +24,8 @@ export interface ModeRequestsContext {
   readonly targetId: () => string | null;
   /** The mode the player settled on: their pick, else the server's suggestion. */
   readonly chosen: () => RollMode;
-  /** Without a map: the distance on the screen; the mode asked for is compared from there. */
-  readonly distance?: () => AttackDistance | undefined;
+  /** Without a map: the distance on the screen; the mode asked for is compared from there, and none beyond a player's reach. */
+  readonly far?: () => DistanceRow | null;
   readonly busy: WritableSignal<boolean>;
   readonly error: WritableSignal<string>;
 }
@@ -73,7 +73,8 @@ export class ModeRequests {
   /** "Pedir ao mestre": the mode asked for and why; the sheet waits for the answer. */
   async ask(): Promise<void> {
     const id = this.host.targetId();
-    if (id === null || this.host.busy()) {
+    // Nothing is asked of a distance the attack does not reach.
+    if (id === null || this.host.busy() || this.host.far?.()?.refused) {
       return;
     }
     await runBusy(
@@ -82,7 +83,7 @@ export class ModeRequests {
       async () => {
         const mode = this.host.chosen();
         const reason = this.reason().trim();
-        const distance = this.host.distance?.();
+        const distance = this.host.far?.()?.value;
         const res = await this.host.api.attacks.requestRollMode(
           this.host.campaignId,
           this.host.encounterId,
@@ -96,6 +97,10 @@ export class ModeRequests {
         );
         this.host.state.apply(res.encounter);
         this.asked.set(res.request);
+        // The choice changed while the request was on its way: it is for what is no longer on the screen.
+        if (this.host.far?.()?.value !== distance) {
+          this.drop();
+        }
       },
       (err) => this.host.error.set(combatErrorMessage(err, 'pedir ao mestre')),
     );

@@ -1,4 +1,4 @@
-import { computed, effect, untracked } from '@angular/core';
+import { type Signal, computed, effect, untracked } from '@angular/core';
 
 import type { AttackDistance } from '../../../../../gen/meurpg/play/v1/combat_pb';
 
@@ -26,6 +26,7 @@ import {
   distanceRow,
   withMark,
 } from '../../../../core/combat/reach-mark';
+import { type DistanceList, followDistances } from '../../../../core/combat/live-distances';
 import { poolDice } from '../../../../core/combat/hp-effects';
 import { needsAbility } from '../../../../core/effects/ability-choice';
 import { needsCondition } from '../../../../core/effects/condition-choice';
@@ -125,16 +126,18 @@ export class CastChoices {
       !!this.s.data.master,
     ),
   );
+  /** The spell's targets and distances, as the fight has them now. */
+  readonly far: Signal<DistanceList>;
   /** Without a map, a spell that rolls to hit: how far each target is, by id. */
   readonly distanceRows = computed(() => {
     const rows = new Map<string, DistanceRow>();
-    const targets = this.s.data.targets;
+    const targets = this.far();
     if (this.kind() !== 'attack') {
       return rows;
     }
-    for (const t of targets?.targets ?? []) {
+    for (const t of targets.targets) {
       const row = distanceRow({
-        distances: targets?.distances ?? [],
+        distances: targets.distances,
         target: t,
         attack: {
           ranged: this.s.details()?.range?.kind === SpellRangeKind.RANGED,
@@ -266,6 +269,10 @@ export class CastChoices {
     private readonly canApp: boolean,
     private readonly canTypeDamage: boolean,
   ) {
+    this.far = followDistances(
+      { targets: s.data.targets?.targets ?? [], distances: s.data.targets?.distances ?? [] },
+      s.data.liveTargets,
+    );
     this.grant = s.data.grant ?? null;
     this.asksAbility = needsAbility(s.data.spellKey);
     this.asksCondition = needsCondition(s.data.spellKey) && !s.data.release;
@@ -279,6 +286,31 @@ export class CastChoices {
       s.slot.set(first);
     }
     effect(() => this.keepFitting());
+    effect(() => {
+      const rows = this.distanceRows();
+      untracked(() => this.follow(rows));
+    });
+  }
+
+  /** The distance last drawn for each target. */
+  private drawn = new Map<string, AttackDistance>();
+
+  /** The fight changed a choice under the person: another cast, and a pick whose entry went is forgotten. */
+  private follow(rows: ReadonlyMap<string, DistanceRow>): void {
+    const moved = [...this.drawn].filter(([id, value]) => rows.get(id)?.value !== value);
+    this.drawn = new Map([...rows].map(([id, row]) => [id, row.value]));
+    if (moved.length === 0) {
+      return;
+    }
+    const gone = new Set(moved.map(([id]) => id));
+    this.s.distances.update((d) =>
+      Object.fromEntries(
+        Object.entries(d).filter(([id, value]) => !gone.has(id) || rows.get(id)?.value === value),
+      ),
+    );
+    if (moved.some(([id]) => this.aimedAt(id))) {
+      this.hooks.changed();
+    }
   }
 
   /** When the targets list or the slot changes the choice may no longer fit. */
@@ -323,14 +355,20 @@ export class CastChoices {
     this.s.error.set('');
   }
 
+  /** The targets the cast goes to: ticked, or given a ray or a dart. */
+  readonly aimed = computed(() =>
+    this.rule().kind === 'darts'
+      ? [...this.s.dealt()].filter(([, n]) => n > 0).map(([id]) => id)
+      : this.s.chosen(),
+  );
+
   private aimedAt(id: string): boolean {
-    return this.rule().kind === 'darts'
-      ? (this.s.dealt().get(id) ?? 0) > 0
-      : this.s.chosen().includes(id);
+    return this.aimed().includes(id);
   }
 
   pickDistance(m: { id: string; distance: AttackDistance }): void {
     this.s.distances.update((d) => ({ ...d, [m.id]: m.distance }));
+    this.drawn.set(m.id, m.distance);
     this.chose();
   }
 

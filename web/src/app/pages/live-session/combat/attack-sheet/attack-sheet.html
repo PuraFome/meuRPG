@@ -68,7 +68,7 @@
       @if (theatre()) {
         <p class="sheet__note">
           <mat-icon aria-hidden="true">info</mat-icon>
-          <span><b>O mestre decide quem está ao alcance.</b> Sem mapa, o app não mostra distância.</span>
+          <span><b>O mestre decide quem está ao alcance.</b></span>
         </p>
       } @else {
         <p class="sheet__note" [hidden]="outside.shown()">
@@ -93,7 +93,7 @@
           <span class="mr-tag">Ataque de oportunidade</span>
         }
       </div>
-      <app-distance-row [row]="far.row()" [name]="targetLabel()" lineId="attack-distance" (picked)="far.pick($event)" />
+      <app-distance-row [row]="far.row()" [name]="targetLabel()" lineId="attack-distance" [disabled]="s.busy()" (picked)="far.pick($event)" />
       <app-spell-lines [attackKey]="attack.key" />
       @if (mode.hasMode()) {
         <app-favor-spend [control]="fav" [busy]="s.busy()" />
@@ -109,6 +109,8 @@
           [busy]="s.busy()"
           (ask)="modes.ask()"
           (cancelAsk)="modes.cancel()"
+          [blocked]="far.blocked()"
+          [describedBy]="far.describedBy()"
         />
         @if (mode.criticalOnHit()) {
           <p class="sheet__note">

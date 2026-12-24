@@ -1,4 +1,4 @@
-import { type Signal, computed } from '@angular/core';
+import { type Signal, computed, effect, untracked } from '@angular/core';
 
 import type { AttackDistance } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import {
@@ -16,28 +16,53 @@ export class AttackDistanceChoice {
   /** The buttons are described by the line when it says beyond, the master's too. */
   readonly describedBy = computed(() => (this.row()?.mark ? 'attack-distance' : ''));
 
+  /** The distance last drawn, and for whom. */
+  private drawn: { readonly target: string | null; readonly value?: AttackDistance } = {
+    target: null,
+  };
+
   constructor(
     private readonly s: AttackState,
     /** Another distance, another suggestion: what was picked or asked for the old one goes. */
     private readonly changed: () => void,
   ) {
     const { data } = s;
-    this.row = computed(() =>
-      data.opportunity
+    this.row = computed(() => {
+      const { targets, distances } = s.far();
+      return data.opportunity
         ? null
         : distanceRow({
-            distances: data.distances ?? [],
-            target: data.targets.find((t) => t.combatantId === s.targetId()),
+            distances,
+            target: targets.find((t) => t.combatantId === s.targetId()),
             attack: distanceAttackOf(data.attack),
             master: !!data.master,
             picked: s.distance(),
-          }),
-    );
+          });
+    });
+    effect(() => {
+      const value = this.row()?.value;
+      const target = s.targetId();
+      untracked(() => this.follow(target, value));
+    });
   }
 
   pick(distance: AttackDistance): void {
     this.s.distance.set(distance);
+    this.drawn = { target: this.s.targetId(), value: distance };
     this.s.error.set('');
+    this.changed();
+  }
+
+  /** The fight changed the choice under the person: a pick whose entry went is forgotten, and what hung on the old one goes. */
+  private follow(target: string | null, value: AttackDistance | undefined): void {
+    const before = this.drawn;
+    this.drawn = { target, value };
+    if (before.target !== target || before.value === value) {
+      return;
+    }
+    if (this.s.distance() !== null && this.s.distance() !== value) {
+      this.s.distance.set(null);
+    }
     this.changed();
   }
 }

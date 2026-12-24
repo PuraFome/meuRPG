@@ -47,6 +47,9 @@ export class RollModePicker {
   readonly mode = model<RollMode>(RollMode.NORMAL);
   readonly reason = model('');
   readonly busy = input(false);
+  /** Nothing can be asked of the master now; `describedBy` says why. */
+  readonly blocked = input(false);
+  readonly describedBy = input('');
   /** Nothing is preselected: the targets of a cast suggest different modes. */
   readonly mixed = input(false);
   /** The Inspiração is ticked: the segment only reads `mode` (every cell dashed, none can be picked), says `word` beside the title

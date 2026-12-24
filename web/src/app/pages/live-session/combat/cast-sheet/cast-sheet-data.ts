@@ -50,6 +50,8 @@ export interface CastSheetRequest {
   /** The damage of a cast whose sheet was closed before it was rolled. */
   readonly resume?: readonly PendingDamage[];
   readonly map: CastMapData | null;
+  /** The options as they are now: an open sheet follows who is beside whom. */
+  readonly live?: () => GetTurnOptionsResponse | null | undefined;
   /** The combat has no grid (theatre of the mind), as the server decides it; the sheet asks about the range then (#1475). */
   readonly theatre?: boolean;
 }
@@ -117,13 +119,41 @@ function casterFacts(vitals: VitalsVm | undefined) {
   };
 }
 
+/** Who a spell of the options can target, a save cantrip's under its attack's key. */
+function spellTargetsOf(turn: GetTurnOptionsResponse, ref: string): SpellTargets | undefined {
+  const spells = turn.options?.spells ?? [];
+  const spell = optionOfRef(spells, ref);
+  const { key } = splitCastRef(ref);
+  return spell
+    ? targetsOfOption(spells, turn.spellTargets, spell)
+    : turn.spellTargets.find((t) => t.spellKey === key);
+}
+
+/** The spell's list in the live options, for a sheet that asks how far. */
+function liveOf(
+  req: CastSheetRequest,
+  targets: SpellTargets | undefined,
+): Pick<CastSheetData, 'liveTargets'> {
+  const { live, key } = req;
+  if (!live || !targets?.distances?.length) {
+    return {};
+  }
+  return {
+    liveTargets: () => {
+      const turn = live();
+      return turn ? spellTargetsOf(turn, key) : undefined;
+    },
+  };
+}
+
 /** The cast sheet's data: a spell of the options, or a cantrip that asks for a saving throw. */
 export function castSheetData(req: CastSheetRequest): CastSheetData {
-  const { options, spellTargets } = req.turn;
+  const { options } = req.turn;
   const e = req.encounter;
   const { key } = splitCastRef(req.key);
   const spell = optionOfRef(options.spells, req.key);
   const cantrip = options.attacks.find((a) => a.attack?.key === key)?.attack;
+  const targets = spellTargetsOf(req.turn, req.key);
   return {
     campaignId: req.campaignId,
     encounterId: e.id,
@@ -135,9 +165,8 @@ export function castSheetData(req: CastSheetRequest): CastSheetData {
     ...spellFacts(spell),
     ...optionFacts(spell, cantrip),
     ...casterFacts(req.vitals),
-    targets: spell
-      ? targetsOfOption(options.spells, spellTargets, spell)
-      : spellTargets.find((t) => t.spellKey === key), // a save cantrip lists under its attack's key
+    targets,
+    ...liveOf(req, targets),
     ...shieldOf(options.spells),
     attackBonus:
       spell?.grant?.attackBonus ??

@@ -41,6 +41,8 @@ describe('NpcCard: the distance of the target without a map (nm-05 states 1 and 
       apply: vi.fn(),
       removals: () => [],
       saves: () => [],
+      movedAwayText: () => '',
+      encounter: () => encounter({ combatants: [subject] }),
     } as unknown as CombatState);
     const options = (marked: boolean) =>
       ({

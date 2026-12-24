@@ -156,7 +156,7 @@ export class AttackSheet {
     attackKey: this.attack.key,
     state: this.data.state,
     targetId: () => this.s.targetId(),
-    distance: () => this.far.row()?.value,
+    far: () => this.far.row(),
     chosen: () => this.mode.chosen(),
     busy: this.s.busy,
     error: this.s.error,

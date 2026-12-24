@@ -3,7 +3,7 @@ import { signal } from '@angular/core';
 import type { ReactionAnswer } from '../../../../core/combat/combat-client-types';
 import type { Encounter, ReactionWindow } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { AimNeed } from '../../../../core/combat/readied-aim';
-import type { DistanceRow } from '../../../../core/combat/reach-mark';
+import { type DistanceRow, distanceLineId } from '../../../../core/combat/reach-mark';
 import type { QueueRow } from '../../../../core/combat/reaction-master';
 import { ReadiedKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { masterRowWait } from '../../../../core/combat/readied-wait';
@@ -13,6 +13,7 @@ import {
   NO_PICK,
   type ReleasePick,
   type ReleasePlan,
+  aimedRows,
   aimedUse,
   releaseComplete,
 } from '../../../../core/combat/readied-release';
@@ -57,6 +58,17 @@ export class ReadiedAimState {
       return `${id}-why`;
     }
     return row.readied ? `${id}-wait` : null;
+  }
+
+  /** The use button's too: the line of a creature beyond the range, which the master reads before the warning. */
+  useDescribedBy(row: QueueRow): string | null {
+    const held = this.held(row);
+    const beyond = held
+      ? aimedRows(this.planOf(row), this.pickOf(row), this.targetOf(row), this.distancesOf(row))
+          .filter(([, r]) => r.mark)
+          .map(([id]) => distanceLineId(id, held.id))
+      : [];
+    return [this.describedBy(row), ...beyond].filter(Boolean).join(' ') || null;
   }
 
   /** The wait line of a readied row: where the player is and the time left (`undefined` for a window with no clock). */

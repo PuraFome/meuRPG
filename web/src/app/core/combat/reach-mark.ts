@@ -1,7 +1,7 @@
 /**
- * The mark "beyond reach" of a cast without a map (#1475, SRD 5.1, Spellcasting, Range): where no map says how far a target is,
- * the player says it for each target of a ranged or touch spell that makes no attack roll. The server reads it only where the
- * distance is unknown and refuses the cast for a target marked beyond (TARGET_OUT_OF_REACH).
+ * How far a target is in a combat without a map, as the screens ask it: the distance row of an attack or of a spell that rolls to
+ * hit (#1165, `distanceRow`), and the mark "beyond reach" of a spell that makes no attack roll (#1475, SRD 5.1, Spellcasting,
+ * Range). The server reads that mark only where the distance is unknown and refuses a target marked beyond (TARGET_OUT_OF_REACH).
  */
 
 import {
@@ -163,8 +163,8 @@ function rowOf(
 }
 
 /** The id of a target's line in a list of several rows. */
-export function distanceLineId(targetId: string): string {
-  return `distance-line-${targetId}`;
+export function distanceLineId(targetId: string, prefix = ''): string {
+  return `${prefix ? `${prefix}-` : ''}distance-line-${targetId}`;
 }
 
 /** The target as it is rolled from `distance`: the mode, the sources and the critical of that entry. */

@@ -54,6 +54,8 @@ export interface AttackSheetRequest {
   readonly thrown?: ThrownAttack;
   /** The master's legendary attack: see `AttackSheetData.legendary`. */
   readonly legendary?: AttackSheetData['legendary'];
+  /** The same options as they are now; `null` or absent keeps the sheet with what it opened with. */
+  readonly live?: () => GetTurnOptionsResponse | null | undefined;
   /** A roll of the sheet was held for a question: the page learns the hold. */
   readonly onHeld: (holdId: string) => void;
 }
@@ -150,6 +152,14 @@ function distancesOf(req: AttackSheetRequest): NonNullable<AttackSheetData['dist
     : (req.options?.attackTargets.find((t) => t.attackKey === req.key)?.distances ?? []);
 }
 
+/** The attack's list in the live options, for a sheet that asks how far. */
+function liveOf(req: AttackSheetRequest): Pick<AttackSheetData, 'live'> {
+  const { live, key } = req;
+  return live && distancesOf(req).length > 0
+    ? { live: () => live()?.attackTargets.find((t) => t.attackKey === key) }
+    : {};
+}
+
 /** What the attack sheet is handed, or `null` when the attack is not among the options (nothing to open). */
 export function attackSheetData(req: AttackSheetRequest): AttackSheetData | null {
   const found = attackFor(req);
@@ -171,6 +181,7 @@ export function attackSheetData(req: AttackSheetRequest): AttackSheetData | null
       req.options?.attackTargets.find((t) => t.attackKey === req.key)?.targets ??
       [],
     distances: distancesOf(req),
+    ...liveOf(req),
     diceMode: req.diceMode,
     preference: req.preference,
     state: req.state,

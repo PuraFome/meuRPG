@@ -396,6 +396,7 @@
             (planChange)="aim.setPlan(row, $event)"
             [distances]="aim.distancesOf(row)"
             (distancesChange)="aim.setDistances(row, $event)"
+            [busy]="busy()"
           />
         }
         <div class="btns">
@@ -420,7 +421,7 @@
         [attr.data-initial]="row.answerNow && !row.readied ? '' : null"
         [disabled]="busy() || aim.useOff(row)"
         disabledInteractive
-        [attr.aria-describedby]="aim.describedBy(row)"
+        [attr.aria-describedby]="aim.useDescribedBy(row)"
         (click)="use(row)"
       >
         {{ row.useLabel }}

@@ -159,7 +159,7 @@ export class ReadiedWindowSheet {
   protected readonly refused = computed(() => this.aimed().find(([, r]) => r.refused)?.[0]);
   protected readonly refusedLine = computed(() => {
     const id = this.refused() ?? this.aimed().find(([, r]) => r.mark)?.[0];
-    return id ? distanceLineId(id) : null;
+    return id ? distanceLineId(id, this.data.readied?.id) : null;
   });
 
   /** "Atacar o Zumbi 1" once a creature is chosen; "Atacar" before it. */

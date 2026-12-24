@@ -22,6 +22,7 @@ import {
 import { ChoiceRow } from '../../../../shared/choice-row/choice-row';
 import { CombatantToken } from '../../../../shared/combatant-token/combatant-token';
 import { DistanceRowView } from '../distance-row/distance-row';
+import { type RayMode, RayModeView } from './ray-mode';
 import { OutsideRuleNote, OverLimitLine } from '../../../../shared/rule-warning/outside-rule-note';
 
 let nextId = 0;
@@ -53,6 +54,7 @@ export function listOverLimit(
     CombatantToken,
     DistanceRowView,
     MatIconModule,
+    RayModeView,
     OutsideRuleNote,
     OverLimitLine,
   ],
@@ -101,7 +103,10 @@ export function listOverLimit(
           </li>
           @if ((dealt().get(t.id) ?? 0) > 0 && distances().get(t.id); as row) {
             <li class="dart-reach">
-              <app-distance-row [row]="row" [name]="t.label" [lineId]="lineId(t.id)" (picked)="distancePick.emit({ id: t.id, distance: $event })" />
+              <app-distance-row [row]="row" [name]="t.label" [lineId]="lineId(t.id, linePrefix())" [disabled]="busy()" (picked)="distancePick.emit({ id: t.id, distance: $event })" />
+              @if (modes().get(t.id); as mode) {
+                <app-ray-mode [mode]="mode" />
+              }
             </li>
           }
           @if (reachAsk() && reachRows().has(t.id) && (dealt().get(t.id) ?? 0) > 0) {
@@ -164,7 +169,10 @@ export function listOverLimit(
             }
           </label>
           @if (chosen().includes(t.id) && distances().get(t.id); as row) {
-            <app-distance-row [row]="row" [name]="t.label" [lineId]="lineId(t.id)" (picked)="distancePick.emit({ id: t.id, distance: $event })" />
+            <app-distance-row [row]="row" [name]="t.label" [lineId]="lineId(t.id, linePrefix())" [disabled]="busy()" (picked)="distancePick.emit({ id: t.id, distance: $event })" />
+            @if (modes().get(t.id); as mode) {
+              <app-ray-mode [mode]="mode" />
+            }
           }
           @if (reachAsk() && reachRows().has(t.id) && chosen().includes(t.id)) {
             <app-choice-row
@@ -220,6 +228,13 @@ export class CastTargets {
 
   /** Without a map, a spell that rolls to hit: each target's distance row, drawn under it once it is chosen. */
   readonly distances = input<ReadonlyMap<string, DistanceRow>>(new Map());
+
+  /** How each target of a spell attack at several is rolled, drawn under its distance. */
+  readonly modes = input<ReadonlyMap<string, RayMode>>(new Map());
+  /** Set when a screen draws more than one of these lists: the ids of their lines do not repeat. */
+  readonly linePrefix = input('');
+  /** A call that sends the choice is on its way. */
+  readonly busy = input(false);
 
   readonly distancePick = output<{ id: string; distance: AttackDistance }>();
   readonly toggle = output<string>();

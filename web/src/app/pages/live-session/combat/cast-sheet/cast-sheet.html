@@ -190,6 +190,8 @@
           [reachRows]="ch.reachRows()"
           [beyond]="s.beyond()"
           [distances]="ch.distanceRows()"
+          [modes]="md.perTarget()"
+          [busy]="s.busy()"
           (distancePick)="ch.pickDistance($event)"
           (mark)="ch.markBeyond($event)"
           (toggle)="ch.toggle($event)"
@@ -282,7 +284,7 @@
         }
       }
       @if (ch.kind() === 'attack') {
-        @if (s.chosen().length) {
+        @if (ch.aimed().length) {
           <app-favor-spend [control]="fav" [busy]="s.busy()" />
           <app-roll-mode-picker
             [suggested]="md.suggested()"

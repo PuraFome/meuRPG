@@ -3,11 +3,12 @@ import { computed } from '@angular/core';
 import { DiceMode } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import { withDistance } from '../../../../core/combat/reach-mark';
-import { d20Count, modeStatus, orNormal } from '../../../../core/combat/roll-mode';
+import { d20Count, modeStatus, modeWord, orNormal } from '../../../../core/combat/roll-mode';
 import type { FavorSpend } from '../../../../core/play/favor-spend';
 import type { RollField } from '../../../../shared/multi-roll/multi-roll';
 import type { CastChoices, CastHooks } from './cast-choices';
 import type { CastState } from './cast-state';
+import { type RayMode, diceText } from './ray-mode';
 
 /** The two d20 a spell attack with advantage or disadvantage asks for, typed. */
 export const D20_FIELDS: readonly RollField[] = [
@@ -20,8 +21,9 @@ export class CastMode {
   readonly approval: 'free' | 'blocked';
   /** The targets chosen for a spell attack, with the circumstances of each. */
   private readonly attacked = computed(() =>
-    (this.s.data.targets?.targets ?? [])
-      .filter((t) => this.s.chosen().includes(t.combatantId))
+    this.choices
+      .far()
+      .targets.filter((t) => this.choices.aimed().includes(t.combatantId))
       // Without a map the circumstances are those of the distance on the screen.
       .map((t) => withDistance(t, this.choices.distanceRows().get(t.combatantId)?.value)),
   );
@@ -47,8 +49,30 @@ export class CastMode {
   readonly canType = computed(
     () =>
       this.s.data.diceMode !== DiceMode.APP &&
-      (this.choices.kind() !== 'attack' || this.s.chosen().length <= 1),
+      (this.choices.kind() !== 'attack' || this.choices.aimed().length <= 1),
   );
+
+  /** A spell attack at more than one creature, without a map: each target's own mode, sources and dice, from its entry. */
+  readonly perTarget = computed(() => {
+    const found = new Map<string, RayMode>();
+    const rows = this.choices.distanceRows();
+    const aimed = this.attacked().filter((t) => rows.has(t.combatantId));
+    if (aimed.length < 2) {
+      return found;
+    }
+    for (const t of aimed) {
+      const suggested = orNormal(t.rollMode);
+      const rolled = this.fav.mode() ?? this.s.picked() ?? suggested;
+      const rays = this.s.dealt().get(t.combatantId) ?? 1;
+      found.set(t.combatantId, {
+        word: modeWord(rolled),
+        suggested: rolled === suggested,
+        dice: diceText(rolled, rays),
+        sources: t.sources,
+      });
+    }
+    return found;
+  });
 
   constructor(
     private readonly s: CastState,

@@ -308,6 +308,7 @@ describe('AttackSheet: an open sheet follows the marks', () => {
   it('sends a new key once the choice changes under a lost answer', async () => {
     const s = live();
     s.api.rollAttack.mockRejectedValue(new Error('lost'));
+    s.el.querySelector('.sheet__body')!.scrollTo = () => undefined;
     await s.roll();
     await s.mark(true);
     await s.roll('Rolar 2d20 no app');

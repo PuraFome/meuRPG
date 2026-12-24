@@ -15,18 +15,23 @@ import { ChoiceRow } from '../../../../shared/choice-row/choice-row';
   imports: [ChoiceRow, MatIconModule],
   template: `
     @if (row(); as r) {
-      @if (r.together) {
-        <p class="near" role="note" [id]="lineId()">
-          <mat-icon aria-hidden="true">join_inner</mat-icon>
-          <span><b>Vocês estão juntos</b>, a até 1,5&nbsp;m. Para se afastar, use “Gastar movimento”.</span>
-        </p>
-      } @else {
+      <!-- The region stays while there is a row: the sentence that takes the chips' place is said when the fight puts the two together. -->
+      <div class="live" aria-live="polite">
+        @if (r.together) {
+          <p class="near" role="note" [id]="lineId()">
+            <mat-icon aria-hidden="true">join_inner</mat-icon>
+            <span><b>Vocês estão juntos</b>, a até 1,5&nbsp;m. Para se afastar, use “Gastar movimento”.</span>
+          </p>
+        }
+      </div>
+      @if (!r.together) {
         <app-choice-row
           [symmetric]="true"
           [label]="label(name())"
           [choices]="r.chips"
           [value]="r.value"
           [describedBy]="lineId()"
+          [disabled]="disabled()"
           (valueChange)="picked.emit($event)"
         />
         <p class="line" [class.line--may]="r.mark === 'gavel'" [id]="lineId()" role="status">
@@ -46,6 +51,8 @@ export class DistanceRowView {
   /** The target's name, for the group's. */
   readonly name = input.required<string>();
   readonly lineId = input.required<string>();
+  /** A call that sends the choice is on its way. */
+  readonly disabled = input(false);
   readonly picked = output<AttackDistance>();
 
   protected readonly label = reachLabel;

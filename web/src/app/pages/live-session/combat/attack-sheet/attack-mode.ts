@@ -16,7 +16,7 @@ export class AttackMode {
   /** The target's circumstances from the options: the suggested mode and why. An opportunity attack has none. */
   private readonly reach = computed(() => {
     const id = this.s.targetId();
-    const found = this.s.data.targets.find((t) => t.combatantId === id);
+    const found = this.s.far().targets.find((t) => t.combatantId === id);
     return found ? withDistance(found, this.distance()) : null;
   });
   readonly hasMode = computed(() => !this.s.data.opportunity && this.reach() !== null);

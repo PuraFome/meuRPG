@@ -1,5 +1,5 @@
 import { create } from '@bufbuild/protobuf';
-import { type WritableSignal, computed, signal } from '@angular/core';
+import { type Signal, type WritableSignal, computed, signal } from '@angular/core';
 
 import {
   type AttackDistance,
@@ -8,6 +8,7 @@ import {
   type PendingDamage,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { AttackStage } from '../../../../core/combat/attack-flow';
+import { type DistanceList, followDistances } from '../../../../core/combat/live-distances';
 import type { ExtraPick } from '../../../../core/combat/damage-parts';
 import { asksLucky } from '../../../../core/held-rolls/held-roll-offer';
 import type { AttackSheetData } from './attack-sheet-types';
@@ -32,6 +33,8 @@ export class AttackState {
   readonly targetId: WritableSignal<string | null>;
   /** Without a map: the distance picked for the chosen target; `null` follows the one it opens on. */
   readonly distance = signal<AttackDistance | null>(null);
+  /** The targets and the distances that may be said, as the fight has them now. */
+  readonly far: Signal<DistanceList>;
   readonly typing = signal(false);
   /** Without a map: the attack put the two beside each other. */
   readonly nowBeside = signal(false);
@@ -71,5 +74,9 @@ export class AttackState {
         : null,
     );
     this.pending = signal(data.resume?.pending ?? null);
+    this.far = followDistances(
+      { targets: data.targets, distances: data.distances ?? [] },
+      data.live,
+    );
   }
 }

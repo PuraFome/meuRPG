@@ -28,7 +28,7 @@ import { CreaturesClient } from '../../../../core/creatures/creatures-client';
 import { BesideNote } from '../theatre/beside-note';
 import { CombatUndone } from '../../../../core/combat/combat-undone';
 import { CombatClient } from '../../../../core/combat/combat-client';
-import { newKey } from '../../../../core/connect/idempotency';
+import { ActionKey } from '../../../../core/connect/idempotency';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import { ofThe } from '../../../../core/combat/move-plan';
 import { conditionTags } from '../../../../core/combat/conditions';
@@ -56,6 +56,7 @@ import { MasterSpend } from '../theatre/master-spend';
 import { RollModePicker } from '../roll-mode/roll-mode-picker';
 import { AttackAim } from './attack-aim';
 import { AttackChoice } from './attack-choice';
+import { MeleeMark } from './melee-mark';
 import { RuleLine } from './rule-line';
 import { CreatureActions, type CreatureAreaRequest } from './creature-actions';
 import { NpcDistance } from './npc-distance';
@@ -119,6 +120,7 @@ import { PendingDamages } from './pending-damages';
     MultiRoll,
     RollModePicker,
     DistanceRowView,
+    MeleeMark,
     RollPicker,
     RuleLine,
   ],
@@ -172,7 +174,8 @@ export class NpcCard {
   private readonly multi = viewChild(MultiRoll);
   /** The d20 just rolled: shown with the armor class, until the turn changes. */
   protected readonly last = signal<LastRoll | null>(null);
-  private key = newKey();
+  /** The key of an attack roll: what it sends again is a retry, anything else another request. */
+  private readonly keys = new ActionKey();
   /** The creature's stat block, read once per kind (the client keeps it): its Multiattack routines. `null` until read, and when it cannot be. */
   protected readonly statBlock = new StatBlockLoad();
   protected readonly blockState = this.statBlock.state;
@@ -288,7 +291,7 @@ export class NpcCard {
     targets: () => this.targets(),
     encounter: () => this.encounter(),
     subject: () => this.subject(),
-    moved: () => this.restart(),
+    moved: () => this.far.reset(),
   });
   protected readonly targetId = this.aim.id;
   /** What the roll breaks, said before it is sent. */
@@ -303,7 +306,8 @@ export class NpcCard {
     distances: () => this.list()?.distances ?? [],
     target: () => this.aim.target(),
     ruleLineId: () => this.ruleLineId(),
-    changed: () => (this.key = newKey()),
+    theatre: () => this.theatre(),
+    attacker: () => this.subject(),
   });
   protected readonly mode = this.far.mode;
   protected readonly faceCount = this.mode.faceCount;
@@ -330,6 +334,7 @@ export class NpcCard {
       if (id !== turnOf) {
         turnOf = id;
         untracked(() => {
+          this.far.reset();
           this.aim.release();
           this.last.set(null);
           this.error.set('');
@@ -372,21 +377,15 @@ export class NpcCard {
       const keys = this.attacks().map((a) => a.key);
       if (!keys.includes(this.attackKey())) {
         this.attackKey.set(keys[0] ?? '');
-        this.key = newKey();
+        this.far.reset();
       }
     });
     this.aim.follow();
   }
 
-  /** Another target or attack: the roll mode and the request key are its own. */
-  private restart(): void {
-    this.far.reset();
-    this.key = newKey();
-  }
-
   protected pickAttack(key: string): void {
     this.attackKey.set(key);
-    this.restart();
+    this.far.reset();
   }
 
   protected pickRoutine(index: number): void {
@@ -400,7 +399,7 @@ export class NpcCard {
 
   protected pickTarget(id: string): void {
     this.aim.pick(id);
-    this.restart();
+    this.far.reset();
   }
 
   protected readonly coverNote = coverNoteOf;
@@ -452,12 +451,12 @@ export class NpcCard {
         die,
         mode: this.mode.choice(),
         distance: this.far.row(),
-        key: this.key,
+        keys: this.keys,
       });
       if (res === RULE_CANCELLED) {
         return;
       }
-      this.key = newKey();
+      this.keys.renew();
       this.state().apply(res.encounter);
       if (this.subject().id === attackerId) {
         this.last.set(lastRollOf(res, attackerId, target));

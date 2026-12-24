@@ -156,7 +156,7 @@ export class AttackRolls {
         const res = await this.host.warning.send(
           () =>
             combatSubject(data.state.encounter(), data.attackerId, this.host.name, {
-              targets: data.targets,
+              targets: this.s.far().targets,
               beyondFt: () => row?.beyondFt,
             }),
           key,

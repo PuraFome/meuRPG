@@ -71,6 +71,8 @@ import { ResourcePick } from '../resource-pick/resource-pick';
           (toggle)="touch(); release.set(toggled(release(), $event))"
           (deal)="touch(); release.set(dealt(release(), $event.id, $event.delta))"
           [distances]="distances()"
+          [linePrefix]="readied().id"
+          [busy]="busy()"
           (distancePick)="pickDistance($event.id, $event.distance)"
         />
         @if (status()) {
@@ -85,7 +87,7 @@ import { ResourcePick } from '../resource-pick/resource-pick';
         empty="Não há ninguém para escolher."
         (pick)="touch(); choose($event)"
       />
-      <app-distance-row [row]="targetRow()" [name]="targetName()" [lineId]="lineId(target() ?? '')" (picked)="pickDistance(target() ?? '', $event)" />
+      <app-distance-row [row]="targetRow()" [name]="targetName()" [lineId]="lineId(target() ?? '', readied().id)" [disabled]="busy()" (picked)="pickDistance(target() ?? '', $event)" />
     }
   `,
 })
@@ -107,6 +109,8 @@ export class ReadiedAimList implements OnInit {
   readonly plan = model<ReadiedAim['plan']>(null);
   /** Without a map: how far each target of the list is, as the screen shows it; the parent sends it with the answer. */
   readonly distances = model<ReadonlyMap<string, DistanceRow>>(new Map());
+  /** The answer is on its way: the chips are off. */
+  readonly busy = input(false);
   /** The first time the one answering touches the list (a creature, a dart): the parent tells the table they are choosing. Once. */
   readonly touched = output<void>();
   private told = false;
@@ -120,8 +124,11 @@ export class ReadiedAimList implements OnInit {
       : { need: 'loading', rows: [], legend: '', chosen: null, plan: null };
   });
   private readonly picked = signal<AimPicks>({});
+  /** The options read again since the fight changed, for who is beside whom alone. */
+  private readonly latest = signal<GetTurnOptionsResponse | null>(null);
+  private readRevision = 0;
   private readonly rows = computed<ReadonlyMap<string, DistanceRow>>(() => {
-    const res = this.result();
+    const res = this.latest() ?? this.result();
     return res ? readiedDistances(res, this.readied(), this.master(), this.picked()) : new Map();
   });
   protected readonly targetRow = computed(() => this.rows().get(this.target() ?? '') ?? null);
@@ -144,7 +151,14 @@ export class ReadiedAimList implements OnInit {
   constructor() {
     effect(() => {
       const rows = this.rows();
-      untracked(() => this.distances.set(rows));
+      untracked(() => {
+        this.forgetGone(rows);
+        this.distances.set(rows);
+      });
+    });
+    effect(() => {
+      const revision = this.encounter()?.revision ?? 0;
+      untracked(() => void this.readAgain(revision));
     });
   }
 
@@ -178,11 +192,45 @@ export class ReadiedAimList implements OnInit {
     };
   };
 
+  /** A pick whose entry went is forgotten: it does not come back with the entry. */
+  private forgetGone(rows: ReadonlyMap<string, DistanceRow>): void {
+    const picked = Object.entries(this.picked());
+    const kept = picked.filter(([id, value]) => (rows.get(id)?.value ?? value) === value);
+    if (kept.length !== picked.length) {
+      this.picked.set(Object.fromEntries(kept));
+    }
+  }
+
+  /** The fight moved on: without a map who is beside whom may have changed. On a map nothing is read again. */
+  private async readAgain(revision: number): Promise<void> {
+    if (this.rows().size === 0 || revision <= this.readRevision) {
+      return;
+    }
+    this.readRevision = revision;
+    try {
+      const res = await this.api.moves.turnOptions(
+        this.campaignId(),
+        this.encounterId(),
+        this.reactorId(),
+      );
+      // An older answer, or a list without this action, keeps what is on the screen.
+      if (
+        revision === this.readRevision &&
+        readiedDistances(res, this.readied(), this.master(), {}).size > 0
+      ) {
+        this.latest.set(res);
+      }
+    } catch {
+      // The next change of the fight asks again.
+    }
+  }
+
   ngOnInit(): void {
     void this.read();
   }
 
   private async read(): Promise<void> {
+    this.readRevision = this.encounter()?.revision ?? 0;
     try {
       const res = await this.api.moves.turnOptions(
         this.campaignId(),

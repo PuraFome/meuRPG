@@ -1,4 +1,5 @@
 import type { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
+import type { DistanceList } from '../../../../core/combat/live-distances';
 import type {
   AttackDistanceOption,
   HeldRollOffer,
@@ -28,6 +29,8 @@ export interface AttackSheetData {
   readonly targets: readonly TargetInReach[];
   /** Without a map: the distances that may be said for the target (`AttackTargets.distances`); none on a map. */
   readonly distances?: readonly AttackDistanceOption[];
+  /** The same list as the options have it now: an open sheet follows who is beside whom. */
+  readonly live?: () => DistanceList | null | undefined;
   /** The weapon attack of the extra action an effect gives (Velocidade): it spends that action, not the Attack action. */
   readonly useExtraAction?: boolean;
   readonly diceMode: DiceMode;
