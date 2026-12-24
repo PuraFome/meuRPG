@@ -6,11 +6,11 @@
 #   queue: no reason. It can only shrink: turn the place into a reader question and delete or lower the line.
 #   permanent: "# permanent: <reason>" is the reader's own function. It is still listed, so that a new place in it is noticed.
 # A line whose count no longer matches fails the test, new place or fewer: the count is part of the entry.
-internal/play/casting.go (*Service).guardCast role 2
-internal/play/casting.go mayCastFor role 1
-internal/play/casting.go stageMapOf scene 1
-internal/play/casting.go stageViewer role 1
 internal/play/casting_end.go (*Service).castRowFor role 1
+internal/play/casting_guard.go (*Service).guardCast role 2
+internal/play/casting_guard.go mayCastFor role 1
+internal/play/casting_guard.go stageMapOf scene 1
+internal/play/casting_guard.go stageViewer role 1
 internal/play/casting_view.go (*Service).castTargetsFor role 1
 internal/play/casting_view.go (*Service).castsAbout role 1
 internal/play/casting_view.go (*Service).lensFor role 1
