@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { Code, ConnectError } from '@connectrpc/connect';
 
 import { HitRiderChoice } from '../../../gen/meurpg/play/v1/combat_pb';
 import { MasterRule } from '../../../gen/meurpg/play/v1/rule_warning_pb';
@@ -6,7 +7,7 @@ import { CONNECT_TRANSPORT } from '../connect/transport';
 import { CombatClient } from './combat-client';
 
 describe('CombatClient useHitRider', () => {
-  it('sends the rules the master confirmed, under another key, and none otherwise', async () => {
+  it('sends the rules the master confirmed, and again with the same key after a lost answer', async () => {
     TestBed.configureTestingModule({
       providers: [CombatClient, { provide: CONNECT_TRANSPORT, useValue: {} }],
     });
@@ -15,15 +16,19 @@ describe('CombatClient useHitRider', () => {
     (client as unknown as { base: { client: unknown } }).base.client = {
       useHitRider: (req: (typeof sent)[number]) => {
         sent.push(req);
-        return Promise.resolve({ encounter: { id: 'e' } });
+        return sent.length === 2
+          ? Promise.reject(new ConnectError('lost', Code.Unavailable))
+          : Promise.resolve({ encounter: { id: 'e' } });
       },
     };
     await client.turn.useHitRider('c', 'e', 'r', HitRiderChoice.APPLY);
-    await client.turn.useHitRider('c', 'e', 'r', HitRiderChoice.APPLY, [
-      MasterRule.ATTACK_GRAPPLE_SIZE,
-    ]);
     expect(sent[0].confirmedRules).toBeUndefined();
-    expect(sent[1].confirmedRules).toEqual([MasterRule.ATTACK_GRAPPLE_SIZE]);
-    expect(sent[1].idempotencyKey).not.toBe(sent[0].idempotencyKey);
+    const confirmed = [MasterRule.ATTACK_GRAPPLE_SIZE];
+    await expect(
+      client.turn.useHitRider('c', 'e', 'r', HitRiderChoice.APPLY, confirmed),
+    ).rejects.toThrow();
+    await client.turn.useHitRider('c', 'e', 'r', HitRiderChoice.APPLY);
+    expect(sent.slice(1).map((r) => r.confirmedRules)).toEqual([confirmed, confirmed]);
+    expect(sent[2].idempotencyKey).toBe(sent[1].idempotencyKey);
   });
 });

@@ -234,9 +234,9 @@ export class HitRiderCard {
   private readonly creatures = inject(CreaturesClient);
   /** What the attacker's stat block says of each creature rider (by the offer's id): the save's ability, the SRD text and the size limit. */
   private readonly abilities = signal<ReadonlyMap<string, string>>(new Map());
-  private readonly texts = signal<ReadonlyMap<string, { text: string; maxSize: string }>>(
-    new Map(),
-  );
+  private readonly texts = signal<
+    ReadonlyMap<string, { text: string; maxSize: string; restrains: boolean }>
+  >(new Map());
   /** Why the stat block could not be read (the offer still reads, without the save's ability and the SRD text). */
   protected readonly error = signal('');
   private readonly asked = new Set<string>();
@@ -280,11 +280,13 @@ export class HitRiderCard {
             this.error.set('');
             const action = block?.actions.find((a) => a.key === o.actionKey);
             const ability = action?.save?.ability;
-            if (action && (action.text || action.hitCondition?.maxSize)) {
+            const hold = action?.hitCondition;
+            if (action && (action.text || hold)) {
               this.texts.update((m) =>
                 new Map(m).set(o.id, {
                   text: action.text,
-                  maxSize: action.hitCondition?.maxSize ?? '',
+                  maxSize: hold?.maxSize ?? '',
+                  restrains: hold?.restrained ?? false,
                 }),
               );
             }
@@ -363,7 +365,7 @@ export class HitRiderCard {
     const target = this.label(o.targetId) || 'o alvo';
     if (o.escapeDc > 0) {
       const condition = o.conditionNamePt
-        ? `: ${target} fica ${o.conditionNamePt.toLowerCase()}`
+        ? `: ${target} fica ${o.conditionNamePt.toLowerCase()}${this.texts().get(o.id)?.restrains ? ' e impedido' : ''}`
         : '';
       return `Agarrar (CD de fuga ${o.escapeDc})${condition}`;
     }

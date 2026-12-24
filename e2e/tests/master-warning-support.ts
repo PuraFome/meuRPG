@@ -60,13 +60,13 @@ const npcTurn: Layout = {
 };
 
 /**
- * The Ankheg (bite: Large or smaller, one creature at a time) acts first, between Brisa and a Frost Giant (Huge). The rider
+ * The Ankheg (bite: Large or smaller, one creature at a time) acts first, next to Brisa and to a Frost Giant (Huge). The rider
  * is offered on the other side only, so the spec puts the giant on the party's.
  */
 const gripTurn: Layout = {
   monsters: ['monster:ankheg', 'monster:frost-giant'],
   faces: { Ankheg: 20, Brisa: 10, 'Capitão Goblin': 5, 'Goblin 1': 4, 'Goblin 2': 3, 'Gigante do gelo': 1 },
-  at: { Ankheg: [10, 5], 'Gigante do gelo': [12, 5], Brisa: [9, 5], 'Goblin 1': [6, 7], 'Goblin 2': [4, 7], 'Capitão Goblin': [19, 1] },
+  at: { Ankheg: [10, 5], 'Gigante do gelo': [10, 4], Brisa: [9, 5], 'Goblin 1': [6, 7], 'Goblin 2': [4, 7], 'Capitão Goblin': [19, 1] },
 };
 
 async function tableFor(browser: Browser, name: string, look: Look, layout: Layout): Promise<WarningTable> {
