@@ -18,6 +18,7 @@ import {
 import { OutsideCastStatus } from '../../../gen/meurpg/play/v1/casting_pb';
 import { CastingClient } from '../casting/casting-client';
 import { type PreparableRule, preparableSpells } from '../levelup/levelup-flow';
+import { isRateLimited } from '../connect/connect-errors';
 import { CONNECT_TRANSPORT } from '../connect/transport';
 import { spellDetailsFromGen } from '../../shared/spell-details/spell-details-map';
 import type { SpellDetailsVm } from '../../shared/spell-details/spell-details.types';
@@ -89,9 +90,12 @@ const NO_ANSWER: ReadonlySet<Code> = new Set([
   Code.Canceled,
 ]);
 
+/** A save turned away for speed is an answer: nothing was stored. */
 export function unansweredSave(err: unknown): boolean {
   const e = ConnectError.from(err, Code.Unavailable);
-  return NO_ANSWER.has(e.code) && e.findDetails(CharacterBlockedSchema).length === 0;
+  return (
+    NO_ANSWER.has(e.code) && !isRateLimited(e) && e.findDetails(CharacterBlockedSchema).length === 0
+  );
 }
 
 /**

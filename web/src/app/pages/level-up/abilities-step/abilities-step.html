@@ -68,7 +68,7 @@
             [checked]="r.picked"
             [attr.aria-label]="r.why ? r.label : null"
             [attr.aria-disabled]="r.why ? 'true' : null"
-            [attr.aria-describedby]="r.why ? 'asi-why-' + r.key : null"
+            [attr.aria-describedby]="r.why ? 'asi-score-' + r.key + ' asi-why-' + r.key : null"
             (click)="refuse($event, r)"
             (change)="s().draft.toggleAbility(r.key)"
           />
@@ -84,7 +84,7 @@
             }
           </span>
           <span class="row__score">
-            <span class="row__n" [class.row__n--moved]="r.picked">{{ r.score }}</span>
+            <span class="row__n" [id]="'asi-score-' + r.key" [class.row__n--moved]="r.picked">{{ r.score }}</span>
             @if (r.item) {
               <span class="row__mod row__mod--item">{{ r.item }}</span>
             }
