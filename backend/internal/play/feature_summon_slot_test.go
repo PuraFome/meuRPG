@@ -278,18 +278,10 @@ func TestMR874_ARefusedSlotSummonInACombatChangesNothing(t *testing.T) {
 }
 
 // Outside a combat a use goes first; with none left the slot pays, a normal one of any circle or a pact one, and the
-// circle changes nothing.
-func TestMR874_ASlotPaysAFeatureSummonOnceTheUsesAreGone(t *testing.T) { //nolint:tparallel // the subtests share one sheet
+// circle changes nothing. Each case has its own table, where the wolves of the use are there when the slot pays.
+func TestMR874_ASlotPaysAFeatureSummonOnceTheUsesAreGone(t *testing.T) {
 	t.Parallel()
-	f := newSlotSummoners(t, 1)
-	opts := f.featureOptions(t)
-
-	if _, err := f.castFeature(t, f.ana, opts, 2); err != nil {
-		t.Fatalf("CastSummon(with a use) error = %v", err)
-	}
-	f.wantPools(t, "a cast with a use", pools{uses: 1})
-
-	for _, road := range f.outsideRoads() {
+	for i, road := range []string{"CastSummon", "CastSpellOutsideCombat"} { // the order of outsideRoads
 		for _, c := range []struct {
 			name string
 			slot *playv1.SpellSlot
@@ -299,10 +291,18 @@ func TestMR874_ASlotPaysAFeatureSummonOnceTheUsesAreGone(t *testing.T) { //nolin
 			{"a slot of level 2", slotOfLevel(2), pools{uses: 2, second: 1}},
 			{"a pact slot", pactSlotOfLevel(2), pools{uses: 2, pact: 1}},
 		} {
-			t.Run(road.name+" with "+c.name, func(t *testing.T) {
+			t.Run(road+" with "+c.name, func(t *testing.T) {
+				t.Parallel()
+				f := newSlotSummoners(t, 1)
+				opts := f.featureOptions(t)
+				if _, err := f.castFeature(t, f.ana, opts, 2); err != nil {
+					t.Fatalf("CastSummon(with a use) error = %v", err)
+				}
+				f.wantPools(t, "a cast with a use", pools{uses: 1})
+
 				f.setPools(t, noUse)
-				if err := road.cast(t, opts, c.slot, false); err != nil {
-					t.Fatalf("%s(%s) error = %v", road.name, c.name, err)
+				if err := f.outsideRoads()[i].cast(t, opts, c.slot, false); err != nil {
+					t.Fatalf("%s(%s) error = %v", road, c.name, err)
 				}
 				f.wantPools(t, c.name, c.want)
 				f.wantSilverWolves(t, c.name)

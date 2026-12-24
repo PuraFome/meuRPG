@@ -73,7 +73,7 @@ func TestMR874_TheOptionsOfAFeatureSummonOfferTheSlotsOnceTheUsesAreGone(t *test
 	mixedSlots := slotsOfCircles([]int32{3}, 2)
 	for _, c := range []struct {
 		name    string
-		minimum int
+		minimum int32
 		classes []rules.ClassLevel
 		slots   []*charactersv1.SummonSlot
 		used    int
@@ -89,8 +89,8 @@ func TestMR874_TheOptionsOfAFeatureSummonOfferTheSlotsOnceTheUsesAreGone(t *test
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			got := featureOptionOf(t, slotSummonContent(t, c.minimum), c.classes, c.slots, c.used)
-			if got.GetSlotMinLevel() != int32(c.minimum) { //nolint:gosec // 0 to 9
+			got := featureOptionOf(t, slotSummonContent(t, int(c.minimum)), c.classes, c.slots, c.used)
+			if got.GetSlotMinLevel() != c.minimum {
 				t.Errorf("slot_min_level = %d, want %d", got.GetSlotMinLevel(), c.minimum)
 			}
 			var circles []int32
