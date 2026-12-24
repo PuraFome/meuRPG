@@ -796,6 +796,7 @@ Os efeitos de um monstro terminam com o combate.
     Áreas, testes de resistência, Mísseis Mágicos e armadilhas ignoram os reflexos, assim como um atacante cego ou com um dos sentidos de Nublar.
     A magia acaba com o último reflexo.
     Todos leem quantos restam; o d20 dos reflexos e o número que ele precisa são lidos pelo mestre e pelo jogador do atacante, e ninguém lê a classe de armadura de um reflexo.
+    Quem lê os reflexos de um ataque é decidido quando o d20 deles é rolado.
   - **Arma Mágica**: +1 no ataque e no dano com um espaço de 2º nível, +2 com um de 4º, +3 com um de 6º, e o dano conta como mágico.
     Só pega uma arma que ainda não é mágica, nunca um ataque desarmado, uma arma natural, um ataque de forma de fera ou munição solta.
     Ela fica com o personagem em quem foi conjurada; se a arma mudar de mãos, o mestre ajusta.

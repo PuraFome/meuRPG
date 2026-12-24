@@ -147,6 +147,10 @@ An attacker that is blinded, or whose blindsight, truesight or tremorsense reach
   A typed attack without it is refused before anything is spent (`DUPLICATE_ROLL_NEEDED`) when the caller may read the effect; for a caller who may not, the app rolls it and nothing is asked.
 - **Who reads what.** `DuplicateRoll` says whether it struck, whether a duplicate was destroyed and how many are left, to those who may read the effect; the face and the number needed go only to the master and the attacker's player; nobody reads the duplicate's armor class.
   A viewer who may not read the effect gets an ordinary miss.
+- **When that is judged.** Once, when the duplicates' d20 is rolled: each player is judged with their own view of the combat (the combatants', the living party's and the fog sight's players), and the roll keeps their user IDs (`mirror.Roll.Readers`).
+  The answer, a retry, the log and Stroke of Luck follow that list, whatever a player sees later; the attacker's player is judged also when the master rolls for them, and the typed face and `DUPLICATE_ROLL_NEEDED` follow it.
+  The table screen, and a player who is not in the list, read an ordinary miss; the master needs no place in it.
+  A held roll keeps the list with the face (`DuplicatePin.readers`, written by the server alone).
   The options of an attack say `duplicates` and `duplicate_from` on a target whose effect the viewer reads.
   The others read the label "3 reflexos" (2, 1).
 - **Stroke of Luck** turns the miss into a hit, which on an attack sent to a duplicate destroys that duplicate.

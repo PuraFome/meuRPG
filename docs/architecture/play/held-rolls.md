@@ -95,7 +95,7 @@ flowchart TD
 
 ## The stores
 
-An attack that waits rolls the d20 of the [duplicates](attacks-and-damage.md#mirror-images-duplicates) first, and the pinned request keeps that face (`DuplicatePin`), so no answer rolls it again.
+An attack that waits rolls the d20 of the [duplicates](attacks-and-damage.md#mirror-images-duplicates) first, and the pinned request keeps that face and who reads it (`DuplicatePin`), so no answer rolls it again or judges it again.
 An effect that the bearer's attack ends is still on while the roll waits.
 
 A held roll is a `heldRoll`: the faces, the die that counts, the modifier and total, the request to run again, the two answer keys and the Lucky columns.
