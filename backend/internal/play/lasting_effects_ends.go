@@ -54,8 +54,9 @@ func (s *Service) endOnAction(ctx context.Context, c *combatTx, who playdb.Comba
 	return nil
 }
 
-// endOnSpellCast ends what casting a spell ends on who, on every road that casts. A feature's summon (featureSummon)
-// spends a use of its own and is no spell: it ends nothing.
+// endOnSpellCast ends what casting a spell ends on who, on a road where the cast may be a feature's summon
+// (featureSummon): that one spends a use of its own, is no spell and ends nothing. The reactions and Revivify in a
+// combat are always spells and call endOnAction.
 func (s *Service) endOnSpellCast(ctx context.Context, c *combatTx, who playdb.Combatant, featureSummon bool) error {
 	if featureSummon {
 		return nil

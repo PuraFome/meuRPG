@@ -81,10 +81,11 @@ Their entries are in `combat_effects.json`; the slot and, for Magic Weapon, the 
 | Spider Climb | `climb_as_walk` | [Movement](movement.md#how-movement-works) |
 
 - **Ending on the bearer's act** (`EffectDef.EndsOn`, `lasting_effects_ends.go`, `endOnAction`).
-  An attack is every attack roll, a grapple and a shove; a cast is every cast, a reaction, a readied spell at Ready, a countered one and a long casting outside a combat when it starts.
+  An attack is every attack roll, a grapple and a shove; a cast is every spell cast in the app, a reaction, a readied spell at Ready, a countered one and a long casting outside a combat when it starts.
   The release of a readied spell casts nothing.
-  Every road that casts a spell goes through `endOnSpellCast` or ends `cast` itself: `CastSpell`, `ReadyAction`, the reactions, `CastSpellOutsideCombat` and `ConfirmCastTimePassed`, `CastSummon` (slot or ritual), and Revivify in a combat or confirmed out of it (`ConfirmRevivifyTime`; a caster who fights by then loses the rows of the combat).
+  Every road on which the app casts a spell ends `cast`, through `endOnSpellCast` or `endOnAction`: `CastSpell`, `ReadyAction`, the reactions, `CastSpellOutsideCombat` and `ConfirmCastTimePassed`, `CastSummon` (slot or ritual), and Revivify in a combat or confirmed out of it (`ConfirmRevivifyTime`; a caster who fights by then loses the rows of the combat).
   A feature's summon is no spell and ends nothing, on any of these roads.
+  A spell that is only narrated (a scroll, an item's charges, a text action) is no cast of the app and ends nothing.
   A request for Revivify ends nothing, and neither does a refused cast or confirmation.
   Only the bearer's row ends (in a combat with the reason `used`), and the caster stops concentrating when the casting holds nobody any more.
   A cast ends the old effects before it puts its own; an attack ends them after its d20 is settled, so a held attack ends nothing and the attack keeps its advantage.

@@ -785,7 +785,7 @@ A monster's effects end with the combat.
   An NPC outside a combat keeps no effect, and its line says the master applies it.
   - **Invisibility** ("Invisibilidade"): the targets are invisible, one more for each slot level above 2nd.
     It ends for a target that attacks (any attack roll, hit or miss, a grapple or a shove) or casts a spell, for that target only, and the attack that ends it keeps its advantage.
-    A spell ends it however it is cast, in a combat or outside one, a summoning cast from the sheet included; a feature's summon is no spell and ends nothing.
+    A spell ends it however it is cast in the app, in a combat or outside one, a summoning cast from the sheet included; a feature's summon is no spell and ends nothing.
     A Revivify that waits for the master ends it when the master confirms, not when it is asked; a refusal ends nothing.
     The concentration ends with the last target.
     An action that only asks a saving throw does not end it.
