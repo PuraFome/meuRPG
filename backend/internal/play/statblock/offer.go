@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -20,10 +21,10 @@ func DecorateOffer(o *playv1.HitRiderOffer, plan rules.ActionPlan, reminder bool
 		o.Text = plan.Text
 	}
 	if sv := plan.Save; sv != nil {
-		o.SaveDc, o.ConditionKey, o.ConditionNamePt = int32(sv.DC), sv.ConditionKey, sv.ConditionNamePT
+		o.SaveDc, o.ConditionKey, o.ConditionNamePt = conv.Int32(sv.DC), sv.ConditionKey, sv.ConditionNamePT
 	}
 	if hc := plan.HitCondition; hc != nil {
-		o.EscapeDc, o.ConditionKey, o.ConditionNamePt = int32(hc.EscapeDC), hc.ConditionKey, hc.ConditionNamePT
+		o.EscapeDc, o.ConditionKey, o.ConditionNamePt = conv.Int32(hc.EscapeDC), hc.ConditionKey, hc.ConditionNamePT
 	}
 }
 
