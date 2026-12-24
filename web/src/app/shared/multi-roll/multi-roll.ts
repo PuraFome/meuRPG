@@ -74,12 +74,16 @@ export class MultiRoll {
   /** Nothing can be rolled now (the line `describedBy` points at says why): every button that rolls is off, dashed. */
   readonly blocked = input(false);
   readonly typing = model(false);
+  /** The answer's buttons stay at the bottom of the sheet that scrolls, and typing opens on them; on a short phone the
+   * fields and the total share one row (the attack sheet of a combat without a map). */
+  readonly sticky = input(false);
 
   readonly app = output<void>();
   readonly typed = output<number[]>();
 
   private readonly injector = inject(Injector);
   private readonly inputs = viewChildren<ElementRef<HTMLInputElement>>('field');
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly id = `multi-roll-${nextId++}`;
   protected readonly texts = signal<Partial<Record<string, string>>>({});
   protected readonly showTyping = computed(() => this.typing() || !this.canApp());
@@ -126,7 +130,15 @@ export class MultiRoll {
 
   protected startTyping(): void {
     this.typing.set(true);
-    afterNextRender(() => this.inputs()[0]?.nativeElement.focus(), { injector: this.injector });
+    afterNextRender(
+      () => {
+        if (this.sticky()) {
+          this.host.nativeElement.scrollIntoView({ block: 'end' });
+        }
+        this.inputs()[0]?.nativeElement.focus({ preventScroll: this.sticky() });
+      },
+      { injector: this.injector },
+    );
   }
 
   protected onType(key: string, event: Event): void {

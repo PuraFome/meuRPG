@@ -1,4 +1,4 @@
-<div class="sheet" [class.sheet--phone]="inSheet">
+<div class="sheet" [class.sheet--phone]="inSheet" [class.sheet--typing]="s.typing() && s.far().distances.length > 0">
   @if (inSheet) {
     <span class="sheet__handle" aria-hidden="true"></span>
   }
@@ -98,6 +98,7 @@
       @if (mode.hasMode()) {
         <app-favor-spend [control]="fav" [busy]="s.busy()" />
         <app-roll-mode-picker
+          [class.tight]="s.typing() && s.far().distances.length > 0"
           [suggested]="mode.suggested()"
           [sources]="mode.sources()"
           [approval]="mode.approval"
@@ -169,6 +170,7 @@
             [blocked]="far.blocked()"
             [describedBy]="far.describedBy()"
             [sticky]="true"
+            [typedAtEnd]="s.far().distances.length > 0"
             [typeOutlined]="true"
             [(typing)]="s.typing"
             (app)="rollAttack({ inApp: true })"
@@ -176,6 +178,7 @@
           />
         } @else {
           <app-multi-roll
+            [sticky]="s.far().distances.length > 0"
             [fields]="d20Fields"
             [canApp]="canApp"
             [canType]="canType"

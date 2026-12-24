@@ -15,6 +15,67 @@
   gap: 10px;
 }
 
+// Inside a sheet that scrolls, the buttons stay at its bottom (as the single-die picker's do).
+.foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: 10px 0 4px;
+  border-top: 1px solid var(--mr-rule);
+  background: var(--mr-surface);
+}
+
+// A short phone (nm-05 state 13): the two fields and the total share one row, under the hint.
+@media (max-width: 599.98px) and (max-height: 700px) {
+  .type--sticky {
+    flex-flow: row wrap;
+    align-items: flex-end;
+
+    gap: 8px;
+
+    > * {
+      flex: 1 0 100%;
+    }
+
+    // The range is read out with its field; the hint above already says it, so it takes room only when the number is wrong.
+    .type__range:not(.type__range--bad) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .foot {
+      gap: 4px;
+      padding: 6px 0 0;
+    }
+
+    .type__fields {
+      flex: 0 0 auto;
+      flex-wrap: nowrap;
+      gap: 10px;
+    }
+
+    .type__one {
+      min-width: 0;
+    }
+
+    .type__field {
+      width: 80px;
+    }
+
+    .type__sum {
+      flex: 1 1 0;
+      min-width: 0;
+      gap: 8px;
+      padding: 4px 8px;
+      line-height: 18px;
+    }
+  }
+}
+
 @media (min-width: 640px) {
   .actions--row {
     flex-direction: row;

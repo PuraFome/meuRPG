@@ -174,10 +174,11 @@ test(
 
       const confirm = sheet.getByRole('button', { name: /^Confirmar/ });
       await expect(confirm).toBeInViewport({ ratio: 1 });
+      // The end of the chips' line: the target and the first chips are above the body's shadow (nm-05 state 13).
+      await expect(sheet.getByRole('radio', { name: 'Além do alcance' })).toBeInViewport();
       for (const shown of [
-        sheet.getByRole('radio', { name: 'Além do alcance' }),
-        sheet.getByText('De 24 m a 96 m: desvantagem.'),
-        sheet.getByRole('radio', { name: /^Desvantagem/ }),
+        sheet.getByText('De 45 m a 180 m: desvantagem.'),
+        sheet.locator('label', { hasText: 'Desvantagem' }),
         fields.nth(0),
         fields.nth(1),
       ]) {

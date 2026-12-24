@@ -34,7 +34,7 @@
     }
   </div>
 } @else {
-  <form class="type" aria-label="Resultado dos dados físicos" (submit)="$event.preventDefault(); blocked() || confirm()">
+  <form class="type" [class.type--sticky]="sticky()" aria-label="Resultado dos dados físicos" (submit)="$event.preventDefault(); blocked() || confirm()">
     @if (hint()) {
       <p class="type__hint" [id]="id + '-hint'">{{ hint() }}</p>
     }
@@ -82,7 +82,7 @@
         }
       </div>
     }
-    <div class="actions" [class.actions--row]="wide()">
+    <div class="actions" [class.actions--row]="wide()" [class.foot]="sticky()">
       <button
         matButton="filled"
         type="submit"
