@@ -14,6 +14,12 @@
       "x"
     ],
     "setup": true,
-    "setupSeen": true
+    "setupAll": true,
+    "setupSeers": [
+      "x"
+    ],
+    "setupOwners": [
+      "x"
+    ]
   }
 }

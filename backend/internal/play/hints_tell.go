@@ -163,7 +163,8 @@ func (s *Service) toldBy(ctx context.Context, c *combatTx) (*castrow.Told, error
 		}
 	}
 	t := castrow.ToldOf(n.campaignID != "", to.all, to.users, party, c.told)
-	t.Creatures, t.Setup, t.SetupSeen = c.creaturesLeft, c.setupChanged, c.setupSeen
+	t.Creatures, t.Setup = c.creaturesLeft, c.setupChanged
+	t.SetupAll, t.SetupSeers, t.SetupOwners = setupTold(c.setupReaders)
 	return t, nil
 }
 
@@ -191,32 +192,61 @@ func (s *Service) tellEffects(ctx context.Context, tx pgx.Tx, h *hints, campaign
 		s.tellVitalsAfter(h, campaignID, t.Vitals...)
 	}
 	if h.replayed && t.Setup {
-		return s.tellSetupAgain(ctx, tx, h, campaignID, t.SetupSeen)
+		return s.tellSetupAgain(ctx, tx, h, campaignID, t)
 	}
 	return nil
 }
 
+// setupTold is r as a keyed event keeps it: the combatants read by who sees them, and the characters whose players read.
+func setupTold(r endReaders) (all bool, seers, owners []string) {
+	for _, c := range r.seen {
+		seers = append(seers, c.ID)
+	}
+	for _, c := range r.own {
+		if c.UserID != nil {
+			owners = append(owners, c.CharacterID)
+		}
+	}
+	slices.Sort(seers)
+	slices.Sort(owners)
+	return r.all, slices.Compact(seers), slices.Compact(owners)
+}
+
 // tellSetupAgain tells the combat in setup changed, on a retry, while it is still in setup.
-func (s *Service) tellSetupAgain(ctx context.Context, tx pgx.Tx, h *hints, campaignID string, seen bool) error {
+func (s *Service) tellSetupAgain(ctx context.Context, tx pgx.Tx, h *hints, campaignID string, t *castrow.Told) error {
 	q := s.queries.WithTx(tx)
 	session, err := q.GetOpenGameSession(ctx, campaignID)
 	if err != nil {
 		return fmt.Errorf("find the open session: %w", err)
 	}
 	enc, err := setupEncounter(ctx, q, session.ID)
-	if err == nil && enc != nil {
-		s.tellSetup(h, campaignID, *enc, seen)
+	if err != nil || enc == nil {
+		return err
 	}
-	return err
+	party, err := s.roster.CombatParty(ctx, tx, campaignID)
+	if err != nil {
+		return err
+	}
+	r := endReaders{all: t.SetupAll}
+	r.see(t.SetupSeers...)
+	for _, ch := range party {
+		if ch.PlayerUserID != "" && slices.Contains(t.SetupOwners, ch.ID) {
+			r.own = append(r.own, playdb.Combatant{UserID: &ch.PlayerUserID})
+		}
+	}
+	s.tellSetup(h, campaignID, *enc, r)
+	return nil
 }
 
-// tellSetup tells that a combat in setup changed: to every player when they see what changed, else to the master alone.
-func (s *Service) tellSetup(h *hints, campaignID string, enc playdb.Encounter, seen bool) {
-	if seen {
-		s.tellEncounterRowAfter(h, campaignID, enc)
-		return
-	}
-	h.tell(campaignID, live.Event{Audience: live.Audience{Master: true}, Message: encounterChangedMessage(enc)})
+// tellSetup tells that a combat in setup changed, to the master and the players of r, once the change committed.
+func (s *Service) tellSetup(h *hints, campaignID string, enc playdb.Encounter, r endReaders) {
+	h.after(func(ctx context.Context, say sayFn) {
+		cs, err := s.queries.ListCombatants(ctx, enc.ID)
+		if err != nil {
+			s.logger.ErrorContext(ctx, "play: cannot read the combatants of a combat in setup", "error", err)
+		}
+		s.tellReaders(ctx, say, campaignID, enc, cs, r)
+	})
 }
 
 // tellCreaturesAgain tells, on a retry, the players whose creatures the first call sent away (it told them as it did).

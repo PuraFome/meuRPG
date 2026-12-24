@@ -181,34 +181,39 @@ func setupEncounter(ctx context.Context, q *playdb.Queries, sessionID string) (*
 // changeCarried runs change on what the combat in setup that carries the cast holds of it, through the combatant that
 // concentrates on it. A cast no combat carries asks nothing of the database. A combat in setup has no windows, turns or
 // replays to settle: openTx with the same hints is enough (settlingTx is for the writes of SettlingSight), and so is telling
-// what changed (tellChange). The hint of the combat is for every player only when that combatant, or one it held, is seen (publishEncounterChangedFor's rule).
+// what changed (tellChange). The hint of the combat is for the players who read what the change touched (changedReaders).
 func (s *Service) changeCarried(ctx context.Context, c *combatTx, r playdb.SpellCast, change func(sub *combatTx, holder playdb.Combatant) error) error {
 	sub, cs, i, err := s.setupHolder(ctx, c, r)
 	if err != nil || i < 0 {
 		return err
 	}
-	held, err := heldBy(ctx, sub, cs[i].ID)
+	was, err := readEndState(ctx, sub)
 	if err != nil {
 		return err
 	}
 	if err := change(sub, cs[i]); err != nil {
 		return err
 	}
-	after, err := listCombatants(ctx, sub)
+	is, err := readEndState(ctx, sub)
 	if err != nil {
 		return err
 	}
-	seen := seenChange(cs, after, held)
+	read, err := s.changedReaders(ctx, sub, was, is, "")
+	if err != nil {
+		return err
+	}
+	read.see(cs[i].ID) // its concentration is read on it
 	if err := touch(ctx, sub); err != nil {
 		return err
 	}
 	if err := flushZoneLines(ctx, sub); err != nil {
 		return err
 	}
-	c.setupChanged, c.setupSeen = true, c.setupSeen || seen
+	c.setupChanged = true
+	c.setupReaders.add(read)
 	if sub.hints != nil {
 		s.tellChange(sub.hints, c.session.CampaignID, sub)
-		s.tellSetup(sub.hints, c.session.CampaignID, sub.enc, seen)
+		s.tellSetup(sub.hints, c.session.CampaignID, sub.enc, read)
 	}
 	return nil
 }
@@ -231,13 +236,6 @@ func (s *Service) setupHolder(ctx context.Context, c *combatTx, r playdb.SpellCa
 	return sub, cs, slices.IndexFunc(cs, func(o playdb.Combatant) bool {
 		return o.CharacterID == r.CasterID && !isCreature(o) && holdsConcentration(o, r.SpellKey)
 	}), err
-}
-
-// seenChange says the players see a combatant the change touched: one of held, or one that left the combat.
-func seenChange(before, after []playdb.Combatant, held []string) bool {
-	return slices.ContainsFunc(before, func(o playdb.Combatant) bool {
-		return !o.Hidden && (slices.Contains(held, o.ID) || !slices.ContainsFunc(after, func(a playdb.Combatant) bool { return a.ID == o.ID }))
-	})
 }
 
 // freeCarried stops the holder concentrating: what a cast that ended otherwise than by its time leaves in the combat.

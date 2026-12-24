@@ -317,21 +317,61 @@ func TestGameTimeInACombatSetupTakesTheSummonOutOfTheCombat(t *testing.T) {
 func TestTheHintOfACombatInSetupGoesToWhoReadsIt(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
-		revealed, onToren, players bool
+		revealed, onToren bool
+		sql               string // what else holds of the effect
+		caio, ana         bool
 	}{
-		"nothing of it seen":  {},
-		"the caster seen":     {revealed: true, players: true},
-		"the one it holds on": {onToren: true, players: true},
+		"nothing of it seen":                         {},
+		"the caster seen":                            {revealed: true, caio: true, ana: true},
+		"the one it holds on":                        {onToren: true, caio: true},
+		"its owner's alone":                          {onToren: true, sql: `UPDATE combatant_states SET audience = 'owner'`, caio: true},
+		"the master's, with a bonus to the rolls":    {onToren: true, sql: `UPDATE combatant_states SET player_visible = false`, caio: true},
+		"the master's, with nothing its owner reads": {onToren: true, sql: `UPDATE combatant_states SET player_visible = false, modifiers = '[]'`},
+		"the master's, with an outward condition": {onToren: true, caio: true, sql: `WITH held AS (UPDATE combatant_states SET player_visible = false, condition_keys = '{condition:paralyzed}' RETURNING combatant_id)
+			UPDATE combatants SET conditions = '{condition:paralyzed}', effect_conditions = '{condition:paralyzed}' WHERE id IN (SELECT combatant_id FROM held)`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			wantSetupHint(t, tc.revealed, tc.onToren, tc.players)
+			wantSetupHint(t, tc.revealed, tc.onToren, tc.sql, tc.caio, tc.ana)
 		})
 	}
 }
 
+// A combat in setup on a map with the fog of war: the NPC that concentrates is in the dark, seen by Pensantus's player alone.
+func TestTheHintOfACombatInSetupInTheDarkGoesToWhoSeesTheCreature(t *testing.T) {
+	t.Parallel()
+	f := newFogCave(t)
+	res, err := f.master.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
+		CampaignId: f.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: "Orla",
+		Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
+			BaseScores: &rulesv1.AbilityScores{Strength: 10, Dexterity: 12, Constitution: 12, Intelligence: 10, Wisdom: 16, Charisma: 10}, RaceKey: "race:human",
+			Classes: []*charactersv1.ClassLevel{classLevel("class:cleric", 3, "subclass:life")}, PreparedSpellKeys: []string{blessKey},
+		}}},
+	}))
+	if err != nil {
+		t.Fatalf("CreateCharacter(NPC) error = %v", err)
+	}
+	orla := res.Msg.GetCharacter()
+	f.mustCastOut(t, f.master, orla, blessKey, slotOfLevel(1), false, []*charactersv1.Character{orla})
+	f.start(t, plan{
+		npcs: []*playv1.Participant{{CharacterId: orla.GetId()}}, npcRolls: []int{3},
+		players: map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 1}, setup: true, reveal: []string{"Orla"},
+		at: map[string][2]int32{"Toren": {6, 7}, "Pensantus": {5, 8}, "Brisa": {4, 7}, "Orla": {16, 7}},
+	})
+	g := newHintRig(t, f.h, f.campaignID, f.master, map[string]*user{"Caio": f.caio, "Ana": f.ana, "Bia": f.bia})
+	call, _ := f.advanceFor(t)
+	first := g.first(call, true)
+	for when, heard := range map[string]map[string][]string{"first call": first, "repeat": g.replay(call, first)} {
+		for who, want := range map[string]bool{"master": true, "Ana": true, "Caio": false, "Bia": false} {
+			if got := slices.Contains(heard[who], kEncounter); got != want {
+				t.Errorf("%s heard encounter_changed in the %s = %v, want %v (heard %v)", who, when, got, want, heard[who])
+			}
+		}
+	}
+}
+
 // wantSetupHint ends by game time the concentration of a hidden or revealed NPC in a combat in setup, on itself or on Toren.
-func wantSetupHint(t *testing.T, revealed, onToren, players bool) {
+func wantSetupHint(t *testing.T, revealed, onToren bool, sql string, caio, ana bool) {
 	t.Helper()
 	a := newCastingParty(t)
 	res, err := a.master.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
@@ -358,11 +398,14 @@ func wantSetupHint(t *testing.T, revealed, onToren, players bool) {
 		p.reveal = []string{"Orla"}
 	}
 	a.start(t, p)
+	if sql != "" {
+		a.execSQL(t, sql)
+	}
 	g := newHintRig(t, a.h, a.campaignID, a.master, map[string]*user{"Caio": a.caio, "Ana": a.ana})
 	call, _ := a.advanceFor(t)
 	first := g.first(call, true)
 	replay := g.replay(call, first)
-	for who, want := range map[string]bool{"master": true, "Ana": players, "Caio": players} {
+	for who, want := range map[string]bool{"master": true, "Ana": ana, "Caio": caio} {
 		for when, heard := range map[string]map[string][]string{"first call": first, "repeat": replay} {
 			if got := slices.Contains(heard[who], kEncounter); got != want {
 				t.Errorf("%s heard encounter_changed in the %s = %v, want %v (heard %v)", who, when, got, want, heard[who])
