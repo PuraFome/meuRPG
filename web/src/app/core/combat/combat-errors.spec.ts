@@ -70,6 +70,12 @@ describe('combat errors', () => {
     ).toBe('Esse item não está mais na ficha: alguém já o usou ou o tirou. Nada foi gasto.');
   });
 
+  it('says why a grip that holds as many as the attack takes refuses another, naming nobody (#1476)', () => {
+    expect(blockedMessage({ reason: EncounterBlockedReason.ATTACK_ALREADY_HOLDS } as never)).toBe(
+      'Você já segura quem este ataque consegue segurar. Solte antes de atacar outra criatura.',
+    );
+  });
+
   it('says every refusal of a spent action of a stat block in words, and that nothing was spent', () => {
     for (const reason of [
       EncounterBlockedReason.CREATURE_ACTION_RECHARGING,
