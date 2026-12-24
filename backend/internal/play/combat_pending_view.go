@@ -81,7 +81,7 @@ var outcomeToProto = map[string]playv1.AttackOutcome{
 func resultEvent(res combatResult, made actionEvent) (actionEvent, error) {
 	if !res.repeated {
 		if res.stamped != nil {
-			return *res.stamped, nil // with who could see it (combat_fog.go)
+			return *res.stamped, nil // with who could see it (combat_fog_stamp.go)
 		}
 		return made, nil
 	}
