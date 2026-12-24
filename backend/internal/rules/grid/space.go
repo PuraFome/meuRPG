@@ -230,9 +230,9 @@ func (t Terrain) onGrid(s Space) bool {
 // when a wall comes first; else it is what the first square keeping the mover
 // out, in reading order, is or has.
 //
-// This is the answer to whether a creature can be put somewhere. A move ends
-// by the same test except that it opens a closed door instead of being kept
-// out by it.
+// This is the answer to whether a creature can be put somewhere. A move ends on
+// the squares the walk holds there: a closed door it needed is open, and one it
+// did without is not held.
 func (t Terrain) RoomFor(s Space, occ Occupants, m Mover) (Room, StopReason) {
 	stood, room := t.Stand(s)
 	if room == RoomNone {

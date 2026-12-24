@@ -137,8 +137,8 @@ export interface SpaceQuestion {
   readonly rows: number;
   readonly layers: MapLayers | null;
   readonly combatants: readonly Combatant[];
-  /** The drop walks (the master's drag without "Movimento forçado"), so it opens closed doors and takes along what the
-   * mover holds; else it only places. */
+  /** The drop walks (the master's drag without "Movimento forçado"), so it opens the closed doors it needs and takes
+   * along what the mover holds; else it only places. */
   readonly walks: boolean;
   readonly grapples: readonly Holding[];
 }

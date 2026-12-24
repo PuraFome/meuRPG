@@ -357,7 +357,7 @@ type Move struct {
 // them when any would do. A bigger mover that does not squeeze opens every
 // closed door of the space it takes.
 // When no block will do, By is a locked door that closes one it could reach,
-// else what the first solid square is.
+// else what the first solid square is, a lock only when nothing else is solid.
 func (t Terrain) Move(from, to Square, occ Occupants, m Mover) Move {
 	return t.walk(from, to, occ, m, false)
 }

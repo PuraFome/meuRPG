@@ -59,7 +59,7 @@ type tread struct {
 	// met are the creatures charged once up to this step (charge).
 	met     []uint16
 	footing footing
-	// opens are the closed doors opened up to this step (opening).
+	// opens are the closed doors opened up to this step (makeWay).
 	opens []Square
 }
 
