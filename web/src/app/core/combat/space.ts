@@ -91,12 +91,15 @@ function keys(squares: readonly Square[] | undefined): Set<string> {
 /** A door that is open leaves its square to stand on. */
 const DOOR_OPEN = 1;
 
-/**
- * The squares no creature can stand on: a wall, a column, "Não dá para passar" and, when the drop only places, any door
- * that is not open. A walk opens a closed door, and stops before a locked, barred or secret one, so it squeezes at none.
- */
-function unstandable(layers: MapLayers | null, walks: boolean): Set<string> {
-  const doors = walks ? [] : (layers?.doors ?? []).filter((d) => d.state !== DOOR_OPEN);
+/** The doors that are not open: closed, locked, barred or secret. */
+function shutDoors(layers: MapLayers | null): readonly Square[] {
+  return (layers?.doors ?? []).filter((d) => d.state !== DOOR_OPEN);
+}
+
+/** The squares no creature can stand on: a wall, a column, "Não dá para passar" and, unless a walk opens the doors, any
+ * door that is not open. */
+function unstandable(layers: MapLayers | null, doorsOpen: boolean): Set<string> {
+  const doors = doorsOpen ? [] : shutDoors(layers);
   return keys([
     ...(layers?.walls ?? []),
     ...(layers?.threeQuarters ?? []),
@@ -182,11 +185,26 @@ export function freeForLanding(q: LandingQuestion): (at: Square) => boolean {
   return (at) => at.col + side <= q.columns && at.row + side <= q.rows && blockers(at).length === 0;
 }
 
+/** What a squeeze leaves out of the block: the squares nobody can stand on, a shut door too while a smaller space fits
+ * beside it. `null` where the creature does not squeeze. */
+function leftOut(q: SpaceQuestion, block: readonly Square[]): readonly Square[] | null {
+  const side = spaceSide(q.mover);
+  for (const doorsOpen of q.walks ? [false, true] : [false]) {
+    const out = unstandable(q.layers, doorsOpen);
+    const left = block.filter((s) => out.has(keyOf(s)));
+    if (left.length > 0 && !pinched(side, left) && fitsSmaller(q.at, side, out)) {
+      return left;
+    }
+  }
+  return null;
+}
+
 /**
  * What the page says of the mover at a place, by the server's own rule: a wall refuses when no block one square smaller is
  * free of walls, or when the walls leave a 2 by 2 space only two squares at a corner; a creature on a square that is no
  * wall refuses; a space with a square that cannot be stood on (see `unstandable`) is squeezed when a block one square
- * smaller can be, except for such a corner pair. A creature of one square is never judged.
+ * smaller can be, except for such a corner pair. A walk leaves a door shut when it can squeeze beside it, and opens the one
+ * it needs. A creature of one square is never judged.
  */
 export function judgeSpace(q: SpaceQuestion): SpaceJudgement {
   const side = spaceSide(q.mover);
@@ -212,15 +230,10 @@ export function judgeSpace(q: SpaceQuestion): SpaceJudgement {
   if (way.who.length > 0) {
     return found('taken', way.shared, way.who);
   }
-  const out = unstandable(q.layers, q.walks);
-  const left = block.filter((s) => out.has(keyOf(s)));
-  if (left.length > 0 && !pinched(side, left) && fitsSmaller(q.at, side, out)) {
-    return found(
-      'squeezed',
-      left,
-      [],
-      block.filter((s) => !out.has(keyOf(s))),
-    );
+  const left = leftOut(q, block);
+  if (left) {
+    const held = block.filter((s) => !left.includes(s));
+    return found('squeezed', left, [], held);
   }
   const edge =
     q.at.col === 0 || q.at.row === 0 || q.at.col + side === q.columns || q.at.row + side === q.rows;

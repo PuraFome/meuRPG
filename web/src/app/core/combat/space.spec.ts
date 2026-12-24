@@ -4,7 +4,15 @@ import { EncounterBlockedReason } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { MapLayers } from '../maps/layers';
 import { NO_LAYERS } from '../maps/layers';
 import { combatant } from './combat-testing';
-import { clampCorner, heldSquares, judgeSpace, refusedState, spaceSide } from './space';
+import type { Square } from './combat-grid';
+import {
+  blockSquares,
+  clampCorner,
+  heldSquares,
+  judgeSpace,
+  refusedState,
+  spaceSide,
+} from './space';
 import { spaceLine, squeezedLine } from './space-line';
 
 const sq = (col: number, row: number) => ({ col, row });
@@ -192,14 +200,29 @@ describe('judgeSpace', () => {
       'squeezed',
       'squeezed',
     ]);
-    // A walk opens a closed one, and stops before the others, so none of them squeezes it.
+    // A walk leaves it shut too while it can squeeze beside it.
     expect([1, 2, 3, 4, 5].map((d) => at(d as 1, true))).toEqual([
       'free',
-      'free',
-      'free',
-      'free',
-      'free',
+      'squeezed',
+      'squeezed',
+      'squeezed',
+      'squeezed',
     ]);
+  });
+
+  it('opens for a walk only the doors it cannot stand without', () => {
+    const door = (s: Square) => ({ ...s, state: 2 as const, axis: 'h' as const });
+    const beside = judge(sq(3, 3), { walks: true, layers: { doors: [door(sq(4, 3))] } });
+    expect([beside.state, beside.blocked]).toEqual(['squeezed', [sq(4, 3)]]);
+    expect(beside.held).toEqual([sq(3, 3), sq(3, 4), sq(4, 4)]);
+    // Every square of the space is a door: it opens them, and a square nobody stands on still squeezes it.
+    const all = blockSquares(sq(3, 3), 2);
+    expect(judge(sq(3, 3), { walks: true, layers: { doors: all.map(door) } }).state).toBe('free');
+    const across = judge(sq(3, 3), {
+      walks: true,
+      layers: { doors: [sq(3, 3), sq(3, 4)].map(door), noPass: [sq(4, 3), sq(4, 4)] },
+    });
+    expect([across.state, across.held]).toEqual(['squeezed', [sq(3, 3), sq(3, 4)]]);
   });
 
   it('does not count the creature it holds when the drop walks, which takes it along', () => {
