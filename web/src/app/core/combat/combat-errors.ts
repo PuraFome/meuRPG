@@ -1,3 +1,4 @@
+import { outOfReachText } from './combat-errors-reach';
 import { Code, ConnectError } from '@connectrpc/connect';
 
 import {
@@ -26,7 +27,7 @@ import { LEGENDARY_BLOCKED_TEXT } from './combat-errors-legendary';
 import { SUMMON_BLOCKED_TEXT } from './combat-errors-summon';
 import { LIMITED_ACTION_BLOCKED_TEXT } from './combat-errors-limits';
 import { circleLabel } from './combat-grid';
-import { metersFixed, metersText } from '../units';
+import { metersFixed } from '../units';
 
 /** What a refusal says when the first square of a move is a locked door (RN-26): nothing moved and nothing was spent. A move that gets
  * some squares first is no refusal: the "Mover" page says "A porta está trancada." and the map keeps drawing "Porta fechada" (the app
@@ -389,10 +390,7 @@ const BLOCKED_TEXT_WITH_NUMBERS: ReadonlyMap<
   (b: EncounterBlocked) => string
 > = new Map([
   [EncounterBlockedReason.TOO_FAR, tooFarText],
-  [
-    EncounterBlockedReason.TARGET_OUT_OF_REACH,
-    (b) => `Longe demais: a distância ultrapassa o limite em ${metersText(b.missingFt)}.`,
-  ],
+  [EncounterBlockedReason.TARGET_OUT_OF_REACH, outOfReachText],
   [
     EncounterBlockedReason.NO_SLOT,
     (b) =>
