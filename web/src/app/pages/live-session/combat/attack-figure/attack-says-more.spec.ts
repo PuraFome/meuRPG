@@ -7,6 +7,7 @@ import {
   CreatureSchema,
   DamageFigureKind,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import { CreaturesClient } from '../../../../core/creatures/creatures-client';
 import { creatureAction, creaturesProvider } from '../../../../core/combat/combat-testing';
 import { settle } from '../../../../../test-settle';
 import { AttackFigure } from './attack-figure';
@@ -14,14 +15,37 @@ import { AttackFigure } from './attack-figure';
 const block = (key: string, namePt: string, text: string) =>
   create(CreatureSchema, { actions: [creatureAction({ key, namePt, text } as never)] });
 
-async function open(attack: object, over: { campaignId?: string; creatureKey?: string } = {}) {
+async function open(
+  attack: object,
+  over: {
+    campaignId?: string;
+    creatureKey?: string;
+    client?: { provide: unknown; useValue: unknown };
+  } = {},
+) {
   TestBed.resetTestingModule();
   TestBed.configureTestingModule({
     providers: [
-      creaturesProvider({
-        'monster:shadow': block('monster:shadow#drain', 'Drenar força', 'Hit: weakened.'),
-        'creature:sombra@mesa': block('creature:sombra@mesa#dreno', 'Dreno', 'Fica fraco.'),
-      }),
+      over.client ??
+        creaturesProvider({
+          'monster:claw': create(CreatureSchema, {
+            actions: [
+              creatureAction({
+                key: 'monster:claw#a',
+                namePt: 'Garra',
+                text: 'Hit: one.',
+              } as never),
+              creatureAction({
+                key: 'monster:claw#b',
+                namePt: 'Garra venenosa',
+                text: 'Hit: two.',
+              } as never),
+            ],
+          }),
+          'monster:long': block('monster:long#a', 'x'.repeat(40) + 'yz', 'Hit: long.'),
+          'monster:shadow': block('monster:shadow#drain', 'Drenar força', 'Hit: weakened.'),
+          'creature:sombra@mesa': block('creature:sombra@mesa#dreno', 'Dreno', 'Fica fraco.'),
+        }),
     ],
   });
   const fixture = TestBed.createComponent(AttackFigure);
@@ -80,5 +104,39 @@ describe('AttackFigure: an attack whose text says more', () => {
       expect(t.plain()).toBe('');
       expect(t.button()).toBeNull();
     }
+  });
+
+  it('takes the whole name, cut as the sheet cuts it, never the start of one', async () => {
+    const sheet = (namePt: string, creatureKey: string) =>
+      open({ key: 'basic:0', namePt, textSaysMore: true }, { creatureKey });
+    const claw = await sheet('Garra', 'monster:claw');
+    expect(claw.el.querySelector('[lang="en"]')!.textContent).toContain('one');
+    expect((await sheet('Drenar', 'monster:shadow')).button()).toBeNull();
+    const long = await sheet('x'.repeat(40), 'monster:long');
+    expect(long.el.querySelector('[lang="en"]')!.textContent).toContain('long');
+  });
+
+  it('says a failed read of the stat block where the button would be, and reads again', async () => {
+    let fail = true;
+    const client = {
+      provide: CreaturesClient,
+      useValue: {
+        statBlock: async () => {
+          if (fail) {
+            throw new Error('down');
+          }
+          return block('monster:shadow#drain', 'Drenar força', 'Hit: weakened.');
+        },
+      },
+    };
+    const t = await open({ key: 'monster:shadow#drain', textSaysMore: true }, { client });
+    expect(t.plain()).toContain('Não deu para ler a ficha da criatura.');
+    expect(t.button()!.textContent).toContain('Tentar de novo');
+    fail = false;
+    t.button()!.click();
+    await settle(t.fixture);
+    await settle(t.fixture);
+    expect(t.plain()).not.toContain('Não deu para ler');
+    expect(t.button()!.textContent).toContain('Texto do SRD');
   });
 });
