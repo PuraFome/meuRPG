@@ -89,6 +89,32 @@ func TestTheHintOfAHiddenCastersAreaOnAMapReachesNoPlayer(t *testing.T) {
 	wantOnlyTheMasterHearsMore(t, run(false), run(true))
 }
 
+// untilHiddenCaster passes the turns until the hidden druid's.
+func (z *theatreTable) untilHiddenCaster() {
+	for range 20 {
+		if z.current().GetCurrentCombatantId() == z.casterC {
+			return
+		}
+		z.endTurn()
+	}
+	z.t.Fatal("the turn never came to the hidden druid")
+}
+
+// hintsOf waits for the streams to end with the session and gives each person's hints.
+func (z *theatreTable) hintsOf(watchers map[*person]*streamWatcher) map[string][]string {
+	names := map[*person]string{z.master: "master", z.ana: "ana", z.caio: "caio"}
+	out := map[string][]string{}
+	for p, sw := range watchers {
+		select {
+		case <-sw.done:
+		case <-time.After(30 * time.Second):
+			z.t.Fatalf("%s's stream did not end with the session", p.name)
+		}
+		out[names[p]] = hintCases(sw.since(0))
+	}
+	return out
+}
+
 func TestTheHintOfAHiddenCastersAreaWithoutAMapReachesNoPlayer(t *testing.T) {
 	run := func(calls bool) map[string][]string {
 		z := newTheatreTableOf(t, true)
@@ -97,16 +123,7 @@ func TestTheHintOfAHiddenCastersAreaWithoutAMapReachesNoPlayer(t *testing.T) {
 				t.Fatalf("%v", r)
 			}
 		}()
-		untilCaster := func() {
-			for range 20 {
-				if z.current().GetCurrentCombatantId() == z.casterC {
-					return
-				}
-				z.endTurn()
-			}
-			t.Fatal("the turn never came to the hidden druid")
-		}
-		untilCaster()
+		z.untilHiddenCaster()
 		zones := must(z.master.combat.CastSpell(t.Context(), rq(&playv1.CastSpellRequest{
 			CampaignId: z.campaign, EncounterId: z.enc.GetId(), CasterId: z.casterC, SpellKey: "spell:moonbeam", Slot: &playv1.SpellSlot{Level: 2}, IdempotencyKey: newKey(),
 		}))).GetEncounter().GetZones()
@@ -115,7 +132,7 @@ func TestTheHintOfAHiddenCastersAreaWithoutAMapReachesNoPlayer(t *testing.T) {
 		}
 		zoneID := zones[0].GetId()
 		z.endTurn()
-		untilCaster() // the next turn, with the action free
+		z.untilHiddenCaster() // the next turn, with the action free
 		watchers := z.streams()
 		if calls {
 			z.edit(zoneID, nil, []string{z.lurkC})
@@ -130,16 +147,7 @@ func TestTheHintOfAHiddenCastersAreaWithoutAMapReachesNoPlayer(t *testing.T) {
 		}
 		must(z.master.combat.EndEncounter(t.Context(), rq(&playv1.EndEncounterRequest{CampaignId: z.campaign, EncounterId: z.enc.GetId(), IdempotencyKey: newKey()})))
 		must(z.master.play.EndGameSession(t.Context(), rq(&playv1.EndGameSessionRequest{CampaignId: z.campaign, GameSessionId: z.session})))
-		out := map[string][]string{}
-		for p, sw := range watchers {
-			select {
-			case <-sw.done:
-			case <-time.After(30 * time.Second):
-				t.Fatalf("%s's stream did not end with the session", p.name)
-			}
-			out[map[*person]string{z.master: "master", z.ana: "ana", z.caio: "caio"}[p]] = hintCases(sw.since(0))
-		}
-		return out
+		return z.hintsOf(watchers)
 	}
 	wantOnlyTheMasterHearsMore(t, run(false), run(true))
 }

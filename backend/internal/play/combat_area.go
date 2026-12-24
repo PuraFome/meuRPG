@@ -195,6 +195,14 @@ func (p *areaPlan) takeFreeSquare(cs []playdb.Combatant, eyes combatViewer) erro
 	return nil
 }
 
+// laidAt are the squares of an area placed at a point: the wall's own, or the shape's.
+func (in areaInput) laidAt(area grid.Area, at grid.Square) []grid.Square {
+	if in.wall != nil {
+		return in.wall.Laid(in.terrain, at)
+	}
+	return area.FromPoint(at)
+}
+
 // place sets where the area lands from the caster's choice and its squares, walls taken out: the choice
 // must be the one the spell's placement takes.
 func (p *areaPlan) place(in areaInput, placement playv1.AreaPlacement, from grid.Space) error {
@@ -210,11 +218,7 @@ func (p *areaPlan) place(in areaInput, placement playv1.AreaPlacement, from grid
 			return err
 		}
 		p.from = grid.Space{At: p.origin}
-		if in.wall != nil {
-			raw = in.wall.Laid(in.terrain, p.origin)
-		} else {
-			raw = area.FromPoint(p.origin)
-		}
+		raw = in.laidAt(area, p.origin)
 	case playv1.AreaPlacement_AREA_PLACEMENT_DIRECTION:
 		if in.choice.dir == nil || in.choice.origin != nil {
 			return badArea("this spell comes out of the caster: set direction")

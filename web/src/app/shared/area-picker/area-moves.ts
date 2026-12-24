@@ -26,6 +26,18 @@ export const ZOOM_CELLS = [null, CELL_PX_NEAR, CELL_PX_CLOSE, CELL_PX_CLOSEST] a
 /** A map wider than this many squares gets the zoom: its squares are too small to tap at the screen's width. */
 export const BIG_MAP_COLUMNS = 30;
 
+/** The effective point of origin of a pick: the server's when it answered for it, else its own square; none for a direction. */
+export function originOf(
+  pick: AreaPick | null,
+  answer: PreviewSpellAreaResponse | null,
+): Square | null {
+  if (pick?.kind !== 'point') {
+    return null;
+  }
+  const o = answer?.origin;
+  return o ? { col: o.col, row: o.row } : pick.square;
+}
+
 /** The square kept on the map. */
 export function clampSquare(s: Square, columns: number, rows: number): Square {
   return {

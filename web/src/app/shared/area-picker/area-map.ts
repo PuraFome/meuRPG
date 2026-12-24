@@ -58,6 +58,7 @@ import {
   pickOf,
   clampSquare,
   leavesFrom,
+  originOf,
   templateOf,
   edgeMarkOf,
   squareUnder,
@@ -267,13 +268,8 @@ export class AreaMap {
   protected readonly origin = computed<Square | null>(() => {
     // A wall's start stays on the placed square: a hover does not move it.
     const pick = this.wall() ? (this.placed() ?? this.shown()) : this.shown();
-    if (pick?.kind !== 'point') {
-      return null;
-    }
-    const o = this.preview()?.origin;
-    return (this.wall() ? samePick(pick, this.placed()) : this.filled()) && o
-      ? { col: o.col, row: o.row }
-      : pick.square;
+    const answered = this.wall() ? samePick(pick, this.placed()) : this.filled();
+    return originOf(pick, answered ? this.preview() : null);
   });
   /** The point tapped when a wall moved it: drawn as an ✕ beside the real origin. */
   protected readonly tapped = computed<Square | null>(() => {

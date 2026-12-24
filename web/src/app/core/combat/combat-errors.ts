@@ -270,9 +270,6 @@ const BLOCKED_TEXT: ReadonlyMap<EncounterBlockedReason, string> = new Map([
     EncounterBlockedReason.OPPORTUNITY_PENDING,
     'Esperando a reação do mestre: um ataque de oportunidade ainda não foi respondido.',
   ],
-  // The turn waits for the master's answer about hidden creatures an area hit: a player reads the same words as any wait
-  // for the master, never why (RN-10). The master's own screen says what it waits for, so this refusal is never news to him.
-  [EncounterBlockedReason.HIDDEN_REVEAL_PENDING, 'Esperando o mestre.'],
   [
     EncounterBlockedReason.NOT_ENDED,
     'O combate ainda não terminou. Os destaques aparecem quando ele acabar.',

@@ -4,7 +4,6 @@ import {
   DestroyRef,
   ElementRef,
   Injector,
-  afterNextRender,
   computed,
   effect,
   inject,
@@ -82,6 +81,7 @@ import { CastCaller } from './cast-caller';
 import { CastChoices } from './cast-choices';
 import { CastDamage } from './cast-damage';
 import { CastDuplicates } from './cast-duplicates';
+import { focusAreaSteps } from './cast-focus';
 import { DuplicateDie } from '../duplicates/duplicate-die';
 import { D20_FIELDS, CastMode } from './cast-mode';
 import { CastQuestions } from './cast-questions';
@@ -166,7 +166,6 @@ export class CastSheet {
   private readonly dialog = inject(MatDialog);
   private readonly bottomSheet = inject(MatBottomSheet);
   private readonly sheet = injectSheet<CastSheetData, boolean>();
-  private readonly injector = inject(Injector);
   protected readonly data = this.sheet.data;
   protected readonly inSheet = this.sheet.inSheet;
   protected readonly canApp = this.data.diceMode !== DiceMode.PHYSICAL;
@@ -371,30 +370,10 @@ export class CastSheet {
     effect(() => this.sheet.lock(this.s.busy()));
     // A sphere around the caster has nothing to place: its list is asked for at once.
     void this.ar.flow?.start();
-    // Step 2 opens on its title; with nobody inside, on "Mudar o local", the safe answer.
-    effect(() => {
-      const step = this.ar.flow?.step();
-      const asks = this.ar.asks();
-      if (step !== 'list') {
-        return;
-      }
-      untracked(() =>
-        afterNextRender(
-          () => (asks ? this.changePlace()?.nativeElement.focus() : this.listTitle()?.focus()),
-          { injector: this.injector },
-        ),
-      );
-    });
-    // "Ninguém está marcado.": the focus goes to "Voltar à lista".
-    effect(() => {
-      if (this.s.listAsking()) {
-        untracked(() =>
-          afterNextRender(() => this.backToList()?.nativeElement.focus(), {
-            injector: this.injector,
-          }),
-        );
-      }
-    });
+    focusAreaSteps(
+      { step: () => this.ar.flow?.step(), nobody: this.ar.asks, unmarked: this.s.listAsking },
+      { title: this.listTitle, change: this.changePlace, back: this.backToList },
+    );
     effect(() => {
       if (this.s.error()) {
         this.frame()?.scrollToTop();
