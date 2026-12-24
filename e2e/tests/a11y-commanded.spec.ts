@@ -2,12 +2,12 @@ import { expect, type Browser, type Locator, type Page } from '@playwright/test'
 import { test } from './diagnostics';
 import { summonCannon } from './cannon-support';
 import { openOrderRow } from './combat-layout';
-import { combatRPC, type Encounter, getEncounterRPC } from './combat-support';
-import { beginCreatureCombat, floorAt, passTurnsTo, tableForCreatureCombat } from './creatures-combat-support';
+import { adjustVitalsRPC, combatRPC, type Encounter, getEncounterRPC } from './combat-support';
+import { beginCreatureCombat, floorAt, passTurnsTo, passTurnsToAndWait, tableForCreatureCombat } from './creatures-combat-support';
 import { sessionRoute } from './fog-support';
 import { endOpenSessionRPC } from './live-session-support';
 import { waitForEncounterRevision } from './revision-support';
-import { authStatePath } from './support';
+import { authStatePath, callRPC } from './support';
 import { expectScreenPasses } from './a11y-support';
 
 // A free floor square of the cave at least `squares` away from the combatant.
@@ -127,6 +127,122 @@ async function scanCommandedScreens(browser: Browser, colorScheme: 'light' | 'da
     }
     await Promise.all(contexts.map((c) => c.close()));
   }
+}
+
+// The keys of the creature's attacks by name, as its owner's turn options give them.
+async function attackKeysOf(player: Page, campaignId: string, encounterId: string, combatantId: string): Promise<Record<string, string>> {
+  const res = await callRPC(player, 'meurpg.play.v1.CombatService/GetTurnOptions', { campaignId, encounterId, combatantId });
+  expect(res.ok(), await res.text()).toBeTruthy();
+  const { options } = (await res.json()) as { options: { attacks: { attack: { key: string; namePt: string } }[] } };
+  return Object.fromEntries(options.attacks.map((a) => [a.attack.namePt, a.attack.key]));
+}
+
+// The last thing done in the combat, undone by the master, as the log's "Desfazer última ação" does.
+async function undoLast(master: Page, campaignId: string, encounterId: string): Promise<Encounter> {
+  const res = await callRPC(master, 'meurpg.play.v1.CombatService/ListCombatLog', { campaignId, encounterId });
+  expect(res.ok(), await res.text()).toBeTruthy();
+  return combatRPC(master, 'UndoLastAction', { campaignId, encounterId, expectedEventId: (await res.json()).undoableEventId });
+}
+
+// Each state of the commanded creature's page, as its owner reads it (#874): outside the owner's turn, the hit whose damage
+// waits, the order the master undid, done for the turn, too far, the bonus action spent elsewhere and the owner at 0 PV.
+async function scanCreatureStates(browser: Browser, colorScheme: 'light' | 'dark'): Promise<void> {
+  const contexts = await Promise.all(
+    (['Mestre Teste', 'Jogador Teste', 'E-mail Não Verificado'] as const).map((user) =>
+      browser.newContext({ storageState: authStatePath(user), colorScheme, viewport: { width: 390, height: 844 } }),
+    ),
+  );
+  const [m, p, t] = await Promise.all(contexts.map((c) => c.newPage()));
+  const block = p.locator('app-creature-block');
+  // The block's own line; the rows under it repeat its reason.
+  const why = (text: string | RegExp) => block.locator('p.why').filter({ hasText: text });
+  const tab = p.getByRole('tablist', { name: 'O que você joga' }).getByRole('tab', { name: /Canhão/ });
+  let campaignId = '';
+  const state = async (screen: string, tabWord: string, shown: Locator) => {
+    for (const width of [390, 768, 1280]) {
+      await p.setViewportSize({ width, height: width < 768 ? 844 : 800 });
+      await expect(tab).toContainText(tabWord);
+      await expect(shown).toBeVisible();
+      await expectScreenPasses(p, `${screen} (${colorScheme}, ${width}px)`);
+    }
+    await p.setViewportSize({ width: 390, height: 844 });
+  };
+  try {
+    await Promise.all([m.goto('/'), p.goto('/'), t.goto('/')]);
+    const table = await tableForCreatureCombat(m, p, t, `Acessibilidade estados do canhão ${Date.now()}`, { extraPreparedSpellKeys: ['spell:healing-word'] });
+    campaignId = table.campaignId;
+    await summonCannon(m, p, campaignId, table.heroId);
+    await beginCreatureCombat(m, table, { Sálvia: p, Toren: t }, { Toren: 20, Sálvia: 12, 'Capitão Goblin': 5, 'Goblin 1': 4, 'Goblin 2': 3 }, {
+      'Canhão': [6, 8],
+      'Capitão Goblin': [21, 3],
+      'Goblin 1': [18, 5],
+      'Goblin 2': [20, 7],
+    });
+    await p.goto(sessionRoute(campaignId));
+    await tab.click();
+    await state('O canhão fora da vez da dona', 'Espera a sua vez', why('Só na sua vez.'));
+
+    let enc = await passTurnsToAndWait(m, campaignId, 'Sálvia', p);
+    // A turn of the owner's opens on the owner's own tab.
+    await tab.click();
+    const id = (label: string) => enc.combatants.find((c) => c.label === label)!.id;
+    const cannonId = id('Canhão');
+    const keys = await attackKeysOf(p, campaignId, enc.id, cannonId);
+    const attack = async (name: string, target: string, d20Face: number) =>
+      waitForEncounterRevision(p, await combatRPC(p, 'RollAttack', { campaignId, encounterId: enc.id, attackerId: cannonId, attackKey: keys[name], targetId: id(target), idempotencyKey: crypto.randomUUID(), d20Face }));
+
+    // A natural 20 always hits: the damage is left to roll.
+    await attack('Disparo', 'Goblin 1', 20);
+    await expect(block.getByRole('button', { name: 'Rolar o dano: Canhão' })).toBeVisible();
+    await state('O canhão acertou e o dano falta', 'Age agora', block.locator('.owed').getByText('Falta rolar o dano do ataque do Canhão.'));
+
+    await waitForEncounterRevision(p, await undoLast(m, campaignId, enc.id));
+    await state('O mestre desfez o ataque do canhão', 'Com o seu bônus', block.locator('.undone').getByText('O mestre desfez o ataque do Canhão: a sua ação bônus voltou.'));
+
+    // The whole movement (25 ft) walked and both attacks of its action spent on a natural 1. The second is a blow, so a goblin
+    // stands beside where it stops.
+    // A move reaches the page as a square only, with no revision: the attack's read brings the movement spent.
+    await combatRPC(p, 'MoveCombatant', { campaignId, encounterId: enc.id, combatantId: cannonId, col: 11, row: 8 });
+    await attack('Disparo', 'Goblin 1', 1);
+    await combatRPC(m, 'MoveCombatant', { campaignId, encounterId: enc.id, combatantId: id('Goblin 2'), col: 12, row: 8, forced: true });
+    await attack('Pancada', 'Goblin 2', 1);
+    await state('O canhão que já andou e atacou', 'Já agiu', why('O Canhão já andou e atacou neste turno.'));
+
+    await combatRPC(m, 'EndTurn', { campaignId, encounterId: enc.id, expectedCombatantId: id('Sálvia'), discardPendingDamage: true });
+    enc = await passTurnsToAndWait(m, campaignId, 'Sálvia', p);
+    await tab.click();
+    // The master's forced move reaches an open page as a square only: the owner loads the session again to read the order.
+    const forced = (col: number, row: number) =>
+      combatRPC(m, 'MoveCombatant', { campaignId, encounterId: enc.id, combatantId: cannonId, col, row, forced: true });
+    const far = squareFarFrom(enc, 'Sálvia', 13);
+    await forced(far.col, far.row);
+    await p.goto(sessionRoute(campaignId));
+    await tab.click();
+    await state('O canhão longe demais', 'Longe demais', why(/Longe\s+demais:\s+ele\s+obedece\s+a\s+até\s+18\s*m\s+de\s+Sálvia\./));
+    await forced(11, 8);
+
+    // Palavra Curativa costs the bonus action, so none is left for the creature.
+    await waitForEncounterRevision(
+      p,
+      await combatRPC(p, 'CastSpell', { campaignId, encounterId: enc.id, casterId: id('Sálvia'), spellKey: 'spell:healing-word', slot: { level: 1 }, targets: [{ combatantId: id('Toren') }], idempotencyKey: crypto.randomUUID(), rollInApp: true }),
+    );
+    await state('O canhão sem a ação bônus', 'Sem ação bônus', why('Ação bônus já usada'));
+
+    await adjustVitalsRPC(m, campaignId, table.heroId, { hitPointsCurrent: 0 });
+    await state('O canhão com a dona a 0 PV', 'Sem ação bônus', why('Sálvia não pode agir: o Canhão não recebe ordem.'));
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await Promise.all(contexts.map((c) => c.close()));
+  }
+}
+
+for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
+  test(`os estados da criatura comandada passam no axe e nas conferências de layout no tema ${theme}`, { tag: ['@a11y', '@MR-037'] }, async ({ browser }) => {
+    test.setTimeout(360_000);
+    await scanCreatureStates(browser, colorScheme);
+  });
 }
 
 for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {

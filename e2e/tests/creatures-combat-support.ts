@@ -77,6 +77,8 @@ export interface CreatureCombatOptions {
   nanquim?: boolean;
   /** Selene has Diabrete, the imp of her pact (the ritual: no slot). */
   diabrete?: boolean;
+  /** Spells the first player's sheet prepares beyond its hero's own. */
+  extraPreparedSpellKeys?: string[];
 }
 
 /** The first player's character of each hero: its build and the choices of its sheet. */
@@ -101,7 +103,8 @@ export async function tableForCreatureCombat(master: Page, heroPlayer: Page, tor
   await join(master, heroPlayer, campaignId);
   const { build, sheet } = HEROES[options.hero ?? 'salvia'];
   const heroBody = characterRpcBody('PLAYER', build) as { sheet: { full: object } };
-  heroBody.sheet.full = { ...heroBody.sheet.full, ...sheet };
+  const prepared = [...((sheet as { preparedSpellKeys?: string[] }).preparedSpellKeys ?? []), ...(options.extraPreparedSpellKeys ?? [])];
+  heroBody.sheet.full = { ...heroBody.sheet.full, ...sheet, ...(prepared.length ? { preparedSpellKeys: prepared } : {}) };
   const hero = await createCharacterRPC(heroPlayer, campaignId, heroBody);
   expect(hero.ok(), await hero.text()).toBeTruthy();
   const heroId = (await hero.json()).character.id as string;
