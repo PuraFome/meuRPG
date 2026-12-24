@@ -2964,6 +2964,11 @@ async function cardOnTurn(m: Page, campaignId: string, label: string): Promise<L
   return card;
 }
 
+/** The card's "Rolar ataque": off while a roll or a damage is out. A scan waits for it to settle. */
+function rollButton(card: Locator): Locator {
+  return card.getByRole('button', { name: 'Rolar ataque' });
+}
+
 async function aimAt(m: Page, card: Locator, target: string): Promise<void> {
   await card.getByRole('combobox', { name: 'Alvo' }).click();
   await m.getByRole('option', { name: new RegExp(`^${target}`) }).click();
@@ -2996,6 +3001,7 @@ async function scanChosenFigures(browser: Browser, colorScheme: 'light' | 'dark'
     await typeD20(card, 19);
     const damage = m.getByRole('group', { name: 'Dano de Wight em Duergar' });
     await expect(damage).toContainText('Espada longa · 1d10 + 2, duas mãos');
+    await expect(rollButton(card)).toBeDisabled();
     await expectScreenPasses(m, `O cartão do dano diz a figura ${where}`);
 
     card = await cardOnTurn(m, campaignId, 'Duergar');
@@ -3051,6 +3057,7 @@ async function scanFiguresTheAppReads(browser: Browser, colorScheme: 'light' | '
     await typeD20(card, 19);
     const flat = m.getByRole('group', { name: 'Dano de Rato em Ettercap' });
     await expect(flat).toContainText('Dano fixo de 1: não há dado para rolar.');
+    await expect(rollButton(card)).toBeDisabled();
     await expectScreenPasses(m, `O dano fixo não pede dado ${where}`);
     await flat.getByRole('button', { name: 'Calcular o dano' }).click();
     // As any damage the app rolls for an NPC, it is applied at once.
@@ -3065,6 +3072,7 @@ async function scanFiguresTheAppReads(browser: Browser, colorScheme: 'light' | '
     await typeD20(card, 19);
     await expect(card).toContainText('Acertou');
     await expect(m.getByRole('group', { name: 'Dano de Ettercap em Rato' })).toHaveCount(0);
+    await expect(rollButton(card)).toBeEnabled();
     await expectScreenPasses(m, `Um acerto sem dano não abre cartão ${where}`);
 
     card = await cardOnTurn(m, campaignId, 'Homem-tigre');
@@ -3126,17 +3134,34 @@ async function scanHitReminders(browser: Browser, colorScheme: 'light' | 'dark',
     await openSessionPage(m, campaignId);
     await waitForEncounterRevision(m, enc);
     await openSessionPage(p, campaignId);
+    const playerLog = await openCombatLog(p);
     const reminder = m.getByTestId('hit-reminder');
+    const said = m.getByTestId('reminder-said');
+    const rest = 'O app não faz o resto deste ataque: leia e resolva na mesa.';
+    const noDamage = 'O ataque Teia acertou e não tem dano. O app não faz o resto: leia e resolva na mesa.';
+    const atZero = `Pensantus caiu a 0 PV. ${rest}`;
+
+    /** The player read what the hit brings him, and nothing of the reminder. */
+    const playerReads = async (line: RegExp) => {
+      await expect(playerLog).toContainText(line);
+      await expect(p.getByTestId('hit-reminder')).toHaveCount(0);
+      await expect(p.getByTestId('reminder-said').filter({ hasText: /./ })).toHaveCount(0);
+      await expect(p.locator('body')).not.toContainText('lembrete');
+      await expect(p.locator('body')).not.toContainText('Texto do SRD');
+    };
 
     /** The text behind its button, opened in place with the focus left on it. */
     const openText = async (scope: Locator, name: string) => {
       const button = scope.getByRole('button', { name, exact: true });
       await expect(button).toHaveAttribute('aria-expanded', 'false');
+      const panel = m.locator(`[id="${await button.getAttribute('aria-controls')}"]`);
+      await expect(panel).toBeHidden();
       await button.focus();
       await button.press('Enter');
       await expect(button).toHaveAttribute('aria-expanded', 'true');
       await expect(button).toBeFocused();
-      await expect(scope).toContainText('Texto do SRD, em inglês');
+      await expect(panel).toBeVisible();
+      await expect(panel).toContainText('Texto do SRD, em inglês');
     };
     const hit = async (card: Locator) => {
       await aimAt(m, card, 'Pensantus');
@@ -3145,50 +3170,60 @@ async function scanHitReminders(browser: Browser, colorScheme: 'light' | 'dark',
     const damage = async (card: Locator) => {
       await card.getByRole('button', { name: 'Rolar dano' }).click();
       await card.getByRole('button', { name: /Aplicar \d+ de dano/ }).click();
+      // The reminder may come by the stream before the answer: the card settles first.
+      await expect(m.getByText(/Dano de \d+ aplicado/).first()).toBeAttached();
+      await expect(rollButton(card)).toBeEnabled();
     };
-    const closeReminder = async () => {
-      await reminder.getByRole('button', { name: 'Fechar o lembrete' }).click();
-      await expect(reminder).toHaveCount(0);
-    };
+    const closeButton = (attack: string) => reminder.getByRole('button', { name: new RegExp(`^Fechar o lembrete: ${attack},`) });
 
     let card = await openNpcCard(m, campaignId, 'Sombra');
     await expect(card).toContainText('O texto diz algo que o app não calcula: leia o lembrete.');
     await openText(card, 'Texto do SRD de Drenar força');
     await expectScreenPasses(m, `O texto aberto no cartão do NPC ${where}`);
+    await expect(said).toHaveText('');
     await hit(card);
     await damage(card);
-    await expect(reminder.getByRole('status')).toHaveText('O app não faz o resto deste ataque: leia e resolva na mesa.');
-    await expect(reminder).toContainText('Texto do SRD, em inglês');
+    await expect(said).toHaveText(rest);
+    await expect(reminder.getByText(rest)).toBeVisible();
+    await expect(reminder.getByText('Texto do SRD, em inglês')).toBeVisible();
     await expectScreenPasses(m, `O lembrete depois do acerto da Sombra ${where}`);
-    await expect(p.getByTestId('hit-reminder')).toHaveCount(0);
-    await expect(p.locator('body')).not.toContainText('lembrete');
-    await expect(p.locator('body')).not.toContainText('Texto do SRD');
-    await closeReminder();
+    await playerReads(/Sombra\s*(ataca|atira)[^:]*Pensantus[^:]*: acertou, \d+ de dano/);
 
     card = await cardOnTurn(m, campaignId, 'Ettercap');
     await pickRadio(card, /^Teia/);
     await hit(card);
-    await expect(reminder.getByRole('status')).toHaveText('O ataque Teia acertou e não tem dano. O app não faz o resto: leia e resolva na mesa.');
-    await expectScreenPasses(m, `O lembrete de um ataque sem dano ${where}`);
-    await closeReminder();
+    await expect(said).toHaveText(noDamage);
+    await expect(reminder).toHaveCount(2);
+    await expect(reminder.getByText(noDamage)).toBeVisible();
+    await expect(rollButton(card)).toBeEnabled();
+    await expectScreenPasses(m, `Dois lembretes, um de um ataque sem dano ${where}`);
+    await playerReads(/Ettercap\s*(ataca|atira)[^:]*Pensantus[^:]*: acertou/);
+    await closeButton('Drenar força').click();
+    await expect(reminder).toHaveCount(1);
+    await expect(closeButton('Teia')).toBeFocused();
 
     card = await cardOnTurn(m, campaignId, 'Centopeia');
     await hit(card);
     await damage(card);
     const save = m.getByTestId('hit-rider');
+    await expect(reminder).toHaveCount(1);
     await openText(save, 'Texto do SRD de Mordida');
-    await expectScreenPasses(m, `O texto aberto no cartão do teste ${where}`);
+    await expectScreenPasses(m, `O texto aberto no cartão do teste, ao lado de um lembrete ${where}`);
     await save.getByRole('button', { name: /^Dispensar / }).click();
     await expect(save).toHaveCount(0);
+    await closeButton('Teia').click();
+    await expect(reminder).toHaveCount(0);
+    // With no offer left the focus goes on to the order, which is its own tab on a phone.
+    await openTurn(m);
 
     await adjustVitalsRPC(m, campaignId, t.table.characterId, { hitPointsCurrent: 1 });
     card = await cardOnTurn(m, campaignId, 'Vulto');
     await hit(card);
     await damage(card);
-    await expect(reminder.getByRole('status')).toHaveText('Pensantus caiu a 0 PV. O app não faz o resto deste ataque: leia e resolva na mesa.');
+    await expect(said).toHaveText(atZero);
+    await expect(reminder.getByText(atZero)).toBeVisible();
     await expectScreenPasses(m, `O lembrete com o alvo a 0 PV ${where}`);
-    await expect(p.getByTestId('hit-reminder')).toHaveCount(0);
-    await expect(p.locator('body')).not.toContainText('lembrete');
+    await playerReads(/Vulto\s*(ataca|atira)[^:]*Pensantus[^:]*: acertou, \d+ de dano/);
   } finally {
     await player.close();
     await t.done();
