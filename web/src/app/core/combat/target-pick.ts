@@ -3,6 +3,7 @@ import type { Attack } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { tight } from '../format/text';
 import { listing } from './cover';
 import { damageText } from './combat-options';
+import { cantripAddsLine } from './cantrip-line';
 import { type TargetRule, pickLimit } from './cast-flow';
 
 /**
@@ -193,5 +194,5 @@ export function attackNumbers(attack: Attack): string {
     attack.saveDc > 0
       ? `CD ${attack.saveDc}`
       : `${attack.attackBonus < 0 ? '−' : '+'}${Math.abs(attack.attackBonus)} para acertar`;
-  return tight([bonus, damageText(attack)].filter(Boolean).join(' · '));
+  return tight([bonus, damageText(attack), cantripAddsLine(attack)].filter(Boolean).join(' · '));
 }

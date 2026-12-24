@@ -1,3 +1,4 @@
+import { cantripAddsLine } from '../../../../core/combat/cantrip-line';
 import { cantripNames } from '../../../../core/combat/second-creature';
 import { spacedDice } from '../../../../core/combat/combat-options';
 import type { AttackSheetData } from './attack-sheet-types';
@@ -48,12 +49,14 @@ export function headingSubtitle(h: Heading): string {
   return h.data.attack.castSpellKey ? cantripLine(who ?? '', h) : h.detail;
 }
 
-/** "Faísca · com Adaga · +6 · 1d4 + 3 perfurante": a cantrip made with a weapon, the spell being in the title. */
+/** "Brisa · com Adaga · +6 · 1d4 + 3 perfurante · Truque · +1d8 trovejante no acerto": a cantrip made with a weapon, the spell
+ * being in the title; the end is what it adds (#868). */
 function cantripLine(who: string, h: Heading): string {
   const a = h.data.attack;
   const bonus = `${a.attackBonus < 0 ? '−' : '+'}${Math.abs(a.attackBonus)}`;
   const weapon = cantripNames(h.name).weapon;
-  return [who, weapon && `com ${weapon}`, bonus, `${spacedDice(a.damage)} ${a.damageTypePt}`]
+  const damage = `${spacedDice(a.damage)} ${a.damageTypePt}`;
+  return [who, weapon && `com ${weapon}`, bonus, damage, cantripAddsLine(a)]
     .filter(Boolean)
     .join(' · ');
 }

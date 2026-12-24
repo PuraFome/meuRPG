@@ -400,11 +400,6 @@ export function endTurnIsPrimary(own: { actionUsed: boolean; bonusActionUsed: bo
   return own.actionUsed && own.bonusActionUsed;
 }
 
-/** The tags under an attack's name: "Truque" for a cantrip (its economy has its own mark). */
-export function attackTagsOf(o: AttackOption): string[] {
-  return o.attack && isCantrip(o.attack) ? ['Truque'] : [];
-}
-
 /** The counting magic bonus (0 to 3) the server says is inside an attack option's numbers; 0 when it says none. */
 export function magicBonusOf(o: AttackOption | undefined): number {
   return o?.magicBonus ?? 0;

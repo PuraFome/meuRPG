@@ -61,6 +61,11 @@ export class CombatColumn {
   /** The shield's own line carries why it is idle, so the note below the numbers is left out. */
   protected readonly shieldNote = computed(() => shieldNoteShown(this.sheet()));
   /** The marks of an attack's row: a counting +N takes the place of "Mágica". */
+  /** The lines under the damage that a throw and a weapon cantrip add (#868), in that order. */
+  protected underDamage(atk: AttackVm): string[] {
+    return [atk.throwText, atk.cantripText].filter((line): line is string => !!line);
+  }
+
   protected marksFor(atk: AttackVm) {
     return attackMarksFor(atk.marks, atk.magicBonus);
   }

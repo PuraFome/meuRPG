@@ -23,6 +23,7 @@ import {
   spellLine,
   takesWholeAction,
 } from './combat-options';
+import { cantripLineOf } from './cantrip-line';
 
 /**
  * The words and the choices of "Preparar" (#582, boards 582-01, 582-02 and 582-09): the Ready sheet's kinds and lists, the
@@ -245,6 +246,7 @@ export function readySpellRows(
               : '',
           damageText(o.attack!),
           rangeText(o.attack!),
+          cantripLineOf(o.attack!).note,
         ].filter(Boolean),
       ),
     ),

@@ -28,6 +28,7 @@ import { ABILITY_FROM_GEN } from '../../core/characters/ability-gen';
 import { SkillProficiency } from '../../core/characters/character-labels';
 import { metersWithFeet } from '../../core/units';
 import { gripDice, throwLine, versatileLine } from '../../core/combat/combat-options';
+import { cantripAddsLine } from '../../core/combat/cantrip-line';
 import { AbilityKey, CharacterState, ReviewStatus } from '../../core/characters/characters.types';
 import { damageTypeFromGen } from '../../core/characters/damage-type-gen';
 import {
@@ -121,6 +122,7 @@ function toAttackVm(attack: GenAttack): AttackVm {
     damageTypePt: attack.damageTypePt,
     versatileLine: versatileLine(attack),
     throwText: throwLine(attack),
+    cantripText: cantripAddsLine(attack),
     damageNotePt: attack.damageNotePt,
     saveDc: attack.saveDc,
     saveAbility: attack.saveDc > 0 ? ABILITY_FROM_GEN[attack.saveAbility] : null,

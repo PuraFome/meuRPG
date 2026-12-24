@@ -2,6 +2,8 @@ import { Component, input, output } from '@angular/core';
 
 import type { Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { attackDetail, attackTitle } from '../../../../core/combat/combat-options';
+import { cantripLineOf } from '../../../../core/combat/cantrip-line';
+import { joinDots } from '../../../../core/format/text';
 
 /** The NPC's attacks as radio rows (E6-11): "Cimitarra +5" and under it the
  * dice, the type and the reach. Native radios under the cards, so the arrows
@@ -24,6 +26,9 @@ import { attackDetail, attackTitle } from '../../../../core/combat/combat-option
           <span class="atk__text">
             <b class="atk__name">{{ title(a) }}</b>
             <span class="atk__detail">{{ detail(a) }}</span>
+            @if (note(a)) {
+              <span class="atk__detail">{{ note(a) }}</span>
+            }
           </span>
         </label>
       }
@@ -38,6 +43,11 @@ export class AttackChoice {
   readonly pick = output<string>();
 
   protected readonly title = attackTitle;
+  /** Under the name: "Truque" for a cantrip, then the dice, the type and the reach (the bonus is beside the name). */
   protected readonly detail = (a: Attack) =>
-    attackDetail(a, true).split(' · ').slice(1).join(' · ');
+    joinDots(
+      [cantripLineOf(a).mark, ...attackDetail(a, true).split(/\s·\s/).slice(1)].filter(Boolean),
+    );
+  /** What a cantrip made with a weapon adds; empty for any other attack. */
+  protected readonly note = (a: Attack) => cantripLineOf(a).note;
 }
