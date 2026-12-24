@@ -75,7 +75,8 @@ test(
       }
 
       // Toren's turn: the Goblin is beside, so the shot is rolled with two d20s.
-      await combatRPC(m, 'EndTurn', { campaignId, encounterId: begun.id, expectedCombatantId: id('Goblin'), discardPendingDamage: true });
+      const ended = await combatRPC(m, 'EndTurn', { campaignId, encounterId: begun.id, expectedCombatantId: id('Goblin'), discardPendingDamage: true });
+      await waitForEncounterRevision([m, p], ended);
       await expect(panel.getByText('Junto de Toren e Brisa')).toBeVisible();
       await p.getByRole('button', { name: 'Atacar com Arco longo' }).first().click();
       await p.getByRole('radiogroup').getByText('Goblin', { exact: true }).click();
