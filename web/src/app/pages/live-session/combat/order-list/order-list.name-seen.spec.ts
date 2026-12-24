@@ -20,6 +20,7 @@ const acolyte = (over: Partial<Combatant> = {}) =>
     concentrating: true,
     concentrationSpell: 'spell:bless',
     concentrationSpellNamePt: 'Bênção',
+    concentrationNameSeen: false,
     ...over,
   } as never);
 
@@ -47,7 +48,7 @@ function setup(c: Combatant, send?: SendNameSeen, others: Combatant[] = []) {
 describe("the master's line of a concentration", () => {
   afterEach(() => document.body.replaceChildren());
 
-  it('starts not seen for an enemy, with the eye crossed out', () => {
+  it('draws the eye crossed out, with the hint of a hidden name, when the server says not seen', () => {
     const { el, eye, hint } = setup(acolyte());
     expect(eye()?.getAttribute('aria-label')).toBe('Mostrar Bênção aos jogadores');
     expect(eye()?.textContent?.trim()).toBe('visibility_off');
@@ -57,14 +58,22 @@ describe("the master's line of a concentration", () => {
     expect(el.querySelector('.hint')?.getAttribute('role')).toBe('status');
   });
 
-  it('starts seen for the party, and the choice of the server wins over the side', () => {
-    const { el, eye, hint, show } = setup(acolyte({ side: CombatantSide.PARTY }));
+  it('draws the eye from what the server says the players read', () => {
+    const { el, eye, hint, show } = setup(acolyte({ concentrationNameSeen: true }));
     expect(eye()?.getAttribute('aria-label')).toBe('Esconder Bênção dos jogadores');
     expect(eye()?.textContent?.trim()).toBe('visibility');
     expect(el.querySelector('.row__conc--seen')).not.toBeNull();
     expect(hint()).toBe('Os jogadores veem o nome da magia.');
 
     show(acolyte({ side: CombatantSide.PARTY, concentrationNameSeen: false }));
+    expect(hint()).toBe('Só você vê o nome da magia.');
+  });
+
+  it('draws the eye crossed out for an ally whose name the players do not read', () => {
+    const { el, eye, hint } = setup(acolyte({ side: CombatantSide.PARTY }));
+    expect(eye()?.textContent?.trim()).toBe('visibility_off');
+    expect(eye()?.getAttribute('aria-label')).toBe('Mostrar Bênção aos jogadores');
+    expect(el.querySelector('.row__conc--seen')).toBeNull();
     expect(hint()).toBe('Só você vê o nome da magia.');
   });
 
@@ -213,6 +222,7 @@ describe("the master's line of a concentration", () => {
       side: CombatantSide.PARTY,
       characterId: 'sc',
       concentrationSpellNamePt: 'Conjurar Animais',
+      concentrationNameSeen: true,
     } as never);
     const wolf = (id: string, label: string) =>
       combatant({

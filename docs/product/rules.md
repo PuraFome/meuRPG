@@ -749,6 +749,7 @@ The master sets a combatant's conditions and ends concentration; a player ends o
 Everyone who sees a combatant reads that it is concentrating.
 The master and the combatant's own player read the name of the spell.
 The others read the name of the party's and not of an enemy's, until the master chooses for that combatant.
+Until then, the others do not read the name of a concentration while it holds an effect the master hid.
 The master's choice holds until the combat ends, through later concentrations.
 A readied spell's concentration is read only by the master and the readier's player (RN-10).
 When a concentrating character takes damage, the game asks its owner for the concentration save: Constitution against DC 10 or half the damage, whichever is higher (RN-31).

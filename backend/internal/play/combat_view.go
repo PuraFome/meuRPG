@@ -556,7 +556,7 @@ func (r combatantReader) read(c playdb.Combatant) *playv1.Combatant {
 	if c.Kind == kindPlayer { // a creature's character_id is its owner's: never the owner's vitals
 		vit = r.vitals[c.CharacterID]
 	}
-	p := combatantToProto(c, v, r.ties[c.ID], vit, r.armorClass[sheetKey(c)], r.npcs[sheetKey(c)].portrait, actsNow(e, c), r.names, r.standing[c.ID])
+	p := combatantToProto(c, d.states, v, r.ties[c.ID], vit, r.armorClass[sheetKey(c)], r.npcs[sheetKey(c)].portrait, actsNow(e, c), r.names, r.standing[c.ID])
 	mountFor(p, c, d.cs, v)
 	if v.master {
 		r.masterView(p, c)
@@ -598,10 +598,10 @@ func (r combatantReader) masterView(p *playv1.Combatant, c playdb.Combatant) {
 // its sheet's portrait, for the master's copy only (0 and "" when unknown).
 // onTurn says it acts now: it is in the group on turn and its part has not
 // ended, in a running combat.
-func combatantToProto(c playdb.Combatant, v combatViewer, tieUnresolved bool, vitals *playv1.CharacterVitals, armorClass int32, portrait string, onTurn bool, names func(key string) string, standing grid.Surface) *playv1.Combatant {
+func combatantToProto(c playdb.Combatant, states []playdb.CombatantState, v combatViewer, tieUnresolved bool, vitals *playv1.CharacterVitals, armorClass int32, portrait string, onTurn bool, names func(key string) string, standing grid.Surface) *playv1.Combatant {
 	controls := v.owns(c)          // the caller's player plays it: their character or its creature
 	detail := v.master || controls // the numbers of the turn: the master's and the player's
-	out := publicCombatant(c, v, controls)
+	out := publicCombatant(c, states, v, controls)
 	for _, key := range c.Conditions {
 		out.ConditionNamesPt = append(out.ConditionNamesPt, names(key))
 	}
@@ -637,14 +637,14 @@ func combatantToProto(c playdb.Combatant, v combatViewer, tieUnresolved bool, vi
 		out.HitPointsMaxBonus = c.HpMaxBonus
 	}
 	if v.master {
-		masterFields(out, c, tieUnresolved, vitals, armorClass, portrait)
+		masterFields(out, c, states, tieUnresolved, vitals, armorClass, portrait)
 	}
 	out.State = stateWordFor(out.State, c, v, vitals)
 	return out
 }
 
 // publicCombatant is the Combatant with what every viewer who sees it reads.
-func publicCombatant(c playdb.Combatant, v combatViewer, controls bool) *playv1.Combatant {
+func publicCombatant(c playdb.Combatant, states []playdb.CombatantState, v combatViewer, controls bool) *playv1.Combatant {
 	out := &playv1.Combatant{
 		Id:             c.ID,
 		Label:          c.Label,
@@ -662,7 +662,7 @@ func publicCombatant(c playdb.Combatant, v combatViewer, controls bool) *playv1.
 		Size:           sizeProto(c.Size),
 		CoverMark:      apiwords.CoverDegree(markKeyOf(c)),
 	}
-	if v.readsConcentrationName(c) {
+	if v.readsConcentrationName(c, states) {
 		out.ConcentrationSpell = conv.OrZero(c.ConcentrationSpell)
 	}
 	if v.deathHiddenFrom(c) {
@@ -707,10 +707,12 @@ func characterFormsFor(out *playv1.Combatant, c playdb.Combatant, vitals *playv1
 }
 
 // masterFields are what only the master reads of a combatant.
-func masterFields(out *playv1.Combatant, c playdb.Combatant, tieUnresolved bool, vitals *playv1.CharacterVitals, armorClass int32, portrait string) {
+func masterFields(out *playv1.Combatant, c playdb.Combatant, states []playdb.CombatantState, tieUnresolved bool, vitals *playv1.CharacterVitals, armorClass int32, portrait string) {
 	out.Hidden = c.Hidden
 	out.TieUnresolved = tieUnresolved
-	out.ConcentrationNameSeen = c.ConcentrationNameSeen
+	if concentrationTold(c) { // whether the players read the name now
+		out.ConcentrationNameSeen = new(nameSeenByPlayers(c, states))
+	}
 	if armorClass > 0 {
 		out.ArmorClass = new(armorClass)
 	}

@@ -749,6 +749,7 @@ O mestre define as condições de um combatente e encerra a concentração; o jo
 Quem vê um combatente lê que ele está concentrando.
 O mestre e o jogador do próprio combatente leem o nome da magia.
 Os demais leem o nome se ele é do grupo e não o leem se é inimigo, até o mestre escolher para aquele combatente.
+Até lá, os demais não leem o nome de uma concentração enquanto ela mantém um efeito que o mestre escondeu.
 A escolha do mestre vale até o fim do combate, inclusive nas concentrações seguintes.
 A concentração de uma magia preparada é lida só pelo mestre e pelo jogador de quem a preparou (RN-10).
 Quando um personagem concentrado leva dano, o jogo pede ao dono o teste de resistência de concentração: Constituição contra CD 10 ou metade do dano, o que for maior (RN-31).

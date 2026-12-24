@@ -9,11 +9,7 @@ import {
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 
-import {
-  type Combatant,
-  CombatantSide,
-  ReadiedKind,
-} from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { type Combatant, ReadiedKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import { isPlayer } from '../../../../core/combat/combat-view';
 import { answerLost } from '../../../../core/connect/idempotency';
@@ -74,10 +70,8 @@ export class RowConcentration {
   protected readonly eye = computed(
     () => !this.c().hidden && this.c().readied?.kind !== ReadiedKind.SPELL,
   );
-  /** What the master chose; with no choice, the party's is read and an enemy's is not. */
-  protected readonly seen = computed(
-    () => this.c().concentrationNameSeen ?? this.c().side === CombatantSide.PARTY,
-  );
+  /** Whether the players read the name now, as the server says. */
+  protected readonly seen = computed(() => this.c().concentrationNameSeen ?? false);
   private readonly subject = computed(() => `${this.seen()} ${this.c().concentrationSpell}`);
   /** The warning of a refused change, gone once what is read or the spell changes. */
   protected readonly refused = linkedSignal({ source: this.subject, computation: () => '' });

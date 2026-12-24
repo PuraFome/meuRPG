@@ -53,16 +53,16 @@ func (a *armed) wantConcentration(t *testing.T, when string, u *user, label stri
 			when, label, c.GetConcentrating(), c.GetConcentrationSpell(), c.GetConcentrationSpellNamePt(), concentrating, name)
 	}
 	if u != a.master && c.ConcentrationNameSeen != nil {
-		t.Errorf("%s: a player reads the master's choice %v of %s", when, c.GetConcentrationNameSeen(), label)
+		t.Errorf("%s: a player reads whether the name is seen, %v, of %s", when, c.GetConcentrationNameSeen(), label)
 	}
 }
 
-// wantChoice checks what the master chose, as they read it (nil for nothing).
-func (a *armed) wantChoice(t *testing.T, when, label string, want *bool) {
+// wantSeenNow checks what the master reads of whether the players read the name (nil for no field).
+func (a *armed) wantSeenNow(t *testing.T, when, label string, want *bool) {
 	t.Helper()
 	got := byLabel(t, a.get(t, a.master), label).ConcentrationNameSeen
 	if (got == nil) != (want == nil) || got != nil && *got != *want {
-		t.Errorf("%s: the master reads the choice %v of %s, want %v", when, got, label, want)
+		t.Errorf("%s: the master reads that the players read the name of %s: %v, want %v", when, label, got, want)
 	}
 }
 
@@ -77,7 +77,7 @@ func TestRN22_TheSideDecidesWhoReadsTheNameUntilTheMasterChooses(t *testing.T) {
 	a.wantConcentration(t, "an enemy", a.caio, "Goblin", true, "")
 	a.wantConcentration(t, "an enemy, for the master", a.master, "Goblin", true, teiaName)
 	a.wantConcentration(t, "the party's", a.ana, "Toren", true, teiaName)
-	a.wantChoice(t, "before any choice", "Goblin", nil)
+	a.wantSeenNow(t, "before any choice", "Goblin", new(false))
 
 	a.mustSide(t, e, "Goblin", playv1.CombatantSide_COMBATANT_SIDE_PARTY)
 	a.wantConcentration(t, "once an ally", a.caio, "Goblin", true, teiaName)
@@ -98,8 +98,8 @@ func TestRN22_TheMastersChoiceOfTheNameWins(t *testing.T) {
 	a.wantConcentration(t, "the party's set to not seen", a.ana, "Toren", true, "")
 	a.wantConcentration(t, "their own character", a.caio, "Toren", true, teiaName)
 	a.wantConcentration(t, "the master", a.master, "Toren", true, teiaName)
-	a.wantChoice(t, "chosen", "Goblin", new(true))
-	a.wantChoice(t, "chosen", "Toren", new(false))
+	a.wantSeenNow(t, "chosen", "Goblin", new(true))
+	a.wantSeenNow(t, "chosen", "Toren", new(false))
 
 	a.mustSide(t, e, "Goblin", playv1.CombatantSide_COMBATANT_SIDE_PARTY)
 	a.mustNameSeen(t, e, "Goblin", false)
@@ -114,7 +114,7 @@ func TestRN22_TheMastersChoiceOfTheNameWins(t *testing.T) {
 	a.mustNameSeen(t, e, "Goblin", false)
 	a.concentrate(t, "Goblin", "spell:hold-person")
 	a.wantConcentration(t, "a new concentration", a.caio, "Goblin", true, "")
-	a.wantChoice(t, "a new concentration", "Goblin", new(false))
+	a.wantSeenNow(t, "a new concentration", "Goblin", new(false))
 }
 
 func TestRN10_TheConcentrationOfAReadiedSpellStaysTheOwnersWhateverIsChosen(t *testing.T) {
@@ -131,6 +131,7 @@ func TestRN10_TheConcentrationOfAReadiedSpellStaysTheOwnersWhateverIsChosen(t *t
 		a.wantConcentration(t, "another player", a.caio, "Pensantus", false, "")
 		a.wantConcentration(t, "the owner", a.ana, "Pensantus", true, held)
 		a.wantConcentration(t, "the master", a.master, "Pensantus", true, held)
+		a.wantSeenNow(t, "a readied spell", "Pensantus", nil)
 	}
 }
 
@@ -148,7 +149,7 @@ func TestRN22_ChoosingWhoReadsTheNameIsTheMastersAndRunsOnce(t *testing.T) {
 	if err := a.nameSeen(t, a.master, e, "goblin", newKey(), true); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("a malformed id = %v, want not_found", err)
 	}
-	a.wantChoice(t, "after the refusals", "Goblin", nil)
+	a.wantSeenNow(t, "after the refusals", "Goblin", nil)
 
 	key := newKey()
 	for range 2 {
@@ -191,7 +192,7 @@ func TestUndoKindConcentrationNameSet(t *testing.T) {
 		return n
 	}
 	masters, players := lines(a.master), lines(a.caio)
-	a.mustNameSeen(t, e, "Goblin", false)
+	a.mustNameSeen(t, e, "Goblin", true)
 	if m, p := lines(a.master), lines(a.caio); m != masters || p != players {
 		t.Errorf("the logs have %d and %d lines after the choice, want %d and %d", m, p, masters, players)
 	}
@@ -211,5 +212,6 @@ func TestUndoKindConcentrationNameSet(t *testing.T) {
 			t.Errorf("the undo left %s", l)
 		}
 	}
-	a.wantChoice(t, "after the undo", "Goblin", new(false))
+	a.concentrate(t, "Goblin", webSpell)
+	a.wantSeenNow(t, "after the undo", "Goblin", new(true))
 }

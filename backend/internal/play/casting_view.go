@@ -95,10 +95,14 @@ func (l *castLens) readCarried(ctx context.Context, q *playdb.Queries, m authz.M
 	if err != nil {
 		return fmt.Errorf("list the combatants: %w", err)
 	}
+	states, err := q.ListCombatantStates(ctx, *rows[i].CarriedEncounterID)
+	if err != nil {
+		return fmt.Errorf("list the states: %w", err)
+	}
 	v := viewerOf(m)
 	l.named = map[string]bool{}
 	for _, c := range cs {
-		if !isCreature(c) && (v.sees(c) || v.owns(c)) && v.readsConcentrationName(c) {
+		if !isCreature(c) && (v.sees(c) || v.owns(c)) && v.readsConcentrationName(c, states) {
 			l.named[c.CharacterID] = true
 		}
 	}

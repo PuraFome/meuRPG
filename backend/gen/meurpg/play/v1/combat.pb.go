@@ -7060,10 +7060,10 @@ type Combatant struct {
 	DeathFailures  int32 `protobuf:"varint,27,opt,name=death_failures,json=deathFailures,proto3" json:"death_failures,omitempty"`
 	// The conditions the master marked ("caído", "envenenado"; RN-22), and the
 	// key of the spell it is concentrating on, if any. The key goes to the master,
-	// to the combatant's own player, and to the others when they read the name of
-	// that combatant's concentration (`concentration_name_seen`, else the side:
-	// the party's is read, an enemy's is not). A readied spell holds the
-	// concentration: only the master and the owner get its key (RN-10).
+	// to the combatant's own player, and to the others when the players read the
+	// name of that combatant's concentration now (see `concentration_name_seen`).
+	// A readied spell holds the concentration: only the master and the owner get
+	// its key (RN-10).
 	Conditions         []string `protobuf:"bytes,28,rep,name=conditions,proto3" json:"conditions,omitempty"`
 	ConcentrationSpell string   `protobuf:"bytes,29,opt,name=concentration_spell,json=concentrationSpell,proto3" json:"concentration_spell,omitempty"`
 	// The armor class from its sheet ("CA 15"). Only the master gets it: a
@@ -7336,8 +7336,10 @@ type Combatant struct {
 	// readied spell holds a concentration that only the master and the owner get
 	// (RN-10): false for everybody else.
 	Concentrating bool `protobuf:"varint,152,opt,name=concentrating,proto3" json:"concentrating,omitempty"`
-	// What the master chose with SetConcentrationNameSeen: whether the players read
-	// the name. Unset when nothing was chosen, and the side decides. Only the
+	// Whether the players read the name of the concentration now: what the master
+	// chose with SetConcentrationNameSeen, else true when the combatant is on the
+	// party's side and its concentration holds no effect the master hid. Set while
+	// it concentrates on a spell that others are told of, unset otherwise. Only the
 	// master gets it.
 	ConcentrationNameSeen *bool `protobuf:"varint,153,opt,name=concentration_name_seen,json=concentrationNameSeen,proto3,oneof" json:"concentration_name_seen,omitempty"`
 	unknownFields         protoimpl.UnknownFields

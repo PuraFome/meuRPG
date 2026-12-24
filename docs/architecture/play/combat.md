@@ -309,8 +309,8 @@ The filter runs on the server (`combat_view.go`).
 | Speed, movement left, action, bonus action, reaction | All | Only of their own character |
 | Which character an NPC is a copy of | Yes | No |
 | That a combatant concentrates (`concentrating`) | Yes | Yes; a readied spell's only for their own combatant |
-| The name of what it concentrates on (`concentration_spell`, `concentration_spell_name_pt`) | Yes | Their own combatant's; another's when the master chose seen, or, with nothing chosen, when it is on the party's side |
-| The master's choice (`concentration_name_seen`) | Yes | No |
+| The name of what it concentrates on (`concentration_spell`, `concentration_spell_name_pt`) | Yes | Their own combatant's; another's when the master chose seen, or, with nothing chosen, when it is on the party's side and its concentration holds no effect the master hid |
+| Whether the players read that name now (`concentration_name_seen`) | Yes | No |
 
 ## Idempotency and concurrency
 

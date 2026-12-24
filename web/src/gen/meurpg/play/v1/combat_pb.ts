@@ -1956,10 +1956,10 @@ export type Combatant = Message<"meurpg.play.v1.Combatant"> & {
   /**
    * The conditions the master marked ("caído", "envenenado"; RN-22), and the
    * key of the spell it is concentrating on, if any. The key goes to the master,
-   * to the combatant's own player, and to the others when they read the name of
-   * that combatant's concentration (`concentration_name_seen`, else the side:
-   * the party's is read, an enemy's is not). A readied spell holds the
-   * concentration: only the master and the owner get its key (RN-10).
+   * to the combatant's own player, and to the others when the players read the
+   * name of that combatant's concentration now (see `concentration_name_seen`).
+   * A readied spell holds the concentration: only the master and the owner get
+   * its key (RN-10).
    *
    * @generated from field: repeated string conditions = 28;
    */
@@ -2573,8 +2573,10 @@ export type Combatant = Message<"meurpg.play.v1.Combatant"> & {
   concentrating: boolean;
 
   /**
-   * What the master chose with SetConcentrationNameSeen: whether the players read
-   * the name. Unset when nothing was chosen, and the side decides. Only the
+   * Whether the players read the name of the concentration now: what the master
+   * chose with SetConcentrationNameSeen, else true when the combatant is on the
+   * party's side and its concentration holds no effect the master hid. Set while
+   * it concentrates on a spell that others are told of, unset otherwise. Only the
    * master gets it.
    *
    * @generated from field: optional bool concentration_name_seen = 153;

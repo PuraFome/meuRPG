@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
@@ -27,17 +28,33 @@ func (v combatViewer) readsConcentration(c playdb.Combatant) bool {
 }
 
 // readsConcentrationName says the viewer reads the name of what the combatant concentrates on: the
-// master and the owner always, anyone else as the master chose, or by the side when nothing was chosen.
-func (v combatViewer) readsConcentrationName(c playdb.Combatant) bool {
+// master and the owner always, anyone else when the players do (nameSeenByPlayers). states are all the
+// rows of the combat, as they are stored.
+func (v combatViewer) readsConcentrationName(c playdb.Combatant, states []playdb.CombatantState) bool {
 	switch {
 	case v.readsEveryConcentrationOf(c):
 		return true
 	case !v.readsConcentration(c):
 		return false
-	case c.ConcentrationNameSeen != nil:
+	}
+	return nameSeenByPlayers(c, states)
+}
+
+// nameSeenByPlayers says the players who do not own the combatant read the name of what it concentrates on:
+// as the master chose, else when it is on the party's side and its concentration holds no effect the master hid.
+func nameSeenByPlayers(c playdb.Combatant, states []playdb.CombatantState) bool {
+	if c.ConcentrationNameSeen != nil {
 		return *c.ConcentrationNameSeen
 	}
-	return c.Side == sidePartyKey
+	return c.Side == sidePartyKey && !holdsHiddenEffect(states, c.ID)
+}
+
+// holdsHiddenEffect says the caster's concentration holds an effect the master hid from the players. An effect
+// only its bearer's player reads is not a hidden one.
+func holdsHiddenEffect(states []playdb.CombatantState, casterID string) bool {
+	return slices.ContainsFunc(states, func(st playdb.CombatantState) bool {
+		return isEffect(st) && st.Concentration && !st.PlayerVisible && conv.OrZero(st.SourceID) == casterID
+	})
 }
 
 // SetConcentrationNameSeen implements playv1connect.CombatServiceHandler.
