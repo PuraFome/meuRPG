@@ -1223,8 +1223,6 @@ type CombatServiceClient interface {
 	// can be undone: any later event (a turn passing, a move, a correction of
 	// the vitals) leaves nothing to undo (NOTHING_TO_UNDO).
 	//
-	// A "Deixar passar" of a readied action that closed a question nobody could answer is not undone (NOTHING_TO_UNDO).
-	//
 	// An undo writes back the hit points, temporary hit points, Wild Shape pool and defeat the
 	// action changed only if each of them still holds what the action left. If something
 	// else changed one since, the whole undo is refused and nothing is written. It writes
@@ -1726,8 +1724,6 @@ type CombatServiceClient interface {
 	//     WRONG_DICE_MODE.
 	// REACTION_USED is a player's: the master is warned instead (MasterRuleWarning). A READIED window alone refuses
 	// both, unless the master confirmed the spent reaction when they fired it.
-	// A READIED window whose use waits for a question answers REACTION_PENDING, except to the master's PASS when the
-	// question can no longer be answered (`ReactionWindow.pass_only`): the question closes with the pass.
 	AnswerReaction(context.Context, *connect.Request[v1.AnswerReactionRequest]) (*connect.Response[v1.AnswerReactionResponse], error)
 	// MarkReactionRolling says the reactor's player is using an optional reaction and
 	// is rolling its die now (a physical die takes a while to type). It sets
@@ -3830,8 +3826,6 @@ type CombatServiceHandler interface {
 	// can be undone: any later event (a turn passing, a move, a correction of
 	// the vitals) leaves nothing to undo (NOTHING_TO_UNDO).
 	//
-	// A "Deixar passar" of a readied action that closed a question nobody could answer is not undone (NOTHING_TO_UNDO).
-	//
 	// An undo writes back the hit points, temporary hit points, Wild Shape pool and defeat the
 	// action changed only if each of them still holds what the action left. If something
 	// else changed one since, the whole undo is refused and nothing is written. It writes
@@ -4333,8 +4327,6 @@ type CombatServiceHandler interface {
 	//     WRONG_DICE_MODE.
 	// REACTION_USED is a player's: the master is warned instead (MasterRuleWarning). A READIED window alone refuses
 	// both, unless the master confirmed the spent reaction when they fired it.
-	// A READIED window whose use waits for a question answers REACTION_PENDING, except to the master's PASS when the
-	// question can no longer be answered (`ReactionWindow.pass_only`): the question closes with the pass.
 	AnswerReaction(context.Context, *connect.Request[v1.AnswerReactionRequest]) (*connect.Response[v1.AnswerReactionResponse], error)
 	// MarkReactionRolling says the reactor's player is using an optional reaction and
 	// is rolling its die now (a physical die takes a while to type). It sets

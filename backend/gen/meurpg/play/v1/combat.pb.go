@@ -28608,10 +28608,7 @@ type ReactionWindow struct {
 	//	*ReactionWindow_EffectSave
 	Prompt isReactionWindow_Prompt `protobuf_oneof:"prompt"`
 	// Only the master: the window holds nothing, and the combat goes on while it is open.
-	HoldsNothing bool `protobuf:"varint,46,opt,name=holds_nothing,json=holdsNothing,proto3" json:"holds_nothing,omitempty"`
-	// Only the master, on a READIED window whose use waits (`answer_now` false) for a question of its roller that can no
-	// longer be answered, because its target is not one the roller is shown: AnswerReaction takes PASS, never USE.
-	PassOnly      bool `protobuf:"varint,47,opt,name=pass_only,json=passOnly,proto3" json:"pass_only,omitempty"`
+	HoldsNothing  bool `protobuf:"varint,46,opt,name=holds_nothing,json=holdsNothing,proto3" json:"holds_nothing,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -28937,13 +28934,6 @@ func (x *ReactionWindow) GetEffectSave() *EffectSavePrompt {
 func (x *ReactionWindow) GetHoldsNothing() bool {
 	if x != nil {
 		return x.HoldsNothing
-	}
-	return false
-}
-
-func (x *ReactionWindow) GetPassOnly() bool {
-	if x != nil {
-		return x.PassOnly
 	}
 	return false
 }
@@ -35944,7 +35934,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x0ftarget_defeated\x18\t \x01(\bR\x0etargetDefeated\"F\n" +
 	"\fReactionWait\x12\x19\n" +
 	"\btitle_pt\x18\x01 \x01(\tR\atitlePt\x12\x1b\n" +
-	"\tdetail_pt\x18\x02 \x01(\tR\bdetailPt\"\xca\x10\n" +
+	"\tdetail_pt\x18\x02 \x01(\tR\bdetailPt\"\xad\x10\n" +
 	"\x0eReactionWindow\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x120\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1c.meurpg.play.v1.ReactionKindR\x04kind\x12<\n" +
@@ -35990,8 +35980,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\tslow_fall\x18- \x01(\v2\x1e.meurpg.play.v1.SlowFallPromptH\x00R\bslowFall\x12C\n" +
 	"\veffect_save\x18( \x01(\v2 .meurpg.play.v1.EffectSavePromptH\x00R\n" +
 	"effectSave\x12#\n" +
-	"\rholds_nothing\x18. \x01(\bR\fholdsNothing\x12\x1b\n" +
-	"\tpass_only\x18/ \x01(\bR\bpassOnlyB\b\n" +
+	"\rholds_nothing\x18. \x01(\bR\fholdsNothingB\b\n" +
 	"\x06prompt\"\xcd\a\n" +
 	"\x0fReactionTrigger\x12\x19\n" +
 	"\bactor_id\x18\x01 \x01(\tR\aactorId\x12\x1f\n" +

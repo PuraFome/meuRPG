@@ -278,8 +278,8 @@ func newCastFlow(s *Service, c *combatTx, m authz.Membership, req *playv1.CastSp
 // answer.
 func (f *castFlow) run(ctx context.Context) (any, error) {
 	f.out.vitals, f.out.asked, f.out.hook = nil, nil, nil
-	if err := f.prepare(ctx); err != nil { // as onOffer for a readied spell; what is only out of sight may come back
-		return nil, rpcerr.FinalIf(f.readied != nil && connect.CodeOf(err) != connect.CodeNotFound, err)
+	if err := f.prepare(ctx); err != nil { // as onOffer for a readied spell, a target it does not find too
+		return nil, rpcerr.FinalIf(f.readied != nil, err)
 	}
 	if err := f.c.settleRules(ctx, f.caster.ID, f.req.GetConfirmedRules()); err != nil {
 		return nil, err

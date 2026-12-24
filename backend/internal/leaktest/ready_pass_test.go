@@ -1,6 +1,7 @@
 package leaktest
 
 import (
+	"net/http"
 	"regexp"
 	"slices"
 	"testing"
@@ -11,13 +12,14 @@ import (
 	"github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1/playv1connect"
 )
 
-// The master's "Deixar passar" of a readied attack whose question can no longer be answered (RN-10): what the players and the
-// table screen read does not say why, and is the same whether the master hid the creature or it went where nobody sees it.
+// The answer to the question of a readied attack that does not find its target ends the question (RN-10): what the players and the
+// table screen read does not say why, and is the same whether the master hid the creature, it went where nobody sees it or it left the
+// fight.
 
-// passedRead is what each reader gets of a fight after such a pass, with ids and times made alike.
-func passedRead(t *testing.T, lose func(rt *rollsTable, target string)) map[string]string {
+// askedReadiedAttack is Toren's readied attack on the Esqueleto, released by his player and waiting for the die's question.
+func askedReadiedAttack(t *testing.T) (rt *rollsTable, cur *playv1.Encounter, window, holdID string) {
 	t.Helper()
-	rt := newRollsTable(t)
+	rt = newRollsTable(t)
 	w, caio := rt.world, rt.caio
 	ctx := t.Context()
 	rt.toTurn(labelToren)
@@ -28,13 +30,13 @@ func passedRead(t *testing.T, lose func(rt *rollsTable, target string)) map[stri
 		TriggerText: trigger, Kind: playv1.ReadiedKind_READIED_KIND_ATTACK, ActionKey: dagger, TargetCombatantId: rt.ids["Esqueleto"],
 	}))).GetEncounter()
 	rt.giveDie(labelToren)
-	cur := rt.encounterOf(rt.master)
+	cur = rt.encounterOf(rt.master)
 	w.encounter = must(rt.master.combat.EndTurn(ctx, rq(&playv1.EndTurnRequest{
 		CampaignId: w.campaign, EncounterId: cur.GetId(), IdempotencyKey: newKey(), ExpectedCombatantId: cur.GetCurrentCombatantId(), ExpectedRound: cur.GetRound(),
 	}))).GetEncounter()
 	i := slices.IndexFunc(readied.GetCombatants(), func(c *playv1.Combatant) bool { return c.GetId() == toren.GetId() })
 	must(rt.master.ready.FireReadied(ctx, rq(&playv1.FireReadiedRequest{CampaignId: w.campaign, EncounterId: cur.GetId(), ReadiedId: readied.GetCombatants()[i].GetReadied().GetId(), IdempotencyKey: newKey()})))
-	window := rt.encounterOf(rt.master).GetReactionWindows()[0].GetId()
+	window = rt.encounterOf(rt.master).GetReactionWindows()[0].GetId()
 	held := must(caio.combat.AnswerReaction(ctx, rq(&playv1.AnswerReactionRequest{
 		CampaignId: w.campaign, EncounterId: cur.GetId(), WindowId: window, Answer: playv1.ReactionChoice_REACTION_CHOICE_USE,
 		Roll: &playv1.AnswerReactionRequest_Typed{Typed: 14}, IdempotencyKey: newKey(),
@@ -42,14 +44,51 @@ func passedRead(t *testing.T, lose func(rt *rollsTable, target string)) map[stri
 	if held.GetHoldId() == "" {
 		t.Fatal("the release asked no question")
 	}
+	return rt, cur, window, held.GetHoldId()
+}
+
+// passedRead is what each reader gets of a fight where the roller's player answered that question and the master then let the readied
+// attack pass, with ids and times made alike. "refusal" is the whole refusal of the answer: status, code and message.
+func passedRead(t *testing.T, lose func(rt *rollsTable, target string)) map[string]string {
+	t.Helper()
+	rt, cur, window, holdID := askedReadiedAttack(t)
+	w, caio := rt.world, rt.caio
 	lose(rt, rt.ids["Esqueleto"])
-	must(rt.master.combat.AnswerReaction(ctx, rq(&playv1.AnswerReactionRequest{
-		CampaignId: w.campaign, EncounterId: cur.GetId(), WindowId: window, Answer: playv1.ReactionChoice_REACTION_CHOICE_PASS, IdempotencyKey: newKey(),
+	refused := caio.call(playv1connect.ResourceServiceAnswerHeldRollProcedure, &playv1.AnswerHeldRollRequest{
+		CampaignId: w.campaign, HoldId: holdID, IdempotencyKey: newKey(),
+		Answer: &playv1.AnswerHeldRollRequest_Die{Die: &playv1.DieAnswer{Use: false}},
+	})
+	if refused.status != http.StatusNotFound {
+		t.Fatalf("the answer for a target that is not shown = %d %s, want not found", refused.status, refused.body)
+	}
+	if len(rt.listHeld(rt.master)) != 0 {
+		t.Fatal("the question is still open after the refused answer")
+	}
+	out := passAndRead(t, rt, cur, window)
+	out["refusal"] = normalizeRead(string(refused.body))
+	return out
+}
+
+// passAndRead has the master let the readied attack pass and reads the fight as the others do.
+func passAndRead(t *testing.T, rt *rollsTable, cur *playv1.Encounter, window string) map[string]string {
+	t.Helper()
+	must(rt.master.combat.AnswerReaction(t.Context(), rq(&playv1.AnswerReactionRequest{
+		CampaignId: rt.campaign, EncounterId: cur.GetId(), WindowId: window, Answer: playv1.ReactionChoice_REACTION_CHOICE_PASS, IdempotencyKey: newKey(),
+	})))
+	return rt.playersRead(t, cur.GetId())
+}
+
+// passedReadAfterLeaving is passedRead for a target the master takes out of the fight, which ends the question as it goes.
+func passedReadAfterLeaving(t *testing.T) map[string]string {
+	t.Helper()
+	rt, cur, window, _ := askedReadiedAttack(t)
+	must(rt.master.combat.RemoveCombatant(t.Context(), rq(&playv1.RemoveCombatantRequest{
+		CampaignId: rt.campaign, EncounterId: cur.GetId(), CombatantId: rt.ids["Esqueleto"], IdempotencyKey: newKey(),
 	})))
 	if len(rt.listHeld(rt.master)) != 0 {
-		t.Fatal("the question is still open after the pass")
+		t.Fatal("the question is still open after the target left")
 	}
-	return rt.playersRead(t, cur.GetId())
+	return passAndRead(t, rt, cur, window)
 }
 
 // revisions are the counters that tell two runs apart and nothing about the creature.
@@ -82,7 +121,7 @@ func (rt *rollsTable) playersRead(t *testing.T, encounterID string) map[string]s
 			t.Errorf("%s: %s", p.name, f)
 		}
 	}
-	screen, err := protojson.Marshal(w.readScreen(t, "after the master passed the readied attack", w.tvReader(), nil))
+	screen, err := protojson.Marshal(w.readScreen(t, "after the readied attack passed", w.tvReader(), nil))
 	if err != nil {
 		t.Fatalf("marshal the table screen: %v", err)
 	}
@@ -90,8 +129,8 @@ func (rt *rollsTable) playersRead(t *testing.T, encounterID string) map[string]s
 	return out
 }
 
-func TestAPassedReadiedAttackReadsTheSameWhateverHidTheTarget(t *testing.T) {
-	var hidden, walled map[string]string
+func TestARefusedReadiedAnswerReadsTheSameWhateverTookTheTarget(t *testing.T) {
+	var hidden, walled, left map[string]string
 	t.Run("the master hides the target", func(t *testing.T) {
 		hidden = passedRead(t, func(rt *rollsTable, target string) {
 			must(rt.master.combat.SetCombatantHidden(t.Context(), rq(&playv1.SetCombatantHiddenRequest{
@@ -107,6 +146,15 @@ func TestAPassedReadiedAttackReadsTheSameWhateverHidTheTarget(t *testing.T) {
 	for what, got := range hidden {
 		if got != walled[what] {
 			t.Errorf("%s: hidden by the master %s\nbehind walls %s", what, got, walled[what])
+		}
+	}
+	// A target that leaves the fight ends the question as it leaves, so the refusal is of a question that is gone: it is not compared.
+	t.Run("the target leaves the fight", func(t *testing.T) {
+		left = passedReadAfterLeaving(t)
+	})
+	for what, got := range left {
+		if got != hidden[what] {
+			t.Errorf("%s: left the fight %s\nhidden by the master %s", what, got, hidden[what])
 		}
 	}
 }

@@ -254,8 +254,7 @@ func (s *Service) passReadiedTx(ctx context.Context, c *combatTx, m authz.Member
 	if err != nil {
 		return actionEvent{}, err
 	}
-	closed, err := passHeldUse(ctx, c, m, w.ID)
-	if err != nil {
+	if err := mustNotBeHeld(ctx, c.q, c.enc.ID, w.ID); err != nil {
 		return actionEvent{}, err
 	}
 	row, err := c.q.GetWaitingReadiedAction(ctx, playdb.GetWaitingReadiedActionParams{ID: windowTriggerOf(w).Readied, EncounterID: c.enc.ID})
@@ -276,7 +275,7 @@ func (s *Service) passReadiedTx(ctx context.Context, c *combatTx, m authz.Member
 	}
 	c.characterID = &reactor.CharacterID
 	ev := readiedRowEvent(row, reactor, c.enc.Round)
-	ev.Readied.Window, ev.Readied.Ended, ev.Readied.ClosedQuestion = w.ID, readiedIgnored, closed
+	ev.Readied.Window, ev.Readied.Ended = w.ID, readiedIgnored
 	if row.Kind == readiedSpell { // a spell let pass is lost, with its slot (settleReadiedSpellsOf ends its concentration)
 		lost := readiedRowEvent(row, reactor, c.enc.Round)
 		lost.Readied.Window, lost.Readied.Ended = w.ID, readiedIgnored
@@ -423,14 +422,9 @@ func mustNotBeHeld(ctx context.Context, q *playdb.Queries, encID, windowID strin
 // readiedHeld says an action that still waits is the use of the READIED window: an attack that names it in its catch_window_id, or
 // the cast of the readied spell by its readier (heldRelease).
 func readiedHeld(ctx context.Context, q *playdb.Queries, encID, windowID string) (bool, error) {
-	attack, cast := useOfWindow(ctx, q, encID, windowID)
-	return heldUse(ctx, q, encID, attack, cast)
-}
-
-// useOfWindow matches the kept requests that are the use of the READIED window: of a weapon attack, and of a cast.
-func useOfWindow(ctx context.Context, q *playdb.Queries, encID, windowID string) (func(*playv1.RollAttackRequest) bool, func([]byte) (bool, error)) {
-	return func(req *playv1.RollAttackRequest) bool { return req.GetCatchWindowId() == windowID },
-		func(cast []byte) (bool, error) { return heldRelease(ctx, q, encID, windowID, cast) }
+	return heldUse(ctx, q, encID,
+		func(req *playv1.RollAttackRequest) bool { return req.GetCatchWindowId() == windowID },
+		func(cast []byte) (bool, error) { return heldRelease(ctx, q, encID, windowID, cast) })
 }
 
 // mustOfferNotBeHeld refuses, for the master too, what would answer one of the opportunity offers a second time, or pass it over, while
@@ -466,11 +460,6 @@ func heldUse(ctx context.Context, q *playdb.Queries, encID string, attack func(*
 		return false, fmt.Errorf("list the held actions: %w", err)
 	}
 	attacks, casts := heldRequests(asked, held)
-	return anyHeld(attacks, casts, attack, cast)
-}
-
-// anyHeld says one of the kept requests matches, as heldUse reads them.
-func anyHeld(attacks, casts [][]byte, attack func(*playv1.RollAttackRequest) bool, cast func([]byte) (bool, error)) (bool, error) {
 	if matched, err := heldmsg.AnyAttack(attacks, attack); matched || err != nil || cast == nil {
 		return matched, err
 	}
@@ -655,17 +644,12 @@ func (u *undoer) readiedWaitsAgain(ctx context.Context, r *readiedEvent) error {
 }
 
 // chainReadied: a Ready whose row was lost since (its readier was defeated or dismissed: that line never closes the
-// chain) cannot be undone: the lost line and the row stay as they are. Nor can a pass that closed the question of its use
-// (ready_pass.go): the roll that waited is gone.
+// chain) cannot be undone: the lost line and the row stay as they are.
 func chainReadied(c chainEvent) chainVerdict {
-	if c.row.Kind != eventActionReadied && c.row.Kind != eventReadiedFired {
+	if c.row.Kind != eventActionReadied {
 		return chainGoOn
 	}
-	ev, ok := c.payload()
-	if !ok || ev.Readied == nil {
-		return chainGoOn
-	}
-	if ev.Readied.ClosedQuestion || (c.row.Kind == eventActionReadied && readiedLostSince(c, ev.Readied.ID)) {
+	if ev, ok := c.payload(); ok && ev.Readied != nil && readiedLostSince(c, ev.Readied.ID) {
 		return chainClose
 	}
 	return chainGoOn

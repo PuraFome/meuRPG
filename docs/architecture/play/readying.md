@@ -76,11 +76,6 @@ The fire event (`readied_fired` with `opened`) writes no log line.
   Meanwhile the READIED window stays open and the row waits; `AnswerReaction` answers `used` false.
   While the roll is held, the window takes no answer: a second "Usar" and "Deixar passar" are `REACTION_PENDING` (`mustNotBeHeld`).
   The master reads it with `answer_now` false, so the automatic pass leaves it alone.
-  The master alone may let it pass when its only holds are questions that can no longer be answered (`ready_pass.go`): the answer looks for who the roll was made at and does not find them.
-  That is asked with the lookups of the answer's own path (`findTarget`, `findTargets`), so a creature hidden, out of the roller's sight, gone or, for a cast, fallen is the same.
-  His window then reads `pass_only`.
-  The pass closes the question through `forgetHold`, which gives back what its roll spent once, and a held spell is lost with its slot.
-  A question that can still be answered keeps `REACTION_PENDING` for the master too, and a player's pass always does.
   A held roll that the attack refuses once replayed is dropped (`settleReplay`), as when the target fell meanwhile.
   The reaction stays free, the row waits and the window takes an answer again.
   The master reads the drop in the log (`held_dropped`); the readier's player reads only the window again.
@@ -287,7 +282,7 @@ The cast waits for the windows any cast opens (Counterspell), with the READIED w
 A spell attack's d20 held for a die waits the same way, and the master's window reads `answer_now` false.
 A countered release is the use: the row is `fired`, the reaction spent, the concentration ended and the slot lost.
 A refused release spends nothing and the window stays open.
-When a d20 kept for a question is refused for good (not only because the target is out of sight), the question ends too and the Inspiração comes back (see [held rolls](held-rolls.md#a-rerun-that-fails)).
+When a d20 kept for a question is refused for good (for a readied use, also when its target is not found), the question ends too and the Inspiração comes back (see [held rolls](held-rolls.md#a-rerun-that-fails)).
 The readier's player sets the mark on entering the map (`MarkReactionRolling`) and clears it on going back (the same call with `clear`).
 The first set, or the master's call, starts one wait of 120 s, and no later set, clear or call restarts it.
 The master's call on an open READIED window of a player's character, without `clear`, only begins that wait; one already begun writes nothing and tells nothing.
@@ -347,7 +342,6 @@ The undo of a Ready gives the action back and deletes the row and its line.
 The Ready of a row already lost cannot be undone (`chainReadied`): the lost row and its line stay.
 The undo of a use takes back the action, the line and the reaction, makes the row wait and opens its window again.
 The undo of a pass makes the row wait and opens its window again.
-A pass that closed a question is not undone (`chainReadied`): the log offers no undo for it, and `UndoLastAction` is `NOTHING_TO_UNDO`.
 The undo of the Ready of a spell also gives back the slot, the spell cast this turn and the concentration it ended, with its creatures.
 The undo of a spell's release is the cast's undo, the slot excepted, and holds the spell again with the sentinel.
 The undo of a spell's pass holds the spell again.

@@ -363,11 +363,11 @@ func (wv *windowView) window(w playdb.ReactionWindow, reactor *playdb.Combatant,
 		out.Trigger = wv.trigger(w)
 		out.Unanswered = wv.unanswered(w, reactor)
 		if kind == reaction.Readied && answerNow { // its attack's roll held for other windows: not to be answered (nor passed) now
-			waiting, err := wv.readiedWaiting(w.ID)
+			held, err := readiedHeld(wv.ctx, wv.s.queries, wv.d.enc.ID, w.ID)
 			if err != nil {
 				return nil, err
 			}
-			out.AnswerNow, out.PassOnly = !waiting.held, len(waiting.unanswerable) > 0
+			out.AnswerNow = !held
 		}
 	}
 	var err error

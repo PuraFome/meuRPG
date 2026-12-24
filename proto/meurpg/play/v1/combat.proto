@@ -1131,8 +1131,6 @@ service CombatService {
   // can be undone: any later event (a turn passing, a move, a correction of
   // the vitals) leaves nothing to undo (NOTHING_TO_UNDO).
   //
-  // A "Deixar passar" of a readied action that closed a question nobody could answer is not undone (NOTHING_TO_UNDO).
-  //
   // An undo writes back the hit points, temporary hit points, Wild Shape pool and defeat the
   // action changed only if each of them still holds what the action left. If something
   // else changed one since, the whole undo is refused and nothing is written. It writes
@@ -1651,8 +1649,6 @@ service CombatService {
   //     WRONG_DICE_MODE.
   // REACTION_USED is a player's: the master is warned instead (MasterRuleWarning). A READIED window alone refuses
   // both, unless the master confirmed the spent reaction when they fired it.
-  // A READIED window whose use waits for a question answers REACTION_PENDING, except to the master's PASS when the
-  // question can no longer be answered (`ReactionWindow.pass_only`): the question closes with the pass.
   rpc AnswerReaction(AnswerReactionRequest) returns (AnswerReactionResponse);
 
   // MarkReactionRolling says the reactor's player is using an optional reaction and
@@ -8551,9 +8547,6 @@ message ReactionWindow {
   }
   // Only the master: the window holds nothing, and the combat goes on while it is open.
   bool holds_nothing = 46;
-  // Only the master, on a READIED window whose use waits (`answer_now` false) for a question of its roller that can no
-  // longer be answered, because its target is not one the roller is shown: AnswerReaction takes PASS, never USE.
-  bool pass_only = 47;
 }
 
 // ReactionTrigger is what happened, for the master (RN-20: the numbers of NPCs

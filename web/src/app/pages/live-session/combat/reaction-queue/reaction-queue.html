@@ -40,7 +40,7 @@
             <p class="card__sub">{{ card.subtitle }}</p>
             <ul class="rows">
               @for (row of card.rows; track row.window.id) {
-                <li class="row" [class.row--wait]="!row.answerNow && !row.passOnly">
+                <li class="row" [class.row--wait]="!row.answerNow">
                   <ng-container *ngTemplateOutlet="rowTpl; context: { row: row }" />
                 </li>
               }
@@ -452,9 +452,9 @@
         matButton="outlined"
         type="button"
         class="btn"
-        [class.btn--off]="!row.answerNow && !row.passOnly"
-        [attr.data-initial]="(row.answerNow || row.passOnly) && row.readied ? '' : null"
-        [disabled]="busy() || (!row.answerNow && !row.passOnly)"
+        [class.btn--off]="!row.answerNow"
+        [attr.data-initial]="row.answerNow && row.readied ? '' : null"
+        [disabled]="busy() || !row.answerNow"
         disabledInteractive
         [attr.aria-describedby]="aim.describedBy(row)"
         (click)="pass(row.window)"

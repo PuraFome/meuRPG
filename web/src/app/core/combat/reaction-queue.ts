@@ -59,9 +59,9 @@ function cardWindows(c: ReactionCard): readonly ReactionWindow[] {
   }
 }
 
-/** Whether the card is the one to answer now: one of its windows has `answerNow`, or only its pass is open. */
+/** Whether the card is the one to answer now: one of its windows has `answerNow`. */
 function answersNow(c: ReactionCard): boolean {
-  return cardWindows(c).some((w) => w.answerNow || w.passOnly);
+  return cardWindows(c).some((w) => w.answerNow);
 }
 
 /** Whether none of the card's windows holds the combat (`holdsNothing`), whatever the card's kind. */

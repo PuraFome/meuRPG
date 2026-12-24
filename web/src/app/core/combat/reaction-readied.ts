@@ -284,21 +284,13 @@ export function readiedRowFields(e: Encounter, w: ReactionWindow) {
   const wait = e.reactionWait;
   return {
     description: row.description,
-    status: readiedStatus(w, wait),
+    status: !w.answerNow && wait?.titlePt ? joinDots([wait.titlePt, wait.detailPt]) : '',
     useLabel: row.useLabel,
     passLabel: row.passLabel,
     readied: {
       aims: [ReadiedKind.ATTACK, ReadiedKind.SPELL].includes(readiedOfWindow(e, w)?.kind as never),
     },
   };
-}
-
-/** Why the master's buttons are not all on: the use cannot be completed, or the wait the server writes. */
-function readiedStatus(w: ReactionWindow, wait: Encounter['reactionWait']): string {
-  if (w.passOnly) {
-    return 'A rolagem guardada não pode ser concluída agora';
-  }
-  return !w.answerNow && wait?.titlePt ? joinDots([wait.titlePt, wait.detailPt]) : '';
 }
 
 /** "Atacar o Zumbi 1" or "Soltar na Harpia" once a creature is chosen; the window's own word before it. */
