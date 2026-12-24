@@ -3100,3 +3100,104 @@ for (const [scheme, theme, width] of [['light', 'claro', 1280], ['dark', 'escuro
     await scanFiguresTheAppReads(browser, scheme, width);
   });
 }
+
+/** The text of an attack the app does not do in full (#1637): on the NPC card and the save's card, and the reminder after a
+ * hit (after the damage, with no damage, and at 0 PV). The player's page never has any of it. */
+async function scanHitReminders(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await figureTable(browser, 'Acessibilidade lembrete do acerto', colorScheme, width);
+  const { m, campaignId } = t;
+  const player = await newSignedInContext(browser, 'Jogador Teste', { viewport: { width: 390, height: 844 }, colorScheme });
+  const p = await player.newPage();
+  try {
+    const npcs = [
+      await createCreatureNpcRPC(m, campaignId, 'monster:shadow', 'Sombra'),
+      await createCreatureNpcRPC(m, campaignId, 'monster:ettercap', 'Ettercap'),
+      await createCreatureNpcRPC(m, campaignId, 'monster:giant-rat-diseased', 'Rato doente'),
+      await createCreatureNpcRPC(m, campaignId, 'monster:shadow', 'Vulto'),
+    ];
+    const enc = await beginPlacedCombatRPC(
+      m,
+      t.table,
+      npcs,
+      { Sombra: 20, Ettercap: 15, 'Rato doente': 10, Vulto: 8, Pensantus: 1 },
+      { Sombra: [2, 7], Ettercap: [3, 9], 'Rato doente': [4, 7], Vulto: [3, 6], Pensantus: [3, 7] },
+    );
+    await openSessionPage(m, campaignId);
+    await waitForEncounterRevision(m, enc);
+    await openSessionPage(p, campaignId);
+    const reminder = m.getByTestId('hit-reminder');
+
+    /** The text behind its button, opened in place with the focus left on it. */
+    const openText = async (scope: Locator, name: string) => {
+      const button = scope.getByRole('button', { name, exact: true });
+      await expect(button).toHaveAttribute('aria-expanded', 'false');
+      await button.focus();
+      await button.press('Enter');
+      await expect(button).toHaveAttribute('aria-expanded', 'true');
+      await expect(button).toBeFocused();
+      await expect(scope).toContainText('Texto do SRD, em inglês');
+    };
+    const hit = async (card: Locator) => {
+      await aimAt(m, card, 'Pensantus');
+      await typeD20(card, 19);
+    };
+    const damage = async (card: Locator) => {
+      await card.getByRole('button', { name: 'Rolar dano' }).click();
+      await card.getByRole('button', { name: /Aplicar \d+ de dano/ }).click();
+    };
+    const closeReminder = async () => {
+      await reminder.getByRole('button', { name: 'Fechar o lembrete' }).click();
+      await expect(reminder).toHaveCount(0);
+    };
+
+    let card = await openNpcCard(m, campaignId, 'Sombra');
+    await expect(card).toContainText('O texto diz algo que o app não calcula: leia o lembrete.');
+    await openText(card, 'Texto do SRD de Drenar força');
+    await expectScreenPasses(m, `O texto aberto no cartão do NPC ${where}`);
+    await hit(card);
+    await damage(card);
+    await expect(reminder.getByRole('status')).toHaveText('O app não faz o resto deste ataque: leia e resolva na mesa.');
+    await expect(reminder).toContainText('Texto do SRD, em inglês');
+    await expectScreenPasses(m, `O lembrete depois do acerto da Sombra ${where}`);
+    await expect(p.getByTestId('hit-reminder')).toHaveCount(0);
+    await expect(p.locator('body')).not.toContainText('lembrete');
+    await expect(p.locator('body')).not.toContainText('Texto do SRD');
+    await closeReminder();
+
+    card = await cardOnTurn(m, campaignId, 'Ettercap');
+    await pickRadio(card, /^Teia/);
+    await hit(card);
+    await expect(reminder.getByRole('status')).toHaveText('O ataque Teia acertou e não tem dano. O app não faz o resto: leia e resolva na mesa.');
+    await expectScreenPasses(m, `O lembrete de um ataque sem dano ${where}`);
+    await closeReminder();
+
+    card = await cardOnTurn(m, campaignId, 'Rato doente');
+    await hit(card);
+    await damage(card);
+    const save = m.getByTestId('hit-rider');
+    await openText(save, 'Texto do SRD de Mordida');
+    await expectScreenPasses(m, `O texto aberto no cartão do teste ${where}`);
+    await save.getByRole('button', { name: /^Dispensar / }).click();
+    await expect(save).toHaveCount(0);
+
+    await adjustVitalsRPC(m, campaignId, t.table.characterId, { hitPointsCurrent: 1 });
+    card = await cardOnTurn(m, campaignId, 'Vulto');
+    await hit(card);
+    await damage(card);
+    await expect(reminder.getByRole('status')).toHaveText('Pensantus caiu a 0 PV. O app não faz o resto deste ataque: leia e resolva na mesa.');
+    await expectScreenPasses(m, `O lembrete com o alvo a 0 PV ${where}`);
+    await expect(p.getByTestId('hit-reminder')).toHaveCount(0);
+    await expect(p.locator('body')).not.toContainText('lembrete');
+  } finally {
+    await player.close();
+    await t.done();
+  }
+}
+
+for (const [scheme, theme, width] of [['light', 'claro', 1280], ['dark', 'escuro', 390]] as const) {
+  test(`o lembrete depois do acerto e o texto do ataque passam no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@MR-014', '@RN-10', '@RN-40'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await scanHitReminders(browser, scheme, width);
+  });
+}
