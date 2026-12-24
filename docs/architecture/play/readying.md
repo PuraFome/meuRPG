@@ -130,6 +130,7 @@ Nothing is sent before its last button, and "Voltar" shows the first step again 
 The bonus, the mode and its reason come from the readier's turn options: a weapon or cantrip from `attack_targets`, a levelled spell from its entry in `spell_targets`.
 The step marks the window with `busy` `DICE` and begins the one wait of 120 s; a second device of the player reads "Você está rolando em outro aparelho.".
 A release with no roll (darts, a saving throw, a move) is answered from the first step.
+When the cast of such a release left a damage for the readier to roll, the sheet goes to the result and asks it there, also after a wait for other reactions; with nothing left to roll it closes.
 After the answer the same sheet shows the result (`attackRoll` or the cast) and asks the damage of each hit (`RollDamage`).
 A held question (Lucky, the Inspiration die) is asked in the sheet first, and the result comes after it.
 
@@ -207,7 +208,7 @@ A hidden readier's window and lines are the master's alone.
 
 The damage of a readied attack, with a weapon or a spell, is rolled at once, off the readier's turn.
 The readier's player rolls it, or the master does, on anyone's turn.
-In the web app the sheet that released the attack asks for that damage in place, on the player's window or in the master's row; no other sheet opens by itself, and one closed without a roll leaves the notice.
+In the web app the sheet that released the attack or spell asks for that damage in place, on the player's window or in the master's row; no other sheet opens by itself, and one closed without a roll leaves the notice.
 It holds only its own roller's turn, also at 0 hit points and for a character marked dead from its page (a confirmed death leaves the turn order, with no turn to hold, and its damage can still be rolled), the master can always settle it for an absent player, and a damage on a creature the player does not see, or on one that a concentration took out of the fight (for the master too), holds nothing.
 A discarded one reads "N de dano descartado", or "o dano foi descartado" when it was never rolled.
 

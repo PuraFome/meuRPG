@@ -225,7 +225,7 @@ The number and unit travel together (non-breaking space) and a "·" never starts
   [Spell zones](../architecture/play/spell-zones.md#the-web-onde-fica) has the rules.
 - **Reactions and opportunity attacks** open an `alertdialog` by themselves, with no close button or Esc, and focus on the safe choice ("Deixar passar", "Não atacar"). The result shows only what the player may read: their own numbers, never an NPC's total or armor class.
 - **The damage of a readied attack** off the readier's turn is rolled by its player from the notice of the turn card, or by the master from the card in "Turno".
-  The sheet that released the attack, the player's window or the master's row, asks for the damage of a hit in place; no other sheet opens by itself, and closing it without a roll leaves the notice.
+  The sheet that released the attack, the player's window or the master's row, asks for the damage of a hit in place, and the player's window also the damage of darts or of a saving throw; no other sheet opens by itself, and closing it without a roll leaves the notice.
 - **Releasing a readied action** (#857, #856) opens the cast sheet, the master's area dialog or the Mover page with the release band under the title.
   The band (`app-release-band`) is the alarm icon, the bold lead ("Preparada:", "Ação preparada:") with the trigger in quotes, and under it what the action costs.
   The three screens use the same band, and it is not drawn once the window is gone.
