@@ -722,3 +722,30 @@ func TestAFeaturesSaveAgainstLegendaryResistance(t *testing.T) {
 		t.Errorf("Draco stands at %v, want (4, 3)", got)
 	}
 }
+
+// Two effects of one hit are read in one order, hit after hit: a card's rows do not change places in the hand of who
+// answers them.
+func TestTheEffectsOfAHitKeepTheirOrder(t *testing.T) {
+	t.Parallel()
+	a := sturdyFight(t, moveEffect(rules.ForcedMovePush, 5, rules.ExtraDamageEachHit), moveEffect(rules.ForcedMovePull, 5, rules.ExtraDamageEachHit))
+	e := a.start(t, sturdyPlan(a, 4))
+	const hits = 8
+	for i := range hits {
+		a.hitFoe(t, e, "Goblin")
+		if i%2 == 1 { // the Attack action makes two attacks: Ragna gets the action back
+			if _, err := a.h.pool.Exec(t.Context(), `UPDATE combatants SET attacks_made = 0, action_used = false WHERE id = $1`, a.id(t, "Ragna")); err != nil {
+				t.Fatalf("give the attacks back: %v", err)
+			}
+		}
+	}
+	offers := a.featureOffers(t, a.caio)
+	if len(offers) != 2*hits {
+		t.Fatalf("%d offers, want two for each of the %d hits", len(offers), hits)
+	}
+	first := offers[0].GetChoice()
+	for i := 0; i < len(offers); i += 2 {
+		if offers[i].GetHitId() != offers[i+1].GetHitId() || offers[i].GetChoice() != first {
+			t.Errorf("hit %d starts with %v, want %v as the first hit does", i/2+1, offers[i].GetChoice(), first)
+		}
+	}
+}
