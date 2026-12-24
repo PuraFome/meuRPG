@@ -131,7 +131,9 @@ describe('PendingDamages: the words of a card', () => {
     field.value = '36';
     field.dispatchEvent(new Event('input'));
     fixture.detectChanges();
-    el.querySelector('form')!.dispatchEvent(new Event('submit'));
+    [...el.querySelectorAll('button')]
+      .find((b) => (b.textContent ?? '').includes('Confirmar 36'))!
+      .click();
     await fixture.whenStable();
     expect(rollDamage.mock.calls[0]?.[3]).toEqual({ sum: 36 });
   });
