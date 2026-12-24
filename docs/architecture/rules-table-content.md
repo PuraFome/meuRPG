@@ -418,6 +418,7 @@ A feature has at most one (`.type`, `forbidden_effect`).
 Checked at its fields: `.applies_to` and `.spell_change` (`bad_value`; `bad_reference` for a key the content does not have), `.from`, `.value` and `.dice` (`bad_formula`), `.dice_sides`, `.damage_type` and `.count`; the fields of the other changes, and these fields on any other type, are refused for the entry being written.
 `Derive` fills `Derived.SpellModifiers` with the amounts worked out; a resource the character does not have at that level leaves the effect out.
 An always-on fixed `bonus_damage` that fits a cantrip is also on the cantrip's attack line (`Derived.Attacks`) of a player's character; an NPC's lines stay plain (`Build.NotPlayerCharacter`).
+On a [cantrip made with a weapon](play/casting.md#casting-in-combat) it goes on what the cantrip adds on the hit, not on the weapon's line.
 Dice are never on the line or in `Attack.damage` (the line has no field for them): they show in the damage step.
 How a cast and an attack roll apply it is in [Spells](play/casting.md#casting-in-combat).
 

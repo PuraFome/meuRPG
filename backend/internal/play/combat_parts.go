@@ -222,6 +222,7 @@ type hitFacts struct {
 	planned []partRecord
 	// power is the trade the attack made, when it made one: the flat part of its damage.
 	power *powerAttackEvent
+	adds  []partRecord // what a cantrip made with a weapon has beside its own damage (cantripParts)
 }
 
 // scene is the rules' ExtraScene for the hit.
@@ -292,7 +293,7 @@ func (h hitFacts) buildParts() []partRecord {
 	extras := combat.Offered(scene)
 	autos := append(automaticLines(scene), h.attack.CantripHit()...)
 	reroll := h.sheet.Traits.GreatWeaponFighting && h.attack.Weapon && h.attack.Melee && h.attack.TwoHanded
-	maneuvers := append(append(h.maneuverParts(), h.extraDamageParts()...), h.hitEffectParts()...)
+	maneuvers := slices.Concat(h.maneuverParts(), h.extraDamageParts(), h.hitEffectParts(), h.adds)
 	if len(extras) == 0 && len(autos) == 0 && !reroll && len(maneuvers) == 0 && len(h.planned) == 0 && h.power == nil {
 		return nil
 	}
@@ -448,7 +449,7 @@ func (h hitFacts) fromExtra(e combat.Extra, kind string) partRecord {
 		typ = h.attack.DamageType // a bonus to the weapon's damage
 	}
 	return partRecord{
-		Key: e.Key, Label: h.label(e.Key), Kind: kind, Count: clamp32(e.Count, 0, 100), Sides: clamp32(e.Sides, 0, 100), Flat: clamp32(e.Flat, 0, 100),
+		Key: e.Key, Label: h.label(e.Key), Kind: kind, Count: clamp32(e.Count, 0, 100), Sides: clamp32(e.Sides, 0, 100), Flat: clamp32(e.Flat, 0, extraDamageMax),
 		DamageType: typ, Source: cmp.Or(e.Source, extraSources[e.Key]), Choosable: !e.Auto && e.Key != combat.ExtraDivineSmiteExtra,
 		Selected: e.Selected, Available: e.Available, Reason: e.Reason, NeedsSlot: e.NeedsSlot, Conditional: e.Conditional,
 	}
@@ -1157,7 +1158,7 @@ func (s *Service) hitParts(ctx context.Context, c *combatTx, campaignID string, 
 	}
 	h := hitFacts{
 		attacker: attacker, target: target, sheet: sheet, attack: attack, weaponBonus: weaponBonus, mode: mode, disadvantaged: disadvantaged,
-		cs: in.cs, states: in.states, enc: c.enc, viewer: v, names: names, opportunity: opportunity, power: power,
+		cs: in.cs, states: in.states, enc: c.enc, viewer: v, names: names, opportunity: opportunity, power: power, adds: cantripParts(attack, dies),
 	}
 	if h.targetHurt, err = s.isHurt(ctx, c, campaignID, target); err != nil {
 		return err
@@ -1190,20 +1191,28 @@ func (s *Service) hitParts(ctx context.Context, c *combatTx, campaignID string, 
 	return c.q.SetPendingDamageParts(ctx, playdb.SetPendingDamagePartsParams{ID: pendingID, Parts: mustJSON(parts)})
 }
 
-// storeBonusParts stores the parts of a cantrip's hit with a damage of another type: its own, and one fixed
-// part for each, then the dice of the table's options.
+// storeBonusParts stores the parts of a cantrip's hit with a damage of another type or a die of the table's options:
+// its own, then those.
 func storeBonusParts(ctx context.Context, c *combatTx, attack link.Attack, bonus int, pendingID string, dies []partRecord) error {
-	if len(attack.Bonuses)+len(dies) == 0 {
+	adds := cantripParts(attack, dies)
+	if len(adds) == 0 {
 		return nil
 	}
 	parts := []partRecord{hitFacts{attack: attack, weaponBonus: bonus}.weaponPart(false)}
+	return c.q.SetPendingDamageParts(ctx, playdb.SetPendingDamagePartsParams{ID: pendingID, Parts: mustJSON(append(parts, adds...))})
+}
+
+// cantripParts are what a cantrip's hit has beside its own damage: one fixed part for each damage of another type, then
+// the dice of the table's options.
+func cantripParts(attack link.Attack, dies []partRecord) []partRecord {
+	var out []partRecord
 	for _, b := range attack.Bonuses {
-		parts = append(parts, partRecord{
+		out = append(out, partRecord{
 			Key: b.Key, Label: b.NamePT, Kind: partAuto, Flat: clamp32(b.Amount, 0, extraDamageMax), DamageType: b.DamageType,
 			Source: b.Key, Selected: true, Available: true,
 		})
 	}
-	return c.q.SetPendingDamageParts(ctx, playdb.SetPendingDamagePartsParams{ID: pendingID, Parts: mustJSON(append(parts, dies...))})
+	return append(out, dies...)
 }
 
 // isHurt says the combatant is below its hit point maximum.

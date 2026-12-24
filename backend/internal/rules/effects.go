@@ -669,6 +669,12 @@ func (x effectCompiler) strayExtraDamage() error {
 	if e.Type != "extra_damage" && e.Type != "hit_rider" && e.Frequency != "" {
 		return x.fail("frequency belongs to extra_damage and hit_rider")
 	}
+	return x.straySharedKeys()
+}
+
+// straySharedKeys refuses damage_type, weapon, applies_to and spell_change on an effect of a type that has none.
+func (x effectCompiler) straySharedKeys() error {
+	e := x.e
 	if !slices.Contains(damageTypeEffects, e.Type) && e.DamageType != "" {
 		return x.fail("damage_type belongs to extra_damage, spell_modifier, pseudo_weapon, natural_attack and roll_minimum")
 	}

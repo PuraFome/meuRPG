@@ -411,6 +411,7 @@ It takes the whole action (`Attack.WholeAction`): no attack of the Attack action
 It is refused as an opportunity attack, with the extra action of Haste and in armor without proficiency.
 A hit adds the spell's dice of the character's level (`CantripAdds.Hit`) as an automatic part whose key is the spell's (`Attack.CantripHit`), of the spell's damage type: it takes its own resistance, doubles on a critical hit under the table's rule, and takes a typed sum of its own with physical dice.
 With no dice at the level there is no part, and a miss adds nothing.
+A table's bonus on cantrips' damage goes with that part, never with the weapon's ([Spells](casting.md#casting-in-combat)).
 The table's damage rerolls and minimums read it like any other die of the roll, and the source of the whole roll for resistances is the weapon.
 `on_move` is not rolled with the attack: it is a mark on whoever the attack hits ([The mark of a move](#the-mark-of-a-move)).
 A readied one is released as this attack ([Readying](readying.md)).

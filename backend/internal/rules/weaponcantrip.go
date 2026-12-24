@@ -87,9 +87,11 @@ type CantripSecond struct {
 
 // CantripAdds is what a weapon attack cantrip adds at the character's level; a part it does not add yet is nil.
 type CantripAdds struct {
-	Hit    *CantripDice   `json:",omitempty"`
-	Second *CantripSecond `json:",omitempty"`
-	OnMove *CantripDice   `json:",omitempty"`
+	Hit *CantripDice `json:",omitempty"`
+	// HitBonus is the fixed damage the table's options add to the hit's dice, of their type.
+	HitBonus int            `json:",omitempty"`
+	Second   *CantripSecond `json:",omitempty"`
+	OnMove   *CantripDice   `json:",omitempty"`
 }
 
 // weaponCantrip is a checked TableSpellWeaponAttack, its dice parsed.
@@ -360,7 +362,9 @@ func (x *deriver) castAddsPT(adds *CantripAdds) string {
 	}
 	var parts []string
 	if h := adds.Hit; h != nil {
-		parts = append(parts, "+"+diceText(h.Count, h.Sides)+" "+kind(h.DamageType)+" no acerto")
+		dice := DiceFormula{Count: h.Count, Sides: h.Sides, Bonus: adds.HitBonus}
+		text := strings.Replace(dice.Text(), "+", " + ", 1)
+		parts = append(parts, "+"+text+" "+kind(h.DamageType)+" no acerto")
 	}
 	if s := adds.Second; s != nil {
 		parts = append(parts, "outra criatura a até "+MetersPT(s.WithinFt)+": "+secondAmountPT(s)+" "+kind(s.DamageType))
