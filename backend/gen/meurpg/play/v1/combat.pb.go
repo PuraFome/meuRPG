@@ -13147,7 +13147,9 @@ func (x *DiceRoll) GetExtraDice() []*ExtraDie {
 }
 
 // PendingDamage is the damage of an attack that hit: stored, so a retry or a
-// reload finds it. Only the master and the attacker's player get it.
+// reload finds it. Only the master and the attacker's player get it. A hit with no
+// damage is stored the same way, for the reactions to the hit, and is sent to nobody
+// as a PendingDamage: its id only names it to UseReaction and DeclineReaction.
 type PendingDamage struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Stable ID (a UUID).

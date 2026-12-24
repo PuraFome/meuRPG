@@ -89,6 +89,8 @@ erDiagram
         uuid encounter_id FK
         uuid grappler_id FK
         int4 taken_ft
+        text action_key
+        boolean restrained
     }
     combat_hide_attempts {
         uuid id PK
@@ -225,6 +227,7 @@ For a `creature`, `character_id` and `user_id` are the **owner's**, and `creatur
 | Mount | `mounted_on_id` (`UUID NULL`) is on the rider: the combatant it sits on, `NULL` when it rides nothing. A foreign key to `combatants` sets it back to `NULL` when the mount's row goes, `combatants_mounted_on_not_self` refuses a row that rides itself, and the partial unique index `combatants_mounted_on_id_idx` lets a mount carry one rider. `mount_kind` (`TEXT NOT NULL DEFAULT ''`, `combatants_mount_kind_valid`) is on the mount: `''` is not a willing mount, `controlled` obeys its rider and `independent` keeps its own turn; the master sets it. `mount_prior_init` (`JSONB NULL`, a JSON object) is `NULL` or the object `{"initiative": <total or null>, "face": <d20 or null>, "tie": <bool>, "bonus": <number>, "after": <id of the combatant before it in the order>}` (the initiative, the d20, the master's order and the bonus of a mount). Mounting a `controlled` mount writes it, and a dismount, or anything that unseats the rider, reads it and sets the column back to `NULL`. `mount_move_used` (`BOOL NOT NULL DEFAULT false`) says the rider already mounted or dismounted in this move; the start of its turn clears it, and `MountCombatant` and `DismountCombatant` set it. The rider's `grid_col` and `grid_row` always equal its mount's while it rides. See [Movement](../architecture/play/movement.md#mounted-combat). |
 | Columns nothing reads | `sneak_attack_turn`, `colossus_slayer_turn` and `table_once_turns` (JSON `{"<feature key>": "<turn>"}`) stay in the table, but nothing reads or writes them: `feature_state` holds their marks. The migration copied the marks of every row into `feature_state`, and a deploy waits for no open game session, so no combat is live across it and the old columns are not read again. |
 | Conditions | `conditions` (SRD keys, at most 20) and `condition_sources` (JSON), `concentration_spell`, `exhaustion_level` (0 to 6). |
+| Damage figures | `attack_figures` (`TEXT[]`): the figures of stat block attacks the master chose, until the fight ends: `enlarged`, `small_or_medium_form` (the creature's) and `two_hands:<attack key>` (one attack's). |
 | What lasting effects leave | `effect_conditions`, `effect_ac_bonus`, `effect_speed_pct` (0 to 400), `effect_speed_add_ft`, `effect_no_action`, `effect_no_move`, `effect_no_reaction` (the Open Hand technique), `hp_max_base`: worked out again after every change to the effects. |
 | Bardic Inspiration | `inspiration_sides`, `inspiration_from`, `inspiration_expires_round`: all `NULL` together or a valid die (6, 8, 10, 12; round at least 1). Ends with the combat. |
 | Spent resources of an NPC | `slots_used` (JSON: slots, pact slots and resource uses an NPC spent in this combat; a persistent NPC joins with the count of `npc_spell_use`, see [below](#npc_spell_use)). |
@@ -251,6 +254,7 @@ The damage of a strike that hit, from the d20 to the end (MR-012, MR-014).
 `status` is `awaiting_reaction` (the strike hit a character who can cast Shield), `awaiting_roll` (damage to roll), `awaiting_group_sum` (the master took a part out of a typed group: the sum of the type in `awaited_damage_type_key` is to be rolled; the column is empty otherwise), `rolled` (rolled on a player character, waiting for the master), `applied` or `discarded`.
 
 - Dice: `dice_count` (already doubled on a critical, or the usual dice under "max plus roll"), `dice_sides`, `dice_bonus`; `critical_max` is what a critical adds without rolling (the maximum of the dice, only under that rule), `critical_max_rule` records the rule at the hit; `extra_dice` and `savage_dice` are the weapon dice a feature adds to a melee critical (Brutal Critical, Savage Attacks), always rolled.
+- `figure` (`NULL` for the figure listed first) is which figure of a stat block's attack these dice are (`two_hands`, `thrown`). A row with no dice, no bonus and no damage type, from an attack, is a hit with no damage: no one rolls or applies it (see [Attacks and damage](../architecture/play/attacks-and-damage.md#damage-figures-of-a-stat-blocks-attack)).
   All are **copied from the sheet** when the strike hits, so changing the sheet later does not touch an open roll.
   Zero dice is a fixed number.
 - Result: `faces`, `physical` and `amount` are what was rolled (or the typed sum), `NULL` until rolled; `amount` counts a table's roll minimum on the dice, and `faces` keep what came up; `damage_type` is the content key (`damage-type:fire`); `parts`, `part_rolls`, `steps` (the resistance, vulnerability and immunity steps per damage type) and `after_steps` hold the breakdown; `landed_before` is an NPC's HP before the damage, to give back what a removed extra took; `taken` is what landed after temporary HP absorbed its share (a cast's rows for one target add up to the concentration save's damage, RN-22; an undo clears it); `applied_amount` is what the master applied when it was not `amount`.
@@ -317,7 +321,7 @@ Columns: `source_id` (a Berserker's frenzy has its own combatant as source), `en
 An on-hit effect (`weapon_hit_damage`) that ends with `spent_at` still `NULL` writes `unused: true` in the payload of its `lasting_effect_ended` event, so the log line says it ended with no hit.
 `combatant_states_effect_valid` requires the effect columns on an `effect`.
 
-`hit_riders` are the offers a hit makes: the monk's (RN-35) and the master's, for an attack with a rider of an NPC, a character's creature or a beast form (RN-40). Columns: the attacker, the target, `kind` (`open_hand`, `stunning_strike`, `creature`; `hit_riders_kind_valid`), the `round` of the hit, and `used` with `choice` once answered. A `creature` offer also has `action_key`, the stat block action it comes from ("monster:ghoul#claws"), and `pending_id`, the damage whose landing opened it, so that undoing that damage takes the offer back and an attack offers once for each damage.
+`hit_riders` are the offers a hit makes: the monk's (RN-35) and the master's, for an attack with a rider of an NPC, a character's creature or a beast form (RN-40). Columns: the attacker, the target, `kind` (`open_hand`, `stunning_strike`, `creature`, `reminder`; `hit_riders_kind_valid`; no code writes `reminder`), the `round` of the hit, and `used` with `choice` once answered. A `creature` offer also has `action_key`, the stat block action it comes from ("monster:ghoul#claws"), and `pending_id`, the `pending_damages` row whose landing opened it (for a hit with no damage, the hit's own row once it closes), so that undoing that damage takes the offer back and an attack offers once for each damage.
 
 ## `npc_spell_use`
 
@@ -368,7 +372,7 @@ No other player does (RN-10).
 
 - **`combat_contests`**: a grapple, shove or escape.
   `kind` is `contest` (both roll) or `escape_dc` (against a fixed `escape_dc`: the master's, or the stat block's of a rider); `purpose` is `grapple`, `shove` or `escape`; `status` is `awaiting_defender`, `awaiting_outcome`, `resolved` or `closed`; `initiator_roll` and `defender_roll` are JSON; `winner` is `initiator`, `defender` or `tie`; `shove_outcome` is `prone`, `push` or `stays`; `round` is the combat round.
-- **`combat_holds`**: who holds whom, one row per grappled creature (`grappled_id` is the primary key), with the `grappler_id`, `escape_dc` and `taken_ft`.
+- **`combat_holds`**: who holds whom, one row per grappled creature (`grappled_id` is the primary key), with the `grappler_id`, `escape_dc`, `taken_ft`, `action_key` (which attack made the hold, `NULL` when none) and `restrained` (the hold itself gave Restrained); no code writes these two.
   A won contest, a master's grapple by DC and a creature's grapple rider write it; `escape_dc` is the DC of the latter two, `NULL` for a contest.
   `taken_ft` is how far apart the two were when the master confirmed from past the reach the contested grapple, or the attack whose hit gave the hold, else 0: past the reach the hold ends only when they are farther apart than that.
 - **`combat_hide_attempts`**: a Stealth attempt: `hider_id`, `status` (`pending`, `applied`, `refused`), the `roll` (JSON), `refusal` text of 1 to 120 characters, `round`.

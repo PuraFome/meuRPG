@@ -18,7 +18,8 @@ import (
 // The rider of a creature's attack (SRD 5.1, Monsters): a ghoul's claws and a giant spider's bite ask a saving throw of
 // the creature they hit (a condition, or extra damage with half on a success), and a constrictor's attack grapples with
 // no save (an escape DC). The stat block's plan says which attack has one (rules.ActionPlan.Save.OnHit, HitCondition).
-// Once the hit has landed (the damage applied, afterDamage) the attack offers the rider to the master as a hit rider of
+// Once the hit has landed (the damage applied, afterDamage; for an attack with no damage, the hit's row closed,
+// combat_attack_empty.go) the attack offers the rider to the master as a hit rider of
 // the kind "creature", open until answered or the round ends: Apply has the server roll the target's save as a spell's
 // save is rolled, open the damage the save governs as pending damage and give the condition to a target that fails; for
 // a grapple it gives the condition, makes the attacker's hold with the escape DC and notes it in the line. Decline
@@ -30,7 +31,7 @@ func creatureRiderOf(plan rules.ActionPlan) bool {
 	return plan.Attack != nil && ((plan.Save != nil && plan.Save.OnHit) || plan.HitCondition != nil)
 }
 
-// offerCreatureRider opens the offer of the rider a creature's attack has once its damage landed. Only an
+// offerCreatureRider opens the offer of the rider a creature's attack has once its damage landed, 0 included. Only an
 // attack's own damage offers one: the damage a rider or a cast opened (it has a cast) does not.
 func (s *Service) offerCreatureRider(ctx context.Context, c *combatTx, target playdb.Combatant, d damageLanded) error {
 	if d.pending.CastID != nil || d.attacker == "" || d.key == "" {
