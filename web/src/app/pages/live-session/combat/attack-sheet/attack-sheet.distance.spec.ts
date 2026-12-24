@@ -1,4 +1,5 @@
 import { create } from '@bufbuild/protobuf';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
@@ -11,7 +12,7 @@ import {
   CombatantSide,
   TargetInReachSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import { RollMode } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
+import { RollMode, RollModeRequestStatus } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import type { Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
@@ -133,7 +134,7 @@ function setup(over: Partial<AttackSheetData> = {}) {
     await fixture.whenStable();
     fixture.detectChanges();
   };
-  return { fixture, el, api, choose, chip, button, line, chosen, roll };
+  return { data, fixture, el, api, choose, chip, button, line, chosen, roll };
 }
 
 describe('AttackSheet: the distance of the target without a map', () => {
@@ -245,3 +246,98 @@ describe('AttackSheet: the pair an attack marked', () => {
     );
   });
 });
+
+describe('AttackSheet: the ask to the master beyond the range', () => {
+  it('turns "Pedir ao mestre" off too, described by the line', () => {
+    const s = setup();
+    s.choose();
+    s.chip('Além');
+    pickMode(s, 'Vantagem');
+    const ask = s.button('Pedir ao mestre');
+    expect(ask.getAttribute('aria-disabled')).toBe('true');
+    expect(ask.getAttribute('aria-describedby')).toBe(s.line()!.id);
+    ask.click();
+    expect(s.api.requestRollMode).not.toHaveBeenCalled();
+  });
+});
+
+describe('AttackSheet: an open sheet follows the marks', () => {
+  function live() {
+    const targets = signal([target('g1', 'Goblin 1')]);
+    const s = setup({ live: () => ({ targets: targets(), distances: options }) });
+    const mark = async (beside: boolean) => {
+      targets.set([target('g1', 'Goblin 1', beside)]);
+      s.fixture.detectChanges();
+      await s.fixture.whenStable();
+      s.fixture.detectChanges();
+    };
+    s.choose();
+    return { ...s, mark };
+  }
+
+  it('puts the sentence in the chips place when marked, and takes it away when unmarked', async () => {
+    const s = live();
+    await s.mark(true);
+    expect(s.el.querySelector('app-distance-row [role="radio"]')).toBeNull();
+    expect(flat(s.el.querySelector('app-distance-row [aria-live="polite"]'))).toContain(
+      'Vocês estão juntos',
+    );
+    expect(s.el.querySelector('app-multi-roll')).not.toBeNull();
+    await s.mark(false);
+    expect(s.chosen()).toBe('checkAo alcance');
+    expect(s.el.querySelector('app-multi-roll')).toBeNull();
+    await s.roll();
+    expect(s.api.rollAttack.mock.calls[0][11]).toMatchObject({ distance: IN_REACH });
+  });
+
+  it('drops a choice whose entry went, and does not bring it back', async () => {
+    const s = live();
+    s.chip('Longe');
+    await s.mark(true);
+    await s.mark(false);
+    expect(s.chosen()).toBe('checkAo alcance');
+  });
+
+  it('keeps the choice made while its entry stays', async () => {
+    const s = live();
+    s.chip('Longe');
+    await s.mark(false);
+    expect(s.chosen()).toBe('checkLonge');
+  });
+
+  it('sends a new key once the choice changes under a lost answer', async () => {
+    const s = live();
+    s.api.rollAttack.mockRejectedValue(new Error('lost'));
+    await s.roll();
+    await s.mark(true);
+    await s.roll('Rolar 2d20 no app');
+    const [first, second] = s.api.rollAttack.mock.calls;
+    expect(second[6]).not.toBe(first[6]);
+  });
+
+  it('takes back a waiting request when the pair is marked', async () => {
+    const s = live();
+    s.api.requestRollMode.mockResolvedValue({
+      encounter: s.data.state.encounter(),
+      request: { id: 'r', status: RollModeRequestStatus.PENDING },
+    });
+    s.api.cancelRollModeRequest.mockResolvedValue(s.data.state.encounter());
+    pickMode(s, 'Vantagem');
+    s.button('Pedir ao mestre').click();
+    await s.fixture.whenStable();
+    s.fixture.detectChanges();
+    await s.mark(true);
+    expect(s.api.cancelRollModeRequest).toHaveBeenCalled();
+  });
+});
+
+function pickMode(s: ReturnType<typeof setup>, mode: string): void {
+  Array.from(s.el.querySelectorAll<HTMLInputElement>('.radio input'))
+    .find((i) => i.closest('label')!.textContent!.includes(mode))!
+    .click();
+  s.fixture.detectChanges();
+  const reason = s.el.querySelector<HTMLInputElement>('.reason__field')!;
+  reason.value = 'estou firme';
+  reason.dispatchEvent(new Event('input'));
+  s.fixture.detectChanges();
+}

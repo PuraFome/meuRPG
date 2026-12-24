@@ -40,7 +40,7 @@ const beside = create(TargetInReachSchema, {
   atDistance: [{ distance: BESIDE, rollMode: RollMode.DISADVANTAGE, sources: [near] }],
 });
 
-function setup() {
+function setup(over: Partial<CastSheetData> = {}) {
   TestBed.resetTestingModule();
   const castSpell = vi.fn().mockResolvedValue({
     encounter: encounter(),
@@ -82,6 +82,7 @@ function setup() {
       passedAlone: () => false,
     },
     theatre: true,
+    ...over,
   } as unknown as CastSheetData;
   TestBed.configureTestingModule({
     providers: [
@@ -119,7 +120,11 @@ function setup() {
   };
   const button = (text: string) =>
     Array.from(el.querySelectorAll('button')).find((b) => flat(b).includes(text))!;
-  return { el, settle, choose, button, castSpell, fixture };
+  const ray = (label: string) => {
+    el.querySelector<HTMLButtonElement>(`[aria-label="Pôr um raio em ${label}"]`)!.click();
+    fixture.detectChanges();
+  };
+  return { el, settle, choose, button, castSpell, fixture, ray };
 }
 
 describe('CastSheet: the distance of the target without a map', () => {
@@ -159,6 +164,70 @@ describe('CastSheet: the distance of the target without a map', () => {
     expect(flat(s.el.querySelector('app-roll-mode-picker'))).toContain(
       'Um inimigo a 1,5 m: desvantagem',
     );
+    expect(s.el.querySelector('app-multi-roll')).not.toBeNull();
+  });
+});
+
+describe('CastSheet: rays dealt without a map (nm-05 state 12)', () => {
+  const targets = (marked: boolean) =>
+    create(SpellTargetsSchema, {
+      spellKey: 'spell:scorching-ray',
+      maxTargets: 3,
+      darts: [{ slotLevel: 2, darts: 3 }],
+      targets: [marked ? { ...beside, combatantId: 'g1', label: 'Goblin 1' } : open, beside],
+      distances: [
+        { distance: IN_REACH, fromFt: 0, toFt: 120 },
+        { distance: BEYOND, fromFt: 120, toFt: 0 },
+      ],
+    });
+  const rays = (live = signal(targets(false))) => ({
+    live,
+    over: {
+      spellKey: 'spell:scorching-ray',
+      name: 'Raio Ardente',
+      level: 2,
+      slots: [{ level: 2, total: 2, free: 2 }],
+      targets: live(),
+      liveTargets: () => live(),
+    } as unknown as Partial<CastSheetData>,
+  });
+  const box = (s: ReturnType<typeof setup>) =>
+    Array.from(s.el.querySelectorAll('app-ray-mode')).map(flat);
+
+  it('shows the mode and offers two d20 for a ray beside', async () => {
+    const s = setup(rays().over);
+    await s.settle();
+    s.ray('Goblin 2');
+    s.ray('Goblin 2');
+    expect(flat(s.el.querySelector('app-roll-mode-picker'))).toContain(
+      'Um inimigo a 1,5 m: desvantagem',
+    );
+    expect(s.el.querySelector('app-multi-roll')).not.toBeNull();
+    expect(s.el.querySelector('app-roll-picker')).toBeNull();
+  });
+
+  it('says each target its own mode, sources and dice, with no typed die', async () => {
+    const s = setup(rays().over);
+    await s.settle();
+    s.ray('Goblin 1');
+    s.ray('Goblin 2');
+    s.ray('Goblin 2');
+    expect(box(s)).toHaveLength(2);
+    expect(box(s)[0]).toContain('Normal sugerido · 1d20');
+    expect(box(s)[1]).toContain('Desvantagem sugerido · 2 pares');
+    expect(box(s)[1]).toContain('Um inimigo a 1,5 m: desvantagem');
+    expect(s.button('Digitar o resultado')).toBeUndefined();
+  });
+
+  it('follows a mark made while it is open', async () => {
+    const { live, over } = rays();
+    const s = setup(over);
+    await s.settle();
+    s.ray('Goblin 1');
+    expect(s.el.querySelector('app-multi-roll')).toBeNull();
+    live.set(targets(true));
+    await s.settle();
+    expect(flat(s.el.querySelector('app-distance-row'))).toContain('Vocês estão juntos');
     expect(s.el.querySelector('app-multi-roll')).not.toBeNull();
   });
 });

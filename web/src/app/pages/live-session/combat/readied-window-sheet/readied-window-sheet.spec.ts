@@ -84,6 +84,8 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
       conditions?: string[];
       /** A combat without a map: the options of the longsword ask how far. */
       distances?: boolean;
+      /** The two are beside each other now, as the options say it. */
+      marked?: () => boolean;
     } = {},
   ) {
     const state = new State();
@@ -133,10 +135,13 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
                   create(TargetInReachSchema, {
                     combatantId: 'z1',
                     label: 'Zumbi 1',
-                    atDistance: [
-                      { distance: AttackDistance.IN_REACH },
-                      { distance: AttackDistance.BEYOND },
-                    ],
+                    beside: !!opts.marked?.(),
+                    atDistance: opts.marked?.()
+                      ? [{ distance: AttackDistance.BESIDE }]
+                      : [
+                          { distance: AttackDistance.IN_REACH },
+                          { distance: AttackDistance.BEYOND },
+                        ],
                   }),
                 ]
               : [reach('z1', 'Zumbi 1', 5), reach('z2', 'Zumbi 2', 15, true)],
@@ -801,5 +806,16 @@ describe('ReadiedWindowSheet (#582, boards 582-06 to 582-08)', () => {
     button('Atacar o Zumbi 1').click();
     await settle();
     expect(answerReaction.mock.calls[0][3]).toMatchObject({ distance: AttackDistance.IN_REACH });
+  });
+
+  it('without a map follows a mark made while the prompt is open', async () => {
+    let marked = false;
+    const { el, settle, state } = setup({ distances: true, marked: () => marked });
+    await settle();
+    marked = true;
+    state.apply({ ...state.encounter()!, revision: 9 });
+    await settle();
+    await settle();
+    expect(flat(el.querySelector('app-distance-row'))).toContain('Vocês estão juntos');
   });
 });
