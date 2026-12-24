@@ -1,4 +1,9 @@
-import type { TableEffect } from '../../../gen/meurpg/rules/v1/table_content_pb';
+import {
+  TableEffectModifierKind,
+  type TableEffect,
+  type TableEffectModifier,
+  type TableSpellEffect,
+} from '../../../gen/meurpg/rules/v1/table_content_pb';
 import type { EffectDraft, EffectInit } from './effect-draft.types';
 import { signed } from '../creatures/creature-format';
 import { outsideTheBlock } from './power-attack-limits';
@@ -71,8 +76,14 @@ function hitRiderLines(
   contentName: (key: string) => string,
 ): readonly (readonly [string, string])[] {
   const move = k.forcedMove === 'pull' ? 'puxar' : 'empurrar';
+  const what: [string, string][] = k.hitEffect
+    ? [
+        ['Efeito no alvo', hitEffectText(k.hitEffect, nameOf)],
+        ['Duração', hitEndText(k)],
+      ]
+    : [['Movimento', `${move} ${rangeMeters(k.forcedMoveFt)} m`]];
   const lines: [string, string][] = [
-    ['Movimento', `${move} ${rangeMeters(k.forcedMoveFt)} m`],
+    ...what,
     ['Ataque', k.line === '' ? 'todo acerto com arma ou golpe desarmado' : contentName(k.line)],
     ['Frequência', k.frequency === 'each_hit' ? 'em todo acerto' : 'uma vez por turno'],
   ];
@@ -88,6 +99,35 @@ function hitRiderLines(
     ['Texto', k.textPt],
   ];
   return [...lines, ...optional.filter(([, text]) => text !== '')];
+}
+
+/** What a hit's effect does, in words: its conditions by their names, then its modifiers. */
+function hitEffectText(
+  effect: TableSpellEffect,
+  nameOf: (list: string, key: string) => string,
+): string {
+  return [
+    ...effect.conditions.map((c) => nameOf('conditions', c)),
+    ...effect.modifiers.map(modifierText),
+  ].join(', ');
+}
+
+function modifierText(m: TableEffectModifier): string {
+  if (m.kind === TableEffectModifierKind.ATTACK_DISADVANTAGE) {
+    return m.exceptSource
+      ? 'desvantagem nos ataques contra qualquer um que não seja você'
+      : 'desvantagem nos ataques';
+  }
+  return 'outro modificador';
+}
+
+/** When a hit's effect ends: at the attacker's next turn or after some rounds. */
+function hitEndText(k: TableEffect): string {
+  if (k.lasts !== '') {
+    const at = k.lasts === 'start_of_holder_turn' ? 'começo' : 'fim';
+    return `até o ${at} do seu próximo turno`;
+  }
+  return k.durationRounds === '1' ? '1 rodada' : `${k.durationRounds} rodadas`;
 }
 
 const WEAPON_PT: Readonly<Record<string, string>> = {
