@@ -200,15 +200,17 @@ export class CombatTurnCalls {
     encounterId: string,
     riderId: string,
     choice: HitRiderChoice,
+    distanceFt?: number,
   ): Promise<Encounter> {
     const res = await this.base.keyed(
-      ['useHitRider', campaignId, encounterId, riderId, choice],
+      ['useHitRider', campaignId, encounterId, riderId, choice, distanceFt ?? ''],
       (sent) =>
         this.base.client.useHitRider({
           campaignId,
           encounterId,
           riderId,
           choice,
+          distanceFt,
           idempotencyKey: sent,
         }),
     );

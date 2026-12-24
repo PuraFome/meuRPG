@@ -203,6 +203,7 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     focusOrder: () => this.focusOrder(),
     undoMove: () => this.undoMove(),
     answerRider: (pick: RiderPick) => this.answerRider(pick),
+    featureRiders: this.featureRiders,
     endPart: (id: string) => this.endPart(id),
     settled: () => this.settled(),
     nextTurn: (discard?: boolean) => this.nextTurn(discard),

@@ -25,6 +25,7 @@ import { type RevealAnswer } from './hidden-reveal/hidden-reveal-card';
 import { CombatViewActingDirective } from './combat-view-acting';
 import { DiceMode } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import { HeldQuestions } from '../../../core/held-rolls/held-questions';
+import { FeatureRiderFlow } from './hit-rider/feature-rider-flow';
 import { HeldVanishWatch } from '../../../core/held-rolls/held-vanish';
 import { pendingCountText } from '../../../core/held-rolls/held-text';
 import { GearClient } from '../../../core/characters/gear';
@@ -187,6 +188,15 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
   protected readonly heldCanType = computed(() => this.diceMode() !== DiceMode.APP);
   /** The master may roll in the app for a player (the campaign did not force physical dice). */
   protected readonly heldCanRoll = computed(() => this.diceMode() !== DiceMode.PHYSICAL);
+  /** The offers of a push or a pull (#869): their answers, and the ones that left without one. */
+  protected readonly featureRiders = new FeatureRiderFlow({
+    api: this.api,
+    calls: this.calls,
+    campaignId: () => this.campaignId(),
+    encounter: () => this.encounter(),
+    state: () => this.state(),
+    note: (text) => this.actionNote.set(text),
+  });
   /** The roller's notice when the master answered the question they were shown. */
   protected readonly vanish = new HeldVanishWatch();
 

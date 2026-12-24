@@ -38,6 +38,7 @@ export type CombatMasterTurnReads = Pick<
   | 'actingShapes'
   | 'answerReveal'
   | 'answerRider'
+  | 'featureRiders'
   | 'autoLeft'
   | 'busy'
   | 'campaignId'

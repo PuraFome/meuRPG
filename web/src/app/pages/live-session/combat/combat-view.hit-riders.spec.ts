@@ -11,7 +11,6 @@ import {
   HitRiderChoice,
   HitRiderKind,
   HitRiderLogResult,
-
   HitRiderOfferSchema,
   EncounterBlockedReason,
   EncounterBlockedSchema,
@@ -22,8 +21,7 @@ import { mountCombatView } from './combat-view-testing';
 
 // The push or the pull a hit offers (#869): the card on the player's page, its answers and its ends.
 
-const plain = (t: string | null | undefined) =>
-  (t ?? '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
+const plain = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim();
 
 const mirela = combatant({
   id: 'm',
@@ -255,10 +253,7 @@ describe('CombatView: the card of a push or a pull (#869)', () => {
   });
 
   it('draws two hits as two cards, the oldest first', async () => {
-    const { cards } = await open([
-      offer(),
-      offer({ id: 'r3', targetId: 'g1', hitId: 'h2' }),
-    ]);
+    const { cards } = await open([offer(), offer({ id: 'r3', targetId: 'g1', hitId: 'h2' })]);
     expect(cards().map((c) => c.getAttribute('aria-label'))).toEqual([
       'Explosão Repulsiva em Goblin 2',
       'Explosão Repulsiva em Goblin 1',
@@ -344,9 +339,7 @@ describe('CombatView: the card of a push or a pull (#869)', () => {
   it('says the turn passed when it goes with the turn', async () => {
     const { next, text } = await open([offer()]);
     await next([], { currentCombatantId: 'g1' });
-    expect(text()).toContain(
-      'A vez passou: Explosão Repulsiva em Goblin 2 ficou sem resposta.',
-    );
+    expect(text()).toContain('A vez passou: Explosão Repulsiva em Goblin 2 ficou sem resposta.');
   });
 
   it('says nothing when the combat ends, nor on a page that opens later', async () => {

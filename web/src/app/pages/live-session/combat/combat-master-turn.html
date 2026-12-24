@@ -68,6 +68,8 @@
   [campaignId]="r.campaignId()"
   [combatants]="e.combatants"
   [busy]="r.busy()"
+  [noMap]="r.theatre()"
+  [feature]="r.featureRiders"
   (answer)="r.answerRider($event)"
 />
 <app-joint-card [encounter]="e" [info]="r.info()" [busy]="r.busy()" (endPart)="r.endPart($event)" />

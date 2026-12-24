@@ -24,11 +24,20 @@ import { CreaturesClient } from '../../../../core/creatures/creatures-client';
 import { CREATURE_SIZES } from '../../../../core/creatures/creature-types';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import { dcLabel } from '../../../../core/format/save-dc';
+import { FeatureRiderCard } from './feature-rider-card';
+import type { FeatureRiderFlow } from './feature-rider-flow';
 
 /** What the monk picks on an offer. */
 export interface RiderPick {
   readonly id: string;
   readonly choice: HitRiderChoice;
+}
+
+/** A card to draw: one offer, or the push and pull offers of one hit (`hit`). */
+interface DrawnCard {
+  readonly key: string;
+  readonly offer: HitRiderOffer;
+  readonly hit: { readonly offers: readonly HitRiderOffer[]; readonly suffix: string } | null;
 }
 
 /**
@@ -42,7 +51,7 @@ export interface RiderPick {
 @Component({
   selector: 'app-hit-rider-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatButtonModule, MatIconModule],
+  imports: [FeatureRiderCard, MatButtonModule, MatIconModule],
   template: `
     @if (error()) {
       <div class="mr-notice mr-notice--danger" role="alert" data-testid="rider-error">
@@ -50,9 +59,21 @@ export interface RiderPick {
         <p>{{ error() }}</p>
       </div>
     }
-    @for (o of offers(); track o.id) {
-      @if (isCreature(o)) {
-        <div class="mr-notice rider" role="group" [attr.aria-label]="creatureTitle(o)" data-testid="hit-rider">
+    @for (card of cards(); track card.key) {
+      @let o = card.offer;
+      @if (card.hit; as hit) {
+        <app-feature-rider-card
+          [offers]="hit.offers"
+          [target]="label(o.targetId)"
+          [suffix]="hit.suffix"
+          [noMap]="noMap()"
+          [busy]="busy()"
+          [sending]="feature()?.sending() === card.key"
+          [error]="feature()?.errors()?.get(card.key) ?? ''"
+          (answer)="feature()?.answer(card.key, $event)"
+        />
+      } @else if (isCreature(o)) {
+        <div class="mr-notice mr-notice--neutral rider" role="group" [attr.aria-label]="creatureTitle(o)" data-testid="hit-rider">
           <mat-icon aria-hidden="true">pets</mat-icon>
           <div class="rider__body">
             <p class="rider__text">
@@ -85,7 +106,7 @@ export interface RiderPick {
           </div>
         </div>
       } @else {
-      <div class="mr-notice rider" role="group" [attr.aria-label]="title(o)" data-testid="hit-rider">
+      <div class="mr-notice mr-notice--neutral rider" role="group" [attr.aria-label]="title(o)" data-testid="hit-rider">
         <mat-icon aria-hidden="true">sports_martial_arts</mat-icon>
         <div class="rider__body">
           <p class="rider__text">
@@ -209,7 +230,39 @@ export class HitRiderCard {
   /** The campaign, to read the attacker's stat block for a creature's rider (the save's ability); the master's alone. */
   readonly campaignId = input('');
 
+  /** A combat without a map. */
+  readonly noMap = input(false);
+  /** The answers of a feature's offers (a push or a pull), which the page keeps. */
+  readonly feature = input<FeatureRiderFlow | null>(null);
+
   readonly answer = output<RiderPick>();
+
+  /** One card for each offer, but the push and pull offers of one hit share one, in the order of the server's list. */
+  protected readonly cards = computed(() => {
+    const over = this.feature()?.over();
+    const open = (this.offers() ?? []).filter((o) => !over?.has(o.id));
+    const features = open.filter((o) => o.kind === HitRiderKind.FEATURE);
+    const twice = (o: HitRiderOffer) =>
+      features.some(
+        (x) =>
+          x.hitId !== o.hitId &&
+          x.attackerId === o.attackerId &&
+          x.targetId === o.targetId &&
+          x.actionKey === o.actionKey,
+      );
+    return open.flatMap((offer): DrawnCard[] => {
+      if (offer.kind !== HitRiderKind.FEATURE) {
+        return [{ key: offer.id, offer, hit: null }];
+      }
+      const offers = features.filter((x) => x.hitId === offer.hitId);
+      if (offers[0] !== offer) {
+        return [];
+      }
+      const repeated = offers.find(twice);
+      const suffix = repeated ? `${repeated.hitNumber}º acerto` : '';
+      return [{ key: offer.hitId, offer, hit: { offers, suffix } }];
+    });
+  });
 
   protected readonly choices = HitRiderChoice;
   private readonly creatures = inject(CreaturesClient);

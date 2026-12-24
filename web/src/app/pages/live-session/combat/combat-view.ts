@@ -344,6 +344,7 @@ export class CombatView extends CombatViewItemsDirective {
         this.notices.readConcentration(e?.id ?? '', spell, creatures);
       });
     });
+    effect(() => this.featureRiders.observe(this.encounter(), this.turnKey()));
     // The master's prompts need each NPC reactor's attacks with their numbers.
     effect(() => {
       const e = this.encounter();
