@@ -26,7 +26,7 @@ import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { AreaMap } from '../../../../shared/area-picker/area-map';
 import { CastSheet, type CastSheetData } from './cast-sheet';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
-import { nextTurn } from '../../../../../test-settle';
+import { nextTurn, stubScrollIntoView } from '../../../../../test-settle';
 
 const plain = (t: string | null | undefined) =>
   (t ?? '').replace(/ /g, ' ').replace(/\s+/g, ' ').trim();
@@ -544,8 +544,7 @@ describe('CastSheet: Flaming Sphere', () => {
   });
 
   it('goes back to the map when the cast refuses the square', async () => {
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
+    const scroll = stubScrollIntoView();
     const castSpell = vi.fn().mockRejectedValue(
       new ConnectError('held', Code.FailedPrecondition, undefined, [
         {
@@ -569,7 +568,6 @@ describe('CastSheet: Flaming Sphere', () => {
     expect(button('Confirmar local')!.getAttribute('aria-disabled')).toBe('true');
     // The map pushes the notice below the fold of the sheet.
     expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
-    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
   });
 
   it('words the list as near, not inside, without a map', async () => {

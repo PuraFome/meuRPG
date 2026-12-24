@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
+import { onTestFinished } from 'vitest';
 
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
@@ -11,7 +12,7 @@ import { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_pb';
 import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
 import { combatant, encounter, spellZone } from '../../../../core/combat/combat-testing';
 import { CombatMap } from '../../../../shared/combat-map/combat-map';
-import { settle } from '../../../../../test-settle';
+import { settle, stubScrollIntoView } from '../../../../../test-settle';
 import { ZoneMoveSheet, type ZoneMoveSheetData } from './zone-move-sheet';
 
 const plain = (t: string | null | undefined) =>
@@ -115,6 +116,7 @@ async function openList(
   await settle(fixture);
   const el = fixture.nativeElement as HTMLElement;
   document.body.replaceChildren(el);
+  onTestFinished(() => document.body.replaceChildren());
   const names = () => [...el.querySelectorAll('.target__name')].map((n) => plain(n.textContent));
   const boxes = () => [...el.querySelectorAll<HTMLInputElement>('.target input')];
   const status = () => plain(el.querySelector('.status[role="status"]')?.textContent);
@@ -328,8 +330,7 @@ describe('ZoneMoveSheet', () => {
   });
 
   it('brings a new summary into view, from a live region that was there before the pick', async () => {
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
+    const scroll = stubScrollIntoView();
     const { el, pick } = await open(async () => undefined);
     const region = el.querySelector('app-move-summary [role="status"]');
     expect(region).not.toBeNull();
@@ -337,7 +338,6 @@ describe('ZoneMoveSheet', () => {
     await pick(7, 4);
     expect(plain(region!.textContent)).toContain('4,5 m · 3 quadrados');
     expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
-    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
   });
 
   it('moves the zone with its id and the square, applies the combat and closes', async () => {
