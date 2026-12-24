@@ -2,7 +2,6 @@ package leaktest
 
 import (
 	"slices"
-	"strings"
 	"testing"
 
 	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
@@ -11,14 +10,22 @@ import (
 
 // The turn of a creature a player does not see lasts, for that player, until its saving throws are answered (RN-20).
 
-// orderTurns gives each combatant its initiative, so the turns come in a known order.
+// orderTurns gives each combatant its initiative and its place in the order, so the turns come in a known order, and
+// ends the turn that was shared before it.
 func (q *quietSaveTable) orderTurns(t *testing.T, initiative map[string]int) {
 	t.Helper()
 	for id, n := range initiative {
-		if _, err := q.w.pool.Exec(t.Context(), `UPDATE combatants SET initiative = $2 WHERE id = $1`, id, n); err != nil {
+		if _, err := q.w.pool.Exec(t.Context(), `UPDATE combatants SET initiative = $2, order_index = 100 - $2 WHERE id = $1`, id, n); err != nil {
 			t.Fatal(err)
 		}
 	}
+	for range len(initiative) { // the turn that was running may be shared by who no longer shares one
+		if len(q.read().GetTurnGroupIds()) == 1 {
+			return
+		}
+		q.masterEndsTurn(t)
+	}
+	t.Fatal("the shared turn never ended")
 }
 
 // seenNPC is the combatant of the creature that is neither the caster, Toren nor the dragon.
@@ -98,10 +105,28 @@ func (q *quietSaveTable) answerSave(t *testing.T, asks bool) {
 }
 
 // turnSaveRead is what the players and the screen read before the turn moves, once it has moved and once the save is
-// answered, and the kinds of the live events each player got meanwhile.
+// answered, and the live events each player got from the end of the turn until the answer.
 type turnSaveRead struct {
 	before, during, after map[string]string
-	kinds                 map[string]string
+	wait                  map[string][]*playv1.WatchGameSessionResponse
+}
+
+// waitEvents runs act and gives the events each player got of it.
+func (w *world) waitEvents(act func()) map[string][]*playv1.WatchGameSessionResponse {
+	w.t.Helper()
+	streams := []*streamWatcher{w.watchStream(w.ana), w.watchStream(w.caio)}
+	w.settle(streams...)
+	from := make([]int, len(streams))
+	for i, sw := range streams {
+		from[i] = sw.count()
+	}
+	act()
+	w.settle(streams...)
+	out := map[string][]*playv1.WatchGameSessionResponse{}
+	for i, sw := range streams {
+		out[sw.p.name] = sw.since(from[i])
+	}
+	return out
 }
 
 // turnSaveRun ends the turn that brings the dragon's save: its own, or the one before it for a save at the start.
@@ -117,28 +142,49 @@ func turnSaveRun(t *testing.T, start, fog, asks bool) turnSaveRead {
 	}
 	q.passTurns(t, on)
 	q.laughter(t, start, asks)
-	out := turnSaveRead{before: q.reads(t), kinds: map[string]string{}}
-	got := q.w.hiddenOnlyEvents(func() {
-		q.masterEndsTurn(t)
-		out.during = q.reads(t)
-		q.answerSave(t, asks)
-		out.after = q.reads(t)
-	})
-	for _, p := range []*person{q.w.ana, q.w.caio} {
-		var kinds []string
-		for _, ev := range got[p.name] {
-			kind, _, _ := strings.Cut(ev, " ")
-			kinds = append(kinds, kind)
-		}
-		slices.Sort(kinds)
-		out.kinds[p.name] = strings.Join(slices.Compact(kinds), " ")
-	}
+	out := turnSaveRead{before: q.reads(t)}
+	out.wait = q.w.waitEvents(func() { q.masterEndsTurn(t) })
+	out.during = q.reads(t)
+	q.answerSave(t, asks)
+	out.after = q.reads(t)
 	return out
+}
+
+// sameTurn compares the reads of a table with the save against those of the table with none, where still is what the
+// latter reads at the moment the former's save waits.
+func sameTurn(t *testing.T, with, without turnSaveRead, still map[string]string) {
+	t.Helper()
+	sameReads(t, without.before, with.before, "before the turn moves, with the save")
+	sameReads(t, still, with.during, "while the save waits")
+	sameReads(t, without.after, with.after, "after the answer")
+}
+
+// wantHintsOfTheWait checks that every turn_changed a player got says what the player's own read says while the save
+// waits: no combatant on turn, and the master's turn.
+func wantHintsOfTheWait(t *testing.T, wait map[string][]*playv1.WatchGameSessionResponse) {
+	t.Helper()
+	for name, events := range wait {
+		turns := 0
+		for _, ev := range events {
+			turn := ev.GetTurnChanged()
+			if turn == nil {
+				continue
+			}
+			turns++
+			if turn.GetCurrentCombatantId() != "" || !turn.GetMasterTurn() {
+				t.Errorf("%s gets %s while the save waits, want no combatant and the master's turn", name, mustJSON(ev))
+			}
+		}
+		if turns == 0 {
+			t.Errorf("%s got no turn_changed: there is nothing to check", name)
+		}
+	}
 }
 
 // Two tables that differ only in the save read alike. What may differ is that the turn goes on longer: while the save waits,
 // the players and the screen read what the table with no save reads while the creature still acts, and after the answer
-// what that table reads once the turn has moved. The live events differ in number, so their kinds are compared.
+// what that table reads once the turn has moved. The live events differ in number because the turn goes on longer, so
+// what each turn_changed of the wait says is checked, not how many events there are.
 func TestRN10_TheTurnOfAnUnseenCreatureWhileItsSaveWaits(t *testing.T) {
 	for name, tc := range map[string]struct{ start, fog bool }{
 		"at the start, hidden by the master": {start: true},
@@ -152,14 +198,8 @@ func TestRN10_TheTurnOfAnUnseenCreatureWhileItsSaveWaits(t *testing.T) {
 			if tc.start {
 				still = without.during // the creature's turn has just started
 			}
-			sameReads(t, without.before, with.before, "before the turn moves, with the save")
-			sameReads(t, still, with.during, "while the save waits")
-			sameReads(t, without.after, with.after, "after the answer")
-			for who, kinds := range without.kinds {
-				if with.kinds[who] != kinds {
-					t.Errorf("%s gets the events %q with the save, %q without it", who, with.kinds[who], kinds)
-				}
-			}
+			sameTurn(t, with, without, still)
+			wantHintsOfTheWait(t, with.wait)
 		})
 	}
 }
@@ -180,14 +220,14 @@ func (q *quietSaveTable) wantTurnTold(t *testing.T, step, current string, master
 }
 
 // jointTurn puts Toren and the hidden dragon at one initiative, puts the effect on the dragon and passes turns until theirs.
-func jointTurn(t *testing.T) *quietSaveTable {
+func jointTurn(t *testing.T, asks bool) *quietSaveTable {
 	t.Helper()
 	q := newQuietSaveTable(t, true)
 	q.orderTurns(t, map[string]int{q.toren: 40, q.dragon: 40, q.caster: 20, q.seenNPC(t): 10})
 	for range 8 {
 		ids := q.read().GetTurnGroupIds()
 		if slices.Contains(ids, q.toren) && slices.Contains(ids, q.dragon) {
-			q.laughter(t, false, true)
+			q.laughter(t, false, asks)
 			return q
 		}
 		q.masterEndsTurn(t)
@@ -203,19 +243,59 @@ func (q *quietSaveTable) endPart(t *testing.T, who *person, id string) error {
 	return err
 }
 
+// jointTurnRun ends the dragon's part of the turn it shares with Toren, after Toren's own when torenEnded.
+func jointTurnRun(t *testing.T, torenEnded, asks bool) turnSaveRead {
+	t.Helper()
+	q := jointTurn(t, asks)
+	if torenEnded {
+		if err := q.endPart(t, q.w.caio, q.toren); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out := turnSaveRead{before: q.reads(t)}
+	if err := q.endPart(t, q.w.master, q.dragon); err != nil {
+		t.Fatal(err)
+	}
+	out.during = q.reads(t)
+	q.answerSave(t, asks)
+	out.after = q.reads(t)
+	return out
+}
+
+// The joint turn reads as the same turn with no save. Toren ends before the dragon in both tables, so both write the same
+// lines the players read: the end of the hidden creature's part is the master's line alone.
+func TestRN10_AJointTurnWithAnUnseenCreatureReadsAsOneWithNoSave(t *testing.T) {
+	for name, torenEnded := range map[string]bool{"the character still acts": false, "the character has ended its part": true} {
+		t.Run(name, func(t *testing.T) {
+			with, without := jointTurnRun(t, torenEnded, true), jointTurnRun(t, torenEnded, false)
+			still := without.during // Toren still acts, and the dragon's part has ended
+			if torenEnded {
+				still = without.before // Toren has ended, and the dragon still acts
+			}
+			sameTurn(t, with, without, still)
+		})
+	}
+}
+
+// takeDodge has Caio take the Dodge action with Toren.
+func (q *quietSaveTable) takeDodge(t *testing.T) error {
+	t.Helper()
+	_, err := q.w.caio.combat.TakeAction(t.Context(), rq(&playv1.TakeActionRequest{CampaignId: q.w.campaign, EncounterId: q.encounter, CombatantId: q.toren, ActionKey: "standard:dodge", IdempotencyKey: newKey()}))
+	return err
+}
+
 func TestRN10_AJointTurnWithAnUnseenCreatureWhoseSaveWaits(t *testing.T) {
 	t.Run("the character still acts", func(t *testing.T) {
-		q := jointTurn(t)
+		q := jointTurn(t, true)
 		if err := q.endPart(t, q.w.master, q.dragon); err != nil {
 			t.Fatal(err)
 		}
 		q.wantTurnTold(t, "the save waits", q.toren, false)
-		_, err := q.w.caio.combat.TakeAction(t.Context(), rq(&playv1.TakeActionRequest{CampaignId: q.w.campaign, EncounterId: q.encounter, CombatantId: q.toren, ActionKey: "standard:dodge", IdempotencyKey: newKey()}))
-		wantRefusal(t, err, "a reaction waits for its answer", playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_PENDING)
+		wantRefusal(t, q.takeDodge(t), "a reaction waits for its answer", playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_PENDING)
 		wantRefusal(t, q.endPart(t, q.w.caio, q.toren), "a reaction waits for its answer", playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_PENDING)
 	})
 	t.Run("the character has ended its part", func(t *testing.T) {
-		q := jointTurn(t)
+		q := jointTurn(t, true)
 		if err := q.endPart(t, q.w.caio, q.toren); err != nil {
 			t.Fatal(err)
 		}
@@ -223,6 +303,8 @@ func TestRN10_AJointTurnWithAnUnseenCreatureWhoseSaveWaits(t *testing.T) {
 			t.Fatal(err)
 		}
 		q.wantTurnTold(t, "the save waits", "", true)
+		wantRefusal(t, q.endPart(t, q.w.caio, q.toren), "a reaction waits for its answer", playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_REACTION_PENDING)
+		wantRefusal(t, q.takeDodge(t), "it is not this combatant's turn", playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_YOUR_TURN)
 		q.answerSave(t, true)
 		q.wantTurnTold(t, "the save is answered", q.caster, false)
 	})

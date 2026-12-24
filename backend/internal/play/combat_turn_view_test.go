@@ -56,7 +56,7 @@ func TestTheTurnAPlayerIsToldWhileASaveHoldsIt(t *testing.T) {
 		"unseen in the fog":        {turnTable([]playdb.Combatant{shown}, saveA), fogged, masters},
 		"seen":                     {turnTable([]playdb.Combatant{shown}, saveA), player, turnView{}},
 		"a quiet window":           {turnTable([]playdb.Combatant{hidden}, turnSave(t, reaction.EffectSave, "a", true)), player, turnView{}},
-		"a window that is no save": {turnTable([]playdb.Combatant{hidden}, turnSave(t, reaction.MountSave, "a", false)), player, turnView{}},
+		"a window of another kind": {turnTable([]playdb.Combatant{hidden}, turnSave(t, reaction.MountSave, "a", false)), player, turnView{}},
 		"the master":               {turnTable([]playdb.Combatant{hidden}, saveA), combatViewer{master: true}, turnView{}},
 		"a seen save, an unseen member ended": {
 			turnTable([]playdb.Combatant{hidden, other}, saveB), player, turnView{},
@@ -65,6 +65,13 @@ func TestTheTurnAPlayerIsToldWhileASaveHoldsIt(t *testing.T) {
 		"the seen save answered": {
 			turnTable([]playdb.Combatant{hidden, other}, saveA), player,
 			turnView{masterTurn: true, groupIDs: []string{"b"}},
+		},
+		"an unseen maker outside the group, a seen group that ended": {
+			turnTable([]playdb.Combatant{other, turnNPC("a", turnIdle, true)}, saveA), player,
+			turnView{masterTurn: true, groupIDs: []string{"b"}},
+		},
+		"a seen maker outside the group, an unseen group that ended": {
+			turnTable([]playdb.Combatant{hidden, turnNPC("b", turnIdle, false)}, saveB), player, turnView{},
 		},
 		"a character still acts": {
 			turnTable([]playdb.Combatant{hidden, turnPC(turnActing)}, saveA), player,

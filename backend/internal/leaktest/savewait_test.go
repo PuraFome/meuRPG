@@ -85,12 +85,12 @@ func wantSaveRefusal(t *testing.T, err error) {
 	wantRefusal(t, err, "a concentration save waits for its answer", playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CONCENTRATION_SAVE_PENDING)
 }
 
-// wantRefusal checks a refusal of the combat: its words and its reason.
+// wantRefusal checks a refusal of the combat: its code, its words and its reason.
 func wantRefusal(t *testing.T, err error, words string, reason playv1.EncounterBlockedReason) {
 	t.Helper()
 	var refused *connect.Error
-	if !errors.As(err, &refused) || refused.Message() != words {
-		t.Fatalf("the refusal = %v, want %q", err, words)
+	if !errors.As(err, &refused) || refused.Code() != connect.CodeFailedPrecondition || refused.Message() != words {
+		t.Fatalf("the refusal = %v, want a failed precondition %q", err, words)
 	}
 	for _, d := range refused.Details() {
 		v, err := d.Value()
