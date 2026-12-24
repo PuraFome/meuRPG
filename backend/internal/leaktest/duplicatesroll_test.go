@@ -48,34 +48,33 @@ func TestTheFaceOfTheDuplicatesRollStaysWithTheAttackersSide(t *testing.T) {
 	rt.ask(t, "an attack on a duplicate")
 }
 
-// The bearer walks out of the sight of the attacker's player, and Toren answers the opportunity offer on the square it left.
-// Two worlds with the same faces, with and without the spell: his player reads the same answer, log line and stream. The
-// master's read of the world with the spell is the positive control.
-func TestAnAttackOnABearerInTheDarkReadsTheSameWithAndWithoutTheSpell(t *testing.T) {
-	var with, without darkAttackRead
-	t.Run("with the spell", func(t *testing.T) { with = darkAttackRun(t, true) })
-	t.Run("without it", func(t *testing.T) { without = darkAttackRun(t, false) })
+// An opportunity attack at a skeleton on the square it left, in two worlds with the same faces: Toren's player reads the
+// same answer, log lines and stream in both. The master's read of the first world is the positive control.
+func TestTheSameAttackReadsAlikeInBothWorlds(t *testing.T) {
+	var with, without worldAttackRead
+	t.Run("first world", func(t *testing.T) { with = worldAttackRun(t, true) })
+	t.Run("second world", func(t *testing.T) { without = worldAttackRun(t, false) })
 	if with.answer != without.answer {
-		t.Errorf("Caio's answers differ:\n with    %s\n without %s", with.answer, without.answer)
+		t.Errorf("Caio's answers differ:\n first  %s\n second %s", with.answer, without.answer)
 	}
 	if with.line != without.line {
-		t.Errorf("Caio's log lines differ:\n with    %s\n without %s", with.line, without.line)
+		t.Errorf("Caio's log lines differ:\n first  %s\n second %s", with.line, without.line)
 	}
 	if with.stream != without.stream {
-		t.Errorf("Caio's streams differ:\n with    %s\n without %s", with.stream, without.stream)
+		t.Errorf("Caio's streams differ:\n first  %s\n second %s", with.stream, without.stream)
 	}
 	if with.master.GetFace() != 20 || !with.master.GetStruck() {
 		t.Errorf("the master reads %v, want the face 20 on a duplicate (the positive control)", with.master)
 	}
 }
 
-// darkAttackRead is what one world gave: Caio's answer, log line and stream hints, and the master's duplicates.
-type darkAttackRead struct {
+// worldAttackRead is what one world gave: Caio's answer, the log lines written after the attack and the stream hints, and the master's duplicates.
+type worldAttackRead struct {
 	answer, line, stream string
 	master               *playv1.DuplicateRoll
 }
 
-func darkAttackRun(t *testing.T, spell bool) darkAttackRead {
+func worldAttackRun(t *testing.T, spell bool) worldAttackRead {
 	t.Helper()
 	rt := newRollsTableFog(t, true, nil)
 	w, m := rt.world, rt.master
@@ -116,19 +115,25 @@ func darkAttackRun(t *testing.T, spell bool) darkAttackRead {
 	if spell {
 		rt.dice.ScriptFor(t, 20, 20) // the duplicates' d20: the attack's is typed
 	}
+	before := map[string]bool{}
+	for _, r := range rt.logOf(rt.caio).GetRounds() {
+		for _, en := range r.GetEntries() {
+			before[en.GetId()] = true
+		}
+	}
 	res := rt.mustAttack(rt.caio, labelToren, offers[0].GetAttacks()[0].GetKey(), "Esqueleto", []int32{7}, func(r *playv1.RollAttackRequest) {
 		r.OpportunityOfferId = offers[0].GetId()
 	})
-	out := darkAttackRead{answer: sameAcrossWorlds(t, res)}
+	out := worldAttackRead{answer: sameAcrossWorlds(t, res)}
 	for _, r := range rt.logOf(rt.caio).GetRounds() {
 		for _, en := range r.GetEntries() {
-			if en.GetKind() == playv1.CombatLogKind_COMBAT_LOG_KIND_ATTACK {
+			if !before[en.GetId()] {
 				out.line += sameAcrossWorlds(t, en)
 			}
 		}
 	}
 	if out.line == "" {
-		t.Fatal("Toren's player has no line of the attack")
+		t.Fatal("Toren's player has no new line after the attack")
 	}
 	for _, r := range rt.logOf(m).GetRounds() {
 		for _, en := range r.GetEntries() {

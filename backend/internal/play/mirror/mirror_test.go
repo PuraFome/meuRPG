@@ -76,14 +76,27 @@ func TestViewGivesTheFaceToWhoMayReadIt(t *testing.T) {
 
 func TestThePinKeepsOneListOfReadersForEachFace(t *testing.T) {
 	t.Parallel()
-	pin := Pin([]string{"ana"}, 14)
+	pin := Pin(&Roll{Face: 14, Readers: []string{"ana"}})
 	if got := Pinned(pin, 0); got != 14 {
 		t.Errorf("Pinned = %d, want 14", got)
 	}
-	if got := PinnedReaders(pin, 0); !slices.Equal(got, []string{"ana"}) {
+	if got := PinnedReaders(pin, 0); !slices.Equal(got.GetUserIds(), []string{"ana"}) || got.GetEveryone() {
 		t.Errorf("PinnedReaders = %v, want ana", got)
 	}
 	if PinnedReaders(pin, 1) != nil || PinnedReaders(pin, -1) != nil || PinnedReaders(nil, 0) != nil {
 		t.Error("an attack roll the pin does not hold has no reader")
+	}
+}
+
+func TestARollReadByEveryone(t *testing.T) {
+	t.Parallel()
+	r := &Roll{Face: 14, Needed: 6, Struck: true, Left: 2, Everyone: true}
+	for _, user := range []string{"duda", ""} {
+		if got := r.View(false, user, false); !got.GetStruck() || got.GetLeft() != 2 || got.GetFace() != 0 {
+			t.Errorf("viewer %q reads %v", user, got)
+		}
+	}
+	if got := PinnedReaders(Pin(r), 0); !got.GetEveryone() {
+		t.Errorf("PinnedReaders = %v, want everyone", got)
 	}
 }

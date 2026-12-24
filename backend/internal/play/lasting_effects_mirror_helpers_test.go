@@ -31,11 +31,17 @@ func mirrorToren(t *testing.T, a *armed, race string) *charactersv1.Character {
 // mirrorCasters makes Pensantus, who has Mirror Image, and Brisa, who has the spells that attack him.
 func mirrorCasters(t *testing.T, a *armed) {
 	t.Helper()
+	mirrorCastersOf(t, a, "race:human")
+}
+
+// mirrorCastersOf is mirrorCasters with Brisa of the race given.
+func mirrorCastersOf(t *testing.T, a *armed, race string) {
+	t.Helper()
 	own := []string{mirrorKey, veilKey, shieldSpell, mageArmorKey}
 	a.pens = a.ana.caster(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 7,
 		&rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 16, Wisdom: 10, Charisma: 8}, nil, []string{fireBolt}, own, own)
 	theirs := []string{scorchingRay, acidArrow, magicMissileSpell, holdPerson, burningHands}
-	a.bri = a.bia.caster(t, a.campaignID, "Brisa", "class:wizard", "race:human", 3,
+	a.bri = a.bia.caster(t, a.campaignID, "Brisa", "class:wizard", race, 3,
 		&rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 14, Intelligence: 16, Wisdom: 10, Charisma: 8}, nil, []string{fireBolt}, theirs, theirs)
 }
 
