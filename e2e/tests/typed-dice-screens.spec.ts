@@ -143,13 +143,14 @@ async function scorchingRay(browser: Browser, width: number, scheme: Scheme): Pr
       await sheet.getByLabel('d20 do raio 2, Goblin 1').fill('20');
       await sheet.getByLabel('d20 do raio 3, Goblin 2').fill('1');
     }
-    await sheet.getByRole('button', { name: /^Confirmar/ }).click();
+    const confirm = sheet.getByRole('button', { name: /^Confirmar/ });
     await whenNew(async () => {
+      await confirm.click();
       await expect(done.getByRole('region', { name: 'Goblin 2', exact: true }).locator('.pill')).toContainText('Errou');
     });
-    // The stack before the change may take the one d20 or refuse it.
-    await expect(done.or(sheet.getByRole('alert'))).toBeVisible();
-    await shot(p, 947, 'raio-resultado', width, scheme, done.locator('app-cast-result'), sheet.getByRole('alert'));
+    // Before the change the one d20 of several rays never turns the button on: that is where the cast ends.
+    if (BEFORE) await expect(confirm).toHaveAttribute('aria-disabled', 'true');
+    await shot(p, 947, 'raio-resultado', width, scheme, done.locator('app-cast-result'), confirm);
   } finally {
     await close(campaignId);
   }
