@@ -33,10 +33,15 @@ const choosable = { ...sword, figures: [first, two], figureInForce: first };
 
 const options = (attacks: Record<string, unknown>[]) =>
   create(GetTurnOptionsResponseSchema, {
-    options: { attacks: attacks.map((a) => ({ enabled: true, attack: create(AttackSchema, a) })) },
+    options: {
+      attacks: attacks.map((a) => ({
+        enabled: true,
+        attack: create(AttackSchema, { ...a, thrown: false }),
+      })),
+    },
     attackTargets: attacks.map((a) => ({
       attackKey: a['key'] as string,
-      targets: [{ combatantId: 't', label: 'Tor' }],
+      targets: [{ combatantId: 't', label: 'Tor', thrownFigure: a['thrown'] === true }],
     })),
   });
 
@@ -69,7 +74,21 @@ function render(attacks: Record<string, unknown>[]) {
     await (fixture.componentInstance as unknown as { rollApp(): Promise<void> }).rollApp();
     await settle(fixture);
   };
-  return { fixture, el, plain, strip, chips, roll, rollAttack };
+  const give = (next: Record<string, unknown>[]) => {
+    fixture.componentRef.setInput('options', options(next));
+    fixture.detectChanges();
+  };
+  const choose = (key: string) => {
+    (fixture.componentInstance as unknown as { pickAttack(k: string): void }).pickAttack(key);
+    fixture.detectChanges();
+  };
+  const tap = (i: number) => {
+    chips()[i].click();
+    fixture.detectChanges();
+  };
+  const checked = () => chips().map((c) => c.getAttribute('aria-checked'));
+  const detail = () => plain(el.querySelector('.atk__detail'));
+  return { fixture, el, plain, strip, chips, roll, rollAttack, give, choose, tap, checked, detail };
 }
 
 /** The `effects` of a `rollAttack` call. */
@@ -87,7 +106,7 @@ describe('NpcCard: the damage figure of the chosen attack', () => {
 
   it('offers the grip in a strip, the first the default, and the row says its dice', async () => {
     const t = render([choosable]);
-    expect(t.strip()!.getAttribute('aria-label')).toBe('Dano de Espada longa');
+    expect(t.strip()!.getAttribute('aria-label')).toBe('Como o Wight segura a Espada longa');
     expect(t.chips().map((c) => t.plain(c).replace('check', ''))).toEqual([
       'Uma mão · 1d8 + 2',
       'Duas mãos · 1d10 + 2',
@@ -102,14 +121,82 @@ describe('NpcCard: the damage figure of the chosen attack', () => {
     expect(effectsOf(t.rollAttack.mock.calls[0])?.figure).toBe(DamageFigureKind.TWO_HANDS);
   });
 
-  it('sends the first figure too, and shows the choice the server kept', async () => {
+  it('sends nothing without a tap, and shows the choice the server kept', async () => {
     const t = render([choosable]);
     await t.roll();
-    expect(effectsOf(t.rollAttack.mock.calls[0])?.figure).toBe(DamageFigureKind.UNSPECIFIED);
-    t.fixture.componentRef.setInput('options', options([{ ...choosable, figureInForce: two }]));
-    t.fixture.detectChanges();
-    expect(t.chips()[1].getAttribute('aria-checked')).toBe('true');
-    expect(t.plain(t.el.querySelector('.atk__detail'))).toContain('1d10 + 2 cortante');
+    expect(effectsOf(t.rollAttack.mock.calls[0])?.figure).toBeUndefined();
+    t.give([{ ...choosable, figureInForce: two }]);
+    expect(t.checked()).toEqual(['false', 'true']);
+    expect(t.detail()).toContain('1d10 + 2 cortante');
+  });
+
+  it('drops a tap for good once the roll is answered, or the figure of the server changes', async () => {
+    const t = render([choosable]);
+    t.tap(1);
+    await t.roll();
+    await t.roll();
+    expect(effectsOf(t.rollAttack.mock.calls[1])?.figure).toBeUndefined();
+
+    t.tap(1);
+    t.give([{ ...choosable, figureInForce: two }]);
+    t.give([choosable]);
+    expect(t.checked()).toEqual(['true', 'false']);
+    await t.roll();
+    expect(effectsOf(t.rollAttack.mock.calls[2])?.figure).toBeUndefined();
+  });
+
+  it('keeps a size for every attack of the creature that has it, a grip for its own', async () => {
+    const big = figure(DamageFigureKind.ENLARGED, '2d8+2');
+    const size = (key: string) => ({
+      ...sword,
+      key,
+      figures: [first, big],
+      figureInForce: first,
+    });
+    const t = render([size('pick'), size('javelin')]);
+    t.tap(1);
+    t.choose('javelin');
+    expect(t.checked()).toEqual(['false', 'true']);
+    expect(Array.from(t.el.querySelectorAll('.atk__detail')).map((d) => t.plain(d))).toEqual([
+      expect.stringContaining('2d8 + 2'),
+      expect.stringContaining('2d8 + 2'),
+    ]);
+    await t.roll();
+    expect(effectsOf(t.rollAttack.mock.calls[0])?.figure).toBe(DamageFigureKind.ENLARGED);
+
+    const g = render([choosable, { ...choosable, key: 'spear' }]);
+    g.tap(1);
+    g.choose('spear');
+    expect(g.checked()).toEqual(['true', 'false']);
+  });
+
+  it('says the dice of a throw for a marked target, and keeps the grip', () => {
+    const thrown = figure(DamageFigureKind.THROWN, '1d8+2');
+    const spear = { ...choosable, figureInForce: two, appFigure: thrown };
+    const t = render([{ ...spear, thrown: true }]);
+    expect(t.detail()).toContain('1d8 + 2 cortante');
+    expect(t.checked()).toEqual(['false', 'true']);
+    expect(t.plain(t.el.querySelector('app-attack-figure .fig__pick'))).toContain(
+      'Arremessada: 1d8 + 2 no lugar de 1d10 + 2.',
+    );
+    t.give([spear]);
+    expect(t.el.querySelector('app-attack-figure .fig__pick')).toBeNull();
+    expect(t.detail()).toContain('1d10 + 2 cortante');
+  });
+
+  it('words the form', () => {
+    const t = render([
+      {
+        ...sword,
+        figures: [first, figure(DamageFigureKind.SMALL_OR_MEDIUM_FORM, '1d10+4')],
+        figureInForce: first,
+      },
+    ]);
+    expect(t.strip()!.getAttribute('aria-label')).toBe('Forma do Wight');
+    expect(t.chips().map((c) => t.plain(c).replace('check', ''))).toEqual([
+      'Forma grande · 1d8 + 2',
+      'Forma pequena ou média · 1d10 + 4',
+    ]);
   });
 
   it('words the size', () => {
@@ -124,6 +211,7 @@ describe('NpcCard: the damage figure of the chosen attack', () => {
       'Tamanho normal · 1d8 + 2',
       'Aumentado · 2d8 + 2',
     ]);
+    expect(t.strip()!.getAttribute('aria-label')).toBe('Tamanho do Wight');
   });
 
   it('says the pick of the app for a swarm only while it counts', () => {

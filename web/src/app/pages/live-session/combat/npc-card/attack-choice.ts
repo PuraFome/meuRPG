@@ -25,7 +25,7 @@ let lines = 0;
   template: `
     @if (chips().length) {
       <app-choice-row [label]="label()" [choices]="chips()" [value]="selected()" [describedBy]="lineId" (valueChange)="pick.emit($event)" />
-      <p class="atks__line" [id]="lineId">{{ chosenDetail() }}</p>
+      <p class="atks__line" role="status" [id]="lineId">{{ chosenDetail() }}</p>
     } @else {
     <div class="atks" role="radiogroup" [attr.aria-label]="label()">
       @for (a of attacks(); track a.key) {

@@ -222,6 +222,7 @@ export class NpcCard {
     subjectId: () => this.subject().id,
     attacks: () => this.attacks(),
     attack: () => this.attack(),
+    target: () => this.aim.target(),
     tapped: () => (this.key = newKey()),
   });
   protected readonly targets = computed(
@@ -234,11 +235,9 @@ export class NpcCard {
   );
   /** A hit whose damage is still to roll or to apply holds the attacker's next attack: the server refuses it too. */
   protected readonly rollWhy = computed(() => rollWhyOf(this.options(), this.pendings().length));
-  /**
-   * Every condition `rollAttack` checks, in one place: the picker's buttons are off exactly when a roll would be refused,
-   * so a "Confirmar" that looks enabled is never dropped (the attack, the target and the reason can change under the card
-   * when the turn's options are read again, e.g. right after the turn passes).
-   */
+  // Every condition `rollAttack` checks, in one place: the picker's buttons are off exactly when a roll would be refused, so
+  // a "Confirmar" that looks enabled is never dropped (the attack, the target and the reason can change under the card when
+  // the turn's options are read again, e.g. right after the turn passes).
   protected readonly canRoll = computed(
     () =>
       !!this.attack() && !!this.targetId() && !this.busy() && !this.rollWhy() && this.mode.ready(),
@@ -364,10 +363,6 @@ export class NpcCard {
     this.restart();
   }
 
-  protected pickRoutine(index: number): void {
-    this.attackRoutine.index.set(index);
-  }
-
   protected pickTarget(id: string): void {
     this.aim.pick(id);
     this.restart();
@@ -433,6 +428,7 @@ export class NpcCard {
     this.error.set('');
     // The turn may move while the warning is open: the result is the creature's that rolled.
     const attackerId = this.subject().id;
+    const answered = this.figure.answered(a);
     try {
       const res = await sendNpcAttack(this.warning, this.api, {
         campaignId: this.campaignId(),
@@ -449,6 +445,7 @@ export class NpcCard {
       if (res === RULE_CANCELLED) {
         return;
       }
+      answered();
       this.key = newKey();
       this.state().apply(res.encounter);
       if (this.subject().id === attackerId) {

@@ -69,6 +69,7 @@ describe('AttackChoice', () => {
     ]);
     expect(chips[1].getAttribute('aria-checked')).toBe('true');
     const line = t.el.querySelector('.atks__line')!;
+    expect(line.getAttribute('role')).toBe('status');
     expect(line.textContent!.replace(/\u00a0/g, ' ').trim()).toBe(
       '1d8 + 2 cortante · corpo a corpo, 1,5 m',
     );

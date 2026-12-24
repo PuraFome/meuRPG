@@ -77,6 +77,32 @@ describe('PendingDamages: the figure and a flat damage', () => {
     expect(render(dice, [plain]).line()).toBe('');
   });
 
+  it('says the figure of a damage that waits, and of one not on turn only the one the server names', () => {
+    const dice = { diceCount: 1, diceSides: 10, bonus: 2 };
+    const held = render({
+      ...dice,
+      figure: DamageFigureKind.TWO_HANDS,
+      status: PendingDamageStatus.AWAITING_REACTION,
+    });
+    expect(held.line()).toBe('Espada longa · 1d10 + 2, duas mãos');
+    const other = render({ ...dice, attackerId: 'x', figure: DamageFigureKind.TWO_HANDS });
+    expect(other.line()).toBe('1d10 + 2, duas mãos');
+    expect(render({ ...dice, attackerId: 'x' }).line()).toBe('');
+  });
+
+  it('keeps the parts form of a flat damage with parts', () => {
+    const t = render({
+      diceCount: 0,
+      bonus: 4,
+      parts: [
+        { key: 'weapon', flat: 4 },
+        { key: 'rage', flat: 2, auto: true },
+      ],
+    });
+    expect(t.el.querySelector('app-flat-damage')).toBeNull();
+    expect(t.el.querySelector('app-roll-picker')).not.toBeNull();
+  });
+
   it('asks no die of a flat damage', async () => {
     const t = render({ diceCount: 0, diceSides: 0, bonus: 1, damageTypePt: 'perfurante' });
     expect(t.el.querySelector('app-roll-picker')).toBeNull();

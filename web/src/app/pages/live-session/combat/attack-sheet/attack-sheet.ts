@@ -76,8 +76,6 @@ import { PowerTradeOffer } from './power-trade-offer';
 import { type TypedExtra, extrasSum, typedExtrasOf, typedFormulaOf } from './typed-extras';
 import { waitingEffectsOf } from './waiting-effects';
 
-/** An opportunity attack is a melee attack: it reaches 5 ft, whatever range the weapon has when thrown. */
-
 export type { AttackSheetData } from './attack-sheet-types';
 
 /**

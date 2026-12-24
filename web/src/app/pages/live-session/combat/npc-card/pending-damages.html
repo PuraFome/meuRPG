@@ -184,6 +184,9 @@
       }
     } @else if (it.held) {
       <!-- A window waits for an answer (Escudo, Contramágica, the "Sem reação" check): the damage is not rolled yet. -->
+      @if (it.figure) {
+        <p class="dmg__figure">{{ it.figure }}</p>
+      }
       <button matButton="outlined" type="button" class="dmg__off" disabled disabledInteractive [attr.aria-describedby]="'wait-' + it.p.id">
         Rolar dano
       </button>

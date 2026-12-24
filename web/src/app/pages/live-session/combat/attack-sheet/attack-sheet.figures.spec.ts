@@ -1,9 +1,13 @@
 import { create } from '@bufbuild/protobuf';
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { of } from 'rxjs';
 
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import {
+  CombatantKind,
+  GetTurnOptionsResponseSchema,
+  OpportunityOfferSchema,
   PendingDamageSchema,
   PendingDamageStatus,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
@@ -11,11 +15,14 @@ import {
   type Attack,
   AttackSchema,
   DamageFigureKind,
+  DamageFigureSchema,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { CombatState } from '../../../../core/combat/combat-state';
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
+import type { CombatSheetsContext } from '../combat-sheets-context';
+import { ReactionSheets } from '../reaction-sheets';
 import { AttackSheet, type AttackSheetData } from './attack-sheet';
 
 const first = { damage: '1d8+2' };
@@ -35,7 +42,11 @@ function open(attack: Attack, over: Partial<AttackSheetData> = {}) {
   const state = new CombatState();
   state.apply(
     encounter({
-      combatants: [combatant({ id: 'w', label: 'Wight' }), combatant({ id: 't', label: 'Tor' })],
+      combatants: [
+        combatant({ id: 'w', label: 'Wight' }),
+        combatant({ id: 'p', label: 'Brisa', kind: CombatantKind.PLAYER }),
+        combatant({ id: 't', label: 'Tor' }),
+      ],
     }),
   );
   const data = {
@@ -94,8 +105,41 @@ describe('AttackSheet: the damage figure', () => {
     expect(t.rollAttack.mock.calls[0][11]).not.toHaveProperty('figure');
   });
 
-  it('asks no die of a flat damage', () => {
-    const t = open(sword);
+  it('sends nothing without a tap', async () => {
+    const t = open(sword, { asReaction: true });
+    await t.sheet.rollAttack({ inApp: true });
+    expect(t.rollAttack.mock.calls[0][11]).not.toHaveProperty('figure');
+  });
+
+  it('names the group, and says "sem dano" and the dice of a throw', () => {
+    const web = create(AttackSchema, { key: 'sword', namePt: 'Teia', attackBonus: 5, rangeFt: 30 });
+    expect(open(web).el.textContent).toContain('sem dano');
+    const thrown = create(DamageFigureSchema, { kind: DamageFigureKind.THROWN, damage: '1d6+2' });
+    const t = open(create(AttackSchema, { ...sword, appFigure: thrown }), {
+      targets: [{ combatantId: 't', label: 'Tor', thrownFigure: true }],
+    } as unknown as Partial<AttackSheetData>);
+    expect(
+      t.el.querySelector('[role="radiogroup"][aria-label="Como o Wight segura a Espada longa"]'),
+    ).not.toBeNull();
+    expect(t.el.textContent!.replace(/\u00a0/g, ' ')).toContain(
+      'Arremessada: 1d6 + 2 no lugar de 1d8 + 2.',
+    );
+  });
+
+  it('asks no die of the flat damage of an opportunity attack of the master', () => {
+    const t = open(sword, opportunityData(CombatantKind.NPC));
+    flatHit(t);
+    expect(t.el.querySelector('app-roll-picker')).toBeNull();
+    expect(t.el.textContent).toContain('Dano fixo de 1: não há dado para rolar.');
+  });
+
+  it("leaves a player's character's flat damage as it was", () => {
+    const t = open(sword, { attackerId: 'p' });
+    flatHit(t);
+    expect(t.el.querySelector('app-roll-picker')).not.toBeNull();
+  });
+
+  function flatHit(t: ReturnType<typeof open>) {
     const s = t.fixture.componentInstance as unknown as {
       s: { pending: { set(v: unknown): void }; stage: { set(v: string): void } };
     };
@@ -109,7 +153,32 @@ describe('AttackSheet: the damage figure', () => {
     );
     s.s.stage.set('damage');
     t.fixture.detectChanges();
-    expect(t.el.querySelector('app-roll-picker')).toBeNull();
-    expect(t.el.textContent).toContain('Dano fixo de 1: não há dado para rolar.');
-  });
+  }
 });
+
+/** What the page's own function hands the sheet for an opportunity attack the master rolls. */
+function opportunityData(kind: CombatantKind): Partial<AttackSheetData> {
+  let data: AttackSheetData | undefined;
+  const dialog = {
+    open: (_c: unknown, config: { data: AttackSheetData }) => {
+      data = config.data;
+      return { afterClosed: () => of(undefined) };
+    },
+  };
+  const enc = encounter({ combatants: [combatant({ id: 'w', label: 'Wight', kind })] });
+  const ctx = {
+    dialog,
+    bottomSheet: {},
+    campaignId: () => 'camp',
+    encounter: () => enc,
+    state: () => new CombatState(),
+    diceMode: () => DiceMode.PLAYERS_CHOOSE,
+    preference: () => DicePreference.APP,
+  } as unknown as CombatSheetsContext;
+  const offer = create(OpportunityOfferSchema, { id: 'o', reactorId: 'w', moverId: 't' });
+  const options = create(GetTurnOptionsResponseSchema, {
+    options: { attacks: [{ attack: sword }] },
+  });
+  new ReactionSheets(ctx, () => undefined).opportunityAttack(offer, sword.key, options, true);
+  return { master: data!.master, opportunity: data!.opportunity, asReaction: data!.asReaction };
+}

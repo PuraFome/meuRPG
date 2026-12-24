@@ -4,12 +4,13 @@
  */
 import type { PendingDamage } from '../../../gen/meurpg/play/v1/combat_pb';
 import { type Attack, DamageFigureKind } from '../../../gen/meurpg/rules/v1/rules_pb';
+import { article } from '../format/article';
 
 /** The words of a figure, and of the one listed first beside it (empty where no screen says it). */
 const WORDS: Partial<Record<DamageFigureKind, readonly [first: string, other: string]>> = {
   [DamageFigureKind.TWO_HANDS]: ['uma mão', 'duas mãos'],
   [DamageFigureKind.ENLARGED]: ['tamanho normal', 'aumentado'],
-  [DamageFigureKind.SMALL_OR_MEDIUM_FORM]: ['forma normal', 'forma Pequena ou Média'],
+  [DamageFigureKind.SMALL_OR_MEDIUM_FORM]: ['forma grande', 'forma pequena ou média'],
   [DamageFigureKind.HALF_HIT_POINTS]: ['', 'metade dos PV'],
   [DamageFigureKind.THROWN]: ['', 'arremessada'],
 };
@@ -35,6 +36,48 @@ export function inForce(a: Attack): DamageFigureKind {
 export function withFigure(a: Attack, kind: DamageFigureKind): Attack {
   const f = choosable(a).find((x) => x.kind === kind) ?? a.figureInForce;
   return f?.damage ? { ...a, damage: f.damage } : a;
+}
+
+/** What a choice is about: the grip is one attack's; the size and the form are the creature's, whichever attack. */
+export function figureGroup(a: Attack): 'grip' | 'size' | 'form' | '' {
+  switch (choosable(a)[1]?.kind) {
+    case DamageFigureKind.TWO_HANDS:
+      return 'grip';
+    case DamageFigureKind.ENLARGED:
+      return 'size';
+    case DamageFigureKind.SMALL_OR_MEDIUM_FORM:
+      return 'form';
+    default:
+      return '';
+  }
+}
+
+/** The strip's name: "Como o Wight segura a Espada longa", "Tamanho do Duergar", "Forma do Oni". */
+export function figureGroupName(a: Attack, who: string): string {
+  const weapon = a.namePt || a.name;
+  switch (figureGroup(a)) {
+    case 'grip':
+      return `Como ${article(who)} ${who} segura ${article(weapon)} ${weapon}`;
+    case 'size':
+      return `Tamanho d${article(who)} ${who}`;
+    case 'form':
+      return `Forma d${article(who)} ${who}`;
+    default:
+      return `Dano de ${weapon}`;
+  }
+}
+
+/** The attack with the dice of the throw, for a target the server marks as one (`TargetInReach.thrown_figure`). */
+export function asThrown(a: Attack, thrown: boolean): Attack {
+  return thrown && a.appFigure?.damage ? { ...a, damage: a.appFigure.damage } : a;
+}
+
+/** "Arremessada: 1d6 + 2 no lugar de 2d6 + 2.", `a` with the dice it would roll up close; `''` when the throw changes none. */
+export function thrownLine(a: Attack, thrown: boolean): string {
+  const dice = asThrown(a, thrown).damage;
+  return dice === a.damage
+    ? ''
+    : `Arremessada: ${figureDice(dice)} no lugar de ${figureDice(a.damage)}.`;
 }
 
 /** "Uma mão · 1d8 + 2" and "Duas mãos · 1d10 + 2": the choices of the strip; none for an attack that asks nothing. */
@@ -88,7 +131,8 @@ export function figureLine(p: PendingDamage, a: Attack | undefined, weapon: stri
   return name ? `${name} · ${what}` : what;
 }
 
-/** A damage with no die to roll, neither its own nor a part's: nobody is asked for one. */
+/** A damage with no die to roll, in one piece: nobody is asked for one. A damage with parts keeps its parts form,
+ * which says what the server will add. */
 export function isFlatDamage(p: PendingDamage): boolean {
-  return !p.diceCount && !p.extraDiceCount && !(p.parts ?? []).some((x) => x.diceCount > 0);
+  return !p.diceCount && !p.extraDiceCount && !p.parts?.length;
 }

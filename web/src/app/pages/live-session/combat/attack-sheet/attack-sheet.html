@@ -144,7 +144,7 @@
             }
           </app-power-trade-offer>
         }
-        <app-attack-figure [attack]="attack" [kind]="figure.kind()" [hidden]="s.typing()" (kindChange)="figure.kind.set($event)" />
+        <app-attack-figure [attack]="attack" [kind]="figure.kind()" [who]="figure.who" [thrown]="figure.thrown()" [hidden]="s.typing()" (kindChange)="figure.pick($event)" />
         <!-- The d4 an effect adds (Bênção, Perdição) with physical dice: typed before the d20 is confirmed. -->
         @if (typedFields().length > 0 && (s.typing() || !canApp)) {
           <app-extra-dice class="sheet__extra" [fields]="typedFields()" [(faces)]="extraFaces" />
