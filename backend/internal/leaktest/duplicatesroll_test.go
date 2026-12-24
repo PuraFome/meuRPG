@@ -115,33 +115,16 @@ func worldAttackRun(t *testing.T, spell bool) worldAttackRead {
 	if spell {
 		rt.dice.ScriptFor(t, 20, 20) // the duplicates' d20: the attack's is typed
 	}
-	before := map[string]bool{}
-	for _, r := range rt.logOf(rt.caio).GetRounds() {
-		for _, en := range r.GetEntries() {
-			before[en.GetId()] = true
-		}
-	}
+	before := rt.entryIDs(rt.caio)
 	res := rt.mustAttack(rt.caio, labelToren, offers[0].GetAttacks()[0].GetKey(), "Esqueleto", []int32{7}, func(r *playv1.RollAttackRequest) {
 		r.OpportunityOfferId = offers[0].GetId()
 	})
 	out := worldAttackRead{answer: sameAcrossWorlds(t, res)}
-	for _, r := range rt.logOf(rt.caio).GetRounds() {
-		for _, en := range r.GetEntries() {
-			if !before[en.GetId()] {
-				out.line += sameAcrossWorlds(t, en)
-			}
-		}
-	}
+	out.line = rt.linesSince(t, rt.caio, before)
 	if out.line == "" {
 		t.Fatal("Toren's player has no new line after the attack")
 	}
-	for _, r := range rt.logOf(m).GetRounds() {
-		for _, en := range r.GetEntries() {
-			if en.GetDuplicateRoll() != nil {
-				out.master = en.GetDuplicateRoll()
-			}
-		}
-	}
+	out.master = rt.lastDuplicatesOf(m)
 	w.hints.Settle(t)
 	must(m.play.EndGameSession(ctx, rq(&playv1.EndGameSessionRequest{CampaignId: w.campaign, GameSessionId: w.session})))
 	select {
@@ -153,6 +136,44 @@ func worldAttackRun(t *testing.T, spell bool) worldAttackRead {
 		out.stream += eventCase(ev) + " "
 	}
 	return out
+}
+
+// entryIDs are the ids of the log lines p reads now.
+func (rt *rollsTable) entryIDs(p *person) map[string]bool {
+	ids := map[string]bool{}
+	for _, r := range rt.logOf(p).GetRounds() {
+		for _, en := range r.GetEntries() {
+			ids[en.GetId()] = true
+		}
+	}
+	return ids
+}
+
+// linesSince are the log lines p reads that are not in before, as text comparable across worlds.
+func (rt *rollsTable) linesSince(t *testing.T, p *person, before map[string]bool) string {
+	t.Helper()
+	lines := ""
+	for _, r := range rt.logOf(p).GetRounds() {
+		for _, en := range r.GetEntries() {
+			if !before[en.GetId()] {
+				lines += sameAcrossWorlds(t, en)
+			}
+		}
+	}
+	return lines
+}
+
+// lastDuplicatesOf is the duplicates' roll of the last line that has one in the log p reads.
+func (rt *rollsTable) lastDuplicatesOf(p *person) *playv1.DuplicateRoll {
+	var last *playv1.DuplicateRoll
+	for _, r := range rt.logOf(p).GetRounds() {
+		for _, en := range r.GetEntries() {
+			if en.GetDuplicateRoll() != nil {
+				last = en.GetDuplicateRoll()
+			}
+		}
+	}
+	return last
 }
 
 // sameAcrossWorlds is a message as text, without what differs between two worlds by itself: ids, times and revisions.

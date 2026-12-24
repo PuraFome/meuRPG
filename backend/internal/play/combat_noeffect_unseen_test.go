@@ -102,25 +102,31 @@ func logWithoutIDs(t *testing.T, res *playv1.ListCombatLogResponse) string {
 	return idsAndTimes.ReplaceAllString(string(out), "x")
 }
 
+// wantKeptOffLikeASave says the players read the same log when the immunity kept the condition off as when the save did.
+func wantKeptOffLikeASave(t *testing.T, road unseenRoad, fog bool) {
+	t.Helper()
+	keptMaster, kept := unseenLogs(t, road, fog, 1)    // failed: the immunity keeps the condition off
+	savedMaster, saved := unseenLogs(t, road, fog, 20) // saved: nothing to keep off
+	if !strings.Contains(keptMaster, `"noEffect"`) || strings.Contains(savedMaster, `"noEffect"`) {
+		t.Fatalf("the master's logs do not tell the two apart, so the rest proves nothing: %s and %s", keptMaster, savedMaster)
+	}
+	for who, got := range kept {
+		if got != saved[who] {
+			t.Errorf("%s reads %s, want %s", who, got, saved[who])
+		}
+		if strings.Contains(got, `"noEffect`) {
+			t.Errorf("%s reads that something was kept off: %s", who, got)
+		}
+	}
+}
+
 func TestRN10_AnUnseenTargetsKeptOffLeavesAPlayersLogAsItWas(t *testing.T) {
 	t.Parallel()
 	for name, road := range unseenRoads() {
 		for way, fog := range map[string]bool{"hidden by the master": false, "in the dark": true} {
 			t.Run(name+", "+way, func(t *testing.T) {
 				t.Parallel()
-				keptMaster, kept := unseenLogs(t, road, fog, 1)    // failed: the immunity keeps the condition off
-				savedMaster, saved := unseenLogs(t, road, fog, 20) // saved: nothing to keep off
-				if !strings.Contains(keptMaster, `"noEffect"`) || strings.Contains(savedMaster, `"noEffect"`) {
-					t.Fatalf("the master's logs do not tell the two apart, so the rest proves nothing: %s and %s", keptMaster, savedMaster)
-				}
-				for who, got := range kept {
-					if got != saved[who] {
-						t.Errorf("%s reads %s, want %s", who, got, saved[who])
-					}
-					if strings.Contains(got, `"noEffect`) {
-						t.Errorf("%s reads that something was kept off: %s", who, got)
-					}
-				}
+				wantKeptOffLikeASave(t, road, fog)
 			})
 		}
 	}

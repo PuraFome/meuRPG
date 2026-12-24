@@ -217,16 +217,22 @@ func TestAHeldSpellAttackKeepsItsReaders(t *testing.T) {
 			if err != nil {
 				t.Fatalf("AnswerHeldRoll() error = %v", err)
 			}
-			answered := out.GetSpellCast().GetCast().GetTargets()[0].GetDuplicateRoll()
-			for what, got := range map[string]*playv1.DuplicateRoll{"the answer": answered, "the log": f.newestRay(t, f.bia, e)} {
-				if (got != nil) != tc.readsNow {
-					t.Errorf("%s: the caster's player reads %v, want a duplicate_roll: %v", what, got, tc.readsNow)
-				}
-			}
-			if got := f.newestRay(t, f.master, e); got.GetFace() != 20 {
-				t.Errorf("the master reads %v, want the face 20", got)
-			}
+			f.wantHeldSpellReaders(t, e, out.GetSpellCast().GetCast().GetTargets()[0].GetDuplicateRoll(), tc.readsNow)
 		})
+	}
+}
+
+// wantHeldSpellReaders says the answer and the log give the caster's player the roll only when they read the effect at the
+// d20, and give the master its face.
+func (a *armed) wantHeldSpellReaders(t *testing.T, e *playv1.Encounter, answered *playv1.DuplicateRoll, readsNow bool) {
+	t.Helper()
+	for what, got := range map[string]*playv1.DuplicateRoll{"the answer": answered, "the log": a.newestRay(t, a.bia, e)} {
+		if (got != nil) != readsNow {
+			t.Errorf("%s: the caster's player reads %v, want a duplicate_roll: %v", what, got, readsNow)
+		}
+	}
+	if got := a.newestRay(t, a.master, e); got.GetFace() != 20 {
+		t.Errorf("the master reads %v, want the face 20", got)
 	}
 }
 

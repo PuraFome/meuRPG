@@ -54,25 +54,32 @@ func TestRN39_TheActionsLineSaysNoEffectToWhoReadsTheCondition(t *testing.T) {
 		for who, v := range noEffectReaders() {
 			t.Run(name+"/"+who, func(t *testing.T) {
 				t.Parallel()
-				spell, action := actionViews(v, tc.condition, whyWarded, noEffectTarget(tc.owned))
-				var got *playv1.CombatLogSpellTarget
-				if len(spell.GetTargets()) > 0 {
-					got = spell.GetTargets()[0]
-				}
-				why := ""
-				if who == "master" {
-					why = whyWarded
-				}
-				wantKeptOff(t, who, got, tc.reads[who], why)
-				if action.GetDurationText() != "" || action.GetRepeatSave() {
-					t.Errorf("the line keeps the duration of a condition nobody got: %v", action)
-				}
-				immuneSpell, immuneAction := actionViews(v, tc.condition, whyImmune, noEffectTarget(tc.owned))
-				if who != "master" && (!proto.Equal(spell, immuneSpell) || !proto.Equal(action, immuneAction)) {
-					t.Errorf("a player tells a ward from an immunity: %v and %v", spell, immuneSpell)
-				}
+				wantActionKeptOff(t, who, v, tc.condition, noEffectTarget(tc.owned), tc.reads[who])
 			})
 		}
+	}
+}
+
+// wantActionKeptOff says what one viewer reads of a ward's refusal in an action's line, and that a player reads an
+// immunity's the same.
+func wantActionKeptOff(t *testing.T, who string, v combatViewer, condition string, target playdb.Combatant, reads bool) {
+	t.Helper()
+	spell, action := actionViews(v, condition, whyWarded, target)
+	var got *playv1.CombatLogSpellTarget
+	if len(spell.GetTargets()) > 0 {
+		got = spell.GetTargets()[0]
+	}
+	why := ""
+	if who == "master" {
+		why = whyWarded
+	}
+	wantKeptOff(t, who, got, reads, why)
+	if action.GetDurationText() != "" || action.GetRepeatSave() {
+		t.Errorf("the line keeps the duration of a condition nobody got: %v", action)
+	}
+	immuneSpell, immuneAction := actionViews(v, condition, whyImmune, target)
+	if who != "master" && (!proto.Equal(spell, immuneSpell) || !proto.Equal(action, immuneAction)) {
+		t.Errorf("a player tells a ward from an immunity: %v and %v", spell, immuneSpell)
 	}
 }
 
@@ -105,20 +112,26 @@ func TestRN40_TheRidersLineSaysNoEffectWithoutTheCondition(t *testing.T) {
 		t.Run(who, func(t *testing.T) {
 			t.Parallel()
 			line := riderLine(t, v, whyWarded, noEffectTarget(false))
-			want := ""
-			if who == "master" {
-				want = whyWarded
-			}
-			if !line.GetNoEffect() || line.GetNoEffectReasonMaster() != want {
-				t.Errorf("the line = %v; want no effect, reason %q", line, want)
-			}
-			if line.GetConditionKey() != "" || line.GetDurationText() != "" || line.GetRepeatSave() {
-				t.Errorf("the line = %v, of a condition that was not given", line)
-			}
+			wantWardedRiderLine(t, who, line)
 			if who != "master" && !proto.Equal(line, riderLine(t, v, whyImmune, noEffectTarget(false))) {
 				t.Errorf("a player tells a ward from an immunity: %v", line)
 			}
 		})
+	}
+}
+
+// wantWardedRiderLine says the rider's line reads no effect and nothing of the condition, with the reason for the master alone.
+func wantWardedRiderLine(t *testing.T, who string, line *playv1.CombatLogHitRider) {
+	t.Helper()
+	want := ""
+	if who == "master" {
+		want = whyWarded
+	}
+	if !line.GetNoEffect() || line.GetNoEffectReasonMaster() != want {
+		t.Errorf("the line = %v; want no effect, reason %q", line, want)
+	}
+	if line.GetConditionKey() != "" || line.GetDurationText() != "" || line.GetRepeatSave() {
+		t.Errorf("the line = %v, of a condition that was not given", line)
 	}
 }
 
