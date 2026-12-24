@@ -77,6 +77,6 @@ describe('the rows that move an area', () => {
 
   it('has no row for a zone not offered, or one another combatant cast', () => {
     expect(zoneMoveRows([spellZone({ id: 'z' })], 'bartolo')).toEqual([]);
-    expect(zoneMoveRows([offered], 'tor')).toEqual([]);
+    expect(zoneMoveRows([offered], 'bento')).toEqual([]);
   });
 });

@@ -46,7 +46,7 @@ const zone = spellZone({
 
 const combatants = [
   combatant({ id: 'brisa', label: 'Brisa', kind: CombatantKind.PLAYER }),
-  combatant({ id: 'tor', label: 'Tor', kind: CombatantKind.PLAYER }),
+  combatant({ id: 'bento', label: 'Bento', kind: CombatantKind.PLAYER }),
   combatant({ id: 'g2', label: 'Goblin 2', kind: CombatantKind.NPC, state: CombatantState.HURT }),
 ];
 
@@ -177,7 +177,7 @@ describe('ZoneMoveSheet for the sphere on a map', () => {
     const s = await open({
       preview: async (col) =>
         held
-          ? answer({ origin: { col: col - 1, row: 4 }, rammedId: 'tor' })
+          ? answer({ origin: { col: col - 1, row: 4 }, rammedId: 'bento' })
           : answer({ origin: { col, row: 4 } }),
     });
     await s.pick(8);
@@ -186,7 +186,7 @@ describe('ZoneMoveSheet for the sphere on a map', () => {
     await s.update({ revision: 2 });
     expect(s.preview).toHaveBeenCalledTimes(2);
     expect(plain(s.confirm().textContent)).toBe('Mover e bater');
-    expect(s.summary()).toContain('Tor está nesse espaço.');
+    expect(s.summary()).toContain('Bento está nesse espaço.');
   });
 
   it('scrolls to a new summary, not at every update of the combat', async () => {
@@ -233,14 +233,14 @@ describe('ZoneMoveSheet for the sphere on a map', () => {
 
   it('rams: "Mover e bater", the save asked now and the ally warning inside the status', async () => {
     const s = await open({
-      preview: async () => answer({ origin: { col: 7, row: 4 }, rammedId: 'tor' }),
+      preview: async () => answer({ origin: { col: 7, row: 4 }, rammedId: 'bento' }),
     });
     await s.pick(8);
     expect(plain(s.confirm().textContent)).toBe('Mover e bater');
-    expect(s.summary()).toContain('A esfera bate em Tor e para ao lado.');
-    expect(s.summary()).toContain('Tor faz o teste de Destreza agora.');
+    expect(s.summary()).toContain('A esfera bate em Bento e para ao lado.');
+    expect(s.summary()).toContain('Bento faz o teste de Destreza agora.');
     expect(plain(s.el.querySelector('[role="status"] app-area-notice')?.textContent)).toContain(
-      'Tor está nesse espaço. A esfera atinge aliados também.',
+      'Bento está nesse espaço. A esfera atinge aliados também.',
     );
   });
 
@@ -282,7 +282,7 @@ describe('ZoneMoveSheet for the sphere without a map', () => {
     expect([...s.el.querySelectorAll('.target__name')].map((n) => plain(n.textContent))).toEqual([
       'Em ninguém',
       'Brisa (você)',
-      'Tor',
+      'Bento',
       'Goblin 2',
     ]);
     expect(s.el.querySelector<HTMLInputElement>('.target input')!.checked).toBe(true);

@@ -187,8 +187,8 @@ describe('the words of a sphere with squares near it', () => {
   });
 
   it('names who holds a square, one or more', () => {
-    expect(plainText(occupiedText(['Goblin 1', 'Tor']))).toBe(
-      'Goblin 1 e Tor estão nesse espaço. Escolha um espaço livre.',
+    expect(plainText(occupiedText(['Goblin 1', 'Bento']))).toBe(
+      'Goblin 1 e Bento estão nesse espaço. Escolha um espaço livre.',
     );
   });
 

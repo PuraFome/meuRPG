@@ -8666,7 +8666,7 @@ export type CastSpellRequest = Message<"meurpg.play.v1.CastSpellRequest"> & {
    * can see. Each one succeeds on its saving throw by itself (no roll; its save result
    * has `sculpted`) and takes no damage when the spell would deal half on a success.
    * At most 1 + the level the spell is cast at (0 for a cantrip, so 1); each must be a
-   * creature the spell reaches and the caller sees, never the caster. Refused with
+   * creature the spell reaches, on a map as its preview tells the caller, and the caller sees, never the caster. Refused with
    * `invalid_argument` for a caster without the feature (SpellOption.sculpt_spells is
    * false), a spell that is not of evocation, a creature that is not among the targets
    * or is the caster, a repeated one and too many. Empty is a cast without it.

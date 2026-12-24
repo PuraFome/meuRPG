@@ -165,19 +165,19 @@ test(
     let other: Awaited<ReturnType<typeof secondPlayer>> | null = null;
     const t = await beamCasterTable(browser, 'Mover o raio na vez', {
       join: async (master, campaignId) => {
-        other = await secondPlayer(browser, master, campaignId, { ...pensantus, name: 'Tor' }, {}, { viewport: { width: 1280, height: 900 } });
+        other = await secondPlayer(browser, master, campaignId, { ...pensantus, name: 'Bento' }, {}, { viewport: { width: 1280, height: 900 } });
       },
     });
-    const tor = other!.page;
+    const bento = other!.page;
     try {
-      // Tor stands two squares left of the beam, outside it.
-      await combatRPC(t.m, 'MoveCombatant', { campaignId: t.campaignId, encounterId: t.encounterId, combatantId: t.id('Tor'), col: 10, row: 3 });
-      await openSessionPage(tor, t.campaignId);
+      // Bento stands two squares left of the beam, outside it.
+      await combatRPC(t.m, 'MoveCombatant', { campaignId: t.campaignId, encounterId: t.encounterId, combatantId: t.id('Bento'), col: 10, row: 3 });
+      await openSessionPage(bento, t.campaignId);
 
       await expect(zoneCard(t.p, 'Raio Lunar · Folha')).toContainText('No seu turno, mova com a ação, até 18 m.');
-      await expect(zoneCard(tor, 'Raio Lunar · Folha')).toBeVisible();
-      await expect(zoneCard(tor, 'Raio Lunar · Folha')).not.toContainText('No seu turno');
-      await expect(beamRow(tor)).toHaveCount(0);
+      await expect(zoneCard(bento, 'Raio Lunar · Folha')).toBeVisible();
+      await expect(zoneCard(bento, 'Raio Lunar · Folha')).not.toContainText('No seu turno');
+      await expect(beamRow(bento)).toHaveCount(0);
 
       const button = t.p.getByRole('button', { name: 'Mover o Raio Lunar' });
       await expect(beamRow(t.p)).toContainText('Até 18 m do ponto atual.');
@@ -193,7 +193,7 @@ test(
       await expect(button).toBeFocused();
 
       // The creature the beam now covers is asked for its save.
-      const save = tor.getByRole('dialog', { name: 'Raio Lunar de Folha' });
+      const save = bento.getByRole('dialog', { name: 'Raio Lunar de Folha' });
       await expect(save).toContainText('Teste de resistência de Constituição');
       await save.getByRole('button', { name: 'Digitar o resultado' }).click();
       await save.getByLabel(/Resultado do d20/).fill('2');
@@ -203,7 +203,7 @@ test(
       // The action is spent: the row stays, off, with its reason.
       await expect(beamRow(t.p)).toContainText('Você já usou a sua ação neste turno.');
       await expect(beamRow(t.p).locator('button')).toHaveAttribute('aria-disabled', 'true');
-      await expect(beamRow(tor)).toHaveCount(0);
+      await expect(beamRow(bento)).toHaveCount(0);
     } finally {
       await other!.close();
       await t.done();

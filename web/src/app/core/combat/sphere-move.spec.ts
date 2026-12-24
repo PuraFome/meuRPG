@@ -23,7 +23,7 @@ const zone = spellZone({
 
 const combatants = [
   combatant({ id: 'brisa', label: 'Brisa', kind: CombatantKind.PLAYER }),
-  combatant({ id: 'tor', label: 'Tor', kind: CombatantKind.PLAYER }),
+  combatant({ id: 'bento', label: 'Bento', kind: CombatantKind.PLAYER }),
   combatant({ id: 'g2', label: 'Goblin 2', kind: CombatantKind.NPC, side: CombatantSide.ENEMY }),
 ];
 
@@ -112,12 +112,12 @@ describe('what the move sheet of the sphere says', () => {
   });
 
   it('warns about an ally, and never about the caster itself', () => {
-    const tor = view({ answer: answer({ rammedId: 'tor' }) });
-    expect(tor.warning).toEqual({
-      strong: 'Tor está nesse espaço.',
+    const bento = view({ answer: answer({ rammedId: 'bento' }) });
+    expect(bento.warning).toEqual({
+      strong: 'Bento está nesse espaço.',
       rest: 'A esfera atinge aliados também. Escolha outro espaço se não for isso.',
     });
-    expect(tor.ready).toBe(true);
+    expect(bento.ready).toBe(true);
     expect(view({ answer: answer({ rammedId: 'brisa' }) }).warning).toBeNull();
   });
 

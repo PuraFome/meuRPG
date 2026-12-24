@@ -57,7 +57,7 @@ describe('CombatClient and the sphere', () => {
     const { client, moves } = setup([lost(), lost()]);
     const move = (rammedId: string) => client.casts.moveSpellZone('c', 'e', 'z', { rammedId });
     await expect(move('g2')).rejects.toBeInstanceOf(ConnectError);
-    await expect(move('tor')).rejects.toBeInstanceOf(ConnectError);
+    await expect(move('bento')).rejects.toBeInstanceOf(ConnectError);
     await move('g2');
     expect(moves[1]['idempotencyKey']).not.toBe(moves[0]['idempotencyKey']);
     expect(moves[2]['idempotencyKey']).toBe(moves[0]['idempotencyKey']);

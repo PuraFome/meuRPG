@@ -31,7 +31,7 @@ const source = (over: Partial<ZoneMembersSource> = {}): ZoneMembersSource => ({
 
 const people = [
   combatant({ id: 'g1', label: 'Goblin 1', state: CombatantState.HURT }),
-  combatant({ id: 'tor', label: 'Tor' }),
+  combatant({ id: 'bento', label: 'Bento' }),
   combatant({ id: 'g3', label: 'Goblin 3', hidden: true }),
   combatant({ id: 'fallen', label: 'Goblin 4', defeated: true }),
 ];
@@ -46,7 +46,7 @@ describe('the edit of who is in an area: the model', () => {
     const m = model();
     expect(m.rows.map((r) => [r.label, r.place, r.state, r.hidden])).toEqual([
       ['Goblin 1', 'in', 'Ferido', false],
-      ['Tor', 'out', 'Ileso', false],
+      ['Bento', 'out', 'Ileso', false],
       ['Goblin 3', 'out', 'Ileso', true],
     ]);
     expect(m.dirty).toBe(false);
@@ -95,9 +95,9 @@ describe('the edit of who is in an area: the model', () => {
   });
 
   it('keeps the own changes over a list that changed meanwhile', () => {
-    const m = model({ inside: ['tor'] }, new Map([['g3', 'in']]));
-    expect(m.members.map((x) => x.combatantId)).toEqual(['tor', 'g3']);
-    expect(m.seen).toEqual([{ combatantId: 'tor', near: false }]);
+    const m = model({ inside: ['bento'] }, new Map([['g3', 'in']]));
+    expect(m.members.map((x) => x.combatantId)).toEqual(['bento', 'g3']);
+    expect(m.seen).toEqual([{ combatantId: 'bento', near: false }]);
   });
 
   it('forgets a row put back where it was, so a later change of the list is no change of the master', () => {
@@ -109,7 +109,7 @@ describe('the edit of who is in an area: the model', () => {
   it('puts who the zone spares last, out and not sent', () => {
     const m = model({ spared: ['g1'] });
     expect(m.rows.map((r) => [r.id, r.spared, r.place])).toEqual([
-      ['tor', false, 'out'],
+      ['bento', false, 'out'],
       ['g3', false, 'out'],
       ['g1', true, 'out'],
     ]);
@@ -117,20 +117,20 @@ describe('the edit of who is in an area: the model', () => {
   });
 
   it('words the spells that differ', () => {
-    const tor = new Map([['tor', 'in']] as const);
-    expect(line(model({ spellKey: 'spell:entangle', catches: [], saveAbility: 'str' }, tor))).toBe(
-      'Tor entra: sem teste. O terreno ali é difícil.',
-    );
+    const bento = new Map([['bento', 'in']] as const);
+    expect(
+      line(model({ spellKey: 'spell:entangle', catches: [], saveAbility: 'str' }, bento)),
+    ).toBe('Bento entra: sem teste. O terreno ali é difícil.');
     expect(
       line(
-        model({ spellKey: 'spell:spike-growth', catches: ['travel'], damageDice: '2d4' }, tor),
+        model({ spellKey: 'spell:spike-growth', catches: ['travel'], damageDice: '2d4' }, bento),
       ).replace(/\u00a0/g, ' '),
-    ).toBe('Tor entra: sem teste. Cada 1,5 m que gastar ali dentro fere 2d4.');
+    ).toBe('Bento entra: sem teste. Cada 1,5 m que gastar ali dentro fere 2d4.');
     const wall = model(
       { spellKey: 'spell:wall-of-fire', catches: ['enter', 'turn_end'], inside: [] },
       new Map([
         ['g1', 'in'],
-        ['tor', 'near'],
+        ['bento', 'near'],
       ]),
     );
     expect(wall.choices?.map((c) => c.label)).toEqual([
@@ -139,22 +139,24 @@ describe('the edit of who is in an area: the model', () => {
       'Perto do lado que queima',
     ]);
     expect(line(wall)).toBe(
-      'Goblin 1 entra na muralha: sofre o dano agora, sem teste. Tor fica perto do lado que queima: sem dano agora.',
+      'Goblin 1 entra na muralha: sofre o dano agora, sem teste. Bento fica perto do lado que queima: sem dano agora.',
     );
     expect(wall.members).toEqual([
       { combatantId: 'g1', near: false },
-      { combatantId: 'tor', near: true },
+      { combatantId: 'bento', near: true },
     ]);
   });
 
   it('writes the near group for the sphere, which nobody is inside', () => {
     const m = model(
       { spellKey: 'spell:flaming-sphere', inside: [], catches: ['turn_end'] },
-      new Map([['tor', 'near']]),
+      new Map([['bento', 'near']]),
     );
     expect(m.markedAs).toBe('near');
     expect(m.rows[1].change).toBe('chega');
-    expect(line(m)).toBe('Tor chega perto: sem teste agora. Faz o teste se terminar o turno ali.');
+    expect(line(m)).toBe(
+      'Bento chega perto: sem teste agora. Faz o teste se terminar o turno ali.',
+    );
   });
 
   it('asks the title by spell, with no article before a player character', () => {

@@ -96,7 +96,7 @@ export interface ZoneView {
   readonly calls: readonly string[];
   /** "Pega quem termina o turno a até 1,5 m dela.": when the app asks, without a map or for the sphere; else empty. */
   readonly when: string;
-  /** "Perto: Goblin 2, Tor": who the viewer sees near the sphere on a map; empty without a map and for any other zone. */
+  /** "Perto: Goblin 2, Bento": who the viewer sees near the sphere on a map; empty without a map and for any other zone. */
   readonly near: string;
   /** "No seu turno, mova com a ação, até 18 m.": the caster's player's alone, on any turn. */
   readonly moveHint: string;
@@ -196,7 +196,7 @@ function pieces(zone: SpellZone): string[] {
   return [shapeAndMove(zone), saveText(zone), damageText(zone), ...notes].filter((p) => p !== '');
 }
 
-/** "Aqui: Tor, Jabuti": the listed creatures the viewer may name; empty with none. */
+/** "Aqui: Bento, Corvo": the listed creatures the viewer may name; empty with none. */
 function listedText(prefix: string, ids: readonly string[], viewer: ZoneViewer): string {
   const names = ids.flatMap((id) => {
     const c = viewer.combatants.find((x) => x.id === id);
