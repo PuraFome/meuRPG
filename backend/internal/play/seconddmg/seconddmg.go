@@ -30,11 +30,11 @@ func Take(byPart map[string]int) (sum int, has bool, rest map[string]int) {
 
 // Candidate is a combatant as the list judges it: whether the viewer of the list sees it, and where it stands.
 type Candidate struct {
-	ID, Label              string
-	Ally, Player           bool
-	Attacker, Target       bool
-	Defeated, Seen, Placed bool
-	Space                  grid.Space // the squares it takes, when Placed
+	ID, Label          string
+	Ally, Player       bool
+	Attacker, Target   bool
+	Down, Seen, Placed bool       // Down is at 0 hit points
+	Space              grid.Space // the squares it takes, when Placed
 }
 
 // Field is the combat the list is made on. Theatre is a combat without a map: there is no distance and no wall.
@@ -52,7 +52,7 @@ type Field struct {
 func List(f Field, cs []Candidate) []*playv1.SecondCreature {
 	var out []*playv1.SecondCreature
 	for _, c := range cs {
-		if c.Attacker || c.Target || c.Defeated || !c.Seen || !f.near(c) {
+		if c.Attacker || c.Target || c.Down || !c.Seen || !f.near(c) {
 			continue
 		}
 		out = append(out, &playv1.SecondCreature{CombatantId: c.ID, Label: c.Label, Ally: c.Ally, Player: c.Player})

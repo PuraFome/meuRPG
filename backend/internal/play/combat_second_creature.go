@@ -46,8 +46,23 @@ func (s *Service) cantripAddsOf(ctx context.Context, tx pgx.Tx, campaignID, key 
 	return sheet.Attacks[i].CantripAdds, nil
 }
 
-// secondListOf is who may be picked, among the creatures the list's reader sees (secondSight).
-func secondListOf(enc playdb.Encounter, terrain grid.Terrain, cs []playdb.Combatant, sees func(playdb.Combatant) bool, attacker playdb.Combatant, targetID string, within int) []*playv1.SecondCreature {
+// secondList is who may be picked, for the reading and for the check of the pick; a write passes its transaction, a
+// read nil. down are the characters at 0 hit points, as their vitals say (downCharacters).
+func (s *Service) secondList(ctx context.Context, tx pgx.Tx, campaignID string, enc playdb.Encounter, cs []playdb.Combatant, sees func(playdb.Combatant) bool, attacker playdb.Combatant, targetID string, within int) ([]*playv1.SecondCreature, error) {
+	terrain, err := s.terrainOf(ctx, tx, campaignID, enc)
+	if err != nil {
+		return nil, err
+	}
+	down, err := s.downCharacters(ctx, tx, campaignID, cs)
+	if err != nil {
+		return nil, err
+	}
+	return secondListOf(enc, terrain, cs, down, sees, attacker, targetID, within), nil
+}
+
+// secondListOf is the standing creatures that may be picked, among those the list's reader sees (secondSight): one in
+// down is at 0 hit points, as a defeated one is.
+func secondListOf(enc playdb.Encounter, terrain grid.Terrain, cs []playdb.Combatant, down []string, sees func(playdb.Combatant) bool, attacker playdb.Combatant, targetID string, within int) []*playv1.SecondCreature {
 	f := seconddmg.Field{Theatre: isTheatre(enc), Terrain: terrain, WithinFt: within}
 	if i := slices.IndexFunc(cs, func(c playdb.Combatant) bool { return c.ID == targetID }); i >= 0 && placed(cs[i]) {
 		f.Target, f.Placed = spaceOf(cs, cs[i]), true
@@ -56,7 +71,7 @@ func secondListOf(enc playdb.Encounter, terrain grid.Terrain, cs []playdb.Combat
 	for i, o := range cs {
 		all[i] = seconddmg.Candidate{
 			ID: o.ID, Label: o.Label, Ally: o.Side == attacker.Side, Player: o.Kind == kindPlayer || o.UserID != nil,
-			Attacker: o.ID == attacker.ID, Target: o.ID == targetID, Defeated: o.Defeated, Seen: sees(o), Placed: placed(o),
+			Attacker: o.ID == attacker.ID, Target: o.ID == targetID, Down: o.Defeated || slices.Contains(down, o.ID), Seen: sees(o), Placed: placed(o),
 		}
 		if all[i].Placed {
 			all[i].Space = spaceOf(cs, o)
@@ -127,11 +142,10 @@ func (s *Service) readSecondCreatures(ctx context.Context, campaignID string, ou
 	if err != nil {
 		return err
 	}
-	terrain, err := s.terrainOf(ctx, nil, campaignID, enc)
+	out.SecondCreatures, err = s.secondList(ctx, nil, campaignID, enc, cs, sees, attacker, p.TargetID, adds.WithinFt)
 	if err != nil {
 		return err
 	}
-	out.SecondCreatures = secondListOf(enc, terrain, cs, sees, attacker, p.TargetID, adds.WithinFt)
 	out.SecondDice = secondDice(conv.Int32(adds.Count), conv.Int32(adds.Sides), conv.Int32(adds.Bonus), adds.DamageType)
 	out.SecondWithinFt = conv.Int32(adds.WithinFt)
 	return nil
@@ -165,11 +179,11 @@ func (f *damageFlow) chooseSecond(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	terrain, err := f.s.terrainOf(ctx, f.c.tx, f.m.CampaignID, f.c.enc)
+	list, err := f.s.secondList(ctx, f.c.tx, f.m.CampaignID, f.c.enc, f.cs, sees, f.attacker, f.p.TargetID, adds.WithinFt)
 	if err != nil {
 		return err
 	}
-	if !seconddmg.Listed(secondListOf(f.c.enc, terrain, f.cs, sees, f.attacker, f.p.TargetID, adds.WithinFt), id) {
+	if !seconddmg.Listed(list, id) {
 		return errCombatantNotFound()
 	}
 	who, _ := combatantByID(f.cs, id)

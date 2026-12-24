@@ -24,7 +24,7 @@ func listedSeconds(walls []grid.Square, withinFt int, cs ...playdb.Combatant) []
 	}
 	var ids []string
 	sees := func(playdb.Combatant) bool { return true }
-	for _, s := range secondListOf(playdb.Encounter{}, terrain, cs, sees, cs[0], cs[1].ID, withinFt) {
+	for _, s := range secondListOf(playdb.Encounter{}, terrain, cs, nil, sees, cs[0], cs[1].ID, withinFt) {
 		ids = append(ids, s.GetCombatantId())
 	}
 	return ids

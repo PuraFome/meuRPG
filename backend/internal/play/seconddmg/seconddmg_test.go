@@ -21,7 +21,7 @@ func TestListLeavesOutWhoMayNotBePickedAndOrdersEnemiesFirst(t *testing.T) {
 		at("ally", 1, func(c *Candidate) { c.Ally = true }),
 		at("attacker", 1, func(c *Candidate) { c.Attacker = true }),
 		at("target", 0, func(c *Candidate) { c.Target = true }),
-		at("down", 1, func(c *Candidate) { c.Defeated = true }),
+		at("down", 1, func(c *Candidate) { c.Down = true }),
 		at("unseen", 1, func(c *Candidate) { c.Seen = false }),
 		at("far", 2, nil),
 		at("nowhere", 0, func(c *Candidate) { c.Placed = false }),
