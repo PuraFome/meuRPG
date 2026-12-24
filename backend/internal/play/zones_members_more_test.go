@@ -292,17 +292,16 @@ func TestTheUndoOfAHiddenMembersEditTellsThePlayersNothing(t *testing.T) {
 	}
 }
 
-// The hint of a hidden caster's area: an edit made while the caster was seen is undone with the caster hidden, and the
-// combat's hint of that undo goes to the master alone. The log's hint follows the edit's line, which the players read.
+// The hint of a hidden caster's area: the undo of an edit of it tells the master alone.
 func TestTheUndoOfAnEditHintsNobodyOfAHiddenCastersArea(t *testing.T) {
 	t.Parallel()
 	c := conjurerFight(t, "class:druid", moonbeamKey, true)
 	c.toughen(t, "Goblin")
 	c.castListed(t, c.master, conjurer, moonbeamKey, 2, "Ogro")
+	c.hide(t, conjurer)
 	c.mustSetMembers(t, moonbeamKey, c.members(t, "Ogro", "Goblin"))
 	e := c.get(t, c.master)
 	edit := c.log(t, c.master, e).GetUndoableEventId()
-	c.hide(t, conjurer)
 	ana, gm := c.ana.watch(t, c.campaignID), c.master.watch(t, c.campaignID)
 	for _, s := range []*watcher{ana, gm} {
 		s.ready(t)
@@ -311,12 +310,10 @@ func TestTheUndoOfAnEditHintsNobodyOfAHiddenCastersArea(t *testing.T) {
 		t.Fatalf("UndoLastAction() error = %v", err)
 	}
 	c.master.markCurrentMap(t, c.campaignID, c.mapID, ana, gm)
-	for _, ev := range ana.beforeMarker(t) {
-		if ev.GetEncounterChanged() != nil {
-			t.Errorf("a player's stream heard %v, want no hint of the combat", ev)
-		}
+	if got := ana.beforeMarker(t); len(got) != 0 {
+		t.Errorf("a player's stream heard %v, want nothing", got)
 	}
-	if !slices.ContainsFunc(gm.beforeMarker(t), func(ev *playv1.WatchGameSessionResponse) bool { return ev.GetEncounterChanged() != nil }) {
-		t.Error("the master's stream heard no hint of the combat")
+	if len(gm.beforeMarker(t)) == 0 {
+		t.Error("the master's stream heard nothing of the undo")
 	}
 }

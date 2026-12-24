@@ -22,17 +22,17 @@ func TestTheCastOfASphereReadsTheMapTheCallerKnows(t *testing.T) {
 	f.groupVision(t, false)
 	c := f.cave
 	c.zoneFight(t)
-	c.mustMove(t, c.master, "Ogro", 13, 7)
+	c.mustMove(t, c.master, "Pensantus", 14, 7)
 	open := c.mustPreviewSphere(t, c.caio, 16, 7)
-	f.paintWall(t, 14, 7)
-	if f.seesSquare(t, c.caio, 14, 7) {
+	f.paintWall(t, 15, 7)
+	if f.seesSquare(t, c.caio, 15, 7) {
 		t.Fatal("Toren's player sees the wall, so the test proves nothing")
 	}
 	if got := c.mustPreviewSphere(t, c.caio, 16, 7); !proto.Equal(got, open) {
 		t.Errorf("preview = %v, want the open floor's %v", got, open)
 	}
 	c.castSphere(t, 2, 16, 7)
-	c.wantSphereAt(t, 11, 7, true, false) // (13,7) holds the ogre and (12,7) Pensantus
+	c.wantSphereAt(t, 13, 7, true, false) // (14,7) holds Pensantus
 }
 
 // Careful Spell takes the creatures the preview lists, whether or not the area on the real map reaches them.
@@ -56,7 +56,7 @@ func TestCarefulSpellReadsTheMapTheCallerKnows(t *testing.T) {
 	f.groupVision(t, false)
 	c := f.cave
 	c.zoneFight(t)
-	f.paintWall(t, 14, 7) // past the torch: the area from (18,7) comes into being on its near side, short of the goblin
+	f.paintWall(t, 15, 7) // past the torch: the area from (18,7) comes into being on its near side, short of the goblin
 	c.toughen(t, "Goblin")
 	c.h.roller.queue(5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5)
 	res, err := c.preview(t, c.caio, "Toren", fireballSpell, slotOfLevel(3), at(18, 7), nil)

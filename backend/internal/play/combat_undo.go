@@ -893,10 +893,10 @@ func (s *Service) followToSquare(ctx context.Context, campaignID string, d *enco
 // in it, whose own sheet it changes; the others would learn that something happened
 // out of their sight (RN-10).
 func (s *Service) publishUndone(ctx context.Context, campaignID string, d *encounterData, ev actionEvent) {
-	// The master's text spend, an edit of an area no player was told of, or a hidden caster's area: the master alone.
-	caster, found := combatantByID(d.cs, ev.Actor)
+	// The master's text spend, an edit of an area no player was told of, or a hidden caster's area: the master alone. No
+	// undo goes past a change of who is hidden, so the mark of the event still holds.
 	ofZone := ev.UndoneKind == eventZoneMoved || ev.UndoneKind == eventZoneMembersSet
-	if ev.UndoneKind == eventLegendarySpent || (ev.UndoneKind == eventZoneMembersSet && ev.Secret) || (ofZone && (!found || caster.Hidden)) {
+	if ev.UndoneKind == eventLegendarySpent || (ofZone && ev.Secret) {
 		s.publishEncounterChangedToMaster(ctx, campaignID, d.enc)
 		return
 	}
