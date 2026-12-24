@@ -66,7 +66,7 @@ func (a *armed) wantSeenNow(t *testing.T, when, label string, want *bool) {
 	}
 }
 
-func TestRN22_TheSideDecidesWhoReadsTheNameUntilTheMasterChooses(t *testing.T) {
+func TestRN22_WhoReadsTheNameUntilTheMasterChooses(t *testing.T) {
 	t.Parallel()
 	a := newArmed(t)
 	e := a.threeAndAGoblin(t)
