@@ -3,8 +3,9 @@ package play
 import (
 	"context"
 	"fmt"
-	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 	"slices"
+
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 
 	"connectrpc.com/connect"
 

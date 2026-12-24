@@ -15,15 +15,6 @@ func CriticalRuleOf(r tablerules.Rules) combat.CriticalRule {
 	return combat.CriticalDoubledDice
 }
 
-// CriticalRuleProto is the table's critical rule as the API says it, for the
-// screen's hint ("role os dados duas vezes" or "o máximo mais uma rolagem").
-func CriticalRuleProto(r tablerules.Rules) playv1.CriticalDamageRule {
-	if r.CriticalMaxPlusRoll {
-		return playv1.CriticalDamageRule_CRITICAL_DAMAGE_RULE_MAX_PLUS_ROLL
-	}
-	return playv1.CriticalDamageRule_CRITICAL_DAMAGE_RULE_DOUBLED_DICE
-}
-
 // SpellIgnoresCover is ignoresCover for a spell the caster casts: a ranged spell
 // attack, when the caster's spell attacks ignore cover. A saving throw keeps the
 // cover's bonus (Chama Sagrada's own rule aside).

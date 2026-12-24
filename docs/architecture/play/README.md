@@ -145,7 +145,6 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 | `play/waitline` | What the open reaction windows a member does not answer say of the wait: who is waited for and what the first of them holds |
 | `play/vitalsdiff` | What a change of a character's vitals is: the changes a heal and a damage on a beast form ask for, the states one ended, the payload of the event of a correction (the numbers before and after) and what a resource pool of the vitals reads as (uses left, name, recharge) |
 | `play/featureuse` | What a feature action of a sheet asks and spends when it is used, over plain values |
-| `play/puzzlestate` | The state and configuration of each kind of puzzle as the API says them |
 | `play/spellarea` | How a spell's area of effect is laid on a grid: where its origin may be, its shape and its size |
 | `play/words` | The words the rows and events keep for some of the API's enums, read both ways |
 | `play/riders` | What a hit offers: the monk's offers, their choices and saves, a feature's push or pull (who may answer, when it opens, how far) and the line of an answered offer |

@@ -1,9 +1,9 @@
 package play
 
 import (
-	"github.com/PuraFome/meuRPG/backend/internal/play/words"
-
 	"testing"
+
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
