@@ -1674,7 +1674,8 @@ func (e *logEntry) creatureActionView(v combatViewer, byID map[string]playdb.Com
 		return nil
 	}
 	out := &playv1.CombatLogCreatureAction{ActionNamePt: cr.Name, Reminder: cr.Reminder && e.ev.Order == nil} // an order's line is no reminder (#874)
-	if actor := byID[e.ev.Actor]; v.master || (actor.ActsOnOwnerBonus && v.owns(actor)) { // a commanded creature's text is its owner's too
+	// A commanded creature's text is its owner's too.
+	if actor := byID[e.ev.Actor]; v.master || (actor.ActsOnOwnerBonus && v.owns(actor)) {
 		out.ActionKey, out.Text = e.ev.Key, cr.Text
 	}
 	outward := len(withoutOwnerOnly([]string{cr.ConditionKey})) > 0
