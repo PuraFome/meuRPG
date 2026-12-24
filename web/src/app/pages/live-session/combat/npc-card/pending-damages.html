@@ -93,6 +93,9 @@
         (closed)="takeError.set(null)"
       />
     } @else if (it.rolled) {
+      @if (it.figure) {
+        <p class="dmg__figure">{{ it.figure }}</p>
+      }
       <div class="dmg__line">
         <span class="dmg__formula">{{ it.line }}</span>
         @if (it.effect) {
@@ -187,7 +190,15 @@
       <p class="dmg__why" [id]="'wait-' + it.p.id"><mat-icon aria-hidden="true">block</mat-icon>{{ it.held }}</p>
     } @else if (it.waitsForPlayer) {
       <p class="dmg__wait"><mat-icon aria-hidden="true">hourglass_empty</mat-icon>Esperando {{ it.attacker }} rolar o dano em {{ it.target }}.</p>
+    } @else if (it.fixed) {
+      @if (it.figure) {
+        <p class="dmg__figure">{{ it.figure }}</p>
+      }
+      <app-flat-damage [amount]="it.modifier" [busy]="busy()" (ask)="rollInApp(it.p)" />
     } @else {
+      @if (it.figure) {
+        <p class="dmg__figure">{{ it.figure }}</p>
+      }
       @if (it.crit && typing()) {
         <p class="dmg__crit" data-testid="critical-hint">{{ it.crit }}</p>
       }

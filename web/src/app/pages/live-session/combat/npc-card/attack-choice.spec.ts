@@ -33,7 +33,7 @@ describe('AttackChoice', () => {
     const t = render([sword('a', 'Espada longa'), sword('b', 'Cimitarra')]);
     expect(t.el.querySelector('[role="radiogroup"]')!.getAttribute('aria-label')).toBe('Ataque');
     expect(t.text('.atk__name')).toEqual(['Espada longa +4', 'Cimitarra +4']);
-    expect(t.text('.atk__detail')[0]).toBe('1d8 + 2 cortante · corpo a corpo');
+    expect(t.text('.atk__detail')[0]).toBe('1d8 + 2 cortante · corpo a corpo, 1,5 m');
     const radios = t.el.querySelectorAll<HTMLInputElement>('input[type="radio"]');
     expect(Array.from(radios).map((r) => r.checked)).toEqual([true, false]);
     radios[1].click();
@@ -51,7 +51,7 @@ describe('AttackChoice', () => {
     const web = create(AttackSchema, { key: 'w', namePt: 'Teia', attackBonus: 5, rangeFt: 30 });
     const t = render([rat, web]);
     expect(t.text('.atk__detail')).toEqual([
-      '1 perfurante · corpo a corpo',
+      '1 perfurante · corpo a corpo, 1,5 m',
       'sem dano · alcance 9 m',
     ]);
   });
@@ -70,9 +70,11 @@ describe('AttackChoice', () => {
     expect(chips[1].getAttribute('aria-checked')).toBe('true');
     const line = t.el.querySelector('.atks__line')!;
     expect(line.textContent!.replace(/\u00a0/g, ' ').trim()).toBe(
-      '1d8 + 2 cortante · corpo a corpo',
+      '1d8 + 2 cortante · corpo a corpo, 1,5 m',
     );
-    expect(t.el.querySelector('[role="radiogroup"]')!.getAttribute('aria-describedby')).toBe(line.id);
+    expect(t.el.querySelector('[role="radiogroup"]')!.getAttribute('aria-describedby')).toBe(
+      line.id,
+    );
     chips[3].click();
     expect(t.picked).toEqual(['d']);
   });

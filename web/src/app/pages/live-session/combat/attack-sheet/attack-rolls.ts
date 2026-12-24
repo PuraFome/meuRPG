@@ -1,3 +1,4 @@
+import type { DamageFigureKind } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { computed, signal } from '@angular/core';
 
 import {
@@ -56,6 +57,9 @@ import {
 import type { AttackState } from './attack-state';
 import type { PowerTrade } from './power-trade';
 
+/** The figure among what rides on the roll, only when there is one. */
+const figureOf = (figure: DamageFigureKind | undefined) => (figure === undefined ? {} : { figure });
+
 /** The requests of the sheet that roll: the d20, the damage, and the follow-up of a hit that waited for a reaction.
  * Plain class the attack sheet builds. */
 export class AttackRolls {
@@ -102,6 +106,8 @@ export class AttackRolls {
       readonly attack: Attack;
       readonly name: string;
       readonly modeChoice: () => ModeChoice | undefined;
+      /** The damage figure chosen; `undefined` for an attack with none to choose. */
+      readonly figure?: () => DamageFigureKind | undefined;
       /** The power attack trade ticked on this roll. */
       readonly trade: PowerTrade;
       /** The box of the master's Inspiração: ticked, the roll spends it and sends no mode of its own. */
@@ -146,6 +152,7 @@ export class AttackRolls {
           maneuver: maneuverKey,
           power: trade?.key ?? '',
           favor: spend,
+          figure: this.host.figure?.(),
         });
         const res = await this.host.warning.send(
           () =>
@@ -198,6 +205,7 @@ export class AttackRolls {
       ...(trade ? { powerAttackKey: trade.key } : {}),
       legendaryOption: data.legendary?.option ?? '',
       ...(spend ? { spendFavor: true } : {}),
+      ...figureOf(this.host.figure?.()),
     };
   }
 

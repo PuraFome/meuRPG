@@ -35,7 +35,11 @@ describe('ChoiceRow', () => {
       'Dois',
       'Três',
     ]);
-    expect(t.radios().map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false']);
+    expect(t.radios().map((r) => r.getAttribute('aria-checked'))).toEqual([
+      'true',
+      'false',
+      'false',
+    ]);
     expect(t.radios().map((r) => r.tabIndex)).toEqual([0, -1, -1]);
     expect(t.group().classList).not.toContain('row--strip');
     expect(t.group().classList).not.toContain('row--fit');

@@ -22,6 +22,8 @@ import {
   type GetTurnOptionsResponse,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { type Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import { NpcFigure } from './npc-figure';
+import { AttackFigure } from '../attack-figure/attack-figure';
 import { RechargeNotice } from './recharge-notice';
 import { SunlightNotice } from './sunlight-notice';
 import { StatBlockLoad } from './stat-block-load';
@@ -103,6 +105,7 @@ import { PendingDamages } from './pending-damages';
   selector: 'app-npc-card',
   imports: [
     AttackChoice,
+    AttackFigure,
     CombatantTags,
     CombatantToken,
     CreatureActions,
@@ -215,6 +218,12 @@ export class NpcCard {
   protected readonly attack = computed(
     () => this.attacks().find((a) => a.key === this.attackKey()) ?? null,
   );
+  protected readonly figure = new NpcFigure({
+    subjectId: () => this.subject().id,
+    attacks: () => this.attacks(),
+    attack: () => this.attack(),
+    tapped: () => (this.key = newKey()),
+  });
   protected readonly targets = computed(
     () =>
       this.options()?.attackTargets.find((t) => t.attackKey === this.attackKey())?.targets ?? [],
@@ -435,6 +444,7 @@ export class NpcCard {
         die,
         mode: this.mode.choice(),
         key: this.key,
+        figure: this.figure.sent(a),
       });
       if (res === RULE_CANCELLED) {
         return;

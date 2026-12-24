@@ -20,12 +20,7 @@ import {
   type DamageDie,
   type PairDie,
 } from '../../../../core/combat/combat-client-types';
-import {
-  attackDetail,
-  attackMarksOf,
-  attackName,
-  isCantrip,
-} from '../../../../core/combat/combat-options';
+import { attackMarksOf, attackName, isCantrip } from '../../../../core/combat/combat-options';
 import { combatantInitial, isPlayer } from '../../../../core/combat/combat-view';
 import { isCreature } from '../../../../core/combat/creature-names';
 import { isTheatre } from '../../../../core/combat/theatre';
@@ -57,6 +52,9 @@ import { AttackMode } from './attack-mode';
 import { BonusChip } from '../../../../shared/bonus-chip/bonus-chip';
 import { WeaponTags } from '../../../../shared/weapon-tags/weapon-tags';
 import { AttackResult } from './attack-result';
+import { AttackFigure } from '../attack-figure/attack-figure';
+import { FlatDamage } from '../attack-figure/flat-damage';
+import { SheetFigure } from './attack-figure-state';
 import { AttackRolls } from './attack-rolls';
 import type { AttackSheetData } from './attack-sheet-types';
 import {
@@ -79,7 +77,6 @@ import { type TypedExtra, extrasSum, typedExtrasOf, typedFormulaOf } from './typ
 import { waitingEffectsOf } from './waiting-effects';
 
 /** An opportunity attack is a melee attack: it reaches 5 ft, whatever range the weapon has when thrown. */
-const REACTION_REACH_FT = 5;
 
 export type { AttackSheetData } from './attack-sheet-types';
 
@@ -98,6 +95,8 @@ export type { AttackSheetData } from './attack-sheet-types';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-attack-sheet',
   imports: [
+    AttackFigure,
+    FlatDamage,
     OutsideRuleNote,
     RowReason,
     AttackResult,
@@ -130,6 +129,7 @@ export class AttackSheet {
   protected readonly inSheet = this.sheet.inSheet;
   protected readonly attack = this.data.attack;
   protected readonly s = new AttackState(this.data);
+  protected readonly figure = new SheetFigure(this.s);
   protected readonly name = attackName(this.attack);
 
   /** The question of a held roll, Lucky's about a 1 and then the Bardic Inspiration die's (`HeldRollController`). */
@@ -183,6 +183,7 @@ export class AttackSheet {
     attack: this.attack,
     name: this.name,
     modeChoice: () => this.mode.choice(),
+    figure: () => this.figure.sent(),
     fav: this.fav,
   });
   protected readonly extraFields = this.rolls.extraFields;
@@ -225,11 +226,9 @@ export class AttackSheet {
   // here, not its thrown range.
   // The Deflect Missiles throw back is a ranged attack of its own (20 ft, long range 60 ft).
   private readonly thrown = !!this.data.catchWindowId;
-  protected readonly detail = this.thrown
-    ? `Reação · ${attackDetail(this.attack)}`
-    : this.data.asReaction
-      ? `Reação · ${attackDetail({ ...this.attack, rangeFt: REACTION_REACH_FT, longRangeFt: 0 })}`
-      : `${this.data.useExtraAction ? 'Ação extra' : 'Ação'} · ${attackDetail(this.attack)}`;
+  protected get detail(): string {
+    return this.figure.detail();
+  }
   protected readonly cantrip = isCantrip(this.attack);
   protected readonly rangeText = rangeTextOf(this.attack, this.thrown, !!this.data.asReaction);
   /** An opportunity attack reaches 5 ft, whatever range the weapon has when thrown. */

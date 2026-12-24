@@ -1,3 +1,4 @@
+import type { DamageFigureKind } from '../../../gen/meurpg/rules/v1/rules_pb';
 import type { MasterRule } from '../../../gen/meurpg/play/v1/rule_warning_pb';
 import {
   type AttackRoll,
@@ -269,6 +270,8 @@ export interface AnswerResult {
 
 /** What an effect changes in an attack roll: the faces of the d4 it adds from physical dice, and the extra action it gives. */
 export interface AttackEffects {
+  /** The master's damage figure of a stat block's attack (#1034). */
+  readonly figure?: DamageFigureKind;
   readonly confirmedRules?: readonly MasterRule[];
   readonly extraDieFaces?: readonly number[];
   readonly useExtraAction?: boolean;

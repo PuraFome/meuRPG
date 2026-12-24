@@ -108,7 +108,8 @@
           </div>
         }
         <p class="card__cap">Ataque</p>
-        <app-attack-choice [attacks]="attacks()" [selected]="attackKey()" (pick)="pickAttack($event)" />
+        <app-attack-choice [attacks]="figure.shown()" [selected]="attackKey()" (pick)="pickAttack($event)" />
+        <app-attack-figure [attack]="attack()" [kind]="figure.kind()" (kindChange)="figure.pick($event)" />
 
         <div class="aim">
           <mat-form-field appearance="outline" class="aim__field" subscriptSizing="dynamic">
@@ -222,6 +223,7 @@
             [flat]="true"
             (settledNote)="settledNote.emit()"
             [pendings]="inBox()"
+            [figureAttacks]="figure.own()"
             [encounter]="encounter()"
             [campaignId]="campaignId()"
             [state]="state()"
@@ -235,6 +237,7 @@
     (settledNote)="settledNote.emit()"
     [pendings]="isNpc() ? others() : pendings()"
     [applied]="options()?.pendingDamages ?? []"
+    [figureAttacks]="figure.own()"
     [encounter]="encounter()"
     [campaignId]="campaignId()"
     [state]="state()"

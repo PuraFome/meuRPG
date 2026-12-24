@@ -33,6 +33,9 @@ import type { CombatState } from '../../../../core/combat/combat-state';
 import { article } from '../../../../core/combat/combat-log';
 import { InstantDeathNotice } from '../../../../shared/instant-death-mark/instant-death-mark';
 import { DamageBreakdown } from '../damage-parts/damage-breakdown';
+import { FlatDamage } from '../attack-figure/flat-damage';
+import { figureLine, isFlatDamage } from '../../../../core/combat/attack-figures';
+import type { Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { pendingCard, landedAmount, totalOf } from './pending-damage-card';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { runBusy } from '../../../../shared/sheet/run-busy';
@@ -62,6 +65,7 @@ function blowOf(e: Encounter, p: PendingDamage, applied: PendingDamage): number 
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-pending-damages',
   imports: [
+    FlatDamage,
     DamageBreakdown,
     InstantDeathNotice,
     MatButtonModule,
@@ -87,6 +91,11 @@ export class PendingDamages {
   readonly state = input.required<CombatState>();
   /** Inside the attack's own result box: no box of its own. */
   readonly flat = input(false);
+  /** The attacks of the one on turn, for the figure its damage says. */
+  readonly figureAttacks = input<{
+    readonly attackerId: string;
+    readonly attacks: readonly Attack[];
+  } | null>(null);
   /** A damage was applied or discarded: the card stays on screen for its note. */
   readonly settledNote = output<void>();
 
@@ -135,17 +144,23 @@ export class PendingDamages {
           p.status === PendingDamageStatus.AWAITING_GROUP_SUM,
       ),
       ...this.applied().filter((p) => p.status === PendingDamageStatus.APPLIED),
-    ].map((p) =>
-      pendingCard(
-        p,
-        this.encounter(),
-        this.pendings(),
-        this.state().removals(),
-        this.state().saves(),
-        this.ignored()[p.id],
-      ),
-    ),
+    ].map((p) => this.card(p)),
   );
+
+  private card(p: PendingDamage) {
+    const card = pendingCard(
+      p,
+      this.encounter(),
+      this.pendings(),
+      this.state().removals(),
+      this.state().saves(),
+      this.ignored()[p.id],
+    );
+    const own = this.figureAttacks();
+    const attack =
+      own?.attackerId === p.attackerId ? own.attacks.find((a) => a.key === p.attackKey) : undefined;
+    return { ...card, figure: figureLine(p, attack, card.weapon), fixed: isFlatDamage(p) };
+  }
   /** The take-out on its way (the damage's id), and what the server refused. */
   protected readonly taking = signal<string | null>(null);
   protected readonly takeError = signal<{ readonly id: string; readonly text: string } | null>(

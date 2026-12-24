@@ -1,5 +1,5 @@
 import type { Encounter, TargetInReach } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import type { Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import type { Attack, DamageFigureKind } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import type { CombatClient } from '../../../../core/combat/combat-client';
 import type { AttackDie, ModeChoice, PairDie } from '../../../../core/combat/combat-client-types';
 import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
@@ -18,6 +18,8 @@ export interface NpcAttack {
   readonly die: AttackDie | PairDie;
   readonly mode: ModeChoice | undefined;
   readonly key: string;
+  /** The damage figure the master chose; unset for an attack that has none to choose. */
+  readonly figure?: DamageFigureKind;
 }
 
 /** The NPC's attack roll, with the master's warning: `RULE_CANCELLED` when the master reads it and gives up. */
@@ -38,8 +40,12 @@ export function sendNpcAttack(warning: MasterWarning, api: CombatClient, a: NpcA
         '',
         a.mode,
       ] as const;
-      return confirmedRules
-        ? api.attacks.rollAttack(...base, '', { confirmedRules })
+      const effects = {
+        ...(a.figure === undefined ? {} : { figure: a.figure }),
+        ...(confirmedRules ? { confirmedRules } : {}),
+      };
+      return Object.keys(effects).length
+        ? api.attacks.rollAttack(...base, '', effects)
         : api.attacks.rollAttack(...base);
     },
   );
