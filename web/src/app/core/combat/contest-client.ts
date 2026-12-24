@@ -420,6 +420,8 @@ export class ContestClient {
       readonly skillKey: string;
       readonly dc: number;
       readonly showDc: boolean;
+      /** A Perception check the light does not touch. */
+      readonly notBySight?: boolean;
       readonly characterIds?: readonly string[];
       readonly group?: boolean;
     },
@@ -431,6 +433,7 @@ export class ContestClient {
       skillKey: request.skillKey,
       dc: request.dc,
       showDc: request.showDc,
+      notBySight: request.notBySight,
       characterIds: [...(request.characterIds ?? [])],
       group: request.group,
     });

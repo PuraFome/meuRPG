@@ -4,6 +4,7 @@ import { create } from '@bufbuild/protobuf';
 
 import { DiceMode, DicePreference } from '../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import {
+  CheckOptionSchema,
   GroupCheckMemberViewSchema,
   RollModeKind,
 } from '../../../../gen/meurpg/play/v1/contest_types_pb';
@@ -205,6 +206,82 @@ describe('GroupCheckMaster, the master asks the party for a check', () => {
       button('Pedir o teste')!.click();
       await settle();
       expect(el.querySelector('[role="alert"]')).toBeTruthy();
+    });
+  });
+
+  describe('"Pela audição ou pelo olfato"', () => {
+    const pickTest = (el: HTMLElement, key: string) => {
+      const select = el.querySelector<HTMLSelectElement>('select')!;
+      select.value = key;
+      select.dispatchEvent(new Event('change'));
+    };
+    const tick = (el: HTMLElement) =>
+      el.querySelector<HTMLInputElement>('[data-testid="not-by-sight"] input');
+
+    it('shows only for Percepção and is sent with the request', async () => {
+      const { api, el, fixture, settle, button } = setup();
+      await settle();
+      expect(tick(el)).toBeNull();
+      pickTest(el, 'skill:perception');
+      fixture.detectChanges();
+      expect(textOf(el.querySelector('[data-testid="not-by-sight"]')!)).toContain(
+        'Pela audição ou pelo olfato A luz não conta neste teste.',
+      );
+      tick(el)!.click();
+      button('Pedir o teste')!.click();
+      await settle();
+      expect(api.groupRequests[0].request).toMatchObject({
+        skillKey: 'skill:perception',
+        notBySight: true,
+      });
+    });
+
+    it('is taken off by another test', async () => {
+      const { api, el, fixture, settle, button } = setup();
+      await settle();
+      pickTest(el, 'skill:perception');
+      fixture.detectChanges();
+      tick(el)!.click();
+      fixture.detectChanges();
+      pickTest(el, 'skill:stealth');
+      fixture.detectChanges();
+      expect(tick(el)).toBeNull();
+      pickTest(el, 'skill:perception');
+      fixture.detectChanges();
+      expect(tick(el)!.checked).toBe(false);
+      button('Pedir o teste')!.click();
+      await settle();
+      expect(api.groupRequests[0].request).not.toHaveProperty('notBySight');
+    });
+  });
+
+  describe('rolling for a player with the mode of the check', () => {
+    const inDim = () => {
+      const view = openCheck();
+      view.members[2].masterOption = create(CheckOptionSchema, {
+        mode: RollModeKind.DISADVANTAGE,
+        notes: [{ kind: 'other', labelPt: 'Outra fonte', advantage: false }],
+      });
+      return view;
+    };
+
+    it('asks for two d20, says why, and sends both', async () => {
+      const { api, el, settle, button, type } = setup(inDim());
+      await settle();
+      button('Rolar por Ragna')!.click();
+      await settle();
+      const form = () => el.querySelector('.row__form')!;
+      expect(textOf(form())).toContain('Desvantagem: Outra fonte');
+      button('Digitar o resultado')!.click();
+      await settle();
+      const fields = form().querySelectorAll('input');
+      expect(fields).toHaveLength(2);
+      const ids = Array.from(fields, (f) => `#${f.id}`);
+      type(ids[0], '12');
+      type(ids[1], '5');
+      button('Confirmar')!.click();
+      await settle();
+      expect(api.masterRolls[0].die).toEqual({ faces: [12, 5] });
     });
   });
 
