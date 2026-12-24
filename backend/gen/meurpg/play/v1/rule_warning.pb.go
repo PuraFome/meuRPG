@@ -60,6 +60,8 @@ const (
 	MasterRule_MASTER_RULE_GRAPPLE_SIZE MasterRule = 10
 	// More targets, or rays, than the spell takes with this slot (SRD 5.1, "Spellcasting", "Targets").
 	MasterRule_MASTER_RULE_TARGET_COUNT MasterRule = 11
+	// A command to a creature that acts with its owner's bonus action, beyond the distance its summon states.
+	MasterRule_MASTER_RULE_COMMAND_RANGE MasterRule = 12
 )
 
 // Enum value maps for MasterRule.
@@ -77,6 +79,7 @@ var (
 		9:  "MASTER_RULE_ACTION_RANGE",
 		10: "MASTER_RULE_GRAPPLE_SIZE",
 		11: "MASTER_RULE_TARGET_COUNT",
+		12: "MASTER_RULE_COMMAND_RANGE",
 	}
 	MasterRule_value = map[string]int32{
 		"MASTER_RULE_UNSPECIFIED":              0,
@@ -91,6 +94,7 @@ var (
 		"MASTER_RULE_ACTION_RANGE":             9,
 		"MASTER_RULE_GRAPPLE_SIZE":             10,
 		"MASTER_RULE_TARGET_COUNT":             11,
+		"MASTER_RULE_COMMAND_RANGE":            12,
 	}
 )
 
@@ -185,7 +189,7 @@ func (x *MasterRuleWarning) GetBreaks() []*MasterRuleBreak {
 type MasterRuleBreak struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Rule  MasterRule             `protobuf:"varint,1,opt,name=rule,proto3,enum=meurpg.play.v1.MasterRule" json:"rule,omitempty"`
-	// SPELL_RANGE, REACH, ACTION_RANGE: how many feet the target, the point of origin or the destination of a teleport
+	// SPELL_RANGE, REACH, ACTION_RANGE, COMMAND_RANGE: how many feet the target, the point of origin or the destination of a teleport
 	// is beyond the distance allowed.
 	// 0 for the other rules.
 	MissingFt int32 `protobuf:"varint,2,opt,name=missing_ft,json=missingFt,proto3" json:"missing_ft,omitempty"`
@@ -270,7 +274,7 @@ const file_meurpg_play_v1_rule_warning_proto_rawDesc = "" +
 	"\n" +
 	"missing_ft\x18\x02 \x01(\x05R\tmissingFt\x12\x1b\n" +
 	"\ttarget_id\x18\x03 \x01(\tR\btargetId\x12\x14\n" +
-	"\x05limit\x18\x04 \x01(\x05R\x05limit*\xfb\x02\n" +
+	"\x05limit\x18\x04 \x01(\x05R\x05limit*\x9a\x03\n" +
 	"\n" +
 	"MasterRule\x12\x1b\n" +
 	"\x17MASTER_RULE_UNSPECIFIED\x10\x00\x12\x1b\n" +
@@ -285,7 +289,8 @@ const file_meurpg_play_v1_rule_warning_proto_rawDesc = "" +
 	"\x18MASTER_RULE_ACTION_RANGE\x10\t\x12\x1c\n" +
 	"\x18MASTER_RULE_GRAPPLE_SIZE\x10\n" +
 	"\x12\x1c\n" +
-	"\x18MASTER_RULE_TARGET_COUNT\x10\vB\xbe\x01\n" +
+	"\x18MASTER_RULE_TARGET_COUNT\x10\v\x12\x1d\n" +
+	"\x19MASTER_RULE_COMMAND_RANGE\x10\fB\xbe\x01\n" +
 	"\x12com.meurpg.play.v1B\x10RuleWarningProtoP\x01Z<github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1;playv1\xa2\x02\x03MPX\xaa\x02\x0eMeurpg.Play.V1\xca\x02\x0eMeurpg\\Play\\V1\xe2\x02\x1aMeurpg\\Play\\V1\\GPBMetadata\xea\x02\x10Meurpg::Play::V1b\x06proto3"
 
 var (

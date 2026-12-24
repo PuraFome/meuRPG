@@ -84,6 +84,11 @@
   "pending_id": "x",
   "drain_of": "x",
   "key": "x",
+  "order": {
+    "owner": "x",
+    "bonus": true,
+    "commanded": true
+  },
   "d20": 1,
   "modifier": 1,
   "total": 1,
@@ -238,6 +243,7 @@
     "max_after": 1
   },
   "cast_id": "x",
+  "cast": "x",
   "slot": {
     "level": 1,
     "pact": true,
@@ -520,6 +526,13 @@
   ],
   "attacks_before": 1,
   "as_reaction": true,
+  "gave": {
+    "warlock": "x",
+    "hidden": true,
+    "action": true,
+    "attacks": 1,
+    "key": "x"
+  },
   "as_bonus": true,
   "attack_key_before": "x",
   "flurry_before": 1,
