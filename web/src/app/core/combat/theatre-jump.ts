@@ -1,7 +1,7 @@
 import type { Combatant } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { JumpLimits } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { metersFixed } from '../units';
-import { creatureSubject } from './commanded-words';
+import { creatureJump, creatureSubject } from './commanded-words';
 import { HEIGHT_STEP_DFT, type JumpMode, limitFor, maxHeight } from './jump-plan';
 import { SPEND_MAX_FT, SPEND_STEP_FT, clampSpend } from './theatre';
 
@@ -139,7 +139,7 @@ function jumpView(
   if (!master && !canMore && dft > 0) {
     stopLine =
       limitDft <= left
-        ? `Seu salto vai até ${limitText}.`
+        ? `${creatureJump(c) || 'Seu salto'} vai até ${limitText}.`
         : `Só restam ${metersFixed(left / DFT_PER_FT)}.`;
   }
   return {

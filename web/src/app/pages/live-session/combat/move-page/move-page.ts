@@ -68,7 +68,7 @@ import {
   reachOf,
   walkSummary,
 } from './move-page-view';
-import { creatureSubject } from '../../../../core/combat/commanded-words';
+import { creatureJump, creatureSubject } from '../../../../core/combat/commanded-words';
 import { MoveChoices } from './move-choices';
 import { MoveDrag } from './move-drag';
 import { MapScroll } from './move-page-scroll';
@@ -293,6 +293,7 @@ export class MovePage {
     combatants: this.encounter().combatants,
     trapName: this.trapName(),
     who: this.who(),
+    jumpOf: creatureJump(this.own()),
   }));
   /** The frame on the chosen square: the cost beside it when the move can be made, the
    * refusal's title ("Sem caminho") when it cannot. */

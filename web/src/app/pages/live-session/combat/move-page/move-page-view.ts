@@ -67,6 +67,8 @@ export interface JumpScene {
   readonly trapName: string;
   /** "O Canhão" when a commanded creature jumps; empty for the player's "você". */
   readonly who?: string;
+  /** "O salto do Canhão", for the same creature. */
+  readonly jumpOf?: string;
 }
 
 function highJumpSummary(scene: JumpScene): MoveSummary {
@@ -80,7 +82,7 @@ function highJumpSummary(scene: JumpScene): MoveSummary {
   return {
     kind: 'ok',
     title: `Saltar ${metersFixed(h / DFT_PER_FT)}`,
-    detail: `Você sobe sem mudar de quadrado, para agarrar uma borda. ${afterLeftText(Math.max(scene.leftHere - h, 0))}`,
+    detail: `${scene.who || 'Você'} sobe sem mudar de quadrado, para agarrar uma borda. ${afterLeftText(Math.max(scene.leftHere - h, 0))}`,
     warning: '',
     trap: '',
   };
@@ -114,7 +116,7 @@ function tooFarLanding(scene: JumpScene): MoveSummary | null {
   return refused(
     'Longe demais',
     scene.cost > scene.limit
-      ? `Seu salto vai até ${metersFixed(scene.limit / DFT_PER_FT)}. Escolha um quadrado dentro do círculo.`
+      ? `${scene.jumpOf || 'Seu salto'} vai até ${metersFixed(scene.limit / DFT_PER_FT)}. Escolha um quadrado dentro do círculo.`
       : `${scene.who || 'Você'} só tem ${metersFixed(scene.left / DFT_PER_FT)} de movimento. Escolha um quadrado dentro do círculo.`,
   );
 }
@@ -125,7 +127,7 @@ function longJumpSummary(scene: JumpScene): MoveSummary {
     return IDLE_SUMMARY;
   }
   if (to.col === scene.origin.col && to.row === scene.origin.row) {
-    return refused('Você já está aqui', 'Toque no quadrado onde quer cair.');
+    return refused(`${scene.who || 'Você'} já está aqui`, 'Toque no quadrado onde quer cair.');
   }
   const stopped = blockedLanding(scene, to) ?? tooFarLanding(scene);
   if (stopped) {
@@ -140,8 +142,9 @@ function longJumpSummary(scene: JumpScene): MoveSummary {
       scene.cost,
       read?.kind === 'ok' ? read.square.leftAfterDft : null,
       scene.trapName,
+      scene.who,
     ),
-    warning: names.length > 0 ? provokeWarning(names, 'salto') : '',
+    warning: names.length > 0 ? provokeWarning(names, 'salto', scene.who) : '',
     trap: scene.trapName,
   };
 }

@@ -124,7 +124,8 @@ function givenUpOf(attacker: Combatant): Pick<AttackSheetData, 'givenUpAttack'> 
 
 /** What a commanded creature's attack spends; its reaction is its own. */
 function orderOf(req: AttackSheetRequest): Pick<AttackSheetData, 'order'> {
-  const reopened = !!req.resume || !!req.held;
+  // A held roll has spent nothing yet: only a pending damage is of an attack already paid.
+  const reopened = !!req.resume;
   const order = req.asReaction
     ? undefined
     : orderSpendOf(req.encounter, req.attacker, req.master, reopened);

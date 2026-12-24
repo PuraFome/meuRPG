@@ -51,7 +51,9 @@ export const OWED_SENTENCE = 'Role para poder encerrar o turno.';
 const feminine = (c: Combatant): boolean => article(c.label) === 'a';
 /** "O Canhão", "A Torre". */
 export const theCreature = (c: Combatant): string => `${feminine(c) ? 'A' : 'O'} ${c.label}`;
-const ofCreature = (c: Combatant): string => `${feminine(c) ? 'da' : 'do'} ${c.label}`;
+export const ofCreature = (c: Combatant): string => `${feminine(c) ? 'da' : 'do'} ${c.label}`;
+/** "ao Canhão", "à Torre". */
+export const toCreature = (c: Combatant): string => `${feminine(c) ? 'à' : 'ao'} ${c.label}`;
 export const onCreature = (c: Combatant): string => `${feminine(c) ? 'na' : 'no'} ${c.label}`;
 
 /** "a sua ação bônus" on the owner's page, "a ação bônus de Brasa" on the master's. */

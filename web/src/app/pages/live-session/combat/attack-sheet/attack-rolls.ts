@@ -14,7 +14,7 @@ import type {
   PowerAttackOption,
   RollDie,
 } from '../../../../../gen/meurpg/rules/v1/rules_pb';
-import { actedRefusal } from '../../../../core/combat/commanded-words';
+import { creatureRefusal } from '../../../../core/combat/commanded-words';
 import {
   awaitsReaction,
   openPendingDamages,
@@ -360,7 +360,7 @@ export class AttackRolls {
     if (refusal.more > 0) {
       this.extraFields.set(genericDieFields(refusal.more, EFFECT_DIE_FACES));
     }
-    this.s.error.set(actedRefusal(err, this.s.data.order?.creature) || refusal.message);
+    this.s.error.set(creatureRefusal(err, this.s.data.order?.creature) || refusal.message);
   }
 
   /** The roll was refused for want of uses with a trade ticked: read the uses again and say what is short. Two things that

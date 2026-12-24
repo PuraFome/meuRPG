@@ -6,6 +6,7 @@ import {
   type GetTurnOptionsResponse,
   MoveMode,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
+import { creatureRefusal, creatureSubject } from '../../../core/combat/commanded-words';
 import type { CombatCalls } from '../../../core/combat/combat-calls';
 import { type CombatClient } from '../../../core/combat/combat-client';
 import { type MoveResult } from '../../../core/combat/combat-client-types';
@@ -71,7 +72,7 @@ export class MoveFlow {
   readonly dropStart = signal<Square | null>(null);
   /** A refusal of the move on the "Mover" page (TOO_FAR, SQUARE_OCCUPIED). */
   readonly moveError = signal('');
-  /** "Você parou antes: algo bloqueou o caminho.": what the last move said when it stopped short. */
+  /** "Você (ou a criatura) parou antes: …": what the last move said when it stopped short. */
   readonly moveNote = signal('');
   /** The last move was a readied release that stopped before its first square: nothing was spent, and the release stays open. */
   private blocked = false;
@@ -303,7 +304,7 @@ export class MoveFlow {
           if (!forced && !legendary && this.over.offer(c, drop, err)) {
             return;
           }
-          calls.error.set(combatErrorMessage(err, 'mover o token'));
+          calls.error.set(creatureRefusal(err, c) || combatErrorMessage(err, 'mover o token'));
           void calls.refreshAfter(err);
         },
       },
@@ -379,7 +380,7 @@ export class MoveFlow {
     // A jump that stopped short already said so (runMove's note): that is not "saltou".
     if (ok && !this.moveNote()) {
       const spent = (this.mover()?.movementUsedDft ?? before) - before;
-      this.moveNote.set(jumpedText(req.kind, spent));
+      this.moveNote.set(jumpedText(req.kind, spent, creatureSubject(own)));
     }
     this.afterMove(ok);
   }
@@ -426,11 +427,13 @@ export class MoveFlow {
         this.lockedDoor.set(true);
       } else if (res.stoppedEarly && !this.blocked) {
         // Never what stopped it: the player did not see it.
-        this.moveNote.set('Você parou antes: algo bloqueou o caminho.');
+        this.moveNote.set(
+          `${creatureSubject(from) || 'Você'} parou antes: algo bloqueou o caminho.`,
+        );
       }
       return true;
     } catch (err) {
-      calls.error.set(this.release.refusedAsClosed(err) ? '' : this.release.refusal(err));
+      calls.error.set(this.release.refusedAsClosed(err) ? '' : this.release.refusal(err, from));
       await calls.refreshAfter(err);
       return false;
     } finally {

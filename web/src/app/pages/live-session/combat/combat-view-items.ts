@@ -20,8 +20,8 @@ import {
 import type { MineTab } from '../../../core/combat/mine';
 import { CombatItems } from './combat-items';
 import { actionName } from './combat-take';
-import { actedRefusal } from '../../../core/combat/commanded-words';
-import { textActionWarned } from './commanded-warned';
+import { creatureRefusal, creatureRefusalFor } from '../../../core/combat/commanded-words';
+import { textActionWarned, standUpWarned } from './commanded-warned';
 import { CombatViewPartsDirective } from './combat-view-parts';
 import type { RevealAnswer } from './hidden-reveal/hidden-reveal-card';
 import type { RiderPick } from './hit-rider/hit-rider-card';
@@ -77,13 +77,24 @@ export abstract class CombatViewItemsDirective extends CombatViewPartsDirective 
     }
   });
 
+  /** "Levantar-se": the combatant (the player's own, a creature of theirs, or the one on the master's card) stands up from Prone. */
+  protected standUp(id?: string): Promise<boolean> {
+    const who = id ?? this.own()?.id;
+    return who
+      ? this.calls.run(
+          (e) => standUpWarned(this.warning, this.api.moves, this.campaignId(), e, who),
+          creatureRefusalFor(this.encounter(), who),
+        )
+      : Promise.resolve(false);
+  }
+
   /** "Usar" of a commanded creature's action that the app does not roll (#874): it only spends and logs. */
   protected useTextAction(id: string, key: string): Promise<boolean> {
     const name = actionName(this.creatureOptions.data().get(id)?.options, key);
     const creature = this.encounter()?.combatants.find((c) => c.id === id);
     return this.calls.run(
       (e) => textActionWarned(this.warning, this.api.casts, this.campaignId(), e, id, key, name),
-      (err) => actedRefusal(err, creature),
+      (err) => creatureRefusal(err, creature),
     );
   }
 

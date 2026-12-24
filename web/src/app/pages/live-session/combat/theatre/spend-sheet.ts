@@ -9,7 +9,7 @@ import { STALE_CODES } from '../../../../core/combat/combat-calls';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { RULE_CANCELLED } from '../../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
-import { creatureSubject } from '../../../../core/combat/commanded-words';
+import { creatureRefusal, creatureSubject } from '../../../../core/combat/commanded-words';
 import { spendWarned } from '../commanded-warned';
 import { combatErrorMessage, encounterBlocked } from '../../../../core/combat/combat-errors';
 import type { CombatState } from '../../../../core/combat/combat-state';
@@ -198,7 +198,7 @@ export class SpendSheet {
         // A jump past its limit has its own sentence, the map's; anything else that is too far is the movement.
         blocked?.reason === EncounterBlockedReason.TOO_FAR && !blocked.jumpLimitDft
           ? `${this.theCreature() || 'Você'} só tem ${this.plan().left} neste turno. Escolha menos.`
-          : combatErrorMessage(err, 'gastar o movimento'),
+          : creatureRefusal(err, this.who()) || combatErrorMessage(err, 'gastar o movimento'),
       );
     } finally {
       this.busy.set(false);

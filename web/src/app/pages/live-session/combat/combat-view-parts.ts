@@ -33,7 +33,6 @@ import { ResourceClient } from '../../../core/resources/resources-client';
 import { MasterWarning } from '../../../shared/rule-warning/master-warning';
 import { type CombatTurnCalls } from '../../../core/combat/combat-client-turn';
 import { actionName, takeWarned } from './combat-take';
-import { standUpWarned } from './commanded-warned';
 
 /** The parts the screen is composed of (`CombatSheets`, `MoveFlow`, `ContestHost`) and the calls of the turn, the
  * actions and the attacks. */
@@ -192,16 +191,6 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
   protected readonly vanish = new HeldVanishWatch();
 
   // ---- calls ----
-
-  /** "Levantar-se": the combatant (the player's own, a creature of theirs, or the one on the master's card) stands up from Prone. */
-  protected standUp(id?: string): Promise<boolean> {
-    const who = id ?? this.own()?.id;
-    return who
-      ? this.calls.run((e) =>
-          standUpWarned(this.warning, this.api.moves, this.campaignId(), e, who),
-        )
-      : Promise.resolve(false);
-  }
 
   protected begin(): Promise<boolean> {
     return this.calls.run((e) => this.api.turn.begin(this.campaignId(), e.id));

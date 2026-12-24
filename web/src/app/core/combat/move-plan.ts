@@ -78,7 +78,7 @@ export function refusalText(
 ): { readonly title: string; readonly detail: string } | null {
   switch (v.kind) {
     case 'here':
-      return { title: 'Você já está aqui', detail: 'Escolha um quadrado destacado.' };
+      return { title: `${who || 'Você'} já está aqui`, detail: 'Escolha um quadrado destacado.' };
     case 'refused':
       switch (v.reason) {
         case MoveRefusal.WALL:
@@ -123,7 +123,7 @@ function tooCostly(leftDft: number, who: string): { title: string; detail: strin
 }
 
 /** A subject inside a sentence: "o Canhão". */
-const inline = (who: string): string => `${who.charAt(0).toLowerCase()}${who.slice(1)}`;
+export const inline = (who: string): string => `${who.charAt(0).toLowerCase()}${who.slice(1)}`;
 
 /** "Mover 2,1 m": the title of a move that can be made. */
 export function costTitle(costDft: number): string {
@@ -209,12 +209,13 @@ function theyWord(labels: readonly string[]): { subject: string; verb: string } 
 export function provokeWarning(
   labels: readonly string[],
   way: 'caminho' | 'salto' = 'caminho',
+  who = '',
 ): string {
   if (way === 'caminho') {
     return `Sair do alcance ${ofThe(labels)} pode provocar um ataque de oportunidade.`;
   }
   const they = theyWord(labels);
-  return `Esse salto sai do alcance ${ofThe(labels)}. ${they.subject} ${they.verb} atacar você de graça (ataque de oportunidade).`;
+  return `Esse salto sai do alcance ${ofThe(labels)}. ${they.subject} ${they.verb} atacar ${who ? inline(who) : 'você'} de graça (ataque de oportunidade).`;
 }
 
 /** The note on the jump's card: where it lands and what is left, with the trap the character knows when the landing square is
@@ -224,12 +225,13 @@ export function jumpCardText(
   costDft: number,
   leftAfterDft: number | null,
   knownTrapName = '',
+  who = '',
 ): string {
   const after = leftAfterDft === null ? '' : afterLeftText(leftAfterDft); // the server's number for the landing square
   if (knownTrapName) {
     const the = `${article(knownTrapName) === 'a' ? 'a' : 'o'} ${knownTrapName}`;
     const The = `${article(knownTrapName) === 'a' ? 'A' : 'O'} ${knownTrapName}`;
-    return `Cai do outro lado d${the}. ${after ? `${after} ` : ''}${The} só dispara onde você cai.`;
+    return `Cai do outro lado d${the}. ${after ? `${after} ` : ''}${The} só dispara onde ${who ? inline(who) : 'você'} cai.`;
   }
   return `Cai ${metersFixed(costDft / 10)} adiante.${after ? ` ${after}` : ''}`;
 }

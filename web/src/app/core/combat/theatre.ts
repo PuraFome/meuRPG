@@ -82,7 +82,7 @@ export function restamText(leftDft: number): string {
   return leftDft > 0 ? `Restam ${metersFixed(leftDft / 10)}` : 'Sem movimento';
 }
 
-/** The line a sheet says before the amount: "Você tem 9,0 m neste turno"; `who` is a creature the master moves. */
+/** The line a sheet says before the amount: "Você tem 9,0 m neste turno"; `who` is a commanded creature, or whoever the master moves. */
 export function turnHas(total: string, who = 'Você'): string {
   return `${who} tem ${total} neste turno`;
 }

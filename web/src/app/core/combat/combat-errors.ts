@@ -400,12 +400,12 @@ const BLOCKED_TEXT_WITH_NUMBERS: ReadonlyMap<
 ]);
 
 /** The move that goes further than the movement left, or the jump past its limit. */
-function tooFarText(blocked: EncounterBlocked): string {
+export function tooFarText(blocked: EncounterBlocked, jump = 'o seu salto'): string {
   // In tenths of a foot when the server sent them; the whole feet are for the old app.
   const missing = metersFixed((blocked.missingDft || blocked.missingFt * 10) / 10);
   // A jump longer than its limit says the limit, and whether it had a running start.
   return blocked.jumpLimitDft > 0
-    ? `Longe demais para o seu salto: ele vai até ${metersFixed(blocked.jumpLimitDft / 10)}${blocked.jumpRunningStart ? ' com corrida' : ' parado'}. Faltam ${missing}.`
+    ? `Longe demais para ${jump}: ele vai até ${metersFixed(blocked.jumpLimitDft / 10)}${blocked.jumpRunningStart ? ' com corrida' : ' parado'}. Faltam ${missing}.`
     : `Esse caminho custa mais do que o movimento que sobra: faltam ${missing}.`;
 }
 
