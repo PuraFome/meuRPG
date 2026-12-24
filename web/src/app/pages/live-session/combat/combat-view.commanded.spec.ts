@@ -1,5 +1,13 @@
 // The owner's page of a creature that acts with the owner's bonus action (#874).
-import { CombatantKind, CombatantSide } from '../../../../gen/meurpg/play/v1/combat_pb';
+import { create } from '@bufbuild/protobuf';
+import { Code, ConnectError } from '@connectrpc/connect';
+
+import {
+  CombatantKind,
+  CombatantSide,
+  EncounterBlockedReason,
+  EncounterBlockedSchema,
+} from '../../../../gen/meurpg/play/v1/combat_pb';
 import { combatant, encounter } from '../../../core/combat/combat-testing';
 import { flat } from '../../../core/creatures/creatures-testing';
 import { mountCombatView } from './combat-view-testing';
@@ -45,6 +53,25 @@ describe('CombatView: the owner of a commanded creature (#874)', () => {
       'x#sinal',
       [],
     ]);
+  });
+
+  it('says the creature already acted when "Usar" comes late, not the player', async () => {
+    const { view } = mountCombatView({
+      enc: at(),
+      creatures,
+      api: {
+        useCreatureAction: async () => {
+          throw new ConnectError('used', Code.FailedPrecondition, undefined, [
+            {
+              desc: EncounterBlockedSchema,
+              value: create(EncounterBlockedSchema, { reason: EncounterBlockedReason.ACTION_USED }),
+            },
+          ]);
+        },
+      },
+    });
+    await view.useTextAction('c', 'x#sinal');
+    expect(view.calls.error()).toBe('O Canhão já agiu neste turno.');
   });
 
   it('keeps the move page open for the creature, which is in no turn', async () => {

@@ -1,4 +1,4 @@
-// "Gastar movimento" on a commanded creature (#874): the master reads its name, its owner's player reads "você".
+// "Gastar movimento" on a commanded creature (#874): the master and its owner's player read its name.
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 
@@ -9,9 +9,9 @@ import { CombatState } from '../../../../core/combat/combat-state';
 import { flat } from '../../../../core/creatures/creatures-testing';
 import { SpendSheet, type SpendSheetData } from './spend-sheet';
 
-function sheet(master: boolean): string {
+function sheet(master: boolean, over = {}): string {
   const state = new CombatState();
-  const walker = canhao({ speedDft: 150, movementLeftDft: 150 });
+  const walker = canhao({ speedDft: 150, movementLeftDft: 150, ...over });
   state.apply(fight([brasa(), walker], { mode: EncounterMode.THEATRE }));
   const data: SpendSheetData = {
     campaignId: 'camp',
@@ -40,9 +40,15 @@ describe('"Gastar movimento" on a commanded creature', () => {
     expect(words).not.toMatch(/você/i);
   });
 
-  it("keeps the player's words, those of any creature they move", () => {
+  it("names the creature to its owner's player, whose movement is another", () => {
     const words = sheet(false);
-    expect(words).toContain('Você tem 4,5 m neste turno');
-    expect(words).toContain('Combine com o mestre onde você ficou.');
+    expect(words).toContain('O Canhão tem 4,5 m neste turno');
+    expect(words).toContain('Combine com o mestre onde o Canhão ficou.');
+    expect(words).not.toMatch(/você/i);
+  });
+
+  it('says the creature, not the player, spent all of a crawl', () => {
+    const words = sheet(false, { movementLeftDft: 5, movementLeftFt: 0, crawling: true });
+    expect(words).toContain('O Canhão já gastou todo o movimento deste turno.');
   });
 });
