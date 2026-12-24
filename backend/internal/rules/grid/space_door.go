@@ -76,26 +76,40 @@ func (tr *tread) hold(s Space) {
 }
 
 // throughWalls takes the step of a mover that walls do not stop (Mover.ThroughWalls), and says whether it judged it: it
-// does not when only doors keep the mover out. Where a smaller block can stand, no door is in its way. Else its whole
-// space opens the closed doors, and a door that does not open stops it before it newly takes its square.
+// does not when only doors keep the mover out. Where a smaller block can stand, and no door is what parts it from the step
+// before, no door is in its way. Else its whole space opens the closed doors, and a door that does not open stops it
+// before it takes its square: one it does not hold yet, even when its block already covered it.
 func (p *pace) throughWalls(tr *tread) bool {
 	if _, _, ok := p.way(tr, p.t.solidGround); ok {
 		return false
 	}
 	stood, room := p.t.stand(tr.after, p.shut)
-	if room == RoomNone {
-		doors, was := p.t.doorsOnly(), tr.before.Whole()
+	if room == RoomNone || p.doorsPart(tr) {
+		doors := p.t.doorsOnly()
 		for _, sq := range tr.after.Squares() {
-			if doors.solid(sq) && !was.Has(sq) {
+			if doors.solid(sq) && !tr.before.Has(sq) {
 				tr.hit, tr.by = sq, doors.blockedBy(sq)
 				return true
 			}
 		}
 		tr.opens = p.t.openedUnder(p.opens, tr.after)
 	}
+	if room != RoomNone { // with the doors just opened
+		stood, _ = p.t.stand(tr.after, func(sq Square) bool { return p.shut(sq) && !slices.Contains(tr.opens, sq) })
+	}
 	tr.footing = p.standing(tr.after)
 	tr.hold(stood)
 	return true
+}
+
+// doorsPart says whether the step could be made with no door on the map, before it and after: a door is then what parts
+// the two.
+func (p *pace) doorsPart(tr *tread) bool {
+	bare := pace{t: p.t, m: p.m}
+	bare.t.Doors = nil
+	bare.footing = bare.standing(tr.before.Whole())
+	_, _, ok := bare.way(tr, bare.t.solidGround)
+	return ok
 }
 
 // HeldAlong are the spaces a creature that squeezes holds with its stored square on each of path, the steps of a walk
