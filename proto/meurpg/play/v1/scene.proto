@@ -291,6 +291,9 @@ message SceneActionView {
   // A player reads the first they may know, or "Outra fonte" when only an effect the master hides gives it (RN-10). Empty
   // otherwise.
   string auto_fail_reason_pt = 12;
+  // The action's check is by hearing or smell ("Pela audição ou pelo olfato"), so the light does not count in it
+  // (SceneAction.not_by_sight of maps). Set only on the master's copy: a player's always carries false (RN-10).
+  bool not_by_sight = 13;
 }
 
 // SceneRoll is one check rolled in the scene.

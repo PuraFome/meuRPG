@@ -1246,8 +1246,11 @@ type SceneActionView struct {
 	// A player reads the first they may know, or "Outra fonte" when only an effect the master hides gives it (RN-10). Empty
 	// otherwise.
 	AutoFailReasonPt string `protobuf:"bytes,12,opt,name=auto_fail_reason_pt,json=autoFailReasonPt,proto3" json:"auto_fail_reason_pt,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// The action's check is by hearing or smell ("Pela audição ou pelo olfato"), so the light does not count in it
+	// (SceneAction.not_by_sight of maps). Set only on the master's copy: a player's always carries false (RN-10).
+	NotBySight    bool `protobuf:"varint,13,opt,name=not_by_sight,json=notBySight,proto3" json:"not_by_sight,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SceneActionView) Reset() {
@@ -1362,6 +1365,13 @@ func (x *SceneActionView) GetAutoFailReasonPt() string {
 		return x.AutoFailReasonPt
 	}
 	return ""
+}
+
+func (x *SceneActionView) GetNotBySight() bool {
+	if x != nil {
+		return x.NotBySight
+	}
+	return false
 }
 
 // SceneRoll is one check rolled in the scene.
@@ -3419,7 +3429,7 @@ const file_meurpg_play_v1_scene_proto_rawDesc = "" +
 	"campaignId\x12!\n" +
 	"\fcharacter_id\x18\x02 \x01(\tR\vcharacterId\"D\n" +
 	"\x12SetSpeakerResponse\x12.\n" +
-	"\x05stage\x18\x01 \x03(\v2\x18.meurpg.play.v1.StageNpcR\x05stage\"\x89\x03\n" +
+	"\x05stage\x18\x01 \x03(\v2\x18.meurpg.play.v1.StageNpcR\x05stage\"\xab\x03\n" +
 	"\x0fSceneActionView\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x12\n" +
@@ -3434,7 +3444,9 @@ const file_meurpg_play_v1_scene_proto_rawDesc = "" +
 	"\x06hidden\x18\n" +
 	" \x01(\bR\x06hidden\x12\x1b\n" +
 	"\tauto_fail\x18\v \x01(\bR\bautoFail\x12-\n" +
-	"\x13auto_fail_reason_pt\x18\f \x01(\tR\x10autoFailReasonPtB\b\n" +
+	"\x13auto_fail_reason_pt\x18\f \x01(\tR\x10autoFailReasonPt\x12 \n" +
+	"\fnot_by_sight\x18\r \x01(\bR\n" +
+	"notBySightB\b\n" +
 	"\x06_bonusB\n" +
 	"\n" +
 	"\b_passiveB\x10\n" +
