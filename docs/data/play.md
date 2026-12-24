@@ -334,7 +334,7 @@ Ids, spell keys and numbers; the only account ids are in `audience` and `read_by
   It is never sent to a client, and erasing an account takes its ID out of it.
 - `read_by` (`UUID[]`) is `NULL` for a cast made outside a combat (the usual rule), and stays so while a combat carries it.
   For a cast a combat left (a concentration that outlives it) it lists the accounts of the players who could read the caster there as it ended, plus the caster's player: no other player reads it, and an empty list leaves it to the master.
-  Erasing an account takes its id out of it (trigger `users_scrub_spell_casts`, migration 00390).
+  Erasing an account takes its id out of it (trigger `users_scrub_spell_casts`, migration 00396).
   Such a row is never `casting`, and its id is the combat cast's, or a new one when the combat names none or another row has it.
 - `carried_encounter_id` is the combat that carries the caster's concentration while a long cast goes on in it (`SET NULL`).
 - Two partial unique indexes make the rules a fact of the table: one `casting` row per caster and one concentrating live row per caster.

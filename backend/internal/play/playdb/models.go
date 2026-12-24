@@ -793,8 +793,8 @@ type SpellZone struct {
 	WallDx        int16
 	WallDy        int16
 	WallLengthFt  int32
-	EndedAt       *time.Time
 	Members       []byte
+	EndedAt       *time.Time
 }
 
 type StageNpc struct {

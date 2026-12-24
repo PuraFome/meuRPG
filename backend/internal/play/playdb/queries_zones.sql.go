@@ -55,9 +55,9 @@ WITH changed AS (
     UPDATE spell_zones
     SET ended_at = $1::TIMESTAMPTZ
     WHERE owner_id = $2 AND concentration AND ended_at IS NULL
-    RETURNING id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, ended_at, members
+    RETURNING id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, members, ended_at
 )
-SELECT id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, ended_at, members FROM changed
+SELECT id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, members, ended_at FROM changed
 ORDER BY created_at, id
 `
 
@@ -90,8 +90,8 @@ type EndConcentrationZonesOfRow struct {
 	WallDx        int16
 	WallDy        int16
 	WallLengthFt  int32
-	EndedAt       *time.Time
 	Members       []byte
+	EndedAt       *time.Time
 }
 
 // The zones a caster's concentration holds end with it and are kept, marked, for the undo; the rows marked, oldest first.
@@ -128,8 +128,8 @@ func (q *Queries) EndConcentrationZonesOf(ctx context.Context, arg EndConcentrat
 			&i.WallDx,
 			&i.WallDy,
 			&i.WallLengthFt,
-			&i.EndedAt,
 			&i.Members,
+			&i.EndedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -142,7 +142,7 @@ func (q *Queries) EndConcentrationZonesOf(ctx context.Context, arg EndConcentrat
 }
 
 const getSpellZone = `-- name: GetSpellZone :one
-SELECT id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, ended_at, members FROM spell_zones
+SELECT id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, members, ended_at FROM spell_zones
 WHERE id = $1 AND encounter_id = $2 AND ended_at IS NULL
 `
 
@@ -178,8 +178,8 @@ func (q *Queries) GetSpellZone(ctx context.Context, arg GetSpellZoneParams) (Spe
 		&i.WallDx,
 		&i.WallDy,
 		&i.WallLengthFt,
-		&i.EndedAt,
 		&i.Members,
+		&i.EndedAt,
 	)
 	return i, err
 }
@@ -191,7 +191,7 @@ INSERT INTO spell_zones (
     save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, created_at, def,
     wall_side, wall_dx, wall_dy, wall_length_ft, members
 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
-RETURNING id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, ended_at, members
+RETURNING id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, members, ended_at
 `
 
 type InsertSpellZoneParams struct {
@@ -270,14 +270,14 @@ func (q *Queries) InsertSpellZone(ctx context.Context, arg InsertSpellZoneParams
 		&i.WallDx,
 		&i.WallDy,
 		&i.WallLengthFt,
-		&i.EndedAt,
 		&i.Members,
+		&i.EndedAt,
 	)
 	return i, err
 }
 
 const listSpellZones = `-- name: ListSpellZones :many
-SELECT id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, ended_at, members FROM spell_zones
+SELECT id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, members, ended_at FROM spell_zones
 WHERE encounter_id = $1 AND ended_at IS NULL
 ORDER BY created_at, id
 `
@@ -317,8 +317,8 @@ func (q *Queries) ListSpellZones(ctx context.Context, encounterID string) ([]Spe
 			&i.WallDx,
 			&i.WallDy,
 			&i.WallLengthFt,
-			&i.EndedAt,
 			&i.Members,
+			&i.EndedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -336,9 +336,9 @@ WITH changed AS (
     SET ended_at = NULL
     WHERE z.encounter_id = $1 AND z.id = ANY($2::UUID[]) AND z.ended_at IS NOT NULL
         AND EXISTS (SELECT 1 FROM combatants AS cb WHERE cb.id = z.owner_id AND cb.concentration_spell = z.spell_key)
-    RETURNING id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, ended_at, members
+    RETURNING id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, members, ended_at
 )
-SELECT id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, ended_at, members FROM changed
+SELECT id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft, members, ended_at FROM changed
 ORDER BY created_at, id
 `
 
@@ -371,8 +371,8 @@ type RestoreConcentrationZonesRow struct {
 	WallDx        int16
 	WallDy        int16
 	WallLengthFt  int32
-	EndedAt       *time.Time
 	Members       []byte
+	EndedAt       *time.Time
 }
 
 // The undo gives back the zones that ended with a concentration, each only if its caster concentrates on its spell again.
@@ -409,8 +409,8 @@ func (q *Queries) RestoreConcentrationZones(ctx context.Context, arg RestoreConc
 			&i.WallDx,
 			&i.WallDy,
 			&i.WallLengthFt,
-			&i.EndedAt,
 			&i.Members,
+			&i.EndedAt,
 		); err != nil {
 			return nil, err
 		}

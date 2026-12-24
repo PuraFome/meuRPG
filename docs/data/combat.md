@@ -339,7 +339,7 @@ The master alone reads what the row holds, as it reads the combatant's (RN-20, R
 
 `spell_zones` are the areas spells keep on the map while they last (RN-37): Spirit Guardians, Moonbeam, Cloudkill, Web, Grease, Entangle, Fog Cloud, Darkness, Stinking Cloud, Silence, Spike Growth, Wall of Fire and Flaming Sphere.
 A row belongs to the combat (`encounter_id`) and to its caster (`owner_id`), and goes away with either.
-`ended_at` (migration 00390) is when the area ended with its caster's concentration; `NULL` while it is on the map.
+`ended_at` (migration 00396) is when the area ended with its caster's concentration; `NULL` while it is on the map.
 A row with `ended_at` is kept for the master's undo of that end: no read or write of the live areas sees it (every such query says `ended_at IS NULL`, held by a test of `archtest`), and only the undo clears it.
 An area ended by its time or by the master's "Encerrar zona" is deleted, and so is one whose cast is undone.
 `spell_key` and `cast_id` (the id of the cast that made it, which the undo of the cast finds it by); `slot_level`; `origin_col`, `origin_row` and `squares` (JSON, `[[col,row],...]`, at most 4,096: where it stands now, after the walls cut it; for Flaming Sphere, which covers its origin square alone, `squares` keeps the squares near it, that one and the ones around it that no wall cuts off).
