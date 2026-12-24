@@ -18,7 +18,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/copies"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
-	"github.com/PuraFome/meuRPG/backend/internal/play/space"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -306,26 +305,20 @@ func (s *Service) npcRow(row *playdb.InsertCombatantParams, p planned, i int) er
 	return nil
 }
 
-// placeOnToken puts the row on the square of its character's token, when it has one and nobody
-// stands there. A creature of more than one square needs its whole space free, and goes to the
-// nearest square around the token where it has it.
+// placeOnToken puts the row on the square of its character's token, when it has one and the row has room there (roomAt);
+// else the master places it. The walls count for a creature of more than one square alone.
 func placeOnToken(row *playdb.InsertCombatantParams, j *joining, characterID string) {
 	t, ok := tokenOf(j.tokens, characterID)
 	if !ok {
 		return
 	}
 	col, r := squareOf(j.grid, t.XBP, t.YBP)
-	at := grid.Square{Col: int(col), Row: int(r)}
-	who := playdb.Combatant{Size: row.Size, Side: row.Side}
-	free := func(sq grid.Square) bool { return roomAt(j.terrain, j.all, who, sq) }
-	switch {
-	case spreadOf(j.all, who, true).Side == 1:
-		ok = !slices.ContainsFunc(j.all, func(o playdb.Combatant) bool { return !o.Defeated && placed(o) && spaceOf(j.all, o).Has(at) })
-	case !free(at):
-		at, ok = space.Near(at, squareNearRings, free)
+	who, ground := playdb.Combatant{Size: row.Size, Side: row.Side}, j.terrain
+	if spreadOf(j.all, who, true).Side == 1 {
+		ground = grid.Terrain{Grid: grid.Grid{Columns: int(j.grid.Columns), Rows: int(j.grid.Rows)}}
 	}
-	if ok {
-		row.GridCol, row.GridRow = new(conv.Int32(at.Col)), new(conv.Int32(at.Row))
+	if roomAt(ground, j.all, who, grid.Square{Col: int(col), Row: int(r)}) {
+		row.GridCol, row.GridRow = &col, &r
 	}
 }
 

@@ -227,7 +227,7 @@ A basic sheet becomes a minimal `rules.Derived` (structured attacks as `basic:0`
 
 The map has `grid_columns` (4 to 200 squares of 1.5 m across the image's width); rows follow the image's proportion (`round(columns × height / width)`, 1 to 400) and are not stored.
 The combat copies the grid when it starts (`encounters.grid_columns` and `grid_rows`), so changing the map's grid afterwards touches nobody.
-Each combatant starts on the square of the character's token if it has one (of several copies of an NPC, the first), otherwise without a position: the master places it.
+Each combatant starts on the square of the character's token if it has one and its whole space has room there (of several copies of an NPC, the first), otherwise without a position: the master places it.
 Movement is in [Movement](movement.md).
 
 **The order (RN-19).** Highest total first; on a tie, highest bonus; on a tie of both, the order the master decided (`SetInitiativeOrder`), otherwise the order of entry.
@@ -240,7 +240,7 @@ Each NPC rolls its own on the server with `crypto/rand`; the physical die is val
 
 A player's character comes into a fight by one road at the setup and after it (`addParticipants`).
 It brings its hit points, effects, form, concentration and creatures, and no initiative.
-It stands on its token's square when nobody still in the fight stands there (`placeOnToken`), otherwise off the map.
+It stands on its token when its whole space has room there, over no wall and nobody still in the fight (`placeOnToken`, by `roomAt`; a creature of one square may stand on a wall), otherwise off the map.
 `nextTurnGroup` never gives the turn to a combatant without an initiative, so every road that hands on a turn skips it, creatures that came unrolled too.
 If nobody who can act holds the turn (a defeated combatant left on it holds nothing), the roll starts one.
 Until its first turn begins, the master and the combatant's own player read whether it comes in this round or in the next (`Combatant.first_turn`); a roll that is undone takes it away.
