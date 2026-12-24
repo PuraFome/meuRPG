@@ -98,16 +98,16 @@ func TestHeroismEndingOnABeastTakesItsTemporaryHitPoints(t *testing.T) {
 	}
 }
 
-// wizardAndDruid starts a combat with Pensantus, a wizard with the spell, and Brisa, a druid in the wolf's form with temp
-// temporary hit points; Pensantus is on turn.
-func wizardAndDruid(t *testing.T, spell string, temp int32) (*armed, *playv1.Encounter) {
+// wizardAndDruid starts a combat with Pensantus, a wizard with the spell, and Brisa, a druid of the race in the wolf's form
+// with temp temporary hit points; Pensantus is on turn.
+func wizardAndDruid(t *testing.T, spell, race string, temp int32) (*armed, *playv1.Encounter) {
 	t.Helper()
 	a := newArmedWith(t, func(a *armed) {
 		a.toren = a.caio.hero(t, a.campaignID, "Toren", "class:fighter", "race:human", 5, abilities(16, 13, 14, 10, 8), []string{battleaxe}, nil)
 		spells := []string{spell}
 		a.pens = a.ana.caster(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 17,
 			abilities(10, 14, 12, 18, 8), nil, []string{fireBolt}, spells, spells)
-		a.bri = a.bia.caster(t, a.campaignID, "Brisa", "class:druid", "race:half-elf", 5, abilities(10, 12, 14, 10, 8), nil, nil, nil, []string{conjureAnimals})
+		a.bri = a.bia.caster(t, a.campaignID, "Brisa", "class:druid", race, 5, abilities(10, 12, 14, 10, 8), nil, nil, nil, []string{conjureAnimals})
 	})
 	e := a.castersFight(t, 1)
 	a.setTemp(t, a.bri, temp)
@@ -118,29 +118,37 @@ func wizardAndDruid(t *testing.T, spell string, temp int32) (*armed, *playv1.Enc
 }
 
 // Power Word Kill is no damage, so the pool stays and nothing carries over; Sleep counts the beast's hit points (11), and the
-// temporary ones (50, more than the pool of 40) do not count.
+// temporary ones (50, more than the pool of 40) do not count. A half-elf keeps Fey Ancestry in a beast form (SRD 5.1, Wild
+// Shape), so Sleep passes over her: the form, the beast's hit points and the temporary ones stay.
 func TestSpellsThatReadHitPointsLeaveTheTemporaryOnesOfABeast(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name, spell string
 		slot        *playv1.SpellSlot
 		roll        func(*playv1.CastSpellRequest)
+		race        string
 		temp        int32
+		keepsForm   bool
 	}{
-		{"Power Word Kill", wordKill, slotOfLevel(9), noCastRoll, 5},
-		{"Sleep", sleepSpell, slotOfLevel(1), poolInApp, 50},
+		{"Power Word Kill", wordKill, slotOfLevel(9), noCastRoll, "race:human", 5, false},
+		{"Sleep", sleepSpell, slotOfLevel(1), poolInApp, "race:human", 50, false},
+		{"Sleep on a half-elf", sleepSpell, slotOfLevel(1), poolInApp, "race:half-elf", 50, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			a, e := wizardAndDruid(t, tc.spell, tc.temp)
+			a, e := wizardAndDruid(t, tc.spell, tc.race, tc.temp)
 			hp := a.vitals(t, a.bri).GetHitPointsCurrent()
+			beast := a.pools(t).beast
 			if tc.spell == sleepSpell {
 				a.h.roller.queue(8, 8, 8, 8, 8)
 			}
 			a.mustCast(t, a.ana, e, "Pensantus", tc.spell, tc.slot, a.at(t, "Brisa"), tc.roll)
 			v := a.vitals(t, a.bri)
-			if v.GetWildShape() != nil || v.GetHitPointsCurrent() != hp || v.GetHitPointsTemporary() != tc.temp {
-				t.Errorf("after %s: form %v, %d hit points, %d temporary; want no form, %d and %d", tc.name, v.GetWildShape(), v.GetHitPointsCurrent(), v.GetHitPointsTemporary(), hp, tc.temp)
+			if (v.GetWildShape() != nil) != tc.keepsForm || v.GetHitPointsCurrent() != hp || v.GetHitPointsTemporary() != tc.temp {
+				t.Errorf("after %s: form %v, %d hit points, %d temporary; want the form kept = %t, %d and %d", tc.name, v.GetWildShape(), v.GetHitPointsCurrent(), v.GetHitPointsTemporary(), tc.keepsForm, hp, tc.temp)
+			}
+			if got := v.GetWildShape().GetHitPointsCurrent(); tc.keepsForm && got != beast {
+				t.Errorf("after %s: the beast has %d hit points, want %d", tc.name, got, beast)
 			}
 		})
 	}
