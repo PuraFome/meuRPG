@@ -798,6 +798,7 @@ A monster's effects end with the combat.
     Areas, saving throws, Magic Missile and traps ignore the duplicates, and so does an attacker that is blinded or has one of Blur's senses.
     The spell ends with the last duplicate.
     Everyone reads how many are left; the duplicates' d20 and the number it needs are read by the master and the attacker's player, and nobody reads a duplicate's armor class.
+    Who reads an attack's duplicates is settled when their d20 is rolled.
   - **Magic Weapon** ("Arma Mágica"): +1 to attack and damage with a 2nd-level slot, +2 with a 4th, +3 with a 6th, and the damage counts as magical.
     It takes only a weapon that is not magical already, never an unarmed strike, a natural weapon, a beast form's attack or loose ammunition.
     It stays with the character it was cast on; if the weapon changes hands, the master adjusts.

@@ -4978,6 +4978,16 @@ message DuplicatePin {
   // one; a cast follows `ray_rolls`: the targets, and the rays of each). 0 for an attack roll that
   // had no duplicates' d20.
   repeated int32 d20_faces = 1;
+  // Set by the server alone, like the faces: who read the effect when each d20 was rolled, one
+  // entry for each entry of `d20_faces`, in the same order. The rerun is judged by it.
+  repeated DuplicateReaders readers = 2;
+}
+
+// DuplicateReaders are the players who read one duplicates' d20; the master reads them all.
+message DuplicateReaders {
+  repeated string user_ids = 1;
+  // Every member reads it, one with no living character included; `user_ids` is then empty.
+  bool everyone = 2;
 }
 
 // AttackRoll is the attack roll and what it did.

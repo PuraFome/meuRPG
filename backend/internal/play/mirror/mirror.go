@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -85,11 +86,11 @@ type Roll struct {
 	Left      int  `json:"left"`
 	// ArmorClass is the duplicate's; nobody reads it.
 	ArmorClass int `json:"armor_class"`
-	// Hidden says the master had hidden the effect, OwnerOnly that the bearer's player alone read it, and Bearer is that
-	// player's user ID ("" for none).
-	Hidden    bool   `json:"hidden,omitempty"`
-	OwnerOnly bool   `json:"owner_only,omitempty"`
-	Bearer    string `json:"bearer,omitempty"`
+	// Readers are the user IDs of the players who could read the effect when the duplicates' d20 was rolled. Whoever reads
+	// this attack later is judged by this list; the master needs no place in it.
+	Readers []string `json:"readers,omitempty"`
+	// Everyone says a viewer with no account would read the effect then: every member reads the roll, and Readers is empty.
+	Everyone bool `json:"everyone,omitempty"`
 	// Effect is the row of the effect and Before its modifiers before the attack, for the undo.
 	Effect string `json:"effect_id"`
 	Before []byte `json:"before,omitempty"`
@@ -109,10 +110,26 @@ func (r *Roll) Settle(natural, total int, stroke bool) {
 // effects, with the modifiers it had.
 func (r *Roll) Restores() bool { return r != nil && r.Destroyed && r.Left > 0 }
 
-// View is the roll as a viewer reads it, nil for one who may not read the effect. full is the master and the attacker's
+// Reads says the viewer reads the roll: the master, everybody when Everyone, else the players in Readers.
+func (r *Roll) Reads(master bool, user string) bool {
+	return master || r.Everyone || (user != "" && slices.Contains(r.Readers, user))
+}
+
+// Readers is the users among candidates that reads accepts, each once, in the order first met.
+func Readers(reads func(user string) bool, candidates []string) []string {
+	var out []string
+	for _, u := range candidates {
+		if u != "" && !slices.Contains(out, u) && reads(u) {
+			out = append(out, u)
+		}
+	}
+	return out
+}
+
+// View is the roll as a viewer reads it, nil for one who does not read it (Reads). full is the master and the attacker's
 // player, who also read the face, the number needed and where the die came from.
 func (r *Roll) View(master bool, user string, full bool) *playv1.DuplicateRoll {
-	if r == nil || (!master && (r.Hidden || (r.OwnerOnly && (user == "" || user != r.Bearer)))) {
+	if r == nil || !r.Reads(master, user) {
 		return nil
 	}
 	out := &playv1.DuplicateRoll{Struck: r.Struck, Destroyed: r.Destroyed, Left: int32(min(max(r.Left, 0), 20))}
@@ -135,10 +152,24 @@ func CheckTyped(inApp bool, faces ...int32) error {
 	return nil
 }
 
+// Pin is what the server keeps with a held request of one attack roll: the face of its duplicates' d20 and who reads it.
+func Pin(r *Roll) *playv1.DuplicatePin {
+	readers := &playv1.DuplicateReaders{UserIds: r.Readers, Everyone: r.Everyone}
+	return &playv1.DuplicatePin{D20Faces: []int32{conv.Int32(r.Face)}, Readers: []*playv1.DuplicateReaders{readers}}
+}
+
 // Pinned is the face the server kept for the k-th attack roll of a held request, 0 for none.
 func Pinned(pin *playv1.DuplicatePin, k int) int {
 	if k < 0 || k >= len(pin.GetD20Faces()) {
 		return 0
 	}
 	return int(pin.GetD20Faces()[k])
+}
+
+// PinnedReaders is who reads that face, nil (nobody) for a roll the pin does not hold.
+func PinnedReaders(pin *playv1.DuplicatePin, k int) *playv1.DuplicateReaders {
+	if k < 0 || k >= len(pin.GetReaders()) {
+		return nil
+	}
+	return pin.GetReaders()[k]
 }

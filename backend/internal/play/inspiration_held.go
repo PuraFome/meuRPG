@@ -7,7 +7,6 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
-	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -119,11 +118,11 @@ func (s *Service) heldDuplicates(ctx context.Context, c *combatTx, spec *rollSpe
 	if err != nil || met == nil {
 		return nil, err
 	}
-	if reads && met.Face >= met.Needed { // Stroke of Luck reads the armor class the attack misses
+	if duplicatesACRead(met, caster, reads) { // Stroke of Luck reads the armor class the attack misses
 		spec.Stroke = attackStrokeRule(func() (int, error) { return met.ArmorClass, nil }, modes.traits.SpellCriticalRange, spec.Stroke.Blind)
 	}
 	pinned, _ := proto.Clone(req).(*playv1.CastSpellRequest) // the answer keeps this d20
-	pinned.DuplicatePin = &playv1.DuplicatePin{D20Faces: []int32{conv.Int32(met.Face)}}
+	pinned.DuplicatePin = mirror.Pin(met)
 	spec.Request = pinned
 	return met, nil
 }

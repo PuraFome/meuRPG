@@ -122,6 +122,7 @@ func readAttackRoll(req *playv1.RollAttackRequest) (rollInput, error) {
 		}
 	}
 	in.dup, in.dupPin = int(req.GetDuplicateD20Face()), mirror.Pinned(req.GetDuplicatePin(), 0)
+	in.dupPinReaders = mirror.PinnedReaders(req.GetDuplicatePin(), 0)
 	if err := mirror.CheckTyped(in.inApp, req.GetDuplicateD20Face()); err != nil {
 		return in, connect.NewError(connect.CodeInvalidArgument, err)
 	}
