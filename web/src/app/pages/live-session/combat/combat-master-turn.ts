@@ -70,6 +70,7 @@ export type CombatMasterTurnReads = Pick<
   | 'sheets'
   | 'state'
   | 'theatre'
+  | 'turn'
   | 'undoMove'
   | 'vitals'
   | 'wideLayout'

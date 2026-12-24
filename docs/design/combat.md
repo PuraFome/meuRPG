@@ -199,6 +199,10 @@ The number and unit travel together (non-breaking space) and a "·" never starts
 - **Reactions and opportunity attacks** open an `alertdialog` by themselves, with no close button or Esc, and focus on the safe choice ("Deixar passar", "Não atacar"). The result shows only what the player may read: their own numbers, never an NPC's total or armor class.
 - **The damage of a readied attack** off the readier's turn is rolled by its player from the notice of the turn card, or by the master from the card in "Turno".
   When the player releases the attack from its window and it hits, the damage's sheet opens by itself; closing it leaves the notice.
+- **What stands under the creature's card in "Turno" waits for the first options of the turn** (`TurnOptionsState.awaiting`), because the card grows when they come and moves it.
+  "Disparar", the rows of the legendary cards, "Mais ações" of a zone, "Soltar", "Revelar" and "Agarrar ou empurrar por um NPC" are off until then.
+  "Disparar" shows it with the dashed outline and an hourglass in place of the bolt, and a screen reader hears "Carregando as opções da vez.".
+  A new read of the same turn turns nothing off, and neither does a read that failed.
 - **Releasing a readied action** (#857, #856) opens the cast sheet, the master's area dialog or the Mover page with the release band under the title.
   The band (`app-release-band`) is the alarm icon, the bold lead ("Preparada:", "Ação preparada:") with the trigger in quotes, and under it what the action costs.
   The three screens use the same band, and it is not drawn once the window is gone.

@@ -98,7 +98,7 @@ let nextId = 0;
                   type="button"
                   class="btn btn--small"
                   [attr.aria-label]="'Soltar ' + g.grappledLabel"
-                  [disabled]="busy()"
+                  [disabled]="busy() || waiting()"
                   (click)="release(g.grappledId)"
                 >
                   Soltar
@@ -109,7 +109,7 @@ let nextId = 0;
         }
         @if (npcTurn()) {
           <div class="btns">
-            <button matButton="outlined" type="button" class="btn" [disabled]="busy()" (click)="openNpcGrapple()">
+            <button matButton="outlined" type="button" class="btn" [disabled]="busy() || waiting()" (click)="openNpcGrapple()">
               Agarrar ou empurrar por um NPC
             </button>
           </div>
@@ -131,7 +131,7 @@ let nextId = 0;
                 type="button"
                 class="btn btn--small"
                 [attr.aria-label]="'Revelar ' + h.label"
-                [disabled]="busy()"
+                [disabled]="busy() || waiting()"
                 (click)="reveal(h.id)"
               >
                 Revelar
@@ -163,6 +163,8 @@ export class ContestMaster {
   readonly preference = input.required<DicePreference>();
   /** The master's `GetTurnOptions` of the creature whose turn it is (the special attacks, for its Athletics modifier). */
   readonly options = input<GetTurnOptionsResponse | null>(null);
+  /** The turn's first options are on the way and will move these cards (`TurnOptionsState.awaiting`): their buttons wait for them. */
+  readonly waiting = input(false);
 
   /** The contest facts of this combat, read as the master (all of them). */
   readonly contests = new ContestState();

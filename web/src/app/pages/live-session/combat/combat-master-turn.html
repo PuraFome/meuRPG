@@ -130,17 +130,19 @@
 @if (!r.queueFirst()) {
   <ng-container *ngTemplateOutlet="masterAfter" />
 }
+<!-- The first options of a turn make the creature's card taller: what can be pressed under it waits for them (`TurnOptionsState.awaiting`). -->
 <!-- The readied actions that wait (#582, board 582-04): "Disparar" says the trigger happened; the fold shows while the table holds one. -->
 <app-readied-fold
   [encounter]="e"
   [campaignId]="r.campaignId()"
   [busy]="r.busy()"
+  [waiting]="r.turn.awaiting()"
   (fire)="r.sheets.actions.fire($event)"
 />
 <app-zones-panel
   [zones]="r.zoneFlow.views()"
   [master]="true"
-  [busy]="r.busy()"
+  [busy]="r.busy() || r.turn.awaiting()"
   [error]="r.zoneFlow.error()"
   (end)="r.zoneFlow.end($event)"
   (move)="r.zoneFlow.move($event)"
@@ -174,6 +176,7 @@
       [theatre]="r.theatre()"
       [armed]="r.moves.legendaryMove()"
       [opening]="r.legendary.opening()"
+      [waiting]="r.turn.awaiting()"
       [mapElsewhere]="!r.laptop() && layout().shownPhoneTab() !== 'map'"
       (attack)="r.legendary.attack($event)"
       (move)="r.legendary.move($event)"
@@ -188,5 +191,6 @@
     [diceMode]="r.diceMode()"
     [preference]="r.dicePreference()"
     [options]="r.options()"
+    [waiting]="r.turn.awaiting()"
   />
 </ng-template>
