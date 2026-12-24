@@ -750,6 +750,15 @@ describe('SessionMap, "Mover" in the phone\'s map card with no scene open (#1645
     expect(document.activeElement).toBe(el.querySelector('.pm__line'));
   });
 
+  it('in the "Mapa" tab, when the token leaves the map, the focus goes to the map\'s section', async () => {
+    const { el, fixture, takeToken, closeSheet } = await mount({ inTab: true });
+    openMoveSheet(el, fixture);
+    await takeToken('brisa');
+    await closeSheet();
+    expect(el.querySelector('app-player-move')).toBeNull();
+    expect(document.activeElement).toBe(el.querySelector('section.map'));
+  });
+
   it('when the token leaves the map with the sheet open, the sheet closes without moving', async () => {
     const { el, fixture, takeToken, closeSheet, mover, moveTokens } = await mount();
     const data = openMoveSheet(el, fixture);
