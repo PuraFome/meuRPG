@@ -54,6 +54,8 @@ import { ResourcePick } from '../resource-pick/resource-pick';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [ResourcePick, CastTargets, DistanceRowView],
   styleUrls: ['../resource-pick/resource-sheet.scss'],
+  // The distance stands off the chosen target's box as on the attack sheet; on a map it takes no room.
+  styles: 'app-distance-row:not(.empty) { margin-top: 14px; }',
   template: `
     @if (need() === 'failed') {
       <p class="small" role="status">Não deu para ler quem está ao alcance. {{ failedText() }}</p>
