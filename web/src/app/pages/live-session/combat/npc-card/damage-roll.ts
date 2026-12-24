@@ -15,6 +15,9 @@ export interface DamageRollForm {
   readonly fixedText: string;
   readonly label: string;
   readonly typedHint: string;
+  /** "Dano total" and "Rolar dano", or the words of a healing. */
+  readonly totalNote: string;
+  readonly rollWord: string;
 }
 
 /** The roll of an NPC's damage from the master's list; with a second creature to pick, the same question the attacker's
@@ -54,8 +57,8 @@ export interface DamageRollForm {
         [(typing)]="typing"
         [label]="it().label"
         [hint]="it().typedHint"
-        totalNote="Dano total"
-        appLabel="Rolar dano"
+        [totalNote]="it().totalNote"
+        [appLabel]="it().rollWord"
         [busy]="busy()"
         (app)="app.emit()"
         (typed)="typed.emit({ sum: $event })"

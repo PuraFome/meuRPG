@@ -101,6 +101,9 @@ message ReadyActionRequest {
   // the key of the attack line (rules.v1.Attack.key of a line with `cast_spell_key`).
   string spell_key = 9;
   int32 slot_level = 10;
+  // SPELL, Blindness/Deafness only: the condition picked for the held cast ("condition:blinded" or "condition:deafened"),
+  // required for that spell and refused for any other as CastSpellRequest.condition_key is. The release casts with it.
+  string condition_key = 12;
 }
 
 message ReadyActionResponse {

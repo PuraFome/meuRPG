@@ -37,7 +37,7 @@ func TestAHeldWeaponCantripIsReleasedWithTheWeaponAndItsSpell(t *testing.T) {
 	if len(pending) != 1 {
 		t.Fatalf("pending damages = %v, want the hit's", pending)
 	}
-	wantParts(t, pending[0], daggerPart(1, false), emberPart(1, false))
+	wantDamageParts(t, pending[0], daggerPart(1, false), emberPart(1, false))
 	toren := byLabel(t, a.get(t, a.caio), "Toren")
 	if !toren.GetReactionUsed() || toren.GetConcentrationSpell() != "" || a.readiedStatus(t, "Toren") != readiedFired {
 		t.Errorf("after the release: reaction %v, concentration %q, row %q", toren.GetReactionUsed(), toren.GetConcentrationSpell(), a.readiedStatus(t, "Toren"))

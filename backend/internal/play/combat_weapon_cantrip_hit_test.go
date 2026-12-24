@@ -109,7 +109,7 @@ func weaponDuel(t *testing.T, h weaponHero, gap int32) (*armed, *playv1.Encounte
 }
 
 // wantParts checks the parts of the pending damage, as "key count d sides type" lines.
-func wantParts(t *testing.T, p *playv1.PendingDamage, want ...*playv1.DamagePart) {
+func wantDamageParts(t *testing.T, p *playv1.PendingDamage, want ...*playv1.DamagePart) {
 	t.Helper()
 	if len(p.GetParts()) != len(want) {
 		t.Fatalf("parts = %v, want %v", p.GetParts(), want)
@@ -151,7 +151,7 @@ func TestAWeaponCantripHitAddsTheSpellsDiceOfTheLevel(t *testing.T) {
 				t.Errorf("level %d: parts = %v, want the weapon's damage alone", tc.level, p.GetParts())
 			}
 		} else {
-			wantParts(t, p, daggerPart(1, false), emberPart(tc.dice, false))
+			wantDamageParts(t, p, daggerPart(1, false), emberPart(tc.dice, false))
 		}
 		a.h.roller.queue(tc.faces...)
 		got := a.mustDamage(t, a.caio, e, p.GetId(), inAppDamage).GetPendingDamage()
@@ -175,7 +175,7 @@ func TestAWeaponCantripMissAndCriticalHit(t *testing.T) {
 
 	b, eb := weaponDuel(t, plainWizard(5), 1)
 	p := b.mustAttack(t, b.caio, eb, "Toren", emberDagger, "Goblin", d20(20)).GetPendingDamage()
-	wantParts(t, p, daggerPart(2, true), emberPart(2, true)) // a doubled part counts both sets of dice
+	wantDamageParts(t, p, daggerPart(2, true), emberPart(2, true)) // a doubled part counts both sets of dice
 	b.h.roller.queue(3, 2, 5, 6)
 	if got := b.mustDamage(t, b.caio, eb, p.GetId(), inAppDamage).GetPendingDamage(); got.GetAmount() != 19 {
 		t.Errorf("critical amount = %d, want 3 + 2 + 3 and 5 + 6 = 19", got.GetAmount())

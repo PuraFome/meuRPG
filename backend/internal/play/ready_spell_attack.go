@@ -20,7 +20,7 @@ import (
 // heldCast is the cast a SPELL holds, before its checks.
 func (f *readyFlow) heldCast() *castFlow {
 	t := f.take
-	req := &playv1.CastSpellRequest{CampaignId: t.m.CampaignID, EncounterId: t.c.enc.ID, CasterId: t.who.ID, SpellKey: f.call.spellKey}
+	req := &playv1.CastSpellRequest{CampaignId: t.m.CampaignID, EncounterId: t.c.enc.ID, CasterId: t.who.ID, SpellKey: f.call.spellKey, ConditionKey: f.call.condition}
 	return newCastFlow(t.s, t.c, t.m, req, castCall{encounterID: t.c.enc.ID, casterID: t.who.ID, spellKey: f.call.spellKey}, &castOut{})
 }
 
@@ -29,6 +29,9 @@ func (f *readyFlow) heldCast() *castFlow {
 func (f *readyFlow) checkSpellAttack(ctx context.Context, cf *castFlow, a *rulesv1.AttackOption) error {
 	if f.call.slotLevel != 0 {
 		return connect.NewError(connect.CodeInvalidArgument, errors.New("a cantrip is cast with no slot"))
+	}
+	if f.call.condition != "" {
+		return connect.NewError(connect.CodeInvalidArgument, errors.New("a cantrip asks no condition"))
 	}
 	if !a.GetEnabled() {
 		return errReadyAction("the spell attack cannot be made now")

@@ -203,14 +203,14 @@ func TestARolledDamageSaysWithTheSecondDiceThatItTookASecondCreature(t *testing.
 				readers["the attacker's player"] = a.caio // an applied damage is listed to the master alone
 			}
 			for who, u := range readers {
-				wantSecondDiceRead(t, who, a.listedDamage(t, u, e, who, id), tc.took)
+				wantSecondDiceRead(t, who, a.listedDamageIn(t, u, e, who, id), tc.took)
 			}
 		})
 	}
 }
 
 // listedDamage is the damage of the id in the options of Toren that the user reads.
-func (a *armed) listedDamage(t *testing.T, u *user, e *playv1.Encounter, who, id string) *playv1.PendingDamage {
+func (a *armed) listedDamageIn(t *testing.T, u *user, e *playv1.Encounter, who, id string) *playv1.PendingDamage {
 	t.Helper()
 	var got *playv1.PendingDamage
 	for _, p := range a.mustOptions(t, u, e, "Toren").GetPendingDamages() {

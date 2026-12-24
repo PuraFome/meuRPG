@@ -209,3 +209,14 @@ func (f *damageFlow) landSecond(ctx context.Context) error {
 	f.out.made.TempBeforeSecond = slices.DeleteFunc(slices.Clone(f.c.tempCleared), func(t tempCleared) bool { return t.Combatant != f.second.Target })
 	return f.land(ctx, row)
 }
+
+// rerollBoth is rerollLowDice for the hit's dice and the second creature's, which are of the same roll. It says whether
+// any die was rolled again.
+func (f *damageFlow) rerollBoth(atMost int, source string) (bool, error) {
+	own, err := f.rerollLowDice(atMost, source)
+	if err != nil {
+		return false, err
+	}
+	two, err := f.second.Reroll(f.s.roller, atMost, source, f.countSecond)
+	return own || two, err
+}

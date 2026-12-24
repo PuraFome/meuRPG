@@ -12,6 +12,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
+	"github.com/PuraFome/meuRPG/backend/internal/play/floors"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
@@ -81,16 +82,6 @@ func Listed(list []*playv1.SecondCreature, id string) bool {
 	return slices.ContainsFunc(list, func(c *playv1.SecondCreature) bool { return c.GetCombatantId() == id })
 }
 
-// Die is one damage die a minimum raised: its place among the dice, what it showed and what it counts as. It is kept
-// with the roll, and read back.
-type Die struct {
-	Index int32 `json:"i"`
-	Face  int32 `json:"face"`
-	To    int32 `json:"to"`
-	// SourceKey is the table feature whose minimum raised the die.
-	SourceKey string `json:"source_key,omitempty"`
-}
-
 // Reroll is one damage die a rule rolled again: its place among the dice, what it showed and what came up.
 type Reroll struct {
 	Index int32 `json:"i"`
@@ -118,7 +109,7 @@ type Roll struct {
 	Total    int32 `json:"total"`
 	Physical bool  `json:"physical,omitempty"`
 	// Counted are the dice a minimum raised.
-	Counted []Die `json:"counted,omitempty"`
+	Counted []floors.Die `json:"counted,omitempty"`
 	// Rerolled are the dice a reroll rule of the table rolled again.
 	Rerolled []Reroll `json:"rerolled,omitempty"`
 	// Fogged and SeenBy are who saw the creature when it was rolled, on a map with the fog of war: apart from who saw
@@ -180,7 +171,7 @@ func (r Roll) With(res dice.Result) Roll {
 
 // Reroll rolls once more each die the app rolled that shows atMost or lower, and keeps the new face. count works out what
 // the dice count as after. It says whether any die was rolled again; a roll that is none, or typed, is left as it is.
-func (r *Roll) Reroll(roller dice.Roller, atMost int, source string, count func([]int32) (int32, []Die)) (bool, error) {
+func (r *Roll) Reroll(roller dice.Roller, atMost int, source string, count func([]int32) (int32, []floors.Die)) (bool, error) {
 	if r == nil || r.Physical {
 		return false, nil
 	}

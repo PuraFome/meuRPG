@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 
+	"connectrpc.com/connect"
+
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -56,7 +58,7 @@ func (f *damageFlow) rerollDamage(ctx context.Context) error {
 		return nil
 	}
 	vit, err := f.s.vitals.GetVitalsTx(ctx, f.c.tx, f.m.CampaignID, f.attacker.CharacterID)
-	if err != nil {
+	if err != nil && connect.CodeOf(err) != connect.CodeNotFound { // not found: the attacker died, and still rolls its damage
 		return err
 	}
 	left := usesLeftOf(vit)
@@ -64,15 +66,11 @@ func (f *damageFlow) rerollDamage(ctx context.Context) error {
 		if r.Resource != "" && int(left[r.Resource]) < r.Cost {
 			continue
 		}
-		changed, err := f.rerollLowDice(r.AtMost, r.Source)
+		changed, err := f.rerollBoth(r.AtMost, r.Source)
 		if err != nil {
 			return err
 		}
-		two, err := f.second.Reroll(f.s.roller, r.AtMost, r.Source, f.countSecond) // the second creature's dice are of this roll
-		if err != nil {
-			return err
-		}
-		if !changed && !two {
+		if !changed {
 			continue // nothing to roll again: the next rule may
 		}
 		return f.spendReroll(ctx, r)
