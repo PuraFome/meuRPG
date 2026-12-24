@@ -127,11 +127,7 @@ func (s *Service) AskConcentrationSave(
 	}
 	rolled := ev != nil && ev.D20 != 0
 	out, err := s.finish(ctx, call.m, res, func(ctx context.Context, d *encounterData) {
-		if rolled && !ev.Reaction.Kept { // a failed save ends effects and creatures the players may see: told as an answered save is
-			s.publishEncounterChanged(ctx, call.m.CampaignID, d.enc)
-		} else {
-			s.publishEncounterChangedFor(ctx, call.m.CampaignID, d, call.combatantID)
-		}
+		s.publishEncounterChangedFor(ctx, call.m.CampaignID, d, append(res.released, call.combatantID)...)
 		s.publishLogChanged(ctx, call.m.CampaignID, d.enc.ID, rolled && !ev.Secret) // the line of a save that waits is the master's
 	})
 	if err != nil {
@@ -169,7 +165,12 @@ func (s *Service) askConcentrationWrite(ctx context.Context, c *combatTx, call a
 	if err != nil {
 		return nil, err
 	}
-	w, err := s.openConcentrationSave(ctx, c, target, windowTrigger{Taken: call.damage})
+	waits, err := s.saveWaits(ctx, c, target)
+	if err != nil {
+		return nil, err
+	}
+	// A save that waits on a hidden creature of the master's holds nothing: a player would read the wait.
+	w, err := s.openConcentrationSave(ctx, c, target, windowTrigger{Taken: call.damage, Quiet: waits && target.Hidden && target.Kind == kindNPC})
 	if err != nil {
 		return nil, err
 	}
@@ -178,9 +179,8 @@ func (s *Service) askConcentrationWrite(ctx context.Context, c *combatTx, call a
 		Round: c.enc.Round, Secret: target.Hidden, Actor: target.ID, Amount: call.damage,
 		Reaction: &reactionEvent{Kind: string(reaction.Concentration), Window: w.ID, ByMaster: true},
 	}
-	waits, err := s.saveWaits(ctx, c, target)
-	if err != nil || waits {
-		return ev, errors.Join(err, touch(ctx, c))
+	if waits {
+		return ev, touch(ctx, c)
 	}
 	return s.rollAskedSave(ctx, c, call, target, w.ID, ev)
 }

@@ -552,8 +552,11 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 		return err
 	}
 	var answered []string // the creatures of a kept save's answer, whose concentration may come back
-	if last.Kind == eventLegendarySaveAnswered {
+	switch last.Kind {
+	case eventLegendarySaveAnswered:
 		answered = hitIDs(ev.Hits)
+	case eventConcentrationSaveAsked:
+		answered = []string{ev.Actor}
 	}
 	run.heldBy, err = whoWasHeld(ctx, c, answered, func() (err error) {
 		if run.vitals, err = s.takeBackOf(ctx, c, run, last, ev); err != nil {
@@ -570,6 +573,9 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 		}
 		return s.takeBackAround(ctx, c, run, recent, last, ev)
 	})
+	if err == nil && last.Kind == eventConcentrationSaveAsked && run.heldBy != nil { // told whom the ask told
+		run.heldBy, err = releasedBy(ctx, c, ev.Actor)
+	}
 	return err
 }
 
@@ -772,9 +778,13 @@ func (s *Service) publishUndoRun(ctx context.Context, campaignID string, d *enco
 		}
 		return
 	}
-	if run.answer != nil {
+	switch {
+	case run.answer != nil:
 		s.publishAnswerUndone(ctx, campaignID, d, *run.answer, run.heldBy)
-	} else {
+	case ev.UndoneKind == eventConcentrationSaveAsked:
+		s.publishEncounterChangedFor(ctx, campaignID, d, append(run.heldBy, ev.Actor)...)
+		s.publishLogChange(ctx, campaignID, d.enc.ID, !ev.Secret, true)
+	default:
 		s.publishUndone(ctx, campaignID, d, ev)
 		// The undo rewrote the log: full.
 		s.publishLogChange(ctx, campaignID, d.enc.ID, !ev.Secret, true)

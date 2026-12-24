@@ -231,6 +231,8 @@ type combatTx struct {
 	// told are the vitals of the characters whose Wild Shape form or familiar sight
 	// ended: write tells the streams and the fog after the commit (MR-036).
 	told []*playv1.CharacterVitals
+	// released are the combatants whose change the players read when a concentration ended (stopConcentrating).
+	released []string
 	// creaturesLeft are the characters whose creatures a concentration that ended sent away, and setupChanged that the
 	// combat in setup changed, seen by the players or not: a keyed event keeps them for its retry (castrow.Told).
 	creaturesLeft []string
@@ -351,6 +353,8 @@ type combatResult struct {
 	lines   []actionEvent
 	// pushed are the forced moves a replayed held action made, to tell the streams.
 	pushed []*forcedMove
+	// released is combatTx.released.
+	released []string
 	// seq is the session's hint number the hints of finish carry: the number of the write that made the change, or, for a
 	// retry, the number as it stands. 0 (no number) for a change inside a held action's transaction, which has none of its own.
 	seq int64
@@ -433,7 +437,7 @@ func (s *Service) writeOnce(ctx context.Context, w combatWrite, sight *fogSight,
 	}
 	if run.ended != nil {
 		run.res.lines = run.ended.lines
-		run.res.pushed = run.ended.pushed
+		run.res.pushed, run.res.released = run.ended.pushed, run.ended.released
 	}
 	return run.res, nil
 }

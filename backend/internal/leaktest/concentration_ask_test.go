@@ -87,8 +87,9 @@ func (w *world) wantNoAskedDC(t *testing.T, players map[*person]*streamWatcher, 
 	}
 }
 
-// A failed save the master asks tells the players what a failed save of a damage would (RN-10). Of a hidden NPC: only that
-// the combat changed, nothing in what they read. Of a visible one: they are told, and their log has it.
+// A failed save tells who it changes (RN-10). Of a hidden NPC that holds nothing: no player hears or reads anything. Of one
+// that holds an effect on a creature a player sees: that player is told the combat changed and reads it changed. Of a
+// visible one: they are told, and their log has it.
 func TestAFailedAskedSaveOfAnNPCTellsThePlayersWhatADamageWould(t *testing.T) {
 	w := newWorld(t)
 	bandit := w.combatant(w.bandit)
@@ -97,6 +98,7 @@ func TestAFailedAskedSaveOfAnNPCTellsThePlayersWhatADamageWould(t *testing.T) {
 	}
 	players := map[*person]*streamWatcher{w.ana: w.watchStream(w.ana), w.caio: w.watchStream(w.caio)}
 	w.checkHiddenFailedAsk(t, players, bandit.GetId())
+	w.checkHiddenFailedAskThatHolds(t, players, bandit.GetId())
 	w.checkVisibleFailedAsk(t, players, bandit.GetId())
 }
 
@@ -108,7 +110,30 @@ func (w *world) makeConcentrate(t *testing.T, combatantID string) {
 	}
 }
 
-// checkHiddenFailedAsk asks a save the hidden NPC fails, and finds no player told more than that the combat changed.
+// checkHiddenFailedAskThatHolds asks a save the hidden NPC fails while it holds an effect on Toren, and finds Caio told.
+func (w *world) checkHiddenFailedAskThatHolds(t *testing.T, players map[*person]*streamWatcher, npcID string) {
+	t.Helper()
+	w.makeConcentrate(t, npcID)
+	toren := w.combatant(w.toren)
+	if _, err := w.pool.Exec(t.Context(), `INSERT INTO combatant_states (encounter_id, combatant_id, kind, started_round, created_at, group_id, source_key, source_kind, duration_kind, concentration, source_id)
+		SELECT encounter_id, id, 'effect', 1, now(), gen_random_uuid(), 'spell:web', 'spell', 'concentration', true, $2 FROM combatants WHERE id = $1`,
+		toren.GetId(), npcID); err != nil {
+		t.Fatalf("hold an effect: %v", err)
+	}
+	w.settle(players[w.ana], players[w.caio])
+	before := w.reads(w.caio)[0]
+	mark := len(players[w.caio].since(0))
+	w.askSave(npcID, 200)
+	w.settle(players[w.ana], players[w.caio])
+	if kinds := eventKinds(players[w.caio].since(mark)); !slices.Contains(kinds, "encounter_changed") {
+		t.Errorf("Caio heard %v, want encounter_changed", kinds)
+	}
+	if after := w.reads(w.caio)[0]; proto.Equal(before.msg, after.msg) {
+		t.Errorf("Caio reads the same combat after the save: %s", after.body)
+	}
+}
+
+// checkHiddenFailedAsk asks a save the hidden NPC fails, and finds no player told or reading anything of it.
 func (w *world) checkHiddenFailedAsk(t *testing.T, players map[*person]*streamWatcher, npcID string) {
 	t.Helper()
 	w.makeConcentrate(t, npcID)
@@ -126,7 +151,7 @@ func (w *world) checkHiddenFailedAsk(t *testing.T, players map[*person]*streamWa
 // wantNothingNew says where the player heard of the save, or reads another thing after it.
 func (w *world) wantNothingNew(t *testing.T, p *person, kinds []string, before, after []reply) {
 	t.Helper()
-	for _, k := range []string{"combat_log_changed", "reaction_window_opened", "reaction_window_closed", "vitals_changed", "spell_casts_changed"} {
+	for _, k := range []string{"encounter_changed", "combat_log_changed", "reaction_window_opened", "reaction_window_closed", "vitals_changed", "spell_casts_changed"} {
 		if slices.Contains(kinds, k) {
 			t.Errorf("%s heard %q of a hidden NPC's save: %v", p.name, k, kinds)
 		}

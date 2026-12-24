@@ -52,7 +52,7 @@ func (s *Service) SetCombatantConditions(
 		return nil, s.dbError(ctx, "set conditions", err)
 	}
 	out, err := s.finish(ctx, call.m, res, func(ctx context.Context, d *encounterData) {
-		s.publishConditionsSet(ctx, call, d)
+		s.publishConditionsSet(ctx, call, d, res.released)
 	})
 	if err != nil {
 		return nil, err
@@ -182,9 +182,9 @@ func (s *Service) withoutDerivedDeaf(ctx context.Context, c *combatTx, target pl
 
 // publishConditionsSet tells the streams the conditions or the concentration of a combatant
 // changed.
-func (s *Service) publishConditionsSet(ctx context.Context, call conditionsCall, d *encounterData) {
+func (s *Service) publishConditionsSet(ctx context.Context, call conditionsCall, d *encounterData, released []string) {
 	campaignID := call.m.CampaignID
-	s.publishEncounterChangedFor(ctx, campaignID, d, call.combatantID)
+	s.publishEncounterChangedFor(ctx, campaignID, d, append(released, call.combatantID)...)
 	i := slices.IndexFunc(d.cs, func(c playdb.Combatant) bool { return c.ID == call.combatantID })
 	s.publishLogChanged(ctx, campaignID, d.enc.ID, i >= 0 && !d.cs[i].Hidden)
 	if i >= 0 && call.endConcentration && d.cs[i].UserID != nil {

@@ -300,9 +300,7 @@ type concentrationRun struct {
 	offer  *playv1.OutsideInspirationOffer // the d20 was rolled and kept for the Bardic Inspiration question
 	lucky  *playv1.LuckyOffer              // or for the halfling's Lucky question, which comes first
 	held   *playv1.HeldRollOffer           // the same question, in the one shape every held roll has
-	// quiet says the window held nothing, and changed are the creatures its answer changed.
-	quiet   bool
-	changed []string
+	quiet  bool                            // the window held nothing
 }
 
 // ResolveConcentrationSave implements playv1connect.CombatServiceHandler.
@@ -336,7 +334,11 @@ func (s *Service) concentrationAnswer(ctx context.Context, m authz.Membership, r
 		return connect.NewResponse(&playv1.ResolveConcentrationSaveResponse{Encounter: out, InspirationOffer: run.offer, LuckyOffer: run.lucky, HeldRollOffer: run.held}), nil
 	}
 	out, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
-		s.publishSaveAnswered(ctx, m.CampaignID, d, run.quiet, run.changed)
+		changed := res.released                             // a kept save releases nothing: of a window that held nothing, only the master hears of it
+		if re := run.made.Reaction; re != nil && !re.Kept { // none when the save was only handed to the master
+			changed = append(changed, run.made.Actor)
+		}
+		s.publishSaveAnswered(ctx, m.CampaignID, d, run.quiet, changed)
 		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, !run.made.Secret && !run.made.AttackerHidden)
 	})
 	if err != nil {
@@ -438,8 +440,7 @@ func (s *Service) writeConcentrationSave(ctx context.Context, c *combatTx, call 
 	if kept, err = legendary.resistConcentration(ctx, c, reactor, kept, &ev, run); err != nil {
 		return nil, err
 	}
-	changed, err := s.endIfFailed(ctx, c, reactor, kept)
-	if err != nil {
+	if err := s.endIfFailed(ctx, c, reactor, kept); err != nil {
 		return nil, err
 	}
 	if _, err := s.closeWindow(ctx, c, w, windowAnswered, reaction.ReasonNone, windowOutcome{ByMaster: master, Used: true}, ""); err != nil {
@@ -449,7 +450,7 @@ func (s *Service) writeConcentrationSave(ctx context.Context, c *combatTx, call 
 		return nil, err
 	}
 	c.characterID = &reactor.CharacterID
-	run.made, run.quiet, run.changed = ev, t.Quiet, changed
+	run.made, run.quiet = ev, t.Quiet
 	return ev, nil
 }
 
@@ -484,16 +485,12 @@ func (s *Service) concentrationOutcome(ctx context.Context, c *combatTx, call co
 	return kept, nil
 }
 
-// endIfFailed ends the concentration of a save that was not kept, and returns the creatures that changed with it.
-func (s *Service) endIfFailed(ctx context.Context, c *combatTx, reactor playdb.Combatant, kept bool) ([]string, error) {
+// endIfFailed ends the concentration of a save that was not kept.
+func (s *Service) endIfFailed(ctx context.Context, c *combatTx, reactor playdb.Combatant, kept bool) error {
 	if kept {
-		return nil, nil
+		return nil
 	}
-	changed, err := heldBy(ctx, c, reactor.ID)
-	if err != nil {
-		return nil, err
-	}
-	return changed, s.loseConcentration(ctx, c, reactor)
+	return s.loseConcentration(ctx, c, reactor)
 }
 
 // loseConcentration ends the concentration, and the spell with it, of a creature that failed its

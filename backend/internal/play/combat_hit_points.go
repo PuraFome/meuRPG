@@ -99,7 +99,7 @@ func (s *Service) AdjustCombatantHitPoints(
 		return nil, s.dbError(ctx, "adjust a combatant's hit points", err)
 	}
 	out, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
-		s.publishEncounterChangedFor(ctx, m.CampaignID, d, call.combatantID)
+		s.publishEncounterChangedFor(ctx, m.CampaignID, d, append(res.released, call.combatantID)...)
 		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, false) // the master's correction: his line only
 	})
 	if err != nil {
