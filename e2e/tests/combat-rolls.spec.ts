@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { test } from './diagnostics';
 
-import { combatRPC, getEncounterRPC, passTurnsTo, tableForCombat, waitTurnLeaves } from './combat-support';
+import { combatRPC, getEncounterRPC, passTurnsTo, passTurnsToAndWait, tableForCombat, waitTurnLeaves } from './combat-support';
 import { grog, pipo, rollsTable, vex } from './combat-rolls-support';
 import { endOpenSessionRPC, openSessionPage } from './live-session-support';
 import { beginPlacedCombatRPC, orla, orlaSheet } from './rests-support';
@@ -112,6 +112,16 @@ test('a fúria do bárbaro corta o dano pela metade e o mestre vê o passo da re
     await expect(card.getByRole('button', { name: /Aplicar \d+ de dano/ })).toBeVisible();
     // The player never reads the step of a damage that is not hers... and keeps the rage chip.
     await expect(p.getByText('Em fúria').first()).toBeVisible();
+
+    // On Grog's next turn "Encerrar fúria" takes the rage off both screens.
+    await card.getByRole('button', { name: /Aplicar \d+ de dano/ }).click();
+    await expect(card.getByRole('button', { name: /Aplicar \d+ de dano/ })).toHaveCount(0);
+    await passTurnsToAndWait(m, campaignId, 'Grog', [m, p]);
+    const row = m.locator(`app-order-list li.row[data-combatant="${id('Grog')}"]`);
+    await expect(row).toContainText('Em fúria');
+    await p.getByRole('button', { name: 'Encerrar fúria' }).click();
+    await expect(p.getByText('Em fúria', { exact: true })).toHaveCount(0);
+    await expect(row).not.toContainText('Em fúria');
   } finally {
     await done().catch(() => undefined);
   }
@@ -122,7 +132,7 @@ test(
   { tag: ['@MR-014', '@RN-35', '@RN-18'] },
   async ({ browser }) => {
     test.setTimeout(120_000);
-    const { p, campaignId, done } = await rollsTable(browser, 'Sortudo', pipo, { weaponKeys: ['equipment:battleaxe'] }, { Pipo: 20, 'Goblin 1': 15, 'Capitão Goblin': 5, 'Goblin 2': 4 });
+    const { m, p, campaignId, done } = await rollsTable(browser, 'Sortudo', pipo, { weaponKeys: ['equipment:battleaxe'] }, { Pipo: 20, 'Goblin 1': 15, 'Capitão Goblin': 5, 'Goblin 2': 4 });
     try {
       await openSessionPage(p, campaignId);
       await expect(p.getByRole('heading', { name: 'Sua vez, Pipo' })).toBeVisible();
@@ -138,6 +148,16 @@ test(
       await expect(sheet.getByRole('heading', { name: 'Tirou 1: rolar de novo?' })).toBeVisible();
       await expect(sheet.getByText('O mestre ainda não disse se acertou.')).toBeVisible();
       await expect(sheet.getByRole('button', { name: 'Ficar com o 1' })).toBeVisible();
+
+      // After a reload the question waits under "Responder", and the master reads it in the roller's row.
+      await p.reload();
+      const waiting = p.getByTestId('lucky-pending');
+      await expect(waiting).toContainText('tirou 1, rolar de novo?');
+      await openSessionPage(m, campaignId);
+      await expect(m.getByRole('region', { name: 'Tirou 1: rolar de novo?' }).getByText(/Pipo (responde primeiro|não respondeu)/)).toBeVisible();
+      // "Responder" needs the turn's options, which the attack's button shows are read.
+      await expect(p.getByRole('button', { name: /^Atacar com Machado de batalha/ })).toBeVisible();
+      await waiting.getByRole('button', { name: 'Responder' }).click();
       await sheet.getByRole('button', { name: 'Digitar o resultado' }).click();
       await sheet.getByLabel(/Role 1d20 de novo/).fill('15');
       await sheet.getByRole('button', { name: 'Confirmar 15' }).click();
