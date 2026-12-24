@@ -66,19 +66,19 @@ func TestBeside_AHiddenAllyOfPackTacticsChangesOnlyTheMode(t *testing.T) {
 		a, e, wolf := packAllyFight(t, allyBeside)
 		names := &undoWatch{a: a, names: undotest.NewNames()}
 		opts := a.mustOptions(t, a.bia, e, wolf)
-		a.h.roller.queue(8, 8)
-		res := a.mustAttack(t, a.bia, e, wolf, opts.GetAttackTargets()[0].GetAttackKey(), banditLabel, inAppRoll)
 		if len(opts.GetAttackTargets()) == 0 {
 			t.Fatal("no attack to read")
 		}
+		a.h.roller.queue(8, 8)
+		res := a.mustAttack(t, a.bia, e, wolf, opts.GetAttackTargets()[0].GetAttackKey(), banditLabel, inAppRoll)
 		for _, part := range []struct {
 			section string
 			m       proto.Message
-		}{{"encounter", a.get(t, a.bia)}, {"options", opts}, {"answer", res}} {
+		}{{"encounter", a.get(t, a.bia)}, {"options", opts}, {"answer", res}, {"log", a.log(t, a.bia, e)}} {
 			rest = append(rest, names.protoLines(t, part.section, part.m)...)
 		}
 		rest = slices.DeleteFunc(rest, func(l string) bool {
-			return slices.ContainsFunc([]string{"ollMode", ".roll.mode", "uggestedMode", ".sources", ".d20.diceCount", ".d20.faces"}, func(k string) bool { return strings.Contains(l, k) })
+			return slices.ContainsFunc([]string{"ollMode", ".roll.mode", "uggestedMode", ".sources", "d20.diceCount", "d20.faces", "attackRoll.diceCount", "attackRoll.faces"}, func(k string) bool { return strings.Contains(l, k) })
 		})
 		slices.Sort(rest)
 		return rest, res.GetRoll().GetMode(), res.GetRoll().GetSources()
