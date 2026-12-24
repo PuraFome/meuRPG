@@ -53,29 +53,7 @@ func plainWizard(level int32) weaponHero {
 func weaponCantripParty(t *testing.T, h weaponHero) *armed {
 	t.Helper()
 	return newArmedWith(t, func(a *armed) {
-		for _, s := range []struct {
-			name, typ string
-			kind      rulesv1.SpellRangeKind
-			ft        int32
-		}{
-			{"Lâmina de Brasa", "damage-type:thunder", rulesv1.SpellRangeKind_SPELL_RANGE_KIND_TOUCH, 0},
-			{"Frio nos Ossos", "damage-type:cold", rulesv1.SpellRangeKind_SPELL_RANGE_KIND_RANGED, 30},
-		} {
-			spell := tableSpell(s.name, 0, "class:wizard", s.kind, tableTarget(rulesv1.TableSpellTargetKind_TABLE_SPELL_TARGET_KIND_CREATURE))
-			spell.Range.DistanceFt = s.ft
-			spell.WeaponAttack = &rulesv1.TableSpellWeaponAttack{Hit: &rulesv1.TableSpellTierDamage{DamageTypeKey: s.typ, PerTier: "1d8"}}
-			if h.second {
-				spell.WeaponAttack.Second = &rulesv1.TableSpellSecondCreature{WithinFt: 5, Damage: &rulesv1.TableSpellTierDamage{DamageTypeKey: "damage-type:fire", PerTier: "1d8", AddsModifier: true}}
-			}
-			if h.onMove {
-				spell.WeaponAttack.OnMove = &rulesv1.TableSpellTierDamage{DamageTypeKey: s.typ, PerTier: "1d8"}
-			}
-			if _, err := a.master.table.CreateTableEntry(t.Context(), connect.NewRequest(&rulesv1.CreateTableEntryRequest{
-				CampaignId: a.campaignID, Body: &rulesv1.CreateTableEntryRequest_TableSpell{TableSpell: spell},
-			})); err != nil {
-				t.Fatalf("CreateTableEntry(%s) error = %v", s.name, err)
-			}
-		}
+		h.createCantrips(t, a)
 		var styles []string
 		if h.classes[0].GetClassKey() == "class:fighter" {
 			styles = []string{"feature:fighter-fighting-style-defense"}
@@ -100,15 +78,55 @@ func weaponCantripParty(t *testing.T, h weaponHero) *armed {
 			t.Fatalf("CreateCharacter() error = %v", err)
 		}
 		a.toren = res.Msg.GetCharacter()
-		if h.mirrorer {
-			a.pens = a.mirrorWizard(t)
-		} else if h.enchanter {
-			a.pens = weaponCaster(t, a)
-		} else {
-			a.pens = a.ana.hero(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 1, abilities(10, 14, 12, 10, 8), nil, []string{fireBolt})
-		}
+		a.pens = h.pensantus(t, a)
 		a.bri = a.bia.hero(t, a.campaignID, "Brisa", "class:fighter", "race:human", 2, abilities(10, 16, 14, 10, 8), []string{rapier}, nil)
 	})
+}
+
+// createCantrips creates the two table cantrips of the hero's party.
+func (h weaponHero) createCantrips(t *testing.T, a *armed) {
+	t.Helper()
+	for _, s := range []struct {
+		name, typ string
+		kind      rulesv1.SpellRangeKind
+		ft        int32
+	}{
+		{"Lâmina de Brasa", "damage-type:thunder", rulesv1.SpellRangeKind_SPELL_RANGE_KIND_TOUCH, 0},
+		{"Frio nos Ossos", "damage-type:cold", rulesv1.SpellRangeKind_SPELL_RANGE_KIND_RANGED, 30},
+	} {
+		spell := tableSpell(s.name, 0, "class:wizard", s.kind, tableTarget(rulesv1.TableSpellTargetKind_TABLE_SPELL_TARGET_KIND_CREATURE))
+		spell.Range.DistanceFt = s.ft
+		spell.WeaponAttack = h.additions(s.typ)
+		if _, err := a.master.table.CreateTableEntry(t.Context(), connect.NewRequest(&rulesv1.CreateTableEntryRequest{
+			CampaignId: a.campaignID, Body: &rulesv1.CreateTableEntryRequest_TableSpell{TableSpell: spell},
+		})); err != nil {
+			t.Fatalf("CreateTableEntry(%s) error = %v", s.name, err)
+		}
+	}
+}
+
+// additions is what a cantrip of the damage type adds to its weapon's attack.
+func (h weaponHero) additions(damageType string) *rulesv1.TableSpellWeaponAttack {
+	w := &rulesv1.TableSpellWeaponAttack{Hit: &rulesv1.TableSpellTierDamage{DamageTypeKey: damageType, PerTier: "1d8"}}
+	if h.second {
+		w.Second = &rulesv1.TableSpellSecondCreature{WithinFt: 5, Damage: &rulesv1.TableSpellTierDamage{DamageTypeKey: "damage-type:fire", PerTier: "1d8", AddsModifier: true}}
+	}
+	if h.onMove {
+		w.OnMove = &rulesv1.TableSpellTierDamage{DamageTypeKey: damageType, PerTier: "1d8"}
+	}
+	return w
+}
+
+// pensantus is the party's wizard: with Mirror Image, with Magic Weapon or a plain one.
+func (h weaponHero) pensantus(t *testing.T, a *armed) *charactersv1.Character {
+	t.Helper()
+	switch {
+	case h.mirrorer:
+		return a.mirrorWizard(t)
+	case h.enchanter:
+		return weaponCaster(t, a)
+	}
+	return a.ana.hero(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 1, abilities(10, 14, 12, 10, 8), nil, []string{fireBolt})
 }
 
 // weaponDuel is a fight on the map with Toren first and the goblin gap squares to his side.

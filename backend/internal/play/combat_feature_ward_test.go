@@ -48,7 +48,8 @@ func wardedRiderFight(t *testing.T, effect *rulesv1.TableEffect) (*armed, *playv
 		reveal:   []string{"Goblin"},
 		at:       map[string][2]int32{"Ragna": {3, 3}, "Pensantus": {4, 3}, "Brisa": {5, 3}, "Goblin": {10, 8}},
 	})
-	return a, a.ward(t, e, "Pensantus")
+	e = a.ward(t, e, "Pensantus")
+	return a, e
 }
 
 // hitAndApply has Ragna hit Pensantus and her player apply the feature, the save failing.
@@ -88,20 +89,26 @@ func TestAFeaturesEffectOnAWardedTargetHadNoEffect(t *testing.T) {
 			if rows := a.featureRows(t); len(rows) != 0 {
 				t.Errorf("effects in force = %v, want none on a warded target", rows)
 			}
-			for who, want := range map[*user]struct {
-				off bool
-				why string
-			}{a.master: {true, whyWarded}, a.caio: {tc.other, ""}, a.ana: {true, ""}, a.bia: {tc.other, ""}} {
-				line := a.lastRiderLineOf(t, who)
-				if line.GetNoEffect() != want.off || line.GetNoEffectReasonMaster() != want.why {
-					t.Errorf("a reader has %v; want no effect %v, reason %q", line, want.off, want.why)
-				}
-			}
+			a.wantWardedLines(t, tc.other)
 			a.mustUndo(t, e)
 			if got := a.featureOffers(t, a.caio); len(got) != 1 {
 				t.Errorf("offers after the undo = %v, want the offer again", got)
 			}
 		})
+	}
+}
+
+// wantWardedLines checks the line each reader has of the ward's refusal: seen says the other players read the condition.
+func (a *armed) wantWardedLines(t *testing.T, seen bool) {
+	t.Helper()
+	for who, want := range map[*user]struct {
+		off bool
+		why string
+	}{a.master: {true, whyWarded}, a.caio: {seen, ""}, a.ana: {true, ""}, a.bia: {seen, ""}} {
+		line := a.lastRiderLineOf(t, who)
+		if line.GetNoEffect() != want.off || line.GetNoEffectReasonMaster() != want.why {
+			t.Errorf("a reader has %v; want no effect %v, reason %q", line, want.off, want.why)
+		}
 	}
 }
 
