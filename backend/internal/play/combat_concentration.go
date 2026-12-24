@@ -46,11 +46,14 @@ type damageLanded struct {
 // applied the damage, once for each source of damage (a cast is one source).
 func (s *Service) afterDamage(ctx context.Context, c *combatTx, target playdb.Combatant, d damageLanded) error {
 	c.roller = cmp.Or(d.attacker, c.roller)
-	if d.pending.Healing || !d.hit.Applied || isCreature(target) {
+	if d.pending.Healing || !d.hit.Applied {
 		return nil
 	}
-	if err := s.offerCreatureRider(ctx, c, target, d); err != nil { // the rider of a creature's or a beast form's attack that hit (combat_creature_rider.go)
+	if err := s.offerCreatureRider(ctx, c, target, d); err != nil { // the rider or the reminder of a creature's or a beast form's attack that hit (combat_creature_rider.go)
 		return err
+	}
+	if isCreature(target) {
+		return nil
 	}
 	if err := s.hellishWindow(ctx, c, target, d); err != nil {
 		return err

@@ -7363,7 +7363,10 @@ type Attack struct {
 	// reach and has a second figure, the dice the throw rolls (kind THROWN), in force for the targets
 	// play.v1.TargetInReach.thrown_figure marks: the thrown figure, or the one-hand dice of a weapon with a two hands
 	// figure. Unset for any other attack.
-	AppFigure     *DamageFigure `protobuf:"bytes,37,opt,name=app_figure,json=appFigure,proto3" json:"app_figure,omitempty"`
+	AppFigure *DamageFigure `protobuf:"bytes,37,opt,name=app_figure,json=appFigure,proto3" json:"app_figure,omitempty"`
+	// The hit's text says more than the app applies (#1637): the screen offers the text. Filled only in the master's turn
+	// options of an NPC or a creature with a stat block.
+	TextSaysMore  bool `protobuf:"varint,38,opt,name=text_says_more,json=textSaysMore,proto3" json:"text_says_more,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7634,6 +7637,13 @@ func (x *Attack) GetAppFigure() *DamageFigure {
 		return x.AppFigure
 	}
 	return nil
+}
+
+func (x *Attack) GetTextSaysMore() bool {
+	if x != nil {
+		return x.TextSaysMore
+	}
+	return false
 }
 
 // DamageFigure is one of the damage figures of the first part of a stat block's attack.
@@ -14383,7 +14393,9 @@ type CreatureAction struct {
 	Area *CreatureArea `protobuf:"bytes,19,opt,name=area,proto3" json:"area,omitempty"`
 	// For an attack whose first damage has a second figure: both, the first listed first. Filled only for the master
 	// (the figures are also in `text`). Empty otherwise.
-	Figures       []*DamageFigure `protobuf:"bytes,21,rep,name=figures,proto3" json:"figures,omitempty"`
+	Figures []*DamageFigure `protobuf:"bytes,21,rep,name=figures,proto3" json:"figures,omitempty"`
+	// For an attack: the hit's text says more than the app applies (#1637). Filled only for the master.
+	TextSaysMore  bool `protobuf:"varint,20,opt,name=text_says_more,json=textSaysMore,proto3" json:"text_says_more,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -14556,6 +14568,13 @@ func (x *CreatureAction) GetFigures() []*DamageFigure {
 		return x.Figures
 	}
 	return nil
+}
+
+func (x *CreatureAction) GetTextSaysMore() bool {
+	if x != nil {
+		return x.TextSaysMore
+	}
+	return false
 }
 
 // CreatureHitCondition is a condition an attack gives its target when it hits,
@@ -15434,7 +15453,7 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\x16no_material_components\x18\x0e \x01(\bR\x14noMaterialComponents\x12\x1b\n" +
 	"\tuses_cost\x18\x0f \x01(\x05R\busesCost\x12\x1d\n" +
 	"\n" +
-	"cast_level\x18\x10 \x01(\x05R\tcastLevel\"\xa8\n" +
+	"cast_level\x18\x10 \x01(\x05R\tcastLevel\"\xce\n" +
 	"\n" +
 	"\x06Attack\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x12\n" +
@@ -15479,7 +15498,8 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\afigures\x18# \x03(\v2\x1d.meurpg.rules.v1.DamageFigureR\afigures\x12E\n" +
 	"\x0ffigure_in_force\x18$ \x01(\v2\x1d.meurpg.rules.v1.DamageFigureR\rfigureInForce\x12<\n" +
 	"\n" +
-	"app_figure\x18% \x01(\v2\x1d.meurpg.rules.v1.DamageFigureR\tappFigureB\x12\n" +
+	"app_figure\x18% \x01(\v2\x1d.meurpg.rules.v1.DamageFigureR\tappFigure\x12$\n" +
+	"\x0etext_says_more\x18& \x01(\bR\ftextSaysMoreB\x12\n" +
 	"\x10_ammunition_left\"\x9c\x01\n" +
 	"\fDamageFigure\x125\n" +
 	"\x04kind\x18\x01 \x01(\x0e2!.meurpg.rules.v1.DamageFigureKindR\x04kind\x12\x16\n" +
@@ -16074,7 +16094,7 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\rCreatureTrait\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x14\n" +
-	"\x05usage\x18\x03 \x01(\tR\x05usage\"\xc3\x06\n" +
+	"\x05usage\x18\x03 \x01(\tR\x05usage\"\xe9\x06\n" +
 	"\x0eCreatureAction\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x14\n" +
@@ -16098,7 +16118,8 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\rlong_range_ft\x18\x11 \x01(\x05R\vlongRangeFt\x12J\n" +
 	"\rhit_condition\x18\x12 \x01(\v2%.meurpg.rules.v1.CreatureHitConditionR\fhitCondition\x121\n" +
 	"\x04area\x18\x13 \x01(\v2\x1d.meurpg.rules.v1.CreatureAreaR\x04area\x127\n" +
-	"\afigures\x18\x15 \x03(\v2\x1d.meurpg.rules.v1.DamageFigureR\afigures\"\x96\x01\n" +
+	"\afigures\x18\x15 \x03(\v2\x1d.meurpg.rules.v1.DamageFigureR\afigures\x12$\n" +
+	"\x0etext_says_more\x18\x14 \x01(\bR\ftextSaysMore\"\x96\x01\n" +
 	"\x14CreatureHitCondition\x12#\n" +
 	"\rcondition_key\x18\x01 \x01(\tR\fconditionKey\x12!\n" +
 	"\fcondition_pt\x18\x02 \x01(\tR\vconditionPt\x12\x1b\n" +

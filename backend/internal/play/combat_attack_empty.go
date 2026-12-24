@@ -14,7 +14,7 @@ import (
 // A hit with no damage (#1034) opens a pending damage with no dice, so that the reactions to being hit (Shield, Parry, the
 // master's check) hang on it as on any hit and a grapple's hold is tied to the attack. It is never a damage to roll or to
 // apply: nobody reads it (pendingVisible), and once no window holds it, it closes by itself and what follows the hit is
-// offered. The reminder of what an attack's text says belongs after the rider's offer, in closeEmptyHit.
+// offered. The reminder of what an attack's text says is offered with the rider, by the same call.
 
 // emptyHit says the row is a hit with no damage: no dice, no flat damage, no type, from an attack and not from a cast, a
 // trap or a heal.

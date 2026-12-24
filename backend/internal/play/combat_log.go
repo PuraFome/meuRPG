@@ -889,6 +889,9 @@ func (b *logBuilder) saveAnswered(e playdb.ListEncounterEventsRow, entry *logEnt
 func (b *logBuilder) hitRider(_ playdb.ListEncounterEventsRow, entry *logEntry) bool {
 	entry.kind = playv1.CombatLogKind_COMBAT_LOG_KIND_HIT_RIDER
 	r := entry.ev.Rider
+	if r != nil && r.Reminder { // closing a reminder is no line
+		return false
+	}
 	if r == nil || r.Pending == "" {
 		return true
 	}

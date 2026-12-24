@@ -25,19 +25,11 @@ import (
 // a grapple it gives the condition, makes the attacker's hold with the escape DC and notes it in the line. Decline
 // skips it. The offer and its line are the master's: the DC is a number of the stat block.
 
-// creatureRiderOf says whether the action has a rider: a save asked of the target of a hit, or a condition
-// a hit gives.
-func creatureRiderOf(plan rules.ActionPlan) bool {
-	return plan.Attack != nil && ((plan.Save != nil && plan.Save.OnHit) || plan.HitCondition != nil)
-}
-
-// offerCreatureRider opens the offer of the rider a creature's attack has once its damage landed, 0 included. Only an
-// attack's own damage offers one: the damage a rider or a cast opened (it has a cast) does not.
+// offerCreatureRider opens what a hit offers once its damage landed, 0 included (statblock.AfterHit): the rider of the
+// attack, or the reminder of what its text says after the hit (#1637). Only an attack's own damage offers one: the damage
+// a rider or a cast opened (it has a cast) does not.
 func (s *Service) offerCreatureRider(ctx context.Context, c *combatTx, target playdb.Combatant, d damageLanded) error {
 	if d.pending.CastID != nil || d.attacker == "" || d.key == "" {
-		return nil
-	}
-	if d.hit.After != nil && (d.hit.After.HP == 0 || d.hit.After.Defeated) { // a target the hit downed or defeated has no save to ask
 		return nil
 	}
 	cs, err := listCombatants(ctx, c)
@@ -49,21 +41,29 @@ func (s *Service) offerCreatureRider(ctx context.Context, c *combatTx, target pl
 		return nil
 	}
 	plan, ok, err := s.planOfAttack(ctx, c, attacker, d.key, false)
-	if err != nil || !ok || !creatureRiderOf(plan) {
+	if err != nil || !ok {
 		return err
 	}
-	return s.insertCreatureRider(ctx, c, attacker, target, plan, d.pending.ID)
+	// A target the hit downed or defeated has no save to ask.
+	card, reminder := statblock.AfterHit(plan, d.hit.After != nil && (d.hit.After.HP == 0 || d.hit.After.Defeated))
+	switch {
+	case card && !isCreature(target): // a character's creature is offered no card (#1145)
+		return s.insertHitOffer(ctx, c, riderCreature, attacker, target, plan, d.pending.ID)
+	case reminder:
+		return s.insertHitOffer(ctx, c, riderReminder, attacker, target, plan, d.pending.ID)
+	}
+	return nil
 }
 
-// insertCreatureRider writes the offer of a rider, once for the damage that opened it.
-func (s *Service) insertCreatureRider(ctx context.Context, c *combatTx, attacker, target playdb.Combatant, plan rules.ActionPlan, pending string) error {
+// insertHitOffer writes a rider or a reminder, once for the damage that opened it.
+func (s *Service) insertHitOffer(ctx context.Context, c *combatTx, kind string, attacker, target playdb.Combatant, plan rules.ActionPlan, pending string) error {
 	if n, err := c.q.CountHitRidersOfPending(ctx, &pending); err != nil || n > 0 {
 		return err
 	}
 	if _, err := c.q.InsertHitRider(ctx, playdb.InsertHitRiderParams{
-		EncounterID: c.enc.ID, AttackerID: attacker.ID, TargetID: target.ID, Kind: riderCreature, Round: c.enc.Round, CreatedAt: c.now, ActionKey: &plan.Key, PendingID: &pending,
+		EncounterID: c.enc.ID, AttackerID: attacker.ID, TargetID: target.ID, Kind: kind, Round: c.enc.Round, CreatedAt: c.now, ActionKey: &plan.Key, PendingID: &pending,
 	}); err != nil {
-		return fmt.Errorf("offer the creature's rider: %w", err)
+		return fmt.Errorf("offer what follows the hit: %w", err)
 	}
 	return nil
 }
@@ -159,15 +159,16 @@ func (s *Service) savingRider(ctx context.Context, c *combatTx, m authz.Membersh
 	return nil
 }
 
-// decorateCreatureRiders fills in the creature offers the master reads with what the stat block says: the
-// attack's name, the condition and the DC. A player's copy has no creature offer.
+// decorateCreatureRiders fills in the creature offers and reminders the master reads with what the stat block says:
+// the attack's name, the condition, the DC and the text. A player's copy has neither.
 func (s *Service) decorateCreatureRiders(ctx context.Context, m authz.Membership, out *playv1.Encounter) error {
 	if m.Role != authz.RoleMaster {
 		return nil
 	}
 	var content *rules.Content
 	for _, o := range out.GetHitRiders() {
-		if o.GetKind() != playv1.HitRiderKind_HIT_RIDER_KIND_CREATURE {
+		reminder := o.GetKind() == playv1.HitRiderKind_HIT_RIDER_KIND_REMINDER
+		if o.GetKind() != playv1.HitRiderKind_HIT_RIDER_KIND_CREATURE && !reminder {
 			continue
 		}
 		if content == nil {
@@ -180,13 +181,25 @@ func (s *Service) decorateCreatureRiders(ctx context.Context, m authz.Membership
 		if !ok {
 			continue
 		}
-		o.ActionNamePt = statblock.Name(plan)
-		if sv := plan.Save; sv != nil {
-			o.SaveDc, o.ConditionKey, o.ConditionNamePt = conv.Int32(sv.DC), sv.ConditionKey, sv.ConditionNamePT
-		}
-		if hc := plan.HitCondition; hc != nil {
-			o.EscapeDc, o.ConditionKey, o.ConditionNamePt = conv.Int32(hc.EscapeDC), hc.ConditionKey, hc.ConditionNamePT
-		}
+		decorateHitOffer(o, plan, reminder)
 	}
 	return nil
+}
+
+// decorateHitOffer writes on an offer what the stat block says of its attack.
+func decorateHitOffer(o *playv1.HitRiderOffer, plan rules.ActionPlan, reminder bool) {
+	o.ActionNamePt = statblock.Name(plan)
+	if reminder {
+		o.Text, o.NoDamage = plan.Text, plan.Figures.None
+		return
+	}
+	if plan.Hit.More {
+		o.Text = plan.Text
+	}
+	if sv := plan.Save; sv != nil {
+		o.SaveDc, o.ConditionKey, o.ConditionNamePt = conv.Int32(sv.DC), sv.ConditionKey, sv.ConditionNamePT
+	}
+	if hc := plan.HitCondition; hc != nil {
+		o.EscapeDc, o.ConditionKey, o.ConditionNamePt = conv.Int32(hc.EscapeDC), hc.ConditionKey, hc.ConditionNamePT
+	}
 }

@@ -1674,6 +1674,10 @@ const (
 	// A rider of a creature's attack: its save with a condition or extra damage, or the condition
 	// of a grapple (the attack's plan in the stat block). Offered to the master alone.
 	HitRiderKind_HIT_RIDER_KIND_CREATURE HitRiderKind = 3
+	// A reminder of what an attack's text says after the hit and the app does not do (#1637). Nothing is rolled and
+	// nothing changes on a sheet. The master alone gets it, and UseHitRider takes DECLINE alone, which closes it with no
+	// line in the log and nothing to undo; the undo of the hit takes it away, open or closed.
+	HitRiderKind_HIT_RIDER_KIND_REMINDER HitRiderKind = 5
 )
 
 // Enum value maps for HitRiderKind.
@@ -1683,12 +1687,14 @@ var (
 		1: "HIT_RIDER_KIND_OPEN_HAND",
 		2: "HIT_RIDER_KIND_STUNNING_STRIKE",
 		3: "HIT_RIDER_KIND_CREATURE",
+		5: "HIT_RIDER_KIND_REMINDER",
 	}
 	HitRiderKind_value = map[string]int32{
 		"HIT_RIDER_KIND_UNSPECIFIED":     0,
 		"HIT_RIDER_KIND_OPEN_HAND":       1,
 		"HIT_RIDER_KIND_STUNNING_STRIKE": 2,
 		"HIT_RIDER_KIND_CREATURE":        3,
+		"HIT_RIDER_KIND_REMINDER":        5,
 	}
 )
 
@@ -5200,8 +5206,15 @@ type HitRiderOffer struct {
 	ConditionKey    string `protobuf:"bytes,9,opt,name=condition_key,json=conditionKey,proto3" json:"condition_key,omitempty"`
 	ConditionNamePt string `protobuf:"bytes,10,opt,name=condition_name_pt,json=conditionNamePt,proto3" json:"condition_name_pt,omitempty"`
 	EscapeDc        int32  `protobuf:"varint,11,opt,name=escape_dc,json=escapeDc,proto3" json:"escape_dc,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The attack's text as the stat block writes it: on a REMINDER, and on a CREATURE offer whose text says more than
+	// the offer applies. Empty otherwise.
+	Text string `protobuf:"bytes,18,opt,name=text,proto3" json:"text,omitempty"`
+	// REMINDER: the target is at 0 hit points.
+	TargetAtZero bool `protobuf:"varint,19,opt,name=target_at_zero,json=targetAtZero,proto3" json:"target_at_zero,omitempty"`
+	// REMINDER: the attack deals no damage.
+	NoDamage      bool `protobuf:"varint,20,opt,name=no_damage,json=noDamage,proto3" json:"no_damage,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *HitRiderOffer) Reset() {
@@ -5309,6 +5322,27 @@ func (x *HitRiderOffer) GetEscapeDc() int32 {
 		return x.EscapeDc
 	}
 	return 0
+}
+
+func (x *HitRiderOffer) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *HitRiderOffer) GetTargetAtZero() bool {
+	if x != nil {
+		return x.TargetAtZero
+	}
+	return false
+}
+
+func (x *HitRiderOffer) GetNoDamage() bool {
+	if x != nil {
+		return x.NoDamage
+	}
+	return false
 }
 
 // UseHitRiderRequest answers an offer.
@@ -31383,7 +31417,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x0fburning_squares\x18\x19 \x03(\v2\x1b.meurpg.play.v1.SpellOriginR\x0eburningSquares\x125\n" +
 	"\twall_side\x18\x1a \x01(\x0e2\x18.meurpg.play.v1.WallSideR\bwallSideB\n" +
 	"\n" +
-	"\b_save_dc\"\xf4\x02\n" +
+	"\b_save_dc\"\xcb\x03\n" +
 	"\rHitRiderOffer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x120\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1c.meurpg.play.v1.HitRiderKindR\x04kind\x12\x1f\n" +
@@ -31398,7 +31432,10 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\rcondition_key\x18\t \x01(\tR\fconditionKey\x12*\n" +
 	"\x11condition_name_pt\x18\n" +
 	" \x01(\tR\x0fconditionNamePt\x12\x1b\n" +
-	"\tescape_dc\x18\v \x01(\x05R\bescapeDc\"\xd4\x01\n" +
+	"\tescape_dc\x18\v \x01(\x05R\bescapeDc\x12\x12\n" +
+	"\x04text\x18\x12 \x01(\tR\x04text\x12$\n" +
+	"\x0etarget_at_zero\x18\x13 \x01(\bR\ftargetAtZero\x12\x1b\n" +
+	"\tno_damage\x18\x14 \x01(\bR\bnoDamage\"\xd4\x01\n" +
 	"\x12UseHitRiderRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12!\n" +
@@ -33906,12 +33943,13 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x13SpellZoneVisibility\x12%\n" +
 	"!SPELL_ZONE_VISIBILITY_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eSPELL_ZONE_VISIBILITY_EVERYONE\x10\x01\x12%\n" +
-	"!SPELL_ZONE_VISIBILITY_MASTER_ONLY\x10\x02*\x8d\x01\n" +
+	"!SPELL_ZONE_VISIBILITY_MASTER_ONLY\x10\x02*\xaa\x01\n" +
 	"\fHitRiderKind\x12\x1e\n" +
 	"\x1aHIT_RIDER_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18HIT_RIDER_KIND_OPEN_HAND\x10\x01\x12\"\n" +
 	"\x1eHIT_RIDER_KIND_STUNNING_STRIKE\x10\x02\x12\x1b\n" +
-	"\x17HIT_RIDER_KIND_CREATURE\x10\x03*\xe1\x01\n" +
+	"\x17HIT_RIDER_KIND_CREATURE\x10\x03\x12\x1b\n" +
+	"\x17HIT_RIDER_KIND_REMINDER\x10\x05*\xe1\x01\n" +
 	"\x0eHitRiderChoice\x12 \n" +
 	"\x1cHIT_RIDER_CHOICE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16HIT_RIDER_CHOICE_PRONE\x10\x01\x12\x19\n" +

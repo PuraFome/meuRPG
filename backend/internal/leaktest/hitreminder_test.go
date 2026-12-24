@@ -18,21 +18,7 @@ func TestTheReminderOfAHitIsTheMasters(t *testing.T) {
 	if !bytes.Contains([]byte(offer.GetText()), text) {
 		t.Fatalf("the master's reminder = %v: the rest proves nothing", offer)
 	}
-	check := func(when string, held ...reply) {
-		t.Helper()
-		for _, p := range []*person{w.ana, w.caio} {
-			for _, r := range w.readsOf(p) {
-				if bytes.Contains(r.body, offers) || bytes.Contains(r.body, text) {
-					t.Errorf("%s, %s reads the reminder: %s", when, p.name, shorten(r.body))
-				}
-			}
-		}
-		screen := []byte(jsonOf(must(w.master.screen.GetTableScreen(t.Context(), rq(&playv1.GetTableScreenRequest{CampaignId: w.campaign})))))
-		if bytes.Contains(screen, offers) || bytes.Contains(screen, text) {
-			t.Errorf("%s, the table screen carries the reminder: %s", when, shorten(screen))
-		}
-	}
-	check("open")
+	w.noReminderFor(t, "open", offers, text)
 	lines := len(w.logOfPerson(w.ana))
 	ans := w.master.call(playv1connect.CombatServiceUseHitRiderProcedure, &playv1.UseHitRiderRequest{
 		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), RiderId: offer.GetId(), Choice: playv1.HitRiderChoice_HIT_RIDER_CHOICE_DECLINE, IdempotencyKey: newKey(),
@@ -40,8 +26,25 @@ func TestTheReminderOfAHitIsTheMasters(t *testing.T) {
 	if !ans.ok() {
 		t.Fatalf("close the reminder: status %d %s", ans.status, ans.body)
 	}
-	check("closed")
+	w.noReminderFor(t, "closed", offers, text)
 	if got := len(w.logOfPerson(w.ana)); got != lines {
 		t.Errorf("Ana's log grew from %d to %d lines", lines, got)
+	}
+}
+
+// noReminderFor fails when a player's reads or the table screen hold the offer or its text.
+func (w *world) noReminderFor(t *testing.T, when string, offers, text []byte) {
+	t.Helper()
+	holds := func(body []byte) bool { return bytes.Contains(body, offers) || bytes.Contains(body, text) }
+	for _, p := range []*person{w.ana, w.caio} {
+		for _, r := range w.readsOf(p) {
+			if holds(r.body) {
+				t.Errorf("%s, %s reads the reminder: %s", when, p.name, shorten(r.body))
+			}
+		}
+	}
+	screen := []byte(jsonOf(must(w.master.screen.GetTableScreen(t.Context(), rq(&playv1.GetTableScreenRequest{CampaignId: w.campaign})))))
+	if holds(screen) {
+		t.Errorf("%s, the table screen carries the reminder: %s", when, shorten(screen))
 	}
 }

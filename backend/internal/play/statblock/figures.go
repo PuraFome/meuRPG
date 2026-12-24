@@ -11,7 +11,8 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
-// Figures writes on the attack lines of the master's turn options the damage figures of their actions (#1034). p is
+// Figures writes on the attack lines of the master's turn options the damage figures of their actions (#1034) and
+// whether their text says more than the app applies (#1637). p is
 // the stat block of the combatant and sheet the attacks of its sheet; halfHP says its hit points are at or below half
 // of the maximum, temporary ones left out; chosen the figures the master kept; targets the lists of the attacks, whose
 // rows past the melee reach are marked when the attack is a throw there with dice of its own. A line whose damage is no longer the stat block's gets
@@ -20,6 +21,9 @@ func Figures(opts *rulesv1.TurnOptions, targets []*playv1.AttackTargets, p *rule
 	for _, o := range opts.GetAttacks() {
 		at := o.GetAttack()
 		plan, ok := planOfLine(p, sheet, at.GetKey())
+		if ok {
+			at.TextSaysMore = plan.Hit.More
+		}
 		if ok && plan.Figures.Other != nil && hasDamageOf(at, plan.Damage[0]) {
 			i := slices.IndexFunc(sheet, func(a link.Attack) bool { return a.Key == at.GetKey() })
 			// A weapon that can be thrown and has a grip of two hands is thrown with the dice of one hand.

@@ -2703,6 +2703,10 @@ enum HitRiderKind {
   // A rider of a creature's attack: its save with a condition or extra damage, or the condition
   // of a grapple (the attack's plan in the stat block). Offered to the master alone.
   HIT_RIDER_KIND_CREATURE = 3;
+  // A reminder of what an attack's text says after the hit and the app does not do (#1637). Nothing is rolled and
+  // nothing changes on a sheet. The master alone gets it, and UseHitRider takes DECLINE alone, which closes it with no
+  // line in the log and nothing to undo; the undo of the hit takes it away, open or closed.
+  HIT_RIDER_KIND_REMINDER = 5;
 }
 
 // HitRiderChoice is what the monk picks.
@@ -2741,6 +2745,13 @@ message HitRiderOffer {
   string condition_key = 9;
   string condition_name_pt = 10;
   int32 escape_dc = 11;
+  // The attack's text as the stat block writes it: on a REMINDER, and on a CREATURE offer whose text says more than
+  // the offer applies. Empty otherwise.
+  string text = 18;
+  // REMINDER: the target is at 0 hit points.
+  bool target_at_zero = 19;
+  // REMINDER: the attack deals no damage.
+  bool no_damage = 20;
 }
 
 // UseHitRiderRequest answers an offer.

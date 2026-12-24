@@ -14,10 +14,12 @@ var damageFigureKindToProto = map[string]rulesv1.DamageFigureKind{
 }
 
 // fillCreatureFigures writes, for the master, the two damage figures on each action of a stat block whose text gives a
-// second one (#1034). An action whose damage was worked out to other dice for its owner has none.
+// second one (#1034), and says which actions' text says more than the app applies (#1637). An action whose damage was
+// worked out to other dice for its owner has no figures.
 func fillCreatureFigures(content *rules.Content, c *rulesv1.Creature) {
 	for _, a := range c.GetActions() {
 		plan, ok := content.MonsterActionPlan(a.GetKey())
+		a.TextSaysMore = plan.Hit.More
 		other := plan.Figures.Other
 		if !ok || other == nil || len(a.GetDamage()) == 0 || a.GetDamage()[0].GetDice() != plan.Damage[0].DiceText {
 			continue

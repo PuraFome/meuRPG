@@ -96,21 +96,7 @@ var cardTextOnlyAttacks = []string{
 func TestHitTextOfEverySRDAttack(t *testing.T) {
 	t.Parallel()
 	c := loadForTest(t)
-	var more, after []string
-	for _, key := range sortedKeys(c.c.monsterPlans) {
-		for _, a := range c.c.monsterPlans[key].Actions {
-			name := strings.TrimPrefix(a.Key, "monster:")
-			if a.Hit.More {
-				more = append(more, name)
-			}
-			if a.Hit.After {
-				after = append(after, name)
-			}
-			if a.Hit.More && a.Class == ActionStructured {
-				t.Errorf("%s says more than its plan and counts as read in full", name)
-			}
-		}
-	}
+	more, after := hitTextNames(t, c)
 	wantMore := append(slices.Clone(remindedAttacks), cardTextOnlyAttacks...)
 	for _, list := range [][]string{more, after, wantMore} {
 		slices.Sort(list)
@@ -134,4 +120,25 @@ func TestHitTextOfAnAttackThatSaysNothingMore(t *testing.T) {
 			t.Errorf("%q: %+v, want nothing", text, got)
 		}
 	}
+}
+
+// hitTextNames lists the attacks whose text says more and those with something after the hit, and fails an attack
+// that says more and counts as read in full.
+func hitTextNames(t *testing.T, c *Content) (more, after []string) {
+	t.Helper()
+	for _, key := range sortedKeys(c.c.monsterPlans) {
+		for _, a := range c.c.monsterPlans[key].Actions {
+			name := strings.TrimPrefix(a.Key, "monster:")
+			if a.Hit.More {
+				more = append(more, name)
+			}
+			if a.Hit.After {
+				after = append(after, name)
+			}
+			if a.Hit.More && a.Class == ActionStructured {
+				t.Errorf("%s says more than its plan and counts as read in full", name)
+			}
+		}
+	}
+	return more, after
 }

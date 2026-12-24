@@ -137,6 +137,7 @@ var chainRules = []func(c chainEvent) chainVerdict{
 	chainResistance,
 	chainReactionMode,
 	chainSunlight,
+	chainReminder,
 	chainHeldFall,
 	chainRevive,
 	chainHideDecision,
@@ -319,6 +320,18 @@ func chainReactionMode(c chainEvent) chainVerdict {
 // the chain either.
 func chainSunlight(c chainEvent) chainVerdict {
 	if c.row.Kind == eventSunlightSet {
+		return chainSkip
+	}
+	return chainGoOn
+}
+
+// chainReminder: closing a reminder is no action, so it never closes the chain: the undo goes on to the action before
+// it, and the undo of the hit takes the reminder away (ridersBack).
+func chainReminder(c chainEvent) chainVerdict {
+	if c.row.Kind != eventHitRider {
+		return chainGoOn
+	}
+	if ev, ok := c.payload(); ok && ev.Rider != nil && ev.Rider.Reminder {
 		return chainSkip
 	}
 	return chainGoOn

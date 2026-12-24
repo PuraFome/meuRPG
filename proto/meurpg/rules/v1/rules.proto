@@ -1473,6 +1473,9 @@ message Attack {
   // play.v1.TargetInReach.thrown_figure marks: the thrown figure, or the one-hand dice of a weapon with a two hands
   // figure. Unset for any other attack.
   DamageFigure app_figure = 37;
+  // The hit's text says more than the app applies (#1637): the screen offers the text. Filled only in the master's turn
+  // options of an NPC or a creature with a stat block.
+  bool text_says_more = 38;
 }
 
 // DamageFigureKind says when a damage figure of a stat block's attack holds (DamageFigure.kind): what its text gives after "or".
@@ -3161,6 +3164,8 @@ message CreatureAction {
   // For an attack whose first damage has a second figure: both, the first listed first. Filled only for the master
   // (the figures are also in `text`). Empty otherwise.
   repeated DamageFigure figures = 21;
+  // For an attack: the hit's text says more than the app applies (#1637). Filled only for the master.
+  bool text_says_more = 20;
 }
 
 // CreatureActionKind is what an action does (CreatureAction.kind).
