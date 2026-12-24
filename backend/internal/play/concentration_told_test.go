@@ -69,7 +69,7 @@ type concentrationRoad struct {
 
 var concentrationRoads = map[string]concentrationRoad{
 	"an asked save": {"Goblin", func(t *testing.T, a *armed, e *playv1.Encounter) func() {
-			t.Helper()
+		t.Helper()
 		return func() {
 			a.h.roller.queue(1)
 			if _, err := a.askConcentration(t, a.master, e, "Goblin", 10, newKey()); err != nil {
@@ -78,7 +78,7 @@ var concentrationRoads = map[string]concentrationRoad{
 		}
 	}},
 	"an answered save": {"Dragão", func(t *testing.T, a *armed, e *playv1.Encounter) func() {
-			t.Helper()
+		t.Helper()
 		if _, err := a.askConcentration(t, a.master, e, "Dragão", 100, newKey()); err != nil {
 			t.Fatalf("AskConcentrationSave() error = %v", err)
 		}
@@ -90,15 +90,15 @@ var concentrationRoads = map[string]concentrationRoad{
 		}
 	}},
 	"a condition": {"Goblin", func(t *testing.T, a *armed, e *playv1.Encounter) func() {
-			t.Helper()
+		t.Helper()
 		return func() { a.setConditions(t, e, "Goblin", "condition:incapacitated") }
 	}},
 	"hit points at zero": {"Goblin", func(t *testing.T, a *armed, e *playv1.Encounter) func() {
-			t.Helper()
+		t.Helper()
 		return func() { a.adjustForDC(t, e, "Goblin", newKey(), damageHP(500)) }
 	}},
 	"the master ends it with the conditions": {"Goblin", func(t *testing.T, a *armed, e *playv1.Encounter) func() {
-			t.Helper()
+		t.Helper()
 		return func() {
 			if _, err := a.conditions(t, a.master, e, "Goblin", nil, false, true); err != nil {
 				t.Fatalf("SetCombatantConditions() error = %v", err)
@@ -106,7 +106,7 @@ var concentrationRoads = map[string]concentrationRoad{
 		}
 	}},
 	"the master ends it": {"Goblin", func(t *testing.T, a *armed, e *playv1.Encounter) func() {
-			t.Helper()
+		t.Helper()
 		return func() {
 			if _, err := a.master.combat.EndConcentration(t.Context(), connect.NewRequest(&playv1.EndConcentrationRequest{
 				CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Goblin"), IdempotencyKey: newKey(),
