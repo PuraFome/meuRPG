@@ -7,8 +7,8 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
-// A creature put over a shut door opens it when it moves, whether or not the door is a square it newly takes.
-func TestAShutDoorAlreadyInTheSpaceOpensOnTheWay(t *testing.T) {
+// A creature put over a shut door opens it when it moves only when no smaller block leaves the door out.
+func TestAShutDoorAlreadyInTheSpaceOpensWhenItIsNeeded(t *testing.T) {
 	t.Parallel()
 	m := squeezer(grid.SizeLarge)
 	walled := open(4, "..#.", ".##.", "....")
@@ -21,27 +21,29 @@ func TestAShutDoorAlreadyInTheSpaceOpensOnTheWay(t *testing.T) {
 		t        grid.Terrain
 		from, to grid.Square
 		door     grid.Square
-		squeezed bool
-		cost     int
+		opens    bool
 	}{
-		"squeezed by walls": {walled, sq(0, 0), sq(1, 0), sq(1, 0), true, 100},
-		"in the open":       {plain, sq(1, 0), sq(2, 0), sq(2, 0), false, 50},
+		"squeezed by walls": {walled, sq(0, 0), sq(1, 0), sq(1, 0), true},
+		"in the open":       {plain, sq(1, 0), sq(2, 0), sq(2, 0), false},
 	} {
-		want := []grid.Square{c.door}
+		var want []grid.Square
+		if c.opens {
+			want = append(want, c.door)
+		}
 		mv := c.t.Move(c.from, c.to, nil, m)
-		if mv.Blocked || mv.Squeezed != c.squeezed || mv.CostDFt != c.cost || !slices.Equal(mv.Opens, want) {
+		if mv.Blocked || !mv.Squeezed || mv.CostDFt != 100 || !slices.Equal(mv.Opens, want) {
 			t.Errorf("%s: Move %+v", name, mv)
 		}
 		got := c.t.MoveUntil(c.from, c.to, nil, m, nil, 1000)
-		if got.Reached != c.to || got.CostDFt != c.cost || !slices.Equal(got.Opens, want) {
+		if got.Reached != c.to || got.CostDFt != 100 || !slices.Equal(got.Opens, want) {
 			t.Errorf("%s: MoveUntil %+v", name, got)
 		}
-		if c.t.SqueezedAt(c.to, m) != c.squeezed {
+		if !c.t.SqueezedAt(c.to, m) {
 			t.Errorf("%s: SqueezedAt", name)
 		}
 	}
-	// Staying put takes no step: the door stays shut, and a shut door does not squeeze who stands over it.
-	if mv := plain.Move(sq(1, 0), sq(1, 0), nil, m); len(mv.Opens) != 0 || mv.Squeezed || plain.SqueezedAt(sq(1, 0), m) {
+	// Staying put takes no step: the door stays shut, and it squeezes who stands over it.
+	if mv := plain.Move(sq(1, 0), sq(1, 0), nil, m); len(mv.Opens) != 0 || !mv.Squeezed {
 		t.Errorf("in place: %+v", mv)
 	}
 	// A jump opens no door, and one over a door it started on goes on as before.

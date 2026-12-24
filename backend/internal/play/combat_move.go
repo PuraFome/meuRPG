@@ -809,18 +809,17 @@ func (a *moveAttempt) planNPCWalk() error {
 	})
 }
 
-// planMasterWalk is the master's move: free, and no wall stops it, but the doors
+// planMasterWalk is the master's move: free, and no wall stops it, but the doors in its way (grid.Mover.ThroughWalls)
 // do what they do for everyone (RN-26): it opens the closed ones on its line, and
-// a locked, barred or secret one stops it before. The master unlocks by painting. It does not squeeze here: with no walls
-// on this terrain, a smaller block would take it past a lock on a square of its space.
+// a locked, barred or secret one stops it before. The master unlocks by painting.
 func (a *moveAttempt) planMasterWalk() error {
 	if !a.req.walking() || !placed(a.target) || a.terrain.Doors.Count() == 0 {
 		return nil
 	}
 	origin := squareOfCombatant(a.target)
 	walker := a.mover
-	walker.Squeezes = false
-	st := grid.Terrain{Grid: a.terrain.Grid, Doors: a.terrain.Doors}.MoveUntil(origin, a.to, nil, walker, nil, math.MaxInt)
+	walker.ThroughWalls = true
+	st := a.terrain.MoveUntil(origin, a.to, nil, walker, nil, math.MaxInt)
 	a.made.StoppedEarly, a.made.LockedDoor = st.Reason != grid.StopNone, st.Reason == grid.StopLocked
 	a.to, a.opened, a.passesWalls = st.Reached, st.Opens, true
 	if st.Reason != grid.StopNone {
@@ -970,6 +969,7 @@ func (a *moveAttempt) describeMove() {
 	made.Landed = a.landing
 	a.logged = a.isALine()
 	if a.v.master && a.squareChanged && !a.paid {
+		a.th.ground = a.th.ground.WithOpened(a.opened)
 		a.th.landed(a.to) // the master's move is not a walk: only where it ends counts
 	}
 }

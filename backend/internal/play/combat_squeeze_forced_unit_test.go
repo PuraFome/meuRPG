@@ -10,20 +10,24 @@ import (
 
 // Forced movement and the teleport around a smaller space, over plain values (#973): no database.
 
-// A shove stops at a shut door it would newly enter, and not at one already under the pushed space.
+// A shove stops at a shut door across its way, and not at one the pushed creature does without.
 func TestSpaceSqueezeAShoveAndAShutDoor(t *testing.T) {
 	t.Parallel()
 	ogre := spaceFighter("ogre", "large", 4, 2)
 	for name, tc := range map[string]struct {
 		door    grid.Square
+		wall    grid.Square
 		blocked bool
 	}{
-		"under the ogre": {walkSq(5, 2), false},
-		"newly entered":  {walkSq(6, 2), true},
+		"under the ogre": {walkSq(5, 2), walkSq(9, 7), false},
+		"at its side":    {walkSq(6, 2), walkSq(9, 7), false},
+		"across its way": {walkSq(5, 2), walkSq(5, 3), true},
 	} {
 		terrain := floorOf(10, 8)
 		terrain.Doors = grid.NewDoorLayer(terrain.Grid)
 		terrain.Doors.Set(tc.door.Col, tc.door.Row, grid.DoorClosed)
+		terrain.Walls = grid.NewLayer(terrain.Grid)
+		terrain.Walls.Set(tc.wall.Col, tc.wall.Row, true)
 		got := pushBlocks(terrain, terrain, []playdb.Combatant{ogre}, ogre, combatViewer{master: true}, pushPlan{has: true, to: walkSq(5, 2)})
 		if got.blocked != tc.blocked || got.reallyBlocked != tc.blocked {
 			t.Errorf("%s: blocked %v really %v, want %v", name, got.blocked, got.reallyBlocked, tc.blocked)

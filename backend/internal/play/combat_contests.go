@@ -1060,7 +1060,7 @@ func pushBlocks(terrain, plan grid.Terrain, cs []playdb.Combatant, target playdb
 	mover.Side = dest.Side
 	wallIn := func(t grid.Terrain) bool {
 		mv := t.Move(from, out.to, grid.OccupantMap{}, mover) // one square is shoved onto a shut door too
-		return mv.Blocked || dest.Side > 1 && moving.Bars(mv, dest.MoveTo(from))
+		return mv.Blocked || dest.Side > 1 && moving.Bars(mv, t.Held(dest.MoveTo(from)))
 	}
 	switch {
 	case wallIn(plan):

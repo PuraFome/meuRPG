@@ -25,7 +25,7 @@ func PlanPush(t grid.Terrain, occ grid.OccupantMap, mover grid.Mover, source gri
 			break
 		}
 		mv := t.Move(plan.To, step.Square, occ, mover)
-		if Bars(mv, grid.Space{At: plan.To, Side: mover.Side}) {
+		if Bars(mv, t.Held(grid.Space{At: plan.To, Side: mover.Side})) {
 			plan.Short = true
 			return plan
 		}
@@ -34,10 +34,10 @@ func PlanPush(t grid.Terrain, occ grid.OccupantMap, mover grid.Mover, source gri
 	return plan
 }
 
-// Bars says whether the step mv of a forced move, from the space was, is kept from being taken: by what blocks it, or by a
-// shut door it would newly enter. A door already under the space never stops it.
+// Bars says whether the step mv of a forced move, from the space was holds (grid.Terrain.Held), is kept from being taken:
+// by what blocks it, or by a shut door it would newly enter. A door already on a square held never stops it.
 func Bars(mv grid.Move, was grid.Space) bool {
-	return mv.Blocked || slices.ContainsFunc(mv.Opens, func(sq grid.Square) bool { return !was.Whole().Has(sq) })
+	return mv.Blocked || slices.ContainsFunc(mv.Opens, func(sq grid.Square) bool { return !was.Has(sq) })
 }
 
 // pushLine is the straight line from the pushed creature's square outwards, in the direction (dc, dr), as far as the

@@ -48,9 +48,9 @@ func randomSqueezeCase(r *draws) squeezeCase {
 	return c
 }
 
-// unsquashed says no space on the way holds a solid square.
+// unsquashed says no space on the way holds a solid square or a closed door.
 func (c squeezeCase) unsquashed() bool {
-	free := func(at Square) bool { return !c.m.space(at).Any(c.t.solid) }
+	free := func(at Square) bool { return !c.m.space(at).Any(func(sq Square) bool { return !c.t.Standable(sq) }) }
 	return free(c.from) && !slices.ContainsFunc(LineSquares(c.from, c.to), func(at Square) bool { return !free(at) })
 }
 
@@ -98,12 +98,28 @@ func (c squeezeCase) agrees(t *testing.T) {
 		}
 		return
 	}
-	if st.Reached != c.to || (c.from != c.to && (st.CostDFt != mv.CostDFt || !slices.Equal(st.Opens, mv.Opens))) || mv.Squeezed != c.t.SqueezedAt(c.to, c.m) {
+	if st.Reached != c.to || (c.from != c.to && (st.CostDFt != mv.CostDFt || !slices.Equal(st.Opens, mv.Opens))) || (c.from == c.to && mv.Squeezed != c.t.SqueezedAt(c.to, c.m)) {
 		t.Fatalf("%+v: Move %+v, MoveUntil %+v", c, mv, st)
 	}
 	c.standsSoOnceOpened(t, mv)
+	c.needsItsDoors(t, mv)
 	if mv.SqueezeDFt%DFtPerSquare != 0 || mv.SqueezeDFt > len(mv.Entered)*DFtPerSquare {
 		t.Fatalf("%+v: squeeze extra %d", c, mv.SqueezeDFt)
+	}
+}
+
+// needsItsDoors checks that the walk cannot be made with every door it opens shut for good.
+func (c squeezeCase) needsItsDoors(t *testing.T, mv Move) {
+	t.Helper()
+	if len(mv.Opens) == 0 {
+		return
+	}
+	barred := c.opened(nil)
+	for _, sq := range mv.Opens {
+		barred.Doors.Set(sq.Col, sq.Row, DoorBarred)
+	}
+	if again := barred.Move(c.from, c.to, c.occ, c.m); !again.Blocked {
+		t.Fatalf("%+v: Move %+v opens doors it does not need: %+v", c, mv, again)
 	}
 }
 
@@ -111,8 +127,10 @@ func (c squeezeCase) agrees(t *testing.T) {
 func (c squeezeCase) squeezedAsStandSays(t *testing.T, reached Square) {
 	t.Helper()
 	for _, at := range []Square{c.from, c.to, reached} {
-		walkable := c.opened(c.everyDoor()) // a closed door does not squeeze: the move opens it
-		_, room := walkable.Stand(c.m.space(at))
+		_, room := c.t.Stand(c.m.space(at))
+		if room == RoomNone { // the move opens what it needs
+			_, room = c.opened(c.everyDoor()).Stand(c.m.space(at))
+		}
 		if got := c.t.SqueezedAt(at, c.m); got != (c.m.Side > 1 && room == RoomSqueezed) {
 			t.Fatalf("%+v: SqueezedAt(%v) = %v, Stand says %d", c, at, got, room)
 		}

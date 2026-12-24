@@ -130,14 +130,14 @@ func TestACreatureNeverMakesAMoverSqueeze(t *testing.T) {
 	}
 }
 
-// A squeezed mover holds every square of its space it can stand on, so a door there opens and rubble there costs.
+// A squeezed mover holds every square of its space it can stand on, so rubble there costs; a door it can do without stays shut.
 func TestSqueezedHoldsEverySquareItCanStandOn(t *testing.T) {
 	t.Parallel()
 	tr := open(5, ".....", "...#.")
 	tr.Doors = grid.NewDoorLayer(tr.Grid)
 	tr.Doors.Set(3, 0, grid.DoorClosed)
 	m := squeezer(grid.SizeLarge)
-	if mv := tr.Move(sq(1, 0), sq(2, 0), nil, m); mv.Blocked || !slices.Equal(mv.Opens, []grid.Square{sq(3, 0)}) || mv.CostDFt != 100 {
+	if mv := tr.Move(sq(1, 0), sq(2, 0), nil, m); mv.Blocked || len(mv.Opens) != 0 || mv.CostDFt != 100 {
 		t.Errorf("a door in the space: %+v", mv)
 	}
 	tr.Doors = nil

@@ -157,8 +157,9 @@ func TestSqueezeZeroHitPointsSendsABigMoverBackSqueezed(t *testing.T) {
 	}
 }
 
-// An ogre over a shut door is squeezed. Its move onto a space that still holds the door opens it, and the row says whole.
-func TestSqueezeAMoveThatOpensTheDoorUnderItLeavesItWhole(t *testing.T) {
+// An ogre over a shut door is squeezed. Its move onto a space that still has the door in it does without its square: the door
+// stays shut and the row says squeezed.
+func TestSqueezeAMoveOverAShutDoorOpensItOnlyWhenItIsNeeded(t *testing.T) {
 	t.Parallel()
 	f := newFogCave(t)
 	if _, err := f.h.pool.Exec(t.Context(), `UPDATE maps SET fog_enabled = false WHERE id = $1`, f.mapID); err != nil {
@@ -174,10 +175,40 @@ func TestSqueezeAMoveThatOpensTheDoorUnderItLeavesItWhole(t *testing.T) {
 	if _, err := f.move(t, f.master, "Ogro", 16, 3); err != nil { // a walk, not a placement: (16..17, 3..4) holds the door
 		t.Fatalf("the ogre's walk over the door error = %v", err)
 	}
-	if got := f.doorAt(t, 17, 3); got != grid.DoorOpen {
-		t.Errorf("the door is %v after the move, want open", got)
+	if got := f.doorAt(t, 17, 3); got != grid.DoorClosed {
+		t.Errorf("the door is %v after the move, want shut", got)
 	}
-	if ogre := f.who(t, f.master, "Ogro"); ogre.GetSqueezed() || len(ogre.GetSqueezedSquares()) != 0 {
-		t.Errorf("after the door opened the ogre reads squeezed %v", ogre.GetSqueezedSquares())
+	if ogre := f.who(t, f.master, "Ogro"); !squeezedOn(ogre, [2]int32{16, 3}, [2]int32{16, 4}, [2]int32{17, 4}) {
+		t.Errorf("beside the shut door the ogre reads squeezed %v %v", ogre.GetSqueezed(), ogre.GetSqueezedSquares())
+	}
+}
+
+// On a map with fog a big creature goes along a passage with a shut door in its side wall: the door stays shut, the map's
+// layers do not change, so nobody sees what is behind it, and the log has no line of a door.
+func TestSqueezeAWalkAlongAPassageOpensNoDoorInItsSideWall(t *testing.T) {
+	t.Parallel()
+	f := newFogCave(t)
+	e := f.spaceFight(t) // the ogre on (16, 2)
+	f.aim(t, map[string][2]int32{"Pensantus": {21, 6}, "Brisa": {22, 6}, "Escudeiro": {20, 6}, "Goblin 1": {19, 6}, "Goblin 2": {18, 6}, "Goblin 3": {17, 6}})
+	var wall []*mapsv1.MapSquare
+	for col := int32(16); col <= 22; col++ {
+		if col != 19 {
+			wall = append(wall, &mapsv1.MapSquare{Col: col, Row: 3})
+		}
+	}
+	f.paint(t, mapsv1.MapLayer_MAP_LAYER_WALL, 1, wall...)
+	f.paint(t, doorLayer, int32(mapsv1.DoorState_DOOR_STATE_CLOSED), &mapsv1.MapSquare{Col: 19, Row: 3})
+	was := f.layersRevision(t)
+	if _, err := f.move(t, f.master, "Ogro", 21, 2); err != nil {
+		t.Fatalf("the ogre's walk along the passage error = %v", err)
+	}
+	if ogre := f.who(t, f.master, "Ogro"); ogre.GetCol() != 21 || ogre.GetRow() != 2 {
+		t.Errorf("the ogre stands on (%d, %d), want (21, 2)", ogre.GetCol(), ogre.GetRow())
+	}
+	if got := f.doorAt(t, 19, 3); got != grid.DoorClosed || f.layersRevision(t) != was {
+		t.Errorf("the door is %v and the layers changed %v, want shut and as they were", got, f.layersRevision(t) != was)
+	}
+	if lines := doorLines(f.log(t, f.master, e)); len(lines) != 0 {
+		t.Errorf("the log says a door was opened: %v", lines)
 	}
 }

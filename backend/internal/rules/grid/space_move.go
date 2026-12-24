@@ -9,7 +9,7 @@ import "slices"
 func (m Mover) space(at Square) Space { return Space{At: at, Side: m.Side} }
 
 // maySqueeze is the one place that decides whether a mover squeezes.
-func (m Mover) maySqueeze() bool { return m.Squeezes && m.Side > 1 }
+func (m Mover) maySqueeze() bool { return (m.Squeezes || m.ThroughWalls) && m.Side > 1 }
 
 // stride is one step of a move: the line's step of the stored square, the
 // space before and after it, and the squares it newly takes, in reading order:
@@ -20,10 +20,10 @@ type stride struct {
 	entered       []Square
 }
 
-// stride is the step that takes the stored square from at along s. Its entered
+// stride is the step along s of a mover that holds the space before. Its entered
 // squares are written into buf.
-func (m Mover) stride(at Square, s Step, buf []Square) stride {
-	st := stride{Step: s, before: m.space(at), after: m.space(s.Square), entered: buf[:0]}
+func (m Mover) stride(before Space, s Step, buf []Square) stride {
+	st := stride{Step: s, before: before, after: m.space(s.Square), entered: buf[:0]}
 	n := st.after.side()
 	for i := range n * n {
 		if sq := st.after.square(i); !st.before.Has(sq) {
@@ -49,8 +49,8 @@ const everyBlock = 1<<blocksPerSpace - 1
 func (f footing) has(i int) bool { return !f.squeezed || f.blocks&(1<<i) != 0 }
 
 // tread is a step judged: why it cannot be taken, and what taking it does.
-// For a step that ends squeezed, after holds only the squares that are no
-// solid ground, and entered only the newly taken ones of those.
+// For a step that ends squeezed, after holds neither the solid squares nor the
+// closed doors that stay shut, and entered only the newly taken ones of the rest.
 type tread struct {
 	stride
 	by       StopReason
@@ -59,6 +59,8 @@ type tread struct {
 	// met are the creatures charged once up to this step (charge).
 	met     []uint16
 	footing footing
+	// opens are the closed doors opened up to this step (opening).
+	opens []Square
 }
 
 // pace is a mover on its way along a line.
@@ -68,32 +70,35 @@ type pace struct {
 	m   Mover
 	at  Square
 	footing
-	buf []Square // the squares the current step newly enters
-	cur tread    // the step being judged
-	met []uint16 // the creatures charged once by the steps taken
+	held  Space    // the space as the mover holds it on at
+	buf   []Square // the squares the current step newly enters
+	cur   tread    // the step being judged
+	met   []uint16 // the creatures charged once by the steps taken
+	opens []Square // the closed doors the steps taken opened
 }
 
 // pace starts the mover on the way from from.
 func (t Terrain) pace(from Square, occ Occupants, m Mover) pace {
 	n := m.space(from).side()
-	p := pace{t: t, occ: occ, m: m, at: from, buf: make([]Square, 0, n*n)}
+	p := pace{t: t, occ: occ, m: m, at: from, held: m.space(from), buf: make([]Square, 0, n*n)}
 	if m.maySqueeze() {
-		p.footing = t.startFooting(m.space(from))
+		p.held = t.Held(p.held)
+		p.footing = p.standing(p.held)
 	}
 	return p
 }
 
-// startFooting is how a mover that squeezes stands where it starts: squeezed
-// when its space has a solid square. The stored square does not say which
-// block a squeezed creature is in, so a move starts from any block free of
-// solid ground; with none, from any block at all, so that it can walk out.
-func (t Terrain) startFooting(s Space) footing {
-	if t.clear(s) {
+// standing is how a mover that squeezes stands where it did not walk to:
+// squeezed when its space has a solid square or a shut door. The stored square
+// does not say which block a squeezed creature is in, so a move starts from any
+// block free of both; with none, from any block at all, so that it can walk out.
+func (p *pace) standing(s Space) footing {
+	if s.offWhere(p.shut) == 0 {
 		return footing{}
 	}
 	f := footing{squeezed: true}
 	for i := range blocksPerSpace {
-		if t.clear(s.block(i)) {
+		if s.block(i).offWhere(p.shut) == 0 {
 			f.blocks |= 1 << i
 		}
 	}
@@ -103,30 +108,24 @@ func (t Terrain) startFooting(s Space) footing {
 	return f
 }
 
-// clear says whether no square of the space blocks movement.
-func (t Terrain) clear(s Space) bool { return s.offWhere(t.solid) == 0 }
-
 // take moves the mover along a step judged good.
-func (p *pace) take(tr *tread) { p.at, p.footing, p.met = tr.Square, tr.footing, tr.met }
+func (p *pace) take(tr *tread) {
+	p.at, p.held, p.footing, p.met, p.opens = tr.Square, tr.after, tr.footing, tr.met, tr.opens
+}
 
-// tread judges the next step of the line. A space with no solid square is
-// judged as a whole mover's is; else the mover, if it squeezes, takes the step
-// squeezed. A creature in the way refuses it either way.
+// tread judges the next step of the line: by the terrain and its doors, and then
+// by the creatures on the squares it takes.
 func (p *pace) tread(s Step) *tread {
 	tr := &p.cur
 	if p.m.Side <= 1 {
 		p.one(s)
 		return tr
 	}
-	*tr = tread{stride: p.m.stride(p.at, s, p.buf)}
-	judged := tr.entered
-	if p.squeezed { // it did not use all of the space it stood in
-		judged = tr.after.Squares()
-	}
-	if i := slices.IndexFunc(judged, p.t.solid); i >= 0 {
-		p.squeeze(tr, judged[i])
-	} else if p.slipsThrough(tr.stride) {
-		tr.hit, tr.by = s.Square, StopWall
+	*tr = tread{stride: p.m.stride(p.held, s, p.buf), opens: p.opens}
+	if p.m.maySqueeze() {
+		p.makeWay(tr)
+	} else {
+		p.whole(tr)
 	}
 	if tr.by == StopNone {
 		p.meet(tr)
@@ -134,34 +133,28 @@ func (p *pace) tread(s Step) *tread {
 	return tr
 }
 
-// squeeze judges a step whose space has a solid square, first: it is taken
-// squeezed when a block free of solid ground is reached from a block of the
-// step before, in a space all on the grid that is not pinched.
-func (p *pace) squeeze(tr *tread, first Square) {
-	var blocks uint8
-	off := tr.after.offWhere(p.t.solid)
-	if p.m.maySqueeze() && p.t.onGrid(tr.after) && !tr.after.pinched(off) {
-		for i := range blocksPerSpace {
-			if b := tr.after.block(i); p.reaches(tr.before, b) && p.t.clear(b) {
-				blocks |= 1 << i
-			}
-		}
-	}
-	if blocks == 0 {
-		p.refuse(tr, first)
+// whole judges the step of a bigger mover that never squeezes: any solid square it newly takes refuses it, and it opens
+// every closed door of its space, those it already stood over too.
+func (p *pace) whole(tr *tread) {
+	if i := slices.IndexFunc(tr.entered, p.t.solid); i >= 0 {
+		tr.hit, tr.by = tr.entered[i], p.t.blockedBy(tr.entered[i])
 		return
 	}
-	tr.footing = footing{squeezed: true, blocks: blocks}
-	tr.after.off = off
-	tr.entered = slices.DeleteFunc(tr.entered, p.t.solid)
+	tr.opens = p.t.openedUnder(p.opens, tr.after)
 }
 
-// refuse says why a step with a solid square, first, and no block to take is
-// refused: a locked door, for a mover that squeezes, in a block it reaches and
-// that only doors close; else what the first square is.
-func (p *pace) refuse(tr *tread, first Square) {
-	tr.hit, tr.by = first, p.t.blockedBy(first)
-	if !p.m.maySqueeze() || !p.t.onGrid(tr.after) { // no door gives room over the edge
+// refuse says why a step that no way makes is refused: a locked door in a block
+// the mover reaches and that only doors close; else what the first solid square is.
+func (p *pace) refuse(tr *tread) {
+	tr.hit, tr.by = tr.Square, StopWall // it slips between two squares that close a corner
+	judged := tr.entered
+	if p.squeezed { // it did not use all of the space it stood in
+		judged = tr.after.Squares()
+	}
+	if i := slices.IndexFunc(judged, p.t.solid); i >= 0 {
+		tr.hit, tr.by = judged[i], p.t.blockedBy(judged[i])
+	}
+	if !p.t.onGrid(tr.after) { // no door gives room over the edge
 		return
 	}
 	for i := range blocksPerSpace {
@@ -200,7 +193,7 @@ func (p *pace) one(s Step) {
 	// Field by field: clearing the whole tread costs as much as judging it.
 	tr.Step, tr.after.At, tr.entered = s, s.Square, p.buf
 	tr.occupied, tr.by = p.t.oneStep(s, p.occ, p.m)
-	tr.hit, tr.met = s.Square, p.met
+	tr.hit, tr.met, tr.opens = s.Square, p.met, p.t.opened(p.opens, tr.entered)
 	if tr.occupied {
 		tr.occupied, tr.met = charge(p.occ, tr.entered, p.met)
 	}
@@ -312,29 +305,13 @@ func appendNew(list []Square, sq Square) []Square {
 	return append(list, sq)
 }
 
-// endBlock says why the mover cannot end its move with the space, or StopNone,
-// and whether it ends squeezed: it stands squeezed and the space has a solid
-// square and a block free of them. Then the other squares are judged, else all
-// of the space, a closed door aside. The squares it started on count as any
-// other.
-func (t Terrain) endBlock(s Space, squeezed bool, occ Occupants, m Mover) (bool, StopReason) {
-	if squeezed {
-		if held, room := t.stand(s, t.solid); room == RoomSqueezed {
-			return true, t.blockIn(held, occ, m, true)
-		}
+// endBlock says why the mover cannot end its move with the space it holds there,
+// or StopNone. The squares it started on count as any other.
+func (t Terrain) endBlock(held Space, occ Occupants, m Mover) StopReason {
+	if m.ThroughWalls { // walls stop it nowhere, a door that does not open does
+		t = t.doorsOnly()
 	}
-	return false, t.blockIn(s, occ, m, true)
-}
-
-// SqueezedAt says whether a mover whose move ended with its stored square on at
-// is squeezed there: it squeezes, and the terrain lets it stand there only so.
-// It is Move.Squeezed for where a MoveUntil ended.
-func (t Terrain) SqueezedAt(at Square, m Mover) bool {
-	if !m.maySqueeze() {
-		return false
-	}
-	_, room := t.stand(m.space(at), t.solid)
-	return room == RoomSqueezed
+	return t.blockIn(held, occ, m, true)
 }
 
 // mostSurface is the surface most of the squares a bigger mover holds after a

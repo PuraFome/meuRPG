@@ -65,8 +65,7 @@ type Drag struct {
 	// At is the stored square of the dragged creature and Side the side of its space.
 	At   grid.Square
 	Side int
-	// PassesWalls says the walk goes through walls, as the master's free walk does: the doors it opens are those of the
-	// line over the grid and the doors alone.
+	// PassesWalls says the walk goes through walls, as the master's free walk does (grid.Mover.ThroughWalls).
 	PassesWalls bool
 }
 
@@ -156,23 +155,9 @@ func (d Drag) MayLeave(sq grid.Square, walking bool) bool {
 
 // opened is t with the closed doors the grappler's walk from From to To opens read as open.
 func (d Drag) opened(t grid.Terrain) grid.Terrain {
-	walk := t
-	if d.PassesWalls {
-		walk = grid.Terrain{Grid: t.Grid, Doors: t.Doors}
-	}
-	opens := walk.Move(d.From, d.To, grid.OccupantMap{}, d.Mover).Opens
-	if len(opens) == 0 {
-		return t
-	}
-	doors, err := grid.DecodeDoorLayer(t.Grid, t.Doors.Encode())
-	if err != nil {
-		return t
-	}
-	for _, sq := range opens {
-		doors.Set(sq.Col, sq.Row, grid.DoorOpen)
-	}
-	t.Doors = doors
-	return t
+	walker := d.Mover
+	walker.ThroughWalls = d.PassesWalls
+	return t.WithOpened(t.Move(d.From, d.To, grid.OccupantMap{}, walker).Opens)
 }
 
 func boolRank(b bool) int {

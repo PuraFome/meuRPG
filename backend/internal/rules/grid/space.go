@@ -186,10 +186,14 @@ func (t Terrain) Stand(s Space) (Space, Room) {
 	return t.stand(s, func(sq Square) bool { return !t.Standable(sq) })
 }
 
-// Held is the space as a walk holds it on a square: squeezed where Stand would squeeze it, a closed door read as
-// open, since the walk opens it. A space with no room there, and every space on a zero Terrain, is whole.
+// Held is the space as a walk holds it on a square: as Stand says, and with no such room as it would be with the closed
+// doors open, since the walk that needs their squares opens them (HeldAlong says it for each step of a walk). A space with
+// no room there either, and every space on a zero Terrain, is whole.
 func (t Terrain) Held(s Space) Space {
-	held, _ := t.stand(s, t.solid)
+	held, room := t.Stand(s)
+	if room == RoomNone {
+		held, _ = t.stand(s, t.solid)
+	}
 	return held
 }
 
@@ -282,7 +286,7 @@ func SpaceLeavesReach(from, to Square, side int, reactor Space, reachFt int) Rea
 }
 
 // SpaceLeavesReach is SpaceLeavesReach over the terrain: a mover of side above 1 is measured at each step with the
-// squares it holds there (Held).
+// squares it holds there (Held, HeldAlong).
 func (t Terrain) SpaceLeavesReach(from, to Square, side int, reactor Space, reachFt int) Reaction {
 	mover := Space{Side: side}
 	inside := func(at Square) bool {
@@ -300,9 +304,9 @@ func (t Terrain) SpaceLeavesReach(from, to Square, side int, reactor Space, reac
 	if found {
 		last = from
 	}
-	for _, s := range Line(from, to) {
-		if inside(s.Square) {
-			last, found = s.Square, true
+	for _, held := range t.HeldAlong(mover.MoveTo(from), LineSquares(from, to)) {
+		if SpaceRangeFt(reactor, held) <= reachFt {
+			last, found = held.At, true
 		}
 	}
 	return Reaction{Leaves: found, LastInReach: last}

@@ -15,8 +15,8 @@ func squeezing(size grid.Size) grid.Mover {
 
 func at(col, row int) grid.Square { return grid.Square{Col: col, Row: row} }
 
-// A push goes on squeezed where only a smaller space is left; a shut door under the start never stops it, one it would
-// newly enter does.
+// A push goes on squeezed where only a smaller space is left, past a shut door too, which stays shut; one that every way
+// of going on needs stops it.
 func TestSpaceSqueezePush(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -27,7 +27,8 @@ func TestSpaceSqueezePush(t *testing.T) {
 	}{
 		{"its far side meets a wall", []grid.Square{at(7, 3)}, nil, PushPlan{To: at(6, 2)}},
 		{"over a shut door", nil, &grid.Square{Col: 5, Row: 2}, PushPlan{To: at(6, 2)}},
-		{"into a shut door", nil, &grid.Square{Col: 7, Row: 2}, PushPlan{To: at(5, 2), Short: true}},
+		{"past a shut door", nil, &grid.Square{Col: 7, Row: 2}, PushPlan{To: at(6, 2)}},
+		{"into a shut door", []grid.Square{at(6, 3), at(7, 3)}, &grid.Square{Col: 6, Row: 2}, PushPlan{To: at(5, 2), Short: true}},
 	} {
 		terrain := terrainWith(tc.walls...)
 		if tc.door != nil {

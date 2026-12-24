@@ -33,6 +33,8 @@ func CutShort(t grid.Terrain, from grid.Space, st grid.Stopped, bodies []Body, m
 	if n > 0 {
 		to = st.Entered[n-1]
 	}
-	way := from.SquaresAt(st.Entered[:n]...)
-	return to, slices.DeleteFunc(slices.Clone(st.Opens), func(sq grid.Square) bool { return !slices.Contains(way, sq) })
+	held := t.HeldAlong(from, st.Entered[:n]) // a door is open from the step that took its square
+	return to, slices.DeleteFunc(slices.Clone(st.Opens), func(sq grid.Square) bool {
+		return !slices.ContainsFunc(held, func(s grid.Space) bool { return s.Has(sq) })
+	})
 }

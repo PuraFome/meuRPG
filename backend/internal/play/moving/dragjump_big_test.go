@@ -216,7 +216,8 @@ func TestADragThroughTheDoorsItsWalkOpens(t *testing.T) {
 	if terrain.Doors.Get(4, 3) != grid.DoorClosed {
 		t.Error("the drag changed the terrain it was given")
 	}
-	terrain.Walls.Set(3, 3, true) // on the line from (0, 3), before the door
+	terrain.Walls.Set(3, 3, true) // on the line from (0, 3), before the doors
+	terrain.Walls.Set(3, 4, true)
 	d.From, d.Plan, d.Real, d.PassesWalls = cell(0, 3), terrain, terrain, true
 	if sq, ok = d.Place(true, func(grid.Square) bool { return true }); !ok || sq != cell(4, 3) || !d.MayLeave(sq, true) {
 		t.Errorf("through the wall the held creature ends on %v, %v; want (4, 3)", sq, ok)
