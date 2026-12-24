@@ -289,10 +289,11 @@ func (s *Service) effectsToCombat(ctx context.Context, c *combatTx, all, added [
 	if err := s.carriedToCombat(ctx, c, all, added); err != nil {
 		return err
 	}
-	var ids []string
+	// Every character that joined is worked out again: its exhaustion comes from its vitals.
+	var ids, touched []string
 	for _, a := range added {
 		if backedByCharacter(a) {
-			ids = append(ids, a.CharacterID)
+			ids, touched = append(ids, a.CharacterID), append(touched, a.ID)
 		}
 	}
 	if len(ids) == 0 {
@@ -306,7 +307,6 @@ func (s *Service) effectsToCombat(ctx context.Context, c *combatTx, all, added [
 	if err != nil {
 		return err
 	}
-	var touched []string
 	for _, r := range rows {
 		i := slices.IndexFunc(added, func(a playdb.Combatant) bool { return a.CharacterID == r.CharacterID && backedByCharacter(a) })
 		if i < 0 {
@@ -314,13 +314,6 @@ func (s *Service) effectsToCombat(ctx context.Context, c *combatTx, all, added [
 		}
 		if err := s.bringEffectIn(ctx, c, fight, all, added[i], r); err != nil {
 			return err
-		}
-		touched = append(touched, added[i].ID)
-	}
-	// Every character that joined is worked out again: its exhaustion comes from its vitals.
-	for _, a := range added {
-		if backedByCharacter(a) {
-			touched = append(touched, a.ID)
 		}
 	}
 	slices.Sort(touched)

@@ -327,6 +327,7 @@ internal/play/combat_view.go (combatViewer).owns flag 1 # permanent: a combatVie
 internal/play/combat_view.go (combatViewer).picksAnyWeapon flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).placesFreely flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).readsEffectDC flag 1 # permanent: a combatViewer question
+internal/play/combat_view.go (combatViewer).readsEveryCaster flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).readsEveryConcentrationOf flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).readsFailureCause flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).readsHitPointsOf flag 1 # permanent: a combatViewer question

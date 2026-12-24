@@ -47,7 +47,7 @@ ORDER BY started_at, id;
 
 -- name: ListSpellCastIDs :many
 -- Which of the ids are casts.
-SELECT id FROM spell_casts WHERE id = ANY(sqlc.arg(ids)::UUID[]);
+SELECT id FROM spell_casts WHERE id = ANY(sqlc.arg(ids)::UUID[]) ORDER BY id;
 
 -- name: ListSessionSpellCasts :many
 -- The session's casts, newest first: the log.

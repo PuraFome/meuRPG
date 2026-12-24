@@ -91,7 +91,7 @@ func (s *Service) effectViewerFor(ctx context.Context, m authz.Membership, d *en
 	}
 	d = d.asTold(v)
 	ev := &effectViewer{s: s, m: m, v: v, d: d, content: content, names: names, byID: combatantsByID(d.cs)}
-	if !v.master {
+	if !v.readsEveryCaster() {
 		if ev.castGroups, err = s.castGroupsOf(ctx, d.states); err != nil {
 			return nil, s.dbError(ctx, "find the casts of the effects", err)
 		}

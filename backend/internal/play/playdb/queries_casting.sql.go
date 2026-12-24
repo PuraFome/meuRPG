@@ -781,7 +781,7 @@ func (q *Queries) ListSessionSpellCasts(ctx context.Context, arg ListSessionSpel
 }
 
 const listSpellCastIDs = `-- name: ListSpellCastIDs :many
-SELECT id FROM spell_casts WHERE id = ANY($1::UUID[])
+SELECT id FROM spell_casts WHERE id = ANY($1::UUID[]) ORDER BY id
 `
 
 // Which of the ids are casts.
