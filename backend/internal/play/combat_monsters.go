@@ -171,8 +171,8 @@ func (s *Service) monstersWrite(ctx context.Context, c *combatTx, call addMonste
 		// Typed, so the app says it in words instead of guessing from an invalid argument.
 		return nil, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TOO_MANY_COMBATANTS, fmt.Sprintf("a combat has at most %d combatants", maxCombatants))
 	}
-	batch := monsterBatch{creatureKey: call.creatureKey, name: call.name, count: call.count, hp: call.hp}
-	parts, batchItems, err := s.planMonsters(ctx, c, call.m, []monsterBatch{batch}, call.rolled, call.hidden)
+	batch := monsterBatch{creatureKey: call.creatureKey, name: call.name, count: call.count, hp: call.hp, hidden: call.hidden}
+	parts, batchItems, err := s.planMonsters(ctx, c, call.m, []monsterBatch{batch}, call.rolled)
 	if err != nil {
 		return nil, err
 	}
@@ -230,6 +230,7 @@ type monsterBatch struct {
 	creatureKey, name string
 	count             int
 	hp                link.MonsterHitPoints
+	hidden            bool
 }
 
 // planMonsters makes, inside the change's transaction, the NPC of each creature (made the
@@ -237,7 +238,7 @@ type monsterBatch struct {
 // to add and, per batch, each monster's hit points (and dice, when rolled). The hit dice of
 // every monster are rolled here, before addParticipants rolls the d20 of their initiative. The
 // same code serves AddMonsters and a start with monsters (StartEncounter).
-func (s *Service) planMonsters(ctx context.Context, c *combatTx, m authz.Membership, batches []monsterBatch, rolled, hidden bool) ([]planned, [][]monsterItem, error) {
+func (s *Service) planMonsters(ctx context.Context, c *combatTx, m authz.Membership, batches []monsterBatch, rolled bool) ([]planned, [][]monsterItem, error) {
 	parts := make([]planned, 0, len(batches))
 	all := make([][]monsterItem, 0, len(batches))
 	for _, b := range batches {
@@ -259,7 +260,7 @@ func (s *Service) planMonsters(ctx context.Context, c *combatTx, m authz.Members
 			}
 			points[i] = int(items[i].HitPoints)
 		}
-		parts = append(parts, planned{char: npc, count: b.count, hidden: hidden, name: b.name, hitPoints: points})
+		parts = append(parts, planned{char: npc, count: b.count, hidden: b.hidden, name: b.name, hitPoints: points})
 		all = append(all, items)
 	}
 	return parts, all, nil
@@ -287,8 +288,13 @@ func (s *Service) rollMonsterHitPoints(hp link.MonsterHitPoints) (monsterItem, e
 // 10-copy limit: it is the whole encounter), a creature once, and the modes. It reads the
 // creatures' hit points, so nothing reads through the pool inside the transaction.
 type startMonsters struct {
-	batches        []monsterBatch
-	rolled, hidden bool
+	batches []monsterBatch
+	rolled  bool
+}
+
+// allHidden says no player may see any monster of the start.
+func (m startMonsters) allHidden() bool {
+	return !slices.ContainsFunc(m.batches, func(b monsterBatch) bool { return !b.hidden })
 }
 
 // count is how many monsters the start brings.
@@ -303,7 +309,7 @@ func (m startMonsters) count() int {
 // startMonsters reads the monsters of a StartEncounter request: the hit points mode, the
 // number of groups, and each group in turn.
 func (s *Service) startMonsters(ctx context.Context, campaignID string, req *playv1.StartEncounterRequest) (startMonsters, error) {
-	out := startMonsters{hidden: req.MonstersHidden == nil || req.GetMonstersHidden()}
+	var out startMonsters
 	var err error
 	if out.rolled, err = rolledHitPoints(req.GetMonsterHitPoints(), "monster_hit_points"); err != nil {
 		return startMonsters{}, err
@@ -318,6 +324,7 @@ func (s *Service) startMonsters(ctx context.Context, campaignID string, req *pla
 		if err != nil {
 			return startMonsters{}, err
 		}
+		b.hidden = battleplan.StartsHidden(g, req.MonstersHidden)
 		out.batches = append(out.batches, b)
 	}
 	return out, nil
@@ -375,7 +382,7 @@ func (s *Service) joinStart(ctx context.Context, c *combatTx, m authz.Membership
 	before := countPlanned(parts) // the combatants ahead of the monsters in the order of insertion
 	var items [][]monsterItem
 	if len(mon.batches) > 0 {
-		mparts, batchItems, err := s.planMonsters(ctx, c, m, mon.batches, mon.rolled, mon.hidden)
+		mparts, batchItems, err := s.planMonsters(ctx, c, m, mon.batches, mon.rolled)
 		if err != nil {
 			return nil, err
 		}
@@ -395,15 +402,17 @@ func (s *Service) joinStart(ctx context.Context, c *combatTx, m authz.Membership
 			all = append(all, it)
 		}
 	}
+	// The players' view changes unless every monster of the start is hidden from them.
+	hidden := mon.allHidden()
 	// The master's line lists each monster with its dice and faces, which is more than
 	// one event's payload holds for a big start: it is written as several lines, each
 	// with as many monsters as fit.
 	for at := 0; at < len(all); {
 		n := fitPrefix(len(all)-at, func(count int) bool {
-			body, err := json.Marshal(actionEvent{Round: c.enc.Round, Monsters: &monstersEvent{Rolled: mon.rolled, Hidden: mon.hidden, Count: count, Items: all[at : at+count]}})
+			body, err := json.Marshal(actionEvent{Round: c.enc.Round, Monsters: &monstersEvent{Rolled: mon.rolled, Hidden: hidden, Count: count, Items: all[at : at+count]}})
 			return err == nil && len(body) <= eventPayloadBudget
 		})
-		ev := monstersEvent{Rolled: mon.rolled, Hidden: mon.hidden, Count: n, Items: all[at : at+n]}
+		ev := monstersEvent{Rolled: mon.rolled, Hidden: hidden, Count: n, Items: all[at : at+n]}
 		if err := insertEvent(ctx, c, eventCombatantsAdded, &m.UserID, nil, actionEvent{Round: c.enc.Round, Monsters: &ev}); err != nil {
 			return nil, err
 		}

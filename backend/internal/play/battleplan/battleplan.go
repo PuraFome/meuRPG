@@ -129,6 +129,15 @@ func Entries(c *rules.Content, in []*playv1.MonsterGroup, unknown func(key strin
 	return entries, base, nil
 }
 
+// StartsHidden says whether a kind of a started encounter starts hidden from the players: its
+// own switch, else the start's one for all the kinds, else hidden, as any new NPC.
+func StartsHidden(g *playv1.MonsterGroup, forAll *bool) bool {
+	if g.Hidden != nil {
+		return g.GetHidden()
+	}
+	return forAll == nil || *forAll
+}
+
 // SummaryOf is a creature as a list row shows it (the bestiary's CreatureSummary).
 func SummaryOf(e rules.CreatureEntry) *rulesv1.CreatureSummary {
 	return &rulesv1.CreatureSummary{
