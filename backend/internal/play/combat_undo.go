@@ -941,6 +941,9 @@ func (s *Service) takeBack(ctx context.Context, c *combatTx, kind string, ev act
 	if err := u.readiedUseBack(ctx, kind, ev); err != nil {
 		return nil, err
 	}
+	if err := giveHoldsBack(ctx, c, ev.EndedHolds); err != nil {
+		return nil, err
+	}
 	return u.vitals, nil
 }
 

@@ -268,6 +268,7 @@ type combatTx struct {
 	// hpBefore is the hit points of the combatants before an undoable change, to keep what it left (Holds).
 	hpBefore      map[string]hpState
 	endedEffects  []playdb.CombatantState
+	endedHolds    []playdb.CombatHold // the grapples the change ended (pruneHolds)
 	endedLines    []string
 	followUps     []effectRef
 	followUpLines []string
@@ -746,7 +747,7 @@ func withEndedEffects(c *combatTx, payload any) any {
 	if !ok || !slices.Contains(undoableKinds, c.kind) {
 		return payload
 	}
-	ev.MadeHold = c.madeHold
+	ev.MadeHold, ev.EndedHolds = c.madeHold, c.endedHolds
 	if len(c.endedEffects) > 0 {
 		ev.Restore, ev.EndedLines, ev.FollowUps, ev.FollowUpLines = c.endedEffects, c.endedLines, c.followUps, c.followUpLines
 		ev.TempCleared = c.tempCleared

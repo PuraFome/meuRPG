@@ -87,6 +87,9 @@ func (s *Service) answerCreatureRider(ctx context.Context, c *combatTx, m authz.
 	if statblock.TooBig(plan.HitCondition, target.Size) {
 		c.warn.Note(rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_ATTACK_GRAPPLE_SIZE, Breaker: attacker.ID, Target: target.ID, MaxSize: plan.HitCondition.MaxSize})
 	}
+	if err := noteGripAtApply(ctx, c, plan, attacker.ID, target.ID, conv.OrZero(row.PendingID)); err != nil {
+		return err
+	}
 	if err := c.settleRules(ctx, attacker.ID, nil); err != nil { // what the request confirmed is on c.warn already
 		return err
 	}
@@ -189,27 +192,9 @@ func (s *Service) decorateCreatureRiders(ctx context.Context, m authz.Membership
 		if !ok {
 			continue
 		}
-		decorateHitOffer(o, plan, reminder)
+		statblock.DecorateOffer(o, plan, reminder)
 	}
 	return nil
-}
-
-// decorateHitOffer writes on an offer what the stat block says of its attack.
-func decorateHitOffer(o *playv1.HitRiderOffer, plan rules.ActionPlan, reminder bool) {
-	o.ActionNamePt = statblock.Name(plan)
-	if reminder {
-		o.Text, o.NoDamage = plan.Text, plan.Figures.None
-		return
-	}
-	if plan.Hit.More {
-		o.Text = plan.Text
-	}
-	if sv := plan.Save; sv != nil {
-		o.SaveDc, o.ConditionKey, o.ConditionNamePt = conv.Int32(sv.DC), sv.ConditionKey, sv.ConditionNamePT
-	}
-	if hc := plan.HitCondition; hc != nil {
-		o.EscapeDc, o.ConditionKey, o.ConditionNamePt = conv.Int32(hc.EscapeDC), hc.ConditionKey, hc.ConditionNamePT
-	}
 }
 
 // chainReminder: closing a reminder is no action, so it never closes the chain: the undo goes on to the action before

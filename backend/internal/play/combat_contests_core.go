@@ -78,7 +78,6 @@ const (
 
 // The condition keys and the skills the contests read.
 const (
-	condGrappled   = "condition:grappled"
 	condProne      = "condition:prone"
 	condPoisoned   = "condition:poisoned"
 	condBlinded    = "condition:blinded"

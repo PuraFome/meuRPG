@@ -877,6 +877,63 @@ func (q *Queries) ListUnansweredContestsOf(ctx context.Context, arg ListUnanswer
 	return items, nil
 }
 
+const restoreHold = `-- name: RestoreHold :execrows
+INSERT INTO combat_holds (grappled_id, encounter_id, grappler_id, escape_dc, created_at, taken_ft, action_key, restrained)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+ON CONFLICT (grappled_id) DO NOTHING
+`
+
+type RestoreHoldParams struct {
+	GrappledID  string
+	EncounterID string
+	GrapplerID  string
+	EscapeDc    *int32
+	CreatedAt   time.Time
+	TakenFt     int32
+	ActionKey   *string
+	Restrained  bool
+}
+
+// The undo of what ended a hold puts its row back as it was, unless the creature was taken again since.
+func (q *Queries) RestoreHold(ctx context.Context, arg RestoreHoldParams) (int64, error) {
+	result, err := q.db.Exec(ctx, restoreHold,
+		arg.GrappledID,
+		arg.EncounterID,
+		arg.GrapplerID,
+		arg.EscapeDc,
+		arg.CreatedAt,
+		arg.TakenFt,
+		arg.ActionKey,
+		arg.Restrained,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const rollPassedRule = `-- name: RollPassedRule :one
+SELECT EXISTS (
+    SELECT 1 FROM session_events e
+    WHERE e.encounter_id = $1 AND e.kind = 'attack_rolled' AND e.payload->>'pending_id' = $2::TEXT
+      AND e.payload->'rules_passed' @> jsonb_build_array($3::INT4)
+)
+`
+
+type RollPassedRuleParams struct {
+	EncounterID *string
+	Pending     string
+	Rule        int32
+}
+
+// Whether the attack roll that made the pending damage went past the rule.
+func (q *Queries) RollPassedRule(ctx context.Context, arg RollPassedRuleParams) (bool, error) {
+	row := q.db.QueryRow(ctx, rollPassedRule, arg.EncounterID, arg.Pending, arg.Rule)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const setCombatantPlace = `-- name: SetCombatantPlace :exec
 UPDATE combatants
 SET grid_col = $2, grid_row = $3, cover_mark = $4

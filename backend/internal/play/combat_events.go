@@ -924,6 +924,8 @@ type actionEvent struct {
 	RulesCoverRestricted bool     `json:"rules_cover_restricted,omitempty"`
 	RulesCoverSeenBy     []string `json:"rules_cover_seen_by,omitempty"`
 	RuleBreaker          string   `json:"rule_breaker_id,omitempty"`
+	// EndedHolds are the grapples the action ended, as their rows were: its undo puts them back (#1476).
+	EndedHolds []playdb.CombatHold `json:"ended_holds,omitempty"`
 }
 
 // markState is a Hunter's Mark as its row was (combatant_states, of the kind

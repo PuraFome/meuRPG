@@ -17,7 +17,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
-	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -98,48 +97,6 @@ func spendAction(ctx context.Context, c *combatTx, who playdb.Combatant) error {
 	return nil
 }
 
-// applyGrapple makes the target Grappled by the grappler, restrained too when the grip says so and the target is not
-// immune, and keeps who holds it; UpsertHold says when taken_ft is not 0.
-func applyGrapple(ctx context.Context, c *combatTx, grappler, target playdb.Combatant, escapeDC *int32, madeBy string, action *string, restrains bool) error {
-	old, err := holdOfGrappled(ctx, c, target.ID)
-	if err != nil {
-		return err
-	}
-	if restrains {
-		immune, err := c.immuneToCondition(ctx, target, condRestrained)
-		if err != nil {
-			return err
-		}
-		restrains = !immune
-	}
-	conditions, byHold := statblock.Restraint(withCondition(target.Conditions, condGrappled), target.EffectConditions, old.Restrained, restrains)
-	if err := setConditionsOf(ctx, c, target, conditions); err != nil {
-		return err
-	}
-	ft, _ := distanceFt(grappler, target)
-	if err := c.q.UpsertHold(ctx, playdb.UpsertHoldParams{
-		GrappledID: target.ID, EncounterID: c.enc.ID, GrapplerID: grappler.ID, EscapeDc: escapeDC, CreatedAt: c.now, ActionKey: action, Restrained: byHold, MadeBy: madeBy, ReachRule: int32(playv1.MasterRule_MASTER_RULE_REACH), Feet: ft,
-	}); err != nil {
-		return fmt.Errorf("keep the hold: %w", err)
-	}
-	return nil
-}
-
-// releaseHold ends a grapple: the condition, the restraint the hold gave and the hold go.
-func releaseHold(ctx context.Context, c *combatTx, grappled playdb.Combatant) error {
-	h, err := holdOfGrappled(ctx, c, grappled.ID)
-	if err != nil {
-		return err
-	}
-	if err := setConditionsOf(ctx, c, grappled, statblock.LetGo(grappled.Conditions, grappled.EffectConditions, h.Restrained)); err != nil {
-		return err
-	}
-	if err := c.q.DeleteHold(ctx, grappled.ID); err != nil {
-		return fmt.Errorf("end the hold: %w", err)
-	}
-	return nil
-}
-
 // winnerKey is a contest's winner as the table stores it.
 func winnerKey(w combat.ContestWinner) string {
 	switch w {
@@ -162,7 +119,7 @@ func settleContest(ctx context.Context, c *combatTx, row playdb.CombatContest, w
 		if !won {
 			return contestResolved, contestLineGrappleFailed, nil
 		}
-		if immune, err := c.immuneToCondition(ctx, defender, "condition:grappled"); err != nil || immune {
+		if immune, err := c.immuneToCondition(ctx, defender, condGrappled); err != nil || immune {
 			return contestResolved, contestLineGrappleFailed, err
 		}
 		return contestResolved, contestLineGrappled, applyGrapple(ctx, c, initiator, defender, row.EscapeDc, row.ID, nil, false)
@@ -170,7 +127,11 @@ func settleContest(ctx context.Context, c *combatTx, row playdb.CombatContest, w
 		if !won {
 			return contestResolved, contestLineEscapeFailed, nil
 		}
-		return contestResolved, contestLineEscaped, releaseHold(ctx, c, initiator)
+		hold, err := holdOfGrappled(ctx, c, initiator.ID)
+		if err != nil {
+			return "", "", err
+		}
+		return contestResolved, contestLineEscaped, releaseHold(ctx, c, initiator, hold)
 	case purposeShove:
 		if !won {
 			return contestResolved, contestLineShoveFailed, nil
@@ -1400,7 +1361,7 @@ func (s *Service) releaseTx(ctx context.Context, c *combatTx, m authz.Membership
 	if err := v.mayAct(grappler); err != nil {
 		return actionEvent{}, err
 	}
-	if err := releaseHold(ctx, c, grappled); err != nil {
+	if err := releaseHold(ctx, c, grappled, hold); err != nil {
 		return actionEvent{}, err
 	}
 	if err := touch(ctx, c); err != nil {
@@ -1526,6 +1487,7 @@ func (s *Service) pruneHolds(ctx context.Context, c *combatTx, gone string) erro
 		if !ends {
 			continue
 		}
+		c.endedHolds = append(c.endedHolds, h)
 		if err := endHold(ctx, c, by, h); err != nil {
 			return err
 		}
@@ -1537,7 +1499,7 @@ func (s *Service) pruneHolds(ctx context.Context, c *combatTx, gone string) erro
 // the fight, and the row goes either way.
 func endHold(ctx context.Context, c *combatTx, by map[string]playdb.Combatant, h playdb.CombatHold) error {
 	if grappled, ok := by[h.GrappledID]; ok {
-		return releaseHold(ctx, c, grappled)
+		return releaseHold(ctx, c, grappled, h)
 	}
 	if err := c.q.DeleteHold(ctx, h.GrappledID); err != nil {
 		return fmt.Errorf("end the hold: %w", err)

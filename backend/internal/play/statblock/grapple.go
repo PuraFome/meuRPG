@@ -6,6 +6,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -13,9 +14,10 @@ import (
 // The grapple of a hit over plain values (SRD 5.1, Monsters): who is too big for it, how many the attack holds at once,
 // and the restraint that comes with the hold and leaves with it.
 
+// The two conditions of a grapple.
 const (
-	condGrappled   = "condition:grappled"
-	condRestrained = "condition:restrained"
+	CondGrappled   = "condition:grappled"
+	CondRestrained = "condition:restrained"
 )
 
 // Hold is a grapple in force: who holds whom, and the action of the stat block that made it ("" for none).
@@ -55,27 +57,39 @@ func Held(targets []*playv1.AttackTargets, p *rules.MonsterPlan, sheet []link.At
 	}
 }
 
+// GripFull is the break of an attack whose grapple takes no other creature, nil when the target may be taken.
+func GripFull(holds []Hold, p rules.ActionPlan, attacker, target string) *rulewarn.Break {
+	if p.HitCondition == nil {
+		return nil
+	}
+	held := Full(holds, attacker, p.Key, p.HitCondition.MaxHeld, target)
+	if held == nil {
+		return nil
+	}
+	return &rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_ATTACK_ALREADY_HOLDS, Breaker: attacker, Target: target, Held: held}
+}
+
 // Restraint is what a creature's conditions are once a hold takes it, and whether the hold is what restrains it.
 // effects are the conditions a lasting effect gives it, byHold says the hold it was in restrained it, and gives that
 // the new one does. A restraint from before by another hand stays that hand's.
 func Restraint(conditions, effects []string, byHold, gives bool) ([]string, bool) {
 	out := slices.Clone(conditions)
-	had := slices.Contains(out, condRestrained)
+	had := slices.Contains(out, CondRestrained)
 	switch {
 	case gives && !had:
-		out = append(out, condRestrained)
-	case !gives && byHold && !slices.Contains(effects, condRestrained):
-		out = without(out, condRestrained)
+		out = append(out, CondRestrained)
+	case !gives && byHold && !slices.Contains(effects, CondRestrained):
+		out = without(out, CondRestrained)
 	}
-	return out, gives && (!had || byHold || slices.Contains(effects, condRestrained))
+	return out, gives && (!had || byHold || slices.Contains(effects, CondRestrained))
 }
 
 // LetGo is the conditions of a creature whose hold ended: it is grappled no more, and restrained no more when the hold
 // restrained it, unless a lasting effect does.
 func LetGo(conditions, effects []string, byHold bool) []string {
-	out := without(slices.Clone(conditions), condGrappled)
-	if byHold && !slices.Contains(effects, condRestrained) {
-		out = without(out, condRestrained)
+	out := without(slices.Clone(conditions), CondGrappled)
+	if byHold && !slices.Contains(effects, CondRestrained) {
+		out = without(out, CondRestrained)
 	}
 	return out
 }
