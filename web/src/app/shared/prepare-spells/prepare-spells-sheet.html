@@ -78,10 +78,12 @@
   }
 
   <div foot class="foot">
-    <p class="fine">
-      <mat-icon aria-hidden="true">info</mat-icon>
-      <span>{{ data.isMaster ? 'Não gasta a troca de ' + data.characterName + ' depois do descanso longo.' : 'Depois de salvar, só no próximo descanso longo.' }}</span>
-    </p>
+    @if (footnote(); as words) {
+      <p class="fine">
+        <mat-icon aria-hidden="true">info</mat-icon>
+        <span>{{ words }}</span>
+      </p>
+    }
     <div class="foot__buttons">
       <button matButton="outlined" type="button" class="mr-button--ink" [disabled]="saving()" (click)="close()">Cancelar</button>
       <button matButton="filled" type="button" [disabled]="saving() || !vm()" [attr.aria-busy]="saving()" (click)="save()">{{ saving() ? 'Salvando…' : 'Salvar magias' }}</button>

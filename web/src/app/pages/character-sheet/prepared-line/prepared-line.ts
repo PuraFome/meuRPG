@@ -80,7 +80,8 @@ export class PreparedLine {
       return 'none';
     }
     if (!this.window()) {
-      return 'later';
+      // Who can edit the sheet changes the list there at any time: the count stands alone.
+      return vm.canEdit ? 'none' : 'later';
     }
     if (vm.canPrepareSpells) {
       return 'change';

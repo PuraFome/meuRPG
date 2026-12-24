@@ -142,9 +142,20 @@ export class PrepareSpellsSheet {
     if (!vm) {
       return '';
     }
-    return this.data.isMaster
-      ? `${vm.classLine} · o mestre troca a qualquer momento`
-      : `${vm.characterName} · ${vm.classLine} · depois do descanso longo`;
+    if (this.data.isMaster) {
+      return `${vm.classLine} · o mestre troca a qualquer momento`;
+    }
+    const who = `${vm.characterName} · ${vm.classLine}`;
+    return vm.canEdit ? who : `${who} · depois do descanso longo`;
+  });
+
+  /** What the foot says of when the list changes; nothing to who can edit the sheet, or before the sheet is read. */
+  protected readonly footnote = computed(() => {
+    if (this.data.isMaster) {
+      return `Não gasta a troca de ${this.data.characterName} depois do descanso longo.`;
+    }
+    const vm = this.vm();
+    return vm && !vm.canEdit ? 'Depois de salvar, só no próximo descanso longo.' : '';
   });
 
   protected readonly count = computed(() => {
