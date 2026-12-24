@@ -178,9 +178,9 @@ describe('combat without a map', () => {
 
     it('names who can have left the reach: the one on turn, then each creature that took its order', () => {
       expect(offerMovers(at()).map((c) => c.id)).toEqual(['n', 'c']);
-      expect(offerMovers(at([owner, creature({ commanded: false }), g1])).map((c) => c.id)).toEqual([
-        'n',
-      ]);
+      expect(offerMovers(at([owner, creature({ commanded: false }), g1])).map((c) => c.id)).toEqual(
+        ['n'],
+      );
       expect(offerMovers(at([owner, creature({ defeated: true }), g1])).map((c) => c.id)).toEqual([
         'n',
       ]);

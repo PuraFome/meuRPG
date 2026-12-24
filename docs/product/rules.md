@@ -564,7 +564,7 @@ In a battle with several identical NPCs, each rolls its own initiative; the grou
 - **Coming into a running fight.** The master may bring a player's character into a fight that is running, with its hit points, effects, form, concentration and creatures, and no initiative.
   Its player rolls it, in the app or typing the d20, with everything that touches that roll at the setup, or the master does.
   Until then it waits last, is given no turn, and the fight goes on.
-  The whole table and the table screen read that it, or a creature of its, still waits for its initiative; of an NPC, never.
+  The whole table and the table screen read that it, or a creature of its, still waits for its initiative; of an NPC, never, nor of a commanded creature, which has none to roll.
   Once rolled it acts from its place: this round if that comes after the turn that is running, otherwise the next; with the same total as the group on turn, it joins that group from the next round.
   Until its first turn begins, the player and the master read whether the character acts in this round or in the next.
   A question about that d20 (Lucky, a Bardic Inspiration die) waits until it is answered, in any round.

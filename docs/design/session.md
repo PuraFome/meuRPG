@@ -103,7 +103,7 @@ It is made to be read from a sofa, so its type is large: from 1600 px every size
 - **The map** (`app-tv-map`) is the player's map component with its zoom, fit and full-screen buttons off, as tall as its card allows: the picture never pushes the legend out of the card.
   A map with the fog on is drawn from the group's tiles, black where the group does not see.
 - **"Ordem"** has one row per combatant the table sees: the token, the name and one word (RN-20), "Vez" for whoever has the turn (a larger token), and "Vez do mestre" with an eye-off icon when the turn is one the table does not see; the round is in the title.
-  A player's character or creature with no initiative reads "Esperando a iniciativa".
+  A player's character or creature with no initiative reads "Esperando a iniciativa", except a commanded creature, which never waits for one.
   One that is down or out keeps its word.
   When the list is longer than the room, the last rows are replaced by "+N".
 - **The fog card** (`app-tv-fog-card`): a map icon, "O mapa fica na tela de cada um." and "A névoa está ligada e cada jogador vê só o que o próprio personagem vê.", in a panel in the place of the map, only in a combat whose map the fog hides (the order, the rolls and the log stay).

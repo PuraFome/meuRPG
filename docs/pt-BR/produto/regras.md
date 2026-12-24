@@ -564,7 +564,7 @@ Numa batalha com vários NPCs iguais, cada um rola a própria iniciativa; o grup
 - **Entrar num combate em andamento.** O mestre pode pôr o personagem de um jogador num combate em andamento, com os pontos de vida, os efeitos, a forma, a concentração e as criaturas, e sem iniciativa.
   O jogador dele a rola, no app ou digitando o d20, com tudo o que mexe nessa rolagem na preparação, ou o mestre rola.
   Até lá ele espera em último, não recebe turno, e o combate segue.
-  A mesa inteira e a tela da mesa leem que ele, ou uma criatura dele, ainda espera a iniciativa; de um NPC, nunca leem.
+  A mesa inteira e a tela da mesa leem que ele, ou uma criatura dele, ainda espera a iniciativa; de um NPC, nunca leem, nem de uma criatura comandada, que não tem iniciativa para jogar.
   Depois de rolar, ele age a partir do seu lugar: nesta rodada se o lugar vem depois do turno atual, senão na próxima; com o mesmo total do grupo que está na vez, ele entra no grupo a partir da próxima rodada.
   Até o primeiro turno começar, o jogador e o mestre leem se o personagem age nesta rodada ou na próxima.
   Uma pergunta sobre esse d20 (Sortudo, dado de Inspiração de Bardo) espera até ser respondida, em qualquer rodada.
