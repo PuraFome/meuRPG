@@ -49,8 +49,6 @@ import {
   withDuplicates,
 } from '../../../../shared/roll-overlay/roll-animator';
 
-import type { AttackSheetData } from './attack-sheet-types';
-
 /** What the attack sheet shows and asks, as pure functions of the attack, the combat and the roll. */
 
 /** The d4 of Bênção and Perdição. */
