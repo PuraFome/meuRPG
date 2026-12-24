@@ -1433,14 +1433,6 @@ func (s *Service) SetCombatantCover(
 	return connect.NewResponse(&playv1.SetCombatantCoverResponse{Encounter: out}), nil
 }
 
-// sideProto is a combatant's side as the API says it.
-func sideProto(side string) playv1.CombatantSide {
-	if side == words.SidePartyKey {
-		return playv1.CombatantSide_COMBATANT_SIDE_PARTY
-	}
-	return playv1.CombatantSide_COMBATANT_SIDE_ENEMY
-}
-
 // sideOfKind is the side a combatant joins on: the players' characters are the
 // party, the NPCs the enemy (the master marks one "Aliado" later).
 func sideOfKind(kind string) string {
