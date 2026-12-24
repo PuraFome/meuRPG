@@ -41,7 +41,8 @@ func TestPlanPushOfAPullStopsBesideABigSpaceOrSource(t *testing.T) {
 		from   grid.Square
 		want   PushPlan
 	}{
-		{"a big creature pulled", grid.Space{At: at(1, 4)}, grid.Mover{Size: grid.SizeLarge, Side: 2}, at(4, 4), PushPlan{To: at(2, 4), Short: true}},
+		// The source is past the far side of the Large one, whose stored square is its top left: one square would stop at (5, 4).
+		{"a big creature pulled", grid.Space{At: at(6, 4)}, grid.Mover{Size: grid.SizeLarge, Side: 2}, at(1, 4), PushPlan{To: at(4, 4), Short: true}},
 		{"a creature pulled by a big source", grid.Space{At: at(1, 4), Side: 2}, grid.Mover{}, at(6, 4), PushPlan{To: at(3, 4), Short: true}},
 	} {
 		got := PlanPush(terrainWith(), grid.OccupantMap{}, tc.mover, tc.source, tc.from, 30, true)

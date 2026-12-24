@@ -108,6 +108,23 @@ func TestAFeaturesOfferAndACreaturesRiderOpenOnOneHit(t *testing.T) {
 	a.oneFeatureOffer(t, a.master)
 }
 
+// featureNPC is Orla, an enemy with a full sheet of the race, a greataxe and two attacks.
+func (a *armed) featureNPC(t *testing.T, race string) *charactersv1.Character {
+	t.Helper()
+	made, err := a.master.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
+		CampaignId: a.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: "Orla",
+		Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
+			BaseScores: &rulesv1.AbilityScores{Strength: 16, Dexterity: 13, Constitution: 14, Intelligence: 10, Wisdom: 10, Charisma: 8},
+			RaceKey:    race, Classes: []*charactersv1.ClassLevel{{ClassKey: "class:fighter", Level: 5}}, WeaponKeys: []string{greataxe},
+			FeatureChoiceKeys: styleOf("class:fighter", 5, nil),
+		}}},
+	}))
+	if err != nil {
+		t.Fatalf("CreateCharacter(Orla) error = %v", err)
+	}
+	return made.Msg.GetCharacter()
+}
+
 // npcFeatureHit is a fight where Orla, an enemy whose sheet has the feature, hit Ragna and the damage landed.
 func npcFeatureHit(t *testing.T) (*armed, *playv1.Encounter) {
 	t.Helper()
@@ -125,19 +142,9 @@ func npcFeatureHitAfter(t *testing.T, before func(a *armed, e *playv1.Encounter)
 		a.pens = a.ana.hero(t, a.campaignID, "Pensantus", "class:wizard", "race:gnome", 1, scores, nil, []string{fireBolt})
 		a.bri = a.bia.hero(t, a.campaignID, "Brisa", "class:fighter", "race:human", 2, scores, []string{rapier}, nil)
 	})
-	made, err := a.master.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
-		CampaignId: a.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: "Orla",
-		Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
-			BaseScores: &rulesv1.AbilityScores{Strength: 16, Dexterity: 13, Constitution: 14, Intelligence: 10, Wisdom: 10, Charisma: 8},
-			RaceKey:    race, Classes: []*charactersv1.ClassLevel{{ClassKey: "class:fighter", Level: 5}}, WeaponKeys: []string{greataxe},
-			FeatureChoiceKeys: styleOf("class:fighter", 5, nil),
-		}}},
-	}))
-	if err != nil {
-		t.Fatalf("CreateCharacter(Orla) error = %v", err)
-	}
+	orla := a.featureNPC(t, race)
 	e := a.start(t, plan{
-		npcs:     []*playv1.Participant{{CharacterId: made.Msg.GetCharacter().GetId()}},
+		npcs:     []*playv1.Participant{{CharacterId: orla.GetId()}},
 		npcRolls: []int{20},
 		players:  map[string]int32{"Ragna": 10, "Pensantus": 5, "Brisa": 1},
 		reveal:   []string{"Orla"},

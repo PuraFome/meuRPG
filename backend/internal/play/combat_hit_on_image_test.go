@@ -51,25 +51,37 @@ func TestAWeaponCantripOnAnImageMarksNobodyAndAsksNoSecondCreature(t *testing.T)
 	}
 }
 
+// Orla, an enemy, strikes an image of Pensantus: no offer. The same hit past the images opens it.
 func TestAFeaturesPushOnAnImageSpendsNothing(t *testing.T) {
 	t.Parallel()
+	var race string
 	a := newArmedWith(t, func(a *armed) {
-		race := riderRace(t, a, moveEffect(rules.ForcedMovePush, 10, rules.ExtraDamageOncePerTurn))
-		a.toren = a.caio.hero(t, a.campaignID, "Ragna", "class:fighter", race, 5, abilities(16, 13, 14, 10, 10), []string{greataxe}, nil)
+		race = riderRace(t, a, moveEffect(rules.ForcedMovePush, 10, rules.ExtraDamageOncePerTurn))
+		a.toren = a.caio.hero(t, a.campaignID, "Ragna", "class:fighter", "race:human", 2, abilities(16, 13, 14, 10, 10), []string{greataxe}, nil)
 		a.pens = a.mirrorWizard(t)
 		a.bri = a.bia.hero(t, a.campaignID, "Brisa", "class:fighter", "race:human", 2, abilities(10, 16, 14, 10, 8), []string{rapier}, nil)
 	})
-	e := a.mirrorTargetFight(t, "Ragna")
-	res := a.mustAttack(t, a.caio, e, "Ragna", greataxe, "Pensantus", typedBoth(14, 15))
+	orla := a.featureNPC(t, race)
+	e := a.start(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: orla.GetId()}},
+		npcRolls: []int{3},
+		players:  map[string]int32{"Pensantus": 18, "Ragna": 10, "Brisa": 1},
+		reveal:   []string{"Orla"},
+		at:       map[string][2]int32{"Pensantus": {3, 3}, "Orla": {4, 3}, "Ragna": {10, 3}, "Brisa": {10, 8}},
+	})
+	a.mirror(t, e)
+	a.mustMirror(t)
+	e = a.passTo(t, e, "Orla")
+	res := a.mustAttack(t, a.master, e, "Orla", greataxe, "Pensantus", typedBoth(14, 15))
 	wantStruck(t, "the axe", res.GetRoll().GetDuplicateRoll(), true, true, 2)
-	if res.GetPendingDamage() != nil || len(a.featureOffers(t, a.caio)) != 0 {
-		t.Errorf("pending damage = %v, offers = %v, want neither", res.GetPendingDamage(), a.featureOffers(t, a.caio))
+	if res.GetPendingDamage() != nil || len(a.featureOffers(t, a.master)) != 0 {
+		t.Errorf("pending damage = %v, offers = %v, want neither", res.GetPendingDamage(), a.featureOffers(t, a.master))
 	}
 	// The second attack misses the images and hits Pensantus: the push of once a turn is still there.
-	pd := a.mustAttack(t, a.caio, e, "Ragna", greataxe, "Pensantus", typedBoth(2, 18)).GetPendingDamage()
-	a.mustDamage(t, a.caio, e, pd.GetId(), typedDamage(2))
+	pd := a.mustAttack(t, a.master, e, "Orla", greataxe, "Pensantus", typedBoth(2, 18)).GetPendingDamage()
+	a.mustDamage(t, a.master, e, pd.GetId(), typedDamage(2))
 	if _, err := a.settle(t, a.master, e, pd.GetId(), true); err != nil {
 		t.Fatalf("ApplyPendingDamage() error = %v", err)
 	}
-	a.oneFeatureOffer(t, a.caio)
+	a.oneFeatureOffer(t, a.master)
 }
