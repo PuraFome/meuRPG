@@ -471,9 +471,21 @@ describe('CombatView, a damage of a creature on its player’s own turn', () => 
   });
 
   it('says a creature that acts in the same turn once: here, or on its own page', async () => {
-    const jointTurn = [{ ...pen, turnState: 1 }, goblin, second, { ...wolf, turnState: 1 }];
-    const { el } = await mount({ creature: [bite], current: 'p', players: jointTurn });
-    expect(names(el)).toEqual(['Rolar o dano: Lobo 1']);
+    const view = await mount({
+      creature: [bite],
+      current: 'p',
+      players: [pen, goblin, second, wolf],
+      over: { turnGroupIds: ['p', 'w'] },
+      matches: WIDE,
+    });
+    expect(names(view.el)).toEqual(['Rolar o dano: Lobo 1']);
+    const tab = [...view.el.querySelectorAll<HTMLElement>('app-mine-tabs button')].find((b) =>
+      plain(b.textContent).includes('Lobo 1'),
+    )!;
+    tab.click();
+    await settle(view.fixture);
+    expect(view.el.querySelector('app-creature-hero')).not.toBeNull();
+    expect(names(view.el)).toHaveLength(1);
   });
 });
 
@@ -570,6 +582,32 @@ describe('CombatView, the refused end of the turn of a player who owes a roll', 
     });
     await end(view, 'Deixar a fúria acabar');
     expect(said(view.el)).toContain('Falta rolar o dano: Lobo 1, Mordida em Goblin 2.');
+  });
+
+  it('takes the refusal away when the player rolls from the notice', async () => {
+    const view = await mount({ creature: [bite], current: 'p', players, api });
+    await end(view);
+    expect(said(view.el)).toContain('Falta rolar o dano');
+    button(notices(view.el)[0]).click();
+    await settle(view.fixture);
+    expect(view.el.textContent).not.toContain('Falta rolar o dano: ');
+  });
+
+  it('gives Revivificar the same words', async () => {
+    const view = await mount({ creature: [bite], current: 'p', players, api });
+    await (view.view as unknown as { sheets: { cast(key: string): Promise<void> } }).sheets.cast(
+      'spell:revivify',
+    );
+    const { combat } = view.opened[0].config.data as {
+      combat: { endTurnWords: (err: unknown) => string };
+    };
+    let err: unknown;
+    try {
+      refused();
+    } catch (e) {
+      err = e;
+    }
+    expect(combat.endTurnWords(err)).toContain('Falta rolar o dano: Lobo 1, Mordida em Goblin 2.');
   });
 
   it('keeps the usual words on the master’s page', async () => {
