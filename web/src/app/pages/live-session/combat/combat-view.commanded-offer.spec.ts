@@ -4,10 +4,12 @@ import { create } from '@bufbuild/protobuf';
 import {
   CombatantKind,
   CombatantSide,
+  EncounterBlockedReason,
   EncounterMode,
   OpportunityOfferSchema,
+  SpellZoneMovement,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
-import { combatant, encounter } from '../../../core/combat/combat-testing';
+import { combatant, encounter, spellZone } from '../../../core/combat/combat-testing';
 import { flat } from '../../../core/creatures/creatures-testing';
 import { mountCombatView } from './combat-view-testing';
 
@@ -156,5 +158,32 @@ describe('CombatView: the master offers an attack on a commanded creature (#874)
     await settle(fixture);
     await settle(fixture);
     expect(document.activeElement).toBe(offerButton(el));
+  });
+});
+
+describe('CombatView: the sphere and the command share the bonus action (#874, RN-37)', () => {
+  it("shows both rows on the owner's turn, each with its own state", async () => {
+    const enc = {
+      ...at(false),
+      combatants: [{ ...owner, mine: true }, { ...creature(false), controlledByMe: true }, goblin],
+      zones: [
+        spellZone({
+          id: 'z',
+          spellKey: 'spell:flaming-sphere',
+          spellNamePt: 'Esfera Flamejante',
+          ownerCombatantId: 'n',
+          moveOffered: true,
+          movement: SpellZoneMovement.BONUS_ACTION,
+          moveBlocked: EncounterBlockedReason.BONUS_ACTION_USED,
+        }),
+      ],
+    };
+    const { fixture, el } = mountCombatView({ enc });
+    await settle(fixture);
+    const area = el.querySelector('app-zone-move-rows .groups__zone')!;
+    expect(flat(area)).toContain('Ação bônus já usada');
+    const command = el.querySelector('app-commanded-rows')!;
+    expect(flat(command)).toContain('Canhão');
+    expect(flat(command)).not.toContain('Ação bônus já usada');
   });
 });
