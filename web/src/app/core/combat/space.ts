@@ -2,6 +2,7 @@ import { type Combatant, EncounterBlockedReason } from '../../../gen/meurpg/play
 import { CreatureSize } from '../../../gen/meurpg/rules/v1/rules_pb';
 import type { MapLayers } from '../maps/layers';
 import type { Square } from './combat-grid';
+import { type Direction, rangeFromSpace, rangeFt } from './spell-area';
 
 /**
  * The space of a creature on the grid: the block of squares it takes, and what the page can say of a place before it asks
@@ -38,6 +39,64 @@ export function heldSquares(c: Combatant): Square[] {
   return c.squeezed && c.squeezedSquares.length > 0
     ? c.squeezedSquares.map((s) => ({ col: s.col, row: s.row }))
     : blockSquares({ col: c.col, row: c.row }, spaceSide(c));
+}
+
+/** What stands on the map for a creature: its stored square, the side of the space and the squares held. */
+export interface Body {
+  readonly at: Square;
+  readonly side: number;
+  readonly held: readonly Square[];
+}
+
+/** The body the rules measure a creature from: its mount's for a rider. `null` when it is not on the map. */
+export function bodyOf(combatants: readonly Combatant[], id: string): Body | null {
+  const me = combatants.find((c) => c.id === id);
+  const mount = me?.mountedOnId
+    ? combatants.find((c) => c.id === me.mountedOnId && c.placed)
+    : undefined;
+  const c = mount ?? me;
+  return c?.placed
+    ? { at: { col: c.col, row: c.row }, side: spaceSide(c), held: heldSquares(c) }
+    : null;
+}
+
+const squared = (a: Square, b: Square) => (a.col - b.col) ** 2 + (a.row - b.row) ** 2;
+
+/** The square a creature holds that is nearest to another one, the first in reading order among equals. */
+export function nearestHeld(held: readonly Square[], to: Square): Square {
+  return held.reduce((best, s) => (squared(s, to) < squared(best, to) ? s : best));
+}
+
+/** The distance between two bodies, from the nearest squares they hold, in feet (the server's `SpaceRangeFt`). */
+export function rangeBetween(a: Body, b: Body): number {
+  return Math.min(...b.held.map((s) => rangeFromSpace(a.held, s)));
+}
+
+/** The square of an edge an area toward this side starts on: the far one, the near one, or the middle (the top or left
+ * one of the two of an even side). */
+function edgeOffset(toward: number, side: number): number {
+  return toward === 0 ? Math.floor((side - 1) / 2) : toward > 0 ? side - 1 : 0;
+}
+
+/**
+ * The square an area toward `d` leaves from, as the server's `OpenEdge` says it: the middle of that side of the space (its
+ * corner on a diagonal), or the held one nearest to it; with a wall or a shut door there, the nearest free one of the side.
+ */
+export function edgeSquare(body: Body, d: Direction, layers: MapLayers | null): Square {
+  const at = nearestHeld(body.held, {
+    col: body.at.col + edgeOffset(d.dx, body.side),
+    row: body.at.row + edgeOffset(d.dy, body.side),
+  });
+  const walls = keys([...(layers?.walls ?? []), ...shutDoors(layers)]);
+  if (!walls.has(keyOf(at))) {
+    return at;
+  }
+  const open = body.held.filter(
+    (s) =>
+      ((d.dx !== 0 && s.col === at.col) || (d.dy !== 0 && s.row === at.row)) &&
+      !walls.has(keyOf(s)),
+  );
+  return open.reduce((best, s) => (rangeFt(at, s) < rangeFt(at, best) ? s : best), open[0] ?? at);
 }
 
 /** The top-left square pulled back so that the whole space is on the map. */

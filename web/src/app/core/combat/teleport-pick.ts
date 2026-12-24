@@ -5,15 +5,15 @@ import { metersFixed } from '../units';
 import { DFT_PER_SQUARE, type Square } from './combat-grid';
 import {
   blockSquares,
+  bodyOf,
   clampCorner,
   freeForLanding,
-  heldSquares,
   landingBlockers,
   type LandingQuestion,
   landingSide,
 } from './space';
 import type { ChosenSpace } from './space-choice';
-import { rangeFt } from './spell-area';
+import { rangeFromSpace } from './spell-area';
 
 /** What a player is told of a square the teleport cannot use: the same words as the server's refusal. */
 export const TOO_FAR_TEXT = 'Longe demais';
@@ -50,20 +50,8 @@ function keyOf(s: Square, columns: number): number {
 /** The squares the caster holds, which the range is measured from as the server does: its mount's for a rider, fewer
  * while it squeezes. */
 export function casterSpace(scene: TeleportScene): readonly Square[] {
-  const me = scene.combatants.find((c) => c.id === scene.casterId);
-  const mount = me?.mountedOnId
-    ? scene.combatants.find((c) => c.id === me.mountedOnId && c.placed)
-    : undefined;
-  const body = mount ?? me;
-  if (body?.placed) {
-    return heldSquares(body);
-  }
-  return scene.caster ? [scene.caster] : [];
-}
-
-/** How far a square is from the nearest of the squares held, in feet. */
-export function rangeFromSpace(held: readonly Square[], to: Square): number {
-  return Math.min(...held.map((s) => rangeFt(s, to)));
+  const body = bodyOf(scene.combatants, scene.casterId);
+  return body?.held ?? (scene.caster ? [scene.caster] : []);
 }
 
 /** The caster as it lands: by itself, with the space of its own size. */

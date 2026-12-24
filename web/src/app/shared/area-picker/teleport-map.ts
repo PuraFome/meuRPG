@@ -3,13 +3,13 @@ import { MatIconModule } from '@angular/material/icon';
 
 import type { Combatant } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { Square } from '../../core/combat/combat-grid';
+import { rangeFromSpace } from '../../core/combat/spell-area';
 import {
   type TeleportScene,
   type Verdict,
   casterSpace,
   landingSpace,
   onMap,
-  rangeFromSpace,
   pickableSquares,
   reachRing,
   squareSpoken,
