@@ -48,7 +48,7 @@ describe('pending damage card', () => {
     expect(effectLine(warded, 9)).toContain('o resto (2) passa para Nina: 20 de 20 PV, depois 18');
   });
 
-  it('builds the card of a rolled damage and of one that waits for the player', () => {
+  it('builds the card of a rolled damage and of one still to roll', () => {
     const e = encounter({
       combatants: [
         combatant({ id: 'a', label: 'Goblin' }),

@@ -18,8 +18,9 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/against"
 	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
+	"github.com/PuraFome/meuRPG/backend/internal/play/floors"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
-	"github.com/PuraFome/meuRPG/backend/internal/play/trapdice"
+	"github.com/PuraFome/meuRPG/backend/internal/play/traprolls"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -40,7 +41,7 @@ import (
 //     three points and does nothing else here.
 //   - The master fires any trap by hand (PlayService.FireTrap) and picks who is
 //     caught.
-//   - The effect is rolled by the server (play/trapdice). Damage to an NPC or a
+//   - The effect is rolled by the server (play/traprolls). Damage to an NPC or a
 //     creature lands at once, conditions go on the combatants, and damage to a
 //     player's character is a pending damage that waits for the master (RN-02).
 //   - The firing is one event, `trap_triggered`, with everything an undo needs: the
@@ -95,10 +96,11 @@ type trapCaughtEvent struct {
 	// On a map with the fog of war, Fogged says an NPC was caught and SeenBy lists the
 	// players (user IDs) who saw it then: the firing is public, the NPC's part of its
 	// line is theirs alone (combat_fog.go).
-	Fogged     bool     `json:"fogged,omitempty"`
-	SeenBy     []string `json:"seen_by,omitempty"`
-	CondSet    bool     `json:"cond_set,omitempty"`
-	CondBefore []string `json:"cond_before,omitempty"`
+	Fogged       bool     `json:"fogged,omitempty"`
+	SeenBy       []string `json:"seen_by,omitempty"`
+	CondSet      bool     `json:"cond_set,omitempty"`
+	CondBefore   []string `json:"cond_before,omitempty"`
+	EffectsSpent []string `json:"effects_spent,omitempty"`
 }
 
 // trapAttackEvent is one attack of the trap at a creature.
@@ -182,9 +184,9 @@ func (s *Service) trapDice(e dice.Expr) (dice.Result, error) {
 
 // trapTargetsOf works out what the arithmetic needs of each combatant caught: its
 // armor class when the trap attacks, and its saving throw bonus when it asks one.
-func (s *Service) trapTargetsOf(ctx context.Context, tx pgx.Tx, campaignID string, trap maplink.Trap, effect *rulesv1.TrapEffect, caught []playdb.Combatant, sun sunReading, states map[string][]playdb.CombatantState) ([]trapdice.Target, error) {
-	ability := trapdice.SaveAbility(effect)
-	out := make([]trapdice.Target, len(caught))
+func (s *Service) trapTargetsOf(ctx context.Context, tx pgx.Tx, campaignID string, trap maplink.Trap, effect *rulesv1.TrapEffect, caught []playdb.Combatant, sun sunReading, states map[string][]playdb.CombatantState) ([]trapTarget, error) {
+	ability := traprolls.SaveAbility(effect)
+	out := make([]trapTarget, len(caught))
 	for i, c := range caught {
 		if err := s.trapTargetOf(ctx, tx, campaignID, trap, effect, c, sun, states, ability, &out[i]); err != nil {
 			return nil, err
@@ -194,12 +196,12 @@ func (s *Service) trapTargetsOf(ctx context.Context, tx pgx.Tx, campaignID strin
 }
 
 // trapTargetOf is what the trap's roll needs of one caught combatant: its modes, its armor class and its save.
-func (s *Service) trapTargetOf(ctx context.Context, tx pgx.Tx, campaignID string, trap maplink.Trap, effect *rulesv1.TrapEffect, c playdb.Combatant, sun sunReading, states map[string][]playdb.CombatantState, ability string, out *trapdice.Target) error {
+func (s *Service) trapTargetOf(ctx context.Context, tx pgx.Tx, campaignID string, trap maplink.Trap, effect *rulesv1.TrapEffect, c playdb.Combatant, sun sunReading, states map[string][]playdb.CombatantState, ability string, out *trapTarget) error {
 	out.ID = c.ID
 	if err := s.trapModesOf(ctx, tx, campaignID, trap, c, sun, states, ability, against.TrapSave(effect), out); err != nil {
 		return err
 	}
-	if trapdice.NeedsAC(effect) {
+	if traprolls.NeedsAC(effect) {
 		sheet, err := s.sheetOf(ctx, tx, campaignID, c)
 		if err != nil {
 			return err
@@ -211,7 +213,7 @@ func (s *Service) trapTargetOf(ctx context.Context, tx pgx.Tx, campaignID string
 		if err != nil {
 			return err
 		}
-		save = withRollBonus(save, states, c.ID, rules.RollAppliesSave)
+		save = withRollBonus(save, states, c.ID, ability)
 		out.Save, out.SaveKnown = save.Bonus, save.Known
 	}
 	return nil
@@ -280,7 +282,7 @@ func (s *Service) triggerInCombat(ctx context.Context, c *combatTx, trap maplink
 
 // rollTrapInCombat rolls the effect against the combatants caught, and ends the effects whose
 // die a saving throw used.
-func (s *Service) rollTrapInCombat(ctx context.Context, c *combatTx, trap maplink.Trap, effect *rulesv1.TrapEffect, caught []playdb.Combatant) ([]trapdice.Outcome, error) {
+func (s *Service) rollTrapInCombat(ctx context.Context, c *combatTx, trap maplink.Trap, effect *rulesv1.TrapEffect, caught []playdb.Combatant) ([]trapOutcome, error) {
 	states, err := s.readStatesAt(ctx, c.tx, c.enc.ID, nil)
 	if err != nil {
 		return nil, err
@@ -289,7 +291,7 @@ func (s *Service) rollTrapInCombat(ctx context.Context, c *combatTx, trap maplin
 	if err != nil {
 		return nil, err
 	}
-	outcomes, err := trapdice.Resolve(effect, targets, criticalRuleOf(c.rules), s.trapD20, s.trapDice, s.trapExtraDice)
+	outcomes, err := traprolls.Resolve(effect, targets, criticalRuleOf(c.rules), s.trapD20, s.trapDice, s.trapExtraDice)
 	if err != nil {
 		return nil, err
 	}
@@ -302,7 +304,7 @@ func (s *Service) rollTrapInCombat(ctx context.Context, c *combatTx, trap maplin
 // trapFallWindows are the windows a pit's fall can be slowed in by a Feather Fall or a monk's Slow Fall
 // (PM-04): its damage waits for them when somebody can answer. outcomes are the rolls of the caught,
 // in the same order.
-func (s *Service) trapFallWindows(ctx context.Context, c *combatTx, prev maplink.Trap, caught []playdb.Combatant, outcomes []trapdice.Outcome, pointID string) ([]windowSpec, error) {
+func (s *Service) trapFallWindows(ctx context.Context, c *combatTx, prev maplink.Trap, caught []playdb.Combatant, outcomes []trapOutcome, pointID string) ([]windowSpec, error) {
 	fall := s.fallDepth(prev)
 	if fall <= 0 || len(caught) == 0 {
 		return nil, nil
@@ -317,10 +319,16 @@ func (s *Service) trapFallWindows(ctx context.Context, c *combatTx, prev maplink
 // caughtInCombat is what the trap did to one combatant: its attacks and saves as the event keeps
 // them, the conditions it gave, and each damage part where it lands. who is a copy that follows
 // the combatant's hit points and conditions from one part to the next.
-func (s *Service) caughtInCombat(ctx context.Context, c *combatTx, pointID string, who playdb.Combatant, o trapdice.Outcome, hold bool) (trapCaughtEvent, error) {
+func (s *Service) caughtInCombat(ctx context.Context, c *combatTx, pointID string, who playdb.Combatant, o trapOutcome, hold bool) (trapCaughtEvent, error) {
 	cc := trapCaughtEvent{Target: who.ID, Character: who.CharacterID, Player: who.Kind == kindPlayer, Hidden: who.Hidden}
 	for _, a := range o.Attacks {
 		cc.Attacks = append(cc.Attacks, trapAttackEventOf(a, o.Target))
+	}
+	if len(o.Attacks) > 0 {
+		var err error
+		if cc.EffectsSpent, err = s.spendAttackEffects(ctx, c, "", who.ID); err != nil {
+			return trapCaughtEvent{}, err
+		}
 	}
 	cc.Saves = savesEventOf(o.Saves)
 	cc.SaveSources = sourceRecs(o.Target.SaveSources, o.Target.Hide)
@@ -358,7 +366,7 @@ func giveTrapConditions(ctx context.Context, c *combatTx, cc *trapCaughtEvent, w
 		} else if immune {
 			continue
 		}
-		merged = appendOnce(merged, k)
+		merged = traprolls.AppendOnce(merged, k)
 	}
 	cc.Conditions = keys
 	if slices.Equal(merged, who.Conditions) {
@@ -376,7 +384,7 @@ func giveTrapConditions(ctx context.Context, c *combatTx, cc *trapCaughtEvent, w
 }
 
 // attackOutcome is how an event words the result of an attack roll.
-func attackOutcome(a trapdice.AttackRoll) string {
+func attackOutcome(a traprolls.AttackRoll) string {
 	switch {
 	case a.Hit && a.Critical:
 		return outcomeCrit
@@ -387,10 +395,14 @@ func attackOutcome(a trapdice.AttackRoll) string {
 }
 
 // trapAttackEventOf is an attack roll at the target as the event keeps it.
-func trapAttackEventOf(a trapdice.AttackRoll, t trapdice.Target) trapAttackEvent {
+func trapAttackEventOf(a traprolls.AttackRoll, t trapTarget) trapAttackEvent {
+	sources := t.AttackSources
+	if a.Later {
+		sources = t.Later.Sources
+	}
 	return trapAttackEvent{
 		D20: conv.Int32(a.D20), Modifier: conv.Int32(a.Bonus), Total: conv.Int32(a.Total), Outcome: attackOutcome(a), TargetAC: conv.Int32(a.ArmorClass),
-		D20B: conv.Int32(a.Other), Counted: conv.Int32(a.Counted), Mode: advantage.ModeKey(a.Mode), Sources: sourceRecs(t.AttackSources, t.Hide),
+		D20B: conv.Int32(a.Other), Counted: conv.Int32(a.Counted), Mode: advantage.ModeKey(a.Mode), Sources: sourceRecs(sources, t.Hide),
 	}
 }
 
@@ -403,12 +415,12 @@ func (s *Service) fallDepth(t maplink.Trap) int32 {
 }
 
 // savesEventOf are the rolled saving throws as the event keeps them.
-func savesEventOf(rs []trapdice.SaveRoll) []saveRoll {
+func savesEventOf(rs []trapSaveRoll) []saveRoll {
 	var out []saveRoll
 	for _, r := range rs {
 		out = append(out, saveRoll{
-			D20: conv.Int32(r.D20), Bonus: conv.Int32(r.Bonus), Total: conv.Int32(r.Total), DC: conv.Int32(r.DC), Saved: r.Saved, Unknown: !r.Known, Extra: r.Extra,
-			D20B: conv.Int32(r.Other), Counted: conv.Int32(r.Counted), RollMode: advantage.ModeKey(r.Mode), Auto: r.Auto, Lucky: r.Lucky, countedRoll: countedRoll{CountedAs: r.CountedAs, CountedBy: r.CountedBy},
+			D20: conv.Int32(r.D20), Bonus: conv.Int32(r.Bonus), Total: conv.Int32(r.Total), DC: conv.Int32(r.Dc), Saved: r.Saved, Unknown: !r.Known, Extra: r.Extra,
+			D20B: conv.Int32(r.Other), Counted: conv.Int32(r.Counted), RollMode: advantage.ModeKey(r.Mode), Auto: r.Auto, Lucky: r.Lucky, countedRoll: r.Roll,
 		})
 	}
 	return out
@@ -418,7 +430,7 @@ func savesEventOf(rs []trapdice.SaveRoll) []saveRoll {
 // character's waits for the master as a ROLLED pending damage; an NPC's or a
 // creature's is APPLIED at once (who is updated with its new hit points, so the next
 // part lands on them).
-func (s *Service) trapDamageInCombat(ctx context.Context, c *combatTx, pointID string, who *playdb.Combatant, d trapdice.DamageRoll, hold bool) (trapDamageEvent, error) {
+func (s *Service) trapDamageInCombat(ctx context.Context, c *combatTx, pointID string, who *playdb.Combatant, d traprolls.DamageRoll, hold bool) (trapDamageEvent, error) {
 	status := pendingRolled
 	var resolved *time.Time
 	if hold { // a Feather Fall may take it away
@@ -445,7 +457,7 @@ func (s *Service) trapDamageInCombat(ctx context.Context, c *combatTx, pointID s
 		if err := keepSteps(ctx, c, p.ID, settled); err != nil {
 			return trapDamageEvent{}, err
 		}
-	} else if hit, _, err = s.landSettled(ctx, c, p, *who, settled); err != nil { // only an NPC or a creature takes it now
+	} else if hit, _, err = s.landSettled(ctx, c, p, who, settled); err != nil { // only an NPC or a creature takes it now
 		return trapDamageEvent{}, err
 	}
 	if hit.Applied && hit.After != nil {
@@ -458,7 +470,7 @@ func (s *Service) trapDamageInCombat(ctx context.Context, c *combatTx, pointID s
 
 // trapDamageEventOf is a damage roll as the event keeps it: the dice and what they rolled, not
 // where the damage went.
-func trapDamageEventOf(d trapdice.DamageRoll) trapDamageEvent {
+func trapDamageEventOf(d traprolls.DamageRoll) trapDamageEvent {
 	return trapDamageEvent{
 		Type: d.DamageType, DiceCount: clamp32(d.Count, 0, 100), DiceSides: clamp32(d.Sides, 0, 100), Bonus: clamp32(d.Bonus, -1000, 1000),
 		Faces: faces32(d.Faces), RollTotal: conv.Int32(d.RollTotal), Critical: d.Critical, CriticalMax: clamp32(d.CriticalMax, 0, 10000), MaxRule: d.MaxRule,
@@ -474,6 +486,9 @@ func (s *Service) takeBackTrap(ctx context.Context, c *combatTx, ev trapFireEven
 	// part by part to where each part found them.
 	for _, cc := range slices.Backward(ev.Caught) {
 		who, ok := find(cc.Target)
+		if err := unspend(ctx, c, cc.EffectsSpent); err != nil {
+			return err
+		}
 		if err := takeBackDamages(ctx, c, cc, who, ok); err != nil {
 			return err
 		}
@@ -869,7 +884,7 @@ func (v trapView) saveProto(sv saveRoll, sources []sourceRec, mine bool) *playv1
 		if !sv.Auto {
 			r.Roll = trapD20Roll(sv.D20, sv.D20B, sv.Counted, sv.Bonus, sv.Total)
 			r.Roll.Rerolled = sv.Lucky.Proto() // "Sortudo: 1 → 14": the d20 the app rolled again, with the dice
-			sv.mark(r.Roll)
+			sv.Mark(r.Roll)
 		}
 		r.Mode, r.AutoFailed, r.Sources = advantage.ModeToProto[advantage.ModeOfKey(sv.RollMode)], sv.Auto, shownRecs(sources, v.names, v.master)
 		r.Sources = append(r.Sources, effectDieSources(sv.Extra, v.names, v.master)...)
@@ -925,7 +940,7 @@ func (v trapView) statusOf(pendingID string) (playv1.PendingDamageStatus, bool) 
 // throw (SRD 5.1): the combatant's conditions and states count, and so does Danger
 // Sense, but only against a trap the character knew before it fired: a hidden trap
 // is no effect it sees, and the source is not even named (RN-10).
-func (s *Service) trapModesOf(ctx context.Context, tx pgx.Tx, campaignID string, trap maplink.Trap, c playdb.Combatant, sun sunReading, states map[string][]playdb.CombatantState, ability string, against []string, out *trapdice.Target) error {
+func (s *Service) trapModesOf(ctx context.Context, tx pgx.Tx, campaignID string, trap maplink.Trap, c playdb.Combatant, sun sunReading, states map[string][]playdb.CombatantState, ability string, against []string, out *trapTarget) error {
 	sheet, err := s.sheetOf(ctx, tx, campaignID, c)
 	if err != nil {
 		return err
@@ -938,12 +953,13 @@ func (s *Service) trapModesOf(ctx context.Context, tx pgx.Tx, campaignID string,
 	attack := combat.AttackMode(combat.AttackScene{Target: creature, Ranged: true})
 	out.AttackSources = attack.Sources
 	out.AttackMode = combat.Resolve(attack.Sources)
+	out.Later = traprolls.AfterFirst(creature)
 	if ability != "" {
 		sources := combat.SaveMode(combat.SaveScene{Creature: creature, Ability: ability, EffectVisible: trap.Knows(c.CharacterID), Against: against})
 		out.SaveSources, out.SaveMode = sources, combat.Resolve(sources)
 		out.SaveAuto = combat.AutoFailsSave(creature, ability)
 		out.Lucky = luckySaver(c, sheet.Traits) // a halfling player's 1 is rolled again by the app (combat_lucky.go)
-		out.SaveFloor = floorFor(sheet.Traits, rules.RollAppliesSave, false)
+		out.SaveFloor = floors.For(sheet.Traits, rules.RollAppliesSave, false)
 		out.SaveDice = effectDiceFor(states, c.ID, rules.RollAppliesSave)
 		for i := range out.SaveDice {
 			out.SaveDice[i].CharacterID = c.CharacterID

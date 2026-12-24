@@ -862,6 +862,7 @@ internal/play	play	TestMR035_OutsideACombat	23	15
 internal/play	play	TestMR035_QuemNotaria	20	21
 internal/play	play	TestMR035_Searching	25	24
 internal/play	play	TestMR035_TheActivityOutsideACombat	30	28
+internal/play	play	TestMR035_TheEffectsArithmetic	72	55
 internal/play	play	TestMR035_TheMasterAddsCreaturesToAFiring	16	18
 internal/play	play	TestMR035_TheMasterFiresATrapByHand	30	15
 internal/play	play	TestMR035_TheWarningBeforeSteppingIn	12	18
@@ -962,8 +963,6 @@ internal/play	play	TestPM06b_DivineSmiteRollsTheSameForEveryTargetAndCountsAgain
 internal/play	play	TestPM06b_SneakAttackAddsItsDiceToAnAttackWithAdvantage	23	24
 internal/play	play	TestPM06b_TheMasterTakesAnExtraOutWithAReason	19	22
 internal/play	play	TestPackageStage_OnSolveAccepted	21	10
-internal/play	play	TestPackageStage_OnWrong	17	12
-internal/play	play	TestPackageStage_Parts	17	16
 internal/play	play	TestParryAuto_TurnsAHitIntoAMissWithNoWindow	18	21
 internal/play	play	TestParry_UsedTurnsAHitIntoAMiss	18	10
 internal/play	play	TestParry_WhatThePlayersRead	21	24
@@ -1138,6 +1137,7 @@ internal/play	play	TestTrapDamageSettlingRefusals	19	28
 internal/play	play	TestTrapFiringOfAHiddenNPCDoesNotAppearOnReveal	9	18
 internal/play	play	TestTrapFiringOutsideACombatRollsEveryCreature	16	11
 internal/play	play	TestTrapFiringRefusals	18	30
+internal/play	play	TestTrapResolveModesAndSaves	29	52
 internal/play	play	TestTrimUndoHelpers	18	37
 internal/play	play	TestTurnOptionsListTheMetamagicTheSpellTakes	19	14
 internal/play	play	TestTurnOptionsOfAGrappledCombatantReadTheGateAndTheSpentAction	17	13

@@ -32,11 +32,12 @@ type Cast struct {
 type Running struct {
 	ID, SpellKey string
 	Seconds      int32 // its whole time; 0 with none to count
+	Since        int32 // the round its caster came into a running fight; 0 when it was there from the start
 }
 
 // Copy is the concentration one combatant holds as its combat ends: the id of its cast, what the cast holds and the time
 // it has left. Carried says it is the running cast, brought into the combat and not cast again: it has its own time, and
-// loses the rounds of the whole combat.
+// loses the rounds its caster fought.
 type Copy struct {
 	ID      string
 	Carried bool
@@ -54,7 +55,7 @@ func CopyOf(all []Holder, caster, spellKey string, running Running, cast Cast, r
 	k := Copy{ID: CastID(held, cast)}
 	k.Carried = running.ID != "" && running.SpellKey == spellKey && CarriedOn(cast, k.ID, running.ID)
 	if k.Carried {
-		k.ID, spellSeconds, cast = running.ID, int(running.Seconds), Cast{Round: 1}
+		k.ID, spellSeconds, cast = running.ID, int(running.Seconds), Cast{Round: max(running.Since, 1)}
 	}
 	k.Held = Of(held, k.ID)
 	k.Time = Left(k.Held, round, spellSeconds, cast)

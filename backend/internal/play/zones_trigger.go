@@ -163,7 +163,7 @@ func (s *Service) resolveCatch(ctx context.Context, c *combatTx, cs []playdb.Com
 	}
 	writeZoneCaught(c, k, owner, hit, dealt)
 	if dealt.landed {
-		return s.afterDamage(ctx, c, k.who, damageLanded{key: k.z.row.SpellKey, pending: dealt.pending, hit: dealt.hit})
+		return s.afterDamage(ctx, c, k.who, damageLanded{dealer: owner.ID, key: k.z.row.SpellKey, pending: dealt.pending, hit: dealt.hit})
 	}
 	return nil
 }
@@ -240,7 +240,7 @@ func (s *Service) dealZoneDamage(ctx context.Context, c *combatTx, k zoneCatch, 
 	if err != nil {
 		return zoneDamageDealt{}, fmt.Errorf("open the zone's damage: %w", err)
 	}
-	hit, _, err := s.landSettled(ctx, c, p, k.who, d)
+	hit, _, err := s.landSettled(ctx, c, p, &k.who, d)
 	if err != nil {
 		return zoneDamageDealt{}, err
 	}

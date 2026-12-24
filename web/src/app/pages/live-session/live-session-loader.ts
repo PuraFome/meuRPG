@@ -162,10 +162,8 @@ export class LiveSessionLoader {
       return null;
     }
     this.state.campaign.set(campaign);
-    if (campaign.isMaster) {
-      // The stream may be `ready` before this answer, when the page does not know the master yet and asks for no damage.
-      void this.parts.trapBoard.refreshDamages();
-    }
+    // The stream may be `ready` before this answer, when the page does not know the master yet and asks for no damage.
+    if (campaign.isMaster) void this.parts.trapBoard.refreshDamages();
     return campaign;
   }
 
@@ -341,6 +339,7 @@ export class LiveSessionLoader {
           return false;
         }
       } catch {
+        combat.readFailed(ticket);
         return false;
       }
     }
@@ -365,6 +364,7 @@ export class LiveSessionLoader {
         void this.loadCombat(generation, attempt + 1);
       }
     } catch {
+      parts.combat.readFailed(ticket); // ignored after a page change, which replaced the copy
       // One more try a moment later; after that the stream's next event, or reconnection, reads it again.
       if (generation === this.generation && attempt === 0) {
         setTimeout(() => {

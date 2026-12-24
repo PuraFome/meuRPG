@@ -2,7 +2,6 @@ package play
 
 import (
 	"context"
-	"fmt"
 
 	"connectrpc.com/connect"
 
@@ -10,8 +9,8 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/dice"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+	"github.com/PuraFome/meuRPG/backend/internal/play/lucky"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
-	"github.com/PuraFome/meuRPG/backend/internal/play/rollmarks"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
 
@@ -34,7 +33,7 @@ import (
 //
 // The saving throws the app rolls for a player's character inside someone else's call (a spell's
 // save, a trap's, the Dexterity save against Hellish Rebuke) have nobody to ask, so the app rolls
-// the 1 again by itself (rollmarks.AutoLucky): a reroll of a 1 never lowers the result, so a player always
+// the 1 again by itself (lucky.Auto): a reroll of a 1 never lowers the result, so a player always
 // takes it. The new roll stands, even another 1; with advantage or disadvantage the first die that
 // shows a 1 is the one rolled again, and the die that counts is picked again from the new pair.
 // Only a player's character is lucky there (luckySaver): an NPC never is, whatever its sheet says.
@@ -42,17 +41,8 @@ import (
 // actionEvent.Lucky for Hellish Rebuke), so the result and the log say "Sortudo: 1 → 14" to whoever
 // reads the save's dice, and the undo of the call has nothing more to put back.
 
-// luckyNote is the sentence a log line written as text adds for the d20 Lucky rolled again
-// (" Sortudo: 1 → 14."), "" when none was: the structured lines carry it in DiceRoll.rerolled.
-func luckyNote(r *luckyReroll) string {
-	switch {
-	case r == nil:
-		return ""
-	case r.Source != "": // a reroll rule's: the line does not name the feature, the structured one does
-		return fmt.Sprintf(" Rolou de novo: %d → %d.", r.From, r.To)
-	}
-	return fmt.Sprintf(" Sortudo: %d → %d.", r.From, r.To)
-}
+// luckyReroll is lucky.Reroll, the name the events and the held rolls keep.
+type luckyReroll = lucky.Reroll
 
 // luckySaver says the app rolls a 1 again on a saving throw it rolls for this combatant: a
 // player's character whose sheet has Lucky. An NPC is never lucky here, even with a halfling's
@@ -61,17 +51,17 @@ func luckySaver(c playdb.Combatant, traits link.Traits) bool {
 	return c.Kind == kindPlayer && traits.Lucky
 }
 
-// appD20 rolls one d20 in the app: the die rollmarks.AutoLucky rolls again on a save the app rolled.
+// appD20 rolls one d20 in the app: the die lucky.Auto rolls again on a save the app rolled.
 func (s *Service) appD20() (int, error) {
 	face, _, err := s.d20(rollInput{inApp: true}, 0)
 	return face, err
 }
 
 // luckySave is a saving throw's d20 the app rolled (roll, with the mode and the modifier it was
-// rolled with) after rollmarks.AutoLucky: the die that counts and the total are picked again from the new
+// rolled with) after lucky.Auto: the die that counts and the total are picked again from the new
 // faces, as d20With picks them. The roll as it was and nil when nothing was rolled again.
-func (s *Service) luckySave(roll d20Roll, modifier int, mode combat.RollMode, lucky bool) (d20Roll, *luckyReroll, error) {
-	faces, reroll, err := rollmarks.AutoLucky(roll.Faces, lucky, s.appD20)
+func (s *Service) luckySave(roll d20Roll, modifier int, mode combat.RollMode, isLucky bool) (d20Roll, *luckyReroll, error) {
+	faces, reroll, err := lucky.Auto(roll.Faces, isLucky, s.appD20)
 	if err != nil || reroll == nil {
 		return roll, nil, err
 	}

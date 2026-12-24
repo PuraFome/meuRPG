@@ -92,7 +92,7 @@ func (e *logEntry) fellRead(v combatViewer, byID map[string]playdb.Combatant) (o
 		}
 		for _, id := range ev.Fell {
 			cb, ok := byID[id]
-			if ok && (v.master || v.owns(cb) || (!cb.Hidden && !e.keptFrom(v, ev, cb, byID))) {
+			if ok && (v.owns(cb) || v.gets(cb.Hidden || e.keptFrom(v, ev, cb, byID))) {
 				out = append(out, cb.Label)
 			}
 		}

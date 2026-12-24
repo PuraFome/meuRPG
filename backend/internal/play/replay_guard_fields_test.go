@@ -12,6 +12,7 @@ import (
 // Every field of a kind that holds such state is named here with how a refused replay restores it.
 // A new field of that kind: decide how a refused replay restores it, make guardReplay do it, and add it here.
 var replayRestoredBy = map[string]string{
+	"released":            "append only during a replay: the restored header hides what it added",
 	"tx":                  "not changed by a replay: nothing assigns it after openTx, and the savepoint is the guard's own sp",
 	"q":                   "not changed by a replay: nothing assigns it, and it holds no state of its own",
 	"hints":               "marked by guardReplay and rewound by undo (hints.rewind): a replay only appends to it and sets its flags",
@@ -54,6 +55,7 @@ var replayRestoredBy = map[string]string{
 	"castHints":           "nil in a write that replays (writeOnce sets hints alone), whose replay notes into hints: undo rewinds them, the notes too (hints.rewind)",
 	"madeHold":            "append only during a replay: the restored header hides what it added",
 	"landClock":           "only landQuiet assigns it, for the landing of a kept save, which no replay runs, and clears it on every way out: a refused replay gets back the pointer the guard copied, nil outside a landing, and nothing writes through it",
+	"hits":                "a refused replay may leave entries in its maps, read by nobody: a landed one is keyed by a pending it rolled back, a closed one holds what the window's row still says",
 }
 
 // A field of combatTx that a shallow copy does not give back whole must say how a refused replay restores it.

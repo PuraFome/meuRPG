@@ -48,7 +48,8 @@ func (s *Service) concentrationHolders(ctx context.Context, c *combatTx) ([]ling
 }
 
 // combatConcentrationCasts are the latest concentration cast of each combatant and spell in the combat's events (the key
-// is the combatant's ID and the spell's), the undone ones left out.
+// is the combatant's ID and the spell's), the undone ones left out. With no spell, the entry is the round a combatant
+// came into the running fight.
 func combatConcentrationCasts(ctx context.Context, c *combatTx) (map[[2]string]lingering.Cast, error) {
 	events, err := c.q.ListEncounterEvents(ctx, playdb.ListEncounterEventsParams{EncounterID: &c.enc.ID, Limit: logEventLimit})
 	if err != nil {
@@ -59,19 +60,31 @@ func combatConcentrationCasts(ctx context.Context, c *combatTx) (map[[2]string]l
 		if e.Kind == eventActionUndone {
 			markUndone(undone, e.Payload)
 		}
-		if undone[e.ID] || (e.Kind != eventSpellCast && e.Kind != eventCreatureSummoned) {
+		if undone[e.ID] || (e.Kind != eventSpellCast && e.Kind != eventCreatureSummoned && e.Kind != eventCombatantsAdded) {
 			continue
 		}
 		ev, err := readEvent(e.Payload)
 		if err != nil {
 			return nil, err
 		}
-		key := [2]string{ev.Actor, ev.Key}
-		if _, known := out[key]; !known && (e.Kind != eventSpellCast || ev.Concentrate) {
+		noteConcentration(out, e.Kind, ev)
+	}
+	return out, nil
+}
+
+// noteConcentration keeps in out what an event of the kind says, the events read newest first.
+func noteConcentration(out map[[2]string]lingering.Cast, kind string, ev actionEvent) {
+	key := [2]string{ev.Actor, ev.Key}
+	switch {
+	case kind == eventCombatantsAdded:
+		if ev.Joined {
+			out[key] = lingering.Cast{Round: ev.Round}
+		}
+	case kind != eventSpellCast || ev.Concentrate:
+		if _, known := out[key]; !known {
 			out[key] = concentrationCastOf(ev)
 		}
 	}
-	return out, nil
 }
 
 // concentrationCastOf is the cast an event tells of.
@@ -109,7 +122,7 @@ func (s *Service) keepConcentrations(ctx context.Context, c *combatTx, cs []play
 		if key == "" || key == concentrationReadied || !backedByCharacter(cb) || cb.Defeated || chars[cb.CharacterID].CombatOnly {
 			continue
 		}
-		k, known, err := s.keptCopyOf(ctx, c, cb, holders, casts[[2]string{cb.ID, key}])
+		k, known, err := s.keptCopyOf(ctx, c, cb, holders, casts[[2]string{cb.ID, key}], casts[[2]string{cb.ID, ""}].Round)
 		if err != nil {
 			return err
 		}
@@ -149,7 +162,7 @@ func (s *Service) combatCharacters(ctx context.Context, c *combatTx, cs []playdb
 }
 
 // keptCopyOf is what cb concentrates on and the time it has left; false for a spell the catalog no longer knows.
-func (s *Service) keptCopyOf(ctx context.Context, c *combatTx, cb playdb.Combatant, holders []lingering.Holder, cast lingering.Cast) (keptCopy, bool, error) {
+func (s *Service) keptCopyOf(ctx context.Context, c *combatTx, cb playdb.Combatant, holders []lingering.Holder, cast lingering.Cast, since int32) (keptCopy, bool, error) {
 	k := keptCopy{cb: cb, cast: cast}
 	content, err := s.contentOf(ctx, c)
 	if err != nil {
@@ -167,7 +180,7 @@ func (s *Service) keptCopyOf(ctx context.Context, c *combatTx, cb playdb.Combata
 		k.held = live[i]
 	}
 	spellSeconds, _ := det.Duration.Seconds()
-	running := lingering.Running{ID: k.held.ID, SpellKey: k.held.SpellKey, Seconds: conv.OrZero(k.held.DurationSeconds)}
+	running := lingering.Running{ID: k.held.ID, SpellKey: k.held.SpellKey, Seconds: conv.OrZero(k.held.DurationSeconds), Since: since}
 	k.det, k.Copy = det, lingering.CopyOf(holders, cb.ID, *cb.ConcentrationSpell, running, cast, c.enc.Round, spellSeconds)
 	return k, true, nil
 }

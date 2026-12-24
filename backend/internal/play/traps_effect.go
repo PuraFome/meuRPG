@@ -2,11 +2,18 @@ package play
 
 import (
 	"context"
-	"github.com/PuraFome/meuRPG/backend/internal/play/trapdice"
+
+	"github.com/PuraFome/meuRPG/backend/internal/play/traprolls"
 )
 
-// The dice of a fired trap (MR-035) are play/trapdice's; what follows is the part of them that
-// reads and writes the combat: the dice the target's effects add to its saving throw.
+// The arithmetic of a fired trap is play/traprolls; here are its names in play and the Service's part of the dice.
+
+// trapTarget, trapOutcome and trapSaveRoll are the traprolls types with play's effect die.
+type (
+	trapTarget   = traprolls.Target[effectDie]
+	trapOutcome  = traprolls.Outcome[effectDie]
+	trapSaveRoll = traprolls.SaveRoll[effectDie]
+)
 
 // trapExtraDice rolls the dice an effect adds to a creature's saving throw against a trap: the app
 // rolls them for everyone, as it rolls the trap's d20.
@@ -15,7 +22,7 @@ func (s *Service) trapExtraDice(dd []effectDie) ([]effectDie, int, error) {
 }
 
 // spendTrapDice ends the effects whose die a creature's saving throw against the trap used.
-func (s *Service) spendTrapDice(ctx context.Context, c *combatTx, outcomes []trapdice.Outcome) error {
+func (s *Service) spendTrapDice(ctx context.Context, c *combatTx, outcomes []trapOutcome) error {
 	for _, o := range outcomes {
 		for _, sv := range o.Saves {
 			if err := s.spendOnceEffects(ctx, c, sv.Extra); err != nil {

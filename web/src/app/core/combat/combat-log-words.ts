@@ -65,3 +65,16 @@ export function lineNotes(e: CombatLogEntry, line: LogLine): LogLine['notes'] {
   const fallen = e.fell.map((who) => `${who} ficou ${conditionName('condition:prone')}.`);
   return [...(notes ?? []), fallen.join(' ')];
 }
+
+/** " equipou Escudo (ação)": a swap of gear in the combat, and what it spent. */
+export function gearSwapText(gear: { equipped: boolean; namePt: string; cost: string }): string {
+  const cost =
+    gear.cost === 'free'
+      ? ' (grátis)'
+      : gear.cost === 'action'
+        ? ' (ação)'
+        : gear.cost === 'extra_action'
+          ? ' (ação extra)'
+          : '';
+  return ` ${gear.equipped ? 'equipou' : 'guardou'} ${gear.namePt}${cost}`;
+}
