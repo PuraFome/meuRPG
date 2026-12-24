@@ -61,6 +61,7 @@ describe('CombatView: the owner of a commanded creature (#874)', () => {
     const { fixture } = mountCombatView({ enc, creatures });
     await settle(fixture);
     expect(flat(fixture.nativeElement as HTMLElement)).toContain('Esperando a reação do mestre');
+    expect(flat(fixture.nativeElement as HTMLElement)).toContain('O movimento do Canhão já valeu');
   });
 
   it('sends UseCreatureAction for a text action', async () => {

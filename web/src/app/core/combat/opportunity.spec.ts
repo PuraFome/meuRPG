@@ -128,6 +128,32 @@ describe('opportunity attacks in words', () => {
     expect(offersHolding(e, 'g2')).toEqual([]);
   });
 
+  it('names the commanded creature whose movement waits, and nobody else (#874)', () => {
+    const creature = combatant({
+      id: 'c',
+      label: 'Canhão',
+      kind: CombatantKind.CREATURE,
+      actsOnOwnerBonus: true,
+    });
+    const e = encounter({ combatants: [toren, creature, g2] });
+    const onCreature = create(OpportunityOfferSchema, {
+      ...toGoblin,
+      moverId: 'c',
+      moverLabel: 'Canhão',
+    });
+    expect(plain(waitingText(e, [onCreature])!.detail)).toBe(
+      'O Goblin 2 pode fazer um ataque de oportunidade. O movimento do Canhão já valeu; a sua vez continua quando responderem.',
+    );
+    const hidden = create(OpportunityOfferSchema, {
+      ...unseen,
+      moverId: 'c',
+      moverLabel: 'Canhão',
+    });
+    expect(plain(waitingText(e, [hidden])!.detail)).toBe(
+      'O movimento do Canhão já valeu; a sua vez continua quando ele responder.',
+    );
+  });
+
   it("counts a reactor the caller cannot see among the master's", () => {
     const e = encounter({ combatants: [toren, g2] });
     expect(reactorIsMasters(e, create(OpportunityOfferSchema, { reactorId: 'ghost' }))).toBe(true);

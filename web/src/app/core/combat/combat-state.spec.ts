@@ -573,4 +573,70 @@ describe("CombatState: a turn of a commanded creature's owner is read again (#87
       expect(turnTo('n', { currentCombatantId: 'g', combatants: list })).toBe(true);
     }
   });
+
+  describe('a tie, grouped as the server does (initiative only, any kind)', () => {
+    const tied = combatant({ id: 'g', label: 'Goblin 1', initiative: 12 });
+    const before = combatant({ id: 'z', label: 'Goblin 2', initiative: 20 });
+
+    it('reads it again when a tied goblin placed before the owner begins the turn', () => {
+      expect(
+        turnTo('g', { currentCombatantId: 'z', combatants: [before, tied, owner, creature()] }),
+      ).toBe(false);
+    });
+
+    it('reads it again when a tied goblin is placed after the owner', () => {
+      expect(
+        turnTo('n', { currentCombatantId: 'z', combatants: [before, owner, creature(), tied] }),
+      ).toBe(false);
+    });
+
+    it('reads it again at initiative 0', () => {
+      const zero = { ...tied, initiative: 0 };
+      const last = { ...owner, initiative: 0 };
+      expect(
+        turnTo('g', { currentCombatantId: 'z', combatants: [before, zero, last, creature()] }),
+      ).toBe(false);
+    });
+
+    it('reads it again for two tied owners, each with a creature', () => {
+      const mate = combatant({
+        id: 'm',
+        label: 'Iara',
+        kind: CombatantKind.PLAYER,
+        characterId: 'char-i',
+        initiative: 12,
+      });
+      const hers = creature({ id: 'c2', ownerCharacterId: 'char-i' });
+      const combatants = [before, mate, hers, owner, creature()];
+      expect(turnTo('m', { currentCombatantId: 'z', combatants })).toBe(false);
+      expect(turnTo('z', { currentCombatantId: 'm', turnGroupIds: ['m', 'n'], combatants })).toBe(
+        false,
+      );
+    });
+
+    it('reads it again when the reader is not told the initiative of the one who begins', () => {
+      const unknown = { ...tied, initiative: undefined };
+      expect(
+        turnTo('g', { currentCombatantId: 'z', combatants: [before, owner, creature(), unknown] }),
+      ).toBe(false);
+    });
+
+    it('patches when the initiatives the reader has rule the tie out', () => {
+      const unknown = { ...before, initiative: undefined };
+      expect(
+        turnTo('z', {
+          currentCombatantId: 'g',
+          combatants: [owner, creature(), foe, unknown, tied],
+        }),
+      ).toBe(true);
+    });
+
+    it('gives a fresh economy to every tied member, of any kind', () => {
+      const spent = { ...owner, actionUsed: true };
+      const state = new CombatState();
+      state.apply(encounter({ currentCombatantId: 'z', combatants: [before, tied, spent] }));
+      state.applyTurn({ encounterId: 'enc', round: 2, currentCombatantId: 'g', masterTurn: false });
+      expect(state.encounter()!.combatants.find((c) => c.id === 'n')!.actionUsed).toBe(false);
+    });
+  });
 });
