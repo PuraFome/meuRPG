@@ -47,6 +47,9 @@ func markedTable(t *testing.T, target string) *rollsTable {
 		}))).GetCharacter()
 	})
 	rt.toTurn(labelToren)
+	if target == labelPens {
+		rt.forceTo(labelPens, 3, 6) // beside Toren: the dagger reaches no farther
+	}
 	hit := rt.mustAttack(rt.master, labelToren, key+"@"+dagger, target, []int32{15}, nil).GetPendingDamage()
 	rt.damage(rt.master, hit.GetId(), func(r *playv1.RollDamageRequest) {
 		r.ExtrasChosen, r.Roll = true, &playv1.RollDamageRequest_TypedSum{TypedSum: 3}
@@ -55,9 +58,17 @@ func markedTable(t *testing.T, target string) *rollsTable {
 		must(rt.master.combat.ApplyPendingDamage(t.Context(), rq(&playv1.ApplyPendingDamageRequest{
 			CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), PendingDamageId: hit.GetId(), IdempotencyKey: newKey(),
 		})))
+		rt.forceTo(labelPens, 10, 10) // a forced move fires no mark
 	}
 	rt.toTurn(target)
 	return rt
+}
+
+// forceTo puts a combatant on a square, as the master: a forced move.
+func (rt *rollsTable) forceTo(label string, col, row int32) {
+	must(rt.master.combat.MoveCombatant(rt.t.Context(), rq(&playv1.MoveCombatantRequest{
+		CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), CombatantId: rt.ids[label], IdempotencyKey: newKey(), Col: col, Row: row, Forced: true,
+	})))
 }
 
 // moveMarked walks the target one square, by its own side.

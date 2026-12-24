@@ -13,7 +13,7 @@ func TestMovementSpentWithoutAMapFiresTheMarkAndAHighJumpDoesNot(t *testing.T) {
 	a := markParty(t, 5)
 	p := a.markPlan(goblinThenBrisa)
 	p.theatre, p.at = true, nil
-	e := a.start(t, p)
+	e := a.startInOrder(t, p)
 	a.markHit(t, a.caio, e, "Toren", "Goblin")
 	e = a.passTo(t, e, "Goblin")
 	a.execSQL(t, `UPDATE combatants SET jump_long_dft = 140, jump_high_dft = 50 WHERE id = $1`, a.id(t, "Goblin"))
@@ -33,7 +33,7 @@ func TestMovementSpentWithoutAMapFiresTheMarkAndAHighJumpDoesNot(t *testing.T) {
 func TestAReadiedMoveFiresTheMark(t *testing.T) {
 	t.Parallel()
 	a := markParty(t, 5)
-	e := a.start(t, a.markPlan(goblinThenBrisa))
+	e := a.startInOrder(t, a.markPlan(goblinThenBrisa))
 	a.markHit(t, a.caio, e, "Toren", "Goblin")
 	e = a.passTo(t, e, "Goblin")
 	a.mustReady(t, a.master, &playv1.ReadyActionRequest{
@@ -41,7 +41,7 @@ func TestAReadiedMoveFiresTheMark(t *testing.T) {
 		TriggerText: readyTrigger, Kind: playv1.ReadiedKind_READIED_KIND_MOVE,
 	})
 	e = a.mustEndTurn(t, a.master, e)
-	a.wantEffects(t, e, "after readying", "Goblin", emberKey, 1)
+	a.wantEffects(t, e, "after readying", "Goblin", emberKey, 1) // Brisa's turn now, before the caster's next
 	a.mustFire(t, e, "Goblin")
 	a.moveTo(t, e, "Goblin", 5, 3)
 	a.wantEffects(t, e, "after the readied move", "Goblin", emberKey, 0)
@@ -67,11 +67,11 @@ func TestAMountThatCarriesFiresItsOwnMarkNotTheRiders(t *testing.T) {
 	a := markParty(t, 5)
 	p := a.markPlan(goblinThenBrisa)
 	p.npcs = append(p.npcs, &playv1.Participant{CharacterId: a.capitao.GetId()})
-	p.npcRolls = []int{3, 3}
+	p.npcRolls = []int{6, 3}
 	p.reveal = append(p.reveal, "Capitão Goblin")
 	p.at["Capitão Goblin"] = [2]int32{3, 4}
 	p.at["Brisa"] = [2]int32{8, 8}
-	e := a.start(t, p)
+	e := a.startInOrder(t, p)
 	a.markHit(t, a.caio, e, "Toren", "Goblin")
 	a.execSQL(t, `UPDATE combatants SET action_used = false, attacks_made = 0 WHERE id = $1`, a.id(t, "Toren"))
 	a.markHit(t, a.caio, e, "Toren", "Capitão Goblin")

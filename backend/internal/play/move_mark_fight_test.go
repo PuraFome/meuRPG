@@ -1,6 +1,7 @@
 package play
 
 import (
+	"slices"
 	"testing"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -32,15 +33,34 @@ func markParty(t *testing.T, fighter int32) *armed {
 func (a *armed) markPlan(players map[string]int32) plan {
 	return plan{
 		npcs:     []*playv1.Participant{{CharacterId: a.goblin.GetId()}},
-		npcRolls: []int{3},
+		npcRolls: []int{6}, // above Brisa's 3, so no tie
 		players:  players,
 		reveal:   []string{"Goblin"},
 		at:       map[string][2]int32{"Toren": {3, 3}, "Goblin": {4, 3}, "Pensantus": {10, 3}, "Brisa": {4, 4}},
 	}
 }
 
-// goblinThenBrisa is the order Toren, Pensantus, Goblin, Brisa.
+// goblinThenBrisa is the order Toren (20), Pensantus (12), Goblin (6), Brisa (3).
 var goblinThenBrisa = map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 1}
+
+// startInOrder starts the plan and checks the order of Toren, Pensantus, the goblin and Brisa, which the tests of
+// the mark count on.
+func (a *armed) startInOrder(t *testing.T, p plan) *playv1.Encounter {
+	t.Helper()
+	e := a.start(t, p)
+	wantMarkOrder(t, e)
+	return e
+}
+
+// wantMarkOrder checks that the goblin's turn comes after Pensantus's and before Brisa's, both after Toren's.
+func wantMarkOrder(t *testing.T, e *playv1.Encounter) {
+	t.Helper()
+	four := []string{"Toren", "Pensantus", "Goblin", "Brisa"}
+	got := slices.DeleteFunc(labels(e), func(l string) bool { return !slices.Contains(four, l) })
+	if !slices.Equal(got, four) {
+		t.Fatalf("the order = %v, want %v", got, four)
+	}
+}
 
 // markHit has the attacker hit the target with the cantrip's dagger and roll the hit's damage.
 func (a *armed) markHit(t *testing.T, u *user, e *playv1.Encounter, attacker, target string) {

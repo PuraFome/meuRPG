@@ -14,9 +14,10 @@ import (
 // markFight is a fight where Toren has hit the goblin with the cantrip and the goblin's turn runs, not moved yet.
 func markFight(t *testing.T, hidden bool) (*armed, *playv1.Encounter) {
 	t.Helper()
-	a, e := cantripFightAgainst(t, &rulesv1.TableSpellWeaponAttack{
+	a, e := cantripFightRolling(t, &rulesv1.TableSpellWeaponAttack{
 		OnMove: &rulesv1.TableSpellTierDamage{DamageTypeKey: "damage-type:thunder", PerTier: "1d8"},
-	}, 40)
+	}, 40, 8) // Toren, Pensantus, Goblin (8), Brisa (4)
+	wantMarkOrder(t, e)
 	a.mustAttack(t, a.caio, e, "Toren", emberKey+"@equipment:dagger", "Goblin", d20(15))
 	a.wantEffects(t, e, "after the hit", "Goblin", emberKey, 1)
 	pending := a.mustOptions(t, a.caio, e, "Toren").GetPendingDamages()
@@ -55,7 +56,7 @@ func TestAMarkedCreatureThatWalksOpensTheDamageOnce(t *testing.T) {
 func TestAPlacementOfAMarkedCreatureOutOfItsTurnFiresNothing(t *testing.T) {
 	t.Parallel()
 	a, e := markFight(t, false)
-	e = a.passTo(t, e, "Brisa") // comes before the caster's next turn: the mark is still there
+	e = a.passTo(t, e, "Brisa") // after the goblin's turn and before the caster's: the mark is still there
 	a.moveTo(t, e, "Goblin", 5, 3)
 	a.wantEffects(t, e, "after the placement", "Goblin", emberKey, 1)
 	if got := a.waitingOf(t, a.master, e, "Toren"); len(got) != 0 {

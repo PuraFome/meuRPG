@@ -33,6 +33,12 @@ func cantripFightWith(t *testing.T, adds *rulesv1.TableSpellWeaponAttack) (*arme
 // cantripFightAgainst is cantripFightWith with a goblin of the hit points given; 0 keeps the party's (7).
 func cantripFightAgainst(t *testing.T, adds *rulesv1.TableSpellWeaponAttack, goblinHP int32) (*armed, *playv1.Encounter) {
 	t.Helper()
+	return cantripFightRolling(t, adds, goblinHP, 3)
+}
+
+// cantripFightRolling is cantripFightAgainst with the goblin's initiative roll.
+func cantripFightRolling(t *testing.T, adds *rulesv1.TableSpellWeaponAttack, goblinHP int32, goblinRoll int) (*armed, *playv1.Encounter) {
+	t.Helper()
 	a := newArmedWith(t, func(a *armed) {
 		a.createEmber(t, adds)
 		a.toren = a.emberHero(t, a.caio, "Toren", 5)
@@ -46,7 +52,7 @@ func cantripFightAgainst(t *testing.T, adds *rulesv1.TableSpellWeaponAttack, gob
 	}
 	e := a.start(t, plan{
 		npcs:     []*playv1.Participant{{CharacterId: a.goblin.GetId()}},
-		npcRolls: []int{3},
+		npcRolls: []int{goblinRoll},
 		players:  map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 1},
 		reveal:   []string{"Goblin"},
 		at:       map[string][2]int32{"Toren": {3, 3}, "Goblin": {4, 3}, "Pensantus": {10, 3}, "Brisa": {8, 8}},
