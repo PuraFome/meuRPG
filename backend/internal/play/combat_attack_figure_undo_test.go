@@ -1,6 +1,10 @@
 package play
 
-import "testing"
+import (
+	"testing"
+
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+)
 
 // The undo of an attack puts the grip back, takes the offer of a hit with no damage, and a swarm's half comes back with
 // the hit points. These tests need the database (MEURPG_TEST_DATABASE_URL).
@@ -29,11 +33,19 @@ func TestUndoFigure_AHitThatCrossesASwarmsHalf(t *testing.T) {
 	}
 	e = a.passTo(t, e, "Toren")
 	pending := a.mustAttack(t, a.caio, e, "Toren", battleaxe, who, d20(19)).GetPendingDamage()
-	a.mustDamage(t, a.caio, e, pending.GetId(), inAppDamage)
+	key := a.keyOfLine(t, e, who, swarmBites, "Mordidas")
+	inForce := func() rulesv1.DamageFigureKind {
+		return figureLine(a.mustOptions(t, a.master, a.get(t, a.master), who), key, "").GetFigureInForce().GetKind()
+	}
 	w := newUndoWatch(t, a)
+	// The damage of an in-app roll on an NPC is applied by the roll itself.
 	w.run(t, "the hit applied", nil, func() {
-		if _, err := a.settle(t, a.master, e, pending.GetId(), true); err != nil {
-			t.Fatalf("ApplyPendingDamage() error = %v", err)
+		a.mustDamage(t, a.caio, e, pending.GetId(), inAppDamage)
+		if got := inForce(); got != figureHalf {
+			t.Fatalf("in force after the hit = %v, want the half", got)
 		}
 	})
+	if got := inForce(); got != rulesv1.DamageFigureKind_DAMAGE_FIGURE_KIND_UNSPECIFIED {
+		t.Errorf("in force after the undo = %v, want the first", got)
+	}
 }

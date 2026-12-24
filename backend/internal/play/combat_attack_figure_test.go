@@ -223,3 +223,43 @@ func TestFigure_NoDamageOffersTheGrappleOnTheHit(t *testing.T) {
 		t.Errorf("the offers = %v, want the tendril's", offers)
 	}
 }
+
+// A flat damage with typed dice asks none of them: a critical hit lands the number.
+func TestFigure_AFlatBiteWithTypedDice(t *testing.T) {
+	t.Parallel()
+	a, e, who := creatureFight(t, true, "monster:bat", false)
+	pending := a.mustAttack(t, a.master, e, who, batBite, "Toren", d20(20)).GetPendingDamage()
+	if got := a.mustDamage(t, a.master, e, pending.GetId(), typedDamage(0)).GetPendingDamage(); got.GetAmount() != 1 {
+		t.Errorf("amount = %d, want 1", got.GetAmount())
+	}
+}
+
+// The grip goes with an opportunity attack made on an offer.
+func TestFigure_AnOpportunityAttackRollsTheGrip(t *testing.T) {
+	t.Parallel()
+	a, e, who := creatureFight(t, true, "monster:hobgoblin", false)
+	key := a.keyOfLine(t, e, who, hobgoblinLongsword, "Espada longa")
+	e = a.passTo(t, a.get(t, a.master), "Toren")
+	offer := a.mustOffer(t, e, "Toren", who).GetOpportunityOfferId()
+	res, err := a.attackAs(t, a.master, e, who, key, "Toren", func(r *playv1.RollAttackRequest) {
+		withFigure(20, figureTwo)(r)
+		r.OpportunityOfferId = offer
+	}, true)
+	if err != nil {
+		t.Fatalf("RollAttack(on the offer) error = %v", err)
+	}
+	if p := res.GetPendingDamage(); p.GetDiceSides() != 10 || p.GetFigure() != figureTwo {
+		t.Errorf("the damage = %v, want the d10 of two hands", p)
+	}
+}
+
+// With no map nothing says the distance: a javelin rolls its melee dice.
+func TestFigure_AThrowWithNoMapRollsTheMeleeDice(t *testing.T) {
+	t.Parallel()
+	a, e, who := creatureFight(t, true, "monster:bugbear", false)
+	key := a.keyOfLine(t, e, who, bugbearJavelin, "Azagaia")
+	pending := a.hitFor(t, a.master, e, who, key, "Toren")
+	if pending.GetDiceCount() != 2 || pending.GetFigure() != rulesv1.DamageFigureKind_DAMAGE_FIGURE_KIND_UNSPECIFIED {
+		t.Errorf("the javelin = %v, want its 2d6", pending)
+	}
+}

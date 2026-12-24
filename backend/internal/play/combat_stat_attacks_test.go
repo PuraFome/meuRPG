@@ -154,6 +154,7 @@ func TestStatAttack_ItsKeyIsTheMastersAlone(t *testing.T) {
 func TestStatAttack_AnOpportunityAtItsLongestReach(t *testing.T) {
 	t.Parallel()
 	a, e, who := creatureFight(t, false, "monster:tarrasque", false) // the tarrasque at {10, 5}, Toren at {8, 5}
+	a.passTo(t, a.get(t, a.master), "Toren")                        // a move provokes only on the mover's own turn
 	move := func(col int32) {
 		t.Helper()
 		if _, err := a.master.combat.MoveCombatant(t.Context(), connect.NewRequest(&playv1.MoveCombatantRequest{
