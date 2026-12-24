@@ -116,6 +116,20 @@ export const INSIDE_WORDS: AreaListWords = {
   targetsHeading: '',
 };
 
+/**
+ * The heading of the list of a cast without a map for a spell that keeps its area on the map (`keeps_area`): the sphere,
+ * which has squares near it, asks who is near; any other asks who is in the area. `''` leaves the rule's own.
+ */
+export function targetsHeadingOf(
+  targets: { readonly nearFt: number; readonly keepsArea: boolean } | null | undefined,
+): string {
+  const near = nearWords(targets?.nearFt ?? 0);
+  if (near) {
+    return near.targetsHeading;
+  }
+  return targets?.keepsArea ? 'Quem está na área (pode ser ninguém)' : '';
+}
+
 /** The words for Flaming Sphere (`near_ft` feet), or `null` for an area with no squares near it. */
 export function nearWords(nearFt: number): AreaListWords | null {
   if (nearFt <= 0) {

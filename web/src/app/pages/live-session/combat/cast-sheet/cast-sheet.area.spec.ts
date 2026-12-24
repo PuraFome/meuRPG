@@ -84,6 +84,7 @@ async function open(
     answer?: ReturnType<typeof preview>;
     castSpell?: ReturnType<typeof vi.fn>;
     grant?: Record<string, unknown>;
+    spellKey?: string;
   } = {},
 ) {
   TestBed.resetTestingModule();
@@ -100,7 +101,7 @@ async function open(
     encounterId: 'enc',
     casterId: 'p',
     round: 2,
-    spellKey: 'spell:fireball',
+    spellKey: over.spellKey ?? 'spell:fireball',
     name: 'Bola de Fogo',
     level: 3,
     concentration: false,
@@ -418,6 +419,38 @@ describe('CastSheet: an area spell without a map', () => {
     const notes = el.querySelectorAll('[role="note"]');
     expect(notes).toHaveLength(1);
     expect(plain(notes[0].textContent)).toContain('A conjuração não atinge ninguém.');
+  });
+
+  const headings: [string, string, Record<string, unknown>][] = [
+    ['a spell that asks at the cast', 'spell:web', { keepsArea: true }],
+    ['a spell that hits nobody', 'spell:moonbeam', { keepsArea: true, castHitsNobody: true }],
+    ['a wall', 'spell:wall-of-fire', { keepsArea: true }],
+  ];
+  it.each(headings)('heads the list of %s "Quem está na área"', async (_name, spellKey, over) => {
+    const { el } = await open({
+      map: false,
+      spellKey,
+      targets: create(SpellTargetsSchema, { ...fireballTargets, ...over }),
+    });
+    expect(plain(el.querySelector('app-cast-targets .cap')?.textContent)).toBe(
+      'Quem está na área (pode ser ninguém)',
+    );
+  });
+
+  it('heads the list of a sphere with who is near it', async () => {
+    const { el } = await open({
+      map: false,
+      spellKey: 'spell:flaming-sphere',
+      targets: create(SpellTargetsSchema, {
+        ...fireballTargets,
+        keepsArea: true,
+        castHitsNobody: true,
+        nearFt: 5,
+      }),
+    });
+    expect(plain(el.querySelector('app-cast-targets .cap')?.textContent)).toBe(
+      'Quem você vê perto dela',
+    );
   });
 
   it('keeps the list, and asks in place when nobody is ticked ("Ninguém está marcado.")', async () => {

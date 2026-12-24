@@ -15,6 +15,7 @@ import {
   nobodyText,
   notPlacedReason,
   stepOneTitle,
+  targetsHeadingOf,
 } from '../../../../core/combat/area-text';
 import type { CombatClient } from '../../../../core/combat/combat-client';
 import type { CastExtras } from '../../../../core/combat/combat-client-types';
@@ -155,7 +156,7 @@ export class CastArea {
     this.hitsNobody = !!data.targets?.castHitsNobody;
     this.nearFt = data.targets?.nearFt ?? 0;
     const near = nearWords(this.nearFt);
-    this.words = near ?? INSIDE_WORDS;
+    this.words = near ?? { ...INSIDE_WORDS, targetsHeading: targetsHeadingOf(data.targets) };
     this.placement = data.map && data.targets ? data.targets.placement : AreaPlacement.UNSPECIFIED;
     this.flow =
       this.placement === AreaPlacement.UNSPECIFIED

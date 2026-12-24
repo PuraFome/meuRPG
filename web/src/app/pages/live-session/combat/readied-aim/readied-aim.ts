@@ -52,6 +52,7 @@ import { ResourcePick } from '../resource-pick/resource-pick';
         <app-cast-targets
           [rows]="plan.rows"
           [rule]="plan.rule"
+          [heading]="plan.heading"
           [chosen]="release().chosen"
           [dealt]="release().dealt"
           [total]="plan.total"
