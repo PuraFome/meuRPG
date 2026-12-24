@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
+import { createEntryRPC } from './content-support';
 import { canvasPng, createMapRPC, placeTokenRPC, revealMapRPC, setCurrentMapRPC, tableForMaps, uploadImageRPC, type MapsTable } from './maps-support';
 import { startSessionRPC } from './live-session-support';
 import { waitForEncounterRevision } from './revision-support';
@@ -254,6 +255,23 @@ export const toren: CharacterBuild = {
   scores: { for: 16, des: 12, con: 15, int: 10, sab: 13, car: 8 },
 };
 export const torenSheet = { weaponKeys: ['equipment:longsword'], armorKey: 'equipment:chain-mail' };
+
+/**
+ * A `before` of `tableForCombat`: makes a table race whose one trait offers a push of 3 m (10 ft) on each hit
+ * (`hit_rider`, #869) and answers `build` with that race.
+ */
+export function withPushTrait(build: CharacterBuild, trait: string) {
+  return async (campaignId: string, master: Page): Promise<CharacterBuild> => {
+    const raceKey = await createEntryRPC(master, campaignId, 'tableRace', {
+      namePt: 'Raça de Teste da Mesa',
+      size: 'Medium',
+      speedFt: 30,
+      languages: ['language:common'],
+      traits: [{ namePt: trait, descPt: ['Texto de teste.'], effects: [{ type: 'hit_rider', forcedMove: 'push', forcedMoveFt: 10, frequency: 'each_hit' }] }],
+    });
+    return { ...build, raceKey, race: 'Raça de Teste da Mesa', subraceKey: undefined, subrace: undefined };
+  };
+}
 
 /** The master's correction of a player's vitals (hit points, slots used, resources used). */
 export async function adjustVitalsRPC(page: Page, campaignId: string, characterId: string, change: object): Promise<void> {

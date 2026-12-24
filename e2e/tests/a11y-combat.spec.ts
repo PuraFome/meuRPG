@@ -18,6 +18,7 @@ import {
   tableForCombat,
   toren,
   torenSheet,
+  withPushTrait,
 } from './combat-support';
 import { getOpenSceneRPC, openSceneRPC, rollSceneRPC, tableForScenes } from './scene-support';
 import { movingTable, paintRPC, pickRadio, tapSquare } from './move-support';
@@ -2659,4 +2660,83 @@ test('a segunda criatura de um truque com arma passa no axe e nas conferências 
 test('a segunda criatura de um truque com arma passa no axe e nas conferências de layout no tema escuro, no celular', { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
   test.setTimeout(240_000);
   await scanSecondCreature(browser, 'dark', 390, false);
+});
+
+/** The card of the push a hit offers (#869, boards nc-01 and nc-02): Toren has a trait of the table that pushes 3 m on each
+ * hit, shoots Goblin 1 on the map and rolls the damage. The offer is scanned on the player's page or on the master's "Turno",
+ * where it names Toren and says that he decides. */
+async function scanPushCard(browser: Browser, who: 'player' | 'master', colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const viewport = sizeOf(width);
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport, ...featShotScale });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport, ...featShotScale });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  const where = `(${colorScheme}, ${width}px)`;
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForCombat(m, p, `Acessibilidade empurrão ${Date.now()}`, true, false, {
+      before: withPushTrait(toren, 'Onda de Choque'),
+      sheet: { weaponKeys: ['equipment:longbow'], armorKey: 'equipment:chain-mail' },
+      goblinHitPoints: 60,
+    });
+    campaignId = table.campaignId;
+    const enc = await beginAttackCombatRPC(m, table, { Toren: 20, 'Capitão Goblin': 5, 'Goblin 1': 4, 'Goblin 2': 3 });
+    const id = (label: string) => enc.combatants.find((c) => c.label === label)!.id;
+    const swing = await callRPC(p, 'meurpg.play.v1.CombatService/RollAttack', {
+      campaignId, encounterId: enc.id, attackerId: id('Toren'), attackKey: 'equipment:longbow', targetId: id('Goblin 1'), idempotencyKey: crypto.randomUUID(), d20Face: 20,
+    });
+    expect(swing.ok(), await swing.text()).toBeTruthy();
+    const pendingDamageId = ((await swing.json()).pendingDamage as { id: string }).id;
+    const rolled = await callRPC(p, 'meurpg.play.v1.CombatService/RollDamage', {
+      campaignId, encounterId: enc.id, pendingDamageId, idempotencyKey: crypto.randomUUID(), rollInApp: true,
+    });
+    expect(rolled.ok(), await rolled.text()).toBeTruthy();
+
+    const page = who === 'player' ? p : m;
+    await openSessionPage(page, campaignId);
+    const title = who === 'player' ? 'Onda de Choque em Goblin 1' : 'Toren: Onda de Choque em Goblin 1';
+    const card = page.getByTestId('hit-rider');
+    await expect(card).toHaveCount(1);
+    await expect(card).toHaveAttribute('aria-label', title);
+    await expect(card).toContainText('Da mesa');
+    await expect(card).toContainText(who === 'player' ? 'Empurra em linha reta, para longe de você.' : 'Empurra em linha reta, para longe de Toren.');
+    await expect(card.getByRole('radiogroup', { name: 'Distância do empurrão' })).toBeVisible();
+    await expect(card.locator('input[type="radio"][value="10"]')).toBeChecked();
+    const push = card.getByRole('button', { name: /^Empurrar 3\sm$/ });
+    await expect(push).toBeEnabled();
+    await expect(card.getByRole('button', { name: 'Dispensar Onda de Choque' })).toBeEnabled();
+    const decides = card.getByText('Toren decide. Você pode responder por Toren.');
+    await expect(decides).toHaveCount(who === 'player' ? 0 : 1);
+    // The sentence of a wide screen is there from 1024 px up only.
+    await expect(card.getByText('Para antes de uma parede ou de uma criatura.')).toBeVisible({ visible: width >= 1024 });
+
+    // Nothing of the card leaves it, and on a phone the words, the distances and the buttons are one column.
+    expect(await card.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    const distances = await boxOf(card.getByRole('radiogroup'));
+    const button = await boxOf(push);
+    if (width < 1024) {
+      const words = await boxOf(card.locator('.rider__said'));
+      expect(distances.y).toBeGreaterThanOrEqual(words.y + words.height - 1);
+      expect(button.y).toBeGreaterThanOrEqual(distances.y + distances.height - 1);
+    }
+    await expectScreenPasses(page, `O cartão do empurrão que o acerto oferece, ${who === 'player' ? 'na página do jogador' : 'no "Turno" do mestre'} ${where}`);
+  } finally {
+    if (campaignId) {
+      await endOpenSessionRPC(m, campaignId);
+    }
+    await master.close();
+    await player.close();
+  }
+}
+
+test('o cartão do empurrão de um acerto passa no axe e nas conferências de layout no tema escuro, no celular do jogador', { tag: ['@a11y', '@MR-014', '@RN-35'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await scanPushCard(browser, 'player', 'dark', 390);
+});
+
+test('o cartão do empurrão de um acerto passa no axe e nas conferências de layout no tema claro, no "Turno" do mestre no desktop', { tag: ['@a11y', '@MR-014', '@RN-35'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await scanPushCard(browser, 'master', 'light', 1280);
 });
