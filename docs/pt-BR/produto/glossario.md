@@ -278,7 +278,7 @@ Onde um nível da magia puder ser confundido com o nível do personagem, o texto
 | Rastejar | Crawl | Como se move uma criatura Derrubada: cada metro custa um a mais (MR-034). |
 | Movimento forçado | Forced movement | Um movimento que o mestre faz para um teletransporte, empurrão ou puxão; não provoca nada. A caixa "Movimento forçado" o liga para um arrasto. |
 | Seguir mesmo assim | Go ahead anyway | O mestre manda a mesma chamada de novo, passando pelas regras que o aviso nomeou (o botão diz "Fazer mesmo assim"); o registro do combate diz "O mestre seguiu mesmo assim" ao mestre e ao jogador de quem quebrou a regra (RN-29). |
-| Teatro da mente | Theatre of the mind | Combate sem mapa nem grade, escolhido no início: o mestre julga o alcance (a magia de um jogador sem ataque, num alvo marcado como além do alcance, é recusada), o movimento é um número ("Gastar movimento") e o ataque de oportunidade é oferecido pelo mestre ("Oferecer ataque de oportunidade"). Sem névoa, armadilhas nem posição das criaturas convocadas (RN-25). |
+| Teatro da mente | Theatre of the mind | Combate sem mapa nem grade, escolhido no início: nenhuma distância é medida (o combate guarda quem está junto de quem, um ataque diz a que distância está o alvo, e a magia de um jogador sem ataque, num alvo marcado como além do alcance, é recusada), o movimento é um número ("Gastar movimento") e o ataque de oportunidade é oferecido pelo mestre ("Oferecer ataque de oportunidade"). Sem névoa, armadilhas nem posição das criaturas convocadas (RN-25). |
 
 ## Quebra-cabeças
 

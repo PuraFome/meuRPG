@@ -33,7 +33,7 @@ How the code does it lives in the [architecture docs](../architecture/README.md)
 | RN-22 | **Conditions and concentration.** The app marks conditions (prone, poisoned...) and concentration, and reminds: when a concentrating character takes damage, the game asks its owner for the concentration save (RN-31). | [Detail](#rn-22-conditions-and-concentration) |
 | RN-23 | **Table content.** The master registers classes, subclasses, races, subraces, backgrounds, spells, feats, options, class features, weapons and creatures that hold only in their campaign, next to the SRD 5.1. Members read the campaign's content, except creatures; only the master writes. | [Detail](#rn-23-table-content) |
 | RN-24 | **Table rules.** At the top of the "Regras da mesa" page is the **table style**: "Tudo no app" (dice in the app, combat with a map, fog on in new maps), "Mesa física" (physical dice, combat without a map by default, fog off) or "Teatro da mente" (each player picks the dice, combat without a map, no fog), and "Personalizado" when the choices match none. | [Detail](#rn-24-table-rules) |
-| RN-25 | **The grid and combat without a grid.** The rules count in 1.5 m squares on every map (RN-21). A map drawn with bigger squares is calibrated: "each square of this drawing is worth 3 m" makes the app count four 1.5 m squares in each one, and a 1.5 m reach stays the neighbour. | [Detail](#rn-25-the-grid-and-combat-without-a-grid) |
+| RN-25 | **The grid and combat without a grid.** The rules count in 1.5 m squares on every map (RN-21). A map drawn with bigger squares is calibrated: "each square of this drawing is worth 3 m" makes the app count four 1.5 m squares in each one, and a 1.5 m reach stays the neighbour. Without a map the combat knows who stands within 1.5 m of whom, and each attack says how far its target is. | [Detail](#rn-25-the-grid-and-combat-without-a-grid) |
 | RN-26 | **Doors.** A closed door blocks movement, sight and light, like a wall, and counts as a wall for cover. A character who walks into it opens it, unless it is locked; the master opens, closes and locks any door, in the editor and in the session. | [Detail](#rn-26-doors) |
 | RN-27 | **Puzzles.** The player never receives the answer to a puzzle: only the state (the lights, the wheels, the symbols, the ciphered message), the master's clue, the loose hints, who made the last move (the character's name) and, once solved, what happened (the text the master wrote in "Ao resolver" or a generic line). | [Detail](#rn-27-puzzles) |
 | RN-28 | **AI-generated images.** Only the master generates and edits, with a limit of images per campaign per month. | [Detail](#rn-28-ai-generated-images) |
@@ -1106,7 +1106,7 @@ A 1 m square does not exist.
 **Combat without a grid** is "teatro da mente".
 The master starts combat as "Com mapa" or "Sem mapa (teatro da mente)"; the default comes from the table rule (RN-24), and a map without a grid counts as without a map.
 In it there is no position and no map.
-The master judges reach, distance and spell range for casts of their own and for anything the app cannot measure.
+The app measures no distance: it keeps [who stands beside whom](#rn-25-beside), an attack says [how far its target is](#rn-25-distance), and the master judges the rest.
 A player's ranged or touch spell with no attack roll and no area asks whether a target other than the caster is beyond the spell's reach, for the one target, each of several, each creature that gets a dart of Magic Missile and the second target of Twinned Spell; a target marked beyond reach refuses the cast.
 A spell whose other targets are measured from the first, such as Chain Lightning, is held to its range only at the first target.
 So only the first target's mark refuses the cast, and the marks of the others are ignored.
@@ -1120,7 +1120,7 @@ A jump is spent by its length (long) or height (high): a player is held to the j
 The master is held only to the movement left.
 For a long jump the player may say it lands in difficult terrain, and the master's log then reminds the Acrobatics check.
 The opportunity attack is an offer from the master, who sees who left whose reach and may withdraw it or go on without waiting.
-Cover is what the master marks; total cover puts the target out of reach for a player, and the master is [warned](#the-masters-warning).
+Cover is what the master marks, and moving does not clear it; total cover puts the target out of reach for a player, and the master is [warned](#the-masters-warning).
 The turn's economy, the number of targets and the size limit of a grapple are held without a map too.
 **Spell targets** keep the SRD's number of creatures in this mode too.
 Seeming and Wall of Ice take up to 10 creatures, and the master applies the rest.
@@ -1134,6 +1134,69 @@ A weapon attack at oneself stays refused.
 A cast with no target is never aimed at the caster by itself.
 Moving on squares, putting on the map, the reach preview, traps, fog, doors, summoned creatures' places and the familiar's eyes do not exist in this mode, and ask for a map.
 Everything else (initiative, turns, actions, attacks, spells, damage, reactions, conditions, death saves, highlights, log, undo, XP) is the same.
+
+<a id="rn-25-beside"></a>
+**Who stands beside whom.**
+The combat keeps which creatures of opposite sides stand within 1.5 m of each other ("junto").
+- **What marks a pair,** hit or miss:
+  - a melee attack with a reach of 1.5 m, a thrown melee weapon or a touch spell attack included;
+  - any attack the roller says is made from "Junto" ([the distance](#rn-25-distance));
+  - the master's own list.
+
+  A readied attack and a legendary attack mark too.
+  An opportunity attack, another attack made as a reaction and a missile thrown back do not.
+- **What unmarks it:**
+  - one of the two spends movement (walking, crawling or a long jump; standing up and a high jump keep the pair);
+  - one of the two casts a spell that teleports them (Misty Step), which takes only the caster's pairs;
+  - one of the two drops to 0 hit points or leaves the combat (healing does not bring the pair back);
+  - the master takes it off the list;
+  - the master says an attack between them is made from farther.
+
+  A push and a beast form, taken or left, keep the pairs.
+- **What it gives,** as 1.5 m does on a map:
+  - a prone target gives advantage (from farther, disadvantage);
+  - a hit on a paralyzed or unconscious target is a critical hit;
+  - a ranged attack with an enemy beside the attacker, who can see them and is not incapacitated, has disadvantage;
+  - an ally of the attacker beside the target, not incapacitated, gives the advantage of Pack Tactics to an attacker that has it.
+- **Who reads it.**
+  The master reads every pair.
+  A player reads only who stands beside their own character and the creatures they play, among those they see, on "Combate sem mapa" ("Junto de você: Goblin.").
+  The table screen reads nothing of it.
+  A creature the player does not see counts in the roll all the same, and the reason reads "Outra fonte", with no name.
+- **After an attack** that put two together, whoever rolled reads "Lira e Goblin agora estão juntos.".
+  After a movement that parted them, whoever spent it reads "Goblin saiu de perto de Lira.".
+- **The master's list.**
+  On "Onde cada um está", the master sets for one combatant the cover and the whole list of those of the other side beside it, from the start of the combat (initiative included) until it ends.
+  It writes no line in the log, and "Desfazer" does not take it back.
+- **Undo.** Undoing an attack, a cast, a movement or a damage gives back the pairs it put on or took off.
+  The master's own list stays as the master left it.
+
+<a id="rn-25-distance"></a>
+**How far the target is.**
+Each attack roll says how far its target is, and the choice is of that attack only.
+
+| Attack | A player chooses | The master chooses |
+| --- | --- | --- |
+| Melee with a reach of 1.5 m, not thrown | nothing: it is made from beside | nothing |
+| Melee with a longer reach, not thrown | "Ao alcance" or "Além do alcance" | "Junto (1,5 m)", "Ao alcance" or "Além do alcance" |
+| Thrown melee weapon | "Junto (1,5 m)" (only with a reach of 1.5 m), "Ao alcance", "Longe" or "Além do alcance" | the four |
+| Ranged weapon or spell | "Ao alcance", "Longe" or "Além do alcance" | the four |
+
+- "Longe" is offered only for an attack with a long range.
+- **When nothing is said,** the attack is made from beside if the two are already beside each other, or if it is a melee attack or a thrown weapon with a reach of 1.5 m; else it is "Ao alcance".
+- **A player already beside the target** is not asked: the screen says "Vocês estão juntos" and the attack is made from beside.
+  To get away, the player spends movement.
+- **"Ao alcance" is farther than 1.5 m:** a prone target gives disadvantage.
+- **"Longe"** gives disadvantage, as the long range does on a map.
+- **"Além do alcance":** a player is refused, and nothing is rolled or spent.
+  The master is [warned](#the-masters-warning) and may go ahead, and the attack rolls as past the long range does on a map.
+- **Only the master's choice takes a pair apart:** a player who says "Ao alcance" or "Longe" of a target beside them attacks from beside.
+- **Which rolls ask.**
+  A weapon, creature or legendary attack, an attack cantrip, each target of a spell that rolls to hit (for all its rays), and a readied attack or spell at the moment it is used.
+  A better mode asked with "Pedir ao mestre" is asked for one distance, and the master's approval counts only for a roll from it.
+  A roll that waits for a die or a reaction keeps the distance it was made from.
+  An opportunity attack and a missile thrown back ask nothing, and the second target of Twinned Spell has no choice: it counts as when nothing is said.
+
 See ADR-0017, [Architecture](../architecture/play/theatre.md) and [Design](../design/README.md).
 
 ## RN-26: Doors
@@ -1295,7 +1358,7 @@ Legal play does not warn, except for a step of a Multiattack or for a bonus acti
 | The grapple's size | A grapple or a shove of a creature more than one size larger |
 | The number of targets | More targets, or rays, than the spell takes with the slot |
 
-- **Without a map (RN-25)** the master judges every distance and the walls' cover; the master's total cover mark, the turn's economy, the number of targets and the grapple's size warn all the same.
+- **Without a map (RN-25)** no wall is measured and no distance either: an attack takes [the distance said](#rn-25-distance), and "Além do alcance" warns the master; the master's total cover mark, the turn's economy, the number of targets and the grapple's size warn all the same.
 - **A creature with no square** on a map is the master's to judge for reach, range and distance.
 - **Still the master's with no warning:** how close the targets of one spell stand to each other, and the tools by hand (moving a token, conditions, effects, hit points and the undo).
   A potion refuses the master as it refuses a player, and Lay on Hands, sorcery points and Bardic Inspiration used by the master raise no warning.
@@ -1462,7 +1525,7 @@ In a combat the spells are cast there.
 - **Duration** is game time, never the wall clock. A lasting spell ends when the master ends it, when the caster stops concentrating or casts another concentration spell, or when a rest covers the whole duration (a short rest is 1 hour, a long rest 8). After damage outside a combat, the master's hit point correction returns the concentration DC (RN-22), and 0 hit points ends the concentration.
 - **What the app applies:** healing with one roll for the whole cast (app dice or the typed sum, RN-18), plus the Life Domain features; the temporary hit points of False Life, which do not stack; Mage Armor; Aid, which raises the maximum and current hit points of each player character it reaches and takes the bonus back when it ends; and summons, as in a combat. Every other effect is recorded and the master narrates it.
 - **NPCs** have no hit points or slots outside a combat, so a cast on an NPC changes nothing about it and an NPC caster spends no slot.
-- **Reach** is measured on the session's current map: touch is 5 ft, ranged is the spell's distance. Where the map does not give the distance (no map, no grid or a token off the map), the player marks each target of a ranged or touch spell with no attack roll as "ao alcance" (the default) or "além do alcance", and a cast with a target marked beyond is refused. An area spell is not held by the mark (its range is measured to its origin): outside a combat the sheet still offers the mark for an area and the server ignores it. A spell whose other targets are measured from the first, such as Chain Lightning, is held only by the first target's mark. The mark is read only where the distance is unknown. The master past the reach the map gives is [warned](#the-masters-warning).
+- **Reach** is measured on the session's current map: touch is 5 ft, ranged is the spell's distance. Where the map does not give the distance (no map, no grid or a token off the map), the player marks each target of a ranged or touch spell with no attack roll as "ao alcance" (the default) or "além do alcance", and a cast with a target marked beyond is refused. An area spell is not held by the mark (its range is measured to its origin): outside a combat the sheet still offers the mark for an area and the server ignores it. A spell whose other targets are measured from the first, such as Chain Lightning, is held only by the first target's mark. The mark is read only where the distance is unknown. A spell that rolls to hit has no mark: in a combat without a map it says [how far each target is](#rn-25-distance). The master past the reach the map gives is [warned](#the-masters-warning).
 - **Cover.** A player cannot target a creature behind total cover with a spell that is not an area, as in a combat (SRD 5.1, "A Clear Path to the Target"); the cast is refused and the cast sheet marks the target as out of reach. Only the walls the player knows of the map count (RN-10). The master's cast behind total cover, measured on the map's walls, is [warned](#the-masters-warning).
 - **What each person sees (RN-10, RN-20).** A player names an NPC on the stage by its place on the stage. A cast by an NPC that is not on the stage, and any target that is not shown, never reaches a player. What a cast did to a target (the effect, the healing, hit points, armor class) goes only to the master and the target's player; everyone else reads the spell, who cast it, on whom, and the dice.
 - **Refusals** say why: in combat, a cast already in progress, no slot, a target in armor (Mage Armor), out of reach (how many metres are missing where the map measured it), a player's target behind total cover ("O alvo está atrás de cobertura total.", the words the combat uses), a class that cannot cast rituals.

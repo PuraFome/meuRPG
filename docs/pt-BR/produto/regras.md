@@ -33,7 +33,7 @@ Como o código faz isso está nos [docs de arquitetura](../../architecture/READM
 | RN-22 | **Condições e concentração.** O app marca condições (derrubado, envenenado...) e concentração, e avisa: quando um personagem concentrado sofre dano, o jogo pede ao dono dele o teste de resistência de concentração (RN-31). | [Detalhes](#rn-22-condições-e-concentração) |
 | RN-23 | **Conteúdo da mesa.** O mestre cadastra classes, subclasses, raças, sub-raças, antecedentes, magias, talentos, opções, características de classe, armas e criaturas que valem só na campanha dele, ao lado do SRD 5.1. Os membros leem o conteúdo da campanha, menos as criaturas; só o mestre escreve. | [Detalhes](#rn-23-conteúdo-da-mesa) |
 | RN-24 | **Regras da mesa.** No topo da página "Regras da mesa" fica o **estilo da mesa**: "Tudo no app" (dados no app, combate com mapa, névoa ligada nos mapas novos), "Mesa física" (dados físicos, combate sem mapa por padrão, névoa desligada) ou "Teatro da mente" (cada jogador escolhe os dados, combate sem mapa, sem névoa), e "Personalizado" quando as escolhas não batem com nenhum. | [Detalhes](#rn-24-regras-da-mesa) |
-| RN-25 | **A grade e o combate sem grade.** As regras contam em quadrados de 1,5 m em todo mapa (RN-21). Um mapa desenhado com quadrados maiores é calibrado: "cada quadrado deste desenho vale 3 m" faz o app contar quatro quadrados de 1,5 m em cada um, e um alcance de 1,5 m continua sendo o vizinho. | [Detalhes](#rn-25-a-grade-e-o-combate-sem-grade) |
+| RN-25 | **A grade e o combate sem grade.** As regras contam em quadrados de 1,5 m em todo mapa (RN-21). Um mapa desenhado com quadrados maiores é calibrado: "cada quadrado deste desenho vale 3 m" faz o app contar quatro quadrados de 1,5 m em cada um, e um alcance de 1,5 m continua sendo o vizinho. Sem mapa, o combate sabe quem está a até 1,5 m de quem, e cada ataque diz a que distância está o alvo. | [Detalhes](#rn-25-a-grade-e-o-combate-sem-grade) |
 | RN-26 | **Portas.** Uma porta fechada bloqueia movimento, visão e luz, como uma parede, e conta como parede para cobertura. Quem anda até ela a abre, a menos que esteja trancada; o mestre abre, fecha e tranca qualquer porta, no editor e na sessão. | [Detalhes](#rn-26-portas) |
 | RN-27 | **Quebra-cabeças.** O jogador nunca recebe a resposta de um quebra-cabeça: só o estado (as luzes, as rodas, os símbolos, a mensagem cifrada), a pista do mestre, as dicas soltas, quem fez a última jogada (o nome do personagem) e, depois de resolvido, o que aconteceu (o texto que o mestre escreveu em "Ao resolver" ou uma frase genérica). | [Detalhes](#rn-27-quebra-cabeças) |
 | RN-28 | **Imagens geradas por IA.** Só o mestre gera e edita, com um limite de imagens por campanha por mês. | [Detalhes](#rn-28-imagens-geradas-por-ia) |
@@ -1106,7 +1106,7 @@ Um quadrado de 1 m não existe.
 **Combate sem grade** é "teatro da mente".
 O mestre começa o combate "Com mapa" ou "Sem mapa (teatro da mente)"; o padrão vem da regra da mesa (RN-24), e um mapa sem grade conta como sem mapa.
 Nele não há posição nem mapa.
-O mestre julga alcance, distância e alcance de magia nas suas próprias conjurações e no que o app não consegue medir.
+O app não mede distância nenhuma: ele guarda [quem está junto de quem](#rn-25-junto), um ataque diz [a que distância está o alvo](#rn-25-distancia), e o mestre julga o resto.
 A magia à distância ou de toque de um jogador, sem jogada de ataque e sem área, pergunta se um alvo que não seja o conjurador está além do alcance da magia, para o alvo único, cada um dos vários, cada criatura que recebe um dardo de Mísseis Mágicos e o segundo alvo da Magia Duplicada; um alvo marcado além do alcance recusa a conjuração.
 Uma magia cujos outros alvos são medidos a partir do primeiro, como Relâmpago em Cadeia, só é contida pelo alcance no primeiro alvo.
 Assim, só a marca do primeiro alvo recusa a conjuração, e as marcas dos outros são ignoradas.
@@ -1120,7 +1120,7 @@ Um salto é gasto pelo comprimento (em distância) ou pela altura (em altura): o
 O mestre fica limitado apenas ao movimento que resta.
 Num salto em distância o jogador pode dizer que cai em terreno difícil, e o registro do mestre então lembra o teste de Acrobacia.
 O ataque de oportunidade é uma oferta do mestre, que vê quem saiu do alcance de quem e pode retirá-la ou seguir sem esperar.
-A cobertura é a que o mestre marca; a cobertura total deixa o alvo fora de alcance para o jogador, e o mestre é [avisado](#o-aviso-do-mestre).
+A cobertura é a que o mestre marca, e mover-se não a apaga; a cobertura total deixa o alvo fora de alcance para o jogador, e o mestre é [avisado](#o-aviso-do-mestre).
 A economia do turno, o número de alvos e o limite de tamanho da agarrada valem também sem mapa.
 **Os alvos de uma magia** seguem o número de criaturas do SRD também nesse modo.
 Similaridade e Muralha de Gelo pedem até 10 criaturas, e o mestre aplica as demais.
@@ -1134,6 +1134,69 @@ Um ataque com arma contra si mesmo continua recusado.
 Uma conjuração sem alvo nunca mira quem conjura por conta própria.
 Mover por quadrados, pôr no mapa, a prévia de alcance, armadilhas, névoa, portas, os lugares das criaturas invocadas e os olhos do familiar não existem nesse modo, e pedem um mapa.
 Tudo o mais (iniciativa, turnos, ações, ataques, magias, dano, reações, condições, testes contra a morte, destaques, registro, desfazer, XP) é igual.
+
+<a id="rn-25-junto"></a>
+**Quem está junto de quem.**
+O combate guarda quais criaturas de lados opostos estão a até 1,5 m uma da outra ("junto").
+- **O que marca um par,** acertando ou errando:
+  - um ataque corpo a corpo com alcance de 1,5 m, contando a arma de arremesso e o ataque de magia de toque;
+  - qualquer ataque que quem rola diz ser feito de "Junto" ([a distância](#rn-25-distancia));
+  - a lista do próprio mestre.
+
+  Um ataque preparado e um ataque lendário também marcam.
+  Um ataque de oportunidade, outro ataque feito como reação e um projétil arremessado de volta não marcam.
+- **O que desmarca:**
+  - um dos dois gasta movimento (andando, rastejando ou num salto em distância; levantar-se e um salto em altura mantêm o par);
+  - um dos dois conjura uma magia que o teleporta (Passo Nebuloso), o que leva só os pares de quem conjura;
+  - um dos dois cai a 0 pontos de vida ou sai do combate (a cura não traz o par de volta);
+  - o mestre o tira da lista;
+  - o mestre diz que um ataque entre os dois é feito de mais longe.
+
+  Um empurrão e uma forma animal, assumida ou deixada, mantêm os pares.
+- **O que ele dá,** como 1,5 m dá num mapa:
+  - um alvo derrubado dá vantagem (de mais longe, desvantagem);
+  - um acerto num alvo paralisado ou inconsciente é um acerto crítico;
+  - um ataque à distância com um inimigo junto do atacante, que o vê e não está incapacitado, tem desvantagem;
+  - um aliado do atacante junto do alvo, não incapacitado, dá a vantagem das Táticas de Matilha a um atacante que as tem.
+- **Quem lê.**
+  O mestre lê todos os pares.
+  O jogador lê só quem está junto do próprio personagem e das criaturas que controla, entre os que ele vê, em "Combate sem mapa" ("Junto de você: Goblin.").
+  A tela da mesa não lê nada disso.
+  Uma criatura que o jogador não vê conta na rolagem do mesmo jeito, e o motivo aparece como "Outra fonte", sem nome.
+- **Depois de um ataque** que juntou os dois, quem rolou lê "Lira e Goblin agora estão juntos.".
+  Depois de um movimento que os separou, quem o gastou lê "Goblin saiu de perto de Lira.".
+- **A lista do mestre.**
+  Em "Onde cada um está", o mestre define para um combatente a cobertura e a lista inteira de quem, do outro lado, está junto dele, do começo do combate (a iniciativa inclusive) até ele acabar.
+  Ela não escreve linha no registro, e "Desfazer" não a desfaz.
+- **Desfazer.** Desfazer um ataque, uma conjuração, um movimento ou um dano devolve os pares que ele pôs ou tirou.
+  A lista do mestre fica como ele a deixou.
+
+<a id="rn-25-distancia"></a>
+**A que distância está o alvo.**
+Cada jogada de ataque diz a que distância está o alvo, e a escolha vale só para aquele ataque.
+
+| Ataque | O jogador escolhe | O mestre escolhe |
+| --- | --- | --- |
+| Corpo a corpo com alcance de 1,5 m, sem arremesso | nada: é feito de junto | nada |
+| Corpo a corpo com alcance maior, sem arremesso | "Ao alcance" ou "Além do alcance" | "Junto (1,5 m)", "Ao alcance" ou "Além do alcance" |
+| Arma corpo a corpo de arremesso | "Junto (1,5 m)" (só com alcance de 1,5 m), "Ao alcance", "Longe" ou "Além do alcance" | as quatro |
+| Arma ou magia à distância | "Ao alcance", "Longe" ou "Além do alcance" | as quatro |
+
+- "Longe" só é oferecido a um ataque com alcance longo.
+- **Quando nada é dito,** o ataque é feito de junto se os dois já estão juntos, ou se é um ataque corpo a corpo ou uma arma de arremesso com alcance de 1,5 m; senão é "Ao alcance".
+- **Um jogador já junto do alvo** não é perguntado: a tela diz "Vocês estão juntos" e o ataque é feito de junto.
+  Para se afastar, o jogador gasta movimento.
+- **"Ao alcance" é mais longe que 1,5 m:** um alvo derrubado dá desvantagem.
+- **"Longe"** dá desvantagem, como o alcance longo num mapa.
+- **"Além do alcance":** o jogador é recusado, e nada é rolado nem gasto.
+  O mestre é [avisado](#o-aviso-do-mestre) e pode seguir, e o ataque rola como além do alcance longo num mapa.
+- **Só a escolha do mestre separa um par:** um jogador que diz "Ao alcance" ou "Longe" de um alvo junto dele ataca de junto.
+- **Que jogadas perguntam.**
+  Um ataque com arma, de criatura ou lendário, um truque de ataque, cada alvo de uma magia que rola para acertar (para todos os raios), e um ataque ou uma magia preparada na hora do uso.
+  Um modo melhor pedido com "Pedir ao mestre" é pedido para uma distância, e a aprovação do mestre vale só para uma jogada feita dela.
+  Uma jogada que espera um dado ou uma reação guarda a distância de onde foi feita.
+  Um ataque de oportunidade e um projétil arremessado de volta não perguntam nada, e o segundo alvo da Magia Duplicada não tem escolha: vale o que vale quando nada é dito.
+
 Veja a ADR-0017, a [Arquitetura](../../architecture/play/theatre.md) e o [Design](../../design/README.md).
 
 ## RN-26: Portas
@@ -1295,7 +1358,7 @@ Uma jogada dentro das regras não avisa, salvo o passo de um Ataque Múltiplo ou
 | O tamanho na agarrada | Agarrar ou empurrar uma criatura mais de um tamanho acima |
 | O número de alvos | Mais alvos, ou raios, do que a magia leva com o espaço |
 
-- **Sem mapa (RN-25)** o mestre julga toda distância e a cobertura das paredes; a marca de cobertura total do mestre, a economia do turno, o número de alvos e o tamanho na agarrada avisam do mesmo jeito.
+- **Sem mapa (RN-25)** nenhuma parede é medida, nem distância: o ataque leva [a distância dita](#rn-25-distancia), e "Além do alcance" avisa o mestre; a marca de cobertura total do mestre, a economia do turno, o número de alvos e o tamanho na agarrada avisam do mesmo jeito.
 - **Uma criatura sem quadrado** no mapa fica a critério do mestre quanto a alcance e distância.
 - **Continuam do mestre, sem aviso:** a proximidade entre os alvos de uma magia e as ferramentas à mão (mover um token, condições, efeitos, pontos de vida e o desfazer).
   Uma poção recusa o mestre como recusa o jogador, e Cura pelas Mãos, pontos de feitiçaria e Inspiração de Bardo usados pelo mestre não geram aviso.
@@ -1462,7 +1525,7 @@ Num combate as magias são conjuradas lá.
 - **Duração** é tempo de jogo, nunca o relógio da parede. Uma magia duradoura termina quando o mestre a encerra, quando quem conjura deixa de se concentrar ou conjura outra magia de concentração, ou quando um descanso cobre a duração inteira (um descanso curto é 1 hora, um longo 8). Depois de dano fora de um combate, a correção de pontos de vida do mestre devolve a CD de concentração (RN-22), e 0 pontos de vida encerra a concentração.
 - **O que o app aplica:** a cura com uma só rolagem para a conjuração inteira (dados do app ou a soma digitada, RN-18), mais as características do Domínio da Vida; os pontos de vida temporários de Vitalidade Falsa, que não se acumulam; Armadura Arcana; Ajuda, que aumenta o máximo e os pontos de vida atuais de cada personagem de jogador que alcança e tira o bônus quando termina; e invocações, como num combate. Todo outro efeito é registrado e o mestre o narra.
 - **NPCs** não têm pontos de vida nem espaços fora de um combate, então uma conjuração sobre um NPC não muda nada nele e um NPC que conjura não gasta espaço.
-- **Alcance** é medido no mapa atual da sessão: toque é 1,5 m, à distância é o alcance da magia. Onde o mapa não dá a distância (sem mapa, sem grade ou token fora do mapa), o jogador marca cada alvo de uma magia à distância ou de toque, sem jogada de ataque, como "ao alcance" (o padrão) ou "além do alcance", e uma conjuração com um alvo marcado além é recusada. Uma magia de área não é contida pela marca (o alcance de uma área é medido até a origem): fora de um combate a ficha ainda oferece a marca para uma área e o servidor a ignora. Uma magia cujos outros alvos são medidos a partir do primeiro, como Relâmpago em Cadeia, só é contida pela marca do primeiro alvo. A marca só vale onde a distância é desconhecida. Além do alcance que o mapa dá, o mestre é [avisado](#o-aviso-do-mestre).
+- **Alcance** é medido no mapa atual da sessão: toque é 1,5 m, à distância é o alcance da magia. Onde o mapa não dá a distância (sem mapa, sem grade ou token fora do mapa), o jogador marca cada alvo de uma magia à distância ou de toque, sem jogada de ataque, como "ao alcance" (o padrão) ou "além do alcance", e uma conjuração com um alvo marcado além é recusada. Uma magia de área não é contida pela marca (o alcance de uma área é medido até a origem): fora de um combate a ficha ainda oferece a marca para uma área e o servidor a ignora. Uma magia cujos outros alvos são medidos a partir do primeiro, como Relâmpago em Cadeia, só é contida pela marca do primeiro alvo. A marca só vale onde a distância é desconhecida. Uma magia que rola para acertar não tem marca: num combate sem mapa ela diz [a que distância está cada alvo](#rn-25-distancia). Além do alcance que o mapa dá, o mestre é [avisado](#o-aviso-do-mestre).
 - **Cobertura.** Um jogador não pode mirar numa criatura atrás de cobertura total com uma magia que não é de área, como num combate (SRD 5.1, "Um caminho livre até o alvo"); a conjuração é recusada e a ficha de conjuração marca o alvo como fora de alcance. Só contam as paredes que o jogador conhece do mapa (RN-10). A conjuração do mestre atrás de cobertura total, medida pelas paredes do mapa, gera o [aviso do mestre](#o-aviso-do-mestre).
 - **O que cada pessoa vê (RN-10, RN-20).** Um jogador nomeia um NPC no palco pelo lugar dele no palco. Uma conjuração de um NPC que não está no palco, e qualquer alvo que não é mostrado, nunca chega a um jogador. O que uma conjuração fez a um alvo (o efeito, a cura, pontos de vida, classe de armadura) vai só ao mestre e ao jogador do alvo; todos os outros leem a magia, quem a conjurou, sobre quem, e os dados.
 - **Recusas** dizem por quê: em combate, uma conjuração já em andamento, sem espaço, um alvo de armadura (Armadura Arcana), fora de alcance (quantos metros faltam, onde o mapa mediu), um alvo de jogador atrás de cobertura total ("O alvo está atrás de cobertura total.", as palavras do combate), uma classe que não conjura rituais.

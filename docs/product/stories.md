@@ -912,13 +912,14 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 
 - **Given** a map drawn with 3 m squares, **when** the game master says "cada quadrado deste desenho vale 3 m" ("Calibrar o quadrado": 1.5 m, 3 m, 4.5 m, 6 m or another multiple of 1.5 m up to 30 m), **then** the app counts four 1.5 m squares in each, and movement, range and fog follow the usual rules.
   "Mudar a grade?" asks first only when the change erases what was painted.
-- **Given** a combat the game master starts without a map ("theatre of the mind"), **when** a player moves, **then** they spend movement by number ("Restam 6 m"), with no grid position, **and** the game master judges the range (a player's spell without an attack roll at a target the player marks as beyond its range is refused).
+- **Given** a combat the game master starts without a map ("theatre of the mind"), **when** a player moves, **then** they spend movement by number ("Restam 6 m"), with no grid position, **and** no distance is measured: an attack says how far its target is ([RN-25](rules.md#rn-25-distance)), and a player's spell without an attack roll at a target the player marks as beyond its range is refused.
   - "Iniciar combate" asks "Como este combate é jogado": "Com mapa" or "Sem mapa (teatro da mente)", with the table rule "combate com mapa" as the default ("Sem mapa" when the session has no current map).
     While the app reads the current map it waits ("Lendo o mapa atual…"); if the read fails, the button stays off with "Não deu para ler o mapa atual" and "Tentar de novo".
   - The mode belongs to the combat and does not change until it ends.
   - Movement never exceeds what is left in the turn; Dash doubles it; out of turn is refused; the game master spends for an NPC and for a player who left; undo restores it.
   - The game master can offer an opportunity attack to a player ("Oferecer ataque de oportunidade"); the question reaches only that player, uses their one reaction of the round, and the game master can follow without waiting ("Seguir sem esperar") or withdraw it ("Retirar a oferta").
-  - Attacks, spells and actions work without reach: the player's list holds whoever the character sees and the rules allow attacking, with no distance ("O mestre decide quem está ao alcance"); the game master sets cover for the targets ("Cobertura dos alvos": none, half +2, three-quarters +5, total).
+  - Attacks, spells and actions work without reach: the player's list holds whoever the character sees and the rules allow attacking, with no distance in metres; the attacker says how far the target is; the game master sets, on "Onde cada um está", the cover (none, half +2, three-quarters +5, total) and who stands beside whom.
+  - A melee attack with a reach of 1.5 m marks the two as beside each other, and movement parts them ([RN-25](rules.md#rn-25-beside)).
   - What needs a map does not exist: moving to a square and placing on the map are refused with a reason (movement, a crawl and a jump are spent by number), and so are traps, doors, fog, a summoned creature's square and the familiar's eyes.
   - Grappled and restrained leave speed 0; paralyzed, petrified, stunned and unconscious cannot walk.
   - A hidden NPC is never named to a player.
