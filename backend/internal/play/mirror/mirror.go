@@ -89,6 +89,8 @@ type Roll struct {
 	// Readers are the user IDs of the players who could read the effect when the duplicates' d20 was rolled. Whoever reads
 	// this attack later is judged by this list; the master needs no place in it.
 	Readers []string `json:"readers,omitempty"`
+	// Everyone says a viewer with no account would read the effect then: every member reads the roll, and Readers is empty.
+	Everyone bool `json:"everyone,omitempty"`
 	// Effect is the row of the effect and Before its modifiers before the attack, for the undo.
 	Effect string `json:"effect_id"`
 	Before []byte `json:"before,omitempty"`
@@ -108,9 +110,9 @@ func (r *Roll) Settle(natural, total int, stroke bool) {
 // effects, with the modifiers it had.
 func (r *Roll) Restores() bool { return r != nil && r.Destroyed && r.Left > 0 }
 
-// Reads says the viewer reads the roll: the master, and the players in Readers.
+// Reads says the viewer reads the roll: the master, everybody when Everyone, else the players in Readers.
 func (r *Roll) Reads(master bool, user string) bool {
-	return master || (user != "" && slices.Contains(r.Readers, user))
+	return master || r.Everyone || (user != "" && slices.Contains(r.Readers, user))
 }
 
 // Readers is the users among candidates that reads accepts, each once, in the order first met.
@@ -151,8 +153,9 @@ func CheckTyped(inApp bool, faces ...int32) error {
 }
 
 // Pin is what the server keeps with a held request of one attack roll: the face of its duplicates' d20 and who reads it.
-func Pin(readers []string, face int) *playv1.DuplicatePin {
-	return &playv1.DuplicatePin{D20Faces: []int32{conv.Int32(face)}, Readers: []*playv1.DuplicateReaders{{UserIds: readers}}}
+func Pin(r *Roll) *playv1.DuplicatePin {
+	readers := &playv1.DuplicateReaders{UserIds: r.Readers, Everyone: r.Everyone}
+	return &playv1.DuplicatePin{D20Faces: []int32{conv.Int32(r.Face)}, Readers: []*playv1.DuplicateReaders{readers}}
 }
 
 // Pinned is the face the server kept for the k-th attack roll of a held request, 0 for none.
@@ -163,10 +166,10 @@ func Pinned(pin *playv1.DuplicatePin, k int) int {
 	return int(pin.GetD20Faces()[k])
 }
 
-// PinnedReaders is who reads that face, nil for nobody.
-func PinnedReaders(pin *playv1.DuplicatePin, k int) []string {
+// PinnedReaders is who reads that face, nil (nobody) for a roll the pin does not hold.
+func PinnedReaders(pin *playv1.DuplicatePin, k int) *playv1.DuplicateReaders {
 	if k < 0 || k >= len(pin.GetReaders()) {
 		return nil
 	}
-	return pin.GetReaders()[k].GetUserIds()
+	return pin.GetReaders()[k]
 }

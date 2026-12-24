@@ -51,23 +51,29 @@ func (s *Service) duplicatesMet(ctx context.Context, c *combatTx, v combatViewer
 		return nil, false, err
 	}
 	met = &mirror.Roll{Needed: mirror.Needed(left), Left: left, ArmorClass: mirror.ArmorClass(sheet.DexMod), Effect: row.ID, Before: row.Modifiers}
-	if met.Readers, err = s.duplicateReaders(ctx, c, row, target); err != nil {
+	if err = s.settleReaders(ctx, c, met, row, target); err != nil {
 		return nil, false, err
 	}
 	reads = met.Reads(v.master, v.userID)
 	return met, reads, nil
 }
 
-// duplicateReaders are the players who may read the effect now, each judged with their own viewer: those of the combatants,
-// of the living party and of the fog map's sight.
-func (s *Service) duplicateReaders(ctx context.Context, c *combatTx, row playdb.CombatantState, target playdb.Combatant) ([]string, error) {
+// settleReaders writes on the roll who may read the effect now: everybody when a viewer with no account would (a public
+// effect), else the players of the combatants, of the living party and of the fog map's sight, each judged with their own viewer.
+func (s *Service) settleReaders(ctx context.Context, c *combatTx, met *mirror.Roll, row playdb.CombatantState, target playdb.Combatant) error {
 	cs, err := listCombatants(ctx, c)
 	if err != nil {
-		return nil, err
+		return err
+	}
+	reads := func(user string) bool {
+		return c.viewer(authz.Membership{CampaignID: c.session.CampaignID, UserID: user, Role: authz.RolePlayer}, cs).readsEffect(row, target)
+	}
+	if met.Everyone = reads(""); met.Everyone {
+		return nil
 	}
 	party, err := s.roster.CombatParty(ctx, c.tx, c.session.CampaignID)
 	if err != nil {
-		return nil, fmt.Errorf("list the party: %w", err)
+		return fmt.Errorf("list the party: %w", err)
 	}
 	var users []string
 	for _, x := range cs {
@@ -79,9 +85,8 @@ func (s *Service) duplicateReaders(ctx context.Context, c *combatTx, row playdb.
 	if c.sight != nil {
 		users = append(users, c.sight.sight.Users()...)
 	}
-	return mirror.Readers(func(u string) bool {
-		return c.viewer(authz.Membership{CampaignID: c.session.CampaignID, UserID: u, Role: authz.RolePlayer}, cs).readsEffect(row, target)
-	}, users), nil
+	met.Readers = mirror.Readers(reads, users)
+	return nil
 }
 
 // needDuplicatesFace refuses a typed attack roll that would meet duplicates the caller reads and brings no d20 for them,
@@ -106,7 +111,7 @@ func (s *Service) rollDuplicates(ctx context.Context, c *combatTx, v combatViewe
 		return nil, false, err
 	case in.dupPin != 0:
 		met.Face, met.Physical = in.dupPin, !in.inApp && in.dupPin == in.dup
-		met.Readers = in.dupPinReaders
+		met.Readers, met.Everyone = in.dupPinReaders.GetUserIds(), in.dupPinReaders.GetEveryone()
 		reads = met.Reads(v.master, v.userID)
 	case in.dup != 0 && !in.inApp && reads:
 		met.Face, met.Physical = in.dup, true
@@ -140,6 +145,15 @@ func (s *Service) keepDuplicates(ctx context.Context, c *combatTx, r *mirror.Rol
 		return err
 	}
 	return s.endEffectRows(ctx, c, cs, rows, endUsed)
+}
+
+// duplicatesACRead says Stroke of Luck is asked against the duplicate's armor class: what the attacker's player reads of the
+// roll, also when the master rolls for them; for an attacker with no player, what the caller reads (reads).
+func duplicatesACRead(d *mirror.Roll, attacker playdb.Combatant, reads bool) bool {
+	if u := conv.OrZero(attacker.UserID); u != "" {
+		reads = d.Reads(false, u)
+	}
+	return reads && d.Face >= d.Needed
 }
 
 // duplicatesBack puts back the duplicates an attack destroyed.

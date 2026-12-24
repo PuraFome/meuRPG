@@ -4974,6 +4974,8 @@ message DuplicatePin {
 // DuplicateReaders are the players who read one duplicates' d20; the master reads them all.
 message DuplicateReaders {
   repeated string user_ids = 1;
+  // Every member reads it, one with no living character included; `user_ids` is then empty.
+  bool everyone = 2;
 }
 
 // AttackRoll is the attack roll and what it did.

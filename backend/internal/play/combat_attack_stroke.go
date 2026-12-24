@@ -58,7 +58,7 @@ func (f *attackFlow) strokeSpec(ctx context.Context) {
 	}
 	blind := len(effectDiceFor(f.modeIn.states, f.attacker.ID, rules.RollAppliesAttack)) > 0 || f.maneuver != nil
 	f.spec.Stroke = attackStrokeRule(func() (int, error) {
-		if d := f.dup; d != nil && f.dupReads && d.Face >= d.Needed {
+		if d := f.dup; d != nil && duplicatesACRead(d, f.attacker, f.dupReads) {
 			return d.ArmorClass, nil // the attack goes to a duplicate: its armor class is what it misses
 		}
 		return f.armorClass(ctx)

@@ -118,11 +118,11 @@ func (s *Service) heldDuplicates(ctx context.Context, c *combatTx, spec *rollSpe
 	if err != nil || met == nil {
 		return nil, err
 	}
-	if reads && met.Face >= met.Needed { // Stroke of Luck reads the armor class the attack misses
+	if duplicatesACRead(met, caster, reads) { // Stroke of Luck reads the armor class the attack misses
 		spec.Stroke = attackStrokeRule(func() (int, error) { return met.ArmorClass, nil }, modes.traits.SpellCriticalRange, spec.Stroke.Blind)
 	}
 	pinned, _ := proto.Clone(req).(*playv1.CastSpellRequest) // the answer keeps this d20
-	pinned.DuplicatePin = mirror.Pin(met.Readers, met.Face)
+	pinned.DuplicatePin = mirror.Pin(met)
 	spec.Request = pinned
 	return met, nil
 }

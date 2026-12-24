@@ -15213,8 +15213,10 @@ func (x *DuplicatePin) GetReaders() []*DuplicateReaders {
 
 // DuplicateReaders are the players who read one duplicates' d20; the master reads them all.
 type DuplicateReaders struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserIds       []string               `protobuf:"bytes,1,rep,name=user_ids,json=userIds,proto3" json:"user_ids,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	UserIds []string               `protobuf:"bytes,1,rep,name=user_ids,json=userIds,proto3" json:"user_ids,omitempty"`
+	// Every member reads it, one with no living character included; `user_ids` is then empty.
+	Everyone      bool `protobuf:"varint,2,opt,name=everyone,proto3" json:"everyone,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -15254,6 +15256,13 @@ func (x *DuplicateReaders) GetUserIds() []string {
 		return x.UserIds
 	}
 	return nil
+}
+
+func (x *DuplicateReaders) GetEveryone() bool {
+	if x != nil {
+		return x.Everyone
+	}
+	return false
 }
 
 // AttackRoll is the attack roll and what it did.
@@ -32627,9 +32636,10 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\bresource\x18\x04 \x01(\tR\bresource\"g\n" +
 	"\fDuplicatePin\x12\x1b\n" +
 	"\td20_faces\x18\x01 \x03(\x05R\bd20Faces\x12:\n" +
-	"\areaders\x18\x02 \x03(\v2 .meurpg.play.v1.DuplicateReadersR\areaders\"-\n" +
+	"\areaders\x18\x02 \x03(\v2 .meurpg.play.v1.DuplicateReadersR\areaders\"I\n" +
 	"\x10DuplicateReaders\x12\x19\n" +
-	"\buser_ids\x18\x01 \x03(\tR\auserIds\"\xf2\x06\n" +
+	"\buser_ids\x18\x01 \x03(\tR\auserIds\x12\x1a\n" +
+	"\beveryone\x18\x02 \x01(\bR\beveryone\"\xf2\x06\n" +
 	"\n" +
 	"AttackRoll\x12\x1f\n" +
 	"\vattacker_id\x18\x01 \x01(\tR\n" +

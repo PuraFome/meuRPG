@@ -146,7 +146,7 @@ func (f *attackFlow) pinnedRequest() *playv1.RollAttackRequest {
 		}
 	}
 	if f.dup != nil { // the duplicates' d20 is rolled once
-		pinned.DuplicatePin = mirror.Pin(f.dup.Readers, f.dup.Face)
+		pinned.DuplicatePin = mirror.Pin(f.dup)
 	}
 	return pinned
 }
