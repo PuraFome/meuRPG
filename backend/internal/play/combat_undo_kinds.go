@@ -12,7 +12,8 @@ import (
 // One function for each kind of event the master's Desfazer takes back (takeBack,
 // combat_undo.go). Each one puts back what its event changed, with the "before"
 // the event kept. A combatant that is gone (its character was deleted meanwhile)
-// is skipped: there is nothing left to put back on it.
+// is skipped: there is nothing left to put back on it. The larger kinds are in the
+// other combat_undo_*.go files.
 
 // undoer is one takeBack at work: the combat's transaction, the combatants as they
 // stood when the undo began, and the vitals of the characters it restored.

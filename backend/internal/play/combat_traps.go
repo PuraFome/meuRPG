@@ -27,8 +27,8 @@ import (
 
 // A trap fired in a combat (MR-035). The maps module owns
 // the trap (where it is, whether it is armed, who knows it); this file is the
-// combat's side of it: who the trap catches, what the dice do to each combatant
-// and how the master takes it back.
+// combat's side of it: who the trap catches and what the dice do to each combatant.
+// The hook of a move is in combat_traps_move.go, the undo in combat_undo_kinds.go.
 //
 // How a trap fires in a combat:
 //
@@ -94,7 +94,7 @@ type trapCaughtEvent struct {
 	Conditions []string `json:"conditions,omitempty"`
 	// On a map with the fog of war, Fogged says an NPC was caught and SeenBy lists the
 	// players (user IDs) who saw it then: the firing is public, the NPC's part of its
-	// line is theirs alone (combat_fog.go).
+	// line is theirs alone (combat_fog_stamp.go).
 	Fogged       bool     `json:"fogged,omitempty"`
 	SeenBy       []string `json:"seen_by,omitempty"`
 	CondSet      bool     `json:"cond_set,omitempty"`

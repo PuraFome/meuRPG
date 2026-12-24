@@ -17,8 +17,8 @@ import (
 
 // Rests and the hit dice (SRD 5.1, "Resting"): the master takes a short or a long
 // rest for the party, and a player spends hit dice on a short rest. The numbers
-// are the characters module's (RestKeeper); this file decides who may ask and
-// when, writes the history, and tells the streams.
+// are the characters module's (RestKeeper); rests.go and hit_dice.go decide who may ask and
+// when, write the history, and tell the streams.
 
 // The kinds of session_events rows of the rests (session_event_kinds).
 const (

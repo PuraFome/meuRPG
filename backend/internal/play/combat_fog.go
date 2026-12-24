@@ -369,8 +369,6 @@ func planOn(v combatViewer, actual grid.Terrain, known *grid.Terrain) grid.Terra
 	return *known
 }
 
-// ---- who sees the mover: opportunity attacks ----
-
 // squareOfState is the square a move event's From says the combatant stood on, nil
 // when it had none.
 func squareOfState(st *moveState) *grid.Square {

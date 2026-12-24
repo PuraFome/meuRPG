@@ -21,9 +21,9 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
-// The master firing a trap, and a token landing in one (MR-035, D5): in a combat
-// that runs on the trap's map the firing is a combat change (combat_traps.go);
-// otherwise it is written here, with the damage to a player's character waiting for
+// The master firing a trap (MR-035, D5; a token landing in one is in traps_dropped.go): in a
+// combat that runs on the trap's map the firing is a combat change (combat_traps.go);
+// otherwise traps_fire_outside.go writes it, with the damage to a player's character waiting for
 // the master in trap_damages. NPCs outside a combat have no hit points stored, so
 // what a trap does to one is only a line of the history.
 
