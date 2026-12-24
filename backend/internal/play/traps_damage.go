@@ -410,7 +410,7 @@ func (s *Service) settleTrapDamageTx(ctx context.Context, tx pgx.Tx, h *hints, s
 	if !hasSession {
 		return s.askAfterTrap(ctx, tx, nil, q, playdb.GameSession{ID: st.row.GameSessionID, CampaignID: st.m.CampaignID}, st)
 	}
-	if err := s.keepAsked(ctx, q, st, &ev); err != nil {
+	if err := s.keepAsked(ctx, q, session.ID, st, &ev); err != nil {
 		return err
 	}
 	if _, err = insertSceneEvent(ctx, c, st.kind, &st.m.UserID, &st.key, ev); err != nil {
@@ -438,7 +438,11 @@ func (s *Service) askAfterTrap(ctx context.Context, tx pgx.Tx, h *hints, q *play
 	if !st.apply {
 		return nil
 	}
+	combatDC := st.check.dc // of keepAsked: no cast outside the combat holds that concentration
 	st.check, err = s.concentrationAfter(ctx, tx, q, session, h, st.m, st.before, st.after)
+	if st.check.dc == 0 {
+		st.check.dc = combatDC
+	}
 	return err
 }
 
@@ -536,13 +540,14 @@ func (st *trapSettle) replayByEvent(ctx context.Context, q *playdb.Queries, sess
 	return false, nil
 }
 
-// keepAsked puts in the event of an applied damage the DC and the cast it asks, so that a retry answers them.
-func (s *Service) keepAsked(ctx context.Context, q *playdb.Queries, st *trapSettle, ev *actionEvent) error {
+// keepAsked puts in the event of an applied damage the DC and the cast it asks, so that a retry answers them. It keeps them
+// in st too: askAfterTrap takes the DC of a spell the combat holds from there.
+func (s *Service) keepAsked(ctx context.Context, q *playdb.Queries, sessionID string, st *trapSettle, ev *actionEvent) error {
 	if !st.apply {
 		return nil
 	}
-	asked, err := s.concentrationAsked(ctx, q, "", st.before, st.after)
-	ev.ConcentrationDC, ev.CastID = asked.dc, asked.castID
+	asked, err := s.concentrationAsked(ctx, q, sessionID, st.before, st.after)
+	st.check, ev.ConcentrationDC, ev.CastID = asked, asked.dc, asked.castID
 	return err
 }
 
@@ -577,7 +582,8 @@ func (st *trapSettle) askedAgain(ctx context.Context, q *playdb.Queries, session
 
 // askedFromRow is the DC of a retry with no event to read (no session is open, or a later one is): worked out from the
 // amount the damage keeps as applied, with the cast, only while the character still concentrates on one that had begun
-// when the damage was applied. It can differ from the first answer when the character's feature kept them up (Relentless
+// when the damage was applied. With no event there is no combat to ask in: a concentration a combat holds answers no DC.
+// It can differ from the first answer when the character's feature kept them up (Relentless
 // Endurance, a drop to 0 hit points hook), which the amount alone does not tell.
 func (st *trapSettle) askedFromRow(ctx context.Context, q *playdb.Queries) error {
 	if !st.apply {
