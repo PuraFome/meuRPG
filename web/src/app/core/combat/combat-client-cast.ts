@@ -11,6 +11,7 @@ import {
   type PairDie,
   type ModeChoice,
   type PoolDie,
+  type RayDie,
   type SlotRef,
   type MetamagicSpec,
   type CastTarget,
@@ -25,6 +26,7 @@ import {
   castRollOneof,
   areaOneof,
   need,
+  rayRollsBody,
 } from './combat-client-wire';
 import type { Square } from './combat-grid';
 import { wallBody, type WallChoice } from './spell-wall';
@@ -45,7 +47,7 @@ export class CombatCastCalls {
     spellKey: string,
     slot: SlotRef | null,
     targets: readonly CastTarget[],
-    die: AttackDie | PoolDie | PairDie | null,
+    die: AttackDie | PoolDie | PairDie | RayDie | null,
     key: string,
     summon?: SummonRequest,
     damageTypeKey = '',
@@ -68,6 +70,7 @@ export class CombatCastCalls {
       damageTypeKey,
       roll: castRollOneof(die),
       d20Faces: die && 'faces' in die ? [...die.faces] : [],
+      ...(die && 'rays' in die ? { rayRolls: rayRollsBody(die) } : {}),
       ...(mode ? { rollMode: mode.mode, modeReason: mode.reason } : {}),
       metamagic: metamagic.map((m) => ({
         key: m.key,

@@ -222,8 +222,8 @@ const (
 	// It can't take the Attack action (a familiar); it moves and takes the
 	// other standard actions.
 	CreatureAttack_CREATURE_ATTACK_NONE CreatureAttack = 1
-	// It attacks only with its reaction (the familiar of a warlock with the Pact
-	// of the Chain).
+	// The familiar of a warlock with the Pact of the Chain: it attacks only with
+	// its reaction, one attack its warlock gives up.
 	CreatureAttack_CREATURE_ATTACK_REACTION CreatureAttack = 2
 	// It acts as any creature.
 	CreatureAttack_CREATURE_ATTACK_FULL CreatureAttack = 3
@@ -817,10 +817,12 @@ const (
 	// not have).
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SUMMON_CHOICE_INVALID EncounterBlockedReason = 41
 	// CastSpell: a summoning spell cast in a combat needs the group's initiative
-	// roll (roll_in_app or d20_face).
+	// roll (roll_in_app or d20_face). Not sent for creatures that act with their
+	// owner's bonus action, which roll none.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SUMMON_NEEDS_INITIATIVE EncounterBlockedReason = 42
-	// RollAttack: the creature may not take the Attack action (a familiar), or
-	// may attack only with its reaction.
+	// RollAttack: the creature may not take the Attack action (a familiar), or,
+	// for the familiar of the Pact of the Chain, attacks only as one its warlock
+	// gives up.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CREATURE_CANNOT_ATTACK EncounterBlockedReason = 43
 	// CastSummon: the caster is a combatant of a combat that is not ended: the
 	// spell is cast there, with CastSpell.
@@ -1092,6 +1094,13 @@ const (
 	// MountCombatant, DismountCombatant: the rider already mounted or dismounted in this move (once per move). `combatant_ids`
 	// names the rider.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_MOUNT_MOVE_USED EncounterBlockedReason = 139
+	// RollAttack: the familiar of the Pact of the Chain attacks only on its
+	// warlock's turn.
+	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_FAMILIAR_NOT_OWNER_TURN EncounterBlockedReason = 163
+	// RollAttack: the warlock has no attack of the Attack action to give up to the
+	// familiar (the action went elsewhere, its attacks are made, or the warlock
+	// cannot act).
+	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_FAMILIAR_NO_ATTACK_LEFT EncounterBlockedReason = 164
 	// MoveCombatant: the combatant rides, so the mount moves and carries it; the rider gets off first to move on its own.
 	// `combatant_ids` names the rider.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_MOUNTED EncounterBlockedReason = 140
@@ -1133,6 +1142,11 @@ const (
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_WEAPON_NOT_ELIGIBLE EncounterBlockedReason = 156
 	// AddCombatants: a player's character of the request is already in this combat. Nothing of the request is added.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_CHARACTER_ALREADY_IN_FIGHT EncounterBlockedReason = 158
+	// An order to a creature commanded with its owner's bonus action: it is beyond the distance its summon states.
+	// Only the owner and the master read it.
+	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_COMMAND_OUT_OF_RANGE EncounterBlockedReason = 159
+	// An order to such a creature: its owner cannot act or is down. Only the owner and the master read it.
+	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_COMMAND_OWNER_CANNOT_ACT EncounterBlockedReason = 160
 	// SetSpellZoneMembers: the zone's list is another than the one the sheet opened on (`seen`), or names a combatant no
 	// longer in the fight (`combatant_ids` has them). Nothing is written.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ZONE_MEMBERS_CHANGED EncounterBlockedReason = 161
@@ -1262,6 +1276,8 @@ var (
 		135: "ENCOUNTER_BLOCKED_REASON_MOUNT_TOO_SMALL",
 		136: "ENCOUNTER_BLOCKED_REASON_MOUNT_TOO_FAR",
 		139: "ENCOUNTER_BLOCKED_REASON_MOUNT_MOVE_USED",
+		163: "ENCOUNTER_BLOCKED_REASON_FAMILIAR_NOT_OWNER_TURN",
+		164: "ENCOUNTER_BLOCKED_REASON_FAMILIAR_NO_ATTACK_LEFT",
 		140: "ENCOUNTER_BLOCKED_REASON_MOUNTED",
 		141: "ENCOUNTER_BLOCKED_REASON_NO_ROOM_TO_DISMOUNT",
 		142: "ENCOUNTER_BLOCKED_REASON_MOUNT_ACTION_LIMITED",
@@ -1275,6 +1291,8 @@ var (
 		155: "ENCOUNTER_BLOCKED_REASON_DUPLICATE_ROLL_NEEDED",
 		156: "ENCOUNTER_BLOCKED_REASON_WEAPON_NOT_ELIGIBLE",
 		158: "ENCOUNTER_BLOCKED_REASON_CHARACTER_ALREADY_IN_FIGHT",
+		159: "ENCOUNTER_BLOCKED_REASON_COMMAND_OUT_OF_RANGE",
+		160: "ENCOUNTER_BLOCKED_REASON_COMMAND_OWNER_CANNOT_ACT",
 		161: "ENCOUNTER_BLOCKED_REASON_ZONE_MEMBERS_CHANGED",
 	}
 	EncounterBlockedReason_value = map[string]int32{
@@ -1399,6 +1417,8 @@ var (
 		"ENCOUNTER_BLOCKED_REASON_MOUNT_TOO_SMALL":                  135,
 		"ENCOUNTER_BLOCKED_REASON_MOUNT_TOO_FAR":                    136,
 		"ENCOUNTER_BLOCKED_REASON_MOUNT_MOVE_USED":                  139,
+		"ENCOUNTER_BLOCKED_REASON_FAMILIAR_NOT_OWNER_TURN":          163,
+		"ENCOUNTER_BLOCKED_REASON_FAMILIAR_NO_ATTACK_LEFT":          164,
 		"ENCOUNTER_BLOCKED_REASON_MOUNTED":                          140,
 		"ENCOUNTER_BLOCKED_REASON_NO_ROOM_TO_DISMOUNT":              141,
 		"ENCOUNTER_BLOCKED_REASON_MOUNT_ACTION_LIMITED":             142,
@@ -1412,6 +1432,8 @@ var (
 		"ENCOUNTER_BLOCKED_REASON_DUPLICATE_ROLL_NEEDED":            155,
 		"ENCOUNTER_BLOCKED_REASON_WEAPON_NOT_ELIGIBLE":              156,
 		"ENCOUNTER_BLOCKED_REASON_CHARACTER_ALREADY_IN_FIGHT":       158,
+		"ENCOUNTER_BLOCKED_REASON_COMMAND_OUT_OF_RANGE":             159,
+		"ENCOUNTER_BLOCKED_REASON_COMMAND_OWNER_CANNOT_ACT":         160,
 		"ENCOUNTER_BLOCKED_REASON_ZONE_MEMBERS_CHANGED":             161,
 	}
 )
@@ -4377,6 +4399,58 @@ func (ReactionRollKind) EnumDescriptor() ([]byte, []int) {
 	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{53}
 }
 
+// ReactionBusy is what the reactor's player is busy with while a window is marked as being rolled.
+type ReactionBusy int32
+
+const (
+	ReactionBusy_REACTION_BUSY_UNSPECIFIED ReactionBusy = 0
+	// On the map, choosing the square or the point of a release.
+	ReactionBusy_REACTION_BUSY_MAP ReactionBusy = 1
+	// Typing the dice of a release.
+	ReactionBusy_REACTION_BUSY_DICE ReactionBusy = 2
+)
+
+// Enum value maps for ReactionBusy.
+var (
+	ReactionBusy_name = map[int32]string{
+		0: "REACTION_BUSY_UNSPECIFIED",
+		1: "REACTION_BUSY_MAP",
+		2: "REACTION_BUSY_DICE",
+	}
+	ReactionBusy_value = map[string]int32{
+		"REACTION_BUSY_UNSPECIFIED": 0,
+		"REACTION_BUSY_MAP":         1,
+		"REACTION_BUSY_DICE":        2,
+	}
+)
+
+func (x ReactionBusy) Enum() *ReactionBusy {
+	p := new(ReactionBusy)
+	*p = x
+	return p
+}
+
+func (x ReactionBusy) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ReactionBusy) Descriptor() protoreflect.EnumDescriptor {
+	return file_meurpg_play_v1_combat_proto_enumTypes[54].Descriptor()
+}
+
+func (ReactionBusy) Type() protoreflect.EnumType {
+	return &file_meurpg_play_v1_combat_proto_enumTypes[54]
+}
+
+func (x ReactionBusy) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ReactionBusy.Descriptor instead.
+func (ReactionBusy) EnumDescriptor() ([]byte, []int) {
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{54}
+}
+
 // FeatureEconomy is the part of the turn a use of a feature cost, in the combat log.
 type FeatureEconomy int32
 
@@ -4419,11 +4493,11 @@ func (x FeatureEconomy) String() string {
 }
 
 func (FeatureEconomy) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_play_v1_combat_proto_enumTypes[54].Descriptor()
+	return file_meurpg_play_v1_combat_proto_enumTypes[55].Descriptor()
 }
 
 func (FeatureEconomy) Type() protoreflect.EnumType {
-	return &file_meurpg_play_v1_combat_proto_enumTypes[54]
+	return &file_meurpg_play_v1_combat_proto_enumTypes[55]
 }
 
 func (x FeatureEconomy) Number() protoreflect.EnumNumber {
@@ -4432,7 +4506,7 @@ func (x FeatureEconomy) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FeatureEconomy.Descriptor instead.
 func (FeatureEconomy) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{54}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{55}
 }
 
 // EncounterBlocked is the error detail of CombatService's
@@ -4636,7 +4710,8 @@ type Encounter struct {
 	// The combatants on turn, in the order: the members of the group whose turn
 	// it is, the ones who still act and the ones whose part ended
 	// (Combatant.turn_part_ended). Empty in SETUP, when ENDED and when nobody is
-	// on turn. A group of one has one id.
+	// on turn. A group of one has one id. A creature that acts with its owner's
+	// bonus action (Combatant.acts_on_owner_bonus) is never a member.
 	//   - The master gets every member.
 	//   - A player gets it only for a group that holds a player's character,
 	//     without any member hidden from them, and for a group of NPCs alone
@@ -5687,13 +5762,13 @@ func (x *UseHitRiderResponse) GetEncounter() *Encounter {
 	return nil
 }
 
-// UseCreatureActionRequest has the master use an action of an NPC's stat block that is no attack
-// roll (UseCreatureAction).
+// UseCreatureActionRequest uses an action that is no attack roll (UseCreatureAction): the master an action of an NPC's
+// stat block, the owner or the master an action of text of a commanded creature.
 type UseCreatureActionRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	CampaignId  string                 `protobuf:"bytes,1,opt,name=campaign_id,json=campaignId,proto3" json:"campaign_id,omitempty"`
 	EncounterId string                 `protobuf:"bytes,2,opt,name=encounter_id,json=encounterId,proto3" json:"encounter_id,omitempty"`
-	// The NPC that acts (a UUID), on its turn.
+	// The NPC that acts (a UUID), on its turn, or the commanded creature, on its owner's.
 	CombatantId string `protobuf:"bytes,3,opt,name=combatant_id,json=combatantId,proto3" json:"combatant_id,omitempty"`
 	// The action's key in the stat block, "monster:hell-hound#fire-breath" (the key of its
 	// CreatureAction/CreatureSave).
@@ -6250,7 +6325,8 @@ type CombatLogCreatureAction struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	ActionKey    string                 `protobuf:"bytes,1,opt,name=action_key,json=actionKey,proto3" json:"action_key,omitempty"`
 	ActionNamePt string                 `protobuf:"bytes,2,opt,name=action_name_pt,json=actionNamePt,proto3" json:"action_name_pt,omitempty"`
-	// The action rolls nothing: the table's reminder.
+	// The action rolls nothing: the table's reminder. False on the line of a
+	// commanded creature's action of text, which rolls nothing too.
 	Reminder bool `protobuf:"varint,3,opt,name=reminder,proto3" json:"reminder,omitempty"`
 	// The condition a failed save gives, and the creatures that got it (UUIDs).
 	ConditionKey       string   `protobuf:"bytes,4,opt,name=condition_key,json=conditionKey,proto3" json:"condition_key,omitempty"`
@@ -6259,7 +6335,8 @@ type CombatLogCreatureAction struct {
 	// How long the stat block says it lasts, and whether the save repeats. Both empty when no target got the condition.
 	DurationText string `protobuf:"bytes,7,opt,name=duration_text,json=durationText,proto3" json:"duration_text,omitempty"`
 	RepeatSave   bool   `protobuf:"varint,8,opt,name=repeat_save,json=repeatSave,proto3" json:"repeat_save,omitempty"`
-	// The SRD's text of the action, in English. Only the master.
+	// The action's text. An NPC's is the SRD's, in English, for the master alone; a commanded creature's is its entry's,
+	// for the master and its owner.
 	Text          string `protobuf:"bytes,9,opt,name=text,proto3" json:"text,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -7297,7 +7374,8 @@ type Combatant struct {
 	// for a player it is always false (a hidden one is not sent).
 	Hidden bool `protobuf:"varint,6,opt,name=hidden,proto3" json:"hidden,omitempty"`
 	// The initiative total (d20 + bonus). Unset until rolled. A player gets it
-	// for player combatants only, never an NPC's roll (RN-20).
+	// for player combatants only, never an NPC's roll (RN-20). Unset for everyone
+	// when `acts_on_owner_bonus`, as `initiative_bonus` and `initiative_face` are.
 	Initiative *int32 `protobuf:"varint,7,opt,name=initiative,proto3,oneof" json:"initiative,omitempty"`
 	// The bonus added to the d20, and the d20 itself. Only the master and the
 	// combatant's own player get them.
@@ -7461,7 +7539,8 @@ type Combatant struct {
 	// CharacterService.ListCharacterCreatures. Number 52 is free.
 	CreatureAttack CreatureAttack `protobuf:"varint,51,opt,name=creature_attack,json=creatureAttack,proto3,enum=meurpg.play.v1.CreatureAttack" json:"creature_attack,omitempty"`
 	// The casting the creature came from (a UUID): creatures of one casting share
-	// it and share one initiative roll. Only for a creature, and only for the
+	// it and share one initiative roll, but for the ones that act with their
+	// owner's bonus action, which have none. Only for a creature, and only for the
 	// master and its owner's player.
 	SummonGroupId string `protobuf:"bytes,53,opt,name=summon_group_id,json=summonGroupId,proto3" json:"summon_group_id,omitempty"`
 	// The beast a druid is in, for a player's character in Wild Shape (MR-037):
@@ -7624,6 +7703,18 @@ type Combatant struct {
 	// each of its speeds (the sheet's `speed_ft` and `speed_*_ft` above are not changed by
 	// them), for the master's NPC card. Same audience as `speed_dft`.
 	SpeedsNow *CombatantSpeeds `protobuf:"bytes,129,opt,name=speeds_now,json=speedsNow,proto3" json:"speeds_now,omitempty"`
+	// The creature has no initiative of its own: it acts when its owner (`owner_character_id`) spends a bonus action
+	// (TABLE_SUMMON_TURN_MODE_OWNER_BONUS_ACTION). Everyone who reads the combatant reads it.
+	ActsOnOwnerBonus bool `protobuf:"varint,143,opt,name=acts_on_owner_bonus,json=actsOnOwnerBonus,proto3" json:"acts_on_owner_bonus,omitempty"`
+	// It was commanded in this turn of its owner. Only the owner and the master; false for everyone else. 144 is not used.
+	Commanded bool `protobuf:"varint,145,opt,name=commanded,proto3" json:"commanded,omitempty"`
+	// The most feet from its owner for a command, 0 for no distance. Only the owner and the master; 0 for everyone else.
+	CommandRangeFt int32 `protobuf:"varint,146,opt,name=command_range_ft,json=commandRangeFt,proto3" json:"command_range_ft,omitempty"`
+	// Why no order can be given now; UNSPECIFIED when one can. Only the owner and the master; UNSPECIFIED for everyone else.
+	CommandBlock v1.DisabledReasonCode `protobuf:"varint,147,opt,name=command_block,json=commandBlock,proto3,enum=meurpg.rules.v1.DisabledReasonCode" json:"command_block,omitempty"`
+	// How long the creature lasts, in words ("Fica por até 1 hora."); empty when its summon states no time. Only the owner
+	// and the master; empty for everyone else.
+	StaysPt string `protobuf:"bytes,148,opt,name=stays_pt,json=staysPt,proto3" json:"stays_pt,omitempty"`
 	// The floor an effect puts under the armor class while it lasts (Pele de Árvore: 16); 0 without
 	// one. Only the master and the player who controls the combatant: anyone else has 0 and reads
 	// the effect's label alone (RN-20).
@@ -8364,6 +8455,41 @@ func (x *Combatant) GetSpeedsNow() *CombatantSpeeds {
 		return x.SpeedsNow
 	}
 	return nil
+}
+
+func (x *Combatant) GetActsOnOwnerBonus() bool {
+	if x != nil {
+		return x.ActsOnOwnerBonus
+	}
+	return false
+}
+
+func (x *Combatant) GetCommanded() bool {
+	if x != nil {
+		return x.Commanded
+	}
+	return false
+}
+
+func (x *Combatant) GetCommandRangeFt() int32 {
+	if x != nil {
+		return x.CommandRangeFt
+	}
+	return 0
+}
+
+func (x *Combatant) GetCommandBlock() v1.DisabledReasonCode {
+	if x != nil {
+		return x.CommandBlock
+	}
+	return v1.DisabledReasonCode(0)
+}
+
+func (x *Combatant) GetStaysPt() string {
+	if x != nil {
+		return x.StaysPt
+	}
+	return ""
 }
 
 func (x *Combatant) GetArmorClassMin() int32 {
@@ -10359,8 +10485,12 @@ type SpendMovementRequest struct {
 	// With a long jump only: it lands in difficult terrain. The server writes it in the master's log, for the landing
 	// check.
 	LandingDifficult bool `protobuf:"varint,9,opt,name=landing_difficult,json=landingDifficult,proto3" json:"landing_difficult,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// The rules of `MasterRuleWarning` that the master goes past: the call refused with that warning, sent again with them.
+	// Asked only of a creature its owner's bonus action commands (`Combatant.acts_on_owner_bonus`): the owner's spent bonus
+	// action and, on a map, the distance. The master's alone: a player's call that carries it is `permission_denied`.
+	ConfirmedRules []MasterRule `protobuf:"varint,10,rep,packed,name=confirmed_rules,json=confirmedRules,proto3,enum=meurpg.play.v1.MasterRule" json:"confirmed_rules,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *SpendMovementRequest) Reset() {
@@ -10456,6 +10586,13 @@ func (x *SpendMovementRequest) GetLandingDifficult() bool {
 	return false
 }
 
+func (x *SpendMovementRequest) GetConfirmedRules() []MasterRule {
+	if x != nil {
+		return x.ConfirmedRules
+	}
+	return nil
+}
+
 // StandUpRequest stands a Prone combatant up, on its turn.
 type StandUpRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
@@ -10463,6 +10600,10 @@ type StandUpRequest struct {
 	EncounterId    string                 `protobuf:"bytes,2,opt,name=encounter_id,json=encounterId,proto3" json:"encounter_id,omitempty"`
 	CombatantId    string                 `protobuf:"bytes,3,opt,name=combatant_id,json=combatantId,proto3" json:"combatant_id,omitempty"`
 	IdempotencyKey string                 `protobuf:"bytes,4,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	// The rules of `MasterRuleWarning` that the master goes past: the call refused with that warning, sent again with them.
+	// Asked only of a creature its owner's bonus action commands (`Combatant.acts_on_owner_bonus`): the owner's spent bonus
+	// action and, on a map, the distance. The master's alone: a player's call that carries it is `permission_denied`.
+	ConfirmedRules []MasterRule `protobuf:"varint,5,rep,packed,name=confirmed_rules,json=confirmedRules,proto3,enum=meurpg.play.v1.MasterRule" json:"confirmed_rules,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -10523,6 +10664,13 @@ func (x *StandUpRequest) GetIdempotencyKey() string {
 		return x.IdempotencyKey
 	}
 	return ""
+}
+
+func (x *StandUpRequest) GetConfirmedRules() []MasterRule {
+	if x != nil {
+		return x.ConfirmedRules
+	}
+	return nil
 }
 
 // StandUpResponse returns the combat and what the combatant has left.
@@ -15282,7 +15430,9 @@ type RollAttackRequest struct {
 	//	*RollAttackRequest_RollInApp
 	//	*RollAttackRequest_D20Face
 	Roll isRollAttackRequest_Roll `protobuf_oneof:"roll"`
-	// True: an opportunity attack. A melee attack off the attacker's turn that
+	// True: a reaction attack. For the familiar of the Pact of the Chain it is the
+	// attack its warlock gives up (see RollAttack). For any other attacker it is an
+	// opportunity attack: a melee attack off the attacker's turn that
 	// spends its reaction instead of its action. The reaction must be unused: the
 	// master goes past a spent one by naming the rule in `confirmed_rules`. Other
 	// reaction spells stay the table's.
@@ -18935,7 +19085,9 @@ type CastSpellRequest struct {
 	// the combat. Required for such a spell and refused for any other. The d20 of
 	// `roll_in_app` or `d20_face` is then the initiative roll of the whole group
 	// (RN-18, one roll for the creatures of a casting); the spell rolls nothing
-	// else. The campaign's dice setting binds a player here as on every roll.
+	// else. Creatures that act with their owner's bonus action take no roll: none
+	// is asked, and one that is sent is ignored. The campaign's dice setting binds
+	// a player here as on every roll.
 	Summon *SummonChoice `protobuf:"bytes,11,opt,name=summon,proto3" json:"summon,omitempty"`
 	// The damage type the caster picks, for a spell whose damage types are a
 	// choice (SpellDetails.damage_choice): a content key such as
@@ -19014,8 +19166,8 @@ type CastSpellRequest struct {
 	// `grant.source_key` of the turn option): the cast takes no slot, spends a use of the
 	// grant's resource unless it is at will, the spell is cast at the grant's `cast_level` (its
 	// own level when that is 0) and the spell attack and the save DC are the grant's. With a
-	// `slot` it casts through the slot instead (when the grant allows it). Empty for a spell of
-	// the character's classes.
+	// `slot` it casts through the slot instead (when the grant allows it). A feature's summon takes a `slot` only to
+	// pay for it once its use is gone, as CastSummonRequest.granted_by says. Empty for a spell of the character's classes.
 	GrantedBy string `protobuf:"bytes,33,opt,name=granted_by,json=grantedBy,proto3" json:"granted_by,omitempty"`
 	// The cast options of the character's table features the caster ticked
 	// (SpellOption.table_options that are not always on). Each must be an option the
@@ -21652,7 +21804,8 @@ type CastSpellResponse struct {
 	Cast      *SpellCast             `protobuf:"bytes,2,opt,name=cast,proto3" json:"cast,omitempty"`
 	// A summoning spell: the combatants (UUIDs) that joined the combat, in the
 	// order of `summon.creature_keys`. They share one initiative total, so they
-	// take a joint turn. Empty for any other spell.
+	// take a joint turn; the ones that act with their owner's bonus action take no
+	// turn. Empty for any other spell.
 	SummonedCombatantIds []string `protobuf:"bytes,3,rep,name=summoned_combatant_ids,json=summonedCombatantIds,proto3" json:"summoned_combatant_ids,omitempty"`
 	// An area spell placed on the map: where it landed (the master's, the caster's
 	// player's: the map as the caller knows it). Unset for any other cast.
@@ -23985,6 +24138,10 @@ type CombatLogEntry struct {
 	StoppedByReaction bool `protobuf:"varint,24,opt,name=stopped_by_reaction,json=stoppedByReaction,proto3" json:"stopped_by_reaction,omitempty"`
 	// ATTACK: an opportunity attack, with the reaction.
 	AsReaction bool `protobuf:"varint,25,opt,name=as_reaction,json=asReaction,proto3" json:"as_reaction,omitempty"`
+	// ATTACK: the warlock who gave up this attack to the familiar of the Pact of
+	// the Chain, by name. Empty for any other attack, and for a reader who does
+	// not see the warlock.
+	AttackGivenUpBy string `protobuf:"bytes,138,opt,name=attack_given_up_by,json=attackGivenUpBy,proto3" json:"attack_given_up_by,omitempty"`
 	// ATTACK: the cover the target had against the attacker, and where it came
 	// from. Everyone who gets the entry gets them.
 	Cover       CoverDegree `protobuf:"varint,26,opt,name=cover,proto3,enum=meurpg.play.v1.CoverDegree" json:"cover,omitempty"`
@@ -24318,6 +24475,13 @@ func (x *CombatLogEntry) GetAsReaction() bool {
 		return x.AsReaction
 	}
 	return false
+}
+
+func (x *CombatLogEntry) GetAttackGivenUpBy() string {
+	if x != nil {
+		return x.AttackGivenUpBy
+	}
+	return ""
 }
 
 func (x *CombatLogEntry) GetCover() CoverDegree {
@@ -27680,14 +27844,17 @@ type ReactionWindow struct {
 	// an answer that asks one more thing (Hellish Rebuke's saving throw, the
 	// monk's throw back). A second step is answered like the first.
 	SecondStep bool `protobuf:"varint,12,opt,name=second_step,json=secondStep,proto3" json:"second_step,omitempty"`
-	// The reactor's player is on the map now: they set the mark on entering it and
+	// The reactor's player marked the window: they set the mark on entering the map or the dice and
 	// cleared it on going back (MarkReactionRolling, with `clear`). The master reads
 	// "Rolando…"; the player reads their own mark back (a second device shows it).
 	// False when nobody marked the window or the mark was cleared; read by the master
-	// and the reactor's player only. On a READIED window the mark means the player is on the map
-	// choosing the square or the point of a release; on any other kind, rolling a die. It never
+	// and the reactor's player only. On a READIED window the mark means the player is busy with
+	// the release, and `busy` says with what; on any other kind, rolling a die. It never
 	// changes what the window accepts.
 	Rolling bool `protobuf:"varint,13,opt,name=rolling,proto3" json:"rolling,omitempty"`
+	// Only on a READIED window: what the player is busy with while `rolling` is set (the map or the dice), read by whoever
+	// reads `rolling`. Unspecified on any other window, and when `rolling` is false or hidden.
+	Busy ReactionBusy `protobuf:"varint,17,opt,name=busy,proto3,enum=meurpg.play.v1.ReactionBusy" json:"busy,omitempty"`
 	// Only the master: the reactor is a player's character and nobody answered in the first 10 s, so the question has come
 	// to the master ("10 s sem resposta"). The player may still answer; the first answer wins and the other reads
 	// REACTION_ALREADY_ANSWERED.
@@ -27849,6 +28016,13 @@ func (x *ReactionWindow) GetRolling() bool {
 		return x.Rolling
 	}
 	return false
+}
+
+func (x *ReactionWindow) GetBusy() ReactionBusy {
+	if x != nil {
+		return x.Busy
+	}
+	return ReactionBusy_REACTION_BUSY_UNSPECIFIED
 }
 
 func (x *ReactionWindow) GetUnanswered() bool {
@@ -30106,6 +30280,12 @@ type AnswerReactionRequest struct {
 	// target takes). Copied one to one into the request the release builds, which checks it as it does. `invalid_argument` on a
 	// pass, on another kind of window, or on a row that is not a spell.
 	RayRolls []*RayRoll `protobuf:"bytes,21,rep,name=ray_rolls,json=rayRolls,proto3" json:"ray_rolls,omitempty"`
+	// READIED, a readied attack (a held spell attack too) released at a table with physical dice: the faces of the dice an
+	// effect adds to the attack roll (Bênção, Perdição), as RollAttackRequest.extra_die_faces. A release names no maneuver,
+	// so it takes no maneuver die. Copied one to one into the request the release builds, which checks them as it does.
+	// `invalid_argument` on a pass, on another kind of window, and on a readied action that is not released as an attack (a
+	// readied cast takes none).
+	ExtraDieFaces []int32 `protobuf:"varint,22,rep,packed,name=extra_die_faces,json=extraDieFaces,proto3" json:"extra_die_faces,omitempty"`
 	// The rules of `MasterRuleWarning` that the master goes past: the call refused with that warning, sent again with them.
 	// It covers only the rules it names: a call that breaks another is refused with the warning again.
 	// The master's alone: a player's call that carries it is `permission_denied`.
@@ -30283,6 +30463,13 @@ func (x *AnswerReactionRequest) GetRayRolls() []*RayRoll {
 	return nil
 }
 
+func (x *AnswerReactionRequest) GetExtraDieFaces() []int32 {
+	if x != nil {
+		return x.ExtraDieFaces
+	}
+	return nil
+}
+
 func (x *AnswerReactionRequest) GetConfirmedRules() []MasterRule {
 	if x != nil {
 		return x.ConfirmedRules
@@ -30327,10 +30514,15 @@ type MarkReactionRollingRequest struct {
 	CampaignId  string                 `protobuf:"bytes,1,opt,name=campaign_id,json=campaignId,proto3" json:"campaign_id,omitempty"`
 	EncounterId string                 `protobuf:"bytes,2,opt,name=encounter_id,json=encounterId,proto3" json:"encounter_id,omitempty"`
 	WindowId    string                 `protobuf:"bytes,3,opt,name=window_id,json=windowId,proto3" json:"window_id,omitempty"`
-	// The player came back from the map: it takes the mark off. It does not restart the
+	// The player came back from the map or the dice: it takes the mark off. It does not restart the
 	// wait: the wait began at the first mark (or at the master's call, if it came first) and no later mark or clear
 	// changes that.
-	Clear         bool `protobuf:"varint,4,opt,name=clear,proto3" json:"clear,omitempty"`
+	Clear bool `protobuf:"varint,4,opt,name=clear,proto3" json:"clear,omitempty"`
+	// What the player is busy with: the map (choosing a square or a point) or the dice (typing them). Unspecified is the
+	// map, what a mark meant before there was a choice. A mark that only changes this while the window is already marked
+	// updates it and does not restart the wait. Ignored when `clear` is set, and on a window that is not READIED. A number the
+	// enum does not have is INVALID_ARGUMENT.
+	Busy          ReactionBusy `protobuf:"varint,5,opt,name=busy,proto3,enum=meurpg.play.v1.ReactionBusy" json:"busy,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -30393,6 +30585,13 @@ func (x *MarkReactionRollingRequest) GetClear() bool {
 	return false
 }
 
+func (x *MarkReactionRollingRequest) GetBusy() ReactionBusy {
+	if x != nil {
+		return x.Busy
+	}
+	return ReactionBusy_REACTION_BUSY_UNSPECIFIED
+}
+
 type MarkReactionRollingResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Encounter     *Encounter             `protobuf:"bytes,1,opt,name=encounter,proto3" json:"encounter,omitempty"`
@@ -30448,6 +30647,12 @@ type AnswerReactionResponse struct {
 	// open and no slot or reaction is spent. The master is asked too when he answers for the player, and answers after the
 	// player's first 10 s.
 	HeldRollOffer *HeldRollOffer `protobuf:"bytes,3,opt,name=held_roll_offer,json=heldRollOffer,proto3" json:"held_roll_offer,omitempty"`
+	// What the release of a readied action rolled, as RollAttack or CastSpell showed it to the same caller: the attack roll
+	// and the pending damage of a readied attack (a held spell attack too), the cast of a readied spell. Unset for any other
+	// answer, and while a roll a reaction window holds has not rolled yet.
+	AttackRoll    *AttackRoll    `protobuf:"bytes,4,opt,name=attack_roll,json=attackRoll,proto3" json:"attack_roll,omitempty"`
+	PendingDamage *PendingDamage `protobuf:"bytes,5,opt,name=pending_damage,json=pendingDamage,proto3" json:"pending_damage,omitempty"`
+	Cast          *SpellCast     `protobuf:"bytes,6,opt,name=cast,proto3" json:"cast,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -30499,6 +30704,27 @@ func (x *AnswerReactionResponse) GetResult() *ReactionResult {
 func (x *AnswerReactionResponse) GetHeldRollOffer() *HeldRollOffer {
 	if x != nil {
 		return x.HeldRollOffer
+	}
+	return nil
+}
+
+func (x *AnswerReactionResponse) GetAttackRoll() *AttackRoll {
+	if x != nil {
+		return x.AttackRoll
+	}
+	return nil
+}
+
+func (x *AnswerReactionResponse) GetPendingDamage() *PendingDamage {
+	if x != nil {
+		return x.PendingDamage
+	}
+	return nil
+}
+
+func (x *AnswerReactionResponse) GetCast() *SpellCast {
+	if x != nil {
+		return x.Cast
 	}
 	return nil
 }
@@ -33122,7 +33348,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\bswim_dft\x18\x03 \x01(\x05R\aswimDft\x12\x1b\n" +
 	"\tclimb_dft\x18\x04 \x01(\x05R\bclimbDft\x12\x1d\n" +
 	"\n" +
-	"burrow_dft\x18\x05 \x01(\x05R\tburrowDft\"\x93(\n" +
+	"burrow_dft\x18\x05 \x01(\x05R\tburrowDft\"\xf4)\n" +
 	"\tCombatant\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x121\n" +
@@ -33238,7 +33464,12 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\bairborne\x18\x7f \x01(\bR\bairborne\x12\x1b\n" +
 	"\bcrawling\x18\x80\x01 \x01(\bR\bcrawling\x12?\n" +
 	"\n" +
-	"speeds_now\x18\x81\x01 \x01(\v2\x1f.meurpg.play.v1.CombatantSpeedsR\tspeedsNow\x12'\n" +
+	"speeds_now\x18\x81\x01 \x01(\v2\x1f.meurpg.play.v1.CombatantSpeedsR\tspeedsNow\x12.\n" +
+	"\x13acts_on_owner_bonus\x18\x8f\x01 \x01(\bR\x10actsOnOwnerBonus\x12\x1d\n" +
+	"\tcommanded\x18\x91\x01 \x01(\bR\tcommanded\x12)\n" +
+	"\x10command_range_ft\x18\x92\x01 \x01(\x05R\x0ecommandRangeFt\x12I\n" +
+	"\rcommand_block\x18\x93\x01 \x01(\x0e2#.meurpg.rules.v1.DisabledReasonCodeR\fcommandBlock\x12\x1a\n" +
+	"\bstays_pt\x18\x94\x01 \x01(\tR\astaysPt\x12'\n" +
 	"\x0farmor_class_min\x18\x82\x01 \x01(\x05R\rarmorClassMin\x12$\n" +
 	"\rspace_squares\x18\x8c\x01 \x01(\x05R\fspaceSquares\x12\x1b\n" +
 	"\bsqueezed\x18\x8d\x01 \x01(\bR\bsqueezed\x12J\n" +
@@ -33413,7 +33644,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\rstopped_early\x18\x02 \x01(\bR\fstoppedEarly\x12\x1a\n" +
 	"\bprovoked\x18\x03 \x01(\bR\bprovoked\x12\x1f\n" +
 	"\vlocked_door\x18\x04 \x01(\bR\n" +
-	"lockedDoor\"\xeb\x02\n" +
+	"lockedDoor\"\xb0\x03\n" +
 	"\x14SpendMovementRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12!\n" +
@@ -33425,13 +33656,16 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x04jump\x18\x06 \x01(\x0e2\x18.meurpg.play.v1.JumpKindR\x04jump\x12\x19\n" +
 	"\bjump_dft\x18\a \x01(\x05R\ajumpDft\x12,\n" +
 	"\x12jump_running_start\x18\b \x01(\bR\x10jumpRunningStart\x12+\n" +
-	"\x11landing_difficult\x18\t \x01(\bR\x10landingDifficult\"\xa0\x01\n" +
+	"\x11landing_difficult\x18\t \x01(\bR\x10landingDifficult\x12C\n" +
+	"\x0fconfirmed_rules\x18\n" +
+	" \x03(\x0e2\x1a.meurpg.play.v1.MasterRuleR\x0econfirmedRules\"\xe5\x01\n" +
 	"\x0eStandUpRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12!\n" +
 	"\fencounter_id\x18\x02 \x01(\tR\vencounterId\x12!\n" +
 	"\fcombatant_id\x18\x03 \x01(\tR\vcombatantId\x12'\n" +
-	"\x0fidempotency_key\x18\x04 \x01(\tR\x0eidempotencyKey\"v\n" +
+	"\x0fidempotency_key\x18\x04 \x01(\tR\x0eidempotencyKey\x12C\n" +
+	"\x0fconfirmed_rules\x18\x05 \x03(\x0e2\x1a.meurpg.play.v1.MasterRuleR\x0econfirmedRules\"v\n" +
 	"\x0fStandUpResponse\x127\n" +
 	"\tencounter\x18\x01 \x01(\v2\x19.meurpg.play.v1.EncounterR\tencounter\x12*\n" +
 	"\x11movement_left_dft\x18\x02 \x01(\x05R\x0fmovementLeftDft\"|\n" +
@@ -34536,7 +34770,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\aname_pt\x18\x02 \x01(\tR\x06namePt\x12\x18\n" +
 	"\apenalty\x18\x03 \x01(\x05R\apenalty\x12!\n" +
 	"\fdamage_bonus\x18\x04 \x01(\x05R\vdamageBonus\x12\x16\n" +
-	"\x06hidden\x18\x05 \x01(\bR\x06hidden\"\xc4\x1d\n" +
+	"\x06hidden\x18\x05 \x01(\bR\x06hidden\"\xf2\x1d\n" +
 	"\x0eCombatLogEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x121\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1d.meurpg.play.v1.CombatLogKindR\x04kind\x12*\n" +
@@ -34571,7 +34805,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x17concentration_ended_key\x18\x17 \x01(\tR\x15concentrationEndedKey\x12.\n" +
 	"\x13stopped_by_reaction\x18\x18 \x01(\bR\x11stoppedByReaction\x12\x1f\n" +
 	"\vas_reaction\x18\x19 \x01(\bR\n" +
-	"asReaction\x121\n" +
+	"asReaction\x12,\n" +
+	"\x12attack_given_up_by\x18\x8a\x01 \x01(\tR\x0fattackGivenUpBy\x121\n" +
 	"\x05cover\x18\x1a \x01(\x0e2\x1b.meurpg.play.v1.CoverDegreeR\x05cover\x12>\n" +
 	"\fcover_source\x18\x1b \x01(\x0e2\x1b.meurpg.play.v1.CoverSourceR\vcoverSource\x121\n" +
 	"\x12target_armor_class\x18\x1c \x01(\x05H\x01R\x10targetArmorClass\x88\x01\x01\x12\x1f\n" +
@@ -34915,7 +35150,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x0ftarget_defeated\x18\t \x01(\bR\x0etargetDefeated\"F\n" +
 	"\fReactionWait\x12\x19\n" +
 	"\btitle_pt\x18\x01 \x01(\tR\atitlePt\x12\x1b\n" +
-	"\tdetail_pt\x18\x02 \x01(\tR\bdetailPt\"\xfb\x0f\n" +
+	"\tdetail_pt\x18\x02 \x01(\tR\bdetailPt\"\xad\x10\n" +
 	"\x0eReactionWindow\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x120\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1c.meurpg.play.v1.ReactionKindR\x04kind\x12<\n" +
@@ -34933,7 +35168,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\atrigger\x18\v \x01(\v2\x1f.meurpg.play.v1.ReactionTriggerR\atrigger\x12\x1f\n" +
 	"\vsecond_step\x18\f \x01(\bR\n" +
 	"secondStep\x12\x18\n" +
-	"\arolling\x18\r \x01(\bR\arolling\x12\x1e\n" +
+	"\arolling\x18\r \x01(\bR\arolling\x120\n" +
+	"\x04busy\x18\x11 \x01(\x0e2\x1c.meurpg.play.v1.ReactionBusyR\x04busy\x12\x1e\n" +
 	"\n" +
 	"unanswered\x18\x0e \x01(\bR\n" +
 	"unanswered\x12>\n" +
@@ -35148,7 +35384,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x11MasterCheckPrompt\x12\x1d\n" +
 	"\n" +
 	"summary_pt\x18\x01 \x01(\tR\tsummaryPt\x12&\n" +
-	"\x0fenemy_can_react\x18\x02 \x01(\bR\renemyCanReact\"\xa1\x06\n" +
+	"\x0fenemy_can_react\x18\x02 \x01(\bR\renemyCanReact\"\xc9\x06\n" +
 	"\x15AnswerReactionRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12!\n" +
@@ -35170,22 +35406,28 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\troll_mode\x18\x13 \x01(\x0e2\x18.meurpg.play.v1.RollModeR\brollMode\x12\x1f\n" +
 	"\vmode_reason\x18\x14 \x01(\tR\n" +
 	"modeReason\x124\n" +
-	"\tray_rolls\x18\x15 \x03(\v2\x17.meurpg.play.v1.RayRollR\brayRolls\x12C\n" +
+	"\tray_rolls\x18\x15 \x03(\v2\x17.meurpg.play.v1.RayRollR\brayRolls\x12&\n" +
+	"\x0fextra_die_faces\x18\x16 \x03(\x05R\rextraDieFaces\x12C\n" +
 	"\x0fconfirmed_rules\x18\x17 \x03(\x0e2\x1a.meurpg.play.v1.MasterRuleR\x0econfirmedRules\x12,\n" +
 	"\x12duplicate_d20_face\x18\x18 \x01(\x05R\x10duplicateD20FaceB\x06\n" +
-	"\x04roll\"\x93\x01\n" +
+	"\x04roll\"\xc5\x01\n" +
 	"\x1aMarkReactionRollingRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12!\n" +
 	"\fencounter_id\x18\x02 \x01(\tR\vencounterId\x12\x1b\n" +
 	"\twindow_id\x18\x03 \x01(\tR\bwindowId\x12\x14\n" +
-	"\x05clear\x18\x04 \x01(\bR\x05clear\"V\n" +
+	"\x05clear\x18\x04 \x01(\bR\x05clear\x120\n" +
+	"\x04busy\x18\x05 \x01(\x0e2\x1c.meurpg.play.v1.ReactionBusyR\x04busy\"V\n" +
 	"\x1bMarkReactionRollingResponse\x127\n" +
-	"\tencounter\x18\x01 \x01(\v2\x19.meurpg.play.v1.EncounterR\tencounter\"\xd0\x01\n" +
+	"\tencounter\x18\x01 \x01(\v2\x19.meurpg.play.v1.EncounterR\tencounter\"\x82\x03\n" +
 	"\x16AnswerReactionResponse\x127\n" +
 	"\tencounter\x18\x01 \x01(\v2\x19.meurpg.play.v1.EncounterR\tencounter\x126\n" +
 	"\x06result\x18\x02 \x01(\v2\x1e.meurpg.play.v1.ReactionResultR\x06result\x12E\n" +
-	"\x0fheld_roll_offer\x18\x03 \x01(\v2\x1d.meurpg.play.v1.HeldRollOfferR\rheldRollOffer\"\x8e\b\n" +
+	"\x0fheld_roll_offer\x18\x03 \x01(\v2\x1d.meurpg.play.v1.HeldRollOfferR\rheldRollOffer\x12;\n" +
+	"\vattack_roll\x18\x04 \x01(\v2\x1a.meurpg.play.v1.AttackRollR\n" +
+	"attackRoll\x12D\n" +
+	"\x0epending_damage\x18\x05 \x01(\v2\x1d.meurpg.play.v1.PendingDamageR\rpendingDamage\x12-\n" +
+	"\x04cast\x18\x06 \x01(\v2\x19.meurpg.play.v1.SpellCastR\x04cast\"\x8e\b\n" +
 	"\x0eReactionResult\x120\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1c.meurpg.play.v1.ReactionKindR\x04kind\x12\x1b\n" +
 	"\tby_master\x18\x02 \x01(\bR\bbyMaster\x12\x12\n" +
@@ -35426,7 +35668,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x14COMBATANT_STATE_DOWN\x10\x05\x12\x19\n" +
 	"\x15COMBATANT_STATE_DYING\x10\x06\x12\x1a\n" +
 	"\x16COMBATANT_STATE_STABLE\x10\a\x12\x18\n" +
-	"\x14COMBATANT_STATE_DEAD\x10\b*\xaa3\n" +
+	"\x14COMBATANT_STATE_DEAD\x10\b*\x845\n" +
 	"\x16EncounterBlockedReason\x12(\n" +
 	"$ENCOUNTER_BLOCKED_REASON_UNSPECIFIED\x10\x00\x123\n" +
 	"/ENCOUNTER_BLOCKED_REASON_ENCOUNTER_ALREADY_OPEN\x10\x01\x12+\n" +
@@ -35549,7 +35791,9 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"$ENCOUNTER_BLOCKED_REASON_NOT_A_MOUNT\x10\x86\x01\x12-\n" +
 	"(ENCOUNTER_BLOCKED_REASON_MOUNT_TOO_SMALL\x10\x87\x01\x12+\n" +
 	"&ENCOUNTER_BLOCKED_REASON_MOUNT_TOO_FAR\x10\x88\x01\x12-\n" +
-	"(ENCOUNTER_BLOCKED_REASON_MOUNT_MOVE_USED\x10\x8b\x01\x12%\n" +
+	"(ENCOUNTER_BLOCKED_REASON_MOUNT_MOVE_USED\x10\x8b\x01\x125\n" +
+	"0ENCOUNTER_BLOCKED_REASON_FAMILIAR_NOT_OWNER_TURN\x10\xa3\x01\x125\n" +
+	"0ENCOUNTER_BLOCKED_REASON_FAMILIAR_NO_ATTACK_LEFT\x10\xa4\x01\x12%\n" +
 	" ENCOUNTER_BLOCKED_REASON_MOUNTED\x10\x8c\x01\x121\n" +
 	",ENCOUNTER_BLOCKED_REASON_NO_ROOM_TO_DISMOUNT\x10\x8d\x01\x122\n" +
 	"-ENCOUNTER_BLOCKED_REASON_MOUNT_ACTION_LIMITED\x10\x8e\x01\x120\n" +
@@ -35563,6 +35807,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	".ENCOUNTER_BLOCKED_REASON_DUPLICATE_ROLL_NEEDED\x10\x9b\x01\x121\n" +
 	",ENCOUNTER_BLOCKED_REASON_WEAPON_NOT_ELIGIBLE\x10\x9c\x01\x128\n" +
 	"3ENCOUNTER_BLOCKED_REASON_CHARACTER_ALREADY_IN_FIGHT\x10\x9e\x01\x122\n" +
+	"-ENCOUNTER_BLOCKED_REASON_COMMAND_OUT_OF_RANGE\x10\x9f\x01\x126\n" +
+	"1ENCOUNTER_BLOCKED_REASON_COMMAND_OWNER_CANNOT_ACT\x10\xa0\x01\x122\n" +
 	"-ENCOUNTER_BLOCKED_REASON_ZONE_MEMBERS_CHANGED\x10\xa1\x01*\x91\x03\n" +
 	"\x1aFamiliarSightBlockedReason\x12-\n" +
 	")FAMILIAR_SIGHT_BLOCKED_REASON_UNSPECIFIED\x10\x00\x12-\n" +
@@ -35883,7 +36129,11 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x1eREACTION_ROLL_KIND_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19REACTION_ROLL_KIND_ATTACK\x10\x01\x12\x1b\n" +
 	"\x17REACTION_ROLL_KIND_TEST\x10\x02\x12\x1d\n" +
-	"\x19REACTION_ROLL_KIND_DAMAGE\x10\x03*\xa7\x01\n" +
+	"\x19REACTION_ROLL_KIND_DAMAGE\x10\x03*\\\n" +
+	"\fReactionBusy\x12\x1d\n" +
+	"\x19REACTION_BUSY_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11REACTION_BUSY_MAP\x10\x01\x12\x16\n" +
+	"\x12REACTION_BUSY_DICE\x10\x02*\xa7\x01\n" +
 	"\x0eFeatureEconomy\x12\x1f\n" +
 	"\x1bFEATURE_ECONOMY_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16FEATURE_ECONOMY_ACTION\x10\x01\x12 \n" +
@@ -35973,7 +36223,7 @@ func file_meurpg_play_v1_combat_proto_rawDescGZIP() []byte {
 	return file_meurpg_play_v1_combat_proto_rawDescData
 }
 
-var file_meurpg_play_v1_combat_proto_enumTypes = make([]protoimpl.EnumInfo, 55)
+var file_meurpg_play_v1_combat_proto_enumTypes = make([]protoimpl.EnumInfo, 56)
 var file_meurpg_play_v1_combat_proto_msgTypes = make([]protoimpl.MessageInfo, 286)
 var file_meurpg_play_v1_combat_proto_goTypes = []any{
 	(EncounterMode)(0),                       // 0: meurpg.play.v1.EncounterMode
@@ -36030,973 +36280,983 @@ var file_meurpg_play_v1_combat_proto_goTypes = []any{
 	(ReactionClosedReason)(0),                // 51: meurpg.play.v1.ReactionClosedReason
 	(ReactionChoice)(0),                      // 52: meurpg.play.v1.ReactionChoice
 	(ReactionRollKind)(0),                    // 53: meurpg.play.v1.ReactionRollKind
-	(FeatureEconomy)(0),                      // 54: meurpg.play.v1.FeatureEconomy
-	(*EncounterBlocked)(nil),                 // 55: meurpg.play.v1.EncounterBlocked
-	(*Encounter)(nil),                        // 56: meurpg.play.v1.Encounter
-	(*MountSavePrompt)(nil),                  // 57: meurpg.play.v1.MountSavePrompt
-	(*SpellZone)(nil),                        // 58: meurpg.play.v1.SpellZone
-	(*HitRiderOffer)(nil),                    // 59: meurpg.play.v1.HitRiderOffer
-	(*UseHitRiderRequest)(nil),               // 60: meurpg.play.v1.UseHitRiderRequest
-	(*UseHitRiderResponse)(nil),              // 61: meurpg.play.v1.UseHitRiderResponse
-	(*UseCreatureActionRequest)(nil),         // 62: meurpg.play.v1.UseCreatureActionRequest
-	(*CreatureActionTarget)(nil),             // 63: meurpg.play.v1.CreatureActionTarget
-	(*CreatureActionResult)(nil),             // 64: meurpg.play.v1.CreatureActionResult
-	(*SpendLegendaryActionRequest)(nil),      // 65: meurpg.play.v1.SpendLegendaryActionRequest
-	(*SpendLegendaryActionResponse)(nil),     // 66: meurpg.play.v1.SpendLegendaryActionResponse
-	(*UseCreatureActionResponse)(nil),        // 67: meurpg.play.v1.UseCreatureActionResponse
-	(*CombatLogCreatureAction)(nil),          // 68: meurpg.play.v1.CombatLogCreatureAction
-	(*CombatLogHitRider)(nil),                // 69: meurpg.play.v1.CombatLogHitRider
-	(*HiddenRevealQuestion)(nil),             // 70: meurpg.play.v1.HiddenRevealQuestion
-	(*CombatDeath)(nil),                      // 71: meurpg.play.v1.CombatDeath
-	(*OpportunityOffer)(nil),                 // 72: meurpg.play.v1.OpportunityOffer
-	(*OpportunityAttack)(nil),                // 73: meurpg.play.v1.OpportunityAttack
-	(*NpcGroup)(nil),                         // 74: meurpg.play.v1.NpcGroup
-	(*ReactionPrompt)(nil),                   // 75: meurpg.play.v1.ReactionPrompt
-	(*CombatantSpeeds)(nil),                  // 76: meurpg.play.v1.CombatantSpeeds
-	(*Combatant)(nil),                        // 77: meurpg.play.v1.Combatant
-	(*CombatantCuttingWords)(nil),            // 78: meurpg.play.v1.CombatantCuttingWords
-	(*ReadiedAction)(nil),                    // 79: meurpg.play.v1.ReadiedAction
-	(*LimitedAction)(nil),                    // 80: meurpg.play.v1.LimitedAction
-	(*LegendaryState)(nil),                   // 81: meurpg.play.v1.LegendaryState
-	(*LegendaryOption)(nil),                  // 82: meurpg.play.v1.LegendaryOption
-	(*Participant)(nil),                      // 83: meurpg.play.v1.Participant
-	(*StartEncounterRequest)(nil),            // 84: meurpg.play.v1.StartEncounterRequest
-	(*MonsterGroup)(nil),                     // 85: meurpg.play.v1.MonsterGroup
-	(*GetStartRosterRequest)(nil),            // 86: meurpg.play.v1.GetStartRosterRequest
-	(*StartRosterEntry)(nil),                 // 87: meurpg.play.v1.StartRosterEntry
-	(*GetStartRosterResponse)(nil),           // 88: meurpg.play.v1.GetStartRosterResponse
-	(*StartEncounterResponse)(nil),           // 89: meurpg.play.v1.StartEncounterResponse
-	(*GetEncounterRequest)(nil),              // 90: meurpg.play.v1.GetEncounterRequest
-	(*GetEncounterResponse)(nil),             // 91: meurpg.play.v1.GetEncounterResponse
-	(*SubmitInitiativeRequest)(nil),          // 92: meurpg.play.v1.SubmitInitiativeRequest
-	(*SubmitInitiativeResponse)(nil),         // 93: meurpg.play.v1.SubmitInitiativeResponse
-	(*SetInitiativeOrderRequest)(nil),        // 94: meurpg.play.v1.SetInitiativeOrderRequest
-	(*SetInitiativeOrderResponse)(nil),       // 95: meurpg.play.v1.SetInitiativeOrderResponse
-	(*BeginCombatRequest)(nil),               // 96: meurpg.play.v1.BeginCombatRequest
-	(*BeginCombatResponse)(nil),              // 97: meurpg.play.v1.BeginCombatResponse
-	(*EndTurnRequest)(nil),                   // 98: meurpg.play.v1.EndTurnRequest
-	(*EndTurnResponse)(nil),                  // 99: meurpg.play.v1.EndTurnResponse
-	(*MoveCombatantRequest)(nil),             // 100: meurpg.play.v1.MoveCombatantRequest
-	(*MoveCombatantResponse)(nil),            // 101: meurpg.play.v1.MoveCombatantResponse
-	(*SpendMovementRequest)(nil),             // 102: meurpg.play.v1.SpendMovementRequest
-	(*StandUpRequest)(nil),                   // 103: meurpg.play.v1.StandUpRequest
-	(*StandUpResponse)(nil),                  // 104: meurpg.play.v1.StandUpResponse
-	(*SpendMovementResponse)(nil),            // 105: meurpg.play.v1.SpendMovementResponse
-	(*OfferOpportunityRequest)(nil),          // 106: meurpg.play.v1.OfferOpportunityRequest
-	(*OfferOpportunityResponse)(nil),         // 107: meurpg.play.v1.OfferOpportunityResponse
-	(*WithdrawOpportunityRequest)(nil),       // 108: meurpg.play.v1.WithdrawOpportunityRequest
-	(*WithdrawOpportunityResponse)(nil),      // 109: meurpg.play.v1.WithdrawOpportunityResponse
-	(*GetMoveOptionsRequest)(nil),            // 110: meurpg.play.v1.GetMoveOptionsRequest
-	(*GetMoveOptionsResponse)(nil),           // 111: meurpg.play.v1.GetMoveOptionsResponse
-	(*DraggedSquare)(nil),                    // 112: meurpg.play.v1.DraggedSquare
-	(*ReachableSquare)(nil),                  // 113: meurpg.play.v1.ReachableSquare
-	(*RefusedSquare)(nil),                    // 114: meurpg.play.v1.RefusedSquare
-	(*SetCombatantSideRequest)(nil),          // 115: meurpg.play.v1.SetCombatantSideRequest
-	(*SetCombatantSideResponse)(nil),         // 116: meurpg.play.v1.SetCombatantSideResponse
-	(*SetConcentrationNameSeenRequest)(nil),  // 117: meurpg.play.v1.SetConcentrationNameSeenRequest
-	(*SetConcentrationNameSeenResponse)(nil), // 118: meurpg.play.v1.SetConcentrationNameSeenResponse
-	(*SetCombatantMountRequest)(nil),         // 119: meurpg.play.v1.SetCombatantMountRequest
-	(*SetCombatantMountResponse)(nil),        // 120: meurpg.play.v1.SetCombatantMountResponse
-	(*MountCombatantRequest)(nil),            // 121: meurpg.play.v1.MountCombatantRequest
-	(*MountCombatantResponse)(nil),           // 122: meurpg.play.v1.MountCombatantResponse
-	(*DismountCombatantRequest)(nil),         // 123: meurpg.play.v1.DismountCombatantRequest
-	(*DismountCombatantResponse)(nil),        // 124: meurpg.play.v1.DismountCombatantResponse
-	(*RollMountSaveRequest)(nil),             // 125: meurpg.play.v1.RollMountSaveRequest
-	(*RollMountSaveResponse)(nil),            // 126: meurpg.play.v1.RollMountSaveResponse
-	(*MountSaveResult)(nil),                  // 127: meurpg.play.v1.MountSaveResult
-	(*SetCombatantCoverRequest)(nil),         // 128: meurpg.play.v1.SetCombatantCoverRequest
-	(*SetCombatantCoverResponse)(nil),        // 129: meurpg.play.v1.SetCombatantCoverResponse
-	(*SetCombatantHiddenRequest)(nil),        // 130: meurpg.play.v1.SetCombatantHiddenRequest
-	(*SetCombatantHiddenResponse)(nil),       // 131: meurpg.play.v1.SetCombatantHiddenResponse
-	(*SetMonsterReactionModeRequest)(nil),    // 132: meurpg.play.v1.SetMonsterReactionModeRequest
-	(*SetMonsterReactionModeResponse)(nil),   // 133: meurpg.play.v1.SetMonsterReactionModeResponse
-	(*SunlightSquare)(nil),                   // 134: meurpg.play.v1.SunlightSquare
-	(*SetSunlightRequest)(nil),               // 135: meurpg.play.v1.SetSunlightRequest
-	(*SetSunlightResponse)(nil),              // 136: meurpg.play.v1.SetSunlightResponse
-	(*AddCombatantsRequest)(nil),             // 137: meurpg.play.v1.AddCombatantsRequest
-	(*AddCombatantsResponse)(nil),            // 138: meurpg.play.v1.AddCombatantsResponse
-	(*AddMonstersRequest)(nil),               // 139: meurpg.play.v1.AddMonstersRequest
-	(*AddMonstersResponse)(nil),              // 140: meurpg.play.v1.AddMonstersResponse
-	(*RemoveCombatantRequest)(nil),           // 141: meurpg.play.v1.RemoveCombatantRequest
-	(*RemoveCombatantResponse)(nil),          // 142: meurpg.play.v1.RemoveCombatantResponse
-	(*EndEncounterRequest)(nil),              // 143: meurpg.play.v1.EndEncounterRequest
-	(*EndEncounterResponse)(nil),             // 144: meurpg.play.v1.EndEncounterResponse
-	(*DiceRoll)(nil),                         // 145: meurpg.play.v1.DiceRoll
-	(*PendingDamage)(nil),                    // 146: meurpg.play.v1.PendingDamage
-	(*InstantDeath)(nil),                     // 147: meurpg.play.v1.InstantDeath
-	(*GetTurnOptionsRequest)(nil),            // 148: meurpg.play.v1.GetTurnOptionsRequest
-	(*GetTurnOptionsResponse)(nil),           // 149: meurpg.play.v1.GetTurnOptionsResponse
-	(*ManeuverDieOption)(nil),                // 150: meurpg.play.v1.ManeuverDieOption
-	(*ResourceTargets)(nil),                  // 151: meurpg.play.v1.ResourceTargets
-	(*ResourceTarget)(nil),                   // 152: meurpg.play.v1.ResourceTarget
-	(*SpellTargets)(nil),                     // 153: meurpg.play.v1.SpellTargets
-	(*DartsAtSlot)(nil),                      // 154: meurpg.play.v1.DartsAtSlot
-	(*AttackTargets)(nil),                    // 155: meurpg.play.v1.AttackTargets
-	(*CreatureActionTargets)(nil),            // 156: meurpg.play.v1.CreatureActionTargets
-	(*TargetInReach)(nil),                    // 157: meurpg.play.v1.TargetInReach
-	(*WeaponChoice)(nil),                     // 158: meurpg.play.v1.WeaponChoice
-	(*WeaponBonusAtSlot)(nil),                // 159: meurpg.play.v1.WeaponBonusAtSlot
-	(*RollAttackRequest)(nil),                // 160: meurpg.play.v1.RollAttackRequest
-	(*PowerAttackPin)(nil),                   // 161: meurpg.play.v1.PowerAttackPin
-	(*DuplicatePin)(nil),                     // 162: meurpg.play.v1.DuplicatePin
-	(*DuplicateReaders)(nil),                 // 163: meurpg.play.v1.DuplicateReaders
-	(*AttackRoll)(nil),                       // 164: meurpg.play.v1.AttackRoll
-	(*InspirationDie)(nil),                   // 165: meurpg.play.v1.InspirationDie
-	(*InspirationOffer)(nil),                 // 166: meurpg.play.v1.InspirationOffer
-	(*LuckyOffer)(nil),                       // 167: meurpg.play.v1.LuckyOffer
-	(*BonusDie)(nil),                         // 168: meurpg.play.v1.BonusDie
-	(*OutsideInspirationOffer)(nil),          // 169: meurpg.play.v1.OutsideInspirationOffer
-	(*LuckyQuestion)(nil),                    // 170: meurpg.play.v1.LuckyQuestion
-	(*CuttingWordsQuestion)(nil),             // 171: meurpg.play.v1.CuttingWordsQuestion
-	(*NpcCheckAsk)(nil),                      // 172: meurpg.play.v1.NpcCheckAsk
-	(*DieQuestion)(nil),                      // 173: meurpg.play.v1.DieQuestion
-	(*IndomitableQuestion)(nil),              // 174: meurpg.play.v1.IndomitableQuestion
-	(*StrokeOfLuckQuestion)(nil),             // 175: meurpg.play.v1.StrokeOfLuckQuestion
-	(*RerollQuestion)(nil),                   // 176: meurpg.play.v1.RerollQuestion
-	(*HeldRollOffer)(nil),                    // 177: meurpg.play.v1.HeldRollOffer
-	(*RollAttackResponse)(nil),               // 178: meurpg.play.v1.RollAttackResponse
-	(*RollDamageRequest)(nil),                // 179: meurpg.play.v1.RollDamageRequest
-	(*RollDamageResponse)(nil),               // 180: meurpg.play.v1.RollDamageResponse
-	(*ApplyPendingDamageRequest)(nil),        // 181: meurpg.play.v1.ApplyPendingDamageRequest
-	(*ApplyPendingDamageResponse)(nil),       // 182: meurpg.play.v1.ApplyPendingDamageResponse
-	(*DiscardPendingDamageRequest)(nil),      // 183: meurpg.play.v1.DiscardPendingDamageRequest
-	(*DiscardPendingDamageResponse)(nil),     // 184: meurpg.play.v1.DiscardPendingDamageResponse
-	(*TakeActionRequest)(nil),                // 185: meurpg.play.v1.TakeActionRequest
-	(*PreserveLifeHeal)(nil),                 // 186: meurpg.play.v1.PreserveLifeHeal
-	(*TakeActionResponse)(nil),               // 187: meurpg.play.v1.TakeActionResponse
-	(*HookResult)(nil),                       // 188: meurpg.play.v1.HookResult
-	(*ChannelDivinityResult)(nil),            // 189: meurpg.play.v1.ChannelDivinityResult
-	(*ChannelDivinityHeal)(nil),              // 190: meurpg.play.v1.ChannelDivinityHeal
-	(*ChannelDivinityTurn)(nil),              // 191: meurpg.play.v1.ChannelDivinityTurn
-	(*AdjustCombatantHitPointsRequest)(nil),  // 192: meurpg.play.v1.AdjustCombatantHitPointsRequest
-	(*AdjustCombatantHitPointsResponse)(nil), // 193: meurpg.play.v1.AdjustCombatantHitPointsResponse
-	(*UndoLastActionRequest)(nil),            // 194: meurpg.play.v1.UndoLastActionRequest
-	(*UndoLastActionResponse)(nil),           // 195: meurpg.play.v1.UndoLastActionResponse
-	(*SpellSlot)(nil),                        // 196: meurpg.play.v1.SpellSlot
-	(*SpellTarget)(nil),                      // 197: meurpg.play.v1.SpellTarget
-	(*CastSpellRequest)(nil),                 // 198: meurpg.play.v1.CastSpellRequest
-	(*RayRoll)(nil),                          // 199: meurpg.play.v1.RayRoll
-	(*SpellOptionChoice)(nil),                // 200: meurpg.play.v1.SpellOptionChoice
-	(*MetamagicChoice)(nil),                  // 201: meurpg.play.v1.MetamagicChoice
-	(*SpellOrigin)(nil),                      // 202: meurpg.play.v1.SpellOrigin
-	(*SpellDirection)(nil),                   // 203: meurpg.play.v1.SpellDirection
-	(*SpellWall)(nil),                        // 204: meurpg.play.v1.SpellWall
-	(*SpellArea)(nil),                        // 205: meurpg.play.v1.SpellArea
-	(*MoveSpellZoneRequest)(nil),             // 206: meurpg.play.v1.MoveSpellZoneRequest
-	(*SpellZoneMember)(nil),                  // 207: meurpg.play.v1.SpellZoneMember
-	(*SetSpellZoneMembersRequest)(nil),       // 208: meurpg.play.v1.SetSpellZoneMembersRequest
-	(*SetSpellZoneMembersResponse)(nil),      // 209: meurpg.play.v1.SetSpellZoneMembersResponse
-	(*SpellZoneMemberAdded)(nil),             // 210: meurpg.play.v1.SpellZoneMemberAdded
-	(*PreviewSpellZoneMoveRequest)(nil),      // 211: meurpg.play.v1.PreviewSpellZoneMoveRequest
-	(*PreviewSpellZoneMoveResponse)(nil),     // 212: meurpg.play.v1.PreviewSpellZoneMoveResponse
-	(*EndSpellZoneRequest)(nil),              // 213: meurpg.play.v1.EndSpellZoneRequest
-	(*EndSpellZoneResponse)(nil),             // 214: meurpg.play.v1.EndSpellZoneResponse
-	(*MoveSpellZoneResponse)(nil),            // 215: meurpg.play.v1.MoveSpellZoneResponse
-	(*PreviewSpellAreaRequest)(nil),          // 216: meurpg.play.v1.PreviewSpellAreaRequest
-	(*PreviewSpellAreaResponse)(nil),         // 217: meurpg.play.v1.PreviewSpellAreaResponse
-	(*AreaTarget)(nil),                       // 218: meurpg.play.v1.AreaTarget
-	(*ResolveHiddenRevealRequest)(nil),       // 219: meurpg.play.v1.ResolveHiddenRevealRequest
-	(*ResolveHiddenRevealResponse)(nil),      // 220: meurpg.play.v1.ResolveHiddenRevealResponse
-	(*SummonChoice)(nil),                     // 221: meurpg.play.v1.SummonChoice
-	(*SaveResult)(nil),                       // 222: meurpg.play.v1.SaveResult
-	(*SpellTargetResult)(nil),                // 223: meurpg.play.v1.SpellTargetResult
-	(*SpellEffectResult)(nil),                // 224: meurpg.play.v1.SpellEffectResult
-	(*CastSpellResponse)(nil),                // 225: meurpg.play.v1.CastSpellResponse
-	(*SpellCast)(nil),                        // 226: meurpg.play.v1.SpellCast
-	(*UseReactionRequest)(nil),               // 227: meurpg.play.v1.UseReactionRequest
-	(*UseReactionResponse)(nil),              // 228: meurpg.play.v1.UseReactionResponse
-	(*DeclineReactionRequest)(nil),           // 229: meurpg.play.v1.DeclineReactionRequest
-	(*DeclineReactionResponse)(nil),          // 230: meurpg.play.v1.DeclineReactionResponse
-	(*DeclineOpportunityRequest)(nil),        // 231: meurpg.play.v1.DeclineOpportunityRequest
-	(*DeclineOpportunityResponse)(nil),       // 232: meurpg.play.v1.DeclineOpportunityResponse
-	(*SkipOpportunityRequest)(nil),           // 233: meurpg.play.v1.SkipOpportunityRequest
-	(*SkipOpportunityResponse)(nil),          // 234: meurpg.play.v1.SkipOpportunityResponse
-	(*RollDeathSaveRequest)(nil),             // 235: meurpg.play.v1.RollDeathSaveRequest
-	(*DeathSave)(nil),                        // 236: meurpg.play.v1.DeathSave
-	(*RollDeathSaveResponse)(nil),            // 237: meurpg.play.v1.RollDeathSaveResponse
-	(*ConfirmDeathRequest)(nil),              // 238: meurpg.play.v1.ConfirmDeathRequest
-	(*ConfirmDeathResponse)(nil),             // 239: meurpg.play.v1.ConfirmDeathResponse
-	(*ConditionList)(nil),                    // 240: meurpg.play.v1.ConditionList
-	(*SetCombatantConditionsRequest)(nil),    // 241: meurpg.play.v1.SetCombatantConditionsRequest
-	(*SetCombatantConditionsResponse)(nil),   // 242: meurpg.play.v1.SetCombatantConditionsResponse
-	(*EndConcentrationRequest)(nil),          // 243: meurpg.play.v1.EndConcentrationRequest
-	(*EndConcentrationResponse)(nil),         // 244: meurpg.play.v1.EndConcentrationResponse
-	(*EndCombatEffectRequest)(nil),           // 245: meurpg.play.v1.EndCombatEffectRequest
-	(*EndCombatEffectResponse)(nil),          // 246: meurpg.play.v1.EndCombatEffectResponse
-	(*ListCombatLogRequest)(nil),             // 247: meurpg.play.v1.ListCombatLogRequest
-	(*ListCombatLogResponse)(nil),            // 248: meurpg.play.v1.ListCombatLogResponse
-	(*CombatLogRound)(nil),                   // 249: meurpg.play.v1.CombatLogRound
-	(*CombatLogFavor)(nil),                   // 250: meurpg.play.v1.CombatLogFavor
-	(*CombatLogStateChange)(nil),             // 251: meurpg.play.v1.CombatLogStateChange
-	(*CombatLogModeChange)(nil),              // 252: meurpg.play.v1.CombatLogModeChange
-	(*CombatLogWildShape)(nil),               // 253: meurpg.play.v1.CombatLogWildShape
-	(*CombatLogPowerAttack)(nil),             // 254: meurpg.play.v1.CombatLogPowerAttack
-	(*CombatLogEntry)(nil),                   // 255: meurpg.play.v1.CombatLogEntry
-	(*CombatLogZoneMembers)(nil),             // 256: meurpg.play.v1.CombatLogZoneMembers
-	(*CombatLogMountSave)(nil),               // 257: meurpg.play.v1.CombatLogMountSave
-	(*CombatLogEffectEnd)(nil),               // 258: meurpg.play.v1.CombatLogEffectEnd
-	(*CombatLogResource)(nil),                // 259: meurpg.play.v1.CombatLogResource
-	(*CombatLogEffect)(nil),                  // 260: meurpg.play.v1.CombatLogEffect
-	(*CombatLogLegendarySpent)(nil),          // 261: meurpg.play.v1.CombatLogLegendarySpent
-	(*CombatLogRecharge)(nil),                // 262: meurpg.play.v1.CombatLogRecharge
-	(*ItemUseLogLine)(nil),                   // 263: meurpg.play.v1.ItemUseLogLine
-	(*ConsumableUseLogLine)(nil),             // 264: meurpg.play.v1.ConsumableUseLogLine
-	(*CombatLogReadied)(nil),                 // 265: meurpg.play.v1.CombatLogReadied
-	(*CombatLogGearSwapped)(nil),             // 266: meurpg.play.v1.CombatLogGearSwapped
-	(*CombatLogMonster)(nil),                 // 267: meurpg.play.v1.CombatLogMonster
-	(*CombatLogDoor)(nil),                    // 268: meurpg.play.v1.CombatLogDoor
-	(*CombatLogSpell)(nil),                   // 269: meurpg.play.v1.CombatLogSpell
-	(*CombatLogSpellTarget)(nil),             // 270: meurpg.play.v1.CombatLogSpellTarget
-	(*CombatLogDeathSave)(nil),               // 271: meurpg.play.v1.CombatLogDeathSave
-	(*CombatLogDamage)(nil),                  // 272: meurpg.play.v1.CombatLogDamage
-	(*GetCombatHighlightsRequest)(nil),       // 273: meurpg.play.v1.GetCombatHighlightsRequest
-	(*HighlightWinner)(nil),                  // 274: meurpg.play.v1.HighlightWinner
-	(*HighlightCategory)(nil),                // 275: meurpg.play.v1.HighlightCategory
-	(*CharacterHighlights)(nil),              // 276: meurpg.play.v1.CharacterHighlights
-	(*GetCombatHighlightsResponse)(nil),      // 277: meurpg.play.v1.GetCombatHighlightsResponse
-	(*TrapFiring)(nil),                       // 278: meurpg.play.v1.TrapFiring
-	(*TrapCaught)(nil),                       // 279: meurpg.play.v1.TrapCaught
-	(*TrapAttackRoll)(nil),                   // 280: meurpg.play.v1.TrapAttackRoll
-	(*TrapSaveRoll)(nil),                     // 281: meurpg.play.v1.TrapSaveRoll
-	(*TrapDamageDone)(nil),                   // 282: meurpg.play.v1.TrapDamageDone
-	(*ReactionWait)(nil),                     // 283: meurpg.play.v1.ReactionWait
-	(*ReactionWindow)(nil),                   // 284: meurpg.play.v1.ReactionWindow
-	(*ReactionTrigger)(nil),                  // 285: meurpg.play.v1.ReactionTrigger
-	(*SlotEffect)(nil),                       // 286: meurpg.play.v1.SlotEffect
-	(*ShieldPrompt)(nil),                     // 287: meurpg.play.v1.ShieldPrompt
-	(*UncannyDodgePrompt)(nil),               // 288: meurpg.play.v1.UncannyDodgePrompt
-	(*HellishRebukePrompt)(nil),              // 289: meurpg.play.v1.HellishRebukePrompt
-	(*HellishRebukeOption)(nil),              // 290: meurpg.play.v1.HellishRebukeOption
-	(*HellishRebukeSavePrompt)(nil),          // 291: meurpg.play.v1.HellishRebukeSavePrompt
-	(*CounterspellPrompt)(nil),               // 292: meurpg.play.v1.CounterspellPrompt
-	(*CuttingWordsPrompt)(nil),               // 293: meurpg.play.v1.CuttingWordsPrompt
-	(*ManeuverReducePrompt)(nil),             // 294: meurpg.play.v1.ManeuverReducePrompt
-	(*ProtectionPrompt)(nil),                 // 295: meurpg.play.v1.ProtectionPrompt
-	(*ParryPrompt)(nil),                      // 296: meurpg.play.v1.ParryPrompt
-	(*LegendaryResistancePrompt)(nil),        // 297: meurpg.play.v1.LegendaryResistancePrompt
-	(*LegendaryResistanceOffer)(nil),         // 298: meurpg.play.v1.LegendaryResistanceOffer
-	(*ManeuverReduceOption)(nil),             // 299: meurpg.play.v1.ManeuverReduceOption
-	(*DeflectMissilesPrompt)(nil),            // 300: meurpg.play.v1.DeflectMissilesPrompt
-	(*DeflectMissilesThrowPrompt)(nil),       // 301: meurpg.play.v1.DeflectMissilesThrowPrompt
-	(*FallingCreature)(nil),                  // 302: meurpg.play.v1.FallingCreature
-	(*FeatherFallPrompt)(nil),                // 303: meurpg.play.v1.FeatherFallPrompt
-	(*SlowFallPrompt)(nil),                   // 304: meurpg.play.v1.SlowFallPrompt
-	(*ConcentrationSavePrompt)(nil),          // 305: meurpg.play.v1.ConcentrationSavePrompt
-	(*ContestPrompt)(nil),                    // 306: meurpg.play.v1.ContestPrompt
-	(*MasterCheckPrompt)(nil),                // 307: meurpg.play.v1.MasterCheckPrompt
-	(*AnswerReactionRequest)(nil),            // 308: meurpg.play.v1.AnswerReactionRequest
-	(*MarkReactionRollingRequest)(nil),       // 309: meurpg.play.v1.MarkReactionRollingRequest
-	(*MarkReactionRollingResponse)(nil),      // 310: meurpg.play.v1.MarkReactionRollingResponse
-	(*AnswerReactionResponse)(nil),           // 311: meurpg.play.v1.AnswerReactionResponse
-	(*ReactionResult)(nil),                   // 312: meurpg.play.v1.ReactionResult
-	(*SlowFallResult)(nil),                   // 313: meurpg.play.v1.SlowFallResult
-	(*ParryResult)(nil),                      // 314: meurpg.play.v1.ParryResult
-	(*ShieldResult)(nil),                     // 315: meurpg.play.v1.ShieldResult
-	(*UncannyDodgeResult)(nil),               // 316: meurpg.play.v1.UncannyDodgeResult
-	(*HellishRebukeResult)(nil),              // 317: meurpg.play.v1.HellishRebukeResult
-	(*CounterspellResult)(nil),               // 318: meurpg.play.v1.CounterspellResult
-	(*CuttingWordsResult)(nil),               // 319: meurpg.play.v1.CuttingWordsResult
-	(*ProtectionResult)(nil),                 // 320: meurpg.play.v1.ProtectionResult
-	(*LegendaryResistanceResult)(nil),        // 321: meurpg.play.v1.LegendaryResistanceResult
-	(*ManeuverReduceResult)(nil),             // 322: meurpg.play.v1.ManeuverReduceResult
-	(*DeflectMissilesResult)(nil),            // 323: meurpg.play.v1.DeflectMissilesResult
-	(*FeatherFallResult)(nil),                // 324: meurpg.play.v1.FeatherFallResult
-	(*ResolveConcentrationSaveRequest)(nil),  // 325: meurpg.play.v1.ResolveConcentrationSaveRequest
-	(*ResolveConcentrationSaveResponse)(nil), // 326: meurpg.play.v1.ResolveConcentrationSaveResponse
-	(*ConcentrationSaveResult)(nil),          // 327: meurpg.play.v1.ConcentrationSaveResult
-	(*RequestRollModeRequest)(nil),           // 328: meurpg.play.v1.RequestRollModeRequest
-	(*RequestRollModeResponse)(nil),          // 329: meurpg.play.v1.RequestRollModeResponse
-	(*AnswerRollModeRequestRequest)(nil),     // 330: meurpg.play.v1.AnswerRollModeRequestRequest
-	(*AnswerRollModeRequestResponse)(nil),    // 331: meurpg.play.v1.AnswerRollModeRequestResponse
-	(*CancelRollModeRequestRequest)(nil),     // 332: meurpg.play.v1.CancelRollModeRequestRequest
-	(*CancelRollModeRequestResponse)(nil),    // 333: meurpg.play.v1.CancelRollModeRequestResponse
-	(*RemoveDamagePartRequest)(nil),          // 334: meurpg.play.v1.RemoveDamagePartRequest
-	(*RemoveDamagePartResponse)(nil),         // 335: meurpg.play.v1.RemoveDamagePartResponse
-	(*AnswerRageEndRequest)(nil),             // 336: meurpg.play.v1.AnswerRageEndRequest
-	(*AnswerRageEndResponse)(nil),            // 337: meurpg.play.v1.AnswerRageEndResponse
-	(*EndRageRequest)(nil),                   // 338: meurpg.play.v1.EndRageRequest
-	(*EndRageResponse)(nil),                  // 339: meurpg.play.v1.EndRageResponse
-	(*CombatLogFeatureUsed)(nil),             // 340: meurpg.play.v1.CombatLogFeatureUsed
-	(v1.Recharge)(0),                         // 341: meurpg.rules.v1.Recharge
-	(*timestamppb.Timestamp)(nil),            // 342: google.protobuf.Timestamp
-	(*RollModeRequest)(nil),                  // 343: meurpg.play.v1.RollModeRequest
-	(RollMode)(0),                            // 344: meurpg.play.v1.RollMode
-	(v1.SpellAreaShape)(0),                   // 345: meurpg.rules.v1.SpellAreaShape
-	(MasterRule)(0),                          // 346: meurpg.play.v1.MasterRule
-	(*v1.SlotChoice)(nil),                    // 347: meurpg.rules.v1.SlotChoice
-	(*AdvantageSource)(nil),                  // 348: meurpg.play.v1.AdvantageSource
-	(v1.CreatureSize)(0),                     // 349: meurpg.rules.v1.CreatureSize
-	(*CombatantEffect)(nil),                  // 350: meurpg.play.v1.CombatantEffect
-	(*ConditionSource)(nil),                  // 351: meurpg.play.v1.ConditionSource
-	(*LastingEffect)(nil),                    // 352: meurpg.play.v1.LastingEffect
-	(*EffectLabel)(nil),                      // 353: meurpg.play.v1.EffectLabel
-	(v11.CuttingWordsAsk)(0),                 // 354: meurpg.characters.v1.CuttingWordsAsk
-	(*Reroll)(nil),                           // 355: meurpg.play.v1.Reroll
-	(*CountedDie)(nil),                       // 356: meurpg.play.v1.CountedDie
-	(*ExtraDie)(nil),                         // 357: meurpg.play.v1.ExtraDie
-	(*DamagePart)(nil),                       // 358: meurpg.play.v1.DamagePart
-	(*DamageStep)(nil),                       // 359: meurpg.play.v1.DamageStep
-	(*DamagePartRoll)(nil),                   // 360: meurpg.play.v1.DamagePartRoll
-	(*v1.TurnOptions)(nil),                   // 361: meurpg.rules.v1.TurnOptions
-	(*ContestAttackOption)(nil),              // 362: meurpg.play.v1.ContestAttackOption
-	(*ContestTurnState)(nil),                 // 363: meurpg.play.v1.ContestTurnState
-	(*EffectNote)(nil),                       // 364: meurpg.play.v1.EffectNote
-	(*ExtraActionOption)(nil),                // 365: meurpg.play.v1.ExtraActionOption
-	(*v1.RollDie)(nil),                       // 366: meurpg.rules.v1.RollDie
-	(*DuplicateRoll)(nil),                    // 367: meurpg.play.v1.DuplicateRoll
-	(*SelectedExtra)(nil),                    // 368: meurpg.play.v1.SelectedExtra
-	(*TypedPart)(nil),                        // 369: meurpg.play.v1.TypedPart
-	(LastingEffectOutcome)(0),                // 370: meurpg.play.v1.LastingEffectOutcome
-	(CombatantStateKind)(0),                  // 371: meurpg.play.v1.CombatantStateKind
-	(*CombatLogContest)(nil),                 // 372: meurpg.play.v1.CombatLogContest
-	(v11.ItemLoss)(0),                        // 373: meurpg.characters.v1.ItemLoss
-	(v11.ConsumableKind)(0),                  // 374: meurpg.characters.v1.ConsumableKind
-	(*EffectSavePrompt)(nil),                 // 375: meurpg.play.v1.EffectSavePrompt
-	(v1.FeatureTriggerKind)(0),               // 376: meurpg.rules.v1.FeatureTriggerKind
+	(ReactionBusy)(0),                        // 54: meurpg.play.v1.ReactionBusy
+	(FeatureEconomy)(0),                      // 55: meurpg.play.v1.FeatureEconomy
+	(*EncounterBlocked)(nil),                 // 56: meurpg.play.v1.EncounterBlocked
+	(*Encounter)(nil),                        // 57: meurpg.play.v1.Encounter
+	(*MountSavePrompt)(nil),                  // 58: meurpg.play.v1.MountSavePrompt
+	(*SpellZone)(nil),                        // 59: meurpg.play.v1.SpellZone
+	(*HitRiderOffer)(nil),                    // 60: meurpg.play.v1.HitRiderOffer
+	(*UseHitRiderRequest)(nil),               // 61: meurpg.play.v1.UseHitRiderRequest
+	(*UseHitRiderResponse)(nil),              // 62: meurpg.play.v1.UseHitRiderResponse
+	(*UseCreatureActionRequest)(nil),         // 63: meurpg.play.v1.UseCreatureActionRequest
+	(*CreatureActionTarget)(nil),             // 64: meurpg.play.v1.CreatureActionTarget
+	(*CreatureActionResult)(nil),             // 65: meurpg.play.v1.CreatureActionResult
+	(*SpendLegendaryActionRequest)(nil),      // 66: meurpg.play.v1.SpendLegendaryActionRequest
+	(*SpendLegendaryActionResponse)(nil),     // 67: meurpg.play.v1.SpendLegendaryActionResponse
+	(*UseCreatureActionResponse)(nil),        // 68: meurpg.play.v1.UseCreatureActionResponse
+	(*CombatLogCreatureAction)(nil),          // 69: meurpg.play.v1.CombatLogCreatureAction
+	(*CombatLogHitRider)(nil),                // 70: meurpg.play.v1.CombatLogHitRider
+	(*HiddenRevealQuestion)(nil),             // 71: meurpg.play.v1.HiddenRevealQuestion
+	(*CombatDeath)(nil),                      // 72: meurpg.play.v1.CombatDeath
+	(*OpportunityOffer)(nil),                 // 73: meurpg.play.v1.OpportunityOffer
+	(*OpportunityAttack)(nil),                // 74: meurpg.play.v1.OpportunityAttack
+	(*NpcGroup)(nil),                         // 75: meurpg.play.v1.NpcGroup
+	(*ReactionPrompt)(nil),                   // 76: meurpg.play.v1.ReactionPrompt
+	(*CombatantSpeeds)(nil),                  // 77: meurpg.play.v1.CombatantSpeeds
+	(*Combatant)(nil),                        // 78: meurpg.play.v1.Combatant
+	(*CombatantCuttingWords)(nil),            // 79: meurpg.play.v1.CombatantCuttingWords
+	(*ReadiedAction)(nil),                    // 80: meurpg.play.v1.ReadiedAction
+	(*LimitedAction)(nil),                    // 81: meurpg.play.v1.LimitedAction
+	(*LegendaryState)(nil),                   // 82: meurpg.play.v1.LegendaryState
+	(*LegendaryOption)(nil),                  // 83: meurpg.play.v1.LegendaryOption
+	(*Participant)(nil),                      // 84: meurpg.play.v1.Participant
+	(*StartEncounterRequest)(nil),            // 85: meurpg.play.v1.StartEncounterRequest
+	(*MonsterGroup)(nil),                     // 86: meurpg.play.v1.MonsterGroup
+	(*GetStartRosterRequest)(nil),            // 87: meurpg.play.v1.GetStartRosterRequest
+	(*StartRosterEntry)(nil),                 // 88: meurpg.play.v1.StartRosterEntry
+	(*GetStartRosterResponse)(nil),           // 89: meurpg.play.v1.GetStartRosterResponse
+	(*StartEncounterResponse)(nil),           // 90: meurpg.play.v1.StartEncounterResponse
+	(*GetEncounterRequest)(nil),              // 91: meurpg.play.v1.GetEncounterRequest
+	(*GetEncounterResponse)(nil),             // 92: meurpg.play.v1.GetEncounterResponse
+	(*SubmitInitiativeRequest)(nil),          // 93: meurpg.play.v1.SubmitInitiativeRequest
+	(*SubmitInitiativeResponse)(nil),         // 94: meurpg.play.v1.SubmitInitiativeResponse
+	(*SetInitiativeOrderRequest)(nil),        // 95: meurpg.play.v1.SetInitiativeOrderRequest
+	(*SetInitiativeOrderResponse)(nil),       // 96: meurpg.play.v1.SetInitiativeOrderResponse
+	(*BeginCombatRequest)(nil),               // 97: meurpg.play.v1.BeginCombatRequest
+	(*BeginCombatResponse)(nil),              // 98: meurpg.play.v1.BeginCombatResponse
+	(*EndTurnRequest)(nil),                   // 99: meurpg.play.v1.EndTurnRequest
+	(*EndTurnResponse)(nil),                  // 100: meurpg.play.v1.EndTurnResponse
+	(*MoveCombatantRequest)(nil),             // 101: meurpg.play.v1.MoveCombatantRequest
+	(*MoveCombatantResponse)(nil),            // 102: meurpg.play.v1.MoveCombatantResponse
+	(*SpendMovementRequest)(nil),             // 103: meurpg.play.v1.SpendMovementRequest
+	(*StandUpRequest)(nil),                   // 104: meurpg.play.v1.StandUpRequest
+	(*StandUpResponse)(nil),                  // 105: meurpg.play.v1.StandUpResponse
+	(*SpendMovementResponse)(nil),            // 106: meurpg.play.v1.SpendMovementResponse
+	(*OfferOpportunityRequest)(nil),          // 107: meurpg.play.v1.OfferOpportunityRequest
+	(*OfferOpportunityResponse)(nil),         // 108: meurpg.play.v1.OfferOpportunityResponse
+	(*WithdrawOpportunityRequest)(nil),       // 109: meurpg.play.v1.WithdrawOpportunityRequest
+	(*WithdrawOpportunityResponse)(nil),      // 110: meurpg.play.v1.WithdrawOpportunityResponse
+	(*GetMoveOptionsRequest)(nil),            // 111: meurpg.play.v1.GetMoveOptionsRequest
+	(*GetMoveOptionsResponse)(nil),           // 112: meurpg.play.v1.GetMoveOptionsResponse
+	(*DraggedSquare)(nil),                    // 113: meurpg.play.v1.DraggedSquare
+	(*ReachableSquare)(nil),                  // 114: meurpg.play.v1.ReachableSquare
+	(*RefusedSquare)(nil),                    // 115: meurpg.play.v1.RefusedSquare
+	(*SetCombatantSideRequest)(nil),          // 116: meurpg.play.v1.SetCombatantSideRequest
+	(*SetCombatantSideResponse)(nil),         // 117: meurpg.play.v1.SetCombatantSideResponse
+	(*SetConcentrationNameSeenRequest)(nil),  // 118: meurpg.play.v1.SetConcentrationNameSeenRequest
+	(*SetConcentrationNameSeenResponse)(nil), // 119: meurpg.play.v1.SetConcentrationNameSeenResponse
+	(*SetCombatantMountRequest)(nil),         // 120: meurpg.play.v1.SetCombatantMountRequest
+	(*SetCombatantMountResponse)(nil),        // 121: meurpg.play.v1.SetCombatantMountResponse
+	(*MountCombatantRequest)(nil),            // 122: meurpg.play.v1.MountCombatantRequest
+	(*MountCombatantResponse)(nil),           // 123: meurpg.play.v1.MountCombatantResponse
+	(*DismountCombatantRequest)(nil),         // 124: meurpg.play.v1.DismountCombatantRequest
+	(*DismountCombatantResponse)(nil),        // 125: meurpg.play.v1.DismountCombatantResponse
+	(*RollMountSaveRequest)(nil),             // 126: meurpg.play.v1.RollMountSaveRequest
+	(*RollMountSaveResponse)(nil),            // 127: meurpg.play.v1.RollMountSaveResponse
+	(*MountSaveResult)(nil),                  // 128: meurpg.play.v1.MountSaveResult
+	(*SetCombatantCoverRequest)(nil),         // 129: meurpg.play.v1.SetCombatantCoverRequest
+	(*SetCombatantCoverResponse)(nil),        // 130: meurpg.play.v1.SetCombatantCoverResponse
+	(*SetCombatantHiddenRequest)(nil),        // 131: meurpg.play.v1.SetCombatantHiddenRequest
+	(*SetCombatantHiddenResponse)(nil),       // 132: meurpg.play.v1.SetCombatantHiddenResponse
+	(*SetMonsterReactionModeRequest)(nil),    // 133: meurpg.play.v1.SetMonsterReactionModeRequest
+	(*SetMonsterReactionModeResponse)(nil),   // 134: meurpg.play.v1.SetMonsterReactionModeResponse
+	(*SunlightSquare)(nil),                   // 135: meurpg.play.v1.SunlightSquare
+	(*SetSunlightRequest)(nil),               // 136: meurpg.play.v1.SetSunlightRequest
+	(*SetSunlightResponse)(nil),              // 137: meurpg.play.v1.SetSunlightResponse
+	(*AddCombatantsRequest)(nil),             // 138: meurpg.play.v1.AddCombatantsRequest
+	(*AddCombatantsResponse)(nil),            // 139: meurpg.play.v1.AddCombatantsResponse
+	(*AddMonstersRequest)(nil),               // 140: meurpg.play.v1.AddMonstersRequest
+	(*AddMonstersResponse)(nil),              // 141: meurpg.play.v1.AddMonstersResponse
+	(*RemoveCombatantRequest)(nil),           // 142: meurpg.play.v1.RemoveCombatantRequest
+	(*RemoveCombatantResponse)(nil),          // 143: meurpg.play.v1.RemoveCombatantResponse
+	(*EndEncounterRequest)(nil),              // 144: meurpg.play.v1.EndEncounterRequest
+	(*EndEncounterResponse)(nil),             // 145: meurpg.play.v1.EndEncounterResponse
+	(*DiceRoll)(nil),                         // 146: meurpg.play.v1.DiceRoll
+	(*PendingDamage)(nil),                    // 147: meurpg.play.v1.PendingDamage
+	(*InstantDeath)(nil),                     // 148: meurpg.play.v1.InstantDeath
+	(*GetTurnOptionsRequest)(nil),            // 149: meurpg.play.v1.GetTurnOptionsRequest
+	(*GetTurnOptionsResponse)(nil),           // 150: meurpg.play.v1.GetTurnOptionsResponse
+	(*ManeuverDieOption)(nil),                // 151: meurpg.play.v1.ManeuverDieOption
+	(*ResourceTargets)(nil),                  // 152: meurpg.play.v1.ResourceTargets
+	(*ResourceTarget)(nil),                   // 153: meurpg.play.v1.ResourceTarget
+	(*SpellTargets)(nil),                     // 154: meurpg.play.v1.SpellTargets
+	(*DartsAtSlot)(nil),                      // 155: meurpg.play.v1.DartsAtSlot
+	(*AttackTargets)(nil),                    // 156: meurpg.play.v1.AttackTargets
+	(*CreatureActionTargets)(nil),            // 157: meurpg.play.v1.CreatureActionTargets
+	(*TargetInReach)(nil),                    // 158: meurpg.play.v1.TargetInReach
+	(*WeaponChoice)(nil),                     // 159: meurpg.play.v1.WeaponChoice
+	(*WeaponBonusAtSlot)(nil),                // 160: meurpg.play.v1.WeaponBonusAtSlot
+	(*RollAttackRequest)(nil),                // 161: meurpg.play.v1.RollAttackRequest
+	(*PowerAttackPin)(nil),                   // 162: meurpg.play.v1.PowerAttackPin
+	(*DuplicatePin)(nil),                     // 163: meurpg.play.v1.DuplicatePin
+	(*DuplicateReaders)(nil),                 // 164: meurpg.play.v1.DuplicateReaders
+	(*AttackRoll)(nil),                       // 165: meurpg.play.v1.AttackRoll
+	(*InspirationDie)(nil),                   // 166: meurpg.play.v1.InspirationDie
+	(*InspirationOffer)(nil),                 // 167: meurpg.play.v1.InspirationOffer
+	(*LuckyOffer)(nil),                       // 168: meurpg.play.v1.LuckyOffer
+	(*BonusDie)(nil),                         // 169: meurpg.play.v1.BonusDie
+	(*OutsideInspirationOffer)(nil),          // 170: meurpg.play.v1.OutsideInspirationOffer
+	(*LuckyQuestion)(nil),                    // 171: meurpg.play.v1.LuckyQuestion
+	(*CuttingWordsQuestion)(nil),             // 172: meurpg.play.v1.CuttingWordsQuestion
+	(*NpcCheckAsk)(nil),                      // 173: meurpg.play.v1.NpcCheckAsk
+	(*DieQuestion)(nil),                      // 174: meurpg.play.v1.DieQuestion
+	(*IndomitableQuestion)(nil),              // 175: meurpg.play.v1.IndomitableQuestion
+	(*StrokeOfLuckQuestion)(nil),             // 176: meurpg.play.v1.StrokeOfLuckQuestion
+	(*RerollQuestion)(nil),                   // 177: meurpg.play.v1.RerollQuestion
+	(*HeldRollOffer)(nil),                    // 178: meurpg.play.v1.HeldRollOffer
+	(*RollAttackResponse)(nil),               // 179: meurpg.play.v1.RollAttackResponse
+	(*RollDamageRequest)(nil),                // 180: meurpg.play.v1.RollDamageRequest
+	(*RollDamageResponse)(nil),               // 181: meurpg.play.v1.RollDamageResponse
+	(*ApplyPendingDamageRequest)(nil),        // 182: meurpg.play.v1.ApplyPendingDamageRequest
+	(*ApplyPendingDamageResponse)(nil),       // 183: meurpg.play.v1.ApplyPendingDamageResponse
+	(*DiscardPendingDamageRequest)(nil),      // 184: meurpg.play.v1.DiscardPendingDamageRequest
+	(*DiscardPendingDamageResponse)(nil),     // 185: meurpg.play.v1.DiscardPendingDamageResponse
+	(*TakeActionRequest)(nil),                // 186: meurpg.play.v1.TakeActionRequest
+	(*PreserveLifeHeal)(nil),                 // 187: meurpg.play.v1.PreserveLifeHeal
+	(*TakeActionResponse)(nil),               // 188: meurpg.play.v1.TakeActionResponse
+	(*HookResult)(nil),                       // 189: meurpg.play.v1.HookResult
+	(*ChannelDivinityResult)(nil),            // 190: meurpg.play.v1.ChannelDivinityResult
+	(*ChannelDivinityHeal)(nil),              // 191: meurpg.play.v1.ChannelDivinityHeal
+	(*ChannelDivinityTurn)(nil),              // 192: meurpg.play.v1.ChannelDivinityTurn
+	(*AdjustCombatantHitPointsRequest)(nil),  // 193: meurpg.play.v1.AdjustCombatantHitPointsRequest
+	(*AdjustCombatantHitPointsResponse)(nil), // 194: meurpg.play.v1.AdjustCombatantHitPointsResponse
+	(*UndoLastActionRequest)(nil),            // 195: meurpg.play.v1.UndoLastActionRequest
+	(*UndoLastActionResponse)(nil),           // 196: meurpg.play.v1.UndoLastActionResponse
+	(*SpellSlot)(nil),                        // 197: meurpg.play.v1.SpellSlot
+	(*SpellTarget)(nil),                      // 198: meurpg.play.v1.SpellTarget
+	(*CastSpellRequest)(nil),                 // 199: meurpg.play.v1.CastSpellRequest
+	(*RayRoll)(nil),                          // 200: meurpg.play.v1.RayRoll
+	(*SpellOptionChoice)(nil),                // 201: meurpg.play.v1.SpellOptionChoice
+	(*MetamagicChoice)(nil),                  // 202: meurpg.play.v1.MetamagicChoice
+	(*SpellOrigin)(nil),                      // 203: meurpg.play.v1.SpellOrigin
+	(*SpellDirection)(nil),                   // 204: meurpg.play.v1.SpellDirection
+	(*SpellWall)(nil),                        // 205: meurpg.play.v1.SpellWall
+	(*SpellArea)(nil),                        // 206: meurpg.play.v1.SpellArea
+	(*MoveSpellZoneRequest)(nil),             // 207: meurpg.play.v1.MoveSpellZoneRequest
+	(*SpellZoneMember)(nil),                  // 208: meurpg.play.v1.SpellZoneMember
+	(*SetSpellZoneMembersRequest)(nil),       // 209: meurpg.play.v1.SetSpellZoneMembersRequest
+	(*SetSpellZoneMembersResponse)(nil),      // 210: meurpg.play.v1.SetSpellZoneMembersResponse
+	(*SpellZoneMemberAdded)(nil),             // 211: meurpg.play.v1.SpellZoneMemberAdded
+	(*PreviewSpellZoneMoveRequest)(nil),      // 212: meurpg.play.v1.PreviewSpellZoneMoveRequest
+	(*PreviewSpellZoneMoveResponse)(nil),     // 213: meurpg.play.v1.PreviewSpellZoneMoveResponse
+	(*EndSpellZoneRequest)(nil),              // 214: meurpg.play.v1.EndSpellZoneRequest
+	(*EndSpellZoneResponse)(nil),             // 215: meurpg.play.v1.EndSpellZoneResponse
+	(*MoveSpellZoneResponse)(nil),            // 216: meurpg.play.v1.MoveSpellZoneResponse
+	(*PreviewSpellAreaRequest)(nil),          // 217: meurpg.play.v1.PreviewSpellAreaRequest
+	(*PreviewSpellAreaResponse)(nil),         // 218: meurpg.play.v1.PreviewSpellAreaResponse
+	(*AreaTarget)(nil),                       // 219: meurpg.play.v1.AreaTarget
+	(*ResolveHiddenRevealRequest)(nil),       // 220: meurpg.play.v1.ResolveHiddenRevealRequest
+	(*ResolveHiddenRevealResponse)(nil),      // 221: meurpg.play.v1.ResolveHiddenRevealResponse
+	(*SummonChoice)(nil),                     // 222: meurpg.play.v1.SummonChoice
+	(*SaveResult)(nil),                       // 223: meurpg.play.v1.SaveResult
+	(*SpellTargetResult)(nil),                // 224: meurpg.play.v1.SpellTargetResult
+	(*SpellEffectResult)(nil),                // 225: meurpg.play.v1.SpellEffectResult
+	(*CastSpellResponse)(nil),                // 226: meurpg.play.v1.CastSpellResponse
+	(*SpellCast)(nil),                        // 227: meurpg.play.v1.SpellCast
+	(*UseReactionRequest)(nil),               // 228: meurpg.play.v1.UseReactionRequest
+	(*UseReactionResponse)(nil),              // 229: meurpg.play.v1.UseReactionResponse
+	(*DeclineReactionRequest)(nil),           // 230: meurpg.play.v1.DeclineReactionRequest
+	(*DeclineReactionResponse)(nil),          // 231: meurpg.play.v1.DeclineReactionResponse
+	(*DeclineOpportunityRequest)(nil),        // 232: meurpg.play.v1.DeclineOpportunityRequest
+	(*DeclineOpportunityResponse)(nil),       // 233: meurpg.play.v1.DeclineOpportunityResponse
+	(*SkipOpportunityRequest)(nil),           // 234: meurpg.play.v1.SkipOpportunityRequest
+	(*SkipOpportunityResponse)(nil),          // 235: meurpg.play.v1.SkipOpportunityResponse
+	(*RollDeathSaveRequest)(nil),             // 236: meurpg.play.v1.RollDeathSaveRequest
+	(*DeathSave)(nil),                        // 237: meurpg.play.v1.DeathSave
+	(*RollDeathSaveResponse)(nil),            // 238: meurpg.play.v1.RollDeathSaveResponse
+	(*ConfirmDeathRequest)(nil),              // 239: meurpg.play.v1.ConfirmDeathRequest
+	(*ConfirmDeathResponse)(nil),             // 240: meurpg.play.v1.ConfirmDeathResponse
+	(*ConditionList)(nil),                    // 241: meurpg.play.v1.ConditionList
+	(*SetCombatantConditionsRequest)(nil),    // 242: meurpg.play.v1.SetCombatantConditionsRequest
+	(*SetCombatantConditionsResponse)(nil),   // 243: meurpg.play.v1.SetCombatantConditionsResponse
+	(*EndConcentrationRequest)(nil),          // 244: meurpg.play.v1.EndConcentrationRequest
+	(*EndConcentrationResponse)(nil),         // 245: meurpg.play.v1.EndConcentrationResponse
+	(*EndCombatEffectRequest)(nil),           // 246: meurpg.play.v1.EndCombatEffectRequest
+	(*EndCombatEffectResponse)(nil),          // 247: meurpg.play.v1.EndCombatEffectResponse
+	(*ListCombatLogRequest)(nil),             // 248: meurpg.play.v1.ListCombatLogRequest
+	(*ListCombatLogResponse)(nil),            // 249: meurpg.play.v1.ListCombatLogResponse
+	(*CombatLogRound)(nil),                   // 250: meurpg.play.v1.CombatLogRound
+	(*CombatLogFavor)(nil),                   // 251: meurpg.play.v1.CombatLogFavor
+	(*CombatLogStateChange)(nil),             // 252: meurpg.play.v1.CombatLogStateChange
+	(*CombatLogModeChange)(nil),              // 253: meurpg.play.v1.CombatLogModeChange
+	(*CombatLogWildShape)(nil),               // 254: meurpg.play.v1.CombatLogWildShape
+	(*CombatLogPowerAttack)(nil),             // 255: meurpg.play.v1.CombatLogPowerAttack
+	(*CombatLogEntry)(nil),                   // 256: meurpg.play.v1.CombatLogEntry
+	(*CombatLogZoneMembers)(nil),             // 257: meurpg.play.v1.CombatLogZoneMembers
+	(*CombatLogMountSave)(nil),               // 258: meurpg.play.v1.CombatLogMountSave
+	(*CombatLogEffectEnd)(nil),               // 259: meurpg.play.v1.CombatLogEffectEnd
+	(*CombatLogResource)(nil),                // 260: meurpg.play.v1.CombatLogResource
+	(*CombatLogEffect)(nil),                  // 261: meurpg.play.v1.CombatLogEffect
+	(*CombatLogLegendarySpent)(nil),          // 262: meurpg.play.v1.CombatLogLegendarySpent
+	(*CombatLogRecharge)(nil),                // 263: meurpg.play.v1.CombatLogRecharge
+	(*ItemUseLogLine)(nil),                   // 264: meurpg.play.v1.ItemUseLogLine
+	(*ConsumableUseLogLine)(nil),             // 265: meurpg.play.v1.ConsumableUseLogLine
+	(*CombatLogReadied)(nil),                 // 266: meurpg.play.v1.CombatLogReadied
+	(*CombatLogGearSwapped)(nil),             // 267: meurpg.play.v1.CombatLogGearSwapped
+	(*CombatLogMonster)(nil),                 // 268: meurpg.play.v1.CombatLogMonster
+	(*CombatLogDoor)(nil),                    // 269: meurpg.play.v1.CombatLogDoor
+	(*CombatLogSpell)(nil),                   // 270: meurpg.play.v1.CombatLogSpell
+	(*CombatLogSpellTarget)(nil),             // 271: meurpg.play.v1.CombatLogSpellTarget
+	(*CombatLogDeathSave)(nil),               // 272: meurpg.play.v1.CombatLogDeathSave
+	(*CombatLogDamage)(nil),                  // 273: meurpg.play.v1.CombatLogDamage
+	(*GetCombatHighlightsRequest)(nil),       // 274: meurpg.play.v1.GetCombatHighlightsRequest
+	(*HighlightWinner)(nil),                  // 275: meurpg.play.v1.HighlightWinner
+	(*HighlightCategory)(nil),                // 276: meurpg.play.v1.HighlightCategory
+	(*CharacterHighlights)(nil),              // 277: meurpg.play.v1.CharacterHighlights
+	(*GetCombatHighlightsResponse)(nil),      // 278: meurpg.play.v1.GetCombatHighlightsResponse
+	(*TrapFiring)(nil),                       // 279: meurpg.play.v1.TrapFiring
+	(*TrapCaught)(nil),                       // 280: meurpg.play.v1.TrapCaught
+	(*TrapAttackRoll)(nil),                   // 281: meurpg.play.v1.TrapAttackRoll
+	(*TrapSaveRoll)(nil),                     // 282: meurpg.play.v1.TrapSaveRoll
+	(*TrapDamageDone)(nil),                   // 283: meurpg.play.v1.TrapDamageDone
+	(*ReactionWait)(nil),                     // 284: meurpg.play.v1.ReactionWait
+	(*ReactionWindow)(nil),                   // 285: meurpg.play.v1.ReactionWindow
+	(*ReactionTrigger)(nil),                  // 286: meurpg.play.v1.ReactionTrigger
+	(*SlotEffect)(nil),                       // 287: meurpg.play.v1.SlotEffect
+	(*ShieldPrompt)(nil),                     // 288: meurpg.play.v1.ShieldPrompt
+	(*UncannyDodgePrompt)(nil),               // 289: meurpg.play.v1.UncannyDodgePrompt
+	(*HellishRebukePrompt)(nil),              // 290: meurpg.play.v1.HellishRebukePrompt
+	(*HellishRebukeOption)(nil),              // 291: meurpg.play.v1.HellishRebukeOption
+	(*HellishRebukeSavePrompt)(nil),          // 292: meurpg.play.v1.HellishRebukeSavePrompt
+	(*CounterspellPrompt)(nil),               // 293: meurpg.play.v1.CounterspellPrompt
+	(*CuttingWordsPrompt)(nil),               // 294: meurpg.play.v1.CuttingWordsPrompt
+	(*ManeuverReducePrompt)(nil),             // 295: meurpg.play.v1.ManeuverReducePrompt
+	(*ProtectionPrompt)(nil),                 // 296: meurpg.play.v1.ProtectionPrompt
+	(*ParryPrompt)(nil),                      // 297: meurpg.play.v1.ParryPrompt
+	(*LegendaryResistancePrompt)(nil),        // 298: meurpg.play.v1.LegendaryResistancePrompt
+	(*LegendaryResistanceOffer)(nil),         // 299: meurpg.play.v1.LegendaryResistanceOffer
+	(*ManeuverReduceOption)(nil),             // 300: meurpg.play.v1.ManeuverReduceOption
+	(*DeflectMissilesPrompt)(nil),            // 301: meurpg.play.v1.DeflectMissilesPrompt
+	(*DeflectMissilesThrowPrompt)(nil),       // 302: meurpg.play.v1.DeflectMissilesThrowPrompt
+	(*FallingCreature)(nil),                  // 303: meurpg.play.v1.FallingCreature
+	(*FeatherFallPrompt)(nil),                // 304: meurpg.play.v1.FeatherFallPrompt
+	(*SlowFallPrompt)(nil),                   // 305: meurpg.play.v1.SlowFallPrompt
+	(*ConcentrationSavePrompt)(nil),          // 306: meurpg.play.v1.ConcentrationSavePrompt
+	(*ContestPrompt)(nil),                    // 307: meurpg.play.v1.ContestPrompt
+	(*MasterCheckPrompt)(nil),                // 308: meurpg.play.v1.MasterCheckPrompt
+	(*AnswerReactionRequest)(nil),            // 309: meurpg.play.v1.AnswerReactionRequest
+	(*MarkReactionRollingRequest)(nil),       // 310: meurpg.play.v1.MarkReactionRollingRequest
+	(*MarkReactionRollingResponse)(nil),      // 311: meurpg.play.v1.MarkReactionRollingResponse
+	(*AnswerReactionResponse)(nil),           // 312: meurpg.play.v1.AnswerReactionResponse
+	(*ReactionResult)(nil),                   // 313: meurpg.play.v1.ReactionResult
+	(*SlowFallResult)(nil),                   // 314: meurpg.play.v1.SlowFallResult
+	(*ParryResult)(nil),                      // 315: meurpg.play.v1.ParryResult
+	(*ShieldResult)(nil),                     // 316: meurpg.play.v1.ShieldResult
+	(*UncannyDodgeResult)(nil),               // 317: meurpg.play.v1.UncannyDodgeResult
+	(*HellishRebukeResult)(nil),              // 318: meurpg.play.v1.HellishRebukeResult
+	(*CounterspellResult)(nil),               // 319: meurpg.play.v1.CounterspellResult
+	(*CuttingWordsResult)(nil),               // 320: meurpg.play.v1.CuttingWordsResult
+	(*ProtectionResult)(nil),                 // 321: meurpg.play.v1.ProtectionResult
+	(*LegendaryResistanceResult)(nil),        // 322: meurpg.play.v1.LegendaryResistanceResult
+	(*ManeuverReduceResult)(nil),             // 323: meurpg.play.v1.ManeuverReduceResult
+	(*DeflectMissilesResult)(nil),            // 324: meurpg.play.v1.DeflectMissilesResult
+	(*FeatherFallResult)(nil),                // 325: meurpg.play.v1.FeatherFallResult
+	(*ResolveConcentrationSaveRequest)(nil),  // 326: meurpg.play.v1.ResolveConcentrationSaveRequest
+	(*ResolveConcentrationSaveResponse)(nil), // 327: meurpg.play.v1.ResolveConcentrationSaveResponse
+	(*ConcentrationSaveResult)(nil),          // 328: meurpg.play.v1.ConcentrationSaveResult
+	(*RequestRollModeRequest)(nil),           // 329: meurpg.play.v1.RequestRollModeRequest
+	(*RequestRollModeResponse)(nil),          // 330: meurpg.play.v1.RequestRollModeResponse
+	(*AnswerRollModeRequestRequest)(nil),     // 331: meurpg.play.v1.AnswerRollModeRequestRequest
+	(*AnswerRollModeRequestResponse)(nil),    // 332: meurpg.play.v1.AnswerRollModeRequestResponse
+	(*CancelRollModeRequestRequest)(nil),     // 333: meurpg.play.v1.CancelRollModeRequestRequest
+	(*CancelRollModeRequestResponse)(nil),    // 334: meurpg.play.v1.CancelRollModeRequestResponse
+	(*RemoveDamagePartRequest)(nil),          // 335: meurpg.play.v1.RemoveDamagePartRequest
+	(*RemoveDamagePartResponse)(nil),         // 336: meurpg.play.v1.RemoveDamagePartResponse
+	(*AnswerRageEndRequest)(nil),             // 337: meurpg.play.v1.AnswerRageEndRequest
+	(*AnswerRageEndResponse)(nil),            // 338: meurpg.play.v1.AnswerRageEndResponse
+	(*EndRageRequest)(nil),                   // 339: meurpg.play.v1.EndRageRequest
+	(*EndRageResponse)(nil),                  // 340: meurpg.play.v1.EndRageResponse
+	(*CombatLogFeatureUsed)(nil),             // 341: meurpg.play.v1.CombatLogFeatureUsed
+	(v1.Recharge)(0),                         // 342: meurpg.rules.v1.Recharge
+	(*timestamppb.Timestamp)(nil),            // 343: google.protobuf.Timestamp
+	(*RollModeRequest)(nil),                  // 344: meurpg.play.v1.RollModeRequest
+	(RollMode)(0),                            // 345: meurpg.play.v1.RollMode
+	(v1.SpellAreaShape)(0),                   // 346: meurpg.rules.v1.SpellAreaShape
+	(MasterRule)(0),                          // 347: meurpg.play.v1.MasterRule
+	(*v1.SlotChoice)(nil),                    // 348: meurpg.rules.v1.SlotChoice
+	(*AdvantageSource)(nil),                  // 349: meurpg.play.v1.AdvantageSource
+	(v1.CreatureSize)(0),                     // 350: meurpg.rules.v1.CreatureSize
+	(*CombatantEffect)(nil),                  // 351: meurpg.play.v1.CombatantEffect
+	(*ConditionSource)(nil),                  // 352: meurpg.play.v1.ConditionSource
+	(*LastingEffect)(nil),                    // 353: meurpg.play.v1.LastingEffect
+	(*EffectLabel)(nil),                      // 354: meurpg.play.v1.EffectLabel
+	(v1.DisabledReasonCode)(0),               // 355: meurpg.rules.v1.DisabledReasonCode
+	(v11.CuttingWordsAsk)(0),                 // 356: meurpg.characters.v1.CuttingWordsAsk
+	(*Reroll)(nil),                           // 357: meurpg.play.v1.Reroll
+	(*CountedDie)(nil),                       // 358: meurpg.play.v1.CountedDie
+	(*ExtraDie)(nil),                         // 359: meurpg.play.v1.ExtraDie
+	(*DamagePart)(nil),                       // 360: meurpg.play.v1.DamagePart
+	(*DamageStep)(nil),                       // 361: meurpg.play.v1.DamageStep
+	(*DamagePartRoll)(nil),                   // 362: meurpg.play.v1.DamagePartRoll
+	(*v1.TurnOptions)(nil),                   // 363: meurpg.rules.v1.TurnOptions
+	(*ContestAttackOption)(nil),              // 364: meurpg.play.v1.ContestAttackOption
+	(*ContestTurnState)(nil),                 // 365: meurpg.play.v1.ContestTurnState
+	(*EffectNote)(nil),                       // 366: meurpg.play.v1.EffectNote
+	(*ExtraActionOption)(nil),                // 367: meurpg.play.v1.ExtraActionOption
+	(*v1.RollDie)(nil),                       // 368: meurpg.rules.v1.RollDie
+	(*DuplicateRoll)(nil),                    // 369: meurpg.play.v1.DuplicateRoll
+	(*SelectedExtra)(nil),                    // 370: meurpg.play.v1.SelectedExtra
+	(*TypedPart)(nil),                        // 371: meurpg.play.v1.TypedPart
+	(LastingEffectOutcome)(0),                // 372: meurpg.play.v1.LastingEffectOutcome
+	(CombatantStateKind)(0),                  // 373: meurpg.play.v1.CombatantStateKind
+	(*CombatLogContest)(nil),                 // 374: meurpg.play.v1.CombatLogContest
+	(v11.ItemLoss)(0),                        // 375: meurpg.characters.v1.ItemLoss
+	(v11.ConsumableKind)(0),                  // 376: meurpg.characters.v1.ConsumableKind
+	(*EffectSavePrompt)(nil),                 // 377: meurpg.play.v1.EffectSavePrompt
+	(v1.FeatureTriggerKind)(0),               // 378: meurpg.rules.v1.FeatureTriggerKind
 }
 var file_meurpg_play_v1_combat_proto_depIdxs = []int32{
 	11,  // 0: meurpg.play.v1.EncounterBlocked.reason:type_name -> meurpg.play.v1.EncounterBlockedReason
-	341, // 1: meurpg.play.v1.EncounterBlocked.recharge:type_name -> meurpg.rules.v1.Recharge
+	342, // 1: meurpg.play.v1.EncounterBlocked.recharge:type_name -> meurpg.rules.v1.Recharge
 	12,  // 2: meurpg.play.v1.EncounterBlocked.familiar_sight_reason:type_name -> meurpg.play.v1.FamiliarSightBlockedReason
 	1,   // 3: meurpg.play.v1.Encounter.status:type_name -> meurpg.play.v1.EncounterStatus
-	77,  // 4: meurpg.play.v1.Encounter.combatants:type_name -> meurpg.play.v1.Combatant
-	342, // 5: meurpg.play.v1.Encounter.started_at:type_name -> google.protobuf.Timestamp
-	342, // 6: meurpg.play.v1.Encounter.ended_at:type_name -> google.protobuf.Timestamp
-	75,  // 7: meurpg.play.v1.Encounter.reaction_prompts:type_name -> meurpg.play.v1.ReactionPrompt
-	74,  // 8: meurpg.play.v1.Encounter.npc_only_groups:type_name -> meurpg.play.v1.NpcGroup
-	72,  // 9: meurpg.play.v1.Encounter.opportunity_offers:type_name -> meurpg.play.v1.OpportunityOffer
+	78,  // 4: meurpg.play.v1.Encounter.combatants:type_name -> meurpg.play.v1.Combatant
+	343, // 5: meurpg.play.v1.Encounter.started_at:type_name -> google.protobuf.Timestamp
+	343, // 6: meurpg.play.v1.Encounter.ended_at:type_name -> google.protobuf.Timestamp
+	76,  // 7: meurpg.play.v1.Encounter.reaction_prompts:type_name -> meurpg.play.v1.ReactionPrompt
+	75,  // 8: meurpg.play.v1.Encounter.npc_only_groups:type_name -> meurpg.play.v1.NpcGroup
+	73,  // 9: meurpg.play.v1.Encounter.opportunity_offers:type_name -> meurpg.play.v1.OpportunityOffer
 	0,   // 10: meurpg.play.v1.Encounter.mode:type_name -> meurpg.play.v1.EncounterMode
-	284, // 11: meurpg.play.v1.Encounter.reaction_windows:type_name -> meurpg.play.v1.ReactionWindow
-	283, // 12: meurpg.play.v1.Encounter.reaction_wait:type_name -> meurpg.play.v1.ReactionWait
-	70,  // 13: meurpg.play.v1.Encounter.pending_hidden_reveals:type_name -> meurpg.play.v1.HiddenRevealQuestion
-	343, // 14: meurpg.play.v1.Encounter.roll_mode_requests:type_name -> meurpg.play.v1.RollModeRequest
-	71,  // 15: meurpg.play.v1.Encounter.deaths:type_name -> meurpg.play.v1.CombatDeath
-	59,  // 16: meurpg.play.v1.Encounter.hit_riders:type_name -> meurpg.play.v1.HitRiderOffer
-	58,  // 17: meurpg.play.v1.Encounter.zones:type_name -> meurpg.play.v1.SpellZone
+	285, // 11: meurpg.play.v1.Encounter.reaction_windows:type_name -> meurpg.play.v1.ReactionWindow
+	284, // 12: meurpg.play.v1.Encounter.reaction_wait:type_name -> meurpg.play.v1.ReactionWait
+	71,  // 13: meurpg.play.v1.Encounter.pending_hidden_reveals:type_name -> meurpg.play.v1.HiddenRevealQuestion
+	344, // 14: meurpg.play.v1.Encounter.roll_mode_requests:type_name -> meurpg.play.v1.RollModeRequest
+	72,  // 15: meurpg.play.v1.Encounter.deaths:type_name -> meurpg.play.v1.CombatDeath
+	60,  // 16: meurpg.play.v1.Encounter.hit_riders:type_name -> meurpg.play.v1.HitRiderOffer
+	59,  // 17: meurpg.play.v1.Encounter.zones:type_name -> meurpg.play.v1.SpellZone
 	24,  // 18: meurpg.play.v1.Encounter.sunlight_scope:type_name -> meurpg.play.v1.SunlightScope
-	134, // 19: meurpg.play.v1.Encounter.sunlight_squares:type_name -> meurpg.play.v1.SunlightSquare
-	57,  // 20: meurpg.play.v1.Encounter.mount_save:type_name -> meurpg.play.v1.MountSavePrompt
+	135, // 19: meurpg.play.v1.Encounter.sunlight_squares:type_name -> meurpg.play.v1.SunlightSquare
+	58,  // 20: meurpg.play.v1.Encounter.mount_save:type_name -> meurpg.play.v1.MountSavePrompt
 	13,  // 21: meurpg.play.v1.MountSavePrompt.cause:type_name -> meurpg.play.v1.MountSaveCause
-	344, // 22: meurpg.play.v1.MountSavePrompt.mode:type_name -> meurpg.play.v1.RollMode
-	345, // 23: meurpg.play.v1.SpellZone.shape:type_name -> meurpg.rules.v1.SpellAreaShape
-	202, // 24: meurpg.play.v1.SpellZone.origin:type_name -> meurpg.play.v1.SpellOrigin
-	202, // 25: meurpg.play.v1.SpellZone.squares:type_name -> meurpg.play.v1.SpellOrigin
+	345, // 22: meurpg.play.v1.MountSavePrompt.mode:type_name -> meurpg.play.v1.RollMode
+	346, // 23: meurpg.play.v1.SpellZone.shape:type_name -> meurpg.rules.v1.SpellAreaShape
+	203, // 24: meurpg.play.v1.SpellZone.origin:type_name -> meurpg.play.v1.SpellOrigin
+	203, // 25: meurpg.play.v1.SpellZone.squares:type_name -> meurpg.play.v1.SpellOrigin
 	14,  // 26: meurpg.play.v1.SpellZone.movement:type_name -> meurpg.play.v1.SpellZoneMovement
 	15,  // 27: meurpg.play.v1.SpellZone.visibility:type_name -> meurpg.play.v1.SpellZoneVisibility
-	202, // 28: meurpg.play.v1.SpellZone.burning_squares:type_name -> meurpg.play.v1.SpellOrigin
+	203, // 28: meurpg.play.v1.SpellZone.burning_squares:type_name -> meurpg.play.v1.SpellOrigin
 	32,  // 29: meurpg.play.v1.SpellZone.wall_side:type_name -> meurpg.play.v1.WallSide
 	11,  // 30: meurpg.play.v1.SpellZone.move_blocked:type_name -> meurpg.play.v1.EncounterBlockedReason
-	202, // 31: meurpg.play.v1.SpellZone.near_squares:type_name -> meurpg.play.v1.SpellOrigin
+	203, // 31: meurpg.play.v1.SpellZone.near_squares:type_name -> meurpg.play.v1.SpellOrigin
 	16,  // 32: meurpg.play.v1.HitRiderOffer.kind:type_name -> meurpg.play.v1.HitRiderKind
 	17,  // 33: meurpg.play.v1.UseHitRiderRequest.choice:type_name -> meurpg.play.v1.HitRiderChoice
-	56,  // 34: meurpg.play.v1.UseHitRiderResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	202, // 35: meurpg.play.v1.UseCreatureActionRequest.origin:type_name -> meurpg.play.v1.SpellOrigin
-	203, // 36: meurpg.play.v1.UseCreatureActionRequest.direction:type_name -> meurpg.play.v1.SpellDirection
-	346, // 37: meurpg.play.v1.UseCreatureActionRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
-	222, // 38: meurpg.play.v1.CreatureActionTarget.save:type_name -> meurpg.play.v1.SaveResult
-	63,  // 39: meurpg.play.v1.CreatureActionResult.targets:type_name -> meurpg.play.v1.CreatureActionTarget
-	146, // 40: meurpg.play.v1.CreatureActionResult.pending_damages:type_name -> meurpg.play.v1.PendingDamage
-	56,  // 41: meurpg.play.v1.SpendLegendaryActionResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 42: meurpg.play.v1.UseCreatureActionResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	64,  // 43: meurpg.play.v1.UseCreatureActionResponse.result:type_name -> meurpg.play.v1.CreatureActionResult
-	205, // 44: meurpg.play.v1.UseCreatureActionResponse.area:type_name -> meurpg.play.v1.SpellArea
+	57,  // 34: meurpg.play.v1.UseHitRiderResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	203, // 35: meurpg.play.v1.UseCreatureActionRequest.origin:type_name -> meurpg.play.v1.SpellOrigin
+	204, // 36: meurpg.play.v1.UseCreatureActionRequest.direction:type_name -> meurpg.play.v1.SpellDirection
+	347, // 37: meurpg.play.v1.UseCreatureActionRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
+	223, // 38: meurpg.play.v1.CreatureActionTarget.save:type_name -> meurpg.play.v1.SaveResult
+	64,  // 39: meurpg.play.v1.CreatureActionResult.targets:type_name -> meurpg.play.v1.CreatureActionTarget
+	147, // 40: meurpg.play.v1.CreatureActionResult.pending_damages:type_name -> meurpg.play.v1.PendingDamage
+	57,  // 41: meurpg.play.v1.SpendLegendaryActionResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 42: meurpg.play.v1.UseCreatureActionResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	65,  // 43: meurpg.play.v1.UseCreatureActionResponse.result:type_name -> meurpg.play.v1.CreatureActionResult
+	206, // 44: meurpg.play.v1.UseCreatureActionResponse.area:type_name -> meurpg.play.v1.SpellArea
 	17,  // 45: meurpg.play.v1.CombatLogHitRider.choice:type_name -> meurpg.play.v1.HitRiderChoice
 	18,  // 46: meurpg.play.v1.CombatLogHitRider.result:type_name -> meurpg.play.v1.HitRiderLogResult
-	272, // 47: meurpg.play.v1.CombatLogHitRider.damage:type_name -> meurpg.play.v1.CombatLogDamage
-	272, // 48: meurpg.play.v1.CombatLogHitRider.more_damages:type_name -> meurpg.play.v1.CombatLogDamage
-	205, // 49: meurpg.play.v1.HiddenRevealQuestion.area:type_name -> meurpg.play.v1.SpellArea
-	73,  // 50: meurpg.play.v1.OpportunityOffer.attacks:type_name -> meurpg.play.v1.OpportunityAttack
+	273, // 47: meurpg.play.v1.CombatLogHitRider.damage:type_name -> meurpg.play.v1.CombatLogDamage
+	273, // 48: meurpg.play.v1.CombatLogHitRider.more_damages:type_name -> meurpg.play.v1.CombatLogDamage
+	206, // 49: meurpg.play.v1.HiddenRevealQuestion.area:type_name -> meurpg.play.v1.SpellArea
+	74,  // 50: meurpg.play.v1.OpportunityOffer.attacks:type_name -> meurpg.play.v1.OpportunityAttack
 	7,   // 51: meurpg.play.v1.OpportunityOffer.jump:type_name -> meurpg.play.v1.JumpKind
-	347, // 52: meurpg.play.v1.ReactionPrompt.slots:type_name -> meurpg.rules.v1.SlotChoice
+	348, // 52: meurpg.play.v1.ReactionPrompt.slots:type_name -> meurpg.rules.v1.SlotChoice
 	2,   // 53: meurpg.play.v1.Combatant.kind:type_name -> meurpg.play.v1.CombatantKind
 	10,  // 54: meurpg.play.v1.Combatant.state:type_name -> meurpg.play.v1.CombatantState
-	344, // 55: meurpg.play.v1.Combatant.death_save_mode:type_name -> meurpg.play.v1.RollMode
-	348, // 56: meurpg.play.v1.Combatant.death_save_sources:type_name -> meurpg.play.v1.AdvantageSource
+	345, // 55: meurpg.play.v1.Combatant.death_save_mode:type_name -> meurpg.play.v1.RollMode
+	349, // 56: meurpg.play.v1.Combatant.death_save_sources:type_name -> meurpg.play.v1.AdvantageSource
 	4,   // 57: meurpg.play.v1.Combatant.side:type_name -> meurpg.play.v1.CombatantSide
-	349, // 58: meurpg.play.v1.Combatant.size:type_name -> meurpg.rules.v1.CreatureSize
+	350, // 58: meurpg.play.v1.Combatant.size:type_name -> meurpg.rules.v1.CreatureSize
 	5,   // 59: meurpg.play.v1.Combatant.cover_mark:type_name -> meurpg.play.v1.CoverDegree
 	3,   // 60: meurpg.play.v1.Combatant.creature_attack:type_name -> meurpg.play.v1.CreatureAttack
-	165, // 61: meurpg.play.v1.Combatant.inspiration_die:type_name -> meurpg.play.v1.InspirationDie
-	166, // 62: meurpg.play.v1.Combatant.inspiration_offer:type_name -> meurpg.play.v1.InspirationOffer
-	167, // 63: meurpg.play.v1.Combatant.lucky_offer:type_name -> meurpg.play.v1.LuckyOffer
-	350, // 64: meurpg.play.v1.Combatant.states:type_name -> meurpg.play.v1.CombatantEffect
-	351, // 65: meurpg.play.v1.Combatant.condition_sources:type_name -> meurpg.play.v1.ConditionSource
-	352, // 66: meurpg.play.v1.Combatant.effects:type_name -> meurpg.play.v1.LastingEffect
-	353, // 67: meurpg.play.v1.Combatant.effect_labels:type_name -> meurpg.play.v1.EffectLabel
-	177, // 68: meurpg.play.v1.Combatant.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
-	81,  // 69: meurpg.play.v1.Combatant.legendary:type_name -> meurpg.play.v1.LegendaryState
-	80,  // 70: meurpg.play.v1.Combatant.limited_actions:type_name -> meurpg.play.v1.LimitedAction
+	166, // 61: meurpg.play.v1.Combatant.inspiration_die:type_name -> meurpg.play.v1.InspirationDie
+	167, // 62: meurpg.play.v1.Combatant.inspiration_offer:type_name -> meurpg.play.v1.InspirationOffer
+	168, // 63: meurpg.play.v1.Combatant.lucky_offer:type_name -> meurpg.play.v1.LuckyOffer
+	351, // 64: meurpg.play.v1.Combatant.states:type_name -> meurpg.play.v1.CombatantEffect
+	352, // 65: meurpg.play.v1.Combatant.condition_sources:type_name -> meurpg.play.v1.ConditionSource
+	353, // 66: meurpg.play.v1.Combatant.effects:type_name -> meurpg.play.v1.LastingEffect
+	354, // 67: meurpg.play.v1.Combatant.effect_labels:type_name -> meurpg.play.v1.EffectLabel
+	178, // 68: meurpg.play.v1.Combatant.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
+	82,  // 69: meurpg.play.v1.Combatant.legendary:type_name -> meurpg.play.v1.LegendaryState
+	81,  // 70: meurpg.play.v1.Combatant.limited_actions:type_name -> meurpg.play.v1.LimitedAction
 	49,  // 71: meurpg.play.v1.Combatant.reaction_kind:type_name -> meurpg.play.v1.ReactionKind
 	22,  // 72: meurpg.play.v1.Combatant.sunlight_trait:type_name -> meurpg.play.v1.SunlightTrait
-	79,  // 73: meurpg.play.v1.Combatant.readied:type_name -> meurpg.play.v1.ReadiedAction
-	78,  // 74: meurpg.play.v1.Combatant.cutting_words:type_name -> meurpg.play.v1.CombatantCuttingWords
-	76,  // 75: meurpg.play.v1.Combatant.speeds_now:type_name -> meurpg.play.v1.CombatantSpeeds
-	134, // 76: meurpg.play.v1.Combatant.squeezed_squares:type_name -> meurpg.play.v1.SunlightSquare
-	19,  // 77: meurpg.play.v1.Combatant.first_turn:type_name -> meurpg.play.v1.FirstTurn
-	354, // 78: meurpg.play.v1.CombatantCuttingWords.ask:type_name -> meurpg.characters.v1.CuttingWordsAsk
-	20,  // 79: meurpg.play.v1.ReadiedAction.kind:type_name -> meurpg.play.v1.ReadiedKind
-	21,  // 80: meurpg.play.v1.ReadiedAction.status:type_name -> meurpg.play.v1.ReadiedStatus
-	82,  // 81: meurpg.play.v1.LegendaryState.options:type_name -> meurpg.play.v1.LegendaryOption
-	83,  // 82: meurpg.play.v1.StartEncounterRequest.participants:type_name -> meurpg.play.v1.Participant
-	0,   // 83: meurpg.play.v1.StartEncounterRequest.mode:type_name -> meurpg.play.v1.EncounterMode
-	85,  // 84: meurpg.play.v1.StartEncounterRequest.monsters:type_name -> meurpg.play.v1.MonsterGroup
-	25,  // 85: meurpg.play.v1.StartEncounterRequest.monster_hit_points:type_name -> meurpg.play.v1.MonsterHitPoints
-	87,  // 86: meurpg.play.v1.GetStartRosterResponse.party:type_name -> meurpg.play.v1.StartRosterEntry
-	56,  // 87: meurpg.play.v1.StartEncounterResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 88: meurpg.play.v1.GetEncounterResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 89: meurpg.play.v1.SubmitInitiativeResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	177, // 90: meurpg.play.v1.SubmitInitiativeResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
-	56,  // 91: meurpg.play.v1.SetInitiativeOrderResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 92: meurpg.play.v1.BeginCombatResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 93: meurpg.play.v1.EndTurnResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	7,   // 94: meurpg.play.v1.MoveCombatantRequest.jump:type_name -> meurpg.play.v1.JumpKind
-	8,   // 95: meurpg.play.v1.MoveCombatantRequest.mode:type_name -> meurpg.play.v1.MoveMode
-	56,  // 96: meurpg.play.v1.MoveCombatantResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	7,   // 97: meurpg.play.v1.SpendMovementRequest.jump:type_name -> meurpg.play.v1.JumpKind
-	56,  // 98: meurpg.play.v1.StandUpResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 99: meurpg.play.v1.SpendMovementResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	346, // 100: meurpg.play.v1.OfferOpportunityRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
-	56,  // 101: meurpg.play.v1.OfferOpportunityResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 102: meurpg.play.v1.WithdrawOpportunityResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	7,   // 103: meurpg.play.v1.GetMoveOptionsRequest.jump:type_name -> meurpg.play.v1.JumpKind
-	8,   // 104: meurpg.play.v1.GetMoveOptionsRequest.mode:type_name -> meurpg.play.v1.MoveMode
-	113, // 105: meurpg.play.v1.GetMoveOptionsResponse.reachable:type_name -> meurpg.play.v1.ReachableSquare
-	114, // 106: meurpg.play.v1.GetMoveOptionsResponse.refused:type_name -> meurpg.play.v1.RefusedSquare
-	8,   // 107: meurpg.play.v1.GetMoveOptionsResponse.mode:type_name -> meurpg.play.v1.MoveMode
-	112, // 108: meurpg.play.v1.ReachableSquare.dragged_to:type_name -> meurpg.play.v1.DraggedSquare
-	23,  // 109: meurpg.play.v1.ReachableSquare.surface_extra:type_name -> meurpg.play.v1.SurfaceExtra
-	9,   // 110: meurpg.play.v1.RefusedSquare.reason:type_name -> meurpg.play.v1.MoveRefusal
-	4,   // 111: meurpg.play.v1.SetCombatantSideRequest.side:type_name -> meurpg.play.v1.CombatantSide
-	56,  // 112: meurpg.play.v1.SetCombatantSideResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 113: meurpg.play.v1.SetConcentrationNameSeenResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 114: meurpg.play.v1.SetCombatantMountResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 115: meurpg.play.v1.MountCombatantResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 116: meurpg.play.v1.DismountCombatantResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 117: meurpg.play.v1.RollMountSaveResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	127, // 118: meurpg.play.v1.RollMountSaveResponse.result:type_name -> meurpg.play.v1.MountSaveResult
-	177, // 119: meurpg.play.v1.RollMountSaveResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
-	145, // 120: meurpg.play.v1.MountSaveResult.save:type_name -> meurpg.play.v1.DiceRoll
-	168, // 121: meurpg.play.v1.MountSaveResult.bonus_dice:type_name -> meurpg.play.v1.BonusDie
-	5,   // 122: meurpg.play.v1.SetCombatantCoverRequest.cover:type_name -> meurpg.play.v1.CoverDegree
-	56,  // 123: meurpg.play.v1.SetCombatantCoverResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 124: meurpg.play.v1.SetCombatantHiddenResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 125: meurpg.play.v1.SetMonsterReactionModeResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	24,  // 126: meurpg.play.v1.SetSunlightRequest.scope:type_name -> meurpg.play.v1.SunlightScope
-	134, // 127: meurpg.play.v1.SetSunlightRequest.add_squares:type_name -> meurpg.play.v1.SunlightSquare
-	134, // 128: meurpg.play.v1.SetSunlightRequest.remove_squares:type_name -> meurpg.play.v1.SunlightSquare
-	56,  // 129: meurpg.play.v1.SetSunlightResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	83,  // 130: meurpg.play.v1.AddCombatantsRequest.participants:type_name -> meurpg.play.v1.Participant
-	56,  // 131: meurpg.play.v1.AddCombatantsResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	25,  // 132: meurpg.play.v1.AddMonstersRequest.hit_points:type_name -> meurpg.play.v1.MonsterHitPoints
-	56,  // 133: meurpg.play.v1.AddMonstersResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 134: meurpg.play.v1.RemoveCombatantResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 135: meurpg.play.v1.EndEncounterResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	355, // 136: meurpg.play.v1.DiceRoll.rerolled:type_name -> meurpg.play.v1.Reroll
-	356, // 137: meurpg.play.v1.DiceRoll.counted_dice:type_name -> meurpg.play.v1.CountedDie
-	357, // 138: meurpg.play.v1.DiceRoll.extra_dice:type_name -> meurpg.play.v1.ExtraDie
-	28,  // 139: meurpg.play.v1.PendingDamage.status:type_name -> meurpg.play.v1.PendingDamageStatus
-	145, // 140: meurpg.play.v1.PendingDamage.roll:type_name -> meurpg.play.v1.DiceRoll
-	26,  // 141: meurpg.play.v1.PendingDamage.critical_rule:type_name -> meurpg.play.v1.CriticalDamageRule
-	358, // 142: meurpg.play.v1.PendingDamage.parts:type_name -> meurpg.play.v1.DamagePart
-	359, // 143: meurpg.play.v1.PendingDamage.steps:type_name -> meurpg.play.v1.DamageStep
-	360, // 144: meurpg.play.v1.PendingDamage.part_rolls:type_name -> meurpg.play.v1.DamagePartRoll
-	147, // 145: meurpg.play.v1.PendingDamage.instant_death:type_name -> meurpg.play.v1.InstantDeath
-	361, // 146: meurpg.play.v1.GetTurnOptionsResponse.options:type_name -> meurpg.rules.v1.TurnOptions
-	155, // 147: meurpg.play.v1.GetTurnOptionsResponse.attack_targets:type_name -> meurpg.play.v1.AttackTargets
-	146, // 148: meurpg.play.v1.GetTurnOptionsResponse.pending_damages:type_name -> meurpg.play.v1.PendingDamage
-	153, // 149: meurpg.play.v1.GetTurnOptionsResponse.spell_targets:type_name -> meurpg.play.v1.SpellTargets
-	26,  // 150: meurpg.play.v1.GetTurnOptionsResponse.critical_rule:type_name -> meurpg.play.v1.CriticalDamageRule
-	362, // 151: meurpg.play.v1.GetTurnOptionsResponse.contest_attack_options:type_name -> meurpg.play.v1.ContestAttackOption
-	363, // 152: meurpg.play.v1.GetTurnOptionsResponse.contest_state:type_name -> meurpg.play.v1.ContestTurnState
-	151, // 153: meurpg.play.v1.GetTurnOptionsResponse.resource_targets:type_name -> meurpg.play.v1.ResourceTargets
-	364, // 154: meurpg.play.v1.GetTurnOptionsResponse.effect_notes:type_name -> meurpg.play.v1.EffectNote
-	365, // 155: meurpg.play.v1.GetTurnOptionsResponse.extra_action:type_name -> meurpg.play.v1.ExtraActionOption
-	150, // 156: meurpg.play.v1.GetTurnOptionsResponse.maneuver_dice:type_name -> meurpg.play.v1.ManeuverDieOption
-	151, // 157: meurpg.play.v1.GetTurnOptionsResponse.feature_targets:type_name -> meurpg.play.v1.ResourceTargets
-	156, // 158: meurpg.play.v1.GetTurnOptionsResponse.creature_action_targets:type_name -> meurpg.play.v1.CreatureActionTargets
-	366, // 159: meurpg.play.v1.ManeuverDieOption.die:type_name -> meurpg.rules.v1.RollDie
-	152, // 160: meurpg.play.v1.ResourceTargets.targets:type_name -> meurpg.play.v1.ResourceTarget
-	157, // 161: meurpg.play.v1.ResourceTarget.target:type_name -> meurpg.play.v1.TargetInReach
-	157, // 162: meurpg.play.v1.SpellTargets.targets:type_name -> meurpg.play.v1.TargetInReach
-	154, // 163: meurpg.play.v1.SpellTargets.darts:type_name -> meurpg.play.v1.DartsAtSlot
-	29,  // 164: meurpg.play.v1.SpellTargets.placement:type_name -> meurpg.play.v1.AreaPlacement
-	345, // 165: meurpg.play.v1.SpellTargets.area_shape:type_name -> meurpg.rules.v1.SpellAreaShape
-	159, // 166: meurpg.play.v1.SpellTargets.weapon_bonuses:type_name -> meurpg.play.v1.WeaponBonusAtSlot
-	157, // 167: meurpg.play.v1.AttackTargets.targets:type_name -> meurpg.play.v1.TargetInReach
-	157, // 168: meurpg.play.v1.CreatureActionTargets.targets:type_name -> meurpg.play.v1.TargetInReach
-	10,  // 169: meurpg.play.v1.TargetInReach.state:type_name -> meurpg.play.v1.CombatantState
-	5,   // 170: meurpg.play.v1.TargetInReach.cover:type_name -> meurpg.play.v1.CoverDegree
-	6,   // 171: meurpg.play.v1.TargetInReach.cover_source:type_name -> meurpg.play.v1.CoverSource
-	344, // 172: meurpg.play.v1.TargetInReach.roll_mode:type_name -> meurpg.play.v1.RollMode
-	348, // 173: meurpg.play.v1.TargetInReach.sources:type_name -> meurpg.play.v1.AdvantageSource
-	158, // 174: meurpg.play.v1.TargetInReach.weapon_choices:type_name -> meurpg.play.v1.WeaponChoice
-	344, // 175: meurpg.play.v1.RollAttackRequest.roll_mode:type_name -> meurpg.play.v1.RollMode
-	161, // 176: meurpg.play.v1.RollAttackRequest.power_attack_pin:type_name -> meurpg.play.v1.PowerAttackPin
-	346, // 177: meurpg.play.v1.RollAttackRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
-	162, // 178: meurpg.play.v1.RollAttackRequest.duplicate_pin:type_name -> meurpg.play.v1.DuplicatePin
-	163, // 179: meurpg.play.v1.DuplicatePin.readers:type_name -> meurpg.play.v1.DuplicateReaders
-	145, // 180: meurpg.play.v1.AttackRoll.d20:type_name -> meurpg.play.v1.DiceRoll
-	27,  // 181: meurpg.play.v1.AttackRoll.outcome:type_name -> meurpg.play.v1.AttackOutcome
-	5,   // 182: meurpg.play.v1.AttackRoll.cover:type_name -> meurpg.play.v1.CoverDegree
-	6,   // 183: meurpg.play.v1.AttackRoll.cover_source:type_name -> meurpg.play.v1.CoverSource
-	26,  // 184: meurpg.play.v1.AttackRoll.critical_rule:type_name -> meurpg.play.v1.CriticalDamageRule
-	168, // 185: meurpg.play.v1.AttackRoll.bonus_dice:type_name -> meurpg.play.v1.BonusDie
-	344, // 186: meurpg.play.v1.AttackRoll.mode:type_name -> meurpg.play.v1.RollMode
-	344, // 187: meurpg.play.v1.AttackRoll.suggested_mode:type_name -> meurpg.play.v1.RollMode
-	348, // 188: meurpg.play.v1.AttackRoll.sources:type_name -> meurpg.play.v1.AdvantageSource
-	367, // 189: meurpg.play.v1.AttackRoll.duplicate_roll:type_name -> meurpg.play.v1.DuplicateRoll
-	165, // 190: meurpg.play.v1.InspirationOffer.die:type_name -> meurpg.play.v1.InspirationDie
-	145, // 191: meurpg.play.v1.InspirationOffer.d20:type_name -> meurpg.play.v1.DiceRoll
-	145, // 192: meurpg.play.v1.LuckyOffer.d20:type_name -> meurpg.play.v1.DiceRoll
-	145, // 193: meurpg.play.v1.OutsideInspirationOffer.d20:type_name -> meurpg.play.v1.DiceRoll
-	172, // 194: meurpg.play.v1.CuttingWordsQuestion.asks:type_name -> meurpg.play.v1.NpcCheckAsk
-	31,  // 195: meurpg.play.v1.NpcCheckAsk.state:type_name -> meurpg.play.v1.NpcCheckAskState
-	30,  // 196: meurpg.play.v1.HeldRollOffer.kind:type_name -> meurpg.play.v1.HeldRollKind
-	145, // 197: meurpg.play.v1.HeldRollOffer.d20:type_name -> meurpg.play.v1.DiceRoll
-	170, // 198: meurpg.play.v1.HeldRollOffer.lucky:type_name -> meurpg.play.v1.LuckyQuestion
-	173, // 199: meurpg.play.v1.HeldRollOffer.die:type_name -> meurpg.play.v1.DieQuestion
-	174, // 200: meurpg.play.v1.HeldRollOffer.indomitable:type_name -> meurpg.play.v1.IndomitableQuestion
-	175, // 201: meurpg.play.v1.HeldRollOffer.stroke_of_luck:type_name -> meurpg.play.v1.StrokeOfLuckQuestion
-	176, // 202: meurpg.play.v1.HeldRollOffer.reroll:type_name -> meurpg.play.v1.RerollQuestion
-	171, // 203: meurpg.play.v1.HeldRollOffer.cutting_words:type_name -> meurpg.play.v1.CuttingWordsQuestion
-	342, // 204: meurpg.play.v1.HeldRollOffer.created_at:type_name -> google.protobuf.Timestamp
-	56,  // 205: meurpg.play.v1.RollAttackResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	164, // 206: meurpg.play.v1.RollAttackResponse.roll:type_name -> meurpg.play.v1.AttackRoll
-	146, // 207: meurpg.play.v1.RollAttackResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
-	166, // 208: meurpg.play.v1.RollAttackResponse.inspiration_offer:type_name -> meurpg.play.v1.InspirationOffer
-	167, // 209: meurpg.play.v1.RollAttackResponse.lucky_offer:type_name -> meurpg.play.v1.LuckyOffer
-	177, // 210: meurpg.play.v1.RollAttackResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
-	368, // 211: meurpg.play.v1.RollDamageRequest.selected_extras:type_name -> meurpg.play.v1.SelectedExtra
-	369, // 212: meurpg.play.v1.RollDamageRequest.typed_parts:type_name -> meurpg.play.v1.TypedPart
-	56,  // 213: meurpg.play.v1.RollDamageResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	146, // 214: meurpg.play.v1.RollDamageResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
-	146, // 215: meurpg.play.v1.RollDamageResponse.cast_pending_damages:type_name -> meurpg.play.v1.PendingDamage
-	56,  // 216: meurpg.play.v1.ApplyPendingDamageResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	146, // 217: meurpg.play.v1.ApplyPendingDamageResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
-	56,  // 218: meurpg.play.v1.DiscardPendingDamageResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	146, // 219: meurpg.play.v1.DiscardPendingDamageResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
-	186, // 220: meurpg.play.v1.TakeActionRequest.preserve_life:type_name -> meurpg.play.v1.PreserveLifeHeal
-	346, // 221: meurpg.play.v1.TakeActionRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
-	56,  // 222: meurpg.play.v1.TakeActionResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	145, // 223: meurpg.play.v1.TakeActionResponse.roll:type_name -> meurpg.play.v1.DiceRoll
-	189, // 224: meurpg.play.v1.TakeActionResponse.channel_divinity:type_name -> meurpg.play.v1.ChannelDivinityResult
-	190, // 225: meurpg.play.v1.ChannelDivinityResult.heals:type_name -> meurpg.play.v1.ChannelDivinityHeal
-	191, // 226: meurpg.play.v1.ChannelDivinityResult.turns:type_name -> meurpg.play.v1.ChannelDivinityTurn
-	56,  // 227: meurpg.play.v1.AdjustCombatantHitPointsResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 228: meurpg.play.v1.UndoLastActionResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	196, // 229: meurpg.play.v1.CastSpellRequest.slot:type_name -> meurpg.play.v1.SpellSlot
-	197, // 230: meurpg.play.v1.CastSpellRequest.targets:type_name -> meurpg.play.v1.SpellTarget
-	221, // 231: meurpg.play.v1.CastSpellRequest.summon:type_name -> meurpg.play.v1.SummonChoice
-	201, // 232: meurpg.play.v1.CastSpellRequest.metamagic:type_name -> meurpg.play.v1.MetamagicChoice
-	202, // 233: meurpg.play.v1.CastSpellRequest.origin:type_name -> meurpg.play.v1.SpellOrigin
-	203, // 234: meurpg.play.v1.CastSpellRequest.direction:type_name -> meurpg.play.v1.SpellDirection
-	344, // 235: meurpg.play.v1.CastSpellRequest.roll_mode:type_name -> meurpg.play.v1.RollMode
-	202, // 236: meurpg.play.v1.CastSpellRequest.destination:type_name -> meurpg.play.v1.SpellOrigin
-	200, // 237: meurpg.play.v1.CastSpellRequest.spell_options:type_name -> meurpg.play.v1.SpellOptionChoice
-	204, // 238: meurpg.play.v1.CastSpellRequest.wall:type_name -> meurpg.play.v1.SpellWall
-	199, // 239: meurpg.play.v1.CastSpellRequest.ray_rolls:type_name -> meurpg.play.v1.RayRoll
-	346, // 240: meurpg.play.v1.CastSpellRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
-	162, // 241: meurpg.play.v1.CastSpellRequest.duplicate_pin:type_name -> meurpg.play.v1.DuplicatePin
-	203, // 242: meurpg.play.v1.SpellWall.direction:type_name -> meurpg.play.v1.SpellDirection
-	32,  // 243: meurpg.play.v1.SpellWall.side:type_name -> meurpg.play.v1.WallSide
-	202, // 244: meurpg.play.v1.SpellArea.origin:type_name -> meurpg.play.v1.SpellOrigin
-	202, // 245: meurpg.play.v1.SpellArea.squares:type_name -> meurpg.play.v1.SpellOrigin
-	202, // 246: meurpg.play.v1.MoveSpellZoneRequest.origin:type_name -> meurpg.play.v1.SpellOrigin
-	346, // 247: meurpg.play.v1.MoveSpellZoneRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
-	207, // 248: meurpg.play.v1.SetSpellZoneMembersRequest.members:type_name -> meurpg.play.v1.SpellZoneMember
-	207, // 249: meurpg.play.v1.SetSpellZoneMembersRequest.seen:type_name -> meurpg.play.v1.SpellZoneMember
-	56,  // 250: meurpg.play.v1.SetSpellZoneMembersResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	210, // 251: meurpg.play.v1.SetSpellZoneMembersResponse.added:type_name -> meurpg.play.v1.SpellZoneMemberAdded
-	33,  // 252: meurpg.play.v1.SpellZoneMemberAdded.outcome:type_name -> meurpg.play.v1.SpellZoneMemberOutcome
-	202, // 253: meurpg.play.v1.PreviewSpellZoneMoveRequest.origin:type_name -> meurpg.play.v1.SpellOrigin
-	202, // 254: meurpg.play.v1.PreviewSpellZoneMoveResponse.origin:type_name -> meurpg.play.v1.SpellOrigin
-	202, // 255: meurpg.play.v1.PreviewSpellZoneMoveResponse.squares:type_name -> meurpg.play.v1.SpellOrigin
-	202, // 256: meurpg.play.v1.PreviewSpellZoneMoveResponse.near_squares:type_name -> meurpg.play.v1.SpellOrigin
-	56,  // 257: meurpg.play.v1.EndSpellZoneResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 258: meurpg.play.v1.MoveSpellZoneResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	196, // 259: meurpg.play.v1.PreviewSpellAreaRequest.slot:type_name -> meurpg.play.v1.SpellSlot
-	202, // 260: meurpg.play.v1.PreviewSpellAreaRequest.origin:type_name -> meurpg.play.v1.SpellOrigin
-	203, // 261: meurpg.play.v1.PreviewSpellAreaRequest.direction:type_name -> meurpg.play.v1.SpellDirection
-	204, // 262: meurpg.play.v1.PreviewSpellAreaRequest.wall:type_name -> meurpg.play.v1.SpellWall
-	202, // 263: meurpg.play.v1.PreviewSpellAreaResponse.origin:type_name -> meurpg.play.v1.SpellOrigin
-	202, // 264: meurpg.play.v1.PreviewSpellAreaResponse.squares:type_name -> meurpg.play.v1.SpellOrigin
-	218, // 265: meurpg.play.v1.PreviewSpellAreaResponse.targets:type_name -> meurpg.play.v1.AreaTarget
-	202, // 266: meurpg.play.v1.PreviewSpellAreaResponse.burning_squares:type_name -> meurpg.play.v1.SpellOrigin
-	202, // 267: meurpg.play.v1.PreviewSpellAreaResponse.near_squares:type_name -> meurpg.play.v1.SpellOrigin
-	10,  // 268: meurpg.play.v1.AreaTarget.state:type_name -> meurpg.play.v1.CombatantState
-	5,   // 269: meurpg.play.v1.AreaTarget.cover:type_name -> meurpg.play.v1.CoverDegree
-	6,   // 270: meurpg.play.v1.AreaTarget.cover_source:type_name -> meurpg.play.v1.CoverSource
-	56,  // 271: meurpg.play.v1.ResolveHiddenRevealResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	34,  // 272: meurpg.play.v1.SaveResult.outcome:type_name -> meurpg.play.v1.SaveOutcome
-	145, // 273: meurpg.play.v1.SaveResult.roll:type_name -> meurpg.play.v1.DiceRoll
-	344, // 274: meurpg.play.v1.SaveResult.mode:type_name -> meurpg.play.v1.RollMode
-	348, // 275: meurpg.play.v1.SaveResult.sources:type_name -> meurpg.play.v1.AdvantageSource
-	27,  // 276: meurpg.play.v1.SpellTargetResult.outcome:type_name -> meurpg.play.v1.AttackOutcome
-	145, // 277: meurpg.play.v1.SpellTargetResult.attack_roll:type_name -> meurpg.play.v1.DiceRoll
-	222, // 278: meurpg.play.v1.SpellTargetResult.save:type_name -> meurpg.play.v1.SaveResult
-	224, // 279: meurpg.play.v1.SpellTargetResult.effect:type_name -> meurpg.play.v1.SpellEffectResult
-	5,   // 280: meurpg.play.v1.SpellTargetResult.cover:type_name -> meurpg.play.v1.CoverDegree
-	6,   // 281: meurpg.play.v1.SpellTargetResult.cover_source:type_name -> meurpg.play.v1.CoverSource
-	344, // 282: meurpg.play.v1.SpellTargetResult.attack_mode:type_name -> meurpg.play.v1.RollMode
-	348, // 283: meurpg.play.v1.SpellTargetResult.attack_sources:type_name -> meurpg.play.v1.AdvantageSource
-	370, // 284: meurpg.play.v1.SpellTargetResult.lasting_effect:type_name -> meurpg.play.v1.LastingEffectOutcome
-	168, // 285: meurpg.play.v1.SpellTargetResult.bonus_dice:type_name -> meurpg.play.v1.BonusDie
-	367, // 286: meurpg.play.v1.SpellTargetResult.duplicate_roll:type_name -> meurpg.play.v1.DuplicateRoll
-	36,  // 287: meurpg.play.v1.SpellEffectResult.outcome:type_name -> meurpg.play.v1.SpellEffectOutcome
-	37,  // 288: meurpg.play.v1.SpellEffectResult.reason:type_name -> meurpg.play.v1.SpellEffectReason
-	38,  // 289: meurpg.play.v1.SpellEffectResult.gain:type_name -> meurpg.play.v1.SpellEffectGain
-	56,  // 290: meurpg.play.v1.CastSpellResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	226, // 291: meurpg.play.v1.CastSpellResponse.cast:type_name -> meurpg.play.v1.SpellCast
-	205, // 292: meurpg.play.v1.CastSpellResponse.area:type_name -> meurpg.play.v1.SpellArea
-	169, // 293: meurpg.play.v1.CastSpellResponse.inspiration_offer:type_name -> meurpg.play.v1.OutsideInspirationOffer
-	167, // 294: meurpg.play.v1.CastSpellResponse.lucky_offer:type_name -> meurpg.play.v1.LuckyOffer
-	177, // 295: meurpg.play.v1.CastSpellResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
-	196, // 296: meurpg.play.v1.SpellCast.slot:type_name -> meurpg.play.v1.SpellSlot
-	223, // 297: meurpg.play.v1.SpellCast.targets:type_name -> meurpg.play.v1.SpellTargetResult
-	146, // 298: meurpg.play.v1.SpellCast.pending_damages:type_name -> meurpg.play.v1.PendingDamage
-	35,  // 299: meurpg.play.v1.SpellCast.effect_kind:type_name -> meurpg.play.v1.SpellEffectKind
-	145, // 300: meurpg.play.v1.SpellCast.pool_roll:type_name -> meurpg.play.v1.DiceRoll
-	196, // 301: meurpg.play.v1.UseReactionRequest.slot:type_name -> meurpg.play.v1.SpellSlot
-	346, // 302: meurpg.play.v1.UseReactionRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
-	56,  // 303: meurpg.play.v1.UseReactionResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	39,  // 304: meurpg.play.v1.UseReactionResponse.outcome:type_name -> meurpg.play.v1.ReactionOutcome
-	146, // 305: meurpg.play.v1.UseReactionResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
-	56,  // 306: meurpg.play.v1.DeclineReactionResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 307: meurpg.play.v1.DeclineOpportunityResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 308: meurpg.play.v1.SkipOpportunityResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	145, // 309: meurpg.play.v1.DeathSave.roll:type_name -> meurpg.play.v1.DiceRoll
-	40,  // 310: meurpg.play.v1.DeathSave.outcome:type_name -> meurpg.play.v1.DeathSaveOutcome
-	168, // 311: meurpg.play.v1.DeathSave.bonus_dice:type_name -> meurpg.play.v1.BonusDie
-	188, // 312: meurpg.play.v1.DeathSave.hook:type_name -> meurpg.play.v1.HookResult
-	344, // 313: meurpg.play.v1.DeathSave.mode:type_name -> meurpg.play.v1.RollMode
-	348, // 314: meurpg.play.v1.DeathSave.sources:type_name -> meurpg.play.v1.AdvantageSource
-	56,  // 315: meurpg.play.v1.RollDeathSaveResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	236, // 316: meurpg.play.v1.RollDeathSaveResponse.death_save:type_name -> meurpg.play.v1.DeathSave
-	177, // 317: meurpg.play.v1.RollDeathSaveResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
-	56,  // 318: meurpg.play.v1.ConfirmDeathResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	240, // 319: meurpg.play.v1.SetCombatantConditionsRequest.conditions:type_name -> meurpg.play.v1.ConditionList
-	56,  // 320: meurpg.play.v1.SetCombatantConditionsResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 321: meurpg.play.v1.EndConcentrationResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	43,  // 322: meurpg.play.v1.EndCombatEffectRequest.effect:type_name -> meurpg.play.v1.CombatEffect
-	56,  // 323: meurpg.play.v1.EndCombatEffectResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	249, // 324: meurpg.play.v1.ListCombatLogResponse.rounds:type_name -> meurpg.play.v1.CombatLogRound
-	255, // 325: meurpg.play.v1.CombatLogRound.entries:type_name -> meurpg.play.v1.CombatLogEntry
-	371, // 326: meurpg.play.v1.CombatLogStateChange.kind:type_name -> meurpg.play.v1.CombatantStateKind
-	344, // 327: meurpg.play.v1.CombatLogModeChange.suggested_mode:type_name -> meurpg.play.v1.RollMode
-	344, // 328: meurpg.play.v1.CombatLogModeChange.mode:type_name -> meurpg.play.v1.RollMode
-	42,  // 329: meurpg.play.v1.CombatLogWildShape.end_reason:type_name -> meurpg.play.v1.WildShapeEndReason
-	41,  // 330: meurpg.play.v1.CombatLogEntry.kind:type_name -> meurpg.play.v1.CombatLogKind
-	342, // 331: meurpg.play.v1.CombatLogEntry.at:type_name -> google.protobuf.Timestamp
-	27,  // 332: meurpg.play.v1.CombatLogEntry.outcome:type_name -> meurpg.play.v1.AttackOutcome
-	145, // 333: meurpg.play.v1.CombatLogEntry.attack_roll:type_name -> meurpg.play.v1.DiceRoll
-	272, // 334: meurpg.play.v1.CombatLogEntry.damage:type_name -> meurpg.play.v1.CombatLogDamage
-	269, // 335: meurpg.play.v1.CombatLogEntry.spell:type_name -> meurpg.play.v1.CombatLogSpell
-	271, // 336: meurpg.play.v1.CombatLogEntry.death_save:type_name -> meurpg.play.v1.CombatLogDeathSave
-	5,   // 337: meurpg.play.v1.CombatLogEntry.cover:type_name -> meurpg.play.v1.CoverDegree
-	6,   // 338: meurpg.play.v1.CombatLogEntry.cover_source:type_name -> meurpg.play.v1.CoverSource
-	7,   // 339: meurpg.play.v1.CombatLogEntry.jump:type_name -> meurpg.play.v1.JumpKind
-	278, // 340: meurpg.play.v1.CombatLogEntry.trap:type_name -> meurpg.play.v1.TrapFiring
-	253, // 341: meurpg.play.v1.CombatLogEntry.wild_shape:type_name -> meurpg.play.v1.CombatLogWildShape
-	372, // 342: meurpg.play.v1.CombatLogEntry.contest:type_name -> meurpg.play.v1.CombatLogContest
-	268, // 343: meurpg.play.v1.CombatLogEntry.door:type_name -> meurpg.play.v1.CombatLogDoor
-	267, // 344: meurpg.play.v1.CombatLogEntry.monsters:type_name -> meurpg.play.v1.CombatLogMonster
-	259, // 345: meurpg.play.v1.CombatLogEntry.resource:type_name -> meurpg.play.v1.CombatLogResource
-	168, // 346: meurpg.play.v1.CombatLogEntry.bonus_dice:type_name -> meurpg.play.v1.BonusDie
-	251, // 347: meurpg.play.v1.CombatLogEntry.state:type_name -> meurpg.play.v1.CombatLogStateChange
-	252, // 348: meurpg.play.v1.CombatLogEntry.mode_change:type_name -> meurpg.play.v1.CombatLogModeChange
-	258, // 349: meurpg.play.v1.CombatLogEntry.effect_end:type_name -> meurpg.play.v1.CombatLogEffectEnd
-	260, // 350: meurpg.play.v1.CombatLogEntry.effect:type_name -> meurpg.play.v1.CombatLogEffect
-	69,  // 351: meurpg.play.v1.CombatLogEntry.hit_rider:type_name -> meurpg.play.v1.CombatLogHitRider
-	189, // 352: meurpg.play.v1.CombatLogEntry.channel_divinity:type_name -> meurpg.play.v1.ChannelDivinityResult
-	68,  // 353: meurpg.play.v1.CombatLogEntry.creature_action:type_name -> meurpg.play.v1.CombatLogCreatureAction
-	261, // 354: meurpg.play.v1.CombatLogEntry.legendary_spent:type_name -> meurpg.play.v1.CombatLogLegendarySpent
-	262, // 355: meurpg.play.v1.CombatLogEntry.recharge:type_name -> meurpg.play.v1.CombatLogRecharge
-	266, // 356: meurpg.play.v1.CombatLogEntry.gear_swapped:type_name -> meurpg.play.v1.CombatLogGearSwapped
-	263, // 357: meurpg.play.v1.CombatLogEntry.item_use:type_name -> meurpg.play.v1.ItemUseLogLine
-	264, // 358: meurpg.play.v1.CombatLogEntry.consumable_use:type_name -> meurpg.play.v1.ConsumableUseLogLine
-	265, // 359: meurpg.play.v1.CombatLogEntry.readied:type_name -> meurpg.play.v1.CombatLogReadied
-	265, // 360: meurpg.play.v1.CombatLogEntry.readied_fired:type_name -> meurpg.play.v1.CombatLogReadied
-	265, // 361: meurpg.play.v1.CombatLogEntry.readied_lost:type_name -> meurpg.play.v1.CombatLogReadied
-	340, // 362: meurpg.play.v1.CombatLogEntry.feature_used:type_name -> meurpg.play.v1.CombatLogFeatureUsed
-	250, // 363: meurpg.play.v1.CombatLogEntry.favor:type_name -> meurpg.play.v1.CombatLogFavor
-	254, // 364: meurpg.play.v1.CombatLogEntry.power_attack:type_name -> meurpg.play.v1.CombatLogPowerAttack
-	257, // 365: meurpg.play.v1.CombatLogEntry.mount_save:type_name -> meurpg.play.v1.CombatLogMountSave
-	346, // 366: meurpg.play.v1.CombatLogEntry.rules_passed:type_name -> meurpg.play.v1.MasterRule
-	367, // 367: meurpg.play.v1.CombatLogEntry.duplicate_roll:type_name -> meurpg.play.v1.DuplicateRoll
-	256, // 368: meurpg.play.v1.CombatLogEntry.zone_members:type_name -> meurpg.play.v1.CombatLogZoneMembers
-	13,  // 369: meurpg.play.v1.CombatLogMountSave.cause:type_name -> meurpg.play.v1.MountSaveCause
-	43,  // 370: meurpg.play.v1.CombatLogEffectEnd.effect:type_name -> meurpg.play.v1.CombatEffect
-	44,  // 371: meurpg.play.v1.CombatLogResource.cure:type_name -> meurpg.play.v1.LayOnHandsCureKind
-	45,  // 372: meurpg.play.v1.CombatLogEffect.change:type_name -> meurpg.play.v1.CombatLogEffectChange
-	355, // 373: meurpg.play.v1.CombatLogEffect.rerolled:type_name -> meurpg.play.v1.Reroll
-	46,  // 374: meurpg.play.v1.ItemUseLogLine.outcome:type_name -> meurpg.play.v1.ItemUseOutcome
-	373, // 375: meurpg.play.v1.ItemUseLogLine.lost:type_name -> meurpg.characters.v1.ItemLoss
-	47,  // 376: meurpg.play.v1.ConsumableUseLogLine.outcome:type_name -> meurpg.play.v1.ConsumableUseOutcome
-	374, // 377: meurpg.play.v1.ConsumableUseLogLine.kind:type_name -> meurpg.characters.v1.ConsumableKind
-	20,  // 378: meurpg.play.v1.CombatLogReadied.kind:type_name -> meurpg.play.v1.ReadiedKind
-	21,  // 379: meurpg.play.v1.CombatLogReadied.status:type_name -> meurpg.play.v1.ReadiedStatus
-	196, // 380: meurpg.play.v1.CombatLogSpell.slot:type_name -> meurpg.play.v1.SpellSlot
-	270, // 381: meurpg.play.v1.CombatLogSpell.targets:type_name -> meurpg.play.v1.CombatLogSpellTarget
-	35,  // 382: meurpg.play.v1.CombatLogSpell.effect_kind:type_name -> meurpg.play.v1.SpellEffectKind
-	145, // 383: meurpg.play.v1.CombatLogSpell.pool_roll:type_name -> meurpg.play.v1.DiceRoll
-	27,  // 384: meurpg.play.v1.CombatLogSpellTarget.outcome:type_name -> meurpg.play.v1.AttackOutcome
-	145, // 385: meurpg.play.v1.CombatLogSpellTarget.attack_roll:type_name -> meurpg.play.v1.DiceRoll
-	222, // 386: meurpg.play.v1.CombatLogSpellTarget.save:type_name -> meurpg.play.v1.SaveResult
-	272, // 387: meurpg.play.v1.CombatLogSpellTarget.damage:type_name -> meurpg.play.v1.CombatLogDamage
-	224, // 388: meurpg.play.v1.CombatLogSpellTarget.effect:type_name -> meurpg.play.v1.SpellEffectResult
-	5,   // 389: meurpg.play.v1.CombatLogSpellTarget.cover:type_name -> meurpg.play.v1.CoverDegree
-	6,   // 390: meurpg.play.v1.CombatLogSpellTarget.cover_source:type_name -> meurpg.play.v1.CoverSource
-	272, // 391: meurpg.play.v1.CombatLogSpellTarget.more_damages:type_name -> meurpg.play.v1.CombatLogDamage
-	367, // 392: meurpg.play.v1.CombatLogSpellTarget.duplicate_roll:type_name -> meurpg.play.v1.DuplicateRoll
-	145, // 393: meurpg.play.v1.CombatLogDeathSave.roll:type_name -> meurpg.play.v1.DiceRoll
-	40,  // 394: meurpg.play.v1.CombatLogDeathSave.outcome:type_name -> meurpg.play.v1.DeathSaveOutcome
-	188, // 395: meurpg.play.v1.CombatLogDeathSave.hook:type_name -> meurpg.play.v1.HookResult
-	344, // 396: meurpg.play.v1.CombatLogDeathSave.mode:type_name -> meurpg.play.v1.RollMode
-	348, // 397: meurpg.play.v1.CombatLogDeathSave.sources:type_name -> meurpg.play.v1.AdvantageSource
-	28,  // 398: meurpg.play.v1.CombatLogDamage.status:type_name -> meurpg.play.v1.PendingDamageStatus
-	145, // 399: meurpg.play.v1.CombatLogDamage.roll:type_name -> meurpg.play.v1.DiceRoll
-	26,  // 400: meurpg.play.v1.CombatLogDamage.critical_rule:type_name -> meurpg.play.v1.CriticalDamageRule
-	360, // 401: meurpg.play.v1.CombatLogDamage.parts:type_name -> meurpg.play.v1.DamagePartRoll
-	359, // 402: meurpg.play.v1.CombatLogDamage.steps:type_name -> meurpg.play.v1.DamageStep
-	188, // 403: meurpg.play.v1.CombatLogDamage.hook:type_name -> meurpg.play.v1.HookResult
-	48,  // 404: meurpg.play.v1.HighlightCategory.kind:type_name -> meurpg.play.v1.HighlightKind
-	274, // 405: meurpg.play.v1.HighlightCategory.winners:type_name -> meurpg.play.v1.HighlightWinner
-	275, // 406: meurpg.play.v1.GetCombatHighlightsResponse.categories:type_name -> meurpg.play.v1.HighlightCategory
-	276, // 407: meurpg.play.v1.GetCombatHighlightsResponse.characters:type_name -> meurpg.play.v1.CharacterHighlights
-	279, // 408: meurpg.play.v1.TrapFiring.caught:type_name -> meurpg.play.v1.TrapCaught
-	280, // 409: meurpg.play.v1.TrapCaught.attacks:type_name -> meurpg.play.v1.TrapAttackRoll
-	281, // 410: meurpg.play.v1.TrapCaught.save:type_name -> meurpg.play.v1.TrapSaveRoll
-	282, // 411: meurpg.play.v1.TrapCaught.damages:type_name -> meurpg.play.v1.TrapDamageDone
-	281, // 412: meurpg.play.v1.TrapCaught.saves:type_name -> meurpg.play.v1.TrapSaveRoll
-	145, // 413: meurpg.play.v1.TrapAttackRoll.roll:type_name -> meurpg.play.v1.DiceRoll
-	27,  // 414: meurpg.play.v1.TrapAttackRoll.outcome:type_name -> meurpg.play.v1.AttackOutcome
-	344, // 415: meurpg.play.v1.TrapAttackRoll.mode:type_name -> meurpg.play.v1.RollMode
-	348, // 416: meurpg.play.v1.TrapAttackRoll.sources:type_name -> meurpg.play.v1.AdvantageSource
-	34,  // 417: meurpg.play.v1.TrapSaveRoll.outcome:type_name -> meurpg.play.v1.SaveOutcome
-	145, // 418: meurpg.play.v1.TrapSaveRoll.roll:type_name -> meurpg.play.v1.DiceRoll
-	344, // 419: meurpg.play.v1.TrapSaveRoll.mode:type_name -> meurpg.play.v1.RollMode
-	348, // 420: meurpg.play.v1.TrapSaveRoll.sources:type_name -> meurpg.play.v1.AdvantageSource
-	28,  // 421: meurpg.play.v1.TrapDamageDone.status:type_name -> meurpg.play.v1.PendingDamageStatus
-	145, // 422: meurpg.play.v1.TrapDamageDone.roll:type_name -> meurpg.play.v1.DiceRoll
-	49,  // 423: meurpg.play.v1.ReactionWindow.kind:type_name -> meurpg.play.v1.ReactionKind
-	50,  // 424: meurpg.play.v1.ReactionWindow.status:type_name -> meurpg.play.v1.ReactionWindowStatus
-	51,  // 425: meurpg.play.v1.ReactionWindow.closed_reason:type_name -> meurpg.play.v1.ReactionClosedReason
-	285, // 426: meurpg.play.v1.ReactionWindow.trigger:type_name -> meurpg.play.v1.ReactionTrigger
-	342, // 427: meurpg.play.v1.ReactionWindow.wait_began_at:type_name -> google.protobuf.Timestamp
-	287, // 428: meurpg.play.v1.ReactionWindow.shield:type_name -> meurpg.play.v1.ShieldPrompt
-	288, // 429: meurpg.play.v1.ReactionWindow.uncanny_dodge:type_name -> meurpg.play.v1.UncannyDodgePrompt
-	289, // 430: meurpg.play.v1.ReactionWindow.hellish_rebuke:type_name -> meurpg.play.v1.HellishRebukePrompt
-	292, // 431: meurpg.play.v1.ReactionWindow.counterspell:type_name -> meurpg.play.v1.CounterspellPrompt
-	293, // 432: meurpg.play.v1.ReactionWindow.cutting_words:type_name -> meurpg.play.v1.CuttingWordsPrompt
-	300, // 433: meurpg.play.v1.ReactionWindow.deflect_missiles:type_name -> meurpg.play.v1.DeflectMissilesPrompt
-	303, // 434: meurpg.play.v1.ReactionWindow.feather_fall:type_name -> meurpg.play.v1.FeatherFallPrompt
-	305, // 435: meurpg.play.v1.ReactionWindow.concentration_save:type_name -> meurpg.play.v1.ConcentrationSavePrompt
-	307, // 436: meurpg.play.v1.ReactionWindow.master_check:type_name -> meurpg.play.v1.MasterCheckPrompt
-	291, // 437: meurpg.play.v1.ReactionWindow.hellish_rebuke_save:type_name -> meurpg.play.v1.HellishRebukeSavePrompt
-	301, // 438: meurpg.play.v1.ReactionWindow.deflect_throw:type_name -> meurpg.play.v1.DeflectMissilesThrowPrompt
-	306, // 439: meurpg.play.v1.ReactionWindow.contest:type_name -> meurpg.play.v1.ContestPrompt
-	294, // 440: meurpg.play.v1.ReactionWindow.maneuver_reduce:type_name -> meurpg.play.v1.ManeuverReducePrompt
-	295, // 441: meurpg.play.v1.ReactionWindow.protection:type_name -> meurpg.play.v1.ProtectionPrompt
-	297, // 442: meurpg.play.v1.ReactionWindow.legendary_resistance:type_name -> meurpg.play.v1.LegendaryResistancePrompt
-	296, // 443: meurpg.play.v1.ReactionWindow.parry:type_name -> meurpg.play.v1.ParryPrompt
-	304, // 444: meurpg.play.v1.ReactionWindow.slow_fall:type_name -> meurpg.play.v1.SlowFallPrompt
-	375, // 445: meurpg.play.v1.ReactionWindow.effect_save:type_name -> meurpg.play.v1.EffectSavePrompt
-	53,  // 446: meurpg.play.v1.ReactionTrigger.roll_kind:type_name -> meurpg.play.v1.ReactionRollKind
-	286, // 447: meurpg.play.v1.ReactionTrigger.slot_effects:type_name -> meurpg.play.v1.SlotEffect
-	376, // 448: meurpg.play.v1.ReactionTrigger.feature_trigger:type_name -> meurpg.rules.v1.FeatureTriggerKind
-	347, // 449: meurpg.play.v1.SlotEffect.slot:type_name -> meurpg.rules.v1.SlotChoice
-	347, // 450: meurpg.play.v1.ShieldPrompt.slots:type_name -> meurpg.rules.v1.SlotChoice
-	290, // 451: meurpg.play.v1.HellishRebukePrompt.options:type_name -> meurpg.play.v1.HellishRebukeOption
-	347, // 452: meurpg.play.v1.HellishRebukeOption.slot:type_name -> meurpg.rules.v1.SlotChoice
-	347, // 453: meurpg.play.v1.CounterspellPrompt.slot_options:type_name -> meurpg.rules.v1.SlotChoice
-	53,  // 454: meurpg.play.v1.CuttingWordsPrompt.roll_kind:type_name -> meurpg.play.v1.ReactionRollKind
-	299, // 455: meurpg.play.v1.ManeuverReducePrompt.options:type_name -> meurpg.play.v1.ManeuverReduceOption
-	298, // 456: meurpg.play.v1.LegendaryResistancePrompt.offers:type_name -> meurpg.play.v1.LegendaryResistanceOffer
-	302, // 457: meurpg.play.v1.FeatherFallPrompt.falling:type_name -> meurpg.play.v1.FallingCreature
-	347, // 458: meurpg.play.v1.FeatherFallPrompt.slot_options:type_name -> meurpg.rules.v1.SlotChoice
-	52,  // 459: meurpg.play.v1.AnswerReactionRequest.answer:type_name -> meurpg.play.v1.ReactionChoice
-	196, // 460: meurpg.play.v1.AnswerReactionRequest.slot:type_name -> meurpg.play.v1.SpellSlot
-	197, // 461: meurpg.play.v1.AnswerReactionRequest.targets:type_name -> meurpg.play.v1.SpellTarget
-	344, // 462: meurpg.play.v1.AnswerReactionRequest.roll_mode:type_name -> meurpg.play.v1.RollMode
-	199, // 463: meurpg.play.v1.AnswerReactionRequest.ray_rolls:type_name -> meurpg.play.v1.RayRoll
-	346, // 464: meurpg.play.v1.AnswerReactionRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
-	56,  // 465: meurpg.play.v1.MarkReactionRollingResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 466: meurpg.play.v1.AnswerReactionResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	312, // 467: meurpg.play.v1.AnswerReactionResponse.result:type_name -> meurpg.play.v1.ReactionResult
-	177, // 468: meurpg.play.v1.AnswerReactionResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
-	49,  // 469: meurpg.play.v1.ReactionResult.kind:type_name -> meurpg.play.v1.ReactionKind
-	315, // 470: meurpg.play.v1.ReactionResult.shield:type_name -> meurpg.play.v1.ShieldResult
-	316, // 471: meurpg.play.v1.ReactionResult.uncanny_dodge:type_name -> meurpg.play.v1.UncannyDodgeResult
-	317, // 472: meurpg.play.v1.ReactionResult.hellish_rebuke:type_name -> meurpg.play.v1.HellishRebukeResult
-	318, // 473: meurpg.play.v1.ReactionResult.counterspell:type_name -> meurpg.play.v1.CounterspellResult
-	319, // 474: meurpg.play.v1.ReactionResult.cutting_words:type_name -> meurpg.play.v1.CuttingWordsResult
-	323, // 475: meurpg.play.v1.ReactionResult.deflect_missiles:type_name -> meurpg.play.v1.DeflectMissilesResult
-	324, // 476: meurpg.play.v1.ReactionResult.feather_fall:type_name -> meurpg.play.v1.FeatherFallResult
-	322, // 477: meurpg.play.v1.ReactionResult.maneuver_reduce:type_name -> meurpg.play.v1.ManeuverReduceResult
-	320, // 478: meurpg.play.v1.ReactionResult.protection:type_name -> meurpg.play.v1.ProtectionResult
-	321, // 479: meurpg.play.v1.ReactionResult.legendary_resistance:type_name -> meurpg.play.v1.LegendaryResistanceResult
-	314, // 480: meurpg.play.v1.ReactionResult.parry:type_name -> meurpg.play.v1.ParryResult
-	313, // 481: meurpg.play.v1.ReactionResult.slow_fall:type_name -> meurpg.play.v1.SlowFallResult
-	145, // 482: meurpg.play.v1.HellishRebukeResult.save:type_name -> meurpg.play.v1.DiceRoll
-	145, // 483: meurpg.play.v1.CounterspellResult.check:type_name -> meurpg.play.v1.DiceRoll
-	145, // 484: meurpg.play.v1.CuttingWordsResult.die:type_name -> meurpg.play.v1.DiceRoll
-	27,  // 485: meurpg.play.v1.CuttingWordsResult.outcome:type_name -> meurpg.play.v1.AttackOutcome
-	53,  // 486: meurpg.play.v1.CuttingWordsResult.roll_kind:type_name -> meurpg.play.v1.ReactionRollKind
-	145, // 487: meurpg.play.v1.ManeuverReduceResult.reduction:type_name -> meurpg.play.v1.DiceRoll
-	145, // 488: meurpg.play.v1.DeflectMissilesResult.reduction:type_name -> meurpg.play.v1.DiceRoll
-	56,  // 489: meurpg.play.v1.ResolveConcentrationSaveResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	327, // 490: meurpg.play.v1.ResolveConcentrationSaveResponse.result:type_name -> meurpg.play.v1.ConcentrationSaveResult
-	169, // 491: meurpg.play.v1.ResolveConcentrationSaveResponse.inspiration_offer:type_name -> meurpg.play.v1.OutsideInspirationOffer
-	167, // 492: meurpg.play.v1.ResolveConcentrationSaveResponse.lucky_offer:type_name -> meurpg.play.v1.LuckyOffer
-	177, // 493: meurpg.play.v1.ResolveConcentrationSaveResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
-	145, // 494: meurpg.play.v1.ConcentrationSaveResult.save:type_name -> meurpg.play.v1.DiceRoll
-	168, // 495: meurpg.play.v1.ConcentrationSaveResult.bonus_dice:type_name -> meurpg.play.v1.BonusDie
-	344, // 496: meurpg.play.v1.RequestRollModeRequest.roll_mode:type_name -> meurpg.play.v1.RollMode
-	56,  // 497: meurpg.play.v1.RequestRollModeResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	343, // 498: meurpg.play.v1.RequestRollModeResponse.request:type_name -> meurpg.play.v1.RollModeRequest
-	344, // 499: meurpg.play.v1.AnswerRollModeRequestRequest.decided_mode:type_name -> meurpg.play.v1.RollMode
-	56,  // 500: meurpg.play.v1.AnswerRollModeRequestResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 501: meurpg.play.v1.CancelRollModeRequestResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 502: meurpg.play.v1.RemoveDamagePartResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	146, // 503: meurpg.play.v1.RemoveDamagePartResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
-	56,  // 504: meurpg.play.v1.AnswerRageEndResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 505: meurpg.play.v1.EndRageResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	54,  // 506: meurpg.play.v1.CombatLogFeatureUsed.economy:type_name -> meurpg.play.v1.FeatureEconomy
-	84,  // 507: meurpg.play.v1.CombatService.StartEncounter:input_type -> meurpg.play.v1.StartEncounterRequest
-	86,  // 508: meurpg.play.v1.CombatService.GetStartRoster:input_type -> meurpg.play.v1.GetStartRosterRequest
-	90,  // 509: meurpg.play.v1.CombatService.GetEncounter:input_type -> meurpg.play.v1.GetEncounterRequest
-	92,  // 510: meurpg.play.v1.CombatService.SubmitInitiative:input_type -> meurpg.play.v1.SubmitInitiativeRequest
-	94,  // 511: meurpg.play.v1.CombatService.SetInitiativeOrder:input_type -> meurpg.play.v1.SetInitiativeOrderRequest
-	96,  // 512: meurpg.play.v1.CombatService.BeginCombat:input_type -> meurpg.play.v1.BeginCombatRequest
-	98,  // 513: meurpg.play.v1.CombatService.EndTurn:input_type -> meurpg.play.v1.EndTurnRequest
-	100, // 514: meurpg.play.v1.CombatService.MoveCombatant:input_type -> meurpg.play.v1.MoveCombatantRequest
-	110, // 515: meurpg.play.v1.CombatService.GetMoveOptions:input_type -> meurpg.play.v1.GetMoveOptionsRequest
-	102, // 516: meurpg.play.v1.CombatService.SpendMovement:input_type -> meurpg.play.v1.SpendMovementRequest
-	103, // 517: meurpg.play.v1.CombatService.StandUp:input_type -> meurpg.play.v1.StandUpRequest
-	106, // 518: meurpg.play.v1.CombatService.OfferOpportunity:input_type -> meurpg.play.v1.OfferOpportunityRequest
-	108, // 519: meurpg.play.v1.CombatService.WithdrawOpportunity:input_type -> meurpg.play.v1.WithdrawOpportunityRequest
-	115, // 520: meurpg.play.v1.CombatService.SetCombatantSide:input_type -> meurpg.play.v1.SetCombatantSideRequest
-	117, // 521: meurpg.play.v1.CombatService.SetConcentrationNameSeen:input_type -> meurpg.play.v1.SetConcentrationNameSeenRequest
-	119, // 522: meurpg.play.v1.CombatService.SetCombatantMount:input_type -> meurpg.play.v1.SetCombatantMountRequest
-	121, // 523: meurpg.play.v1.CombatService.MountCombatant:input_type -> meurpg.play.v1.MountCombatantRequest
-	123, // 524: meurpg.play.v1.CombatService.DismountCombatant:input_type -> meurpg.play.v1.DismountCombatantRequest
-	125, // 525: meurpg.play.v1.CombatService.RollMountSave:input_type -> meurpg.play.v1.RollMountSaveRequest
-	128, // 526: meurpg.play.v1.CombatService.SetCombatantCover:input_type -> meurpg.play.v1.SetCombatantCoverRequest
-	130, // 527: meurpg.play.v1.CombatService.SetCombatantHidden:input_type -> meurpg.play.v1.SetCombatantHiddenRequest
-	132, // 528: meurpg.play.v1.CombatService.SetMonsterReactionMode:input_type -> meurpg.play.v1.SetMonsterReactionModeRequest
-	135, // 529: meurpg.play.v1.CombatService.SetSunlight:input_type -> meurpg.play.v1.SetSunlightRequest
-	137, // 530: meurpg.play.v1.CombatService.AddCombatants:input_type -> meurpg.play.v1.AddCombatantsRequest
-	139, // 531: meurpg.play.v1.CombatService.AddMonsters:input_type -> meurpg.play.v1.AddMonstersRequest
-	141, // 532: meurpg.play.v1.CombatService.RemoveCombatant:input_type -> meurpg.play.v1.RemoveCombatantRequest
-	143, // 533: meurpg.play.v1.CombatService.EndEncounter:input_type -> meurpg.play.v1.EndEncounterRequest
-	148, // 534: meurpg.play.v1.CombatService.GetTurnOptions:input_type -> meurpg.play.v1.GetTurnOptionsRequest
-	160, // 535: meurpg.play.v1.CombatService.RollAttack:input_type -> meurpg.play.v1.RollAttackRequest
-	179, // 536: meurpg.play.v1.CombatService.RollDamage:input_type -> meurpg.play.v1.RollDamageRequest
-	181, // 537: meurpg.play.v1.CombatService.ApplyPendingDamage:input_type -> meurpg.play.v1.ApplyPendingDamageRequest
-	183, // 538: meurpg.play.v1.CombatService.DiscardPendingDamage:input_type -> meurpg.play.v1.DiscardPendingDamageRequest
-	185, // 539: meurpg.play.v1.CombatService.TakeAction:input_type -> meurpg.play.v1.TakeActionRequest
-	192, // 540: meurpg.play.v1.CombatService.AdjustCombatantHitPoints:input_type -> meurpg.play.v1.AdjustCombatantHitPointsRequest
-	194, // 541: meurpg.play.v1.CombatService.UndoLastAction:input_type -> meurpg.play.v1.UndoLastActionRequest
-	198, // 542: meurpg.play.v1.CombatService.CastSpell:input_type -> meurpg.play.v1.CastSpellRequest
-	216, // 543: meurpg.play.v1.CombatService.PreviewSpellArea:input_type -> meurpg.play.v1.PreviewSpellAreaRequest
-	206, // 544: meurpg.play.v1.CombatService.MoveSpellZone:input_type -> meurpg.play.v1.MoveSpellZoneRequest
-	211, // 545: meurpg.play.v1.CombatService.PreviewSpellZoneMove:input_type -> meurpg.play.v1.PreviewSpellZoneMoveRequest
-	213, // 546: meurpg.play.v1.CombatService.EndSpellZone:input_type -> meurpg.play.v1.EndSpellZoneRequest
-	208, // 547: meurpg.play.v1.CombatService.SetSpellZoneMembers:input_type -> meurpg.play.v1.SetSpellZoneMembersRequest
-	219, // 548: meurpg.play.v1.CombatService.ResolveHiddenReveal:input_type -> meurpg.play.v1.ResolveHiddenRevealRequest
-	227, // 549: meurpg.play.v1.CombatService.UseReaction:input_type -> meurpg.play.v1.UseReactionRequest
-	229, // 550: meurpg.play.v1.CombatService.DeclineReaction:input_type -> meurpg.play.v1.DeclineReactionRequest
-	231, // 551: meurpg.play.v1.CombatService.DeclineOpportunity:input_type -> meurpg.play.v1.DeclineOpportunityRequest
-	233, // 552: meurpg.play.v1.CombatService.SkipOpportunity:input_type -> meurpg.play.v1.SkipOpportunityRequest
-	235, // 553: meurpg.play.v1.CombatService.RollDeathSave:input_type -> meurpg.play.v1.RollDeathSaveRequest
-	238, // 554: meurpg.play.v1.CombatService.ConfirmDeath:input_type -> meurpg.play.v1.ConfirmDeathRequest
-	241, // 555: meurpg.play.v1.CombatService.SetCombatantConditions:input_type -> meurpg.play.v1.SetCombatantConditionsRequest
-	243, // 556: meurpg.play.v1.CombatService.EndConcentration:input_type -> meurpg.play.v1.EndConcentrationRequest
-	245, // 557: meurpg.play.v1.CombatService.EndCombatEffect:input_type -> meurpg.play.v1.EndCombatEffectRequest
-	308, // 558: meurpg.play.v1.CombatService.AnswerReaction:input_type -> meurpg.play.v1.AnswerReactionRequest
-	309, // 559: meurpg.play.v1.CombatService.MarkReactionRolling:input_type -> meurpg.play.v1.MarkReactionRollingRequest
-	325, // 560: meurpg.play.v1.CombatService.ResolveConcentrationSave:input_type -> meurpg.play.v1.ResolveConcentrationSaveRequest
-	247, // 561: meurpg.play.v1.CombatService.ListCombatLog:input_type -> meurpg.play.v1.ListCombatLogRequest
-	273, // 562: meurpg.play.v1.CombatService.GetCombatHighlights:input_type -> meurpg.play.v1.GetCombatHighlightsRequest
-	328, // 563: meurpg.play.v1.CombatService.RequestRollMode:input_type -> meurpg.play.v1.RequestRollModeRequest
-	330, // 564: meurpg.play.v1.CombatService.AnswerRollModeRequest:input_type -> meurpg.play.v1.AnswerRollModeRequestRequest
-	332, // 565: meurpg.play.v1.CombatService.CancelRollModeRequest:input_type -> meurpg.play.v1.CancelRollModeRequestRequest
-	334, // 566: meurpg.play.v1.CombatService.RemoveDamagePart:input_type -> meurpg.play.v1.RemoveDamagePartRequest
-	336, // 567: meurpg.play.v1.CombatService.AnswerRageEnd:input_type -> meurpg.play.v1.AnswerRageEndRequest
-	338, // 568: meurpg.play.v1.CombatService.EndRage:input_type -> meurpg.play.v1.EndRageRequest
-	60,  // 569: meurpg.play.v1.CombatService.UseHitRider:input_type -> meurpg.play.v1.UseHitRiderRequest
-	62,  // 570: meurpg.play.v1.CombatService.UseCreatureAction:input_type -> meurpg.play.v1.UseCreatureActionRequest
-	65,  // 571: meurpg.play.v1.CombatService.SpendLegendaryAction:input_type -> meurpg.play.v1.SpendLegendaryActionRequest
-	89,  // 572: meurpg.play.v1.CombatService.StartEncounter:output_type -> meurpg.play.v1.StartEncounterResponse
-	88,  // 573: meurpg.play.v1.CombatService.GetStartRoster:output_type -> meurpg.play.v1.GetStartRosterResponse
-	91,  // 574: meurpg.play.v1.CombatService.GetEncounter:output_type -> meurpg.play.v1.GetEncounterResponse
-	93,  // 575: meurpg.play.v1.CombatService.SubmitInitiative:output_type -> meurpg.play.v1.SubmitInitiativeResponse
-	95,  // 576: meurpg.play.v1.CombatService.SetInitiativeOrder:output_type -> meurpg.play.v1.SetInitiativeOrderResponse
-	97,  // 577: meurpg.play.v1.CombatService.BeginCombat:output_type -> meurpg.play.v1.BeginCombatResponse
-	99,  // 578: meurpg.play.v1.CombatService.EndTurn:output_type -> meurpg.play.v1.EndTurnResponse
-	101, // 579: meurpg.play.v1.CombatService.MoveCombatant:output_type -> meurpg.play.v1.MoveCombatantResponse
-	111, // 580: meurpg.play.v1.CombatService.GetMoveOptions:output_type -> meurpg.play.v1.GetMoveOptionsResponse
-	105, // 581: meurpg.play.v1.CombatService.SpendMovement:output_type -> meurpg.play.v1.SpendMovementResponse
-	104, // 582: meurpg.play.v1.CombatService.StandUp:output_type -> meurpg.play.v1.StandUpResponse
-	107, // 583: meurpg.play.v1.CombatService.OfferOpportunity:output_type -> meurpg.play.v1.OfferOpportunityResponse
-	109, // 584: meurpg.play.v1.CombatService.WithdrawOpportunity:output_type -> meurpg.play.v1.WithdrawOpportunityResponse
-	116, // 585: meurpg.play.v1.CombatService.SetCombatantSide:output_type -> meurpg.play.v1.SetCombatantSideResponse
-	118, // 586: meurpg.play.v1.CombatService.SetConcentrationNameSeen:output_type -> meurpg.play.v1.SetConcentrationNameSeenResponse
-	120, // 587: meurpg.play.v1.CombatService.SetCombatantMount:output_type -> meurpg.play.v1.SetCombatantMountResponse
-	122, // 588: meurpg.play.v1.CombatService.MountCombatant:output_type -> meurpg.play.v1.MountCombatantResponse
-	124, // 589: meurpg.play.v1.CombatService.DismountCombatant:output_type -> meurpg.play.v1.DismountCombatantResponse
-	126, // 590: meurpg.play.v1.CombatService.RollMountSave:output_type -> meurpg.play.v1.RollMountSaveResponse
-	129, // 591: meurpg.play.v1.CombatService.SetCombatantCover:output_type -> meurpg.play.v1.SetCombatantCoverResponse
-	131, // 592: meurpg.play.v1.CombatService.SetCombatantHidden:output_type -> meurpg.play.v1.SetCombatantHiddenResponse
-	133, // 593: meurpg.play.v1.CombatService.SetMonsterReactionMode:output_type -> meurpg.play.v1.SetMonsterReactionModeResponse
-	136, // 594: meurpg.play.v1.CombatService.SetSunlight:output_type -> meurpg.play.v1.SetSunlightResponse
-	138, // 595: meurpg.play.v1.CombatService.AddCombatants:output_type -> meurpg.play.v1.AddCombatantsResponse
-	140, // 596: meurpg.play.v1.CombatService.AddMonsters:output_type -> meurpg.play.v1.AddMonstersResponse
-	142, // 597: meurpg.play.v1.CombatService.RemoveCombatant:output_type -> meurpg.play.v1.RemoveCombatantResponse
-	144, // 598: meurpg.play.v1.CombatService.EndEncounter:output_type -> meurpg.play.v1.EndEncounterResponse
-	149, // 599: meurpg.play.v1.CombatService.GetTurnOptions:output_type -> meurpg.play.v1.GetTurnOptionsResponse
-	178, // 600: meurpg.play.v1.CombatService.RollAttack:output_type -> meurpg.play.v1.RollAttackResponse
-	180, // 601: meurpg.play.v1.CombatService.RollDamage:output_type -> meurpg.play.v1.RollDamageResponse
-	182, // 602: meurpg.play.v1.CombatService.ApplyPendingDamage:output_type -> meurpg.play.v1.ApplyPendingDamageResponse
-	184, // 603: meurpg.play.v1.CombatService.DiscardPendingDamage:output_type -> meurpg.play.v1.DiscardPendingDamageResponse
-	187, // 604: meurpg.play.v1.CombatService.TakeAction:output_type -> meurpg.play.v1.TakeActionResponse
-	193, // 605: meurpg.play.v1.CombatService.AdjustCombatantHitPoints:output_type -> meurpg.play.v1.AdjustCombatantHitPointsResponse
-	195, // 606: meurpg.play.v1.CombatService.UndoLastAction:output_type -> meurpg.play.v1.UndoLastActionResponse
-	225, // 607: meurpg.play.v1.CombatService.CastSpell:output_type -> meurpg.play.v1.CastSpellResponse
-	217, // 608: meurpg.play.v1.CombatService.PreviewSpellArea:output_type -> meurpg.play.v1.PreviewSpellAreaResponse
-	215, // 609: meurpg.play.v1.CombatService.MoveSpellZone:output_type -> meurpg.play.v1.MoveSpellZoneResponse
-	212, // 610: meurpg.play.v1.CombatService.PreviewSpellZoneMove:output_type -> meurpg.play.v1.PreviewSpellZoneMoveResponse
-	214, // 611: meurpg.play.v1.CombatService.EndSpellZone:output_type -> meurpg.play.v1.EndSpellZoneResponse
-	209, // 612: meurpg.play.v1.CombatService.SetSpellZoneMembers:output_type -> meurpg.play.v1.SetSpellZoneMembersResponse
-	220, // 613: meurpg.play.v1.CombatService.ResolveHiddenReveal:output_type -> meurpg.play.v1.ResolveHiddenRevealResponse
-	228, // 614: meurpg.play.v1.CombatService.UseReaction:output_type -> meurpg.play.v1.UseReactionResponse
-	230, // 615: meurpg.play.v1.CombatService.DeclineReaction:output_type -> meurpg.play.v1.DeclineReactionResponse
-	232, // 616: meurpg.play.v1.CombatService.DeclineOpportunity:output_type -> meurpg.play.v1.DeclineOpportunityResponse
-	234, // 617: meurpg.play.v1.CombatService.SkipOpportunity:output_type -> meurpg.play.v1.SkipOpportunityResponse
-	237, // 618: meurpg.play.v1.CombatService.RollDeathSave:output_type -> meurpg.play.v1.RollDeathSaveResponse
-	239, // 619: meurpg.play.v1.CombatService.ConfirmDeath:output_type -> meurpg.play.v1.ConfirmDeathResponse
-	242, // 620: meurpg.play.v1.CombatService.SetCombatantConditions:output_type -> meurpg.play.v1.SetCombatantConditionsResponse
-	244, // 621: meurpg.play.v1.CombatService.EndConcentration:output_type -> meurpg.play.v1.EndConcentrationResponse
-	246, // 622: meurpg.play.v1.CombatService.EndCombatEffect:output_type -> meurpg.play.v1.EndCombatEffectResponse
-	311, // 623: meurpg.play.v1.CombatService.AnswerReaction:output_type -> meurpg.play.v1.AnswerReactionResponse
-	310, // 624: meurpg.play.v1.CombatService.MarkReactionRolling:output_type -> meurpg.play.v1.MarkReactionRollingResponse
-	326, // 625: meurpg.play.v1.CombatService.ResolveConcentrationSave:output_type -> meurpg.play.v1.ResolveConcentrationSaveResponse
-	248, // 626: meurpg.play.v1.CombatService.ListCombatLog:output_type -> meurpg.play.v1.ListCombatLogResponse
-	277, // 627: meurpg.play.v1.CombatService.GetCombatHighlights:output_type -> meurpg.play.v1.GetCombatHighlightsResponse
-	329, // 628: meurpg.play.v1.CombatService.RequestRollMode:output_type -> meurpg.play.v1.RequestRollModeResponse
-	331, // 629: meurpg.play.v1.CombatService.AnswerRollModeRequest:output_type -> meurpg.play.v1.AnswerRollModeRequestResponse
-	333, // 630: meurpg.play.v1.CombatService.CancelRollModeRequest:output_type -> meurpg.play.v1.CancelRollModeRequestResponse
-	335, // 631: meurpg.play.v1.CombatService.RemoveDamagePart:output_type -> meurpg.play.v1.RemoveDamagePartResponse
-	337, // 632: meurpg.play.v1.CombatService.AnswerRageEnd:output_type -> meurpg.play.v1.AnswerRageEndResponse
-	339, // 633: meurpg.play.v1.CombatService.EndRage:output_type -> meurpg.play.v1.EndRageResponse
-	61,  // 634: meurpg.play.v1.CombatService.UseHitRider:output_type -> meurpg.play.v1.UseHitRiderResponse
-	67,  // 635: meurpg.play.v1.CombatService.UseCreatureAction:output_type -> meurpg.play.v1.UseCreatureActionResponse
-	66,  // 636: meurpg.play.v1.CombatService.SpendLegendaryAction:output_type -> meurpg.play.v1.SpendLegendaryActionResponse
-	572, // [572:637] is the sub-list for method output_type
-	507, // [507:572] is the sub-list for method input_type
-	507, // [507:507] is the sub-list for extension type_name
-	507, // [507:507] is the sub-list for extension extendee
-	0,   // [0:507] is the sub-list for field type_name
+	80,  // 73: meurpg.play.v1.Combatant.readied:type_name -> meurpg.play.v1.ReadiedAction
+	79,  // 74: meurpg.play.v1.Combatant.cutting_words:type_name -> meurpg.play.v1.CombatantCuttingWords
+	77,  // 75: meurpg.play.v1.Combatant.speeds_now:type_name -> meurpg.play.v1.CombatantSpeeds
+	355, // 76: meurpg.play.v1.Combatant.command_block:type_name -> meurpg.rules.v1.DisabledReasonCode
+	135, // 77: meurpg.play.v1.Combatant.squeezed_squares:type_name -> meurpg.play.v1.SunlightSquare
+	19,  // 78: meurpg.play.v1.Combatant.first_turn:type_name -> meurpg.play.v1.FirstTurn
+	356, // 79: meurpg.play.v1.CombatantCuttingWords.ask:type_name -> meurpg.characters.v1.CuttingWordsAsk
+	20,  // 80: meurpg.play.v1.ReadiedAction.kind:type_name -> meurpg.play.v1.ReadiedKind
+	21,  // 81: meurpg.play.v1.ReadiedAction.status:type_name -> meurpg.play.v1.ReadiedStatus
+	83,  // 82: meurpg.play.v1.LegendaryState.options:type_name -> meurpg.play.v1.LegendaryOption
+	84,  // 83: meurpg.play.v1.StartEncounterRequest.participants:type_name -> meurpg.play.v1.Participant
+	0,   // 84: meurpg.play.v1.StartEncounterRequest.mode:type_name -> meurpg.play.v1.EncounterMode
+	86,  // 85: meurpg.play.v1.StartEncounterRequest.monsters:type_name -> meurpg.play.v1.MonsterGroup
+	25,  // 86: meurpg.play.v1.StartEncounterRequest.monster_hit_points:type_name -> meurpg.play.v1.MonsterHitPoints
+	88,  // 87: meurpg.play.v1.GetStartRosterResponse.party:type_name -> meurpg.play.v1.StartRosterEntry
+	57,  // 88: meurpg.play.v1.StartEncounterResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 89: meurpg.play.v1.GetEncounterResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 90: meurpg.play.v1.SubmitInitiativeResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	178, // 91: meurpg.play.v1.SubmitInitiativeResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
+	57,  // 92: meurpg.play.v1.SetInitiativeOrderResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 93: meurpg.play.v1.BeginCombatResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 94: meurpg.play.v1.EndTurnResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	7,   // 95: meurpg.play.v1.MoveCombatantRequest.jump:type_name -> meurpg.play.v1.JumpKind
+	8,   // 96: meurpg.play.v1.MoveCombatantRequest.mode:type_name -> meurpg.play.v1.MoveMode
+	57,  // 97: meurpg.play.v1.MoveCombatantResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	7,   // 98: meurpg.play.v1.SpendMovementRequest.jump:type_name -> meurpg.play.v1.JumpKind
+	347, // 99: meurpg.play.v1.SpendMovementRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
+	347, // 100: meurpg.play.v1.StandUpRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
+	57,  // 101: meurpg.play.v1.StandUpResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 102: meurpg.play.v1.SpendMovementResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	347, // 103: meurpg.play.v1.OfferOpportunityRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
+	57,  // 104: meurpg.play.v1.OfferOpportunityResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 105: meurpg.play.v1.WithdrawOpportunityResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	7,   // 106: meurpg.play.v1.GetMoveOptionsRequest.jump:type_name -> meurpg.play.v1.JumpKind
+	8,   // 107: meurpg.play.v1.GetMoveOptionsRequest.mode:type_name -> meurpg.play.v1.MoveMode
+	114, // 108: meurpg.play.v1.GetMoveOptionsResponse.reachable:type_name -> meurpg.play.v1.ReachableSquare
+	115, // 109: meurpg.play.v1.GetMoveOptionsResponse.refused:type_name -> meurpg.play.v1.RefusedSquare
+	8,   // 110: meurpg.play.v1.GetMoveOptionsResponse.mode:type_name -> meurpg.play.v1.MoveMode
+	113, // 111: meurpg.play.v1.ReachableSquare.dragged_to:type_name -> meurpg.play.v1.DraggedSquare
+	23,  // 112: meurpg.play.v1.ReachableSquare.surface_extra:type_name -> meurpg.play.v1.SurfaceExtra
+	9,   // 113: meurpg.play.v1.RefusedSquare.reason:type_name -> meurpg.play.v1.MoveRefusal
+	4,   // 114: meurpg.play.v1.SetCombatantSideRequest.side:type_name -> meurpg.play.v1.CombatantSide
+	57,  // 115: meurpg.play.v1.SetCombatantSideResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 116: meurpg.play.v1.SetConcentrationNameSeenResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 117: meurpg.play.v1.SetCombatantMountResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 118: meurpg.play.v1.MountCombatantResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 119: meurpg.play.v1.DismountCombatantResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 120: meurpg.play.v1.RollMountSaveResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	128, // 121: meurpg.play.v1.RollMountSaveResponse.result:type_name -> meurpg.play.v1.MountSaveResult
+	178, // 122: meurpg.play.v1.RollMountSaveResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
+	146, // 123: meurpg.play.v1.MountSaveResult.save:type_name -> meurpg.play.v1.DiceRoll
+	169, // 124: meurpg.play.v1.MountSaveResult.bonus_dice:type_name -> meurpg.play.v1.BonusDie
+	5,   // 125: meurpg.play.v1.SetCombatantCoverRequest.cover:type_name -> meurpg.play.v1.CoverDegree
+	57,  // 126: meurpg.play.v1.SetCombatantCoverResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 127: meurpg.play.v1.SetCombatantHiddenResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 128: meurpg.play.v1.SetMonsterReactionModeResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	24,  // 129: meurpg.play.v1.SetSunlightRequest.scope:type_name -> meurpg.play.v1.SunlightScope
+	135, // 130: meurpg.play.v1.SetSunlightRequest.add_squares:type_name -> meurpg.play.v1.SunlightSquare
+	135, // 131: meurpg.play.v1.SetSunlightRequest.remove_squares:type_name -> meurpg.play.v1.SunlightSquare
+	57,  // 132: meurpg.play.v1.SetSunlightResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	84,  // 133: meurpg.play.v1.AddCombatantsRequest.participants:type_name -> meurpg.play.v1.Participant
+	57,  // 134: meurpg.play.v1.AddCombatantsResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	25,  // 135: meurpg.play.v1.AddMonstersRequest.hit_points:type_name -> meurpg.play.v1.MonsterHitPoints
+	57,  // 136: meurpg.play.v1.AddMonstersResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 137: meurpg.play.v1.RemoveCombatantResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 138: meurpg.play.v1.EndEncounterResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	357, // 139: meurpg.play.v1.DiceRoll.rerolled:type_name -> meurpg.play.v1.Reroll
+	358, // 140: meurpg.play.v1.DiceRoll.counted_dice:type_name -> meurpg.play.v1.CountedDie
+	359, // 141: meurpg.play.v1.DiceRoll.extra_dice:type_name -> meurpg.play.v1.ExtraDie
+	28,  // 142: meurpg.play.v1.PendingDamage.status:type_name -> meurpg.play.v1.PendingDamageStatus
+	146, // 143: meurpg.play.v1.PendingDamage.roll:type_name -> meurpg.play.v1.DiceRoll
+	26,  // 144: meurpg.play.v1.PendingDamage.critical_rule:type_name -> meurpg.play.v1.CriticalDamageRule
+	360, // 145: meurpg.play.v1.PendingDamage.parts:type_name -> meurpg.play.v1.DamagePart
+	361, // 146: meurpg.play.v1.PendingDamage.steps:type_name -> meurpg.play.v1.DamageStep
+	362, // 147: meurpg.play.v1.PendingDamage.part_rolls:type_name -> meurpg.play.v1.DamagePartRoll
+	148, // 148: meurpg.play.v1.PendingDamage.instant_death:type_name -> meurpg.play.v1.InstantDeath
+	363, // 149: meurpg.play.v1.GetTurnOptionsResponse.options:type_name -> meurpg.rules.v1.TurnOptions
+	156, // 150: meurpg.play.v1.GetTurnOptionsResponse.attack_targets:type_name -> meurpg.play.v1.AttackTargets
+	147, // 151: meurpg.play.v1.GetTurnOptionsResponse.pending_damages:type_name -> meurpg.play.v1.PendingDamage
+	154, // 152: meurpg.play.v1.GetTurnOptionsResponse.spell_targets:type_name -> meurpg.play.v1.SpellTargets
+	26,  // 153: meurpg.play.v1.GetTurnOptionsResponse.critical_rule:type_name -> meurpg.play.v1.CriticalDamageRule
+	364, // 154: meurpg.play.v1.GetTurnOptionsResponse.contest_attack_options:type_name -> meurpg.play.v1.ContestAttackOption
+	365, // 155: meurpg.play.v1.GetTurnOptionsResponse.contest_state:type_name -> meurpg.play.v1.ContestTurnState
+	152, // 156: meurpg.play.v1.GetTurnOptionsResponse.resource_targets:type_name -> meurpg.play.v1.ResourceTargets
+	366, // 157: meurpg.play.v1.GetTurnOptionsResponse.effect_notes:type_name -> meurpg.play.v1.EffectNote
+	367, // 158: meurpg.play.v1.GetTurnOptionsResponse.extra_action:type_name -> meurpg.play.v1.ExtraActionOption
+	151, // 159: meurpg.play.v1.GetTurnOptionsResponse.maneuver_dice:type_name -> meurpg.play.v1.ManeuverDieOption
+	152, // 160: meurpg.play.v1.GetTurnOptionsResponse.feature_targets:type_name -> meurpg.play.v1.ResourceTargets
+	157, // 161: meurpg.play.v1.GetTurnOptionsResponse.creature_action_targets:type_name -> meurpg.play.v1.CreatureActionTargets
+	368, // 162: meurpg.play.v1.ManeuverDieOption.die:type_name -> meurpg.rules.v1.RollDie
+	153, // 163: meurpg.play.v1.ResourceTargets.targets:type_name -> meurpg.play.v1.ResourceTarget
+	158, // 164: meurpg.play.v1.ResourceTarget.target:type_name -> meurpg.play.v1.TargetInReach
+	158, // 165: meurpg.play.v1.SpellTargets.targets:type_name -> meurpg.play.v1.TargetInReach
+	155, // 166: meurpg.play.v1.SpellTargets.darts:type_name -> meurpg.play.v1.DartsAtSlot
+	29,  // 167: meurpg.play.v1.SpellTargets.placement:type_name -> meurpg.play.v1.AreaPlacement
+	346, // 168: meurpg.play.v1.SpellTargets.area_shape:type_name -> meurpg.rules.v1.SpellAreaShape
+	160, // 169: meurpg.play.v1.SpellTargets.weapon_bonuses:type_name -> meurpg.play.v1.WeaponBonusAtSlot
+	158, // 170: meurpg.play.v1.AttackTargets.targets:type_name -> meurpg.play.v1.TargetInReach
+	158, // 171: meurpg.play.v1.CreatureActionTargets.targets:type_name -> meurpg.play.v1.TargetInReach
+	10,  // 172: meurpg.play.v1.TargetInReach.state:type_name -> meurpg.play.v1.CombatantState
+	5,   // 173: meurpg.play.v1.TargetInReach.cover:type_name -> meurpg.play.v1.CoverDegree
+	6,   // 174: meurpg.play.v1.TargetInReach.cover_source:type_name -> meurpg.play.v1.CoverSource
+	345, // 175: meurpg.play.v1.TargetInReach.roll_mode:type_name -> meurpg.play.v1.RollMode
+	349, // 176: meurpg.play.v1.TargetInReach.sources:type_name -> meurpg.play.v1.AdvantageSource
+	159, // 177: meurpg.play.v1.TargetInReach.weapon_choices:type_name -> meurpg.play.v1.WeaponChoice
+	345, // 178: meurpg.play.v1.RollAttackRequest.roll_mode:type_name -> meurpg.play.v1.RollMode
+	162, // 179: meurpg.play.v1.RollAttackRequest.power_attack_pin:type_name -> meurpg.play.v1.PowerAttackPin
+	347, // 180: meurpg.play.v1.RollAttackRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
+	163, // 181: meurpg.play.v1.RollAttackRequest.duplicate_pin:type_name -> meurpg.play.v1.DuplicatePin
+	164, // 182: meurpg.play.v1.DuplicatePin.readers:type_name -> meurpg.play.v1.DuplicateReaders
+	146, // 183: meurpg.play.v1.AttackRoll.d20:type_name -> meurpg.play.v1.DiceRoll
+	27,  // 184: meurpg.play.v1.AttackRoll.outcome:type_name -> meurpg.play.v1.AttackOutcome
+	5,   // 185: meurpg.play.v1.AttackRoll.cover:type_name -> meurpg.play.v1.CoverDegree
+	6,   // 186: meurpg.play.v1.AttackRoll.cover_source:type_name -> meurpg.play.v1.CoverSource
+	26,  // 187: meurpg.play.v1.AttackRoll.critical_rule:type_name -> meurpg.play.v1.CriticalDamageRule
+	169, // 188: meurpg.play.v1.AttackRoll.bonus_dice:type_name -> meurpg.play.v1.BonusDie
+	345, // 189: meurpg.play.v1.AttackRoll.mode:type_name -> meurpg.play.v1.RollMode
+	345, // 190: meurpg.play.v1.AttackRoll.suggested_mode:type_name -> meurpg.play.v1.RollMode
+	349, // 191: meurpg.play.v1.AttackRoll.sources:type_name -> meurpg.play.v1.AdvantageSource
+	369, // 192: meurpg.play.v1.AttackRoll.duplicate_roll:type_name -> meurpg.play.v1.DuplicateRoll
+	166, // 193: meurpg.play.v1.InspirationOffer.die:type_name -> meurpg.play.v1.InspirationDie
+	146, // 194: meurpg.play.v1.InspirationOffer.d20:type_name -> meurpg.play.v1.DiceRoll
+	146, // 195: meurpg.play.v1.LuckyOffer.d20:type_name -> meurpg.play.v1.DiceRoll
+	146, // 196: meurpg.play.v1.OutsideInspirationOffer.d20:type_name -> meurpg.play.v1.DiceRoll
+	173, // 197: meurpg.play.v1.CuttingWordsQuestion.asks:type_name -> meurpg.play.v1.NpcCheckAsk
+	31,  // 198: meurpg.play.v1.NpcCheckAsk.state:type_name -> meurpg.play.v1.NpcCheckAskState
+	30,  // 199: meurpg.play.v1.HeldRollOffer.kind:type_name -> meurpg.play.v1.HeldRollKind
+	146, // 200: meurpg.play.v1.HeldRollOffer.d20:type_name -> meurpg.play.v1.DiceRoll
+	171, // 201: meurpg.play.v1.HeldRollOffer.lucky:type_name -> meurpg.play.v1.LuckyQuestion
+	174, // 202: meurpg.play.v1.HeldRollOffer.die:type_name -> meurpg.play.v1.DieQuestion
+	175, // 203: meurpg.play.v1.HeldRollOffer.indomitable:type_name -> meurpg.play.v1.IndomitableQuestion
+	176, // 204: meurpg.play.v1.HeldRollOffer.stroke_of_luck:type_name -> meurpg.play.v1.StrokeOfLuckQuestion
+	177, // 205: meurpg.play.v1.HeldRollOffer.reroll:type_name -> meurpg.play.v1.RerollQuestion
+	172, // 206: meurpg.play.v1.HeldRollOffer.cutting_words:type_name -> meurpg.play.v1.CuttingWordsQuestion
+	343, // 207: meurpg.play.v1.HeldRollOffer.created_at:type_name -> google.protobuf.Timestamp
+	57,  // 208: meurpg.play.v1.RollAttackResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	165, // 209: meurpg.play.v1.RollAttackResponse.roll:type_name -> meurpg.play.v1.AttackRoll
+	147, // 210: meurpg.play.v1.RollAttackResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
+	167, // 211: meurpg.play.v1.RollAttackResponse.inspiration_offer:type_name -> meurpg.play.v1.InspirationOffer
+	168, // 212: meurpg.play.v1.RollAttackResponse.lucky_offer:type_name -> meurpg.play.v1.LuckyOffer
+	178, // 213: meurpg.play.v1.RollAttackResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
+	370, // 214: meurpg.play.v1.RollDamageRequest.selected_extras:type_name -> meurpg.play.v1.SelectedExtra
+	371, // 215: meurpg.play.v1.RollDamageRequest.typed_parts:type_name -> meurpg.play.v1.TypedPart
+	57,  // 216: meurpg.play.v1.RollDamageResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	147, // 217: meurpg.play.v1.RollDamageResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
+	147, // 218: meurpg.play.v1.RollDamageResponse.cast_pending_damages:type_name -> meurpg.play.v1.PendingDamage
+	57,  // 219: meurpg.play.v1.ApplyPendingDamageResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	147, // 220: meurpg.play.v1.ApplyPendingDamageResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
+	57,  // 221: meurpg.play.v1.DiscardPendingDamageResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	147, // 222: meurpg.play.v1.DiscardPendingDamageResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
+	187, // 223: meurpg.play.v1.TakeActionRequest.preserve_life:type_name -> meurpg.play.v1.PreserveLifeHeal
+	347, // 224: meurpg.play.v1.TakeActionRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
+	57,  // 225: meurpg.play.v1.TakeActionResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	146, // 226: meurpg.play.v1.TakeActionResponse.roll:type_name -> meurpg.play.v1.DiceRoll
+	190, // 227: meurpg.play.v1.TakeActionResponse.channel_divinity:type_name -> meurpg.play.v1.ChannelDivinityResult
+	191, // 228: meurpg.play.v1.ChannelDivinityResult.heals:type_name -> meurpg.play.v1.ChannelDivinityHeal
+	192, // 229: meurpg.play.v1.ChannelDivinityResult.turns:type_name -> meurpg.play.v1.ChannelDivinityTurn
+	57,  // 230: meurpg.play.v1.AdjustCombatantHitPointsResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 231: meurpg.play.v1.UndoLastActionResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	197, // 232: meurpg.play.v1.CastSpellRequest.slot:type_name -> meurpg.play.v1.SpellSlot
+	198, // 233: meurpg.play.v1.CastSpellRequest.targets:type_name -> meurpg.play.v1.SpellTarget
+	222, // 234: meurpg.play.v1.CastSpellRequest.summon:type_name -> meurpg.play.v1.SummonChoice
+	202, // 235: meurpg.play.v1.CastSpellRequest.metamagic:type_name -> meurpg.play.v1.MetamagicChoice
+	203, // 236: meurpg.play.v1.CastSpellRequest.origin:type_name -> meurpg.play.v1.SpellOrigin
+	204, // 237: meurpg.play.v1.CastSpellRequest.direction:type_name -> meurpg.play.v1.SpellDirection
+	345, // 238: meurpg.play.v1.CastSpellRequest.roll_mode:type_name -> meurpg.play.v1.RollMode
+	203, // 239: meurpg.play.v1.CastSpellRequest.destination:type_name -> meurpg.play.v1.SpellOrigin
+	201, // 240: meurpg.play.v1.CastSpellRequest.spell_options:type_name -> meurpg.play.v1.SpellOptionChoice
+	205, // 241: meurpg.play.v1.CastSpellRequest.wall:type_name -> meurpg.play.v1.SpellWall
+	200, // 242: meurpg.play.v1.CastSpellRequest.ray_rolls:type_name -> meurpg.play.v1.RayRoll
+	347, // 243: meurpg.play.v1.CastSpellRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
+	163, // 244: meurpg.play.v1.CastSpellRequest.duplicate_pin:type_name -> meurpg.play.v1.DuplicatePin
+	204, // 245: meurpg.play.v1.SpellWall.direction:type_name -> meurpg.play.v1.SpellDirection
+	32,  // 246: meurpg.play.v1.SpellWall.side:type_name -> meurpg.play.v1.WallSide
+	203, // 247: meurpg.play.v1.SpellArea.origin:type_name -> meurpg.play.v1.SpellOrigin
+	203, // 248: meurpg.play.v1.SpellArea.squares:type_name -> meurpg.play.v1.SpellOrigin
+	203, // 249: meurpg.play.v1.MoveSpellZoneRequest.origin:type_name -> meurpg.play.v1.SpellOrigin
+	347, // 250: meurpg.play.v1.MoveSpellZoneRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
+	208, // 251: meurpg.play.v1.SetSpellZoneMembersRequest.members:type_name -> meurpg.play.v1.SpellZoneMember
+	208, // 252: meurpg.play.v1.SetSpellZoneMembersRequest.seen:type_name -> meurpg.play.v1.SpellZoneMember
+	57,  // 253: meurpg.play.v1.SetSpellZoneMembersResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	211, // 254: meurpg.play.v1.SetSpellZoneMembersResponse.added:type_name -> meurpg.play.v1.SpellZoneMemberAdded
+	33,  // 255: meurpg.play.v1.SpellZoneMemberAdded.outcome:type_name -> meurpg.play.v1.SpellZoneMemberOutcome
+	203, // 256: meurpg.play.v1.PreviewSpellZoneMoveRequest.origin:type_name -> meurpg.play.v1.SpellOrigin
+	203, // 257: meurpg.play.v1.PreviewSpellZoneMoveResponse.origin:type_name -> meurpg.play.v1.SpellOrigin
+	203, // 258: meurpg.play.v1.PreviewSpellZoneMoveResponse.squares:type_name -> meurpg.play.v1.SpellOrigin
+	203, // 259: meurpg.play.v1.PreviewSpellZoneMoveResponse.near_squares:type_name -> meurpg.play.v1.SpellOrigin
+	57,  // 260: meurpg.play.v1.EndSpellZoneResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 261: meurpg.play.v1.MoveSpellZoneResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	197, // 262: meurpg.play.v1.PreviewSpellAreaRequest.slot:type_name -> meurpg.play.v1.SpellSlot
+	203, // 263: meurpg.play.v1.PreviewSpellAreaRequest.origin:type_name -> meurpg.play.v1.SpellOrigin
+	204, // 264: meurpg.play.v1.PreviewSpellAreaRequest.direction:type_name -> meurpg.play.v1.SpellDirection
+	205, // 265: meurpg.play.v1.PreviewSpellAreaRequest.wall:type_name -> meurpg.play.v1.SpellWall
+	203, // 266: meurpg.play.v1.PreviewSpellAreaResponse.origin:type_name -> meurpg.play.v1.SpellOrigin
+	203, // 267: meurpg.play.v1.PreviewSpellAreaResponse.squares:type_name -> meurpg.play.v1.SpellOrigin
+	219, // 268: meurpg.play.v1.PreviewSpellAreaResponse.targets:type_name -> meurpg.play.v1.AreaTarget
+	203, // 269: meurpg.play.v1.PreviewSpellAreaResponse.burning_squares:type_name -> meurpg.play.v1.SpellOrigin
+	203, // 270: meurpg.play.v1.PreviewSpellAreaResponse.near_squares:type_name -> meurpg.play.v1.SpellOrigin
+	10,  // 271: meurpg.play.v1.AreaTarget.state:type_name -> meurpg.play.v1.CombatantState
+	5,   // 272: meurpg.play.v1.AreaTarget.cover:type_name -> meurpg.play.v1.CoverDegree
+	6,   // 273: meurpg.play.v1.AreaTarget.cover_source:type_name -> meurpg.play.v1.CoverSource
+	57,  // 274: meurpg.play.v1.ResolveHiddenRevealResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	34,  // 275: meurpg.play.v1.SaveResult.outcome:type_name -> meurpg.play.v1.SaveOutcome
+	146, // 276: meurpg.play.v1.SaveResult.roll:type_name -> meurpg.play.v1.DiceRoll
+	345, // 277: meurpg.play.v1.SaveResult.mode:type_name -> meurpg.play.v1.RollMode
+	349, // 278: meurpg.play.v1.SaveResult.sources:type_name -> meurpg.play.v1.AdvantageSource
+	27,  // 279: meurpg.play.v1.SpellTargetResult.outcome:type_name -> meurpg.play.v1.AttackOutcome
+	146, // 280: meurpg.play.v1.SpellTargetResult.attack_roll:type_name -> meurpg.play.v1.DiceRoll
+	223, // 281: meurpg.play.v1.SpellTargetResult.save:type_name -> meurpg.play.v1.SaveResult
+	225, // 282: meurpg.play.v1.SpellTargetResult.effect:type_name -> meurpg.play.v1.SpellEffectResult
+	5,   // 283: meurpg.play.v1.SpellTargetResult.cover:type_name -> meurpg.play.v1.CoverDegree
+	6,   // 284: meurpg.play.v1.SpellTargetResult.cover_source:type_name -> meurpg.play.v1.CoverSource
+	345, // 285: meurpg.play.v1.SpellTargetResult.attack_mode:type_name -> meurpg.play.v1.RollMode
+	349, // 286: meurpg.play.v1.SpellTargetResult.attack_sources:type_name -> meurpg.play.v1.AdvantageSource
+	372, // 287: meurpg.play.v1.SpellTargetResult.lasting_effect:type_name -> meurpg.play.v1.LastingEffectOutcome
+	169, // 288: meurpg.play.v1.SpellTargetResult.bonus_dice:type_name -> meurpg.play.v1.BonusDie
+	369, // 289: meurpg.play.v1.SpellTargetResult.duplicate_roll:type_name -> meurpg.play.v1.DuplicateRoll
+	36,  // 290: meurpg.play.v1.SpellEffectResult.outcome:type_name -> meurpg.play.v1.SpellEffectOutcome
+	37,  // 291: meurpg.play.v1.SpellEffectResult.reason:type_name -> meurpg.play.v1.SpellEffectReason
+	38,  // 292: meurpg.play.v1.SpellEffectResult.gain:type_name -> meurpg.play.v1.SpellEffectGain
+	57,  // 293: meurpg.play.v1.CastSpellResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	227, // 294: meurpg.play.v1.CastSpellResponse.cast:type_name -> meurpg.play.v1.SpellCast
+	206, // 295: meurpg.play.v1.CastSpellResponse.area:type_name -> meurpg.play.v1.SpellArea
+	170, // 296: meurpg.play.v1.CastSpellResponse.inspiration_offer:type_name -> meurpg.play.v1.OutsideInspirationOffer
+	168, // 297: meurpg.play.v1.CastSpellResponse.lucky_offer:type_name -> meurpg.play.v1.LuckyOffer
+	178, // 298: meurpg.play.v1.CastSpellResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
+	197, // 299: meurpg.play.v1.SpellCast.slot:type_name -> meurpg.play.v1.SpellSlot
+	224, // 300: meurpg.play.v1.SpellCast.targets:type_name -> meurpg.play.v1.SpellTargetResult
+	147, // 301: meurpg.play.v1.SpellCast.pending_damages:type_name -> meurpg.play.v1.PendingDamage
+	35,  // 302: meurpg.play.v1.SpellCast.effect_kind:type_name -> meurpg.play.v1.SpellEffectKind
+	146, // 303: meurpg.play.v1.SpellCast.pool_roll:type_name -> meurpg.play.v1.DiceRoll
+	197, // 304: meurpg.play.v1.UseReactionRequest.slot:type_name -> meurpg.play.v1.SpellSlot
+	347, // 305: meurpg.play.v1.UseReactionRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
+	57,  // 306: meurpg.play.v1.UseReactionResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	39,  // 307: meurpg.play.v1.UseReactionResponse.outcome:type_name -> meurpg.play.v1.ReactionOutcome
+	147, // 308: meurpg.play.v1.UseReactionResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
+	57,  // 309: meurpg.play.v1.DeclineReactionResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 310: meurpg.play.v1.DeclineOpportunityResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 311: meurpg.play.v1.SkipOpportunityResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	146, // 312: meurpg.play.v1.DeathSave.roll:type_name -> meurpg.play.v1.DiceRoll
+	40,  // 313: meurpg.play.v1.DeathSave.outcome:type_name -> meurpg.play.v1.DeathSaveOutcome
+	169, // 314: meurpg.play.v1.DeathSave.bonus_dice:type_name -> meurpg.play.v1.BonusDie
+	189, // 315: meurpg.play.v1.DeathSave.hook:type_name -> meurpg.play.v1.HookResult
+	345, // 316: meurpg.play.v1.DeathSave.mode:type_name -> meurpg.play.v1.RollMode
+	349, // 317: meurpg.play.v1.DeathSave.sources:type_name -> meurpg.play.v1.AdvantageSource
+	57,  // 318: meurpg.play.v1.RollDeathSaveResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	237, // 319: meurpg.play.v1.RollDeathSaveResponse.death_save:type_name -> meurpg.play.v1.DeathSave
+	178, // 320: meurpg.play.v1.RollDeathSaveResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
+	57,  // 321: meurpg.play.v1.ConfirmDeathResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	241, // 322: meurpg.play.v1.SetCombatantConditionsRequest.conditions:type_name -> meurpg.play.v1.ConditionList
+	57,  // 323: meurpg.play.v1.SetCombatantConditionsResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 324: meurpg.play.v1.EndConcentrationResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	43,  // 325: meurpg.play.v1.EndCombatEffectRequest.effect:type_name -> meurpg.play.v1.CombatEffect
+	57,  // 326: meurpg.play.v1.EndCombatEffectResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	250, // 327: meurpg.play.v1.ListCombatLogResponse.rounds:type_name -> meurpg.play.v1.CombatLogRound
+	256, // 328: meurpg.play.v1.CombatLogRound.entries:type_name -> meurpg.play.v1.CombatLogEntry
+	373, // 329: meurpg.play.v1.CombatLogStateChange.kind:type_name -> meurpg.play.v1.CombatantStateKind
+	345, // 330: meurpg.play.v1.CombatLogModeChange.suggested_mode:type_name -> meurpg.play.v1.RollMode
+	345, // 331: meurpg.play.v1.CombatLogModeChange.mode:type_name -> meurpg.play.v1.RollMode
+	42,  // 332: meurpg.play.v1.CombatLogWildShape.end_reason:type_name -> meurpg.play.v1.WildShapeEndReason
+	41,  // 333: meurpg.play.v1.CombatLogEntry.kind:type_name -> meurpg.play.v1.CombatLogKind
+	343, // 334: meurpg.play.v1.CombatLogEntry.at:type_name -> google.protobuf.Timestamp
+	27,  // 335: meurpg.play.v1.CombatLogEntry.outcome:type_name -> meurpg.play.v1.AttackOutcome
+	146, // 336: meurpg.play.v1.CombatLogEntry.attack_roll:type_name -> meurpg.play.v1.DiceRoll
+	273, // 337: meurpg.play.v1.CombatLogEntry.damage:type_name -> meurpg.play.v1.CombatLogDamage
+	270, // 338: meurpg.play.v1.CombatLogEntry.spell:type_name -> meurpg.play.v1.CombatLogSpell
+	272, // 339: meurpg.play.v1.CombatLogEntry.death_save:type_name -> meurpg.play.v1.CombatLogDeathSave
+	5,   // 340: meurpg.play.v1.CombatLogEntry.cover:type_name -> meurpg.play.v1.CoverDegree
+	6,   // 341: meurpg.play.v1.CombatLogEntry.cover_source:type_name -> meurpg.play.v1.CoverSource
+	7,   // 342: meurpg.play.v1.CombatLogEntry.jump:type_name -> meurpg.play.v1.JumpKind
+	279, // 343: meurpg.play.v1.CombatLogEntry.trap:type_name -> meurpg.play.v1.TrapFiring
+	254, // 344: meurpg.play.v1.CombatLogEntry.wild_shape:type_name -> meurpg.play.v1.CombatLogWildShape
+	374, // 345: meurpg.play.v1.CombatLogEntry.contest:type_name -> meurpg.play.v1.CombatLogContest
+	269, // 346: meurpg.play.v1.CombatLogEntry.door:type_name -> meurpg.play.v1.CombatLogDoor
+	268, // 347: meurpg.play.v1.CombatLogEntry.monsters:type_name -> meurpg.play.v1.CombatLogMonster
+	260, // 348: meurpg.play.v1.CombatLogEntry.resource:type_name -> meurpg.play.v1.CombatLogResource
+	169, // 349: meurpg.play.v1.CombatLogEntry.bonus_dice:type_name -> meurpg.play.v1.BonusDie
+	252, // 350: meurpg.play.v1.CombatLogEntry.state:type_name -> meurpg.play.v1.CombatLogStateChange
+	253, // 351: meurpg.play.v1.CombatLogEntry.mode_change:type_name -> meurpg.play.v1.CombatLogModeChange
+	259, // 352: meurpg.play.v1.CombatLogEntry.effect_end:type_name -> meurpg.play.v1.CombatLogEffectEnd
+	261, // 353: meurpg.play.v1.CombatLogEntry.effect:type_name -> meurpg.play.v1.CombatLogEffect
+	70,  // 354: meurpg.play.v1.CombatLogEntry.hit_rider:type_name -> meurpg.play.v1.CombatLogHitRider
+	190, // 355: meurpg.play.v1.CombatLogEntry.channel_divinity:type_name -> meurpg.play.v1.ChannelDivinityResult
+	69,  // 356: meurpg.play.v1.CombatLogEntry.creature_action:type_name -> meurpg.play.v1.CombatLogCreatureAction
+	262, // 357: meurpg.play.v1.CombatLogEntry.legendary_spent:type_name -> meurpg.play.v1.CombatLogLegendarySpent
+	263, // 358: meurpg.play.v1.CombatLogEntry.recharge:type_name -> meurpg.play.v1.CombatLogRecharge
+	267, // 359: meurpg.play.v1.CombatLogEntry.gear_swapped:type_name -> meurpg.play.v1.CombatLogGearSwapped
+	264, // 360: meurpg.play.v1.CombatLogEntry.item_use:type_name -> meurpg.play.v1.ItemUseLogLine
+	265, // 361: meurpg.play.v1.CombatLogEntry.consumable_use:type_name -> meurpg.play.v1.ConsumableUseLogLine
+	266, // 362: meurpg.play.v1.CombatLogEntry.readied:type_name -> meurpg.play.v1.CombatLogReadied
+	266, // 363: meurpg.play.v1.CombatLogEntry.readied_fired:type_name -> meurpg.play.v1.CombatLogReadied
+	266, // 364: meurpg.play.v1.CombatLogEntry.readied_lost:type_name -> meurpg.play.v1.CombatLogReadied
+	341, // 365: meurpg.play.v1.CombatLogEntry.feature_used:type_name -> meurpg.play.v1.CombatLogFeatureUsed
+	251, // 366: meurpg.play.v1.CombatLogEntry.favor:type_name -> meurpg.play.v1.CombatLogFavor
+	255, // 367: meurpg.play.v1.CombatLogEntry.power_attack:type_name -> meurpg.play.v1.CombatLogPowerAttack
+	258, // 368: meurpg.play.v1.CombatLogEntry.mount_save:type_name -> meurpg.play.v1.CombatLogMountSave
+	347, // 369: meurpg.play.v1.CombatLogEntry.rules_passed:type_name -> meurpg.play.v1.MasterRule
+	369, // 370: meurpg.play.v1.CombatLogEntry.duplicate_roll:type_name -> meurpg.play.v1.DuplicateRoll
+	257, // 371: meurpg.play.v1.CombatLogEntry.zone_members:type_name -> meurpg.play.v1.CombatLogZoneMembers
+	13,  // 372: meurpg.play.v1.CombatLogMountSave.cause:type_name -> meurpg.play.v1.MountSaveCause
+	43,  // 373: meurpg.play.v1.CombatLogEffectEnd.effect:type_name -> meurpg.play.v1.CombatEffect
+	44,  // 374: meurpg.play.v1.CombatLogResource.cure:type_name -> meurpg.play.v1.LayOnHandsCureKind
+	45,  // 375: meurpg.play.v1.CombatLogEffect.change:type_name -> meurpg.play.v1.CombatLogEffectChange
+	357, // 376: meurpg.play.v1.CombatLogEffect.rerolled:type_name -> meurpg.play.v1.Reroll
+	46,  // 377: meurpg.play.v1.ItemUseLogLine.outcome:type_name -> meurpg.play.v1.ItemUseOutcome
+	375, // 378: meurpg.play.v1.ItemUseLogLine.lost:type_name -> meurpg.characters.v1.ItemLoss
+	47,  // 379: meurpg.play.v1.ConsumableUseLogLine.outcome:type_name -> meurpg.play.v1.ConsumableUseOutcome
+	376, // 380: meurpg.play.v1.ConsumableUseLogLine.kind:type_name -> meurpg.characters.v1.ConsumableKind
+	20,  // 381: meurpg.play.v1.CombatLogReadied.kind:type_name -> meurpg.play.v1.ReadiedKind
+	21,  // 382: meurpg.play.v1.CombatLogReadied.status:type_name -> meurpg.play.v1.ReadiedStatus
+	197, // 383: meurpg.play.v1.CombatLogSpell.slot:type_name -> meurpg.play.v1.SpellSlot
+	271, // 384: meurpg.play.v1.CombatLogSpell.targets:type_name -> meurpg.play.v1.CombatLogSpellTarget
+	35,  // 385: meurpg.play.v1.CombatLogSpell.effect_kind:type_name -> meurpg.play.v1.SpellEffectKind
+	146, // 386: meurpg.play.v1.CombatLogSpell.pool_roll:type_name -> meurpg.play.v1.DiceRoll
+	27,  // 387: meurpg.play.v1.CombatLogSpellTarget.outcome:type_name -> meurpg.play.v1.AttackOutcome
+	146, // 388: meurpg.play.v1.CombatLogSpellTarget.attack_roll:type_name -> meurpg.play.v1.DiceRoll
+	223, // 389: meurpg.play.v1.CombatLogSpellTarget.save:type_name -> meurpg.play.v1.SaveResult
+	273, // 390: meurpg.play.v1.CombatLogSpellTarget.damage:type_name -> meurpg.play.v1.CombatLogDamage
+	225, // 391: meurpg.play.v1.CombatLogSpellTarget.effect:type_name -> meurpg.play.v1.SpellEffectResult
+	5,   // 392: meurpg.play.v1.CombatLogSpellTarget.cover:type_name -> meurpg.play.v1.CoverDegree
+	6,   // 393: meurpg.play.v1.CombatLogSpellTarget.cover_source:type_name -> meurpg.play.v1.CoverSource
+	273, // 394: meurpg.play.v1.CombatLogSpellTarget.more_damages:type_name -> meurpg.play.v1.CombatLogDamage
+	369, // 395: meurpg.play.v1.CombatLogSpellTarget.duplicate_roll:type_name -> meurpg.play.v1.DuplicateRoll
+	146, // 396: meurpg.play.v1.CombatLogDeathSave.roll:type_name -> meurpg.play.v1.DiceRoll
+	40,  // 397: meurpg.play.v1.CombatLogDeathSave.outcome:type_name -> meurpg.play.v1.DeathSaveOutcome
+	189, // 398: meurpg.play.v1.CombatLogDeathSave.hook:type_name -> meurpg.play.v1.HookResult
+	345, // 399: meurpg.play.v1.CombatLogDeathSave.mode:type_name -> meurpg.play.v1.RollMode
+	349, // 400: meurpg.play.v1.CombatLogDeathSave.sources:type_name -> meurpg.play.v1.AdvantageSource
+	28,  // 401: meurpg.play.v1.CombatLogDamage.status:type_name -> meurpg.play.v1.PendingDamageStatus
+	146, // 402: meurpg.play.v1.CombatLogDamage.roll:type_name -> meurpg.play.v1.DiceRoll
+	26,  // 403: meurpg.play.v1.CombatLogDamage.critical_rule:type_name -> meurpg.play.v1.CriticalDamageRule
+	362, // 404: meurpg.play.v1.CombatLogDamage.parts:type_name -> meurpg.play.v1.DamagePartRoll
+	361, // 405: meurpg.play.v1.CombatLogDamage.steps:type_name -> meurpg.play.v1.DamageStep
+	189, // 406: meurpg.play.v1.CombatLogDamage.hook:type_name -> meurpg.play.v1.HookResult
+	48,  // 407: meurpg.play.v1.HighlightCategory.kind:type_name -> meurpg.play.v1.HighlightKind
+	275, // 408: meurpg.play.v1.HighlightCategory.winners:type_name -> meurpg.play.v1.HighlightWinner
+	276, // 409: meurpg.play.v1.GetCombatHighlightsResponse.categories:type_name -> meurpg.play.v1.HighlightCategory
+	277, // 410: meurpg.play.v1.GetCombatHighlightsResponse.characters:type_name -> meurpg.play.v1.CharacterHighlights
+	280, // 411: meurpg.play.v1.TrapFiring.caught:type_name -> meurpg.play.v1.TrapCaught
+	281, // 412: meurpg.play.v1.TrapCaught.attacks:type_name -> meurpg.play.v1.TrapAttackRoll
+	282, // 413: meurpg.play.v1.TrapCaught.save:type_name -> meurpg.play.v1.TrapSaveRoll
+	283, // 414: meurpg.play.v1.TrapCaught.damages:type_name -> meurpg.play.v1.TrapDamageDone
+	282, // 415: meurpg.play.v1.TrapCaught.saves:type_name -> meurpg.play.v1.TrapSaveRoll
+	146, // 416: meurpg.play.v1.TrapAttackRoll.roll:type_name -> meurpg.play.v1.DiceRoll
+	27,  // 417: meurpg.play.v1.TrapAttackRoll.outcome:type_name -> meurpg.play.v1.AttackOutcome
+	345, // 418: meurpg.play.v1.TrapAttackRoll.mode:type_name -> meurpg.play.v1.RollMode
+	349, // 419: meurpg.play.v1.TrapAttackRoll.sources:type_name -> meurpg.play.v1.AdvantageSource
+	34,  // 420: meurpg.play.v1.TrapSaveRoll.outcome:type_name -> meurpg.play.v1.SaveOutcome
+	146, // 421: meurpg.play.v1.TrapSaveRoll.roll:type_name -> meurpg.play.v1.DiceRoll
+	345, // 422: meurpg.play.v1.TrapSaveRoll.mode:type_name -> meurpg.play.v1.RollMode
+	349, // 423: meurpg.play.v1.TrapSaveRoll.sources:type_name -> meurpg.play.v1.AdvantageSource
+	28,  // 424: meurpg.play.v1.TrapDamageDone.status:type_name -> meurpg.play.v1.PendingDamageStatus
+	146, // 425: meurpg.play.v1.TrapDamageDone.roll:type_name -> meurpg.play.v1.DiceRoll
+	49,  // 426: meurpg.play.v1.ReactionWindow.kind:type_name -> meurpg.play.v1.ReactionKind
+	50,  // 427: meurpg.play.v1.ReactionWindow.status:type_name -> meurpg.play.v1.ReactionWindowStatus
+	51,  // 428: meurpg.play.v1.ReactionWindow.closed_reason:type_name -> meurpg.play.v1.ReactionClosedReason
+	286, // 429: meurpg.play.v1.ReactionWindow.trigger:type_name -> meurpg.play.v1.ReactionTrigger
+	54,  // 430: meurpg.play.v1.ReactionWindow.busy:type_name -> meurpg.play.v1.ReactionBusy
+	343, // 431: meurpg.play.v1.ReactionWindow.wait_began_at:type_name -> google.protobuf.Timestamp
+	288, // 432: meurpg.play.v1.ReactionWindow.shield:type_name -> meurpg.play.v1.ShieldPrompt
+	289, // 433: meurpg.play.v1.ReactionWindow.uncanny_dodge:type_name -> meurpg.play.v1.UncannyDodgePrompt
+	290, // 434: meurpg.play.v1.ReactionWindow.hellish_rebuke:type_name -> meurpg.play.v1.HellishRebukePrompt
+	293, // 435: meurpg.play.v1.ReactionWindow.counterspell:type_name -> meurpg.play.v1.CounterspellPrompt
+	294, // 436: meurpg.play.v1.ReactionWindow.cutting_words:type_name -> meurpg.play.v1.CuttingWordsPrompt
+	301, // 437: meurpg.play.v1.ReactionWindow.deflect_missiles:type_name -> meurpg.play.v1.DeflectMissilesPrompt
+	304, // 438: meurpg.play.v1.ReactionWindow.feather_fall:type_name -> meurpg.play.v1.FeatherFallPrompt
+	306, // 439: meurpg.play.v1.ReactionWindow.concentration_save:type_name -> meurpg.play.v1.ConcentrationSavePrompt
+	308, // 440: meurpg.play.v1.ReactionWindow.master_check:type_name -> meurpg.play.v1.MasterCheckPrompt
+	292, // 441: meurpg.play.v1.ReactionWindow.hellish_rebuke_save:type_name -> meurpg.play.v1.HellishRebukeSavePrompt
+	302, // 442: meurpg.play.v1.ReactionWindow.deflect_throw:type_name -> meurpg.play.v1.DeflectMissilesThrowPrompt
+	307, // 443: meurpg.play.v1.ReactionWindow.contest:type_name -> meurpg.play.v1.ContestPrompt
+	295, // 444: meurpg.play.v1.ReactionWindow.maneuver_reduce:type_name -> meurpg.play.v1.ManeuverReducePrompt
+	296, // 445: meurpg.play.v1.ReactionWindow.protection:type_name -> meurpg.play.v1.ProtectionPrompt
+	298, // 446: meurpg.play.v1.ReactionWindow.legendary_resistance:type_name -> meurpg.play.v1.LegendaryResistancePrompt
+	297, // 447: meurpg.play.v1.ReactionWindow.parry:type_name -> meurpg.play.v1.ParryPrompt
+	305, // 448: meurpg.play.v1.ReactionWindow.slow_fall:type_name -> meurpg.play.v1.SlowFallPrompt
+	377, // 449: meurpg.play.v1.ReactionWindow.effect_save:type_name -> meurpg.play.v1.EffectSavePrompt
+	53,  // 450: meurpg.play.v1.ReactionTrigger.roll_kind:type_name -> meurpg.play.v1.ReactionRollKind
+	287, // 451: meurpg.play.v1.ReactionTrigger.slot_effects:type_name -> meurpg.play.v1.SlotEffect
+	378, // 452: meurpg.play.v1.ReactionTrigger.feature_trigger:type_name -> meurpg.rules.v1.FeatureTriggerKind
+	348, // 453: meurpg.play.v1.SlotEffect.slot:type_name -> meurpg.rules.v1.SlotChoice
+	348, // 454: meurpg.play.v1.ShieldPrompt.slots:type_name -> meurpg.rules.v1.SlotChoice
+	291, // 455: meurpg.play.v1.HellishRebukePrompt.options:type_name -> meurpg.play.v1.HellishRebukeOption
+	348, // 456: meurpg.play.v1.HellishRebukeOption.slot:type_name -> meurpg.rules.v1.SlotChoice
+	348, // 457: meurpg.play.v1.CounterspellPrompt.slot_options:type_name -> meurpg.rules.v1.SlotChoice
+	53,  // 458: meurpg.play.v1.CuttingWordsPrompt.roll_kind:type_name -> meurpg.play.v1.ReactionRollKind
+	300, // 459: meurpg.play.v1.ManeuverReducePrompt.options:type_name -> meurpg.play.v1.ManeuverReduceOption
+	299, // 460: meurpg.play.v1.LegendaryResistancePrompt.offers:type_name -> meurpg.play.v1.LegendaryResistanceOffer
+	303, // 461: meurpg.play.v1.FeatherFallPrompt.falling:type_name -> meurpg.play.v1.FallingCreature
+	348, // 462: meurpg.play.v1.FeatherFallPrompt.slot_options:type_name -> meurpg.rules.v1.SlotChoice
+	52,  // 463: meurpg.play.v1.AnswerReactionRequest.answer:type_name -> meurpg.play.v1.ReactionChoice
+	197, // 464: meurpg.play.v1.AnswerReactionRequest.slot:type_name -> meurpg.play.v1.SpellSlot
+	198, // 465: meurpg.play.v1.AnswerReactionRequest.targets:type_name -> meurpg.play.v1.SpellTarget
+	345, // 466: meurpg.play.v1.AnswerReactionRequest.roll_mode:type_name -> meurpg.play.v1.RollMode
+	200, // 467: meurpg.play.v1.AnswerReactionRequest.ray_rolls:type_name -> meurpg.play.v1.RayRoll
+	347, // 468: meurpg.play.v1.AnswerReactionRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
+	54,  // 469: meurpg.play.v1.MarkReactionRollingRequest.busy:type_name -> meurpg.play.v1.ReactionBusy
+	57,  // 470: meurpg.play.v1.MarkReactionRollingResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 471: meurpg.play.v1.AnswerReactionResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	313, // 472: meurpg.play.v1.AnswerReactionResponse.result:type_name -> meurpg.play.v1.ReactionResult
+	178, // 473: meurpg.play.v1.AnswerReactionResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
+	165, // 474: meurpg.play.v1.AnswerReactionResponse.attack_roll:type_name -> meurpg.play.v1.AttackRoll
+	147, // 475: meurpg.play.v1.AnswerReactionResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
+	227, // 476: meurpg.play.v1.AnswerReactionResponse.cast:type_name -> meurpg.play.v1.SpellCast
+	49,  // 477: meurpg.play.v1.ReactionResult.kind:type_name -> meurpg.play.v1.ReactionKind
+	316, // 478: meurpg.play.v1.ReactionResult.shield:type_name -> meurpg.play.v1.ShieldResult
+	317, // 479: meurpg.play.v1.ReactionResult.uncanny_dodge:type_name -> meurpg.play.v1.UncannyDodgeResult
+	318, // 480: meurpg.play.v1.ReactionResult.hellish_rebuke:type_name -> meurpg.play.v1.HellishRebukeResult
+	319, // 481: meurpg.play.v1.ReactionResult.counterspell:type_name -> meurpg.play.v1.CounterspellResult
+	320, // 482: meurpg.play.v1.ReactionResult.cutting_words:type_name -> meurpg.play.v1.CuttingWordsResult
+	324, // 483: meurpg.play.v1.ReactionResult.deflect_missiles:type_name -> meurpg.play.v1.DeflectMissilesResult
+	325, // 484: meurpg.play.v1.ReactionResult.feather_fall:type_name -> meurpg.play.v1.FeatherFallResult
+	323, // 485: meurpg.play.v1.ReactionResult.maneuver_reduce:type_name -> meurpg.play.v1.ManeuverReduceResult
+	321, // 486: meurpg.play.v1.ReactionResult.protection:type_name -> meurpg.play.v1.ProtectionResult
+	322, // 487: meurpg.play.v1.ReactionResult.legendary_resistance:type_name -> meurpg.play.v1.LegendaryResistanceResult
+	315, // 488: meurpg.play.v1.ReactionResult.parry:type_name -> meurpg.play.v1.ParryResult
+	314, // 489: meurpg.play.v1.ReactionResult.slow_fall:type_name -> meurpg.play.v1.SlowFallResult
+	146, // 490: meurpg.play.v1.HellishRebukeResult.save:type_name -> meurpg.play.v1.DiceRoll
+	146, // 491: meurpg.play.v1.CounterspellResult.check:type_name -> meurpg.play.v1.DiceRoll
+	146, // 492: meurpg.play.v1.CuttingWordsResult.die:type_name -> meurpg.play.v1.DiceRoll
+	27,  // 493: meurpg.play.v1.CuttingWordsResult.outcome:type_name -> meurpg.play.v1.AttackOutcome
+	53,  // 494: meurpg.play.v1.CuttingWordsResult.roll_kind:type_name -> meurpg.play.v1.ReactionRollKind
+	146, // 495: meurpg.play.v1.ManeuverReduceResult.reduction:type_name -> meurpg.play.v1.DiceRoll
+	146, // 496: meurpg.play.v1.DeflectMissilesResult.reduction:type_name -> meurpg.play.v1.DiceRoll
+	57,  // 497: meurpg.play.v1.ResolveConcentrationSaveResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	328, // 498: meurpg.play.v1.ResolveConcentrationSaveResponse.result:type_name -> meurpg.play.v1.ConcentrationSaveResult
+	170, // 499: meurpg.play.v1.ResolveConcentrationSaveResponse.inspiration_offer:type_name -> meurpg.play.v1.OutsideInspirationOffer
+	168, // 500: meurpg.play.v1.ResolveConcentrationSaveResponse.lucky_offer:type_name -> meurpg.play.v1.LuckyOffer
+	178, // 501: meurpg.play.v1.ResolveConcentrationSaveResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
+	146, // 502: meurpg.play.v1.ConcentrationSaveResult.save:type_name -> meurpg.play.v1.DiceRoll
+	169, // 503: meurpg.play.v1.ConcentrationSaveResult.bonus_dice:type_name -> meurpg.play.v1.BonusDie
+	345, // 504: meurpg.play.v1.RequestRollModeRequest.roll_mode:type_name -> meurpg.play.v1.RollMode
+	57,  // 505: meurpg.play.v1.RequestRollModeResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	344, // 506: meurpg.play.v1.RequestRollModeResponse.request:type_name -> meurpg.play.v1.RollModeRequest
+	345, // 507: meurpg.play.v1.AnswerRollModeRequestRequest.decided_mode:type_name -> meurpg.play.v1.RollMode
+	57,  // 508: meurpg.play.v1.AnswerRollModeRequestResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 509: meurpg.play.v1.CancelRollModeRequestResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 510: meurpg.play.v1.RemoveDamagePartResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	147, // 511: meurpg.play.v1.RemoveDamagePartResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
+	57,  // 512: meurpg.play.v1.AnswerRageEndResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 513: meurpg.play.v1.EndRageResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	55,  // 514: meurpg.play.v1.CombatLogFeatureUsed.economy:type_name -> meurpg.play.v1.FeatureEconomy
+	85,  // 515: meurpg.play.v1.CombatService.StartEncounter:input_type -> meurpg.play.v1.StartEncounterRequest
+	87,  // 516: meurpg.play.v1.CombatService.GetStartRoster:input_type -> meurpg.play.v1.GetStartRosterRequest
+	91,  // 517: meurpg.play.v1.CombatService.GetEncounter:input_type -> meurpg.play.v1.GetEncounterRequest
+	93,  // 518: meurpg.play.v1.CombatService.SubmitInitiative:input_type -> meurpg.play.v1.SubmitInitiativeRequest
+	95,  // 519: meurpg.play.v1.CombatService.SetInitiativeOrder:input_type -> meurpg.play.v1.SetInitiativeOrderRequest
+	97,  // 520: meurpg.play.v1.CombatService.BeginCombat:input_type -> meurpg.play.v1.BeginCombatRequest
+	99,  // 521: meurpg.play.v1.CombatService.EndTurn:input_type -> meurpg.play.v1.EndTurnRequest
+	101, // 522: meurpg.play.v1.CombatService.MoveCombatant:input_type -> meurpg.play.v1.MoveCombatantRequest
+	111, // 523: meurpg.play.v1.CombatService.GetMoveOptions:input_type -> meurpg.play.v1.GetMoveOptionsRequest
+	103, // 524: meurpg.play.v1.CombatService.SpendMovement:input_type -> meurpg.play.v1.SpendMovementRequest
+	104, // 525: meurpg.play.v1.CombatService.StandUp:input_type -> meurpg.play.v1.StandUpRequest
+	107, // 526: meurpg.play.v1.CombatService.OfferOpportunity:input_type -> meurpg.play.v1.OfferOpportunityRequest
+	109, // 527: meurpg.play.v1.CombatService.WithdrawOpportunity:input_type -> meurpg.play.v1.WithdrawOpportunityRequest
+	116, // 528: meurpg.play.v1.CombatService.SetCombatantSide:input_type -> meurpg.play.v1.SetCombatantSideRequest
+	118, // 529: meurpg.play.v1.CombatService.SetConcentrationNameSeen:input_type -> meurpg.play.v1.SetConcentrationNameSeenRequest
+	120, // 530: meurpg.play.v1.CombatService.SetCombatantMount:input_type -> meurpg.play.v1.SetCombatantMountRequest
+	122, // 531: meurpg.play.v1.CombatService.MountCombatant:input_type -> meurpg.play.v1.MountCombatantRequest
+	124, // 532: meurpg.play.v1.CombatService.DismountCombatant:input_type -> meurpg.play.v1.DismountCombatantRequest
+	126, // 533: meurpg.play.v1.CombatService.RollMountSave:input_type -> meurpg.play.v1.RollMountSaveRequest
+	129, // 534: meurpg.play.v1.CombatService.SetCombatantCover:input_type -> meurpg.play.v1.SetCombatantCoverRequest
+	131, // 535: meurpg.play.v1.CombatService.SetCombatantHidden:input_type -> meurpg.play.v1.SetCombatantHiddenRequest
+	133, // 536: meurpg.play.v1.CombatService.SetMonsterReactionMode:input_type -> meurpg.play.v1.SetMonsterReactionModeRequest
+	136, // 537: meurpg.play.v1.CombatService.SetSunlight:input_type -> meurpg.play.v1.SetSunlightRequest
+	138, // 538: meurpg.play.v1.CombatService.AddCombatants:input_type -> meurpg.play.v1.AddCombatantsRequest
+	140, // 539: meurpg.play.v1.CombatService.AddMonsters:input_type -> meurpg.play.v1.AddMonstersRequest
+	142, // 540: meurpg.play.v1.CombatService.RemoveCombatant:input_type -> meurpg.play.v1.RemoveCombatantRequest
+	144, // 541: meurpg.play.v1.CombatService.EndEncounter:input_type -> meurpg.play.v1.EndEncounterRequest
+	149, // 542: meurpg.play.v1.CombatService.GetTurnOptions:input_type -> meurpg.play.v1.GetTurnOptionsRequest
+	161, // 543: meurpg.play.v1.CombatService.RollAttack:input_type -> meurpg.play.v1.RollAttackRequest
+	180, // 544: meurpg.play.v1.CombatService.RollDamage:input_type -> meurpg.play.v1.RollDamageRequest
+	182, // 545: meurpg.play.v1.CombatService.ApplyPendingDamage:input_type -> meurpg.play.v1.ApplyPendingDamageRequest
+	184, // 546: meurpg.play.v1.CombatService.DiscardPendingDamage:input_type -> meurpg.play.v1.DiscardPendingDamageRequest
+	186, // 547: meurpg.play.v1.CombatService.TakeAction:input_type -> meurpg.play.v1.TakeActionRequest
+	193, // 548: meurpg.play.v1.CombatService.AdjustCombatantHitPoints:input_type -> meurpg.play.v1.AdjustCombatantHitPointsRequest
+	195, // 549: meurpg.play.v1.CombatService.UndoLastAction:input_type -> meurpg.play.v1.UndoLastActionRequest
+	199, // 550: meurpg.play.v1.CombatService.CastSpell:input_type -> meurpg.play.v1.CastSpellRequest
+	217, // 551: meurpg.play.v1.CombatService.PreviewSpellArea:input_type -> meurpg.play.v1.PreviewSpellAreaRequest
+	207, // 552: meurpg.play.v1.CombatService.MoveSpellZone:input_type -> meurpg.play.v1.MoveSpellZoneRequest
+	212, // 553: meurpg.play.v1.CombatService.PreviewSpellZoneMove:input_type -> meurpg.play.v1.PreviewSpellZoneMoveRequest
+	214, // 554: meurpg.play.v1.CombatService.EndSpellZone:input_type -> meurpg.play.v1.EndSpellZoneRequest
+	209, // 555: meurpg.play.v1.CombatService.SetSpellZoneMembers:input_type -> meurpg.play.v1.SetSpellZoneMembersRequest
+	220, // 556: meurpg.play.v1.CombatService.ResolveHiddenReveal:input_type -> meurpg.play.v1.ResolveHiddenRevealRequest
+	228, // 557: meurpg.play.v1.CombatService.UseReaction:input_type -> meurpg.play.v1.UseReactionRequest
+	230, // 558: meurpg.play.v1.CombatService.DeclineReaction:input_type -> meurpg.play.v1.DeclineReactionRequest
+	232, // 559: meurpg.play.v1.CombatService.DeclineOpportunity:input_type -> meurpg.play.v1.DeclineOpportunityRequest
+	234, // 560: meurpg.play.v1.CombatService.SkipOpportunity:input_type -> meurpg.play.v1.SkipOpportunityRequest
+	236, // 561: meurpg.play.v1.CombatService.RollDeathSave:input_type -> meurpg.play.v1.RollDeathSaveRequest
+	239, // 562: meurpg.play.v1.CombatService.ConfirmDeath:input_type -> meurpg.play.v1.ConfirmDeathRequest
+	242, // 563: meurpg.play.v1.CombatService.SetCombatantConditions:input_type -> meurpg.play.v1.SetCombatantConditionsRequest
+	244, // 564: meurpg.play.v1.CombatService.EndConcentration:input_type -> meurpg.play.v1.EndConcentrationRequest
+	246, // 565: meurpg.play.v1.CombatService.EndCombatEffect:input_type -> meurpg.play.v1.EndCombatEffectRequest
+	309, // 566: meurpg.play.v1.CombatService.AnswerReaction:input_type -> meurpg.play.v1.AnswerReactionRequest
+	310, // 567: meurpg.play.v1.CombatService.MarkReactionRolling:input_type -> meurpg.play.v1.MarkReactionRollingRequest
+	326, // 568: meurpg.play.v1.CombatService.ResolveConcentrationSave:input_type -> meurpg.play.v1.ResolveConcentrationSaveRequest
+	248, // 569: meurpg.play.v1.CombatService.ListCombatLog:input_type -> meurpg.play.v1.ListCombatLogRequest
+	274, // 570: meurpg.play.v1.CombatService.GetCombatHighlights:input_type -> meurpg.play.v1.GetCombatHighlightsRequest
+	329, // 571: meurpg.play.v1.CombatService.RequestRollMode:input_type -> meurpg.play.v1.RequestRollModeRequest
+	331, // 572: meurpg.play.v1.CombatService.AnswerRollModeRequest:input_type -> meurpg.play.v1.AnswerRollModeRequestRequest
+	333, // 573: meurpg.play.v1.CombatService.CancelRollModeRequest:input_type -> meurpg.play.v1.CancelRollModeRequestRequest
+	335, // 574: meurpg.play.v1.CombatService.RemoveDamagePart:input_type -> meurpg.play.v1.RemoveDamagePartRequest
+	337, // 575: meurpg.play.v1.CombatService.AnswerRageEnd:input_type -> meurpg.play.v1.AnswerRageEndRequest
+	339, // 576: meurpg.play.v1.CombatService.EndRage:input_type -> meurpg.play.v1.EndRageRequest
+	61,  // 577: meurpg.play.v1.CombatService.UseHitRider:input_type -> meurpg.play.v1.UseHitRiderRequest
+	63,  // 578: meurpg.play.v1.CombatService.UseCreatureAction:input_type -> meurpg.play.v1.UseCreatureActionRequest
+	66,  // 579: meurpg.play.v1.CombatService.SpendLegendaryAction:input_type -> meurpg.play.v1.SpendLegendaryActionRequest
+	90,  // 580: meurpg.play.v1.CombatService.StartEncounter:output_type -> meurpg.play.v1.StartEncounterResponse
+	89,  // 581: meurpg.play.v1.CombatService.GetStartRoster:output_type -> meurpg.play.v1.GetStartRosterResponse
+	92,  // 582: meurpg.play.v1.CombatService.GetEncounter:output_type -> meurpg.play.v1.GetEncounterResponse
+	94,  // 583: meurpg.play.v1.CombatService.SubmitInitiative:output_type -> meurpg.play.v1.SubmitInitiativeResponse
+	96,  // 584: meurpg.play.v1.CombatService.SetInitiativeOrder:output_type -> meurpg.play.v1.SetInitiativeOrderResponse
+	98,  // 585: meurpg.play.v1.CombatService.BeginCombat:output_type -> meurpg.play.v1.BeginCombatResponse
+	100, // 586: meurpg.play.v1.CombatService.EndTurn:output_type -> meurpg.play.v1.EndTurnResponse
+	102, // 587: meurpg.play.v1.CombatService.MoveCombatant:output_type -> meurpg.play.v1.MoveCombatantResponse
+	112, // 588: meurpg.play.v1.CombatService.GetMoveOptions:output_type -> meurpg.play.v1.GetMoveOptionsResponse
+	106, // 589: meurpg.play.v1.CombatService.SpendMovement:output_type -> meurpg.play.v1.SpendMovementResponse
+	105, // 590: meurpg.play.v1.CombatService.StandUp:output_type -> meurpg.play.v1.StandUpResponse
+	108, // 591: meurpg.play.v1.CombatService.OfferOpportunity:output_type -> meurpg.play.v1.OfferOpportunityResponse
+	110, // 592: meurpg.play.v1.CombatService.WithdrawOpportunity:output_type -> meurpg.play.v1.WithdrawOpportunityResponse
+	117, // 593: meurpg.play.v1.CombatService.SetCombatantSide:output_type -> meurpg.play.v1.SetCombatantSideResponse
+	119, // 594: meurpg.play.v1.CombatService.SetConcentrationNameSeen:output_type -> meurpg.play.v1.SetConcentrationNameSeenResponse
+	121, // 595: meurpg.play.v1.CombatService.SetCombatantMount:output_type -> meurpg.play.v1.SetCombatantMountResponse
+	123, // 596: meurpg.play.v1.CombatService.MountCombatant:output_type -> meurpg.play.v1.MountCombatantResponse
+	125, // 597: meurpg.play.v1.CombatService.DismountCombatant:output_type -> meurpg.play.v1.DismountCombatantResponse
+	127, // 598: meurpg.play.v1.CombatService.RollMountSave:output_type -> meurpg.play.v1.RollMountSaveResponse
+	130, // 599: meurpg.play.v1.CombatService.SetCombatantCover:output_type -> meurpg.play.v1.SetCombatantCoverResponse
+	132, // 600: meurpg.play.v1.CombatService.SetCombatantHidden:output_type -> meurpg.play.v1.SetCombatantHiddenResponse
+	134, // 601: meurpg.play.v1.CombatService.SetMonsterReactionMode:output_type -> meurpg.play.v1.SetMonsterReactionModeResponse
+	137, // 602: meurpg.play.v1.CombatService.SetSunlight:output_type -> meurpg.play.v1.SetSunlightResponse
+	139, // 603: meurpg.play.v1.CombatService.AddCombatants:output_type -> meurpg.play.v1.AddCombatantsResponse
+	141, // 604: meurpg.play.v1.CombatService.AddMonsters:output_type -> meurpg.play.v1.AddMonstersResponse
+	143, // 605: meurpg.play.v1.CombatService.RemoveCombatant:output_type -> meurpg.play.v1.RemoveCombatantResponse
+	145, // 606: meurpg.play.v1.CombatService.EndEncounter:output_type -> meurpg.play.v1.EndEncounterResponse
+	150, // 607: meurpg.play.v1.CombatService.GetTurnOptions:output_type -> meurpg.play.v1.GetTurnOptionsResponse
+	179, // 608: meurpg.play.v1.CombatService.RollAttack:output_type -> meurpg.play.v1.RollAttackResponse
+	181, // 609: meurpg.play.v1.CombatService.RollDamage:output_type -> meurpg.play.v1.RollDamageResponse
+	183, // 610: meurpg.play.v1.CombatService.ApplyPendingDamage:output_type -> meurpg.play.v1.ApplyPendingDamageResponse
+	185, // 611: meurpg.play.v1.CombatService.DiscardPendingDamage:output_type -> meurpg.play.v1.DiscardPendingDamageResponse
+	188, // 612: meurpg.play.v1.CombatService.TakeAction:output_type -> meurpg.play.v1.TakeActionResponse
+	194, // 613: meurpg.play.v1.CombatService.AdjustCombatantHitPoints:output_type -> meurpg.play.v1.AdjustCombatantHitPointsResponse
+	196, // 614: meurpg.play.v1.CombatService.UndoLastAction:output_type -> meurpg.play.v1.UndoLastActionResponse
+	226, // 615: meurpg.play.v1.CombatService.CastSpell:output_type -> meurpg.play.v1.CastSpellResponse
+	218, // 616: meurpg.play.v1.CombatService.PreviewSpellArea:output_type -> meurpg.play.v1.PreviewSpellAreaResponse
+	216, // 617: meurpg.play.v1.CombatService.MoveSpellZone:output_type -> meurpg.play.v1.MoveSpellZoneResponse
+	213, // 618: meurpg.play.v1.CombatService.PreviewSpellZoneMove:output_type -> meurpg.play.v1.PreviewSpellZoneMoveResponse
+	215, // 619: meurpg.play.v1.CombatService.EndSpellZone:output_type -> meurpg.play.v1.EndSpellZoneResponse
+	210, // 620: meurpg.play.v1.CombatService.SetSpellZoneMembers:output_type -> meurpg.play.v1.SetSpellZoneMembersResponse
+	221, // 621: meurpg.play.v1.CombatService.ResolveHiddenReveal:output_type -> meurpg.play.v1.ResolveHiddenRevealResponse
+	229, // 622: meurpg.play.v1.CombatService.UseReaction:output_type -> meurpg.play.v1.UseReactionResponse
+	231, // 623: meurpg.play.v1.CombatService.DeclineReaction:output_type -> meurpg.play.v1.DeclineReactionResponse
+	233, // 624: meurpg.play.v1.CombatService.DeclineOpportunity:output_type -> meurpg.play.v1.DeclineOpportunityResponse
+	235, // 625: meurpg.play.v1.CombatService.SkipOpportunity:output_type -> meurpg.play.v1.SkipOpportunityResponse
+	238, // 626: meurpg.play.v1.CombatService.RollDeathSave:output_type -> meurpg.play.v1.RollDeathSaveResponse
+	240, // 627: meurpg.play.v1.CombatService.ConfirmDeath:output_type -> meurpg.play.v1.ConfirmDeathResponse
+	243, // 628: meurpg.play.v1.CombatService.SetCombatantConditions:output_type -> meurpg.play.v1.SetCombatantConditionsResponse
+	245, // 629: meurpg.play.v1.CombatService.EndConcentration:output_type -> meurpg.play.v1.EndConcentrationResponse
+	247, // 630: meurpg.play.v1.CombatService.EndCombatEffect:output_type -> meurpg.play.v1.EndCombatEffectResponse
+	312, // 631: meurpg.play.v1.CombatService.AnswerReaction:output_type -> meurpg.play.v1.AnswerReactionResponse
+	311, // 632: meurpg.play.v1.CombatService.MarkReactionRolling:output_type -> meurpg.play.v1.MarkReactionRollingResponse
+	327, // 633: meurpg.play.v1.CombatService.ResolveConcentrationSave:output_type -> meurpg.play.v1.ResolveConcentrationSaveResponse
+	249, // 634: meurpg.play.v1.CombatService.ListCombatLog:output_type -> meurpg.play.v1.ListCombatLogResponse
+	278, // 635: meurpg.play.v1.CombatService.GetCombatHighlights:output_type -> meurpg.play.v1.GetCombatHighlightsResponse
+	330, // 636: meurpg.play.v1.CombatService.RequestRollMode:output_type -> meurpg.play.v1.RequestRollModeResponse
+	332, // 637: meurpg.play.v1.CombatService.AnswerRollModeRequest:output_type -> meurpg.play.v1.AnswerRollModeRequestResponse
+	334, // 638: meurpg.play.v1.CombatService.CancelRollModeRequest:output_type -> meurpg.play.v1.CancelRollModeRequestResponse
+	336, // 639: meurpg.play.v1.CombatService.RemoveDamagePart:output_type -> meurpg.play.v1.RemoveDamagePartResponse
+	338, // 640: meurpg.play.v1.CombatService.AnswerRageEnd:output_type -> meurpg.play.v1.AnswerRageEndResponse
+	340, // 641: meurpg.play.v1.CombatService.EndRage:output_type -> meurpg.play.v1.EndRageResponse
+	62,  // 642: meurpg.play.v1.CombatService.UseHitRider:output_type -> meurpg.play.v1.UseHitRiderResponse
+	68,  // 643: meurpg.play.v1.CombatService.UseCreatureAction:output_type -> meurpg.play.v1.UseCreatureActionResponse
+	67,  // 644: meurpg.play.v1.CombatService.SpendLegendaryAction:output_type -> meurpg.play.v1.SpendLegendaryActionResponse
+	580, // [580:645] is the sub-list for method output_type
+	515, // [515:580] is the sub-list for method input_type
+	515, // [515:515] is the sub-list for extension type_name
+	515, // [515:515] is the sub-list for extension extendee
+	0,   // [0:515] is the sub-list for field type_name
 }
 
 func init() { file_meurpg_play_v1_combat_proto_init() }
@@ -37141,7 +37401,7 @@ func file_meurpg_play_v1_combat_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_meurpg_play_v1_combat_proto_rawDesc), len(file_meurpg_play_v1_combat_proto_rawDesc)),
-			NumEnums:      55,
+			NumEnums:      56,
 			NumMessages:   286,
 			NumExtensions: 0,
 			NumServices:   1,

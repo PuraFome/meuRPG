@@ -23,8 +23,6 @@ const usedBonus = playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_BONUS_A
 
 const outOfReach = playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH
 
-const ruleBonusUsed = playv1.MasterRule_MASTER_RULE_BONUS_ACTION_USED
-
 // sphereAt casts the sphere on (col,7) in zoneFight and waits for Toren's next turn, with the action and the bonus
 // action free. The ogre and the goblin are toughened.
 func sphereAt(t *testing.T, col int32) *cave {

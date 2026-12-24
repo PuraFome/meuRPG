@@ -63,7 +63,7 @@ Flaming Sphere (`NearFt` 5) covers one square and asks the creatures that end th
 ### Without a grid
 
 A combat without a map (`isTheatre`) has no point to choose: every cast of a zone spell lays its zone, a readied or reaction cast included.
-The row keeps `squares` `[]`, origin 0,0 and `members` (`zonedef.Members`, migration 00389; NULL on a map), the listed targets, each `inside`; the second group, `near`, is a wall's burning side, which the master's edit alone writes, or who is near Flaming Sphere (`Def.HasNear`), which has that group alone: the creatures the cast lists are near, and one an edit lists as `inside` is kept `near` (`Def.Grouped`).
+The row keeps `squares` `[]`, origin 0,0 and `members` (`zonedef.Members`, migration 00392; NULL on a map), the listed targets, each `inside`; the second group, `near`, is a wall's burning side, which the master's edit alone writes, or who is near Flaming Sphere (`Def.HasNear`), which has that group alone: the creatures the cast lists are near, and one an edit lists as `inside` is kept `near` (`Def.Grouped`).
 `LaidFor` marks the spell an area, so no number of targets and no self-only rule refuses the list, and `aimAtCaster` adds nobody.
 `affectZone` and `catchWhoIsInside` run as on a map.
 A hidden creature the master lists stays hidden (the table rule on areas that hit hidden creatures is not asked), and the players read the line of the cast without it (`sealListed`).

@@ -151,6 +151,9 @@ func (s *Service) SpendMovement(
 	ctx context.Context,
 	req *connect.Request[playv1.SpendMovementRequest],
 ) (*connect.Response[playv1.SpendMovementResponse], error) {
+	if err := refuseConfirmed(ctx, req.Msg); err != nil {
+		return nil, err
+	}
 	call, err := readSpendCall(ctx, req.Msg)
 	if err != nil {
 		return nil, err
@@ -213,7 +216,18 @@ func (s *Service) spendWrite(ctx context.Context, c *combatTx, call spendCall, r
 	if err := s.mustBeFreeToMove(ctx, c, v, target, run.onTurn); err != nil {
 		return nil, err
 	}
-	return s.spendTheatreFeet(ctx, c, cs, v, target, call.req, run)
+	var ord order
+	if !v.placesFreely(run.onTurn) { // the master's spend off turn is no act of the creature's
+		if ord, err = s.checkOrder(ctx, c, v, cs, target, true); err != nil {
+			return nil, err
+		}
+	}
+	return s.spendTheatreFeet(ctx, c, cs, v, target, call.req, run, func(ev *actionEvent) error {
+		if err := c.settleRules(ctx, target.ID, call.req.GetConfirmedRules()); err != nil {
+			return err
+		}
+		return giveOrder(ctx, c, cs, target, ord, ev)
+	})
 }
 
 // mustBeFreeToMove refuses a player whose turn it is not, and anyone on turn while a held
@@ -238,7 +252,7 @@ func (s *Service) mustBeFreeToMove(ctx context.Context, c *combatTx, v combatVie
 
 // spendTheatreFeet takes the feet, or the jump, from the movement the turn has, writes the combatant's movement and the
 // combatant_moved event. A player's jump is held to its limit and a Prone creature does not make it.
-func (s *Service) spendTheatreFeet(ctx context.Context, c *combatTx, cs []playdb.Combatant, v combatViewer, target playdb.Combatant, req *playv1.SpendMovementRequest, run *spendRun) (any, error) {
+func (s *Service) spendTheatreFeet(ctx context.Context, c *combatTx, cs []playdb.Combatant, v combatViewer, target playdb.Combatant, req *playv1.SpendMovementRequest, run *spendRun, give func(*actionEvent) error) (any, error) {
 	spend, last, jump := bodyOf(target).SpendOf(req), target.LastMoveDft, jumpKeys[req.GetJump()]
 	if jump != "" {
 		if err := standUpRefusal(target, v); err != nil {
@@ -253,6 +267,10 @@ func (s *Service) spendTheatreFeet(ctx context.Context, c *combatTx, cs []playdb
 	// move on a map has, for the master too. The path is not judged.
 	if left := mostLeftDFt(target, grid.SurfaceFloor); spend.CostDFt > left { // no map: the better of walking and flying
 		return nil, tooFar(spend.CostDFt - left)
+	}
+	var ordered actionEvent
+	if err := give(&ordered); err != nil {
+		return nil, err
 	}
 	used := int(target.MovementUsedDft) + spend.CostDFt
 	if err := c.q.SetCombatantMove(ctx, playdb.SetCombatantMoveParams{
@@ -281,6 +299,7 @@ func (s *Service) spendTheatreFeet(ctx context.Context, c *combatTx, cs []playdb
 		DistanceFt: clamp32(spend.DistanceDFt/10, 0, math.MaxInt32), DistanceDFt: clamp32(spend.DistanceDFt, 0, math.MaxInt32),
 		Jump: jump, HeightDFt: clamp32(spend.HeightDFt, 0, math.MaxInt32),
 		JumpRunning: jump == jumpLong && req.GetJumpRunningStart(), LandingDifficult: req.GetLandingDifficult(),
+		Order: ordered.Order,
 	}
 	if jump == "" && spend.CostDFt != spend.DistanceDFt { // written when the movement spent is not the distance
 		made.SpentDFt, made.Crawling = made.CostDFt, spend.Crawls
@@ -460,7 +479,7 @@ func (s *Service) checkReactor(ctx context.Context, c *combatTx, cs []playdb.Com
 	if err := c.takeSpent(reactor.Kind == kindNPC, reactor, "the reaction is used"); err != nil {
 		return err
 	}
-	if err := mayAttack(reactor, true); err != nil {
+	if err := mayReact(reactor); err != nil {
 		return err
 	}
 	down, err := s.isDown(ctx, c.tx, c.session.CampaignID, reactor)

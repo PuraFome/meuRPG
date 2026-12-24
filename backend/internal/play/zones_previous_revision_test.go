@@ -10,7 +10,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
-// The queries of spell_zones as the revision before migration 00389 sends them (copied from the code sqlc
+// The queries of spell_zones as the revision before migration 00392 sends them (copied from the code sqlc
 // generated from queries_zones.sql then). They name their columns, so they do not see `members`.
 const (
 	previousZoneColumns = `id, encounter_id, owner_id, spell_key, cast_id, slot_level, origin_col, origin_row, squares, save_ability, save_dc, damage_dice, damage_type, concentration, started_round, ends_round, hit_marks, created_at, def, wall_side, wall_dx, wall_dy, wall_length_ft`
@@ -37,7 +37,7 @@ func scanPreviousZone(row pgx.Row) (playdb.SpellZone, error) {
 }
 
 // insertPreviousZone lays a zone as the revision before does, then lists a creature in it, as a combat without a
-// map does from 00389 on.
+// map does from 00392 on.
 func insertPreviousZone(t *testing.T, c *cave, encounterID, spell string) playdb.SpellZone {
 	t.Helper()
 	owner := c.id(t, "Toren")
