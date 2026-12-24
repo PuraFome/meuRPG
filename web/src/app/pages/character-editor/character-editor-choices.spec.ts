@@ -1042,4 +1042,99 @@ describe('CharacterEditor, the ability score increase (#1704)', () => {
       viewerIsMaster = false;
     }
   });
+
+  const offline = () => Promise.reject(new Error('offline'));
+
+  it('asks again on a tap when the question about the pick failed, and says so beside the button', async () => {
+    const { tick, tap, fake, el, create, fixture, bonuses, notice } = await quietRogue();
+    const real = fake.previewChoices.bind(fake);
+    fake.previewChoices = offline;
+    await tick('Força');
+    await wait(PAUSE);
+    await settle(fixture);
+
+    expect(sentence(el)).toBe('Não deu para conferir o que falta. Toque para tentar de novo.');
+    expect(create().getAttribute('aria-disabled')).toBe('true');
+
+    await tap();
+    expect(notice()).toContain('Não deu para conferir o incremento. Nada foi salvo');
+    expect(create().disabled).toBe(false);
+    expect(fake.created).toEqual([]);
+
+    fake.previewChoices = real;
+    await tap();
+    expect(bonuses()).toMatchObject({ str: 2 });
+  });
+
+  it('decides a tap inside the pause on the answer about the pick, not the one before it', async () => {
+    const { tick, tap, bonuses } = await quietRogue();
+    await tick('Força');
+
+    await tap();
+
+    expect(bonuses()).toMatchObject({ str: 2 });
+  });
+
+  it('lists an invalid field before asking anything, and opens its step', async () => {
+    const { tick, tap, fake, cmp, el, tab } = await quietRogue();
+    await tick('Força');
+    await wait(PAUSE);
+    fake.previewChoices = () => Promise.reject(new ConnectError('range', Code.InvalidArgument));
+    cmp.fullForm.patchValue({ experiencePoints: -1 });
+
+    await tap();
+
+    const alerts = el.querySelector('.editor__notice[role="alert"]')?.textContent;
+    expect(alerts).toContain('Pontos de experiência');
+    expect(alerts).not.toContain('Confira os campos da ficha');
+    expect(tab('Básico')?.getAttribute('aria-selected')).toBe('true');
+    expect(fake.created).toEqual([]);
+  });
+
+  it('keeps the wait of a rate limit', async () => {
+    const { tick, rename, tap, fake, notice } = await quietRogue();
+    await tick('Força');
+    await wait(PAUSE);
+    fake.previewChoices = () =>
+      Promise.reject(
+        new ConnectError('slow down', Code.Unavailable, new Headers({ 'Retry-After': '3' })),
+      );
+    await rename('Outro');
+
+    await tap();
+
+    expect(notice()).toContain('Espere 3 segundos');
+    expect(notice()).not.toContain('Não deu para conferir');
+  });
+
+  it('saves when the person lowers the level below the increase while the save waits', async () => {
+    const { tick, rename, tap, release, fake, cmp, bonuses, notice } = await quietRogue();
+    await tick('Força');
+    await wait(PAUSE);
+    fake.hold = true;
+    await rename('Outro');
+
+    await tap();
+    cmp.fullForm.patchValue({ level: 3 });
+    await release();
+
+    expect(notice()).toBe('');
+    expect(bonuses()).toMatchObject({ str: 0 });
+  });
+
+  it('names the increase that went, without a jump, when the level was lowered before the tap', async () => {
+    const { tick, tap, fake, cmp, tab, fixture, notice } = await quietRogue();
+    await tick('Força');
+    await wait(PAUSE);
+    tab('Básico')!.click();
+    await settle(fixture);
+    cmp.fullForm.patchValue({ level: 3 });
+
+    await tap();
+
+    expect(fake.created).toEqual([]);
+    expect(notice()).toContain('a ficha não dá mais o incremento do nível 4');
+    expect(notice()).not.toContain('Confira o passo');
+    expect(tab('Básico')?.getAttribute('aria-selected')).toBe('true');
+  });
 });
