@@ -154,7 +154,7 @@ func TestADoorAheadOpensOnlyWhenItsSquareIsNeeded(t *testing.T) {
 		if mv := p.t.Move(p.from, line[0], nil, p.m); mv.Blocked || len(mv.Opens) != 0 || !mv.Squeezed {
 			t.Errorf("against the door: %+v", mv)
 		}
-		if mv := p.t.Move(p.from, line[1], nil, p.m); p.m.Side == 2 && (mv.Blocked || !sameSquares(mv.Opens, across)) {
+		if mv := p.t.Move(p.from, line[1], nil, p.m); mv.Blocked || !sameSquares(mv.Opens, across) {
 			t.Errorf("through the door: %+v", mv)
 		}
 	})
@@ -181,4 +181,37 @@ func TestADoorAsWideAsTheCreatureOpensWhole(t *testing.T) {
 			t.Errorf("size %d: %+v, want %v opened", size, mv, doors)
 		}
 	}
+}
+
+// Whoever stands beside the doorway a creature ends in has not been left: the door the walk opened is held at its end.
+func TestAWalkThatEndsInTheDoorwayItOpenedLeavesNoReach(t *testing.T) {
+	t.Parallel()
+	tr := blank(12, 8)
+	tr.Doors = grid.NewDoorLayer(tr.Grid)
+	for row := range tr.Grid.Rows {
+		tr.Walls.Set(6, row, row != 4)
+	}
+	tr.Doors.Set(6, 4, grid.DoorClosed)
+	beside := grid.Space{At: sq(5, 3), Side: 1}
+	if got := tr.SpaceLeavesReach(sq(2, 4), sq(6, 4), 2, beside, 5); got.Leaves {
+		t.Errorf("in the doorway: %+v, want nobody left", got)
+	}
+	if got := tr.SpaceLeavesReach(sq(2, 4), sq(8, 4), 2, beside, 5); !got.Leaves || got.LastInReach != sq(6, 4) {
+		t.Errorf("past the doorway: %+v, want left at 6,4", got)
+	}
+}
+
+// The reason of a refusal is what stops the step: the lock of a door in the side wall is not it.
+func TestALockInTheSideWallIsNotTheReason(t *testing.T) {
+	t.Parallel()
+	eachPassage(t, func(t *testing.T, p passage) {
+		const along = 5
+		p.door(p.at(along, 0), grid.DoorLocked)
+		for name, door := range map[string]grid.Door{"barred": grid.DoorBarred, "secret": grid.DoorSecret} {
+			p.doorAcross(along, door)
+			if got := p.t.MoveUntil(p.from, p.to, nil, p.m, nil, math.MaxInt); got.Reached == p.to || got.Reason != grid.StopWall {
+				t.Errorf("%s: MoveUntil %+v, want the wall as the reason", name, got)
+			}
+		}
+	})
 }

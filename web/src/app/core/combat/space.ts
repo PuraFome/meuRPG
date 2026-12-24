@@ -81,13 +81,15 @@ function edgeOffset(toward: number, side: number): number {
 /**
  * The square an area toward `d` leaves from, as the server's `OpenEdge` says it: the middle of that side of the space (its
  * corner on a diagonal), or the held one nearest to it; with a wall or a shut door there, the nearest free one of the side.
+ * A portcullis is no wall for an area.
  */
 export function edgeSquare(body: Body, d: Direction, layers: MapLayers | null): Square {
   const at = nearestHeld(body.held, {
     col: body.at.col + edgeOffset(d.dx, body.side),
     row: body.at.row + edgeOffset(d.dy, body.side),
   });
-  const walls = keys([...(layers?.walls ?? []), ...shutDoors(layers)]);
+  const doors = shutDoors(layers).filter((door) => door.state !== DOOR_BARRED);
+  const walls = keys([...(layers?.walls ?? []), ...doors]);
   if (!walls.has(keyOf(at))) {
     return at;
   }
@@ -150,8 +152,11 @@ function keys(squares: readonly Square[] | undefined): Set<string> {
 /** A door that is open leaves its square to stand on. */
 const DOOR_OPEN = 1;
 
+/** A portcullis: it stops a walk, not sight or an area. */
+const DOOR_BARRED = 4;
+
 /** The doors that are not open: closed, locked, barred or secret. */
-function shutDoors(layers: MapLayers | null): readonly Square[] {
+function shutDoors(layers: MapLayers | null): MapLayers['doors'] {
   return (layers?.doors ?? []).filter((d) => d.state !== DOOR_OPEN);
 }
 

@@ -144,15 +144,18 @@ func (p *pace) whole(tr *tread) {
 }
 
 // refuse says why a step that no way makes is refused: a locked door in a block
-// the mover reaches and that only doors close; else what the first solid square is.
+// the mover reaches and that only doors close; else what the first solid square is, a lock beside the way only when
+// nothing else is solid.
 func (p *pace) refuse(tr *tread) {
 	tr.hit, tr.by = tr.Square, StopWall // it slips between two squares that close a corner
 	judged := tr.entered
 	if p.squeezed { // it did not use all of the space it stood in
 		judged = tr.after.Squares()
 	}
-	if i := slices.IndexFunc(judged, p.t.solid); i >= 0 {
-		tr.hit, tr.by = judged[i], p.t.blockedBy(judged[i])
+	solid := slices.DeleteFunc(slices.Clone(judged), func(sq Square) bool { return !p.t.solid(sq) })
+	if len(solid) > 0 {
+		i := max(slices.IndexFunc(solid, func(sq Square) bool { return p.t.blockedBy(sq) != StopLocked }), 0)
+		tr.hit, tr.by = solid[i], p.t.blockedBy(solid[i])
 	}
 	if !p.t.onGrid(tr.after) { // no door gives room over the edge
 		return

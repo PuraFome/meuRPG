@@ -285,31 +285,28 @@ func SpaceLeavesReach(from, to Square, side int, reactor Space, reachFt int) Rea
 	return Terrain{}.SpaceLeavesReach(from, to, side, reactor, reachFt)
 }
 
-// SpaceLeavesReach is SpaceLeavesReach over the terrain: a mover of side above 1 is measured at each step with the
-// squares it holds there (Held, HeldAlong).
+// SpaceLeavesReach is SpaceLeavesReach over the terrain: a mover of side above 1 is measured at each step, the last one
+// included, with the squares it holds there (HeldAlong), so a door the walk opened is held at its end too.
 func (t Terrain) SpaceLeavesReach(from, to Square, side int, reactor Space, reachFt int) Reaction {
 	mover := Space{Side: side}
-	inside := func(at Square) bool {
-		held := mover.MoveTo(at)
-		if side > 1 {
-			held = t.Held(held)
-		}
-		return SpaceRangeFt(reactor, held) <= reachFt
-	}
-	if inside(to) || !nearReach(from, to, mover.side(), reactor, reachFt) {
+	near := func(held Space) bool { return SpaceRangeFt(reactor, held) <= reachFt }
+	if from == to || (side <= 1 && near(mover.MoveTo(to))) || !nearReach(from, to, mover.side(), reactor, reachFt) {
 		return Reaction{}
 	}
-	var last Square
-	found := inside(from)
-	if found {
-		last = from
+	start := mover.MoveTo(from)
+	if side > 1 {
+		start = t.Held(start)
 	}
+	last, found := from, near(start)
 	for _, held := range t.HeldAlong(mover.MoveTo(from), LineSquares(from, to)) {
-		if SpaceRangeFt(reactor, held) <= reachFt {
+		if near(held) {
 			last, found = held.At, true
 		}
 	}
-	return Reaction{Leaves: found, LastInReach: last}
+	if !found || last == to {
+		return Reaction{}
+	}
+	return Reaction{Leaves: true, LastInReach: last}
 }
 
 // nearReach says whether the box of the line's two ends holds a stored square

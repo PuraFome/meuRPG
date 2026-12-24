@@ -8,6 +8,7 @@ import type { Square } from './combat-grid';
 import {
   blockSquares,
   clampCorner,
+  edgeSquare,
   heldSquares,
   judgeSpace,
   refusedState,
@@ -70,6 +71,19 @@ describe('the space of a creature', () => {
   it('is stopped at the edge of the map', () => {
     expect(clampCorner(sq(9, 7), 2, 10, 8)).toEqual(sq(8, 6));
     expect(clampCorner(sq(-1, -2), 3, 10, 8)).toEqual(sq(0, 0));
+  });
+});
+
+describe('edgeSquare', () => {
+  it('reads a portcullis as the server does: no wall for an area, unlike a shut door', () => {
+    const body = { at: { col: 6, row: 4 }, side: 2, held: blockSquares({ col: 6, row: 4 }, 2) };
+    const east = { dx: 1, dy: 0 } as const;
+    const from = (state: number) =>
+      edgeSquare(body, east, layers({ doors: [{ col: 7, row: 4, state, axis: 'v' }] }));
+    expect(from(4)).toEqual({ col: 7, row: 4 });
+    for (const shut of [2, 3, 5]) {
+      expect(from(shut)).toEqual({ col: 7, row: 5 });
+    }
   });
 });
 
