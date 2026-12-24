@@ -402,7 +402,7 @@ func (c *combatTx) fallOfEffects(ctx context.Context, cb playdb.Combatant, st *e
 	conds, fell, err := c.fallFor(ctx, cb, st.conds)
 	if fell {
 		st.conds = conds
-		c.fell = append(c.fell, cb.ID)
+		c.fell = appendOnce(c.fell, cb.ID)
 	}
 	return err
 }

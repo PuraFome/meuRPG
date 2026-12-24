@@ -109,6 +109,8 @@ type logEntry struct {
 	rolls      *logRolls
 	// cut is the roll that settled the question a Cutting Words line waited for, with the line as it reads then (combat_cut_pending.go).
 	cut *cutJoin
+	// falls are the events of the line that made somebody fall prone.
+	falls []*actionEvent
 	// neverRolled says the roll a Cutting Words line waits for is never written: its hold is gone with its roller or the combat.
 	neverRolled bool
 	// favor is the variant of a line about the Inspiration (combat_log_favor.go).
@@ -544,6 +546,7 @@ func appendToRound(rounds []*playv1.CombatLogRound, out *playv1.CombatLogEntry) 
 func buildLog(events []playdb.ListEncounterEventsRow) []*logEntry {
 	undone := undoneEvents(events)
 	b := &logBuilder{
+		falls:     map[string]*actionEvent{},
 		byPending: map[string]*logEntry{},
 		byFiring:  map[string]*logEntry{},
 		byCast:    map[string]*logEntry{},
@@ -570,6 +573,7 @@ func buildLog(events []playdb.ListEncounterEventsRow) []*logEntry {
 		}
 	}
 	b.joinCuts()
+	b.joinFalls(out)
 	return out
 }
 
@@ -590,6 +594,7 @@ func undoneEvents(events []playdb.ListEncounterEventsRow) map[string]bool {
 // pending damages, the trap firings and the moves that made offers were written, so that
 // a later event lands in the entry of the one it belongs to.
 type logBuilder struct {
+	falls     map[string]*actionEvent // event id -> the event, when it made somebody fall prone
 	byPending map[string]*logEntry
 	byFiring  map[string]*logEntry
 	byCast    map[string]*logEntry
@@ -705,6 +710,9 @@ func (b *logBuilder) entry(e playdb.ListEncounterEventsRow) *logEntry {
 	}
 	entry := &logEntry{id: e.ID, at: e.CreatedAt, ev: ev, hosts: []string{e.ID}, actorUser: e.ActorUserID}
 	b.noteCut(e.ID, e.Kind, ev)
+	if len(ev.Fell) > 0 {
+		b.falls[e.ID] = &ev
+	}
 	handle, ok := logHandlers[e.Kind]
 	if !ok || !handle(b, e, entry) {
 		return nil
@@ -784,8 +792,11 @@ var ownerLineKinds = map[playv1.CombatLogKind]bool{
 }
 
 // effectLine is the handler of the events of the effects that last.
-func effectLine(_ *logBuilder, e playdb.ListEncounterEventsRow, entry *logEntry) bool {
+func effectLine(b *logBuilder, e playdb.ListEncounterEventsRow, entry *logEntry) bool {
 	entry.kind = effectLogKinds[e.Kind]
+	if entry.ev.Pending != "" { // an area's or an effect's damage that waits: the master's apply of it joins the line
+		b.byPending[entry.ev.Pending] = entry
+	}
 	return true
 }
 
@@ -1322,6 +1333,7 @@ func (e *logEntry) commonFields(c *logViewing, visible bool, lastID string) *pla
 		Key: shownKey(c.v, c.actor, e.ev.Key),
 	}
 	out.ByMaster = e.byMasterFor(c.actor)
+	out.Fell = e.fellRead(c.v, c.byID)
 	out.RulesPassed = e.ev.rulesRead(c.v, c.byID)
 	if c.v.master {
 		out.Hidden = !visible || (e.ev.Fogged && len(e.ev.SeenBy) == 0)

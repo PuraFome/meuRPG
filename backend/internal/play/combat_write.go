@@ -280,7 +280,8 @@ type combatTx struct {
 	endedConcentrations []endedConcentration
 	// endedZones are the areas that ended with a concentration in the change (endZonesOf), kept in its event.
 	endedZones []string
-	// fell are those a fall of the change put Prone on where its event keeps no conditions from before (fallProne).
+	// fell are those a fall of the change put Prone on (putConditions, fallOfEffects), kept in its event for the undo and
+	// the log (takeFall).
 	fell []string
 	// tempCleared are the temporary hit points the ended effects took off, kept in the event
 	// with the ended effects.
@@ -852,12 +853,22 @@ func (c *combatTx) keepUnseated(ev actionEvent) actionEvent {
 	return ev
 }
 
+// takeFall puts the falls of a change whose own event keeps none (its kind has no undo) on the first line written after them
+// that says them: the change's own or an effect's. The log reads them there.
+func (c *combatTx) takeFall(kind string, ev actionEvent) actionEvent {
+	_, effect := effectLogKinds[kind]
+	if (effect || kind == c.kind) && ev.Fell == nil && c.kind != eventActionUndone && !slices.Contains(undoableKinds, c.kind) {
+		ev.Fell, c.fell = c.fell, nil
+	}
+	return ev
+}
+
 // insertEventID is insertEvent that returns the event's ID (a firing written as
 // several events, the first one's), for a change whose own event names it.
 func insertEventID(ctx context.Context, c *combatTx, kind string, actor, key *string, payload any) (string, error) {
 	if ev, ok := payload.(actionEvent); ok {
 		var err error
-		ev = c.nameCheckCut(c.keepUnseated(ev))
+		ev = c.nameCheckCut(c.keepUnseated(c.takeFall(kind, ev)))
 		if ev, err = c.stampLine(ctx, kind, ev); err != nil { // who could see it, on a fog map
 			return "", err
 		}

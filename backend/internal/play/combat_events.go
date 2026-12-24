@@ -572,7 +572,8 @@ type actionEvent struct {
 	// EndedZones are the areas that ended with a concentration the action ended (endZonesOf): its undo gives them back.
 	// Sent to nobody.
 	EndedZones []string `json:"ended_zones,omitempty"`
-	// Fell are the combatants the action's falls put Prone on (fallProne): its undo takes it off. Sent to nobody.
+	// Fell are the combatants the action's falls put Prone on: its undo takes it off, and its log line names those the
+	// reader may read (fellRead).
 	Fell []string `json:"fell,omitempty"`
 	// FollowUps are the effects the ended ones left behind (Haste's lethargy), and
 	// FollowUpLines the IDs of their "added" lines, written before the action's own event:

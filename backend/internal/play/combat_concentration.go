@@ -125,6 +125,9 @@ func (s *Service) putConditions(ctx context.Context, c *combatTx, who *playdb.Co
 	} else if list, fell, err = c.fallFor(ctx, *who, list); err != nil {
 		return err
 	}
+	if fell {
+		c.fell = appendOnce(c.fell, who.ID)
+	}
 	if err := setConditions(ctx, c, *who, list); err != nil {
 		return err
 	}

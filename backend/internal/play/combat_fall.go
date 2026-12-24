@@ -68,6 +68,46 @@ func (s *Service) fallOnDrop(ctx context.Context, c *combatTx, characterID strin
 	return s.fallProne(ctx, c, &cs[i])
 }
 
+// joinFalls gives each line the events of it that made somebody fall. An event that is a line of its own counts there alone.
+func (b *logBuilder) joinFalls(lines []*logEntry) {
+	own := map[string]bool{}
+	for _, e := range lines {
+		own[e.id] = true
+	}
+	for _, e := range lines {
+		for _, id := range e.hosts {
+			if f := b.falls[id]; f != nil && (id == e.id || !own[id]) {
+				e.falls = append(e.falls, f)
+			}
+		}
+	}
+}
+
+// fellRead are the labels of the creatures of the line's falls that the viewer reads: the master all of them; a player those
+// whose conditions they read, never one the line's cast or firing kept from them when it happened.
+func (e *logEntry) fellRead(v combatViewer, byID map[string]playdb.Combatant) (out []string) {
+	for _, ev := range e.falls {
+		if !ev.heardBy(v) {
+			continue
+		}
+		for _, id := range ev.Fell {
+			cb, ok := byID[id]
+			if ok && (v.master || v.owns(cb) || (!cb.Hidden && !e.keptFrom(v, cb))) {
+				out = append(out, cb.Label)
+			}
+		}
+	}
+	return out
+}
+
+// keptFrom says the line's own hits or firing say the viewer did not see the creature when it happened.
+func (e *logEntry) keptFrom(v combatViewer, cb playdb.Combatant) bool {
+	if e.ev.Trap != nil && slices.ContainsFunc(e.ev.Trap.Caught, func(cc trapCaughtEvent) bool { return cc.Target == cb.ID && cc.hiddenFrom(v) }) {
+		return true
+	}
+	return slices.ContainsFunc(e.ev.Hits, func(h castHit) bool { return h.Target == cb.ID && e.spellTargetUnseen(v, h, cb) })
+}
+
 // fallBack takes Prone off those a fall of the undone action put it on.
 func (u *undoer) fallBack(ctx context.Context, fell []string) error {
 	if len(fell) == 0 {
