@@ -34,6 +34,7 @@ import { AfterDeath } from './after-death/after-death';
 import { PendingChoicesBanner } from './pending-choices-banner/pending-choices-banner';
 import { LevelUpBanner } from './level-up-banner/level-up-banner';
 import { LevelUpDoneNotice } from './level-up-banner/level-up-done';
+import { PreparedLine } from './prepared-line/prepared-line';
 import { AbilityMedallions } from './ability-medallions/ability-medallions';
 import { BasicSheet } from './basic-sheet/basic-sheet';
 import { OpenSessions } from '../../core/play/open-sessions';
@@ -63,7 +64,7 @@ import { OwnerChanges } from './owner-changes/owner-changes';
 import { OwnerResubmit } from './owner-resubmit/owner-resubmit';
 import { RejectConfirm } from './reject-confirm/reject-confirm';
 import { RequestChanges } from './request-changes/request-changes';
-import { formatWhen, issueTitle, scoreAboveWayOut } from './sheet-format';
+import { formatWhen, issueTitle, scoreAboveWayOut, trainedSkills } from './sheet-format';
 import { ownIssues } from './sheet-lost';
 import { SheetWrites, playerNameOf } from './character-sheet-writes';
 import { StoryPanel } from './story-panel/story-panel';
@@ -127,6 +128,7 @@ type PageState =
     OwnerChanges,
     OwnerResubmit,
     PendingChoicesBanner,
+    PreparedLine,
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
@@ -382,7 +384,7 @@ export class CharacterSheetPage {
   });
 
   /** Reads the character again without the loading state, so the page does not blink; `true` when the newest sheet is on screen. */
-  private reloadQuietly(): Promise<boolean> {
+  protected reloadQuietly(): Promise<boolean> {
     const characterId = this.characterId;
     return this.reads.start(characterId, async (seq) => {
       const campaignId = this.campaignId();
@@ -487,12 +489,7 @@ export class CharacterSheetPage {
 
   /** Explicit casts for the template, which narrows `vm.sheet.kind` in an
    * `@if` but cannot carry that narrowing into a `@let` binding. */
-  /** The skills the sheet is trained in, by name (the line of "O que mudou"). */
-  protected trainedSkills(full: FullSheetVm): string[] {
-    return full.skills
-      .filter((s) => s.proficiency === 'proficient' || s.proficiency === 'expertise')
-      .map((s) => s.namePt);
-  }
+  protected readonly trainedSkills = trainedSkills;
 
   /** The sheet's own issues: the ones "A classe mudou" tells (code `table_content_changed`) are not repeated in the list. */
   protected ownIssues(full: FullSheetVm): readonly IssueVm[] {

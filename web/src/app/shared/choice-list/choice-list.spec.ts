@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 
-import type { PickItem } from '../../../core/levelup/levelup-flow';
-import { PickList } from './pick-list';
+import type { PickItem } from '../../core/levelup/levelup-flow';
+import { ChoiceList } from './choice-list';
 
 const items: PickItem[] = [
   'Alarme',
@@ -18,8 +18,9 @@ const items: PickItem[] = [
 }));
 
 @Component({
-  imports: [PickList],
-  template: `<app-pick-list pickId="spells" title="Livro de magias" noun="magia" nounMany="magias" searchLabel="Buscar magia" [items]="items" [picked]="picked" [count]="count" [base]="base" [describable]="true" (pick)="events.push($event)" (describe)="described.push($event.name)" />`,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [ChoiceList],
+  template: `<app-choice-list pickId="spells" title="Livro de magias" noun="magia" nounMany="magias" searchLabel="Buscar magia" [items]="items" [picked]="picked" [count]="count" [base]="base" [describable]="true" (pick)="events.push($event)" (describe)="described.push($event.name)" />`,
 })
 class Host {
   items = items;
@@ -30,7 +31,7 @@ class Host {
   described: string[] = [];
 }
 
-describe('PickList', () => {
+describe('ChoiceList', () => {
   function setup(over: Partial<Host> = {}) {
     const fixture = TestBed.createComponent(Host);
     Object.assign(fixture.componentInstance, over);
@@ -48,7 +49,7 @@ describe('PickList', () => {
     const { el, text } = setup({ picked: new Set(['k:Luz']) });
     expect(text()).toContain('1 de 2');
     expect(text()).toContain(': falta escolher');
-    expect(el.querySelector('app-pick-list')?.hasAttribute('data-missing')).toBe(true);
+    expect(el.querySelector('app-choice-list')?.hasAttribute('data-missing')).toBe(true);
     expect(el.querySelector('mat-icon')?.textContent).toBe('warning');
   });
 
@@ -56,7 +57,7 @@ describe('PickList', () => {
     const { el, text } = setup({ picked: new Set(['k:Luz', 'k:Sono']) });
     expect(text()).toContain('2 de 2');
     expect(text()).toContain(': completo');
-    expect(el.querySelector('app-pick-list')?.hasAttribute('data-missing')).toBe(false);
+    expect(el.querySelector('app-choice-list')?.hasAttribute('data-missing')).toBe(false);
   });
 
   it('counts what was prepared before, as "9 de 9"', () => {
@@ -71,7 +72,7 @@ describe('PickList', () => {
   });
 
   it('says "Ver os outros N" for a masculine noun', () => {
-    const fixture = TestBed.createComponent(PickList);
+    const fixture = TestBed.createComponent(ChoiceList);
     fixture.componentRef.setInput('pickId', 'cantrips');
     fixture.componentRef.setInput('title', 'Truque novo');
     fixture.componentRef.setInput('noun', 'truque');
@@ -141,9 +142,9 @@ describe('PickList', () => {
   });
 });
 
-describe('PickList: a spell the master wrote (E10-11 state 4)', () => {
+describe('ChoiceList: a spell the master wrote (E10-11 state 4)', () => {
   it('tags a table spell "Da mesa" beside its name, with the word and the icon', () => {
-    const fixture = TestBed.createComponent(PickList);
+    const fixture = TestBed.createComponent(ChoiceList);
     fixture.componentRef.setInput('pickId', 'spells');
     fixture.componentRef.setInput('title', 'Magias conhecidas');
     fixture.componentRef.setInput('noun', 'magia');
@@ -161,9 +162,9 @@ describe('PickList: a spell the master wrote (E10-11 state 4)', () => {
   });
 });
 
-describe("PickList: a patron's spell", () => {
+describe("ChoiceList: a patron's spell", () => {
   it('tags it "Do patrono" beside its name, with the word and the icon, not in the small line', () => {
-    const fixture = TestBed.createComponent(PickList);
+    const fixture = TestBed.createComponent(ChoiceList);
     fixture.componentRef.setInput('pickId', 'spells');
     fixture.componentRef.setInput('items', [
       { key: 'spell:a', name: 'Alarme', sub: '1º nível' },
@@ -181,9 +182,9 @@ describe("PickList: a patron's spell", () => {
   });
 });
 
-describe('PickList: under a heading of the page (no frame, title or count)', () => {
+describe('ChoiceList: under a heading of the page (no frame, title or count)', () => {
   function bare() {
-    const fixture = TestBed.createComponent(PickList);
+    const fixture = TestBed.createComponent(ChoiceList);
     fixture.componentRef.setInput('pickId', 'swap-to');
     fixture.componentRef.setInput('headingId', 'outside');
     fixture.componentRef.setInput('items', [
@@ -214,11 +215,11 @@ describe('PickList: under a heading of the page (no frame, title or count)', () 
   });
 });
 
-describe('PickList: showAll', () => {
+describe('ChoiceList: showAll', () => {
   @Component({
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PickList],
-    template: `<app-pick-list pickId="prepared" title="Magias preparadas" noun="magia" nounMany="magias" [showAll]="true" [items]="items" [picked]="picked" [count]="2" />`,
+    imports: [ChoiceList],
+    template: `<app-choice-list pickId="prepared" title="Magias preparadas" noun="magia" nounMany="magias" [showAll]="true" [items]="items" [picked]="picked" [count]="2" />`,
   })
   class AllHost {
     items = items;

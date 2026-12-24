@@ -521,7 +521,7 @@ func (s *Service) CheckSummon(ctx context.Context, tx pgx.Tx, campaignID, charac
 	if !ok {
 		return link.SummonSpell{}, connect.NewError(connect.CodeNotFound, errUnknownSpell)
 	}
-	derived := rules.Derive(b, content)
+	derived := withDeclaredSpell(rules.Derive(b, content), content, link.DeclaredSpell(ctx))
 	if isFeatureSummon(content, spellKey) && !slices.ContainsFunc(derived.GrantedSpells, func(g rules.GrantedSpell) bool { return g.Spell.Key == spellKey }) {
 		// The spell of a feature's summon is the feature's: a character without the grant gets the answer of an unknown spell,
 		// so a ritual cast cannot probe for the key.

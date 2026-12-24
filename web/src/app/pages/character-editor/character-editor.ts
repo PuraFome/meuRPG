@@ -28,6 +28,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ContentWatcher } from '../../core/content/content-watcher';
 import { LiveSessionSourceLive } from '../../core/play/live-session-source.live';
 import { isFullSheetKind } from '../../core/characters/characters.types';
+import { AbilityIncreases } from '../../shared/ability-increases/ability-increases';
 import { ChoiceGroups } from '../../shared/choice-groups/choice-groups';
 import { FictionNotice } from '../../shared/fiction-notice/fiction-notice';
 import { OpenDown } from '../../shared/form-fields/open-down';
@@ -119,6 +120,7 @@ import { EditorSpellDetails } from './editor-spell-details';
 @Component({
   selector: 'app-character-editor',
   imports: [
+    AbilityIncreases,
     ChoiceGroups,
     ClassBlockFields,
     GrantedSpells,
@@ -166,6 +168,7 @@ export class CharacterEditor {
 
   @ViewChild(EditorStepper) private stepper?: EditorStepper;
   @ViewChild(ChoiceGroups) private choiceGroups?: ChoiceGroups;
+  @ViewChild(AbilityIncreases) private increaseBlocks?: AbilityIncreases;
 
   protected readonly state = signal<PageState>({ status: 'loading', title: 'Ficha' });
   protected readonly fullForm = createFullForm(this.fb);
@@ -206,7 +209,11 @@ export class CharacterEditor {
     choices: () => this.server.choices.answer(),
   });
   /** The draft and what is wrong with it (`EditorDraft`). */
-  protected readonly draft = new EditorDraft({ ...this.core, catalog: this.views });
+  protected readonly draft: EditorDraft = new EditorDraft({
+    ...this.core,
+    catalog: this.views,
+    choiceGroupsNow: () => this.server.choices.answer()?.groups ?? [],
+  });
   /** What the server says about the draft: its hit points and spell numbers, and its choices (`EditorServerDraft`). */
   protected readonly server = new EditorServerDraft({
     ...this.core,
@@ -214,6 +221,7 @@ export class CharacterEditor {
     views: this.views,
     abilityTable: this.abilityTable,
     build: () => this.draft.build(),
+    buildForChoices: () => this.draft.build(false),
     personInput: () => this.draft.personInput(),
     noteContentChanged: () => this.loader.noteContentChanged(),
   });
@@ -230,6 +238,8 @@ export class CharacterEditor {
     nameOfKey: (key) => this.views.nameOfKey(key),
     markSwitchedOff: (key) => this.submitting.markSwitchedOff(key),
     openStep: (step) => this.submitting.openStep(step),
+    showIncrease: () => void this.submitting.showIncrease(),
+    showChoices: () => this.submitting.focusFirstPendingChoice(),
     refreshCatalog: () => this.refreshCatalog(),
   });
   /** The class block a refusal points at (`full.classes[i]`), so the block says so. */
@@ -244,6 +254,13 @@ export class CharacterEditor {
     itemScoresOpen: this.itemScoresOpen,
     stepper: () => this.stepper,
     choiceGroups: () => this.choiceGroups,
+    increasesBlocked: this.server.increasesBlocked,
+    freshIncreases: () => this.server.freshIncreases(),
+    answerIsCurrent: () => this.server.answerIsCurrent(),
+    answerGroups: () => this.server.choices.answer()?.groups ?? [],
+    shownPoints: () => this.server.shownPoints(),
+    stillHere: () => this.loader.stillHere(),
+    increaseBlocks: () => this.increaseBlocks,
     element: this.host.nativeElement,
     injector: this.injector,
   });

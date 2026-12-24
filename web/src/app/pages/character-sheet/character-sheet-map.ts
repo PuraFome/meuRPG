@@ -164,6 +164,8 @@ function spellVm(cs: GenDerivedSheet['spells'][number]) {
     namePt: cs.spell?.namePt ?? '',
     level: cs.spell?.level ?? 0,
     prepared: cs.prepared,
+    alwaysPrepared: cs.alwaysPrepared,
+    alwaysPreparedSourcePt: cs.alwaysPreparedSourcePt,
     ritual: cs.spell?.ritual ?? false,
     concentration: cs.spell?.concentration ?? false,
     reaction: cs.spell?.reaction ?? false,
@@ -277,6 +279,7 @@ function toFullSheetVm(full: GenFullSheet, derived: GenDerivedSheet): FullSheetV
     shieldIdle: derived.shieldIdle,
     gear: sheetGear(derived, full),
     itemModifiers: itemModifiersOf(derived.itemModifiers),
+    preparedSpellsCounted: derived.preparedSpellsCounted,
     attunement: attunementOf(full, (k) => derived.gear.find((g) => g.key === k)?.namePt ?? ''),
     weaponMarks: weaponMarksOf(full),
     hitPointsMax: derived.hitPointsMax,
@@ -471,6 +474,7 @@ export function toCharacterSheetVm(character: Character): CharacterSheetVm {
     ...derivedLabelsOf(character.derived),
     ...storedIdentityOf(character),
     canLevelUp: character.canLevelUp,
+    canPrepareSpells: character.canPrepareSpells,
     levelUpReason: LEVEL_UP_REASON[character.levelUpReason] ?? null,
   };
 }

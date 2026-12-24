@@ -1583,7 +1583,9 @@ describe('CharacterEditor', () => {
       await openStep(fixture, 'Habilidades');
 
       const summary = el.querySelector('.bonuses__summary');
-      expect(summary?.textContent).toContain('Incremento no Valor de Habilidade, talento.');
+      expect(summary?.textContent).toContain(
+        'Outros aumentos do personagem, que nenhum passo pergunta.',
+      );
       expect(el.querySelector('.bonuses__state')?.textContent).toContain('Nenhum em uso');
 
       cmp.fullForm.patchValue({
@@ -1642,7 +1644,7 @@ describe('CharacterEditor', () => {
 
       expect(states()).toEqual(['Em uso: Força +2.', 'Em uso: Força 19.']);
       expect(text(folds()[0].querySelector('.step-lead'))).toBe(
-        'Aumentos que são do próprio personagem, como o Incremento no Valor de Habilidade ou um talento: contam para o máximo de 20. De −10 a +10. Os +1 que o meio-elfo escolhe ficam no passo Escolhas.',
+        'Aumentos que são do próprio personagem e que nenhum passo pergunta: contam para o máximo de 20. De −10 a +10. O incremento de cada nível tem o seu bloco, acima; os +1 que o meio-elfo escolhe ficam no passo Escolhas.',
       );
       expect(text(folds()[1].querySelector('.step-lead'))).toBe(
         'O valor que a habilidade tem com um item equipado: na ficha vale o maior entre ele e o valor do próprio personagem. De 1 a 30; vazio sem item.',

@@ -10,6 +10,9 @@ import type { LiveSessionState } from './live-session-state';
 import type { LiveSessionView } from './live-session-view';
 import { changeVitals, readSavesAgain } from './zero-hit-points';
 
+const isOwn = (state: LiveSessionState, characterId: string) =>
+  state.ownVitals()?.characterId === characterId;
+
 /** How long "O mestre está chamando você." stays on the page if the player does not dismiss it, in ms. */
 export const CALLING_NOTICE_MS = 10_000;
 
@@ -83,7 +86,16 @@ export class LiveSessionEvents {
         const before =
           state.vitals().find((x) => x.characterId === v.characterId)?.familiarSight?.creatureId ??
           '';
+        const seen = state.vitals().find((x) => x.characterId === v.characterId);
         changeVitals(state, parts, (list) => applyVitals(list, v));
+        // The window to prepare spells closed, or the hint moves nothing on their own vitals (the master saved their list):
+        // what the sheet says of the prepared spells (Revivificar) is read again.
+        if (
+          (seen?.prepareOpen && !v.prepareOpen) ||
+          (seen && JSON.stringify(seen) === JSON.stringify(v) && isOwn(state, v.characterId))
+        ) {
+          loader.loadPlayerSheet(campaignId, generation);
+        }
         // A grant tells nothing but this hint (the vitals carry nothing of it): read who has it again.
         void services.favor.refresh();
         if ((v.familiarSight?.creatureId ?? '') !== before) {

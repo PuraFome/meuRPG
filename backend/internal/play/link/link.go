@@ -280,8 +280,8 @@ const LuckyTrait = "trait:lucky"
 
 // TaggedSave is an advantage (or a disadvantage, Disadvantage) on saving throws against one kind of source ("magic",
 // "frightened", "charmed", "poison", or a condition key such as "condition:frightened" for a table's roll mode against
-// a condition), as the sheet's trait gives it: Source is the key of the trait, Abilities the saves it covers (all when
-// empty).
+// a condition), as a hint of the sheet gives it: Source is the key of the trait, feature or magic item, Abilities the saves
+// it covers (all when empty).
 type TaggedSave struct {
 	Source, Against string
 	Abilities       []string
@@ -328,8 +328,8 @@ type Traits struct {
 	// Lucky is the halfling's trait (LuckyTrait): a 1 on the d20 of an attack roll or a saving
 	// throw may be rolled again, and the new roll stands. The player is asked before the result.
 	Lucky bool
-	// TaggedSaves are the racial advantages on saving throws that hold against one kind of source (Brave, Fey
-	// Ancestry, Gnome Cunning, Dwarven Resilience).
+	// TaggedSaves are the advantages on saving throws that hold against one kind of source: of racial traits (Brave,
+	// Fey Ancestry, Gnome Cunning, Dwarven Resilience), of table features and of magic items.
 	TaggedSaves []TaggedSave
 	// FeyAncestry is the words of the elf's and half-elf's trait (trait:fey-ancestry): magic can't put the
 	// creature to sleep. Empty for a sheet without it.
@@ -356,7 +356,7 @@ type Traits struct {
 	RerollRules []RerollRule `json:",omitempty"`
 	// RollMinimums are the lowest values a die counts as that the table's features give (roll_minimum effects).
 	RollMinimums []RollMinimum `json:",omitempty"`
-	// Flags are the closed rules of the game the table's features switch on (flag effects), sorted. The play reads them
+	// Flags are the closed rules of the game that features, traits and active magic items switch on (flag effects), sorted. The play reads them
 	// only through HasFlag.
 	Flags []string `json:",omitempty"`
 	// Auras are the auras the table's features carry into a combat (aura effects), worked out for the character.
@@ -394,7 +394,7 @@ type FeatureAura struct {
 	Modifiers                   []byte
 }
 
-// HasFlag says a flag effect of the table's features switches the flag on for the character (rules.FlagNeverSurprised...).
+// HasFlag says a flag effect of a feature, a trait or an active magic item switches the flag on for the character (rules.FlagNeverSurprised...).
 func (t Traits) HasFlag(name string) bool { return slices.Contains(t.Flags, name) }
 
 // Resistance is a damage resistance of a feature or trait: its key and name, the

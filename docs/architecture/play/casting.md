@@ -212,6 +212,8 @@ The slot, targets and dice are checked by the server alone: `invalid_argument` c
   If the concentration breaks, the cast fails (`interrupted`) and no slot is spent.
   The unique partial indexes make it a fact of the table: one `casting` row and one concentrating row per caster.
   Casting a second concentration spell ends the first and the creatures it summoned (`ended_cast_ids`, `dismissed_creature_ids`).
+  A spell taken out of the prepared list, or by the master out of the known spells or the grimoire, meanwhile does not stop the end of the caster's own casting (a slot or a ritual, no grant): it is read with `link.Declaring`, and everything else is checked then.
+  A spell no class of the sheet could cast any more is refused.
 - **Rituals follow the class.** `rules/casting.go` allows a ritual to a bard (spells known), a cleric or druid (prepared) and a wizard (the spellbook).
   The warlock's Pact of the Chain casts Find Familiar that way without knowing it.
   The Book of Ancient Secrets adds the two spells picked in its choice.

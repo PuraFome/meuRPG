@@ -54,7 +54,7 @@
         }
         @if (isFullSheetKind(s.kind)) {
           <form [formGroup]="fullForm">
-            <app-editor-stepper [eager]="server.eagerSteps()" [pending]="server.pendingSteps()">
+            <app-editor-stepper #editorStepper [eager]="server.eagerSteps()" [pending]="server.pendingSteps()">
               <cdk-step [label]="stepLabels.basico" [hasError]="draft.stepHasError('basico')">
                 <p class="step-lead">
                   Quem é o personagem, na ordem do cabeçalho da ficha. Os campos com * são
@@ -470,6 +470,14 @@
                   />
                 }
 
+                <app-ability-increases
+                  [groups]="server.increaseGroups()"
+                  [selection]="picks.increasePicks()"
+                  [incomplete]="draft.abilitiesIncomplete()"
+                  [active]="editorStepper.selected?.label === stepLabels.atributos"
+                  (picked)="picks.pickIncrease($event)"
+                />
+
                 <details
                   class="bonuses"
                   [open]="bonusesOpen()"
@@ -480,7 +488,7 @@
                     <span class="bonuses__text">
                       <span class="bonuses__title">Bônus manuais</span>
                       <span class="bonuses__sub">
-                        Incremento no Valor de Habilidade, talento.
+                        Outros aumentos do personagem, que nenhum passo pergunta.
                       </span>
                       <span class="bonuses__sub bonuses__state">
                         {{ draft.bonusesState() }}
@@ -488,9 +496,9 @@
                     </span>
                   </summary>
                   <p class="step-lead" id="extra-bonuses-label">
-                    Aumentos que são do próprio personagem, como o Incremento no Valor de Habilidade
-                    ou um talento: contam para o máximo de 20. De −10 a +10. Os +1 que o meio-elfo
-                    escolhe ficam no passo Escolhas.
+                    Aumentos que são do próprio personagem e que nenhum passo pergunta: contam para o
+                    máximo de 20. De −10 a +10. O incremento de cada nível tem o seu bloco, acima; os
+                    +1 que o meio-elfo escolhe ficam no passo Escolhas.
                   </p>
                   <app-ability-fields
                     role="group"
@@ -601,8 +609,8 @@
                   </p>
                   <app-choice-groups
                     [groups]="server.choiceGroups()"
-                    [done]="server.choicesAnswer()?.done ?? null"
-                    [total]="server.choicesAnswer()?.total ?? null"
+                    [done]="server.counts()?.done ?? null"
+                    [total]="server.counts()?.total ?? null"
                     [subtitle]="views.choicesSubtitle()"
                     [problems]="saving.toolProblems()"
                     (selected)="picks.pickChoice($event)"
@@ -947,6 +955,7 @@
               {{ server.missingText() }}
             </p>
           }
+          <p class="editor__note editor__open-increase">{{ server.openIncreaseNote() }}</p>
           <p class="editor__note">
             <span class="mr-wide-only">{{ views.actionsNote() }}</span>
             <span class="editor__note-phone">{{ views.phoneNote() }}</span>

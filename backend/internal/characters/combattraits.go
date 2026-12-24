@@ -75,7 +75,7 @@ func withCreatureType(content *rules.Content, monsterKey string, features []rule
 }
 
 // taggedSavesOf are the advantages on saving throws the sheet's hints give against one kind of source
-// ("against:frightened"): the racial ones, which a combat applies when it knows what the save is against.
+// ("against:frightened"), of a trait, a feature or a magic item: a combat applies them when it knows what the save is against.
 func taggedSavesOf(hints []rules.Hint) []link.TaggedSave {
 	var out []link.TaggedSave
 	for _, h := range hints {

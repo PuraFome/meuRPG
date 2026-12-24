@@ -186,3 +186,44 @@ describe('LiveSessionEvents: a save that starts or stops failing with no die', (
     expect(checks()).toBe(1);
   });
 });
+
+describe('LiveSessionEvents: a save that moves nothing in the vitals', () => {
+  function page() {
+    const loadPlayerSheet = vi.fn();
+    const mine = { characterId: 'me', revision: 3, prepareOpen: false, hitPointsCurrent: 8 };
+    let vitals = [mine, { ...mine, characterId: 'other' }];
+    const state = {
+      vitals: Object.assign(() => vitals, {
+        update: (f: (v: typeof vitals) => typeof vitals) => (vitals = f(vitals)),
+      }),
+      ownVitals: () => vitals[0],
+      groupCheckTick: { update: () => undefined },
+    };
+    const events = new LiveSessionEvents(
+      { favor: { refresh: () => undefined } } as never,
+      state as never,
+      { scene: { refresh: () => undefined } } as never,
+      {} as never,
+      { loadPlayerSheet, scheduleVision: () => undefined } as never,
+    );
+    const handlers = (
+      events as unknown as {
+        sessionHandlers(c: string, g: number): { onVitals(v: unknown): void };
+      }
+    ).sessionHandlers('c1', 1);
+    return { handlers, mine, loadPlayerSheet };
+  }
+
+  it("reads the player's sheet again on a hint that changes nothing of their own vitals", () => {
+    const { handlers, mine, loadPlayerSheet } = page();
+    handlers.onVitals({ ...mine });
+    expect(loadPlayerSheet).toHaveBeenCalledWith('c1', 1);
+  });
+
+  it('reads nothing for another character, or for vitals that changed', () => {
+    const { handlers, mine, loadPlayerSheet } = page();
+    handlers.onVitals({ ...mine, characterId: 'other' });
+    handlers.onVitals({ ...mine, hitPointsCurrent: 4, revision: 4 });
+    expect(loadPlayerSheet).not.toHaveBeenCalled();
+  });
+});

@@ -38,7 +38,9 @@
             "ATTUNEMENT_SAME_ITEM",
             "CHARGES_NOT_ENOUGH",
             "ITEM_DESTROYED",
-            "ITEM_NO_CHARGES"
+            "ITEM_NO_CHARGES",
+            "PREPARE_NEEDS_LONG_REST",
+            "PREPARE_IN_COMBAT"
           ],
           "unsent": []
         }
@@ -78,7 +80,8 @@
             "PREREQUISITE_UNMET",
             "CHOICE_NOT_OFFERED",
             "CHOICE_ALREADY_MADE",
-            "CHOICE_NOT_OPEN"
+            "CHOICE_NOT_OPEN",
+            "RACE_FIRST"
           ],
           "unsent": []
         }
