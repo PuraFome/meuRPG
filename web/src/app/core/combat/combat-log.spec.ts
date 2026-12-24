@@ -404,12 +404,29 @@ describe('the combat log sentences (timeline.md, Rodadas 1 and 2)', () => {
       logLine(
         entry({
           kind: CombatLogKind.ACTION,
+          actorId: 'w',
           actorLabel: 'Wight',
           key: 'standard:dodge',
           keyNamePt: 'Esquivar',
         }),
-      )?.text,
-    ).toBe(' está esquivando');
+        '',
+        { master: false, players: new Set(), npcs: new Set(['w']) },
+      ),
+    ).toMatchObject({ icon: 'shield', text: ' está esquivando' });
+    // A player's character (and a creature) reads the plain line, as before.
+    expect(
+      logLine(
+        entry({
+          kind: CombatLogKind.ACTION,
+          actorId: 'p',
+          actorLabel: 'Pensantus',
+          key: 'standard:dodge',
+          keyNamePt: 'Esquivar',
+        }),
+        '',
+        { master: false, players: new Set(['Pensantus']), npcs: new Set(['w']) },
+      ),
+    ).toMatchObject({ icon: 'bolt', text: ' usa Esquivar' });
     expect(
       logLine(
         entry({

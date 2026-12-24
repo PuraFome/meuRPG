@@ -12,6 +12,7 @@ import { rerollNote } from './combat-log-dice';
 import { rulesPast } from './rules-past';
 import { legendaryOptionName } from './legendary-card';
 import {
+  actionIcon,
   actionText,
   channelNotes,
   conditionsText,
@@ -42,11 +43,6 @@ import {
 } from './combat-log-readied';
 import { CONSUMABLE_LINES } from './combat-log-consumable';
 import { ITEM_USE_LINES } from './combat-log-item-use';
-
-/** The icon of an action's line. */
-function actionIcon(key: string): string {
-  return key === 'standard:hide' ? 'visibility_off' : key === 'standard:dodge' ? 'shield' : 'bolt';
-}
 
 /** What a line builder is given: the entry, the fields every line shares, the combat's name and who is reading. */
 interface LineArgs {
@@ -94,11 +90,12 @@ const LINE_BUILDERS: ReadonlyMap<CombatLogKind, (args: LineArgs) => LogLine | nu
   ],
   [
     CombatLogKind.ACTION,
-    ({ e, base }) => {
+    ({ e, base, ctx }) => {
+      const npc = ctx.npcs?.has(e.actorId) ?? false;
       return {
         ...base,
-        icon: actionIcon(e.key),
-        text: actionText(e),
+        icon: actionIcon(e.key, npc),
+        text: actionText(e, npc),
         ...(e.channelDivinity ? { notes: channelNotes(e) } : {}),
       };
     },

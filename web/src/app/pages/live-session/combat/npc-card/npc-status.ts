@@ -76,11 +76,10 @@ export class NpcStatus {
       out.push({ icon: 'directions_run', text: `${label} usou Disparada.` });
     }
     const names = this.unaware();
-    if (this.hidden() && names.length) {
-      out.push({
-        icon: 'visibility_off',
-        text: `${label} está ${hiddenWord(label)} de ${listNames(names)}.`,
-      });
+    // While the server says it is hidden the line stands, with the names when the attempt it sends is the applied one.
+    if (this.hidden()) {
+      const from = names.length ? ` de ${listNames(names)}` : '';
+      out.push({ icon: 'visibility_off', text: `${label} está ${hiddenWord(label)}${from}.` });
     }
     return out;
   });

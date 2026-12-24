@@ -4,6 +4,7 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   output,
   signal,
 } from '@angular/core';
@@ -101,7 +102,7 @@ const SHEETS: ReadonlySet<string> = new Set(['standard:help', 'standard:hide']);
               class="std__btn"
               [class.mr-button--off]="!a.usable"
               [class.std__btn--off]="!a.usable"
-              [attr.aria-describedby]="(why() ? uid + 'why ' : '') + uid + a.id"
+              [attr.aria-describedby]="a.describedBy"
               [disabled]="!a.usable || busy() || turnBusy()"
               disabledInteractive
               (click)="a.usable && press(a.key)"
@@ -109,6 +110,11 @@ const SHEETS: ReadonlySet<string> = new Set(['standard:help', 'standard:hide']);
               <mat-icon aria-hidden="true">{{ a.icon }}</mat-icon><span class="std__name">{{ a.name }}</span>
             </button>
             <small [id]="uid + a.id">{{ a.line }}</small>
+            @if (a.own) {
+              <small class="std__off" [id]="uid + a.id + '-off'">
+                <mat-icon aria-hidden="true">block</mat-icon><span>{{ a.own }}</span>
+              </small>
+            }
           </div>
         }
       </div>
@@ -146,7 +152,11 @@ export class NpcStandard {
 
   protected readonly uid = `std-${nextId++}-`;
   protected readonly busy = signal(false);
-  protected readonly error = signal('');
+  /** A failure is one combatant's: the card changes combatant and it goes. */
+  protected readonly error = linkedSignal({
+    source: () => this.subject().id,
+    computation: () => '',
+  });
   protected readonly open = computed(
     () => this.memory.read(this.memoryKey()).std ?? (!!this.turn() && this.noAttack()),
   );
@@ -160,19 +170,45 @@ export class NpcStandard {
       return option ? [{ ...a, option }] : [];
     });
   });
-  protected readonly actions = computed(() =>
-    this.options().map((a) => ({ ...a, usable: this.past.usable(a.option) })),
+  private readonly judged = computed(() =>
+    this.options().map((a) => {
+      const usable = this.past.usable(a.option);
+      return { ...a, usable, reason: usable ? '' : reasonText(a.option.reason, true) };
+    }),
   );
-  /** The one line above the grid: why the buttons are off, else that the app warns before the spent action. */
+  /** The reason that keeps every button off; `''` when some can be used or they differ. */
+  private readonly shared = computed(() => {
+    const [first, ...rest] = this.judged();
+    return first?.reason && rest.every((a) => a.reason === first.reason) ? first.reason : '';
+  });
+  /** The one line above the grid: the reason all share, else that the app warns before the spent action. */
   protected readonly why = computed(() => {
-    const off = this.actions().find((a) => !a.usable);
-    if (off) {
-      return { icon: 'block', text: reasonText(off.option.reason, true) };
+    if (this.shared()) {
+      return { icon: 'block', text: this.shared() };
     }
-    return this.actions().some((a) => !a.option.enabled)
+    return this.judged().some((a) => a.usable && !a.option.enabled)
       ? { icon: 'gavel', text: 'Ação já usada. O app avisa antes de usar.' }
       : null;
   });
+  /** Each button with the reason that is its own, and what describes it. */
+  protected readonly actions = computed(() =>
+    this.judged().map((a) => {
+      const own = this.shared() ? '' : a.reason;
+      const warns = a.usable && !a.option.enabled;
+      const lineAbove = this.why() && (this.shared() || warns);
+      return {
+        ...a,
+        own,
+        describedBy: [
+          lineAbove ? `${this.uid}why` : '',
+          this.uid + a.id,
+          own ? `${this.uid}${a.id}-off` : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      };
+    }),
+  );
 
   protected remember(std: boolean): void {
     this.memory.write(this.memoryKey(), { std });
@@ -188,19 +224,22 @@ export class NpcStandard {
     }
     this.busy.set(true);
     this.error.set('');
+    const actor = this.subject().id;
     try {
       const res = await takeWarned(
         this.warning,
         this.api.turn,
         this.encounter(),
         actionName(this.turn(), key),
-        [this.campaignId(), this.encounter().id, this.subject().id, key],
+        [this.campaignId(), this.encounter().id, actor, key],
       );
       if (res !== RULE_CANCELLED) {
         this.state().apply(res);
       }
     } catch (err) {
-      this.error.set(combatErrorMessage(err, 'usar a ação'));
+      if (this.subject().id === actor) {
+        this.error.set(combatErrorMessage(err, 'usar a ação'));
+      }
     } finally {
       this.busy.set(false);
     }

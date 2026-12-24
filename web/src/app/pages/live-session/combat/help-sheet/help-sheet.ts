@@ -72,6 +72,8 @@ export function openHelpSheet(
     data,
     ariaLabel: 'Ajudar',
     labelledBy: 'help-t',
+    // An NPC's title says who helps: it is the dialog's name at every width. A player's sheet keeps "Ajudar".
+    titleOnPhone: !!npcActorName(data.state.encounter(), data.helperId),
   });
 }
 

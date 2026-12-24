@@ -2535,3 +2535,65 @@ describe('CombatView sheets: moving a spell zone', () => {
     expect(m.opened[0].config.autoFocus).toBe('.cm__surface[tabindex]');
   });
 });
+
+describe('CombatView sheets: "Ajudar" and "Esconder-se" of the NPC card', () => {
+  const npc = (id: string, label: string) => goblin({ id, label, kind: CombatantKind.NPC });
+  const standard = (key: string, namePt: string) => ({
+    enabled: true,
+    action: { key, namePt, economy: ActionEconomy.ACTION },
+  });
+  const cardOptions = {
+    options: {
+      standardActions: [standard('standard:help', 'Ajudar'), standard('standard:hide', 'Esconder')],
+    },
+  };
+  const press = async (m: Mounted, name: string) => {
+    const button = Array.from(m.el.querySelectorAll<HTMLButtonElement>('.std button')).find((b) =>
+      b.textContent?.includes(name),
+    )!;
+    button.click();
+    await settle(m.fixture, 2);
+  };
+
+  it.each([
+    ['its own turn', 'g', {}],
+    ['a joint turn', 'g2', { currentCombatantId: 'g2', turnGroupIds: ['g2', 'g'] }],
+  ])('opens both with the card’s combatant, on %s', async (_name, who, over) => {
+    const m = await setup({
+      master: true,
+      enc: theatre({ currentCombatantId: 'g', ...over }, [
+        toren({ mine: false }),
+        npc('g', 'Goblin 1'),
+        npc('g2', 'Goblin 2'),
+      ]),
+      turnOptions: turns({ [who]: cardOptions }),
+    });
+    await press(m, 'Ajudar');
+    expect(m.opened[0].component).toBe(HelpSheet);
+    expect(data(m)['helperId']).toBe(who);
+    m.opened[0].close();
+    await press(m, 'Esconder-se');
+    expect(m.opened[1].component).toBe(HideSheet);
+    expect(data(m, 1)['combatantId']).toBe(who);
+    expect(data(m, 1)['actionKey']).toBe('standard:hide');
+  });
+
+  it('names an NPC’s Help on a phone by its visible title', async () => {
+    const m = await setup({
+      master: true,
+      matches: PHONE,
+      enc: theatre({ currentCombatantId: 'g' }, [toren({ mine: false }), npc('g', 'Goblin 1')]),
+      turnOptions: turns({ g: cardOptions }),
+    });
+    await press(m, 'Ajudar');
+    expect(m.opened[0].config.ariaLabelledBy).toBe('help-t');
+    expect(m.opened[0].config.ariaLabel).toBeUndefined();
+  });
+
+  it('keeps a player’s Help on a phone named "Ajudar"', async () => {
+    const m = await setup({ matches: PHONE });
+    m.view.contest.openHelpFor('t', null);
+    expect(m.opened[0].config.ariaLabel).toBe('Ajudar');
+    expect(m.opened[0].config.ariaLabelledBy).toBeUndefined();
+  });
+});

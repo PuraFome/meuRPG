@@ -131,13 +131,16 @@ export class HideSheet {
       this.injector.get(ResourceClient).answerHeldRoll(this.data.campaignId, holdId, answer, key),
     settle: (res) => {
       const done = res.result.case === 'hide' ? res.result.value : null;
-      if (!done?.encounter || (!done.attempt && !res.next)) {
+      // An NPC's Hide may wait for another's answer (a reaction window): no attempt and no question then.
+      if (!done?.encounter || (!done.attempt && !res.next && !this.actor)) {
         throw new Error('AnswerHeldRoll answered without its Hide');
       }
       this.data.state.apply(done.encounter);
       if (done.attempt) {
         this.keys.renew();
         this.attempted(done.attempt);
+      } else if (!res.next) {
+        this.sheet.close();
       }
     },
     busy: this.busy,
@@ -228,6 +231,11 @@ export class HideSheet {
       }
       this.fav.spent();
       this.data.state.apply(res.encounter);
+      if (!res.attempt && !res.held && this.actor) {
+        // Another's answer comes first (a reaction window): the master's queue shows it, and the attempt reaches his card later.
+        this.sheet.close();
+        return;
+      }
       if (!res.attempt) {
         // The d20 is kept for a question (a halfling's 1, a Bardic Inspiration die): the player decides before the attempt is made.
         this.held.ask(res.held);

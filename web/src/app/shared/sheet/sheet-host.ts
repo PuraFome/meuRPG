@@ -16,6 +16,8 @@ export interface SheetConfig<D> {
   data: D;
   ariaLabel: string;
   labelledBy?: string;
+  /** `openSheet` on a phone is named by `labelledBy` too (by default it keeps `ariaLabel` there). */
+  titleOnPhone?: boolean;
   width?: string;
   tall?: boolean;
   /** The bottom sheet's own panel class, instead of `mr-sheet` / `mr-sheet-tall` (a sheet with its own distance from the top). */
@@ -72,7 +74,7 @@ export function openSheet<C, D, R>(
     // The existing sheets keep their aria-label on a phone; a sheet that asks for it calls `openBottomSheet` itself.
     return openBottomSheet<C, D, R>(bottomSheet, component, {
       ...config,
-      labelledBy: undefined,
+      labelledBy: config.titleOnPhone ? config.labelledBy : undefined,
     }).afterDismissed();
   }
   return dialog

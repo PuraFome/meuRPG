@@ -69,6 +69,8 @@ export interface LogContext {
   readonly master: boolean;
   /** The labels of the player characters in this combat. */
   readonly players: ReadonlySet<string>;
+  /** The ids of the master's NPCs (the kind): only their Dodge reads "está esquivando". */
+  readonly npcs?: ReadonlySet<string>;
   /** The combat is played without a map (RN-25): a move is "gastou 6,0 m de movimento", and the start says so. */
   readonly theatre?: boolean;
   /** The legendary options' names per creature (`legendaryNames`), to write a spend in Portuguese. */

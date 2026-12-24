@@ -27,6 +27,8 @@ import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { ContestState } from '../../../../core/combat/contest-state';
 import { hideAttempt } from '../../../../core/combat/contest-testing';
 import { settle } from '../../../../../test-settle';
+import { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_pb';
+import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
 import { MasterHides } from '../contest-master/master-hides';
 import { NpcCard } from './npc-card';
 
@@ -203,6 +205,82 @@ describe('NpcCard, "Ações padrão"', () => {
     expect(t.sheets).toEqual([]);
   });
 
+  it('gives a reason that is one button’s to that button, and keeps the gavel line for the usable ones', () => {
+    const turn = options({ code: DisabledReasonCode.ACTION_USED }, 0);
+    for (const o of turn.options!.standardActions) {
+      if (o.action?.key === 'standard:help' || o.action?.key === 'standard:hide') {
+        o.reason = create(DisabledReasonSchema, {
+          code: DisabledReasonCode.INCAPACITATED,
+          textMasterPt: 'Carrega um cavaleiro: só Disparada, Desengajar e Esquivar.',
+        });
+      }
+    }
+    const t = render({}, turn);
+    const said = (b: HTMLButtonElement) =>
+      b
+        .getAttribute('aria-describedby')!
+        .split(' ')
+        .map((id) => plain(t.el.querySelector(`#${id}`)?.textContent))
+        .join(' | ');
+    expect(plain(t.el.querySelector('.std__why')!.textContent)).toContain(
+      'Ação já usada. O app avisa antes de usar.',
+    );
+    expect(said(t.button('Disparada'))).toContain('Ação já usada');
+    expect(said(t.button('Disparada'))).not.toContain('cavaleiro');
+    for (const name of ['Ajudar', 'Esconder-se']) {
+      expect(t.button(name).getAttribute('aria-disabled')).toBe('true');
+      expect(said(t.button(name))).toContain('Carrega um cavaleiro');
+      expect(said(t.button(name))).not.toContain('Ação já usada');
+    }
+    expect(t.el.querySelectorAll('.std__off')).toHaveLength(2);
+  });
+
+  it('drops a failure when the card changes combatant', async () => {
+    const takeAction = vi.fn();
+    const t = render({}, options(undefined, 0), takeAction);
+    takeAction.mockRejectedValue(new Error('boom'));
+    t.button('Disparada').click();
+    await settle(t.fixture);
+    expect(t.el.querySelector('app-npc-standard [role="alert"]')).toBeTruthy();
+    t.fixture.componentRef.setInput(
+      'subject',
+      combatant({ id: 'other', label: 'Goblin 2', kind: CombatantKind.NPC }),
+    );
+    await settle(t.fixture);
+    expect(t.el.querySelector('app-npc-standard [role="alert"]')).toBeNull();
+  });
+
+  it('warns before the spent action: "Cancelar" calls nothing more, a yes sends the listed rules', async () => {
+    const takeAction = vi.fn();
+    const t = render({}, options({ code: DisabledReasonCode.ACTION_USED }, 0), takeAction);
+    const warned = warningError([MasterRule.ACTION_USED]);
+    takeAction.mockRejectedValueOnce(warned).mockRejectedValueOnce(warned);
+    const { opened } = answerWarnings(false, true);
+    t.button('Disparada').click();
+    await settle(t.fixture);
+    expect(opened).toHaveLength(1);
+    expect(takeAction).toHaveBeenCalledTimes(1);
+    expect(t.el.querySelector('app-npc-standard [role="alert"]')).toBeNull();
+    t.button('Disparada').click();
+    await settle(t.fixture);
+    expect(takeAction).toHaveBeenCalledTimes(3);
+    expect(takeAction.mock.calls[2].slice(0, 4)).toEqual(['c1', 'enc', 'npc', 'standard:dash']);
+    expect(takeAction.mock.calls[2].at(-1)).toEqual([MasterRule.ACTION_USED]);
+  });
+
+  it('takes back what it said of a Dodge when the master undoes it', () => {
+    const t = render({
+      states: [create(CombatantEffectSchema, { kind: CombatantStateKind.DODGING })],
+    });
+    expect(t.said()).toContain('Wight está esquivando');
+    t.fixture.componentRef.setInput(
+      'subject',
+      combatant({ id: 'npc', label: 'Wight', kind: CombatantKind.NPC }),
+    );
+    t.fixture.detectChanges();
+    expect(t.said()).toBe('');
+  });
+
   it('a player’s character has no fold on the master’s card', () => {
     const t = render({ kind: CombatantKind.PLAYER, label: 'Brisa' });
     expect(t.header()).toBeUndefined();
@@ -222,13 +300,13 @@ describe('NpcCard, "Ações padrão"', () => {
     expect(render({ dashed: true }).said()).toContain('Wight usou Disparada.');
   });
 
-  function hideFacts(hidden: boolean) {
+  function hideFacts(hidden: boolean, status = HideAttemptStatus.APPLIED) {
     const facts = new ContestState();
     facts.applyAttempt(
       hideAttempt({
         id: 'h1',
         hiderId: 'npc',
-        status: HideAttemptStatus.APPLIED,
+        status,
         observers: [
           create(HideObserverSchema, { combatantId: 't' }),
           create(HideObserverSchema, { combatantId: 'b' }),
@@ -250,6 +328,15 @@ describe('NpcCard, "Ações padrão"', () => {
     expect(t.said()).toContain(
       'Os jogadores ainda veem o Goblin 1. Para tirá-lo da tela deles, use “Esconder” na ordem.',
     );
+  });
+
+  it('keeps both lines while the server says it is hidden, after a later try was refused', () => {
+    const t = render({ label: 'Goblin 1' });
+    TestBed.inject(MasterHides).current.set(hideFacts(true, HideAttemptStatus.REFUSED));
+    t.fixture.detectChanges();
+    expect(t.said()).toContain('Goblin 1 está escondido.');
+    expect(t.said()).toContain('Os jogadores ainda veem o Goblin 1.');
+    expect(t.el.querySelector('app-npc-status')!.classList).not.toContain('mr-visually-hidden');
   });
 
   it('drops the notice once the master hid it from the players, and both lines when the hiding ends', () => {

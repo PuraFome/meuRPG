@@ -25,6 +25,9 @@
 
 .std__btn {
   --mat-button-outlined-container-height: 44px;
+  // "Esconder-se" must not break at its hyphen: one line at 360 px, with the icon.
+  --mat-button-outlined-horizontal-padding: 8px;
+  white-space: nowrap;
   --mat-button-outlined-label-text-color: var(--mr-ink);
   --mat-button-outlined-outline-color: var(--mr-control-line);
   font-weight: 700;
@@ -40,6 +43,19 @@
   --mat-button-outlined-disabled-outline-color: var(--mr-control-line);
   border-style: dashed;
   cursor: default;
+}
+
+.std__cell .std__off {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+
+  .mat-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    font-size: var(--mr-font-16);
+  }
 }
 
 .std__why {
