@@ -399,9 +399,9 @@ internal/play/lasting_effects_log.go effectLogRoll flag 2
 internal/play/lasting_effects_log.go readableTargets flag 1
 internal/play/lasting_effects_prompt.go (*windowView).effectSavePrompt flag 1
 internal/play/lasting_effects_prompt.go (*windowView).effectSaveWait flag 1
-internal/play/lasting_effects_rpc.go (*Service).addedCards mint 1
 internal/play/lasting_effects_rpc.go (*Service).cardAfter mint 1
-internal/play/lasting_effects_rpc.go (*Service).endLooseCondition mint 1
+internal/play/lasting_effects_rpc_add.go (*Service).addedCards mint 1
+internal/play/lasting_effects_rpc_end.go (*Service).endLooseCondition mint 1
 internal/play/lasting_effects_save.go (*Service).readEffectSaveFacts flag 1
 internal/play/lasting_effects_save.go (*Service).refusePlayerSkip flag 1
 internal/play/lasting_effects_save.go (*Service).settleEffectSave flag 1
