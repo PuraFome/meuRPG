@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { create } from '@bufbuild/protobuf';
+import { onTestFinished } from 'vitest';
 
 import {
   AreaPlacement,
@@ -470,6 +471,7 @@ describe('AreaMap: a sphere with squares near it (Flaming Sphere)', () => {
     const { el, fixture } = open();
     const app = el.querySelector<HTMLElement>('[role="application"]')!;
     document.body.append(fixture.nativeElement);
+    onTestFinished(() => fixture.nativeElement.remove());
     fixture.componentRef.setInput('autofocus', true);
     fixture.componentRef.setInput('readOnly', true);
     fixture.detectChanges();
