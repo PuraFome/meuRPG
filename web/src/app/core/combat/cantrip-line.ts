@@ -10,10 +10,11 @@ export function cantripLineOf(attack: Attack): { mark: string; note: string } {
   return { mark: takesWholeAction(attack) ? 'Truque' : '', note: attack.castAddsPt };
 }
 
-/** "Truque · +1d8 trovejante no acerto": mark and note in one line, for a place with no tags of its own; `''` when the spell adds nothing. */
+/** "Truque · +1d8 trovejante no acerto": mark and note of a cantrip made with a weapon in one line, for a place with no tags of
+ * its own; "Truque" alone while the spell adds nothing, and `''` for any other attack. */
 export function cantripAddsLine(attack: Attack): string {
   const { mark, note } = cantripLineOf(attack);
-  return note ? joinDots([mark, note].filter(Boolean)) : '';
+  return attack.castSpellKey ? joinDots([mark, note].filter(Boolean)) : '';
 }
 
 /** The tags under an attack's name in the action list: "Truque" for a cantrip (its economy has its own mark). */

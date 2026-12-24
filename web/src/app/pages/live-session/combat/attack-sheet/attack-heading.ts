@@ -1,6 +1,7 @@
 import { cantripAddsLine } from '../../../../core/combat/cantrip-line';
 import { cantripNames } from '../../../../core/combat/second-creature';
 import { spacedDice } from '../../../../core/combat/combat-options';
+import { joinDots } from '../../../../core/format/text';
 import type { AttackSheetData } from './attack-sheet-types';
 
 /** What the head of the attack sheet is made from. */
@@ -56,7 +57,6 @@ function cantripLine(who: string, h: Heading): string {
   const bonus = `${a.attackBonus < 0 ? '−' : '+'}${Math.abs(a.attackBonus)}`;
   const weapon = cantripNames(h.name).weapon;
   const damage = `${spacedDice(a.damage)} ${a.damageTypePt}`;
-  return [who, weapon && `com ${weapon}`, bonus, damage, cantripAddsLine(a)]
-    .filter(Boolean)
-    .join(' · ');
+  const line = [who, weapon && `com ${weapon}`, bonus, damage].filter(Boolean).join(' · ');
+  return joinDots([line, cantripAddsLine(a)]);
 }

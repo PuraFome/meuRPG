@@ -192,6 +192,12 @@ describe('what a weapon cantrip adds, on every place that draws its line (#868)'
       }
     });
 
+    it(`${place} is marked "Truque" while the spell adds nothing, with no separator left over`, () => {
+      const text = draw(line({ castAddsPt: '' }));
+      expect(text.match(/Truque/g)).toHaveLength(1);
+      expect(text).not.toMatch(/·\s*$|· ·/);
+    });
+
     it(`${place} draws nothing of it for a weapon with no cantrip`, () => {
       const text = draw(dagger);
       expect(text).not.toContain('Truque');

@@ -155,7 +155,6 @@ function tappedWhy(variant: 'bar' | 'card', note: PickNote | null): string | und
       outline-offset: 2px;
     }
 
-    // Two lines at most: the bar leaves the map card its room above it.
     .head__gavel {
       width: 16px;
       height: 16px;
@@ -164,11 +163,13 @@ function tappedWhy(variant: 'bar' | 'card', note: PickNote | null): string | und
       color: var(--mr-warning-ink);
     }
 
+    // Four lines at most, which only a cantrip made with a weapon takes on a phone, with all it adds (#868): the bar leaves
+    // the map card its room above it.
     .head__hint {
       display: -webkit-box;
       overflow: hidden;
       -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
+      -webkit-line-clamp: 4;
       font-size: var(--mr-font-14);
       line-height: 19px;
       color: var(--mr-ink);

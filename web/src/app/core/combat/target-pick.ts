@@ -1,6 +1,6 @@
 import type { TargetInReach } from '../../../gen/meurpg/play/v1/combat_pb';
 import type { Attack } from '../../../gen/meurpg/rules/v1/rules_pb';
-import { tight } from '../format/text';
+import { joinDots, tight } from '../format/text';
 import { listing } from './cover';
 import { damageText } from './combat-options';
 import { cantripAddsLine } from './cantrip-line';
@@ -194,5 +194,6 @@ export function attackNumbers(attack: Attack): string {
     attack.saveDc > 0
       ? `CD ${attack.saveDc}`
       : `${attack.attackBonus < 0 ? '−' : '+'}${Math.abs(attack.attackBonus)} para acertar`;
-  return tight([bonus, damageText(attack), cantripAddsLine(attack)].filter(Boolean).join(' · '));
+  const numbers = tight([bonus, damageText(attack)].filter(Boolean).join(' · '));
+  return joinDots([numbers, cantripAddsLine(attack)].filter(Boolean));
 }
