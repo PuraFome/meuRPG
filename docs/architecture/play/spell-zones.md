@@ -146,7 +146,7 @@ Creatures occupy one square, so "entirely inside" is the creature's square in th
   A spell with only somatic or material components is cast as usual.
 - **Thunder.** `modifiersOf` (the steps of a damage, `combat_parts.go`) adds an immunity step to thunder damage.
   The step names no source, so it tells a player nothing of a hidden caster's Silence.
-  `afterResistance` (the damage of zones, effects, traps and reactions) adds thunder to the immunities of a target inside.
+  `settleDamage` (the damage of zones, effects, traps and reactions, `combat_landing.go`) goes through the same modifiers, so a target inside is immune to thunder there too.
   Both read the zones when the damage lands, so a creature pushed in or out by the same cast counts where it stands then.
 - **Deafened.** The condition is derived, not stored: `loadEncounter` gives the combatants inside a Silence the `condition:deafened` key (`withSilenceDeaf`), so every read of the combat shows it and nothing is written.
   Vicious Mockery's check of a target that cannot hear (`cannotHear`) reads the zone too, and a stored `condition:deafened`.

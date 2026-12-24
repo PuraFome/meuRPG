@@ -80,6 +80,11 @@ func noteConcentration(out map[[2]string]lingering.Cast, kind string, ev actionE
 		if ev.Joined {
 			out[key] = lingering.Cast{Round: ev.Round}
 		}
+		if in := ev.Arrived; in != nil {
+			for _, id := range in.IDs {
+				out[[2]string{id, ""}] = lingering.Cast{Round: in.Round}
+			}
+		}
 	case kind != eventSpellCast || ev.Concentrate:
 		if _, known := out[key]; !known {
 			out[key] = concentrationCastOf(ev)
