@@ -248,11 +248,13 @@ It prints the files and the functions too, and caps neither.
 
 A file holds one subject, and its name says which, so no hand-written, non-test Go file of `backend/` may pass 800 lines.
 `.github/scripts/go-file-length.sh` counts them (`wc -l`; generated files and `testdata/` left out), and the `go (lint)` job fails on one that does.
-The files in `.github/go-long-files` may be longer until they are cut.
+The files in `.github/go-long-files` may be longer until they are cut, up to the length written beside each name, so none of them grows.
 
 - A file over the limit is cut by subject into files of the same package: whole declarations move, and no line of code changes.
 - A listed file that is gone or within the limit fails the check until `.github/scripts/go-file-length.sh --lower` takes its name out, so it cannot grow back.
-- `--lower` never adds a name. Adding one by hand is an edit that the reviewer sees; a new function goes to a file of its own subject, not to a listed one.
+- A listed file that got shorter passes with a notice, and `--lower` writes the new length down.
+- `--lower` never adds a name nor raises a length. Doing either by hand is an edit that the reviewer sees; new code goes to a file of its own subject, or a function moves out of the listed one.
+- When two PRs of a train both change a listed file, the merge writes the length that the merged tree has.
 
 ### Coverage floors
 

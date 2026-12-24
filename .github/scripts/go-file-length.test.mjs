@@ -10,14 +10,14 @@ import { fileURLToPath } from 'node:url';
 const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'go-file-length.sh');
 
 // A repository of its own: the script finds the repository from its own path, so it is copied in.
-// files maps a name in backend/ to its number of lines, or to its content.
+// list holds the rows of the list; files maps a name in backend/ to its number of lines, or to its content.
 function run(list, files, args = []) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'go-file-length-'));
   const copy = path.join(dir, '.github', 'scripts', 'go-file-length.sh');
   const listFile = path.join(dir, '.github', 'go-long-files');
   fs.mkdirSync(path.dirname(copy), { recursive: true });
   fs.copyFileSync(script, copy);
-  if (list !== null) fs.writeFileSync(listFile, list.map((name) => `${name}\n`).join(''));
+  if (list !== null) fs.writeFileSync(listFile, list.map((row) => `${row}\n`).join(''));
   for (const [name, content] of Object.entries(files)) {
     const file = path.join(dir, 'backend', name);
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -35,28 +35,38 @@ test('800 lines pass and 801 fail, naming the file', () => {
   assert.match(r.out, /file=backend\/a\/a\.go::.*801 lines/);
 });
 
-test('a listed file may pass the limit, and only that one', () => {
-  assert.equal(run(['a/a.go'], { 'a/a.go': 900 }).status, 0);
-  const r = run(['a/a.go'], { 'a/a.go': 900, 'b/a.go': 900 });
+test('a listed file may have the length beside its name, and no line more', () => {
+  assert.equal(run(['a/a.go 900'], { 'a/a.go': 900 }).status, 0);
+  const r = run(['a/a.go 900', 'b/a.go 900'], { 'a/a.go': 901, 'b/a.go': 900, 'c/a.go': 900 });
   assert.equal(r.status, 1);
-  assert.doesNotMatch(r.out, /backend\/a\/a\.go has/);
+  assert.match(r.out, /backend\/a\/a\.go has 901 lines, over the 900/);
+  assert.match(r.out, /backend\/c\/a\.go has 900 lines, over the limit of 800/);
+  assert.doesNotMatch(r.out, /backend\/b\/a\.go has/);
+});
+
+test('a listed file that got shorter passes with a notice, and --lower writes it down', () => {
+  const r = run(['a.go 900'], { 'a.go': 850 });
+  assert.equal(r.status, 0);
+  assert.match(r.out, /::notice.*a\.go is down to 850 lines from 900/);
+  assert.equal(run(['a.go 900'], { 'a.go': 850 }, ['--lower']).listAfter, 'a.go 850\n');
 });
 
 test('a listed file that is short or gone fails until --lower takes it out', () => {
   const files = { 'a.go': 900, 'b.go': 10 };
-  const r = run(['a.go', 'b.go', 'gone.go'], files);
+  const list = ['a.go 900', 'b.go 900', 'gone.go 900'];
+  const r = run(list, files);
   assert.equal(r.status, 1);
   assert.match(r.out, /::b\.go is gone or within/);
   assert.match(r.out, /::gone\.go is gone or within/);
-  const lowered = run(['a.go', 'b.go', 'gone.go'], files, ['--lower']);
+  const lowered = run(list, files, ['--lower']);
   assert.equal(lowered.status, 0);
-  assert.equal(lowered.listAfter, 'a.go\n');
+  assert.equal(lowered.listAfter, 'a.go 900\n');
 });
 
-test('--lower never adds a name', () => {
-  const r = run([], { 'a.go': 900 }, ['--lower']);
+test('--lower never adds a name and never raises a length', () => {
+  const r = run(['a.go 850'], { 'a.go': 900, 'b.go': 900 }, ['--lower']);
   assert.equal(r.status, 1);
-  assert.equal(r.listAfter, '');
+  assert.equal(r.listAfter, 'a.go 850\n');
 });
 
 test('tests, generated files and testdata count for nothing', () => {

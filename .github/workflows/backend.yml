@@ -298,7 +298,8 @@ jobs:
 
       - name: No Go file over 800 lines, but for the listed ones
         # A long file is cut by subject. The ones that were long before this
-        # check are in .github/go-long-files, a list that may only shrink.
+        # check are in .github/go-long-files with their lengths: the list may
+        # only shrink, and a file on it may not grow.
         if: ${{ !cancelled() }}
         run: ../.github/scripts/go-file-length.sh
 

@@ -41,7 +41,7 @@ The pinned versions and where each one lives are in [docs/development.md](docs/d
 | `cd backend && govulncheck ./...` | The known vulnerabilities the Go code calls, as the `govulncheck` job runs them (`brew install govulncheck`; CI pins its own version) |
 | `osv-scanner scan source --config osv-scanner.toml -L backend/go.mod -L web/package-lock.json -L e2e/package-lock.json -L e2e/lint/package-lock.json` | The lockfile scan of the `osv-scan` workflow (`brew install osv-scanner`) |
 | `.github/scripts/play-cap.sh` | The size cap of `backend/internal/play`: no more lines there than the number in `.github/play-cap` (`--lower` writes it down after a move to a subpackage) |
-| `.github/scripts/go-file-length.sh` | No hand-written Go file over 800 lines, but for the ones listed in `.github/go-long-files` (`--lower` takes out the ones you cut) |
+| `.github/scripts/go-file-length.sh` | No hand-written Go file over 800 lines, and none in `.github/go-long-files` over the length written there (`--lower` writes down the ones you cut) |
 | `.github/scripts/nolint-cap.sh` | The `//nolint` cap: no more directives in `backend/` than the number in `.github/nolint-cap` (`--lower` writes the cap down after you remove some) |
 
 The Go and web linters are ratchets: they judge what your change adds, and the backlog may only shrink.
