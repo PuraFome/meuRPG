@@ -14,13 +14,22 @@ const (
 	ObscurityDim
 	// ObscurityDark: it is in darkness it does not see through.
 	ObscurityDark
+	// ObscurityCloud: it is in a cloud it does not see through.
+	ObscurityCloud
 )
 
-// OwnObscurity reads the viewer's own square. Blindsight and truesight take it all away; darkvision sees dim light as
+// OwnObscurity reads the viewer's own square. A cloud on it is what counts, and only blindsight sees through it.
+// Otherwise blindsight and truesight take it all away; darkvision sees dim light as
 // bright and darkness as dim, but sees nothing through magical darkness; devil's sight sees through any darkness.
 func (l *Lit) OwnObscurity(v Viewer) Obscurity {
 	s := v.Senses
-	if !l.g.Contains(v.At) || s.BlindsightFt > 0 || s.TruesightFt > 0 {
+	if !l.g.Contains(v.At) || s.BlindsightFt > 0 {
+		return ObscurityNone
+	}
+	if l.inCloud(v.At) {
+		return ObscurityCloud
+	}
+	if s.TruesightFt > 0 {
 		return ObscurityNone
 	}
 	switch l.LightAt(v.At) {

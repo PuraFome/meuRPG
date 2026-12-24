@@ -18,24 +18,31 @@ func TestOwnObscurity(t *testing.T) {
 		name   string
 		base   grid.Light
 		magic  *grid.Layer
+		cloud  *grid.Layer
 		senses Senses
 		want   Obscurity
 	}{
-		{"bright", grid.Bright, nil, Senses{}, ObscurityNone},
-		{"dim", grid.Dim, nil, Senses{}, ObscurityDim},
-		{"dim with darkvision", grid.Dim, nil, dark, ObscurityNone},
-		{"dim with truesight", grid.Dim, nil, Senses{TruesightFt: 30}, ObscurityNone},
-		{"dim with devil's sight", grid.Dim, nil, Senses{DevilsSightFt: 120}, ObscurityDim},
-		{"dim with blindsight", grid.Dim, nil, Senses{BlindsightFt: 10}, ObscurityNone},
-		{"dark", grid.Dark, nil, Senses{}, ObscurityDark},
-		{"dark with darkvision", grid.Dark, nil, dark, ObscurityDim},
-		{"dark with blindsight", grid.Dark, nil, Senses{BlindsightFt: 10}, ObscurityNone},
-		{"dark with truesight", grid.Dark, nil, Senses{TruesightFt: 30}, ObscurityNone},
-		{"dark with devil's sight", grid.Dark, nil, Senses{DevilsSightFt: 120}, ObscurityNone},
-		{"magical darkness with darkvision", grid.Bright, magic, dark, ObscurityDark},
-		{"magical darkness with devil's sight", grid.Bright, magic, Senses{DevilsSightFt: 120}, ObscurityNone},
+		{"bright", grid.Bright, nil, nil, Senses{}, ObscurityNone},
+		{"dim", grid.Dim, nil, nil, Senses{}, ObscurityDim},
+		{"dim with darkvision", grid.Dim, nil, nil, dark, ObscurityNone},
+		{"dim with truesight", grid.Dim, nil, nil, Senses{TruesightFt: 30}, ObscurityNone},
+		{"dim with devil's sight", grid.Dim, nil, nil, Senses{DevilsSightFt: 120}, ObscurityDim},
+		{"dim with blindsight", grid.Dim, nil, nil, Senses{BlindsightFt: 10}, ObscurityNone},
+		{"dark", grid.Dark, nil, nil, Senses{}, ObscurityDark},
+		{"dark with darkvision", grid.Dark, nil, nil, dark, ObscurityDim},
+		{"dark with blindsight", grid.Dark, nil, nil, Senses{BlindsightFt: 10}, ObscurityNone},
+		{"dark with truesight", grid.Dark, nil, nil, Senses{TruesightFt: 30}, ObscurityNone},
+		{"dark with devil's sight", grid.Dark, nil, nil, Senses{DevilsSightFt: 120}, ObscurityNone},
+		{"magical darkness with darkvision", grid.Bright, magic, nil, dark, ObscurityDark},
+		{"magical darkness with devil's sight", grid.Bright, magic, nil, Senses{DevilsSightFt: 120}, ObscurityNone},
+		{"a cloud in bright light", grid.Bright, nil, magic, Senses{}, ObscurityCloud},
+		{"a cloud in the dark", grid.Dark, nil, magic, Senses{}, ObscurityCloud},
+		{"a cloud over magical darkness", grid.Bright, magic, magic, Senses{}, ObscurityCloud},
+		{"a cloud with truesight", grid.Bright, nil, magic, Senses{TruesightFt: 30}, ObscurityCloud},
+		{"a cloud with devil's sight", grid.Bright, nil, magic, Senses{DevilsSightFt: 120}, ObscurityCloud},
+		{"a cloud with blindsight", grid.Bright, nil, magic, Senses{BlindsightFt: 10}, ObscurityNone},
 	} {
-		lit, err := Compile(Scene{Grid: g, Base: c.base, MagicDark: c.magic})
+		lit, err := Compile(Scene{Grid: g, Base: c.base, MagicDark: c.magic, Clouds: c.cloud})
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}

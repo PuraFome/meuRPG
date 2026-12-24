@@ -239,21 +239,22 @@ func (c TextContext) situationSentence(src combat.Source) (string, bool) {
 
 // staticSentences are the sources of a saving throw, a check or an effect whose sentence names nothing.
 var staticSentences = map[string]string{
-	combat.SourceSqueezedSave:     "Espremido: desvantagem em testes de resistência de Destreza",
-	combat.SourceDodgingSave:      "Esquivando: vantagem em testes de resistência de Destreza",
-	combat.SourceRageStrength:     "Em fúria: vantagem em testes e testes de resistência de Força",
-	combat.SourceMagicResistance:  "Resistência à Magia: vantagem em testes de resistência contra magias e outros efeitos mágicos",
-	combat.SourcePerceptionDim:    "Você vê o chão em penumbra: desvantagem na Percepção",
-	combat.SourcePerceptionInDim:  "Você está na penumbra: desvantagem na Percepção",
-	combat.SourcePerceptionInDark: "Você está no escuro: desvantagem na Percepção",
-	combat.SourceExhaustionAttack: "Exaustão: desvantagem em jogadas de ataque",
-	combat.SourceExhaustionSave:   "Exaustão: desvantagem em testes de resistência",
-	combat.SourceExhaustionCheck:  "Exaustão: desvantagem em testes de habilidade",
-	combat.SourceStealthArmor:     "Armadura: desvantagem em Furtividade",
-	combat.SourceArmorUntrained:   LabelArmorUntrained + ": desvantagem em testes, ataques e testes de resistência de Força e Destreza",
-	combat.SourceOutlinedTarget:   "Alvo delineado: vantagem se o atacante o vê",
-	combat.SourceFavor:            LabelFavor,
-	combat.SourceFightingCaster:   "Vantagem: o alvo está lutando contra o conjurador ou seus aliados",
+	combat.SourceSqueezedSave:      "Espremido: desvantagem em testes de resistência de Destreza",
+	combat.SourceDodgingSave:       "Esquivando: vantagem em testes de resistência de Destreza",
+	combat.SourceRageStrength:      "Em fúria: vantagem em testes e testes de resistência de Força",
+	combat.SourceMagicResistance:   "Resistência à Magia: vantagem em testes de resistência contra magias e outros efeitos mágicos",
+	combat.SourcePerceptionDim:     "Você vê o chão em penumbra: desvantagem na Percepção",
+	combat.SourcePerceptionInDim:   "Você está na penumbra: desvantagem na Percepção",
+	combat.SourcePerceptionInDark:  "Você está no escuro: desvantagem na Percepção",
+	combat.SourcePerceptionInCloud: "Você está dentro de uma nuvem: desvantagem na Percepção",
+	combat.SourceExhaustionAttack:  "Exaustão: desvantagem em jogadas de ataque",
+	combat.SourceExhaustionSave:    "Exaustão: desvantagem em testes de resistência",
+	combat.SourceExhaustionCheck:   "Exaustão: desvantagem em testes de habilidade",
+	combat.SourceStealthArmor:      "Armadura: desvantagem em Furtividade",
+	combat.SourceArmorUntrained:    LabelArmorUntrained + ": desvantagem em testes, ataques e testes de resistência de Força e Destreza",
+	combat.SourceOutlinedTarget:    "Alvo delineado: vantagem se o atacante o vê",
+	combat.SourceFavor:             LabelFavor,
+	combat.SourceFightingCaster:    "Vantagem: o alvo está lutando contra o conjurador ou seus aliados",
 }
 
 // otherSentence writes, in Portuguese, a source of a saving throw or an ability check, or one an

@@ -67,7 +67,7 @@ func (sg *sight) ownObscurity(characterID string) vision.Obscurity {
 		if m.CharacterID != characterID {
 			continue
 		}
-		least := vision.ObscurityDark
+		least := vision.ObscurityCloud
 		for _, sq := range sg.seeing(spaceOrSquare(sg.spaces, characterID, at)) {
 			least = min(least, sg.entry.lit.OwnObscurity(vision.Viewer{At: sq, Senses: m.Senses}))
 		}

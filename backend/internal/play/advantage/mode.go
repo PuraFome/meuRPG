@@ -106,6 +106,7 @@ var sourceKindToProto = map[string]playv1.AdvantageSourceKind{
 	combat.SourcePerceptionDim:      playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_PERCEPTION_DIM,
 	combat.SourcePerceptionInDim:    playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_PERCEPTION_IN_DIM_LIGHT,
 	combat.SourcePerceptionInDark:   playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_PERCEPTION_IN_DIM_LIGHT,
+	combat.SourcePerceptionInCloud:  playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_PERCEPTION_IN_DIM_LIGHT,
 	combat.SourceHelp:               playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_HELP,
 	combat.SourceArmorUntrained:     playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_ARMOR_NOT_PROFICIENT,
 	combat.SourceProtection:         playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_PROTECTION,

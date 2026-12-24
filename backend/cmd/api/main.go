@@ -115,7 +115,10 @@ import (
 )
 
 // The fog is told of every square of a big creature's move only through this interface, asked for at run time.
-var _ play.SpreadFogSource = (*maps.Service)(nil)
+var (
+	_ play.SpreadFogSource = (*maps.Service)(nil)
+	_ play.OwnLightSource  = (*maps.Service)(nil)
+)
 
 // The maps module opens the doors the combat walks into (RN-26): play picks it up
 // from SetTerrain by a type assertion, so a drifted signature must fail here.

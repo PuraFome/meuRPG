@@ -88,6 +88,8 @@ const (
 	// darkness it does not see through.
 	SourcePerceptionInDim  = "perception_in_dim_light"
 	SourcePerceptionInDark = "perception_in_darkness"
+	// SourcePerceptionInCloud: the roller is inside a cloud it does not see through.
+	SourcePerceptionInCloud = "perception_in_cloud"
 	// Sunlight Sensitivity and Sunlight Weakness (SRD 5.1, Monsters): a creature in sunlight has
 	// disadvantage on its attack rolls (both traits), on the checks the sunlight spoils (the
 	// Sensitivity's Wisdom (Perception) checks that rely on sight; every ability check for the
