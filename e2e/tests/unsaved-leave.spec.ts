@@ -351,3 +351,57 @@ test('o texto de "Gerar imagem" sobre o mapa pergunta no voltar do navegador', {
     await playerContext.close();
   }
 });
+
+test('o que ficou pela metade num formulário do ponto pergunta antes de fechar, e virar a tela não o perde nem responde a pergunta', { tag: '@MR-008' }, async ({ browser }) => {
+  const masterContext = await newSignedInContext(browser, 'Mestre Teste');
+  const playerContext = await newSignedInContext(browser, 'Jogador Teste');
+  try {
+    const master = await masterContext.newPage();
+    const s = await withMap(master, await playerContext.newPage(), 'Formulário do ponto');
+    await createPointRPC(master, s.table.campaignId, s.mapId, { kind: 'SCENE', name: 'Salão do eco', xBp: 3000, yBp: 4000 });
+    await createPointRPC(master, s.table.campaignId, s.mapId, { kind: 'BATTLE', name: 'Fosso escondido', xBp: 7000, yBp: 6000 });
+    const computer = master.viewportSize()!;
+    const phone = { width: 390, height: 844 };
+    await master.goto(s.map);
+    await master.getByRole('button', { name: /^Salão do eco,/ }).click();
+    await master.getByRole('button', { name: 'Adicionar pista' }).click();
+    const clue = master.locator('app-clue-form textarea');
+    await clue.fill('Uma moeda de prata');
+
+    const inPlace = master.getByRole('heading', { name: 'Descartar o que você escreveu?' });
+    await master.getByRole('button', { name: /^Fosso escondido,/ }).click();
+    await expect(inPlace).toBeFocused();
+    await expect(master.getByText('O que você escreveu em “Nova pista” ainda não foi salvo.')).toBeVisible();
+    await expect(master.getByRole('button', { name: 'Salvar e continuar' })).toHaveCount(0);
+    await master.getByRole('button', { name: 'Continuar editando' }).click();
+    await master.getByRole('radio', { name: 'Pintar' }).click();
+    await expect(inPlace).toBeFocused();
+
+    // Turned to a phone and back: the clue and the question are as they were, and nothing else was asked.
+    await master.setViewportSize(phone);
+    await expect(master.getByText('Pintar só no computador')).toBeVisible();
+    await expect(question(master)).toBeHidden();
+    await master.setViewportSize(computer);
+    await expect(clue).toHaveValue('Uma moeda de prata');
+    await expect(inPlace).toBeVisible();
+    await master.getByRole('button', { name: 'Continuar editando' }).click();
+
+    const ask = question(master);
+    await master.getByRole('link', { name: 'Voltar para a campanha' }).click();
+    await expect(ask).toContainText('O que você escreveu em Salão do eco ainda não foi salvo.');
+    await master.setViewportSize(phone);
+    await expect(ask).toBeVisible();
+    await master.setViewportSize(computer);
+    await expect(ask).toBeVisible();
+    await ask.getByRole('button', { name: 'Continuar editando' }).click();
+    await expect(clue).toHaveValue('Uma moeda de prata');
+    await expect(master).toHaveURL(new RegExp(`/maps/${s.mapId}$`));
+
+    await master.getByRole('button', { name: /^Fosso escondido,/ }).click();
+    await master.getByRole('button', { name: 'Descartar mudanças' }).click();
+    await expect(master.getByRole('heading', { name: 'Fosso escondido', level: 2 })).toBeVisible();
+  } finally {
+    await masterContext.close();
+    await playerContext.close();
+  }
+});

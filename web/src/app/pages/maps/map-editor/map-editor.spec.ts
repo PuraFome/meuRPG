@@ -37,6 +37,7 @@ import { askOnSignOut } from '../../../shared/leave-question/ask-on-sign-out';
 import { fakeSession, stubAssign } from '../../../shared/leave-question/sign-out-testing';
 import { UnsavedForms } from '../../../shared/leave-question/unsaved-forms';
 import { MapView } from '../../../shared/map-view/map-view';
+import { GalleryPicker } from '../../../shared/gallery-picker/gallery-picker';
 import { EditorBar } from '../editor-bar/editor-bar';
 import { PaintSurface } from '../paint-surface/paint-surface';
 import { MapEditor } from './map-editor';
@@ -1442,6 +1443,187 @@ describe('MapEditor', () => {
       await quiet();
       await type('app-grid-panel input', '30');
       await asks('em “Mudar a grade”');
+    });
+  });
+
+  describe('what would close a half filled form asks first (#1811)', () => {
+    type Editor = { placing: { set(k: MapPointKind): void } };
+    const view = () =>
+      fixture.debugElement.query(By.directive(MapView)).componentInstance as MapView;
+    const type = async (selector: string, value: string) => {
+      const field = el.querySelector<HTMLInputElement>(selector)!;
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+      await settle();
+    };
+    const openPoint = async (name: string) => {
+      await setup();
+      Array.from(el.querySelectorAll<HTMLElement>('button.pl__row'))
+        .find((r) => r.textContent?.includes(name))!
+        .click();
+      await settle();
+    };
+    /** A native radio, by the words of its label. */
+    const pick = (label: string) =>
+      Array.from(el.querySelectorAll<HTMLInputElement>('input[type="radio"]'))
+        .find((r) =>
+          r
+            .closest('label')
+            ?.textContent?.replace(/\u00a0/g, ' ')
+            .trim()
+            .startsWith(label),
+        )!
+        .click();
+    const halfClue = async () => {
+      await openPoint('Taverna');
+      button('Adicionar pista').click();
+      await settle();
+      await type('app-clue-form textarea', 'Uma moeda de prata');
+    };
+    const asked = () => el.querySelector('app-map-ask .ask__title') !== null;
+    const kept = () => el.querySelector<HTMLTextAreaElement>('app-clue-form textarea')?.value;
+
+    for (const [way, go] of [
+      ['another point', () => view().pointSelect.emit('pit')],
+      ['a token', () => view().tokenSelect.emit('c-pensantus')],
+      ['the empty map', () => view().emptyClick.emit({ xBp: 100, yBp: 100 })],
+      [
+        'a new point',
+        () => {
+          (fixture.componentInstance as unknown as Editor).placing.set(MapPointKind.SCENE);
+          view().emptyClick.emit({ xBp: 100, yBp: 100 });
+        },
+      ],
+      [
+        'a new token',
+        () =>
+          fixture.debugElement
+            .query(By.directive(EditorBar))
+            .componentInstance.addToken.emit({ ...roster[1], portraitImageId: '' }),
+      ],
+      ['"Pintar"', () => radio('Pintar').click()],
+    ] as const) {
+      it(`asks on ${way}: "Continuar editando" keeps the clue, "Descartar mudanças" goes`, async () => {
+        await halfClue();
+        go();
+        await settle();
+        expect(asked()).toBe(true);
+        expect(text()).toContain('O que você escreveu em “Nova pista” ainda não foi salvo.');
+        expect(text()).not.toContain('Salvar e continuar');
+        button('Continuar editando').click();
+        await settle();
+        expect(asked()).toBe(false);
+        expect(kept()).toBe('Uma moeda de prata');
+        expect(api.calls.filter((c) => /^(create|place|update)/.test(c))).toEqual([]);
+        go();
+        await settle();
+        button('Descartar mudanças').click();
+        await settle();
+        expect(asked()).toBe(false);
+        expect(el.querySelector('app-clue-form')).toBeNull();
+      });
+    }
+
+    it('names the form and the point when both are unsaved, with no "Salvar e continuar"', async () => {
+      await halfClue();
+      await type('app-point-panel input', 'Taverna do Javali');
+      view().pointSelect.emit('pit');
+      await settle();
+      expect(text()).toContain('O que você escreveu em “Nova pista” ainda não foi salvo.');
+      expect(text()).toContain('As mudanças em Taverna também não foram salvas.');
+      expect(text()).not.toContain('Salvar e continuar');
+    });
+
+    it('closes the question and goes on once the form holds nothing any more', async () => {
+      await halfClue();
+      view().pointSelect.emit('pit');
+      await settle();
+      await type('app-clue-form textarea', '');
+      expect(asked()).toBe(false);
+      expect(text()).toContain('Fosso escondido');
+      expect(el.querySelector('app-trap-point-panel')).not.toBeNull();
+    });
+
+    it('asks about a skill chosen in "Adicionar ação" with nothing typed', async () => {
+      await openPoint('Taverna');
+      button('Adicionar ação').click();
+      await settle();
+      pick('Teste de habilidade');
+      await settle();
+      view().pointSelect.emit('pit');
+      await settle();
+      expect(text()).toContain('O que você escreveu em “Nova ação” ainda não foi salvo.');
+      button('Continuar editando').click();
+      pick('Perícia');
+      await settle();
+      view().pointSelect.emit('pit');
+      await settle();
+      expect(asked()).toBe(false);
+    });
+
+    it('asks about "Criar mapa novo" with only its image chosen', async () => {
+      await openPoint('Taverna');
+      radio('Submapa').click();
+      await settle();
+      const select = el.querySelector<HTMLSelectElement>('app-point-panel select')!;
+      select.value = '__new__';
+      select.dispatchEvent(new Event('change'));
+      await settle();
+      radio('Cena de RP').click();
+      await settle();
+      view().pointSelect.emit('pit');
+      await settle();
+      expect(asked()).toBe(false);
+      await openPoint('Taverna');
+      radio('Submapa').click();
+      await settle();
+      const again = el.querySelector<HTMLSelectElement>('app-point-panel select')!;
+      again.value = '__new__';
+      again.dispatchEvent(new Event('change'));
+      await settle();
+      fixture.debugElement
+        .query(By.directive(GalleryPicker))
+        .componentInstance.selectedId.set('img-9');
+      radio('Cena de RP').click();
+      await settle();
+      view().pointSelect.emit('pit');
+      await settle();
+      expect(text()).toContain('O que você escreveu em “Criar mapa novo” ainda não foi salvo.');
+    });
+
+    it('asks before leaving "Pintar" with the grid half typed', async () => {
+      await setup();
+      radio('Pintar').click();
+      await settle();
+      button('Mudar a grade').click();
+      await settle();
+      await type('app-grid-panel input', '30');
+      radio('Pontos').click();
+      await settle();
+      expect(text()).toContain('O que você escreveu em “Mudar a grade” ainda não foi salvo.');
+      button('Continuar editando').click();
+      await settle();
+      expect(el.querySelector<HTMLInputElement>('app-grid-panel input')!.value).toBe('30');
+      radio('Pontos').click();
+      await settle();
+      button('Descartar mudanças').click();
+      await settle();
+      expect(el.querySelector('app-grid-panel')).toBeNull();
+    });
+
+    it('asks before leaving "Pintar" with another card of "Calibrar" chosen', async () => {
+      await setup();
+      radio('Pintar').click();
+      await settle();
+      button('Calibrar o quadrado').click();
+      await settle();
+      pick('3 m');
+      await settle();
+      radio('Pontos').click();
+      await settle();
+      expect(text()).toContain(
+        'O que você escreveu em “Cada quadrado deste desenho vale” ainda não foi salvo.',
+      );
     });
   });
 

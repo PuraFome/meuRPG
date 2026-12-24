@@ -21,6 +21,7 @@ import { ChestIcon } from '../chest-icon/chest-icon';
 import { PairFoot } from '../pair-foot/pair-foot';
 import { type PickRow, PersonPick } from '../person-pick/person-pick';
 import { pointHidden, pointKindIcon, pointKindLabel } from '../map-view/map-labels';
+import { keepsTyped } from '../leave-question/unsaved-forms';
 
 export interface PointToggle {
   readonly point: MapPoint;
@@ -100,6 +101,12 @@ export class MapPointsList {
   /** The treasure whose "Quem encontrou" is open, and who is picked. */
   protected readonly marking = signal<string | null>(null);
   protected readonly picked = signal<ReadonlySet<string>>(new Set());
+  constructor() {
+    keepsTyped(() =>
+      this.marking() !== null && this.picked().size > 0 ? 'em “Quem encontrou”' : null,
+    );
+  }
+
   protected readonly summary = computed(() => {
     const id = this.marking();
     const point = this.points().find((p) => p.id === id);

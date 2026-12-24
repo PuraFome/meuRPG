@@ -6,6 +6,8 @@ import {
   Injector,
   computed,
   inject,
+  linkedSignal,
+  type Signal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -34,7 +36,7 @@ import { PlayerMap } from '../player-map/player-map';
 import { MapLive, MapLiveClient } from './map-live';
 import { askOnSignOut } from '../../../shared/leave-question/ask-on-sign-out';
 import { LeaveDialog } from '../../../shared/leave-question/leave-dialog';
-import { LeaveQuestion, typedIn } from '../../../shared/leave-question/leave-question';
+import { MapLeave } from '../map-leave';
 import { UnsavedForms } from '../../../shared/leave-question/unsaved-forms';
 
 type Phase = 'loading' | 'ready' | 'gone' | 'error';
@@ -58,6 +60,15 @@ const PHASE_OF_STATUS: Partial<Record<string, Phase>> = { gone: 'gone', error: '
  * "Renomear", "Apagar mapa"). For the master it also asks whether the open
  * session is on this map, so deleting it warns about that (E6-27).
  */
+/** `true` from the first time `shown` is, until the map changes. */
+function keptOnMap(shown: () => boolean, mapId: () => string | undefined): Signal<boolean> {
+  return linkedSignal<{ shown: boolean; mapId: string | undefined }, boolean>({
+    source: () => ({ shown: shown(), mapId: mapId() }),
+    computation: (now, before) =>
+      now.shown || (before?.value === true && before.source.mapId === now.mapId),
+  });
+}
+
 @Component({
   selector: 'app-map-page',
   imports: [
@@ -70,7 +81,7 @@ const PHASE_OF_STATUS: Partial<Record<string, Phase>> = { gone: 'gone', error: '
     PlayerMap,
     RouterLink,
   ],
-  providers: [UnsavedForms],
+  providers: [UnsavedForms, MapLeave],
   templateUrl: './map-page.html',
   styleUrl: './map-page.scss',
 })
@@ -139,14 +150,19 @@ export class MapPage {
     },
   });
   private readonly editor = viewChild(MapEditor);
-  private readonly forms = inject(UnsavedForms);
-  /** "Sair sem salvar?" while there is no editor to ask it (a phone): the name typed in "Renomear". */
-  protected readonly leave = new LeaveQuestion(
-    () => {
-      const where = this.editor() ? null : this.forms.where();
-      return where === null ? null : typedIn(where);
-    },
-    { browser: true },
+  /** "Sair sem salvar?": the editor's point and strokes, and every small form of the page. */
+  protected readonly leave = inject(MapLeave).question;
+  /**
+   * Each layout stays once it was on the screen for this map, hidden while the other one is, so what is half filled in it
+   * is there when it comes back.
+   */
+  protected readonly editorKept = keptOnMap(
+    () => !this.phone(),
+    () => this.map()?.id,
+  );
+  protected readonly manageKept = keptOnMap(
+    () => this.phone(),
+    () => this.map()?.id,
   );
 
   constructor() {

@@ -147,11 +147,14 @@ export class ClueForm implements OnInit {
   private readonly typed = signal('');
 
   constructor() {
-    keepsTyped(() => {
-      const typed = this.typed().trim();
-      const had = typed ? oneLine(this.clue()?.text ?? '').trim() : '';
-      return typed && typed !== had ? IN_POINT : null;
-    });
+    keepsTyped(
+      () => {
+        const typed = this.typed().trim();
+        const had = typed ? oneLine(this.clue()?.text ?? '').trim() : '';
+        return typed && typed !== had ? IN_POINT : null;
+      },
+      { name: () => this.title(), scope: 'point' },
+    );
     this.control.valueChanges.pipe(takeUntilDestroyed()).subscribe((value) => {
       const flat = oneLine(value);
       if (flat !== value) {

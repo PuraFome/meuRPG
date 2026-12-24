@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   afterNextRender,
   computed,
@@ -37,7 +38,12 @@ import { ViewAsList, type ViewAsPerson } from '../../../shared/fog-map/view-as-l
 import { DarkMarks } from '../../../shared/fog-map/dark-marks';
 import { ViewAsMapView } from '../../../shared/fog-map/view-as-map';
 import { LeaveDialog } from '../../../shared/leave-question/leave-dialog';
-import { LeaveQuestion, typedIn } from '../../../shared/leave-question/leave-question';
+import {
+  LeaveQuestion,
+  type LeaveWords,
+  typedIn,
+} from '../../../shared/leave-question/leave-question';
+import { type EditorUnsaved, MapLeave } from '../map-leave';
 import { MapAsk } from '../../../shared/map-ask/map-ask';
 import { MapLayersLegend } from '../../../shared/map-layers/map-layers-legend';
 import { MapPinsLegend } from '../../../shared/map-pins/map-pins-legend';
@@ -54,6 +60,7 @@ import { PaintSurface } from '../paint-surface/paint-surface';
 import { DoorPanel } from '../door-panel/door-panel';
 import { DungeonImage } from '../dungeon-image/dungeon-image';
 import { DungeonRooms } from '../dungeon-rooms/dungeon-rooms';
+import { EditorAsk } from './editor-ask';
 import { EditorDungeon } from './editor-dungeon';
 import { EditorItems } from './editor-items';
 import { EditorSelection } from './editor-selection';
@@ -95,8 +102,10 @@ import { IN_POINT, UnsavedForms } from '../../../shared/leave-question/unsaved-f
  */
 @Component({
   selector: 'app-map-editor',
+  host: { '[class.aside]': 'aside()' },
   imports: [
     CoverDegrees,
+    EditorAsk,
     DoorPanel,
     DungeonImage,
     DungeonRooms,
@@ -129,6 +138,8 @@ import { IN_POINT, UnsavedForms } from '../../../shared/leave-question/unsaved-f
   styleUrl: './map-editor.scss',
 })
 export class MapEditor {
+  /** The other layout is on the screen: only the question about unsent strokes still shows. */
+  readonly aside = input(false);
   private readonly api = inject(MapsClient);
   /** What every controller below reads of the page. */
   private readonly ctx = {
@@ -212,11 +223,12 @@ export class MapEditor {
   protected readonly sel = new EditorSelection({
     applyMode: (mode) => this.applyMode(mode),
     discardPanel: () => this.activePanel()?.discard(),
+    forms: (scope) => this.forms?.named(scope) ?? [],
     save: (): Promise<boolean> => this.pointSaves.save(),
   });
   protected readonly selection = this.sel.selection;
   protected readonly pending = this.sel.pending;
-  /** The mode the master asked for while the point on the panel has unsaved changes: the same question as for another point. */
+  /** The mode the master asked for in the same situation. */
   protected readonly pendingMode = this.sel.pendingMode;
   protected readonly dirty = this.sel.dirty;
   protected readonly saving = signal(false);
@@ -265,23 +277,34 @@ export class MapEditor {
   private readonly occupants = computed(() => occupantsOf(this.map(), this.state().tokens()));
 
   private readonly forms = inject(UnsavedForms, { optional: true });
+  private readonly pageLeave = inject(MapLeave, { optional: true });
+  /** The page draws the question; an editor on its own asks by itself. */
+  protected readonly ownsLeave = this.pageLeave === null;
+  private readonly unsaved: EditorUnsaved = {
+    words: () => this.unsavedWords(),
+    // `busy` is not a signal: the queue's status changes with it.
+    strokes: () => this.paint.queue.status() !== 'saved' && this.paint.queue.busy,
+  };
   /** "Sair sem salvar?" for the open point and the page's small forms; the browser's own question for them and for the strokes not yet taken. */
-  protected readonly leave = new LeaveQuestion(
-    () => {
-      const dirty = this.sel.dirtyBlocks() && this.selectedPoint() !== null;
-      const where = dirty ? IN_POINT : (this.forms?.where() ?? null);
-      if (where === null) {
-        return null;
-      }
-      const name = where === IN_POINT ? this.selectedPoint()?.name : '';
-      return typedIn(where || (name ? `em ${name}` : 'neste ponto'));
-    },
-    {
-      browser: true,
-      // `busy` is not a signal: the queue's status changes with it.
-      alsoUnsaved: () => this.paint.queue.status() !== 'saved' && this.paint.queue.busy,
-    },
-  );
+  protected readonly leave =
+    this.pageLeave?.question ??
+    new LeaveQuestion(this.unsaved.words, { browser: true, alsoUnsaved: this.unsaved.strokes });
+  /** The question about another point, another mode or a new point, while one waits (`EditorSelection`). */
+  protected readonly ask = computed(() => this.sel.question(this.pointName()));
+
+  private pointName(): string {
+    return this.selectedPoint()?.name ?? '';
+  }
+
+  private unsavedWords(): LeaveWords | null {
+    const dirty = this.sel.dirtyBlocks() && this.selectedPoint() !== null;
+    const where = dirty ? IN_POINT : (this.forms?.where() ?? null);
+    if (where === null) {
+      return null;
+    }
+    const name = this.pointName();
+    return typedIn(where || (name ? `em ${name}` : 'neste ponto'));
+  }
 
   // ---- "Ver como" ----
   protected readonly viewAsCtl = new EditorViewAs({
@@ -304,12 +327,6 @@ export class MapEditor {
   );
   protected readonly selectedToken = computed(() =>
     selectedTokenOf(this.state().tokens(), this.selection()),
-  );
-  protected readonly pendingName = computed(
-    () =>
-      this.state()
-        .points()
-        .find((p) => p.id === this.selection()?.id)?.name ?? '',
   );
   /** The player characters, to say who has each clue ("Todos", "Só Brisa"). */
   protected readonly players = computed(() => cluePlayers(this.everyone()));
@@ -352,6 +369,14 @@ export class MapEditor {
       }
     });
     effect(() => this.erasesChange.emit(this.paint.erases()));
+    // What a waiting question was about got saved, or is gone: the master goes on.
+    effect(() => {
+      if (this.sel.settled()) {
+        untracked(() => this.sel.continue());
+      }
+    });
+    this.pageLeave?.editor.set(this.unsaved);
+    inject(DestroyRef).onDestroy(() => this.pageLeave?.editor.set(null));
   }
 
   // ---- the mode ----
@@ -360,19 +385,13 @@ export class MapEditor {
     if (mode === this.mode()) {
       return;
     }
-    if (mode === 'paint' && this.sel.dirtyBlocks()) {
-      this.pendingMode.set('paint');
-      return;
-    }
-    this.applyMode(mode);
+    this.sel.requestMode(mode);
   }
 
   private applyMode(mode: EditorMode): void {
-    this.pendingMode.set(null);
     if (mode === 'paint') {
       this.placing.set(null);
       this.selection.set(null);
-      this.pending.set(null);
       this.viewAsCtl.set(null);
     } else {
       this.paint.stop();
@@ -413,7 +432,13 @@ export class MapEditor {
       this.requestSelect(null);
       return;
     }
-    void this.pointSaves.create(kind, at, { lights: this.lightPresets, traps: this.trapPresets });
+    const presets = { lights: this.lightPresets, traps: this.trapPresets };
+    this.sel.requestAction(() => void this.pointSaves.create(kind, at, presets));
+  }
+
+  /** "Adicionar token" chooses the token it puts down, which closes the point's panel. */
+  protected addToken(entry: RosterEntry): void {
+    this.sel.requestAction(() => void this.items.addToken(entry));
   }
 
   protected requestSelect(next: MapSelection | null): void {

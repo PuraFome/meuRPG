@@ -242,15 +242,17 @@ describe('MapEditor, flows and refusals', () => {
       expect(ed().message()).toContain('Ponto criado');
     });
 
-    it('does not put a point down while the chosen one has unsaved changes', async () => {
+    it('asks before putting a point down while the chosen one has unsaved changes', async () => {
       await setup();
       ed().selection.set({ kind: 'point', id: 'scene' });
+      await settle();
       ed().dirty.set(true);
       ed().placing.set(MapPointKind.SCENE);
       ed().onEmptyClick(at);
       await settle();
       expect(api.calls).toEqual([]);
-      expect(ed().message()).toContain('Salve ou descarte');
+      expect(ed().selection()).toEqual({ kind: 'point', id: 'scene' });
+      expect(fixture.nativeElement.textContent).toContain('Salvar as mudanças em Taverna?');
     });
 
     it('says why a point could not be made', async () => {

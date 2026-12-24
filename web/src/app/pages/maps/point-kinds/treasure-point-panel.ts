@@ -36,6 +36,7 @@ import {
   treasureErrors,
 } from './treasure-draft';
 import { PointFoot } from './point-foot';
+import { IN_POINT, keepsTyped } from '../../../shared/leave-question/unsaved-forms';
 import { takeSaved } from '../point-panel/take-saved';
 
 /**
@@ -137,6 +138,10 @@ export class TreasurePointPanel {
   private sent: TreasureDraft | null = null;
 
   constructor() {
+    keepsTyped(() => (this.mode() === 'marking' && this.picked().size > 0 ? IN_POINT : null), {
+      name: () => 'Quem encontrou',
+      scope: 'point',
+    });
     effect(() => {
       const point = this.point();
       untracked(() => {

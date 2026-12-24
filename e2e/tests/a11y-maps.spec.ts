@@ -757,6 +757,30 @@ test('as armadilhas e os tesouros na sessão passam no axe e nas conferências d
   await scanTrapScreens(browser, 'light', 320);
 });
 
+// A form of the point's panel half filled: the question in place, and "Sair sem salvar?" with the screen turned to a phone's.
+async function scanHalfFilledForm(m: Page, table: { campaignId: string; mapId: string }, viewport: { width: number; height: number }, where: string): Promise<void> {
+  await createPointRPC(m, table.campaignId, table.mapId, { kind: 'SCENE', name: 'Salão do eco', xBp: 2000, yBp: 2000 });
+  await m.goto(editorRoute(table.campaignId, table.mapId));
+  await m.getByRole('region', { name: 'Pontos do mapa' }).getByRole('button', { name: /Salão do eco/ }).click();
+  await m.getByRole('button', { name: 'Adicionar pista' }).click();
+  await m.locator('app-clue-form textarea').fill('Uma moeda de prata');
+  await m.getByRole('radio', { name: 'Pintar' }).click();
+  await expect(m.getByRole('heading', { name: 'Descartar o que você escreveu?' })).toBeFocused();
+  await expectScreenPasses(m, `Descartar o que você escreveu? ${where}`);
+  await m.getByRole('button', { name: 'Continuar editando' }).click();
+  await m.getByRole('link', { name: 'Voltar para a campanha' }).click();
+  const ask = m.getByRole('dialog', { name: 'Sair sem salvar?' });
+  await expect(ask).toBeVisible();
+  await m.setViewportSize({ width: 390, height: 844 });
+  await expect(ask).toBeVisible();
+  await expectScreenPasses(m, `Sair sem salvar?, a tela virada para o celular ${where}`);
+  await ask.getByRole('button', { name: 'Continuar editando' }).click();
+  await expect(m.getByText('Pintar só no computador')).toBeVisible();
+  await expectScreenPasses(m, `Mapa no celular, com o editor guardado ${where}`);
+  await m.setViewportSize(viewport);
+  await expect(m.locator('app-clue-form textarea')).toHaveValue('Uma moeda de prata');
+}
+
 // The map editor (slice 9.12, MR-034, MR-035, MR-036, MR-041, E9-01 and E9-02): painting with each tool, the in-place questions, the
 // fog's settings, the Luz, Armadilha and Tesouro panels in each state, the map with no grid, with a combat on it, "Ver como", and,
 // on a phone, the manage view with its fixed notice. Every state goes through axe and the alignment checks.
@@ -807,6 +831,18 @@ async function scanMapEditorScreens(browser: Browser, colorScheme: 'light' | 'da
       await expect(m.getByText('Pintar só no computador')).toBeVisible();
       await expectLoaded(m);
       await expectScreenPasses(m, `Mapa sem grade no celular ${where}`);
+      // The question about the name typed on the phone stays when the screen is turned to a computer's.
+      await m.getByRole('button', { name: 'Renomear' }).click();
+      await m.getByRole('textbox', { name: 'Nome do mapa' }).fill('Mapa sem grade, o porão');
+      await m.getByRole('link', { name: 'Voltar para a campanha' }).click();
+      const ask = m.getByRole('dialog', { name: 'Sair sem salvar?' });
+      await expect(ask).toBeVisible();
+      await expectScreenPasses(m, `Sair sem salvar?, o nome do mapa no celular ${where}`);
+      await m.setViewportSize({ width: 1024, height: 900 });
+      await expect(ask).toBeVisible();
+      await expectScreenPasses(m, `Sair sem salvar?, a tela virada para o computador ${where}`);
+      await ask.getByRole('button', { name: 'Continuar editando' }).click();
+      await m.setViewportSize(viewport);
       return;
     }
 
@@ -838,6 +874,7 @@ async function scanMapEditorScreens(browser: Browser, colorScheme: 'light' | 'da
     await expect(m.getByRole('heading', { name: /Salvar as mudanças em/ })).toBeFocused();
     await expectScreenPasses(m, `Salvar as mudanças? ${where}`);
     await m.getByRole('button', { name: 'Continuar editando' }).click();
+    await scanHalfFilledForm(m, table, viewport, where);
     await reopen();
     await list.getByRole('button', { name: /Brasa do altar/ }).click();
     await expect(m.getByRole('radiogroup', { name: 'Tipo de luz' })).toBeVisible();

@@ -2,6 +2,11 @@
   display: block;
 }
 
+// Hidden while the phone layout is on the screen, except the question about strokes the server did not take.
+:host(.aside) > :not(.leave) {
+  display: none;
+}
+
 .editor-notice {
   margin-bottom: var(--mr-space-3);
 
@@ -80,11 +85,6 @@
   font-size: var(--mr-font-14);
   line-height: 19px;
   color: var(--mr-ink-muted);
-}
-
-.ask__discard {
-  align-self: flex-start;
-  color: var(--mr-danger-ink);
 }
 
 .tk__actions {

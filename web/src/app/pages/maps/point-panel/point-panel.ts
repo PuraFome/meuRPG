@@ -196,10 +196,16 @@ export class PointPanel {
   private sent: PointDraft | null = null;
 
   constructor() {
-    keepsTyped(() => {
-      const typed = this.creating() ? this.newNameTyped().trim() : '';
-      return typed && typed !== this.newNameAsOpened ? IN_POINT : null;
-    });
+    keepsTyped(
+      () => {
+        if (!this.creating()) {
+          return null;
+        }
+        const changed = this.newNameTyped().trim() !== this.newNameAsOpened;
+        return changed || this.newImageId() !== null ? IN_POINT : null;
+      },
+      { name: () => 'Criar mapa novo', scope: 'point' },
+    );
     // Another point: a fresh draft. The same point after a save or a move
     // keeps what is being typed (the draft only differs by what the master
     // changed).
@@ -251,6 +257,7 @@ export class PointPanel {
     select.value = this.draft().targetMapId;
     this.newNameAsOpened = this.draft().name.trim();
     this.newNameControl.setValue(this.newNameAsOpened);
+    this.newImageId.set(null);
     this.newNameError.set(null);
     this.newImageError.set(null);
     this.newFailure.set(null);
