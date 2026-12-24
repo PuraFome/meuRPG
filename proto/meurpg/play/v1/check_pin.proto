@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+// The circumstances a check was asked with, kept with a roll that waits for the player's answer.
+package meurpg.play.v1;
+
+// CheckPin is the circumstances of a check as they were when its d20 was rolled: a roll that waits for an answer is
+// settled with them, whatever changed meanwhile. The server sets it on the request a held roll keeps; a value sent by a
+// client is ignored.
+message CheckPin {
+  repeated CheckPinSource sources = 1;
+  // The Helps that gave the check advantage: the roll uses them up.
+  repeated string help_ids = 2;
+}
+
+// CheckPinSource is one circumstance of a CheckPin.
+message CheckPinSource {
+  string kind = 1;
+  // The internal mode the circumstance gives.
+  int32 effect = 2;
+  string condition = 3;
+  string against = 4;
+  // The roller's player reads "Outra fonte" in its place.
+  bool hidden = 5;
+}

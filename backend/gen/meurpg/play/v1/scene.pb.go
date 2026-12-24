@@ -1867,7 +1867,9 @@ type RollSceneCheckRequest struct {
 	// Only the roller (the owner of the player character) may set it, and the master cannot spend it for an absent player.
 	// It is refused with NOT_THE_HOLDER, HAS_NONE, ADDS_NOTHING, NOTHING_TO_ROLL, or AFTER_THE_ROLL (a retry that adds the spend after the d20 was rolled).
 	// A refusal spends nothing: the Inspiration is spent only when the roll is made, in the same transaction as its write.
-	SpendFavor    bool `protobuf:"varint,9,opt,name=spend_favor,json=spendFavor,proto3" json:"spend_favor,omitempty"`
+	SpendFavor bool `protobuf:"varint,9,opt,name=spend_favor,json=spendFavor,proto3" json:"spend_favor,omitempty"`
+	// Set by the server on the request a held roll keeps (CheckPin); a value sent by a client is ignored.
+	CheckPin      *CheckPin `protobuf:"bytes,10,opt,name=check_pin,json=checkPin,proto3" json:"check_pin,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1974,6 +1976,13 @@ func (x *RollSceneCheckRequest) GetSpendFavor() bool {
 		return x.SpendFavor
 	}
 	return false
+}
+
+func (x *RollSceneCheckRequest) GetCheckPin() *CheckPin {
+	if x != nil {
+		return x.CheckPin
+	}
+	return nil
 }
 
 type isRollSceneCheckRequest_Roll interface {
@@ -3347,7 +3356,7 @@ var File_meurpg_play_v1_scene_proto protoreflect.FileDescriptor
 
 const file_meurpg_play_v1_scene_proto_rawDesc = "" +
 	"\n" +
-	"\x1ameurpg/play/v1/scene.proto\x12\x0emeurpg.play.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19meurpg/maps/v1/maps.proto\x1a\x1bmeurpg/play/v1/combat.proto\x1a!meurpg/play/v1/combat_rolls.proto\"J\n" +
+	"\x1ameurpg/play/v1/scene.proto\x12\x0emeurpg.play.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x19meurpg/maps/v1/maps.proto\x1a\x1emeurpg/play/v1/check_pin.proto\x1a\x1bmeurpg/play/v1/combat.proto\x1a!meurpg/play/v1/combat_rolls.proto\"J\n" +
 	"\fSceneBlocked\x12:\n" +
 	"\x06reason\x18\x01 \x01(\x0e2\".meurpg.play.v1.SceneBlockedReasonR\x06reason\"\xce\x04\n" +
 	"\rOpenSceneInfo\x12\x19\n" +
@@ -3465,7 +3474,7 @@ const file_meurpg_play_v1_scene_proto_rawDesc = "" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\"K\n" +
 	"\x14GetOpenSceneResponse\x123\n" +
-	"\x05scene\x18\x01 \x01(\v2\x1d.meurpg.play.v1.OpenSceneInfoR\x05scene\"\xce\x02\n" +
+	"\x05scene\x18\x01 \x01(\v2\x1d.meurpg.play.v1.OpenSceneInfoR\x05scene\"\x85\x03\n" +
 	"\x15RollSceneCheckRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12\x1b\n" +
@@ -3477,7 +3486,9 @@ const file_meurpg_play_v1_scene_proto_rawDesc = "" +
 	"\x0fextra_die_faces\x18\a \x03(\x05R\rextraDieFaces\x12!\n" +
 	"\fmaneuver_key\x18\b \x01(\tR\vmaneuverKey\x12\x1f\n" +
 	"\vspend_favor\x18\t \x01(\bR\n" +
-	"spendFavorB\x06\n" +
+	"spendFavor\x125\n" +
+	"\tcheck_pin\x18\n" +
+	" \x01(\v2\x18.meurpg.play.v1.CheckPinR\bcheckPinB\x06\n" +
 	"\x04roll\"\xa9\x02\n" +
 	"\x16RollSceneCheckResponse\x12-\n" +
 	"\x04roll\x18\x01 \x01(\v2\x19.meurpg.play.v1.SceneRollR\x04roll\x12X\n" +
@@ -3667,10 +3678,11 @@ var file_meurpg_play_v1_scene_proto_goTypes = []any{
 	(RollMode)(0),                          // 50: meurpg.play.v1.RollMode
 	(*AdvantageSource)(nil),                // 51: meurpg.play.v1.AdvantageSource
 	(*BonusDie)(nil),                       // 52: meurpg.play.v1.BonusDie
-	(*OutsideInspirationOffer)(nil),        // 53: meurpg.play.v1.OutsideInspirationOffer
-	(*LuckyOffer)(nil),                     // 54: meurpg.play.v1.LuckyOffer
-	(*HeldRollOffer)(nil),                  // 55: meurpg.play.v1.HeldRollOffer
-	(*NpcCheckAsk)(nil),                    // 56: meurpg.play.v1.NpcCheckAsk
+	(*CheckPin)(nil),                       // 53: meurpg.play.v1.CheckPin
+	(*OutsideInspirationOffer)(nil),        // 54: meurpg.play.v1.OutsideInspirationOffer
+	(*LuckyOffer)(nil),                     // 55: meurpg.play.v1.LuckyOffer
+	(*HeldRollOffer)(nil),                  // 56: meurpg.play.v1.HeldRollOffer
+	(*NpcCheckAsk)(nil),                    // 57: meurpg.play.v1.NpcCheckAsk
 }
 var file_meurpg_play_v1_scene_proto_depIdxs = []int32{
 	0,  // 0: meurpg.play.v1.SceneBlocked.reason:type_name -> meurpg.play.v1.SceneBlockedReason
@@ -3695,29 +3707,30 @@ var file_meurpg_play_v1_scene_proto_depIdxs = []int32{
 	5,  // 19: meurpg.play.v1.OpenSceneRequest.audience:type_name -> meurpg.play.v1.SceneAudience
 	4,  // 20: meurpg.play.v1.OpenSceneResponse.scene:type_name -> meurpg.play.v1.OpenSceneInfo
 	4,  // 21: meurpg.play.v1.GetOpenSceneResponse.scene:type_name -> meurpg.play.v1.OpenSceneInfo
-	18, // 22: meurpg.play.v1.RollSceneCheckResponse.roll:type_name -> meurpg.play.v1.SceneRoll
-	53, // 23: meurpg.play.v1.RollSceneCheckResponse.inspiration_offer:type_name -> meurpg.play.v1.OutsideInspirationOffer
-	54, // 24: meurpg.play.v1.RollSceneCheckResponse.lucky_offer:type_name -> meurpg.play.v1.LuckyOffer
-	55, // 25: meurpg.play.v1.RollSceneCheckResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
-	29, // 26: meurpg.play.v1.RollNpcCheckResponse.check:type_name -> meurpg.play.v1.NpcCheckRead
-	49, // 27: meurpg.play.v1.NpcCheckRead.d20:type_name -> meurpg.play.v1.DiceRoll
-	56, // 28: meurpg.play.v1.NpcCheckRead.asks:type_name -> meurpg.play.v1.NpcCheckAsk
-	2,  // 29: meurpg.play.v1.NpcCheckRead.nobody_reason:type_name -> meurpg.play.v1.NpcCheckNobodyReason
-	29, // 30: meurpg.play.v1.SkipNpcCheckAsksResponse.check:type_name -> meurpg.play.v1.NpcCheckRead
-	34, // 31: meurpg.play.v1.ListNpcCheckPickerResponse.candidates:type_name -> meurpg.play.v1.NpcCheckCandidate
-	1,  // 32: meurpg.play.v1.NpcCheckCandidate.source:type_name -> meurpg.play.v1.NpcCheckSource
-	37, // 33: meurpg.play.v1.NpcCheckCandidate.checks:type_name -> meurpg.play.v1.NpcCheckOption
-	29, // 34: meurpg.play.v1.GetNpcCheckResponse.check:type_name -> meurpg.play.v1.NpcCheckRead
-	4,  // 35: meurpg.play.v1.GrantSceneAttemptResponse.scene:type_name -> meurpg.play.v1.OpenSceneInfo
-	5,  // 36: meurpg.play.v1.SetSceneAudienceRequest.audience:type_name -> meurpg.play.v1.SceneAudience
-	4,  // 37: meurpg.play.v1.SetSceneAudienceResponse.scene:type_name -> meurpg.play.v1.OpenSceneInfo
-	4,  // 38: meurpg.play.v1.SetScenePlayersMayJoinResponse.scene:type_name -> meurpg.play.v1.OpenSceneInfo
-	4,  // 39: meurpg.play.v1.JoinSceneResponse.scene:type_name -> meurpg.play.v1.OpenSceneInfo
-	40, // [40:40] is the sub-list for method output_type
-	40, // [40:40] is the sub-list for method input_type
-	40, // [40:40] is the sub-list for extension type_name
-	40, // [40:40] is the sub-list for extension extendee
-	0,  // [0:40] is the sub-list for field type_name
+	53, // 22: meurpg.play.v1.RollSceneCheckRequest.check_pin:type_name -> meurpg.play.v1.CheckPin
+	18, // 23: meurpg.play.v1.RollSceneCheckResponse.roll:type_name -> meurpg.play.v1.SceneRoll
+	54, // 24: meurpg.play.v1.RollSceneCheckResponse.inspiration_offer:type_name -> meurpg.play.v1.OutsideInspirationOffer
+	55, // 25: meurpg.play.v1.RollSceneCheckResponse.lucky_offer:type_name -> meurpg.play.v1.LuckyOffer
+	56, // 26: meurpg.play.v1.RollSceneCheckResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
+	29, // 27: meurpg.play.v1.RollNpcCheckResponse.check:type_name -> meurpg.play.v1.NpcCheckRead
+	49, // 28: meurpg.play.v1.NpcCheckRead.d20:type_name -> meurpg.play.v1.DiceRoll
+	57, // 29: meurpg.play.v1.NpcCheckRead.asks:type_name -> meurpg.play.v1.NpcCheckAsk
+	2,  // 30: meurpg.play.v1.NpcCheckRead.nobody_reason:type_name -> meurpg.play.v1.NpcCheckNobodyReason
+	29, // 31: meurpg.play.v1.SkipNpcCheckAsksResponse.check:type_name -> meurpg.play.v1.NpcCheckRead
+	34, // 32: meurpg.play.v1.ListNpcCheckPickerResponse.candidates:type_name -> meurpg.play.v1.NpcCheckCandidate
+	1,  // 33: meurpg.play.v1.NpcCheckCandidate.source:type_name -> meurpg.play.v1.NpcCheckSource
+	37, // 34: meurpg.play.v1.NpcCheckCandidate.checks:type_name -> meurpg.play.v1.NpcCheckOption
+	29, // 35: meurpg.play.v1.GetNpcCheckResponse.check:type_name -> meurpg.play.v1.NpcCheckRead
+	4,  // 36: meurpg.play.v1.GrantSceneAttemptResponse.scene:type_name -> meurpg.play.v1.OpenSceneInfo
+	5,  // 37: meurpg.play.v1.SetSceneAudienceRequest.audience:type_name -> meurpg.play.v1.SceneAudience
+	4,  // 38: meurpg.play.v1.SetSceneAudienceResponse.scene:type_name -> meurpg.play.v1.OpenSceneInfo
+	4,  // 39: meurpg.play.v1.SetScenePlayersMayJoinResponse.scene:type_name -> meurpg.play.v1.OpenSceneInfo
+	4,  // 40: meurpg.play.v1.JoinSceneResponse.scene:type_name -> meurpg.play.v1.OpenSceneInfo
+	41, // [41:41] is the sub-list for method output_type
+	41, // [41:41] is the sub-list for method input_type
+	41, // [41:41] is the sub-list for extension type_name
+	41, // [41:41] is the sub-list for extension extendee
+	0,  // [0:41] is the sub-list for field type_name
 }
 
 func init() { file_meurpg_play_v1_scene_proto_init() }
@@ -3725,6 +3738,7 @@ func file_meurpg_play_v1_scene_proto_init() {
 	if File_meurpg_play_v1_scene_proto != nil {
 		return
 	}
+	file_meurpg_play_v1_check_pin_proto_init()
 	file_meurpg_play_v1_combat_proto_init()
 	file_meurpg_play_v1_combat_rolls_proto_init()
 	file_meurpg_play_v1_scene_proto_msgTypes[14].OneofWrappers = []any{}

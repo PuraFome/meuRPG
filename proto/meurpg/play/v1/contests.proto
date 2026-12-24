@@ -14,6 +14,7 @@ syntax = "proto3";
 
 package meurpg.play.v1;
 
+import "meurpg/play/v1/check_pin.proto";
 import "meurpg/play/v1/combat.proto";
 import "meurpg/play/v1/contest_types.proto";
 import "meurpg/play/v1/rule_warning.proto";
@@ -557,6 +558,9 @@ message RollGroupCheckRequest {
   // It is refused with NOT_THE_HOLDER, HAS_NONE, ADDS_NOTHING, NOTHING_TO_ROLL, or AFTER_THE_ROLL (a retry that adds the spend after the d20 was rolled).
   // A refusal spends nothing: the Inspiration is spent only when the roll is made, in the same transaction as its write.
   bool spend_favor = 5;
+
+  // Set by the server on the request a held roll keeps (CheckPin); a value sent by a client is ignored.
+  CheckPin check_pin = 6;
 }
 
 // RollGroupCheckResponse returns the group check and the caller's roll.
@@ -587,6 +591,9 @@ message RollForPlayerRequest {
   string group_check_id = 3;
   string character_id = 4;
   CheckRollInput roll = 5;
+
+  // Set by the server on the request a held roll keeps (CheckPin); a value sent by a client is ignored.
+  CheckPin check_pin = 6;
 }
 
 // RollForPlayerResponse returns the group check.
