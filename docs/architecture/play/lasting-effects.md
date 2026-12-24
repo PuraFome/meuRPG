@@ -38,6 +38,14 @@ An effect with `applies: hit` is made only on a target an attack hit, once the h
 Acid Arrow's has the catalogue's `turn_trigger` dice (2d4) plus `per_slot_level` (1d4) for each slot level above the spell's own (`effectmods.DefAtSlot`); the cast's undo takes the row back with the cast's other effects.
 A duration with `anchor: caster` ends at the caster's turn (Ray of Frost, −10 ft of speed); without it, at the target's (Shocking Grasp, no reactions).
 
+## The effect a feature's hit leaves
+
+The answer to a feature's offer of APPLY ([Attacks and damage](attacks-and-damage.md#a-features-push-or-pull)) puts the effect with `putLastingOnTargets`, the path of a spell's.
+The rider names it in `EffectKey`, a key of its own that is the row's source key; the source kind is `feature`, the clock is the definition's (`lasts` or `duration_rounds`, anchored on the attacker, so "next turn" is never the one in progress), and the row's group is the offer's ID, which two riders of one hit never share.
+A second answer of the same rider on the same target ends the first row (`replaced`) and puts its own; effects of two features both hold.
+No "added" line is written: the rider's line is the act's, and the effect's end has the line any effect's end has.
+A target immune to it reads as passing the save when the rider has one. With none, the row goes on with no condition and no modifier and keeps the chip the other players read of any target; only the master's line says why (`CombatLogHitRider.no_effect_pt`).
+
 ## A rider spent by a roll
 
 The rider of an instantaneous spell, or of a spell of 1 round, has a clock of its own on a turn: `EffectDef.Duration`, which the loader accepts on a spell's entry only for those two and only as `until_start_of_turn_of` or `until_end_of_turn_of` (`checkRiderDuration`).

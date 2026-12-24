@@ -563,6 +563,10 @@ A rider of once a turn closes the attacker's other open offers of it when applie
 A late answer, another player's and an id with no offer are all `HIT_RIDER_OVER`.
 The log line carries the feature's name (for a player, only of a player's character) and never the target's roll or bonus to a player; the undo of the hit takes the offers back. The answer is undone on its own, unless an area caught the creature or asks its save ([Undo](undo.md)).
 
+**A lasting effect.** A rider with a `hit_effect` offers APPLY in place of a move (`combat_feature_effect.go`): `choice` APPLY, `max_ft` 0 and `effect_text_pt`, the server's sentence of what the effect does and until when (`effecttext.Sentence`; "você" only for the attacker's player, everyone else reads the attacker's name).
+A `distance_ft`, PUSH or PULL on it is an invalid argument, and so is APPLY on a push or a pull.
+The save is rolled and held for a Legendary Resistance as a push's, and the effect goes on the target the way a spell's does ([Lasting effects](lasting-effects.md#the-effect-a-features-hit-leaves)).
+
 ### A creature's actions and riders
 
 An NPC's stat block carries more than its sheet attacks: `rules.ActionPlan` (see [Rules: creatures](../rules-creatures-items.md#creatures)) says which action asks a saving throw, which attack has a rider and which attack has several damage parts. `combat_creature_plan.go` ties a combatant to its plan by its monster key; an attack key with `#` (a creature's or a beast form's) names its action by itself, whatever the attacker; an NPC's basic-sheet attack (`basic:i`) is matched to the action by its name, cut to the sheet's 40 characters.

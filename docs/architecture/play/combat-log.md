@@ -54,6 +54,7 @@ A readied spell's pass and the end of its concentration write `READIED_LOST` (st
 The fire itself writes no line: the window tells it.
 Initiative, turn order and NPC reinforcements are not log lines.
 A player's character that comes into a running fight is one (`COMBAT_LOG_KIND_COMBATANT_JOINED`), a `combatants_added` event of its own, read by whoever sees the combatant.
+The answer to a feature's offer is a `HIT_RIDER` line with the feature's name (`source_name_pt`); one that leaves a lasting effect has `choice` APPLY, and when that effect is not every player's to read, the line is the master's, the attacker's player's and, unless the effect's lines are hidden, the target's player's.
 
 | What | The master | The player |
 | --- | --- | --- |
