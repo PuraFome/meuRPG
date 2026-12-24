@@ -1479,6 +1479,108 @@ describe('ReadiedWindowSheet: the roll step of the release (#938, boards 938-01 
     });
   });
 
+  describe('a held weapon cantrip with a second creature (#868)', () => {
+    const second = (ally: boolean, player: boolean, id: string, label: string) => ({
+      combatantId: id,
+      label,
+      ally,
+      player,
+    });
+    const cantripHit = (creature = second(true, true, 'br', 'Brisa'), critical = false) => ({
+      encounter: encounter({ revision: 5 } as never),
+      attackRoll: create(AttackRollSchema, {
+        outcome: critical ? AttackOutcome.CRITICAL_HIT : AttackOutcome.HIT,
+        d20: { total: 17 },
+      } as never),
+      pendingDamage: create(PendingDamageSchema, {
+        id: 'p1',
+        attackerId: 'caio',
+        targetId: 'z1',
+        attackKey: 'equipment:longsword',
+        status: PendingDamageStatus.AWAITING_ROLL,
+        critical,
+        diceCount: 2,
+        diceSides: 8,
+        bonus: 3,
+        damageTypePt: 'cortante',
+        parts: [
+          {
+            key: 'weapon',
+            labelPt: 'Lâmina de Brasa com Espada longa',
+            diceCount: 1,
+            diceSides: 8,
+            flat: 3,
+            damageTypeKey: 'damage-type:slashing',
+            damageTypePt: 'cortante',
+          },
+          {
+            key: 'cantrip',
+            labelPt: 'Lâmina de Brasa',
+            diceCount: 1,
+            diceSides: 8,
+            damageTypeKey: 'damage-type:fire',
+            damageTypePt: 'fogo',
+          },
+        ],
+        secondCreatures: [creature],
+        secondDice: { diceCount: 1, diceSides: 8, bonus: 3, damageTypePt: 'fogo' },
+        secondWithinFt: 5,
+      } as never),
+    });
+    const rolled = (targetId: string, status: PendingDamageStatus) => ({
+      encounter: encounter({ revision: 6 } as never),
+      pending: create(PendingDamageSchema, {
+        id: 'p1',
+        status: PendingDamageStatus.APPLIED,
+        amount: 12,
+      } as never),
+      cast: [
+        create(PendingDamageSchema, {
+          id: 'p2',
+          targetId,
+          status,
+          amount: 7,
+          damageTypePt: 'fogo',
+          roll: { diceCount: 1, diceSides: 8, faces: [4], modifier: 3, total: 7 },
+        } as never),
+      ],
+    });
+
+    /** The release in an app-only table: the answer comes with the hit, and the damage step is on screen. */
+    async function hitInApp(hit: ReturnType<typeof cantripHit>) {
+      answerReaction.mockResolvedValue(hit);
+      const s = setup({ mode: DiceMode.APP, preference: DicePreference.APP });
+      await s.settle();
+      s.button('Atacar o Zumbi 1').click();
+      await s.settle();
+      return s;
+    }
+    const choose = async (s: ReturnType<typeof setup>, name: string) => {
+      Array.from(s.el.querySelectorAll('app-choice-cards label'))
+        .find((l) => flat(l).startsWith(name))!
+        .querySelector('input')!
+        .click();
+      await s.settle();
+    };
+    const rollInApp = async (s: ReturnType<typeof setup>) => {
+      Array.from(s.el.querySelectorAll('app-attack-damage-step button'))
+        .find((b) => flat(b).includes('no app'))!
+        .dispatchEvent(new Event('click'));
+      await s.settle();
+    };
+
+    it('says that the second damage waits for the master', async () => {
+      rollDamage.mockResolvedValue(rolled('br', PendingDamageStatus.ROLLED));
+      const s = await hitInApp(cantripHit());
+      await choose(s, 'Brisa');
+      await rollInApp(s);
+      expect(flat(s.el.querySelector('.body'))).toContain('Também em Brisa: 7 de fogo');
+      expect(flat(s.el.querySelector('[data-testid=hit-waiting]'))).toBe(
+        'O dano em Brisa espera o mestre.',
+      );
+    });
+  });
+
   describe('the result', () => {
     const hitWith = (status = PendingDamageStatus.AWAITING_ROLL) =>
       answered({
