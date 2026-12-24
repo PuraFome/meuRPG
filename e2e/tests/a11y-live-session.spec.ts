@@ -1430,6 +1430,40 @@ for (const [scheme, label] of [
 }
 
 /** "Saltar" and prone without a map (#1170, #1164): the player's "Gastar movimento" in each state and the master's "Movimento". */
+/** How far the target is, on the player's attack sheet (#1165): a dagger, so the sheet opens on "Junto" and reaches long and beyond. */
+async function scanTheatreDistance(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const t = await theatreTable(browser, 'Acessibilidade distância', { sheet: { weaponKeys: ['equipment:dagger'], armorKey: 'equipment:chain-mail' } });
+  const { m, p } = t;
+  const where = `(${colorScheme}, ${width}px)`;
+  try {
+    for (const page of [m, p]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme });
+    }
+    await waitForEncounterRevision([m, p], await torenTurn(t));
+    await p.getByRole('button', { name: 'Atacar com Adaga' }).click();
+    await p.getByRole('radiogroup').getByText('Capitão Goblin', { exact: true }).click();
+    const far = p.getByRole('radiogroup', { name: 'Distância de Capitão Goblin' });
+    await expect(far.getByRole('radio', { name: /^Junto/ })).toBeChecked();
+    await expectScreenPasses(p, `A distância do alvo, junto ${where}`);
+    await far.getByRole('radio', { name: 'Longe' }).click();
+    await expect(p.getByText(/arremessada: desvantagem\./)).toBeVisible();
+    await expectScreenPasses(p, `A distância do alvo, longe ${where}`);
+    await far.getByRole('radio', { name: 'Além do alcance' }).click();
+    await expect(p.getByText(/o ataque não chega\./)).toBeVisible();
+    await expect(p.getByRole('button', { name: 'Rolar no app' })).toBeDisabled();
+    await expectScreenPasses(p, `A distância do alvo, além do alcance ${where}`);
+  } finally {
+    await t.done();
+  }
+}
+
+for (const [scheme, width, label] of [['light', 1280, 'claro, no desktop'], ['dark', 390, 'escuro, no celular']] as const) {
+  test(`a distância do alvo sem mapa passa no axe e nas conferências de layout no tema ${label}`, { tag: ['@a11y', '@MR-025', '@RN-25'] }, async ({ browser }) => {
+    await scanTheatreDistance(browser, scheme, width);
+  });
+}
+
 async function scanTheatreMovement(browser: Browser, colorScheme: 'light' | 'dark', width: number, height = 900): Promise<void> {
   const t = await theatreTable(browser, 'Acessibilidade salto');
   const { m, p } = t;
