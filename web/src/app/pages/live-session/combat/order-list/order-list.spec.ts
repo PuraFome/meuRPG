@@ -786,6 +786,48 @@ describe('OrderList, the sun note', () => {
   });
 });
 
+describe('OrderList under a floor on the armor class (Pele de Árvore)', () => {
+  function row(over: { armorClass: number; armorClassBonus: number; armorClassMin: number }) {
+    const fixture = TestBed.createComponent(OrderList);
+    const g = combatant({
+      id: 'g',
+      label: 'Goblin',
+      initiative: 9,
+      hitPointsMax: 7,
+      ...(over.armorClassBonus ? { reactionUsed: true, reactionKind: ReactionKind.SHIELD } : {}),
+      ...over,
+    });
+    fixture.componentRef.setInput(
+      'encounter',
+      encounter({ combatants: [g], currentCombatantId: 'g' }),
+    );
+    fixture.detectChanges();
+    openAllRows(fixture);
+    const el = fixture.nativeElement as HTMLElement;
+    return (el.textContent ?? '').replace(/\s+/g, ' ');
+  }
+
+  it('shows the floor alone, with the shield still labelled, when the floor decides', () => {
+    const text = row({ armorClass: 10, armorClassBonus: 5, armorClassMin: 16 });
+    expect(text).toContain('CA 16');
+    expect(text).not.toContain('+ 5');
+    expect(text).not.toContain('CA 10');
+    expect(text).toContain('Escudo Arcano +5 até a vez dele');
+  });
+
+  it('shows the floor without a shield', () => {
+    const text = row({ armorClass: 13, armorClassBonus: 0, armorClassMin: 16 });
+    expect(text).toContain('CA 16');
+    expect(text).not.toContain('CA 13');
+  });
+
+  it('keeps the sum when the sum is above the floor', () => {
+    const text = row({ armorClass: 14, armorClassBonus: 5, armorClassMin: 16 });
+    expect(text).toContain('CA 14 + 5');
+    expect(text).not.toContain('CA 16');
+  });
+});
+
 describe('OrderList: the short labels of a monster’s effects, as another player reads them', () => {
   it('shows "Lento" and "Não recupera PV" on the row', () => {
     const fixture = TestBed.createComponent(OrderList);

@@ -378,7 +378,10 @@ func (s *Service) spendRebuke(ctx context.Context, c *combatTx, reactor playdb.C
 	if vit != nil {
 		got.vitals = append(got.vitals, vit)
 	}
-	return s.spendReaction(ctx, c, reactor, reaction.HellishRebukeKind)
+	if err := s.spendReaction(ctx, c, reactor, reaction.HellishRebukeKind); err != nil {
+		return err
+	}
+	return s.endOnAction(ctx, c, reactor, rules.EndsOnCast)
 }
 
 // askAggressorSave keeps the window open for the second step: the aggressor is an NPC, so its saving

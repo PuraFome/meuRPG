@@ -171,7 +171,12 @@ The creature resolves wherever an SRD one does, so `GiveCreature`, the list, the
   A spell that lasts also keeps the stat block check of `noEffectWhy`, which knows the humanoid rule too.
   When the stat block refuses a condition of a spell's effect (`giveCondition`), the hit carries `no_effect_why`.
   Only the master reads it, as `SpellTargetResult.no_effect_reason_master` (RN-20, RN-29); a player's view is that of a hit nothing refused.
-  A rider, a hold or a trap refused by an immunity keeps its public outcome and carries no reason line.
+  A contest's hold or a trap refused by an immunity keeps its public outcome and carries no reason line; a creature's grapple rider is not that hold, and says it had no effect (below).
+- **A ward.** A condition that a creature's action or rider gives is kept off a target whose [ward](lasting-effects.md#the-spells-that-change-a-roll-or-a-number) holds against that creature's type (`giveConditionFrom`).
+  A target that has the condition already keeps nothing off.
+- **Had no effect.** When a ward or an immunity keeps the condition of a creature's action or rider off, `no_effect` is set on `CreatureActionTarget`, `CombatLogSpellTarget` and `CombatLogHitRider` for whoever would read the condition (`combatViewer.readsKeptOff`); the reason is the master's alone.
+  In the log the master reads the reason of a spell's target too (`CombatLogSpellTarget.no_effect_reason`), and `no_effect` stays a creature's.
+  The duration and the repeated save are sent only when somebody got the condition.
 - **Traits that change rolls.** Pack Tactics and Magic Resistance are read from the stat block's traits and become advantage sources (`combat.SourcePackTactics`, `combat.SourceMagicResistance`).
   Magic Resistance gives advantage on a saving throw against a spell or another magical effect; a creature's own non-spell action is not magic.
   Only the master and the owner of the creature read the mode of its save; any other player reads the outcome.

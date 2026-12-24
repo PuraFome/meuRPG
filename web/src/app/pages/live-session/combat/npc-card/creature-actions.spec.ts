@@ -542,6 +542,17 @@ describe('CreatureActions: an action with a distance', () => {
     expect(useCreatureAction.mock.lastCall?.[4]).toEqual(['toren', 'brisa']);
   });
 
+  it('keeps the tick made before the list of the action arrived', async () => {
+    const { fixture, root } = await open({ theatre: true });
+    const shared = root.querySelector<HTMLElement>('app-action-target-rows')!;
+    const orc = [...shared.querySelectorAll('label')].find((l) => text(l).includes('Orc'))!;
+    orc.click();
+    await settle(fixture);
+    fixture.componentRef.setInput('targetLists', [listed()]);
+    await settle(fixture);
+    expect(boxes(visage(root)).map((b) => b.checked)).toEqual([true, false, true]);
+  });
+
   it('keeps the shared rows for an action with no list', async () => {
     const { root } = await withList();
     expect(root.querySelector('#acts-targets')).not.toBeNull();

@@ -1,22 +1,21 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"math"
 	"slices"
 	"time"
 
-	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
-
-	"github.com/PuraFome/meuRPG/backend/internal/play/waitline"
-
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/waitline"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
@@ -460,7 +459,7 @@ func (wv *windowView) shieldPrompt(w playdb.ReactionWindow, reactor *playdb.Comb
 			p.Slots = k.slotsFor(spellShield)
 		}
 		if wv.v.master {
-			with := clamp32(int(t.AC)-int(reactor.AcBonus)+5, 0, math.MaxInt32)
+			with := clamp32(combat.FinalArmorClass(int(reactor.EffectAcMin), int(cmp.Or(t.ACSum, t.AC)), -int(reactor.AcBonus), combat.ShieldACBonus), 0, math.MaxInt32)
 			if out.Trigger != nil {
 				out.Trigger.ArmorClassWithShield = &with
 			}

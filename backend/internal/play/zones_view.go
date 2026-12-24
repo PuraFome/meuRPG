@@ -4,9 +4,8 @@ import (
 	"math"
 	"slices"
 
-	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
-
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"

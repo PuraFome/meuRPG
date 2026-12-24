@@ -12,6 +12,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
@@ -62,7 +63,7 @@ func (f *castFlow) openQuiet(ctx context.Context) error {
 	if len(f.quietHits) == 0 {
 		return nil
 	}
-	reveal, _ := revealDecision(f.c.rules.HiddenAreaHits, f.req.RevealHidden) // a player's request carries no choice
+	reveal, _ := shaping.RevealDecision(f.c.rules.HiddenAreaHits, f.req.RevealHidden) // a player's request carries no choice
 	// Who reads each target is counted over the cast's own list of players.
 	kept := actionEvent{Hits: slices.Clone(f.quietHits), CoverUsers: f.out.made.CoverUsers}
 	packCoverSeen(&kept)

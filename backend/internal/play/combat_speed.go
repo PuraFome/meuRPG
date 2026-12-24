@@ -16,7 +16,8 @@ import (
 // The arithmetic of the speeds is package moving's; this file reads a combatant into it and reads the map's surface under it.
 
 // bodyOf is the combatant's numbers as package moving reads them. The speeds are the combatant's own: the sheet's, the features' and
-// effects' (what combatCharacter copied when it entered), the creature's, or the Wild Shape form's.
+// effects' (what combatCharacter copied when it entered), the creature's, or the Wild Shape form's, with the climbing speed an
+// effect gives (moving.Body.ClimbingAsWalk).
 func bodyOf(c playdb.Combatant) moving.Body {
 	return moving.Body{
 		Airborne: c.Airborne && c.SpeedFlyFt > 0, Hovers: c.Hovers,
@@ -25,13 +26,14 @@ func bodyOf(c playdb.Combatant) moving.Body {
 		Dashed: c.Dashed, SpeedAddFt: c.EffectSpeedAddFt, SpeedPct: c.EffectSpeedPct,
 		UsedDFt: c.MovementUsedDft, RunDFt: c.LastMoveDft, Size: sizeToGrid[sizeKey(c.Size)],
 		JumpLongDFt: c.JumpLongDft, JumpLongBonusDFt: c.JumpLongBonusDft, JumpHighDFt: c.JumpHighDft, JumpDoubled: c.JumpDoubled,
-	}
+	}.ClimbingAsWalk(c.EffectClimb)
 }
 
 // speedsNow is each of its speeds as the counters read it (moving.Body.At), for Combatant.speeds_now.
 func speedsNow(c playdb.Combatant) *playv1.CombatantSpeeds {
-	at := func(ft int32) int32 { return clamp32(bodyOf(c).At(ft), 0, math.MaxInt32) }
-	return &playv1.CombatantSpeeds{WalkDft: at(c.SpeedFt), FlyDft: at(c.SpeedFlyFt), SwimDft: at(c.SpeedSwimFt), ClimbDft: at(c.SpeedClimbFt), BurrowDft: at(c.SpeedBurrowFt)}
+	b := bodyOf(c)
+	at := func(ft int32) int32 { return clamp32(b.At(ft), 0, math.MaxInt32) }
+	return &playv1.CombatantSpeeds{WalkDft: at(c.SpeedFt), FlyDft: at(c.SpeedFlyFt), SwimDft: at(c.SpeedSwimFt), ClimbDft: at(b.ClimbFt), BurrowDft: at(c.SpeedBurrowFt)}
 }
 
 // speedsOf is the combatant's speed on each surface and what it has spent this turn.

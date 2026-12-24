@@ -86,9 +86,11 @@ type riderEvent struct {
 	ConditionKey  string `json:"condition_key,omitempty"`
 	ConditionName string `json:"condition_name,omitempty"`
 	Given         bool   `json:"given,omitempty"`
-	EscapeDC      int32  `json:"escape_dc,omitempty"`
-	Duration      string `json:"duration,omitempty"`
-	RepeatSave    bool   `json:"repeat_save,omitempty"`
+	// NoEffectWhy says why a ward or an immunity kept a creature's condition off; the reason is the master's alone.
+	NoEffectWhy string `json:"no_effect_why,omitempty"`
+	EscapeDC    int32  `json:"escape_dc,omitempty"`
+	Duration    string `json:"duration,omitempty"`
+	RepeatSave  bool   `json:"repeat_save,omitempty"`
 	// Pending and More are the pending damages the save governs (the first damage type, then the others): the log
 	// hosts the damage lines that follow on this event, as a cast hosts those of its targets.
 	Pending string   `json:"pending_id,omitempty"`
@@ -573,9 +575,9 @@ func riderLogProto(r *riderEvent, numbers, showDC bool) *playv1.CombatLogHitRide
 	out.Result = riderResultProto(r.Result)
 	out.PushedFt, out.PushNoMap, out.PushStopped = pushedFt(r.Pushed), pushedNoMap(r.Pushed), pushedStopped(r.Pushed)
 	if r.ActionKey != "" {
-		out.ActionKey, out.ActionNamePt, out.DurationText, out.RepeatSave = r.ActionKey, r.ActionName, r.Duration, r.RepeatSave
+		out.ActionKey, out.ActionNamePt = r.ActionKey, r.ActionName
 		if r.Given {
-			out.ConditionKey, out.ConditionNamePt = r.ConditionKey, r.ConditionName
+			out.ConditionKey, out.ConditionNamePt, out.DurationText, out.RepeatSave = r.ConditionKey, r.ConditionName, r.Duration, r.RepeatSave
 		}
 		if showDC { // the stat block's numbers are the master's alone
 			out.EscapeDc = r.EscapeDC

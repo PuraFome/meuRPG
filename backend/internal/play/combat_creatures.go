@@ -16,6 +16,7 @@ import (
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/copies"
+	"github.com/PuraFome/meuRPG/backend/internal/play/enchant"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -48,6 +49,15 @@ func sheetKey(c playdb.Combatant) string {
 // sheetOf reads the sheet a combat works a combatant from: its character's, or
 // a creature's stat block with what its spell lets it attack with.
 func (s *Service) sheetOf(ctx context.Context, tx pgx.Tx, campaignID string, c playdb.Combatant) (link.Sheet, error) {
+	sheet, err := s.bareSheetOf(ctx, tx, campaignID, c)
+	if err != nil || isCreature(c) {
+		return sheet, err
+	}
+	return s.enchanted(ctx, tx, c, sheet)
+}
+
+// bareSheetOf is sheetOf without the spells on the weapons: it reads no state of the combat.
+func (s *Service) bareSheetOf(ctx context.Context, tx pgx.Tx, campaignID string, c playdb.Combatant) (link.Sheet, error) {
 	if !isCreature(c) {
 		sheet, err := s.roster.CombatSheet(ctx, tx, campaignID, c.CharacterID)
 		// Mage Armor, cast outside the combat, gives the better of the two armor classes
@@ -86,6 +96,11 @@ func (s *Service) optionsOf(ctx context.Context, tx pgx.Tx, campaignID string, c
 		if opts, err = s.roster.CombatTurnOptions(ctx, tx, campaignID, c.CharacterID, turn); err != nil {
 			return nil, err
 		}
+		bonus, err := s.weaponBonusesOf(ctx, tx, c, "")
+		if err != nil {
+			return nil, err
+		}
+		enchant.ApplyOptions(opts, bonus)
 	} else {
 		var ok bool
 		var err error
@@ -684,15 +699,6 @@ func summonOf(campaignID, characterID, spellKey, groupID string, slot int, chk l
 		sm.SummonKey, sm.OwnInitiative, sm.MaxLive, sm.ReplacesSame = spellKey, chk.TurnMode == rules.SummonTurnOwnInitiative, chk.MaxLive, chk.ReplacesSame
 	}
 	return sm
-}
-
-// summonSpecs are the creatures of a choice, with their names.
-func summonSpecs(made []link.SummonedForm, given []string) []link.CreatureSpec {
-	out := make([]link.CreatureSpec, len(made))
-	for i, m := range made {
-		out[i] = link.CreatureSpec{MonsterKey: m.MonsterKey, Name: given[i], Attack: m.Attack, CreatureType: m.CreatureType, Mount: m.Mount, MinInt: m.MinInt}
-	}
-	return out
 }
 
 // checkSummonChoice asks the roster whether the character may cast the spell

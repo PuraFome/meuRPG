@@ -18,6 +18,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
 	"github.com/PuraFome/meuRPG/backend/internal/play/against"
 	"github.com/PuraFome/meuRPG/backend/internal/play/floors"
+	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/traprolls"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -205,7 +206,7 @@ func (s *Service) trapTargetOf(ctx context.Context, tx pgx.Tx, campaignID string
 		if err != nil {
 			return err
 		}
-		out.ArmorClass = sheet.ArmorClass + int(c.AcBonus) + int(c.EffectAcBonus)
+		out.ArmorClass = combat.FinalArmorClass(int(c.EffectAcMin), sheet.ArmorClass, int(c.AcBonus), int(c.EffectAcBonus))
 	}
 	if ability != "" {
 		save, err := s.saveOf(ctx, tx, campaignID, c, ability)
@@ -718,39 +719,12 @@ func (s *Service) markKnownTraps(ctx context.Context, campaignID string, enc pla
 		return
 	}
 	from := squareOfCombatant(who)
-	ahead := trapsAhead(known, from)
+	ahead := moving.TrapsAhead(known, from)
 	if len(ahead) == 0 {
 		return
 	}
 	for _, r := range out.Reachable {
-		markTrapOnRoute(r, ahead, from, jump)
-	}
-}
-
-// trapsAhead are the traps that fire on entering an area the mover is not standing in.
-func trapsAhead(known []maplink.Trap, from grid.Square) []maplink.Trap {
-	var ahead []maplink.Trap
-	for _, t := range known {
-		if t.OnEnter && len(t.Squares) > 0 && !t.Covers(from) {
-			ahead = append(ahead, t)
-		}
-	}
-	return ahead
-}
-
-// markTrapOnRoute names on a reachable square the first known trap the straight move there
-// runs into; a jump runs into a trap only where it lands.
-func markTrapOnRoute(r *playv1.ReachableSquare, ahead []maplink.Trap, from grid.Square, jump bool) {
-	to := grid.Square{Col: int(r.GetCol()), Row: int(r.GetRow())}
-	steps := grid.Line(from, to)
-	if jump {
-		steps = steps[len(steps)-1:] // a jump fires a trap only where it lands
-	}
-	for _, step := range steps {
-		if i := slices.IndexFunc(ahead, func(t maplink.Trap) bool { return t.Covers(step.Square) }); i >= 0 {
-			r.KnownTrapPointId, r.KnownTrapName = ahead[i].PointID, ahead[i].Name
-			return
-		}
+		moving.MarkTrapOnRoute(r, ahead, from, jump)
 	}
 }
 
@@ -936,7 +910,7 @@ func (s *Service) trapModesOf(ctx context.Context, tx pgx.Tx, campaignID string,
 		return err
 	}
 	out.Facts, out.Hide = creature, hiddenToRoller(states, c)
-	attack := combat.AttackMode(combat.AttackScene{Target: creature, Ranged: true})
+	attack := combat.AttackMode(combat.AttackScene{Target: creature, Ranged: true, AttackerNeedsNoSight: true}) // a trap relies on no sight
 	out.AttackSources = attack.Sources
 	out.AttackMode = combat.Resolve(attack.Sources)
 	out.Later = traprolls.AfterFirst(creature)

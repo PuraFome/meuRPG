@@ -2,16 +2,15 @@ package play
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
-	"strings"
 	"time"
 	"uuid"
+
+	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
@@ -547,16 +546,7 @@ func (s *Service) tellReplayed(h *hints, w combatWrite, res combatResult) {
 	})
 }
 
-// storedEncounterID is the combat a stored event names in its payload, empty when it names none.
-func storedEncounterID(payload []byte) string {
-	var ev struct {
-		EncounterID string `json:"encounter_id"`
-	}
-	if json.Unmarshal(payload, &ev) != nil {
-		return ""
-	}
-	return ev.EncounterID
-}
+var storedEncounterID = shaping.StoredEncounterID
 
 // tellCombatAgain is the after-commit step of a replay: it reads the combat as it stands and tells the vitals of its players,
 // its open reaction windows and the fog of its map. A replay of a change only the master reads (secret: the stored event is
@@ -748,6 +738,30 @@ func withEndedEffects(c *combatTx, payload any) any {
 	return ev
 }
 
+// endedMark is how much the change had ended at one point of it (withEndedEffects).
+type endedMark struct{ effects, lines, followUps, followUpLines, temp int }
+
+func (c *combatTx) endedMark() endedMark {
+	return endedMark{len(c.endedEffects), len(c.endedLines), len(c.followUps), len(c.followUpLines), len(c.tempCleared)}
+}
+
+// takeEnded puts in a replayed action's event what the replay ended, for the undo of that action, and takes it
+// out of the change, so that the answer's event does not put it back a second time. A kind with no undo leaves it.
+func (c *combatTx) takeEnded(m endedMark, ev actionEvent) any {
+	if !slices.Contains(undoableKinds, c.kind) {
+		return ev
+	}
+	if len(c.endedEffects) > m.effects {
+		ev.Restore, ev.EndedLines = c.endedEffects[m.effects:], c.endedLines[m.lines:]
+		ev.FollowUps, ev.FollowUpLines = c.followUps[m.followUps:], c.followUpLines[m.followUpLines:]
+		ev.TempCleared = c.tempCleared[m.temp:]
+	}
+	c.endedEffects, c.endedLines = slices.Clip(c.endedEffects[:m.effects]), slices.Clip(c.endedLines[:m.lines])
+	c.followUps, c.followUpLines = slices.Clip(c.followUps[:m.followUps]), slices.Clip(c.followUpLines[:m.followUpLines])
+	c.tempCleared = slices.Clip(c.tempCleared[:m.temp])
+	return ev
+}
+
 // combatEventNames are the names of the combat's log events, where the kind
 // of the session event does not already read well as `combat.<kind>`.
 var combatEventNames = map[string]string{
@@ -799,17 +813,6 @@ func (s *Service) logCombatEvent(ctx context.Context, res combatResult) {
 // event under that is undoHelpersBudget (combat_event_budget.go).
 const eventPayloadBudget = 3500
 
-// fitPrefix is how many of the first n items fit: the largest count from 1 to n
-// for which fits is true (1 when none does: an item cannot be split further).
-func fitPrefix(n int, fits func(count int) bool) int {
-	for count := n; count > 1; count-- {
-		if fits(count) {
-			return count
-		}
-	}
-	return min(n, 1)
-}
-
 // insertEvent appends a session event inside the change's transaction. A firing
 // of a trap whose caught creatures do not fit one event is written as several
 // (insertFiringInParts).
@@ -855,20 +858,8 @@ func insertEventID(ctx context.Context, c *combatTx, kind string, actor, key *st
 	return insertRaw(ctx, c, kind, actor, key, body)
 }
 
-// requestHash is the request hash of a change whose handler builds its inputs apart from the
-// request message: the hash of the values that tell it from another change, in order.
-func requestHash(parts ...string) *string {
-	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
-	h := hex.EncodeToString(sum[:])
-	return &h
-}
-
-// hashDiffers says whether the hash kept with an event is not the request's: a change that
-// reuses a key for another request. An event from before the hash was kept has none, and is
-// replayed as it was.
-func hashDiffers(stored, hash *string) bool {
-	return stored != nil && (hash == nil || *stored != *hash)
-}
+// The request hash of a change and whether a kept one differs (play/shaping).
+var requestHash, hashDiffers = shaping.RequestHash, shaping.HashDiffers
 
 // hashOf is the request hash to keep with an event: the change's own, on the event that
 // carries its key.
@@ -928,7 +919,7 @@ func insertFiringInParts(ctx context.Context, c *combatTx, kind string, actor, k
 			return err == nil && len(body) <= eventPayloadBudget
 		}
 	}
-	n := fitPrefix(len(caught), size(ev, *ev.Trap, 0))
+	n := shaping.FitPrefix(len(caught), size(ev, *ev.Trap, 0))
 	body, _, err := with(ev, *ev.Trap, 0, n)
 	if err != nil {
 		return "", err
@@ -944,7 +935,7 @@ func insertFiringInParts(ctx context.Context, c *combatTx, kind string, actor, k
 	part := actionEvent{Round: ev.Round, Secret: ev.Secret, Fogged: ev.Fogged, SeenBy: ev.SeenBy, Actor: ev.Actor}
 	trap := trapFireEvent{PointID: ev.Trap.PointID, MapID: ev.Trap.MapID, Manual: ev.Trap.Manual, ExtendsID: group, Part: true}
 	for at := n; at < len(caught); at += n {
-		n = fitPrefix(len(caught)-at, size(part, trap, at))
+		n = shaping.FitPrefix(len(caught)-at, size(part, trap, at))
 		body, _, err := with(part, trap, at, at+n)
 		if err != nil {
 			return "", err

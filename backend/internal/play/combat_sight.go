@@ -71,6 +71,12 @@ func (e eyes) perceives(obs, subj playdb.Combatant, senses link.Senses) bool {
 	if !e.knows(obs, subj) {
 		return false
 	}
+	look, onMap := e.look(obs, subj, senses)
+	return look.Sees(onMap)
+}
+
+// look is one combatant looking at another, and what the fog map lets those senses see (nil without one).
+func (e eyes) look(obs, subj playdb.Combatant, senses link.Senses) (sight.Look, func(vision.Senses) bool) {
 	look := sight.Look{
 		Senses:    senses,
 		Blinded:   slices.Contains(obs.Conditions, "condition:blinded"),
@@ -88,7 +94,7 @@ func (e eyes) perceives(obs, subj playdb.Combatant, senses link.Senses) bool {
 			onMap = func(v vision.Senses) bool { return e.fog.sight.CanSee(from, v, to) }
 		}
 	}
-	return look.Sees(onMap)
+	return look, onMap
 }
 
 // seesMover is perceives for the mover of an opportunity attack: a mount and its rider are seen when either is.
@@ -108,4 +114,40 @@ func (s *Service) sees(ctx context.Context, c *combatTx, r, actor playdb.Combata
 	}
 	sheet, err := s.sheetOf(ctx, c.tx, c.session.CampaignID, r)
 	return err == nil && e.perceives(r, actor, sheet.Senses), err
+}
+
+// pair is what the attacker and the target perceive of each other. The hidden mark of the master changes no roll, so
+// knows is not asked. A sense only adds to what a creature perceives, so the target's sheet is read only when it does
+// not perceive the attacker without one.
+func (e eyes) pair(attacker, target playdb.Combatant, senses link.Senses, targetSheet func() (link.Sheet, error)) (sight.Pair, error) {
+	out, onMap := e.look(attacker, target, senses)
+	back, backOnMap := e.look(target, attacker, link.Senses{})
+	seen := sight.Pair{TargetPerceived: out.Sees(onMap), AttackerPerceived: back.Sees(backOnMap), AttackerNeedsNoSight: out.WithoutSight(onMap)}
+	if seen.AttackerPerceived {
+		return seen, nil
+	}
+	sheet, err := targetSheet()
+	back.Senses = sheet.Senses
+	seen.AttackerPerceived = err == nil && back.Sees(backOnMap)
+	return seen, err
+}
+
+// perceiving is the facts of one attack with what its two sides perceive of each other.
+func (s *Service) perceiving(ctx context.Context, c *combatTx, f modeFacts, attacker, target playdb.Combatant, senses link.Senses) (modeFacts, error) {
+	e, err := s.eyesOf(ctx, c)
+	if err != nil {
+		return f, err
+	}
+	f.seen, err = e.pair(attacker, target, senses, func() (link.Sheet, error) {
+		return s.bareSheetOf(ctx, c.tx, c.session.CampaignID, target)
+	})
+	return f, err
+}
+
+// pairsOf is perceiving for the targets a combatant's attacks list, over what a read of the combat already has: once for
+// each, and nothing when no attack lists a target. The caller checks Err after the lists.
+func (s *Service) pairsOf(ctx context.Context, campaignID string, e eyes, who playdb.Combatant, senses link.Senses) *sight.Book[playdb.Combatant, sight.Pair] {
+	return sight.NewBook(func(c playdb.Combatant) (sight.Pair, error) {
+		return e.pair(who, c, senses, func() (link.Sheet, error) { return s.bareSheetOf(ctx, nil, campaignID, c) })
+	})
 }

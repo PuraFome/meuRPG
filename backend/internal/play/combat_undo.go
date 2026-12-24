@@ -940,6 +940,10 @@ func (s *Service) takeBack(ctx context.Context, c *combatTx, kind string, ev act
 	if err := u.readiedUseBack(ctx, kind, ev); err != nil {
 		return nil, err
 	}
+	// The kind's undo may have written a condition list kept before the restored effects were put back.
+	if err := s.refreshRestored(ctx, c, ev.Restore); err != nil {
+		return nil, err
+	}
 	return u.vitals, nil
 }
 
@@ -970,6 +974,9 @@ func (s *Service) effectsBack(ctx context.Context, c *combatTx, ev actionEvent) 
 	if err := s.restoreEffects(ctx, c, ev.Restore); err != nil {
 		return err
 	}
+	if err := s.concentrationBack(ctx, c, ev.Restore); err != nil {
+		return err
+	}
 	if len(ev.FollowUps) == 0 {
 		return nil
 	}
@@ -979,6 +986,19 @@ func (s *Service) effectsBack(ctx context.Context, c *combatTx, ev actionEvent) 
 			return fmt.Errorf("take away what an ended effect left: %w", err)
 		}
 		targets = append(targets, f.Target)
+	}
+	slices.Sort(targets)
+	return s.refreshCombatants(ctx, c, slices.Compact(targets)...)
+}
+
+// refreshRestored works out again what the restored effects leave on their targets.
+func (s *Service) refreshRestored(ctx context.Context, c *combatTx, rows []playdb.CombatantState) error {
+	if len(rows) == 0 {
+		return nil
+	}
+	targets := make([]string, len(rows))
+	for i, r := range rows {
+		targets[i] = r.CombatantID
 	}
 	slices.Sort(targets)
 	return s.refreshCombatants(ctx, c, slices.Compact(targets)...)

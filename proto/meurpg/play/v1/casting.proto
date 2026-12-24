@@ -395,6 +395,10 @@ message CastingSpell {
   // spell attack). The cast sheet outside a fight reads it to hide the reach mark
   // (CastSpellOutsideCombatRequest.beyond_reach_ids) for a spell attack, whose range is #1165's.
   bool attack_roll = 24;
+  // A spell that is cast on a weapon (Arma Mágica): the bonus it gives at each slot level it can be
+  // cast at. Not empty means that the cast needs a `weapon_key`; a target with no weapon it may take,
+  // and for a player an NPC, is out in `reach` with its reason. Empty for any other spell.
+  repeated WeaponBonusAtSlot weapon_bonuses = 25;
 }
 
 // CastingDice is the dice a cast rolls at one level, "3d8".
@@ -464,6 +468,10 @@ message CastingTarget {
   // it (5 ft a square); distance_known is false without a map, a grid or a token.
   int32 distance_ft = 4;
   bool distance_known = 5;
+  // The weapons of this target, for a spell that is cast on a weapon (Arma Mágica); empty for any
+  // other spell. A player reads the weapons of the player characters in touch reach; an NPC's
+  // weapons are the master's alone (RN-20).
+  repeated WeaponChoice weapon_choices = 6;
 }
 
 // GetCastOptionsRequest names the caster.
@@ -553,6 +561,10 @@ message CastSpellOutsideCombatRequest {
   // It covers only the rules it names: a call that breaks another is refused with the warning again.
   // The master's alone: a player's call that carries it is `permission_denied`.
   repeated MasterRule confirmed_rules = 15;
+
+  // Arma Mágica only: the weapon of the target the spell is cast on, a WeaponChoice.key. A weapon
+  // that cannot take it is refused with WEAPON_NOT_ELIGIBLE.
+  string weapon_key = 16;
 }
 
 // ConfirmCastTimePassedRequest ends the casting of a spell that takes time.
@@ -720,4 +732,8 @@ message OutsideCastTarget {
   // For ARMOR_CLASS, the master and the target's player only: the armor class the spell
   // gave (13 + Dexterity), which is the one in use when it is better than the sheet's.
   int32 armor_class = 8;
+  // What a spell that leaves an effect did to this target, one line in Portuguese written by the
+  // server, as SpellTargetResult.effect_text_pt. A number that is the target's own is written only
+  // for the master, the caster's player and the target's player (RN-20).
+  string effect_text_pt = 10;
 }

@@ -154,7 +154,7 @@ Potions, equipping, a search, moving a zone, readying and ending a rage take no 
 Nor is the master's `AssumeWildShape` or `StartFamiliarSight` (`spendAction` lets him through).
 A feature's use once a turn and Flurry of Blows before the Attack action pass for the master with no warning ([feature state](feature-state.md#using-a-feature)).
 
-**What still refuses the master**, before any warning: the turn, a defeated or dead target, a question that waits, no spell slot, a spent resource, use or usage limit, a Revivify of a character whose player has another living one (RN-03), and more targets than any cast takes (`maxSpellTargets`).
+**What still refuses the master**, before any warning: the turn, a defeated or dead target, a question that waits, no spell slot, a spent resource, use or usage limit, a Revivify of a character whose player has another living one (RN-03), more targets than any cast takes (`maxSpellTargets`), a weapon that cannot take Magic Weapon (`WEAPON_NOT_ELIGIBLE`), and a typed attack roll against duplicates with no d20 of theirs (`DUPLICATE_ROLL_NEEDED`).
 
 **When it asks.** The question is asked once, after the call's checks and before a reaction window can hold it.
 A casting that takes time is asked when it starts, not when it finishes.

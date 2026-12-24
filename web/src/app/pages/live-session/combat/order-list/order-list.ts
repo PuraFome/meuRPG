@@ -30,10 +30,8 @@ import {
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import {
   SHIELD_ENDED_MS,
-  aidBar,
   aidRowLabel,
   aidTagForMaster,
-  endAidText,
   shieldEndedForMaster,
   shieldRowLabel,
   shownArmorBonus,
@@ -41,6 +39,7 @@ import {
 } from '../../../../core/combat/combat-effects';
 import { FavorChip } from '../../../../shared/favor-chip/favor-chip';
 import { FavorState } from '../../../../core/play/favor-state';
+import { endAidQuestion, rowAid, rowAidBar, rowEndAidText } from './row-aid';
 import { RowFavor } from './row-favor';
 import { RowStateLine } from './row-state-line';
 import { RowCuttingWordsLine } from './row-cutting-words-line';
@@ -73,7 +72,15 @@ import { EndAidQuestion } from './end-aid-question';
 import { LoseQuestion } from './lose-question';
 import { OrderLegend } from './order-legend';
 import { RowCover } from './row-cover';
-import { isDown, isDying, rowDetail, rowFacts, rowState, waitingDetail } from './row-words';
+import {
+  isDown,
+  isDying,
+  rowDetail,
+  rowFacts,
+  rowState,
+  sumShield,
+  waitingDetail,
+} from './row-words';
 import { rowsBelow } from './rows-below';
 import { ShieldWatch } from './shield-watch';
 import { DeathRow } from '../death-saves/death-marks';
@@ -306,7 +313,7 @@ export class OrderList {
     return joinDots(
       [
         init === null ? '' : `Inic. ${init}`,
-        rowDetail(c, this.encounter(), this.info().get(c.characterId), this.shield(c) > 0),
+        rowDetail(c, this.encounter(), this.info().get(c.characterId), this.sumShield(c) !== 0),
       ].filter(Boolean),
     );
   }
@@ -371,35 +378,19 @@ export class OrderList {
     return `${groupName(item.members)}${owner ? ` ${owner}` : ''}`;
   }
 
-  /** The bonus on the combatant's armor class: the row says "CA 13 + 5" ("CA 13 − 2") and the label under the name. */
+  /** The bonus on the combatant's armor class: the label under the name and the opened row's sum. */
   protected readonly shield = shownArmorBonus;
   protected readonly shieldLabel = shieldRowLabel;
   protected readonly shieldSum = shieldSum;
+  /** The same as the compact row writes it: "CA 13 + 5" ("CA 13 − 2"), 0 when a floor decides the number. */
+  protected readonly sumShield = sumShield;
 
-  /** Ajuda's bonus on the combatant's maximum (0 without it). */
-  protected aid(c: Combatant): number {
-    // The bonus is on the character's own maximum: in a form the bar is the beast's pool, which Ajuda does not touch.
-    return c.wildShapeBeastKey || c.hitPointsMax === undefined
-      ? 0
-      : Math.max(0, c.hitPointsMaxBonus);
-  }
-
+  protected readonly aid = rowAid;
   protected readonly aidTag = aidTagForMaster;
   protected readonly aidRowLabel = aidRowLabel;
-
-  /** The bar's solid and striped pieces for a combatant under Ajuda. */
-  protected aidBar(c: Combatant): { solid: number; striped: number } {
-    return aidBar(c.hitPointsCurrent ?? 0, c.hitPointsMax ?? 0, this.aid(c));
-  }
-
-  /** "Encerrar a Ajuda de Sálvia?". */
-  protected endAidQuestion(c: Combatant): string {
-    return `Encerrar a Ajuda ${article(c.label) === 'a' ? 'da' : 'do'} ${c.label}?`;
-  }
-
-  protected endAidText(c: Combatant): string {
-    return endAidText(c.hitPointsCurrent ?? 0, c.hitPointsMax ?? 0, this.aid(c));
-  }
+  protected readonly aidBar = rowAidBar;
+  protected readonly endAidQuestion = endAidQuestion;
+  protected readonly endAidText = rowEndAidText;
 
   protected confirmEndAid(id: string): void {
     if (this.busy()) {

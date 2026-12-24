@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -20,6 +21,8 @@ type TextContext struct {
 	Attacker, Target, AllyLabel string
 	// Helper is the label of the creature whose Help holds.
 	Helper string
+	// Protector is the label of who used the Protection style on the attack.
+	Protector string
 }
 
 // subject is "Você" or "O atacante".
@@ -95,9 +98,10 @@ func IsSunlight(src combat.Source) bool {
 func HidesSunlight(src combat.Source) bool { return IsSunlight(src) }
 
 // HidesFromPlayers is the hide of whoever is not the master: the sun's sources and the one that rests on the target's
-// creature type (RN-10: a player learns nothing of an enemy's type), which a player reads as "Outra fonte".
+// creature type and on a ward against the other creature's (RN-10: a player learns nothing of an enemy's type), which a
+// player reads as "Outra fonte".
 func HidesFromPlayers(src combat.Source) bool {
-	return IsSunlight(src) || src.Kind == combat.SourceTargetCreatureType
+	return IsSunlight(src) || src.Kind == combat.SourceTargetCreatureType || src.Kind == combat.SourceTargetWard
 }
 
 // FromEffect says the source is the advantage or disadvantage an effect gives by itself, with no condition.
@@ -121,6 +125,15 @@ func HideFor(conditions []string, anyHidden bool) func(combat.Source) bool {
 		}
 		return src.Condition != "" && slices.Contains(conditions, src.Condition)
 	}
+}
+
+// TaggedSaves are the racial advantages on saves against a kind of source the sheet has.
+func TaggedSaves(saves []link.TaggedSave) []combat.TaggedSave {
+	out := make([]combat.TaggedSave, 0, len(saves))
+	for _, t := range saves {
+		out = append(out, combat.TaggedSave{Source: t.Source, Against: t.Against, Abilities: t.Abilities, Disadvantage: t.Disadvantage})
+	}
+	return out
 }
 
 // attackerSentence writes a source that comes from the one who attacks.
@@ -153,6 +166,13 @@ func (c TextContext) targetSentence(src combat.Source) (string, bool) {
 		return fmt.Sprintf("Alvo %s: desvantagem", c.cond(src.Condition)), true
 	case combat.SourceRecklessTarget:
 		return fmt.Sprintf("Alvo em %s: vantagem nos ataques contra ele", c.Names("feature:reckless-attack")), true
+	case combat.SourceTargetEffect:
+		if src.Effect == combat.ModeAdvantage { // Guiding Bolt: the next attack alone
+			return fmt.Sprintf("%s: vantagem neste ataque", c.Names(src.Condition)), true
+		}
+		return fmt.Sprintf("%s: desvantagem", c.Names(src.Condition)), true // Blur: every attack while it lasts
+	case combat.SourceTargetWard:
+		return fmt.Sprintf("%s: %s", c.Names(src.Condition), modeWord(src.Effect)), true
 	case combat.SourceDodgingTarget:
 		return "Alvo Esquivando e vendo o atacante: desvantagem", true
 	}
@@ -177,11 +197,13 @@ func (c TextContext) situationSentence(src combat.Source) (string, bool) {
 		return "Atacante que o alvo não vê: vantagem", true
 	case combat.SourceUnseenTarget:
 		return "Alvo que o atacante não vê: desvantagem", true
+	case combat.SourceProtection:
+		return "Proteção de " + c.Protector + ": desvantagem", true
 	case combat.SourceLongRange:
 		return "Além do alcance normal: desvantagem", true
 	case combat.SourceHostileNearby:
 		return "Um inimigo a 1,5 m de quem ataca à distância: desvantagem", true
-	case combat.SourceEffectAttack, combat.SourceTargetEffect:
+	case combat.SourceEffectAttack:
 		if src.Effect == combat.ModeAdvantage {
 			return fmt.Sprintf("%s: vantagem neste ataque", c.Names(src.Condition)), true
 		}

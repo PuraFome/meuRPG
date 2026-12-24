@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/landing"
 	"github.com/PuraFome/meuRPG/backend/internal/play/latejoin"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
+	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/wall"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -168,6 +169,8 @@ type castHit struct {
 	Lucky *luckyReroll `json:"lucky,omitempty"`
 	// Stroke is the use of Stroke of Luck on the spell attack (held_stroke.go): the miss that became a hit.
 	Stroke *strokeUse `json:"stroke,omitempty"`
+	// Duplicate is what the spell attack met of its target's Mirror Image, nil when it met none.
+	Duplicate *mirror.Roll `json:"duplicate,omitempty"`
 	// A spell attack made with advantage or disadvantage: the other d20, which die
 	// counts (D20 is the one that does), the mode and the suggestion.
 	D20B          int32  `json:"d20_b,omitempty"`
@@ -301,6 +304,8 @@ type damageHit struct {
 type actionEvent struct {
 	// Round is the combat's round when it happened.
 	Round int32 `json:"round,omitempty"`
+	// Duplicate is what a weapon attack met of its target's Mirror Image, nil when it met none.
+	Duplicate *mirror.Roll `json:"duplicate,omitempty"`
 	// Secret says a hidden combatant was in it when it happened: the players
 	// never get its line of the log, even after the master reveals the
 	// combatant (RN-10, RN-20).
@@ -440,6 +445,8 @@ type actionEvent struct {
 	// is every pending damage the one roll settled.
 	CastID string   `json:"cast_id,omitempty"`
 	Slot   *slotRef `json:"slot,omitempty"`
+	// Weapon is the name of the weapon the spell was cast on (Magic Weapon), for the line of the cast's result.
+	Weapon string `json:"weapon,omitempty"`
 	// CastLevel is the level a cast with no slot was made at when it is not the spell's own: the cast level of the
 	// grant it went through. The undo gives back no slot for it; the replay of the cast reads the spell at it.
 	CastLevel int32 `json:"cast_level,omitempty"`

@@ -320,6 +320,11 @@ html {
   max-height: calc(100dvh - 84px);
 }
 
+// A frame inside it is shortened by the same 84 px and the 16 px the container pads, so its buttons stay in view.
+.mr-sheet-tall .frame.frame--phone {
+  max-height: calc(100dvh - 100px);
+}
+
 // The combat's sheets scroll inside themselves (their title and buttons stay),
 // so the container may use almost the whole phone screen.
 .mr-sheet .mat-bottom-sheet-container {

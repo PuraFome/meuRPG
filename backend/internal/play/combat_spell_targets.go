@@ -75,7 +75,11 @@ func (s *Service) spellTargetsFor(ctx context.Context, campaignID string, scene 
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, scene.targetsOf(e, sp))
+		st := scene.targetsOf(e, sp)
+		if err := s.fillWeaponChoices(ctx, campaignID, scene, sp.Level, st); err != nil {
+			return nil, err
+		}
+		out = append(out, st)
 	}
 	return out, nil
 }

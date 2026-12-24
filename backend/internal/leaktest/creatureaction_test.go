@@ -527,3 +527,48 @@ func TestTheTargetsOfAStatBlockActionAreTheMasters(t *testing.T) {
 		t.Errorf("the table screen carries the list: %s", shorten(body))
 	}
 }
+
+// A ghost's Horrifying Visage on a warded Toren and on a shield guardian, which is immune to being frightened: Toren's
+// player reads that it took no effect on Toren, and only the master reads why. The guardian stands where the players see
+// it, so that they get the line.
+func TestACreatureConditionKeptOffShowsThePlayersNoReason(t *testing.T) {
+	w := newWorld(t)
+	m := w.master
+	ghost := w.monsterOnTurn("monster:ghost", w.secrets.public("ghost-name"), false)
+	warded := w.secrets.add(&canary{needle: "o alvo está protegido contra este tipo de criatura", kind: "ward-reason"})
+	immune := w.secrets.add(&canary{needle: "o alvo é imune à condição", kind: "immunity-reason"})
+	must(m.lasting.AddLastingEffect(t.Context(), rq(&playv1.AddLastingEffectRequest{
+		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), IdempotencyKey: newKey(), CatalogKey: "spell:protection-from-evil-and-good",
+		TargetIds: []string{w.combatant(w.toren).GetId()}, CasterId: w.combatant(w.toren).GetId(),
+		Duration: &playv1.EffectDurationChoice{Kind: playv1.EffectDurationKind_EFFECT_DURATION_KIND_ROUNDS, Rounds: 10, AnchorCombatantId: w.combatant(w.toren).GetId()},
+	})))
+	added := must(m.combat.AddMonsters(t.Context(), rq(&playv1.AddMonstersRequest{
+		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), IdempotencyKey: newKey(), CreatureKey: "monster:shield-guardian", Count: 1, Hidden: new(false),
+	})))
+	w.placeForced(m, w.encounter.GetId(), placement{added.GetCombatantIds()[0], 12, 13})
+	w.dice.ScriptFor(t, 20, 1, 1)
+	ans := m.call(playv1connect.CombatServiceUseCreatureActionProcedure, &playv1.UseCreatureActionRequest{
+		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: ghost.GetId(), ActionKey: "monster:ghost#horrifying-visage",
+		TargetIds: []string{w.combatant(w.toren).GetId(), added.GetCombatantIds()[0]}, IdempotencyKey: newKey(),
+	})
+	if !ans.ok() {
+		t.Fatalf("the visage: status %d %s", ans.status, ans.body)
+	}
+	onToren := func(p *person) (out *playv1.CombatLogSpellTarget) {
+		for _, en := range w.logOfPerson(p) {
+			for _, tg := range en.GetSpell().GetTargets() {
+				if en.GetCreatureAction() != nil && tg.GetTargetId() == w.combatant(w.toren).GetId() {
+					out = tg
+				}
+			}
+		}
+		return out
+	}
+	if got := onToren(w.caio); !got.GetNoEffect() || got.GetNoEffectReason() != "" {
+		t.Errorf("Toren's player reads %v, want no effect with no reason", got)
+	}
+	if got := onToren(m); !got.GetNoEffect() || got.GetNoEffectReason() != warded.needle {
+		t.Errorf("the master reads %v, want no effect by the ward", got)
+	}
+	w.checkNoStatBlock(t, []reply{ans}, nil, warded, immune)
+}

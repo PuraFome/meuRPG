@@ -270,7 +270,7 @@ internal/play/combat_slowfall_window.go (*reactionFacts).slowFall flag 1
 internal/play/combat_speed.go (*Service).standingSurfaces flag 1
 internal/play/combat_speed.go surfaceUnder flag 1
 internal/play/combat_spell_targets.go spellTargetList flag 1
-internal/play/combat_spells.go (*Service).CastSpell role 1
+internal/play/combat_spells.go (*Service).castSpellAgain role 1
 internal/play/combat_spells.go (*Service).spellSave flag 1
 internal/play/combat_spells_view.go (*Service).castProto flag 2
 internal/play/combat_spells_view.go attackRollView flag 3
@@ -316,6 +316,7 @@ internal/play/combat_view.go (*encounterData).viewOn flag 1
 internal/play/combat_view.go (combatViewer).answersForPlayer flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).answersQuietWindows flag 1
 internal/play/combat_view.go (combatViewer).deathHiddenFrom flag 1 # permanent: a combatViewer question
+internal/play/combat_view.go (combatViewer).duplicatesRead flag 2 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).extraDice flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).hiddenFrom flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).hidesSource flag 1 # permanent: a combatViewer question
@@ -326,11 +327,14 @@ internal/play/combat_view.go (combatViewer).missesGone flag 1 # permanent: a com
 internal/play/combat_view.go (combatViewer).mustStandUpFirst flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).noEffectReason flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).owns flag 1 # permanent: a combatViewer question
+internal/play/combat_view.go (combatViewer).picksAnyWeapon flag 1 # permanent: a combatViewer question
+internal/play/combat_view.go (combatViewer).readsEffectDC flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).readsFailureCause flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).readsHitPointsOf flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).readsInstantDeath flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).readsKnownWalls flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).readsRulesOf flag 1 # permanent: a combatViewer question
+internal/play/combat_view.go (combatViewer).readsSenses flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).readsZoneLaid flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).saveDCFor flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).sees flag 1 # permanent: a combatViewer question
@@ -391,7 +395,7 @@ internal/play/lasting_effects_log.go (*logEntry).forViewer flag 1
 internal/play/lasting_effects_log.go effectLineVisible flag 1
 internal/play/lasting_effects_log.go effectLogRoll flag 2
 internal/play/lasting_effects_log.go readableTargets flag 1
-internal/play/lasting_effects_prompt.go (*windowView).effectSavePrompt flag 2
+internal/play/lasting_effects_prompt.go (*windowView).effectSavePrompt flag 1
 internal/play/lasting_effects_prompt.go (*windowView).effectSaveWait flag 1
 internal/play/lasting_effects_rpc.go (*Service).addedCards mint 1
 internal/play/lasting_effects_rpc.go (*Service).cardAfter mint 1

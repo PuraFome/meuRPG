@@ -123,7 +123,11 @@ func (f *castFlow) teleport(ctx context.Context) error {
 	f.out.made.Teleport = &teleportEvent{From: moveStateIn(f.cs, f.caster), Col: col, Row: row, Mount: mount}
 	moved := f.caster
 	moved.GridCol, moved.GridRow, moved.CoverMark = &col, &row, "none"
-	f.landed = &moved
+	landed := []playdb.Combatant{moved}
+	if err := f.refreshedConditions(ctx, landed); err != nil { // the trap on the landing square writes them back
+		return err
+	}
+	f.landed = &landed[0]
 	from := squareOfCombatant(f.caster)
 	// The landing comes into the areas spells keep on the map as a step does (zones_hooks.go).
 	step := zoneStep{Who: f.caster.ID, From: &from, Path: []grid.Square{*f.landing}}

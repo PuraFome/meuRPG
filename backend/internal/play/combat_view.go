@@ -9,8 +9,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
-
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -20,10 +18,12 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/cutting"
 	"github.com/PuraFome/meuRPG/backend/internal/play/latejoin"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
+	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -78,6 +78,12 @@ type combatViewer struct {
 // caster's player has a rule of their own (their spell's DC is on their sheet).
 func (v combatViewer) saveDCFor(roller playdb.Combatant) bool {
 	return v.master || (v.showSaveDC && v.owns(roller))
+}
+
+// readsEffectDC says whether the reader may read the DC of an effect's save: the master, the caster's own player, and whom
+// saveDCFor tells it to.
+func (v combatViewer) readsEffectDC(caster playdb.Combatant, casterKnown bool, reactor *playdb.Combatant) bool {
+	return v.master || (casterKnown && v.owns(caster)) || (reactor != nil && v.saveDCFor(*reactor))
 }
 
 // deathHiddenFrom says whether the table hides this character's death saves
@@ -184,6 +190,12 @@ func (v combatViewer) mayRollFor(attacker playdb.Combatant) error {
 // readsKnownWalls says the viewer reads the walls the player knows of; the master judges, and reads none.
 func (v combatViewer) readsKnownWalls() bool { return !v.master }
 
+// readsSenses says the viewer reads who perceives whom by which sense: the master alone (RN-10, RN-20).
+func (v combatViewer) readsSenses() bool { return v.master }
+
+// picksAnyWeapon says the viewer may cast on the weapon of any creature, an NPC's too (RN-20).
+func (v combatViewer) picksAnyWeapon() bool { return v.master }
+
 // sees says whether the viewer sees the combatant.
 func (v combatViewer) sees(c playdb.Combatant) bool {
 	return v.master || (!c.Hidden && !v.unseen[c.ID])
@@ -218,11 +230,11 @@ func (v combatViewer) owns(c playdb.Combatant) bool {
 	return !v.master && c.UserID != nil && v.userID != "" && *c.UserID == v.userID
 }
 
-// noEffectReason is why a spell did nothing to the target, as the viewer may read it: the master always,
-// the target's own player for Fey Ancestry, "" for everybody else.
-func (v combatViewer) noEffectReason(h castHit, target playdb.Combatant) string {
-	if v.master || (h.NoEffectOwn && v.owns(target)) {
-		return h.NoEffectWhy
+// noEffectReason is why a spell or a creature's action did nothing to the target, as the viewer may read it: the
+// master always, the target's own player when own says so (Fey Ancestry), "" for everybody else.
+func (v combatViewer) noEffectReason(why string, own bool, target playdb.Combatant) string {
+	if v.master || (own && v.owns(target)) {
+		return why
 	}
 	return ""
 }
@@ -662,7 +674,7 @@ func combatantToProto(c playdb.Combatant, v combatViewer, tieUnresolved bool, vi
 		if c.ReactionUsed { // which reaction and when: the owner's and the master's; a joint-turn partner reads reaction_used
 			out.ReactionKind, out.ReactionRound = reactionKindOf(c.ReactionKind), conv.OrZero(c.ReactionRound)
 		}
-		out.ArmorClassBonus = c.AcBonus + c.EffectAcBonus
+		out.ArmorClassBonus, out.ArmorClassMin = c.AcBonus+c.EffectAcBonus, c.EffectAcMin
 		out.ObjectInteractionUsed = c.ObjectInteractionUsed
 		out.DeathSaveDue = onTurn && deathSaveDue(c, vitals)
 	}
@@ -737,25 +749,6 @@ func characterFormsFor(out *playv1.Combatant, c playdb.Combatant, vitals *playv1
 	}
 	if fs := vitals.GetFamiliarSight(); fs != nil && c.Kind == kindPlayer && detail {
 		out.FamiliarSightCreatureId = fs.GetCreatureId()
-	}
-}
-
-// masterFields are what only the master reads of a combatant.
-func masterFields(out *playv1.Combatant, c playdb.Combatant, tieUnresolved bool, vitals *playv1.CharacterVitals, armorClass int32, portrait string) {
-	out.Hidden = c.Hidden
-	out.TieUnresolved = tieUnresolved
-	if armorClass > 0 {
-		out.ArmorClass = new(armorClass)
-	}
-	out.HitPointsCurrent, out.HitPointsMax, out.HitPointsTemporary = c.HpCurrent, c.HpMax, c.HpTemp
-	out.HitPointsMaxBonus = c.HpMaxBonus
-	out.XpValue = c.XpValue // an NPC's, the master's alone (RN-20); 0 for a player's character
-	out.PortraitUrl = portrait
-	if vitals != nil {
-		out.HitPointsCurrent = new(vitals.GetHitPointsCurrent())
-		out.HitPointsMax = new(vitals.GetHitPointsMax())
-		out.HitPointsTemporary = new(vitals.GetHitPointsTemporary())
-		out.HitPointsMaxBonus = vitals.GetHitPointsMaxBonus()
 	}
 }
 
@@ -948,7 +941,7 @@ func (s *Service) armorClasses(ctx context.Context, m authz.Membership, d *encou
 		if _, done := out[sheetKey(c)]; done {
 			continue
 		}
-		sheet, err := s.sheetOf(ctx, nil, m.CampaignID, c)
+		sheet, err := s.bareSheetOf(ctx, nil, m.CampaignID, c)
 		if err != nil {
 			continue
 		}
@@ -1167,5 +1160,38 @@ func (s *Service) cuttingWordsView(ctx context.Context, m authz.Membership, d *e
 		out.Combatants[i].CuttingWords = &playv1.CombatantCuttingWords{
 			Ask: cutting.AskEnum(st.CuttingAsk), Allies: st.CuttingAllies, UsesLeft: kit{who: c, vit: vitals[c.CharacterID]}.resourceLeft(resBardic),
 		}
+	}
+}
+
+// duplicatesRead is what the viewer reads of an attack's duplicates; attacked says the viewer's own creature made the attack.
+func (v combatViewer) duplicatesRead(r *mirror.Roll, attacked bool) *playv1.DuplicateRoll {
+	return r.View(v.master, v.userID, v.master || attacked)
+}
+
+// readsDuplicates says the viewer reads this duplicates' roll (mirror.Roll.Reads).
+func (v combatViewer) readsDuplicates(r *mirror.Roll) bool { return v.duplicatesRead(r, false) != nil }
+
+// readsKeptOff says whether the viewer reads that a condition was kept off the target ("Não teve efeito."): whoever would
+// read the condition had it been given, and nothing of a target they do not see (RN-10, RN-39).
+func (v combatViewer) readsKeptOff(condition string, target playdb.Combatant) bool {
+	return v.readsHitPointsOf(target) || (v.sees(target) && len(withoutOwnerOnly([]string{condition})) > 0)
+}
+
+// masterFields are what only the master reads of a combatant.
+func masterFields(out *playv1.Combatant, c playdb.Combatant, tieUnresolved bool, vitals *playv1.CharacterVitals, armorClass int32, portrait string) {
+	out.Hidden = c.Hidden
+	out.TieUnresolved = tieUnresolved
+	if armorClass > 0 {
+		out.ArmorClass = new(armorClass)
+	}
+	out.HitPointsCurrent, out.HitPointsMax, out.HitPointsTemporary = c.HpCurrent, c.HpMax, c.HpTemp
+	out.HitPointsMaxBonus = c.HpMaxBonus
+	out.XpValue = c.XpValue // an NPC's, the master's alone (RN-20); 0 for a player's character
+	out.PortraitUrl = portrait
+	if vitals != nil {
+		out.HitPointsCurrent = new(vitals.GetHitPointsCurrent())
+		out.HitPointsMax = new(vitals.GetHitPointsMax())
+		out.HitPointsTemporary = new(vitals.GetHitPointsTemporary())
+		out.HitPointsMaxBonus = vitals.GetHitPointsMaxBonus()
 	}
 }

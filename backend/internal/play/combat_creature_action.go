@@ -382,7 +382,7 @@ func (f *creatureFlow) giveCondition(ctx context.Context, t playdb.Combatant, hi
 	if sv == nil || sv.ConditionKey == "" || hit.Save == nil || hit.Save.Saved {
 		return nil
 	}
-	return f.s.giveCondition(ctx, f.c, t, sv.ConditionKey, hit)
+	return f.s.giveConditionFrom(ctx, f.c, f.actor, t, sv.ConditionKey, hit)
 }
 
 // seal writes the last marks of the event: the cover seen, who it is secret from, the area, the hidden
@@ -445,7 +445,11 @@ func (s *Service) creatureResponse(ctx context.Context, m authz.Membership, res 
 	if err != nil {
 		return nil, err
 	}
-	resp := &playv1.UseCreatureActionResponse{Encounter: enc, Result: creatureResult(ev, cast)}
+	cs, err := s.queries.ListCombatants(ctx, res.encounterID)
+	if err != nil {
+		return nil, s.dbError(ctx, "list the combatants", err)
+	}
+	resp := &playv1.UseCreatureActionResponse{Encounter: enc, Result: creatureResult(ev, cast, out.v, combatantsByID(cs))}
 	if resp.Area, err = s.areaProto(ctx, res, ev, out.v); err != nil {
 		return nil, err
 	}
@@ -453,19 +457,25 @@ func (s *Service) creatureResponse(ctx context.Context, m authz.Membership, res 
 }
 
 // creatureResult is the answer's account of the action, from the cast the event tells.
-func creatureResult(ev actionEvent, cast *playv1.SpellCast) *playv1.CreatureActionResult {
+func creatureResult(ev actionEvent, cast *playv1.SpellCast, v combatViewer, byID map[string]playdb.Combatant) *playv1.CreatureActionResult {
 	cr := ev.CreatureAct
 	out := &playv1.CreatureActionResult{CastId: ev.CastID, ActionKey: ev.Key, PendingDamages: cast.GetPendingDamages()}
 	if cr != nil {
 		out.Reminder, out.ConditionKey, out.ConditionNamePt = cr.Reminder, cr.ConditionKey, cr.ConditionName
-		out.DurationText, out.RepeatSave = cr.Duration, cr.RepeatSave
+		if slices.ContainsFunc(ev.Hits, func(h castHit) bool { return h.CondSet }) { // the notes of a condition somebody got
+			out.DurationText, out.RepeatSave = cr.Duration, cr.RepeatSave
+		}
 	}
 	for _, t := range cast.GetTargets() {
-		given := slices.ContainsFunc(ev.Hits, func(h castHit) bool { return h.Target == t.GetCombatantId() && h.CondSet })
-		out.Targets = append(out.Targets, &playv1.CreatureActionTarget{
+		i := slices.IndexFunc(ev.Hits, func(h castHit) bool { return h.Target == t.GetCombatantId() })
+		target := &playv1.CreatureActionTarget{
 			CombatantId: t.GetCombatantId(), Save: t.GetSave(), PendingDamageId: t.GetPendingDamageId(),
-			MorePendingDamageIds: t.GetMorePendingDamageIds(), ConditionApplied: given,
-		})
+			MorePendingDamageIds: t.GetMorePendingDamageIds(), ConditionApplied: i >= 0 && ev.Hits[i].CondSet,
+		}
+		if i >= 0 && cr != nil && ev.Hits[i].NoEffectWhy != "" && v.readsKeptOff(cr.ConditionKey, byID[t.GetCombatantId()]) {
+			target.NoEffect, target.NoEffectReasonMaster = true, t.GetNoEffectReasonMaster()
+		}
+		out.Targets = append(out.Targets, target)
 	}
 	return out
 }

@@ -24,7 +24,7 @@ The spell, the level (`slot`: level or pact, none for a cantrip) and the targets
 - **Scorching Ray's rays.** The rays (3 at the spell's level, one more per level above) go to the targets as the caster shares them out, all at one creature if they want: each target's `darts` is the rays it gets (none counts as one), and the rays together are at most what the slot makes (the master's at most 10).
   `GetTurnOptions` lists the rays of each slot level in `darts` (`DartsAtSlot`), beside Magic Missile's darts; unlike Magic Missile's, the rays need not add up exactly, and a listed target with no `darts` gets one ray.
   Each ray is its own spell attack with its own d20 and its own hit, miss or critical, an entry of its own in the cast's `targets` (the same combatant can appear more than once, in the order of the request and the rays of one target together; `darts` is 0 on each), and a hit opens its own pending damage, 2d6 fire (doubled dice on a critical), with no `cast_id`: each ray's damage is rolled and lands by itself, so concentration saves and damage steps run once per ray.
-  A typed `d20_face` fits one attack roll only; at a physical-dice table several (the rays, or one for each target of a spell that attacks several) take `ray_rolls`, one entry per attack roll in the order of the targets and of the rays each target takes (one face, or the pair for advantage or disadvantage; `d20_face`, `d20_faces` and `roll_in_app` beside it are refused, and so is `ray_rolls` on a cast with a single attack roll or none), and `roll_in_app` rolls them all in the app. A cast with more than one ray is not held for a Bardic Inspiration die or Lucky (see [Held rolls](held-rolls.md)).
+  A typed `d20_face` fits one attack roll only; at a physical-dice table several (the rays, or one for each target of a spell that attacks several) take `ray_rolls`, one entry per attack roll in the order of the targets and of the rays each target takes (one face, or the pair for advantage or disadvantage; `d20_face`, `d20_faces` and `roll_in_app` beside it are refused, and so is `ray_rolls` on a cast with a single attack roll or none), and `roll_in_app` rolls them all in the app. A ray at a creature with [duplicates](attacks-and-damage.md#mirror-images-duplicates) may take its `duplicate_d20_face` in the same entry. A cast with more than one ray is not held for a Bardic Inspiration die or Lucky (see [Held rolls](held-rolls.md)).
 - **At most 10 listed targets**, the master's too: what each target suffered stays in the cast's event, and a `session_events` payload is at most 16 KiB.
   A placed area spell is not listed: it reaches who the server finds inside, up to the 40 combatants a combat holds.
   Past 10 listed is `invalid_argument`.
@@ -141,7 +141,11 @@ Vicious Mockery is in it: no effect on a target that cannot hear.
 A spell outside the table has no type rule.
 Regenerate is outside it, and a fight refuses it for its casting time.
 
-**Who receives what (RN-20).** `SpellCast` and `CombatLogSpell` carry typed fields; the app never reads text.
+**What the result says.** For the catalog spells that change a roll or a number ([Lasting effects](lasting-effects.md#the-spells-that-change-a-roll-or-a-number)), `SpellTargetResult.effect_text_pt` and `OutsideCastTarget.effect_text_pt` hold one line of Portuguese for each target the effect took hold of (`effecttext.CastLineOf`, with the catalog's numbers at the cast's slot).
+The master, the caster's player and the target's player read it; the combat log names the spell and no number.
+A spell cast on a weapon (Magic Weapon) takes `weapon_key`, in a combat and outside one.
+
+**Who receives what (RN-20).** `SpellCast` and `CombatLogSpell` carry typed fields; the app never reads text but the line above.
 `effect_kind`, `effect_condition_key` and, per target, `SpellEffectResult.outcome` go to everyone who sees the line; `pool_roll` only to the master and the caster's player; `effect_threshold` and per target `reason`, `hit_points_before`, `pool_order` and `pool_left` only to the master; `healed` to the master and the target's player (on an NPC the amount would tell how many HP were missing).
 A heal appears in the log with the recovered amount only for the master and the target; others receive the roll.
 

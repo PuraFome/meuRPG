@@ -33,6 +33,24 @@ func (l Look) Sees(onMap func(vision.Senses) bool) bool {
 	return ok && (onMap == nil || onMap(senses))
 }
 
+// WithoutSight says the observer reaches the subject by something other than ordinary sight: it is blinded, or has
+// tremorsense, blindsight or truesight that reaches it (SRD 5.1, Blur). onMap is as in Sees.
+func (l Look) WithoutSight(onMap func(vision.Senses) bool) bool {
+	if l.Blinded {
+		return true
+	}
+	l.Invisible, l.Outlined, l.Unnoticed = true, false, false // as to a subject no eye can see
+	return l.Sees(onMap)
+}
+
+// Pair is what the two sides of an attack perceive of each other.
+type Pair struct {
+	// AttackerPerceived says the target perceives the attacker, TargetPerceived that the attacker perceives the target.
+	AttackerPerceived, TargetPerceived bool
+	// AttackerNeedsNoSight says the attacker reaches the target without relying on sight (Look.WithoutSight).
+	AttackerNeedsNoSight bool
+}
+
 // sensesLeft are the senses that can see this subject; false when none can.
 func (l Look) sensesLeft() (vision.Senses, bool) {
 	blindsight := l.Senses.BlindsightFt

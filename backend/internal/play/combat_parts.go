@@ -505,7 +505,7 @@ func shownPartOf(sp partRecord, p playdb.PendingDamage, rule combat.CriticalRule
 	note := sp.Note
 	if sp.Key == partWeapon && count > 0 && p.ExtraDice > 0 {
 		count += int(p.ExtraDice)
-		note = joinNote(note, fmt.Sprintf("inclui %dd%d do %s", p.ExtraDice, sp.Sides, critdice.ExtraDiceName(p.ExtraDice, p.SavageDice)))
+		note = damagesteps.JoinNote(note, fmt.Sprintf("inclui %dd%d do %s", p.ExtraDice, sp.Sides, critdice.ExtraDiceName(p.ExtraDice, p.SavageDice)))
 	}
 	sh := shownPart{key: sp.Key, label: sp.Label, source: sp.Source, reason: sp.Reason, note: note, count: count, fixed: fixed, sides: sp.Sides}
 	if sp.Table == tableHitEffect && !reads { // the dice, the words and the reason of a spell are its caster's and the master's (RN-10)
@@ -1735,12 +1735,4 @@ func (r *partsRoll) scale(from, to int, st *replayState) {
 		}
 	}
 	r.adjust = func(shown int) int { return adjustedDamage(st, shown) }
-}
-
-// joinNote puts two notes of a part in one line.
-func joinNote(a, b string) string {
-	if a == "" {
-		return b
-	}
-	return a + "; " + b
 }

@@ -240,6 +240,9 @@ func (s *Service) answerCounterspell(ctx context.Context, c *combatTx, w playdb.
 	if err := s.spendReaction(ctx, c, reactor, reaction.CounterspellKind); err != nil {
 		return err
 	}
+	if err := s.endOnAction(ctx, c, reactor, rules.EndsOnCast); err != nil {
+		return err
+	}
 	re.Used, re.Slot, re.Countered = true, &slot, check.countered
 	got.ev.Slot, got.ev.ReactionBefore = &slot, reactor.ReactionUsed
 	if _, err := s.closeWindow(ctx, c, w, windowAnswered, reaction.ReasonNone, windowOutcome{ByMaster: c.master, Used: true, Slot: &slot, Countered: check.countered}, ""); err != nil {

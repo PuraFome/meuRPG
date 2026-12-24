@@ -45,7 +45,10 @@ import {
   type RollShow,
   showOfDice,
   showOfDie,
+  withDuplicates,
 } from '../../../../shared/roll-overlay/roll-animator';
+
+import type { AttackSheetData } from './attack-sheet-types';
 
 /** What the attack sheet shows and asks, as pure functions of the attack, the combat and the roll. */
 
@@ -76,6 +79,32 @@ export function withAllies(
   });
 }
 
+function duplicatesOf(targets: readonly TargetInReach[], id: string): { duplicates?: number } {
+  const n = targets.find((t) => t.combatantId === id)?.duplicates ?? 0;
+  return n > 0 ? { duplicates: n } : {};
+}
+
+/** The rows of the sheet's target list: the attack's targets with the allies tagged. */
+export function sheetTargetRows(
+  data: AttackSheetData,
+  thrown: boolean,
+  attack: Pick<Attack, 'rangeFt' | 'longRangeFt'>,
+): ReturnType<typeof targetRows> {
+  return withAllies(
+    attackTargetRows({
+      opportunity: data.opportunity,
+      thrown,
+      asReaction: data.asReaction ?? false,
+      targets: data.targets,
+      attack,
+      casterId: data.attackerId,
+      master: data.master,
+    }),
+    data.state.encounter()?.combatants ?? [],
+    data.attackerId,
+  );
+}
+
 /** The targets of the sheet before the allies are tagged: an opportunity attack has only the mover; the throw back
  * reaches the long range; a reaction reaches 5 ft; anything else the attack's range. */
 export function attackTargetRows(i: {
@@ -98,6 +127,7 @@ export function attackTargetRows(i: {
         blocked: '',
         cover: '',
         coverMark: null,
+        ...duplicatesOf(i.targets, i.opportunity.targetId),
       },
     ];
   }
@@ -363,12 +393,15 @@ export function attackShow(
   const r = res.roll;
   const told = !res.held && !r.heldForReaction && r.outcome !== AttackOutcome.UNSPECIFIED;
   const hit = isHit(r.outcome);
-  return showOfDice(`Ataque com ${name}`, r.d20, {
-    withTotal: !r.heldForReaction,
-    outcome: told ? { word: outcomeWord(r.outcome), good: hit } : undefined,
-    critical: told && r.outcome === AttackOutcome.CRITICAL_HIT,
-    fumble: told && !hit,
-  });
+  return withDuplicates(
+    showOfDice(`Ataque com ${name}`, r.d20, {
+      withTotal: !r.heldForReaction,
+      outcome: told ? { word: outcomeWord(r.outcome), good: hit } : undefined,
+      critical: told && r.outcome === AttackOutcome.CRITICAL_HIT,
+      fumble: told && !hit,
+    }),
+    [r.duplicateRoll],
+  );
 }
 
 /** The damage dice the app just rolled, as the result step shows them: the faces, the roll's total and the damage type. */

@@ -41,6 +41,15 @@ type Body struct {
 // zones, the pushes and the running start read it, with or without a map. "Does it fly at its best" is FliesBest, which only
 // the speeds answer: GetMoveOptions reports it as the flier of a combat without a map.
 
+// ClimbingAsWalk is the creature with a climbing speed equal to its walking speed when on says an effect gives it one
+// (Spider Climb): a better climbing speed of its own stays, and a walking speed of 0 gives none.
+func (b Body) ClimbingAsWalk(on bool) Body {
+	if on {
+		b.ClimbFt = max(b.ClimbFt, b.WalkFt)
+	}
+	return b
+}
+
 // InTheAir says the creature is in the air.
 func (b Body) InTheAir() bool { return b.Airborne }
 

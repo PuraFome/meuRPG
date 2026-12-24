@@ -781,7 +781,8 @@ Gate and Demiplane leave to the master the portal, the plane and the named creat
 Conditions are public or owner-class.
 Public conditions are readable by everyone.
 Owner-class ones (charmed, deafened, exhaustion, frightened, invisible, poisoned) are readable only by the character's player and the master.
-Another player never reads their key or name, in the combat, in a label or in the log; an effect that gives Envenenado and Derrubado reads "Derrubado" to the others.
+One exception: whoever attacks an invisible creature reads that it is invisible as the reason of the roll, with a weapon or a spell attack, in the options before the roll and in its result; nobody else does, and an effect the master hid still reads "Outra fonte".
+Apart from that, another player never reads their key or name, in the combat, in a label or in the log; an effect that gives Envenenado and Derrubado reads "Derrubado" to the others.
 A hidden combatant's conditions reach no player (RN-10, RN-20).
 
 Sleep and Color Spray reach creatures from the fewest current hit points up, while the pool they roll lasts.
@@ -807,6 +808,37 @@ A monster's effects end with the combat.
 - **Concentration.** A concentration spell holds its effects as one casting: the caster stopping (incapacitated, at 0 hit points, or casting another concentration spell) ends all of them together. The same spell on the same target does not stack: the new one replaces the old. The master's "Desfazer" of what ended them brings them back.
 - **Rolls.** The effects on a character count in every roll it makes: attacks, saving throws and checks in combat, and outside it the checks of a scene, a puzzle hint, a trap search and the saves a scene asks. The sources of a roll list each effect ("Bênção +1d4: 3"). A player on physical dice types the extra die's faces.
 - **Examples the app applies.** Bless and Bane (a d4 on attack rolls and saving throws, also on trap saves and concentration saves), Haste (advantage on Dexterity saves, +2 armor class, double speed, one extra action, and a turn of lethargy at the end), Hold Person and Hideous Laughter (paralysis or prone, with a repeated save), Faerie Fire, Web, Pass without Trace, Longstrider, Shield of Faith, Guidance and Resistance (spent by the first roll they add to), Enhance Ability, Heroism, and Vicious Mockery (a target that cannot hear is spared and the player reads only that nothing happened; disadvantage on the target's next attack roll; the roll spends it, and its sources read "Zombaria Viciosa: desvantagem neste ataque"). Mage Armor (base armor class 13 + Dexterity) follows the equipped armor, and armor that is only carried reads as no armor, for Unarmored Defense too. It ends with a long rest, its time, or armor put on. It takes no hold of a creature that wears armor, whichever way it is cast: outside a combat the cast is refused with the reason, in a combat the hit reads no effect for the master, and an effect the master adds is refused when no target can have it.
+- **Spells that change a roll or a number.**
+  After the cast, the master, the caster's player and the target's player read one line for each target that says what the spell did; the line of the cast in the combat log names the spell and no number.
+  An NPC outside a combat keeps no effect, and its line says the master applies it.
+  - **Invisibility** ("Invisibilidade"): the targets are invisible, one more for each slot level above 2nd.
+    It ends for a target that attacks (any attack roll, hit or miss, a grapple or a shove) or casts a spell, for that target only, and the attack that ends it keeps its advantage.
+    A spell ends it however it is cast in the app, in a combat or outside one, a summoning cast from the sheet included; a feature's summon is no spell and ends nothing.
+    A Revivify that waits for the master ends it when the master confirms, not when it is asked; a refusal ends nothing.
+    The concentration ends with the last target.
+    An action that only asks a saving throw does not end it.
+    Greater Invisibility never ends this way, and an invisible condition the master marked by hand is the master's to end.
+  - **Blur** ("Nublar"): attack rolls against the caster have disadvantage, except from an attacker that is blinded or whose blindsight, truesight or tremorsense reaches the caster; without a map every one of those senses reaches.
+    Everyone reads "Nublado".
+  - **Mirror Image** ("Reflexos"): three duplicates, with no concentration.
+    Before the d20 of each weapon or spell attack (each ray on its own), another d20 sends the attack to a duplicate: 6, 8 or 11 or more with three, two or one left.
+    A duplicate's armor class is 10 + the Dexterity modifier; a hit destroys it and does nothing else, and the action, the ammunition and the Help are spent.
+    Areas, saving throws, Magic Missile and traps ignore the duplicates, and so does an attacker that is blinded or has one of Blur's senses.
+    The spell ends with the last duplicate.
+    Everyone reads how many are left; the duplicates' d20 and the number it needs are read by the master and the attacker's player, and nobody reads a duplicate's armor class.
+    Who reads an attack's duplicates is settled when their d20 is rolled.
+  - **Magic Weapon** ("Arma Mágica"): +1 to attack and damage with a 2nd-level slot, +2 with a 4th, +3 with a 6th, and the damage counts as magical.
+    It takes only a weapon that is not magical already, never an unarmed strike, a natural weapon, a beast form's attack or loose ammunition.
+    It stays with the character it was cast on; if the weapon changes hands, the master adjusts.
+    Only the master casts it on an NPC's weapon.
+  - **Barkskin** ("Pele de Árvore"): the armor class is never under 16, with cover and bonuses inside that number.
+    The bearer's player and the master read "CA mínima 16", and so does the caster's player in the result of the cast; the others read only the name.
+  - **Protection from Evil and Good**: aberrations, celestials, elementals, fey, fiends and undead, by their stat block, attack the target with disadvantage and cannot charm or frighten it.
+    A condition the master marks by hand always lands.
+    A new save against being charmed or frightened by one of them has advantage when the effect knows its caster.
+    Possession is written on the card and is the master's to judge.
+  - **Spider Climb** ("Patas de Aranha"): the climbing speed is the greater of the creature's own and its walking speed; a walking speed of 0 gives none.
+    Walls and ceilings are the master's.
 - **Chill Touch and Guiding Bolt** (SRD 5.1). A creature hit by Chill Touch regains no hit points until the start of the caster's next turn: the healing, potion or use is spent and gives 0, and a natural 20 on a death save counts as one success. Temporary hit points, Aid's raise and the master's correction still count. A creature hit by Guiding Bolt gives advantage to the next attack roll against it, made before the end of the caster's next turn; that roll spends it, hit or miss, and the master's undo gives it back. Both effects are public; one the master hides tells a player nothing, and the advantage reads "Outra fonte".
 - **Charm Person and Animal Friendship** (SRD 5.1). A failed save leaves the creature Charmed for the spell's time (1 hour for Charm Person, 24 hours for Animal Friendship: rounds in a fight, game time after it): it ends with that time, when the master ends it, or with harm. Charm Person takes humanoids, and a target fighting the caster (on the other side of the caster, in an active combat) saves with advantage; the master moves a creature between sides as usual. Animal Friendship takes beasts of Intelligence 3 or less and gives no advantage. Each takes one more creature for each slot level above 1st. Damage above 0 from someone on the caster's side (the attacker, or who cast the spell or the zone that dealt it) ends the charm on that creature alone; a trap, a fall and the master's correction do not, and the undo of the damage puts it back. A caster who left the fight has no side, so no damage ends the charm then. A creature the spell does not take reads as no effect, and only the master reads why. The Charm Person card says the creature knows it was charmed when the spell ends.
 - **Spells that hold a creature** (SRD 5.1). Blindness/Deafness leaves Blinded or Deafened, one pick made with the cast for every target (kept by a readied cast; blinded is public, deafened is the creature's player's and the master's), with a Constitution save at the end of each of its turns and one more creature per slot level above 2nd. Fear leaves Frightened with a Wisdom save at the end of the turn, which the card says is only for who does not see the caster (the app asks nothing about sight). Hypnotic Pattern leaves Charmed and Incapacitated with no movement, ends on any damage to that creature, passes over who is immune to being charmed (only the master reads why). Slow takes up to six creatures: half speed, −2 armor class, −2 on Dexterity saves only, no reactions and a Wisdom save at the end of the turn; the limit of actions is a line. A hit of Ray of Enfeeblement holds its target with a Constitution save at the end of its turn; the half damage is a line and the app halves nothing. Fear, Hypnotic Pattern, Slow and Ray of Enfeeblement are concentration. Pass without Trace takes the creatures the caster picks within 9 m (at least one and up to 10; a player cannot pick one behind total cover), gives +10 on Dexterity (Stealth) and says they leave no tracks. A passed save leaves nothing. A speed increase and a reduction both apply (Haste and Slow leave the speed as it was); of two increases only the higher counts, of two reductions the lower. **Who reads what:** of a creature they see, the players who do not play it read the label alone (Slow "Lento", Fear "Amedrontado", Ray of Enfeeblement "Enfraquecido", Blindness "Cego", Hypnotic Pattern "Incapacitado", never Charmed), never the numbers, who cast it, the DC or the end, which the master and the creature's own player read. Of a creature they do not see, or an effect the master hid or gave to the owner alone, they read nothing, and a roll's source reads "Outra fonte". The table screen shows no effect of anybody. Fear's label is the effect's: the condition Frightened stays the creature's player's and the master's from every other source. Deafened stays theirs too.
@@ -1724,12 +1756,15 @@ Tests: `combat_creature_action_test.go` in `internal/play`, `creatureaction_test
 When the save of a creature's action (RN-38) names a condition, a target that fails it gets the condition, like any other condition (RN-22), unless it is immune to it or already has it.
 The SRD words the duration ("for 1 minute") and sometimes a new save at the end of each of the target's turns; the app writes both in the log line and in a note under the result and counts no time, so the master ends the condition.
 The log line says which targets got it. A player reads the condition for a target they own and for one that wears a sign everyone sees; for any other target, only the pass or fail.
+When a ward or an immunity keeps the condition off a target that failed, the result says "Não teve efeito." and the log line ends with "Não teve efeito no [alvo]" ("A condição não teve efeito no [alvo]" when the action also hurt it), to whoever would have read the condition; the master alone reads why, and a player reads the same words for a ward and for an immunity.
+A target that saved, or had the condition already, reads nothing of this, and the duration and the new save are written only when some target got the condition.
 
 ## RN-40: A rider on a creature's hit
 
 Some attacks of a stat block add to a hit: the ghoul's claws and the giant spider's bite ask a save of the target (a condition, or extra damage with half on a success), and a constrictor's attack grapples with no save (the SRD gives an escape DC).
 The attack itself is made as before, with the attack card.
 The rider is the stat block's, so a monster of the master's, a character's creature (a conjured wolf) and a druid in Wild Shape as that beast offer it alike.
+A rider's condition that a ward or an immunity keeps off says "não teve efeito" at the end of the rider's line in the log ("a condição não teve efeito" when the save also governed damage), to the same readers as a save action's (RN-39).
 The offer goes to the master alone: the creature's player and the druid's player neither read nor answer it.
 The extra damage it opens is the attacker's, so that player rolls it like the rest of the attack's damage (RN-20).
 The DC is the stat block's, never the druid's spell save DC.

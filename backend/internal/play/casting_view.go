@@ -14,10 +14,12 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/uid"
 	"github.com/PuraFome/meuRPG/backend/internal/play/castrow"
+	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
 // What the casts outside a combat show each person (RN-10, RN-20): the master reads
@@ -39,6 +41,7 @@ type castLens struct {
 	rules map[string][]playv1.MasterRule
 	// outside says the reader is out of a scene open to only some players now: it rules the casts that keep no audience (outsideOf).
 	outside bool
+	content *rules.Content
 }
 
 // lensFor reads the characters and the spell names the rows name.
@@ -68,11 +71,11 @@ func (s *Service) lensFor(ctx context.Context, m authz.Membership, rows []playdb
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return l, err
 	}
-	names, err := s.roster.ContentNames(ctx, nil, m.CampaignID)
+	content, err := s.roster.RulesContent(ctx, nil, m.CampaignID)
 	if err != nil {
 		return l, err
 	}
-	l.name = names
+	l.name, l.content = content.NamePT, content
 	// Only the casts whose rules the viewer reads are asked for.
 	l.rules, err = s.rulesOfCasts(ctx, viewerOf(m), slices.DeleteFunc(slices.Clone(rows), func(r playdb.SpellCast) bool { return !l.readsRulesOf(r.CasterID) }))
 	return l, err
@@ -196,10 +199,12 @@ func (l castLens) view(r playdb.SpellCast) *playv1.OutsideCast {
 		}
 		ch := l.chars[t.ID]
 		ot := &playv1.OutsideCastTarget{CharacterId: l.idOf(t.ID), Name: ch.Name, Npc: !ch.Player}
-		if l.master || l.mine(t.ID) { // RN-20: what the cast did to a target (its effect, hit points, armor class, the Life Domain's extra) is the target's own
+		own := l.master || l.mine(t.ID)
+		if own { // RN-20: what the cast did to a target (its effect, hit points, armor class, the Life Domain's extra) is the target's own
 			ot.Effect, ot.ExtraHitPoints = castrow.EffectProto[t.Effect], t.Extra
 			ot.Amount, ot.HitPointsBefore, ot.HitPointsAfter, ot.ArmorClass = t.Amount, t.Before, t.After, t.AC
 		}
+		ot.EffectTextPt = effecttext.CastLineOf(l.content, effecttext.Cast{Key: r.SpellKey, Target: ch.Name, Held: t.Said, Reads: own, Casts: l.mine(r.CasterID), NPCOutside: !ch.Player, Weapon: t.Weapon.Value()})
 		out.Targets = append(out.Targets, ot)
 	}
 	return out
@@ -471,7 +476,7 @@ func (s *Service) fillCastOptions(ctx context.Context, m authz.Membership, sessi
 			return err
 		}
 	}
-	return nil
+	return s.fillOutsideWeapons(ctx, m, id, out)
 }
 
 // fillLiveCasts adds the casting the character is making and the concentration it holds.

@@ -10,6 +10,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
@@ -225,7 +226,10 @@ func (s *Service) spendFeatherFall(ctx context.Context, c *combatTx, reactor pla
 	if vit != nil {
 		got.vitals = append(got.vitals, vit)
 	}
-	return sl, s.spendReaction(ctx, c, reactor, reaction.FeatherFall)
+	if err := s.spendReaction(ctx, c, reactor, reaction.FeatherFall); err != nil {
+		return sl, err
+	}
+	return sl, s.endOnAction(ctx, c, reactor, rules.EndsOnCast)
 }
 
 // takeFallAway discards the fall damage of the creatures the answer saved.

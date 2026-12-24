@@ -162,7 +162,7 @@ func (f *consumableFight) heal(ctx context.Context, s *Service, total int32) (in
 // ends the first and starts the hour again.
 func (f *consumableFight) resist(ctx context.Context, s *Service, potion rules.PotionEffect, key string) error {
 	group := uuid.New().String()
-	if err := s.dropSameSpell(ctx, f.c, f.cs, f.recv.ID, key, group); err != nil {
+	if err := s.dropSameSpell(ctx, f.c, f.cs, f.recv.ID, key, group, nil); err != nil {
 		return err
 	}
 	_, err := s.addEffects(ctx, f.c, f.cs, effectSpec{
