@@ -2,7 +2,12 @@ package play
 
 import (
 	"slices"
+	"strings"
 	"testing"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
@@ -117,4 +122,71 @@ func TestStatAttack_IsReadied(t *testing.T) {
 // attackKeyed finds the option of the attack with the key.
 func attackKeyed(key string) func(*rulesv1.AttackOption) bool {
 	return func(o *rulesv1.AttackOption) bool { return o.GetAttack().GetKey() == key }
+}
+
+// An NPC's attack that comes from the stat block has a key that names the creature's type: nothing a player reads of
+// the attack carries it, neither the log nor the damage (RN-20).
+func TestStatAttack_ItsKeyIsTheMastersAlone(t *testing.T) {
+	t.Parallel()
+	a, e, who := creatureFight(t, true, "monster:pit-fiend", false)
+	pending := a.hitFor(t, a.master, e, who, pitFiendTail, "Toren")
+	read := func(when string) {
+		t.Helper()
+		for name, u := range map[string]*user{"Toren's player": a.caio, "another player": a.ana} {
+			seen := []proto.Message{a.get(t, u)}
+			for _, line := range a.logEntries(t, u, e) {
+				seen = append(seen, line)
+			}
+			for _, m := range seen {
+				if text := protojson.Format(m); strings.Contains(text, "monster:pit-fiend#") {
+					t.Errorf("%s reads the attack's key %s: %s", name, when, text)
+				}
+			}
+		}
+	}
+	read("with the damage open")
+	a.land(t, e, pending.GetId())
+	read("with the damage applied")
+}
+
+// An opportunity attack comes when one leaves the creature's reach (SRD 5.1), so its longest melee reach counts: the
+// tarrasque's Tail, 20 ft, an attack its sheet could not write. The attack itself may be that one.
+func TestStatAttack_AnOpportunityAtItsLongestReach(t *testing.T) {
+	t.Parallel()
+	a, e, who := creatureFight(t, false, "monster:tarrasque", false) // the tarrasque at {10, 5}, Toren at {8, 5}
+	move := func(col int32) {
+		t.Helper()
+		if _, err := a.master.combat.MoveCombatant(t.Context(), connect.NewRequest(&playv1.MoveCombatantRequest{
+			CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Toren"), IdempotencyKey: newKey(), Col: col, Row: 5,
+		})); err != nil {
+			t.Fatalf("MoveCombatant(Toren to %d) error = %v", col, err)
+		}
+	}
+	offer := func() *playv1.OpportunityOffer {
+		t.Helper()
+		for _, o := range a.get(t, a.master).GetOpportunityOffers() {
+			if o.GetReactorId() == a.id(t, who) {
+				return o
+			}
+		}
+		return nil
+	}
+	move(6) // 20 ft away: still within the Tail's reach
+	if o := offer(); o != nil {
+		t.Fatalf("an offer at 20 ft: %v", o)
+	}
+	move(5) // 25 ft
+	o := offer()
+	if o == nil {
+		t.Fatal("no offer on leaving 20 ft")
+	}
+	if _, err := a.attackAs(t, a.master, e, who, tarrasqueTail, "Toren", func(r *playv1.RollAttackRequest) {
+		inAppRoll(r)
+		r.OpportunityOfferId = o.GetId()
+	}, true); err != nil {
+		t.Fatalf("RollAttack(the Tail on the offer) error = %v", err)
+	}
+	if !byLabel(t, a.get(t, a.master), who).GetReactionUsed() {
+		t.Error("the reaction is not spent")
+	}
 }
