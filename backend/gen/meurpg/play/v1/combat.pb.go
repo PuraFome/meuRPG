@@ -4806,8 +4806,9 @@ type Encounter struct {
 	// (RN-10, RN-03).
 	Deaths []*CombatDeath `protobuf:"bytes,26,rep,name=deaths,proto3" json:"deaths,omitempty"`
 	// The open offers after a hit (UseHitRider): the master gets all of them, a player the ones
-	// of their own character (never a creature's rider). A monk's and a creature's are open until
-	// answered or the round ends; a feature's until answered or its turn ends.
+	// of their own character and the FEATURE ones of their creatures (never a CREATURE one or a
+	// REMINDER). A monk's and a creature's are open until answered or the round ends; a
+	// feature's until answered or its turn ends.
 	HitRiders []*HitRiderOffer `protobuf:"bytes,30,rep,name=hit_riders,json=hitRiders,proto3" json:"hit_riders,omitempty"`
 	// The areas that spells keep on the map (SpellZone), as the caller may see them: the
 	// master all of them (the ones of a hidden caster marked MASTER_ONLY), a player only

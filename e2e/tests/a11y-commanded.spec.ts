@@ -301,7 +301,7 @@ async function scanCreaturePushCard(browser: Browser, colorScheme: 'light' | 'da
 }
 
 for (const [colorScheme, theme] of [['light', 'claro'], ['dark', 'escuro']] as const) {
-  test(`o cartão do empurrão de uma criatura passa no axe e nas conferências de layout no tema ${theme}`, { tag: ['@a11y', '@MR-055'] }, async ({ browser }) => {
+  test(`o cartão do empurrão de uma criatura passa no axe e nas conferências de layout no tema ${theme}`, { tag: ['@a11y', '@MR-037'] }, async ({ browser }) => {
     test.setTimeout(360_000);
     await scanCreaturePushCard(browser, colorScheme);
   });

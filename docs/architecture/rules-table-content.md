@@ -347,7 +347,7 @@ Repelling Blast (SRD) is one: `spell:eldritch-blast`, push, 10 ft, each hit.
 The attack is the line, so `line`, `while` and `when` are refused, and so are `hit_effect` and a `type` other than `hit_rider`; every other field is checked as a feature's, and a refusal is at `table_creature.attacks[i].hit_rider.<field>`.
 The DC is 8 + the creature's proficiency bonus + the modifier of `ability` in the creature's own scores.
 The creature's sheet lists it in `Derived.HitRiders`, keyed and lined by the attack's action key, named "Empurrão" or "Puxão".
-The combat offers it for a character's creature; an NPC made from the entry has a basic sheet, which lists none, and a druid's beast form takes the attacks alone.
+The combat offers it for a character's creature; an NPC made from the entry has a basic sheet, which lists none.
 The creature editor has no field for it and keeps what the entry holds.
 
 ### Power attack

@@ -26,7 +26,7 @@ func (b *overlayBuilder) checkCreatureHitRider(c *entryErrors, key string, e *Ef
 	case e.While != "":
 		refuse("while", "a creature has no state")
 	case e.When != "":
-		refuse("when", "a creature's attack offers its push or pull on every hit")
+		refuse("when", "a creature's attack takes no condition: frequency says how often it offers")
 	default:
 		if name := unusedField(e); b.strict[key] && name != "" {
 			refuse(name, "the field %s is not used by a %s effect", name, e.Type)

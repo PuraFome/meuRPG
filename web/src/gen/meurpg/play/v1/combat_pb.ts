@@ -389,8 +389,9 @@ export type Encounter = Message<"meurpg.play.v1.Encounter"> & {
 
   /**
    * The open offers after a hit (UseHitRider): the master gets all of them, a player the ones
-   * of their own character (never a creature's rider). A monk's and a creature's are open until
-   * answered or the round ends; a feature's until answered or its turn ends.
+   * of their own character and the FEATURE ones of their creatures (never a CREATURE one or a
+   * REMINDER). A monk's and a creature's are open until answered or the round ends; a
+   * feature's until answered or its turn ends.
    *
    * @generated from field: repeated meurpg.play.v1.HitRiderOffer hit_riders = 30;
    */
