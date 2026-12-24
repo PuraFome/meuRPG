@@ -170,7 +170,7 @@ func (s *Service) resolveCatch(ctx context.Context, c *combatTx, cs []playdb.Com
 		// What the damage opens on a creature the owner's player does not see holds nothing, as its save would.
 		late, roller := c.lateAnswer, c.roller
 		c.lateAnswer, c.roller = true, owner.ID
-		err = s.afterDamage(ctx, c, k.who, damageLanded{key: k.z.row.SpellKey, pending: dealt.pending, hit: dealt.hit})
+		err = s.afterDamage(ctx, c, k.who, damageLanded{dealer: owner.ID, key: k.z.row.SpellKey, pending: dealt.pending, hit: dealt.hit})
 		c.lateAnswer, c.roller = late, roller
 		return err
 	}
@@ -254,7 +254,7 @@ func (s *Service) dealZoneDamage(ctx context.Context, c *combatTx, k zoneCatch, 
 			return zoneDamageDealt{}, err
 		}
 	}
-	hit, _, err := s.landDamage(ctx, c, p, k.who, amount)
+	hit, _, err := s.landDamage(ctx, c, p, &k.who, amount)
 	if err != nil {
 		return zoneDamageDealt{}, err
 	}

@@ -114,14 +114,14 @@ func Diff(before, after Members) (entered, nowNear, left []string) {
 	return entered, nowNear, left
 }
 
-// LaidFor is the spell of a cast that lays its zone, at the slot: Laid, and in a combat without a map also an area, so
+// LaidFor is the spell of a cast that lays its zone, at the slot: AsZone, and in a combat without a map also an area, so
 // that the listed creatures are held to no number of targets, as the creatures of any area are. A spell that keeps no
 // zone is returned unchanged.
 func LaidFor(sp link.Spell, slotLevel int, withoutMap bool) link.Spell {
 	if _, ok := OfSpell(sp); !ok {
 		return sp
 	}
-	sp = Laid(sp, slotLevel)
+	sp = AsZone(sp, slotLevel)
 	sp.Area = sp.Area || withoutMap
 	return sp
 }

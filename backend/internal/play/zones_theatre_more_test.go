@@ -201,7 +201,7 @@ type zoneRead struct {
 
 // playersReads is what two players and the table screen read of the master's cast, field by
 // field, with the hidden goblin listed or not. It also checks who the master and the players read inside.
-func playersReads(t *testing.T, r zoneRead, listed bool) []string {
+func playersReadOfZone(t *testing.T, r zoneRead, listed bool) []string {
 	t.Helper()
 	c := conjurerFight(t, r.class, r.spell, true)
 	c.hide(t, "Goblin")
@@ -252,7 +252,7 @@ func TestAHiddenMemberWithoutAMapTellsThePlayersNothing(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			with, without := playersReads(t, r, true), playersReads(t, r, false)
+			with, without := playersReadOfZone(t, r, true), playersReadOfZone(t, r, false)
 			if d := undotest.Difference(unnumbered(without), unnumbered(with)); len(d) != 0 {
 				t.Errorf("with the hidden goblin listed a player or the screen reads another thing:\n%v", d)
 			}

@@ -8,6 +8,63 @@
   ],
   "combatant_id": "x",
   "target_id": "x",
+  "joined": true,
+  "late_join": {
+    "added": [
+      "x"
+    ],
+    "order": [
+      {
+        "id": "x",
+        "index": 1,
+        "tie": true
+      }
+    ],
+    "sights": [
+      {
+        "character_id": "x",
+        "creature_id": "x",
+        "in_combat": true,
+        "conditions_given": [
+          "x"
+        ]
+      }
+    ]
+  },
+  "late_roll": {
+    "rows": [
+      {
+        "id": "x",
+        "index": 1,
+        "tie": true,
+        "initiative": 1,
+        "face": 1,
+        "counted_as": 1,
+        "counted_by": "x",
+        "bonus": 1,
+        "prior": "AQ==",
+        "die_sides": 1,
+        "die_from": "x",
+        "die_expires": 1
+      }
+    ],
+    "character_id": "x",
+    "used": {
+      "x": 1
+    },
+    "came": [
+      {
+        "id": "x",
+        "ahead": true
+      }
+    ]
+  },
+  "came": [
+    {
+      "id": "x",
+      "ahead": true
+    }
+  ],
   "hidden": true,
   "pending_id": "x",
   "drain_of": "x",
@@ -287,6 +344,7 @@
       "seen_mask": 1,
       "lasting": "x",
       "no_effect_why": "x",
+      "no_effect_own": true,
       "fx": "x",
       "fx_reason": "x",
       "hp_before": 1,
@@ -370,6 +428,7 @@
     {}
   ],
   "placed": true,
+  "listed": true,
   "area_col": 1,
   "area_row": 1,
   "dx": 1,
@@ -490,6 +549,8 @@
     ],
     "owner_only": true,
     "unused": true,
+    "zone": "x",
+    "mark": "x",
     "quiet": "AQ=="
   },
   "extra": [
@@ -597,6 +658,7 @@
     "trigger": "x",
     "kind": "x",
     "action_key": "x",
+    "condition_key": "x",
     "name": "x",
     "move_ft": 1,
     "target_id": "x",
@@ -900,6 +962,9 @@
         ],
         "cond_set": true,
         "cond_before": [
+          "x"
+        ],
+        "effects_spent": [
           "x"
         ]
       }

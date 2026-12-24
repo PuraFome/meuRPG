@@ -36,12 +36,15 @@ func (f *castFlow) affectZone(ctx context.Context, def zonedef.Def) error {
 // master listed them.
 func (f *castFlow) sealListed() {
 	made := &f.out.made
-	made.Secret = f.caster.Hidden
+	made.Secret, made.Listed = f.caster.Hidden, true
 	for i := range made.Hits {
 		t, _ := combatantByID(f.cs, made.Hits[i].Target)
 		made.Hits[i].HiddenAtCast = t.Hidden
 	}
 }
+
+// keptArea says the server placed the cast's area on the map, or kept who is inside without one (zonedef.Laid).
+func (ev *actionEvent) keptArea() bool { return ev.Placed || ev.Listed }
 
 // catchWhoIsInside catches each creature standing in the area of a zone that has just been cast, when the zone
 // asks for it (Grease and Entangle): the ones that come in later are the business of the other triggers.
@@ -98,7 +101,7 @@ func (s *Service) createZone(ctx context.Context, c *combatTx, owner playdb.Comb
 	}
 	row, err := c.q.InsertSpellZone(ctx, playdb.InsertSpellZoneParams{
 		EncounterID: c.enc.ID, OwnerID: owner.ID, SpellKey: sp.Key, CastID: castID, SlotLevel: clamp32(slotLevel, 0, 9),
-		OriginCol: clamp32(plan.origin.Col, 0, 1<<30), OriginRow: clamp32(plan.origin.Row, 0, 1<<30), Squares: squaresToJSON(plan.kept()),
+		OriginCol: clamp32(plan.origin.Col, 0, 1<<30), OriginRow: clamp32(plan.origin.Row, 0, 1<<30), Squares: zonedef.SquaresToJSON(plan.kept()),
 		SaveAbility: def.Save, SaveDc: clamp32(dc, 0, 40), DamageDice: dice, DamageType: dtype,
 		Concentration: sp.Concentration, StartedRound: c.enc.Round, EndsRound: ends, CreatedAt: c.now, Def: zonedef.Stored(sp.Key, def),
 		WallSide: wall.side, WallDx: wall.dx, WallDy: wall.dy, WallLengthFt: wall.lengthFt,

@@ -222,6 +222,7 @@ var Defs = map[string]Def{
 	"spell:moonbeam": {
 		Kind: Damage, OnEnter: true, OnStart: true, Shape: grid.ShapeCylinder, SizeFt: moonbeamFt, Save: "con",
 		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_ACTION, MoveRangeFt: moveRangeFt,
+		calls: [2]string{"master_moonlight"},
 	},
 	"spell:cloudkill": {
 		Kind: Damage, OnEnter: true, OnStart: true, Shape: grid.ShapeSphere, SizeFt: cloudkillFt, Save: "con", Corners: true,
@@ -229,8 +230,8 @@ var Defs = map[string]Def{
 	},
 	"spell:web": {
 		Kind: Restrain, OnEnter: true, OnStart: true, Shape: grid.ShapeCube, SizeFt: webFt, Save: "dex", KeepsCastHits: true, Difficult: true, FillsAir: true,
-		RestrainKey: webRestrainedKey,
-		Placement:   playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
+		RestrainKey: webRestrainedKey, calls: [2]string{"master_webs"},
+		Placement: playv1.AreaPlacement_AREA_PLACEMENT_POINT, Movement: playv1.SpellZoneMovement_SPELL_ZONE_MOVEMENT_FIXED,
 	},
 	"spell:grease": {
 		Kind: Prone, OnCast: true, OnEnter: true, OnTurnEnd: true, Shape: grid.ShapeCube, SizeFt: greaseFt, Save: "dex", Difficult: true,
@@ -359,9 +360,9 @@ func WithSize(sp link.Spell, slotLevel int) link.Spell {
 	return sp
 }
 
-// Laid is the spell laid out as its zone at the slot of a cast: ZoneLaid, so the placement and the area are the zone's,
+// AsZone is the spell laid out as its zone at the slot of a cast: ZoneLaid, so the placement and the area are the zone's,
 // and the size the zone has there. A spell that keeps no zone is returned unchanged.
-func Laid(sp link.Spell, slotLevel int) link.Spell {
+func AsZone(sp link.Spell, slotLevel int) link.Spell {
 	if _, ok := OfSpell(sp); !ok {
 		return sp
 	}
