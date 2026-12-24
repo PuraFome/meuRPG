@@ -14,6 +14,7 @@ import {
   withDistance,
   withMark,
 } from './reach-mark';
+import { AttackSchema, DamageFigureKind } from '../../../gen/meurpg/rules/v1/rules_pb';
 
 describe('the mark "beyond reach" of a cast without a map (#1475)', () => {
   it('defaults to "ao alcance" and offers "além do alcance", or "a mais de 1,5 m" for Touch', () => {
@@ -185,5 +186,34 @@ describe('how far the target is, in a combat without a map (nm-05)', () => {
       criticalOnHit: true,
     });
     expect(withDistance(t, null)).toBe(t);
+  });
+
+  const javelin = create(AttackSchema, {
+    damage: '2d6+2',
+    appFigure: { kind: DamageFigureKind.THROWN, damage: '1d6+2' },
+  });
+  const marked = create(TargetInReachSchema, {
+    combatantId: 'x',
+    atDistance: [BESIDE, IN_REACH, LONG, BEYOND].map((distance) => ({
+      distance,
+      thrownFigure: distance !== BESIDE,
+    })),
+  });
+
+  it('says the dice of an attack with a thrown figure, beside and in reach', () => {
+    const line = (picked: AttackDistance) =>
+      row({ distances: spear, attack: THROWN, target: marked, figured: javelin, picked });
+    expect(words(line(BESIDE).line)).toBe(
+      'A até 1,5 m: corpo a corpo, sem arremessar. 2d6 + 2.',
+    );
+    expect(words(line(IN_REACH).line)).toBe('Até 9 m, arremessada: 1d6 + 2 no lugar de 2d6 + 2.');
+    expect(words(line(LONG).line)).toBe('De 9 m a 36 m, arremessada: desvantagem.');
+    const says = [BESIDE, IN_REACH, LONG, BEYOND].map((d) => line(d).saysThrow);
+    expect(says).toEqual([false, true, false, false]);
+  });
+
+  it('takes the thrown figure of the entry chosen', () => {
+    expect(withDistance(marked, IN_REACH).thrownFigure).toBe(true);
+    expect(withDistance(marked, BESIDE).thrownFigure).toBe(false);
   });
 });
