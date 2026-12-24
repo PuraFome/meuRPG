@@ -3644,12 +3644,14 @@ message StartEncounterRequest {
   repeated MonsterGroup monsters = 7;
   // How the monsters' hit points are chosen; unset is the average. Applies to every group.
   MonsterHitPoints monster_hit_points = 8;
-  // Whether the monsters start hidden from the players; unset: hidden.
+  // Whether the monsters of a group with no `hidden` of its own start hidden from the players;
+  // unset: hidden. It is what a page that does not say it for each kind sends.
   optional bool monsters_hidden = 9;
 }
 
 // MonsterGroup is the monsters of one creature, as a start of a combat or a saved encounter lists
-// them: the same fields as AddMonstersRequest's.
+// them: the same fields as AddMonstersRequest's. A kind the master wants none of is left out of the list
+// (a count of 0 means 1).
 message MonsterGroup {
   // The SRD creature, such as "monster:bandit".
   string creature_key = 1;
@@ -3657,6 +3659,10 @@ message MonsterGroup {
   int32 count = 2;
   // The base name, 1 to 30 characters on one line; empty takes the creature's Portuguese name.
   string name = 3;
+  // Whether this kind starts hidden from the players. Only StartEncounter reads it; unset takes
+  // StartEncounterRequest.monsters_hidden. A saved encounter, an evaluation and a generation ignore it:
+  // a saved encounter keeps one `hidden` for all its kinds.
+  optional bool hidden = 4;
 }
 
 // GetStartRosterRequest names the campaign and, optionally, the battle point to start from.

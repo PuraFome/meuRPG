@@ -193,7 +193,8 @@ message BattleEncounter {
   repeated MonsterGroup monsters = 1;
   // How the monsters' hit points are chosen when the combat starts; unset is the average.
   MonsterHitPoints hit_points = 2;
-  // Whether the monsters start hidden; unset: hidden.
+  // Whether the monsters start hidden; unset: hidden. The `hidden` of each MonsterGroup above is
+  // ignored here and not kept: the master chooses kind by kind when the combat starts.
   optional bool hidden = 3;
 }
 

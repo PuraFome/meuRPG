@@ -8783,7 +8783,8 @@ type StartEncounterRequest struct {
 	Monsters []*MonsterGroup `protobuf:"bytes,7,rep,name=monsters,proto3" json:"monsters,omitempty"`
 	// How the monsters' hit points are chosen; unset is the average. Applies to every group.
 	MonsterHitPoints MonsterHitPoints `protobuf:"varint,8,opt,name=monster_hit_points,json=monsterHitPoints,proto3,enum=meurpg.play.v1.MonsterHitPoints" json:"monster_hit_points,omitempty"`
-	// Whether the monsters start hidden from the players; unset: hidden.
+	// Whether the monsters of a group with no `hidden` of its own start hidden from the players;
+	// unset: hidden. It is what a page that does not say it for each kind sends.
 	MonstersHidden *bool `protobuf:"varint,9,opt,name=monsters_hidden,json=monstersHidden,proto3,oneof" json:"monsters_hidden,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -8883,7 +8884,8 @@ func (x *StartEncounterRequest) GetMonstersHidden() bool {
 }
 
 // MonsterGroup is the monsters of one creature, as a start of a combat or a saved encounter lists
-// them: the same fields as AddMonstersRequest's.
+// them: the same fields as AddMonstersRequest's. A kind the master wants none of is left out of the list
+// (a count of 0 means 1).
 type MonsterGroup struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The SRD creature, such as "monster:bandit".
@@ -8891,7 +8893,11 @@ type MonsterGroup struct {
 	// How many monsters: 1 to 40; unset means 1.
 	Count int32 `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
 	// The base name, 1 to 30 characters on one line; empty takes the creature's Portuguese name.
-	Name          string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Name string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	// Whether this kind starts hidden from the players. Only StartEncounter reads it; unset takes
+	// StartEncounterRequest.monsters_hidden. A saved encounter, an evaluation and a generation ignore it:
+	// a saved encounter keeps one `hidden` for all its kinds.
+	Hidden        *bool `protobuf:"varint,4,opt,name=hidden,proto3,oneof" json:"hidden,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -8945,6 +8951,13 @@ func (x *MonsterGroup) GetName() string {
 		return x.Name
 	}
 	return ""
+}
+
+func (x *MonsterGroup) GetHidden() bool {
+	if x != nil && x.Hidden != nil {
+		return *x.Hidden
+	}
+	return false
 }
 
 // GetStartRosterRequest names the campaign and, optionally, the battle point to start from.
@@ -31952,11 +31965,13 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\bmonsters\x18\a \x03(\v2\x1c.meurpg.play.v1.MonsterGroupR\bmonsters\x12N\n" +
 	"\x12monster_hit_points\x18\b \x01(\x0e2 .meurpg.play.v1.MonsterHitPointsR\x10monsterHitPoints\x12,\n" +
 	"\x0fmonsters_hidden\x18\t \x01(\bH\x00R\x0emonstersHidden\x88\x01\x01B\x12\n" +
-	"\x10_monsters_hidden\"[\n" +
+	"\x10_monsters_hidden\"\x83\x01\n" +
 	"\fMonsterGroup\x12!\n" +
 	"\fcreature_key\x18\x01 \x01(\tR\vcreatureKey\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x05R\x05count\x12\x12\n" +
-	"\x04name\x18\x03 \x01(\tR\x04name\"Z\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x1b\n" +
+	"\x06hidden\x18\x04 \x01(\bH\x00R\x06hidden\x88\x01\x01B\t\n" +
+	"\a_hidden\"Z\n" +
 	"\x15GetStartRosterRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12 \n" +
@@ -35500,6 +35515,7 @@ func file_meurpg_play_v1_combat_proto_init() {
 	file_meurpg_play_v1_combat_proto_msgTypes[22].OneofWrappers = []any{}
 	file_meurpg_play_v1_combat_proto_msgTypes[28].OneofWrappers = []any{}
 	file_meurpg_play_v1_combat_proto_msgTypes[29].OneofWrappers = []any{}
+	file_meurpg_play_v1_combat_proto_msgTypes[30].OneofWrappers = []any{}
 	file_meurpg_play_v1_combat_proto_msgTypes[37].OneofWrappers = []any{
 		(*SubmitInitiativeRequest_RollInApp)(nil),
 		(*SubmitInitiativeRequest_D20Face)(nil),
