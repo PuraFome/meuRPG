@@ -2,8 +2,11 @@ package play
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
+
+	"github.com/jackc/pgx/v5"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
@@ -153,15 +156,36 @@ func (s *Service) relocate(ctx context.Context, c *combatTx, z *zone, terrain gr
 	if err != nil {
 		return err
 	}
+	caught := 0
 	for _, who := range cs {
 		if !z.inside(who) || before[squareOfCombatant(who)] { // on a map alone
 			continue
 		}
+		if gone, err := z.goneAfter(ctx, c, caught); err != nil || gone {
+			return err
+		}
+		caught++
 		if err := s.catchByID(ctx, c, zoneCatch{z: z, why: zoneWhyEnter, mark: mark, round: round}, who.ID); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// goneAfter says whether the zone ended with one of the catches this change has made of it: a catch may take the caster's
+// hit points, and the concentration with them. An ended zone catches nobody else.
+func (z *zone) goneAfter(ctx context.Context, c *combatTx, catches int) (bool, error) {
+	if catches == 0 {
+		return false, nil
+	}
+	_, err := c.q.GetSpellZone(ctx, playdb.GetSpellZoneParams{ID: z.row.ID, EncounterID: c.enc.ID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return true, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("find the spell zone: %w", err)
+	}
+	return false, nil
 }
 
 // zonesAtTurnStart is what the start of the turn of ids does to the zones: the ones whose time is out

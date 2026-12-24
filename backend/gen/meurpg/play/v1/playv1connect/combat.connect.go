@@ -1378,7 +1378,7 @@ type CombatServiceClient interface {
 	//     group, or a creature the zone spares that the edit adds (one already listed and spared since leaves the list
 	//     with the edit, with no error).
 	//   - `not_found`: the zone is not in the combat.
-	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE (the combat is not running, or has a map), or
+	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE (the combat is not running), THEATRE_ONLY (it has a map), or
 	//     ZONE_MEMBERS_CHANGED: `seen` is not the zone's list now, or `members` names a combatant that is not in the fight
 	//     (`combatant_ids` has those). Nothing is written.
 	SetSpellZoneMembers(context.Context, *connect.Request[v1.SetSpellZoneMembersRequest]) (*connect.Response[v1.SetSpellZoneMembersResponse], error)
@@ -3790,7 +3790,7 @@ type CombatServiceHandler interface {
 	//     group, or a creature the zone spares that the edit adds (one already listed and spared since leaves the list
 	//     with the edit, with no error).
 	//   - `not_found`: the zone is not in the combat.
-	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE (the combat is not running, or has a map), or
+	//   - `failed_precondition` (EncounterBlocked): NOT_ACTIVE (the combat is not running), THEATRE_ONLY (it has a map), or
 	//     ZONE_MEMBERS_CHANGED: `seen` is not the zone's list now, or `members` names a combatant that is not in the fight
 	//     (`combatant_ids` has those). Nothing is written.
 	SetSpellZoneMembers(context.Context, *connect.Request[v1.SetSpellZoneMembersRequest]) (*connect.Response[v1.SetSpellZoneMembersResponse], error)

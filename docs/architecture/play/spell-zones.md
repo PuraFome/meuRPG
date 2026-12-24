@@ -61,6 +61,20 @@ Spirit Guardians' half speed is read, not stored: `withZoneSlow` halves `EffectS
 Spike Growth is charged by the spend (`spikesOnSpend`): the dice times the whole 5 ft of its distance, for the mover and its rider, none for a jump or a creature in the air.
 The line of that damage is written after the move's, so, as on a map, it closes the undo chain.
 
+**The master's edit** (`SetSpellZoneMembers`, `zones_members.go`) is a keyed `write` of kind `spell_zone_members_set`, the master's alone, for a running combat without a map (on a map `THEATRE_ONLY`).
+The request carries the whole new list and `seen`, the list the master read: a `seen` that is not the zone's list of standing combatants now, or a listed creature that is not in the fight, is `ZONE_MEMBERS_CHANGED` (the second with `combatant_ids`) and writes nothing.
+`zonedef.Resolve` drops a listed creature the zone spares now and refuses to add one.
+A defeated member is not in the list read, so it stays.
+`relist` writes the list and catches who entered it (`catchByID` with `zone_enter` and the mark of the turn that runs), so the quiet question of a creature the players do not see is the one of a map; a creature that goes `near` is asked nothing, and one taken out keeps what holds it.
+The answer says what each was brought (`zonedef.Outcome`), kept in the event (`zone_members`) for a retry.
+Its log line (`ZONE_MEMBERS_SET` with `zone_members`) is the master's alone.
+The players get the hint only when the caster and a standing creature that came, went or changed group are seen by them (`playersReadTheChange`); else the master alone, and the event is `Secret`; the undo of a secret edit tells the master alone too.
+
+**The caster's move** without a map is `MoveSpellZone` with `combatant_ids` in place of `origin` (either one in the other kind of combat is `invalid_argument`), for the caster or the master with `by_caster`; the master's move without it is refused, since the edit is the master's way.
+The turn, the action and its warning are as on a map, and no range is measured.
+The caller lists among the creatures they see, the master acting for a player's character among the ones that player sees; another ID is `not_found`, as an unknown one.
+The list replaces the zone's (a member the caller does not see is out of it, and nothing says so) and only who was not inside is caught.
+
 ## When a zone looks
 
 | Where | What it does |
@@ -85,19 +99,6 @@ The undo of a move, of a push or of a shove puts the creature back and re-evalua
 The events a zone leaves (`spell_zone_triggered`, `spell_zone_moved`, and the `lasting_effect_ended` of a zone that timed out) are held on the change (`combatTx.zoneOut`) and written by `record` right after the change's own event, so the log reads the move and then what it brought.
 They are registered as effect lines in `logHandlers` and `effectLogKinds`; `COMBAT_LOG_EFFECT_CHANGE_ZONE_MOVED` is the change of a zone that moved.
 None of the three is undoable by itself: the drift and the end close the undo chain.
-**The master's edit** (`SetSpellZoneMembers`, `zones_members.go`) is a keyed `write` of kind `spell_zone_members_set`, the master's alone, for a running combat without a map (else `NOT_ACTIVE`).
-The request carries the whole new list and `seen`, the list the master read: a `seen` that is not the zone's list of standing combatants now, or a listed creature that is not in the fight, is `ZONE_MEMBERS_CHANGED` (the second with `combatant_ids`) and writes nothing.
-`zonedef.Resolve` drops a listed creature the zone spares now and refuses to add one.
-`relist` writes the list and catches who entered it (`catchByID` with `zone_enter` and the mark of the turn that runs), so the quiet question of a creature the players do not see is the one of a map; a creature that goes `near` is asked nothing, and one taken out keeps what holds it.
-The answer says what each was brought (`zonedef.Outcome`), kept in the event (`zone_members`) for a retry.
-Its log line (`ZONE_MEMBERS_SET` with `zone_members`) is the master's alone.
-The players get the hint only when the caster and a standing creature that came, went or changed group are seen by them (`playersReadTheChange`); else the master alone, and the event is `Secret`.
-
-**The caster's move** without a map is `MoveSpellZone` with `combatant_ids` in place of `origin` (either one in the other kind of combat is `invalid_argument`), for the caster or the master with `by_caster`; the master's move without it is refused, since the edit is the master's way.
-The turn, the action and its warning are as on a map, and no range is measured.
-The caller lists among the creatures they see, the master acting for a player's character among the ones that player sees; another ID is `not_found`, as an unknown one.
-The list replaces the zone's (a member the caller does not see is out of it, and nothing says so) and only who was not inside is caught.
-
 A move by hand is a `spell_zone_moved` that keeps what its undo puts back, and [the undo](undo.md#what-can-be-undone) takes it back with its catches.
 
 ## Moving a zone
@@ -258,7 +259,7 @@ Whether an NPC attacks a player it cannot see with disadvantage is not ruled, no
   The windows of one creature on one turn share a group (`zoneWindowGroup`), so the existing order rule applies, and `openOne` lists a player the first only.
   A zone that ends closes its windows (`closeZoneWindows`), except a quiet one that does not restrain.
 - **An NPC with Legendary Resistance.** The zone asks its save of the master, not of a player: the window is the master's alone, and the master answers it with the roll and may name the trait ([Creatures](creatures.md#legendary-resistance)).
-  When the zone's owner is a player's character whose player does not see the creature at the catch, the window holds nothing: no wait, no refusal and no hint to a player.
+  When the zone's owner is a player's character whose player does not see the creature at the catch, or the owner is an NPC and the creature is hidden, the window holds nothing: no wait, no refusal and no hint to a player.
   On a map with fog, `unseenBy` reads the sight again inside the transaction, from the squares as the change leaves them.
   It keeps the zone as it was at the catch (`windowTrigger.ZoneRow`), so its answer lands the damage, the fall or the lost action after the area ended; the lost action only in the round of the catch while the turn is the initiative group's that was on turn (`windowTrigger.TurnGroup`).
   A restraint is held by the area, and its window closes with it.

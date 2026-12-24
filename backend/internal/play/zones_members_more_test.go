@@ -234,3 +234,60 @@ func TestAnEditThatAddsAHiddenCreatureAsksAQuietSave(t *testing.T) {
 		t.Errorf("the caster's player reads the hidden lich inside: %v", ids)
 	}
 }
+
+// The save of a hidden creature is quiet when the caster is an NPC too.
+func TestAnEditThatAddsAHiddenCreatureIsQuietForAnNPCsArea(t *testing.T) {
+	t.Parallel()
+	c := conjurerFight(t, "class:druid", moonbeamKey, true)
+	c.castListed(t, c.master, conjurer, moonbeamKey, 2)
+	c.h.roller.queue(3)
+	c.mustAddMonsters(t, c.get(t, c.master), func(r *playv1.AddMonstersRequest) {
+		r.CreatureKey, r.Count, r.Name, r.Hidden = lichKey, 1, "Lich", new(true)
+	})
+	c.wantAdded(t, c.mustSetMembers(t, moonbeamKey, c.members(t, "Lich")), map[string]playv1.SpellZoneMemberOutcome{"Lich": saveAsked})
+	w := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
+	if w == nil || !w.GetHoldsNothing() {
+		t.Fatalf("the master's window = %v, want the hidden lich's save, holding nothing", w)
+	}
+	c.noWait(t)
+}
+
+// A catch that takes the caster down ends the area, and nobody listed after it is asked.
+func TestAnEditThatEndsTheAreaAsksNobodyElse(t *testing.T) {
+	t.Parallel()
+	c := conjurerFight(t, "class:druid", moonbeamKey, true)
+	c.castListed(t, c.master, conjurer, moonbeamKey, 2)
+	c.execSQL(t, `UPDATE combatants SET hp_current = 1 WHERE id = $1`, c.id(t, conjurer))
+	c.h.roller.queue(1, 5, 5)
+	c.mustSetMembers(t, moonbeamKey, c.members(t, conjurer, "Pensantus"))
+	if zs := zonesOf(c.get(t, c.master), moonbeamKey); len(zs) != 0 {
+		t.Fatalf("zones = %v, want none: the caster is down", zs)
+	}
+	if w := c.windowOf(t, c.ana, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE); w != nil {
+		t.Errorf("Pensantus's player is asked %v by an area that ended", w)
+	}
+}
+
+// The undo of an edit no player was told of tells the master alone.
+func TestTheUndoOfAHiddenMembersEditTellsThePlayersNothing(t *testing.T) {
+	t.Parallel()
+	c := moonbeamOfToren(t, "Ogro")
+	c.hide(t, "Goblin")
+	c.mustSetMembers(t, moonbeamKey, c.members(t, "Ogro", "Goblin"))
+	e := c.get(t, c.master)
+	edit := c.log(t, c.master, e).GetUndoableEventId()
+	caio, ana, gm := c.caio.watch(t, c.campaignID), c.ana.watch(t, c.campaignID), c.master.watch(t, c.campaignID)
+	for _, s := range []*watcher{caio, ana, gm} {
+		s.ready(t)
+	}
+	if err := c.undo(t, c.master, e, edit); err != nil {
+		t.Fatalf("UndoLastAction() error = %v", err)
+	}
+	c.master.markCurrentMap(t, c.campaignID, c.mapID, caio, ana, gm)
+	if a, b := caio.beforeMarker(t), ana.beforeMarker(t); len(a)+len(b) != 0 {
+		t.Errorf("the players' streams heard %v and %v, want nothing", a, b)
+	}
+	if len(gm.beforeMarker(t)) == 0 {
+		t.Error("the master's stream heard nothing of the undo")
+	}
+}

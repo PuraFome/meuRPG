@@ -145,7 +145,7 @@ func TestSetSpellZoneMembersRefusesACombatWithAMap(t *testing.T) {
 		CampaignId: c.campaignID, EncounterId: c.get(t, c.master).GetId(), ZoneId: z.GetId(),
 		Members: c.members(t, "Ogro"), IdempotencyKey: newKey(),
 	})
-	wantCode(t, "SetSpellZoneMembers on a map", err, connect.CodeFailedPrecondition)
+	wantBlockedBy(t, "SetSpellZoneMembers on a map", err, playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_THEATRE_ONLY)
 }
 
 func TestSetSpellZoneMembersRefusesAnEndedCombat(t *testing.T) {

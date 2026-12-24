@@ -80,7 +80,10 @@ func (s *Service) setMembersIn(ctx context.Context, c *combatTx, zoneID string, 
 	if err != nil {
 		return actionEvent{}, err
 	}
-	was := *z.members
+	was := z.members.Only(func(id string) bool { // one that left the combat is in no list the master reads
+		_, ok := combatantByID(cs, id)
+		return ok
+	})
 	ev := zoneEvent(z, c.enc.Round, !playersReadTheChange(cs, owner, was, after), "zone_members_set", "")
 	ev.ZoneMembers = zonedef.EditOf(was, after)
 	if ev.ZoneMembers.Brought, err = s.relist(ctx, c, z, after); err != nil {
@@ -95,8 +98,11 @@ func (s *Service) setMembersIn(ctx context.Context, c *combatTx, zoneID string, 
 
 // zoneToList is the zone of a running combat without a map, and the combatants.
 func zoneToList(ctx context.Context, c *combatTx, zoneID string) (*zone, []playdb.Combatant, error) {
-	if c.enc.Status != statusActive || !isTheatre(c.enc) {
-		return nil, nil, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_ACTIVE, "the combat is not running without a map")
+	switch {
+	case c.enc.Status != statusActive:
+		return nil, nil, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_ACTIVE, "the combat is not running")
+	case !isTheatre(c.enc):
+		return nil, nil, errTheatreOnly()
 	}
 	row, err := c.q.GetSpellZone(ctx, playdb.GetSpellZoneParams{ID: zoneID, EncounterID: c.enc.ID})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -175,7 +181,10 @@ func (s *Service) relist(ctx context.Context, c *combatTx, z *zone, after zonede
 	}
 	mark := currentMark(c)
 	var out []zonedef.Brought
-	for _, id := range entered {
+	for i, id := range entered {
+		if gone, err := z.goneAfter(ctx, c, i); err != nil || gone {
+			return out, err
+		}
 		already := z.def.OnEnter && z.hitOn(id, mark)
 		if err := s.catchByID(ctx, c, zoneCatch{z: z, why: zoneWhyEnter, mark: mark, round: c.enc.Round}, id); err != nil {
 			return nil, err
