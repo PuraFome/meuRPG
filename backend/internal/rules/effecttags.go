@@ -30,7 +30,8 @@ var (
 		ModifierNoHealing: "Não recupera PV", ModifierAttackedAdvantage: "Vantagem em ataques contra você",
 		ModifierNoMove: "Sem deslocamento", ModifierNoAction: "Sem ações", ModifierNoReaction: "Sem reações",
 		ModifierAttackAdvantage: "Vantagem em ataques", ModifierAttackDisadvantage: "Desvantagem em ataques",
-		ModifierExtraAction: "Ação extra",
+		ModifierExtraAction: "Ação extra", ModifierAttackedDisadvantage: "Ataques contra com desvantagem",
+		ModifierClimbAsWalk: "Escalada igual ao deslocamento",
 	}
 )
 
@@ -60,10 +61,8 @@ func modifierTagPT(m EffectModifier) string {
 		return rollBonusTagPT(m)
 	case ModifierRollDie:
 		return fmt.Sprintf("%+dd%d em %s", m.Sign, m.Die, joinPT(m.AppliesTo, rollNamesPT))
-	case ModifierACBonus:
-		return fmt.Sprintf("CA %+d", m.Value)
-	case ModifierBaseAC:
-		return fmt.Sprintf("CA base %d", m.Value)
+	case ModifierACBonus, ModifierBaseAC, ModifierMinAC:
+		return armorTagPT(m)
 	case ModifierTempHP:
 		return fmt.Sprintf("PV temporários: %d", m.Value)
 	case ModifierTurnTempHP:
@@ -98,6 +97,17 @@ func speedAddTagPT(ft int) string {
 		return "Deslocamento −" + MetersPT(-ft)
 	}
 	return "Deslocamento +" + MetersPT(ft)
+}
+
+// armorTagPT is the label of the kinds that change the armor class.
+func armorTagPT(m EffectModifier) string {
+	switch m.Kind {
+	case ModifierBaseAC:
+		return fmt.Sprintf("CA base %d", m.Value)
+	case ModifierMinAC:
+		return fmt.Sprintf("CA mínima %d", m.Value)
+	}
+	return fmt.Sprintf("CA %+d", m.Value)
 }
 
 // rollBonusTagPT is the label of a bonus on rolls: a number, or the bearer's ability modifier with its least.

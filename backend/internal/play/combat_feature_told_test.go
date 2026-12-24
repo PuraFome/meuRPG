@@ -72,13 +72,13 @@ func TestAnImmuneCharacterReadsTheTruthOfItself(t *testing.T) {
 					t.Errorf("%s reads %v on an immune Ragna", who, ragna.GetConditions())
 				}
 			}
-			a.wantOthersRead(t, visibility == rulesv1.TableEffectAudience_TABLE_EFFECT_AUDIENCE_PUBLIC)
+			a.wantOthersReadCondition(t, visibility == rulesv1.TableEffectAudience_TABLE_EFFECT_AUDIENCE_PUBLIC)
 		})
 	}
 }
 
-// wantOthersRead checks what the other players read of Ragna: the condition when the effect is public, and no card.
-func (a *armed) wantOthersRead(t *testing.T, public bool) {
+// wantOthersReadCondition checks what the other players read of Ragna: the condition when the effect is public, and no card.
+func (a *armed) wantOthersReadCondition(t *testing.T, public bool) {
 	t.Helper()
 	for who, u := range map[string]*user{"Pensantus's player": a.ana, "Brisa's player": a.bia} {
 		ragna := byLabel(t, a.get(t, u), "Ragna")

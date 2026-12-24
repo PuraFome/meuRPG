@@ -9,8 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
-
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -20,6 +18,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/db"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/consumable"
 	"github.com/PuraFome/meuRPG/backend/internal/play/critdice"
 	"github.com/PuraFome/meuRPG/backend/internal/play/damagesteps"
@@ -1472,23 +1471,6 @@ func (e *logEntry) fillConsumableUse(c *logViewing, out *playv1.CombatLogEntry) 
 	return true
 }
 
-// itemOutcomeOf is the outcome a payload says, as the line has it.
-func itemOutcomeOf(outcome string) playv1.ItemUseOutcome {
-	switch outcome {
-	case itemOutcomeSpent:
-		return playv1.ItemUseOutcome_ITEM_USE_OUTCOME_SPENT
-	case itemOutcomeLastCharge:
-		return playv1.ItemUseOutcome_ITEM_USE_OUTCOME_LAST_CHARGE
-	case itemOutcomeLost:
-		return playv1.ItemUseOutcome_ITEM_USE_OUTCOME_LOST
-	case itemOutcomeStays:
-		return playv1.ItemUseOutcome_ITEM_USE_OUTCOME_STAYS
-	case itemOutcomeRegained:
-		return playv1.ItemUseOutcome_ITEM_USE_OUTCOME_REGAINED
-	}
-	return playv1.ItemUseOutcome_ITEM_USE_OUTCOME_UNSPECIFIED
-}
-
 func (e *logEntry) fillMoved(c *logViewing, out *playv1.CombatLogEntry) bool {
 	out.DistanceFt, out.DistanceDft = e.ev.DistanceFt, e.ev.DistanceDFt
 	out.SpentDft, out.MoveDragging, out.MoveCrawling = e.ev.SpentDFt, e.ev.Dragging, e.ev.Crawling
@@ -1523,8 +1505,9 @@ func (e *logEntry) fillHitRider(c *logViewing, out *playv1.CombatLogEntry) bool 
 			out.HitRider.SourceNamePt = "" // the name of an NPC's feature is of its sheet, the master's (RN-10)
 		}
 		if c.v.master { // the roll that failed and the use that made it a success are the master's alone (RN-20, RN-29)
-			out.HitRider.Resisted, out.HitRider.ResistedLeft, out.HitRider.NoEffectPt = r.Resisted, r.ResistLeft, r.NoEffectWhy
+			out.HitRider.Resisted, out.HitRider.ResistedLeft = r.Resisted, r.ResistLeft
 		}
+		c.v.riderNoEffect(out.HitRider, r, target, e.ev.Key == riders.Feature)
 		if r.ActionKey != "" && !c.v.master {
 			creatureRiderForPlayer(out.HitRider, c.v.owns(target), r)
 		}
@@ -1534,6 +1517,19 @@ func (e *logEntry) fillHitRider(c *logViewing, out *playv1.CombatLogEntry) bool 
 		e.riderDamage(c, out.HitRider, r)
 	}
 	return true
+}
+
+// riderNoEffect puts on the line why a rider gave nothing. A feature's effect tells the reason to the master alone, and
+// every other reader reads the line as if it held (RN-20). A creature's rider kept off by a ward or an immunity says so to
+// who reads its condition.
+func (v combatViewer) riderNoEffect(line *playv1.CombatLogHitRider, r *riderEvent, target playdb.Combatant, feature bool) {
+	if feature && v.readsFailureCause() {
+		line.NoEffectPt = r.NoEffectWhy
+	}
+	if !feature && r.NoEffectWhy != "" && v.readsKeptOff(r.ConditionKey, target) {
+		line.NoEffect = true
+		line.NoEffectReasonMaster = v.noEffectReason(r.NoEffectWhy, false, target)
+	}
 }
 
 // riderSaver is whose roll of a rider's save the line shows. The target's roll is the master's (an NPC's roll never
@@ -1605,6 +1601,7 @@ func (e *logEntry) fillAttack(c *logViewing, out *playv1.CombatLogEntry) bool {
 	e.fillSecond(c, out)
 	out.Outcome = outcomeToProto[e.ev.Outcome]
 	out.AsReaction = e.ev.AsReaction
+	out.DuplicateRoll = v.duplicatesRead(e.ev.Duplicate, v.owns(c.actor))
 	out.ReturnedToReach, out.ReturnBlocked = e.returned, v.master && e.returnBlocked
 	coverKey, coverSource := e.ev.coverFor(v)
 	out.Cover, out.CoverSource = apiwords.CoverDegree(coverKey), apiwords.CoverSource(coverSource)
@@ -1753,7 +1750,10 @@ func (e *logEntry) creatureActionView(v combatViewer, byID map[string]playdb.Com
 	// The condition and how long it lasts are told with who got it: a viewer who sees no target given it
 	// (every target saved, or none that the viewer sees) reads nothing of them.
 	if v.master || len(out.ConditionTargetIds) > 0 {
-		out.ConditionKey, out.ConditionNamePt, out.DurationText, out.RepeatSave = cr.ConditionKey, cr.ConditionName, cr.Duration, cr.RepeatSave
+		out.ConditionKey, out.ConditionNamePt = cr.ConditionKey, cr.ConditionName
+	}
+	if len(out.ConditionTargetIds) > 0 { // nothing to count or repeat when nobody got it
+		out.DurationText, out.RepeatSave = cr.Duration, cr.RepeatSave
 	}
 	return out
 }
@@ -1813,17 +1813,18 @@ func (e *logEntry) fillDeathSave(c *logViewing, out *playv1.CombatLogEntry) bool
 // fillConditions: the creature whose conditions changed is the target of the line (parties).
 func (e *logEntry) fillConditions(c *logViewing, out *playv1.CombatLogEntry) bool {
 	out.Conditions = e.ev.Conditions
-	if !c.v.master && !c.v.owns(c.target) { // a condition with no outward sign is the owner's and the master's (RN-10)
+	ended := concentrationEndedSeen(e.ev.ConcEnded, c.v, c.target) // the line's target is who concentrated (parties)
+	if !c.v.master && !c.v.owns(c.target) {                        // a condition with no outward sign is the owner's and the master's (RN-10)
 		now, before := e.ev.Conditions, e.ev.CondBefore
 		if e.ev.CondTold != nil || e.ev.CondToldBefore != nil {
 			now, before = e.ev.CondTold, e.ev.CondToldBefore
 		}
 		out.Conditions = withoutOwnerOnly(now)
-		if concentrationEndedFor(e.ev.ConcEnded, c.v, c.target) == "" && slices.Equal(out.Conditions, withoutOwnerOnly(before)) {
+		if !ended && slices.Equal(out.Conditions, withoutOwnerOnly(before)) {
 			return false // nothing a player may read changed
 		}
 	}
-	out.ConcentrationEndedKey = concentrationEndedFor(e.ev.ConcEnded, c.v, c.target)
+	out.ConcentrationEnded, out.ConcentrationEndedKey = ended, concentrationEndedFor(e.ev.ConcEnded, c.v, c.target)
 	return true
 }
 
@@ -1845,7 +1846,8 @@ func (e *logEntry) fillEffectEnd(c *logViewing, out *playv1.CombatLogEntry) bool
 // target's own player's; the caster's d20 the master's and the caster's.
 func (e *logEntry) spellView(v combatViewer, byID map[string]playdb.Combatant) *playv1.CombatLogSpell {
 	caster := byID[e.ev.Actor]
-	out := &playv1.CombatLogSpell{Slot: slotProto(e.ev.Slot, v, caster), Concentrating: e.ev.Concentrate, ConcentrationEndedKey: concentrationEndedFor(e.ev.ConcEnded, v, caster)}
+	out := &playv1.CombatLogSpell{Slot: slotProto(e.ev.Slot, v, caster), Concentrating: e.ev.Concentrate}
+	out.ConcentrationEnded, out.ConcentrationEndedKey = concentrationEndedSeen(e.ev.ConcEnded, v, caster), concentrationEndedFor(e.ev.ConcEnded, v, caster)
 	out.EffectKind, out.PoolRoll, out.EffectConditionKey, out.EffectThreshold = effectHeader(e.ev, v, caster)
 	out.Failed, out.FailedWhyPt = e.ev.Read(v.readsFailureCause())
 	out.MaterialSpent = e.ev.Material && (v.master || v.owns(caster)) // the diamonds are the caster's and the master's line
@@ -1877,12 +1879,15 @@ func (e *logEntry) spellTargetView(v combatViewer, h castHit, caster, target pla
 	t := &playv1.CombatLogSpellTarget{
 		TargetId: target.ID, TargetLabel: target.Label, Darts: h.Darts, Outcome: outcomeToProto[h.Outcome],
 		AttackRoll: attackRollView(h, v, caster), Save: creatureSaveView(e.ev, h, v, caster, target),
-		Effect: effectView(h, v, target),
+		Effect: effectView(h, v, target), DuplicateRoll: v.duplicatesRead(h.Duplicate, v.owns(caster)),
 	}
 	coverKey, coverSource := h.coverFor(v, e.ev.CoverUsers)
 	t.Cover, t.CoverSource = apiwords.CoverDegree(coverKey), apiwords.CoverSource(coverSource)
 	t.Hidden = v.master && h.HiddenAtCast
-	t.NoEffectReason = v.noEffectReason(h, target)
+	t.NoEffectReason = v.noEffectReason(h.NoEffectWhy, h.NoEffectOwn, target)
+	if cr := e.ev.CreatureAct; cr != nil && h.NoEffectWhy != "" && v.readsKeptOff(cr.ConditionKey, target) {
+		t.NoEffect = true
+	}
 	t.PushedFt, t.PushNoMap, t.PushStopped = pushedFt(h.Pushed), pushedNoMap(h.Pushed), pushedStopped(h.Pushed)
 	if v.master && h.TargetAC > 0 {
 		t.TargetArmorClass, t.CoverBonus = &h.TargetAC, h.CoverBonus
@@ -2201,4 +2206,21 @@ func withoutOwnerOnly(keys []string) []string {
 		}
 	}
 	return out
+}
+
+// itemOutcomeOf is the outcome a payload says, as the line has it.
+func itemOutcomeOf(outcome string) playv1.ItemUseOutcome {
+	switch outcome {
+	case itemOutcomeSpent:
+		return playv1.ItemUseOutcome_ITEM_USE_OUTCOME_SPENT
+	case itemOutcomeLastCharge:
+		return playv1.ItemUseOutcome_ITEM_USE_OUTCOME_LAST_CHARGE
+	case itemOutcomeLost:
+		return playv1.ItemUseOutcome_ITEM_USE_OUTCOME_LOST
+	case itemOutcomeStays:
+		return playv1.ItemUseOutcome_ITEM_USE_OUTCOME_STAYS
+	case itemOutcomeRegained:
+		return playv1.ItemUseOutcome_ITEM_USE_OUTCOME_REGAINED
+	}
+	return playv1.ItemUseOutcome_ITEM_USE_OUTCOME_UNSPECIFIED
 }

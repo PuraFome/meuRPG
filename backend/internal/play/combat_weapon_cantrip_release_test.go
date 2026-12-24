@@ -122,7 +122,7 @@ func TestTheLogOfAWeaponCantripForEachReader(t *testing.T) {
 		if (l.HitPointsAfter == nil) != (want.HitPointsAfter == nil) || (name == "the master" && want.GetHitPointsAfter()-l.GetHitPointsAfter() != 5) {
 			t.Errorf("%s reads %d hit points after, the dagger %d: want the spell's 5 less for the master", name, l.GetHitPointsAfter(), want.GetHitPointsAfter())
 		}
-		if a, b := comparableLine(l, whole), comparableLine(want, whole); !proto.Equal(a, b) {
+		if a, b := cantripLine(l, whole), cantripLine(want, whole); !proto.Equal(a, b) {
 			t.Errorf("%s reads %v, want as the dagger %v", name, a, b)
 		}
 	}
@@ -137,9 +137,9 @@ func wantCantripName(t *testing.T, reader string, l *playv1.CombatLogEntry) {
 	}
 }
 
-// comparableLine is a line without what differs between two fights and between a cantrip and its weapon. The roll and the
+// cantripLine is a line without what differs between two fights and between a cantrip and its weapon. The roll and the
 // parts stay for a reader who must not have them, so that anything of the spell inside them fails the comparison.
-func comparableLine(l *playv1.CombatLogEntry, whole bool) *playv1.CombatLogEntry {
+func cantripLine(l *playv1.CombatLogEntry, whole bool) *playv1.CombatLogEntry {
 	c := proto.Clone(l).(*playv1.CombatLogEntry)
 	c.Id, c.ActorId, c.TargetId, c.At, c.Seq, c.Key, c.KeyNamePt = "", "", "", nil, 0, "", ""
 	c.HitPointsAfter = nil

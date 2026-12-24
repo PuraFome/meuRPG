@@ -8,7 +8,7 @@ import (
 
 // The straight line of a push and of a pull (#869): a pull stops in the last free square before the attacker, a
 // creature in the way stops either, and a 5 ft diagonal is one square.
-func TestPlanForcedPushesAndPulls(t *testing.T) {
+func TestPlanPushPushesAndPulls(t *testing.T) {
 	t.Parallel()
 	g := grid.Grid{Columns: 10, Rows: 10}
 	terrain := grid.Terrain{Grid: g, Walls: grid.NewLayer(g), Surface: grid.NewSurfaceLayer(g)}
@@ -33,7 +33,7 @@ func TestPlanForcedPushesAndPulls(t *testing.T) {
 		for _, b := range tc.blocked {
 			occ[b] = grid.Occupant{Size: grid.SizeMedium, Hostile: true}
 		}
-		got := PlanForced(terrain, occ, mover, tc.source, tc.from, tc.feet, tc.pull)
+		got := PlanPush(terrain, occ, mover, grid.Space{At: tc.source}, tc.from, tc.feet, tc.pull)
 		if got.To != tc.to || got.Short != tc.short {
 			t.Errorf("%s: %+v, want to %v short %v", tc.name, got, tc.to, tc.short)
 		}

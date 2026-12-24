@@ -150,7 +150,7 @@ func (s *Service) applyFeature(ctx context.Context, c *combatTx, m authz.Members
 	re.Result = riderApplied
 	if ability := f.Ability(); ability != "" {
 		re.DC = conv.Int32(f.Rider.SaveDC)
-		saved, err := s.rollRiderSave(ctx, c, m, target, ability, against, re.DC, re)
+		saved, err := s.rollRiderSave(ctx, c, m, cs, target, ability, against, re.DC, re)
 		if err != nil {
 			return err
 		}

@@ -211,7 +211,7 @@ func (s *Service) CombatSheet(ctx context.Context, tx pgx.Tx, campaignID, charac
 	if err != nil {
 		return link.Sheet{}, err
 	}
-	out := link.Sheet{ArmorClass: d.ArmorClass, Senses: senseRanges(d.Senses), Metamagic: rules.MetamagicKnown(d.Features), Traits: traitsOf(content, d)}
+	out := link.Sheet{ArmorClass: d.ArmorClass, Senses: senseRanges(d.Senses), Metamagic: rules.MetamagicKnown(d.Features), Traits: traitsOf(content, d), DexMod: abilityMod(d, rules.DEX)}
 	for _, a := range d.Abilities {
 		if a.Ability == rules.CHA {
 			out.ChaMod = a.Modifier
@@ -329,6 +329,7 @@ func combatAttack(a rules.Attack) link.Attack {
 		Ability: string(a.Ability), Finesse: a.Finesse, TwoHanded: a.InBothHands(), Weapon: a.Kind == "weapon",
 		Magical: a.Magical, Silvered: a.Silvered, Adamantine: a.Adamantine, Properties: slices.Clone(a.Properties), Proficient: a.Proficient,
 		Ammunition: a.AmmunitionKey, CastSpellKey: a.CastSpellKey, WeaponKey: a.WeaponKey, CantripAdds: a.CantripAdds,
+		Carried: a.Carried, Enchantable: a.Mundane,
 	}
 }
 

@@ -10,7 +10,16 @@ import { DamageBreakdown } from '../damage-parts/damage-breakdown';
 import { D20Faces } from '../roll-mode/d20-faces';
 import { upFirst } from '../../../../core/format/text';
 import { isMasterWait } from '../../../../core/combat/reactions';
+import { DuplicatesLine } from '../duplicates/duplicates-line';
 import { MasterWait } from '../../../../shared/master-wait/master-wait';
+import {
+  DUPLICATE_ICON,
+  DUPLICATE_NO_DAMAGE,
+  DUPLICATE_PILL,
+  afterText,
+  dieLead,
+  struckText,
+} from '../../../../core/combat/duplicates';
 
 /**
  * What the attack sheet has shown so far, as a list of done steps (E6-07,
@@ -20,7 +29,7 @@ import { MasterWait } from '../../../../shared/master-wait/master-wait';
  */
 @Component({
   selector: 'app-attack-result',
-  imports: [D20Faces, DamageBreakdown, MasterWait, MatIconModule],
+  imports: [D20Faces, DamageBreakdown, DuplicatesLine, MasterWait, MatIconModule],
   template: `
     <div class="result" role="status" aria-live="polite">
       <div class="part">
@@ -30,6 +39,15 @@ import { MasterWait } from '../../../../shared/master-wait/master-wait';
           <span class="part__line"><b>{{ targetLabel() }}</b></span>
         </div>
       </div>
+      @if (duplicate(); as d) {
+        <div class="part">
+          <mat-icon class="part__check" aria-hidden="true">check</mat-icon>
+          <div class="part__body">
+            <span class="part__cap">Reflexos</span>
+            <app-duplicates-line class="part__line" [lead]="d.lead" [text]="d.where" />
+          </div>
+        </div>
+      }
       @if (roll(); as r) {
         <div class="part">
           <mat-icon class="part__check" aria-hidden="true">check</mat-icon>
@@ -38,12 +56,19 @@ import { MasterWait } from '../../../../shared/master-wait/master-wait';
             <span class="part__row">
               <span class="part__num">{{ r.d20?.total }}</span>
               <span class="part__formula">{{ d20Formula() }}{{ r.d20?.physical ? ' · dado físico' : '' }}</span>
-              @if (outcome(); as o) {
+              @if (duplicate()?.destroyed && outcome()) {
+                <span class="pill pill--neutral">
+                  <mat-icon aria-hidden="true">{{ duplicateIcon }}</mat-icon>{{ duplicatePill }}
+                </span>
+              } @else if (outcome(); as o) {
                 <span class="pill" [class.pill--miss]="!o.hit">
                   <mat-icon aria-hidden="true">{{ o.hit ? 'check' : 'close' }}</mat-icon>{{ o.word }}{{ o.natural ? ' · ' + o.natural : '' }}
                 </span>
               }
             </span>
+            @if (duplicate()?.after; as after) {
+              <span class="part__line part__after">{{ after }}</span>
+            }
             <app-d20-faces [roll]="r.d20" [mode]="r.mode" [suggested]="r.suggestedMode" [reason]="r.modeReason" [sources]="r.sources" />
             @if (tradeLine()) {
               <span class="part__line part__trade"><mat-icon aria-hidden="true">fitness_center</mat-icon>{{ tradeLine() }}</span>
@@ -103,6 +128,8 @@ import { MasterWait } from '../../../../shared/master-wait/master-wait';
                   [amountAfterSteps]="d.amountAfterSteps"
                 />
               }
+            } @else if (duplicate()?.struck) {
+              <span class="part__line">{{ noDamage }}</span>
             } @else if (waiting()) {
               <span class="part__line">Esperando o mestre.</span>
             } @else {
@@ -117,6 +144,9 @@ import { MasterWait } from '../../../../shared/master-wait/master-wait';
 })
 export class AttackResult {
   protected readonly isMasterWait = (w: { title: string }): boolean => isMasterWait(w.title);
+  protected readonly duplicateIcon = DUPLICATE_ICON;
+  protected readonly duplicatePill = DUPLICATE_PILL;
+  protected readonly noDamage = DUPLICATE_NO_DAMAGE;
   readonly targetLabel = input.required<string>();
   readonly roll = input<AttackRoll | null>(null);
   readonly d20Formula = input('');
@@ -134,6 +164,19 @@ export class AttackResult {
   readonly damageLine = input('');
   /** The second creature of a weapon cantrip and what it took; `formula` is empty for a player's character. */
   readonly also = input<{ label: string; words: string; formula: string } | null>(null);
+  /** The d20 of the target's duplicates, as far as the reader may read it; `null` for an ordinary attack. */
+  protected readonly duplicate = computed(() => {
+    const d = this.roll()?.duplicateRoll;
+    return d
+      ? {
+          lead: dieLead(d.face),
+          where: struckText(d.struck),
+          after: afterText(d),
+          struck: d.struck,
+          destroyed: d.destroyed,
+        }
+      : null;
+  });
   /** What each part of the damage rolled, and the steps resistance took, once there is any. */
   protected readonly breakdown = computed(() => {
     const d = this.damage();

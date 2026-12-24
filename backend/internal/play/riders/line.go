@@ -50,9 +50,9 @@ func LogProto(r Line, numbers, showDC bool) *playv1.CombatLogHitRider {
 	}
 	out := &playv1.CombatLogHitRider{Choice: choice, Result: result, PushedFt: r.PushedFt, PushNoMap: r.NoMap, PushStopped: r.Stopped, Pulled: r.Choice == Pull, SourceNamePt: r.SourceName}
 	if r.ActionKey != "" {
-		out.ActionKey, out.ActionNamePt, out.DurationText, out.RepeatSave = r.ActionKey, r.ActionName, r.Duration, r.RepeatSave
+		out.ActionKey, out.ActionNamePt = r.ActionKey, r.ActionName
 		if r.Given {
-			out.ConditionKey, out.ConditionNamePt = r.ConditionKey, r.ConditionName
+			out.ConditionKey, out.ConditionNamePt, out.DurationText, out.RepeatSave = r.ConditionKey, r.ConditionName, r.Duration, r.RepeatSave
 		}
 		if showDC { // the stat block's numbers are the master's alone
 			out.EscapeDc = r.EscapeDC
