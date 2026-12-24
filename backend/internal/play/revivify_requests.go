@@ -410,10 +410,9 @@ func (s *Service) tellRevived(h *hints, campaignID, characterID string) {
 
 // tellAnswerAgain fills h for an answer whose key was found stored, with what the first call would have told, worked out from the
 // stored request: the casts to the master and the caster's player, the vitals of the caster and, for a confirmation, of the
-// target as they stand, the character that came back and the combat that has the target as a player's combatant. A repeat never
-// tells more than the first call: whether the cast ended an effect of the caster in a combat is stored nowhere (the rows are
-// gone and no event names them), so the caster's combat is left out, and a stream that missed it reads it at its next change.
-// Nothing was written, so h only replays.
+// target as they stand, the character that came back and the combat that has the target as a player's combatant. Whether the
+// cast ended an effect of the caster in a combat is stored nowhere, so the caster's combat is left out: a repeat never tells
+// more than the first call. Nothing was written, so h only replays.
 func (s *Service) tellAnswerAgain(ctx context.Context, q *playdb.Queries, h *hints, sessionID, campaignID string, row playdb.RevivifyRequest) error {
 	h.replay()
 	h.tell(campaignID, revivifyChangedEvent(conv.OrZero(row.RequestedByUserID)))
