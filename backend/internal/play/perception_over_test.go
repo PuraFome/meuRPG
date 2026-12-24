@@ -98,3 +98,23 @@ func TestAGroupCheckOfPerceptionWithTypedDiceAndForAPlayer(t *testing.T) {
 		t.Errorf("the master's roll for the player = %v, want disadvantage", mine)
 	}
 }
+
+// The master who types a player's dice reads the mode of that member's check, and nobody else does.
+func TestTheMasterReadsTheModeOfAMembersCheck(t *testing.T) {
+	t.Parallel()
+	r := newLightRig(t)
+	id := r.askPerception(t, r.toren.GetId())
+	option := r.groupView(t, r.master).GetMembers()[0].GetMasterOption()
+	if option.GetMode() != playv1.RollModeKind_ROLL_MODE_KIND_DISADVANTAGE || len(option.GetNotes()) != 1 || option.GetNotes()[0].GetLabelPt() != inDimText {
+		t.Errorf("the master's option = %v, want disadvantage from the dim light", option)
+	}
+	for _, m := range r.groupView(t, r.caio).GetMembers() {
+		if m.GetMasterOption() != nil {
+			t.Errorf("the player's copy carries the master's option: %v", m)
+		}
+	}
+	r.mustRollGroup(t, r.caio, id, 9)
+	if m := r.groupView(t, r.master).GetMembers()[0]; m.GetMasterOption() != nil {
+		t.Errorf("the option of a member who answered = %v, want none", m.GetMasterOption())
+	}
+}
