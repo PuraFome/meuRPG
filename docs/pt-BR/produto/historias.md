@@ -1244,7 +1244,7 @@ As regras de dados, os limites e o lado do servidor estão em [Conteúdo da mesa
 - **Mestre, na sessão.** "Armadilhas do mapa" tem um cartão por armadilha, com "Quem notaria" (cada personagem com a Percepção passiva, se está no mapa, a até 3 m, e se notaria: "Nota", "Não nota", "Se chegar a 3 m: nota"), "Revelar para…", "Disparar…", "Desarmar", o dano esperando ("Aplicar N de dano" ou "Não aplicar") e o "Registro".
   "Disparar…" sem ninguém marcado dispara para quem está na área, e a tela diz isso; um disparo que não apanhou ninguém deixa um aviso visível.
 - **Jogador.** "Procurar armadilhas" oferece Percepção, Investigação e "Outra perícia…", com o mesmo menu para toda armadilha e o resultado "Achou" ou "Nada"; o aviso "Você notou uma armadilha." e a nota "Você caiu na armadilha…" no turno dele.
-- Escolhas de projeto que não são regras do SRD: os 3 m são medidos entre centros de quadrados; o ataque da armadilha vai um a um às criaturas apanhadas; um teste ativo em penumbra não tem desvantagem.
+- Escolhas de projeto que não são regras do SRD: os 3 m são medidos entre centros de quadrados; o ataque da armadilha vai um a um às criaturas apanhadas.
 - Veja [Arquitetura](../../architecture/maps/editor.md#layers).
 
 #### Relacionadas

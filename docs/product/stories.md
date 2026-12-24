@@ -1245,7 +1245,7 @@ The data rules, limits and the server side are in [Table content: rules](../arch
 - **Master, in the session.** "Armadilhas do mapa" has one card per trap, with "Quem notaria" (each character with passive Perception, whether on the map, within 3 m, and whether they would notice: "Nota", "Não nota", "Se chegar a 3 m: nota"), "Revelar para…", "Disparar…", "Desarmar", the damage waiting ("Aplicar N de dano" or "Não aplicar") and the "Registro".
   "Disparar…" with nobody marked fires for whoever is in the area, and the screen says so; a firing that caught nobody leaves a visible notice.
 - **Player.** "Procurar armadilhas" offers Percepção, Investigação and "Outra perícia…", with the same menu for every trap and the result "Achou" or "Nada"; the notice "Você notou uma armadilha." and the note "Você caiu na armadilha…" on their turn.
-- Design choices that are not SRD rules: the 3 m is measured between square centres; the trap's attack goes one by one to the creatures caught; an active check in dim light has no disadvantage.
+- Design choices that are not SRD rules: the 3 m is measured between square centres; the trap's attack goes one by one to the creatures caught.
 - See [Architecture](../architecture/maps/editor.md#layers).
 
 #### Related
