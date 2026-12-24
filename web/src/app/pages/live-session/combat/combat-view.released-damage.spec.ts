@@ -139,4 +139,13 @@ describe('CombatView, the damage of a released readied action', () => {
     await view.refresh();
     expect(view.opened).toHaveLength(1);
   });
+
+  it('keeps the notice when the sheet of a release of darts is closed with the damage owed', async () => {
+    const view = await mount({});
+    await view.release([damage('d', { attackKey: 'spell:magic-missile', diceSides: 4 })]);
+    expect(view.opened).toHaveLength(1);
+    expect(view.el.querySelector('[data-testid=owed-damage]')?.textContent).toContain(
+      'Falta rolar o dano',
+    );
+  });
 });

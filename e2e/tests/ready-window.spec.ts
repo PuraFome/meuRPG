@@ -263,16 +263,16 @@ test('uma magia de dardos preparada é solta com os dardos repartidos pelo jogad
     await expect(prompt.getByText('3 de 3 dardos distribuídos.')).toBeVisible();
     await expect(release).not.toHaveAttribute('aria-disabled', 'true');
     await release.click();
-    await expect(prompt).toHaveCount(0);
+    // Darts always hit: the same window shows their damage, and closing it leaves the page's notice.
+    await expect(prompt.getByRole('button', { name: /^Rolar .*no app$/ })).toBeVisible();
+    await expect(prompt).toContainText('Mísseis Mágicos');
+    await expect(p.locator('[role=dialog], [role=alertdialog]')).toHaveCount(1);
     const after = await getEncounterRPC(p, campaignId);
     expect(after.reactionWindows ?? []).toHaveLength(0);
     expect(after.combatants.find((c) => c.label === 'Pensantus')?.reactionUsed).toBe(true);
     await waitForEncounterRevision(p, after);
-    // Darts always hit: their damage opens at once, and closing it leaves the page's notice.
-    const damage = p.getByRole('dialog');
-    await expect(damage).toContainText('Mísseis Mágicos');
-    await damage.getByRole('button', { name: 'Fechar' }).first().click();
-    await expect(damage).toHaveCount(0);
+    await prompt.getByRole('button', { name: 'Fechar' }).first().click();
+    await expect(prompt).toHaveCount(0);
     await expect(p.getByTestId('owed-damage')).toContainText('Falta rolar o dano');
     const log = await openCombatLog(p);
     await expect(log).toContainText('Mísseis Mágicos');
@@ -349,7 +349,7 @@ test('o mestre escolhe em quem o ataque preparado, sem alvo no gatilho, é feito
     await expect(p.getByRole('dialog')).toHaveCount(0);
     // Rolled once, in the row: the notice goes and nothing is left to roll.
     const step = queue.getByTestId('master-step');
-    await step.getByRole('button', { name: 'Rolar no app' }).click();
+    await step.getByRole('button', { name: /^Rolar \d+d4 no app$/ }).click();
     await expect(p.getByTestId('owed-damage')).toHaveCount(0);
     await step.getByRole('button', { name: 'Fechar' }).click();
     await expect(step).toHaveCount(0);
