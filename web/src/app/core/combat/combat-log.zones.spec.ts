@@ -166,3 +166,28 @@ describe('the log lines of spell zones', () => {
     );
   });
 });
+
+describe('the log lines of the Flaming Sphere', () => {
+  const save = (reason: string) =>
+    effect({
+      change: CombatLogEffectChange.SAVE_FAILED,
+      sourceKey: 'spell:flaming-sphere',
+      sourceNamePt: 'Esfera Flamejante',
+      targetLabels: ['Goblin 2'],
+      ability: 'dex',
+      abilityNamePt: 'Destreza',
+      reason,
+    });
+
+  it('says a turn ended near it, never inside it', () => {
+    expect(text(save('zone_end'))).toBe(
+      'O Goblin 2 terminou o turno perto da Esfera Flamejante e falhou no teste de Destreza',
+    );
+  });
+
+  it('says who the sphere ran into', () => {
+    expect(text(save('zone_ram'))).toBe(
+      'O Goblin 2 levou a batida da Esfera Flamejante e falhou no teste de Destreza',
+    );
+  });
+});

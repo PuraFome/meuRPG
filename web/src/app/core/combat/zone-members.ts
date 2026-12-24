@@ -14,6 +14,9 @@ import { stateWord } from './state-word';
 /** A square's side, in feet: the near ring of the sphere and the step Spike Growth hurts by. */
 const SQUARE_FT = 5;
 
+/** The sphere asks who is near it, not who is in it: its own words on the card, the map and the log. */
+export const SPHERE_SPELL_KEY = 'spell:flaming-sphere';
+
 /** Where a combatant is: out of the area, inside it, or in the second group (near the sphere or the burning side). */
 export type Place = 'out' | 'in' | 'near';
 
@@ -123,7 +126,7 @@ const WORDS: Readonly<Record<string, SpellWords>> = {
     nearRest: 'sem dano agora.',
     nearHere: 'Perto do lado que queima',
   },
-  'spell:flaming-sphere': {
+  [SPHERE_SPELL_KEY]: {
     title: () => `Quem está a até ${metersText(SQUARE_FT)} da esfera?`,
     intro: 'Sem mapa, você diz quem chega perto e quem se afasta.',
     group: 'near',

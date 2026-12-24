@@ -31,14 +31,14 @@
             </h3>
             <p class="zp__detail">{{ z.detail }}</p>
             @if (!z.noMap || editing() !== z.id) {
-              @if (z.noMap?.when) {
-                <p class="zp__detail">{{ z.noMap?.when }}</p>
+              @if (z.when) {
+                <p class="zp__detail">{{ z.when }}</p>
               }
               @if (z.moveHint) {
                 <p class="zp__call">{{ z.moveHint }}</p>
               }
-              @if (z.reminder) {
-                <p class="zp__call">{{ z.reminder }}</p>
+              @for (call of z.calls; track call) {
+                <p class="zp__call">{{ call }}</p>
               }
               <app-zone-chips [zone]="z" />
               @if (z.canMove || z.canEnd) {

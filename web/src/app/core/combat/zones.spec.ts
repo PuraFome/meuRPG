@@ -100,7 +100,7 @@ describe('the label and the detail line of a zone', () => {
 
 describe("the master's calls", () => {
   const call = (key: string, viewer: ZoneViewer) =>
-    zoneView(spellZone({ id: 'z', notes: [key] }), viewer).reminder;
+    zoneView(spellZone({ id: 'z', notes: [key] }), viewer).calls.join(' ');
 
   it('gives the master one line for Darkness, Fog Cloud and Stinking Cloud', () => {
     expect(call('master_light', master)).toContain('a luz de uma magia de nível 2 ou menor');
@@ -308,5 +308,63 @@ describe('the zones of an encounter', () => {
       zones: [spellZone({ id: 'a', occupantIds: ['tor'] })],
     });
     expect(zoneViews(e, false)[0].occupants).toBe('Aqui: Tor');
+  });
+});
+
+describe('the card of the Flaming Sphere on a map', () => {
+  const sphere = (over: Partial<Parameters<typeof spellZone>[0]> = {}) =>
+    spellZone({
+      id: 's',
+      spellKey: 'spell:flaming-sphere',
+      spellNamePt: 'Esfera Flamejante',
+      ownerLabel: 'Brisa',
+      shape: SpellAreaShape.SPHERE,
+      sizeFt: 5,
+      saveAbility: 'dex',
+      saveDc: 14,
+      damageDice: '2d6',
+      damageTypeNamePt: 'fogo',
+      notes: ['master_ignites', 'master_sphere_light'],
+      squares: [{ col: 9, row: 3 }],
+      nearSquares: [{ col: 8, row: 2 }],
+      nearIds: ['g2', 'g3', 'tor'],
+      ...over,
+    });
+  const combatants = [
+    combatant({ id: 'g2', label: 'Goblin 2' }),
+    combatant({ id: 'g3', label: 'Goblin 3', hidden: true }),
+    combatant({ id: 'tor', label: 'Tor' }),
+  ];
+
+  it('reads its width, not a radius, and when it asks', () => {
+    const v = zoneView(sphere(), { master: true, combatants });
+    expect(v.detail).toBe('Esfera de 1,5 m · Destreza CD 14 · 2d6 fogo, metade se passar');
+    expect(v.when).toBe('Pega quem termina o turno a até 1,5 m dela.');
+    expect(v.nearSquares).toEqual([{ col: 8, row: 2 }]);
+  });
+
+  it("gives the master the two calls, and the caster's player none", () => {
+    expect(zoneView(sphere(), { master: true, combatants }).calls).toEqual([
+      'Você decide: objetos inflamáveis que ninguém veste nem carrega pegam fogo.',
+      'Você decide a luz: clara até 6 m dela, penumbra por mais 6 m.',
+    ]);
+    const own = zoneView(sphere(), { master: false, combatants });
+    expect(own.calls).toEqual([]);
+    expect(own.when).not.toBe('');
+  });
+
+  it('says "Perto:" and never "Aqui:", without a hidden creature for a player', () => {
+    const v = zoneView(sphere({ occupantIds: ['tor'] }), { master: true, combatants });
+    expect(v.occupants).toBe('');
+    expect(v.near).toBe('Perto: Goblin 2, Goblin 3, Tor');
+    expect(zoneView(sphere(), { master: false, combatants }).near).toBe('Perto: Goblin 2, Tor');
+  });
+
+  it('gives another player the shape and who is near, with no time of the save', () => {
+    const v = zoneView(sphere({ detailsHidden: true }), { master: false, combatants });
+    expect(v.detail).toBe('Esfera de 1,5 m');
+    expect(v.when).toBe('');
+    expect(v.calls).toEqual([]);
+    expect(v.near).toBe('Perto: Goblin 2, Tor');
   });
 });

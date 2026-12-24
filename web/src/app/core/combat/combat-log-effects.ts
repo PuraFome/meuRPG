@@ -14,6 +14,7 @@ import { LogContext, LogLine } from './combat-log-types';
 import { ofSubject, subject, the } from './combat-log-words';
 import { upFirst } from '../format/text';
 import { abilityName } from '../effects/ability-choice';
+import { SPHERE_SPELL_KEY } from './zone-members';
 
 /** Who an effect line is about, after the preposition ("em"/"a") or alone: "em Brisa e no Goblin 2", "Brisa e o Goblin 2". */
 function effectTargets(fx: CombatLogEffect, ctx: LogContext, prep: '' | 'em' | 'a' = ''): string {
@@ -66,9 +67,11 @@ function effectSaveWords(fx: CombatLogEffect): string {
   return name ? ` de ${name}` : '';
 }
 
-/** "entrou no Raio Lunar" or "começou o turno na Teia": how a creature met a zone (`reason` zone_enter, zone_start, zone_cast, zone_end, zone_move), or `''`. */
+/** "entrou no Raio Lunar" or "começou o turno na Teia": how a creature met a zone (`reason` zone_enter, zone_start, zone_cast, zone_end, zone_move, zone_ram), or `''`. */
 function zoneMeeting(fx: CombatLogEffect): string {
-  const inSpell = `${article(fx.sourceNamePt) === 'a' ? 'na' : 'no'} ${fx.sourceNamePt}`;
+  const feminine = article(fx.sourceNamePt) === 'a';
+  const inSpell = `${feminine ? 'na' : 'no'} ${fx.sourceNamePt}`;
+  const ofSpell = `${feminine ? 'da' : 'do'} ${fx.sourceNamePt}`;
   switch (fx.reason) {
     case 'zone_enter':
       return `entrou ${inSpell}`;
@@ -77,7 +80,12 @@ function zoneMeeting(fx: CombatLogEffect): string {
     case 'zone_cast':
       return `estava ${inSpell} quando a magia foi conjurada`;
     case 'zone_end':
-      return `terminou o turno ${inSpell}`;
+      // Nobody is inside the sphere: the turn ended near it.
+      return fx.sourceKey === SPHERE_SPELL_KEY
+        ? `terminou o turno perto ${ofSpell}`
+        : `terminou o turno ${inSpell}`;
+    case 'zone_ram':
+      return `levou a batida ${ofSpell}`;
     case 'zone_move':
       return `andou ${inSpell}`;
     default:
@@ -192,7 +200,7 @@ function zoneMembersLine(
   const names = (ids: readonly string[]) => ids.map((id) => ctx.labels?.get(id) ?? 'alguém');
   const part = (ids: readonly string[], one: string, many: string) =>
     ids.length === 0 ? [] : [`${listNames(names(ids))} ${ids.length === 1 ? one : many}`];
-  const sphere = e.effect?.sourceKey === 'spell:flaming-sphere';
+  const sphere = e.effect?.sourceKey === SPHERE_SPELL_KEY;
   const parts = [
     ...part(change?.addedIds ?? [], 'entrou', 'entraram'),
     ...(sphere

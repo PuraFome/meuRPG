@@ -23,6 +23,11 @@
       }
     </defs>
     @for (z of drawn(); track z.id) {
+      @if (z.near; as n) {
+        <path [class]="'zl__veil zl__near zl__veil--' + nearLook.veil.tone" [attr.fill-opacity]="nearLook.veil.pct / 100" [attr.d]="n.fill" />
+      }
+    }
+    @for (z of drawn(); track z.id) {
       @let look = patterns[z.pattern];
       <g class="zl__zone">
         @if (z.burning; as b) {
@@ -48,6 +53,14 @@
         <path [class]="'zl__veil zl__veil--' + newer.veil.tone" [attr.fill-opacity]="newer.veil.pct / 100" [attr.d]="o.lower" />
         <path class="zl__pat" [attr.d]="o.lower" [attr.fill]="'url(#' + uid + '-' + o.newerPattern + ')'" />
       </g>
+    }
+    @for (z of drawn(); track z.id) {
+      @if (z.near; as n) {
+        <g class="zl__near-outline">
+          <path class="zl__halo" [attr.d]="n.edge" />
+          <path [class]="'zl__edge zl__edge--dashed zl__' + nearLook.edge" [attr.d]="n.edge" />
+        </g>
+      }
     }
     @for (z of drawn(); track z.id) {
       @let look = patterns[z.pattern];

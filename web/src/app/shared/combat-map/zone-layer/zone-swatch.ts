@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-import { ZONE_PATTERNS, ZONE_TILE } from '../../../core/combat/zone-pattern';
+import { NEAR_LOOK, ZONE_PATTERNS, ZONE_TILE } from '../../../core/combat/zone-pattern';
 
 let nextId = 0;
 
 /**
  * The sample of a zone's look, for the legend and the zones list: the same tile and veil the map draws, in a 22 px square,
- * dashed outline for a zone of a hidden caster. Decorative: the words beside it carry the meaning.
+ * dashed outline for a zone of a hidden caster. `near` draws the sample of the squares near a sphere instead: the veil and the
+ * dashed edge, no pattern. Decorative: the words beside it carry the meaning.
  */
 @Component({
   selector: 'app-zone-swatch',
@@ -19,9 +20,14 @@ let nextId = 0;
         </pattern>
       </defs>
       <rect class="zs__bg" x="0.04" y="0.04" width="0.92" height="0.92" />
-      <rect [class]="'zs__veil zs__veil--' + tileOf().veil.tone" [attr.fill-opacity]="tileOf().veil.pct / 100" x="0.04" y="0.04" width="0.92" height="0.92" />
-      <rect x="0.04" y="0.04" width="0.92" height="0.92" [attr.fill]="'url(#' + uid + ')'" />
-      <rect [class]="'zs__edge zs__edge--' + tileOf().edge" x="0.04" y="0.04" width="0.92" height="0.92" [class.zs__edge--dashed]="dashed() || tileOf().dashed" />
+      @if (near()) {
+        <rect [class]="'zs__veil zs__veil--' + nearLook.veil.tone" [attr.fill-opacity]="nearLook.veil.pct / 100" x="0.04" y="0.04" width="0.92" height="0.92" />
+        <rect [class]="'zs__edge zs__edge--dashed zs__edge--' + nearLook.edge" x="0.04" y="0.04" width="0.92" height="0.92" />
+      } @else {
+        <rect [class]="'zs__veil zs__veil--' + tileOf().veil.tone" [attr.fill-opacity]="tileOf().veil.pct / 100" x="0.04" y="0.04" width="0.92" height="0.92" />
+        <rect x="0.04" y="0.04" width="0.92" height="0.92" [attr.fill]="'url(#' + uid + ')'" />
+        <rect [class]="'zs__edge zs__edge--' + tileOf().edge" x="0.04" y="0.04" width="0.92" height="0.92" [class.zs__edge--dashed]="dashed() || tileOf().dashed" />
+      }
     </svg>
   `,
   styles: `
@@ -76,6 +82,8 @@ export class ZoneSwatch {
   /** Index into `ZONE_PATTERNS`. */
   readonly pattern = input.required<number>();
   readonly dashed = input(false);
+  readonly near = input(false);
+  protected readonly nearLook = NEAR_LOOK;
   protected readonly uid = `zsw-${nextId++}`;
   protected readonly tile = ZONE_TILE;
   protected readonly tileOf = computed(() => ZONE_PATTERNS[this.pattern()] ?? ZONE_PATTERNS[0]);

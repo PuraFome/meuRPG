@@ -1,5 +1,5 @@
 @let z = zone();
-@if ((!z.detailsHidden && (z.roundsLeft || z.concentration)) || z.occupants || z.noMap) {
+@if ((!z.detailsHidden && (z.roundsLeft || z.concentration)) || z.occupants || z.near || z.noMap) {
   <p class="zp__chips">
     @if (!z.detailsHidden && z.roundsLeft) {
       <span class="zp__chip"><mat-icon aria-hidden="true">schedule</mat-icon>{{ z.roundsLeft }}</span>
@@ -20,8 +20,8 @@
       @if (nm.empty) {
         <span class="zp__chip">{{ nm.empty }}</span>
       }
-    } @else if (z.occupants) {
-      <span class="zp__chip zp__chip--here">{{ z.occupants }}</span>
+    } @else if (z.occupants || z.near) {
+      <span class="zp__chip zp__chip--here">{{ z.occupants || z.near }}</span>
     }
   </p>
 }

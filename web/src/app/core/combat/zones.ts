@@ -14,6 +14,7 @@ import { isPlayer } from './combat-view';
 import { isTheatre } from './theatre';
 import {
   type MemberToken,
+  SPHERE_SPELL_KEY,
   type ZoneMembersSource,
   cardWords,
   catchesLine,
@@ -91,8 +92,12 @@ export interface ZoneView {
   readonly occupants: string;
   /** "Só você vê" for a zone of a hidden caster, else empty. */
   readonly masterOnly: string;
-  /** The master's call for this spell (RN-37), one line; empty for a player or a spell with none. */
-  readonly reminder: string;
+  /** The master's calls for this spell (RN-37), one line each; none for a player or a spell with none. */
+  readonly calls: readonly string[];
+  /** "Pega quem termina o turno a até 1,5 m dela.": when the app asks, without a map or for the sphere; else empty. */
+  readonly when: string;
+  /** "Perto: Goblin 2, Tor": who the viewer sees near the sphere on a map; empty without a map and for any other zone. */
+  readonly near: string;
   /** "No seu turno, mova com a ação, até 18 m.": the caster's player's alone, on any turn. */
   readonly moveHint: string;
   /** The map draws the outline dashed (the zone of a hidden caster). */
@@ -102,6 +107,8 @@ export interface ZoneView {
   readonly canEnd: boolean;
   readonly origin: Square | null;
   readonly squares: readonly Square[];
+  /** The squares near the sphere the viewer may read; empty for a zone that asks only who is in it. */
+  readonly nearSquares: readonly Square[];
   /** The squares of a wall's burning side the viewer may read; empty for a zone that is no wall. */
   readonly burningSquares: readonly Square[];
   /** The side of the wall that burns; UNSPECIFIED for a zone that is no wall. */
@@ -110,12 +117,17 @@ export interface ZoneView {
   readonly noMap: ZoneNoMap | null;
 }
 
+/** The sphere sheds bright light this far, and dim light as far again (SRD 5.1). */
+const SPHERE_LIGHT_FT = 20;
+
 /** The master's calls the spells leave to the table: one line each, for the master's card only. */
 const CALL_WORDS: Readonly<Record<string, string>> = {
   master_light:
     'Você decide: a luz de uma magia de nível 2 ou menor que toque a Escuridão é dissipada.',
   master_wind: 'Você decide: um vento forte dispersa a Névoa em 1 rodada.',
   master_breath: 'Você decide: quem não precisa respirar passa no teste sem rolar.',
+  master_ignites: 'Você decide: objetos inflamáveis que ninguém veste nem carrega pegam fogo.',
+  master_sphere_light: `Você decide a luz: clara até ${metersText(SPHERE_LIGHT_FT)} dela, penumbra por mais ${metersText(SPHERE_LIGHT_FT)}.`,
 };
 
 const NOTE_WORDS: Readonly<Record<string, string>> = {
@@ -137,6 +149,10 @@ export function roundsLeftText(rounds: number): string {
 
 /** "Cilindro de 1,5 m de raio": the shape of the area in words (the same phrase as the area picker's). */
 function shapeWords(zone: SpellZone): string {
+  // The sphere is 1.5 m wide, not 1.5 m in radius.
+  if (zone.spellKey === SPHERE_SPELL_KEY) {
+    return `Esfera de ${metersText(zone.sizeFt)}`;
+  }
   return upFirst(shapeText({ shape: zone.shape, sizeFt: zone.sizeFt, widthFt: 0 }));
 }
 
@@ -176,12 +192,13 @@ function pieces(zone: SpellZone): string[] {
   return [shapeAndMove(zone), saveText(zone), damageText(zone), ...notes].filter((p) => p !== '');
 }
 
-function occupantsText(zone: SpellZone, viewer: ZoneViewer): string {
-  const names = zone.occupantIds.flatMap((id) => {
+/** "Aqui: Tor, Jabuti": the listed creatures the viewer may name; empty with none. */
+function listedText(prefix: string, ids: readonly string[], viewer: ZoneViewer): string {
+  const names = ids.flatMap((id) => {
     const c = viewer.combatants.find((x) => x.id === id);
     return c && (viewer.master || !c.hidden) ? [c.label] : [];
   });
-  return names.length > 0 ? `Aqui: ${names.join(', ')}` : '';
+  return names.length > 0 ? `${prefix}: ${names.join(', ')}` : '';
 }
 
 /** Where the caster's player moves it: the server sends the range to that player and to the master alone. */
@@ -235,6 +252,28 @@ function noMapView(zone: SpellZone, viewer: ZoneViewer): ZoneNoMap {
   };
 }
 
+/** Who the card names in or near the zone, and when the app asks. */
+function whoAndWhen(
+  zone: SpellZone,
+  viewer: ZoneViewer,
+  noMap: ZoneNoMap | null,
+): Pick<ZoneView, 'occupants' | 'near' | 'when'> {
+  const word = cardWords(zone.spellKey);
+  // Nobody is in the sphere: its card on a map reads who is near it.
+  if (!noMap && zone.spellKey === SPHERE_SPELL_KEY) {
+    return {
+      occupants: '',
+      near: listedText(word.nearHere, zone.nearIds ?? [], viewer),
+      when: zone.detailsHidden ? '' : catchesLine(['turn_end'], zone.spellKey),
+    };
+  }
+  return {
+    occupants: listedText(word.here, zone.occupantIds, viewer),
+    near: '',
+    when: noMap?.when ?? '',
+  };
+}
+
 /** The view of a zone for `viewer`. */
 export function zoneView(zone: SpellZone, viewer: ZoneViewer, index = 0): ZoneView {
   const parts = pieces(zone);
@@ -250,12 +289,10 @@ export function zoneView(zone: SpellZone, viewer: ZoneViewer, index = 0): ZoneVi
     detail: joinDots(parts),
     roundsLeft: zone.detailsHidden ? '' : roundsLeftText(zone.roundsLeft),
     concentration: zone.concentration ? `Concentração de ${zone.ownerLabel}` : '',
-    occupants: occupantsText(zone, viewer),
+    ...whoAndWhen(zone, viewer, noMap),
     masterOnly: masterOnly ? 'Só você vê' : '',
-    reminder:
-      viewer.master && !zone.detailsHidden
-        ? (zone.notes.flatMap((n) => CALL_WORDS[n] ?? [])[0] ?? '')
-        : '',
+    calls:
+      viewer.master && !zone.detailsHidden ? zone.notes.flatMap((n) => CALL_WORDS[n] ?? []) : [],
     moveHint: moveHint(zone, viewer),
     dashed: masterOnly,
     detailsHidden: zone.detailsHidden,
@@ -264,6 +301,7 @@ export function zoneView(zone: SpellZone, viewer: ZoneViewer, index = 0): ZoneVi
     canEnd: viewer.master,
     origin: zone.origin ? { col: zone.origin.col, row: zone.origin.row } : null,
     squares: zone.squares.map((s) => ({ col: s.col, row: s.row })),
+    nearSquares: (zone.nearSquares ?? []).map((s) => ({ col: s.col, row: s.row })),
     burningSquares: zone.burningSquares.map((s) => ({ col: s.col, row: s.row })),
     wallSide: zone.wallSide,
     noMap,
