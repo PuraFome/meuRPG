@@ -9,6 +9,8 @@ The code is `combat_events.go`, `combat_log.go`, `combat_log_rolls.go` and `comb
 `ListCombatLog` builds the log from the combat's `session_events` (the `encounter_id` column), from the latest round to the first.
 Each line is structured (kind, round, who did it and to whom, the attack or action and its Portuguese name, the rolls, the result, the damage and type); the Portuguese sentence is the app's (`logLine` in `combat-log.ts`, one builder per kind).
 An attack's events (the roll, the damage, the "Aplicar") become one line, the attack's.
+The master's "Aplicar" of an area's or an effect's damage that waited joins the line that opened it.
+A line also names who its action made fall prone (`CombatLogEntry.fell`, "Toren ficou Derrubado."), for every kind of line; a creature the line already calls prone is not in it.
 
 The log contains: the start and end of the combat; attacks (with the damage, the amount the master applied in place of the rolled one, and the concentration reminder); spells cast (one line with the result on each target); reactions; death saves and the confirmed death; conditions and the end of concentration; standard and feature actions; the movement on turn; a rider's mount and dismount; and, for the master only, an NPC's HP adjustment, the show/hide, the monsters added (`COMBAT_LOG_KIND_MONSTERS_ADDED`, also before round 1), the legendary actions spent on a text option (`COMBAT_LOG_KIND_LEGENDARY_SPENT`) and the offers made by hand.
 The line of a legendary spend reads "Draco gastou 2 ações lendárias: Wing Attack", the option as the SRD names it.
@@ -69,6 +71,7 @@ Initiative, turn order and reinforcements are not log lines.
 | A Parry that changed nothing | No line | No line |
 | A Cutting Words line while the replayed roll waits for its roller | The die and "(aguardando a rolagem)", with no total, armor class or outcome | "diminuiu", the same text whatever the question; completed only when that player hears the final event |
 | Conditions | All | Those of the combatants they see |
+| Who fell prone (`fell`) | All | Their own characters and the creatures they see; never one hidden now, or hidden or unseen by them when it happened |
 | "Morrendo" | Yes | Never: "Caído", with the counts (public unless the table hides them); "Estável" and "Morto" are for all |
 | HP after the damage (`hit_points_after`) | Yes | Never (RN-20) |
 | Anyone's AC | Not part of the log | Never |
