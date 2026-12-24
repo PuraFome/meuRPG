@@ -411,6 +411,8 @@ async function scanHiddenAreaScreens(browser: Browser, colorScheme: 'light' | 'd
     }
     await map.press('c');
     await sheet.getByRole('listbox', { name: 'Centrar em…' }).getByRole('option', { name: /Goblin 1/ }).click();
+    // The focus comes back to the map once the picked point is drawn: only then does Enter confirm it.
+    await expect(map).toBeFocused();
     await map.press('Enter');
     await expect(sheet.getByRole('heading', { name: 'Quem está na área' })).toBeFocused();
     await sheet.getByRole('button', { name: 'Digitar o resultado' }).click();
