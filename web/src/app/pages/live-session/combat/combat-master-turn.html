@@ -68,7 +68,9 @@
   [campaignId]="r.campaignId()"
   [combatants]="e.combatants"
   [busy]="r.busy()"
+  [master]="true"
   (answer)="r.answerRider($event)"
+  (answered)="r.focusOrder()"
 />
 <app-joint-card [encounter]="e" [info]="r.info()" [busy]="r.busy()" (endPart)="r.endPart($event)" />
 @if (r.queueFirst()) {
@@ -182,6 +184,13 @@
   [error]="r.zoneFlow.error()"
   (end)="r.zoneFlow.end($event)"
   (move)="r.zoneFlow.move($event)"
+  [combatants]="encounter().combatants"
+  [editing]="r.zoneFlow.editing()"
+  [editError]="r.zoneFlow.editError()"
+  [gone]="r.zoneFlow.gone()"
+  (edit)="r.zoneFlow.edit($event)"
+  (editGone)="r.zoneFlow.editGone()"
+  (save)="r.zoneFlow.save($event.zoneId, $event.members, $event.seen)"
 />
 @if (r.laptop() && !r.wideLayout()) {
   <app-combat-order-block

@@ -741,7 +741,8 @@ const (
 	// MoveCombatant: the square is farther than the movement left. missing_ft
 	// says by how much.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TOO_FAR EncounterBlockedReason = 12
-	// MoveCombatant: another combatant stands on the square.
+	// MoveCombatant: another combatant stands on the square. CastSpell and PreviewSpellArea of a sphere that takes a free
+	// square (Flaming Sphere): a creature the caster's player sees holds it (`combatant_ids`).
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_SQUARE_OCCUPIED EncounterBlockedReason = 13
 	// RemoveCombatant: a player's combatant cannot leave an ACTIVE combat.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_PLAYER_IN_COMBAT EncounterBlockedReason = 14
@@ -1146,6 +1147,13 @@ const (
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_COMMAND_OUT_OF_RANGE EncounterBlockedReason = 159
 	// An order to such a creature: its owner cannot act or is down. Only the owner and the master read it.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_COMMAND_OWNER_CANNOT_ACT EncounterBlockedReason = 160
+	// SetSpellZoneMembers: the zone's list is another than the one the sheet opened on (`seen`), or names a combatant no
+	// longer in the fight (`combatant_ids` has them). Nothing is written.
+	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ZONE_MEMBERS_CHANGED EncounterBlockedReason = 161
+	// RollAttack, and AnswerReaction when it releases a readied attack: a player's creature or form already holds as
+	// many as the attack takes, and this attack is on another creature. It names nobody, and nothing is spent. The
+	// master is warned instead.
+	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ATTACK_ALREADY_HOLDS EncounterBlockedReason = 165
 )
 
 // Enum value maps for EncounterBlockedReason.
@@ -1289,6 +1297,8 @@ var (
 		158: "ENCOUNTER_BLOCKED_REASON_CHARACTER_ALREADY_IN_FIGHT",
 		159: "ENCOUNTER_BLOCKED_REASON_COMMAND_OUT_OF_RANGE",
 		160: "ENCOUNTER_BLOCKED_REASON_COMMAND_OWNER_CANNOT_ACT",
+		161: "ENCOUNTER_BLOCKED_REASON_ZONE_MEMBERS_CHANGED",
+		165: "ENCOUNTER_BLOCKED_REASON_ATTACK_ALREADY_HOLDS",
 	}
 	EncounterBlockedReason_value = map[string]int32{
 		"ENCOUNTER_BLOCKED_REASON_UNSPECIFIED":                      0,
@@ -1429,6 +1439,8 @@ var (
 		"ENCOUNTER_BLOCKED_REASON_CHARACTER_ALREADY_IN_FIGHT":       158,
 		"ENCOUNTER_BLOCKED_REASON_COMMAND_OUT_OF_RANGE":             159,
 		"ENCOUNTER_BLOCKED_REASON_COMMAND_OWNER_CANNOT_ACT":         160,
+		"ENCOUNTER_BLOCKED_REASON_ZONE_MEMBERS_CHANGED":             161,
+		"ENCOUNTER_BLOCKED_REASON_ATTACK_ALREADY_HOLDS":             165,
 	}
 )
 
@@ -1606,6 +1618,8 @@ const (
 	SpellZoneMovement_SPELL_ZONE_MOVEMENT_FOLLOWS_CASTER SpellZoneMovement = 3
 	// It moves by itself at the start of each of the caster's turns (Cloudkill).
 	SpellZoneMovement_SPELL_ZONE_MOVEMENT_DRIFTS SpellZoneMovement = 4
+	// The caster moves it with a bonus action on later turns (MoveSpellZone; Flaming Sphere).
+	SpellZoneMovement_SPELL_ZONE_MOVEMENT_BONUS_ACTION SpellZoneMovement = 5
 )
 
 // Enum value maps for SpellZoneMovement.
@@ -1616,6 +1630,7 @@ var (
 		2: "SPELL_ZONE_MOVEMENT_ACTION",
 		3: "SPELL_ZONE_MOVEMENT_FOLLOWS_CASTER",
 		4: "SPELL_ZONE_MOVEMENT_DRIFTS",
+		5: "SPELL_ZONE_MOVEMENT_BONUS_ACTION",
 	}
 	SpellZoneMovement_value = map[string]int32{
 		"SPELL_ZONE_MOVEMENT_UNSPECIFIED":    0,
@@ -1623,6 +1638,7 @@ var (
 		"SPELL_ZONE_MOVEMENT_ACTION":         2,
 		"SPELL_ZONE_MOVEMENT_FOLLOWS_CASTER": 3,
 		"SPELL_ZONE_MOVEMENT_DRIFTS":         4,
+		"SPELL_ZONE_MOVEMENT_BONUS_ACTION":   5,
 	}
 )
 
@@ -1718,6 +1734,10 @@ const (
 	// A rider of a creature's attack: its save with a condition or extra damage, or the condition
 	// of a grapple (the attack's plan in the stat block). Offered to the master alone.
 	HitRiderKind_HIT_RIDER_KIND_CREATURE HitRiderKind = 3
+	// A reminder of what an attack's text says after the hit and the app does not do (#1637). Nothing is rolled and
+	// nothing changes on a sheet. The master alone gets it, and UseHitRider takes DECLINE alone, which closes it with no
+	// line in the log and nothing to undo; the undo of the hit takes it away, open or closed.
+	HitRiderKind_HIT_RIDER_KIND_REMINDER HitRiderKind = 5
 )
 
 // Enum value maps for HitRiderKind.
@@ -1727,12 +1747,14 @@ var (
 		1: "HIT_RIDER_KIND_OPEN_HAND",
 		2: "HIT_RIDER_KIND_STUNNING_STRIKE",
 		3: "HIT_RIDER_KIND_CREATURE",
+		5: "HIT_RIDER_KIND_REMINDER",
 	}
 	HitRiderKind_value = map[string]int32{
 		"HIT_RIDER_KIND_UNSPECIFIED":     0,
 		"HIT_RIDER_KIND_OPEN_HAND":       1,
 		"HIT_RIDER_KIND_STUNNING_STRIKE": 2,
 		"HIT_RIDER_KIND_CREATURE":        3,
+		"HIT_RIDER_KIND_REMINDER":        5,
 	}
 )
 
@@ -2760,6 +2782,66 @@ func (WallSide) EnumDescriptor() ([]byte, []int) {
 	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{32}
 }
 
+// SpellZoneMemberOutcome is what entering the list brought.
+type SpellZoneMemberOutcome int32
+
+const (
+	SpellZoneMemberOutcome_SPELL_ZONE_MEMBER_OUTCOME_UNSPECIFIED SpellZoneMemberOutcome = 0
+	// A saving throw is asked.
+	SpellZoneMemberOutcome_SPELL_ZONE_MEMBER_OUTCOME_SAVE_ASKED SpellZoneMemberOutcome = 1
+	// The zone already asked it on this turn.
+	SpellZoneMemberOutcome_SPELL_ZONE_MEMBER_OUTCOME_ASKED_ALREADY SpellZoneMemberOutcome = 2
+	// Entering asks nothing.
+	SpellZoneMemberOutcome_SPELL_ZONE_MEMBER_OUTCOME_NOT_ASKED SpellZoneMemberOutcome = 3
+	// Damage with no saving throw waits (Wall of Fire).
+	SpellZoneMemberOutcome_SPELL_ZONE_MEMBER_OUTCOME_DAMAGE_DUE SpellZoneMemberOutcome = 4
+)
+
+// Enum value maps for SpellZoneMemberOutcome.
+var (
+	SpellZoneMemberOutcome_name = map[int32]string{
+		0: "SPELL_ZONE_MEMBER_OUTCOME_UNSPECIFIED",
+		1: "SPELL_ZONE_MEMBER_OUTCOME_SAVE_ASKED",
+		2: "SPELL_ZONE_MEMBER_OUTCOME_ASKED_ALREADY",
+		3: "SPELL_ZONE_MEMBER_OUTCOME_NOT_ASKED",
+		4: "SPELL_ZONE_MEMBER_OUTCOME_DAMAGE_DUE",
+	}
+	SpellZoneMemberOutcome_value = map[string]int32{
+		"SPELL_ZONE_MEMBER_OUTCOME_UNSPECIFIED":   0,
+		"SPELL_ZONE_MEMBER_OUTCOME_SAVE_ASKED":    1,
+		"SPELL_ZONE_MEMBER_OUTCOME_ASKED_ALREADY": 2,
+		"SPELL_ZONE_MEMBER_OUTCOME_NOT_ASKED":     3,
+		"SPELL_ZONE_MEMBER_OUTCOME_DAMAGE_DUE":    4,
+	}
+)
+
+func (x SpellZoneMemberOutcome) Enum() *SpellZoneMemberOutcome {
+	p := new(SpellZoneMemberOutcome)
+	*p = x
+	return p
+}
+
+func (x SpellZoneMemberOutcome) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SpellZoneMemberOutcome) Descriptor() protoreflect.EnumDescriptor {
+	return file_meurpg_play_v1_combat_proto_enumTypes[33].Descriptor()
+}
+
+func (SpellZoneMemberOutcome) Type() protoreflect.EnumType {
+	return &file_meurpg_play_v1_combat_proto_enumTypes[33]
+}
+
+func (x SpellZoneMemberOutcome) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SpellZoneMemberOutcome.Descriptor instead.
+func (SpellZoneMemberOutcome) EnumDescriptor() ([]byte, []int) {
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{33}
+}
+
 // SaveOutcome is what a target's saving throw did.
 type SaveOutcome int32
 
@@ -2796,11 +2878,11 @@ func (x SaveOutcome) String() string {
 }
 
 func (SaveOutcome) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_play_v1_combat_proto_enumTypes[33].Descriptor()
+	return file_meurpg_play_v1_combat_proto_enumTypes[34].Descriptor()
 }
 
 func (SaveOutcome) Type() protoreflect.EnumType {
-	return &file_meurpg_play_v1_combat_proto_enumTypes[33]
+	return &file_meurpg_play_v1_combat_proto_enumTypes[34]
 }
 
 func (x SaveOutcome) Number() protoreflect.EnumNumber {
@@ -2809,7 +2891,7 @@ func (x SaveOutcome) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SaveOutcome.Descriptor instead.
 func (SaveOutcome) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{33}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{34}
 }
 
 // SpellEffectKind is how a spell that reads hit points works. The same four kinds
@@ -2878,11 +2960,11 @@ func (x SpellEffectKind) String() string {
 }
 
 func (SpellEffectKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_play_v1_combat_proto_enumTypes[34].Descriptor()
+	return file_meurpg_play_v1_combat_proto_enumTypes[35].Descriptor()
 }
 
 func (SpellEffectKind) Type() protoreflect.EnumType {
-	return &file_meurpg_play_v1_combat_proto_enumTypes[34]
+	return &file_meurpg_play_v1_combat_proto_enumTypes[35]
 }
 
 func (x SpellEffectKind) Number() protoreflect.EnumNumber {
@@ -2891,7 +2973,7 @@ func (x SpellEffectKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SpellEffectKind.Descriptor instead.
 func (SpellEffectKind) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{34}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{35}
 }
 
 // SpellEffectOutcome is whether a spell that reads hit points reached a target.
@@ -2933,11 +3015,11 @@ func (x SpellEffectOutcome) String() string {
 }
 
 func (SpellEffectOutcome) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_play_v1_combat_proto_enumTypes[35].Descriptor()
+	return file_meurpg_play_v1_combat_proto_enumTypes[36].Descriptor()
 }
 
 func (SpellEffectOutcome) Type() protoreflect.EnumType {
-	return &file_meurpg_play_v1_combat_proto_enumTypes[35]
+	return &file_meurpg_play_v1_combat_proto_enumTypes[36]
 }
 
 func (x SpellEffectOutcome) Number() protoreflect.EnumNumber {
@@ -2946,7 +3028,7 @@ func (x SpellEffectOutcome) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SpellEffectOutcome.Descriptor instead.
 func (SpellEffectOutcome) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{35}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{36}
 }
 
 // SpellEffectReason is why a target was not affected. Only the master gets it.
@@ -2996,11 +3078,11 @@ func (x SpellEffectReason) String() string {
 }
 
 func (SpellEffectReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_play_v1_combat_proto_enumTypes[36].Descriptor()
+	return file_meurpg_play_v1_combat_proto_enumTypes[37].Descriptor()
 }
 
 func (SpellEffectReason) Type() protoreflect.EnumType {
-	return &file_meurpg_play_v1_combat_proto_enumTypes[36]
+	return &file_meurpg_play_v1_combat_proto_enumTypes[37]
 }
 
 func (x SpellEffectReason) Number() protoreflect.EnumNumber {
@@ -3009,7 +3091,7 @@ func (x SpellEffectReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SpellEffectReason.Descriptor instead.
 func (SpellEffectReason) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{36}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{37}
 }
 
 // SpellEffectGain is what Aid gave one target.
@@ -3054,11 +3136,11 @@ func (x SpellEffectGain) String() string {
 }
 
 func (SpellEffectGain) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_play_v1_combat_proto_enumTypes[37].Descriptor()
+	return file_meurpg_play_v1_combat_proto_enumTypes[38].Descriptor()
 }
 
 func (SpellEffectGain) Type() protoreflect.EnumType {
-	return &file_meurpg_play_v1_combat_proto_enumTypes[37]
+	return &file_meurpg_play_v1_combat_proto_enumTypes[38]
 }
 
 func (x SpellEffectGain) Number() protoreflect.EnumNumber {
@@ -3067,7 +3149,7 @@ func (x SpellEffectGain) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SpellEffectGain.Descriptor instead.
 func (SpellEffectGain) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{37}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{38}
 }
 
 // ReactionOutcome is what Escudo did to the hit.
@@ -3106,11 +3188,11 @@ func (x ReactionOutcome) String() string {
 }
 
 func (ReactionOutcome) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_play_v1_combat_proto_enumTypes[38].Descriptor()
+	return file_meurpg_play_v1_combat_proto_enumTypes[39].Descriptor()
 }
 
 func (ReactionOutcome) Type() protoreflect.EnumType {
-	return &file_meurpg_play_v1_combat_proto_enumTypes[38]
+	return &file_meurpg_play_v1_combat_proto_enumTypes[39]
 }
 
 func (x ReactionOutcome) Number() protoreflect.EnumNumber {
@@ -3119,7 +3201,7 @@ func (x ReactionOutcome) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ReactionOutcome.Descriptor instead.
 func (ReactionOutcome) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{38}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{39}
 }
 
 // DeathSaveOutcome is what a death save did.
@@ -3166,11 +3248,11 @@ func (x DeathSaveOutcome) String() string {
 }
 
 func (DeathSaveOutcome) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_play_v1_combat_proto_enumTypes[39].Descriptor()
+	return file_meurpg_play_v1_combat_proto_enumTypes[40].Descriptor()
 }
 
 func (DeathSaveOutcome) Type() protoreflect.EnumType {
-	return &file_meurpg_play_v1_combat_proto_enumTypes[39]
+	return &file_meurpg_play_v1_combat_proto_enumTypes[40]
 }
 
 func (x DeathSaveOutcome) Number() protoreflect.EnumNumber {
@@ -3179,7 +3261,7 @@ func (x DeathSaveOutcome) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use DeathSaveOutcome.Descriptor instead.
 func (DeathSaveOutcome) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{39}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{40}
 }
 
 // CombatLogKind is what a combat log entry tells.
@@ -3473,11 +3555,11 @@ func (x CombatLogKind) String() string {
 }
 
 func (CombatLogKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_play_v1_combat_proto_enumTypes[40].Descriptor()
+	return file_meurpg_play_v1_combat_proto_enumTypes[41].Descriptor()
 }
 
 func (CombatLogKind) Type() protoreflect.EnumType {
-	return &file_meurpg_play_v1_combat_proto_enumTypes[40]
+	return &file_meurpg_play_v1_combat_proto_enumTypes[41]
 }
 
 func (x CombatLogKind) Number() protoreflect.EnumNumber {
@@ -3486,7 +3568,7 @@ func (x CombatLogKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CombatLogKind.Descriptor instead.
 func (CombatLogKind) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{40}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{41}
 }
 
 // WildShapeEndReason says why a druid's beast form ended.
@@ -3545,11 +3627,11 @@ func (x WildShapeEndReason) String() string {
 }
 
 func (WildShapeEndReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_play_v1_combat_proto_enumTypes[41].Descriptor()
+	return file_meurpg_play_v1_combat_proto_enumTypes[42].Descriptor()
 }
 
 func (WildShapeEndReason) Type() protoreflect.EnumType {
-	return &file_meurpg_play_v1_combat_proto_enumTypes[41]
+	return &file_meurpg_play_v1_combat_proto_enumTypes[42]
 }
 
 func (x WildShapeEndReason) Number() protoreflect.EnumNumber {
@@ -3558,7 +3640,7 @@ func (x WildShapeEndReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use WildShapeEndReason.Descriptor instead.
 func (WildShapeEndReason) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{41}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{42}
 }
 
 // CombatEffect is a lasting effect on a combatant that the table can end.
@@ -3597,11 +3679,11 @@ func (x CombatEffect) String() string {
 }
 
 func (CombatEffect) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_play_v1_combat_proto_enumTypes[42].Descriptor()
+	return file_meurpg_play_v1_combat_proto_enumTypes[43].Descriptor()
 }
 
 func (CombatEffect) Type() protoreflect.EnumType {
-	return &file_meurpg_play_v1_combat_proto_enumTypes[42]
+	return &file_meurpg_play_v1_combat_proto_enumTypes[43]
 }
 
 func (x CombatEffect) Number() protoreflect.EnumNumber {
@@ -3610,7 +3692,7 @@ func (x CombatEffect) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CombatEffect.Descriptor instead.
 func (CombatEffect) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{42}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{43}
 }
 
 // LayOnHandsCureKind is what a Lay on Hands cure fixed.
@@ -3647,11 +3729,11 @@ func (x LayOnHandsCureKind) String() string {
 }
 
 func (LayOnHandsCureKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_play_v1_combat_proto_enumTypes[43].Descriptor()
+	return file_meurpg_play_v1_combat_proto_enumTypes[44].Descriptor()
 }
 
 func (LayOnHandsCureKind) Type() protoreflect.EnumType {
-	return &file_meurpg_play_v1_combat_proto_enumTypes[43]
+	return &file_meurpg_play_v1_combat_proto_enumTypes[44]
 }
 
 func (x LayOnHandsCureKind) Number() protoreflect.EnumNumber {
@@ -3660,7 +3742,7 @@ func (x LayOnHandsCureKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use LayOnHandsCureKind.Descriptor instead.
 func (LayOnHandsCureKind) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{43}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{44}
 }
 
 // CombatLogEffectChange is what an effect did.
@@ -3679,23 +3761,27 @@ const (
 	CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_TEMP_HP CombatLogEffectChange = 8
 	// A spell's area moved (Moonbeam moved by its caster, Cloudkill drifting). A creature the
 	// area catches (it came in, or began its turn there) is a SAVED or SAVE_FAILED line with
-	// `reason` zone_enter, zone_start, zone_cast, zone_end or zone_move, the roll, and the damage in `amount`.
+	// `reason` zone_enter, zone_start, zone_cast, zone_end, zone_move or zone_ram (a sphere run into it), the roll, and
+	// the damage in `amount`.
 	CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_ZONE_MOVED CombatLogEffectChange = 9
+	// The master edited who is in an area (CombatLogEntry.zone_members). The master's line alone.
+	CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_ZONE_MEMBERS_SET CombatLogEffectChange = 10
 )
 
 // Enum value maps for CombatLogEffectChange.
 var (
 	CombatLogEffectChange_name = map[int32]string{
-		0: "COMBAT_LOG_EFFECT_CHANGE_UNSPECIFIED",
-		1: "COMBAT_LOG_EFFECT_CHANGE_ADDED",
-		2: "COMBAT_LOG_EFFECT_CHANGE_ENDED",
-		3: "COMBAT_LOG_EFFECT_CHANGE_DURATION_CHANGED",
-		4: "COMBAT_LOG_EFFECT_CHANGE_SAVED",
-		5: "COMBAT_LOG_EFFECT_CHANGE_SAVE_FAILED",
-		6: "COMBAT_LOG_EFFECT_CHANGE_DAMAGE",
-		7: "COMBAT_LOG_EFFECT_CHANGE_SAVE_SKIPPED",
-		8: "COMBAT_LOG_EFFECT_CHANGE_TEMP_HP",
-		9: "COMBAT_LOG_EFFECT_CHANGE_ZONE_MOVED",
+		0:  "COMBAT_LOG_EFFECT_CHANGE_UNSPECIFIED",
+		1:  "COMBAT_LOG_EFFECT_CHANGE_ADDED",
+		2:  "COMBAT_LOG_EFFECT_CHANGE_ENDED",
+		3:  "COMBAT_LOG_EFFECT_CHANGE_DURATION_CHANGED",
+		4:  "COMBAT_LOG_EFFECT_CHANGE_SAVED",
+		5:  "COMBAT_LOG_EFFECT_CHANGE_SAVE_FAILED",
+		6:  "COMBAT_LOG_EFFECT_CHANGE_DAMAGE",
+		7:  "COMBAT_LOG_EFFECT_CHANGE_SAVE_SKIPPED",
+		8:  "COMBAT_LOG_EFFECT_CHANGE_TEMP_HP",
+		9:  "COMBAT_LOG_EFFECT_CHANGE_ZONE_MOVED",
+		10: "COMBAT_LOG_EFFECT_CHANGE_ZONE_MEMBERS_SET",
 	}
 	CombatLogEffectChange_value = map[string]int32{
 		"COMBAT_LOG_EFFECT_CHANGE_UNSPECIFIED":      0,
@@ -3708,6 +3794,7 @@ var (
 		"COMBAT_LOG_EFFECT_CHANGE_SAVE_SKIPPED":     7,
 		"COMBAT_LOG_EFFECT_CHANGE_TEMP_HP":          8,
 		"COMBAT_LOG_EFFECT_CHANGE_ZONE_MOVED":       9,
+		"COMBAT_LOG_EFFECT_CHANGE_ZONE_MEMBERS_SET": 10,
 	}
 )
 
@@ -3722,11 +3809,11 @@ func (x CombatLogEffectChange) String() string {
 }
 
 func (CombatLogEffectChange) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_play_v1_combat_proto_enumTypes[44].Descriptor()
+	return file_meurpg_play_v1_combat_proto_enumTypes[45].Descriptor()
 }
 
 func (CombatLogEffectChange) Type() protoreflect.EnumType {
-	return &file_meurpg_play_v1_combat_proto_enumTypes[44]
+	return &file_meurpg_play_v1_combat_proto_enumTypes[45]
 }
 
 func (x CombatLogEffectChange) Number() protoreflect.EnumNumber {
@@ -3735,7 +3822,7 @@ func (x CombatLogEffectChange) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CombatLogEffectChange.Descriptor instead.
 func (CombatLogEffectChange) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{44}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{45}
 }
 
 // ItemUseOutcome is what an item's use left behind, on its log line.
@@ -3786,11 +3873,11 @@ func (x ItemUseOutcome) String() string {
 }
 
 func (ItemUseOutcome) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_play_v1_combat_proto_enumTypes[45].Descriptor()
+	return file_meurpg_play_v1_combat_proto_enumTypes[46].Descriptor()
 }
 
 func (ItemUseOutcome) Type() protoreflect.EnumType {
-	return &file_meurpg_play_v1_combat_proto_enumTypes[45]
+	return &file_meurpg_play_v1_combat_proto_enumTypes[46]
 }
 
 func (x ItemUseOutcome) Number() protoreflect.EnumNumber {
@@ -3799,7 +3886,7 @@ func (x ItemUseOutcome) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ItemUseOutcome.Descriptor instead.
 func (ItemUseOutcome) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{45}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{46}
 }
 
 // ConsumableUseOutcome is what using up a consumable did.
@@ -3842,11 +3929,11 @@ func (x ConsumableUseOutcome) String() string {
 }
 
 func (ConsumableUseOutcome) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_play_v1_combat_proto_enumTypes[46].Descriptor()
+	return file_meurpg_play_v1_combat_proto_enumTypes[47].Descriptor()
 }
 
 func (ConsumableUseOutcome) Type() protoreflect.EnumType {
-	return &file_meurpg_play_v1_combat_proto_enumTypes[46]
+	return &file_meurpg_play_v1_combat_proto_enumTypes[47]
 }
 
 func (x ConsumableUseOutcome) Number() protoreflect.EnumNumber {
@@ -3855,7 +3942,7 @@ func (x ConsumableUseOutcome) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ConsumableUseOutcome.Descriptor instead.
 func (ConsumableUseOutcome) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{46}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{47}
 }
 
 // HighlightKind is a category of the combat highlights, in the order the app
@@ -3919,11 +4006,11 @@ func (x HighlightKind) String() string {
 }
 
 func (HighlightKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_play_v1_combat_proto_enumTypes[47].Descriptor()
+	return file_meurpg_play_v1_combat_proto_enumTypes[48].Descriptor()
 }
 
 func (HighlightKind) Type() protoreflect.EnumType {
-	return &file_meurpg_play_v1_combat_proto_enumTypes[47]
+	return &file_meurpg_play_v1_combat_proto_enumTypes[48]
 }
 
 func (x HighlightKind) Number() protoreflect.EnumNumber {
@@ -3932,7 +4019,7 @@ func (x HighlightKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use HighlightKind.Descriptor instead.
 func (HighlightKind) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{47}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{48}
 }
 
 // ReactionKind is what a reaction window asks.
@@ -4088,11 +4175,11 @@ func (x ReactionKind) String() string {
 }
 
 func (ReactionKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_play_v1_combat_proto_enumTypes[48].Descriptor()
+	return file_meurpg_play_v1_combat_proto_enumTypes[49].Descriptor()
 }
 
 func (ReactionKind) Type() protoreflect.EnumType {
-	return &file_meurpg_play_v1_combat_proto_enumTypes[48]
+	return &file_meurpg_play_v1_combat_proto_enumTypes[49]
 }
 
 func (x ReactionKind) Number() protoreflect.EnumNumber {
@@ -4101,7 +4188,7 @@ func (x ReactionKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ReactionKind.Descriptor instead.
 func (ReactionKind) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{48}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{49}
 }
 
 type ReactionWindowStatus int32
@@ -4140,11 +4227,11 @@ func (x ReactionWindowStatus) String() string {
 }
 
 func (ReactionWindowStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_play_v1_combat_proto_enumTypes[49].Descriptor()
+	return file_meurpg_play_v1_combat_proto_enumTypes[50].Descriptor()
 }
 
 func (ReactionWindowStatus) Type() protoreflect.EnumType {
-	return &file_meurpg_play_v1_combat_proto_enumTypes[49]
+	return &file_meurpg_play_v1_combat_proto_enumTypes[50]
 }
 
 func (x ReactionWindowStatus) Number() protoreflect.EnumNumber {
@@ -4153,7 +4240,7 @@ func (x ReactionWindowStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ReactionWindowStatus.Descriptor instead.
 func (ReactionWindowStatus) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{49}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{50}
 }
 
 // ReactionClosedReason says why a window closed by itself: the server looks at
@@ -4207,11 +4294,11 @@ func (x ReactionClosedReason) String() string {
 }
 
 func (ReactionClosedReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_play_v1_combat_proto_enumTypes[50].Descriptor()
+	return file_meurpg_play_v1_combat_proto_enumTypes[51].Descriptor()
 }
 
 func (ReactionClosedReason) Type() protoreflect.EnumType {
-	return &file_meurpg_play_v1_combat_proto_enumTypes[50]
+	return &file_meurpg_play_v1_combat_proto_enumTypes[51]
 }
 
 func (x ReactionClosedReason) Number() protoreflect.EnumNumber {
@@ -4220,7 +4307,7 @@ func (x ReactionClosedReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ReactionClosedReason.Descriptor instead.
 func (ReactionClosedReason) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{50}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{51}
 }
 
 type ReactionChoice int32
@@ -4256,11 +4343,11 @@ func (x ReactionChoice) String() string {
 }
 
 func (ReactionChoice) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_play_v1_combat_proto_enumTypes[51].Descriptor()
+	return file_meurpg_play_v1_combat_proto_enumTypes[52].Descriptor()
 }
 
 func (ReactionChoice) Type() protoreflect.EnumType {
-	return &file_meurpg_play_v1_combat_proto_enumTypes[51]
+	return &file_meurpg_play_v1_combat_proto_enumTypes[52]
 }
 
 func (x ReactionChoice) Number() protoreflect.EnumNumber {
@@ -4269,7 +4356,7 @@ func (x ReactionChoice) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ReactionChoice.Descriptor instead.
 func (ReactionChoice) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{51}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{52}
 }
 
 type ReactionRollKind int32
@@ -4308,11 +4395,11 @@ func (x ReactionRollKind) String() string {
 }
 
 func (ReactionRollKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_play_v1_combat_proto_enumTypes[52].Descriptor()
+	return file_meurpg_play_v1_combat_proto_enumTypes[53].Descriptor()
 }
 
 func (ReactionRollKind) Type() protoreflect.EnumType {
-	return &file_meurpg_play_v1_combat_proto_enumTypes[52]
+	return &file_meurpg_play_v1_combat_proto_enumTypes[53]
 }
 
 func (x ReactionRollKind) Number() protoreflect.EnumNumber {
@@ -4321,7 +4408,7 @@ func (x ReactionRollKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ReactionRollKind.Descriptor instead.
 func (ReactionRollKind) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{52}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{53}
 }
 
 // ReactionBusy is what the reactor's player is busy with while a window is marked as being rolled.
@@ -4360,11 +4447,11 @@ func (x ReactionBusy) String() string {
 }
 
 func (ReactionBusy) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_play_v1_combat_proto_enumTypes[53].Descriptor()
+	return file_meurpg_play_v1_combat_proto_enumTypes[54].Descriptor()
 }
 
 func (ReactionBusy) Type() protoreflect.EnumType {
-	return &file_meurpg_play_v1_combat_proto_enumTypes[53]
+	return &file_meurpg_play_v1_combat_proto_enumTypes[54]
 }
 
 func (x ReactionBusy) Number() protoreflect.EnumNumber {
@@ -4373,7 +4460,7 @@ func (x ReactionBusy) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ReactionBusy.Descriptor instead.
 func (ReactionBusy) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{53}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{54}
 }
 
 // FeatureEconomy is the part of the turn a use of a feature cost, in the combat log.
@@ -4418,11 +4505,11 @@ func (x FeatureEconomy) String() string {
 }
 
 func (FeatureEconomy) Descriptor() protoreflect.EnumDescriptor {
-	return file_meurpg_play_v1_combat_proto_enumTypes[54].Descriptor()
+	return file_meurpg_play_v1_combat_proto_enumTypes[55].Descriptor()
 }
 
 func (FeatureEconomy) Type() protoreflect.EnumType {
-	return &file_meurpg_play_v1_combat_proto_enumTypes[54]
+	return &file_meurpg_play_v1_combat_proto_enumTypes[55]
 }
 
 func (x FeatureEconomy) Number() protoreflect.EnumNumber {
@@ -4431,7 +4518,7 @@ func (x FeatureEconomy) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FeatureEconomy.Descriptor instead.
 func (FeatureEconomy) EnumDescriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{54}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{55}
 }
 
 // EncounterBlocked is the error detail of CombatService's
@@ -4706,7 +4793,8 @@ type Encounter struct {
 	HitRiders []*HitRiderOffer `protobuf:"bytes,30,rep,name=hit_riders,json=hitRiders,proto3" json:"hit_riders,omitempty"`
 	// The areas that spells keep on the map (SpellZone), as the caller may see them: the
 	// master all of them (the ones of a hidden caster marked MASTER_ONLY), a player only
-	// the ones whose caster they see. Empty in THEATRE mode and when no spell keeps one.
+	// the ones whose caster they see. In THEATRE mode a zone has no squares and says who is
+	// in it. Empty when no spell keeps one.
 	Zones []*SpellZone `protobuf:"bytes,31,rep,name=zones,proto3" json:"zones,omitempty"`
 	// Whether the combat is in sunlight (SetSunlight). Master only (RN-20, RN-29): a player reads none of
 	// sunlight_on, sunlight_scope and sunlight_squares, only the roll's result.
@@ -5073,10 +5161,12 @@ func (x *MountSavePrompt) GetAutoFail() bool {
 	return false
 }
 
-// SpellZone is a lingering area a spell keeps on the map for a while (Moonbeam, Spirit
-// Guardians, Cloudkill, Web): a creature that enters it for the first time on a turn,
-// or starts its turn in it, is hit by what the spell says. The server decides who is
-// hit and when; the map only draws the squares.
+// SpellZone is a lingering area a spell keeps for a while (Moonbeam, Spirit Guardians,
+// Flaming Sphere, Web): it catches a creature at the moments `catches` names, as the
+// spell says. The server decides who is caught and when. On a map it covers `squares`,
+// which the map only draws; in a combat without one it has no origin and no squares,
+// and is the list of who is in it (`occupant_ids`, `near_ids`), which the master edits
+// (SetSpellZoneMembers).
 type SpellZone struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Stable ID of the zone (a UUID); MoveSpellZone takes it.
@@ -5091,9 +5181,10 @@ type SpellZone struct {
 	Shape v1.SpellAreaShape `protobuf:"varint,5,opt,name=shape,proto3,enum=meurpg.rules.v1.SpellAreaShape" json:"shape,omitempty"`
 	// The radius of a sphere or a cylinder, the side of a cube, in feet.
 	SizeFt int32 `protobuf:"varint,6,opt,name=size_ft,json=sizeFt,proto3" json:"size_ft,omitempty"`
-	// The point of origin, a square of the grid.
+	// The point of origin, a square of the grid. Not set in a combat without a map.
 	Origin *SpellOrigin `protobuf:"bytes,7,opt,name=origin,proto3" json:"origin,omitempty"`
 	// The squares it covers now, after the walls cut it, from the top left of the grid.
+	// Empty in a combat without a map.
 	Squares []*SpellOrigin `protobuf:"bytes,8,rep,name=squares,proto3" json:"squares,omitempty"`
 	// True when the spell lasts while its caster concentrates.
 	Concentration bool `protobuf:"varint,9,opt,name=concentration,proto3" json:"concentration,omitempty"`
@@ -5129,9 +5220,12 @@ type SpellZone struct {
 	// (Cloudkill 10); 0 for one that stays or is moved by hand.
 	MovesPerTurnFt int32 `protobuf:"varint,22,opt,name=moves_per_turn_ft,json=movesPerTurnFt,proto3" json:"moves_per_turn_ft,omitempty"`
 	// What else the zone does, as keys: "speed_halved" (a creature that starts its turn in
-	// it or comes in moves at half speed that turn), "difficult_terrain" and "restrains".
+	// it or comes in moves at half speed that turn; without a map, one listed in it does
+	// while it is listed), "difficult_terrain" and "restrains".
 	Notes []string `protobuf:"bytes,23,rep,name=notes,proto3" json:"notes,omitempty"`
-	// The combatants standing in the area now that the caller sees ("Aqui: Tor, Jabuti").
+	// The combatants the caller sees that are in the area now: standing on its squares, or
+	// listed in it in a combat without a map. Without a map a sphere has none: who is
+	// listed is near it (`near_ids`).
 	OccupantIds []string `protobuf:"bytes,24,rep,name=occupant_ids,json=occupantIds,proto3" json:"occupant_ids,omitempty"`
 	// The squares of a wall's burning side (Wall of Fire): the ones within 10 feet of the wall on the side
 	// that deals damage, the wall's own squares not among them (those are `squares`). Empty for a zone that
@@ -5139,7 +5233,30 @@ type SpellZone struct {
 	// sees now, as `squares` (RN-10). These are plain grid squares: SpellOrigin is only the message's shape here.
 	BurningSquares []*SpellOrigin `protobuf:"bytes,25,rep,name=burning_squares,json=burningSquares,proto3" json:"burning_squares,omitempty"`
 	// The side of the wall that burns; UNSPECIFIED for a zone that is no wall.
-	WallSide      WallSide `protobuf:"varint,26,opt,name=wall_side,json=wallSide,proto3,enum=meurpg.play.v1.WallSide" json:"wall_side,omitempty"`
+	WallSide WallSide `protobuf:"varint,26,opt,name=wall_side,json=wallSide,proto3,enum=meurpg.play.v1.WallSide" json:"wall_side,omitempty"`
+	// How far one move by hand takes the zone, in feet. Read by whoever reads the zone's numbers; 0 for a zone that is
+	// not moved by hand, and with `details_hidden`.
+	MoveRangeFt int32 `protobuf:"varint,27,opt,name=move_range_ft,json=moveRangeFt,proto3" json:"move_range_ft,omitempty"`
+	// True when the caster is on turn and this reader acts for it (its player, or the master). False for every other
+	// reader and for a zone that is not moved by hand.
+	MoveOffered bool `protobuf:"varint,28,opt,name=move_offered,json=moveOffered,proto3" json:"move_offered,omitempty"`
+	// Why the offered move cannot be made now: ACTION_USED or BONUS_ACTION_USED. UNSPECIFIED when it can, and when
+	// `move_offered` is false; what the caster waits for is read where the turn's other waits are.
+	MoveBlocked EncounterBlockedReason `protobuf:"varint,29,opt,name=move_blocked,json=moveBlocked,proto3,enum=meurpg.play.v1.EncounterBlockedReason" json:"move_blocked,omitempty"`
+	// The combatants near the burning side or the sphere that the caller sees. Empty when the zone has no such group or
+	// nobody the caller sees is in it.
+	NearIds []string `protobuf:"bytes,30,rep,name=near_ids,json=nearIds,proto3" json:"near_ids,omitempty"`
+	// The squares near a sphere, cut to what a player sees, as `squares`. Empty for any other zone, and in a combat
+	// without a map.
+	NearSquares []*SpellOrigin `protobuf:"bytes,31,rep,name=near_squares,json=nearSquares,proto3" json:"near_squares,omitempty"`
+	// The combatants the zone spares. The master's alone: empty for a player, and for a zone that spares nobody.
+	SparedIds []string `protobuf:"bytes,32,rep,name=spared_ids,json=sparedIds,proto3" json:"spared_ids,omitempty"`
+	// The combatants this zone already asked on this turn, for the sentence before "Salvar". The master's alone: empty
+	// for a player, and when it asked nobody on the turn.
+	CaughtIds []string `protobuf:"bytes,33,rep,name=caught_ids,json=caughtIds,proto3" json:"caught_ids,omitempty"`
+	// When the zone catches a creature, as keys: "enter", "start", "turn_end" and "travel". The master's and the
+	// caster's player's: empty for any other reader.
+	Catches       []string `protobuf:"bytes,34,rep,name=catches,proto3" json:"catches,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5356,6 +5473,62 @@ func (x *SpellZone) GetWallSide() WallSide {
 	return WallSide_WALL_SIDE_UNSPECIFIED
 }
 
+func (x *SpellZone) GetMoveRangeFt() int32 {
+	if x != nil {
+		return x.MoveRangeFt
+	}
+	return 0
+}
+
+func (x *SpellZone) GetMoveOffered() bool {
+	if x != nil {
+		return x.MoveOffered
+	}
+	return false
+}
+
+func (x *SpellZone) GetMoveBlocked() EncounterBlockedReason {
+	if x != nil {
+		return x.MoveBlocked
+	}
+	return EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_UNSPECIFIED
+}
+
+func (x *SpellZone) GetNearIds() []string {
+	if x != nil {
+		return x.NearIds
+	}
+	return nil
+}
+
+func (x *SpellZone) GetNearSquares() []*SpellOrigin {
+	if x != nil {
+		return x.NearSquares
+	}
+	return nil
+}
+
+func (x *SpellZone) GetSparedIds() []string {
+	if x != nil {
+		return x.SparedIds
+	}
+	return nil
+}
+
+func (x *SpellZone) GetCaughtIds() []string {
+	if x != nil {
+		return x.CaughtIds
+	}
+	return nil
+}
+
+func (x *SpellZone) GetCatches() []string {
+	if x != nil {
+		return x.Catches
+	}
+	return nil
+}
+
 // HitRiderOffer is one open offer (Encounter.hit_riders).
 type HitRiderOffer struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
@@ -5375,8 +5548,15 @@ type HitRiderOffer struct {
 	ConditionKey    string `protobuf:"bytes,9,opt,name=condition_key,json=conditionKey,proto3" json:"condition_key,omitempty"`
 	ConditionNamePt string `protobuf:"bytes,10,opt,name=condition_name_pt,json=conditionNamePt,proto3" json:"condition_name_pt,omitempty"`
 	EscapeDc        int32  `protobuf:"varint,11,opt,name=escape_dc,json=escapeDc,proto3" json:"escape_dc,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The attack's text as the stat block writes it: on a REMINDER, and on a CREATURE offer whose text says more than
+	// the offer applies. Empty otherwise.
+	Text string `protobuf:"bytes,18,opt,name=text,proto3" json:"text,omitempty"`
+	// REMINDER: the target is at 0 hit points.
+	TargetAtZero bool `protobuf:"varint,19,opt,name=target_at_zero,json=targetAtZero,proto3" json:"target_at_zero,omitempty"`
+	// REMINDER: the attack deals no damage.
+	NoDamage      bool `protobuf:"varint,20,opt,name=no_damage,json=noDamage,proto3" json:"no_damage,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *HitRiderOffer) Reset() {
@@ -5486,6 +5666,27 @@ func (x *HitRiderOffer) GetEscapeDc() int32 {
 	return 0
 }
 
+func (x *HitRiderOffer) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *HitRiderOffer) GetTargetAtZero() bool {
+	if x != nil {
+		return x.TargetAtZero
+	}
+	return false
+}
+
+func (x *HitRiderOffer) GetNoDamage() bool {
+	if x != nil {
+		return x.NoDamage
+	}
+	return false
+}
+
 // UseHitRiderRequest answers an offer.
 type UseHitRiderRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
@@ -5494,6 +5695,9 @@ type UseHitRiderRequest struct {
 	RiderId        string                 `protobuf:"bytes,3,opt,name=rider_id,json=riderId,proto3" json:"rider_id,omitempty"`
 	Choice         HitRiderChoice         `protobuf:"varint,4,opt,name=choice,proto3,enum=meurpg.play.v1.HitRiderChoice" json:"choice,omitempty"`
 	IdempotencyKey string                 `protobuf:"bytes,5,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	// The rules the master goes past on a creature's rider (ATTACK_GRAPPLE_SIZE, ATTACK_ALREADY_HOLDS), after a
+	// MasterRuleWarning. A player never sends it.
+	ConfirmedRules []MasterRule `protobuf:"varint,7,rep,packed,name=confirmed_rules,json=confirmedRules,proto3,enum=meurpg.play.v1.MasterRule" json:"confirmed_rules,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -5561,6 +5765,13 @@ func (x *UseHitRiderRequest) GetIdempotencyKey() string {
 		return x.IdempotencyKey
 	}
 	return ""
+}
+
+func (x *UseHitRiderRequest) GetConfirmedRules() []MasterRule {
+	if x != nil {
+		return x.ConfirmedRules
+	}
+	return nil
 }
 
 // UseHitRiderResponse returns the combat.
@@ -9009,7 +9220,8 @@ type StartEncounterRequest struct {
 	Monsters []*MonsterGroup `protobuf:"bytes,7,rep,name=monsters,proto3" json:"monsters,omitempty"`
 	// How the monsters' hit points are chosen; unset is the average. Applies to every group.
 	MonsterHitPoints MonsterHitPoints `protobuf:"varint,8,opt,name=monster_hit_points,json=monsterHitPoints,proto3,enum=meurpg.play.v1.MonsterHitPoints" json:"monster_hit_points,omitempty"`
-	// Whether the monsters start hidden from the players; unset: hidden.
+	// Whether the monsters of a group with no `hidden` of its own start hidden from the players;
+	// unset: hidden. It is what a page that does not say it for each kind sends.
 	MonstersHidden *bool `protobuf:"varint,9,opt,name=monsters_hidden,json=monstersHidden,proto3,oneof" json:"monsters_hidden,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -9109,7 +9321,8 @@ func (x *StartEncounterRequest) GetMonstersHidden() bool {
 }
 
 // MonsterGroup is the monsters of one creature, as a start of a combat or a saved encounter lists
-// them: the same fields as AddMonstersRequest's.
+// them: the same fields as AddMonstersRequest's. A kind the master wants none of is left out of the list
+// (a count of 0 means 1).
 type MonsterGroup struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The SRD creature, such as "monster:bandit".
@@ -9117,7 +9330,11 @@ type MonsterGroup struct {
 	// How many monsters: 1 to 40; unset means 1.
 	Count int32 `protobuf:"varint,2,opt,name=count,proto3" json:"count,omitempty"`
 	// The base name, 1 to 30 characters on one line; empty takes the creature's Portuguese name.
-	Name          string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Name string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	// Whether this kind starts hidden from the players. Only StartEncounter reads it; unset takes
+	// StartEncounterRequest.monsters_hidden. A saved encounter, an evaluation and a generation ignore it:
+	// a saved encounter keeps one `hidden` for all its kinds.
+	Hidden        *bool `protobuf:"varint,4,opt,name=hidden,proto3,oneof" json:"hidden,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -9171,6 +9388,13 @@ func (x *MonsterGroup) GetName() string {
 		return x.Name
 	}
 	return ""
+}
+
+func (x *MonsterGroup) GetHidden() bool {
+	if x != nil && x.Hidden != nil {
+		return *x.Hidden
+	}
+	return false
 }
 
 // GetStartRosterRequest names the campaign and, optionally, the battle point to start from.
@@ -13661,7 +13885,9 @@ func (x *DiceRoll) GetExtraDice() []*ExtraDie {
 }
 
 // PendingDamage is the damage of an attack that hit: stored, so a retry or a
-// reload finds it. Only the master and the attacker's player get it.
+// reload finds it. Only the master and the attacker's player get it. A hit with no
+// damage is stored the same way, for the reactions to the hit, and is sent to nobody
+// as a PendingDamage: its id only names it to UseReaction and DeclineReaction.
 type PendingDamage struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Stable ID (a UUID).
@@ -13785,7 +14011,10 @@ type PendingDamage struct {
 	// TrapDamage.instant_death. A damage applied that kills outright leaves the
 	// character at 0 with three death save failures and no successes, to be
 	// confirmed by ConfirmDeath.
-	InstantDeath  *InstantDeath `protobuf:"bytes,32,opt,name=instant_death,json=instantDeath,proto3" json:"instant_death,omitempty"`
+	InstantDeath *InstantDeath `protobuf:"bytes,32,opt,name=instant_death,json=instantDeath,proto3" json:"instant_death,omitempty"`
+	// The figure of a stat block's attack that these dice are, when it is not the one listed first (RollAttack's
+	// `figure`, or the app's pick for a swarm or a throw). The master's alone: UNSPECIFIED for anybody else.
+	Figure        v1.DamageFigureKind `protobuf:"varint,105,opt,name=figure,proto3,enum=meurpg.rules.v1.DamageFigureKind" json:"figure,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -14058,6 +14287,13 @@ func (x *PendingDamage) GetInstantDeath() *InstantDeath {
 	return nil
 }
 
+func (x *PendingDamage) GetFigure() v1.DamageFigureKind {
+	if x != nil {
+		return x.Figure
+	}
+	return v1.DamageFigureKind(0)
+}
+
 // InstantDeath is the threshold from which a pending damage kills its target
 // outright. The amount compared is the one that would land: the number the master
 // types (ApplyPendingDamage.amount); else `amount_after_steps`; else `amount`. It
@@ -14245,8 +14481,17 @@ type GetTurnOptionsResponse struct {
 	// `untargetable` is never set: total cover stops an attack and a spell, not such an action.
 	// The master's alone: empty for a player.
 	CreatureActionTargets []*CreatureActionTargets `protobuf:"bytes,104,rep,name=creature_action_targets,json=creatureActionTargets,proto3" json:"creature_action_targets,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// The NPC's spell slots: a row for each slot level it has, by level and then the pact slots, each with the slots
+	// free and in all (`resource` is never set). A level with none free is listed. Empty for an NPC with no slots.
+	// The master's alone, of an NPC: empty for a player, the table screen, and a player's character or creature.
+	NpcSpellSlots []*v1.SlotChoice `protobuf:"bytes,105,rep,name=npc_spell_slots,json=npcSpellSlots,proto3" json:"npc_spell_slots,omitempty"`
+	// The NPC's spell attack bonus: that of its first casting class, else of its first granted spell with an ability,
+	// else of its stat block. A spell of another class or grant may roll another one. Unset when it casts nothing, and
+	// while no granted spell it relies on has its ability chosen (never 0 for that).
+	// The master's alone, of an NPC, like npc_spell_slots.
+	NpcSpellAttackBonus *int32 `protobuf:"varint,106,opt,name=npc_spell_attack_bonus,json=npcSpellAttackBonus,proto3,oneof" json:"npc_spell_attack_bonus,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *GetTurnOptionsResponse) Reset() {
@@ -14375,6 +14620,20 @@ func (x *GetTurnOptionsResponse) GetCreatureActionTargets() []*CreatureActionTar
 		return x.CreatureActionTargets
 	}
 	return nil
+}
+
+func (x *GetTurnOptionsResponse) GetNpcSpellSlots() []*v1.SlotChoice {
+	if x != nil {
+		return x.NpcSpellSlots
+	}
+	return nil
+}
+
+func (x *GetTurnOptionsResponse) GetNpcSpellAttackBonus() int32 {
+	if x != nil && x.NpcSpellAttackBonus != nil {
+		return *x.NpcSpellAttackBonus
+	}
+	return 0
 }
 
 // ManeuverDieOption is a weapon-attack table die the combatant can add to an attack roll.
@@ -14608,6 +14867,15 @@ type SpellTargets struct {
 	// cast at. Not empty means that the cast needs a `weapon_key`, from the target's `weapon_choices`: a
 	// target with none it may take is no target of it. Empty for any other spell.
 	WeaponBonuses []*WeaponBonusAtSlot `protobuf:"bytes,13,rep,name=weapon_bonuses,json=weaponBonuses,proto3" json:"weapon_bonuses,omitempty"`
+	// True when the cast lays an area that stays (a zone), on a map or without one. For a CASTER placement the screen
+	// then sends the caster's own square. Read by whoever reads the option; false for a spell that keeps no area.
+	KeepsArea bool `protobuf:"varint,14,opt,name=keeps_area,json=keepsArea,proto3" json:"keeps_area,omitempty"`
+	// True when the cast itself hits no one: the screen words the note and the step after the cast by it. Sent with
+	// and without a map, to whoever reads the option; false for a spell that hits at the cast.
+	CastHitsNobody bool `protobuf:"varint,15,opt,name=cast_hits_nobody,json=castHitsNobody,proto3" json:"cast_hits_nobody,omitempty"`
+	// How near the area a creature counts as near it, in feet (5 for Flaming Sphere). Read by whoever reads the
+	// option; 0 for a spell with no such distance.
+	NearFt        int32 `protobuf:"varint,16,opt,name=near_ft,json=nearFt,proto3" json:"near_ft,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -14733,6 +15001,27 @@ func (x *SpellTargets) GetWeaponBonuses() []*WeaponBonusAtSlot {
 	return nil
 }
 
+func (x *SpellTargets) GetKeepsArea() bool {
+	if x != nil {
+		return x.KeepsArea
+	}
+	return false
+}
+
+func (x *SpellTargets) GetCastHitsNobody() bool {
+	if x != nil {
+		return x.CastHitsNobody
+	}
+	return false
+}
+
+func (x *SpellTargets) GetNearFt() int32 {
+	if x != nil {
+		return x.NearFt
+	}
+	return 0
+}
+
 // DartsAtSlot is how many darts (Magic Missile) or rays (Scorching Ray) a slot
 // level makes.
 type DartsAtSlot struct {
@@ -14795,7 +15084,10 @@ type AttackTargets struct {
 	// The combatants the caller sees, except the defeated, in turn order. The
 	// attacker is left out of a weapon attack's list and listed in a spell
 	// attack's (any spell attack): a caster may target itself.
-	Targets       []*TargetInReach `protobuf:"bytes,2,rep,name=targets,proto3" json:"targets,omitempty"`
+	Targets []*TargetInReach `protobuf:"bytes,2,rep,name=targets,proto3" json:"targets,omitempty"`
+	// A creature's grapple that takes no other target: who it holds now with this attack, as many as it takes. Another
+	// target is warned at the roll (ATTACK_ALREADY_HOLDS). The master alone reads it.
+	HeldIds       []string `protobuf:"bytes,4,rep,name=held_ids,json=heldIds,proto3" json:"held_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -14840,6 +15132,13 @@ func (x *AttackTargets) GetAttackKey() string {
 func (x *AttackTargets) GetTargets() []*TargetInReach {
 	if x != nil {
 		return x.Targets
+	}
+	return nil
+}
+
+func (x *AttackTargets) GetHeldIds() []string {
+	if x != nil {
+		return x.HeldIds
 	}
 	return nil
 }
@@ -14964,6 +15263,9 @@ type TargetInReach struct {
 	// SpellTargets entry of such a spell. A player reads the weapons of the player characters in
 	// touch reach; an NPC's weapons are the master's alone (RN-20).
 	WeaponChoices []*WeaponChoice `protobuf:"bytes,16,rep,name=weapon_choices,json=weaponChoices,proto3" json:"weapon_choices,omitempty"`
+	// The master's alone: for this target the attack is a throw (past its melee reach, on a map) and rolls the thrown
+	// dice, the attack's `Attack.app_figure`. Set for an attack that has a second figure.
+	ThrownFigure  bool `protobuf:"varint,17,opt,name=thrown_figure,json=thrownFigure,proto3" json:"thrown_figure,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -15108,6 +15410,13 @@ func (x *TargetInReach) GetWeaponChoices() []*WeaponChoice {
 		return x.WeaponChoices
 	}
 	return nil
+}
+
+func (x *TargetInReach) GetThrownFigure() bool {
+	if x != nil {
+		return x.ThrownFigure
+	}
+	return false
 }
 
 // WeaponChoice is one weapon of a target that a spell may be cast on.
@@ -15341,7 +15650,13 @@ type RollAttackRequest struct {
 	// Set by the server alone, on the request it keeps for a roll that waits: the face of the
 	// duplicates' d20 as it was rolled, so the answer settles on the same face and it is never
 	// rolled again. A request from a client has it cleared.
-	DuplicatePin  *DuplicatePin `protobuf:"bytes,109,opt,name=duplicate_pin,json=duplicatePin,proto3" json:"duplicate_pin,omitempty"`
+	DuplicatePin *DuplicatePin `protobuf:"bytes,109,opt,name=duplicate_pin,json=duplicatePin,proto3" json:"duplicate_pin,omitempty"`
+	// The master's alone (`permission_denied` for a player): the damage figure of a stat block's attack to roll, one of
+	// the attack's `Attack.figures` (the grip, the enlarged size or the form), UNSPECIFIED for the one listed first.
+	// It is kept for the combatant until the fight ends by the roll that uses it, hit or miss, and goes with every
+	// later roll of the attack (the enlarged size and the form, of the creature's other attacks too); the undo of that
+	// roll takes it back. Unset keeps what was chosen. `invalid_argument` for a figure the attack has not.
+	Figure        *v1.DamageFigureKind `protobuf:"varint,110,opt,name=figure,proto3,enum=meurpg.rules.v1.DamageFigureKind,oneof" json:"figure,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -15560,6 +15875,13 @@ func (x *RollAttackRequest) GetDuplicatePin() *DuplicatePin {
 		return x.DuplicatePin
 	}
 	return nil
+}
+
+func (x *RollAttackRequest) GetFigure() v1.DamageFigureKind {
+	if x != nil && x.Figure != nil {
+		return *x.Figure
+	}
+	return v1.DamageFigureKind(0)
 }
 
 type isRollAttackRequest_Roll interface {
@@ -18898,7 +19220,8 @@ type CastSpellRequest struct {
 	//	*CastSpellRequest_PoolSum
 	Roll isCastSpellRequest_Roll `protobuf_oneof:"roll"`
 	// What a summoning spell (Conjurar Animais) brings, the creatures that join
-	// the combat. Required for such a spell and refused for any other. The d20 of
+	// the combat. Required for such a spell of a player's character and refused for
+	// any other spell and for an NPC, whose summon is only recorded. The d20 of
 	// `roll_in_app` or `d20_face` is then the initiative roll of the whole group
 	// (RN-18, one roll for the creatures of a casting); the spell rolls nothing
 	// else. Creatures that act with their owner's bonus action take no roll: none
@@ -18953,7 +19276,7 @@ type CastSpellRequest struct {
 	// can see. Each one succeeds on its saving throw by itself (no roll; its save result
 	// has `sculpted`) and takes no damage when the spell would deal half on a success.
 	// At most 1 + the level the spell is cast at (0 for a cantrip, so 1); each must be a
-	// creature the spell reaches and the caller sees, never the caster. Refused with
+	// creature the spell reaches, on a map as its preview tells the caller, and the caller sees, never the caster. Refused with
 	// `invalid_argument` for a caster without the feature (SpellOption.sculpt_spells is
 	// false), a spell that is not of evocation, a creature that is not among the targets
 	// or is the caster, a repeated one and too many. Empty is a cast without it.
@@ -19821,10 +20144,20 @@ type MoveSpellZoneRequest struct {
 	EncounterId string                 `protobuf:"bytes,2,opt,name=encounter_id,json=encounterId,proto3" json:"encounter_id,omitempty"`
 	// The zone (Encounter.zones.id).
 	ZoneId string `protobuf:"bytes,3,opt,name=zone_id,json=zoneId,proto3" json:"zone_id,omitempty"`
-	// The new point of origin.
+	// The new point of origin. Not set without a map.
 	Origin *SpellOrigin `protobuf:"bytes,4,opt,name=origin,proto3" json:"origin,omitempty"`
 	// Makes a retry harmless.
 	IdempotencyKey string `protobuf:"bytes,5,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	// The master acts for the caster ("Agir por"): the move spends the caster's economy and holds it to the range.
+	// False for the master's move of the card. A player's move is always the caster's.
+	ByCaster bool `protobuf:"varint,6,opt,name=by_caster,json=byCaster,proto3" json:"by_caster,omitempty"`
+	// Without a map: who is in the new area, at most 200 combatant IDs. Empty on a map, and when nobody is.
+	CombatantIds []string `protobuf:"bytes,7,rep,name=combatant_ids,json=combatantIds,proto3" json:"combatant_ids,omitempty"`
+	// Without a map: the combatant the sphere hits. Empty on a map, and when it hits nobody.
+	RammedId string `protobuf:"bytes,8,opt,name=rammed_id,json=rammedId,proto3" json:"rammed_id,omitempty"`
+	// The rules of `MasterRuleWarning` that the master goes past: the call refused with that warning, sent again with
+	// them. It covers only the rules it names. The master's alone: a player's call that carries it is `permission_denied`.
+	ConfirmedRules []MasterRule `protobuf:"varint,9,rep,packed,name=confirmed_rules,json=confirmedRules,proto3,enum=meurpg.play.v1.MasterRule" json:"confirmed_rules,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -19894,6 +20227,467 @@ func (x *MoveSpellZoneRequest) GetIdempotencyKey() string {
 	return ""
 }
 
+func (x *MoveSpellZoneRequest) GetByCaster() bool {
+	if x != nil {
+		return x.ByCaster
+	}
+	return false
+}
+
+func (x *MoveSpellZoneRequest) GetCombatantIds() []string {
+	if x != nil {
+		return x.CombatantIds
+	}
+	return nil
+}
+
+func (x *MoveSpellZoneRequest) GetRammedId() string {
+	if x != nil {
+		return x.RammedId
+	}
+	return ""
+}
+
+func (x *MoveSpellZoneRequest) GetConfirmedRules() []MasterRule {
+	if x != nil {
+		return x.ConfirmedRules
+	}
+	return nil
+}
+
+// SpellZoneMember is one combatant listed in an area a spell keeps in a combat without a map.
+type SpellZoneMember struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The combatant (a UUID).
+	CombatantId string `protobuf:"bytes,1,opt,name=combatant_id,json=combatantId,proto3" json:"combatant_id,omitempty"`
+	// True for the second group: near the sphere, or on the wall's burning side. False for the ones inside.
+	Near          bool `protobuf:"varint,2,opt,name=near,proto3" json:"near,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SpellZoneMember) Reset() {
+	*x = SpellZoneMember{}
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[152]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SpellZoneMember) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SpellZoneMember) ProtoMessage() {}
+
+func (x *SpellZoneMember) ProtoReflect() protoreflect.Message {
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[152]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SpellZoneMember.ProtoReflect.Descriptor instead.
+func (*SpellZoneMember) Descriptor() ([]byte, []int) {
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{152}
+}
+
+func (x *SpellZoneMember) GetCombatantId() string {
+	if x != nil {
+		return x.CombatantId
+	}
+	return ""
+}
+
+func (x *SpellZoneMember) GetNear() bool {
+	if x != nil {
+		return x.Near
+	}
+	return false
+}
+
+// SetSpellZoneMembersRequest says who is in an area, in a combat without a map. The master's alone: a player's call
+// is `permission_denied` whatever the zone, before it is looked up.
+type SetSpellZoneMembersRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	CampaignId  string                 `protobuf:"bytes,1,opt,name=campaign_id,json=campaignId,proto3" json:"campaign_id,omitempty"`
+	EncounterId string                 `protobuf:"bytes,2,opt,name=encounter_id,json=encounterId,proto3" json:"encounter_id,omitempty"`
+	// The zone (Encounter.zones.id).
+	ZoneId string `protobuf:"bytes,3,opt,name=zone_id,json=zoneId,proto3" json:"zone_id,omitempty"`
+	// The whole new list, at most 200; empty takes everyone out.
+	Members []*SpellZoneMember `protobuf:"bytes,4,rep,name=members,proto3" json:"members,omitempty"`
+	// Makes a retry harmless.
+	IdempotencyKey string `protobuf:"bytes,5,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
+	// The list the sheet opened on, at most 200; empty when the zone listed nobody. When the zone's list is another by
+	// then, nothing is written (ZONE_MEMBERS_CHANGED).
+	Seen          []*SpellZoneMember `protobuf:"bytes,6,rep,name=seen,proto3" json:"seen,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetSpellZoneMembersRequest) Reset() {
+	*x = SetSpellZoneMembersRequest{}
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[153]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetSpellZoneMembersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetSpellZoneMembersRequest) ProtoMessage() {}
+
+func (x *SetSpellZoneMembersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[153]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetSpellZoneMembersRequest.ProtoReflect.Descriptor instead.
+func (*SetSpellZoneMembersRequest) Descriptor() ([]byte, []int) {
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{153}
+}
+
+func (x *SetSpellZoneMembersRequest) GetCampaignId() string {
+	if x != nil {
+		return x.CampaignId
+	}
+	return ""
+}
+
+func (x *SetSpellZoneMembersRequest) GetEncounterId() string {
+	if x != nil {
+		return x.EncounterId
+	}
+	return ""
+}
+
+func (x *SetSpellZoneMembersRequest) GetZoneId() string {
+	if x != nil {
+		return x.ZoneId
+	}
+	return ""
+}
+
+func (x *SetSpellZoneMembersRequest) GetMembers() []*SpellZoneMember {
+	if x != nil {
+		return x.Members
+	}
+	return nil
+}
+
+func (x *SetSpellZoneMembersRequest) GetIdempotencyKey() string {
+	if x != nil {
+		return x.IdempotencyKey
+	}
+	return ""
+}
+
+func (x *SetSpellZoneMembersRequest) GetSeen() []*SpellZoneMember {
+	if x != nil {
+		return x.Seen
+	}
+	return nil
+}
+
+// SetSpellZoneMembersResponse returns the combat after the edit. The master reads it.
+type SetSpellZoneMembersResponse struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Encounter *Encounter             `protobuf:"bytes,1,opt,name=encounter,proto3" json:"encounter,omitempty"`
+	// What the zone did to each combatant the edit added, to a group it was not in. Empty when the edit added none.
+	Added         []*SpellZoneMemberAdded `protobuf:"bytes,2,rep,name=added,proto3" json:"added,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetSpellZoneMembersResponse) Reset() {
+	*x = SetSpellZoneMembersResponse{}
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[154]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetSpellZoneMembersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetSpellZoneMembersResponse) ProtoMessage() {}
+
+func (x *SetSpellZoneMembersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[154]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetSpellZoneMembersResponse.ProtoReflect.Descriptor instead.
+func (*SetSpellZoneMembersResponse) Descriptor() ([]byte, []int) {
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{154}
+}
+
+func (x *SetSpellZoneMembersResponse) GetEncounter() *Encounter {
+	if x != nil {
+		return x.Encounter
+	}
+	return nil
+}
+
+func (x *SetSpellZoneMembersResponse) GetAdded() []*SpellZoneMemberAdded {
+	if x != nil {
+		return x.Added
+	}
+	return nil
+}
+
+// SpellZoneMemberAdded is what the zone did to a combatant an edit put in it. The master reads it.
+type SpellZoneMemberAdded struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CombatantId   string                 `protobuf:"bytes,1,opt,name=combatant_id,json=combatantId,proto3" json:"combatant_id,omitempty"`
+	Outcome       SpellZoneMemberOutcome `protobuf:"varint,2,opt,name=outcome,proto3,enum=meurpg.play.v1.SpellZoneMemberOutcome" json:"outcome,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SpellZoneMemberAdded) Reset() {
+	*x = SpellZoneMemberAdded{}
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[155]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SpellZoneMemberAdded) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SpellZoneMemberAdded) ProtoMessage() {}
+
+func (x *SpellZoneMemberAdded) ProtoReflect() protoreflect.Message {
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[155]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SpellZoneMemberAdded.ProtoReflect.Descriptor instead.
+func (*SpellZoneMemberAdded) Descriptor() ([]byte, []int) {
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{155}
+}
+
+func (x *SpellZoneMemberAdded) GetCombatantId() string {
+	if x != nil {
+		return x.CombatantId
+	}
+	return ""
+}
+
+func (x *SpellZoneMemberAdded) GetOutcome() SpellZoneMemberOutcome {
+	if x != nil {
+		return x.Outcome
+	}
+	return SpellZoneMemberOutcome_SPELL_ZONE_MEMBER_OUTCOME_UNSPECIFIED
+}
+
+// PreviewSpellZoneMoveRequest asks where a zone would stop, on a map. It writes nothing.
+type PreviewSpellZoneMoveRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	CampaignId  string                 `protobuf:"bytes,1,opt,name=campaign_id,json=campaignId,proto3" json:"campaign_id,omitempty"`
+	EncounterId string                 `protobuf:"bytes,2,opt,name=encounter_id,json=encounterId,proto3" json:"encounter_id,omitempty"`
+	// The zone (Encounter.zones.id).
+	ZoneId string `protobuf:"bytes,3,opt,name=zone_id,json=zoneId,proto3" json:"zone_id,omitempty"`
+	// The square picked.
+	Origin *SpellOrigin `protobuf:"bytes,4,opt,name=origin,proto3" json:"origin,omitempty"`
+	// As MoveSpellZoneRequest.by_caster.
+	ByCaster      bool `protobuf:"varint,5,opt,name=by_caster,json=byCaster,proto3" json:"by_caster,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewSpellZoneMoveRequest) Reset() {
+	*x = PreviewSpellZoneMoveRequest{}
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[156]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewSpellZoneMoveRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewSpellZoneMoveRequest) ProtoMessage() {}
+
+func (x *PreviewSpellZoneMoveRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[156]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewSpellZoneMoveRequest.ProtoReflect.Descriptor instead.
+func (*PreviewSpellZoneMoveRequest) Descriptor() ([]byte, []int) {
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{156}
+}
+
+func (x *PreviewSpellZoneMoveRequest) GetCampaignId() string {
+	if x != nil {
+		return x.CampaignId
+	}
+	return ""
+}
+
+func (x *PreviewSpellZoneMoveRequest) GetEncounterId() string {
+	if x != nil {
+		return x.EncounterId
+	}
+	return ""
+}
+
+func (x *PreviewSpellZoneMoveRequest) GetZoneId() string {
+	if x != nil {
+		return x.ZoneId
+	}
+	return ""
+}
+
+func (x *PreviewSpellZoneMoveRequest) GetOrigin() *SpellOrigin {
+	if x != nil {
+		return x.Origin
+	}
+	return nil
+}
+
+func (x *PreviewSpellZoneMoveRequest) GetByCaster() bool {
+	if x != nil {
+		return x.ByCaster
+	}
+	return false
+}
+
+// PreviewSpellZoneMoveResponse is where the zone would stop, reading the map as the caller knows it.
+type PreviewSpellZoneMoveResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The point of origin where the zone stops.
+	Origin *SpellOrigin `protobuf:"bytes,1,opt,name=origin,proto3" json:"origin,omitempty"`
+	// The squares it would cover there.
+	Squares []*SpellOrigin `protobuf:"bytes,2,rep,name=squares,proto3" json:"squares,omitempty"`
+	// The squares near it there, as SpellZone.near_squares; empty for a zone that is no sphere.
+	NearSquares []*SpellOrigin `protobuf:"bytes,3,rep,name=near_squares,json=nearSquares,proto3" json:"near_squares,omitempty"`
+	// The combatant the sphere would hit; empty when none, or one the caller does not see.
+	RammedId string `protobuf:"bytes,4,opt,name=rammed_id,json=rammedId,proto3" json:"rammed_id,omitempty"`
+	// The distance to the square picked, in feet.
+	DistanceFt int32 `protobuf:"varint,5,opt,name=distance_ft,json=distanceFt,proto3" json:"distance_ft,omitempty"`
+	// How far past the range the square picked is, in feet; 0 when it is within it.
+	MissingFt int32 `protobuf:"varint,6,opt,name=missing_ft,json=missingFt,proto3" json:"missing_ft,omitempty"`
+	// True when a wall the caller knows stops the zone before the square picked.
+	StoppedByWall bool `protobuf:"varint,7,opt,name=stopped_by_wall,json=stoppedByWall,proto3" json:"stopped_by_wall,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewSpellZoneMoveResponse) Reset() {
+	*x = PreviewSpellZoneMoveResponse{}
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[157]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewSpellZoneMoveResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewSpellZoneMoveResponse) ProtoMessage() {}
+
+func (x *PreviewSpellZoneMoveResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[157]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewSpellZoneMoveResponse.ProtoReflect.Descriptor instead.
+func (*PreviewSpellZoneMoveResponse) Descriptor() ([]byte, []int) {
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{157}
+}
+
+func (x *PreviewSpellZoneMoveResponse) GetOrigin() *SpellOrigin {
+	if x != nil {
+		return x.Origin
+	}
+	return nil
+}
+
+func (x *PreviewSpellZoneMoveResponse) GetSquares() []*SpellOrigin {
+	if x != nil {
+		return x.Squares
+	}
+	return nil
+}
+
+func (x *PreviewSpellZoneMoveResponse) GetNearSquares() []*SpellOrigin {
+	if x != nil {
+		return x.NearSquares
+	}
+	return nil
+}
+
+func (x *PreviewSpellZoneMoveResponse) GetRammedId() string {
+	if x != nil {
+		return x.RammedId
+	}
+	return ""
+}
+
+func (x *PreviewSpellZoneMoveResponse) GetDistanceFt() int32 {
+	if x != nil {
+		return x.DistanceFt
+	}
+	return 0
+}
+
+func (x *PreviewSpellZoneMoveResponse) GetMissingFt() int32 {
+	if x != nil {
+		return x.MissingFt
+	}
+	return 0
+}
+
+func (x *PreviewSpellZoneMoveResponse) GetStoppedByWall() bool {
+	if x != nil {
+		return x.StoppedByWall
+	}
+	return false
+}
+
 // EndSpellZoneRequest ends a zone.
 type EndSpellZoneRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
@@ -19909,7 +20703,7 @@ type EndSpellZoneRequest struct {
 
 func (x *EndSpellZoneRequest) Reset() {
 	*x = EndSpellZoneRequest{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[152]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[158]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19921,7 +20715,7 @@ func (x *EndSpellZoneRequest) String() string {
 func (*EndSpellZoneRequest) ProtoMessage() {}
 
 func (x *EndSpellZoneRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[152]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[158]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -19934,7 +20728,7 @@ func (x *EndSpellZoneRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndSpellZoneRequest.ProtoReflect.Descriptor instead.
 func (*EndSpellZoneRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{152}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{158}
 }
 
 func (x *EndSpellZoneRequest) GetCampaignId() string {
@@ -19975,7 +20769,7 @@ type EndSpellZoneResponse struct {
 
 func (x *EndSpellZoneResponse) Reset() {
 	*x = EndSpellZoneResponse{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[153]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[159]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -19987,7 +20781,7 @@ func (x *EndSpellZoneResponse) String() string {
 func (*EndSpellZoneResponse) ProtoMessage() {}
 
 func (x *EndSpellZoneResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[153]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[159]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20000,7 +20794,7 @@ func (x *EndSpellZoneResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndSpellZoneResponse.ProtoReflect.Descriptor instead.
 func (*EndSpellZoneResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{153}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{159}
 }
 
 func (x *EndSpellZoneResponse) GetEncounter() *Encounter {
@@ -20020,7 +20814,7 @@ type MoveSpellZoneResponse struct {
 
 func (x *MoveSpellZoneResponse) Reset() {
 	*x = MoveSpellZoneResponse{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[154]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[160]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20032,7 +20826,7 @@ func (x *MoveSpellZoneResponse) String() string {
 func (*MoveSpellZoneResponse) ProtoMessage() {}
 
 func (x *MoveSpellZoneResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[154]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[160]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20045,7 +20839,7 @@ func (x *MoveSpellZoneResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveSpellZoneResponse.ProtoReflect.Descriptor instead.
 func (*MoveSpellZoneResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{154}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{160}
 }
 
 func (x *MoveSpellZoneResponse) GetEncounter() *Encounter {
@@ -20083,7 +20877,7 @@ type PreviewSpellAreaRequest struct {
 
 func (x *PreviewSpellAreaRequest) Reset() {
 	*x = PreviewSpellAreaRequest{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[155]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[161]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20095,7 +20889,7 @@ func (x *PreviewSpellAreaRequest) String() string {
 func (*PreviewSpellAreaRequest) ProtoMessage() {}
 
 func (x *PreviewSpellAreaRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[155]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[161]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20108,7 +20902,7 @@ func (x *PreviewSpellAreaRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewSpellAreaRequest.ProtoReflect.Descriptor instead.
 func (*PreviewSpellAreaRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{155}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{161}
 }
 
 func (x *PreviewSpellAreaRequest) GetCampaignId() string {
@@ -20229,14 +21023,17 @@ type PreviewSpellAreaResponse struct {
 	BurningSquares []*SpellOrigin `protobuf:"bytes,7,rep,name=burning_squares,json=burningSquares,proto3" json:"burning_squares,omitempty"`
 	// The length of the wall the server laid, in feet: `wall.length_ft` with 0 taken as the full size.
 	// 0 for any other spell.
-	LengthFt      int32 `protobuf:"varint,8,opt,name=length_ft,json=lengthFt,proto3" json:"length_ft,omitempty"`
+	LengthFt int32 `protobuf:"varint,8,opt,name=length_ft,json=lengthFt,proto3" json:"length_ft,omitempty"`
+	// The squares near the sphere, for a spell that asks who is near its area; `targets` are then the creatures near.
+	// Empty for any other spell.
+	NearSquares   []*SpellOrigin `protobuf:"bytes,9,rep,name=near_squares,json=nearSquares,proto3" json:"near_squares,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PreviewSpellAreaResponse) Reset() {
 	*x = PreviewSpellAreaResponse{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[156]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[162]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20248,7 +21045,7 @@ func (x *PreviewSpellAreaResponse) String() string {
 func (*PreviewSpellAreaResponse) ProtoMessage() {}
 
 func (x *PreviewSpellAreaResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[156]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[162]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20261,7 +21058,7 @@ func (x *PreviewSpellAreaResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewSpellAreaResponse.ProtoReflect.Descriptor instead.
 func (*PreviewSpellAreaResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{156}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{162}
 }
 
 func (x *PreviewSpellAreaResponse) GetOrigin() *SpellOrigin {
@@ -20320,6 +21117,13 @@ func (x *PreviewSpellAreaResponse) GetLengthFt() int32 {
 	return 0
 }
 
+func (x *PreviewSpellAreaResponse) GetNearSquares() []*SpellOrigin {
+	if x != nil {
+		return x.NearSquares
+	}
+	return nil
+}
+
 // AreaTarget is a creature inside a placed area.
 type AreaTarget struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
@@ -20350,7 +21154,7 @@ type AreaTarget struct {
 
 func (x *AreaTarget) Reset() {
 	*x = AreaTarget{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[157]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[163]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20362,7 +21166,7 @@ func (x *AreaTarget) String() string {
 func (*AreaTarget) ProtoMessage() {}
 
 func (x *AreaTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[157]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[163]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20375,7 +21179,7 @@ func (x *AreaTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AreaTarget.ProtoReflect.Descriptor instead.
 func (*AreaTarget) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{157}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{163}
 }
 
 func (x *AreaTarget) GetCombatantId() string {
@@ -20457,7 +21261,7 @@ type ResolveHiddenRevealRequest struct {
 
 func (x *ResolveHiddenRevealRequest) Reset() {
 	*x = ResolveHiddenRevealRequest{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[158]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[164]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20469,7 +21273,7 @@ func (x *ResolveHiddenRevealRequest) String() string {
 func (*ResolveHiddenRevealRequest) ProtoMessage() {}
 
 func (x *ResolveHiddenRevealRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[158]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[164]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20482,7 +21286,7 @@ func (x *ResolveHiddenRevealRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveHiddenRevealRequest.ProtoReflect.Descriptor instead.
 func (*ResolveHiddenRevealRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{158}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{164}
 }
 
 func (x *ResolveHiddenRevealRequest) GetCampaignId() string {
@@ -20530,7 +21334,7 @@ type ResolveHiddenRevealResponse struct {
 
 func (x *ResolveHiddenRevealResponse) Reset() {
 	*x = ResolveHiddenRevealResponse{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[159]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[165]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20542,7 +21346,7 @@ func (x *ResolveHiddenRevealResponse) String() string {
 func (*ResolveHiddenRevealResponse) ProtoMessage() {}
 
 func (x *ResolveHiddenRevealResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[159]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[165]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20555,7 +21359,7 @@ func (x *ResolveHiddenRevealResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveHiddenRevealResponse.ProtoReflect.Descriptor instead.
 func (*ResolveHiddenRevealResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{159}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{165}
 }
 
 func (x *ResolveHiddenRevealResponse) GetEncounter() *Encounter {
@@ -20591,7 +21395,7 @@ type SummonChoice struct {
 
 func (x *SummonChoice) Reset() {
 	*x = SummonChoice{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[160]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[166]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20603,7 +21407,7 @@ func (x *SummonChoice) String() string {
 func (*SummonChoice) ProtoMessage() {}
 
 func (x *SummonChoice) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[160]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[166]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20616,7 +21420,7 @@ func (x *SummonChoice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SummonChoice.ProtoReflect.Descriptor instead.
 func (*SummonChoice) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{160}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{166}
 }
 
 func (x *SummonChoice) GetOption() int32 {
@@ -20685,7 +21489,7 @@ type SaveResult struct {
 
 func (x *SaveResult) Reset() {
 	*x = SaveResult{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[161]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[167]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20697,7 +21501,7 @@ func (x *SaveResult) String() string {
 func (*SaveResult) ProtoMessage() {}
 
 func (x *SaveResult) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[161]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[167]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20710,7 +21514,7 @@ func (x *SaveResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveResult.ProtoReflect.Descriptor instead.
 func (*SaveResult) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{161}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{167}
 }
 
 func (x *SaveResult) GetOutcome() SaveOutcome {
@@ -20847,7 +21651,7 @@ type SpellTargetResult struct {
 
 func (x *SpellTargetResult) Reset() {
 	*x = SpellTargetResult{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[162]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[168]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20859,7 +21663,7 @@ func (x *SpellTargetResult) String() string {
 func (*SpellTargetResult) ProtoMessage() {}
 
 func (x *SpellTargetResult) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[162]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[168]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20872,7 +21676,7 @@ func (x *SpellTargetResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpellTargetResult.ProtoReflect.Descriptor instead.
 func (*SpellTargetResult) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{162}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{168}
 }
 
 func (x *SpellTargetResult) GetCombatantId() string {
@@ -21034,7 +21838,7 @@ type SpellEffectResult struct {
 
 func (x *SpellEffectResult) Reset() {
 	*x = SpellEffectResult{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[163]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[169]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21046,7 +21850,7 @@ func (x *SpellEffectResult) String() string {
 func (*SpellEffectResult) ProtoMessage() {}
 
 func (x *SpellEffectResult) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[163]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[169]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21059,7 +21863,7 @@ func (x *SpellEffectResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpellEffectResult.ProtoReflect.Descriptor instead.
 func (*SpellEffectResult) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{163}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{169}
 }
 
 func (x *SpellEffectResult) GetOutcome() SpellEffectOutcome {
@@ -21184,7 +21988,7 @@ type CastSpellResponse struct {
 
 func (x *CastSpellResponse) Reset() {
 	*x = CastSpellResponse{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[164]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[170]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21196,7 +22000,7 @@ func (x *CastSpellResponse) String() string {
 func (*CastSpellResponse) ProtoMessage() {}
 
 func (x *CastSpellResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[164]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[170]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21209,7 +22013,7 @@ func (x *CastSpellResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CastSpellResponse.ProtoReflect.Descriptor instead.
 func (*CastSpellResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{164}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{170}
 }
 
 func (x *CastSpellResponse) GetEncounter() *Encounter {
@@ -21317,7 +22121,7 @@ type SpellCast struct {
 	Failed bool `protobuf:"varint,33,opt,name=failed,proto3" json:"failed,omitempty"`
 	// Why it failed, in Portuguese. Only the master.
 	FailedWhyPt string `protobuf:"bytes,34,opt,name=failed_why_pt,json=failedWhyPt,proto3" json:"failed_why_pt,omitempty"`
-	// The cast laid its area on the map as a zone (Encounter.zones), whose card says what the spell leaves to the master.
+	// The cast laid its area as a zone (Encounter.zones), on the map or without one, whose card says what the spell leaves to the master.
 	ZoneLaid      bool `protobuf:"varint,35,opt,name=zone_laid,json=zoneLaid,proto3" json:"zone_laid,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -21325,7 +22129,7 @@ type SpellCast struct {
 
 func (x *SpellCast) Reset() {
 	*x = SpellCast{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[165]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[171]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21337,7 +22141,7 @@ func (x *SpellCast) String() string {
 func (*SpellCast) ProtoMessage() {}
 
 func (x *SpellCast) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[165]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[171]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21350,7 +22154,7 @@ func (x *SpellCast) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SpellCast.ProtoReflect.Descriptor instead.
 func (*SpellCast) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{165}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{171}
 }
 
 func (x *SpellCast) GetCastId() string {
@@ -21492,7 +22296,7 @@ type UseReactionRequest struct {
 
 func (x *UseReactionRequest) Reset() {
 	*x = UseReactionRequest{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[166]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[172]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21504,7 +22308,7 @@ func (x *UseReactionRequest) String() string {
 func (*UseReactionRequest) ProtoMessage() {}
 
 func (x *UseReactionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[166]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[172]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21517,7 +22321,7 @@ func (x *UseReactionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UseReactionRequest.ProtoReflect.Descriptor instead.
 func (*UseReactionRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{166}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{172}
 }
 
 func (x *UseReactionRequest) GetCampaignId() string {
@@ -21576,7 +22380,7 @@ type UseReactionResponse struct {
 
 func (x *UseReactionResponse) Reset() {
 	*x = UseReactionResponse{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[167]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[173]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21588,7 +22392,7 @@ func (x *UseReactionResponse) String() string {
 func (*UseReactionResponse) ProtoMessage() {}
 
 func (x *UseReactionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[167]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[173]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21601,7 +22405,7 @@ func (x *UseReactionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UseReactionResponse.ProtoReflect.Descriptor instead.
 func (*UseReactionResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{167}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{173}
 }
 
 func (x *UseReactionResponse) GetEncounter() *Encounter {
@@ -21638,7 +22442,7 @@ type DeclineReactionRequest struct {
 
 func (x *DeclineReactionRequest) Reset() {
 	*x = DeclineReactionRequest{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[168]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[174]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21650,7 +22454,7 @@ func (x *DeclineReactionRequest) String() string {
 func (*DeclineReactionRequest) ProtoMessage() {}
 
 func (x *DeclineReactionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[168]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[174]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21663,7 +22467,7 @@ func (x *DeclineReactionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeclineReactionRequest.ProtoReflect.Descriptor instead.
 func (*DeclineReactionRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{168}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{174}
 }
 
 func (x *DeclineReactionRequest) GetCampaignId() string {
@@ -21704,7 +22508,7 @@ type DeclineReactionResponse struct {
 
 func (x *DeclineReactionResponse) Reset() {
 	*x = DeclineReactionResponse{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[169]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[175]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21716,7 +22520,7 @@ func (x *DeclineReactionResponse) String() string {
 func (*DeclineReactionResponse) ProtoMessage() {}
 
 func (x *DeclineReactionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[169]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[175]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21729,7 +22533,7 @@ func (x *DeclineReactionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeclineReactionResponse.ProtoReflect.Descriptor instead.
 func (*DeclineReactionResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{169}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{175}
 }
 
 func (x *DeclineReactionResponse) GetEncounter() *Encounter {
@@ -21753,7 +22557,7 @@ type DeclineOpportunityRequest struct {
 
 func (x *DeclineOpportunityRequest) Reset() {
 	*x = DeclineOpportunityRequest{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[170]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[176]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21765,7 +22569,7 @@ func (x *DeclineOpportunityRequest) String() string {
 func (*DeclineOpportunityRequest) ProtoMessage() {}
 
 func (x *DeclineOpportunityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[170]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[176]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21778,7 +22582,7 @@ func (x *DeclineOpportunityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeclineOpportunityRequest.ProtoReflect.Descriptor instead.
 func (*DeclineOpportunityRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{170}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{176}
 }
 
 func (x *DeclineOpportunityRequest) GetCampaignId() string {
@@ -21819,7 +22623,7 @@ type DeclineOpportunityResponse struct {
 
 func (x *DeclineOpportunityResponse) Reset() {
 	*x = DeclineOpportunityResponse{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[171]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[177]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21831,7 +22635,7 @@ func (x *DeclineOpportunityResponse) String() string {
 func (*DeclineOpportunityResponse) ProtoMessage() {}
 
 func (x *DeclineOpportunityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[171]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[177]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21844,7 +22648,7 @@ func (x *DeclineOpportunityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeclineOpportunityResponse.ProtoReflect.Descriptor instead.
 func (*DeclineOpportunityResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{171}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{177}
 }
 
 func (x *DeclineOpportunityResponse) GetEncounter() *Encounter {
@@ -21867,7 +22671,7 @@ type SkipOpportunityRequest struct {
 
 func (x *SkipOpportunityRequest) Reset() {
 	*x = SkipOpportunityRequest{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[172]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[178]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21879,7 +22683,7 @@ func (x *SkipOpportunityRequest) String() string {
 func (*SkipOpportunityRequest) ProtoMessage() {}
 
 func (x *SkipOpportunityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[172]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[178]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21892,7 +22696,7 @@ func (x *SkipOpportunityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SkipOpportunityRequest.ProtoReflect.Descriptor instead.
 func (*SkipOpportunityRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{172}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{178}
 }
 
 func (x *SkipOpportunityRequest) GetCampaignId() string {
@@ -21933,7 +22737,7 @@ type SkipOpportunityResponse struct {
 
 func (x *SkipOpportunityResponse) Reset() {
 	*x = SkipOpportunityResponse{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[173]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[179]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21945,7 +22749,7 @@ func (x *SkipOpportunityResponse) String() string {
 func (*SkipOpportunityResponse) ProtoMessage() {}
 
 func (x *SkipOpportunityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[173]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[179]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21958,7 +22762,7 @@ func (x *SkipOpportunityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SkipOpportunityResponse.ProtoReflect.Descriptor instead.
 func (*SkipOpportunityResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{173}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{179}
 }
 
 func (x *SkipOpportunityResponse) GetEncounter() *Encounter {
@@ -21995,7 +22799,7 @@ type RollDeathSaveRequest struct {
 
 func (x *RollDeathSaveRequest) Reset() {
 	*x = RollDeathSaveRequest{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[174]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[180]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22007,7 +22811,7 @@ func (x *RollDeathSaveRequest) String() string {
 func (*RollDeathSaveRequest) ProtoMessage() {}
 
 func (x *RollDeathSaveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[174]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[180]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22020,7 +22824,7 @@ func (x *RollDeathSaveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RollDeathSaveRequest.ProtoReflect.Descriptor instead.
 func (*RollDeathSaveRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{174}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{180}
 }
 
 func (x *RollDeathSaveRequest) GetCampaignId() string {
@@ -22136,7 +22940,7 @@ type DeathSave struct {
 
 func (x *DeathSave) Reset() {
 	*x = DeathSave{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[175]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[181]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22148,7 +22952,7 @@ func (x *DeathSave) String() string {
 func (*DeathSave) ProtoMessage() {}
 
 func (x *DeathSave) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[175]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[181]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22161,7 +22965,7 @@ func (x *DeathSave) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeathSave.ProtoReflect.Descriptor instead.
 func (*DeathSave) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{175}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{181}
 }
 
 func (x *DeathSave) GetRoll() *DiceRoll {
@@ -22250,7 +23054,7 @@ type RollDeathSaveResponse struct {
 
 func (x *RollDeathSaveResponse) Reset() {
 	*x = RollDeathSaveResponse{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[176]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[182]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22262,7 +23066,7 @@ func (x *RollDeathSaveResponse) String() string {
 func (*RollDeathSaveResponse) ProtoMessage() {}
 
 func (x *RollDeathSaveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[176]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[182]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22275,7 +23079,7 @@ func (x *RollDeathSaveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RollDeathSaveResponse.ProtoReflect.Descriptor instead.
 func (*RollDeathSaveResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{176}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{182}
 }
 
 func (x *RollDeathSaveResponse) GetEncounter() *Encounter {
@@ -22312,7 +23116,7 @@ type ConfirmDeathRequest struct {
 
 func (x *ConfirmDeathRequest) Reset() {
 	*x = ConfirmDeathRequest{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[177]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[183]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22324,7 +23128,7 @@ func (x *ConfirmDeathRequest) String() string {
 func (*ConfirmDeathRequest) ProtoMessage() {}
 
 func (x *ConfirmDeathRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[177]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[183]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22337,7 +23141,7 @@ func (x *ConfirmDeathRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmDeathRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmDeathRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{177}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{183}
 }
 
 func (x *ConfirmDeathRequest) GetCampaignId() string {
@@ -22378,7 +23182,7 @@ type ConfirmDeathResponse struct {
 
 func (x *ConfirmDeathResponse) Reset() {
 	*x = ConfirmDeathResponse{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[178]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[184]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22390,7 +23194,7 @@ func (x *ConfirmDeathResponse) String() string {
 func (*ConfirmDeathResponse) ProtoMessage() {}
 
 func (x *ConfirmDeathResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[178]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[184]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22403,7 +23207,7 @@ func (x *ConfirmDeathResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmDeathResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmDeathResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{178}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{184}
 }
 
 func (x *ConfirmDeathResponse) GetEncounter() *Encounter {
@@ -22425,7 +23229,7 @@ type ConditionList struct {
 
 func (x *ConditionList) Reset() {
 	*x = ConditionList{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[179]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[185]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22437,7 +23241,7 @@ func (x *ConditionList) String() string {
 func (*ConditionList) ProtoMessage() {}
 
 func (x *ConditionList) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[179]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[185]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22450,7 +23254,7 @@ func (x *ConditionList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConditionList.ProtoReflect.Descriptor instead.
 func (*ConditionList) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{179}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{185}
 }
 
 func (x *ConditionList) GetKeys() []string {
@@ -22479,7 +23283,7 @@ type SetCombatantConditionsRequest struct {
 
 func (x *SetCombatantConditionsRequest) Reset() {
 	*x = SetCombatantConditionsRequest{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[180]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[186]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22491,7 +23295,7 @@ func (x *SetCombatantConditionsRequest) String() string {
 func (*SetCombatantConditionsRequest) ProtoMessage() {}
 
 func (x *SetCombatantConditionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[180]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[186]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22504,7 +23308,7 @@ func (x *SetCombatantConditionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetCombatantConditionsRequest.ProtoReflect.Descriptor instead.
 func (*SetCombatantConditionsRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{180}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{186}
 }
 
 func (x *SetCombatantConditionsRequest) GetCampaignId() string {
@@ -22559,7 +23363,7 @@ type SetCombatantConditionsResponse struct {
 
 func (x *SetCombatantConditionsResponse) Reset() {
 	*x = SetCombatantConditionsResponse{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[181]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[187]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22571,7 +23375,7 @@ func (x *SetCombatantConditionsResponse) String() string {
 func (*SetCombatantConditionsResponse) ProtoMessage() {}
 
 func (x *SetCombatantConditionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[181]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[187]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22584,7 +23388,7 @@ func (x *SetCombatantConditionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetCombatantConditionsResponse.ProtoReflect.Descriptor instead.
 func (*SetCombatantConditionsResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{181}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{187}
 }
 
 func (x *SetCombatantConditionsResponse) GetEncounter() *Encounter {
@@ -22608,7 +23412,7 @@ type EndConcentrationRequest struct {
 
 func (x *EndConcentrationRequest) Reset() {
 	*x = EndConcentrationRequest{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[182]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[188]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22620,7 +23424,7 @@ func (x *EndConcentrationRequest) String() string {
 func (*EndConcentrationRequest) ProtoMessage() {}
 
 func (x *EndConcentrationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[182]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[188]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22633,7 +23437,7 @@ func (x *EndConcentrationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndConcentrationRequest.ProtoReflect.Descriptor instead.
 func (*EndConcentrationRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{182}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{188}
 }
 
 func (x *EndConcentrationRequest) GetCampaignId() string {
@@ -22674,7 +23478,7 @@ type EndConcentrationResponse struct {
 
 func (x *EndConcentrationResponse) Reset() {
 	*x = EndConcentrationResponse{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[183]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[189]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22686,7 +23490,7 @@ func (x *EndConcentrationResponse) String() string {
 func (*EndConcentrationResponse) ProtoMessage() {}
 
 func (x *EndConcentrationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[183]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[189]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22699,7 +23503,7 @@ func (x *EndConcentrationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndConcentrationResponse.ProtoReflect.Descriptor instead.
 func (*EndConcentrationResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{183}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{189}
 }
 
 func (x *EndConcentrationResponse) GetEncounter() *Encounter {
@@ -22724,7 +23528,7 @@ type EndCombatEffectRequest struct {
 
 func (x *EndCombatEffectRequest) Reset() {
 	*x = EndCombatEffectRequest{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[184]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[190]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22736,7 +23540,7 @@ func (x *EndCombatEffectRequest) String() string {
 func (*EndCombatEffectRequest) ProtoMessage() {}
 
 func (x *EndCombatEffectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[184]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[190]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22749,7 +23553,7 @@ func (x *EndCombatEffectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndCombatEffectRequest.ProtoReflect.Descriptor instead.
 func (*EndCombatEffectRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{184}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{190}
 }
 
 func (x *EndCombatEffectRequest) GetCampaignId() string {
@@ -22797,7 +23601,7 @@ type EndCombatEffectResponse struct {
 
 func (x *EndCombatEffectResponse) Reset() {
 	*x = EndCombatEffectResponse{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[185]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[191]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22809,7 +23613,7 @@ func (x *EndCombatEffectResponse) String() string {
 func (*EndCombatEffectResponse) ProtoMessage() {}
 
 func (x *EndCombatEffectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[185]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[191]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22822,7 +23626,7 @@ func (x *EndCombatEffectResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndCombatEffectResponse.ProtoReflect.Descriptor instead.
 func (*EndCombatEffectResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{185}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{191}
 }
 
 func (x *EndCombatEffectResponse) GetEncounter() *Encounter {
@@ -22848,7 +23652,7 @@ type ListCombatLogRequest struct {
 
 func (x *ListCombatLogRequest) Reset() {
 	*x = ListCombatLogRequest{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[186]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[192]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22860,7 +23664,7 @@ func (x *ListCombatLogRequest) String() string {
 func (*ListCombatLogRequest) ProtoMessage() {}
 
 func (x *ListCombatLogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[186]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[192]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22873,7 +23677,7 @@ func (x *ListCombatLogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCombatLogRequest.ProtoReflect.Descriptor instead.
 func (*ListCombatLogRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{186}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{192}
 }
 
 func (x *ListCombatLogRequest) GetCampaignId() string {
@@ -22919,7 +23723,7 @@ type ListCombatLogResponse struct {
 
 func (x *ListCombatLogResponse) Reset() {
 	*x = ListCombatLogResponse{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[187]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[193]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22931,7 +23735,7 @@ func (x *ListCombatLogResponse) String() string {
 func (*ListCombatLogResponse) ProtoMessage() {}
 
 func (x *ListCombatLogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[187]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[193]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -22944,7 +23748,7 @@ func (x *ListCombatLogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCombatLogResponse.ProtoReflect.Descriptor instead.
 func (*ListCombatLogResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{187}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{193}
 }
 
 func (x *ListCombatLogResponse) GetRounds() []*CombatLogRound {
@@ -22986,7 +23790,7 @@ type CombatLogRound struct {
 
 func (x *CombatLogRound) Reset() {
 	*x = CombatLogRound{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[188]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[194]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -22998,7 +23802,7 @@ func (x *CombatLogRound) String() string {
 func (*CombatLogRound) ProtoMessage() {}
 
 func (x *CombatLogRound) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[188]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[194]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23011,7 +23815,7 @@ func (x *CombatLogRound) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombatLogRound.ProtoReflect.Descriptor instead.
 func (*CombatLogRound) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{188}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{194}
 }
 
 func (x *CombatLogRound) GetRound() int32 {
@@ -23040,7 +23844,7 @@ type CombatLogFavor struct {
 
 func (x *CombatLogFavor) Reset() {
 	*x = CombatLogFavor{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[189]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[195]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23052,7 +23856,7 @@ func (x *CombatLogFavor) String() string {
 func (*CombatLogFavor) ProtoMessage() {}
 
 func (x *CombatLogFavor) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[189]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[195]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23065,7 +23869,7 @@ func (x *CombatLogFavor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombatLogFavor.ProtoReflect.Descriptor instead.
 func (*CombatLogFavor) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{189}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{195}
 }
 
 func (x *CombatLogFavor) GetTextPt() string {
@@ -23101,7 +23905,7 @@ type CombatLogStateChange struct {
 
 func (x *CombatLogStateChange) Reset() {
 	*x = CombatLogStateChange{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[190]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[196]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23113,7 +23917,7 @@ func (x *CombatLogStateChange) String() string {
 func (*CombatLogStateChange) ProtoMessage() {}
 
 func (x *CombatLogStateChange) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[190]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[196]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23126,7 +23930,7 @@ func (x *CombatLogStateChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombatLogStateChange.ProtoReflect.Descriptor instead.
 func (*CombatLogStateChange) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{190}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{196}
 }
 
 func (x *CombatLogStateChange) GetKind() CombatantStateKind {
@@ -23182,7 +23986,7 @@ type CombatLogModeChange struct {
 
 func (x *CombatLogModeChange) Reset() {
 	*x = CombatLogModeChange{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[191]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[197]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23194,7 +23998,7 @@ func (x *CombatLogModeChange) String() string {
 func (*CombatLogModeChange) ProtoMessage() {}
 
 func (x *CombatLogModeChange) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[191]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[197]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23207,7 +24011,7 @@ func (x *CombatLogModeChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombatLogModeChange.ProtoReflect.Descriptor instead.
 func (*CombatLogModeChange) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{191}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{197}
 }
 
 func (x *CombatLogModeChange) GetSuggestedMode() RollMode {
@@ -23272,7 +24076,7 @@ type CombatLogWildShape struct {
 
 func (x *CombatLogWildShape) Reset() {
 	*x = CombatLogWildShape{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[192]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[198]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23284,7 +24088,7 @@ func (x *CombatLogWildShape) String() string {
 func (*CombatLogWildShape) ProtoMessage() {}
 
 func (x *CombatLogWildShape) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[192]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[198]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23297,7 +24101,7 @@ func (x *CombatLogWildShape) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombatLogWildShape.ProtoReflect.Descriptor instead.
 func (*CombatLogWildShape) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{192}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{198}
 }
 
 func (x *CombatLogWildShape) GetBeastKey() string {
@@ -23357,7 +24161,7 @@ type CombatLogPowerAttack struct {
 
 func (x *CombatLogPowerAttack) Reset() {
 	*x = CombatLogPowerAttack{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[193]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[199]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23369,7 +24173,7 @@ func (x *CombatLogPowerAttack) String() string {
 func (*CombatLogPowerAttack) ProtoMessage() {}
 
 func (x *CombatLogPowerAttack) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[193]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[199]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23382,7 +24186,7 @@ func (x *CombatLogPowerAttack) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombatLogPowerAttack.ProtoReflect.Descriptor instead.
 func (*CombatLogPowerAttack) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{193}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{199}
 }
 
 func (x *CombatLogPowerAttack) GetKey() string {
@@ -23600,13 +24404,16 @@ type CombatLogEntry struct {
 	// CONDITIONS_CHANGED and ACTION_READIED: a concentration ended. Everyone who gets the entry reads it, but for one that
 	// held a readied spell, and the entry of a Ready: the master and the readier's player alone (RN-10).
 	ConcentrationEnded bool `protobuf:"varint,140,opt,name=concentration_ended,json=concentrationEnded,proto3" json:"concentration_ended,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// ZONE_MEMBERS_SET: who came into and left an area's list. The master's alone; unset on every other line and for a
+	// player.
+	ZoneMembers   *CombatLogZoneMembers `protobuf:"bytes,137,opt,name=zone_members,json=zoneMembers,proto3" json:"zone_members,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CombatLogEntry) Reset() {
 	*x = CombatLogEntry{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[194]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[200]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -23618,7 +24425,7 @@ func (x *CombatLogEntry) String() string {
 func (*CombatLogEntry) ProtoMessage() {}
 
 func (x *CombatLogEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[194]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[200]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -23631,7 +24438,7 @@ func (x *CombatLogEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombatLogEntry.ProtoReflect.Descriptor instead.
 func (*CombatLogEntry) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{194}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{200}
 }
 
 func (x *CombatLogEntry) GetId() string {
@@ -24159,6 +24966,76 @@ func (x *CombatLogEntry) GetConcentrationEnded() bool {
 	return false
 }
 
+func (x *CombatLogEntry) GetZoneMembers() *CombatLogZoneMembers {
+	if x != nil {
+		return x.ZoneMembers
+	}
+	return nil
+}
+
+// CombatLogZoneMembers is the line of an edit of who is in an area, in a combat without a map. The master's alone.
+type CombatLogZoneMembers struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The combatants the edit put inside, and the ones it took out of both groups (combatant IDs). Empty when it did not.
+	AddedIds   []string `protobuf:"bytes,1,rep,name=added_ids,json=addedIds,proto3" json:"added_ids,omitempty"`
+	RemovedIds []string `protobuf:"bytes,2,rep,name=removed_ids,json=removedIds,proto3" json:"removed_ids,omitempty"`
+	// The ones the edit put in the second group. Nobody is in two of the three lists.
+	NearIds       []string `protobuf:"bytes,3,rep,name=near_ids,json=nearIds,proto3" json:"near_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CombatLogZoneMembers) Reset() {
+	*x = CombatLogZoneMembers{}
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[201]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CombatLogZoneMembers) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CombatLogZoneMembers) ProtoMessage() {}
+
+func (x *CombatLogZoneMembers) ProtoReflect() protoreflect.Message {
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[201]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CombatLogZoneMembers.ProtoReflect.Descriptor instead.
+func (*CombatLogZoneMembers) Descriptor() ([]byte, []int) {
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{201}
+}
+
+func (x *CombatLogZoneMembers) GetAddedIds() []string {
+	if x != nil {
+		return x.AddedIds
+	}
+	return nil
+}
+
+func (x *CombatLogZoneMembers) GetRemovedIds() []string {
+	if x != nil {
+		return x.RemovedIds
+	}
+	return nil
+}
+
+func (x *CombatLogZoneMembers) GetNearIds() []string {
+	if x != nil {
+		return x.NearIds
+	}
+	return nil
+}
+
 // CombatLogMountSave is the line of a rider's save to stay on its mount, or of its fall.
 type CombatLogMountSave struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -24181,7 +25058,7 @@ type CombatLogMountSave struct {
 
 func (x *CombatLogMountSave) Reset() {
 	*x = CombatLogMountSave{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[195]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[202]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24193,7 +25070,7 @@ func (x *CombatLogMountSave) String() string {
 func (*CombatLogMountSave) ProtoMessage() {}
 
 func (x *CombatLogMountSave) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[195]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[202]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24206,7 +25083,7 @@ func (x *CombatLogMountSave) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombatLogMountSave.ProtoReflect.Descriptor instead.
 func (*CombatLogMountSave) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{195}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{202}
 }
 
 func (x *CombatLogMountSave) GetCause() MountSaveCause {
@@ -24288,7 +25165,7 @@ type CombatLogEffectEnd struct {
 
 func (x *CombatLogEffectEnd) Reset() {
 	*x = CombatLogEffectEnd{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[196]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[203]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24300,7 +25177,7 @@ func (x *CombatLogEffectEnd) String() string {
 func (*CombatLogEffectEnd) ProtoMessage() {}
 
 func (x *CombatLogEffectEnd) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[196]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[203]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24313,7 +25190,7 @@ func (x *CombatLogEffectEnd) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombatLogEffectEnd.ProtoReflect.Descriptor instead.
 func (*CombatLogEffectEnd) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{196}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{203}
 }
 
 func (x *CombatLogEffectEnd) GetEffect() CombatEffect {
@@ -24381,7 +25258,7 @@ type CombatLogResource struct {
 
 func (x *CombatLogResource) Reset() {
 	*x = CombatLogResource{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[197]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[204]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24393,7 +25270,7 @@ func (x *CombatLogResource) String() string {
 func (*CombatLogResource) ProtoMessage() {}
 
 func (x *CombatLogResource) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[197]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[204]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24406,7 +25283,7 @@ func (x *CombatLogResource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombatLogResource.ProtoReflect.Descriptor instead.
 func (*CombatLogResource) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{197}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{204}
 }
 
 func (x *CombatLogResource) GetKey() string {
@@ -24536,7 +25413,7 @@ type CombatLogEffect struct {
 
 func (x *CombatLogEffect) Reset() {
 	*x = CombatLogEffect{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[198]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[205]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24548,7 +25425,7 @@ func (x *CombatLogEffect) String() string {
 func (*CombatLogEffect) ProtoMessage() {}
 
 func (x *CombatLogEffect) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[198]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[205]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24561,7 +25438,7 @@ func (x *CombatLogEffect) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombatLogEffect.ProtoReflect.Descriptor instead.
 func (*CombatLogEffect) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{198}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{205}
 }
 
 func (x *CombatLogEffect) GetSourceKey() string {
@@ -24738,7 +25615,7 @@ type CombatLogLegendarySpent struct {
 
 func (x *CombatLogLegendarySpent) Reset() {
 	*x = CombatLogLegendarySpent{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[199]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[206]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24750,7 +25627,7 @@ func (x *CombatLogLegendarySpent) String() string {
 func (*CombatLogLegendarySpent) ProtoMessage() {}
 
 func (x *CombatLogLegendarySpent) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[199]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[206]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24763,7 +25640,7 @@ func (x *CombatLogLegendarySpent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombatLogLegendarySpent.ProtoReflect.Descriptor instead.
 func (*CombatLogLegendarySpent) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{199}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{206}
 }
 
 func (x *CombatLogLegendarySpent) GetOptionName() string {
@@ -24795,7 +25672,7 @@ type CombatLogRecharge struct {
 
 func (x *CombatLogRecharge) Reset() {
 	*x = CombatLogRecharge{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[200]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[207]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24807,7 +25684,7 @@ func (x *CombatLogRecharge) String() string {
 func (*CombatLogRecharge) ProtoMessage() {}
 
 func (x *CombatLogRecharge) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[200]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[207]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24820,7 +25697,7 @@ func (x *CombatLogRecharge) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombatLogRecharge.ProtoReflect.Descriptor instead.
 func (*CombatLogRecharge) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{200}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{207}
 }
 
 func (x *CombatLogRecharge) GetActionName() string {
@@ -24871,7 +25748,7 @@ type ItemUseLogLine struct {
 
 func (x *ItemUseLogLine) Reset() {
 	*x = ItemUseLogLine{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[201]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[208]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24883,7 +25760,7 @@ func (x *ItemUseLogLine) String() string {
 func (*ItemUseLogLine) ProtoMessage() {}
 
 func (x *ItemUseLogLine) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[201]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[208]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -24896,7 +25773,7 @@ func (x *ItemUseLogLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ItemUseLogLine.ProtoReflect.Descriptor instead.
 func (*ItemUseLogLine) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{201}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{208}
 }
 
 func (x *ItemUseLogLine) GetItemNamePt() string {
@@ -24984,7 +25861,7 @@ type ConsumableUseLogLine struct {
 
 func (x *ConsumableUseLogLine) Reset() {
 	*x = ConsumableUseLogLine{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[202]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[209]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -24996,7 +25873,7 @@ func (x *ConsumableUseLogLine) String() string {
 func (*ConsumableUseLogLine) ProtoMessage() {}
 
 func (x *ConsumableUseLogLine) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[202]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[209]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25009,7 +25886,7 @@ func (x *ConsumableUseLogLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConsumableUseLogLine.ProtoReflect.Descriptor instead.
 func (*ConsumableUseLogLine) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{202}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{209}
 }
 
 func (x *ConsumableUseLogLine) GetItemNamePt() string {
@@ -25111,7 +25988,7 @@ type CombatLogReadied struct {
 
 func (x *CombatLogReadied) Reset() {
 	*x = CombatLogReadied{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[203]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[210]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25123,7 +26000,7 @@ func (x *CombatLogReadied) String() string {
 func (*CombatLogReadied) ProtoMessage() {}
 
 func (x *CombatLogReadied) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[203]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[210]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25136,7 +26013,7 @@ func (x *CombatLogReadied) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombatLogReadied.ProtoReflect.Descriptor instead.
 func (*CombatLogReadied) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{203}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{210}
 }
 
 func (x *CombatLogReadied) GetReadiedId() string {
@@ -25206,7 +26083,7 @@ type CombatLogGearSwapped struct {
 
 func (x *CombatLogGearSwapped) Reset() {
 	*x = CombatLogGearSwapped{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[204]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[211]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25218,7 +26095,7 @@ func (x *CombatLogGearSwapped) String() string {
 func (*CombatLogGearSwapped) ProtoMessage() {}
 
 func (x *CombatLogGearSwapped) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[204]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[211]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25231,7 +26108,7 @@ func (x *CombatLogGearSwapped) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombatLogGearSwapped.ProtoReflect.Descriptor instead.
 func (*CombatLogGearSwapped) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{204}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{211}
 }
 
 func (x *CombatLogGearSwapped) GetNamePt() string {
@@ -25281,7 +26158,7 @@ type CombatLogMonster struct {
 
 func (x *CombatLogMonster) Reset() {
 	*x = CombatLogMonster{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[205]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[212]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25293,7 +26170,7 @@ func (x *CombatLogMonster) String() string {
 func (*CombatLogMonster) ProtoMessage() {}
 
 func (x *CombatLogMonster) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[205]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[212]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25306,7 +26183,7 @@ func (x *CombatLogMonster) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombatLogMonster.ProtoReflect.Descriptor instead.
 func (*CombatLogMonster) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{205}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{212}
 }
 
 func (x *CombatLogMonster) GetCombatantId() string {
@@ -25370,7 +26247,7 @@ type CombatLogDoor struct {
 
 func (x *CombatLogDoor) Reset() {
 	*x = CombatLogDoor{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[206]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[213]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25382,7 +26259,7 @@ func (x *CombatLogDoor) String() string {
 func (*CombatLogDoor) ProtoMessage() {}
 
 func (x *CombatLogDoor) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[206]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[213]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25395,7 +26272,7 @@ func (x *CombatLogDoor) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombatLogDoor.ProtoReflect.Descriptor instead.
 func (*CombatLogDoor) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{206}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{213}
 }
 
 func (x *CombatLogDoor) GetCol() int32 {
@@ -25448,7 +26325,7 @@ type CombatLogSpell struct {
 	// The caster stopped concentrating on a spell to cast this one. Everyone who gets the entry reads it, but for one that
 	// held a readied spell: the master and the caster's player alone (RN-10).
 	ConcentrationEnded bool `protobuf:"varint,34,opt,name=concentration_ended,json=concentrationEnded,proto3" json:"concentration_ended,omitempty"`
-	// The cast laid its area on the map as a zone (Encounter.zones), whose card says what the spell leaves to the master.
+	// The cast laid its area as a zone (Encounter.zones), on the map or without one, whose card says what the spell leaves to the master.
 	// Only the master. For everybody else it is false and means "not told", NOT "no area was laid". It says what the cast
 	// did: a zone that ends or is taken away later does not change it.
 	ZoneLaid      bool `protobuf:"varint,35,opt,name=zone_laid,json=zoneLaid,proto3" json:"zone_laid,omitempty"`
@@ -25458,7 +26335,7 @@ type CombatLogSpell struct {
 
 func (x *CombatLogSpell) Reset() {
 	*x = CombatLogSpell{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[207]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[214]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25470,7 +26347,7 @@ func (x *CombatLogSpell) String() string {
 func (*CombatLogSpell) ProtoMessage() {}
 
 func (x *CombatLogSpell) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[207]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[214]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25483,7 +26360,7 @@ func (x *CombatLogSpell) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombatLogSpell.ProtoReflect.Descriptor instead.
 func (*CombatLogSpell) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{207}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{214}
 }
 
 func (x *CombatLogSpell) GetSlot() *SpellSlot {
@@ -25653,7 +26530,7 @@ type CombatLogSpellTarget struct {
 
 func (x *CombatLogSpellTarget) Reset() {
 	*x = CombatLogSpellTarget{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[208]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[215]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25665,7 +26542,7 @@ func (x *CombatLogSpellTarget) String() string {
 func (*CombatLogSpellTarget) ProtoMessage() {}
 
 func (x *CombatLogSpellTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[208]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[215]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25678,7 +26555,7 @@ func (x *CombatLogSpellTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombatLogSpellTarget.ProtoReflect.Descriptor instead.
 func (*CombatLogSpellTarget) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{208}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{215}
 }
 
 func (x *CombatLogSpellTarget) GetTargetId() string {
@@ -25851,7 +26728,7 @@ type CombatLogDeathSave struct {
 
 func (x *CombatLogDeathSave) Reset() {
 	*x = CombatLogDeathSave{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[209]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[216]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -25863,7 +26740,7 @@ func (x *CombatLogDeathSave) String() string {
 func (*CombatLogDeathSave) ProtoMessage() {}
 
 func (x *CombatLogDeathSave) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[209]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[216]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -25876,7 +26753,7 @@ func (x *CombatLogDeathSave) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombatLogDeathSave.ProtoReflect.Descriptor instead.
 func (*CombatLogDeathSave) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{209}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{216}
 }
 
 func (x *CombatLogDeathSave) GetRoll() *DiceRoll {
@@ -26012,7 +26889,7 @@ type CombatLogDamage struct {
 
 func (x *CombatLogDamage) Reset() {
 	*x = CombatLogDamage{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[210]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[217]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26024,7 +26901,7 @@ func (x *CombatLogDamage) String() string {
 func (*CombatLogDamage) ProtoMessage() {}
 
 func (x *CombatLogDamage) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[210]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[217]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26037,7 +26914,7 @@ func (x *CombatLogDamage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombatLogDamage.ProtoReflect.Descriptor instead.
 func (*CombatLogDamage) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{210}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{217}
 }
 
 func (x *CombatLogDamage) GetStatus() PendingDamageStatus {
@@ -26206,7 +27083,7 @@ type GetCombatHighlightsRequest struct {
 
 func (x *GetCombatHighlightsRequest) Reset() {
 	*x = GetCombatHighlightsRequest{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[211]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[218]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26218,7 +27095,7 @@ func (x *GetCombatHighlightsRequest) String() string {
 func (*GetCombatHighlightsRequest) ProtoMessage() {}
 
 func (x *GetCombatHighlightsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[211]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[218]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26231,7 +27108,7 @@ func (x *GetCombatHighlightsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCombatHighlightsRequest.ProtoReflect.Descriptor instead.
 func (*GetCombatHighlightsRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{211}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{218}
 }
 
 func (x *GetCombatHighlightsRequest) GetCampaignId() string {
@@ -26261,7 +27138,7 @@ type HighlightWinner struct {
 
 func (x *HighlightWinner) Reset() {
 	*x = HighlightWinner{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[212]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[219]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26273,7 +27150,7 @@ func (x *HighlightWinner) String() string {
 func (*HighlightWinner) ProtoMessage() {}
 
 func (x *HighlightWinner) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[212]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[219]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26286,7 +27163,7 @@ func (x *HighlightWinner) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HighlightWinner.ProtoReflect.Descriptor instead.
 func (*HighlightWinner) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{212}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{219}
 }
 
 func (x *HighlightWinner) GetCharacterId() string {
@@ -26319,7 +27196,7 @@ type HighlightCategory struct {
 
 func (x *HighlightCategory) Reset() {
 	*x = HighlightCategory{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[213]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[220]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26331,7 +27208,7 @@ func (x *HighlightCategory) String() string {
 func (*HighlightCategory) ProtoMessage() {}
 
 func (x *HighlightCategory) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[213]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[220]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26344,7 +27221,7 @@ func (x *HighlightCategory) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HighlightCategory.ProtoReflect.Descriptor instead.
 func (*HighlightCategory) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{213}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{220}
 }
 
 func (x *HighlightCategory) GetKind() HighlightKind {
@@ -26389,7 +27266,7 @@ type CharacterHighlights struct {
 
 func (x *CharacterHighlights) Reset() {
 	*x = CharacterHighlights{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[214]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[221]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26401,7 +27278,7 @@ func (x *CharacterHighlights) String() string {
 func (*CharacterHighlights) ProtoMessage() {}
 
 func (x *CharacterHighlights) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[214]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[221]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26414,7 +27291,7 @@ func (x *CharacterHighlights) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CharacterHighlights.ProtoReflect.Descriptor instead.
 func (*CharacterHighlights) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{214}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{221}
 }
 
 func (x *CharacterHighlights) GetCharacterId() string {
@@ -26484,7 +27361,7 @@ type GetCombatHighlightsResponse struct {
 
 func (x *GetCombatHighlightsResponse) Reset() {
 	*x = GetCombatHighlightsResponse{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[215]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[222]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26496,7 +27373,7 @@ func (x *GetCombatHighlightsResponse) String() string {
 func (*GetCombatHighlightsResponse) ProtoMessage() {}
 
 func (x *GetCombatHighlightsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[215]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[222]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26509,7 +27386,7 @@ func (x *GetCombatHighlightsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCombatHighlightsResponse.ProtoReflect.Descriptor instead.
 func (*GetCombatHighlightsResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{215}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{222}
 }
 
 func (x *GetCombatHighlightsResponse) GetCategories() []*HighlightCategory {
@@ -26545,7 +27422,7 @@ type TrapFiring struct {
 
 func (x *TrapFiring) Reset() {
 	*x = TrapFiring{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[216]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[223]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26557,7 +27434,7 @@ func (x *TrapFiring) String() string {
 func (*TrapFiring) ProtoMessage() {}
 
 func (x *TrapFiring) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[216]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[223]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26570,7 +27447,7 @@ func (x *TrapFiring) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrapFiring.ProtoReflect.Descriptor instead.
 func (*TrapFiring) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{216}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{223}
 }
 
 func (x *TrapFiring) GetPointId() string {
@@ -26632,7 +27509,7 @@ type TrapCaught struct {
 
 func (x *TrapCaught) Reset() {
 	*x = TrapCaught{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[217]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[224]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26644,7 +27521,7 @@ func (x *TrapCaught) String() string {
 func (*TrapCaught) ProtoMessage() {}
 
 func (x *TrapCaught) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[217]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[224]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26657,7 +27534,7 @@ func (x *TrapCaught) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrapCaught.ProtoReflect.Descriptor instead.
 func (*TrapCaught) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{217}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{224}
 }
 
 func (x *TrapCaught) GetTargetId() string {
@@ -26735,7 +27612,7 @@ type TrapAttackRoll struct {
 
 func (x *TrapAttackRoll) Reset() {
 	*x = TrapAttackRoll{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[218]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[225]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26747,7 +27624,7 @@ func (x *TrapAttackRoll) String() string {
 func (*TrapAttackRoll) ProtoMessage() {}
 
 func (x *TrapAttackRoll) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[218]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[225]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26760,7 +27637,7 @@ func (x *TrapAttackRoll) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrapAttackRoll.ProtoReflect.Descriptor instead.
 func (*TrapAttackRoll) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{218}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{225}
 }
 
 func (x *TrapAttackRoll) GetRoll() *DiceRoll {
@@ -26823,7 +27700,7 @@ type TrapSaveRoll struct {
 
 func (x *TrapSaveRoll) Reset() {
 	*x = TrapSaveRoll{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[219]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[226]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26835,7 +27712,7 @@ func (x *TrapSaveRoll) String() string {
 func (*TrapSaveRoll) ProtoMessage() {}
 
 func (x *TrapSaveRoll) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[219]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[226]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26848,7 +27725,7 @@ func (x *TrapSaveRoll) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrapSaveRoll.ProtoReflect.Descriptor instead.
 func (*TrapSaveRoll) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{219}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{226}
 }
 
 func (x *TrapSaveRoll) GetOutcome() SaveOutcome {
@@ -26924,7 +27801,7 @@ type TrapDamageDone struct {
 
 func (x *TrapDamageDone) Reset() {
 	*x = TrapDamageDone{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[220]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[227]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -26936,7 +27813,7 @@ func (x *TrapDamageDone) String() string {
 func (*TrapDamageDone) ProtoMessage() {}
 
 func (x *TrapDamageDone) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[220]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[227]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -26949,7 +27826,7 @@ func (x *TrapDamageDone) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrapDamageDone.ProtoReflect.Descriptor instead.
 func (*TrapDamageDone) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{220}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{227}
 }
 
 func (x *TrapDamageDone) GetDamageId() string {
@@ -27034,7 +27911,7 @@ type ReactionWait struct {
 
 func (x *ReactionWait) Reset() {
 	*x = ReactionWait{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[221]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[228]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27046,7 +27923,7 @@ func (x *ReactionWait) String() string {
 func (*ReactionWait) ProtoMessage() {}
 
 func (x *ReactionWait) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[221]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[228]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27059,7 +27936,7 @@ func (x *ReactionWait) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReactionWait.ProtoReflect.Descriptor instead.
 func (*ReactionWait) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{221}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{228}
 }
 
 func (x *ReactionWait) GetTitlePt() string {
@@ -27161,7 +28038,7 @@ type ReactionWindow struct {
 
 func (x *ReactionWindow) Reset() {
 	*x = ReactionWindow{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[222]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[229]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27173,7 +28050,7 @@ func (x *ReactionWindow) String() string {
 func (*ReactionWindow) ProtoMessage() {}
 
 func (x *ReactionWindow) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[222]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[229]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27186,7 +28063,7 @@ func (x *ReactionWindow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReactionWindow.ProtoReflect.Descriptor instead.
 func (*ReactionWindow) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{222}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{229}
 }
 
 func (x *ReactionWindow) GetId() string {
@@ -27641,7 +28518,7 @@ type ReactionTrigger struct {
 
 func (x *ReactionTrigger) Reset() {
 	*x = ReactionTrigger{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[223]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[230]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27653,7 +28530,7 @@ func (x *ReactionTrigger) String() string {
 func (*ReactionTrigger) ProtoMessage() {}
 
 func (x *ReactionTrigger) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[223]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[230]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27666,7 +28543,7 @@ func (x *ReactionTrigger) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReactionTrigger.ProtoReflect.Descriptor instead.
 func (*ReactionTrigger) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{223}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{230}
 }
 
 func (x *ReactionTrigger) GetActorId() string {
@@ -27826,7 +28703,7 @@ type SlotEffect struct {
 
 func (x *SlotEffect) Reset() {
 	*x = SlotEffect{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[224]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[231]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27838,7 +28715,7 @@ func (x *SlotEffect) String() string {
 func (*SlotEffect) ProtoMessage() {}
 
 func (x *SlotEffect) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[224]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[231]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27851,7 +28728,7 @@ func (x *SlotEffect) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SlotEffect.ProtoReflect.Descriptor instead.
 func (*SlotEffect) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{224}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{231}
 }
 
 func (x *SlotEffect) GetSlot() *v1.SlotChoice {
@@ -27901,7 +28778,7 @@ type ShieldPrompt struct {
 
 func (x *ShieldPrompt) Reset() {
 	*x = ShieldPrompt{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[225]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[232]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27913,7 +28790,7 @@ func (x *ShieldPrompt) String() string {
 func (*ShieldPrompt) ProtoMessage() {}
 
 func (x *ShieldPrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[225]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[232]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -27926,7 +28803,7 @@ func (x *ShieldPrompt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShieldPrompt.ProtoReflect.Descriptor instead.
 func (*ShieldPrompt) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{225}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{232}
 }
 
 func (x *ShieldPrompt) GetPendingDamageId() string {
@@ -27985,7 +28862,7 @@ type UncannyDodgePrompt struct {
 
 func (x *UncannyDodgePrompt) Reset() {
 	*x = UncannyDodgePrompt{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[226]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[233]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -27997,7 +28874,7 @@ func (x *UncannyDodgePrompt) String() string {
 func (*UncannyDodgePrompt) ProtoMessage() {}
 
 func (x *UncannyDodgePrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[226]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[233]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28010,7 +28887,7 @@ func (x *UncannyDodgePrompt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UncannyDodgePrompt.ProtoReflect.Descriptor instead.
 func (*UncannyDodgePrompt) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{226}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{233}
 }
 
 func (x *UncannyDodgePrompt) GetAttackerLabel() string {
@@ -28056,7 +28933,7 @@ type HellishRebukePrompt struct {
 
 func (x *HellishRebukePrompt) Reset() {
 	*x = HellishRebukePrompt{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[227]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[234]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28068,7 +28945,7 @@ func (x *HellishRebukePrompt) String() string {
 func (*HellishRebukePrompt) ProtoMessage() {}
 
 func (x *HellishRebukePrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[227]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[234]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28081,7 +28958,7 @@ func (x *HellishRebukePrompt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HellishRebukePrompt.ProtoReflect.Descriptor instead.
 func (*HellishRebukePrompt) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{227}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{234}
 }
 
 func (x *HellishRebukePrompt) GetAggressorLabel() string {
@@ -28138,7 +29015,7 @@ type HellishRebukeOption struct {
 
 func (x *HellishRebukeOption) Reset() {
 	*x = HellishRebukeOption{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[228]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[235]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28150,7 +29027,7 @@ func (x *HellishRebukeOption) String() string {
 func (*HellishRebukeOption) ProtoMessage() {}
 
 func (x *HellishRebukeOption) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[228]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[235]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28163,7 +29040,7 @@ func (x *HellishRebukeOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HellishRebukeOption.ProtoReflect.Descriptor instead.
 func (*HellishRebukeOption) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{228}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{235}
 }
 
 func (x *HellishRebukeOption) GetRacial() bool {
@@ -28216,7 +29093,7 @@ type HellishRebukeSavePrompt struct {
 
 func (x *HellishRebukeSavePrompt) Reset() {
 	*x = HellishRebukeSavePrompt{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[229]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[236]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28228,7 +29105,7 @@ func (x *HellishRebukeSavePrompt) String() string {
 func (*HellishRebukeSavePrompt) ProtoMessage() {}
 
 func (x *HellishRebukeSavePrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[229]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[236]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28241,7 +29118,7 @@ func (x *HellishRebukeSavePrompt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HellishRebukeSavePrompt.ProtoReflect.Descriptor instead.
 func (*HellishRebukeSavePrompt) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{229}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{236}
 }
 
 func (x *HellishRebukeSavePrompt) GetAggressorLabel() string {
@@ -28292,7 +29169,7 @@ type CounterspellPrompt struct {
 
 func (x *CounterspellPrompt) Reset() {
 	*x = CounterspellPrompt{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[230]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[237]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28304,7 +29181,7 @@ func (x *CounterspellPrompt) String() string {
 func (*CounterspellPrompt) ProtoMessage() {}
 
 func (x *CounterspellPrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[230]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[237]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28317,7 +29194,7 @@ func (x *CounterspellPrompt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CounterspellPrompt.ProtoReflect.Descriptor instead.
 func (*CounterspellPrompt) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{230}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{237}
 }
 
 func (x *CounterspellPrompt) GetCasterLabel() string {
@@ -28358,7 +29235,7 @@ type CuttingWordsPrompt struct {
 
 func (x *CuttingWordsPrompt) Reset() {
 	*x = CuttingWordsPrompt{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[231]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[238]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28370,7 +29247,7 @@ func (x *CuttingWordsPrompt) String() string {
 func (*CuttingWordsPrompt) ProtoMessage() {}
 
 func (x *CuttingWordsPrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[231]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[238]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28383,7 +29260,7 @@ func (x *CuttingWordsPrompt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CuttingWordsPrompt.ProtoReflect.Descriptor instead.
 func (*CuttingWordsPrompt) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{231}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{238}
 }
 
 func (x *CuttingWordsPrompt) GetRollKind() ReactionRollKind {
@@ -28450,7 +29327,7 @@ type ManeuverReducePrompt struct {
 
 func (x *ManeuverReducePrompt) Reset() {
 	*x = ManeuverReducePrompt{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[232]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[239]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28462,7 +29339,7 @@ func (x *ManeuverReducePrompt) String() string {
 func (*ManeuverReducePrompt) ProtoMessage() {}
 
 func (x *ManeuverReducePrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[232]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[239]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28475,7 +29352,7 @@ func (x *ManeuverReducePrompt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManeuverReducePrompt.ProtoReflect.Descriptor instead.
 func (*ManeuverReducePrompt) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{232}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{239}
 }
 
 func (x *ManeuverReducePrompt) GetAttackerLabel() string {
@@ -28520,7 +29397,7 @@ type ProtectionPrompt struct {
 
 func (x *ProtectionPrompt) Reset() {
 	*x = ProtectionPrompt{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[233]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[240]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28532,7 +29409,7 @@ func (x *ProtectionPrompt) String() string {
 func (*ProtectionPrompt) ProtoMessage() {}
 
 func (x *ProtectionPrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[233]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[240]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28545,7 +29422,7 @@ func (x *ProtectionPrompt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProtectionPrompt.ProtoReflect.Descriptor instead.
 func (*ProtectionPrompt) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{233}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{240}
 }
 
 func (x *ProtectionPrompt) GetAttackerLabel() string {
@@ -28579,7 +29456,7 @@ type ParryPrompt struct {
 
 func (x *ParryPrompt) Reset() {
 	*x = ParryPrompt{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[234]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[241]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28591,7 +29468,7 @@ func (x *ParryPrompt) String() string {
 func (*ParryPrompt) ProtoMessage() {}
 
 func (x *ParryPrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[234]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[241]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28604,7 +29481,7 @@ func (x *ParryPrompt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ParryPrompt.ProtoReflect.Descriptor instead.
 func (*ParryPrompt) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{234}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{241}
 }
 
 func (x *ParryPrompt) GetPendingDamageId() string {
@@ -28653,7 +29530,7 @@ type LegendaryResistancePrompt struct {
 
 func (x *LegendaryResistancePrompt) Reset() {
 	*x = LegendaryResistancePrompt{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[235]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[242]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28665,7 +29542,7 @@ func (x *LegendaryResistancePrompt) String() string {
 func (*LegendaryResistancePrompt) ProtoMessage() {}
 
 func (x *LegendaryResistancePrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[235]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[242]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28678,7 +29555,7 @@ func (x *LegendaryResistancePrompt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LegendaryResistancePrompt.ProtoReflect.Descriptor instead.
 func (*LegendaryResistancePrompt) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{235}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{242}
 }
 
 func (x *LegendaryResistancePrompt) GetOffers() []*LegendaryResistanceOffer {
@@ -28712,7 +29589,7 @@ type LegendaryResistanceOffer struct {
 
 func (x *LegendaryResistanceOffer) Reset() {
 	*x = LegendaryResistanceOffer{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[236]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[243]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28724,7 +29601,7 @@ func (x *LegendaryResistanceOffer) String() string {
 func (*LegendaryResistanceOffer) ProtoMessage() {}
 
 func (x *LegendaryResistanceOffer) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[236]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[243]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28737,7 +29614,7 @@ func (x *LegendaryResistanceOffer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LegendaryResistanceOffer.ProtoReflect.Descriptor instead.
 func (*LegendaryResistanceOffer) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{236}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{243}
 }
 
 func (x *LegendaryResistanceOffer) GetCombatantId() string {
@@ -28824,7 +29701,7 @@ type ManeuverReduceOption struct {
 
 func (x *ManeuverReduceOption) Reset() {
 	*x = ManeuverReduceOption{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[237]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[244]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28836,7 +29713,7 @@ func (x *ManeuverReduceOption) String() string {
 func (*ManeuverReduceOption) ProtoMessage() {}
 
 func (x *ManeuverReduceOption) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[237]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[244]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28849,7 +29726,7 @@ func (x *ManeuverReduceOption) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManeuverReduceOption.ProtoReflect.Descriptor instead.
 func (*ManeuverReduceOption) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{237}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{244}
 }
 
 func (x *ManeuverReduceOption) GetKey() string {
@@ -28904,7 +29781,7 @@ type DeflectMissilesPrompt struct {
 
 func (x *DeflectMissilesPrompt) Reset() {
 	*x = DeflectMissilesPrompt{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[238]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[245]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -28916,7 +29793,7 @@ func (x *DeflectMissilesPrompt) String() string {
 func (*DeflectMissilesPrompt) ProtoMessage() {}
 
 func (x *DeflectMissilesPrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[238]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[245]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -28929,7 +29806,7 @@ func (x *DeflectMissilesPrompt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeflectMissilesPrompt.ProtoReflect.Descriptor instead.
 func (*DeflectMissilesPrompt) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{238}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{245}
 }
 
 func (x *DeflectMissilesPrompt) GetAttackerLabel() string {
@@ -29002,7 +29879,7 @@ type DeflectMissilesThrowPrompt struct {
 
 func (x *DeflectMissilesThrowPrompt) Reset() {
 	*x = DeflectMissilesThrowPrompt{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[239]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[246]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29014,7 +29891,7 @@ func (x *DeflectMissilesThrowPrompt) String() string {
 func (*DeflectMissilesThrowPrompt) ProtoMessage() {}
 
 func (x *DeflectMissilesThrowPrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[239]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[246]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29027,7 +29904,7 @@ func (x *DeflectMissilesThrowPrompt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeflectMissilesThrowPrompt.ProtoReflect.Descriptor instead.
 func (*DeflectMissilesThrowPrompt) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{239}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{246}
 }
 
 func (x *DeflectMissilesThrowPrompt) GetKiLeft() int32 {
@@ -29077,7 +29954,7 @@ type FallingCreature struct {
 
 func (x *FallingCreature) Reset() {
 	*x = FallingCreature{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[240]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[247]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29089,7 +29966,7 @@ func (x *FallingCreature) String() string {
 func (*FallingCreature) ProtoMessage() {}
 
 func (x *FallingCreature) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[240]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[247]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29102,7 +29979,7 @@ func (x *FallingCreature) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FallingCreature.ProtoReflect.Descriptor instead.
 func (*FallingCreature) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{240}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{247}
 }
 
 func (x *FallingCreature) GetCombatantId() string {
@@ -29147,7 +30024,7 @@ type FeatherFallPrompt struct {
 
 func (x *FeatherFallPrompt) Reset() {
 	*x = FeatherFallPrompt{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[241]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[248]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29159,7 +30036,7 @@ func (x *FeatherFallPrompt) String() string {
 func (*FeatherFallPrompt) ProtoMessage() {}
 
 func (x *FeatherFallPrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[241]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[248]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29172,7 +30049,7 @@ func (x *FeatherFallPrompt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FeatherFallPrompt.ProtoReflect.Descriptor instead.
 func (*FeatherFallPrompt) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{241}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{248}
 }
 
 func (x *FeatherFallPrompt) GetFalling() []*FallingCreature {
@@ -29216,7 +30093,7 @@ type SlowFallPrompt struct {
 
 func (x *SlowFallPrompt) Reset() {
 	*x = SlowFallPrompt{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[242]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[249]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29228,7 +30105,7 @@ func (x *SlowFallPrompt) String() string {
 func (*SlowFallPrompt) ProtoMessage() {}
 
 func (x *SlowFallPrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[242]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[249]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29241,7 +30118,7 @@ func (x *SlowFallPrompt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SlowFallPrompt.ProtoReflect.Descriptor instead.
 func (*SlowFallPrompt) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{242}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{249}
 }
 
 func (x *SlowFallPrompt) GetFallFt() int32 {
@@ -29292,7 +30169,7 @@ type ConcentrationSavePrompt struct {
 
 func (x *ConcentrationSavePrompt) Reset() {
 	*x = ConcentrationSavePrompt{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[243]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[250]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29304,7 +30181,7 @@ func (x *ConcentrationSavePrompt) String() string {
 func (*ConcentrationSavePrompt) ProtoMessage() {}
 
 func (x *ConcentrationSavePrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[243]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[250]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29317,7 +30194,7 @@ func (x *ConcentrationSavePrompt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConcentrationSavePrompt.ProtoReflect.Descriptor instead.
 func (*ConcentrationSavePrompt) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{243}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{250}
 }
 
 func (x *ConcentrationSavePrompt) GetSpellKey() string {
@@ -29401,7 +30278,7 @@ type ContestPrompt struct {
 
 func (x *ContestPrompt) Reset() {
 	*x = ContestPrompt{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[244]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[251]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29413,7 +30290,7 @@ func (x *ContestPrompt) String() string {
 func (*ContestPrompt) ProtoMessage() {}
 
 func (x *ContestPrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[244]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[251]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29426,7 +30303,7 @@ func (x *ContestPrompt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContestPrompt.ProtoReflect.Descriptor instead.
 func (*ContestPrompt) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{244}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{251}
 }
 
 func (x *ContestPrompt) GetContestId() string {
@@ -29450,7 +30327,7 @@ type MasterCheckPrompt struct {
 
 func (x *MasterCheckPrompt) Reset() {
 	*x = MasterCheckPrompt{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[245]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[252]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29462,7 +30339,7 @@ func (x *MasterCheckPrompt) String() string {
 func (*MasterCheckPrompt) ProtoMessage() {}
 
 func (x *MasterCheckPrompt) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[245]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[252]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29475,7 +30352,7 @@ func (x *MasterCheckPrompt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MasterCheckPrompt.ProtoReflect.Descriptor instead.
 func (*MasterCheckPrompt) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{245}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{252}
 }
 
 func (x *MasterCheckPrompt) GetSummaryPt() string {
@@ -29565,7 +30442,7 @@ type AnswerReactionRequest struct {
 
 func (x *AnswerReactionRequest) Reset() {
 	*x = AnswerReactionRequest{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[246]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[253]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29577,7 +30454,7 @@ func (x *AnswerReactionRequest) String() string {
 func (*AnswerReactionRequest) ProtoMessage() {}
 
 func (x *AnswerReactionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[246]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[253]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29590,7 +30467,7 @@ func (x *AnswerReactionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerReactionRequest.ProtoReflect.Descriptor instead.
 func (*AnswerReactionRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{246}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{253}
 }
 
 func (x *AnswerReactionRequest) GetCampaignId() string {
@@ -29791,7 +30668,7 @@ type MarkReactionRollingRequest struct {
 
 func (x *MarkReactionRollingRequest) Reset() {
 	*x = MarkReactionRollingRequest{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[247]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[254]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29803,7 +30680,7 @@ func (x *MarkReactionRollingRequest) String() string {
 func (*MarkReactionRollingRequest) ProtoMessage() {}
 
 func (x *MarkReactionRollingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[247]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[254]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29816,7 +30693,7 @@ func (x *MarkReactionRollingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkReactionRollingRequest.ProtoReflect.Descriptor instead.
 func (*MarkReactionRollingRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{247}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{254}
 }
 
 func (x *MarkReactionRollingRequest) GetCampaignId() string {
@@ -29863,7 +30740,7 @@ type MarkReactionRollingResponse struct {
 
 func (x *MarkReactionRollingResponse) Reset() {
 	*x = MarkReactionRollingResponse{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[248]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[255]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29875,7 +30752,7 @@ func (x *MarkReactionRollingResponse) String() string {
 func (*MarkReactionRollingResponse) ProtoMessage() {}
 
 func (x *MarkReactionRollingResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[248]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[255]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29888,7 +30765,7 @@ func (x *MarkReactionRollingResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MarkReactionRollingResponse.ProtoReflect.Descriptor instead.
 func (*MarkReactionRollingResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{248}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{255}
 }
 
 func (x *MarkReactionRollingResponse) GetEncounter() *Encounter {
@@ -29921,7 +30798,7 @@ type AnswerReactionResponse struct {
 
 func (x *AnswerReactionResponse) Reset() {
 	*x = AnswerReactionResponse{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[249]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[256]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -29933,7 +30810,7 @@ func (x *AnswerReactionResponse) String() string {
 func (*AnswerReactionResponse) ProtoMessage() {}
 
 func (x *AnswerReactionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[249]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[256]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -29946,7 +30823,7 @@ func (x *AnswerReactionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerReactionResponse.ProtoReflect.Descriptor instead.
 func (*AnswerReactionResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{249}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{256}
 }
 
 func (x *AnswerReactionResponse) GetEncounter() *Encounter {
@@ -30023,7 +30900,7 @@ type ReactionResult struct {
 
 func (x *ReactionResult) Reset() {
 	*x = ReactionResult{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[250]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[257]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30035,7 +30912,7 @@ func (x *ReactionResult) String() string {
 func (*ReactionResult) ProtoMessage() {}
 
 func (x *ReactionResult) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[250]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[257]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30048,7 +30925,7 @@ func (x *ReactionResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReactionResult.ProtoReflect.Descriptor instead.
 func (*ReactionResult) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{250}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{257}
 }
 
 func (x *ReactionResult) GetKind() ReactionKind {
@@ -30284,7 +31161,7 @@ type SlowFallResult struct {
 
 func (x *SlowFallResult) Reset() {
 	*x = SlowFallResult{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[251]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[258]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30296,7 +31173,7 @@ func (x *SlowFallResult) String() string {
 func (*SlowFallResult) ProtoMessage() {}
 
 func (x *SlowFallResult) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[251]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[258]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30309,7 +31186,7 @@ func (x *SlowFallResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SlowFallResult.ProtoReflect.Descriptor instead.
 func (*SlowFallResult) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{251}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{258}
 }
 
 func (x *SlowFallResult) GetReduction() int32 {
@@ -30343,7 +31220,7 @@ type ParryResult struct {
 
 func (x *ParryResult) Reset() {
 	*x = ParryResult{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[252]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[259]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30355,7 +31232,7 @@ func (x *ParryResult) String() string {
 func (*ParryResult) ProtoMessage() {}
 
 func (x *ParryResult) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[252]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[259]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30368,7 +31245,7 @@ func (x *ParryResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ParryResult.ProtoReflect.Descriptor instead.
 func (*ParryResult) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{252}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{259}
 }
 
 func (x *ParryResult) GetStopped() bool {
@@ -30388,7 +31265,7 @@ type ShieldResult struct {
 
 func (x *ShieldResult) Reset() {
 	*x = ShieldResult{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[253]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[260]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30400,7 +31277,7 @@ func (x *ShieldResult) String() string {
 func (*ShieldResult) ProtoMessage() {}
 
 func (x *ShieldResult) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[253]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[260]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30413,7 +31290,7 @@ func (x *ShieldResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShieldResult.ProtoReflect.Descriptor instead.
 func (*ShieldResult) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{253}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{260}
 }
 
 func (x *ShieldResult) GetStopped() bool {
@@ -30433,7 +31310,7 @@ type UncannyDodgeResult struct {
 
 func (x *UncannyDodgeResult) Reset() {
 	*x = UncannyDodgeResult{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[254]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[261]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30445,7 +31322,7 @@ func (x *UncannyDodgeResult) String() string {
 func (*UncannyDodgeResult) ProtoMessage() {}
 
 func (x *UncannyDodgeResult) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[254]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[261]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30458,7 +31335,7 @@ func (x *UncannyDodgeResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UncannyDodgeResult.ProtoReflect.Descriptor instead.
 func (*UncannyDodgeResult) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{254}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{261}
 }
 
 func (x *UncannyDodgeResult) GetDamageBefore() int32 {
@@ -30490,7 +31367,7 @@ type HellishRebukeResult struct {
 
 func (x *HellishRebukeResult) Reset() {
 	*x = HellishRebukeResult{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[255]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[262]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30502,7 +31379,7 @@ func (x *HellishRebukeResult) String() string {
 func (*HellishRebukeResult) ProtoMessage() {}
 
 func (x *HellishRebukeResult) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[255]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[262]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30515,7 +31392,7 @@ func (x *HellishRebukeResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HellishRebukeResult.ProtoReflect.Descriptor instead.
 func (*HellishRebukeResult) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{255}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{262}
 }
 
 func (x *HellishRebukeResult) GetSave() *DiceRoll {
@@ -30576,7 +31453,7 @@ type CounterspellResult struct {
 
 func (x *CounterspellResult) Reset() {
 	*x = CounterspellResult{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[256]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[263]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30588,7 +31465,7 @@ func (x *CounterspellResult) String() string {
 func (*CounterspellResult) ProtoMessage() {}
 
 func (x *CounterspellResult) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[256]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[263]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30601,7 +31478,7 @@ func (x *CounterspellResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CounterspellResult.ProtoReflect.Descriptor instead.
 func (*CounterspellResult) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{256}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{263}
 }
 
 func (x *CounterspellResult) GetCountered() bool {
@@ -30663,7 +31540,7 @@ type CuttingWordsResult struct {
 
 func (x *CuttingWordsResult) Reset() {
 	*x = CuttingWordsResult{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[257]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[264]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30675,7 +31552,7 @@ func (x *CuttingWordsResult) String() string {
 func (*CuttingWordsResult) ProtoMessage() {}
 
 func (x *CuttingWordsResult) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[257]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[264]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30688,7 +31565,7 @@ func (x *CuttingWordsResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CuttingWordsResult.ProtoReflect.Descriptor instead.
 func (*CuttingWordsResult) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{257}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{264}
 }
 
 func (x *CuttingWordsResult) GetDie() *DiceRoll {
@@ -30729,7 +31606,7 @@ type ProtectionResult struct {
 
 func (x *ProtectionResult) Reset() {
 	*x = ProtectionResult{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[258]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[265]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30741,7 +31618,7 @@ func (x *ProtectionResult) String() string {
 func (*ProtectionResult) ProtoMessage() {}
 
 func (x *ProtectionResult) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[258]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[265]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30754,7 +31631,7 @@ func (x *ProtectionResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProtectionResult.ProtoReflect.Descriptor instead.
 func (*ProtectionResult) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{258}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{265}
 }
 
 // LegendaryResistanceResult: the creatures whose failed save the master turned into a success.
@@ -30767,7 +31644,7 @@ type LegendaryResistanceResult struct {
 
 func (x *LegendaryResistanceResult) Reset() {
 	*x = LegendaryResistanceResult{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[259]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[266]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30779,7 +31656,7 @@ func (x *LegendaryResistanceResult) String() string {
 func (*LegendaryResistanceResult) ProtoMessage() {}
 
 func (x *LegendaryResistanceResult) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[259]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[266]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30792,7 +31669,7 @@ func (x *LegendaryResistanceResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LegendaryResistanceResult.ProtoReflect.Descriptor instead.
 func (*LegendaryResistanceResult) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{259}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{266}
 }
 
 func (x *LegendaryResistanceResult) GetCombatantIds() []string {
@@ -30815,7 +31692,7 @@ type ManeuverReduceResult struct {
 
 func (x *ManeuverReduceResult) Reset() {
 	*x = ManeuverReduceResult{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[260]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[267]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30827,7 +31704,7 @@ func (x *ManeuverReduceResult) String() string {
 func (*ManeuverReduceResult) ProtoMessage() {}
 
 func (x *ManeuverReduceResult) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[260]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[267]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30840,7 +31717,7 @@ func (x *ManeuverReduceResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ManeuverReduceResult.ProtoReflect.Descriptor instead.
 func (*ManeuverReduceResult) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{260}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{267}
 }
 
 func (x *ManeuverReduceResult) GetManeuverKey() string {
@@ -30891,7 +31768,7 @@ type DeflectMissilesResult struct {
 
 func (x *DeflectMissilesResult) Reset() {
 	*x = DeflectMissilesResult{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[261]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[268]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30903,7 +31780,7 @@ func (x *DeflectMissilesResult) String() string {
 func (*DeflectMissilesResult) ProtoMessage() {}
 
 func (x *DeflectMissilesResult) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[261]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[268]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30916,7 +31793,7 @@ func (x *DeflectMissilesResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeflectMissilesResult.ProtoReflect.Descriptor instead.
 func (*DeflectMissilesResult) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{261}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{268}
 }
 
 func (x *DeflectMissilesResult) GetReduction() *DiceRoll {
@@ -30964,7 +31841,7 @@ type FeatherFallResult struct {
 
 func (x *FeatherFallResult) Reset() {
 	*x = FeatherFallResult{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[262]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[269]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -30976,7 +31853,7 @@ func (x *FeatherFallResult) String() string {
 func (*FeatherFallResult) ProtoMessage() {}
 
 func (x *FeatherFallResult) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[262]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[269]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -30989,7 +31866,7 @@ func (x *FeatherFallResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FeatherFallResult.ProtoReflect.Descriptor instead.
 func (*FeatherFallResult) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{262}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{269}
 }
 
 func (x *FeatherFallResult) GetSavedIds() []string {
@@ -31045,7 +31922,7 @@ type ResolveConcentrationSaveRequest struct {
 
 func (x *ResolveConcentrationSaveRequest) Reset() {
 	*x = ResolveConcentrationSaveRequest{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[263]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[270]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31057,7 +31934,7 @@ func (x *ResolveConcentrationSaveRequest) String() string {
 func (*ResolveConcentrationSaveRequest) ProtoMessage() {}
 
 func (x *ResolveConcentrationSaveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[263]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[270]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31070,7 +31947,7 @@ func (x *ResolveConcentrationSaveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveConcentrationSaveRequest.ProtoReflect.Descriptor instead.
 func (*ResolveConcentrationSaveRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{263}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{270}
 }
 
 func (x *ResolveConcentrationSaveRequest) GetCampaignId() string {
@@ -31244,7 +32121,7 @@ type ResolveConcentrationSaveResponse struct {
 
 func (x *ResolveConcentrationSaveResponse) Reset() {
 	*x = ResolveConcentrationSaveResponse{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[264]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[271]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31256,7 +32133,7 @@ func (x *ResolveConcentrationSaveResponse) String() string {
 func (*ResolveConcentrationSaveResponse) ProtoMessage() {}
 
 func (x *ResolveConcentrationSaveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[264]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[271]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31269,7 +32146,7 @@ func (x *ResolveConcentrationSaveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolveConcentrationSaveResponse.ProtoReflect.Descriptor instead.
 func (*ResolveConcentrationSaveResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{264}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{271}
 }
 
 func (x *ResolveConcentrationSaveResponse) GetEncounter() *Encounter {
@@ -31331,7 +32208,7 @@ type ConcentrationSaveResult struct {
 
 func (x *ConcentrationSaveResult) Reset() {
 	*x = ConcentrationSaveResult{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[265]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[272]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31343,7 +32220,7 @@ func (x *ConcentrationSaveResult) String() string {
 func (*ConcentrationSaveResult) ProtoMessage() {}
 
 func (x *ConcentrationSaveResult) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[265]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[272]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31356,7 +32233,7 @@ func (x *ConcentrationSaveResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConcentrationSaveResult.ProtoReflect.Descriptor instead.
 func (*ConcentrationSaveResult) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{265}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{272}
 }
 
 func (x *ConcentrationSaveResult) GetSave() *DiceRoll {
@@ -31435,7 +32312,7 @@ type RequestRollModeRequest struct {
 
 func (x *RequestRollModeRequest) Reset() {
 	*x = RequestRollModeRequest{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[266]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[273]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31447,7 +32324,7 @@ func (x *RequestRollModeRequest) String() string {
 func (*RequestRollModeRequest) ProtoMessage() {}
 
 func (x *RequestRollModeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[266]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[273]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31460,7 +32337,7 @@ func (x *RequestRollModeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestRollModeRequest.ProtoReflect.Descriptor instead.
 func (*RequestRollModeRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{266}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{273}
 }
 
 func (x *RequestRollModeRequest) GetCampaignId() string {
@@ -31530,7 +32407,7 @@ type RequestRollModeResponse struct {
 
 func (x *RequestRollModeResponse) Reset() {
 	*x = RequestRollModeResponse{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[267]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[274]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31542,7 +32419,7 @@ func (x *RequestRollModeResponse) String() string {
 func (*RequestRollModeResponse) ProtoMessage() {}
 
 func (x *RequestRollModeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[267]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[274]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31555,7 +32432,7 @@ func (x *RequestRollModeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestRollModeResponse.ProtoReflect.Descriptor instead.
 func (*RequestRollModeResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{267}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{274}
 }
 
 func (x *RequestRollModeResponse) GetEncounter() *Encounter {
@@ -31588,7 +32465,7 @@ type AnswerRollModeRequestRequest struct {
 
 func (x *AnswerRollModeRequestRequest) Reset() {
 	*x = AnswerRollModeRequestRequest{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[268]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[275]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31600,7 +32477,7 @@ func (x *AnswerRollModeRequestRequest) String() string {
 func (*AnswerRollModeRequestRequest) ProtoMessage() {}
 
 func (x *AnswerRollModeRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[268]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[275]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31613,7 +32490,7 @@ func (x *AnswerRollModeRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerRollModeRequestRequest.ProtoReflect.Descriptor instead.
 func (*AnswerRollModeRequestRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{268}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{275}
 }
 
 func (x *AnswerRollModeRequestRequest) GetCampaignId() string {
@@ -31661,7 +32538,7 @@ type AnswerRollModeRequestResponse struct {
 
 func (x *AnswerRollModeRequestResponse) Reset() {
 	*x = AnswerRollModeRequestResponse{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[269]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[276]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31673,7 +32550,7 @@ func (x *AnswerRollModeRequestResponse) String() string {
 func (*AnswerRollModeRequestResponse) ProtoMessage() {}
 
 func (x *AnswerRollModeRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[269]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[276]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31686,7 +32563,7 @@ func (x *AnswerRollModeRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerRollModeRequestResponse.ProtoReflect.Descriptor instead.
 func (*AnswerRollModeRequestResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{269}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{276}
 }
 
 func (x *AnswerRollModeRequestResponse) GetEncounter() *Encounter {
@@ -31709,7 +32586,7 @@ type CancelRollModeRequestRequest struct {
 
 func (x *CancelRollModeRequestRequest) Reset() {
 	*x = CancelRollModeRequestRequest{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[270]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[277]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31721,7 +32598,7 @@ func (x *CancelRollModeRequestRequest) String() string {
 func (*CancelRollModeRequestRequest) ProtoMessage() {}
 
 func (x *CancelRollModeRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[270]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[277]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31734,7 +32611,7 @@ func (x *CancelRollModeRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelRollModeRequestRequest.ProtoReflect.Descriptor instead.
 func (*CancelRollModeRequestRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{270}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{277}
 }
 
 func (x *CancelRollModeRequestRequest) GetCampaignId() string {
@@ -31775,7 +32652,7 @@ type CancelRollModeRequestResponse struct {
 
 func (x *CancelRollModeRequestResponse) Reset() {
 	*x = CancelRollModeRequestResponse{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[271]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[278]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31787,7 +32664,7 @@ func (x *CancelRollModeRequestResponse) String() string {
 func (*CancelRollModeRequestResponse) ProtoMessage() {}
 
 func (x *CancelRollModeRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[271]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[278]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31800,7 +32677,7 @@ func (x *CancelRollModeRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelRollModeRequestResponse.ProtoReflect.Descriptor instead.
 func (*CancelRollModeRequestResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{271}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{278}
 }
 
 func (x *CancelRollModeRequestResponse) GetEncounter() *Encounter {
@@ -31827,7 +32704,7 @@ type RemoveDamagePartRequest struct {
 
 func (x *RemoveDamagePartRequest) Reset() {
 	*x = RemoveDamagePartRequest{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[272]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[279]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31839,7 +32716,7 @@ func (x *RemoveDamagePartRequest) String() string {
 func (*RemoveDamagePartRequest) ProtoMessage() {}
 
 func (x *RemoveDamagePartRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[272]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[279]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31852,7 +32729,7 @@ func (x *RemoveDamagePartRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveDamagePartRequest.ProtoReflect.Descriptor instead.
 func (*RemoveDamagePartRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{272}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{279}
 }
 
 func (x *RemoveDamagePartRequest) GetCampaignId() string {
@@ -31908,7 +32785,7 @@ type RemoveDamagePartResponse struct {
 
 func (x *RemoveDamagePartResponse) Reset() {
 	*x = RemoveDamagePartResponse{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[273]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[280]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31920,7 +32797,7 @@ func (x *RemoveDamagePartResponse) String() string {
 func (*RemoveDamagePartResponse) ProtoMessage() {}
 
 func (x *RemoveDamagePartResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[273]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[280]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31933,7 +32810,7 @@ func (x *RemoveDamagePartResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveDamagePartResponse.ProtoReflect.Descriptor instead.
 func (*RemoveDamagePartResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{273}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{280}
 }
 
 func (x *RemoveDamagePartResponse) GetEncounter() *Encounter {
@@ -31965,7 +32842,7 @@ type AnswerRageEndRequest struct {
 
 func (x *AnswerRageEndRequest) Reset() {
 	*x = AnswerRageEndRequest{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[274]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[281]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -31977,7 +32854,7 @@ func (x *AnswerRageEndRequest) String() string {
 func (*AnswerRageEndRequest) ProtoMessage() {}
 
 func (x *AnswerRageEndRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[274]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[281]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -31990,7 +32867,7 @@ func (x *AnswerRageEndRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerRageEndRequest.ProtoReflect.Descriptor instead.
 func (*AnswerRageEndRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{274}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{281}
 }
 
 func (x *AnswerRageEndRequest) GetCampaignId() string {
@@ -32038,7 +32915,7 @@ type AnswerRageEndResponse struct {
 
 func (x *AnswerRageEndResponse) Reset() {
 	*x = AnswerRageEndResponse{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[275]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[282]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -32050,7 +32927,7 @@ func (x *AnswerRageEndResponse) String() string {
 func (*AnswerRageEndResponse) ProtoMessage() {}
 
 func (x *AnswerRageEndResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[275]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[282]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -32063,7 +32940,7 @@ func (x *AnswerRageEndResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerRageEndResponse.ProtoReflect.Descriptor instead.
 func (*AnswerRageEndResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{275}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{282}
 }
 
 func (x *AnswerRageEndResponse) GetEncounter() *Encounter {
@@ -32086,7 +32963,7 @@ type EndRageRequest struct {
 
 func (x *EndRageRequest) Reset() {
 	*x = EndRageRequest{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[276]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[283]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -32098,7 +32975,7 @@ func (x *EndRageRequest) String() string {
 func (*EndRageRequest) ProtoMessage() {}
 
 func (x *EndRageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[276]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[283]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -32111,7 +32988,7 @@ func (x *EndRageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndRageRequest.ProtoReflect.Descriptor instead.
 func (*EndRageRequest) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{276}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{283}
 }
 
 func (x *EndRageRequest) GetCampaignId() string {
@@ -32152,7 +33029,7 @@ type EndRageResponse struct {
 
 func (x *EndRageResponse) Reset() {
 	*x = EndRageResponse{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[277]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[284]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -32164,7 +33041,7 @@ func (x *EndRageResponse) String() string {
 func (*EndRageResponse) ProtoMessage() {}
 
 func (x *EndRageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[277]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[284]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -32177,7 +33054,7 @@ func (x *EndRageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndRageResponse.ProtoReflect.Descriptor instead.
 func (*EndRageResponse) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{277}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{284}
 }
 
 func (x *EndRageResponse) GetEncounter() *Encounter {
@@ -32219,7 +33096,7 @@ type CombatLogFeatureUsed struct {
 
 func (x *CombatLogFeatureUsed) Reset() {
 	*x = CombatLogFeatureUsed{}
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[278]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[285]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -32231,7 +33108,7 @@ func (x *CombatLogFeatureUsed) String() string {
 func (*CombatLogFeatureUsed) ProtoMessage() {}
 
 func (x *CombatLogFeatureUsed) ProtoReflect() protoreflect.Message {
-	mi := &file_meurpg_play_v1_combat_proto_msgTypes[278]
+	mi := &file_meurpg_play_v1_combat_proto_msgTypes[285]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -32244,7 +33121,7 @@ func (x *CombatLogFeatureUsed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombatLogFeatureUsed.ProtoReflect.Descriptor instead.
 func (*CombatLogFeatureUsed) Descriptor() ([]byte, []int) {
-	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{278}
+	return file_meurpg_play_v1_combat_proto_rawDescGZIP(), []int{285}
 }
 
 func (x *CombatLogFeatureUsed) GetFeatureKey() string {
@@ -32392,7 +33269,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x02dc\x18\x03 \x01(\x05R\x02dc\x124\n" +
 	"\x05cause\x18\x04 \x01(\x0e2\x1e.meurpg.play.v1.MountSaveCauseR\x05cause\x12,\n" +
 	"\x04mode\x18\x05 \x01(\x0e2\x18.meurpg.play.v1.RollModeR\x04mode\x12\x1b\n" +
-	"\tauto_fail\x18\x06 \x01(\bR\bautoFail\"\xd2\b\n" +
+	"\tauto_fail\x18\x06 \x01(\bR\bautoFail\"\x97\v\n" +
 	"\tSpellZone\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tspell_key\x18\x02 \x01(\tR\bspellKey\x12\"\n" +
@@ -32426,9 +33303,19 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x05notes\x18\x17 \x03(\tR\x05notes\x12!\n" +
 	"\foccupant_ids\x18\x18 \x03(\tR\voccupantIds\x12D\n" +
 	"\x0fburning_squares\x18\x19 \x03(\v2\x1b.meurpg.play.v1.SpellOriginR\x0eburningSquares\x125\n" +
-	"\twall_side\x18\x1a \x01(\x0e2\x18.meurpg.play.v1.WallSideR\bwallSideB\n" +
+	"\twall_side\x18\x1a \x01(\x0e2\x18.meurpg.play.v1.WallSideR\bwallSide\x12\"\n" +
+	"\rmove_range_ft\x18\x1b \x01(\x05R\vmoveRangeFt\x12!\n" +
+	"\fmove_offered\x18\x1c \x01(\bR\vmoveOffered\x12I\n" +
+	"\fmove_blocked\x18\x1d \x01(\x0e2&.meurpg.play.v1.EncounterBlockedReasonR\vmoveBlocked\x12\x19\n" +
+	"\bnear_ids\x18\x1e \x03(\tR\anearIds\x12>\n" +
+	"\fnear_squares\x18\x1f \x03(\v2\x1b.meurpg.play.v1.SpellOriginR\vnearSquares\x12\x1d\n" +
 	"\n" +
-	"\b_save_dc\"\xf4\x02\n" +
+	"spared_ids\x18  \x03(\tR\tsparedIds\x12\x1d\n" +
+	"\n" +
+	"caught_ids\x18! \x03(\tR\tcaughtIds\x12\x18\n" +
+	"\acatches\x18\" \x03(\tR\acatchesB\n" +
+	"\n" +
+	"\b_save_dc\"\xcb\x03\n" +
 	"\rHitRiderOffer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x120\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1c.meurpg.play.v1.HitRiderKindR\x04kind\x12\x1f\n" +
@@ -32443,14 +33330,18 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\rcondition_key\x18\t \x01(\tR\fconditionKey\x12*\n" +
 	"\x11condition_name_pt\x18\n" +
 	" \x01(\tR\x0fconditionNamePt\x12\x1b\n" +
-	"\tescape_dc\x18\v \x01(\x05R\bescapeDc\"\xd4\x01\n" +
+	"\tescape_dc\x18\v \x01(\x05R\bescapeDc\x12\x12\n" +
+	"\x04text\x18\x12 \x01(\tR\x04text\x12$\n" +
+	"\x0etarget_at_zero\x18\x13 \x01(\bR\ftargetAtZero\x12\x1b\n" +
+	"\tno_damage\x18\x14 \x01(\bR\bnoDamage\"\x99\x02\n" +
 	"\x12UseHitRiderRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12!\n" +
 	"\fencounter_id\x18\x02 \x01(\tR\vencounterId\x12\x19\n" +
 	"\brider_id\x18\x03 \x01(\tR\ariderId\x126\n" +
 	"\x06choice\x18\x04 \x01(\x0e2\x1e.meurpg.play.v1.HitRiderChoiceR\x06choice\x12'\n" +
-	"\x0fidempotency_key\x18\x05 \x01(\tR\x0eidempotencyKey\"N\n" +
+	"\x0fidempotency_key\x18\x05 \x01(\tR\x0eidempotencyKey\x12C\n" +
+	"\x0fconfirmed_rules\x18\a \x03(\x0e2\x1a.meurpg.play.v1.MasterRuleR\x0econfirmedRules\"N\n" +
 	"\x13UseHitRiderResponse\x127\n" +
 	"\tencounter\x18\x01 \x01(\v2\x19.meurpg.play.v1.EncounterR\tencounter\"\xac\x03\n" +
 	"\x18UseCreatureActionRequest\x12\x1f\n" +
@@ -32810,11 +33701,13 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\bmonsters\x18\a \x03(\v2\x1c.meurpg.play.v1.MonsterGroupR\bmonsters\x12N\n" +
 	"\x12monster_hit_points\x18\b \x01(\x0e2 .meurpg.play.v1.MonsterHitPointsR\x10monsterHitPoints\x12,\n" +
 	"\x0fmonsters_hidden\x18\t \x01(\bH\x00R\x0emonstersHidden\x88\x01\x01B\x12\n" +
-	"\x10_monsters_hidden\"[\n" +
+	"\x10_monsters_hidden\"\x83\x01\n" +
 	"\fMonsterGroup\x12!\n" +
 	"\fcreature_key\x18\x01 \x01(\tR\vcreatureKey\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x05R\x05count\x12\x12\n" +
-	"\x04name\x18\x03 \x01(\tR\x04name\"Z\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x1b\n" +
+	"\x06hidden\x18\x04 \x01(\bH\x00R\x06hidden\x88\x01\x01B\t\n" +
+	"\a_hidden\"Z\n" +
 	"\x15GetStartRosterRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12 \n" +
@@ -33167,7 +34060,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\fcounted_dice\x18\v \x03(\v2\x1a.meurpg.play.v1.CountedDieR\vcountedDice\x127\n" +
 	"\n" +
 	"extra_dice\x18d \x03(\v2\x18.meurpg.play.v1.ExtraDieR\textraDiceB\r\n" +
-	"\v_treated_as\"\xa7\v\n" +
+	"\v_treated_as\"\xe2\v\n" +
 	"\rPendingDamage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vattacker_id\x18\x02 \x01(\tR\n" +
@@ -33208,7 +34101,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x17awaited_damage_type_key\x18\x1f \x01(\tR\x14awaitedDamageTypeKey\x121\n" +
 	"\x15effect_source_name_pt\x18d \x01(\tR\x12effectSourceNamePt\x12$\n" +
 	"\x0eaction_name_pt\x18e \x01(\tR\factionNamePt\x12A\n" +
-	"\rinstant_death\x18  \x01(\v2\x1c.meurpg.play.v1.InstantDeathR\finstantDeathB\x11\n" +
+	"\rinstant_death\x18  \x01(\v2\x1c.meurpg.play.v1.InstantDeathR\finstantDeath\x129\n" +
+	"\x06figure\x18i \x01(\x0e2!.meurpg.rules.v1.DamageFigureKindR\x06figureB\x11\n" +
 	"\x0f_applied_amountB\x13\n" +
 	"\x11_concentration_dcB\x15\n" +
 	"\x13_amount_after_steps\"U\n" +
@@ -33220,7 +34114,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12!\n" +
 	"\fencounter_id\x18\x02 \x01(\tR\vencounterId\x12!\n" +
-	"\fcombatant_id\x18\x03 \x01(\tR\vcombatantId\"\xeb\a\n" +
+	"\fcombatant_id\x18\x03 \x01(\tR\vcombatantId\"\x85\t\n" +
 	"\x16GetTurnOptionsResponse\x126\n" +
 	"\aoptions\x18\x01 \x01(\v2\x1c.meurpg.rules.v1.TurnOptionsR\aoptions\x12\x1b\n" +
 	"\tyour_turn\x18\x02 \x01(\bR\byourTurn\x12D\n" +
@@ -33235,7 +34129,10 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\fextra_action\x18e \x01(\v2!.meurpg.play.v1.ExtraActionOptionR\vextraAction\x12F\n" +
 	"\rmaneuver_dice\x18f \x03(\v2!.meurpg.play.v1.ManeuverDieOptionR\fmaneuverDice\x12H\n" +
 	"\x0ffeature_targets\x18g \x03(\v2\x1f.meurpg.play.v1.ResourceTargetsR\x0efeatureTargets\x12]\n" +
-	"\x17creature_action_targets\x18h \x03(\v2%.meurpg.play.v1.CreatureActionTargetsR\x15creatureActionTargets\"\x86\x01\n" +
+	"\x17creature_action_targets\x18h \x03(\v2%.meurpg.play.v1.CreatureActionTargetsR\x15creatureActionTargets\x12C\n" +
+	"\x0fnpc_spell_slots\x18i \x03(\v2\x1b.meurpg.rules.v1.SlotChoiceR\rnpcSpellSlots\x128\n" +
+	"\x16npc_spell_attack_bonus\x18j \x01(\x05H\x00R\x13npcSpellAttackBonus\x88\x01\x01B\x19\n" +
+	"\x17_npc_spell_attack_bonus\"\x86\x01\n" +
 	"\x11ManeuverDieOption\x12*\n" +
 	"\x03die\x18\x01 \x01(\v2\x18.meurpg.rules.v1.RollDieR\x03die\x12(\n" +
 	"\x10resource_name_pt\x18\x02 \x01(\tR\x0eresourceNamePt\x12\x1b\n" +
@@ -33246,7 +34143,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\atargets\x18\x02 \x03(\v2\x1e.meurpg.play.v1.ResourceTargetR\atargets\"u\n" +
 	"\x0eResourceTarget\x125\n" +
 	"\x06target\x18\x01 \x01(\v2\x1d.meurpg.play.v1.TargetInReachR\x06target\x12,\n" +
-	"\x12disabled_reason_pt\x18\x02 \x01(\tR\x10disabledReasonPt\"\xed\x04\n" +
+	"\x12disabled_reason_pt\x18\x02 \x01(\tR\x10disabledReasonPt\"\xcf\x05\n" +
 	"\fSpellTargets\x12\x1b\n" +
 	"\tspell_key\x18\x01 \x01(\tR\bspellKey\x127\n" +
 	"\atargets\x18\x02 \x03(\v2\x1d.meurpg.play.v1.TargetInReachR\atargets\x12\x1f\n" +
@@ -33264,19 +34161,24 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	" \x01(\x05R\vareaWidthFt\x12\x19\n" +
 	"\brange_ft\x18\v \x01(\x05R\arangeFt\x12*\n" +
 	"\x11teleport_range_ft\x18\f \x01(\x05R\x0fteleportRangeFt\x12H\n" +
-	"\x0eweapon_bonuses\x18\r \x03(\v2!.meurpg.play.v1.WeaponBonusAtSlotR\rweaponBonuses\"B\n" +
+	"\x0eweapon_bonuses\x18\r \x03(\v2!.meurpg.play.v1.WeaponBonusAtSlotR\rweaponBonuses\x12\x1d\n" +
+	"\n" +
+	"keeps_area\x18\x0e \x01(\bR\tkeepsArea\x12(\n" +
+	"\x10cast_hits_nobody\x18\x0f \x01(\bR\x0ecastHitsNobody\x12\x17\n" +
+	"\anear_ft\x18\x10 \x01(\x05R\x06nearFt\"B\n" +
 	"\vDartsAtSlot\x12\x1d\n" +
 	"\n" +
 	"slot_level\x18\x01 \x01(\x05R\tslotLevel\x12\x14\n" +
-	"\x05darts\x18\x02 \x01(\x05R\x05darts\"g\n" +
+	"\x05darts\x18\x02 \x01(\x05R\x05darts\"\x82\x01\n" +
 	"\rAttackTargets\x12\x1d\n" +
 	"\n" +
 	"attack_key\x18\x01 \x01(\tR\tattackKey\x127\n" +
-	"\atargets\x18\x02 \x03(\v2\x1d.meurpg.play.v1.TargetInReachR\atargets\"o\n" +
+	"\atargets\x18\x02 \x03(\v2\x1d.meurpg.play.v1.TargetInReachR\atargets\x12\x19\n" +
+	"\bheld_ids\x18\x04 \x03(\tR\aheldIds\"o\n" +
 	"\x15CreatureActionTargets\x12\x1d\n" +
 	"\n" +
 	"action_key\x18\x01 \x01(\tR\tactionKey\x127\n" +
-	"\atargets\x18\x02 \x03(\v2\x1d.meurpg.play.v1.TargetInReachR\atargets\"\xcd\x05\n" +
+	"\atargets\x18\x02 \x03(\v2\x1d.meurpg.play.v1.TargetInReachR\atargets\"\xf2\x05\n" +
 	"\rTargetInReach\x12!\n" +
 	"\fcombatant_id\x18\x01 \x01(\tR\vcombatantId\x12\x14\n" +
 	"\x05label\x18\x02 \x01(\tR\x05label\x124\n" +
@@ -33297,7 +34199,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"duplicates\x18\x0e \x01(\x05R\n" +
 	"duplicates\x12%\n" +
 	"\x0eduplicate_from\x18\x0f \x01(\x05R\rduplicateFrom\x12C\n" +
-	"\x0eweapon_choices\x18\x10 \x03(\v2\x1c.meurpg.play.v1.WeaponChoiceR\rweaponChoicesB\x0e\n" +
+	"\x0eweapon_choices\x18\x10 \x03(\v2\x1c.meurpg.play.v1.WeaponChoiceR\rweaponChoices\x12#\n" +
+	"\rthrown_figure\x18\x11 \x01(\bR\fthrownFigureB\x0e\n" +
 	"\f_distance_ft\"U\n" +
 	"\fWeaponChoice\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x17\n" +
@@ -33306,7 +34209,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x11WeaponBonusAtSlot\x12\x1d\n" +
 	"\n" +
 	"slot_level\x18\x01 \x01(\x05R\tslotLevel\x12\x14\n" +
-	"\x05bonus\x18\x02 \x01(\x05R\x05bonus\"\xb0\b\n" +
+	"\x05bonus\x18\x02 \x01(\x05R\x05bonus\"\xfb\b\n" +
 	"\x11RollAttackRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12!\n" +
@@ -33339,8 +34242,10 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"spendFavor\x12C\n" +
 	"\x0fconfirmed_rules\x18k \x03(\x0e2\x1a.meurpg.play.v1.MasterRuleR\x0econfirmedRules\x12,\n" +
 	"\x12duplicate_d20_face\x18l \x01(\x05R\x10duplicateD20Face\x12A\n" +
-	"\rduplicate_pin\x18m \x01(\v2\x1c.meurpg.play.v1.DuplicatePinR\fduplicatePinB\x06\n" +
-	"\x04roll\"\x82\x01\n" +
+	"\rduplicate_pin\x18m \x01(\v2\x1c.meurpg.play.v1.DuplicatePinR\fduplicatePin\x12>\n" +
+	"\x06figure\x18n \x01(\x0e2!.meurpg.rules.v1.DamageFigureKindH\x01R\x06figure\x88\x01\x01B\x06\n" +
+	"\x04rollB\t\n" +
+	"\a_figure\"\x82\x01\n" +
 	"\x0ePowerAttackPin\x12\x17\n" +
 	"\aname_pt\x18\x01 \x01(\tR\x06namePt\x12\x18\n" +
 	"\apenalty\x18\x02 \x01(\x05R\apenalty\x12!\n" +
@@ -33678,14 +34583,52 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x04side\x18\x04 \x01(\x0e2\x18.meurpg.play.v1.WallSideR\x04side\"w\n" +
 	"\tSpellArea\x123\n" +
 	"\x06origin\x18\x01 \x01(\v2\x1b.meurpg.play.v1.SpellOriginR\x06origin\x125\n" +
-	"\asquares\x18\x02 \x03(\v2\x1b.meurpg.play.v1.SpellOriginR\asquares\"\xd1\x01\n" +
+	"\asquares\x18\x02 \x03(\v2\x1b.meurpg.play.v1.SpellOriginR\asquares\"\xf5\x02\n" +
 	"\x14MoveSpellZoneRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12!\n" +
 	"\fencounter_id\x18\x02 \x01(\tR\vencounterId\x12\x17\n" +
 	"\azone_id\x18\x03 \x01(\tR\x06zoneId\x123\n" +
 	"\x06origin\x18\x04 \x01(\v2\x1b.meurpg.play.v1.SpellOriginR\x06origin\x12'\n" +
-	"\x0fidempotency_key\x18\x05 \x01(\tR\x0eidempotencyKey\"\x9b\x01\n" +
+	"\x0fidempotency_key\x18\x05 \x01(\tR\x0eidempotencyKey\x12\x1b\n" +
+	"\tby_caster\x18\x06 \x01(\bR\bbyCaster\x12#\n" +
+	"\rcombatant_ids\x18\a \x03(\tR\fcombatantIds\x12\x1b\n" +
+	"\trammed_id\x18\b \x01(\tR\brammedId\x12C\n" +
+	"\x0fconfirmed_rules\x18\t \x03(\x0e2\x1a.meurpg.play.v1.MasterRuleR\x0econfirmedRules\"H\n" +
+	"\x0fSpellZoneMember\x12!\n" +
+	"\fcombatant_id\x18\x01 \x01(\tR\vcombatantId\x12\x12\n" +
+	"\x04near\x18\x02 \x01(\bR\x04near\"\x92\x02\n" +
+	"\x1aSetSpellZoneMembersRequest\x12\x1f\n" +
+	"\vcampaign_id\x18\x01 \x01(\tR\n" +
+	"campaignId\x12!\n" +
+	"\fencounter_id\x18\x02 \x01(\tR\vencounterId\x12\x17\n" +
+	"\azone_id\x18\x03 \x01(\tR\x06zoneId\x129\n" +
+	"\amembers\x18\x04 \x03(\v2\x1f.meurpg.play.v1.SpellZoneMemberR\amembers\x12'\n" +
+	"\x0fidempotency_key\x18\x05 \x01(\tR\x0eidempotencyKey\x123\n" +
+	"\x04seen\x18\x06 \x03(\v2\x1f.meurpg.play.v1.SpellZoneMemberR\x04seen\"\x92\x01\n" +
+	"\x1bSetSpellZoneMembersResponse\x127\n" +
+	"\tencounter\x18\x01 \x01(\v2\x19.meurpg.play.v1.EncounterR\tencounter\x12:\n" +
+	"\x05added\x18\x02 \x03(\v2$.meurpg.play.v1.SpellZoneMemberAddedR\x05added\"{\n" +
+	"\x14SpellZoneMemberAdded\x12!\n" +
+	"\fcombatant_id\x18\x01 \x01(\tR\vcombatantId\x12@\n" +
+	"\aoutcome\x18\x02 \x01(\x0e2&.meurpg.play.v1.SpellZoneMemberOutcomeR\aoutcome\"\xcc\x01\n" +
+	"\x1bPreviewSpellZoneMoveRequest\x12\x1f\n" +
+	"\vcampaign_id\x18\x01 \x01(\tR\n" +
+	"campaignId\x12!\n" +
+	"\fencounter_id\x18\x02 \x01(\tR\vencounterId\x12\x17\n" +
+	"\azone_id\x18\x03 \x01(\tR\x06zoneId\x123\n" +
+	"\x06origin\x18\x04 \x01(\v2\x1b.meurpg.play.v1.SpellOriginR\x06origin\x12\x1b\n" +
+	"\tby_caster\x18\x05 \x01(\bR\bbyCaster\"\xcf\x02\n" +
+	"\x1cPreviewSpellZoneMoveResponse\x123\n" +
+	"\x06origin\x18\x01 \x01(\v2\x1b.meurpg.play.v1.SpellOriginR\x06origin\x125\n" +
+	"\asquares\x18\x02 \x03(\v2\x1b.meurpg.play.v1.SpellOriginR\asquares\x12>\n" +
+	"\fnear_squares\x18\x03 \x03(\v2\x1b.meurpg.play.v1.SpellOriginR\vnearSquares\x12\x1b\n" +
+	"\trammed_id\x18\x04 \x01(\tR\brammedId\x12\x1f\n" +
+	"\vdistance_ft\x18\x05 \x01(\x05R\n" +
+	"distanceFt\x12\x1d\n" +
+	"\n" +
+	"missing_ft\x18\x06 \x01(\x05R\tmissingFt\x12&\n" +
+	"\x0fstopped_by_wall\x18\a \x01(\bR\rstoppedByWall\"\x9b\x01\n" +
 	"\x13EndSpellZoneRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12!\n" +
@@ -33708,7 +34651,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\n" +
 	"granted_by\x18\b \x01(\tR\tgrantedBy\x12-\n" +
 	"\x04wall\x18\t \x01(\v2\x19.meurpg.play.v1.SpellWallR\x04wallB\x06\n" +
-	"\x04area\"\xf3\x02\n" +
+	"\x04area\"\xb3\x03\n" +
 	"\x18PreviewSpellAreaResponse\x123\n" +
 	"\x06origin\x18\x01 \x01(\v2\x1b.meurpg.play.v1.SpellOriginR\x06origin\x125\n" +
 	"\asquares\x18\x02 \x03(\v2\x1b.meurpg.play.v1.SpellOriginR\asquares\x124\n" +
@@ -33717,7 +34660,8 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\brange_ft\x18\x05 \x01(\x05R\arangeFt\x12\x14\n" +
 	"\x05moved\x18\x06 \x01(\bR\x05moved\x12D\n" +
 	"\x0fburning_squares\x18\a \x03(\v2\x1b.meurpg.play.v1.SpellOriginR\x0eburningSquares\x12\x1b\n" +
-	"\tlength_ft\x18\b \x01(\x05R\blengthFt\"\xcf\x02\n" +
+	"\tlength_ft\x18\b \x01(\x05R\blengthFt\x12>\n" +
+	"\fnear_squares\x18\t \x03(\v2\x1b.meurpg.play.v1.SpellOriginR\vnearSquares\"\xcf\x02\n" +
 	"\n" +
 	"AreaTarget\x12!\n" +
 	"\fcombatant_id\x18\x01 \x01(\tR\vcombatantId\x12\x14\n" +
@@ -33979,7 +34923,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\aname_pt\x18\x02 \x01(\tR\x06namePt\x12\x18\n" +
 	"\apenalty\x18\x03 \x01(\x05R\apenalty\x12!\n" +
 	"\fdamage_bonus\x18\x04 \x01(\x05R\vdamageBonus\x12\x16\n" +
-	"\x06hidden\x18\x05 \x01(\bR\x06hidden\"\xa8\x1d\n" +
+	"\x06hidden\x18\x05 \x01(\bR\x06hidden\"\xf2\x1d\n" +
 	"\x0eCombatLogEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x121\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1d.meurpg.play.v1.CombatLogKindR\x04kind\x12*\n" +
@@ -34070,9 +35014,15 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x06landed\x18\x85\x01 \x01(\bR\x06landed\x12>\n" +
 	"\frules_passed\x18\x86\x01 \x03(\x0e2\x1a.meurpg.play.v1.MasterRuleR\vrulesPassed\x12E\n" +
 	"\x0eduplicate_roll\x18\x87\x01 \x01(\v2\x1d.meurpg.play.v1.DuplicateRollR\rduplicateRoll\x120\n" +
-	"\x13concentration_ended\x18\x8c\x01 \x01(\bR\x12concentrationEndedB\x13\n" +
+	"\x13concentration_ended\x18\x8c\x01 \x01(\bR\x12concentrationEnded\x12H\n" +
+	"\fzone_members\x18\x89\x01 \x01(\v2$.meurpg.play.v1.CombatLogZoneMembersR\vzoneMembersB\x13\n" +
 	"\x11_hit_points_afterB\x15\n" +
-	"\x13_target_armor_class\"\xa3\x02\n" +
+	"\x13_target_armor_class\"o\n" +
+	"\x14CombatLogZoneMembers\x12\x1b\n" +
+	"\tadded_ids\x18\x01 \x03(\tR\baddedIds\x12\x1f\n" +
+	"\vremoved_ids\x18\x02 \x03(\tR\n" +
+	"removedIds\x12\x19\n" +
+	"\bnear_ids\x18\x03 \x03(\tR\anearIds\"\xa3\x02\n" +
 	"\x12CombatLogMountSave\x124\n" +
 	"\x05cause\x18\x01 \x01(\x0e2\x1e.meurpg.play.v1.MountSaveCauseR\x05cause\x12\x12\n" +
 	"\x04held\x18\x02 \x01(\bR\x04held\x12\x10\n" +
@@ -34871,7 +35821,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x14COMBATANT_STATE_DOWN\x10\x05\x12\x19\n" +
 	"\x15COMBATANT_STATE_DYING\x10\x06\x12\x1a\n" +
 	"\x16COMBATANT_STATE_STABLE\x10\a\x12\x18\n" +
-	"\x14COMBATANT_STATE_DEAD\x10\b*\xd04\n" +
+	"\x14COMBATANT_STATE_DEAD\x10\b*\xb85\n" +
 	"\x16EncounterBlockedReason\x12(\n" +
 	"$ENCOUNTER_BLOCKED_REASON_UNSPECIFIED\x10\x00\x123\n" +
 	"/ENCOUNTER_BLOCKED_REASON_ENCOUNTER_ALREADY_OPEN\x10\x01\x12+\n" +
@@ -35011,7 +35961,9 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	",ENCOUNTER_BLOCKED_REASON_WEAPON_NOT_ELIGIBLE\x10\x9c\x01\x128\n" +
 	"3ENCOUNTER_BLOCKED_REASON_CHARACTER_ALREADY_IN_FIGHT\x10\x9e\x01\x122\n" +
 	"-ENCOUNTER_BLOCKED_REASON_COMMAND_OUT_OF_RANGE\x10\x9f\x01\x126\n" +
-	"1ENCOUNTER_BLOCKED_REASON_COMMAND_OWNER_CANNOT_ACT\x10\xa0\x01*\x91\x03\n" +
+	"1ENCOUNTER_BLOCKED_REASON_COMMAND_OWNER_CANNOT_ACT\x10\xa0\x01\x122\n" +
+	"-ENCOUNTER_BLOCKED_REASON_ZONE_MEMBERS_CHANGED\x10\xa1\x01\x122\n" +
+	"-ENCOUNTER_BLOCKED_REASON_ATTACK_ALREADY_HOLDS\x10\xa5\x01*\x91\x03\n" +
 	"\x1aFamiliarSightBlockedReason\x12-\n" +
 	")FAMILIAR_SIGHT_BLOCKED_REASON_UNSPECIFIED\x10\x00\x12-\n" +
 	")FAMILIAR_SIGHT_BLOCKED_REASON_NO_FAMILIAR\x10\x01\x12,\n" +
@@ -35024,22 +35976,24 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x0eMountSaveCause\x12 \n" +
 	"\x1cMOUNT_SAVE_CAUSE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17MOUNT_SAVE_CAUSE_PUSHED\x10\x01\x12\x1a\n" +
-	"\x16MOUNT_SAVE_CAUSE_PRONE\x10\x02*\xbf\x01\n" +
+	"\x16MOUNT_SAVE_CAUSE_PRONE\x10\x02*\xe5\x01\n" +
 	"\x11SpellZoneMovement\x12#\n" +
 	"\x1fSPELL_ZONE_MOVEMENT_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19SPELL_ZONE_MOVEMENT_FIXED\x10\x01\x12\x1e\n" +
 	"\x1aSPELL_ZONE_MOVEMENT_ACTION\x10\x02\x12&\n" +
 	"\"SPELL_ZONE_MOVEMENT_FOLLOWS_CASTER\x10\x03\x12\x1e\n" +
-	"\x1aSPELL_ZONE_MOVEMENT_DRIFTS\x10\x04*\x87\x01\n" +
+	"\x1aSPELL_ZONE_MOVEMENT_DRIFTS\x10\x04\x12$\n" +
+	" SPELL_ZONE_MOVEMENT_BONUS_ACTION\x10\x05*\x87\x01\n" +
 	"\x13SpellZoneVisibility\x12%\n" +
 	"!SPELL_ZONE_VISIBILITY_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eSPELL_ZONE_VISIBILITY_EVERYONE\x10\x01\x12%\n" +
-	"!SPELL_ZONE_VISIBILITY_MASTER_ONLY\x10\x02*\x8d\x01\n" +
+	"!SPELL_ZONE_VISIBILITY_MASTER_ONLY\x10\x02*\xaa\x01\n" +
 	"\fHitRiderKind\x12\x1e\n" +
 	"\x1aHIT_RIDER_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18HIT_RIDER_KIND_OPEN_HAND\x10\x01\x12\"\n" +
 	"\x1eHIT_RIDER_KIND_STUNNING_STRIKE\x10\x02\x12\x1b\n" +
-	"\x17HIT_RIDER_KIND_CREATURE\x10\x03*\xe1\x01\n" +
+	"\x17HIT_RIDER_KIND_CREATURE\x10\x03\x12\x1b\n" +
+	"\x17HIT_RIDER_KIND_REMINDER\x10\x05*\xe1\x01\n" +
 	"\x0eHitRiderChoice\x12 \n" +
 	"\x1cHIT_RIDER_CHOICE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16HIT_RIDER_CHOICE_PRONE\x10\x01\x12\x19\n" +
@@ -35139,7 +36093,13 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x0eWALL_SIDE_LEFT\x10\x01\x12\x13\n" +
 	"\x0fWALL_SIDE_RIGHT\x10\x02\x12\x13\n" +
 	"\x0fWALL_SIDE_INNER\x10\x03\x12\x13\n" +
-	"\x0fWALL_SIDE_OUTER\x10\x04*\\\n" +
+	"\x0fWALL_SIDE_OUTER\x10\x04*\xed\x01\n" +
+	"\x16SpellZoneMemberOutcome\x12)\n" +
+	"%SPELL_ZONE_MEMBER_OUTCOME_UNSPECIFIED\x10\x00\x12(\n" +
+	"$SPELL_ZONE_MEMBER_OUTCOME_SAVE_ASKED\x10\x01\x12+\n" +
+	"'SPELL_ZONE_MEMBER_OUTCOME_ASKED_ALREADY\x10\x02\x12'\n" +
+	"#SPELL_ZONE_MEMBER_OUTCOME_NOT_ASKED\x10\x03\x12(\n" +
+	"$SPELL_ZONE_MEMBER_OUTCOME_DAMAGE_DUE\x10\x04*\\\n" +
 	"\vSaveOutcome\x12\x1c\n" +
 	"\x18SAVE_OUTCOME_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12SAVE_OUTCOME_SAVED\x10\x01\x12\x17\n" +
@@ -35245,7 +36205,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x12LayOnHandsCureKind\x12&\n" +
 	"\"LAY_ON_HANDS_CURE_KIND_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eLAY_ON_HANDS_CURE_KIND_DISEASE\x10\x01\x12!\n" +
-	"\x1dLAY_ON_HANDS_CURE_KIND_POISON\x10\x02*\xa5\x03\n" +
+	"\x1dLAY_ON_HANDS_CURE_KIND_POISON\x10\x02*\xd4\x03\n" +
 	"\x15CombatLogEffectChange\x12(\n" +
 	"$COMBAT_LOG_EFFECT_CHANGE_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eCOMBAT_LOG_EFFECT_CHANGE_ADDED\x10\x01\x12\"\n" +
@@ -35256,7 +36216,9 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x1fCOMBAT_LOG_EFFECT_CHANGE_DAMAGE\x10\x06\x12)\n" +
 	"%COMBAT_LOG_EFFECT_CHANGE_SAVE_SKIPPED\x10\a\x12$\n" +
 	" COMBAT_LOG_EFFECT_CHANGE_TEMP_HP\x10\b\x12'\n" +
-	"#COMBAT_LOG_EFFECT_CHANGE_ZONE_MOVED\x10\t*\xc6\x01\n" +
+	"#COMBAT_LOG_EFFECT_CHANGE_ZONE_MOVED\x10\t\x12-\n" +
+	")COMBAT_LOG_EFFECT_CHANGE_ZONE_MEMBERS_SET\x10\n" +
+	"*\xc6\x01\n" +
 	"\x0eItemUseOutcome\x12 \n" +
 	"\x1cITEM_USE_OUTCOME_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16ITEM_USE_OUTCOME_SPENT\x10\x01\x12 \n" +
@@ -35332,7 +36294,7 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x16FEATURE_ECONOMY_ACTION\x10\x01\x12 \n" +
 	"\x1cFEATURE_ECONOMY_BONUS_ACTION\x10\x02\x12\x1c\n" +
 	"\x18FEATURE_ECONOMY_REACTION\x10\x03\x12\x18\n" +
-	"\x14FEATURE_ECONOMY_NONE\x10\x042\xd31\n" +
+	"\x14FEATURE_ECONOMY_NONE\x10\x042\xb63\n" +
 	"\rCombatService\x12_\n" +
 	"\x0eStartEncounter\x12%.meurpg.play.v1.StartEncounterRequest\x1a&.meurpg.play.v1.StartEncounterResponse\x12_\n" +
 	"\x0eGetStartRoster\x12%.meurpg.play.v1.GetStartRosterRequest\x1a&.meurpg.play.v1.GetStartRosterResponse\x12^\n" +
@@ -35374,8 +36336,10 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x0eUndoLastAction\x12%.meurpg.play.v1.UndoLastActionRequest\x1a&.meurpg.play.v1.UndoLastActionResponse\x12P\n" +
 	"\tCastSpell\x12 .meurpg.play.v1.CastSpellRequest\x1a!.meurpg.play.v1.CastSpellResponse\x12e\n" +
 	"\x10PreviewSpellArea\x12'.meurpg.play.v1.PreviewSpellAreaRequest\x1a(.meurpg.play.v1.PreviewSpellAreaResponse\x12\\\n" +
-	"\rMoveSpellZone\x12$.meurpg.play.v1.MoveSpellZoneRequest\x1a%.meurpg.play.v1.MoveSpellZoneResponse\x12Y\n" +
+	"\rMoveSpellZone\x12$.meurpg.play.v1.MoveSpellZoneRequest\x1a%.meurpg.play.v1.MoveSpellZoneResponse\x12q\n" +
+	"\x14PreviewSpellZoneMove\x12+.meurpg.play.v1.PreviewSpellZoneMoveRequest\x1a,.meurpg.play.v1.PreviewSpellZoneMoveResponse\x12Y\n" +
 	"\fEndSpellZone\x12#.meurpg.play.v1.EndSpellZoneRequest\x1a$.meurpg.play.v1.EndSpellZoneResponse\x12n\n" +
+	"\x13SetSpellZoneMembers\x12*.meurpg.play.v1.SetSpellZoneMembersRequest\x1a+.meurpg.play.v1.SetSpellZoneMembersResponse\x12n\n" +
 	"\x13ResolveHiddenReveal\x12*.meurpg.play.v1.ResolveHiddenRevealRequest\x1a+.meurpg.play.v1.ResolveHiddenRevealResponse\x12V\n" +
 	"\vUseReaction\x12\".meurpg.play.v1.UseReactionRequest\x1a#.meurpg.play.v1.UseReactionResponse\x12b\n" +
 	"\x0fDeclineReaction\x12&.meurpg.play.v1.DeclineReactionRequest\x1a'.meurpg.play.v1.DeclineReactionResponse\x12k\n" +
@@ -35414,8 +36378,8 @@ func file_meurpg_play_v1_combat_proto_rawDescGZIP() []byte {
 	return file_meurpg_play_v1_combat_proto_rawDescData
 }
 
-var file_meurpg_play_v1_combat_proto_enumTypes = make([]protoimpl.EnumInfo, 55)
-var file_meurpg_play_v1_combat_proto_msgTypes = make([]protoimpl.MessageInfo, 279)
+var file_meurpg_play_v1_combat_proto_enumTypes = make([]protoimpl.EnumInfo, 56)
+var file_meurpg_play_v1_combat_proto_msgTypes = make([]protoimpl.MessageInfo, 286)
 var file_meurpg_play_v1_combat_proto_goTypes = []any{
 	(EncounterMode)(0),                       // 0: meurpg.play.v1.EncounterMode
 	(EncounterStatus)(0),                     // 1: meurpg.play.v1.EncounterStatus
@@ -35450,978 +36414,1009 @@ var file_meurpg_play_v1_combat_proto_goTypes = []any{
 	(HeldRollKind)(0),                        // 30: meurpg.play.v1.HeldRollKind
 	(NpcCheckAskState)(0),                    // 31: meurpg.play.v1.NpcCheckAskState
 	(WallSide)(0),                            // 32: meurpg.play.v1.WallSide
-	(SaveOutcome)(0),                         // 33: meurpg.play.v1.SaveOutcome
-	(SpellEffectKind)(0),                     // 34: meurpg.play.v1.SpellEffectKind
-	(SpellEffectOutcome)(0),                  // 35: meurpg.play.v1.SpellEffectOutcome
-	(SpellEffectReason)(0),                   // 36: meurpg.play.v1.SpellEffectReason
-	(SpellEffectGain)(0),                     // 37: meurpg.play.v1.SpellEffectGain
-	(ReactionOutcome)(0),                     // 38: meurpg.play.v1.ReactionOutcome
-	(DeathSaveOutcome)(0),                    // 39: meurpg.play.v1.DeathSaveOutcome
-	(CombatLogKind)(0),                       // 40: meurpg.play.v1.CombatLogKind
-	(WildShapeEndReason)(0),                  // 41: meurpg.play.v1.WildShapeEndReason
-	(CombatEffect)(0),                        // 42: meurpg.play.v1.CombatEffect
-	(LayOnHandsCureKind)(0),                  // 43: meurpg.play.v1.LayOnHandsCureKind
-	(CombatLogEffectChange)(0),               // 44: meurpg.play.v1.CombatLogEffectChange
-	(ItemUseOutcome)(0),                      // 45: meurpg.play.v1.ItemUseOutcome
-	(ConsumableUseOutcome)(0),                // 46: meurpg.play.v1.ConsumableUseOutcome
-	(HighlightKind)(0),                       // 47: meurpg.play.v1.HighlightKind
-	(ReactionKind)(0),                        // 48: meurpg.play.v1.ReactionKind
-	(ReactionWindowStatus)(0),                // 49: meurpg.play.v1.ReactionWindowStatus
-	(ReactionClosedReason)(0),                // 50: meurpg.play.v1.ReactionClosedReason
-	(ReactionChoice)(0),                      // 51: meurpg.play.v1.ReactionChoice
-	(ReactionRollKind)(0),                    // 52: meurpg.play.v1.ReactionRollKind
-	(ReactionBusy)(0),                        // 53: meurpg.play.v1.ReactionBusy
-	(FeatureEconomy)(0),                      // 54: meurpg.play.v1.FeatureEconomy
-	(*EncounterBlocked)(nil),                 // 55: meurpg.play.v1.EncounterBlocked
-	(*Encounter)(nil),                        // 56: meurpg.play.v1.Encounter
-	(*MountSavePrompt)(nil),                  // 57: meurpg.play.v1.MountSavePrompt
-	(*SpellZone)(nil),                        // 58: meurpg.play.v1.SpellZone
-	(*HitRiderOffer)(nil),                    // 59: meurpg.play.v1.HitRiderOffer
-	(*UseHitRiderRequest)(nil),               // 60: meurpg.play.v1.UseHitRiderRequest
-	(*UseHitRiderResponse)(nil),              // 61: meurpg.play.v1.UseHitRiderResponse
-	(*UseCreatureActionRequest)(nil),         // 62: meurpg.play.v1.UseCreatureActionRequest
-	(*CreatureActionTarget)(nil),             // 63: meurpg.play.v1.CreatureActionTarget
-	(*CreatureActionResult)(nil),             // 64: meurpg.play.v1.CreatureActionResult
-	(*SpendLegendaryActionRequest)(nil),      // 65: meurpg.play.v1.SpendLegendaryActionRequest
-	(*SpendLegendaryActionResponse)(nil),     // 66: meurpg.play.v1.SpendLegendaryActionResponse
-	(*UseCreatureActionResponse)(nil),        // 67: meurpg.play.v1.UseCreatureActionResponse
-	(*CombatLogCreatureAction)(nil),          // 68: meurpg.play.v1.CombatLogCreatureAction
-	(*CombatLogHitRider)(nil),                // 69: meurpg.play.v1.CombatLogHitRider
-	(*HiddenRevealQuestion)(nil),             // 70: meurpg.play.v1.HiddenRevealQuestion
-	(*CombatDeath)(nil),                      // 71: meurpg.play.v1.CombatDeath
-	(*OpportunityOffer)(nil),                 // 72: meurpg.play.v1.OpportunityOffer
-	(*OpportunityAttack)(nil),                // 73: meurpg.play.v1.OpportunityAttack
-	(*NpcGroup)(nil),                         // 74: meurpg.play.v1.NpcGroup
-	(*ReactionPrompt)(nil),                   // 75: meurpg.play.v1.ReactionPrompt
-	(*CombatantSpeeds)(nil),                  // 76: meurpg.play.v1.CombatantSpeeds
-	(*Combatant)(nil),                        // 77: meurpg.play.v1.Combatant
-	(*CombatantCuttingWords)(nil),            // 78: meurpg.play.v1.CombatantCuttingWords
-	(*ReadiedAction)(nil),                    // 79: meurpg.play.v1.ReadiedAction
-	(*LimitedAction)(nil),                    // 80: meurpg.play.v1.LimitedAction
-	(*LegendaryState)(nil),                   // 81: meurpg.play.v1.LegendaryState
-	(*LegendaryOption)(nil),                  // 82: meurpg.play.v1.LegendaryOption
-	(*Participant)(nil),                      // 83: meurpg.play.v1.Participant
-	(*StartEncounterRequest)(nil),            // 84: meurpg.play.v1.StartEncounterRequest
-	(*MonsterGroup)(nil),                     // 85: meurpg.play.v1.MonsterGroup
-	(*GetStartRosterRequest)(nil),            // 86: meurpg.play.v1.GetStartRosterRequest
-	(*StartRosterEntry)(nil),                 // 87: meurpg.play.v1.StartRosterEntry
-	(*GetStartRosterResponse)(nil),           // 88: meurpg.play.v1.GetStartRosterResponse
-	(*StartEncounterResponse)(nil),           // 89: meurpg.play.v1.StartEncounterResponse
-	(*GetEncounterRequest)(nil),              // 90: meurpg.play.v1.GetEncounterRequest
-	(*GetEncounterResponse)(nil),             // 91: meurpg.play.v1.GetEncounterResponse
-	(*SubmitInitiativeRequest)(nil),          // 92: meurpg.play.v1.SubmitInitiativeRequest
-	(*SubmitInitiativeResponse)(nil),         // 93: meurpg.play.v1.SubmitInitiativeResponse
-	(*SetInitiativeOrderRequest)(nil),        // 94: meurpg.play.v1.SetInitiativeOrderRequest
-	(*SetInitiativeOrderResponse)(nil),       // 95: meurpg.play.v1.SetInitiativeOrderResponse
-	(*BeginCombatRequest)(nil),               // 96: meurpg.play.v1.BeginCombatRequest
-	(*BeginCombatResponse)(nil),              // 97: meurpg.play.v1.BeginCombatResponse
-	(*EndTurnRequest)(nil),                   // 98: meurpg.play.v1.EndTurnRequest
-	(*EndTurnResponse)(nil),                  // 99: meurpg.play.v1.EndTurnResponse
-	(*MoveCombatantRequest)(nil),             // 100: meurpg.play.v1.MoveCombatantRequest
-	(*MoveCombatantResponse)(nil),            // 101: meurpg.play.v1.MoveCombatantResponse
-	(*SpendMovementRequest)(nil),             // 102: meurpg.play.v1.SpendMovementRequest
-	(*StandUpRequest)(nil),                   // 103: meurpg.play.v1.StandUpRequest
-	(*StandUpResponse)(nil),                  // 104: meurpg.play.v1.StandUpResponse
-	(*SpendMovementResponse)(nil),            // 105: meurpg.play.v1.SpendMovementResponse
-	(*OfferOpportunityRequest)(nil),          // 106: meurpg.play.v1.OfferOpportunityRequest
-	(*OfferOpportunityResponse)(nil),         // 107: meurpg.play.v1.OfferOpportunityResponse
-	(*WithdrawOpportunityRequest)(nil),       // 108: meurpg.play.v1.WithdrawOpportunityRequest
-	(*WithdrawOpportunityResponse)(nil),      // 109: meurpg.play.v1.WithdrawOpportunityResponse
-	(*GetMoveOptionsRequest)(nil),            // 110: meurpg.play.v1.GetMoveOptionsRequest
-	(*GetMoveOptionsResponse)(nil),           // 111: meurpg.play.v1.GetMoveOptionsResponse
-	(*DraggedSquare)(nil),                    // 112: meurpg.play.v1.DraggedSquare
-	(*ReachableSquare)(nil),                  // 113: meurpg.play.v1.ReachableSquare
-	(*RefusedSquare)(nil),                    // 114: meurpg.play.v1.RefusedSquare
-	(*SetCombatantSideRequest)(nil),          // 115: meurpg.play.v1.SetCombatantSideRequest
-	(*SetCombatantSideResponse)(nil),         // 116: meurpg.play.v1.SetCombatantSideResponse
-	(*SetConcentrationNameSeenRequest)(nil),  // 117: meurpg.play.v1.SetConcentrationNameSeenRequest
-	(*SetConcentrationNameSeenResponse)(nil), // 118: meurpg.play.v1.SetConcentrationNameSeenResponse
-	(*SetCombatantMountRequest)(nil),         // 119: meurpg.play.v1.SetCombatantMountRequest
-	(*SetCombatantMountResponse)(nil),        // 120: meurpg.play.v1.SetCombatantMountResponse
-	(*MountCombatantRequest)(nil),            // 121: meurpg.play.v1.MountCombatantRequest
-	(*MountCombatantResponse)(nil),           // 122: meurpg.play.v1.MountCombatantResponse
-	(*DismountCombatantRequest)(nil),         // 123: meurpg.play.v1.DismountCombatantRequest
-	(*DismountCombatantResponse)(nil),        // 124: meurpg.play.v1.DismountCombatantResponse
-	(*RollMountSaveRequest)(nil),             // 125: meurpg.play.v1.RollMountSaveRequest
-	(*RollMountSaveResponse)(nil),            // 126: meurpg.play.v1.RollMountSaveResponse
-	(*MountSaveResult)(nil),                  // 127: meurpg.play.v1.MountSaveResult
-	(*SetCombatantCoverRequest)(nil),         // 128: meurpg.play.v1.SetCombatantCoverRequest
-	(*SetCombatantCoverResponse)(nil),        // 129: meurpg.play.v1.SetCombatantCoverResponse
-	(*SetCombatantHiddenRequest)(nil),        // 130: meurpg.play.v1.SetCombatantHiddenRequest
-	(*SetCombatantHiddenResponse)(nil),       // 131: meurpg.play.v1.SetCombatantHiddenResponse
-	(*SetMonsterReactionModeRequest)(nil),    // 132: meurpg.play.v1.SetMonsterReactionModeRequest
-	(*SetMonsterReactionModeResponse)(nil),   // 133: meurpg.play.v1.SetMonsterReactionModeResponse
-	(*SunlightSquare)(nil),                   // 134: meurpg.play.v1.SunlightSquare
-	(*SetSunlightRequest)(nil),               // 135: meurpg.play.v1.SetSunlightRequest
-	(*SetSunlightResponse)(nil),              // 136: meurpg.play.v1.SetSunlightResponse
-	(*AddCombatantsRequest)(nil),             // 137: meurpg.play.v1.AddCombatantsRequest
-	(*AddCombatantsResponse)(nil),            // 138: meurpg.play.v1.AddCombatantsResponse
-	(*AddMonstersRequest)(nil),               // 139: meurpg.play.v1.AddMonstersRequest
-	(*AddMonstersResponse)(nil),              // 140: meurpg.play.v1.AddMonstersResponse
-	(*RemoveCombatantRequest)(nil),           // 141: meurpg.play.v1.RemoveCombatantRequest
-	(*RemoveCombatantResponse)(nil),          // 142: meurpg.play.v1.RemoveCombatantResponse
-	(*EndEncounterRequest)(nil),              // 143: meurpg.play.v1.EndEncounterRequest
-	(*EndEncounterResponse)(nil),             // 144: meurpg.play.v1.EndEncounterResponse
-	(*DiceRoll)(nil),                         // 145: meurpg.play.v1.DiceRoll
-	(*PendingDamage)(nil),                    // 146: meurpg.play.v1.PendingDamage
-	(*InstantDeath)(nil),                     // 147: meurpg.play.v1.InstantDeath
-	(*GetTurnOptionsRequest)(nil),            // 148: meurpg.play.v1.GetTurnOptionsRequest
-	(*GetTurnOptionsResponse)(nil),           // 149: meurpg.play.v1.GetTurnOptionsResponse
-	(*ManeuverDieOption)(nil),                // 150: meurpg.play.v1.ManeuverDieOption
-	(*ResourceTargets)(nil),                  // 151: meurpg.play.v1.ResourceTargets
-	(*ResourceTarget)(nil),                   // 152: meurpg.play.v1.ResourceTarget
-	(*SpellTargets)(nil),                     // 153: meurpg.play.v1.SpellTargets
-	(*DartsAtSlot)(nil),                      // 154: meurpg.play.v1.DartsAtSlot
-	(*AttackTargets)(nil),                    // 155: meurpg.play.v1.AttackTargets
-	(*CreatureActionTargets)(nil),            // 156: meurpg.play.v1.CreatureActionTargets
-	(*TargetInReach)(nil),                    // 157: meurpg.play.v1.TargetInReach
-	(*WeaponChoice)(nil),                     // 158: meurpg.play.v1.WeaponChoice
-	(*WeaponBonusAtSlot)(nil),                // 159: meurpg.play.v1.WeaponBonusAtSlot
-	(*RollAttackRequest)(nil),                // 160: meurpg.play.v1.RollAttackRequest
-	(*PowerAttackPin)(nil),                   // 161: meurpg.play.v1.PowerAttackPin
-	(*DuplicatePin)(nil),                     // 162: meurpg.play.v1.DuplicatePin
-	(*DuplicateReaders)(nil),                 // 163: meurpg.play.v1.DuplicateReaders
-	(*AttackRoll)(nil),                       // 164: meurpg.play.v1.AttackRoll
-	(*InspirationDie)(nil),                   // 165: meurpg.play.v1.InspirationDie
-	(*InspirationOffer)(nil),                 // 166: meurpg.play.v1.InspirationOffer
-	(*LuckyOffer)(nil),                       // 167: meurpg.play.v1.LuckyOffer
-	(*BonusDie)(nil),                         // 168: meurpg.play.v1.BonusDie
-	(*OutsideInspirationOffer)(nil),          // 169: meurpg.play.v1.OutsideInspirationOffer
-	(*LuckyQuestion)(nil),                    // 170: meurpg.play.v1.LuckyQuestion
-	(*CuttingWordsQuestion)(nil),             // 171: meurpg.play.v1.CuttingWordsQuestion
-	(*NpcCheckAsk)(nil),                      // 172: meurpg.play.v1.NpcCheckAsk
-	(*DieQuestion)(nil),                      // 173: meurpg.play.v1.DieQuestion
-	(*IndomitableQuestion)(nil),              // 174: meurpg.play.v1.IndomitableQuestion
-	(*StrokeOfLuckQuestion)(nil),             // 175: meurpg.play.v1.StrokeOfLuckQuestion
-	(*RerollQuestion)(nil),                   // 176: meurpg.play.v1.RerollQuestion
-	(*HeldRollOffer)(nil),                    // 177: meurpg.play.v1.HeldRollOffer
-	(*RollAttackResponse)(nil),               // 178: meurpg.play.v1.RollAttackResponse
-	(*RollDamageRequest)(nil),                // 179: meurpg.play.v1.RollDamageRequest
-	(*RollDamageResponse)(nil),               // 180: meurpg.play.v1.RollDamageResponse
-	(*ApplyPendingDamageRequest)(nil),        // 181: meurpg.play.v1.ApplyPendingDamageRequest
-	(*ApplyPendingDamageResponse)(nil),       // 182: meurpg.play.v1.ApplyPendingDamageResponse
-	(*DiscardPendingDamageRequest)(nil),      // 183: meurpg.play.v1.DiscardPendingDamageRequest
-	(*DiscardPendingDamageResponse)(nil),     // 184: meurpg.play.v1.DiscardPendingDamageResponse
-	(*TakeActionRequest)(nil),                // 185: meurpg.play.v1.TakeActionRequest
-	(*PreserveLifeHeal)(nil),                 // 186: meurpg.play.v1.PreserveLifeHeal
-	(*TakeActionResponse)(nil),               // 187: meurpg.play.v1.TakeActionResponse
-	(*HookResult)(nil),                       // 188: meurpg.play.v1.HookResult
-	(*ChannelDivinityResult)(nil),            // 189: meurpg.play.v1.ChannelDivinityResult
-	(*ChannelDivinityHeal)(nil),              // 190: meurpg.play.v1.ChannelDivinityHeal
-	(*ChannelDivinityTurn)(nil),              // 191: meurpg.play.v1.ChannelDivinityTurn
-	(*AdjustCombatantHitPointsRequest)(nil),  // 192: meurpg.play.v1.AdjustCombatantHitPointsRequest
-	(*AdjustCombatantHitPointsResponse)(nil), // 193: meurpg.play.v1.AdjustCombatantHitPointsResponse
-	(*UndoLastActionRequest)(nil),            // 194: meurpg.play.v1.UndoLastActionRequest
-	(*UndoLastActionResponse)(nil),           // 195: meurpg.play.v1.UndoLastActionResponse
-	(*SpellSlot)(nil),                        // 196: meurpg.play.v1.SpellSlot
-	(*SpellTarget)(nil),                      // 197: meurpg.play.v1.SpellTarget
-	(*CastSpellRequest)(nil),                 // 198: meurpg.play.v1.CastSpellRequest
-	(*RayRoll)(nil),                          // 199: meurpg.play.v1.RayRoll
-	(*SpellOptionChoice)(nil),                // 200: meurpg.play.v1.SpellOptionChoice
-	(*MetamagicChoice)(nil),                  // 201: meurpg.play.v1.MetamagicChoice
-	(*SpellOrigin)(nil),                      // 202: meurpg.play.v1.SpellOrigin
-	(*SpellDirection)(nil),                   // 203: meurpg.play.v1.SpellDirection
-	(*SpellWall)(nil),                        // 204: meurpg.play.v1.SpellWall
-	(*SpellArea)(nil),                        // 205: meurpg.play.v1.SpellArea
-	(*MoveSpellZoneRequest)(nil),             // 206: meurpg.play.v1.MoveSpellZoneRequest
-	(*EndSpellZoneRequest)(nil),              // 207: meurpg.play.v1.EndSpellZoneRequest
-	(*EndSpellZoneResponse)(nil),             // 208: meurpg.play.v1.EndSpellZoneResponse
-	(*MoveSpellZoneResponse)(nil),            // 209: meurpg.play.v1.MoveSpellZoneResponse
-	(*PreviewSpellAreaRequest)(nil),          // 210: meurpg.play.v1.PreviewSpellAreaRequest
-	(*PreviewSpellAreaResponse)(nil),         // 211: meurpg.play.v1.PreviewSpellAreaResponse
-	(*AreaTarget)(nil),                       // 212: meurpg.play.v1.AreaTarget
-	(*ResolveHiddenRevealRequest)(nil),       // 213: meurpg.play.v1.ResolveHiddenRevealRequest
-	(*ResolveHiddenRevealResponse)(nil),      // 214: meurpg.play.v1.ResolveHiddenRevealResponse
-	(*SummonChoice)(nil),                     // 215: meurpg.play.v1.SummonChoice
-	(*SaveResult)(nil),                       // 216: meurpg.play.v1.SaveResult
-	(*SpellTargetResult)(nil),                // 217: meurpg.play.v1.SpellTargetResult
-	(*SpellEffectResult)(nil),                // 218: meurpg.play.v1.SpellEffectResult
-	(*CastSpellResponse)(nil),                // 219: meurpg.play.v1.CastSpellResponse
-	(*SpellCast)(nil),                        // 220: meurpg.play.v1.SpellCast
-	(*UseReactionRequest)(nil),               // 221: meurpg.play.v1.UseReactionRequest
-	(*UseReactionResponse)(nil),              // 222: meurpg.play.v1.UseReactionResponse
-	(*DeclineReactionRequest)(nil),           // 223: meurpg.play.v1.DeclineReactionRequest
-	(*DeclineReactionResponse)(nil),          // 224: meurpg.play.v1.DeclineReactionResponse
-	(*DeclineOpportunityRequest)(nil),        // 225: meurpg.play.v1.DeclineOpportunityRequest
-	(*DeclineOpportunityResponse)(nil),       // 226: meurpg.play.v1.DeclineOpportunityResponse
-	(*SkipOpportunityRequest)(nil),           // 227: meurpg.play.v1.SkipOpportunityRequest
-	(*SkipOpportunityResponse)(nil),          // 228: meurpg.play.v1.SkipOpportunityResponse
-	(*RollDeathSaveRequest)(nil),             // 229: meurpg.play.v1.RollDeathSaveRequest
-	(*DeathSave)(nil),                        // 230: meurpg.play.v1.DeathSave
-	(*RollDeathSaveResponse)(nil),            // 231: meurpg.play.v1.RollDeathSaveResponse
-	(*ConfirmDeathRequest)(nil),              // 232: meurpg.play.v1.ConfirmDeathRequest
-	(*ConfirmDeathResponse)(nil),             // 233: meurpg.play.v1.ConfirmDeathResponse
-	(*ConditionList)(nil),                    // 234: meurpg.play.v1.ConditionList
-	(*SetCombatantConditionsRequest)(nil),    // 235: meurpg.play.v1.SetCombatantConditionsRequest
-	(*SetCombatantConditionsResponse)(nil),   // 236: meurpg.play.v1.SetCombatantConditionsResponse
-	(*EndConcentrationRequest)(nil),          // 237: meurpg.play.v1.EndConcentrationRequest
-	(*EndConcentrationResponse)(nil),         // 238: meurpg.play.v1.EndConcentrationResponse
-	(*EndCombatEffectRequest)(nil),           // 239: meurpg.play.v1.EndCombatEffectRequest
-	(*EndCombatEffectResponse)(nil),          // 240: meurpg.play.v1.EndCombatEffectResponse
-	(*ListCombatLogRequest)(nil),             // 241: meurpg.play.v1.ListCombatLogRequest
-	(*ListCombatLogResponse)(nil),            // 242: meurpg.play.v1.ListCombatLogResponse
-	(*CombatLogRound)(nil),                   // 243: meurpg.play.v1.CombatLogRound
-	(*CombatLogFavor)(nil),                   // 244: meurpg.play.v1.CombatLogFavor
-	(*CombatLogStateChange)(nil),             // 245: meurpg.play.v1.CombatLogStateChange
-	(*CombatLogModeChange)(nil),              // 246: meurpg.play.v1.CombatLogModeChange
-	(*CombatLogWildShape)(nil),               // 247: meurpg.play.v1.CombatLogWildShape
-	(*CombatLogPowerAttack)(nil),             // 248: meurpg.play.v1.CombatLogPowerAttack
-	(*CombatLogEntry)(nil),                   // 249: meurpg.play.v1.CombatLogEntry
-	(*CombatLogMountSave)(nil),               // 250: meurpg.play.v1.CombatLogMountSave
-	(*CombatLogEffectEnd)(nil),               // 251: meurpg.play.v1.CombatLogEffectEnd
-	(*CombatLogResource)(nil),                // 252: meurpg.play.v1.CombatLogResource
-	(*CombatLogEffect)(nil),                  // 253: meurpg.play.v1.CombatLogEffect
-	(*CombatLogLegendarySpent)(nil),          // 254: meurpg.play.v1.CombatLogLegendarySpent
-	(*CombatLogRecharge)(nil),                // 255: meurpg.play.v1.CombatLogRecharge
-	(*ItemUseLogLine)(nil),                   // 256: meurpg.play.v1.ItemUseLogLine
-	(*ConsumableUseLogLine)(nil),             // 257: meurpg.play.v1.ConsumableUseLogLine
-	(*CombatLogReadied)(nil),                 // 258: meurpg.play.v1.CombatLogReadied
-	(*CombatLogGearSwapped)(nil),             // 259: meurpg.play.v1.CombatLogGearSwapped
-	(*CombatLogMonster)(nil),                 // 260: meurpg.play.v1.CombatLogMonster
-	(*CombatLogDoor)(nil),                    // 261: meurpg.play.v1.CombatLogDoor
-	(*CombatLogSpell)(nil),                   // 262: meurpg.play.v1.CombatLogSpell
-	(*CombatLogSpellTarget)(nil),             // 263: meurpg.play.v1.CombatLogSpellTarget
-	(*CombatLogDeathSave)(nil),               // 264: meurpg.play.v1.CombatLogDeathSave
-	(*CombatLogDamage)(nil),                  // 265: meurpg.play.v1.CombatLogDamage
-	(*GetCombatHighlightsRequest)(nil),       // 266: meurpg.play.v1.GetCombatHighlightsRequest
-	(*HighlightWinner)(nil),                  // 267: meurpg.play.v1.HighlightWinner
-	(*HighlightCategory)(nil),                // 268: meurpg.play.v1.HighlightCategory
-	(*CharacterHighlights)(nil),              // 269: meurpg.play.v1.CharacterHighlights
-	(*GetCombatHighlightsResponse)(nil),      // 270: meurpg.play.v1.GetCombatHighlightsResponse
-	(*TrapFiring)(nil),                       // 271: meurpg.play.v1.TrapFiring
-	(*TrapCaught)(nil),                       // 272: meurpg.play.v1.TrapCaught
-	(*TrapAttackRoll)(nil),                   // 273: meurpg.play.v1.TrapAttackRoll
-	(*TrapSaveRoll)(nil),                     // 274: meurpg.play.v1.TrapSaveRoll
-	(*TrapDamageDone)(nil),                   // 275: meurpg.play.v1.TrapDamageDone
-	(*ReactionWait)(nil),                     // 276: meurpg.play.v1.ReactionWait
-	(*ReactionWindow)(nil),                   // 277: meurpg.play.v1.ReactionWindow
-	(*ReactionTrigger)(nil),                  // 278: meurpg.play.v1.ReactionTrigger
-	(*SlotEffect)(nil),                       // 279: meurpg.play.v1.SlotEffect
-	(*ShieldPrompt)(nil),                     // 280: meurpg.play.v1.ShieldPrompt
-	(*UncannyDodgePrompt)(nil),               // 281: meurpg.play.v1.UncannyDodgePrompt
-	(*HellishRebukePrompt)(nil),              // 282: meurpg.play.v1.HellishRebukePrompt
-	(*HellishRebukeOption)(nil),              // 283: meurpg.play.v1.HellishRebukeOption
-	(*HellishRebukeSavePrompt)(nil),          // 284: meurpg.play.v1.HellishRebukeSavePrompt
-	(*CounterspellPrompt)(nil),               // 285: meurpg.play.v1.CounterspellPrompt
-	(*CuttingWordsPrompt)(nil),               // 286: meurpg.play.v1.CuttingWordsPrompt
-	(*ManeuverReducePrompt)(nil),             // 287: meurpg.play.v1.ManeuverReducePrompt
-	(*ProtectionPrompt)(nil),                 // 288: meurpg.play.v1.ProtectionPrompt
-	(*ParryPrompt)(nil),                      // 289: meurpg.play.v1.ParryPrompt
-	(*LegendaryResistancePrompt)(nil),        // 290: meurpg.play.v1.LegendaryResistancePrompt
-	(*LegendaryResistanceOffer)(nil),         // 291: meurpg.play.v1.LegendaryResistanceOffer
-	(*ManeuverReduceOption)(nil),             // 292: meurpg.play.v1.ManeuverReduceOption
-	(*DeflectMissilesPrompt)(nil),            // 293: meurpg.play.v1.DeflectMissilesPrompt
-	(*DeflectMissilesThrowPrompt)(nil),       // 294: meurpg.play.v1.DeflectMissilesThrowPrompt
-	(*FallingCreature)(nil),                  // 295: meurpg.play.v1.FallingCreature
-	(*FeatherFallPrompt)(nil),                // 296: meurpg.play.v1.FeatherFallPrompt
-	(*SlowFallPrompt)(nil),                   // 297: meurpg.play.v1.SlowFallPrompt
-	(*ConcentrationSavePrompt)(nil),          // 298: meurpg.play.v1.ConcentrationSavePrompt
-	(*ContestPrompt)(nil),                    // 299: meurpg.play.v1.ContestPrompt
-	(*MasterCheckPrompt)(nil),                // 300: meurpg.play.v1.MasterCheckPrompt
-	(*AnswerReactionRequest)(nil),            // 301: meurpg.play.v1.AnswerReactionRequest
-	(*MarkReactionRollingRequest)(nil),       // 302: meurpg.play.v1.MarkReactionRollingRequest
-	(*MarkReactionRollingResponse)(nil),      // 303: meurpg.play.v1.MarkReactionRollingResponse
-	(*AnswerReactionResponse)(nil),           // 304: meurpg.play.v1.AnswerReactionResponse
-	(*ReactionResult)(nil),                   // 305: meurpg.play.v1.ReactionResult
-	(*SlowFallResult)(nil),                   // 306: meurpg.play.v1.SlowFallResult
-	(*ParryResult)(nil),                      // 307: meurpg.play.v1.ParryResult
-	(*ShieldResult)(nil),                     // 308: meurpg.play.v1.ShieldResult
-	(*UncannyDodgeResult)(nil),               // 309: meurpg.play.v1.UncannyDodgeResult
-	(*HellishRebukeResult)(nil),              // 310: meurpg.play.v1.HellishRebukeResult
-	(*CounterspellResult)(nil),               // 311: meurpg.play.v1.CounterspellResult
-	(*CuttingWordsResult)(nil),               // 312: meurpg.play.v1.CuttingWordsResult
-	(*ProtectionResult)(nil),                 // 313: meurpg.play.v1.ProtectionResult
-	(*LegendaryResistanceResult)(nil),        // 314: meurpg.play.v1.LegendaryResistanceResult
-	(*ManeuverReduceResult)(nil),             // 315: meurpg.play.v1.ManeuverReduceResult
-	(*DeflectMissilesResult)(nil),            // 316: meurpg.play.v1.DeflectMissilesResult
-	(*FeatherFallResult)(nil),                // 317: meurpg.play.v1.FeatherFallResult
-	(*ResolveConcentrationSaveRequest)(nil),  // 318: meurpg.play.v1.ResolveConcentrationSaveRequest
-	(*ResolveConcentrationSaveResponse)(nil), // 319: meurpg.play.v1.ResolveConcentrationSaveResponse
-	(*ConcentrationSaveResult)(nil),          // 320: meurpg.play.v1.ConcentrationSaveResult
-	(*RequestRollModeRequest)(nil),           // 321: meurpg.play.v1.RequestRollModeRequest
-	(*RequestRollModeResponse)(nil),          // 322: meurpg.play.v1.RequestRollModeResponse
-	(*AnswerRollModeRequestRequest)(nil),     // 323: meurpg.play.v1.AnswerRollModeRequestRequest
-	(*AnswerRollModeRequestResponse)(nil),    // 324: meurpg.play.v1.AnswerRollModeRequestResponse
-	(*CancelRollModeRequestRequest)(nil),     // 325: meurpg.play.v1.CancelRollModeRequestRequest
-	(*CancelRollModeRequestResponse)(nil),    // 326: meurpg.play.v1.CancelRollModeRequestResponse
-	(*RemoveDamagePartRequest)(nil),          // 327: meurpg.play.v1.RemoveDamagePartRequest
-	(*RemoveDamagePartResponse)(nil),         // 328: meurpg.play.v1.RemoveDamagePartResponse
-	(*AnswerRageEndRequest)(nil),             // 329: meurpg.play.v1.AnswerRageEndRequest
-	(*AnswerRageEndResponse)(nil),            // 330: meurpg.play.v1.AnswerRageEndResponse
-	(*EndRageRequest)(nil),                   // 331: meurpg.play.v1.EndRageRequest
-	(*EndRageResponse)(nil),                  // 332: meurpg.play.v1.EndRageResponse
-	(*CombatLogFeatureUsed)(nil),             // 333: meurpg.play.v1.CombatLogFeatureUsed
-	(v1.Recharge)(0),                         // 334: meurpg.rules.v1.Recharge
-	(*timestamppb.Timestamp)(nil),            // 335: google.protobuf.Timestamp
-	(*RollModeRequest)(nil),                  // 336: meurpg.play.v1.RollModeRequest
-	(RollMode)(0),                            // 337: meurpg.play.v1.RollMode
-	(v1.SpellAreaShape)(0),                   // 338: meurpg.rules.v1.SpellAreaShape
-	(MasterRule)(0),                          // 339: meurpg.play.v1.MasterRule
-	(*v1.SlotChoice)(nil),                    // 340: meurpg.rules.v1.SlotChoice
-	(*AdvantageSource)(nil),                  // 341: meurpg.play.v1.AdvantageSource
-	(v1.CreatureSize)(0),                     // 342: meurpg.rules.v1.CreatureSize
-	(*CombatantEffect)(nil),                  // 343: meurpg.play.v1.CombatantEffect
-	(*ConditionSource)(nil),                  // 344: meurpg.play.v1.ConditionSource
-	(*LastingEffect)(nil),                    // 345: meurpg.play.v1.LastingEffect
-	(*EffectLabel)(nil),                      // 346: meurpg.play.v1.EffectLabel
-	(v1.DisabledReasonCode)(0),               // 347: meurpg.rules.v1.DisabledReasonCode
-	(v11.CuttingWordsAsk)(0),                 // 348: meurpg.characters.v1.CuttingWordsAsk
-	(*Reroll)(nil),                           // 349: meurpg.play.v1.Reroll
-	(*CountedDie)(nil),                       // 350: meurpg.play.v1.CountedDie
-	(*ExtraDie)(nil),                         // 351: meurpg.play.v1.ExtraDie
-	(*DamagePart)(nil),                       // 352: meurpg.play.v1.DamagePart
-	(*DamageStep)(nil),                       // 353: meurpg.play.v1.DamageStep
-	(*DamagePartRoll)(nil),                   // 354: meurpg.play.v1.DamagePartRoll
-	(*v1.TurnOptions)(nil),                   // 355: meurpg.rules.v1.TurnOptions
-	(*ContestAttackOption)(nil),              // 356: meurpg.play.v1.ContestAttackOption
-	(*ContestTurnState)(nil),                 // 357: meurpg.play.v1.ContestTurnState
-	(*EffectNote)(nil),                       // 358: meurpg.play.v1.EffectNote
-	(*ExtraActionOption)(nil),                // 359: meurpg.play.v1.ExtraActionOption
-	(*v1.RollDie)(nil),                       // 360: meurpg.rules.v1.RollDie
-	(*DuplicateRoll)(nil),                    // 361: meurpg.play.v1.DuplicateRoll
-	(*SelectedExtra)(nil),                    // 362: meurpg.play.v1.SelectedExtra
-	(*TypedPart)(nil),                        // 363: meurpg.play.v1.TypedPart
-	(LastingEffectOutcome)(0),                // 364: meurpg.play.v1.LastingEffectOutcome
-	(CombatantStateKind)(0),                  // 365: meurpg.play.v1.CombatantStateKind
-	(*CombatLogContest)(nil),                 // 366: meurpg.play.v1.CombatLogContest
-	(v11.ItemLoss)(0),                        // 367: meurpg.characters.v1.ItemLoss
-	(v11.ConsumableKind)(0),                  // 368: meurpg.characters.v1.ConsumableKind
-	(*EffectSavePrompt)(nil),                 // 369: meurpg.play.v1.EffectSavePrompt
-	(v1.FeatureTriggerKind)(0),               // 370: meurpg.rules.v1.FeatureTriggerKind
+	(SpellZoneMemberOutcome)(0),              // 33: meurpg.play.v1.SpellZoneMemberOutcome
+	(SaveOutcome)(0),                         // 34: meurpg.play.v1.SaveOutcome
+	(SpellEffectKind)(0),                     // 35: meurpg.play.v1.SpellEffectKind
+	(SpellEffectOutcome)(0),                  // 36: meurpg.play.v1.SpellEffectOutcome
+	(SpellEffectReason)(0),                   // 37: meurpg.play.v1.SpellEffectReason
+	(SpellEffectGain)(0),                     // 38: meurpg.play.v1.SpellEffectGain
+	(ReactionOutcome)(0),                     // 39: meurpg.play.v1.ReactionOutcome
+	(DeathSaveOutcome)(0),                    // 40: meurpg.play.v1.DeathSaveOutcome
+	(CombatLogKind)(0),                       // 41: meurpg.play.v1.CombatLogKind
+	(WildShapeEndReason)(0),                  // 42: meurpg.play.v1.WildShapeEndReason
+	(CombatEffect)(0),                        // 43: meurpg.play.v1.CombatEffect
+	(LayOnHandsCureKind)(0),                  // 44: meurpg.play.v1.LayOnHandsCureKind
+	(CombatLogEffectChange)(0),               // 45: meurpg.play.v1.CombatLogEffectChange
+	(ItemUseOutcome)(0),                      // 46: meurpg.play.v1.ItemUseOutcome
+	(ConsumableUseOutcome)(0),                // 47: meurpg.play.v1.ConsumableUseOutcome
+	(HighlightKind)(0),                       // 48: meurpg.play.v1.HighlightKind
+	(ReactionKind)(0),                        // 49: meurpg.play.v1.ReactionKind
+	(ReactionWindowStatus)(0),                // 50: meurpg.play.v1.ReactionWindowStatus
+	(ReactionClosedReason)(0),                // 51: meurpg.play.v1.ReactionClosedReason
+	(ReactionChoice)(0),                      // 52: meurpg.play.v1.ReactionChoice
+	(ReactionRollKind)(0),                    // 53: meurpg.play.v1.ReactionRollKind
+	(ReactionBusy)(0),                        // 54: meurpg.play.v1.ReactionBusy
+	(FeatureEconomy)(0),                      // 55: meurpg.play.v1.FeatureEconomy
+	(*EncounterBlocked)(nil),                 // 56: meurpg.play.v1.EncounterBlocked
+	(*Encounter)(nil),                        // 57: meurpg.play.v1.Encounter
+	(*MountSavePrompt)(nil),                  // 58: meurpg.play.v1.MountSavePrompt
+	(*SpellZone)(nil),                        // 59: meurpg.play.v1.SpellZone
+	(*HitRiderOffer)(nil),                    // 60: meurpg.play.v1.HitRiderOffer
+	(*UseHitRiderRequest)(nil),               // 61: meurpg.play.v1.UseHitRiderRequest
+	(*UseHitRiderResponse)(nil),              // 62: meurpg.play.v1.UseHitRiderResponse
+	(*UseCreatureActionRequest)(nil),         // 63: meurpg.play.v1.UseCreatureActionRequest
+	(*CreatureActionTarget)(nil),             // 64: meurpg.play.v1.CreatureActionTarget
+	(*CreatureActionResult)(nil),             // 65: meurpg.play.v1.CreatureActionResult
+	(*SpendLegendaryActionRequest)(nil),      // 66: meurpg.play.v1.SpendLegendaryActionRequest
+	(*SpendLegendaryActionResponse)(nil),     // 67: meurpg.play.v1.SpendLegendaryActionResponse
+	(*UseCreatureActionResponse)(nil),        // 68: meurpg.play.v1.UseCreatureActionResponse
+	(*CombatLogCreatureAction)(nil),          // 69: meurpg.play.v1.CombatLogCreatureAction
+	(*CombatLogHitRider)(nil),                // 70: meurpg.play.v1.CombatLogHitRider
+	(*HiddenRevealQuestion)(nil),             // 71: meurpg.play.v1.HiddenRevealQuestion
+	(*CombatDeath)(nil),                      // 72: meurpg.play.v1.CombatDeath
+	(*OpportunityOffer)(nil),                 // 73: meurpg.play.v1.OpportunityOffer
+	(*OpportunityAttack)(nil),                // 74: meurpg.play.v1.OpportunityAttack
+	(*NpcGroup)(nil),                         // 75: meurpg.play.v1.NpcGroup
+	(*ReactionPrompt)(nil),                   // 76: meurpg.play.v1.ReactionPrompt
+	(*CombatantSpeeds)(nil),                  // 77: meurpg.play.v1.CombatantSpeeds
+	(*Combatant)(nil),                        // 78: meurpg.play.v1.Combatant
+	(*CombatantCuttingWords)(nil),            // 79: meurpg.play.v1.CombatantCuttingWords
+	(*ReadiedAction)(nil),                    // 80: meurpg.play.v1.ReadiedAction
+	(*LimitedAction)(nil),                    // 81: meurpg.play.v1.LimitedAction
+	(*LegendaryState)(nil),                   // 82: meurpg.play.v1.LegendaryState
+	(*LegendaryOption)(nil),                  // 83: meurpg.play.v1.LegendaryOption
+	(*Participant)(nil),                      // 84: meurpg.play.v1.Participant
+	(*StartEncounterRequest)(nil),            // 85: meurpg.play.v1.StartEncounterRequest
+	(*MonsterGroup)(nil),                     // 86: meurpg.play.v1.MonsterGroup
+	(*GetStartRosterRequest)(nil),            // 87: meurpg.play.v1.GetStartRosterRequest
+	(*StartRosterEntry)(nil),                 // 88: meurpg.play.v1.StartRosterEntry
+	(*GetStartRosterResponse)(nil),           // 89: meurpg.play.v1.GetStartRosterResponse
+	(*StartEncounterResponse)(nil),           // 90: meurpg.play.v1.StartEncounterResponse
+	(*GetEncounterRequest)(nil),              // 91: meurpg.play.v1.GetEncounterRequest
+	(*GetEncounterResponse)(nil),             // 92: meurpg.play.v1.GetEncounterResponse
+	(*SubmitInitiativeRequest)(nil),          // 93: meurpg.play.v1.SubmitInitiativeRequest
+	(*SubmitInitiativeResponse)(nil),         // 94: meurpg.play.v1.SubmitInitiativeResponse
+	(*SetInitiativeOrderRequest)(nil),        // 95: meurpg.play.v1.SetInitiativeOrderRequest
+	(*SetInitiativeOrderResponse)(nil),       // 96: meurpg.play.v1.SetInitiativeOrderResponse
+	(*BeginCombatRequest)(nil),               // 97: meurpg.play.v1.BeginCombatRequest
+	(*BeginCombatResponse)(nil),              // 98: meurpg.play.v1.BeginCombatResponse
+	(*EndTurnRequest)(nil),                   // 99: meurpg.play.v1.EndTurnRequest
+	(*EndTurnResponse)(nil),                  // 100: meurpg.play.v1.EndTurnResponse
+	(*MoveCombatantRequest)(nil),             // 101: meurpg.play.v1.MoveCombatantRequest
+	(*MoveCombatantResponse)(nil),            // 102: meurpg.play.v1.MoveCombatantResponse
+	(*SpendMovementRequest)(nil),             // 103: meurpg.play.v1.SpendMovementRequest
+	(*StandUpRequest)(nil),                   // 104: meurpg.play.v1.StandUpRequest
+	(*StandUpResponse)(nil),                  // 105: meurpg.play.v1.StandUpResponse
+	(*SpendMovementResponse)(nil),            // 106: meurpg.play.v1.SpendMovementResponse
+	(*OfferOpportunityRequest)(nil),          // 107: meurpg.play.v1.OfferOpportunityRequest
+	(*OfferOpportunityResponse)(nil),         // 108: meurpg.play.v1.OfferOpportunityResponse
+	(*WithdrawOpportunityRequest)(nil),       // 109: meurpg.play.v1.WithdrawOpportunityRequest
+	(*WithdrawOpportunityResponse)(nil),      // 110: meurpg.play.v1.WithdrawOpportunityResponse
+	(*GetMoveOptionsRequest)(nil),            // 111: meurpg.play.v1.GetMoveOptionsRequest
+	(*GetMoveOptionsResponse)(nil),           // 112: meurpg.play.v1.GetMoveOptionsResponse
+	(*DraggedSquare)(nil),                    // 113: meurpg.play.v1.DraggedSquare
+	(*ReachableSquare)(nil),                  // 114: meurpg.play.v1.ReachableSquare
+	(*RefusedSquare)(nil),                    // 115: meurpg.play.v1.RefusedSquare
+	(*SetCombatantSideRequest)(nil),          // 116: meurpg.play.v1.SetCombatantSideRequest
+	(*SetCombatantSideResponse)(nil),         // 117: meurpg.play.v1.SetCombatantSideResponse
+	(*SetConcentrationNameSeenRequest)(nil),  // 118: meurpg.play.v1.SetConcentrationNameSeenRequest
+	(*SetConcentrationNameSeenResponse)(nil), // 119: meurpg.play.v1.SetConcentrationNameSeenResponse
+	(*SetCombatantMountRequest)(nil),         // 120: meurpg.play.v1.SetCombatantMountRequest
+	(*SetCombatantMountResponse)(nil),        // 121: meurpg.play.v1.SetCombatantMountResponse
+	(*MountCombatantRequest)(nil),            // 122: meurpg.play.v1.MountCombatantRequest
+	(*MountCombatantResponse)(nil),           // 123: meurpg.play.v1.MountCombatantResponse
+	(*DismountCombatantRequest)(nil),         // 124: meurpg.play.v1.DismountCombatantRequest
+	(*DismountCombatantResponse)(nil),        // 125: meurpg.play.v1.DismountCombatantResponse
+	(*RollMountSaveRequest)(nil),             // 126: meurpg.play.v1.RollMountSaveRequest
+	(*RollMountSaveResponse)(nil),            // 127: meurpg.play.v1.RollMountSaveResponse
+	(*MountSaveResult)(nil),                  // 128: meurpg.play.v1.MountSaveResult
+	(*SetCombatantCoverRequest)(nil),         // 129: meurpg.play.v1.SetCombatantCoverRequest
+	(*SetCombatantCoverResponse)(nil),        // 130: meurpg.play.v1.SetCombatantCoverResponse
+	(*SetCombatantHiddenRequest)(nil),        // 131: meurpg.play.v1.SetCombatantHiddenRequest
+	(*SetCombatantHiddenResponse)(nil),       // 132: meurpg.play.v1.SetCombatantHiddenResponse
+	(*SetMonsterReactionModeRequest)(nil),    // 133: meurpg.play.v1.SetMonsterReactionModeRequest
+	(*SetMonsterReactionModeResponse)(nil),   // 134: meurpg.play.v1.SetMonsterReactionModeResponse
+	(*SunlightSquare)(nil),                   // 135: meurpg.play.v1.SunlightSquare
+	(*SetSunlightRequest)(nil),               // 136: meurpg.play.v1.SetSunlightRequest
+	(*SetSunlightResponse)(nil),              // 137: meurpg.play.v1.SetSunlightResponse
+	(*AddCombatantsRequest)(nil),             // 138: meurpg.play.v1.AddCombatantsRequest
+	(*AddCombatantsResponse)(nil),            // 139: meurpg.play.v1.AddCombatantsResponse
+	(*AddMonstersRequest)(nil),               // 140: meurpg.play.v1.AddMonstersRequest
+	(*AddMonstersResponse)(nil),              // 141: meurpg.play.v1.AddMonstersResponse
+	(*RemoveCombatantRequest)(nil),           // 142: meurpg.play.v1.RemoveCombatantRequest
+	(*RemoveCombatantResponse)(nil),          // 143: meurpg.play.v1.RemoveCombatantResponse
+	(*EndEncounterRequest)(nil),              // 144: meurpg.play.v1.EndEncounterRequest
+	(*EndEncounterResponse)(nil),             // 145: meurpg.play.v1.EndEncounterResponse
+	(*DiceRoll)(nil),                         // 146: meurpg.play.v1.DiceRoll
+	(*PendingDamage)(nil),                    // 147: meurpg.play.v1.PendingDamage
+	(*InstantDeath)(nil),                     // 148: meurpg.play.v1.InstantDeath
+	(*GetTurnOptionsRequest)(nil),            // 149: meurpg.play.v1.GetTurnOptionsRequest
+	(*GetTurnOptionsResponse)(nil),           // 150: meurpg.play.v1.GetTurnOptionsResponse
+	(*ManeuverDieOption)(nil),                // 151: meurpg.play.v1.ManeuverDieOption
+	(*ResourceTargets)(nil),                  // 152: meurpg.play.v1.ResourceTargets
+	(*ResourceTarget)(nil),                   // 153: meurpg.play.v1.ResourceTarget
+	(*SpellTargets)(nil),                     // 154: meurpg.play.v1.SpellTargets
+	(*DartsAtSlot)(nil),                      // 155: meurpg.play.v1.DartsAtSlot
+	(*AttackTargets)(nil),                    // 156: meurpg.play.v1.AttackTargets
+	(*CreatureActionTargets)(nil),            // 157: meurpg.play.v1.CreatureActionTargets
+	(*TargetInReach)(nil),                    // 158: meurpg.play.v1.TargetInReach
+	(*WeaponChoice)(nil),                     // 159: meurpg.play.v1.WeaponChoice
+	(*WeaponBonusAtSlot)(nil),                // 160: meurpg.play.v1.WeaponBonusAtSlot
+	(*RollAttackRequest)(nil),                // 161: meurpg.play.v1.RollAttackRequest
+	(*PowerAttackPin)(nil),                   // 162: meurpg.play.v1.PowerAttackPin
+	(*DuplicatePin)(nil),                     // 163: meurpg.play.v1.DuplicatePin
+	(*DuplicateReaders)(nil),                 // 164: meurpg.play.v1.DuplicateReaders
+	(*AttackRoll)(nil),                       // 165: meurpg.play.v1.AttackRoll
+	(*InspirationDie)(nil),                   // 166: meurpg.play.v1.InspirationDie
+	(*InspirationOffer)(nil),                 // 167: meurpg.play.v1.InspirationOffer
+	(*LuckyOffer)(nil),                       // 168: meurpg.play.v1.LuckyOffer
+	(*BonusDie)(nil),                         // 169: meurpg.play.v1.BonusDie
+	(*OutsideInspirationOffer)(nil),          // 170: meurpg.play.v1.OutsideInspirationOffer
+	(*LuckyQuestion)(nil),                    // 171: meurpg.play.v1.LuckyQuestion
+	(*CuttingWordsQuestion)(nil),             // 172: meurpg.play.v1.CuttingWordsQuestion
+	(*NpcCheckAsk)(nil),                      // 173: meurpg.play.v1.NpcCheckAsk
+	(*DieQuestion)(nil),                      // 174: meurpg.play.v1.DieQuestion
+	(*IndomitableQuestion)(nil),              // 175: meurpg.play.v1.IndomitableQuestion
+	(*StrokeOfLuckQuestion)(nil),             // 176: meurpg.play.v1.StrokeOfLuckQuestion
+	(*RerollQuestion)(nil),                   // 177: meurpg.play.v1.RerollQuestion
+	(*HeldRollOffer)(nil),                    // 178: meurpg.play.v1.HeldRollOffer
+	(*RollAttackResponse)(nil),               // 179: meurpg.play.v1.RollAttackResponse
+	(*RollDamageRequest)(nil),                // 180: meurpg.play.v1.RollDamageRequest
+	(*RollDamageResponse)(nil),               // 181: meurpg.play.v1.RollDamageResponse
+	(*ApplyPendingDamageRequest)(nil),        // 182: meurpg.play.v1.ApplyPendingDamageRequest
+	(*ApplyPendingDamageResponse)(nil),       // 183: meurpg.play.v1.ApplyPendingDamageResponse
+	(*DiscardPendingDamageRequest)(nil),      // 184: meurpg.play.v1.DiscardPendingDamageRequest
+	(*DiscardPendingDamageResponse)(nil),     // 185: meurpg.play.v1.DiscardPendingDamageResponse
+	(*TakeActionRequest)(nil),                // 186: meurpg.play.v1.TakeActionRequest
+	(*PreserveLifeHeal)(nil),                 // 187: meurpg.play.v1.PreserveLifeHeal
+	(*TakeActionResponse)(nil),               // 188: meurpg.play.v1.TakeActionResponse
+	(*HookResult)(nil),                       // 189: meurpg.play.v1.HookResult
+	(*ChannelDivinityResult)(nil),            // 190: meurpg.play.v1.ChannelDivinityResult
+	(*ChannelDivinityHeal)(nil),              // 191: meurpg.play.v1.ChannelDivinityHeal
+	(*ChannelDivinityTurn)(nil),              // 192: meurpg.play.v1.ChannelDivinityTurn
+	(*AdjustCombatantHitPointsRequest)(nil),  // 193: meurpg.play.v1.AdjustCombatantHitPointsRequest
+	(*AdjustCombatantHitPointsResponse)(nil), // 194: meurpg.play.v1.AdjustCombatantHitPointsResponse
+	(*UndoLastActionRequest)(nil),            // 195: meurpg.play.v1.UndoLastActionRequest
+	(*UndoLastActionResponse)(nil),           // 196: meurpg.play.v1.UndoLastActionResponse
+	(*SpellSlot)(nil),                        // 197: meurpg.play.v1.SpellSlot
+	(*SpellTarget)(nil),                      // 198: meurpg.play.v1.SpellTarget
+	(*CastSpellRequest)(nil),                 // 199: meurpg.play.v1.CastSpellRequest
+	(*RayRoll)(nil),                          // 200: meurpg.play.v1.RayRoll
+	(*SpellOptionChoice)(nil),                // 201: meurpg.play.v1.SpellOptionChoice
+	(*MetamagicChoice)(nil),                  // 202: meurpg.play.v1.MetamagicChoice
+	(*SpellOrigin)(nil),                      // 203: meurpg.play.v1.SpellOrigin
+	(*SpellDirection)(nil),                   // 204: meurpg.play.v1.SpellDirection
+	(*SpellWall)(nil),                        // 205: meurpg.play.v1.SpellWall
+	(*SpellArea)(nil),                        // 206: meurpg.play.v1.SpellArea
+	(*MoveSpellZoneRequest)(nil),             // 207: meurpg.play.v1.MoveSpellZoneRequest
+	(*SpellZoneMember)(nil),                  // 208: meurpg.play.v1.SpellZoneMember
+	(*SetSpellZoneMembersRequest)(nil),       // 209: meurpg.play.v1.SetSpellZoneMembersRequest
+	(*SetSpellZoneMembersResponse)(nil),      // 210: meurpg.play.v1.SetSpellZoneMembersResponse
+	(*SpellZoneMemberAdded)(nil),             // 211: meurpg.play.v1.SpellZoneMemberAdded
+	(*PreviewSpellZoneMoveRequest)(nil),      // 212: meurpg.play.v1.PreviewSpellZoneMoveRequest
+	(*PreviewSpellZoneMoveResponse)(nil),     // 213: meurpg.play.v1.PreviewSpellZoneMoveResponse
+	(*EndSpellZoneRequest)(nil),              // 214: meurpg.play.v1.EndSpellZoneRequest
+	(*EndSpellZoneResponse)(nil),             // 215: meurpg.play.v1.EndSpellZoneResponse
+	(*MoveSpellZoneResponse)(nil),            // 216: meurpg.play.v1.MoveSpellZoneResponse
+	(*PreviewSpellAreaRequest)(nil),          // 217: meurpg.play.v1.PreviewSpellAreaRequest
+	(*PreviewSpellAreaResponse)(nil),         // 218: meurpg.play.v1.PreviewSpellAreaResponse
+	(*AreaTarget)(nil),                       // 219: meurpg.play.v1.AreaTarget
+	(*ResolveHiddenRevealRequest)(nil),       // 220: meurpg.play.v1.ResolveHiddenRevealRequest
+	(*ResolveHiddenRevealResponse)(nil),      // 221: meurpg.play.v1.ResolveHiddenRevealResponse
+	(*SummonChoice)(nil),                     // 222: meurpg.play.v1.SummonChoice
+	(*SaveResult)(nil),                       // 223: meurpg.play.v1.SaveResult
+	(*SpellTargetResult)(nil),                // 224: meurpg.play.v1.SpellTargetResult
+	(*SpellEffectResult)(nil),                // 225: meurpg.play.v1.SpellEffectResult
+	(*CastSpellResponse)(nil),                // 226: meurpg.play.v1.CastSpellResponse
+	(*SpellCast)(nil),                        // 227: meurpg.play.v1.SpellCast
+	(*UseReactionRequest)(nil),               // 228: meurpg.play.v1.UseReactionRequest
+	(*UseReactionResponse)(nil),              // 229: meurpg.play.v1.UseReactionResponse
+	(*DeclineReactionRequest)(nil),           // 230: meurpg.play.v1.DeclineReactionRequest
+	(*DeclineReactionResponse)(nil),          // 231: meurpg.play.v1.DeclineReactionResponse
+	(*DeclineOpportunityRequest)(nil),        // 232: meurpg.play.v1.DeclineOpportunityRequest
+	(*DeclineOpportunityResponse)(nil),       // 233: meurpg.play.v1.DeclineOpportunityResponse
+	(*SkipOpportunityRequest)(nil),           // 234: meurpg.play.v1.SkipOpportunityRequest
+	(*SkipOpportunityResponse)(nil),          // 235: meurpg.play.v1.SkipOpportunityResponse
+	(*RollDeathSaveRequest)(nil),             // 236: meurpg.play.v1.RollDeathSaveRequest
+	(*DeathSave)(nil),                        // 237: meurpg.play.v1.DeathSave
+	(*RollDeathSaveResponse)(nil),            // 238: meurpg.play.v1.RollDeathSaveResponse
+	(*ConfirmDeathRequest)(nil),              // 239: meurpg.play.v1.ConfirmDeathRequest
+	(*ConfirmDeathResponse)(nil),             // 240: meurpg.play.v1.ConfirmDeathResponse
+	(*ConditionList)(nil),                    // 241: meurpg.play.v1.ConditionList
+	(*SetCombatantConditionsRequest)(nil),    // 242: meurpg.play.v1.SetCombatantConditionsRequest
+	(*SetCombatantConditionsResponse)(nil),   // 243: meurpg.play.v1.SetCombatantConditionsResponse
+	(*EndConcentrationRequest)(nil),          // 244: meurpg.play.v1.EndConcentrationRequest
+	(*EndConcentrationResponse)(nil),         // 245: meurpg.play.v1.EndConcentrationResponse
+	(*EndCombatEffectRequest)(nil),           // 246: meurpg.play.v1.EndCombatEffectRequest
+	(*EndCombatEffectResponse)(nil),          // 247: meurpg.play.v1.EndCombatEffectResponse
+	(*ListCombatLogRequest)(nil),             // 248: meurpg.play.v1.ListCombatLogRequest
+	(*ListCombatLogResponse)(nil),            // 249: meurpg.play.v1.ListCombatLogResponse
+	(*CombatLogRound)(nil),                   // 250: meurpg.play.v1.CombatLogRound
+	(*CombatLogFavor)(nil),                   // 251: meurpg.play.v1.CombatLogFavor
+	(*CombatLogStateChange)(nil),             // 252: meurpg.play.v1.CombatLogStateChange
+	(*CombatLogModeChange)(nil),              // 253: meurpg.play.v1.CombatLogModeChange
+	(*CombatLogWildShape)(nil),               // 254: meurpg.play.v1.CombatLogWildShape
+	(*CombatLogPowerAttack)(nil),             // 255: meurpg.play.v1.CombatLogPowerAttack
+	(*CombatLogEntry)(nil),                   // 256: meurpg.play.v1.CombatLogEntry
+	(*CombatLogZoneMembers)(nil),             // 257: meurpg.play.v1.CombatLogZoneMembers
+	(*CombatLogMountSave)(nil),               // 258: meurpg.play.v1.CombatLogMountSave
+	(*CombatLogEffectEnd)(nil),               // 259: meurpg.play.v1.CombatLogEffectEnd
+	(*CombatLogResource)(nil),                // 260: meurpg.play.v1.CombatLogResource
+	(*CombatLogEffect)(nil),                  // 261: meurpg.play.v1.CombatLogEffect
+	(*CombatLogLegendarySpent)(nil),          // 262: meurpg.play.v1.CombatLogLegendarySpent
+	(*CombatLogRecharge)(nil),                // 263: meurpg.play.v1.CombatLogRecharge
+	(*ItemUseLogLine)(nil),                   // 264: meurpg.play.v1.ItemUseLogLine
+	(*ConsumableUseLogLine)(nil),             // 265: meurpg.play.v1.ConsumableUseLogLine
+	(*CombatLogReadied)(nil),                 // 266: meurpg.play.v1.CombatLogReadied
+	(*CombatLogGearSwapped)(nil),             // 267: meurpg.play.v1.CombatLogGearSwapped
+	(*CombatLogMonster)(nil),                 // 268: meurpg.play.v1.CombatLogMonster
+	(*CombatLogDoor)(nil),                    // 269: meurpg.play.v1.CombatLogDoor
+	(*CombatLogSpell)(nil),                   // 270: meurpg.play.v1.CombatLogSpell
+	(*CombatLogSpellTarget)(nil),             // 271: meurpg.play.v1.CombatLogSpellTarget
+	(*CombatLogDeathSave)(nil),               // 272: meurpg.play.v1.CombatLogDeathSave
+	(*CombatLogDamage)(nil),                  // 273: meurpg.play.v1.CombatLogDamage
+	(*GetCombatHighlightsRequest)(nil),       // 274: meurpg.play.v1.GetCombatHighlightsRequest
+	(*HighlightWinner)(nil),                  // 275: meurpg.play.v1.HighlightWinner
+	(*HighlightCategory)(nil),                // 276: meurpg.play.v1.HighlightCategory
+	(*CharacterHighlights)(nil),              // 277: meurpg.play.v1.CharacterHighlights
+	(*GetCombatHighlightsResponse)(nil),      // 278: meurpg.play.v1.GetCombatHighlightsResponse
+	(*TrapFiring)(nil),                       // 279: meurpg.play.v1.TrapFiring
+	(*TrapCaught)(nil),                       // 280: meurpg.play.v1.TrapCaught
+	(*TrapAttackRoll)(nil),                   // 281: meurpg.play.v1.TrapAttackRoll
+	(*TrapSaveRoll)(nil),                     // 282: meurpg.play.v1.TrapSaveRoll
+	(*TrapDamageDone)(nil),                   // 283: meurpg.play.v1.TrapDamageDone
+	(*ReactionWait)(nil),                     // 284: meurpg.play.v1.ReactionWait
+	(*ReactionWindow)(nil),                   // 285: meurpg.play.v1.ReactionWindow
+	(*ReactionTrigger)(nil),                  // 286: meurpg.play.v1.ReactionTrigger
+	(*SlotEffect)(nil),                       // 287: meurpg.play.v1.SlotEffect
+	(*ShieldPrompt)(nil),                     // 288: meurpg.play.v1.ShieldPrompt
+	(*UncannyDodgePrompt)(nil),               // 289: meurpg.play.v1.UncannyDodgePrompt
+	(*HellishRebukePrompt)(nil),              // 290: meurpg.play.v1.HellishRebukePrompt
+	(*HellishRebukeOption)(nil),              // 291: meurpg.play.v1.HellishRebukeOption
+	(*HellishRebukeSavePrompt)(nil),          // 292: meurpg.play.v1.HellishRebukeSavePrompt
+	(*CounterspellPrompt)(nil),               // 293: meurpg.play.v1.CounterspellPrompt
+	(*CuttingWordsPrompt)(nil),               // 294: meurpg.play.v1.CuttingWordsPrompt
+	(*ManeuverReducePrompt)(nil),             // 295: meurpg.play.v1.ManeuverReducePrompt
+	(*ProtectionPrompt)(nil),                 // 296: meurpg.play.v1.ProtectionPrompt
+	(*ParryPrompt)(nil),                      // 297: meurpg.play.v1.ParryPrompt
+	(*LegendaryResistancePrompt)(nil),        // 298: meurpg.play.v1.LegendaryResistancePrompt
+	(*LegendaryResistanceOffer)(nil),         // 299: meurpg.play.v1.LegendaryResistanceOffer
+	(*ManeuverReduceOption)(nil),             // 300: meurpg.play.v1.ManeuverReduceOption
+	(*DeflectMissilesPrompt)(nil),            // 301: meurpg.play.v1.DeflectMissilesPrompt
+	(*DeflectMissilesThrowPrompt)(nil),       // 302: meurpg.play.v1.DeflectMissilesThrowPrompt
+	(*FallingCreature)(nil),                  // 303: meurpg.play.v1.FallingCreature
+	(*FeatherFallPrompt)(nil),                // 304: meurpg.play.v1.FeatherFallPrompt
+	(*SlowFallPrompt)(nil),                   // 305: meurpg.play.v1.SlowFallPrompt
+	(*ConcentrationSavePrompt)(nil),          // 306: meurpg.play.v1.ConcentrationSavePrompt
+	(*ContestPrompt)(nil),                    // 307: meurpg.play.v1.ContestPrompt
+	(*MasterCheckPrompt)(nil),                // 308: meurpg.play.v1.MasterCheckPrompt
+	(*AnswerReactionRequest)(nil),            // 309: meurpg.play.v1.AnswerReactionRequest
+	(*MarkReactionRollingRequest)(nil),       // 310: meurpg.play.v1.MarkReactionRollingRequest
+	(*MarkReactionRollingResponse)(nil),      // 311: meurpg.play.v1.MarkReactionRollingResponse
+	(*AnswerReactionResponse)(nil),           // 312: meurpg.play.v1.AnswerReactionResponse
+	(*ReactionResult)(nil),                   // 313: meurpg.play.v1.ReactionResult
+	(*SlowFallResult)(nil),                   // 314: meurpg.play.v1.SlowFallResult
+	(*ParryResult)(nil),                      // 315: meurpg.play.v1.ParryResult
+	(*ShieldResult)(nil),                     // 316: meurpg.play.v1.ShieldResult
+	(*UncannyDodgeResult)(nil),               // 317: meurpg.play.v1.UncannyDodgeResult
+	(*HellishRebukeResult)(nil),              // 318: meurpg.play.v1.HellishRebukeResult
+	(*CounterspellResult)(nil),               // 319: meurpg.play.v1.CounterspellResult
+	(*CuttingWordsResult)(nil),               // 320: meurpg.play.v1.CuttingWordsResult
+	(*ProtectionResult)(nil),                 // 321: meurpg.play.v1.ProtectionResult
+	(*LegendaryResistanceResult)(nil),        // 322: meurpg.play.v1.LegendaryResistanceResult
+	(*ManeuverReduceResult)(nil),             // 323: meurpg.play.v1.ManeuverReduceResult
+	(*DeflectMissilesResult)(nil),            // 324: meurpg.play.v1.DeflectMissilesResult
+	(*FeatherFallResult)(nil),                // 325: meurpg.play.v1.FeatherFallResult
+	(*ResolveConcentrationSaveRequest)(nil),  // 326: meurpg.play.v1.ResolveConcentrationSaveRequest
+	(*ResolveConcentrationSaveResponse)(nil), // 327: meurpg.play.v1.ResolveConcentrationSaveResponse
+	(*ConcentrationSaveResult)(nil),          // 328: meurpg.play.v1.ConcentrationSaveResult
+	(*RequestRollModeRequest)(nil),           // 329: meurpg.play.v1.RequestRollModeRequest
+	(*RequestRollModeResponse)(nil),          // 330: meurpg.play.v1.RequestRollModeResponse
+	(*AnswerRollModeRequestRequest)(nil),     // 331: meurpg.play.v1.AnswerRollModeRequestRequest
+	(*AnswerRollModeRequestResponse)(nil),    // 332: meurpg.play.v1.AnswerRollModeRequestResponse
+	(*CancelRollModeRequestRequest)(nil),     // 333: meurpg.play.v1.CancelRollModeRequestRequest
+	(*CancelRollModeRequestResponse)(nil),    // 334: meurpg.play.v1.CancelRollModeRequestResponse
+	(*RemoveDamagePartRequest)(nil),          // 335: meurpg.play.v1.RemoveDamagePartRequest
+	(*RemoveDamagePartResponse)(nil),         // 336: meurpg.play.v1.RemoveDamagePartResponse
+	(*AnswerRageEndRequest)(nil),             // 337: meurpg.play.v1.AnswerRageEndRequest
+	(*AnswerRageEndResponse)(nil),            // 338: meurpg.play.v1.AnswerRageEndResponse
+	(*EndRageRequest)(nil),                   // 339: meurpg.play.v1.EndRageRequest
+	(*EndRageResponse)(nil),                  // 340: meurpg.play.v1.EndRageResponse
+	(*CombatLogFeatureUsed)(nil),             // 341: meurpg.play.v1.CombatLogFeatureUsed
+	(v1.Recharge)(0),                         // 342: meurpg.rules.v1.Recharge
+	(*timestamppb.Timestamp)(nil),            // 343: google.protobuf.Timestamp
+	(*RollModeRequest)(nil),                  // 344: meurpg.play.v1.RollModeRequest
+	(RollMode)(0),                            // 345: meurpg.play.v1.RollMode
+	(v1.SpellAreaShape)(0),                   // 346: meurpg.rules.v1.SpellAreaShape
+	(MasterRule)(0),                          // 347: meurpg.play.v1.MasterRule
+	(*v1.SlotChoice)(nil),                    // 348: meurpg.rules.v1.SlotChoice
+	(*AdvantageSource)(nil),                  // 349: meurpg.play.v1.AdvantageSource
+	(v1.CreatureSize)(0),                     // 350: meurpg.rules.v1.CreatureSize
+	(*CombatantEffect)(nil),                  // 351: meurpg.play.v1.CombatantEffect
+	(*ConditionSource)(nil),                  // 352: meurpg.play.v1.ConditionSource
+	(*LastingEffect)(nil),                    // 353: meurpg.play.v1.LastingEffect
+	(*EffectLabel)(nil),                      // 354: meurpg.play.v1.EffectLabel
+	(v1.DisabledReasonCode)(0),               // 355: meurpg.rules.v1.DisabledReasonCode
+	(v11.CuttingWordsAsk)(0),                 // 356: meurpg.characters.v1.CuttingWordsAsk
+	(*Reroll)(nil),                           // 357: meurpg.play.v1.Reroll
+	(*CountedDie)(nil),                       // 358: meurpg.play.v1.CountedDie
+	(*ExtraDie)(nil),                         // 359: meurpg.play.v1.ExtraDie
+	(*DamagePart)(nil),                       // 360: meurpg.play.v1.DamagePart
+	(*DamageStep)(nil),                       // 361: meurpg.play.v1.DamageStep
+	(*DamagePartRoll)(nil),                   // 362: meurpg.play.v1.DamagePartRoll
+	(v1.DamageFigureKind)(0),                 // 363: meurpg.rules.v1.DamageFigureKind
+	(*v1.TurnOptions)(nil),                   // 364: meurpg.rules.v1.TurnOptions
+	(*ContestAttackOption)(nil),              // 365: meurpg.play.v1.ContestAttackOption
+	(*ContestTurnState)(nil),                 // 366: meurpg.play.v1.ContestTurnState
+	(*EffectNote)(nil),                       // 367: meurpg.play.v1.EffectNote
+	(*ExtraActionOption)(nil),                // 368: meurpg.play.v1.ExtraActionOption
+	(*v1.RollDie)(nil),                       // 369: meurpg.rules.v1.RollDie
+	(*DuplicateRoll)(nil),                    // 370: meurpg.play.v1.DuplicateRoll
+	(*SelectedExtra)(nil),                    // 371: meurpg.play.v1.SelectedExtra
+	(*TypedPart)(nil),                        // 372: meurpg.play.v1.TypedPart
+	(LastingEffectOutcome)(0),                // 373: meurpg.play.v1.LastingEffectOutcome
+	(CombatantStateKind)(0),                  // 374: meurpg.play.v1.CombatantStateKind
+	(*CombatLogContest)(nil),                 // 375: meurpg.play.v1.CombatLogContest
+	(v11.ItemLoss)(0),                        // 376: meurpg.characters.v1.ItemLoss
+	(v11.ConsumableKind)(0),                  // 377: meurpg.characters.v1.ConsumableKind
+	(*EffectSavePrompt)(nil),                 // 378: meurpg.play.v1.EffectSavePrompt
+	(v1.FeatureTriggerKind)(0),               // 379: meurpg.rules.v1.FeatureTriggerKind
 }
 var file_meurpg_play_v1_combat_proto_depIdxs = []int32{
 	11,  // 0: meurpg.play.v1.EncounterBlocked.reason:type_name -> meurpg.play.v1.EncounterBlockedReason
-	334, // 1: meurpg.play.v1.EncounterBlocked.recharge:type_name -> meurpg.rules.v1.Recharge
+	342, // 1: meurpg.play.v1.EncounterBlocked.recharge:type_name -> meurpg.rules.v1.Recharge
 	12,  // 2: meurpg.play.v1.EncounterBlocked.familiar_sight_reason:type_name -> meurpg.play.v1.FamiliarSightBlockedReason
 	1,   // 3: meurpg.play.v1.Encounter.status:type_name -> meurpg.play.v1.EncounterStatus
-	77,  // 4: meurpg.play.v1.Encounter.combatants:type_name -> meurpg.play.v1.Combatant
-	335, // 5: meurpg.play.v1.Encounter.started_at:type_name -> google.protobuf.Timestamp
-	335, // 6: meurpg.play.v1.Encounter.ended_at:type_name -> google.protobuf.Timestamp
-	75,  // 7: meurpg.play.v1.Encounter.reaction_prompts:type_name -> meurpg.play.v1.ReactionPrompt
-	74,  // 8: meurpg.play.v1.Encounter.npc_only_groups:type_name -> meurpg.play.v1.NpcGroup
-	72,  // 9: meurpg.play.v1.Encounter.opportunity_offers:type_name -> meurpg.play.v1.OpportunityOffer
+	78,  // 4: meurpg.play.v1.Encounter.combatants:type_name -> meurpg.play.v1.Combatant
+	343, // 5: meurpg.play.v1.Encounter.started_at:type_name -> google.protobuf.Timestamp
+	343, // 6: meurpg.play.v1.Encounter.ended_at:type_name -> google.protobuf.Timestamp
+	76,  // 7: meurpg.play.v1.Encounter.reaction_prompts:type_name -> meurpg.play.v1.ReactionPrompt
+	75,  // 8: meurpg.play.v1.Encounter.npc_only_groups:type_name -> meurpg.play.v1.NpcGroup
+	73,  // 9: meurpg.play.v1.Encounter.opportunity_offers:type_name -> meurpg.play.v1.OpportunityOffer
 	0,   // 10: meurpg.play.v1.Encounter.mode:type_name -> meurpg.play.v1.EncounterMode
-	277, // 11: meurpg.play.v1.Encounter.reaction_windows:type_name -> meurpg.play.v1.ReactionWindow
-	276, // 12: meurpg.play.v1.Encounter.reaction_wait:type_name -> meurpg.play.v1.ReactionWait
-	70,  // 13: meurpg.play.v1.Encounter.pending_hidden_reveals:type_name -> meurpg.play.v1.HiddenRevealQuestion
-	336, // 14: meurpg.play.v1.Encounter.roll_mode_requests:type_name -> meurpg.play.v1.RollModeRequest
-	71,  // 15: meurpg.play.v1.Encounter.deaths:type_name -> meurpg.play.v1.CombatDeath
-	59,  // 16: meurpg.play.v1.Encounter.hit_riders:type_name -> meurpg.play.v1.HitRiderOffer
-	58,  // 17: meurpg.play.v1.Encounter.zones:type_name -> meurpg.play.v1.SpellZone
+	285, // 11: meurpg.play.v1.Encounter.reaction_windows:type_name -> meurpg.play.v1.ReactionWindow
+	284, // 12: meurpg.play.v1.Encounter.reaction_wait:type_name -> meurpg.play.v1.ReactionWait
+	71,  // 13: meurpg.play.v1.Encounter.pending_hidden_reveals:type_name -> meurpg.play.v1.HiddenRevealQuestion
+	344, // 14: meurpg.play.v1.Encounter.roll_mode_requests:type_name -> meurpg.play.v1.RollModeRequest
+	72,  // 15: meurpg.play.v1.Encounter.deaths:type_name -> meurpg.play.v1.CombatDeath
+	60,  // 16: meurpg.play.v1.Encounter.hit_riders:type_name -> meurpg.play.v1.HitRiderOffer
+	59,  // 17: meurpg.play.v1.Encounter.zones:type_name -> meurpg.play.v1.SpellZone
 	24,  // 18: meurpg.play.v1.Encounter.sunlight_scope:type_name -> meurpg.play.v1.SunlightScope
-	134, // 19: meurpg.play.v1.Encounter.sunlight_squares:type_name -> meurpg.play.v1.SunlightSquare
-	57,  // 20: meurpg.play.v1.Encounter.mount_save:type_name -> meurpg.play.v1.MountSavePrompt
+	135, // 19: meurpg.play.v1.Encounter.sunlight_squares:type_name -> meurpg.play.v1.SunlightSquare
+	58,  // 20: meurpg.play.v1.Encounter.mount_save:type_name -> meurpg.play.v1.MountSavePrompt
 	13,  // 21: meurpg.play.v1.MountSavePrompt.cause:type_name -> meurpg.play.v1.MountSaveCause
-	337, // 22: meurpg.play.v1.MountSavePrompt.mode:type_name -> meurpg.play.v1.RollMode
-	338, // 23: meurpg.play.v1.SpellZone.shape:type_name -> meurpg.rules.v1.SpellAreaShape
-	202, // 24: meurpg.play.v1.SpellZone.origin:type_name -> meurpg.play.v1.SpellOrigin
-	202, // 25: meurpg.play.v1.SpellZone.squares:type_name -> meurpg.play.v1.SpellOrigin
+	345, // 22: meurpg.play.v1.MountSavePrompt.mode:type_name -> meurpg.play.v1.RollMode
+	346, // 23: meurpg.play.v1.SpellZone.shape:type_name -> meurpg.rules.v1.SpellAreaShape
+	203, // 24: meurpg.play.v1.SpellZone.origin:type_name -> meurpg.play.v1.SpellOrigin
+	203, // 25: meurpg.play.v1.SpellZone.squares:type_name -> meurpg.play.v1.SpellOrigin
 	14,  // 26: meurpg.play.v1.SpellZone.movement:type_name -> meurpg.play.v1.SpellZoneMovement
 	15,  // 27: meurpg.play.v1.SpellZone.visibility:type_name -> meurpg.play.v1.SpellZoneVisibility
-	202, // 28: meurpg.play.v1.SpellZone.burning_squares:type_name -> meurpg.play.v1.SpellOrigin
+	203, // 28: meurpg.play.v1.SpellZone.burning_squares:type_name -> meurpg.play.v1.SpellOrigin
 	32,  // 29: meurpg.play.v1.SpellZone.wall_side:type_name -> meurpg.play.v1.WallSide
-	16,  // 30: meurpg.play.v1.HitRiderOffer.kind:type_name -> meurpg.play.v1.HitRiderKind
-	17,  // 31: meurpg.play.v1.UseHitRiderRequest.choice:type_name -> meurpg.play.v1.HitRiderChoice
-	56,  // 32: meurpg.play.v1.UseHitRiderResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	202, // 33: meurpg.play.v1.UseCreatureActionRequest.origin:type_name -> meurpg.play.v1.SpellOrigin
-	203, // 34: meurpg.play.v1.UseCreatureActionRequest.direction:type_name -> meurpg.play.v1.SpellDirection
-	339, // 35: meurpg.play.v1.UseCreatureActionRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
-	216, // 36: meurpg.play.v1.CreatureActionTarget.save:type_name -> meurpg.play.v1.SaveResult
-	63,  // 37: meurpg.play.v1.CreatureActionResult.targets:type_name -> meurpg.play.v1.CreatureActionTarget
-	146, // 38: meurpg.play.v1.CreatureActionResult.pending_damages:type_name -> meurpg.play.v1.PendingDamage
-	56,  // 39: meurpg.play.v1.SpendLegendaryActionResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 40: meurpg.play.v1.UseCreatureActionResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	64,  // 41: meurpg.play.v1.UseCreatureActionResponse.result:type_name -> meurpg.play.v1.CreatureActionResult
-	205, // 42: meurpg.play.v1.UseCreatureActionResponse.area:type_name -> meurpg.play.v1.SpellArea
-	17,  // 43: meurpg.play.v1.CombatLogHitRider.choice:type_name -> meurpg.play.v1.HitRiderChoice
-	18,  // 44: meurpg.play.v1.CombatLogHitRider.result:type_name -> meurpg.play.v1.HitRiderLogResult
-	265, // 45: meurpg.play.v1.CombatLogHitRider.damage:type_name -> meurpg.play.v1.CombatLogDamage
-	265, // 46: meurpg.play.v1.CombatLogHitRider.more_damages:type_name -> meurpg.play.v1.CombatLogDamage
-	205, // 47: meurpg.play.v1.HiddenRevealQuestion.area:type_name -> meurpg.play.v1.SpellArea
-	73,  // 48: meurpg.play.v1.OpportunityOffer.attacks:type_name -> meurpg.play.v1.OpportunityAttack
-	7,   // 49: meurpg.play.v1.OpportunityOffer.jump:type_name -> meurpg.play.v1.JumpKind
-	340, // 50: meurpg.play.v1.ReactionPrompt.slots:type_name -> meurpg.rules.v1.SlotChoice
-	2,   // 51: meurpg.play.v1.Combatant.kind:type_name -> meurpg.play.v1.CombatantKind
-	10,  // 52: meurpg.play.v1.Combatant.state:type_name -> meurpg.play.v1.CombatantState
-	337, // 53: meurpg.play.v1.Combatant.death_save_mode:type_name -> meurpg.play.v1.RollMode
-	341, // 54: meurpg.play.v1.Combatant.death_save_sources:type_name -> meurpg.play.v1.AdvantageSource
-	4,   // 55: meurpg.play.v1.Combatant.side:type_name -> meurpg.play.v1.CombatantSide
-	342, // 56: meurpg.play.v1.Combatant.size:type_name -> meurpg.rules.v1.CreatureSize
-	5,   // 57: meurpg.play.v1.Combatant.cover_mark:type_name -> meurpg.play.v1.CoverDegree
-	3,   // 58: meurpg.play.v1.Combatant.creature_attack:type_name -> meurpg.play.v1.CreatureAttack
-	165, // 59: meurpg.play.v1.Combatant.inspiration_die:type_name -> meurpg.play.v1.InspirationDie
-	166, // 60: meurpg.play.v1.Combatant.inspiration_offer:type_name -> meurpg.play.v1.InspirationOffer
-	167, // 61: meurpg.play.v1.Combatant.lucky_offer:type_name -> meurpg.play.v1.LuckyOffer
-	343, // 62: meurpg.play.v1.Combatant.states:type_name -> meurpg.play.v1.CombatantEffect
-	344, // 63: meurpg.play.v1.Combatant.condition_sources:type_name -> meurpg.play.v1.ConditionSource
-	345, // 64: meurpg.play.v1.Combatant.effects:type_name -> meurpg.play.v1.LastingEffect
-	346, // 65: meurpg.play.v1.Combatant.effect_labels:type_name -> meurpg.play.v1.EffectLabel
-	177, // 66: meurpg.play.v1.Combatant.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
-	81,  // 67: meurpg.play.v1.Combatant.legendary:type_name -> meurpg.play.v1.LegendaryState
-	80,  // 68: meurpg.play.v1.Combatant.limited_actions:type_name -> meurpg.play.v1.LimitedAction
-	48,  // 69: meurpg.play.v1.Combatant.reaction_kind:type_name -> meurpg.play.v1.ReactionKind
-	22,  // 70: meurpg.play.v1.Combatant.sunlight_trait:type_name -> meurpg.play.v1.SunlightTrait
-	79,  // 71: meurpg.play.v1.Combatant.readied:type_name -> meurpg.play.v1.ReadiedAction
-	78,  // 72: meurpg.play.v1.Combatant.cutting_words:type_name -> meurpg.play.v1.CombatantCuttingWords
-	76,  // 73: meurpg.play.v1.Combatant.speeds_now:type_name -> meurpg.play.v1.CombatantSpeeds
-	347, // 74: meurpg.play.v1.Combatant.command_block:type_name -> meurpg.rules.v1.DisabledReasonCode
-	134, // 75: meurpg.play.v1.Combatant.squeezed_squares:type_name -> meurpg.play.v1.SunlightSquare
-	19,  // 76: meurpg.play.v1.Combatant.first_turn:type_name -> meurpg.play.v1.FirstTurn
-	348, // 77: meurpg.play.v1.CombatantCuttingWords.ask:type_name -> meurpg.characters.v1.CuttingWordsAsk
-	20,  // 78: meurpg.play.v1.ReadiedAction.kind:type_name -> meurpg.play.v1.ReadiedKind
-	21,  // 79: meurpg.play.v1.ReadiedAction.status:type_name -> meurpg.play.v1.ReadiedStatus
-	82,  // 80: meurpg.play.v1.LegendaryState.options:type_name -> meurpg.play.v1.LegendaryOption
-	83,  // 81: meurpg.play.v1.StartEncounterRequest.participants:type_name -> meurpg.play.v1.Participant
-	0,   // 82: meurpg.play.v1.StartEncounterRequest.mode:type_name -> meurpg.play.v1.EncounterMode
-	85,  // 83: meurpg.play.v1.StartEncounterRequest.monsters:type_name -> meurpg.play.v1.MonsterGroup
-	25,  // 84: meurpg.play.v1.StartEncounterRequest.monster_hit_points:type_name -> meurpg.play.v1.MonsterHitPoints
-	87,  // 85: meurpg.play.v1.GetStartRosterResponse.party:type_name -> meurpg.play.v1.StartRosterEntry
-	56,  // 86: meurpg.play.v1.StartEncounterResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 87: meurpg.play.v1.GetEncounterResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 88: meurpg.play.v1.SubmitInitiativeResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	177, // 89: meurpg.play.v1.SubmitInitiativeResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
-	56,  // 90: meurpg.play.v1.SetInitiativeOrderResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 91: meurpg.play.v1.BeginCombatResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 92: meurpg.play.v1.EndTurnResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	7,   // 93: meurpg.play.v1.MoveCombatantRequest.jump:type_name -> meurpg.play.v1.JumpKind
-	8,   // 94: meurpg.play.v1.MoveCombatantRequest.mode:type_name -> meurpg.play.v1.MoveMode
-	56,  // 95: meurpg.play.v1.MoveCombatantResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	7,   // 96: meurpg.play.v1.SpendMovementRequest.jump:type_name -> meurpg.play.v1.JumpKind
-	339, // 97: meurpg.play.v1.SpendMovementRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
-	339, // 98: meurpg.play.v1.StandUpRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
-	56,  // 99: meurpg.play.v1.StandUpResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 100: meurpg.play.v1.SpendMovementResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	339, // 101: meurpg.play.v1.OfferOpportunityRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
-	56,  // 102: meurpg.play.v1.OfferOpportunityResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 103: meurpg.play.v1.WithdrawOpportunityResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	7,   // 104: meurpg.play.v1.GetMoveOptionsRequest.jump:type_name -> meurpg.play.v1.JumpKind
-	8,   // 105: meurpg.play.v1.GetMoveOptionsRequest.mode:type_name -> meurpg.play.v1.MoveMode
-	113, // 106: meurpg.play.v1.GetMoveOptionsResponse.reachable:type_name -> meurpg.play.v1.ReachableSquare
-	114, // 107: meurpg.play.v1.GetMoveOptionsResponse.refused:type_name -> meurpg.play.v1.RefusedSquare
-	8,   // 108: meurpg.play.v1.GetMoveOptionsResponse.mode:type_name -> meurpg.play.v1.MoveMode
-	112, // 109: meurpg.play.v1.ReachableSquare.dragged_to:type_name -> meurpg.play.v1.DraggedSquare
-	23,  // 110: meurpg.play.v1.ReachableSquare.surface_extra:type_name -> meurpg.play.v1.SurfaceExtra
-	9,   // 111: meurpg.play.v1.RefusedSquare.reason:type_name -> meurpg.play.v1.MoveRefusal
-	4,   // 112: meurpg.play.v1.SetCombatantSideRequest.side:type_name -> meurpg.play.v1.CombatantSide
-	56,  // 113: meurpg.play.v1.SetCombatantSideResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 114: meurpg.play.v1.SetConcentrationNameSeenResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 115: meurpg.play.v1.SetCombatantMountResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 116: meurpg.play.v1.MountCombatantResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 117: meurpg.play.v1.DismountCombatantResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 118: meurpg.play.v1.RollMountSaveResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	127, // 119: meurpg.play.v1.RollMountSaveResponse.result:type_name -> meurpg.play.v1.MountSaveResult
-	177, // 120: meurpg.play.v1.RollMountSaveResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
-	145, // 121: meurpg.play.v1.MountSaveResult.save:type_name -> meurpg.play.v1.DiceRoll
-	168, // 122: meurpg.play.v1.MountSaveResult.bonus_dice:type_name -> meurpg.play.v1.BonusDie
-	5,   // 123: meurpg.play.v1.SetCombatantCoverRequest.cover:type_name -> meurpg.play.v1.CoverDegree
-	56,  // 124: meurpg.play.v1.SetCombatantCoverResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 125: meurpg.play.v1.SetCombatantHiddenResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 126: meurpg.play.v1.SetMonsterReactionModeResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	24,  // 127: meurpg.play.v1.SetSunlightRequest.scope:type_name -> meurpg.play.v1.SunlightScope
-	134, // 128: meurpg.play.v1.SetSunlightRequest.add_squares:type_name -> meurpg.play.v1.SunlightSquare
-	134, // 129: meurpg.play.v1.SetSunlightRequest.remove_squares:type_name -> meurpg.play.v1.SunlightSquare
-	56,  // 130: meurpg.play.v1.SetSunlightResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	83,  // 131: meurpg.play.v1.AddCombatantsRequest.participants:type_name -> meurpg.play.v1.Participant
-	56,  // 132: meurpg.play.v1.AddCombatantsResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	25,  // 133: meurpg.play.v1.AddMonstersRequest.hit_points:type_name -> meurpg.play.v1.MonsterHitPoints
-	56,  // 134: meurpg.play.v1.AddMonstersResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 135: meurpg.play.v1.RemoveCombatantResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 136: meurpg.play.v1.EndEncounterResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	349, // 137: meurpg.play.v1.DiceRoll.rerolled:type_name -> meurpg.play.v1.Reroll
-	350, // 138: meurpg.play.v1.DiceRoll.counted_dice:type_name -> meurpg.play.v1.CountedDie
-	351, // 139: meurpg.play.v1.DiceRoll.extra_dice:type_name -> meurpg.play.v1.ExtraDie
-	28,  // 140: meurpg.play.v1.PendingDamage.status:type_name -> meurpg.play.v1.PendingDamageStatus
-	145, // 141: meurpg.play.v1.PendingDamage.roll:type_name -> meurpg.play.v1.DiceRoll
-	26,  // 142: meurpg.play.v1.PendingDamage.critical_rule:type_name -> meurpg.play.v1.CriticalDamageRule
-	352, // 143: meurpg.play.v1.PendingDamage.parts:type_name -> meurpg.play.v1.DamagePart
-	353, // 144: meurpg.play.v1.PendingDamage.steps:type_name -> meurpg.play.v1.DamageStep
-	354, // 145: meurpg.play.v1.PendingDamage.part_rolls:type_name -> meurpg.play.v1.DamagePartRoll
-	147, // 146: meurpg.play.v1.PendingDamage.instant_death:type_name -> meurpg.play.v1.InstantDeath
-	355, // 147: meurpg.play.v1.GetTurnOptionsResponse.options:type_name -> meurpg.rules.v1.TurnOptions
-	155, // 148: meurpg.play.v1.GetTurnOptionsResponse.attack_targets:type_name -> meurpg.play.v1.AttackTargets
-	146, // 149: meurpg.play.v1.GetTurnOptionsResponse.pending_damages:type_name -> meurpg.play.v1.PendingDamage
-	153, // 150: meurpg.play.v1.GetTurnOptionsResponse.spell_targets:type_name -> meurpg.play.v1.SpellTargets
-	26,  // 151: meurpg.play.v1.GetTurnOptionsResponse.critical_rule:type_name -> meurpg.play.v1.CriticalDamageRule
-	356, // 152: meurpg.play.v1.GetTurnOptionsResponse.contest_attack_options:type_name -> meurpg.play.v1.ContestAttackOption
-	357, // 153: meurpg.play.v1.GetTurnOptionsResponse.contest_state:type_name -> meurpg.play.v1.ContestTurnState
-	151, // 154: meurpg.play.v1.GetTurnOptionsResponse.resource_targets:type_name -> meurpg.play.v1.ResourceTargets
-	358, // 155: meurpg.play.v1.GetTurnOptionsResponse.effect_notes:type_name -> meurpg.play.v1.EffectNote
-	359, // 156: meurpg.play.v1.GetTurnOptionsResponse.extra_action:type_name -> meurpg.play.v1.ExtraActionOption
-	150, // 157: meurpg.play.v1.GetTurnOptionsResponse.maneuver_dice:type_name -> meurpg.play.v1.ManeuverDieOption
-	151, // 158: meurpg.play.v1.GetTurnOptionsResponse.feature_targets:type_name -> meurpg.play.v1.ResourceTargets
-	156, // 159: meurpg.play.v1.GetTurnOptionsResponse.creature_action_targets:type_name -> meurpg.play.v1.CreatureActionTargets
-	360, // 160: meurpg.play.v1.ManeuverDieOption.die:type_name -> meurpg.rules.v1.RollDie
-	152, // 161: meurpg.play.v1.ResourceTargets.targets:type_name -> meurpg.play.v1.ResourceTarget
-	157, // 162: meurpg.play.v1.ResourceTarget.target:type_name -> meurpg.play.v1.TargetInReach
-	157, // 163: meurpg.play.v1.SpellTargets.targets:type_name -> meurpg.play.v1.TargetInReach
-	154, // 164: meurpg.play.v1.SpellTargets.darts:type_name -> meurpg.play.v1.DartsAtSlot
-	29,  // 165: meurpg.play.v1.SpellTargets.placement:type_name -> meurpg.play.v1.AreaPlacement
-	338, // 166: meurpg.play.v1.SpellTargets.area_shape:type_name -> meurpg.rules.v1.SpellAreaShape
-	159, // 167: meurpg.play.v1.SpellTargets.weapon_bonuses:type_name -> meurpg.play.v1.WeaponBonusAtSlot
-	157, // 168: meurpg.play.v1.AttackTargets.targets:type_name -> meurpg.play.v1.TargetInReach
-	157, // 169: meurpg.play.v1.CreatureActionTargets.targets:type_name -> meurpg.play.v1.TargetInReach
-	10,  // 170: meurpg.play.v1.TargetInReach.state:type_name -> meurpg.play.v1.CombatantState
-	5,   // 171: meurpg.play.v1.TargetInReach.cover:type_name -> meurpg.play.v1.CoverDegree
-	6,   // 172: meurpg.play.v1.TargetInReach.cover_source:type_name -> meurpg.play.v1.CoverSource
-	337, // 173: meurpg.play.v1.TargetInReach.roll_mode:type_name -> meurpg.play.v1.RollMode
-	341, // 174: meurpg.play.v1.TargetInReach.sources:type_name -> meurpg.play.v1.AdvantageSource
-	158, // 175: meurpg.play.v1.TargetInReach.weapon_choices:type_name -> meurpg.play.v1.WeaponChoice
-	337, // 176: meurpg.play.v1.RollAttackRequest.roll_mode:type_name -> meurpg.play.v1.RollMode
-	161, // 177: meurpg.play.v1.RollAttackRequest.power_attack_pin:type_name -> meurpg.play.v1.PowerAttackPin
-	339, // 178: meurpg.play.v1.RollAttackRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
-	162, // 179: meurpg.play.v1.RollAttackRequest.duplicate_pin:type_name -> meurpg.play.v1.DuplicatePin
-	163, // 180: meurpg.play.v1.DuplicatePin.readers:type_name -> meurpg.play.v1.DuplicateReaders
-	145, // 181: meurpg.play.v1.AttackRoll.d20:type_name -> meurpg.play.v1.DiceRoll
-	27,  // 182: meurpg.play.v1.AttackRoll.outcome:type_name -> meurpg.play.v1.AttackOutcome
-	5,   // 183: meurpg.play.v1.AttackRoll.cover:type_name -> meurpg.play.v1.CoverDegree
-	6,   // 184: meurpg.play.v1.AttackRoll.cover_source:type_name -> meurpg.play.v1.CoverSource
-	26,  // 185: meurpg.play.v1.AttackRoll.critical_rule:type_name -> meurpg.play.v1.CriticalDamageRule
-	168, // 186: meurpg.play.v1.AttackRoll.bonus_dice:type_name -> meurpg.play.v1.BonusDie
-	337, // 187: meurpg.play.v1.AttackRoll.mode:type_name -> meurpg.play.v1.RollMode
-	337, // 188: meurpg.play.v1.AttackRoll.suggested_mode:type_name -> meurpg.play.v1.RollMode
-	341, // 189: meurpg.play.v1.AttackRoll.sources:type_name -> meurpg.play.v1.AdvantageSource
-	361, // 190: meurpg.play.v1.AttackRoll.duplicate_roll:type_name -> meurpg.play.v1.DuplicateRoll
-	165, // 191: meurpg.play.v1.InspirationOffer.die:type_name -> meurpg.play.v1.InspirationDie
-	145, // 192: meurpg.play.v1.InspirationOffer.d20:type_name -> meurpg.play.v1.DiceRoll
-	145, // 193: meurpg.play.v1.LuckyOffer.d20:type_name -> meurpg.play.v1.DiceRoll
-	145, // 194: meurpg.play.v1.OutsideInspirationOffer.d20:type_name -> meurpg.play.v1.DiceRoll
-	172, // 195: meurpg.play.v1.CuttingWordsQuestion.asks:type_name -> meurpg.play.v1.NpcCheckAsk
-	31,  // 196: meurpg.play.v1.NpcCheckAsk.state:type_name -> meurpg.play.v1.NpcCheckAskState
-	30,  // 197: meurpg.play.v1.HeldRollOffer.kind:type_name -> meurpg.play.v1.HeldRollKind
-	145, // 198: meurpg.play.v1.HeldRollOffer.d20:type_name -> meurpg.play.v1.DiceRoll
-	170, // 199: meurpg.play.v1.HeldRollOffer.lucky:type_name -> meurpg.play.v1.LuckyQuestion
-	173, // 200: meurpg.play.v1.HeldRollOffer.die:type_name -> meurpg.play.v1.DieQuestion
-	174, // 201: meurpg.play.v1.HeldRollOffer.indomitable:type_name -> meurpg.play.v1.IndomitableQuestion
-	175, // 202: meurpg.play.v1.HeldRollOffer.stroke_of_luck:type_name -> meurpg.play.v1.StrokeOfLuckQuestion
-	176, // 203: meurpg.play.v1.HeldRollOffer.reroll:type_name -> meurpg.play.v1.RerollQuestion
-	171, // 204: meurpg.play.v1.HeldRollOffer.cutting_words:type_name -> meurpg.play.v1.CuttingWordsQuestion
-	335, // 205: meurpg.play.v1.HeldRollOffer.created_at:type_name -> google.protobuf.Timestamp
-	56,  // 206: meurpg.play.v1.RollAttackResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	164, // 207: meurpg.play.v1.RollAttackResponse.roll:type_name -> meurpg.play.v1.AttackRoll
-	146, // 208: meurpg.play.v1.RollAttackResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
-	166, // 209: meurpg.play.v1.RollAttackResponse.inspiration_offer:type_name -> meurpg.play.v1.InspirationOffer
-	167, // 210: meurpg.play.v1.RollAttackResponse.lucky_offer:type_name -> meurpg.play.v1.LuckyOffer
-	177, // 211: meurpg.play.v1.RollAttackResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
-	362, // 212: meurpg.play.v1.RollDamageRequest.selected_extras:type_name -> meurpg.play.v1.SelectedExtra
-	363, // 213: meurpg.play.v1.RollDamageRequest.typed_parts:type_name -> meurpg.play.v1.TypedPart
-	56,  // 214: meurpg.play.v1.RollDamageResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	146, // 215: meurpg.play.v1.RollDamageResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
-	146, // 216: meurpg.play.v1.RollDamageResponse.cast_pending_damages:type_name -> meurpg.play.v1.PendingDamage
-	56,  // 217: meurpg.play.v1.ApplyPendingDamageResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	146, // 218: meurpg.play.v1.ApplyPendingDamageResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
-	56,  // 219: meurpg.play.v1.DiscardPendingDamageResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	146, // 220: meurpg.play.v1.DiscardPendingDamageResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
-	186, // 221: meurpg.play.v1.TakeActionRequest.preserve_life:type_name -> meurpg.play.v1.PreserveLifeHeal
-	339, // 222: meurpg.play.v1.TakeActionRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
-	56,  // 223: meurpg.play.v1.TakeActionResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	145, // 224: meurpg.play.v1.TakeActionResponse.roll:type_name -> meurpg.play.v1.DiceRoll
-	189, // 225: meurpg.play.v1.TakeActionResponse.channel_divinity:type_name -> meurpg.play.v1.ChannelDivinityResult
-	190, // 226: meurpg.play.v1.ChannelDivinityResult.heals:type_name -> meurpg.play.v1.ChannelDivinityHeal
-	191, // 227: meurpg.play.v1.ChannelDivinityResult.turns:type_name -> meurpg.play.v1.ChannelDivinityTurn
-	56,  // 228: meurpg.play.v1.AdjustCombatantHitPointsResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 229: meurpg.play.v1.UndoLastActionResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	196, // 230: meurpg.play.v1.CastSpellRequest.slot:type_name -> meurpg.play.v1.SpellSlot
-	197, // 231: meurpg.play.v1.CastSpellRequest.targets:type_name -> meurpg.play.v1.SpellTarget
-	215, // 232: meurpg.play.v1.CastSpellRequest.summon:type_name -> meurpg.play.v1.SummonChoice
-	201, // 233: meurpg.play.v1.CastSpellRequest.metamagic:type_name -> meurpg.play.v1.MetamagicChoice
-	202, // 234: meurpg.play.v1.CastSpellRequest.origin:type_name -> meurpg.play.v1.SpellOrigin
-	203, // 235: meurpg.play.v1.CastSpellRequest.direction:type_name -> meurpg.play.v1.SpellDirection
-	337, // 236: meurpg.play.v1.CastSpellRequest.roll_mode:type_name -> meurpg.play.v1.RollMode
-	202, // 237: meurpg.play.v1.CastSpellRequest.destination:type_name -> meurpg.play.v1.SpellOrigin
-	200, // 238: meurpg.play.v1.CastSpellRequest.spell_options:type_name -> meurpg.play.v1.SpellOptionChoice
-	204, // 239: meurpg.play.v1.CastSpellRequest.wall:type_name -> meurpg.play.v1.SpellWall
-	199, // 240: meurpg.play.v1.CastSpellRequest.ray_rolls:type_name -> meurpg.play.v1.RayRoll
-	339, // 241: meurpg.play.v1.CastSpellRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
-	162, // 242: meurpg.play.v1.CastSpellRequest.duplicate_pin:type_name -> meurpg.play.v1.DuplicatePin
-	203, // 243: meurpg.play.v1.SpellWall.direction:type_name -> meurpg.play.v1.SpellDirection
-	32,  // 244: meurpg.play.v1.SpellWall.side:type_name -> meurpg.play.v1.WallSide
-	202, // 245: meurpg.play.v1.SpellArea.origin:type_name -> meurpg.play.v1.SpellOrigin
-	202, // 246: meurpg.play.v1.SpellArea.squares:type_name -> meurpg.play.v1.SpellOrigin
-	202, // 247: meurpg.play.v1.MoveSpellZoneRequest.origin:type_name -> meurpg.play.v1.SpellOrigin
-	56,  // 248: meurpg.play.v1.EndSpellZoneResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 249: meurpg.play.v1.MoveSpellZoneResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	196, // 250: meurpg.play.v1.PreviewSpellAreaRequest.slot:type_name -> meurpg.play.v1.SpellSlot
-	202, // 251: meurpg.play.v1.PreviewSpellAreaRequest.origin:type_name -> meurpg.play.v1.SpellOrigin
-	203, // 252: meurpg.play.v1.PreviewSpellAreaRequest.direction:type_name -> meurpg.play.v1.SpellDirection
-	204, // 253: meurpg.play.v1.PreviewSpellAreaRequest.wall:type_name -> meurpg.play.v1.SpellWall
-	202, // 254: meurpg.play.v1.PreviewSpellAreaResponse.origin:type_name -> meurpg.play.v1.SpellOrigin
-	202, // 255: meurpg.play.v1.PreviewSpellAreaResponse.squares:type_name -> meurpg.play.v1.SpellOrigin
-	212, // 256: meurpg.play.v1.PreviewSpellAreaResponse.targets:type_name -> meurpg.play.v1.AreaTarget
-	202, // 257: meurpg.play.v1.PreviewSpellAreaResponse.burning_squares:type_name -> meurpg.play.v1.SpellOrigin
-	10,  // 258: meurpg.play.v1.AreaTarget.state:type_name -> meurpg.play.v1.CombatantState
-	5,   // 259: meurpg.play.v1.AreaTarget.cover:type_name -> meurpg.play.v1.CoverDegree
-	6,   // 260: meurpg.play.v1.AreaTarget.cover_source:type_name -> meurpg.play.v1.CoverSource
-	56,  // 261: meurpg.play.v1.ResolveHiddenRevealResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	33,  // 262: meurpg.play.v1.SaveResult.outcome:type_name -> meurpg.play.v1.SaveOutcome
-	145, // 263: meurpg.play.v1.SaveResult.roll:type_name -> meurpg.play.v1.DiceRoll
-	337, // 264: meurpg.play.v1.SaveResult.mode:type_name -> meurpg.play.v1.RollMode
-	341, // 265: meurpg.play.v1.SaveResult.sources:type_name -> meurpg.play.v1.AdvantageSource
-	27,  // 266: meurpg.play.v1.SpellTargetResult.outcome:type_name -> meurpg.play.v1.AttackOutcome
-	145, // 267: meurpg.play.v1.SpellTargetResult.attack_roll:type_name -> meurpg.play.v1.DiceRoll
-	216, // 268: meurpg.play.v1.SpellTargetResult.save:type_name -> meurpg.play.v1.SaveResult
-	218, // 269: meurpg.play.v1.SpellTargetResult.effect:type_name -> meurpg.play.v1.SpellEffectResult
-	5,   // 270: meurpg.play.v1.SpellTargetResult.cover:type_name -> meurpg.play.v1.CoverDegree
-	6,   // 271: meurpg.play.v1.SpellTargetResult.cover_source:type_name -> meurpg.play.v1.CoverSource
-	337, // 272: meurpg.play.v1.SpellTargetResult.attack_mode:type_name -> meurpg.play.v1.RollMode
-	341, // 273: meurpg.play.v1.SpellTargetResult.attack_sources:type_name -> meurpg.play.v1.AdvantageSource
-	364, // 274: meurpg.play.v1.SpellTargetResult.lasting_effect:type_name -> meurpg.play.v1.LastingEffectOutcome
-	168, // 275: meurpg.play.v1.SpellTargetResult.bonus_dice:type_name -> meurpg.play.v1.BonusDie
-	361, // 276: meurpg.play.v1.SpellTargetResult.duplicate_roll:type_name -> meurpg.play.v1.DuplicateRoll
-	35,  // 277: meurpg.play.v1.SpellEffectResult.outcome:type_name -> meurpg.play.v1.SpellEffectOutcome
-	36,  // 278: meurpg.play.v1.SpellEffectResult.reason:type_name -> meurpg.play.v1.SpellEffectReason
-	37,  // 279: meurpg.play.v1.SpellEffectResult.gain:type_name -> meurpg.play.v1.SpellEffectGain
-	56,  // 280: meurpg.play.v1.CastSpellResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	220, // 281: meurpg.play.v1.CastSpellResponse.cast:type_name -> meurpg.play.v1.SpellCast
-	205, // 282: meurpg.play.v1.CastSpellResponse.area:type_name -> meurpg.play.v1.SpellArea
-	169, // 283: meurpg.play.v1.CastSpellResponse.inspiration_offer:type_name -> meurpg.play.v1.OutsideInspirationOffer
-	167, // 284: meurpg.play.v1.CastSpellResponse.lucky_offer:type_name -> meurpg.play.v1.LuckyOffer
-	177, // 285: meurpg.play.v1.CastSpellResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
-	196, // 286: meurpg.play.v1.SpellCast.slot:type_name -> meurpg.play.v1.SpellSlot
-	217, // 287: meurpg.play.v1.SpellCast.targets:type_name -> meurpg.play.v1.SpellTargetResult
-	146, // 288: meurpg.play.v1.SpellCast.pending_damages:type_name -> meurpg.play.v1.PendingDamage
-	34,  // 289: meurpg.play.v1.SpellCast.effect_kind:type_name -> meurpg.play.v1.SpellEffectKind
-	145, // 290: meurpg.play.v1.SpellCast.pool_roll:type_name -> meurpg.play.v1.DiceRoll
-	196, // 291: meurpg.play.v1.UseReactionRequest.slot:type_name -> meurpg.play.v1.SpellSlot
-	339, // 292: meurpg.play.v1.UseReactionRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
-	56,  // 293: meurpg.play.v1.UseReactionResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	38,  // 294: meurpg.play.v1.UseReactionResponse.outcome:type_name -> meurpg.play.v1.ReactionOutcome
-	146, // 295: meurpg.play.v1.UseReactionResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
-	56,  // 296: meurpg.play.v1.DeclineReactionResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 297: meurpg.play.v1.DeclineOpportunityResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 298: meurpg.play.v1.SkipOpportunityResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	145, // 299: meurpg.play.v1.DeathSave.roll:type_name -> meurpg.play.v1.DiceRoll
-	39,  // 300: meurpg.play.v1.DeathSave.outcome:type_name -> meurpg.play.v1.DeathSaveOutcome
-	168, // 301: meurpg.play.v1.DeathSave.bonus_dice:type_name -> meurpg.play.v1.BonusDie
-	188, // 302: meurpg.play.v1.DeathSave.hook:type_name -> meurpg.play.v1.HookResult
-	337, // 303: meurpg.play.v1.DeathSave.mode:type_name -> meurpg.play.v1.RollMode
-	341, // 304: meurpg.play.v1.DeathSave.sources:type_name -> meurpg.play.v1.AdvantageSource
-	56,  // 305: meurpg.play.v1.RollDeathSaveResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	230, // 306: meurpg.play.v1.RollDeathSaveResponse.death_save:type_name -> meurpg.play.v1.DeathSave
-	177, // 307: meurpg.play.v1.RollDeathSaveResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
-	56,  // 308: meurpg.play.v1.ConfirmDeathResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	234, // 309: meurpg.play.v1.SetCombatantConditionsRequest.conditions:type_name -> meurpg.play.v1.ConditionList
-	56,  // 310: meurpg.play.v1.SetCombatantConditionsResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 311: meurpg.play.v1.EndConcentrationResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	42,  // 312: meurpg.play.v1.EndCombatEffectRequest.effect:type_name -> meurpg.play.v1.CombatEffect
-	56,  // 313: meurpg.play.v1.EndCombatEffectResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	243, // 314: meurpg.play.v1.ListCombatLogResponse.rounds:type_name -> meurpg.play.v1.CombatLogRound
-	249, // 315: meurpg.play.v1.CombatLogRound.entries:type_name -> meurpg.play.v1.CombatLogEntry
-	365, // 316: meurpg.play.v1.CombatLogStateChange.kind:type_name -> meurpg.play.v1.CombatantStateKind
-	337, // 317: meurpg.play.v1.CombatLogModeChange.suggested_mode:type_name -> meurpg.play.v1.RollMode
-	337, // 318: meurpg.play.v1.CombatLogModeChange.mode:type_name -> meurpg.play.v1.RollMode
-	41,  // 319: meurpg.play.v1.CombatLogWildShape.end_reason:type_name -> meurpg.play.v1.WildShapeEndReason
-	40,  // 320: meurpg.play.v1.CombatLogEntry.kind:type_name -> meurpg.play.v1.CombatLogKind
-	335, // 321: meurpg.play.v1.CombatLogEntry.at:type_name -> google.protobuf.Timestamp
-	27,  // 322: meurpg.play.v1.CombatLogEntry.outcome:type_name -> meurpg.play.v1.AttackOutcome
-	145, // 323: meurpg.play.v1.CombatLogEntry.attack_roll:type_name -> meurpg.play.v1.DiceRoll
-	265, // 324: meurpg.play.v1.CombatLogEntry.damage:type_name -> meurpg.play.v1.CombatLogDamage
-	262, // 325: meurpg.play.v1.CombatLogEntry.spell:type_name -> meurpg.play.v1.CombatLogSpell
-	264, // 326: meurpg.play.v1.CombatLogEntry.death_save:type_name -> meurpg.play.v1.CombatLogDeathSave
-	5,   // 327: meurpg.play.v1.CombatLogEntry.cover:type_name -> meurpg.play.v1.CoverDegree
-	6,   // 328: meurpg.play.v1.CombatLogEntry.cover_source:type_name -> meurpg.play.v1.CoverSource
-	7,   // 329: meurpg.play.v1.CombatLogEntry.jump:type_name -> meurpg.play.v1.JumpKind
-	271, // 330: meurpg.play.v1.CombatLogEntry.trap:type_name -> meurpg.play.v1.TrapFiring
-	247, // 331: meurpg.play.v1.CombatLogEntry.wild_shape:type_name -> meurpg.play.v1.CombatLogWildShape
-	366, // 332: meurpg.play.v1.CombatLogEntry.contest:type_name -> meurpg.play.v1.CombatLogContest
-	261, // 333: meurpg.play.v1.CombatLogEntry.door:type_name -> meurpg.play.v1.CombatLogDoor
-	260, // 334: meurpg.play.v1.CombatLogEntry.monsters:type_name -> meurpg.play.v1.CombatLogMonster
-	252, // 335: meurpg.play.v1.CombatLogEntry.resource:type_name -> meurpg.play.v1.CombatLogResource
-	168, // 336: meurpg.play.v1.CombatLogEntry.bonus_dice:type_name -> meurpg.play.v1.BonusDie
-	245, // 337: meurpg.play.v1.CombatLogEntry.state:type_name -> meurpg.play.v1.CombatLogStateChange
-	246, // 338: meurpg.play.v1.CombatLogEntry.mode_change:type_name -> meurpg.play.v1.CombatLogModeChange
-	251, // 339: meurpg.play.v1.CombatLogEntry.effect_end:type_name -> meurpg.play.v1.CombatLogEffectEnd
-	253, // 340: meurpg.play.v1.CombatLogEntry.effect:type_name -> meurpg.play.v1.CombatLogEffect
-	69,  // 341: meurpg.play.v1.CombatLogEntry.hit_rider:type_name -> meurpg.play.v1.CombatLogHitRider
-	189, // 342: meurpg.play.v1.CombatLogEntry.channel_divinity:type_name -> meurpg.play.v1.ChannelDivinityResult
-	68,  // 343: meurpg.play.v1.CombatLogEntry.creature_action:type_name -> meurpg.play.v1.CombatLogCreatureAction
-	254, // 344: meurpg.play.v1.CombatLogEntry.legendary_spent:type_name -> meurpg.play.v1.CombatLogLegendarySpent
-	255, // 345: meurpg.play.v1.CombatLogEntry.recharge:type_name -> meurpg.play.v1.CombatLogRecharge
-	259, // 346: meurpg.play.v1.CombatLogEntry.gear_swapped:type_name -> meurpg.play.v1.CombatLogGearSwapped
-	256, // 347: meurpg.play.v1.CombatLogEntry.item_use:type_name -> meurpg.play.v1.ItemUseLogLine
-	257, // 348: meurpg.play.v1.CombatLogEntry.consumable_use:type_name -> meurpg.play.v1.ConsumableUseLogLine
-	258, // 349: meurpg.play.v1.CombatLogEntry.readied:type_name -> meurpg.play.v1.CombatLogReadied
-	258, // 350: meurpg.play.v1.CombatLogEntry.readied_fired:type_name -> meurpg.play.v1.CombatLogReadied
-	258, // 351: meurpg.play.v1.CombatLogEntry.readied_lost:type_name -> meurpg.play.v1.CombatLogReadied
-	333, // 352: meurpg.play.v1.CombatLogEntry.feature_used:type_name -> meurpg.play.v1.CombatLogFeatureUsed
-	244, // 353: meurpg.play.v1.CombatLogEntry.favor:type_name -> meurpg.play.v1.CombatLogFavor
-	248, // 354: meurpg.play.v1.CombatLogEntry.power_attack:type_name -> meurpg.play.v1.CombatLogPowerAttack
-	250, // 355: meurpg.play.v1.CombatLogEntry.mount_save:type_name -> meurpg.play.v1.CombatLogMountSave
-	339, // 356: meurpg.play.v1.CombatLogEntry.rules_passed:type_name -> meurpg.play.v1.MasterRule
-	361, // 357: meurpg.play.v1.CombatLogEntry.duplicate_roll:type_name -> meurpg.play.v1.DuplicateRoll
-	13,  // 358: meurpg.play.v1.CombatLogMountSave.cause:type_name -> meurpg.play.v1.MountSaveCause
-	42,  // 359: meurpg.play.v1.CombatLogEffectEnd.effect:type_name -> meurpg.play.v1.CombatEffect
-	43,  // 360: meurpg.play.v1.CombatLogResource.cure:type_name -> meurpg.play.v1.LayOnHandsCureKind
-	44,  // 361: meurpg.play.v1.CombatLogEffect.change:type_name -> meurpg.play.v1.CombatLogEffectChange
-	349, // 362: meurpg.play.v1.CombatLogEffect.rerolled:type_name -> meurpg.play.v1.Reroll
-	45,  // 363: meurpg.play.v1.ItemUseLogLine.outcome:type_name -> meurpg.play.v1.ItemUseOutcome
-	367, // 364: meurpg.play.v1.ItemUseLogLine.lost:type_name -> meurpg.characters.v1.ItemLoss
-	46,  // 365: meurpg.play.v1.ConsumableUseLogLine.outcome:type_name -> meurpg.play.v1.ConsumableUseOutcome
-	368, // 366: meurpg.play.v1.ConsumableUseLogLine.kind:type_name -> meurpg.characters.v1.ConsumableKind
-	20,  // 367: meurpg.play.v1.CombatLogReadied.kind:type_name -> meurpg.play.v1.ReadiedKind
-	21,  // 368: meurpg.play.v1.CombatLogReadied.status:type_name -> meurpg.play.v1.ReadiedStatus
-	196, // 369: meurpg.play.v1.CombatLogSpell.slot:type_name -> meurpg.play.v1.SpellSlot
-	263, // 370: meurpg.play.v1.CombatLogSpell.targets:type_name -> meurpg.play.v1.CombatLogSpellTarget
-	34,  // 371: meurpg.play.v1.CombatLogSpell.effect_kind:type_name -> meurpg.play.v1.SpellEffectKind
-	145, // 372: meurpg.play.v1.CombatLogSpell.pool_roll:type_name -> meurpg.play.v1.DiceRoll
-	27,  // 373: meurpg.play.v1.CombatLogSpellTarget.outcome:type_name -> meurpg.play.v1.AttackOutcome
-	145, // 374: meurpg.play.v1.CombatLogSpellTarget.attack_roll:type_name -> meurpg.play.v1.DiceRoll
-	216, // 375: meurpg.play.v1.CombatLogSpellTarget.save:type_name -> meurpg.play.v1.SaveResult
-	265, // 376: meurpg.play.v1.CombatLogSpellTarget.damage:type_name -> meurpg.play.v1.CombatLogDamage
-	218, // 377: meurpg.play.v1.CombatLogSpellTarget.effect:type_name -> meurpg.play.v1.SpellEffectResult
-	5,   // 378: meurpg.play.v1.CombatLogSpellTarget.cover:type_name -> meurpg.play.v1.CoverDegree
-	6,   // 379: meurpg.play.v1.CombatLogSpellTarget.cover_source:type_name -> meurpg.play.v1.CoverSource
-	265, // 380: meurpg.play.v1.CombatLogSpellTarget.more_damages:type_name -> meurpg.play.v1.CombatLogDamage
-	361, // 381: meurpg.play.v1.CombatLogSpellTarget.duplicate_roll:type_name -> meurpg.play.v1.DuplicateRoll
-	145, // 382: meurpg.play.v1.CombatLogDeathSave.roll:type_name -> meurpg.play.v1.DiceRoll
-	39,  // 383: meurpg.play.v1.CombatLogDeathSave.outcome:type_name -> meurpg.play.v1.DeathSaveOutcome
-	188, // 384: meurpg.play.v1.CombatLogDeathSave.hook:type_name -> meurpg.play.v1.HookResult
-	337, // 385: meurpg.play.v1.CombatLogDeathSave.mode:type_name -> meurpg.play.v1.RollMode
-	341, // 386: meurpg.play.v1.CombatLogDeathSave.sources:type_name -> meurpg.play.v1.AdvantageSource
-	28,  // 387: meurpg.play.v1.CombatLogDamage.status:type_name -> meurpg.play.v1.PendingDamageStatus
-	145, // 388: meurpg.play.v1.CombatLogDamage.roll:type_name -> meurpg.play.v1.DiceRoll
-	26,  // 389: meurpg.play.v1.CombatLogDamage.critical_rule:type_name -> meurpg.play.v1.CriticalDamageRule
-	354, // 390: meurpg.play.v1.CombatLogDamage.parts:type_name -> meurpg.play.v1.DamagePartRoll
-	353, // 391: meurpg.play.v1.CombatLogDamage.steps:type_name -> meurpg.play.v1.DamageStep
-	188, // 392: meurpg.play.v1.CombatLogDamage.hook:type_name -> meurpg.play.v1.HookResult
-	47,  // 393: meurpg.play.v1.HighlightCategory.kind:type_name -> meurpg.play.v1.HighlightKind
-	267, // 394: meurpg.play.v1.HighlightCategory.winners:type_name -> meurpg.play.v1.HighlightWinner
-	268, // 395: meurpg.play.v1.GetCombatHighlightsResponse.categories:type_name -> meurpg.play.v1.HighlightCategory
-	269, // 396: meurpg.play.v1.GetCombatHighlightsResponse.characters:type_name -> meurpg.play.v1.CharacterHighlights
-	272, // 397: meurpg.play.v1.TrapFiring.caught:type_name -> meurpg.play.v1.TrapCaught
-	273, // 398: meurpg.play.v1.TrapCaught.attacks:type_name -> meurpg.play.v1.TrapAttackRoll
-	274, // 399: meurpg.play.v1.TrapCaught.save:type_name -> meurpg.play.v1.TrapSaveRoll
-	275, // 400: meurpg.play.v1.TrapCaught.damages:type_name -> meurpg.play.v1.TrapDamageDone
-	274, // 401: meurpg.play.v1.TrapCaught.saves:type_name -> meurpg.play.v1.TrapSaveRoll
-	145, // 402: meurpg.play.v1.TrapAttackRoll.roll:type_name -> meurpg.play.v1.DiceRoll
-	27,  // 403: meurpg.play.v1.TrapAttackRoll.outcome:type_name -> meurpg.play.v1.AttackOutcome
-	337, // 404: meurpg.play.v1.TrapAttackRoll.mode:type_name -> meurpg.play.v1.RollMode
-	341, // 405: meurpg.play.v1.TrapAttackRoll.sources:type_name -> meurpg.play.v1.AdvantageSource
-	33,  // 406: meurpg.play.v1.TrapSaveRoll.outcome:type_name -> meurpg.play.v1.SaveOutcome
-	145, // 407: meurpg.play.v1.TrapSaveRoll.roll:type_name -> meurpg.play.v1.DiceRoll
-	337, // 408: meurpg.play.v1.TrapSaveRoll.mode:type_name -> meurpg.play.v1.RollMode
-	341, // 409: meurpg.play.v1.TrapSaveRoll.sources:type_name -> meurpg.play.v1.AdvantageSource
-	28,  // 410: meurpg.play.v1.TrapDamageDone.status:type_name -> meurpg.play.v1.PendingDamageStatus
-	145, // 411: meurpg.play.v1.TrapDamageDone.roll:type_name -> meurpg.play.v1.DiceRoll
-	48,  // 412: meurpg.play.v1.ReactionWindow.kind:type_name -> meurpg.play.v1.ReactionKind
-	49,  // 413: meurpg.play.v1.ReactionWindow.status:type_name -> meurpg.play.v1.ReactionWindowStatus
-	50,  // 414: meurpg.play.v1.ReactionWindow.closed_reason:type_name -> meurpg.play.v1.ReactionClosedReason
-	278, // 415: meurpg.play.v1.ReactionWindow.trigger:type_name -> meurpg.play.v1.ReactionTrigger
-	53,  // 416: meurpg.play.v1.ReactionWindow.busy:type_name -> meurpg.play.v1.ReactionBusy
-	335, // 417: meurpg.play.v1.ReactionWindow.wait_began_at:type_name -> google.protobuf.Timestamp
-	280, // 418: meurpg.play.v1.ReactionWindow.shield:type_name -> meurpg.play.v1.ShieldPrompt
-	281, // 419: meurpg.play.v1.ReactionWindow.uncanny_dodge:type_name -> meurpg.play.v1.UncannyDodgePrompt
-	282, // 420: meurpg.play.v1.ReactionWindow.hellish_rebuke:type_name -> meurpg.play.v1.HellishRebukePrompt
-	285, // 421: meurpg.play.v1.ReactionWindow.counterspell:type_name -> meurpg.play.v1.CounterspellPrompt
-	286, // 422: meurpg.play.v1.ReactionWindow.cutting_words:type_name -> meurpg.play.v1.CuttingWordsPrompt
-	293, // 423: meurpg.play.v1.ReactionWindow.deflect_missiles:type_name -> meurpg.play.v1.DeflectMissilesPrompt
-	296, // 424: meurpg.play.v1.ReactionWindow.feather_fall:type_name -> meurpg.play.v1.FeatherFallPrompt
-	298, // 425: meurpg.play.v1.ReactionWindow.concentration_save:type_name -> meurpg.play.v1.ConcentrationSavePrompt
-	300, // 426: meurpg.play.v1.ReactionWindow.master_check:type_name -> meurpg.play.v1.MasterCheckPrompt
-	284, // 427: meurpg.play.v1.ReactionWindow.hellish_rebuke_save:type_name -> meurpg.play.v1.HellishRebukeSavePrompt
-	294, // 428: meurpg.play.v1.ReactionWindow.deflect_throw:type_name -> meurpg.play.v1.DeflectMissilesThrowPrompt
-	299, // 429: meurpg.play.v1.ReactionWindow.contest:type_name -> meurpg.play.v1.ContestPrompt
-	287, // 430: meurpg.play.v1.ReactionWindow.maneuver_reduce:type_name -> meurpg.play.v1.ManeuverReducePrompt
-	288, // 431: meurpg.play.v1.ReactionWindow.protection:type_name -> meurpg.play.v1.ProtectionPrompt
-	290, // 432: meurpg.play.v1.ReactionWindow.legendary_resistance:type_name -> meurpg.play.v1.LegendaryResistancePrompt
-	289, // 433: meurpg.play.v1.ReactionWindow.parry:type_name -> meurpg.play.v1.ParryPrompt
-	297, // 434: meurpg.play.v1.ReactionWindow.slow_fall:type_name -> meurpg.play.v1.SlowFallPrompt
-	369, // 435: meurpg.play.v1.ReactionWindow.effect_save:type_name -> meurpg.play.v1.EffectSavePrompt
-	52,  // 436: meurpg.play.v1.ReactionTrigger.roll_kind:type_name -> meurpg.play.v1.ReactionRollKind
-	279, // 437: meurpg.play.v1.ReactionTrigger.slot_effects:type_name -> meurpg.play.v1.SlotEffect
-	370, // 438: meurpg.play.v1.ReactionTrigger.feature_trigger:type_name -> meurpg.rules.v1.FeatureTriggerKind
-	340, // 439: meurpg.play.v1.SlotEffect.slot:type_name -> meurpg.rules.v1.SlotChoice
-	340, // 440: meurpg.play.v1.ShieldPrompt.slots:type_name -> meurpg.rules.v1.SlotChoice
-	283, // 441: meurpg.play.v1.HellishRebukePrompt.options:type_name -> meurpg.play.v1.HellishRebukeOption
-	340, // 442: meurpg.play.v1.HellishRebukeOption.slot:type_name -> meurpg.rules.v1.SlotChoice
-	340, // 443: meurpg.play.v1.CounterspellPrompt.slot_options:type_name -> meurpg.rules.v1.SlotChoice
-	52,  // 444: meurpg.play.v1.CuttingWordsPrompt.roll_kind:type_name -> meurpg.play.v1.ReactionRollKind
-	292, // 445: meurpg.play.v1.ManeuverReducePrompt.options:type_name -> meurpg.play.v1.ManeuverReduceOption
-	291, // 446: meurpg.play.v1.LegendaryResistancePrompt.offers:type_name -> meurpg.play.v1.LegendaryResistanceOffer
-	295, // 447: meurpg.play.v1.FeatherFallPrompt.falling:type_name -> meurpg.play.v1.FallingCreature
-	340, // 448: meurpg.play.v1.FeatherFallPrompt.slot_options:type_name -> meurpg.rules.v1.SlotChoice
-	51,  // 449: meurpg.play.v1.AnswerReactionRequest.answer:type_name -> meurpg.play.v1.ReactionChoice
-	196, // 450: meurpg.play.v1.AnswerReactionRequest.slot:type_name -> meurpg.play.v1.SpellSlot
-	197, // 451: meurpg.play.v1.AnswerReactionRequest.targets:type_name -> meurpg.play.v1.SpellTarget
-	337, // 452: meurpg.play.v1.AnswerReactionRequest.roll_mode:type_name -> meurpg.play.v1.RollMode
-	199, // 453: meurpg.play.v1.AnswerReactionRequest.ray_rolls:type_name -> meurpg.play.v1.RayRoll
-	339, // 454: meurpg.play.v1.AnswerReactionRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
-	53,  // 455: meurpg.play.v1.MarkReactionRollingRequest.busy:type_name -> meurpg.play.v1.ReactionBusy
-	56,  // 456: meurpg.play.v1.MarkReactionRollingResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 457: meurpg.play.v1.AnswerReactionResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	305, // 458: meurpg.play.v1.AnswerReactionResponse.result:type_name -> meurpg.play.v1.ReactionResult
-	177, // 459: meurpg.play.v1.AnswerReactionResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
-	164, // 460: meurpg.play.v1.AnswerReactionResponse.attack_roll:type_name -> meurpg.play.v1.AttackRoll
-	146, // 461: meurpg.play.v1.AnswerReactionResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
-	220, // 462: meurpg.play.v1.AnswerReactionResponse.cast:type_name -> meurpg.play.v1.SpellCast
-	48,  // 463: meurpg.play.v1.ReactionResult.kind:type_name -> meurpg.play.v1.ReactionKind
-	308, // 464: meurpg.play.v1.ReactionResult.shield:type_name -> meurpg.play.v1.ShieldResult
-	309, // 465: meurpg.play.v1.ReactionResult.uncanny_dodge:type_name -> meurpg.play.v1.UncannyDodgeResult
-	310, // 466: meurpg.play.v1.ReactionResult.hellish_rebuke:type_name -> meurpg.play.v1.HellishRebukeResult
-	311, // 467: meurpg.play.v1.ReactionResult.counterspell:type_name -> meurpg.play.v1.CounterspellResult
-	312, // 468: meurpg.play.v1.ReactionResult.cutting_words:type_name -> meurpg.play.v1.CuttingWordsResult
-	316, // 469: meurpg.play.v1.ReactionResult.deflect_missiles:type_name -> meurpg.play.v1.DeflectMissilesResult
-	317, // 470: meurpg.play.v1.ReactionResult.feather_fall:type_name -> meurpg.play.v1.FeatherFallResult
-	315, // 471: meurpg.play.v1.ReactionResult.maneuver_reduce:type_name -> meurpg.play.v1.ManeuverReduceResult
-	313, // 472: meurpg.play.v1.ReactionResult.protection:type_name -> meurpg.play.v1.ProtectionResult
-	314, // 473: meurpg.play.v1.ReactionResult.legendary_resistance:type_name -> meurpg.play.v1.LegendaryResistanceResult
-	307, // 474: meurpg.play.v1.ReactionResult.parry:type_name -> meurpg.play.v1.ParryResult
-	306, // 475: meurpg.play.v1.ReactionResult.slow_fall:type_name -> meurpg.play.v1.SlowFallResult
-	145, // 476: meurpg.play.v1.HellishRebukeResult.save:type_name -> meurpg.play.v1.DiceRoll
-	145, // 477: meurpg.play.v1.CounterspellResult.check:type_name -> meurpg.play.v1.DiceRoll
-	145, // 478: meurpg.play.v1.CuttingWordsResult.die:type_name -> meurpg.play.v1.DiceRoll
-	27,  // 479: meurpg.play.v1.CuttingWordsResult.outcome:type_name -> meurpg.play.v1.AttackOutcome
-	52,  // 480: meurpg.play.v1.CuttingWordsResult.roll_kind:type_name -> meurpg.play.v1.ReactionRollKind
-	145, // 481: meurpg.play.v1.ManeuverReduceResult.reduction:type_name -> meurpg.play.v1.DiceRoll
-	145, // 482: meurpg.play.v1.DeflectMissilesResult.reduction:type_name -> meurpg.play.v1.DiceRoll
-	56,  // 483: meurpg.play.v1.ResolveConcentrationSaveResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	320, // 484: meurpg.play.v1.ResolveConcentrationSaveResponse.result:type_name -> meurpg.play.v1.ConcentrationSaveResult
-	169, // 485: meurpg.play.v1.ResolveConcentrationSaveResponse.inspiration_offer:type_name -> meurpg.play.v1.OutsideInspirationOffer
-	167, // 486: meurpg.play.v1.ResolveConcentrationSaveResponse.lucky_offer:type_name -> meurpg.play.v1.LuckyOffer
-	177, // 487: meurpg.play.v1.ResolveConcentrationSaveResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
-	145, // 488: meurpg.play.v1.ConcentrationSaveResult.save:type_name -> meurpg.play.v1.DiceRoll
-	168, // 489: meurpg.play.v1.ConcentrationSaveResult.bonus_dice:type_name -> meurpg.play.v1.BonusDie
-	337, // 490: meurpg.play.v1.RequestRollModeRequest.roll_mode:type_name -> meurpg.play.v1.RollMode
-	56,  // 491: meurpg.play.v1.RequestRollModeResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	336, // 492: meurpg.play.v1.RequestRollModeResponse.request:type_name -> meurpg.play.v1.RollModeRequest
-	337, // 493: meurpg.play.v1.AnswerRollModeRequestRequest.decided_mode:type_name -> meurpg.play.v1.RollMode
-	56,  // 494: meurpg.play.v1.AnswerRollModeRequestResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 495: meurpg.play.v1.CancelRollModeRequestResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 496: meurpg.play.v1.RemoveDamagePartResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	146, // 497: meurpg.play.v1.RemoveDamagePartResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
-	56,  // 498: meurpg.play.v1.AnswerRageEndResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	56,  // 499: meurpg.play.v1.EndRageResponse.encounter:type_name -> meurpg.play.v1.Encounter
-	54,  // 500: meurpg.play.v1.CombatLogFeatureUsed.economy:type_name -> meurpg.play.v1.FeatureEconomy
-	84,  // 501: meurpg.play.v1.CombatService.StartEncounter:input_type -> meurpg.play.v1.StartEncounterRequest
-	86,  // 502: meurpg.play.v1.CombatService.GetStartRoster:input_type -> meurpg.play.v1.GetStartRosterRequest
-	90,  // 503: meurpg.play.v1.CombatService.GetEncounter:input_type -> meurpg.play.v1.GetEncounterRequest
-	92,  // 504: meurpg.play.v1.CombatService.SubmitInitiative:input_type -> meurpg.play.v1.SubmitInitiativeRequest
-	94,  // 505: meurpg.play.v1.CombatService.SetInitiativeOrder:input_type -> meurpg.play.v1.SetInitiativeOrderRequest
-	96,  // 506: meurpg.play.v1.CombatService.BeginCombat:input_type -> meurpg.play.v1.BeginCombatRequest
-	98,  // 507: meurpg.play.v1.CombatService.EndTurn:input_type -> meurpg.play.v1.EndTurnRequest
-	100, // 508: meurpg.play.v1.CombatService.MoveCombatant:input_type -> meurpg.play.v1.MoveCombatantRequest
-	110, // 509: meurpg.play.v1.CombatService.GetMoveOptions:input_type -> meurpg.play.v1.GetMoveOptionsRequest
-	102, // 510: meurpg.play.v1.CombatService.SpendMovement:input_type -> meurpg.play.v1.SpendMovementRequest
-	103, // 511: meurpg.play.v1.CombatService.StandUp:input_type -> meurpg.play.v1.StandUpRequest
-	106, // 512: meurpg.play.v1.CombatService.OfferOpportunity:input_type -> meurpg.play.v1.OfferOpportunityRequest
-	108, // 513: meurpg.play.v1.CombatService.WithdrawOpportunity:input_type -> meurpg.play.v1.WithdrawOpportunityRequest
-	115, // 514: meurpg.play.v1.CombatService.SetCombatantSide:input_type -> meurpg.play.v1.SetCombatantSideRequest
-	117, // 515: meurpg.play.v1.CombatService.SetConcentrationNameSeen:input_type -> meurpg.play.v1.SetConcentrationNameSeenRequest
-	119, // 516: meurpg.play.v1.CombatService.SetCombatantMount:input_type -> meurpg.play.v1.SetCombatantMountRequest
-	121, // 517: meurpg.play.v1.CombatService.MountCombatant:input_type -> meurpg.play.v1.MountCombatantRequest
-	123, // 518: meurpg.play.v1.CombatService.DismountCombatant:input_type -> meurpg.play.v1.DismountCombatantRequest
-	125, // 519: meurpg.play.v1.CombatService.RollMountSave:input_type -> meurpg.play.v1.RollMountSaveRequest
-	128, // 520: meurpg.play.v1.CombatService.SetCombatantCover:input_type -> meurpg.play.v1.SetCombatantCoverRequest
-	130, // 521: meurpg.play.v1.CombatService.SetCombatantHidden:input_type -> meurpg.play.v1.SetCombatantHiddenRequest
-	132, // 522: meurpg.play.v1.CombatService.SetMonsterReactionMode:input_type -> meurpg.play.v1.SetMonsterReactionModeRequest
-	135, // 523: meurpg.play.v1.CombatService.SetSunlight:input_type -> meurpg.play.v1.SetSunlightRequest
-	137, // 524: meurpg.play.v1.CombatService.AddCombatants:input_type -> meurpg.play.v1.AddCombatantsRequest
-	139, // 525: meurpg.play.v1.CombatService.AddMonsters:input_type -> meurpg.play.v1.AddMonstersRequest
-	141, // 526: meurpg.play.v1.CombatService.RemoveCombatant:input_type -> meurpg.play.v1.RemoveCombatantRequest
-	143, // 527: meurpg.play.v1.CombatService.EndEncounter:input_type -> meurpg.play.v1.EndEncounterRequest
-	148, // 528: meurpg.play.v1.CombatService.GetTurnOptions:input_type -> meurpg.play.v1.GetTurnOptionsRequest
-	160, // 529: meurpg.play.v1.CombatService.RollAttack:input_type -> meurpg.play.v1.RollAttackRequest
-	179, // 530: meurpg.play.v1.CombatService.RollDamage:input_type -> meurpg.play.v1.RollDamageRequest
-	181, // 531: meurpg.play.v1.CombatService.ApplyPendingDamage:input_type -> meurpg.play.v1.ApplyPendingDamageRequest
-	183, // 532: meurpg.play.v1.CombatService.DiscardPendingDamage:input_type -> meurpg.play.v1.DiscardPendingDamageRequest
-	185, // 533: meurpg.play.v1.CombatService.TakeAction:input_type -> meurpg.play.v1.TakeActionRequest
-	192, // 534: meurpg.play.v1.CombatService.AdjustCombatantHitPoints:input_type -> meurpg.play.v1.AdjustCombatantHitPointsRequest
-	194, // 535: meurpg.play.v1.CombatService.UndoLastAction:input_type -> meurpg.play.v1.UndoLastActionRequest
-	198, // 536: meurpg.play.v1.CombatService.CastSpell:input_type -> meurpg.play.v1.CastSpellRequest
-	210, // 537: meurpg.play.v1.CombatService.PreviewSpellArea:input_type -> meurpg.play.v1.PreviewSpellAreaRequest
-	206, // 538: meurpg.play.v1.CombatService.MoveSpellZone:input_type -> meurpg.play.v1.MoveSpellZoneRequest
-	207, // 539: meurpg.play.v1.CombatService.EndSpellZone:input_type -> meurpg.play.v1.EndSpellZoneRequest
-	213, // 540: meurpg.play.v1.CombatService.ResolveHiddenReveal:input_type -> meurpg.play.v1.ResolveHiddenRevealRequest
-	221, // 541: meurpg.play.v1.CombatService.UseReaction:input_type -> meurpg.play.v1.UseReactionRequest
-	223, // 542: meurpg.play.v1.CombatService.DeclineReaction:input_type -> meurpg.play.v1.DeclineReactionRequest
-	225, // 543: meurpg.play.v1.CombatService.DeclineOpportunity:input_type -> meurpg.play.v1.DeclineOpportunityRequest
-	227, // 544: meurpg.play.v1.CombatService.SkipOpportunity:input_type -> meurpg.play.v1.SkipOpportunityRequest
-	229, // 545: meurpg.play.v1.CombatService.RollDeathSave:input_type -> meurpg.play.v1.RollDeathSaveRequest
-	232, // 546: meurpg.play.v1.CombatService.ConfirmDeath:input_type -> meurpg.play.v1.ConfirmDeathRequest
-	235, // 547: meurpg.play.v1.CombatService.SetCombatantConditions:input_type -> meurpg.play.v1.SetCombatantConditionsRequest
-	237, // 548: meurpg.play.v1.CombatService.EndConcentration:input_type -> meurpg.play.v1.EndConcentrationRequest
-	239, // 549: meurpg.play.v1.CombatService.EndCombatEffect:input_type -> meurpg.play.v1.EndCombatEffectRequest
-	301, // 550: meurpg.play.v1.CombatService.AnswerReaction:input_type -> meurpg.play.v1.AnswerReactionRequest
-	302, // 551: meurpg.play.v1.CombatService.MarkReactionRolling:input_type -> meurpg.play.v1.MarkReactionRollingRequest
-	318, // 552: meurpg.play.v1.CombatService.ResolveConcentrationSave:input_type -> meurpg.play.v1.ResolveConcentrationSaveRequest
-	241, // 553: meurpg.play.v1.CombatService.ListCombatLog:input_type -> meurpg.play.v1.ListCombatLogRequest
-	266, // 554: meurpg.play.v1.CombatService.GetCombatHighlights:input_type -> meurpg.play.v1.GetCombatHighlightsRequest
-	321, // 555: meurpg.play.v1.CombatService.RequestRollMode:input_type -> meurpg.play.v1.RequestRollModeRequest
-	323, // 556: meurpg.play.v1.CombatService.AnswerRollModeRequest:input_type -> meurpg.play.v1.AnswerRollModeRequestRequest
-	325, // 557: meurpg.play.v1.CombatService.CancelRollModeRequest:input_type -> meurpg.play.v1.CancelRollModeRequestRequest
-	327, // 558: meurpg.play.v1.CombatService.RemoveDamagePart:input_type -> meurpg.play.v1.RemoveDamagePartRequest
-	329, // 559: meurpg.play.v1.CombatService.AnswerRageEnd:input_type -> meurpg.play.v1.AnswerRageEndRequest
-	331, // 560: meurpg.play.v1.CombatService.EndRage:input_type -> meurpg.play.v1.EndRageRequest
-	60,  // 561: meurpg.play.v1.CombatService.UseHitRider:input_type -> meurpg.play.v1.UseHitRiderRequest
-	62,  // 562: meurpg.play.v1.CombatService.UseCreatureAction:input_type -> meurpg.play.v1.UseCreatureActionRequest
-	65,  // 563: meurpg.play.v1.CombatService.SpendLegendaryAction:input_type -> meurpg.play.v1.SpendLegendaryActionRequest
-	89,  // 564: meurpg.play.v1.CombatService.StartEncounter:output_type -> meurpg.play.v1.StartEncounterResponse
-	88,  // 565: meurpg.play.v1.CombatService.GetStartRoster:output_type -> meurpg.play.v1.GetStartRosterResponse
-	91,  // 566: meurpg.play.v1.CombatService.GetEncounter:output_type -> meurpg.play.v1.GetEncounterResponse
-	93,  // 567: meurpg.play.v1.CombatService.SubmitInitiative:output_type -> meurpg.play.v1.SubmitInitiativeResponse
-	95,  // 568: meurpg.play.v1.CombatService.SetInitiativeOrder:output_type -> meurpg.play.v1.SetInitiativeOrderResponse
-	97,  // 569: meurpg.play.v1.CombatService.BeginCombat:output_type -> meurpg.play.v1.BeginCombatResponse
-	99,  // 570: meurpg.play.v1.CombatService.EndTurn:output_type -> meurpg.play.v1.EndTurnResponse
-	101, // 571: meurpg.play.v1.CombatService.MoveCombatant:output_type -> meurpg.play.v1.MoveCombatantResponse
-	111, // 572: meurpg.play.v1.CombatService.GetMoveOptions:output_type -> meurpg.play.v1.GetMoveOptionsResponse
-	105, // 573: meurpg.play.v1.CombatService.SpendMovement:output_type -> meurpg.play.v1.SpendMovementResponse
-	104, // 574: meurpg.play.v1.CombatService.StandUp:output_type -> meurpg.play.v1.StandUpResponse
-	107, // 575: meurpg.play.v1.CombatService.OfferOpportunity:output_type -> meurpg.play.v1.OfferOpportunityResponse
-	109, // 576: meurpg.play.v1.CombatService.WithdrawOpportunity:output_type -> meurpg.play.v1.WithdrawOpportunityResponse
-	116, // 577: meurpg.play.v1.CombatService.SetCombatantSide:output_type -> meurpg.play.v1.SetCombatantSideResponse
-	118, // 578: meurpg.play.v1.CombatService.SetConcentrationNameSeen:output_type -> meurpg.play.v1.SetConcentrationNameSeenResponse
-	120, // 579: meurpg.play.v1.CombatService.SetCombatantMount:output_type -> meurpg.play.v1.SetCombatantMountResponse
-	122, // 580: meurpg.play.v1.CombatService.MountCombatant:output_type -> meurpg.play.v1.MountCombatantResponse
-	124, // 581: meurpg.play.v1.CombatService.DismountCombatant:output_type -> meurpg.play.v1.DismountCombatantResponse
-	126, // 582: meurpg.play.v1.CombatService.RollMountSave:output_type -> meurpg.play.v1.RollMountSaveResponse
-	129, // 583: meurpg.play.v1.CombatService.SetCombatantCover:output_type -> meurpg.play.v1.SetCombatantCoverResponse
-	131, // 584: meurpg.play.v1.CombatService.SetCombatantHidden:output_type -> meurpg.play.v1.SetCombatantHiddenResponse
-	133, // 585: meurpg.play.v1.CombatService.SetMonsterReactionMode:output_type -> meurpg.play.v1.SetMonsterReactionModeResponse
-	136, // 586: meurpg.play.v1.CombatService.SetSunlight:output_type -> meurpg.play.v1.SetSunlightResponse
-	138, // 587: meurpg.play.v1.CombatService.AddCombatants:output_type -> meurpg.play.v1.AddCombatantsResponse
-	140, // 588: meurpg.play.v1.CombatService.AddMonsters:output_type -> meurpg.play.v1.AddMonstersResponse
-	142, // 589: meurpg.play.v1.CombatService.RemoveCombatant:output_type -> meurpg.play.v1.RemoveCombatantResponse
-	144, // 590: meurpg.play.v1.CombatService.EndEncounter:output_type -> meurpg.play.v1.EndEncounterResponse
-	149, // 591: meurpg.play.v1.CombatService.GetTurnOptions:output_type -> meurpg.play.v1.GetTurnOptionsResponse
-	178, // 592: meurpg.play.v1.CombatService.RollAttack:output_type -> meurpg.play.v1.RollAttackResponse
-	180, // 593: meurpg.play.v1.CombatService.RollDamage:output_type -> meurpg.play.v1.RollDamageResponse
-	182, // 594: meurpg.play.v1.CombatService.ApplyPendingDamage:output_type -> meurpg.play.v1.ApplyPendingDamageResponse
-	184, // 595: meurpg.play.v1.CombatService.DiscardPendingDamage:output_type -> meurpg.play.v1.DiscardPendingDamageResponse
-	187, // 596: meurpg.play.v1.CombatService.TakeAction:output_type -> meurpg.play.v1.TakeActionResponse
-	193, // 597: meurpg.play.v1.CombatService.AdjustCombatantHitPoints:output_type -> meurpg.play.v1.AdjustCombatantHitPointsResponse
-	195, // 598: meurpg.play.v1.CombatService.UndoLastAction:output_type -> meurpg.play.v1.UndoLastActionResponse
-	219, // 599: meurpg.play.v1.CombatService.CastSpell:output_type -> meurpg.play.v1.CastSpellResponse
-	211, // 600: meurpg.play.v1.CombatService.PreviewSpellArea:output_type -> meurpg.play.v1.PreviewSpellAreaResponse
-	209, // 601: meurpg.play.v1.CombatService.MoveSpellZone:output_type -> meurpg.play.v1.MoveSpellZoneResponse
-	208, // 602: meurpg.play.v1.CombatService.EndSpellZone:output_type -> meurpg.play.v1.EndSpellZoneResponse
-	214, // 603: meurpg.play.v1.CombatService.ResolveHiddenReveal:output_type -> meurpg.play.v1.ResolveHiddenRevealResponse
-	222, // 604: meurpg.play.v1.CombatService.UseReaction:output_type -> meurpg.play.v1.UseReactionResponse
-	224, // 605: meurpg.play.v1.CombatService.DeclineReaction:output_type -> meurpg.play.v1.DeclineReactionResponse
-	226, // 606: meurpg.play.v1.CombatService.DeclineOpportunity:output_type -> meurpg.play.v1.DeclineOpportunityResponse
-	228, // 607: meurpg.play.v1.CombatService.SkipOpportunity:output_type -> meurpg.play.v1.SkipOpportunityResponse
-	231, // 608: meurpg.play.v1.CombatService.RollDeathSave:output_type -> meurpg.play.v1.RollDeathSaveResponse
-	233, // 609: meurpg.play.v1.CombatService.ConfirmDeath:output_type -> meurpg.play.v1.ConfirmDeathResponse
-	236, // 610: meurpg.play.v1.CombatService.SetCombatantConditions:output_type -> meurpg.play.v1.SetCombatantConditionsResponse
-	238, // 611: meurpg.play.v1.CombatService.EndConcentration:output_type -> meurpg.play.v1.EndConcentrationResponse
-	240, // 612: meurpg.play.v1.CombatService.EndCombatEffect:output_type -> meurpg.play.v1.EndCombatEffectResponse
-	304, // 613: meurpg.play.v1.CombatService.AnswerReaction:output_type -> meurpg.play.v1.AnswerReactionResponse
-	303, // 614: meurpg.play.v1.CombatService.MarkReactionRolling:output_type -> meurpg.play.v1.MarkReactionRollingResponse
-	319, // 615: meurpg.play.v1.CombatService.ResolveConcentrationSave:output_type -> meurpg.play.v1.ResolveConcentrationSaveResponse
-	242, // 616: meurpg.play.v1.CombatService.ListCombatLog:output_type -> meurpg.play.v1.ListCombatLogResponse
-	270, // 617: meurpg.play.v1.CombatService.GetCombatHighlights:output_type -> meurpg.play.v1.GetCombatHighlightsResponse
-	322, // 618: meurpg.play.v1.CombatService.RequestRollMode:output_type -> meurpg.play.v1.RequestRollModeResponse
-	324, // 619: meurpg.play.v1.CombatService.AnswerRollModeRequest:output_type -> meurpg.play.v1.AnswerRollModeRequestResponse
-	326, // 620: meurpg.play.v1.CombatService.CancelRollModeRequest:output_type -> meurpg.play.v1.CancelRollModeRequestResponse
-	328, // 621: meurpg.play.v1.CombatService.RemoveDamagePart:output_type -> meurpg.play.v1.RemoveDamagePartResponse
-	330, // 622: meurpg.play.v1.CombatService.AnswerRageEnd:output_type -> meurpg.play.v1.AnswerRageEndResponse
-	332, // 623: meurpg.play.v1.CombatService.EndRage:output_type -> meurpg.play.v1.EndRageResponse
-	61,  // 624: meurpg.play.v1.CombatService.UseHitRider:output_type -> meurpg.play.v1.UseHitRiderResponse
-	67,  // 625: meurpg.play.v1.CombatService.UseCreatureAction:output_type -> meurpg.play.v1.UseCreatureActionResponse
-	66,  // 626: meurpg.play.v1.CombatService.SpendLegendaryAction:output_type -> meurpg.play.v1.SpendLegendaryActionResponse
-	564, // [564:627] is the sub-list for method output_type
-	501, // [501:564] is the sub-list for method input_type
-	501, // [501:501] is the sub-list for extension type_name
-	501, // [501:501] is the sub-list for extension extendee
-	0,   // [0:501] is the sub-list for field type_name
+	11,  // 30: meurpg.play.v1.SpellZone.move_blocked:type_name -> meurpg.play.v1.EncounterBlockedReason
+	203, // 31: meurpg.play.v1.SpellZone.near_squares:type_name -> meurpg.play.v1.SpellOrigin
+	16,  // 32: meurpg.play.v1.HitRiderOffer.kind:type_name -> meurpg.play.v1.HitRiderKind
+	17,  // 33: meurpg.play.v1.UseHitRiderRequest.choice:type_name -> meurpg.play.v1.HitRiderChoice
+	347, // 34: meurpg.play.v1.UseHitRiderRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
+	57,  // 35: meurpg.play.v1.UseHitRiderResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	203, // 36: meurpg.play.v1.UseCreatureActionRequest.origin:type_name -> meurpg.play.v1.SpellOrigin
+	204, // 37: meurpg.play.v1.UseCreatureActionRequest.direction:type_name -> meurpg.play.v1.SpellDirection
+	347, // 38: meurpg.play.v1.UseCreatureActionRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
+	223, // 39: meurpg.play.v1.CreatureActionTarget.save:type_name -> meurpg.play.v1.SaveResult
+	64,  // 40: meurpg.play.v1.CreatureActionResult.targets:type_name -> meurpg.play.v1.CreatureActionTarget
+	147, // 41: meurpg.play.v1.CreatureActionResult.pending_damages:type_name -> meurpg.play.v1.PendingDamage
+	57,  // 42: meurpg.play.v1.SpendLegendaryActionResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 43: meurpg.play.v1.UseCreatureActionResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	65,  // 44: meurpg.play.v1.UseCreatureActionResponse.result:type_name -> meurpg.play.v1.CreatureActionResult
+	206, // 45: meurpg.play.v1.UseCreatureActionResponse.area:type_name -> meurpg.play.v1.SpellArea
+	17,  // 46: meurpg.play.v1.CombatLogHitRider.choice:type_name -> meurpg.play.v1.HitRiderChoice
+	18,  // 47: meurpg.play.v1.CombatLogHitRider.result:type_name -> meurpg.play.v1.HitRiderLogResult
+	273, // 48: meurpg.play.v1.CombatLogHitRider.damage:type_name -> meurpg.play.v1.CombatLogDamage
+	273, // 49: meurpg.play.v1.CombatLogHitRider.more_damages:type_name -> meurpg.play.v1.CombatLogDamage
+	206, // 50: meurpg.play.v1.HiddenRevealQuestion.area:type_name -> meurpg.play.v1.SpellArea
+	74,  // 51: meurpg.play.v1.OpportunityOffer.attacks:type_name -> meurpg.play.v1.OpportunityAttack
+	7,   // 52: meurpg.play.v1.OpportunityOffer.jump:type_name -> meurpg.play.v1.JumpKind
+	348, // 53: meurpg.play.v1.ReactionPrompt.slots:type_name -> meurpg.rules.v1.SlotChoice
+	2,   // 54: meurpg.play.v1.Combatant.kind:type_name -> meurpg.play.v1.CombatantKind
+	10,  // 55: meurpg.play.v1.Combatant.state:type_name -> meurpg.play.v1.CombatantState
+	345, // 56: meurpg.play.v1.Combatant.death_save_mode:type_name -> meurpg.play.v1.RollMode
+	349, // 57: meurpg.play.v1.Combatant.death_save_sources:type_name -> meurpg.play.v1.AdvantageSource
+	4,   // 58: meurpg.play.v1.Combatant.side:type_name -> meurpg.play.v1.CombatantSide
+	350, // 59: meurpg.play.v1.Combatant.size:type_name -> meurpg.rules.v1.CreatureSize
+	5,   // 60: meurpg.play.v1.Combatant.cover_mark:type_name -> meurpg.play.v1.CoverDegree
+	3,   // 61: meurpg.play.v1.Combatant.creature_attack:type_name -> meurpg.play.v1.CreatureAttack
+	166, // 62: meurpg.play.v1.Combatant.inspiration_die:type_name -> meurpg.play.v1.InspirationDie
+	167, // 63: meurpg.play.v1.Combatant.inspiration_offer:type_name -> meurpg.play.v1.InspirationOffer
+	168, // 64: meurpg.play.v1.Combatant.lucky_offer:type_name -> meurpg.play.v1.LuckyOffer
+	351, // 65: meurpg.play.v1.Combatant.states:type_name -> meurpg.play.v1.CombatantEffect
+	352, // 66: meurpg.play.v1.Combatant.condition_sources:type_name -> meurpg.play.v1.ConditionSource
+	353, // 67: meurpg.play.v1.Combatant.effects:type_name -> meurpg.play.v1.LastingEffect
+	354, // 68: meurpg.play.v1.Combatant.effect_labels:type_name -> meurpg.play.v1.EffectLabel
+	178, // 69: meurpg.play.v1.Combatant.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
+	82,  // 70: meurpg.play.v1.Combatant.legendary:type_name -> meurpg.play.v1.LegendaryState
+	81,  // 71: meurpg.play.v1.Combatant.limited_actions:type_name -> meurpg.play.v1.LimitedAction
+	49,  // 72: meurpg.play.v1.Combatant.reaction_kind:type_name -> meurpg.play.v1.ReactionKind
+	22,  // 73: meurpg.play.v1.Combatant.sunlight_trait:type_name -> meurpg.play.v1.SunlightTrait
+	80,  // 74: meurpg.play.v1.Combatant.readied:type_name -> meurpg.play.v1.ReadiedAction
+	79,  // 75: meurpg.play.v1.Combatant.cutting_words:type_name -> meurpg.play.v1.CombatantCuttingWords
+	77,  // 76: meurpg.play.v1.Combatant.speeds_now:type_name -> meurpg.play.v1.CombatantSpeeds
+	355, // 77: meurpg.play.v1.Combatant.command_block:type_name -> meurpg.rules.v1.DisabledReasonCode
+	135, // 78: meurpg.play.v1.Combatant.squeezed_squares:type_name -> meurpg.play.v1.SunlightSquare
+	19,  // 79: meurpg.play.v1.Combatant.first_turn:type_name -> meurpg.play.v1.FirstTurn
+	356, // 80: meurpg.play.v1.CombatantCuttingWords.ask:type_name -> meurpg.characters.v1.CuttingWordsAsk
+	20,  // 81: meurpg.play.v1.ReadiedAction.kind:type_name -> meurpg.play.v1.ReadiedKind
+	21,  // 82: meurpg.play.v1.ReadiedAction.status:type_name -> meurpg.play.v1.ReadiedStatus
+	83,  // 83: meurpg.play.v1.LegendaryState.options:type_name -> meurpg.play.v1.LegendaryOption
+	84,  // 84: meurpg.play.v1.StartEncounterRequest.participants:type_name -> meurpg.play.v1.Participant
+	0,   // 85: meurpg.play.v1.StartEncounterRequest.mode:type_name -> meurpg.play.v1.EncounterMode
+	86,  // 86: meurpg.play.v1.StartEncounterRequest.monsters:type_name -> meurpg.play.v1.MonsterGroup
+	25,  // 87: meurpg.play.v1.StartEncounterRequest.monster_hit_points:type_name -> meurpg.play.v1.MonsterHitPoints
+	88,  // 88: meurpg.play.v1.GetStartRosterResponse.party:type_name -> meurpg.play.v1.StartRosterEntry
+	57,  // 89: meurpg.play.v1.StartEncounterResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 90: meurpg.play.v1.GetEncounterResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 91: meurpg.play.v1.SubmitInitiativeResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	178, // 92: meurpg.play.v1.SubmitInitiativeResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
+	57,  // 93: meurpg.play.v1.SetInitiativeOrderResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 94: meurpg.play.v1.BeginCombatResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 95: meurpg.play.v1.EndTurnResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	7,   // 96: meurpg.play.v1.MoveCombatantRequest.jump:type_name -> meurpg.play.v1.JumpKind
+	8,   // 97: meurpg.play.v1.MoveCombatantRequest.mode:type_name -> meurpg.play.v1.MoveMode
+	57,  // 98: meurpg.play.v1.MoveCombatantResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	7,   // 99: meurpg.play.v1.SpendMovementRequest.jump:type_name -> meurpg.play.v1.JumpKind
+	347, // 100: meurpg.play.v1.SpendMovementRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
+	347, // 101: meurpg.play.v1.StandUpRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
+	57,  // 102: meurpg.play.v1.StandUpResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 103: meurpg.play.v1.SpendMovementResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	347, // 104: meurpg.play.v1.OfferOpportunityRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
+	57,  // 105: meurpg.play.v1.OfferOpportunityResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 106: meurpg.play.v1.WithdrawOpportunityResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	7,   // 107: meurpg.play.v1.GetMoveOptionsRequest.jump:type_name -> meurpg.play.v1.JumpKind
+	8,   // 108: meurpg.play.v1.GetMoveOptionsRequest.mode:type_name -> meurpg.play.v1.MoveMode
+	114, // 109: meurpg.play.v1.GetMoveOptionsResponse.reachable:type_name -> meurpg.play.v1.ReachableSquare
+	115, // 110: meurpg.play.v1.GetMoveOptionsResponse.refused:type_name -> meurpg.play.v1.RefusedSquare
+	8,   // 111: meurpg.play.v1.GetMoveOptionsResponse.mode:type_name -> meurpg.play.v1.MoveMode
+	113, // 112: meurpg.play.v1.ReachableSquare.dragged_to:type_name -> meurpg.play.v1.DraggedSquare
+	23,  // 113: meurpg.play.v1.ReachableSquare.surface_extra:type_name -> meurpg.play.v1.SurfaceExtra
+	9,   // 114: meurpg.play.v1.RefusedSquare.reason:type_name -> meurpg.play.v1.MoveRefusal
+	4,   // 115: meurpg.play.v1.SetCombatantSideRequest.side:type_name -> meurpg.play.v1.CombatantSide
+	57,  // 116: meurpg.play.v1.SetCombatantSideResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 117: meurpg.play.v1.SetConcentrationNameSeenResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 118: meurpg.play.v1.SetCombatantMountResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 119: meurpg.play.v1.MountCombatantResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 120: meurpg.play.v1.DismountCombatantResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 121: meurpg.play.v1.RollMountSaveResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	128, // 122: meurpg.play.v1.RollMountSaveResponse.result:type_name -> meurpg.play.v1.MountSaveResult
+	178, // 123: meurpg.play.v1.RollMountSaveResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
+	146, // 124: meurpg.play.v1.MountSaveResult.save:type_name -> meurpg.play.v1.DiceRoll
+	169, // 125: meurpg.play.v1.MountSaveResult.bonus_dice:type_name -> meurpg.play.v1.BonusDie
+	5,   // 126: meurpg.play.v1.SetCombatantCoverRequest.cover:type_name -> meurpg.play.v1.CoverDegree
+	57,  // 127: meurpg.play.v1.SetCombatantCoverResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 128: meurpg.play.v1.SetCombatantHiddenResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 129: meurpg.play.v1.SetMonsterReactionModeResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	24,  // 130: meurpg.play.v1.SetSunlightRequest.scope:type_name -> meurpg.play.v1.SunlightScope
+	135, // 131: meurpg.play.v1.SetSunlightRequest.add_squares:type_name -> meurpg.play.v1.SunlightSquare
+	135, // 132: meurpg.play.v1.SetSunlightRequest.remove_squares:type_name -> meurpg.play.v1.SunlightSquare
+	57,  // 133: meurpg.play.v1.SetSunlightResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	84,  // 134: meurpg.play.v1.AddCombatantsRequest.participants:type_name -> meurpg.play.v1.Participant
+	57,  // 135: meurpg.play.v1.AddCombatantsResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	25,  // 136: meurpg.play.v1.AddMonstersRequest.hit_points:type_name -> meurpg.play.v1.MonsterHitPoints
+	57,  // 137: meurpg.play.v1.AddMonstersResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 138: meurpg.play.v1.RemoveCombatantResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 139: meurpg.play.v1.EndEncounterResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	357, // 140: meurpg.play.v1.DiceRoll.rerolled:type_name -> meurpg.play.v1.Reroll
+	358, // 141: meurpg.play.v1.DiceRoll.counted_dice:type_name -> meurpg.play.v1.CountedDie
+	359, // 142: meurpg.play.v1.DiceRoll.extra_dice:type_name -> meurpg.play.v1.ExtraDie
+	28,  // 143: meurpg.play.v1.PendingDamage.status:type_name -> meurpg.play.v1.PendingDamageStatus
+	146, // 144: meurpg.play.v1.PendingDamage.roll:type_name -> meurpg.play.v1.DiceRoll
+	26,  // 145: meurpg.play.v1.PendingDamage.critical_rule:type_name -> meurpg.play.v1.CriticalDamageRule
+	360, // 146: meurpg.play.v1.PendingDamage.parts:type_name -> meurpg.play.v1.DamagePart
+	361, // 147: meurpg.play.v1.PendingDamage.steps:type_name -> meurpg.play.v1.DamageStep
+	362, // 148: meurpg.play.v1.PendingDamage.part_rolls:type_name -> meurpg.play.v1.DamagePartRoll
+	148, // 149: meurpg.play.v1.PendingDamage.instant_death:type_name -> meurpg.play.v1.InstantDeath
+	363, // 150: meurpg.play.v1.PendingDamage.figure:type_name -> meurpg.rules.v1.DamageFigureKind
+	364, // 151: meurpg.play.v1.GetTurnOptionsResponse.options:type_name -> meurpg.rules.v1.TurnOptions
+	156, // 152: meurpg.play.v1.GetTurnOptionsResponse.attack_targets:type_name -> meurpg.play.v1.AttackTargets
+	147, // 153: meurpg.play.v1.GetTurnOptionsResponse.pending_damages:type_name -> meurpg.play.v1.PendingDamage
+	154, // 154: meurpg.play.v1.GetTurnOptionsResponse.spell_targets:type_name -> meurpg.play.v1.SpellTargets
+	26,  // 155: meurpg.play.v1.GetTurnOptionsResponse.critical_rule:type_name -> meurpg.play.v1.CriticalDamageRule
+	365, // 156: meurpg.play.v1.GetTurnOptionsResponse.contest_attack_options:type_name -> meurpg.play.v1.ContestAttackOption
+	366, // 157: meurpg.play.v1.GetTurnOptionsResponse.contest_state:type_name -> meurpg.play.v1.ContestTurnState
+	152, // 158: meurpg.play.v1.GetTurnOptionsResponse.resource_targets:type_name -> meurpg.play.v1.ResourceTargets
+	367, // 159: meurpg.play.v1.GetTurnOptionsResponse.effect_notes:type_name -> meurpg.play.v1.EffectNote
+	368, // 160: meurpg.play.v1.GetTurnOptionsResponse.extra_action:type_name -> meurpg.play.v1.ExtraActionOption
+	151, // 161: meurpg.play.v1.GetTurnOptionsResponse.maneuver_dice:type_name -> meurpg.play.v1.ManeuverDieOption
+	152, // 162: meurpg.play.v1.GetTurnOptionsResponse.feature_targets:type_name -> meurpg.play.v1.ResourceTargets
+	157, // 163: meurpg.play.v1.GetTurnOptionsResponse.creature_action_targets:type_name -> meurpg.play.v1.CreatureActionTargets
+	348, // 164: meurpg.play.v1.GetTurnOptionsResponse.npc_spell_slots:type_name -> meurpg.rules.v1.SlotChoice
+	369, // 165: meurpg.play.v1.ManeuverDieOption.die:type_name -> meurpg.rules.v1.RollDie
+	153, // 166: meurpg.play.v1.ResourceTargets.targets:type_name -> meurpg.play.v1.ResourceTarget
+	158, // 167: meurpg.play.v1.ResourceTarget.target:type_name -> meurpg.play.v1.TargetInReach
+	158, // 168: meurpg.play.v1.SpellTargets.targets:type_name -> meurpg.play.v1.TargetInReach
+	155, // 169: meurpg.play.v1.SpellTargets.darts:type_name -> meurpg.play.v1.DartsAtSlot
+	29,  // 170: meurpg.play.v1.SpellTargets.placement:type_name -> meurpg.play.v1.AreaPlacement
+	346, // 171: meurpg.play.v1.SpellTargets.area_shape:type_name -> meurpg.rules.v1.SpellAreaShape
+	160, // 172: meurpg.play.v1.SpellTargets.weapon_bonuses:type_name -> meurpg.play.v1.WeaponBonusAtSlot
+	158, // 173: meurpg.play.v1.AttackTargets.targets:type_name -> meurpg.play.v1.TargetInReach
+	158, // 174: meurpg.play.v1.CreatureActionTargets.targets:type_name -> meurpg.play.v1.TargetInReach
+	10,  // 175: meurpg.play.v1.TargetInReach.state:type_name -> meurpg.play.v1.CombatantState
+	5,   // 176: meurpg.play.v1.TargetInReach.cover:type_name -> meurpg.play.v1.CoverDegree
+	6,   // 177: meurpg.play.v1.TargetInReach.cover_source:type_name -> meurpg.play.v1.CoverSource
+	345, // 178: meurpg.play.v1.TargetInReach.roll_mode:type_name -> meurpg.play.v1.RollMode
+	349, // 179: meurpg.play.v1.TargetInReach.sources:type_name -> meurpg.play.v1.AdvantageSource
+	159, // 180: meurpg.play.v1.TargetInReach.weapon_choices:type_name -> meurpg.play.v1.WeaponChoice
+	345, // 181: meurpg.play.v1.RollAttackRequest.roll_mode:type_name -> meurpg.play.v1.RollMode
+	162, // 182: meurpg.play.v1.RollAttackRequest.power_attack_pin:type_name -> meurpg.play.v1.PowerAttackPin
+	347, // 183: meurpg.play.v1.RollAttackRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
+	163, // 184: meurpg.play.v1.RollAttackRequest.duplicate_pin:type_name -> meurpg.play.v1.DuplicatePin
+	363, // 185: meurpg.play.v1.RollAttackRequest.figure:type_name -> meurpg.rules.v1.DamageFigureKind
+	164, // 186: meurpg.play.v1.DuplicatePin.readers:type_name -> meurpg.play.v1.DuplicateReaders
+	146, // 187: meurpg.play.v1.AttackRoll.d20:type_name -> meurpg.play.v1.DiceRoll
+	27,  // 188: meurpg.play.v1.AttackRoll.outcome:type_name -> meurpg.play.v1.AttackOutcome
+	5,   // 189: meurpg.play.v1.AttackRoll.cover:type_name -> meurpg.play.v1.CoverDegree
+	6,   // 190: meurpg.play.v1.AttackRoll.cover_source:type_name -> meurpg.play.v1.CoverSource
+	26,  // 191: meurpg.play.v1.AttackRoll.critical_rule:type_name -> meurpg.play.v1.CriticalDamageRule
+	169, // 192: meurpg.play.v1.AttackRoll.bonus_dice:type_name -> meurpg.play.v1.BonusDie
+	345, // 193: meurpg.play.v1.AttackRoll.mode:type_name -> meurpg.play.v1.RollMode
+	345, // 194: meurpg.play.v1.AttackRoll.suggested_mode:type_name -> meurpg.play.v1.RollMode
+	349, // 195: meurpg.play.v1.AttackRoll.sources:type_name -> meurpg.play.v1.AdvantageSource
+	370, // 196: meurpg.play.v1.AttackRoll.duplicate_roll:type_name -> meurpg.play.v1.DuplicateRoll
+	166, // 197: meurpg.play.v1.InspirationOffer.die:type_name -> meurpg.play.v1.InspirationDie
+	146, // 198: meurpg.play.v1.InspirationOffer.d20:type_name -> meurpg.play.v1.DiceRoll
+	146, // 199: meurpg.play.v1.LuckyOffer.d20:type_name -> meurpg.play.v1.DiceRoll
+	146, // 200: meurpg.play.v1.OutsideInspirationOffer.d20:type_name -> meurpg.play.v1.DiceRoll
+	173, // 201: meurpg.play.v1.CuttingWordsQuestion.asks:type_name -> meurpg.play.v1.NpcCheckAsk
+	31,  // 202: meurpg.play.v1.NpcCheckAsk.state:type_name -> meurpg.play.v1.NpcCheckAskState
+	30,  // 203: meurpg.play.v1.HeldRollOffer.kind:type_name -> meurpg.play.v1.HeldRollKind
+	146, // 204: meurpg.play.v1.HeldRollOffer.d20:type_name -> meurpg.play.v1.DiceRoll
+	171, // 205: meurpg.play.v1.HeldRollOffer.lucky:type_name -> meurpg.play.v1.LuckyQuestion
+	174, // 206: meurpg.play.v1.HeldRollOffer.die:type_name -> meurpg.play.v1.DieQuestion
+	175, // 207: meurpg.play.v1.HeldRollOffer.indomitable:type_name -> meurpg.play.v1.IndomitableQuestion
+	176, // 208: meurpg.play.v1.HeldRollOffer.stroke_of_luck:type_name -> meurpg.play.v1.StrokeOfLuckQuestion
+	177, // 209: meurpg.play.v1.HeldRollOffer.reroll:type_name -> meurpg.play.v1.RerollQuestion
+	172, // 210: meurpg.play.v1.HeldRollOffer.cutting_words:type_name -> meurpg.play.v1.CuttingWordsQuestion
+	343, // 211: meurpg.play.v1.HeldRollOffer.created_at:type_name -> google.protobuf.Timestamp
+	57,  // 212: meurpg.play.v1.RollAttackResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	165, // 213: meurpg.play.v1.RollAttackResponse.roll:type_name -> meurpg.play.v1.AttackRoll
+	147, // 214: meurpg.play.v1.RollAttackResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
+	167, // 215: meurpg.play.v1.RollAttackResponse.inspiration_offer:type_name -> meurpg.play.v1.InspirationOffer
+	168, // 216: meurpg.play.v1.RollAttackResponse.lucky_offer:type_name -> meurpg.play.v1.LuckyOffer
+	178, // 217: meurpg.play.v1.RollAttackResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
+	371, // 218: meurpg.play.v1.RollDamageRequest.selected_extras:type_name -> meurpg.play.v1.SelectedExtra
+	372, // 219: meurpg.play.v1.RollDamageRequest.typed_parts:type_name -> meurpg.play.v1.TypedPart
+	57,  // 220: meurpg.play.v1.RollDamageResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	147, // 221: meurpg.play.v1.RollDamageResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
+	147, // 222: meurpg.play.v1.RollDamageResponse.cast_pending_damages:type_name -> meurpg.play.v1.PendingDamage
+	57,  // 223: meurpg.play.v1.ApplyPendingDamageResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	147, // 224: meurpg.play.v1.ApplyPendingDamageResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
+	57,  // 225: meurpg.play.v1.DiscardPendingDamageResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	147, // 226: meurpg.play.v1.DiscardPendingDamageResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
+	187, // 227: meurpg.play.v1.TakeActionRequest.preserve_life:type_name -> meurpg.play.v1.PreserveLifeHeal
+	347, // 228: meurpg.play.v1.TakeActionRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
+	57,  // 229: meurpg.play.v1.TakeActionResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	146, // 230: meurpg.play.v1.TakeActionResponse.roll:type_name -> meurpg.play.v1.DiceRoll
+	190, // 231: meurpg.play.v1.TakeActionResponse.channel_divinity:type_name -> meurpg.play.v1.ChannelDivinityResult
+	191, // 232: meurpg.play.v1.ChannelDivinityResult.heals:type_name -> meurpg.play.v1.ChannelDivinityHeal
+	192, // 233: meurpg.play.v1.ChannelDivinityResult.turns:type_name -> meurpg.play.v1.ChannelDivinityTurn
+	57,  // 234: meurpg.play.v1.AdjustCombatantHitPointsResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 235: meurpg.play.v1.UndoLastActionResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	197, // 236: meurpg.play.v1.CastSpellRequest.slot:type_name -> meurpg.play.v1.SpellSlot
+	198, // 237: meurpg.play.v1.CastSpellRequest.targets:type_name -> meurpg.play.v1.SpellTarget
+	222, // 238: meurpg.play.v1.CastSpellRequest.summon:type_name -> meurpg.play.v1.SummonChoice
+	202, // 239: meurpg.play.v1.CastSpellRequest.metamagic:type_name -> meurpg.play.v1.MetamagicChoice
+	203, // 240: meurpg.play.v1.CastSpellRequest.origin:type_name -> meurpg.play.v1.SpellOrigin
+	204, // 241: meurpg.play.v1.CastSpellRequest.direction:type_name -> meurpg.play.v1.SpellDirection
+	345, // 242: meurpg.play.v1.CastSpellRequest.roll_mode:type_name -> meurpg.play.v1.RollMode
+	203, // 243: meurpg.play.v1.CastSpellRequest.destination:type_name -> meurpg.play.v1.SpellOrigin
+	201, // 244: meurpg.play.v1.CastSpellRequest.spell_options:type_name -> meurpg.play.v1.SpellOptionChoice
+	205, // 245: meurpg.play.v1.CastSpellRequest.wall:type_name -> meurpg.play.v1.SpellWall
+	200, // 246: meurpg.play.v1.CastSpellRequest.ray_rolls:type_name -> meurpg.play.v1.RayRoll
+	347, // 247: meurpg.play.v1.CastSpellRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
+	163, // 248: meurpg.play.v1.CastSpellRequest.duplicate_pin:type_name -> meurpg.play.v1.DuplicatePin
+	204, // 249: meurpg.play.v1.SpellWall.direction:type_name -> meurpg.play.v1.SpellDirection
+	32,  // 250: meurpg.play.v1.SpellWall.side:type_name -> meurpg.play.v1.WallSide
+	203, // 251: meurpg.play.v1.SpellArea.origin:type_name -> meurpg.play.v1.SpellOrigin
+	203, // 252: meurpg.play.v1.SpellArea.squares:type_name -> meurpg.play.v1.SpellOrigin
+	203, // 253: meurpg.play.v1.MoveSpellZoneRequest.origin:type_name -> meurpg.play.v1.SpellOrigin
+	347, // 254: meurpg.play.v1.MoveSpellZoneRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
+	208, // 255: meurpg.play.v1.SetSpellZoneMembersRequest.members:type_name -> meurpg.play.v1.SpellZoneMember
+	208, // 256: meurpg.play.v1.SetSpellZoneMembersRequest.seen:type_name -> meurpg.play.v1.SpellZoneMember
+	57,  // 257: meurpg.play.v1.SetSpellZoneMembersResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	211, // 258: meurpg.play.v1.SetSpellZoneMembersResponse.added:type_name -> meurpg.play.v1.SpellZoneMemberAdded
+	33,  // 259: meurpg.play.v1.SpellZoneMemberAdded.outcome:type_name -> meurpg.play.v1.SpellZoneMemberOutcome
+	203, // 260: meurpg.play.v1.PreviewSpellZoneMoveRequest.origin:type_name -> meurpg.play.v1.SpellOrigin
+	203, // 261: meurpg.play.v1.PreviewSpellZoneMoveResponse.origin:type_name -> meurpg.play.v1.SpellOrigin
+	203, // 262: meurpg.play.v1.PreviewSpellZoneMoveResponse.squares:type_name -> meurpg.play.v1.SpellOrigin
+	203, // 263: meurpg.play.v1.PreviewSpellZoneMoveResponse.near_squares:type_name -> meurpg.play.v1.SpellOrigin
+	57,  // 264: meurpg.play.v1.EndSpellZoneResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 265: meurpg.play.v1.MoveSpellZoneResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	197, // 266: meurpg.play.v1.PreviewSpellAreaRequest.slot:type_name -> meurpg.play.v1.SpellSlot
+	203, // 267: meurpg.play.v1.PreviewSpellAreaRequest.origin:type_name -> meurpg.play.v1.SpellOrigin
+	204, // 268: meurpg.play.v1.PreviewSpellAreaRequest.direction:type_name -> meurpg.play.v1.SpellDirection
+	205, // 269: meurpg.play.v1.PreviewSpellAreaRequest.wall:type_name -> meurpg.play.v1.SpellWall
+	203, // 270: meurpg.play.v1.PreviewSpellAreaResponse.origin:type_name -> meurpg.play.v1.SpellOrigin
+	203, // 271: meurpg.play.v1.PreviewSpellAreaResponse.squares:type_name -> meurpg.play.v1.SpellOrigin
+	219, // 272: meurpg.play.v1.PreviewSpellAreaResponse.targets:type_name -> meurpg.play.v1.AreaTarget
+	203, // 273: meurpg.play.v1.PreviewSpellAreaResponse.burning_squares:type_name -> meurpg.play.v1.SpellOrigin
+	203, // 274: meurpg.play.v1.PreviewSpellAreaResponse.near_squares:type_name -> meurpg.play.v1.SpellOrigin
+	10,  // 275: meurpg.play.v1.AreaTarget.state:type_name -> meurpg.play.v1.CombatantState
+	5,   // 276: meurpg.play.v1.AreaTarget.cover:type_name -> meurpg.play.v1.CoverDegree
+	6,   // 277: meurpg.play.v1.AreaTarget.cover_source:type_name -> meurpg.play.v1.CoverSource
+	57,  // 278: meurpg.play.v1.ResolveHiddenRevealResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	34,  // 279: meurpg.play.v1.SaveResult.outcome:type_name -> meurpg.play.v1.SaveOutcome
+	146, // 280: meurpg.play.v1.SaveResult.roll:type_name -> meurpg.play.v1.DiceRoll
+	345, // 281: meurpg.play.v1.SaveResult.mode:type_name -> meurpg.play.v1.RollMode
+	349, // 282: meurpg.play.v1.SaveResult.sources:type_name -> meurpg.play.v1.AdvantageSource
+	27,  // 283: meurpg.play.v1.SpellTargetResult.outcome:type_name -> meurpg.play.v1.AttackOutcome
+	146, // 284: meurpg.play.v1.SpellTargetResult.attack_roll:type_name -> meurpg.play.v1.DiceRoll
+	223, // 285: meurpg.play.v1.SpellTargetResult.save:type_name -> meurpg.play.v1.SaveResult
+	225, // 286: meurpg.play.v1.SpellTargetResult.effect:type_name -> meurpg.play.v1.SpellEffectResult
+	5,   // 287: meurpg.play.v1.SpellTargetResult.cover:type_name -> meurpg.play.v1.CoverDegree
+	6,   // 288: meurpg.play.v1.SpellTargetResult.cover_source:type_name -> meurpg.play.v1.CoverSource
+	345, // 289: meurpg.play.v1.SpellTargetResult.attack_mode:type_name -> meurpg.play.v1.RollMode
+	349, // 290: meurpg.play.v1.SpellTargetResult.attack_sources:type_name -> meurpg.play.v1.AdvantageSource
+	373, // 291: meurpg.play.v1.SpellTargetResult.lasting_effect:type_name -> meurpg.play.v1.LastingEffectOutcome
+	169, // 292: meurpg.play.v1.SpellTargetResult.bonus_dice:type_name -> meurpg.play.v1.BonusDie
+	370, // 293: meurpg.play.v1.SpellTargetResult.duplicate_roll:type_name -> meurpg.play.v1.DuplicateRoll
+	36,  // 294: meurpg.play.v1.SpellEffectResult.outcome:type_name -> meurpg.play.v1.SpellEffectOutcome
+	37,  // 295: meurpg.play.v1.SpellEffectResult.reason:type_name -> meurpg.play.v1.SpellEffectReason
+	38,  // 296: meurpg.play.v1.SpellEffectResult.gain:type_name -> meurpg.play.v1.SpellEffectGain
+	57,  // 297: meurpg.play.v1.CastSpellResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	227, // 298: meurpg.play.v1.CastSpellResponse.cast:type_name -> meurpg.play.v1.SpellCast
+	206, // 299: meurpg.play.v1.CastSpellResponse.area:type_name -> meurpg.play.v1.SpellArea
+	170, // 300: meurpg.play.v1.CastSpellResponse.inspiration_offer:type_name -> meurpg.play.v1.OutsideInspirationOffer
+	168, // 301: meurpg.play.v1.CastSpellResponse.lucky_offer:type_name -> meurpg.play.v1.LuckyOffer
+	178, // 302: meurpg.play.v1.CastSpellResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
+	197, // 303: meurpg.play.v1.SpellCast.slot:type_name -> meurpg.play.v1.SpellSlot
+	224, // 304: meurpg.play.v1.SpellCast.targets:type_name -> meurpg.play.v1.SpellTargetResult
+	147, // 305: meurpg.play.v1.SpellCast.pending_damages:type_name -> meurpg.play.v1.PendingDamage
+	35,  // 306: meurpg.play.v1.SpellCast.effect_kind:type_name -> meurpg.play.v1.SpellEffectKind
+	146, // 307: meurpg.play.v1.SpellCast.pool_roll:type_name -> meurpg.play.v1.DiceRoll
+	197, // 308: meurpg.play.v1.UseReactionRequest.slot:type_name -> meurpg.play.v1.SpellSlot
+	347, // 309: meurpg.play.v1.UseReactionRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
+	57,  // 310: meurpg.play.v1.UseReactionResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	39,  // 311: meurpg.play.v1.UseReactionResponse.outcome:type_name -> meurpg.play.v1.ReactionOutcome
+	147, // 312: meurpg.play.v1.UseReactionResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
+	57,  // 313: meurpg.play.v1.DeclineReactionResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 314: meurpg.play.v1.DeclineOpportunityResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 315: meurpg.play.v1.SkipOpportunityResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	146, // 316: meurpg.play.v1.DeathSave.roll:type_name -> meurpg.play.v1.DiceRoll
+	40,  // 317: meurpg.play.v1.DeathSave.outcome:type_name -> meurpg.play.v1.DeathSaveOutcome
+	169, // 318: meurpg.play.v1.DeathSave.bonus_dice:type_name -> meurpg.play.v1.BonusDie
+	189, // 319: meurpg.play.v1.DeathSave.hook:type_name -> meurpg.play.v1.HookResult
+	345, // 320: meurpg.play.v1.DeathSave.mode:type_name -> meurpg.play.v1.RollMode
+	349, // 321: meurpg.play.v1.DeathSave.sources:type_name -> meurpg.play.v1.AdvantageSource
+	57,  // 322: meurpg.play.v1.RollDeathSaveResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	237, // 323: meurpg.play.v1.RollDeathSaveResponse.death_save:type_name -> meurpg.play.v1.DeathSave
+	178, // 324: meurpg.play.v1.RollDeathSaveResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
+	57,  // 325: meurpg.play.v1.ConfirmDeathResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	241, // 326: meurpg.play.v1.SetCombatantConditionsRequest.conditions:type_name -> meurpg.play.v1.ConditionList
+	57,  // 327: meurpg.play.v1.SetCombatantConditionsResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 328: meurpg.play.v1.EndConcentrationResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	43,  // 329: meurpg.play.v1.EndCombatEffectRequest.effect:type_name -> meurpg.play.v1.CombatEffect
+	57,  // 330: meurpg.play.v1.EndCombatEffectResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	250, // 331: meurpg.play.v1.ListCombatLogResponse.rounds:type_name -> meurpg.play.v1.CombatLogRound
+	256, // 332: meurpg.play.v1.CombatLogRound.entries:type_name -> meurpg.play.v1.CombatLogEntry
+	374, // 333: meurpg.play.v1.CombatLogStateChange.kind:type_name -> meurpg.play.v1.CombatantStateKind
+	345, // 334: meurpg.play.v1.CombatLogModeChange.suggested_mode:type_name -> meurpg.play.v1.RollMode
+	345, // 335: meurpg.play.v1.CombatLogModeChange.mode:type_name -> meurpg.play.v1.RollMode
+	42,  // 336: meurpg.play.v1.CombatLogWildShape.end_reason:type_name -> meurpg.play.v1.WildShapeEndReason
+	41,  // 337: meurpg.play.v1.CombatLogEntry.kind:type_name -> meurpg.play.v1.CombatLogKind
+	343, // 338: meurpg.play.v1.CombatLogEntry.at:type_name -> google.protobuf.Timestamp
+	27,  // 339: meurpg.play.v1.CombatLogEntry.outcome:type_name -> meurpg.play.v1.AttackOutcome
+	146, // 340: meurpg.play.v1.CombatLogEntry.attack_roll:type_name -> meurpg.play.v1.DiceRoll
+	273, // 341: meurpg.play.v1.CombatLogEntry.damage:type_name -> meurpg.play.v1.CombatLogDamage
+	270, // 342: meurpg.play.v1.CombatLogEntry.spell:type_name -> meurpg.play.v1.CombatLogSpell
+	272, // 343: meurpg.play.v1.CombatLogEntry.death_save:type_name -> meurpg.play.v1.CombatLogDeathSave
+	5,   // 344: meurpg.play.v1.CombatLogEntry.cover:type_name -> meurpg.play.v1.CoverDegree
+	6,   // 345: meurpg.play.v1.CombatLogEntry.cover_source:type_name -> meurpg.play.v1.CoverSource
+	7,   // 346: meurpg.play.v1.CombatLogEntry.jump:type_name -> meurpg.play.v1.JumpKind
+	279, // 347: meurpg.play.v1.CombatLogEntry.trap:type_name -> meurpg.play.v1.TrapFiring
+	254, // 348: meurpg.play.v1.CombatLogEntry.wild_shape:type_name -> meurpg.play.v1.CombatLogWildShape
+	375, // 349: meurpg.play.v1.CombatLogEntry.contest:type_name -> meurpg.play.v1.CombatLogContest
+	269, // 350: meurpg.play.v1.CombatLogEntry.door:type_name -> meurpg.play.v1.CombatLogDoor
+	268, // 351: meurpg.play.v1.CombatLogEntry.monsters:type_name -> meurpg.play.v1.CombatLogMonster
+	260, // 352: meurpg.play.v1.CombatLogEntry.resource:type_name -> meurpg.play.v1.CombatLogResource
+	169, // 353: meurpg.play.v1.CombatLogEntry.bonus_dice:type_name -> meurpg.play.v1.BonusDie
+	252, // 354: meurpg.play.v1.CombatLogEntry.state:type_name -> meurpg.play.v1.CombatLogStateChange
+	253, // 355: meurpg.play.v1.CombatLogEntry.mode_change:type_name -> meurpg.play.v1.CombatLogModeChange
+	259, // 356: meurpg.play.v1.CombatLogEntry.effect_end:type_name -> meurpg.play.v1.CombatLogEffectEnd
+	261, // 357: meurpg.play.v1.CombatLogEntry.effect:type_name -> meurpg.play.v1.CombatLogEffect
+	70,  // 358: meurpg.play.v1.CombatLogEntry.hit_rider:type_name -> meurpg.play.v1.CombatLogHitRider
+	190, // 359: meurpg.play.v1.CombatLogEntry.channel_divinity:type_name -> meurpg.play.v1.ChannelDivinityResult
+	69,  // 360: meurpg.play.v1.CombatLogEntry.creature_action:type_name -> meurpg.play.v1.CombatLogCreatureAction
+	262, // 361: meurpg.play.v1.CombatLogEntry.legendary_spent:type_name -> meurpg.play.v1.CombatLogLegendarySpent
+	263, // 362: meurpg.play.v1.CombatLogEntry.recharge:type_name -> meurpg.play.v1.CombatLogRecharge
+	267, // 363: meurpg.play.v1.CombatLogEntry.gear_swapped:type_name -> meurpg.play.v1.CombatLogGearSwapped
+	264, // 364: meurpg.play.v1.CombatLogEntry.item_use:type_name -> meurpg.play.v1.ItemUseLogLine
+	265, // 365: meurpg.play.v1.CombatLogEntry.consumable_use:type_name -> meurpg.play.v1.ConsumableUseLogLine
+	266, // 366: meurpg.play.v1.CombatLogEntry.readied:type_name -> meurpg.play.v1.CombatLogReadied
+	266, // 367: meurpg.play.v1.CombatLogEntry.readied_fired:type_name -> meurpg.play.v1.CombatLogReadied
+	266, // 368: meurpg.play.v1.CombatLogEntry.readied_lost:type_name -> meurpg.play.v1.CombatLogReadied
+	341, // 369: meurpg.play.v1.CombatLogEntry.feature_used:type_name -> meurpg.play.v1.CombatLogFeatureUsed
+	251, // 370: meurpg.play.v1.CombatLogEntry.favor:type_name -> meurpg.play.v1.CombatLogFavor
+	255, // 371: meurpg.play.v1.CombatLogEntry.power_attack:type_name -> meurpg.play.v1.CombatLogPowerAttack
+	258, // 372: meurpg.play.v1.CombatLogEntry.mount_save:type_name -> meurpg.play.v1.CombatLogMountSave
+	347, // 373: meurpg.play.v1.CombatLogEntry.rules_passed:type_name -> meurpg.play.v1.MasterRule
+	370, // 374: meurpg.play.v1.CombatLogEntry.duplicate_roll:type_name -> meurpg.play.v1.DuplicateRoll
+	257, // 375: meurpg.play.v1.CombatLogEntry.zone_members:type_name -> meurpg.play.v1.CombatLogZoneMembers
+	13,  // 376: meurpg.play.v1.CombatLogMountSave.cause:type_name -> meurpg.play.v1.MountSaveCause
+	43,  // 377: meurpg.play.v1.CombatLogEffectEnd.effect:type_name -> meurpg.play.v1.CombatEffect
+	44,  // 378: meurpg.play.v1.CombatLogResource.cure:type_name -> meurpg.play.v1.LayOnHandsCureKind
+	45,  // 379: meurpg.play.v1.CombatLogEffect.change:type_name -> meurpg.play.v1.CombatLogEffectChange
+	357, // 380: meurpg.play.v1.CombatLogEffect.rerolled:type_name -> meurpg.play.v1.Reroll
+	46,  // 381: meurpg.play.v1.ItemUseLogLine.outcome:type_name -> meurpg.play.v1.ItemUseOutcome
+	376, // 382: meurpg.play.v1.ItemUseLogLine.lost:type_name -> meurpg.characters.v1.ItemLoss
+	47,  // 383: meurpg.play.v1.ConsumableUseLogLine.outcome:type_name -> meurpg.play.v1.ConsumableUseOutcome
+	377, // 384: meurpg.play.v1.ConsumableUseLogLine.kind:type_name -> meurpg.characters.v1.ConsumableKind
+	20,  // 385: meurpg.play.v1.CombatLogReadied.kind:type_name -> meurpg.play.v1.ReadiedKind
+	21,  // 386: meurpg.play.v1.CombatLogReadied.status:type_name -> meurpg.play.v1.ReadiedStatus
+	197, // 387: meurpg.play.v1.CombatLogSpell.slot:type_name -> meurpg.play.v1.SpellSlot
+	271, // 388: meurpg.play.v1.CombatLogSpell.targets:type_name -> meurpg.play.v1.CombatLogSpellTarget
+	35,  // 389: meurpg.play.v1.CombatLogSpell.effect_kind:type_name -> meurpg.play.v1.SpellEffectKind
+	146, // 390: meurpg.play.v1.CombatLogSpell.pool_roll:type_name -> meurpg.play.v1.DiceRoll
+	27,  // 391: meurpg.play.v1.CombatLogSpellTarget.outcome:type_name -> meurpg.play.v1.AttackOutcome
+	146, // 392: meurpg.play.v1.CombatLogSpellTarget.attack_roll:type_name -> meurpg.play.v1.DiceRoll
+	223, // 393: meurpg.play.v1.CombatLogSpellTarget.save:type_name -> meurpg.play.v1.SaveResult
+	273, // 394: meurpg.play.v1.CombatLogSpellTarget.damage:type_name -> meurpg.play.v1.CombatLogDamage
+	225, // 395: meurpg.play.v1.CombatLogSpellTarget.effect:type_name -> meurpg.play.v1.SpellEffectResult
+	5,   // 396: meurpg.play.v1.CombatLogSpellTarget.cover:type_name -> meurpg.play.v1.CoverDegree
+	6,   // 397: meurpg.play.v1.CombatLogSpellTarget.cover_source:type_name -> meurpg.play.v1.CoverSource
+	273, // 398: meurpg.play.v1.CombatLogSpellTarget.more_damages:type_name -> meurpg.play.v1.CombatLogDamage
+	370, // 399: meurpg.play.v1.CombatLogSpellTarget.duplicate_roll:type_name -> meurpg.play.v1.DuplicateRoll
+	146, // 400: meurpg.play.v1.CombatLogDeathSave.roll:type_name -> meurpg.play.v1.DiceRoll
+	40,  // 401: meurpg.play.v1.CombatLogDeathSave.outcome:type_name -> meurpg.play.v1.DeathSaveOutcome
+	189, // 402: meurpg.play.v1.CombatLogDeathSave.hook:type_name -> meurpg.play.v1.HookResult
+	345, // 403: meurpg.play.v1.CombatLogDeathSave.mode:type_name -> meurpg.play.v1.RollMode
+	349, // 404: meurpg.play.v1.CombatLogDeathSave.sources:type_name -> meurpg.play.v1.AdvantageSource
+	28,  // 405: meurpg.play.v1.CombatLogDamage.status:type_name -> meurpg.play.v1.PendingDamageStatus
+	146, // 406: meurpg.play.v1.CombatLogDamage.roll:type_name -> meurpg.play.v1.DiceRoll
+	26,  // 407: meurpg.play.v1.CombatLogDamage.critical_rule:type_name -> meurpg.play.v1.CriticalDamageRule
+	362, // 408: meurpg.play.v1.CombatLogDamage.parts:type_name -> meurpg.play.v1.DamagePartRoll
+	361, // 409: meurpg.play.v1.CombatLogDamage.steps:type_name -> meurpg.play.v1.DamageStep
+	189, // 410: meurpg.play.v1.CombatLogDamage.hook:type_name -> meurpg.play.v1.HookResult
+	48,  // 411: meurpg.play.v1.HighlightCategory.kind:type_name -> meurpg.play.v1.HighlightKind
+	275, // 412: meurpg.play.v1.HighlightCategory.winners:type_name -> meurpg.play.v1.HighlightWinner
+	276, // 413: meurpg.play.v1.GetCombatHighlightsResponse.categories:type_name -> meurpg.play.v1.HighlightCategory
+	277, // 414: meurpg.play.v1.GetCombatHighlightsResponse.characters:type_name -> meurpg.play.v1.CharacterHighlights
+	280, // 415: meurpg.play.v1.TrapFiring.caught:type_name -> meurpg.play.v1.TrapCaught
+	281, // 416: meurpg.play.v1.TrapCaught.attacks:type_name -> meurpg.play.v1.TrapAttackRoll
+	282, // 417: meurpg.play.v1.TrapCaught.save:type_name -> meurpg.play.v1.TrapSaveRoll
+	283, // 418: meurpg.play.v1.TrapCaught.damages:type_name -> meurpg.play.v1.TrapDamageDone
+	282, // 419: meurpg.play.v1.TrapCaught.saves:type_name -> meurpg.play.v1.TrapSaveRoll
+	146, // 420: meurpg.play.v1.TrapAttackRoll.roll:type_name -> meurpg.play.v1.DiceRoll
+	27,  // 421: meurpg.play.v1.TrapAttackRoll.outcome:type_name -> meurpg.play.v1.AttackOutcome
+	345, // 422: meurpg.play.v1.TrapAttackRoll.mode:type_name -> meurpg.play.v1.RollMode
+	349, // 423: meurpg.play.v1.TrapAttackRoll.sources:type_name -> meurpg.play.v1.AdvantageSource
+	34,  // 424: meurpg.play.v1.TrapSaveRoll.outcome:type_name -> meurpg.play.v1.SaveOutcome
+	146, // 425: meurpg.play.v1.TrapSaveRoll.roll:type_name -> meurpg.play.v1.DiceRoll
+	345, // 426: meurpg.play.v1.TrapSaveRoll.mode:type_name -> meurpg.play.v1.RollMode
+	349, // 427: meurpg.play.v1.TrapSaveRoll.sources:type_name -> meurpg.play.v1.AdvantageSource
+	28,  // 428: meurpg.play.v1.TrapDamageDone.status:type_name -> meurpg.play.v1.PendingDamageStatus
+	146, // 429: meurpg.play.v1.TrapDamageDone.roll:type_name -> meurpg.play.v1.DiceRoll
+	49,  // 430: meurpg.play.v1.ReactionWindow.kind:type_name -> meurpg.play.v1.ReactionKind
+	50,  // 431: meurpg.play.v1.ReactionWindow.status:type_name -> meurpg.play.v1.ReactionWindowStatus
+	51,  // 432: meurpg.play.v1.ReactionWindow.closed_reason:type_name -> meurpg.play.v1.ReactionClosedReason
+	286, // 433: meurpg.play.v1.ReactionWindow.trigger:type_name -> meurpg.play.v1.ReactionTrigger
+	54,  // 434: meurpg.play.v1.ReactionWindow.busy:type_name -> meurpg.play.v1.ReactionBusy
+	343, // 435: meurpg.play.v1.ReactionWindow.wait_began_at:type_name -> google.protobuf.Timestamp
+	288, // 436: meurpg.play.v1.ReactionWindow.shield:type_name -> meurpg.play.v1.ShieldPrompt
+	289, // 437: meurpg.play.v1.ReactionWindow.uncanny_dodge:type_name -> meurpg.play.v1.UncannyDodgePrompt
+	290, // 438: meurpg.play.v1.ReactionWindow.hellish_rebuke:type_name -> meurpg.play.v1.HellishRebukePrompt
+	293, // 439: meurpg.play.v1.ReactionWindow.counterspell:type_name -> meurpg.play.v1.CounterspellPrompt
+	294, // 440: meurpg.play.v1.ReactionWindow.cutting_words:type_name -> meurpg.play.v1.CuttingWordsPrompt
+	301, // 441: meurpg.play.v1.ReactionWindow.deflect_missiles:type_name -> meurpg.play.v1.DeflectMissilesPrompt
+	304, // 442: meurpg.play.v1.ReactionWindow.feather_fall:type_name -> meurpg.play.v1.FeatherFallPrompt
+	306, // 443: meurpg.play.v1.ReactionWindow.concentration_save:type_name -> meurpg.play.v1.ConcentrationSavePrompt
+	308, // 444: meurpg.play.v1.ReactionWindow.master_check:type_name -> meurpg.play.v1.MasterCheckPrompt
+	292, // 445: meurpg.play.v1.ReactionWindow.hellish_rebuke_save:type_name -> meurpg.play.v1.HellishRebukeSavePrompt
+	302, // 446: meurpg.play.v1.ReactionWindow.deflect_throw:type_name -> meurpg.play.v1.DeflectMissilesThrowPrompt
+	307, // 447: meurpg.play.v1.ReactionWindow.contest:type_name -> meurpg.play.v1.ContestPrompt
+	295, // 448: meurpg.play.v1.ReactionWindow.maneuver_reduce:type_name -> meurpg.play.v1.ManeuverReducePrompt
+	296, // 449: meurpg.play.v1.ReactionWindow.protection:type_name -> meurpg.play.v1.ProtectionPrompt
+	298, // 450: meurpg.play.v1.ReactionWindow.legendary_resistance:type_name -> meurpg.play.v1.LegendaryResistancePrompt
+	297, // 451: meurpg.play.v1.ReactionWindow.parry:type_name -> meurpg.play.v1.ParryPrompt
+	305, // 452: meurpg.play.v1.ReactionWindow.slow_fall:type_name -> meurpg.play.v1.SlowFallPrompt
+	378, // 453: meurpg.play.v1.ReactionWindow.effect_save:type_name -> meurpg.play.v1.EffectSavePrompt
+	53,  // 454: meurpg.play.v1.ReactionTrigger.roll_kind:type_name -> meurpg.play.v1.ReactionRollKind
+	287, // 455: meurpg.play.v1.ReactionTrigger.slot_effects:type_name -> meurpg.play.v1.SlotEffect
+	379, // 456: meurpg.play.v1.ReactionTrigger.feature_trigger:type_name -> meurpg.rules.v1.FeatureTriggerKind
+	348, // 457: meurpg.play.v1.SlotEffect.slot:type_name -> meurpg.rules.v1.SlotChoice
+	348, // 458: meurpg.play.v1.ShieldPrompt.slots:type_name -> meurpg.rules.v1.SlotChoice
+	291, // 459: meurpg.play.v1.HellishRebukePrompt.options:type_name -> meurpg.play.v1.HellishRebukeOption
+	348, // 460: meurpg.play.v1.HellishRebukeOption.slot:type_name -> meurpg.rules.v1.SlotChoice
+	348, // 461: meurpg.play.v1.CounterspellPrompt.slot_options:type_name -> meurpg.rules.v1.SlotChoice
+	53,  // 462: meurpg.play.v1.CuttingWordsPrompt.roll_kind:type_name -> meurpg.play.v1.ReactionRollKind
+	300, // 463: meurpg.play.v1.ManeuverReducePrompt.options:type_name -> meurpg.play.v1.ManeuverReduceOption
+	299, // 464: meurpg.play.v1.LegendaryResistancePrompt.offers:type_name -> meurpg.play.v1.LegendaryResistanceOffer
+	303, // 465: meurpg.play.v1.FeatherFallPrompt.falling:type_name -> meurpg.play.v1.FallingCreature
+	348, // 466: meurpg.play.v1.FeatherFallPrompt.slot_options:type_name -> meurpg.rules.v1.SlotChoice
+	52,  // 467: meurpg.play.v1.AnswerReactionRequest.answer:type_name -> meurpg.play.v1.ReactionChoice
+	197, // 468: meurpg.play.v1.AnswerReactionRequest.slot:type_name -> meurpg.play.v1.SpellSlot
+	198, // 469: meurpg.play.v1.AnswerReactionRequest.targets:type_name -> meurpg.play.v1.SpellTarget
+	345, // 470: meurpg.play.v1.AnswerReactionRequest.roll_mode:type_name -> meurpg.play.v1.RollMode
+	200, // 471: meurpg.play.v1.AnswerReactionRequest.ray_rolls:type_name -> meurpg.play.v1.RayRoll
+	347, // 472: meurpg.play.v1.AnswerReactionRequest.confirmed_rules:type_name -> meurpg.play.v1.MasterRule
+	54,  // 473: meurpg.play.v1.MarkReactionRollingRequest.busy:type_name -> meurpg.play.v1.ReactionBusy
+	57,  // 474: meurpg.play.v1.MarkReactionRollingResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 475: meurpg.play.v1.AnswerReactionResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	313, // 476: meurpg.play.v1.AnswerReactionResponse.result:type_name -> meurpg.play.v1.ReactionResult
+	178, // 477: meurpg.play.v1.AnswerReactionResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
+	165, // 478: meurpg.play.v1.AnswerReactionResponse.attack_roll:type_name -> meurpg.play.v1.AttackRoll
+	147, // 479: meurpg.play.v1.AnswerReactionResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
+	227, // 480: meurpg.play.v1.AnswerReactionResponse.cast:type_name -> meurpg.play.v1.SpellCast
+	49,  // 481: meurpg.play.v1.ReactionResult.kind:type_name -> meurpg.play.v1.ReactionKind
+	316, // 482: meurpg.play.v1.ReactionResult.shield:type_name -> meurpg.play.v1.ShieldResult
+	317, // 483: meurpg.play.v1.ReactionResult.uncanny_dodge:type_name -> meurpg.play.v1.UncannyDodgeResult
+	318, // 484: meurpg.play.v1.ReactionResult.hellish_rebuke:type_name -> meurpg.play.v1.HellishRebukeResult
+	319, // 485: meurpg.play.v1.ReactionResult.counterspell:type_name -> meurpg.play.v1.CounterspellResult
+	320, // 486: meurpg.play.v1.ReactionResult.cutting_words:type_name -> meurpg.play.v1.CuttingWordsResult
+	324, // 487: meurpg.play.v1.ReactionResult.deflect_missiles:type_name -> meurpg.play.v1.DeflectMissilesResult
+	325, // 488: meurpg.play.v1.ReactionResult.feather_fall:type_name -> meurpg.play.v1.FeatherFallResult
+	323, // 489: meurpg.play.v1.ReactionResult.maneuver_reduce:type_name -> meurpg.play.v1.ManeuverReduceResult
+	321, // 490: meurpg.play.v1.ReactionResult.protection:type_name -> meurpg.play.v1.ProtectionResult
+	322, // 491: meurpg.play.v1.ReactionResult.legendary_resistance:type_name -> meurpg.play.v1.LegendaryResistanceResult
+	315, // 492: meurpg.play.v1.ReactionResult.parry:type_name -> meurpg.play.v1.ParryResult
+	314, // 493: meurpg.play.v1.ReactionResult.slow_fall:type_name -> meurpg.play.v1.SlowFallResult
+	146, // 494: meurpg.play.v1.HellishRebukeResult.save:type_name -> meurpg.play.v1.DiceRoll
+	146, // 495: meurpg.play.v1.CounterspellResult.check:type_name -> meurpg.play.v1.DiceRoll
+	146, // 496: meurpg.play.v1.CuttingWordsResult.die:type_name -> meurpg.play.v1.DiceRoll
+	27,  // 497: meurpg.play.v1.CuttingWordsResult.outcome:type_name -> meurpg.play.v1.AttackOutcome
+	53,  // 498: meurpg.play.v1.CuttingWordsResult.roll_kind:type_name -> meurpg.play.v1.ReactionRollKind
+	146, // 499: meurpg.play.v1.ManeuverReduceResult.reduction:type_name -> meurpg.play.v1.DiceRoll
+	146, // 500: meurpg.play.v1.DeflectMissilesResult.reduction:type_name -> meurpg.play.v1.DiceRoll
+	57,  // 501: meurpg.play.v1.ResolveConcentrationSaveResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	328, // 502: meurpg.play.v1.ResolveConcentrationSaveResponse.result:type_name -> meurpg.play.v1.ConcentrationSaveResult
+	170, // 503: meurpg.play.v1.ResolveConcentrationSaveResponse.inspiration_offer:type_name -> meurpg.play.v1.OutsideInspirationOffer
+	168, // 504: meurpg.play.v1.ResolveConcentrationSaveResponse.lucky_offer:type_name -> meurpg.play.v1.LuckyOffer
+	178, // 505: meurpg.play.v1.ResolveConcentrationSaveResponse.held_roll_offer:type_name -> meurpg.play.v1.HeldRollOffer
+	146, // 506: meurpg.play.v1.ConcentrationSaveResult.save:type_name -> meurpg.play.v1.DiceRoll
+	169, // 507: meurpg.play.v1.ConcentrationSaveResult.bonus_dice:type_name -> meurpg.play.v1.BonusDie
+	345, // 508: meurpg.play.v1.RequestRollModeRequest.roll_mode:type_name -> meurpg.play.v1.RollMode
+	57,  // 509: meurpg.play.v1.RequestRollModeResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	344, // 510: meurpg.play.v1.RequestRollModeResponse.request:type_name -> meurpg.play.v1.RollModeRequest
+	345, // 511: meurpg.play.v1.AnswerRollModeRequestRequest.decided_mode:type_name -> meurpg.play.v1.RollMode
+	57,  // 512: meurpg.play.v1.AnswerRollModeRequestResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 513: meurpg.play.v1.CancelRollModeRequestResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 514: meurpg.play.v1.RemoveDamagePartResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	147, // 515: meurpg.play.v1.RemoveDamagePartResponse.pending_damage:type_name -> meurpg.play.v1.PendingDamage
+	57,  // 516: meurpg.play.v1.AnswerRageEndResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	57,  // 517: meurpg.play.v1.EndRageResponse.encounter:type_name -> meurpg.play.v1.Encounter
+	55,  // 518: meurpg.play.v1.CombatLogFeatureUsed.economy:type_name -> meurpg.play.v1.FeatureEconomy
+	85,  // 519: meurpg.play.v1.CombatService.StartEncounter:input_type -> meurpg.play.v1.StartEncounterRequest
+	87,  // 520: meurpg.play.v1.CombatService.GetStartRoster:input_type -> meurpg.play.v1.GetStartRosterRequest
+	91,  // 521: meurpg.play.v1.CombatService.GetEncounter:input_type -> meurpg.play.v1.GetEncounterRequest
+	93,  // 522: meurpg.play.v1.CombatService.SubmitInitiative:input_type -> meurpg.play.v1.SubmitInitiativeRequest
+	95,  // 523: meurpg.play.v1.CombatService.SetInitiativeOrder:input_type -> meurpg.play.v1.SetInitiativeOrderRequest
+	97,  // 524: meurpg.play.v1.CombatService.BeginCombat:input_type -> meurpg.play.v1.BeginCombatRequest
+	99,  // 525: meurpg.play.v1.CombatService.EndTurn:input_type -> meurpg.play.v1.EndTurnRequest
+	101, // 526: meurpg.play.v1.CombatService.MoveCombatant:input_type -> meurpg.play.v1.MoveCombatantRequest
+	111, // 527: meurpg.play.v1.CombatService.GetMoveOptions:input_type -> meurpg.play.v1.GetMoveOptionsRequest
+	103, // 528: meurpg.play.v1.CombatService.SpendMovement:input_type -> meurpg.play.v1.SpendMovementRequest
+	104, // 529: meurpg.play.v1.CombatService.StandUp:input_type -> meurpg.play.v1.StandUpRequest
+	107, // 530: meurpg.play.v1.CombatService.OfferOpportunity:input_type -> meurpg.play.v1.OfferOpportunityRequest
+	109, // 531: meurpg.play.v1.CombatService.WithdrawOpportunity:input_type -> meurpg.play.v1.WithdrawOpportunityRequest
+	116, // 532: meurpg.play.v1.CombatService.SetCombatantSide:input_type -> meurpg.play.v1.SetCombatantSideRequest
+	118, // 533: meurpg.play.v1.CombatService.SetConcentrationNameSeen:input_type -> meurpg.play.v1.SetConcentrationNameSeenRequest
+	120, // 534: meurpg.play.v1.CombatService.SetCombatantMount:input_type -> meurpg.play.v1.SetCombatantMountRequest
+	122, // 535: meurpg.play.v1.CombatService.MountCombatant:input_type -> meurpg.play.v1.MountCombatantRequest
+	124, // 536: meurpg.play.v1.CombatService.DismountCombatant:input_type -> meurpg.play.v1.DismountCombatantRequest
+	126, // 537: meurpg.play.v1.CombatService.RollMountSave:input_type -> meurpg.play.v1.RollMountSaveRequest
+	129, // 538: meurpg.play.v1.CombatService.SetCombatantCover:input_type -> meurpg.play.v1.SetCombatantCoverRequest
+	131, // 539: meurpg.play.v1.CombatService.SetCombatantHidden:input_type -> meurpg.play.v1.SetCombatantHiddenRequest
+	133, // 540: meurpg.play.v1.CombatService.SetMonsterReactionMode:input_type -> meurpg.play.v1.SetMonsterReactionModeRequest
+	136, // 541: meurpg.play.v1.CombatService.SetSunlight:input_type -> meurpg.play.v1.SetSunlightRequest
+	138, // 542: meurpg.play.v1.CombatService.AddCombatants:input_type -> meurpg.play.v1.AddCombatantsRequest
+	140, // 543: meurpg.play.v1.CombatService.AddMonsters:input_type -> meurpg.play.v1.AddMonstersRequest
+	142, // 544: meurpg.play.v1.CombatService.RemoveCombatant:input_type -> meurpg.play.v1.RemoveCombatantRequest
+	144, // 545: meurpg.play.v1.CombatService.EndEncounter:input_type -> meurpg.play.v1.EndEncounterRequest
+	149, // 546: meurpg.play.v1.CombatService.GetTurnOptions:input_type -> meurpg.play.v1.GetTurnOptionsRequest
+	161, // 547: meurpg.play.v1.CombatService.RollAttack:input_type -> meurpg.play.v1.RollAttackRequest
+	180, // 548: meurpg.play.v1.CombatService.RollDamage:input_type -> meurpg.play.v1.RollDamageRequest
+	182, // 549: meurpg.play.v1.CombatService.ApplyPendingDamage:input_type -> meurpg.play.v1.ApplyPendingDamageRequest
+	184, // 550: meurpg.play.v1.CombatService.DiscardPendingDamage:input_type -> meurpg.play.v1.DiscardPendingDamageRequest
+	186, // 551: meurpg.play.v1.CombatService.TakeAction:input_type -> meurpg.play.v1.TakeActionRequest
+	193, // 552: meurpg.play.v1.CombatService.AdjustCombatantHitPoints:input_type -> meurpg.play.v1.AdjustCombatantHitPointsRequest
+	195, // 553: meurpg.play.v1.CombatService.UndoLastAction:input_type -> meurpg.play.v1.UndoLastActionRequest
+	199, // 554: meurpg.play.v1.CombatService.CastSpell:input_type -> meurpg.play.v1.CastSpellRequest
+	217, // 555: meurpg.play.v1.CombatService.PreviewSpellArea:input_type -> meurpg.play.v1.PreviewSpellAreaRequest
+	207, // 556: meurpg.play.v1.CombatService.MoveSpellZone:input_type -> meurpg.play.v1.MoveSpellZoneRequest
+	212, // 557: meurpg.play.v1.CombatService.PreviewSpellZoneMove:input_type -> meurpg.play.v1.PreviewSpellZoneMoveRequest
+	214, // 558: meurpg.play.v1.CombatService.EndSpellZone:input_type -> meurpg.play.v1.EndSpellZoneRequest
+	209, // 559: meurpg.play.v1.CombatService.SetSpellZoneMembers:input_type -> meurpg.play.v1.SetSpellZoneMembersRequest
+	220, // 560: meurpg.play.v1.CombatService.ResolveHiddenReveal:input_type -> meurpg.play.v1.ResolveHiddenRevealRequest
+	228, // 561: meurpg.play.v1.CombatService.UseReaction:input_type -> meurpg.play.v1.UseReactionRequest
+	230, // 562: meurpg.play.v1.CombatService.DeclineReaction:input_type -> meurpg.play.v1.DeclineReactionRequest
+	232, // 563: meurpg.play.v1.CombatService.DeclineOpportunity:input_type -> meurpg.play.v1.DeclineOpportunityRequest
+	234, // 564: meurpg.play.v1.CombatService.SkipOpportunity:input_type -> meurpg.play.v1.SkipOpportunityRequest
+	236, // 565: meurpg.play.v1.CombatService.RollDeathSave:input_type -> meurpg.play.v1.RollDeathSaveRequest
+	239, // 566: meurpg.play.v1.CombatService.ConfirmDeath:input_type -> meurpg.play.v1.ConfirmDeathRequest
+	242, // 567: meurpg.play.v1.CombatService.SetCombatantConditions:input_type -> meurpg.play.v1.SetCombatantConditionsRequest
+	244, // 568: meurpg.play.v1.CombatService.EndConcentration:input_type -> meurpg.play.v1.EndConcentrationRequest
+	246, // 569: meurpg.play.v1.CombatService.EndCombatEffect:input_type -> meurpg.play.v1.EndCombatEffectRequest
+	309, // 570: meurpg.play.v1.CombatService.AnswerReaction:input_type -> meurpg.play.v1.AnswerReactionRequest
+	310, // 571: meurpg.play.v1.CombatService.MarkReactionRolling:input_type -> meurpg.play.v1.MarkReactionRollingRequest
+	326, // 572: meurpg.play.v1.CombatService.ResolveConcentrationSave:input_type -> meurpg.play.v1.ResolveConcentrationSaveRequest
+	248, // 573: meurpg.play.v1.CombatService.ListCombatLog:input_type -> meurpg.play.v1.ListCombatLogRequest
+	274, // 574: meurpg.play.v1.CombatService.GetCombatHighlights:input_type -> meurpg.play.v1.GetCombatHighlightsRequest
+	329, // 575: meurpg.play.v1.CombatService.RequestRollMode:input_type -> meurpg.play.v1.RequestRollModeRequest
+	331, // 576: meurpg.play.v1.CombatService.AnswerRollModeRequest:input_type -> meurpg.play.v1.AnswerRollModeRequestRequest
+	333, // 577: meurpg.play.v1.CombatService.CancelRollModeRequest:input_type -> meurpg.play.v1.CancelRollModeRequestRequest
+	335, // 578: meurpg.play.v1.CombatService.RemoveDamagePart:input_type -> meurpg.play.v1.RemoveDamagePartRequest
+	337, // 579: meurpg.play.v1.CombatService.AnswerRageEnd:input_type -> meurpg.play.v1.AnswerRageEndRequest
+	339, // 580: meurpg.play.v1.CombatService.EndRage:input_type -> meurpg.play.v1.EndRageRequest
+	61,  // 581: meurpg.play.v1.CombatService.UseHitRider:input_type -> meurpg.play.v1.UseHitRiderRequest
+	63,  // 582: meurpg.play.v1.CombatService.UseCreatureAction:input_type -> meurpg.play.v1.UseCreatureActionRequest
+	66,  // 583: meurpg.play.v1.CombatService.SpendLegendaryAction:input_type -> meurpg.play.v1.SpendLegendaryActionRequest
+	90,  // 584: meurpg.play.v1.CombatService.StartEncounter:output_type -> meurpg.play.v1.StartEncounterResponse
+	89,  // 585: meurpg.play.v1.CombatService.GetStartRoster:output_type -> meurpg.play.v1.GetStartRosterResponse
+	92,  // 586: meurpg.play.v1.CombatService.GetEncounter:output_type -> meurpg.play.v1.GetEncounterResponse
+	94,  // 587: meurpg.play.v1.CombatService.SubmitInitiative:output_type -> meurpg.play.v1.SubmitInitiativeResponse
+	96,  // 588: meurpg.play.v1.CombatService.SetInitiativeOrder:output_type -> meurpg.play.v1.SetInitiativeOrderResponse
+	98,  // 589: meurpg.play.v1.CombatService.BeginCombat:output_type -> meurpg.play.v1.BeginCombatResponse
+	100, // 590: meurpg.play.v1.CombatService.EndTurn:output_type -> meurpg.play.v1.EndTurnResponse
+	102, // 591: meurpg.play.v1.CombatService.MoveCombatant:output_type -> meurpg.play.v1.MoveCombatantResponse
+	112, // 592: meurpg.play.v1.CombatService.GetMoveOptions:output_type -> meurpg.play.v1.GetMoveOptionsResponse
+	106, // 593: meurpg.play.v1.CombatService.SpendMovement:output_type -> meurpg.play.v1.SpendMovementResponse
+	105, // 594: meurpg.play.v1.CombatService.StandUp:output_type -> meurpg.play.v1.StandUpResponse
+	108, // 595: meurpg.play.v1.CombatService.OfferOpportunity:output_type -> meurpg.play.v1.OfferOpportunityResponse
+	110, // 596: meurpg.play.v1.CombatService.WithdrawOpportunity:output_type -> meurpg.play.v1.WithdrawOpportunityResponse
+	117, // 597: meurpg.play.v1.CombatService.SetCombatantSide:output_type -> meurpg.play.v1.SetCombatantSideResponse
+	119, // 598: meurpg.play.v1.CombatService.SetConcentrationNameSeen:output_type -> meurpg.play.v1.SetConcentrationNameSeenResponse
+	121, // 599: meurpg.play.v1.CombatService.SetCombatantMount:output_type -> meurpg.play.v1.SetCombatantMountResponse
+	123, // 600: meurpg.play.v1.CombatService.MountCombatant:output_type -> meurpg.play.v1.MountCombatantResponse
+	125, // 601: meurpg.play.v1.CombatService.DismountCombatant:output_type -> meurpg.play.v1.DismountCombatantResponse
+	127, // 602: meurpg.play.v1.CombatService.RollMountSave:output_type -> meurpg.play.v1.RollMountSaveResponse
+	130, // 603: meurpg.play.v1.CombatService.SetCombatantCover:output_type -> meurpg.play.v1.SetCombatantCoverResponse
+	132, // 604: meurpg.play.v1.CombatService.SetCombatantHidden:output_type -> meurpg.play.v1.SetCombatantHiddenResponse
+	134, // 605: meurpg.play.v1.CombatService.SetMonsterReactionMode:output_type -> meurpg.play.v1.SetMonsterReactionModeResponse
+	137, // 606: meurpg.play.v1.CombatService.SetSunlight:output_type -> meurpg.play.v1.SetSunlightResponse
+	139, // 607: meurpg.play.v1.CombatService.AddCombatants:output_type -> meurpg.play.v1.AddCombatantsResponse
+	141, // 608: meurpg.play.v1.CombatService.AddMonsters:output_type -> meurpg.play.v1.AddMonstersResponse
+	143, // 609: meurpg.play.v1.CombatService.RemoveCombatant:output_type -> meurpg.play.v1.RemoveCombatantResponse
+	145, // 610: meurpg.play.v1.CombatService.EndEncounter:output_type -> meurpg.play.v1.EndEncounterResponse
+	150, // 611: meurpg.play.v1.CombatService.GetTurnOptions:output_type -> meurpg.play.v1.GetTurnOptionsResponse
+	179, // 612: meurpg.play.v1.CombatService.RollAttack:output_type -> meurpg.play.v1.RollAttackResponse
+	181, // 613: meurpg.play.v1.CombatService.RollDamage:output_type -> meurpg.play.v1.RollDamageResponse
+	183, // 614: meurpg.play.v1.CombatService.ApplyPendingDamage:output_type -> meurpg.play.v1.ApplyPendingDamageResponse
+	185, // 615: meurpg.play.v1.CombatService.DiscardPendingDamage:output_type -> meurpg.play.v1.DiscardPendingDamageResponse
+	188, // 616: meurpg.play.v1.CombatService.TakeAction:output_type -> meurpg.play.v1.TakeActionResponse
+	194, // 617: meurpg.play.v1.CombatService.AdjustCombatantHitPoints:output_type -> meurpg.play.v1.AdjustCombatantHitPointsResponse
+	196, // 618: meurpg.play.v1.CombatService.UndoLastAction:output_type -> meurpg.play.v1.UndoLastActionResponse
+	226, // 619: meurpg.play.v1.CombatService.CastSpell:output_type -> meurpg.play.v1.CastSpellResponse
+	218, // 620: meurpg.play.v1.CombatService.PreviewSpellArea:output_type -> meurpg.play.v1.PreviewSpellAreaResponse
+	216, // 621: meurpg.play.v1.CombatService.MoveSpellZone:output_type -> meurpg.play.v1.MoveSpellZoneResponse
+	213, // 622: meurpg.play.v1.CombatService.PreviewSpellZoneMove:output_type -> meurpg.play.v1.PreviewSpellZoneMoveResponse
+	215, // 623: meurpg.play.v1.CombatService.EndSpellZone:output_type -> meurpg.play.v1.EndSpellZoneResponse
+	210, // 624: meurpg.play.v1.CombatService.SetSpellZoneMembers:output_type -> meurpg.play.v1.SetSpellZoneMembersResponse
+	221, // 625: meurpg.play.v1.CombatService.ResolveHiddenReveal:output_type -> meurpg.play.v1.ResolveHiddenRevealResponse
+	229, // 626: meurpg.play.v1.CombatService.UseReaction:output_type -> meurpg.play.v1.UseReactionResponse
+	231, // 627: meurpg.play.v1.CombatService.DeclineReaction:output_type -> meurpg.play.v1.DeclineReactionResponse
+	233, // 628: meurpg.play.v1.CombatService.DeclineOpportunity:output_type -> meurpg.play.v1.DeclineOpportunityResponse
+	235, // 629: meurpg.play.v1.CombatService.SkipOpportunity:output_type -> meurpg.play.v1.SkipOpportunityResponse
+	238, // 630: meurpg.play.v1.CombatService.RollDeathSave:output_type -> meurpg.play.v1.RollDeathSaveResponse
+	240, // 631: meurpg.play.v1.CombatService.ConfirmDeath:output_type -> meurpg.play.v1.ConfirmDeathResponse
+	243, // 632: meurpg.play.v1.CombatService.SetCombatantConditions:output_type -> meurpg.play.v1.SetCombatantConditionsResponse
+	245, // 633: meurpg.play.v1.CombatService.EndConcentration:output_type -> meurpg.play.v1.EndConcentrationResponse
+	247, // 634: meurpg.play.v1.CombatService.EndCombatEffect:output_type -> meurpg.play.v1.EndCombatEffectResponse
+	312, // 635: meurpg.play.v1.CombatService.AnswerReaction:output_type -> meurpg.play.v1.AnswerReactionResponse
+	311, // 636: meurpg.play.v1.CombatService.MarkReactionRolling:output_type -> meurpg.play.v1.MarkReactionRollingResponse
+	327, // 637: meurpg.play.v1.CombatService.ResolveConcentrationSave:output_type -> meurpg.play.v1.ResolveConcentrationSaveResponse
+	249, // 638: meurpg.play.v1.CombatService.ListCombatLog:output_type -> meurpg.play.v1.ListCombatLogResponse
+	278, // 639: meurpg.play.v1.CombatService.GetCombatHighlights:output_type -> meurpg.play.v1.GetCombatHighlightsResponse
+	330, // 640: meurpg.play.v1.CombatService.RequestRollMode:output_type -> meurpg.play.v1.RequestRollModeResponse
+	332, // 641: meurpg.play.v1.CombatService.AnswerRollModeRequest:output_type -> meurpg.play.v1.AnswerRollModeRequestResponse
+	334, // 642: meurpg.play.v1.CombatService.CancelRollModeRequest:output_type -> meurpg.play.v1.CancelRollModeRequestResponse
+	336, // 643: meurpg.play.v1.CombatService.RemoveDamagePart:output_type -> meurpg.play.v1.RemoveDamagePartResponse
+	338, // 644: meurpg.play.v1.CombatService.AnswerRageEnd:output_type -> meurpg.play.v1.AnswerRageEndResponse
+	340, // 645: meurpg.play.v1.CombatService.EndRage:output_type -> meurpg.play.v1.EndRageResponse
+	62,  // 646: meurpg.play.v1.CombatService.UseHitRider:output_type -> meurpg.play.v1.UseHitRiderResponse
+	68,  // 647: meurpg.play.v1.CombatService.UseCreatureAction:output_type -> meurpg.play.v1.UseCreatureActionResponse
+	67,  // 648: meurpg.play.v1.CombatService.SpendLegendaryAction:output_type -> meurpg.play.v1.SpendLegendaryActionResponse
+	584, // [584:649] is the sub-list for method output_type
+	519, // [519:584] is the sub-list for method input_type
+	519, // [519:519] is the sub-list for extension type_name
+	519, // [519:519] is the sub-list for extension extendee
+	0,   // [0:519] is the sub-list for field type_name
 }
 
 func init() { file_meurpg_play_v1_combat_proto_init() }
@@ -36443,6 +37438,7 @@ func file_meurpg_play_v1_combat_proto_init() {
 	file_meurpg_play_v1_combat_proto_msgTypes[22].OneofWrappers = []any{}
 	file_meurpg_play_v1_combat_proto_msgTypes[28].OneofWrappers = []any{}
 	file_meurpg_play_v1_combat_proto_msgTypes[29].OneofWrappers = []any{}
+	file_meurpg_play_v1_combat_proto_msgTypes[30].OneofWrappers = []any{}
 	file_meurpg_play_v1_combat_proto_msgTypes[37].OneofWrappers = []any{
 		(*SubmitInitiativeRequest_RollInApp)(nil),
 		(*SubmitInitiativeRequest_D20Face)(nil),
@@ -36454,6 +37450,7 @@ func file_meurpg_play_v1_combat_proto_init() {
 	file_meurpg_play_v1_combat_proto_msgTypes[84].OneofWrappers = []any{}
 	file_meurpg_play_v1_combat_proto_msgTypes[90].OneofWrappers = []any{}
 	file_meurpg_play_v1_combat_proto_msgTypes[91].OneofWrappers = []any{}
+	file_meurpg_play_v1_combat_proto_msgTypes[94].OneofWrappers = []any{}
 	file_meurpg_play_v1_combat_proto_msgTypes[102].OneofWrappers = []any{}
 	file_meurpg_play_v1_combat_proto_msgTypes[105].OneofWrappers = []any{
 		(*RollAttackRequest_RollInApp)(nil),
@@ -36492,24 +37489,24 @@ func file_meurpg_play_v1_combat_proto_init() {
 		(*CastSpellRequest_Origin)(nil),
 		(*CastSpellRequest_Direction)(nil),
 	}
-	file_meurpg_play_v1_combat_proto_msgTypes[155].OneofWrappers = []any{
+	file_meurpg_play_v1_combat_proto_msgTypes[161].OneofWrappers = []any{
 		(*PreviewSpellAreaRequest_Origin)(nil),
 		(*PreviewSpellAreaRequest_Direction)(nil),
 	}
-	file_meurpg_play_v1_combat_proto_msgTypes[163].OneofWrappers = []any{}
-	file_meurpg_play_v1_combat_proto_msgTypes[165].OneofWrappers = []any{}
-	file_meurpg_play_v1_combat_proto_msgTypes[174].OneofWrappers = []any{
+	file_meurpg_play_v1_combat_proto_msgTypes[169].OneofWrappers = []any{}
+	file_meurpg_play_v1_combat_proto_msgTypes[171].OneofWrappers = []any{}
+	file_meurpg_play_v1_combat_proto_msgTypes[180].OneofWrappers = []any{
 		(*RollDeathSaveRequest_RollInApp)(nil),
 		(*RollDeathSaveRequest_D20Face)(nil),
 	}
-	file_meurpg_play_v1_combat_proto_msgTypes[180].OneofWrappers = []any{}
-	file_meurpg_play_v1_combat_proto_msgTypes[194].OneofWrappers = []any{}
-	file_meurpg_play_v1_combat_proto_msgTypes[197].OneofWrappers = []any{}
-	file_meurpg_play_v1_combat_proto_msgTypes[198].OneofWrappers = []any{}
-	file_meurpg_play_v1_combat_proto_msgTypes[207].OneofWrappers = []any{}
-	file_meurpg_play_v1_combat_proto_msgTypes[208].OneofWrappers = []any{}
-	file_meurpg_play_v1_combat_proto_msgTypes[210].OneofWrappers = []any{}
-	file_meurpg_play_v1_combat_proto_msgTypes[222].OneofWrappers = []any{
+	file_meurpg_play_v1_combat_proto_msgTypes[186].OneofWrappers = []any{}
+	file_meurpg_play_v1_combat_proto_msgTypes[200].OneofWrappers = []any{}
+	file_meurpg_play_v1_combat_proto_msgTypes[204].OneofWrappers = []any{}
+	file_meurpg_play_v1_combat_proto_msgTypes[205].OneofWrappers = []any{}
+	file_meurpg_play_v1_combat_proto_msgTypes[214].OneofWrappers = []any{}
+	file_meurpg_play_v1_combat_proto_msgTypes[215].OneofWrappers = []any{}
+	file_meurpg_play_v1_combat_proto_msgTypes[217].OneofWrappers = []any{}
+	file_meurpg_play_v1_combat_proto_msgTypes[229].OneofWrappers = []any{
 		(*ReactionWindow_Shield)(nil),
 		(*ReactionWindow_UncannyDodge)(nil),
 		(*ReactionWindow_HellishRebuke)(nil),
@@ -36529,18 +37526,18 @@ func file_meurpg_play_v1_combat_proto_init() {
 		(*ReactionWindow_SlowFall)(nil),
 		(*ReactionWindow_EffectSave)(nil),
 	}
-	file_meurpg_play_v1_combat_proto_msgTypes[223].OneofWrappers = []any{}
-	file_meurpg_play_v1_combat_proto_msgTypes[227].OneofWrappers = []any{}
 	file_meurpg_play_v1_combat_proto_msgTypes[230].OneofWrappers = []any{}
-	file_meurpg_play_v1_combat_proto_msgTypes[231].OneofWrappers = []any{}
-	file_meurpg_play_v1_combat_proto_msgTypes[236].OneofWrappers = []any{}
-	file_meurpg_play_v1_combat_proto_msgTypes[240].OneofWrappers = []any{}
-	file_meurpg_play_v1_combat_proto_msgTypes[246].OneofWrappers = []any{
+	file_meurpg_play_v1_combat_proto_msgTypes[234].OneofWrappers = []any{}
+	file_meurpg_play_v1_combat_proto_msgTypes[237].OneofWrappers = []any{}
+	file_meurpg_play_v1_combat_proto_msgTypes[238].OneofWrappers = []any{}
+	file_meurpg_play_v1_combat_proto_msgTypes[243].OneofWrappers = []any{}
+	file_meurpg_play_v1_combat_proto_msgTypes[247].OneofWrappers = []any{}
+	file_meurpg_play_v1_combat_proto_msgTypes[253].OneofWrappers = []any{
 		(*AnswerReactionRequest_RollInApp)(nil),
 		(*AnswerReactionRequest_Typed)(nil),
 		(*AnswerReactionRequest_PoolSum)(nil),
 	}
-	file_meurpg_play_v1_combat_proto_msgTypes[250].OneofWrappers = []any{
+	file_meurpg_play_v1_combat_proto_msgTypes[257].OneofWrappers = []any{
 		(*ReactionResult_Shield)(nil),
 		(*ReactionResult_UncannyDodge)(nil),
 		(*ReactionResult_HellishRebuke)(nil),
@@ -36554,8 +37551,8 @@ func file_meurpg_play_v1_combat_proto_init() {
 		(*ReactionResult_Parry)(nil),
 		(*ReactionResult_SlowFall)(nil),
 	}
-	file_meurpg_play_v1_combat_proto_msgTypes[251].OneofWrappers = []any{}
-	file_meurpg_play_v1_combat_proto_msgTypes[263].OneofWrappers = []any{
+	file_meurpg_play_v1_combat_proto_msgTypes[258].OneofWrappers = []any{}
+	file_meurpg_play_v1_combat_proto_msgTypes[270].OneofWrappers = []any{
 		(*ResolveConcentrationSaveRequest_RollInApp)(nil),
 		(*ResolveConcentrationSaveRequest_D20Face)(nil),
 		(*ResolveConcentrationSaveRequest_HandToMaster)(nil),
@@ -36566,8 +37563,8 @@ func file_meurpg_play_v1_combat_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_meurpg_play_v1_combat_proto_rawDesc), len(file_meurpg_play_v1_combat_proto_rawDesc)),
-			NumEnums:      55,
-			NumMessages:   279,
+			NumEnums:      56,
+			NumMessages:   286,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -155,7 +155,15 @@ export function fromCaster(caster: Square, d: Direction, area: AreaShape): Squar
   return [];
 }
 
-/** The squares of the area placed at `origin` (a sphere, a cylinder) or out of `caster` toward `direction`, inside the grid. */
+/** The squares of a shape centered on a point: a sphere, a cylinder, or a cube (a square a zone lays at a point). */
+function fromPoint(origin: Square, area: AreaShape): Square[] {
+  if (area.shape === SpellAreaShape.CUBE) {
+    return cubeSquares(origin, { dx: 0, dy: 0 }, area.sizeFt);
+  }
+  return centered(area.shape) ? sphereSquares(origin, area.sizeFt) : [];
+}
+
+/** The squares of the area placed at `origin` (a sphere, a cylinder, a cube) or out of `caster` toward `direction`, inside the grid. */
 export function areaSquares(
   area: AreaShape,
   at: { readonly origin: Square } | { readonly caster: Square; readonly direction: Direction },
@@ -163,11 +171,7 @@ export function areaSquares(
   rows: number,
 ): Square[] {
   const raw =
-    'origin' in at
-      ? centered(area.shape)
-        ? sphereSquares(at.origin, area.sizeFt)
-        : []
-      : fromCaster(at.caster, at.direction, area);
+    'origin' in at ? fromPoint(at.origin, area) : fromCaster(at.caster, at.direction, area);
   return raw.filter((s) => s.col >= 0 && s.row >= 0 && s.col < columns && s.row < rows);
 }
 

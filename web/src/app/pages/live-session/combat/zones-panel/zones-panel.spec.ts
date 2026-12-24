@@ -91,6 +91,24 @@ describe('ZonesPanel', () => {
     expect(named?.getAttribute('aria-label')).toBe('Zona B');
   });
 
+  it("reads the sphere's card: when it asks, the master's two calls and who is near", () => {
+    const { el } = mount([
+      spellZone({
+        id: 's',
+        spellKey: 'spell:flaming-sphere',
+        spellNamePt: 'Esfera Flamejante',
+        shape: SpellAreaShape.SPHERE,
+        notes: ['master_ignites', 'master_sphere_light'],
+        squares: [{ col: 1, row: 1 }],
+        nearIds: ['tor'],
+      }),
+    ]);
+    const details = [...el.querySelectorAll('.zp__detail')].map((p) => plain(p.textContent));
+    expect(details[1]).toBe('Pega quem termina o turno a até 1,5 m dela.');
+    expect(el.querySelectorAll('.zp__call')).toHaveLength(2);
+    expect(plain(el.querySelector('.zp__chip--here')!.textContent)).toBe('Perto: Tor');
+  });
+
   it('draws nothing for an empty list', () => {
     const { el } = mount([]);
     expect(el.querySelector('section')).toBeNull();
@@ -269,5 +287,23 @@ describe('ZonesPanel', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(plain(live.textContent)).toBe('Zona criada: A, Raio Lunar · Bartolo.');
+  });
+});
+
+describe('ZonesPanel: the line of where to move', () => {
+  const moving = spellZone({ id: 'z' });
+  const lines = (el: HTMLElement) =>
+    [...el.querySelectorAll('.zp__call')].map((p) => plain(p.textContent));
+
+  it('is written for the caster player, with no button on the card', () => {
+    const { el } = mount([moving], { master: false });
+    expect(lines(el)).toEqual(['No seu turno, mova com a ação, até 18 m.']);
+    expect(el.querySelector('.zp__card button')).toBeNull();
+  });
+
+  it('is not written for another player or for the master', () => {
+    const others = spellZone({ id: 'z', detailsHidden: true, moveRangeFt: 0 });
+    expect(lines(mount([others], { master: false }).el)).toEqual([]);
+    expect(lines(mount([moving]).el)).toEqual([]);
   });
 });

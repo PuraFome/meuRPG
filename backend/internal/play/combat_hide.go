@@ -132,10 +132,10 @@ func (s *Service) hide(ctx context.Context, m authz.Membership, msg *playv1.Hide
 		return nil, s.dbError(ctx, "read the hide", err)
 	}
 	out, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
-		// The master decides the result: only he is told it waits for him. The hider's player
-		// reads their own pending attempt.
+		// The master decides the result. The hider's player reads their own pending attempt; the
+		// players read the line of an NPC's, which the fog scopes.
 		s.publishEncounterChangedFor(ctx, m.CampaignID, d, ev.Actor)
-		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, false)
+		s.publishLogChanged(ctx, m.CampaignID, d.enc.ID, ev.playersReadTheHide())
 		s.publishVitals(ctx, m.CampaignID, vitals)
 	})
 	if err != nil {
@@ -149,6 +149,10 @@ func (s *Service) hide(ctx context.Context, m authz.Membership, msg *playv1.Hide
 		return nil, err
 	}
 	return connect.NewResponse(&playv1.HideResponse{Encounter: out, Attempt: attempt}), nil
+}
+
+func (ev actionEvent) playersReadTheHide() bool {
+	return ev.Contest != nil && ev.Contest.Line == contestLineHideTriedNPC && !ev.Secret
 }
 
 // parseHidePlan reads the combatant, the action (the standard Hide unless a feature gives it) and
@@ -242,9 +246,15 @@ func (s *Service) recordHide(ctx context.Context, c *combatTx, v combatViewer, w
 		return actionEvent{}, err
 	}
 	c.characterID = &who.CharacterID
+	// The players read the line of an NPC's Hide only. The kind says which it is: a character or a
+	// creature may have no player.
+	line := contestLineHideTried
+	if who.Kind == kindNPC {
+		line = contestLineHideTriedNPC
+	}
 	return actionEvent{
 		Round: c.enc.Round, Secret: who.Hidden, Actor: who.ID, Key: p.actionKey,
-		Contest: &contestEvent{ContestID: attempt.ID, Line: contestLineHideTried},
+		Contest: &contestEvent{ContestID: attempt.ID, Line: line},
 	}, nil
 }
 

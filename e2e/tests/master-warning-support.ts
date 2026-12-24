@@ -59,6 +59,16 @@ const npcTurn: Layout = {
   at: { Brisa: [5, 7], 'Goblin 1': [6, 7], 'Goblin 2': [4, 7], Wight: [17, 1], 'Capitão Goblin': [18, 1], 'Gigante do gelo': [14, 1], Múmia: [19, 3] },
 };
 
+/**
+ * The Ankheg (bite: Large or smaller, one creature at a time) acts first, next to Brisa and to a Frost Giant (Huge). The rider
+ * is offered on the other side only, so the spec puts the giant on the party's.
+ */
+const gripTurn: Layout = {
+  monsters: ['monster:ankheg', 'monster:frost-giant'],
+  faces: { Ankheg: 20, Brisa: 10, 'Capitão Goblin': 5, 'Goblin 1': 4, 'Goblin 2': 3, 'Gigante do gelo': 1 },
+  at: { 'Capitão Goblin': [19, 1], Ankheg: [10, 5], 'Gigante do gelo': [10, 2], Brisa: [9, 5], 'Goblin 1': [6, 7], 'Goblin 2': [4, 7] },
+};
+
 async function tableFor(browser: Browser, name: string, look: Look, layout: Layout): Promise<WarningTable> {
   const scheme = { colorScheme: look.colorScheme, deviceScaleFactor: look.deviceScaleFactor };
   const master = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width: look.width, height: look.height }, ...scheme });
@@ -84,6 +94,7 @@ async function tableFor(browser: Browser, name: string, look: Look, layout: Layo
 
 export const brisaTable = (browser: Browser, name: string, look: Look) => tableFor(browser, name, look, brisaTurn);
 export const npcTable = (browser: Browser, name: string, look: Look) => tableFor(browser, name, look, npcTurn);
+export const gripTable = (browser: Browser, name: string, look: Look) => tableFor(browser, name, look, gripTurn);
 
 export interface CastOutTable {
   m: Page;

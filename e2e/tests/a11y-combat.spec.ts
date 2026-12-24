@@ -44,6 +44,7 @@ import {
 import { beginJointCombat, endPartRPC, jointTable } from './joint-turn-support';
 import { grog, pipo, rollsTable, vex } from './combat-rolls-support';
 import { closeSheet, typeD20 } from './contests-support';
+import { pickChoice } from './casting-support';
 import { sq20, thirdPlayer, type TrapTable } from './trap-support';
 import { combatWithTwoDown, reviveRPC, tableWithDead } from './revivify-support';
 import { brisa, brisaAidSheet, brisaSheet, ragna, ragnaSheet } from './combat-support';
@@ -60,6 +61,9 @@ import { setConditionsRPC } from './favor-support';
 import { expectScreenPasses, open, sizeOf } from './a11y-support';
 import { duplicateField, goblinsAway, nextTurnOfPensantus, openDaggerSheet, spellsTable } from './duplicates-support';
 import { legendaryHitRPC, rollDamageRPC } from './offturn-damage-support';
+import { beginPlacedCombatRPC, createCreatureNpcRPC, damageCombatantRPC } from './rests-support';
+import { npcCardOf, warning as ruleWarning } from './master-warning-support';
+import { archmageFight, fanaticCastsRPC, mapFight, openNpcCard, standardFight, theatreFight, turnOfNpc, type SpellsTable } from './npc-spells-support';
 import { addEffectRPC, setExhaustionRPC } from './effects-support';
 import { combatant, corridor, holdOver, moverAsHorse, openMasterMap, passage, plate, spaceAlert, spaceStatus, spaceTable, squeezedLegend, type Cell } from './space-support';
 
@@ -2707,6 +2711,701 @@ test('o registro de uma chamada que passou de uma regra passa no axe e nas confe
   test.setTimeout(240_000);
   await scanRulesPassedLog(browser, 'dark', 390);
 });
+
+/** The NPC's spells in a fight with a map: the card's two tabs, the list, the cast sheet and its done step, the action
+ * used, the area dialog with its slot picker, innate casting and a level with no slot. */
+async function scanNpcSpells(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await mapFight(browser, 'Acessibilidade magias do NPC', { width, colorScheme });
+  const { m, campaignId } = t;
+  try {
+    const card = await openNpcCard(m, campaignId, 'Fanático');
+    const spells = card.getByRole('tab', { name: /^Magias/ });
+    await expect(card.getByRole('tab', { name: 'Ataques e ações' })).toHaveAttribute('aria-selected', 'true');
+    await expect(spells).toHaveAccessibleName('Magias 8, 8 magias');
+    await expectScreenPasses(m, `Cartão do NPC, as duas abas, em "Ataques e ações" ${where}`);
+
+    await spells.click();
+    // The level's name changes as it opens (folded, it lists the spells), so it is found by its group.
+    const second = card.locator('[data-group="l2"]');
+    const hold = card.getByRole('button', { name: 'Conjurar Imobilizar Pessoa, 2º nível, 1 ação, concentração', exact: true });
+    await expect(second).toHaveAttribute('aria-expanded', 'false');
+    await expect(second).toHaveAccessibleName(/^2º nível, 3 livres de 3, 2 magias: /);
+    await expect(card.getByRole('button', { name: /^Truques, 3 magias: / })).toHaveAttribute('aria-expanded', 'false');
+    await expect(hold).toBeHidden();
+    await expectScreenPasses(m, `Magias do NPC, a lista fechada ${where}`);
+
+    await second.click();
+    await expect(second).toHaveAttribute('aria-expanded', 'true');
+    await expect(second).toHaveAccessibleName('2º nível, 3 livres de 3, 2 magias');
+    await expect(hold).toBeVisible();
+    await expectScreenPasses(m, `Magias do NPC, um nível aberto ${where}`);
+
+    await hold.click();
+    const sheet = m.getByRole('dialog');
+    await expect(sheet.getByRole('heading', { name: 'Conjurar Imobilizar Pessoa' })).toBeFocused();
+    await expect(sheet.getByText('Escolha o alvo (você vê todos)')).toBeVisible();
+    await pickChoice(sheet, 'Pensantus');
+    await expectScreenPasses(m, `Conjurar com o NPC, com mapa ${where}`);
+
+    await sheet.getByRole('button', { name: 'Conjurar Imobilizar Pessoa' }).click();
+    await expect(sheet.getByRole('heading', { name: 'Imobilizar Pessoa conjurada' })).toBeVisible();
+    await expect(sheet.getByText('A ação do Fanático foi usada.')).toBeVisible();
+    await expectScreenPasses(m, `Conjurar com o NPC, a magia conjurada ${where}`);
+    await sheet.getByRole('button', { name: 'Fechar', exact: true }).last().click();
+    await expect(sheet).toHaveCount(0);
+
+    await expect(hold).toBeFocused();
+    await expect(hold).toHaveAccessibleDescription(/O app avisa antes de conjurar\./);
+    await expect(card.getByRole('button', { name: '2º nível, 2 livres de 3, 2 magias', exact: true })).toBeVisible();
+    await expect(card).toContainText('Concentração: Imobilizar Pessoa');
+    await expectScreenPasses(m, `Magias do NPC, a ação usada ${where}`);
+
+    // Another concentration spell, with the Vigia hidden: the sheet tags it and says what the cast would end.
+    await hideNpc(t, 'Vigia', true);
+    await card.locator('[data-group="l1"]').click();
+    const faith = card.getByRole('button', { name: /^Conjurar Escudo da Fé/ });
+    await faith.click();
+    const faithSheet = m.getByRole('dialog', { name: 'Conjurar Escudo da Fé' });
+    await expect(faithSheet.locator('.mr-tag', { hasText: 'Escondido' })).toBeVisible();
+    await expect(faithSheet.getByText('Escudo da Fé encerra a concentração em Imobilizar Pessoa.')).toBeVisible();
+    await expectScreenPasses(m, `Conjurar com o NPC, escondido e concentração que termina ${where}`);
+    await faithSheet.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(faithSheet).toHaveCount(0);
+    await hideNpc(t, 'Vigia', false);
+
+    // The two other 2nd-level slots go, and Escudo da Fé takes the concentration off Pensantus, so no save waits later.
+    await fanaticCastsRPC(t, 'spell:hold-person', 2, 'Pensantus');
+    await fanaticCastsRPC(t, 'spell:hold-person', 2, 'Pensantus');
+    await fanaticCastsRPC(t, 'spell:shield-of-faith', 1, 'Fanático');
+
+    const mage = await turnOfNpc(t, 'Arcanista');
+    await mage.getByRole('tab', { name: /^Magias/ }).click();
+    await expect(mage.locator('[data-group="l3"]')).toHaveAttribute('aria-expanded', 'false');
+    await expectScreenPasses(m, `Magias da Arcanista, a lista fechada ${where}`);
+    const leftOut = mage.getByRole('button', { name: /^Fora desta lista/ });
+    await leftOut.click();
+    await expect(leftOut).toHaveAttribute('aria-expanded', 'true');
+    await expect(mage.getByText(/Escudo Arcano \(1º\)/)).toBeVisible();
+    await expect(mage.getByText(/Contramágica \(3º\)/)).toBeVisible();
+    await expectScreenPasses(m, `Magias da Arcanista, "Fora desta lista" aberto ${where}`);
+    await mage.locator('[data-group="l3"]').click();
+    await mage.getByRole('button', { name: /^Conjurar Bola de Fogo, 3º nível/ }).click();
+    const area = m.getByRole('dialog', { name: 'Arcanista conjura Bola de Fogo' });
+    const slots = area.getByRole('radiogroup', { name: 'Espaço de magia a gastar' });
+    await expect(slots.getByRole('radio')).toHaveCount(3);
+    await expect(slots.getByRole('radio', { name: /3º nível/ })).toBeChecked();
+    await expectScreenPasses(m, `Área do NPC, a escolha do espaço ${where}`);
+    await area.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(area).toHaveCount(0);
+
+    const drow = await turnOfNpc(t, 'Vigia');
+    await drow.getByRole('tab', { name: /^Magias/ }).click();
+    await expect(drow.getByRole('button', { name: /^À vontade, 1 magia: \S/ })).toBeVisible();
+    await drow.getByRole('button', { name: /^Por dia, 2 magias: \S/ }).click();
+    await expect(drow.getByRole('button', { name: /^Conjurar Escuridão, 2º nível/ })).toContainText('1 uso');
+    await expect(drow.getByRole('button', { name: /^Conjurar Fogo das Fadas, 1º nível/ })).toContainText('1 uso');
+    await expectScreenPasses(m, `Magias do NPC, conjuração inata ${where}`);
+
+    // Back on the Fanático, with a fresh action: the 2nd level has no slot.
+    const again = await turnOfNpc(t, 'Fanático');
+    const empty = again.getByRole('button', { name: '2º nível, 0 livres de 3, 2 magias, Sem espaço', exact: true });
+    await expect(empty).toHaveAttribute('aria-expanded', 'true');
+    const off = again.getByRole('button', { name: /^Conjurar Imobilizar Pessoa/ });
+    await expect(off).toHaveAttribute('aria-disabled', 'true');
+    await expect(off).toHaveAccessibleDescription(/Sem espaço/);
+    await expectScreenPasses(m, `Magias do NPC, um nível sem espaço ${where}`);
+  } finally {
+    await t.done();
+  }
+}
+
+/** The cast sheet with an NPC in a fight without a map: no distance, and the master says who is in reach. */
+async function scanNpcSpellsTheatre(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await theatreFight(browser, 'Acessibilidade magias do NPC sem mapa', { width, colorScheme });
+  const { m, campaignId } = t;
+  try {
+    const card = await openNpcCard(m, campaignId, 'Fanático');
+    await card.getByRole('tab', { name: /^Magias/ }).click();
+    await card.getByRole('button', { name: /^2º nível, 3 livres de 3, 2 magias: / }).click();
+    const hold = card.getByRole('button', { name: /^Conjurar Imobilizar Pessoa/ });
+    await hold.click();
+    const sheet = m.getByRole('dialog', { name: 'Conjurar Imobilizar Pessoa' });
+    await expect(sheet.getByText('Você decide quem está ao alcance.')).toBeVisible();
+    await pickChoice(sheet, 'Pensantus');
+    await expectScreenPasses(m, `Conjurar com o NPC, sem mapa ${where}`);
+    await sheet.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(hold).toBeFocused();
+
+    // A spell attack: the slot of the 1st or the 2nd level, and the d20.
+    await card.locator('[data-group="l1"]').click();
+    await card.getByRole('button', { name: /^Conjurar Infligir Ferimentos/ }).click();
+    const inflict = m.getByRole('dialog', { name: 'Conjurar Infligir Ferimentos' });
+    const slots = inflict.getByRole('radiogroup', { name: 'Espaço de magia a gastar' });
+    await expect(slots.getByRole('radio')).toHaveCount(2);
+    await pickChoice(inflict, 'Pensantus');
+    await expect(inflict.getByRole('button', { name: 'Conjurar e rolar no app' })).toBeVisible();
+    await expect(inflict.getByRole('button', { name: 'Digitar o resultado' })).toBeVisible();
+    await expectScreenPasses(m, `Conjurar com o NPC, um ataque de magia ${where}`);
+    await inflict.getByRole('button', { name: 'Fechar', exact: true }).click(); // the foot has the two ways to roll, and no "Cancelar"
+    await expect(inflict).toHaveCount(0);
+  } finally {
+    await t.done();
+  }
+}
+
+/** A hidden NPC, or back in sight, and the master's page reading it. */
+async function hideNpc(t: SpellsTable, label: string, hidden: boolean): Promise<void> {
+  const enc = await getEncounterRPC(t.m, t.campaignId);
+  const combatantId = enc.combatants.find((c) => c.label === label)!.id;
+  const after = await combatRPC(t.m, 'SetCombatantHidden', { campaignId: t.campaignId, encounterId: enc.id, combatantId, hidden });
+  await waitForEncounterRevision(t.m, after);
+}
+
+/** A list of twenty spells on a short phone (390 x 640): the tabs, the attack under them and the list, with no overflow. */
+async function scanNpcLongList(browser: Browser): Promise<void> {
+  const t = await archmageFight(browser, 'Acessibilidade muitas magias do NPC', { width: 390, height: 640, colorScheme: 'dark' });
+  const { m, campaignId } = t;
+  const fits = async () =>
+    expect(await m.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'sem rolagem lateral').toBeLessThanOrEqual(0);
+  try {
+    const card = await openNpcCard(m, campaignId, 'Arquimago');
+    const tabs = card.getByRole('tablist');
+    await tabs.evaluate((e) => e.scrollIntoView({ block: 'start' }));
+    await expect(tabs).toBeInViewport({ ratio: 1 });
+    await expect(card.getByRole('tabpanel').getByText('Adaga').first()).toBeInViewport();
+    await fits();
+    await expectScreenPasses(m, 'Cartão do Arquimago, o ataque sob as abas (dark, 390x640)');
+
+    await card.getByRole('tab', { name: /^Magias/ }).click();
+    await tabs.evaluate((e) => e.scrollIntoView({ block: 'start' }));
+    await expect(card.locator('[data-group="l0"]')).toBeInViewport({ ratio: 1 });
+    await expect(card.locator('[data-group="l9"]')).toBeAttached();
+    await fits();
+    await expectScreenPasses(m, 'Cartão do Arquimago, a lista de magias (dark, 390x640)');
+  } finally {
+    await t.done();
+  }
+}
+
+for (const [scheme, theme, width] of [['light', 'claro', 1280], ['dark', 'escuro', 390]] as const) {
+  test(`as magias do NPC no cartão, na folha de conjurar e na área passam no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await scanNpcSpells(browser, scheme, width);
+  });
+
+  test(`a folha de conjurar de um NPC sem mapa passa no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    await scanNpcSpellsTheatre(browser, scheme, width);
+  });
+}
+
+test('as magias do NPC no cartão com vinte magias cabem num celular de 640 px', { tag: ['@a11y', '@MR-014'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await scanNpcLongList(browser);
+});
+
+/** A button of the fold holds its icon and name on one line, inside its own box. */
+async function expectOneLine(button: Locator): Promise<void> {
+  const fits = await button.evaluate((b) => {
+    const box = b.getBoundingClientRect();
+    const name = b.querySelector('.std__name')!;
+    const icon = b.querySelector('mat-icon')!.getBoundingClientRect();
+    const lines = name.getClientRects();
+    const text = lines[0];
+    return {
+      lines: lines.length,
+      height: text.height <= 24,
+      iconBeside: icon.top < text.bottom && icon.bottom > text.top && icon.right <= text.left,
+      inside: icon.left >= box.left && text.right <= box.right,
+    };
+  });
+  expect(fits, '"Esconder-se" em uma linha, com o ícone, dentro do botão').toEqual({ lines: 1, height: true, iconBeside: true, inside: true });
+}
+
+/** A side of the Batedor and the Bruto, and the master's page reading it. */
+async function sidesOfNpcs(t: SpellsTable, side: 'COMBATANT_SIDE_PARTY' | 'COMBATANT_SIDE_ENEMY'): Promise<void> {
+  for (const label of ['Batedor', 'Bruto']) {
+    const enc = await getEncounterRPC(t.m, t.campaignId);
+    const combatantId = enc.combatants.find((c) => c.label === label)!.id;
+    const after = await combatRPC(t.m, 'SetCombatantSide', { campaignId: t.campaignId, encounterId: enc.id, combatantId, side });
+    await waitForEncounterRevision(t.m, after);
+  }
+}
+
+/** The player reads that the NPC tried to hide, and nothing of the result. */
+async function expectPlayerReadsOnlyTheTry(log: Locator, label: string): Promise<void> {
+  await expect(log).toContainText(`${label} tentou se esconder`);
+  await expect(log).not.toContainText(/escondid|Furtividade|Percepção|não nota/i);
+}
+
+/** "Ações padrão" on the NPC's card, in one fight: the fold, the two sheets, the master's decision, what is said after, the spent action and a creature that cannot act. */
+async function scanStandardActions(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await standardFight(browser, 'Acessibilidade ações padrão do NPC', { width, colorScheme });
+  const { m, p, campaignId } = t;
+  try {
+    await openSessionPage(p, campaignId);
+    const card = await openNpcCard(m, campaignId, 'Batedor');
+    const fold = card.getByRole('button', { name: /^Ações padrão/ });
+    await expect(card.getByRole('heading', { name: /^Ações padrão/ })).toBeVisible();
+    await expect(fold).toHaveAccessibleName(/Disparada, Desengajar, Esquivar…/);
+    await expect(fold).toHaveAttribute('aria-expanded', 'false');
+    // The title stays on one line; the small text beside it is what gets shorter.
+    const title = await boxOf(fold.locator('.mr-fold__title'));
+    expect(title.height, `o título da dobra em uma linha ${where}`).toBeLessThan(30);
+    await expectScreenPasses(m, `Ações padrão, a dobra fechada ${where}`);
+
+    await fold.click();
+    await expect(fold).toHaveAttribute('aria-expanded', 'true');
+    const group = card.getByRole('group', { name: 'Ações padrão' });
+    const button = (name: string) => group.getByRole('button', { name, exact: true });
+    await expect(button('Disparada')).toHaveAccessibleDescription('dobra o movimento do turno');
+    await expect(button('Desengajar')).toHaveAccessibleDescription('sai de perto sem provocar ataque');
+    await expect(button('Esquivar')).toHaveAccessibleDescription('atacá-lo tem desvantagem');
+    await expect(button('Ajudar')).toHaveAccessibleDescription('vantagem para um aliado');
+    await expect(button('Esconder-se')).toHaveAccessibleDescription('Furtividade contra Percepção passiva');
+    await expectOneLine(button('Esconder-se'));
+    if (width < 768) {
+      await m.setViewportSize({ width: 360, height: 844 });
+      await expectOneLine(button('Esconder-se'));
+      await expectScreenPasses(m, `Ações padrão, a dobra aberta (${colorScheme}, 360px)`);
+      await m.setViewportSize({ width, height: 844 });
+    }
+    await expectScreenPasses(m, `Ações padrão, a dobra aberta ${where}`);
+
+    // "Ajudar": the Bruto is the ally; Pensantus, 7.5 m away, can be picked, with the reason and the gavel (the distance warns).
+    await button('Ajudar').click();
+    const help = m.getByRole('dialog', { name: 'Batedor ajuda' });
+    await expect(help.getByRole('heading', { name: 'Batedor ajuda' })).toBeVisible();
+    await expect(help.getByRole('radiogroup', { name: 'O que ajudar' })).toBeVisible();
+    await expect(help.getByRole('radiogroup', { name: 'Aliado' }).getByRole('radio', { name: 'Bruto' })).toBeChecked();
+    await expectScreenPasses(m, `Ajudar pelo NPC, o aliado ${where}`);
+    await pickRadio(help, 'Um ataque');
+    await help.getByRole('button', { name: 'Continuar' }).click();
+    const farTarget = help.getByRole('radiogroup', { name: 'Alvo' }).getByRole('radio', { name: /Pensantus/ });
+    await expect(farTarget).toBeEnabled();
+    await expect(farTarget).toHaveAccessibleDescription(/Longe demais: no máximo 1,5\sm\./);
+    await expect(help).toContainText('Fora da regra:');
+    await pickRadio(help, /Pensantus/);
+    await expect(help.getByRole('button', { name: 'Ajudar Bruto' })).toBeEnabled();
+    await expectScreenPasses(m, `Ajudar pelo NPC, o alvo longe demais ${where}`);
+    await help.getByRole('button', { name: 'Voltar' }).click();
+    await help.getByRole('button', { name: 'Voltar' }).click();
+    await expect(help).toHaveCount(0);
+
+    // With both NPCs on the party's side there is nobody on the other one.
+    await sidesOfNpcs(t, 'COMBATANT_SIDE_PARTY');
+    await button('Ajudar').click();
+    await pickRadio(help, 'Um ataque');
+    await help.getByRole('button', { name: 'Continuar' }).click();
+    await expect(help.getByText('Não há ninguém ao alcance do Batedor.')).toBeVisible();
+    await expectScreenPasses(m, `Ajudar pelo NPC, ninguém ao alcance ${where}`);
+    await help.getByRole('button', { name: 'Voltar' }).click();
+    await help.getByRole('button', { name: 'Voltar' }).click();
+    await expect(help).toHaveCount(0);
+    await sidesOfNpcs(t, 'COMBATANT_SIDE_ENEMY');
+
+    // "Esconder-se": the d20 is typed, so the result is the same on every run.
+    await button('Esconder-se').click();
+    const hide = m.getByRole('dialog', { name: 'Esconder-se' });
+    await expect(hide.getByText(/Batedor não se esconde de quem o vê claramente\./)).toBeVisible();
+    await expect(hide).toContainText(/Teste de Furtividade do Batedor: [+−]?\d+\./);
+    await expectScreenPasses(m, `Esconder-se pelo NPC ${where}`);
+    await typeD20(hide, 20);
+    await expect(hide).toHaveCount(0);
+
+    const decision = m.getByTestId('hide-card');
+    await expect(decision.getByRole('heading', { name: /^Batedor tenta se esconder: Furtividade \d+$/ })).toBeVisible();
+    const apply = decision.getByRole('button', { name: /^Aplicar: escondido \(1 não nota\)$/ });
+    await expect(apply).toHaveClass(/mat-mdc-outlined-button/);
+    await expect(decision.getByRole('button', { name: 'Recusar: não há onde se esconder' })).toBeVisible();
+    await expect(decision.getByRole('textbox')).toHaveCount(0);
+    await expectScreenPasses(m, `O mestre decide o Esconder-se do NPC ${where}`);
+    const log = await openCombatLog(p);
+    await expectPlayerReadsOnlyTheTry(log, 'Batedor');
+    await expectScreenPasses(p, `Registro do jogador, o NPC tentou se esconder ${where}`);
+
+    await apply.click();
+    await expect(decision).toHaveCount(0);
+    const status = card.locator('app-npc-status').getByRole('status');
+    await expect(status).toContainText('Batedor está escondido de Pensantus.');
+    await expect(status).toContainText('Os jogadores ainda veem o Batedor. Para tirá-lo da tela deles, use “Esconder” na ordem.');
+    await expectScreenPasses(m, `Ações padrão, depois de aplicar o esconderijo ${where}`);
+    await expectPlayerReadsOnlyTheTry(log, 'Batedor');
+
+    // The Hide used the action: the buttons stay whole, and the app warns first.
+    const why = card.locator('.std__why');
+    await expect(why).toContainText('Ação já usada. O app avisa antes de usar.');
+    await expect(button('Esquivar')).toBeEnabled();
+    await expect(button('Esquivar')).toHaveAccessibleDescription(/Ação já usada\. O app avisa antes de usar\./);
+    await expectScreenPasses(m, `Ações padrão, a ação usada ${where}`);
+    await button('Esquivar').click();
+    const warning = m.getByRole('alertdialog', { name: 'Isso quebra uma regra' });
+    await expect(warning).toBeVisible();
+    await expectScreenPasses(m, `Ações padrão, o aviso da ação usada ${where}`);
+    await warning.getByRole('button', { name: 'Fazer mesmo assim' }).click();
+    await expect(warning).toHaveCount(0);
+    await expect(status).toContainText('Batedor está esquivando até o começo do próximo turno dele.');
+    await expectScreenPasses(m, `Ações padrão, depois de Esquivar ${where}`);
+
+    // The Bruto's try with a 1: everybody notices it, so there is nothing to apply as hidden.
+    const orc = await turnOfNpc(t, 'Bruto');
+    const orcFold = orc.getByRole('button', { name: /^Ações padrão/ });
+    await orcFold.click();
+    const orcGroup = orc.getByRole('group', { name: 'Ações padrão' });
+    await orcGroup.getByRole('button', { name: 'Esconder-se', exact: true }).click();
+    await typeD20(hide, 1);
+    await expect(hide).toHaveCount(0);
+    await expect(decision.getByRole('heading', { name: /^Bruto tenta se esconder: Furtividade \d+$/ })).toBeVisible();
+    await expect(decision.getByRole('button', { name: 'Aplicar: ninguém é enganado' })).toBeVisible();
+    await expect(decision.getByRole('button', { name: /^Aplicar: escondido/ })).toHaveCount(0);
+    await expectScreenPasses(m, `O mestre decide, todos notam ${where}`);
+    await expectPlayerReadsOnlyTheTry(log, 'Bruto');
+    await decision.getByRole('button', { name: 'Recusar: não há onde se esconder' }).click();
+    await expect(decision).toHaveCount(0);
+    await expectPlayerReadsOnlyTheTry(log, 'Bruto');
+
+    // The far Help, confirmed: the Bruto's action is spent too, so one warning says both and one yes sends it.
+    await orcGroup.getByRole('button', { name: 'Ajudar', exact: true }).click();
+    const orcHelp = m.getByRole('dialog', { name: 'Bruto ajuda' });
+    await pickRadio(orcHelp, 'Um ataque');
+    await orcHelp.getByRole('button', { name: 'Continuar' }).click();
+    await pickRadio(orcHelp, /Pensantus/);
+    await orcHelp.getByRole('button', { name: 'Ajudar Batedor' }).click();
+    await expect(ruleWarning(m)).toContainText('A ação deste turno já foi usada');
+    await expect(ruleWarning(m)).toContainText('Fora do alcance');
+    await expectScreenPasses(m, `Ajudar pelo NPC, o aviso do alvo longe ${where}`);
+    await ruleWarning(m).getByRole('button', { name: 'Fazer mesmo assim' }).click();
+    await expect(ruleWarning(m)).toHaveCount(0);
+    await expect(orcHelp).toContainText('Bruto ajudou Batedor.');
+    await expectScreenPasses(m, `Ajudar pelo NPC, feito ${where}`);
+    await orcHelp.getByRole('button', { name: 'Fechar', exact: true }).last().click();
+    await expect(orcHelp).toHaveCount(0);
+
+    // A creature that cannot act: the server's reason, the buttons off and still in the tab order.
+    await waitForEncounterRevision(m, await setConditionsRPC(m, campaignId, await getEncounterRPC(m, campaignId), 'Bruto', ['condition:stunned']));
+    await expect(orc.locator('.std__why')).toContainText('Não pode agir: Atordoado');
+    for (const name of ['Disparada', 'Desengajar', 'Esquivar', 'Ajudar', 'Esconder-se']) {
+      const off = orcGroup.getByRole('button', { name, exact: true });
+      await expect(off).toHaveAttribute('aria-disabled', 'true');
+      await expect(off).toHaveAccessibleDescription(/Não pode agir: Atordoado/);
+      await off.focus();
+      await expect(off).toBeFocused();
+    }
+    await expectScreenPasses(m, `Ações padrão, a criatura não pode agir ${where}`);
+  } finally {
+    await t.done();
+  }
+}
+
+for (const [scheme, theme, width] of [['light', 'claro', 1280], ['dark', 'escuro', 390]] as const) {
+  test(`as ações padrão no cartão do NPC passam no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@MR-014', '@RN-10', '@RN-34'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await scanStandardActions(browser, scheme, width);
+  });
+}
+
+/** The master at `width` and a table with a map, the player beside him; `done` ends the session. */
+async function figureTable(browser: Browser, name: string, colorScheme: 'light' | 'dark', width: number) {
+  const master = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width, height: width >= 768 ? 900 : 844 }, colorScheme });
+  const player = await newSignedInContext(browser, 'Jogador Teste', { viewport: { width: 390, height: 844 }, colorScheme });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  await m.goto('/');
+  await p.goto('/');
+  const table = await tableForCombat(m, p, `${name} ${Date.now()}`, true);
+  const done = async () => {
+    await endOpenSessionRPC(m, table.campaignId);
+    await master.close();
+    await player.close();
+  };
+  return { m, table, campaignId: table.campaignId, done };
+}
+
+/** The card of `label`, on the turn that reaches it. */
+async function cardOnTurn(m: Page, campaignId: string, label: string): Promise<Locator> {
+  await passTurnsToAndWait(m, campaignId, label, m);
+  const card = npcCardOf(m, label);
+  await expect(card).toBeVisible();
+  return card;
+}
+
+/** The card's "Rolar ataque": off while a roll or a damage is out. A scan waits for it to settle. */
+function rollButton(card: Locator): Locator {
+  return card.getByRole('button', { name: 'Rolar ataque' });
+}
+
+async function aimAt(m: Page, card: Locator, target: string): Promise<void> {
+  await card.getByRole('combobox', { name: 'Alvo' }).click();
+  await m.getByRole('option', { name: new RegExp(`^${target}`) }).click();
+}
+
+/** The grip, the size and a throw: the Wight's sword, the Duergar's two attacks and the Bugbear's javelin. */
+async function scanChosenFigures(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await figureTable(browser, 'Acessibilidade figuras de dano', colorScheme, width);
+  const { m, campaignId } = t;
+  try {
+    const npcs = [
+      await createCreatureNpcRPC(m, campaignId, 'monster:wight', 'Wight'),
+      await createCreatureNpcRPC(m, campaignId, 'monster:duergar', 'Duergar'),
+      await createCreatureNpcRPC(m, campaignId, 'monster:bugbear', 'Bugbear'),
+    ];
+    const enc = await beginPlacedCombatRPC(m, t.table, npcs, { Wight: 20, Duergar: 10, Bugbear: 5, Pensantus: 1 }, { Wight: [2, 7], Duergar: [3, 7], Bugbear: [2, 8], Pensantus: [8, 8] });
+
+    await openSessionPage(m, campaignId);
+    await waitForEncounterRevision(m, enc);
+    let card = await openNpcCard(m, campaignId, 'Wight');
+    await pickRadio(card, /^Espada longa/);
+    const grip = card.getByRole('radiogroup', { name: 'Como o Wight segura a Espada longa' });
+    await expect(grip.getByRole('radio', { name: /^Uma mão/ })).toHaveAttribute('aria-checked', 'true');
+    await expectScreenPasses(m, `A empunhadura do ataque ${where}`);
+    await grip.getByRole('radio', { name: /^Duas mãos/ }).click();
+    await expect(grip.getByRole('radio', { name: /^Duas mãos/ })).toHaveAttribute('aria-checked', 'true');
+    await expectScreenPasses(m, `A empunhadura com duas mãos ${where}`);
+    await aimAt(m, card, 'Duergar');
+    await typeD20(card, 19);
+    const damage = m.getByRole('group', { name: 'Dano de Wight em Duergar' });
+    await expect(damage).toContainText('Espada longa · 1d10 + 2, duas mãos');
+    await expect(rollButton(card)).toBeDisabled();
+    await expectScreenPasses(m, `O cartão do dano diz a figura ${where}`);
+
+    card = await cardOnTurn(m, campaignId, 'Duergar');
+    await pickRadio(card, /^Picareta de guerra/);
+    const size = card.getByRole('radiogroup', { name: 'Tamanho do Duergar' });
+    await size.getByRole('radio', { name: /^Aumentado/ }).click();
+    await expect(size.getByRole('radio', { name: /^Aumentado/ })).toHaveAttribute('aria-checked', 'true');
+    await expectScreenPasses(m, `O tamanho do Duergar ${where}`);
+    // The size is the creature's: the other attack has it too.
+    await pickRadio(card, /^Azagaia/);
+    await expect(size.getByRole('radio', { name: /^Aumentado/ })).toHaveAttribute('aria-checked', 'true');
+
+    card = await cardOnTurn(m, campaignId, 'Bugbear');
+    await pickRadio(card, /^Azagaia/);
+    await aimAt(m, card, 'Pensantus');
+    const line = card.locator('app-attack-figure');
+    await expect(line).toContainText('Arremessada: 1d6 + 2 no lugar de 2d6 + 2.');
+    await expectScreenPasses(m, `A azagaia arremessada ${where}`);
+    await aimAt(m, card, 'Wight');
+    await expect(line).not.toContainText('Arremessada');
+  } finally {
+    await t.done();
+  }
+}
+
+/** Flat damage, no damage, four attacks, the form and a swarm at half: one fight. */
+async function scanFiguresTheAppReads(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await figureTable(browser, 'Acessibilidade dano fixo e sem dano', colorScheme, width);
+  const { m, campaignId } = t;
+  try {
+    const npcs = [
+      await createCreatureNpcRPC(m, campaignId, 'monster:rat', 'Rato'),
+      await createCreatureNpcRPC(m, campaignId, 'monster:ettercap', 'Ettercap'),
+      await createCreatureNpcRPC(m, campaignId, 'monster:weretiger-hybrid', 'Homem-tigre'),
+      await createCreatureNpcRPC(m, campaignId, 'monster:oni', 'Oni'),
+      await createCreatureNpcRPC(m, campaignId, 'monster:swarm-of-rats', 'Enxame'),
+    ];
+    const enc = await beginPlacedCombatRPC(
+      m,
+      t.table,
+      npcs,
+      { Rato: 20, Ettercap: 15, 'Homem-tigre': 12, Oni: 11, Enxame: 8, Pensantus: 1 },
+      { Rato: [2, 7], Ettercap: [3, 7], 'Homem-tigre': [6, 7], Oni: [10, 4], Enxame: [8, 9], Pensantus: [14, 7] },
+    );
+
+    await openSessionPage(m, campaignId);
+    await waitForEncounterRevision(m, enc);
+    let card = await openNpcCard(m, campaignId, 'Rato');
+    await expect(card).toContainText('1 perfurante');
+    await expectScreenPasses(m, `A linha de um dano fixo ${where}`);
+    await aimAt(m, card, 'Ettercap');
+    await typeD20(card, 19);
+    const flat = m.getByRole('group', { name: 'Dano de Rato em Ettercap' });
+    await expect(flat).toContainText('Dano fixo de 1: não há dado para rolar.');
+    await expect(rollButton(card)).toBeDisabled();
+    await expectScreenPasses(m, `O dano fixo não pede dado ${where}`);
+    await flat.getByRole('button', { name: 'Calcular o dano' }).click();
+    // As any damage the app rolls for an NPC, it is applied at once.
+    await expect(flat).toHaveCount(0);
+    await expect(m.getByText('Ettercap, 43 de 44 PV')).toBeAttached();
+
+    card = await cardOnTurn(m, campaignId, 'Ettercap');
+    await pickRadio(card, /^Teia/);
+    await expect(card).toContainText('sem dano · alcance 9 m');
+    await expectScreenPasses(m, `A linha de um ataque sem dano ${where}`);
+    await aimAt(m, card, 'Rato');
+    await typeD20(card, 19);
+    await expect(card).toContainText('Acertou');
+    await expect(m.getByRole('group', { name: 'Dano de Ettercap em Rato' })).toHaveCount(0);
+    await expect(rollButton(card)).toBeEnabled();
+    await expectScreenPasses(m, `Um acerto sem dano não abre cartão ${where}`);
+
+    card = await cardOnTurn(m, campaignId, 'Homem-tigre');
+    const chips = card.getByRole('radiogroup', { name: 'Ataque' });
+    await expect(chips.getByRole('radio')).toHaveCount(4);
+    await chips.getByRole('radio', { name: /^Arco longo/ }).click();
+    await expect(card.getByRole('status').filter({ hasText: '1d8 + 2' })).toBeVisible();
+    await expectScreenPasses(m, `Quatro ataques em etiquetas ${where}`);
+
+    card = await cardOnTurn(m, campaignId, 'Oni');
+    await pickRadio(card, /^Glaive/);
+    const form = card.getByRole('radiogroup', { name: 'Forma do Oni' });
+    await expect(form.getByRole('radio', { name: /^Forma grande/ })).toHaveAttribute('aria-checked', 'true');
+    await expect(form.getByRole('radio', { name: /^Forma pequena ou média/ })).toBeVisible();
+    await expectScreenPasses(m, `A forma do Oni ${where}`);
+
+    await damageCombatantRPC(m, campaignId, 'Enxame', 12);
+    card = await cardOnTurn(m, campaignId, 'Enxame');
+    await expect(card.locator('app-attack-figure')).toContainText('Com metade dos PV ou menos: 1d6 no lugar de 2d6.');
+    await expectScreenPasses(m, `O enxame na metade dos PV ${where}`);
+  } finally {
+    await t.done();
+  }
+}
+
+for (const [scheme, theme, width] of [['light', 'claro', 1280], ['dark', 'escuro', 390]] as const) {
+  test(`as figuras de dano escolhidas pelo mestre passam no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@MR-014', '@RN-42'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await scanChosenFigures(browser, scheme, width);
+  });
+  test(`o dano fixo, o ataque sem dano e a forma passam no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@MR-014', '@RN-42'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await scanFiguresTheAppReads(browser, scheme, width);
+  });
+}
+
+/** The text of an attack the app does not do in full (#1637): on the NPC card and the save's card, and the reminder after a
+ * hit (after the damage, with no damage, and at 0 PV). The player's page never has any of it. */
+async function scanHitReminders(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await figureTable(browser, 'Acessibilidade depois do acerto', colorScheme, width);
+  const { m, campaignId } = t;
+  const player = await newSignedInContext(browser, 'Jogador Teste', { viewport: { width: 390, height: 844 }, colorScheme });
+  const p = await player.newPage();
+  try {
+    const npcs = [
+      await createCreatureNpcRPC(m, campaignId, 'monster:shadow', 'Sombra'),
+      await createCreatureNpcRPC(m, campaignId, 'monster:ettercap', 'Ettercap'),
+      await createCreatureNpcRPC(m, campaignId, 'monster:giant-centipede', 'Centopeia'),
+      await createCreatureNpcRPC(m, campaignId, 'monster:shadow', 'Vulto'),
+    ];
+    const enc = await beginPlacedCombatRPC(
+      m,
+      t.table,
+      npcs,
+      { Sombra: 20, Ettercap: 15, Centopeia: 10, Vulto: 8, Pensantus: 1 },
+      { Sombra: [2, 7], Ettercap: [3, 9], Centopeia: [4, 7], Vulto: [3, 6], Pensantus: [3, 7] },
+    );
+    await openSessionPage(m, campaignId);
+    await waitForEncounterRevision(m, enc);
+    await openSessionPage(p, campaignId);
+    const playerLog = await openCombatLog(p);
+    const reminder = m.getByTestId('hit-reminder');
+    const said = m.getByTestId('reminder-said');
+    const rest = 'O app não faz o resto deste ataque: leia e resolva na mesa.';
+    const noDamage = 'O ataque Teia acertou e não tem dano. O app não faz o resto: leia e resolva na mesa.';
+    const atZero = `Pensantus caiu a 0 PV. ${rest}`;
+
+    /** The player read what the hit brings him, and nothing of the reminder. */
+    const playerReads = async (line: RegExp) => {
+      await expect(playerLog).toContainText(line);
+      await expect(p.getByTestId('hit-reminder')).toHaveCount(0);
+      await expect(p.getByTestId('reminder-said').filter({ hasText: /./ })).toHaveCount(0);
+      await expect(p.locator('body')).not.toContainText('lembrete');
+      await expect(p.locator('body')).not.toContainText('Texto do SRD');
+    };
+
+    /** The text behind its button, opened in place with the focus left on it. */
+    const openText = async (scope: Locator, name: string) => {
+      const button = scope.getByRole('button', { name, exact: true });
+      await expect(button).toHaveAttribute('aria-expanded', 'false');
+      const panel = m.locator(`[id="${await button.getAttribute('aria-controls')}"]`);
+      await expect(panel).toBeHidden();
+      await button.focus();
+      await button.press('Enter');
+      await expect(button).toHaveAttribute('aria-expanded', 'true');
+      await expect(button).toBeFocused();
+      await expect(panel).toBeVisible();
+      await expect(panel).toContainText('Texto do SRD, em inglês');
+    };
+    const hit = async (card: Locator) => {
+      await aimAt(m, card, 'Pensantus');
+      await typeD20(card, 19);
+    };
+    const damage = async (card: Locator) => {
+      await card.getByRole('button', { name: 'Rolar dano' }).click();
+      await card.getByRole('button', { name: /Aplicar \d+ de dano/ }).click();
+      // The reminder may come by the stream before the answer: the card settles first.
+      await expect(m.getByText(/Dano de \d+ aplicado/).first()).toBeAttached();
+      // A target it took to 0 PV is Inconsciente: the next attack has vantagem, and two d20.
+      await expect(card.getByRole('button', { name: /^Rolar (ataque|2d20 no app)$/ })).toBeEnabled();
+    };
+    const closeButton = (attack: string) => reminder.getByRole('button', { name: new RegExp(`^Fechar o lembrete: ${attack},`) });
+
+    let card = await openNpcCard(m, campaignId, 'Sombra');
+    await expect(card).toContainText('O texto diz algo que o app não calcula: leia o lembrete.');
+    await openText(card, 'Texto do SRD de Drenar força');
+    await expectScreenPasses(m, `O texto aberto no cartão do NPC ${where}`);
+    await expect(said).toHaveText('');
+    await hit(card);
+    await damage(card);
+    await expect(said).toHaveText(rest);
+    await expect(reminder.getByText(rest)).toBeVisible();
+    await expect(reminder.getByText('Texto do SRD, em inglês')).toBeVisible();
+    await expectScreenPasses(m, `O lembrete depois do acerto da Sombra ${where}`);
+    await playerReads(/Sombra\s*(ataca|atira)[^:]*Pensantus[^:]*: acertou, \d+ de dano/);
+
+    card = await cardOnTurn(m, campaignId, 'Ettercap');
+    await pickRadio(card, /^Teia/);
+    await hit(card);
+    await expect(said).toHaveText(noDamage);
+    await expect(reminder).toHaveCount(2);
+    await expect(reminder.getByText(noDamage)).toBeVisible();
+    await expect(rollButton(card)).toBeEnabled();
+    await expectScreenPasses(m, `Dois lembretes, um de um ataque sem dano ${where}`);
+    await playerReads(/Ettercap\s*(ataca|atira)[^:]*Pensantus[^:]*: acertou/);
+    await closeButton('Drenar força').click();
+    await expect(reminder).toHaveCount(1);
+    await expect(closeButton('Teia')).toBeFocused();
+
+    card = await cardOnTurn(m, campaignId, 'Centopeia');
+    await hit(card);
+    await damage(card);
+    const save = m.getByTestId('hit-rider');
+    await expect(reminder).toHaveCount(1);
+    await openText(save, 'Texto do SRD de Mordida');
+    await expectScreenPasses(m, `O texto aberto no cartão do teste, ao lado de um lembrete ${where}`);
+    await save.getByRole('button', { name: /^Dispensar / }).click();
+    await expect(save).toHaveCount(0);
+    await closeButton('Teia').click();
+    await expect(reminder).toHaveCount(0);
+    // With no offer left the focus goes on to the order, which is its own tab on a phone.
+    await openTurn(m);
+
+    await adjustVitalsRPC(m, campaignId, t.table.characterId, { hitPointsCurrent: 1 });
+    card = await cardOnTurn(m, campaignId, 'Vulto');
+    await hit(card);
+    await damage(card);
+    await expect(said).toHaveText(atZero);
+    await expect(reminder.getByText(atZero)).toBeVisible();
+    await expectScreenPasses(m, `O lembrete com o alvo a 0 PV ${where}`);
+    await playerReads(/Vulto\s*(ataca|atira)[^:]*Pensantus[^:]*: acertou, \d+ de dano/);
+  } finally {
+    await player.close();
+    await t.done();
+  }
+}
+
+for (const [scheme, theme, width] of [['light', 'claro', 1280], ['dark', 'escuro', 390]] as const) {
+  test(`o lembrete depois do acerto e o texto do ataque passam no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@MR-014', '@RN-10', '@RN-40'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await scanHitReminders(browser, scheme, width);
+  });
+}
 
 // A spell with a saving throw and a feat that adds a die to the damage (#874), with physical dice: the cast sheet's damage
 // step asks for two sums, and the master sees the same damage waiting, at a phone, a tablet and a computer.

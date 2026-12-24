@@ -149,8 +149,17 @@ export function conditionsText(e: CombatLogEntry): string {
   return ` ${parts.join('; ')}`;
 }
 
+/** The icon of an action's line. */
+export function actionIcon(key: string, npc: boolean): string {
+  return key === 'standard:hide'
+    ? 'visibility_off'
+    : key === 'standard:dodge' && npc
+      ? 'shield'
+      : 'bolt';
+}
+
 /** What a standard action reads as in the log, by its key. */
-export function actionText(e: CombatLogEntry): string {
+export function actionText(e: CombatLogEntry, npc = false): string {
   // The heal a spell gives its caster (Toque Vampírico): the amount and the spell.
   // Only who may read the numbers gets the damage, so the others read the plain line below.
   if (e.damage?.healing && e.key.startsWith('spell:')) {
@@ -159,6 +168,8 @@ export function actionText(e: CombatLogEntry): string {
   switch (e.key) {
     case 'standard:hide':
       return ' se esconde';
+    case 'standard:dodge':
+      return npc ? ' está esquivando' : ` usa ${e.keyNamePt || 'uma ação'}`;
     case 'standard:search':
       return ' procura ao redor';
     case 'standard:ready':

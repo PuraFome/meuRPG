@@ -1,12 +1,13 @@
-import type { CreatureSummary } from '../../../gen/meurpg/rules/v1/rules_pb';
 import { DiceMode, DicePreference, Role } from '../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import { effectivePreference, preferenceLabel } from '../../core/campaigns/dice-labels';
 import type { JoinSpec } from '../../core/combat/combat-client-types';
 import type { RosterEntry } from '../../core/maps/roster-client';
-import type { PickedMonster, SavedMonsters } from './start-combat.types';
 
-/** The most one add of a creature takes (the combat holds 40 in all). */
+/** The most one add of a creature takes (`AddMonsters`). */
 export const PICK_MAX = 10;
+
+/** The most of one kind a start takes (`MonsterGroup.count`). */
+export const START_KIND_MAX = 40;
 
 /** The server's limit (combat.proto): 40 combatants in a combat. */
 const MAX_COMBATANTS = 40;
@@ -24,8 +25,6 @@ export interface BlockInput {
   readonly included: number;
   readonly npcTotal: number;
   readonly monsterTotal: number;
-  /** How many kinds of creature were picked from the bestiary. */
-  readonly picked: number;
   readonly total: number;
 }
 
@@ -43,7 +42,9 @@ function mapBlock(i: BlockInput): string | null {
 /** Who enters: the party (or a monster) to start; the party, an NPC or a monster to add. */
 function entrantsBlock(i: BlockInput): string | null {
   if (i.adding) {
-    return i.included === 0 && i.npcTotal === 0 && i.picked === 0 ? 'Escolha quem entra.' : null;
+    return i.included === 0 && i.npcTotal === 0 && i.monsterTotal === 0
+      ? 'Escolha quem entra.'
+      : null;
   }
   if (!i.nameOk) {
     return 'Dê um nome ao combate.';
@@ -65,29 +66,11 @@ export function blockedReason(i: BlockInput): string | null {
     : null;
 }
 
-/** The creature picked once more (up to {@link PICK_MAX}), or listed with one. */
-export function withPicked(
-  list: readonly PickedMonster[],
-  c: CreatureSummary,
-): readonly PickedMonster[] {
-  return list.some((m) => m.key === c.key)
-    ? list.map((m) => (m.key === c.key ? { ...m, count: Math.min(PICK_MAX, m.count + 1) } : m))
-    : [...list, { key: c.key, namePt: c.namePt, count: 1 }];
-}
-
 /** "Goblin 1, 2 e 3". */
 export function copiesText(name: string, count: number): string {
   const numbers = Array.from({ length: count }, (_, i) => i + 1);
   const last = numbers[numbers.length - 1];
   return `${name} ${numbers.length > 1 ? numbers.slice(0, -1).join(', ') + ' e ' + last : numbers[0]}`;
-}
-
-/** The monsters a start sends: the saved encounter's groups, then the ones picked here. */
-export function startMonsters(saved: readonly SavedMonsters[], picked: readonly PickedMonster[]) {
-  return [
-    ...saved.map((g) => ({ creatureKey: g.key, count: g.count, name: g.name })),
-    ...picked.map((m) => ({ creatureKey: m.key, count: m.count, name: '' })),
-  ];
 }
 
 export interface JoinInput {

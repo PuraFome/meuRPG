@@ -15,6 +15,7 @@ import { answerLost, newKey, type Pending } from '../connect/idempotency';
 import { metersText } from '../units';
 import { MASTER_RULE_TEXT } from './combat-errors';
 import { sourceWord } from './cover';
+import { grappleLine } from './grapple-warning';
 import { ruleOwners } from './rules-past';
 
 /** The warning in a refused call of the master's, or `null` (another code, another detail). Never read from the message. */
@@ -123,6 +124,8 @@ const ICON: ReadonlyMap<MasterRule, string> = new Map([
   [MasterRule.BONUS_ACTION_SPELL_LIMIT, 'auto_awesome'],
   [MasterRule.GRAPPLE_SIZE, 'open_in_full'],
   [MasterRule.TARGET_COUNT, 'groups'],
+  [MasterRule.ATTACK_GRAPPLE_SIZE, 'open_in_full'],
+  [MasterRule.ATTACK_ALREADY_HOLDS, 'pan_tool'],
 ]);
 
 const ECONOMY: ReadonlyMap<MasterRule, 'action' | 'bonus' | 'reaction'> = new Map([
@@ -149,7 +152,7 @@ function breakLine(b: MasterRuleBreak, subject: RuleSubject): RuleRow['lines'][n
         right: `no máximo ${b.limit}`,
       };
     default:
-      return null;
+      return grappleLine(b, name, (id) => subject.target?.(id)?.name);
   }
 }
 

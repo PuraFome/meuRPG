@@ -86,7 +86,7 @@ export const SPELL_NOTES: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
- * What a spell that keeps an area leaves to the master, for a cast that laid no zone (a fight with no map, a cast on a
+ * What a spell that keeps an area leaves to the master, for a cast that laid no zone (a cast on a
  * map that chose no point, a cast outside a fight). A cast that laid one says it on the zone's card (`CALL_WORDS`).
  */
 export const ZONE_SPELL_NOTES: Readonly<Record<string, readonly string[]>> = {
@@ -99,6 +99,9 @@ export const ZONE_SPELL_NOTES: Readonly<Record<string, readonly string[]>> = {
   ],
   'spell:moonbeam': [
     'Um metamorfo faz o teste de resistência com desvantagem e, se falhar, volta à forma original e não muda de forma até sair da luz. O cilindro fica em penumbra: o mestre aplica isso.',
+  ],
+  'spell:flaming-sphere': [
+    'Objetos inflamáveis que ninguém veste nem carrega pegam fogo, e a esfera ilumina: luz clara até 6 m dela, penumbra por mais 6 m: o mestre aplica isso.',
   ],
   'spell:web': [
     'Cada 1,5 m de teia exposto ao fogo queima em 1 rodada (2d4 de fogo a quem começa o turno nele), e a teia sem apoio desaba no início do próximo turno de quem conjurou: o mestre aplica isso.',

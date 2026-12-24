@@ -15,7 +15,7 @@ func TestRollAttackRefusesTheRequest(t *testing.T) {
 	t.Parallel()
 	a := newArmed(t)
 	e := a.threeAndAGoblin(t)
-	long := strings.Repeat("x", 101)
+	long := strings.Repeat("x", 201)
 	for _, c := range []struct {
 		name string
 		edit func(*playv1.RollAttackRequest)
@@ -23,7 +23,7 @@ func TestRollAttackRefusesTheRequest(t *testing.T) {
 		msg  string
 	}{
 		{"an empty attack key", func(r *playv1.RollAttackRequest) { r.AttackKey = "" }, connect.CodeInvalidArgument, "attack_key must name one of the attacker's attacks"},
-		{"an attack key of 101 characters", func(r *playv1.RollAttackRequest) { r.AttackKey = long }, connect.CodeInvalidArgument, "attack_key must name one of the attacker's attacks"},
+		{"an attack key of 201 characters", func(r *playv1.RollAttackRequest) { r.AttackKey = long }, connect.CodeInvalidArgument, "attack_key must name one of the attacker's attacks"},
 		{"roll_in_app false", func(r *playv1.RollAttackRequest) {
 			r.Roll = &playv1.RollAttackRequest_RollInApp{RollInApp: false}
 		}, connect.CodeInvalidArgument, "roll_in_app must be true"},

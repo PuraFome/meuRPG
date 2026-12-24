@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 
+	"connectrpc.com/connect"
+
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
@@ -45,11 +47,19 @@ func (c *cave) isProne(t *testing.T, label string) bool {
 	return slices.Contains(byLabel(t, c.get(t, c.master), label).GetConditions(), proneC)
 }
 
-// zoneReasons are the reasons of the lines the master reads for the zones of a spell, in order.
+// catchLines are the lines of a spell's zones that say it caught somebody: those of its moves are left out.
+func (c *cave) catchLines(t *testing.T, u *user, spell string) []*playv1.CombatLogEntry {
+	t.Helper()
+	return slices.DeleteFunc(c.zoneLines(t, u, spell), func(en *playv1.CombatLogEntry) bool {
+		return en.GetEffect().GetChange() == playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_ZONE_MOVED
+	})
+}
+
+// zoneReasons are the reasons of the lines the master reads of whom the zones of a spell caught, in order.
 func (c *cave) zoneReasons(t *testing.T, spell string) []string {
 	t.Helper()
 	var out []string
-	for _, en := range c.zoneLines(t, c.master, spell) {
+	for _, en := range c.catchLines(t, c.master, spell) {
 		out = append(out, en.GetEffect().GetReason())
 	}
 	slices.Reverse(out) // the log reads latest first
@@ -482,5 +492,55 @@ func TestTheCastRecordsEveryCreatureItCaughtWhateverTheSave(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// Without a map, Entangle restrains both goblins listed that fail the save, and both are free when the druid's
+// concentration ends.
+func TestEntangleWithoutAMapRestrainsTheListedAndFreesThemWithTheConcentration(t *testing.T) {
+	t.Parallel()
+	c := entangleCave(t)
+	goblins := []string{"Goblin 1", "Goblin 2"}
+	c.start(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: c.goblins.GetId(), Count: 2}},
+		npcRolls: []int{2, 2},
+		players:  map[string]int32{"Toren": 18, "Pensantus": 10, "Brisa": 5},
+		reveal:   goblins,
+		theatre:  true,
+	})
+	c.castListed(t, c.caio, "Toren", entangleKey, 1, goblins...)
+	restrained := func(label string) (bool, bool) {
+		g := byLabel(t, c.get(t, c.master), label)
+		return cardOf(t, g, entangleFx) != nil, slices.Contains(g.GetConditions(), restrainedC)
+	}
+	for _, g := range goblins {
+		if card, cond := restrained(g); !card || !cond {
+			t.Errorf("%s: card %v, condition %v after the cast, want it restrained", g, card, cond)
+		}
+	}
+	e := c.get(t, c.master)
+	if _, err := c.caio.combat.EndConcentration(t.Context(), connect.NewRequest(&playv1.EndConcentrationRequest{
+		CampaignId: c.campaignID, EncounterId: e.GetId(), CombatantId: c.id(t, "Toren"), IdempotencyKey: newKey(),
+	})); err != nil {
+		t.Fatalf("EndConcentration() error = %v", err)
+	}
+	if zs := c.get(t, c.master).GetZones(); len(zs) != 0 {
+		t.Errorf("zones = %v, want none without the concentration", zs)
+	}
+	for _, g := range goblins {
+		if card, cond := restrained(g); card || cond {
+			t.Errorf("%s: card %v, condition %v after the concentration ended, want it free", g, card, cond)
+		}
+	}
+}
+
+// Without a map, Grease knocks prone the goblin listed that fails the save at the cast.
+func TestGreaseWithoutAMapKnocksProneTheListed(t *testing.T) {
+	t.Parallel()
+	c := greaseCave(t)
+	c.passTo(t, c.theatreZoneFight(t), "Pensantus")
+	c.castListed(t, c.ana, "Pensantus", greaseKey, 1, "Goblin")
+	if !c.isProne(t, "Goblin") {
+		t.Error("the goblin listed is not prone after the failed save")
 	}
 }

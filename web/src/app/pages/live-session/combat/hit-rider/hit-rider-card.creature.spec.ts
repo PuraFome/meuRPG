@@ -94,7 +94,12 @@ async function open() {
             creatureAction({
               key: 'monster:giant-spider#web',
               text: 'Ranged attack. Hit: the target is restrained.',
-              hitCondition: { conditionKey: 'condition:grappled', escapeDc: 12, maxSize: 'Large' },
+              hitCondition: {
+                conditionKey: 'condition:grappled',
+                escapeDc: 12,
+                maxSize: 'Large',
+                restrained: true,
+              },
             } as never),
           ],
         }),
@@ -121,11 +126,11 @@ describe("HitRiderCard: a creature's rider", () => {
     expect(text).toContain('Se falhar: Paralisado');
   });
 
-  it('offers a grapple with its escape DC', async () => {
+  it('offers a grapple with its escape DC, and the restraint that comes with it', async () => {
     const { groups } = await open();
     const text = (groups[1].textContent ?? '').replace(/\s+/g, ' ');
     expect(text).toContain('Agarrar (CD de fuga 12)');
-    expect(text).toContain('Brisa fica agarrado');
+    expect(text).toContain('Brisa fica agarrado e impedido');
   });
 
   it("reminds the master of the action's SRD text, where the exceptions the plan lacks are", async () => {

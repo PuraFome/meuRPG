@@ -1,6 +1,7 @@
 package leaktest
 
 import (
+	"slices"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -54,7 +55,14 @@ func commandedWorld(t *testing.T) (w *world, creatureID string) {
 			RaceKey:    "race:gnome", Classes: []*charactersv1.ClassLevel{{ClassKey: class.GetKey(), Level: 1}},
 		}}},
 	}))).GetCharacter()
-	w.toren = w.pc(w.caio, "Toren", "race:human")
+	w.toren = must(w.caio.characters.CreateCharacter(ctx, rq(&charactersv1.CreateCharacterRequest{
+		CampaignId: w.campaign, Kind: charactersv1.CharacterKind_CHARACTER_KIND_PLAYER, Name: "Toren",
+		Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: &charactersv1.FullSheet{
+			BaseScores: &rulesv1.AbilityScores{Strength: 10, Dexterity: 14, Constitution: 12, Intelligence: 10, Wisdom: 16, Charisma: 8},
+			RaceKey:    "race:human", Classes: []*charactersv1.ClassLevel{{ClassKey: "class:druid", Level: 3}},
+			PreparedSpellKeys: []string{"spell:flaming-sphere"},
+		}}},
+	}))).GetCharacter()
 	opts := must(w.ana.characters.GetSummonOptions(ctx, rq(&charactersv1.GetSummonOptionsRequest{CampaignId: w.campaign, CharacterId: w.pens.GetId()}))).GetSpells()
 	must(w.ana.play.CastSummon(ctx, rq(&playv1.CastSummonRequest{
 		CampaignId: w.campaign, CharacterId: w.pens.GetId(), SpellKey: opts[0].GetSpellKey(), GrantedBy: opts[0].GetGrantedBy(), IdempotencyKey: newKey(),
@@ -179,6 +187,84 @@ func TestWhyACreatureTakesNoOrderIsItsOwnersAlone(t *testing.T) {
 	after := w.creatureIn(w.caio, "other player")
 	if after.GetCommandBlock() != 0 || after.GetCommanded() || !proto.Equal(before, after) {
 		t.Errorf("another player's creature %s changed with the reason:\n%v\n%v", creatureID, before, after)
+	}
+	w.wantNothingLeaked()
+}
+
+// commandedCombat is the combat as p reads it now.
+func (w *world) commandedCombat(p *person) *playv1.Encounter {
+	w.t.Helper()
+	return must(p.combat.GetEncounter(w.t.Context(), rq(&playv1.GetEncounterRequest{CampaignId: w.campaign}))).GetEncounter()
+}
+
+// endCommandedTurn has the master end the turn on course.
+func (w *world) endCommandedTurn() {
+	w.t.Helper()
+	e := w.commandedCombat(w.master)
+	must(w.master.combat.EndTurn(w.t.Context(), rq(&playv1.EndTurnRequest{CampaignId: w.campaign, EncounterId: e.GetId(), IdempotencyKey: newKey(), ExpectedCombatantId: e.GetCurrentCombatantId(), ExpectedRound: e.GetRound()})))
+}
+
+// passCommandedTo ends turns until the combatant of the label is on turn.
+func (w *world) passCommandedTo(label string) {
+	w.t.Helper()
+	who := w.combatantNamed(label)
+	for range 12 {
+		if w.commandedCombat(w.master).GetCurrentCombatantId() == who {
+			return
+		}
+		w.endCommandedTurn()
+	}
+	w.t.Fatalf("%s never came on turn", label)
+}
+
+// sphereBesideCreature has Toren cast a sphere and list the creature near it, and ends the turn of its owner, whose end the
+// sphere asks it at.
+func (w *world) sphereBesideCreature(creatureID string) {
+	w.t.Helper()
+	ctx, id := w.t.Context(), w.encounter.GetId()
+	w.passCommandedTo("Toren")
+	zones := must(w.caio.combat.CastSpell(ctx, rq(&playv1.CastSpellRequest{
+		CampaignId: w.campaign, EncounterId: id, CasterId: w.combatantNamed("Toren"), SpellKey: "spell:flaming-sphere", Slot: &playv1.SpellSlot{Level: 2},
+		Targets: []*playv1.SpellTarget{{CombatantId: creatureID}}, IdempotencyKey: newKey(),
+	}))).GetEncounter().GetZones()
+	if len(zones) != 1 {
+		w.t.Fatalf("the cast leaves the zones %v, want the sphere", zones)
+	}
+	w.passCommandedTo("Pensantus")
+	w.endCommandedTurn()
+}
+
+// logNamesTheCatch says whether p's log has a line of the sphere catching the creature.
+func (w *world) logNamesTheCatch(p *person) bool {
+	w.t.Helper()
+	log := must(p.combat.ListCombatLog(w.t.Context(), rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId()})))
+	for _, r := range log.GetRounds() {
+		for _, en := range r.GetEntries() {
+			if en.GetEffect().GetSourceKey() == "spell:flaming-sphere" && slices.Contains(en.GetEffect().GetTargetLabels(), "Canhão") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// The sphere asks the creature as its owner's part ends. Another player, here the caster, and the table screen read that it
+// was caught, and still none of what is its owner's; with the master it is the same creature, hurt.
+func TestACommandedCreatureCaughtByASphereShowsNoMoreToTheOthers(t *testing.T) {
+	w, creatureID := commandedWorld(t)
+	before := commandedFieldsOf(w.creatureIn(w.caio, "other player"))
+	w.sphereBesideCreature(creatureID)
+
+	for _, p := range []*person{w.master, w.ana, w.caio} {
+		if !w.logNamesTheCatch(p) {
+			t.Errorf("%s's log has no line of the sphere catching the creature", p.name)
+		}
+	}
+	if got := w.creatureIn(w.master, "master").GetHitPointsCurrent(); got >= commandedHP {
+		t.Errorf("the master reads %d hit points after the catch, want fewer than %d", got, commandedHP)
+	}
+	if after := commandedFieldsOf(w.creatureIn(w.caio, "other player")); after != before {
+		t.Errorf("another player reads %+v after the catch, %+v before", after, before)
 	}
 	w.wantNothingLeaked()
 }

@@ -20,10 +20,7 @@ import { CombatClient } from '../../core/combat/combat-client';
 import { type JoinSpec, type MonsterHp } from '../../core/combat/combat-client-types';
 import { ActionKey } from '../../core/connect/idempotency';
 import type { CreatureSummary } from '../../../gen/meurpg/rules/v1/rules_pb';
-import { CountStepper } from '../count-stepper/count-stepper';
 import { CreaturePick } from '../creature-pick/creature-pick';
-import { becomesText } from '../../core/combat/monsters';
-import { HiddenSwitch } from '../hidden-switch/hidden-switch';
 import { Segmented } from '../segmented/segmented';
 import { combatErrorMessage, encounterBlocked } from '../../core/combat/combat-errors';
 import { formatMeters, squaresToMeters } from '../../core/units';
@@ -31,8 +28,11 @@ import { combatantInitial, npcKindLabel } from '../../core/combat/combat-view';
 import { type RosterEntry, RosterClient } from '../../core/maps/roster-client';
 import { CombatMap } from '../combat-map/combat-map';
 import { NpcRow } from './npc-row';
+import { MonsterKindRows } from './monster-kind-rows';
+import { monsterGroups, savedKinds, withPicked } from './monster-kinds';
 import {
   PICK_MAX,
+  START_KIND_MAX,
   addLabel,
   blockedReason,
   enteringText,
@@ -40,13 +40,10 @@ import {
   npcRowSub,
   playerSub,
   rollText,
-  startMonsters,
   tableDice,
   type TableDice,
-  withPicked,
 } from './start-combat-plan';
-import type { PickedMonster, StartCombatData } from './start-combat.types';
-import { SavedMonstersList } from './saved-monsters';
+import type { StartCombatData } from './start-combat.types';
 import { PlayerRow } from './player-row';
 import { COMBAT_MODE_OPTIONS, HP_SEGMENTS } from './combat-mode-options';
 import {
@@ -61,7 +58,6 @@ import {
 
 export type {
   CombatMapInfo,
-  PickedMonster,
   SavedMonsters,
   SavedStart,
   StartCombatData,
@@ -85,18 +81,16 @@ export const RESERVED_WHY = 'Reservado: ainda sem jogador';
   selector: 'app-start-combat-dialog',
   imports: [
     CombatMap,
-    CountStepper,
     CreaturePick,
     DiceChoice,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
-    HiddenSwitch,
+    MonsterKindRows,
     NpcRow,
     PlayerRow,
     RouterLink,
-    SavedMonstersList,
     Segmented,
   ],
   templateUrl: './start-combat-dialog.html',
@@ -148,22 +142,19 @@ export class StartCombatDialog {
   protected readonly saved = this.data.saved ?? null;
   // Without a map to name it after, the combat starts as "Combate": the master renames it.
   protected readonly name = signal(this.saved?.pointName ?? this.data.map?.name ?? 'Combate');
-  /** The monsters' hit points and whether they start hidden: the encounter's choice, the master's to change here. */
+  /** The monsters' hit points: the encounter's choice, the master's to change here. */
   protected readonly monsterHp = signal<MonsterHp>(this.saved?.hp ?? 'average');
-  protected readonly monstersHidden = signal(this.saved?.hidden ?? true);
   protected readonly hpSegments = HP_SEGMENTS;
-  protected readonly monsterRows = (this.saved?.groups ?? []).map((g) => ({
-    ...g,
-    becomes: becomesText(g.name || g.namePt, g.count),
-  }));
-  private readonly savedTotal = (this.saved?.groups ?? []).reduce((sum, g) => sum + g.count, 0);
-  /** Monsters the master picked from the bestiary in this dialog ("Adicionar monstro do Bestiário"), kept here so the dialog is never left. */
-  protected readonly picked = signal<readonly PickedMonster[]>([]);
-  protected readonly monsterTotal = computed(
-    () => this.savedTotal + this.picked().reduce((sum, m) => sum + m.count, 0),
+  /** The monsters by kind: the saved encounter's, or the ones picked from the bestiary in this dialog ("Adicionar monstro do
+   * Bestiário"), kept here so the dialog is never left. */
+  protected readonly kinds = signal(savedKinds(this.saved));
+  /** The most of one kind: what a start takes, or one add. */
+  protected readonly kindMax = this.data.mode === 'add' ? PICK_MAX : START_KIND_MAX;
+  protected readonly monsterTotal = computed(() =>
+    this.kinds().reduce((sum, k) => sum + k.count, 0),
   );
-  /** The monsters' HP and hiding show for a saved encounter and as soon as one monster is picked. */
-  protected readonly hasMonsters = computed(() => this.saved !== null || this.picked().length > 0);
+  /** The monsters' HP shows for a saved encounter and as soon as one monster is picked. */
+  protected readonly hasMonsters = computed(() => this.saved !== null || this.kinds().length > 0);
   private readonly startKey = new ActionKey();
   protected readonly busy = signal(false);
   /** The start is in the air: Esc and the backdrop do not close the dialog under it. */
@@ -247,7 +238,6 @@ export class StartCombatDialog {
       included: this.included().size,
       npcTotal: this.npcTotal(),
       monsterTotal: this.monsterTotal(),
-      picked: this.picked().length,
       total: this.total(),
     }),
   );
@@ -274,19 +264,9 @@ export class StartCombatDialog {
     }
   }
 
-  protected readonly PICK_MAX = PICK_MAX;
-
   protected pickMonster(c: CreatureSummary): void {
-    this.picked.update((list) => withPicked(list, c));
+    this.kinds.update((list) => withPicked(list, c, this.kindMax));
     this.error.set('');
-  }
-
-  protected setPickedCount(key: string, count: number): void {
-    this.picked.update((list) => list.map((m) => (m.key === key ? { ...m, count } : m)));
-  }
-
-  protected removePicked(key: string): void {
-    this.picked.update((list) => list.filter((m) => m.key !== key));
   }
 
   protected chooseMode(mode: EncounterMode): void {
@@ -356,12 +336,10 @@ export class StartCombatDialog {
   }
 
   private start(specs: readonly JoinSpec[]): Promise<Encounter> {
-    const monsters = startMonsters(this.saved?.groups ?? [], this.picked());
+    const monsters = monsterGroups(this.kinds());
     const extras = {
       mode: this.playMode(),
-      ...(monsters.length > 0
-        ? { monsters, monsterHp: this.monsterHp(), monstersHidden: this.monstersHidden() }
-        : {}),
+      ...(monsters.length > 0 ? { monsters, monsterHp: this.monsterHp() } : {}),
       ...(this.saved ? { mapPointId: this.saved.pointId } : {}),
     };
     return this.combat.turn.start(
@@ -383,16 +361,15 @@ export class StartCombatDialog {
       },
       monsterEntered: (key, count, encounter) => {
         this.fightIs(encounter);
-        this.picked.update((list) => pickedLeft(list, key, count));
+        this.kinds.update((list) => pickedLeft(list, key, count));
       },
     };
     const replayed = await this.adder.replay(on);
     const sent = await this.adder.send(
       {
         specs: this.specs(),
-        monsters: this.picked(),
+        monsters: this.kinds().filter((k) => k.count > 0),
         hp: this.monsterHp(),
-        hidden: this.monstersHidden(),
       },
       on,
     );

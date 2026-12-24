@@ -45,7 +45,7 @@ func overlayBuildCases() map[string]func(o *Overlay) {
 		"subclass key reserved":       func(o *Overlay) { o.Subclasses[2].Key = "subclass:wild-shape-x" + tableSuffix },
 		"subclass name spaces":        func(o *Overlay) { o.Subclasses[2].NamePT = " Caminho" },
 		"race key too long":           func(o *Overlay) { o.Races[0].Key = "race:" + strings.Repeat("a", MaxSlugLength+1) + tableSuffix },
-		"race name too long":          func(o *Overlay) { o.Races[0].NamePT = strings.Repeat("a", maxNameRunes+1) },
+		"race name too long":          func(o *Overlay) { o.Races[0].NamePT = strings.Repeat("a", MaxNameRunes+1) },
 		"subrace key bad character":   func(o *Overlay) { o.Subraces[0].Key = "subrace:Colina" + tableSuffix },
 		"subrace name two lines":      func(o *Overlay) { o.Subraces[0].NamePT = "Da\nColina" },
 		"background key spellcasting": func(o *Overlay) { o.Backgrounds[0].Key = "background:spellcasting" + tableSuffix },

@@ -23,7 +23,7 @@ var leftByACastWhoseWallHurtsAnNPCAtOnce = slices.Concat(
 		attacker_id=<nil> | awaited_damage_type_key= | cast_id=<nil> | counted_dice=[] | critical=false | critical_max=0
 		critical_max_rule=false | damage_type=damage-type:fire | dice_bonus=0 | dice_count=5 | dice_sides=8
 		effect_source_key=spell:wall-of-fire | encounter_id=# | extra_dice=0 | faces[0]=5 | faces[1]=5 | faces[2]=5 | faces[3]=5
-		faces[4]=5 | half=false | healing=false | landed_before=<nil> | part_rolls=[] | parts=[] | physical=false | roll_total=25
+		faces[4]=5 | figure=<nil> | half=false | healing=false | landed_before=<nil> | part_rolls=[] | parts=[] | physical=false | roll_total=25
 		savage_dice=0 | status=applied | steps=[] | taken=<nil> | target_id=# | trap_point_id=<nil>`),
 	deltaOf("+", "master", "combat.combatants[3].", `hitPointsCurrent=34`),
 	deltaOf("-", "ana bia caio master", "combat.combatants[3].", `state=COMBATANT_STATE_UNHURT`),

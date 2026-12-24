@@ -5,6 +5,7 @@
 # (docs/architecture/play/feature-state.md).
 ActsOnOwnerBonus # its summon's turn mode, kept from the join: the order, the turn and the view read it without the roster
 Airborne # in the air or on the ground, as the last move left it: a movement fact, not a feature's state
+AttackFigures # the damage figures the master chose for a stat block's attacks: of the creature on the table, for any attack, not a use of a feature
 CommandRangeFt # the summon's command distance, kept from the join as the creature keeps it in this combat
 Commanded # whether the owner's bonus action gave the order in this turn: the turn's economy of a creature with no turn
 ConcentrationNameSeen # who reads the name of the concentration, a setting by the master (RN-22), not a use of a feature

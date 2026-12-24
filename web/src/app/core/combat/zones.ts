@@ -2,7 +2,6 @@ import {
   type Combatant,
   type Encounter,
   type SpellZone,
-  SpellZoneMovement,
   SpellZoneVisibility,
   WallSide,
 } from '../../../gen/meurpg/play/v1/combat_pb';
@@ -11,6 +10,17 @@ import { abilityName } from '../effects/ability-choice';
 import { metersText } from '../units';
 import { shapeText } from './area-text';
 import type { Square } from './combat-grid';
+import { isPlayer } from './combat-view';
+import { isTheatre } from './theatre';
+import {
+  type MemberToken,
+  type ZoneMembersSource,
+  cardWords,
+  catchesLine,
+  memberToken,
+} from './zone-members';
+import { SPHERE_SPELL_KEY } from './sphere-spell';
+import { zoneMoveCost } from './zone-move';
 
 /**
  * What the combat screen says about a spell zone (RN-37): the pure view of `Encounter.zones`, tested without a DOM.
@@ -22,6 +32,35 @@ import type { Square } from './combat-grid';
 export interface ZoneViewer {
   readonly master: boolean;
   readonly combatants: readonly Combatant[];
+  /** The combat has no map (RN-25): a zone without squares reads who is listed in it. */
+  readonly theatre?: boolean;
+}
+
+/** A name on a chip of a zone's card; the master's carries the eye for a hidden combatant. */
+export interface ZoneName {
+  readonly id: string;
+  readonly label: string;
+  readonly hidden: boolean;
+}
+
+export interface ZoneNameGroup {
+  /** "Aqui", "Perto". */
+  readonly prefix: string;
+  readonly names: readonly ZoneName[];
+}
+
+/** A zone of a combat without a map: the card shows its caster's token, when the app asks and who is listed. */
+export interface ZoneNoMap {
+  readonly caster: MemberToken;
+  /** "Pega quem entra e quem começa o turno ali."; empty for a reader the server tells no moment. */
+  readonly when: string;
+  readonly groups: readonly ZoneNameGroup[];
+  /** "Ninguém na área."; empty when somebody is listed. */
+  readonly empty: string;
+  /** The master's button: "Quem está na área". */
+  readonly button: string;
+  /** What the master's edit reads. */
+  readonly source: ZoneMembersSource;
 }
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -53,8 +92,14 @@ export interface ZoneView {
   readonly occupants: string;
   /** "Só você vê" for a zone of a hidden caster, else empty. */
   readonly masterOnly: string;
-  /** The master's call for this spell (RN-37), one line; empty for a player or a spell with none. */
-  readonly reminder: string;
+  /** The master's calls for this spell (RN-37), one line each; none for a player or a spell with none. */
+  readonly calls: readonly string[];
+  /** "Pega quem termina o turno a até 1,5 m dela.": when the app asks, without a map or for the sphere; else empty. */
+  readonly when: string;
+  /** "Perto: Goblin 2, Bento": who the viewer sees near the sphere on a map; empty without a map and for any other zone. */
+  readonly near: string;
+  /** "No seu turno, mova com a ação, até 18 m.": the caster's player's alone, on any turn. */
+  readonly moveHint: string;
   /** The map draws the outline dashed (the zone of a hidden caster). */
   readonly dashed: boolean;
   readonly detailsHidden: boolean;
@@ -62,11 +107,18 @@ export interface ZoneView {
   readonly canEnd: boolean;
   readonly origin: Square | null;
   readonly squares: readonly Square[];
+  /** The squares near the sphere the viewer may read; empty for a zone that asks only who is in it. */
+  readonly nearSquares: readonly Square[];
   /** The squares of a wall's burning side the viewer may read; empty for a zone that is no wall. */
   readonly burningSquares: readonly Square[];
   /** The side of the wall that burns; UNSPECIFIED for a zone that is no wall. */
   readonly wallSide: WallSide;
+  /** Set for a zone of a combat without a map, whose card has no letter and no swatch; else `null`. */
+  readonly noMap: ZoneNoMap | null;
 }
+
+/** The sphere sheds bright light this far, and dim light as far again (SRD 5.1). */
+const SPHERE_LIGHT_FT = 20;
 
 /** The master's calls the spells leave to the table: one line each, for the master's card only. */
 export const CALL_WORDS: Readonly<Record<string, string>> = {
@@ -74,6 +126,8 @@ export const CALL_WORDS: Readonly<Record<string, string>> = {
     'Você decide: a luz de uma magia de nível 2 ou menor que toque a Escuridão é dissipada.',
   master_wind: 'Você decide: um vento forte dispersa a Névoa em 1 rodada.',
   master_breath: 'Você decide: quem não precisa respirar passa no teste sem rolar.',
+  master_ignites: 'Você decide: objetos inflamáveis que ninguém veste nem carrega pegam fogo.',
+  master_sphere_light: `Você decide a luz: clara até ${metersText(SPHERE_LIGHT_FT)} dela, penumbra por mais ${metersText(SPHERE_LIGHT_FT)}.`,
   master_moonlight:
     'Você decide: um metamorfo faz o teste com desvantagem e, se falhar, volta à forma original e não muda de forma até sair da luz; o cilindro fica em penumbra.',
   master_webs:
@@ -99,6 +153,10 @@ export function roundsLeftText(rounds: number): string {
 
 /** "Cilindro de 1,5 m de raio": the shape of the area in words (the same phrase as the area picker's). */
 function shapeWords(zone: SpellZone): string {
+  // The sphere is 1.5 m wide, not 1.5 m in radius.
+  if (zone.spellKey === SPHERE_SPELL_KEY) {
+    return `Esfera de ${metersText(zone.sizeFt)}`;
+  }
   return upFirst(shapeText({ shape: zone.shape, sizeFt: zone.sizeFt, widthFt: 0 }));
 }
 
@@ -138,21 +196,96 @@ function pieces(zone: SpellZone): string[] {
   return [shapeAndMove(zone), saveText(zone), damageText(zone), ...notes].filter((p) => p !== '');
 }
 
-function occupantsText(zone: SpellZone, viewer: ZoneViewer): string {
-  const names = zone.occupantIds.flatMap((id) => {
+/** "Aqui: Bento, Corvo": the listed creatures the viewer may name; empty with none. */
+function listedText(prefix: string, ids: readonly string[], viewer: ZoneViewer): string {
+  const names = ids.flatMap((id) => {
     const c = viewer.combatants.find((x) => x.id === id);
     return c && (viewer.master || !c.hidden) ? [c.label] : [];
   });
-  return names.length > 0 ? `Aqui: ${names.join(', ')}` : '';
+  return names.length > 0 ? `${prefix}: ${names.join(', ')}` : '';
+}
+
+/** Where the caster's player moves it: the server sends the range to that player and to the master alone. */
+function moveHint(zone: SpellZone, viewer: ZoneViewer): string {
+  const cost = zoneMoveCost(zone);
+  if (viewer.master || zone.detailsHidden || zone.moveRangeFt <= 0 || !cost) {
+    return '';
+  }
+  const word = cost === 'bonus' ? 'a ação bônus' : 'a ação';
+  return `No seu turno, mova com ${word}, até ${metersText(zone.moveRangeFt)}.`;
+}
+
+function namesOf(ids: readonly string[], viewer: ZoneViewer): ZoneName[] {
+  return viewer.combatants.flatMap((c) =>
+    ids.includes(c.id) && (viewer.master || !c.hidden)
+      ? [{ id: c.id, label: c.label, hidden: viewer.master && c.hidden }]
+      : [],
+  );
+}
+
+function noMapView(zone: SpellZone, viewer: ZoneViewer): ZoneNoMap {
+  const owner = viewer.combatants.find((c) => c.id === zone.ownerCombatantId);
+  const word = cardWords(zone.spellKey);
+  const groups = [
+    { prefix: word.here, names: namesOf(zone.occupantIds, viewer) },
+    { prefix: word.nearHere, names: namesOf(zone.nearIds ?? [], viewer) },
+  ].filter((g) => g.names.length > 0);
+  return {
+    caster: memberToken(owner, zone.ownerLabel),
+    when: catchesLine(zone.catches ?? [], zone.spellKey),
+    groups,
+    empty: groups.length > 0 ? '' : word.nobody,
+    button: word.button,
+    source: {
+      zoneId: zone.id,
+      spellKey: zone.spellKey,
+      spellName: zone.spellNamePt,
+      ownerId: zone.ownerCombatantId,
+      ownerLabel: zone.ownerLabel,
+      ownerPlayer: !!owner && isPlayer(owner),
+      sizeFt: zone.sizeFt,
+      damageDice: zone.damageDice,
+      saveAbility: zone.saveAbility,
+      restrains: zone.notes.includes('restrains'),
+      inside: zone.occupantIds,
+      near: zone.nearIds ?? [],
+      spared: zone.sparedIds ?? [],
+      caught: zone.caughtIds ?? [],
+      catches: zone.catches ?? [],
+    },
+  };
+}
+
+/** Who the card names in or near the zone, and when the app asks. */
+function whoAndWhen(
+  zone: SpellZone,
+  viewer: ZoneViewer,
+  noMap: ZoneNoMap | null,
+): Pick<ZoneView, 'occupants' | 'near' | 'when'> {
+  const word = cardWords(zone.spellKey);
+  // Nobody is in the sphere: its card on a map reads who is near it.
+  if (!noMap && zone.spellKey === SPHERE_SPELL_KEY) {
+    return {
+      occupants: '',
+      near: listedText(word.nearHere, zone.nearIds ?? [], viewer),
+      when: zone.detailsHidden ? '' : catchesLine(['turn_end'], zone.spellKey),
+    };
+  }
+  return {
+    occupants: listedText(word.here, zone.occupantIds, viewer),
+    near: '',
+    when: noMap?.when ?? '',
+  };
 }
 
 /** The view of a zone for `viewer`. */
 export function zoneView(zone: SpellZone, viewer: ZoneViewer, index = 0): ZoneView {
   const parts = pieces(zone);
   const masterOnly = zone.visibility === SpellZoneVisibility.MASTER_ONLY;
+  const noMap = viewer.theatre && zone.squares.length === 0 ? noMapView(zone, viewer) : null;
   return {
     id: zone.id,
-    letter: zoneLetter(index),
+    letter: noMap ? '' : zoneLetter(index),
     spellKey: zone.spellKey,
     spellName: zone.spellNamePt,
     label: joinDots([zone.spellNamePt, zone.ownerLabel]),
@@ -160,22 +293,22 @@ export function zoneView(zone: SpellZone, viewer: ZoneViewer, index = 0): ZoneVi
     detail: joinDots(parts),
     roundsLeft: zone.detailsHidden ? '' : roundsLeftText(zone.roundsLeft),
     concentration: zone.concentration ? `Concentração de ${zone.ownerLabel}` : '',
-    occupants: occupantsText(zone, viewer),
+    ...whoAndWhen(zone, viewer, noMap),
     masterOnly: masterOnly ? 'Só você vê' : '',
-    reminder:
-      viewer.master && !zone.detailsHidden
-        ? (zone.notes.flatMap((n) => CALL_WORDS[n] ?? [])[0] ?? '')
-        : '',
+    calls:
+      viewer.master && !zone.detailsHidden ? zone.notes.flatMap((n) => CALL_WORDS[n] ?? []) : [],
+    moveHint: moveHint(zone, viewer),
     dashed: masterOnly,
     detailsHidden: zone.detailsHidden,
-    // The server lets the caster's player move it too; the screen offers it to the master only (RN-37: the
-    // master moves any zone, with no turn or action to spend).
-    canMove: viewer.master && zone.movement === SpellZoneMovement.ACTION,
+    // The card's "Mover" is the master's free one; the caster's player moves from the row of the turn (RN-37).
+    canMove: viewer.master && zoneMoveCost(zone) !== null,
     canEnd: viewer.master,
     origin: zone.origin ? { col: zone.origin.col, row: zone.origin.row } : null,
     squares: zone.squares.map((s) => ({ col: s.col, row: s.row })),
+    nearSquares: (zone.nearSquares ?? []).map((s) => ({ col: s.col, row: s.row })),
     burningSquares: zone.burningSquares.map((s) => ({ col: s.col, row: s.row })),
     wallSide: zone.wallSide,
+    noMap,
   };
 }
 
@@ -184,6 +317,10 @@ export function zoneViews(encounter: Encounter | null, master: boolean): ZoneVie
   if (!encounter) {
     return [];
   }
-  const viewer: ZoneViewer = { master, combatants: encounter.combatants };
+  const viewer: ZoneViewer = {
+    master,
+    combatants: encounter.combatants,
+    theatre: isTheatre(encounter),
+  };
   return encounter.zones.map((z, i) => zoneView(z, viewer, i));
 }

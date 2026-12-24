@@ -75,7 +75,7 @@ func readUseFeatureCall(req *playv1.UseFeatureRequest) (useFeatureCall, error) {
 }
 
 // maxActionKey is the longest action key a request may carry.
-const maxActionKey = 200
+const maxActionKey = maxActionKeyLen
 
 // useFeatureOut is what the transaction of a use leaves for its answer.
 type useFeatureOut struct {

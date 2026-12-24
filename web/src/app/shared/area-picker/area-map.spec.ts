@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { create } from '@bufbuild/protobuf';
+import { onTestFinished } from 'vitest';
 
 import {
   AreaPlacement,
@@ -371,5 +372,112 @@ describe('AreaMap: the zoom of a big map', () => {
     }
     fixture.detectChanges();
     expect(scroller().classList.contains('scroller--zoomed')).toBe(false);
+  });
+});
+
+describe('AreaMap: a sphere with squares near it (Flaming Sphere)', () => {
+  const sphere = { shape: SpellAreaShape.SPHERE, sizeFt: 5, widthFt: 0 };
+  const near = [5, 6, 7].flatMap((col) => [3, 4, 5].map((row) => ({ col, row })));
+
+  function open() {
+    const t = setup({ area: sphere, rangeFt: 60 });
+    t.fixture.componentRef.setInput('nearFt', 5);
+    t.fixture.detectChanges();
+    return t;
+  }
+  const sides = (d: string | null | undefined) => (d ?? '').split('M').length - 1;
+
+  it('asks for a free square and draws the picked one alone before the answer', () => {
+    const { el, pointer } = open();
+    expect(plain(el.querySelector('.hint')?.textContent)).toBe(
+      'Toque num espaço livre a até 18 m de você.',
+    );
+    pointer('pointerdown', 6, 4);
+    pointer('pointerup', 6, 4);
+    expect(cellCount(el)).toBe(1);
+  });
+
+  it('names the near squares in the legend from the start, so an answer never moves the map', () => {
+    const { el, pointer } = open();
+    const legend = () => plain(el.querySelector('.mr-legend')?.textContent);
+    const before = legend();
+    expect(before).toContain('A até 1,5 m da esfera');
+    pointer('pointerdown', 6, 4);
+    pointer('pointerup', 6, 4);
+    expect(legend()).toBe(before);
+  });
+
+  it("draws the server's near squares as a dashed set around it, named in the legend", () => {
+    const { el, fixture, pointer } = open();
+    pointer('pointerdown', 6, 4);
+    pointer('pointerup', 6, 4);
+    fixture.componentRef.setInput(
+      'preview',
+      create(PreviewSpellAreaResponseSchema, {
+        origin: { col: 6, row: 4 },
+        squares: [{ col: 6, row: 4 }],
+        nearSquares: near,
+      }),
+    );
+    fixture.detectChanges();
+    // the sphere's own square is not veiled
+    expect(sides(el.querySelector('.am__near')?.getAttribute('d'))).toBe(8);
+    expect(plain(el.querySelector('.mr-legend')?.textContent)).toContain('A até 1,5 m da esfera');
+    expect(el.querySelector('.mr-legend .zs__edge--dashed')).not.toBeNull();
+  });
+
+  it('frames a refused square, keeps the hint and moves on from it with the step buttons', () => {
+    const { el, fixture, places } = open();
+    fixture.componentRef.setInput('refused', { col: 6, row: 4 });
+    fixture.detectChanges();
+    expect(el.querySelector('.cm__frame--refused')).not.toBeNull();
+    expect(plain(el.querySelector('.hint')?.textContent)).toContain('Toque num espaço livre');
+    el.querySelector<HTMLButtonElement>('[aria-label="Um quadrado para a direita"]')!.click();
+    expect(places.at(-1)).toEqual({ kind: 'point', square: { col: 7, row: 4 } });
+  });
+
+  it('starts the arrows from the refused square', () => {
+    const { fixture, key, places } = open();
+    fixture.componentRef.setInput('refused', { col: 6, row: 4 });
+    fixture.detectChanges();
+    key('ArrowDown');
+    key('Enter');
+    expect(places.at(-1)).toEqual({ kind: 'point', square: { col: 6, row: 5 } });
+  });
+
+  it('says how many are near it', () => {
+    vi.useFakeTimers();
+    const { el, fixture, pointer } = open();
+    pointer('pointerdown', 6, 4);
+    pointer('pointerup', 6, 4);
+    fixture.componentRef.setInput(
+      'preview',
+      create(PreviewSpellAreaResponseSchema, {
+        origin: { col: 6, row: 4 },
+        squares: [{ col: 6, row: 4 }],
+        targets: [{ combatantId: 'g1' }, { combatantId: 'g2' }],
+      }),
+    );
+    fixture.detectChanges();
+    vi.advanceTimersByTime(300);
+    fixture.detectChanges();
+    expect(plain(el.querySelector('[role="status"]')?.textContent)).toContain(
+      '2 criaturas perto dela',
+    );
+    vi.useRealTimers();
+  });
+
+  it('takes the focus again when it is picked on after a read-only step', () => {
+    const { el, fixture } = open();
+    const app = el.querySelector<HTMLElement>('[role="application"]')!;
+    document.body.append(fixture.nativeElement);
+    onTestFinished(() => fixture.nativeElement.remove());
+    fixture.componentRef.setInput('autofocus', true);
+    fixture.componentRef.setInput('readOnly', true);
+    fixture.detectChanges();
+    app.blur();
+    fixture.componentRef.setInput('readOnly', false);
+    fixture.detectChanges();
+    expect(document.activeElement?.getAttribute('role')).toBe('application');
   });
 });

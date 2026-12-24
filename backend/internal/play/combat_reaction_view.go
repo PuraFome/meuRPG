@@ -575,7 +575,10 @@ func (wv *windowView) statesAtRoll() map[string][]playdb.CombatantState {
 	return withAuras(statesOf(wv.d.states), wv.d.cs, &wv.v, wv.asleep)
 }
 
-// ownerAnswers says the viewer's player answers the window of the reactor they own: not the dismount of a creature, which is the master's.
+// ownerAnswers says the viewer's player answers the window of the reactor they own: not a creature's dismount nor its effect's
+// save, which are the master's.
 func (wv *windowView) ownerAnswers(w playdb.ReactionWindow, reactor *playdb.Combatant) bool {
-	return reactor != nil && wv.v.owns(*reactor) && (reaction.Kind(w.Kind) != reaction.Dismount || !isCreature(*reactor))
+	kind := reaction.Kind(w.Kind)
+	masters := kind == reaction.Dismount || kind == reaction.EffectSave
+	return reactor != nil && wv.v.owns(*reactor) && (!masters || !isCreature(*reactor))
 }

@@ -3,11 +3,11 @@ import {
   Component,
   computed,
   effect,
+  ElementRef,
   inject,
   input,
   output,
   signal,
-  untracked,
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -21,6 +21,8 @@ import {
   type GetTurnOptionsResponse,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { type Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import { NpcFigure } from './npc-figure';
+import { AttackFigure } from '../attack-figure/attack-figure';
 import { RechargeNotice } from './recharge-notice';
 import { SunlightNotice } from './sunlight-notice';
 import { StatBlockLoad } from './stat-block-load';
@@ -54,6 +56,15 @@ import { MultiRoll } from '../../../../shared/multi-roll/multi-roll';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { MasterSpend } from '../theatre/master-spend';
 import { RollModePicker } from '../roll-mode/roll-mode-picker';
+import { runBusy } from '../../../../shared/sheet/run-busy';
+import { TabList } from '../../../../shared/tab-list/tab-list';
+import { NpcCardMemory } from './npc-card-memory';
+import { NpcSpells } from './npc-spells';
+import { NpcStandard } from './npc-standard';
+import { NpcStatus } from './npc-status';
+import { NpcNumbers } from './npc-numbers';
+import { NpcResult } from './npc-result';
+import { NpcTabs } from './npc-tabs';
 import { AttackAim } from './attack-aim';
 import { AimWords } from './aim-words';
 import { AttackChoice } from './attack-choice';
@@ -63,7 +74,6 @@ import { NpcRollMode } from './npc-mode';
 import {
   D20_FIELDS,
   type LastRoll,
-  areaSpellsOf,
   attackShow,
   breaksRule,
   notesOf,
@@ -74,12 +84,11 @@ import {
   onlyHealing,
   rollWhyOf,
   rollableAttacks,
-  statsOf,
 } from './npc-card-view';
+import { onChange } from './on-change';
 import { MultiattackTurn } from './multiattack';
 import { DUPLICATE_REFUSAL } from '../../../../core/combat/duplicates';
 import { DuplicateDie } from '../duplicates/duplicate-die';
-import { DuplicatesLine } from '../duplicates/duplicates-line';
 import { DuplicatesState, targetsNow } from '../duplicates/duplicates-state';
 import { NpcCardMenu } from './npc-card-menu';
 import { PendingDamages } from './pending-damages';
@@ -104,6 +113,7 @@ import { SqueezedMark } from '../squeezed-mark/squeezed-mark';
     SqueezedMark,
     AimWords,
     AttackChoice,
+    AttackFigure,
     CombatantTags,
     CombatantToken,
     CreatureActions,
@@ -113,8 +123,12 @@ import { SqueezedMark } from '../squeezed-mark/squeezed-mark';
     MatIconModule,
     MatSelectModule,
     DuplicateDie,
-    DuplicatesLine,
     NpcCardMenu,
+    NpcNumbers,
+    NpcResult,
+    NpcSpells,
+    NpcStandard,
+    NpcStatus,
     PendingDamages,
     Portrait,
     RageStatus,
@@ -124,11 +138,14 @@ import { SqueezedMark } from '../squeezed-mark/squeezed-mark';
     RollModePicker,
     RollPicker,
     RuleLine,
+    TabList,
   ],
   templateUrl: './npc-card.html',
   styleUrl: './npc-card.scss',
 })
 export class NpcCard {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly spells = viewChild(NpcSpells);
   private readonly api = inject(CombatClient);
   private readonly animator = inject(RollAnimator);
   private readonly warning = inject(MasterWarning);
@@ -157,8 +174,10 @@ export class NpcCard {
   readonly offerOpen = input(false);
   /** "Oferecer ataque de oportunidade": the page opens the form. */
   readonly offer = output<void>();
-  /** "Conjurar" on an NPC's area spell placed on the map: the page opens the master's picker (PM-02d state 11). */
-  readonly castArea = output<string>();
+  /** A row of the NPC's spells was tapped: the cast reference (`castRefOf`). */
+  readonly castSpell = output<string>();
+  /** "Ajudar" or "Esconder-se" of "Ações padrão": the page opens the sheet for the NPC. */
+  readonly standardSheet = output<string>();
   /** "Usar" on a creature's action with a shape, on a map: the page opens the picker of the area and answers with what the action did. */
   readonly creatureArea = output<CreatureAreaRequest>();
   /** A damage was applied or discarded (`PendingDamages`): the page keeps the card for its note. */
@@ -208,38 +227,38 @@ export class NpcCard {
   protected readonly attack = computed(
     () => this.attacks().find((a) => a.key === this.attackKey()) ?? null,
   );
+  protected readonly figure = new NpcFigure({
+    subjectId: () => this.subject().id,
+    attacks: () => this.attacks(),
+    attack: () => this.attack(),
+    target: () => this.aim.target(),
+    tapped: () => (this.key = newKey()),
+  });
   protected readonly targets = computed(
     () =>
       this.options()?.attackTargets.find((t) => t.attackKey === this.attackKey())?.targets ?? [],
   );
-  /** The subject's own damages: the master's options list the whole fight's, and the others' are drawn over the turn. */
+  /** The subject's own damages: the options list the whole fight's. `waiting` leaves out the applied one, which holds nothing. */
   protected readonly own = computed(() => ownDamages(this.options(), this.subject().id));
-  /** Those that wait: the applied one a take-out could undo holds nothing back. */
   protected readonly pendings = computed(() => this.own().waiting);
   /** What heads the card of one who is not an NPC: "Cura" when all that waits is healing. */
   protected readonly owedWord = computed(() => (onlyHealing(this.pendings()) ? 'Cura' : 'Dano'));
-  /** The NPC's spells whose area is placed on the map (none without a map): each one a "Conjurar" for the master's picker. */
-  protected readonly areaSpells = computed(() => areaSpellsOf(this.options(), this.theatre()));
   /** A hit whose damage is still to roll or to apply holds the attacker's next attack: the server refuses it too. */
   protected readonly rollWhy = computed(() => rollWhyOf(this.options(), this.pendings()));
-  /**
-   * Every condition `rollAttack` checks, in one place: the picker's buttons are off exactly when a roll would be refused,
-   * so a "Confirmar" that looks enabled is never dropped (the attack, the target and the reason can change under the card
-   * when the turn's options are read again, e.g. right after the turn passes).
-   */
+  // Every condition `rollAttack` checks, in one place, so a "Confirmar" that looks enabled is never dropped: the attack, the
+  // target and the reason can change under the card when the turn's options are read again, e.g. after the turn passes.
   protected readonly canRoll = computed(
     () =>
       !!this.attack() && !!this.targetId() && !this.busy() && !this.rollWhy() && this.mode.ready(),
   );
   /** The damage of the attack just rolled shows inside its result box. */
-  protected readonly inBox = computed(() => {
-    const id = this.last()?.pending?.id;
-    return this.pendings().filter((p) => p.id === id);
-  });
-  protected readonly others = computed(() => {
-    const id = this.last()?.pending?.id;
-    return this.pendings().filter((p) => p.id !== id && !this.creatureDamageIds().includes(p.id));
-  });
+  protected readonly inBox = computed(() => this.pendings().filter((p) => this.isLast(p.id)));
+  protected readonly others = computed(() =>
+    this.pendings().filter((p) => !this.isLast(p.id) && !this.creatureDamageIds().includes(p.id)),
+  );
+  private isLast(id: string): boolean {
+    return this.last()?.pending?.id === id;
+  }
   protected readonly turn = new MultiattackTurn({
     id: () => this.subject().id,
     block: () => this.block(),
@@ -247,7 +266,6 @@ export class NpcCard {
     economy: () => this.options()?.options?.economy,
     actionUsed: () => this.subject().actionUsed,
   });
-  protected readonly stats = computed(() => statsOf(this.subject(), this.theatre(), this.block()));
   protected readonly result = computed(() =>
     resultOf(
       this.last(),
@@ -257,6 +275,12 @@ export class NpcCard {
       this.attacks(),
     ),
   );
+  protected readonly tabs = new NpcTabs(inject(NpcCardMemory), {
+    encounterId: () => this.encounter().id,
+    subject: () => this.subject(),
+    npc: () => this.isNpc(),
+    options: () => this.options(),
+  });
   private readonly aim = new AttackAim({
     targets: () => this.targets(),
     encounter: () => this.encounter(),
@@ -266,7 +290,7 @@ export class NpcCard {
   protected readonly targetId = this.aim.id;
   /** What the roll breaks, said before it is sent. */
   protected readonly ruleLine = computed(() =>
-    ruleLineOf(this.options(), this.attackKey(), this.aim.target()),
+    ruleLineOf(this.options(), this.attackKey(), this.aim.target(), this.encounter()),
   );
   /** What the roll buttons point to: the rule's line and the duplicates' notice. */
   protected readonly rollNotes = computed(() => notesOf(this.ruleLine(), this.dups.describedBy()));
@@ -289,55 +313,22 @@ export class NpcCard {
 
   constructor() {
     // Each new turn starts clean, with the first attack and the first target.
-    let turnOf = '';
-    effect(() => {
-      const id = this.subject().id;
-      if (id !== turnOf) {
-        turnOf = id;
-        untracked(() => {
-          this.typing.set(false);
-          this.aim.release();
-          this.last.set(null);
-          this.error.set('');
-        });
-      }
+    const turnOf = () => this.subject().id;
+    onChange(turnOf, () => {
+      this.typing.set(false);
+      this.aim.release();
+      this.last.set(null);
+      this.error.set('');
     });
     // "Desfazer última ação" took back an action: the result card of the last roll may be that action, so it goes.
-    let undoneSeen = this.undone.count();
-    effect(() => {
-      const n = this.undone.count();
-      if (n !== undoneSeen) {
-        undoneSeen = n;
-        untracked(() => {
-          this.last.set(null);
-          this.turn.restart();
-        });
-      }
+    onChange(this.undone.count, () => {
+      this.last.set(null);
+      this.turn.restart();
     });
     // The creature's Multiattack: read its stat block once per kind.
-    effect(() => {
-      const key = this.subject().bestiaryCreatureKey ?? '';
-      const campaignId = this.campaignId();
-      untracked(() => {
-        this.statBlock.reset(!!key);
-        this.turn.routineIdx.set(0);
-        if (key) {
-          this.statBlock.read(this.creatures, campaignId, key, () =>
-            untracked(() => this.subject().bestiaryCreatureKey ?? ''),
-          );
-        }
-      });
-    });
-    // A new turn (no attack counted, the action free) starts the routine again.
-    effect(() => {
-      if (
-        this.turn.made() === 0 &&
-        !this.subject().actionUsed &&
-        untracked(() => this.turn.ended())
-      ) {
-        this.turn.restart();
-      }
-    });
+    const kind = () => this.subject().bestiaryCreatureKey ?? '';
+    this.statBlock.follow(this.creatures, this.campaignId, kind, () => this.turn.routineIdx.set(0));
+    this.turn.follow();
     effect(() => {
       const keys = this.attacks().map((a) => a.key);
       if (!keys.includes(this.attackKey())) {
@@ -346,6 +337,15 @@ export class NpcCard {
       }
     });
     this.aim.follow();
+  }
+
+  /** After a cast's sheet closes: focus back to the spell's row, else its level's button, else the "Magias" tab. */
+  focusSpell(ref: string): void {
+    if (!this.spells()?.focusRow(ref)) {
+      this.host.nativeElement
+        .querySelector<HTMLElement>(`#${this.tabs.buttonId('spells')}`)
+        ?.focus();
+    }
   }
 
   /** Another target or attack: the roll mode and the request key are its own. */
@@ -386,17 +386,11 @@ export class NpcCard {
     if (this.busy() || this.turnBusy()) {
       return;
     }
-    this.busy.set(true);
-    this.error.set('');
-    try {
-      this.state().apply(
-        await this.api.moves.standUp(this.campaignId(), this.encounter().id, this.subject().id),
-      );
-    } catch (err) {
-      this.error.set(combatErrorMessage(err, 'levantar'));
-    } finally {
-      this.busy.set(false);
-    }
+    const ids = [this.campaignId(), this.encounter().id, this.subject().id] as const;
+    const stand = async () => this.state().apply(await this.api.moves.standUp(...ids));
+    await runBusy(this.busy, this.error, stand, (err) =>
+      this.error.set(combatErrorMessage(err, 'levantar')),
+    );
   }
 
   private async rollAttack(
@@ -424,6 +418,7 @@ export class NpcCard {
     this.error.set('');
     // The turn may move while the warning is open: the result is the creature's that rolled.
     const attackerId = this.subject().id;
+    const answered = this.figure.answered(a);
     try {
       const res = await sendNpcAttack(this.warning, this.api, {
         campaignId: this.campaignId(),
@@ -435,11 +430,13 @@ export class NpcCard {
         die,
         mode: this.mode.choice(),
         key: this.key,
+        figure: this.figure.sent(a),
         duplicateFace: dup,
       });
       if (res === RULE_CANCELLED) {
         return;
       }
+      answered();
       this.key = newKey();
       this.dups.succeeded(target);
       this.state().apply(res.encounter);

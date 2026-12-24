@@ -36,18 +36,20 @@ export function optionOfRef(spells: readonly SpellOption[], ref: string): SpellO
 /**
  * The targets the turn lists for an option of the spells. The server lists one entry per enabled option of a spell, in the
  * order of the options (the class's first, then the grants), so the entry is the n-th of its key, n being the place of the
- * option among the enabled ones of that key. `undefined` for an option that is not enabled or has no entry.
+ * option among the enabled ones of that key. `undefined` for an option that is not enabled or has no entry. `listed` says
+ * which options have an entry, where the server lists more than the enabled ones (the master's, for an NPC).
  */
 export function targetsOfOption(
   spells: readonly SpellOption[],
   targets: readonly SpellTargets[],
   option: SpellOption | undefined,
+  listed: (s: SpellOption) => boolean = (s) => s.enabled,
 ): SpellTargets | undefined {
   const key = option?.spell?.key;
-  if (!option || !key || !option.enabled) {
+  if (!option || !key || !listed(option)) {
     return undefined;
   }
-  const n = spells.filter((s) => s.enabled && s.spell?.key === key).indexOf(option);
+  const n = spells.filter((s) => listed(s) && s.spell?.key === key).indexOf(option);
   return n < 0 ? undefined : targets.filter((t) => t.spellKey === key)[n];
 }
 
@@ -56,6 +58,7 @@ export function targetsOfRef(
   spells: readonly SpellOption[],
   targets: readonly SpellTargets[],
   ref: string,
+  listed?: (s: SpellOption) => boolean,
 ): SpellTargets | undefined {
-  return targetsOfOption(spells, targets, optionOfRef(spells, ref));
+  return targetsOfOption(spells, targets, optionOfRef(spells, ref), listed);
 }

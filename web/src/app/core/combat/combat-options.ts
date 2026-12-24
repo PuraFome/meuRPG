@@ -269,13 +269,13 @@ export function isMelee(attack: Attack): boolean {
 }
 
 /** "+6 para acertar · 1d10 de fogo · alcance 36 m". */
-export function attackDetail(attack: Attack, reach = false): string {
+export function attackDetail(attack: Attack, reach = false, noDamage = ''): string {
   // A cantrip that asks for a saving throw has no roll to hit: it has a DC.
   const bonus =
     attack.saveDc > 0
       ? `CD ${attack.saveDc}`
       : `${attack.attackBonus < 0 ? '−' : '+'}${Math.abs(attack.attackBonus)} para acertar`;
-  return tight(joinDots([bonus, damageText(attack), rangeText(attack, reach)]));
+  return tight(joinDots([bonus, damageText(attack) || noDamage, rangeText(attack, reach)]));
 }
 
 /**

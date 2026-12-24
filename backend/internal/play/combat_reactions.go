@@ -116,7 +116,7 @@ func (s *Service) openHit(ctx context.Context, c *combatTx, cs []playdb.Combatan
 		DiceCount: clamp32(count, 0, 100), CriticalMax: clamp32(fixed, 0, 10000), CriticalMaxRule: critical && c.rules.CriticalMaxPlusRoll,
 		DiceSides: clamp32(dmg.Sides, 0, 100), DiceBonus: clamp32(dmg.Bonus, -1000, 1000),
 		DamageType: dmg.DamageType, CreatedAt: c.now, AttackTotal: &total, AttackArmorClass: new(clamp32(acSum, 0, math.MaxInt32)),
-		ExtraDice: clamp32(extraDice, 0, critdice.MaxExtraDice), SavageDice: clamp32(savageDice, 0, 1),
+		ExtraDice: clamp32(extraDice, 0, critdice.MaxExtraDice), SavageDice: clamp32(savageDice, 0, 1), Figure: storedFigure(dmg.Figure),
 	})
 	if err != nil {
 		return playdb.PendingDamage{}, fmt.Errorf("open the pending damage: %w", err)

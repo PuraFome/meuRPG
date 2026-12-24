@@ -742,7 +742,7 @@ func doorMoverOf(ground grid.Terrain, ev actionEvent, cs []playdb.Combatant) doo
 }
 
 // combatantIDs lists the combatants an event is about: who did it, who it was done
-// to, every target of a spell or of a damage that settled several, and every creature a Feather Fall saved.
+// to, the creature a Help is aimed at, every target of a spell or of a damage that settled several, and every creature a Feather Fall saved.
 func (ev actionEvent) combatantIDs() []string {
 	var ids []string
 	add := func(id string) {
@@ -752,6 +752,7 @@ func (ev actionEvent) combatantIDs() []string {
 	}
 	add(ev.Actor)
 	add(ev.Target)
+	add(ev.Aimed)
 	for _, h := range ev.Hits {
 		if !h.HiddenAtCast { // the players' line never lists it: who sees it is no question of the line
 			add(h.Target)

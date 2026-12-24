@@ -3,6 +3,7 @@ import {
   type CreatureActionResult,
   type Encounter,
   type PreviewSpellAreaResponse,
+  type PreviewSpellZoneMoveResponse,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { type CombatClientBase } from './combat-client-base';
 import {
@@ -30,6 +31,7 @@ import {
 import type { Square } from './combat-grid';
 import { wallBody, type WallChoice } from './spell-wall';
 import { HeldRollAsked, heldOfferOf } from '../held-rolls/held-roll-offer';
+import { type ZoneMoveTarget, zoneMoveTarget } from './zone-move-target';
 
 /** The calls of spells: casting, previewing an area, the hidden creatures an area reached, and the zones a spell keeps. */
 export class CombatCastCalls {
@@ -185,26 +187,78 @@ export class CombatCastCalls {
     return need(res.encounter, 'ResolveHiddenReveal');
   }
 
-  /** `MoveSpellZone`: the caster moves an area that moves by an action (the master moves any zone). One key per move:
-   * the same zone and square again is a retry and keeps it; after the move worked the next one is new. */
+  /** `MoveSpellZone`: the caster moves an area that moves by hand (the master moves any zone, or with `byCaster` acts
+   * for the caster, past the rules he confirmed). `to` is a square of the map or, in a combat without one, the ids of
+   * who is in the new area. One key per move: the same zone and square, or the same people in any order, is a retry and keeps it; after the
+   * move worked the next one is new. */
   async moveSpellZone(
     campaignId: string,
     encounterId: string,
     zoneId: string,
-    origin: { col: number; row: number },
+    to: ZoneMoveTarget,
+    byCaster = false,
+    confirmedRules?: readonly MasterRule[],
   ): Promise<Encounter> {
+    const { body, print } = zoneMoveTarget(to);
     const res = await this.base.keyed(
-      ['moveSpellZone', campaignId, encounterId, zoneId, origin.col, origin.row],
-      (sent) =>
+      ['moveSpellZone', campaignId, encounterId, zoneId, ...print, byCaster],
+      (sent, rules) =>
         this.base.client.moveSpellZone({
           campaignId,
           encounterId,
           zoneId,
-          origin: { col: origin.col, row: origin.row },
+          ...body,
+          idempotencyKey: sent,
+          ...(byCaster ? { byCaster } : {}),
+          ...confirmedBody(rules),
+        }),
+      undefined,
+      confirmedRules,
+    );
+    return need(res.encounter, 'MoveSpellZone');
+  }
+
+  /** `PreviewSpellZoneMove`: where `MoveSpellZone` would leave the sphere and whom it would hit, writing nothing. */
+  async previewSpellZoneMove(
+    campaignId: string,
+    encounterId: string,
+    zoneId: string,
+    to: { col: number; row: number },
+    byCaster = false,
+  ): Promise<PreviewSpellZoneMoveResponse> {
+    return this.base.client.previewSpellZoneMove({
+      campaignId,
+      encounterId,
+      zoneId,
+      origin: { col: to.col, row: to.row },
+      ...(byCaster ? { byCaster } : {}),
+    });
+  }
+
+  /** `SetSpellZoneMembers` (master only, a combat without a map): the whole new list of who is in the area, and the
+   * list the edit read. The same zone and lists again is a retry and keeps its key. */
+  async setSpellZoneMembers(
+    campaignId: string,
+    encounterId: string,
+    zoneId: string,
+    members: readonly { combatantId: string; near: boolean }[],
+    seen: readonly { combatantId: string; near: boolean }[],
+  ): Promise<Encounter> {
+    const print = (list: readonly { combatantId: string; near: boolean }[]) =>
+      list.map((m) => `${m.combatantId}${m.near ? '~' : ''}`).join(',');
+    const res = await this.base.keyed(
+      ['setSpellZoneMembers', campaignId, encounterId, zoneId, print(members), print(seen)],
+      (sent) =>
+        this.base.client.setSpellZoneMembers({
+          campaignId,
+          encounterId,
+          zoneId,
+          members: members.map((m) => ({ ...m })),
+          seen: seen.map((m) => ({ ...m })),
           idempotencyKey: sent,
         }),
     );
-    return need(res.encounter, 'MoveSpellZone');
+    return need(res.encounter, 'SetSpellZoneMembers');
   }
 
   /** `EndSpellZone`: the master ends a zone (a concentration that ended outside the app). */

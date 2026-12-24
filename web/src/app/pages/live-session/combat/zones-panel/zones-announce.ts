@@ -10,7 +10,7 @@ function list(one: string, many: string, zones: readonly ZoneNote[]): string {
   if (zones.length === 0) {
     return '';
   }
-  const names = zones.map((z) => `${z.letter}, ${z.label}`).join('; ');
+  const names = zones.map((z) => (z.letter ? `${z.letter}, ${z.label}` : z.label)).join('; ');
   return zones.length === 1 ? `${one}: ${names}.` : `${many}: ${names}.`;
 }
 

@@ -219,8 +219,8 @@ type combatTx struct {
 	castID    string
 	// hits is what the change knows of the effects its hits leave (attack_hit_effect.go).
 	hits hitBook
-	// roller is whose roll opens windows now; lateAnswer says the change lands a save kept from an earlier cast, and unheard
-	// that it answers a window that holds nothing (combat_quiet_save.go).
+	// roller is whose roll opens windows now; lateAnswer says the change lands a save kept from an earlier cast or the damage
+	// of an area (markUnseen), and unheard that it answers a window that holds nothing (combat_quiet_save.go).
 	roller              string
 	lateAnswer, unheard bool
 	// dealer is who dealt the damage that is landing, empty for one with no attacker.
@@ -276,6 +276,7 @@ type combatTx struct {
 	// hpBefore is the hit points of the combatants before an undoable change, to keep what it left (Holds).
 	hpBefore      map[string]hpState
 	endedEffects  []playdb.CombatantState
+	endedHolds    []playdb.CombatHold // the grapples the change ended (pruneHolds)
 	endedLines    []string
 	followUps     []effectRef
 	followUpLines []string
@@ -710,7 +711,7 @@ func (s *Service) settleRest(ctx context.Context, c *combatTx) error {
 		return err
 	}
 	// A grapple ends when its grappler is incapacitated or the grappled creature leaves its reach.
-	if err := s.pruneHolds(ctx, c); err != nil {
+	if err := s.pruneHolds(ctx, c, ""); err != nil {
 		return err
 	}
 	// The reaction windows that stopped being valid close, what the ones that are all answered held goes on, and the
@@ -722,10 +723,16 @@ func (s *Service) settleRest(ctx context.Context, c *combatTx) error {
 	// with its concentration, and the concentration with the held spell. The windows of the rows that stopped waiting
 	// close now (readiedGone), so the table does not wait for them.
 	ended, err := settleReadied(ctx, c)
-	if err != nil || !ended {
+	if err != nil {
 		return err
 	}
-	return s.settleReactions(ctx, c)
+	if ended {
+		if err := s.settleReactions(ctx, c); err != nil {
+			return err
+		}
+	}
+	// A hit with no damage that no window holds any more closes, and what follows it is offered (combat_attack_empty.go).
+	return s.closeEmptyHits(ctx, c)
 }
 
 // record writes the change's event and keeps in the result what the handlers and the log
@@ -758,7 +765,7 @@ func withEndedEffects(c *combatTx, payload any) any {
 	if !ok || !slices.Contains(undoableKinds, c.kind) {
 		return payload
 	}
-	ev.MadeHold = c.madeHold
+	ev.MadeHold, ev.EndedHolds = c.madeHold, c.endedHolds
 	if len(c.endedEffects) > 0 {
 		ev.Restore, ev.EndedLines, ev.FollowUps, ev.FollowUpLines = c.endedEffects, c.endedLines, c.followUps, c.followUpLines
 		ev.TempCleared = c.tempCleared

@@ -4,7 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 let nextId = 0;
 
 /**
- * "Escondidos no início" (E10-08 state 4, E10-09 state 7): a real `role="switch"` named by its label and described by
+ * "Escondidos no início" (E10-08 state 4): a real `role="switch"` named by its label and described by
  * the hint, with the word "Ligado" / "Desligado" and a check in the handle, so the state never rests on colour alone. The
  * parent owns the state.
  */

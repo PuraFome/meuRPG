@@ -18,6 +18,10 @@ import {
   nobodyText,
   outOfRangeText,
   shapeText,
+  nearBeforeHint,
+  stepOneTitle,
+  nearWords,
+  occupiedText,
 } from './area-text';
 
 const plain = (t: string) => t.replace(/ /g, ' ');
@@ -56,6 +60,20 @@ describe('what the area picker says', () => {
     ).toBe(
       'Toque no mapa ou arraste para escolher o ponto. A esfera tem 6 m de raio (4 quadrados).',
     );
+  });
+
+  it('says how to place a square, with its side in squares', () => {
+    expect(
+      plain(
+        beforeHint(AreaPlacement.POINT, { shape: SpellAreaShape.CUBE, sizeFt: 20, widthFt: 0 }),
+      ),
+    ).toBe('Toque no mapa ou arraste para escolher o ponto. A área tem 6 m de lado (4 quadrados).');
+  });
+
+  it('titles the first step by whether the area stays on the map', () => {
+    expect(stepOneTitle(AreaPlacement.POINT, true)).toBe('Onde ela aparece');
+    expect(stepOneTitle(AreaPlacement.POINT, false)).toBe('Onde ela explode');
+    expect(stepOneTitle(AreaPlacement.DIRECTION, true)).toBe('Para onde?');
   });
 
   it('refuses a point out of range with the range and the distance', () => {
@@ -121,6 +139,19 @@ describe('what the area picker says', () => {
     expect(thunder[0].mark).toBeNull();
   });
 
+  it('writes no cover for a cast that hits nobody, and keeps the distance', () => {
+    const [row] = areaRows(
+      [target({ cover: CoverDegree.HALF, coverSource: CoverSource.MAP })],
+      true,
+      'Sabedoria',
+      AreaPlacement.POINT,
+      true,
+    );
+    expect(row.cover).toBe('');
+    expect(row.mark).toBeNull();
+    expect(plain(row.distance)).toBe('a 3,0 m do ponto');
+  });
+
   it("counts the master's hidden ones, and only what a player sees for a player", () => {
     expect(plain(countText([target({}), target({ hidden: true })]))).toBe(
       '2 criaturas · 1 escondida',
@@ -138,5 +169,38 @@ describe('what the area picker says', () => {
 
   it('says a released readied spell spends only the reaction: its slot went at Ready (#857)', () => {
     expect(nobodyText(true, 3, false, true).rest).toBe('A magia gasta a sua reação mesmo assim.');
+  });
+});
+
+describe('the words of a sphere with squares near it', () => {
+  const plainText = (t: string) => t.replace(/\u00a0/g, ' ');
+
+  it('says it across, asks for a free square and says when the save comes', () => {
+    const ball = { shape: SpellAreaShape.SPHERE, sizeFt: 5, widthFt: 0 };
+    expect(plainText(shapeText(ball, true))).toBe('esfera de 1,5 m');
+    expect(plainText(shapeText(ball))).toBe('esfera de 1,5 m de raio');
+    expect(plainText(nearBeforeHint(60))).toBe('Toque num espaço livre a até 18 m de você.');
+    expect(plainText(nearWords(5)!.note)).toBe(
+      'Quem terminar o turno a até 1,5 m da esfera faz o teste.',
+    );
+    expect(nearWords(0)).toBeNull();
+  });
+
+  it('names who holds a square, one or more', () => {
+    expect(plainText(occupiedText(['Goblin 1', 'Bento']))).toBe(
+      'Goblin 1 e Bento estão nesse espaço. Escolha um espaço livre.',
+    );
+  });
+
+  it('says on each row that the creature is near the sphere, the caster too', () => {
+    const targets = [
+      create(AreaTargetSchema, { combatantId: 'g2', label: 'Goblin 2', distanceFt: 30 }),
+      create(AreaTargetSchema, { combatantId: 'b', label: 'Brisa', self: true }),
+    ];
+    const rows = areaRows(targets, true, 'Destreza', AreaPlacement.POINT, true, 5);
+    expect(rows.map((r) => [plainText(r.distance), r.cover])).toEqual([
+      ['a 1,5 m da esfera', ''],
+      ['a 1,5 m da esfera', ''],
+    ]);
   });
 });

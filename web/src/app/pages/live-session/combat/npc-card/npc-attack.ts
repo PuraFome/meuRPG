@@ -1,5 +1,5 @@
 import type { Encounter, TargetInReach } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import type { Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
+import type { Attack, DamageFigureKind } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import type { CombatClient } from '../../../../core/combat/combat-client';
 import type { AttackDie, ModeChoice, PairDie } from '../../../../core/combat/combat-client-types';
 import { combatSubject, RULE_CANCELLED } from '../../../../core/combat/rule-warning';
@@ -22,6 +22,8 @@ export interface NpcAttack {
   readonly die: AttackDie | PairDie;
   readonly mode: ModeChoice | undefined;
   readonly key: string;
+  /** The damage figure the master chose; unset for an attack that has none to choose. */
+  readonly figure?: DamageFigureKind;
   /** The typed d20 of the target's duplicates (Reflexos); 0 without one. */
   readonly duplicateFace: number;
 }
@@ -45,6 +47,7 @@ export function sendNpcAttack(warning: MasterWarning, api: CombatClient, a: NpcA
         a.mode,
       ] as const;
       const extras = {
+        ...(a.figure === undefined ? {} : { figure: a.figure }),
         ...(confirmedRules ? { confirmedRules } : {}),
         ...(a.duplicateFace ? { duplicateD20Face: a.duplicateFace } : {}),
       };

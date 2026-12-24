@@ -446,10 +446,10 @@ func (ev actionEvent) heardBy(v combatViewer) bool {
 	return v.master || (!ev.Secret && ev.seenByViewer(v) && !ev.Trap.addsNothingFor(v))
 }
 
-// names says the entry has the combatant as its actor, its target or one of its hits, or as a creature of a firing the viewer is given, or one a Feather Fall saved. These are the only fields the visibility rules
+// names says the entry has the combatant as its actor, its target, the creature a Help is aimed at or one of its hits, or as a creature of a firing the viewer is given, or one a Feather Fall saved. These are the only fields the visibility rules
 // read today; a rule that reads another combatant of the line (an area's caught list, a rider's target) must extend it.
 func (e *logEntry) names(id string, v combatViewer) bool {
-	if e.ev.Actor == id || e.ev.Target == id {
+	if e.ev.Actor == id || e.ev.Target == id || e.ev.Aimed == id {
 		return true
 	}
 	// A creature a firing caught: its being shown or hidden changes the line, but only for a viewer the line gives it to. One hidden
@@ -651,6 +651,7 @@ var logHandlers = map[string]logHandler{
 	eventLastingTriggered:        effectLine,
 	eventZoneTriggered:           (*logBuilder).zoneTriggered,
 	eventZoneMoved:               effectLine,
+	eventZoneMembersSet:          zoneMembersLine,
 	eventLastingVisibility:       effectLine,
 	eventExhaustion:              effectLine,
 	eventHitRider:                (*logBuilder).hitRider,
@@ -924,6 +925,9 @@ func (b *logBuilder) saveAnswered(e playdb.ListEncounterEventsRow, entry *logEnt
 func (b *logBuilder) hitRider(_ playdb.ListEncounterEventsRow, entry *logEntry) bool {
 	entry.kind = playv1.CombatLogKind_COMBAT_LOG_KIND_HIT_RIDER
 	r := entry.ev.Rider
+	if r != nil && r.Reminder { // closing a reminder is no line
+		return false
+	}
 	if r == nil || r.Pending == "" {
 		return true
 	}
@@ -1245,24 +1249,21 @@ func (e *logEntry) visibility(v combatViewer, byID map[string]playdb.Combatant, 
 // that left the combat is unknown now, and an entry about it would be anonymous: a player
 // does not get it either.
 func (e *logEntry) visibleToTable(v combatViewer, byID map[string]playdb.Combatant, actor, target playdb.Combatant) bool {
-	_, actorKnown := byID[e.ev.Actor]
-	_, targetKnown := byID[e.ev.Target]
-	known := (e.ev.Actor == "" || actorKnown) && (e.ev.Target == "" || targetKnown || e.kind == playv1.CombatLogKind_COMBAT_LOG_KIND_REACTION)
-	visible := !e.masterOnly && !e.ev.Secret && !actor.Hidden && !target.Hidden && known
+	visible := !e.masterOnly && !e.ev.Secret && !actor.Hidden && !target.Hidden && !byID[e.ev.Aimed].Hidden && e.combatantsKnown(byID)
 	if e.kind == playv1.CombatLogKind_COMBAT_LOG_KIND_REACTION && (e.ev.AttackerHidden || byID[e.ev.Target].Hidden) && !v.owns(actor) {
 		visible = false
 	}
 	return visible
 }
 
-// hitsVisible says that every target of a spell is a combatant the players may see. An
-// area the server placed leaves the hidden creatures it hit out of the line, not the line.
+// hitsVisible says that every target of a spell is a combatant the players may see. An area the server placed, or keeps
+// without a map, leaves the creatures hidden at the cast out of the line, not the line.
 func (e *logEntry) hitsVisible(byID map[string]playdb.Combatant) bool {
 	if e.ev.Placed {
 		return true
 	}
 	for _, h := range e.ev.Hits {
-		if hit, ok := byID[h.Target]; !ok || hit.Hidden {
+		if hit, ok := byID[h.Target]; !h.HiddenAtCast && (!ok || hit.Hidden) {
 			return false
 		}
 	}
@@ -1387,6 +1388,9 @@ func (e *logEntry) fill(c *logViewing, out *playv1.CombatLogEntry) bool {
 
 func (e *logEntry) fillEffect(c *logViewing, out *playv1.CombatLogEntry) bool {
 	c.names.s.effectLogView(c.ctx, e, out, c.v, c.byID, c.names.campaignID)
+	if m := e.ev.ZoneMembers; m != nil { // the master's line alone (zoneMembersLine)
+		out.ZoneMembers = m.Line()
+	}
 	e.awaitedDamage(c, out.Effect)
 	return true
 }
@@ -1585,7 +1589,7 @@ func (e *logEntry) fillAttack(c *logViewing, out *playv1.CombatLogEntry) bool {
 	if len(e.stopped) > 0 || len(e.parried) > 0 { // Escudo or a Parry stopped it: a miss, with no damage
 		out.Outcome = playv1.AttackOutcome_ATTACK_OUTCOME_MISS
 		out.StoppedByReaction = len(e.stopped) > 0 || v.master // a player is not told a reaction did it (RN-20)
-	} else if e.ev.Pending != "" {
+	} else if e.ev.Pending != "" && !e.ev.NoDamage {
 		out.Damage = e.attackDamage(c, c.dice, out)
 	}
 	return true
@@ -1688,7 +1692,7 @@ func (e *logEntry) fillRemoval(c *logViewing, out *playv1.CombatLogEntry) bool {
 
 func (e *logEntry) fillSpell(c *logViewing, out *playv1.CombatLogEntry) bool {
 	out.Spell = e.spellView(c.v, c.byID)
-	out.Spell.ZoneLaid = c.v.readsZoneLaid() && zonedef.Laid(c.ctx, e.ev.Key, e.ev.Placed, e.ev.Failed, c.names.rulesContent)
+	out.Spell.ZoneLaid = c.v.readsZoneLaid() && zonedef.Laid(c.ctx, e.ev.Key, e.ev.keptArea(), e.ev.Failed, c.names.rulesContent)
 	out.FavorTextPt = favorLine(e.ev, c.v, c.actor)
 	out.CreatureAction = e.creatureActionView(c.v, c.byID)
 	return true

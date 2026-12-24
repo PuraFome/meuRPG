@@ -80,7 +80,7 @@ type anaHero struct {
 
 var anaWizard = anaHero{class: "class:wizard", level: 5, known: anaWizardSpells, spells: anaWizardSpells}
 
-var anaWizardSpells = []string{"spell:fog-cloud", "spell:darkness", "spell:web", "spell:moonbeam", "spell:stinking-cloud"}
+var anaWizardSpells = []string{"spell:fog-cloud", "spell:darkness", "spell:web", "spell:moonbeam", "spell:stinking-cloud", "spell:flaming-sphere"}
 
 // newZoneTableAs is newZoneTableOf with Ana's character of the class given.
 func newZoneTableAs(t *testing.T, caster *hiddenCaster, ana anaHero) *zoneTable {
@@ -856,6 +856,7 @@ func TestTheMastersCallsOfAZoneReachNoPlayer(t *testing.T) {
 		{"spell:web", "master_webs", 2},
 		{"spell:moonbeam", "master_moonlight", 2},
 		{"spell:stinking-cloud", "master_breath", 3},
+		{"spell:flaming-sphere", "master_sphere_light", 2},
 	} {
 		t.Run(row.spell, func(t *testing.T) { requireCallIsTheMastersAlone(t, row.spell, row.call, row.slot) })
 	}

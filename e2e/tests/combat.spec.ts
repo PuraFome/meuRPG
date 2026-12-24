@@ -1,4 +1,4 @@
-import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { expect, type Locator, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { test } from './diagnostics';
 
 import {
@@ -621,6 +621,20 @@ test('numa tela de 320 × 568: a pergunta de encerrar cabe numa linha por botão
 // Retomar o Fôlego and the opportunity attack.
 
 const casting = { sheet: pensantusCasting };
+
+/**
+ * Teia keeps its area, so on a map the sheet opens on it: the arrows put the point on open floor, up and left of Pensantus,
+ * where nobody stands, and "Confirmar local" reads who is inside.
+ */
+async function placeWebOnOpenFloor(sheet: Locator): Promise<void> {
+  const map = sheet.getByRole('application', { name: 'Mapa: escolha o ponto da Teia' });
+  await expect(map).toBeFocused();
+  for (const key of ['ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowLeft', 'ArrowLeft']) {
+    await map.press(key);
+  }
+  await map.press('Enter');
+  await sheet.getByRole('button', { name: 'Confirmar local' }).click();
+}
 const vitalsOf = async (m: Page, campaignId: string, label: string) =>
   (await getEncounterRPC(m, campaignId)).combatants.find((c) => c.label === label)!;
 
@@ -901,9 +915,9 @@ test('condições e concentração: o mestre marca no menu, o jogador vê as eti
     await openActionTab(p, 'Magias');
     await p.getByRole('button', { name: 'Conjurar Teia' }).click();
     const sheet = p.getByRole('dialog', { name: 'Conjurar Teia' });
-    await sheet.getByRole('button', { name: 'Conjurar Teia' }).click();
-    // Nobody is ticked: PM-02b asks in place first, and the spell still spends the slot and the action.
-    await expect(sheet.getByText('Ninguém está marcado.')).toBeVisible();
+    await placeWebOnOpenFloor(sheet);
+    // Nobody is in the area: PM-02b asks in place first, and the spell still spends the slot and the action.
+    await expect(sheet.getByText('Ninguém que você vê está na área.')).toBeVisible();
     await sheet.getByRole('button', { name: 'Conjurar mesmo assim' }).click();
     await expect(sheet.getByText('Você está concentrado em Teia.')).toBeVisible();
     await expect(sheet.getByText('Sua ação foi usada.')).toBeVisible();
@@ -934,8 +948,8 @@ test('o mestre aplica outro valor de dano, e o lembrete da concentração mostra
     // Pensantus concentrates on Teia, then the captain hits him with a critical (Escudo never stops it).
     await openActionTab(p, 'Magias');
     await p.getByRole('button', { name: 'Conjurar Teia' }).click();
-    await p.getByRole('dialog').getByRole('button', { name: 'Conjurar Teia' }).click();
-    await p.getByRole('dialog').getByRole('button', { name: 'Conjurar mesmo assim' }).click(); // nobody ticked: PM-02b asks in place
+    await placeWebOnOpenFloor(p.getByRole('dialog'));
+    await p.getByRole('dialog').getByRole('button', { name: 'Conjurar mesmo assim' }).click(); // nobody inside: PM-02b asks in place
     await p.getByRole('button', { name: 'Voltar à sua vez' }).click();
     await p.getByRole('button', { name: 'Encerrar turno' }).click();
     const card = m.getByRole('region', { name: /^(Ações do|Vez do) Capitão Goblin$/ });
@@ -1407,6 +1421,7 @@ test('"Perguntar a cada vez": a Bola de Fogo segura o turno, o mestre vê a áre
     const map = sheet.getByRole('application', { name: 'Mapa: escolha o ponto da Bola de Fogo' });
     await map.press('c');
     await sheet.getByRole('listbox', { name: 'Centrar em…' }).getByRole('option', { name: /Goblin 1/ }).click();
+    await expect(sheet.getByText(/Ponto a\s+10,5\s+m de você/)).toBeVisible();
     // The focus comes back to the map once the picked point is drawn: only then does Enter confirm it.
     await expect(map).toBeFocused();
     await map.press('Enter');

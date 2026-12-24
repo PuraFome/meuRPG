@@ -30,7 +30,9 @@ import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { AreaMap } from '../../../../shared/area-picker/area-map';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { SheetFrame } from '../../../../shared/sheet/sheet-frame/sheet-frame';
-import { MasterAreaCast, type MasterAreaCastData } from './master-area-cast';
+import { MasterAreaCast } from './master-area-cast';
+import type { MasterAreaCastData } from './master-area-cast-data';
+import { nextTurn } from '../../../../../test-settle';
 
 const plain = (t: string | null | undefined) =>
   (t ?? '')
@@ -118,6 +120,7 @@ async function open(
   over: {
     refuse?: boolean;
     castRefusal?: unknown;
+    targets?: MasterAreaCastData['targets'];
     pool?: Pool;
     nobody?: boolean;
     warns?: 'confirm' | 'cancel';
@@ -159,12 +162,14 @@ async function open(
     level: pool ? 1 : 3,
     slot: null,
     economy: ActionEconomy.REACTION,
-    targets: create(SpellTargetsSchema, {
-      placement: AreaPlacement.POINT,
-      areaShape: SpellAreaShape.SPHERE,
-      areaSizeFt: 20,
-      rangeFt: 150,
-    }),
+    targets:
+      over.targets ??
+      create(SpellTargetsSchema, {
+        placement: AreaPlacement.POINT,
+        areaShape: SpellAreaShape.SPHERE,
+        areaSizeFt: 20,
+        rangeFt: 150,
+      }),
     map: {
       image: { url: 'c.png', width: 1200, height: 800 },
       mapName: 'Cripta',
@@ -394,6 +399,23 @@ describe('MasterAreaCast: the master releases a readied spell for the player (#8
       'A reação de Pensantus já foi usada: ela volta no começo da vez de Pensantus.',
     );
     expect(plain(el.querySelector('[role=alert]')?.textContent)).not.toMatch(/\b(você|sua)\b/i);
+  });
+
+  it("releases a held area around the character with the character's own square", async () => {
+    const { button, settle, castSpell, previewSpellArea } = await open({
+      targets: create(SpellTargetsSchema, {
+        placement: AreaPlacement.CASTER,
+        areaShape: SpellAreaShape.SPHERE,
+        areaSizeFt: 15,
+        keepsArea: true,
+      }),
+    });
+    await nextTurn();
+    await settle();
+    expect(previewSpellArea.mock.calls[0][5]).toEqual({ origin: { col: 2, row: 4 } });
+    button('Conjurar Bola de Fogo')!.click();
+    await settle();
+    expect(castSpell.mock.calls[0][12]).toMatchObject({ area: { origin: { col: 2, row: 4 } } });
   });
 });
 

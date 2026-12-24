@@ -404,6 +404,33 @@ describe('the combat log sentences (timeline.md, Rodadas 1 and 2)', () => {
       logLine(
         entry({
           kind: CombatLogKind.ACTION,
+          actorId: 'w',
+          actorLabel: 'Wight',
+          key: 'standard:dodge',
+          keyNamePt: 'Esquivar',
+        }),
+        '',
+        { master: false, players: new Set(), npcs: new Set(['w']) },
+      ),
+    ).toMatchObject({ icon: 'shield', text: ' está esquivando' });
+    // A player's character (and a creature) reads the plain line, as before.
+    expect(
+      logLine(
+        entry({
+          kind: CombatLogKind.ACTION,
+          actorId: 'p',
+          actorLabel: 'Pensantus',
+          key: 'standard:dodge',
+          keyNamePt: 'Esquivar',
+        }),
+        '',
+        { master: false, players: new Set(['Pensantus']), npcs: new Set(['w']) },
+      ),
+    ).toMatchObject({ icon: 'bolt', text: ' usa Esquivar' });
+    expect(
+      logLine(
+        entry({
+          kind: CombatLogKind.ACTION,
           actorLabel: 'Toren',
           key: 'standard:dash',
           keyNamePt: 'Disparada',
@@ -574,6 +601,20 @@ describe('the undo label', () => {
     ).toBe('o ataque do Goblin 3 à Brisa (errou)');
     const round = create(CombatLogRoundSchema, { round: 2, entries: [e] });
     expect(undoableEntry([round])).toBe(e);
+  });
+
+  it('reads "acertou" and nothing of a damage for a hit that rolls none, in the line and in the undo (#1034)', () => {
+    // What the server sends for a web or a tendril: the outcome, and no damage at all, to every reader.
+    const e = attack({ actorLabel: 'Aranha', targetLabel: 'Brisa', outcome: AttackOutcome.HIT });
+    for (const master of [true, false]) {
+      const line = logLine(e, '', { master, players: new Set(['Brisa']) })!.text.replace(
+        /\u00a0/g,
+        ' ',
+      );
+      expect(line).toContain('Brisa');
+      expect(line.endsWith(': acertou'), line).toBe(true);
+    }
+    expect(undoLabel(e)).toBe('o ataque da Aranha à Brisa');
   });
 });
 

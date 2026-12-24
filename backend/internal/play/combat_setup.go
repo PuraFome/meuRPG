@@ -701,7 +701,7 @@ func mayLeave(ctx context.Context, c *combatTx, cs []playdb.Combatant, target pl
 		return fmt.Errorf("list the pending damage: %w", err)
 	}
 	if slices.ContainsFunc(open, func(p playdb.PendingDamage) bool {
-		return (p.TargetID == target.ID || conv.OrZero(p.AttackerID) == target.ID) && slices.ContainsFunc(cs, func(o playdb.Combatant) bool { return o.ID == p.TargetID }) // a dismissed target's holds nothing
+		return !emptyHit(p) && (p.TargetID == target.ID || conv.OrZero(p.AttackerID) == target.ID) && slices.ContainsFunc(cs, func(o playdb.Combatant) bool { return o.ID == p.TargetID }) // a dismissed target's holds nothing
 	}) {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_PENDING_DAMAGE, "a damage is still to roll or to apply")
 	}

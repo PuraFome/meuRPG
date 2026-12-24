@@ -236,6 +236,51 @@ describe('HideSheet (board W7-Xc 8)', () => {
     const { text } = setup({ attemptId: 'hd1', contests });
     expect(text()).toContain('Você está escondida.');
   });
+
+  it('speaks of an NPC in the third person, and closes after the roll: the master decides on the card', async () => {
+    const state = new CombatState();
+    state.encounter.set(
+      encounter({
+        combatants: [combatant({ id: 'g', label: 'Goblin 1', kind: CombatantKind.NPC })],
+      }),
+    );
+    const { button, settle, text } = setup({ combatantId: 'g', state });
+    expect(text()).toContain('Goblin 1 não se esconde de quem o vê claramente.');
+    expect(text()).toContain('Teste de Furtividade do Goblin 1: +7.');
+    expect(text()).not.toMatch(/Você|Seu teste/);
+    button('Rolar no app')!.click();
+    await settle();
+    expect(close).toHaveBeenCalledWith({ attemptId: expect.any(String) });
+  });
+
+  // A reaction window holds the roll: the server answers with the combat alone.
+  const held = () =>
+    vi
+      .spyOn(api, 'hide')
+      .mockResolvedValue({ encounter: table(), attempt: undefined, held: undefined } as never);
+
+  it('closes for an NPC whose Hide waits for another’s answer: no attempt, no question', async () => {
+    const state = new CombatState();
+    state.encounter.set(
+      encounter({
+        combatants: [combatant({ id: 'g', label: 'Goblin 1', kind: CombatantKind.NPC })],
+      }),
+    );
+    const { button, settle } = setup({ combatantId: 'g', state });
+    held();
+    button('Rolar no app')!.click();
+    await settle();
+    expect(close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledWith(undefined);
+  });
+
+  it('stays open for a player’s own Hide that waits, as before', async () => {
+    const { button, settle } = setup();
+    held();
+    button('Rolar no app')!.click();
+    await settle();
+    expect(close).not.toHaveBeenCalled();
+  });
 });
 
 describe('HideSheet: the master’s warning', () => {

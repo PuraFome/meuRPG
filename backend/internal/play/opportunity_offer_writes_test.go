@@ -24,6 +24,7 @@ var questionWrites = map[string]string{
 	"CloseOpenReactionWindowsOfPending": "closes the windows of an undone damage: the change ends their questions",
 	"DeleteUnansweredFeatureWindow":     "deletes a window of an undone move or turn: the change ends the question that waits for it",
 	"DeleteUnansweredReadiedWindow":     "deletes the window of an undone firing: the change ends the question of its use",
+	"DeleteUnansweredZoneMoveWindow":    "deletes the window of an undone move of an area: the change ends the question that waits for it",
 	"DeleteReactionWindowsOfEncounter":  "deletes the windows of a combat that ends: the change forgets the questions of its combatants",
 	"SetReactionWindowStep":             "keeps the window open at its next step, so its question keeps waiting",
 	"SetReactionWindowTrigger":          "keeps the window open, so its question keeps waiting",

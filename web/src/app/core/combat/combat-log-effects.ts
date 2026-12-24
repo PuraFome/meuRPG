@@ -14,6 +14,7 @@ import { LogContext, LogLine } from './combat-log-types';
 import { ofSubject, subject, the } from './combat-log-words';
 import { upFirst } from '../format/text';
 import { abilityName } from '../effects/ability-choice';
+import { SPHERE_SPELL_KEY } from './sphere-spell';
 
 /** Who an effect line is about, after the preposition ("em"/"a") or alone: "em Brisa e no Goblin 2", "Brisa e o Goblin 2". */
 function effectTargets(fx: CombatLogEffect, ctx: LogContext, prep: '' | 'em' | 'a' = ''): string {
@@ -66,9 +67,11 @@ function effectSaveWords(fx: CombatLogEffect): string {
   return name ? ` de ${name}` : '';
 }
 
-/** "entrou no Raio Lunar" or "começou o turno na Teia": how a creature met a zone (`reason` zone_enter, zone_start, zone_cast, zone_end, zone_move), or `''`. */
+/** "entrou no Raio Lunar" or "começou o turno na Teia": how a creature met a zone (`reason` zone_enter, zone_start, zone_cast, zone_end, zone_move, zone_ram), or `''`. */
 function zoneMeeting(fx: CombatLogEffect): string {
-  const inSpell = `${article(fx.sourceNamePt) === 'a' ? 'na' : 'no'} ${fx.sourceNamePt}`;
+  const feminine = article(fx.sourceNamePt) === 'a';
+  const inSpell = `${feminine ? 'na' : 'no'} ${fx.sourceNamePt}`;
+  const ofSpell = `${feminine ? 'da' : 'do'} ${fx.sourceNamePt}`;
   switch (fx.reason) {
     case 'zone_enter':
       return `entrou ${inSpell}`;
@@ -77,7 +80,12 @@ function zoneMeeting(fx: CombatLogEffect): string {
     case 'zone_cast':
       return `estava ${inSpell} quando a magia foi conjurada`;
     case 'zone_end':
-      return `terminou o turno ${inSpell}`;
+      // Nobody is inside the sphere: the turn ended near it.
+      return fx.sourceKey === SPHERE_SPELL_KEY
+        ? `terminou o turno perto ${ofSpell}`
+        : `terminou o turno ${inSpell}`;
+    case 'zone_ram':
+      return `levou a batida ${ofSpell}`;
     case 'zone_move':
       return `andou ${inSpell}`;
     default:
@@ -158,7 +166,7 @@ const EFFECT_LINES: Partial<Record<CombatLogEffectChange, EffectLine>> = {
 
 /** The line of a lasting effect, with the d20 the halfling's Lucky rolled again on its saving throw as a note
  * ("Sortudo: 1 → 14", sent only to whoever may read the roll). */
-export function effectLine(
+function effectLine(
   base: Pick<LogLine, 'id' | 'actor' | 'hidden' | 'undoable'>,
   fx: CombatLogEffect,
   ctx: LogContext,
@@ -178,6 +186,51 @@ function effectLogText(fx: CombatLogEffect, ctx: LogContext): string {
   const named = fx.sourceNamePt ? fx : { ...fx, sourceNamePt: 'Um efeito' };
   const line = EFFECT_LINES[fx.change];
   return line ? line(named, ctx) : `${named.sourceNamePt}: ${effectTargets(fx, ctx)}`;
+}
+
+/** The line of an `EFFECT` entry that has one: an edit of who is in an area, or a lasting effect. */
+export function effectEntryLine(
+  base: Pick<LogLine, 'id' | 'actor' | 'hidden' | 'undoable'>,
+  e: CombatLogEntry,
+  ctx: LogContext,
+): LogLine | null {
+  if (!e.effect) {
+    return null;
+  }
+  return e.effect.change === CombatLogEffectChange.ZONE_MEMBERS_SET
+    ? zoneMembersLine(base, e, ctx)
+    : effectLine(base, e.effect, ctx);
+}
+
+/** "Raio Lunar: Goblin 3 entrou; Goblin 1 saiu.": the master's line of an edit of who is in an area. */
+function zoneMembersLine(
+  base: Pick<LogLine, 'id' | 'actor' | 'hidden' | 'undoable'>,
+  e: CombatLogEntry,
+  ctx: LogContext,
+): LogLine {
+  const change = e.zoneMembers;
+  const spell = e.effect?.sourceNamePt || 'Uma zona';
+  const names = (ids: readonly string[]) => ids.map((id) => ctx.labels?.get(id) ?? 'alguém');
+  const part = (ids: readonly string[], one: string, many: string) =>
+    ids.length === 0 ? [] : [`${listNames(names(ids))} ${ids.length === 1 ? one : many}`];
+  const sphere = e.effect?.sourceKey === SPHERE_SPELL_KEY;
+  const parts = [
+    ...part(change?.addedIds ?? [], 'entrou', 'entraram'),
+    ...(sphere
+      ? part(change?.nearIds ?? [], 'chegou perto', 'chegaram perto')
+      : part(
+          change?.nearIds ?? [],
+          'ficou perto do lado que queima',
+          'ficaram perto do lado que queima',
+        )),
+    ...part(change?.removedIds ?? [], 'saiu', 'saíram'),
+  ];
+  return {
+    ...base,
+    icon: 'auto_awesome',
+    actor: '',
+    text: `${spell}: ${parts.join('; ') || 'quem está na área mudou'}.`,
+  };
 }
 
 /** "Brisa agora tem exaustão de nível 2". */

@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
   inject,
   input,
@@ -32,6 +33,7 @@ import { contestIdOf, contestWindows } from '../../../../core/combat/reactions';
 import { ActionKey } from '../../../../core/connect/idempotency';
 import { ContestCard } from './contest-card';
 import { HideMasterCard } from './hide-master-card';
+import { MasterHides } from './master-hides';
 import { openNpcGrappleSheet } from './npc-grapple-sheet';
 
 let nextId = 0;
@@ -226,6 +228,13 @@ export class ContestMaster {
   });
 
   constructor() {
+    const hides = inject(MasterHides);
+    hides.current.set(this.contests);
+    inject(DestroyRef).onDestroy(() => {
+      if (hides.current() === this.contests) {
+        hides.current.set(null);
+      }
+    });
     effect(() => this.grapplesChange.emit(this.contests.grapples()));
     effect(() => {
       const e = this.encounter();

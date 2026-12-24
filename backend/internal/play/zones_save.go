@@ -36,13 +36,16 @@ func zoneWindowGroup(encounterID, reactorID, mark string) string {
 
 // askZoneSave opens the question of the saving throw: to the creature's player, or, for an NPC with Legendary
 // Resistance, to the master (asksTheSave). The question about an NPC the player of the zone's owner does not see at the
-// catch holds nothing (holds) and keeps what the catch needs to land after the area is gone.
+// catch, or a hidden one when the owner is an NPC, holds nothing (holds) and keeps what the catch needs to land after the area is gone.
 func (s *Service) askZoneSave(ctx context.Context, c *combatTx, cs []playdb.Combatant, k zoneCatch, owner playdb.Combatant) error {
 	trigger := windowTrigger{Actor: owner.ID, Target: k.who.ID, Key: k.z.row.SpellKey, Zone: k.z.row.ID, Phase: k.why}
-	if owner.Kind == kindPlayer && owner.UserID != nil && k.who.Kind == kindNPC {
-		quiet, err := c.unseenBy(ctx, *owner.UserID, k.who, cs)
-		if err != nil {
-			return err
+	if k.who.Kind == kindNPC {
+		quiet := k.who.Hidden
+		if owner.Kind == kindPlayer && owner.UserID != nil {
+			var err error
+			if quiet, err = c.unseenBy(ctx, *owner.UserID, k.who, cs); err != nil {
+				return err
+			}
 		}
 		if quiet {
 			trigger.Quiet, trigger.ZoneRow, trigger.Turn, trigger.TurnGroup = true, &k.z.row, k.mark, groupOfMark(cs, k.mark)

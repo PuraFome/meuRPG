@@ -328,7 +328,8 @@
           "Count": 0,
           "Sides": 0,
           "Bonus": 0,
-          "DamageType": ""
+          "DamageType": "",
+          "Figure": ""
         },
         "TempHP": 0,
         "TempHPPerPoint": 0
@@ -349,7 +350,8 @@
           "Count": 0,
           "Sides": 0,
           "Bonus": 0,
-          "DamageType": ""
+          "DamageType": "",
+          "Figure": ""
         },
         "TempHP": 0,
         "TempHPPerPoint": 0
@@ -507,7 +509,8 @@
           "Count": 0,
           "Sides": 0,
           "Bonus": 0,
-          "DamageType": ""
+          "DamageType": "",
+          "Figure": ""
         },
         "TempHP": 0,
         "TempHPPerPoint": 0
@@ -528,7 +531,8 @@
           "Count": 0,
           "Sides": 0,
           "Bonus": 0,
-          "DamageType": ""
+          "DamageType": "",
+          "Figure": ""
         },
         "TempHP": 0,
         "TempHPPerPoint": 0
@@ -832,7 +836,8 @@
           "Count": 0,
           "Sides": 0,
           "Bonus": 0,
-          "DamageType": ""
+          "DamageType": "",
+          "Figure": ""
         },
         "TempHP": 0,
         "TempHPPerPoint": 0
@@ -853,7 +858,8 @@
           "Count": 0,
           "Sides": 0,
           "Bonus": 0,
-          "DamageType": ""
+          "DamageType": "",
+          "Figure": ""
         },
         "TempHP": 0,
         "TempHPPerPoint": 0
@@ -1042,7 +1048,8 @@
           "Count": 0,
           "Sides": 0,
           "Bonus": 0,
-          "DamageType": ""
+          "DamageType": "",
+          "Figure": ""
         },
         "TempHP": 0,
         "TempHPPerPoint": 0
@@ -1063,7 +1070,8 @@
           "Count": 0,
           "Sides": 0,
           "Bonus": 0,
-          "DamageType": ""
+          "DamageType": "",
+          "Figure": ""
         },
         "TempHP": 0,
         "TempHPPerPoint": 0
@@ -1221,7 +1229,8 @@
           "Count": 0,
           "Sides": 0,
           "Bonus": 0,
-          "DamageType": ""
+          "DamageType": "",
+          "Figure": ""
         },
         "TempHP": 0,
         "TempHPPerPoint": 0
@@ -1242,7 +1251,8 @@
           "Count": 0,
           "Sides": 0,
           "Bonus": 0,
-          "DamageType": ""
+          "DamageType": "",
+          "Figure": ""
         },
         "TempHP": 0,
         "TempHPPerPoint": 0
@@ -1263,7 +1273,8 @@
           "Count": 0,
           "Sides": 0,
           "Bonus": 0,
-          "DamageType": ""
+          "DamageType": "",
+          "Figure": ""
         },
         "TempHP": 0,
         "TempHPPerPoint": 0
@@ -1284,7 +1295,8 @@
           "Count": 0,
           "Sides": 0,
           "Bonus": 0,
-          "DamageType": ""
+          "DamageType": "",
+          "Figure": ""
         },
         "TempHP": 0,
         "TempHPPerPoint": 0
@@ -1305,7 +1317,8 @@
           "Count": 0,
           "Sides": 0,
           "Bonus": 0,
-          "DamageType": ""
+          "DamageType": "",
+          "Figure": ""
         },
         "TempHP": 0,
         "TempHPPerPoint": 0
@@ -1326,7 +1339,8 @@
           "Count": 0,
           "Sides": 0,
           "Bonus": 0,
-          "DamageType": ""
+          "DamageType": "",
+          "Figure": ""
         },
         "TempHP": 0,
         "TempHPPerPoint": 0
@@ -1644,7 +1658,8 @@
           "Count": 0,
           "Sides": 0,
           "Bonus": 0,
-          "DamageType": ""
+          "DamageType": "",
+          "Figure": ""
         },
         "TempHP": 0,
         "TempHPPerPoint": 0
@@ -1665,7 +1680,8 @@
           "Count": 0,
           "Sides": 0,
           "Bonus": 0,
-          "DamageType": ""
+          "DamageType": "",
+          "Figure": ""
         },
         "TempHP": 0,
         "TempHPPerPoint": 0

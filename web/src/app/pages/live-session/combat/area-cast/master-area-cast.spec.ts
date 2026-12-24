@@ -3,21 +3,27 @@ import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { By } from '@angular/platform-browser';
 import { create } from '@bufbuild/protobuf';
+import { Code, ConnectError } from '@connectrpc/connect';
 
 import { HiddenAreaHitRule } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import {
   AreaPlacement,
   CombatantKind,
+  EncounterBlockedReason,
+  EncounterBlockedSchema,
   PreviewSpellAreaResponseSchema,
+  ReactionKind,
   SpellTargetsSchema,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { ActionEconomy, SpellAreaShape } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { TableRulesClient } from '../../../../core/campaigns/table-rules';
 import { CombatClient } from '../../../../core/combat/combat-client';
-import { combatant, encounter } from '../../../../core/combat/combat-testing';
+import { slotRows } from '../../../../core/combat/cast-flow';
+import { combatant, encounter, reactionWindow } from '../../../../core/combat/combat-testing';
 import { SpellCatalog } from '../../../../core/combat/spell-catalog';
 import { AreaMap } from '../../../../shared/area-picker/area-map';
-import { MasterAreaCast, type MasterAreaCastData } from './master-area-cast';
+import { MasterAreaCast } from './master-area-cast';
+import type { MasterAreaCastData } from './master-area-cast-data';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { MasterRule } from '../../../../../gen/meurpg/play/v1/rule_warning_pb';
 import { answerWarnings, warningError } from '../../../../shared/rule-warning/rule-warning-testing';
@@ -36,6 +42,7 @@ async function open(
   grantedBy = '',
   slotless = false,
   send?: ReturnType<typeof vi.fn>,
+  over: Partial<MasterAreaCastData> = {},
 ) {
   TestBed.resetTestingModule();
   const castSpell =
@@ -81,6 +88,7 @@ async function open(
       encounter: signal(encounter({ combatants: [zuk, toren, g3] })),
       apply: vi.fn(),
     } as never,
+    ...over,
   };
   TestBed.configureTestingModule({
     providers: [
@@ -109,11 +117,17 @@ async function open(
       plain(b.textContent).includes(label),
     )!;
   const regions = new Set(el.querySelectorAll('.mr-live[role="status"]'));
-  const map = fixture.debugElement.query(By.directive(AreaMap)).componentInstance as AreaMap;
-  map.place.emit({ kind: 'point', square: { col: 6, row: 4 } });
-  await settle();
-  button('Confirmar local').click();
-  await settle();
+  // A sphere around the caster has nothing to place: the list is already open.
+  if (data.targets.placement !== AreaPlacement.CASTER) {
+    const map = fixture.debugElement.query(By.directive(AreaMap)).componentInstance as AreaMap;
+    map.place.emit({ kind: 'point', square: { col: 6, row: 4 } });
+    await settle();
+    button('Confirmar local').click();
+    await settle();
+  } else {
+    await nextTurn();
+    await settle();
+  }
   return { el, button, settle, castSpell, previewSpellArea, close, regions };
 }
 
@@ -142,6 +156,27 @@ describe("MasterAreaCast: the master casts an NPC's area spell", () => {
       revealHidden: true,
     });
     expect(close).toHaveBeenCalledWith(true);
+  });
+
+  it('for a cast that lays a zone and hits nobody: no ally warning, the neutral note', async () => {
+    const silent = create(SpellTargetsSchema, {
+      placement: AreaPlacement.POINT,
+      areaShape: SpellAreaShape.SPHERE,
+      areaSizeFt: 20,
+      rangeFt: 150,
+      castHitsNobody: true,
+    });
+    const { el } = await open(HiddenAreaHitRule.REVEAL, true, '', false, undefined, {
+      targets: silent,
+    });
+    const text = plain(el.textContent);
+    expect(text).not.toContain('é aliado');
+    expect(text).not.toContain('atinge todos');
+    expect(text).not.toContain('cobertura');
+    expect(el.querySelector('app-area-notice')).toBeNull();
+    expect(plain(el.querySelector('[role="note"] strong')?.textContent)).toBe(
+      'A conjuração não atinge ninguém.',
+    );
   });
 
   it('starts the switch off for "Manter escondidas", and sends what the master turned it to', async () => {
@@ -195,6 +230,27 @@ describe("MasterAreaCast: the master casts an NPC's area spell", () => {
     expect(castSpell.mock.calls[0][4]).toBeNull();
   });
 
+  it("sends the NPC's own square for a spell that keeps an area around it", async () => {
+    const around = create(SpellTargetsSchema, {
+      placement: AreaPlacement.CASTER,
+      areaShape: SpellAreaShape.SPHERE,
+      areaSizeFt: 15,
+      keepsArea: true,
+    });
+    const { button, settle, castSpell, previewSpellArea } = await open(
+      HiddenAreaHitRule.REVEAL,
+      false,
+      '',
+      false,
+      undefined,
+      { targets: around },
+    );
+    expect(previewSpellArea.mock.calls[0][5]).toEqual({ origin: { col: 8, row: 1 } });
+    button('Conjurar Bola de Fogo').click();
+    await settle();
+    expect(castSpell.mock.calls[0][12]).toMatchObject({ area: { origin: { col: 8, row: 1 } } });
+  });
+
   it('the warning: "Cancelar" casts nothing and keeps the list, a yes sends the same cast with the listed rules', async () => {
     const warned = warningError([MasterRule.ACTION_USED]);
     const send = vi
@@ -231,5 +287,305 @@ describe("MasterAreaCast: the master casts an NPC's area spell", () => {
     expect(sent.slice(8, 12)).toEqual(asked.slice(8, 12));
     expect(sent[12]).toEqual({ ...asked[12], confirmedRules: [MasterRule.ACTION_USED] });
     expect(close).toHaveBeenCalledWith(true);
+  });
+
+  const rows = slotRows(
+    3,
+    [{ level: 4, pact: false, free: 1 } as never, { level: 5, pact: false, free: 1 } as never],
+    [
+      { level: 3, total: 3, used: 3 },
+      { level: 4, total: 2, used: 1 },
+      { level: 5, total: 1, used: 0 },
+    ],
+  );
+  const npcSlots = { slot: { level: 4, pact: false }, slotRows: rows };
+
+  it("offers the NPC's slots above the map, the empty ones dashed, and casts with the picked one", async () => {
+    const { el, button, settle, castSpell, previewSpellArea } = await open(
+      HiddenAreaHitRule.REVEAL,
+      false,
+      '',
+      false,
+      undefined,
+      npcSlots,
+    );
+    const picker = el.querySelector('.col app-slot-picker')!;
+    expect(picker.compareDocumentPosition(el.querySelector('app-area-map')!)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    const radios = () => Array.from(picker.querySelectorAll<HTMLInputElement>('input'));
+    expect(radios().map((r) => [r.disabled, r.checked])).toEqual([
+      [true, false],
+      [false, true],
+      [false, false],
+    ]);
+    expect(previewSpellArea.mock.calls.at(-1)?.[4]).toEqual({ level: 4, pact: false });
+    radios()[2].click();
+    await settle();
+    expect(plain(el.textContent)).toContain('espaço de 5º nível');
+    button('Conjurar Bola de Fogo').click();
+    await settle();
+    expect(castSpell.mock.calls[0][4]).toEqual({ level: 5, pact: false });
+  });
+
+  const radios = (el: HTMLElement) =>
+    Array.from(el.querySelectorAll<HTMLInputElement>('app-slot-picker input'));
+  const answer = (...labels: string[]) =>
+    create(PreviewSpellAreaResponseSchema, {
+      origin: { col: 6, row: 4 },
+      targets: labels.map((label) => ({ combatantId: label, label, hidden: true })),
+    });
+  const fog = (): Partial<MasterAreaCastData> => ({
+    spellKey: 'spell:fog-cloud',
+    name: 'Névoa Obscurecente',
+    level: 1,
+    slot: { level: 1, pact: false },
+    slotRows: slotRows(
+      1,
+      [{ level: 1, pact: false, free: 1 } as never, { level: 3, pact: false, free: 1 } as never],
+      [
+        { level: 1, total: 1, used: 0 },
+        { level: 3, total: 1, used: 0 },
+      ],
+    ),
+    targets: create(SpellTargetsSchema, {
+      placement: AreaPlacement.POINT,
+      areaShape: SpellAreaShape.SPHERE,
+      areaSizeFt: 20,
+      rangeFt: 120,
+    }),
+  });
+  const openFog = () => open(HiddenAreaHitRule.REVEAL, false, '', false, undefined, fog());
+
+  it('asks again with a new slot: the list, the hidden ones and the size follow it, and "Conjurar" waits', async () => {
+    const s = await openFog();
+    expect(plain(s.el.textContent)).toContain('esfera de 6 m');
+    let resolve!: (v: unknown) => void;
+    s.previewSpellArea.mockReturnValueOnce(new Promise((r) => (resolve = r)));
+    radios(s.el)[1].click();
+    s.button('Conjurar Névoa').click();
+    await nextTurn();
+    expect(s.previewSpellArea.mock.calls.at(-1)?.slice(4, 6)).toEqual([
+      { level: 3, pact: false },
+      { origin: { col: 6, row: 4 } },
+    ]);
+    expect(s.button('Conjurar Névoa').disabled).toBe(true);
+    expect(s.el.querySelector('app-area-list')).toBeNull();
+    expect(s.castSpell).not.toHaveBeenCalled();
+    resolve(answer('Goblin 3'));
+    await s.settle();
+    expect(plain(s.el.textContent)).toContain('esfera de 18 m');
+    expect(plain(s.el.querySelector('app-area-list')?.textContent)).toContain('Goblin 3');
+    expect(s.el.querySelector('[role="switch"]')).not.toBeNull();
+    s.button('Conjurar Névoa').click();
+    await s.settle();
+    expect(s.castSpell.mock.calls[0][12].revealHidden).toBe(true);
+  });
+
+  it('never lets an older answer win over the one of the latest slot', async () => {
+    const s = await openFog();
+    let late!: (v: unknown) => void;
+    s.previewSpellArea
+      .mockReturnValueOnce(new Promise((r) => (late = r)))
+      .mockResolvedValueOnce(answer('Toren'));
+    radios(s.el)[1].click();
+    await nextTurn();
+    radios(s.el)[0].click();
+    await s.settle();
+    late(answer('Goblin 3'));
+    await s.settle();
+    expect(s.previewSpellArea).toHaveBeenCalledTimes(3);
+    expect(plain(s.el.querySelector('app-area-list')?.textContent)).toContain('Toren');
+    expect(plain(s.el.querySelector('app-area-list')?.textContent)).not.toContain('Goblin 3');
+  });
+
+  it('keeps the point and the step for a slot that leaves the area as it was', async () => {
+    const s = await open(HiddenAreaHitRule.REVEAL, false, '', false, undefined, npcSlots);
+    radios(s.el)[2].click();
+    await s.settle();
+    expect(s.previewSpellArea).toHaveBeenCalledTimes(2);
+    expect(plain(s.el.textContent)).toContain('esfera de 6 m');
+    expect(s.button('Mudar o local')).toBeDefined();
+    expect(plain(s.el.querySelector('app-area-list')?.textContent)).toContain('Toren');
+    s.button('Conjurar Bola de Fogo').click();
+    await s.settle();
+    expect(s.castSpell.mock.calls[0][12].area).toEqual({ origin: { col: 6, row: 4 } });
+  });
+
+  it('takes no other slot while the cast is on its way', async () => {
+    const send = vi.fn().mockReturnValue(new Promise(() => undefined));
+    const s = await open(HiddenAreaHitRule.REVEAL, false, '', false, send, npcSlots);
+    s.button('Conjurar Bola de Fogo').click();
+    await nextTurn();
+    s.settle().catch(() => undefined);
+    await nextTurn();
+    expect(radios(s.el).every((r) => r.disabled)).toBe(true);
+    expect(s.previewSpellArea).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends a lost cast again under another key once the slot changes', async () => {
+    const send = vi.fn().mockRejectedValue(new Error('lost'));
+    const s = await open(HiddenAreaHitRule.REVEAL, false, '', false, send, npcSlots);
+    s.button('Conjurar Bola de Fogo').click();
+    await s.settle();
+    radios(s.el)[2].click();
+    await s.settle();
+    s.button('Conjurar Bola de Fogo').click();
+    await s.settle();
+    expect(send.mock.calls[1][7]).not.toBe(send.mock.calls[0][7]);
+  });
+
+  it('names the picked slot when nobody is in the area', async () => {
+    const s = await open(HiddenAreaHitRule.REVEAL, false, '', false, undefined, npcSlots);
+    s.previewSpellArea.mockResolvedValueOnce(answer());
+    radios(s.el)[2].click();
+    await s.settle();
+    expect(plain(s.el.textContent)).toContain('A magia gasta o espaço de 5º nível');
+  });
+
+  it('casts with the pact slot when that is the one picked', async () => {
+    const s = await open(HiddenAreaHitRule.REVEAL, false, '', false, undefined, {
+      slot: { level: 3, pact: false },
+      slotRows: slotRows(
+        3,
+        [{ level: 3, pact: false, free: 1 } as never, { level: 3, pact: true, free: 2 } as never],
+        [{ level: 3, total: 1, used: 0 }],
+        { slotLevel: 3, total: 2, used: 0 },
+      ),
+    });
+    radios(s.el)[1].click();
+    await s.settle();
+    s.button('Conjurar Bola de Fogo').click();
+    await s.settle();
+    expect(s.castSpell.mock.calls[0][4]).toEqual({ level: 3, pact: true });
+  });
+
+  it('lists every level as used up, with none picked, when the NPC has no slot free', async () => {
+    const s = await open(HiddenAreaHitRule.REVEAL, false, '', false, undefined, {
+      slot: { level: 3, pact: false },
+      slotRows: slotRows(3, [], [{ level: 3, total: 2, used: 2 }]),
+    });
+    expect(radios(s.el).map((r) => [r.disabled, r.checked])).toEqual([[true, false]]);
+    expect(plain(s.el.textContent)).toContain('Sem espaço livre');
+  });
+
+  it.each<[string, Partial<MasterAreaCastData>]>([
+    ['a cantrip', { level: 0, slot: null, slotRows: [] }],
+    ['a grant', { grantedBy: 'trait:inato', slot: null, slotRows: [] }],
+    [
+      'a release',
+      {
+        slot: null,
+        release: {
+          windowId: 'w1',
+          readiedId: 'r1',
+          reactorLabel: 'Pensantus',
+          trigger: 'Quando o ogro passar',
+          slotLevel: 3,
+        },
+        state: {
+          encounter: signal(
+            encounter({
+              combatants: [zuk, toren],
+              reactionWindows: [
+                reactionWindow({ id: 'w1', kind: ReactionKind.READIED, reactorId: 'z' } as never),
+              ],
+            } as never),
+          ),
+          passedAlone: () => false,
+          apply: vi.fn(),
+        } as never,
+      },
+    ],
+  ])('has no slot picker for %s', async (_, over) => {
+    const { el } = await open(HiddenAreaHitRule.REVEAL, false, '', false, undefined, over);
+    expect(el.querySelector('app-area-map')).not.toBeNull();
+    expect(el.querySelector('app-slot-picker')).toBeNull();
+  });
+});
+
+describe('MasterAreaCast: the title of the first step', () => {
+  it('says where it appears for an area that stays on the map', async () => {
+    const targets = create(SpellTargetsSchema, {
+      placement: AreaPlacement.POINT,
+      areaShape: SpellAreaShape.CUBE,
+      areaSizeFt: 20,
+      rangeFt: 60,
+      keepsArea: true,
+    });
+    const { el, button, settle } = await open(
+      HiddenAreaHitRule.REVEAL,
+      false,
+      '',
+      false,
+      undefined,
+      { targets },
+    );
+    button('Mudar o local').click();
+    await settle();
+    expect(plain(el.textContent)).toContain('Onde ela aparece');
+  });
+});
+
+describe('MasterAreaCast: Flaming Sphere', () => {
+  const targets = create(SpellTargetsSchema, {
+    placement: AreaPlacement.POINT,
+    areaShape: SpellAreaShape.SPHERE,
+    areaSizeFt: 5,
+    rangeFt: 60,
+    keepsArea: true,
+    castHitsNobody: true,
+    nearFt: 5,
+  });
+  const held = () =>
+    new ConnectError('held', Code.FailedPrecondition, undefined, [
+      {
+        desc: EncounterBlockedSchema,
+        value: create(EncounterBlockedSchema, {
+          reason: EncounterBlockedReason.SQUARE_OCCUPIED,
+          combatantIds: ['t'],
+        }),
+      },
+    ]);
+
+  it('goes back to the map when the cast refuses the square, and names who holds it', async () => {
+    const send = vi.fn().mockRejectedValue(held());
+    const { el, button, settle } = await open(HiddenAreaHitRule.REVEAL, false, '', false, send, {
+      targets,
+    });
+    button('Conjurar').click();
+    await settle();
+    const alert = el.querySelector('[role="alert"]');
+    expect(plain(alert?.textContent)).toContain(
+      'Toren está nesse espaço. Escolha um espaço livre.',
+    );
+    expect(el.querySelector('.cm__frame--refused')).not.toBeNull();
+    expect(button('Confirmar local')).toBeDefined();
+  });
+
+  it('drops the refusal of a cast when the master goes back to the map', async () => {
+    const send = vi.fn().mockRejectedValue(new ConnectError('down', Code.Unavailable));
+    const { el, button, settle } = await open(HiddenAreaHitRule.REVEAL, false, '', false, send, {
+      targets,
+    });
+    button('Conjurar').click();
+    await settle();
+    expect(el.querySelector('[role="alert"]')).not.toBeNull();
+    button('Mudar o local').click();
+    await settle();
+    expect(el.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("has the sphere's words, no ally warning and no switch for the hidden one near it", async () => {
+    const { el } = await open(HiddenAreaHitRule.REVEAL, true, '', false, undefined, { targets });
+    const text = plain(el.textContent);
+    expect(text).toContain('Onde ela aparece');
+    expect(text).toContain('Quem está perto dela');
+    expect(text).toContain('Quem você vê perto dela');
+    expect(text).toContain('a 1,5 m da esfera');
+    expect(text).toContain('Quem terminar o turno a até 1,5 m da esfera faz o teste.');
+    expect(text).not.toContain('na área');
+    expect(el.querySelector('[role="switch"]')).toBeNull();
+    expect(el.querySelector('app-area-notice')).toBeNull();
   });
 });

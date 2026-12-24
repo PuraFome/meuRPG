@@ -74,7 +74,7 @@ export function effectSaveTitle(w: ReactionWindow, zoneCaster = ''): string {
 export function effectSaveText(w: ReactionWindow): string {
   const p = effectSavePrompt(w);
   if (p?.zoneId) {
-    return `${zoneReasonText(p.zoneReason, w.reactorLabel)} ${p.textPt}`.trim();
+    return `${zoneReasonText(p.zoneReason, w.reactorLabel, p.sourceNamePt)} ${p.textPt}`.trim();
   }
   const when = p?.phase === EffectPhase.START ? 'no começo' : 'no fim';
   return `${p?.sourceNamePt ?? 'Um efeito'} pede este teste ${when} da vez ${ofThe([w.reactorLabel])}. ${p?.textPt ?? ''}`.trim();
