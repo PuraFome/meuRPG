@@ -236,6 +236,7 @@ Where the map does not give the distance, the player marks a target beyond reach
 The spell's `range_extra_ft` is added to the distance.
 A spell whose other targets hang off the first, such as Chain Lightning, holds only the first to the distance.
 Without a map, grid or token, only a target the player marked is refused; otherwise the master judges (`TARGET_OUT_OF_REACH` carries `missing_ft` where the distance is known).
+A spell that rolls to hit in a combat without a map says each target's [distance](theatre.md#how-far-the-target-is) instead: "beyond" refuses a player (no `missing_ft`) and warns the master.
 Outside a combat the master's target beyond the reach on the map is warned (`SPELL_RANGE`) when the cast starts; with no distance known the master is not warned.
 A player's spell that is not an area is also refused for total cover between the two squares; the master's is warned (`TOTAL_COVER`), measured on the map's walls.
 The refusal is `EncounterBlocked` `TARGET_COVER_TOTAL`, as in a combat (`casting_cover.go`, `checkCover`).
