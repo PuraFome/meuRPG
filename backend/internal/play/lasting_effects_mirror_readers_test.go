@@ -204,7 +204,7 @@ func TestAHeldSpellAttackKeepsItsReaders(t *testing.T) {
 				f.showCard(t, e, card.GetId(), false)
 				f.h.roller.queue(20) // the duplicates' d20: a typed one is not taken from this player
 			}
-			res := f.mustCast(t, f.bia, e, "Brisa", fireBolt, nil, f.at(t, "Goblin 1"), typedSpell(20, 1))
+			res := f.mustCast(t, f.bia, e, "Brisa", acidArrow, slotOfLevel(2), f.at(t, "Goblin 1"), typedSpell(20, 1))
 			if res.GetHeldRollOffer() == nil {
 				t.Fatalf("the cast = %v, want Lucky's question", res)
 			}
