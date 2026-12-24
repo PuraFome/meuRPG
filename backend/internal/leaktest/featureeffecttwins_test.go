@@ -38,11 +38,11 @@ func readFeatureEffect(t *testing.T, conditions []string, audience rulesv1.Table
 	if len(mine) != 1 {
 		t.Fatalf("Caio's offers = %v, want one", mine)
 	}
-	must(rt.caio.combat.UseHitRider(t.Context(), rq(&playv1.UseHitRiderRequest{
+	answer := must(rt.caio.combat.UseHitRider(t.Context(), rq(&playv1.UseHitRiderRequest{
 		CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), RiderId: mine[0].GetId(), Choice: playv1.HitRiderChoice_HIT_RIDER_CHOICE_APPLY, IdempotencyKey: newKey(),
 	})))
-	skeleton := func(p *person) *playv1.Combatant {
-		for _, c := range rt.encounterOf(p).GetCombatants() {
+	skeletonIn := func(e *playv1.Encounter, p *person) *playv1.Combatant {
+		for _, c := range e.GetCombatants() {
 			if c.GetId() == rt.ids["Esqueleto"] {
 				return c
 			}
@@ -50,31 +50,37 @@ func readFeatureEffect(t *testing.T, conditions []string, audience rulesv1.Table
 		t.Fatalf("%s does not see the skeleton", p.name)
 		return nil
 	}
+	skeleton := func(p *person) *playv1.Combatant { return skeletonIn(rt.encounterOf(p), p) }
 	out := effectRead{reads: map[string]string{}, master: skeleton(rt.master).GetConditions()}
 	for _, p := range []*person{rt.caio, rt.ana} {
-		c := skeleton(p)
-		var s []string
-		s = append(s, c.GetConditions()...)
-		s = append(s, c.GetConditionNamesPt()...)
-		for _, l := range c.GetEffectLabels() {
-			s = append(s, "chip "+l.GetTextPt())
-		}
-		for _, card := range c.GetEffects() {
-			s = append(s, "card "+card.GetSourceKey())
-		}
+		s := effectOn(skeleton(p))
 		for _, l := range rt.saveLines(p) {
 			h := l.GetHitRider()
 			s = append(s, h.GetChoice().String(), h.GetResult().String(), h.GetSourceNamePt(), "reason "+h.GetNoEffectPt())
 		}
 		out.reads[p.name] = strings.Join(s, "\n")
 	}
+	out.reads["answer"] = strings.Join(effectOn(skeletonIn(answer.GetEncounter(), rt.caio)), "\n")
 	screen := must(rt.master.screen.GetTableScreen(t.Context(), rq(&playv1.GetTableScreenRequest{CampaignId: rt.campaign})))
-	var s []string
-	for _, c := range screen.GetStage().GetCombat().GetOrder() {
-		s = append(s, c.String())
+	if len(screen.GetStage().GetCombat().GetLog()) == 0 {
+		t.Fatal("the table screen reads no line of the combat: the positive control")
 	}
-	out.reads["screen"] = strings.Join(append(s, screen.GetStage().GetCombat().GetLog()...), "\n")
+	out.reads["screen"] = screen.GetStage().GetCombat().String()
 	return out
+}
+
+// effectOn is what a combatant says of the effects on it: its conditions, their names, chips and cards.
+func effectOn(c *playv1.Combatant) []string {
+	var s []string
+	s = append(s, c.GetConditions()...)
+	s = append(s, c.GetConditionNamesPt()...)
+	for _, l := range c.GetEffectLabels() {
+		s = append(s, "chip "+l.GetTextPt())
+	}
+	for _, card := range c.GetEffects() {
+		s = append(s, "card "+card.GetSourceKey())
+	}
+	return s
 }
 
 func TestAFeaturesEffectOnAnImmuneTargetReadsAsAnyOther(t *testing.T) {
@@ -103,8 +109,5 @@ func wantSameReads(t *testing.T, immune, held effectRead, public bool) {
 		if who != "screen" && strings.Contains(got, "condition:prone") != public {
 			t.Errorf("%s reads prone = %v, want %v: the positive control", who, !public, public)
 		}
-	}
-	if immune.reads["screen"] == "" {
-		t.Error("the table screen reads nothing of the combat: the positive control")
 	}
 }
