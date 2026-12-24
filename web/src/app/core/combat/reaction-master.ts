@@ -49,6 +49,8 @@ export interface QueueRow {
   /** "Respondendo no celular · vez de responder", "Depois do Mago 1", or `''`. */
   readonly status: string;
   readonly answerNow: boolean;
+  /** Only the pass is open (`ReactionWindow.pass_only`): a readied use whose question can no longer be answered. */
+  readonly passOnly?: boolean;
   readonly useLabel: string;
   readonly passLabel: string;
   readonly slots: readonly SlotOption[];
@@ -186,6 +188,7 @@ function rowOf(e: Encounter, w: ReactionWindow, before: ReactionWindow | undefin
       isPlayer: player,
       tag: player ? 'Jogador' : 'NPC',
       answerNow: w.answerNow,
+      passOnly: w.passOnly,
       slots: [],
       ...readiedRowFields(e, w),
     };

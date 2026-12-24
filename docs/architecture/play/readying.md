@@ -76,6 +76,11 @@ The fire event (`readied_fired` with `opened`) writes no log line.
   Meanwhile the READIED window stays open and the row waits; `AnswerReaction` answers `used` false.
   While the roll is held, the window takes no answer: a second "Usar" and "Deixar passar" are `REACTION_PENDING` (`mustNotBeHeld`).
   The master reads it with `answer_now` false, so the automatic pass leaves it alone.
+  The master alone may let it pass when its only holds are questions that can no longer be answered (`ready_pass.go`): the answer looks for who the roll was made at and does not find them.
+  That is asked with the lookups of the answer's own path (`findTarget`, `findTargets`), so a creature hidden, out of the roller's sight, gone or, for a cast, fallen is the same.
+  His window then reads `pass_only`.
+  The pass closes the question through `forgetHold`, which gives back what its roll spent once, and a held spell is lost with its slot.
+  A question that can still be answered keeps `REACTION_PENDING` for the master too, and a player's pass always does.
   A held roll that the attack refuses once replayed is dropped (`settleReplay`), as when the target fell meanwhile.
   The reaction stays free, the row waits and the window takes an answer again.
   The master reads the drop in the log (`held_dropped`); the readier's player reads only the window again.
@@ -342,6 +347,7 @@ The undo of a Ready gives the action back and deletes the row and its line.
 The Ready of a row already lost cannot be undone (`chainReadied`): the lost row and its line stay.
 The undo of a use takes back the action, the line and the reaction, makes the row wait and opens its window again.
 The undo of a pass makes the row wait and opens its window again.
+A pass that closed a question is not undone (`chainReadied`): the log offers no undo for it, and `UndoLastAction` is `NOTHING_TO_UNDO`.
 The undo of the Ready of a spell also gives back the slot, the spell cast this turn and the concentration it ended, with its creatures.
 The undo of a spell's release is the cast's undo, the slot excepted, and holds the spell again with the sentinel.
 The undo of a spell's pass holds the spell again.

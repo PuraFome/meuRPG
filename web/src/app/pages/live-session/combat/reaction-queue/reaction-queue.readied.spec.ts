@@ -279,6 +279,29 @@ describe("ReactionQueue, a readied action's window (#582, board 582-05)", () => 
     expect(buttons(el).every((b) => b.classList.contains('btn--off'))).toBe(true);
   });
 
+  it('lets the master pass, and only pass, a use whose held roll cannot be completed', async () => {
+    const { fixture, el } = setup({}, { answerNow: false, passOnly: true }, true);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const text = plain(el.querySelector('.row')?.textContent);
+    expect(text).toContain('A rolagem guardada não pode ser concluída agora');
+    expect(text).not.toContain('espera outras reações');
+    const [pass, use] = buttons(el);
+    expect(pass.classList.contains('btn--off')).toBe(false);
+    expect(use.classList.contains('btn--off')).toBe(true);
+    use.click();
+    pass.click();
+    await settle(fixture);
+    expect(api.answerReaction).toHaveBeenCalledTimes(1);
+    expect(api.answerReaction).toHaveBeenCalledWith(
+      'camp',
+      'enc',
+      'w1',
+      { use: false },
+      expect.any(String),
+    );
+  });
+
   it('asks the master who a readied attack is aimed at when the trigger named no one, and keeps it off until he picks', async () => {
     const { fixture, el } = setup({ targetCombatantId: '' });
     await fixture.whenStable();

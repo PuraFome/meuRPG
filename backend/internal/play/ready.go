@@ -95,6 +95,8 @@ type readiedEvent struct {
 	Window string `json:"window,omitempty"`
 	Opened bool   `json:"opened,omitempty"`
 	Ended  string `json:"ended,omitempty"`
+	// ClosedQuestion says a "Deixar passar" closed the question of the use, which could not be answered.
+	ClosedQuestion bool `json:"closed_question,omitempty"`
 	// Line is the readied_fired line a use wrote before the event of the action it ran: the undo of the action takes it
 	// back (linesBefore).
 	Line string `json:"line,omitempty"`

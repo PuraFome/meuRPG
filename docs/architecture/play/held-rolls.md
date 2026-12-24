@@ -149,6 +149,7 @@ For a question with no window, `EndTurn` reads the open question of the member w
 
 The exception is the attack of an opportunity offer on that member: while it waits, on its roller's question or on a reaction window, the end of the turn is refused for the master too (`mustNotPassHeldOffers`, `REACTION_PENDING`; a player reads `OPPORTUNITY_PENDING` first).
 The master can always answer that question himself (after the player's first 10 s), or the window, and then end the turn.
+A question of a readied action's use whose target the roller is no longer shown cannot be answered: the master lets the readied action pass instead, which closes it ([readying](readying.md#the-answers)).
 
 ### One way to drop a hold
 
