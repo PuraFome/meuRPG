@@ -184,6 +184,11 @@ export class AuthService {
     this.stateSignal.set({ status: 'signed-out' });
   }
 
+  /** A page's "may I go?" before "Sair"; returns what takes it off. */
+  askBeforeSignOut(_ask: () => boolean | Promise<boolean>): () => void {
+    return () => undefined;
+  }
+
   /**
    * Ends the session on the server, then always returns to the home page
    * with a full navigation, so the next `AuthService` starts clean and
