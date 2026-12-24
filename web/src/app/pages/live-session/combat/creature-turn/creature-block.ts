@@ -29,6 +29,7 @@ import { metersFixed } from '../../../../core/units';
 import { CreatureArt } from '../../../../shared/creatures/creature-art';
 import { ActionRow } from '../action-groups/action-row';
 import { PartState } from '../joint-turn/part-state';
+import { BesideNote } from '../theatre/beside-note';
 
 /**
  * One creature of the player on the page of its turn (MR-037, E9-12 states 3 and 6): the picture, the name, its
@@ -43,7 +44,7 @@ import { PartState } from '../joint-turn/part-state';
  */
 @Component({
   selector: 'app-creature-block',
-  imports: [ActionRow, CreatureArt, MatButtonModule, MatIconModule, PartState],
+  imports: [BesideNote, ActionRow, CreatureArt, MatButtonModule, MatIconModule, PartState],
   templateUrl: './creature-block.html',
   styleUrl: './creature-block.scss',
 })
@@ -76,6 +77,8 @@ export class CreatureBlock {
   /** A standard action, by key ("standard:dash"). */
   readonly action = output<string>();
   readonly move = output<void>();
+  /** Without a map: "Lobo 1 saiu de perto de Orc.", after its own movement. */
+  readonly leftNote = input('');
   /** "Levantar-se" of a prone creature (half its speed). */
   readonly standUp = output<void>();
   /** "Rolar o dano" of the pending hit. */

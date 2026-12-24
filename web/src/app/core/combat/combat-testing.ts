@@ -66,6 +66,8 @@ export function combatant(over: Partial<Combatant> & { id: string; label: string
     turnPartEnded: false,
     side: CombatantSide.ENEMY,
     coverMark: CoverDegree.NONE,
+    besideIds: [],
+    besideNewIds: [],
     disengaged: false,
     bestiaryCreatureKey: '',
     challengeRating: '',

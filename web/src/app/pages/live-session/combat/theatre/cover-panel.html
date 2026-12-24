@@ -1,0 +1,49 @@
+@if (editing(); as target) {
+  <app-where-editor [who]="target" [others]="others()" [busy]="saving()" [refusal]="refusal()" (save)="save($event)" (dismiss)="close()" />
+} @else {
+  <section class="cover" [attr.aria-labelledby]="id + '-t'">
+    <h3 class="cover__title" [id]="id + '-t'">Onde cada um está</h3>
+    <p class="cover__text">Sem mapa, vale o que você marca: a cobertura de cada um e quem está junto de quem, a até 1,5&nbsp;m.</p>
+    @if (rows().length) {
+      <ul class="targets">
+        @for (r of rows(); track r.c.id) {
+          <li class="target" [class.target--new]="r.fresh">
+            <app-combatant-token [initial]="initial(r.c)" [npc]="npc(r.c)" [creature]="creature(r.c)" [size]="36" />
+            <span class="target__text">
+              <b class="target__name">
+                {{ r.c.label }}
+                @if (r.c.hidden) {
+                  <span class="tag tag--hidden"><mat-icon aria-hidden="true">visibility_off</mat-icon>Escondido</span>
+                }
+                @if (r.fresh) {
+                  <span class="tag tag--new">agora</span>
+                }
+              </b>
+              <span class="target__lines">
+                <span class="target__line">
+                  @if (r.mark) {
+                    <span class="mr-swatch mr-swatch--sm" [class.mr-swatch--half]="r.mark === 'half'" [class.mr-swatch--three]="r.mark === 'three'" aria-hidden="true"></span>
+                  }
+                  {{ r.line }}
+                </span>
+                @if (r.beside) {
+                  <span class="target__line target__beside">
+                    <mat-icon aria-hidden="true">join_inner</mat-icon>
+                    <span class="seen" [attr.aria-hidden]="r.all ? 'true' : null">{{ r.beside }}</span>
+                    @if (r.all) {
+                      <span class="mr-visually-hidden all">{{ r.all }}</span>
+                    }
+                  </span>
+                }
+              </span>
+            </span>
+            <button matButton type="button" class="target__change" [attr.data-row]="r.c.id" [attr.aria-label]="'Mudar onde ' + r.c.label + ' está'" (click)="open(r.c)">Mudar</button>
+          </li>
+        }
+      </ul>
+      <p class="cover__foot"><mat-icon aria-hidden="true">info</mat-icon><span>Um ataque corpo a corpo de 1,5&nbsp;m marca os dois sozinho. Quem gasta movimento sai de perto de todos; a cobertura fica.</span></p>
+    } @else {
+      <p class="cover__text">Ninguém para mirar agora.</p>
+    }
+  </section>
+}

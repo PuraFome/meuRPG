@@ -299,6 +299,7 @@
                   type="button"
                   class="row__more"
                   [attr.aria-label]="'Mais ações para ' + c.label"
+                  [attr.data-more]="c.id"
                   [matMenuTriggerFor]="menu"
                 >
                   <mat-icon aria-hidden="true">more_vert</mat-icon>Mais
@@ -341,7 +342,7 @@
                     <mat-icon aria-hidden="true">edit</mat-icon>Mudar condições
                   </button>
                   <button mat-menu-item type="button" (click)="theatre() ? coverEdit.emit(c.id) : marking.set(c.id)">
-                    <mat-icon aria-hidden="true">shield</mat-icon>Marcar cobertura
+                    <mat-icon aria-hidden="true">shield</mat-icon>{{ theatre() ? 'Cobertura e quem está junto' : 'Marcar cobertura' }}
                   </button>
                   @if (c.parryAsk !== undefined) {
                     <button mat-menu-item type="button" role="menuitemcheckbox" [attr.aria-checked]="c.parryAsk" (click)="parryAsk.emit({ id: c.id, ask: !c.parryAsk })">

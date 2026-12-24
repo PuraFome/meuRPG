@@ -7,6 +7,7 @@ import { coverBonusText, degreeWord, sourceWord } from '../../../../core/combat/
 import { luckyText } from '../../../../core/combat/lucky';
 import { DamageBreakdown } from '../damage-parts/damage-breakdown';
 import { D20Faces } from '../roll-mode/d20-faces';
+import { BesideNote } from '../theatre/beside-note';
 import { upFirst } from '../../../../core/format/text';
 import { isMasterWait } from '../../../../core/combat/reactions';
 import { MasterWait } from '../../../../shared/master-wait/master-wait';
@@ -19,7 +20,7 @@ import { MasterWait } from '../../../../shared/master-wait/master-wait';
  */
 @Component({
   selector: 'app-attack-result',
-  imports: [D20Faces, DamageBreakdown, MasterWait, MatIconModule],
+  imports: [BesideNote, D20Faces, DamageBreakdown, MasterWait, MatIconModule],
   template: `
     <div class="result" role="status" aria-live="polite">
       <div class="part">
@@ -67,6 +68,7 @@ import { MasterWait } from '../../../../shared/master-wait/master-wait';
             @if (coverLine()) {
               <span class="part__line">{{ coverLine() }}</span>
             }
+            <app-beside-note [text]="beside()" />
           </div>
         </div>
         @if (held(); as h) {
@@ -109,6 +111,8 @@ import { MasterWait } from '../../../../shared/master-wait/master-wait';
 export class AttackResult {
   protected readonly isMasterWait = (w: { title: string }): boolean => isMasterWait(w.title);
   readonly targetLabel = input.required<string>();
+  /** "Orc e Lira agora estão juntos.", when this attack put them beside each other. */
+  readonly beside = input('');
   readonly roll = input<AttackRoll | null>(null);
   readonly d20Formula = input('');
   /** What the power attack trade did to the roll: "Golpe Pesado: −5 no ataque"; empty for an attack that made none. */

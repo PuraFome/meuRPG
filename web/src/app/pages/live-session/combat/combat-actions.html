@@ -10,6 +10,7 @@
         [acting]="ct.acting.includes(m)"
         [joint]="ct.members.length > 1"
         [busy]="r.busy()"
+        [leftNote]="r.state().movedAwayText(m.id)"
         [locked]="r.creatureLocked()"
         [mayLand]="r.moves.landing.may(m.id)"
         [pending]="r.creaturePending(m.id)"
@@ -95,6 +96,7 @@
           (leaveForm)="r.leaveForm()"
           (stayForm)="r.stayForm()"
         >
+          <app-beside-note spend-note [text]="r.state().movedAwayText(me.id)" />
           @if (r.targeting.mode.active() && r.laptop()) {
             <app-target-bar pending variant="card" [mode]="r.targeting.mode" />
           }

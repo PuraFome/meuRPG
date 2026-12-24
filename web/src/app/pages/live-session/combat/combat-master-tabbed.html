@@ -48,8 +48,10 @@
         [targets]="r.coverTargets()"
         [everyone]="r.everyone()"
         [request]="r.coverRequest()"
-        [busy]="r.busy()"
-        (cover)="r.setCover($event)"
+        [campaignId]="r.campaignId()"
+        [encounterId]="e.id"
+        [state]="r.state()"
+        (backToMenu)="layout().phoneTab.set('order')"
       />
     }
     <app-fold title="Mais" appearance="row" icon="more_horiz">

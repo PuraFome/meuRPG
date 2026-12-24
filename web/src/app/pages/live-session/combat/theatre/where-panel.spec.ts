@@ -34,7 +34,10 @@ const hero = (id: string, label: string, besideIds: string[] = [], over: Partial
 const foe = (id: string, label: string, besideIds: string[] = [], over: Partial<Combatant> = {}) =>
   combatant({ id, label, besideIds, ...over });
 
-function setup(all: Combatant[], opts: { targets?: Combatant[]; fail?: unknown; after?: Combatant[] } = {}) {
+function setup(
+  all: Combatant[],
+  opts: { targets?: Combatant[]; fail?: unknown; after?: Combatant[] } = {},
+) {
   const theatre = (combatants: Combatant[], revision: number) =>
     encounter({ mode: EncounterMode.THEATRE, combatants, revision });
   const state = new CombatState();
@@ -61,7 +64,8 @@ function setup(all: Combatant[], opts: { targets?: Combatant[]; fail?: unknown; 
   fixture.detectChanges();
   const rows = () => Array.from(el.querySelectorAll('li.target'), (li) => plain(li.textContent));
   const box = (name: string) =>
-    Array.from(el.querySelectorAll('app-check-row')).find((r) => plain(r.textContent).includes(name))!
+    Array.from(el.querySelectorAll('app-check-row'))
+      .find((r) => plain(r.textContent).includes(name))!
       .querySelector('input')!;
   const tap = async (b: HTMLElement) => {
     b.click();
@@ -164,10 +168,11 @@ describe('"Onde cada um está": the editor', () => {
       'Três quartos',
       'Total',
     ]);
-    expect(Array.from(s.el.querySelectorAll('app-check-row'), (r) => plain(r.textContent).replace(/^check\s*/, ''))).toEqual([
-      'Orc',
-      'Sombra',
-    ]);
+    expect(
+      Array.from(s.el.querySelectorAll('app-check-row'), (r) =>
+        plain(r.textContent).replace(/^check\s*/, ''),
+      ),
+    ).toEqual(['Orc', 'Sombra']);
     expect(s.box('Orc').checked).toBe(true);
     expect(s.box('Sombra').checked).toBe(false);
     expect(document.activeElement?.getAttribute('aria-checked')).toBe('true');
@@ -241,7 +246,7 @@ describe('"Onde cada um está": the editor', () => {
     expect(s.box('Orc').checked).toBe(true);
   });
 
-  it('says any other error of the server with the app\'s own words', async () => {
+  it("says any other error of the server with the app's own words", async () => {
     const s = setup(all(), {
       targets: [all()[0]],
       fail: new ConnectError('down', Code.Unavailable),
@@ -255,7 +260,7 @@ describe('"Onde cada um está": the editor', () => {
     expect(s.box('Sombra').checked).toBe(true);
   });
 
-  it("opens from the order's menu and gives the focus back to its \"Mais\"", async () => {
+  it('opens from the order\'s menu and gives the focus back to its "Mais"', async () => {
     const s = setup(all(), { targets: [] });
     const more = document.createElement('button');
     more.setAttribute('data-more', 'w');
@@ -300,7 +305,14 @@ describe('"Combate sem mapa": who is beside the player', () => {
     const me = hero('t', 'Dorn');
     const wolf = (n: number, beside: string[]) =>
       hero(`w${n}`, `Lobo ${n}`, beside, { kind: CombatantKind.CREATURE });
-    const all = [me, wolf(1, ['a']), wolf(2, []), wolf(3, ['a', 'b']), foe('a', 'Orc'), foe('b', 'Goblin 1')];
+    const all = [
+      me,
+      wolf(1, ['a']),
+      wolf(2, []),
+      wolf(3, ['a', 'b']),
+      foe('a', 'Orc'),
+      foe('b', 'Goblin 1'),
+    ];
     expect(render(all, me).lines).toEqual([
       'Ninguém junto de você.',
       'Junto de Lobo 1: Orc.',

@@ -30,6 +30,8 @@ export class AttackState {
   readonly stage: WritableSignal<AttackStage>;
   readonly targetId: WritableSignal<string | null>;
   readonly typing = signal(false);
+  /** Without a map: the attack put the two beside each other. */
+  readonly nowBeside = signal(false);
   readonly busy = signal(false);
   readonly error = signal('');
   /** The refusal of two checks that spend one pool with a use for one: drawn under the checks, not at the top of the sheet. */

@@ -173,6 +173,7 @@ export class AttackRolls {
           return;
         }
         data.state.apply(res.encounter);
+        this.s.nowBeside.set(false);
         this.host.trade.made.set(trade ?? null);
         // The roll is made (or held for a question): the Inspiração is spent, so the box unticks and who has it is read again.
         this.host.fav?.spent();
@@ -248,7 +249,12 @@ export class AttackRolls {
     readonly roll: AttackRoll;
     readonly pending: PendingDamage | undefined;
     readonly held?: HeldRollOffer;
+    readonly nowBeside?: boolean;
   }): void {
+    // A held roll's answer may say it no more: the two were already put together by the first one.
+    if (res.nowBeside) {
+      this.s.nowBeside.set(true);
+    }
     this.s.roll.set(res.roll);
     this.s.pending.set(res.pending ?? null);
     this.question.ask(res.held);

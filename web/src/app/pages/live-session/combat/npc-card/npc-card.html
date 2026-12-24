@@ -236,6 +236,7 @@
               <span class="res__against">{{ r.against }}</span>
             }
           </div>
+          <app-beside-note [text]="last()?.beside ?? ''" />
         </div>
         @if (last()?.pending) {
           <app-pending-damages

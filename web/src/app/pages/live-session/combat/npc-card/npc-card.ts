@@ -25,6 +25,7 @@ import { RechargeNotice } from './recharge-notice';
 import { SunlightNotice } from './sunlight-notice';
 import { StatBlockLoad } from './stat-block-load';
 import { CreaturesClient } from '../../../../core/creatures/creatures-client';
+import { BesideNote } from '../theatre/beside-note';
 import { CombatUndone } from '../../../../core/combat/combat-undone';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { newKey } from '../../../../core/connect/idempotency';
@@ -67,6 +68,7 @@ import {
   breaksRule,
   coverNoteOf,
   distanceText,
+  lastRollOf,
   pairHintOf,
   resultOf,
   rollLabelOf,
@@ -100,6 +102,7 @@ import { PendingDamages } from './pending-damages';
     CombatantToken,
     CreatureActions,
     MasterSpend,
+    BesideNote,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
@@ -457,7 +460,7 @@ export class NpcCard {
       this.key = newKey();
       this.state().apply(res.encounter);
       if (this.subject().id === attackerId) {
-        this.last.set({ roll: res.roll, pending: res.pending ?? null, subject: attackerId });
+        this.last.set(lastRollOf(res, attackerId, target));
       }
       const show = attackShow(a, res.roll);
       if (show) {

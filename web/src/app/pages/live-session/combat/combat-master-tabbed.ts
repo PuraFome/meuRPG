@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, input, untracked } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import type { Encounter } from '../../../../gen/meurpg/play/v1/combat_pb';
 import { Fold } from '../../../shared/fold/fold';
@@ -21,6 +21,7 @@ export type CombatMasterTabbedReads = Pick<
   | 'actCard'
   | 'acting'
   | 'busy'
+  | 'campaignId'
   | 'coverRequest'
   | 'coverTargets'
   | 'endCombat'
@@ -34,6 +35,7 @@ export type CombatMasterTabbedReads = Pick<
   | 'phone'
   | 'setCover'
   | 'setSunlight'
+  | 'state'
   | 'targeting'
   | 'theatre'
   | 'turnKey'
@@ -71,4 +73,14 @@ export class CombatMasterTabbed {
   readonly encounter = input.required<Encounter>();
   readonly layout = input.required<MasterLayout>();
   readonly mapTabs = input.required<CombatMapTabs>();
+
+  constructor() {
+    // Without a map the order's menu opens the editor in the "Turno" tab, so that is the one to show.
+    effect(() => {
+      const reads = this.reads();
+      if (reads.coverRequest() && reads.theatre()) {
+        untracked(() => this.layout().phoneTab.set('turn'));
+      }
+    });
+  }
 }

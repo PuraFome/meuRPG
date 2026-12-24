@@ -146,15 +146,17 @@ export class CombatMoveCalls {
     return need(res.encounter, 'SetCombatantSide');
   }
 
-  /** The master's "Marcar cobertura": the cover the map does not show. */
+  /** The master's "Marcar cobertura": the cover the map does not show. `besideIds`, without a map only, is the whole list
+   * of who stands beside the combatant; left out, who is beside whom stays as it is. */
   async setCover(
     campaignId: string,
     encounterId: string,
     combatantId: string,
     cover: CoverDegree,
+    besideIds?: readonly string[],
   ): Promise<Encounter> {
     const res = await this.base.keyed(
-      ['setCombatantCover', campaignId, encounterId, combatantId, cover],
+      ['setCombatantCover', campaignId, encounterId, combatantId, cover, besideIds],
       (sent) =>
         this.base.client.setCombatantCover({
           campaignId,
@@ -162,6 +164,7 @@ export class CombatMoveCalls {
           combatantId,
           idempotencyKey: sent,
           cover,
+          ...(besideIds ? { setBeside: true, besideIds: [...besideIds] } : {}),
         }),
     );
     return need(res.encounter, 'SetCombatantCover');
@@ -235,6 +238,7 @@ export class CombatMoveCalls {
     return {
       encounter: need(res.encounter, 'SpendMovement'),
       movementLeftDft: res.movementLeftDft,
+      leftIds: res.leftIds,
     };
   }
 

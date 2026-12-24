@@ -26,6 +26,8 @@ import { joinDots } from '../../../../core/format/text';
 import { metersFixed, reachSquares, squaresText } from '../../../../core/units';
 import { showOfDice, type RollShow } from '../../../../shared/roll-overlay/roll-animator';
 import type { RollField } from '../../../../shared/multi-roll/multi-roll';
+import { nowBesideText } from '../../../../core/combat/beside';
+import type { AttackResult } from '../../../../core/combat/combat-client-types';
 
 /** The d20 the master types when the roll has advantage or disadvantage: one field for each die. */
 export const D20_FIELDS: readonly RollField[] = [
@@ -38,6 +40,23 @@ export interface LastRoll {
   readonly roll: AttackRoll;
   readonly pending: PendingDamage | null;
   readonly subject: string;
+  /** "Orc e Lira agora estão juntos.", or `''`. */
+  readonly beside?: string;
+}
+
+/** What the card keeps of an attack just rolled. */
+export function lastRollOf(
+  res: Pick<AttackResult, 'encounter' | 'roll' | 'pending' | 'nowBeside'>,
+  attackerId: string,
+  targetId: string,
+): LastRoll {
+  const who = (id: string) => res.encounter.combatants.find((c) => c.id === id)?.label ?? '';
+  return {
+    roll: res.roll,
+    pending: res.pending ?? null,
+    subject: attackerId,
+    beside: res.nowBeside ? nowBesideText(who(attackerId), who(targetId)) : '',
+  };
 }
 
 /** Tenths of a foot in a foot: the combat counts distances in decifeet. */

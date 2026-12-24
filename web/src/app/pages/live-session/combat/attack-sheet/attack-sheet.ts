@@ -14,6 +14,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { DiceMode, DicePreference } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import { effectivePreference } from '../../../../core/campaigns/dice-labels';
 import { awaitsReaction, steps } from '../../../../core/combat/attack-flow';
+import { nowBesideText } from '../../../../core/combat/beside';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import {
   type AttackDie,
@@ -263,6 +264,10 @@ export class AttackSheet {
   protected readonly canType = this.data.diceMode !== DiceMode.APP;
   protected readonly preferApp =
     effectivePreference(this.data.diceMode, this.data.preference) === DicePreference.APP;
+  protected readonly besideText = computed(() => {
+    const who = this.data.state.encounter()?.combatants.find((c) => c.id === this.data.attackerId);
+    return this.s.nowBeside() && who ? nowBesideText(who.label, this.targetLabel()) : '';
+  });
   protected readonly d20Formula = computed(() => {
     const r = this.s.roll()?.d20;
     return r ? this.trade.formula(r, this.targetLabel()) : '';

@@ -7,8 +7,11 @@ import {
   type Encounter,
   EncounterStatus,
 } from '../../../gen/meurpg/play/v1/combat_pb';
+import { leftText, namesOf } from './beside';
 import { type Removal, type SpellSave } from './group-take-out';
 import { isTheatre } from './theatre';
+
+const turnKeyOf = (e: Encounter) => `${e.round}:${e.currentCombatantId}`;
 
 /** What `turn_changed` carries (play.proto). */
 export interface TurnChange {
@@ -96,6 +99,22 @@ export interface ReadTicket {
  * means "read the combat again") are tested without a DOM.
  */
 export class CombatState {
+  /** The sentence of the last movement that left somebody, and the turn it was said in. */
+  private readonly movedAway = signal<{ id: string; turn: string; text: string } | null>(null);
+
+  /** Keeps "Orc saiu de perto de Lira." for that combatant, until the turn changes. */
+  noteLeft(e: Encounter, combatantId: string, leftIds: readonly string[]): void {
+    const mover = e.combatants.find((c) => c.id === combatantId);
+    const text = leftText(mover?.label ?? '', namesOf(e.combatants, leftIds));
+    this.movedAway.set(text ? { id: combatantId, turn: turnKeyOf(e), text } : null);
+  }
+
+  movedAwayText(combatantId: string): string {
+    const note = this.movedAway();
+    const e = this.encounter();
+    return note && e && note.id === combatantId && note.turn === turnKeyOf(e) ? note.text : '';
+  }
+
   /** `null` while the session has had no combat. */
   readonly encounter = signal<Encounter | null>(null);
   /** The player is on the "Mover" page (E6-10): the session page leaves its

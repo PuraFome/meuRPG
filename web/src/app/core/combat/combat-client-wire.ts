@@ -85,6 +85,7 @@ export function attackResult(res: RollAttackResponse): AttackResult {
     roll: res.roll ?? create(AttackRollSchema, { d20: need(held?.d20, 'RollAttack') }),
     pending: res.pendingDamage,
     held,
+    ...(res.nowBeside ? { nowBeside: true } : {}),
   };
 }
 

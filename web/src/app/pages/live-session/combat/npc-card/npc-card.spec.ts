@@ -246,10 +246,18 @@ describe('NpcCard: the idempotency key follows the target', () => {
   it('says in the result that the attack put the two beside each other (now_beside)', async () => {
     TestBed.resetTestingModule();
     const fight = encounter({
-      combatants: [combatant({ id: 'npc', label: 'Goblin' }), combatant({ id: 't1', label: 'Lira' })],
+      combatants: [
+        combatant({ id: 'npc', label: 'Goblin' }),
+        combatant({ id: 't1', label: 'Lira' }),
+      ],
     });
     const rollAttack = vi.fn(async () => ({
-      roll: { d20: { total: 12, modifier: 4 }, outcome: 2 },
+      roll: {
+        d20: { total: 12, faces: [8], modifier: 4, diceCount: 1, diceSides: 20, countedIndex: 0 },
+        outcome: 2,
+        sources: [],
+        bonusDice: [],
+      },
       pending: undefined,
       encounter: fight,
       nowBeside: true,

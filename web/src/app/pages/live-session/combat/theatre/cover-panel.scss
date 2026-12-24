@@ -61,6 +61,13 @@
   line-height: 24px;
 }
 
+// The cover and "Junto de…" wrap as one line: side by side where there is room, one under the other on a phone.
+.target__lines {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 16px;
+}
+
 .target__line {
   display: flex;
   align-items: center;
@@ -70,97 +77,59 @@
   color: var(--mr-ink-muted);
 }
 
-.target__change {
+.target__beside mat-icon,
+.cover__foot mat-icon,
+.tag mat-icon {
   flex: none;
-  --mat-button-text-label-text-color: var(--mr-accent-text);
-  margin-right: -12px;
+  width: 16px;
+  height: 16px;
+  font-size: var(--mr-font-16);
 }
 
-.choices {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.target--new {
+  margin-inline: -8px;
+  padding-inline: 8px;
+  border-radius: var(--mr-radius-sm);
+  background: var(--mr-success-surface);
 }
 
-.choice {
-  display: flex;
+.tag {
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  box-sizing: border-box;
-  min-height: 48px;
-  padding: 8px 12px;
+  gap: 4px;
+  margin-inline-start: 6px;
+  padding: 0 6px;
   border: 1px solid var(--mr-control-line);
   border-radius: var(--mr-radius-sm);
-  cursor: pointer;
-
-  &:has(:focus-visible) {
-    outline: 2px solid var(--mr-focus);
-    outline-offset: 2px;
-  }
-}
-
-.choice--on {
-  padding: 7px 11px;
-  border: 2px solid var(--mr-accent);
-  background: var(--mr-accent-soft);
-}
-
-.choice__dot {
-  flex: none;
-  box-sizing: border-box;
-  width: 22px;
-  height: 22px;
-  border: 2px solid var(--mr-control-line);
-  border-radius: 50%;
-}
-
-.choice--on .choice__dot {
-  border: 6px solid var(--mr-accent);
-}
-
-// The pictogram column keeps the words of all four rows on one line.
-.choice__mark {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-}
-
-.choice__words {
-  display: flex;
-  flex-direction: column;
-}
-
-.choice__name {
-  font-weight: 700;
-  font-size: var(--mr-font-17);
-}
-
-.choice__sub {
+  vertical-align: 2px;
+  font-family: var(--mr-font-body, inherit);
   font-size: var(--mr-font-14);
+  line-height: 18px;
+  font-weight: 700;
+}
+
+.tag--hidden {
+  border-style: dashed;
+}
+
+.tag--new {
+  border-color: var(--mr-success-ink);
+  color: var(--mr-success-ink);
+}
+
+.cover__foot {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--mr-font-14);
+  line-height: 19px;
   color: var(--mr-ink-muted);
 }
 
-.actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 4px;
-
-  // Two buttons of one size, from a phone to a desktop.
-  @media (min-width: 768px) {
-    grid-template-columns: repeat(2, 200px);
-  }
-}
-
-.btn {
-  --mat-button-outlined-container-height: 48px;
-  --mat-button-outlined-label-text-color: var(--mr-ink);
-  min-width: 0;
-  white-space: nowrap;
-
-  @media (min-width: 768px) {
-    --mat-button-outlined-container-height: 44px;
-  }
+.target__change {
+  flex: none;
+  --mat-button-text-label-text-color: var(--mr-accent-text);
+  --mat-button-text-container-height: 44px;
+  margin-right: -12px;
 }

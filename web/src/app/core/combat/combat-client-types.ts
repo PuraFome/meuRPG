@@ -108,6 +108,8 @@ export interface AttackResult {
    * Inspiration die): the d20 is rolled and the result is held until the player answers (`AnswerHeldRoll`). `roll`
    * then carries only the d20, with no outcome. */
   readonly held?: HeldRollOffer;
+  /** Without a map: this attack put the two beside each other. */
+  readonly nowBeside?: boolean;
 }
 
 /** What a move answers: the combat, and whether it stopped short or provoked. */
@@ -123,6 +125,8 @@ export interface MoveResult {
 export interface SpendResult {
   readonly encounter: Encounter;
   readonly movementLeftDft: number;
+  /** Without a map: whom the movement left, of those the caller sees. */
+  readonly leftIds?: readonly string[];
 }
 
 /** What a damage call answers: the combat and the damage as it is now. For an
