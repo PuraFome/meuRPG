@@ -7,7 +7,7 @@ import { warning } from './master-warning-support';
 import { waitForEncounterRevision } from './revision-support';
 import { openSessionPage } from './live-session-support';
 import { callRPC } from './support';
-import { beginTheatreRPC, secondPlayer, theatreTable } from './theatre-support';
+import { beginTheatreRPC, openLongShotTyping, secondPlayer, theatreTable } from './theatre-support';
 
 // Who stands beside whom without a map (MR-025, RN-25, RN-20): a melee attack of the master marks the two, the player reads
 // their own line only, a shot with the enemy beside is rolled with disadvantage, spending movement parts the two, the undo puts
@@ -146,30 +146,9 @@ test(
   { tag: ['@MR-025', '@RN-25'] },
   async ({ browser }) => {
     test.setTimeout(180_000);
-    const t = await theatreTable(browser, 'Tiro no celular curto', { sheet: { weaponKeys: ['equipment:longbow'], armorKey: 'equipment:chain-mail' } });
-    const { m, p, table, campaignId } = t;
+    const { sheet, done } = await openLongShotTyping(browser, 'Tiro no celular curto');
     try {
-      const started = await callRPC(m, 'meurpg.play.v1.CombatService/StartEncounter', {
-        campaignId,
-        idempotencyKey: crypto.randomUUID(),
-        name: 'Tiro de longe',
-        participants: [],
-        monsters: [{ creatureKey: 'monster:goblin', count: 1 }],
-        monstersHidden: false,
-        mode: 'ENCOUNTER_MODE_THEATRE',
-      });
-      expect(started.ok(), await started.text()).toBeTruthy();
-      await openSessionPage(p, campaignId);
-      const begun = await beginTheatreRPC(m, table, (await started.json()).encounter, { Toren: 20, Goblin: 5 });
-      await waitForEncounterRevision(p, begun);
-      await p.setViewportSize({ width: 390, height: 640 });
-      await p.getByRole('button', { name: 'Atacar com Arco longo' }).first().click();
-      await p.getByRole('radiogroup').getByText('Goblin', { exact: true }).click();
-      const sheet = p.getByRole('dialog', { name: /Atacar com Arco longo/ });
-      await sheet.getByRole('radio', { name: 'Longe' }).click();
-      await sheet.getByRole('button', { name: 'Digitar o resultado' }).click();
       const fields = sheet.getByRole('textbox');
-      await expect(fields).toHaveCount(2);
       await fields.nth(0).fill('14');
       await fields.nth(1).fill('9');
 
@@ -189,7 +168,7 @@ test(
       const field = (await fields.nth(1).boundingBox())!;
       expect(field.y + field.height).toBeLessThanOrEqual((await confirm.boundingBox())!.y);
     } finally {
-      await t.done();
+      await done();
     }
   },
 );

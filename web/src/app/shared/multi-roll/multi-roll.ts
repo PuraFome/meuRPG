@@ -143,6 +143,12 @@ export class MultiRoll {
 
   protected onType(key: string, event: Event): void {
     this.texts.update((t) => ({ ...t, [key]: (event.target as HTMLInputElement).value }));
+    // The error text adds height at the end of the form: bring it above the buttons that stay at the foot.
+    if (this.sticky() && this.anyInvalid()) {
+      afterNextRender(() => this.host.nativeElement.scrollIntoView({ block: 'end' }), {
+        injector: this.injector,
+      });
+    }
   }
 
   protected rangeText(f: RollField): string {
