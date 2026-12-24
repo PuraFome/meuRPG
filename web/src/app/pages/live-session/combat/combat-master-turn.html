@@ -88,6 +88,8 @@
   [campaignId]="r.campaignId()"
   [state]="r.state()"
 />
+<!-- Without a map, from 1280 px: the NPC's numbers and "Movimento", after all that waits (the middle card begins with the attack). -->
+<ng-container *ngTemplateOutlet="npcAside()" />
 @if (r.acting(); as who) {
   <!-- The master acts for a player character (C8-01, C8-02): the band, the character's economy and numbers, then its own action tabs. -->
   <app-acting-band [name]="who.label" (back)="r.actFor.set(null)" />

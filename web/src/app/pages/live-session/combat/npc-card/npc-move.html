@@ -1,0 +1,18 @@
+@if (stand.row(); as su) {
+  <button
+    matButton="outlined"
+    type="button"
+    class="offer"
+    [class.mr-button--off]="su.off"
+    [attr.aria-describedby]="su.off ? 'stand-why' : null"
+    [disabled]="busy()() || turnBusy()"
+    disabledInteractive
+    (click)="!su.off && stand.stand()"
+  >
+    <mat-icon aria-hidden="true">accessibility_new</mat-icon>Levantar-se
+  </button>
+  <p class="offer__why" id="stand-why">{{ su.off ? su.reason : su.detail }}</p>
+}
+@if (theatre() && !down()) {
+  <app-master-spend [campaignId]="campaignId()" [encounterId]="encounter().id" [subject]="subject()" [state]="state()" [jumps]="jumps()" />
+}

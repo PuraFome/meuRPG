@@ -8,8 +8,10 @@ import {
   input,
   output,
   signal,
+  TemplateRef,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
@@ -39,13 +41,7 @@ import type { CombatState } from '../../../../core/combat/combat-state';
 import { AIM_CHANGED, RULE_CANCELLED, sendNpcAttack } from './npc-attack';
 import { MasterWarning } from '../../../../shared/rule-warning/master-warning';
 import { RollAnimator } from '../../../../shared/roll-overlay/roll-animator';
-import {
-  combatantInitial,
-  isDown,
-  isPlayer,
-  roundLabel,
-} from '../../../../core/combat/combat-view';
-import { joinDots } from '../../../../core/format/text';
+import { combatantInitial, isDown, isPlayer } from '../../../../core/combat/combat-view';
 import type { RechargeRoll } from '../../../../core/combat/combat-derived';
 import { ownDamages } from '../../../../core/combat/attack-flow';
 import { isCreature } from '../../../../core/combat/creature-names';
@@ -53,7 +49,6 @@ import { CombatantToken } from '../../../../shared/combatant-token/combatant-tok
 import { Portrait } from '../../../../shared/portrait/portrait';
 import { MultiRoll } from '../../../../shared/multi-roll/multi-roll';
 import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
-import { MasterSpend } from '../theatre/master-spend';
 import { RollModePicker } from '../roll-mode/roll-mode-picker';
 import { TabList } from '../../../../shared/tab-list/tab-list';
 import { NpcCardMemory } from './npc-card-memory';
@@ -71,10 +66,13 @@ import { RuleLine } from './rule-line';
 import { CreatureActions, type CreatureAreaRequest } from './creature-actions';
 import { NpcDistance } from './npc-distance';
 import { DistanceRowView } from '../distance-row/distance-row';
-import { NpcStandUp } from './npc-stand';
+import { NpcMove } from './npc-move';
+import { NpcMultiattack } from './npc-multiattack';
 import {
   D20_FIELDS,
   type LastRoll,
+  asideLabelOf,
+  identityOf,
   attackShow,
   breaksRule,
   lastRollOf,
@@ -120,13 +118,15 @@ import { SqueezedMark } from '../squeezed-mark/squeezed-mark';
     CombatantTags,
     CombatantToken,
     CreatureActions,
-    MasterSpend,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
     MatSelectModule,
     DuplicateDie,
     NpcCardMenu,
+    NpcMove,
+    NpcMultiattack,
+    NgTemplateOutlet,
     NpcNumbers,
     NpcResult,
     NpcSpells,
@@ -146,7 +146,7 @@ import { SqueezedMark } from '../squeezed-mark/squeezed-mark';
     TabList,
   ],
   templateUrl: './npc-card.html',
-  styleUrl: './npc-card.scss',
+  styleUrls: ['./npc-card.scss', './npc-offer.scss'],
 })
 export class NpcCard {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -177,6 +177,11 @@ export class NpcCard {
   readonly offerWhy = input('');
   /** The offer panel is open under the stats: the numbers and chips of what was used leave (screen readers keep them), so its buttons stay in view. */
   readonly offerOpen = input(false);
+  /** A screen of 1280 px or more, where the master's rail has room for `aside`. */
+  readonly wide = input(false);
+  readonly aside = viewChild<TemplateRef<unknown>>('aside');
+  /** Without a map, on a wide screen, an NPC's numbers, chips and "Movimento" are the rail's and not the card's. */
+  readonly railed = computed(() => this.wide() && this.theatre() && this.isNpc());
   /** "Oferecer ataque de oportunidade": the page opens the form. */
   readonly offer = output<void>();
   /** A row of the NPC's spells was tapped: the cast reference (`castRefOf`). */
@@ -210,15 +215,10 @@ export class NpcCard {
   protected readonly shieldName = signal('Escudo Arcano');
 
   protected readonly conditions = computed(() => conditionTags(this.subject()));
-  protected readonly round = computed(() => roundLabel(this.encounter().round));
   protected readonly initial = computed(() => combatantInitial(this.subject().label));
   protected readonly isCreatureSubject = computed(() => isCreature(this.subject()));
-  /** "Goblin · ND 1/4": what it is, under the title; empty for a character or a creature of a player. */
-  protected readonly identity = computed(() => {
-    const c = this.subject();
-    const nd = c.challengeRating ? `ND\u00a0${c.challengeRating}` : '';
-    return joinDots([c.monsterNamePt, nd].filter(Boolean));
-  });
+  protected readonly identity = computed(() => identityOf(this.subject()));
+  protected readonly asideLabel = computed(() => asideLabelOf(this.ofLabel()));
   protected readonly isNpc = computed(
     () => !isPlayer(this.subject()) && !isCreature(this.subject()),
   );
@@ -321,17 +321,6 @@ export class NpcCard {
   protected readonly d20Fields = D20_FIELDS;
   protected readonly pairHint = computed(() => pairHintOf(this.mode.combine()));
   protected readonly rollLabel = computed(() => rollLabelOf(this.attack()));
-
-  protected readonly stand = new NpcStandUp({
-    api: this.api,
-    campaignId: () => this.campaignId(),
-    encounter: () => this.encounter(),
-    subject: () => this.subject(),
-    state: () => this.state(),
-    busy: this.busy,
-    turnBusy: () => this.turnBusy(),
-    error: this.error,
-  });
 
   constructor() {
     // Each new turn starts clean, with the first attack and the first target.

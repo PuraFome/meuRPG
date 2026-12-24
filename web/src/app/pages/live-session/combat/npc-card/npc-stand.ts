@@ -20,16 +20,18 @@ export class NpcStandUp {
       readonly encounter: () => Encounter;
       readonly subject: () => Combatant;
       readonly state: () => CombatState;
-      readonly busy: WritableSignal<boolean>;
+      /** The signals are read through a function: a component's inputs have no value while it is being built. */
+      readonly busy: () => WritableSignal<boolean>;
       readonly turnBusy: () => boolean;
-      readonly error: WritableSignal<string>;
+      readonly error: () => WritableSignal<string>;
     },
   ) {
     this.row = computed(() => (cannotAct(from.subject()) ? null : standUpRow(from.subject())));
   }
 
   async stand(): Promise<void> {
-    const { busy, error } = this.from;
+    const busy = this.from.busy();
+    const error = this.from.error();
     if (busy() || this.from.turnBusy()) {
       return;
     }

@@ -318,3 +318,14 @@ export function attackShow(a: Attack, roll: AttackRoll): RollShow | null {
 export function notesOf(ruleLine: unknown, duplicates: string, distance = ''): string {
   return [ruleLine ? 'rule-warn' : '', duplicates, distance].filter(Boolean).join(' ');
 }
+
+/** "Goblin · ND 1/4": what it is, under the title; empty for a character or a creature of a player. */
+export function identityOf(c: Pick<Combatant, 'monsterNamePt' | 'challengeRating'>): string {
+  const nd = c.challengeRating ? `ND\u00a0${c.challengeRating}` : '';
+  return joinDots([c.monsterNamePt, nd].filter(Boolean));
+}
+
+/** "O Goblin neste turno", "A Brisa neste turno": the name of what the rail draws of the card. */
+export function asideLabelOf(ofLabel: string): string {
+  return `${ofLabel.replace(/^do\s/, 'O ').replace(/^da\s/, 'A ')} neste turno`;
+}

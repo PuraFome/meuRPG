@@ -78,3 +78,17 @@
   line-height: 19px;
   color: var(--mr-ink);
 }
+
+// Without a map, where the attack comes first, a row is one line where it fits.
+:host(.atks--line) {
+  .atk {
+    min-height: 48px;
+  }
+
+  .atk__text {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 10px;
+  }
+}
