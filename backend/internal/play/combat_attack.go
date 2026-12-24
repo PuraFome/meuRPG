@@ -25,6 +25,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/reach"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rollbonus"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
+	"github.com/PuraFome/meuRPG/backend/internal/play/space"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
@@ -370,7 +371,11 @@ func (f *attackFlow) movedTarget(ctx context.Context) (playdb.Combatant, bool) {
 		return playdb.Combatant{}, false
 	}
 	i := slices.IndexFunc(f.cs, func(x playdb.Combatant) bool { return x.ID == f.call.targetID })
-	if i < 0 || !f.v.seesAtOffer(f.cs[i], o) {
+	if i < 0 {
+		return playdb.Combatant{}, false
+	}
+	ground, err := f.s.terrainOf(ctx, f.c.tx, f.m.CampaignID, f.c.enc)
+	if err != nil || !f.v.seesAtOffer(ground, f.cs[i], o) {
 		return playdb.Combatant{}, false
 	}
 	return f.cs[i], true
@@ -581,7 +586,7 @@ func (f *attackFlow) reachRefusal() (int32, error) {
 	if !placed(f.attacker) || !placed(f.target) {
 		return 0, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the attacker and the target must be on the map")
 	}
-	dist, _ := distanceFt(f.attacker, f.target)
+	dist, _ := distanceFt(coverPool(f.cs, f.v), f.attacker, f.target)
 	if limit := reach.Attack(f.attack, f.call.opportunity()); f.call.offerID == "" && dist > limit {
 		return dist - limit, errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH, "the target is beyond the attack's range",
 			func(b *playv1.EncounterBlocked) { b.MissingFt = dist - limit })
@@ -597,6 +602,10 @@ func (f *attackFlow) reachRefusal() (int32, error) {
 func (f *attackFlow) readCover(ctx context.Context) error {
 	f.coverTarget = f.target
 	if f.call.offerID != "" && f.offer.LeftCol != nil && f.offer.LeftRow != nil { // an offer made by hand has no square
+		if m := ridingOn(coverPool(f.cs, f.v), f.target); m != nil {
+			f.coverTarget.Size = m.Size
+		}
+		f.coverTarget.EncounterID = "" // a stand-in on the square it left the reach at (spaceOf)
 		f.coverTarget.GridCol, f.coverTarget.GridRow = f.offer.LeftCol, f.offer.LeftRow
 	}
 	terrain, err := f.s.terrainOf(ctx, f.c.tx, f.m.CampaignID, f.c.enc)
@@ -606,6 +615,9 @@ func (f *attackFlow) readCover(ctx context.Context) error {
 	known, err := f.c.sight.knownTerrain(ctx, f.c.tx, f.v)
 	if err != nil {
 		return err
+	}
+	if f.coverTarget.EncounterID == "" { // on the square it left, it holds what the terrain there leaves it
+		f.coverTarget.SpaceOff = space.Stored(terrain, sizeToGrid[sizeKey(f.coverTarget.Size)], squareOfCombatant(f.coverTarget), false)
 	}
 	// The real cover sets the armor class; the player is told, and refused, only by what they know of the
 	// map and see of the creatures (RN-10, MR-036).
@@ -617,7 +629,7 @@ func (f *attackFlow) readCover(ctx context.Context) error {
 	// ranged attack of its kind (an opportunity attack is melee).
 	if !f.call.opportunity() {
 		shape := shapeOfAttack(f.attack)
-		dist, placedBoth := distanceFt(f.attacker, f.coverTarget)
+		dist, placedBoth := distanceFt(f.cs, f.attacker, f.coverTarget)
 		cp = cp.ignoring(ignoresCover(f.sheet.Traits, shape, shape.rangedAt(dist, placedBoth && !isTheatre(f.c.enc))))
 	}
 	f.cp = cp
@@ -1008,7 +1020,7 @@ func (f *attackFlow) openHitDamage(ctx context.Context) error {
 	}
 	bonus := f.damageBonus()
 	savage := critdice.SavageDice(f.attacker.Kind, f.attack, f.sheet, f.result.Critical)
-	p, err := f.s.openHit(ctx, f.c, f.attacker, f.target, f.attackKey,
+	p, err := f.s.openHit(ctx, f.c, f.cs, f.attacker, f.target, f.attackKey,
 		link.Dice{Count: f.attack.DiceCount, Sides: f.attack.DiceSides, Bonus: bonus, DamageType: f.attack.DamageType}, f.result.Critical,
 		critdice.BrutalDice(f.attacker.Kind, f.attack, f.sheet, f.result.Critical)+savage, savage, f.result.Total, f.acSum)
 	if err != nil {

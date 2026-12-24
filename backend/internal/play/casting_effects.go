@@ -9,6 +9,8 @@ import (
 	"time"
 	"uuid"
 
+	"connectrpc.com/connect"
+
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
 	"github.com/PuraFome/meuRPG/backend/internal/play/castrow"
@@ -464,7 +466,7 @@ func (s *Service) summonFor(ctx context.Context, c *combatTx, m authz.Membership
 	}
 	given, err := invalidArgument(apiwords.SummonNames(plan.pick.GetNames(), len(chk.Creatures)))
 	if err != nil {
-		return err
+		return connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	sum, err := s.roster.SummonCreatures(ctx, c.tx, summonOf(m.CampaignID, plan.g.caster.ID, plan.spell, uuid.New().String(), circle, chk, shaping.SummonSpecs(chk.Creatures, given)))
 	if err != nil {

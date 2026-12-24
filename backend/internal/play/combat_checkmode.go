@@ -172,7 +172,7 @@ func (s *Service) baseCheckModeOf(ctx context.Context, tx pgx.Tx, campaignID, se
 	if err != nil {
 		return checkMode{}, err
 	}
-	creature, down, err := s.saveCreature(ctx, tx, campaignID, who, s.sunOnce(ctx, q, enc), states, sheet.Traits)
+	creature, down, err := s.saveCreature(ctx, tx, campaignID, who, s.sunOnce(ctx, q, enc, cs...), states, sheet.Traits)
 	if err != nil {
 		return checkMode{}, err
 	}
@@ -197,7 +197,7 @@ func (s *Service) baseCheckModeOf(ctx context.Context, tx pgx.Tx, campaignID, se
 	for i := range diceOf {
 		diceOf[i].CharacterID = characterID
 	}
-	hide := hiddenToRoller(states, who)
+	hide := hiddenToRoller(states, who, nil)
 	return checkMode{
 		Mode: combat.Resolve(sources), Sources: sources, Dice: diceOf, Bonuses: checkBonusesOf(states, who.ID, skillKey, check), Helps: helpIDs,
 		hide: hide, Fail: advantage.AutoFail(creature, ability, check, down, s.conditionNames, hide),

@@ -99,7 +99,9 @@ Onde um nível da magia puder ser confundido com o nível do personagem, o texto
 | Raridade | Rarity | Comum, incomum, rara, muito rara, lendária ou artefato. "Varia" marca uma família cujas variantes diferem. |
 | Família de itens, variante | Item family, variant | Um item mágico que o SRD lista em várias versões (Armadura +1, +2, +3). Num sorteio de tesouro, uma família conta como uma unidade por raridade. |
 | Nível de desafio (ND) | Challenge rating (CR) | A força de uma criatura, de 0 a 30. A tabela do SRD dá o XP dela ao ser derrotada (ND 1/4 = 50 XP); o mestre pode digitar outro valor. |
-| Tamanho | Size | O tamanho de uma criatura, de Miúdo a Imenso. Decide quem pode passar por um inimigo (dois tamanhos de diferença) e quem divide um quadrado (só Miúdo com Miúdo). Todo combatente ocupa um quadrado. |
+| Tamanho | Size | O tamanho de uma criatura, de Miúdo a Imenso. Decide quem pode passar por um inimigo (dois tamanhos de diferença) e quem divide um quadrado (só Miúdo com Miúdo). No mapa, uma criatura ocupa 1 quadrado até Média, depois 2, 3 e 4 quadrados de lado. |
+| Espaço (no mapa) | Space | Os quadrados que uma criatura ocupa no mapa: 1 até Média, 2 por 2 Grande, 3 por 3 Enorme, 4 por 4 Imensa. Alcance, cobertura, áreas, zonas e visão leem todos eles, e quem monta ocupa os da montaria (RN-21). Não é o espaço de magia. |
+| Espremido | Squeezed, squeezing | Uma criatura de mais de um quadrado parada onde paredes, colunas ou portas fechadas só deixam lugar para uma criatura um tamanho menor (SRD 5.1). Ocupa só os quadrados livres, cada passo espremida custa 1,5 m a mais, tem desvantagem nos ataques e nos testes de resistência de Destreza, e os ataques contra ela têm vantagem (RN-21). |
 
 ## Recursos, descansos e características de classe
 

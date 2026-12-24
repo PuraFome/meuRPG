@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/waitline"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
@@ -77,7 +78,7 @@ func (s *Service) reactionView(ctx context.Context, m authz.Membership, d *encou
 	if err != nil {
 		return nil, nil, s.dbError(ctx, "list who opened the reactions", err)
 	}
-	wv := &windowView{s: s, ctx: ctx, m: m, v: v, d: d, names: names, byID: combatantsByID(named), asleep: asleep, sun: s.sunOnce(ctx, s.queries, d.enc)}
+	wv := &windowView{s: s, ctx: ctx, m: m, v: v, d: d, names: names, byID: combatantsByID(named), asleep: asleep, sun: s.sunOnce(ctx, s.queries, d.enc, d.cs...)}
 	line := waitline.New()
 	windows, err := wv.openWindows(open, line)
 	if err != nil {
@@ -164,10 +165,12 @@ func (wv *windowView) offerWindows(offers []playdb.OpportunityOffer, windows []*
 	for _, o := range offers {
 		mover, ok1 := wv.byID[o.MoverID]
 		reactor, ok2 := wv.byID[o.ReactorID]
+		var ground grid.Terrain
 		if ok1 {
-			mover = offerMoverFor(wv.d.cs, wv.v, mover, o)
+			ground = wv.s.groundNow(wv.ctx, wv.m.CampaignID, wv.d.enc, spreadOf(nil, mover, false))
+			mover = offerMoverFor(ground, wv.d.cs, wv.v, mover, o)
 		}
-		if !ok1 || !ok2 || !wv.v.seesAtOffer(mover, o) {
+		if !ok1 || !ok2 || !wv.v.seesAtOffer(ground, mover, o) {
 			continue
 		}
 		answers := wv.v.master || wv.v.owns(reactor)
@@ -407,7 +410,7 @@ func (wv *windowView) trigger(w playdb.ReactionWindow) *playv1.ReactionTrigger {
 	if reaction.Kind(w.Kind) == reaction.Concentration {
 		out.SpellKey, out.ConcentrationSpellKey = t.concentrationSpell(), t.concentrationSpell()
 	}
-	// Unlike rollKindOf, a trigger that names no roll stays unspecified.
+	// Unlike cutting.RollKindOf, a trigger that names no roll stays unspecified.
 	switch t.Roll {
 	case "attack":
 		out.RollKind = playv1.ReactionRollKind_REACTION_ROLL_KIND_ATTACK

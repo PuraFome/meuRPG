@@ -7,6 +7,7 @@ import type {
   ConditionSource,
 } from '../../../../../gen/meurpg/play/v1/combat_rolls_pb';
 import { DUPLICATE_ICON, isDuplicatesLabel } from '../../../../core/combat/duplicates';
+import { squeezedLabel } from '../../../../core/combat/squeezed-label';
 import { conditionSourceText, stateChip } from './state-text';
 
 let nextId = 0;
@@ -39,6 +40,8 @@ let nextId = 0;
             <li class="tag" [class.tag--dup]="t.duplicates">
               @if (t.duplicates) {
                 <mat-icon aria-hidden="true">{{ duplicateIcon }}</mat-icon>
+              } @else if (t.icon) {
+                <mat-icon aria-hidden="true">{{ t.icon }}</mat-icon>
               }
               {{ t.text }}
               @if (t.by) {
@@ -80,6 +83,14 @@ let nextId = 0;
       overflow-wrap: anywhere;
     }
 
+    .tag .mat-icon {
+      width: 13px;
+      height: 13px;
+      margin-right: 3px;
+      font-size: var(--mr-font-13);
+      vertical-align: -2px;
+    }
+
     // "2 reflexos" (Reflexos): the two heads in line with the words.
     .tag--dup {
       display: inline-flex;
@@ -91,6 +102,7 @@ let nextId = 0;
         flex: none;
         width: 14px;
         height: 14px;
+        margin-right: 0;
         font-size: var(--mr-font-14);
       }
     }
@@ -143,23 +155,31 @@ export class CombatantTags {
   readonly sources = input<readonly ConditionSource[]>([]);
   /** The combatants of the combat, to name whose turn ends a state. */
   readonly people = input<readonly Pick<Combatant, 'id' | 'label'>[]>([]);
+  /** The server's labels (`Combatant.effect_labels`): only "Espremido" is read here, for its icon, and added where the names
+   * are the conditions alone. */
+  readonly effectLabels = input<Combatant['effectLabels']>([]);
 
   protected readonly uid = `state-${nextId++}-`;
   protected readonly duplicateIcon = DUPLICATE_ICON;
 
-  private readonly all = computed(() => [
-    ...this.states().map((s) => {
-      const chip = stateChip(s, this.people());
-      return { key: `state:${s.id}`, text: chip.text, by: '', state: chip, duplicates: false };
-    }),
-    ...this.names().map((n) => ({
-      key: `tag:${n}`,
-      text: n,
-      by: conditionSourceText(n, this.sources(), this.people()),
-      state: null,
-      duplicates: isDuplicatesLabel(n),
-    })),
-  ]);
+  private readonly all = computed(() => {
+    const squeezed = squeezedLabel(this.effectLabels());
+    const names = this.names();
+    return [
+      ...this.states().map((s) => {
+        const chip = stateChip(s, this.people());
+        return { key: `state:${s.id}`, text: chip.text, by: '', icon: '', state: chip, duplicates: false };
+      }),
+      ...(squeezed && !names.includes(squeezed) ? [...names, squeezed] : names).map((n) => ({
+        key: `tag:${n}`,
+        text: n,
+        by: conditionSourceText(n, this.sources(), this.people()),
+        icon: n === squeezed ? 'compress' : '',
+        state: null,
+        duplicates: isDuplicatesLabel(n),
+      })),
+    ];
+  });
   protected readonly shown = computed(() => (this.compact() ? this.all().slice(0, 1) : this.all()));
   protected readonly more = computed(() =>
     this.compact() ? Math.max(0, this.all().length - 1) : 0,

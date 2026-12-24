@@ -2338,8 +2338,10 @@ func (x *ExtraActionOption) GetReasonPt() string {
 
 // Effects the caller reads on a combatant, for the order list and the map.
 type EffectLabel struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	EffectId string                 `protobuf:"bytes,1,opt,name=effect_id,json=effectId,proto3" json:"effect_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The effect's id. "squeezed" marks the label of a squeezing creature (Combatant.squeezed): it has no effect behind it,
+	// so no call that takes an effect id accepts it.
+	EffectId string `protobuf:"bytes,1,opt,name=effect_id,json=effectId,proto3" json:"effect_id,omitempty"`
 	// "Paralisado", "Preso numa teia", or the master's free label.
 	TextPt        string `protobuf:"bytes,2,opt,name=text_pt,json=textPt,proto3" json:"text_pt,omitempty"`
 	unknownFields protoimpl.UnknownFields

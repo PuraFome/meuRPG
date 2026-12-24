@@ -182,7 +182,7 @@ The creature resolves wherever an SRD one does, so `GiveCreature`, the list, the
   Only the master and the owner of the creature read the mode of its save; any other player reads the outcome.
   Sunlight Sensitivity and Sunlight Weakness are read too: the master turns the sun on for the combat (`SetSunlight`: the whole map, or the squares he paints), and a creature in it rolls with disadvantage (`combat.SourceSunlightAttack`, `SourceSunlightSave`, `SourceSunlightPerception`).
   Sensitivity gives it on attack rolls and on Perception checks that rely on sight; Weakness gives it on attack rolls, ability checks and saving throws.
-  `sunlightFrom` decides whether a combatant stands in the sun, and Darkness beats it: a creature in a Darkness zone is not in the sun.
+  `sunlightFrom` decides whether a combatant stands in the sun, and Darkness beats it: a creature is in it when any square of its space has the sun and no Darkness, a square in a wall included.
   The sun, its scope and its squares are the master's (`Encounter.sunlight_*`, `Combatant.in_sunlight` and `sunlight_trait`); a player reads a roll's sunlight source as "Outra fonte", and nothing else of it (RN-20, RN-29).
   The change is a `sunlight_set` event: it is not a closing event, so undo steps over it.
 - **Spells of a stat block** (an NPC, not a summoned creature: a creature has no "Cast a spell", see the next bullet). An NPC made from a creature with a Spellcasting or Innate Spellcasting trait casts through `CastSpell`, like an NPC with a full sheet.

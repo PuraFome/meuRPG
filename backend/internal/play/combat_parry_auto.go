@@ -89,7 +89,7 @@ func (f *attackFlow) withParry(bonus int32) int32 {
 
 // parryCanAnswer says the blow is a melee weapon attack and the target sees its attacker.
 func (f *attackFlow) parryCanAnswer(ctx context.Context) (bool, error) {
-	melee, err := f.s.meleeWeaponUse(ctx, f.c, f.attacker, f.target, f.attackKey)
+	melee, err := f.s.meleeWeaponUse(ctx, f.c, f.cs, f.attacker, f.target, f.attackKey)
 	if err != nil || !melee {
 		return false, err
 	}

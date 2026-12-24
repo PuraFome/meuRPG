@@ -463,7 +463,11 @@ func (s *Service) favorOfPlayerCheck(ctx context.Context, tx pgx.Tx, q *playdb.Q
 // favorOnSave decides the Inspiration of a saving throw of a combatant: the mode to roll with, and whether it counts. rolls is false
 // for a save that fails by itself. states are the combat's, which say what the master hides from the roller.
 func (s *Service) favorOnSave(ctx context.Context, env gateEnv, m authz.Membership, reactor playdb.Combatant, kind heldKind, key string, want bool, states map[string][]playdb.CombatantState, sources []combat.Source, rolls bool, plain ...[]combat.Source) (favorUse, error) {
-	hide := hiddenToRoller(states, reactor)
+	unseen, err := env.c.unseenByRider(ctx, reactor)
+	if err != nil {
+		return favorUse{}, err
+	}
+	hide := hiddenToRoller(states, reactor, unseen)
 	for _, p := range plain {
 		hide = advantage.HideWhatItIs(hide, p)
 	}

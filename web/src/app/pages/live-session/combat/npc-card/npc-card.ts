@@ -55,6 +55,7 @@ import { RollPicker } from '../../../../shared/roll-picker/roll-picker';
 import { MasterSpend } from '../theatre/master-spend';
 import { RollModePicker } from '../roll-mode/roll-mode-picker';
 import { AttackAim } from './attack-aim';
+import { AimWords } from './aim-words';
 import { AttackChoice } from './attack-choice';
 import { RuleLine } from './rule-line';
 import { CreatureActions, type CreatureAreaRequest } from './creature-actions';
@@ -65,8 +66,6 @@ import {
   areaSpellsOf,
   attackShow,
   breaksRule,
-  coverNoteOf,
-  distanceText,
   notesOf,
   pairHintOf,
   resultOf,
@@ -84,6 +83,7 @@ import { DuplicatesLine } from '../duplicates/duplicates-line';
 import { DuplicatesState, targetsNow } from '../duplicates/duplicates-state';
 import { NpcCardMenu } from './npc-card-menu';
 import { PendingDamages } from './pending-damages';
+import { SqueezedMark } from '../squeezed-mark/squeezed-mark';
 
 /**
  * The master's card of the one on turn (E6-11, E6-12): "Ações do Capitão
@@ -101,6 +101,8 @@ import { PendingDamages } from './pending-damages';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-npc-card',
   imports: [
+    SqueezedMark,
+    AimWords,
     AttackChoice,
     CombatantTags,
     CombatantToken,
@@ -361,9 +363,6 @@ export class NpcCard {
     this.aim.pick(id);
     this.restart();
   }
-
-  protected readonly coverNote = coverNoteOf;
-  protected readonly distance = distanceText;
 
   protected rollApp(): Promise<void> {
     return this.rollAttack({ inApp: true });

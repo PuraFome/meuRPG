@@ -13,6 +13,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/play/apiwords"
+	"github.com/PuraFome/meuRPG/backend/internal/play/puzzlereason"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/puzzle"
 )
 
@@ -158,27 +159,8 @@ func ByStored(stored string) Kind {
 // RulesError turns an error of package rules/puzzle into the typed refusal the app
 // reads. field is the request field to blame.
 func RulesError(err error, field string) error {
-	var reason playv1.PuzzleInvalidReason
-	switch {
-	case errors.Is(err, puzzle.ErrSize):
-		reason = playv1.PuzzleInvalidReason_PUZZLE_INVALID_REASON_SIZE
-	case errors.Is(err, puzzle.ErrSymbols):
-		reason = playv1.PuzzleInvalidReason_PUZZLE_INVALID_REASON_SYMBOLS
-	case errors.Is(err, puzzle.ErrLinks):
-		reason = playv1.PuzzleInvalidReason_PUZZLE_INVALID_REASON_LINKS
-	case errors.Is(err, puzzle.ErrSolved):
-		reason = playv1.PuzzleInvalidReason_PUZZLE_INVALID_REASON_START_SOLVED
-	case errors.Is(err, puzzle.ErrUnsolvable):
-		reason = playv1.PuzzleInvalidReason_PUZZLE_INVALID_REASON_UNSOLVABLE
-	case errors.Is(err, puzzle.ErrMove):
-		reason = playv1.PuzzleInvalidReason_PUZZLE_INVALID_REASON_MOVE
-	case errors.Is(err, puzzle.ErrAnswers):
-		reason = playv1.PuzzleInvalidReason_PUZZLE_INVALID_REASON_ANSWERS
-	case errors.Is(err, puzzle.ErrCipher):
-		reason = playv1.PuzzleInvalidReason_PUZZLE_INVALID_REASON_CIPHER
-	case errors.Is(err, puzzle.ErrSequence):
-		reason = playv1.PuzzleInvalidReason_PUZZLE_INVALID_REASON_SYMBOLS
-	default:
+	reason, ok := puzzlereason.Of(err)
+	if !ok {
 		return err
 	}
 	return invalid(reason, field, err.Error())

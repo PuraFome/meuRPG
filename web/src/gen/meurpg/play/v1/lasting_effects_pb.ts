@@ -1144,6 +1144,9 @@ export const ExtraActionOptionSchema: GenMessage<ExtraActionOption> = /*@__PURE_
  */
 export type EffectLabel = Message<"meurpg.play.v1.EffectLabel"> & {
   /**
+   * The effect's id. "squeezed" marks the label of a squeezing creature (Combatant.squeezed): it has no effect behind it,
+   * so no call that takes an effect id accepts it.
+   *
    * @generated from field: string effect_id = 1;
    */
   effectId: string;

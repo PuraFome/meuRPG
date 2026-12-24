@@ -185,6 +185,7 @@
           [footLine]="footLine()"
           [npcs]="ch.npcs()"
           [creatures]="ch.creatures()"
+          [combatants]="data.state.encounter()?.combatants ?? []"
           [area]="ch.hpArea()"
           [reachAsk]="ch.reachAsk()"
           [distant]="ch.distant()"

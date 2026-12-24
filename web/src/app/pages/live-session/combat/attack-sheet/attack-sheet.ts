@@ -70,8 +70,7 @@ import {
   heldWait,
   outcomeOf,
   signedBonus,
-  legendarySpentText,
-  spentText,
+  spentOf,
 } from './attack-sheet-view';
 import { AttackState } from './attack-state';
 import { AttackSteps } from './attack-steps';
@@ -80,6 +79,7 @@ import { PowerTrade, dieLegend } from './power-trade';
 import { PowerTradeOffer } from './power-trade-offer';
 import { type TypedExtra, extrasSum, typedExtrasOf, typedFormulaOf } from './typed-extras';
 import { waitingEffectsOf } from './waiting-effects';
+import { SqueezedMark } from '../squeezed-mark/squeezed-mark';
 
 /** An opportunity attack is a melee attack: it reaches 5 ft, whatever range the weapon has when thrown. */
 const REACTION_REACH_FT = 5;
@@ -101,6 +101,7 @@ export type { AttackSheetData } from './attack-sheet-types';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-attack-sheet',
   imports: [
+    SqueezedMark,
     OutsideRuleNote,
     RowReason,
     AttackResult,
@@ -279,24 +280,7 @@ export class AttackSheet {
   protected readonly waiting = computed(() => awaitsReaction(this.s.pending()));
   /** What the attack spent: the reaction, one of Extra Attack's attacks (the
    * action stays open for the rest) or the action. */
-  protected readonly spent = computed(() => {
-    if (this.data.attackerGone) {
-      return '';
-    }
-    return this.data.legendary
-      ? legendarySpentText(this.data.legendary)
-      : spentText({
-          byMaster: !!this.data.opportunity?.byMaster,
-          asReaction: !!this.data.asReaction,
-          bonusRule: this.data.bonusRule,
-          bonusAttacksLeft: this.data.bonusAttacksLeft,
-          cantrip: this.cantrip,
-          name: this.name,
-          beamsLeft: this.data.beamsLeft,
-          attacksLeft: this.data.attacksLeft,
-          attacksPerAction: this.data.attacksPerAction,
-        });
-  });
+  protected readonly spent = computed(() => spentOf(this.data, this.name, this.cantrip));
   protected readonly again = computed(() => !!this.data.resume && !!this.dmg.awaited());
   protected readonly title = computed(() => headingTitle(this.heading()));
   protected readonly subtitle = computed(() => headingSubtitle(this.heading()));

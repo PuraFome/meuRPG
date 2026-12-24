@@ -828,6 +828,22 @@ describe('OrderList under a floor on the armor class (Pele de Árvore)', () => {
   });
 });
 
+describe('OrderList: a squeezed creature (#973)', () => {
+  it('shows "Espremido" with its arrows under the name', () => {
+    const fixture = TestBed.createComponent(OrderList);
+    const ogre = combatant({
+      id: 'o',
+      label: 'Ogro',
+      effectLabels: [{ effectId: 'squeezed', textPt: 'Espremido' }] as never,
+    });
+    fixture.componentRef.setInput('encounter', encounter({ combatants: [ogre] }));
+    fixture.detectChanges();
+    openAllRows(fixture);
+    const tag = (fixture.nativeElement as HTMLElement).querySelector('app-combatant-tags li.tag')!;
+    expect(tag.querySelector('mat-icon')?.textContent).toBe('compress');
+  });
+});
+
 describe('OrderList: the short labels of a monster’s effects, as another player reads them', () => {
   it('shows "Lento" and "Não recupera PV" on the row', () => {
     const fixture = TestBed.createComponent(OrderList);

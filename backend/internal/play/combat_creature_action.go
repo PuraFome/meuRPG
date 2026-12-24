@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
 	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
+	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -207,7 +208,7 @@ func (f *creatureFlow) readMap(ctx context.Context) error {
 // placeArea works out who an area on a map touches, as a spell's: the master places it and the server
 // says who is inside. The creature itself is not one of them. Without a map the master names the targets.
 func (f *creatureFlow) placeArea(ctx context.Context) error {
-	f.placedArea = !f.reminder() && placementOf(f.sp) != playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED && !isTheatre(f.c.enc)
+	f.placedArea = !f.reminder() && zonedef.PlacementOf(f.sp) != playv1.AreaPlacement_AREA_PLACEMENT_UNSPECIFIED && !isTheatre(f.c.enc)
 	if !f.placedArea {
 		if f.req.GetArea() != nil {
 			return connect.NewError(connect.CodeInvalidArgument, errors.New("this action has no area to place on this map: list its targets"))
@@ -262,7 +263,7 @@ func (f *creatureFlow) findTargets(context.Context) error {
 // measure notes ACTION_RANGE for a target past the distance the action's text gives, on a map (checkEconomy settles it).
 func (f *creatureFlow) measure(t playdb.Combatant) {
 	limit := conv.Int32(f.plan.RangeFt)
-	if dist, ok := distanceFt(f.actor, t); ok && limit > 0 && dist > limit && !isTheatre(f.c.enc) {
+	if dist, ok := distanceFt(coverPool(f.cs, f.v), f.actor, t); ok && limit > 0 && dist > limit && !isTheatre(f.c.enc) {
 		f.c.warn.Note(rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_ACTION_RANGE, Breaker: f.actor.ID, Target: t.ID, MissingFt: dist - limit})
 	}
 }

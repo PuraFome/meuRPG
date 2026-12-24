@@ -113,6 +113,27 @@ func FromEffect(src combat.Source) bool {
 	return false
 }
 
+// Veiling is hide that also keeps from a player a squeeze that is not theirs to read (RN-10), such as that of a rider whose
+// mount the master hides: roller says it of the sources of who rolls, target of the one against who is attacked.
+func Veiling(hide func(combat.Source) bool, roller, target bool) func(combat.Source) bool {
+	if !roller && !target {
+		return hide
+	}
+	return func(src combat.Source) bool {
+		switch src.Kind {
+		case combat.SourceSqueezed, combat.SourceSqueezedSave:
+			if roller {
+				return true
+			}
+		case combat.SourceSqueezedTarget:
+			if target {
+				return true
+			}
+		}
+		return hide != nil && hide(src)
+	}
+}
+
 // HideFor is HidesFromPlayers with what an effect the master hides gives (RN-10): the conditions only such effects put on the
 // creatures of the roll and, when any of them is there (anyHidden), the advantage or disadvantage an effect gives by itself.
 func HideFor(conditions []string, anyHidden bool) func(combat.Source) bool {
@@ -141,6 +162,8 @@ func (c TextContext) attackerSentence(src combat.Source) (string, bool) {
 	switch src.Kind {
 	case combat.SourceProneAttacker, combat.SourceRestrainedAttacker, combat.SourceBlindedAttacker, combat.SourcePoisonedAttacker:
 		return c.conditionSentence(src.Condition, "desvantagem"), true
+	case combat.SourceSqueezed:
+		return "Espremido: desvantagem nos ataques", true
 	case combat.SourceFrightenedAttacker:
 		return c.conditionSentence(src.Condition, "desvantagem enquanto a fonte do medo está à vista"), true
 	case combat.SourceInvisibleAttacker:
@@ -154,6 +177,8 @@ func (c TextContext) attackerSentence(src combat.Source) (string, bool) {
 // targetSentence writes a source that comes from the one who is attacked.
 func (c TextContext) targetSentence(src combat.Source) (string, bool) {
 	switch src.Kind {
+	case combat.SourceSqueezedTarget:
+		return "Alvo espremido: vantagem", true
 	case combat.SourceProneTarget:
 		if src.Effect == combat.ModeAdvantage {
 			return fmt.Sprintf("Alvo %s a 1,5 m: vantagem", c.cond(src.Condition)), true
@@ -214,6 +239,7 @@ func (c TextContext) situationSentence(src combat.Source) (string, bool) {
 
 // staticSentences are the sources of a saving throw, a check or an effect whose sentence names nothing.
 var staticSentences = map[string]string{
+	combat.SourceSqueezedSave:     "Espremido: desvantagem em testes de resistência de Destreza",
 	combat.SourceDodgingSave:      "Esquivando: vantagem em testes de resistência de Destreza",
 	combat.SourceRageStrength:     "Em fúria: vantagem em testes e testes de resistência de Força",
 	combat.SourceMagicResistance:  "Resistência à Magia: vantagem em testes de resistência contra magias e outros efeitos mágicos",

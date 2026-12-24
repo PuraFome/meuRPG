@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/PuraFome/meuRPG/backend/internal/play/shaping"
-
 	"github.com/jackc/pgx/v5"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -114,7 +112,7 @@ func slotAdjustment(now *playv1.CharacterVitals, slot slotRef, delta int32) (req
 		if p == nil || p.GetSlotLevel() != slot.Level {
 			return nil, "pact slot", nil
 		}
-		used, ok := shaping.SlotUsedAfter(p.GetUsed(), p.GetTotal(), delta)
+		used, ok := vitalsdiff.SlotUsedAfter(p.GetUsed(), p.GetTotal(), delta)
 		if !ok {
 			return nil, "", errNoSlot(slot)
 		}
@@ -125,7 +123,7 @@ func slotAdjustment(now *playv1.CharacterVitals, slot slotRef, delta int32) (req
 		return nil, "spell slot", nil
 	}
 	u := now.GetSpellSlots()[i]
-	used, ok := shaping.SlotUsedAfter(u.GetUsed(), u.GetTotal(), delta)
+	used, ok := vitalsdiff.SlotUsedAfter(u.GetUsed(), u.GetTotal(), delta)
 	if !ok {
 		return nil, "", errNoSlot(slot)
 	}

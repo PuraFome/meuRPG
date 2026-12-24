@@ -243,6 +243,7 @@ type Combatant struct {
 	Hovers                  bool
 	EffectAcMin             int32
 	EffectClimb             bool
+	SpaceOff                *int64
 }
 
 type CombatantState struct {

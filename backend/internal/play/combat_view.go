@@ -25,6 +25,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/mirror"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/space"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
@@ -116,7 +117,8 @@ func (v combatViewer) hidesSource(states map[string][]playdb.CombatantState, cs 
 		conds = append(conds, hiddenConditionsOf(states, c)...)
 		unread = unread || hasUnreadEffect(states, c, v)
 	}
-	return advantage.HideFor(conds, unread)
+	// The roller comes first and the target last; a creature alone is both.
+	return advantage.Veiling(advantage.HideFor(conds, unread), space.VeiledFor(cs[0].SpaceOff, cs[0].MountedOnID, v.unseen), space.VeiledFor(cs[len(cs)-1].SpaceOff, cs[len(cs)-1].MountedOnID, v.unseen))
 }
 
 // hiddenFrom is deathHiddenFrom for an event that was stamped when it was written:
@@ -143,22 +145,22 @@ func (v combatViewer) readsRulesOf(breaker playdb.Combatant) bool { return v.mas
 
 // seesAt says whether the viewer sees the combatant standing on the square, as it
 // stood there at some moment (an opportunity offer's square, a move's old one): a
-// combatant they see now, or an NPC whose square they see, whatever it is now.
-func (v combatViewer) seesAt(c playdb.Combatant, sq grid.Square) bool {
+// combatant they see now, or an NPC of which they see a square it held there, on ground.
+func (v combatViewer) seesAt(ground grid.Terrain, c playdb.Combatant, sq grid.Square) bool {
 	if v.sees(c) {
 		return true
 	}
-	return !c.Hidden && v.sight != nil && c.Kind == kindNPC && v.sight.sight.Sees(v.userID, sq)
+	return !c.Hidden && v.sight != nil && c.Kind == kindNPC && v.sight.seesAny(v.userID, space.SquaresAt(ground, spreadOf(nil, c, false), sq))
 }
 
 // seesAtOffer is seesAt for the square an opportunity offer was made at. An offer
 // the master made by hand has no square: nobody
 // stood anywhere, so the viewer sees the mover only if they see it now.
-func (v combatViewer) seesAtOffer(c playdb.Combatant, o playdb.OpportunityOffer) bool {
+func (v combatViewer) seesAtOffer(ground grid.Terrain, c playdb.Combatant, o playdb.OpportunityOffer) bool {
 	if o.LeftCol == nil || o.LeftRow == nil {
 		return v.sees(c)
 	}
-	return v.seesAt(c, grid.Square{Col: int(*o.LeftCol), Row: int(*o.LeftRow)})
+	return v.seesAt(ground, c, grid.Square{Col: int(*o.LeftCol), Row: int(*o.LeftRow)})
 }
 
 func viewerOf(m authz.Membership) combatViewer {
@@ -207,6 +209,9 @@ func (v combatViewer) sees(c playdb.Combatant) bool {
 func (v combatViewer) readsHitPointsOf(c playdb.Combatant) bool {
 	return v.master || v.owns(c)
 }
+
+// readsRoomRefused says the viewer is told the size of the space a refused move had no room for: the master alone.
+func (v combatViewer) readsRoomRefused() bool { return v.master }
 
 // answersQuietWindows says the viewer reads and answers a window that holds nothing: the master alone.
 func (v combatViewer) answersQuietWindows() bool { return v.master }
@@ -325,7 +330,7 @@ func loadEncounter(ctx context.Context, q *playdb.Queries, enc playdb.Encounter,
 	if err != nil {
 		return nil, err
 	}
-	cs = withSilenceDeaf(cs, zones)
+	cs = withSilenceDeaf(boardOf(enc), cs, zones)
 	return &encounterData{marks: marks, enc: enc, cs: cs, states: states, requests: requests, holds: holds, allHolds: allHolds, setupOffers: setupOffers, riders: riders, zones: zones, readied: readied, openWindows: open}, nil
 }
 
@@ -541,7 +546,7 @@ func (d *encounterData) viewOn(v combatViewer, vitals map[string]*playv1.Charact
 		byCombatant: statesOf(d.states),
 		// Players in the same joint turn read each other's economy: they act
 		// together and say what each still has. A player outside the group does not.
-		sun:    sunlightFrom(d.enc, d.zones),
+		sun:    sunlightFrom(d.enc, d.zones, d.cs),
 		shared: !v.master && slices.ContainsFunc(d.cs, func(c playdb.Combatant) bool { return v.owns(c) && inTurn(d.enc, c) }),
 	}
 	for _, c := range d.cs {
@@ -709,6 +714,7 @@ func publicCombatant(c playdb.Combatant, v combatViewer, controls bool) *playv1.
 		ConcentrationSpell: conv.OrZero(c.ConcentrationSpell),
 		Side:               sideProto(c.Side),
 		Size:               sizeProto(c.Size),
+		SpaceSquares:       spaceSquares(c.Size),
 		CoverMark:          apiwords.CoverDegree(markKeyOf(c)),
 	}
 	if v.deathHiddenFrom(c) {

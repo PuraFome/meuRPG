@@ -48,6 +48,7 @@ import {
   usageText,
 } from '../../../../core/combat/creature-action';
 import { ActionTargetRows } from './action-target-rows';
+import { squeezedLabel } from '../../../../core/combat/squeezed-label';
 import type { CreatureActionOutcome } from '../area-cast/master-creature-area';
 import { PendingDamages } from './pending-damages';
 import { freeStep } from './multiattack';
@@ -144,6 +145,7 @@ export class CreatureActions {
       note: '',
       far: false,
       checked: this.chosen().has(c.id),
+      squeezed: squeezedLabel(c.effectLabels),
     })),
   );
   protected readonly targetsTitle = computed(() =>
@@ -297,6 +299,9 @@ export class CreatureActions {
         note: `${distanceText(t.distanceFt, t.tooFar)}${coverNoteOf(t)}`.replace(/^ · /, ''),
         far: t.tooFar,
         checked: chosen.has(t.combatantId),
+        squeezed: squeezedLabel(
+          this.encounter().combatants.find((c) => c.id === t.combatantId)?.effectLabels,
+        ),
       })) ?? null
     );
   }

@@ -45,16 +45,16 @@ func playerAgainstEnemy(actor, target playdb.Combatant) bool {
 // plays "Sempre", the master's check of a player's hit on an enemy that nobody
 // answers otherwise. total is the attack's and acSum the armor class it met without the floor (0 for a
 // Magic Missile, which meets none), for the master's card.
-func (s *Service) hitWindows(ctx context.Context, c *combatTx, attacker, target playdb.Combatant, key string, critical, magic bool, total, acSum int32) ([]windowSpec, error) {
+func (s *Service) hitWindows(ctx context.Context, c *combatTx, cs []playdb.Combatant, attacker, target playdb.Combatant, key string, critical, magic bool, total, acSum int32) ([]windowSpec, error) {
 	trigger := windowTrigger{Actor: attacker.ID, Target: target.ID, Key: key, Total: total, ACSum: acSum, Crit: critical, Magic: magic, hitTerms: c.hits.terms}
 	if !magic {
 		trigger.AC = clamp32(combat.FinalArmorClass(int(target.EffectAcMin), int(acSum)), 0, math.MaxInt32)
 	}
-	if d, ok := distanceFt(attacker, target); ok {
+	if d, ok := distanceFt(c.controllerPool(cs, target), attacker, target); ok {
 		trigger.Distance = d
 	}
 	if !critical || magic {
-		specs, err := s.targetReactionWindows(ctx, c, attacker, target, trigger, magic)
+		specs, err := s.targetReactionWindows(ctx, c, cs, attacker, target, trigger, magic)
 		if err != nil || len(specs) > 0 {
 			return specs, err
 		}
@@ -68,7 +68,7 @@ func (s *Service) hitWindows(ctx context.Context, c *combatTx, attacker, target 
 // targetReactionWindows is the window of the target's own reaction to a hit that is not a critical one (or is a
 // Magic Missile): its Shield when it can cast it, else, for a weapon attack, its stat block's Parry
 // (combat_reaction_parry.go). Magic Missile has no attack roll, so it is never parried.
-func (s *Service) targetReactionWindows(ctx context.Context, c *combatTx, attacker, target playdb.Combatant, trigger windowTrigger, magic bool) ([]windowSpec, error) {
+func (s *Service) targetReactionWindows(ctx context.Context, c *combatTx, cs []playdb.Combatant, attacker, target playdb.Combatant, trigger windowTrigger, magic bool) ([]windowSpec, error) {
 	k, ok, err := s.kitOf(ctx, c.tx, c.session.CampaignID, target)
 	if err != nil || !ok || !k.canReact() {
 		return nil, err
@@ -79,7 +79,7 @@ func (s *Service) targetReactionWindows(ctx context.Context, c *combatTx, attack
 	if magic {
 		return nil, nil
 	}
-	return s.parryWindows(ctx, c, k, attacker, trigger)
+	return s.parryWindows(ctx, c, cs, k, attacker, trigger)
 }
 
 // openPendingWindows opens the windows of a hit on the pending damage it holds.
@@ -95,10 +95,9 @@ func (s *Service) openPendingWindows(ctx context.Context, c *combatTx, p playdb.
 // openHit opens the pending damage of a hit, an attack's or a spell attack's:
 // to be rolled, or, when a reaction window waits on it (Escudo, or the master's
 // check), to wait for the answers first. attackTotal and acSum (the armor class without the floor) are kept
-// for the new comparison.
-func (s *Service) openHit(ctx context.Context, c *combatTx, attacker, target playdb.Combatant, key string, dmg link.Dice, critical bool, extraDice, savageDice, attackTotal, acSum int) (playdb.PendingDamage, error) {
+func (s *Service) openHit(ctx context.Context, c *combatTx, cs []playdb.Combatant, attacker, target playdb.Combatant, key string, dmg link.Dice, critical bool, extraDice, savageDice, attackTotal, acSum int) (playdb.PendingDamage, error) {
 	total := conv.Int32(attackTotal)
-	specs, err := s.hitWindows(ctx, c, attacker, target, key, critical, false, total, clamp32(acSum, 0, math.MaxInt32))
+	specs, err := s.hitWindows(ctx, c, cs, attacker, target, key, critical, false, total, clamp32(acSum, 0, math.MaxInt32))
 	if err != nil {
 		return playdb.PendingDamage{}, err
 	}

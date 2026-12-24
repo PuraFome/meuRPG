@@ -114,6 +114,12 @@ enum AdvantageSourceKind {
   // The advantage or disadvantage a spell gives a save because of the target's creature type (Blight: disadvantage for a plant). Only
   // the master reads it: a player reads "Outra fonte" and never the type (RN-10).
   ADVANTAGE_SOURCE_KIND_TARGET_CREATURE_TYPE = 118;
+  // A squeezing creature (Combatant.squeezed): disadvantage on its own attack rolls and on its Dexterity saving throws.
+  // Read by who reads the roll and may read where it comes from: for a rider whose mount the master hides, or that the
+  // viewer does not see, a player reads OTHER_SOURCE (RN-10).
+  ADVANTAGE_SOURCE_KIND_SQUEEZED = 122;
+  // The target squeezes: advantage for the attacks against it, for the same viewers.
+  ADVANTAGE_SOURCE_KIND_SQUEEZED_TARGET = 123;
   // An effect on the target that changes the attack rolls against it (Nublar: disadvantage). The
   // text names the effect; a player reads "Outra fonte" when the master hides it.
   ADVANTAGE_SOURCE_KIND_TARGET_EFFECT = 119;

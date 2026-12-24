@@ -257,7 +257,7 @@ func (s *Service) checkTargets(warn *rulewarn.Collector, v combatViewer, terrain
 		return err
 	}
 	if !v.mayGoPast() {
-		if err := checkTargetsClose(sp, targs, theatre); err != nil {
+		if err := checkTargetsClose(coverPool(cs, v), sp, targs, theatre); err != nil {
 			return err
 		}
 	}
@@ -269,7 +269,7 @@ func (s *Service) checkTargets(warn *rulewarn.Collector, v combatViewer, terrain
 		if t.ID == caster.ID || !limited || theatre || !sp.HoldsToRange(i) { // without a grid the master judges the range (RN-25)
 			continue
 		}
-		if err := checkTargetRange(warn, v, caster, t, limit, clamp32(sp.RangeExtraFt, 0, math.MaxInt32)); err != nil {
+		if err := checkTargetRange(warn, v, coverPool(cs, v), caster, t, limit, clamp32(sp.RangeExtraFt, 0, math.MaxInt32)); err != nil {
 			return err
 		}
 	}
@@ -287,17 +287,17 @@ func checkTargetCover(warn *rulewarn.Collector, v combatViewer, terrain grid.Ter
 
 // checkTargetRange is checkTargetReach for a listed target: the master's one beyond the range is noted in warn, and one with no
 // square is the master's to judge.
-func checkTargetRange(warn *rulewarn.Collector, v combatViewer, caster, t playdb.Combatant, limit, slack int32) error {
+func checkTargetRange(warn *rulewarn.Collector, v combatViewer, cs []playdb.Combatant, caster, t playdb.Combatant, limit, slack int32) error {
 	if v.mayGoPast() && (!placed(caster) || !placed(t)) {
 		return nil
 	}
-	dist, _ := distanceFt(caster, t)
+	dist, _ := distanceFt(cs, caster, t)
 	over := rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_SPELL_RANGE, Breaker: caster.ID, Target: t.ID, MissingFt: dist - limit - slack}
-	return warn.Take(v.mayGoPast(), over, checkTargetReach(caster, t, limit, slack))
+	return warn.Take(v.mayGoPast(), over, checkTargetReach(cs, caster, t, limit, slack))
 }
 
 // checkTargetsClose checks, on a map, how close the targets are (link.Spell.ClosePairs).
-func checkTargetsClose(sp link.Spell, targs []playdb.Combatant, theatre bool) error {
+func checkTargetsClose(cs []playdb.Combatant, sp link.Spell, targs []playdb.Combatant, theatre bool) error {
 	if theatre {
 		return nil
 	}
@@ -307,7 +307,7 @@ func checkTargetsClose(sp link.Spell, targs []playdb.Combatant, theatre bool) er
 		if !placed(a) || !placed(b) {
 			return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the targets must be on the map")
 		}
-		if dist, _ := distanceFt(a, b); dist > within {
+		if dist, _ := distanceFt(cs, a, b); dist > within {
 			return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH, "the targets are too far from each other", func(blocked *playv1.EncounterBlocked) { blocked.MissingFt = dist - within })
 		}
 	}
@@ -398,11 +398,11 @@ func checkDarts(targs []playdb.Combatant, darts []int, dartsTotal int) error {
 }
 
 // checkTargetReach checks that the caster and the target are on the map and that the target is in reach.
-func checkTargetReach(caster, t playdb.Combatant, limit, slack int32) error {
+func checkTargetReach(cs []playdb.Combatant, caster, t playdb.Combatant, limit, slack int32) error {
 	if !placed(caster) || !placed(t) {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the caster and the target must be on the map")
 	}
-	if dist, _ := distanceFt(caster, t); reach.Beyond(dist, limit, slack) {
+	if dist, _ := distanceFt(cs, caster, t); reach.Beyond(dist, limit, slack) {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH, "the target is beyond the spell's range",
 			func(b *playv1.EncounterBlocked) { b.MissingFt = dist - limit - slack })
 	}
@@ -429,7 +429,7 @@ func (s *Service) resolveOnTarget(ctx context.Context, c *combatTx, m authz.Memb
 	case sp.SaveAbility != "":
 		return s.spellSave(ctx, c, m, sp, caster, target, cover, hit, modes)
 	case sp.DartsAt(slotLevel) > 0:
-		return s.openDarts(ctx, c, sp, caster, target, hit)
+		return s.openDarts(ctx, c, modes.in.cs, sp, caster, target, hit)
 	case sp.Heal != nil:
 		if why, err := s.noLifeMagic(ctx, c, sp.Key, target); err != nil || why != "" { // no effect on undead or constructs (SRD 5.1)
 			hit.Lasting, hit.NoEffectWhy = lastingNoEffect, why
@@ -573,7 +573,7 @@ func (s *Service) spellAttack(ctx context.Context, c *combatTx, m authz.Membersh
 			return nil
 		}
 	}
-	return s.openSpellAttackHit(ctx, c, sp, caster, target, hit, result, acSum)
+	return s.openSpellAttackHit(ctx, c, modes.in.cs, sp, caster, target, hit, result, acSum)
 }
 
 // spellDuplicates is what a spell attack meets of the target's Mirror Image: what the held d20 was rolled with, else rolled now.
@@ -616,7 +616,7 @@ func (s *Service) resolveSpellAttack(ctx context.Context, c *combatTx, m authz.M
 }
 
 // openSpellAttackHit says the outcome of a spell attack and opens its pending damage on a hit.
-func (s *Service) openSpellAttackHit(ctx context.Context, c *combatTx, sp link.Spell, caster, target playdb.Combatant, hit *castHit, result combat.AttackResult, acSum int) error {
+func (s *Service) openSpellAttackHit(ctx context.Context, c *combatTx, cs []playdb.Combatant, sp link.Spell, caster, target playdb.Combatant, hit *castHit, result combat.AttackResult, acSum int) error {
 	hit.Outcome = outcomeMiss
 	if !result.Hit {
 		return s.openSplash(ctx, c, sp, caster, target, hit)
@@ -630,7 +630,7 @@ func (s *Service) openSpellAttackHit(ctx context.Context, c *combatTx, sp link.S
 	}
 	// A spell attack deals its first damage type: no spell of the SRD that rolls an
 	// attack lists a second one.
-	p, err := s.openHit(ctx, c, caster, target, sp.Key, sp.Damages[0], result.Critical, 0, 0, result.Total, acSum)
+	p, err := s.openHit(ctx, c, cs, caster, target, sp.Key, sp.Damages[0], result.Critical, 0, 0, result.Total, acSum)
 	if err != nil {
 		return err
 	}
@@ -789,7 +789,7 @@ func (s *Service) rollSpellSave(ctx context.Context, c *combatTx, sp link.Spell,
 
 // openDarts opens Magic Missile's damage for a target: its darts, each one
 // 1d4 + 1 (the spell's damage at its own level divided by its three darts).
-func (s *Service) openDarts(ctx context.Context, c *combatTx, sp link.Spell, caster, target playdb.Combatant, hit *castHit) error {
+func (s *Service) openDarts(ctx context.Context, c *combatTx, cs []playdb.Combatant, sp link.Spell, caster, target playdb.Combatant, hit *castHit) error {
 	if len(sp.Damages) == 0 {
 		return nil
 	}
@@ -804,7 +804,7 @@ func (s *Service) openDarts(ctx context.Context, c *combatTx, sp link.Spell, cas
 	dmg := link.Dice{Count: perDart.Count * n, Sides: perDart.Sides, Bonus: perDart.Bonus * n, DamageType: perDart.DamageType}
 	// The darts hit by themselves: a target that can cast Escudo may stop all of them
 	// (SRD, Shield), and the master's check of "Sempre" waits for each target too.
-	specs, err := s.hitWindows(ctx, c, caster, target, sp.Key, false, true, 0, 0)
+	specs, err := s.hitWindows(ctx, c, cs, caster, target, sp.Key, false, true, 0, 0)
 	if err != nil {
 		return err
 	}

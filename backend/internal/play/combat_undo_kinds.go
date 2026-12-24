@@ -216,9 +216,11 @@ func (u *undoer) putShape(ctx context.Context, who playdb.Combatant, want *shape
 	}
 	// A form that comes back is in the air or not as it was when it ended.
 	if air, ok := u.c.endedAir[who.ID]; ok && want != nil && formChanged {
-		return restored, putAirBack(ctx, u.c, map[string]bool{who.ID: air})
+		if err := putAirBack(ctx, u.c, map[string]bool{who.ID: air}); err != nil {
+			return nil, err
+		}
 	}
-	return restored, nil
+	return restored, u.s.relayZones(ctx, u.c, who, followResize)
 }
 
 // putCreatureOrVitals puts back the hit points of a combatant: an NPC or a creature

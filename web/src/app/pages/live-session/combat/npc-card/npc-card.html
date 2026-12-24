@@ -25,7 +25,7 @@
     />
   </div>
 
-  <app-combatant-tags class="card__states" [names]="conditions()" [label]="subject().label" [states]="subject().states" [sources]="subject().conditionSources" [people]="encounter().combatants" />
+  <app-combatant-tags class="card__states" [names]="conditions()" [effectLabels]="subject().effectLabels" [label]="subject().label" [states]="subject().states" [sources]="subject().conditionSources" [people]="encounter().combatants" />
   <app-rage-status class="card__rage" [subject]="subject()" [busy]="turnBusy()" (endRage)="endRage.emit(subject().id)" />
 
   @if (full()) {
@@ -126,12 +126,16 @@
         <mat-form-field appearance="outline" class="aim__field" subscriptSizing="dynamic">
           <mat-label>Alvo</mat-label>
           <mat-select [value]="targetId()" (valueChange)="pickTarget($event)" [disabled]="!targets().length">
+            <mat-select-trigger>
+              <app-aim-words [targets]="targets()" [who]="targetId()" [combatants]="encounter().combatants" />
+            </mat-select-trigger>
             @for (t of targets(); track t.combatantId) {
               <mat-option [value]="t.combatantId">
-                {{ t.label }}{{ distance(t.distanceFt, t.tooFar) ? ' · ' + distance(t.distanceFt, t.tooFar) : '' }}{{ coverNote(t) }}
+                <app-aim-words [targets]="targets()" [who]="t.combatantId" />
                 @if (breaksRule(t)) {
                   <mat-icon class="aim__gavel" aria-hidden="true">gavel</mat-icon>
                 }
+                <app-squeezed-mark [combatants]="encounter().combatants" [who]="t.combatantId" />
               </mat-option>
             }
           </mat-select>

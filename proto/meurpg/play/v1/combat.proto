@@ -134,8 +134,10 @@ service CombatService {
   // starts hidden unless the request says otherwise (question 31).
   //
   // Each combatant starts on the square of its character's token on the
-  // map, if it has one (snapped to a square), and unplaced otherwise: the
-  // master places it (MoveCombatant). Every NPC's initiative is rolled at
+  // map, if it has one (snapped to a square) and nobody is on it, and unplaced
+  // otherwise: the master places it (MoveCombatant). A creature of more than one
+  // square needs its whole space free, and with no room on its token goes to the
+  // nearest square within four where it has it. Every NPC's initiative is rolled at
   // once by the app, one roll for each copy (RN-19). The players roll
   // theirs (SubmitInitiative).
   //
@@ -398,6 +400,12 @@ service CombatService {
   // that is a plain walk like a player's (it pays its way, spends the NPC's movement and stops for
   // walls, creatures and squares marked "Não dá para passar"), and one past the movement left is
   // refused (TOO_FAR) unless `forced`. Out of its turn, and for a player's character, it stays free.
+  //
+  // The master's move and placement, forced too, need the whole space of the creature (Combatant.space_squares): a
+  // space past the edge of the map is SPACE_OFF_MAP, a wall on any square of it WALL_ON_SQUARE, and a creature it may
+  // not share with SQUARE_OCCUPIED, each with EncounterBlocked.space_squares when the creature takes more than one square. Columns, squares marked "Não dá para
+  // passar" and shut doors do not keep the master out. A creature of one square dropped on creatures of one square
+  // only is not refused for them.
   //
   // A readied move (ReadyService.ReadyAction, kind MOVE) is released by this call while the combatant's
   // READIED window of that move is open, off its turn. The player's own walk is the release: it spends the
@@ -1226,8 +1234,11 @@ service CombatService {
   //
   // The point of origin (SRD 5.1, "Areas of Effect"): a sphere or a cylinder is
   // centered on a point within the spell's range (`origin`); a cone, a line and a
-  // cube come out of the caster, who points a direction (`direction`), and the
-  // caster's own square is not inside; a sphere or a cylinder that is itself Self
+  // cube come out of the edge of the caster's space (the middle of the side that
+  // faces the direction, or the corner on a diagonal; with a wall there, the
+  // nearest square of those sides with none), the caster points a direction
+  // (`direction`), and the caster's space is not inside; a sphere or a cylinder
+  // that is itself Self
   // ("a 15-foot radius around you") is centered on the caster and needs neither.
   // A location is outside the area when no unblocked straight line runs from the
   // origin to it, and only total cover (a wall, a closed door) blocks; a spell
@@ -1930,9 +1941,9 @@ enum MoveRefusal {
   // Nothing blocks the line, but it costs more than the movement left (difficult
   // terrain, creatures to pass).
   MOVE_REFUSAL_TOO_COSTLY = 4;
-  // The mover drags the creature it holds and there is nowhere to leave it: the square
-  // behind a walk's path is taken or blocked; for a long jump, no square behind or
-  // touching the landing is free.
+  // The mover drags the creature it holds and there is nowhere to leave it: after a walk no place on the side it came
+  // from takes the creature (between creatures of one square, the square behind the path), and after a long jump no
+  // place beside the landing does.
   MOVE_REFUSAL_NO_ROOM_TO_DRAG = 20;
 }
 
@@ -2247,9 +2258,11 @@ enum EncounterBlockedReason {
   // CastSpell (a teleport with `destination`): the square is farther than the spell
   // reaches.
   ENCOUNTER_BLOCKED_REASON_TELEPORT_TOO_FAR = 106;
-  // CastSpell (a teleport with `destination`), for a player: the square is out of the
-  // caster's sight, has a wall the player knows or a creature they see. The answer does
-  // not say which. Anything else on the square makes the cast fail (SpellCast.failed).
+  // CastSpell (a teleport with `destination`): the caster's whole space from the square
+  // cannot be used. For a player, part of it is out of the caster's sight, past the edge, on
+  // a wall the player knows or on a creature they see. The answer does not say which.
+  // Anything else there makes the cast fail (SpellCast.failed). The master gets it only for
+  // a space past the edge.
   ENCOUNTER_BLOCKED_REASON_DESTINATION_UNAVAILABLE = 107;
   // CastSpell (a teleport on a map with a grid), for a player's character: the cast came
   // without `destination`. The player picks the square; only the master may leave it out.
@@ -2385,6 +2398,8 @@ enum EncounterBlockedReason {
   // MoveCombatant and GetMoveOptions: a player asked a Prone creature on the ground to take off (`mode` FLY). It
   // stands up first. Nothing is spent. The master is never refused.
   ENCOUNTER_BLOCKED_REASON_STAND_UP_FIRST = 153;
+  // MoveCombatant, the master's: the creature's space would pass the edge of the map. space_squares says its side.
+  ENCOUNTER_BLOCKED_REASON_SPACE_OFF_MAP = 154;
 
   // RollAttack and CastSpell with physical dice: the target has duplicates the caller may read,
   // and the face of their d20 (`duplicate_d20_face`) is missing. Nothing is spent.
@@ -2436,6 +2451,8 @@ message EncounterBlocked {
   string map_id = 3;
   // INITIATIVE_MISSING: the combatants that have no initiative (UUIDs).
   // UNDO_TARGET_CHANGED: the combatants whose hit points changed since the action (UUIDs).
+  // SQUARE_OCCUPIED of the master's drop of a creature bigger than a square: who is in the space (UUIDs), each once, in
+  // the order of the combat, a mount and its rider both. A player's refusal never carries it.
   repeated string combatant_ids = 4;
   // NO_SLOT: the lowest slot level that would do.
   int32 min_level = 5;
@@ -2451,6 +2468,10 @@ message EncounterBlocked {
   bool jump_running_start = 9;
   // FAMILIAR_SIGHT_BLOCKED: the cause.
   FamiliarSightBlockedReason familiar_sight_reason = 20;
+  // WALL_ON_SQUARE, SQUARE_OCCUPIED and SPACE_OFF_MAP of the room check of the master's move or placement
+  // (MoveCombatant): the side, in squares, of the space of the creature moved, 2 to 4. 0 for a creature of one square
+  // and on every other refusal, the SQUARE_OCCUPIED a walk meets on its way included.
+  int32 space_squares = 10;
 }
 
 // Encounter is a combat as the caller may see it.
@@ -3450,6 +3471,17 @@ message Combatant {
   // one. Only the master and the player who controls the combatant: anyone else has 0 and reads
   // the effect's label alone (RN-20).
   int32 armor_class_min = 130;
+  // The side, in squares, of the space the creature takes on the grid when it takes more than one square: 2 (Large), 3
+  // (Huge) or 4 (Gargantuan), from `col` and `row`, which are the top-left one, to the east and south. 0 means one square.
+  // A rider takes its mount's space: it carries the mount's side for a viewer who sees the mount, and its own otherwise.
+  // Every viewer who reads the combatant gets it. It is the whole side, squeezed or not.
+  int32 space_squares = 140;
+
+  // The creature squeezes: the terrain leaves it less than its whole space (SRD 5.1, "Squeezing into a Smaller Space").
+  // Every viewer who reads the combatant gets it; a rider takes its mount's, for a viewer who sees the mount.
+  bool squeezed = 141;
+  // The squares it holds while it squeezes, in reading order, for the viewers of `squeezed`. Empty when it does not squeeze.
+  repeated SunlightSquare squeezed_squares = 142;
   // Set for a combatant that rolled its initiative in a running combat and whose first turn
   // has not begun. Only the master and the combatant's own player get it.
   FirstTurn first_turn = 131;
@@ -4011,8 +4043,10 @@ enum SurfaceExtra {
 }
 
 // DraggedSquare is the square a dragged creature ends on, worked out by the server.
-// It is the one the grappler left just before the last square of its path.
-// After a long jump it may be another square touching the landing, when that one cannot take the creature.
+// Between creatures of one square it is the one the grappler left just before the last square of its path; after a long
+// jump it may be another square touching the landing, when that one cannot take the creature. When either is Large or
+// larger it is the creature's stored square beside the grappler's new space: for a walk on the side the grappler came
+// from, for a jump on any side.
 message DraggedSquare {
   int32 col = 1;
   int32 row = 2;
@@ -4063,8 +4097,9 @@ message ReachableSquare {
   // ("+1,5 m nadando · +1,5 m escalando") and never subtracts.
   int32 swim_extra_dft = 24;
   int32 climb_extra_dft = 25;
-  // The rest of `cost_dft`, in tenths of a foot: the line and its difficult terrain, without the swim, the climb
-  // or the crawl. `path_dft` + `swim_extra_dft` + `climb_extra_dft` + `crawl_extra_dft` = `cost_dft`. The screen
+  // The rest of `cost_dft`, in tenths of a foot: the line and its difficult terrain, without the swim, the climb,
+  // the crawl or the squeeze. `path_dft` + `swim_extra_dft` + `climb_extra_dft` + `crawl_extra_dft` +
+  // `squeeze_extra_dft` = `cost_dft`. The screen
   // writes "1,5 m do caminho + 1,5 m nadando + 1,5 m rastejando" from these, and never subtracts.
   int32 path_dft = 26;
   // What the mover has left once it is on this square, at the speed of the surface the
@@ -4072,6 +4107,11 @@ message ReachableSquare {
   // and before, is taken from the speed of the surface it ends on), in tenths of a foot.
   // The screen shows it as is and never subtracts across a switch of surface.
   int32 left_after_dft = 27;
+  // The part of `cost_dft` that squeezing adds (5 ft for each step that ends squeezed), in tenths of a foot. The screen
+  // of whoever gets this square reads it.
+  int32 squeeze_extra_dft = 28;
+  // The creature squeezes on this square, as the screen of whoever gets it shows.
+  bool ends_squeezed = 29;
 }
 
 // RefusedSquare is a square inside the circle that the combatant cannot go to.
@@ -5769,11 +5809,13 @@ message CastSpellRequest {
   // square of the grid (otherwise `invalid_argument`), within the spell's reach
   // (30 ft, 6 squares, by the grid's own distance; otherwise `failed_precondition`
   // with TELEPORT_TOO_FAR for a player, and `SPELL_RANGE` in `MasterRuleWarning`
-  // for the master). A player's cast is refused with DESTINATION_UNAVAILABLE,
-  // nothing spent, for a square the caster does not see, with a wall the player knows
-  // or with a creature they see. Anything else on the square makes the cast fail
+  // for the master). The caster's whole space from that square is judged. A player's cast is
+  // refused with DESTINATION_UNAVAILABLE, nothing spent, for a space with a square the caster
+  // does not see, past the edge, with a wall the player knows or with a creature they see.
+  // Anything else there makes the cast fail
   // (SpellCast.failed): it is spent and the caster stays. The master is not held to
-  // sight and gets SQUARE_OCCUPIED or WALL_ON_SQUARE. The
+  // sight and gets SQUARE_OCCUPIED or WALL_ON_SQUARE, or DESTINATION_UNAVAILABLE for a space
+  // past the edge. The
   // teleport provokes no opportunity attack and spends no movement; a mounted caster lands
   // unmounted and its mount stays; the undo puts the
   // caster back. It is `invalid_argument` for any other spell, and in a combat
@@ -5920,8 +5962,9 @@ enum WallSide {
   WALL_SIDE_OUTER = 4;
 }
 
-// SpellArea is where an area spell landed: the point of origin it really had (the
-// caster's square for a cone, a line and a cube) and the squares it covers, after
+// SpellArea is where an area spell landed: the point of origin it really had (for
+// a cone, a line and a cube, the square of the caster's space the shape starts
+// from) and the squares it covers, after
 // the line of effect cut it (walls and doors cut it; cover does not).
 message SpellArea {
   SpellOrigin origin = 1;
@@ -5984,8 +6027,8 @@ message PreviewSpellAreaRequest {
 // PreviewSpellAreaResponse is who an area reaches.
 message PreviewSpellAreaResponse {
   // The point of origin the area really has: the one asked for, or the near side
-  // of a wall for a player's point behind it; the caster's square for a cone, a
-  // line and a cube.
+  // of a wall for a player's point behind it; for a cone, a line and a cube, the
+  // square of the caster's space the shape starts from.
   SpellOrigin origin = 1;
   // The squares inside, in rows from the top.
   repeated SpellOrigin squares = 2;
@@ -6954,7 +6997,7 @@ message CombatLogEntry {
   // ATTACK, an opportunity attack whose damage dropped the mover to 0 hit points:
   // it went back to the square where it left the reach.
   bool returned_to_reach = 34;
-  // Only the master: the same, but that square was taken, so the mover stayed
+  // Only the master: the same, but the mover had no room there, so it stayed
   // where it was.
   bool return_blocked = 35;
   // TRAP_TRIGGERED: what the trap did.

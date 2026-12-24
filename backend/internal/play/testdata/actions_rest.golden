@@ -633,7 +633,7 @@ combatant Escudeiro | 11 | 0 | false | 0 | 0 | - | false | false | 3 | 8 | false
 combatant Goblin 1 | 7 | 0 | false | 0 | 0 | - | false | true | 7 | 8 | false | false | false
 combatant Goblin 2 | 7 | 0 | false | 0 | 0 | - | false | false | 6 | 7 | false | false | false
 combatant Goblin 3 | 7 | 0 | false | 0 | 0 | - | false | false | 21 | 3 | false | false | false
-combatant Ogro | 59 | 0 | false | 0 | 0 | - | false | false | 22 | 9 | false | false | false
+combatant Ogro | 59 | 0 | false | 0 | 0 | - | false | false | 21 | 8 | false | false | false
 combatant Pensantus | <nil> | <nil> | false | 0 | 0 | - | false | false | 5 | 8 | false | false | false
 combatant Toren | <nil> | <nil> | false | 0 | 0 | - | false | false | 4 | 6 | false | false | true
 vitals Toren | active | 0 | 0 | {0,0,0,0,0,0,0,0,0} | 0 | {}
@@ -647,7 +647,7 @@ combatant Escudeiro | 11 | 0 | false | 0 | 0 | - | false | false | 3 | 8 | false
 combatant Goblin 1 | 7 | 0 | false | 0 | 0 | - | false | true | 7 | 8 | false | false | false
 combatant Goblin 2 | 7 | 0 | false | 0 | 0 | - | false | false | 20 | 7 | false | false | false
 combatant Goblin 3 | 7 | 0 | false | 0 | 0 | - | false | false | 21 | 3 | false | false | false
-combatant Ogro | 59 | 0 | false | 0 | 0 | - | false | false | 22 | 9 | false | false | false
+combatant Ogro | 59 | 0 | false | 0 | 0 | - | false | false | 21 | 8 | false | false | false
 combatant Pensantus | <nil> | <nil> | false | 0 | 0 | - | false | false | 5 | 8 | false | false | false
 combatant Toren | <nil> | <nil> | false | 0 | 0 | - | false | false | 4 | 6 | false | false | false
 vitals Toren | active | 14 | 0 | {0,0,0,0,0,0,0,0,0} | 0 | {}
@@ -661,7 +661,7 @@ combatant Escudeiro | 11 | 0 | false | 0 | 0 | - | false | false | 3 | 8 | false
 combatant Goblin 1 | 7 | 0 | false | 0 | 0 | - | false | true | 7 | 8 | false | false | false
 combatant Goblin 2 | 7 | 0 | false | 0 | 0 | - | false | false | 20 | 7 | false | false | false
 combatant Goblin 3 | 7 | 0 | false | 0 | 0 | - | false | false | 21 | 3 | false | false | false
-combatant Ogro | 59 | 0 | false | 0 | 0 | - | false | false | 22 | 9 | false | false | false
+combatant Ogro | 59 | 0 | false | 0 | 0 | - | false | false | 21 | 8 | false | false | false
 combatant Pensantus | <nil> | <nil> | false | 0 | 0 | - | false | false | 5 | 8 | false | false | false
 combatant Toren | <nil> | <nil> | false | 0 | 0 | - | false | false | 6 | 7 | false | false | true
 vitals Toren | active | 0 | 0 | {0,0,0,0,0,0,0,0,0} | 0 | {}
@@ -897,7 +897,7 @@ combatant Escudeiro | 11 | 0 | false | 0 | 0 | - | false | false | 3 | 8 | false
 combatant Goblin 1 | 7 | 0 | false | 0 | 0 | - | false | true | 7 | 8 | false | false | false
 combatant Goblin 2 | 7 | 0 | false | 0 | 0 | - | false | false | 20 | 7 | false | false | false
 combatant Goblin 3 | 7 | 0 | false | 0 | 0 | - | false | false | 21 | 3 | false | false | false
-combatant Ogro | 59 | 0 | false | 0 | 0 | - | false | false | 22 | 9 | false | false | false
+combatant Ogro | 59 | 0 | false | 0 | 0 | - | false | false | 21 | 8 | false | false | false
 combatant Pensantus | <nil> | <nil> | false | 0 | 0 | - | false | false | 5 | 8 | false | false | false
 combatant Toren | <nil> | <nil> | false | 0 | 0 | - | false | false | 4 | 6 | false | false | false
 damage basic:0 | discarded | false | damage-type:slashing | 6 | -1 | false | -1 | [] | -1 | true | false

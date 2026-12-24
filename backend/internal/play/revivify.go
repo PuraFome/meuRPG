@@ -123,7 +123,7 @@ func revivifyVerdict(spec rules.ReviveSpec, enc playdb.Encounter, cs []playdb.Co
 	case master || isTheatre(enc): // without a grid the master judges the range (RN-25)
 		return playv1.RevivifyUnavailableReason_REVIVIFY_UNAVAILABLE_REASON_UNSPECIFIED, since
 	}
-	if d, ok := distanceFt(caster, t); !ok || d > meleeReachFt {
+	if d, ok := distanceFt(coverPool(cs, sees), caster, t); !ok || d > meleeReachFt {
 		return playv1.RevivifyUnavailableReason_REVIVIFY_UNAVAILABLE_REASON_TOO_FAR, since
 	}
 	return playv1.RevivifyUnavailableReason_REVIVIFY_UNAVAILABLE_REASON_UNSPECIFIED, since
@@ -360,7 +360,7 @@ func (s *Service) revivifyWrite(ctx context.Context, c *combatTx, m authz.Member
 		return nil, err
 	}
 	// Revivify has a verbal component, so a caster inside a Silence cannot cast it.
-	if err := refuseMuted(ctx, c, caster); err != nil {
+	if err := refuseMuted(ctx, c, caster, cs); err != nil {
 		return nil, err
 	}
 	target, err := s.revivifyTarget(ctx, c, m, out.v, cs, caster, in.targetID)
@@ -540,7 +540,7 @@ func (s *Service) revivifyTarget(ctx context.Context, c *combatTx, m authz.Membe
 		return playdb.Combatant{}, errRevivifyTarget()
 	}
 	// The verdict holds a player to the touch; the master's reach past it on a map is noted (SPELL_RANGE).
-	if dist, ok := distanceFt(caster, cs[i]); ok && v.mayGoPast() && !isTheatre(c.enc) && dist > meleeReachFt {
+	if dist, ok := distanceFt(coverPool(cs, v), caster, cs[i]); ok && v.mayGoPast() && !isTheatre(c.enc) && dist > meleeReachFt {
 		c.warn.Note(rulewarn.Break{Rule: playv1.MasterRule_MASTER_RULE_SPELL_RANGE, Breaker: caster.ID, Target: cs[i].ID, MissingFt: dist - meleeReachFt})
 	}
 	return cs[i], nil

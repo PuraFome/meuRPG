@@ -103,6 +103,11 @@ const (
 	SourceFightingCaster = "fighting_caster"
 	// SourceFavor is the roller's own Inspiration, spent for advantage before the d20 (RN-43).
 	SourceFavor = "favor"
+	// SourceSqueezed is on the attack rolls of a squeezed creature, SourceSqueezedSave on its Dexterity saves and
+	// SourceSqueezedTarget on the attacks against it (SRD 5.1, "Squeezing into a Smaller Space").
+	SourceSqueezed       = "squeezed"
+	SourceSqueezedSave   = "squeezed_save"
+	SourceSqueezedTarget = "squeezed_target"
 )
 
 // What a saving throw can be against, for the racial advantages that hold only against one kind of source. A save
@@ -313,6 +318,8 @@ type Creature struct {
 	// TaggedSaves are the racial advantages that hold against one kind of source: they apply to a save that
 	// says what it is against (SaveScene.Against).
 	TaggedSaves []TaggedSave
+	// Squeezed says it is in a space smaller than its own.
+	Squeezed bool
 	// ID names the creature (its combatant), so an effect can spare one target; AttackDisadvantageSpares
 	// is the creature that AttackDisadvantage does not cover (a goad's source), "" for none.
 	ID                       string
@@ -562,7 +569,8 @@ func (c Creature) shows() bool { return c.Outlined || c.Perceived || !c.Has(cond
 // sceneRules are the sources of the features and the scene, in the order
 // they are listed: Reckless Attack, Dodge (the target must see the
 // attacker), Pack Tactics, Unseen Attackers and Targets (an invisible
-// creature is listed by its condition, unless Faerie Fire outlines it) and Help (SRD 5.1, "Help").
+// creature is listed by its condition, unless Faerie Fire outlines it), Help (SRD 5.1,
+// "Help"), sunlight, untrained armor and squeezing, the attacker's and the target's.
 func sceneRules(s AttackScene) []sourceRule {
 	attackerShows, targetShows := s.Attacker.shows(), s.Target.shows()
 	targetSees := !s.AttackerUnseen && attackerShows && !s.Target.Has(conditionBlinded)
@@ -576,6 +584,8 @@ func sceneRules(s AttackScene) []sourceRule {
 		{s.Helped, SourceHelp, ModeAdvantage, ""},
 		{s.Attacker.sunlightSpoils(), SourceSunlightAttack, ModeDisadvantage, s.Attacker.sunlightTrait()},
 		{s.Attacker.ArmorUntrained && s.StrengthOrDexterityWeapon, SourceArmorUntrained, ModeDisadvantage, ""},
+		{s.Attacker.Squeezed, SourceSqueezed, ModeDisadvantage, ""},
+		{s.Target.Squeezed, SourceSqueezedTarget, ModeAdvantage, ""},
 	}
 }
 
@@ -678,7 +688,7 @@ func ArmorSpoilsAbility(ability string) bool {
 }
 
 // dexSaveRules are the sources of a Dexterity saving throw: Dodge, Danger
-// Sense and Restrained. None applies to a check or to another save.
+// Sense, Restrained and squeezing. None applies to a check or to another save.
 func dexSaveRules(s SaveScene) []sourceRule {
 	if s.Check || s.Ability != dexterityAbility {
 		return nil
@@ -688,6 +698,7 @@ func dexSaveRules(s SaveScene) []sourceRule {
 		{c.dodgeHolds(), SourceDodgingSave, ModeAdvantage, ""},
 		{dangerSenseHolds(s), SourceDangerSense, ModeAdvantage, ""},
 		{c.Has(conditionRestrained), SourceRestrainedSave, ModeDisadvantage, conditionRestrained},
+		{c.Squeezed, SourceSqueezedSave, ModeDisadvantage, ""},
 	}
 }
 

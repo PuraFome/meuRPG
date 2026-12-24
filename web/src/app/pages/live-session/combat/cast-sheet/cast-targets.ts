@@ -9,6 +9,8 @@ import {
   overLimitText,
   pickLimit,
 } from '../../../../core/combat/cast-flow';
+import type { Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { SqueezedMark } from '../squeezed-mark/squeezed-mark';
 import { combatantInitial } from '../../../../core/combat/combat-view';
 import { reachChoices, reachLabel, type ReachAsk } from '../../../../core/combat/reach-mark';
 import { ChoiceRow } from '../../../../shared/choice-row/choice-row';
@@ -47,6 +49,7 @@ export function listOverLimit(
     MatIconModule,
     OutsideRuleNote,
     OverLimitLine,
+    SqueezedMark,
   ],
   template: `
     <span class="cap" [id]="id + '-l'">{{ caption() }}</span>
@@ -58,6 +61,7 @@ export function listOverLimit(
             <span class="dart__text">
               <b class="dart__name">{{ t.label }}</b>
               <span class="dart__sub">{{ t.sub }}@if (t.duplicates) { <app-duplicates-label [count]="t.duplicates" />}</span>
+              <app-squeezed-mark [combatants]="combatants()" [who]="t.id" />
               @if (t.blocked) {
                 <span class="why"><mat-icon aria-hidden="true">block</mat-icon>{{ t.blocked }}</span>
               }
@@ -130,6 +134,7 @@ export function listOverLimit(
             <span class="target__text">
               <b class="target__name">{{ t.label }}</b>
               <span class="target__sub">{{ t.sub }}@if (t.duplicates) { <app-duplicates-label [count]="t.duplicates" />}</span>
+              <app-squeezed-mark [combatants]="combatants()" [who]="t.id" />
               @if (t.cover) {
                 <span class="cover">
                   @if (t.coverMark) {
@@ -191,6 +196,8 @@ export class CastTargets {
   readonly npcs = input<ReadonlySet<string>>(new Set());
   /** The targets that are a player's creatures: the round dashed token, not the NPC's rounded square. */
   readonly creatures = input<ReadonlySet<string>>(new Set());
+  /** The creatures of the combat, to say which target squeezes. */
+  readonly combatants = input<readonly Combatant[]>([]);
   /** A spell that reads hit points over an area (Sono): the caster says who is in it, by name, and
    * is told why there is no hit point on the list. */
   readonly area = input(false);

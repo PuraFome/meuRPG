@@ -73,19 +73,6 @@ func SameStart(payload []byte, digest string) bool {
 	return ev.Digest == digest
 }
 
-// SlotUsedAfter is the count of used slots after a spend or a give-back; false when a spend
-// finds none free. A give-back above the total is cut to it, and never goes below 0.
-func SlotUsedAfter(current, total, delta int32) (int32, bool) {
-	used := current + delta
-	if used > total {
-		if delta >= 0 {
-			return 0, false
-		}
-		used = total
-	}
-	return max(used, 0), true
-}
-
 // RollsDice says the spell rolls dice the caster must provide: a healing spell with
 // dice (Supreme Healing uses the highest number instead of rolling) and a spell that
 // gives temporary hit points.

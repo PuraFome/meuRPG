@@ -168,7 +168,7 @@ func (s *Service) readModeInputs(ctx context.Context, c *combatTx, cs []playdb.C
 	if err != nil {
 		return attackModeInputs{}, err
 	}
-	sun, err := s.sunlightOf(ctx, c.q, c.enc)
+	sun, err := s.sunlightOf(ctx, c.q, c.enc, cs)
 	if err != nil {
 		return attackModeInputs{}, err
 	}

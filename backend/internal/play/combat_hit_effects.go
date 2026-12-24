@@ -283,7 +283,7 @@ func (s *Service) hitSave(ctx context.Context, c *combatTx, u hitUse, st playdb.
 		dc = *st.SaveDc
 	}
 	re := riderEvent{Choice: choiceApply, Result: riderSaved, DC: dc, OwnersOnly: true}
-	saved, err := s.rollRiderSave(ctx, c, u.m, u.target, mod.Save, mod.OnFailConditions, dc, &re)
+	saved, err := s.rollRiderSave(ctx, c, u.m, u.cs, u.target, mod.Save, mod.OnFailConditions, dc, &re)
 	if err != nil {
 		return err
 	}

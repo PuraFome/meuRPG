@@ -478,6 +478,8 @@ message ExtraActionOption {
 
 // Effects the caller reads on a combatant, for the order list and the map.
 message EffectLabel {
+  // The effect's id. "squeezed" marks the label of a squeezing creature (Combatant.squeezed): it has no effect behind it,
+  // so no call that takes an effect id accepts it.
   string effect_id = 1;
   // "Paralisado", "Preso numa teia", or the master's free label.
   string text_pt = 2;

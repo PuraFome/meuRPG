@@ -59,7 +59,7 @@ func (s *Service) prepareSummon(ctx context.Context, c *combatTx, m authz.Member
 	}
 	given, err := invalidArgument(apiwords.SummonNames(pick.GetNames(), len(chk.Creatures)))
 	if err != nil {
-		return nil, err
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	if err := s.summonHasRoom(ctx, c, m, caster, spellKey, chk, concentration); err != nil {
 		return nil, err
@@ -351,7 +351,7 @@ func (s *Service) castSummonTx(ctx context.Context, c *combatTx, r *summonRun) (
 	}
 	given, err := invalidArgument(apiwords.SummonNames(r.call.pick.GetNames(), len(chk.Creatures)))
 	if err != nil {
-		return nil, err
+		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	if err := s.summonWrite(ctx, c, r, cost, chk, given); err != nil {
 		return nil, err

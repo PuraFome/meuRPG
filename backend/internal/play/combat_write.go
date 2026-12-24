@@ -1,6 +1,7 @@
 package play
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -24,6 +25,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
+	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
@@ -178,6 +180,9 @@ type combatWrite struct {
 	hash        *string
 	kind        string
 	encounterID string
+	// sightOf is the combat whose sight a change that names none (encounterID) reads: a Wild Shape is made for a
+	// character, and the area that follows it may catch creatures.
+	sightOf string
 	// altKind is the other kind the change may write instead of kind (EndTurn
 	// writes turn_part_ended when the turn does not pass yet): a retry of the
 	// change under the same key may find either.
@@ -293,6 +298,8 @@ type combatTx struct {
 	// change answered, for the sentence of the windows it closed; tellIDs are the
 	// combatants whose character vitals a replayed action changed.
 	reactionNotes []reactionNote
+	// held are the combatants windowToAnswer read, for a reading that asks for a rider's mount.
+	held []playdb.Combatant
 	// landed are the riders a dismount or a fall of a window took off their mounts, told to the streams and the fog after the commit.
 	landed []riderLanded
 	replay *replayState
@@ -306,6 +313,8 @@ type combatTx struct {
 	// cutCheck and cutCheckTotal are the group and total of a check a Cutting Words die came off in this change.
 	cutCheck      string
 	cutCheckTotal int32
+	// spaceTerrain is the terrain the spaces are worked out on, once read (standingNow); nil again when a door opens.
+	spaceTerrain *grid.Terrain
 	// warn collects the rules a master's change breaks (combat_warning.go).
 	warn rulewarn.Collector
 }
@@ -649,25 +658,42 @@ func (s *Service) openChange(ctx context.Context, tx pgx.Tx, h *hints, q *playdb
 	if c.rules, err = s.tableRules(ctx, tx, w.m.CampaignID); err != nil {
 		return nil, err
 	}
-	if w.encounterID == "" {
+	id := cmp.Or(w.encounterID, w.sightOf)
+	if id == "" {
 		return c, nil
 	}
-	c.enc, err = q.GetEncounterInSession(ctx, playdb.GetEncounterInSessionParams{GameSessionID: session.ID, ID: w.encounterID})
+	enc, err := q.GetEncounterInSession(ctx, playdb.GetEncounterInSessionParams{GameSessionID: session.ID, ID: id})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("encounter not found"))
 	}
 	if err != nil {
 		return nil, fmt.Errorf("find the encounter: %w", err)
 	}
-	if sight != nil && c.enc.Revision != sight.rev {
+	if sight != nil && enc.Revision != sight.rev {
 		return nil, errSightStale
 	}
-	return c, nil
+	if w.encounterID == "" {
+		return c, nil
+	}
+	c.enc = enc
+	return c, s.settleSpaces(ctx, c) // the terrain may have changed since the last change
 }
 
 // settleChange follows what the change did through the rest of the combat, before the
 // change's own event is written.
 func (s *Service) settleChange(ctx context.Context, c *combatTx) error {
+	// Where the change left the creatures, for what follows and, once a rider may have fallen, for who reads next.
+	if err := s.settleSpaces(ctx, c); err != nil {
+		return err
+	}
+	if err := s.settleRest(ctx, c); err != nil {
+		return err
+	}
+	return s.settleSpaces(ctx, c)
+}
+
+// settleRest is settleChange between the two times the spaces are worked out.
+func (s *Service) settleRest(ctx context.Context, c *combatTx) error {
 	// A change to a combatant's hit points may defeat a creature or give one back
 	// (MR-037): the creatures follow.
 	if err := s.syncCreatures(ctx, c); err != nil {
@@ -1061,7 +1087,10 @@ func listCombatants(ctx context.Context, c *combatTx) ([]playdb.Combatant, error
 	if err != nil {
 		return nil, fmt.Errorf("list the combatants: %w", err)
 	}
-	return cs, nil
+	if c.svc == nil {
+		return cs, nil
+	}
+	return c.svc.standingNow(ctx, c, cs) // a move of this change may have left a row behind
 }
 
 // touch bumps the encounter's revision, as every change of a combat does, and keeps

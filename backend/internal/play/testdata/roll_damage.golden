@@ -689,7 +689,7 @@ combatant Escudeiro | 11 | 0 | false | 0 | 0 | - | false | - | - | false | 3 | 8
 combatant Goblin 1 | 0 | 0 | true | 0 | 0 | - | false | - | - | false | 5 | 9 | false | false
 combatant Goblin 2 | 7 | 0 | false | 0 | 0 | - | false | - | - | false | 6 | 8 | false | false
 combatant Goblin 3 | 7 | 0 | false | 0 | 0 | - | false | - | - | false | 21 | 3 | false | false
-combatant Ogro | 59 | 0 | false | 0 | 0 | - | false | - | - | false | 22 | 9 | false | false
+combatant Ogro | 59 | 0 | false | 0 | 0 | - | false | - | - | false | 21 | 8 | false | false
 combatant Pensantus | <nil> | <nil> | false | 0 | 0 | - | false | - | - | false | 5 | 8 | false | false
 combatant Toren | <nil> | <nil> | false | 0 | 0 | - | false | - | - | true | 6 | 7 | false | false
 damage equipment:battleaxe | applied | false | 1 | 10 | 3 | damage-type:slashing | {} | true | 11 | -1 | 11 | false | false | -1 | 0 | false | 0 | [] | null | null | -1 | {"hp": 7} | true | -
@@ -702,7 +702,7 @@ combatant Escudeiro | 11 | 0 | false | 0 | 0 | - | false | - | - | false | 3 | 8
 combatant Goblin 1 | 3 | 0 | false | 0 | 0 | - | false | - | - | false | 5 | 9 | false | false
 combatant Goblin 2 | 7 | 0 | false | 0 | 0 | - | false | - | - | false | 20 | 7 | false | false
 combatant Goblin 3 | 7 | 0 | false | 0 | 0 | - | false | - | - | false | 21 | 3 | false | false
-combatant Ogro | 59 | 0 | false | 0 | 0 | - | false | - | - | false | 22 | 9 | false | false
+combatant Ogro | 59 | 0 | false | 0 | 0 | - | false | - | - | false | 21 | 8 | false | false
 combatant Pensantus | <nil> | <nil> | false | 0 | 0 | - | false | - | - | false | 5 | 8 | false | false
 combatant Toren | <nil> | <nil> | false | 0 | 0 | - | false | - | - | true | 6 | 7 | false | false
 damage equipment:battleaxe | applied | false | 1 | 10 | 3 | damage-type:slashing | {} | true | 4 | -1 | 4 | false | false | -1 | 0 | false | 0 | [] | null | null | -1 | {"hp": 7} | true | -
@@ -715,7 +715,7 @@ combatant Escudeiro | 11 | 0 | false | 0 | 0 | - | false | - | - | false | 3 | 8
 combatant Goblin 1 | 0 | 0 | true | 0 | 0 | - | false | - | - | false | 6 | 8 | false | false
 combatant Goblin 2 | 7 | 0 | false | 0 | 0 | - | false | - | - | false | 20 | 7 | false | false
 combatant Goblin 3 | 7 | 0 | false | 0 | 0 | - | false | - | - | false | 21 | 3 | false | false
-combatant Ogro | 59 | 0 | false | 0 | 0 | - | false | - | - | false | 22 | 9 | false | false
+combatant Ogro | 59 | 0 | false | 0 | 0 | - | false | - | - | false | 21 | 8 | false | false
 combatant Pensantus | <nil> | <nil> | false | 0 | 0 | - | false | - | - | false | 5 | 8 | false | false
 combatant Toren | <nil> | <nil> | false | 0 | 0 | - | false | - | - | true | 6 | 7 | false | false
 damage equipment:battleaxe | applied | false | 1 | 10 | 3 | damage-type:slashing | {} | true | 11 | -1 | 11 | false | false | -1 | 0 | false | 0 | [] | null | null | -1 | {"hp": 7} | true | -

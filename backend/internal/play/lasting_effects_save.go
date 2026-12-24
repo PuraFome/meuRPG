@@ -438,7 +438,7 @@ func (s *Service) readEffectSaveFacts(ctx context.Context, c *combatTx, x *effec
 	if f.sheet, err = s.sheetOf(ctx, c.tx, c.session.CampaignID, x.reactor); err != nil {
 		return f, err
 	}
-	if f.creature, _, err = s.saveCreature(ctx, c.tx, c.session.CampaignID, x.reactor, s.sunOnce(ctx, c.q, c.enc), f.states, f.sheet.Traits); err != nil {
+	if f.creature, _, err = s.saveCreature(ctx, c.tx, c.session.CampaignID, x.reactor, s.sunOnce(ctx, c.q, c.enc, x.cs...), f.states, f.sheet.Traits); err != nil {
 		return f, err
 	}
 	kinds := against.EffectSave(conv.OrZero(x.st.SourceKey), x.def)
