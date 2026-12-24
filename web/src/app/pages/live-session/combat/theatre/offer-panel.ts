@@ -49,7 +49,7 @@ export interface MoverRow {
       @if (error()) {
         <p class="offer__error" role="alert"><mat-icon aria-hidden="true">error</mat-icon>{{ error() }}</p>
       }
-      @if (movers().length > 1) {
+      @if (movers().length) {
         <p class="offer__sub" [id]="id + '-m'">Quem saiu do alcance?</p>
         <div class="rows" role="radiogroup" [attr.aria-labelledby]="id + '-m'">
           @for (m of movers(); track m.id; let first = $first) {
@@ -101,7 +101,7 @@ export interface MoverRow {
       }
       <div class="actions">
         <button matButton="outlined" type="button" class="btn" [disabled]="busy()" (click)="cancel.emit()">Não oferecer</button>
-        <button matButton="filled" type="button" class="btn btn--main" [disabled]="!picked() || busy()" disabledInteractive (click)="send()">
+        <button matButton="filled" type="button" class="btn btn--main" [disabled]="!picked() || noMover() || busy()" disabledInteractive (click)="send()">
           {{ picked() ? 'Oferecer ' + toName() : 'Oferecer' }}
         </button>
       </div>
@@ -114,7 +114,7 @@ export class OfferPanel {
   private readonly injector = inject(Injector);
 
   readonly rows = input.required<readonly ReactorRow[]>();
-  /** Who can have left the reach, the one on turn first. With more than one (#874) the form asks which. */
+  /** Who can have left the reach, the one on turn first. With any (#874) the form asks which. */
   readonly movers = input<readonly MoverRow[]>([]);
   /** The mover chosen; `''` is the first one. */
   readonly mover = model('');
@@ -126,7 +126,8 @@ export class OfferPanel {
   readonly hints = input<ReadonlyMap<string, string>>(new Map());
   /** The map shows beside the panel (not a phone's own "Mapa" tab): the line says the candidates are ringed on it. */
   readonly mapBeside = input(false);
-  /** Counts the times the master chose the offer again while the panel was open: the focus goes back to the list. */
+  /** Counts the times the master chose the offer again while the panel was open: the focus goes back to the first
+   * checked radio (the mover's when the form asks who, else the list's). */
   readonly focusAsk = input(0);
   readonly offer = output<string>();
   readonly cancel = output<void>();
@@ -139,6 +140,12 @@ export class OfferPanel {
     return r ? tieNumbers(`a ${r.label}`) : '';
   });
 
+  /** The mover chosen is not among the choices (it fell or left): nothing is offered until the master picks one. */
+  protected readonly noMover = computed(
+    () =>
+      !!this.movers().length && !!this.mover() && !this.movers().some((m) => m.id === this.mover()),
+  );
+
   protected readonly line = computed(() =>
     !this.grid()
       ? 'O jogador decide no celular; atacar gasta a reação dele.'
@@ -148,12 +155,16 @@ export class OfferPanel {
   );
 
   constructor() {
-    // A pick that stopped being able to react (its reaction was spent, an offer was made): the first one that can takes its place.
+    // A pick that stopped being able to react (its reaction was spent, an offer was made): the first one that can takes its
+    // place. After the mover changes, the first one that can is preselected also when nobody was.
+    let mover = this.mover();
     effect(() => {
       const rows = this.rows();
       const picked = this.picked();
+      const switched = this.mover() !== mover;
+      mover = this.mover();
       untracked(() => {
-        if (picked && !rows.some((r) => r.id === picked && !r.spent && !r.offered)) {
+        if ((picked || switched) && !rows.some((r) => r.id === picked && !r.spent && !r.offered)) {
           this.picked.set(rows.find((r) => !r.spent && !r.offered)?.id ?? '');
         }
       });
@@ -170,7 +181,8 @@ export class OfferPanel {
         timer = setTimeout(() => this.focusChecked());
       }
     });
-    // Opens on the first one that can react, so the keyboard lands on the list.
+    // Opens with the first one that can react preselected; the keyboard lands on the first checked radio (the mover's
+    // when the form asks who, else the list's).
     afterNextRender(
       () => {
         const first = this.rows().find((r) => !r.spent && !r.offered);
@@ -201,7 +213,7 @@ export class OfferPanel {
   }
 
   protected send(): void {
-    if (this.picked() && !this.busy()) {
+    if (this.picked() && !this.noMover() && !this.busy()) {
       this.offer.emit(this.picked());
     }
   }

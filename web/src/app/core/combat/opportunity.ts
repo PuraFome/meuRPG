@@ -77,6 +77,14 @@ export function attackWaits(e: Encounter, offer: OpportunityOffer): boolean {
   );
 }
 
+/** Whose movement the offers wait on: the reader's own, or, when a commanded creature walked, that creature's by name. */
+function movedText(e: Encounter, offers: readonly OpportunityOffer[]): string {
+  const creature = offers.every((o) => combatant(e, o.moverId)?.actsOnOwnerBonus);
+  return creature
+    ? `O movimento ${ofThe([offers[0]!.moverLabel])} já valeu`
+    : 'Seu movimento já valeu';
+}
+
 /** What the waiting mover reads: the title (a live region) and the line under it.
  * A reactor they do not see is not named: "Esperando o mestre". */
 export function waitingText(
@@ -88,11 +96,12 @@ export function waitingText(
   }
   const seen = offers.filter((o) => o.reactorId !== '');
   const unseen = offers.length - seen.length;
-  const trail = 'Seu movimento já valeu; a sua vez continua quando responderem.';
+  const moved = movedText(e, offers);
+  const trail = `${moved}; a sua vez continua quando responderem.`;
   if (seen.length === 0) {
     return {
       title: 'Esperando o mestre',
-      detail: `Seu movimento já valeu; a sua vez continua quando ele responder.`,
+      detail: `${moved}; a sua vez continua quando ele responder.`,
     };
   }
   const masters = seen.filter((o) => reactorIsMasters(e, o));

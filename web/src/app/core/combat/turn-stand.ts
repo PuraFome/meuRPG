@@ -3,7 +3,9 @@ import { ownerOf } from './creature-names';
 
 /**
  * Whose turn stands for a combatant (#874): a creature that acts with its owner's bonus action has no initiative and no
- * turn, so it goes with its owner; anyone else stands for itself. Wherever the page reads whose turn it is, it asks here.
+ * turn, so it goes with its owner; anyone else stands for itself. The turn event, the wait of an offer, the offer's form
+ * and the map's crop ask here; a reader of who holds the turn or acts in a joint one reads the turn's members, which a
+ * commanded creature is not.
  */
 export function turnHolder(e: Encounter, c: Combatant): Combatant {
   return (c.actsOnOwnerBonus ? ownerOf(e, c) : null) ?? c;

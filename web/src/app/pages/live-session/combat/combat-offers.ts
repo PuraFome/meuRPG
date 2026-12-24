@@ -1,4 +1,4 @@
-import { computed, signal } from '@angular/core';
+import { computed, effect, inject, signal, untracked } from '@angular/core';
 import type {
   Encounter,
   GetTurnOptionsResponse,
@@ -16,7 +16,6 @@ import type { CombatantInfo } from './combat-info';
 import { type MasterAnswer } from './opportunity/opportunity-card';
 import { combatSubject } from '../../../core/combat/rule-warning';
 import { MasterWarning } from '../../../shared/rule-warning/master-warning';
-import { inject } from '@angular/core';
 
 /** What `CombatOffers` reads from the screen it serves. */
 export interface CombatOffersContext {
@@ -54,10 +53,13 @@ export class CombatOffers {
   });
   /** The mover the master chose in the form; `''` until he does. */
   readonly chosenMover = signal('');
-  /** The mover of the offer: the chosen one, else the one on turn. */
-  readonly mover = computed(
-    () => this.movers().find((c) => c.id === this.chosenMover()) ?? this.movers()[0] ?? null,
-  );
+  /** The mover of the offer: the chosen one, else the one on turn; nobody when the chosen one fell or left. */
+  readonly mover = computed(() => {
+    const id = this.chosenMover();
+    return (id ? this.movers().find((c) => c.id === id) : this.movers()[0]) ?? null;
+  });
+  /** The form asks who left the reach: there is more than one to say, or the master chose one (who may be gone since). */
+  readonly asksMover = computed(() => this.movers().length > 1 || !!this.chosenMover());
   /** The one on turn is a player whose creature may have walked: the NPC's card is not drawn, so the offer has a door
    * of its own. */
   readonly onPlayerTurn = computed(() => this.movers().length > 1 && isPlayer(this.movers()[0]!));
@@ -147,7 +149,16 @@ export class CombatOffers {
 
   private readonly warning = inject(MasterWarning);
 
-  constructor(private readonly ctx: CombatOffersContext) {}
+  constructor(private readonly ctx: CombatOffersContext) {
+    // The open form closes when nobody is left to have walked: no mover at all, or a player's turn (it has no NPC's card
+    // to draw the form) without a creature.
+    effect(() => {
+      const [on, ...others] = this.movers();
+      if (this.offering() && (!on || (isPlayer(on) && others.length === 0))) {
+        untracked(() => this.offering.set(false));
+      }
+    });
+  }
 
   /** Reads an NPC reactor's own options (its attacks with their numbers) for the master's prompt. */
   async loadReactor(offer: OpportunityOffer): Promise<void> {

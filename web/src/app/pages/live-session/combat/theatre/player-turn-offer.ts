@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  effect,
+  input,
+  viewChild,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
@@ -17,6 +24,7 @@ import { MasterOfferForm, type MasterOfferReads } from './master-offer-form';
       <app-master-offer-form [reads]="r" />
     } @else {
       <button
+        #door
         matButton="outlined"
         type="button"
         class="open"
@@ -37,6 +45,25 @@ import { MasterOfferForm, type MasterOfferReads } from './master-offer-form';
 })
 export class PlayerTurnOffer {
   readonly reads = input.required<MasterOfferReads>();
+
+  private readonly door = viewChild('door', { read: ElementRef<HTMLButtonElement> });
+
+  constructor() {
+    // The form closed ("Não oferecer", or the offer sent) and took the focus with it: the door gets it back.
+    let formWasOpen = false;
+    effect(() => {
+      const open = this.reads().offers.offering();
+      const door = this.door();
+      if (open) {
+        formWasOpen = true;
+      } else if (door && formWasOpen) {
+        formWasOpen = false;
+        if (document.activeElement === document.body) {
+          door.nativeElement.focus();
+        }
+      }
+    });
+  }
 
   protected open(): void {
     if (!this.reads().offers.why()) {

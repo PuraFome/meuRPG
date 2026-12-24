@@ -91,7 +91,7 @@ describe('CombatView: the master offers an attack on a commanded creature (#874)
     [...el.querySelectorAll('button')].find((b) => flat(b)?.includes(name))!;
 
   async function chooseCreature(enc: ReturnType<typeof at>) {
-    const view = mountCombatView({ enc, master: true });
+    const view = mountCombatView({ enc, master: true, api: { offerOpportunity: () => enc } });
     await settle(view.fixture);
     offerButton(view.el)!.click();
     await settle(view.fixture);

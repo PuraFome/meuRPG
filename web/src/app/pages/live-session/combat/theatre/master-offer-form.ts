@@ -40,9 +40,13 @@ export interface MasterOfferReads {
 export class MasterOfferForm {
   readonly reads = input.required<MasterOfferReads>();
 
-  protected readonly movers = computed(() =>
-    this.reads()
-      .offers.movers()
-      .map((c) => ({ id: c.id, label: c.label, npc: c.kind !== CombatantKind.PLAYER })),
-  );
+  /** The choices of "Quem saiu do alcance?"; none when the form does not ask. */
+  protected readonly movers = computed(() => {
+    const offers = this.reads().offers;
+    return offers.asksMover()
+      ? offers
+          .movers()
+          .map((c) => ({ id: c.id, label: c.label, npc: c.kind !== CombatantKind.PLAYER }))
+      : [];
+  });
 }

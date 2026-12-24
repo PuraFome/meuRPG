@@ -130,9 +130,9 @@ export function offerMovers(e: Encounter): Combatant[] {
   return [on, ...creatures.filter((c) => c.commanded)];
 }
 
-/** Whether the server ever takes this combatant's reaction: a commanded creature has none, and a familiar attacks only
- * when its warlock gives an attack up, or never. */
-function canEverReact(c: Combatant): boolean {
+/** Whether this combatant can make an opportunity attack: a commanded creature has no reaction, and a familiar makes
+ * none (a pact familiar's reaction is spent only when its warlock gives an attack up). */
+function canOpportunityAttack(c: Combatant): boolean {
   return (
     !c.actsOnOwnerBonus &&
     c.creatureAttack !== CreatureAttack.REACTION &&
@@ -157,7 +157,11 @@ export function reactorRows(
       // A character at 0 hit points cannot react: it is not offered.
       .filter(
         (c) =>
-          c.id !== mover.id && !c.defeated && !isDown(c) && opposed(mover, c) && canEverReact(c),
+          c.id !== mover.id &&
+          !c.defeated &&
+          !isDown(c) &&
+          opposed(mover, c) &&
+          canOpportunityAttack(c),
       )
       .map((c) => ({
         id: c.id,

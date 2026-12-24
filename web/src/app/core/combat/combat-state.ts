@@ -66,27 +66,53 @@ function startOfTurn(c: Combatant, acts: boolean): Combatant {
   };
 }
 
-/** Who starts a fresh economy when the turn passes to `currentId`: it, and the creatures that share its initiative total (a joint turn). */
+/**
+ * Who starts a fresh economy when the turn passes to `currentId`: it, and whoever has its initiative total, of any kind (a
+ * joint turn: the server's groups go by the total alone). A commanded creature has no total here.
+ */
 function takesTurn(e: Encounter, currentId: string, c: Combatant): boolean {
-  const cur = e.combatants.find((x) => x.id === currentId);
-  return (
-    c.id === currentId ||
-    (!!cur && c.kind === cur.kind && !!c.initiative && c.initiative === cur.initiative)
-  );
+  if (c.id === currentId) {
+    return true;
+  }
+  const total = e.combatants.find((x) => x.id === currentId)?.initiative;
+  return !c.actsOnOwnerBonus && total !== undefined && c.initiative === total;
 }
 
 /**
- * Whether the turn that ends, or the one that begins with `currentId`, is that of a commanded creature's owner (#874). The
+ * Whether the turn that begins with `currentId` may be `holder`'s too. The server groups the neighbours of the order with
+ * one initiative total, a commanded creature between them counting as its owner: two different totals the page has, from
+ * one to the other, rule the tie out. A total the reader is not told (an NPC's, for a player) rules out nothing.
+ */
+function mayShareTurn(e: Encounter, currentId: string, holder: Combatant): boolean {
+  if (!currentId) {
+    return false; // the master's turn for this reader: no member they know acts
+  }
+  const from = e.combatants.findIndex((c) => c.id === currentId);
+  const to = e.combatants.findIndex((c) => c.id === holder.id);
+  if (from < 0 || to < 0 || from === to) {
+    return true;
+  }
+  const totals = e.combatants
+    .slice(Math.min(from, to), Math.max(from, to) + 1)
+    .filter((c) => !c.actsOnOwnerBonus && c.initiative !== undefined)
+    .map((c) => c.initiative);
+  return new Set(totals).size < 2;
+}
+
+/**
+ * Whether the turn that ends, or the one that begins with `currentId`, may be that of a commanded creature's owner (#874). The
  * creature goes with its owner, and what the server says of it (`command_block`, `commanded`, its action and movement)
  * changes with that turn: the event does not carry it.
  */
 function passesCommandedTurn(e: Encounter, currentId: string): boolean {
-  const passing = new Set(
-    [...turnMembers(e), ...e.combatants.filter((c) => takesTurn(e, currentId, c))].map((c) => c.id),
-  );
-  return e.combatants.some(
-    (c) => c.actsOnOwnerBonus && !c.defeated && passing.has(turnHolder(e, c).id),
-  );
+  const ending = new Set(turnMembers(e).map((c) => c.id));
+  return e.combatants.some((c) => {
+    if (!c.actsOnOwnerBonus || c.defeated) {
+      return false;
+    }
+    const holder = turnHolder(e, c);
+    return ending.has(holder.id) || mayShareTurn(e, currentId, holder);
+  });
 }
 
 /** Whether a combatant is down: at 0 hit points, or marked so. */
@@ -309,7 +335,7 @@ export class CombatState {
    * more than one revision ahead of the copy on screen (the copy lacks what the revisions in between changed, such as a
    * character's hit points, and a patched copy would claim a revision whose data it does not have), or it moves to a
    * combatant who is down, whose start of turn (the death save due) the server sets and the event does not carry, or the
-   * turn that ends or begins is that of a commanded creature's owner (`passesCommandedTurn`).
+   * turn that ends or begins may be that of a commanded creature's owner (`passesCommandedTurn`).
    * It patches in place only the very next revision, or an event with no number (a player on a fog map), and only a turn that
    * moves on: a part that ended inside a joint turn is read again.
    */
