@@ -1,4 +1,6 @@
 import {
+  afterRenderEffect,
+  ElementRef,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -9,6 +11,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
@@ -24,6 +27,8 @@ import { CreaturesClient } from '../../../../core/creatures/creatures-client';
 import { CREATURE_SIZES } from '../../../../core/creatures/creature-types';
 import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import { dcLabel } from '../../../../core/format/save-dc';
+import { riderOwnerKey } from '../../../../core/content/catalog';
+import { RiderFocus } from './rider-focus';
 import { decidedBy } from '../../../../core/combat/feature-rider-text';
 import { FeatureRiderCard } from './feature-rider-card';
 import type { FeatureRiderFlow } from './feature-rider-flow';
@@ -42,6 +47,7 @@ interface DrawnCard {
     readonly offers: readonly HitRiderOffer[];
     readonly suffix: string;
     readonly decider: string;
+    readonly from: string;
   } | null;
 }
 
@@ -57,7 +63,15 @@ interface DrawnCard {
   selector: 'app-hit-rider-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FeatureRiderCard, MatButtonModule, MatIconModule],
+  host: { '(focusin)': 'focus.entered($event)', '(focusout)': 'focus.left($event)' },
   template: `
+    <div class="mr-live rider__live" role="status">
+      @if (feature()?.note(); as note) {
+        <p class="rider__note" data-testid="rider-note" tabindex="-1">
+          <mat-icon aria-hidden="true">check_circle</mat-icon>{{ note }}
+        </p>
+      }
+    </div>
     @if (error()) {
       <div class="mr-notice mr-notice--danger" role="alert" data-testid="rider-error">
         <mat-icon aria-hidden="true">error</mat-icon>
@@ -72,6 +86,7 @@ interface DrawnCard {
           [target]="label(o.targetId)"
           [suffix]="hit.suffix"
           [decider]="hit.decider"
+          [from]="hit.from"
           [noMap]="noMap()"
           [busy]="busy()"
           [sending]="feature()?.sending() === card.key"
@@ -187,6 +202,23 @@ interface DrawnCard {
       align-items: flex-start;
     }
 
+    // With no note the region stays for the screen reader, out of the column's gaps.
+    .rider__live:empty {
+      position: absolute;
+    }
+
+    .rider__note {
+      display: flex;
+      align-items: center;
+      gap: var(--mr-space-2);
+      margin: 0;
+      font-weight: 700;
+
+      mat-icon {
+        flex: none;
+      }
+    }
+
     .rider__body {
       display: flex;
       flex: 1;
@@ -269,8 +301,9 @@ export class HitRiderCard {
       const repeated = offers.find(twice);
       const suffix = repeated ? `${repeated.hitNumber}º acerto` : '';
       const attacker = this.combatants().find((c) => c.id === offer.attackerId);
-      const decider = decidedBy(attacker, this.master());
-      return [{ key: offer.hitId, offer, hit: { offers, suffix, decider } }];
+      const decider = decidedBy(attacker, this.combatants(), this.master());
+      const from = decider ? (attacker?.label ?? '') : '';
+      return [{ key: offer.hitId, offer, hit: { offers, suffix, decider, from } }];
     });
   });
 
@@ -285,8 +318,16 @@ export class HitRiderCard {
   protected readonly error = signal('');
   private readonly asked = new Set<string>();
   private readonly labels = computed(() => new Map(this.combatants().map((c) => [c.id, c.label])));
+  protected readonly focus = new RiderFocus(inject(ElementRef).nativeElement, inject(DOCUMENT));
 
   constructor() {
+    afterRenderEffect(() => {
+      this.cards();
+      this.feature()?.note();
+      if (!this.busy()) {
+        this.focus.keep();
+      }
+    });
     // A creature's rider names the save's ability, which the offer does not carry: the stat block of its action (kept in memory) has it.
     effect(() => {
       const campaignId = this.campaignId();
@@ -296,7 +337,7 @@ export class HitRiderCard {
         untracked(() => this.error.set('')); // no offer, no failure to tell
       }
       for (const o of offers) {
-        const key = o.actionKey.split('#')[0]; // an NPC, a character's creature or a druid's form
+        const key = riderOwnerKey(o.actionKey); // an NPC, a character's creature or a druid's form
         if (!campaignId || !this.isCreature(o) || !key || this.asked.has(o.id)) {
           continue;
         }

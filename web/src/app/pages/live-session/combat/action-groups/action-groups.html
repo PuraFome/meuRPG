@@ -26,7 +26,7 @@
 
   <div class="mr-live" role="status">
     @if (note()) {
-      <p class="groups__note"><mat-icon aria-hidden="true">check_circle</mat-icon>{{ note() }}</p>
+      <p class="groups__note" data-testid="turn-note" tabindex="-1"><mat-icon aria-hidden="true">check_circle</mat-icon>{{ note() }}</p>
     }
 
     @if (own().disengaged) {

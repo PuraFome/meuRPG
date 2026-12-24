@@ -15,6 +15,8 @@ import { tabId } from '../../../shared/tab-list/tab-list';
 import type { CombatantSide, CoverDegree } from '../../../../gen/meurpg/play/v1/combat_pb';
 import type { MineTab } from '../../../core/combat/mine';
 import { CombatItems } from './combat-items';
+import { FeatureRiderFlow } from './hit-rider/feature-rider-flow';
+import { focusAfterRider, focusLost } from './hit-rider/rider-focus';
 import { CombatViewPartsDirective } from './combat-view-parts';
 import type { RevealAnswer } from './hidden-reveal/hidden-reveal-card';
 import type { RiderPick } from './hit-rider/hit-rider-card';
@@ -25,6 +27,29 @@ import type { RiderPick } from './hit-rider/hit-rider-card';
  */
 @Directive()
 export abstract class CombatViewItemsDirective extends CombatViewPartsDirective {
+  /** The offers of a push or a pull (#869): their answers, and the ones that left without one. */
+  protected readonly featureRiders = new FeatureRiderFlow({
+    api: this.api,
+    calls: this.calls,
+    campaignId: () => this.campaignId(),
+    encounter: () => this.encounter(),
+    state: () => this.state(),
+    note: (text) => this.actionNote.set(text),
+    onTurnPanel: () => !this.isMaster() && this.myTurn() && !this.ownDown() && !this.creatureTab(),
+  });
+  /** "Entendi" on a rider's notice: its button leaves with it, and the focus goes on. */
+  protected dismissGone(id: string): void {
+    this.featureRiders.dismiss(id);
+    afterNextRender(
+      () => {
+        if (focusLost(document)) {
+          focusAfterRider(document);
+        }
+      },
+      { injector: this.injector },
+    );
+  }
+
   /** The potions and scrolls of the character on turn: the "Itens" tab and the "Usar" sheet of the combat (`CombatItems`). */
   protected readonly items = new CombatItems({
     client: () => this.injector.get(ChargesClient),

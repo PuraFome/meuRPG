@@ -22,7 +22,7 @@
       <div class="mr-notice mr-notice--neutral view-notice" data-testid="rider-gone">
         <mat-icon aria-hidden="true">info</mat-icon>
         <p>{{ gone.text }}</p>
-        <button matButton type="button" (click)="featureRiders.dismiss(gone.id)">Entendi</button>
+        <button matButton type="button" (click)="dismissGone(gone.id)">Entendi</button>
       </div>
     }
     @if (vanish.notice(); as notice) {

@@ -21,11 +21,28 @@ export function isPull(o: HitRiderOffer): boolean {
 }
 
 /**
- * Who answers an offer, as the card says it: the player's name when the master looks at the offer of a player's hit, or `''`
- * on the card of whoever answers (the attacker's own player, and the master for an NPC).
+ * Who answers an offer, as the card says it: the player's name when the master looks at the offer of an attacker a player
+ * owns (a character, or a creature of one), or `''` on the card of whoever answers (the attacker's own player, and the
+ * master for his own NPC). It follows the server, which asks who owns the attacker.
  */
-export function decidedBy(attacker: Combatant | undefined, master: boolean): string {
-  return master && attacker?.kind === CombatantKind.PLAYER ? attacker.label : '';
+export function decidedBy(
+  attacker: Combatant | undefined,
+  combatants: readonly Combatant[],
+  master: boolean,
+): string {
+  if (!master || !attacker) {
+    return '';
+  }
+  if (attacker.kind === CombatantKind.PLAYER) {
+    return attacker.label;
+  }
+  if (!attacker.ownerCharacterId) {
+    return '';
+  }
+  const owner = combatants.find(
+    (c) => c.kind === CombatantKind.PLAYER && c.characterId === attacker.ownerCharacterId,
+  );
+  return owner?.label ?? 'O jogador';
 }
 
 /** The riders an attacker still has to decide on, each name once: "Explosão Repulsiva e Puxão Sombrio", or `''`. */
@@ -37,7 +54,7 @@ export function leftToDecide(e: Encounter | null | undefined, attackerId: string
 }
 
 /** What the card says it does. With no map the master places the creature; with a save, the DC is said only when sent. */
-export function riderSentence(o: HitRiderOffer, noMap: boolean, decider = ''): string {
+export function riderSentence(o: HitRiderOffer, noMap: boolean, from = ''): string {
   if (noMap) {
     return 'O combate não tem mapa: o mestre posiciona a criatura.';
   }
@@ -47,8 +64,8 @@ export function riderSentence(o: HitRiderOffer, noMap: boolean, decider = ''): s
     return `Teste de ${abilityName(o.saveAbility, '')}${dc}. Se falhar, é ${moved} até ${metersText(o.maxFt)}.`;
   }
   return isPull(o)
-    ? `Puxa em linha reta, na ${decider ? `direção de ${decider}` : 'sua direção'}.`
-    : `Empurra em linha reta, para longe de ${decider || 'você'}.`;
+    ? `Puxa em linha reta, na ${from ? `direção de ${from}` : 'sua direção'}.`
+    : `Empurra em linha reta, para longe de ${from || 'você'}.`;
 }
 
 /** "Empurrar 3 m", "Tentar puxar 1,5 m", or the verb alone with no map. */
@@ -65,7 +82,12 @@ export function riderNote(entry: CombatLogEntry, name: string): string {
     return '';
   }
   const target = entry.targetLabel || 'alguém';
-  return r.result === HitRiderLogResult.SAVED
-    ? `${r.sourceNamePt || name}: ${target} passou no teste e não saiu do lugar.`
-    : `${target}: ${pushText(r) || 'não saiu do lugar'}.`;
+  const moved = pushText(r) || 'não saiu do lugar';
+  const feature = r.sourceNamePt || name;
+  if (r.result === HitRiderLogResult.SAVED) {
+    return `${feature}: ${target} passou no teste e não saiu do lugar.`;
+  }
+  return r.result === HitRiderLogResult.FAILED
+    ? `${feature}: ${target} falhou no teste; ${moved}.`
+    : `${target}: ${moved}.`;
 }

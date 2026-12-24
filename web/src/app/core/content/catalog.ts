@@ -56,6 +56,11 @@ export interface CatalogVm {
   offeredByRead(key: string): string;
 }
 
+/** The feature's own key in a rider's key: the second and next riders of one feature add "#2", "#3". */
+export function riderOwnerKey(key: string): string {
+  return key.split('#')[0];
+}
+
 /** A table key ends with "@mesa". */
 export function isTableKey(key: string): boolean {
   return key.endsWith('@mesa');

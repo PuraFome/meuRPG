@@ -5,7 +5,7 @@ import { NgTemplateOutlet } from '@angular/common';
 
 import { HitRiderChoice, type HitRiderOffer } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { isPull, riderButton, riderSentence } from '../../../../core/combat/feature-rider-text';
-import { isTableKey } from '../../../../core/content/catalog';
+import { isTableKey, riderOwnerKey } from '../../../../core/content/catalog';
 import { metersText, SQUARE_FT } from '../../../../core/units';
 import { CheckRow } from '../../../../shared/form-fields/check-row';
 import { Segmented } from '../../../../shared/segmented/segmented';
@@ -51,7 +51,7 @@ import type { FeaturePick } from './feature-rider-flow';
                 [disabled]="busy()"
                 (toggled)="toggle(o.id, $event)"
               >
-                <app-table-mark [fromTable]="table(o)" />
+                <app-table-mark appRowTag [fromTable]="table(o)" />
               </app-check-row>
               @if (chooses(o)) {
                 <app-segmented
@@ -71,7 +71,9 @@ import type { FeaturePick } from './feature-rider-flow';
             <div class="rider__said">
               <p class="rider__text">
                 <strong>{{ lead() }}{{ o.actionNamePt }}</strong>
-                <app-table-mark [fromTable]="table(o)" />
+                @if (table(o)) {
+                  &ngsp;<app-table-mark [fromTable]="true" />
+                }
                 em {{ target() }}{{ suffix() ? ' · ' + suffix() : '' }}
               </p>
               <p class="rider__hint" [id]="'rider-' + o.id">
@@ -211,6 +213,8 @@ export class FeatureRiderCard {
   readonly suffix = input('');
   /** The player who decides, when the master looks at their offer (`decidedBy`); `''` on the card of whoever answers. */
   readonly decider = input('');
+  /** The name the move goes away from or toward on that card: the attacker's. */
+  readonly from = input('');
   /** A combat without a map: no distance. */
   readonly noMap = input(false);
   readonly busy = input(false);
@@ -262,11 +266,11 @@ export class FeatureRiderCard {
   }
 
   protected table(o: HitRiderOffer): boolean {
-    return isTableKey(o.actionKey);
+    return isTableKey(riderOwnerKey(o.actionKey));
   }
 
   protected sentence(o: HitRiderOffer): string {
-    return riderSentence(o, this.noMap(), this.decider());
+    return riderSentence(o, this.noMap(), this.from());
   }
 
   protected chooses(o: HitRiderOffer): boolean {

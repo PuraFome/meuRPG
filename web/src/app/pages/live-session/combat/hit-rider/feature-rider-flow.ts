@@ -12,10 +12,10 @@ import {
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { CombatCalls } from '../../../../core/combat/combat-calls';
 import type { CombatClient } from '../../../../core/combat/combat-client';
-import { combatErrorMessage, encounterBlocked } from '../../../../core/combat/combat-errors';
+import { encounterBlocked } from '../../../../core/combat/combat-errors';
 import { hitRiderText } from '../../../../core/combat/combat-log-actions';
 import type { CombatState } from '../../../../core/combat/combat-state';
-import { riderNote } from '../../../../core/combat/feature-rider-text';
+import { isPull, riderNote } from '../../../../core/combat/feature-rider-text';
 
 /** One offer answered on the card: PUSH, PULL or DECLINE, and how far when a distance was chosen. */
 export interface FeaturePick {
@@ -38,23 +38,43 @@ export interface FeatureRiderContext {
   readonly state: () => CombatState;
   /** The note of the turn (`groups__note`). */
   readonly note: (text: string) => void;
+  /** Whether the panel that draws the note of the turn is on the page. */
+  readonly onTurnPanel: () => boolean;
 }
 
-/** An offer as first seen on this page. */
+/**
+ * One offer, from the moment it is first seen until it leaves the combat: an offer that comes back (the master undid its
+ * answer) is a new one.
+ */
 interface Seen {
   readonly offer: HitRiderOffer;
   readonly encounterId: string;
   readonly turnKey: string;
   readonly target: string;
-  /** The log lines that were already there: none of them is its answer. */
-  readonly known: Promise<readonly string[]>;
+  /** The log lines that were there when it was first seen, none of them its answer; `null` when the log could not be read. */
+  readonly known: Promise<ReadonlySet<string> | null>;
+  /** This page's answer, sent and accepted. */
+  mine?: HitRiderChoice;
+  /** Its line of the log, once found. */
+  line?: CombatLogEntry;
+  /** Nothing more to say when it leaves. */
+  done?: boolean;
 }
 
 const features = (e: Encounter) =>
   (e.hitRiders ?? []).filter((o) => o.kind === HitRiderKind.FEATURE);
 
-const sameRider = (a: HitRiderOffer, b: HitRiderOffer) =>
-  a.attackerId === b.attackerId && a.actionKey === b.actionKey;
+const riderOf = (o: HitRiderOffer) => `${o.attackerId} ${o.actionKey}`;
+
+const sameRider = (a: HitRiderOffer, b: HitRiderOffer) => riderOf(a) === riderOf(b);
+
+const declined = (l: CombatLogEntry) => l.hitRider?.choice === HitRiderChoice.DECLINE;
+
+/** Whether the line of the log could be the offer's: the same attacker, target and feature. */
+const about = (l: CombatLogEntry, o: HitRiderOffer) =>
+  l.actorId === o.attackerId &&
+  l.targetId === o.targetId &&
+  (!l.hitRider?.sourceNamePt || l.hitRider.sourceNamePt === o.actionNamePt);
 
 /**
  * The offers of a push or a pull over the page's life: their answers, sent one after another, and the ones that left the
@@ -66,14 +86,20 @@ export class FeatureRiderFlow {
   /** Why an answer was refused, by hit. */
   readonly errors = signal<ReadonlyMap<string, string>>(new Map());
   readonly gone = signal<readonly GoneRider[]>([]);
+  /** The note of an answer where the turn's own panel is not on the page: drawn where the card was, until the turn passes. */
+  readonly note = signal('');
   /** Offers the server said no longer count while the combat could not be read again: not drawn. */
   readonly over = signal<ReadonlySet<string>>(new Set());
 
   private readonly seen = new Map<string, Seen>();
-  private readonly answered = new Set<string>();
+  /** This page's answers whose line of the log was not found yet: no other offer may take it. */
+  private owed: Seen[] = [];
   /** The log lines already taken as the answer of an offer. */
   private readonly claimed = new Set<string>();
+  /** The riders seen to answer on each hit: an answer of one of their offers left another open. */
+  private readonly eachHit = new Set<string>();
   private encounterId = '';
+  private turnKey = '';
 
   constructor(private readonly ctx: FeatureRiderContext) {}
 
@@ -92,8 +118,13 @@ export class FeatureRiderFlow {
     const active = e?.status === EncounterStatus.ACTIVE ? e : null;
     if (!active || active.id !== this.encounterId) {
       this.seen.clear();
+      this.owed = [];
       this.gone.set([]);
       this.encounterId = active?.id ?? '';
+    }
+    if (turnKey !== this.turnKey) {
+      this.turnKey = turnKey;
+      this.note.set('');
     }
     if (!active) {
       return;
@@ -106,40 +137,63 @@ export class FeatureRiderFlow {
           encounterId: active.id,
           turnKey,
           target: active.combatants.find((c) => c.id === o.targetId)?.label ?? 'alguém',
-          known: this.lines(active.id, o).then((all) => all.map((l) => l.id)),
+          known: this.lines(active.id).then((all) => all && new Set(all.map((l) => l.id))),
         });
       }
     }
     const left = [...this.seen.values()].filter((s) => !open.some((o) => o.id === s.offer.id));
     for (const s of left) {
       this.seen.delete(s.offer.id);
+      this.over.update((all) => new Set([...all].filter((id) => id !== s.offer.id)));
     }
-    const unanswered = left.filter((s) => !this.answered.has(s.offer.id));
-    if (unanswered.length > 0) {
-      void this.tell(unanswered, turnKey);
+    const untold = left.filter((s) => !s.done);
+    if (untold.length > 0) {
+      void this.tell(untold, turnKey);
     }
   }
 
-  /** What became of the offers that left: the log's sentence when somebody else answered, else the notice. */
+  /** What became of the offers that left: the answer's note or the log's sentence, else the notice. */
   private async tell(left: readonly Seen[], turnKey: string): Promise<void> {
     const found: { seen: Seen; line: CombatLogEntry | undefined }[] = [];
     for (const seen of left) {
-      found.push({ seen, line: await this.answerLine(seen) });
+      found.push({ seen, line: await this.claim(seen) });
+    }
+    // The combat ended, or another began, while the log was read.
+    if (this.encounterId !== left[0].encounterId) {
+      return;
+    }
+    const applied = found.filter((f) => f.line && !declined(f.line));
+    for (const { seen } of applied) {
+      if ([...this.seen.values()].some((s) => sameRider(s.offer, seen.offer))) {
+        this.eachHit.add(riderOf(seen.offer));
+      }
     }
     for (const { seen, line } of found) {
       if (line) {
-        this.ctx.note(`${line.actorLabel}${hitRiderText(line)}.`);
+        this.say(
+          seen.mine === undefined
+            ? `${line.actorLabel}${hitRiderText(line)}.`
+            : riderNote(line, seen.offer.actionNamePt),
+        );
       } else if (
-        // Closed by the answer to another offer of the same once-a-turn rider.
-        !found.some(
-          (f) =>
-            f.line &&
-            f.line.hitRider?.choice !== HitRiderChoice.DECLINE &&
-            sameRider(f.seen.offer, seen.offer),
-        )
+        // Closed by the answer to another offer of the same once-a-turn rider, within its turn.
+        seen.turnKey !== turnKey ||
+        this.eachHit.has(riderOf(seen.offer)) ||
+        !applied.some((f) => sameRider(f.seen.offer, seen.offer))
       ) {
         this.tellGone(seen, turnKey);
       }
+    }
+  }
+
+  private say(text: string): void {
+    if (!text) {
+      return;
+    }
+    if (this.ctx.onTurnPanel()) {
+      this.ctx.note(text);
+    } else {
+      this.note.set(text);
     }
   }
 
@@ -152,33 +206,51 @@ export class FeatureRiderFlow {
     this.gone.update((all) => [...all, { id: seen.offer.id, text }]);
   }
 
-  /** The newest line of the log that answers the offer, written after it was first seen. */
-  private async answerLine(seen: Seen): Promise<CombatLogEntry | undefined> {
+  /**
+   * The line of the log that answers the offer, written after it was first seen. This page's earlier answers take theirs
+   * first. `undefined` when there is none, or the log cannot tell.
+   */
+  private async claim(seen: Seen): Promise<CombatLogEntry | undefined> {
     const known = await seen.known;
-    const all = await this.lines(seen.encounterId, seen.offer);
-    const line = all.find((l) => !known.includes(l.id) && !this.claimed.has(l.id));
-    if (line) {
-      this.claimed.add(line.id);
+    const all = await this.lines(seen.encounterId);
+    for (const s of new Set([...this.owed, seen])) {
+      if (all) {
+        s.line ??= await this.lineFor(s, all);
+      }
+      if (s.line) {
+        this.claimed.add(s.line.id);
+      }
     }
-    return line;
+    this.owed = this.owed.filter((s) => !s.line);
+    // With no first read an old line could pass for the answer: none counts.
+    return known ? seen.line : undefined;
   }
 
-  /** The log's lines that could answer the offer, the newest first; none when the log cannot be read. */
-  private async lines(encounterId: string, o: HitRiderOffer): Promise<CombatLogEntry[]> {
+  /** `all` comes newest first. This page's answer takes the oldest new line of its kind, another's the newest. */
+  private async lineFor(s: Seen, all: readonly CombatLogEntry[]) {
+    const known = await s.known;
+    if (!known && s.mine === undefined) {
+      return undefined;
+    }
+    const free = all.filter(
+      (l) =>
+        about(l, s.offer) &&
+        !this.claimed.has(l.id) &&
+        !known?.has(l.id) &&
+        (s.mine === undefined || declined(l) === (s.mine === HitRiderChoice.DECLINE)),
+    );
+    return s.mine !== undefined && known ? free.at(-1) : free[0];
+  }
+
+  /** The log's lines of answered offers, the newest first; `null` when the log cannot be read. */
+  private async lines(encounterId: string): Promise<CombatLogEntry[] | null> {
     try {
       const res = await this.ctx.api.turn.log(this.ctx.campaignId(), encounterId);
       return res.rounds
         .flatMap((r) => r.entries)
-        .filter(
-          (l) =>
-            l.kind === CombatLogKind.HIT_RIDER &&
-            l.key === 'feature' &&
-            l.actorId === o.attackerId &&
-            l.targetId === o.targetId &&
-            (!l.hitRider?.sourceNamePt || l.hitRider.sourceNamePt === o.actionNamePt),
-        );
+        .filter((l) => l.kind === CombatLogKind.HIT_RIDER && l.key === 'feature');
     } catch {
-      return [];
+      return null;
     }
   }
 
@@ -191,29 +263,44 @@ export class FeatureRiderFlow {
     this.ctx.calls.error.set('');
     this.sending.set(hitId);
     this.errors.update((m) => new Map([...m].filter(([hit]) => hit !== hitId)));
-    const refused: string[] = [];
+    const refused: FeaturePick[] = [];
     try {
       for (const pick of picks) {
-        const why = await this.send(pick);
-        if (why) {
-          refused.push(picks.length > 1 ? `${pick.offer.actionNamePt}: ${why}` : why);
+        if (!(await this.send(pick))) {
+          refused.push(pick);
         }
       }
     } finally {
       if (refused.length > 0) {
-        this.errors.update((m) => new Map(m).set(hitId, refused.join(' ')));
+        this.errors.update((m) => new Map(m).set(hitId, this.refusal(refused, picks.length)));
       }
       this.sending.set('');
       this.ctx.calls.busy.set(false);
     }
   }
 
-  /** One answer; the words of a refusal, or `''`. */
-  private async send({ offer, choice, distanceFt }: FeaturePick): Promise<string> {
+  /** "Não foi possível empurrar Goblin 2. Nada mudou: tente de novo.", with the effect's name when the hit has several. */
+  private refusal(refused: readonly FeaturePick[], sent: number): string {
+    const said = refused.map(({ offer, choice }) => {
+      const what =
+        choice === HitRiderChoice.DECLINE
+          ? `dispensar ${offer.actionNamePt}`
+          : `${isPull(offer) ? 'puxar' : 'empurrar'} ${this.seen.get(offer.id)?.target ?? 'alguém'}`;
+      return sent > 1
+        ? `${offer.actionNamePt}: não foi possível ${what}.`
+        : `Não foi possível ${what}.`;
+    });
+    const tail = refused.length === sent ? 'Nada mudou: tente de novo.' : 'Tente de novo.';
+    return `${said.join(' ')} ${tail}`;
+  }
+
+  /** One answer; `false` when it was refused and may be tried again. */
+  private async send({ offer, choice, distanceFt }: FeaturePick): Promise<boolean> {
     const e = this.ctx.encounter();
+    const seen = this.seen.get(offer.id);
     // Gone since the card was drawn (the answer before closed it).
     if (!e || !features(e).some((o) => o.id === offer.id)) {
-      return '';
+      return true;
     }
     try {
       const next = await this.ctx.api.turn.useHitRider(
@@ -223,40 +310,60 @@ export class FeatureRiderFlow {
         choice,
         distanceFt,
       );
-      this.answered.add(offer.id);
-      if (choice !== HitRiderChoice.DECLINE) {
-        this.closedWith(offer, next);
+      // Still open in the reply: the answer is not in yet, and is told when the offer closes.
+      const open = features(next).some((o) => o.id === offer.id);
+      if (seen) {
+        seen.mine = choice;
+        seen.done = !open;
+      }
+      if (seen && !open) {
+        if (choice !== HitRiderChoice.DECLINE) {
+          this.closedWith(offer, next);
+        }
+        this.owed.push(seen);
       }
       this.ctx.state().apply(next);
-      const seen = this.seen.get(offer.id);
-      const line = seen && choice !== HitRiderChoice.DECLINE && (await this.answerLine(seen));
-      const note = line ? riderNote(line, offer.actionNamePt) : '';
-      if (note) {
-        this.ctx.note(note);
+      if (seen && !open) {
+        const line = await this.claim(seen);
+        if (line && this.encounterId === seen.encounterId) {
+          this.say(riderNote(line, offer.actionNamePt));
+        }
       }
-      return '';
+      return true;
     } catch (err) {
-      await this.ctx.calls.refreshAfter(err);
-      if (encounterBlocked(err)?.reason !== EncounterBlockedReason.HIT_RIDER_OVER) {
-        return combatErrorMessage(err);
-      }
-      // It is gone, not to be tried again: the read above takes the card; if it failed, the card goes here.
-      const now = this.ctx.encounter();
-      const seen = this.seen.get(offer.id);
-      if (seen && now && features(now).some((o) => o.id === offer.id)) {
-        this.answered.add(offer.id);
-        this.over.update((all) => new Set(all).add(offer.id));
-        this.tellGone(seen, seen.turnKey);
-      }
-      return '';
+      return this.gaveUp(err, offer, seen);
     }
   }
 
-  /** The other offers the same answer closed (a once-a-turn rider): they go with no notice. */
+  /** After a failed answer: `true` when the offer no longer counts, which is not to be tried again. */
+  private async gaveUp(err: unknown, offer: HitRiderOffer, seen: Seen | undefined) {
+    await this.ctx.calls.refreshAfter(err);
+    if (encounterBlocked(err)?.reason !== EncounterBlockedReason.HIT_RIDER_OVER) {
+      return false;
+    }
+    // The read above takes the card; if it failed, the card goes here.
+    const now = this.ctx.encounter();
+    if (seen && now && features(now).some((o) => o.id === offer.id)) {
+      seen.done = true;
+      this.over.update((all) => new Set(all).add(offer.id));
+      this.tellGone(seen, seen.turnKey);
+    }
+    return true;
+  }
+
+  /**
+   * The other offers of the rider after an accepted push or pull: gone from the reply, the same answer closed them (a
+   * once-a-turn rider) and they go with no notice; still there, the rider answers on each hit.
+   */
   private closedWith(offer: HitRiderOffer, next: Encounter): void {
     for (const s of this.seen.values()) {
-      if (sameRider(s.offer, offer) && !features(next).some((o) => o.id === s.offer.id)) {
-        this.answered.add(s.offer.id);
+      if (s.offer.id === offer.id || !sameRider(s.offer, offer)) {
+        continue;
+      }
+      if (features(next).some((o) => o.id === s.offer.id)) {
+        this.eachHit.add(riderOf(offer));
+      } else if (!this.eachHit.has(riderOf(offer))) {
+        s.done = true;
       }
     }
   }
