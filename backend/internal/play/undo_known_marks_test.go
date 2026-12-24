@@ -16,18 +16,8 @@ import (
 // Snapshot scenarios (undoWatch) of actions whose undo has marks, holds, clocks or records of its
 // own to give back.
 
-// leftByDefeatingAGrappler is what the undo of TestUndoOfDefeatingAGrappler leaves.
-var leftByDefeatingAGrappler = slices.Concat(
-	deltaOf("+", "caio master", "combat.combatants[0].", `movementLeftDft=300 | movementLeftFt=30 | speedDft=300 | speedsNow.walkDft=300`),
-	deltaOf("-", "caio master", "combat.combatants[0].", `speedsNow={}`),
-	deltaOf("+", "db", "combatants[#].", `conditions=[]`),
-	deltaOf("-", "ana bia caio master", "combat.combatants[0].", `conditionNamesPt[0]=Agarrado | conditions[0]=condition:grappled`),
-	deltaOf("-", "db", "", `combat_holds[.action_key=<nil>,.encounter_id=#,.escape_dc=14,.grappled_id=#,.grappler_id=#,.restrained=false,.taken_ft=0]={}`),
-	deltaOf("-", "db", "combatants[#].", `conditions[0]=condition:grappled`),
-)
-
 // A Hobgoblin holds Toren after its attack. The master takes the Hobgoblin to 0 hit points; the
-// undo gives its hit points back, and Toren stays free.
+// undo gives its hit points back, and the hold with its condition (#1476).
 func TestUndoOfDefeatingAGrappler(t *testing.T) {
 	t.Parallel()
 	a := newArmed(t)
@@ -35,7 +25,7 @@ func TestUndoOfDefeatingAGrappler(t *testing.T) {
 	c.grappledByAttack(t, "Toren", 14)
 	w := newUndoWatch(t, a)
 
-	w.run(t, "defeating the creature that holds Toren", leftByDefeatingAGrappler, func() {
+	w.run(t, "defeating the creature that holds Toren", nil, func() {
 		if _, err := a.adjustHP(t, c.refresh(t), c.hob, damageHP(99)); err != nil {
 			t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
 		}
