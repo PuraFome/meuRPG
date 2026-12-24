@@ -2230,17 +2230,29 @@ type TableEffect struct {
 	// is out of reach, as for a weapon. Refused on a melee pseudo_weapon and on any other effect
 	// type (a natural_attack is melee).
 	LongRangeFt int32 `protobuf:"varint,100,opt,name=long_range_ft,json=longRangeFt,proto3" json:"long_range_ft,omitempty"`
-	// hit_rider: a push or a pull a hit offers. `line` says which hit: one attack line (as
+	// hit_rider: what a hit offers the attacker, one thing each: a push or a pull (`forced_move` with
+	// `forced_move_ft`) or a lasting effect (`hit_effect`), never both and never neither; a feature with the two has
+	// two hit_riders, each with its own offer. `line` says which hit: one attack line (as
 	// above), or the key of a spell with an attack roll and no saving throw; empty is every hit with a weapon or an
 	// unarmed strike of the character. `frequency` is the same two words as an extra_damage's.
-	// "push" moves the target away from the attacker, "pull" toward it.
-	ForcedMove string `protobuf:"bytes,102,opt,name=forced_move,json=forcedMove,proto3" json:"forced_move,omitempty"`
+	ForcedMove string `protobuf:"bytes,102,opt,name=forced_move,json=forcedMove,proto3" json:"forced_move,omitempty"` // "push" moves the target away from the attacker, "pull" toward it.
 	// hit_rider: how far, 5 to 60 ft, in steps of 5.
 	ForcedMoveFt int32 `protobuf:"varint,103,opt,name=forced_move_ft,json=forcedMoveFt,proto3" json:"forced_move_ft,omitempty"`
-	// hit_rider, optional: the ability of the target's saving throw against the move ("str",
-	// "dex", "con", "int", "wis" or "cha"). With it `ability` is required: the DC is
-	// 8 + proficiency bonus + that ability's modifier. Without it `ability` is refused.
-	SaveAbility   string `protobuf:"bytes,104,opt,name=save_ability,json=saveAbility,proto3" json:"save_ability,omitempty"`
+	// hit_rider, optional: the ability of the target's saving throw ("str", "dex", "con", "int",
+	// "wis" or "cha"). With it `ability` is required: the DC is 8 + proficiency bonus + that
+	// ability's modifier, and the move or the effect is for the targets that fail. Without it
+	// `ability` is refused.
+	SaveAbility string `protobuf:"bytes,104,opt,name=save_ability,json=saveAbility,proto3" json:"save_ability,omitempty"`
+	// hit_rider: the lasting effect the hit leaves on its target, in the shapes of a table spell's effect: `conditions`
+	// and `modifiers` (at least one of the two), `player_label_pt` and `visibility`. `applies` is refused (the saving
+	// throw decides who gets it), and so are `aura` and a WEAPON_HIT_DAMAGE modifier. A `value_ability` of a ROLL_BONUS
+	// and `except_source` of an ATTACK_DISADVANTAGE are accepted. A refusal is at the field under `hit_effect`.
+	// A feature whose `use` already puts an effect takes no `hit_effect` in its first hit_rider.
+	HitEffect *TableSpellEffect `protobuf:"bytes,101,opt,name=hit_effect,json=hitEffect,proto3" json:"hit_effect,omitempty"`
+	// hit_rider with `hit_effect`: the effect ends at the holder's NEXT turn, "start_of_holder_turn" or
+	// "end_of_holder_turn"; the holder is the attacker. A `hit_effect` takes exactly one of `lasts` and
+	// `duration_rounds` (a plain whole number of rounds, 1 to 100). Refused with a move and on any other effect type.
+	Lasts         string `protobuf:"bytes,105,opt,name=lasts,proto3" json:"lasts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2978,6 +2990,20 @@ func (x *TableEffect) GetForcedMoveFt() int32 {
 func (x *TableEffect) GetSaveAbility() string {
 	if x != nil {
 		return x.SaveAbility
+	}
+	return ""
+}
+
+func (x *TableEffect) GetHitEffect() *TableSpellEffect {
+	if x != nil {
+		return x.HitEffect
+	}
+	return nil
+}
+
+func (x *TableEffect) GetLasts() string {
+	if x != nil {
+		return x.Lasts
 	}
 	return ""
 }
@@ -6733,7 +6759,10 @@ type TableEffectModifier struct {
 	// aura has one.
 	ValueAbility string `protobuf:"bytes,19,opt,name=value_ability,json=valueAbility,proto3" json:"value_ability,omitempty"`
 	// ROLL_BONUS with `value_ability` only: the least the bonus is, 1 to 5 (Aura of Protection: at least +1).
-	ValueMin      int32 `protobuf:"varint,20,opt,name=value_min,json=valueMin,proto3" json:"value_min,omitempty"`
+	ValueMin int32 `protobuf:"varint,20,opt,name=value_min,json=valueMin,proto3" json:"value_min,omitempty"`
+	// ATTACK_DISADVANTAGE only: the disadvantage spares the creature that put the effect on (it holds against every
+	// other target). Only the `hit_effect` of a hit_rider takes it: on a table spell's effect it is refused.
+	ExceptSource  bool `protobuf:"varint,21,opt,name=except_source,json=exceptSource,proto3" json:"except_source,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -6906,6 +6935,13 @@ func (x *TableEffectModifier) GetValueMin() int32 {
 		return x.ValueMin
 	}
 	return 0
+}
+
+func (x *TableEffectModifier) GetExceptSource() bool {
+	if x != nil {
+		return x.ExceptSource
+	}
+	return false
 }
 
 // TableContentViolation is one thing the server refused in a write: the path of
@@ -9550,7 +9586,7 @@ type EffectMenuField struct {
 	// the ones it has), "state_ref" (the name of a state effect the entry defines, or one
 	// of `list` when it has one: "rage" for a resistance), "yes_no" (a switch: true or false),
 	// "choice_filter" (the `filter` of a choice: the kinds of `list` it names) or "feature_ref"
-	// (the key of a feature that has options).
+	// (the key of a feature that has options) or "effect" (the `hit_effect` of a hit_rider).
 	Kind string `protobuf:"bytes,3,opt,name=kind,proto3" json:"kind,omitempty"`
 	// The EffectMenuList the value comes from, when it is a closed list; empty for a
 	// free value. For a `choice` effect's `from` the list depends on the kind chosen:
@@ -10303,7 +10339,7 @@ const file_meurpg_rules_v1_table_content_proto_rawDesc = "" +
 	" \x01(\x05R\vlongRangeFt\x12\x1b\n" +
 	"\tweight_oz\x18\v \x01(\x05R\bweightOz\x12\x19\n" +
 	"\bprice_cp\x18\f \x01(\x05R\apriceCp\x129\n" +
-	"\x19two_handed_since_revision\x18\r \x01(\x05R\x16twoHandedSinceRevision\"\xa3\x18\n" +
+	"\x19two_handed_since_revision\x18\r \x01(\x05R\x16twoHandedSinceRevision\"\xfb\x18\n" +
 	"\vTableEffect\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x16\n" +
 	"\x06target\x18\x02 \x01(\tR\x06target\x12\x12\n" +
@@ -10423,7 +10459,10 @@ const file_meurpg_rules_v1_table_content_proto_rawDesc = "" +
 	"\vforced_move\x18f \x01(\tR\n" +
 	"forcedMove\x12$\n" +
 	"\x0eforced_move_ft\x18g \x01(\x05R\fforcedMoveFt\x12!\n" +
-	"\fsave_ability\x18h \x01(\tR\vsaveAbilityJ\x04\bZ\x10[\"F\n" +
+	"\fsave_ability\x18h \x01(\tR\vsaveAbility\x12@\n" +
+	"\n" +
+	"hit_effect\x18e \x01(\v2!.meurpg.rules.v1.TableSpellEffectR\thitEffect\x12\x14\n" +
+	"\x05lasts\x18i \x01(\tR\x05lastsJ\x04\bZ\x10[\"F\n" +
 	"\x11TableChoiceFilter\x121\n" +
 	"\x11proficiency_kinds\x18\x01 \x03(\tB\x04\x88\xb5\x18\x03R\x10proficiencyKinds\"\x94\x04\n" +
 	"\fTableFeature\x12\x10\n" +
@@ -10725,7 +10764,7 @@ const file_meurpg_rules_v1_table_content_proto_rawDesc = "" +
 	"\x04aura\x18\x06 \x01(\v2 .meurpg.rules.v1.TableEffectAuraR\x04aura\"k\n" +
 	"\x0fTableEffectAura\x12\x1b\n" +
 	"\tradius_ft\x18\x01 \x01(\x05R\bradiusFt\x12;\n" +
-	"\aaffects\x18\x02 \x01(\x0e2!.meurpg.rules.v1.TableAuraAffectsR\aaffects\"\xd9\x06\n" +
+	"\aaffects\x18\x02 \x01(\x0e2!.meurpg.rules.v1.TableAuraAffectsR\aaffects\"\xfe\x06\n" +
 	"\x13TableEffectModifier\x12<\n" +
 	"\x04kind\x18\x01 \x01(\x0e2(.meurpg.rules.v1.TableEffectModifierKindR\x04kind\x12\x10\n" +
 	"\x03die\x18\x02 \x01(\x05R\x03die\x12\x12\n" +
@@ -10751,7 +10790,8 @@ const file_meurpg_rules_v1_table_content_proto_rawDesc = "" +
 	"\x12on_fail_conditions\x18\x11 \x03(\tB\x04\x90\xb5\x18@R\x10onFailConditions\x12Y\n" +
 	"\x12condition_duration\x18\x12 \x01(\x0e2*.meurpg.rules.v1.TableHitConditionDurationR\x11conditionDuration\x12)\n" +
 	"\rvalue_ability\x18\x13 \x01(\tB\x04\x90\xb5\x18\x10R\fvalueAbility\x12\x1b\n" +
-	"\tvalue_min\x18\x14 \x01(\x05R\bvalueMin\"q\n" +
+	"\tvalue_min\x18\x14 \x01(\x05R\bvalueMin\x12#\n" +
+	"\rexcept_source\x18\x15 \x01(\bR\fexceptSource\"q\n" +
 	"\x15TableContentViolation\x12\x14\n" +
 	"\x05field\x18\x01 \x01(\tR\x05field\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x18\n" +
@@ -11312,177 +11352,178 @@ var file_meurpg_rules_v1_table_content_proto_depIdxs = []int32{
 	104, // 16: meurpg.rules.v1.TableEffect.use:type_name -> meurpg.rules.v1.FeatureUse
 	63,  // 17: meurpg.rules.v1.TableEffect.aura:type_name -> meurpg.rules.v1.TableSpellEffect
 	24,  // 18: meurpg.rules.v1.TableEffect.filter:type_name -> meurpg.rules.v1.TableChoiceFilter
-	23,  // 19: meurpg.rules.v1.TableFeature.effects:type_name -> meurpg.rules.v1.TableEffect
-	25,  // 20: meurpg.rules.v1.TableFeature.options:type_name -> meurpg.rules.v1.TableFeature
-	61,  // 21: meurpg.rules.v1.TableFeature.summon:type_name -> meurpg.rules.v1.TableSummon
-	33,  // 22: meurpg.rules.v1.TableFeature.prerequisite:type_name -> meurpg.rules.v1.OptionPrerequisite
-	27,  // 23: meurpg.rules.v1.TableFeature.infusion:type_name -> meurpg.rules.v1.TableInfusion
-	29,  // 24: meurpg.rules.v1.TableFeature.infusion_rule:type_name -> meurpg.rules.v1.TableInfusionRule
-	26,  // 25: meurpg.rules.v1.TableFeature.swap_levels:type_name -> meurpg.rules.v1.FeatureSwapLevels
-	1,   // 26: meurpg.rules.v1.TableInfusion.accepts:type_name -> meurpg.rules.v1.InfusionAccepts
-	2,   // 27: meurpg.rules.v1.TableInfusion.effect:type_name -> meurpg.rules.v1.InfusionEffect
-	28,  // 28: meurpg.rules.v1.TableInfusion.bonus_steps:type_name -> meurpg.rules.v1.TableInfusionStep
-	30,  // 29: meurpg.rules.v1.TableInfusionRule.limit_steps:type_name -> meurpg.rules.v1.TableInfusionLimitStep
-	110, // 30: meurpg.rules.v1.TableFeat.prerequisite:type_name -> meurpg.rules.v1.FeatPrerequisite
-	23,  // 31: meurpg.rules.v1.TableFeat.effects:type_name -> meurpg.rules.v1.TableEffect
-	25,  // 32: meurpg.rules.v1.TableFeat.options:type_name -> meurpg.rules.v1.TableFeature
-	33,  // 33: meurpg.rules.v1.TableOption.prerequisite:type_name -> meurpg.rules.v1.OptionPrerequisite
-	23,  // 34: meurpg.rules.v1.TableOption.effects:type_name -> meurpg.rules.v1.TableEffect
-	27,  // 35: meurpg.rules.v1.TableOption.infusion:type_name -> meurpg.rules.v1.TableInfusion
-	34,  // 36: meurpg.rules.v1.OptionPrerequisite.class_level:type_name -> meurpg.rules.v1.OptionClassLevel
-	23,  // 37: meurpg.rules.v1.TableClassFeature.effects:type_name -> meurpg.rules.v1.TableEffect
-	61,  // 38: meurpg.rules.v1.TableClassFeature.summon:type_name -> meurpg.rules.v1.TableSummon
-	39,  // 39: meurpg.rules.v1.TableCreature.traits:type_name -> meurpg.rules.v1.TableCreatureTrait
-	38,  // 40: meurpg.rules.v1.TableCreature.attacks:type_name -> meurpg.rules.v1.TableCreatureAttack
-	37,  // 41: meurpg.rules.v1.TableCreature.damage_mods:type_name -> meurpg.rules.v1.TableCreatureDamageMod
-	111, // 42: meurpg.rules.v1.TableCasting.ability:type_name -> meurpg.rules.v1.Ability
-	25,  // 43: meurpg.rules.v1.TableClassLevel.features:type_name -> meurpg.rules.v1.TableFeature
-	111, // 44: meurpg.rules.v1.TableClass.saving_throws:type_name -> meurpg.rules.v1.Ability
-	112, // 45: meurpg.rules.v1.TableClass.minimums:type_name -> meurpg.rules.v1.AbilityScores
-	112, // 46: meurpg.rules.v1.TableClass.any_of:type_name -> meurpg.rules.v1.AbilityScores
-	40,  // 47: meurpg.rules.v1.TableClass.casting:type_name -> meurpg.rules.v1.TableCasting
-	41,  // 48: meurpg.rules.v1.TableClass.levels:type_name -> meurpg.rules.v1.TableClassLevel
-	25,  // 49: meurpg.rules.v1.TableSubclassLevel.features:type_name -> meurpg.rules.v1.TableFeature
-	44,  // 50: meurpg.rules.v1.TableSubclass.levels:type_name -> meurpg.rules.v1.TableSubclassLevel
-	40,  // 51: meurpg.rules.v1.TableSubclass.casting:type_name -> meurpg.rules.v1.TableCasting
-	43,  // 52: meurpg.rules.v1.TableSubclass.always_prepared:type_name -> meurpg.rules.v1.TableAlwaysPrepared
-	112, // 53: meurpg.rules.v1.TableRace.ability_bonuses:type_name -> meurpg.rules.v1.AbilityScores
-	25,  // 54: meurpg.rules.v1.TableRace.traits:type_name -> meurpg.rules.v1.TableFeature
-	113, // 55: meurpg.rules.v1.TableRace.choice_bonus_sets:type_name -> meurpg.rules.v1.BonusSet
-	112, // 56: meurpg.rules.v1.TableSubrace.ability_bonuses:type_name -> meurpg.rules.v1.AbilityScores
-	25,  // 57: meurpg.rules.v1.TableSubrace.traits:type_name -> meurpg.rules.v1.TableFeature
-	25,  // 58: meurpg.rules.v1.TableBackground.feature:type_name -> meurpg.rules.v1.TableFeature
-	49,  // 59: meurpg.rules.v1.TableBackground.groups:type_name -> meurpg.rules.v1.TableBackgroundGroup
-	3,   // 60: meurpg.rules.v1.TableBackgroundGroup.kind:type_name -> meurpg.rules.v1.TableBackgroundGroupKind
-	4,   // 61: meurpg.rules.v1.TableSpellTarget.kind:type_name -> meurpg.rules.v1.TableSpellTargetKind
-	5,   // 62: meurpg.rules.v1.TableSpellTarget.shape:type_name -> meurpg.rules.v1.TableAreaShape
-	114, // 63: meurpg.rules.v1.TableSpellCastingTime.unit:type_name -> meurpg.rules.v1.CastingTimeUnit
-	115, // 64: meurpg.rules.v1.TableSpellRange.kind:type_name -> meurpg.rules.v1.SpellRangeKind
-	116, // 65: meurpg.rules.v1.TableSpellDuration.kind:type_name -> meurpg.rules.v1.SpellDurationKind
-	117, // 66: meurpg.rules.v1.TableSpellDuration.unit:type_name -> meurpg.rules.v1.SpellDurationUnit
-	51,  // 67: meurpg.rules.v1.TableSpell.casting_time:type_name -> meurpg.rules.v1.TableSpellCastingTime
-	52,  // 68: meurpg.rules.v1.TableSpell.range:type_name -> meurpg.rules.v1.TableSpellRange
-	53,  // 69: meurpg.rules.v1.TableSpell.duration:type_name -> meurpg.rules.v1.TableSpellDuration
-	54,  // 70: meurpg.rules.v1.TableSpell.components:type_name -> meurpg.rules.v1.TableSpellComponents
-	50,  // 71: meurpg.rules.v1.TableSpell.target:type_name -> meurpg.rules.v1.TableSpellTarget
-	118, // 72: meurpg.rules.v1.TableSpell.save:type_name -> meurpg.rules.v1.SpellSave
-	55,  // 73: meurpg.rules.v1.TableSpell.damage:type_name -> meurpg.rules.v1.TableSpellDamage
-	56,  // 74: meurpg.rules.v1.TableSpell.heal:type_name -> meurpg.rules.v1.TableSpellHeal
-	62,  // 75: meurpg.rules.v1.TableSpell.zone:type_name -> meurpg.rules.v1.TableSpellZone
-	61,  // 76: meurpg.rules.v1.TableSpell.summon:type_name -> meurpg.rules.v1.TableSummon
-	63,  // 77: meurpg.rules.v1.TableSpell.effect:type_name -> meurpg.rules.v1.TableSpellEffect
-	60,  // 78: meurpg.rules.v1.TableSpell.weapon_attack:type_name -> meurpg.rules.v1.TableSpellWeaponAttack
-	58,  // 79: meurpg.rules.v1.TableSpellSecondCreature.damage:type_name -> meurpg.rules.v1.TableSpellTierDamage
-	58,  // 80: meurpg.rules.v1.TableSpellWeaponAttack.hit:type_name -> meurpg.rules.v1.TableSpellTierDamage
-	59,  // 81: meurpg.rules.v1.TableSpellWeaponAttack.second:type_name -> meurpg.rules.v1.TableSpellSecondCreature
-	58,  // 82: meurpg.rules.v1.TableSpellWeaponAttack.on_move:type_name -> meurpg.rules.v1.TableSpellTierDamage
-	6,   // 83: meurpg.rules.v1.TableSummon.turn_mode:type_name -> meurpg.rules.v1.TableSummonTurnMode
-	7,   // 84: meurpg.rules.v1.TableSummon.role:type_name -> meurpg.rules.v1.TableSummonRole
-	8,   // 85: meurpg.rules.v1.TableSummon.replaces:type_name -> meurpg.rules.v1.TableSummonReplaces
-	51,  // 86: meurpg.rules.v1.TableSummon.casting_time:type_name -> meurpg.rules.v1.TableSpellCastingTime
-	53,  // 87: meurpg.rules.v1.TableSummon.duration:type_name -> meurpg.rules.v1.TableSpellDuration
-	17,  // 88: meurpg.rules.v1.TableSpellZone.trigger:type_name -> meurpg.rules.v1.TableZoneTrigger
-	10,  // 89: meurpg.rules.v1.TableSpellEffect.applies:type_name -> meurpg.rules.v1.TableEffectApplies
-	65,  // 90: meurpg.rules.v1.TableSpellEffect.modifiers:type_name -> meurpg.rules.v1.TableEffectModifier
-	11,  // 91: meurpg.rules.v1.TableSpellEffect.visibility:type_name -> meurpg.rules.v1.TableEffectAudience
-	64,  // 92: meurpg.rules.v1.TableSpellEffect.aura:type_name -> meurpg.rules.v1.TableEffectAura
-	9,   // 93: meurpg.rules.v1.TableEffectAura.affects:type_name -> meurpg.rules.v1.TableAuraAffects
-	12,  // 94: meurpg.rules.v1.TableEffectModifier.kind:type_name -> meurpg.rules.v1.TableEffectModifierKind
-	15,  // 95: meurpg.rules.v1.TableEffectModifier.applies_to:type_name -> meurpg.rules.v1.TableEffectRollKind
-	16,  // 96: meurpg.rules.v1.TableEffectModifier.resistance_kind:type_name -> meurpg.rules.v1.TableResistanceKind
-	13,  // 97: meurpg.rules.v1.TableEffectModifier.trigger:type_name -> meurpg.rules.v1.TableHitTrigger
-	14,  // 98: meurpg.rules.v1.TableEffectModifier.condition_duration:type_name -> meurpg.rules.v1.TableHitConditionDuration
-	66,  // 99: meurpg.rules.v1.TableContentRefusal.violations:type_name -> meurpg.rules.v1.TableContentViolation
-	18,  // 100: meurpg.rules.v1.TableContentBlocked.reason:type_name -> meurpg.rules.v1.TableContentBlockedReason
-	21,  // 101: meurpg.rules.v1.ListTableEntriesResponse.entries:type_name -> meurpg.rules.v1.TableEntry
-	66,  // 102: meurpg.rules.v1.ListTableEntriesResponse.left_out:type_name -> meurpg.rules.v1.TableContentViolation
-	66,  // 103: meurpg.rules.v1.ListTableEntriesResponse.loaded_with_issues:type_name -> meurpg.rules.v1.TableContentViolation
-	42,  // 104: meurpg.rules.v1.CreateTableEntryRequest.table_class:type_name -> meurpg.rules.v1.TableClass
-	45,  // 105: meurpg.rules.v1.CreateTableEntryRequest.table_subclass:type_name -> meurpg.rules.v1.TableSubclass
-	46,  // 106: meurpg.rules.v1.CreateTableEntryRequest.table_race:type_name -> meurpg.rules.v1.TableRace
-	47,  // 107: meurpg.rules.v1.CreateTableEntryRequest.table_subrace:type_name -> meurpg.rules.v1.TableSubrace
-	48,  // 108: meurpg.rules.v1.CreateTableEntryRequest.table_background:type_name -> meurpg.rules.v1.TableBackground
-	57,  // 109: meurpg.rules.v1.CreateTableEntryRequest.table_spell:type_name -> meurpg.rules.v1.TableSpell
-	31,  // 110: meurpg.rules.v1.CreateTableEntryRequest.table_feat:type_name -> meurpg.rules.v1.TableFeat
-	32,  // 111: meurpg.rules.v1.CreateTableEntryRequest.table_option:type_name -> meurpg.rules.v1.TableOption
-	35,  // 112: meurpg.rules.v1.CreateTableEntryRequest.table_class_feature:type_name -> meurpg.rules.v1.TableClassFeature
-	36,  // 113: meurpg.rules.v1.CreateTableEntryRequest.table_creature:type_name -> meurpg.rules.v1.TableCreature
-	22,  // 114: meurpg.rules.v1.CreateTableEntryRequest.table_weapon:type_name -> meurpg.rules.v1.TableWeapon
-	21,  // 115: meurpg.rules.v1.CreateTableEntryResponse.entry:type_name -> meurpg.rules.v1.TableEntry
-	42,  // 116: meurpg.rules.v1.UpdateTableEntryRequest.table_class:type_name -> meurpg.rules.v1.TableClass
-	45,  // 117: meurpg.rules.v1.UpdateTableEntryRequest.table_subclass:type_name -> meurpg.rules.v1.TableSubclass
-	46,  // 118: meurpg.rules.v1.UpdateTableEntryRequest.table_race:type_name -> meurpg.rules.v1.TableRace
-	47,  // 119: meurpg.rules.v1.UpdateTableEntryRequest.table_subrace:type_name -> meurpg.rules.v1.TableSubrace
-	48,  // 120: meurpg.rules.v1.UpdateTableEntryRequest.table_background:type_name -> meurpg.rules.v1.TableBackground
-	57,  // 121: meurpg.rules.v1.UpdateTableEntryRequest.table_spell:type_name -> meurpg.rules.v1.TableSpell
-	31,  // 122: meurpg.rules.v1.UpdateTableEntryRequest.table_feat:type_name -> meurpg.rules.v1.TableFeat
-	32,  // 123: meurpg.rules.v1.UpdateTableEntryRequest.table_option:type_name -> meurpg.rules.v1.TableOption
-	35,  // 124: meurpg.rules.v1.UpdateTableEntryRequest.table_class_feature:type_name -> meurpg.rules.v1.TableClassFeature
-	36,  // 125: meurpg.rules.v1.UpdateTableEntryRequest.table_creature:type_name -> meurpg.rules.v1.TableCreature
-	22,  // 126: meurpg.rules.v1.UpdateTableEntryRequest.table_weapon:type_name -> meurpg.rules.v1.TableWeapon
-	21,  // 127: meurpg.rules.v1.UpdateTableEntryResponse.entry:type_name -> meurpg.rules.v1.TableEntry
-	69,  // 128: meurpg.rules.v1.UpdateTableEntryResponse.affected_characters:type_name -> meurpg.rules.v1.AffectedCharacter
-	21,  // 129: meurpg.rules.v1.ArchiveTableEntryResponse.entry:type_name -> meurpg.rules.v1.TableEntry
-	21,  // 130: meurpg.rules.v1.UnarchiveTableEntryResponse.entry:type_name -> meurpg.rules.v1.TableEntry
-	21,  // 131: meurpg.rules.v1.TableContentPack.entries:type_name -> meurpg.rules.v1.TableEntry
-	80,  // 132: meurpg.rules.v1.ExportTableContentResponse.pack:type_name -> meurpg.rules.v1.TableContentPack
-	80,  // 133: meurpg.rules.v1.ImportTableContentRequest.pack:type_name -> meurpg.rules.v1.TableContentPack
-	19,  // 134: meurpg.rules.v1.ImportTableContentRequest.mode:type_name -> meurpg.rules.v1.TableImportMode
-	0,   // 135: meurpg.rules.v1.TableImportEntry.kind:type_name -> meurpg.rules.v1.TableContentKind
-	20,  // 136: meurpg.rules.v1.TableImportEntry.status:type_name -> meurpg.rules.v1.TableImportStatus
-	66,  // 137: meurpg.rules.v1.TableImportEntry.violations:type_name -> meurpg.rules.v1.TableContentViolation
-	19,  // 138: meurpg.rules.v1.ImportTableContentResponse.mode:type_name -> meurpg.rules.v1.TableImportMode
-	84,  // 139: meurpg.rules.v1.ImportTableContentResponse.entries:type_name -> meurpg.rules.v1.TableImportEntry
-	85,  // 140: meurpg.rules.v1.ImportTableContentResponse.totals:type_name -> meurpg.rules.v1.TableImportTotals
-	69,  // 141: meurpg.rules.v1.ImportTableContentResponse.affected_characters:type_name -> meurpg.rules.v1.AffectedCharacter
-	0,   // 142: meurpg.rules.v1.OptionSwitchEntry.kind:type_name -> meurpg.rules.v1.TableContentKind
-	89,  // 143: meurpg.rules.v1.ListOptionSwitchesResponse.options:type_name -> meurpg.rules.v1.OptionSwitchEntry
-	87,  // 144: meurpg.rules.v1.SetOptionSwitchesRequest.switches:type_name -> meurpg.rules.v1.OptionSwitch
-	89,  // 145: meurpg.rules.v1.SetOptionSwitchesResponse.options:type_name -> meurpg.rules.v1.OptionSwitchEntry
-	95,  // 146: meurpg.rules.v1.GetClassTableDefaultsResponse.tables:type_name -> meurpg.rules.v1.CastingTableDefault
-	41,  // 147: meurpg.rules.v1.CastingTableDefault.rows:type_name -> meurpg.rules.v1.TableClassLevel
-	98,  // 148: meurpg.rules.v1.GetEffectMenuResponse.types:type_name -> meurpg.rules.v1.EffectMenuType
-	101, // 149: meurpg.rules.v1.GetEffectMenuResponse.lists:type_name -> meurpg.rules.v1.EffectMenuList
-	102, // 150: meurpg.rules.v1.GetEffectMenuResponse.option_sets:type_name -> meurpg.rules.v1.EffectOptionSet
-	103, // 151: meurpg.rules.v1.GetEffectMenuResponse.helpers:type_name -> meurpg.rules.v1.FormulaHelper
-	99,  // 152: meurpg.rules.v1.EffectMenuType.fields:type_name -> meurpg.rules.v1.EffectMenuField
-	100, // 153: meurpg.rules.v1.EffectMenuList.values:type_name -> meurpg.rules.v1.EffectMenuValue
-	100, // 154: meurpg.rules.v1.EffectOptionSet.options:type_name -> meurpg.rules.v1.EffectMenuValue
-	119, // 155: meurpg.rules.v1.FeatureUse.limit_scope:type_name -> meurpg.rules.v1.UseScope
-	106, // 156: meurpg.rules.v1.FeatureUse.targets:type_name -> meurpg.rules.v1.FeatureTargets
-	120, // 157: meurpg.rules.v1.FeatureUse.choices:type_name -> meurpg.rules.v1.FeatureChoice
-	107, // 158: meurpg.rules.v1.FeatureUse.applies:type_name -> meurpg.rules.v1.FeatureApplies
-	105, // 159: meurpg.rules.v1.FeatureUse.trigger:type_name -> meurpg.rules.v1.FeatureTrigger
-	121, // 160: meurpg.rules.v1.FeatureTrigger.kinds:type_name -> meurpg.rules.v1.FeatureTriggerKind
-	122, // 161: meurpg.rules.v1.FeatureTargets.who:type_name -> meurpg.rules.v1.FeatureTargetWho
-	63,  // 162: meurpg.rules.v1.FeatureApplies.effect:type_name -> meurpg.rules.v1.TableSpellEffect
-	70,  // 163: meurpg.rules.v1.TableContentService.ListTableEntries:input_type -> meurpg.rules.v1.ListTableEntriesRequest
-	72,  // 164: meurpg.rules.v1.TableContentService.CreateTableEntry:input_type -> meurpg.rules.v1.CreateTableEntryRequest
-	74,  // 165: meurpg.rules.v1.TableContentService.UpdateTableEntry:input_type -> meurpg.rules.v1.UpdateTableEntryRequest
-	76,  // 166: meurpg.rules.v1.TableContentService.ArchiveTableEntry:input_type -> meurpg.rules.v1.ArchiveTableEntryRequest
-	78,  // 167: meurpg.rules.v1.TableContentService.UnarchiveTableEntry:input_type -> meurpg.rules.v1.UnarchiveTableEntryRequest
-	81,  // 168: meurpg.rules.v1.TableContentService.ExportTableContent:input_type -> meurpg.rules.v1.ExportTableContentRequest
-	83,  // 169: meurpg.rules.v1.TableContentService.ImportTableContent:input_type -> meurpg.rules.v1.ImportTableContentRequest
-	88,  // 170: meurpg.rules.v1.TableContentService.ListOptionSwitches:input_type -> meurpg.rules.v1.ListOptionSwitchesRequest
-	91,  // 171: meurpg.rules.v1.TableContentService.SetOptionSwitches:input_type -> meurpg.rules.v1.SetOptionSwitchesRequest
-	93,  // 172: meurpg.rules.v1.TableContentService.GetClassTableDefaults:input_type -> meurpg.rules.v1.GetClassTableDefaultsRequest
-	96,  // 173: meurpg.rules.v1.TableContentService.GetEffectMenu:input_type -> meurpg.rules.v1.GetEffectMenuRequest
-	71,  // 174: meurpg.rules.v1.TableContentService.ListTableEntries:output_type -> meurpg.rules.v1.ListTableEntriesResponse
-	73,  // 175: meurpg.rules.v1.TableContentService.CreateTableEntry:output_type -> meurpg.rules.v1.CreateTableEntryResponse
-	75,  // 176: meurpg.rules.v1.TableContentService.UpdateTableEntry:output_type -> meurpg.rules.v1.UpdateTableEntryResponse
-	77,  // 177: meurpg.rules.v1.TableContentService.ArchiveTableEntry:output_type -> meurpg.rules.v1.ArchiveTableEntryResponse
-	79,  // 178: meurpg.rules.v1.TableContentService.UnarchiveTableEntry:output_type -> meurpg.rules.v1.UnarchiveTableEntryResponse
-	82,  // 179: meurpg.rules.v1.TableContentService.ExportTableContent:output_type -> meurpg.rules.v1.ExportTableContentResponse
-	86,  // 180: meurpg.rules.v1.TableContentService.ImportTableContent:output_type -> meurpg.rules.v1.ImportTableContentResponse
-	90,  // 181: meurpg.rules.v1.TableContentService.ListOptionSwitches:output_type -> meurpg.rules.v1.ListOptionSwitchesResponse
-	92,  // 182: meurpg.rules.v1.TableContentService.SetOptionSwitches:output_type -> meurpg.rules.v1.SetOptionSwitchesResponse
-	94,  // 183: meurpg.rules.v1.TableContentService.GetClassTableDefaults:output_type -> meurpg.rules.v1.GetClassTableDefaultsResponse
-	97,  // 184: meurpg.rules.v1.TableContentService.GetEffectMenu:output_type -> meurpg.rules.v1.GetEffectMenuResponse
-	174, // [174:185] is the sub-list for method output_type
-	163, // [163:174] is the sub-list for method input_type
-	163, // [163:163] is the sub-list for extension type_name
-	163, // [163:163] is the sub-list for extension extendee
-	0,   // [0:163] is the sub-list for field type_name
+	63,  // 19: meurpg.rules.v1.TableEffect.hit_effect:type_name -> meurpg.rules.v1.TableSpellEffect
+	23,  // 20: meurpg.rules.v1.TableFeature.effects:type_name -> meurpg.rules.v1.TableEffect
+	25,  // 21: meurpg.rules.v1.TableFeature.options:type_name -> meurpg.rules.v1.TableFeature
+	61,  // 22: meurpg.rules.v1.TableFeature.summon:type_name -> meurpg.rules.v1.TableSummon
+	33,  // 23: meurpg.rules.v1.TableFeature.prerequisite:type_name -> meurpg.rules.v1.OptionPrerequisite
+	27,  // 24: meurpg.rules.v1.TableFeature.infusion:type_name -> meurpg.rules.v1.TableInfusion
+	29,  // 25: meurpg.rules.v1.TableFeature.infusion_rule:type_name -> meurpg.rules.v1.TableInfusionRule
+	26,  // 26: meurpg.rules.v1.TableFeature.swap_levels:type_name -> meurpg.rules.v1.FeatureSwapLevels
+	1,   // 27: meurpg.rules.v1.TableInfusion.accepts:type_name -> meurpg.rules.v1.InfusionAccepts
+	2,   // 28: meurpg.rules.v1.TableInfusion.effect:type_name -> meurpg.rules.v1.InfusionEffect
+	28,  // 29: meurpg.rules.v1.TableInfusion.bonus_steps:type_name -> meurpg.rules.v1.TableInfusionStep
+	30,  // 30: meurpg.rules.v1.TableInfusionRule.limit_steps:type_name -> meurpg.rules.v1.TableInfusionLimitStep
+	110, // 31: meurpg.rules.v1.TableFeat.prerequisite:type_name -> meurpg.rules.v1.FeatPrerequisite
+	23,  // 32: meurpg.rules.v1.TableFeat.effects:type_name -> meurpg.rules.v1.TableEffect
+	25,  // 33: meurpg.rules.v1.TableFeat.options:type_name -> meurpg.rules.v1.TableFeature
+	33,  // 34: meurpg.rules.v1.TableOption.prerequisite:type_name -> meurpg.rules.v1.OptionPrerequisite
+	23,  // 35: meurpg.rules.v1.TableOption.effects:type_name -> meurpg.rules.v1.TableEffect
+	27,  // 36: meurpg.rules.v1.TableOption.infusion:type_name -> meurpg.rules.v1.TableInfusion
+	34,  // 37: meurpg.rules.v1.OptionPrerequisite.class_level:type_name -> meurpg.rules.v1.OptionClassLevel
+	23,  // 38: meurpg.rules.v1.TableClassFeature.effects:type_name -> meurpg.rules.v1.TableEffect
+	61,  // 39: meurpg.rules.v1.TableClassFeature.summon:type_name -> meurpg.rules.v1.TableSummon
+	39,  // 40: meurpg.rules.v1.TableCreature.traits:type_name -> meurpg.rules.v1.TableCreatureTrait
+	38,  // 41: meurpg.rules.v1.TableCreature.attacks:type_name -> meurpg.rules.v1.TableCreatureAttack
+	37,  // 42: meurpg.rules.v1.TableCreature.damage_mods:type_name -> meurpg.rules.v1.TableCreatureDamageMod
+	111, // 43: meurpg.rules.v1.TableCasting.ability:type_name -> meurpg.rules.v1.Ability
+	25,  // 44: meurpg.rules.v1.TableClassLevel.features:type_name -> meurpg.rules.v1.TableFeature
+	111, // 45: meurpg.rules.v1.TableClass.saving_throws:type_name -> meurpg.rules.v1.Ability
+	112, // 46: meurpg.rules.v1.TableClass.minimums:type_name -> meurpg.rules.v1.AbilityScores
+	112, // 47: meurpg.rules.v1.TableClass.any_of:type_name -> meurpg.rules.v1.AbilityScores
+	40,  // 48: meurpg.rules.v1.TableClass.casting:type_name -> meurpg.rules.v1.TableCasting
+	41,  // 49: meurpg.rules.v1.TableClass.levels:type_name -> meurpg.rules.v1.TableClassLevel
+	25,  // 50: meurpg.rules.v1.TableSubclassLevel.features:type_name -> meurpg.rules.v1.TableFeature
+	44,  // 51: meurpg.rules.v1.TableSubclass.levels:type_name -> meurpg.rules.v1.TableSubclassLevel
+	40,  // 52: meurpg.rules.v1.TableSubclass.casting:type_name -> meurpg.rules.v1.TableCasting
+	43,  // 53: meurpg.rules.v1.TableSubclass.always_prepared:type_name -> meurpg.rules.v1.TableAlwaysPrepared
+	112, // 54: meurpg.rules.v1.TableRace.ability_bonuses:type_name -> meurpg.rules.v1.AbilityScores
+	25,  // 55: meurpg.rules.v1.TableRace.traits:type_name -> meurpg.rules.v1.TableFeature
+	113, // 56: meurpg.rules.v1.TableRace.choice_bonus_sets:type_name -> meurpg.rules.v1.BonusSet
+	112, // 57: meurpg.rules.v1.TableSubrace.ability_bonuses:type_name -> meurpg.rules.v1.AbilityScores
+	25,  // 58: meurpg.rules.v1.TableSubrace.traits:type_name -> meurpg.rules.v1.TableFeature
+	25,  // 59: meurpg.rules.v1.TableBackground.feature:type_name -> meurpg.rules.v1.TableFeature
+	49,  // 60: meurpg.rules.v1.TableBackground.groups:type_name -> meurpg.rules.v1.TableBackgroundGroup
+	3,   // 61: meurpg.rules.v1.TableBackgroundGroup.kind:type_name -> meurpg.rules.v1.TableBackgroundGroupKind
+	4,   // 62: meurpg.rules.v1.TableSpellTarget.kind:type_name -> meurpg.rules.v1.TableSpellTargetKind
+	5,   // 63: meurpg.rules.v1.TableSpellTarget.shape:type_name -> meurpg.rules.v1.TableAreaShape
+	114, // 64: meurpg.rules.v1.TableSpellCastingTime.unit:type_name -> meurpg.rules.v1.CastingTimeUnit
+	115, // 65: meurpg.rules.v1.TableSpellRange.kind:type_name -> meurpg.rules.v1.SpellRangeKind
+	116, // 66: meurpg.rules.v1.TableSpellDuration.kind:type_name -> meurpg.rules.v1.SpellDurationKind
+	117, // 67: meurpg.rules.v1.TableSpellDuration.unit:type_name -> meurpg.rules.v1.SpellDurationUnit
+	51,  // 68: meurpg.rules.v1.TableSpell.casting_time:type_name -> meurpg.rules.v1.TableSpellCastingTime
+	52,  // 69: meurpg.rules.v1.TableSpell.range:type_name -> meurpg.rules.v1.TableSpellRange
+	53,  // 70: meurpg.rules.v1.TableSpell.duration:type_name -> meurpg.rules.v1.TableSpellDuration
+	54,  // 71: meurpg.rules.v1.TableSpell.components:type_name -> meurpg.rules.v1.TableSpellComponents
+	50,  // 72: meurpg.rules.v1.TableSpell.target:type_name -> meurpg.rules.v1.TableSpellTarget
+	118, // 73: meurpg.rules.v1.TableSpell.save:type_name -> meurpg.rules.v1.SpellSave
+	55,  // 74: meurpg.rules.v1.TableSpell.damage:type_name -> meurpg.rules.v1.TableSpellDamage
+	56,  // 75: meurpg.rules.v1.TableSpell.heal:type_name -> meurpg.rules.v1.TableSpellHeal
+	62,  // 76: meurpg.rules.v1.TableSpell.zone:type_name -> meurpg.rules.v1.TableSpellZone
+	61,  // 77: meurpg.rules.v1.TableSpell.summon:type_name -> meurpg.rules.v1.TableSummon
+	63,  // 78: meurpg.rules.v1.TableSpell.effect:type_name -> meurpg.rules.v1.TableSpellEffect
+	60,  // 79: meurpg.rules.v1.TableSpell.weapon_attack:type_name -> meurpg.rules.v1.TableSpellWeaponAttack
+	58,  // 80: meurpg.rules.v1.TableSpellSecondCreature.damage:type_name -> meurpg.rules.v1.TableSpellTierDamage
+	58,  // 81: meurpg.rules.v1.TableSpellWeaponAttack.hit:type_name -> meurpg.rules.v1.TableSpellTierDamage
+	59,  // 82: meurpg.rules.v1.TableSpellWeaponAttack.second:type_name -> meurpg.rules.v1.TableSpellSecondCreature
+	58,  // 83: meurpg.rules.v1.TableSpellWeaponAttack.on_move:type_name -> meurpg.rules.v1.TableSpellTierDamage
+	6,   // 84: meurpg.rules.v1.TableSummon.turn_mode:type_name -> meurpg.rules.v1.TableSummonTurnMode
+	7,   // 85: meurpg.rules.v1.TableSummon.role:type_name -> meurpg.rules.v1.TableSummonRole
+	8,   // 86: meurpg.rules.v1.TableSummon.replaces:type_name -> meurpg.rules.v1.TableSummonReplaces
+	51,  // 87: meurpg.rules.v1.TableSummon.casting_time:type_name -> meurpg.rules.v1.TableSpellCastingTime
+	53,  // 88: meurpg.rules.v1.TableSummon.duration:type_name -> meurpg.rules.v1.TableSpellDuration
+	17,  // 89: meurpg.rules.v1.TableSpellZone.trigger:type_name -> meurpg.rules.v1.TableZoneTrigger
+	10,  // 90: meurpg.rules.v1.TableSpellEffect.applies:type_name -> meurpg.rules.v1.TableEffectApplies
+	65,  // 91: meurpg.rules.v1.TableSpellEffect.modifiers:type_name -> meurpg.rules.v1.TableEffectModifier
+	11,  // 92: meurpg.rules.v1.TableSpellEffect.visibility:type_name -> meurpg.rules.v1.TableEffectAudience
+	64,  // 93: meurpg.rules.v1.TableSpellEffect.aura:type_name -> meurpg.rules.v1.TableEffectAura
+	9,   // 94: meurpg.rules.v1.TableEffectAura.affects:type_name -> meurpg.rules.v1.TableAuraAffects
+	12,  // 95: meurpg.rules.v1.TableEffectModifier.kind:type_name -> meurpg.rules.v1.TableEffectModifierKind
+	15,  // 96: meurpg.rules.v1.TableEffectModifier.applies_to:type_name -> meurpg.rules.v1.TableEffectRollKind
+	16,  // 97: meurpg.rules.v1.TableEffectModifier.resistance_kind:type_name -> meurpg.rules.v1.TableResistanceKind
+	13,  // 98: meurpg.rules.v1.TableEffectModifier.trigger:type_name -> meurpg.rules.v1.TableHitTrigger
+	14,  // 99: meurpg.rules.v1.TableEffectModifier.condition_duration:type_name -> meurpg.rules.v1.TableHitConditionDuration
+	66,  // 100: meurpg.rules.v1.TableContentRefusal.violations:type_name -> meurpg.rules.v1.TableContentViolation
+	18,  // 101: meurpg.rules.v1.TableContentBlocked.reason:type_name -> meurpg.rules.v1.TableContentBlockedReason
+	21,  // 102: meurpg.rules.v1.ListTableEntriesResponse.entries:type_name -> meurpg.rules.v1.TableEntry
+	66,  // 103: meurpg.rules.v1.ListTableEntriesResponse.left_out:type_name -> meurpg.rules.v1.TableContentViolation
+	66,  // 104: meurpg.rules.v1.ListTableEntriesResponse.loaded_with_issues:type_name -> meurpg.rules.v1.TableContentViolation
+	42,  // 105: meurpg.rules.v1.CreateTableEntryRequest.table_class:type_name -> meurpg.rules.v1.TableClass
+	45,  // 106: meurpg.rules.v1.CreateTableEntryRequest.table_subclass:type_name -> meurpg.rules.v1.TableSubclass
+	46,  // 107: meurpg.rules.v1.CreateTableEntryRequest.table_race:type_name -> meurpg.rules.v1.TableRace
+	47,  // 108: meurpg.rules.v1.CreateTableEntryRequest.table_subrace:type_name -> meurpg.rules.v1.TableSubrace
+	48,  // 109: meurpg.rules.v1.CreateTableEntryRequest.table_background:type_name -> meurpg.rules.v1.TableBackground
+	57,  // 110: meurpg.rules.v1.CreateTableEntryRequest.table_spell:type_name -> meurpg.rules.v1.TableSpell
+	31,  // 111: meurpg.rules.v1.CreateTableEntryRequest.table_feat:type_name -> meurpg.rules.v1.TableFeat
+	32,  // 112: meurpg.rules.v1.CreateTableEntryRequest.table_option:type_name -> meurpg.rules.v1.TableOption
+	35,  // 113: meurpg.rules.v1.CreateTableEntryRequest.table_class_feature:type_name -> meurpg.rules.v1.TableClassFeature
+	36,  // 114: meurpg.rules.v1.CreateTableEntryRequest.table_creature:type_name -> meurpg.rules.v1.TableCreature
+	22,  // 115: meurpg.rules.v1.CreateTableEntryRequest.table_weapon:type_name -> meurpg.rules.v1.TableWeapon
+	21,  // 116: meurpg.rules.v1.CreateTableEntryResponse.entry:type_name -> meurpg.rules.v1.TableEntry
+	42,  // 117: meurpg.rules.v1.UpdateTableEntryRequest.table_class:type_name -> meurpg.rules.v1.TableClass
+	45,  // 118: meurpg.rules.v1.UpdateTableEntryRequest.table_subclass:type_name -> meurpg.rules.v1.TableSubclass
+	46,  // 119: meurpg.rules.v1.UpdateTableEntryRequest.table_race:type_name -> meurpg.rules.v1.TableRace
+	47,  // 120: meurpg.rules.v1.UpdateTableEntryRequest.table_subrace:type_name -> meurpg.rules.v1.TableSubrace
+	48,  // 121: meurpg.rules.v1.UpdateTableEntryRequest.table_background:type_name -> meurpg.rules.v1.TableBackground
+	57,  // 122: meurpg.rules.v1.UpdateTableEntryRequest.table_spell:type_name -> meurpg.rules.v1.TableSpell
+	31,  // 123: meurpg.rules.v1.UpdateTableEntryRequest.table_feat:type_name -> meurpg.rules.v1.TableFeat
+	32,  // 124: meurpg.rules.v1.UpdateTableEntryRequest.table_option:type_name -> meurpg.rules.v1.TableOption
+	35,  // 125: meurpg.rules.v1.UpdateTableEntryRequest.table_class_feature:type_name -> meurpg.rules.v1.TableClassFeature
+	36,  // 126: meurpg.rules.v1.UpdateTableEntryRequest.table_creature:type_name -> meurpg.rules.v1.TableCreature
+	22,  // 127: meurpg.rules.v1.UpdateTableEntryRequest.table_weapon:type_name -> meurpg.rules.v1.TableWeapon
+	21,  // 128: meurpg.rules.v1.UpdateTableEntryResponse.entry:type_name -> meurpg.rules.v1.TableEntry
+	69,  // 129: meurpg.rules.v1.UpdateTableEntryResponse.affected_characters:type_name -> meurpg.rules.v1.AffectedCharacter
+	21,  // 130: meurpg.rules.v1.ArchiveTableEntryResponse.entry:type_name -> meurpg.rules.v1.TableEntry
+	21,  // 131: meurpg.rules.v1.UnarchiveTableEntryResponse.entry:type_name -> meurpg.rules.v1.TableEntry
+	21,  // 132: meurpg.rules.v1.TableContentPack.entries:type_name -> meurpg.rules.v1.TableEntry
+	80,  // 133: meurpg.rules.v1.ExportTableContentResponse.pack:type_name -> meurpg.rules.v1.TableContentPack
+	80,  // 134: meurpg.rules.v1.ImportTableContentRequest.pack:type_name -> meurpg.rules.v1.TableContentPack
+	19,  // 135: meurpg.rules.v1.ImportTableContentRequest.mode:type_name -> meurpg.rules.v1.TableImportMode
+	0,   // 136: meurpg.rules.v1.TableImportEntry.kind:type_name -> meurpg.rules.v1.TableContentKind
+	20,  // 137: meurpg.rules.v1.TableImportEntry.status:type_name -> meurpg.rules.v1.TableImportStatus
+	66,  // 138: meurpg.rules.v1.TableImportEntry.violations:type_name -> meurpg.rules.v1.TableContentViolation
+	19,  // 139: meurpg.rules.v1.ImportTableContentResponse.mode:type_name -> meurpg.rules.v1.TableImportMode
+	84,  // 140: meurpg.rules.v1.ImportTableContentResponse.entries:type_name -> meurpg.rules.v1.TableImportEntry
+	85,  // 141: meurpg.rules.v1.ImportTableContentResponse.totals:type_name -> meurpg.rules.v1.TableImportTotals
+	69,  // 142: meurpg.rules.v1.ImportTableContentResponse.affected_characters:type_name -> meurpg.rules.v1.AffectedCharacter
+	0,   // 143: meurpg.rules.v1.OptionSwitchEntry.kind:type_name -> meurpg.rules.v1.TableContentKind
+	89,  // 144: meurpg.rules.v1.ListOptionSwitchesResponse.options:type_name -> meurpg.rules.v1.OptionSwitchEntry
+	87,  // 145: meurpg.rules.v1.SetOptionSwitchesRequest.switches:type_name -> meurpg.rules.v1.OptionSwitch
+	89,  // 146: meurpg.rules.v1.SetOptionSwitchesResponse.options:type_name -> meurpg.rules.v1.OptionSwitchEntry
+	95,  // 147: meurpg.rules.v1.GetClassTableDefaultsResponse.tables:type_name -> meurpg.rules.v1.CastingTableDefault
+	41,  // 148: meurpg.rules.v1.CastingTableDefault.rows:type_name -> meurpg.rules.v1.TableClassLevel
+	98,  // 149: meurpg.rules.v1.GetEffectMenuResponse.types:type_name -> meurpg.rules.v1.EffectMenuType
+	101, // 150: meurpg.rules.v1.GetEffectMenuResponse.lists:type_name -> meurpg.rules.v1.EffectMenuList
+	102, // 151: meurpg.rules.v1.GetEffectMenuResponse.option_sets:type_name -> meurpg.rules.v1.EffectOptionSet
+	103, // 152: meurpg.rules.v1.GetEffectMenuResponse.helpers:type_name -> meurpg.rules.v1.FormulaHelper
+	99,  // 153: meurpg.rules.v1.EffectMenuType.fields:type_name -> meurpg.rules.v1.EffectMenuField
+	100, // 154: meurpg.rules.v1.EffectMenuList.values:type_name -> meurpg.rules.v1.EffectMenuValue
+	100, // 155: meurpg.rules.v1.EffectOptionSet.options:type_name -> meurpg.rules.v1.EffectMenuValue
+	119, // 156: meurpg.rules.v1.FeatureUse.limit_scope:type_name -> meurpg.rules.v1.UseScope
+	106, // 157: meurpg.rules.v1.FeatureUse.targets:type_name -> meurpg.rules.v1.FeatureTargets
+	120, // 158: meurpg.rules.v1.FeatureUse.choices:type_name -> meurpg.rules.v1.FeatureChoice
+	107, // 159: meurpg.rules.v1.FeatureUse.applies:type_name -> meurpg.rules.v1.FeatureApplies
+	105, // 160: meurpg.rules.v1.FeatureUse.trigger:type_name -> meurpg.rules.v1.FeatureTrigger
+	121, // 161: meurpg.rules.v1.FeatureTrigger.kinds:type_name -> meurpg.rules.v1.FeatureTriggerKind
+	122, // 162: meurpg.rules.v1.FeatureTargets.who:type_name -> meurpg.rules.v1.FeatureTargetWho
+	63,  // 163: meurpg.rules.v1.FeatureApplies.effect:type_name -> meurpg.rules.v1.TableSpellEffect
+	70,  // 164: meurpg.rules.v1.TableContentService.ListTableEntries:input_type -> meurpg.rules.v1.ListTableEntriesRequest
+	72,  // 165: meurpg.rules.v1.TableContentService.CreateTableEntry:input_type -> meurpg.rules.v1.CreateTableEntryRequest
+	74,  // 166: meurpg.rules.v1.TableContentService.UpdateTableEntry:input_type -> meurpg.rules.v1.UpdateTableEntryRequest
+	76,  // 167: meurpg.rules.v1.TableContentService.ArchiveTableEntry:input_type -> meurpg.rules.v1.ArchiveTableEntryRequest
+	78,  // 168: meurpg.rules.v1.TableContentService.UnarchiveTableEntry:input_type -> meurpg.rules.v1.UnarchiveTableEntryRequest
+	81,  // 169: meurpg.rules.v1.TableContentService.ExportTableContent:input_type -> meurpg.rules.v1.ExportTableContentRequest
+	83,  // 170: meurpg.rules.v1.TableContentService.ImportTableContent:input_type -> meurpg.rules.v1.ImportTableContentRequest
+	88,  // 171: meurpg.rules.v1.TableContentService.ListOptionSwitches:input_type -> meurpg.rules.v1.ListOptionSwitchesRequest
+	91,  // 172: meurpg.rules.v1.TableContentService.SetOptionSwitches:input_type -> meurpg.rules.v1.SetOptionSwitchesRequest
+	93,  // 173: meurpg.rules.v1.TableContentService.GetClassTableDefaults:input_type -> meurpg.rules.v1.GetClassTableDefaultsRequest
+	96,  // 174: meurpg.rules.v1.TableContentService.GetEffectMenu:input_type -> meurpg.rules.v1.GetEffectMenuRequest
+	71,  // 175: meurpg.rules.v1.TableContentService.ListTableEntries:output_type -> meurpg.rules.v1.ListTableEntriesResponse
+	73,  // 176: meurpg.rules.v1.TableContentService.CreateTableEntry:output_type -> meurpg.rules.v1.CreateTableEntryResponse
+	75,  // 177: meurpg.rules.v1.TableContentService.UpdateTableEntry:output_type -> meurpg.rules.v1.UpdateTableEntryResponse
+	77,  // 178: meurpg.rules.v1.TableContentService.ArchiveTableEntry:output_type -> meurpg.rules.v1.ArchiveTableEntryResponse
+	79,  // 179: meurpg.rules.v1.TableContentService.UnarchiveTableEntry:output_type -> meurpg.rules.v1.UnarchiveTableEntryResponse
+	82,  // 180: meurpg.rules.v1.TableContentService.ExportTableContent:output_type -> meurpg.rules.v1.ExportTableContentResponse
+	86,  // 181: meurpg.rules.v1.TableContentService.ImportTableContent:output_type -> meurpg.rules.v1.ImportTableContentResponse
+	90,  // 182: meurpg.rules.v1.TableContentService.ListOptionSwitches:output_type -> meurpg.rules.v1.ListOptionSwitchesResponse
+	92,  // 183: meurpg.rules.v1.TableContentService.SetOptionSwitches:output_type -> meurpg.rules.v1.SetOptionSwitchesResponse
+	94,  // 184: meurpg.rules.v1.TableContentService.GetClassTableDefaults:output_type -> meurpg.rules.v1.GetClassTableDefaultsResponse
+	97,  // 185: meurpg.rules.v1.TableContentService.GetEffectMenu:output_type -> meurpg.rules.v1.GetEffectMenuResponse
+	175, // [175:186] is the sub-list for method output_type
+	164, // [164:175] is the sub-list for method input_type
+	164, // [164:164] is the sub-list for extension type_name
+	164, // [164:164] is the sub-list for extension extendee
+	0,   // [0:164] is the sub-list for field type_name
 }
 
 func init() { file_meurpg_rules_v1_table_content_proto_init() }
