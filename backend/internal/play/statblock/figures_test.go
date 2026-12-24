@@ -121,7 +121,9 @@ func TestFigures_ASwarm(t *testing.T) {
 func TestFigures_AThrow(t *testing.T) {
 	t.Parallel()
 	at := figured{monster: "monster:bugbear", key: javelin, action: javelin}.line(t)
-	if len(at.GetFigures()) != 0 || at.GetAppFigure() != nil || at.GetFigureInForce().GetDamage() != "2d6+2" {
+	other := at.GetAppFigure()
+	if len(at.GetFigures()) != 0 || at.GetFigureInForce().GetDamage() != "2d6+2" ||
+		other.GetKind() != rulesv1.DamageFigureKind_DAMAGE_FIGURE_KIND_THROWN || other.GetDamage() != "1d6+2" || other.GetDamageDice().GetCount() != 1 {
 		t.Errorf("a throw: %v", at)
 	}
 }
