@@ -671,7 +671,7 @@ func mayLeave(ctx context.Context, c *combatTx, target playdb.Combatant) error {
 		return fmt.Errorf("list the pending damage: %w", err)
 	}
 	if slices.ContainsFunc(open, func(p playdb.PendingDamage) bool {
-		return p.TargetID == target.ID || conv.OrZero(p.AttackerID) == target.ID
+		return !emptyHit(p) && (p.TargetID == target.ID || conv.OrZero(p.AttackerID) == target.ID)
 	}) {
 		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_PENDING_DAMAGE, "a damage is still to roll or to apply")
 	}

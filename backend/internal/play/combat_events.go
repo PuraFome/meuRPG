@@ -592,9 +592,8 @@ type actionEvent struct {
 	// spent one of: the undo gives the use back.
 	LimitKey string `json:"limit_key,omitempty"`
 	// FiguresBefore is the list of damage figures the actor had before the attack changed it (its undo puts it back),
-	// nil when the attack changed none. RiderID is the offer a hit with no damage opened (its undo takes it away).
+	// nil when the attack changed none.
 	FiguresBefore *[]string `json:"figures_before,omitempty"`
-	RiderID       string    `json:"rider_id,omitempty"`
 	// RechargeFace is the d6 the server rolled for the Recharge action Key at the start of its creature's
 	// turn, Recharged whether it made the action available again, and RechargeName the action's name. The
 	// master reads the event alone.
@@ -1016,7 +1015,8 @@ func (c *combatTx) pendingOf(ctx context.Context, attackerID string) ([]playdb.P
 	if err != nil {
 		return nil, fmt.Errorf("list the pending damage: %w", err)
 	}
-	return slices.DeleteFunc(open, func(p playdb.PendingDamage) bool { return conv.OrZero(p.AttackerID) != attackerID }), nil
+	// A hit with no damage is nothing to pass over: its windows hold the turn.
+	return slices.DeleteFunc(open, func(p playdb.PendingDamage) bool { return emptyHit(p) || conv.OrZero(p.AttackerID) != attackerID }), nil
 }
 
 // linesSeenBy is who may see at least one of the lines a change wrote, on a map with

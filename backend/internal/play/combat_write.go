@@ -702,10 +702,16 @@ func (s *Service) settleChange(ctx context.Context, c *combatTx) error {
 	// with its concentration, and the concentration with the held spell. The windows of the rows that stopped waiting
 	// close now (readiedGone), so the table does not wait for them.
 	ended, err := settleReadied(ctx, c)
-	if err != nil || !ended {
+	if err != nil {
 		return err
 	}
-	return s.settleReactions(ctx, c)
+	if ended {
+		if err := s.settleReactions(ctx, c); err != nil {
+			return err
+		}
+	}
+	// A hit with no damage that no window holds any more closes, and what follows it is offered (combat_attack_empty.go).
+	return s.closeEmptyHits(ctx, c)
 }
 
 // record writes the change's event and keeps in the result what the handlers and the log

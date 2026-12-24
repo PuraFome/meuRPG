@@ -12,8 +12,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/statblock"
 )
 
-// The damage figure an attack of a stat block rolls (#1034, statblock.InForce), and what a hit with no damage is
-// followed by. Every road to an attack comes through the attack's flow, so the figure goes with every roll of it.
+// The damage figure an attack of a stat block rolls (#1034, statblock.InForce). Every road to an attack comes through the attack's flow, so the figure goes with every roll of it.
 
 // checkFigure reads the figure the master asks for and keeps it with the choices the attacker has.
 func (f *attackFlow) checkFigure(context.Context) error {
@@ -21,7 +20,7 @@ func (f *attackFlow) checkFigure(context.Context) error {
 	if f.req.Figure == nil {
 		return nil
 	}
-	if !viewerOf(f.m).mayGoPast() {
+	if !f.v.mayGoPast() {
 		return connect.NewError(connect.CodePermissionDenied, errors.New("the master chooses the damage figure"))
 	}
 	var ok bool
@@ -54,22 +53,6 @@ func (f *attackFlow) keepFigure(ctx context.Context) error {
 	}
 	f.out.made.FiguresBefore = &before
 	return nil
-}
-
-// followHit is a hit that opens no damage: the rider the attack's plan has is offered on the hit itself, and the hit
-// marks a melee hit as any other.
-func (f *attackFlow) followHit(ctx context.Context) error {
-	if creatureRiderOf(f.plan) && f.attacker.Side != f.target.Side {
-		row, err := f.c.q.InsertHitRider(ctx, playdb.InsertHitRiderParams{
-			EncounterID: f.c.enc.ID, AttackerID: f.attacker.ID, TargetID: f.target.ID, Kind: riderCreature, Round: f.c.enc.Round,
-			CreatedAt: f.c.now, ActionKey: &f.plan.Key,
-		})
-		if err != nil {
-			return fmt.Errorf("offer the creature's rider: %w", err)
-		}
-		f.out.made.RiderID = row.ID
-	}
-	return markMeleeHit(ctx, f.c, f.attacker, f.attack, &f.out.made)
 }
 
 // storedFigure is the kind of a pending damage's figure as its column keeps it: NULL for the first one.

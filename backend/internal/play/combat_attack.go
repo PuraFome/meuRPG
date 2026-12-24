@@ -197,6 +197,8 @@ type attackFlow struct {
 	legendary rules.LegendaryOption
 	// plan is the action of the attacker's stat block that the attack is, when it has one.
 	plan rules.ActionPlan
+	// noDamage says the attack's stat block action deals no damage.
+	noDamage bool
 	// chosen are the damage figures the attacker has after this attack, figure the kind of the one it rolls ("" for
 	// the first; combat_attack_figure.go).
 	chosen    []string
@@ -508,8 +510,12 @@ func (f *attackFlow) checkEconomy(ctx context.Context) error {
 // recharges it for a character.
 func (f *attackFlow) checkLimit(ctx context.Context) error {
 	plan, ok, err := f.s.planOfAttack(ctx, f.c, f.attacker, f.attackKey, true)
-	if err != nil || !ok || f.attacker.Kind == kindPlayer {
+	if err != nil || !ok {
 		return err
+	}
+	f.noDamage = statblock.NoDamage(plan, f.attack) // a beast form's too
+	if f.attacker.Kind == kindPlayer {
+		return nil
 	}
 	f.plan = plan
 	return checkActionLimit(plan, f.attacker)
@@ -970,7 +976,7 @@ func (f *attackFlow) closeThrow(ctx context.Context) error {
 }
 
 // openHitDamage opens the damage of a hit: the dice of the weapon, what a critical hit adds, the parts of the
-// damage and the riders the hit offers. An attack with no damage opens none, and what follows it comes on the hit.
+// damage and the riders the hit offers. An attack with no damage opens a row with no dice and no parts (combat_attack_empty.go).
 func (f *attackFlow) openHitDamage(ctx context.Context) error {
 	if !f.result.Hit {
 		return nil
@@ -979,19 +985,21 @@ func (f *attackFlow) openHitDamage(ctx context.Context) error {
 	if f.result.Critical {
 		f.out.made.Outcome = outcomeCrit
 	}
-	if statblock.NoDamage(f.plan, f.attack) {
-		return f.followHit(ctx)
-	}
+	dmg, extra, savage := link.Dice{}, 0, 0
 	bonus := f.damageBonus()
-	savage := savageAttacksDice(f.attacker, f.attack, f.sheet, f.result.Critical)
-	p, err := f.s.openHit(ctx, f.c, f.attacker, f.target, f.attackKey,
-		link.Dice{Count: f.attack.DiceCount, Sides: f.attack.DiceSides, Bonus: bonus, DamageType: f.attack.DamageType, Figure: f.figure}, f.result.Critical,
-		brutalCriticalDice(f.attacker, f.attack, f.sheet, f.result.Critical)+savage, savage, f.result.Total, f.targetAC)
+	if !f.noDamage {
+		savage = savageAttacksDice(f.attacker, f.attack, f.sheet, f.result.Critical)
+		extra = brutalCriticalDice(f.attacker, f.attack, f.sheet, f.result.Critical) + savage
+		dmg = link.Dice{Count: f.attack.DiceCount, Sides: f.attack.DiceSides, Bonus: bonus, DamageType: f.attack.DamageType, Figure: f.figure}
+	}
+	p, err := f.s.openHit(ctx, f.c, f.attacker, f.target, f.attackKey, dmg, f.result.Critical, extra, savage, f.result.Total, f.targetAC)
 	if err != nil {
 		return err
 	}
-	if err := f.writeHitParts(ctx, bonus, p.ID); err != nil {
-		return err
+	if !f.noDamage {
+		if err := f.writeHitParts(ctx, bonus, p.ID); err != nil {
+			return err
+		}
 	}
 	f.out.made.Pending = p.ID
 	if err := f.s.offerRiders(ctx, f.c, f.attacker, f.target, f.attack, f.sheet, f.bonusKind == combat.BonusFlurry); err != nil {

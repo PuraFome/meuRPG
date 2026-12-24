@@ -277,11 +277,14 @@ func (u *undoer) attackRolled(ctx context.Context, ev actionEvent) error {
 		}
 	}
 	if ev.Pending != "" {
+		if err := u.ridersBack(ctx, ev.Pending); err != nil { // the offer of a hit with no damage
+			return err
+		}
 		if err := u.c.q.DeletePendingDamage(ctx, ev.Pending); err != nil {
 			return fmt.Errorf("delete the pending damage: %w", err)
 		}
 	}
-	return u.figureAndRiderBack(ctx, ev)
+	return u.figureBack(ctx, ev)
 }
 
 // attackSpentBack gives the attacker back what the attack spent: its economy and die, the d20's uses and Inspiration, the
@@ -1216,6 +1219,9 @@ func (u *undoer) reactionSpentBack(ctx context.Context, who playdb.Combatant, ev
 // hitsWaitAgain makes the hit the reaction answered, and the others it stopped, wait
 // for the reaction again.
 func (u *undoer) hitsWaitAgain(ctx context.Context, ev actionEvent) error {
+	if err := u.emptyHitBack(ctx, ev.Pending); err != nil {
+		return err
+	}
 	if ev.Pending != "" { // a reaction to a fall holds no hit
 		if _, err := u.c.q.SetPendingDamageStatus(ctx, playdb.SetPendingDamageStatusParams{ID: ev.Pending, Status: pendingAwaitingReaction}); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("put back the pending damage: %w", err)
@@ -1239,6 +1245,9 @@ func (u *undoer) reactionDeclined(ctx context.Context, ev actionEvent) error {
 	}
 	if ev.Pending == "" { // a window that holds no damage (a FEATURE window passed): nothing waits for a reaction
 		return nil
+	}
+	if err := u.emptyHitBack(ctx, ev.Pending); err != nil {
+		return err
 	}
 	return u.setStatus(ctx, ev.Pending, pendingAwaitingReaction)
 }
@@ -1346,18 +1355,13 @@ func (u *undoer) familiarSight(ctx context.Context, ev actionEvent) error {
 	return u.s.sightUndo(ctx, u.c, ev, u.find, u.keep)
 }
 
-// figureAndRiderBack puts back the damage figures the attack changed and takes away the offer a hit with no damage
-// opened (#1034).
-func (u *undoer) figureAndRiderBack(ctx context.Context, ev actionEvent) error {
-	if ev.FiguresBefore != nil {
-		if err := u.c.q.SetCombatantAttackFigures(ctx, playdb.SetCombatantAttackFiguresParams{ID: ev.Actor, AttackFigures: *ev.FiguresBefore}); err != nil {
-			return fmt.Errorf("put the damage figures back: %w", err)
-		}
+// figureBack puts back the damage figures the attack changed (#1034).
+func (u *undoer) figureBack(ctx context.Context, ev actionEvent) error {
+	if ev.FiguresBefore == nil {
+		return nil
 	}
-	if ev.RiderID != "" {
-		if err := u.c.q.DeleteHitRider(ctx, ev.RiderID); err != nil {
-			return fmt.Errorf("take the offer back: %w", err)
-		}
+	if err := u.c.q.SetCombatantAttackFigures(ctx, playdb.SetCombatantAttackFiguresParams{ID: ev.Actor, AttackFigures: *ev.FiguresBefore}); err != nil {
+		return fmt.Errorf("put the damage figures back: %w", err)
 	}
 	return nil
 }

@@ -1998,16 +1998,6 @@ func (q *Queries) DeleteHiddenRevealsOfEncounter(ctx context.Context, encounterI
 	return err
 }
 
-const deleteHitRider = `-- name: DeleteHitRider :exec
-DELETE FROM hit_riders WHERE id = $1
-`
-
-// The offer a hit with no damage opened goes with the undo of the hit (#1034).
-func (q *Queries) DeleteHitRider(ctx context.Context, id string) error {
-	_, err := q.db.Exec(ctx, deleteHitRider, id)
-	return err
-}
-
 const deleteHitRidersOfPending = `-- name: DeleteHitRidersOfPending :exec
 DELETE FROM hit_riders WHERE pending_id = $1
 `

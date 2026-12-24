@@ -2255,10 +2255,6 @@ RETURNING *;
 -- The offers the landing of a damage opened go when that damage is undone.
 DELETE FROM hit_riders WHERE pending_id = $1;
 
--- name: DeleteHitRider :exec
--- The offer a hit with no damage opened goes with the undo of the hit (#1034).
-DELETE FROM hit_riders WHERE id = $1;
-
 -- name: CountHitRidersOfPending :one
 -- Whether the damage already opened an offer (one damage offers its rider once).
 SELECT count(*) FROM hit_riders WHERE pending_id = $1;
