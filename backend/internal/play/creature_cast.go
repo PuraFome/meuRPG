@@ -508,13 +508,18 @@ func (s *Service) EndConcentration(
 		return nil, err
 	}
 
+	var hiddenArea bool
 	res, err := s.write(ctx, combatWrite{m: m, key: key, hash: idem.Hash(req.Msg), kind: eventConditionsSet, encounterID: encID}, func(c *combatTx) (any, error) {
-		return s.endConcentrationTx(ctx, c, m, combID)
+		return s.endConcentrationTx(ctx, c, m, combID, &hiddenArea)
 	})
 	if err != nil {
 		return nil, s.dbError(ctx, "end a concentration", err)
 	}
 	out, err := s.finish(ctx, m, res, func(ctx context.Context, d *encounterData) {
+		if hiddenArea {
+			s.publishZoneHint(ctx, m.CampaignID, d.enc, true)
+			return
+		}
 		s.publishConcentrationEnded(ctx, m.CampaignID, combID, d)
 	})
 	if err != nil {
@@ -525,8 +530,9 @@ func (s *Service) EndConcentration(
 
 // endConcentrationTx is the EndConcentration transaction: the combatant is found
 // as the caller sees it, a creature does not concentrate, and the concentration
-// it holds ends, with what it held.
-func (s *Service) endConcentrationTx(ctx context.Context, c *combatTx, m authz.Membership, combID string) (any, error) {
+// it holds ends, with what it held. hiddenArea says a hidden caster's area is all that
+// ended: its hints are the master's.
+func (s *Service) endConcentrationTx(ctx context.Context, c *combatTx, m authz.Membership, combID string, hiddenArea *bool) (any, error) {
 	if err := notEnded(c.enc); err != nil {
 		return nil, err
 	}
@@ -548,6 +554,10 @@ func (s *Service) endConcentrationTx(ctx context.Context, c *combatTx, m authz.M
 	if target.ConcentrationSpell == nil {
 		return nil, nil // nothing to end: no event
 	}
+	area, err := s.concentratesOnAreaAlone(ctx, c, target)
+	if err != nil {
+		return nil, err
+	}
 	ev := actionEvent{Round: c.enc.Round, Secret: target.Hidden, Actor: target.ID}
 	if err := s.stopConcentrating(ctx, c, target, &ev); err != nil {
 		return nil, err
@@ -557,7 +567,21 @@ func (s *Service) endConcentrationTx(ctx context.Context, c *combatTx, m authz.M
 	}
 	c.characterID = &target.CharacterID
 	ev.Round = c.enc.Round
+	*hiddenArea = target.Hidden && area && len(ev.Dismissed) == 0
 	return ev, nil
+}
+
+// concentratesOnAreaAlone says the concentration holds an area and no effect on a creature.
+func (s *Service) concentratesOnAreaAlone(ctx context.Context, c *combatTx, caster playdb.Combatant) (bool, error) {
+	zs, err := listZones(ctx, c)
+	if err != nil || !slices.ContainsFunc(zs, func(z *zone) bool { return z.row.OwnerID == caster.ID && z.row.Concentration }) {
+		return false, err
+	}
+	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
+	if err != nil {
+		return false, fmt.Errorf("list the effects: %w", err)
+	}
+	return !slices.ContainsFunc(rows, func(st playdb.CombatantState) bool { return st.Concentration && conv.OrZero(st.SourceID) == caster.ID }), nil
 }
 
 // publishConcentrationEnded tells what an ended concentration changed: the combat,

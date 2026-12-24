@@ -246,7 +246,7 @@ type castFlow struct {
 	terrain    grid.Terrain
 	placedArea bool
 	plan       areaPlan
-	// told are the creatures of the area on the map the caller knows: the ones its preview lists.
+	// told are the creatures of the area on the map the caller knows: its preview lists the ones they see.
 	told   []playdb.Combatant
 	summon *summoning
 	// steed is the bonded steed the caster rides when the cast asks for it (also_steed), and steedTarget says its lasting effect reaches it.
