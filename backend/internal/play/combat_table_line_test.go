@@ -12,7 +12,7 @@ import (
 // The line filter of weapon_rule and extra_damage (TableEffect.line) and the long range of a feature's
 // attack line (TableEffect.long_range_ft), in a combat. Every name is invented.
 
-const sparkName = "Funda de Brasa"
+const sparkName = "Funda de Fogaréu"
 
 func sparkLine(name string) *rulesv1.TableEffect {
 	return &rulesv1.TableEffect{Type: "pseudo_weapon", AttackName: name, Weapon: "ranged", DamageDice: "1d6", DamageType: "damage-type:force", Ability: "cha", RangeFt: 60}
@@ -24,7 +24,7 @@ func TestExtraDamageWithALineIsOfferedOnThatLineAlone(t *testing.T) {
 	t.Parallel()
 	r := newStanceRigOf(t, []*rulesv1.TableEffect{
 		sparkLine(sparkName), sparkLine("Atirador de Brasas"),
-		{Type: "extra_damage", Applies: "any_target", Dice: "1", DiceSides: 6, DamageType: "damage-type:lightning", Line: "lancador DE faiscas"},
+		{Type: "extra_damage", Applies: "any_target", Dice: "1", DiceSides: 6, DamageType: "damage-type:lightning", Line: "funda DE fogareu"},
 	}, abilities(10, 13, 14, 10, 16))
 	d := r.derived(t)
 	other, spark := attackLine(t, d, "Atirador de Brasas"), attackLine(t, d, sparkName)
