@@ -15,6 +15,7 @@ import { attackName, attackTitle, damageText } from './combat-options';
 import { listNames } from './joint-turn';
 import { ofThe } from './move-plan';
 import { holdingWindows } from './reactions';
+import { turnHolder } from './turn-stand';
 
 /**
  * Opportunity attacks on screen (MR-034, RN-21, E9-13): what the server's
@@ -36,7 +37,8 @@ export function offersOn(e: Encounter, moverId: string): OpportunityOffer[] {
 }
 
 /** The offers that hold a player's turn: the server makes the whole turn group of the same
- * player wait (their character and their creatures that act in it), not only the one who moved. */
+ * player wait (their character and their creatures that act in it), not only the one who moved. A commanded creature
+ * goes with its owner (`turnHolder`). */
 export function offersHolding(e: Encounter, ownId: string): OpportunityOffer[] {
   const group = new Set([
     ownId,
@@ -44,7 +46,10 @@ export function offersHolding(e: Encounter, ownId: string): OpportunityOffer[] {
       e.combatants.some((c) => c.id === id && (c.mine || c.controlledByMe)),
     ),
   ]);
-  return e.opportunityOffers.filter((o) => group.has(o.moverId));
+  return e.opportunityOffers.filter((o) => {
+    const mover = combatant(e, o.moverId);
+    return group.has(mover ? turnHolder(e, mover).id : o.moverId);
+  });
 }
 
 function combatant(e: Encounter, id: string): Combatant | undefined {

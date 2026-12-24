@@ -1,6 +1,7 @@
 import { create } from '@bufbuild/protobuf';
 
 import {
+  CombatantKind,
   CombatLogEntrySchema,
   CombatLogRoundSchema,
   CombatLogSpellSchema,
@@ -163,7 +164,7 @@ describe('who cast it and where the revived one returns', () => {
 
   it('does not name a commanded creature, which has no turn, as a neighbour in the order', () => {
     const e = order('i');
-    e.combatants[0] = { ...e.combatants[0], characterId: 'char-b' };
+    e.combatants[0] = { ...e.combatants[0], kind: CombatantKind.PLAYER, characterId: 'char-b' };
     e.combatants.splice(
       1,
       0,

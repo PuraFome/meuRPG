@@ -22,10 +22,17 @@ import { CombatantToken } from '../../../../shared/combatant-token/combatant-tok
 
 let nextId = 0;
 
+/** A choice of "Quem saiu do alcance?". */
+export interface MoverRow {
+  readonly id: string;
+  readonly label: string;
+  readonly npc: boolean;
+}
+
 /**
  * "Oferecer ataque de oportunidade" (RN-25, E10-04 state 3), in a combat without a map and on a grid: without a map the server never finds out
  * that someone left a reach, so the master says it; on a grid the server only sees what it measures, so the master adds the rest (the
- * distances here are the map's, only to help, and the candidates are ringed on it). The mover is the one on turn; here he picks whose reach it left ("Saiu do alcance de"), and the player of that
+ * distances here are the map's, only to help, and the candidates are ringed on it). The mover is the one on turn, or a commanded creature of theirs that walked (#874); here he picks whose reach it left ("Saiu do alcance de"), and the player of that
  * character gets the question on their phone (the master answers for an NPC). The two buttons are the same size; "Oferecer a ..." is the
  * filled one while the panel is open, and "Próximo turno" goes outlined. The server has the last word on who can react (`NO_OPPORTUNITY`, `REACTION_USED`); the
  * list only leaves out whoever is on the mover's side or already out.
@@ -41,6 +48,29 @@ let nextId = 0;
       </p>
       @if (error()) {
         <p class="offer__error" role="alert"><mat-icon aria-hidden="true">error</mat-icon>{{ error() }}</p>
+      }
+      @if (movers().length > 1) {
+        <p class="offer__sub" [id]="id + '-m'">Quem saiu do alcance?</p>
+        <div class="rows" role="radiogroup" [attr.aria-labelledby]="id + '-m'">
+          @for (m of movers(); track m.id; let first = $first) {
+            @let on = mover() ? mover() === m.id : first;
+            <label class="row" [class.row--on]="on">
+              <input
+                type="radio"
+                class="mr-visually-hidden"
+                [name]="id + '-mover'"
+                [value]="m.id"
+                [checked]="on"
+                (change)="mover.set(m.id)"
+              />
+              <span class="row__dot" aria-hidden="true"></span>
+              <app-combatant-token [initial]="initial(m.label)" [npc]="m.npc" [size]="30" />
+              <span class="row__text">
+                <span class="row__name">{{ m.label }}</span>
+              </span>
+            </label>
+          }
+        </div>
       }
       <p class="offer__sub" [id]="id + '-s'">Saiu do alcance de</p>
       <div class="rows" role="radiogroup" [attr.aria-labelledby]="id + '-s'">
@@ -84,6 +114,10 @@ export class OfferPanel {
   private readonly injector = inject(Injector);
 
   readonly rows = input.required<readonly ReactorRow[]>();
+  /** Who can have left the reach, the one on turn first. With more than one (#874) the form asks which. */
+  readonly movers = input<readonly MoverRow[]>([]);
+  /** The mover chosen; `''` is the first one. */
+  readonly mover = model('');
   readonly busy = input(false);
   readonly error = input('');
   /** The combat has a map: the candidates are ringed on it and each row says how far it is now (`hints`). */

@@ -10,6 +10,7 @@ import { metersText } from '../units';
 import { ownerOf } from './creature-names';
 import { acts } from './joint-turn';
 import { isTheatre } from './theatre';
+import { commandedOf } from './turn-stand';
 
 /**
  * A creature that acts with its owner's bonus action (#874): it has no initiative and no turn. The one place that
@@ -262,12 +263,7 @@ export function ownerRows(
  * In the order (the column, the strip, the master's list, the setup of the initiative) a commanded creature stands
  * under its owner, with no number and no turn; at 0 hit points it leaves. These say which, whose it is and who is told.
  */
-const standsUnder = (e: Encounter, c: Combatant): Combatant | null =>
-  c.actsOnOwnerBonus ? ownerOf(e, c) : null;
-
-/** The creatures that stand under this combatant's row. */
-export const commandedOf = (e: Encounter, owner: Combatant): Combatant[] =>
-  e.combatants.filter((c) => !c.defeated && standsUnder(e, c)?.id === owner.id);
+export { commandedOf };
 
 /** A combatant and the creatures under it: one list item when there is more than it. */
 export const withCommanded = (e: Encounter, c: Combatant): Combatant[] => [c, ...commandedOf(e, c)];

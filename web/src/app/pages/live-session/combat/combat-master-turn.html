@@ -151,6 +151,9 @@
     <app-combat-master-npc [reads]="r" [encounter]="e" />
   }
 }
+@if (r.offers.onPlayerTurn()) {
+  <app-player-turn-offer [reads]="r" />
+}
 @if (!r.queueFirst()) {
   <ng-container *ngTemplateOutlet="masterAfter" />
 }

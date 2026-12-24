@@ -3,12 +3,15 @@ import {
   CombatantKind,
   CombatantSide,
   CoverDegree,
+  CreatureAttack,
   type Encounter,
   EncounterMode,
   EncounterStatus,
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { metersFixed } from '../units';
 import { isDown } from './combat-view';
+import { turnMembers } from './joint-turn';
+import { commandedOf } from './turn-stand';
 
 /**
  * Combat without a grid on screen, the "teatro da mente" (MR-025, RN-25, E10-04). The server decides everything
@@ -116,17 +119,46 @@ export interface ReactorRow {
   readonly hidden: boolean;
 }
 
+/** Who the master can say left a reach (#874): the one on turn, then each commanded creature of the turn that already
+ * took its order (only that one can have walked). Empty in the master's turn. */
+export function offerMovers(e: Encounter): Combatant[] {
+  const on = onTurn(e);
+  if (!on) {
+    return [];
+  }
+  const creatures = turnMembers(e).flatMap((m) => commandedOf(e, m));
+  return [on, ...creatures.filter((c) => c.commanded)];
+}
+
+/** Whether the server ever takes this combatant's reaction: a commanded creature has none, and a familiar attacks only
+ * when its warlock gives an attack up, or never. */
+function canEverReact(c: Combatant): boolean {
+  return (
+    !c.actsOnOwnerBonus &&
+    c.creatureAttack !== CreatureAttack.REACTION &&
+    c.creatureAttack !== CreatureAttack.NONE
+  );
+}
+
 /** The people the mover can have left the reach of: the opposite side, standing, in the order the combat has them.
- * The server still has the last word (`NO_OPPORTUNITY`, `REACTION_USED`). */
-export function reactorRows(e: Encounter, sub: (c: Combatant) => string): ReactorRow[] {
-  const mover = onTurn(e);
+ * `moverId` is one of `offerMovers`, the one on turn when left out. The server still has the last word
+ * (`NO_OPPORTUNITY`, `REACTION_USED`). */
+export function reactorRows(
+  e: Encounter,
+  sub: (c: Combatant) => string,
+  moverId = '',
+): ReactorRow[] {
+  const mover = offerMovers(e).find((c) => c.id === moverId) ?? onTurn(e);
   if (!mover) {
     return [];
   }
   return (
     e.combatants
       // A character at 0 hit points cannot react: it is not offered.
-      .filter((c) => c.id !== mover.id && !c.defeated && !isDown(c) && opposed(mover, c))
+      .filter(
+        (c) =>
+          c.id !== mover.id && !c.defeated && !isDown(c) && opposed(mover, c) && canEverReact(c),
+      )
       .map((c) => ({
         id: c.id,
         label: c.label,

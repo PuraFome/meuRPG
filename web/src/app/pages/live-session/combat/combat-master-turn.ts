@@ -19,6 +19,7 @@ import { HiddenRevealCard } from './hidden-reveal/hidden-reveal-card';
 import { HitRiderCard } from './hit-rider/hit-rider-card';
 import { JointCard } from './joint-turn/joint-card';
 import { LegendaryOffers } from './legendary-card/legendary-offers';
+import { PlayerTurnOffer } from './theatre/player-turn-offer';
 import { ActAsCard } from './master-acts/act-as-card';
 import { ActingBand } from './master-acts/acting-band';
 import type { MasterLayout } from './master-layout';
@@ -119,6 +120,7 @@ export type CombatMasterTurnReads = Pick<
     NgTemplateOutlet,
     OpportunityCard,
     OwnNumbers,
+    PlayerTurnOffer,
     RageQuestion,
     ReactionQueue,
     ReadiedFold,

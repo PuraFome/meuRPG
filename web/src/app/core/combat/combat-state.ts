@@ -9,7 +9,9 @@ import {
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { ownerOf } from './creature-names';
 import { type Removal, type SpellSave } from './group-take-out';
+import { turnMembers } from './joint-turn';
 import { isTheatre } from './theatre';
+import { turnHolder } from './turn-stand';
 
 /** What `turn_changed` carries (play.proto). */
 export interface TurnChange {
@@ -70,6 +72,20 @@ function takesTurn(e: Encounter, currentId: string, c: Combatant): boolean {
   return (
     c.id === currentId ||
     (!!cur && c.kind === cur.kind && !!c.initiative && c.initiative === cur.initiative)
+  );
+}
+
+/**
+ * Whether the turn that ends, or the one that begins with `currentId`, is that of a commanded creature's owner (#874). The
+ * creature goes with its owner, and what the server says of it (`command_block`, `commanded`, its action and movement)
+ * changes with that turn: the event does not carry it.
+ */
+function passesCommandedTurn(e: Encounter, currentId: string): boolean {
+  const passing = new Set(
+    [...turnMembers(e), ...e.combatants.filter((c) => takesTurn(e, currentId, c))].map((c) => c.id),
+  );
+  return e.combatants.some(
+    (c) => c.actsOnOwnerBonus && !c.defeated && passing.has(turnHolder(e, c).id),
   );
 }
 
@@ -292,7 +308,8 @@ export class CombatState {
    * `turn_changed`. `false` when the page must read the combat again: it is about a combat the screen doesn't have, it is
    * more than one revision ahead of the copy on screen (the copy lacks what the revisions in between changed, such as a
    * character's hit points, and a patched copy would claim a revision whose data it does not have), or it moves to a
-   * combatant who is down, whose start of turn (the death save due) the server sets and the event does not carry.
+   * combatant who is down, whose start of turn (the death save due) the server sets and the event does not carry, or the
+   * turn that ends or begins is that of a commanded creature's owner (`passesCommandedTurn`).
    * It patches in place only the very next revision, or an event with no number (a player on a fog map), and only a turn that
    * moves on: a part that ended inside a joint turn is read again.
    */
@@ -310,6 +327,9 @@ export class CombatState {
     }
     if (e.combatants.some((c) => c.id === turn.currentCombatantId && isDown(c))) {
       return false; // a down combatant's turn starts with a death save the server decides
+    }
+    if (passesCommandedTurn(e, turn.currentCombatantId)) {
+      return false;
     }
     // A part that ended inside a joint turn moves "current" to another member of the same group, in the same round. The
     // event does not say whose part ended, and a copy that is exactly one revision behind did not take the call that ended
