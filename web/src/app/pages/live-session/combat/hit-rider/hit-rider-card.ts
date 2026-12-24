@@ -1,6 +1,9 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -41,20 +44,25 @@ export interface RiderPick {
  * teste de resistência de Brisa (CD 10, Constituição)" or "Agarrar (CD de fuga 12)", with "Aplicar" and "Dispensar". Under it, the SRD's text of the action as a reminder ("Texto do SRD": the creature-type
  * and size exceptions the plan does not hold are the master's call) and, when the stat block sets one, the size limit. A
  * reminder (#1637, kind REMINDER) is what the text says after the hit and the app does not do: dashed, with the text and
- * one button that closes it.
+ * one button that closes it, the master's alone (`master`); its sentence is said by a live region that is always on the page.
  */
 @Component({
   selector: 'app-hit-rider-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [AttackText, MatButtonModule, MatIconModule],
   template: `
+    <div class="mr-visually-hidden" role="status" data-testid="reminder-said">
+      @for (s of said(); track s.id) {
+        <span>{{ s.line }}</span>
+      }
+    </div>
     @if (error()) {
       <div class="mr-notice mr-notice--danger" role="alert" data-testid="rider-error">
         <mat-icon aria-hidden="true">error</mat-icon>
         <p>{{ error() }}</p>
       </div>
     }
-    @for (o of offers(); track o.id) {
+    @for (o of shown(); track o.id) {
       @if (isReminder(o)) {
         <div class="mr-notice rider rider--reminder" role="group" [attr.aria-label]="creatureTitle(o) + ' em ' + label(o.targetId)" data-testid="hit-reminder">
           <mat-icon aria-hidden="true">description</mat-icon>
@@ -63,12 +71,21 @@ export interface RiderPick {
               <strong>{{ creatureTitle(o) }}</strong>
               em {{ label(o.targetId) }}
             </p>
-            <p class="rider__hint" role="status" [id]="hintId(o, 'reminder')">{{ reminderLine(o) }}</p>
+            <p class="rider__hint" [id]="hintId(o, 'reminder')">{{ reminderLine(o) }}</p>
             @if (o.text) {
               <app-attack-text [fold]="false" [text]="o.text" [actionKey]="o.actionKey" />
             }
             <div class="rider__btns rider__btns--row">
-              <button matButton="outlined" type="button" [disabled]="busy()" [attr.aria-describedby]="hintId(o, 'reminder')" (click)="pick(o, choices.DECLINE)">
+              <button
+                matButton="outlined"
+                type="button"
+                data-answer
+                [disabled]="busy()"
+                disabledInteractive
+                [attr.aria-label]="closeName(o)"
+                [attr.aria-describedby]="hintId(o, 'reminder')"
+                (click)="pick(o, choices.DECLINE)"
+              >
                 Fechar o lembrete
               </button>
             </div>
@@ -98,6 +115,7 @@ export interface RiderPick {
               <button
                 matButton="outlined"
                 type="button"
+                data-answer
                 [disabled]="busy()"
                 [attr.aria-label]="'Aplicar ' + creatureTitle(o)"
                 [attr.aria-describedby]="hintId(o, 'creature')"
@@ -123,6 +141,7 @@ export interface RiderPick {
                 <button
                   matButton="outlined"
                   type="button"
+                  data-answer
                   [disabled]="busy()"
                   [attr.aria-describedby]="hintId(o, 'prone')"
                   (click)="pick(o, choices.PRONE)"
@@ -135,6 +154,7 @@ export interface RiderPick {
                 <button
                   matButton="outlined"
                   type="button"
+                  data-answer
                   [disabled]="busy()"
                   [attr.aria-describedby]="hintId(o, 'push')"
                   (click)="pick(o, choices.PUSH)"
@@ -147,6 +167,7 @@ export interface RiderPick {
                 <button
                   matButton="outlined"
                   type="button"
+                  data-answer
                   [disabled]="busy()"
                   [attr.aria-describedby]="hintId(o, 'none')"
                   (click)="pick(o, choices.NO_REACTIONS)"
@@ -160,6 +181,7 @@ export interface RiderPick {
                 <button
                   matButton="outlined"
                   type="button"
+                  data-answer
                   [disabled]="busy() || o.kiLeft < 1"
                   [attr.aria-describedby]="hintId(o, 'stun')"
                   (click)="pick(o, choices.STUN)"
@@ -176,61 +198,7 @@ export interface RiderPick {
       }
     }
   `,
-  styles: `
-    :host {
-      display: contents;
-    }
-
-    .rider {
-      align-items: flex-start;
-    }
-
-    .rider--reminder {
-      border-style: dashed;
-      border-color: var(--mr-control-line);
-    }
-
-    .rider__body {
-      display: flex;
-      flex: 1;
-      flex-direction: column;
-      gap: 12px;
-      min-width: 0;
-    }
-
-    .rider__text {
-      margin: 0;
-    }
-
-    .rider__srd {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .rider__opt {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .rider__hint {
-      color: var(--mr-ink-muted);
-      font-size: 0.875rem;
-      margin: 0;
-    }
-
-    .rider__btns {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .rider__btns--row {
-      flex-direction: row;
-      flex-wrap: wrap;
-    }
-  `,
+  styleUrl: './hit-rider-card.scss',
 })
 export class HitRiderCard {
   readonly offers = input<readonly HitRiderOffer[]>([]);
@@ -238,8 +206,29 @@ export class HitRiderCard {
   readonly busy = input(false);
   /** The campaign, to read the attacker's stat block for a creature's rider (the save's ability); the master's alone. */
   readonly campaignId = input('');
+  /** The master's page: only it draws a reminder. */
+  readonly master = input(false);
 
   readonly answer = output<RiderPick>();
+  /** A reminder was closed and no offer is left to take the focus: the page sends it on. */
+  readonly answered = output<void>();
+
+  protected readonly shown = computed(() =>
+    (this.offers() ?? []).filter((o) => this.master() || !this.isReminder(o)),
+  );
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  /** The reminders already seen (`null` before the first read: one open when the page loads is not news), the newest one
+   * that came after, and the ones closed here. */
+  private seen: ReadonlySet<string> | null = null;
+  private readonly newest = signal('');
+  private readonly closing = new Set<string>();
+  /** The live region's line: the newest reminder's sentence while it is open. */
+  protected readonly said = computed(() =>
+    this.shown()
+      .filter((o) => o.id === this.newest())
+      .map((o) => ({ id: o.id, line: this.reminderLine(o) })),
+  );
 
   protected readonly choices = HitRiderChoice;
   private readonly creatures = inject(CreaturesClient);
@@ -254,6 +243,24 @@ export class HitRiderCard {
   private readonly labels = computed(() => new Map(this.combatants().map((c) => [c.id, c.label])));
 
   constructor() {
+    effect(() => {
+      const ids = this.shown().map((o) => o.id);
+      const reminders = this.shown()
+        .filter((o) => this.isReminder(o))
+        .map((o) => o.id);
+      untracked(() => {
+        const fresh = reminders.filter((id) => this.seen && !this.seen.has(id));
+        if (fresh.length > 0) {
+          this.newest.set(fresh[fresh.length - 1]);
+        }
+        this.seen = new Set([...(this.seen ?? []), ...reminders]);
+        const closed = [...this.closing].filter((id) => !ids.includes(id));
+        if (closed.length > 0) {
+          closed.forEach((id) => this.closing.delete(id));
+          this.moveFocus();
+        }
+      });
+    });
     // A creature's rider names the save's ability, which the offer does not carry: the stat block of its action (kept in memory) has it.
     effect(() => {
       const campaignId = this.campaignId();
@@ -302,14 +309,40 @@ export class HitRiderCard {
   /** What the app leaves to the table (#1637). "O ataque Teia": an article before the name alone would not fit every one. */
   protected reminderLine(o: HitRiderOffer): string {
     const rest = 'O app não faz o resto deste ataque: leia e resolva na mesa.';
-    if (o.targetAtZero) {
-      return `${this.label(o.targetId) || 'O alvo'} caiu a 0 PV. ${rest}`;
-    }
     if (o.noDamage) {
       const attack = ['O ataque', o.actionNamePt].filter(Boolean).join(' ');
       return `${attack} acertou e não tem dano. O app não faz o resto: leia e resolva na mesa.`;
     }
-    return rest;
+    return o.targetAtZero ? `${this.label(o.targetId) || 'O alvo'} caiu a 0 PV. ${rest}` : rest;
+  }
+
+  /** "Fechar o lembrete: Drenar força, de Sombra em Brisa": two reminders are told apart. */
+  protected closeName(o: HitRiderOffer): string {
+    const attacker = this.label(o.attackerId);
+    const who = [attacker && `de ${attacker}`, `em ${this.label(o.targetId) || 'o alvo'}`];
+    return `Fechar o lembrete: ${this.creatureTitle(o)}, ${who.filter(Boolean).join(' ')}`;
+  }
+
+  /** As the other offer cards do: to the next offer's answer, or on to the page. Only when the focus was on a card (or
+   * fell to the page with it): an answer from another tab never steals it. */
+  private moveFocus(): void {
+    const active = document.activeElement;
+    if (active && active !== document.body && !this.host.nativeElement.contains(active)) {
+      return;
+    }
+    afterNextRender(
+      () => {
+        const next = this.host.nativeElement.querySelector<HTMLElement>(
+          '[data-answer]:not([disabled])',
+        );
+        if (next) {
+          next.focus();
+        } else {
+          this.answered.emit();
+        }
+      },
+      { injector: this.injector },
+    );
   }
 
   protected isTableText(o: HitRiderOffer): boolean {
@@ -396,6 +429,12 @@ export class HitRiderCard {
   }
 
   protected pick(o: HitRiderOffer, choice: HitRiderChoice): void {
+    if (this.busy()) {
+      return; // `disabledInteractive` keeps the focus on the button and lets the click through
+    }
+    if (this.isReminder(o)) {
+      this.closing.add(o.id);
+    }
     this.answer.emit({ id: o.id, choice });
   }
 }

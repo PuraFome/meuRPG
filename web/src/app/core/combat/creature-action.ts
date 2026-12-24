@@ -199,7 +199,6 @@ export function classNote(a: CreatureAction): string {
 /** Whether the SRD's text is shown as a reminder (the master reads it): anything the plan does not hold whole. */
 export function showsText(a: CreatureAction): boolean {
   return (
-    a.textSaysMore ||
     a.kind === CreatureActionKind.OTHER ||
     a.planClass === CreatureActionClass.PARTIAL ||
     a.planClass === CreatureActionClass.TEXT
