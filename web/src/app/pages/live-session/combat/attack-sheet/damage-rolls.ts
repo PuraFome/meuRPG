@@ -92,7 +92,11 @@ export class DamageRolls implements DamageActions {
     if (typed.length === 0) {
       return this.rollDamage({ sum: 0 }, undefined, second);
     }
-    return this.rollDamage({ parts: true }, typedEntries(typed, sums.slice(0, typed.length)), second);
+    return this.rollDamage(
+      { parts: true },
+      typedEntries(typed, sums.slice(0, typed.length)),
+      second,
+    );
   }
 
   /** The sum asked again after the master took an extra out of a group: that damage type alone. */

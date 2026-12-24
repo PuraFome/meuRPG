@@ -1442,10 +1442,7 @@ func (s *Service) pendingView(ctx context.Context, campaignID string, p playdb.P
 	}
 	out.PartRolls = partRollsProto(p, v.master, reads, dtPT)
 	if i >= 0 && (v.master || (cs[i].Kind == kindPlayer && v.owns(cs[i]))) {
-		if groups := damagesteps.Read(p.Steps); len(groups) > 0 {
-			out.Steps = damagesteps.Proto(groups, nil, s.namesFor(ctx, campaignID), dtPT, v.master)
-			out.AmountAfterSteps = p.AfterSteps
-		}
+		s.addSteps(ctx, campaignID, out, p, v.master)
 	}
 	if p.Status == pendingAwaitingRoll && slices.ContainsFunc(out.Parts, func(d *playv1.DamagePart) bool { return d.GetNeedsSlot() }) {
 		s.addSlotOptions(ctx, campaignID, out, p, cs)
@@ -1453,6 +1450,14 @@ func (s *Service) pendingView(ctx context.Context, campaignID string, p playdb.P
 	s.addSecondCreatures(ctx, campaignID, out, p, cs, reads)
 	s.nameMoveMark(ctx, campaignID, out, p, reads)
 	return out
+}
+
+// addSteps gives the steps the damage went through, and the amount after them, when there are any.
+func (s *Service) addSteps(ctx context.Context, campaignID string, out *playv1.PendingDamage, p playdb.PendingDamage, master bool) {
+	if groups := damagesteps.Read(p.Steps); len(groups) > 0 {
+		out.Steps = damagesteps.Proto(groups, nil, s.namesFor(ctx, campaignID), dtPT, master)
+		out.AmountAfterSteps = p.AfterSteps
+	}
 }
 
 // showAsRolled makes a player read the damage as rolled: not what the target's modifiers

@@ -238,16 +238,9 @@ func (s *Service) answerRider(ctx context.Context, c *combatTx, m authz.Membersh
 	if row.Kind == riderReminder {
 		return s.closeReminder(ctx, c, row, attacker, target, msg.GetChoice())
 	}
-	c.warn.Confirm(msg.GetConfirmedRules()...)
-	if err := s.riderHeld(ctx, c); err != nil {
-		return actionEvent{}, err
-	}
-	choice, ability, feature, ok, err := s.answerChoice(ctx, c, m, row, attacker, msg)
+	choice, ability, feature, err := s.readAnswer(ctx, c, m, row, attacker, msg)
 	if err != nil {
 		return actionEvent{}, err
-	}
-	if !ok {
-		return actionEvent{}, errRiderChoice()
 	}
 	guard, err := s.guardRider(ctx, c, row, target, choice, ability)
 	if err != nil {
@@ -319,18 +312,25 @@ func (s *Service) publishRiderAnswered(ctx context.Context, campaignID string, d
 	s.publishEncounterChanged(ctx, campaignID, d.enc)
 }
 
-// answerChoice reads the choice of an answer and the save it rolls; a feature's offer is read against its rider.
-func (s *Service) answerChoice(ctx context.Context, c *combatTx, m authz.Membership, row playdb.HitRider, attacker playdb.Combatant, msg *playv1.UseHitRiderRequest) (string, string, *riders.Call, bool, error) {
+// readAnswer checks that the offer can be answered now, with the rules the master confirmed, and reads the choice of the
+// answer and the save it rolls; a feature's offer is read against its rider.
+func (s *Service) readAnswer(ctx context.Context, c *combatTx, m authz.Membership, row playdb.HitRider, attacker playdb.Combatant, msg *playv1.UseHitRiderRequest) (string, string, *riders.Call, error) {
+	c.warn.Confirm(msg.GetConfirmedRules()...)
+	if err := s.riderHeld(ctx, c); err != nil {
+		return "", "", nil, err
+	}
 	if row.Kind == riders.Feature {
 		f, err := s.featureCallOf(ctx, c, m, row, attacker, msg)
 		if err != nil {
-			return "", "", nil, false, err
+			return "", "", nil, err
 		}
-		ability := f.Ability()
-		return f.Choice, ability, f, true, nil
+		return f.Choice, f.Ability(), f, nil
 	}
 	choice, ok := riders.ChoiceOf(row.Kind, msg.GetChoice())
-	return choice, riders.SaveAbility(choice), nil, ok, nil
+	if !ok {
+		return "", "", nil, errRiderChoice()
+	}
+	return choice, riders.SaveAbility(choice), nil, nil
 }
 
 // applyAnswer applies the choice of an offer: a creature's rider, a monk's rider, or nothing for a decline.

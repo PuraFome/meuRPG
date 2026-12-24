@@ -1,7 +1,7 @@
 import {
   afterRenderEffect,
-  ElementRef,
   ChangeDetectionStrategy,
+  ElementRef,
   Component,
   Injector,
   afterNextRender,
@@ -23,15 +23,10 @@ import {
   type Combatant,
   type HitRiderOffer,
 } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import { Ability } from '../../../../../gen/meurpg/rules/v1/rules_pb';
-import { abilityName } from '../../../../core/content/feat-text';
 import { CreaturesClient } from '../../../../core/creatures/creatures-client';
-import { CREATURE_SIZES } from '../../../../core/creatures/creature-types';
-import { combatErrorMessage } from '../../../../core/combat/combat-errors';
 import { textSource } from '../../../../core/creatures/creature-format';
 import { AttackText } from '../../../../shared/attack-text/attack-text';
-import { dcLabel } from '../../../../core/format/save-dc';
-import { riderOwnerKey } from '../../../../core/content/catalog';
+import { CreatureRiderFacts } from './creature-rider-facts';
 import { RiderFocus } from './rider-focus';
 import { decidedBy } from '../../../../core/combat/feature-rider-text';
 import { FeatureRiderCard } from './feature-rider-card';
@@ -83,10 +78,10 @@ interface DrawnCard {
         </p>
       }
     </div>
-    @if (error()) {
+    @if (facts.error()) {
       <div class="mr-notice mr-notice--danger" role="alert" data-testid="rider-error">
         <mat-icon aria-hidden="true">error</mat-icon>
-        <p>{{ error() }}</p>
+        <p>{{ facts.error() }}</p>
       </div>
     }
     @for (card of cards(); track card.key) {
@@ -140,13 +135,13 @@ interface DrawnCard {
               <strong>{{ creatureTitle(o) }}</strong>
               em {{ label(o.targetId) }}
             </p>
-            <p class="rider__hint" [id]="hintId(o, 'creature')">{{ creatureLine(o) }}</p>
-            @if (sizeLimit(o); as limit) {
+            <p class="rider__hint" [id]="hintId(o, 'creature')">{{ facts.line(o, label(o.targetId) || 'o alvo') }}</p>
+            @if (facts.sizeLimit(o); as limit) {
               <p class="rider__hint" data-testid="rider-size">{{ limit }}</p>
             }
             @if (o.text) {
               <app-attack-text [text]="o.text" [actionKey]="o.actionKey" [name]="creatureTitle(o)" />
-            } @else if (srdText(o); as text) {
+            } @else if (facts.srdText(o); as text) {
               <div class="rider__srd" data-testid="rider-srd">
                 <strong>{{ isTableText(o) ? 'Texto da ficha' : 'Texto do SRD' }}</strong>
                 <p class="rider__hint" [attr.lang]="isTableText(o) ? null : 'en'">{{ text }}</p>
@@ -307,15 +302,8 @@ export class HitRiderCard {
   });
 
   protected readonly choices = HitRiderChoice;
-  private readonly creatures = inject(CreaturesClient);
-  /** What the attacker's stat block says of each creature rider (by the offer's id): the save's ability, the SRD text and the size limit. */
-  private readonly abilities = signal<ReadonlyMap<string, string>>(new Map());
-  private readonly texts = signal<
-    ReadonlyMap<string, { text: string; maxSize: string; restrains: boolean }>
-  >(new Map());
-  /** Why the stat block could not be read (the offer still reads, without the save's ability and the SRD text). */
-  protected readonly error = signal('');
-  private readonly asked = new Set<string>();
+  /** What the attacker's stat block says of each creature rider. */
+  protected readonly facts = new CreatureRiderFacts(inject(CreaturesClient));
   private readonly labels = computed(() => new Map(this.combatants().map((c) => [c.id, c.label])));
   protected readonly focus = new RiderFocus(this.host.nativeElement, inject(DOCUMENT));
 
@@ -345,46 +333,10 @@ export class HitRiderCard {
         this.focus.keep();
       }
     });
-    // A creature's rider names the save's ability, which the offer does not carry: the stat block of its action (kept in memory) has it.
+    // A creature's rider names the save's ability, which the offer does not carry: the stat block of its action has it.
     effect(() => {
-      const campaignId = this.campaignId();
       this.combatants(); // a change of them asks again what failed
-      const offers = this.offers() ?? [];
-      if (offers.length === 0) {
-        untracked(() => this.error.set('')); // no offer, no failure to tell
-      }
-      for (const o of offers) {
-        const key = riderOwnerKey(o.actionKey); // an NPC, a character's creature or a druid's form
-        if (!campaignId || !this.isCreature(o) || !key || this.asked.has(o.id)) {
-          continue;
-        }
-        this.asked.add(o.id);
-        this.creatures.statBlock(campaignId, key).then(
-          (block) => {
-            this.error.set('');
-            const action = block?.actions.find((a) => a.key === o.actionKey);
-            const ability = action?.save?.ability;
-            const hold = action?.hitCondition;
-            if (action && (action.text || hold)) {
-              this.texts.update((m) =>
-                new Map(m).set(o.id, {
-                  text: action.text,
-                  maxSize: hold?.maxSize ?? '',
-                  restrains: hold?.restrained ?? false,
-                }),
-              );
-            }
-            if (ability !== undefined && ability !== Ability.UNSPECIFIED) {
-              this.abilities.update((m) => new Map(m).set(o.id, abilityName(ability)));
-            }
-          },
-          (err: unknown) => {
-            // The offer reads without the ability; the next change of the offers or the combatants asks again.
-            this.asked.delete(o.id);
-            this.error.set(combatErrorMessage(err, 'ler a ficha da criatura'));
-          },
-        );
-      }
+      this.facts.read(this.campaignId(), this.offers() ?? []);
     });
   }
 
@@ -442,34 +394,6 @@ export class HitRiderCard {
   /** The attack's name ("Garras"), or the rider's kind when the offer has none. */
   protected creatureTitle(o: HitRiderOffer): string {
     return o.actionNamePt || 'Efeito do ataque';
-  }
-
-  /** "Pedir teste de resistência de Brisa (CD 10, Constituição)" or "Agarrar (CD de fuga 12)", and what a failure gives. */
-  protected creatureLine(o: HitRiderOffer): string {
-    const target = this.label(o.targetId) || 'o alvo';
-    if (o.escapeDc > 0) {
-      const condition = o.conditionNamePt
-        ? `: ${target} fica ${o.conditionNamePt.toLowerCase()}${this.texts().get(o.id)?.restrains ? ' e impedido' : ''}`
-        : '';
-      return `Agarrar (CD de fuga ${o.escapeDc})${condition}`;
-    }
-    const detail = [dcLabel(o.saveDc), this.abilities().get(o.id) ?? ''].filter(Boolean).join(', ');
-    const fail = o.conditionNamePt
-      ? `. Se falhar: ${o.conditionNamePt}`
-      : '. Se falhar: dano extra';
-    return `Pedir teste de resistência de ${target}${detail ? ` (${detail})` : ''}${fail}`;
-  }
-
-  /** The SRD's text of the action, the master's reminder of the exceptions the plan does not hold (the creature types, the sizes). */
-  protected srdText(o: HitRiderOffer): string {
-    return this.texts().get(o.id)?.text ?? '';
-  }
-
-  /** "Só criaturas até Grande" when the stat block sets the biggest size the effect holds. */
-  protected sizeLimit(o: HitRiderOffer): string {
-    const max = (this.texts().get(o.id)?.maxSize ?? '').toLowerCase();
-    const size = CREATURE_SIZES.find((z) => z.value === max);
-    return size ? `Só criaturas até ${size.label.toLowerCase()}` : '';
   }
 
   protected isOpenHand(o: HitRiderOffer): boolean {

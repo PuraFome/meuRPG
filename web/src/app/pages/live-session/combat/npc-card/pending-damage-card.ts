@@ -302,6 +302,26 @@ function names(p: PendingDamage, attacker: Combatant | undefined, target: Combat
     : { groupName: `${word} em ${on}`, title: `${word} em ${on}` };
 }
 
+/** Where the damage comes from: the trap, the area and the mark a move spent, and the lines of those there are, in order. */
+function sourcesOf(
+  p: PendingDamage,
+  e: Encounter,
+  all: readonly PendingDamage[],
+  target: Combatant | undefined,
+) {
+  const labels = {
+    trapLabel: trapLabel(p, all),
+    zoneLabel: zoneLabel(p, e),
+    markLabel: markLabel(p, target),
+  };
+  const sources = [
+    { testId: 'trap-part', line: labels.trapLabel },
+    { testId: 'zone-part', line: labels.zoneLabel },
+    { testId: 'mark-part', line: labels.markLabel },
+  ].filter((s) => s.line);
+  return { ...labels, sources };
+}
+
 /** One pending damage as its card shows it. */
 export function pendingCard(
   p: PendingDamage,
@@ -336,9 +356,7 @@ export function pendingCard(
     rolled,
     awaiting: p.status === PendingDamageStatus.AWAITING_REACTION,
     held: heldText(p, e, target),
-    trapLabel: trapLabel(p, all),
-    zoneLabel: zoneLabel(p, e),
-    markLabel: markLabel(p, target),
+    ...sourcesOf(p, e, all, target),
     attacker: attacker?.label ?? '',
     target: target?.label ?? '',
     ...names(p, attacker, target),

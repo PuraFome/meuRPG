@@ -3,14 +3,8 @@
     @if (named()) {
       <b class="dmg__title">{{ it.title }}</b>
     }
-    @if (it.trapLabel) {
-      <p class="dmg__trap" data-testid="trap-part">{{ it.trapLabel }}</p>
-    }
-    @if (it.zoneLabel) {
-      <p class="dmg__trap" data-testid="zone-part">{{ it.zoneLabel }}</p>
-    }
-    @if (it.markLabel) {
-      <p class="dmg__trap" data-testid="mark-part">{{ it.markLabel }}</p>
+    @for (s of it.sources; track s.testId) {
+      <p class="dmg__trap" [attr.data-testid]="s.testId">{{ s.line }}</p>
     }
     @if (it.awaitedSum; as sum) {
       <!-- A part of a typed group was taken out (#835): what the damage did is undone, and the sum of that type alone is awaited. -->

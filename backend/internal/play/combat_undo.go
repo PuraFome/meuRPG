@@ -584,13 +584,7 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 	if err := s.checkHolds(ctx, c, ev); err != nil {
 		return err
 	}
-	run.unpushed = pushesOf(ev.Hits)
-	if last.Kind == eventHitRider {
-		run.rider = &ev
-	}
-	if ev.Rider != nil && ev.Rider.Pushed != nil {
-		run.unpushed = append(run.unpushed, ev.Rider.Pushed)
-	}
+	run.notePushes(last.Kind, &ev)
 	if id := creatureToPutBack(ev); id != "" {
 		if err := run.noteSnapBack(ctx, c, id); err != nil {
 			return err
@@ -627,6 +621,17 @@ func (s *Service) takeBackAction(ctx context.Context, c *combatTx, run *undoRun,
 	}
 	run.asked, err = given()
 	return err
+}
+
+// notePushes remembers the creatures the action pushed and, of the answer to a hit's offer, the answer itself.
+func (u *undoRun) notePushes(kind string, ev *actionEvent) {
+	u.unpushed = pushesOf(ev.Hits)
+	if kind == eventHitRider {
+		u.rider = ev
+	}
+	if ev.Rider != nil && ev.Rider.Pushed != nil {
+		u.unpushed = append(u.unpushed, ev.Rider.Pushed)
+	}
 }
 
 // askedReaders reads the combat before the undo of an asked save, and returns what says, after it, who reads what the undo
