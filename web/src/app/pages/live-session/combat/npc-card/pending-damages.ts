@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -72,6 +73,7 @@ function blowOf(e: Encounter, p: PendingDamage, applied: PendingDamage): number 
     DamageBreakdown,
     InstantDeathNotice,
     MatButtonModule,
+    NgTemplateOutlet,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,

@@ -230,9 +230,8 @@ export class NpcCard {
     () =>
       this.options()?.attackTargets.find((t) => t.attackKey === this.attackKey())?.targets ?? [],
   );
-  /** The subject's own damages: the master's options list the whole fight's, and the others' are drawn over the turn. */
+  /** The subject's own damages: the options list the whole fight's. `waiting` leaves out the applied one, which holds nothing. */
   protected readonly own = computed(() => ownDamages(this.options(), this.subject().id));
-  /** Those that wait: the applied one a take-out could undo holds nothing back. */
   protected readonly pendings = computed(() => this.own().waiting);
   /** What heads the card of one who is not an NPC: "Cura" when all that waits is healing. */
   protected readonly owedWord = computed(() => (onlyHealing(this.pendings()) ? 'Cura' : 'Dano'));
@@ -245,14 +244,13 @@ export class NpcCard {
       !!this.attack() && !!this.targetId() && !this.busy() && !this.rollWhy() && this.mode.ready(),
   );
   /** The damage of the attack just rolled shows inside its result box. */
-  protected readonly inBox = computed(() => {
-    const id = this.last()?.pending?.id;
-    return this.pendings().filter((p) => p.id === id);
-  });
-  protected readonly others = computed(() => {
-    const id = this.last()?.pending?.id;
-    return this.pendings().filter((p) => p.id !== id && !this.creatureDamageIds().includes(p.id));
-  });
+  protected readonly inBox = computed(() => this.pendings().filter((p) => this.isLast(p.id)));
+  protected readonly others = computed(() =>
+    this.pendings().filter((p) => !this.isLast(p.id) && !this.creatureDamageIds().includes(p.id)),
+  );
+  private isLast(id: string): boolean {
+    return this.last()?.pending?.id === id;
+  }
   protected readonly result = computed(() =>
     resultOf(
       this.last(),
