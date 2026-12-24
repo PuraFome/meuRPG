@@ -98,7 +98,7 @@ describe('AttackSheet: the second creature of a weapon cantrip (#868)', () => {
         mode,
         currentCombatantId: 't',
         combatants: [
-          combatant({ id: 't', label: 'Faísca', kind: CombatantKind.PLAYER, mine: true }),
+          combatant({ id: 't', label: 'Toren', kind: CombatantKind.PLAYER, mine: true }),
           combatant({ id: 'g1', label: 'Goblin 1' }),
           combatant({ id: 'g2', label: 'Goblin 2' }),
         ],
@@ -196,7 +196,7 @@ describe('AttackSheet: the second creature of a weapon cantrip (#868)', () => {
       'Atacar com Lâmina de Brasa',
     );
     expect(plain(el.querySelector('.sheet__sub')!.textContent)).toContain(
-      'Faísca · com Adaga · +6 · 1d4 + 3 perfurante',
+      'Toren · com Adaga · +6 · 1d4 + 3 perfurante',
     );
   });
 

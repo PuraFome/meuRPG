@@ -20,7 +20,7 @@ export const plain = (t: string | null | undefined) => (t ?? '').replace(/\s+/g,
 
 export const mirela = combatant({
   id: 'm',
-  label: 'Mirela',
+  label: 'Brisa',
   kind: CombatantKind.PLAYER,
   side: CombatantSide.PARTY,
   characterId: 'mc',
@@ -70,7 +70,7 @@ export const line = (id: string, rider: object = {}, targetId = 'g2') =>
     kind: CombatLogKind.HIT_RIDER,
     key: 'feature',
     actorId: 'm',
-    actorLabel: 'Mirela',
+    actorLabel: 'Brisa',
     targetId,
     targetLabel: targetId === 'g2' ? 'Goblin 2' : 'Goblin 1',
     hitRider: {

@@ -37,21 +37,21 @@ func TestALineThatNamesNoOneLineIsRefusedAtItsField(t *testing.T) {
 	campaign := h.newCampaign(master, "Mirathel")
 	// Another entry of the same table has a line that no other entry may name.
 	other := testClass("Primeira")
-	other.Levels[0].Features[0].Effects = []*rulesv1.TableEffect{launcherEffect("Lançador de Faíscas")}
+	other.Levels[0].Features[0].Effects = []*rulesv1.TableEffect{launcherEffect("Funda de Brasa")}
 	master.addEntry(t, campaign, other)
 
 	rule := func(line string) *rulesv1.TableEffect {
 		return &rulesv1.TableEffect{Type: "weapon_rule", Weapon: "any", AttackBonus: 1, Line: line}
 	}
 	for name, line := range map[string]string{
-		"a name nothing has": "Sem Linha", "a line of another entry": "Lançador de Faíscas",
+		"a name nothing has": "Sem Linha", "a line of another entry": "Funda de Brasa",
 		"a key that is no weapon": "equipment:backpack", "a weapon the content lacks": "equipment:espada-que-nao-existe",
 	} {
 		wantViolation(t, name, refusedEffects(t, master, campaign, rule(line)), "[0].line", "dangling_reference")
 	}
 	extra := &rulesv1.TableEffect{Type: "extra_damage", Applies: "any_target", Value: "1", Line: "Sem Linha"}
 	wantViolation(t, "an extra damage", refusedEffects(t, master, campaign, extra), "[0].line", "dangling_reference")
-	two := refusedEffects(t, master, campaign, launcherEffect("Manoplas do Trovão"), launcherEffect("Manoplas do Trovao"), rule("Manoplas do Trovão"))
+	two := refusedEffects(t, master, campaign, launcherEffect("Punhos do Vulcão"), launcherEffect("Punhos do Vulcao"), rule("Punhos do Vulcão"))
 	if wantViolation(t, "a name two lines share", two, "[2].line", "bad_value"); len(two) == 1 && !strings.Contains(two[0].GetMessage(), "ambiguous") {
 		t.Errorf("message = %q, want it to say ambiguous", two[0].GetMessage())
 	}
@@ -65,11 +65,11 @@ func TestALongRangeThatIsWrongIsRefusedAtItsField(t *testing.T) {
 	master := h.newUser("Samuel")
 	campaign := h.newCampaign(master, "Mirathel")
 	ranged := func(rng, long int32) *rulesv1.TableEffect {
-		e := launcherEffect("Lançador de Faíscas")
+		e := launcherEffect("Funda de Brasa")
 		e.RangeFt, e.LongRangeFt = rng, long
 		return e
 	}
-	natural := &rulesv1.TableEffect{Type: "natural_attack", AttackName: "Manoplas do Trovão", DamageDice: "1d6", DamageType: "damage-type:thunder", Ability: "str", LongRangeFt: 60}
+	natural := &rulesv1.TableEffect{Type: "natural_attack", AttackName: "Punhos do Vulcão", DamageDice: "1d6", DamageType: "damage-type:thunder", Ability: "str", LongRangeFt: 60}
 	melee := &rulesv1.TableEffect{Type: "pseudo_weapon", AttackName: "Lâmina", Weapon: "melee", DamageDice: "1d6", DamageType: "damage-type:force", Ability: "int", LongRangeFt: 60}
 	for _, tc := range []struct {
 		name, field string

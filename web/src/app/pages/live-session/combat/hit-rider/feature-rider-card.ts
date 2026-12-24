@@ -240,7 +240,7 @@ export class FeatureRiderCard {
   protected readonly names = computed(() =>
     [...new Set(this.offers().map((o) => o.actionNamePt))].join(' e '),
   );
-  /** "Mirela: " before the title of the master's card. */
+  /** "Brisa: " before the title of the master's card. */
   protected readonly lead = computed(() => (this.decider() ? `${this.decider()}: ` : ''));
   protected readonly name = computed(() => {
     if (this.several()) {

@@ -262,7 +262,7 @@ describe('CombatView: the card of a push or a pull (#869)', () => {
     const { next, text } = await open([offer()], { lines: () => lines });
     lines = [line('l1')];
     await next([]);
-    expect(text()).toContain('Mirela usou Explosão Repulsiva em Goblin 2: empurrão de 3 m');
+    expect(text()).toContain('Brisa usou Explosão Repulsiva em Goblin 2: empurrão de 3 m');
     expect(text()).not.toContain('não vale mais');
   });
 
@@ -308,28 +308,28 @@ describe("CombatView: the master's card of a push or a pull (#869)", () => {
   it('names the player in the title and the sentence, and says she decides', async () => {
     const { cards, button, tap, sent } = await master([offer()]);
     const [card] = cards();
-    expect(card.getAttribute('aria-label')).toBe('Mirela: Explosão Repulsiva em Goblin 2');
+    expect(card.getAttribute('aria-label')).toBe('Brisa: Explosão Repulsiva em Goblin 2');
     expect(plain(card.querySelector('.rider__text strong')!.textContent)).toBe(
-      'Mirela: Explosão Repulsiva',
+      'Brisa: Explosão Repulsiva',
     );
-    expect(plain(card.textContent)).toContain('Empurra em linha reta, para longe de Mirela.');
-    expect(plain(card.textContent)).toContain('Mirela decide. Você pode responder por Mirela.');
+    expect(plain(card.textContent)).toContain('Empurra em linha reta, para longe de Brisa.');
+    expect(plain(card.textContent)).toContain('Brisa decide. Você pode responder por Brisa.');
     await tap(button('Empurrar 3 m', card));
     expect(sent()).toEqual([['r1', HitRiderChoice.PUSH, 10]]);
   });
 
   it('pulls toward the player', async () => {
     const { cards } = await master([pull()]);
-    expect(plain(cards()[0].textContent)).toContain('Puxa em linha reta, na direção de Mirela.');
+    expect(plain(cards()[0].textContent)).toContain('Puxa em linha reta, na direção de Brisa.');
   });
 
   it('names the player once over the effects of one hit', async () => {
     const { cards } = await master([offer(), pull()]);
     const [card] = cards();
-    expect(card.getAttribute('aria-label')).toBe('Mirela: Acerto em Goblin 2: 2 efeitos');
-    expect(plain(card.textContent)).toContain('Mirela: Acerto em Goblin 2 · 2 efeitos');
-    expect(plain(card.textContent)).toContain('para longe de Mirela.');
-    expect(plain(card.textContent)).toContain('Mirela decide. Você pode responder por Mirela.');
+    expect(card.getAttribute('aria-label')).toBe('Brisa: Acerto em Goblin 2: 2 efeitos');
+    expect(plain(card.textContent)).toContain('Brisa: Acerto em Goblin 2 · 2 efeitos');
+    expect(plain(card.textContent)).toContain('para longe de Brisa.');
+    expect(plain(card.textContent)).toContain('Brisa decide. Você pode responder por Brisa.');
   });
 
   it("is the card of whoever answers for an NPC of the master's own", async () => {
@@ -397,7 +397,7 @@ describe('CombatView: which log line answers which offer (#869)', () => {
     down = false;
     await view.next([]);
     expect(view.text()).toContain('Explosão Repulsiva em Goblin 2 não vale mais.');
-    expect(view.text()).not.toContain('Mirela usou');
+    expect(view.text()).not.toContain('Brisa usou');
   });
 
   it('takes no old line as the answer when the first read of the log failed', async () => {
@@ -406,7 +406,7 @@ describe('CombatView: which log line answers which offer (#869)', () => {
     down = false;
     await view.next([]);
     expect(view.text()).toContain('Explosão Repulsiva em Goblin 2 não vale mais.');
-    expect(view.text()).not.toContain('Mirela usou');
+    expect(view.text()).not.toContain('Brisa usou');
   });
 
   it('tells the end of an offer that came back after its answer was undone', async () => {
@@ -430,7 +430,7 @@ describe('CombatView: which log line answers which offer (#869)', () => {
     lines.unshift(line('l1'));
     await view.next([]);
     expect(noteOf(view.el, '.groups__note')).toBe('Goblin 2: empurrão de 3 m · 2 quadrados.');
-    expect(view.text()).not.toContain('Mirela usou');
+    expect(view.text()).not.toContain('Brisa usou');
     expect(view.text()).not.toContain('não vale mais');
   });
 
@@ -581,7 +581,7 @@ describe('CombatView: the note, the words and the focus of a push or a pull (#86
       master: true,
       over: { combatants: [{ ...mirela, mine: false }, g1, g2, beast] },
     });
-    expect(view.text()).toContain('Mirela decide. Você pode responder por Mirela.');
+    expect(view.text()).toContain('Brisa decide. Você pode responder por Brisa.');
     expect(view.text()).not.toContain('para longe de você');
   });
 

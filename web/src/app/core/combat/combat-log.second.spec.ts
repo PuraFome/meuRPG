@@ -8,7 +8,7 @@ import {
 } from '../../../gen/meurpg/play/v1/combat_pb';
 import { logLine } from './combat-log';
 
-const ctx = { master: false, players: new Set(['Faísca']) };
+const ctx = { master: false, players: new Set(['Toren']) };
 const clean = (s?: string) => s?.replace(/\u00a0/g, ' ');
 
 describe('the log line of a weapon cantrip with a second creature (#868)', () => {
@@ -16,7 +16,7 @@ describe('the log line of a weapon cantrip with a second creature (#868)', () =>
     create(CombatLogEntrySchema, {
       id: 'a',
       kind: CombatLogKind.ATTACK,
-      actorLabel: 'Faísca',
+      actorLabel: 'Toren',
       targetLabel: 'Goblin 1',
       key: 'spell:lamina-de-brasa@mesa@attack:dagger',
       keyNamePt: 'Lâmina de Brasa com Adaga',

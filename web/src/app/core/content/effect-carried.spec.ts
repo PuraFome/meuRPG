@@ -29,8 +29,8 @@ describe('the fields the editor carries without drawing them', () => {
     draftToEffect(effectToDraft(create(TableEffectSchema, stored)), menu);
 
   it('keeps the line of an extra_damage', () => {
-    const e = reopen({ type: 'extra_damage', value: '2', line: 'Lançador de Faíscas' });
-    expect(e.line).toBe('Lançador de Faíscas');
+    const e = reopen({ type: 'extra_damage', value: '2', line: 'Funda de Brasa' });
+    expect(e.line).toBe('Funda de Brasa');
   });
 
   it('keeps the line of a weapon_rule', () => {

@@ -6,9 +6,9 @@ import "testing"
 func TestExtraDamageLineIsDerivedAsTheLinesKeyAndName(t *testing.T) {
 	t.Parallel()
 	gauntlets := biteEffect("str")
-	gauntlets.AttackName = "Manoplas do Trovão"
+	gauntlets.AttackName = "Punhos do Vulcão"
 	for _, tc := range []struct{ line, key, name string }{
-		{"manoplas do trovao", NaturalAttackKey(stateFeature, 1), "Manoplas do Trovão"},
+		{"punhos do vulcao", NaturalAttackKey(stateFeature, 1), "Punhos do Vulcão"},
 		{UnarmedStrikeKey, UnarmedStrikeKey, ""},
 		{"equipment:dagger", "equipment:dagger", ""},
 	} {

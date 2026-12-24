@@ -166,7 +166,7 @@ describe('CombatView: the card of a lasting effect (#869)', () => {
     const { next, text } = await open([chill()], { lines: () => lines });
     lines = [chillLine('l1')];
     await next([]);
-    expect(text()).toContain('Mirela usou Frio nos Ossos em Goblin 2: aplicado.');
+    expect(text()).toContain('Brisa usou Frio nos Ossos em Goblin 2: aplicado.');
   });
 
   it('keeps the card and says which effect was not applied', async () => {
@@ -185,7 +185,7 @@ describe("CombatView: the ends of a hit's offers (#869)", () => {
     const { next, text } = await open([offer()], { lines: () => lines });
     lines = [line('l1')];
     await next([], { currentCombatantId: 'g1' });
-    expect(text()).not.toContain('Mirela usou');
+    expect(text()).not.toContain('Brisa usou');
   });
 
   it('does not note an answer when the turn passes while the log is read', async () => {
@@ -211,7 +211,7 @@ describe("CombatView: the ends of a hit's offers (#869)", () => {
     slow = false;
     held.forEach((release) => release());
     await settle(view.fixture, 4);
-    expect(view.el.textContent).not.toContain('Mirela usou');
+    expect(view.el.textContent).not.toContain('Brisa usou');
   });
 
   it('says no end when the log cannot be read once the offer left', async () => {

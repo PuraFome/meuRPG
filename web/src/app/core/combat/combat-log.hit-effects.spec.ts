@@ -348,7 +348,7 @@ describe('the log line of the lasting effect a feature offered on a hit (#869)',
       create(CombatLogEntrySchema, {
         id: 'f',
         kind: CombatLogKind.HIT_RIDER,
-        actorLabel: 'Mirela',
+        actorLabel: 'Brisa',
         targetLabel: 'Goblin 2',
         key: 'feature',
         hitRider: {
@@ -359,7 +359,7 @@ describe('the log line of the lasting effect a feature offered on a hit (#869)',
         } as never,
       }),
       '',
-      { master, players: new Set(['Mirela']) },
+      { master, players: new Set(['Brisa']) },
     )!;
 
   it.each([

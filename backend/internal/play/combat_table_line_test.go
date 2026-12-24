@@ -12,7 +12,7 @@ import (
 // The line filter of weapon_rule and extra_damage (TableEffect.line) and the long range of a feature's
 // attack line (TableEffect.long_range_ft), in a combat. Every name is invented.
 
-const sparkName = "Lançador de Faíscas"
+const sparkName = "Funda de Brasa"
 
 func sparkLine(name string) *rulesv1.TableEffect {
 	return &rulesv1.TableEffect{Type: "pseudo_weapon", AttackName: name, Weapon: "ranged", DamageDice: "1d6", DamageType: "damage-type:force", Ability: "cha", RangeFt: 60}
