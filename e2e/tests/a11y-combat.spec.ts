@@ -54,6 +54,8 @@ import { waitForEncounterRevision } from './revision-support';
 import { setConditionsRPC } from './favor-support';
 import { expectScreenPasses, open, sizeOf } from './a11y-support';
 import { setExhaustionRPC } from './effects-support';
+import { beginPlacedCombatRPC, createCreatureNpcRPC, damageCombatantRPC } from './rests-support';
+import { npcCardOf } from './master-warning-support';
 import { archmageFight, fanaticCastsRPC, mapFight, openNpcCard, standardFight, theatreFight, turnOfNpc, type SpellsTable } from './npc-spells-support';
 
 /** The combat (MR-013, E6-01 to E6-16): the grid page, the start dialog, the
@@ -2804,6 +2806,9 @@ async function scanStandardActions(browser: Browser, colorScheme: 'light' | 'dar
     await expect(card.getByRole('heading', { name: /^Ações padrão/ })).toBeVisible();
     await expect(fold).toHaveAccessibleName(/Disparada, Desengajar, Esquivar…/);
     await expect(fold).toHaveAttribute('aria-expanded', 'false');
+    // The title stays on one line; the small text beside it is what gets shorter.
+    const title = await boxOf(fold.locator('.mr-fold__title'));
+    expect(title.height, `o título da dobra em uma linha ${where}`).toBeLessThan(30);
     await expectScreenPasses(m, `Ações padrão, a dobra fechada ${where}`);
 
     await fold.click();
@@ -2931,5 +2936,165 @@ for (const [scheme, theme, width] of [['light', 'claro', 1280], ['dark', 'escuro
   test(`as ações padrão no cartão do NPC passam no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@MR-014', '@RN-10', '@RN-34'] }, async ({ browser }) => {
     test.setTimeout(300_000);
     await scanStandardActions(browser, scheme, width);
+  });
+}
+
+/** The master at `width` and a table with a map, the player beside him; `done` ends the session. */
+async function figureTable(browser: Browser, name: string, colorScheme: 'light' | 'dark', width: number) {
+  const master = await newSignedInContext(browser, 'Mestre Teste', { viewport: { width, height: width >= 768 ? 900 : 844 }, colorScheme });
+  const player = await newSignedInContext(browser, 'Jogador Teste', { viewport: { width: 390, height: 844 }, colorScheme });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  await m.goto('/');
+  await p.goto('/');
+  const table = await tableForCombat(m, p, `${name} ${Date.now()}`, true);
+  const done = async () => {
+    await endOpenSessionRPC(m, table.campaignId);
+    await master.close();
+    await player.close();
+  };
+  return { m, table, campaignId: table.campaignId, done };
+}
+
+/** The card of `label`, on the turn that reaches it. */
+async function cardOnTurn(m: Page, campaignId: string, label: string): Promise<Locator> {
+  await passTurnsToAndWait(m, campaignId, label, m);
+  const card = npcCardOf(m, label);
+  await expect(card).toBeVisible();
+  return card;
+}
+
+async function aimAt(m: Page, card: Locator, target: string): Promise<void> {
+  await card.getByRole('combobox', { name: 'Alvo' }).click();
+  await m.getByRole('option', { name: new RegExp(`^${target}`) }).click();
+}
+
+/** The grip, the size and a throw: the Wight's sword, the Duergar's two attacks and the Bugbear's javelin. */
+async function scanChosenFigures(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await figureTable(browser, 'Acessibilidade figuras de dano', colorScheme, width);
+  const { m, campaignId } = t;
+  try {
+    const npcs = [
+      await createCreatureNpcRPC(m, campaignId, 'monster:wight', 'Wight'),
+      await createCreatureNpcRPC(m, campaignId, 'monster:duergar', 'Duergar'),
+      await createCreatureNpcRPC(m, campaignId, 'monster:bugbear', 'Bugbear'),
+    ];
+    const enc = await beginPlacedCombatRPC(m, t.table, npcs, { Wight: 20, Duergar: 10, Bugbear: 5, Pensantus: 1 }, { Wight: [2, 7], Duergar: [3, 7], Bugbear: [2, 8], Pensantus: [8, 8] });
+
+    await openSessionPage(m, campaignId);
+    await waitForEncounterRevision(m, enc);
+    let card = await openNpcCard(m, campaignId, 'Wight');
+    await pickRadio(card, /^Espada longa/);
+    const grip = card.getByRole('radiogroup', { name: 'Como o Wight segura a Espada longa' });
+    await expect(grip.getByRole('radio', { name: /^Uma mão/ })).toHaveAttribute('aria-checked', 'true');
+    await expectScreenPasses(m, `A empunhadura do ataque ${where}`);
+    await grip.getByRole('radio', { name: /^Duas mãos/ }).click();
+    await expect(grip.getByRole('radio', { name: /^Duas mãos/ })).toHaveAttribute('aria-checked', 'true');
+    await expectScreenPasses(m, `A empunhadura com duas mãos ${where}`);
+    await aimAt(m, card, 'Duergar');
+    await typeD20(card, 19);
+    const damage = m.getByRole('group', { name: 'Dano de Wight em Duergar' });
+    await expect(damage).toContainText('Espada longa · 1d10 + 2, duas mãos');
+    await expectScreenPasses(m, `O cartão do dano diz a figura ${where}`);
+
+    card = await cardOnTurn(m, campaignId, 'Duergar');
+    await pickRadio(card, /^Picareta de guerra/);
+    const size = card.getByRole('radiogroup', { name: 'Tamanho do Duergar' });
+    await size.getByRole('radio', { name: /^Aumentado/ }).click();
+    await expect(size.getByRole('radio', { name: /^Aumentado/ })).toHaveAttribute('aria-checked', 'true');
+    await expectScreenPasses(m, `O tamanho do Duergar ${where}`);
+    // The size is the creature's: the other attack has it too.
+    await pickRadio(card, /^Azagaia/);
+    await expect(size.getByRole('radio', { name: /^Aumentado/ })).toHaveAttribute('aria-checked', 'true');
+
+    card = await cardOnTurn(m, campaignId, 'Bugbear');
+    await pickRadio(card, /^Azagaia/);
+    await aimAt(m, card, 'Pensantus');
+    const line = card.locator('app-attack-figure');
+    await expect(line).toContainText('Arremessada: 1d6 + 2 no lugar de 2d6 + 2.');
+    await expectScreenPasses(m, `A azagaia arremessada ${where}`);
+    await aimAt(m, card, 'Wight');
+    await expect(line).not.toContainText('Arremessada');
+  } finally {
+    await t.done();
+  }
+}
+
+/** Flat damage, no damage, four attacks, the form and a swarm at half: one fight. */
+async function scanFiguresTheAppReads(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `(${colorScheme}, ${width}px)`;
+  const t = await figureTable(browser, 'Acessibilidade dano fixo e sem dano', colorScheme, width);
+  const { m, campaignId } = t;
+  try {
+    const npcs = [
+      await createCreatureNpcRPC(m, campaignId, 'monster:rat', 'Rato'),
+      await createCreatureNpcRPC(m, campaignId, 'monster:ettercap', 'Ettercap'),
+      await createCreatureNpcRPC(m, campaignId, 'monster:weretiger-hybrid', 'Homem-tigre'),
+      await createCreatureNpcRPC(m, campaignId, 'monster:oni', 'Oni'),
+      await createCreatureNpcRPC(m, campaignId, 'monster:swarm-of-rats', 'Enxame'),
+    ];
+    const enc = await beginPlacedCombatRPC(
+      m,
+      t.table,
+      npcs,
+      { Rato: 20, Ettercap: 15, 'Homem-tigre': 12, Oni: 11, Enxame: 8, Pensantus: 1 },
+      { Rato: [2, 7], Ettercap: [3, 7], 'Homem-tigre': [6, 7], Oni: [10, 4], Enxame: [8, 9], Pensantus: [14, 7] },
+    );
+
+    await openSessionPage(m, campaignId);
+    await waitForEncounterRevision(m, enc);
+    let card = await openNpcCard(m, campaignId, 'Rato');
+    await expect(card).toContainText('1 perfurante');
+    await expectScreenPasses(m, `A linha de um dano fixo ${where}`);
+    await aimAt(m, card, 'Ettercap');
+    await typeD20(card, 19);
+    const flat = m.getByRole('group', { name: 'Dano de Rato em Ettercap' });
+    await expect(flat).toContainText('Dano fixo de 1: não há dado para rolar.');
+    await expectScreenPasses(m, `O dano fixo não pede dado ${where}`);
+    await flat.getByRole('button', { name: 'Calcular o dano' }).click();
+    await expect(flat.getByRole('button', { name: 'Aplicar 1 de dano' })).toBeVisible();
+
+    card = await cardOnTurn(m, campaignId, 'Ettercap');
+    await pickRadio(card, /^Teia/);
+    await expect(card).toContainText('sem dano · alcance 9 m');
+    await expectScreenPasses(m, `A linha de um ataque sem dano ${where}`);
+    await aimAt(m, card, 'Rato');
+    await typeD20(card, 19);
+    await expect(card).toContainText('Acertou');
+    await expect(m.getByRole('group', { name: 'Dano de Ettercap em Rato' })).toHaveCount(0);
+    await expectScreenPasses(m, `Um acerto sem dano não abre cartão ${where}`);
+
+    card = await cardOnTurn(m, campaignId, 'Homem-tigre');
+    const chips = card.getByRole('radiogroup', { name: 'Ataque' });
+    await expect(chips.getByRole('radio')).toHaveCount(4);
+    await chips.getByRole('radio', { name: /^Arco longo/ }).click();
+    await expect(card.getByRole('status').filter({ hasText: '1d8 + 2' })).toBeVisible();
+    await expectScreenPasses(m, `Quatro ataques em etiquetas ${where}`);
+
+    card = await cardOnTurn(m, campaignId, 'Oni');
+    await pickRadio(card, /^Glaive/);
+    const form = card.getByRole('radiogroup', { name: 'Forma do Oni' });
+    await expect(form.getByRole('radio', { name: /^Forma grande/ })).toHaveAttribute('aria-checked', 'true');
+    await expect(form.getByRole('radio', { name: /^Forma pequena ou média/ })).toBeVisible();
+    await expectScreenPasses(m, `A forma do Oni ${where}`);
+
+    await damageCombatantRPC(m, campaignId, 'Enxame', 12);
+    card = await cardOnTurn(m, campaignId, 'Enxame');
+    await expect(card.locator('app-attack-figure')).toContainText('Com metade dos PV ou menos: 1d6 no lugar de 2d6.');
+    await expectScreenPasses(m, `O enxame na metade dos PV ${where}`);
+  } finally {
+    await t.done();
+  }
+}
+
+for (const [scheme, theme, width] of [['light', 'claro', 1280], ['dark', 'escuro', 390]] as const) {
+  test(`as figuras de dano escolhidas pelo mestre passam no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@MR-014', '@RN-42'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await scanChosenFigures(browser, scheme, width);
+  });
+  test(`o dano fixo, o ataque sem dano e a forma passam no axe e nas conferências de layout no tema ${theme}, em ${width}px`, { tag: ['@a11y', '@MR-014', '@RN-42'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await scanFiguresTheAppReads(browser, scheme, width);
   });
 }
