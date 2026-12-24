@@ -1699,6 +1699,8 @@ Some attacks of a stat block add to a hit: the ghoul's claws and the giant spide
 The attack itself is made as before, with the attack card.
 The rider is the stat block's, so a monster of the master's, a character's creature (a conjured wolf) and a druid in Wild Shape as that beast offer it alike.
 The offer goes to the master alone: the creature's player and the druid's player neither read nor answer it.
+A character's creature is also a target like the character (a monster's bite on a familiar, a conjured wolf or a steed): the offer is made, the save is rolled with the creature's own bonus and it keeps its own immunities. The master applies it, and the creature's player reads the save roll and the result, as a character's player does.
+An effect that asks its save again on damage (Hideous Laughter) asks it of a creature too, and the master rolls it; a creature the damage defeated is asked nothing. A character's concentration and Hellish Rebuke are not a creature's.
 The extra damage it opens is the attacker's, so that player rolls it like the rest of the attack's damage (RN-20).
 The DC is the stat block's, never the druid's spell save DC.
 The druid who leaves the form, before or after the damage lands, keeps the rider of that hit.
@@ -1720,7 +1722,7 @@ It is not the card above, and its rule differs:
 - **The reminder** has no such limit: nothing has to be rolled.
 - **Never both.** A hit with a card gets the card alone, and the card shows "Texto do SRD" when the text says more. If that hit downs the target, the card does not come and the reminder does, when the text has something after the hit.
 - **No reminder** for text that says only another figure of the damage, a rule about the damage, a choice in place of the damage, what happens to an object nobody wears or carries, or whom the save is for (a size limit, an exclusion).
-- **The same gates** as the card: once for each damage, never on the attacker's own side, open until closed or the round ends.
+- **The same gates** as the card: once for each damage, never on the attacker's own side, open until closed or the round ends. Unlike the card, the reminder stays when its attacker falls: a shadow felled by a Hellish Rebuke still drained Strength.
 - **Closing** writes no line and is not an action to undo. The undo of the hit takes the reminder away, open or closed.
 - **What players read.** Nothing: the reminder, the text and the reason are the master's alone.
 

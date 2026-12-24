@@ -1699,6 +1699,8 @@ Alguns ataques da ficha somam algo ao acerto: as garras do carniçal e a mordida
 O ataque em si é feito como antes, com o cartão de ataque.
 O efeito é da ficha, então um monstro do mestre, a criatura de um personagem (um lobo conjurado) e um druida em Forma Selvagem como essa fera o oferecem do mesmo jeito.
 A oferta vai só para o mestre: o jogador da criatura e o do druida não a leem nem respondem.
+A criatura de um personagem também é um alvo como o personagem (a mordida de um monstro num familiar, num lobo conjurado ou numa montaria): a oferta é feita, o teste é rolado com o bônus da própria criatura e valem as imunidades dela. Quem aplica é o mestre, e o jogador da criatura lê a rolagem do teste e o resultado, como o jogador de um personagem.
+Um efeito que pede o teste de novo quando há dano (Riso Histérico) também o pede à criatura, e o mestre o rola; uma criatura que o dano derrotou não faz teste. A concentração de um personagem e a Repreensão Infernal não são de uma criatura.
 O dano extra que ela abre é do atacante, então esse jogador o rola como o resto do dano do ataque (RN-20).
 A CD é a da ficha, nunca a CD das magias do druida.
 O druida que deixa a forma, antes ou depois de o dano cair, mantém o efeito daquele acerto.
@@ -1720,7 +1722,7 @@ Não é o cartão acima, e a regra é outra:
 - **O lembrete** não tem esse limite: não há nada a rolar.
 - **Nunca os dois.** Um acerto com cartão recebe só o cartão, e o cartão mostra "Texto do SRD" quando o texto diz mais. Se esse acerto derruba o alvo, o cartão não vem e o lembrete vem, quando o texto tem algo depois do acerto.
 - **Sem lembrete** para um texto que só diz outro valor do dano, uma regra sobre o dano, uma escolha no lugar do dano, o que acontece a um objeto que ninguém veste ou carrega, ou para quem é o teste (um limite de porte, uma exceção).
-- **As mesmas condições** do cartão: uma vez para cada dano, nunca no lado do próprio atacante, aberto até ser fechado ou a rodada acabar.
+- **As mesmas condições** do cartão: uma vez para cada dano, nunca no lado do próprio atacante, aberto até ser fechado ou a rodada acabar. Ao contrário do cartão, o lembrete fica quando o atacante cai: a sombra derrubada por uma Repreensão Infernal já tinha drenado a Força.
 - **Fechar** não escreve linha e não é uma ação a desfazer. O desfazer do acerto leva o lembrete, aberto ou fechado.
 - **O que os jogadores leem.** Nada: o lembrete, o texto e o motivo são só do mestre.
 

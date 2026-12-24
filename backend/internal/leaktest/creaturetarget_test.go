@@ -21,6 +21,62 @@ func TestARiderOnACreatureShowsItsPlayerTheSaveNeverTheStatBlock(t *testing.T) {
 			t.Fatalf("building the fixture: %v", r)
 		}
 	}()
+	ghoul, wolf := w.ghoulAndCreatureFight()
+	m, e := w.master, w.encounter
+	hit := must(m.combat.RollAttack(ctx, rq(&playv1.RollAttackRequest{
+		CampaignId: w.campaign, EncounterId: e.GetId(), AttackerId: ghoul.GetId(), AttackKey: "basic:1", TargetId: wolf.GetId(),
+		IdempotencyKey: newKey(), Roll: &playv1.RollAttackRequest_D20Face{D20Face: 19},
+	})))
+	must(m.combat.RollDamage(ctx, rq(&playv1.RollDamageRequest{
+		CampaignId: w.campaign, EncounterId: e.GetId(), PendingDamageId: hit.GetPendingDamage().GetId(), IdempotencyKey: newKey(),
+		Roll: &playv1.RollDamageRequest_RollInApp{RollInApp: true},
+	})))
+	offers := m.currentEncounter(w).GetHitRiders()
+	if len(offers) != 1 || offers[0].GetSaveDc() != ghoulDC {
+		t.Fatalf("the master's offers = %v, want the claws'", offers)
+	}
+	w.noRiderFor(t, "open")
+	w.scriptD20(1)
+	w.applyRider(offers[0].GetId())
+	w.noRiderFor(t, "answered")
+	for p, roll := range map[*person]int32{w.ana: 1, w.caio: 0} {
+		w.wantRiderLine(t, p, roll)
+	}
+}
+
+// noRiderFor fails when a player reads the offer, or the stat block with the combat.
+func (w *world) noRiderFor(t *testing.T, when string) {
+	t.Helper()
+	for _, p := range []*person{w.ana, w.caio} {
+		body := []byte(jsonOf(must(p.combat.GetEncounter(t.Context(), rq(&playv1.GetEncounterRequest{CampaignId: w.campaign})))))
+		if bytes.Contains(body, []byte(`"hitRiders"`)) || bytes.Contains(body, []byte("monster:ghoul#")) {
+			t.Errorf("%s, %s reads the offer or the stat block: %s", when, p.name, shorten(body))
+		}
+	}
+}
+
+// wantRiderLine checks p reads the rider's line with the d20 (0 for none), no DC and no key of the stat block.
+func (w *world) wantRiderLine(t *testing.T, p *person, d20 int32) {
+	t.Helper()
+	var line *playv1.CombatLogHitRider
+	for _, entry := range w.logOfPerson(p) {
+		if r := entry.GetHitRider(); r != nil {
+			line = r
+		}
+	}
+	if line == nil || line.GetD20() != d20 || line.GetDc() != 0 {
+		t.Errorf("%s reads %v, want the d20 %d and no DC", p.name, line, d20)
+	}
+	body := []byte(jsonOf(must(p.combat.ListCombatLog(t.Context(), rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId()})))))
+	if bytes.Contains(body, []byte("monster:ghoul#")) {
+		t.Errorf("%s's log names the stat block's action: %s", p.name, shorten(body))
+	}
+}
+
+// ghoulAndCreatureFight builds a session with a fight with no map: Ana's and Caio's fighters, a wolf of Ana's and a
+// ghoul on turn.
+func (w *world) ghoulAndCreatureFight() (ghoul, wolf *playv1.Combatant) {
+	ctx := w.t.Context()
 	w.buildPeople()
 	m := w.master
 	w.session = must(m.play.StartGameSession(ctx, rq(&playv1.StartGameSessionRequest{CampaignId: w.campaign}))).GetGameSession().GetId()
@@ -55,7 +111,6 @@ func TestARiderOnACreatureShowsItsPlayerTheSaveNeverTheStatBlock(t *testing.T) {
 		}
 	}
 	must(m.combat.BeginCombat(ctx, rq(&playv1.BeginCombatRequest{CampaignId: w.campaign, EncounterId: e.GetId(), IdempotencyKey: newKey()})))
-	var ghoul, wolf *playv1.Combatant
 	w.encounter = m.currentEncounter(w)
 	for _, c := range w.encounter.GetCombatants() {
 		switch {
@@ -66,7 +121,7 @@ func TestARiderOnACreatureShowsItsPlayerTheSaveNeverTheStatBlock(t *testing.T) {
 		}
 	}
 	if ghoul == nil || wolf == nil {
-		t.Fatalf("the fight lacks the ghoul or the creature: %v", w.encounter.GetCombatants())
+		w.t.Fatalf("the fight lacks the ghoul or the creature: %v", w.encounter.GetCombatants())
 	}
 	for range 10 {
 		cur := m.currentEncounter(w)
@@ -75,43 +130,5 @@ func TestARiderOnACreatureShowsItsPlayerTheSaveNeverTheStatBlock(t *testing.T) {
 		}
 		must(m.combat.EndTurn(ctx, rq(&playv1.EndTurnRequest{CampaignId: w.campaign, EncounterId: e.GetId(), IdempotencyKey: newKey(), ExpectedCombatantId: cur.GetCurrentCombatantId(), ExpectedRound: cur.GetRound()})))
 	}
-	hit := must(m.combat.RollAttack(ctx, rq(&playv1.RollAttackRequest{
-		CampaignId: w.campaign, EncounterId: e.GetId(), AttackerId: ghoul.GetId(), AttackKey: "basic:1", TargetId: wolf.GetId(),
-		IdempotencyKey: newKey(), Roll: &playv1.RollAttackRequest_D20Face{D20Face: 19},
-	})))
-	must(m.combat.RollDamage(ctx, rq(&playv1.RollDamageRequest{
-		CampaignId: w.campaign, EncounterId: e.GetId(), PendingDamageId: hit.GetPendingDamage().GetId(), IdempotencyKey: newKey(),
-		Roll: &playv1.RollDamageRequest_RollInApp{RollInApp: true},
-	})))
-	offers := m.currentEncounter(w).GetHitRiders()
-	if len(offers) != 1 || offers[0].GetSaveDc() != ghoulDC {
-		t.Fatalf("the master's offers = %v, want the claws'", offers)
-	}
-	noOffer := func(when string) {
-		for _, p := range []*person{w.ana, w.caio} {
-			body := []byte(jsonOf(must(p.combat.GetEncounter(ctx, rq(&playv1.GetEncounterRequest{CampaignId: w.campaign})))))
-			if bytes.Contains(body, []byte(`"hitRiders"`)) || bytes.Contains(body, []byte("monster:ghoul#")) {
-				t.Errorf("%s, %s reads the offer or the stat block: %s", when, p.name, shorten(body))
-			}
-		}
-	}
-	noOffer("open")
-	w.scriptD20(1)
-	w.applyRider(offers[0].GetId())
-	noOffer("answered")
-	for p, roll := range map[*person]int32{w.ana: 1, w.caio: 0} {
-		var line *playv1.CombatLogHitRider
-		for _, entry := range w.logOfPerson(p) {
-			if r := entry.GetHitRider(); r != nil {
-				line = r
-			}
-		}
-		if line == nil || line.GetD20() != roll || line.GetDc() != 0 {
-			t.Errorf("%s reads %v, want the d20 %d and no DC", p.name, line, roll)
-		}
-		body := []byte(jsonOf(must(p.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: e.GetId()})))))
-		if bytes.Contains(body, []byte("monster:ghoul#")) {
-			t.Errorf("%s's log names the stat block's action: %s", p.name, shorten(body))
-		}
-	}
+	return ghoul, wolf
 }
