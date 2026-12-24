@@ -35,7 +35,8 @@ export const NOTICE_MS = 8000;
  * ou use “Mover Brisa”. Os outros ficam com o mestre." with the button "Mover Brisa", only for the player's own character. The button
  * opens the master's panel (direction pad, steps, the plan, the button that sends it): in the card on a computer, in a sheet on a phone.
  * When the sheet closes the focus goes back to "Mover Brisa"; with no button, to the card's heading (in the scene's "Mapa" tab,
- * which has none, to the line).
+ * which has none, to the line, or, with the token gone and this component with it, to the map's section). Something else that holds
+ * the focus by then, such as another sheet, keeps it.
  * When the master frees or locks the moving while the player looks, the line is a polite one-line notice for 8 s ("O mestre liberou:
  * agora você move Brisa." / "O mestre voltou a mover os tokens."), the focus stays where it was, and locking closes the panel without moving.
  * The server decides every move; there is no warning before sending a path across a marked square, only the result says it.
