@@ -1259,7 +1259,6 @@
     "source_name": "x",
     "rider_id": "x",
     "area": true,
-    "no_effect_why": "x",
     "hit": {
       "target_id": "x",
       "darts": 1,
@@ -1346,6 +1345,21 @@
         "index": 1,
         "from": 1,
         "to": 1
+      },
+      "duplicate": {
+        "face": 1,
+        "needed": 1,
+        "physical": true,
+        "struck": true,
+        "destroyed": true,
+        "left": 1,
+        "armor_class": 1,
+        "readers": [
+          "x"
+        ],
+        "everyone": true,
+        "effect_id": "x",
+        "before": "AQ=="
       },
       "d20_b": 1,
       "counted": 1,
