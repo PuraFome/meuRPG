@@ -149,7 +149,8 @@ func TestRN22_ChoosingWhoReadsTheNameIsTheMastersAndRunsOnce(t *testing.T) {
 	if err := a.nameSeen(t, a.master, e, "goblin", newKey(), true); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("a malformed id = %v, want not_found", err)
 	}
-	a.wantSeenNow(t, "after the refusals", "Goblin", nil)
+	a.concentrate(t, "Goblin", webSpell)
+	a.wantSeenNow(t, "after the refusals", "Goblin", new(false))
 
 	key := newKey()
 	for range 2 {

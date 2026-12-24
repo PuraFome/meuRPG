@@ -14,8 +14,14 @@ import (
 // holdEffect has the caster concentrate on a Bless on the target, shown to the players or not, and returns the effect's ID.
 func (n *nameTable) holdEffect(t *testing.T, caster, target string, visible bool, audience playv1.EffectAudience) string {
 	t.Helper()
+	return n.holdEffectOf(t, "spell:bless", caster, target, visible, audience)
+}
+
+// holdEffectOf is holdEffect with the spell of the effect.
+func (n *nameTable) holdEffectOf(t *testing.T, spell, caster, target string, visible bool, audience playv1.EffectAudience) string {
+	t.Helper()
 	res := must(n.w.master.lasting.AddLastingEffect(t.Context(), rq(&playv1.AddLastingEffectRequest{
-		CampaignId: n.w.campaign, EncounterId: n.w.encounter.GetId(), IdempotencyKey: newKey(), CatalogKey: "spell:bless",
+		CampaignId: n.w.campaign, EncounterId: n.w.encounter.GetId(), IdempotencyKey: newKey(), CatalogKey: spell,
 		CasterId: caster, TargetIds: []string{target}, PlayerVisible: proto.Bool(visible), Audience: audience, Concentration: proto.Bool(true),
 	})))
 	return res.GetEffects()[0].GetId()
@@ -87,4 +93,23 @@ func TestRN22_AnEffectOnlyItsBearerReadsThatTheMasterHidKeepsTheName(t *testing.
 	n.holdEffect(t, n.bandit, n.w.combatant(n.w.toren).GetId(), false, playv1.EffectAudience_EFFECT_AUDIENCE_OWNER)
 	n.compare(t, "a friend's own effect, hidden")
 	n.wantSeenNow(t, "a friend's own effect, hidden", false)
+}
+
+// A cast the party's caster carries into the combat, with an effect of its spell the master hid: another player reads the
+// cast listed without the concentration until the effect is shown.
+func TestRN10_ACarriedCastWithAHiddenEffectIsNotConcentratedOnForAnotherPlayer(t *testing.T) {
+	w, castID := carriedCastOf(t, teiaKey, 2)
+	n := &nameTable{w: w, bandit: w.combatant(w.toren).GetId()}
+	effect := n.holdEffectOf(t, teiaKey, n.bandit, w.combatant(w.bandit).GetId(), false, playv1.EffectAudience_EFFECT_AUDIENCE_ALL)
+	for _, shown := range []bool{false, true} {
+		if shown {
+			n.showEffect(t, effect, true)
+		}
+		for p, want := range map[*person]bool{w.master: true, w.caio: true, w.ana: shown} {
+			got := w.castsOf(p)[castID]
+			if got == nil || got.GetConcentrating() != want {
+				t.Errorf("the effect shown %v: %s reads the cast %v, want it listed with concentrating %v", shown, p.name, got, want)
+			}
+		}
+	}
 }

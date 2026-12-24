@@ -77,6 +77,14 @@ describe("the master's line of a concentration", () => {
     expect(hint()).toBe('Só você vê o nome da magia.');
   });
 
+  it('draws the eye crossed out for an ally when the server says nothing of who reads the name', () => {
+    const { eye, hint } = setup(
+      acolyte({ side: CombatantSide.PARTY, concentrationNameSeen: undefined }),
+    );
+    expect(eye()?.textContent?.trim()).toBe('visibility_off');
+    expect(hint()).toBe('Só você vê o nome da magia.');
+  });
+
   it("says who else reads it for a player's own character", () => {
     const { hint } = setup(
       acolyte({

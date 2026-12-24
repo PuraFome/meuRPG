@@ -281,18 +281,24 @@ func TestRN10_TheLogOfAnEnemysReplacedConcentrationNamesNoSpellToAPlayer(t *test
 // concentration; it returns the world and the cast.
 func carriedCast(t *testing.T) (*world, string) {
 	t.Helper()
+	return carriedCastOf(t, "spell:detect-magic", 1)
+}
+
+// carriedCastOf is carriedCast with the spell the wizard casts, and the level of the slot.
+func carriedCastOf(t *testing.T, spell string, level int32) (*world, string) {
+	t.Helper()
 	w := newWorld(t)
 	ctx, m := t.Context(), w.master
 	must(m.combat.EndEncounter(ctx, rq(&playv1.EndEncounterRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId(), IdempotencyKey: newKey()})))
 	toren := must(m.characters.GetCharacter(ctx, rq(&charactersv1.GetCharacterRequest{CampaignId: w.campaign, CharacterId: w.toren.GetId()}))).GetCharacter()
 	sheet := w.fullSheet("class:wizard", "race:human", 3)
-	sheet.GetFull().PreparedSpellKeys = []string{"spell:detect-magic"}
-	sheet.GetFull().KnownSpellKeys = []string{"spell:detect-magic"}
+	sheet.GetFull().PreparedSpellKeys = []string{spell}
+	sheet.GetFull().KnownSpellKeys = []string{spell}
 	must(m.characters.UpdateCharacter(ctx, rq(&charactersv1.UpdateCharacterRequest{
 		CampaignId: w.campaign, CharacterId: toren.GetId(), Revision: toren.GetRevision(), Name: toren.GetName(), Sheet: sheet,
 	})))
 	cast := must(w.caio.casting.CastSpellOutsideCombat(ctx, rq(&playv1.CastSpellOutsideCombatRequest{
-		CampaignId: w.campaign, CasterCharacterId: toren.GetId(), SpellKey: "spell:detect-magic", Slot: &playv1.SpellSlot{Level: 1}, IdempotencyKey: newKey(),
+		CampaignId: w.campaign, CasterCharacterId: toren.GetId(), SpellKey: spell, Slot: &playv1.SpellSlot{Level: level}, IdempotencyKey: newKey(),
 	}))).GetCast()
 	revealed := false
 	w.encounter = must(m.combat.StartEncounter(ctx, rq(&playv1.StartEncounterRequest{
