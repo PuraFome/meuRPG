@@ -14458,8 +14458,8 @@ type TargetInReach struct {
 	// it. It is listed so the screen can dim it ("Pensantus não vê este alvo"); `untargetable` is true too. The server
 	// refuses it in RollAttack and CastSpell with `not_found`. Never set for a player.
 	NotSeen bool `protobuf:"varint,12,opt,name=not_seen,json=notSeen,proto3" json:"not_seen,omitempty"`
-	// The master's alone: the attack has a thrown figure and it is the one for this target, past the melee reach on a
-	// map. Its dice are the attack's `Attack.app_figure`.
+	// The master's alone: for this target the attack is a throw (past its melee reach, on a map) and rolls the thrown
+	// dice, the attack's `Attack.app_figure`. Set for an attack that has a second figure.
 	ThrownFigure  bool `protobuf:"varint,17,opt,name=thrown_figure,json=thrownFigure,proto3" json:"thrown_figure,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

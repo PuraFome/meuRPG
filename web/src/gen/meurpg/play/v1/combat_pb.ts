@@ -6350,8 +6350,8 @@ export type TargetInReach = Message<"meurpg.play.v1.TargetInReach"> & {
   notSeen: boolean;
 
   /**
-   * The master's alone: the attack has a thrown figure and it is the one for this target, past the melee reach on a
-   * map. Its dice are the attack's `Attack.app_figure`.
+   * The master's alone: for this target the attack is a throw (past its melee reach, on a map) and rolls the thrown
+   * dice, the attack's `Attack.app_figure`. Set for an attack that has a second figure.
    *
    * @generated from field: bool thrown_figure = 17;
    */

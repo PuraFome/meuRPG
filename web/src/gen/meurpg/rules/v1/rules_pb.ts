@@ -3267,7 +3267,7 @@ export type Attack = Message<"meurpg.rules.v1.Attack"> & {
 
   /**
    * The figure the attack rolls now: the master's choice, else the app's pick, else the first listed. Unset for an
-   * attack with one figure. A thrown figure never is here: which one a target takes is in
+   * attack with one figure. The dice of a throw never are here: for which targets the attack is a throw is in
    * play.v1.TargetInReach.thrown_figure.
    *
    * @generated from field: meurpg.rules.v1.DamageFigure figure_in_force = 36;
@@ -3276,8 +3276,10 @@ export type Attack = Message<"meurpg.rules.v1.Attack"> & {
 
   /**
    * The figure the app picks. For a swarm, the one in force: its kind says why, HALF_HIT_POINTS at half of its hit
-   * points or fewer (temporary ones left out), UNSPECIFIED above that. For a thrown weapon, the thrown figure (kind
-   * THROWN), in force for the targets play.v1.TargetInReach.thrown_figure marks. Unset for any other attack.
+   * points or fewer (temporary ones left out), UNSPECIFIED above that. For an attack that is a throw past its melee
+   * reach and has a second figure, the dice the throw rolls (kind THROWN), in force for the targets
+   * play.v1.TargetInReach.thrown_figure marks: the thrown figure, or the one-hand dice of a weapon with a two hands
+   * figure. Unset for any other attack.
    *
    * @generated from field: meurpg.rules.v1.DamageFigure app_figure = 37;
    */

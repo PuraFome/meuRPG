@@ -14,15 +14,20 @@ import (
 // Figures writes on the attack lines of the master's turn options the damage figures of their actions (#1034). p is
 // the stat block of the combatant and sheet the attacks of its sheet; halfHP says its hit points are at or below half
 // of the maximum, temporary ones left out; chosen the figures the master kept; targets the lists of the attacks, whose
-// rows past the melee reach are marked for a thrown figure. A line whose damage is no longer the stat block's gets
+// rows past the melee reach are marked when the attack is a throw there with dice of its own. A line whose damage is no longer the stat block's gets
 // nothing: the master changed it.
 func Figures(opts *rulesv1.TurnOptions, targets []*playv1.AttackTargets, p *rules.MonsterPlan, sheet []link.Attack, st State) {
 	for _, o := range opts.GetAttacks() {
 		at := o.GetAttack()
 		plan, ok := planOfLine(p, sheet, at.GetKey())
 		if ok && plan.Figures.Other != nil && hasDamageOf(at, plan.Damage[0]) {
-			writeFigures(at, plan, st)
-			markThrown(targets, plan, sheet, at.GetKey())
+			i := slices.IndexFunc(sheet, func(a link.Attack) bool { return a.Key == at.GetKey() })
+			// A weapon that can be thrown and has a grip of two hands is thrown with the dice of one hand.
+			grip := plan.Figures.Other.Kind == rules.FigureTwoHands && i >= 0 && canThrow(sheet[i])
+			writeFigures(at, plan, st, grip)
+			if i >= 0 && (grip || plan.Figures.Other.Kind == rules.FigureThrown) {
+				markThrown(targets, sheet[i])
+			}
 		}
 	}
 }
@@ -55,9 +60,13 @@ var figureKinds = map[string]rulesv1.DamageFigureKind{
 	rules.FigureThrown:            rulesv1.DamageFigureKind_DAMAGE_FIGURE_KIND_THROWN,
 }
 
-// writeFigures writes the two figures of the action on the line: a swarm's is the app's pick, a throw's other figure is
-// written as the app's too and is in force for the targets markThrown marks, and the others are the master's choice. The one in force is the choice kept, else the first listed.
-func writeFigures(at *rulesv1.Attack, plan rules.ActionPlan, st State) {
+// canThrow says a melee attack has a range past its melee reach, at which it is a throw.
+func canThrow(at link.Attack) bool { return AtRange(at, max(at.RangeFt, at.LongRangeFt)) }
+
+// writeFigures writes the two figures of the action on the line: a swarm's is the app's pick and the others are the
+// master's choice. The dice a throw rolls are written as the app's figure of kind thrown, in force for the targets
+// markThrown marks: the thrown figure, or the first one of a weapon with a grip (grip).
+func writeFigures(at *rulesv1.Attack, plan rules.ActionPlan, st State, grip bool) {
 	other := plan.Figures.Other
 	first := figure(rulesv1.DamageFigureKind_DAMAGE_FIGURE_KIND_UNSPECIFIED, plan.Damage[0].DiceText, plan.Damage[0].Dice)
 	second := figure(figureKinds[other.Kind], other.DiceText, other.Dice)
@@ -76,6 +85,9 @@ func writeFigures(at *rulesv1.Attack, plan rules.ActionPlan, st State) {
 			at.FigureInForce = second
 		}
 	}
+	if grip {
+		at.AppFigure = figure(rulesv1.DamageFigureKind_DAMAGE_FIGURE_KIND_THROWN, plan.Damage[0].DiceText, plan.Damage[0].Dice)
+	}
 }
 
 func figure(kind rulesv1.DamageFigureKind, text string, d rules.DiceFormula) *rulesv1.DamageFigure {
@@ -84,19 +96,15 @@ func figure(kind rulesv1.DamageFigureKind, text string, d rules.DiceFormula) *ru
 	}}
 }
 
-// markThrown marks, on the targets of the attack with the key, the ones the thrown figure is for: past the melee reach,
-// which only a map tells.
-func markThrown(targets []*playv1.AttackTargets, plan rules.ActionPlan, sheet []link.Attack, key string) {
-	i := slices.IndexFunc(sheet, func(a link.Attack) bool { return a.Key == key })
-	if i < 0 || plan.Figures.Other.Kind != rules.FigureThrown {
-		return
-	}
+// markThrown marks, on the targets of the attack, the ones it is a throw for: past the melee reach, which only a map
+// tells.
+func markThrown(targets []*playv1.AttackTargets, at link.Attack) {
 	for _, list := range targets {
-		if list.GetAttackKey() != key {
+		if list.GetAttackKey() != at.Key {
 			continue
 		}
 		for _, t := range list.GetTargets() {
-			t.ThrownFigure = t.DistanceFt != nil && AtRange(sheet[i], int(t.GetDistanceFt()))
+			t.ThrownFigure = t.DistanceFt != nil && AtRange(at, int(t.GetDistanceFt()))
 		}
 	}
 }

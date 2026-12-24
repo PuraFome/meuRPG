@@ -4812,8 +4812,8 @@ message TargetInReach {
   // refuses it in RollAttack and CastSpell with `not_found`. Never set for a player.
   bool not_seen = 12;
 
-  // The master's alone: the attack has a thrown figure and it is the one for this target, past the melee reach on a
-  // map. Its dice are the attack's `Attack.app_figure`.
+  // The master's alone: for this target the attack is a throw (past its melee reach, on a map) and rolls the thrown
+  // dice, the attack's `Attack.app_figure`. Set for an attack that has a second figure.
   bool thrown_figure = 17;
 }
 
