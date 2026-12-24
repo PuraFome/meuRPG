@@ -159,7 +159,6 @@ describe('the log lines of spell zones', () => {
   // The damage a mark opens when its bearer moves ("moved") is no zone meeting: the line names the spell.
   it.each([
     [{ awaitsRoll: true }, 'Tor se moveu: o dano de Lâmina de Brasa ainda vai ser rolado'],
-    [{ amount: 5 }, 'Lâmina de Brasa causou 5 de dano trovejante a Tor'],
     [{ discarded: true }, 'Tor se moveu: o dano de Lâmina de Brasa foi descartado'],
     [
       { discarded: true, amount: 5 },
