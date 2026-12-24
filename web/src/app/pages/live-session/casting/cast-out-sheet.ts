@@ -41,11 +41,7 @@ import {
   type OutsideCastRequest,
 } from '../../../core/casting/casting-client';
 import { castingErrorText } from '../../../core/casting/casting-errors';
-import {
-  type SlotRow,
-  castLevelOf,
-  slotRows,
-} from '../../../core/combat/cast-flow';
+import { type SlotRow, castLevelOf, slotRows } from '../../../core/combat/cast-flow';
 import { ActionKey } from '../../../core/connect/idempotency';
 import { needsAbility } from '../../../core/effects/ability-choice';
 import { needsCondition } from '../../../core/effects/condition-choice';

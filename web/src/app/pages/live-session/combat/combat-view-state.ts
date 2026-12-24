@@ -39,7 +39,13 @@ import { offersToAnswer } from '../../../core/combat/opportunity';
 import { LayersState } from '../../../core/maps/layers-state';
 import { CombatLogState } from '../../../core/combat/combat-log-state';
 import { TurnOptionsState } from '../../../core/combat/turn-options-state';
-import { currentCombatant, isDown, isPlayer, ownCombatant } from '../../../core/combat/combat-view';
+import {
+  currentCombatant,
+  isDown,
+  isPlayer,
+  ownCombatant,
+  missingInitiative,
+} from '../../../core/combat/combat-view';
 import { acts, jointTurn, masterActor } from '../../../core/combat/joint-turn';
 import { MasterAutoPass } from '../../../core/combat/auto-pass';
 import { CombatCalls } from '../../../core/combat/combat-calls';
@@ -207,7 +213,7 @@ export abstract class CombatViewStateDirective {
     if (this.isMaster() || !own || e?.status !== EncounterStatus.ACTIVE) {
       return false;
     }
-    return [own, ...ownCreatures(e)].some((c) => c.initiative === undefined);
+    return missingInitiative([own, ...ownCreatures(e)]).length > 0;
   });
   /** The character's own card is among them. */
   private readonly lateCard = computed(

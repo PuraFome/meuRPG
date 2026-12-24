@@ -34,6 +34,16 @@ describe('OrderList: a commanded creature', () => {
     expect(head.getAttribute('aria-expanded')).toBe('true');
   });
 
+  it('never asks for its initiative, in the row or in the words read aloud', () => {
+    const fixture = render(fight(list()));
+    const el = fixture.nativeElement as HTMLElement;
+    const row = el.querySelector('[data-combatant="c"]')!;
+    row.querySelector<HTMLButtonElement>('.row__head')!.click();
+    fixture.detectChanges();
+    expect(text(row)).not.toContain('Falta a iniciativa');
+    expect(row.querySelector('app-initiative-buttons')).toBeNull();
+  });
+
   it("says 'quem comanda' to the master when the owner is gone", () => {
     const el = mount(fight([canhao(), goblin()]));
     expect(el.querySelector('.pair')).toBeNull();

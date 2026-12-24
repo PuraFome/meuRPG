@@ -170,20 +170,20 @@ export class OrderColumn {
     return pool ? ` · ${pool.current} de ${pool.max} PV${beast}` : '';
   }
 
+  /** The person's own numbers are theirs to read: "Você · 23 de 23 PV" (C6-07); every other creature has a word, never a number (RN-20). A character at 0 hit points says so, even the person's own ("Você, caída"). */
+  private mineWord(c: Combatant): string {
+    const down = isPlayer(c) && isDown(c) ? stateWord(c.state, c.label) : '';
+    const own = this.ownNumbers(c);
+    return down ? `Você, ${down.toLowerCase()}${own}` : `Você${own}`;
+  }
+
   protected word(c: Combatant): string {
     if (c.defeated) {
       return isPlayer(c) ? stateWord(CombatantState.DEAD, c.label) : 'Derrotado';
     }
     const waits = !isDown(c) && awaitsInitiative(this.encounter().status, c);
-    if (waits && c.mine) {
-      return 'Você · Falta a iniciativa';
-    }
-    // A character at 0 hit points says so, even the person's own ("Você, caída").
-    const down = isPlayer(c) && isDown(c) ? stateWord(c.state, c.label) : '';
     if (c.mine) {
-      // The person's own numbers are theirs to read: "Você · 23 de 23 PV" (C6-07); every other creature has a word, never a number (RN-20).
-      const own = this.ownNumbers(c);
-      return down ? `Você, ${down.toLowerCase()}${own}` : `Você${own}`;
+      return waits ? 'Você · Falta a iniciativa' : this.mineWord(c);
     }
     const usual = isPlayer(c) ? playerWord(c) : stateWord(c.state);
     const word = waits ? 'Esperando a iniciativa' : usual;

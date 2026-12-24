@@ -284,18 +284,18 @@ export class AttackSheet {
     return this.data.legendary
       ? legendarySpentText(this.data.legendary)
       : (orderSpentOf(this.data) ??
-        spentText({
-          byMaster: !!this.data.opportunity?.byMaster,
-          asReaction: !!this.data.asReaction,
-          givenUp: this.data.givenUpAttack,
-          bonusRule: this.data.bonusRule,
-          bonusAttacksLeft: this.data.bonusAttacksLeft,
-          cantrip: this.cantrip,
-          name: this.name,
-          beamsLeft: this.data.beamsLeft,
-          attacksLeft: this.data.attacksLeft,
-          attacksPerAction: this.data.attacksPerAction,
-        }));
+          spentText({
+            byMaster: !!this.data.opportunity?.byMaster,
+            asReaction: !!this.data.asReaction,
+            givenUp: this.data.givenUpAttack,
+            bonusRule: this.data.bonusRule,
+            bonusAttacksLeft: this.data.bonusAttacksLeft,
+            cantrip: this.cantrip,
+            name: this.name,
+            beamsLeft: this.data.beamsLeft,
+            attacksLeft: this.data.attacksLeft,
+            attacksPerAction: this.data.attacksPerAction,
+          }));
   });
   protected readonly again = computed(() => !!this.data.resume && !!this.dmg.awaited());
   protected readonly title = computed(() => headingTitle(this.heading()));

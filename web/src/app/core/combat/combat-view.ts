@@ -176,6 +176,7 @@ export function missingInitiative(combatants: readonly Combatant[]): Combatant[]
 export function awaitsInitiative(status: EncounterStatus, c: Combatant): boolean {
   return (
     status === EncounterStatus.ACTIVE &&
+    rollsInitiative(c) &&
     c.initiative === undefined &&
     (c.kind === CombatantKind.PLAYER || c.kind === CombatantKind.CREATURE)
   );

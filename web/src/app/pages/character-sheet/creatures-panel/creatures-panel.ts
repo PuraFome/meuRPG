@@ -414,7 +414,15 @@ export class CreaturesPanel {
         : r.count === 1
           ? 'A criatura chegou.'
           : `${creaturesText(r.count)} chegaram.`;
-    return castNotice(arrived, r.spellName, r.ritual, r.castingTime, r.dismissed, r.spellKey, r.use);
+    return castNotice(
+      arrived,
+      r.spellName,
+      r.ritual,
+      r.castingTime,
+      r.dismissed,
+      r.spellKey,
+      r.use,
+    );
   }
 
   /** A card's rename, dismissal or correction went through: read the list again and put the focus somewhere that exists. */
