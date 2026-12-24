@@ -184,7 +184,8 @@ func (f *damageFlow) run(ctx context.Context) (any, error) {
 	if err := touch(ctx, f.c); err != nil {
 		return nil, err
 	}
-	f.c.characterID = &f.attacker.CharacterID
+	rolledFor := cmp.Or(f.attacker.CharacterID, f.target.CharacterID) // no attacker: the target's
+	f.c.characterID = &rolledFor
 	return f.out.made, nil
 }
 
@@ -411,7 +412,7 @@ func (f *damageFlow) adjustRoll() {
 func (f *damageFlow) startEvent() {
 	p := f.p
 	f.out.made = actionEvent{
-		Round: f.c.enc.Round, Secret: secretOf(f.attacker, f.target), Actor: f.attacker.ID, Target: p.TargetID, Pending: p.ID, Key: p.AttackKey,
+		Round: f.c.enc.Round, Secret: secretOf(f.attacker, f.target) || mastersAlone(p), Actor: cmp.Or(f.attacker.ID, p.TargetID), Target: p.TargetID, Pending: p.ID, Key: p.AttackKey,
 		DiceCount: p.DiceCount + p.ExtraDice, ExtraDice: p.ExtraDice, SavageDice: p.SavageDice, DiceSides: p.DiceSides, Modifier: conv.Int32(int(p.DiceBonus) + int(p.CriticalMax)), CriticalMax: p.CriticalMax, CriticalMaxRule: p.CriticalMaxRule, Faces: f.faces,
 		DamageType: p.DamageType, Critical: p.Critical, Physical: f.roll.Physical, Heal: p.Healing, Total: f.rolledTotal, DamageReroll: f.reroll, CountedDice: f.counted,
 		AwaitsSum: awaitedOf(p), // the undo of the roll of a group's sum puts the wait for it back
@@ -570,7 +571,8 @@ func (f *damageFlow) settleSteps(ctx context.Context, g playdb.PendingDamage, tg
 // magical attack. An attack of the sheet or the stat block is magical when the sheet says so (a cantrip, a weapon the sheet or a
 // weapon_rule marks, a creature with a magic weapons trait) and silvered or
 // adamantine by the same marks. A damage with no attack of the attacker behind it (a
-// trap, a hazard, an ongoing effect) is no attack, and those resistances do not cover it.
+// trap, a hazard, an ongoing effect) is no attack, and those resistances do not cover it. A damage under a spell's
+// own key (a zone's, a cantrip's mark's) is magical and no attack.
 // The action of a stat block is a weapon only when the plan has an attack that is no spell: a save action (a
 // breath, a tail swipe) or one the plan does not know stays an attack for the resistances but takes no reduction.
 func (f *damageFlow) originOf(ctx context.Context, g playdb.PendingDamage) (combat.Origin, error) {
@@ -583,13 +585,16 @@ func (f *damageFlow) originOf(ctx context.Context, g playdb.PendingDamage) (comb
 	case g.CastID != nil:
 		return combat.Origin{Attack: true, Magical: true}, nil
 	case g.AttackerID == nil || g.AttackKey == "":
-		return combat.Origin{}, nil
+		return combat.Origin{Magical: isSpellKey(conv.OrZero(g.EffectSourceKey))}, nil
 	}
 	sheet, err := f.s.sheetOf(ctx, f.c.tx, f.c.session.CampaignID, f.attacker)
 	if err != nil {
 		return combat.Origin{}, err
 	}
 	i := slices.IndexFunc(sheet.Attacks, func(a link.Attack) bool { return a.Key == g.AttackKey })
+	if i < 0 && isSpellKey(g.AttackKey) { // a zone's or a mark's: a spell's damage, no attack
+		return combat.Origin{Magical: true}, nil
+	}
 	if i < 0 {
 		// The attack is gone from the sheet (the weapon was removed after the hit): the damage
 		// is still an attack, with no mark, so the resistances to nonmagical attacks apply.

@@ -539,7 +539,7 @@ func (f *discardDamageFlow) locate(ctx context.Context) error {
 // describe starts the event of the discard.
 func (f *discardDamageFlow) describe(windows []string) {
 	f.made = actionEvent{
-		Round: f.c.enc.Round, Secret: secretOf(f.attacker, f.target), Actor: f.attacker.ID, Target: f.target.ID, Pending: f.p.ID, Key: f.p.AttackKey,
+		Round: f.c.enc.Round, Secret: secretOf(f.attacker, f.target) || mastersAlone(f.p), Actor: f.attacker.ID, Target: f.target.ID, Pending: f.p.ID, Key: f.p.AttackKey,
 		Amount: conv.OrZero(f.p.Amount), PrevStatus: f.p.Status, ClosedWindows: windows,
 	}
 }

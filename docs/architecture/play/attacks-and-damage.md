@@ -392,13 +392,14 @@ Who sees the creature reads "Sofre dano se se mover" on it; the dice are on the 
 A second hit of the same caster renews the mark, and the marks of two casters both stay.
 
 The mark fires once, after the move is written, when the creature spends movement of its own to leave its square: a walk, a flight, a swim, a crawl, a long jump or a readied move on the map, and any `SpendMovement` but a high jump with no map.
-A push, a pull, a fall, a teleport, a drag, a ride, a forced move, the master's placement out of the creature's turn, standing up, a legendary move and a high jump do not fire it.
+A push, a pull, a fall, a teleport, a drag, a ride, a forced move, the master's placement out of the creature's turn, standing up, a legendary move (it spends no movement) and a high jump do not fire it.
 A marked mount fires its own mark, not its rider's.
 The opportunity offers and the reaction windows of the same move are opened first, then the marks fire, then the areas catch the creature.
 The mark leaves the creature and [its damage waits](spell-zones.md#a-damage-that-waits).
 
 When the caster's player does not see the creature where the move ends, the damage is the master's alone: it has no attacker, holds no turn, and no player is sent it or its line.
-The mark leaves the creature here too, and no player is sent a creature they do not see.
+The mark goes also then: it leaves the creature when the damage is the master's alone, and no player is sent a creature they do not see.
+The mark's damage is a spell's, as a zone's is: the resistances to nonmagical attacks do not cover it.
 
 ### The second creature
 

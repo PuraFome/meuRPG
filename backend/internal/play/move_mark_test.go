@@ -55,7 +55,7 @@ func TestAMarkedCreatureThatWalksOpensTheDamageOnce(t *testing.T) {
 func TestAPlacementOfAMarkedCreatureOutOfItsTurnFiresNothing(t *testing.T) {
 	t.Parallel()
 	a, e := markFight(t, false)
-	e = a.passTo(t, e, "Pensantus")
+	e = a.passTo(t, e, "Brisa") // comes before the caster's next turn: the mark is still there
 	a.moveTo(t, e, "Goblin", 5, 3)
 	a.wantEffects(t, e, "after the placement", "Goblin", emberKey, 1)
 	if got := a.waitingOf(t, a.master, e, "Toren"); len(got) != 0 {

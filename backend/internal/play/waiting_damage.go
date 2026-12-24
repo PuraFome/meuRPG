@@ -3,6 +3,7 @@ package play
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -59,4 +60,15 @@ func nameWaiting(out *playv1.PendingDamage, p playdb.PendingDamage) {
 	if p.AttackerID == nil && p.EffectSourceKey != nil && p.Status == pendingAwaitingRoll {
 		out.AttackKey = *p.EffectSourceKey
 	}
+}
+
+// mastersAlone says the pending damage is a quiet one still to roll: no attacker, and the master's alone. Every
+// other damage with no attacker (a trap's, an effect's) is rolled when it opens.
+func mastersAlone(p playdb.PendingDamage) bool {
+	return p.AttackerID == nil && p.Status == pendingAwaitingRoll
+}
+
+// isSpellKey says the key of a damage is a spell's own, not an attack of the sheet and not a weapon cantrip's line.
+func isSpellKey(key string) bool {
+	return strings.HasPrefix(key, "spell:") && rules.CantripSpellKey(key) == key
 }
