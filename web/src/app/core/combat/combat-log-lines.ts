@@ -33,7 +33,7 @@ import { attackText, damageNotes, modeNote, pairOf } from './combat-log-attack';
 import { contestText } from './combat-log-contest';
 import { effectEndedText, effectLine, exhaustionLogText } from './combat-log-effects';
 import { LogContext, LogLine, NO_CONTEXT } from './combat-log-types';
-import { removedName } from './combat-log-words';
+import { gearSwapText, removedName } from './combat-log-words';
 import { MOUNT_LINES } from './combat-log-mount';
 import {
   followsReadiedFire,
@@ -338,18 +338,10 @@ const LINE_BUILDERS: ReadonlyMap<CombatLogKind, (args: LineArgs) => LogLine | nu
       if (!gear) {
         return null;
       }
-      const cost =
-        gear.cost === 'free'
-          ? ' (grátis)'
-          : gear.cost === 'action'
-            ? ' (ação)'
-            : gear.cost === 'extra_action'
-              ? ' (ação extra)'
-              : '';
       return {
         ...base,
         icon: 'swap_horiz',
-        text: ` ${gear.equipped ? 'equipou' : 'guardou'} ${gear.namePt}${cost}`,
+        text: gearSwapText(gear),
       };
     },
   ],
