@@ -18,7 +18,7 @@ import { mountCombatView } from './combat-view-testing';
 
 export const plain = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ').trim();
 
-export const mirela = combatant({
+export const brisa = combatant({
   id: 'm',
   label: 'Brisa',
   kind: CombatantKind.PLAYER,
@@ -57,7 +57,7 @@ export const pull = (over: MessageInitShape<typeof HitRiderOfferSchema> = {}) =>
 
 export const fight = (hitRiders: Offer[], over: object = {}) =>
   encounter({
-    combatants: [mirela, g1, g2],
+    combatants: [brisa, g1, g2],
     currentCombatantId: 'm',
     hitRiders,
     ...over,

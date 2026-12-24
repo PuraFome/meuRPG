@@ -14,7 +14,7 @@ import {
   g2,
   line,
   type Line,
-  mirela,
+  brisa,
   type Offer,
   offer,
   open,
@@ -257,7 +257,7 @@ describe("CombatView: the ends of a hit's offers (#869)", () => {
     });
     const { cards } = await open([offer({ attackerId: 'p' })], {
       master: true,
-      over: { combatants: [{ ...mirela, mine: false }, g1, g2, pet] },
+      over: { combatants: [{ ...brisa, mine: false }, g1, g2, pet] },
     });
     expect(plain(cards()[0].textContent)).toContain(
       'O jogador decide. Você pode responder pelo jogador.',

@@ -18,7 +18,7 @@ import {
   g2,
   line,
   type Line,
-  mirela,
+  brisa,
   type Offer,
   offer,
   open,
@@ -302,7 +302,7 @@ describe('CombatView: the card of a push or a pull (#869)', () => {
 
 describe("CombatView: the master's card of a push or a pull (#869)", () => {
   const brute = combatant({ id: 'n', label: 'Ogro', kind: CombatantKind.NPC });
-  const others = { combatants: [{ ...mirela, mine: false }, g1, g2, brute] };
+  const others = { combatants: [{ ...brisa, mine: false }, g1, g2, brute] };
   const master = (riders: Offer[]) => open(riders, { master: true, over: others });
 
   it('names the player in the title and the sentence, and says she decides', async () => {
@@ -493,7 +493,7 @@ describe('CombatView: which log line answers which offer (#869)', () => {
 
 describe('CombatView: the note, the words and the focus of a push or a pull (#869)', () => {
   const ogre = combatant({ id: 'n', label: 'Ogro', kind: CombatantKind.NPC });
-  const theirs = { combatants: [{ ...mirela, mine: false }, g1, g2, ogre] };
+  const theirs = { combatants: [{ ...brisa, mine: false }, g1, g2, ogre] };
 
   it('notes a reaction answered off the turn where the card was, until the turn passes', async () => {
     const lines: Line[] = [];
@@ -579,7 +579,7 @@ describe('CombatView: the note, the words and the focus of a push or a pull (#86
     });
     const view = await open([offer({ attackerId: 'b' })], {
       master: true,
-      over: { combatants: [{ ...mirela, mine: false }, g1, g2, beast] },
+      over: { combatants: [{ ...brisa, mine: false }, g1, g2, beast] },
     });
     expect(view.text()).toContain('Brisa decide. Você pode responder por Brisa.');
     expect(view.text()).not.toContain('para longe de você');
