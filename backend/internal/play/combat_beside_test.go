@@ -121,37 +121,43 @@ func TestBeside_AMeleeAttackPutsThePairOn(t *testing.T) {
 	for name, face := range map[string]int32{"a hit": 15, "a miss": 2} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			a, e := besideFight(t)
-			key := newKey()
-			first := a.mustAttack(t, a.caio, e, "Toren", battleaxe, "Goblin", keyed(face, key))
-			if !first.GetNowBeside() {
-				t.Error("now_beside = false on the first attack, want true")
-			}
-			again := a.mustAttack(t, a.caio, e, "Toren", battleaxe, "Goblin", keyed(face, key))
-			if !again.GetNowBeside() {
-				t.Error("now_beside = false on the retry, want the first answer")
-			}
-			a.wantBeside(t, "after the attack", map[string][]string{"Toren": {"Goblin"}, "Goblin": {"Toren"}})
-			for label, want := range map[string]string{"Toren": "Goblin", "Goblin": "Toren"} {
-				if got := a.newBesideOf(t, a.master, label); !slices.Equal(got, []string{want}) {
-					t.Errorf("beside_new_ids of %s = %v, want %s", label, got, want)
-				}
-			}
-			if tg := targetOf(a.mustOptions(t, a.caio, e, "Toren"), battleaxe, "Goblin"); !tg.GetBeside() {
-				t.Errorf("the Goblin as a target = %v, want beside", tg)
-			}
-			if id := first.GetPendingDamage().GetId(); id != "" {
-				a.mustDamage(t, a.caio, e, id, typedDamage(1))
-			}
-			if second := a.mustAttack(t, a.caio, e, "Toren", battleaxe, "Goblin", d20(2)); second.GetNowBeside() {
-				t.Error("now_beside = true on a pair already on, want false")
-			}
-			a.mustEndTurn(t, a.caio, e)
-			a.wantBeside(t, "after the turn", map[string][]string{"Toren": {"Goblin"}})
-			if got := a.newBesideOf(t, a.master, "Toren"); len(got) != 0 {
-				t.Errorf("beside_new_ids after the turn = %v, want none", got)
-			}
+			meleeAttackPutsThePairOn(t, face)
 		})
+	}
+}
+
+// meleeAttackPutsThePairOn is one melee attack that rolls face, retried, and what stays after it.
+func meleeAttackPutsThePairOn(t *testing.T, face int32) {
+	t.Helper()
+	a, e := besideFight(t)
+	key := newKey()
+	first := a.mustAttack(t, a.caio, e, "Toren", battleaxe, "Goblin", keyed(face, key))
+	if !first.GetNowBeside() {
+		t.Error("now_beside = false on the first attack, want true")
+	}
+	again := a.mustAttack(t, a.caio, e, "Toren", battleaxe, "Goblin", keyed(face, key))
+	if !again.GetNowBeside() {
+		t.Error("now_beside = false on the retry, want the first answer")
+	}
+	a.wantBeside(t, "after the attack", map[string][]string{"Toren": {"Goblin"}, "Goblin": {"Toren"}})
+	for label, want := range map[string]string{"Toren": "Goblin", "Goblin": "Toren"} {
+		if got := a.newBesideOf(t, a.master, label); !slices.Equal(got, []string{want}) {
+			t.Errorf("beside_new_ids of %s = %v, want %s", label, got, want)
+		}
+	}
+	if tg := targetOf(a.mustOptions(t, a.caio, e, "Toren"), battleaxe, "Goblin"); !tg.GetBeside() {
+		t.Errorf("the Goblin as a target = %v, want beside", tg)
+	}
+	if id := first.GetPendingDamage().GetId(); id != "" {
+		a.mustDamage(t, a.caio, e, id, typedDamage(1))
+	}
+	if second := a.mustAttack(t, a.caio, e, "Toren", battleaxe, "Goblin", d20(2)); second.GetNowBeside() {
+		t.Error("now_beside = true on a pair already on, want false")
+	}
+	a.mustEndTurn(t, a.caio, e)
+	a.wantBeside(t, "after the turn", map[string][]string{"Toren": {"Goblin"}})
+	if got := a.newBesideOf(t, a.master, "Toren"); len(got) != 0 {
+		t.Errorf("beside_new_ids after the turn = %v, want none", got)
 	}
 }
 

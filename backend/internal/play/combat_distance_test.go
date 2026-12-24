@@ -195,21 +195,27 @@ func TestDistance_TheChoicesListed(t *testing.T) {
 			}
 			t.Run(tc.name+", "+role, func(t *testing.T) {
 				t.Parallel()
-				a, e := distanceFight(t)
-				a.passTo(t, e, tc.attacker)
-				opts := a.mustOptions(t, a.who(master, tc.attacker), e, tc.attacker)
-				list := distanceList(opts, tc.key)
-				if list == nil {
-					t.Fatalf("no targets listed for %s", tc.key)
-				}
-				if got := optionsText(list.GetDistances()); !slices.Equal(got, append([]string{}, want...)) {
-					t.Errorf("distances = %v, want %v", got, want)
-				}
-				if got := distancesOf(targetOf(opts, tc.key, "Goblin").GetAtDistance()); !slices.Equal(got, optionNames(want)) {
-					t.Errorf("at_distance of the Goblin = %v, want %v", got, optionNames(want))
-				}
+				choicesListed(t, tc, master, want)
 			})
 		}
+	}
+}
+
+// choicesListed checks the distances one reader is listed for the attack, and the Goblin's entries.
+func choicesListed(t *testing.T, tc distanceChoices, master bool, want []string) {
+	t.Helper()
+	a, e := distanceFight(t)
+	a.passTo(t, e, tc.attacker)
+	opts := a.mustOptions(t, a.who(master, tc.attacker), e, tc.attacker)
+	list := distanceList(opts, tc.key)
+	if list == nil {
+		t.Fatalf("no targets listed for %s", tc.key)
+	}
+	if got := optionsText(list.GetDistances()); !slices.Equal(got, append([]string{}, want...)) {
+		t.Errorf("distances = %v, want %v", got, want)
+	}
+	if got := distancesOf(targetOf(opts, tc.key, "Goblin").GetAtDistance()); !slices.Equal(got, optionNames(want)) {
+		t.Errorf("at_distance of the Goblin = %v, want %v", got, optionNames(want))
 	}
 }
 

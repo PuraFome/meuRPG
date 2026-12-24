@@ -35,13 +35,16 @@ func (a *armed) unmarkBeside(t *testing.T, e *playv1.Encounter, label string) {
 	a.mustBeside(t, e, label)
 }
 
+// heldDistance is what is said and marked before a roll is held, and what is marked while it waits.
+type heldDistance struct {
+	said                 playv1.AttackDistance
+	markedBefore, marked bool
+	pairAfter            bool
+}
+
 func TestDistance_AHeldRollKeepsTheDistanceItWasTakenAt(t *testing.T) {
 	t.Parallel()
-	for name, tc := range map[string]struct {
-		said                 playv1.AttackDistance
-		markedBefore, marked bool
-		pairAfter            bool
-	}{
+	for name, tc := range map[string]heldDistance{
 		"nothing said, then marked":   {marked: true, pairAfter: true},
 		"in reach said, then marked":  {said: farInReach, marked: true, pairAfter: true},
 		"beside said, then unmarked":  {said: farBeside, markedBefore: true, pairAfter: true},
@@ -50,40 +53,46 @@ func TestDistance_AHeldRollKeepsTheDistanceItWasTakenAt(t *testing.T) {
 		for answer, edit := range map[string]func(*playv1.AnswerLuckyRequest){"reroll": rerollInApp, "keep": keepTheOne} {
 			t.Run(name+", "+answer, func(t *testing.T) {
 				t.Parallel()
-				a, e := heldShooter(t)
-				if tc.markedBefore {
-					a.mustBeside(t, e, "Goblin", "Pipo")
-				}
-				// From beside the bow has disadvantage: two d20, the first a 1.
-				a.h.roller.queue(1, 1)
-				held := a.mustAttack(t, a.caio, e, "Pipo", longbowKey, "Goblin", far(tc.said, inAppRoll))
-				if held.GetHeldRollOffer() == nil {
-					t.Fatalf("RollAttack() = %v, want the Lucky question", held)
-				}
-				if tc.marked {
-					a.mustBeside(t, e, "Goblin", "Pipo")
-				} else {
-					a.unmarkBeside(t, e, "Goblin")
-				}
-				a.h.roller.queue(12)
-				res, err := a.answerLucky(t, a.caio, e, held.GetHeldRollOffer().GetHoldId(), edit)
-				if err != nil {
-					t.Fatalf("AnswerLucky() error = %v", err)
-				}
-				roll := res.GetAttack().GetRoll()
-				if got := slices.ContainsFunc(roll.GetSources(), func(s *playv1.AdvantageSource) bool {
-					return s.GetKind() == playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY
-				}); got != tc.markedBefore {
-					t.Errorf("the roll's hostile nearby source = %v, want %v: the distance it was held with", got, tc.markedBefore)
-				}
-				want := []string{}
-				if tc.pairAfter {
-					want = []string{"Goblin"}
-				}
-				a.wantBeside(t, "after the answer", map[string][]string{"Pipo": want})
+				heldRollKeepsItsDistance(t, tc, edit)
 			})
 		}
 	}
+}
+
+// heldRollKeepsItsDistance holds a shot for Lucky, changes the marks, answers, and checks the roll.
+func heldRollKeepsItsDistance(t *testing.T, tc heldDistance, edit func(*playv1.AnswerLuckyRequest)) {
+	t.Helper()
+	a, e := heldShooter(t)
+	if tc.markedBefore {
+		a.mustBeside(t, e, "Goblin", "Pipo")
+	}
+	// From beside the bow has disadvantage: two d20, the first a 1.
+	a.h.roller.queue(1, 1)
+	held := a.mustAttack(t, a.caio, e, "Pipo", longbowKey, "Goblin", far(tc.said, inAppRoll))
+	if held.GetHeldRollOffer() == nil {
+		t.Fatalf("RollAttack() = %v, want the Lucky question", held)
+	}
+	if tc.marked {
+		a.mustBeside(t, e, "Goblin", "Pipo")
+	} else {
+		a.unmarkBeside(t, e, "Goblin")
+	}
+	a.h.roller.queue(12)
+	res, err := a.answerLucky(t, a.caio, e, held.GetHeldRollOffer().GetHoldId(), edit)
+	if err != nil {
+		t.Fatalf("AnswerLucky() error = %v", err)
+	}
+	roll := res.GetAttack().GetRoll()
+	if got := slices.ContainsFunc(roll.GetSources(), func(s *playv1.AdvantageSource) bool {
+		return s.GetKind() == playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_HOSTILE_NEARBY
+	}); got != tc.markedBefore {
+		t.Errorf("the roll's hostile nearby source = %v, want %v: the distance it was held with", got, tc.markedBefore)
+	}
+	want := []string{}
+	if tc.pairAfter {
+		want = []string{"Goblin"}
+	}
+	a.wantBeside(t, "after the answer", map[string][]string{"Pipo": want})
 }
 
 // The retry of a held roll is the same request with the distance it was sent with, and no caller can send

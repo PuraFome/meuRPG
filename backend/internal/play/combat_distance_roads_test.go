@@ -62,20 +62,24 @@ func (a *armed) wantLoggedMode(t *testing.T, e *playv1.Encounter, want playv1.Ro
 				continue
 			}
 			roll := en.GetAttackRoll()
-			got := rolledNormal
-			if len(roll.GetFaces()) == 2 {
-				got = rolledDisadvantage
-				if roll.GetTotal()-roll.GetModifier() == 9 {
-					got = rolledAdvantage
-				}
-			}
-			if got != want {
+			if got := modeOfEightAndNine(roll); got != want {
 				t.Errorf("the attack rolled %v (%v), want %v", got, roll, want)
 			}
 			return
 		}
 	}
 	t.Error("no attack in the log")
+}
+
+// modeOfEightAndNine is the mode a roll of 8 and 9 had: two d20 say it was not normal, and the one kept which.
+func modeOfEightAndNine(roll *playv1.DiceRoll) playv1.RollMode {
+	switch {
+	case len(roll.GetFaces()) != 2:
+		return rolledNormal
+	case roll.GetTotal()-roll.GetModifier() == 9:
+		return rolledAdvantage
+	}
+	return rolledDisadvantage
 }
 
 // useFar is "Usar" on a readied attack with the app's dice and the distance said.
@@ -250,6 +254,16 @@ func ragingThrower(t *testing.T) (*armed, *playv1.Encounter) {
 	return a, e
 }
 
+// hasRageLine says the damage has Rage's line.
+func hasRageLine(p *playv1.PendingDamage) bool {
+	for _, part := range p.GetParts() {
+		if part.GetKey() == combat.AutoRage {
+			return true
+		}
+	}
+	return false
+}
+
 // The hit of a weapon thrown in reach is a ranged attack, so Rage adds nothing,
 // also when the damage is rolled in a later call; from beside it adds.
 func TestDistance_TheDamageFollowsTheChoice(t *testing.T) {
@@ -269,19 +283,11 @@ func TestDistance_TheDamageFollowsTheChoice(t *testing.T) {
 			if hit == nil {
 				t.Fatal("the hit opened no damage")
 			}
-			hasRage := func(p *playv1.PendingDamage) bool {
-				for _, part := range p.GetParts() {
-					if part.GetKey() == combat.AutoRage {
-						return true
-					}
-				}
-				return false
-			}
-			if got := hasRage(hit); got != tc.rage {
+			if got := hasRageLine(hit); got != tc.rage {
 				t.Errorf("the rage's line at the attack = %v, want %v", got, tc.rage)
 			}
 			rolled := a.mustDamage(t, a.caio, e, hit.GetId(), inAppDamage).GetPendingDamage()
-			if got := hasRage(rolled); got != tc.rage {
+			if got := hasRageLine(rolled); got != tc.rage {
 				t.Errorf("the rage's line after the damage roll = %v, want %v", got, tc.rage)
 			}
 		})

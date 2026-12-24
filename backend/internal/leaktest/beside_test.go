@@ -18,34 +18,13 @@ func TestWhoStandsBesideWhomInACombatWithoutAMap(t *testing.T) {
 	sheet := &charactersv1.BasicSheet{HitPointsMax: 40, ArmorClass: 12, SpeedFt: 30}
 	seen, _ := w.npc("beside-seen", sheet)
 	unseen, _ := w.npc("beside-unseen", sheet)
-	e := must(m.combat.StartEncounter(ctx, rq(&playv1.StartEncounterRequest{
-		CampaignId: w.campaign, IdempotencyKey: newKey(), Name: "Emboscada", Mode: playv1.EncounterMode_ENCOUNTER_MODE_THEATRE,
-		Participants: []*playv1.Participant{{CharacterId: seen.GetId()}, {CharacterId: unseen.GetId()}},
-	}))).GetEncounter()
-	ids := map[string]string{}
-	for _, c := range e.GetCombatants() {
-		ids[c.GetCharacterId()] = c.GetId()
-		face := int32(1)
-		if c.GetCharacterId() == w.pens.GetId() {
-			face = 20
-		}
-		must(m.combat.SubmitInitiative(ctx, rq(&playv1.SubmitInitiativeRequest{
-			CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: c.GetId(), IdempotencyKey: newKey(),
-			Roll: &playv1.SubmitInitiativeRequest_D20Face{D20Face: face},
-		})))
-	}
+	e, ids := startBesideFight(t, w, seen, unseen)
 	pens, toren, npc, hidden := ids[w.pens.GetId()], ids[w.toren.GetId()], ids[seen.GetId()], ids[unseen.GetId()]
 	must(m.combat.BeginCombat(ctx, rq(&playv1.BeginCombatRequest{CampaignId: w.campaign, EncounterId: e.GetId(), IdempotencyKey: newKey()})))
 	must(m.combat.SetCombatantHidden(ctx, rq(&playv1.SetCombatantHiddenRequest{CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: npc, IdempotencyKey: newKey(), Hidden: false})))
 	must(m.combat.SetCombatantHidden(ctx, rq(&playv1.SetCombatantHiddenRequest{CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: hidden, IdempotencyKey: newKey(), Hidden: true})))
 
-	logOf := func(p *person) string {
-		out := ""
-		for _, r := range must(p.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: e.GetId()}))).GetRounds() {
-			out += jsonOf(r)
-		}
-		return out
-	}
+	logOf := func(p *person) string { return combatLogOf(t, w, p, e.GetId()) }
 	before := map[*person]string{w.ana: logOf(w.ana), w.caio: logOf(w.caio)}
 	for target, list := range map[string][]string{npc: {pens, toren}, hidden: {pens}} {
 		must(m.combat.SetCombatantCover(ctx, rq(&playv1.SetCombatantCoverRequest{
@@ -54,20 +33,7 @@ func TestWhoStandsBesideWhomInACombatWithoutAMap(t *testing.T) {
 		})))
 	}
 
-	// besideOf is what the person reads, by combatant; new marks are the master's.
-	besideOf := func(p *person) map[string][]string {
-		out := map[string][]string{}
-		enc := must(p.combat.GetEncounter(ctx, rq(&playv1.GetEncounterRequest{CampaignId: w.campaign}))).GetEncounter()
-		for _, c := range enc.GetCombatants() {
-			if len(c.GetBesideIds()) > 0 {
-				out[c.GetId()] = c.GetBesideIds()
-			}
-			if p != m && len(c.GetBesideNewIds()) > 0 {
-				t.Errorf("%s reads beside_new_ids on %s", p.name, c.GetId())
-			}
-		}
-		return out
-	}
+	besideOf := func(p *person) map[string][]string { return besideRead(t, w, p) }
 	if got := besideOf(m); len(got[npc]) != 2 || len(got[pens]) != 2 {
 		t.Fatalf("the master reads %v, so the scan proves nothing", got)
 	}
@@ -92,4 +58,54 @@ func TestWhoStandsBesideWhomInACombatWithoutAMap(t *testing.T) {
 		t.Errorf("left_ids of her movement = %v, want the seen creature alone", res.GetLeftIds())
 	}
 	requireClean(t, w.ana.name, "her movement's answer", jsonOf(res), []string{hidden, "besideNewIds"})
+}
+
+// startBesideFight starts the combat without a map with the two NPCs, Pensantus first in the order. The ids
+// are the combatants', by character.
+func startBesideFight(t *testing.T, w *world, seen, unseen *charactersv1.Character) (*playv1.Encounter, map[string]string) {
+	t.Helper()
+	ctx, m := t.Context(), w.master
+	e := must(m.combat.StartEncounter(ctx, rq(&playv1.StartEncounterRequest{
+		CampaignId: w.campaign, IdempotencyKey: newKey(), Name: "Emboscada", Mode: playv1.EncounterMode_ENCOUNTER_MODE_THEATRE,
+		Participants: []*playv1.Participant{{CharacterId: seen.GetId()}, {CharacterId: unseen.GetId()}},
+	}))).GetEncounter()
+	ids := map[string]string{}
+	for _, c := range e.GetCombatants() {
+		ids[c.GetCharacterId()] = c.GetId()
+		face := int32(1)
+		if c.GetCharacterId() == w.pens.GetId() {
+			face = 20
+		}
+		must(m.combat.SubmitInitiative(ctx, rq(&playv1.SubmitInitiativeRequest{
+			CampaignId: w.campaign, EncounterId: e.GetId(), CombatantId: c.GetId(), IdempotencyKey: newKey(),
+			Roll: &playv1.SubmitInitiativeRequest_D20Face{D20Face: face},
+		})))
+	}
+	return e, ids
+}
+
+// combatLogOf is the combat's log as the person reads it.
+func combatLogOf(t *testing.T, w *world, p *person, encounter string) string {
+	t.Helper()
+	out := ""
+	for _, r := range must(p.combat.ListCombatLog(t.Context(), rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: encounter}))).GetRounds() {
+		out += jsonOf(r)
+	}
+	return out
+}
+
+// besideRead is what the person reads of who stands beside whom, by combatant; new marks are the master's.
+func besideRead(t *testing.T, w *world, p *person) map[string][]string {
+	t.Helper()
+	out := map[string][]string{}
+	enc := must(p.combat.GetEncounter(t.Context(), rq(&playv1.GetEncounterRequest{CampaignId: w.campaign}))).GetEncounter()
+	for _, c := range enc.GetCombatants() {
+		if len(c.GetBesideIds()) > 0 {
+			out[c.GetId()] = c.GetBesideIds()
+		}
+		if p != w.master && len(c.GetBesideNewIds()) > 0 {
+			t.Errorf("%s reads beside_new_ids on %s", p.name, c.GetId())
+		}
+	}
+	return out
 }
