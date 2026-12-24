@@ -383,6 +383,8 @@
             (releaseChange)="aim.setPick(row, $event)"
             [plan]="aim.planOf(row)"
             (planChange)="aim.setPlan(row, $event)"
+            [distances]="aim.distancesOf(row)"
+            (distancesChange)="aim.setDistances(row, $event)"
           />
         }
         <div class="btns">

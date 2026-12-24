@@ -25,11 +25,13 @@ import { ReleaseWatch } from '../../../../core/combat/release-watch';
 import { moveOffText } from '../../../../core/combat/release-text';
 import { readiedRefusalText } from '../../../../core/combat/readied-refusal';
 import type { AimNeed } from '../../../../core/combat/readied-aim';
+import { type DistanceRow, distanceLineId } from '../../../../core/combat/reach-mark';
 import type { ReactionAnswer } from '../../../../core/combat/combat-client-types';
 import {
   NO_PICK,
   type ReleasePick,
   type ReleasePlan,
+  aimedRows,
   aimedUse,
   releaseComplete,
   releaseMapNotice,
@@ -140,6 +142,17 @@ export class ReadiedWindowSheet {
   /** A held spell's pick (the darts dealt, the creatures ticked) and what the options say it asks. */
   protected readonly release = signal<ReleasePick>(NO_PICK);
   protected readonly plan = signal<ReleasePlan | null>(null);
+  /** Without a map: how far each creature of the list is, as the list shows it. */
+  protected readonly distances = signal<ReadonlyMap<string, DistanceRow>>(new Map());
+  private readonly aimed = computed(() =>
+    aimedRows(this.plan(), this.release(), this.target(), this.distances()),
+  );
+  /** A player's choice does not reach: the use is off, described by its line. */
+  protected readonly refused = computed(() => this.aimed().find(([, r]) => r.refused)?.[0]);
+  protected readonly refusedLine = computed(() => {
+    const id = this.refused() ?? this.aimed().find(([, r]) => r.mark)?.[0];
+    return id ? distanceLineId(id) : null;
+  });
 
   /** "Atacar o Zumbi 1" once a creature is chosen; "Atacar" before it. */
   protected readonly useLabel = computed(() => {
@@ -337,13 +350,13 @@ export class ReadiedWindowSheet {
 
   /** "Atacar o Zumbi 1" or "Deixar passar": the answer to the window. */
   protected async answer(use: boolean): Promise<void> {
-    if (this.busy() || (use && !this.ready())) {
+    if (this.busy() || (use && (!this.ready() || this.refused()))) {
       return;
     }
     const answer: ReactionAnswer | null = !use
       ? { use }
       : this.aims
-        ? aimedUse(this.plan(), this.release(), this.target())
+        ? aimedUse(this.plan(), this.release(), this.target(), this.distances())
         : { use };
     if (!answer) {
       return;
@@ -362,6 +375,7 @@ export class ReadiedWindowSheet {
           window: this.data.window,
           answer,
           key: this.key.keyFor({ window: this.data.window.id, answer }),
+          beyondFt: (id) => this.distances().get(id)?.beyondFt,
         },
       );
       if (res === RULE_CANCELLED) {

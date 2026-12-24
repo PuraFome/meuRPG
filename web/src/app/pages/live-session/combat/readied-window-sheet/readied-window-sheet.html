@@ -41,6 +41,7 @@
           [(target)]="target"
           [(release)]="release"
           [(plan)]="plan"
+          [(distances)]="distances"
           (touched)="choosing()"
         />
       }
@@ -119,7 +120,9 @@
             matButton="filled"
             type="button"
             class="pair__btn"
-            [disabled]="!ready() || busy()"
+            [class.pair__btn--off]="refused()"
+            [attr.aria-describedby]="refusedLine()"
+            [disabled]="!ready() || busy() || !!refused()"
             disabledInteractive
             (click)="answer(true)"
           >

@@ -1,5 +1,6 @@
 import {
   AreaPlacement,
+  type AttackDistance,
   type GetTurnOptionsResponse,
   type ReadiedAction,
   ReadiedKind,
@@ -189,12 +190,33 @@ export function aimedUse(
   plan: ReleasePlan | null,
   pick: ReleasePick,
   target: string | null,
+  distances: ReadonlyMap<string, { readonly value: AttackDistance }> = new Map(),
 ): ReactionAnswer | null {
   if (!plan) {
-    return { use: true, ...(target ? { creatureIds: [target] } : {}), die: { inApp: true } };
+    const far = target ? distances.get(target)?.value : undefined;
+    return {
+      use: true,
+      ...(target ? { creatureIds: [target] } : {}),
+      ...(far ? { distance: far } : {}),
+      die: { inApp: true },
+    };
   }
-  const targets = releaseTargets(plan, pick);
+  const targets = releaseTargets(plan, pick)?.map((t) => {
+    const distance = distances.get(t.combatantId)?.value;
+    return distance ? { ...t, distance } : t;
+  });
   return targets
     ? { use: true, ...(targets.length > 0 ? { targets } : {}), die: { inApp: true } }
     : null;
+}
+
+/** The distance rows of the creatures the answer goes to: the one picked, or the held spell's. */
+export function aimedRows<T>(
+  plan: ReleasePlan | null,
+  pick: ReleasePick,
+  target: string | null,
+  rows: ReadonlyMap<string, T>,
+): readonly (readonly [string, T])[] {
+  const ids = !plan ? [target ?? ''] : (releaseTargets(plan, pick) ?? []).map((t) => t.combatantId);
+  return [...rows].filter(([id]) => ids.includes(id));
 }

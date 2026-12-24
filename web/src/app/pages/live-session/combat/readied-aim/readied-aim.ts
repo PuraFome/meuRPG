@@ -2,15 +2,18 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   inject,
   input,
   model,
   type OnInit,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 
 import type {
+  AttackDistance,
   Encounter,
   GetTurnOptionsResponse,
   ReadiedAction,
@@ -19,7 +22,14 @@ import { dealOne, pickLimit } from '../../../../core/combat/cast-flow';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { isPlayer } from '../../../../core/combat/combat-view';
 import { isCreature } from '../../../../core/combat/creature-names';
-import { type AimNeed, type ReadiedAim, readiedAim } from '../../../../core/combat/readied-aim';
+import { type DistanceRow, distanceLineId } from '../../../../core/combat/reach-mark';
+import {
+  type AimNeed,
+  type AimPicks,
+  type ReadiedAim,
+  readiedAim,
+  readiedDistances,
+} from '../../../../core/combat/readied-aim';
 import {
   NO_PICK,
   type ReleasePick,
@@ -28,6 +38,7 @@ import {
   releaseToggled,
 } from '../../../../core/combat/readied-release';
 import { CastTargets } from '../cast-sheet/cast-targets';
+import { DistanceRowView } from '../distance-row/distance-row';
 import { ResourcePick } from '../resource-pick/resource-pick';
 
 /**
@@ -40,7 +51,7 @@ import { ResourcePick } from '../resource-pick/resource-pick';
 @Component({
   selector: 'app-readied-aim',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ResourcePick, CastTargets],
+  imports: [ResourcePick, CastTargets, DistanceRowView],
   styleUrls: ['../resource-pick/resource-sheet.scss'],
   template: `
     @if (need() === 'failed') {
@@ -59,6 +70,8 @@ import { ResourcePick } from '../resource-pick/resource-pick';
           [creatures]="creatures()"
           (toggle)="touch(); release.set(toggled(release(), $event))"
           (deal)="touch(); release.set(dealt(release(), $event.id, $event.delta))"
+          [distances]="distances()"
+          (distancePick)="pickDistance($event.id, $event.distance)"
         />
         @if (status()) {
           <p class="small" role="status">{{ status() }}</p>
@@ -70,8 +83,9 @@ import { ResourcePick } from '../resource-pick/resource-pick';
         [rows]="aim().rows"
         [chosen]="target()"
         empty="Não há ninguém para escolher."
-        (pick)="touch(); target.set($event)"
+        (pick)="touch(); choose($event)"
       />
+      <app-distance-row [row]="targetRow()" [name]="targetName()" [lineId]="lineId(target() ?? '')" (picked)="pickDistance(target() ?? '', $event)" />
     }
   `,
 })
@@ -91,6 +105,8 @@ export class ReadiedAimList implements OnInit {
   readonly release = model<ReleasePick>(NO_PICK);
   /** What the options say of the held spell, once read: the parent builds the answer with it. */
   readonly plan = model<ReadiedAim['plan']>(null);
+  /** Without a map: how far each target of the list is, as the screen shows it; the parent sends it with the answer. */
+  readonly distances = model<ReadonlyMap<string, DistanceRow>>(new Map());
   /** The first time the one answering touches the list (a creature, a dart): the parent tells the table they are choosing. Once. */
   readonly touched = output<void>();
   private told = false;
@@ -103,6 +119,35 @@ export class ReadiedAimList implements OnInit {
       ? readiedAim(res, this.readied(), this.encounter(), this.reactorId(), this.master())
       : { need: 'loading', rows: [], legend: '', chosen: null, plan: null };
   });
+  private readonly picked = signal<AimPicks>({});
+  private readonly rows = computed<ReadonlyMap<string, DistanceRow>>(() => {
+    const res = this.result();
+    return res ? readiedDistances(res, this.readied(), this.master(), this.picked()) : new Map();
+  });
+  protected readonly targetRow = computed(() => this.rows().get(this.target() ?? '') ?? null);
+  protected readonly targetName = computed(
+    () => this.encounter()?.combatants.find((c) => c.id === this.target())?.label ?? '',
+  );
+  protected readonly lineId = distanceLineId;
+
+  /** Another creature opens its own choice anew. */
+  protected choose(id: string): void {
+    this.picked.set({});
+    this.target.set(id);
+  }
+
+  protected pickDistance(id: string, distance: AttackDistance): void {
+    this.touch();
+    this.picked.update((m) => ({ ...m, [id]: distance }));
+  }
+
+  constructor() {
+    effect(() => {
+      const rows = this.rows();
+      untracked(() => this.distances.set(rows));
+    });
+  }
+
   protected readonly status = computed(() => {
     const plan = this.aim().plan;
     return plan ? releaseStatus(plan, this.release()) : '';

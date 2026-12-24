@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import type { ReactionAnswer } from '../../../../core/combat/combat-client-types';
 import type { Encounter, ReactionWindow } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import type { AimNeed } from '../../../../core/combat/readied-aim';
+import type { DistanceRow } from '../../../../core/combat/reach-mark';
 import type { QueueRow } from '../../../../core/combat/reaction-master';
 import { ReadiedKind } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { masterRowWait } from '../../../../core/combat/readied-wait';
@@ -15,6 +16,8 @@ import {
   aimedUse,
   releaseComplete,
 } from '../../../../core/combat/readied-release';
+
+const NO_ROWS: ReadonlyMap<string, DistanceRow> = new Map();
 
 /** "Soltar por X" and "Mover por X" open the map for the master (#857, #856): the window, and the plan of a held spell (`null` for a move). */
 export interface ReleaseRequest {
@@ -31,6 +34,15 @@ export class ReadiedAimState {
   private readonly targets = signal<Readonly<Record<string, string | null>>>({});
   private readonly picks = signal<Readonly<Record<string, ReleasePick>>>({});
   private readonly plans = signal<Readonly<Record<string, ReleasePlan | null>>>({});
+  private readonly far = signal<Readonly<Record<string, ReadonlyMap<string, DistanceRow>>>>({});
+
+  distancesOf(row: Pick<QueueRow, 'window'>): ReadonlyMap<string, DistanceRow> {
+    return this.far()[row.window.id] ?? NO_ROWS;
+  }
+
+  setDistances(row: QueueRow, rows: ReadonlyMap<string, DistanceRow>): void {
+    this.far.update((m) => ({ ...m, [row.window.id]: rows }));
+  }
 
   constructor(
     private readonly encounter: () => Encounter,
@@ -138,7 +150,7 @@ export class ReadiedAimState {
       return null;
     }
     return row.readied?.aims
-      ? aimedUse(this.planOf(row), this.pickOf(row), this.targetOf(row))
+      ? aimedUse(this.planOf(row), this.pickOf(row), this.targetOf(row), this.distancesOf(row))
       : { use: true };
   }
 }
