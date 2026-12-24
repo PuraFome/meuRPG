@@ -113,8 +113,8 @@ func (d *encounterData) besideView(p *playv1.Combatant, c playdb.Combatant, v co
 }
 
 // hpUntouched are the kinds, beside the undoable ones that keep no hit points (leavesHPAlone), that
-// cannot move them: a change of one reads nothing to say who fell. An action held for a reaction and
-// replayed inside one reads its own (writeAmbient).
+// move none by themselves: nothing is read before a change of one. What it sets off reads its own: a
+// turn it passes (startTurn) and an action held for a reaction that it replays (writeAmbient).
 var hpUntouched = []string{
 	eventCoverSet, eventSideSet, eventSunlightSet, eventSurpriseSet, eventMonsterReactionSet, eventMountKindSet,
 	eventInitiativeSubmitted, eventInitiativeOrderSet, eventCombatantHiddenSet, eventCombatantsAdded, eventCombatantRemoved,

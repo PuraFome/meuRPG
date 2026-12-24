@@ -29,7 +29,7 @@ var replayRestoredBy = map[string]string{
 	"stamped":       "writeAmbient puts it back; insertEventID assigns the address of a new event and nothing writes through it",
 	"lines":         "append only during a replay: the restored header hides what it added",
 	"hpBefore":      "assigned by snapshotHP in write, before the replay: a replay only reads it",
-	"standing":      "assigned anew by a replay (a clone when it drops someone), never written through: the header brings it back",
+	"standing":      "writeAmbient puts it back on every return, without who a written event of the replay said fell (a clone); a replay only assigns a new map",
 	"hpAfter":       "assigned by withHolds, at the change's event, never written through",
 	"besideRead":    "assigned anew by storedBeside, never written through: the restored header brings the read before the replay",
 	"endedAir":      "assigned by undoInTx before anything is taken back; no replay runs in an undo and nothing writes into it",

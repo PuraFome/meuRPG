@@ -175,3 +175,38 @@ func TestBeside_AFallByVitalsThatReleasesAHeldDamageIsSaid(t *testing.T) {
 	}
 	a.wantBeside(t, "with the bard at 0 hit points", map[string][]string{"Goblin": {"Toren"}})
 }
+
+// The master's correction ends the concentration behind the saving throw a turn waited for: the turn passes outside any change to the combat,
+// and the Goblin burns at the start of its own and falls.
+func TestBeside_AFallAtTheStartOfTheTurnACorrectionPassesIsSaid(t *testing.T) {
+	t.Parallel()
+	a := fighterTable(t, "")
+	e := a.start(t, plan{
+		npcs: []*playv1.Participant{{CharacterId: a.goblin.GetId()}}, npcRolls: []int{10},
+		players: map[string]int32{"Toren": 18, "Pensantus": 2, "Brisa": 1}, reveal: []string{"Goblin"}, theatre: true,
+	})
+	a.mustBeside(t, e, "Goblin", "Brisa")
+	rounds := a.rounds(t, 10, "Toren")
+	a.mustAddEffect(t, e, holdPerson, []string{"Toren"}, func(r *playv1.AddLastingEffectRequest) {
+		rounds(r)
+		r.CasterId, r.Concentration = a.id(t, "Pensantus"), new(true)
+	})
+	if _, err := a.endTurnRaw(t, a.master, e, true); err != nil {
+		t.Fatalf("EndTurn() error = %v", err)
+	}
+	if a.windowOf(t, a.caio, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE) == nil {
+		t.Fatal("Toren's save is not asked")
+	}
+	hp, _, _ := a.hp(t, "Goblin")
+	if _, err := a.adjustHP(t, e, "Goblin", damageHP(hp-1)); err != nil {
+		t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
+	}
+	a.mustAddEffect(t, e, "effect:web-fire", []string{"Goblin"}, nil)
+	a.h.roller.queue(4, 4)
+	a.correct(t, a.pens, func(r *playv1.AdjustCharacterVitalsRequest) { r.HitPointsCurrent = new(int32(0)) })
+	if now, _, _ := a.hp(t, "Goblin"); now != 0 {
+		t.Fatalf("the Goblin has %d hit points after the turn passed, want 0", now)
+	}
+	a.heal(t, e, "Goblin")
+	a.wantBeside(t, "after the fall and the heal", map[string][]string{"Brisa": {}})
+}

@@ -125,6 +125,7 @@ func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, d
 	c.kind, c.characterID, c.warn = w.kind, nil, rulewarn.Collector{}
 	held := len(c.madeHold)
 	outer := c.standing // the replay reads its own: who fell before it is the change's to say
+	defer func() { c.standing = outer }()
 	if err := s.standingOf(ctx, c, w.kind, nil); err != nil {
 		return combatResult{}, err
 	}
@@ -153,12 +154,12 @@ func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, d
 		return combatResult{}, err
 	}
 	ev, _ = said.(actionEvent) // the same event, with who fell in it
-	c.standing = maps.Clone(outer)
-	for _, id := range fell {
-		delete(c.standing, id)
-	}
 	if err := insertEvent(ctx, c, w.kind, &w.m.UserID, nil, c.keepRules(ev)); err != nil {
 		return combatResult{}, err
+	}
+	outer = maps.Clone(outer) // written: the change does not say them again
+	for _, id := range fell {
+		delete(outer, id)
 	}
 	return combatResult{}, connect.NewError(connect.CodeUnknown, &ambientDoneError{event: ev})
 }
