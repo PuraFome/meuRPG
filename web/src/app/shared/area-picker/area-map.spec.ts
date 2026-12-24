@@ -396,6 +396,16 @@ describe('AreaMap: a sphere with squares near it (Flaming Sphere)', () => {
     expect(cellCount(el)).toBe(1);
   });
 
+  it('names the near squares in the legend from the start, so an answer never moves the map', () => {
+    const { el, pointer } = open();
+    const legend = () => plain(el.querySelector('.mr-legend')?.textContent);
+    const before = legend();
+    expect(before).toContain('A até 1,5 m da esfera');
+    pointer('pointerdown', 6, 4);
+    pointer('pointerup', 6, 4);
+    expect(legend()).toBe(before);
+  });
+
   it("draws the server's near squares as a dashed set around it, named in the legend", () => {
     const { el, fixture, pointer } = open();
     pointer('pointerdown', 6, 4);
