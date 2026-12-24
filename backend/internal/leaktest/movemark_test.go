@@ -1,0 +1,235 @@
+package leaktest
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+)
+
+// The mark a weapon cantrip leaves and the damage its bearer's move fires (#868, RN-10, RN-20). Caio is the caster's
+// player; Ana is another player, or the target's when the target is Pensantus; the table screen writes no line of an
+// effect. When Caio does not see the creature, the players read after its move what they read before it.
+
+const (
+	markChip = "Sofre dano se se mover"
+	markDice = "1d8"
+)
+
+// markedTable is a table where Toren's cantrip has hit the target, whose turn it is.
+func markedTable(t *testing.T, target string) *rollsTable {
+	t.Helper()
+	var key string
+	rt := newRollsTableWith(t, func(rt *rollsTable) {
+		w, ctx := rt.world, rt.t.Context()
+		key = must(w.master.table.CreateTableEntry(ctx, rq(&rulesv1.CreateTableEntryRequest{
+			CampaignId: w.campaign, Body: &rulesv1.CreateTableEntryRequest_TableSpell{TableSpell: &rulesv1.TableSpell{
+				NamePt: "Lâmina de Brasa", Level: 0, SchoolKey: "school:evocation",
+				CastingTime: &rulesv1.TableSpellCastingTime{Unit: rulesv1.CastingTimeUnit_CASTING_TIME_UNIT_ACTION, Amount: 1},
+				Range:       &rulesv1.TableSpellRange{Kind: rulesv1.SpellRangeKind_SPELL_RANGE_KIND_TOUCH},
+				Duration:    &rulesv1.TableSpellDuration{Kind: rulesv1.SpellDurationKind_SPELL_DURATION_KIND_INSTANTANEOUS},
+				Components:  &rulesv1.TableSpellComponents{Verbal: true},
+				ClassKeys:   []string{"class:wizard"}, DescPt: []string{"Uma magia da mesa."},
+				Target:       &rulesv1.TableSpellTarget{Kind: rulesv1.TableSpellTargetKind_TABLE_SPELL_TARGET_KIND_CREATURE},
+				WeaponAttack: &rulesv1.TableSpellWeaponAttack{OnMove: &rulesv1.TableSpellTierDamage{DamageTypeKey: "damage-type:thunder", PerTier: markDice}},
+			}},
+		}))).GetEntry().GetKey()
+		sheet := w.toren.GetSheet()
+		full := sheet.GetFull()
+		full.Classes = append(full.Classes, &charactersv1.ClassLevel{ClassKey: "class:wizard", Level: 1}) // level 5: the dice start there
+		full.CantripKeys = []string{key}
+		full.BaseScores.Intelligence = 14
+		w.toren = must(w.master.characters.UpdateCharacter(ctx, rq(&charactersv1.UpdateCharacterRequest{
+			CampaignId: w.campaign, CharacterId: w.toren.GetId(), Revision: w.toren.GetRevision(), Name: w.toren.GetName(), Sheet: sheet,
+		}))).GetCharacter()
+	})
+	rt.toTurn(labelToren)
+	hit := rt.mustAttack(rt.master, labelToren, key+"@"+dagger, target, []int32{15}, nil).GetPendingDamage()
+	rt.damage(rt.master, hit.GetId(), func(r *playv1.RollDamageRequest) {
+		r.ExtrasChosen, r.Roll = true, &playv1.RollDamageRequest_TypedSum{TypedSum: 3}
+	})
+	if target == labelPens {
+		must(rt.master.combat.ApplyPendingDamage(t.Context(), rq(&playv1.ApplyPendingDamageRequest{
+			CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), PendingDamageId: hit.GetId(), IdempotencyKey: newKey(),
+		})))
+	}
+	rt.toTurn(target)
+	return rt
+}
+
+// moveMarked walks the target one square, by its own side.
+func (rt *rollsTable) moveMarked(p *person, target string, col, row int32) {
+	must(p.combat.MoveCombatant(rt.t.Context(), rq(&playv1.MoveCombatantRequest{
+		CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), CombatantId: rt.ids[target], IdempotencyKey: newKey(), Col: col, Row: row,
+	})))
+}
+
+// effectDamageLines are the damage lines of effects p reads.
+func (rt *rollsTable) effectDamageLines(p *person) []*playv1.CombatLogEffect {
+	var out []*playv1.CombatLogEffect
+	for _, r := range rt.logOf(p).GetRounds() {
+		for _, en := range r.GetEntries() {
+			if en.GetEffect().GetChange() == playv1.CombatLogEffectChange_COMBAT_LOG_EFFECT_CHANGE_DAMAGE {
+				out = append(out, en.GetEffect())
+			}
+		}
+	}
+	return out
+}
+
+// waitingDamages are the damages still to roll p reads in the options of the combatant.
+func (rt *rollsTable) waitingDamages(p *person, label string) []*playv1.PendingDamage {
+	return slices.DeleteFunc(rt.optionsOf(p, label).GetPendingDamages(), func(d *playv1.PendingDamage) bool {
+		return d.GetStatus() != playv1.PendingDamageStatus_PENDING_DAMAGE_STATUS_AWAITING_ROLL
+	})
+}
+
+// chipsOf are the words of the target's chips as p reads them; nil when p is not sent the target.
+func (rt *rollsTable) chipsOf(p *person, target string) []string {
+	var out []string
+	for _, l := range rt.combatantOf(p, target).GetEffectLabels() {
+		out = append(out, l.GetTextPt())
+	}
+	return out
+}
+
+// screenSaysNothing checks the table screen shows the combat and nothing of the mark or its damage.
+func (rt *rollsTable) screenSaysNothing(t *testing.T, step string) {
+	t.Helper()
+	stage := must(rt.master.screen.GetTableScreen(t.Context(), rq(&playv1.GetTableScreenRequest{CampaignId: rt.campaign}))).GetStage()
+	if len(stage.GetCombat().GetOrder()) == 0 {
+		t.Fatalf("%s: the table screen shows no combat, so the scan proves nothing: %v", step, stage)
+	}
+	text := jsonOf(stage.GetCombat())
+	for _, needle := range []string{markDice, "de dano se", "se mover"} {
+		if strings.Contains(text, needle) {
+			t.Errorf("%s: the table screen says %q: %s", step, needle, text)
+		}
+	}
+}
+
+// The chip, the line and the waiting damage of a marked creature everyone sees, and of Pensantus.
+func TestTheMarkOfAMoveAndItsDamageReachWhoReadsThem(t *testing.T) {
+	for _, target := range []string{"Esqueleto", labelPens} {
+		t.Run(target, func(t *testing.T) {
+			defer func() {
+				if r := recover(); r != nil {
+					t.Fatalf("%v", r)
+				}
+			}()
+			rt := markedTable(t, target)
+			mover, col, row := rt.master, int32(5), int32(5)
+			if target == labelPens {
+				mover, col, row = rt.ana, 9, 10
+			}
+			rt.wantChips(t, target)
+			rt.screenSaysNothing(t, "marked")
+			rt.moveMarked(mover, target, col, row)
+			open := rt.wantWaitingMark(t, target)
+			rt.screenSaysNothing(t, "waiting")
+			rt.damage(rt.caio, open, func(r *playv1.RollDamageRequest) { r.Roll = &playv1.RollDamageRequest_TypedSum{TypedSum: 5} })
+			rt.wantMarkLines(t, false, 5)
+			rt.screenSaysNothing(t, "rolled")
+		})
+	}
+}
+
+// wantChips checks everyone reads the mark's chip, and that another player reads no dice on a creature of the master's.
+func (rt *rollsTable) wantChips(t *testing.T, target string) {
+	t.Helper()
+	for _, p := range []*person{rt.master, rt.caio, rt.ana} {
+		if !slices.Contains(rt.chipsOf(p, target), markChip) {
+			t.Errorf("%s reads the chips %v, want the mark's", p.name, rt.chipsOf(p, target))
+		}
+	}
+	if target != labelPens && strings.Contains(jsonOf(rt.combatantOf(rt.ana, target)), markDice) {
+		t.Errorf("Ana reads the dice of the mark: %s", jsonOf(rt.combatantOf(rt.ana, target)))
+	}
+}
+
+// wantWaitingMark checks the reads after the move and returns the waiting damage's id.
+func (rt *rollsTable) wantWaitingMark(t *testing.T, target string) string {
+	t.Helper()
+	for _, p := range []*person{rt.master, rt.caio, rt.ana} {
+		if slices.Contains(rt.chipsOf(p, target), markChip) {
+			t.Errorf("%s still reads the mark after the move", p.name)
+		}
+	}
+	rt.wantMarkLines(t, true, 0)
+	open, masters := rt.waitingDamages(rt.caio, labelToren), rt.waitingDamages(rt.master, labelToren)
+	if len(open) != 1 || len(masters) != 1 {
+		t.Fatalf("Caio reads the damages %v, the master %v, want one each", open, masters)
+	}
+	if got := rt.waitingDamages(rt.ana, labelPens); len(got) != 0 {
+		t.Errorf("Ana reads the damages %v, want none of the caster's", got)
+	}
+	return open[0].GetId()
+}
+
+// wantMarkLines checks the one damage line of the master, Caio and Ana.
+func (rt *rollsTable) wantMarkLines(t *testing.T, awaits bool, amount int32) {
+	t.Helper()
+	for _, p := range []*person{rt.master, rt.caio, rt.ana} {
+		if lines := rt.effectDamageLines(p); len(lines) != 1 || lines[0].GetAwaitsRoll() != awaits || lines[0].GetAmount() != amount {
+			t.Errorf("%s reads the damage lines %v, want one, waiting = %v, of %d", p.name, lines, awaits, amount)
+		}
+	}
+}
+
+// playersReads is what the players read of the fight: the order, the wait, the log and the caster's waiting damages.
+func (rt *rollsTable) playersReads() map[string]string {
+	out := map[string]string{}
+	for _, p := range []*person{rt.caio, rt.ana} {
+		e := rt.encounterOf(p)
+		var b strings.Builder
+		for _, c := range e.GetCombatants() {
+			b.WriteString(jsonOf(c) + "\n")
+		}
+		b.WriteString(e.GetReactionWait().GetTitlePt() + "\n" + jsonOf(rt.logOf(p)))
+		out[p.name] = b.String()
+	}
+	for _, d := range rt.waitingDamages(rt.caio, labelToren) {
+		out[rt.caio.name] += "\nwaits " + jsonOf(d)
+	}
+	return out
+}
+
+// A creature Caio does not see moves with the mark: nothing a player reads changes, waiting or rolled, and only the
+// master reads the damage and its line.
+func TestTheDamageOfAMarkOnAnUnseenCreatureReachesNoPlayer(t *testing.T) {
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("%v", r)
+		}
+	}()
+	const target = "Esqueleto"
+	rt := markedTable(t, target)
+	m := rt.master
+	must(m.combat.SetCombatantHidden(t.Context(), rq(&playv1.SetCombatantHiddenRequest{
+		CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), CombatantId: rt.ids[target], IdempotencyKey: newKey(), Hidden: true,
+	})))
+	before := rt.playersReads()
+	same := func(step string) {
+		t.Helper()
+		for who, got := range rt.playersReads() {
+			if got != before[who] {
+				t.Errorf("%s: %s reads\n%s\nand before the move\n%s", step, who, got, before[who])
+			}
+		}
+		rt.screenSaysNothing(t, step)
+	}
+	rt.moveMarked(m, target, 5, 5)
+	same("waiting")
+	open := rt.waitingDamages(m, labelToren)
+	if len(open) != 1 || len(rt.effectDamageLines(m)) != 1 {
+		t.Fatalf("the master reads the damages %v and the lines %v, want one of each, so the comparison proves nothing", open, rt.effectDamageLines(m))
+	}
+	rt.damage(m, open[0].GetId(), func(r *playv1.RollDamageRequest) { r.Roll = &playv1.RollDamageRequest_TypedSum{TypedSum: 5} })
+	same("rolled")
+	if lines := rt.effectDamageLines(m); len(lines) != 1 || lines[0].GetAmount() != 5 {
+		t.Errorf("the master reads the lines %v, want one of 5", lines)
+	}
+}
