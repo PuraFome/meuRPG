@@ -6048,7 +6048,8 @@ export enum TableEffectModifierKind {
   AC_BONUS = 2,
 
   /**
-   * Adds `value` feet to the speed, 1 to 120.
+   * Adds `value` feet to the speed, 1 to 120. In a hit_rider's `hit_effect` it may also take speed away: -5 to -60, in
+   * steps of 5.
    *
    * @generated from enum value: TABLE_EFFECT_MODIFIER_KIND_SPEED_ADD = 3;
    */

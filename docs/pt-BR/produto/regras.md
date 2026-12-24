@@ -1760,7 +1760,7 @@ Ela acaba com o turno e com o desfazer do acerto.
 Uma característica de uma vez por turno é gasta quando aplicada, não quando dispensada.
 Um movimento de 1,5 m na diagonal é um quadrado.
 
-Uma característica da mesa pode, em vez disso, descrever um efeito duradouro no alvo (condições, ou uma mudança nas jogadas dele) que acaba no próximo turno de quem atacou ou depois de algumas rodadas, com ou sem teste de resistência; cada uma é uma coisa só, o movimento ou o efeito. Esse efeito pode deixar o alvo mais lento (de 1,5 a 18 m a menos de deslocamento, como o Raio de Gelo); o deslocamento nunca fica abaixo de 0.
+Uma característica da mesa pode, em vez disso, descrever um efeito duradouro no alvo (condições, ou uma mudança nas jogadas dele) que acaba no próximo turno de quem atacou ou depois de algumas rodadas, com ou sem teste de resistência; cada oferta é uma coisa só, o movimento ou o efeito. Esse efeito pode deixar o alvo mais lento (de 1,5 a 18 m a menos de deslocamento, como o Raio de Gelo); o deslocamento nunca fica abaixo de 0.
 
 Testes: `TestACreatureRiderShowsThePlayersTheirSaveNeverTheStatBlock` em `internal/leaktest`.
 

@@ -812,7 +812,8 @@ const (
 	TableEffectModifierKind_TABLE_EFFECT_MODIFIER_KIND_ROLL_DIE TableEffectModifierKind = 1
 	// Adds a flat `value` to the armor class, 1 to 20.
 	TableEffectModifierKind_TABLE_EFFECT_MODIFIER_KIND_AC_BONUS TableEffectModifierKind = 2
-	// Adds `value` feet to the speed, 1 to 120.
+	// Adds `value` feet to the speed, 1 to 120. In a hit_rider's `hit_effect` it may also take speed away: -5 to -60, in
+	// steps of 5.
 	TableEffectModifierKind_TABLE_EFFECT_MODIFIER_KIND_SPEED_ADD TableEffectModifierKind = 3
 	// Multiplies the speed by `value` percent, 0 to 400.
 	TableEffectModifierKind_TABLE_EFFECT_MODIFIER_KIND_SPEED_MULTIPLIER TableEffectModifierKind = 4

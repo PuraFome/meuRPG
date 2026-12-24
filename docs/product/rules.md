@@ -1760,7 +1760,7 @@ It ends with the turn and with the undo of its hit.
 A feature of once a turn is spent when applied, not when declined.
 A 5 ft move on the diagonal is one square.
 
-A rider of the table's content may instead describe a lasting effect on the target (conditions, or a change to its rolls) that ends at the attacker's next turn or after some rounds, with or without a saving throw; each rider is one thing, the move or the effect. That effect may slow the target (5 to 60 ft less speed, as Ray of Frost does); speed never goes below 0.
+A rider of the table's content may instead describe a lasting effect on the target (conditions, or a change to its rolls) that ends at the attacker's next turn or after some rounds, with or without a saving throw; each offer is one thing, the move or the effect. That effect may slow the target (5 to 60 ft less speed, as Ray of Frost does); speed never goes below 0.
 
 Tests: `TestACreatureRiderShowsThePlayersTheirSaveNeverTheStatBlock` in `internal/leaktest`.
 
