@@ -133,6 +133,9 @@ enum AdvantageSourceKind {
   // hold. The line changes no mode (`effect` NORMAL). Only the master reads it: a player never learns
   // another creature's senses (RN-10, RN-20).
   ADVANTAGE_SOURCE_KIND_PERCEIVES_INVISIBLE = 121;
+  // A table feature of the roller's gives advantage on the Constitution save that keeps a concentration after damage, and on no
+  // other save. Read by who reads that save's sources: the creature's player and the master.
+  ADVANTAGE_SOURCE_KIND_CONCENTRATION_KEPT = 124;
 }
 
 // AdvantageSource is one circumstance of a roll, as the caller may read it. A

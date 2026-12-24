@@ -784,6 +784,7 @@ Until then, the others do not read the name of a concentration while it holds an
 The master's choice holds until the combat ends, through later concentrations.
 A readied spell's concentration is read only by the master and the readier's player (RN-10).
 When a concentrating character takes damage, the game asks its owner for the concentration save: Constitution against DC 10 or half the damage, whichever is higher (RN-31).
+A table feature may give advantage on that save and no other; the app applies it, and a disadvantage cancels it.
 The concentration save counts the whole blow, what the temporary hit points absorbed included.
 The log line of a concentration save names the spell to the master and the saver's own player; anyone else reads that the concentration was kept, with no name, and has no line for a failed save.
 A spell that deals two damage types gives one reminder for the cast, from the sum of what landed.

@@ -785,6 +785,7 @@ A escolha do mestre vale até o fim do combate, inclusive nas concentrações se
 A concentração de uma magia preparada é lida só pelo mestre e pelo jogador de quem a preparou (RN-10).
 Quando um personagem concentrado leva dano, o jogo pede ao dono o teste de resistência de concentração: Constituição contra CD 10 ou metade do dano, o que for maior (RN-31).
 O teste de concentração conta o golpe inteiro, inclusive o que os PV temporários absorveram.
+Uma característica da mesa pode dar vantagem nesse teste, e em nenhum outro; o app a aplica ("Manter a concentração: vantagem"), e uma desvantagem a anula.
 A linha do teste de concentração no registro diz o nome da magia ao mestre e ao jogador de quem fez o teste; os demais leem que a concentração foi mantida, sem o nome, e não têm linha de um teste que falhou.
 Uma magia que causa dois tipos de dano gera um só lembrete por conjuração, a partir da soma do que acertou.
 O cartão do mestre diz "Teste de Constituição, 22 de dano, CD 11", com o dano inteiro do golpe; ninguém mais lê a CD.

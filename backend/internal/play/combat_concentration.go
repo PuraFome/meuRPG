@@ -270,7 +270,7 @@ func concentrationRollOf(msg *playv1.ResolveConcentrationSaveRequest) (in rollIn
 // concentration. The prompt the player reads and the roll ResolveConcentrationSave makes both
 // take them from here, so the number of d20 the sheet asks for is the number the roll needs.
 func concentrationSources(creature combat.Creature) []combat.Source {
-	return combat.SaveMode(combat.SaveScene{Creature: creature, Ability: "con", EffectVisible: true})
+	return combat.SaveMode(combat.SaveScene{Creature: creature, Ability: "con", EffectVisible: true, KeepsConcentration: true})
 }
 
 // concentrationCall is a ResolveConcentrationSave request once it is read: who asks, the keys
