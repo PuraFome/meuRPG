@@ -156,7 +156,7 @@ const DOOR_OPEN = 1;
 const DOOR_BARRED = 4;
 
 /** The doors that are not open: closed, locked, barred or secret. */
-function shutDoors(layers: MapLayers | null): MapLayers['doors'] {
+function shutDoors(layers: MapLayers | null): NonNullable<MapLayers['doors']> {
   return (layers?.doors ?? []).filter((d) => d.state !== DOOR_OPEN);
 }
 

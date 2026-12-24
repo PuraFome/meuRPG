@@ -78,10 +78,10 @@ describe('edgeSquare', () => {
   it('reads a portcullis as the server does: no wall for an area, unlike a shut door', () => {
     const body = { at: { col: 6, row: 4 }, side: 2, held: blockSquares({ col: 6, row: 4 }, 2) };
     const east = { dx: 1, dy: 0 } as const;
-    const from = (state: number) =>
+    const from = (state: 2 | 3 | 4 | 5) =>
       edgeSquare(body, east, layers({ doors: [{ col: 7, row: 4, state, axis: 'v' }] }));
     expect(from(4)).toEqual({ col: 7, row: 4 });
-    for (const shut of [2, 3, 5]) {
+    for (const shut of [2, 3, 5] as const) {
       expect(from(shut)).toEqual({ col: 7, row: 5 });
     }
   });
