@@ -160,7 +160,8 @@ test(
       });
       expect(started.ok(), await started.text()).toBeTruthy();
       await openSessionPage(p, campaignId);
-      await beginTheatreRPC(m, table, (await started.json()).encounter, { Toren: 20, Goblin: 5 });
+      const begun = await beginTheatreRPC(m, table, (await started.json()).encounter, { Toren: 20, Goblin: 5 });
+      await waitForEncounterRevision(p, begun);
       await p.setViewportSize({ width: 390, height: 640 });
       await p.getByRole('button', { name: 'Atacar com Arco longo' }).first().click();
       await p.getByRole('radiogroup').getByText('Goblin', { exact: true }).click();
