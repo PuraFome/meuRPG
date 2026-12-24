@@ -162,7 +162,8 @@ func (d *encounterData) hitRidersView(v combatViewer, vitals map[string]*playv1.
 		// Only the master and the attacker's own player see the offer, and only on a target they see; a
 		// creature's rider and a reminder are the master's alone.
 		mayRead := v.master || (v.owns(a) && !masterRider(r.Kind))
-		if !okA || !okT || a.Defeated || !mayRead || !v.sees(t) {
+		// A reminder stays when its attacker falls: what the text says still holds.
+		if !okA || !okT || (a.Defeated && r.Kind != riderReminder) || !mayRead || !v.sees(t) {
 			continue
 		}
 		out = append(out, offerProto(r, a, t, vitals))

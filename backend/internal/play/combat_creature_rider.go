@@ -47,7 +47,7 @@ func (s *Service) offerCreatureRider(ctx context.Context, c *combatTx, target pl
 	// A target the hit downed or defeated has no save to ask.
 	card, reminder := statblock.AfterHit(plan, d.hit.After != nil && (d.hit.After.HP == 0 || d.hit.After.Defeated))
 	switch {
-	case card && !isCreature(target): // a character's creature is offered no card (#1145)
+	case card:
 		return s.insertHitOffer(ctx, c, riderCreature, attacker, target, plan, d.pending.ID)
 	case reminder:
 		return s.insertHitOffer(ctx, c, riderReminder, attacker, target, plan, d.pending.ID)
