@@ -658,6 +658,7 @@ func (s *Service) sceneActionViews(ctx context.Context, v *sceneViewing) ([]*pla
 		view := &playv1.SceneActionView{
 			Id: a.ID, Key: a.Key, Name: a.Name, CheckName: s.roster.SceneCheckName(a.Key),
 			MaxAttempts: clamp32(a.MaxAttempts, 0, maxSceneAttempts), Hidden: a.Hidden,
+			NotBySight: v.master && a.NotBySight,
 		}
 		if v.sees {
 			view.Dc = clamp32(a.DC, 0, maxSceneDC)

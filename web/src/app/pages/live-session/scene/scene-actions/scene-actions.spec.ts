@@ -65,6 +65,14 @@ describe('SceneActions ("Ações e rolagens", C3-01)', () => {
     expect(flat(rows(el)[2].querySelector('.sa__line'))).toBe('Adestrar Animais·sem limite');
   });
 
+  it('tags an action whose check is by hearing or smell, and no other', () => {
+    const scene = masterScene([]);
+    scene.actions[0].notBySight = true;
+    const { el } = setup(scene);
+    const tags = rows(el).map((r) => flat(r.querySelector('.mr-tag')) ?? '');
+    expect(tags).toEqual(['Pela audição ou pelo olfato', '', '', '', '']);
+  });
+
   describe('the eye of an action (RN-10)', () => {
     const eye = (el: HTMLElement, title: string) =>
       el.querySelector<HTMLButtonElement>(`button[aria-label$="${title} dos jogadores"]`)!;
