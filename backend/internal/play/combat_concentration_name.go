@@ -46,15 +46,24 @@ func nameSeenByPlayers(c playdb.Combatant, states []playdb.CombatantState) bool 
 	if c.ConcentrationNameSeen != nil {
 		return *c.ConcentrationNameSeen
 	}
-	return c.Side == sidePartyKey && !holdsHiddenEffect(states, c.ID)
+	return c.Side == sidePartyKey && !holdsHiddenEffect(states, c)
 }
 
 // holdsHiddenEffect says the caster's concentration holds an effect the master hid from the players. An effect
 // only its bearer's player reads is not a hidden one.
-func holdsHiddenEffect(states []playdb.CombatantState, casterID string) bool {
+func holdsHiddenEffect(states []playdb.CombatantState, caster playdb.Combatant) bool {
 	return slices.ContainsFunc(states, func(st playdb.CombatantState) bool {
-		return isEffect(st) && st.Concentration && !st.PlayerVisible && conv.OrZero(st.SourceID) == casterID
+		return isEffect(st) && st.Concentration && !st.PlayerVisible && effectOfCaster(st, caster)
 	})
+}
+
+// effectOfCaster says the effect is of the caster's concentration: by its caster, or, for an effect that keeps no
+// caster, by the spell the caster concentrates on.
+func effectOfCaster(st playdb.CombatantState, caster playdb.Combatant) bool {
+	if st.SourceID != nil {
+		return *st.SourceID == caster.ID
+	}
+	return caster.ConcentrationSpell != nil && conv.OrZero(st.SourceKey) == *caster.ConcentrationSpell
 }
 
 // SetConcentrationNameSeen implements playv1connect.CombatServiceHandler.
