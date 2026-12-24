@@ -375,13 +375,30 @@ It is refused as an opportunity attack, with the extra action of Haste and in ar
 A hit adds the spell's dice of the character's level (`CantripAdds.Hit`) as an automatic part whose key is the spell's (`Attack.CantripHit`), of the spell's damage type: it takes its own resistance, doubles on a critical hit under the table's rule, and takes a typed sum of its own with physical dice.
 With no dice at the level there is no part, and a miss adds nothing.
 The table's damage rerolls and minimums read it like any other die of the roll, and the source of the whole roll for resistances is the weapon.
-`on_move` is not rolled.
+`on_move` is not rolled with the attack: it is a mark on whoever the attack hits ([The mark of a move](#the-mark-of-a-move)).
 A readied one is released as this attack ([Readying](readying.md)).
 
 The log's attack line names the cantrip and the weapon to whoever reads it; a viewer who does not see the attacker or the target gets no line, as for a plain weapon attack.
 The dice and the parts of the damage are the master's and the attacker's player's.
 The table screen names no table spell (`tvline`).
 A reaction's prompt reads the attack's key and name (`ReactionTrigger`) for the master; a viewer who does not see the attacker is told no key and no name of the attack.
+
+### The mark of a move
+
+A hit of a cantrip with `on_move` leaves a lasting effect of the spell on the target (`landMoveMark`), once no reaction can stop the hit.
+Its modifier `on_move_damage` keeps the dice of the caster's level at that moment, and there is no mark when the level gives none.
+It lasts until the start of the caster's next turn, and its group is the hit's pending damage, so a Shield that stops the hit and the undo of the attack take it.
+Who sees the creature reads "Sofre dano se se mover" on it; the dice are on the card of the master and of the creature's own player.
+A second hit of the same caster renews the mark, and the marks of two casters both stay.
+
+The mark fires once, after the move is written, when the creature spends movement of its own to leave its square: a walk, a flight, a swim, a crawl, a long jump or a readied move on the map, and any `SpendMovement` but a high jump with no map.
+A push, a pull, a fall, a teleport, a drag, a ride, a forced move, the master's placement out of the creature's turn, standing up, a legendary move and a high jump do not fire it.
+A marked mount fires its own mark, not its rider's.
+The opportunity offers and the reaction windows of the same move are opened first, then the marks fire, then the areas catch the creature.
+The mark leaves the creature and [its damage waits](spell-zones.md#a-damage-that-waits).
+
+When the caster's player does not see the creature where the move ends, the damage is the master's alone: it has no attacker, holds no turn, and no player is sent it or its line.
+The mark leaves the creature here too, and no player is sent a creature they do not see.
 
 ### The second creature
 

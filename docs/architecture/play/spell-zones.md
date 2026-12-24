@@ -74,6 +74,8 @@ A catch that asks no save goes with the movement that opened it ([A damage that 
 ## A damage that waits
 
 A zone that asks no save opens a pending damage and writes its line before the roll (`catchWithoutSave`).
+The [mark of a move](attacks-and-damage.md#the-mark-of-a-move) opens its damage the same way (`openWaitingDamage`).
+The damage of a mark on a creature the caster's player does not see has no attacker: only the master lists and rolls it.
 The line is `spell_zone_triggered` with change `damage` and the pending damage in the event (`zoneDamageLine`).
 The log sets `CombatLogEffect.awaits_roll` on it until the damage is rolled.
 Whoever rolls the caster's damage may roll it on anyone's turn.

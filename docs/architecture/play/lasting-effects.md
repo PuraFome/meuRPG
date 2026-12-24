@@ -122,6 +122,12 @@ A charm states no duration: it takes the spell's own time, as every effect does 
 `per_target` gives each creature an effect of its own, so the master ends one alone.
 The save a damage asks again has advantage when the row says `damage_advantage` (Hideous Laughter).
 
+## The mark of a move
+
+A weapon attack cantrip may leave a mark that no definition describes: the row has the spell's key, a label and one `on_move_damage` modifier.
+The spell's other casters keep their own (`effectSpec.eachCaster`).
+It is spent by the creature's own move ([The mark of a move](attacks-and-damage.md#the-mark-of-a-move)); the move's event keeps the row, so its undo puts it back.
+
 ## What a player may read
 
 The area a spell keeps on the map (Spirit Guardians, Moonbeam, Cloudkill, Web, Grease, Entangle, Fog Cloud, Darkness, Stinking Cloud, Silence, Spike Growth, Wall of Fire) is not an effect on a creature; it is a zone with its own table and hooks, and the concentration, the clock and the web's effect it shares with the effects are described in [Spell zones](spell-zones.md).
