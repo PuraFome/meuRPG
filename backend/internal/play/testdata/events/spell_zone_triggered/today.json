@@ -1423,5 +1423,17 @@
   "rules_cover_seen_by": [
     "x"
   ],
-  "rule_breaker_id": "x"
+  "rule_breaker_id": "x",
+  "ended_holds": [
+    {
+      "GrappledID": "x",
+      "EncounterID": "x",
+      "GrapplerID": "x",
+      "EscapeDc": 1,
+      "CreatedAt": "2026-01-02T03:04:05Z",
+      "TakenFt": 1,
+      "ActionKey": "x",
+      "Restrained": true
+    }
+  ]
 }
