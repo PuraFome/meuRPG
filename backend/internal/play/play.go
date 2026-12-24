@@ -207,7 +207,7 @@ type Service struct {
 	free freeRollDeps
 	// nudges remembers when each character was last nudged (nudge.go), in memory.
 	nudges nudge.Book
-	// msgs is what the scene's conversation needs besides the database (messages.go).
+	// msgs is what the scene's conversation needs besides the database (messages_deps.go).
 	msgs *messageDeps
 }
 

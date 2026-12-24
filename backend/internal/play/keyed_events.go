@@ -41,7 +41,7 @@ func replayCharacterEvent(done playdb.GetSessionEventByIdempotencyKeyRow, charac
 	return nil
 }
 
-// keyedEvent says whose session event a rest handler writes, under which key.
+// keyedEvent says whose session event a handler writes, under which key.
 type keyedEvent struct {
 	sessionID, kind, userID, key string
 	characterID                  *string

@@ -37,7 +37,7 @@ import (
 //     (Terrain.MoveUntil with the area as stopAt), or a jump lands in it. An NPC
 //     never fires a trap by walking. The master's move of a player's character or
 //     creature counts as a landing. MoveCombatant calls the hook (trapHook) at
-//     three points and does nothing else here.
+//     three points.
 //   - The master fires any trap by hand (PlayService.FireTrap) and picks who is
 //     caught.
 //   - The effect is rolled by the server (play/traprolls). Damage to an NPC or a
@@ -482,8 +482,6 @@ func trapDamageEventOf(d traprolls.DamageRoll) trapDamageEvent {
 		Faces: faces32(d.Faces), RollTotal: conv.Int32(d.RollTotal), Critical: d.Critical, CriticalMax: clamp32(d.CriticalMax, 0, 10000), MaxRule: d.MaxRule,
 	}
 }
-
-// ---- who a trap catches ----
 
 // inArea lists the combatants with a square of their space in the area: placed, not defeated.
 func inArea(cs []playdb.Combatant, area maplink.Trap) []playdb.Combatant {

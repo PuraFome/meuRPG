@@ -215,6 +215,18 @@ func (s *Service) rollDefender(ctx context.Context, r *answerRun, p preparedChec
 	return &contestrule.Event{Line: line, Waiting: status == contestrule.AwaitingOutcome}, nil
 }
 
+// winnerKey is a contest's winner as the table stores it.
+func winnerKey(w combat.ContestWinner) string {
+	switch w {
+	case combat.ContestInitiator:
+		return contestrule.WinnerInitiator
+	case combat.ContestDefender:
+		return contestrule.WinnerDefender
+	case combat.ContestTie:
+	}
+	return contestrule.WinnerTie
+}
+
 // answerContestTx is the whole change of RespondContest: read and validate, then the
 // deferral or the roll, then the event.
 func (s *Service) answerContestTx(ctx context.Context, c *combatTx, ans contestAnswer, held **playv1.HeldRollOffer) (actionEvent, error) {

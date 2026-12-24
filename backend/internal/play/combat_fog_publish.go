@@ -11,8 +11,6 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
 
-// ---- publishing ----
-
 // The messages of the combat's live events, built in one place so that the master's,
 // the players' and the fog's copies say the same thing.
 
@@ -118,6 +116,27 @@ func (s *Service) positionChanged(ctx context.Context, campaignID string, e play
 		}
 	}
 	s.fog.CombatMoved(ctx, campaignID, *e.MapID, c.Kind == kindNPC, *from, to)
+}
+
+// seenSpace is spreadOf for a publisher, which has no combatants at hand: they are read for a rider alone.
+func (s *Service) seenSpace(ctx context.Context, e playdb.Encounter, c playdb.Combatant) grid.Space {
+	var cs []playdb.Combatant
+	if c.MountedOnID != nil {
+		var err error
+		if cs, err = s.queries.ListCombatants(ctx, e.ID); err != nil {
+			s.logger.ErrorContext(ctx, "play: cannot read a rider's mount", "error", err)
+		}
+	}
+	return spreadOf(cs, c, false)
+}
+
+// squareOfState is the square a move event's From says the combatant stood on, nil
+// when it had none.
+func squareOfState(st *moveState) *grid.Square {
+	if st == nil || !st.Placed {
+		return nil
+	}
+	return &grid.Square{Col: int(st.Col), Row: int(st.Row)}
 }
 
 // groundNow is the terrain a moved creature of more than a square is told of by after the change (RN-10), else zero.

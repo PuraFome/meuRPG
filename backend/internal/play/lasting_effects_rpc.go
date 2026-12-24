@@ -30,7 +30,7 @@ const (
 	maxEffectRounds  = 600
 	maxEffectLabel   = 30
 	// looseConditionPrefix is the id of a condition the master marked by hand, which the table lists
-	// as an effect with no origin and no end: "condition:<combatant id>:<condition key>".
+	// as an effect with no origin and no end: "loose:<combatant id>:<condition key>".
 	looseConditionPrefix = "loose:"
 )
 

@@ -2,7 +2,7 @@
 
 `UndoLastAction(expected_event_id)` undoes one step, master only.
 It is a compensation, not an erasure: the history keeps both the action and the undo.
-The code is `combat_undo.go`, `combat_undo_kinds.go` and the `combat_undo_*.go` of the attack, the damage, the turn, the cast and the reaction.
+The code is `combat_undo.go`, `combat_undo_kinds.go` and the other `combat_undo_*.go`; the function of some kinds is in the file of their feature, and the `undoers` map names them all.
 
 The answer to a feature's offer of a push, a pull or a lasting effect (`hit_rider` of the feature kind, `riderAnswered`) is an action of its own. Its undo puts the creature back or takes the effect off (bringing back the one it replaced and any temporary hit points), opens the offer again with the ones a once-a-turn answer closed, and gives back a Legendary Resistance its save spent. The undo of the hit then takes the offer away, except when the answer was held for a Legendary Resistance: the held event stays under it and closes the chain, so the hit is not undone.
 Its undo is told to whoever was told of the answer (`publishRiderAnswered`).

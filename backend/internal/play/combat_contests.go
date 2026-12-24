@@ -95,18 +95,6 @@ func spendAction(ctx context.Context, c *combatTx, who playdb.Combatant) error {
 	return nil
 }
 
-// winnerKey is a contest's winner as the table stores it.
-func winnerKey(w combat.ContestWinner) string {
-	switch w {
-	case combat.ContestInitiator:
-		return contestrule.WinnerInitiator
-	case combat.ContestDefender:
-		return contestrule.WinnerDefender
-	case combat.ContestTie:
-	}
-	return contestrule.WinnerTie
-}
-
 // settleContest applies what a contest decided: the grapple, the escape, or the shove that
 // waits for its choice. It returns the status the contest has now and the log line (empty
 // when there is none yet).

@@ -25,8 +25,9 @@ import (
 // minutes or hours, healing between fights and the spells that last. The rules are
 // package rules's (casting time, rituals, durations) and the sheet's reads are
 // CombatRoster's (OutsideSpell, CastingOptions); this file records the casts in
-// spell_casts and applies what the server knows how to apply. The combat has its own
-// CastSpell (combat_spells.go): a character that is in a combat casts there.
+// spell_casts, and casting_effects.go applies what the server knows how to apply.
+// The combat has its own CastSpell (combat_spells.go): a character that is in a
+// combat casts there.
 
 // The kinds of session event the casts write (migration 00196). Their payloads hold
 // ids and numbers only.

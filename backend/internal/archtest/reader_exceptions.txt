@@ -110,6 +110,7 @@ internal/play/combat_hit_effects.go (*Service).hitTargetGone mint 1
 internal/play/combat_inspiration.go inspirationOfferView flag 1
 internal/play/combat_lay_on_hands.go (*Service).layOnHandsAnswer flag 1
 internal/play/combat_lay_on_hands.go layOnHandsLogView flag 2
+internal/play/combat_lay_on_hands.go touchReach flag 1
 internal/play/combat_legendary.go (*Service).creatureLimits flag 2
 internal/play/combat_legendary_resist.go refuseResistance role 1
 internal/play/combat_legendary_spend.go (*Service).legendaryCheck flag 1
@@ -250,7 +251,6 @@ internal/play/combat_reactions.go (*Service).passShield flag 2
 internal/play/combat_reactions.go (*Service).useShield flag 2
 internal/play/combat_resources.go resourceLogView flag 2
 internal/play/combat_resources.go startRefusal flag 1
-internal/play/combat_resources.go touchReach flag 1
 internal/play/combat_reveal.go (*Service).hiddenRevealsView flag 1
 internal/play/combat_reveal.go (*Service).settleHidden flag 2
 internal/play/combat_reveal.go readRevealCall role 1

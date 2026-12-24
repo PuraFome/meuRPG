@@ -28,6 +28,12 @@ const (
 	actionDisengage = "standard:disengage"
 )
 
+// The standard actions that are not taken through TakeAction.
+const (
+	standardAttack = "standard:attack"
+	standardCast   = "standard:cast-a-spell"
+)
+
 // takeActionCall is what TakeAction reads from its request, checked.
 type takeActionCall struct {
 	key, encounterID, combatantID string

@@ -233,12 +233,6 @@ func (f *takeActionFlow) healMonk(ctx context.Context, sheet link.Sheet) error {
 	return nil
 }
 
-// The standard actions that are not taken through TakeAction.
-const (
-	standardAttack = "standard:attack"
-	standardCast   = "standard:cast-a-spell"
-)
-
 // The feature actions with their own effect on the numbers (the others only
 // spend the economy and a use and go to the log). The keys are the SRD feature
 // keys ("feature:second-wind").

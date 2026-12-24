@@ -10,6 +10,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
+	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/resourcepool"
@@ -230,6 +231,51 @@ func (s *Service) layOnHandsEffect(ctx context.Context, c *combatTx, target play
 		}
 	}
 	return nil, nil
+}
+
+// touchReach checks that a player's target is within the touch's reach, as a melee
+// attack does (RN-21): on a map both stand on a square and the distance is at most 5 ft;
+// without a map (the theatre of the mind) the master judges, and the master is held to
+// nothing.
+func touchReach(c *combatTx, v combatViewer, cs []playdb.Combatant, who, target playdb.Combatant, reachFt int32) error {
+	if v.master || isTheatre(c.enc) {
+		return nil
+	}
+	if !placed(who) || !placed(target) {
+		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_NOT_PLACED, "the combatant and the target must be on the map")
+	}
+	if dist, _ := distanceFt(coverPool(cs, v), who, target); dist > reachFt {
+		return errEncounter(playv1.EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_TARGET_OUT_OF_REACH, "the target is beyond the reach",
+			func(b *playv1.EncounterBlocked) { b.MissingFt = dist - reachFt })
+	}
+	return nil
+}
+
+// creatureTypeOf is the SRD type ("undead") of a monster combatant, "" for anyone else.
+func (s *Service) creatureTypeOf(ctx context.Context, c *combatTx, target playdb.Combatant) (string, error) {
+	key := conv.OrZero(target.MonsterKey)
+	if key == "" && target.Kind == kindNPC {
+		// A monster the master added is an NPC made from a creature: its sheet knows which.
+		chars, err := s.roster.CombatCharacters(ctx, c.tx, c.session.CampaignID, []string{target.CharacterID})
+		if err != nil {
+			return "", err
+		}
+		if len(chars) > 0 {
+			key = chars[0].MonsterKey
+		}
+	}
+	if key == "" {
+		return "", nil
+	}
+	content, err := s.roster.RulesContent(ctx, c.tx, c.session.CampaignID)
+	if err != nil {
+		return "", err
+	}
+	creature, ok := content.CreatureByKey(key)
+	if !ok {
+		return "", nil
+	}
+	return creature.Type, nil
 }
 
 // The cures of Lay on Hands, as an event keeps them, and the condition a poison is.

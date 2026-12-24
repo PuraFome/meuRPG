@@ -28,7 +28,7 @@ Attacks and damage are in [Attacks and damage](attacks-and-damage.md), movement 
 | `combat_warning.go`, `rulewarn` | The warning of a master's call that breaks a rule |
 | `combat_events.go`, `combat_log.go` | Event payloads and the log |
 | `combat_vitals.go` | Slots, uses and HP through `character_vitals` |
-| `combat_undo.go`, `combat_undo_kinds.go`, `combat_undo_*.go` | Undo: the call, the map of kinds, and the function of each kind |
+| `combat_undo.go`, `combat_undo_kinds.go`, `combat_undo_*.go` | Undo: the call, the map of kinds, and the functions of most kinds (the others are in the file of their feature) |
 
 `RollAttack`, `CastSpell`, `RollDamage`, `TakeAction`, `ApplyPendingDamage` and `DiscardPendingDamage` share one shape: the handler reads the request into a `*Call`, runs the transaction as a `*Flow` whose phases keep the order of the reads, the dice and the writes, and answers from a `*Out`.
 The frozen characterization tests pin that order.

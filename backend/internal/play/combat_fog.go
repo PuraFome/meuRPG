@@ -209,18 +209,6 @@ func spreadOf(cs []playdb.Combatant, c playdb.Combatant, all bool) grid.Space {
 	return space.Apply(s, c.SpaceOff)
 }
 
-// seenSpace is spreadOf for a publisher, which has no combatants at hand: they are read for a rider alone.
-func (s *Service) seenSpace(ctx context.Context, e playdb.Encounter, c playdb.Combatant) grid.Space {
-	var cs []playdb.Combatant
-	if c.MountedOnID != nil {
-		var err error
-		if cs, err = s.queries.ListCombatants(ctx, e.ID); err != nil {
-			s.logger.ErrorContext(ctx, "play: cannot read a rider's mount", "error", err)
-		}
-	}
-	return spreadOf(cs, c, false)
-}
-
 // unseenFor lists the NPC combatants the player does not see. Players' characters
 // and creatures are never in it (D6).
 func (f *fogSight) unseenFor(userID string, cs []playdb.Combatant) map[string]bool {
@@ -337,8 +325,6 @@ func (s *Service) actorSightFor(ctx context.Context, m authz.Membership, enc pla
 	return s.viewerWith(ctx, authz.Membership{CampaignID: m.CampaignID, UserID: *actor.UserID, Role: authz.RolePlayer}, enc, cs)
 }
 
-// ---- the move: what a player plans on ----
-
 // knownTerrain is the terrain the player knows of the map (the squares they see now
 // or remember), or nil for the master and for a map without the fog: they plan on
 // the real terrain.
@@ -367,15 +353,6 @@ func planOn(v combatViewer, actual grid.Terrain, known *grid.Terrain) grid.Terra
 		return actual.ForPlayers()
 	}
 	return *known
-}
-
-// squareOfState is the square a move event's From says the combatant stood on, nil
-// when it had none.
-func squareOfState(st *moveState) *grid.Square {
-	if st == nil || !st.Placed {
-		return nil
-	}
-	return &grid.Square{Col: int(st.Col), Row: int(st.Row)}
 }
 
 // viewerAfter is the viewer to build a change's answer with.

@@ -176,7 +176,7 @@ func (s *Service) adjustWrite(ctx context.Context, tx pgx.Tx, h *hints, session 
 		}
 	}
 	// Damage outside a combat asks the Constitution save of a spell the character
-	// concentrates on (casting.go).
+	// concentrates on (casting_combat.go).
 	if run.check, err = s.concentrationAfter(ctx, tx, q, session, h, call.m, before, adjusted); err != nil {
 		return err
 	}
