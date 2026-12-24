@@ -1157,7 +1157,7 @@ async function scanCastResult(browser: Browser, colorScheme: 'light' | 'dark'): 
     const table = await tableForCombat(m, p, `Acessibilidade resultado da conjuração ${Date.now()}`, true, true, { build: druid, sheet });
     campaignId = table.campaignId;
     const faces = { Sálvia: 20, 'Capitão Goblin': 15, 'Goblin 1': 5, 'Goblin 2': 4, Zumbi: 12, 'Arbusto desperto': 13, 'Árvore desperta': 17 };
-    const squares = { ...attackCombatSquares, Sálvia: [8, 8] as [number, number], Zumbi: [9, 8] as [number, number], 'Arbusto desperto': [7, 8] as [number, number], 'Árvore desperta': [7, 9] as [number, number] };
+    const squares = { ...attackCombatSquares, Sálvia: [8, 8] as [number, number], Zumbi: [9, 8] as [number, number], 'Arbusto desperto': [7, 8] as [number, number], 'Árvore desperta': [6, 9] as [number, number] };
     await beginAttackCombatRPC(m, table, faces, squares, [], ['monster:zombie', 'monster:awakened-shrub', 'monster:awakened-tree']);
     await adjustVitalsRPC(m, campaignId, table.characterId, { hitPointsCurrent: 20 });
     await openSessionPage(m, campaignId);

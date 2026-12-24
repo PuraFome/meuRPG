@@ -53,7 +53,7 @@ import { waitForEncounterRevision } from './revision-support';
 import { setConditionsRPC } from './favor-support';
 import { expectScreenPasses, open, sizeOf } from './a11y-support';
 import { setExhaustionRPC } from './effects-support';
-import { combatant, corridor, holdOver, moverAsHorse, openMasterMap, passage, plate, spaceStatus, spaceTable, squeezedLegend, type Cell } from './space-support';
+import { combatant, corridor, holdOver, moverAsHorse, openMasterMap, passage, plate, spaceAlert, spaceStatus, spaceTable, squeezedLegend, type Cell } from './space-support';
 
 /** The combat (MR-013, E6-01 to E6-16): the grid page, the start dialog, the
  * initiative of the master and of the player, the running combat for each, the
@@ -831,7 +831,7 @@ async function scanSenseReactionScreens(browser: Browser, colorScheme: 'light' |
       m,
       table,
       { Pensantus: 20, 'Capitão Goblin': 15, 'Goblin 1': 5, 'Goblin 2': 4, 'Morcego gigante': 8, Lich: 9 },
-      { ...attackCombatSquares, 'Morcego gigante': [4, 7], Lich: [8, 8] },
+      { ...attackCombatSquares, 'Morcego gigante': [3, 7], Lich: [8, 8] },
       [],
       ['monster:giant-bat', 'monster:lich'],
     );
@@ -2562,19 +2562,34 @@ test('o registro de uma chamada que passou de uma regra passa no axe e nas confe
   await scanRulesPassedLog(browser, 'dark', 390);
 });
 
-/** The master's three states of a big creature on the map, from a width where his map takes a drag: held where it fits,
- * held over a creature, then dropped where it only fits squeezing. The ogre starts at `from`. */
+/** A block of rock two squares wide on the open floor: no smaller space fits over it. */
+const rock: Cell[] = [[6, 8], [7, 8], [6, 9], [7, 9]];
+
+/** The master's states of a big creature on the map, from a width where his map takes a drag: held where it fits, over a
+ * creature, over a wall, at the edge and where it fits only squeezed, then the refusals that stay after the drop, and at
+ * last the drop where it squeezes. The ogre starts at `from`. */
 async function scanHeldSpace(m: Page, from: Cell, where: string): Promise<void> {
-  await holdOver(m, from, [10, 8]);
-  await expect(spaceStatus(m)).toContainText('Solte para colocar aqui.');
-  await expectScreenPasses(m, `Ogro segurado onde cabe ${where}`);
-  await m.keyboard.press('Escape');
-  await m.mouse.up();
-  await holdOver(m, from, [15, 7]);
-  await expect(spaceStatus(m)).toContainText('Não cabe aqui: Capitão Goblin está nesse espaço.');
-  await expectScreenPasses(m, `Ogro segurado sobre uma criatura ${where}`);
-  await m.keyboard.press('Escape');
-  await m.mouse.up();
+  const refusedBy = { creature: 'Não cabe aqui: Capitão Goblin está nesse espaço.', wall: 'Não cabe aqui: há uma parede nesse espaço.' };
+  const held: [string, Cell, string][] = [
+    ['onde cabe', [10, 8], 'Solte para colocar aqui.'],
+    ['sobre uma criatura', [15, 7], refusedBy.creature],
+    ['sobre uma parede', [6, 8], refusedBy.wall],
+    ['na borda do mapa', [18, 3], 'encosta na borda do mapa.'],
+    ['onde só cabe espremido', [13, 4], 'Aqui só cabe espremendo-se.'],
+  ];
+  for (const [state, at, line] of held) {
+    await holdOver(m, from, at);
+    await expect(spaceStatus(m)).toContainText(line);
+    await expectScreenPasses(m, `Ogro segurado ${state} ${where}`);
+    await m.keyboard.press('Escape');
+    await m.mouse.up();
+  }
+  for (const [by, at, line] of [['uma criatura', [15, 7], refusedBy.creature], ['uma parede', [6, 8], refusedBy.wall]] as [string, Cell, string][]) {
+    await holdOver(m, from, at);
+    await m.mouse.up();
+    await expect(spaceAlert(m)).toContainText(line);
+    await expectScreenPasses(m, `Ogro recusado sobre ${by}, depois de solto ${where}`);
+  }
   await holdOver(m, from, [13, 4]);
   await m.mouse.up();
   await expect(spaceStatus(m)).toContainText('Ogro: Espremido.');
@@ -2587,7 +2602,7 @@ async function scanSpaceScreens(browser: Browser, colorScheme: 'light' | 'dark',
   const viewport = sizeOf(width);
   const where = `(${colorScheme}, ${width}px)`;
   const mouth: Cell = [13, 6];
-  const t = await spaceTable(browser, 'Acessibilidade espaço', { walls: corridor, at: { Ogro: mouth }, viewport, colorScheme });
+  const t = await spaceTable(browser, 'Acessibilidade espaço', { walls: [...corridor, ...rock], at: { Ogro: mouth }, viewport, colorScheme });
   try {
     const { m, campaignId } = t;
     await openMasterMap(m, campaignId, width);
@@ -2616,7 +2631,7 @@ async function scanSpaceScreens(browser: Browser, colorScheme: 'light' | 'dark',
   }
 }
 
-for (const [scheme, width] of [['light', 1280], ['dark', 390], ['dark', 1280], ['light', 390]] as const) {
+for (const [scheme, width] of [['light', 1280], ['dark', 390], ['dark', 1280], ['light', 390], ['light', 768], ['dark', 768]] as const) {
   test(`o espaço de uma criatura grande passa no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@MR-034'] }, async ({ browser }) => {
     test.setTimeout(300_000);
     await scanSpaceScreens(browser, scheme, width);
