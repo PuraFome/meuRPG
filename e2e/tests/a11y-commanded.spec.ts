@@ -24,6 +24,22 @@ function squareFarFrom(enc: Encounter, label: string, squares: number): { col: n
   throw new Error(`no floor square ${squares} away from ${label}`);
 }
 
+// On a phone the creature's bar stands above the session's pinned tabs: its button is whole over them and takes the tap.
+async function expectBarAboveTabs(page: Page): Promise<void> {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const end = page.locator('app-creature-bar').getByRole('button', { name: 'Encerrar turno' });
+  const nav = page.getByRole('navigation', { name: 'Seções da sessão' });
+  await expect(end).toBeVisible();
+  await expect(nav).toBeVisible();
+  const [button, tabs] = await Promise.all([end.boundingBox(), nav.boundingBox()]);
+  expect(button!.y + button!.height).toBeLessThanOrEqual(tabs!.y);
+  const takesTap = await end.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  });
+  expect(takesTap, 'the element at the button\'s centre belongs to the button').toBeTruthy();
+}
+
 // A creature that acts with its owner's bonus action (#874): the master's "Ordem de iniciativa" with the creature under its
 // owner, the owner's tab with the row that opens the creature, the creature's page free and commanded, the master's "Ordem"
 // with its row open, another player's order (the strip below 1280 px), the master acting for the owner with the warning on
@@ -67,6 +83,7 @@ async function scanCommandedScreens(browser: Browser, colorScheme: 'light' | 'da
       await p.getByRole('tab', { name: /^Druida/ }).click();
     });
     await tab.click();
+    await expectBarAboveTabs(p);
     await scanWidths(p, 'O canhão livre, na vez do dono', () => p.getByText('Andar ou atacar gasta a sua ação bônus.'));
     await p.getByRole('button', { name: 'Usar Sinal Luminoso: Canhão' }).click();
     await expect(tab).toContainText('Age agora');
