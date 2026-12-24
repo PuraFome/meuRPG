@@ -963,6 +963,49 @@ func (q *Queries) CloseFavorRefundPromptsOfSession(ctx context.Context, gameSess
 	return items, nil
 }
 
+const closeHitRidersOfTurn = `-- name: CloseHitRidersOfTurn :many
+WITH changed AS (
+    UPDATE hit_riders SET used = true
+    WHERE encounter_id = $1 AND attacker_id = $2 AND action_key = $3 AND turn_key = $4 AND NOT used
+    RETURNING id
+)
+SELECT id FROM changed ORDER BY id
+`
+
+type CloseHitRidersOfTurnParams struct {
+	EncounterID string
+	AttackerID  string
+	ActionKey   *string
+	TurnKey     *string
+}
+
+// A once-a-turn rider was applied: the other offers of it that the attacker has open in the turn close. The ids are
+// what the undo of the answer opens again.
+func (q *Queries) CloseHitRidersOfTurn(ctx context.Context, arg CloseHitRidersOfTurnParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, closeHitRidersOfTurn,
+		arg.EncounterID,
+		arg.AttackerID,
+		arg.ActionKey,
+		arg.TurnKey,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const closeOpenReactionWindowsOfPending = `-- name: CloseOpenReactionWindowsOfPending :exec
 UPDATE reaction_windows
 SET status = 'closed', closed_reason = 'trigger_gone', answered_at = $2::TIMESTAMPTZ
@@ -1110,10 +1153,11 @@ func (q *Queries) CopyDeathSavesToCombatant(ctx context.Context, arg CopyDeathSa
 }
 
 const countHitRidersOfPending = `-- name: CountHitRidersOfPending :one
-SELECT count(*) FROM hit_riders WHERE pending_id = $1
+SELECT count(*) FROM hit_riders WHERE pending_id = $1 AND kind IN ('creature', 'reminder')
 `
 
-// Whether the damage already opened an offer (one damage offers its rider once).
+// Whether the damage already opened a creature's rider or a reminder (one damage offers it once; a feature's offer of the
+// same hit is another).
 func (q *Queries) CountHitRidersOfPending(ctx context.Context, pendingID *string) (int64, error) {
 	row := q.db.QueryRow(ctx, countHitRidersOfPending, pendingID)
 	var count int64
@@ -2255,16 +2299,6 @@ func (q *Queries) DeleteLongRestEffectsOfCampaign(ctx context.Context, campaignI
 	return items, nil
 }
 
-const deleteOpenHitRidersOf = `-- name: DeleteOpenHitRidersOf :exec
-DELETE FROM hit_riders WHERE attacker_id = $1 AND NOT used
-`
-
-// The offers of an attacker's earlier hits go when it attacks again.
-func (q *Queries) DeleteOpenHitRidersOf(ctx context.Context, attackerID string) error {
-	_, err := q.db.Exec(ctx, deleteOpenHitRidersOf, attackerID)
-	return err
-}
-
 const deleteOpportunityOffersOfMove = `-- name: DeleteOpportunityOffersOfMove :exec
 DELETE FROM opportunity_offers
 WHERE move_id = $1
@@ -3191,7 +3225,7 @@ func (q *Queries) GetHintSeq(ctx context.Context, id string) (int64, error) {
 }
 
 const getHitRider = `-- name: GetHitRider :one
-SELECT id, encounter_id, attacker_id, target_id, kind, round, choice, used, created_at, action_key, pending_id FROM hit_riders WHERE encounter_id = $1 AND id = $2
+SELECT id, encounter_id, attacker_id, target_id, kind, round, choice, used, created_at, action_key, pending_id, turn_key FROM hit_riders WHERE encounter_id = $1 AND id = $2
 `
 
 type GetHitRiderParams struct {
@@ -3214,6 +3248,7 @@ func (q *Queries) GetHitRider(ctx context.Context, arg GetHitRiderParams) (HitRi
 		&i.CreatedAt,
 		&i.ActionKey,
 		&i.PendingID,
+		&i.TurnKey,
 	)
 	return i, err
 }
@@ -5486,6 +5521,38 @@ func (q *Queries) InsertFavorRefundPrompt(ctx context.Context, arg InsertFavorRe
 	return i, err
 }
 
+const insertFeatureHitRider = `-- name: InsertFeatureHitRider :exec
+INSERT INTO hit_riders (encounter_id, attacker_id, target_id, kind, round, created_at, action_key, pending_id, turn_key)
+VALUES ($1, $2, $3, 'feature', $4, $5, $6, $7, $8)
+`
+
+type InsertFeatureHitRiderParams struct {
+	EncounterID string
+	AttackerID  string
+	TargetID    string
+	Round       int32
+	CreatedAt   time.Time
+	ActionKey   *string
+	PendingID   *string
+	TurnKey     *string
+}
+
+// The offer a feature's push, pull or lasting effect opens on a hit (play/riders). action_key is the rider's key,
+// pending_id the hit's damage and turn_key the turn it lasts.
+func (q *Queries) InsertFeatureHitRider(ctx context.Context, arg InsertFeatureHitRiderParams) error {
+	_, err := q.db.Exec(ctx, insertFeatureHitRider,
+		arg.EncounterID,
+		arg.AttackerID,
+		arg.TargetID,
+		arg.Round,
+		arg.CreatedAt,
+		arg.ActionKey,
+		arg.PendingID,
+		arg.TurnKey,
+	)
+	return err
+}
+
 const insertGameSession = `-- name: InsertGameSession :one
 INSERT INTO game_sessions (campaign_id, session_number, started_at, create_key, create_hash)
 VALUES ($1, $2, $3, $4, $5)
@@ -5592,7 +5659,7 @@ func (q *Queries) InsertHiddenReveal(ctx context.Context, arg InsertHiddenReveal
 const insertHitRider = `-- name: InsertHitRider :one
 INSERT INTO hit_riders (encounter_id, attacker_id, target_id, kind, round, created_at, action_key, pending_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-RETURNING id, encounter_id, attacker_id, target_id, kind, round, choice, used, created_at, action_key, pending_id
+RETURNING id, encounter_id, attacker_id, target_id, kind, round, choice, used, created_at, action_key, pending_id, turn_key
 `
 
 type InsertHitRiderParams struct {
@@ -5631,6 +5698,7 @@ func (q *Queries) InsertHitRider(ctx context.Context, arg InsertHitRiderParams) 
 		&i.CreatedAt,
 		&i.ActionKey,
 		&i.PendingID,
+		&i.TurnKey,
 	)
 	return i, err
 }
@@ -6815,6 +6883,45 @@ func (q *Queries) InsertTrapPendingDamage(ctx context.Context, arg InsertTrapPen
 		&i.Figure,
 	)
 	return i, err
+}
+
+const isAtEndOfShortRest = `-- name: IsAtEndOfShortRest :one
+SELECT COALESCE((
+    SELECT r.payload ->> 'kind' = 'short' AND NOT EXISTS (
+        SELECT 1 FROM session_events AS b
+        WHERE b.game_session_id = r.game_session_id AND b.kind = 'combat_begun' AND b.seq > r.seq
+    )
+    FROM session_events AS r
+    WHERE r.game_session_id = $1 AND r.kind = 'rest_taken'
+    ORDER BY r.seq DESC
+    LIMIT 1
+), FALSE)::BOOL AS at_end
+`
+
+// Whether a short rest has just ended in the session: its latest rest is a short one and no
+// combat has begun since it (a combat still in setup has no combat_begun event).
+func (q *Queries) IsAtEndOfShortRest(ctx context.Context, gameSessionID string) (bool, error) {
+	row := q.db.QueryRow(ctx, isAtEndOfShortRest, gameSessionID)
+	var at_end bool
+	err := row.Scan(&at_end)
+	return at_end, err
+}
+
+const isCharacterRaging = `-- name: IsCharacterRaging :one
+SELECT EXISTS (
+    SELECT 1 FROM combatant_states cs
+    JOIN combatants c ON c.id = cs.combatant_id
+    JOIN encounters e ON e.id = c.encounter_id
+    WHERE c.character_id = $1 AND cs.kind = 'rage' AND e.status <> 'ended'
+)
+`
+
+// Says one of the character's combatants, in a combat that is not ended, is in a rage.
+func (q *Queries) IsCharacterRaging(ctx context.Context, characterID string) (bool, error) {
+	row := q.db.QueryRow(ctx, isCharacterRaging, characterID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const joinCombatantTurn = `-- name: JoinCombatantTurn :exec
@@ -8280,9 +8387,10 @@ func (q *Queries) ListHeldReactionHolds(ctx context.Context, encounterID string)
 }
 
 const listHitRiders = `-- name: ListHitRiders :many
-SELECT id, encounter_id, attacker_id, target_id, kind, round, choice, used, created_at, action_key, pending_id FROM hit_riders WHERE encounter_id = $1 ORDER BY created_at, id
+SELECT id, encounter_id, attacker_id, target_id, kind, round, choice, used, created_at, action_key, pending_id, turn_key FROM hit_riders WHERE encounter_id = $1 ORDER BY created_at, action_key, id
 `
 
+// Two effects of one hit have one created_at: the key of each keeps them in one order, hit after hit.
 func (q *Queries) ListHitRiders(ctx context.Context, encounterID string) ([]HitRider, error) {
 	rows, err := q.db.Query(ctx, listHitRiders, encounterID)
 	if err != nil {
@@ -8304,6 +8412,7 @@ func (q *Queries) ListHitRiders(ctx context.Context, encounterID string) ([]HitR
 			&i.CreatedAt,
 			&i.ActionKey,
 			&i.PendingID,
+			&i.TurnKey,
 		); err != nil {
 			return nil, err
 		}
@@ -10470,6 +10579,21 @@ func (q *Queries) PlayerReadsScene(ctx context.Context, arg PlayerReadsScenePara
 	return reads, err
 }
 
+const reopenHitRiders = `-- name: ReopenHitRiders :exec
+UPDATE hit_riders SET used = false, choice = NULL WHERE encounter_id = $1 AND id = ANY($2::uuid[])
+`
+
+type ReopenHitRidersParams struct {
+	EncounterID string
+	Ids         []string
+}
+
+// The undo of an answer: the offer and the ones it closed are open again.
+func (q *Queries) ReopenHitRiders(ctx context.Context, arg ReopenHitRidersParams) error {
+	_, err := q.db.Exec(ctx, reopenHitRiders, arg.EncounterID, arg.Ids)
+	return err
+}
+
 const reopenReactionWindow = `-- name: ReopenReactionWindow :exec
 UPDATE reaction_windows
 SET status = 'open', closed_reason = NULL, outcome = NULL, answered_at = NULL
@@ -12481,10 +12605,11 @@ func (q *Queries) SetPendingDamageGroupSum(ctx context.Context, arg SetPendingDa
 	return i, err
 }
 
-const setPendingDamageLanding = `-- name: SetPendingDamageLanding :exec
+const setPendingDamageLanding = `-- name: SetPendingDamageLanding :one
 UPDATE pending_damages
 SET amount = $2
 WHERE id = $1
+RETURNING id, encounter_id, attacker_id, target_id, attack_key, status, critical, dice_count, dice_sides, dice_bonus, damage_type, faces, physical, amount, created_at, resolved_at, cast_id, healing, half, applied_amount, attack_total, roll_total, attack_armor_class, trap_point_id, critical_max, critical_max_rule, taken, extra_dice, parts, part_rolls, steps, landed_before, after_steps, effect_source_key, savage_dice, counted_dice, awaited_damage_type_key, figure
 `
 
 type SetPendingDamageLandingParams struct {
@@ -12494,9 +12619,50 @@ type SetPendingDamageLandingParams struct {
 
 // The damage that lands, changed on its own: a monk's Slow Fall took points off a
 // fall (and an undo of it puts them back).
-func (q *Queries) SetPendingDamageLanding(ctx context.Context, arg SetPendingDamageLandingParams) error {
-	_, err := q.db.Exec(ctx, setPendingDamageLanding, arg.ID, arg.Amount)
-	return err
+func (q *Queries) SetPendingDamageLanding(ctx context.Context, arg SetPendingDamageLandingParams) (PendingDamage, error) {
+	row := q.db.QueryRow(ctx, setPendingDamageLanding, arg.ID, arg.Amount)
+	var i PendingDamage
+	err := row.Scan(
+		&i.ID,
+		&i.EncounterID,
+		&i.AttackerID,
+		&i.TargetID,
+		&i.AttackKey,
+		&i.Status,
+		&i.Critical,
+		&i.DiceCount,
+		&i.DiceSides,
+		&i.DiceBonus,
+		&i.DamageType,
+		&i.Faces,
+		&i.Physical,
+		&i.Amount,
+		&i.CreatedAt,
+		&i.ResolvedAt,
+		&i.CastID,
+		&i.Healing,
+		&i.Half,
+		&i.AppliedAmount,
+		&i.AttackTotal,
+		&i.RollTotal,
+		&i.AttackArmorClass,
+		&i.TrapPointID,
+		&i.CriticalMax,
+		&i.CriticalMaxRule,
+		&i.Taken,
+		&i.ExtraDice,
+		&i.Parts,
+		&i.PartRolls,
+		&i.Steps,
+		&i.LandedBefore,
+		&i.AfterSteps,
+		&i.EffectSourceKey,
+		&i.SavageDice,
+		&i.CountedDice,
+		&i.AwaitedDamageTypeKey,
+		&i.Figure,
+	)
+	return i, err
 }
 
 const setPendingDamageParts = `-- name: SetPendingDamageParts :exec

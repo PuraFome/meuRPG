@@ -368,6 +368,8 @@ type TableSpell struct {
 	Summon *TableSummon
 	// Effect is what the spell leaves on its targets while it lasts, or nil (see TableSpellEffect).
 	Effect *TableSpellEffect
+	// WeaponAttack makes the cantrip a melee weapon attack; nil for none.
+	WeaponAttack *TableSpellWeaponAttack
 }
 
 // The triggers of a table spell's zone: when it catches a creature.
@@ -1551,7 +1553,9 @@ func (c *content) cloneForOverlay() *content {
 	n.entryChangedAt = map[string]time.Time{}
 	n.spellTargets = map[string]SpellTarget{}
 	n.spellZones = map[string]SpellZoneRule{}
+	n.spellWeapons = map[string]*weaponCantrip{}
 	n.tableSpellEffects = map[string]*EffectDef{}
+	n.riderEffects = map[string]*EffectDef{}
 	n.summons = maps.Clone(c.summons)
 	if n.summons == nil {
 		n.summons = map[string]*summonDef{}

@@ -6,7 +6,7 @@ import "github.com/PuraFome/meuRPG/backend/internal/play/link"
 func LightMelee(sheet link.Sheet) int {
 	n := 0
 	for _, a := range sheet.Attacks {
-		if a.Melee && a.Light && !a.Spell {
+		if a.Melee && a.Light && !a.WholeAction() {
 			n++
 		}
 	}

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
+
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -46,7 +48,7 @@ func nameSeenByPlayers(c playdb.Combatant, states []playdb.CombatantState) bool 
 	if c.ConcentrationNameSeen != nil {
 		return *c.ConcentrationNameSeen
 	}
-	return c.Side == sidePartyKey && !holdsHiddenEffect(states, c)
+	return c.Side == words.SidePartyKey && !holdsHiddenEffect(states, c)
 }
 
 // holdsHiddenEffect says the caster's concentration holds an effect the master hid from the players. An effect

@@ -103,3 +103,17 @@ func TestTheOptionOfAWeaponCarriesItsMagicBonus(t *testing.T) {
 		}
 	}
 }
+
+// Armor without proficiency disables a cantrip made with a weapon, as it disables an attack cantrip.
+func TestArmorNotProficientDisablesACantripMadeWithAWeapon(t *testing.T) {
+	t.Parallel()
+	o := &rulesv1.TurnOptions{Attacks: []*rulesv1.AttackOption{
+		{Attack: &rulesv1.Attack{Key: "equipment:dagger", Kind: rulesv1.AttackKind_ATTACK_KIND_WEAPON}, Enabled: true},
+		{Attack: &rulesv1.Attack{Key: "spell:x@mesa@equipment:dagger", Kind: rulesv1.AttackKind_ATTACK_KIND_WEAPON, CastSpellKey: "spell:x@mesa"}, Enabled: true},
+	}}
+	refuseSpellOptions(o)
+	weapon, row := o.GetAttacks()[0], o.GetAttacks()[1]
+	if !weapon.GetEnabled() || row.GetEnabled() || row.GetReason().GetCode() != rulesv1.DisabledReasonCode_DISABLED_REASON_CODE_ARMOR_NOT_PROFICIENT {
+		t.Errorf("weapon = %v, row = %v, want the row alone disabled by the armor", weapon, row)
+	}
+}

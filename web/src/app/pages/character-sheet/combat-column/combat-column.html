@@ -82,8 +82,8 @@
               @if (atk.versatileLine) {
                 <span class="attacks__versatile" data-testid="versatile-line">{{ atk.versatileLine }}</span>
               }
-              @if (atk.throwText) {
-                <span class="attacks__versatile">{{ atk.throwText }}</span>
+              @for (line of underDamage(atk); track line) {
+                <span class="attacks__versatile">{{ line }}</span>
               }
               @if (atk.damageNotePt) {
                 <span class="attacks__versatile">{{ atk.damageNotePt }}</span>

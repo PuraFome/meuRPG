@@ -128,6 +128,29 @@ describe('TokenMover', () => {
     expect(mover.trail()?.stop?.at).toEqual(at(15, 5));
   });
 
+  it('marks the stop of a token that walked as many squares as asked (MR-035)', async () => {
+    const { api, mover, at } = await setup();
+    mover.pick('tor');
+    mover.tap(at(8, 10));
+    api.moveOutcome = {
+      moved: true,
+      blocked: '',
+      results: [
+        {
+          characterId: 'tor',
+          name: 'Tor',
+          ...at(8, 9),
+          asked: 5,
+          moved: 5,
+          stopped: MapMoveStop.TRAP,
+        },
+      ],
+    };
+    await mover.move();
+    expect(mover.last()?.trail?.stop?.at).toEqual(at(8, 10));
+    expect(mover.last()?.trail?.stop?.label.replace(/\u00a0/g, ' ')).toBe('7,5 m · parou antes');
+  });
+
   it('moves a group around the first, and a drag of one chosen token takes the others along', async () => {
     const { api, mover, at } = await setup();
     mover.pick('tor');

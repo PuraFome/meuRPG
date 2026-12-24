@@ -266,7 +266,7 @@ The damage of a strike that hit, from the d20 to the end (MR-012, MR-014).
 - Counted dice: `counted_dice` (`JSONB NOT NULL DEFAULT '[]'`) lists the dice of a damage with no parts of its own that a table's `roll_minimum` raised, as `{i, face, to, source_key}`: the index in `faces`, what the die showed, what it counts as and the content key of the feature.
   It is `[]` when no die was raised.
   The damage of a hit with parts keeps the same in each part of `part_rolls`.
-- Spells: rows of one cast share `cast_id` (a label, no foreign key; an area rolls the damage once for all); `healing` marks a heal, `half` a target that passed the save (`amount` is half, rounded down, `roll_total` the whole roll); `attack_total` is the strike total while waiting for Shield; `attack_armor_class` is the AC the strike was compared with (sheet, `ac_bonus` and cover, MR-034), `NULL` on damage opened before the column existed; `effect_source_key` is the key of the lasting effect that dealt the damage when a turn starts under it (the web that burns).
+- Spells: rows of one cast share `cast_id` (a label, no foreign key; an area rolls the damage once for all); the row of a weapon cantrip's second creature has the hit's pending damage id as `cast_id` and the spell as `attack_key`; `healing` marks a heal, `half` a target that passed the save (`amount` is half, rounded down, `roll_total` the whole roll); `attack_total` is the strike total while waiting for Shield; `attack_armor_class` is the AC the strike was compared with (sheet, `ac_bonus` and cover, MR-034), `NULL` on damage opened before the column existed; `effect_source_key` is the key of the lasting effect that dealt the damage when a turn starts under it (the web that burns).
 - **Trap damage in a combat:** `attacker_id` is `NULL`, `trap_point_id` names the trap, `attack_key` is `trap`, and the row is born already rolled: `rolled` for a player character and `applied` for an NPC or creature.
   A `CHECK` requires an attacker, a trap or an effect source (`effect_source_key`).
 - Never sent to a player: `attack_armor_class` and the NPC-side numbers (RN-20).
@@ -323,7 +323,7 @@ Columns: `source_id` (a Berserker's frenzy has its own combatant as source), `en
 An on-hit effect (`weapon_hit_damage`) that ends with `spent_at` still `NULL` writes `unused: true` in the payload of its `lasting_effect_ended` event, so the log line says it ended with no hit.
 `combatant_states_effect_valid` requires the effect columns on an `effect`.
 
-`hit_riders` are the offers a hit makes: the monk's (RN-35) and the master's, for an attack with a rider of an NPC, a character's creature or a beast form (RN-40). Columns: the attacker, the target, `kind` (`open_hand`, `stunning_strike`, `creature`, `reminder`; `hit_riders_kind_valid`), the `round` of the hit, and `used` with `choice` once answered. A `creature` offer also has `action_key`, the stat block action it comes from ("monster:ghoul#claws"), and `pending_id`, the `pending_damages` row whose landing opened it (for a hit with no damage, the hit's own row once it closes), so that undoing that damage takes the offer back and an attack offers once for each damage. A `reminder` (RN-40, the master's alone) has the same two columns; closing it sets `used` with `choice` `decline`.
+`hit_riders` are the offers a hit makes: the monk's (RN-35) and the master's, for an attack with a rider of an NPC, a character's creature or a beast form (RN-40). Columns: the attacker, the target, `kind` (`open_hand`, `stunning_strike`, `creature`, `reminder`, `feature`; `hit_riders_kind_valid`), the `round` of the hit, and `used` with `choice` once answered. A `creature` offer also has `action_key`, the stat block action it comes from ("monster:ghoul#claws"), and `pending_id`, the `pending_damages` row whose landing opened it (for a hit with no damage, the hit's own row once it closes), so that undoing that damage takes the offer back and an attack offers once for each damage. A `reminder` (RN-40, the master's alone) has the same two columns; closing it sets `used` with `choice` `decline`. A `feature` offer is a feature's push, pull or lasting effect (`pending_id` too) and has `turn_key`, the turn it was opened in: it counts until that turn ends.
 
 ## `npc_spell_use`
 
@@ -339,6 +339,9 @@ The master alone reads what the row holds, as it reads the combatant's (RN-20, R
 
 `spell_zones` are the areas spells keep on the map while they last (RN-37): Spirit Guardians, Moonbeam, Cloudkill, Web, Grease, Entangle, Fog Cloud, Darkness, Stinking Cloud, Silence, Spike Growth, Wall of Fire and Flaming Sphere.
 A row belongs to the combat (`encounter_id`) and to its caster (`owner_id`), and goes away with either.
+`ended_at` (migration 00396) is when the area ended with its caster's concentration; `NULL` while it is on the map.
+A row with `ended_at` is kept for the master's undo of that end: no read or write of the live areas sees it (every such query says `ended_at IS NULL`, held by a test of `archtest`), and only the undo clears it.
+An area ended by its time or by the master's "Encerrar zona" is deleted, and so is one whose cast is undone.
 `spell_key` and `cast_id` (the id of the cast that made it, which the undo of the cast finds it by); `slot_level`; `origin_col`, `origin_row` and `squares` (JSON, `[[col,row],...]`, at most 4,096: where it stands now, after the walls cut it; for Flaming Sphere, which covers its origin square alone, `squares` keeps the squares near it, that one and the ones around it that no wall cuts off).
 The limit is 4,096 because Fog Cloud cast with a 9th-level slot is a sphere of 180 feet of radius, 4,053 squares (migration 00296).
 The cast keeps what a trigger needs, so none reads the caster's sheet: `save_ability`, `save_dc`, `damage_dice` (at the slot level, such as `3d8`) and `damage_type` (the one the caster picked).
@@ -360,6 +363,7 @@ The end of the combat deletes the rows.
 `round` is when it was readied, and `trigger_text` the player's own words, 1 to 200 characters.
 `kind` is `attack`, `spell`, `move` or `other`.
 `action_key` is the attack's, the standard action's or the spell's key, and `action_name_pt` its name when it was readied.
+For a held cantrip made with a weapon it is the attack line's key, `<spell>@<weapon>`, and the combatant's `concentration_spell` is `readied` while the row waits; the API names the spell only then.
 `move_ft` is the most speed of a move on any surface at Ready, as at the start of a turn.
 `spell_cast_id` is the held cast of a spell, `NULL` for a spell attack cantrip (released as an attack).
 `slot_level` is the level of the slot a readied spell spent at Ready, 0 for a cantrip and for every other kind (`readied_actions_slot_valid`).

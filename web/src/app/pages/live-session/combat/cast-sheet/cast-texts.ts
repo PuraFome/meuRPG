@@ -1,6 +1,6 @@
 import { computed } from '@angular/core';
 
-import type { CombatantState } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import type { CombatantState, PendingDamage } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { castRows, castSubtitle, effectSentence } from '../../../../core/combat/cast-flow';
 import { joinDots } from '../../../../core/format/text';
 import { shapeText } from '../../../../core/combat/area-text';
@@ -24,6 +24,11 @@ import {
   slotAfter,
 } from './cast-sheet-view';
 import type { CastState } from './cast-state';
+
+/** A stat block action's damage carries its name and a key with "#": a spell's key with a name (a mark's, a weapon cantrip's) is the spell's. */
+function isStatBlockAction(p: PendingDamage | undefined): boolean {
+  return !!p?.actionNamePt && p.attackKey.includes('#');
+}
 
 /** What the sheet says about the cast: its title and subtitle, the result as told, the damage still to roll. */
 export class CastTexts {
@@ -73,7 +78,7 @@ export class CastTexts {
         placedArea: !!this.area.flow,
         hitsNobody: this.area.hitsNobody,
         details: this.s.details(),
-        action: !!data.resume?.[0]?.actionNamePt,
+        action: isStatBlockAction(data.resume?.[0]),
       });
       return joinDots([data.npcName ?? '', circle].filter(Boolean));
     }

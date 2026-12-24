@@ -405,6 +405,7 @@ type HitRider struct {
 	CreatedAt   time.Time
 	ActionKey   *string
 	PendingID   *string
+	TurnKey     *string
 }
 
 type InspirationHold struct {
@@ -765,6 +766,7 @@ type SpellCast struct {
 	EndedAt            *time.Time
 	GrantSource        string
 	Audience           []string
+	ReadBy             []string
 }
 
 type SpellZone struct {
@@ -792,6 +794,7 @@ type SpellZone struct {
 	WallDy        int16
 	WallLengthFt  int32
 	Members       []byte
+	EndedAt       *time.Time
 }
 
 type StageNpc struct {

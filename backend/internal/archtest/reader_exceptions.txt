@@ -254,8 +254,6 @@ internal/play/combat_resources.go touchReach flag 1
 internal/play/combat_reveal.go (*Service).hiddenRevealsView flag 1
 internal/play/combat_reveal.go (*Service).settleHidden flag 2
 internal/play/combat_reveal.go readRevealCall role 1
-internal/play/combat_riders.go (*Service).riderOffer flag 2
-internal/play/combat_riders.go (*encounterData).hitRidersView flag 1
 internal/play/combat_rollmode.go (*Service).RequestRollMode role 1
 internal/play/combat_rollmode.go (*Service).answerRollMode mint 2
 internal/play/combat_rollmode.go (*Service).chooseMode flag 2
@@ -316,6 +314,7 @@ internal/play/combat_view.go (combatViewer).answersQuietWindows flag 1
 internal/play/combat_view.go (combatViewer).deathHiddenFrom flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).duplicatesRead flag 2 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).extraDice flag 1 # permanent: a combatViewer question
+internal/play/combat_view.go (combatViewer).gets flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).hiddenFrom flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).hidesSource flag 1 # permanent: a combatViewer question
 internal/play/combat_view.go (combatViewer).listsDamageOf flag 1 # permanent: a combatViewer question
@@ -485,6 +484,7 @@ internal/play/traps_activity.go noticeActivity flag 1
 internal/play/traps_activity.go searchActivity flag 1
 internal/play/traps_fire.go (*Service).caughtByHand mint 1
 internal/play/wildshape.go (*Service).shapeCost flag 1
+internal/play/wildshape.go (combatViewer).readsOwnEffect flag 1 # permanent: a combatViewer question
 internal/play/zones_save.go (*windowView).zoneSavePrompt flag 2
 internal/play/zones_trigger.go (*Service).zoneSave mint 2
 internal/play/zones_view.go (*encounterData).zonesView flag 2

@@ -9,6 +9,7 @@ import (
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // A creature grapples and shoves within its own melee reach (SRD 5.1, "Grappling": the target must be
@@ -45,7 +46,7 @@ func (c *cx) grappleByDC(t *testing.T, from, victim string, dc int32) {
 // wantHold checks the victim is grappled by exactly one hold, of the grappler, with the DC the master reads.
 func (c *cx) wantHold(t *testing.T, victim, grappler string, dc int32) {
 	t.Helper()
-	if !c.hasCondition(t, victim, condGrappled) {
+	if !c.hasCondition(t, victim, contestrule.CondGrappled) {
 		t.Fatalf("%s is not grappled", victim)
 	}
 	holds := c.state(t, c.master).GetGrapples()
@@ -60,7 +61,7 @@ func (c *cx) wantHold(t *testing.T, victim, grappler string, dc int32) {
 // wantFree checks the victim has neither the condition nor a hold.
 func (c *cx) wantFree(t *testing.T, victim string) {
 	t.Helper()
-	if c.hasCondition(t, victim, condGrappled) {
+	if c.hasCondition(t, victim, contestrule.CondGrappled) {
 		t.Errorf("%s is still grappled", victim)
 	}
 	if holds := c.state(t, c.master).GetGrapples(); len(holds) != 0 {

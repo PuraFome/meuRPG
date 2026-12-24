@@ -1,8 +1,11 @@
 package characters
 
-import rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+import (
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/link"
+)
 
-// refuseSpellOptions disables every spell and every cantrip with an attack roll in the options of
+// refuseSpellOptions disables every spell and every cantrip with an attack line (made with a weapon too) in the options of
 // a character that wears armor or a shield it is not proficient with: such a character cannot cast
 // spells (SRD 5.1, "Armor"). It replaces the reason an option had, because this one outlasts them.
 func refuseSpellOptions(o *rulesv1.TurnOptions) {
@@ -14,7 +17,7 @@ func refuseSpellOptions(o *rulesv1.TurnOptions) {
 		sp.Enabled, sp.Reason, sp.Slots = false, reason(), nil
 	}
 	for _, a := range o.GetAttacks() {
-		if a.GetAttack().GetKind() == rulesv1.AttackKind_ATTACK_KIND_SPELL {
+		if link.CantripLine(a.GetAttack()) {
 			a.Enabled, a.Reason = false, reason()
 		}
 	}

@@ -11,6 +11,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/words"
 )
 
 // What the master writes in a puzzle, frozen refusal by refusal: the code, the reason,
@@ -388,7 +389,7 @@ func storedRiddleRow() playdb.Puzzle {
 		Config:      toJSON(riddleConfig()),
 		Solution:    toJSON(riddleSolution("sombra")),
 		Start:       []byte(`{}`),
-		SolveAction: solveRevealClue,
+		SolveAction: words.SolveRevealClue,
 		SolveTarget: toJSON(&playv1.PuzzleOnSolve{Message: "ok", Target: &playv1.PuzzleOnSolve_Clue{Clue: &playv1.PuzzleClueTarget{ClueId: "c1"}}}),
 		Hints:       []byte(`["um","dois"]`),
 		HintSkill:   &skill,
@@ -424,7 +425,7 @@ func TestPuzzleRules_DecodePuzzle(t *testing.T) {
 	}
 	// Everything optional left out: a notify, no hints, no check, no parts, no limits.
 	row := storedRiddleRow()
-	row.SolveAction, row.SolveTarget, row.Hints, row.HintSkill, row.HintDc, row.Parts, row.OnWrong = solveNotify, nil, nil, nil, nil, nil, nil
+	row.SolveAction, row.SolveTarget, row.Hints, row.HintSkill, row.HintDc, row.Parts, row.OnWrong = words.SolveNotify, nil, nil, nil, nil, nil, nil
 	d, err = decodePuzzle(row)
 	if err != nil {
 		t.Fatalf("decodePuzzle(bare) error = %v", err)

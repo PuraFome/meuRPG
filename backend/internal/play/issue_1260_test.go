@@ -7,6 +7,7 @@ import (
 
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 )
 
@@ -215,7 +216,7 @@ func TestIssue1260_HideAfterTheAttackIsWarned(t *testing.T) {
 	a, e := orcAfterItsAttack(t)
 	a.statesEconomy(t, e, "Saqueador", ruleActionUsed, func(confirmed ...playv1.MasterRule) error {
 		_, err := a.master.contests.Hide(t.Context(), connect.NewRequest(&playv1.HideRequest{
-			CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Saqueador"), ActionKey: actionHide,
+			CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Saqueador"), ActionKey: contestrule.ActionHide,
 			IdempotencyKey: newKey(), Roll: faces(10), ConfirmedRules: confirmed,
 		}))
 		return err

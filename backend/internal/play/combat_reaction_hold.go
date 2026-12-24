@@ -17,6 +17,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/rpcerr"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rulewarn"
+	"github.com/PuraFome/meuRPG/backend/internal/play/seconddmg"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
 
@@ -59,6 +60,7 @@ type replayState struct {
 	// those dice, not new ones.
 	saves    []keptSave
 	resisted map[string]bool
+	second   *seconddmg.Roll
 }
 
 // answeredRef is an answer's event, kept to be completed once the replay it released
@@ -83,6 +85,8 @@ type holdData struct {
 	Parts     []partRecord  `json:"parts,omitempty"`
 	PartRolls []partRoll    `json:"part_rolls,omitempty"`
 	Saves     []keptSave    `json:"saves,omitempty"`
+	// Second is the second creature of a weapon cantrip as picked and rolled (combat_second_creature.go).
+	Second *seconddmg.Roll `json:"second,omitempty"`
 }
 
 // The ambient write: a replay runs the action's own handler inside the
@@ -123,7 +127,8 @@ func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, d
 	defer func() { c.kind, c.stamped, c.characterID, c.warn = kind, stamped, characterID, warn }()
 	c.kind, c.characterID, c.warn = w.kind, nil, rulewarn.Collector{}
 	before := c.endedMark() // what the answers of the windows ended stays with the answer's event
-	held := len(c.madeHold)
+	restoreFell := c.setFellAside()
+	defer restoreFell()
 	payload, err := do(c)
 	if err != nil {
 		return combatResult{}, err
@@ -141,9 +146,6 @@ func (s *Service) writeAmbient(ctx context.Context, a *ambient, w combatWrite, d
 	// A check's event names the group of its cuts, and keeps its total, where it is written (nameCheckCut).
 	if st := c.replay; st != nil && st.reduction > 0 && ev.Contest == nil {
 		ev.CutGroup, ev.CutTotal = st.hold.GroupID, st.rolledTotal() // a damage keeps what was rolled, 0 for any other
-	}
-	if slices.Contains(undoableKinds, w.kind) { // as withEndedEffects does: the undo acts on this event
-		ev.MadeHold = c.madeHold[held:]
 	}
 	// The event of the replayed action carries no key: the request's own key
 	// belongs to the event that held it.
@@ -263,7 +265,7 @@ func replayStateOf(h playdb.ReactionHold, windows []playdb.ReactionWindow) *repl
 	st := &replayState{hold: h}
 	var data holdData
 	_ = json.Unmarshal(h.Data, &data)
-	st.rolled = data.Rolled
+	st.rolled, st.second = data.Rolled, data.Second
 	st.parts, st.partRolls, st.saves = data.Parts, data.PartRolls, data.Saves
 	for _, w := range windows {
 		if w.Status != windowAnswered {

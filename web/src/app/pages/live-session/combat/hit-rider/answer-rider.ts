@@ -20,6 +20,6 @@ export function answerRiderWarned(
       return combatSubject(encounter, offer?.attackerId ?? '', what);
     },
     '',
-    (rules) => (rules ? turn.useHitRider(...call, rules) : turn.useHitRider(...call)),
+    (rules) => (rules ? turn.useHitRider(...call, undefined, rules) : turn.useHitRider(...call)),
   );
 }

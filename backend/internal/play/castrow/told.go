@@ -15,7 +15,13 @@ type Told struct {
 	Everyone bool     `json:"everyone,omitempty"`
 	Hearers  []string `json:"hearers,omitempty"` // the characters whose players heard the hint
 	Vitals   []string `json:"vitals,omitempty"`  // the characters whose vitals changed
-	users    []string // the players of the first call, which are not kept: one may play no character
+	// Creatures are the characters whose creatures were sent away; Setup says the combat in setup changed, and of who heard
+	// of it: every player (SetupAll), else the players of the characters SetupOwners.
+	Creatures   []string `json:"creatures,omitempty"`
+	Setup       bool     `json:"setup,omitempty"`
+	SetupAll    bool     `json:"setupAll,omitempty"`
+	SetupOwners []string `json:"setupOwners,omitempty"`
+	users       []string // the players of the first call, which are not kept: one may play no character
 }
 
 // ToldOf is the Told of a write: whether it has a hint, who of the players hears it (everyone, or users, as characters of

@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // An NPC takes the standard actions Dash, Disengage, Dodge, Hide and Help on the master's hand (#1154). The fixture is
@@ -34,10 +35,10 @@ func npcTurn(t *testing.T) (*armed, *cx) {
 func npcActs(t *testing.T, a *armed, c *cx, u *user, key string, confirmed ...playv1.MasterRule) error {
 	t.Helper()
 	switch key {
-	case actionHide:
+	case contestrule.ActionHide:
 		_, err := c.hide(t, u, c.hob, "", 10, confirmed...)
 		return err
-	case actionHelp:
+	case contestrule.ActionHelp:
 		_, err := c.help(t, u, c.hob, func(r *playv1.HelpRequest) {
 			r.Kind, r.AllyId, r.TaskKey, r.ConfirmedRules = playv1.HelpKind_HELP_KIND_CHECK, c.id(t, "Goblin"), "skill:stealth", confirmed
 		})
@@ -60,7 +61,7 @@ func npcLeft(t *testing.T, c *cx, key string) bool {
 		return slices.ContainsFunc(who.GetStates(), func(s *playv1.CombatantEffect) bool {
 			return s.GetKind() == playv1.CombatantStateKind_COMBATANT_STATE_KIND_DODGING
 		})
-	case actionHide:
+	case contestrule.ActionHide:
 		h := c.state(t, c.master).GetHideAttempts()
 		return len(h) == 1 && h[0].GetHiderId() == who.GetId() && h[0].GetStatus() == playv1.HideAttemptStatus_HIDE_ATTEMPT_STATUS_PENDING
 	}
@@ -68,7 +69,7 @@ func npcLeft(t *testing.T, c *cx, key string) bool {
 	return len(h) == 1 && h[0].GetHelperId() == who.GetId()
 }
 
-var npcActions = []string{npcDash, npcDisengage, npcDodge, actionHide, actionHelp}
+var npcActions = []string{npcDash, npcDisengage, npcDodge, contestrule.ActionHide, contestrule.ActionHelp}
 
 // Each of the five actions leaves its mark and spends the NPC's action; a player's call is refused.
 func TestAnNPCTakesTheStandardActions(t *testing.T) {
@@ -398,7 +399,7 @@ func TestAHelpToAnAllyThePlayersDoNotSeeGivesThemNoLine(t *testing.T) {
 	t.Parallel()
 	a, c := npcTurn(t)
 	c.setHidden(t, "Goblin", true)
-	if err := npcActs(t, a, c, a.master, actionHelp); err != nil {
+	if err := npcActs(t, a, c, a.master, contestrule.ActionHelp); err != nil {
 		t.Fatalf("Help: %v", err)
 	}
 	c.wantHelpedLines(t, "a hidden ally", 0)
@@ -534,14 +535,14 @@ func TestUndoKindActionTakenByAnNPCDodging(t *testing.T) {
 // master reveals the hider or clears the Help, and nothing older is offered in their place.
 func TestAnNPCsHideAndHelpCloseTheUndo(t *testing.T) {
 	t.Parallel()
-	for _, key := range []string{actionHide, actionHelp} {
+	for _, key := range []string{contestrule.ActionHide, contestrule.ActionHelp} {
 		t.Run(key, func(t *testing.T) {
 			t.Parallel()
 			a, c := npcTurn(t)
 			if err := npcActs(t, a, c, a.master, key); err != nil {
 				t.Fatalf("%s: %v", key, err)
 			}
-			if key == actionHide {
+			if key == contestrule.ActionHide {
 				c.mustResolveHide(t, c.state(t, a.master).GetHideAttempts()[0].GetId(), nil)
 			}
 			if id := a.log(t, a.master, c.e).GetUndoableEventId(); id != "" {

@@ -10,11 +10,11 @@ import (
 // session_events refuses a payload whose text in the database is over 16 KiB (migration
 // 00200). Some lists an event keeps only so that the master's undo puts back more than
 // the action itself needs: the lines it takes back with the action, what an effect that
-// ended left behind, the Hunter's Marks a cast took off and the windows of a discarded
-// hit. An action must never fail because of them, so an event over undoHelpersBudget
-// drops them, one at a time, until it fits, and its undo then does what it did without
-// them (the lines stay and stop the undo chain, the lethargy stays, the first target
-// stays unmarked, the hit goes on to its roll).
+// ended left behind, the Hunter's Marks a cast took off, the concentrations an action ended by incapacitating their
+// casters, the areas that ended with a concentration and the windows of a discarded hit. An action must never fail
+// because of them, so an event over undoHelpersBudget drops them, one at a time, until it fits, and its undo then does
+// what it did without them (the lines stay and stop the undo chain, the lethargy stays, the first target stays unmarked,
+// the concentration stays ended, the area stays off the map, the hit goes on to its roll).
 
 // undoHelpersBudget is how many bytes of Go's encoding an event may take with its undo
 // helpers. The database checks its own text of the JSON, which writes a space after each
@@ -33,10 +33,18 @@ var undoHelpers = []struct {
 	drop func(*actionEvent) bool
 }{
 	{"reveal_lines", func(ev *actionEvent) bool { return dropList(&ev.RevealLines) }},
-	{"follow_up_lines", func(ev *actionEvent) bool { return dropList(&ev.FollowUpLines) }},
-	{"ended_lines", func(ev *actionEvent) bool { return dropList(&ev.EndedLines) }},
-	{"follow_ups", func(ev *actionEvent) bool { return dropList(&ev.FollowUps) }},
+	{"follow_up_lines", func(ev *actionEvent) bool {
+		return dropList(&ev.FollowUpLines)
+	}},
+	{"ended_lines", func(ev *actionEvent) bool {
+		return dropList(&ev.EndedLines)
+	}},
+	{"follow_ups", func(ev *actionEvent) bool {
+		return dropList(&ev.FollowUps)
+	}},
 	{"marks_before", func(ev *actionEvent) bool { return dropList(&ev.MarksBefore) }},
+	{"ended_concentrations", func(ev *actionEvent) bool { return dropList(&ev.EndedConcentrations) }},
+	{"ended_zones", func(ev *actionEvent) bool { return dropList(&ev.EndedZones) }},
 	{"closed_windows", func(ev *actionEvent) bool { return dropList(&ev.ClosedWindows) }},
 }
 

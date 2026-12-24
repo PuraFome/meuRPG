@@ -15,6 +15,8 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
+	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -62,7 +64,7 @@ type readyFlow struct {
 	// name is the held action's name, kept in the row and the event.
 	name string
 	// spell is the cast a SPELL holds (ready_spell.go): its checks, its slot and its concentration. spellAttack says it
-	// is a spell attack cantrip (ready_spell_attack.go), released with RollAttack.
+	// is an attack cantrip (ready_spell_attack.go), released with RollAttack.
 	spell       *castFlow
 	spellAttack bool
 	// vitals are the player's vitals the slot of a SPELL changed.
@@ -154,7 +156,7 @@ func (f *readyFlow) checkAction() error {
 		if f.call.key == "" || i < 0 {
 			return errReadyAction("the attack is not one the combatant has")
 		}
-		if opts.GetAttacks()[i].GetAttack().GetKind() == rulesv1.AttackKind_ATTACK_KIND_SPELL {
+		if link.CantripLine(opts.GetAttacks()[i].GetAttack()) {
 			return errReadyAction("a spell attack is readied as a spell: its energy holds the concentration")
 		}
 		f.name = opts.GetAttacks()[i].GetAttack().GetNamePt()
@@ -167,7 +169,8 @@ func (f *readyFlow) checkAction() error {
 	case readiedMove:
 		f.call.key = ""
 	case readiedSpell:
-		if f.call.spellKey == "" || len(f.call.spellKey) > maxSpellKeyLen {
+		// A cantrip made with a weapon is held under its line's key, which is longer than a spell's.
+		if f.call.spellKey == "" || len(f.call.spellKey) > maxSpellKeyLen && link.HeldCantripAttack(opts, f.call.spellKey) == nil {
 			return errReadyAction("a readied spell names one of the caster's spells")
 		}
 		f.call.key = f.call.spellKey // the spell's checks are CastSpell's (checkSpell)
@@ -181,7 +184,7 @@ func (f *readyFlow) checkAction() error {
 // Ready itself holds nothing. Hide and Help have their own calls (ContestService), which a reaction does not run, and
 // Dash and Disengage last only for the readier's own turn, which nothing it does as a reaction reaches: each would be
 // taken for nothing.
-var unreadiable = []string{standardAttack, standardCast, actionReady, actionHide, actionHelp, actionDash, actionDisengage}
+var unreadiable = []string{standardAttack, standardCast, actionReady, contestrule.ActionHide, contestrule.ActionHelp, actionDash, actionDisengage}
 
 // checkTarget checks that the creature the player named is one the caller sees.
 func (f *readyFlow) checkTarget(ctx context.Context) error {

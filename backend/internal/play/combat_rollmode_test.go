@@ -61,7 +61,7 @@ func TestRollModeRequest_RefusalsOfRequestRollMode(t *testing.T) {
 	_, err = a.rmRequestRaw(t, a.caio, e, func(r *playv1.RequestRollModeRequest) { r.AttackKey = "" })
 	wantRefusal(t, "no attack key", err, connect.CodeInvalidArgument, "attack_key must name one of the attacker's attacks")
 	_, err = a.rmRequestRaw(t, a.caio, e, func(r *playv1.RequestRollModeRequest) {
-		r.AttackKey = string(make([]byte, 201))
+		r.AttackKey = string(make([]byte, maxAttackKeyLength+1))
 	})
 	wantRefusal(t, "long attack key", err, connect.CodeInvalidArgument, "attack_key must name one of the attacker's attacks")
 	_, err = a.rmRequestRaw(t, a.caio, e, func(r *playv1.RequestRollModeRequest) { r.RollMode = playv1.RollMode_ROLL_MODE_UNSPECIFIED })

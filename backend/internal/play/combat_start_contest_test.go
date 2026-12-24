@@ -7,6 +7,7 @@ import (
 
 	campaignsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/campaigns/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 )
 
 // The characterization of StartContest: every refusal with its exact code, reason and
@@ -288,7 +289,7 @@ func TestStartContestKinds(t *testing.T) {
 	if !c.combatant(t, a.master, "Toren").GetActionUsed() {
 		t.Error("the shove did not spend Toren's action")
 	}
-	if c.hasCondition(t, c.hob, condGrappled) {
+	if c.hasCondition(t, c.hob, contestrule.CondGrappled) {
 		t.Error("a shove grappled")
 	}
 	c.mustRespond(t, a.master, shove.GetId(), playv1.ContestSkill_CONTEST_SKILL_ATHLETICS, 20)
@@ -304,7 +305,7 @@ func TestStartContestKinds(t *testing.T) {
 		byAttack.GetWinner() != playv1.ContestWinner_CONTEST_WINNER_INITIATOR || byAttack.GetEscapeDc() != 13 || byAttack.GetInitiatorRoll() != nil {
 		t.Errorf("grapple by attack = %v, want a resolved ESCAPE_DC contest won by the initiator, DC 13, no roll", byAttack)
 	}
-	if !c.hasCondition(t, "Brisa", condGrappled) {
+	if !c.hasCondition(t, "Brisa", contestrule.CondGrappled) {
 		t.Error("Brisa is not Grappled by the attack")
 	}
 	if c.combatant(t, a.master, c.hob).GetActionUsed() {

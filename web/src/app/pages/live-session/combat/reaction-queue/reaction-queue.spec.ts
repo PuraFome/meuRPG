@@ -370,9 +370,7 @@ describe("ReactionQueue, the master's side of the reaction windows", () => {
 
     it("asks for a player's save with the whole damage and the DC", () => {
       const { el } = setup([player()]);
-      expect(plain(el.textContent)).toContain(
-        'O ataque que deu o dano espera o teste (28 de dano, CD 14).',
-      );
+      expect(plain(el.textContent)).toContain('O combate espera o teste (28 de dano, CD 14).');
     });
 
     it("an NPC's is the master's: roll, type, or keep", async () => {

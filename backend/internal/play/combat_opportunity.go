@@ -238,8 +238,25 @@ func (s *Service) pruneOffers(ctx context.Context, c *combatTx) error {
 		if _, err := c.q.SetOpportunityOfferState(ctx, playdb.SetOpportunityOfferStateParams{ID: o.ID, State: offerSkipped, AnsweredAt: &c.now}); err != nil {
 			return fmt.Errorf("skip an offer nobody can answer: %w", err)
 		}
+		// The mover's player always read the offer; the reactor's only as their page showed it.
+		c.released.own = append(c.released.own, byID[o.MoverID])
+		if c.offerShown(byID, cs, o) {
+			c.released.own = append(c.released.own, byID[o.ReactorID])
+		}
 	}
 	return nil
+}
+
+// offerShown says the reactor is a player's and their page showed the offer (offerForViewer): the creatures judged as they
+// are now, the mover on the square it left.
+func (c *combatTx) offerShown(byID map[string]playdb.Combatant, cs []playdb.Combatant, o playdb.OpportunityOffer) bool {
+	mover, okM := byID[o.MoverID]
+	reactor, okR := byID[o.ReactorID]
+	if !okM || !okR || reactor.UserID == nil {
+		return false
+	}
+	v, ground := c.playerViewer(*reactor.UserID, cs), c.readGround()
+	return v.seesAtOffer(ground, offerMoverFor(ground, cs, v, mover, o), o)
 }
 
 // nobodyCanAnswer says a pending offer is dead: its mover or reactor is gone or

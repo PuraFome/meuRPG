@@ -35,10 +35,10 @@ func damageRerollRules(t link.Traits) []link.RerollRule {
 // mayCountDice says the dice of the roll are ones the app can roll again and floor: a player's character, damage (not
 // healing) with dice the app rolled, and not the replay of a roll a reaction window held (it lands as it was kept).
 func (f *damageFlow) mayCountDice() bool {
-	if f.c.replay != nil || f.p.Healing || !f.call.in.inApp || !strokeMayApply(f.attacker) {
+	if f.c.replay != nil || f.p.Healing || !f.call.in.inApp || f.attacker.ID == "" || !strokeMayApply(f.attacker) {
 		return false
 	}
-	return f.pr != nil || f.expr.Count > 0
+	return f.pr != nil || f.expr.Count > 0 || (f.second != nil && f.second.Count > 0)
 }
 
 // rerollDamage rolls again the low dice of the damage just rolled when the attacker has a reroll rule that covers
@@ -66,10 +66,11 @@ func (f *damageFlow) rerollDamage(ctx context.Context) error {
 		if r.Resource != "" && int(left[r.Resource]) < r.Cost {
 			continue
 		}
-		if changed, err := f.rerollLowDice(r.AtMost, r.Source); err != nil || !changed {
-			if err != nil {
-				return err
-			}
+		changed, err := f.rerollBoth(r.AtMost, r.Source)
+		if err != nil {
+			return err
+		}
+		if !changed {
 			continue // nothing to roll again: the next rule may
 		}
 		return f.spendReroll(ctx, r)

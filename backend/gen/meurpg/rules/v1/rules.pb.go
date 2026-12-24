@@ -7407,6 +7407,19 @@ type Attack struct {
 	Grip VersatileGrip `protobuf:"varint,30,opt,name=grip,proto3,enum=meurpg.rules.v1.VersatileGrip" json:"grip,omitempty"`
 	// The Portuguese name of the infusion on the weapon, empty when it has none. Read by the owner and the master only.
 	InfusionNamePt string `protobuf:"bytes,31,opt,name=infusion_name_pt,json=infusionNamePt,proto3" json:"infusion_name_pt,omitempty"`
+	// Set on the line of a cantrip that is a weapon attack (TableSpell.weapon_attack) made with one weapon
+	// line: the spell's key ("spell:...@mesa"). The line is that weapon's (ability, bonuses, dice, grip and
+	// properties), with `kind` WEAPON and `key` "<cast_spell_key>@<weapon_key>". It takes the whole action, as
+	// an attack cantrip does: it is no attack of the Attack action and never a bonus action attack. Its range
+	// is the shorter of the spell's and the weapon's melee reach, with no throw and no long range. Empty on
+	// every other line.
+	CastSpellKey string `protobuf:"bytes,32,opt,name=cast_spell_key,json=castSpellKey,proto3" json:"cast_spell_key,omitempty"`
+	// The key of the weapon line the cantrip is made with ("equipment:dagger", "pseudo:...").
+	WeaponKey string `protobuf:"bytes,33,opt,name=weapon_key,json=weaponKey,proto3" json:"weapon_key,omitempty"`
+	// What the spell adds at the character's level, in Portuguese, such as "+1d8 trovejante no acerto" or
+	// "outra criatura a até 1,5 m: 1d8 + 3 de fogo", several parts separated by "; ". Empty when the spell
+	// adds nothing yet at this level.
+	CastAddsPt string `protobuf:"bytes,34,opt,name=cast_adds_pt,json=castAddsPt,proto3" json:"cast_adds_pt,omitempty"`
 	// The three fields below are of a stat block's attack that has a second damage figure. They are filled only in the
 	// master's turn options (PlayService GetTurnOptions) of an NPC or a creature, and only while the line still has the
 	// damage dice the stat block gives: one the master changed has none.
@@ -7429,6 +7442,8 @@ type Attack struct {
 	// For a cantrip (kind SPELL): the fixed damages of other types than damage_type_key that each hit of it
 	// also deals, from the character's always-on table options (spell_modifier). The bonus of the line's own
 	// type, or of no type, is in `damage` and `damage_dice` instead. A critical hit does not double them.
+	// On a cantrip made with a weapon (weapon_key) they are the bonuses of another type than what the cantrip
+	// adds on the hit, the weapon's own type included; the others are in the words of cast_adds_pt.
 	// Empty for every other line.
 	BonusParts    []*AttackBonusPart `protobuf:"bytes,39,rep,name=bonus_parts,json=bonusParts,proto3" json:"bonus_parts,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -7678,6 +7693,27 @@ func (x *Attack) GetGrip() VersatileGrip {
 func (x *Attack) GetInfusionNamePt() string {
 	if x != nil {
 		return x.InfusionNamePt
+	}
+	return ""
+}
+
+func (x *Attack) GetCastSpellKey() string {
+	if x != nil {
+		return x.CastSpellKey
+	}
+	return ""
+}
+
+func (x *Attack) GetWeaponKey() string {
+	if x != nil {
+		return x.WeaponKey
+	}
+	return ""
+}
+
+func (x *Attack) GetCastAddsPt() string {
+	if x != nil {
+		return x.CastAddsPt
 	}
 	return ""
 }
@@ -15619,7 +15655,7 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\x16no_material_components\x18\x0e \x01(\bR\x14noMaterialComponents\x12\x1b\n" +
 	"\tuses_cost\x18\x0f \x01(\x05R\busesCost\x12\x1d\n" +
 	"\n" +
-	"cast_level\x18\x10 \x01(\x05R\tcastLevel\"\x91\v\n" +
+	"cast_level\x18\x10 \x01(\x05R\tcastLevel\"\xf8\v\n" +
 	"\x06Attack\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x17\n" +
@@ -15659,7 +15695,12 @@ const file_meurpg_rules_v1_rules_proto_rawDesc = "" +
 	"\x06thrown\x18\x1c \x01(\bR\x06thrown\x12%\n" +
 	"\x0eammunition_key\x18\x1d \x01(\tR\rammunitionKey\x122\n" +
 	"\x04grip\x18\x1e \x01(\x0e2\x1e.meurpg.rules.v1.VersatileGripR\x04grip\x12(\n" +
-	"\x10infusion_name_pt\x18\x1f \x01(\tR\x0einfusionNamePt\x127\n" +
+	"\x10infusion_name_pt\x18\x1f \x01(\tR\x0einfusionNamePt\x12$\n" +
+	"\x0ecast_spell_key\x18  \x01(\tR\fcastSpellKey\x12\x1d\n" +
+	"\n" +
+	"weapon_key\x18! \x01(\tR\tweaponKey\x12 \n" +
+	"\fcast_adds_pt\x18\" \x01(\tR\n" +
+	"castAddsPt\x127\n" +
 	"\afigures\x18# \x03(\v2\x1d.meurpg.rules.v1.DamageFigureR\afigures\x12E\n" +
 	"\x0ffigure_in_force\x18$ \x01(\v2\x1d.meurpg.rules.v1.DamageFigureR\rfigureInForce\x12<\n" +
 	"\n" +

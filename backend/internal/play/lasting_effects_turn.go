@@ -243,7 +243,6 @@ const conditionExhaustion = "condition:exhaustion"
 
 // restoreEffects puts back the effects an undone action ended, with the id and the clock they had.
 func (s *Service) restoreEffects(ctx context.Context, c *combatTx, rows []playdb.CombatantState) error {
-	var touched []string
 	for _, st := range rows {
 		p := playdb.InsertLastingEffectParams{
 			ID: &st.ID, EncounterID: st.EncounterID, CombatantID: st.CombatantID, StartedRound: st.StartedRound, CreatedAt: st.CreatedAt,
@@ -262,13 +261,8 @@ func (s *Service) restoreEffects(ctx context.Context, c *combatTx, rows []playdb
 				return fmt.Errorf("put the use of an effect back: %w", err)
 			}
 		}
-		touched = append(touched, st.CombatantID)
 	}
-	if len(touched) == 0 {
-		return nil
-	}
-	slices.Sort(touched)
-	return s.refreshCombatants(ctx, c, slices.Compact(touched)...)
+	return s.refreshRestored(ctx, c, rows)
 }
 
 // conditionParalyzed is the SRD condition Paralyzed.

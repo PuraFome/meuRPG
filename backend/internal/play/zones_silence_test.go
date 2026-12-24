@@ -341,7 +341,7 @@ func TestSilenceTakesTheVerbalReactionsAway(t *testing.T) {
 }
 
 // shatterZoneKey is a fixture: Shatter given the row of a zone that deals its thunder damage to a creature that comes in,
-// to reach the damage of a zone (afterResistance) with a type Silence changes. Registered once, before any test runs.
+// to reach the damage of a zone (settleDamage) with a type Silence changes. Registered once, before any test runs.
 const shatterZoneKey = "spell:shatter"
 
 func init() {
@@ -372,7 +372,7 @@ func thunderZoneHitsTheOgre(t *testing.T, silenced bool) int {
 	return int(cur)
 }
 
-// The damage of a zone goes through afterResistance: a creature inside a Silence takes none of a zone's thunder.
+// The damage of a zone goes through settleDamage: a creature inside a Silence takes none of a zone's thunder.
 func TestSilenceMakesWhoIsInsideImmuneToTheThunderOfAZone(t *testing.T) {
 	t.Parallel()
 	if got := thunderZoneHitsTheOgre(t, false); got != 59-15 {

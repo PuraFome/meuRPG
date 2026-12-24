@@ -74,6 +74,9 @@ func (s *Service) landHitEffect(ctx context.Context, c *combatTx, p playdb.Pendi
 	if p.AttackerID == nil {
 		return nil
 	}
+	if spell := rules.CantripSpellKey(p.AttackKey); spell != p.AttackKey { // a weapon cantrip's line: its mark (move_mark.go)
+		return s.landMoveMark(ctx, c, p, spell)
+	}
 	content, err := s.contentOf(ctx, c)
 	if err != nil {
 		return err

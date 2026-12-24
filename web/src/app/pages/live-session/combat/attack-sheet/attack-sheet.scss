@@ -83,6 +83,11 @@
   color: var(--mr-ink-muted);
 }
 
+// What is still to be decided is said in the full ink (#869).
+.sheet__note[data-testid='rider-left'] {
+  color: var(--mr-ink);
+}
+
 .sheet__note {
   display: flex;
   align-items: flex-start;

@@ -10,11 +10,8 @@ import {
 } from '../../../../core/combat/attack-figures';
 import { isPlayer } from '../../../../core/combat/combat-view';
 import { headingDetail } from './attack-heading';
+import { REACTION_REACH_FT } from './attack-sheet-view';
 import type { AttackState } from './attack-state';
-
-/** An opportunity attack, and any reaction, reaches 5 ft: whatever range the weapon has when thrown. */
-const REACTION_REACH_FT = 5;
-
 /** The damage figure of the sheet's attack (#1034), the master's alone (an attack of a player has none), and what a
  * flat damage asks. Without a tap nothing is sent, so the server keeps its own choice. */
 export class SheetFigure {

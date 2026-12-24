@@ -6,6 +6,9 @@ import { of } from 'rxjs';
 import { create } from '@bufbuild/protobuf';
 
 import { MapPointKind, MapPointSchema, TrapState } from '../../../../../gen/meurpg/maps/v1/maps_pb';
+import { PendingDamageStatus } from '../../../../../gen/meurpg/play/v1/combat_pb';
+import { TrapDamageSchema } from '../../../../../gen/meurpg/play/v1/traps_pb';
+import { CastingClient } from '../../../../core/casting/casting-client';
 import { MapsClient } from '../../../../core/maps/maps-client';
 import { MapState } from '../../../../core/maps/map-state';
 import { TrapBoard } from '../../../../core/traps/trap-board';
@@ -37,9 +40,14 @@ describe('TrapPanel', () => {
         return trap(id, 'Fosso escondido', TrapState.DISARMED);
       },
     };
+    let waiting: readonly unknown[] = [];
     const traps = {
       activity: async () => ({ activity: [] }),
-      damages: async () => ({ damages: [] }),
+      damages: async () => ({ damages: waiting }),
+      applyDamage: async () => {
+        waiting = [];
+        return { concentrationDc: 10, concentrationCastId: 'cast-1' };
+      },
     };
     const sheet = { open: () => ({ afterClosed: () => of(answer.revealed) }) };
     TestBed.configureTestingModule({
@@ -47,6 +55,7 @@ describe('TrapPanel', () => {
         { provide: MapsClient, useValue: maps },
         { provide: TrapsClient, useValue: traps },
         { provide: CombatClient, useValue: {} },
+        { provide: CastingClient, useValue: { list: async () => ({ active: [] }) } },
         { provide: MatDialog, useValue: sheet },
         { provide: MatBottomSheet, useValue: sheet },
       ],
@@ -66,7 +75,20 @@ describe('TrapPanel', () => {
     fixture.componentRef.setInput('state', state);
     fixture.componentRef.setInput('board', board);
     fixture.detectChanges();
-    return { fixture, el: fixture.nativeElement as HTMLElement, disarmed, state, signal, answer };
+    const wait = async (damage: unknown) => {
+      waiting = [damage];
+      await board.refresh();
+    };
+    return {
+      fixture,
+      el: fixture.nativeElement as HTMLElement,
+      disarmed,
+      state,
+      signal,
+      answer,
+      board,
+      wait,
+    };
   }
 
   it('draws nothing while the map has no trap and no damage waits', () => {
@@ -135,5 +157,61 @@ describe('TrapPanel', () => {
     const notice = el.querySelector('.mr-notice[role="status"]');
     expect(notice?.textContent).toContain('ninguém estava na área');
     expect(notice?.textContent).toContain('Dardos envenenados');
+  });
+
+  describe('the concentration line of a damage applied (#1627)', () => {
+    const damage = create(TrapDamageSchema, {
+      id: 'd1',
+      characterName: 'Toren',
+      status: PendingDamageStatus.ROLLED,
+      amount: 7,
+    });
+
+    async function applied(points: ReturnType<typeof trap>[]) {
+      const made = setup(points);
+      const { fixture, el, wait } = made;
+      const settle = async () => {
+        await fixture.whenStable();
+        fixture.detectChanges();
+      };
+      // The host of the panel reads the board again when the panel says a damage was settled.
+      await wait(damage);
+      await settle();
+      const press = async (text: string) => {
+        Array.from(el.querySelectorAll('button'))
+          .find((b) => b.textContent?.includes(text))!
+          .click();
+        await settle();
+      };
+      await press('Aplicar 7 de dano');
+      await made.board.refresh();
+      await settle();
+      return { ...made, press };
+    }
+
+    it('stays on the panel while a line is on it, with no trap on the map', async () => {
+      const { el } = await applied([]);
+      expect(el.textContent).toContain('Toren se concentra em uma magia.');
+    });
+
+    it('takes the line, and the panel it kept, away when the map on the page changes', async () => {
+      const { fixture, el, state } = await applied([]);
+      state.map.set({ id: 'm2' } as never);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(el.querySelector('section')).toBeNull();
+    });
+
+    it.each([
+      ['Desarmar', undefined],
+      ['Revelar para', trap('b', 'Fosso escondido', TrapState.ARMED)],
+      ['Disparar…', undefined],
+    ])('takes the line away with the next action: %s', async (action, revealed) => {
+      const { el, press, answer } = await applied([trap('b', 'Fosso escondido', TrapState.ARMED)]);
+      expect(el.textContent).toContain('se concentra');
+      answer.revealed = revealed;
+      await press(action);
+      expect(el.textContent).not.toContain('se concentra');
+    });
   });
 });

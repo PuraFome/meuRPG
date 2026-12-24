@@ -9,6 +9,7 @@ import (
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/featurestate"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
@@ -54,7 +55,7 @@ func (a *armed) setFeatureMark(t *testing.T, label, key, turn string) {
 
 // turnMarkState is a feature_state with one entry of scope turn.
 func turnMarkState(key, turn string) []byte {
-	return featureState{key: {S: scopeTurn, At: turn, N: 1}}.bytes()
+	return featurestate.State{key: {S: featurestate.ScopeTurn, At: turn, N: 1}}.Bytes()
 }
 
 // extrasTurnKey is the key of the turn in progress, as the once-per-turn marks keep it.

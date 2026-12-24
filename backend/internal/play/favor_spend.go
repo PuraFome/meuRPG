@@ -12,6 +12,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rollnote"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -104,7 +105,7 @@ func favorMode(sources []combat.Source) combat.RollMode {
 }
 
 // notesSources are the sources a check's notes make, for the helper: a bonus says nothing of advantage, and a note that is
-// not an advantage is a disadvantage (as notesMode reads them). hide says which of them the roller may not read: the ones whose note is
+// not an advantage is a disadvantage (as contestrule.NotesMode reads them). hide says which of them the roller may not read: the ones whose note is
 // hidden (the master hides the source, RN-10), which spendFavor leaves out of its judgement and nowhere else.
 func notesSources(notes []rollnote.Note) (sources []combat.Source, hide func(combat.Source) bool) {
 	var secret []combat.Source
@@ -372,7 +373,7 @@ func (p preparedCheck) withFavor(fv favorUse) preparedCheck {
 		return p
 	}
 	p.notes = append(append([]rollnote.Note(nil), p.notes...), rollnote.Note{Kind: rollnote.Favor, Label: rollnote.LabelFavor, Adv: true})
-	p.mode, p.favor = notesMode(p.notes), fv
+	p.mode, p.favor = contestrule.NotesMode(p.notes), fv
 	return p
 }
 

@@ -72,15 +72,31 @@ func modifierTagPT(m EffectModifier) string {
 	case ModifierSpeedMultiplier:
 		return fmt.Sprintf("Deslocamento %d%%", m.Value)
 	case ModifierSpeedAdd:
-		return "Deslocamento +" + MetersPT(m.Value)
+		return speedAddTagPT(m.Value)
 	case ModifierConditionImmunity:
 		return "Imunidade a condições"
 	case ModifierCheckBonus:
 		return fmt.Sprintf("%+d em testes de perícia", m.Value)
-	case ModifierWeaponHitDamage:
-		return weaponHitTagPT(m)
+	case ModifierWeaponHitDamage, ModifierOnMoveDamage:
+		return addedDamageTagPT(m)
 	}
 	return abilityTagPT(m)
+}
+
+// addedDamageTagPT is the label of damage a modifier adds: to the caster's hits, or to the bearer when it moves.
+func addedDamageTagPT(m EffectModifier) string {
+	if m.Kind == ModifierWeaponHitDamage {
+		return weaponHitTagPT(m)
+	}
+	return fmt.Sprintf("%s %s ao se mover", diceText(m.Dice, m.Die), damageNamesPT[strings.TrimPrefix(m.DamageType, "damage-type:")])
+}
+
+// speedAddTagPT is the label of feet added to the speed, or taken from it.
+func speedAddTagPT(ft int) string {
+	if ft < 0 {
+		return "Deslocamento −" + MetersPT(-ft)
+	}
+	return "Deslocamento +" + MetersPT(ft)
 }
 
 // armorTagPT is the label of the kinds that change the armor class.

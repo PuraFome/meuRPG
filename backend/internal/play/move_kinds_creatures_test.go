@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -108,7 +109,7 @@ func TestTheSpeedsNowAreTheOnesTheCountersCount(t *testing.T) {
 		"Dash":       func(c *playdb.Combatant) { c.Dashed = true },
 		"half speed": func(c *playdb.Combatant) { c.EffectSpeedPct = 50 },
 		"10 ft more": func(c *playdb.Combatant) { c.EffectSpeedAddFt = 10 },
-		"grappled":   func(c *playdb.Combatant) { c.Conditions = []string{condGrappled} },
+		"grappled":   func(c *playdb.Combatant) { c.Conditions = []string{contestrule.CondGrappled} },
 		"landed":     func(c *playdb.Combatant) { c.Airborne = false },
 	} {
 		c := playdb.Combatant{SpeedFt: 30, SpeedFlyFt: 80, Airborne: true, MovementUsedDft: 50}

@@ -218,6 +218,18 @@ type Effect struct {
 	ReachFt       int    `json:"reach_ft,omitempty"`
 	AttackName    string `json:"attack_name,omitempty"`
 	DamageDice    string `json:"damage_dice,omitempty"`
+	// Line (weapon_rule, extra_damage and hit_rider, line.go) is the one attack line the effect goes with; on a compiled
+	// effect it is the line's key. LongRangeFt is the long range of a ranged pseudo_weapon, 0 for none.
+	Line        string `json:"line,omitempty"`
+	LongRangeFt int    `json:"long_range_ft,omitempty"`
+	// hit_rider (hitrider.go): either ForcedMove, ForcedMovePush or ForcedMovePull with ForcedMoveFt its longest
+	// distance, or HitEffect, the lasting effect the hit leaves, with one of Lasts and DurationRounds; SaveAbility, when set, is the ability of the target's saving throw, with Ability the one of the DC.
+	// Its Line may also be a spell with an attack roll and no saving throw, and its Frequency is extra_damage's.
+	ForcedMove   string            `json:"forced_move,omitempty"`
+	ForcedMoveFt int               `json:"forced_move_ft,omitempty"`
+	SaveAbility  string            `json:"save_ability,omitempty"`
+	HitEffect    *TableSpellEffect `json:"hit_effect,omitempty"`
+	Lasts        string            `json:"lasts,omitempty"`
 	// Magical, Silvered and Adamantine (weapon_rule only) mark the weapon lines the rule
 	// chooses as magical, silvered or adamantine, for the resistances and immunities to
 	// nonmagical attacks. The "magic" filter reads the sheet's own marks, never these.
@@ -361,6 +373,9 @@ type Effect struct {
 	// effect's fields and formulas before they run.
 	picks map[string]string
 
+	// lineName is the name of the line of the entry that Line was resolved to, empty for a weapon's.
+	lineName string
+
 	// auraDef is the effect of an aura effect as the combat reads it, made when the effect is compiled.
 	auraDef *EffectDef
 }
@@ -372,7 +387,7 @@ var (
 		"resource", "choice", "grant_action", "extra_attack", "note", "handler", "wild_shape", "beast_spells", "replaces", "slot_recovery",
 		"ability_increase", "superiority_die", "song_of_rest", "ranged_attack", "extra_damage", "ambush", "resistance",
 		"state", "weapon_rule", "pseudo_weapon", "breathes_water", "condition_immunity", "granted_spell", "on_event", "spell_modifier",
-		"reroll", "roll_minimum", "flag", "natural_attack", "aura", "power_attack",
+		"reroll", "roll_minimum", "flag", "natural_attack", "aura", "power_attack", "hit_rider",
 	}
 	modifierTargets = []string{
 		"ac.base", "ac", "hp.max", "speed.walk", "speed.fly", "speed.swim", "speed.climb", "speed.burrow", "initiative",
@@ -486,6 +501,7 @@ var effectCheckers = map[string]func(x effectCompiler) error{
 	"on_event":           effectCompiler.onEvent,
 	"superiority_die":    effectCompiler.superiorityDie,
 	"extra_damage":       effectCompiler.extraDamage,
+	"hit_rider":          effectCompiler.hitRider,
 	"power_attack":       effectCompiler.powerAttack,
 	"spell_modifier":     effectCompiler.spellModifier,
 	"ambush":             effectCompiler.ambush,
@@ -608,6 +624,9 @@ func (x effectCompiler) straySidesReplacesChoice() error {
 	if e.Type != "choice" && (e.Name != "" || e.Set != "") {
 		return x.fail("name and set belong to choice")
 	}
+	if e.Type != "hit_rider" && (e.ForcedMove != "" || e.ForcedMoveFt != 0 || e.SaveAbility != "" || e.HitEffect != nil || e.Lasts != "") {
+		return x.fail("forced_move, forced_move_ft, save_ability, hit_effect and lasts belong to hit_rider")
+	}
 	return nil
 }
 
@@ -644,9 +663,18 @@ func (x effectCompiler) straySpellAndRangeFields() error {
 func (x effectCompiler) strayExtraDamage() error {
 	e := x.e
 	dice := (e.Dice != "" || e.DiceSides != 0) && e.Type != "spell_modifier" // spell_modifier's are its shape's to check
-	if e.Type != "extra_damage" && (dice || e.Frequency != "" || e.NoCritDoubling) {
-		return x.fail("dice, dice_sides, frequency and no_crit_doubling belong to extra_damage")
+	if e.Type != "extra_damage" && (dice || e.NoCritDoubling) {
+		return x.fail("dice, dice_sides and no_crit_doubling belong to extra_damage")
 	}
+	if e.Type != "extra_damage" && e.Type != "hit_rider" && e.Frequency != "" {
+		return x.fail("frequency belongs to extra_damage and hit_rider")
+	}
+	return x.straySharedKeys()
+}
+
+// straySharedKeys refuses damage_type, weapon, applies_to and spell_change on an effect of a type that has none.
+func (x effectCompiler) straySharedKeys() error {
+	e := x.e
 	if !slices.Contains(damageTypeEffects, e.Type) && e.DamageType != "" {
 		return x.fail("damage_type belongs to extra_damage, spell_modifier, pseudo_weapon, natural_attack and roll_minimum")
 	}

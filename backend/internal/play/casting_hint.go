@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/PuraFome/meuRPG/backend/internal/play/castrow"
+	"github.com/PuraFome/meuRPG/backend/internal/play/lingering"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
@@ -126,15 +127,22 @@ func (s *Service) charactersOfNews(ctx context.Context, tx pgx.Tx, n castNews) (
 
 // castHearersOf is who hears of one cast, the master apart, as castLens.sees reads it: nobody for a secret cast or one by an
 // NPC the master hid on the stage; everyone for a cast with no NPC; else its audience (with none kept, the players in the
-// scene now) and the caster's own player.
+// scene now) and the caster's own player. One a combat left is heard by its readers there alone (read_by).
 func castHearersOf(r playdb.SpellCast, chars map[string]link.Character, hidden map[string]bool, inScene viewers) viewers {
 	switch {
 	case r.Secret || hidden[r.CasterID]:
 		return viewers{}
-	case !(castLens{chars: chars}).hasNPC(r):
+	case r.ReadBy == nil && !(castLens{chars: chars}).hasNPC(r):
 		return allViewers()
 	}
-	all, users := castrow.Readers(r.Audience, inScene.all, inScene.users, chars[r.CasterID].PlayerUserID)
+	own := chars[r.CasterID].PlayerUserID
+	if r.ReadBy != nil { // a combat left it: of those who may read it by the rule above, the ones it lists
+		if !(castLens{chars: chars}).hasNPC(r) {
+			inScene = allViewers()
+		}
+		return usersViewers(lingering.Readers(r.ReadBy, inScene.all, inScene.users, own))
+	}
+	all, users := castrow.Readers(r.Audience, inScene.all, inScene.users, own)
 	return viewers{all: all, users: users}
 }
 

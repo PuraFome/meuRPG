@@ -7,6 +7,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/rollnote"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -386,14 +387,14 @@ func TestSunlight_AChecksNoteNamesNoSun(t *testing.T) {
 		t.Fatal("the Drow is not a combatant")
 		return nil
 	}
-	if got := notes(skillPercept); len(got) != 0 {
+	if got := notes(contestrule.SkillPercept); len(got) != 0 {
 		t.Fatalf("Perception with the sun off: notes %v, want none", got)
 	}
 	a.mustSunlight(t, e, onSun)
-	if got := notes(skillPercept); len(got) != 1 || got[0].Kind != "other" || got[0].Label != "Outra fonte" || got[0].Adv {
+	if got := notes(contestrule.SkillPercept); len(got) != 1 || got[0].Kind != "other" || got[0].Label != "Outra fonte" || got[0].Adv {
 		t.Errorf("Perception in the sun: notes %v, want one disadvantage note, \"Outra fonte\"", got)
 	}
-	if got := notes(skillAthletics); len(got) != 0 {
+	if got := notes(contestrule.SkillAthletics); len(got) != 0 {
 		t.Errorf("Athletics in the sun for a Sensitivity creature: notes %v, want none", got)
 	}
 }

@@ -11,6 +11,7 @@ import (
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -34,15 +35,15 @@ func mountCostDFt(c playdb.Combatant, standing grid.Surface) int {
 // undo puts the movement back) that carries it in Contest.Line.
 const contestLineStoodUp = "stood_up"
 
-// The log lines this file adds to the contests' table: contestLineProto lives in the
-// contests' file, which another change owns, so the lines register themselves here.
+// The log lines this file adds to the contests' table (contestrule.LineProto): they
+// register themselves here.
 func init() {
-	contestLineProto[contestLineStoodUp] = playv1.ContestLogLine_CONTEST_LOG_LINE_STOOD_UP
-	contestLineProto[contestLineHideRevealed] = playv1.ContestLogLine_CONTEST_LOG_LINE_HIDE_REVEALED
+	contestrule.LineProto[contestLineStoodUp] = playv1.ContestLogLine_CONTEST_LOG_LINE_STOOD_UP
+	contestrule.LineProto[contestLineHideRevealed] = playv1.ContestLogLine_CONTEST_LOG_LINE_HIDE_REVEALED
 }
 
 // isProne says whether the combatant carries the Prone condition.
-func isProne(c playdb.Combatant) bool { return slices.Contains(c.Conditions, condProne) }
+func isProne(c playdb.Combatant) bool { return slices.Contains(c.Conditions, contestrule.CondProne) }
 
 // standUpRefusal is the refusal of a jump by a creature that must stand up first (moving.Body.MustStandUpFirst), or nil.
 func standUpRefusal(c playdb.Combatant, v combatViewer) error {
@@ -142,7 +143,7 @@ func (s *Service) standUpWrite(ctx context.Context, c *combatTx, call standUpCal
 	if err := spendStandUp(ctx, c, target, cost); err != nil {
 		return nil, err
 	}
-	if err := setConditionsOf(ctx, c, target, withoutCondition(target.Conditions, condProne)); err != nil {
+	if err := setConditionsOf(ctx, c, target, contestrule.WithoutCondition(target.Conditions, contestrule.CondProne)); err != nil {
 		return nil, err
 	}
 	if err := touch(ctx, c); err != nil {
@@ -217,7 +218,7 @@ func standUpEvent(enc playdb.Encounter, target playdb.Combatant, cost int) actio
 		Round: enc.Round, Secret: target.Hidden, Actor: target.ID, OnTurn: true, From: moveStateOf(target),
 		CostDFt: clamp32(cost, 0, math.MaxInt32), CostFt: clamp32(cost/10, 0, math.MaxInt32),
 		CondSet: true, CondBefore: slices.Clone(target.Conditions),
-		Contest: &contestEvent{Line: contestLineStoodUp},
+		Contest: &contestrule.Event{Line: contestLineStoodUp},
 	}
 	if placed(target) {
 		made.Col, made.Row = *target.GridCol, *target.GridRow

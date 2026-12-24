@@ -106,6 +106,10 @@ export interface EffectDraft {
   adamantine: boolean;
   attackName: string;
   damageDice: string;
+  /** Carried, with no input on the screen: the one attack line of a weapon_rule or extra_damage, and the long range in feet of a ranged
+   * pseudo_weapon. */
+  line: string;
+  longRangeFt: number;
   /** power_attack: the number taken off the attack roll, and the weapon properties the weapon must all have (`weapon`, `damageBonus` and
    * `onlyProficient` are the draft's fields of the same name). */
   attackPenalty: number;

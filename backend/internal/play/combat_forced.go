@@ -9,6 +9,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/coverwire"
 	"github.com/PuraFome/meuRPG/backend/internal/play/moving"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/riders"
 	"github.com/PuraFome/meuRPG/backend/internal/play/space"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/grid"
 )
@@ -21,32 +22,12 @@ import (
 // mark like any change of square. A combat in the theatre of the mind has no map: nothing
 // moves and the log line says so.
 
-// forcedRider is what a spell or a feature makes of a failed save beside its damage. Adding a
-// pusher is adding a row to forcedRiders.
-type forcedRider struct {
-	// PushFeet is how far the creature is pushed away from the source.
-	PushFeet int
-	// MaxSize is the largest creature that is pushed; 0 means any size (the SRD text of the
-	// two riders below names none).
-	MaxSize grid.Size
-}
+type forcedRider = riders.Forced
 
-// The keys of the riders that push.
 const (
-	spellThunderwave   = "spell:thunderwave"
-	featureOpenHandKey = "feature:open-hand-technique"
+	spellThunderwave   = riders.SpellThunderwave
+	featureOpenHandKey = riders.FeatureOpenHand
 )
-
-// The distances the SRD text gives.
-const (
-	thunderwavePushFt = 10
-	openHandPushFt    = 15
-)
-
-var forcedRiders = map[string]forcedRider{
-	spellThunderwave:   {PushFeet: thunderwavePushFt},
-	featureOpenHandKey: {PushFeet: openHandPushFt},
-}
 
 // forcedMove is the record a push leaves in the event of the cast or of the rider: where the
 // creature stood (the undo puts it back) and where it ended.
@@ -98,6 +79,8 @@ type pusher struct {
 	terrain grid.Terrain
 	rider   forcedRider
 	source  playdb.Combatant
+	// pull moves the creature toward the source instead.
+	pull bool
 	// noMap is a combat with no map: push answers with the note and moves nobody.
 	noMap bool
 	// moved are the squares the pushes went through, for the areas spells keep on the map.
@@ -107,7 +90,7 @@ type pusher struct {
 // pusherFor sets up the push of a rider key, or nil when the key pushes nobody. A combat with
 // no map (or a source with no square) gets a pusher that moves nobody and says so.
 func (s *Service) pusherFor(c *combatTx, cs []playdb.Combatant, terrain grid.Terrain, key string, source playdb.Combatant) *pusher {
-	rider, ok := forcedRiders[key]
+	rider, ok := riders.ForcedOf(key)
 	if !ok {
 		return nil
 	}
@@ -128,7 +111,7 @@ func (p *pusher) push(ctx context.Context, target playdb.Combatant) (*forcedMove
 	from := squareOfCombatant(target)
 	mover := moverOf(target)
 	mover.Side = spaceOf(p.cs, target).Side
-	plan := moving.PlanPush(p.terrain, pushBlockers(p.cs, target), mover, spaceOf(p.cs, p.source), from, p.rider.PushFeet)
+	plan := moving.PlanPush(p.terrain, pushBlockers(p.cs, target), mover, spaceOf(p.cs, p.source), from, p.rider.PushFeet, p.pull)
 	if plan.To == from {
 		if !plan.Short {
 			return nil, nil
@@ -146,7 +129,8 @@ func (p *pusher) push(ctx context.Context, target playdb.Combatant) (*forcedMove
 	}
 	moved := forcedMove{
 		Target: target.ID, From: moveStateIn(p.cs, target), Col: col, Row: row,
-		DistanceFt: clamp32(grid.LengthDFt(from, plan.To)/10, 0, math.MaxInt32), Short: plan.Short,
+		// A 5 ft move on the diagonal is one square, whose length is more: it is the move asked.
+		DistanceFt: clamp32(min(grid.LengthDFt(from, plan.To)/10, p.rider.PushFeet), 0, math.MaxInt32), Short: plan.Short,
 	}
 	p.remember(target.ID, col, row)
 	if rider := riderOf(p.cs, target.ID); rider != nil {

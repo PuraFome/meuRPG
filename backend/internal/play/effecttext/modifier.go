@@ -22,6 +22,9 @@ func ModifierProto(m rules.EffectModifier) *playv1.EffectModifier {
 		Abilities: m.Abilities, AllowedActions: m.Allowed, MaxWeaponAttacks: clamp(m.MaxWeaponAttacks, 0, 10),
 		ResistanceKind: m.ResistanceKind, DamageTypes: m.DamageTypes, WeaponKey: m.WeaponKey, WeaponNamePt: m.WeaponNamePT,
 	}
+	if m.Kind == rules.ModifierOnMoveDamage { // the dice: die is the faces, value how many
+		out.Value, out.DamageTypes = clamp(m.Dice, 0, 100), []string{m.DamageType}
+	}
 	for _, a := range m.AppliesTo {
 		if k, ok := rollKindProto[a]; ok {
 			out.AppliesTo = append(out.AppliesTo, k)

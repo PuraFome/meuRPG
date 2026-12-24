@@ -588,7 +588,8 @@ type TrapDamage struct {
 	DamageTypePt  string `protobuf:"bytes,12,opt,name=damage_type_pt,json=damageTypePt,proto3" json:"damage_type_pt,omitempty"`
 	Half          bool   `protobuf:"varint,13,opt,name=half,proto3" json:"half,omitempty"`
 	Critical      bool   `protobuf:"varint,14,opt,name=critical,proto3" json:"critical,omitempty"`
-	// What the master applied when it is not `amount`. Unset otherwise.
+	// What landed when it is not `amount` (the steps' amount, or the master's number).
+	// Unset otherwise.
 	AppliedAmount *int32                 `protobuf:"varint,15,opt,name=applied_amount,json=appliedAmount,proto3,oneof" json:"applied_amount,omitempty"`
 	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// The game session the trap fired in: its number and when it started. Damage that
@@ -597,9 +598,17 @@ type TrapDamage struct {
 	SessionStartedAt *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=session_started_at,json=sessionStartedAt,proto3" json:"session_started_at,omitempty"`
 	// Where this damage kills the character outright, as PendingDamage.instant_death
 	// says. Set only for a damage in a combat that is still ROLLED, for the master.
-	InstantDeath  *InstantDeath `protobuf:"bytes,19,opt,name=instant_death,json=instantDeath,proto3" json:"instant_death,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	InstantDeath *InstantDeath `protobuf:"bytes,19,opt,name=instant_death,json=instantDeath,proto3" json:"instant_death,omitempty"`
+	// The steps the character's resistance, vulnerability and immunity take the damage
+	// through, as PendingDamage.steps: the master's, and only for a damage that waits.
+	// In a combat they are the ones the pending damage keeps; outside one they are
+	// worked out from the character as it is when read.
+	Steps []*DamageStep `protobuf:"bytes,20,rep,name=steps,proto3" json:"steps,omitempty"`
+	// The damage after the steps: what applying with no amount lands. Unset when no
+	// step changes it.
+	AmountAfterSteps *int32 `protobuf:"varint,21,opt,name=amount_after_steps,json=amountAfterSteps,proto3,oneof" json:"amount_after_steps,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *TrapDamage) Reset() {
@@ -765,6 +774,20 @@ func (x *TrapDamage) GetInstantDeath() *InstantDeath {
 	return nil
 }
 
+func (x *TrapDamage) GetSteps() []*DamageStep {
+	if x != nil {
+		return x.Steps
+	}
+	return nil
+}
+
+func (x *TrapDamage) GetAmountAfterSteps() int32 {
+	if x != nil && x.AmountAfterSteps != nil {
+		return *x.AmountAfterSteps
+	}
+	return 0
+}
+
 // ListTrapDamagesRequest asks for the open trap damages.
 type ListTrapDamagesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -861,8 +884,9 @@ type ApplyTrapDamageRequest struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	CampaignId   string                 `protobuf:"bytes,1,opt,name=campaign_id,json=campaignId,proto3" json:"campaign_id,omitempty"`
 	TrapDamageId string                 `protobuf:"bytes,2,opt,name=trap_damage_id,json=trapDamageId,proto3" json:"trap_damage_id,omitempty"`
-	// What to apply when the master changes it (0 to 1000); unset applies the
-	// rolled amount. Resistances are not modelled: the master decides here (RN-02).
+	// What to apply when the master changes it (0 to 9,999): it lands as sent. Unset
+	// applies what the character's resistance, vulnerability and immunity leave of the
+	// rolled amount (TrapDamage.amount_after_steps), worked out as it is applied.
 	Amount         *int32 `protobuf:"varint,3,opt,name=amount,proto3,oneof" json:"amount,omitempty"`
 	IdempotencyKey string `protobuf:"bytes,4,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	unknownFields  protoimpl.UnknownFields
@@ -930,10 +954,27 @@ func (x *ApplyTrapDamageRequest) GetIdempotencyKey() string {
 // ApplyTrapDamageResponse returns the damage as it is now. The character's new
 // vitals reach the streams as `vitals_changed`.
 type ApplyTrapDamageResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Damage        *TrapDamage            `protobuf:"bytes,1,opt,name=damage,proto3" json:"damage,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Damage *TrapDamage            `protobuf:"bytes,1,opt,name=damage,proto3" json:"damage,omitempty"`
+	// Set when the damage took hit points, temporary ones and a beast form's among them,
+	// from a character that concentrates on a spell no combat holds (cast outside a
+	// combat, or cast in one that ended with the spell still going): the
+	// Constitution saving throw DC to keep concentrating, 10 or half the damage that landed,
+	// whichever is higher (SRD 5.1, "Duration"). 0 when the damage took the character to 0
+	// hit points, which ends the concentration with no save. The app only reminds; the table
+	// rolls, and the master ends the spell with CastingService.EndActiveSpell when it fails.
+	// A retry of the same key answers the same DC, with the cast id only while that cast is still
+	// concentrated on. A retry with no event to read (applied with no session open, or the session
+	// it was applied in ended) works the DC out from the applied amount, and answers it only while
+	// the character concentrates on a cast that had begun when the damage was applied. That DC can
+	// differ from the first one when a feature kept the character up (Relentless Endurance, a drop
+	// to 0 hit points hook). Only the master calls ApplyTrapDamage.
+	ConcentrationDc int32 `protobuf:"varint,2,opt,name=concentration_dc,json=concentrationDc,proto3" json:"concentration_dc,omitempty"`
+	// The cast being concentrated on, with `concentration_dc`; also set, with no DC, when the
+	// damage ended it at 0 hit points.
+	ConcentrationCastId string `protobuf:"bytes,3,opt,name=concentration_cast_id,json=concentrationCastId,proto3" json:"concentration_cast_id,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *ApplyTrapDamageResponse) Reset() {
@@ -971,6 +1012,20 @@ func (x *ApplyTrapDamageResponse) GetDamage() *TrapDamage {
 		return x.Damage
 	}
 	return nil
+}
+
+func (x *ApplyTrapDamageResponse) GetConcentrationDc() int32 {
+	if x != nil {
+		return x.ConcentrationDc
+	}
+	return 0
+}
+
+func (x *ApplyTrapDamageResponse) GetConcentrationCastId() string {
+	if x != nil {
+		return x.ConcentrationCastId
+	}
+	return ""
 }
 
 // DiscardTrapDamageRequest drops a trap damage outside a combat.
@@ -1483,7 +1538,7 @@ const file_meurpg_play_v1_traps_proto_rawDesc = "" +
 	"\x0fidempotency_key\x18\x05 \x01(\tR\x0eidempotencyKey\x12(\n" +
 	"\x10extend_firing_id\x18\x06 \x01(\tR\x0eextendFiringId\"F\n" +
 	"\x10FireTrapResponse\x122\n" +
-	"\x06firing\x18\x01 \x01(\v2\x1a.meurpg.play.v1.TrapFiringR\x06firing\"\x9c\x06\n" +
+	"\x06firing\x18\x01 \x01(\v2\x1a.meurpg.play.v1.TrapFiringR\x06firing\"\x98\a\n" +
 	"\n" +
 	"TrapDamage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
@@ -1506,8 +1561,11 @@ const file_meurpg_play_v1_traps_proto_rawDesc = "" +
 	"created_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12%\n" +
 	"\x0esession_number\x18\x11 \x01(\x05R\rsessionNumber\x12H\n" +
 	"\x12session_started_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\x10sessionStartedAt\x12A\n" +
-	"\rinstant_death\x18\x13 \x01(\v2\x1c.meurpg.play.v1.InstantDeathR\finstantDeathB\x11\n" +
-	"\x0f_applied_amount\"9\n" +
+	"\rinstant_death\x18\x13 \x01(\v2\x1c.meurpg.play.v1.InstantDeathR\finstantDeath\x120\n" +
+	"\x05steps\x18\x14 \x03(\v2\x1a.meurpg.play.v1.DamageStepR\x05steps\x121\n" +
+	"\x12amount_after_steps\x18\x15 \x01(\x05H\x01R\x10amountAfterSteps\x88\x01\x01B\x11\n" +
+	"\x0f_applied_amountB\x15\n" +
+	"\x13_amount_after_steps\"9\n" +
 	"\x16ListTrapDamagesRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\"O\n" +
@@ -1519,9 +1577,11 @@ const file_meurpg_play_v1_traps_proto_rawDesc = "" +
 	"\x0etrap_damage_id\x18\x02 \x01(\tR\ftrapDamageId\x12\x1b\n" +
 	"\x06amount\x18\x03 \x01(\x05H\x00R\x06amount\x88\x01\x01\x12'\n" +
 	"\x0fidempotency_key\x18\x04 \x01(\tR\x0eidempotencyKeyB\t\n" +
-	"\a_amount\"M\n" +
+	"\a_amount\"\xac\x01\n" +
 	"\x17ApplyTrapDamageResponse\x122\n" +
-	"\x06damage\x18\x01 \x01(\v2\x1a.meurpg.play.v1.TrapDamageR\x06damage\"\x8a\x01\n" +
+	"\x06damage\x18\x01 \x01(\v2\x1a.meurpg.play.v1.TrapDamageR\x06damage\x12)\n" +
+	"\x10concentration_dc\x18\x02 \x01(\x05R\x0fconcentrationDc\x122\n" +
+	"\x15concentration_cast_id\x18\x03 \x01(\tR\x13concentrationCastId\"\x8a\x01\n" +
 	"\x18DiscardTrapDamageRequest\x12\x1f\n" +
 	"\vcampaign_id\x18\x01 \x01(\tR\n" +
 	"campaignId\x12$\n" +
@@ -1608,6 +1668,7 @@ var file_meurpg_play_v1_traps_proto_goTypes = []any{
 	(PendingDamageStatus)(0),          // 25: meurpg.play.v1.PendingDamageStatus
 	(*timestamppb.Timestamp)(nil),     // 26: google.protobuf.Timestamp
 	(*InstantDeath)(nil),              // 27: meurpg.play.v1.InstantDeath
+	(*DamageStep)(nil),                // 28: meurpg.play.v1.DamageStep
 }
 var file_meurpg_play_v1_traps_proto_depIdxs = []int32{
 	0,  // 0: meurpg.play.v1.SearchForTrapsRequest.skill:type_name -> meurpg.play.v1.TrapSearchSkill
@@ -1625,22 +1686,23 @@ var file_meurpg_play_v1_traps_proto_depIdxs = []int32{
 	26, // 12: meurpg.play.v1.TrapDamage.created_at:type_name -> google.protobuf.Timestamp
 	26, // 13: meurpg.play.v1.TrapDamage.session_started_at:type_name -> google.protobuf.Timestamp
 	27, // 14: meurpg.play.v1.TrapDamage.instant_death:type_name -> meurpg.play.v1.InstantDeath
-	5,  // 15: meurpg.play.v1.ListTrapDamagesResponse.damages:type_name -> meurpg.play.v1.TrapDamage
-	5,  // 16: meurpg.play.v1.ApplyTrapDamageResponse.damage:type_name -> meurpg.play.v1.TrapDamage
-	5,  // 17: meurpg.play.v1.DiscardTrapDamageResponse.damage:type_name -> meurpg.play.v1.TrapDamage
-	14, // 18: meurpg.play.v1.ListTrapActivityResponse.activity:type_name -> meurpg.play.v1.TrapActivity
-	26, // 19: meurpg.play.v1.TrapActivity.at:type_name -> google.protobuf.Timestamp
-	24, // 20: meurpg.play.v1.TrapActivity.firing:type_name -> meurpg.play.v1.TrapFiring
-	16, // 21: meurpg.play.v1.TrapActivity.search:type_name -> meurpg.play.v1.TrapSearchResult
-	15, // 22: meurpg.play.v1.TrapActivity.notice:type_name -> meurpg.play.v1.TrapNotice
-	0,  // 23: meurpg.play.v1.TrapSearchResult.skill:type_name -> meurpg.play.v1.TrapSearchSkill
-	17, // 24: meurpg.play.v1.TrapSearchResult.roll:type_name -> meurpg.play.v1.DiceRoll
-	17, // 25: meurpg.play.v1.TrapSearchResult.second_roll:type_name -> meurpg.play.v1.DiceRoll
-	26, // [26:26] is the sub-list for method output_type
-	26, // [26:26] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	28, // 15: meurpg.play.v1.TrapDamage.steps:type_name -> meurpg.play.v1.DamageStep
+	5,  // 16: meurpg.play.v1.ListTrapDamagesResponse.damages:type_name -> meurpg.play.v1.TrapDamage
+	5,  // 17: meurpg.play.v1.ApplyTrapDamageResponse.damage:type_name -> meurpg.play.v1.TrapDamage
+	5,  // 18: meurpg.play.v1.DiscardTrapDamageResponse.damage:type_name -> meurpg.play.v1.TrapDamage
+	14, // 19: meurpg.play.v1.ListTrapActivityResponse.activity:type_name -> meurpg.play.v1.TrapActivity
+	26, // 20: meurpg.play.v1.TrapActivity.at:type_name -> google.protobuf.Timestamp
+	24, // 21: meurpg.play.v1.TrapActivity.firing:type_name -> meurpg.play.v1.TrapFiring
+	16, // 22: meurpg.play.v1.TrapActivity.search:type_name -> meurpg.play.v1.TrapSearchResult
+	15, // 23: meurpg.play.v1.TrapActivity.notice:type_name -> meurpg.play.v1.TrapNotice
+	0,  // 24: meurpg.play.v1.TrapSearchResult.skill:type_name -> meurpg.play.v1.TrapSearchSkill
+	17, // 25: meurpg.play.v1.TrapSearchResult.roll:type_name -> meurpg.play.v1.DiceRoll
+	17, // 26: meurpg.play.v1.TrapSearchResult.second_roll:type_name -> meurpg.play.v1.DiceRoll
+	27, // [27:27] is the sub-list for method output_type
+	27, // [27:27] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_meurpg_play_v1_traps_proto_init() }

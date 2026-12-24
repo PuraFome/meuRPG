@@ -1,12 +1,8 @@
 import { Component, computed, input, output } from '@angular/core';
 
 import type { Attack } from '../../../../../gen/meurpg/rules/v1/rules_pb';
-import {
-  attackTitle,
-  damageText,
-  isCantrip,
-  rangeText,
-} from '../../../../core/combat/combat-options';
+import { attackTitle, damageText, rangeText } from '../../../../core/combat/combat-options';
+import { cantripLineOf } from '../../../../core/combat/cantrip-line';
 import { joinDots, tight } from '../../../../core/format/text';
 import { ChoiceRow } from '../../../../shared/choice-row/choice-row';
 
@@ -42,6 +38,9 @@ let lines = 0;
           <span class="atk__text">
             <b class="atk__name">{{ title(a) }}</b>
             <span class="atk__detail">{{ detail(a) }}</span>
+            @if (note(a)) {
+              <span class="atk__detail">{{ note(a) }}</span>
+            }
           </span>
         </label>
       }
@@ -57,15 +56,15 @@ export class AttackChoice {
   readonly pick = output<string>();
 
   protected readonly title = attackTitle;
-  /** The bonus is in the title; a cantrip says so first. */
+  /** Under the name: "Truque" for a cantrip, then the dice, the type and the reach (the bonus is beside the name). */
   protected readonly detail = (a: Attack) =>
     tight(
       joinDots(
-        [isCantrip(a) ? 'Truque' : '', damageText(a) || 'sem dano', rangeText(a, true)].filter(
-          Boolean,
-        ),
+        [cantripLineOf(a).mark, damageText(a) || 'sem dano', rangeText(a, true)].filter(Boolean),
       ),
     );
+  /** What a cantrip made with a weapon adds; empty for any other attack. */
+  protected readonly note = (a: Attack) => cantripLineOf(a).note;
 
   protected readonly lineId = `atks-line-${++lines}`;
   protected readonly chips = computed(() =>
@@ -75,6 +74,6 @@ export class AttackChoice {
   );
   protected readonly chosenDetail = computed(() => {
     const a = this.attacks().find((x) => x.key === this.selected());
-    return a ? this.detail(a) : '';
+    return a ? joinDots([this.detail(a), this.note(a)].filter(Boolean)) : '';
   });
 }

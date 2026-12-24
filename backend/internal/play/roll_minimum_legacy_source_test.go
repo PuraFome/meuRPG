@@ -30,8 +30,8 @@ func TestStoredCountedRollsWithoutASourceNameReliableTalent(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"turns":[{"counted_as":10}]}`), &channel); err != nil {
 		t.Fatalf("decode a channel: %v", err)
 	}
-	var save playv1.CombatLogHitRider
-	riderNumbersProto(&save, &rider, false)
+	rider.D20 = 10
+	save := riderLogProto(&rider, true, false)
 	checks := map[string]string{
 		"contest side":     contest.proto(true).GetTreatedAsSource(),
 		"attack or save":   ev.Mark(&playv1.DiceRoll{}).GetTreatedAsSource(),

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
+	"github.com/PuraFome/meuRPG/backend/internal/play/riders"
 )
 
 // The undo does not take back an action whose change threw a rider off its mount with no window, whatever the change wrote between the
@@ -23,6 +24,8 @@ func TestUndo_AForcedFallClosesTheChainWhateverFollowsItInTheChange(t *testing.T
 	own := row("own", eventHitPointsAdjusted, actionEvent{})
 	earlier := row("earlier", eventHitPointsAdjusted, actionEvent{})
 	other := row("other", eventMountSaveRolled, actionEvent{})
+	// A feature's answer that reached an area is not undone by itself, but what it wrote is its own.
+	areaAnswer := row("areaAnswer", eventHitRider, actionEvent{Key: riders.Feature, Rider: &riderEvent{RiderID: "r1", Area: true}})
 	for _, tt := range []struct {
 		name   string
 		recent []playdb.ListRecentSessionEventsRow
@@ -31,6 +34,7 @@ func TestUndo_AForcedFallClosesTheChainWhateverFollowsItInTheChange(t *testing.T
 		{"the fall just before", []playdb.ListRecentSessionEventsRow{own, fall}, chainClose},
 		{"another event of the change between", []playdb.ListRecentSessionEventsRow{own, other, fall}, chainClose},
 		{"a fall of an earlier action", []playdb.ListRecentSessionEventsRow{own, earlier, fall}, chainGoOn},
+		{"a fall of an earlier answer that reached an area", []playdb.ListRecentSessionEventsRow{own, areaAnswer, fall}, chainGoOn},
 		{"a fall that was answered", []playdb.ListRecentSessionEventsRow{own, other, answered}, chainGoOn},
 		{"no fall", []playdb.ListRecentSessionEventsRow{own, other}, chainGoOn},
 	} {

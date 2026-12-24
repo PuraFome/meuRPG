@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/platform/uid"
 	"github.com/PuraFome/meuRPG/backend/internal/play/castrow"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
+	"github.com/PuraFome/meuRPG/backend/internal/play/lingering"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/live"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -208,10 +209,11 @@ func (l castLens) outsideOf(r playdb.SpellCast) bool {
 // on: the master, and the player of the caster.
 func (l castLens) readsRulesOf(casterID string) bool { return l.master || l.mine(casterID) }
 
-// sees says the viewer may read the cast at all: a player never reads a secret cast, nor one by an
-// NPC the master hid on the stage, nor, out of its audience, one with an NPC in it that is not their character's.
+// sees says the viewer may read the cast at all: a player never reads a secret cast, nor one by an NPC the master hid on
+// the stage. Their own character's, otherwise, always. Another's, never when a combat left it without listing them
+// (read_by), nor, out of its audience, with an NPC in it.
 func (l castLens) sees(r playdb.SpellCast) bool {
-	return l.master || (!r.Secret && !l.hidden[r.CasterID] && (!l.outsideOf(r) || l.mine(r.CasterID) || !l.hasNPC(r)))
+	return l.master || (!r.Secret && !l.hidden[r.CasterID] && (l.mine(r.CasterID) || (lingering.MayRead(r.ReadBy, l.userID) && (!l.outsideOf(r) || !l.hasNPC(r)))))
 }
 
 // hasNPC says an NPC cast it or is a target of it.

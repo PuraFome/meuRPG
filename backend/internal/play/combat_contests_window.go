@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/reaction"
 )
@@ -27,7 +28,7 @@ const contestMaxListed = 200
 // contestReactor is who a waiting contest asks next: nil for the master.
 func contestReactor(row playdb.CombatContest, byID map[string]playdb.Combatant) *playdb.Combatant {
 	switch row.Status {
-	case contestAwaitingDefender:
+	case contestrule.AwaitingDefender:
 		d, ok := byID[row.DefenderID]
 		if !ok || d.Kind != kindPlayer {
 			return nil
@@ -36,7 +37,7 @@ func contestReactor(row playdb.CombatContest, byID map[string]playdb.Combatant) 
 			return nil
 		}
 		return &d
-	case contestAwaitingOutcome:
+	case contestrule.AwaitingOutcome:
 		i, ok := byID[row.InitiatorID]
 		if ok && i.Kind == kindPlayer {
 			return &i
@@ -82,7 +83,7 @@ func waitingContestsOf(ctx context.Context, c *combatTx) ([]playdb.CombatContest
 	}
 	waiting := rows[:0:0]
 	for _, r := range rows {
-		if r.Status == contestAwaitingDefender || r.Status == contestAwaitingOutcome {
+		if r.Status == contestrule.AwaitingDefender || r.Status == contestrule.AwaitingOutcome {
 			waiting = append(waiting, r)
 		}
 	}
@@ -144,7 +145,7 @@ func contestStillWaits(ctx context.Context, c *combatTx, w playdb.ReactionWindow
 	if err != nil {
 		return false, nil //nolint:nilerr // a contest that is not there waits for nothing
 	}
-	return row.Status == contestAwaitingDefender || row.Status == contestAwaitingOutcome, nil
+	return row.Status == contestrule.AwaitingDefender || row.Status == contestrule.AwaitingOutcome, nil
 }
 
 // errContestWindow is the refusal of AnswerReaction for a CONTEST window.

@@ -23,15 +23,22 @@ func (c *cave) downToren(t *testing.T) {
 	}
 }
 
-// TestMountedCombat_ADownRiderKeepsItsMountsTurnAndLimit pins what happens today: a rider at 0 hit points does not take the mount out of
-// the pair. The Ogro keeps the rider's initiative and its Dash, Disengage and Dodge limit, its rider's player does not move it
-// (COMBATANT_DOWN: a down rider directs nothing) and the master does. The slice that makes a rider that falls to 0 get off its mount closes this.
+// downRider puts a rider that is already prone at 0 hit points: it gets no new Prone, so it stays on its mount.
+func (c *cave) downRider(t *testing.T) {
+	t.Helper()
+	c.setConditions(t, c.get(t, c.master), "Toren", proneC)
+	c.downToren(t)
+}
+
+// TestMountedCombat_ADownRiderKeepsItsMountsTurnAndLimit: a rider that was prone already and is at 0 hit points does not take the
+// mount out of the pair. The Ogro keeps the rider's initiative and its Dash, Disengage and Dodge limit, its rider's player does not
+// move it (COMBATANT_DOWN: a down rider directs nothing) and the master does.
 func TestMountedCombat_ADownRiderKeepsItsMountsTurnAndLimit(t *testing.T) {
 	t.Parallel()
 	c := newCave(t)
 	c.ridden(t)
 	before := c.orderNow(t)
-	c.downToren(t)
+	c.downRider(t)
 	if got := c.orderNow(t); !slices.Equal(got, before) {
 		t.Errorf("order with the rider down = %v, want %v", got, before)
 	}
@@ -59,7 +66,7 @@ func TestMountedCombat_ADownRiderDirectsNoDashDisengageOrDodge(t *testing.T) {
 			t.Parallel()
 			c := newCave(t)
 			c.ridden(t)
-			c.downToren(t)
+			c.downRider(t)
 			enc := c.get(t, c.master)
 			_, err := c.action(t, c.caio, enc, "Ogro", key)
 			wantBlockedBy(t, "the down rider's player taking "+key+" for the mount", err, reasonCombatantDown)
@@ -76,7 +83,7 @@ func TestMountedCombat_TheDownRiderRefusalIsLimitedToTheThreeActions(t *testing.
 	t.Parallel()
 	c := newCave(t)
 	c.ridden(t)
-	c.downToren(t)
+	c.downRider(t)
 	enc := c.get(t, c.master)
 	_, err := c.action(t, c.caio, enc, "Ogro", "standard:search")
 	wantBlockedBy(t, "the down rider's player taking Search for the mount", err, reasonMountActionLimited)
@@ -93,5 +100,47 @@ func TestMountedCombat_TheDownRiderRefusalIsLimitedToTheThreeActions(t *testing.
 	}
 	if seen != 3 {
 		t.Errorf("the options list %d of the three actions, want 3", seen)
+	}
+}
+
+// A rider that drops to 0 falls prone and off. Thrown by the master's correction on the sheet, which is no action of the combat,
+// the fall closes no undo chain: the next attack is taken back and the rider stays off and prone.
+func TestMountedCombat_ARiderDroppedByTheSheetIsOffAndTheNextAttackIsUndone(t *testing.T) {
+	t.Parallel()
+	c := riddenCave(t)
+	e := c.passTo(t, c.get(t, c.master), "Goblin 1")
+	c.downToren(t)
+	c.wantThrown(t)
+	c.mustMove(t, c.master, "Goblin 1", 4, 6)
+	c.mustAttack(t, c.master, e, "Goblin 1", "basic:0", "Brisa", d20(2))
+	if err := c.undo(t, c.master, e, lastUndoable(t, c.armed)); err != nil {
+		t.Fatalf("UndoLastAction() error = %v", err)
+	}
+	c.wantThrown(t)
+}
+
+// Dropped by a blow of the combat, the fall is part of the blow's change, and the blow is no action to take back.
+func TestMountedCombat_ABlowThatDropsARiderIsNotUndone(t *testing.T) {
+	t.Parallel()
+	c := riddenCave(t)
+	c.correct(t, c.toren, hpIs(1))
+	e := c.passTo(t, c.get(t, c.master), "Goblin 1")
+	c.mustMove(t, c.master, "Goblin 1", 6, 7)
+	id := c.mustAttack(t, c.master, e, "Goblin 1", "basic:0", "Toren", d20(19)).GetPendingDamage().GetId()
+	c.mustDamage(t, c.master, e, id, typedDamage(5))
+	if _, err := c.settle(t, c.master, e, id, true); err != nil {
+		t.Fatalf("apply the blow: %v", err)
+	}
+	c.wantThrown(t)
+	if got := c.log(t, c.master, e).GetUndoableEventId(); got != "" {
+		t.Errorf("the log offers %q to undo, want nothing: the blow threw the rider", got)
+	}
+}
+
+// wantThrown checks Toren is prone and off his mount.
+func (c *cave) wantThrown(t *testing.T) {
+	t.Helper()
+	if got := c.saveRowOf(t, "Toren"); !got.Prone || got.MountedOnID != "" {
+		t.Errorf("Toren = %+v, want prone and off the mount", got)
 	}
 }

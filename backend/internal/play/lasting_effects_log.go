@@ -64,6 +64,15 @@ func effectLineVisible(l *lastingEvent, v combatViewer, byID map[string]playdb.C
 	return slices.ContainsFunc(l.Targets, func(id string) bool { return v.owns(byID[id]) })
 }
 
+// amountFor is the line's amount as the viewer reads it: an NPC's or a creature's damage is as rolled for who
+// is not its master or its owner (RN-20).
+func (l *lastingEvent) amountFor(v combatViewer, byID map[string]playdb.Combatant) int32 {
+	if l.Shown > 0 && !slices.ContainsFunc(l.Targets, func(id string) bool { return v.readsHitPointsOf(byID[id]) }) {
+		return l.Shown
+	}
+	return l.Amount
+}
+
 // effectLogView writes the effect part of a line for the viewer.
 func (s *Service) effectLogView(ctx context.Context, e *logEntry, out *playv1.CombatLogEntry, v combatViewer, byID map[string]playdb.Combatant, campaignID string) {
 	l := e.ev.Lasting
@@ -77,7 +86,7 @@ func (s *Service) effectLogView(ctx context.Context, e *logEntry, out *playv1.Co
 	}
 	le := &playv1.CombatLogEffect{
 		SourceKey: l.Key, SourceNamePt: names(l.Key), Change: effecttext.LogChange[l.Change],
-		Ability: l.Ability, Amount: l.Amount, Reason: l.Reason,
+		Ability: l.Ability, Amount: l.amountFor(v, byID), Reason: l.Reason,
 	}
 	le.Unused = l.Change == "ended" && l.Unused
 	if l.Ability != "" {

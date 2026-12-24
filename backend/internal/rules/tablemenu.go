@@ -37,7 +37,7 @@ type MenuField struct {
 	// Kind is how the editor asks: "formula" (an Int formula), "condition" (a Bool
 	// formula), "text", "number", "choice" (one of a closed list, named by List),
 	// "choices" (several of it), "cards" (one of a short list, as radio cards with
-	// their hints), "tags", "resource_ref" or "yes_no" (a switch).
+	// their hints), "tags", "resource_ref", "yes_no" (a switch) or "effect" (the hit_effect of a hit_rider).
 	Kind string
 	// List names the closed list of the menu the value comes from (a MenuList's
 	// Name), empty when the value is free.
@@ -140,6 +140,10 @@ const (
 	// extra_damage's weapon and frequency.
 	ListExtraDamageWeapons     = "extra_damage_weapons"
 	ListExtraDamageFrequencies = "extra_damage_frequencies"
+	// ListForcedMoves are the two ways of a hit_rider's forced_move.
+	ListForcedMoves = "forced_moves"
+	// ListHitLasts are the two ends of a hit_rider's lasts.
+	ListHitLasts = "hit_lasts"
 	// ListSpellModifierTargets and ListSpellChanges are the spells a spell_modifier fits and what it changes.
 	ListSpellModifierTargets = "spell_modifier_targets"
 	// ListRollDieTargets are the skills and abilities a superiority die on ability checks may be limited to.
@@ -259,7 +263,7 @@ var menuTypes = []MenuType{
 		{Name: "when", Kind: "condition"},
 		{Name: "text_pt", Kind: "text"},
 	}},
-	{Type: "extra_damage", NamePT: "Dano extra", HintPT: "Dano somado a um ataque com arma que acertou, quando o alvo é o que o texto pede (qualquer um, ou maior que o personagem): um número fixo (o valor, uma fórmula), dados, ou os dois. Sem tipo, o dano é do tipo da arma. Por padrão vale uma vez por turno; pode valer em todo acerto. Os dados dobram no acerto crítico, a menos que a entrada diga que não. Se a entrada define um recurso, cada uso gasta um (por descanso curto ou longo). O jogador escolhe usar na hora de rolar o dano.", Fields: []MenuField{
+	{Type: "extra_damage", NamePT: "Dano extra", HintPT: "Dano somado a um ataque com arma que acertou, quando o alvo é o que o texto pede (qualquer um, ou maior que o personagem): um número fixo (o valor, uma fórmula), dados, ou os dois. Sem tipo, o dano é do tipo da arma. Por padrão vale uma vez por turno; pode valer em todo acerto. Os dados dobram no acerto crítico, a menos que a entrada diga que não. Se a entrada define um recurso, cada uso gasta um (por descanso curto ou longo). O jogador escolhe usar na hora de rolar o dano. A linha limita o efeito a um só ataque: o nome de um ataque que esta entrada dá, ou a chave de uma arma.", Fields: []MenuField{
 		{Name: "applies", Required: true, Kind: "choice", List: ListExtraDamageApplies},
 		{Name: "value", Kind: "formula", AlwaysShown: true},
 		{Name: "dice", Kind: "formula", AlwaysShown: true},
@@ -269,6 +273,21 @@ var menuTypes = []MenuType{
 		{Name: "frequency", Kind: "choice", List: ListExtraDamageFrequencies, AlwaysShown: true},
 		{Name: "no_crit_doubling", Kind: "yes_no"},
 		{Name: "resource", Kind: "resource_ref"},
+		{Name: "when", Kind: "condition"},
+		{Name: "while", Kind: "state_ref"},
+		{Name: "line", Kind: "text"},
+		{Name: "text_pt", Kind: "text"},
+	}},
+	{Type: "hit_rider", NamePT: "Empurrar, puxar ou marcar ao acertar", HintPT: "Um acerto oferece ao atacante uma coisa: mover o alvo em linha reta, para longe ou para perto, de 1,5 a 18 m, de 1,5 em 1,5 m, ou deixar nele um efeito que dura até o seu próximo turno ou por algumas rodadas. Vale em um só ataque ou em todo acerto com arma ou golpe desarmado, uma vez por turno ou em todo acerto. Pode pedir um teste de resistência do alvo, contra CD 8 + proficiência + o modificador da habilidade.", Fields: []MenuField{
+		{Name: "forced_move", Kind: "choice", List: ListForcedMoves, AlwaysShown: true},
+		{Name: "forced_move_ft", Kind: "number", Min: feetStep, Max: MaxForcedMoveFt, AlwaysShown: true},
+		{Name: "hit_effect", Kind: "effect", AlwaysShown: true},
+		{Name: "lasts", Kind: "choice", List: ListHitLasts, AlwaysShown: true},
+		{Name: "duration_rounds", Kind: "number", Min: 1, Max: maxHitEffectRounds, AlwaysShown: true},
+		{Name: "frequency", Kind: "choice", List: ListExtraDamageFrequencies, AlwaysShown: true},
+		{Name: "save_ability", Kind: "choice", List: ListAbilities, AlwaysShown: true},
+		{Name: "ability", Kind: "choice", List: ListAbilities, AlwaysShown: true},
+		{Name: "line", Kind: "text"},
 		{Name: "when", Kind: "condition"},
 		{Name: "while", Kind: "state_ref"},
 		{Name: "text_pt", Kind: "text"},
@@ -327,7 +346,7 @@ var menuTypes = []MenuType{
 		{Name: "when", Kind: "condition"},
 		{Name: "text_pt", Kind: "text"},
 	}},
-	{Type: "weapon_rule", NamePT: "Regra de arma", HintPT: "Muda as armas que o filtro escolhe: outra habilidade para atacar ou para o dano (vale a melhor entre a da arma e as da regra), um bônus na jogada de ataque ou no dano, um alcance maior no corpo a corpo, ou a marca de mágica, de prata ou de adamantina nas armas que o filtro escolhe, o golpe desarmado incluído (vale contra as resistências a ataques não mágicos). Vale também para as armas da característica, menos as marcas.", Fields: []MenuField{
+	{Type: "weapon_rule", NamePT: "Regra de arma", HintPT: "Muda as armas que o filtro escolhe: outra habilidade para atacar ou para o dano (vale a melhor entre a da arma e as da regra), um bônus na jogada de ataque ou no dano, um alcance maior no corpo a corpo, ou a marca de mágica, de prata ou de adamantina nas armas que o filtro escolhe, o golpe desarmado incluído (vale contra as resistências a ataques não mágicos). Vale também para as armas da característica, menos as marcas. A linha limita o efeito a um só ataque: o nome de um ataque que esta entrada dá, ou a chave de uma arma.", Fields: []MenuField{
 		{Name: "weapon", Required: true, Kind: "choice", List: ListWeaponFilters},
 		{Name: "weapon_name", Kind: "text"},
 		{Name: "attack_ability", Kind: "choice", List: ListAbilities, AlwaysShown: true},
@@ -340,15 +359,17 @@ var menuTypes = []MenuType{
 		{Name: "adamantine", Kind: "yes_no", AlwaysShown: true},
 		{Name: "when", Kind: "condition"},
 		{Name: "while", Kind: "state_ref"},
+		{Name: "line", Kind: "text"},
 		{Name: "text_pt", Kind: "text"},
 	}},
-	{Type: "pseudo_weapon", NamePT: "Arma da característica", HintPT: "Dá à ficha um ataque próprio, que nunca é um item: nome, dados de dano, tipo de dano, a habilidade que usa e o alcance (o de contato, no corpo a corpo; a distância máxima, à distância). Conta como uma arma em que o personagem tem proficiência, aparece na lista de ataques e no combate, e as regras de arma também a mudam.", Fields: []MenuField{
+	{Type: "pseudo_weapon", NamePT: "Arma da característica", HintPT: "Dá à ficha um ataque próprio, que nunca é um item: nome, dados de dano, tipo de dano, a habilidade que usa e o alcance (o de contato, no corpo a corpo; a distância máxima, à distância). Conta como uma arma em que o personagem tem proficiência, aparece na lista de ataques e no combate, e as regras de arma também a mudam. À distância, pode ter um alcance longo, em que o ataque tem desvantagem.", Fields: []MenuField{
 		{Name: "attack_name", Required: true, Kind: "text"},
 		{Name: "weapon", Required: true, Kind: "choice", List: ListWeaponKinds},
 		{Name: "damage_dice", Required: true, Kind: "text"},
 		{Name: "damage_type", Required: true, Kind: "choice", List: ListDamageTypes},
 		{Name: "ability", Required: true, Kind: "choice", List: ListAbilities},
 		{Name: "range_ft", Kind: "number", Min: feetStep, Max: MaxWeaponRangeFt, AlwaysShown: true},
+		{Name: "long_range_ft", Kind: "number", Min: minWeaponLongRangeFt, Max: MaxWeaponLongRangeFt, AlwaysShown: true},
 		{Name: "reach_ft", Kind: "number", Min: feetStep, Max: MaxWeaponReachFt, AlwaysShown: true},
 		{Name: "when", Kind: "condition"},
 		{Name: "while", Kind: "state_ref"},
@@ -778,6 +799,8 @@ func (c *content) menuLists() []MenuList {
 		{Name: ListExtraDamageApplies, Values: extraDamageValues()},
 		{Name: ListExtraDamageWeapons, Values: extraDamageWeaponValues()},
 		{Name: ListExtraDamageFrequencies, Values: extraDamageFrequencyValues()},
+		{Name: ListForcedMoves, Values: forcedMoveValues()},
+		{Name: ListHitLasts, Values: hitLastsValues()},
 		{Name: ListSpellModifierTargets, Values: c.menuSpellTargets()},
 		{Name: ListRollDieTargets, Values: c.menuRollDieTargets()},
 		{Name: ListSpellChanges, Values: spellChangeValues()},

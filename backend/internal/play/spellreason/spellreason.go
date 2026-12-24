@@ -4,6 +4,7 @@ package spellreason
 
 import (
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 )
 
 // Explain writes, on every disabled spell line of the turn, the sentence of its reason
@@ -18,7 +19,7 @@ func Explain(o *rulesv1.TurnOptions) {
 		}
 	}
 	for _, a := range o.GetAttacks() {
-		if a.GetAttack().GetKind() == rulesv1.AttackKind_ATTACK_KIND_SPELL {
+		if link.CantripLine(a.GetAttack()) {
 			if text := spellReasonSentence(a.GetReason().GetCode(), spellNameOf(a.GetAttack()), rulesv1.ActionEconomy_ACTION_ECONOMY_UNSPECIFIED); text != "" {
 				a.Reason.TextPt = text
 			}

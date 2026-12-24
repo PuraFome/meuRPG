@@ -112,6 +112,10 @@ const (
 	// per slot level above the spell's own, up to MaxDice), of DamageType (empty: the weapon's own), and
 	// optionally a Save of the target that a fail answers with OnFailConditions. It reads no other field.
 	ModifierWeaponHitDamage = "weapon_hit_damage"
+	// ModifierOnMoveDamage is damage the creature takes the next time it moves on its own, once: Dice of Die,
+	// of DamageType. Only a weapon attack cantrip with on_move puts it, on whoever it hits; it is never chosen as
+	// a modifier, so it is not one of modifierKinds.
+	ModifierOnMoveDamage = "on_move_damage"
 	// ModifierAttackedDisadvantage gives the attack rolls against the creature disadvantage, except from an attacker
 	// that does not rely on sight (Blur). With CreatureTypes it is a ward (Protection from Evil and Good): only attack
 	// rolls of creatures of those types have the disadvantage, whatever their senses, and the Conditions, when a creature
@@ -200,7 +204,7 @@ type EffectModifier struct {
 	Affects  string `json:"affects,omitempty"`
 	// Value is the armor class bonus, or the speed multiplier in percent.
 	Value int `json:"value,omitempty"`
-	// ValueAbility, on ModifierRollBonus of a feature's aura, is the ability key whose modifier the bonus is, read from
+	// ValueAbility, on ModifierRollBonus of a feature's aura (a hit_rider's effect refuses it), is the ability key whose modifier the bonus is, read from
 	// the bearer when the aura is put on (Value is then 0); ValueMin is the least it is (Aura of Protection).
 	ValueAbility string `json:"value_ability,omitempty"`
 	ValueMin     int    `json:"value_min,omitempty"`
@@ -1202,8 +1206,12 @@ func (c *Content) CombatSpellEffect(spellKey string) (*EffectDef, bool) {
 }
 
 // CombatEffect returns an effect of the catalog that is not a spell ("effect:dodging",
-// "effect:lethargy"...). The result is shared and must not be modified.
+// "effect:lethargy"...), or the one a hit_rider leaves, by its HitEffectKey. The result is shared and must not be
+// modified.
 func (c *Content) CombatEffect(key string) (*EffectDef, bool) {
+	if d, ok := c.c.riderEffects[key]; ok {
+		return d, true
+	}
 	if c.c.combatEffects == nil {
 		return nil, false
 	}

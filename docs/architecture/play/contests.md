@@ -80,7 +80,7 @@ The group check is also how the master asks one, some or all living player chara
 
 Both sides of a contest, and a Hide, add the flat bonuses of their lasting effects that apply to ability checks (`roll_bonus` of checks, `check_bonus` of the skill): `prepareCheck` and the answer options go through `withCheckBonus`, which reads them with `checkBonusesOf`, the reader the other checks use.
 A bonus to saves or to attacks never enters a contest.
-Each bonus is a note of the roll (`effect_bonus`, "Marca de Nanquim +3"; it says nothing of advantage, `notesMode` skips it); an effect the master hides reads "Outra fonte +3" to the player and by name to the master alone (RN-10), decided when the roll is read (`rollnote.Note.Proto`), not when it is kept.
+Each bonus is a note of the roll (`effect_bonus`, "Marca de Nanquim +3"; it says nothing of advantage, `contestrule.NotesMode` skips it); an effect the master hides reads "Outra fonte +3" to the player and by name to the master alone (RN-10), decided when the roll is read (`rollnote.Note.Proto`), not when it is kept.
 The notes follow one hiding rule: a note whose source the master hides (`rollnote.Note.Hidden`, set from `advantage.HideFor` when the notes are made and kept with the roll, beside `Shown` for a source judged readable) reads "Outra fonte" (kind `other`) to a reader but the master, keeps its advantage or disadvantage, and a bonus keeps its value. A note stored with neither flag reads as hidden, unless it is the roller's own act (an Inspiração, Palavras de Interrupção).
 The master reads every note in full.
 `TestTheNotesOfAContestRollFollowTheHidingRule` holds the rows for a contest start, a contest answer, a Hide and a group check.
@@ -89,7 +89,7 @@ The master reads every note in full.
 
 The d20 of a group check (`memberRollOf`), of either side of a contest and of a Hide counts the floor of its kind as the scene check does.
 The floor is the higher of Reliable Talent's 10 and the table's [`roll_minimum`](../rules-table-content.md#roll-minimum) for checks; a tie keeps Reliable Talent.
-The roster says per check whether the character has Reliable Talent (`SceneOption.ReliableTalent`, read by `numbersOf` into `checkNumbers.Reliable`).
+The roster says per check whether the character has Reliable Talent (`SceneOption.ReliableTalent`, read by `numbersOf` into `contestrule.Numbers.Reliable`).
 `rollCheck` and the held-roll gate (`rollSpec.Floor`) count a face below the floor as the floor, and the stored roll keeps the number it counted as in `counted_as`.
 `CheckRoll.treated_as` and `treated_as_source` (the content key of the feature that gave the floor) are set only when the number changed; `total` already uses it.
 A creature has none.

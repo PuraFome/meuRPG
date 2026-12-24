@@ -330,6 +330,13 @@ describe('reachingAttacks', () => {
     ).toHaveLength(1);
   });
 
+  it('never offers a cantrip made with a weapon', () => {
+    const row = weapon('row', { namePt: 'Lâmina com Espada', rangeFt: 5, castSpellKey: 'spell:x' });
+    expect(reachingAttacks(options([row], { row: [{ distanceFt: 5, tooFar: false }] }))).toEqual(
+      [],
+    );
+  });
+
   it('offers nothing for a target without a distance, a spell or a ranged weapon', () => {
     const bow = weapon('bow', { melee: false, rangeFt: 150 });
     expect(reachingAttacks(options([bow], { bow: [{ distanceFt: 5, tooFar: false }] }))).toEqual(
