@@ -22050,6 +22050,12 @@ export const CombatService: GenService<{
    * replaces the zone's, and who was not in it is caught as one that comes in. The master's own way there, with no
    * cost, is SetSpellZoneMembers.
    *
+   * On a map, the picked square of any area is refused only where the caller's map says so (as in the preview): off the
+   * map, or drawn to them as a wall (a secret door is drawn as one). The master's map is the real one. Where the picked
+   * square turns out to be blocked, the move is taken, its cost is spent, and the area stands on the last square of the
+   * straight line to it that nothing blocks (its own square, if there is none). A wall the line only crosses stops no
+   * area but the sphere.
+   *
    * Flaming Sphere costs a bonus action and rolls up to 30 feet in a straight line to the square picked (`origin`,
    * where the range is measured to). A wall stops it on the last square before it; the master's move of the card goes
    * through walls. A creature standing on the square picked makes its saving throw at once (`zone_ram`), and the sphere
@@ -22059,7 +22065,7 @@ export const CombatService: GenService<{
    *
    * Errors:
    *   - `invalid_argument`: the zone is not one that moves by an action (for a player, and
-   *     with `by_caster`), or the square is off the map or a wall (for the sphere, a wall the caller knows).
+   *     with `by_caster`), or the square is off the map or a wall the caller knows.
    *     On a map, `combatant_ids` or `rammed_id`; without one, an `origin`, more than 200 listed or one twice, a
    *     creature the zone spares, the master without `by_caster`, `combatant_ids` for the sphere or `rammed_id` for
    *     any other zone.

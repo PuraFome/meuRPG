@@ -57,9 +57,31 @@ func TestRoll(t *testing.T) {
 func TestAnAreaThatIsNotASphereIsPutOnTheSquare(t *testing.T) {
 	t.Parallel()
 	beam := zonemove.Area{Def: zonedef.Def{Shape: grid.ShapeSphere}, SizeFt: 5}
-	got := beam.Roll(floor(sq(6)), sq(10), sq(4), []zonemove.Stander{{ID: "a", At: sq(4), Seen: true}}, false)
-	if got.Stop != sq(4) || got.ByWall || len(got.Rammed) != 0 {
-		t.Errorf("Roll() = %+v, want the picked square and nobody", got)
+	for name, tt := range map[string]struct {
+		walls []grid.Square
+		free  bool
+		stop  int
+	}{
+		"a wall the line crosses stops nothing": {walls: []grid.Square{sq(6)}, stop: 4},
+		"a wall on the square":                  {walls: []grid.Square{sq(4)}, stop: 5},
+		"two walls at the end":                  {walls: []grid.Square{sq(4), sq(5)}, stop: 6},
+		"walls all the way":                     {walls: []grid.Square{sq(4), sq(5), sq(6), sq(7), sq(8), sq(9)}, stop: 10},
+		"a free move goes onto the square":      {walls: []grid.Square{sq(4)}, free: true, stop: 4},
+	} {
+		got := beam.Roll(floor(tt.walls...), sq(10), sq(4), []zonemove.Stander{{ID: "a", At: sq(tt.stop), Seen: true}}, tt.free)
+		if got.Stop != sq(tt.stop) || got.ByWall || len(got.Rammed) != 0 {
+			t.Errorf("%s: Roll() = %+v, want column %d and nobody", name, got, tt.stop)
+		}
+	}
+}
+
+func TestFreeAsksTheShownMapAlone(t *testing.T) {
+	t.Parallel()
+	for name, area := range map[string]zonemove.Area{"sphere": sphere, "beam": {SizeFt: 5}} {
+		m := floor(sq(4))
+		if area.Free(m, sq(4)) || !area.Free(m, sq(5)) || area.Free(m, sq(20)) {
+			t.Errorf("%s: Free() does not refuse the wall and the square off the map alone", name)
+		}
 	}
 }
 

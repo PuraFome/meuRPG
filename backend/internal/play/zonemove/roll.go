@@ -11,7 +11,8 @@ import (
 
 // The move of an area on a map. An area that asks who is near it (Flaming Sphere) rolls in a straight line to the square
 // picked, stops before a wall and runs into the creature that stands on that square; any other area is put on the square.
-// The move and its preview ask the same questions of different maps: the real walls, or the ones the caller knows.
+// The picked square is refused by the map the caller knows alone (Free); where the area stops is worked out on the map
+// the move or the preview runs on: the real walls, or the ones the caller knows.
 
 // Area is the area of a zone as a move reads it: its spell's definition and the size it was cast with.
 type Area struct {
@@ -44,20 +45,25 @@ func (a Area) Squares(t grid.Terrain, origin grid.Square) []grid.Square {
 	return t.OpenArea(origin, shape.FromPoint(origin), a.Def.Corners)
 }
 
-// Free says the square may be picked: it is on the map and no wall. A sphere refuses only a wall the caller knows
-// (shown), and rolls up to one they do not know.
-func (a Area) Free(actual, shown grid.Terrain, to grid.Square) bool {
-	if a.Def.NearFt > 0 {
-		return !shown.BlocksEffect(to)
-	}
-	return actual.Grid.Contains(to) && !actual.Walls.Has(to)
+// Free says the square may be picked: it is on the map the caller is shown and no wall of it.
+func (a Area) Free(shown grid.Terrain, to grid.Square) bool {
+	return shown.Grid.Contains(to) && !shown.Walls.Has(to)
 }
 
 // Roll moves the area from its square to the one picked. A free move (the master's of the card) goes through walls,
-// and stops in none.
+// and stops in none. An area that is not a sphere is put on the square, past any wall the line crosses; when nothing
+// can be on that square, on the last one of the line before it that nothing blocks, else it stays.
 func (a Area) Roll(t grid.Terrain, from, to grid.Square, standers []Stander, free bool) Roll {
 	if a.Def.NearFt == 0 {
-		return Roll{Stop: to}
+		if free || !t.BlocksEffect(to) {
+			return Roll{Stop: to}
+		}
+		for _, step := range slices.Backward(grid.Line(from, to)) {
+			if !t.BlocksEffect(step.Square) {
+				return Roll{Stop: step.Square}
+			}
+		}
+		return Roll{Stop: from}
 	}
 	stops := t.BlocksEffect
 	if free {

@@ -105,7 +105,7 @@ func (s *Service) PreviewSpellZoneMove(
 		return nil, s.dbError(ctx, "read the terrain the caller knows", err)
 	}
 	to := squareOfOrigin(req.Msg.GetOrigin())
-	if !z.area().Free(shown, shown, to) {
+	if !z.area().Free(shown, to) {
 		return nil, errMoveSquare()
 	}
 	eyes, rangeFt := v, 0
@@ -215,7 +215,7 @@ func (s *Service) moveOnMap(ctx context.Context, c *combatTx, m authz.Membership
 	if err != nil {
 		return actionEvent{}, err
 	}
-	if !z.area().Free(terrain, planOn(v, terrain, known), ask.to) {
+	if !z.area().Free(planOn(v, terrain, known), ask.to) {
 		return actionEvent{}, errMoveSquare()
 	}
 	if forCaster {

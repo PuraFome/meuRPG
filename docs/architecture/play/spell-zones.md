@@ -56,7 +56,7 @@ Flaming Sphere (`NearFt` 5) covers one square and asks the creatures that end th
 - **The view.** `near_ids` by `seenAmong`; `near_squares` whole for the master and the caster's player, cut to the squares another player sees. `SpellTargets.near_ft` says 5.
 - **Moving on a map.** `MoveSpellZone` rolls it with a bonus action in a straight line from its square to the one picked, at most 30 feet to the picked square. The arithmetic is `play/zonemove` (`Area.Roll`): `grid.Line`, stopped on the last square before a wall or a closed door (a corner between two walls is shut). A creature on the picked square is rammed: it saves at once (`ramInto`, reason `zone_ram`, hit mark `"<round>:<leader>:ram"`, so the end of the same turn still asks), and the sphere stops on the last square of the line before it that no creature the mover sees stands on, which may be the square it is on. The squares of creatures that who moves it does not see count as free: such a creature on the picked square is hit, the sphere goes onto its square, and the question about it is the quiet one. Creatures on the way are not hit. The eyes are the caster's player's, also when the master acts for them. A mount and its rider on the picked square are both hit.
   The master's move of the card has no range, no cost and no wall, rams the same way, and hits again one already rammed on the turn.
-  The picked square is refused only for a wall the caller knows; a wall they do not know stops the sphere.
+  The picked square is refused only as the caller's map says (`Area.Free`: off the map, or drawn as a wall, a secret door included); a wall they do not know stops the sphere.
 - **Moving without a map.** The call names the creature hit (`rammed_id`, one the mover sees, else `not_found`), or none; `combatant_ids` is `invalid_argument`. The list becomes that creature, near, or empty.
 - **The preview.** `PreviewSpellZoneMove` answers where the move would stop (`origin`, `squares`, `near_squares`, `distance_ft`, `missing_ft`, `stopped_by_wall`, `rammed_id`) from the walls the caller knows and the creatures who moves it sees; `rammed_id` is told only when the caller sees the creature. It writes nothing, and a combat without a map has none.
 
@@ -154,8 +154,9 @@ None of the SRD's zones deals a damage with no save at the start of a turn; a ta
 - Spirit Guardians follows its caster (`followCaster`).
 - Cloudkill drifts at the start of its caster's turn (`driftZones`): `moving.PlanPush` from the caster's square, `zonedef.DriftFt` (10) long, so it stops at a wall; a cloud on the caster's own square stays.
 - Moonbeam and Flaming Sphere are moved by hand with `MoveSpellZone` (`zones_move.go`), a keyed `write` of kind `spell_zone_moved` (without a map, [who is listed](#without-a-grid)); the sphere rolls and rams ([The sphere](#the-sphere)). `PreviewSpellZoneMove` answers for both.
-  Moonbeam's square must be on the map and not a wall, and the creatures the new area reaches are caught by `relocate`, the same step that follows and drifts.
-  The sphere refuses only a wall the caller knows; one they do not know stops it on the way. `relocate` catches nobody for it, and `ramInto` asks the creature it hits.
+  The picked square of either is refused only as the caller's map says (`Area.Free`), the preview's and the move's alike; the master and `by_caster` read the real map.
+  A beam picked onto a square that turns out blocked is taken and spent, and stands on the last square of `grid.Line` to it that nothing blocks; a wall the line only crosses stops nothing. The creatures the new area reaches are caught by `relocate`, the same step that follows and drifts.
+  The sphere stops on the way, at a wall the caller does not know too; `relocate` catches nobody for it, and `ramInto` asks the creature it hits.
   A wall is not moved (`failed_precondition`): the master ends it and the spell is cast again.
   A zone the caller does not read is `not_found`, as one that does not exist.
 - A player's move is the caster's: they must play the caster, on the caster's turn (`mustActNow`), and the cost of the zone's `Movement` (action or bonus action) is spent.
