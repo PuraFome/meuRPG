@@ -285,9 +285,9 @@ internal/play/combat_states.go (*Service).endRageWrite flag 1
 internal/play/combat_states.go (*Service).rollModeRequestsFor flag 1
 internal/play/combat_states.go statesFor flag 1
 internal/play/combat_sunlight.go (*encounterData).sunlightView flag 1
-internal/play/combat_take_action.go (*Service).secondWind flag 1
-internal/play/combat_take_action.go (*takeActionFlow).disabledError flag 2
-internal/play/combat_take_action.go (*takeActionFlow).flurry flag 1
+internal/play/combat_take_action_checks.go (*takeActionFlow).disabledError flag 2
+internal/play/combat_take_action_perform.go (*Service).secondWind flag 1
+internal/play/combat_take_action_perform.go (*takeActionFlow).flurry flag 1
 internal/play/combat_teleport.go (*castFlow).requireDestination flag 1
 internal/play/combat_teleport.go (*castFlow).squareFree flag 1
 internal/play/combat_theatre.go (*Service).mustBeFreeToMove flag 1
