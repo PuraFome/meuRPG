@@ -263,7 +263,7 @@ type encounterData struct {
 	// fight), by the character that rolls: their hold names no combatant.
 	setupOffers map[string]heldOffer
 	riders      []playdb.HitRider
-	// featureRiders are the pushes and pulls of the sheets with an open feature's offer, by combatant.
+	// featureRiders are the hit riders of the sheets with an open feature's offer, by combatant.
 	featureRiders map[string][]link.HitRider
 	// featureText is the sentence of the effect an offer of theirs would leave, as the viewer reads it.
 	featureText func(combatViewer, link.HitRider, playdb.Combatant, playdb.Combatant) string

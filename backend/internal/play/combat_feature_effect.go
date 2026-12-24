@@ -3,12 +3,11 @@ package play
 import (
 	"context"
 	"fmt"
-	"slices"
-	"strings"
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
+	"github.com/PuraFome/meuRPG/backend/internal/play/effectmods"
 	"github.com/PuraFome/meuRPG/backend/internal/play/effecttext"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
@@ -73,7 +72,7 @@ func (s *Service) applyFeatureEffect(ctx context.Context, c *combatTx, cs []play
 			return nil
 		}
 		re.NoEffectWhy = probe.Hits[0].NoEffectWhy
-		def = givingNothing(def, s.namesFor(ctx, c.session.CampaignID))
+		def = givingNothing(def)
 	}
 	made := report()
 	sp := link.Spell{Key: r.EffectKey, CasterDC: r.SaveDC}
@@ -86,44 +85,35 @@ func (s *Service) applyFeatureEffect(ctx context.Context, c *combatTx, cs []play
 	return nil
 }
 
-// givingNothing is the effect on a target it takes no hold of: no condition and no modifier, and the chip the other
-// players read of any target.
-func givingNothing(def *rules.EffectDef, names func(string) string) *rules.EffectDef {
+// givingNothing is the effect on a target it takes no hold of: a row with nothing in force (feature_effect_told.go).
+func givingNothing(def *rules.EffectDef) *rules.EffectDef {
 	d := *def
-	if d.PlayerLabelPT == "" {
-		var shown []string
-		for _, k := range d.Conditions {
-			if !slices.Contains(ownerOnlyConditions, k) {
-				shown = append(shown, names(k))
-			}
-		}
-		d.PlayerLabelPT = strings.Join(shown, ", ")
-	}
-	d.Conditions, d.Modifiers, d.EndSave, d.StartSave, d.Trigger = nil, nil, nil, nil, nil
+	d.Conditions, d.Modifiers, d.EndSave, d.StartSave, d.Trigger = nil, effectmods.Inert(), nil, nil, nil
 	return &d
 }
 
-// asFeature makes the row of a feature's effect: the feature is its source, a second one replaces it (the same
-// feature's effects never add up), and one that gives nothing carries its chip itself.
+// asFeature makes the row of a feature's effect: the feature is its source, and a second one replaces it (the same
+// feature's effects never add up).
 func (spec *effectSpec) asFeature() {
-	if spec.def.Kind != riders.Feature {
-		return
-	}
-	spec.sourceKind, spec.replaces = riders.Feature, true
-	if len(spec.def.Conditions)+len(spec.def.Modifiers) == 0 {
-		spec.label = spec.def.PlayerLabelPT
+	if spec.def.Kind == riders.Feature {
+		spec.sourceKind, spec.replaces = riders.Feature, true
 	}
 }
 
-// featureTexts is the sentence of an offer's effect, as each viewer reads it.
+// featureTexts is the sentence of an offer's effect, as each viewer reads it. The content is read for the first one:
+// a view with no effect on offer reads none.
 func (s *Service) featureTexts(ctx context.Context, m authz.Membership) func(combatViewer, link.HitRider, playdb.Combatant, playdb.Combatant) string {
-	content, err := s.roster.RulesContent(ctx, nil, m.CampaignID)
-	if err != nil {
-		s.logger.WarnContext(ctx, "play: cannot read the rules content", "error", err)
-		return nil
-	}
-	names := s.namesFor(ctx, m.CampaignID)
+	var content *rules.Content
+	var names func(string) string
 	return func(v combatViewer, r link.HitRider, attacker, target playdb.Combatant) string {
+		if content == nil {
+			read, err := s.roster.RulesContent(ctx, nil, m.CampaignID)
+			if err != nil {
+				s.logger.WarnContext(ctx, "play: cannot read the rules content", "error", err)
+				return ""
+			}
+			content, names = read, s.namesFor(ctx, m.CampaignID)
+		}
 		def, ok := content.CombatEffect(r.EffectKey)
 		if !ok {
 			return ""

@@ -120,7 +120,7 @@ func effectModifiers(st playdb.CombatantState) []rules.EffectModifier {
 func storedModifiers(st playdb.CombatantState) []rules.EffectModifier {
 	var out []rules.EffectModifier
 	_ = json.Unmarshal(st.Modifiers, &out) // a value this package wrote
-	return out
+	return effectmods.InForce(out)
 }
 
 // effectsOn are the effects on a combatant, from the states of a combat.

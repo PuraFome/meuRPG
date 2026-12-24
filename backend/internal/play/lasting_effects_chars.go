@@ -108,7 +108,11 @@ func characterEffectProto(r playdb.CharacterEffect, name string, names func(stri
 			e.DurationTextPt = effecttext.TimeLeft(*r.SecondsLeft)
 		}
 	}
-	for _, k := range r.ConditionKeys {
+	conditions := r.ConditionKeys
+	if !master && !own {
+		conditions = toldConditions(content, r.SourceKey, r.Modifiers, conditions)
+	}
+	for _, k := range conditions {
 		if !master && !own && slices.Contains(ownerOnlyConditions, k) {
 			continue // no sign on the outside: the owner's and the master's (RN-10)
 		}
@@ -246,6 +250,9 @@ func (s *Service) endOneCharacterEffect(ctx context.Context, c *combatTx, row pl
 
 // effectTagsPT are the tags the owner and the master read: the catalog's, then the modifiers' and the notes.
 func effectTagsPT(r playdb.CharacterEffect, content *rules.Content) []string {
+	if effectmods.IsInert(r.Modifiers) { // nothing of it is in force
+		return nil
+	}
 	var tags []string
 	mods := modifiersOf(r.Modifiers)
 	if d, ok := content.CombatEffect(r.SourceKey); ok {

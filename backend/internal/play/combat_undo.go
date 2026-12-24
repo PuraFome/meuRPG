@@ -663,10 +663,11 @@ func (s *Service) takeBackAround(ctx context.Context, c *combatTx, run *undoRun,
 	return s.brokenReadiedBack(ctx, c, run, recent, last)
 }
 
-// takeBackZoneDamages takes back what the action's movement opened in zones that ask no save: the damages still to roll, their lines
+// takeBackZoneDamages takes back what the action's movement (a walk, or the push or pull of a feature's answer) opened in zones that ask
+// no save: the damages still to roll, their lines
 // (after it, not undone yet) and the zones' marks. One rolled or applied was taken back before, by the undo of its own events.
 func takeBackZoneDamages(ctx context.Context, c *combatTx, run *undoRun, recent []playdb.ListRecentSessionEventsRow, last playdb.ListRecentSessionEventsRow) error {
-	if !slices.Contains([]string{eventCombatantMoved, eventCombatantMounted, eventCombatantDismounted, eventSpellCast}, last.Kind) {
+	if !slices.Contains([]string{eventCombatantMoved, eventCombatantMounted, eventCombatantDismounted, eventSpellCast, eventHitRider}, last.Kind) {
 		return nil
 	}
 	undone := map[string]bool{}

@@ -356,7 +356,7 @@ type Traits struct {
 	Maneuvers []Maneuver
 	// ExtraDamages are the damage the table's features add to a weapon hit (extra_damage effects).
 	ExtraDamages []ExtraDamage
-	// HitRiders are the pushes and pulls a hit offers (hit_rider effects).
+	// HitRiders are what a hit offers: a push, a pull or a lasting effect (hit_rider effects).
 	HitRiders []HitRider `json:",omitempty"`
 	// PowerAttacks are the trades of attack roll for damage the table's features offer (power_attack effects).
 	PowerAttacks []PowerAttack `json:",omitempty"`

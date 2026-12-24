@@ -95,7 +95,8 @@ type riderEvent struct {
 	SourceName string `json:"source_name,omitempty"`
 	// RiderID is the offer a feature's answer used, and Closed the others it closed: what its undo opens again.
 	RiderID string `json:"rider_id,omitempty"`
-	// Area says the move reached an area a spell keeps on the map, which the undo of the answer does not put back.
+	// Area says the move reached an area a spell keeps on the map in a way the undo of the answer does not put back: it asked
+	// a save or slowed the creature, or followed it as its own aura. A damage that asks no save goes with the answer.
 	Area bool `json:"area,omitempty"`
 	// NoEffectWhy is why a feature's effect with no save gave its target nothing: the master's alone.
 	NoEffectWhy string `json:"no_effect_why,omitempty"`

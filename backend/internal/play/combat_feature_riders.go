@@ -16,7 +16,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/riders"
 )
 
-// The push or the pull a feature offers on a hit (#869): the store's side of play/riders.
+// The push, the pull or the lasting effect a feature offers on a hit (#869): the store's side of play/riders.
 
 // errRiderOver is the one refusal of an offer that no longer counts or is not the caller's.
 func errRiderOver() error {
@@ -73,7 +73,7 @@ func (s *Service) offerFeatureRiders(ctx context.Context, c *combatTx, target pl
 			EncounterID: c.enc.ID, AttackerID: attacker.ID, TargetID: target.ID, Round: c.enc.Round, CreatedAt: c.now,
 			ActionKey: &r.Source, PendingID: &d.pending.ID, TurnKey: &turn,
 		}); err != nil {
-			return fmt.Errorf("offer the push or pull: %w", err)
+			return fmt.Errorf("offer the hit rider: %w", err)
 		}
 	}
 	return nil

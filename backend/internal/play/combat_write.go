@@ -255,8 +255,8 @@ type combatTx struct {
 	// unseated are the riders the dismissals of the change took off their mounts; the next event that names the dismissed creatures
 	// keeps them for the undo (insertEventID).
 	unseated []unseat
-	// areaTouched says an area caught a creature of the change, or followed one to another square (a feature's answer that
-	// did either is not undone).
+	// areaTouched says an area asked a creature of the change for a save or slowed it, or followed one to another square
+	// (a feature's answer that did any of these is not undone).
 	areaTouched bool
 	// stamped is the last event insertEvent stamped with who could see it, and
 	// lines every one of them: a change can write several lines (a dropped damage
