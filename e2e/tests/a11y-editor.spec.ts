@@ -1,4 +1,4 @@
-import { expect, type Browser, type Page } from '@playwright/test';
+import { expect, type Browser, type Page, type Locator } from '@playwright/test';
 import { test } from './diagnostics';
 import { endOpenSessionRPC, openLive } from './live-session-support';
 import { tableForMaps } from './maps-support';
@@ -1382,6 +1382,36 @@ for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
 }
 
 /**
+ * What "Bônus manuais" leaves of an increase (one point, or nothing), and a second class with its own. The page is on
+ * "Habilidades" of the Guerreiro 6, with the manual bonuses open.
+ */
+async function scanAbilityIncreaseLeft(p: Page, block: (level: number) => Locator, where: string): Promise<void> {
+  const wisdom = p.getByLabel('Sabedoria (bônus manual)');
+  await p.getByLabel('Constituição (bônus manual)').fill('0');
+  await wisdom.fill('1');
+  await expect(block(4).getByText('+1 em uma habilidade', { exact: true })).toBeVisible();
+  await expectScreenPasses(p, `Habilidades, um ponto de incremento por escolher ${where}`);
+  await wisdom.fill('2');
+  await expect(block(4)).toContainText('Já feito em “Bônus manuais”: Sabedoria +2.');
+  await expectScreenPasses(p, `Habilidades, um incremento já feito em "Bônus manuais" ${where}`);
+  await wisdom.fill('0');
+
+  await p.getByRole('tab', { name: /^Básico/ }).click();
+  await p.getByRole('button', { name: 'Adicionar classe' }).click();
+  const second = p.locator('app-class-block').nth(1);
+  const secondClass = second.getByRole('combobox', { name: 'Classe', exact: true });
+  await secondClass.focus();
+  await secondClass.press('Enter');
+  await p.getByRole('option', { name: 'Clérigo', exact: true }).click();
+  await second.getByLabel('Nível', { exact: true }).fill('4');
+  await p.getByRole('tab', { name: /^Habilidades/ }).click();
+  const cleric = p.getByRole('region', { name: 'Incremento no Valor de Habilidade, Clérigo · nível 4' });
+  await expect(cleric).toContainText('Falta escolher');
+  await expect(block(4)).toContainText('Falta escolher');
+  await expectScreenPasses(p, `Habilidades, duas classes, cada uma com o seu incremento ${where}`);
+}
+
+/**
  * The Ability Score Improvement of a new character (#1704): the blocks open and missing with the button waiting, two
  * ticks of "+1 em duas", a made block folded after the step is left, and the master's note under a button that waits
  * for nothing.
@@ -1438,6 +1468,7 @@ async function scanAbilityIncrease(browser: Browser, colorScheme: 'light' | 'dar
     await expect(block(p, 6).getByText('Tem bônus manual negativo. Tire-o antes de aumentar.')).toBeVisible();
     await expect(block(p, 6).getByText('Já está em 20.')).toBeVisible();
     await expectScreenPasses(p, `Habilidades, as linhas apagadas com o motivo ${where}`);
+    await scanAbilityIncreaseLeft(p, (level) => block(p, level), where);
 
     // The master does not make a player's sheet at characters/new: theirs is the reserved one.
     await fill(m, 'reserved/new');

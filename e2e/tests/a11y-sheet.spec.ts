@@ -338,6 +338,47 @@ for (const [scheme, width] of [['light', 1280], ['dark', 390], ['light', 768], [
   });
 }
 
+// An ability with a negative manual bonus at a level with an Ability Score Improvement (#1704): the row is off, with the
+// server's reason under the name, in both forms.
+async function scanBlockedAbilityLevelUp(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
+  const where = `${colorScheme === 'light' ? 'no tema claro' : 'no tema escuro'}, a ${width} px`;
+  const height = width < 768 ? 844 : 800;
+  const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport: { width, height } });
+  const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport: { width, height } });
+  const m = await master.newPage();
+  const p = await player.newPage();
+  let campaignId = '';
+  try {
+    await m.goto('/');
+    await p.goto('/');
+    const table = await tableForLevelUp(m, p, `Acessibilidade bônus negativo ${Date.now()}`, {
+      sheet: { extraAbilityBonuses: { strength: -1 } },
+    });
+    campaignId = table.campaignId;
+    await p.goto(`/campaigns/${campaignId}/characters/${table.characterId}/level-up`);
+    await passClassStep(p);
+    const why = p.getByText('Tem bônus manual negativo. Tire-o antes de aumentar.');
+    await expect(why).toBeVisible();
+    await expect(p.getByRole('radio', { name: 'Força', exact: true })).toHaveAttribute('aria-disabled', 'true');
+    await expectScreenPasses(p, `Habilidades do nível, uma linha apagada com o motivo, +2 em uma ${where}`);
+    await p.locator('.mode__opt').filter({ hasText: '+1 em duas' }).click();
+    await expect(p.getByRole('checkbox', { name: 'Força', exact: true })).toHaveAttribute('aria-disabled', 'true');
+    await expect(why).toBeVisible();
+    await expectScreenPasses(p, `Habilidades do nível, uma linha apagada com o motivo, +1 em duas ${where}`);
+  } finally {
+    await endOpenSessionRPC(m, campaignId);
+    await master.close();
+    await player.close();
+  }
+}
+
+for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
+  test(`o passo Habilidades do nível com uma habilidade de bônus negativo passa no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, a ${width} px`, { tag: ['@a11y', '@RN-33'] }, async ({ browser }) => {
+    test.setTimeout(300_000);
+    await scanBlockedAbilityLevelUp(browser, scheme, width);
+  });
+}
+
 // The class's groups at a level with an Ability Score Improvement, beside the table rule's (lu-04, card 8): the one panel
 // sits in "Habilidades". A warlock from 3 to 4.
 async function scanClassSwapAbilityStep(browser: Browser, colorScheme: 'light' | 'dark', width: number): Promise<void> {
