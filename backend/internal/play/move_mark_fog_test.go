@@ -91,8 +91,29 @@ func (f *fogCave) masterSettles(t *testing.T, e *playv1.Encounter, pending strin
 	}
 }
 
+// quietHints is what each player's stream hears of a move of Brisa that follows the move of the marker 3, in a fight
+// where the master settles the damage between the two (settle) or does nothing.
+func quietHints(t *testing.T, hidden, settle, discard bool) [][]string {
+	t.Helper()
+	f, e := markCave(t)
+	if hidden {
+		f.setHidden(t, e, "Vigia")
+	}
+	f.walkVigia(t)
+	got := f.wantWaiting(t, f.master, e, "Toren", "after the move", 1)
+
+	s := f.watchAll(t)
+	streams := []*watcher{s.caio, s.ana, s.bia}
+	f.heardAt(t, 3, streams)
+	if settle {
+		f.masterSettles(t, e, got[0].GetId(), discard)
+	}
+	return f.heardAt(t, 4, streams)
+}
+
 // The master's roll and discard of such a damage tell the players' streams nothing when nothing they read changed:
-// what reaches them is what a move of Brisa alone sends.
+// what reaches them is what they hear in a twin fight where the master does neither. Brisa's second step also changes
+// her own sight, so the two steps of one fight are not alike.
 func TestTheMastersStepsOnAQuietDamageHintNoPlayer(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -105,18 +126,8 @@ func TestTheMastersStepsOnAQuietDamageHintNoPlayer(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			f, e := markCave(t)
-			if tc.hidden {
-				f.setHidden(t, e, "Vigia")
-			}
-			f.walkVigia(t)
-			got := f.wantWaiting(t, f.master, e, "Toren", "after the move", 1)
-
-			s := f.watchAll(t)
-			streams := []*watcher{s.caio, s.ana, s.bia}
-			alone := f.heardAt(t, 3, streams)
-			f.masterSettles(t, e, got[0].GetId(), tc.discard)
-			after := f.heardAt(t, 4, streams)
+			alone := quietHints(t, tc.hidden, false, tc.discard)
+			after := quietHints(t, tc.hidden, true, tc.discard)
 			for i, who := range []string{"Toren's player", "Pensantus's player", "Brisa's player"} {
 				if !slices.Equal(after[i], alone[i]) {
 					t.Errorf("%s hears %v, want %v, what Brisa's move alone sends", who, after[i], alone[i])

@@ -1,43 +1,70 @@
 package play
 
-import "testing"
+import (
+	"testing"
 
-// A marked move that walks into a trap (#868): the mark and its damage belong to the move, not to the firing. These
-// tests need the database.
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+)
+
+// A marked move that walks into a trap (#868): the mark and its damage belong to the move, not to the firing. Only a
+// player's character or its creature springs a trap, so the marked one is Pensantus. These tests need the database.
+
+// markedCave is the cave with a pit on (col, row) where Toren's cantrip has marked Pensantus and it is Pensantus's turn.
+func markedCave(t *testing.T, col, row int) (*trapRig, *playv1.Encounter) {
+	t.Helper()
+	c := newCaveFrom(t, func(a *armed) { markHeroes(t, a, 5) })
+	r := newTrapRigOn(t, c)
+	r.trap(t, "Fosso Dourado", col, row, pit("1d6"))
+	e := r.fight(t)
+	hit := r.mustAttack(t, r.caio, e, "Toren", markRow, "Pensantus", d20(15)).GetPendingDamage()
+	r.mustDamage(t, r.caio, e, hit.GetId(), inAppDamage)
+	if _, err := r.armed.settle(t, r.master, e, hit.GetId(), true); err != nil { // a player's character waits for the master
+		t.Fatalf("ApplyPendingDamage(the hit) error = %v", err)
+	}
+	e = r.passTo(t, e, "Pensantus")
+	r.wantEffects(t, e, "before the move", "Pensantus", emberKey, 1)
+	return r, e
+}
+
+// wantSprung checks the pit fired and the mark left Pensantus with its damage open.
+func (r *trapRig) wantSprung(t *testing.T, e *playv1.Encounter, when string) []*playv1.PendingDamage {
+	t.Helper()
+	if n := r.eventCount(t, eventTrapTriggered); n != 1 {
+		t.Fatalf("%s: trap firings = %d, want the pit to have fired", when, n)
+	}
+	r.wantEffects(t, e, when, "Pensantus", emberKey, 0)
+	return r.wantWaiting(t, r.caio, e, "Toren", when, 1)
+}
+
+// wantUndoOfFiringThenMove takes back the firing, which keeps the mark spent and its damage open, then the movement
+// before it, which gives the mark back and takes the damage.
+func (r *trapRig) wantUndoOfFiringThenMove(t *testing.T, e *playv1.Encounter) {
+	t.Helper()
+	r.undoLast(t)
+	r.wantEffects(t, e, "after the undo of the firing", "Pensantus", emberKey, 0)
+	r.wantWaiting(t, r.caio, e, "Toren", "after the undo of the firing", 1)
+	r.undoLast(t)
+	r.wantEffects(t, e, "after the undo of the movement", "Pensantus", emberKey, 1)
+	r.wantWaiting(t, r.caio, e, "Toren", "after the undo of the movement", 0)
+}
 
 func TestTheUndoOfAMarkedMoveThatSpringsATrapTakesTheDamageWithTheMove(t *testing.T) {
 	t.Parallel()
 	for name, rolled := range map[string]bool{"the damage open": false, "the damage rolled": true} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			c := newCaveFrom(t, func(a *armed) { markHeroes(t, a, 5) })
-			r := newTrapRigOn(t, c)
-			r.trap(t, "Fosso Dourado", 11, 7, pit("1d6"))
-			e := r.fight(t)
-			r.mustMove(t, r.master, "Capitão Goblin", 7, 7)
-			r.markHit(t, r.caio, e, "Toren", "Capitão Goblin")
-			r.mustMove(t, r.master, "Capitão Goblin", 9, 7) // out of everybody's reach
-			e = r.passTo(t, e, "Capitão Goblin")
-
+			r, e := markedCave(t, 7, 8)
 			r.h.roller.queue(4)
-			// Its own walk, not a forced move: 15 ft along row 7, over the pit on (11,7).
-			if _, err := r.move(t, r.master, "Capitão Goblin", 12, 7); err != nil {
+			// Its own player's walk from (5,8), over the pit on (7,8).
+			if _, err := r.move(t, r.ana, "Pensantus", 8, 8); err != nil {
 				t.Fatalf("the walk into the pit: %v", err)
 			}
-			if n := r.eventCount(t, eventTrapTriggered); n != 1 {
-				t.Fatalf("trap firings = %d, want the pit to have fired", n)
-			}
-			got := r.wantWaiting(t, r.caio, e, "Toren", "after the move", 1)
+			got := r.wantSprung(t, e, "after the move")
 			if rolled {
 				r.mustDamage(t, r.caio, e, got[0].GetId(), typedDamage(5))
 				r.undoLast(t) // the roll: the damage waits again
 			}
-			r.undoLast(t) // the firing: the move stands, so the mark stays spent and its damage open
-			r.wantEffects(t, e, "after the undo of the firing", "Capitão Goblin", emberKey, 0)
-			r.wantWaiting(t, r.caio, e, "Toren", "after the undo of the firing", 1)
-			r.undoLast(t) // the move: the mark is back and the damage gone
-			r.wantEffects(t, e, "after the undo of the move", "Capitão Goblin", emberKey, 1)
-			r.wantWaiting(t, r.caio, e, "Toren", "after the undo of the move", 0)
+			r.wantUndoOfFiringThenMove(t, e)
 		})
 	}
 }
@@ -46,30 +73,14 @@ func TestTheUndoOfAMarkedMoveThatSpringsATrapTakesTheDamageWithTheMove(t *testin
 // dismount's undo gives the mark back.
 func TestTheUndoOfAMarkedDismountIntoATrapTakesTheDamageWithTheDismount(t *testing.T) {
 	t.Parallel()
-	c := newCaveFrom(t, func(a *armed) { markHeroes(t, a, 5) })
-	r := newTrapRigOn(t, c)
-	r.trap(t, "Fosso Dourado", 11, 7, pit("1d6"))
-	e := r.fight(t)
-	r.mustMove(t, r.master, "Capitão Goblin", 7, 7)
-	r.markHit(t, r.caio, e, "Toren", "Capitão Goblin")
-	r.mustMove(t, r.master, "Goblin 1", 10, 7)
-	r.mustMove(t, r.master, "Capitão Goblin", 9, 7)
-	r.execSQL(t, `UPDATE combatants SET mounted_on_id = $1, grid_col = 10, grid_row = 7 WHERE id = $2`, r.id(t, "Goblin 1"), r.id(t, "Capitão Goblin"))
-	e = r.passTo(t, e, "Capitão Goblin")
+	r, e := markedCave(t, 7, 8)
+	r.mustMove(t, r.master, "Goblin 1", 6, 8)
+	r.execSQL(t, `UPDATE combatants SET mounted_on_id = $1, grid_col = 6, grid_row = 8 WHERE id = $2`, r.id(t, "Goblin 1"), r.id(t, "Pensantus"))
 
 	r.h.roller.queue(4)
-	if _, err := r.dismountAs(t, r.master, "Capitão Goblin", 11, 7); err != nil {
+	if _, err := r.dismountAs(t, r.ana, "Pensantus", 7, 8); err != nil {
 		t.Fatalf("the dismount into the pit: %v", err)
 	}
-	if n := r.eventCount(t, eventTrapTriggered); n != 1 {
-		t.Fatalf("trap firings = %d, want the pit to have fired", n)
-	}
-	r.wantEffects(t, e, "after the dismount", "Capitão Goblin", emberKey, 0)
-	r.wantWaiting(t, r.caio, e, "Toren", "after the dismount", 1)
-	r.undoLast(t) // the firing
-	r.wantEffects(t, e, "after the undo of the firing", "Capitão Goblin", emberKey, 0)
-	r.wantWaiting(t, r.caio, e, "Toren", "after the undo of the firing", 1)
-	r.undoLast(t) // the dismount
-	r.wantEffects(t, e, "after the undo of the dismount", "Capitão Goblin", emberKey, 1)
-	r.wantWaiting(t, r.caio, e, "Toren", "after the undo of the dismount", 0)
+	r.wantSprung(t, e, "after the dismount")
+	r.wantUndoOfFiringThenMove(t, e)
 }
