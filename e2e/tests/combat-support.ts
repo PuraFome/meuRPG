@@ -281,6 +281,11 @@ export function withPushTrait(build: CharacterBuild, ...names: string[]) {
   );
 }
 
+/** As `withPushTrait` with one push that the target resists with a Strength saving throw (the card says "Tentar"). */
+export function withSavePushTrait(build: CharacterBuild, namePt: string) {
+  return withHitRiderTraits(build, [{ namePt, rider: { forcedMove: 'push', forcedMoveFt: 10, saveAbility: 'str', ability: 'str' } }]);
+}
+
 /** As `withPushTrait`, with a trait that leaves a lasting effect on the target (APPLY) after the pushes of `pushes`. */
 export function withEffectTrait(build: CharacterBuild, effect: string, ...pushes: string[]) {
   const poisoned = { conditions: ['condition:poisoned'], visibility: 'TABLE_EFFECT_AUDIENCE_PUBLIC' };

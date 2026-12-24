@@ -23,6 +23,7 @@ import {
   torenSheet,
   withEffectTrait,
   withPushTrait,
+  withSavePushTrait,
 } from './combat-support';
 import { getOpenSceneRPC, openSceneRPC, rollSceneRPC, tableForScenes } from './scene-support';
 import { movingTable, paintRPC, pickRadio, tapSquare } from './move-support';
@@ -54,6 +55,7 @@ import { createEntryRPC, rerollFeatBody, spellBody } from './content-support';
 import { rerollTable } from './reroll-support';
 import { aloneFlow, damageCard, expectDashed, expectFits, otherPlayerLogFlow, rolledFlow, shootTakeOut, sneakHit, takeOutRPC, takeOutShotScale, takeOutTable, twoPartsFlow, type TakeOutOptions } from './take-out-support';
 import { openCombatPanel, openOrderRow, openTurn } from './combat-layout';
+import { scanNoMapCantrip, scanTwoHitCards } from './a11y-riders-support';
 import { tvRoute } from './table-screen-support';
 import { DRAGON } from './legendary-support';
 import { waitForEncounterRevision } from './revision-support';
@@ -2892,11 +2894,21 @@ interface PushScan {
   readonly traits: readonly string[];
   /** A trait that leaves a lasting effect, beside the pushes of `traits`. */
   readonly effect?: string;
+  /** The push of `traits[0]` allows a Strength saving throw. */
+  readonly save?: boolean;
+}
+
+/** The fight of an offer, for the steps after the card is on the page. */
+interface PushFight {
+  readonly m: Page;
+  readonly campaignId: string;
+  readonly encounterId: string;
+  readonly torenId: string;
 }
 
 /** Toren, with traits of the table that offer a push or a pull on each hit, shoots Goblin 1 on the map and rolls the
  * damage; `scan` gets the page of `who`, where the offer waits. */
-async function onPushOffer(browser: Browser, { who, colorScheme, width, traits, effect }: PushScan, scan: (page: Page) => Promise<void>): Promise<void> {
+async function onPushOffer(browser: Browser, { who, colorScheme, width, traits, effect, save }: PushScan, scan: (page: Page, fight: PushFight) => Promise<void>): Promise<void> {
   const viewport = sizeOf(width);
   const master = await browser.newContext({ storageState: authStatePath('Mestre Teste'), colorScheme, viewport, ...featShotScale });
   const player = await browser.newContext({ storageState: authStatePath('Jogador Teste'), colorScheme, viewport, ...featShotScale });
@@ -2906,8 +2918,9 @@ async function onPushOffer(browser: Browser, { who, colorScheme, width, traits, 
   try {
     await m.goto('/');
     await p.goto('/');
+    const pushes = save ? withSavePushTrait(toren, traits[0]) : withPushTrait(toren, ...traits);
     const table = await tableForCombat(m, p, `Acessibilidade empurrão ${Date.now()}`, true, false, {
-      before: effect ? withEffectTrait(toren, effect, ...traits) : withPushTrait(toren, ...traits),
+      before: effect ? withEffectTrait(toren, effect, ...traits) : pushes,
       sheet: { weaponKeys: ['equipment:longbow'], armorKey: 'equipment:chain-mail' },
       goblinHitPoints: 60,
     });
@@ -2926,7 +2939,7 @@ async function onPushOffer(browser: Browser, { who, colorScheme, width, traits, 
 
     const page = who === 'player' ? p : m;
     await openSessionPage(page, campaignId);
-    await scan(page);
+    await scan(page, { m, campaignId, encounterId: enc.id, torenId: id('Toren') });
   } finally {
     if (campaignId) {
       await endOpenSessionRPC(m, campaignId);
@@ -3080,6 +3093,57 @@ test('o cartão de um empurrão e um efeito passa no axe e nas conferências de 
 test('o cartão de um empurrão e um efeito passa no axe e nas conferências de layout no tema escuro, no desktop do jogador', { tag: ['@a11y', '@MR-014', '@RN-35'] }, async ({ browser }) => {
   test.setTimeout(240_000);
   await scanPushAndEffectCard(browser, 'dark', 1280);
+});
+
+/** The card of a push with a saving throw (#869, board nc-02 cards 3, 11, 12 and 13): waiting for its answer, refused,
+ * and left behind by the turn. The answer is held until the busy card is scanned, then refused as a lost server would. */
+async function scanSavePushCard(page: Page, { m, campaignId, encounterId, torenId }: PushFight, where: string): Promise<void> {
+  const card = page.getByTestId('hit-rider');
+  await expect(card).toHaveAttribute('aria-label', 'Onda de Choque em Goblin 1');
+  await expect(card).toContainText(/Teste de Força CD \d+\. Se falhar, é empurrado até 3\sm\./);
+  const push = card.getByRole('button', { name: /^Tentar empurrar 3\sm$/ });
+  await expect(push).toBeEnabled();
+  await expectScreenPasses(page, `O cartão de um empurrão com teste de resistência, na página do jogador ${where}`);
+
+  const call = '**/*CombatService/UseHitRider';
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(call, async (route) => {
+    await held;
+    await route.fulfill({ status: 503, contentType: 'application/json', body: '{"code":"unavailable","message":"x"}' });
+  });
+  try {
+    await push.click();
+    await expect(card).toHaveAttribute('aria-busy', 'true');
+    await expect(push).toBeDisabled();
+    await expectScreenPasses(page, `O cartão do empurrão esperando a resposta, na página do jogador ${where}`);
+  } finally {
+    release();
+  }
+  await expect(page.getByTestId('rider-error')).toContainText('Não foi possível empurrar Goblin 1. Nada mudou: tente de novo.');
+  await expect(push).toBeEnabled();
+  await expectScreenPasses(page, `O cartão do empurrão recusado, na página do jogador ${where}`);
+  await page.unroute(call);
+
+  await combatRPC(m, 'EndTurn', { campaignId, encounterId, expectedCombatantId: torenId });
+  await expect(page.getByTestId('rider-gone')).toContainText('A vez passou: Onda de Choque em Goblin 1 ficou sem resposta.');
+  await expect(card).toHaveCount(0);
+  await expectScreenPasses(page, `O aviso do empurrão que ficou sem resposta, na página do jogador ${where}`);
+}
+
+test('o empurrão com teste de resistência, esperando, recusado e sem resposta, passa no axe no tema escuro, no celular do jogador', { tag: ['@a11y', '@MR-014', '@RN-35'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await onPushOffer(browser, { who: 'player', colorScheme: 'dark', width: 390, traits: ['Onda de Choque'], save: true }, (page, fight) => scanSavePushCard(page, fight, '(dark, 390px)'));
+});
+
+test('o "Falta decidir" da folha e os dois cartões de acertos seguidos passam no axe no tema claro, no desktop do jogador', { tag: ['@a11y', '@MR-014', '@RN-35'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await scanTwoHitCards(browser, 'light', 1280);
+});
+
+test('o crítico sem mapa, o dano digitado e o que espera o mestre passam no axe no tema claro, num celular curto do jogador', { tag: ['@a11y', '@MR-014', '@RN-35'] }, async ({ browser }) => {
+  test.setTimeout(240_000);
+  await scanNoMapCantrip(browser, 'light', { width: 390, height: 640 });
 });
 
 /** The master's card of a creature's damage over a player's turn (#1623): still to roll, then rolled, to apply. */
