@@ -66,6 +66,7 @@ import { setConditionsRPC } from './favor-support';
 import { expectScreenPasses, open, sizeOf } from './a11y-support';
 import { duplicateField, goblinsAway, nextTurnOfPensantus, openDaggerSheet, spellsTable } from './duplicates-support';
 import { legendaryHitRPC, rollDamageRPC } from './offturn-damage-support';
+import { openOnHerTurn, refusedEnd, wolfHitBeforeHerTurn } from './own-turn-damage-support';
 import { beginPlacedCombatRPC, createCreatureNpcRPC, damageCombatantRPC } from './rests-support';
 import { npcCardOf, warning as ruleWarning } from './master-warning-support';
 import { archmageFight, fanaticCastsRPC, mapFight, openNpcCard, standardFight, theatreFight, turnOfNpc, type SpellsTable } from './npc-spells-support';
@@ -3981,6 +3982,23 @@ for (const [scheme, width] of [['light', 1280], ['dark', 390], ['light', 390], [
       await scanOwed(browser, scheme, width, what);
     });
   }
+}
+
+for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
+  test(`o aviso do dano de uma criatura na vez do próprio jogador passa no axe e nas conferências de layout no tema ${scheme === 'light' ? 'claro' : 'escuro'}, em ${width}px`, { tag: ['@a11y', '@MR-037', '@RN-02'] }, async ({ browser }) => {
+    test.setTimeout(240_000);
+    const t = await wolfHitBeforeHerTurn(browser, 'Acessibilidade do dano do lobo', { colorScheme: scheme, viewport: sizeOf(width) });
+    try {
+      await openOnHerTurn(t);
+      const button = t.p.getByTestId('owed-damage').filter({ visible: true }).getByRole('button', { name: 'Rolar o dano: Lobo atroz 1' });
+      expect((await boxOf(button)).height).toBeGreaterThanOrEqual(44);
+      await expectScreenPasses(t.p, `Jogador, o dano da criatura na própria vez (${scheme}, ${width}px)`);
+      await refusedEnd(t.p);
+      await expectScreenPasses(t.p, `Jogador, a vez recusada pelo dano que falta rolar (${scheme}, ${width}px)`);
+    } finally {
+      await t.done();
+    }
+  });
 }
 
 for (const [scheme, width] of [['light', 1280], ['dark', 390]] as const) {
