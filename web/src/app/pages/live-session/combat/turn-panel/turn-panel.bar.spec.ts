@@ -4,7 +4,7 @@ import { type Combatant, CombatantKind } from '../../../../../gen/meurpg/play/v1
 import { combatant, encounter } from '../../../../core/combat/combat-testing';
 import { TurnPanel } from './turn-panel';
 
-/** The turn bar of 1024px and up (C6-07): the shapes, "Mover" and "Encerrar turno" on one row with the title. */
+/** The turn bar of 1024px and up (C6-07): the round, whose turn it is and "Encerrar turno". */
 describe('TurnPanel: the turn bar from 1024px', () => {
   beforeEach(() => {
     vi.stubGlobal('matchMedia', (query: string) => ({

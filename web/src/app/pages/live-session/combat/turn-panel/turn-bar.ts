@@ -13,8 +13,9 @@ import { EndTurn } from './end-turn';
  * what the turn still has (a circle for the Ação, a triangle for the Bônus, a square for the Reação, the walker with the metres
  * left), and "Encerrar turno", which is an outline until the Ação and the Bônus are spent (then it is the filled button). It sits
  * at the end of the page's column so that it sticks to the bottom of the screen while the page scrolls, right above the phone's
- * pinned nav (`--mr-session-nav`). "Mover" is the row under the map; from 1024px the shapes, "Mover" and "Encerrar turno" are
- * the turn bar at the top.
+ * pinned nav (`--mr-session-nav`).
+ * From 1024px this bar is hidden, and "Encerrar turno" is in the turn bar at the top.
+ * "Mover" is in neither bar: it is the first row of "O que você pode fazer" at every width.
  */
 @Component({
   selector: 'app-turn-bar',

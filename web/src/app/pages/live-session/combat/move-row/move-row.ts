@@ -1,20 +1,19 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 
 import type { Combatant } from '../../../../../gen/meurpg/play/v1/combat_pb';
-import { MASTER_WAIT_NOTE_ID, isMasterWait } from '../../../../core/combat/reactions';
+import { isMasterWait } from '../../../../core/combat/reactions';
 import { moveLine } from '../../../../core/combat/move-line';
 
 /**
- * The movement row under the map (C4-03, C6-07): the walker, "Restam 9,0 m · 6 quadrados" with its bar, and on a phone the
- * "Mover" button (the one in the screen: from 1024px it is in the turn bar at the top, and the row says "arraste o seu token no
- * mapa" instead). The button is dashed with the reason while an answer is awaited (`locked`), and absent when there is nothing
- * left to move.
+ * The movement row under the map (C4-03, C6-07): the walker and "Restam 9,0 m · 6 quadrados" with its bar.
+ * Where the token is dragged on the map, the row says "arraste o seu token no mapa" and has no bar.
+ * While an answer is awaited (`locked`), the row says why, except for the master's wait, which the turn card says.
+ * "Mover" is not here: it is the first row of "O que você pode fazer" (`ActionGroups`) at every width.
  */
 @Component({
   selector: 'app-move-row',
-  imports: [MatButtonModule, MatIconModule],
+  imports: [MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <mat-icon class="row__icon" aria-hidden="true">directions_walk</mat-icon>
@@ -30,42 +29,19 @@ import { moveLine } from '../../../../core/combat/move-line';
         <span class="row__why" [id]="whyId"><mat-icon aria-hidden="true">block</mat-icon>{{ locked() }}</span>
       }
     </div>
-    @if (button() && (line().canMove || (mayLand() && !grappled()))) {
-      <button
-        matButton="outlined"
-        type="button"
-        class="row__btn"
-        [class.row__btn--off]="!!locked()"
-        [class.mr-button--off]="!!locked()"
-        [disabled]="!!locked() || busy()"
-        disabledInteractive
-        [attr.aria-describedby]="locked() ? (masterWait() ? waitNoteId : whyId) : null"
-        (click)="!locked() && move.emit()"
-      >
-        <mat-icon aria-hidden="true">open_with</mat-icon>Mover
-      </button>
-    }
   `,
   styleUrl: './move-row.scss',
 })
 export class MoveRow {
   readonly own = input.required<Combatant>();
   readonly grappled = input(false);
-  /** In the air with nothing left and both speeds: "Mover" stays, to land. */
-  readonly mayLand = input(false);
   /** Why nothing can be done now ("Esperando a reação do mestre"); `''` when free. */
   readonly locked = input('');
-  readonly busy = input(false);
-  /** The row has the "Mover" button (a phone); without it the movement is done by dragging the token on the map. */
-  readonly button = input(true);
   /** The token can be dragged on the map: the row says so, and has no bar. */
   readonly drag = input(false);
 
-  readonly move = output<void>();
-
   protected readonly line = computed(() => moveLine(this.own(), this.grappled()));
   protected readonly whyId = 'move-why';
-  protected readonly waitNoteId = MASTER_WAIT_NOTE_ID;
-  /** The wait is the master's: the turn card says it once, and the button points to it. */
+  /** The wait is the master's: the turn card says it once, so the row does not. */
   protected readonly masterWait = computed(() => isMasterWait(this.locked()));
 }

@@ -60,13 +60,9 @@
         <app-move-row
           mapFoot
           [own]="me"
-          [mayLand]="r.moves.landing.may(me.id)"
           [grappled]="r.contestFacts()?.grappled === true"
           [locked]="r.waiting()?.title ?? ''"
-          [busy]="r.busy()"
-          [button]="false"
           [drag]="r.laptop() && !!me.placed"
-          (move)="r.moves.open()"
         />
       }
     </app-combat-map-card>
