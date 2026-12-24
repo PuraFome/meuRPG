@@ -78,7 +78,7 @@ In the mode of an attack, a pair is a distance of 5 ft (`modeFacts.near`): a pro
 `Combatant.beside_ids` is every pair for the master; a player has it only on the combatants they play, with only the ids they see; the table screen has none.
 `beside_new_ids` is the master's.
 `TargetInReach.beside` marks a listed target beside the attacker, `RollAttackResponse.now_beside` an attack that made a new pair, and `SpendMovementResponse.left_ids` the pairs a movement broke, among what the caller sees.
-A source that rests on a creature the player does not see counts in the mode and is read as "Outra fonte" (`advantage.UnnamedBeside`).
+A source that rests on a creature the player does not see counts in the mode (`advantage.UnnamedBeside` adds it to what the list must agree with) and goes through the same gate as who perceives whom ([Attacks and damage](attacks-and-damage.md), `advantage.ReaderList`): the player reads "Outra fonte" for it, and no line when it changes no mode.
 The master's list alone tells the master and sends the players whose view changed a hint to read the combat again, which names nothing.
 `set_beside` is `invalid_argument` on a map, and so is a list with the combatant itself, one of its side, a defeated one or one twice; it works during initiative and not in an ended combat.
 

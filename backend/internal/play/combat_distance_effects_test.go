@@ -51,8 +51,12 @@ func TestDistance_BlurAndInvisibilityStandBesideTheDistance(t *testing.T) {
 		prepare func(t *testing.T, a *armed, e *playv1.Encounter)
 		kind    playv1.AdvantageSourceKind
 	}{
-		"blur": {func(t *testing.T, a *armed, e *playv1.Encounter) { a.blur(t, e) }, targetEffectSource},
+		"blur": {func(t *testing.T, a *armed, e *playv1.Encounter) {
+			t.Helper()
+			a.blur(t, e)
+		}, targetEffectSource},
 		"invisible": {func(t *testing.T, a *armed, e *playv1.Encounter) {
+			t.Helper()
 			a.setConditions(t, e, "Pensantus", "condition:invisible")
 		}, playv1.AdvantageSourceKind_ADVANTAGE_SOURCE_KIND_INVISIBLE_TARGET},
 	} {

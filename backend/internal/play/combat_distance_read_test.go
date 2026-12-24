@@ -33,7 +33,7 @@ func TestDistance_AHiddenHostileIsAnUnnamedSourceOfEachEntry(t *testing.T) {
 	}
 	tg := targetOf(with, longbowKey, "Goblin")
 	wantAt(t, tg, farInReach, rolledDisadvantage, false, sourceOther)
-	wantAt(t, tg, farLong, rolledDisadvantage, false, sourceLong, sourceOther)
+	wantAt(t, tg, farLong, rolledDisadvantage, false, sourceLong) // already at disadvantage: the hidden one changes nothing, so no line
 	wantAt(t, tg, farBeyond, rolledNormal, false)
 	for _, at := range tg.GetAtDistance() {
 		for _, s := range at.GetSources() {
