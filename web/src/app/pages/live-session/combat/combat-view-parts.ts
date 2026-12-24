@@ -261,7 +261,7 @@ export abstract class CombatViewPartsDirective extends CombatViewActingDirective
     return this.calls.run((e) => this.take(e, [this.campaignId(), e.id, id, key]));
   }
 
-  private readonly warning = inject(MasterWarning);
+  protected readonly warning = inject(MasterWarning);
 
   /** `TakeAction` of `args`, with the master's warning. */
   private take(e: Encounter, args: Parameters<CombatTurnCalls['takeAction']>) {

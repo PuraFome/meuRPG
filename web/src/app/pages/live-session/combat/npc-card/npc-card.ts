@@ -281,7 +281,7 @@ export class NpcCard {
   protected readonly targetId = this.aim.id;
   /** What the roll breaks, said before it is sent. */
   protected readonly ruleLine = computed(() =>
-    ruleLineOf(this.options(), this.attackKey(), this.aim.target()),
+    ruleLineOf(this.options(), this.attackKey(), this.aim.target(), this.encounter()),
   );
   protected readonly ruleLineId = computed(() => (this.ruleLine() ? 'rule-warn' : ''));
   protected readonly breaksRule = breaksRule;

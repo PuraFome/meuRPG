@@ -18,6 +18,7 @@ import { attackName, reasonText } from '../../../../core/combat/combat-options';
 import { rollFormula } from '../../../../core/combat/combat-dice';
 import { article } from '../../../../core/combat/combat-log';
 import { coverText } from '../../../../core/combat/cover';
+import { holdingLine } from '../../../../core/combat/grapple-warning';
 import { restamText } from '../../../../core/combat/theatre';
 import { otherSpeedParts } from '../../../../core/creatures/creature-format';
 import { joinDots } from '../../../../core/format/text';
@@ -210,11 +211,13 @@ export function ruleLineOf(
   options: GetTurnOptionsResponse | null,
   attackKey: string,
   t: TargetInReach | null,
+  encounter?: Pick<Encounter, 'combatants'>,
 ): string {
   const reasons = [
     t?.tooFar ? 'Fora do alcance' : '',
     t?.untargetable ? coverText(CoverDegree.TOTAL, t.coverSource) : '',
     turnPartOf(options, attackKey),
+    holdingLine(options, attackKey, t?.combatantId, encounter),
   ].filter(Boolean);
   return reasons.length ? `${reasons.join(' · ')}. O app avisa antes de rolar.` : '';
 }

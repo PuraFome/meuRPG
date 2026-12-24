@@ -33,6 +33,7 @@ import { MapTab } from './map-tabs/map-tab';
 import { MasterLayout } from './master-layout';
 import { keepFocusClear } from './sticky-room';
 import { openAddCombatants } from './add-combatants';
+import { answerRiderWarned } from './hit-rider/answer-rider';
 import { type RiderPick } from './hit-rider/hit-rider-card';
 
 /**
@@ -366,7 +367,7 @@ export class CombatView extends CombatViewItemsDirective {
   /** "Técnica da Mão Aberta" and "Golpe Atordoante": the monk's answer to an offer after a hit. */
   protected answerRider(pick: RiderPick): Promise<boolean> {
     return this.calls.run((e) =>
-      this.api.turn.useHitRider(this.campaignId(), e.id, pick.id, pick.choice),
+      answerRiderWarned(this.warning, this.api.turn, this.campaignId(), e, pick),
     );
   }
 
