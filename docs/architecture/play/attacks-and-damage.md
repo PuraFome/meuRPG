@@ -400,7 +400,7 @@ When the move also springs a trap, the mark and its damage stay with the move's 
 
 When the caster's player does not see the creature where the move ends, the damage is the master's alone: it has no attacker, holds no turn, and no player is sent it or its line.
 The master's discard of that damage hints the master alone.
-The master's roll of it hints as any change of hit points by the master does: the master alone when the creature is hidden, and every player otherwise, also when no player sees the creature or a player's character's damage only waits for "Aplicar".
+The master's roll of it hints as any change of hit points by the master does.
 The mark goes also then: it leaves the creature when the damage is the master's alone, and no player is sent a creature they do not see.
 The mark's damage is a spell's, as a zone's is: the resistances to nonmagical attacks do not cover it.
 
