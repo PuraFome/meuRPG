@@ -28,6 +28,9 @@ Deleting the caster's combatant (the undo of the entry, a removal) first takes t
 A round is 6 seconds everywhere (`rules.SecondsPerRound`): seconds become `seconds / 6` rounds (rounded down, `roundsOfSeconds`) and rounds become `rounds * 6` seconds.
 `combatants` keeps what the effects leave on it, worked out again by `refreshCombatants` after every change: `conditions`, `effect_conditions`, `effect_ac_bonus`, `effect_ac_min`, `effect_climb`, `effect_speed_pct`, `effect_speed_add_ft`, `effect_no_action`, `effect_no_move`, `exhaustion_level`.
 The rolls and the speed read those, so the advantage rules see an effect's condition like any other.
+`own_conditions` lists the conditions an effect gives that also stand by themselves, so the effect's end leaves them.
+`manualConditions` (the rule `conditions.Standing`) is the one place that says which conditions stand by themselves: the refresh, the master's "Do mestre" card and the readers go through it.
+Every write of the conditions outside the refresh goes through `writeConditions`, which keeps `own_conditions` with them and notes what it held, for the undo of the action (`actionEvent.OwnBefore`).
 
 ## The order of a turn
 

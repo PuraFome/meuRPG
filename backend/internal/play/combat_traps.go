@@ -368,22 +368,22 @@ func giveTrapConditions(ctx context.Context, c *combatTx, cc *trapCaughtEvent, w
 		return err
 	}
 	*who = now
-	merged := slices.Clone(who.Conditions)
+	merged, given := slices.Clone(who.Conditions), []string{}
 	for _, k := range keys {
 		if immune, err := c.immuneToCondition(ctx, *who, k); err != nil {
 			return err
 		} else if immune {
 			continue
 		}
-		merged = traprolls.AppendOnce(merged, k)
+		merged, given = traprolls.AppendOnce(merged, k), append(given, k)
 	}
 	cc.Conditions = keys
 	if slices.Equal(merged, who.Conditions) {
-		return nil
+		return writeConditions(ctx, c, who, merged, given, nil) // a second source of what an effect gives
 	}
 	cc.CondSet, cc.CondBefore = true, who.Conditions
 	wasProne := slices.Contains(who.Conditions, contestrule.CondProne)
-	if err := c.svc.putConditions(ctx, c, who, merged, nil); err != nil {
+	if err := c.svc.putConditions(ctx, c, who, merged, nil, given...); err != nil {
 		return err
 	}
 	if !wasProne && slices.Contains(merged, contestrule.CondProne) { // a rider knocked prone owes a save (combat_mount_save.go)
@@ -535,10 +535,7 @@ func putBackConditions(ctx context.Context, c *combatTx, cc trapCaughtEvent, who
 	if before == nil {
 		before = []string{} // the column is not null; an empty list is not written in the event
 	}
-	if err := c.q.SetCombatantConditions(ctx, playdb.SetCombatantConditionsParams{ID: who.ID, Conditions: before}); err != nil {
-		return fmt.Errorf("put back the conditions: %w", err)
-	}
-	return nil
+	return writeConditions(ctx, c, &who, before, nil, nil)
 }
 
 // ---- who a trap catches ----

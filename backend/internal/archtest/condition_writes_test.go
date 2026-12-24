@@ -16,33 +16,37 @@ import (
 // concentration (SRD 5.1). The others only take conditions away, give ones that do not incapacitate, or put back what
 // an undo saved. The number is how many writes the function makes.
 var conditionWriters = map[string]int{
-	"combat_concentration.go:putConditions": 1, // the write that ends the concentration
-	"lasting_effects.go:refreshOne":         1, // calls loseToIncapacity
-	// Grappled, prone, blinded and deafened: none incapacitates.
-	"combat_grapple_hold.go:applyGrapple":     1,
-	"combat_contests.go:shoveKnocksProne":     1,
-	"combat_contests_core.go:setConditionsOf": 1,
-	"combat_mount_save_roll.go:dropRiderOf":   1,
-	"combat_riders.go:riderKnocksProne":       1,
-	"familiarsight.go:setConditions":          1,
-	"familiarsight.go:sightStart":             1,
+	"combat_condition_write.go:writeConditions": 1, // the one query of the writes below
+	"combat_concentration.go:putConditions":     1, // the write that ends the concentration
+	"lasting_effects.go:refreshOne":             1, // calls loseToIncapacity
+	// Grappled, prone, blinded and deafened, or a second source of a condition the combatant has: none incapacitates.
+	"combat_grapple_hold.go:applyGrapple":   1,
+	"combat_contests.go:shoveKnocksProne":   1,
+	"combat_mount_save_roll.go:dropRiderOf": 1,
+	"combat_riders.go:riderKnocksProne":     1,
+	"combat_fall.go:fallProne":              1,
+	"combat_spells_hp.go:giveCondition":     1,
+	"combat_traps.go:giveTrapConditions":    1,
+	"familiarsight.go:sightStart":           1,
 	// They only take conditions away.
 	"combat_grapple_hold.go:releaseHold":       1,
 	"combat_resources.go:layOnHandsEffect":     1,
 	"combat_standup.go:standUpWrite":           1,
 	"combat_states.go:endConditionSources":     1,
+	"familiarsight.go:endSightConditions":      1,
 	"familiarsight.go:endCombatSights":         1,
 	"familiarsight.go:endSight":                1,
 	"familiarsight.go:sightStop":               1,
+	"familiarsight.go:sightUndo":               1,
 	"lasting_effects_rpc.go:endLooseCondition": 1,
 	// They put back what an undo saved.
+	"combat_condition_write.go:ownBack":      1,
 	"combat_grapple_hold.go:giveHoldsBack":   1,
 	"combat_traps.go:putBackConditions":      1,
 	"combat_undo_kinds.go:setConditionsBack": 1,
-	"familiarsight.go:sightUndo":             1,
 }
 
-var conditionWrites = []string{"SetCombatantConditions", "SetCombatantEffectState", "setConditions", "setConditionsOf"}
+var conditionWrites = []string{"SetCombatantConditions", "SetCombatantEffectState", "writeConditions", "endSightConditions"}
 
 // TestConditionWritesGoThroughPutConditions: a new function that writes a combatant's conditions is named above, after
 // its writer said what happens to the concentration.

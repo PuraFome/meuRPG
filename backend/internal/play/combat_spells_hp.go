@@ -377,7 +377,10 @@ func (s *Service) giveCondition(ctx context.Context, c *combatTx, t playdb.Comba
 	if err != nil {
 		return err
 	}
-	if key == "" || slices.Contains(t.Conditions, key) || len(t.Conditions) >= maxConditions {
+	if slices.Contains(t.Conditions, key) { // a second source of one an effect gives
+		return writeConditions(ctx, c, &t, t.Conditions, []string{key}, nil)
+	}
+	if key == "" || len(t.Conditions) >= maxConditions {
 		return nil
 	}
 	immune, err := c.immuneToCondition(ctx, t, key)
@@ -388,7 +391,7 @@ func (s *Service) giveCondition(ctx context.Context, c *combatTx, t playdb.Comba
 		h.NoEffectWhy = whyImmune // the refusal and its reason, which only the master reads
 		return nil
 	}
-	if err := s.setCondition(ctx, c, t, append(slices.Clone(t.Conditions), key), h); err != nil {
+	if err := s.setCondition(ctx, c, t, append(slices.Clone(t.Conditions), key), h, key); err != nil {
 		return err
 	}
 	if key == contestrule.CondProne { // a rider knocked prone owes a save (combat_mount_save.go)
@@ -398,10 +401,10 @@ func (s *Service) giveCondition(ctx context.Context, c *combatTx, t playdb.Comba
 }
 
 // setCondition writes a target's conditions and notes the old ones for an undo.
-func (s *Service) setCondition(ctx context.Context, c *combatTx, t playdb.Combatant, conditions []string, h *castHit) error {
+func (s *Service) setCondition(ctx context.Context, c *combatTx, t playdb.Combatant, conditions []string, h *castHit, given ...string) error {
 	h.CondSet, h.CondBefore = true, t.Conditions
 	who := t
-	return s.putConditions(ctx, c, &who, conditions, nil)
+	return s.putConditions(ctx, c, &who, conditions, nil, given...)
 }
 
 // dropToZero is Palavra de Poder Matar on a target: an NPC is defeated at 0 hit

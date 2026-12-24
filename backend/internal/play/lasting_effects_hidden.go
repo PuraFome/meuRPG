@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/PuraFome/meuRPG/backend/internal/play/advantage"
+	"github.com/PuraFome/meuRPG/backend/internal/play/conditions"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/play/space"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
@@ -32,9 +33,10 @@ func onlyHidden(hidden, shown []string) []string {
 	return slices.DeleteFunc(hidden, func(k string) bool { return slices.Contains(shown, k) })
 }
 
-// manualConditions are the conditions the master set by hand.
+// manualConditions are the conditions that stand by themselves (a mark, a trap, a hold), whether an effect gives them
+// too or not: the one place that says so.
 func manualConditions(c playdb.Combatant) []string {
-	return slices.DeleteFunc(slices.Clone(c.Conditions), func(k string) bool { return slices.Contains(c.EffectConditions, k) })
+	return conditions.Standing(c.Conditions, c.EffectConditions, c.OwnConditions)
 }
 
 // hasHiddenEffect says a combatant carries an effect of the key that the master hides.

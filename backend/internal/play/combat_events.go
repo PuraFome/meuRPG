@@ -973,6 +973,8 @@ type actionEvent struct {
 	RulesCoverRestricted bool     `json:"rules_cover_restricted,omitempty"`
 	RulesCoverSeenBy     []string `json:"rules_cover_seen_by,omitempty"`
 	RuleBreaker          string   `json:"rule_breaker_id,omitempty"`
+	// OwnBefore is own_conditions as the action found it, for the combatants it changed: its undo puts it back.
+	OwnBefore map[string][]string `json:"own_before,omitempty"`
 	// EndedHolds are the grapples the action ended, as their rows were: its undo puts them back (#1476).
 	EndedHolds []playdb.CombatHold `json:"ended_holds,omitempty"`
 }

@@ -777,6 +777,9 @@ An invisible creature outlined by Faerie Fire gets nothing from being invisible,
 A hide of an outlined creature still counts.
 The advantages on saving throws that hold against one kind of source (racial ones: the halfling's Bravura against being frightened, the elf's Ancestral Feérico against being charmed, the gnome's Esperteza Gnômica on Intelligence, Wisdom and Charisma saves against magic, the dwarf's Resiliência Anã against poison; and those of a table feature or of a magic item, such as the Mantle of Spell Resistance against magic) apply by themselves when the app knows what the save is against: a spell's save (magic, and poison, charm or fear when the spell deals or imposes them), the save of an effect that lasts (magic for a spell's, plus what the effect gives) and a trap's (poison, charm, fear), and the roll card says which trait, feature or item gives the advantage. A save with no known source (the concentration save, a save the master asks for) keeps the sheet's reminder, and the master decides.
 The master sets a combatant's conditions and ends concentration; a player ends only the concentration of their own character.
+A condition with two sources (an effect and a mark of the master, a trap, a hold, a shove, a familiar's sight) ends with the last of them.
+The others read a condition that also stands by itself as if no effect gave it, and the master's list shows both cards, where ending "Do mestre" takes the mark alone.
+Taking a condition off the list ends every source of it, and so do standing up (Prone) and a cure.
 Everyone who sees a combatant reads that it is concentrating.
 The master and the combatant's own player read the name of the spell.
 The others read the name of the party's and not of an enemy's, until the master chooses for that combatant.

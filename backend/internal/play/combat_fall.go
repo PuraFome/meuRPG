@@ -36,8 +36,14 @@ func (c *combatTx) fallFor(ctx context.Context, who playdb.Combatant, list []str
 // fallProne puts Prone on a player's character that is at 0 hit points, and keeps the fall for the undo.
 func (s *Service) fallProne(ctx context.Context, c *combatTx, who *playdb.Combatant) error {
 	now, err := asNow(ctx, c, *who)
-	if err != nil || now.Kind != kindPlayer || isProne(now) || len(now.Conditions) >= maxConditions {
+	if err != nil || now.Kind != kindPlayer {
 		return err
+	}
+	if isProne(now) { // the fall is a second source of a Prone an effect gives
+		return writeConditions(ctx, c, &now, now.Conditions, []string{contestrule.CondProne}, nil)
+	}
+	if len(now.Conditions) >= maxConditions {
+		return nil
 	}
 	immune, err := c.immuneToCondition(ctx, now, contestrule.CondProne)
 	if immune || err != nil {

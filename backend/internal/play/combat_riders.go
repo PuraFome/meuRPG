@@ -466,10 +466,12 @@ func (s *Service) riderKnocksProne(ctx context.Context, c *combatTx, target play
 	if immune, err := c.immuneToCondition(ctx, target, contestrule.CondProne); err != nil || immune {
 		return err
 	}
-	if slices.Contains(target.Conditions, contestrule.CondProne) || len(target.Conditions) >= maxConditions {
+	wasProne := isProne(target)
+	if !wasProne && len(target.Conditions) >= maxConditions {
 		return nil
 	}
-	if err := setConditionsOf(ctx, c, target, contestrule.WithCondition(target.Conditions, contestrule.CondProne)); err != nil {
+	who := target
+	if err := writeConditions(ctx, c, &who, contestrule.WithCondition(target.Conditions, contestrule.CondProne), []string{contestrule.CondProne}, nil); err != nil || wasProne {
 		return err
 	}
 	return s.riderProne(ctx, c, target.ID)

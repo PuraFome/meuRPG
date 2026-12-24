@@ -181,7 +181,7 @@ func (f *castFlow) refreshedConditions(ctx context.Context, who []playdb.Combata
 	}
 	for i, w := range who {
 		if now, ok := combatantByID(cs, w.ID); ok {
-			who[i].Conditions, who[i].EffectConditions = now.Conditions, now.EffectConditions
+			who[i].Conditions, who[i].EffectConditions, who[i].OwnConditions = now.Conditions, now.EffectConditions, now.OwnConditions
 		}
 	}
 	return nil

@@ -69,8 +69,8 @@ func (s *Service) ListLastingEffects(
 func (ev *effectViewer) looseConditions() []*playv1.LastingEffect {
 	var out []*playv1.LastingEffect
 	for _, c := range ev.d.cs {
-		for _, k := range c.Conditions {
-			if slices.Contains(c.EffectConditions, k) || k == conditionExhaustion {
+		for _, k := range manualConditions(c) {
+			if k == conditionExhaustion {
 				continue
 			}
 			info, _ := ev.content.ConditionInfo(k)

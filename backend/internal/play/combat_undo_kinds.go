@@ -153,10 +153,15 @@ func (u *undoer) setDeath(ctx context.Context, who playdb.Combatant, d *deathSta
 
 // setConditionsBack puts the conditions the combatant had back.
 func (u *undoer) setConditionsBack(ctx context.Context, id string, before []string) error {
-	if err := u.c.q.SetCombatantConditions(ctx, playdb.SetCombatantConditionsParams{ID: id, Conditions: nonNil(before)}); err != nil {
-		return fmt.Errorf("put back the conditions: %w", err)
+	cs, err := listCombatants(ctx, u.c)
+	if err != nil {
+		return err
 	}
-	return nil
+	who, ok := combatantByID(cs, id)
+	if !ok {
+		return nil
+	}
+	return writeConditions(ctx, u.c, &who, before, nil, nil)
 }
 
 // giveExtraActionBack gives back the extra action an effect (Velocidade) lent.

@@ -252,6 +252,7 @@ type Combatant struct {
 	Commanded               bool
 	StaysPt                 string
 	AttackFigures           []string
+	OwnConditions           []string
 }
 
 type CombatantState struct {

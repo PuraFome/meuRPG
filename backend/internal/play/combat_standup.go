@@ -143,7 +143,7 @@ func (s *Service) standUpWrite(ctx context.Context, c *combatTx, call standUpCal
 	if err := spendStandUp(ctx, c, target, cost); err != nil {
 		return nil, err
 	}
-	if err := setConditionsOf(ctx, c, target, contestrule.WithoutCondition(target.Conditions, contestrule.CondProne)); err != nil {
+	if err := writeConditions(ctx, c, new(target), contestrule.WithoutCondition(target.Conditions, contestrule.CondProne), nil, nil); err != nil {
 		return nil, err
 	}
 	if err := touch(ctx, c); err != nil {

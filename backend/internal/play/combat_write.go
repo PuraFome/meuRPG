@@ -235,6 +235,8 @@ type combatTx struct {
 	// actorUserID is who makes the change, for the events a change writes besides
 	// its own (the creatures it summons or dismisses).
 	actorUserID string
+	// ownBefore is what own_conditions held on each combatant the change wrote it of (combat_condition_write.go).
+	ownBefore map[string][]string
 	// svc is the service the change runs in, for what a turn starting does (ending a
 	// familiar's sight); nil in the few places that make a combatTx outside write.
 	svc *Service

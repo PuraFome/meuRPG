@@ -1053,7 +1053,7 @@ func (s *Service) takeBack(ctx context.Context, c *combatTx, kind string, ev act
 	if err := s.refreshRestored(ctx, c, ev.Restore); err != nil {
 		return nil, err
 	}
-	return u.vitals, nil
+	return u.vitals, ownBack(ctx, c, ev.OwnBefore)
 }
 
 // undoWithTemp runs the undo of the kind and gives back the temporary hit points the action's

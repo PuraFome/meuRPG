@@ -15,6 +15,7 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/authz"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/conv"
 	"github.com/PuraFome/meuRPG/backend/internal/platform/idem"
+	"github.com/PuraFome/meuRPG/backend/internal/play/contestrule"
 	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
@@ -137,7 +138,7 @@ type endedConcentration struct {
 
 // putConditions is the write of a combatant's conditions wherever one may be added: whoever they incapacitate stops
 // concentrating (loseToIncapacity), and Unconscious brings Prone (withFall).
-func (s *Service) putConditions(ctx context.Context, c *combatTx, who *playdb.Combatant, list []string, own *actionEvent) (err error) {
+func (s *Service) putConditions(ctx context.Context, c *combatTx, who *playdb.Combatant, list []string, own *actionEvent, given ...string) (err error) {
 	fell := false
 	if own != nil { // the master's list: no immunity is asked, and no mount save, as for a Prone he marks
 		list = withFall(who.Conditions, list)
@@ -147,10 +148,12 @@ func (s *Service) putConditions(ctx context.Context, c *combatTx, who *playdb.Co
 	if fell {
 		c.fell = appendOnce(c.fell, who.ID)
 	}
-	if err := setConditions(ctx, c, *who, list); err != nil {
+	if !slices.Contains(who.Conditions, unconscious) && slices.Contains(list, unconscious) { // Unconscious makes it fall
+		given = append(given, contestrule.CondProne)
+	}
+	if err := writeConditions(ctx, c, who, list, given, nil); err != nil {
 		return err
 	}
-	who.Conditions = list
 	if err := s.loseToIncapacity(ctx, c, who, own); err != nil || !fell {
 		return err
 	}
