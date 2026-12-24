@@ -421,7 +421,7 @@ func TestAnNPCCasterRemovedFromARunningFightGivesItsConcentrationBack(t *testing
 		t.Fatalf("the Acolyte concentrates on %q after coming in again, want %q", got, blessKey)
 	}
 	a.wantSource(t, "after the cleric comes in again", blessKey, "Acolyte", 1)
-	a.endBlessing(t, e, false)
+	a.endConcentration(t, e, "Acolyte")
 	if n := a.combatRows(t, blessKey); n != 0 {
 		t.Errorf("%d Bless effects after the concentration ended, want none", n)
 	}
