@@ -177,7 +177,7 @@ func (v combatViewer) missesGone(c playdb.Combatant) bool {
 
 // mayRollFor refuses who may not roll the damage of the attacker.
 func (v combatViewer) mayRollFor(attacker playdb.Combatant) error {
-	if attacker.ID == "" || !v.sees(attacker) || v.missesGone(attacker) {
+	if attacker.ID == "" && !v.answersQuietWindows() || !v.sees(attacker) || v.missesGone(attacker) { // no attacker: the master's
 		return errCombatantNotFound()
 	}
 	return v.mayAct(attacker)
@@ -198,7 +198,8 @@ func (v combatViewer) readsHitPointsOf(c playdb.Combatant) bool {
 	return v.master || v.owns(c)
 }
 
-// answersQuietWindows says the viewer reads and answers a window that holds nothing (a hit's offer of the master's too):
+// answersQuietWindows says the viewer reads and answers a window that holds nothing (a hit's offer of the master's too,
+// and a damage that has no attacker):
 // the master alone.
 func (v combatViewer) answersQuietWindows() bool { return v.master }
 

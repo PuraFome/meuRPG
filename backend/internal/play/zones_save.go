@@ -70,20 +70,10 @@ func (s *Service) catchWithoutSave(ctx context.Context, c *combatTx, k zoneCatch
 		return nil
 	}
 	f.Count *= max(k.times, 1)
-	p, err := c.q.InsertPendingDamage(ctx, playdb.InsertPendingDamageParams{
-		EncounterID: c.enc.ID, AttackerID: &owner.ID, TargetID: k.who.ID, AttackKey: k.z.row.SpellKey, Status: pendingAwaitingRoll,
-		DiceCount: clamp32(f.Count, 0, 100), DiceSides: clamp32(f.Sides, 0, 100), DiceBonus: clamp32(f.Bonus, -1000, 1000), DamageType: k.z.row.DamageType,
-		CreatedAt: c.now,
+	return s.openWaitingDamage(ctx, c, waitingDamage{
+		from: owner, to: k.who, dice: f, round: k.round,
+		line: lastingEvent{Key: k.z.row.SpellKey, Reason: k.why, DType: k.z.row.DamageType, Zone: k.z.row.ID, Mark: k.mark},
 	})
-	if err != nil {
-		return fmt.Errorf("open the zone's damage: %w", err)
-	}
-	ev := actionEvent{
-		Round: k.round, Secret: owner.Hidden || k.who.Hidden, Actor: owner.ID, Target: k.who.ID, Key: k.z.row.SpellKey, Pending: p.ID,
-		Lasting: &lastingEvent{Key: k.z.row.SpellKey, Change: "damage", Targets: []string{k.who.ID}, Caster: owner.ID, Reason: k.why, DType: k.z.row.DamageType, Zone: k.z.row.ID, Mark: k.mark},
-	}
-	c.queueZone(eventZoneTriggered, ev)
-	return nil
 }
 
 // zoneSaveStep is what a zone's save answer needs besides the effect save's own: the zone and the turn it

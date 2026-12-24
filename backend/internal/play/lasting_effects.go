@@ -167,6 +167,8 @@ type effectSpec struct {
 	follows    string
 	// replaces ends the effect of the same key another act left, as a spell's effect always does.
 	replaces bool
+	// eachCaster keeps the effect of the same spell another caster left: only the caster's own earlier one ends.
+	eachCaster bool
 }
 
 // nextTurnRound is the round of a combatant's next turn: this round when its turn has
@@ -251,7 +253,7 @@ func (s *Service) addEffects(ctx context.Context, c *combatTx, cs []playdb.Comba
 	var rows []playdb.CombatantState
 	for _, target := range spec.targets {
 		if spec.sourceKind == "spell" || spec.replaces {
-			if err := s.dropSameSpell(ctx, c, cs, target.ID, spec.key, spec.group); err != nil {
+			if err := s.dropSameSpell(ctx, c, cs, target.ID, spec.key, spec.group, spec.onlyCaster()); err != nil {
 				return nil, err
 			}
 		}
@@ -281,6 +283,14 @@ func (spec effectSpec) conditionsAndModifiers() ([]string, []rules.EffectModifie
 		}
 	}
 	return conditions, mods
+}
+
+// onlyCaster is the caster whose earlier effect of the spell the new one ends, "" for any caster's.
+func (spec effectSpec) onlyCaster() string {
+	if spec.eachCaster && spec.caster != nil {
+		return spec.caster.ID
+	}
+	return ""
 }
 
 // visibilityOf says whether the players see the effect and, as the database keeps it, whose it is.
@@ -348,13 +358,14 @@ func setSavesAndTrigger(p *playdb.InsertLastingEffectParams, def *rules.EffectDe
 // dropSameSpell ends, on a target, the effect of the same spell another casting left
 // (SRD 5.1, "Combining Magical Effects": the effects of the same spell cast several times
 // do not combine).
-func (s *Service) dropSameSpell(ctx context.Context, c *combatTx, cs []playdb.Combatant, target, key, group string) error {
+func (s *Service) dropSameSpell(ctx context.Context, c *combatTx, cs []playdb.Combatant, target, key, group, caster string) error {
 	rows, err := c.q.ListLastingEffects(ctx, c.enc.ID)
 	if err != nil {
 		return fmt.Errorf("list the effects: %w", err)
 	}
 	old := slices.DeleteFunc(rows, func(st playdb.CombatantState) bool {
-		return st.CombatantID != target || conv.OrZero(st.SourceKey) != key || conv.OrZero(st.GroupID) == group
+		return st.CombatantID != target || conv.OrZero(st.SourceKey) != key || conv.OrZero(st.GroupID) == group ||
+			caster != "" && conv.OrZero(st.SourceID) != caster
 	})
 	return s.endEffectRows(ctx, c, cs, old, endReplaced)
 }

@@ -26,15 +26,24 @@ func (s *Service) secondAdds(ctx context.Context, tx pgx.Tx, campaignID string, 
 	if p.CastID != nil || p.Status != pendingAwaitingRoll || p.Healing || p.TrapPointID != nil || rules.CantripSpellKey(p.AttackKey) == p.AttackKey {
 		return nil, nil
 	}
+	adds, err := s.cantripAddsOf(ctx, tx, campaignID, p.AttackKey, attacker)
+	if err != nil || adds == nil {
+		return nil, err
+	}
+	return adds.Second, nil
+}
+
+// cantripAddsOf is what the cantrip of the attack line adds at the attacker's level now, nil for any other line.
+func (s *Service) cantripAddsOf(ctx context.Context, tx pgx.Tx, campaignID, key string, attacker playdb.Combatant) (*rules.CantripAdds, error) {
 	sheet, err := s.sheetOf(ctx, tx, campaignID, attacker)
 	if err != nil {
 		return nil, err
 	}
-	i := slices.IndexFunc(sheet.Attacks, func(a link.Attack) bool { return a.Key == p.AttackKey })
-	if i < 0 || sheet.Attacks[i].CantripAdds == nil {
+	i := slices.IndexFunc(sheet.Attacks, func(a link.Attack) bool { return a.Key == key })
+	if i < 0 {
 		return nil, nil
 	}
-	return sheet.Attacks[i].CantripAdds.Second, nil
+	return sheet.Attacks[i].CantripAdds, nil
 }
 
 // secondListOf is who may be picked, among the creatures the list's reader sees (secondSight).

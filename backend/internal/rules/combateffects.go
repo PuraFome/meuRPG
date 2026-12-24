@@ -111,6 +111,10 @@ const (
 	// per slot level above the spell's own, up to MaxDice), of DamageType (empty: the weapon's own), and
 	// optionally a Save of the target that a fail answers with OnFailConditions. It reads no other field.
 	ModifierWeaponHitDamage = "weapon_hit_damage"
+	// ModifierOnMoveDamage is damage the creature takes the next time it moves on its own, once: Dice of Die,
+	// of DamageType. Only a weapon attack cantrip with on_move puts it, on whoever it hits; it is never chosen as
+	// a modifier, so it is not one of modifierKinds.
+	ModifierOnMoveDamage = "on_move_damage"
 )
 
 // The hits a ModifierWeaponHitDamage rides on.

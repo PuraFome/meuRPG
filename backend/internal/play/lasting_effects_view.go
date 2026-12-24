@@ -351,6 +351,9 @@ func (ev *effectViewer) cardNotes(out *playv1.LastingEffect, f playdb.CombatantS
 	if def != nil && !effectmods.IsInert(f.Modifiers) { // a row that gives nothing has no tag to read
 		out.TagsPt = append(append(append([]string{}, effectmods.RowTags(def, effectModifiers(f))...), effecttext.ModifierTagsPT(conv.OrZero(f.SourceKey), effectModifiers(f))...), effecttext.SpentTagsPT(f.SpentAt != nil)...)
 	}
+	if mark, ok := effectmods.MoveMarkOf(effectModifiers(f)); ok { // a mark has no definition to tag it
+		out.TagsPt = rules.EffectTagsPT([]rules.EffectModifier{mark})
+	}
 	for _, k := range f.ConditionKeys {
 		if info, ok := ev.content.ConditionInfo(k); ok {
 			out.ChangesPt = append(out.ChangesPt, info.ChangesPT...)

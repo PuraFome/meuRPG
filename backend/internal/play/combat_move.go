@@ -418,6 +418,9 @@ func (s *Service) moveInTx(ctx context.Context, a *moveAttempt) (any, error) {
 	if err := s.spendReadiedMove(ctx, a); err != nil {
 		return nil, err
 	}
+	if err := s.fireOnMove(ctx, a); err != nil { // the marks its own move fires (move_mark.go)
+		return nil, err
+	}
 	if err := s.zonesAfterMove(ctx, a); err != nil { // the areas spells keep on the map (zones_hooks.go)
 		return nil, err
 	}

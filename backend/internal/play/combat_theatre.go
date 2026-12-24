@@ -210,7 +210,11 @@ func (s *Service) spendWrite(ctx context.Context, c *combatTx, call spendCall, r
 	if err := s.mustBeFreeToMove(ctx, c, v, target, run.onTurn); err != nil {
 		return nil, err
 	}
-	return s.spendTheatreFeet(ctx, c, v, target, call.req, run)
+	made, err := s.spendTheatreFeet(ctx, c, v, target, call.req, run)
+	if err != nil {
+		return nil, err
+	}
+	return made, s.fireSpendMarks(ctx, c, cs, target, made)
 }
 
 // mustBeFreeToMove refuses a player whose turn it is not, and anyone on turn while a held
@@ -235,21 +239,21 @@ func (s *Service) mustBeFreeToMove(ctx context.Context, c *combatTx, v combatVie
 
 // spendTheatreFeet takes the feet, or the jump, from the movement the turn has, writes the combatant's movement and the
 // combatant_moved event. A player's jump is held to its limit and a Prone creature does not make it.
-func (s *Service) spendTheatreFeet(ctx context.Context, c *combatTx, v combatViewer, target playdb.Combatant, req *playv1.SpendMovementRequest, run *spendRun) (any, error) {
+func (s *Service) spendTheatreFeet(ctx context.Context, c *combatTx, v combatViewer, target playdb.Combatant, req *playv1.SpendMovementRequest, run *spendRun) (actionEvent, error) {
 	spend, last, jump := bodyOf(target).SpendOf(req), target.LastMoveDft, jumpKeys[req.GetJump()]
 	if jump != "" {
 		if err := standUpRefusal(target, v); err != nil {
-			return nil, err
+			return actionEvent{}, err
 		}
 		if !v.mayJumpPastLimit() && spend.CostDFt > spend.LimitDFt {
-			return nil, tooFar(spend.CostDFt-spend.LimitDFt, moving.JumpLimit(spend.LimitDFt, req.GetJumpRunningStart()))
+			return actionEvent{}, tooFar(spend.CostDFt-spend.LimitDFt, moving.JumpLimit(spend.LimitDFt, req.GetJumpRunningStart()))
 		}
 		last = 0 // a jump ends the running start
 	}
 	// Never more than the movement the turn has (speed, Dash): the same limit a
 	// move on a map has, for the master too. The path is not judged.
 	if left := mostLeftDFt(target, grid.SurfaceFloor); spend.CostDFt > left { // no map: the better of walking and flying
-		return nil, tooFar(spend.CostDFt - left)
+		return actionEvent{}, tooFar(spend.CostDFt - left)
 	}
 	used := int(target.MovementUsedDft) + spend.CostDFt
 	if err := c.q.SetCombatantMove(ctx, playdb.SetCombatantMoveParams{
@@ -257,10 +261,10 @@ func (s *Service) spendTheatreFeet(ctx context.Context, c *combatTx, v combatVie
 		MovementUsedFt: clamp32(used/10, 0, math.MaxInt32), MovementUsedDft: clamp32(used, 0, math.MaxInt32),
 		LastMoveDft: last, CoverMark: target.CoverMark, // nobody moved on a map: the master's cover mark stays
 	}); err != nil {
-		return nil, fmt.Errorf("spend the movement: %w", err)
+		return actionEvent{}, fmt.Errorf("spend the movement: %w", err)
 	}
 	if err := touch(ctx, c); err != nil {
-		return nil, err
+		return actionEvent{}, err
 	}
 	c.characterID = &target.CharacterID
 	run.hidden = target.Hidden
