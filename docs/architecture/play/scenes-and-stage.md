@@ -86,6 +86,10 @@ Total = d20 + the `SceneOptions` bonus, with the advantage rules and the held-ro
 `spend_favor` gives the roll advantage with the player's Inspiração, before the mode is chosen, and the roll's sources then read "Inspiração" for the roller and the master only ([Inspiração](favor.md#the-checks)).
 `physical` rolls type both faces (`d20_faces`) when the mode has two dice.
 
+- **The light on Perception.** The scene check, the group check (the master's roll for a player included) and the puzzle's hint ask `checkModeInLight` (`perception_light.go`): `checkModeOf`, and for an active Wisdom (Perception) check, disadvantage where the character is obscured (`OwnLightSource`, [Fog of war](../maps/fog.md#the-light-in-a-perception-check)). A scene action or an asked check marked `not_by_sight` takes none; a hint has no mark. A trap search reads the squares it searches instead.
+  When the zone that obscures is one the character's player does not read, the reason reads "Outra fonte" (`unreadArea`, `perception_area.go`).
+- **A check that waits** (Lucky, a Bardic Inspiration die) keeps the mode and sources it was asked with: the hold's request carries them in `check_pin` (`askedCheck`, `held_check_pin.go`, `play/checkpin`), hidden ones marked, and the answer settles with them. The dice of lasting effects are not in the pin: they are read at the answer.
+
 - **A save that fails with no die** (SRD 5.1, `combat.AutoFailsSave`, [Death and revival](death-and-revival.md#the-fallen)): a Strength or Dexterity save of a character that is Unconscious, Paralyzed, Petrified or Stunned, or at 0 HP.
   `RollSceneCheck` takes either form of `roll` whatever the dice mode, draws no die, asks no question and spends no die, Help, maneuver or one-time effect; `spend_favor` is refused with `NOTHING_TO_ROLL`.
   The roll uses one attempt and is stored with why (`auto_fail`), so every later read says the same: `auto_failed`, `auto_fail_reason_pt`, no `roll`, and `passed` false whatever the DC.

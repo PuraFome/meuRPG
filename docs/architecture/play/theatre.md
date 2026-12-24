@@ -47,6 +47,7 @@ Combat reads the mode from `Encounter.mode`, and the `encounter_changed` hint ca
 | Conditions without speed (both modes) | the speed (`speedsOf`) is 0 for grappled and restrained and for paralyzed, petrified, stunned and unconscious, so the movement left is 0 in `GetMoveOptions`, the player's `MoveCombatant` and `SpendMovement`. Prone does not set the speed to 0: `StandUp` costs half of it, and a prone creature crawls |
 | Death saves, highlights, the log, undo, XP | The same |
 
+- **Areas and light.** With no map there are no zones and no light to read: the master picks the mode, which wins over every source. A map without fog is another case: its combat reads the zones ([Spell zones](spell-zones.md#what-a-zone-does-in-an-attack-and-a-reaction)).
 - **RN-10 continues.** A hidden NPC is never in a player's target list, log, order or offers, in `theatre` as in `grid` (`TestRN25_AttacksAndCoverWithoutReach` reads the player's JSON).
 - **In the code.** `combat_theatre.go` has the mode, the refusals, `SpendMovement`, `OfferOpportunity` and `WithdrawOpportunity`; each path that read position asks `isTheatre(enc)` in the places that already checked `placed(...)`: `RollAttack` and `checkTargets` (reach), `targetsFor` and `spellTargetList` (distance), `MoveCombatant`, `GetMoveOptions`, the traps and the familiar's eyes.
   An offer made by hand has null `left_col` and `left_row`, and whoever read them handles null (`seesAtOffer`, the cover calculation, and the 0 HP rule, which takes no one anywhere).
