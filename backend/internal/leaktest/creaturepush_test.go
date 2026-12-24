@@ -157,6 +157,13 @@ func TestACreaturesPushIsTheOwnersAndTheMastersAlone(t *testing.T) {
 	if _, err := answer(w.ana, id); err != nil {
 		t.Fatalf("Ana's answer: %v", err)
 	}
+	w.checkPushLines(t)
+	w.pushReadsOfTheOthers(t, "the offer is answered")
+}
+
+// checkPushLines checks the line of the answer: the enemy's numbers are the master's to read.
+func (w *world) checkPushLines(t *testing.T) {
+	t.Helper()
 	if line := w.riderLineOf(t, w.master); line.GetD20() != creaturePushFoeFace || line.GetDc() == 0 {
 		t.Errorf("the master's line = %v, want the enemy's die and the DC: the positive control", line)
 	}
@@ -165,5 +172,4 @@ func TestACreaturesPushIsTheOwnersAndTheMastersAlone(t *testing.T) {
 			t.Errorf("%s reads the enemy's numbers: %v", p.name, line)
 		}
 	}
-	w.pushReadsOfTheOthers(t, "the offer is answered")
 }

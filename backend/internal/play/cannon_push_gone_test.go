@@ -55,13 +55,10 @@ func (c *ordered) noOffer(t *testing.T, when string) {
 // open, after. An answer to an open one is refused. A target at 0 is offered nothing.
 func TestCannonPushOfACreatureThatIsGone(t *testing.T) {
 	t.Parallel()
-	gone := map[string]func(c *ordered, t *testing.T){
-		"at 0 hit points": (*ordered).defeat,
-		"sent away":       (*ordered).sendAway,
-		"its owner dead": func(c *ordered, t *testing.T) {
-			t.Helper()
-			c.killOwner(t)
-		},
+	gone := map[string]func(t *testing.T, c *ordered){
+		"at 0 hit points": func(t *testing.T, c *ordered) { t.Helper(); c.defeat(t) },
+		"sent away":       func(t *testing.T, c *ordered) { t.Helper(); c.sendAway(t) },
+		"its owner dead":  func(t *testing.T, c *ordered) { t.Helper(); c.killOwner(t) },
 	}
 	for name, leave := range gone {
 		t.Run(name+" with the offer open", func(t *testing.T) {
@@ -69,7 +66,7 @@ func TestCannonPushOfACreatureThatIsGone(t *testing.T) {
 			c := newPushed(t, pushingCannon(rules.ForcedMovePush, 10), false)
 			c.hitGoblin(t)
 			id := c.pushOffer(t).GetId()
-			leave(c, t)
+			leave(t, c)
 			c.noOffer(t, name)
 			wantRiderOver(t, name, c.answer(t, c.master, id, featurePush, nil))
 			if got := c.goblinAt(t); got != [2]int32{goblinCol, goblinRow} {

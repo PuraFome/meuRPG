@@ -212,15 +212,21 @@ func TestCannonPullAndSave(t *testing.T) {
 			if got := c.goblinAt(t); got != [2]int32{goblinCol, tc.row} {
 				t.Errorf("the Goblin stands at %v, want (%d, %d)", got, goblinCol, tc.row)
 			}
-			line := c.lastRiderLine(t)
-			if line.GetResult() != tc.result {
-				t.Errorf("result = %v, want %v", line.GetResult(), tc.result)
-			}
-			// 8 + the animated armor's proficiency (+2) + its Strength 14 (+2).
-			if tc.faces != nil && line.GetDc() != 12 {
-				t.Errorf("DC = %d, want 12", line.GetDc())
-			}
+			c.wantSaveLine(t, tc.result, tc.faces != nil)
 		})
+	}
+}
+
+// wantSaveLine checks the master's line of the answer; with a save its DC is 8 + the animated armor's proficiency (+2)
+// + its Strength 14 (+2).
+func (c *ordered) wantSaveLine(t *testing.T, result playv1.HitRiderLogResult, saved bool) {
+	t.Helper()
+	line := c.lastRiderLine(t)
+	if line.GetResult() != result {
+		t.Errorf("result = %v, want %v", line.GetResult(), result)
+	}
+	if saved && line.GetDc() != 12 {
+		t.Errorf("DC = %d, want 12", line.GetDc())
 	}
 }
 
