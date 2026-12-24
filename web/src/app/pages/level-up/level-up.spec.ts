@@ -438,8 +438,12 @@ describe('LevelUpPage', () => {
         expect(input.getAttribute('aria-disabled')).toBe('true');
         expect(input.disabled).toBe(false);
         expect(rowOf(f, 'Força').classList).toContain('row--off');
-        const why = el(f).querySelector(`#${input.getAttribute('aria-describedby')}`);
-        expect(why?.textContent?.trim()).toBe(WHY);
+        const said = input
+          .getAttribute('aria-describedby')!
+          .split(' ')
+          .map((id) => el(f).querySelector(`#${id}`)?.textContent?.trim());
+        const score = rowOf(f, 'Força').querySelector('.row__n')?.textContent?.trim();
+        expect(said).toEqual([score, WHY]);
         await click(f, input);
         expect(input.checked).toBe(false);
         expect(text(f)).toMatch(/Faltam? escolher/);
@@ -453,7 +457,14 @@ describe('LevelUpPage', () => {
     it("leaves a feat's own list free", async () => {
       const f = await setup(blocked());
       await click(f, el(f).querySelector('input[name="asi-take"][type="radio"]:not(:checked)'));
-      expect(el(f).querySelector('app-feat-picker [aria-disabled="true"].row__input')).toBeNull();
+      const feats = el(f).querySelectorAll<HTMLInputElement>('app-feat-picker input[type="radio"]');
+      await click(f, feats[1]);
+      const strength = el(f).querySelector<HTMLInputElement>('.ability input')!;
+      expect(strength.closest('.ability')?.textContent).toContain('Força');
+      expect(strength.disabled).toBe(false);
+      await click(f, strength);
+      const sent = client.preview.mock.calls.at(-1)![2];
+      expect(sent).toMatchObject({ abilityIncrease: { strength: 1 } });
       expect(text(f)).not.toContain(WHY);
     });
   });

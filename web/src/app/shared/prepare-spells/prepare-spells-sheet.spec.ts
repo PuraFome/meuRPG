@@ -437,6 +437,18 @@ describe('PrepareSpellsSheet: a save whose answer was lost', () => {
     });
   }
 
+  it('says to wait after a save refused for speed, which the server did not store', async () => {
+    const t = await lost(
+      new ConnectError('slow', Code.Unavailable, new Headers({ 'Retry-After': '3' })),
+    );
+    expect(alert(t)).toContain('Espere 3 segundos');
+    expect(t.text()).not.toContain('A resposta não chegou');
+    t.save.mockRejectedValueOnce(stale());
+    t.load.mockRejectedValueOnce(unanswered());
+    await t.press('Salvar magias');
+    expect(t.text()).not.toContain('Não deu para saber');
+  });
+
   it('reads an always-prepared spell in either list as no difference', async () => {
     const t = await lost();
     // "Enfeitiçar Pessoa" became always prepared meanwhile, and is stored.
