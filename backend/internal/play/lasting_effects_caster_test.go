@@ -1,6 +1,7 @@
 package play
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -11,10 +12,11 @@ import (
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
 // The caster of an effect that is in the fight before it comes in (SRD 5.1, "Duration", Concentration). These tests need
-// the database.
+// the database, but for the last one.
 
 // blessedParty is a casting party where Brisa cast Bless on Toren and Pensantus outside combat.
 func blessedParty(t *testing.T) *armed {
@@ -40,6 +42,12 @@ func (a *armed) wantSource(t *testing.T, when, key, label string, n int) {
 	if label != "" {
 		want = a.id(t, label)
 	}
+	a.wantSourceID(t, when, key, want, n)
+}
+
+// wantSourceID is wantSource by the combatant's ID.
+func (a *armed) wantSourceID(t *testing.T, when, key, want string, n int) {
+	t.Helper()
 	var total, ok int
 	if err := a.h.pool.QueryRow(t.Context(),
 		`SELECT count(*), count(*) FILTER (WHERE COALESCE(source_id::TEXT, '') = $2) FROM combatant_states WHERE source_key = $1`,
@@ -47,7 +55,7 @@ func (a *armed) wantSource(t *testing.T, when, key, label string, n int) {
 		t.Fatalf("read the sources: %v", err)
 	}
 	if total != n || ok != n {
-		t.Errorf("%s: %d effects of %s, %d sourced by %q; want %d and %d", when, total, key, ok, label, n, n)
+		t.Errorf("%s: %d effects of %s, %d sourced by %q; want %d and %d", when, total, key, ok, want, n, n)
 	}
 }
 
@@ -70,9 +78,7 @@ func (a *armed) endBlessing(t *testing.T, e *playv1.Encounter, byDamage bool) {
 		a.endConcentration(t, e, "Brisa")
 		return
 	}
-	if _, err := a.adjustHP(t, e, "Brisa", damageHP(200)); err != nil {
-		t.Fatalf("AdjustCombatantHitPoints() error = %v", err)
-	}
+	a.hurt(t, a.bri, 0)
 }
 
 func TestACasterWhoComesInEndsItsBlessOnEveryTarget(t *testing.T) {
@@ -181,7 +187,7 @@ func TestASecondCopyOfAnNPCIsNotTheSource(t *testing.T) {
 	}
 }
 
-// removeFromSetup is RemoveCombatant, as the master.
+// removeFromSetup is RemoveCombatant, as the master, in setup or in a running fight.
 func (a *armed) removeFromSetup(t *testing.T, e *playv1.Encounter, label string) {
 	t.Helper()
 	if _, err := a.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
@@ -241,55 +247,218 @@ func TestUndoOfTheEntryOfACasterPutsItsSpellBack(t *testing.T) {
 	w.run(t, "the caster of an effect in the fight comes in", nil, func() { a.mustJoinLate(t, e, a.bri) })
 }
 
-// playerReadings is what the target's player, two other players and the table screen read of the
-// combat, without the two texts of an effect that depend on whether it has a source: where it is from and its clock.
-func (a *armed) playerReadings(t *testing.T, e *playv1.Encounter) (map[string]proto.Message, []string) {
+// playerReadings is all that the target's player, two other players and the table screen read of the combat. A player's
+// revision counts every change of a fight with no fog, the master's private ones too, so it is left out.
+func (a *armed) playerReadings(t *testing.T, e *playv1.Encounter) map[string]proto.Message {
 	t.Helper()
 	res, err := a.master.screen.GetTableScreen(t.Context(), connect.NewRequest(&playv1.GetTableScreenRequest{CampaignId: a.campaignID}))
 	if err != nil {
 		t.Fatalf("GetTableScreen() error = %v", err)
 	}
 	out := map[string]proto.Message{"the table screen": res.Msg.GetStage()}
-	var origins []string
 	for name, u := range map[string]*user{"the target's player": a.caio, "another player": a.ana, "a third player": a.bia} {
 		view := a.get(t, u)
 		view.Revision = 0
-		for _, c := range view.GetCombatants() {
-			for _, f := range c.GetEffects() {
-				origins = append(origins, f.GetOriginPt())
-				f.OriginPt, f.ClockTextPt = "", ""
-			}
-		}
 		out[name] = view
-		log := a.log(t, u, e)
-		out[name+"'s log"] = &playv1.ListCombatLogResponse{Rounds: log.GetRounds(), LastSeq: log.GetLastSeq()}
+		out[name+"'s log"] = a.log(t, u, e)
 	}
-	return out, origins
+	return out
+}
+
+// originsOn are the origins the user reads on the effects of the combatant.
+func (a *armed) originsOn(t *testing.T, u *user, label string) []string {
+	t.Helper()
+	var out []string
+	for _, f := range byLabel(t, a.get(t, u), label).GetEffects() {
+		out = append(out, f.GetOriginPt())
+	}
+	return out
+}
+
+// hiddenEntry brings the NPC, hidden, into a running fight, and returns what each stream hears of it.
+func (a *armed) hiddenEntry(t *testing.T, e *playv1.Encounter, npc *charactersv1.Character) string {
+	t.Helper()
+	streams := a.listen(t)
+	a.mustJoinLate(t, e, npc)
+	return a.heard(t, streams)
+}
+
+// playersPart is what heard says the players hear, without the master's part.
+func playersPart(heard string) string {
+	_, players, _ := strings.Cut(heard, "] ")
+	return players
 }
 
 func TestAHiddenCasterComingInTellsThePlayersNothing(t *testing.T) {
 	t.Parallel()
+	for name, c := range map[string]struct {
+		class, subclass string
+		spells          []string
+	}{
+		"a spell held by concentration": {"class:cleric", "subclass:life", []string{blessKey}},
+		"a spell without concentration": {"class:druid", "", []string{longstriderKey}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			checkHiddenCasterEntry(t, c.class, c.subclass, c.spells[0])
+		})
+	}
+}
+
+// checkHiddenCasterEntry fails unless the players read and hear the same before and after a hidden NPC that cast the
+// spell on Toren comes in.
+func checkHiddenCasterEntry(t *testing.T, class, subclass, spell string) {
+	t.Helper()
+	a, npc := npcCaster(t, class, subclass, spell)
+	e := a.lateParty(t)
+	a.master.markCurrentMap(t, a.campaignID, a.mapID) // the marker of hiddenEntry then changes nothing that is read
+	a.showCombat(t)
+	before := a.playerReadings(t, e)
+	a.wantOrigins(t, a.caio, "before the entry", unseenOrigin)
+	a.wantOrigins(t, a.master, "before the entry", "Do mestre")
+	heard := a.hiddenEntry(t, e, npc)
+	a.wantSource(t, "after the hidden caster comes in", spell, "Acolyte", 1)
+	wantSameReadings(t, before, a.playerReadings(t, e), "Acolyte")
+	// The same NPC that cast nothing: the players hear no more of this one.
+	other, idle := npcCaster(t, class, subclass)
+	if want := other.hiddenEntry(t, other.lateParty(t), idle); playersPart(heard) != playersPart(want) {
+		t.Errorf("the players hear %s, want %s", playersPart(heard), playersPart(want))
+	}
+}
+
+// wantSameReadings fails unless every reader reads after what it read before, with no name of the hidden caster.
+func wantSameReadings(t *testing.T, before, after map[string]proto.Message, name string) {
+	t.Helper()
+	for reader, was := range before {
+		if !proto.Equal(was, after[reader]) {
+			t.Errorf("%s reads a difference:\n%v\n%v", reader, was, after[reader])
+		}
+		if text := protojson.Format(after[reader]); strings.Contains(text, name) {
+			t.Errorf("%s reads the name of the hidden caster: %s", reader, text)
+		}
+	}
+}
+
+// wantOrigins fails unless the user reads one effect on Toren, with the origin.
+func (a *armed) wantOrigins(t *testing.T, u *user, when, origin string) {
+	t.Helper()
+	if got := a.originsOn(t, u, "Toren"); !slices.Equal(got, []string{origin}) {
+		t.Errorf("%s: the origins read on Toren are %q, want %q", when, got, origin)
+	}
+}
+
+// An effect the master adds by hand with no caster is no cast: every reader reads it as the master's.
+func TestAnEffectTheMasterAddsByHandReadsAsTheMasters(t *testing.T) {
+	t.Parallel()
+	a := newCastingParty(t)
+	e := a.lateParty(t)
+	a.mustAddEffect(t, e, blessKey, []string{"Toren"}, nil)
+	a.wantOrigins(t, a.caio, "added by hand", "Do mestre")
+}
+
+// spellHolder is the ID of the combatant that concentrates on the spell.
+func (a *armed) spellHolder(t *testing.T, spell string) (id string) {
+	t.Helper()
+	if err := a.h.pool.QueryRow(t.Context(), `SELECT id::TEXT FROM combatants WHERE concentration_spell = $1`, spell).Scan(&id); err != nil {
+		t.Fatalf("find who concentrates on %s: %v", spell, err)
+	}
+	return id
+}
+
+// The holder of the spell is the source of the effect of a character that comes in, whatever its place in the order.
+func TestALateTargetTakesTheHolderAsItsSource(t *testing.T) {
+	t.Parallel()
+	a, npc := npcCaster(t, "class:cleric", "subclass:life", blessKey)
+	e := a.lateFight(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: npc.GetId(), Count: 2}, {CharacterId: a.goblin.GetId()}},
+		npcRolls: []int{1, 1, 1},
+		players:  map[string]int32{"Pensantus": 3},
+	})
+	holder := a.spellHolder(t, blessKey)
+	if _, err := a.h.pool.Exec(t.Context(), `UPDATE combatants SET order_index = 100 WHERE id = $1`, holder); err != nil {
+		t.Fatalf("put the holder last: %v", err)
+	}
+	a.mustJoinLate(t, e, a.toren)
+	a.wantSourceID(t, "after the target comes in", blessKey, holder, 1)
+}
+
+// The other copy's own concentration does not end a spell it does not hold.
+func TestACopyThatDoesNotHoldTheSpellIsNeverItsSource(t *testing.T) {
+	t.Parallel()
+	a, npc := npcCaster(t, "class:cleric", "subclass:life", blessKey)
+	e := a.lateFight(t, plan{
+		npcs:     []*playv1.Participant{{CharacterId: a.goblin.GetId()}},
+		npcRolls: []int{1},
+		players:  map[string]int32{"Toren": 18},
+	})
+	e = a.mustJoinLate(t, e, npc)
+	e = a.mustJoinLate(t, e, npc)
+	other := ""
+	for _, c := range e.GetCombatants() {
+		if strings.HasPrefix(c.GetLabel(), "Acolyte") && c.GetLabel() != "Acolyte" {
+			other = c.GetLabel()
+		}
+	}
+	a.concentrate(t, other, webSpell)
+	a.removeFromSetup(t, e, "Acolyte")
+	e = a.mustJoinLate(t, e, a.pens)
+	a.wantSource(t, "with the holder gone", blessKey, "", 1)
+	a.endConcentration(t, e, other)
+	if n := a.combatRows(t, blessKey); n != 1 {
+		t.Errorf("%d Bless effects after the other copy's concentration ended, want 1", n)
+	}
+}
+
+func TestAnNPCCasterRemovedFromARunningFightGivesItsConcentrationBack(t *testing.T) {
+	t.Parallel()
 	a, npc := npcCaster(t, "class:cleric", "subclass:life", blessKey)
 	e := a.lateParty(t)
-	a.showCombat(t)
-	before, _ := a.playerReadings(t, e)
+	e = a.mustJoinLate(t, e, npc)
+	a.removeFromSetup(t, e, "Acolyte")
+	a.wantSource(t, "after the cleric is removed", blessKey, "", 1)
+	e = a.mustJoinLate(t, e, npc)
+	if got := byLabel(t, a.get(t, a.master), "Acolyte").GetConcentrationSpell(); got != blessKey {
+		t.Fatalf("the Acolyte concentrates on %q after coming in again, want %q", got, blessKey)
+	}
+	a.wantSource(t, "after the cleric comes in again", blessKey, "Acolyte", 1)
+	a.endBlessing(t, e, false)
+	if n := a.combatRows(t, blessKey); n != 0 {
+		t.Errorf("%d Bless effects after the concentration ended, want none", n)
+	}
+}
+
+// The cast a late caster carries has, when the combat ends, the time its effects in the fight have left.
+func TestLateJoinACarriedSpellKeepsTheTimeOfItsEffects(t *testing.T) {
+	t.Parallel()
+	a, npc := blessedNPC(t)
+	e := a.lateParty(t)
+	a.setRound(t, e, 5)
 	a.mustJoinLate(t, e, npc)
-	a.wantSource(t, "after the hidden caster comes in", blessKey, "Acolyte", 1)
-	after, origins := a.playerReadings(t, e)
-	for name, was := range before {
-		if !proto.Equal(was, after[name]) {
-			t.Errorf("%s reads a difference:\n%v\n%v", name, was, after[name])
-		}
-		if text := protojson.Format(after[name]); strings.Contains(text, "Acolyte") {
-			t.Errorf("%s reads the name of the hidden caster: %s", name, text)
-		}
+	a.setRound(t, e, 8)
+	a.endCombat(t, e)
+	a.wantBlessSeconds(t, 18, "three rounds left of the effect on Toren")
+}
+
+// The source of a cast held by concentration is the combatant that concentrates on its spell, or none.
+func TestTheSourceOfAConcentrationCastIsItsHolderAlone(t *testing.T) {
+	t.Parallel()
+	bless, web := blessKey, webSpell
+	copyOf := func(id string, spell *string) playdb.Combatant {
+		return playdb.Combatant{ID: id, CharacterID: "npc", Kind: kindNPC, ConcentrationSpell: spell}
 	}
-	for _, origin := range origins {
-		if origin != unseenOrigin {
-			t.Errorf("a player reads the origin %q, want %q", origin, unseenOrigin)
+	for name, c := range map[string]struct {
+		cs            []playdb.Combatant
+		concentrating bool
+		want          string
+	}{
+		"the holder is not the first":    {[]playdb.Combatant{copyOf("a", nil), copyOf("b", &bless)}, true, "b"},
+		"nobody holds it":                {[]playdb.Combatant{copyOf("a", nil), copyOf("b", &web)}, true, ""},
+		"a cast without concentration":   {[]playdb.Combatant{copyOf("a", &web), copyOf("b", nil)}, false, "a"},
+		"the caster is not in the fight": {nil, false, ""},
+	} {
+		got, ok := casterCombatantOf(c.cs, "npc", blessKey, c.concentrating)
+		if got.ID != c.want || ok != (c.want != "") {
+			t.Errorf("%s: casterCombatantOf() = %q, %v; want %q", name, got.ID, ok, c.want)
 		}
-	}
-	if len(origins) == 0 {
-		t.Error("no player reads an effect, want the one on Toren")
 	}
 }

@@ -780,6 +780,31 @@ func (q *Queries) ListSessionSpellCasts(ctx context.Context, arg ListSessionSpel
 	return items, nil
 }
 
+const listSpellCastIDs = `-- name: ListSpellCastIDs :many
+SELECT id FROM spell_casts WHERE id = ANY($1::UUID[])
+`
+
+// Which of the ids are casts.
+func (q *Queries) ListSpellCastIDs(ctx context.Context, ids []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, listSpellCastIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setCombatantMageArmorAC = `-- name: SetCombatantMageArmorAC :exec
 UPDATE combatants SET mage_armor_ac = $2 WHERE id = $1
 `

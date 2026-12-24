@@ -19,8 +19,12 @@ In a running combat an effect is a `combatant_states` row of kind `effect` with 
 Taking a character into a combat (`effectsToCombat`, called by `addParticipants`) or ending the combat or removing the character (`effectsToCharacters`) moves the row, with the same id, inside the transaction.
 A monster's or a creature's effects have no outside home and end with the combat.
 An effect in a combat names the combatant of its caster (`source_id`), which is what ends it with the caster's concentration.
-A caster who comes in after its effects gets them: the effects with no source of its active casts, held by concentration or not, take its combatant, and the clock stays as it is (`linkCasters`, called by `settleJoined`; with two combatants of one NPC, the one that concentrates on the spell).
-Deleting that combatant (the undo of the entry, a removal) first takes the source off those effects, and anchors on the target a clock that was anchored on the caster (`casterLeaves`); in setup the concentration also goes back to the cast.
+A caster who comes in after its effects gets them: the effects with no source of its active casts take its combatant, and the clock stays as it is (`linkCasters`, called by `settleJoined`).
+A cast held by concentration takes only the combatant that concentrates on its spell, and none when no combatant does; any other cast takes the first combatant of its caster (`casterCombatantOf`, also used for an effect a character brings in).
+While the caster is absent the effect has no source: it runs on its own clock and no concentration ends it.
+A player reads such an effect of a cast as from a caster they do not see, and an effect the master added by hand as the master's.
+A player who does not see the caster reads no count of the rounds only when the clock is anchored on it.
+Deleting the caster's combatant (the undo of the entry, a removal) first takes the source off those effects, anchors on the target a clock that was anchored on the caster, and gives the carried concentration back to the cast (`casterLeaves`).
 A round is 6 seconds everywhere (`rules.SecondsPerRound`): seconds become `seconds / 6` rounds (rounded down, `roundsOfSeconds`) and rounds become `rounds * 6` seconds.
 `combatants` keeps what the effects leave on it, worked out again by `refreshCombatants` after every change: `conditions`, `effect_conditions`, `effect_ac_bonus`, `effect_ac_min`, `effect_climb`, `effect_speed_pct`, `effect_speed_add_ft`, `effect_no_action`, `effect_no_move`, `exhaustion_level`.
 The rolls and the speed read those, so the advantage rules see an effect's condition like any other.

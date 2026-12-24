@@ -80,6 +80,8 @@ type effectViewer struct {
 	content *rules.Content
 	names   func(string) string
 	byID    map[string]playdb.Combatant
+	// castGroups are the groups of the effects with no source that are casts; nil for the master.
+	castGroups map[string]bool
 }
 
 func (s *Service) effectViewerFor(ctx context.Context, m authz.Membership, d *encounterData, v combatViewer, names func(string) string) (*effectViewer, error) {
@@ -89,6 +91,11 @@ func (s *Service) effectViewerFor(ctx context.Context, m authz.Membership, d *en
 	}
 	d = d.asTold(v)
 	ev := &effectViewer{s: s, m: m, v: v, d: d, content: content, names: names, byID: combatantsByID(d.cs)}
+	if !v.master {
+		if ev.castGroups, err = s.castGroupsOf(ctx, d.states); err != nil {
+			return nil, s.dbError(ctx, "find the casts of the effects", err)
+		}
+	}
 	return ev, nil
 }
 
@@ -388,6 +395,8 @@ func (ev *effectViewer) originOf(f playdb.CombatantState, caster playdb.Combatan
 	switch {
 	case conv.OrZero(f.SourceKind) == effecttext.SourceItem:
 		return "Do item " + ev.names(conv.OrZero(f.SourceKey))
+	case f.SourceID == nil && ev.castGroups[conv.OrZero(f.GroupID)]:
+		return unseenOrigin
 	case conv.OrZero(f.SourceKind) == "master" || f.SourceID == nil:
 		return "Do mestre"
 	case seen:
@@ -396,8 +405,8 @@ func (ev *effectViewer) originOf(f playdb.CombatantState, caster playdb.Combatan
 	return unseenOrigin
 }
 
-// clockText is the clock as a card reads it. A player who does not see the caster reads the end without the name
-// and the count.
+// clockText is the clock as a card reads it. A player who does not see the caster reads no name, and no count when the
+// clock is anchored on the caster.
 func (ev *effectViewer) clockText(f playdb.CombatantState, caster playdb.Combatant, casterSeen bool) string {
 	e := endsAtOf(f)
 	left := e.RoundsLeft(int(max(ev.d.enc.Round, 1)))
@@ -411,7 +420,7 @@ func (ev *effectViewer) clockText(f playdb.CombatantState, caster playdb.Combata
 	if casterSeen || ev.v.master {
 		clock.Caster = caster.Label
 	}
-	clock.Uncounted = !casterSeen && !ev.v.master && f.SourceID != nil && conv.OrZero(f.SourceKind) != "master"
+	clock.Uncounted = !casterSeen && !ev.v.master && f.SourceID != nil && *f.SourceID == e.CombatantID && conv.OrZero(f.SourceKind) != "master"
 	return clock.TextPT()
 }
 

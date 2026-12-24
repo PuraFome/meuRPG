@@ -45,6 +45,10 @@ SELECT * FROM spell_casts
 WHERE caster_id = ANY(sqlc.arg(caster_ids)::UUID[]) AND status IN ('casting', 'active')
 ORDER BY started_at, id;
 
+-- name: ListSpellCastIDs :many
+-- Which of the ids are casts.
+SELECT id FROM spell_casts WHERE id = ANY(sqlc.arg(ids)::UUID[]);
+
 -- name: ListSessionSpellCasts :many
 -- The session's casts, newest first: the log.
 SELECT * FROM spell_casts
