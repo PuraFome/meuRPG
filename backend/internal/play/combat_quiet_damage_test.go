@@ -55,7 +55,7 @@ func ogreFight(t *testing.T, hidden bool) (*armed, *playv1.Encounter) {
 func burn(t *testing.T, a *armed, other string) {
 	t.Helper()
 	a.put(t, "Goblin", 18, 5)
-	a.put(t, other, 19, 5)
+	a.put(t, other, 18, 3) // a Large creature stands on two rows, north of the Goblin
 	a.h.roller.queue(1, 1)
 	if _, err := a.cast(t, a.ana, a.get(t, a.master), "Pensantus", fireball, slotOfLevel(3), nil, func(r *playv1.CastSpellRequest) {
 		r.Area = &playv1.CastSpellRequest_Origin{Origin: at(18, 5)}
@@ -254,7 +254,7 @@ func holdingSaves() []holdingSave {
 			a.concentrate(t, "Draco", webSpell)
 			e = a.passTo(t, e, "Goblin")
 			a.put(t, "Goblin", 18, 5)
-			a.put(t, "Draco", 19, 5)
+			a.put(t, "Draco", 18, 3)
 			hit := a.mustAttack(t, a.master, e, "Goblin", shortBow, "Draco", d20(19))
 			a.h.roller.queue(3)
 			a.mustDamage(t, a.master, e, hit.GetPendingDamage().GetId(), inAppDamage)
@@ -310,7 +310,7 @@ func TestQuietDamage_OneCastAsksASaveOfEachKind(t *testing.T) {
 	a.concentrate(t, "Draco", webSpell)
 	a.concentrate(t, "Brutus", webSpell)
 	a.put(t, "Goblin", 18, 5)
-	a.put(t, "Draco", 19, 5)
+	a.put(t, "Draco", 18, 3)
 	a.put(t, "Brutus", 18, 6)
 	a.h.roller.queue(1, 1, 1)
 	if _, err := a.cast(t, a.ana, e, "Pensantus", fireball, slotOfLevel(3), nil, func(r *playv1.CastSpellRequest) {
