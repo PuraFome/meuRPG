@@ -120,6 +120,8 @@ export class ReadiedRollStep {
    * the typed field, outlined buttons only and no box repeating the number. Empty on the player's own window.
    */
   readonly master = input('');
+  /** A screen whose own footer already has "Voltar" (the master's map) takes the step without one. */
+  readonly ownBack = input(true);
 
   /** "Rolar no app". */
   readonly app = output<void>();

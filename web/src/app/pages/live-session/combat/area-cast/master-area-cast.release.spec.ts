@@ -5,10 +5,7 @@ import { By } from '@angular/platform-browser';
 import { create } from '@bufbuild/protobuf';
 import { Code, ConnectError } from '@connectrpc/connect';
 
-import {
-  DiceMode,
-  HiddenAreaHitRule,
-} from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
+import { DiceMode, HiddenAreaHitRule } from '../../../../../gen/meurpg/campaigns/v1/campaigns_pb';
 import {
   AreaPlacement,
   CombatantKind,
@@ -71,6 +68,44 @@ interface Pool {
 
 const sono: Pool = { spellKey: 'spell:sleep', name: 'Sono', sides: 8, count: 5, slotLevel: 1 };
 
+const poolDetails = (pool: Pool) =>
+  create(SpellDetailsSchema, {
+    spell: { key: pool.spellKey, level: 1 },
+    hitPointEffect: {
+      kind: SpellHitPointEffectKind.POOL,
+      poolDiceCount: pool.count,
+      poolDiceSides: pool.sides,
+      poolDicePerLevel: 2,
+    },
+  } as never);
+
+/** The server warns on the first send; what the master confirms is sent once more. */
+function warningStandIn(warns: 'confirm' | 'cancel' | undefined) {
+  const send = async (
+    _subject: unknown,
+    key: string,
+    call: (rules: string[] | undefined, key: string) => Promise<unknown>,
+  ) => {
+    await call(undefined, key).catch(() => undefined);
+    return warns === 'cancel' ? RULE_CANCELLED : call(['RULE_X'], key);
+  };
+  return warns ? [{ provide: MasterWarning, useValue: { send } }] : [];
+}
+
+/** What makes the cast a release; an NPC's own cast has none. */
+const releaseOf = (npc: boolean | undefined, reactorLabel: string, slotLevel: number) =>
+  npc
+    ? {}
+    : {
+        release: {
+          windowId: 'w1',
+          readiedId: 'r1',
+          reactorLabel,
+          trigger: 'Quando o ogro passar pela porta',
+          slotLevel,
+        },
+      };
+
 async function open(
   over: {
     refuse?: boolean;
@@ -129,31 +164,11 @@ async function open(
       fog: null,
     },
     state: { encounter: enc, apply: vi.fn((e) => enc.set(e)), passedAlone: () => false } as never,
-    ...(over.npc
-      ? {}
-      : {
-          release: {
-            windowId: 'w1',
-            readiedId: 'r1',
-            reactorLabel: reactor,
-            trigger: 'Quando o ogro passar pela porta',
-            slotLevel: pool?.slotLevel ?? 3,
-          },
-        }),
+    ...releaseOf(over.npc, reactor, pool?.slotLevel ?? 3),
     // The dialog takes no dice mode: the master types at every table.
     ...(over.diceMode === undefined ? {} : { diceMode: over.diceMode }),
   };
-  const details = pool
-    ? create(SpellDetailsSchema, {
-        spell: { key: pool.spellKey, level: 1 },
-        hitPointEffect: {
-          kind: SpellHitPointEffectKind.POOL,
-          poolDiceCount: pool.count,
-          poolDiceSides: pool.sides,
-          poolDicePerLevel: 2,
-        },
-      } as never)
-    : null;
+  const details = pool ? poolDetails(pool) : null;
   TestBed.configureTestingModule({
     providers: [
       {
@@ -161,24 +176,7 @@ async function open(
         useValue: fakeCombatClient({ castSpell, previewSpellArea, markReactionRolling }),
       },
       { provide: SpellCatalog, useValue: { details: () => Promise.resolve(details) } },
-      ...(over.warns
-        ? [
-            {
-              // The server warns on the first send; what the master confirms is sent once more.
-              provide: MasterWarning,
-              useValue: {
-                send: async (
-                  _subject: unknown,
-                  key: string,
-                  call: (rules: string[] | undefined, key: string) => Promise<unknown>,
-                ) => {
-                  await call(undefined, key).catch(() => undefined);
-                  return over.warns === 'cancel' ? RULE_CANCELLED : call(['RULE_X'], key);
-                },
-              },
-            },
-          ]
-        : []),
+      ...warningStandIn(over.warns),
       {
         provide: TableRulesClient,
         useValue: {
