@@ -269,10 +269,7 @@ export class SummonSheet {
       bring: this.bring(),
     }),
   );
-  protected readonly loadingRows = computed(() => {
-    const o = this.opt();
-    return !!o && (o.forms.length === 0 ? this.beasts() === null : this.forms() === null);
-  });
+  protected readonly loadingRows = computed(() => this.lists.loading(this.opt()));
   protected readonly listLabel = computed(() =>
     listLabelOf(this.rows().length, this.familiar(), this.several(), this.total(), this.count()),
   );
