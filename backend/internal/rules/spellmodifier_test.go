@@ -221,9 +221,9 @@ func TestACantripsLineCarriesTheOptionForAPlayersCharacterAlone(t *testing.T) {
 	t.Parallel()
 	for name, bonusType := range map[string]string{"the spell's type": "", "another type": "damage-type:cold"} {
 		c := withOverlay(t, Overlay{Revision: 1, Subclasses: []TableSubclass{{
-			Key: optSubclass, NamePT: "Tecelão de Brasas", Class: "class:wizard",
+			Key: optSubclass, NamePT: "Tecelão de Cinzas", Class: "class:wizard",
 			Levels: []TableSubclassLevel{{Level: 2, Features: []TableFeature{{
-				Key: optFeature, NamePT: "Brasa Contida", DescPT: []string{"Uma opção de magia."},
+				Key: optFeature, NamePT: "Cinza Contida", DescPT: []string{"Uma opção de magia."},
 				Effects: []Effect{{Type: "spell_modifier", AppliesTo: SpellAppliesCantrip, SpellChange: SpellChangeBonusDamage, Value: "3", DamageType: bonusType}},
 			}}}},
 		}}})

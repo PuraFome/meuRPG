@@ -841,8 +841,8 @@ describe('the log of spells, reactions, the fallen and conditions', () => {
       key: 'monster:imp#sting',
       keyNamePt: 'Ferrão',
     };
-    expect(logLine(attack({ ...sting, attackGivenUpBy: 'Mirela' }))?.text).toBe(
-      ' ataca o Goblin com o Ferrão (Mirela cedeu um ataque): acertou',
+    expect(logLine(attack({ ...sting, attackGivenUpBy: 'Iara' }))?.text).toBe(
+      ' ataca o Goblin com o Ferrão (Iara cedeu um ataque): acertou',
     );
     expect(logLine(attack({ ...sting, attackGivenUpBy: '' }))?.text).toBe(
       ' ataca o Goblin com o Ferrão: acertou',

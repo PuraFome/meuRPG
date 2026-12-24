@@ -113,7 +113,7 @@ export function mineTabs(e: Encounter, actingId = ''): MineTab[] {
   return tabs.sort((a, b) => (a.id === CHARACTER_TAB ? -1 : b.id === CHARACTER_TAB ? 1 : 0));
 }
 
-/** The tab's word: "Sua vez · 10" ("Vez de Brasa · 10" for the master acting for her), "Já agiu · 13", "Espera · vez 10"; without the number when `compact` (a 320 px phone). */
+/** The tab's word: "Sua vez · 10" ("Vez de Nádia · 10" for the master acting for her), "Já agiu · 13", "Espera · vez 10"; without the number when `compact` (a 320 px phone). */
 export function tabWord(tab: MineTab, compact = false): string {
   if (tab.command) {
     return tab.command.tab;

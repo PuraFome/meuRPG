@@ -128,13 +128,13 @@ describe('CreaturePage', () => {
 
     it.each([
       [false, 'um ataque seu'],
-      [true, 'um ataque de Mirela'],
+      [true, 'um ataque de Iara'],
     ])(
       "says the familiar of the chain's rule in the approved words (master: %s)",
       async (master, whose) => {
-        const el = await open('monster:imp', 'Mirela', { attack: CreatureAttack.REACTION }, master);
+        const el = await open('monster:imp', 'Iara', { attack: CreatureAttack.REACTION }, master);
         expect(flat(el)).toContain(
-          `Na vez de Mirela, o familiar só ataca, com a reação. Gasta ${whose} e a reação do familiar.`,
+          `Na vez de Iara, o familiar só ataca, com a reação. Gasta ${whose} e a reação do familiar.`,
         );
         expect(el.textContent).not.toContain('só ataca na vez do bruxo');
       },

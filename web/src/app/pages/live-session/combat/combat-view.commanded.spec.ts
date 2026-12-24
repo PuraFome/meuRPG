@@ -13,9 +13,9 @@ import { combatant, encounter } from '../../../core/combat/combat-testing';
 import { flat } from '../../../core/creatures/creatures-testing';
 import { mountCombatView } from './combat-view-testing';
 
-const brasa = combatant({
+const nadia = combatant({
   id: 'b',
-  label: 'Brasa',
+  label: 'Nádia',
   kind: CombatantKind.PLAYER,
   side: CombatantSide.PARTY,
   characterId: 'char-b',
@@ -35,7 +35,7 @@ const canhao = (over = {}) =>
     ...over,
   });
 const at = (over = {}, revision = 1) =>
-  encounter({ revision, currentCombatantId: 'b', combatants: [brasa, canhao(over)] });
+  encounter({ revision, currentCombatantId: 'b', combatants: [nadia, canhao(over)] });
 const creatures = { statBlock: async () => ({ armorClass: 18 }) };
 const settle = async (f: { detectChanges(): void; whenStable(): Promise<unknown> }) => {
   f.detectChanges();
@@ -47,7 +47,7 @@ describe('CombatView: the owner of a commanded creature (#874)', () => {
   it("says it waits when the creature walked out of a reach: the owner's turn is held", async () => {
     const enc = {
       ...at(),
-      combatants: [brasa, canhao(), combatant({ id: 'g', label: 'Goblin 1' })],
+      combatants: [nadia, canhao(), combatant({ id: 'g', label: 'Goblin 1' })],
       opportunityOffers: [
         create(OpportunityOfferSchema, {
           id: 'o1',

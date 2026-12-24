@@ -1,6 +1,6 @@
 // "Gastar movimento" on a commanded creature, past a rule (#874).
 import { MasterRule } from '../../../../gen/meurpg/play/v1/rule_warning_pb';
-import { brasa, canhao, fight } from '../../../core/combat/commanded-testing';
+import { nadia, canhao, fight } from '../../../core/combat/commanded-testing';
 import { CombatState } from '../../../core/combat/combat-state';
 import type { MasterWarning } from '../../../shared/rule-warning/master-warning';
 import { spendWarned } from './commanded-warned';
@@ -15,7 +15,7 @@ const confirms = {
 
 async function spend(id: string) {
   const state = new CombatState();
-  state.apply(fight([brasa(), canhao()]));
+  state.apply(fight([nadia(), canhao()]));
   const sent: unknown[][] = [];
   const moves = {
     spendMovement: async (...args: unknown[]) => {

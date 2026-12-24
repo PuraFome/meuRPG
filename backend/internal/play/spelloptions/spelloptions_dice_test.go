@@ -15,7 +15,7 @@ import (
 // not exist before the change.
 func dieModifier(t *testing.T, key, damageType string) link.SpellModifier {
 	t.Helper()
-	m := link.SpellModifier{Key: key, NamePT: "Brasa", AppliesTo: rules.SpellAppliesDamageSpell, Change: rules.SpellChangeBonusDamage, BonusType: damageType}
+	m := link.SpellModifier{Key: key, NamePT: "Cinza", AppliesTo: rules.SpellAppliesDamageSpell, Change: rules.SpellChangeBonusDamage, BonusType: damageType}
 	for name, v := range map[string]int64{"Dice": 1, "Sides": 8} {
 		f := reflect.ValueOf(&m).Elem().FieldByName(name)
 		if !f.IsValid() {

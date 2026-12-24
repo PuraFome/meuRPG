@@ -147,7 +147,7 @@ function bonusDiceNote(e: CombatLogEntry): string {
     .join('');
 }
 
-/** " (Mirela cedeu um ataque)" for the familiar's attack, when the reader sees the warlock; " (ataque de
+/** " (Iara cedeu um ataque)" for the familiar's attack, when the reader sees the warlock; " (ataque de
  * oportunidade)" for a reaction attack that is not the use of a readied action. */
 function attackNote(e: CombatLogEntry, readied: boolean): string {
   if (e.attackGivenUpBy) {

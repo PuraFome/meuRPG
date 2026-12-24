@@ -3,7 +3,7 @@ import { createEntryRPC } from './content-support';
 
 /**
  * A table feature of the druid whose summon acts with its owner's bonus action (#874), with its creature: a "Canhão"
- * with one attack ("Disparo") and one action of text ("Sinal Luminoso"). Every name is invented. `player` is on the
+ * with one attack ("Disparo") and one action of text ("Clarão de Aviso"). Every name is invented. `player` is on the
  * character's page with the session open, and casts the feature there: the creature is theirs when this returns.
  */
 export async function summonCannon(
@@ -19,7 +19,7 @@ export async function summonCannon(
     baseKey: 'monster:animated-armor',
     hitPoints: 25,
     attacks: [{ namePt: 'Disparo', rangeFt: 120, diceCount: 2, diceSides: 8, damageType: 'damage-type:force', toHit: 'prof()', damageBonus: '' }],
-    textActions: [{ namePt: 'Sinal Luminoso', textPt: 'O canhão acende uma luz que todos veem.' }],
+    textActions: [{ namePt: 'Clarão de Aviso', textPt: 'O canhão acende uma luz que todos veem.' }],
   });
   await createEntryRPC(master, campaignId, 'tableClassFeature', {
     namePt: 'Canhão de Guarda',

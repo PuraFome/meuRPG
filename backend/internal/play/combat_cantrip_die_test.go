@@ -159,18 +159,18 @@ func TestAnNPCOfTheSameSubclassHasNoDie(t *testing.T) {
 	t.Parallel()
 	g := newCantripTable(t, dieFocus)
 	made, err := g.master.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
-		CampaignId: g.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: "Brasa", Sheet: g.pens.GetSheet(),
+		CampaignId: g.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: "Nádia", Sheet: g.pens.GetSheet(),
 	}))
 	if err != nil {
-		t.Fatalf("CreateCharacter(Brasa) error = %v", err)
+		t.Fatalf("CreateCharacter(Nádia) error = %v", err)
 	}
 	e := g.start(t, plan{
 		npcs:     []*playv1.Participant{{CharacterId: made.Msg.GetCharacter().GetId(), Hidden: new(false)}, {CharacterId: g.capitao.GetId(), Hidden: new(false)}},
 		npcRolls: []int{20, 1},
 		players:  map[string]int32{"Pensantus": 10, "Toren": 8, "Brisa": 5},
-		at:       map[string][2]int32{"Brasa": {10, 3}, "Capitão Goblin": {4, 3}, "Pensantus": {10, 8}, "Toren": {3, 8}, "Brisa": {8, 8}},
+		at:       map[string][2]int32{"Nádia": {10, 3}, "Capitão Goblin": {4, 3}, "Pensantus": {10, 8}, "Toren": {3, 8}, "Brisa": {8, 8}},
 	})
-	pending := wantHit(t, "fire bolt", g.mustAttack(t, g.master, e, "Brasa", fireBolt, "Capitão Goblin", d20(15)), hit)
+	pending := wantHit(t, "fire bolt", g.mustAttack(t, g.master, e, "Nádia", fireBolt, "Capitão Goblin", d20(15)), hit)
 	if slices.ContainsFunc(pending.GetParts(), func(p *playv1.DamagePart) bool { return p.GetDiceSides() == 8 }) {
 		t.Errorf("parts = %v, want no die", pending.GetParts())
 	}

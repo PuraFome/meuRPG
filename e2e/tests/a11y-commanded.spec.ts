@@ -85,7 +85,7 @@ async function scanCommandedScreens(browser: Browser, colorScheme: 'light' | 'da
     await tab.click();
     await expectBarAboveTabs(p);
     await scanWidths(p, 'O canhão livre, na vez do dono', () => p.getByText('Andar ou atacar gasta a sua ação bônus.'));
-    await p.getByRole('button', { name: 'Usar Sinal Luminoso: Canhão' }).click();
+    await p.getByRole('button', { name: 'Usar Clarão de Aviso: Canhão' }).click();
     await expect(tab).toContainText('Age agora');
     await expect(p.getByText('O Canhão já agiu neste turno.').first()).toBeVisible();
     await scanWidths(p, 'O canhão comandado', () => p.getByRole('heading', { name: 'O Canhão age com a sua ação bônus' }));
@@ -119,7 +119,7 @@ async function scanCommandedScreens(browser: Browser, colorScheme: 'light' | 'da
     await m.goto(sessionRoute(campaignId));
     await m.getByRole('button', { name: 'Agir por Sálvia' }).click();
     await m.getByRole('tablist', { name: 'O que Sálvia joga' }).getByRole('tab', { name: /Canhão/ }).click();
-    await m.getByRole('button', { name: 'Usar Sinal Luminoso: Canhão' }).click();
+    await m.getByRole('button', { name: 'Usar Clarão de Aviso: Canhão' }).click();
     await scanWidths(m, 'O mestre age pela dona, com o aviso do canhão', () => m.getByRole('button', { name: 'Fazer mesmo assim' }));
 
     // The master's hand takes the cannon to 0 PV: its owner, with the page open, is told it left the combat.
@@ -187,7 +187,7 @@ async function scanCreatureStates(browser: Browser, colorScheme: 'light' | 'dark
     });
     await p.goto(sessionRoute(campaignId));
     await tab.click();
-    await expect(block.getByRole('button', { name: 'Usar Sinal Luminoso: Canhão' })).toBeVisible();
+    await expect(block.getByRole('button', { name: 'Usar Clarão de Aviso: Canhão' })).toBeVisible();
     await state('O canhão fora da vez da dona', 'Espera a sua vez', why('Só na sua vez.'));
 
     let enc = await passTurnsToAndWait(m, campaignId, 'Sálvia', p);

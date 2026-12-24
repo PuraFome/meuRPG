@@ -5,7 +5,7 @@ import { create } from '@bufbuild/protobuf';
 
 import { EncounterMode } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { JumpLimitsSchema } from '../../../../../gen/meurpg/rules/v1/rules_pb';
-import { canhao, brasa, fight } from '../../../../core/combat/commanded-testing';
+import { canhao, nadia, fight } from '../../../../core/combat/commanded-testing';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { CombatState } from '../../../../core/combat/combat-state';
 import { FIRST_PICK, spendView } from '../../../../core/combat/theatre-jump';
@@ -15,7 +15,7 @@ import { SpendSheet, type SpendSheetData } from './spend-sheet';
 function sheet(master: boolean, over = {}): string {
   const state = new CombatState();
   const walker = canhao({ speedDft: 150, movementLeftDft: 150, ...over });
-  state.apply(fight([brasa(), walker], { mode: EncounterMode.THEATRE }));
+  state.apply(fight([nadia(), walker], { mode: EncounterMode.THEATRE }));
   const data: SpendSheetData = {
     campaignId: 'camp',
     encounterId: 'enc',
@@ -62,7 +62,7 @@ describe('"Gastar movimento" on a commanded creature', () => {
     expect(spendView(walker, jumps, pick).stopLine).toBe(
       'O salto do Canhão vai até 1,5\u00a0m parado.',
     );
-    expect(spendView(brasa({ movementLeftDft: 150 }), jumps, pick).stopLine).toContain(
+    expect(spendView(nadia({ movementLeftDft: 150 }), jumps, pick).stopLine).toContain(
       'Seu salto vai até',
     );
   });

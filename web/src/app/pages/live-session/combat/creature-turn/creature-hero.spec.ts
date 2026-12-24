@@ -7,9 +7,9 @@ import { flat } from '../../../../core/creatures/creatures-testing';
 import { CreatureBar } from './creature-bar';
 import { CreatureHero } from './creature-hero';
 
-const brasa = combatant({
+const nadia = combatant({
   id: 'b',
-  label: 'Brasa',
+  label: 'Nádia',
   kind: CombatantKind.PLAYER,
   characterId: 'char-b',
   mine: true,
@@ -24,9 +24,9 @@ const canhao = combatant({
   actsOnOwnerBonus: true,
 });
 const e = encounter({
-  name: 'Cripta de Mirathel',
+  name: 'Torre de Vidro',
   round: 2,
-  combatants: [brasa, canhao, combatant({ id: 'g', label: 'Goblin 1' })],
+  combatants: [nadia, canhao, combatant({ id: 'g', label: 'Goblin 1' })],
   currentCombatantId: 'b',
   turnGroupIds: ['b'],
 });
@@ -35,7 +35,7 @@ const tab = mineTabs(e).find((t) => t.id === 'c')!;
 describe('the header and the bar of a commanded creature (#874)', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  function hero(owner: typeof brasa | null, wide = true) {
+  function hero(owner: typeof nadia | null, wide = true) {
     vi.stubGlobal('matchMedia', () => ({
       matches: wide,
       addEventListener: () => undefined,
@@ -50,12 +50,12 @@ describe('the header and the bar of a commanded creature (#874)', () => {
   }
 
   it("has the title, the accent on the owner's turn and the owner's Encerrar turno", () => {
-    const { el, fixture } = hero(brasa);
+    const { el, fixture } = hero(nadia);
     expect(flat(el.querySelector('[role=status][aria-live=polite] h2'))).toBe(
       'O Canhão age com a sua ação bônus',
     );
     expect(el.querySelector('.hero')!.classList).toContain('hero--turn');
-    expect(flat(el)).toContain('Rodada 2 · Cripta de Mirathel · depois de você: Goblin 1');
+    expect(flat(el)).toContain('Rodada 2 · Torre de Vidro · depois de você: Goblin 1');
     let ended = 0;
     fixture.componentInstance.endOwnTurn.subscribe(() => ended++);
     const button = Array.from(el.querySelectorAll('button')).find(
@@ -80,7 +80,7 @@ describe('the header and the bar of a commanded creature (#874)', () => {
     const fixture = TestBed.createComponent(CreatureBar);
     fixture.componentRef.setInput('tabs', mineTabs(e));
     fixture.componentRef.setInput('tab', tab);
-    for (const [k, v] of Object.entries({ ownerTurn: brasa, ...inputs })) {
+    for (const [k, v] of Object.entries({ ownerTurn: nadia, ...inputs })) {
       fixture.componentRef.setInput(k, v);
     }
     fixture.detectChanges();
@@ -88,12 +88,12 @@ describe('the header and the bar of a commanded creature (#874)', () => {
   }
 
   it('fills the desktop button, as the board draws it', () => {
-    const { el } = hero(brasa);
+    const { el } = hero(nadia);
     expect(el.querySelector('app-end-turn button')!.classList).toContain('end--filled');
   });
 
   it('says "Passar o turno" to a surprised owner, in the header and in the bar', () => {
-    const { el, fixture } = hero(brasa);
+    const { el, fixture } = hero(nadia);
     fixture.componentRef.setInput('surprised', true);
     fixture.detectChanges();
     expect(flat(el.querySelector('app-end-turn'))).toContain('Passar o turno');
@@ -103,7 +103,7 @@ describe('the header and the bar of a commanded creature (#874)', () => {
   });
 
   it('in a joint turn with another player only ends the part, asking first', () => {
-    const { el, fixture } = hero(brasa);
+    const { el, fixture } = hero(nadia);
     fixture.componentRef.setInput('joint', ['Nanquim']);
     fixture.detectChanges();
     for (const root of [el, bar({ joint: ['Nanquim'] })]) {
@@ -129,7 +129,7 @@ describe('the header and the bar of a commanded creature (#874)', () => {
     const fixture = TestBed.createComponent(CreatureBar);
     fixture.componentRef.setInput('tabs', mineTabs(e));
     fixture.componentRef.setInput('tab', tab);
-    fixture.componentRef.setInput('ownerTurn', brasa);
+    fixture.componentRef.setInput('ownerTurn', nadia);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('app-mine-tabs')).not.toBeNull();

@@ -244,17 +244,17 @@ func TestAnNPCOfTheSameSubclassGetsNoAlwaysOnBonus(t *testing.T) {
 	t.Parallel()
 	g := newCantripTable(t, focusWizard)
 	made, err := g.master.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
-		CampaignId: g.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: "Brasa", Sheet: g.pens.GetSheet(),
+		CampaignId: g.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: "Nádia", Sheet: g.pens.GetSheet(),
 	}))
 	if err != nil {
-		t.Fatalf("CreateCharacter(Brasa) error = %v", err)
+		t.Fatalf("CreateCharacter(Nádia) error = %v", err)
 	}
 	npc := made.Msg.GetCharacter()
 	preview, err := g.master.characters.PreviewCharacter(t.Context(), connect.NewRequest(&charactersv1.PreviewCharacterRequest{
 		CampaignId: g.campaignID, CharacterId: npc.GetId(), Sheet: npc.GetSheet(),
 	}))
 	if err != nil {
-		t.Fatalf("PreviewCharacter(Brasa) error = %v", err)
+		t.Fatalf("PreviewCharacter(Nádia) error = %v", err)
 	}
 	wantPlainLines(t, "the sheet", npc.GetDerived().GetAttacks())
 	wantPlainLines(t, "the preview", preview.Msg.GetDerived().GetAttacks())
@@ -263,12 +263,12 @@ func TestAnNPCOfTheSameSubclassGetsNoAlwaysOnBonus(t *testing.T) {
 		npcs:     []*playv1.Participant{{CharacterId: npc.GetId(), Hidden: new(false)}, {CharacterId: g.capitao.GetId(), Hidden: new(false)}},
 		npcRolls: []int{20, 1},
 		players:  map[string]int32{"Pensantus": 10, "Toren": 8, "Brisa": 5},
-		at:       map[string][2]int32{"Brasa": {10, 3}, "Capitão Goblin": {4, 3}, "Pensantus": {10, 8}, "Toren": {3, 8}, "Brisa": {8, 8}},
+		at:       map[string][2]int32{"Nádia": {10, 3}, "Capitão Goblin": {4, 3}, "Pensantus": {10, 8}, "Toren": {3, 8}, "Brisa": {8, 8}},
 	})
-	option := attackOption(g.mustOptions(t, g.master, e, "Brasa"), fireBolt).GetAttack()
+	option := attackOption(g.mustOptions(t, g.master, e, "Nádia"), fireBolt).GetAttack()
 	wantPlainLines(t, "the turn's option", []*rulesv1.Attack{option})
 
-	pending := wantHit(t, "fire bolt", g.mustAttack(t, g.master, e, "Brasa", fireBolt, "Capitão Goblin", d20(15)), hit)
+	pending := wantHit(t, "fire bolt", g.mustAttack(t, g.master, e, "Nádia", fireBolt, "Capitão Goblin", d20(15)), hit)
 	g.h.roller.queue(4)
 	if got := g.mustDamage(t, g.master, e, pending.GetId(), inAppDamage).GetPendingDamage(); got.GetAmount() != 4 || got.GetRoll().GetModifier() != 0 {
 		t.Errorf("damage = %v, want a plain 4", got)
@@ -290,19 +290,19 @@ func TestAnNPCsCastGetsNoAlwaysOnBonus(t *testing.T) {
 	t.Parallel()
 	g := newCantripTable(t, focusWizard)
 	made, err := g.master.characters.CreateCharacter(t.Context(), connect.NewRequest(&charactersv1.CreateCharacterRequest{
-		CampaignId: g.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: "Brasa", Sheet: g.pens.GetSheet(),
+		CampaignId: g.campaignID, Kind: charactersv1.CharacterKind_CHARACTER_KIND_ENEMY, Name: "Nádia", Sheet: g.pens.GetSheet(),
 	}))
 	if err != nil {
-		t.Fatalf("CreateCharacter(Brasa) error = %v", err)
+		t.Fatalf("CreateCharacter(Nádia) error = %v", err)
 	}
 	e := g.start(t, plan{
 		npcs:     []*playv1.Participant{{CharacterId: made.Msg.GetCharacter().GetId(), Hidden: new(false)}, {CharacterId: g.capitao.GetId(), Hidden: new(false)}},
 		npcRolls: []int{20, 1},
 		players:  map[string]int32{"Pensantus": 10, "Toren": 8, "Brisa": 5},
-		at:       map[string][2]int32{"Brasa": {10, 3}, "Capitão Goblin": {4, 3}, "Pensantus": {10, 8}, "Toren": {3, 8}, "Brisa": {8, 8}},
+		at:       map[string][2]int32{"Nádia": {10, 3}, "Capitão Goblin": {4, 3}, "Pensantus": {10, 8}, "Toren": {3, 8}, "Brisa": {8, 8}},
 	})
 	g.h.roller.queue(2) // the Capitão's save
-	cast := g.mustCast(t, g.master, e, "Brasa", acidSplash, nil, g.at(t, "Capitão Goblin"), noCastRoll)
+	cast := g.mustCast(t, g.master, e, "Nádia", acidSplash, nil, g.at(t, "Capitão Goblin"), noCastRoll)
 	if p := pendingOf(cast, "damage-type:acid"); p == nil || p.GetDiceCount() != 1 || p.GetDiceSides() != 6 || p.GetBonus() != 0 {
 		t.Fatalf("pending damages = %v, want one plain 1d6 of acid", cast.GetCast().GetPendingDamages())
 	}
@@ -444,7 +444,7 @@ func (a *armed) coldFight(t *testing.T, mod *rulesv1.TableCreatureDamageMod) (ta
 	}
 	entry, err := a.master.table.CreateTableEntry(t.Context(), connect.NewRequest(&rulesv1.CreateTableEntryRequest{
 		CampaignId: a.campaignID, Body: &rulesv1.CreateTableEntryRequest_TableCreature{TableCreature: &rulesv1.TableCreature{
-			NamePt: "Lobo de Brasa", BaseKey: "monster:wolf", HitPoints: tableResistantHP, DamageMods: []*rulesv1.TableCreatureDamageMod{mod},
+			NamePt: "Lobo de Cinza", BaseKey: "monster:wolf", HitPoints: tableResistantHP, DamageMods: []*rulesv1.TableCreatureDamageMod{mod},
 		}},
 	}))
 	if err != nil {

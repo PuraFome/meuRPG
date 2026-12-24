@@ -17,10 +17,10 @@ import { combatant, encounter } from '../../../core/combat/combat-testing';
 import { flat } from '../../../core/creatures/creatures-testing';
 import { mountCombatView } from './combat-view-testing';
 
-const brasa = (over = {}) =>
+const nadia = (over = {}) =>
   combatant({
     id: 'b',
-    label: 'Brasa',
+    label: 'Nádia',
     kind: CombatantKind.PLAYER,
     side: CombatantSide.PARTY,
     characterId: 'char-b',
@@ -43,14 +43,14 @@ const canhao = (over = {}) =>
     ...over,
   });
 const at = (over = {}, revision = 1) =>
-  encounter({ revision, currentCombatantId: 'b', combatants: [brasa(), canhao(over)] });
+  encounter({ revision, currentCombatantId: 'b', combatants: [nadia(), canhao(over)] });
 const spent = { commandBlock: DisabledReasonCode.BONUS_ACTION_USED };
 const options = () =>
   create(GetTurnOptionsResponseSchema, {
     options: create(TurnOptionsSchema, {
       featureActions: [
         {
-          action: { key: 'x#sinal', namePt: 'Sinal Luminoso' },
+          action: { key: 'x#sinal', namePt: 'Clarão de Aviso' },
           textPt: 'Uma luz sobe.',
           enabled: false,
           reason: { code: DisabledReasonCode.BONUS_ACTION_USED },
@@ -107,15 +107,15 @@ describe('CombatView: the master acting for the owner of a commanded creature (#
     expect(m.el.querySelector('app-mine-tabs')).toBeNull();
     const block = await actingOnCannon(m);
     const tabs = m.el.querySelector('app-mine-tabs [role="tablist"]')!;
-    expect(tabs.getAttribute('aria-label')).toBe('O que Brasa joga');
-    expect(flat(tabs)).toContain('Vez de Brasa · 12');
-    expect(flat(tabs)).toContain('Com o bônus de Brasa');
+    expect(tabs.getAttribute('aria-label')).toBe('O que Nádia joga');
+    expect(flat(tabs)).toContain('Vez de Nádia · 12');
+    expect(flat(tabs)).toContain('Com o bônus de Nádia');
     expect(flat(tabs)).not.toMatch(/\bsua\b|\bseu\b/i);
     expect(flat(m.el.querySelector('app-creature-hero')!)).toContain(
-      'O Canhão age com a ação bônus de Brasa',
+      'O Canhão age com a ação bônus de Nádia',
     );
     expect(flat(block)).toContain(
-      'Atacar, usar uma ação ou levantar-se gasta a ação bônus de Brasa.',
+      'Atacar, usar uma ação ou levantar-se gasta a ação bônus de Nádia.',
     );
     expect(flat(block)).not.toMatch(/\bsua\b|\bseu\b/);
     m.view.actFor.set(null);

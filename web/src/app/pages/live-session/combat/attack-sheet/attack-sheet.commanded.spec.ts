@@ -17,7 +17,7 @@ import { TurnOptionsSchema } from '../../../../../gen/meurpg/rules/v1/rules_pb';
 import { CombatClient } from '../../../../core/combat/combat-client';
 import { fakeCombatClient } from '../../../../core/combat/combat-client-testing';
 import { CombatState } from '../../../../core/combat/combat-state';
-import { brasa, canhao, fight, goblin } from '../../../../core/combat/commanded-testing';
+import { nadia, canhao, fight, goblin } from '../../../../core/combat/commanded-testing';
 import { flat } from '../../../../core/creatures/creatures-testing';
 import { AttackSheet } from './attack-sheet';
 import { attackSheetData, type AttackSheetRequest } from './attack-sheet-data';
@@ -34,10 +34,10 @@ interface Situation {
 }
 
 function open(s: Situation = {}) {
-  const nadia = brasa({ label: 'Nádia', bonusActionUsed: !!s.bonusUsed || !!s.commanded });
+  const owner = nadia({ bonusActionUsed: !!s.bonusUsed || !!s.commanded });
   const walker = canhao({ commanded: !!s.commanded });
   const state = new CombatState();
-  const enc = fight([nadia, walker, goblin()]);
+  const enc = fight([owner, walker, goblin()]);
   state.apply(enc);
   const attacks = s.attacks ?? 1;
   const pending = { id: 'p', targetId: 'g', attackKey: 'x#tiro' } as unknown as PendingDamage;
@@ -101,7 +101,7 @@ function open(s: Situation = {}) {
   /** The combat read again: the server now says the creature had its order. */
   const reread = () => {
     state.apply(
-      fight([brasa({ label: 'Nádia', bonusActionUsed: true }), canhao({ commanded: true })], {
+      fight([nadia({ bonusActionUsed: true }), canhao({ commanded: true })], {
         revision: 9,
       }),
     );

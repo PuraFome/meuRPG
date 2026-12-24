@@ -6,10 +6,10 @@ import {
 import { CommandWatch } from './commanded-watch';
 import { combatant, encounter } from './combat-testing';
 
-const brasa = (bonusActionUsed: boolean) =>
+const nadia = (bonusActionUsed: boolean) =>
   combatant({
     id: 'b',
-    label: 'Brasa',
+    label: 'Nádia',
     kind: CombatantKind.PLAYER,
     characterId: 'char-b',
     mine: true,
@@ -28,7 +28,7 @@ const canhao = (over = {}) =>
     ...over,
   });
 const now = (bonus: boolean, over = {}, current = 'b') =>
-  encounter({ currentCombatantId: current, combatants: [brasa(bonus), canhao(over)] });
+  encounter({ currentCombatantId: current, combatants: [nadia(bonus), canhao(over)] });
 const log = (kind: CombatLogKind, actorId = 'c') =>
   [
     { round: now(true).round, entries: [{ id: 'e', kind, actorId }] },
@@ -92,7 +92,7 @@ describe('CommandWatch: a creature at 0 hit points', () => {
   });
 
   it('tells it for one that left the list at 0, not for one dismissed with hit points', () => {
-    const gone = encounter({ currentCombatantId: 'b', combatants: [brasa(false)] });
+    const gone = encounter({ currentCombatantId: 'b', combatants: [nadia(false)] });
     const watch = new CommandWatch();
     watch.read(now(false, { hitPointsCurrent: 0 }), []);
     watch.read(gone, []);
@@ -109,7 +109,7 @@ describe('CommandWatch: a creature at 0 hit points', () => {
     const both = (over = {}) =>
       encounter({
         currentCombatantId: 'b',
-        combatants: [brasa(false), canhao(over), canhao({ ...second, ...over })],
+        combatants: [nadia(false), canhao(over), canhao({ ...second, ...over })],
       });
     const watch = new CommandWatch();
     watch.read(both(), []);

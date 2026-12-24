@@ -1,7 +1,7 @@
 // "Ordem" with a creature that acts with its owner's bonus action (#874).
 import { TestBed } from '@angular/core/testing';
 
-import { brasa, canhao, fight, goblin } from '../../../../core/combat/commanded-testing';
+import { nadia, canhao, fight, goblin } from '../../../../core/combat/commanded-testing';
 import { OrderColumn } from './order-column';
 
 const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
@@ -21,16 +21,16 @@ describe('OrderColumn: a commanded creature', () => {
     const rows = Array.from(pair.querySelectorAll('.row'), text);
     expect(rows).toHaveLength(2);
     expect(rows[1]).toContain('Canhão');
-    expect(rows[1]).toContain('Age com a ação bônus de Brasa');
+    expect(rows[1]).toContain('Age com a ação bônus de Nádia');
     expect(rows[1]).toContain('Ferido');
     expect(pair.querySelectorAll('.row__n')).toHaveLength(1);
     expect(text(el.querySelectorAll('.row__n')[1])).toBe('2');
-    expect(pair.querySelector('ol')!.getAttribute('aria-label')).toBe('Brasa e Canhão');
+    expect(pair.querySelector('ol')!.getAttribute('aria-label')).toBe('Nádia e Canhão');
   });
 
   it('gives its owner the numbers', () => {
     const own = canhao({ controlledByMe: true, hitPointsCurrent: 25, hitPointsMax: 25 });
-    const el = mount(fight([brasa({ mine: true }), own, goblin()]));
+    const el = mount(fight([nadia({ mine: true }), own, goblin()]));
     expect(text(el.querySelectorAll('.row')[1])).toContain('25 de 25 PV');
   });
 

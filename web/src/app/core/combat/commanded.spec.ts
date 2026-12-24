@@ -18,10 +18,10 @@ import {
 } from './commanded';
 import { combatant, encounter } from './combat-testing';
 
-const brasa = (bonusActionUsed = false) =>
+const nadia = (bonusActionUsed = false) =>
   combatant({
     id: 'b',
-    label: 'Brasa',
+    label: 'Nádia',
     kind: CombatantKind.PLAYER,
     characterId: 'char-b',
     mine: true,
@@ -106,7 +106,7 @@ describe('the creature its owner commands (#874): one place decides the words', 
       tab: 'Sem ação bônus',
       accent: false,
       tile: 'Indisponível',
-      line: ['block', 'Brasa não pode agir: o Canhão não recebe ordem.'],
+      line: ['block', 'Nádia não pode agir: o Canhão não recebe ordem.'],
       off: true,
     },
     {
@@ -117,7 +117,7 @@ describe('the creature its owner commands (#874): one place decides the words', 
       tab: 'Longe demais',
       accent: false,
       tile: 'Disponível',
-      line: ['block', 'Longe demais: ele obedece a até 18 m de Brasa.'],
+      line: ['block', 'Longe demais: ele obedece a até 18 m de Nádia.'],
       off: true,
     },
     {
@@ -157,10 +157,10 @@ describe('the creature its owner commands (#874): one place decides the words', 
 
   it.each(rows)('$name: tab, tile, line and controls', (row) => {
     const c = canhao({ commanded: row.commanded, commandBlock: row.block });
-    const view = commandView(encounter({ combatants: [brasa(row.spent), c] }), c);
+    const view = commandView(encounter({ combatants: [nadia(row.spent), c] }), c);
     expect(view.tab).toBe(row.tab);
     expect(view.accent).toBe(row.accent);
-    expect(view.tileName).toBe('Bônus de Brasa');
+    expect(view.tileName).toBe('Bônus de Nádia');
     expect(view.tile).toBe(row.tile);
     expect(view.line ? [view.line.icon, flat(view.line.text)] : null).toEqual(row.line);
     expect(view.off).toBe(row.off);
@@ -170,7 +170,7 @@ describe('the creature its owner commands (#874): one place decides the words', 
   it('a lock (the wait for the master) is the first reason of all', () => {
     const c = canhao();
     const view = commandView(
-      encounter({ combatants: [brasa(), c] }),
+      encounter({ combatants: [nadia(), c] }),
       c,
       'Esperando a reação do mestre',
     );
@@ -180,7 +180,7 @@ describe('the creature its owner commands (#874): one place decides the words', 
 
   it('takes the article of a feminine name', () => {
     const c = canhao({ label: 'Balista', commandBlock: Code.COMMAND_DONE });
-    const view = commandView(encounter({ combatants: [brasa(true), c] }), c);
+    const view = commandView(encounter({ combatants: [nadia(true), c] }), c);
     expect(view.tile).toBe('Gasta na Balista');
     expect(view.line?.text).toBe('A Balista já andou e atacou neste turno.');
     expect(heroTitle(c)).toBe('A Balista age com a sua ação bônus');

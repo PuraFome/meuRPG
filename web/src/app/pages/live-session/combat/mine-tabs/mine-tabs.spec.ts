@@ -66,9 +66,9 @@ describe('MineTabs (E9-12)', () => {
 
 describe('MineTabs: a creature its owner commands (#874)', () => {
   it('writes its word with the accent and no number', () => {
-    const brasa = combatant({
+    const nadia = combatant({
       id: 'b',
-      label: 'Brasa',
+      label: 'Nádia',
       kind: CombatantKind.PLAYER,
       characterId: 'char-b',
       mine: true,
@@ -88,7 +88,7 @@ describe('MineTabs: a creature its owner commands (#874)', () => {
       'tabs',
       mineTabs(
         encounter({
-          combatants: [brasa, canhao],
+          combatants: [nadia, canhao],
           currentCombatantId: 'b',
           turnGroupIds: ['b'],
         }),
@@ -97,7 +97,7 @@ describe('MineTabs: a creature its owner commands (#874)', () => {
     fixture.componentRef.setInput('selected', 'c');
     fixture.detectChanges();
     const tabs = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('[role=tab]'));
-    expect(tabs.map((t) => flat(t))).toEqual(['Brasa Sua vez · 12', 'Canhão Com o seu bônus']);
+    expect(tabs.map((t) => flat(t))).toEqual(['Nádia Sua vez · 12', 'Canhão Com o seu bônus']);
     expect(tabs[1].classList).toContain('tab--turn');
   });
 });

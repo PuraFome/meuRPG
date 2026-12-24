@@ -130,7 +130,7 @@ export class CreatureHero {
   protected readonly region = computed(() =>
     this.actingFor() ? `Vez das criaturas de ${this.actingFor()}` : 'Vez das suas criaturas',
   );
-  /** "Rodada 2 · Cripta de Mirathel · depois de você: Goblin 1". */
+  /** "Rodada 2 · Torre de Vidro · depois de você: Goblin 1". */
   protected readonly commandLine = computed(() => {
     const mine = this.ownerTurn() || this.actingFor();
     const after = mine ? turnBanner(this.encounter()).after : null;

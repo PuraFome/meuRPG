@@ -217,7 +217,7 @@ describe('LiveSessionEvents: a move that changes an order to a creature', () => 
       encounter({
         id: 'e1',
         combatants: [
-          combatant({ id: 'owner', label: 'Brasa', kind: CombatantKind.PLAYER, characterId: 'ch' }),
+          combatant({ id: 'owner', label: 'Nádia', kind: CombatantKind.PLAYER, characterId: 'ch' }),
           combatant({
             id: 'pet',
             label: 'Nanquim',

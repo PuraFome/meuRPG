@@ -143,7 +143,7 @@ export class InitiativeSetup {
     return rollsInitiative(c);
   }
 
-  /** "Age com a ação bônus de Brasa", for the row that asks nothing. */
+  /** "Age com a ação bônus de Nádia", for the row that asks nothing. */
   protected whose(c: Combatant): string {
     return commandedLine(this.encounter(), c, true);
   }

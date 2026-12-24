@@ -114,9 +114,9 @@ describe('following the turn and ending a part', () => {
 });
 
 describe('a creature its owner commands (#874)', () => {
-  const brasa = combatant({
+  const nadia = combatant({
     id: 'b',
-    label: 'Brasa',
+    label: 'Nádia',
     kind: CombatantKind.PLAYER,
     characterId: 'char-b',
     mine: true,
@@ -135,7 +135,7 @@ describe('a creature its owner commands (#874)', () => {
     });
   const at = (over = {}, current = 'b') =>
     encounter({
-      combatants: [brasa, canhao(over), goblin],
+      combatants: [nadia, canhao(over), goblin],
       currentCombatantId: current,
       turnGroupIds: [current],
     });
@@ -153,7 +153,7 @@ describe('a creature its owner commands (#874)', () => {
 
   it('is never ended by "Encerrar", even while the server says it is in the turn', () => {
     const e = encounter({
-      combatants: [brasa, canhao()],
+      combatants: [nadia, canhao()],
       currentCombatantId: 'b',
       turnGroupIds: ['b', 'c'],
     });
@@ -166,7 +166,7 @@ describe('a creature its owner commands (#874)', () => {
       canhao({ id, label: `Canhão ${id}`, summonGroupId: 'g1', ...over });
     const tabs = mineTabs(
       encounter({
-        combatants: [brasa, cannon('1'), cannon('2', { commanded: true })],
+        combatants: [nadia, cannon('1'), cannon('2', { commanded: true })],
         currentCombatantId: 'b',
         turnGroupIds: ['b'],
       }),

@@ -79,10 +79,10 @@ describe('CreatureBlock: a creature its owner commands (#874)', () => {
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
 
-  const brasa = (bonusActionUsed = false) =>
+  const nadia = (bonusActionUsed = false) =>
     combatant({
       id: 'b',
-      label: 'Brasa',
+      label: 'Nádia',
       kind: CombatantKind.PLAYER,
       characterId: 'char-b',
       mine: true,
@@ -119,7 +119,7 @@ describe('CreatureBlock: a creature its owner commands (#874)', () => {
       {
         enabled: true,
         textPt: 'Quem estiver perto fica iluminado.',
-        action: { key: 'x#sinal', namePt: 'Sinal Luminoso' },
+        action: { key: 'x#sinal', namePt: 'Clarão de Aviso' },
       },
       { enabled: true, textPt: '', action: { key: 'standard:dash', namePt: 'Disparada' } },
     ];
@@ -145,7 +145,7 @@ describe('CreatureBlock: a creature its owner commands (#874)', () => {
       ...over,
     });
     const view = commandView(
-      encounter({ combatants: [brasa(bonus), creature] }),
+      encounter({ combatants: [nadia(bonus), creature] }),
       creature,
       (input['locked'] as string) ?? '',
     );
@@ -156,7 +156,7 @@ describe('CreatureBlock: a creature its owner commands (#874)', () => {
 
   it('free: the bonus tile, the cost line, the rows on, the text action and where it stays', () => {
     const { el, fixture } = commanded();
-    expect(flatText(el.querySelector('.eco'))).toContain('Bônus de Brasa Disponível');
+    expect(flatText(el.querySelector('.eco'))).toContain('Bônus de Nádia Disponível');
     expect(el.querySelector('.eco app-economy-mark')).not.toBeNull();
     expect(flatText(el.querySelector('.why'))).toContain('Andar ou atacar gasta a sua ação bônus.');
     expect(el.querySelector('.atk button')!.getAttribute('aria-disabled')).not.toBe('true');
@@ -166,7 +166,7 @@ describe('CreatureBlock: a creature its owner commands (#874)', () => {
       'O app não rola esta ação: leia e resolva na mesa.',
     );
     expect(flatText(el.querySelector('.text'))).toContain('Quem estiver perto fica iluminado.');
-    expect(use.getAttribute('aria-label')).toBe('Usar Sinal Luminoso: Canhão');
+    expect(use.getAttribute('aria-label')).toBe('Usar Clarão de Aviso: Canhão');
     expect(flatText(el.querySelector('.stays'))).toContain('Fica por até 1 hora.');
     const pressed: string[] = [];
     fixture.componentInstance.useText.subscribe((k) => pressed.push(k));
@@ -185,7 +185,7 @@ describe('CreatureBlock: a creature its owner commands (#874)', () => {
       },
       true,
     );
-    expect(flatText(el.querySelector('.eco'))).toContain('Bônus de Brasa Gasta no Canhão');
+    expect(flatText(el.querySelector('.eco'))).toContain('Bônus de Nádia Gasta no Canhão');
     expect(el.querySelector('.why')).toBeNull();
     for (const row of el.querySelectorAll('.atk')) {
       expect(flatText(row.querySelector('.row__why'))).toContain('O Canhão já atacou neste turno.');
@@ -229,7 +229,7 @@ describe('CreatureBlock: a creature its owner commands (#874)', () => {
   it('blocked: every control is off with the line', () => {
     const { el } = commanded({ commandBlock: DisabledReasonCode.COMMAND_OUT_OF_RANGE });
     expect(flatText(el.querySelector('.why'))).toContain(
-      'Longe demais: ele obedece a até 18 m de Brasa.',
+      'Longe demais: ele obedece a até 18 m de Nádia.',
     );
     expect(el.querySelector('.go')!.getAttribute('aria-disabled')).toBe('true');
     for (const b of el.querySelectorAll('.atk button, .text button')) {

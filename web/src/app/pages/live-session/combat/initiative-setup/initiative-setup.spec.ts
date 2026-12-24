@@ -44,7 +44,7 @@ describe('InitiativeSetup', () => {
       ownerCharacterId: 'char-b',
       actsOnOwnerBonus: true,
     });
-    const owner = rolled('b', 'Brasa', 19, { kind: CombatantKind.PLAYER, characterId: 'char-b' });
+    const owner = rolled('b', 'Nádia', 19, { kind: CombatantKind.PLAYER, characterId: 'char-b' });
     fixture.componentRef.setInput(
       'encounter',
       encounter({
@@ -55,7 +55,7 @@ describe('InitiativeSetup', () => {
     );
     fixture.detectChanges();
     const rows = el.querySelectorAll('.row');
-    expect(rows[1].textContent).toContain('Age com a ação bônus de Brasa');
+    expect(rows[1].textContent).toContain('Age com a ação bônus de Nádia');
     expect(rows[1].querySelector('.row__place')!.textContent!.trim()).toBe('');
     expect(rows[2].querySelector('.row__place')!.textContent!.trim()).toBe('2');
   });

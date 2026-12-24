@@ -4,7 +4,7 @@ import { create } from '@bufbuild/protobuf';
 
 import { GetMoveOptionsResponseSchema } from '../../../../../gen/meurpg/play/v1/combat_pb';
 import { JumpLimitsSchema } from '../../../../../gen/meurpg/rules/v1/rules_pb';
-import { brasa, canhao, fight } from '../../../../core/combat/commanded-testing';
+import { nadia, canhao, fight } from '../../../../core/combat/commanded-testing';
 import { jumpCardText, provokeWarning } from '../../../../core/combat/move-plan';
 import { flat } from '../../../../core/creatures/creatures-testing';
 import { MovePage } from './move-page';
@@ -21,7 +21,7 @@ function open() {
   });
   const fixture = TestBed.createComponent(MovePage);
   const ref = fixture.componentRef;
-  ref.setInput('encounter', fight([brasa({ label: 'Nádia', mine: true }), walker]));
+  ref.setInput('encounter', fight([nadia({ mine: true }), walker]));
   ref.setInput('moverId', 'c');
   ref.setInput('image', { url: '/images/x', width: 2000, height: 1400 });
   ref.setInput(

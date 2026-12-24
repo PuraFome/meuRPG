@@ -1,7 +1,7 @@
 // The master's "Ordem" with a creature that acts with its owner's bonus action (#874).
 import { TestBed } from '@angular/core/testing';
 
-import { brasa, canhao, fight, goblin } from '../../../../core/combat/commanded-testing';
+import { nadia, canhao, fight, goblin } from '../../../../core/combat/commanded-testing';
 import { OrderList } from './order-list';
 
 const text = (el: Element | null) => el?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
@@ -16,16 +16,16 @@ function render(e: ReturnType<typeof fight>) {
 const mount = (e: ReturnType<typeof fight>): HTMLElement => render(e).nativeElement as HTMLElement;
 
 describe('OrderList: a commanded creature', () => {
-  const list = () => [brasa(), canhao({ hitPointsCurrent: 25, hitPointsMax: 25 }), goblin()];
+  const list = () => [nadia(), canhao({ hitPointsCurrent: 25, hitPointsMax: 25 }), goblin()];
 
   it('stands under its owner in one item, with its line and its hit points, and opens', () => {
     const fixture = render(fight(list()));
     const el = fixture.nativeElement as HTMLElement;
     const pair = el.querySelector('.pair')!;
     expect(pair.classList).toContain('pair--turn');
-    expect(pair.querySelector('ol')!.getAttribute('aria-label')).toBe('Brasa e Canhão');
+    expect(pair.querySelector('ol')!.getAttribute('aria-label')).toBe('Nádia e Canhão');
     const row = pair.querySelector('[data-combatant="c"]')!;
-    expect(text(row.querySelector('.row__lead'))).toBe('Age com a ação bônus de Brasa');
+    expect(text(row.querySelector('.row__lead'))).toBe('Age com a ação bônus de Nádia');
     expect(text(row.querySelector('.row__hp'))).toContain('25/25');
     const head = row.querySelector<HTMLButtonElement>('.row__head')!;
     expect(head.getAttribute('aria-expanded')).toBe('false');

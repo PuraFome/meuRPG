@@ -210,7 +210,7 @@ describe('CreatureBlock (E9-12 states 3 and 6)', () => {
 
   describe('the familiar of the chain and its warlock', () => {
     const imp = { label: 'Diabrete', creatureAttack: CreatureAttack.REACTION };
-    const mirela = { name: 'Mirela', acting: true };
+    const iara = { name: 'Iara', acting: true };
     const off = (code: DisabledReasonCode) => {
       const o = options(['monster:imp#sting']) as {
         options: { attacks: { enabled: boolean; reason?: unknown }[] };
@@ -223,10 +223,10 @@ describe('CreatureBlock (E9-12 states 3 and 6)', () => {
     it("on the warlock's turn says it only attacks, lights the row and keeps Mover off", () => {
       const { fixture, el } = setup(imp, options(['monster:imp#sting']), {
         acting: false,
-        warlock: mirela,
+        warlock: iara,
       });
       expect(flat(el.querySelector('.why'))).toContain(
-        'Na vez de Mirela, o familiar só ataca, com a reação.',
+        'Na vez de Iara, o familiar só ataca, com a reação.',
       );
       expect(flat(el.querySelector('.why mat-icon'))).toBe('info');
       expect(el.textContent).not.toContain('Ainda não é a vez');
@@ -246,16 +246,16 @@ describe('CreatureBlock (E9-12 states 3 and 6)', () => {
     });
 
     it.each([
-      [DisabledReasonCode.FAMILIAR_NOT_OWNER_TURN, 'Só na vez de Mirela'],
-      [DisabledReasonCode.FAMILIAR_NO_ATTACK_LEFT, 'Mirela não tem mais ataques nesta ação'],
+      [DisabledReasonCode.FAMILIAR_NOT_OWNER_TURN, 'Só na vez de Iara'],
+      [DisabledReasonCode.FAMILIAR_NO_ATTACK_LEFT, 'Iara não tem mais ataques nesta ação'],
     ])("says the off reason %s with the warlock's name", (code, words) => {
-      const { el } = setup(imp, off(code), { warlock: mirela });
+      const { el } = setup(imp, off(code), { warlock: iara });
       expect(el.querySelector('.atk button')?.getAttribute('aria-disabled')).toBe('true');
       expect(flat(el.querySelector('.atk .row__why'))).toContain(words);
     });
 
     it('in a joint turn of both it moves and attacks, with no line over the block', () => {
-      const { el } = setup(imp, options(['monster:imp#sting']), { joint: true, warlock: mirela });
+      const { el } = setup(imp, options(['monster:imp#sting']), { joint: true, warlock: iara });
       expect(el.querySelector('.why')).toBeNull();
       expect(el.querySelector('.go')?.getAttribute('aria-disabled')).not.toBe('true');
       expect(el.querySelector('.atk button')?.getAttribute('aria-disabled')).not.toBe('true');
@@ -264,7 +264,7 @@ describe('CreatureBlock (E9-12 states 3 and 6)', () => {
     it("held on the warlock's turn, the line is the wait and every button is off", () => {
       const { el } = setup(imp, options(['monster:imp#sting']), {
         acting: false,
-        warlock: mirela,
+        warlock: iara,
         locked: 'Esperando a reação do mestre',
       });
       expect(flat(el.querySelector('.why'))).toBe('Esperando a reação do mestre');
@@ -277,18 +277,18 @@ describe('CreatureBlock (E9-12 states 3 and 6)', () => {
       const { el } = setup(
         { ...imp, defeated: true },
         off(DisabledReasonCode.FAMILIAR_NOT_OWNER_TURN),
-        { acting: false, warlock: mirela },
+        { acting: false, warlock: iara },
       );
       expect(el.textContent).not.toContain('o familiar só ataca');
     });
 
     it('on its own turn it moves, and the attack row is off with its reason', () => {
       const { el } = setup(imp, off(DisabledReasonCode.FAMILIAR_NOT_OWNER_TURN), {
-        warlock: { ...mirela, acting: false },
+        warlock: { ...iara, acting: false },
       });
       expect(el.querySelector('.why')).toBeNull();
       expect(el.querySelector('.go')?.getAttribute('aria-disabled')).not.toBe('true');
-      expect(flat(el.querySelector('.atk .row__why'))).toContain('Só na vez de Mirela');
+      expect(flat(el.querySelector('.atk .row__why'))).toContain('Só na vez de Iara');
     });
   });
 

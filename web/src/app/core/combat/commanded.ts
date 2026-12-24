@@ -28,7 +28,7 @@ export interface CommandView {
   /** The tab's word, and whether it has the accent. */
   readonly tab: string;
   readonly accent: boolean;
-  /** The first tile: "Bônus de Brasa" and its word; dashed when it is not "Disponível". */
+  /** The first tile: "Bônus de Nádia" and its word; dashed when it is not "Disponível". */
   readonly tileName: string;
   readonly tile: string;
   readonly tileUsed: boolean;
@@ -56,7 +56,7 @@ export const ofCreature = (c: Combatant): string => `${feminine(c) ? 'da' : 'do'
 export const toCreature = (c: Combatant): string => `${feminine(c) ? 'à' : 'ao'} ${c.label}`;
 export const onCreature = (c: Combatant): string => `${feminine(c) ? 'na' : 'no'} ${c.label}`;
 
-/** "a sua ação bônus" on the owner's page, "a ação bônus de Brasa" on the master's. */
+/** "a sua ação bônus" on the owner's page, "a ação bônus de Nádia" on the master's. */
 const bonusOf = (owner: string): string =>
   owner ? `a ação bônus de ${owner}` : 'a sua ação bônus';
 /** The title of the creature's page; `owner` is named for a reader who is not the owner. */
@@ -270,7 +270,7 @@ export { commandedOf };
 /** A combatant and the creatures under it: one list item when there is more than it. */
 export const withCommanded = (e: Encounter, c: Combatant): Combatant[] => [c, ...commandedOf(e, c)];
 
-/** "Age com a ação bônus de Brasa"; with no owner in the list only the master is told, anyone else reads nothing. */
+/** "Age com a ação bônus de Nádia"; with no owner in the list only the master is told, anyone else reads nothing. */
 export function commandedLine(e: Encounter, c: Combatant, master: boolean): string {
   if (!c.actsOnOwnerBonus) {
     return '';

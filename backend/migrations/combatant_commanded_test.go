@@ -27,7 +27,7 @@ func TestCombatantCommandedMigration(t *testing.T) {
 	}
 	var user, campaign, session, character, encounter, row string
 	scan(`INSERT INTO users DEFAULT VALUES RETURNING id`, &user)
-	scan(fmt.Sprintf(`INSERT INTO campaigns (name, xp_mode, created_by) VALUES ('Mirathel', 'enemies', '%s') RETURNING id`, user), &campaign)
+	scan(fmt.Sprintf(`INSERT INTO campaigns (name, xp_mode, created_by) VALUES ('Torre de Vidro', 'enemies', '%s') RETURNING id`, user), &campaign)
 	scan(fmt.Sprintf(`INSERT INTO game_sessions (campaign_id, session_number, started_at) VALUES ('%s', 1, now()) RETURNING id`, campaign), &session)
 	scan(fmt.Sprintf(`INSERT INTO characters (campaign_id, kind, name, sheet, master_user_id, created_at, updated_at)
 		VALUES ('%s', 'minion', 'Canhão', '{}', '%s', now(), now()) RETURNING id`, campaign, user), &character)

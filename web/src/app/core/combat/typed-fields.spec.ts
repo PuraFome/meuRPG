@@ -210,9 +210,9 @@ const bolt = part({
 });
 const bonusDie = (over: Partial<DamagePart> = {}) =>
   part({
-    key: 'cast-die:feature:brasa@mesa',
-    sourceKey: 'feature:brasa@mesa',
-    labelPt: 'Brasa',
+    key: 'cast-die:feature:cinza@mesa',
+    sourceKey: 'feature:cinza@mesa',
+    labelPt: 'Cinza',
     auto: true,
     damageTypeKey: 'damage-type:fire',
     damageTypePt: 'fogo',
@@ -227,7 +227,7 @@ describe('typedFields: the die of a bonus damage on a spell', () => {
     const fields = typedFields([bolt, bonusDie(over)], []);
     expect(fields.map((f) => [f.label, f.hint])).toEqual([
       ['Raio de Fogo, fogo: 1d10', 'De 1 a 10.'],
-      [`Brasa, ${typePt}: 1d8`, 'De 1 a 8.'],
+      [`Cinza, ${typePt}: 1d8`, 'De 1 a 8.'],
     ]);
   });
 });

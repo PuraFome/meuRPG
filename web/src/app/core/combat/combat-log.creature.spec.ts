@@ -101,14 +101,14 @@ describe('the line of a creature action', () => {
         kind: CombatLogKind.SPELL_CAST,
         actorId: 'c',
         actorLabel: 'Canhão',
-        creatureAction: { actionNamePt: 'Sinal Luminoso', reminder: false, text },
+        creatureAction: { actionNamePt: 'Clarão de Aviso', reminder: false, text },
       });
     const commanded = new Set(['c']);
     const own = logLine(used('Uma luz sobe.'), '', { ...PLAYER, commanded });
-    expect(own?.text).toBe(' usou Sinal Luminoso');
+    expect(own?.text).toBe(' usou Clarão de Aviso');
     expect(own?.notes).toEqual(['Uma luz sobe.']);
     const other = logLine(used(), '', { ...PLAYER, commanded });
-    expect(other?.text).toBe(' usou Sinal Luminoso');
+    expect(other?.text).toBe(' usou Clarão de Aviso');
     expect(other?.notes).toBeUndefined();
   });
 

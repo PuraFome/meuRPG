@@ -17,7 +17,7 @@ describe('OrderStrip: a commanded creature', () => {
   it("is a dashed chip after its owner's, with its owner and a word of state", () => {
     const [, cannon] = chips(fight());
     expect(cannon.classList).toContain('chip--commanded');
-    expect(text(cannon)).toContain('Com Brasa');
+    expect(text(cannon)).toContain('Com Nádia');
     expect(text(cannon)).toContain('Canhão');
     expect(text(cannon)).toContain('Ferido');
   });
@@ -31,7 +31,7 @@ describe('OrderStrip: a commanded creature', () => {
   it("is one list item with its owner's chip, the two named", () => {
     const [owner, cannon] = chips(fight());
     const item = cannon.closest('ol')!;
-    expect(item.getAttribute('aria-label')).toBe('Brasa e Canhão');
+    expect(item.getAttribute('aria-label')).toBe('Nádia e Canhão');
     expect(owner.closest('ol')).toBe(item);
     expect(item.closest('li')).not.toBeNull();
     expect(item.querySelectorAll(':scope > li')).toHaveLength(2);
