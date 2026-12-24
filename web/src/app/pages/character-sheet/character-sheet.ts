@@ -206,16 +206,19 @@ export class CharacterSheetPage {
   protected readonly issueTitle = issueTitle;
   protected readonly scoreAboveWayOut = scoreAboveWayOut;
 
+  /** The full sheet on screen, `null` for any other state. */
+  private readonly shownFullSheet = computed(() => {
+    const s = this.state();
+    return s.status === 'ready' && s.vm.sheet.kind === 'full' ? s.vm.sheet : null;
+  });
+
   /** A tap on a spell of the list (or its "?"): its description. */
   protected readonly describeSpell = spellDescriber({
     source: this.source,
     dialog: this.dialog,
     bottomSheet: this.bottomSheet,
     campaignId: () => this.campaignId(),
-    sheet: () => {
-      const s = this.state();
-      return s.status === 'ready' && s.vm.sheet.kind === 'full' ? s.vm.sheet : null;
-    },
+    sheet: () => this.shownFullSheet(),
   });
 
   private readonly forms = inject(UnsavedForms);
@@ -362,10 +365,7 @@ export class CharacterSheetPage {
     campaignId: () => this.campaignId(),
     characterId: () => (this.destroyed ? '' : this.characterId),
     reload: () => this.reloadQuietly(),
-    sheet: () => {
-      const st = this.state();
-      return st.status === 'ready' && st.vm.sheet.kind === 'full' ? st.vm.sheet : null;
-    },
+    sheet: () => this.shownFullSheet(),
     vm: () => {
       const st = this.state();
       return st.status === 'ready' ? st.vm : null;

@@ -14,12 +14,11 @@ import {
   Review as GenReview,
 } from '../../../gen/meurpg/characters/v1/characters_pb';
 import {
-  Attack as GenAttack,
-  AttackKind as GenAttackKind,
   DerivedSheet as GenDerivedSheet,
   ProficiencyLevel as GenProficiencyLevel,
 } from '../../../gen/meurpg/rules/v1/rules_pb';
-import { itemModifiersOf, marksOf, sheetGear, weaponMarksOf } from './character-sheet-marks';
+import { toAttackVm } from './character-sheet-attacks';
+import { itemModifiersOf, sheetGear, weaponMarksOf } from './character-sheet-marks';
 import { speedExtrasOf } from './character-sheet-speeds';
 import { attunementOf } from '../../core/characters/attunement';
 import { ammunitionOf } from '../../core/characters/charges';
@@ -27,16 +26,9 @@ import { KIND_FROM_GEN } from '../../core/characters/character-kind-gen';
 import { ABILITY_FROM_GEN } from '../../core/characters/ability-gen';
 import { SkillProficiency } from '../../core/characters/character-labels';
 import { metersWithFeet } from '../../core/units';
-import {
-  bonusPartsText,
-  gripDice,
-  throwLine,
-  versatileLine,
-} from '../../core/combat/combat-options';
 import { AbilityKey, CharacterState, ReviewStatus } from '../../core/characters/characters.types';
 import { damageTypeFromGen } from '../../core/characters/damage-type-gen';
 import {
-  AttackVm,
   BasicSheetVm,
   CharacterSheetVm,
   CharacterStoryVm,
@@ -114,26 +106,6 @@ const ALIGNMENT_LABEL_FROM_GEN: Record<GenAlignment, string> = {
 /** "fogo" → "Fogo": a damage type's name starts a pill. */
 function capitalized(text: string): string {
   return text === '' ? text : text[0].toLocaleUpperCase('pt-BR') + text.slice(1);
-}
-
-function toAttackVm(attack: GenAttack): AttackVm {
-  return {
-    key: attack.key,
-    namePt: attack.namePt,
-    kind: attack.kind === GenAttackKind.SPELL ? 'spell' : 'weapon',
-    attackBonus: attack.attackBonus,
-    damage: gripDice(attack),
-    damageTypePt: attack.damageTypePt,
-    bonusText: bonusPartsText(attack),
-    versatileLine: versatileLine(attack),
-    throwText: throwLine(attack),
-    damageNotePt: attack.damageNotePt,
-    saveDc: attack.saveDc,
-    saveAbility: attack.saveDc > 0 ? ABILITY_FROM_GEN[attack.saveAbility] : null,
-    beams: attack.beams,
-    magicBonus: attack.magicBonus,
-    marks: attack.kind === GenAttackKind.SPELL ? undefined : marksOf(attack),
-  };
 }
 
 /** `SpellSlots` only lists levels with at least one slot; this turns that
