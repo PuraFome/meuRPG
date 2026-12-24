@@ -246,7 +246,7 @@ var staticSentences = map[string]string{
 	combat.SourcePerceptionDim:     "Você vê o chão em penumbra: desvantagem na Percepção",
 	combat.SourcePerceptionInDim:   "Você está na penumbra: desvantagem na Percepção",
 	combat.SourcePerceptionInDark:  "Você está no escuro: desvantagem na Percepção",
-	combat.SourcePerceptionInCloud: "Você está dentro de uma nuvem: desvantagem na Percepção",
+	combat.SourcePerceptionInCloud: "Você está numa área que bloqueia a visão: desvantagem na Percepção",
 	combat.SourceExhaustionAttack:  "Exaustão: desvantagem em jogadas de ataque",
 	combat.SourceExhaustionSave:    "Exaustão: desvantagem em testes de resistência",
 	combat.SourceExhaustionCheck:   "Exaustão: desvantagem em testes de habilidade",

@@ -13,7 +13,7 @@ import (
 // area), and a magical Darkness is dark. A player reads the reason only when their copy of the combat shows the area.
 
 const (
-	inCloudText     = "Você está dentro de uma nuvem: desvantagem na Percepção"
+	inCloudText     = "Você está numa área que bloqueia a visão: desvantagem na Percepção"
 	otherSourceText = "Outra fonte: desvantagem"
 )
 
@@ -27,6 +27,7 @@ func TestAPerceptionCheckInACloudOrDarkness(t *testing.T) {
 	}{
 		{"a cloud in bright light", fogCloudKey, "Toren", false, mapsv1.LightLevel_LIGHT_LEVEL_BRIGHT, inCloudText},
 		{"a cloud in the dark", fogCloudKey, "Toren", false, mapsv1.LightLevel_LIGHT_LEVEL_DARK, inCloudText},
+		{"a Wall of Fire in bright light", wallOfFireKey, "Toren", false, mapsv1.LightLevel_LIGHT_LEVEL_BRIGHT, inCloudText},
 		{"a Darkness in bright light", "spell:darkness", "Toren", false, mapsv1.LightLevel_LIGHT_LEVEL_BRIGHT, inDarkText},
 		{"a cloud of a caster the player does not see", fogCloudKey, "Capitão Goblin", true, mapsv1.LightLevel_LIGHT_LEVEL_BRIGHT, otherSourceText},
 		{"a Darkness of a caster the player does not see", "spell:darkness", "Capitão Goblin", true, mapsv1.LightLevel_LIGHT_LEVEL_BRIGHT, otherSourceText},
