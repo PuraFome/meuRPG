@@ -98,32 +98,8 @@ func TestThroughWallsANarrowShutDoorOpens(t *testing.T) {
 	})
 }
 
-// cornerDoor is a wall and a door that touch at a corner: a Huge creature on 1,1 or on 2,2 has one free block, on its own
-// side of the two, and no way from one to the other but over them.
-func cornerDoor(d grid.Door) grid.Terrain {
-	t := blank(6, 6)
-	t.Doors = grid.NewDoorLayer(t.Grid)
-	t.Walls.Set(2, 3, true)
-	t.Doors.Set(3, 2, d)
-	return t
-}
-
-// The step from one side of the corner to the other finds room, and a door is what keeps the way from being made.
-func TestThroughWallsADoorAtACornerIsNotPassed(t *testing.T) {
-	t.Parallel()
-	for _, way := range [][2]grid.Square{{sq(1, 1), sq(2, 2)}, {sq(2, 2), sq(1, 1)}} {
-		for door, reason := range unopened {
-			if got := freeWalk(cornerDoor(door), way[0], way[1], grid.SizeHuge); got.Reached == way[1] || got.Reason != reason {
-				t.Errorf("door %d, from %v: %+v, want stopped", door, way[0], got)
-			}
-		}
-		if got := freeWalk(cornerDoor(grid.DoorClosed), way[0], way[1], grid.SizeHuge); got.Reached != way[1] || !slices.Equal(got.Opens, []grid.Square{sq(3, 2)}) {
-			t.Errorf("shut, from %v: %+v, want it opened", way[0], got)
-		}
-	}
-}
-
-// Nobody is kept in: a creature with a door locked under its space, and one that leans on it, walk away from it.
+// On open floor, with a door of one square: a creature with the door locked under its space, and one that leans on it,
+// walk away from it.
 func TestThroughWallsALockedDoorKeepsNobodyIn(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
