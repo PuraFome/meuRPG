@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	campaignsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/campaigns/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
@@ -546,5 +547,64 @@ func TestTheCreaturesOwnAttackTakesNoDie(t *testing.T) {
 	parts := res.GetPendingDamage().GetParts()
 	if res.GetPendingDamage() == nil || diePartOf(parts, g.featureKey(t)) != nil {
 		t.Errorf("the wolf's bite = %v, want its damage with no die", res.GetPendingDamage())
+	}
+}
+
+// The answer of a cast lists each damage as the caster reads it right after: the parts, the die's among them. The
+// same holds for the master casting for the player, who is the only other one that receives it.
+func TestTheAnswerOfACastListsTheDiePartOfEachDamage(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		asMaster bool
+		cast     func(t *testing.T, g *optionTable, e *playv1.Encounter, u *user) *playv1.CastSpellResponse
+		damages  int
+	}{
+		"a spell with a save, by the player": {false, castBurningHandsOnTwo, 2},
+		"a spell with a save, by the master": {true, castBurningHandsOnTwo, 2},
+		"each ray of a spell, by the player": {false, castThreeRays, 3},
+		"each ray of a spell, by the master": {true, castThreeRays, 3},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			g := newOptionTableOf(t, rayWizard, dieEffect(""))
+			e := g.optionFight(t)
+			g.stand(t, map[string][2]int32{"Goblin": {12, 8}, "Toren": {5, 3}, "Brisa": {5, 2}})
+			u := g.ana
+			if tc.asMaster {
+				u = g.master
+			}
+			wantAnswerListsTheDie(t, g, e, u, tc.cast(t, g, e, u), tc.damages)
+		})
+	}
+}
+
+func castBurningHandsOnTwo(t *testing.T, g *optionTable, e *playv1.Encounter, u *user) *playv1.CastSpellResponse {
+	t.Helper()
+	g.h.roller.queue(1, 1) // both fail
+	return g.mustCast(t, u, e, "Pensantus", burningHands, slotOfLevel(1), g.at(t, "Toren", "Brisa"), noCastRoll)
+}
+
+func castThreeRays(t *testing.T, g *optionTable, e *playv1.Encounter, u *user) *playv1.CastSpellResponse {
+	t.Helper()
+	g.h.roller.queue(15, 15, 15)
+	return g.mustCast(t, u, e, "Pensantus", scorchingRay, slotOfLevel(2), rayTargets(t, g.armed, capitaoShares, "Capitão Goblin"), poolInApp)
+}
+
+// wantAnswerListsTheDie checks each damage of the answer against the one its reader lists in the turn's options.
+func wantAnswerListsTheDie(t *testing.T, g *optionTable, e *playv1.Encounter, u *user, cast *playv1.CastSpellResponse, damages int) {
+	t.Helper()
+	answered := cast.GetCast().GetPendingDamages()
+	if len(answered) != damages {
+		t.Fatalf("pending damages of the answer = %v, want %d", answered, damages)
+	}
+	listed := g.mustOptions(t, u, e, "Pensantus").GetPendingDamages()
+	for _, p := range answered {
+		if diePartOf(p.GetParts(), g.featureKey(t)) == nil {
+			t.Errorf("the answer's damage = %v, want the die among its parts", p)
+		}
+		i := slices.IndexFunc(listed, func(l *playv1.PendingDamage) bool { return l.GetId() == p.GetId() })
+		if i < 0 || !proto.Equal(listed[i], p) {
+			t.Errorf("the answer's damage = %v, the options list %v", p, listed)
+		}
 	}
 }
