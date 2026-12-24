@@ -247,6 +247,43 @@ func TestCannonPushWithNoMap(t *testing.T) {
 	}
 }
 
+// orderAgain gives the owner and the cannon back what the command spent, so that the cannon hits twice in one turn.
+func (c *ordered) orderAgain(t *testing.T) {
+	t.Helper()
+	c.execSQL(t, `UPDATE combatants SET bonus_action_used = false WHERE id = $1`, c.id(t, cannonOwner))
+	c.execSQL(t, `UPDATE combatants SET commanded = false, action_used = false, attacks_made = 0 WHERE id = $1`, c.cannonOf(t, c.master).GetId())
+}
+
+// A push is offered once a turn by default, spent when it is applied and not when it is declined; one of each hit is
+// offered on every hit.
+func TestCannonPushFrequency(t *testing.T) {
+	t.Parallel()
+	eachHit := func(r *rulesv1.TableEffect) { r.Frequency = rules.ExtraDamageEachHit }
+	for name, tc := range map[string]struct {
+		entry *rulesv1.TableCreature
+		first playv1.HitRiderChoice
+		want  int
+	}{
+		"once a turn, applied":  {pushingCannon(rules.ForcedMovePush, 5), featurePush, 0},
+		"once a turn, declined": {pushingCannon(rules.ForcedMovePush, 5), featureDecline, 1},
+		"each hit, applied":     {pushingCannon(rules.ForcedMovePush, 5, eachHit), featurePush, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := newPushed(t, tc.entry, false)
+			c.hitGoblin(t)
+			if err := c.answer(t, c.ana, c.pushOffer(t).GetId(), tc.first, nil); err != nil {
+				t.Fatalf("UseHitRider() error = %v", err)
+			}
+			c.orderAgain(t)
+			c.hitGoblin(t)
+			if got := c.featureOffers(t, c.ana); len(got) != tc.want {
+				t.Errorf("offers of the second hit = %v, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
 // The cannon's own attack with the push opens no creature's card and no reminder, and an attack of the base stat block
 // with a save on a hit still opens the master's alone, with no feature's offer.
 func TestCannonPushAndTheStatBlocksRidersNeverBoth(t *testing.T) {

@@ -52,13 +52,13 @@ func (c *ordered) noOffer(t *testing.T, when string) {
 }
 
 // A cannon at 0 hit points or sent away offers nothing: neither when it goes before the damage lands nor, with an offer
-// open, after. An answer to an open one is refused. A target at 0 is offered nothing.
+// open, after. An answer to an open one is refused. A target at 0 is offered nothing. An offer open when the owner dies
+// on their own turn is over, as the turn passes.
 func TestCannonPushOfACreatureThatIsGone(t *testing.T) {
 	t.Parallel()
 	gone := map[string]func(t *testing.T, c *ordered){
 		"at 0 hit points": func(t *testing.T, c *ordered) { t.Helper(); c.defeat(t) },
 		"sent away":       func(t *testing.T, c *ordered) { t.Helper(); c.sendAway(t) },
-		"its owner dead":  func(t *testing.T, c *ordered) { t.Helper(); c.killOwner(t) },
 	}
 	for name, leave := range gone {
 		t.Run(name+" with the offer open", func(t *testing.T) {
@@ -74,6 +74,19 @@ func TestCannonPushOfACreatureThatIsGone(t *testing.T) {
 			}
 		})
 	}
+	t.Run("its owner dies on their own turn and the turn passes", func(t *testing.T) {
+		t.Parallel()
+		c := newPushed(t, pushingCannon(rules.ForcedMovePush, 10), false)
+		c.hitGoblin(t)
+		id := c.pushOffer(t).GetId()
+		turn := c.get(t, c.master).GetCurrentCombatantId()
+		c.killOwner(t)
+		if got := c.get(t, c.master).GetCurrentCombatantId(); got == turn {
+			t.Fatalf("the turn is still of %s", got)
+		}
+		c.noOffer(t, "after the turn passed")
+		wantRiderOver(t, "after the turn passed", c.answer(t, c.master, id, featurePush, nil))
+	})
 	t.Run("at 0 hit points before the damage", func(t *testing.T) {
 		t.Parallel()
 		c := newPushed(t, pushingCannon(rules.ForcedMovePush, 10), false)
