@@ -15,7 +15,7 @@ const (
 	pitFiendTail  = "monster:pit-fiend#tail"
 	tarrasqueTail = "monster:tarrasque#tail"
 	snakeBite     = "monster:flying-snake#bite"
-	tigerBow       = "monster:weretiger-hybrid#tigerBow"
+	tigerBow      = "monster:weretiger-hybrid#tigerBow"
 )
 
 // The Multiattack counts it: one of the four attacks of the pit fiend's action.
