@@ -2,6 +2,7 @@ package leaktest
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -24,6 +25,32 @@ func TestAFallenCharacterReadsProneAsAnyCondition(t *testing.T) {
 		})
 		if !prone {
 			t.Errorf("%s does not read that Toren is prone", p.name)
+		}
+	}
+}
+
+// A hidden creature that falls prone is named by the combat log to the master alone: its label is in no line a player reads.
+func TestAHiddenCreatureThatFellIsNamedByTheLogToTheMasterAlone(t *testing.T) {
+	w := newWorld(t)
+	hidden := w.combatantOf(w.encounter, w.hiddenNPC.GetId())
+	must(w.master.lasting.AddLastingEffect(t.Context(), rq(&playv1.AddLastingEffectRequest{
+		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), TargetIds: []string{hidden.GetId()}, CatalogKey: "condition:unconscious", IdempotencyKey: newKey(),
+	})))
+	log := func(p *person) *playv1.ListCombatLogResponse {
+		return must(p.combat.ListCombatLog(t.Context(), rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId()})))
+	}
+	named := false
+	for _, round := range log(w.master).GetRounds() {
+		for _, line := range round.GetEntries() {
+			named = named || slices.Contains(line.GetFell(), hidden.GetLabel())
+		}
+	}
+	if !named {
+		t.Fatalf("the master's log does not name %s as fallen, so the scan proves nothing", hidden.GetLabel())
+	}
+	for _, p := range []*person{w.caio, w.ana} {
+		if strings.Contains(jsonOf(log(p)), hidden.GetLabel()) {
+			t.Errorf("%s reads the hidden creature's label in the log", p.name)
 		}
 	}
 }
