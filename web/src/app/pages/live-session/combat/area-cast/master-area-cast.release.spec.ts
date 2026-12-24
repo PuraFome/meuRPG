@@ -106,6 +106,14 @@ const releaseOf = (npc: boolean | undefined, reactorLabel: string, slotLevel: nu
         },
       };
 
+/** What `GetSpellDetails` answers: the spell's own, unless the test says otherwise. */
+function readerOf(pool: Pool | undefined, read: (() => Promise<unknown>) | undefined) {
+  const details = pool
+    ? poolDetails(pool)
+    : create(SpellDetailsSchema, { spell: { key: 'spell:fireball', level: 3 } } as never);
+  return read ?? (() => Promise.resolve(details));
+}
+
 async function open(
   over: {
     refuse?: boolean;
@@ -170,10 +178,7 @@ async function open(
     // The dialog takes no dice mode: the master types at every table.
     ...(over.diceMode === undefined ? {} : { diceMode: over.diceMode }),
   };
-  const details = pool
-    ? poolDetails(pool)
-    : create(SpellDetailsSchema, { spell: { key: 'spell:fireball', level: 3 } } as never);
-  const readDetails = over.details ?? (() => Promise.resolve(details));
+  const readDetails = readerOf(pool, over.details);
   TestBed.configureTestingModule({
     providers: [
       {
