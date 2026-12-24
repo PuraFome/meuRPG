@@ -286,10 +286,12 @@ The screens that use the table rules of the campaigns module (RN-24, `GetTableRu
 
 `combat/hit-rider/hit-rider-card.ts` draws the open offers of `Encounter.hit_riders` on the player's page and on the master's "Turno": the monk's and a creature's cards itself, and a feature's push or pull through `app-feature-rider-card`, one card for the offers of one hit (`hit_id`). The words are in `core/combat/feature-rider-text.ts`.
 
-- **Who answers.** `decidedBy` says it in one place: the player's name when the master looks at the offer of a player's combatant, else nothing (the card of whoever answers). With a name the card puts it in the title and in the direction, and adds that the player decides.
-- **Answers and ends.** `feature-rider-flow.ts` sends the answers of one hit one after another and keeps what became of an offer that left: the log's line when another person answered, else a notice until "Entendi". The page says nothing of why a creature did not move.
-- **The answered note** is the turn's (`groups__note`), drawn by `app-action-groups`: the master's page has it only while the master acts for a character, and otherwise reads the answer in the combat log.
-- **The attack sheet** lists on its last step the riders of the attacker still unanswered (`leftToDecide`, `attack-sheet/waiting-effects.ts`).
+- **Who answers.** `decidedBy` says it in one place, following ownership as the server does: when the master looks at the offer of an attacker a player owns (a character, or a creature of one), the player's name, else nothing (the card of whoever answers). With a name the card puts it in the title and in the direction, and adds that the player decides.
+- **Answers.** `feature-rider-flow.ts` sends the answers of one hit one after another and keeps one record for each offer it has seen. An answer the server accepted but left open is told when the offer closes. A refused one stays on the card, with the sentence that nothing changed.
+- **Ends.** An offer that left without an answer of this page takes a line of the log written since it was first seen and not already taken by another offer: the sentence of that line, else a notice until "Entendi". With the log unread at first sight no line counts. The other offers of a rider go with no notice when an accepted push or pull closed them within the turn; a rider seen to leave one open keeps its notices. The page says nothing of why a creature did not move.
+- **The answered note** is the turn's (`groups__note`) on the player's own turn; off turn, on a creature's tab and on the master's "Turno" it is drawn where the card was, and goes with the turn.
+- **Focus.** `rider-focus.ts` keeps it off the page when a card or a notice leaves: the note, the next open card, then a heading.
+- **The attack sheet** lists on its last step the attacker's offers of a push or a pull still unanswered (`leftToDecide`, `core/combat/feature-rider-text.ts`; the line in `attack-sheet/waiting-effects.ts`).
 - **The content editor** has no input for a `hit_rider`: it keeps a stored one as it is and shows it read-only (`core/content/effect-kept.ts`).
 
 ## Taking an extra out of a typed group (live session, #835)
