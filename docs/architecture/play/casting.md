@@ -106,16 +106,16 @@ This is a player's character's sheet only, as the cast options are: an NPC's lin
 
 - a fixed bonus with no type, or of the line's type, is in `Attack.damage` and `damage_dice` (`spell_dice` stays the plain dice), so each beam has it;
 - a bonus of another type is in `Attack.bonus_parts`, and the hit's pending damage has a fixed part of that type, which resistance reads by itself;
+- a critical hit doubles neither, and the options the caster ticks are not offered for an attack roll.
 
 On a [cantrip made with a weapon](attacks-and-damage.md#a-cantrip-made-with-a-weapon) the cantrip's own damage is only what it adds on the hit; the weapon's damage (`Attack.damage`) takes nothing.
 An option fits by the type of that hit damage (and by the school and "cantrip"):
 
 - a fixed bonus with no type, or of the hit's type, is on the cantrip's hit part (`CantripAdds.HitBonus`) and in its words (`cast_adds_pt`);
 - a bonus of another type, the weapon's included, is in `Attack.bonus_parts` and a part of its own;
-- a die is a part of the damage step, of the hit's type when it has none;
+- a die is a part of the damage step, of the hit's type when it has none, and a critical hit doubles it as it does the cantrip's dice, never a fixed bonus;
 - the second creature's damage and the move's take neither;
 - a cantrip that adds nothing to the hit at the character's level takes no bonus and no die.
-- a critical hit doubles neither, and the options the caster ticks are not offered for an attack roll.
 
 **The bonus action spell limit.** `combatants.spell_cast` and `combatants.bonus_spell_cast` say which kinds of spell the combatant cast this turn (a cantrip with a casting time of 1 action counts as neither); `ResetCombatantTurn` clears both and the undo of a cast puts them back.
 A spell is refused with `BONUS_ACTION_SPELL_LIMIT` when a bonus action spell was cast and this is not that cantrip, or when this is a bonus action spell and another one was cast.

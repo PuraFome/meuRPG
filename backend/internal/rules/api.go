@@ -1231,7 +1231,7 @@ type Attack struct {
 	// without the damage modifier; empty for a weapon and for a creature's attack.
 	SpellDice string
 	// DamageBonuses are the fixed damages of other types a cantrip's hit also deals; the one of the line's own
-	// type is in Damage and DamageDice.
+	// type is in Damage and DamageDice, and on a cantrip made with a weapon in what the cantrip adds on the hit.
 	DamageBonuses []DamageBonus `json:",omitempty"`
 	// Light is a melee weapon with the light property: the only kind of
 	// Two-Weapon Fighting (the attack and the bonus action attack).

@@ -40,7 +40,7 @@ func emberOptionFight(t *testing.T, effects ...*rulesv1.TableEffect) (*armed, *p
 	return a, e
 }
 
-// giveFeats makes one table feat per effect and puts them on Toren's sheet.
+// giveFeats makes one table feat per effect and the master puts them on Toren's sheet.
 func (a *armed) giveFeats(t *testing.T, effects []*rulesv1.TableEffect) {
 	t.Helper()
 	sheet := a.toren.GetSheet()
@@ -55,7 +55,7 @@ func (a *armed) giveFeats(t *testing.T, effects []*rulesv1.TableEffect) {
 		}
 		sheet.GetFull().FeatKeys = append(sheet.GetFull().GetFeatKeys(), res.Msg.GetEntry().GetKey())
 	}
-	res, err := a.caio.characters.UpdateCharacter(t.Context(), connect.NewRequest(&charactersv1.UpdateCharacterRequest{
+	res, err := a.master.characters.UpdateCharacter(t.Context(), connect.NewRequest(&charactersv1.UpdateCharacterRequest{
 		CampaignId: a.campaignID, CharacterId: a.toren.GetId(), Revision: a.toren.GetRevision(), Name: a.toren.GetName(), Sheet: sheet,
 	}))
 	if err != nil {
