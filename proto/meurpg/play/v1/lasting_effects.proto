@@ -73,6 +73,9 @@ enum EffectModifierKind {
   EFFECT_MODIFIER_KIND_NO_HEALING = 33;
   // Advantage on the attack rolls against the creature (Guiding Bolt: the next one).
   EFFECT_MODIFIER_KIND_ATTACKED_ADVANTAGE = 34;
+  // Damage the creature takes when it next moves on its own, once (a weapon cantrip's mark): die is the faces, value how
+  // many dice, damage_types the type.
+  EFFECT_MODIFIER_KIND_ON_MOVE_DAMAGE = 35;
 }
 
 // EffectRollKind is a roll an effect's die or flat bonus (ROLL_DIE, ROLL_BONUS) touches.
@@ -117,7 +120,7 @@ message EffectModifier {
   int32 sign = 3;
   repeated EffectRollKind applies_to = 4;
   // AC_BONUS: the bonus. SPEED_MULTIPLIER: the percent. ROLL_BONUS: the flat bonus, negative for a
-  // penalty. TEMP_HP: the temporary hit points. Clamped to -1000..1000.
+  // penalty. TEMP_HP: the temporary hit points. ON_MOVE_DAMAGE: how many dice. Clamped to -1000..1000.
   int32 value = 5;
   // SAVE_ADVANTAGE, CHECK_ADVANTAGE, SAVE_DISADVANTAGE and CHECK_DISADVANTAGE: the abilities ("dex").
   repeated string abilities = 6;

@@ -7118,6 +7118,7 @@ message CombatLogEffect {
   int32 exhaustion_before = 13;
   // ENDED: why ("duration", "ended_by_master", "concentration", "saved", "caster_left", "damage").
   // EXHAUSTION: "frenzy" when the level came from the end of a Berserker's frenzied rage.
+  // DAMAGE: what caught the creature; "moved" for the damage a mark fires when its bearer moves.
   string reason = 14;
   // SAVED, the master's line alone: the save failed and the master turned it into a success (`d20`,
   // `total` and `dc` are the failed roll), and the uses left after it. False and 0 for everyone else.

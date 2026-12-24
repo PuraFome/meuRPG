@@ -23976,6 +23976,7 @@ type CombatLogEffect struct {
 	ExhaustionBefore int32 `protobuf:"varint,13,opt,name=exhaustion_before,json=exhaustionBefore,proto3" json:"exhaustion_before,omitempty"`
 	// ENDED: why ("duration", "ended_by_master", "concentration", "saved", "caster_left", "damage").
 	// EXHAUSTION: "frenzy" when the level came from the end of a Berserker's frenzied rage.
+	// DAMAGE: what caught the creature; "moved" for the damage a mark fires when its bearer moves.
 	Reason string `protobuf:"bytes,14,opt,name=reason,proto3" json:"reason,omitempty"`
 	// SAVED, the master's line alone: the save failed and the master turned it into a success (`d20`,
 	// `total` and `dc` are the failed roll), and the uses left after it. False and 0 for everyone else.

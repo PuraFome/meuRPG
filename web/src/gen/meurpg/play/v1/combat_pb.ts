@@ -11972,6 +11972,7 @@ export type CombatLogEffect = Message<"meurpg.play.v1.CombatLogEffect"> & {
   /**
    * ENDED: why ("duration", "ended_by_master", "concentration", "saved", "caster_left", "damage").
    * EXHAUSTION: "frenzy" when the level came from the end of a Berserker's frenzied rage.
+   * DAMAGE: what caught the creature; "moved" for the damage a mark fires when its bearer moves.
    *
    * @generated from field: string reason = 14;
    */
