@@ -7,7 +7,9 @@ import (
 	"testing"
 
 	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	"github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1/playv1connect"
 )
@@ -15,20 +17,53 @@ import (
 // The answer to the question of a readied attack that does not find its target ends the question (RN-10): what the players and the
 // table screen read does not say why, and is the same whether the master hid the creature, it went where nobody sees it or it left the
 // fight.
+// A readied weapon attack is released by RollAttack and a readied spell attack by CastSpell: both are held to it.
 
-// askedReadiedAttack is Toren's readied attack on the Esqueleto, released by his player and waiting for the die's question.
-func askedReadiedAttack(t *testing.T) (rt *rollsTable, cur *playv1.Encounter, window, holdID string) {
+// readiedUse is what Toren readies against the Esqueleto, with what the table needs for him to ready it.
+type readiedUse struct {
+	name  string
+	setup func(rt *rollsTable)
+	ready func(req *playv1.ReadyActionRequest)
+}
+
+var readiedUses = []readiedUse{
+	{name: "weapon attack", ready: func(req *playv1.ReadyActionRequest) {
+		req.Kind, req.ActionKey = playv1.ReadiedKind_READIED_KIND_ATTACK, dagger
+	}},
+	// Inflict Wounds is a melee spell attack: the adjacent enemies give it no disadvantage.
+	{name: "spell attack", setup: torenCastsInflictWounds, ready: func(req *playv1.ReadyActionRequest) {
+		req.Kind, req.SpellKey, req.SlotLevel = playv1.ReadiedKind_READIED_KIND_SPELL, "spell:inflict-wounds", 1
+	}},
+}
+
+// torenCastsInflictWounds gives Toren a level of cleric with the spell prepared, as the master, who passes the multiclass
+// prerequisite.
+func torenCastsInflictWounds(rt *rollsTable) {
+	w := rt.world
+	full := proto.Clone(w.toren.GetSheet().GetFull()).(*charactersv1.FullSheet)
+	full.Classes = append(full.Classes, &charactersv1.ClassLevel{ClassKey: "class:cleric", Level: 1})
+	full.PreparedSpellKeys = []string{"spell:inflict-wounds"}
+	w.toren = must(rt.master.characters.UpdateCharacter(rt.t.Context(), rq(&charactersv1.UpdateCharacterRequest{
+		CampaignId: w.campaign, CharacterId: w.toren.GetId(), Revision: w.toren.GetRevision(), Name: w.toren.GetName(),
+		Sheet: &charactersv1.CharacterSheet{Content: &charactersv1.CharacterSheet_Full{Full: full}},
+	}))).GetCharacter()
+}
+
+// askedReadied is Toren's readied use on the Esqueleto, released by his player and waiting for the die's question.
+func askedReadied(t *testing.T, use readiedUse) (rt *rollsTable, cur *playv1.Encounter, window, holdID string) {
 	t.Helper()
-	rt = newRollsTable(t)
+	rt = newRollsTableWith(t, use.setup)
 	w, caio := rt.world, rt.caio
 	ctx := t.Context()
 	rt.toTurn(labelToren)
 	toren := rt.combatantOf(rt.master, labelToren)
 	trigger := w.secrets.marker("readied-passed-trigger", caio)
-	readied := must(caio.ready.ReadyAction(ctx, rq(&playv1.ReadyActionRequest{
+	req := &playv1.ReadyActionRequest{
 		CampaignId: w.campaign, EncounterId: rt.encounterOf(rt.master).GetId(), CombatantId: toren.GetId(), IdempotencyKey: newKey(),
-		TriggerText: trigger, Kind: playv1.ReadiedKind_READIED_KIND_ATTACK, ActionKey: dagger, TargetCombatantId: rt.ids["Esqueleto"],
-	}))).GetEncounter()
+		TriggerText: trigger, TargetCombatantId: rt.ids["Esqueleto"],
+	}
+	use.ready(req)
+	readied := must(caio.ready.ReadyAction(ctx, rq(req))).GetEncounter()
 	rt.giveDie(labelToren)
 	cur = rt.encounterOf(rt.master)
 	w.encounter = must(rt.master.combat.EndTurn(ctx, rq(&playv1.EndTurnRequest{
@@ -48,10 +83,10 @@ func askedReadiedAttack(t *testing.T) (rt *rollsTable, cur *playv1.Encounter, wi
 }
 
 // passedRead is what each reader gets of a fight where the roller's player answered that question and the master then let the readied
-// attack pass, with ids and times made alike. "refusal" is the whole refusal of the answer: status, code and message.
-func passedRead(t *testing.T, lose func(rt *rollsTable, target string)) map[string]string {
+// use pass, with ids and times made alike. "refusal" is the whole refusal of the answer: status, code and message.
+func passedRead(t *testing.T, use readiedUse, lose func(rt *rollsTable, target string)) map[string]string {
 	t.Helper()
-	rt, cur, window, holdID := askedReadiedAttack(t)
+	rt, cur, window, holdID := askedReadied(t, use)
 	w, caio := rt.world, rt.caio
 	lose(rt, rt.ids["Esqueleto"])
 	refused := caio.call(playv1connect.ResourceServiceAnswerHeldRollProcedure, &playv1.AnswerHeldRollRequest{
@@ -90,9 +125,9 @@ func passAndRead(t *testing.T, rt *rollsTable, cur *playv1.Encounter, window str
 }
 
 // passedReadAfterLeaving is passedRead for a target the master takes out of the fight, which ends the question as it goes.
-func passedReadAfterLeaving(t *testing.T) map[string]string {
+func passedReadAfterLeaving(t *testing.T, use readiedUse) map[string]string {
 	t.Helper()
-	rt, cur, window, _ := askedReadiedAttack(t)
+	rt, cur, window, _ := askedReadied(t, use)
 	must(rt.master.combat.RemoveCombatant(t.Context(), rq(&playv1.RemoveCombatantRequest{
 		CampaignId: rt.campaign, EncounterId: cur.GetId(), CombatantId: rt.ids["Esqueleto"], IdempotencyKey: newKey(),
 	})))
@@ -141,16 +176,24 @@ func (rt *rollsTable) playersRead(t *testing.T, encounterID string) map[string]s
 }
 
 func TestARefusedReadiedAnswerReadsTheSameWhateverTookTheTarget(t *testing.T) {
+	for _, use := range readiedUses {
+		t.Run(use.name, func(t *testing.T) { refusedReadsAlike(t, use) })
+	}
+}
+
+// refusedReadsAlike compares what the others read after the three ways of losing the target.
+func refusedReadsAlike(t *testing.T, use readiedUse) {
+	t.Helper()
 	var hidden, walled, left map[string]string
 	t.Run("the master hides the target", func(t *testing.T) {
-		hidden = passedRead(t, func(rt *rollsTable, target string) {
+		hidden = passedRead(t, use, func(rt *rollsTable, target string) {
 			must(rt.master.combat.SetCombatantHidden(t.Context(), rq(&playv1.SetCombatantHiddenRequest{
 				CampaignId: rt.campaign, EncounterId: rt.encounterOf(rt.master).GetId(), CombatantId: target, IdempotencyKey: newKey(), Hidden: true,
 			})))
 		})
 	})
 	t.Run("the target goes behind walls", func(t *testing.T) {
-		walled = passedRead(t, func(rt *rollsTable, target string) {
+		walled = passedRead(t, use, func(rt *rollsTable, target string) {
 			rt.placeForced(rt.master, rt.encounterOf(rt.master).GetId(), placement{target, 19, 3})
 		})
 	})
@@ -162,7 +205,7 @@ func TestARefusedReadiedAnswerReadsTheSameWhateverTookTheTarget(t *testing.T) {
 	// A target that leaves the fight ends the question as it leaves, so the refusal is of a question that is gone: it is not compared.
 	// It leaves on its own turn, so the fight reads as one turn later.
 	t.Run("the target leaves the fight", func(t *testing.T) {
-		left = passedReadAfterLeaving(t)
+		left = passedReadAfterLeaving(t, use)
 	})
 	for what, got := range left {
 		if got != hidden[nextTurn+what] {
