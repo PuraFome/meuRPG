@@ -5276,6 +5276,9 @@ message TargetAtDistance {
   RollMode roll_mode = 2;
   repeated AdvantageSource sources = 3;
   bool critical_on_hit = 4;
+  // The master's alone: from this distance the attack is a throw and rolls the thrown dice, the attack's
+  // `Attack.app_figure`, as TargetInReach.thrown_figure.
+  bool thrown_figure = 5;
 }
 
 // AttackTargets lists the targets one attack can choose.
@@ -5375,8 +5378,9 @@ message TargetInReach {
   // touch reach; an NPC's weapons are the master's alone (RN-20).
   repeated WeaponChoice weapon_choices = 16;
 
-  // The master's alone: for this target the attack is a throw (past its melee reach, on a map) and rolls the thrown
-  // dice, the attack's `Attack.app_figure`. Set for an attack that has a second figure.
+  // The master's alone: for this target the attack is a throw (past its melee reach) and rolls the thrown dice, the
+  // attack's `Attack.app_figure`. Set for an attack that has a second figure. Without a map it is the one of the distance
+  // taken when nothing is said; `at_distance` has one for each distance.
   bool thrown_figure = 17;
 }
 

@@ -15580,6 +15580,9 @@ type TargetAtDistance struct {
 	RollMode      RollMode               `protobuf:"varint,2,opt,name=roll_mode,json=rollMode,proto3,enum=meurpg.play.v1.RollMode" json:"roll_mode,omitempty"`
 	Sources       []*AdvantageSource     `protobuf:"bytes,3,rep,name=sources,proto3" json:"sources,omitempty"`
 	CriticalOnHit bool                   `protobuf:"varint,4,opt,name=critical_on_hit,json=criticalOnHit,proto3" json:"critical_on_hit,omitempty"`
+	// The master's alone: from this distance the attack is a throw and rolls the thrown dice, the attack's
+	// `Attack.app_figure`, as TargetInReach.thrown_figure.
+	ThrownFigure  bool `protobuf:"varint,5,opt,name=thrown_figure,json=thrownFigure,proto3" json:"thrown_figure,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -15638,6 +15641,13 @@ func (x *TargetAtDistance) GetSources() []*AdvantageSource {
 func (x *TargetAtDistance) GetCriticalOnHit() bool {
 	if x != nil {
 		return x.CriticalOnHit
+	}
+	return false
+}
+
+func (x *TargetAtDistance) GetThrownFigure() bool {
+	if x != nil {
+		return x.ThrownFigure
 	}
 	return false
 }
@@ -15845,8 +15855,9 @@ type TargetInReach struct {
 	// SpellTargets entry of such a spell. A player reads the weapons of the player characters in
 	// touch reach; an NPC's weapons are the master's alone (RN-20).
 	WeaponChoices []*WeaponChoice `protobuf:"bytes,16,rep,name=weapon_choices,json=weaponChoices,proto3" json:"weapon_choices,omitempty"`
-	// The master's alone: for this target the attack is a throw (past its melee reach, on a map) and rolls the thrown
-	// dice, the attack's `Attack.app_figure`. Set for an attack that has a second figure.
+	// The master's alone: for this target the attack is a throw (past its melee reach) and rolls the thrown dice, the
+	// attack's `Attack.app_figure`. Set for an attack that has a second figure. Without a map it is the one of the distance
+	// taken when nothing is said; `at_distance` has one for each distance.
 	ThrownFigure  bool `protobuf:"varint,17,opt,name=thrown_figure,json=thrownFigure,proto3" json:"thrown_figure,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -35130,12 +35141,13 @@ const file_meurpg_play_v1_combat_proto_rawDesc = "" +
 	"\x14AttackDistanceOption\x12:\n" +
 	"\bdistance\x18\x01 \x01(\x0e2\x1e.meurpg.play.v1.AttackDistanceR\bdistance\x12\x17\n" +
 	"\afrom_ft\x18\x02 \x01(\x05R\x06fromFt\x12\x13\n" +
-	"\x05to_ft\x18\x03 \x01(\x05R\x04toFt\"\xe8\x01\n" +
+	"\x05to_ft\x18\x03 \x01(\x05R\x04toFt\"\x8d\x02\n" +
 	"\x10TargetAtDistance\x12:\n" +
 	"\bdistance\x18\x01 \x01(\x0e2\x1e.meurpg.play.v1.AttackDistanceR\bdistance\x125\n" +
 	"\troll_mode\x18\x02 \x01(\x0e2\x18.meurpg.play.v1.RollModeR\brollMode\x129\n" +
 	"\asources\x18\x03 \x03(\v2\x1f.meurpg.play.v1.AdvantageSourceR\asources\x12&\n" +
-	"\x0fcritical_on_hit\x18\x04 \x01(\bR\rcriticalOnHit\"\xc6\x01\n" +
+	"\x0fcritical_on_hit\x18\x04 \x01(\bR\rcriticalOnHit\x12#\n" +
+	"\rthrown_figure\x18\x05 \x01(\bR\fthrownFigure\"\xc6\x01\n" +
 	"\rAttackTargets\x12\x1d\n" +
 	"\n" +
 	"attack_key\x18\x01 \x01(\tR\tattackKey\x127\n" +
