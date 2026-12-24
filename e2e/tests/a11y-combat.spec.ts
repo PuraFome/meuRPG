@@ -2610,7 +2610,7 @@ async function scanBonusDieDamageScreens(browser: Browser, colorScheme: 'light' 
 
     await openSessionPage(m, campaignId);
     const waiting = () => m.locator('app-pending-damages').getByRole('group', { name: /^Dano de Pensantus em / }).first();
-    await scanWidths(m, 'O dano com o dado a mais, visto pelo mestre', waiting);
+    await scanWidths(m, 'O dano que o mestre espera de quem joga', waiting);
   } finally {
     if (campaignId) {
       await endOpenSessionRPC(m, campaignId);

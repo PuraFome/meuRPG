@@ -1536,7 +1536,7 @@ async function scanMendingScreens(browser: Browser, colorScheme: 'light' | 'dark
     await sheet.getByRole('button', { name: 'Fechar' }).last().click();
 
     await m.locator('app-casting-panel').getByRole('button', { name: 'Concluir conjuração de Consertar' }).click();
-    const log = () => p.locator('app-casting-panel').locator('.casting__log li').filter({ hasText: 'Relógio' });
+    const log = () => p.locator('app-casting-panel').locator('.casting__log li').filter({ hasText: /Relógio recuperou \d+ PV/ });
     await expect(log()).toBeVisible();
     await scanWidths(p, 'Consertar, o resultado', log, async () => {
       await openSheetTab(p);
