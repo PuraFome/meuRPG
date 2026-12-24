@@ -394,9 +394,11 @@ func (w *world) buildCombat() {
 			{CharacterId: w.hiddenNPC.GetId()},
 			{CharacterId: w.bandit.GetId()},
 		},
+		// The request's one switch says shown: each kind is hidden by its own.
+		MonstersHidden: &revealed,
 		Monsters: []*playv1.MonsterGroup{
-			{CreatureKey: "monster:goblin", Count: 2, Name: w.secrets.marker("mon-group")},
-			{CreatureKey: dragonKey, Count: 1, Name: w.secrets.marker("dragon-name")},
+			{CreatureKey: "monster:goblin", Count: 2, Name: w.secrets.marker("mon-group"), Hidden: new(true)},
+			{CreatureKey: dragonKey, Count: 1, Name: w.secrets.marker("dragon-name"), Hidden: new(true)},
 		},
 	}))).GetEncounter()
 	w.secrets.add(&canary{needle: "monster:goblin", kind: "monster-key"})
