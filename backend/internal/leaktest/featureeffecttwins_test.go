@@ -1,0 +1,105 @@
+package leaktest
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
+	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+)
+
+// The lasting effect of a feature on a target that is immune to one of its conditions, against the same effect on a
+// target it holds (#869). The skeleton is immune to poison, which only its owner and the master read: an effect of
+// Prone and Poisoned gives it nothing, and an effect of Prone alone holds it. The attacker's player, another player and
+// the table screen read the two the same; the master reads which is which.
+
+// effectRead is what a table reads after the answer: by player, the skeleton's conditions, chips and cards and the
+// rider's line; and the table screen.
+type effectRead struct {
+	reads  map[string]string
+	master []string // the skeleton's conditions as the master reads them
+}
+
+func readFeatureEffect(t *testing.T, conditions []string, audience rulesv1.TableEffectAudience) effectRead {
+	t.Helper()
+	rt := newRollsTableWith(t, func(rt *rollsTable) {
+		key := rt.tableRaceOf(torenRaceName, featureVenomName, []*rulesv1.TableEffect{{
+			Type: "hit_rider", Frequency: "each_hit", Lasts: "end_of_holder_turn",
+			HitEffect: &rulesv1.TableSpellEffect{Conditions: conditions, Visibility: audience},
+		}})
+		rt.changeToren(func(f *charactersv1.FullSheet) { f.RaceKey = key })
+	})
+	rt.toTurn(labelToren)
+	rt.torenDamages(t, rt.caio, rt.torenHits(t))
+	rt.encounter = rt.encounterOf(rt.master)
+	mine := rt.featureOffersOf(rt.caio)
+	if len(mine) != 1 {
+		t.Fatalf("Caio's offers = %v, want one", mine)
+	}
+	must(rt.caio.combat.UseHitRider(t.Context(), rq(&playv1.UseHitRiderRequest{
+		CampaignId: rt.campaign, EncounterId: rt.encounter.GetId(), RiderId: mine[0].GetId(), Choice: playv1.HitRiderChoice_HIT_RIDER_CHOICE_APPLY, IdempotencyKey: newKey(),
+	})))
+	skeleton := func(p *person) *playv1.Combatant {
+		for _, c := range rt.encounterOf(p).GetCombatants() {
+			if c.GetId() == rt.ids["Esqueleto"] {
+				return c
+			}
+		}
+		t.Fatalf("%s does not see the skeleton", p.name)
+		return nil
+	}
+	out := effectRead{reads: map[string]string{}, master: skeleton(rt.master).GetConditions()}
+	for _, p := range []*person{rt.caio, rt.ana} {
+		c := skeleton(p)
+		var s []string
+		s = append(s, c.GetConditions()...)
+		s = append(s, c.GetConditionNamesPt()...)
+		for _, l := range c.GetEffectLabels() {
+			s = append(s, "chip "+l.GetTextPt())
+		}
+		for _, card := range c.GetEffects() {
+			s = append(s, "card "+card.GetSourceKey())
+		}
+		for _, l := range rt.saveLines(p) {
+			h := l.GetHitRider()
+			s = append(s, h.GetChoice().String(), h.GetResult().String(), h.GetSourceNamePt(), "reason "+h.GetNoEffectPt())
+		}
+		out.reads[p.name] = strings.Join(s, "\n")
+	}
+	screen := must(rt.master.screen.GetTableScreen(t.Context(), rq(&playv1.GetTableScreenRequest{CampaignId: rt.campaign})))
+	var s []string
+	for _, c := range screen.GetStage().GetCombat().GetOrder() {
+		s = append(s, c.String())
+	}
+	out.reads["screen"] = strings.Join(append(s, screen.GetStage().GetCombat().GetLog()...), "\n")
+	return out
+}
+
+func TestAFeaturesEffectOnAnImmuneTargetReadsAsAnyOther(t *testing.T) {
+	for name, audience := range map[string]rulesv1.TableEffectAudience{
+		"public": rulesv1.TableEffectAudience_TABLE_EFFECT_AUDIENCE_PUBLIC,
+		"owner":  rulesv1.TableEffectAudience_TABLE_EFFECT_AUDIENCE_OWNER,
+	} {
+		t.Run(name, func(t *testing.T) {
+			immune := readFeatureEffect(t, []string{"condition:prone", "condition:poisoned"}, audience)
+			held := readFeatureEffect(t, []string{"condition:prone"}, audience)
+			if slices.Contains(immune.master, "condition:prone") || !slices.Contains(held.master, "condition:prone") {
+				t.Fatalf("the master reads %v and %v: the positive control", immune.master, held.master)
+			}
+			public := audience == rulesv1.TableEffectAudience_TABLE_EFFECT_AUDIENCE_PUBLIC
+			for who, got := range immune.reads {
+				if got != held.reads[who] {
+					t.Errorf("%s reads of the immune target:\n%s\nand of the other:\n%s", who, got, held.reads[who])
+				}
+				if who != "screen" && strings.Contains(got, "condition:prone") != public {
+					t.Errorf("%s reads prone = %v, want %v: the positive control", who, !public, public)
+				}
+			}
+			if immune.reads["screen"] == "" {
+				t.Error("the table screen reads nothing of the combat: the positive control")
+			}
+		})
+	}
+}

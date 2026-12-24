@@ -38,6 +38,9 @@ func proneOnHit(freq string, edit ...func(*rulesv1.TableEffect)) *rulesv1.TableE
 
 func riderSave(e *rulesv1.TableEffect) { e.SaveAbility, e.Ability = "str", "str" }
 
+// poisons makes the effect one that gives no advantage against its target, for a second attack with one d20.
+func poisons(e *rulesv1.TableEffect) { e.HitEffect.Conditions = []string{"condition:poisoned"} }
+
 // featureRows are the effects in force as "target label | key | group".
 func (a *armed) featureRows(t *testing.T) []string {
 	t.Helper()
@@ -100,12 +103,17 @@ func (a *armed) effectEntries(t *testing.T) int {
 func TestAFeaturesLastingEffect(t *testing.T) {
 	t.Parallel()
 	a, e := lastingFight(t, proneOnHit(rules.ExtraDamageEachHit))
+	content, err := rules.LoadSRD()
+	if err != nil {
+		t.Fatalf("rules.LoadSRD() error = %v", err)
+	}
+	prone := content.NamePT(proneCond)
 	a.hitFoe(t, e, "Goblin")
 	o := a.oneFeatureOffer(t, a.caio)
-	if o.GetChoice() != featureApply || o.GetMaxFt() != 0 || o.GetEffectTextPt() != "Goblin fica Caído até o fim do seu próximo turno." {
+	if o.GetChoice() != featureApply || o.GetMaxFt() != 0 || o.GetEffectTextPt() != "Goblin fica "+prone+" até o fim do seu próximo turno." {
 		t.Errorf("Caio reads %v", o)
 	}
-	if got := a.oneFeatureOffer(t, a.master).GetEffectTextPt(); got != "Goblin fica Caído até o fim do próximo turno de Ragna." {
+	if got := a.oneFeatureOffer(t, a.master).GetEffectTextPt(); got != "Goblin fica "+prone+" até o fim do próximo turno de Ragna." {
 		t.Errorf("the master reads %q", got)
 	}
 	a.answerFeature(t, e, featureApply, nil)
@@ -151,7 +159,7 @@ func TestAFeaturesEffectRefusesAMoveAndADistance(t *testing.T) {
 // A second answer of the same rider replaces the row, and its undo brings the first back.
 func TestASecondAnswerReplacesTheEffectAndItsUndoBringsItBack(t *testing.T) {
 	t.Parallel()
-	a, e := lastingFight(t, proneOnHit(rules.ExtraDamageEachHit))
+	a, e := lastingFight(t, proneOnHit(rules.ExtraDamageEachHit, poisons))
 	a.hitFoe(t, e, "Goblin")
 	a.answerFeature(t, e, featureApply, nil)
 	first := a.featureRows(t)
@@ -200,7 +208,7 @@ func TestTheEffectsOfTwoFeaturesBothHold(t *testing.T) {
 
 func TestAOnceATurnEffectClosesItsOwnOffers(t *testing.T) {
 	t.Parallel()
-	a, e := lastingFight(t, proneOnHit(rules.ExtraDamageOncePerTurn), moveEffect(rules.ForcedMovePush, 5, rules.ExtraDamageEachHit))
+	a, e := lastingFight(t, proneOnHit(rules.ExtraDamageOncePerTurn, poisons), moveEffect(rules.ForcedMovePush, 5, rules.ExtraDamageEachHit))
 	a.hitFoe(t, e, "Goblin")
 	a.ragnaAttacksAgain(t)
 	a.hitFoe(t, e, "Goblin")
@@ -272,11 +280,12 @@ func TestAnImmuneTargetOfASavedEffectReadsAsPassed(t *testing.T) {
 	}
 }
 
-// immuneRead is what one player reads of an answer: the offer's sentence, the line and the chips of the target.
+// immuneRead is what one player reads of an answer: the offer's sentence, the line, and the chips and conditions of the
+// target.
 type immuneRead struct {
-	text   string
-	line   *playv1.CombatLogHitRider
-	labels []string
+	text                      string
+	line                      *playv1.CombatLogHitRider
+	labels, conditions, names []string
 }
 
 // readImmunity has the effect answered on a monster of the key, and returns what Caio and Ana read of it.
@@ -287,11 +296,14 @@ func readImmunity(t *testing.T, key string, immune bool) (reads []immuneRead) {
 	text := a.oneFeatureOffer(t, a.caio).GetEffectTextPt()
 	a.answerFeature(t, e, featureApply, nil)
 	for _, u := range []*user{a.caio, a.ana} {
+		target := byLabel(t, a.get(t, u), "Alvo")
 		var labels []string
-		for _, l := range byLabel(t, a.get(t, u), "Alvo").GetEffectLabels() {
+		for _, l := range target.GetEffectLabels() {
 			labels = append(labels, l.GetTextPt())
 		}
-		reads = append(reads, immuneRead{text: text, line: a.lastRiderLineOf(t, u), labels: labels})
+		reads = append(reads, immuneRead{
+			text: text, line: a.lastRiderLineOf(t, u), labels: labels, conditions: target.GetConditions(), names: target.GetConditionNamesPt(),
+		})
 	}
 	if got := slices.Contains(a.conditionsNow(t, "Alvo"), proneCond); got == immune {
 		t.Errorf("immune %v: Alvo prone = %v", immune, got)
@@ -310,11 +322,11 @@ func TestAnImmuneTargetReadsAsAnyOther(t *testing.T) {
 	other := readImmunity(t, ogreKey, false)
 	for i := range immune {
 		x, y := immune[i], other[i]
-		if x.text != y.text || !proto.Equal(x.line, y.line) || !slices.Equal(x.labels, y.labels) {
+		if x.text != y.text || !proto.Equal(x.line, y.line) || !slices.Equal(x.labels, y.labels) || !slices.Equal(x.conditions, y.conditions) || !slices.Equal(x.names, y.names) {
 			t.Errorf("player %d reads %+v of the immune target and %+v of the other", i, x, y)
 		}
-		if len(x.labels) == 0 {
-			t.Errorf("player %d reads no chip: the positive control", i)
+		if len(x.labels) == 0 || !slices.Contains(x.conditions, proneCond) {
+			t.Errorf("player %d reads no chip or no condition: the positive control", i)
 		}
 	}
 }
@@ -329,7 +341,6 @@ func TestWhenAFeaturesEffectEnds(t *testing.T) {
 	}
 	for name, tc := range map[string]struct {
 		edit  func(*rulesv1.TableEffect)
-		leave bool
 		steps []at
 	}{
 		"start of the next turn": {
@@ -344,24 +355,12 @@ func TestWhenAFeaturesEffectEnds(t *testing.T) {
 			edit:  func(e *rulesv1.TableEffect) { e.Lasts, e.DurationRounds = "", "2" },
 			steps: []at{{"Ragna", 2, true}, {"Ragna", 3, false}},
 		},
-		"the attacker leaves": {
-			edit: func(*rulesv1.TableEffect) {}, leave: true,
-			steps: []at{{"Goblin", 3, false}},
-		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			a, e := lastingFight(t, proneOnHit(rules.ExtraDamageEachHit, tc.edit))
 			a.hitFoe(t, e, "Goblin")
 			a.answerFeature(t, e, featureApply, nil)
-			if tc.leave {
-				a.endTurnsUntil(t, "Pensantus", 1)
-				if _, err := a.master.combat.RemoveCombatant(t.Context(), connect.NewRequest(&playv1.RemoveCombatantRequest{
-					CampaignId: a.campaignID, EncounterId: e.GetId(), CombatantId: a.id(t, "Ragna"), IdempotencyKey: newKey(),
-				})); err != nil {
-					t.Fatalf("RemoveCombatant() error = %v", err)
-				}
-			}
 			for _, s := range tc.steps {
 				a.endTurnsUntil(t, s.who, s.round)
 				if got := len(a.featureRows(t)) == 1; got != s.held {

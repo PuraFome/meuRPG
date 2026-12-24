@@ -179,33 +179,80 @@ func vampirePush(t *testing.T, effect func() []*rulesv1.TableEffect) (*armed, *p
 	return a, e
 }
 
-// A push through Spike Growth, which hurts for each square crossed and asks no save, is not undone.
-func TestAPushThroughSpikeGrowthIsNotUndone(t *testing.T) {
-	t.Parallel()
+// spikedFight is a Ragna whose race has the move and who carries the weapon, hitting the Goblin at the column beside
+// the Spike Growth of a Pensantus who went first. The spikes' 20 ft reach the columns 5 to 13 of the Goblin's row.
+func spikedFight(t *testing.T, move *rulesv1.TableEffect, weapon string, goblinCol int32) (*cave, *playv1.Encounter) {
+	t.Helper()
 	a := newArmedWith(t, func(a *armed) {
-		race := riderRace(t, a, moveEffect(rules.ForcedMovePush, 10, rules.ExtraDamageEachHit))
-		a.toren = a.caio.hero(t, a.campaignID, "Ragna", "class:fighter", race, 5, abilities(16, 13, 14, 10, 10), []string{greataxe}, nil)
+		race := riderRace(t, a, move)
+		a.toren = a.caio.hero(t, a.campaignID, "Ragna", "class:fighter", race, 5, abilities(16, 13, 14, 10, 10), []string{greataxe, shortbowKey}, nil)
 		a.pens = a.ana.caster(t, a.campaignID, "Pensantus", "class:druid", "race:human", 3, abilities(10, 14, 12, 10, 16),
 			nil, nil, nil, []string{spikeGrowthKey})
 		a.bri = a.bia.hero(t, a.campaignID, "Brisa", "class:fighter", "race:human", 2, abilities(10, 16, 14, 10, 8), []string{rapier}, nil)
 		a.goblin = a.master.npc(t, a.campaignID, "Goblin", 60, 12)
 	})
-	p := sturdyPlan(a, 4)
+	p := sturdyPlan(a, goblinCol)
 	p.players = map[string]int32{"Pensantus": 20, "Ragna": 18, "Brisa": 1}
 	e := a.start(t, p)
 	c := &cave{armed: a}
-	// The spikes' 20 ft reach the columns 5 to 13 of the Goblin's row: not the square it stands on.
 	c.mustCastArea(t, a.ana, "Pensantus", spikeGrowthKey, slotOfLevel(2), at(9, 3), nil)
 	a.mustEndTurn(t, a.ana, e)
-	w := newUndoWatch(t, a)
-	a.hitFoe(t, e, "Goblin")
-	a.answerFeature(t, e, featurePush, nil)
-	// The spikes' damage, written after the answer, closes the undo chain by itself: the refusal below does not pin that the
-	// answer's own event is marked as one that reached an area.
-	if got := c.pendingDiceOf(t, "Goblin", spikeGrowthKey); len(got) != 1 {
-		t.Fatalf("damages of the spikes = %v, want one: the positive control", got)
+	pd := a.hitFor(t, a.caio, e, "Ragna", weapon, "Goblin")
+	a.mustDamage(t, a.caio, e, pd.GetId(), typedDamage(1))
+	return c, e
+}
+
+// A push or a pull through Spike Growth, which hurts for each square crossed and asks no save, is undone as a walk is:
+// the creature, the damage that waits, its line and the answer go together.
+func TestAPushThroughSpikeGrowthIsUndoneWithItsDamage(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		move, weapon string
+		col          int32
+		choice       playv1.HitRiderChoice
+	}{
+		"push": {rules.ForcedMovePush, greataxe, 4, featurePush},
+		"pull": {rules.ForcedMovePull, shortbowKey, 8, featurePull},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c, e := spikedFight(t, moveEffect(tc.move, 10, rules.ExtraDamageEachHit), tc.weapon, tc.col)
+			w := newUndoWatch(t, c.armed)
+			w.run(t, "the answer", nil, func() {
+				c.answerFeature(t, e, tc.choice, nil)
+				if got := c.pendingDiceOf(t, "Goblin", spikeGrowthKey); len(got) != 1 {
+					t.Fatalf("damages of the spikes = %v, want one: the positive control", got)
+				}
+			})
+			if got := c.pendingDiceOf(t, "Goblin", spikeGrowthKey); len(got) != 0 {
+				t.Errorf("damages of the spikes = %v after the undo, want none", got)
+			}
+		})
 	}
-	a.wantUndoRefused(t, e, w)
+}
+
+// A damage of the spikes that was rolled is undone first; the answer after it.
+func TestARolledSpikeDamageIsUndoneBeforeThePush(t *testing.T) {
+	t.Parallel()
+	c, e := spikedFight(t, moveEffect(rules.ForcedMovePush, 10, rules.ExtraDamageEachHit), greataxe, 4)
+	c.answerFeature(t, e, featurePush, nil)
+	ids := c.rowsOf(t, `SELECT id::text FROM pending_damages WHERE attack_key = $1 AND status = 'awaiting_roll'`, spikeGrowthKey)
+	if len(ids) != 1 {
+		t.Fatalf("damages of the spikes = %v, want one", ids)
+	}
+	c.mustDamage(t, c.master, e, ids[0], inAppDamage)
+	c.mustUndo(t, e) // the damage's roll
+	if got := c.pendingDiceOf(t, "Goblin", spikeGrowthKey); len(got) != 1 {
+		t.Fatalf("damages of the spikes = %v, want it waiting again", got)
+	}
+	c.mustUndo(t, e) // the answer
+	if got := c.pendingDiceOf(t, "Goblin", spikeGrowthKey); len(got) != 0 {
+		t.Errorf("damages of the spikes = %v after the answer's undo, want none", got)
+	}
+	if got := c.squareOfLabel(t, "Goblin"); got != [2]int32{4, 3} {
+		t.Errorf("the Goblin stands at %v, want (4, 3)", got)
+	}
+	c.oneFeatureOffer(t, c.caio)
 }
 
 // A push of a creature whose own area goes with it (Spirit Guardians) is not undone, even when the area catches nobody.
