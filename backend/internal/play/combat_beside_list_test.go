@@ -131,16 +131,19 @@ func TestBeside_AFallTakesThePairsOff(t *testing.T) {
 	goblinByDamage := func(t *testing.T, a *armed, e *playv1.Encounter) {
 		t.Helper()
 		a.land(t, e, a.hitFor(t, a.caio, e, "Toren", battleaxe, "Goblin").GetId())
+		a.wantBeside(t, "with the Goblin at 0", map[string][]string{"Toren": {}, "Goblin": {}})
 		if _, err := a.adjustHP(t, e, "Goblin", healHP(7)); err != nil {
 			t.Fatalf("heal the Goblin: %v", err)
 		}
 	}
 	goblinByMaster := func(t *testing.T, a *armed, e *playv1.Encounter) {
 		t.Helper()
-		for _, edit := range []func(*playv1.AdjustCombatantHitPointsRequest){damageHP(20), healHP(7)} {
-			if _, err := a.adjustHP(t, e, "Goblin", edit); err != nil {
-				t.Fatalf("AdjustCombatantHitPoints: %v", err)
-			}
+		if _, err := a.adjustHP(t, e, "Goblin", damageHP(20)); err != nil {
+			t.Fatalf("AdjustCombatantHitPoints: %v", err)
+		}
+		a.wantBeside(t, "with the Goblin at 0", map[string][]string{"Toren": {}, "Goblin": {}})
+		if _, err := a.adjustHP(t, e, "Goblin", healHP(7)); err != nil {
+			t.Fatalf("AdjustCombatantHitPoints: %v", err)
 		}
 	}
 	torenByDamage := func(t *testing.T, a *armed, e *playv1.Encounter) {

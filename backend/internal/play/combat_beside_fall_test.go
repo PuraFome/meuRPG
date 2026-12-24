@@ -1,6 +1,7 @@
 package play
 
 import (
+	"slices"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -174,6 +175,10 @@ func TestBeside_AFallByVitalsThatReleasesAHeldDamageIsSaid(t *testing.T) {
 	a.correct(t, a.pens, func(r *playv1.AdjustCharacterVitalsRequest) { r.HitPointsCurrent = new(int32(0)) })
 	if status, amount := a.pendingOf(t, pending); amount != 8 {
 		t.Fatalf("the pending damage = %s for %d, want the released 8", status, amount)
+	}
+	// The fall is the correction's: the damage it released says none of its own.
+	if said, want := a.fallsSaid(t, a.id(t, "Reator")), []string{"beside_set"}; !slices.Equal(said, want) {
+		t.Errorf("the events that say the bard fell = %v, want %v", said, want)
 	}
 	a.wantBeside(t, "with the bard at 0 hit points", map[string][]string{"Goblin": {"Toren"}})
 }

@@ -422,7 +422,7 @@ func (s *Service) settleAndTell(ctx context.Context, c *combatTx) error {
 	if err := s.settleChange(ctx, c); err != nil {
 		return err
 	}
-	if _, err := sayDropped(ctx, c, "", nil); err != nil { // who dropped in it, and at the start of a turn this let pass
+	if _, err := sayDropped(ctx, c, "", nil); err != nil { // who dropped in it
 		return err
 	}
 	if err := flushZoneLines(ctx, c); err != nil { // what a replayed action left on the map's areas

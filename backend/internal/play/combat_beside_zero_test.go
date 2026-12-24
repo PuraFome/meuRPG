@@ -71,7 +71,7 @@ func TestUndoOfAHealAndThenOfTheBlowPutsThePairsBack(t *testing.T) {
 	a.wantBeside(t, "after the undo of the heal and of the blow", map[string][]string{"Goblin": {"Toren"}})
 }
 
-func TestBeside_ACharacterThatDropsAtTheStartOfATurnLosesItsPairs(t *testing.T) {
+func TestBeside_ACharacterDroppedBySettlingAStartOfTurnDamageLosesItsPairs(t *testing.T) {
 	t.Parallel()
 	a, e := newBesideMender(t)
 	a.correct(t, a.toren, hpIs(1))
@@ -81,9 +81,9 @@ func TestBeside_ACharacterThatDropsAtTheStartOfATurnLosesItsPairs(t *testing.T) 
 	e = a.turnOf(t, "Toren")
 	a.settlePending(t, e, a.firstPending(t))
 	if got := a.vitals(t, a.toren).GetHitPointsCurrent(); got != 0 {
-		t.Fatalf("Toren has %d hit points after the turn passed, want 0", got)
+		t.Fatalf("Toren has %d hit points after the effect's damage was settled, want 0", got)
 	}
-	a.wantBeside(t, "after the fall", map[string][]string{"Goblin": {}})
+	a.wantBeside(t, "after the damage was settled", map[string][]string{"Goblin": {}})
 }
 
 func TestBeside_ATrapsDamageThatDropsACharacterLosesItsPairs(t *testing.T) {
