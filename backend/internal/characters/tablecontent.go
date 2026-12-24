@@ -320,6 +320,7 @@ func tableCreatureOf(te rules.TableEntry, b *rulesv1.TableCreature) rules.TableC
 		c.Attacks = append(c.Attacks, rules.TableCreatureAttack{
 			NamePT: a.GetNamePt(), Melee: a.GetMelee(), ReachFt: int(a.GetReachFt()), RangeFt: int(a.GetRangeFt()), LongRangeFt: int(a.GetLongRangeFt()),
 			DiceCount: int(a.GetDiceCount()), DiceSides: int(a.GetDiceSides()), DamageBonus: a.GetDamageBonus(), DamageType: a.GetDamageType(), ToHit: a.GetToHit(),
+			HitRider: tableHitRiderOf(a.GetHitRider()),
 		})
 	}
 	return c
@@ -489,39 +490,53 @@ func optionPrerequisiteOf(p *rulesv1.OptionPrerequisite) rules.TableOptionPrereq
 func tableEffectsOf(in []*rulesv1.TableEffect) []rules.Effect {
 	var out []rules.Effect
 	for _, e := range in {
-		out = append(out, rules.Effect{
-			Type: e.GetType(), Target: e.GetTarget(), Mode: e.GetMode(), Value: e.GetValue(), When: e.GetWhen(), Tags: e.GetTags(),
-			Proficiency: e.GetProficiency(), Level: e.GetLevel(), Roll: e.GetRoll(), Targets: e.GetTargets(),
-			Sense: e.GetSense(), RangeFt: int(e.GetRangeFt()), Resource: e.GetResource(), Max: e.GetMax(), Recharge: e.GetRecharge(),
-			Choice: e.GetChoice(), Count: int(e.GetCount()), From: e.GetFrom(), Economy: e.GetEconomy(), Applies: e.GetApplies(), Ability: e.GetAbility(),
-			Spells: e.GetSpells(), TextPT: e.GetTextPt(),
-			IgnoreCover: e.GetIgnoreCover(), RangeMultiplier: int(e.GetRangeMultiplier()), NoLongRangeDisadvantage: e.GetNoLongRangeDisadvantage(),
-			Except: e.GetExcept(), While: e.GetWhile(), OnlyProficient: e.GetOnlyProficient(),
-			Spell: e.GetSpell(), FromLevel: e.GetFromLevel(), Uses: e.GetUses(), AlsoWithSlot: e.GetAlsoWithSlot(), RitualOnly: e.GetRitualOnly(), CountsAsKnown: e.GetCountsAsKnown(),
-			NoMaterialComponents: e.GetNoMaterialComponents(), UsesCost: int(e.GetUsesCost()), CastLevel: int(e.GetCastLevel()), Duration: e.GetDuration(), DailyChoice: e.GetDailyChoice(),
-			Cost: e.GetCost(), CostMax: e.GetCostMax(), ValuePerPoint: e.GetValuePerPoint(), Heal: e.GetHeal(), TempHP: e.GetTempHp(),
-			Event: e.GetEvent(), Restore: e.GetRestore(), HealPercentMax: int(e.GetHealPercentMax()),
-			StateName: e.GetStateName(), DurationRounds: e.GetDurationRounds(), EndsOn: e.GetEndsOn(),
-			WeaponName: e.GetWeaponName(), AttackAbility: e.GetAttackAbility(), DamageAbility: e.GetDamageAbility(),
-			AttackBonus: int(e.GetAttackBonus()), DamageBonus: int(e.GetDamageBonus()), ReachFt: int(e.GetReachFt()),
-			AttackName: e.GetAttackName(), DamageDice: e.GetDamageDice(),
-			Line: e.GetLine(), LongRangeFt: int(e.GetLongRangeFt()),
-			ForcedMove: e.GetForcedMove(), ForcedMoveFt: int(e.GetForcedMoveFt()), SaveAbility: e.GetSaveAbility(),
-			HitEffect: tableSpellEffectOf(e.GetHitEffect()), Lasts: e.GetLasts(),
-			Magical: e.GetMagical(), Silvered: e.GetSilvered(), Adamantine: e.GetAdamantine(),
-			MaxCR: e.GetMaxCr(), MaxCRFrom: e.GetMaxCrFrom(), FormCost: e.GetFormCost(), MagicalAttacks: e.GetMagicalAttacks(), NoFly: e.GetNoFly(), NoSwim: e.GetNoSwim(),
-			GivesSlot: e.GetGivesSlot(), SpendsSlot: e.GetSpendsSlot(), RecoverMaxLevel: e.GetRecoverMaxLevel(), RecoverLevels: e.GetRecoverLevels(),
-			Rolls: e.GetRolls(), AtMost: int(e.GetAtMost()), Name: e.GetName(), Set: e.GetSet(), Cap: int(e.GetCap()),
-			Dice: e.GetDice(), DiceSides: int(e.GetDiceSides()), DamageType: e.GetDamageType(), Weapon: e.GetWeapon(),
-			Frequency: e.GetFrequency(), NoCritDoubling: e.GetNoCritDoubling(),
-			AppliesTo: e.GetAppliesTo(), SpellChange: e.GetSpellChange(),
-			DamageTypes: e.GetDamageTypes(), Kind: e.GetKind(), Conditions: e.GetConditions(), AgainstCondition: e.GetAgainstCondition(),
-			Flag: e.GetFlag(), Use: featureUseOf(e.GetUse()), Aura: tableSpellEffectOf(e.GetAura()),
-			AttackPenalty: int(e.GetAttackPenalty()), WeaponProperties: e.GetWeaponProperties(),
-			Filter: choiceFilterOf(e.GetFilter()), FromFeature: e.GetFromFeature(),
-		})
+		out = append(out, tableEffectOf(e))
 	}
 	return out
+}
+
+// tableHitRiderOf is the engine's hit_rider of a creature's attack, nil for none.
+func tableHitRiderOf(e *rulesv1.TableEffect) *rules.Effect {
+	if e == nil {
+		return nil
+	}
+	out := tableEffectOf(e)
+	return &out
+}
+
+// tableEffectOf is the engine's effect of a stored one.
+func tableEffectOf(e *rulesv1.TableEffect) rules.Effect {
+	return rules.Effect{
+		Type: e.GetType(), Target: e.GetTarget(), Mode: e.GetMode(), Value: e.GetValue(), When: e.GetWhen(), Tags: e.GetTags(),
+		Proficiency: e.GetProficiency(), Level: e.GetLevel(), Roll: e.GetRoll(), Targets: e.GetTargets(),
+		Sense: e.GetSense(), RangeFt: int(e.GetRangeFt()), Resource: e.GetResource(), Max: e.GetMax(), Recharge: e.GetRecharge(),
+		Choice: e.GetChoice(), Count: int(e.GetCount()), From: e.GetFrom(), Economy: e.GetEconomy(), Applies: e.GetApplies(), Ability: e.GetAbility(),
+		Spells: e.GetSpells(), TextPT: e.GetTextPt(),
+		IgnoreCover: e.GetIgnoreCover(), RangeMultiplier: int(e.GetRangeMultiplier()), NoLongRangeDisadvantage: e.GetNoLongRangeDisadvantage(),
+		Except: e.GetExcept(), While: e.GetWhile(), OnlyProficient: e.GetOnlyProficient(),
+		Spell: e.GetSpell(), FromLevel: e.GetFromLevel(), Uses: e.GetUses(), AlsoWithSlot: e.GetAlsoWithSlot(), RitualOnly: e.GetRitualOnly(), CountsAsKnown: e.GetCountsAsKnown(),
+		NoMaterialComponents: e.GetNoMaterialComponents(), UsesCost: int(e.GetUsesCost()), CastLevel: int(e.GetCastLevel()), Duration: e.GetDuration(), DailyChoice: e.GetDailyChoice(),
+		Cost: e.GetCost(), CostMax: e.GetCostMax(), ValuePerPoint: e.GetValuePerPoint(), Heal: e.GetHeal(), TempHP: e.GetTempHp(),
+		Event: e.GetEvent(), Restore: e.GetRestore(), HealPercentMax: int(e.GetHealPercentMax()),
+		StateName: e.GetStateName(), DurationRounds: e.GetDurationRounds(), EndsOn: e.GetEndsOn(),
+		WeaponName: e.GetWeaponName(), AttackAbility: e.GetAttackAbility(), DamageAbility: e.GetDamageAbility(),
+		AttackBonus: int(e.GetAttackBonus()), DamageBonus: int(e.GetDamageBonus()), ReachFt: int(e.GetReachFt()),
+		AttackName: e.GetAttackName(), DamageDice: e.GetDamageDice(),
+		Line: e.GetLine(), LongRangeFt: int(e.GetLongRangeFt()),
+		ForcedMove: e.GetForcedMove(), ForcedMoveFt: int(e.GetForcedMoveFt()), SaveAbility: e.GetSaveAbility(),
+		HitEffect: tableSpellEffectOf(e.GetHitEffect()), Lasts: e.GetLasts(),
+		Magical: e.GetMagical(), Silvered: e.GetSilvered(), Adamantine: e.GetAdamantine(),
+		MaxCR: e.GetMaxCr(), MaxCRFrom: e.GetMaxCrFrom(), FormCost: e.GetFormCost(), MagicalAttacks: e.GetMagicalAttacks(), NoFly: e.GetNoFly(), NoSwim: e.GetNoSwim(),
+		GivesSlot: e.GetGivesSlot(), SpendsSlot: e.GetSpendsSlot(), RecoverMaxLevel: e.GetRecoverMaxLevel(), RecoverLevels: e.GetRecoverLevels(),
+		Rolls: e.GetRolls(), AtMost: int(e.GetAtMost()), Name: e.GetName(), Set: e.GetSet(), Cap: int(e.GetCap()),
+		Dice: e.GetDice(), DiceSides: int(e.GetDiceSides()), DamageType: e.GetDamageType(), Weapon: e.GetWeapon(),
+		Frequency: e.GetFrequency(), NoCritDoubling: e.GetNoCritDoubling(),
+		AppliesTo: e.GetAppliesTo(), SpellChange: e.GetSpellChange(),
+		DamageTypes: e.GetDamageTypes(), Kind: e.GetKind(), Conditions: e.GetConditions(), AgainstCondition: e.GetAgainstCondition(),
+		Flag: e.GetFlag(), Use: featureUseOf(e.GetUse()), Aura: tableSpellEffectOf(e.GetAura()),
+		AttackPenalty: int(e.GetAttackPenalty()), WeaponProperties: e.GetWeaponProperties(),
+		Filter: choiceFilterOf(e.GetFilter()), FromFeature: e.GetFromFeature(),
+	}
 }
 
 // choiceFilterOf is the filter of a choice, nil for none.

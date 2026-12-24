@@ -28,7 +28,7 @@ import { textSource } from '../../../../core/creatures/creature-format';
 import { AttackText } from '../../../../shared/attack-text/attack-text';
 import { CreatureRiderFacts } from './creature-rider-facts';
 import { RiderFocus } from './rider-focus';
-import { decidedBy } from '../../../../core/combat/feature-rider-text';
+import { creatureName, decidedBy } from '../../../../core/combat/feature-rider-text';
 import { FeatureRiderCard } from './feature-rider-card';
 import type { FeatureRiderFlow } from './feature-rider-flow';
 
@@ -47,6 +47,7 @@ interface DrawnCard {
     readonly suffix: string;
     readonly decider: string;
     readonly from: string;
+    readonly creature: string;
   } | null;
 }
 
@@ -93,6 +94,7 @@ interface DrawnCard {
           [suffix]="hit.suffix"
           [decider]="hit.decider"
           [from]="hit.from"
+          [creature]="hit.creature"
           [noMap]="noMap()"
           [busy]="busy()"
           [sending]="feature()?.sending() === card.key"
@@ -297,7 +299,8 @@ export class HitRiderCard {
       const attacker = this.combatants().find((c) => c.id === offer.attackerId);
       const decider = decidedBy(attacker, this.combatants(), this.master());
       const from = decider ? (attacker?.label ?? '') : '';
-      return [{ key: offer.hitId, offer, hit: { offers, suffix, decider, from } }];
+      const creature = creatureName(attacker);
+      return [{ key: offer.hitId, offer, hit: { offers, suffix, decider, from, creature } }];
     });
   });
 
