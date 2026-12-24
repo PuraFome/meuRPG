@@ -7,7 +7,9 @@ import (
 
 	"google.golang.org/protobuf/proto"
 
+	mapsv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/maps/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
+	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
 )
 
 // A character that drops to 0 hit points is prone for whoever reads it in the combat, as for any condition.
@@ -29,27 +31,39 @@ func TestAFallenCharacterReadsProneAsAnyCondition(t *testing.T) {
 	}
 }
 
-// A hidden creature that falls prone is named by the combat log to the master alone: its label is in no line a player reads.
+// A trap catches two creatures and both fall; the master then hides one. The players who read the firing's line read the
+// other among the fallen, and the hidden one's label is in no line of theirs.
 func TestAHiddenCreatureThatFellIsNamedByTheLogToTheMasterAlone(t *testing.T) {
 	w := newWorld(t)
-	hidden := w.combatantOf(w.encounter, w.hiddenNPC.GetId())
-	must(w.master.lasting.AddLastingEffect(t.Context(), rq(&playv1.AddLastingEffectRequest{
-		CampaignId: w.campaign, EncounterId: w.encounter.GetId(), TargetIds: []string{hidden.GetId()}, CatalogKey: "condition:unconscious", IdempotencyKey: newKey(),
-	})))
+	ctx := t.Context()
+	seen := w.combatantOf(w.encounter, w.seenNPC.GetId())
+	dragon := slices.IndexFunc(w.encounter.GetCombatants(), func(c *playv1.Combatant) bool { return c.GetBestiaryCreatureKey() == dragonKey })
+	other := w.encounter.GetCombatants()[dragon]
+	trap := w.point(w.fogMap, mapsv1.MapPointKind_MAP_POINT_KIND_TRAP, w.secrets.public("fall-trap-name"), w.secrets.public("fall-trap-description"), 9, 9, func(r *mapsv1.CreateMapPointRequest) {
+		r.Trap = w.trapSpec()
+		r.Trap.Effect = &rulesv1.TrapEffect{Conditions: []*rulesv1.TrapCondition{{ConditionKey: "condition:unconscious"}}}
+	})
+	must(w.master.play.FireTrap(ctx, rq(&playv1.FireTrapRequest{CampaignId: w.campaign, MapId: w.fogMap, PointId: trap.GetId(), TargetIds: []string{seen.GetId(), other.GetId()}, IdempotencyKey: newKey()})))
+	must(w.master.combat.SetCombatantHidden(ctx, rq(&playv1.SetCombatantHiddenRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId(), CombatantId: other.GetId(), IdempotencyKey: newKey(), Hidden: true})))
 	log := func(p *person) *playv1.ListCombatLogResponse {
-		return must(p.combat.ListCombatLog(t.Context(), rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId()})))
+		return must(p.combat.ListCombatLog(ctx, rq(&playv1.ListCombatLogRequest{CampaignId: w.campaign, EncounterId: w.encounter.GetId()})))
 	}
-	named := false
-	for _, round := range log(w.master).GetRounds() {
-		for _, line := range round.GetEntries() {
-			named = named || slices.Contains(line.GetFell(), hidden.GetLabel())
+	fallen := func(p *person) (out []string) {
+		for _, round := range log(p).GetRounds() {
+			for _, line := range round.GetEntries() {
+				out = append(out, line.GetFell()...)
+			}
 		}
+		return out
 	}
-	if !named {
-		t.Fatalf("the master's log does not name %s as fallen, so the scan proves nothing", hidden.GetLabel())
+	if got := fallen(w.master); !slices.Contains(got, seen.GetLabel()) || !slices.Contains(got, other.GetLabel()) {
+		t.Fatalf("the master's log names %q as fallen, so the scan proves nothing", got)
+	}
+	if got := fallen(w.ana); !slices.Contains(got, seen.GetLabel()) {
+		t.Fatalf("Ana reads the falls %q, not the goblin she sees, so the scan proves nothing", got)
 	}
 	for _, p := range []*person{w.caio, w.ana} {
-		if strings.Contains(jsonOf(log(p)), hidden.GetLabel()) {
+		if strings.Contains(jsonOf(log(p)), other.GetLabel()) {
 			t.Errorf("%s reads the hidden creature's label in the log", p.name)
 		}
 	}

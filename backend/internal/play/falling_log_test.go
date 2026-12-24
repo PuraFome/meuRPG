@@ -214,3 +214,110 @@ func TestTheLineOfAnAreaSpellNamesAHiddenCreatureToTheMasterAlone(t *testing.T) 
 	}
 	check("after the reveal")
 }
+
+// fellOn are the lines u reads that name who fell, as "source change labels".
+func (a *armed) fellOn(t *testing.T, u *user, e *playv1.Encounter) []string {
+	t.Helper()
+	var out []string
+	for _, round := range a.log(t, u, e).GetRounds() {
+		for _, line := range round.GetEntries() {
+			if fell := slices.Sorted(slices.Values(line.GetFell())); len(fell) > 0 {
+				out = append(out, fmt.Sprintf("%s %s %s", line.GetEffect().GetSourceKey(), line.GetEffect().GetChange(), strings.Join(fell, ",")))
+			}
+		}
+	}
+	return out
+}
+
+// On a map with the fog, the line of an effect on several names who fell among those the viewer reads.
+func TestTheLineOfAnEffectNamesWhoFellAmongTheTargetsTheViewerReads(t *testing.T) {
+	t.Parallel()
+	for name, targets := range map[string][]string{"seen first": {"Escudeiro", "Goblin 1"}, "seen last": {"Goblin 1", "Escudeiro"}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newFogCave(t)
+			f.fightInSeparateTurns(t)
+			e := f.get(t, f.master)
+			f.mustAddEffect(t, e, unconsciousC, targets, nil)
+			for _, u := range []*user{f.ana, f.caio} {
+				if got, want := f.fellLines(t, u, e), []string{"EFFECT Escudeiro"}; !slices.Equal(got, want) {
+					t.Errorf("a player reads the falls %q, want %q", got, want)
+				}
+			}
+			if got, want := f.fellLines(t, f.master, e), []string{"EFFECT Escudeiro,Goblin 1"}; !slices.Equal(got, want) {
+				t.Errorf("the master reads the falls %q, want %q", got, want)
+			}
+		})
+	}
+}
+
+// On a map with the fog, the damage the master applies later names a character on the line that opened it.
+func TestOnAFogMapTheDamageAppliedLaterNamesWhoFell(t *testing.T) {
+	t.Parallel()
+	t.Run("an effect's", func(t *testing.T) {
+		t.Parallel()
+		f := newFogCave(t)
+		f.fightInSeparateTurns(t)
+		e := f.get(t, f.master)
+		f.correct(t, f.toren, hpIs(1))
+		f.mustAddEffect(t, e, "effect:web-fire", []string{"Toren"}, f.rounds(t, 9, "Pensantus"))
+		f.turnOf(t, "Pensantus")
+		e = f.turnOf(t, "Toren")
+		f.settlePending(t, e, f.firstPending(t))
+		f.wantFell(t, e, "EFFECT Toren")
+	})
+	t.Run("an area's", func(t *testing.T) {
+		t.Parallel()
+		c := newFogCaveWith(t, druidCave(t)).cave
+		e := c.zoneFight(t)
+		c.correct(t, c.pens, hpIs(1))
+		c.mustCastArea(t, c.caio, "Toren", moonbeamKey, slotOfLevel(2), at(12, 7), nil)
+		if _, err := c.endTurnRaw(t, c.master, c.get(t, c.master), false); err != nil {
+			t.Fatalf("EndTurn() error = %v", err)
+		}
+		w := c.windowOf(t, c.ana, playv1.ReactionKind_REACTION_KIND_EFFECT_SAVE)
+		if w == nil {
+			t.Fatal("the wizard's player is not asked the save of the beam")
+		}
+		if _, err := c.rollEffectSave(t, c.ana, c.get(t, c.master), w.GetId(), effectSaveFace(1)); err != nil {
+			t.Fatalf("RollEffectSave() error = %v", err)
+		}
+		c.settlePending(t, e, c.firstPending(t))
+		c.wantFell(t, e, "EFFECT Pensantus")
+	})
+}
+
+// The fall is on the line of the effect that caused it, not on a line of what the fall ended or left behind.
+func TestTheFallIsOnTheLineOfItsCause(t *testing.T) {
+	t.Parallel()
+	for spell, on := range map[string]string{"spell:bless": "Toren", "spell:haste": "Pensantus"} {
+		t.Run(spell, func(t *testing.T) {
+			t.Parallel()
+			a := newCasters(t)
+			e := a.closeFight(t)
+			a.mustAddEffect(t, e, spell, []string{on}, func(r *playv1.AddLastingEffectRequest) { r.CasterId = a.id(t, "Pensantus") })
+			a.mustAddEffect(t, e, unconsciousC, []string{"Pensantus"}, nil)
+			want := []string{unconsciousC + " COMBAT_LOG_EFFECT_CHANGE_ADDED Pensantus"}
+			for _, u := range []*user{a.master, a.ana} {
+				if got := a.fellOn(t, u, e); !slices.Equal(got, want) {
+					t.Errorf("the falls are on %q, want %q", got, want)
+				}
+			}
+		})
+	}
+}
+
+// A change whose own event is no line gives the fall to the line of its cause.
+func TestAChangeWithNoLineOfItsOwnPutsTheFallOnTheLineOfItsCause(t *testing.T) {
+	t.Parallel()
+	for kind, takes := range map[string]bool{
+		eventLastingAdded: true, eventLastingChanged: true, eventLastingSaved: true, eventLastingTriggered: true,
+		eventZoneTriggered: true, eventHitRider: true,
+		eventLastingEnded: false, eventConditionsSet: false, eventTurnEnded: false, eventExhaustion: false,
+	} {
+		c := &combatTx{kind: eventTurnEnded, fell: []string{"who"}}
+		if got := len(c.takeFall(kind, actionEvent{}).Fell) > 0; got != takes {
+			t.Errorf("the line %s takes the fall: %v, want %v", kind, got, takes)
+		}
+	}
+}
