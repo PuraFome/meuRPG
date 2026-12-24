@@ -234,7 +234,7 @@
   }
 }
 
-// "Começar este combate": the monsters of the saved encounter, read only, with how they start.
+// The monsters' hit points.
 .mon__hint {
   margin: 6px 0 0;
   font-size: var(--mr-font-14);
@@ -247,32 +247,6 @@
   flex-direction: column;
   gap: var(--mr-space-3);
   margin-top: var(--mr-space-3);
-}
-
-.pick__rows {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.pick__row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--mr-space-3);
-  padding: var(--mr-space-2) 0;
-  border-top: 1px solid var(--mr-rule);
-}
-
-.pick__name {
-  flex: 1 1 140px;
-  min-width: 0;
-  font-family: var(--mr-font-display);
-  font-size: var(--mr-font-20);
-  font-weight: 700;
-  overflow-wrap: anywhere;
 }
 
 // "Como este combate é jogado" (RN-25): the two radio cards and, under "Sem mapa", the one line that says why.

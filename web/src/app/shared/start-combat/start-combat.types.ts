@@ -10,7 +10,7 @@ export interface CombatMapInfo {
   readonly rows: number;
 }
 
-/** One kind of creature of a saved encounter, as the dialog lists it (read only: the encounter is the page's). */
+/** One kind of creature of a saved encounter, as the point keeps it: the dialog's numbers never change it. */
 export interface SavedMonsters {
   readonly key: string;
   readonly namePt: string;
@@ -42,11 +42,4 @@ export interface StartCombatData {
   readonly inFight?: readonly string[];
   /** "Começar este combate": the monsters of a saved encounter come in with the party. */
   readonly saved?: SavedStart;
-}
-
-/** One kind of creature picked from the bestiary inside the dialog. */
-export interface PickedMonster {
-  readonly key: string;
-  readonly namePt: string;
-  readonly count: number;
 }

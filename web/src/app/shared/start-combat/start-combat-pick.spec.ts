@@ -11,7 +11,7 @@ import { TableRulesClient } from '../../core/campaigns/table-rules';
 import { CombatClient } from '../../core/combat/combat-client';
 import { encounter } from '../../core/combat/combat-testing';
 import { CreaturesClient } from '../../core/creatures/creatures-client';
-import { FakeCreaturesClient, flat } from '../../core/creatures/creatures-testing';
+import { FakeCreaturesClient } from '../../core/creatures/creatures-testing';
 import { BANDIT } from '../../core/encounters/encounters-testing';
 import { RosterClient } from '../../core/maps/roster-client';
 import { CreaturePick } from '../creature-pick/creature-pick';
