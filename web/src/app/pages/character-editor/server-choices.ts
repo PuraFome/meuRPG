@@ -192,6 +192,7 @@ export class ServerChoices<T = ChoicesPreviewVm> {
   }
 
   private land(res: T, key: string): void {
+    this.failed.set(false);
     this.landedVersion = this.version;
     this.landedRequest = { key: this.versionKey, stamp: this.stamp };
     this.sameInput = this.landedKey === null || this.landedKey === key;

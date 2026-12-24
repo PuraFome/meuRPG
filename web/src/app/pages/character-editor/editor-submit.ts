@@ -190,8 +190,9 @@ export class EditorSubmit {
     if (restSame && (gone.length === 0 || this.levelsNow() !== seen.levels)) {
       return true;
     }
-    // Nothing to lead to when the increase is not on the sheet any more.
-    const nothingToShow = gone.length > 0 && (restSame || increases.length === 0);
+    // Nothing to lead to when the increase is not on the sheet any more and no other one waits for its pick.
+    const oneWaits = increases.some((b) => !after.has(b.choice.key));
+    const nothingToShow = gone.length > 0 && !oneWaits && (restSame || increases.length === 0);
     h.saving.state.set({
       status: 'error',
       message: nothingToShow
