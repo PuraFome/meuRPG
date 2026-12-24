@@ -1700,8 +1700,8 @@ type EffectSavePrompt struct {
 	// its player and stays true for the master. While a d20 of this save waits for a question the flag
 	// stays as it is, and the player's skip is refused until the question is answered.
 	Skippable bool `protobuf:"varint,15,opt,name=skippable,proto3" json:"skippable,omitempty"`
-	// The save is the one an area a spell keeps on the map asks (Moonbeam, Spirit Guardians, Cloudkill,
-	// Web, Grease, Entangle): `effect_id` is then the zone's id. `zone_reason` is "zone_enter" (the creature came
+	// The save is the one an area a spell keeps asks (Moonbeam, Spirit Guardians, Cloudkill, Web, Grease,
+	// Entangle, Stinking Cloud, Flaming Sphere, and Wall of Fire at its cast): `effect_id` is then the zone's id. `zone_reason` is "zone_enter" (the creature came
 	// in, the first time on this turn), "zone_start" (it began its turn inside), "zone_cast" (it stood in the area
 	// when the spell was cast), "zone_end" (it ended its turn inside) or "zone_ram" (the sphere was run into it).
 	ZoneId     string `protobuf:"bytes,16,opt,name=zone_id,json=zoneId,proto3" json:"zone_id,omitempty"`

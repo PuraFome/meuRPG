@@ -65,7 +65,8 @@ const (
 	// The target of the grapple of a creature's hit is bigger than the attack's text takes (SRD 5.1, "Monsters").
 	MasterRule_MASTER_RULE_ATTACK_GRAPPLE_SIZE MasterRule = 13
 	// The creature already holds as many as the attack takes, so it cannot use it on another target (SRD 5.1,
-	// "Monsters"). Asked at the attack roll.
+	// "Monsters"). Asked at the attack roll, and again when the grapple is applied (UseHitRider) if another hold of
+	// the attack was made after that roll.
 	MasterRule_MASTER_RULE_ATTACK_ALREADY_HOLDS MasterRule = 14
 )
 

@@ -23,7 +23,7 @@ const hitDamage = `\d+(?: \([0-9d +\-]+\))? [a-z]+ damage`
 var (
 	hitFigureRe      = regexp.MustCompile(`,? (?:or )?` + figureRe.String() + `(?: to make a melee attack)?`)
 	hitDamageChainRe = regexp.MustCompile(`^` + hitDamage + `(?: in melee)?(?:,? plus ` + hitDamage + `)*`)
-	// hitSaveRes are the words of the saving throw the plan holds; hitConditionWords the words that give its condition.
+	// hitSaveRes are the words of the saving throw the plan holds; cutHitCondition takes out the words that give its condition.
 	hitSaveRes = []*regexp.Regexp{
 		regexp.MustCompile(`(?:[Tt]he target )?must (?:succeed on|make)(?: on)? a DC \d+ [A-Z][a-z]+ saving throw`),
 		regexp.MustCompile(`,? taking ` + hitDamage + ` on a failed save, or half as much damage on a successful one`),

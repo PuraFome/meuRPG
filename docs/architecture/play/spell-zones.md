@@ -35,7 +35,7 @@ Spike Growth (`zonedef.Spikes`) catches nobody at the cast.
 Wall of Fire (`zonedef.Wall`) catches the creatures inside the wall at the cast.
 Flaming Sphere catches nobody at the cast (see [The sphere](#the-sphere)).
 Web runs `hitTarget` and `applyLastingSpell`, so the creatures inside get the web's effect.
-`createZone` keeps `plan.origin` and `plan.squares` (what `planArea` worked out, walls included), the caster's DC, the damage at the cast's slot level and the end round (`SpellEffectRounds`).
+`createZone` keeps `plan.origin` and `plan.kept()` (the squares `planArea` worked out, walls included, or the ones near a sphere), or without a map the listed creatures as `members`, with the caster's DC, the damage at the cast's slot level and the end round (`SpellEffectRounds`).
 The cast's event records every creature a catch at the cast caught, whatever its save: `made.Hits` holds one `castHit` for each, with the save of an NPC the server rolled at once (none for a creature whose save waits), and the conditions a player's character had before for Grease.
 The restraint of an NPC is in the cast's `Lasting.Effects`.
 So the hidden-creature reveal and the cast's line treat a creature that passed like one that failed.
@@ -60,6 +60,8 @@ Flaming Sphere (`NearFt` 5) covers one square and asks the creatures that end th
 - **Moving without a map.** The call names the creature hit (`rammed_id`, one the mover sees, else `not_found`), or none; `combatant_ids` is `invalid_argument`. The list becomes that creature, near, or empty.
 - **The preview.** `PreviewSpellZoneMove` answers where the move would stop (`origin`, `squares`, `near_squares`, `distance_ft`, `missing_ft`, `stopped_by_wall`, `rammed_id`) from the walls the caller knows and the creatures who moves it sees; `rammed_id` is told only when the caller sees the creature. It writes nothing, and a combat without a map has none.
 
+A creature of more than one square is read by its whole space (`zonemove.Stander.At`, a rider's is its mount's when who moves the area sees the mount): the sphere stops on no square of a creature the caster's player sees, rams the one whose space holds the picked square, and asks it one save. A cast of the sphere takes no square of such a space, and `near`, the catches and the preview read any square of it.
+
 ### Without a grid
 
 A combat without a map (`isTheatre`) has no point to choose: every cast of a zone spell lays its zone, a readied or reaction cast included.
@@ -70,11 +72,11 @@ A hidden creature the master lists stays hidden (the table rule on areas that hi
 
 `zone.inside` answers "is it in the area": the member list without a map, any square of the creature's space on one. The view, Silence and the start of a turn ask `zone.holds`, which wants the whole space in a zone with `Wholly`.
 A member that is no combatant of the fight is in no loop, so it does not count.
-The start and the end of a turn and the end of a zone work by that answer (`endsOn` takes `near` too).
+The start and the end of a turn and the end of a zone work by that answer (`catchesAtEnd` takes `near` too).
 Nothing steps, follows or drifts, and a zone with sight (fog, darkness) sets no `zonesMoved`.
 Spirit Guardians' half speed is read, not stored: `withZoneSlow` halves `EffectSpeedPct` once, for a member the zone does not spare, on the combatants the view, `SpendMovement` and `StandUp` read; no `slowInZone` effect is added.
 Spike Growth is charged by the spend (`spikesOnSpend`): the dice times the whole 5 ft of its distance, for the mover and its rider, none for a jump or a creature in the air.
-The line of that damage is written after the move's, so, as on a map, it closes the undo chain.
+The line of that damage is written after the move's and never closes the undo chain: the undo of the spend takes the damage still to roll away with it, as on a map ([A damage that waits](#a-damage-that-waits)).
 
 **The master's edit** (`SetSpellZoneMembers`, `zones_members.go`) is a keyed `write` of kind `spell_zone_members_set`, the master's alone, for a running combat without a map (on a map `THEATRE_ONLY`).
 The request carries the whole new list and `seen`, the list the master read: a `seen` that is not the zone's list of standing combatants now, or a listed creature that is not in the fight, is `ZONE_MEMBERS_CHANGED` (the second with `combatant_ids`) and writes nothing.
@@ -90,15 +92,13 @@ The turn, the action and its warning are as on a map, and no range is measured.
 The caller lists among the creatures they see, the master acting for a player's character among the ones that player sees; another ID is `not_found`, as an unknown one.
 The list replaces the zone's (a member the caller does not see is out of it, and nothing says so) and only who was not inside is caught.
 
-A creature of more than one square is read by its whole space (`zonemove.Stander.At`, a rider's is its mount's): the sphere stops on no square of a creature the caster's player sees, rams the one whose space holds the picked square, and asks it one save. A cast of the sphere takes no square of such a space, and `near`, the catches and the preview read any square of it.
-
 ## When a zone looks
 
 | Where | What it does |
 | --- | --- |
 | `zonesAfterSteps` (`zones_hooks.go`) | Called with the creatures that changed square: `moveInTx` (the mover and the creature it dragged; this also covers the master's move and a placement), `castFlow.teleport` (Misty Step's landing, `combat_teleport.go`), `pusher.enterZones` (a push by a cast or by the Open Hand technique) and the shove outcome (`shovePushes`). A mount and a dismount step the rider too (`rideWrite`), with the squares it took before the ride and after it. A step has where the creature stood and the squares it went through (the straight line for a walk, only the end for a jump or a placement; a walk, a push and a shove also say they travelled). The creature takes all the squares of its size, a rider those of its mount, and is in a zone when any of them is. A zone catches a step that comes into it: the creature has a square inside where it had none. Spike Growth counts the steps of the straight line from where it stood to where it landed on which it has a square inside; a mount or a dismount is one step, counted when the rider has a square inside after it |
 | `zonesAtTurnStart` | Called at the end of `startOfTurnEffects`: ends the zones whose round is out, moves the zones that drift, then catches every creature that starts its turn inside |
-| `zonesAtTurnEnd` | Called when a member's part of the turn ends (`closeTurnPart`), right before the saves of the effects open: both questions are then open together, in no order. It catches the creature if it stands in a zone that asks at the end of the turn: in Grease, or in reach of a Wall of Fire (`endsOn`). Its hit mark is `"<round>:<leader>:end"`, so the entry and the end of one turn each ask once |
+| `zonesAtTurnEnd` | Called when a member's part of the turn ends (`closeTurnPart`), right before the saves of the effects open: both questions are then open together, in no order. It catches the creature that a zone asking at the end of the turn holds (`catchesAtEnd`): in Grease, in reach of a Wall of Fire or near a Flaming Sphere, and without a map one listed in either group. Its hit mark is `"<round>:<leader>:end"`, so the entry and the end of one turn each ask once |
 | `followCaster` | Part of `zonesAfterSteps`: when the creature that moved owns a zone centred on it, the zone is placed on its squares and the creatures the new area covers and the old one did not are caught as if they had come in |
 | `relayZones` | A creature whose side of squares changes where it stands (Wild Shape starts or ends, or is undone) has its following zones, and its rider's, laid again in the same transaction; a form of the same size lays nothing. Who a start of a form newly covers is caught; an end and an undo catch nobody |
 
@@ -112,7 +112,7 @@ The creatures a zone lists to the screens (`occupantsFor`) are the ones inside a
 
 `catchZone` (`zones_trigger.go`) is the whole of it, in this order:
 
-1. The checks: the creature is on the map and standing; it is not spared (Spirit Guardians leaves the caster and the caster's `side` alone); the zone has not caught it on this turn (`hit_marks`, below). A restraining zone also skips a creature the spell holds or asks a save of already (`heldByZone`). The cast's catch has its own mark (`"<mark>:cast"`), so a creature caught at the cast is asked again if it leaves and comes back on that turn.
+1. The checks: the creature is on the map, or the combat has none, and standing; it is not spared (Spirit Guardians leaves the caster and the caster's `side` alone); the zone has not caught it on this turn (`hit_marks`, below). A restraining zone also skips a creature the spell holds or asks a save of already (`heldByZone`). The cast's catch has its own mark (`"<mark>:cast"`), so a creature caught at the cast is asked again if it leaves and comes back on that turn.
 2. The turn is written first: `hit_marks[creature] = "<round>:<first combatant of the turn>"`. At a turn start the mark is built from the turn that starts; in the middle of a change it is built from the encounter's current turn.
 3. The saving throw: `zoneSave` calls `spellSave` with a `link.Spell` made of the zone's save, so it is the cast's save (modes, auto-fail, Lucky, effect dice).
 4. The effect: `dealZoneDamage` rolls the dice and halves them on a pass, applies the target's resistances, immunities and vulnerabilities through `settleDamage` (the reader of an attack's damage, `settleLanding`: the target's own, the lasting effects' and Silence's thunder), and inserts an effect pending damage (`InsertEffectPendingDamage`, `effect_source_key` the spell), with the steps kept (`pending_damages.steps`) when any applied, so the master reads them in the pending damage (a hidden effect's step shows its name to the master alone, RN-10); landed by `landDamage` (an NPC or creature takes it, a character's waits for the master); `afterDamage` then opens the concentration save as for any damage. A restraining zone instead adds its `RestrainKey` effect on a failure (`restrainInZone`: `effect:web-restrained`, `effect:entangle-restrained`; both are broken by a Strength check), and a prone zone gives `condition:prone` (`knockProne`), which lasts until the creature stands up.
@@ -162,7 +162,7 @@ None of the SRD's zones deals a damage with no save at the start of a turn; a ta
 - Cloudkill drifts at the start of its caster's turn (`driftZones`): `moving.PlanPush` from the caster's stored square, `zonedef.DriftFt` (10) long, so it stops at a wall; a cloud on the caster's own square stays.
 - Moonbeam and Flaming Sphere are moved by hand with `MoveSpellZone` (`zones_move.go`), a keyed `write` of kind `spell_zone_moved` (without a map, [who is listed](#without-a-grid)); the sphere rolls and rams ([The sphere](#the-sphere)). `PreviewSpellZoneMove` answers for both.
   The picked square of either is refused only as the caller's map says (`Area.Free`), the preview's and the move's alike; the master and `by_caster` read the real map.
-  A beam picked onto a square that turns out blocked is taken and spent, and stands on the last square of `grid.Line` to it that nothing blocks; a wall the line only crosses stops nothing. The creatures the new area reaches are caught by `relocate`, the same step that follows and drifts.
+  A beam picked onto a square that turns out blocked is taken and spent, and stands on the last square of `grid.Line` to it that nothing blocks; a wall the line only crosses stops nothing; the master's move of the card spends nothing and goes onto the square. The creatures the new area reaches are caught by `relocate`, the same step that follows and drifts.
   The sphere stops on the way, at a wall the caller does not know too; `relocate` catches nobody for it, and `ramInto` asks the creature it hits.
   A wall is not moved (`failed_precondition`): the master ends it and the spell is cast again.
   A zone the caller does not read is `not_found`, as one that does not exist.
@@ -196,7 +196,7 @@ Its three effects are read where they matter, from the zones of the combat; none
 "Entirely inside" is every square of the creature that is on the map being in the sphere.
 Silence and Stinking Cloud ask it this way (`zonedef.Def.Wholly`, read by `zone.holds`); every other zone takes a creature with any square inside.
 `occupiedSquares` (`zones_silence.go`) says which squares those are; a rider's are its mount's.
-Without a map, `zone.inside` says whether the creature is listed.
+Without a map, `zone.holds` says whether the creature is listed.
 `silencedBy` says a combatant is entirely inside any Silence of the combat.
 
 - **Verbal gate.** `castFlow.checkSilence` runs right after `pickSlot`, before anything is spent.

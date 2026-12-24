@@ -55,7 +55,7 @@ func TestSpaceZonesASphereReadsTheWholeSpace(t *testing.T) {
 	if len(out.GetTargets()) != 1 || out.GetTargets()[0].GetCombatantId() != "ogre" || out.GetTargets()[0].GetDistanceFt() != 5 {
 		t.Errorf("targets = %v, want the ogre once, 5 feet away", out.GetTargets())
 	}
-	// A creature the player does not see is still reached (it may be protected), and is not named to them.
+	// A creature the player does not see is still in the plan, and is not named to them.
 	unseen := combatViewer{unseen: map[string]bool{"ogre": true}}
 	hid, err := planShown(areaInput{v: unseen, cs: cs, caster: mage, sp: sp, choice: areaChoice{origin: &grid.Square{Col: 8, Row: 5}}},
 		grid.Terrain{Grid: grid.Grid{Columns: 20, Rows: 20}})

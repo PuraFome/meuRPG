@@ -1436,9 +1436,9 @@ type CombatServiceClient interface {
 	//
 	// On a map, the picked square of any area is refused only where the caller's map says so (as in the preview): off the
 	// map, or drawn to them as a wall (a secret door is drawn as one). The master's map is the real one. Where the picked
-	// square turns out to be blocked, the move is taken, its cost is spent, and the area stands on the last square of the
-	// straight line to it that nothing blocks (its own square, if there is none). A wall the line only crosses stops no
-	// area but the sphere.
+	// square turns out to be blocked, for the caster's move (`by_caster` too), the move is taken, its cost is spent, and
+	// the area stands on the last square of the straight line to it that nothing blocks (its own square, if there is
+	// none). A wall the line only crosses stops no area but the sphere.
 	//
 	// Flaming Sphere costs a bonus action and rolls up to 30 feet in a straight line to the square picked (`origin`,
 	// where the range is measured to). A wall stops it on the last square before it; the master's move of the card goes
@@ -4003,9 +4003,9 @@ type CombatServiceHandler interface {
 	//
 	// On a map, the picked square of any area is refused only where the caller's map says so (as in the preview): off the
 	// map, or drawn to them as a wall (a secret door is drawn as one). The master's map is the real one. Where the picked
-	// square turns out to be blocked, the move is taken, its cost is spent, and the area stands on the last square of the
-	// straight line to it that nothing blocks (its own square, if there is none). A wall the line only crosses stops no
-	// area but the sphere.
+	// square turns out to be blocked, for the caster's move (`by_caster` too), the move is taken, its cost is spent, and
+	// the area stands on the last square of the straight line to it that nothing blocks (its own square, if there is
+	// none). A wall the line only crosses stops no area but the sphere.
 	//
 	// Flaming Sphere costs a bonus action and rolls up to 30 feet in a straight line to the square picked (`origin`,
 	// where the range is measured to). A wall stops it on the last square before it; the master's move of the card goes

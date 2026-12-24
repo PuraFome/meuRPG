@@ -23,8 +23,9 @@ import (
 // How far the engine reads an action (ActionPlan.Class).
 const (
 	// ActionStructured: every damage part, saving throw and condition the text
-	// states is in the plan; the text adds only what the table rules on (a
-	// duration, a size, where something moves).
+	// states is in the plan; the text adds only what the table rules on (for an
+	// action that is no attack: a duration, a size, where something moves). An
+	// attack whose hit says more than the plan is partial.
 	ActionStructured = "structured"
 	// ActionPartial: the plan has the attack, the damage or the saving throw the
 	// data states, but the text has a number or a condition the plan does not

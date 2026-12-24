@@ -199,6 +199,7 @@ export class AreaFlow {
   refresh(): void {
     this.preview.set(null);
     this.error.set('');
+    this.refused.set(null);
     this.nobodyAccepted.set(false);
     if (this.placed() || this.placement === AreaPlacement.CASTER) {
       void this.load();

@@ -1,5 +1,6 @@
-// Package zonemove is the arithmetic of moving, by hand, the area a spell keeps: how far past its range a square is, and
-// the place an area stood on in the form an event keeps it.
+// Package zonemove is the arithmetic of moving, by hand, the area a spell keeps: how far past its range a square is,
+// where it stops and whom it runs into, what a preview answers, and what the undo puts back in the form an event
+// keeps it.
 package zonemove
 
 import (

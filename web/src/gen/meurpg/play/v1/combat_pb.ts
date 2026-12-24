@@ -398,7 +398,8 @@ export type Encounter = Message<"meurpg.play.v1.Encounter"> & {
   /**
    * The areas that spells keep on the map (SpellZone), as the caller may see them: the
    * master all of them (the ones of a hidden caster marked MASTER_ONLY), a player only
-   * the ones whose caster they see. Empty in THEATRE mode and when no spell keeps one.
+   * the ones whose caster they see. In THEATRE mode a zone has no squares and says who is
+   * in it. Empty when no spell keeps one.
    *
    * @generated from field: repeated meurpg.play.v1.SpellZone zones = 31;
    */
@@ -503,10 +504,12 @@ export const MountSavePromptSchema: GenMessage<MountSavePrompt> = /*@__PURE__*/
   messageDesc(file_meurpg_play_v1_combat, 2);
 
 /**
- * SpellZone is a lingering area a spell keeps on the map for a while (Moonbeam, Spirit
- * Guardians, Cloudkill, Web): a creature that enters it for the first time on a turn,
- * or starts its turn in it, is hit by what the spell says. The server decides who is
- * hit and when; the map only draws the squares.
+ * SpellZone is a lingering area a spell keeps for a while (Moonbeam, Spirit Guardians,
+ * Flaming Sphere, Web): it catches a creature at the moments `catches` names, as the
+ * spell says. The server decides who is caught and when. On a map it covers `squares`,
+ * which the map only draws; in a combat without one it has no origin and no squares,
+ * and is the list of who is in it (`occupant_ids`, `near_ids`), which the master edits
+ * (SetSpellZoneMembers).
  *
  * @generated from message meurpg.play.v1.SpellZone
  */
@@ -554,7 +557,7 @@ export type SpellZone = Message<"meurpg.play.v1.SpellZone"> & {
   sizeFt: number;
 
   /**
-   * The point of origin, a square of the grid.
+   * The point of origin, a square of the grid. Not set in a combat without a map.
    *
    * @generated from field: meurpg.play.v1.SpellOrigin origin = 7;
    */
@@ -562,6 +565,7 @@ export type SpellZone = Message<"meurpg.play.v1.SpellZone"> & {
 
   /**
    * The squares it covers now, after the walls cut it, from the top left of the grid.
+   * Empty in a combat without a map.
    *
    * @generated from field: repeated meurpg.play.v1.SpellOrigin squares = 8;
    */
@@ -669,14 +673,17 @@ export type SpellZone = Message<"meurpg.play.v1.SpellZone"> & {
 
   /**
    * What else the zone does, as keys: "speed_halved" (a creature that starts its turn in
-   * it or comes in moves at half speed that turn), "difficult_terrain" and "restrains".
+   * it or comes in moves at half speed that turn; without a map, one listed in it does
+   * while it is listed), "difficult_terrain" and "restrains".
    *
    * @generated from field: repeated string notes = 23;
    */
   notes: string[];
 
   /**
-   * The combatants standing in the area now that the caller sees ("Aqui: Tor, Jabuti").
+   * The combatants the caller sees that are in the area now: standing on its squares, or
+   * listed in it in a combat without a map. Without a map a sphere has none: who is
+   * listed is near it (`near_ids`).
    *
    * @generated from field: repeated string occupant_ids = 24;
    */
@@ -901,8 +908,8 @@ export type UseHitRiderRequest = Message<"meurpg.play.v1.UseHitRiderRequest"> & 
   idempotencyKey: string;
 
   /**
-   * The rules the master goes past on a creature's rider (ATTACK_GRAPPLE_SIZE), after a MasterRuleWarning. A player
-   * never sends it.
+   * The rules the master goes past on a creature's rider (ATTACK_GRAPPLE_SIZE, ATTACK_ALREADY_HOLDS), after a
+   * MasterRuleWarning. A player never sends it.
    *
    * @generated from field: repeated meurpg.play.v1.MasterRule confirmed_rules = 7;
    */
@@ -18733,8 +18740,9 @@ export enum EncounterBlockedReason {
   ZONE_MEMBERS_CHANGED = 161,
 
   /**
-   * RollAttack: a player's creature or form already holds as many as the attack takes, and this attack is on another
-   * creature. It names nobody, and nothing is spent. The master is warned instead.
+   * RollAttack, and AnswerReaction when it releases a readied attack: a player's creature or form already holds as
+   * many as the attack takes, and this attack is on another creature. It names nobody, and nothing is spent. The
+   * master is warned instead.
    *
    * @generated from enum value: ENCOUNTER_BLOCKED_REASON_ATTACK_ALREADY_HOLDS = 165;
    */
@@ -22928,9 +22936,9 @@ export const CombatService: GenService<{
    *
    * On a map, the picked square of any area is refused only where the caller's map says so (as in the preview): off the
    * map, or drawn to them as a wall (a secret door is drawn as one). The master's map is the real one. Where the picked
-   * square turns out to be blocked, the move is taken, its cost is spent, and the area stands on the last square of the
-   * straight line to it that nothing blocks (its own square, if there is none). A wall the line only crosses stops no
-   * area but the sphere.
+   * square turns out to be blocked, for the caster's move (`by_caster` too), the move is taken, its cost is spent, and
+   * the area stands on the last square of the straight line to it that nothing blocks (its own square, if there is
+   * none). A wall the line only crosses stops no area but the sphere.
    *
    * Flaming Sphere costs a bonus action and rolls up to 30 feet in a straight line to the square picked (`origin`,
    * where the range is measured to). A wall stops it on the last square before it; the master's move of the card goes

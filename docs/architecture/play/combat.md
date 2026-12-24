@@ -147,7 +147,7 @@ The product rule is [RN-29](../../product/rules.md#the-masters-warning).
 | `GRAPPLE_SIZE` | A grapple or a shove of a creature more than one size larger (`mustBeInReach`) | none |
 | `TARGET_COUNT` | More targets or rays than the slot takes, in a combat and outside one (`checkCount`) | `limit`: the most it takes |
 | `ATTACK_GRAPPLE_SIZE` | `UseHitRider` applies a grapple to a target bigger than the attack's text takes (`statblock.TooBig`) | `max_size`: the SRD's word |
-| `ATTACK_ALREADY_HOLDS` | An attack roll on another creature while the attacker holds as many as that attack takes (`checkGrip`) | `held_ids`: who it holds |
+| `ATTACK_ALREADY_HOLDS` | An attack roll on another creature while the attacker holds as many as that attack takes (`checkGrip`), and `UseHitRider` when another hold of that attack was made after the roll (`noteGripAtApply`) | `held_ids`: who it holds |
 
 A break of a rule that concerns a creature names it in `target_id`: a combatant in a combat, a character outside one.
 

@@ -148,6 +148,16 @@ describe('AreaFlow', () => {
     expect(asked).toHaveLength(2);
   });
 
+  it('forgets the refused square, with its message, when what the area is asked with changes', async () => {
+    const flow = new AreaFlow(AreaPlacement.POINT, () => Promise.reject(held()));
+    flow.place({ kind: 'point', square: { col: 8, row: 3 } });
+    await nextTurn();
+    expect(flow.refused()).toEqual({ col: 8, row: 3 });
+    flow.refresh();
+    expect(flow.refused()).toBeNull();
+    expect(flow.error()).toBe('');
+  });
+
   it('says only that the square is held when the detail names nobody the viewer has', async () => {
     const flow = new AreaFlow(AreaPlacement.POINT, () => Promise.reject(held([])));
     flow.place({ kind: 'point', square: { col: 8, row: 3 } });

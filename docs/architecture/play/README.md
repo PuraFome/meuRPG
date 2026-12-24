@@ -127,7 +127,8 @@ The package `play` itself is capped in size (`.github/play-cap`, [CI](../../ci.m
 | `play/space` | The room a creature's space takes on the grid, over plain values: who holds each square, what keeps the master from putting a space somewhere and the square near another where it has room; the seen edge of an area |
 | `play/tvline` | The sentence of a combat log entry on the table screen, which names no table content (RN-23) |
 | `play/rollnote` | The circumstances behind a roll and the numbers effects add to it, as the roll keeps them, and what each reader reads of them (a source the master hides reads "Outra fonte") |
-| `play/zonedef` | The catalog of the spells that keep an area on the map (spell zones): what each zone does, its size, how it is placed and moves, the zone of a table spell, the form a zone row stores (the spell's row and the squares) and the rounds a zone has left |
+| `play/zonedef` | The catalog of the spells that keep an area (spell zones): what each zone does, its size, how it is placed and moves, the squares near a sphere, the zone of a table spell, the form a zone row stores (the spell's row, the squares and the members), the list of who is in an area without a map and its edit, and the rounds a zone has left |
+| `play/zonemove` | Moving a spell's area by hand, over plain values: how far past its range a square is, where the sphere stops and whom it hits, the preview's answer, and what the undo of a move or of an edit puts back |
 | `play/spellreason` | The sentence of a disabled spell of a turn's options, with the spell's name in it, and the reasons that keep the screen's short words |
 | `play/spelloptions` | The cast options a character's table features offer, over plain values: the ones that fit a spell, the list the cast sheet shows and what the ones that apply do to the damage |
 | `play/contestopts` | The grapple and the shove of a turn's options, and the standard Hide and Help, over plain values |

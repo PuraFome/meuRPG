@@ -219,7 +219,8 @@ export enum MasterRule {
 
   /**
    * The creature already holds as many as the attack takes, so it cannot use it on another target (SRD 5.1,
-   * "Monsters"). Asked at the attack roll.
+   * "Monsters"). Asked at the attack roll, and again when the grapple is applied (UseHitRider) if another hold of
+   * the attack was made after that roll.
    *
    * @generated from enum value: MASTER_RULE_ATTACK_ALREADY_HOLDS = 14;
    */

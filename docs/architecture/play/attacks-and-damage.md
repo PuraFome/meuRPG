@@ -421,7 +421,8 @@ The figure in force (`statblock.InForce`) is the master's choice, else the app's
 - The pending damage keeps which figure its dice are (`pending_damages.figure`, `PendingDamage.figure`, the master's alone).
 
 A flat damage is a damage with no die: nothing is asked or doubled on a critical hit.
-A hit with nothing to roll is a hit (`combat_attack_empty.go`), whether a stat block or a weapon with no damage (the Net) gave it. One test of the row, `emptyHit`, decides the mark of the event, the closing and the hiding: no dice, no flat damage, no type and no part the attacker can add.
+A hit with nothing to roll is a hit (`combat_attack_empty.go`), whether a stat block or a weapon with no damage (the Net) gave it. One test of the row, `emptyHit`, decides the mark of the event, the closing and the hiding: not rolled, no dice, no flat damage, no type and no part the attacker can add.
+A damage rolled to 0, with its extra left out or gone, is a damage like any other.
 A Net with something to add (Sneak Attack, Hunter's Mark, a table's extra damage, one the player may leave out included) waits for it, and closes as any other damage; a part listed off adds nothing.
 
 - It opens a `pending_damages` row with no dice, so the reactions to being hit (Shield, Parry, the master's check) hang on it as on any hit, and a grapple's hold is tied to the attack's event.

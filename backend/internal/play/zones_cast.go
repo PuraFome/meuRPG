@@ -10,9 +10,9 @@ import (
 	"github.com/PuraFome/meuRPG/backend/internal/play/zonedef"
 )
 
-// affectZone is what the cast of a spell that keeps an area does: the area goes on the map as a
-// zone. Web also keeps what it always did to the creatures inside (the effect on each), so the
-// targets are hit as for any placed area; the other three hit nobody at the cast.
+// affectZone is what the cast of a spell that keeps an area does: it lays the zone, on the map or as
+// the list of who is in it, and catches who is inside when the zone asks at the cast. Web also puts its
+// effect on each creature inside, as a cast hits its targets.
 func (f *castFlow) affectZone(ctx context.Context, def zonedef.Def) error {
 	if def.KeepsCastHits {
 		for i, t := range f.targs {

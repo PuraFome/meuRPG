@@ -26,7 +26,7 @@ export interface DamageActions {
 /**
  * The damage of a hit (E6-08): "Acertou: role o dano.", the dice of the damage with the attack sheet's own words ("Role 1d8 para o
  * dano", "Digite a soma dos dados, de 1 a 8. O app soma o modificador.", "Dano total") or, with parts, the extras and one field for
- * each damage type; a stat block's damage with no die, which nobody rolls or types; the critical's groups and the sum asked again after the master took a part out. The attack sheet draws it at its
+ * each damage type; on the sheet of the master's creature, a stat block's damage with no die, which nobody rolls or types; the critical's groups and the sum asked again after the master took a part out. The attack sheet draws it at its
  * `damage` stage, and the window of a readied attack (#938) draws it for the hit its release rolled. The caller owns what is rolled
  * (`actions`), the request and where the answer goes.
  */

@@ -1293,6 +1293,8 @@ The creature's attacks follow the table's critical rule (RN-24), and Multiattack
 A monster has one action, one bonus action and one reaction a turn, as a character; its Multiattack, its legendary actions and the traits of its stat block give the rest.
 The turn's actions fit one routine of the Multiattack: a step that is no attack (a mummy's Dreadful Glare, a dragon's Frightful Presence) is part of that one action, before, between or after the attacks, as many times as the routine says.
 An attack after the last, a step made once more and a step the app cannot read from the stat block raise the [master's warning](#the-masters-warning).
+An NPC made from a stat block also has the attacks its sheet does not hold: those with a flat damage, those with no damage, and those after the third.
+One the master took off the sheet stays off, and one the master wrote under the same name takes its place.
 The XP by enemies adds each monster's CR: 3 Bandits, CR 1/8, give 3 × 25 = 75 XP, 18 to each of four players and 3 left over.
 "Criar NPC" in the bestiary makes a named NPC sheet from a creature.
 The encounter builder ([MR-043](stories.md#mr-043-generate-encounters)) puts its saved monsters in through the same path with "Começar este combate", and a player never receives the saved encounter.
@@ -1377,7 +1379,7 @@ Legal play does not warn, except for a step of a Multiattack or for a bonus acti
 | The grapple's size | A grapple or a shove of a creature more than one size larger |
 | The number of targets | More targets, or rays, than the spell takes with the slot |
 | The size of an attack's grapple | The grapple of a creature's hit on a target bigger than the attack's text takes, at "Aplicar" (RN-40) |
-| An attack that already holds | An attack roll on another creature while the attacker holds as many as that attack takes (RN-40) |
+| An attack that already holds | An attack roll on another creature while the attacker holds as many as that attack takes, and the "Aplicar" of its grapple when another hold of that attack came after the roll (RN-40) |
 
 - **Without a map (RN-25)** the master judges every distance and the walls' cover; the master's total cover mark, the turn's economy, the number of targets and the grapple's size warn all the same.
 - **A creature with no square** on a map is the master's to judge for reach, range and distance.
@@ -1894,6 +1896,14 @@ A druid in Wild Shape attacking as a beast gets the beast's further parts too, a
 The beast form's attack does not check or spend the action's limit (a Recharge, a number of uses), because nothing recharges it for a character.
 Any other attack of a player's character is unchanged.
 A player reads the damage as rolled, with the type of each part, and never what the target resists.
+
+Some attacks give another figure for the first part: a weapon in both hands, an enlarged creature or one in a Small or Medium form, a swarm at half of its hit points or fewer, a javelin thrown past its melee reach.
+The master chooses the grip, the size or the form on the card, the first figure being the default.
+The choice is kept for that creature until the fight ends.
+The app picks a swarm's half (temporary hit points left out) and, on a map, the throw; a weapon held in both hands and thrown rolls its one-hand dice.
+A flat damage asks no die, and a critical hit doubles nothing in it.
+An attack with no damage, and nothing to add to it, opens no damage.
+A player reads none of these choices nor why.
 
 ## RN-43: The master's Inspiration
 

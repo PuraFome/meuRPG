@@ -1293,6 +1293,8 @@ Os ataques da criatura seguem a regra de crítico da mesa (RN-24), e o Ataque M�
 Um monstro tem uma ação, uma ação bônus e uma reação por turno, como um personagem; o Ataque Múltiplo, as ações lendárias e as características da ficha dão o resto.
 As ações do turno cabem numa rotina do Ataque Múltiplo: um passo que não é ataque (o Olhar Pavoroso de uma múmia, a Presença Aterradora de um dragão) faz parte dessa única ação, antes, entre ou depois dos ataques, tantas vezes quanto a rotina diz.
 Um ataque depois do último, um passo feito uma vez a mais e um passo que o app não consegue ler da ficha geram o [aviso do mestre](#o-aviso-do-mestre).
+Um NPC feito a partir de uma ficha do Bestiário também tem os ataques que a ficha dele não guarda: os de dano fixo, os sem dano e os que vêm depois do terceiro.
+Um que o mestre tirou da ficha continua fora, e um que o mestre escreveu com o mesmo nome fica no lugar dele.
 O XP por inimigos soma o ND de cada monstro: 3 Bandidos, ND 1/8, dão 3 × 25 = 75 XP, 18 para cada um de quatro jogadores e 3 de sobra.
 "Criar NPC" no bestiário faz uma ficha de NPC com nome a partir de uma criatura.
 O construtor de encontros ([MR-043](historias.md#mr-043-gerar-encontros)) põe seus monstros salvos pelo mesmo caminho com "Começar este combate", e um jogador nunca recebe o encontro salvo.
@@ -1377,7 +1379,7 @@ Uma jogada dentro das regras não avisa, salvo o passo de um Ataque Múltiplo ou
 | O tamanho na agarrada | Agarrar ou empurrar uma criatura mais de um tamanho acima |
 | O número de alvos | Mais alvos, ou raios, do que a magia leva com o espaço |
 | O porte no agarrão de um ataque | O agarrão do acerto de uma criatura num alvo maior do que o texto do ataque permite, no "Aplicar" (RN-40) |
-| Um ataque que já segura | Uma rolagem de ataque contra outra criatura enquanto o atacante segura tantas quantas aquele ataque permite (RN-40) |
+| Um ataque que já segura | Uma rolagem de ataque contra outra criatura enquanto o atacante segura tantas quantas aquele ataque permite, e o "Aplicar" do agarrão dele quando outra agarrada desse ataque veio depois da rolagem (RN-40) |
 
 - **Sem mapa (RN-25)** o mestre julga toda distância e a cobertura das paredes; a marca de cobertura total do mestre, a economia do turno, o número de alvos e o tamanho na agarrada avisam do mesmo jeito.
 - **Uma criatura sem quadrado** no mapa fica a critério do mestre quanto a alcance e distância.
@@ -1894,6 +1896,14 @@ Um druida em Forma Selvagem que ataca como uma fera também ganha as outras part
 O ataque da forma de fera não confere nem gasta o limite da ação (uma Recarga, um número de usos), porque nada o recarrega para um personagem.
 Qualquer outro ataque do personagem de um jogador não muda.
 Um jogador lê o dano como rolado, com o tipo de cada parte, e nunca o que o alvo resiste.
+
+Alguns ataques dão outro valor para a primeira parte: uma arma com as duas mãos, uma criatura aumentada ou em forma pequena ou média, um enxame com metade dos pontos de vida ou menos, uma azagaia arremessada além do alcance corpo a corpo.
+O mestre escolhe a empunhadura, o tamanho ou a forma no cartão, e o primeiro valor é o padrão.
+A escolha vale para aquela criatura até o fim do combate.
+O app escolhe a metade do enxame (sem os pontos de vida temporários) e, no mapa, o arremesso; uma arma segurada com as duas mãos e arremessada rola os dados de uma mão.
+Um dano fixo não pede dado, e um acerto crítico não dobra nada nele.
+Um ataque sem dano, e sem nada a somar, não abre dano.
+O jogador não lê nenhuma dessas escolhas nem o motivo.
 
 ## RN-43: A Inspiração do mestre
 

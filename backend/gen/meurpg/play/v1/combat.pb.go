@@ -1150,8 +1150,9 @@ const (
 	// SetSpellZoneMembers: the zone's list is another than the one the sheet opened on (`seen`), or names a combatant no
 	// longer in the fight (`combatant_ids` has them). Nothing is written.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ZONE_MEMBERS_CHANGED EncounterBlockedReason = 161
-	// RollAttack: a player's creature or form already holds as many as the attack takes, and this attack is on another
-	// creature. It names nobody, and nothing is spent. The master is warned instead.
+	// RollAttack, and AnswerReaction when it releases a readied attack: a player's creature or form already holds as
+	// many as the attack takes, and this attack is on another creature. It names nobody, and nothing is spent. The
+	// master is warned instead.
 	EncounterBlockedReason_ENCOUNTER_BLOCKED_REASON_ATTACK_ALREADY_HOLDS EncounterBlockedReason = 165
 )
 
@@ -4792,7 +4793,8 @@ type Encounter struct {
 	HitRiders []*HitRiderOffer `protobuf:"bytes,30,rep,name=hit_riders,json=hitRiders,proto3" json:"hit_riders,omitempty"`
 	// The areas that spells keep on the map (SpellZone), as the caller may see them: the
 	// master all of them (the ones of a hidden caster marked MASTER_ONLY), a player only
-	// the ones whose caster they see. Empty in THEATRE mode and when no spell keeps one.
+	// the ones whose caster they see. In THEATRE mode a zone has no squares and says who is
+	// in it. Empty when no spell keeps one.
 	Zones []*SpellZone `protobuf:"bytes,31,rep,name=zones,proto3" json:"zones,omitempty"`
 	// Whether the combat is in sunlight (SetSunlight). Master only (RN-20, RN-29): a player reads none of
 	// sunlight_on, sunlight_scope and sunlight_squares, only the roll's result.
@@ -5159,10 +5161,12 @@ func (x *MountSavePrompt) GetAutoFail() bool {
 	return false
 }
 
-// SpellZone is a lingering area a spell keeps on the map for a while (Moonbeam, Spirit
-// Guardians, Cloudkill, Web): a creature that enters it for the first time on a turn,
-// or starts its turn in it, is hit by what the spell says. The server decides who is
-// hit and when; the map only draws the squares.
+// SpellZone is a lingering area a spell keeps for a while (Moonbeam, Spirit Guardians,
+// Flaming Sphere, Web): it catches a creature at the moments `catches` names, as the
+// spell says. The server decides who is caught and when. On a map it covers `squares`,
+// which the map only draws; in a combat without one it has no origin and no squares,
+// and is the list of who is in it (`occupant_ids`, `near_ids`), which the master edits
+// (SetSpellZoneMembers).
 type SpellZone struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Stable ID of the zone (a UUID); MoveSpellZone takes it.
@@ -5177,9 +5181,10 @@ type SpellZone struct {
 	Shape v1.SpellAreaShape `protobuf:"varint,5,opt,name=shape,proto3,enum=meurpg.rules.v1.SpellAreaShape" json:"shape,omitempty"`
 	// The radius of a sphere or a cylinder, the side of a cube, in feet.
 	SizeFt int32 `protobuf:"varint,6,opt,name=size_ft,json=sizeFt,proto3" json:"size_ft,omitempty"`
-	// The point of origin, a square of the grid.
+	// The point of origin, a square of the grid. Not set in a combat without a map.
 	Origin *SpellOrigin `protobuf:"bytes,7,opt,name=origin,proto3" json:"origin,omitempty"`
 	// The squares it covers now, after the walls cut it, from the top left of the grid.
+	// Empty in a combat without a map.
 	Squares []*SpellOrigin `protobuf:"bytes,8,rep,name=squares,proto3" json:"squares,omitempty"`
 	// True when the spell lasts while its caster concentrates.
 	Concentration bool `protobuf:"varint,9,opt,name=concentration,proto3" json:"concentration,omitempty"`
@@ -5215,9 +5220,12 @@ type SpellZone struct {
 	// (Cloudkill 10); 0 for one that stays or is moved by hand.
 	MovesPerTurnFt int32 `protobuf:"varint,22,opt,name=moves_per_turn_ft,json=movesPerTurnFt,proto3" json:"moves_per_turn_ft,omitempty"`
 	// What else the zone does, as keys: "speed_halved" (a creature that starts its turn in
-	// it or comes in moves at half speed that turn), "difficult_terrain" and "restrains".
+	// it or comes in moves at half speed that turn; without a map, one listed in it does
+	// while it is listed), "difficult_terrain" and "restrains".
 	Notes []string `protobuf:"bytes,23,rep,name=notes,proto3" json:"notes,omitempty"`
-	// The combatants standing in the area now that the caller sees ("Aqui: Tor, Jabuti").
+	// The combatants the caller sees that are in the area now: standing on its squares, or
+	// listed in it in a combat without a map. Without a map a sphere has none: who is
+	// listed is near it (`near_ids`).
 	OccupantIds []string `protobuf:"bytes,24,rep,name=occupant_ids,json=occupantIds,proto3" json:"occupant_ids,omitempty"`
 	// The squares of a wall's burning side (Wall of Fire): the ones within 10 feet of the wall on the side
 	// that deals damage, the wall's own squares not among them (those are `squares`). Empty for a zone that
@@ -5687,8 +5695,8 @@ type UseHitRiderRequest struct {
 	RiderId        string                 `protobuf:"bytes,3,opt,name=rider_id,json=riderId,proto3" json:"rider_id,omitempty"`
 	Choice         HitRiderChoice         `protobuf:"varint,4,opt,name=choice,proto3,enum=meurpg.play.v1.HitRiderChoice" json:"choice,omitempty"`
 	IdempotencyKey string                 `protobuf:"bytes,5,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	// The rules the master goes past on a creature's rider (ATTACK_GRAPPLE_SIZE), after a MasterRuleWarning. A player
-	// never sends it.
+	// The rules the master goes past on a creature's rider (ATTACK_GRAPPLE_SIZE, ATTACK_ALREADY_HOLDS), after a
+	// MasterRuleWarning. A player never sends it.
 	ConfirmedRules []MasterRule `protobuf:"varint,7,rep,packed,name=confirmed_rules,json=confirmedRules,proto3,enum=meurpg.play.v1.MasterRule" json:"confirmed_rules,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
