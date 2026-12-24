@@ -9,6 +9,7 @@ import {
   OpportunityOfferSchema,
   SpellZoneMovement,
 } from '../../../../gen/meurpg/play/v1/combat_pb';
+import { DisabledReasonCode } from '../../../../gen/meurpg/rules/v1/rules_pb';
 import { combatant, encounter, spellZone } from '../../../core/combat/combat-testing';
 import { flat } from '../../../core/creatures/creatures-testing';
 import { mountCombatView } from './combat-view-testing';
@@ -162,10 +163,15 @@ describe('CombatView: the master offers an attack on a commanded creature (#874)
 });
 
 describe('CombatView: the sphere and the command share the bonus action (#874, RN-37)', () => {
-  it("shows both rows on the owner's turn, each with its own state", async () => {
+  /** The owner's turn with the bonus action spent: the sphere's row and the creature's. */
+  async function spent(on: object) {
     const enc = {
-      ...at(false),
-      combatants: [{ ...owner, mine: true }, { ...creature(false), controlledByMe: true }, goblin],
+      ...at(true),
+      combatants: [
+        { ...owner, mine: true },
+        { ...creature(true), controlledByMe: true, ...on },
+        goblin,
+      ],
       zones: [
         spellZone({
           id: 'z',
@@ -180,10 +186,26 @@ describe('CombatView: the sphere and the command share the bonus action (#874, R
     };
     const { fixture, el } = mountCombatView({ enc });
     await settle(fixture);
-    const area = el.querySelector('app-zone-move-rows .groups__zone')!;
+    return {
+      area: el.querySelector('app-zone-move-rows .groups__zone')!,
+      command: el.querySelector('app-commanded-rows')!,
+    };
+  }
+
+  it('blocks the sphere after the command, and leaves the creature its turn', async () => {
+    const { area, command } = await spent({ commanded: true });
     expect(flat(area)).toContain('Ação bônus já usada');
-    const command = el.querySelector('app-commanded-rows')!;
     expect(flat(command)).toContain('Canhão');
     expect(flat(command)).not.toContain('Ação bônus já usada');
+    expect(command.querySelector('button')!.getAttribute('aria-disabled')).not.toBe('true');
+  });
+
+  it('blocks both after the sphere is moved', async () => {
+    const { area, command } = await spent({
+      commanded: false,
+      commandBlock: DisabledReasonCode.BONUS_ACTION_USED,
+    });
+    expect(flat(area)).toContain('Ação bônus já usada');
+    expect(command.querySelector('button')!.getAttribute('aria-disabled')).toBe('true');
   });
 });

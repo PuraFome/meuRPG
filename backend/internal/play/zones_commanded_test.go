@@ -27,7 +27,7 @@ func newAreaFight(t *testing.T, theatre, ownerLast bool) *areaFight {
 	f.summonBefore(t)
 	p := f.cannonPlan(theatre)
 	if ownerLast {
-		p.players[cannonOwner] = 1
+		p.players[cannonOwner], p.npcRolls = 1, []int{18}
 	}
 	c := &ordered{cannoneers: f, e: f.start(t, p)}
 	if !theatre {
@@ -99,16 +99,71 @@ func TestACommandedCreatureIsCaughtAsItsOwnersTurnEnds(t *testing.T) {
 					t.Fatalf("round = %d, want %d: the owner is not last", got, round+1)
 				}
 			}
-			var mark string
-			if err := a.h.pool.QueryRow(t.Context(), `SELECT hit_marks ->> $1 FROM spell_zones WHERE spell_key = $2`,
-				a.cannonOf(t, a.master).GetId(), flamingSphereKey).Scan(&mark); err != nil {
-				t.Fatalf("read the mark: %v", err)
-			}
-			if want := fmt.Sprintf("%d:%s:end", round, a.id(t, cannonOwner)); mark != want {
-				t.Errorf("mark = %q, want %q", mark, want)
-			}
+			a.wantMark(t, fmt.Sprintf("%d:%s:end", round, a.id(t, cannonOwner)))
 			a.endTurnWithDice(t)
 			a.wantCaught(t, "as the next creature's turn ends", flamingSphereKey, "zone_end")
+		})
+	}
+}
+
+// wantMark fails unless the sphere marks the catch of the cannon so.
+func (a *areaFight) wantMark(t *testing.T, want string) {
+	t.Helper()
+	var mark string
+	if err := a.h.pool.QueryRow(t.Context(), `SELECT hit_marks ->> $1 FROM spell_zones WHERE spell_key = $2`,
+		a.cannonOf(t, a.master).GetId(), flamingSphereKey).Scan(&mark); err != nil {
+		t.Fatalf("read the mark: %v", err)
+	}
+	if mark != want {
+		t.Errorf("mark = %q, want %q", mark, want)
+	}
+}
+
+// With its owner dead its part ends as the order passes the owner's place, here first in the order: the sphere asks it
+// then, once, and the catch is of the round that begins.
+func TestACommandedCreatureOfADeadOwnerIsCaughtInTheRoundItsPlaceIsPassed(t *testing.T) {
+	t.Parallel()
+	for name, theatre := range map[string]bool{"on a map": false, "without a map": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newAreaFight(t, theatre, false)
+			a.sphereBeside(t, theatre)
+			a.killOwner(t)
+			a.passTo(t, a.get(t, a.master), "Goblin") // the last of the order
+			a.wantCaught(t, "before the place is passed", flamingSphereKey)
+			e := a.get(t, a.master)
+			a.endTurnWithDice(t)
+			if got := a.get(t, a.master).GetRound(); got != e.GetRound()+1 {
+				t.Fatalf("round = %d, want %d: the goblin is not last", got, e.GetRound()+1)
+			}
+			a.wantCaught(t, "as the place is passed", flamingSphereKey, "zone_end")
+			a.wantMark(t, fmt.Sprintf("%d:%s:end", e.GetRound()+1, e.GetCurrentCombatantId()))
+			a.endTurnWithDice(t)
+			a.wantCaught(t, "as the next turn ends", flamingSphereKey, "zone_end")
+		})
+	}
+}
+
+// Its turn starts with its owner's: Moonbeam asks it then, once, and nothing more as the turn ends.
+func TestACommandedCreatureIsCaughtAsItsOwnersTurnStarts(t *testing.T) {
+	t.Parallel()
+	for name, theatre := range map[string]bool{"on a map": false, "without a map": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newAreaFight(t, theatre, false)
+			a.passTo(t, a.get(t, a.master), "Toren")
+			if theatre {
+				a.cv.castListed(t, a.caio, "Toren", moonbeamKey, 2, cannonName)
+			} else {
+				a.cv.mustCastArea(t, a.caio, "Toren", moonbeamKey, slotOfLevel(2), at(cannonStartCol, cannonStartLine), nil)
+			}
+			a.passTo(t, a.get(t, a.master), "Goblin")
+			a.wantCaught(t, "before the owner's turn", moonbeamKey)
+			a.h.roller.queue(5, 5, 5, 5, 5, 5)
+			a.cv.endTurnNow(t, a.master)
+			a.wantCaught(t, "as the owner's turn starts", moonbeamKey, "zone_start")
+			a.cv.endTurnNow(t, a.master)
+			a.wantCaught(t, "as the owner's turn ends", moonbeamKey, "zone_start")
 		})
 	}
 }
@@ -171,7 +226,7 @@ func TestAMovedSphereLeavesNoBonusActionToCommand(t *testing.T) {
 	if shot, text := a.optionCodes(t, a.ana); shot != codeBonus || text != codeBonus {
 		t.Errorf("options after the sphere = %v, %v; want %v", shot, text, codeBonus)
 	}
-	a.wantOneWarning(t, a.walk(t, a.master, cannonStartCol, cannonStartLine+1), []playv1.MasterRule{ruleBonusUsed}, false)
+	a.wantOneWarning(t, masterActs(t, a.ordered)["the action of text"](nil), []playv1.MasterRule{ruleBonusUsed}, false)
 
 	a.cv.undoLast(t)
 	a.wantCommand(t, "the move undone", false, false)
