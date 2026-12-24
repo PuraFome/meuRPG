@@ -163,7 +163,7 @@ export class LiveSessionEvents {
 
   /** The combat on screen: the news is applied in place, or the combat is read again. */
   private combatHandlers(generation: number) {
-    const { parts, loader, view } = this;
+    const { state, parts, loader, view } = this;
     return {
       onEncounterChanged: (change) => {
         // A combat without a map has no fog and no traps (RN-25): the hint says the mode, and nothing of the map is read for it.
@@ -218,7 +218,7 @@ export class LiveSessionEvents {
           this.loader.scheduleVision();
           void parts.trapBoard.tokensMoved();
         }
-        if (!parts.combat.applyMove(move)) {
+        if (!parts.combat.applyMove(move, state.isMaster())) {
           void loader.loadCombat(generation);
         }
       },
