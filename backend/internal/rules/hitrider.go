@@ -27,9 +27,11 @@ var forcedMoves = []string{ForcedMovePush, ForcedMovePull}
 
 var forcedMoveNms = map[string]string{ForcedMovePush: "Empurrar para longe", ForcedMovePull: "Puxar para perto"}
 
-// HitRider is a hit_rider effect of a feature the character has.
+// HitRider is a hit_rider effect of a sheet: of a feature the character has, or of a table creature's own attack
+// (creature_hitrider.go).
 type HitRider struct {
-	// Key is the feature that gives it (HitRiderKey), NamePT its name; Table says the feature is the table's.
+	// Key is the feature that gives it (HitRiderKey), NamePT its name; Table says the feature is the table's. For a
+	// creature's attack Key is the attack's action key and NamePT the move's ("Empurrão" or "Puxão").
 	Key, NamePT string
 	Table       bool
 	// Line is the attack line, or the spell, whose hits offer it; empty is every hit with a weapon or an unarmed

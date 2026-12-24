@@ -1742,7 +1742,8 @@ const (
 	// of a grapple (the attack's plan in the stat block). Offered to the master alone.
 	HitRiderKind_HIT_RIDER_KIND_CREATURE HitRiderKind = 3
 	// A feature of the table's content (or Repelling Blast) that pushes or pulls the target of a hit, or leaves a lasting
-	// effect on it. It opens when the hit's damage lands. The attacker's player and the master read and answer it.
+	// effect on it, or a table creature's own attack that pushes or pulls it. It opens when the hit's damage lands. The
+	// attacker's player (for a creature, its owner) and the master read and answer it.
 	HitRiderKind_HIT_RIDER_KIND_FEATURE HitRiderKind = 4
 	// A reminder of what an attack's text says after the hit and the app does not do (#1637). Nothing is rolled and
 	// nothing changes on a sheet. The master alone gets it, and UseHitRider takes DECLINE alone, which closes it with no
@@ -5565,7 +5566,8 @@ type HitRiderOffer struct {
 	ConditionKey    string `protobuf:"bytes,9,opt,name=condition_key,json=conditionKey,proto3" json:"condition_key,omitempty"`
 	ConditionNamePt string `protobuf:"bytes,10,opt,name=condition_name_pt,json=conditionNamePt,proto3" json:"condition_name_pt,omitempty"`
 	EscapeDc        int32  `protobuf:"varint,11,opt,name=escape_dc,json=escapeDc,proto3" json:"escape_dc,omitempty"`
-	// A feature's offer (kind FEATURE; `action_key` is then the rider's key and `action_name_pt` the feature's name):
+	// A feature's offer (kind FEATURE; `action_key` is then the rider's key and `action_name_pt` the feature's name; for a
+	// table creature's own attack they are the attack's action key and "Empurrão" or "Puxão"):
 	// the hit that opened it (its pending damage), which hit of the same rider on the same target in the turn it is (1,
 	// 2...), what it does (PUSH or PULL, or APPLY for an offer that leaves a lasting effect), the longest distance in
 	// feet (the answer of a push or a pull picks 5 to this, in steps of 5; 0 for APPLY) and the ability key of the
@@ -6639,7 +6641,8 @@ type CombatLogHitRider struct {
 	// A feature's offer that pulled the target toward the attacker: `pushed_ft`, `push_no_map` and `push_stopped` then
 	// say the pull.
 	Pulled bool `protobuf:"varint,26,opt,name=pulled,proto3" json:"pulled,omitempty"`
-	// The name of the feature of a feature's offer. Empty for a player when the attacker is not a player's.
+	// The name of the feature of a feature's offer, "Empurrão" or "Puxão" for a table creature's own attack. Empty for a
+	// player when the attacker is not a player's.
 	SourceNamePt string `protobuf:"bytes,27,opt,name=source_name_pt,json=sourceNamePt,proto3" json:"source_name_pt,omitempty"`
 	// Why a feature's effect gave its target nothing by an immunity, after a saving throw too. Only the master reads it
 	// (RN-20). The line is the same for every player. A player who does not own the target also reads its conditions, their names
