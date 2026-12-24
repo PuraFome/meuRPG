@@ -10,6 +10,7 @@ import (
 	charactersv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/characters/v1"
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/link"
 	"github.com/PuraFome/meuRPG/backend/internal/rules"
 	"github.com/PuraFome/meuRPG/backend/internal/rules/combat"
 )
@@ -98,5 +99,18 @@ func wantEmberParts(t *testing.T, parts []*playv1.DamagePart) {
 	die := slices.IndexFunc(parts, func(p *playv1.DamagePart) bool { return strings.HasPrefix(p.GetKey(), combat.ExtraCastDie) })
 	if own < 0 || die < 0 || parts[own].GetFlat() != 3 || parts[die].GetDamageTypeKey() != "damage-type:thunder" {
 		t.Errorf("parts = %v, want 3 fixed on the cantrip's part and a die of its type", parts)
+	}
+}
+
+// A feat may give an extra damage and a bonus on cantrips: the extra damage's part has the feat's key, so on a cantrip
+// made with a weapon, which takes both, the bonus has a key of its own.
+func TestABonusOfAWeaponCantripHasItsOwnPartKey(t *testing.T) {
+	t.Parallel()
+	bonus := []rules.DamageBonus{{Key: "feat:foco", NamePT: "Foco de Brasa", Amount: 2, DamageType: "damage-type:fire"}}
+	for weapon, want := range map[bool]string{true: "cantrip-bonus:feat:foco", false: "feat:foco"} {
+		parts := cantripParts(link.Attack{Weapon: weapon, Bonuses: bonus}, nil)
+		if len(parts) != 1 || parts[0].Key != want || parts[0].Source != "feat:foco" {
+			t.Errorf("parts of weapon %t = %+v, want one with the key %s", weapon, parts, want)
+		}
 	}
 }

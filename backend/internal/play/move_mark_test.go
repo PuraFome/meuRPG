@@ -6,6 +6,7 @@ import (
 
 	playv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/play/v1"
 	rulesv1 "github.com/PuraFome/meuRPG/backend/gen/meurpg/rules/v1"
+	"github.com/PuraFome/meuRPG/backend/internal/play/playdb"
 )
 
 // The mark of a weapon cantrip (#868): the goblin it hits takes 1d8 of thunder the next time it moves on its own.
@@ -37,6 +38,23 @@ func (a *armed) waitingOf(t *testing.T, u *user, e *playv1.Encounter, label stri
 	})
 }
 
+// wantMarkUnnamed checks that a player who is not the caster's reads no name of the mark's spell in the damage. No call
+// answers one with it today (listsDamageOf), so the test asks the view itself.
+func (a *armed) wantMarkUnnamed(t *testing.T, e *playv1.Encounter, id string) {
+	t.Helper()
+	p, err := a.h.svc.queries.GetPendingDamage(t.Context(), playdb.GetPendingDamageParams{EncounterID: e.GetId(), ID: id})
+	if err != nil {
+		t.Fatalf("GetPendingDamage() error = %v", err)
+	}
+	cs, err := a.h.svc.queries.ListCombatants(t.Context(), e.GetId())
+	if err != nil {
+		t.Fatalf("ListCombatants() error = %v", err)
+	}
+	if name := a.h.svc.pendingView(t.Context(), a.campaignID, p, cs, combatViewer{userID: "another player"}).GetMoveMarkNamePt(); name != "" {
+		t.Errorf("another player reads the mark's name %q in the damage", name)
+	}
+}
+
 func TestAMarkedCreatureThatWalksOpensTheDamageOnce(t *testing.T) {
 	t.Parallel()
 	a, e := markFight(t, false)
@@ -50,6 +68,7 @@ func TestAMarkedCreatureThatWalksOpensTheDamageOnce(t *testing.T) {
 	if named := a.waitingOf(t, a.master, e, "Toren"); len(named) != 1 || named[0].GetMoveMarkNamePt() != "Lâmina de Brasa" {
 		t.Errorf("the master's damages = %v, want one that names the spell of the mark", named)
 	}
+	a.wantMarkUnnamed(t, e, got[0].GetId())
 	a.moveTo(t, e, "Goblin", 6, 3)
 	if again := a.waitingOf(t, a.caio, e, "Toren"); len(again) != 1 {
 		t.Errorf("after a second move: %v, want the one damage", again)
