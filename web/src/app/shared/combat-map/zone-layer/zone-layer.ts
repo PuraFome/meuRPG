@@ -40,8 +40,6 @@ interface Burning {
 }
 
 interface Near {
-  /** The near squares but the zone's own. */
-  readonly fill: string;
   /** One outline around the near squares and the zone's own. */
   readonly edge: string;
 }
@@ -130,6 +128,19 @@ export class ZoneLayer {
       newerPattern: zonePattern(this.shown()[o.newer].spellKey),
     })),
   );
+  /** The veil of the squares near every sphere, as one path: a square near two of them is veiled once. */
+  protected readonly nearFill = computed(() =>
+    cellsPath(
+      this.shown().reduce<readonly Square[]>(
+        (all, z) =>
+          withNear(
+            all,
+            z.nearSquares.filter((n) => !z.squares.some((o) => sameSquare(o, n))),
+          ),
+        [],
+      ),
+    ),
+  );
   protected readonly drawn = computed<Drawn[]>(() => {
     const shown = this.shown();
     // A zone with near squares is boxed and lettered as one set with them.
@@ -155,7 +166,6 @@ export class ZoneLayer {
         near:
           z.nearSquares.length > 0
             ? {
-                fill: cellsPath(whole[i].slice(z.squares.length)),
                 edge: outlinePath(whole[i]),
               }
             : null,

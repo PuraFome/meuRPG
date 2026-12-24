@@ -22,10 +22,8 @@
         }
       }
     </defs>
-    @for (z of drawn(); track z.id) {
-      @if (z.near; as n) {
-        <path [class]="'zl__veil zl__near zl__veil--' + nearLook.veil.tone" [attr.fill-opacity]="nearLook.veil.pct / 100" [attr.d]="n.fill" />
-      }
+    @if (nearFill(); as d) {
+      <path [class]="'zl__veil zl__near zl__veil--' + nearLook.veil.tone" [attr.fill-opacity]="nearLook.veil.pct / 100" [attr.d]="d" />
     }
     @for (z of drawn(); track z.id) {
       @let look = patterns[z.pattern];

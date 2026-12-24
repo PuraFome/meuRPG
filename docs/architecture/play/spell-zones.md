@@ -322,7 +322,7 @@ A cast sends the point as `origin`; for a spell the turn options give with `keep
 `zone-move-row.ts` makes the turn's rows from the zones with `move_offered` cast by the combatant on screen; the words of each spell are a table there, and `move_blocked` turns a row off.
 The card's line for the caster's player is `ZoneView.moveHint`, written when the viewer is not the master and `move_range_ft` is above 0 (the server sends it to the caster's player and the master alone).
 `MoveSpellZone` and `EndSpellZone` are in `CombatCastCalls`, one idempotency key per request kept across retries and renewed after success; `zone-errors.ts` words their refusals.
-The log lines for `ZONE_MOVED`, the `zone_enter`, `zone_start`, `zone_cast`, `zone_end` and `zone_move` catches and the end reasons are in `combat-log-effects.ts`.
+The log lines for `ZONE_MOVED`, the `zone_enter`, `zone_start`, `zone_cast`, `zone_end`, `zone_move` and `zone_ram` catches and the end reasons are in `combat-log-effects.ts`.
 
 ### The map, the panel and the end
 
@@ -330,9 +330,10 @@ The log lines for `ZONE_MOVED`, the `zone_enter`, `zone_start`, `zone_cast`, `zo
   It draws each `ZoneView.squares` with `cellsPath` and `outlinePath`.
   A wall's `ZoneView.burningSquares` (the server's `burning_squares`, already limited to what the viewer may read) is a layer of its own.
   `core/combat/zone-pattern.ts` gives every catalog spell a look of its own.
-  A look is a drawing class (vertical, horizontal and diagonal lines, dots, waves, triangles, rings, asterisks, squares, crosses, light dots, bricks, arrows), a tint of the map's tokens and a veil.
-  The veil says what the zone does to sight: 38% white for the first six and for Silence and Spike Growth, 72% white for Fog Cloud and Stinking Cloud, 80% ink for Darkness, 72% garnet for the wall.
+  A look is a drawing class (vertical, horizontal and diagonal lines, dots, waves, triangles, rings, asterisks, squares, crosses, light dots, bricks, arrows, teeth), a tint of the map's tokens and a veil.
+  The veil says what the zone does to sight: 38% white for the first six and for Silence and Spike Growth, 72% white for Fog Cloud and Stinking Cloud, 80% ink for Darkness, 72% garnet for the wall and the sphere.
   The burning side is its own layer: garnet arrows, dashed outline.
+  The sphere's `ZoneView.nearSquares` are one light veil under every zone's fill, and a dashed outline around them and its own square drawn with the outlines; its badge takes the corner of that box, and the legend names them.
   `arrowTurn` turns the arrows from the server's `wall_side`.
   A straight wall runs from its origin to its farthest square, and the arrows point to its left or right, snapped to eight directions.
   A ring has one fixed axis for the whole pattern: its arrows point right for the outer side and left for the inner side, so they are not radial.
@@ -354,7 +355,7 @@ The log lines for `ZONE_MOVED`, the `zone_enter`, `zone_start`, `zone_cast`, `zo
   The badge's size, inset and border come from constants in `zone-badge.ts` that the layer and the legend's diamond both read as CSS variables.
   The legend (`zoneLegend`) and the list show the same letter in a diamond (`app-zone-letter`, read as "Zona A") beside the name, the caster and the concentration.
   A burning side that is a master-only wall's is master-only in the legend too.
-  The master's calls (Darkness against a light spell, Fog Cloud's wind, Stinking Cloud's breathing) are a `call` key on the zone def, sent as a note (`master_light`, `master_wind`, `master_breath`); `addDetails` sends the key to the master alone (the caster's player gets the other notes and no call; a leak row in `internal/leaktest` reads the raw body), `zoneView` turns it into the one-line `reminder`, and the app rules none of them.
+  The master's calls (Darkness against a light spell, Fog Cloud's wind, Stinking Cloud's breathing, what Flaming Sphere sets on fire and its light) are the `calls` keys on the zone def, sent as notes (`master_light`, `master_wind`, `master_breath`, `master_ignites`, `master_sphere_light`); `addDetails` sends the key to the master alone (the caster's player gets the other notes and no call; a leak row in `internal/leaktest` reads the raw body), `zoneView` turns each into a line of `calls`, and the app rules none of them.
   The layer and its badges are `aria-hidden`; the panel is the accessible version.
   The move page's map does not draw zones.
 - **Panel.** `pages/live-session/combat/zones-panel` (`app-zones-panel`) lists the zones: the master's column and the player's side column. Its live region (`zoneNotice`) compares the ids of the list with the last one it read. `details_hidden` cards render the name, the area and the caster only.

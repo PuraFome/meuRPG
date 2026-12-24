@@ -269,6 +269,31 @@ describe('ZoneLayer', () => {
     expect(sides(d)).toEqual(sides(whole));
   });
 
+  it('veils a square near two spheres once', () => {
+    const el = mount([
+      sphere(),
+      {
+        ...sphere(),
+        id: 's2',
+        squares: [square(11, 3)],
+        nearSquares: [square(10, 3), square(12, 3)],
+      },
+    ]);
+    const veils = el.querySelectorAll('path.zl__near');
+    expect(veils.length).toBe(1);
+    expect(veils[0].getAttribute('d')!.split('M10 3h1').length).toBe(2);
+    expect(veils[0].getAttribute('d')).toContain('M12 3h1');
+  });
+
+  it("puts a sphere's letter at the corner of the near squares, not over the sphere", () => {
+    const badge = mount([sphere()]).querySelector<HTMLElement>('.zl__badge')!;
+    const alone = mount([{ ...sphere(), nearSquares: [] }]).querySelector<HTMLElement>(
+      '.zl__badge',
+    )!;
+    expect(badge.style.top).not.toBe(alone.style.top);
+    expect(badge.style.left).not.toBe(alone.style.left);
+  });
+
   it('draws the near swatch with the veil and the dashed edge, and no pattern', () => {
     TestBed.resetTestingModule();
     const fixture = TestBed.createComponent(ZoneSwatch);

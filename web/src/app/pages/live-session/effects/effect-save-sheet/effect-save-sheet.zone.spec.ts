@@ -99,6 +99,13 @@ describe('EffectSaveSheet for a spell zone', () => {
     expect(plain(el.querySelector('.frame__sub')?.textContent)).toContain('Você entrou na zona.');
   });
 
+  it('says that the turn ended near the sphere, not in the zone', () => {
+    const { el } = setup({ zoneReason: 'zone_end', sourceNamePt: 'Esfera Flamejante' });
+    expect(plain(el.querySelector('.frame__sub')?.textContent)).toContain(
+      'Você terminou o turno perto da Esfera Flamejante.',
+    );
+  });
+
   it('rolls through the same effect save call, the app first', async () => {
     const { el, fixture, rollEffectSave } = setup();
     rollEffectSave.mockResolvedValue({
