@@ -1125,6 +1125,23 @@ func (v combatViewer) duplicatesRead(r *mirror.Roll, attacked bool) *playv1.Dupl
 	return r.View(v.master, v.userID, v.master || attacked)
 }
 
+// readsDuplicates says the viewer reads this duplicates' roll (mirror.Roll.Reads).
+func (v combatViewer) readsDuplicates(r *mirror.Roll) bool { return v.duplicatesRead(r, false) != nil }
+
+// noEffectReason is why a condition took no hold, as the viewer reads it: the reason is the master's alone, "" for others.
+func (v combatViewer) noEffectReason(why string) string {
+	if !v.readsFailureCause() {
+		return ""
+	}
+	return why
+}
+
+// readsKeptOff says whether the viewer reads that a condition was kept off the target ("Não teve efeito."): whoever would
+// read the condition had it been given, and nothing of a target they do not see (RN-10, RN-39).
+func (v combatViewer) readsKeptOff(condition string, target playdb.Combatant) bool {
+	return v.readsHitPointsOf(target) || (v.sees(target) && len(withoutOwnerOnly([]string{condition})) > 0)
+}
+
 // masterFields are what only the master reads of a combatant.
 func masterFields(out *playv1.Combatant, c playdb.Combatant, tieUnresolved bool, vitals *playv1.CharacterVitals, armorClass int32, portrait string) {
 	out.Hidden = c.Hidden

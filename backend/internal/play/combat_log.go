@@ -1439,9 +1439,7 @@ func (e *logEntry) fillHitRider(c *logViewing, out *playv1.CombatLogEntry) bool 
 		}
 		if r.NoEffectWhy != "" && c.v.readsKeptOff(r.ConditionKey, target) {
 			out.HitRider.NoEffect = true
-			if c.v.master {
-				out.HitRider.NoEffectReasonMaster = r.NoEffectWhy
-			}
+			out.HitRider.NoEffectReasonMaster = c.v.noEffectReason(r.NoEffectWhy)
 		}
 		if r.ActionKey != "" && !c.v.master {
 			creatureRiderForPlayer(out.HitRider, c.v.owns(target), r)
@@ -1777,9 +1775,7 @@ func (e *logEntry) spellTargetView(v combatViewer, h castHit, caster, target pla
 	coverKey, coverSource := h.coverFor(v, e.ev.CoverUsers)
 	t.Cover, t.CoverSource = apiwords.CoverDegree(coverKey), apiwords.CoverSource(coverSource)
 	t.Hidden = v.master && h.HiddenAtCast
-	if v.master {
-		t.NoEffectReason = h.NoEffectWhy // of any cast, a spell's too
-	}
+	t.NoEffectReason = v.noEffectReason(h.NoEffectWhy) // of any cast, a spell's too
 	if cr := e.ev.CreatureAct; cr != nil && h.NoEffectWhy != "" && v.readsKeptOff(cr.ConditionKey, target) {
 		t.NoEffect = true
 	}

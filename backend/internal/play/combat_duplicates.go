@@ -51,11 +51,10 @@ func (s *Service) duplicatesMet(ctx context.Context, c *combatTx, v combatViewer
 		return nil, false, err
 	}
 	met = &mirror.Roll{Needed: mirror.Needed(left), Left: left, ArmorClass: mirror.ArmorClass(sheet.DexMod), Effect: row.ID, Before: row.Modifiers}
-	if err = s.settleReaders(ctx, c, met, row, target); err != nil {
+	if err := s.settleReaders(ctx, c, met, row, target); err != nil {
 		return nil, false, err
 	}
-	reads = met.Reads(v.master, v.userID)
-	return met, reads, nil
+	return met, v.readsDuplicates(met), nil
 }
 
 // settleReaders writes on the roll who may read the effect now: everybody when a viewer with no account would (a public
@@ -66,7 +65,7 @@ func (s *Service) settleReaders(ctx context.Context, c *combatTx, met *mirror.Ro
 		return err
 	}
 	reads := func(user string) bool {
-		return c.viewer(authz.Membership{CampaignID: c.session.CampaignID, UserID: user, Role: authz.RolePlayer}, cs).readsEffect(row, target)
+		return c.viewer(authz.Membership{CampaignID: c.session.CampaignID, UserID: user}, cs).readsEffect(row, target)
 	}
 	if met.Everyone = reads(""); met.Everyone {
 		return nil
@@ -112,7 +111,7 @@ func (s *Service) rollDuplicates(ctx context.Context, c *combatTx, v combatViewe
 	case in.dupPin != 0:
 		met.Face, met.Physical = in.dupPin, !in.inApp && in.dupPin == in.dup
 		met.Readers, met.Everyone = in.dupPinReaders.GetUserIds(), in.dupPinReaders.GetEveryone()
-		reads = met.Reads(v.master, v.userID)
+		reads = v.readsDuplicates(met)
 	case in.dup != 0 && !in.inApp && reads:
 		met.Face, met.Physical = in.dup, true
 	default:
