@@ -335,9 +335,7 @@ func (c *cave) holdSpell(t *testing.T, label, spell string) {
 	if _, err := c.adjustHP(t, c.get(t, c.master), label, damageHP(cur-1)); err != nil {
 		t.Fatalf("AdjustCombatantHitPoints(%s) error = %v", label, err)
 	}
-	if _, err := c.h.pool.Exec(t.Context(), `UPDATE combatants SET concentration_spell = $2 WHERE id = $1`, c.id(t, label), spell); err != nil {
-		t.Fatalf("give %s the concentration of %s: %v", label, spell, err)
-	}
+	c.concentrate(t, label, spell)
 }
 
 // A move that drops the area's own caster ends the area. Its undo gives the hit points and the concentration back; the

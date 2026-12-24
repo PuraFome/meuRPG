@@ -294,6 +294,10 @@ func TestThePreviewOfTheSphereMoveIsRefusedAsTheMoveIs(t *testing.T) {
 	if moved.Error() != previewed.Error() {
 		t.Errorf("the preview refuses with %q, the move with %q", previewed, moved)
 	}
+	_, err := c.caio.combat.PreviewSpellZoneMove(t.Context(), connect.NewRequest(&playv1.PreviewSpellZoneMoveRequest{
+		CampaignId: c.campaignID, EncounterId: c.get(t, c.master).GetId(), ZoneId: c.sphereID(t),
+	}))
+	wantCode(t, "a preview with no square", err, connect.CodeInvalidArgument)
 }
 
 // The preview of the Moonbeam is the picked square, the squares the beam would cover and the distance.

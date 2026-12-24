@@ -97,18 +97,14 @@ func (s *Service) PreviewSpellZoneMove(
 	if err != nil {
 		return nil, s.dbError(ctx, "find the zone to move", err)
 	}
-	if isTheatre(d.enc) {
-		return nil, badArea("a combat without a map has no move to preview")
+	if isTheatre(d.enc) || req.Msg.GetOrigin() == nil {
+		return nil, badArea("the preview of a move takes an origin, on a map")
 	}
-	terrain, err := s.terrainOf(ctx, nil, m.CampaignID, d.enc)
+	shown, err := s.shownTerrain(ctx, m.CampaignID, d.enc, v, sight)
 	if err != nil {
-		return nil, s.dbError(ctx, "read the terrain", err)
+		return nil, s.dbError(ctx, "read the terrain the caller knows", err)
 	}
-	known, err := sight.knownTerrain(ctx, nil, v)
-	if err != nil {
-		return nil, s.dbError(ctx, "read the terrain the player knows", err)
-	}
-	shown, to := planOn(v, terrain, known), squareOfOrigin(req.Msg.GetOrigin())
+	to := squareOfOrigin(req.Msg.GetOrigin())
 	if !z.area().Free(shown, shown, to) {
 		return nil, errMoveSquare()
 	}
@@ -120,6 +116,16 @@ func (s *Service) PreviewSpellZoneMove(
 		}
 	}
 	return connect.NewResponse(z.area().Preview(shown, z.origin(), to, standers(d.cs, eyes, v), rangeFt)), nil
+}
+
+// shownTerrain is the map of the combat as the caller knows it.
+func (s *Service) shownTerrain(ctx context.Context, campaignID string, enc playdb.Encounter, v combatViewer, sight *fogSight) (grid.Terrain, error) {
+	terrain, err := s.terrainOf(ctx, nil, campaignID, enc)
+	if err != nil {
+		return terrain, err
+	}
+	known, err := sight.knownTerrain(ctx, nil, v)
+	return planOn(v, terrain, known), err
 }
 
 func (z *zone) area() zonemove.Area { return zonemove.Area{Def: z.def, SizeFt: z.sizeFt()} }
@@ -257,7 +263,7 @@ func (s *Service) moveListed(ctx context.Context, c *combatTx, m authz.Membershi
 	if _, err := s.relist(ctx, c, z, after); err != nil {
 		return actionEvent{}, err
 	}
-	if err := s.ramInto(ctx, c, z, rammed, false); err != nil {
+	if err := s.ramInto(ctx, c, z, rammed); err != nil {
 		return actionEvent{}, err
 	}
 	ev := zoneEvent(z, c.enc.Round, owner.Hidden, "zone_moved", "")
@@ -302,7 +308,7 @@ func (s *Service) moveAndKeep(ctx context.Context, c *combatTx, z *zone, owner p
 	if err := s.relocate(ctx, c, z, terrain, roll.Stop, currentMark(c), c.enc.Round); err != nil {
 		return actionEvent{}, err
 	}
-	if err := s.ramInto(ctx, c, z, roll.Rammed, !forCaster); err != nil {
+	if err := s.ramInto(ctx, c, z, roll.Rammed); err != nil {
 		return actionEvent{}, err
 	}
 	ev := zoneEvent(z, c.enc.Round, owner.Hidden, "zone_moved", "")
@@ -311,15 +317,13 @@ func (s *Service) moveAndKeep(ctx context.Context, c *combatTx, z *zone, owner p
 }
 
 // ramInto makes the creatures the sphere runs into save at once. The ram has a mark of its own on the turn, so that the
-// turn's end still asks; the master's move of the card (again) hits one already hit on the turn.
-func (s *Service) ramInto(ctx context.Context, c *combatTx, z *zone, ids []string, again bool) error {
+// turn's end still asks, and every ram hits: only the bonus action counts them.
+func (s *Service) ramInto(ctx context.Context, c *combatTx, z *zone, ids []string) error {
 	for i, id := range ids {
 		if gone, err := z.goneAfter(ctx, c, i); err != nil || gone {
 			return err
 		}
-		if again {
-			delete(z.marks, id)
-		}
+		delete(z.marks, id)
 		if err := s.catchByID(ctx, c, zoneCatch{z: z, why: zoneWhyRAM, mark: currentMark(c) + ":ram", round: c.enc.Round}, id); err != nil {
 			return err
 		}

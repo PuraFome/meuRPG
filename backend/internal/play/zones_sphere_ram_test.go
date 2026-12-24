@@ -215,3 +215,73 @@ func TestUndoOfARamClosesTheQuestion(t *testing.T) {
 		t.Errorf("the question of the undone ram is still open: %v", q)
 	}
 }
+
+// Every ram hits: the master who confirms a second bonus action, and the card, hit again a creature hit on the turn.
+func TestASecondRamOnTheTurnHitsAgain(t *testing.T) {
+	t.Parallel()
+	c := ramFight(t)
+	c.mustMove(t, c.master, "Goblin", 11, 7)
+	ram := func(hp int32, u *user, edit ...func(*playv1.MoveSpellZoneRequest)) {
+		t.Helper()
+		c.h.roller.queue(5, 2, 3)
+		c.mustMoveSphere(t, u, 11, 7, edit...)
+		c.wantHP(t, "Goblin", hp)
+	}
+	ram(85, c.caio)
+	ram(80, c.master, byCaster(ruleBonusUsed))
+	ram(75, c.master)
+	c.wantReasons(t, "zone_ram", "zone_ram", "zone_ram")
+}
+
+// The concentration a ram threatens on a creature the caster's player does not see is the master's alone: no player
+// waits for it, and the combat goes on. On one they see it holds the turn.
+func TestTheConcentrationOfARammedCreatureHoldsOnlyWhenSeen(t *testing.T) {
+	t.Parallel()
+	for name, tt := range map[string]struct{ hidden, npcs bool }{
+		"seen": {}, "hidden": {hidden: true}, "seen by an NPC's sphere": {npcs: true}, "hidden, an NPC's sphere": {hidden: true, npcs: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := ramFight(t)
+			c.mustMove(t, c.master, "Goblin", 11, 7)
+			c.concentrate(t, "Goblin", "spell:invisibility")
+			mover := c.caio
+			if tt.npcs {
+				mover = c.master
+				if _, err := c.h.pool.Exec(t.Context(), `UPDATE spell_zones SET owner_id = $2 WHERE id = $1`, c.sphereID(t), c.id(t, "Ogro")); err != nil {
+					t.Fatalf("give the sphere to the ogre: %v", err)
+				}
+			}
+			if tt.hidden {
+				c.hide(t, "Goblin")
+			}
+			c.h.roller.queue(5, 2, 3)
+			c.mustMoveSphere(t, mover, 11, 7)
+			w := c.windowOf(t, c.master, playv1.ReactionKind_REACTION_KIND_CONCENTRATION_SAVE)
+			if w == nil || w.GetHoldsNothing() != tt.hidden {
+				t.Fatalf("the master's window = %v, want the concentration, holding nothing = %v", w, tt.hidden)
+			}
+			c.wantWait(t, "after the ram", !tt.hidden)
+		})
+	}
+}
+
+// concentrate makes an NPC hold the concentration of a spell.
+func (c *cave) concentrate(t *testing.T, label, spell string) {
+	t.Helper()
+	if _, err := c.h.pool.Exec(t.Context(), `UPDATE combatants SET concentration_spell = $2 WHERE id = $1`, c.id(t, label), spell); err != nil {
+		t.Fatalf("give %s the concentration of %s: %v", label, spell, err)
+	}
+}
+
+// Without a map the undo of a ram puts back who is near, the bonus action and the hit points.
+func TestUndoOfARamWithoutAMap(t *testing.T) {
+	t.Parallel()
+	c := theatreSphere(t)
+	w := newUndoWatch(t, c.armed)
+	w.run(t, "a ram without a map", nil, func() { c.moveTheatreSphere(t, "Goblin") })
+	c.wantIDs(t, "near", c.oneZone(t, c.master, flamingSphereKey).GetNearIds(), "Ogro")
+	c.wantHP(t, "Goblin", 90)
+	c.moveTheatreSphere(t, "Goblin") // the mark went back
+	c.wantHP(t, "Goblin", 80)
+}

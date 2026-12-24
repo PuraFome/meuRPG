@@ -39,6 +39,8 @@ func TestRoll(t *testing.T) {
 		"held squares are skipped":       {standers: []zonemove.Stander{seen("a", 4), seen("b", 5), seen("c", 6)}, stop: 7, rammed: []string{"a"}},
 		"from beside it":                 {standers: []zonemove.Stander{seen("a", 4), seen("b", 5), seen("c", 6), seen("d", 7), seen("e", 8), seen("f", 9)}, stop: 10, rammed: []string{"a"}},
 		"a hidden creature before":       {standers: []zonemove.Stander{seen("a", 4), hidden("b", 5)}, stop: 5, rammed: []string{"a"}},
+		"a rider and its mount picked":   {standers: []zonemove.Stander{seen("mount", 4), seen("rider", 4)}, stop: 5, rammed: []string{"mount", "rider"}},
+		"the shown one is named first":   {standers: []zonemove.Stander{hidden("rider", 4), seen("mount", 4)}, stop: 5, rammed: []string{"mount", "rider"}},
 		"a hidden creature picked":       {standers: []zonemove.Stander{hidden("a", 4)}, stop: 4, rammed: []string{"a"}},
 		"a wall before the picked":       {walls: []grid.Square{sq(6)}, standers: []zonemove.Stander{seen("a", 4)}, stop: 7, byWall: true},
 		"a wall beside the area":         {walls: []grid.Square{sq(9)}, stop: 10, byWall: true},

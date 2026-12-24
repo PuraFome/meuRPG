@@ -121,7 +121,8 @@ A move by hand is a `spell_zone_moved` that keeps what its undo puts back, and [
 - Spirit Guardians follows its caster (`followCaster`).
 - Cloudkill drifts at the start of its caster's turn (`driftZones`): `moving.PlanPush` from the caster's square, `zonedef.DriftFt` (10) long, so it stops at a wall; a cloud on the caster's own square stays.
 - Moonbeam and Flaming Sphere are moved by hand with `MoveSpellZone` (`zones_move.go`), a keyed `write` of kind `spell_zone_moved` (without a map, [who is listed](#without-a-grid)); the sphere rolls and rams ([The sphere](#the-sphere)). `PreviewSpellZoneMove` answers for both.
-  The square must be on the map and not a wall, and the creatures the new area reaches are caught by `relocate`, the same step that follows and drifts.
+  Moonbeam's square must be on the map and not a wall, and the creatures the new area reaches are caught by `relocate`, the same step that follows and drifts.
+  The sphere refuses only a wall the caller knows; one they do not know stops it on the way. `relocate` catches nobody for it, and `ramInto` asks the creature it hits.
   A wall is not moved (`failed_precondition`): the master ends it and the spell is cast again.
   A zone the caller does not read is `not_found`, as one that does not exist.
 - A player's move is the caster's: they must play the caster, on the caster's turn (`mustActNow`), and the cost of the zone's `Movement` (action or bonus action) is spent.

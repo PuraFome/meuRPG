@@ -211,8 +211,8 @@ type combatTx struct {
 	// castID is the id the pending damages of the spell being cast share.
 	landClock *landClock // set while a change lands a cast made earlier (combat_quiet_save.go)
 	castID    string
-	// roller is whose roll opens windows now; lateAnswer says the change lands a save kept from an earlier cast, and unheard
-	// that it answers a window that holds nothing (combat_quiet_save.go).
+	// roller is whose roll opens windows now; lateAnswer says the change lands a save kept from an earlier cast or the damage
+	// of an area (markUnseen), and unheard that it answers a window that holds nothing (combat_quiet_save.go).
 	roller              string
 	lateAnswer, unheard bool
 	// meta is the Metamagic of the casting in progress (nil without it).

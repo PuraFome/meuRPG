@@ -90,7 +90,7 @@ func (f *castFlow) openQuiet(ctx context.Context) error {
 
 // markUnseen makes a window on a creature the roller's player does not see one that holds nothing (holds).
 func (s *Service) markUnseen(ctx context.Context, c *combatTx, sp *windowSpec) error {
-	if !c.lateAnswer { // the mark is for the windows of the master's late answer alone
+	if !c.lateAnswer { // the mark is for the windows of the master's late answer, and of an area's damage
 		return nil
 	}
 	if sp.reactor == nil {
@@ -102,7 +102,11 @@ func (s *Service) markUnseen(ctx context.Context, c *combatTx, sp *windowSpec) e
 	}
 	roller, _ := combatantByID(cs, c.roller)
 	who, ok := combatantByID(cs, sp.reactor.ID)
-	if !ok || roller.UserID == nil || sp.trigger.Quiet {
+	if !ok || sp.trigger.Quiet {
+		return nil
+	}
+	if roller.UserID == nil { // an NPC's area: no player is told of a hidden creature
+		sp.trigger.Quiet = who.Kind == kindNPC && who.Hidden
 		return nil
 	}
 	sp.trigger.Quiet, err = c.unseenBy(ctx, *roller.UserID, who, cs)
