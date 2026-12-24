@@ -399,7 +399,7 @@ func (d *encounterData) turnFor(v combatViewer) turnView {
 	return turnView{currentID: first.ID, groupIDs: idsOf(members), flags: true}
 }
 
-// saveMakers are who makes each saving throw that holds the combat.
+// saveMakers are who makes each saving throw of an effect or of a concentration that holds the combat.
 func (d *encounterData) saveMakers() []playdb.Combatant {
 	var out []playdb.Combatant
 	for _, w := range holding(d.openWindows) {
