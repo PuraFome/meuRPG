@@ -12,17 +12,13 @@ import (
 func TestThroughWallsADoorInTheSideWallIsNotInTheWay(t *testing.T) {
 	t.Parallel()
 	eachPassage(t, func(t *testing.T, p passage) {
+		t.Helper()
 		p.m.ThroughWalls = true
-		for name, door := range shutDoors {
-			for along := range passageLength {
-				p.door(p.at(along, 0), door)
-				if got := p.t.MoveUntil(p.from, p.to, nil, p.m, nil, math.MaxInt); got.Reached != p.to || len(got.Opens) != 0 || got.Reason != grid.StopNone {
-					t.Errorf("%s at %d: %+v", name, along, got)
-				}
-				p.t.Doors.Set(p.at(along, 0).Col, p.at(along, 0).Row, grid.DoorNone)
-				p.wall(p.at(along, 0))
+		p.eachDoorBeside(func(where string) {
+			if got := p.t.MoveUntil(p.from, p.to, nil, p.m, nil, math.MaxInt); got.Reached != p.to || len(got.Opens) != 0 || got.Reason != grid.StopNone {
+				t.Errorf("%s: %+v", where, got)
 			}
-		}
+		})
 		across := p.doorAcross(5, grid.DoorClosed)
 		if got := p.t.MoveUntil(p.from, p.to, nil, p.m, nil, math.MaxInt); got.Reached != p.to || !sameSquares(got.Opens, across) {
 			t.Errorf("shut across: %+v, want %v opened", got, across)
@@ -66,6 +62,7 @@ func TestThroughWallsRockStopsNothingAndADoorInItDoes(t *testing.T) {
 func TestHeldAlongIsWhatTheWalkHolds(t *testing.T) {
 	t.Parallel()
 	eachPassage(t, func(t *testing.T, p passage) {
+		t.Helper()
 		side := p.at(3, 0)
 		p.door(side, grid.DoorClosed)
 		across := p.doorAcross(5, grid.DoorClosed)

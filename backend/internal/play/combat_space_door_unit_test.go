@@ -78,6 +78,7 @@ func eachSideDoor(t *testing.T, across grid.Door, check func(t *testing.T, name 
 func TestSpaceUnitADoorInTheSideWallIsInNoWalksWay(t *testing.T) {
 	t.Parallel()
 	eachSideDoor(t, grid.DoorNone, func(t *testing.T, name string, d sideDoors) {
+		t.Helper()
 		for who, walk := range d.walks() {
 			a := d.attempt()
 			if err := walk(a); err != nil || a.to != d.to || len(a.opened) != 0 || a.made.StoppedEarly || a.made.LockedDoor {
@@ -90,6 +91,7 @@ func TestSpaceUnitADoorInTheSideWallIsInNoWalksWay(t *testing.T) {
 func TestSpaceUnitADoorAcrossThePassageOpensInEveryWalk(t *testing.T) {
 	t.Parallel()
 	eachSideDoor(t, grid.DoorClosed, func(t *testing.T, name string, d sideDoors) {
+		t.Helper()
 		for who, walk := range d.walks() {
 			a := d.attempt()
 			if err := walk(a); err != nil || a.to != d.to || len(a.opened) != d.mover.Side-1 {
@@ -123,6 +125,7 @@ func TestSpaceUnitADoorInTheSideWallChangesNoOfferAndNoDrag(t *testing.T) {
 		return sq, ok && drag.MayLeave(sq, true)
 	}
 	eachSideDoor(t, grid.DoorNone, func(t *testing.T, name string, d sideDoors) {
+		t.Helper()
 		plain := newSideDoors(d.who.Size, d.side.Row != 0, grid.DoorNone, grid.DoorNone)
 		plain.ground.Walls.Set(d.side.Col, d.side.Row, true)
 		if got, want := offered(d), offered(plain); got != want || want == 0 {

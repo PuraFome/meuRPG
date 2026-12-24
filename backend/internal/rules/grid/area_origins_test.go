@@ -57,8 +57,11 @@ func originCaseOf(name string, g grid.Grid, s grid.Space) originCase {
 		out.RangesFt = append(out.RangesFt, strings.Join(line, " "))
 	}
 	for _, a := range []grid.Area{
-		{Shape: grid.ShapeCone, SizeFt: 15}, {Shape: grid.ShapeLine, SizeFt: 30}, {Shape: grid.ShapeLine, SizeFt: 20, WidthFt: 10},
-		{Shape: grid.ShapeCube, SizeFt: 15}, {Shape: grid.ShapeCube, SizeFt: 10},
+		{Shape: grid.ShapeCone, SizeFt: 15},
+		{Shape: grid.ShapeLine, SizeFt: 30},
+		{Shape: grid.ShapeLine, SizeFt: 20, WidthFt: 10},
+		{Shape: grid.ShapeCube, SizeFt: 15},
+		{Shape: grid.ShapeCube, SizeFt: 10},
 	} {
 		for dy := -1; dy <= 1; dy++ {
 			for dx := -1; dx <= 1; dx++ {

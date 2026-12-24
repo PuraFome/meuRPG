@@ -28,40 +28,52 @@ const passageLength = 9
 
 // passages are the passages for a creature of the size: along the rows and the columns, with the space in the wall on
 // either side.
-func passages(size grid.Size) (out []passage) {
+func passages(size grid.Size) []passage {
+	return []passage{newPassage(size, false, false), newPassage(size, false, true), newPassage(size, true, false), newPassage(size, true, true)}
+}
+
+func newPassage(size grid.Size, down, far bool) passage {
 	n := size.Side()
-	for _, down := range []bool{false, true} {
-		for _, far := range []bool{false, true} {
-			p := passage{name: fmt.Sprintf("size %d down %v far %v", size, down, far), m: squeezer(size)}
-			// Across: a wall at 0, the passage from 1 to n-1, a wall at n. The space takes 0 to n-1, or 1 to n.
-			stored := 0
-			if far {
-				stored = 1
-			}
-			flip := func(along, across int) grid.Square {
-				if down {
-					return sq(across, along)
-				}
-				return sq(along, across)
-			}
-			p.at = func(along, across int) grid.Square {
-				if far {
-					across = n - across
-				}
-				return flip(along, across)
-			}
-			g := flip(passageLength, n+1)
-			p.t = grid.Terrain{Grid: grid.Grid{Columns: g.Col, Rows: g.Row}}
-			p.t.Walls, p.t.Doors = grid.NewLayer(p.t.Grid), grid.NewDoorLayer(p.t.Grid)
-			for along := range passageLength {
-				p.wall(flip(along, 0))
-				p.wall(flip(along, n))
-			}
-			p.from, p.to = flip(0, stored), flip(passageLength-n, stored)
-			out = append(out, p)
+	p := passage{name: fmt.Sprintf("size %d down %v far %v", size, down, far), m: squeezer(size)}
+	// Across: a wall at 0, the passage from 1 to n-1, a wall at n. The space takes 0 to n-1, or 1 to n.
+	stored := 0
+	if far {
+		stored = 1
+	}
+	flip := func(along, across int) grid.Square {
+		if down {
+			return sq(across, along)
+		}
+		return sq(along, across)
+	}
+	p.at = func(along, across int) grid.Square {
+		if far {
+			across = n - across
+		}
+		return flip(along, across)
+	}
+	g := flip(passageLength, n+1)
+	p.t = grid.Terrain{Grid: grid.Grid{Columns: g.Col, Rows: g.Row}}
+	p.t.Walls, p.t.Doors = grid.NewLayer(p.t.Grid), grid.NewDoorLayer(p.t.Grid)
+	for along := range passageLength {
+		p.wall(flip(along, 0))
+		p.wall(flip(along, n))
+	}
+	p.from, p.to = flip(0, stored), flip(passageLength-n, stored)
+	return p
+}
+
+// eachDoorBeside checks the passage with each kind of shut door in each square of the wall the creature leans on.
+func (p passage) eachDoorBeside(check func(where string)) {
+	for name, door := range shutDoors {
+		for along := range passageLength {
+			beside := p.at(along, 0)
+			p.door(beside, door)
+			check(fmt.Sprintf("%s at %d", name, along))
+			p.door(beside, grid.DoorNone)
+			p.wall(beside)
 		}
 	}
-	return out
 }
 
 func (p passage) wall(s grid.Square) { p.t.Walls.Set(s.Col, s.Row, true) }
@@ -89,7 +101,10 @@ func eachPassage(t *testing.T, check func(t *testing.T, p passage)) {
 	t.Helper()
 	for _, size := range []grid.Size{grid.SizeLarge, grid.SizeHuge} {
 		for _, p := range passages(size) {
-			t.Run(p.name, func(t *testing.T) { check(t, p) })
+			t.Run(p.name, func(t *testing.T) {
+				t.Parallel()
+				check(t, p)
+			})
 		}
 	}
 }
@@ -99,24 +114,20 @@ func eachPassage(t *testing.T, check func(t *testing.T, p passage)) {
 func TestADoorInTheSideWallIsNotInTheWay(t *testing.T) {
 	t.Parallel()
 	eachPassage(t, func(t *testing.T, p passage) {
+		t.Helper()
 		plain := p.t.Move(p.from, p.to, nil, p.m)
 		reach := p.t.Reach(p.from, 1000, nil, p.m)
-		for name, door := range shutDoors {
-			for along := range passageLength {
-				p.door(p.at(along, 0), door)
-				if mv := p.t.Move(p.from, p.to, nil, p.m); mv.Blocked || len(mv.Opens) != 0 || mv.CostDFt != plain.CostDFt || !mv.Squeezed {
-					t.Errorf("%s at %d: Move %+v", name, along, mv)
-				}
-				if got := p.t.MoveUntil(p.from, p.to, nil, p.m, nil, math.MaxInt); got.Reached != p.to || len(got.Opens) != 0 || got.Reason != grid.StopNone {
-					t.Errorf("%s at %d: MoveUntil %+v", name, along, got)
-				}
-				if got := p.t.Reach(p.from, 1000, nil, p.m); !slices.Equal(got, reach) {
-					t.Errorf("%s at %d: Reach %v, want %v", name, along, got, reach)
-				}
-				p.t.Doors.Set(p.at(along, 0).Col, p.at(along, 0).Row, grid.DoorNone)
-				p.wall(p.at(along, 0))
+		p.eachDoorBeside(func(where string) {
+			if mv := p.t.Move(p.from, p.to, nil, p.m); mv.Blocked || len(mv.Opens) != 0 || mv.CostDFt != plain.CostDFt || !mv.Squeezed {
+				t.Errorf("%s: Move %+v", where, mv)
 			}
-		}
+			if got := p.t.MoveUntil(p.from, p.to, nil, p.m, nil, math.MaxInt); got.Reached != p.to || len(got.Opens) != 0 || got.Reason != grid.StopNone {
+				t.Errorf("%s: MoveUntil %+v", where, got)
+			}
+			if got := p.t.Reach(p.from, 1000, nil, p.m); !slices.Equal(got, reach) {
+				t.Errorf("%s: Reach %v, want %v", where, got, reach)
+			}
+		})
 	})
 }
 
@@ -124,6 +135,7 @@ func TestADoorInTheSideWallIsNotInTheWay(t *testing.T) {
 func TestADoorAcrossThePassageIsInTheWay(t *testing.T) {
 	t.Parallel()
 	eachPassage(t, func(t *testing.T, p passage) {
+		t.Helper()
 		const along = 5
 		p.door(p.at(along, 0), grid.DoorClosed)
 		across := p.doorAcross(along, grid.DoorClosed)
@@ -149,6 +161,7 @@ func TestADoorAcrossThePassageIsInTheWay(t *testing.T) {
 func TestADoorAheadOpensOnlyWhenItsSquareIsNeeded(t *testing.T) {
 	t.Parallel()
 	eachPassage(t, func(t *testing.T, p passage) {
+		t.Helper()
 		across := p.doorAcross(p.m.Side, grid.DoorClosed) // right ahead of the space
 		line := grid.LineSquares(p.from, p.to)
 		if mv := p.t.Move(p.from, line[0], nil, p.m); mv.Blocked || len(mv.Opens) != 0 || !mv.Squeezed {
@@ -205,6 +218,7 @@ func TestAWalkThatEndsInTheDoorwayItOpenedLeavesNoReach(t *testing.T) {
 func TestALockInTheSideWallIsNotTheReason(t *testing.T) {
 	t.Parallel()
 	eachPassage(t, func(t *testing.T, p passage) {
+		t.Helper()
 		const along = 5
 		p.door(p.at(along, 0), grid.DoorLocked)
 		for name, door := range map[string]grid.Door{"barred": grid.DoorBarred, "secret": grid.DoorSecret} {
