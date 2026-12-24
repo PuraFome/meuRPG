@@ -147,6 +147,15 @@ describe('CombatView: the card of a lasting effect (#869)', () => {
     [{ result: HitRiderLogResult.SAVED }, 'Frio nos Ossos: Goblin 2 passou no teste.'],
     [{ result: HitRiderLogResult.FAILED }, 'Frio nos Ossos: Goblin 2 falhou no teste; aplicado.'],
     [{ noEffectPt: 'o alvo é imune à condição' }, 'Frio nos Ossos em Goblin 2: aplicado.'],
+    [{ noEffect: true }, 'Frio nos Ossos: não teve efeito em Goblin 2.'],
+    [
+      {
+        noEffect: true,
+        noEffectReasonMaster: 'o alvo está protegido contra este tipo de criatura',
+        result: HitRiderLogResult.FAILED,
+      },
+      'Frio nos Ossos: não teve efeito em Goblin 2.',
+    ],
   ])('says what the answer did (%o)', async (rider, note) => {
     let lines: Line[] = [];
     const { cards, button, tap, el, text } = await open([chill()], {
@@ -159,6 +168,7 @@ describe('CombatView: the card of a lasting effect (#869)', () => {
     await tap(button('Aplicar', cards()[0]));
     expect(plain(el.querySelector('.groups__note')!.textContent)).toBe(`check_circle${note}`);
     expect(text()).not.toContain('imune');
+    expect(el.querySelector('.groups__note')!.textContent).not.toContain('protegido');
   });
 
   it("says the log's sentence when somebody else applied it", async () => {
