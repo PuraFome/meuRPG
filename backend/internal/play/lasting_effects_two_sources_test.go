@@ -136,21 +136,22 @@ func TestEndingTheEffectOfAStandingConditionSaysNothingOfTheCondition(t *testing
 	e := a.castersFight(t, 1)
 	a.setConditions(t, e, "Goblin", restrainedCondition)
 	effect := a.giveByEffect(t, e, restrainedCondition, "Goblin")
-	since := a.lastSeq(t, e)
+	since := a.log(t, a.master, e).GetLastSeq()
 	a.endByID(t, e, effect)
 	a.wantHas(t, "after the effect", "Goblin", restrainedCondition, true)
-	lines, _ := a.undoLines(t, e, since)
-	for _, line := range lines {
-		if line.GetKind() != playv1.CombatLogKind_COMBAT_LOG_KIND_EFFECT {
-			t.Errorf("a line beside the effect's: %v", line)
+	res, err := a.master.combat.ListCombatLog(t.Context(), connect.NewRequest(&playv1.ListCombatLogRequest{CampaignId: a.campaignID, EncounterId: e.GetId(), SinceSeq: since}))
+	if err != nil {
+		t.Fatalf("ListCombatLog(since %d) error = %v", since, err)
+	}
+	var kinds []playv1.CombatLogKind
+	for _, r := range res.Msg.GetRounds() {
+		for _, line := range r.GetEntries() {
+			kinds = append(kinds, line.GetKind())
 		}
 	}
-}
-
-func (a *armed) lastSeq(t *testing.T, e *playv1.Encounter) int64 {
-	t.Helper()
-	_, seq := a.undoLines(t, e, 0)
-	return seq
+	if !slices.Equal(kinds, []playv1.CombatLogKind{playv1.CombatLogKind_COMBAT_LOG_KIND_EFFECT}) {
+		t.Errorf("the lines of the end = %v, want the effect's alone", kinds)
+	}
 }
 
 // A shove and a grapple over an effect's condition are sources of their own.
