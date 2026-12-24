@@ -108,7 +108,7 @@ func (d *encounterData) besideView(p *playv1.Combatant, c playdb.Combatant, v co
 // move none by themselves: nothing is read before a change of one. What it sets off reads its own: a
 // turn it passes (startTurn) and an action held for a reaction that it replays (writeAmbient).
 var hpUntouched = []string{
-	eventCoverSet, eventSideSet, eventSunlightSet, eventSurpriseSet, eventMonsterReactionSet, eventMountKindSet,
+	eventCoverSet, eventSideSet, eventSunlightSet, eventSurpriseSet, eventMonsterReactionSet, eventMountKindSet, eventConcentrationNameSet,
 	eventInitiativeSubmitted, eventInitiativeOrderSet, eventCombatantHiddenSet, eventCombatantsAdded, eventCombatantRemoved,
 	eventEncounterStarted, eventEncounterEnded, eventRollModeRequested, eventRollModeAnswered, eventOpportunityOffered,
 }
