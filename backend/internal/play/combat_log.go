@@ -786,12 +786,6 @@ func effectLine(_ *logBuilder, e playdb.ListEncounterEventsRow, entry *logEntry)
 	return true
 }
 
-// zoneMembersLine is the line of the master's edit of who is in an area: his alone.
-func zoneMembersLine(b *logBuilder, e playdb.ListEncounterEventsRow, entry *logEntry) bool {
-	entry.masterOnly = true
-	return effectLine(b, e, entry)
-}
-
 // contestLine is the handler of grapple, shove, escape, Hide and Help (combat_contests.go):
 // a line when the event says one.
 func contestLine(b *logBuilder, _ playdb.ListEncounterEventsRow, entry *logEntry) bool {

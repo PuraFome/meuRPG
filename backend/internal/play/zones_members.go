@@ -207,3 +207,9 @@ func (z *zone) setMembers(ctx context.Context, c *combatTx, m zonedef.Members) e
 	}
 	return nil
 }
+
+// zoneMembersLine is the line of the master's edit of who is in an area: his alone.
+func zoneMembersLine(b *logBuilder, e playdb.ListEncounterEventsRow, entry *logEntry) bool {
+	entry.masterOnly = true
+	return effectLine(b, e, entry)
+}
