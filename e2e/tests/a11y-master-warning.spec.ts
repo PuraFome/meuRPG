@@ -351,6 +351,8 @@ for (const [colorScheme, theme] of themes) {
       await passTurnsToAndWait(t.m, t.campaignId, 'Múmia', t.m);
       const mummy = npcCardOf(t.m, 'Múmia');
       const use = mummy.getByRole('button', { name: 'Usar Olhar pavoroso' });
+      // The action's own list, with the distances, takes the place of the shared one when the turn's options arrive.
+      await expect(mummy.getByText('a 3,0 m').first()).toBeVisible();
       await mummy.getByRole('checkbox', { name: /^Alvo: Capitão Goblin/ }).check();
       // The first use is the turn's action and asks nothing; the second one is past it.
       await use.click();
