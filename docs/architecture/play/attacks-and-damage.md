@@ -394,7 +394,7 @@ Initiative is untouched.
   The unarmed strike and a `pseudo_weapon` keep `RangeFt` equal to their reach.
   The proto attack (`range_ft`) is at least the reach of a melee attack, so the screens that read `range_ft` as a reach and the list of targets keep working.
   `thrownAtRange` and the roll mode both ask the shape (`shapeOfAttack`, `rangedAt`).
-  An opportunity attack is a melee attack at the line's melee reach.
+  An opportunity attack is a melee attack at the line's melee reach. The offer comes when one leaves the creature's reach (SRD 5.1), so it is made at the longest melee reach among the creature's attacks, the ones added from its stat block included: an NPC tarrasque offers it on leaving 20 ft, its Tail's.
   Cover, Rage and the other rules for a ranged attack follow the same reach.
   Without a map the distance is unknown, and a thrown weapon with the usual 5 ft reach is a melee attack within 5 ft.
   A thrown weapon with a longer reach has no known "within 5 ft" there, like any reach weapon: a hit on a paralyzed or unconscious target is not a critical hit by itself, and a prone target gives no advantage.

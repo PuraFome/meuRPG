@@ -46,7 +46,8 @@ const (
 	// MaxFeatureOptions is the most options one feature's list has.
 	MaxFeatureOptions = 60
 
-	maxNameRunes      = 80
+	// MaxNameRunes is the longest name of a table entry, its creature attacks included.
+	MaxNameRunes      = 80
 	maxTextParagraphs = 50
 	maxTextRunes      = 4000
 	maxFeatureEffects = 20
@@ -1453,8 +1454,8 @@ func checkEntryName(key, name string) error {
 	switch {
 	case name == "" || strings.TrimSpace(name) != name:
 		return ovErr(key, "the name must not be empty or start or end with spaces").reason(ReasonName)
-	case utf8.RuneCountInString(name) > maxNameRunes:
-		return ovErr(key, "the name has more than %d characters", maxNameRunes).reason(ReasonName)
+	case utf8.RuneCountInString(name) > MaxNameRunes:
+		return ovErr(key, "the name has more than %d characters", MaxNameRunes).reason(ReasonName)
 	case strings.ContainsFunc(name, isHiddenRune):
 		return ovErr(key, "the name must be one line, without control or invisible characters").reason(ReasonName)
 	}

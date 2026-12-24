@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 )
@@ -58,4 +59,20 @@ func ReadAttackFigures(desc string) AttackFigures {
 		}
 	}
 	return f
+}
+
+// addFigureBonus writes a damage bonus into the second figure of an attack's text, with its average, as the first
+// figure of the same hit gets it: the text is where the figure is read from.
+func addFigureBonus(desc string, bonus int) string {
+	m := figureRe.FindStringSubmatchIndex(desc)
+	if m == nil {
+		return desc
+	}
+	dice := addDiceBonus(strings.ReplaceAll(desc[m[2]:m[3]], " ", ""), bonus)
+	f, ok := ParseDice(dice)
+	if !ok {
+		return desc
+	}
+	average := f.Count*(f.Sides+1)/2 + f.Bonus
+	return desc[:m[0]] + fmt.Sprintf("%d (%s", average, dice) + desc[m[3]:]
 }

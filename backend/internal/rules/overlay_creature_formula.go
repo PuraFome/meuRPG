@@ -373,6 +373,8 @@ func applyToAction(a *srd51.MonsterAction, r ResolvedCreature) {
 		if r.DamageBonus != 0 && len(a.Damage) > 0 {
 			a.Damage = slices.Clone(a.Damage)
 			a.Damage[0].Dice = addDiceBonus(a.Damage[0].Dice, r.DamageBonus)
+			// The second figure is read from the text (ReadAttackFigures), so it takes the bonus there.
+			a.Desc = addFigureBonus(a.Desc, r.DamageBonus)
 		}
 	}
 }
@@ -447,7 +449,7 @@ func (b *overlayBuilder) checkCreatureFormulas(c *entryErrors, o *TableCreature,
 func (b *overlayBuilder) checkCreatureAttack(c *entryErrors, key string, a *TableCreatureAttack, used map[string]bool, path, at string) {
 	switch err := checkEntryName(key, a.NamePT); {
 	case err != nil:
-		c.at(key, path, at+".name_pt", ReasonName, "the name must be 1 to %d characters on one line, without spaces at the ends", maxNameRunes)
+		c.at(key, path, at+".name_pt", ReasonName, "the name must be 1 to %d characters on one line, without spaces at the ends", MaxNameRunes)
 	case slugOf(a.NamePT) == "":
 		c.at(key, path, at+".name_pt", ReasonName, "the name must have a letter or a digit from a to z")
 	case used[slugOf(a.NamePT)]:
