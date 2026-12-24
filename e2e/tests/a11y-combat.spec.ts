@@ -3177,7 +3177,8 @@ async function scanHitReminders(browser: Browser, colorScheme: 'light' | 'dark',
       await card.getByRole('button', { name: /Aplicar \d+ de dano/ }).click();
       // The reminder may come by the stream before the answer: the card settles first.
       await expect(m.getByText(/Dano de \d+ aplicado/).first()).toBeAttached();
-      await expect(rollButton(card)).toBeEnabled();
+      // A target it took to 0 PV is Inconsciente: the next attack has vantagem, and two d20.
+      await expect(card.getByRole('button', { name: /^Rolar (ataque|2d20 no app)$/ })).toBeEnabled();
     };
     const closeButton = (attack: string) => reminder.getByRole('button', { name: new RegExp(`^Fechar o lembrete: ${attack},`) });
 
