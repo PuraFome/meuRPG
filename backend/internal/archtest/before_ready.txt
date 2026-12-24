@@ -73,7 +73,7 @@ run	internal/rules/combat	Characterization$	cd backend && go test ./internal/rul
 run	internal/rules/dungeon	^(TestGolden|TestCheckCorruptionCorpus)$	cd backend && go test ./internal/rules/dungeon -run '^{test}$' -update (a change of the generator output also bumps Version in internal/rules/dungeon/types.go)	-
 run	internal/rules/encounter	Characterization$	cd backend && go test ./internal/rules/encounter -run '^{test}$' -update	-
 run	internal/rules/formula	^TestCompileCharacterization$	cd backend && go test ./internal/rules/formula -run '^{test}$' -update	-
-run	internal/rules/grid	Characterization$	cd backend && go test ./internal/rules/grid -run '^{test}$' -update	-
+run	internal/rules/grid	(Characterization|^TestTheAreaOriginsTheWebReadsAreTheRules)$	cd backend && go test ./internal/rules/grid -run '^{test}$' -update	-
 run	internal/rules/puzzle	Sweep$	cd backend && go test ./internal/rules/puzzle -run '^{test}$' -update	-
 run	internal/rules/vision	Characterization$	cd backend && go test ./internal/rules/vision -run '^{test}$' -update	-
 run	migrations	^TestEveryEventKindOfTheCodeIsInTheTable$	no generator: add the kind to session_event_kinds in a new migration (docs/data/README.md)	backend/internal
