@@ -7,6 +7,7 @@ import {
   type Encounter,
   EncounterStatus,
 } from '../../../gen/meurpg/play/v1/combat_pb';
+import { ownerOf } from './creature-names';
 import { type Removal, type SpellSave } from './group-take-out';
 import { isTheatre } from './theatre';
 
@@ -76,6 +77,20 @@ function takesTurn(e: Encounter, currentId: string, c: Combatant): boolean {
 function isDown(c: Combatant): boolean {
   return (
     c.state === CombatantState.DOWN || (c.hitPointsCurrent !== undefined && c.hitPointsCurrent <= 0)
+  );
+}
+
+/**
+ * Whether a move of `movedId` changes what the server says of an order to a commanded creature (#874), its
+ * `command_block` and movement left: it is that creature or its owner, and this reader is one told those facts (the
+ * owner and the master: the server serves them to no one else).
+ */
+function changesOrder(e: Encounter, movedId: string): boolean {
+  return e.combatants.some(
+    (c) =>
+      c.actsOnOwnerBonus &&
+      (c.controlledByMe || c.commandRangeFt > 0 || !!c.commandBlock) &&
+      (c.id === movedId || ownerOf(e, c)?.id === movedId),
   );
 }
 
@@ -316,8 +331,9 @@ export class CombatState {
     return true;
   }
 
-  /** `combatant_moved`. `false` when the combatant is not known (a missed
-   * `encounter_changed`): read the combat again. */
+  /** `combatant_moved`. `false` when the page must read the combat again: the combatant is not known (a missed
+   * `encounter_changed`), the combat has no map, or the move changes an order to a commanded creature (`changesOrder`;
+   * the square is patched all the same). */
   applyMove(move: CombatantMove): boolean {
     const e = this.encounter();
     if (!e || e.id !== move.encounterId) {
@@ -337,6 +353,6 @@ export class CombatState {
         c.id === move.combatantId ? { ...c, placed: true, col: move.col, row: move.row } : c,
       ),
     });
-    return true;
+    return !changesOrder(e, move.combatantId);
   }
 }

@@ -11,7 +11,9 @@ import { EndTurn } from '../turn-panel/end-turn';
 /**
  * The bar pinned to the bottom of the page of a creature's turn, on a phone and a tablet (MR-037, E9-12 states 3
  * and 6): the tabs of what the player plays and, when the creatures act, the one button that ends their turn
- * ("Encerrar a parte dos Lobos", "Encerrar a vez do Nanquim"), outlined, 48 px and the full width. From 1024px
+ * ("Encerrar a parte dos Lobos", "Encerrar a vez do Nanquim") or, for a commanded creature, the owner's turn
+ * ("Encerrar turno"), outlined, 48 px and the full width. On a phone it
+ * sits above the session's pinned tabs (`--mr-session-nav`, 0 where there are none). From 1024px
  * the tabs sit above the page and the button is in the card (`CreatureHero`), so this bar is not drawn.
  */
 @Component({
@@ -57,7 +59,7 @@ import { EndTurn } from '../turn-panel/end-turn';
   styles: `
     :host {
       position: sticky;
-      bottom: 0;
+      bottom: var(--mr-session-nav, 0px);
       z-index: 5;
       display: flex;
       flex-direction: column;
