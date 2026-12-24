@@ -11,12 +11,13 @@ import { CombatClient } from '../../core/combat/combat-client';
 import { encounter } from '../../core/combat/combat-testing';
 import { CreaturesClient } from '../../core/creatures/creatures-client';
 import { FakeCreaturesClient } from '../../core/creatures/creatures-testing';
-import { GOBLIN } from '../../core/encounters/encounters-testing';
+import { BANDIT, GOBLIN } from '../../core/encounters/encounters-testing';
 import { RosterClient } from '../../core/maps/roster-client';
 import { CreaturePick } from '../creature-pick/creature-pick';
 import { StartCombatDialog, type StartCombatData } from './start-combat-dialog';
 import { nextTurn } from '../../../test-settle';
 import { fakeCombatClient } from '../../core/combat/combat-client-testing';
+import { press } from './start-combat-testing';
 
 interface AddMonstersCall {
   creatureKey: string;
@@ -175,5 +176,19 @@ describe('StartCombatDialog: monsters picked in add mode', () => {
     expect(monsterCalls).toHaveLength(2);
     expect(monsterCalls[1].key).toBe(monsterCalls[0].key);
     expect(close).toHaveBeenCalled();
+  });
+
+  it('a picked kind has its own number and switch, and one at 0 is not added', async () => {
+    const { el, settle, pick, go } = await setup();
+    pick().picked.emit(GOBLIN);
+    pick().picked.emit(BANDIT);
+    await settle();
+    await press(el, settle, 'Menos um Goblin');
+    el.querySelector<HTMLButtonElement>('[aria-label="Escondido no início: Bandido"]')!.click();
+    await settle();
+    await go();
+    expect(monsterCalls).toEqual([
+      expect.objectContaining({ creatureKey: 'monster:bandit', count: 1, hidden: false }),
+    ]);
   });
 });
